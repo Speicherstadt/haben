@@ -31,6 +31,7 @@ import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@h
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
+  CAR_DRIVE_KEYS,
   INVOICE_PAYMENT_METHODS,
   PAYMENT_METHODS,
   PRICE_MODES,
@@ -53,6 +54,7 @@ import {
   type AssetKind,
   type AssetMethod,
   type CarPrivateUse,
+  type PrivateUseRate,
   type AssetWithdrawal,
   type MailNamedTemplate,
   type MailTemplates,
@@ -1257,7 +1259,17 @@ export const seals = pgTable(
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
     tableName: text("table_name", {
-      enum: ["journal_entries", "invoices", "documents", "vat_returns", "cash_entries", "allocations", "pauschalen", "asset_depreciations"],
+      enum: [
+        "journal_entries",
+        "invoices",
+        "documents",
+        "vat_returns",
+        "cash_entries",
+        "allocations",
+        "pauschalen",
+        "asset_depreciations",
+        "leased_vehicle_years",
+      ],
     }).notNull(),
     rowId: uuid("row_id").notNull(),
     /** Nur Format 0: Spalten je Tabelle, über die der Hash gebildet ist; spätere neue Spalten bleiben außen vor */
@@ -2674,6 +2686,8 @@ export const journalEntries = pgTable(
         // Zahlung eines bar oder privat bezahlten Belegs, der zum Tag der Steuerentstehung gegen Verbindlichkeiten gebucht
         // ist (#2147): Verbindlichkeiten an Kasse bzw. Privateinlage zum Belegdatum, Quelle ist der Beleg
         "belegzahlung",
+        // Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085); zählt überall wie die Privatnutzung einer Anlage
+        "fahrzeug",
       ],
     }).notNull(),
     sourceId: uuid("source_id").notNull(),
@@ -5389,6 +5403,66 @@ export const assetDepreciations = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("asset_depreciations_year").on(t.assetId, t.year)],
+);
+
+/**
+ * Gemietete und geleaste Fahrzeuge, die auch privat genutzt werden (#3085): Privatnutzung nach der Listenpreismethode wie
+ * bei einem Firmenwagen im Anlagenverzeichnis, aber ohne Anlage, AfA und Anlage AVEÜR. Nach der ersten Buchung stehen
+ * Listenpreis, Antrieb, Satz, Umsatzsteuer, „Leasing ab“ und „In Haben ab“ fest (Trigger haben_reject_booked_vehicle).
+ */
+export const leasedVehicles = pgTable(
+  "leased_vehicles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** Bruttolistenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer */
+    listPrice: bigint("list_price", { mode: "number" }).$type<Cents>().notNull(),
+    drive: text("drive", { enum: CAR_DRIVE_KEYS }).notNull(),
+    rate: smallint("rate").$type<PrivateUseRate>().notNull(),
+    /** Umsatzsteuer auf die Privatnutzung (aus ohne vollen Vorsteuerabzug aus den Raten); als Kleinunternehmer erst ab der Regelbesteuerung */
+    vat: boolean("vat").notNull(),
+    /** Beginn des Leasings bzw. der Miete: Ab diesem Monat fällt die Privatnutzung an, er bestimmt Satz und Preisgrenze */
+    leaseStart: date("lease_start", { mode: "string" }).notNull(),
+    /**
+     * „In Haben ab“: ein Monatserster nach dem Beginn, ab dem Haben die Privatnutzung rechnet, wenn sie vorher in einer
+     * anderen Buchhaltung oder von Hand gebucht wurde; leer = ab dem Beginn. Der Satz bleibt nach dem Beginn.
+     */
+    openingDate: date("opening_date", { mode: "string" }),
+    /** Ende, einschließlich des Monats */
+    leaseEnd: date("lease_end", { mode: "string" }),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("leased_vehicles_list_price_positive", sql`${t.listPrice} > 0`),
+    check("leased_vehicles_rate", sql`${t.rate} in (100, 50, 25)`),
+    check("leased_vehicles_lease_end", sql`${t.leaseEnd} is null or ${t.leaseEnd} >= ${t.leaseStart}`),
+    check(
+      "leased_vehicles_opening_date",
+      sql`${t.openingDate} is null or (${t.openingDate} > ${t.leaseStart} and extract(day from ${t.openingDate}) = 1 and (${t.leaseEnd} is null or ${t.leaseEnd} >= ${t.openingDate}))`,
+    ),
+  ],
+);
+
+/** Gebuchte Privatnutzung eines Fahrzeugs im Jahr, nur anhängbar und beim Einfügen versiegelt */
+export const leasedVehicleYears = pgTable(
+  "leased_vehicle_years",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => leasedVehicles.id),
+    year: smallint("year").notNull(),
+    /** Entnahme und Umsatzsteuer im Jahr */
+    privateUse: bigint("private_use", { mode: "number" }).$type<Cents>().notNull(),
+    privateUseVat: bigint("private_use_vat", { mode: "number" }).$type<Cents>().notNull(),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => journalEntries.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("leased_vehicle_years_year").on(t.vehicleId, t.year)],
 );
 
 /**
