@@ -16,6 +16,23 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
 
   const melden = (type: Parameters<typeof webhooks.melden>[1] = "rechnung.festgeschrieben") => withActor(actor, (tx) => webhooks.melden(tx, type, objekt));
 
+  /** API-Token, das einen Tag gilt; gezählt wird es erst mit einem Inhaber als Verantwortlichem */
+  async function tokenAnlegen(): Promise<string> {
+    const [token] = await db.db
+      .insert(db.schema.mcpTokens)
+      .values({
+        name: "n8n",
+        createdBy: actor,
+        responsibleId: actor,
+        tokenHash: "h",
+        prefix: "p",
+        scopes: ["webhooks:verwalten"],
+        expiresAt: new Date(Date.now() + 86_400_000),
+      })
+      .returning({ id: db.schema.mcpTokens.id });
+    return token!.id;
+  }
+
   const zustellungen = () => sql`select status, attempts, http_status, error, next_attempt_at > now() as spaeter from webhook_deliveries order by occurred_at`;
 
   beforeAll(async () => {
@@ -78,10 +95,23 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     await melden();
     expect(await zustellungen()).toHaveLength(1);
     expect((await webhooks.listWebhooks()).map((w) => [w.zustellbar, w.andereAdresse])).toEqual([[false, true]]);
+    // Auch kein Testereignis: es trüge die gültige Signatur des Webhooks an den Empfänger der Produktivinstanz
+    expect(await webhooks.testWebhook(webhook.id)).toMatchObject({ ok: false, httpStatus: null });
+    expect(empfaenger.received).toHaveLength(0);
 
     await webhooks.setWebhookEnabled(actor, webhook.id, true);
     expect((await webhooks.listWebhooks()).map((w) => [w.zustellbar, w.andereAdresse])).toEqual([[true, false]]);
     expect(await webhooks.zustellen()).toEqual({ zugestellt: 1, fehler: 0 });
+  });
+
+  it("begrenzt die Webhooks je Token, auch bei gleichzeitigem Anlegen; ein volles Token sperrt die anderen nicht", async () => {
+    const tokenId = await tokenAnlegen();
+    const eingabe = { url: empfaenger.url, events: ["rechnung.festgeschrieben" as const] };
+    const versuche = await Promise.allSettled(Array.from({ length: 60 }, () => webhooks.createWebhook(actor, eingabe, tokenId)));
+    expect(versuche.filter((v) => v.status === "fulfilled")).toHaveLength(50);
+    expect(versuche.find((v) => v.status === "rejected")).toMatchObject({ reason: expect.objectContaining({ message: "Höchstens 50 Webhooks je Token." }) });
+    // In den Einstellungen geht es weiter
+    await expect(webhooks.createWebhook(actor, eingabe)).resolves.toBeTruthy();
   });
 
   it("meldet nichts, solange der Zugang für die API ausgeschaltet ist", async () => {
@@ -153,25 +183,18 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     expect(await webhooks.zustellen()).toEqual({ zugestellt: 1, fehler: 0 });
   });
 
-  it("meldet und stellt nicht mehr zu, wenn das Token des Webhooks widerrufen ist", async () => {
-    const [token] = await db.db
-      .insert(db.schema.mcpTokens)
-      .values({
-        name: "n8n",
-        createdBy: actor,
-        responsibleId: actor,
-        tokenHash: "h",
-        prefix: "p",
-        scopes: ["webhooks:verwalten"],
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })
-      .returning({ id: db.schema.mcpTokens.id });
+  it.each([
+    ["widerrufen", "revoked_at"],
+    ["abgelaufen", "expires_at"],
+    ["ohne Zugang mehr", "access_expires_at"],
+  ])("meldet und stellt nicht mehr zu, wenn das Token des Webhooks %s ist", async (_, spalte) => {
+    const tokenId = await tokenAnlegen();
     // Ein Token gilt nur mit einem Inhaber als Verantwortlichem, wie bei der API
     await sql`insert into "user"(id, name, email, role) values (${actor}, 'Inhaber', 'test-user@example.de', 'inhaber') on conflict (id) do update set role = 'inhaber', locked_at = null`;
-    await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] }, token!.id);
+    await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] }, tokenId);
     await melden();
     expect(await zustellungen()).toHaveLength(1);
-    await sql`update mcp_tokens set revoked_at = now()`;
+    await sql`update mcp_tokens set ${sql(spalte)} = now() - interval '1 second'`;
     await melden();
     expect(await zustellungen()).toHaveLength(1);
     // Auch was vor dem Widerruf vorgemerkt war, geht nicht mehr hinaus

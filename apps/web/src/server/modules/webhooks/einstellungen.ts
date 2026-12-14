@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -62,8 +62,13 @@ export async function createWebhook(actor: string, input: WebhookInput, tokenId:
   const daten = webhookSchema.parse(input);
   const secret = neuesSecret();
   const id = await withActor(actor, async (tx) => {
-    const [{ anzahl } = { anzahl: 0 }] = await tx.select({ anzahl: sql<number>`count(*)::int` }).from(schema.webhooks);
-    if (anzahl >= MAX_WEBHOOKS) throw new WebhookError(`Höchstens ${MAX_WEBHOOKS} Webhooks.`);
+    // Je Token gezählt, damit ein Token nicht die Plätze der anderen belegt; die Sperre hält die Grenze bei gleichzeitigem Anlegen
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.webhooks.anlegen'))`);
+    const [{ anzahl } = { anzahl: 0 }] = await tx
+      .select({ anzahl: sql<number>`count(*)::int` })
+      .from(schema.webhooks)
+      .where(tokenId ? eq(schema.webhooks.tokenId, tokenId) : isNull(schema.webhooks.tokenId));
+    if (anzahl >= MAX_WEBHOOKS) throw new WebhookError(`Höchstens ${MAX_WEBHOOKS} Webhooks ${tokenId ? "je Token" : "aus den Einstellungen"}.`);
     const [row] = await tx
       .insert(schema.webhooks)
       .values({
@@ -158,13 +163,17 @@ export async function retryWebhook(actor: string, id: string): Promise<number> {
   return zeilen.length;
 }
 
-/** Sendet ein Testereignis sofort und ohne Wiederholung; das Ergebnis geht an den Aufrufer, nicht ins Protokoll */
+/**
+ * Sendet ein Testereignis sofort und ohne Wiederholung; das Ergebnis geht an den Aufrufer, nicht ins Protokoll. Ein Webhook
+ * einer anderen Adresse sendet auch keinen Test, wie beim Zustellen.
+ */
 export async function testWebhook(id: string): Promise<Ergebnis | null> {
   const [webhook] = await db
-    .select({ url: schema.webhooks.url, ciphertext: schema.webhooks.ciphertext })
+    .select({ url: schema.webhooks.url, ciphertext: schema.webhooks.ciphertext, habenUrl: schema.webhooks.habenUrl })
     .from(schema.webhooks)
     .where(eq(schema.webhooks.id, id));
   if (!webhook) return null;
+  if (webhook.habenUrl !== habenUrl()) return { ok: false, httpStatus: null, error: "Angelegt unter einer anderen Adresse von Haben; erst fortsetzen" };
   const body = JSON.stringify({ type: "webhook.test", timestamp: new Date().toISOString(), data: { id } });
   return senden(webhook.url, decrypt(webhook.ciphertext).toString("utf8"), randomUUID(), body);
 }
