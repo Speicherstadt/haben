@@ -23,7 +23,7 @@ import {
   usesUsefulLife,
 } from "@haben/core";
 import { parseUsefulLifeMonths } from "../lib/format.ts";
-import { parseRatePercent, ratePercentText } from "./AssetMethodOptions.tsx";
+import { euro, parseRatePercent, ratePercentText } from "./AssetMethodOptions.tsx";
 import type { AssetFormValues } from "./AssetForm.tsx";
 
 /*
@@ -199,8 +199,9 @@ function rateHintText(drive: CarDrive, listPrice: Cents | null, acquisitionDate:
     return `Für ${car}, angeschafft ${acquisitionDate.slice(0, 4)}, gilt 1 %: ${fractions} es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1 %.`;
   }
   if (listPrice === null) return undefined;
-  // Elektroauto ab 2019: 0,25 % bis zur Preisgrenze (Nr. 3), darüber 0,5 % (Nr. 2, 4 und 5); die Grenzen sind volle Euro
-  const limit = `${formatDecimal(electricPriceLimit(acquisitionDate)).replace(/,00$/, "")}\u00a0€`;
+  // Elektroauto ab 2019: 0,25 % bis zur Preisgrenze (Nr. 3), darüber 0,5 % (Nr. 2, 4 und 5); volle Euro wie in den
+  // Optionen des Satzes (`rateOptions`)
+  const limit = euro(electricPriceLimit(acquisitionDate));
   const reason = suggestion === 25 ? `Für ein Elektroauto bis ${limit} Listenpreis gilt 0,25 %` : `Für ein Elektroauto über ${limit} Listenpreis gilt 0,5 %`;
   return rate === 100 ? `${reason}; 1 % und den Batterieabschlag gibt es nur für Anschaffungen vor 2019.` : `${reason}.`;
 }
