@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   aktuelleSeite,
+  type ArchivSeitenquelle,
   type Drehung,
   SEITEN_MELDUNG,
   type SeitenAngaben,
@@ -15,9 +16,12 @@ import { FundListe, FundSchalter } from "./Fundstellen.tsx";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { Icon } from "./Icon.tsx";
 import { BildSeite, PdfSeite, type Seitenrahmen, type WortKlick } from "./SeitenansichtSeite.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /** Was die Ansicht zeigt: die Seiten eines PDF-Belegs (Bilder und Text vom Server) oder ein Bild als ein Blatt */
-export type Seitenquelle = { art: "pdf"; belegId: string } | { art: "bild"; src: string /** Alternativtext des Bildes */; alt: string };
+export type Seitenquelle =
+  | { art: "pdf"; belegId: string; archiv?: ArchivSeitenquelle }
+  | { art: "bild"; src: string /** Alternativtext des Bildes */; alt: string };
 
 /** A4 hoch, bis die Seitengrößen da sind: So springt die Ansicht beim Laden nicht */
 const PLATZHALTER = { breite: 210, hoehe: 297 };
@@ -25,19 +29,20 @@ const PLATZHALTER = { breite: 210, hoehe: 297 };
 /** Seitenzahl und Größen eines PDF-Belegs; null, solange sie laden */
 function useSeitenAngaben(quelle: Seitenquelle, versuch: number): SeitenAngaben | null {
   const belegId = quelle.art === "pdf" ? quelle.belegId : null;
+  const archiv = quelle.art === "pdf" ? quelle.archiv : undefined;
   const [stand, setStand] = useState<{ schluessel: string; angaben: SeitenAngaben } | null>(null);
-  const schluessel = `${belegId}:${versuch}`;
+  const schluessel = `${archiv ?? "ablage"}:${belegId}:${versuch}`;
   useEffect(() => {
     if (!belegId) return;
     let gilt = true;
-    getBelegSeiten({ data: belegId }).then(
+    getBelegSeiten({ data: { id: belegId, archiv } }).then(
       (angaben) => gilt && setStand({ schluessel, angaben }),
       () => gilt && setStand({ schluessel, angaben: { ok: false, grund: "stoerung" } }),
     );
     return () => {
       gilt = false;
     };
-  }, [belegId, schluessel]);
+  }, [archiv, belegId, schluessel]);
   return stand?.schluessel === schluessel ? stand.angaben : null;
 }
 
@@ -170,10 +175,10 @@ function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten:
         >
           <Icon name="rotate" size={16} />
         </button>
-        <a className="btn btn-sm btn-ghost" href={oeffnen} target="_blank" rel="noreferrer">
+        <NewTabLink className="btn btn-sm btn-ghost" href={oeffnen}>
           <Icon name="external" size={16} />
           <span className="seiten-knopftext">Öffnen</span>
-        </a>
+        </NewTabLink>
       </div>
     </div>
   );
@@ -202,10 +207,10 @@ function Ersatz({
             Erneut versuchen
           </button>
         )}
-        <a className="btn" href={oeffnen} target="_blank" rel="noreferrer">
+        <NewTabLink className="btn" href={oeffnen}>
           <Icon name="external" size={16} />
           Datei öffnen
-        </a>
+        </NewTabLink>
       </div>
     </section>
   );
@@ -279,13 +284,12 @@ export function Seitenansicht({
             <div className="seite seite-leer" data-seite={1} style={{ aspectRatio: PLATZHALTER.breite / PLATZHALTER.hoehe }} />
           )}
           {quelle.art === "pdf" &&
-            seiten?.groessen.map((groesse, i) => <PdfSeite key={i} belegId={quelle.belegId} nr={i + 1} groesse={groesse} rahmen={rahmen} onWort={onWort} />)}
+            seiten?.groessen.map((groesse, i) => (
+              <PdfSeite key={i} belegId={quelle.belegId} archiv={quelle.archiv} nr={i + 1} groesse={groesse} rahmen={rahmen} onWort={onWort} />
+            ))}
           {seiten && seiten.seiten > seiten.groessen.length && (
             <p className="seiten-mehr small muted">
-              Die Vorschau zeigt die ersten {seiten.groessen.length} von {seiten.seiten} Seiten.{" "}
-              <a href={oeffnen} target="_blank" rel="noreferrer">
-                Ganze Datei öffnen
-              </a>
+              Die Vorschau zeigt die ersten {seiten.groessen.length} von {seiten.seiten} Seiten. <NewTabLink href={oeffnen}>Ganze Datei öffnen</NewTabLink>
             </p>
           )}
         </div>

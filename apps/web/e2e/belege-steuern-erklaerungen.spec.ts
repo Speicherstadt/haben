@@ -661,7 +661,9 @@ test("Zusammenfassende Meldung außerhalb von Haben abgegeben: Abgabe vermerken,
   await expect(page.getByRole("region", { name: "Abgegeben" })).toContainText("stimmt mit den Rechnungen überein");
   await expect(vermerk).toHaveCount(0);
   const verlauf = page.getByRole("region", { name: "Verlauf" });
-  await expect(verlauf).toContainText(`Abgabe vermerkt außerhalb von Haben 1 Zeile, Kennung BZSt-0815-4711 Protokoll Abgegeben 20.10.${year}`);
+  await expect(verlauf).toContainText(
+    `Abgabe vermerkt außerhalb von Haben 1 Zeile, Kennung BZSt-0815-4711 Protokoll (öffnet in neuem Tab) Abgegeben 20.10.${year}`,
+  );
   const protokoll = await page.request.get((await verlauf.getByRole("link", { name: "Protokoll" }).getAttribute("href"))!);
   expect(protokoll.headers()["content-type"]).toContain("application/pdf");
 });
