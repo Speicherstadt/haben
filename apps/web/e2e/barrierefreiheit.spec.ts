@@ -394,7 +394,7 @@ test("Anlagenformular: Privatnutzung mit Überschrift, Umsatzsteuerhinweis und M
   expect(await axe(page), "/anlagen/neu mit Privatnutzung und Listenpreis").toEqual([]);
   await ust.uncheck();
   await expect(privat).toContainText("Je Monat 100,00 € Entnahme. Gebucht wird mit der AfA zum Jahresende.");
-  // Nur für die Art Fahrzeug
+  // Nur bei Fahrzeugen und Sonstigen Transportmitteln (Fahrrad, #530), nicht bei Büroausstattung
   await pickOption(art, "Büromöbel und Büroeinrichtung");
   await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
 });

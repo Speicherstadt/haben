@@ -201,7 +201,9 @@ export async function euerYear(year: number): Promise<EuerYear> {
       abgang: a.year!.disposal,
       buchwertEnde: a.year!.closing,
       // Antrieb ist bei erfasster Privatnutzung und bei der AfA nach § 7 Abs. 2a EStG bekannt; sonst gilt das Kfz als Verbrenner
-      ...(a.kind === "kfz" ? { elektro: a.method === "elektro" || (a.privateUse ? a.privateUse.drive !== "verbrenner" : false) } : {}),
+      ...(a.kind === "kfz"
+        ? { elektro: a.method === "elektro" || (a.privateUse && a.privateUse.vehicle !== "fahrrad" ? a.privateUse.drive !== "verbrenner" : false) }
+        : {}),
     }));
 
   const pendingAssets = assets.filter((a) => a.pending).length;

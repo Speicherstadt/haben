@@ -17,6 +17,7 @@ import styles from "../../../styles/auswertungen.css?url";
 
 import { GeleasteFahrzeuge } from "./-fahrzeuge.tsx";
 import { IabAnlagen } from "./-iab.tsx";
+import { offenGrund, privatnutzungText, sichtbareAnlagen } from "./-liste.ts";
 
 export const Route = createFileRoute("/_app/anlagen/")({
   validateSearch: z.object({ jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))) }),
@@ -43,7 +44,7 @@ function AssetsPage() {
   // Der Name sagt, was gebucht wird (DESIGN.md › Rückfragen)
   const buchenWas = data.pending > 0 ? (offeneFahrzeuge.length > 0 ? "AfA und Privatnutzung" : "AfA") : "Privatnutzung";
   const buchenTitel = `${buchenWas} ${year} buchen`;
-  // Private Kfz-Nutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
+  // Privatnutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
   const { rechtsform, bilanzAbJahr, bilanzEinstieg } = Route.useRouteContext();
   const person = !isKapitalgesellschaft(rechtsform);
   const euer = gewinnermittlungImJahr({ rechtsform, bilanzAbJahr, bilanzEinstieg }, year) === "euer";
@@ -55,7 +56,7 @@ function AssetsPage() {
   const years = [...new Set([currentYear(), year, ...assets.flatMap((a) => a.schedule.map((r) => r.year)).filter((y) => y <= currentYear() + 1)])].sort(
     (a, b) => b - a,
   );
-  const shown = assets.filter((a) => a.year !== null || (a.closing !== null && a.closing > 0));
+  const shown = sichtbareAnlagen(assets, year);
   const total = (pick: (a: (typeof assets)[number]) => number) => shown.reduce((s, a) => s + pick(a), 0);
 
   const bookNow = () => {
@@ -106,8 +107,8 @@ function AssetsPage() {
       <ConfirmDialog open={confirming} title={`${buchenTitel}?`} confirmLabel={`${buchenWas} buchen`} onConfirm={bookNow} onClose={() => setConfirming(false)}>
         {data.pending > 0 && (
           <p>
-            Die Abschreibungen {person && "und die private Kfz-Nutzung "}für {year} werden für {data.pending} {data.pending === 1 ? "Anlage" : "Anlagen"}{" "}
-            gebucht und festgeschrieben; danach lassen sich Anschaffungskosten, Nutzungsdauer und Abgang in {year} nicht mehr ändern.
+            Die Abschreibungen {person && "und die Privatnutzung "}für {year} werden für {data.pending} {data.pending === 1 ? "Anlage" : "Anlagen"} gebucht und
+            festgeschrieben; danach lassen sich Anschaffungskosten, Nutzungsdauer und Abgang in {year} nicht mehr ändern.
           </p>
         )}
         {offeneFahrzeuge.length > 0 && (
@@ -158,7 +159,7 @@ function AssetsPage() {
                   {asset.name}
                   <div className="small muted">
                     {ASSET_KINDS[asset.kind].label} · {ASSET_METHODS[asset.method]}
-                    {asset.privateUseYear && asset.privateUseYear.months.length > 0 ? ` · Privatnutzung ${formatEuro(asset.privateUseYear.withdrawal)}` : ""}
+                    {privatnutzungText(asset)}
                   </div>
                 </div>
                 <div className="small">
@@ -173,8 +174,8 @@ function AssetsPage() {
                 <div>
                   {asset.bookedYears.includes(year) ? (
                     <Status tone="ok">Gebucht</Status>
-                  ) : asset.year && (asset.year.depreciation || asset.year.specialDepreciation || asset.year.disposal) ? (
-                    <Status detail="AfA nicht gebucht">Offen</Status>
+                  ) : offenGrund(asset) ? (
+                    <Status detail={offenGrund(asset)!}>Offen</Status>
                   ) : null}
                 </div>
               </Link>

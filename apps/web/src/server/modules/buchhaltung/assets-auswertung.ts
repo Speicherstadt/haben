@@ -36,8 +36,8 @@ export async function depreciationForEuer(year: number, q: Db | Tx = db): Promis
 }
 
 /**
- * Private Kfz-Nutzung und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf; die Privatnutzung
- * schon gebuchter Anlagen wie gebucht, damit EÜR und Abgleich zum Journal passen
+ * Privatnutzung (beim Fahrrad nur Umsatzsteuer) und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer
+ * darauf; die Privatnutzung schon gebuchter Anlagen wie gebucht, damit EÜR und Abgleich zum Journal passen
  */
 export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
   const assets = await q.select().from(schema.assets);
@@ -56,7 +56,7 @@ export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise
   return result;
 }
 
-/** Private Kfz-Nutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug */
+/** Privatnutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug oder Fahrrad */
 export async function privateUseForMonth(year: number, month: number, q: Db | Tx = db) {
   const assets = await q.select().from(schema.assets);
   const kleinunternehmer = await kleinunternehmerInYear(year, q);

@@ -9,6 +9,22 @@ const withdrawalSchema = z.object({
   inputVat: z.boolean(),
 });
 
+/** Firmenwagen nach der Listenpreismethode (CarPrivateUse in @haben/core) */
+const carPrivateUseSchema = z.object({
+  listPrice: inCents(z.number().int().min(100).max(100_000_000_00)),
+  drive: z.enum(CAR_DRIVE_KEYS),
+  rate: inBasisPoints(z.union([z.literal(100), z.literal(50), z.literal(25)])),
+  vat: z.boolean(),
+});
+
+/** Fahrrad oder E-Bike, nur Umsatzsteuer (BikePrivateUse in @haben/core, #530) */
+const bikePrivateUseSchema = z.object({
+  vehicle: z.literal("fahrrad"),
+  listPrice: inCents(z.number().int().min(100).max(100_000_000_00)),
+  vat: z.boolean(),
+  withCostDeduction: z.boolean(),
+});
+
 /**
  * Anlage aus der Vorgänger-Buchhaltung übernehmen (z. B. aus dem Anlagenverzeichnis von Lexoffice).
  * Neue Anschaffungen entstehen beim Buchen eines Belegs mit Kategorie „Anlagegut“.
@@ -33,16 +49,8 @@ export const assetInputSchema = z.object({
   disposalDate: isoDate.nullable(),
   /** Abgang als Entnahme ins Privatvermögen (#1970), nur mit Abgangsdatum und im Einzelunternehmen */
   disposalWithdrawal: withdrawalSchema.nullable().default(null),
-  /** Nur bei Fahrzeugen: private Nutzung nach der Listenpreismethode */
-  privateUse: z
-    .object({
-      listPrice: inCents(z.number().int().min(100).max(100_000_000_00)),
-      drive: z.enum(CAR_DRIVE_KEYS),
-      rate: inBasisPoints(z.union([z.literal(100), z.literal(50), z.literal(25)])),
-      vat: z.boolean(),
-    })
-    .nullable()
-    .default(null),
+  /** Private Nutzung: bei Fahrzeugen nach der Listenpreismethode, bei Fahrrädern unter „Sonstige Transportmittel“ nur Umsatzsteuer */
+  privateUse: z.union([bikePrivateUseSchema, carPrivateUseSchema]).nullable().default(null),
   note: z.string().max(2000),
 });
 
