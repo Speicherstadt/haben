@@ -303,8 +303,9 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await go("/rechnungen/neu");
   // Der Leistungszeitraum steht oben, Format und Währung eingeklappt unter den Positionen (#355)
   for (const feld of ["Leistung von", "Leistung bis"]) {
+    // Playwright trennt den absolut positionierten Tab-Hinweis mit einem Leerzeichen vom folgenden Punkt.
     await expect(page.getByLabel(feld, { exact: true })).toHaveAccessibleDescription(
-      /^Leer gilt das Rechnungsdatum \(\d{2}\.\d{2}\.\d{4}\)\. Erst mit Leistungstag erkennt Haben eine Vorauszahlung \(öffnet in neuem Tab\)\.$/,
+      /^Leer gilt das Rechnungsdatum \(\d{2}\.\d{2}\.\d{4}\)\. Erst mit Leistungstag erkennt Haben eine Vorauszahlung \(öffnet in neuem Tab\) \.$/,
     );
   }
   await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
