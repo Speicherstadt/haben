@@ -1,5 +1,5 @@
 {
-  "id": "0ec97271-110c-419c-bc53-ef4154f7fa68",
+  "id": "46b4fe19-c293-4899-b7f9-e5cf20f4c741",
   "prevId": "40c4872d-4e43-4105-ade6-b72d25c9dc1e",
   "version": "7",
   "dialect": "postgresql",
@@ -8089,12 +8089,6 @@
         "stated_gross": {
           "name": "stated_gross",
           "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "abrechnung": {
-          "name": "abrechnung",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -20470,12 +20464,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "payment": {
           "name": "payment",

@@ -211,22 +211,27 @@ export async function getDeliveryNote(id: string) {
   return note ?? null;
 }
 
-/** Lieferscheine zu Bestätigungen, Entwürfe zuerst, dann die festgeschriebenen absteigend nach Nummer */
-export async function listDeliveryNotes(filter: { confirmationId: string } | { quoteId: string }) {
-  const of = (column: typeof drafts.orderConfirmationId | typeof finals.orderConfirmationId) =>
-    "confirmationId" in filter
-      ? eq(column, filter.confirmationId)
-      : sql`${column} in (select ${confirmations.id} from ${confirmations} where ${confirmations.quoteId} = ${filter.quoteId})`;
+/**
+ * Lieferscheine zu einer Bestätigung, zu den Bestätigungen eines Angebots oder zu einer Rechnung (#2995), Entwürfe zuerst,
+ * dann die festgeschriebenen absteigend nach Nummer
+ */
+export async function listDeliveryNotes(filter: { confirmationId: string } | { quoteId: string } | { invoiceId: string }) {
+  const of = (table: typeof drafts | typeof finals) =>
+    "invoiceId" in filter
+      ? eq(table.invoiceId, filter.invoiceId)
+      : "confirmationId" in filter
+        ? eq(table.orderConfirmationId, filter.confirmationId)
+        : sql`${table.orderConfirmationId} in (select ${confirmations.id} from ${confirmations} where ${confirmations.quoteId} = ${filter.quoteId})`;
   const [open, done] = await Promise.all([
     db
       .select({ id: drafts.id, issueDate: drafts.issueDate, confirmationId: drafts.orderConfirmationId, replacesId: drafts.replacesId })
       .from(drafts)
-      .where(of(drafts.orderConfirmationId))
+      .where(of(drafts))
       .orderBy(desc(drafts.createdAt)),
     db
       .select({ id: finals.id, number: finals.number, issueDate: finals.issueDate, confirmationId: finals.orderConfirmationId, replacesId: finals.replacesId })
       .from(finals)
-      .where(of(finals.orderConfirmationId))
+      .where(of(finals))
       .orderBy(desc(finals.numberYear), desc(finals.numberCounter)),
   ]);
   const [{ cancelled, replacedBy }, predecessors] = await Promise.all([

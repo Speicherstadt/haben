@@ -41,22 +41,19 @@ interface Anteileinheit {
   nenner: bigint;
 }
 
+/** Größter gemeinsamer Teiler zweier nicht-negativer Zahlen; 1 für 0 und 0 */
+function teiler(a: bigint, b: bigint): bigint {
+  if (b === 0n) return a === 0n ? 1n : a;
+  return teiler(b, a % b);
+}
+
 /** Einen Bruch kürzen und positiv machen; ein Anteil liegt zwischen 0 und 1 */
 function bruch(zaehler: bigint, nenner: bigint): { zaehler: bigint; nenner: bigint } {
   if (nenner === 0n) return { zaehler: 0n, nenner: 1n };
-  let a = zaehler < 0n ? -zaehler : zaehler;
-  let b = nenner < 0n ? -nenner : nenner;
-  let x = a;
-  let y = b;
-  while (y !== 0n) {
-    const rest = x % y;
-    x = y;
-    y = rest;
-  }
-  const teiler = x === 0n ? 1n : x;
-  a = a / teiler;
-  b = b / teiler;
-  return { zaehler: a, nenner: b };
+  const a = zaehler < 0n ? -zaehler : zaehler;
+  const b = nenner < 0n ? -nenner : nenner;
+  const g = teiler(a, b);
+  return { zaehler: a / g, nenner: b / g };
 }
 
 /**
@@ -122,6 +119,21 @@ function anteilMal(teil: NettoSteuer, einheit: Anteileinheit): NettoSteuer {
   return { net: roundHalfAwayFromZero(teil.net * q), tax: roundHalfAwayFromZero(teil.tax * q) };
 }
 
+/** Die Entnahme je Position eines Steuersatzes: die Differenz des Satzes fällt nach Netto auf seine Kostenpositionen */
+function entnahmeJePosition(zeile: NettoSteuer, imSatz: readonly Anteileinheit[]): NettoSteuer[] {
+  const nettoGewichte = imSatz.map((e) => Math.abs(e.gesamt.net));
+  const bruttoGewichte = imSatz.map((e) => Math.abs(e.gesamt.net + e.gesamt.tax));
+  const gewichte = nettoGewichte.some((w) => w > 0) ? nettoGewichte : bruttoGewichte.some((w) => w > 0) ? bruttoGewichte : imSatz.map(() => 1);
+  const netTeile = distribute(zeile.net, gewichte);
+  const taxTeile = distribute(zeile.tax, gewichte);
+  return imSatz.map((e, i) => anteilMal({ net: netTeile[i]!, tax: taxTeile[i]! }, e));
+}
+
+/** Summe der Entnahmen mehrerer Positionen */
+function summe(teile: readonly NettoSteuer[]): NettoSteuer {
+  return teile.reduce((s, t) => ({ net: s.net + t.net, tax: s.tax + t.tax }), { net: 0, tax: 0 });
+}
+
 export type AbrechnungPrivat = { verschieden: true } | { verschieden: false; privatteil: Privatteil };
 
 /**
@@ -142,25 +154,8 @@ export function abrechnungPrivatteil(
   const privat = new Map<BasisPoints, NettoSteuer>();
   for (const zeile of amounts) {
     const imSatz = einheiten.filter((e) => e.taxRate === zeile.taxRate);
-    let net = 0;
-    let tax = 0;
-    if (imSatz.length === 0) {
-      const teil = anteilMal({ net: zeile.net, tax: zeile.tax }, erste);
-      net += teil.net;
-      tax += teil.tax;
-    } else {
-      // Die Differenz des Satzes fällt nach Netto auf die Kostenpositionen dieses Satzes
-      const nettoGewichte = imSatz.map((e) => Math.abs(e.gesamt.net));
-      const bruttoGewichte = imSatz.map((e) => Math.abs(e.gesamt.net + e.gesamt.tax));
-      const gewichte = nettoGewichte.some((w) => w > 0) ? nettoGewichte : bruttoGewichte.some((w) => w > 0) ? bruttoGewichte : imSatz.map(() => 1);
-      const netTeile = distribute(zeile.net, gewichte);
-      const taxTeile = distribute(zeile.tax, gewichte);
-      imSatz.forEach((e, i) => {
-        const teil = anteilMal({ net: netTeile[i]!, tax: taxTeile[i]! }, e);
-        net += teil.net;
-        tax += teil.tax;
-      });
-    }
+    const teile = imSatz.length === 0 ? [anteilMal({ net: zeile.net, tax: zeile.tax }, erste)] : entnahmeJePosition(zeile, imSatz);
+    const { net, tax } = summe(teile);
     if (net !== 0 || tax !== 0) privat.set(zeile.taxRate, { net, tax });
   }
   const privatteil: TaxShare[] = [...privat.entries()].sort(([a], [b]) => b - a).map(([rate, t]) => ({ rate, base: t.net, tax: t.tax }));

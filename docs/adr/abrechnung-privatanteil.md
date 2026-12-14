@@ -45,7 +45,7 @@ A lässt den privaten Teil als Betriebsausgabe stehen. Weg C nimmt den Anteil vo
 
 **Folgen:**
 
-- Keine Migration: `documents.abrechnung` (0486) trägt Saldo und Kostensumme, `document_amounts` trägt weiter die Differenz, die Entnahme steht im Journal.
+- Keine Migration: `documents.abrechnung` (0489) trägt Saldo und Kostensumme, `document_amounts` trägt weiter die Differenz, die Entnahme steht im Journal.
 - Die Sperre in `abrechnungKontierung` (`belege/buchungsreife.ts`) fällt für einen einheitlichen Privatanteil; sie bleibt für verschiedene Anteile, mehrere Kategorien und für GmbH und UG.
 - Die Differenz der Abrechnung wird nach Nettokosten auf die Steuersätze verteilt (`abrechnungBetraege` in `belege/extraction-abrechnung.ts`).
 - `positionenDerAbrechnung` gibt den Positionen einer Abrechnung die Steuer ihres eigenen Netto: Ohne sie ließ sich eine Entnahme nach Fläche zu 19 % nicht speichern, und die Buchung könnte den privaten Teil der Vorsteuer nicht abziehen.

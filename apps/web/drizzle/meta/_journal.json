@@ -3407,8 +3407,29 @@
     {
       "idx": 486,
       "version": "7",
-      "when": 1797263358664,
-      "tag": "0486_abrechnung",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1797268428660,
+      "tag": "0487_geleaste_fahrzeuge",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797268432327,
+      "tag": "0488_geleaste_fahrzeuge_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1797276900138,
+      "tag": "0489_abrechnung",
       "breakpoints": true
     }
   ]
