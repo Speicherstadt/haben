@@ -1,5 +1,6 @@
 # Haben-Ergänzungen zu `tdd-review`
 
+- **Zuweisung und fachliche Freigabe (Schritte 0 und 6)** bei eigenständiger Prüfung eines fremden PRs mit Schreibrecht wie bei [`beitrag-pruefen`](../beitrag-pruefen/projekt.md). Den PR vor dem Start weiterer Prüfer übernehmen. Beauftragte Prüfer lassen die Zuweisung unverändert und fordern keine Reviews an.
 - **Testumgebung je Reviewer (Schritt 0):** eigener Worktree und eigene Datenbanknamen auf dem gemeinsamen Testserver mit eigenem Port und Kurznamen (Skill `checks`, Schritt 2), nie die Compose-Instanz `haben-dev`; am Ende Datenbanken und Worktree abräumen, nicht den Server.
 - **Fachlich besonders (Schritt 1):** Buchungen in **SKR03 und SKR04**, **Ist und Soll**, **Einzelunternehmen und GmbH**; Abgleich Journal ↔ Voranmeldung/EÜR, E-Bilanz, DATEV-Export; GoBD-Sperren und Siegel; Geld in ganzen Cent (`docs/entwicklung.md`, Konventionen, „Quellen statt Gedächtnis“).
 - **Testebenen (Schritt 2):** Fachlogik ohne DB in `packages/*` (Vitest); Server mit DB in `apps/web/src/server/modules/` mit `TEST_DATABASE_URL` (ohne Variable übersprungen, beweist nichts); UI-Abläufe mit Playwright in `apps/web/e2e/`.

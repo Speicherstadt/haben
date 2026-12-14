@@ -1,5 +1,15 @@
 # Haben-Ergänzungen zu `beitrag-pruefen`
 
+## Zuweisung und fachliche Freigabe (Schritte 0 und 7)
+
+Nur die leitende Session einer Maintainer-Prüfung ändert Zuweisungen und fordert Reviews an. Bei Selbstprüfung, mitgebrachtem Review, reiner Rangliste oder als beauftragter Subagent nichts davon tun. Das Skript aus dem vertrauenswürdigen Checkout von Haben ausführen, auch wenn der PR aus einem Fork kommt.
+
+- **Übernehmen.** In Haben übernimmt `bun scripts/prs/review.ts uebernehmen <nr>` den Zuweisungsschritt des Skills. Vor Beginn der Prüfung automatisch ausführen, auch vor der ersten Delegation. Erst nach Bestätigung beginnen. Bei eigener bestehender Zuweisung nur eine bekannte Prüfung fortsetzen. Bei fremder Zuweisung oder Fehler den Grund melden, den PR in der Rangliste zeigen und bei der Bearbeitung auslassen.
+- **Abgeben.** Bei Übergabe oder Warten auf den Autor die eigene Zuweisung wie in Schritt 6 aufheben. Das gilt auch, wenn die mitzubringenden Prüfungen fehlen.
+- **Fachliches OK.** Fehlt nach den Prüfungen bei grüner CI und konfliktfreiem PR nur noch Tristans fachliches OK, die Frage mit Quelle und Gegenrechnung nach Vorlage „Heikel“ vorlegen und einmal `bun scripts/prs/review.ts freigabe <nr> <sha>` mit der vollen geprüften Head-SHA ausführen. Zugewiesen bleiben und auf das ausdrückliche OK warten. Bei einem Fehler den Stand melden. Bei neuen Commits die Änderungen erneut prüfen.
+
+Ohne Bun dieselben Regeln mit `gh` in `Speicherstadt/haben` anwenden. Vor und nach `gh pr edit <nr> --add-assignee @me` die Assignees lesen. Bei gleichzeitiger Übernahme nur die eigene neue Zuweisung zurücknehmen. Ist Tristan selbst Autor oder Prüfer, ihn direkt fragen. Sonst vor `gh pr edit <nr> --add-reviewer firsttris` den Stand, die eigene Zuweisung, offene Anfragen und vorhandene Reviews prüfen. Bei bestehender Anfrage oder vorliegendem Urteil zum Stand nichts erneut anfordern. Jede neue Anfrage am geprüften Stand kontrollieren.
+
 ## Schritt 1 – Wollen wir das?
 
 - **Nutzen gegen Last:** Lizenz passend zur AGPL-3.0, `package.json`, `bun.lock`, `trustedDependencies`, Sonderfälle in Buchung und Steuer, jährliche Wartung (Jahreswerte).

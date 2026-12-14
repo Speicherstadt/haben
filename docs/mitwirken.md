@@ -328,7 +328,13 @@ Jeder Pull Request mit Code bekommt vor dem Merge ein unabhängiges **TDD-Review
     - Bei einem Ersatz-Pull-Request steht `Co-authored-by:` mit dem Beitragenden in der Beschreibung, und sein Pull Request wird mit Link auf den Ersatz geschlossen.
     - Danach ein kurzer Bericht an den, der die Prüfung aufgerufen hat: zwei, drei Sätze, was das Problem war und was sich geändert hat, darunter als Liste PR-Link, Befunde, CI-Stand und was offen bleibt.
 
-**Runden:**
+#### Wer prüft gerade?
+
+Wer mit Schreibrecht die Prüfung eines fremden Pull Requests übernimmt, trägt sich vorher bei GitHub als Assignee ein. Ist dort außer dem Autor schon jemand anderes eingetragen, stimmt euch zuerst ab. Nach zwei Tagen ohne Commit oder Kommentar kannst du nachfragen. Gibst du die Prüfung ab oder wartest auf Nachbesserungen des Autors, entferne deine Zuweisung. Nach dem Merge bleibt sie stehen.
+
+Fehlt bei grüner CI nur noch die [fachliche Freigabe](#wer-mergt-was), fordere einmal ein Review von Tristan (`@firsttris`) an. Ist er selbst Autor oder Prüfer, kläre die Frage direkt mit ihm. Deine Zuweisung bleibt währenddessen bestehen.
+
+#### Runden
 
 - Eine; eine zweite nur, wenn die erste Fixes am Code gebracht hat, denn die hat sonst niemand geprüft. Ein Codex- oder anderes KI-Review zählt zur selben Runde und prüft denselben Stand.
 - Weitere Runden nur nach einem schweren Befund (Sicherheit, falsche Buchung oder Steuer, GoBD, Datenverlust), und nur für den Fix; höchstens vier Runden.

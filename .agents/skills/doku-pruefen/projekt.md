@@ -1,5 +1,6 @@
 # Haben-Ergänzungen zu `doku-pruefen`
 
+- **Zuweisung und fachliche Freigabe (Schritte 0 und 7)** wie bei [`tdd-review`](../tdd-review/projekt.md), auch bei reiner Doku.
 - **Geltungsbereich (Schritt 1):** neben `*.md` auch `mkdocs.yml` prüfen (`git diff origin/main...<branch> -- '*.md' mkdocs.yml`).
 - **Nicht streichen (Schritt 3):** zusätzlich Konten sowie Warnungen zu Steuer und GoBD.
 - **Erzeugtes & Sonderfälle (Schritt 5):**

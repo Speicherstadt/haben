@@ -5,6 +5,8 @@ const pr = (teil: Partial<PullRequest> = {}): PullRequest => ({
   number: 1,
   title: "Bank: x",
   author: { login: "jemand" },
+  assignees: [],
+  reviewRequests: [],
   isDraft: false,
   isCrossRepository: false,
   mergeable: "MERGEABLE",
@@ -118,6 +120,18 @@ describe("selbstpruefungAktuell", () => {
 });
 
 describe("rangliste", () => {
+  it("unterscheidet eine Review-Anfrage an Tristan von einer übernommenen Prüfung", () => {
+    const angefragt = pr({ assignees: [{ login: "anna" }], reviewRequests: [{ login: "firsttris" }] });
+    expect(lage(angefragt, M)).toMatchObject({ pruefende: ["anna"], maintainerAngefragt: true });
+    expect(lage(pr({ reviewRequests: [{ login: "bea" }] }), M).maintainerAngefragt).toBe(false);
+  });
+
+  it("zeigt alle prüfenden Personen, auch wenn der Autor mit zugewiesen ist", () => {
+    const belegt = pr({ assignees: [{ login: "jemand" }, { login: "anna" }, { login: "bea" }] });
+    const frei = pr({ number: 2, assignees: [{ login: "jemand" }] });
+    expect(rangliste([belegt, frei], M).map((eintrag) => eintrag.pruefende)).toEqual([["anna", "bea"], []]);
+  });
+
   it("ohne Entwürfe, nach Platz und Alter", () => {
     const liste = rangliste(
       [

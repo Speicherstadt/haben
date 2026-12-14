@@ -1,6 +1,8 @@
 import werkbank from "../../.github/werkbank.json" with { type: "json" };
 
 const heiklePfade = werkbank.heikel.map((muster) => new RegExp(muster));
+export const MAINTAINER = "firsttris";
+export const REPO = "Speicherstadt/haben";
 
 /*
  * Vorschlag für die Rangliste der offenen Pull Requests (Skill `prs-abarbeiten`, Schritt 2) aus dem, was sich ohne
@@ -21,6 +23,8 @@ export type PullRequest = {
   number: number;
   title: string;
   author: { login: string };
+  assignees: { login: string }[];
+  reviewRequests: { login?: string }[];
   isDraft: boolean;
   isCrossRepository: boolean;
   mergeable: string;
@@ -42,8 +46,19 @@ export type Lage = {
   heikel: boolean;
   migrationen: string[];
   dateien: number;
+  pruefende: string[];
+  maintainerAngefragt: boolean;
   grund: string;
 };
+
+/** Die Zuweisung an den Autor selbst belegt kein Review. */
+export function pruefende(pr: Pick<PullRequest, "author" | "assignees">): string[] {
+  return pr.assignees.map((person) => person.login).filter((login) => login !== pr.author.login);
+}
+
+export function maintainerAngefragt(pr: Pick<PullRequest, "reviewRequests">): boolean {
+  return pr.reviewRequests.some((person) => person.login === MAINTAINER);
+}
 
 /** Ab so vielen Dateien gilt ein Pull Request als groß (Platz 3) */
 export const GROSS = 15;
@@ -64,8 +79,8 @@ function letzteLaeufe(checks: Check[]): Check[] {
 }
 
 export function ci(alle: Check[]): { ci: Ci; rot: string[] } {
-  if (alle.length === 0) return { ci: "nicht gelaufen", rot: [] };
   const checks = letzteLaeufe(alle);
+  if (checks.every((c) => c.conclusion === "SKIPPED")) return { ci: "nicht gelaufen", rot: [] };
   const rot = checks.filter((c) => ROT.includes(c.conclusion ?? c.state ?? "")).map((c) => c.name ?? "?");
   if (rot.length > 0) return { ci: "rot", rot };
   const offen = checks.some((c) => (c.status && c.status !== "COMPLETED") || c.state === "PENDING");
@@ -104,7 +119,17 @@ export function lage(pr: PullRequest, maintainer: string[]): Lage {
     .map((k) => k.createdAt)
     .sort();
   const unserLetzter = unsere.at(-1);
-  const basis = { number: pr.number, title: pr.title, ci: stand, roteChecks: rot, heikel, migrationen: neu, dateien: dateien.length };
+  const basis = {
+    number: pr.number,
+    title: pr.title,
+    ci: stand,
+    roteChecks: rot,
+    heikel,
+    migrationen: neu,
+    dateien: dateien.length,
+    pruefende: pruefende(pr),
+    maintainerAngefragt: maintainerAngefragt(pr),
+  };
 
   // Nachbesserungen auf unsere Befunde kommen vor fehlenden Prüfungen (prs-abarbeiten, Platz 7)
   if (unserLetzter && letzterCommit > unserLetzter) return { ...basis, platz: 4, grund: "neue Commits seit unserem letzten Kommentar" };
