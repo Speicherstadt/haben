@@ -429,29 +429,35 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
   await expect(blatt).toBeVisible();
   await geladen(blatt.getByRole("img", { name: "Seite 1" }));
   await stand(blatt, 1, 2);
-  await expect(kopf(blatt).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
-  // Am Handy die ganze Leiste, schmal angeordnet: mit Suche und Drucken
-  await expect(leiste(blatt).getByRole("search")).toBeVisible();
-  await expect(leiste(blatt).getByRole("button", { name: "Drucken" })).toBeVisible();
+  // Am Handy die ganze Leiste, schmal angeordnet, in einer Zeile: vorn Seite, Zoom und die Suche als Lupe; was nicht
+  // passt, steht hinter „Mehr“ am Ende, nie in einer Zeile für sich
   await expect(leiste(blatt)).toHaveAttribute("data-narrow", "");
-  // Zwei Zeilen: oben Seite, Suche, Drucken, Auge und „Öffnen“, darunter Zoom und Drehen, nicht Auge und „Öffnen“ für sich
-  // In einem Zug gemessen: Das Blatt fährt noch herein
-  const reihen = () =>
-    leiste(blatt).evaluate((el) => {
-      const oben = (teil: string) => Math.round(el.querySelector(teil)!.getBoundingClientRect().top - el.getBoundingClientRect().top);
-      return {
-        oeffnen: oben(".beleg-ansicht-teil a"),
-        seite: oben('input[aria-label="Seite"]'),
-        drucken: oben('button[aria-label="Drucken"]'),
-        zoom: oben('button[aria-label="Herauszoomen"]'),
-        drehen: oben('button[aria-label="Drehen"]'),
-      };
+  await expect.poll(() => zeilen(blatt)).toBe(1);
+  await expect(leiste(blatt).getByRole("button", { name: "Im Beleg suchen" })).toBeVisible();
+  await expect(leiste(blatt).getByRole("button", { name: "Herauszoomen" })).toBeVisible();
+  const mehr = leiste(blatt).getByRole("button", { name: "Mehr", exact: true });
+  const tafel = leiste(blatt).getByRole("group", { name: "Mehr", exact: true });
+  await expect(tafel).toBeHidden();
+  await mehr.click();
+  await expect(mehr).toHaveAttribute("aria-expanded", "true");
+  await expect(tafel).toBeVisible();
+  // Was darin steht, tut, was es soll: „Öffnen“ zeigt das Original im eigenen Tab
+  const [tab] = await Promise.all([page.waitForEvent("popup"), tafel.getByRole("link", { name: "Öffnen" }).click()]);
+  expect(new URL(tab.url()).pathname).toBe(datei);
+  await tab.close();
+  // Am kleinen Telefon (320 px) gehen auch Drehen und Drucken dahinter; Drucken öffnet von dort den Druckdialog (abgefangen)
+  try {
+    await page.setViewportSize({ width: 320, height: HANDY.height });
+    await expect.poll(() => zeilen(blatt)).toBe(1);
+    if (!(await tafel.isVisible())) await mehr.click();
+    await page.evaluate(() => {
+      window.print = () => document.body.setAttribute("data-gedruckt", "");
     });
-  const { oeffnen: app, seite, drucken, zoom, drehen } = await reihen();
-  expect(app).toBe(seite);
-  expect(drucken).toBe(seite);
-  expect(zoom).toBeGreaterThan(seite);
-  expect(drehen).toBe(zoom);
+    await tafel.getByRole("button", { name: "Drucken" }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-gedruckt", "");
+  } finally {
+    await page.setViewportSize(HANDY);
+  }
   // Hereingefahren steht das Blatt unten am Rand und füllt die Breite
   await expect.poll(async () => Math.round((await groesse(blatt)).y + (await groesse(blatt)).height)).toBe(HANDY.height);
   expect(Math.round((await groesse(blatt)).width)).toBe(HANDY.width);
@@ -467,7 +473,8 @@ const zeilen = (von: Page | Locator) =>
     (el) =>
       new Set(
         [...el.children]
-          .filter((teil) => teil.getClientRects().length > 0)
+          // Die Tafel hinter „Mehr“ klappt unter der Leiste auf, sie ist keine Zeile
+          .filter((teil) => teil.getClientRects().length > 0 && getComputedStyle(teil).position !== "absolute")
           .map((teil) => {
             const r = teil.getBoundingClientRect();
             return Math.round(r.top + r.height / 2);
@@ -505,6 +512,8 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     await expect.poll(() => ueberstand(page)).toBe(0);
     await expect.poll(() => zeilen(page)).toBe(1);
     await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toBeVisible();
+    await expect(leiste(page).getByRole("button", { name: "Drehen" })).toBeVisible();
+    await expect(leiste(page).getByRole("button", { name: "Mehr", exact: true })).toBeHidden();
     // Im großen Blatt die ganze Leiste, breit angeordnet
     await vergroessern.click();
     const blatt = page.getByRole("dialog", { name: "Beleg" });

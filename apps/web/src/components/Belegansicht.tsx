@@ -1,6 +1,6 @@
 import type { PageText, Word } from "@speicherstadt/pdf/text-layer";
 import { createPdfViewer, type PdfViewer, type PdfViewerSource, type ToolbarItem } from "@speicherstadt/pdf/viewer";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ANSICHT_TEXTE, ansichtFehler, ansichtFehlerText, geduldig, seitenInfo } from "../lib/belegansicht.ts";
 import { BILDBREITEN, SEITEN_HOECHSTENS, SUCHE_HOECHSTENS } from "../lib/belegseiten.ts";
@@ -8,7 +8,7 @@ import { SEITENANSICHT_GRUPPE } from "../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { getBelegSeiten, getBelegSeitentext, sucheImBeleg } from "../server/functions/belegseiten.ts";
-import { FundBoxen, FundListe, FundSchalter } from "./Fundstellen.tsx";
+import { FundBoxen, FundListe, FundSchalter, type FundZeigen, useSpaltenAnsicht } from "./Fundstellen.tsx";
 import { Icon } from "./Icon.tsx";
 
 /** Klick auf ein Wort der Textebene: das Wort mit seiner Lage auf der Seite in Punkt, und die Seite (ab 1) */
@@ -81,11 +81,14 @@ function quelleFuer(quelle: Belegquelle, gemessen: (info: { pages: number; sizes
 
 /**
  * Breite der Ansicht in Stufen, gemessen von Haben an `.beleg-ansicht`: breit (über 480 px, das große Blatt hinter
- * „Vergrößern“) mit der ganzen Leiste in einer Zeile, schmal (am Handy, im Fenster der Belegliste) mit dem Zoom in einer
- * Zeile für sich, eng (bis 360 px, die Spalte von 300 px) mit „Öffnen“ nur als Symbol
+ * „Vergrößern“) mit der ganzen Leiste, schmal (am Handy, im Fenster der Belegliste), eng (bis 360 px, die Spalte von
+ * 300 px) mit „Öffnen“ nur als Symbol. Wie dicht die Leiste steht und was hinter „Mehr“ geht, misst der Viewer selbst
  */
 const leistenBreite = (px: number) => (px > 480 ? "breit" : px > 360 ? "schmal" : "eng");
 type Stufe = ReturnType<typeof leistenBreite>;
+
+/** Rand in Punkt um eine Fundstelle, wenn der Viewer zu ihr rollt: Platz für Kontur und Nummer */
+const FUND_RAND_PT = 16;
 
 /** Die Spalte neben dem Formular (PreviewLayout mit `file`), nicht das Blatt hinter „Vergrößern“ */
 const imSpalte = (element: Element) => element.closest(".preview-pane-file") !== null;
@@ -94,14 +97,15 @@ const imSpalte = (element: Element) => element.closest(".preview-pane-file") !==
 type Plaetze = { auge: HTMLElement; oeffnen: HTMLElement };
 
 /**
- * Die Teile der Leiste in Habens Reihenfolge (`createToolbar`). Neben dem Formular wie die alte Leiste: Seite links,
- * rechts Auge, Zoom, Drehen und „Öffnen“. Im großen Blatt dazu die Suche, die den Platz füllt, „Ganze Seite“ und
- * Drucken. Am Handy und im Fenster oben Seite, Suche, Drucken, Auge und „Öffnen“, darunter rechts Zoom und Drehen
+ * Die Teile der Leiste in Habens Reihenfolge (`createToolbar`), das Wichtige vorn: Schmal bleibt die Leiste eine Zeile,
+ * was nicht passt, geht vom Ende her hinter „Mehr“. Neben dem Formular wie die alte Leiste: Seite links, rechts Auge,
+ * Zoom, Drehen und „Öffnen“. Im großen Blatt dazu die Suche, die den Platz füllt, „Ganze Seite“ und Drucken. Am Handy
+ * und im Fenster der Belegliste nach Zoom die Suche (eine Lupe), Drehen, Drucken und „Öffnen“
  */
 function leistenTeile(spalte: boolean, stufe: Stufe | undefined, { auge, oeffnen }: Plaetze): ToolbarItem[] {
   if (spalte) return ["pages", "spacer", auge, "zoom", "rotate", oeffnen];
   if (stufe === "breit") return ["pages", "search", auge, "zoom", "fit", "rotate", "print", oeffnen];
-  return ["pages", "search", "print", "spacer", auge, oeffnen, "spacer", "zoom", "rotate"];
+  return ["pages", "spacer", auge, "zoom", "search", "rotate", "print", oeffnen];
 }
 
 /**
@@ -169,7 +173,31 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
     ort.append(neu.element);
     return () => neu.destroy();
   }, [viewer, plaetze, stufe]);
-  return { flaeche, leiste, plaetze, info, ebenen };
+  // Zu einer Fundstelle rollt der Viewer selbst, nur seinen Bereich, nie die Seite: Wer im Formular tippt, bleibt, wo er
+  // ist. Steht ihre Box schon ganz in der Fläche, rollt nichts. Die Box ist ein Anteil der Seite, der Viewer rechnet in Punkt
+  const zeigen = useCallback<FundZeigen>(
+    (fund) => {
+      const groesse = info?.sizes[fund.seite - 1];
+      if (!viewer || !groesse) return;
+      const box = flaeche.current?.querySelector(`[data-fund-box="${fund.nr}"]`)?.getBoundingClientRect();
+      const rahmen = flaeche.current?.getBoundingClientRect();
+      if (box && rahmen && box.top >= rahmen.top && box.bottom <= rahmen.bottom && box.left >= rahmen.left && box.right <= rahmen.right) return;
+      // Mit Rand: Kontur und Nummer an der Box sollen mit ins Bild, nicht an der Kante abgeschnitten stehen
+      const { x, y, breite, hoehe } = fund.box;
+      const rand = FUND_RAND_PT;
+      viewer.show({
+        page: fund.seite,
+        boxes: [
+          { x: x * groesse.width - rand, y: y * groesse.height - rand, width: breite * groesse.width + 2 * rand, height: hoehe * groesse.height + 2 * rand },
+        ],
+      });
+    },
+    [viewer, info],
+  );
+  const [spalte, setSpalte] = useState(false);
+  useEffect(() => setSpalte(flaeche.current ? imSpalte(flaeche.current) : false), []);
+  useSpaltenAnsicht(spalte ? zeigen : null);
+  return { flaeche, leiste, plaetze, info, ebenen, zeigen };
 }
 
 /** „Öffnen“ im eigenen Tab, am Ende der Leiste. Eng (Ansicht bis 360 px) nur das Symbol mit dem Namen */
@@ -208,7 +236,7 @@ export function Belegansicht({
 }) {
   useTastenkuerzel(SEITENANSICHT_GRUPPE, {});
   const { ref, step } = useWidthStep(leistenBreite);
-  const { flaeche, leiste, plaetze, info, ebenen } = useViewer(quelle, oeffnen, onWort, step);
+  const { flaeche, leiste, plaetze, info, ebenen, zeigen } = useViewer(quelle, oeffnen, onWort, step);
   const mehr = info && info.pages > SEITEN_HOECHSTENS ? info.pages : null;
   return (
     <div className={step === "eng" ? "beleg-ansicht beleg-ansicht-eng" : "beleg-ansicht"} ref={ref}>
@@ -228,7 +256,7 @@ export function Belegansicht({
       {plaetze && createPortal(<Oeffnen oeffnen={oeffnen} eng={step === "eng"} />, plaetze.oeffnen)}
       {/* Die Boxen der Fundstellen in der Ebene jeder Seite: Sie drehen und zoomen mit ihr */}
       {[...ebenen].map(([seite, ebene]) => createPortal(<FundBoxen seite={seite} />, ebene, `fund-${seite}`))}
-      <FundListe />
+      <FundListe zeigen={zeigen} />
     </div>
   );
 }

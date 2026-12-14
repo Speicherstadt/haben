@@ -2380,10 +2380,11 @@ fieldset.card > legend + * { clear: both; }
 [data-theme="pflaume"] .beleg-ansicht { --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6; }
 [data-theme="graphit"] .beleg-ansicht { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
 /* Die Farben des Viewers aus den Theme-Tokens, auf ihm und auf der Leiste, die Haben frei hinstellt: Beide setzen ihre
-   Vorgaben selbst, geerbt käme nichts an. Knöpfe so groß wie .btn-sm (36 px, am Finger 44 px); 16 px Rand um die Seiten */
+   Vorgaben selbst, geerbt käme nichts an. Knöpfe so groß wie .btn-sm (36 px, am Finger 44 px) mit Symbolen
+   von 16 px, „/ 2“ gedämpft; 16 px Rand um die Seiten */
 .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) {
   --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--accent); --pdf-viewer-page-shadow: var(--paper-shadow);
-  --pdf-viewer-button-size: 36px; --pdf-viewer-gap: 16px; }
+  --pdf-viewer-muted: var(--muted); --pdf-viewer-button-size: 36px; --pdf-viewer-icon-size: 16px; --pdf-viewer-gap: 16px; }
 @media (pointer: coarse) { .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) { --pdf-viewer-button-size: 44px; } }
 .preview-pane-file > .beleg-ansicht, .preview-dialog-body > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .beleg-ansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -2393,6 +2394,9 @@ fieldset.card > legend + * { clear: both; }
 .beleg-ansicht-leiste:empty { display: none; }
 .beleg-ansicht-eng .beleg-ansicht-leiste { padding-left: 8px; }
 .beleg-ansicht-leiste > .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; --pdf-viewer-toolbar-gap: 4px; }
+/* Eng (Spalte von 300 px): Die Knöpfe stoßen aneinander, zwischen den Symbolen bleiben 20 px. So passen „1 / 2“, Auge,
+   Zoom, Drehen und „Öffnen“ in die Zeile, ohne dass „Mehr“ etwas aufnimmt */
+.beleg-ansicht-eng .beleg-ansicht-leiste > .pdf-viewer-toolbar { --pdf-viewer-toolbar-gap: 0px; }
 /* Habens Teile der Leiste: Auge und „Öffnen“ so hoch wie die Knöpfe des Viewers, auch am Finger; ohne Fundstellen kein Platz */
 .beleg-ansicht-teil { display: flex; }
 .beleg-ansicht-teil:empty { display: none; }

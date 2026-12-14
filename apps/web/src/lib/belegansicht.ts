@@ -24,6 +24,8 @@ export const ANSICHT_TEXTE: PdfViewerLabels = {
   zoomValue: (prozent) => `${prozent} %`,
   fitPage: "Ganze Seite zeigen",
   rotate: "Drehen",
+  // Was in der schmalen Leiste nicht in die Zeile passt, steht dahinter
+  more: "Mehr",
   search: "Im Beleg suchen",
   previousMatch: "Vorige Fundstelle",
   nextMatch: "Nächste Fundstelle",

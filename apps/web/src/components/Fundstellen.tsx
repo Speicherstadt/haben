@@ -23,7 +23,12 @@ interface FundstellenStand {
   waehlen: (nr: number | null) => void;
   sichtbar: boolean;
   setSichtbar: (sichtbar: boolean) => void;
+  /** Die Belegansicht neben dem Formular meldet hier an, wie sie zu einer Fundstelle rollt (`useSpaltenAnsicht`) */
+  spalte: { current: FundZeigen | null };
 }
+
+/** Rollt eine Belegansicht zu einer Fundstelle, nur ihren Rollbereich (`viewer.show`) */
+export type FundZeigen = (fund: Fundstelle) => void;
 
 const Kontext = createContext<FundstellenStand | null>(null);
 
@@ -50,6 +55,7 @@ export function FundstellenAnbieter({
   const [gezeigt, zeigen] = useState<number | null>(null);
   const [gewaehlt, waehlen] = useState<number | null>(null);
   const [sichtbar, setSichtbarJetzt] = useState(gemerktSichtbar);
+  const spalte = useRef<FundZeigen | null>(null);
   const setSichtbar = useCallback((neu: boolean) => {
     setSichtbarJetzt(neu);
     merkeSichtbar(neu);
@@ -64,7 +70,9 @@ export function FundstellenAnbieter({
   }, [belegId, pdf, stand, laden]);
   const wert = useMemo(
     () =>
-      daten ? { daten, nachFeld: new Map(daten.gefunden.map((f) => [f.feld, f])), aktiv: gezeigt ?? gewaehlt, zeigen, waehlen, sichtbar, setSichtbar } : null,
+      daten
+        ? { daten, nachFeld: new Map(daten.gefunden.map((f) => [f.feld, f])), aktiv: gezeigt ?? gewaehlt, zeigen, waehlen, sichtbar, setSichtbar, spalte }
+        : null,
     [daten, gezeigt, gewaehlt, sichtbar, setSichtbar],
   );
   return <Kontext.Provider value={wert}>{children}</Kontext.Provider>;
@@ -93,22 +101,16 @@ function merkeSichtbar(sichtbar: boolean) {
   }
 }
 
-/** Rollt nur den Rollbereich des Viewers, nie die Seite: Wer im Formular tippt, bleibt, wo er ist */
-function rolleInsBild(element: Element) {
-  const rollen = element.closest(".pdf-viewer-area");
-  if (!rollen) return;
-  const r = rollen.getBoundingClientRect();
-  const e = element.getBoundingClientRect();
-  const innen = e.top >= r.top && e.bottom <= r.bottom && e.left >= r.left && e.right <= r.right;
-  if (innen) return;
-  const glatt = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  rollen.scrollBy({ top: e.top + e.height / 2 - (r.top + r.height / 2), left: e.left + e.width / 2 - (r.left + r.width / 2), behavior: glatt });
-}
-
-/** Zur Box im Blatt neben dem Formular */
-function zurBox(nr: number) {
-  const box = document.querySelector(`.preview-pane-file [data-fund-box="${nr}"]`);
-  if (box) rolleInsBild(box);
+/** Meldet die Belegansicht neben dem Formular an: Ein Fokus im Feld rollt dort seine Box ins Bild */
+export function useSpaltenAnsicht(zeigen: FundZeigen | null) {
+  const ort = useFundstellen()?.spalte;
+  useEffect(() => {
+    if (!ort || !zeigen) return;
+    ort.current = zeigen;
+    return () => {
+      if (ort.current === zeigen) ort.current = null;
+    };
+  }, [ort, zeigen]);
 }
 
 /**
@@ -250,7 +252,7 @@ export function FundFormular({ className, children }: { className?: string; chil
       onFocus={(e: FocusEvent) => {
         const fund = fundVon(e.target);
         stand?.waehlen(fund?.nr ?? null);
-        if (fund && stand?.sichtbar) zurBox(fund.nr);
+        if (fund && stand?.sichtbar) stand.spalte.current?.(fund);
       }}
     >
       {children}
@@ -262,7 +264,7 @@ export function FundFormular({ className, children }: { className?: string; chil
  * Die gefundenen Werte unter dem Beleg, nur in der Überblendung (am Handy und im vergrößerten Beleg): Dort steht kein
  * Formular daneben. Ein Eintrag rollt zu seiner Box.
  */
-export function FundListe() {
+export function FundListe({ zeigen }: { zeigen?: FundZeigen }) {
   const stand = useFundstellen();
   if (!stand || (stand.daten.gefunden.length === 0 && stand.daten.nichtGefunden.length === 0)) return null;
   return (
@@ -278,11 +280,10 @@ export function FundListe() {
               onPointerMove={() => stand.zeigen(f.nr)}
               onPointerLeave={() => stand.zeigen(null)}
               onFocus={() => stand.waehlen(f.nr)}
-              onClick={(e) => {
+              onClick={() => {
                 stand.waehlen(f.nr);
                 if (!stand.sichtbar) stand.setSichtbar(true);
-                const box = e.currentTarget.closest(".beleg-ansicht")?.querySelector(`[data-fund-box="${f.nr}"]`);
-                if (box) rolleInsBild(box);
+                zeigen?.(f);
               }}
             >
               <span className="fund-marke" aria-hidden="true">
