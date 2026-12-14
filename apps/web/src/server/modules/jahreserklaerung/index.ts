@@ -36,3 +36,5 @@ export {
 export { abgegebeneFeststellung, gbrFeststellung, gbrReport, type GbrReport } from "./gbr.ts";
 export { assignGbrPartner, gbrAssignmentSchema, gbrOhneZuordnung, type GbrOhneZuordnung } from "./gbr-zuordnung.ts";
 export { gbrCapitalOpeningsSchema, gbrKapitalkonten, saveGbrCapitalOpenings, type GbrKapitalkonten, type Kapitalkonto } from "./gbr-kapital.ts";
+
+export { einzelBilanzgewinn } from "./bilanzgewinn.ts";
