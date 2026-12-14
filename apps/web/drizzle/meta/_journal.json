@@ -3368,6 +3368,20 @@
       "when": 1797202835825,
       "tag": "0480_siegel_dokumente",
       "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1797230964600,
+      "tag": "0481_bilanzbeginn_einzelunternehmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1797230969805,
+      "tag": "0482_bilanzbeginn_schutz",
+      "breakpoints": true
     }
   ]
 }
