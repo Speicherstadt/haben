@@ -296,7 +296,7 @@ Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Ha
 
 Bei Verbrennern geht die Entnahme bis zur Höhe der Bemessung auf 8921 (SKR04 4645), der Rest ohne Umsatzsteuer auf 8924 (SKR04 4639). Die Kennzahl 81 rechnet Haben aus der Bemessung, nicht aus dem Erlöskonto.
 
-Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Bis Version 0.18 rundete Haben bei 0,5 % und 0,25 % den vollen Listenpreis ab und kam so auf bis zu 0,75 € im Monat mehr; gebuchte Jahre bleiben so, Anlagenverzeichnis, EÜR und Abgleich zeigen dort die gebuchten Beträge.
+Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Anlagenverzeichnis, EÜR und Abgleich zeigen für gebuchte Jahre die gebuchten Beträge, auch wenn Haben heute anders rechnet.
 
 ## In der EÜR
 
