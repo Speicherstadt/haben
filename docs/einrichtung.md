@@ -373,7 +373,7 @@ Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es da
 
 Haben rechnet und meldet das nicht, weder in der Umsatzsteuererklärung, wohin es bis 6.000 € im Jahr gehört ([§ 44 Abs. 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html)), noch in der Voranmeldung (Kz 64); trage es auch nicht als **Abziehbare Vorsteuer in %** am Beleg ein, sondern kläre es mit der Steuerberatung.
 
-Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
 
 - er in der Zukunft liegt,
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
