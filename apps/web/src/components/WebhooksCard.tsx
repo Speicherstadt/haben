@@ -8,10 +8,11 @@ import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { createWebhookFn, deleteWebhookFn, retryWebhookFn, setWebhookEnabledFn, testWebhookFn, type getWebhookSettings } from "../server/functions/webhooks.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
-import { API_DOCS } from "./McpCard.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Status } from "./Status.tsx";
+
+const WEBHOOK_DOCS = "https://haben.app/webhooks.html";
 
 type Data = Awaited<ReturnType<typeof getWebhookSettings>>;
 type Webhook = Data["webhooks"][number];
@@ -65,7 +66,7 @@ export function WebhooksCard({ data }: { data: Data }) {
         <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
           Haben meldet Ereignisse an eine Adresse, etwa an n8n: signiert, mit Kennung und Adresse des Objekts in der REST-API. Schlägt eine Zustellung fehl,
           versucht Haben es gut 31 Stunden lang erneut. Webhooks, die ein Werkzeug über die API anlegt, stehen hier mit dem Namen seines Tokens.{" "}
-          <NewTabLink href={`${API_DOCS}#webhooks`}>Anleitung zu Webhooks</NewTabLink>
+          <NewTabLink href={WEBHOOK_DOCS}>Anleitung zu Webhooks</NewTabLink>
         </p>
         {created && <NeuesSecret created={created} />}
         {data.webhooks.length === 0 ? (
