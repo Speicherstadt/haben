@@ -1279,7 +1279,7 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
 
   // Der Termin liegt zurück: der Lauf legt den Beleg „Zu prüfen“ an, gebucht wird nichts
   await go("/dauerbelege");
-  await page.getByRole("button", { name: "1 fällige jetzt anlegen" }).click();
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
   await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("1 zu prüfen");
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("Miete für Geschäftsräume");
