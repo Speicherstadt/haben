@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Migration der Anzahlungsart: vorhandene Absch
         { ig_delivery_report_date: null, ig_advance_on_delivery: null },
       ]);
       expect(
-        await sql`select to_jsonb(i)-'advance_type'-'property_retention'-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'
+        await sql`select to_jsonb(i)-'advance_type'-'property_retention'-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'
           as value from invoices i where id=${id}`,
       ).toEqual(oldInvoice);
       expect(await sql`select tax_details from invoices where id=${id}`).toEqual([{ tax_details: null }]);
@@ -79,7 +79,10 @@ describe.skipIf(!testDatabaseUrl)("Migration der Anzahlungsart: vorhandene Absch
       // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038); dann die Formate der Siegel und der Hinweis
       // auf die Umstellung der vorhandenen Siegel (Migration 0480, #2780)
       const audit = await sql`select * from audit_log order by seq`;
-      const [{ formate }] = (await sql`select count(*)::int as formate from seal_formats where format <= 1`) as unknown as [{ formate: number }];
+      const [{ formate, spaeter }] =
+        (await sql`select count(*) filter (where format <= 1)::int as formate, count(*) filter (where format > 1)::int as spaeter from seal_formats`) as unknown as [
+          { formate: number; spaeter: number },
+        ];
       expect(audit.slice(0, oldAudit.length)).toEqual(oldAudit);
       expect(audit.slice(oldAudit.length).map((a) => [a.table_name, a.action])).toEqual([
         ["journal_umstellung", "INSERT"],
@@ -89,7 +92,8 @@ describe.skipIf(!testDatabaseUrl)("Migration der Anzahlungsart: vorhandene Absch
         ["audit_hash_since", "INSERT"],
         ...Array.from({ length: formate }, () => ["seal_formats", "INSERT"]),
         ["seal_documents", "INSERT"],
-        ["seal_formats", "INSERT"], // Rechnungsformat 2 für EU-Anzahlungen (#2862)
+        // Spätere Formate legt je eine eigene Migration an (0483: invoices Format 2, #2828)
+        ...Array.from({ length: spaeter }, () => ["seal_formats", "INSERT"]),
       ]);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     } finally {

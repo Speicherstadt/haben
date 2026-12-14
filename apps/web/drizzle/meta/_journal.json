@@ -3386,8 +3386,15 @@
     {
       "idx": 483,
       "version": "7",
-      "when": 1797235660380,
-      "tag": "0483_eu_anzahlung_meldung",
+      "when": 1797235868503,
+      "tag": "0483_rechnung_zur_auftragsbestaetigung",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797242526768,
+      "tag": "0484_eu_anzahlung_meldung",
       "breakpoints": true
     }
   ]

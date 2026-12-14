@@ -5,7 +5,7 @@ SELECT haben_migration_begin();
 --> statement-breakpoint
 ALTER TABLE "invoices" ADD COLUMN "ig_advance_on_delivery" boolean;
 --> statement-breakpoint
--- Wie Format 1 aus 0480, zusätzlich mit dem Kennzeichen aus der Rechnung.
+-- Wie Format 2 aus 0483, zusätzlich mit dem Kennzeichen aus der Rechnung.
 DO $$
 DECLARE
   spec jsonb := '{
@@ -17,8 +17,8 @@ DECLARE
     ]
   }';
 BEGIN
-  EXECUTE haben_seal_builder_sql('haben_doc_invoices_2', spec);
-  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_2', haben_seal_paths('invoices', spec));
+  EXECUTE haben_seal_builder_sql('haben_doc_invoices_3', spec);
+  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_3', haben_seal_paths('invoices', spec));
 END;
 $$;
 --> statement-breakpoint

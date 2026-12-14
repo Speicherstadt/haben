@@ -1,5 +1,5 @@
 {
-  "id": "6189a535-3115-48eb-8a87-e2a7983b9bc0",
+  "id": "3905d8e0-36cb-4966-a12e-af55f7eeb6a3",
   "prevId": "92554769-8625-401f-9af9-6aeafaa91c1b",
   "version": "7",
   "dialect": "postgresql",
@@ -12338,6 +12338,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "confirmation_position": {
+          "name": "confirmation_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -12841,12 +12847,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "ig_advance_on_delivery": {
-          "name": "ig_advance_on_delivery",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
         "payment_term_days": {
           "name": "payment_term_days",
           "type": "smallint",
@@ -13055,6 +13055,12 @@
         },
         "quote_id": {
           "name": "quote_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "order_confirmation_id": {
+          "name": "order_confirmation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -13434,6 +13440,21 @@
           "method": "btree",
           "with": {}
         },
+        "invoices_order_confirmation": {
+          "name": "invoices_order_confirmation",
+          "columns": [
+            {
+              "expression": "order_confirmation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "invoices_quote": {
           "name": "invoices_quote",
           "columns": [
@@ -13515,6 +13536,19 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoices_order_confirmation_id_order_confirmations_id_fk": {
+          "name": "invoices_order_confirmation_id_order_confirmations_id_fk",
+          "tableFrom": "invoices",
+          "tableTo": "order_confirmations",
+          "columnsFrom": [
+            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"
