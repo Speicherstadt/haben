@@ -64,15 +64,24 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-01-01'`;
   }
 
-  async function beleg(values: { source?: "lexoffice" | "wiso"; number: string; date: string; serviceFrom?: string; serviceTo?: string }) {
-    const taxes = [{ rate: 1900, net: 10_000, tax: 1_900 }];
+  async function beleg(values: {
+    source?: "lexoffice" | "wiso";
+    number: string;
+    date: string;
+    serviceFrom?: string;
+    serviceTo?: string;
+    taxes?: { rate: number; net: number; tax: number }[];
+  }) {
+    const taxes = values.taxes ?? [{ rate: 1900, net: 10_000, tax: 1_900 }];
+    const net = taxes.reduce((s, t) => s + t.net, 0);
+    const tax = taxes.reduce((s, t) => s + t.tax, 0);
     const [row] = await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, due_date, service_from,
         service_to, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
       values (${values.source ?? "lexoffice"}, ${crypto.randomUUID()}, (select id from lexoffice_imports limit 1), 'purchaseinvoice', 'ausgabe',
         ${values.number}, ${values.date}, ${values.date}, ${values.serviceFrom ?? null}, ${values.serviceTo ?? values.serviceFrom ?? null}, 'open',
-        'Bürobedarf Schmidt KG', 10000, 1900, 11900, ${JSON.stringify(taxes)}::jsonb,
+        'Bürobedarf Schmidt KG', ${net}, ${tax}, ${net + tax}, ${JSON.stringify(taxes)}::jsonb,
         ${JSON.stringify(taxes.map((t) => ({ categoryId: "x", name: "Bürobedarf", ...t })))}::jsonb,
-        ${JSON.stringify({ status: "openRevenue", openAmount: 11_900, paidDate: null, items: [] })}::jsonb,
+        ${JSON.stringify({ status: "openRevenue", openAmount: net + tax, paidDate: null, items: [] })}::jsonb,
         ${JSON.stringify({ address: { name: "Bürobedarf Schmidt KG" } })}::jsonb)
       returning id`;
     const sha = await storage.storeFile(new Uint8Array([...JPEG, ...new TextEncoder().encode(values.number)]));
@@ -169,8 +178,22 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
     const [doc] = await sql`select note from documents where id = ${id}`;
     expect(doc!.note).toBe(
-      "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach.",
+      "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung davor für den Monat der Zahlung.",
     );
+  });
+
+  // Ohne ausgewiesene Steuer (0 %, etwa eine Versicherung) gibt es nichts nachzutragen (§ 15 Abs. 1 Satz 1 Nr. 1 UStG)
+  it("Rechnung mit 0 % als Kleinunternehmer, Leistung nach dem Wechsel: die Notiz verlangt nichts", async () => {
+    await regelbesteuerungAb2026("SKR03", "ist");
+    const id = await beleg({
+      number: "VERS-1",
+      date: "2025-12-15",
+      serviceFrom: "2026-01-01",
+      serviceTo: "2026-12-31",
+      taxes: [{ rate: 0, net: 48_000, tax: 0 }],
+    });
+    const [doc] = await sql`select note from documents where id = ${id}`;
+    expect(doc!.note).toBe("Aus Lexoffice übernommen.");
   });
 
   // Frühere WISO-Importe setzten das Zahlungsdatum als Leistung (#565); dort zählt das Belegdatum
