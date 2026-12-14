@@ -1,5 +1,5 @@
 {
-  "id": "c02290f2-873a-4eea-aab3-c5a010284871",
+  "id": "a14aa49a-c6a4-42b3-8a0d-5083ca6115c0",
   "prevId": "46b4fe19-c293-4899-b7f9-e5cf20f4c741",
   "version": "7",
   "dialect": "postgresql",
@@ -12094,106 +12094,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.input_tax_adjustments": {
-      "name": "input_tax_adjustments",
-      "schema": "",
-      "columns": {
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "real_estate_deductible": {
-          "name": "real_estate_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "real_estate_repayable": {
-          "name": "real_estate_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "other_deductible": {
-          "name": "other_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "other_repayable": {
-          "name": "other_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "single_use_deductible": {
-          "name": "single_use_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "single_use_repayable": {
-          "name": "single_use_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "reasons": {
-          "name": "reasons",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "other_reason": {
-          "name": "other_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "input_tax_adjustments_year": {
-          "name": "input_tax_adjustments_year",
-          "value": "\"input_tax_adjustments\".\"year\" between 2000 and 2100"
-        },
-        "input_tax_adjustments_amounts": {
-          "name": "input_tax_adjustments_amounts",
-          "value": "\"input_tax_adjustments\".\"real_estate_deductible\" >= 0 and \"input_tax_adjustments\".\"real_estate_repayable\" >= 0 and \"input_tax_adjustments\".\"other_deductible\" >= 0 and \"input_tax_adjustments\".\"other_repayable\" >= 0 and \"input_tax_adjustments\".\"single_use_deductible\" >= 0 and \"input_tax_adjustments\".\"single_use_repayable\" >= 0"
-        },
-        "input_tax_adjustments_reasons": {
-          "name": "input_tax_adjustments_reasons",
-          "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.invitations": {
       "name": "invitations",
       "schema": "",
@@ -14423,6 +14323,218 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.leased_vehicle_years": {
+      "name": "leased_vehicle_years",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "private_use": {
+          "name": "private_use",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "private_use_vat": {
+          "name": "private_use_vat",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "leased_vehicle_years_year": {
+          "name": "leased_vehicle_years_year",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "leased_vehicle_years_vehicle_id_leased_vehicles_id_fk": {
+          "name": "leased_vehicle_years_vehicle_id_leased_vehicles_id_fk",
+          "tableFrom": "leased_vehicle_years",
+          "tableTo": "leased_vehicles",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leased_vehicle_years_entry_id_journal_entries_id_fk": {
+          "name": "leased_vehicle_years_entry_id_journal_entries_id_fk",
+          "tableFrom": "leased_vehicle_years",
+          "tableTo": "journal_entries",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.leased_vehicles": {
+      "name": "leased_vehicles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "list_price": {
+          "name": "list_price",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "drive": {
+          "name": "drive",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat": {
+          "name": "vat",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lease_start": {
+          "name": "lease_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opening_date": {
+          "name": "opening_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_end": {
+          "name": "lease_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "leased_vehicles_list_price_positive": {
+          "name": "leased_vehicles_list_price_positive",
+          "value": "\"leased_vehicles\".\"list_price\" > 0"
+        },
+        "leased_vehicles_rate": {
+          "name": "leased_vehicles_rate",
+          "value": "\"leased_vehicles\".\"rate\" in (100, 50, 25)"
+        },
+        "leased_vehicles_lease_end": {
+          "name": "leased_vehicles_lease_end",
+          "value": "\"leased_vehicles\".\"lease_end\" is null or \"leased_vehicles\".\"lease_end\" >= \"leased_vehicles\".\"lease_start\""
+        },
+        "leased_vehicles_opening_date": {
+          "name": "leased_vehicles_opening_date",
+          "value": "\"leased_vehicles\".\"opening_date\" is null or (\"leased_vehicles\".\"opening_date\" > \"leased_vehicles\".\"lease_start\" and extract(day from \"leased_vehicles\".\"opening_date\") = 1 and (\"leased_vehicles\".\"lease_end\" is null or \"leased_vehicles\".\"lease_end\" >= \"leased_vehicles\".\"opening_date\"))"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.legacy_bank_transactions": {
@@ -25235,12 +25347,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "kz64": {
-          "name": "kz64",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         },
         "kz83": {
           "name": "kz83",

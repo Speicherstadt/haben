@@ -180,7 +180,7 @@ Solange nichts gebucht ist, lässt sich eine übernommene Anlage ändern und lö
 
 ## AfA buchen
 
-**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres. Das geht ab dem 1. Dezember des Jahres, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
+**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem 1. Dezember des Jahres, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
 
 ```
 4832 Abschreibungen auf Kfz   6.000,00   an  0320 Pkw   6.000,00
@@ -298,11 +298,31 @@ Bei Verbrennern geht die Entnahme bis zur Höhe der Bemessung auf 8921 (SKR04 46
 
 Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern.
 
+## Gemietete und geleaste Fahrzeuge
+
+Die Listenpreismethode gilt auch für ein Fahrzeug, das du mietest oder least und zu mehr als 50 % betrieblich fährst (BMF-Schreiben vom 18.11.2009, BStBl I S. 1326, Rz. 1). Es steht nicht im Anlagenverzeichnis; im Einzelunternehmen und in der GbR erfasst du es unter **Anlagen › Gemietete und geleaste Fahrzeuge › Fahrzeug erfassen**:
+
+| Feld | Bedeutung |
+|---|---|
+| Leasing ab | Erster Tag der Nutzung, auch bei Miete. Danach richtet sich der Vorschlag für den Satz: Bei Leasing zählt der Beginn, nicht die Erstzulassung (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 21). |
+| Leasing bis | Leer, solange du es nutzt |
+| In Haben ab | Leer, wenn Haben ab **Leasing ab** rechnen soll. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher selbst als [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) gebucht: der Monatserste, ab dem Haben rechnet. Ohne das Feld verlangt Haben beim Buchen erst die Jahre davor, und von Hand Gebuchtes zählt doppelt. Der Satz bleibt nach **Leasing ab**. |
+| Bruttolistenpreis, Antrieb, Satz je Monat | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen) |
+| Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst (UStAE 15.23 Abs. 7 Satz 4). Teilst du sie nach der Nutzung auf, fällt keine Umsatzsteuer an: dann aus (Satz 3). Als Kleinunternehmer gilt die Wahl für Monate mit [Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung). |
+
+- **Rechnung:** Entnahme, Umsatzsteuer, Kz 81, EÜR und [BWA](bwa.md#abschreibungen) wie beim Firmenwagen. Der erste und der letzte Monat zählen voll.
+- **Als Kleinunternehmer** rechnet Haben ohne Umsatzsteuer: Ohne Vorsteuer aus den Raten ist die Privatnutzung nicht steuerbar (UStAE 3.4 Abs. 2 Satz 1); anders als beim gekauften Firmenwagen trägst du nichts in Kz 48 ein.
+- **Buchung:** unter **Anlagen** mit **AfA und Privatnutzung … buchen**, ohne offene AfA mit **Privatnutzung … buchen**. Gebucht wird je Monat zum Monatsende wie beim Firmenwagen.
+- **Nach der ersten Buchung** stehen Listenpreis, Antrieb, Satz, Umsatzsteuer, Beginn und **In Haben ab** fest; **Leasing bis** lässt sich nur noch in ein Jahr legen, das nicht gebucht ist. Löschen geht nur ohne Buchung.
+- **Leasingraten und laufende Kosten** buchst du weiter als Beleg (etwa „Kfz: Leasing“), ohne Privatanteil: Die Privatnutzung steckt schon in der Entnahme. Teilst du die Vorsteuer auf, trägst du an diesen Belegen den betrieblichen Anteil unter **Abziehbare Vorsteuer in %** ein ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
+
+Im [Jahresexport](exporte.md#jahresexport) liegt `anlagen/fahrzeuge.csv`.
+
 ## In der EÜR
 
 Die [EÜR](auswertungen.md) bekommt je nach Bedarf die Zeilen **AfA auf bewegliche Wirtschaftsgüter**, **Sonderabschreibungen nach § 7g EStG**, **Sofortabschreibung geringwertiger Wirtschaftsgüter**, **Auflösung Sammelposten** und **Restbuchwert ausgeschiedener Anlagegüter**, bei einem [Verkauf](#verkauf) oder einer [Entnahme](#entnahme) dazu **Veräußerung oder Entnahme von Anlagevermögen**.
 
-- **Vor der AfA-Buchung:** Solange die AfA des Jahres nicht gebucht ist, kommen die Werte aus dem Abschreibungsplan, der Verkaufserlös aus der Rechnung.
+- **Vor der AfA-Buchung:** Solange die AfA des Jahres nicht gebucht ist, kommen die Werte aus dem Abschreibungsplan, der Verkaufserlös aus der Rechnung; AfA und Privatnutzung, die ohne Anlage bzw. Fahrzeug gebucht oder übernommen sind, zählen dazu.
 - **Danach** kommen sie aus dem Journal ([EÜR nach Zufluss und Abfluss](auswertungen.md#eür-nach-zufluss-und-abfluss)); der [Abgleich](buchhaltung.md#abgleich-im-journal) prüft, dass gebuchte AfA und Plan übereinstimmen.
 
 Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang und Buchwert am Jahresende je Anlage.
@@ -313,6 +333,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Lineare und degressive AfA, die Staffel für Elektrofahrzeuge, GWG und Sammelposten. Leistungs-AfA und Absetzungen für außergewöhnliche Abnutzung sind nicht verfügbar.
 - Degressive AfA nur für Anschaffungen ab 2020 in den oben genannten Zeiträumen; ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
+- Wechselst du im Monat das Fahrzeug, rechnet Haben den Monat für beide voll; anzusetzen ist nur der Listenpreis des Fahrzeugs, das du in dem Monat an mehr Tagen genutzt hast (BMF-Schreiben vom 18.11.2009, Rz. 9). Ist das Fahrzeug, das in dem Monat nicht zählt, gemietet oder geleast: Endet es, lass es im Monat davor enden; beginnt es, trag als **In Haben ab** den Ersten des folgenden Monats ein. Liegt der Monat davor in einem gebuchten Jahr oder sind beide Fahrzeuge eigene, klärst du den Monat mit der Steuerberatung.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.
 - Kontenzuordnung vor dem Echtbetrieb mit dem Steuerberater abgleichen.

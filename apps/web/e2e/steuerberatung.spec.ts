@@ -150,6 +150,8 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await expect(stb.locator(".page-head").getByRole("link", { name: "PDF herunterladen" })).toBeVisible();
   await expect(stb.getByRole("button", { name: /Stornieren|senden/ })).toHaveCount(0);
   await expect(stb.getByRole("link", { name: "Neue Rechnung" })).toHaveCount(0);
+  // Lieferscheine sind nur für den Inhaber (#2995): an der Rechnung keine Karte
+  await expect(stb.getByRole("region", { name: "Lieferscheine" })).toHaveCount(0);
   expect((await stb.request.get(`/api/export/${YEAR}`)).status()).toBe(200);
   expect((await stb.request.get(beleg!.replace("/belege/", "/api/beleg/"))).status()).toBe(200);
 

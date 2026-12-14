@@ -16,7 +16,7 @@ CREATE TABLE "input_tax_adjustments" (
 );
 --> statement-breakpoint
 -- Das neue Format landet im Audit-Log; der Akteur muss system:migration sein, sonst gilt die Instanz als Bestand mit Daten
--- (app-version.ts). Eine frühere Migration kann ihn zurückgesetzt haben (0486).
+-- (app-version.ts). Eine frühere Migration kann ihn zurückgesetzt haben (0486, 0488).
 SELECT set_config('haben.actor', 'system:migration', true);--> statement-breakpoint
 SELECT haben_migration_begin();--> statement-breakpoint
 ALTER TABLE "vat_returns" ADD COLUMN "kz64" bigint;--> statement-breakpoint

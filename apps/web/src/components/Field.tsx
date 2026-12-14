@@ -21,6 +21,8 @@ export interface FieldControlProps {
  * describedBy nennt Hinweise, die außerhalb stehen, etwa einen gemeinsamen für zwei Felder. announceError liest einen
  * Fehler sofort vor, wenn er erst nach einer Aktion erscheint und der Fokus bleibt, etwa eine Antwort des Servers; beim
  * Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit.
+ * announceHint sagt einen Hinweis an, der die Folge einer Auswahl oder einer Änderung an einem anderen Feld nennt und
+ * erst danach erscheint oder wechselt; nicht für Hinweise, die beim Tippen im Feld mitlaufen (DESIGN.md › Felder).
  * className und style gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er
  * bleibt für Screenreader und Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo
  * andere Teile das Feld über sie finden, etwa eine Position des Belegs über `position-betrag-<key>`, oder
@@ -35,6 +37,7 @@ export function Field({
   error,
   describedBy,
   announceError = false,
+  announceHint = false,
   hideLabel = false,
   className,
   style,
@@ -48,6 +51,7 @@ export function Field({
   error?: ReactNode;
   describedBy?: string | undefined;
   announceError?: boolean;
+  announceHint?: boolean;
   hideLabel?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -58,7 +62,7 @@ export function Field({
   const id = idProp ?? generatedId;
   const wrapper = useRef<HTMLDivElement>(null);
   const constraintError = useConstraintError(wrapper, labelName);
-  const notes = fieldNotes(id, { hint, error: error ?? constraintError ?? undefined, describedBy, announceError });
+  const notes = fieldNotes(id, { hint, error: error ?? constraintError ?? undefined, describedBy, announceError, announceHint });
   const labelEl = (
     <label id={`${id}-label`} className={labelClassName(hideLabel)} htmlFor={id}>
       {label}
@@ -85,10 +89,19 @@ export function Field({
  * describedBy nennt zuerst den Fehler, damit der Screenreader ihn nicht erst nach einem langen Hinweis liest (#3147),
  * dann was von außerhalb kommt, denn das kann auch eine Meldung sein (Banner in `MigrationVerbindung`), zuletzt den
  * eigenen Hinweis. describedBy und invalid gehören an das, was den Feldnamen trägt (Eingabefeld oder `fieldset`).
+ * Mit announceHint steht der Hinweis immer da, mit `aria-live="polite"`: Eine Live-Region sagt nur an, was sich in ihr
+ * ändert, nachdem sie im DOM war. Ohne Text bleibt sie leer, nimmt keinen Platz (`styles.css`) und fehlt in describedBy.
+ * Kein `role="status"`: Den trägt im Formular die Meldung nach dem Speichern, und die bleibt so eindeutig (#3156).
  */
 export function fieldNotes(
   id: string,
-  { hint, error, describedBy, announceError }: { hint: ReactNode; error: ReactNode; describedBy: string | undefined; announceError: boolean },
+  {
+    hint,
+    error,
+    describedBy,
+    announceError,
+    announceHint,
+  }: { hint: ReactNode; error: ReactNode; describedBy: string | undefined; announceError: boolean; announceHint: boolean },
 ) {
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -102,9 +115,9 @@ export function fieldNotes(
             {error}
           </span>
         )}
-        {hintId && (
-          <span id={hintId} className="field-hint">
-            {hint}
+        {(hintId || announceHint) && (
+          <span id={`${id}-hint`} className="field-hint" aria-live={announceHint ? "polite" : undefined}>
+            {hintId ? hint : null}
           </span>
         )}
       </>

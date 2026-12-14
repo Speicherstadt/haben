@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { splitPrivateShare } from "./money.ts";
-import { privateUseMonth, privateUseMonths, privateUsePosting, suggestedPrivateUseRate } from "./private-use.ts";
+import { leasedVehicleDateIssues, privateUseMonth, privateUseMonths, privateUsePosting, suggestedPrivateUseRate } from "./private-use.ts";
 
 const balanced = (lines: { debit: number; credit: number }[]) => lines.reduce((s, l) => s + l.debit, 0) === lines.reduce((s, l) => s + l.credit, 0);
 
@@ -53,5 +53,37 @@ describe("splitPrivateShare", () => {
   it("teilt nach Prozent", () => {
     expect(splitPrivateShare(4_999, 20)).toEqual({ business: 3_999, private: 1_000 });
     expect(splitPrivateShare(-1_000, 25)).toEqual({ business: -750, private: -250 });
+  });
+});
+
+describe("leasedVehicleDateIssues (#3085, Review #3143)", () => {
+  const wagen = { leaseStart: "2023-05-15", openingDate: null, leaseEnd: null };
+  const ok = { openingDate: null, leaseEnd: null };
+
+  it("„In Haben ab“ leer oder ein Monatserster nach „Leasing ab“", () => {
+    expect(leasedVehicleDateIssues(wagen)).toEqual(ok);
+    expect(leasedVehicleDateIssues({ ...wagen, openingDate: "2025-01-01", leaseEnd: "2025-01-31" })).toEqual(ok);
+    expect(leasedVehicleDateIssues({ ...wagen, openingDate: "2025-01-15" })).toEqual({ ...ok, openingDate: "„In Haben ab“ ist ein Monatserster." });
+    expect(leasedVehicleDateIssues({ ...wagen, openingDate: "2023-05-01" })).toEqual({
+      ...ok,
+      openingDate: "„In Haben ab“ liegt nach „Leasing ab“; sonst lass das Feld leer.",
+    });
+  });
+
+  it("Ende vor dem Beginn, sonst vor einem gültigen „In Haben ab“; ohne Beginn (leeres Formular) nur das zweite", () => {
+    expect(leasedVehicleDateIssues({ ...wagen, leaseEnd: "2023-04-30" })).toEqual({ ...ok, leaseEnd: "Das Ende liegt vor dem Beginn." });
+    expect(leasedVehicleDateIssues({ ...wagen, openingDate: "2025-01-01", leaseEnd: "2024-12-31" })).toEqual({
+      ...ok,
+      leaseEnd: "Das Ende liegt vor „In Haben ab“.",
+    });
+    // Ist „In Haben ab“ selbst falsch, meldet nur dieses Feld; das Ende richtet sich erst nach einem gültigen Wert
+    expect(leasedVehicleDateIssues({ ...wagen, openingDate: "2025-01-15", leaseEnd: "2025-01-10" })).toEqual({
+      ...ok,
+      openingDate: "„In Haben ab“ ist ein Monatserster.",
+    });
+    expect(leasedVehicleDateIssues({ leaseStart: "", openingDate: "2025-01-01", leaseEnd: "2024-12-31" })).toEqual({
+      ...ok,
+      leaseEnd: "Das Ende liegt vor „In Haben ab“.",
+    });
   });
 });
