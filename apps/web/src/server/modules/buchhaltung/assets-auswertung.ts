@@ -4,6 +4,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
 import { bookedPrivateUse, canBookYear, kleinunternehmerInYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
+import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 
 /** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
 export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
@@ -39,7 +40,9 @@ export async function depreciationForEuer(year: number, q: Db | Tx = db): Promis
  */
 export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
   const assets = await q.select().from(schema.assets);
-  const result: EuerWithdrawals = { privateKfz: 0, anlagenabgang: 0, ustEntnahmen: 0 };
+  // Gemietete und geleaste Fahrzeuge (#3085) zählen wie ein Firmenwagen im Anlagenverzeichnis
+  const fahrzeuge = await vehicleWithdrawalsForEuer(year, q);
+  const result: EuerWithdrawals = { privateKfz: fahrzeuge.privateKfz, anlagenabgang: 0, ustEntnahmen: fahrzeuge.ustEntnahmen };
   const kleinunternehmer = await kleinunternehmerInYear(year, q);
   const gebucht = await bookedPrivateUse(year, q);
   for (const asset of assets) {
@@ -73,15 +76,20 @@ export async function privateUseForMonth(year: number, month: number, q: Db | Tx
 }
 
 /** Jahre mit noch nicht gebuchter AfA, die sich schon buchen lassen (Vorjahr, im Dezember auch das laufende) */
-export async function pendingDepreciation(today: string): Promise<{ year: number; count: number }[]> {
+export async function pendingDepreciation(today: string): Promise<{ year: number; count: number; vehicles: number }[]> {
   const current = Number(today.slice(0, 4));
-  const result: { year: number; count: number }[] = [];
+  const result: { year: number; count: number; vehicles: number }[] = [];
   for (const year of [current - 1, current]) {
     if (!canBookYear(year, today)) continue;
-    const count = (await listAssets(year)).filter((a) => a.pending).length;
-    if (count > 0) result.push({ year, count });
+    const { anlagen, fahrzeuge } = await offeneAfa(year);
+    if (anlagen + fahrzeuge > 0) result.push({ year, count: anlagen, vehicles: fahrzeuge });
   }
   return result;
+}
+
+/** Was „AfA … buchen“ im Jahr noch bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085) */
+export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlagen: number; fahrzeuge: number }> {
+  return { anlagen: (await listAssets(year, q)).filter((a) => a.pending).length, fahrzeuge: await pendingLeasedVehicles(year, q) };
 }
 
 /** Betroffene Anlagen mit Handelsplan, Steuerplan und der Abweichung im Wirtschaftsjahr. */

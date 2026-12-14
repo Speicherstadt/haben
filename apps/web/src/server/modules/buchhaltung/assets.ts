@@ -59,9 +59,14 @@ export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Pro
 
 /**
  * Privatnutzung eines Jahres: Monate, Entnahme und Umsatzsteuer je Monat; in Monaten als Kleinunternehmer ohne
- * Umsatzsteuer (§ 19 UStG). privateUse.vat steht seit dem Anlegen fest, ein späterer Wechsel gilt trotzdem.
+ * Umsatzsteuer (§ 19 UStG). privateUse.vat steht seit dem Anlegen fest, ein späterer Wechsel gilt trotzdem. Auch für
+ * gemietete und geleaste Fahrzeuge (vehicleUseForYear, #3085).
  */
-export function privateUseForYear(asset: Asset, year: number, kleinunternehmer: KleinunternehmerInMonth = () => false) {
+export function privateUseForYear(
+  asset: Pick<Asset, "privateUse" | "acquisitionDate" | "openingDate" | "disposalDate">,
+  year: number,
+  kleinunternehmer: KleinunternehmerInMonth = () => false,
+) {
   if (!asset.privateUse) return null;
   const months = privateUseMonths(asset, year);
   const regular = privateUseMonth(asset.privateUse);
