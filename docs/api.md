@@ -64,6 +64,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `leistungen:schreiben` | dazu `POST /leistungen`, `DELETE /leistungen/{id}` |
 | `bank:importieren` | `GET /bankquellen`, `POST /bankimporte` |
 | `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
+| `webhooks:verwalten` | eigene [Webhooks](#webhooks) anlegen, lesen, testen und löschen; jedes Ereignis braucht dazu sein Leserecht |
 | `haben:lesen` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
@@ -619,7 +620,7 @@ Die Antwort (`201`):
 
 ## Webhooks
 
-Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, etwa an n8n: Ein Workflow startet dann, wenn eine Rechnung bezahlt ist, statt die API regelmäßig abzufragen. Webhooks legst du unter **Einstellungen → KI-Assistenten und API → Webhooks** an oder ein Werkzeug über die API. Sie melden nur, solange der Zugang für KI-Assistenten und API eingeschaltet ist.
+Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, etwa an n8n: Ein Workflow startet dann, wenn eine Rechnung bezahlt ist, statt die API regelmäßig abzufragen. Webhooks legst du unter **Einstellungen → KI-Assistenten und API → Webhooks** an oder ein Werkzeug über die API. Die Karte **Webhooks** erscheint, sobald der Zugang für KI-Assistenten und API eingeschaltet ist; nur dann melden Webhooks etwas.
 
 | Ereignis | Wann | Lesen mit |
 | --- | --- | --- |
@@ -628,10 +629,11 @@ Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, et
 | `rechnung.bezahlt` | nichts mehr offen, egal ob über Bank, Kasse oder Verrechnung; einmal je Rechnung, bis zu etwa 15 Sekunden später | `rechnungen:lesen` |
 | `rechnung.storniert` | eine Rechnung ist storniert; `id` ist die stornierte Rechnung | `rechnungen:lesen` |
 | `angebot.festgeschrieben`, `angebot.angenommen`, `angebot.abgelehnt` | ein Angebot ist festgeschrieben oder hat eine neue Antwort des Kunden; eine Rechnung aus dem Angebot zählt als angenommen | `angebote:lesen` |
-| `beleg.hochgeladen`, `beleg.gebucht` | ein Beleg ist neu da (keine doppelte Datei) oder gebucht | `belege:lesen` |
-| `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert | `kontakte:lesen` |
+| `beleg.hochgeladen` | ein Beleg ist hochgeladen, per E-Mail-Postfach oder über die API angekommen oder dupliziert; eine doppelte Datei nicht | `belege:lesen` |
+| `beleg.gebucht` | ein Beleg ist gebucht, auch ein Beleg aus einem Dauerbeleg | `belege:lesen` |
+| `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert, auch archiviert oder mit geänderter Lieferanschrift | `kontakte:lesen` |
 
-Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab.
+Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.bezahlt`. Ein Beleg aus einem Dauerbeleg meldet erst `beleg.gebucht`.
 
 Der Inhalt nennt nur Art und Objekt; die Daten liest der Empfänger mit einem Token über die API:
 
@@ -668,12 +670,12 @@ function echt(secret, headers, body) {
 
 - Jede Antwort mit 2xx innerhalb von 15 Sekunden gilt als zugestellt. Weiterleitungen folgt Haben nicht.
 - Sonst versucht Haben es erneut, nach 5 Sekunden, 5 und 30 Minuten, 2, 5, 10 und 14 Stunden, insgesamt gut 31 Stunden lang. Danach gilt die Zustellung als aufgegeben; **Erneut senden** in den Einstellungen holt sie zurück.
-- Antwortet der Empfänger mit `410 Gone`, pausiert Haben den Webhook.
-- Ist der Webhook pausiert, der Zugang für die API ausgeschaltet oder das Token des Webhooks abgelaufen oder widerrufen, sendet Haben nichts. Vorgemerkte Zustellungen warten dann; nach 30 Tagen löscht Haben sie.
+- Antwortet der Empfänger mit `410 Gone`, pausiert Haben den Webhook. Fortsetzen kannst du ihn nur in den Einstellungen, nicht über die API.
+- Ist der Webhook pausiert, der Zugang für die API ausgeschaltet oder das Token des Webhooks abgelaufen oder widerrufen, sendet Haben nichts. Ereignisse aus dieser Zeit merkt sich Haben nicht und meldet sie auch später nicht. Zustellungen, die schon vorgemerkt waren, warten; nach 30 Tagen löscht Haben sie.
 - Ein Ereignis kann zweimal ankommen, etwa wenn die Antwort verloren geht. `webhook-id` bleibt bei jedem Versuch gleich; der Empfänger erkennt Doppelte daran.
 - Die Reihenfolge ist nicht garantiert. `timestamp` nennt, wann das Ereignis passiert ist.
-- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz. Über das Internet nur mit HTTPS.
-- **Letzte Zustellungen** in den Einstellungen zeigt 30 Tage lang, was wann an welchen Webhook ging, ohne Inhalte.
+- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz. Über das Internet nimm HTTPS: Mit HTTP kann jeder auf dem Weg die Ereignisse mitlesen.
+- **Letzte Zustellungen** in den Einstellungen zeigt die letzten 50 Zustellungen, höchstens 30 Tage zurück: was wann an welchen Webhook ging, ohne Inhalte.
 
 ### Webhooks über die API
 
@@ -686,7 +688,7 @@ Ein Werkzeug wie ein n8n-Trigger legt seinen Webhook selbst an und löscht ihn w
 | `DELETE /webhooks/{id}` | löschen; offene Zustellungen verfallen |
 | `POST /webhooks/{id}/test` | ein Ereignis `webhook.test` sofort senden; die Antwort nennt `ok`, `httpStatus` und `error` |
 
-Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat. In den Einstellungen stehen sie mit dem Namen des Tokens. Widerrufst du das Token oder läuft es ab, meldet Haben an seine Webhooks nichts mehr.
+Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat. In den Einstellungen stehen sie mit dem Namen des Tokens.
 
 ### n8n
 

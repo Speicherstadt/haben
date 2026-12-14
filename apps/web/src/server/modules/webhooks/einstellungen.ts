@@ -7,7 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { neuesSecret } from "./signatur.ts";
-import { anstossen, senden, type Ergebnis } from "./zustellen.ts";
+import { anstossen, senden, zustellbar, type Ergebnis } from "./zustellen.ts";
 
 /*
  * Webhooks anlegen, pausieren, löschen und ihr Protokoll lesen, aus den Einstellungen und über die REST-API. Das Secret
@@ -51,6 +51,8 @@ export interface WebhookOut {
   enabled: boolean;
   /** Name des API-Tokens, das ihn angelegt hat; null: in den Einstellungen angelegt */
   token: string | null;
+  /** Bekommt jetzt Meldungen: eingeschaltet, Zugang an und sein Token gültig */
+  zustellbar: boolean;
   createdAt: Date;
 }
 
@@ -69,15 +71,16 @@ export async function createWebhook(actor: string, input: WebhookInput, tokenId:
   return { webhook: (await getWebhook(id))!, secret };
 }
 
-const auswahl = {
+const auswahl = async () => ({
   id: schema.webhooks.id,
   url: schema.webhooks.url,
   events: schema.webhooks.events,
   description: schema.webhooks.description,
   enabled: schema.webhooks.enabled,
   token: schema.mcpTokens.name,
+  zustellbar: sql<boolean>`(${await zustellbar(db)})`,
   createdAt: schema.webhooks.createdAt,
-};
+});
 
 function aus(row: { events: string[] } & Omit<WebhookOut, "events">): WebhookOut {
   return { ...row, events: row.events.filter((event): event is WebhookEreignis => event in WEBHOOK_EREIGNISSE) };
@@ -86,7 +89,7 @@ function aus(row: { events: string[] } & Omit<WebhookOut, "events">): WebhookOut
 /** Alle Webhooks; mit `tokenId` nur die, die dieses Token angelegt hat */
 export async function listWebhooks(tokenId?: string): Promise<WebhookOut[]> {
   const rows = await db
-    .select(auswahl)
+    .select(await auswahl())
     .from(schema.webhooks)
     .leftJoin(schema.mcpTokens, eq(schema.mcpTokens.id, schema.webhooks.tokenId))
     .where(tokenId ? eq(schema.webhooks.tokenId, tokenId) : undefined)
@@ -96,7 +99,7 @@ export async function listWebhooks(tokenId?: string): Promise<WebhookOut[]> {
 
 export async function getWebhook(id: string, tokenId?: string): Promise<WebhookOut | null> {
   const [row] = await db
-    .select(auswahl)
+    .select(await auswahl())
     .from(schema.webhooks)
     .leftJoin(schema.mcpTokens, eq(schema.mcpTokens.id, schema.webhooks.tokenId))
     .where(and(eq(schema.webhooks.id, id), tokenId ? eq(schema.webhooks.tokenId, tokenId) : undefined));

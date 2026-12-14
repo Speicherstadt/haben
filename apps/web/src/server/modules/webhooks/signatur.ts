@@ -14,6 +14,6 @@ export function neuesSecret(): string {
 
 /** Wert der Kopfzeile webhook-signature: HMAC-SHA256 über `id.zeitstempel.body` mit dem dekodierten Secret */
 export function signatur(secret: string, id: string, zeitstempel: number, body: string): string {
-  const schluessel = Buffer.from(secret.startsWith(PRAEFIX) ? secret.slice(PRAEFIX.length) : secret, "base64");
+  const schluessel = Buffer.from(secret.slice(PRAEFIX.length), "base64");
   return `v1,${createHmac("sha256", schluessel).update(`${id}.${zeitstempel}.${body}`).digest("base64")}`;
 }

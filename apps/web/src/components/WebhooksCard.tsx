@@ -151,8 +151,8 @@ function WebhookZeile({
       <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
         <span style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
           <span className="mono">{webhook.url}</span>{" "}
-          <Status tone={webhook.enabled ? "ok" : "warn"} inline>
-            {webhook.enabled ? "Aktiv" : "Pausiert"}
+          <Status tone={!webhook.enabled ? "warn" : webhook.zustellbar ? "ok" : "danger"} inline>
+            {!webhook.enabled ? "Pausiert" : webhook.zustellbar ? "Aktiv" : "Token ungültig"}
           </Status>
         </span>
         {webhook.description && <span className="small">{webhook.description}</span>}
@@ -160,6 +160,9 @@ function WebhookZeile({
         <span className="small muted">
           {webhook.token ? `Angelegt über das API-Token „${webhook.token}“` : "In den Einstellungen angelegt"} · {formatDateTime(webhook.createdAt)}
         </span>
+        {webhook.enabled && !webhook.zustellbar && (
+          <span className="small">Das Token dieses Webhooks gilt nicht mehr, er bekommt nichts. Das Werkzeug muss ihn mit einem neuen Token neu anlegen.</span>
+        )}
       </div>
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onToggle}>
@@ -242,7 +245,7 @@ function LetzteZustellungen({ log, label }: { log: Data["log"]; label: (art: str
     <section className="card" aria-labelledby="webhooks-log-heading">
       <h2 id="webhooks-log-heading">Letzte Zustellungen</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Was Haben wann an welchen Webhook gemeldet hat, ohne Inhalte; Haben hebt das 30 Tage auf.
+        Die letzten 50 Meldungen an Webhooks, ohne Inhalte, höchstens 30 Tage zurück.
       </p>
       {log.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>

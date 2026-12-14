@@ -127,9 +127,10 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
   });
 
   it("lässt eine von einem anderen Zusteller übernommene Zeile liegen, bis die Übernahme abläuft", async () => {
-    await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
-    await melden();
-    await sql`update webhook_deliveries set claimed_until = now() + interval '5 minutes'`;
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    // Direkt als übernommen angelegt: melden stößt nach 300 ms einen Lauf an, der unter Last vor dem Test zustellen könnte
+    await sql`insert into webhook_deliveries (webhook_id, event_id, type, object_id, occurred_at, claimed_until)
+      values (${webhook.id}, gen_random_uuid(), 'rechnung.festgeschrieben', ${objekt}, now(), now() + interval '5 minutes')`;
     expect(await webhooks.zustellen()).toEqual({ zugestellt: 0, fehler: 0 });
     await sql`update webhook_deliveries set claimed_until = now() - interval '1 second'`;
     expect(await webhooks.zustellen()).toEqual({ zugestellt: 1, fehler: 0 });
@@ -148,6 +149,8 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
         expiresAt: new Date(Date.now() + 86_400_000),
       })
       .returning({ id: db.schema.mcpTokens.id });
+    // Ein Token gilt nur mit einem Inhaber als Verantwortlichem, wie bei der API
+    await sql`insert into "user"(id, name, email, role) values (${actor}, 'Inhaber', 'test-user@example.de', 'inhaber') on conflict (id) do update set role = 'inhaber', locked_at = null`;
     await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] }, token!.id);
     await melden();
     expect(await zustellungen()).toHaveLength(1);
@@ -202,7 +205,8 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     await sql`update webhook_deliveries set occurred_at = now() - interval '31 days' where id <> (select id from webhook_deliveries order by occurred_at desc limit 1)`;
     await sql`update webhook_deliveries set status = 'zugestellt' where id = (select id from webhook_deliveries order by occurred_at limit 1)`;
     expect(await webhooks.aufraeumen()).toBe(2);
-    expect(await zustellungen()).toEqual([expect.objectContaining({ status: "offen" })]);
+    // Nur die junge bleibt; ihr Status hängt davon ab, ob der Anstoß nach melden() schon zugestellt hat
+    expect(await zustellungen()).toHaveLength(1);
   });
 
   it("lässt beim Aufräumen eine alte Zustellung liegen, die ein Zusteller gerade übernommen hat", async () => {

@@ -254,10 +254,12 @@ export async function updateContact(actor: string, id: string, input: ContactInp
 }
 
 export async function setContactArchived(actor: string, id: string, archived: boolean) {
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    const updated = await tx
       .update(schema.contacts)
       .set({ archivedAt: archived ? new Date() : null })
-      .where(eq(schema.contacts.id, id)),
-  );
+      .where(eq(schema.contacts.id, id))
+      .returning({ id: schema.contacts.id });
+    if (updated.length > 0) await melden(tx, "kontakt.geaendert", id);
+  });
 }

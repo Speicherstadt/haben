@@ -1,8 +1,9 @@
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { currentTokenOwners } from "../../token-responsibility.ts";
 import { WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { signatur } from "./signatur.ts";
 
@@ -34,13 +35,13 @@ export function nutzlast(type: WebhookEreignis, objectId: string, occurredAt: Da
   return JSON.stringify({ type, timestamp: occurredAt.toISOString(), data: { id: objectId, url } });
 }
 
-export async function senden(url: string, secret: string, eventId: string, body: string, timeoutMs = TIMEOUT_MS): Promise<Ergebnis> {
+export async function senden(url: string, secret: string, eventId: string, body: string): Promise<Ergebnis> {
   const zeitstempel = Math.floor(Date.now() / 1000);
   const response = await fetch(url, {
     method: "POST",
     body,
     redirect: "manual",
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: {
       "content-type": "application/json",
       "user-agent": "Haben-Webhooks",
@@ -53,7 +54,7 @@ export async function senden(url: string, secret: string, eventId: string, body:
     const zeit = response instanceof Error && response.name === "TimeoutError";
     const ursache =
       response instanceof Error && response.cause instanceof Error ? response.cause.message : response instanceof Error ? response.message : String(response);
-    return { ok: false, httpStatus: null, error: zeit ? `Keine Antwort nach ${timeoutMs / 1000} Sekunden` : `Nicht erreichbar (${ursache.slice(0, 200)})` };
+    return { ok: false, httpStatus: null, error: zeit ? `Keine Antwort nach ${TIMEOUT_MS / 1000} Sekunden` : `Nicht erreichbar (${ursache.slice(0, 200)})` };
   }
   // Die Antwort zählt nur mit ihrem Status; ihr Inhalt kann Geheimnisse oder Daten des Empfängers enthalten
   await response.body?.cancel().catch(() => {});
@@ -70,18 +71,25 @@ export async function senden(url: string, secret: string, eventId: string, body:
 }
 
 /**
- * Wann ein Webhook Zustellungen bekommt; geprüft beim Übernehmen und vor jedem Senden, denn zwischen Vormerken und Senden
- * kann der Zugang für die API ausgehen, das Token ablaufen oder der Webhook pausieren (auch durch 410 im selben Lauf)
+ * Wann ein Webhook Zustellungen bekommt; geprüft beim Vormerken, beim Übernehmen und vor jedem Senden, denn zwischen
+ * Vormerken und Senden kann der Zugang für die API ausgehen, das Token ungültig werden oder der Webhook pausieren (auch
+ * durch 410 im selben Lauf). Ein über die API angelegter Webhook gilt nur, solange die API sein Token annimmt: dieselben
+ * Bedingungen wie authenticateMcp in mcp/tokens.ts, auch der aktuelle Verantwortliche.
  */
-const zustellbar = sql`webhooks.enabled
+export async function zustellbar(q: Pick<Tx, "select">) {
+  const inhaber = [...(await currentTokenOwners(q))];
+  return sql`webhooks.enabled
   and exists (select 1 from company c where c.id = 1 and c.mcp_enabled)
   and (webhooks.token_id is null or exists (
-    select 1 from mcp_tokens t where t.id = webhooks.token_id and t.revoked_at is null and t.expires_at > now()))`;
+    select 1 from mcp_tokens t where t.id = webhooks.token_id and t.revoked_at is null and t.disabled_at is null
+      and t.expires_at > now() and (t.access_expires_at is null or t.access_expires_at > now())
+      and t.responsible_id = any(${sql.param(inhaber)}::text[])))`;
+}
 
 type Faellig = { id: string; webhookId: string; eventId: string; type: string; objectId: string; occurredAt: Date; attempts: number };
 
 /** Übernimmt fällige Zustellungen aktiver Webhooks; SKIP LOCKED und claimed_until halten andere Zusteller fern */
-async function uebernehmen(): Promise<Faellig[]> {
+async function uebernehmen(bedingung: SQL): Promise<Faellig[]> {
   const rows = await db.execute<{
     id: string;
     webhook_id: string;
@@ -94,7 +102,7 @@ async function uebernehmen(): Promise<Faellig[]> {
     update webhook_deliveries d set claimed_until = now() + make_interval(secs => ${UEBERNAHME_SEKUNDEN})
     where d.id in (
       select d2.id from webhook_deliveries d2 join webhooks on webhooks.id = d2.webhook_id
-      where d2.status = 'offen' and ${zustellbar} and d2.next_attempt_at <= now() and (d2.claimed_until is null or d2.claimed_until < now())
+      where d2.status = 'offen' and ${bedingung} and d2.next_attempt_at <= now() and (d2.claimed_until is null or d2.claimed_until < now())
       order by d2.occurred_at
       limit ${JE_LAUF}
       for update of d2 skip locked
@@ -140,11 +148,11 @@ async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<vo
   });
 }
 
-async function webhookLaden(id: string) {
+async function webhookLaden(id: string, bedingung: SQL) {
   const [webhook] = await db
     .select({ url: schema.webhooks.url, ciphertext: schema.webhooks.ciphertext })
     .from(schema.webhooks)
-    .where(and(eq(schema.webhooks.id, id), zustellbar));
+    .where(and(eq(schema.webhooks.id, id), bedingung));
   return webhook ? { url: webhook.url, secret: decrypt(webhook.ciphertext).toString("utf8") } : null;
 }
 
@@ -155,8 +163,9 @@ export interface ZustellErgebnis {
 
 async function lauf(): Promise<ZustellErgebnis> {
   const ergebnis: ZustellErgebnis = { zugestellt: 0, fehler: 0 };
-  for (const zeile of await uebernehmen()) {
-    const webhook = await webhookLaden(zeile.webhookId);
+  const bedingung = await zustellbar(db);
+  for (const zeile of await uebernehmen(bedingung)) {
+    const webhook = await webhookLaden(zeile.webhookId, bedingung);
     // Inzwischen nicht mehr zustellbar: Die Zeile bleibt offen für später; ist der Webhook gelöscht, ist sie es auch
     if (!webhook) {
       await db.update(schema.webhookDeliveries).set({ claimedUntil: null }).where(eq(schema.webhookDeliveries.id, zeile.id));
