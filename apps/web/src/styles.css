@@ -1134,7 +1134,7 @@ section.elster-zu { gap: 4px; }
 .banner-aktion { align-items: center; }
 .banner-aktion > :not(svg, .btn) { flex: 1; min-width: 0; }
 .banner-aktion > .btn { flex: none; }
-/* Negative Salden und Stände in der Farbe für Gefahr; Umsätze mit Minus bleiben schwarz (DESIGN.md, Beträge) */
+/* Negative Salden und Stände in der Farbe für Gefahr; Umsätze mit Minus bleiben schwarz (DESIGN.md, Schrift und Abstände) */
 .betrag-negativ { color: var(--danger-ink); }
 /* Aufeinanderfolgende Hinweise unter der Seitenüberschrift rücken auf 12px zusammen (die Seite hat 24px Abstand); der Link bricht nicht mitten im Namen um */
 .main > .banner + .banner { margin-top: -12px; }
