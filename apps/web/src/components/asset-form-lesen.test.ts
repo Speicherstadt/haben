@@ -101,10 +101,10 @@ describe("readAsset", () => {
     it("nennt eine unlesbare Kapazität und eine Erstzulassung nach der Anschaffung am Feld", () => {
       const kapazitaet = readAsset({ ...zoe, batteryCapacity: "viel" }, false);
       expect(kapazitaet.values).toBeNull();
-      expect(kapazitaet.errors.batteryCapacity).toBe("Trag die Kapazität in kWh ein, etwa 25,4, oder lass das Feld leer.");
+      expect(kapazitaet.errors.batteryCapacity).toBe("Trag die Batteriekapazität in kWh ein, etwa 25,4, oder lass das Feld leer.");
       const jahr = readAsset({ ...zoe, batteryCapacity: "25,4", firstRegistration: "2019", firstRegistrationTouched: true }, false);
       expect(jahr.values).toBeNull();
-      expect(jahr.errors.firstRegistration).toBe("Die Erstzulassung kann nicht nach der Anschaffung (2018) liegen.");
+      expect(jahr.errors.firstRegistration).toBe("Trag ein Jahr bis 2018 ein; die Erstzulassung liegt nicht nach der Anschaffung.");
       expect(readAsset({ ...zoe, batteryCapacity: "25,4", firstRegistration: "18", firstRegistrationTouched: true }, false).errors.firstRegistration).toBe(
         "Trag das Jahr vierstellig ein, etwa 2016.",
       );

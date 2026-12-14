@@ -699,18 +699,25 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   await form.getByLabel("Bruttolistenpreis (€)").fill("45.000,00");
   const antrieb = form.getByRole("combobox", { name: "Antrieb" });
   await expect(antrieb.getByRole("option")).toHaveText(["Verbrenner", "Plug-in-Hybrid", "Elektro"]);
+  // Vor 2019 gibt es für den Hybrid kein 0,5 %: kein Hinweis auf die Bedingung am Satz, aber die Batteriefelder
+  await antrieb.selectOption({ label: "Plug-in-Hybrid" });
+  await expect(form.getByLabel("Batteriekapazität (kWh)")).toBeVisible();
+  await expect(form.getByText(/^0,5 % nur bei/)).toHaveCount(0);
   await antrieb.selectOption({ label: "Elektro" });
   const satz = form.getByRole("combobox", { name: "Satz je Monat" });
   await expect(satz).toHaveValue("100");
   const kapazitaet = form.getByLabel("Batteriekapazität (kWh)");
   const erstzulassung = form.getByLabel("Jahr der Erstzulassung");
   await expect(erstzulassung).toHaveValue("2018");
-  await expect(form.getByText(/^Je Monat 450,00\s€ Entnahme/)).toBeVisible();
+  // Der gerechnete Satz wird beim Tippen angesagt und nennt auch, dass kein Abschlag eingetragen ist
+  const vorschau = form.locator('[aria-live="polite"]').filter({ hasText: "Je Monat" });
+  await expect(vorschau).toHaveText(/^Je Monat 450,00\s€ Entnahme \(ohne Batterieabschlag\)/);
   await kapazitaet.fill("25,4");
   // 45.000 € − 25,4 kWh × 250 € = 38.650 €, abgerundet 38.600 €; die Umsatzsteuer bleibt beim vollen Listenpreis
-  await expect(
-    form.getByText(/^Je Monat 386,00\s€ Entnahme \(Listenpreis abzüglich 6\.350,00\s€ für die Batterie\), Umsatzsteuer 68,40\s€ auf 360,00\s€/),
-  ).toBeVisible();
+  await expect(vorschau).toHaveText(
+    /^Je Monat 386,00\s€ Entnahme \(Listenpreis abzüglich 6\.350,00\s€ für die Batterie\), Umsatzsteuer 68,40\s€ auf 360,00\s€ \(1\s%\sdes vollen Listenpreises abzüglich 20\s%\)\.$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
   // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet
   await satz.selectOption("50");
   await expect(kapazitaet).toHaveCount(0);
