@@ -9,6 +9,7 @@ describe.skipIf(!testDatabaseUrl)(
   "TDD: Gebuchte Privatnutzung auf der Seite einer Anlage nach dem Wechsel zur Kleinunternehmerregelung (#3167, Postgres)",
   () => {
     let assets: typeof import("./assets.ts");
+    let auswertung: typeof import("./assets-auswertung.ts");
     let kleinunternehmerInYear: typeof import("./asset-kleinunternehmer.ts").kleinunternehmerInYear;
     let AssetForm: typeof import("../../../components/AssetForm.tsx").AssetForm;
     let sql: postgres.Sql;
@@ -17,6 +18,7 @@ describe.skipIf(!testDatabaseUrl)(
     beforeAll(async () => {
       sql = await setupTestDb();
       assets = await import("./assets.ts");
+      auswertung = await import("./assets-auswertung.ts");
       ({ kleinunternehmerInYear } = await import("./asset-kleinunternehmer.ts"));
       ({ AssetForm } = await import("../../../components/AssetForm.tsx"));
     }, 30_000);
@@ -105,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)(
       const [year, month] = today().split("-").map(Number) as [number, number];
       const car = await wagenGebuchtDannKleinunternehmer(year, null);
       // Die Voranmeldung des laufenden Monats hat keine Umsatzsteuer auf die Privatnutzung
-      expect(await assets.privateUseForMonth(year, month)).toEqual([]);
+      expect(await auswertung.privateUseForMonth(year, month)).toEqual([]);
 
       expect(await abschnittAufDerSeite(car.id)).toEqual([
         ["Bruttolistenpreis", "40.000,00 €"],
@@ -151,7 +153,7 @@ describe.skipIf(!testDatabaseUrl)(
         // Verkauft Ende Januar: Privatnutzung im laufenden Jahr nur im Januar; Stand Ende Januar regelbesteuert, heute Kleinunternehmer
         const car = await wagenGebuchtDannKleinunternehmer(year, `${year}-01-31`);
         // Die Voranmeldung Januar meldet die Umsatzsteuer auf die Privatnutzung (40.000 € × 0,8 % = 320,00 €, davon 19 %)
-        expect(await assets.privateUseForMonth(year, 1)).toEqual([expect.objectContaining({ base: 32_000, tax: 6_080 })]);
+        expect(await auswertung.privateUseForMonth(year, 1)).toEqual([expect.objectContaining({ base: 32_000, tax: 6_080 })]);
 
         expect(await abschnittAufDerSeite(car.id)).toEqual([
           ["Bruttolistenpreis", "40.000,00 €"],

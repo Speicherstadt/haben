@@ -3,9 +3,10 @@ import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
 
 /**
  * Private Nutzung eines Firmenwagens nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 Satz 2 EStG):
- * je Monat ein Prozentsatz des inländischen Bruttolistenpreises bei Erstzulassung, abgerundet auf
- * volle 100 €. Der Satz hängt am Antrieb: 1 % (Verbrenner), 0,5 % (begünstigter Plug-in-Hybrid,
- * Elektro über der Preisgrenze), 0,25 % (Elektro bis zur Preisgrenze).
+ * je Monat 1 % des inländischen Bruttolistenpreises bei Erstzulassung, bei Elektro- und Hybridautos
+ * 1 % seiner Hälfte oder seines Viertels, jeweils abgerundet auf volle 100 €. Der Satz hängt am
+ * Antrieb: 1 % (Verbrenner), 0,5 % (begünstigter Plug-in-Hybrid, Elektro über der Preisgrenze),
+ * 0,25 % (Elektro bis zur Preisgrenze).
  *
  * Umsatzsteuer: unentgeltliche Wertabgabe (§ 3 Abs. 9a UStG). Bemessung ist 1 % des vollen
  * Listenpreises abzüglich 20 % für Kosten ohne Vorsteuer, auch bei Elektro- und Hybridautos;
@@ -53,7 +54,7 @@ export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acqui
   return listPrice <= electricPriceLimit(acquisitionDate) ? 25 : 50;
 }
 
-/** Listenpreis abgerundet auf volle 100 € */
+/** Listenpreis oder sein Bruchteil, abgerundet auf volle 100 € */
 export function roundedListPrice(listPrice: Cents): Cents {
   return Math.floor(listPrice / 10_000) * 10_000;
 }
@@ -67,9 +68,11 @@ export interface PrivateUseMonth {
 }
 
 export function privateUseMonth(use: CarPrivateUse): PrivateUseMonth {
+  // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel), dann auf volle 100 € abrunden, davon
+  // 1 % (BMF vom 05.11.2021, Rdnr. 12 und Beispiel 5); 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
+  const withdrawal = roundedListPrice(Math.floor((use.listPrice * use.rate) / 100)) / 100;
+  // 1 % des vollen Listenpreises abzüglich 20 % = 0,8 %
   const price = roundedListPrice(use.listPrice);
-  const withdrawal = Math.round((price * use.rate) / 10_000);
-  // 1 % des Listenpreises abzüglich 20 % = 0,8 %
   const vatBase = use.vat ? Math.round((price * 8) / 1_000) : 0;
   return { withdrawal, vatBase, vat: taxOf(vatBase, 1900) };
 }

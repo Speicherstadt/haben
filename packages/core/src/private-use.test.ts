@@ -19,8 +19,9 @@ describe("Kfz-Privatnutzung", () => {
   });
 
   it("Elektro: 0,25 % für die Einkommensteuer, Umsatzsteuer trotzdem vom vollen Listenpreis", () => {
-    const month = privateUseMonth({ listPrice: 5_890_000, drive: "elektro", rate: 25, vat: true });
-    expect(month).toEqual({ withdrawal: 14_725, vatBase: 47_120, vat: 8_953 });
+    // Ein Viertel von 58.990 € sind 14.747,50 €, abgerundet 14.700 €, davon 1 %; nicht 0,25 % von 58.900 € (147,25 €)
+    const month = privateUseMonth({ listPrice: 5_899_000, drive: "elektro", rate: 25, vat: true });
+    expect(month).toEqual({ withdrawal: 14_700, vatBase: 47_120, vat: 8_953 });
     const lines = privateUsePosting(month, "SKR04");
     expect(lines.map((l) => [l.account, l.taxCode])).toEqual([
       ["2100", null],
@@ -28,6 +29,11 @@ describe("Kfz-Privatnutzung", () => {
       ["3806", "USt19"],
     ]);
     expect(balanced(lines)).toBe(true);
+  });
+
+  it("Bruchteil vor dem Abrunden auf volle 100 € (BMF vom 05.11.2021, Rdnr. 12, Beispiel 5)", () => {
+    // Hälfte von 35.326 € sind 17.663 €, abgerundet 17.600 €, davon 1 %; die Umsatzsteuer bleibt beim vollen Listenpreis
+    expect(privateUseMonth({ listPrice: 3_532_600, drive: "elektro", rate: 50, vat: true })).toMatchObject({ withdrawal: 17_600, vatBase: 28_240 });
   });
 
   it("ohne Umsatzsteuer", () => {
