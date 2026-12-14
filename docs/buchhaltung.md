@@ -243,7 +243,7 @@ Achtung bei der Nummer 1200: In SKR03 ist das die Bank, in SKR04 die Forderungen
 
 Kleinunternehmererlöse bis zum Buchungsjahr 2024: 8195 bzw. 4185 ([Neue Ausgabe des Kontenrahmens](#neue-ausgabe-des-kontenrahmens)).
 
-In einer GmbH oder UG (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)) bucht Haben überall, wo im Einzelunternehmen Privateinlage oder Privatentnahme stünde, auf das Gesellschafter-Verrechnungskonto: beim vom Gesellschafter ausgelegten Beleg, bei Bankumsätzen „Gesellschafter (Verrechnungskonto)“ und bei Kassenbuchungen vom und an den Gesellschafter. Privatanteile, Kfz-Privatnutzung und Pauschalen gibt es dort nicht.
+In einer GmbH oder UG (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)) bucht Haben überall, wo im Einzelunternehmen Privateinlage oder Privatentnahme stünde, auf das Gesellschafter-Verrechnungskonto: beim vom Gesellschafter ausgelegten Beleg, bei Bankumsätzen „Gesellschafter (Verrechnungskonto)“ und bei Kassenbuchungen vom und an den Gesellschafter. Privatanteile, Privatnutzung von Firmenwagen und Fahrrädern und Pauschalen gibt es dort nicht.
 
 ### Aufwandskonten der Belegkategorien
 

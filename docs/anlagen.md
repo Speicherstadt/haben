@@ -300,18 +300,20 @@ Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern.
 
 ## Private Nutzung von Fahrrädern und E-Bikes
 
-Fährst du ein Fahrrad oder E-Bike des Betriebs auch privat, hakst du auf der Seite der Anlage (Art **Sonstige Transportmittel**) **Fahrrad oder E-Bike, auch privat genutzt** an. Das gilt für Räder ohne Kennzeichen-, Versicherungs- und Führerscheinpflicht ([UStAE 15.24 Abs. 1](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-24.html)); ein S-Pedelec ist ein Fahrzeug wie ein [Firmenwagen](#private-nutzung-von-firmenwagen). Anhänger, Boote und andere Transportmittel haben keine Privatnutzung.
+Fährst du ein Fahrrad oder E-Bike des Betriebs zu mehr als 50 % betrieblich und auch privat, hakst du auf der Seite der Anlage (Art **Sonstige Transportmittel**) **Fahrrad oder E-Bike, auch privat genutzt** an. Das gilt für Räder ohne Kennzeichen-, Versicherungs- und Führerscheinpflicht ([UStAE 15.24 Abs. 1](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-24.html)); ein S-Pedelec ist ein Fahrzeug wie ein [Firmenwagen](#private-nutzung-von-firmenwagen). Wie dort fehlt das Häkchen in GmbH und UG.
 
 | Feld | Bedeutung |
 |---|---|
-| Unverbindliche Preisempfehlung | Preisempfehlung des Herstellers bei Inbetriebnahme inklusive Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab. |
-| Umsatzsteuer auf die Privatnutzung | Wie beim Firmenwagen: aus ohne Vorsteuer beim Kauf, als Kleinunternehmer immer aus. |
+| Unverbindliche Preisempfehlung | Preisempfehlung des Herstellers bei Inbetriebnahme inklusive Umsatzsteuer, nicht der Kaufpreis, auf volle 100 € abgerundet. So gilt es für Fahrräder an Arbeitnehmer (UStAE 15.24 Abs. 3 Satz 3); Haben wendet es auf dich entsprechend an. |
+| Umsatzsteuer auf die Privatnutzung | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen), samt dem Hinweis für Kleinunternehmer: aus ohne Vorsteuer beim Kauf, als Kleinunternehmer immer aus. |
 | 20 % Abschlag für Kosten ohne Vorsteuer | Vereinfachung für Kosten wie die Versicherung; du kannst sie abwählen. |
 
-- **Einkommensteuer:** Die private Nutzung bleibt außer Ansatz ([§ 6 Abs. 1 Nr. 4 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__6.html), bis Ende 2030), also keine Entnahme und keine „Private Kfz-Nutzung“ in der EÜR.
-- **Umsatzsteuer:** Die Privatnutzung ist trotzdem eine unentgeltliche Wertabgabe. Haben rechnet sie nach der 1-%-Regelung, ein Fahrtenbuch gibt es für Fahrräder nicht (UStAE 15.24 Abs. 2): 1 % der Preisempfehlung, mit Abschlag abzüglich 20 %, darauf 19 % Umsatzsteuer. Beispiel mit 4.080 €: 32 € Bemessung und 6,08 € Umsatzsteuer im Monat, ohne Abschlag 40 € und 7,60 €.
+- **Einkommensteuer:** Die private Nutzung bleibt außer Ansatz ([§ 6 Abs. 1 Nr. 4 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__6.html), bis Ende 2030 nach [§ 52 Abs. 12 EStG](https://www.gesetze-im-internet.de/estg/__52.html)), also keine Entnahme und keine „Private Kfz-Nutzung“ in der EÜR.
+- **Umsatzsteuer:** Die Privatnutzung ist trotzdem eine unentgeltliche Wertabgabe. Haben rechnet sie nach der 1-%-Regelung, ein Fahrtenbuch gibt es für Fahrräder nicht (UStAE 15.24 Abs. 2): 1 % der Preisempfehlung, mit Abschlag abzüglich 20 %, darauf 19 % Umsatzsteuer. Beispiel mit 4.080 €: 32 € Bemessung und 6,08 € Umsatzsteuer im Monat, ohne Abschlag 40 € und 7,60 €. Bei 50 % betrieblicher Nutzung oder weniger gilt die Pauschale nicht: Den privaten Anteil schätzt du mit der Steuerberatung aus den Kosten mit Vorsteuer (UStAE 15.23 Abs. 5 Satz 4 Nr. 2 und 3), ohne das Häkchen.
 - **Voranmeldung und EÜR:** wie beim Firmenwagen, Kz 81 als „Privatnutzung“ und „Umsatzsteuer auf unentgeltliche Wertabgaben“.
 - **Buchung:** Mit **AfA … buchen** je Monat `1800 Privatentnahmen an 1776 Umsatzsteuer 19 %` (SKR04 2100 an 3806), auch in einem Jahr ohne AfA, etwa nach dem Ende der Abschreibung.
+
+Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern.
 
 ## In der EÜR
 
@@ -328,6 +330,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Lineare und degressive AfA, die Staffel für Elektrofahrzeuge, GWG und Sammelposten. Leistungs-AfA und Absetzungen für außergewöhnliche Abnutzung sind nicht verfügbar.
 - Degressive AfA nur für Anschaffungen ab 2020 in den oben genannten Zeiträumen; ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
+- Privatnutzung nur für Fahrzeuge sowie Fahrräder und E-Bikes, beim Fahrrad nur nach der 1-%-Regelung; für Anhänger, Boote und andere Transportmittel rechnet Haben keine.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.
 - Kontenzuordnung vor dem Echtbetrieb mit dem Steuerberater abgleichen.

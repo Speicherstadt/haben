@@ -102,6 +102,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | [Pauschale](pauschalen.md): Verpflegungsmehraufwand | Verpflegungsmehraufwendungen (beschränkt abziehbar) |
 | [Pauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte): Wege zwischen Wohnung und Betriebsstätte | Mindestens abziehbare Kraftfahrzeugkosten für Wege zwischen Wohnung und Betriebsstätte, Familienheimfahrten (Entfernungspauschale) |
 | Private Kfz-Nutzung | Private Kfz-Nutzung (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
+| [Privatnutzung eines Fahrrads](anlagen.md#private-nutzung-von-fahrrädern-und-e-bikes) | keine Einnahme, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | [Entnahme einer Anlage](anlagen.md#entnahme) | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | Rechnung mit [Verkauf aus dem Anlagevermögen](anlagen.md#verkauf), bei Zahlung | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer bei der vereinnahmten Umsatzsteuer |
 | [Sachentnahme](buchhaltung.md#manuelle-und-freie-buchungen) (freie Buchung) | Sonstige Sach-, Nutzungs- und Leistungsentnahmen (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
