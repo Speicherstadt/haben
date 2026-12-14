@@ -303,7 +303,7 @@ Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Anlagenverz
 
 ### Batterieabschlag
 
-Elektroautos, die vor 2019 angeschafft wurden, und Plug-in-Hybride, die vor 2023 angeschafft wurden, mindern mit 1 % den Listenpreis für die Entnahme um die Kosten der Batterie ([§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__6.html), [BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 7 bis 10). Ein Elektroauto ab 2019 bekommt immer einen Bruchteil und damit keinen Abschlag. Je kWh zieht Haben einen Betrag nach dem Jahr der Anschaffung ab, beim Gebrauchtwagen nach dem der Erstzulassung, gedeckelt:
+Elektroautos, die vor 2019 angeschafft wurden, und Plug-in-Hybride, die vor 2023 angeschafft wurden, mindern mit 1 % den Listenpreis für die Entnahme um die Kosten der Batterie ([§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__6.html), [BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 7 bis 10). Ein Elektroauto, angeschafft 2019 bis 2022, bekommt immer einen Bruchteil (Nr. 2 bis 4, Rdnr. 11) und damit keinen Abschlag. Je kWh zieht Haben einen Betrag nach dem Jahr der Anschaffung ab, beim Gebrauchtwagen nach dem der Erstzulassung, gedeckelt:
 
 | Jahr | je kWh | höchstens |
 |---|---|---|
@@ -320,7 +320,7 @@ Elektroautos, die vor 2019 angeschafft wurden, und Plug-in-Hybride, die vor 2023
 
 Beispiel Elektroauto von 2018 mit 25,4 kWh und 45.000 € Listenpreis: 45.000 € − 6.350 € = 38.650 €, abgerundet 38.600 €, davon 1 % sind 386,00 € Entnahme im Monat statt 450,00 €. Die Umsatzsteuer rechnet weiter mit dem vollen Listenpreis, hier 360,00 € Bemessung (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 2).
 
-Ist die Batterie gemietet und nicht im Listenpreis, gibt es keinen Abschlag (Rdnr. 9). Gibt es den Wagen auch mit Batterie zu kaufen, darfst du stattdessen dessen Listenpreis samt Kapazität eintragen (Rdnr. 10).
+Ist die Batterie gemietet und nicht im Listenpreis, gibt es keinen Abschlag (Rdnr. 9).
 
 Die Kapazität trägst du ein, bevor die AfA des Fahrzeugs zum ersten Mal gebucht ist. Danach lässt sie sich wie die ganze Privatnutzung nicht mehr nachtragen, und Haben rechnet weiter ohne Abschlag; wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
 
@@ -351,7 +351,7 @@ Die [EÜR](auswertungen.md) bekommt je nach Bedarf die Zeilen **AfA auf beweglic
 - **Vor der AfA-Buchung:** Solange die AfA des Jahres nicht gebucht ist, kommen die Werte aus dem Abschreibungsplan, der Verkaufserlös aus der Rechnung; AfA und Privatnutzung, die ohne Anlage bzw. Fahrzeug gebucht oder übernommen sind, zählen dazu.
 - **Danach** kommen sie aus dem Journal ([EÜR nach Zufluss und Abfluss](auswertungen.md#eür-nach-zufluss-und-abfluss)); der [Abgleich](buchhaltung.md#abgleich-im-journal) prüft, dass gebuchte AfA und Plan übereinstimmen.
 
-Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang und Buchwert am Jahresende je Anlage, bei privat genutzten Fahrzeugen dazu Satz, Bruttolistenpreis, Entnahme und Umsatzsteuer der Privatnutzung.
+Im [Jahresexport](exporte.md#jahresexport) liegt das Anlagenverzeichnis als `anlagen/anlagenverzeichnis.csv`.
 
 ## Grenzen
 
@@ -361,6 +361,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
 - Wechselst du im Monat das Fahrzeug, rechnet Haben den Monat für beide voll; anzusetzen ist nur der Listenpreis des Fahrzeugs, das du in dem Monat an mehr Tagen genutzt hast (BMF-Schreiben vom 18.11.2009, Rz. 9). Ist das Fahrzeug, das in dem Monat nicht zählt, gemietet oder geleast: Endet es, lass es im Monat davor enden; beginnt es, trag als **In Haben ab** den Ersten des folgenden Monats ein. Liegt der Monat davor in einem gebuchten Jahr oder sind beide Fahrzeuge eigene, klärst du den Monat mit der Steuerberatung.
 - Den [Batterieabschlag](#batterieabschlag) rechnet Haben nur für Fahrzeuge im Anlagenverzeichnis, nicht für gemietete oder geleaste. `anlagen/anlagenverzeichnis.csv` im Jahresexport nennt ihn nicht, nur die geminderte Entnahme.
+- Haben hat einen Listenpreis für Entnahme und Umsatzsteuer. Die Vereinfachung bei gemieteter Batterie, den Listenpreis des Wagens mit Batterie samt Abschlag anzusetzen (Rdnr. 10), würde deshalb auch die Umsatzsteuer erhöhen; klär sie mit deiner Steuerberatung.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.
 - Kontenzuordnung vor dem Echtbetrieb mit dem Steuerberater abgleichen.
