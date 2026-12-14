@@ -113,7 +113,7 @@ export interface PrivateUseMonth {
 
 export function privateUseMonth(use: CarPrivateUse): PrivateUseMonth {
   // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel) oder bei 1 % der Listenpreis abzüglich
-  // des Batterieabschlags, dann auf volle 100 € abrunden, davon 1 % (BMF vom 05.11.2021, Rdnr. 8, 11 und Beispiele 1 und 5);
+  // des Batterieabschlags, dann auf volle 100 € abrunden, davon 1 % (BMF vom 05.11.2021, Rdnr. 8, 12 und Beispiele 1 und 5);
   // 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
   const deduction = use.battery ? batteryDeduction(use.battery) : 0;
   const withdrawal = roundedListPrice(Math.max(0, Math.floor((use.listPrice * use.rate) / 100) - deduction)) / 100;
