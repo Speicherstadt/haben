@@ -34,8 +34,7 @@ import { assertQuotesLocked, billsWholeQuote, lockQuotes, quotesTouching, syncQu
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { rechnungMitPlatzhaltern, textMitVorlage } from "./beleg-platzhalter.ts";
-
-/* Festschreiben einer Rechnung: Prüfungen, Nummer, PDF und XML, Sperre und Buchung (GoBD) */
+import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 type Company = Awaited<ReturnType<typeof loadCompany>>;
 
@@ -270,6 +269,8 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
     reference: documentReference(corrects ?? replacement),
     company,
   });
+  // Das PDF liegt im Dokumentenspeicher, bevor etwas geschrieben wird; die Zeile trägt nur seinen SHA-256 (#2835)
+  const pdfSha256 = await storeGeneratedPdf(tx, rendered.pdf);
   const now = new Date();
 
   if (recalculated) await storeCorrectionRecalculation(tx, invoice, corrects!, recalculated);
@@ -301,8 +302,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         igDeliveryReportDate: invoice.igDeliveryReportDate,
         igAdvanceOnDelivery: invoice.igAdvanceOnDelivery,
         ...textMitVorlage(invoice, doc),
-        pdf: Buffer.from(rendered.pdf),
-        pdfSha256: sha256(rendered.pdf),
+        pdfSha256,
         xml: rendered.xml,
         xmlSha256: sha256(rendered.xml),
         lockedAt: now,
