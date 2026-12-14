@@ -31,4 +31,9 @@ describe("Plug-in-Hybrid im Formular gemieteter und geleaster Fahrzeuge (Review 
     expect(html).toContain("0,5 % (Vorschlag)");
     expect(html).toMatch(/begünstigt|50 g CO₂\/km/);
   });
+
+  it("bindet den Hinweis an den Vorschlag, auch wenn für den Hybrid 1 % gespeichert ist", () => {
+    const html = zeichne({ ...hybrid, rate: 100 });
+    expect(html).toContain("50 g CO₂/km");
+  });
 });
