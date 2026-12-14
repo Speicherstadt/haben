@@ -1,3 +1,6 @@
+-- Siegelbefunde an den bestehenden Buchungen vor und nach den Triggeränderungen erhalten (#3096).
+SELECT haben_migration_begin();
+--> statement-breakpoint
 -- Geprüfte Eröffnungen sind unveränderliche Ereignisse; der vorhandene Audit-Trigger führt Akteur und Hash-Kette.
 CREATE TRIGGER accounting_transitions_append_only BEFORE UPDATE OR DELETE ON accounting_transitions
   FOR EACH ROW EXECUTE FUNCTION haben_append_only();
@@ -117,3 +120,27 @@ $$;
 --> statement-breakpoint
 CREATE CONSTRAINT TRIGGER company_transition_complete AFTER INSERT OR UPDATE ON company
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION haben_require_company_transition();
+
+--> statement-breakpoint
+-- Wie gewinnermittlungImJahr: Die neue Anforderung folgt dem Rechnungsjahr, Altbelege behalten ihren Marker.
+-- Die bestehende Kettensperre serialisiert weiter mit dem Rechtsformwechsel (0224 bleibt unverändert).
+CREATE OR REPLACE FUNCTION haben_check_advance_rechtsform() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM haben_lock_audit_chain();
+  IF NOT EXISTS (
+    SELECT 1 FROM company WHERE id = 1 AND (
+      rechtsform IN ('gmbh', 'ug') OR (
+        rechtsform IN ('einzelunternehmen', 'ek') AND bilanz_ab_jahr IS NOT NULL
+        AND (bilanz_einstieg = 'direkt' OR EXTRACT(YEAR FROM NEW.issue_date) >= bilanz_ab_jahr)
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION 'Die Rechtsform wurde während der Festschreibung geändert. Bitte die Anzahlungsanforderung erneut prüfen.'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+SELECT haben_migration_check();

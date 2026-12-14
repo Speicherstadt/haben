@@ -159,12 +159,13 @@ describe.skipIf(!testDatabaseUrl)("Rabatte (Postgres)", () => {
           // Gesperrt und gesiegelt, auch die Rabatte
           await expect(sql`update invoices set discount_percent = 1000 where id = ${final.id}`).rejects.toThrow(/festgeschrieben/);
           await expect(sql`update invoice_lines set discount_amount = 1 where invoice_id = ${final.id}`).rejects.toThrow(/festgeschrieben/);
-          const [seal] = await sql`select columns from seals where table_name = 'invoices' and row_id = ${final.id}`;
-          expect(seal!.columns.invoices).toContain("discount_percent");
-          expect(seal!.columns.invoice_lines).toContain("discount_amount");
-          const [check] = await sql`select s.digest = haben_seal_digest('invoices', s.row_id, s.columns) as ok from seals s
-            where s.table_name = 'invoices' and s.row_id = ${final.id}`;
-          expect(check!.ok).toBe(true);
+          // Das Dokument des Siegels (#2780) enthält die Rabatte, der Hash passt zu ihm
+          const [seal] = await sql`select d.body::jsonb as dokument, s.digest = encode(sha256(convert_to(d.body, 'UTF8')), 'hex') as ok
+            from seals s join seal_documents d on d.seal_id = s.id where s.table_name = 'invoices' and s.row_id = ${final.id}`;
+          const [rechnung] = await sql`select discount_percent from invoices where id = ${final.id}`;
+          expect(seal!.dokument).toHaveProperty("discount_percent", rechnung!.discount_percent);
+          expect(seal!.dokument.invoice_lines[0]).toHaveProperty("discount_amount");
+          expect(seal!.ok).toBe(true);
         }, 30_000);
 
         it("Storno hebt die rabattierte Rechnung auf den Cent auf, auch mit festem Gesamtrabatt", async () => {

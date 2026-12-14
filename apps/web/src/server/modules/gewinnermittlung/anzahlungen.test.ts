@@ -35,6 +35,37 @@ describe.skipIf(!testDatabaseUrl)("Erhaltene Altanzahlungen beim EÜR-Wechsel (#
       )[0]!.saldo,
     );
   it.each([
+    ["einzelunternehmen", "SKR03", "soll", "EUR", "direkt"],
+    ["ek", "SKR04", "ist", "EUR", "wechsel"],
+    ["einzelunternehmen", "SKR04", "ist", "CHF", "direkt"],
+    ["ek", "SKR03", "soll", "CHF", "wechsel"],
+  ] as const)("%s, %s, %s, %s, %s: neue Anzahlung nach Bilanzbeginn festschreiben", async (rechtsform, frame, versteuerung, currency, kind) => {
+    await sql`update company set rechtsform=${rechtsform},kontenrahmen=${frame},versteuerung=${versteuerung}`;
+    if (currency === "CHF") await sql`update contacts set land='CH' where id=${kontakt}`;
+    if (kind === "wechsel") await sql`insert into year_closings(year) values(2026)`;
+    const e = await wechsel.bilanzEntwurf({ year: 2027, kind }, "2027-01-02");
+    await wechsel.bilanzFestschreiben("test", { year: 2027, kind, stand: e.stand, balances: [], corrections: [], bestaetigt: true }, "2027-01-02");
+    const entwurf = await rechnungen.createDraft("test", {
+      contactId: kontakt,
+      issueDate: "2027-01-03",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      variant: "abschlag",
+      advanceType: "anzahlung",
+      ...(currency === "CHF"
+        ? { currency, exchangeRate: "0,94", taxTreatment: "drittland" as const, exemptionReason: "Nicht im Inland steuerbare Leistung" }
+        : {}),
+      lines: [{ description: "Anzahlung vor Leistung", quantity: 1000, unit: "Psch.", unitPrice: 30_000, taxRate: currency === "CHF" ? 0 : 1900 }],
+    });
+    const neu = await rechnungen.finalizeInvoice("test", entwurf.id, kleinunternehmerStand);
+    expect(neu).toMatchObject({ advanceAccounting: "deferred", gross: currency === "CHF" ? 31_915 : 35_700 });
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+  });
+
+  it.each([
     ["SKR03", "soll", 35_700, false],
     ["SKR03", "soll", 11_900, false],
     ["SKR03", "soll", 11_900, true],
