@@ -98,9 +98,9 @@ export function FinalInvoice({ data }: { data: Detail }) {
 
           {invoice.status === "final" && invoice.kind !== "storno" && <RechnungVerrechnung invoiceId={invoice.id} readOnly={!inhaber} />}
 
-          {/* Lieferscheine aus der Rechnung (#2995); mehrere je Rechnung sind erlaubt */}
-          {invoice.kind === "rechnung" && (lieferscheine || data.deliveryNotes.length > 0) && (
-            <DeliveryNotesCard notes={data.deliveryNotes} quelle={{ invoiceId: invoice.id }} canCreate={inhaber && lieferscheine} />
+          {/* Lieferscheine aus der Rechnung (#2995), nur für den Inhaber wie die Seiten der Lieferscheine */}
+          {inhaber && invoice.kind === "rechnung" && (lieferscheine || data.deliveryNotes.length > 0) && (
+            <DeliveryNotesCard notes={data.deliveryNotes} quelle={{ invoiceId: invoice.id }} canCreate={lieferscheine} />
           )}
 
           {correctedBy.length > 0 && <Korrekturen correctedBy={correctedBy} />}

@@ -324,7 +324,7 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   // Ausgeblendet (Einstellungen › Bereiche) entfällt der Knopf an der Bestätigung; vorhandene Lieferscheine bleiben sichtbar
   await gehe(page, "/einstellungen?bereich=bereiche");
   const lieferscheine = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
-  await expect(lieferscheine).toHaveAccessibleDescription("Blendet auch den Knopf an der Auftragsbestätigung aus");
+  await expect(lieferscheine).toHaveAccessibleDescription("Blendet auch den Knopf an Auftragsbestätigung und Rechnung aus");
   await lieferscheine.uncheck();
   await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
   await go("/auftragsbestaetigungen");
