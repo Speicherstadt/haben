@@ -212,9 +212,9 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   const formular = (await page.getByRole("form", { name: "Lieferscheinentwurf" }).boundingBox())!;
   expect(tabelle.x + tabelle.width).toBeLessThanOrEqual(formular.x + formular.width);
   await menge.fill("10");
-  // Text je Position wie über die REST-API (#2433): erst auf Klick, mehrzeilig, die Zeilen bleiben nach dem Speichern
-  await page.getByRole("button", { name: "Zusatztext zu Position 1" }).click();
-  await page.getByLabel("Zusatztext zu Position 1 (optional)").fill("S/N 1001\nS/N 1002");
+  // Beschreibung ergänzen wie in der Rechnung, wie über die REST-API (#2433): erst auf Klick, mehrzeilig, die Zeilen bleiben
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill("S/N 1001\nS/N 1002");
   // Abweichende Lieferanschrift; neben dem PDF bricht sie nach der Breite des Formulars um, der Ort bleibt bedienbar
   await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
@@ -226,7 +226,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await gehe(page, new URL(page.url()).pathname);
-  await expect(page.getByLabel("Zusatztext zu Position 1 (optional)")).toHaveValue("S/N 1001\nS/N 1002");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("S/N 1001\nS/N 1002");
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
   await page.getByRole("button", { name: "Festschreiben" }).click();
   // Die Rückfrage nennt die Mengen, die danach als geliefert zählen
@@ -366,11 +366,16 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await entwurf.getByLabel("Ort", { exact: true }).fill("Hannover");
   await entwurf.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
   await entwurf.getByLabel("Beschreibung zu Position 1 (optional)").fill("Seriennummer 4711\nRückgabe bis Monatsende");
+  // Fußtext wie in Rechnung und Auftragsbestätigung (#3119); ohne Standard-Textbaustein erst hinter dem leisen Knopf
+  const fusstext = entwurf.getByLabel("Fußtext unter den Positionen");
+  if (!(await fusstext.isVisible())) await entwurf.getByRole("button", { name: "Fußtext hinzufügen" }).click();
+  await fusstext.fill("Bitte nach dem Test zurücksenden.");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await gehe(page, new URL(page.url()).pathname);
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Hannover");
   await expect(entwurf.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Seriennummer 4711\nRückgabe bis Monatsende");
+  await expect(fusstext).toHaveValue("Bitte nach dem Test zurücksenden.");
   const pdf = await page.request.get(`${new URL(page.url()).pathname.replace("/lieferscheine/", "/api/dokument/lieferschein/")}`);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);

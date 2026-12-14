@@ -131,7 +131,7 @@ const quantityError = (q: number | null) =>
 function draftErrors(values: { lines: Detail["lines"]; parsed: (number | null)[]; addedDetails: string[]; delivery: DeliveryValues }) {
   return Object.fromEntries([
     ...values.parsed.map((q, i) => [`q${i}`, quantityError(q)]),
-    // Wie der Server: Positionstext und Zusatztext zusammen höchstens LINE_DETAIL_MAX Zeichen
+    // Wie der Server: Beschreibung und Ergänzung zusammen höchstens LINE_DETAIL_MAX Zeichen
     ...values.lines.map((line, i) => [`z${i}`, zusatzFehler(line, values.addedDetails[i] ?? "")]),
     ...Object.entries(deliveryErrors(values.delivery)),
   ]) as Record<Exclude<FieldKey, "issueDate" | "deliveryDate">, string | null>;
@@ -166,6 +166,7 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       save={() => save({ data: { id: data.id, draft: draft() } })}
       preview={Object.values(errors).some((error) => error !== null) ? { missing: PREVIEW_INCOMPLETE } : { draft: draft() }}
       afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id } })}
+      contactId={data.customerContactId}
       correctionSuffix=", seine Mengen zählen dann nicht mehr als geliefert"
       deliveryAddress={
         <DeliveryAddressFields

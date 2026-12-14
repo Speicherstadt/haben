@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActionBar } from "../../../components/ActionBar.tsx";
+import { BelegText } from "../../../components/BelegText.tsx";
 import { FINALIZE_HINT } from "../../../components/InvoiceEditorHinweise.tsx";
 import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
@@ -28,7 +29,7 @@ import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
  * Rahmen beider Lieferschein-Entwürfe (#3119), zur Auftragsbestätigung ($id.tsx) und frei (#390, -freier-entwurf.tsx), nach
  * dem Muster der Beleg-Editoren (DESIGN.md, #355): Vorschau, Speichern, Festschreiben und ⋯ mit „Entwurf löschen“ im Seitenkopf,
  * unter 861 px in der Leiste unten; Karte „Lieferscheindaten“ mit Empfänger, Datum, Lieferdatum und Lieferanschrift, Karte
- * „Positionen“ mit dem Hinweis auf dem Lieferschein; daneben die Vorschau aus dem Stand des Formulars (`DraftSheet`). Empfänger, Lieferanschrift
+ * „Positionen“ mit dem Fußtext; daneben die Vorschau aus dem Stand des Formulars (`DraftSheet`). Empfänger, Lieferanschrift
  * und Positionen bringt der Entwurf mit, alles andere steht nur hier.
  */
 
@@ -162,6 +163,8 @@ export function DraftFrame<K extends string>(props: {
   /** Empfänger vor Datum und Lieferdatum, als Felder im Raster der Karte */
   recipient?: ReactNode;
   deliveryAddress: ReactNode;
+  /** Kunde, dessen Textbausteine im Fußtext zuerst stehen */
+  contactId: string | null;
   lines: ReactNode;
   /** Angaben und Text der Rückfrage vor dem Festschreiben */
   finalizeFacts: { label: string; value: string }[];
@@ -255,30 +258,7 @@ export function DraftFrame<K extends string>(props: {
           <NoticeBanner notice={notice} />
           {data.replaces && <KorrekturHinweis replaces={data.replaces} zusatz={props.correctionSuffix} />}
           <fieldset className="fieldset-plain stack" disabled={busy}>
-            <section className="card" aria-labelledby="lieferscheindaten">
-              <h2 id="lieferscheindaten">Lieferscheindaten</h2>
-              <EditorHeaderGrid>
-                {props.recipient}
-                <Field className="ek-halb" label="Datum" error={check.error("issueDate")}>
-                  {(control) => (
-                    <DatumFeld {...control} min={ERSTES_DATUM} max={LETZTES_DATUM} value={header.issueDate} onChange={header.setIssueDate} required />
-                  )}
-                </Field>
-                <Field className="ek-halb" label="Lieferdatum" error={check.error("deliveryDate")}>
-                  {(control) => (
-                    <DatumFeld {...control} min={ERSTES_DATUM} max={LETZTES_DATUM} value={header.deliveryDate} onChange={header.setDeliveryDate} required />
-                  )}
-                </Field>
-                {props.deliveryAddress}
-              </EditorHeaderGrid>
-            </section>
-            <section className="card" aria-labelledby="lieferschein-positionen">
-              <h2 id="lieferschein-positionen">Positionen</h2>
-              {props.lines}
-              <Field label="Hinweis auf dem Lieferschein (optional)">
-                {(control) => <textarea {...control} rows={3} value={header.note} onChange={(e) => header.setNote(e.target.value)} />}
-              </Field>
-            </section>
+            <DraftCards {...props} />
           </fieldset>
         </form>
       </PreviewLayout>
@@ -309,6 +289,47 @@ export function DraftFrame<K extends string>(props: {
         {saveButton}
         {finalizeButton}
       </ActionBar>
+    </>
+  );
+}
+
+/** Die beiden Karten des Entwurfs: wer und wann, dann Positionen mit dem Fußtext */
+function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]) {
+  const { data, header, check } = props;
+  const [footerOpen, setFooterOpen] = useState(header.note !== "");
+  return (
+    <>
+      <section className="card" aria-labelledby="lieferscheindaten">
+        <h2 id="lieferscheindaten">Lieferscheindaten</h2>
+        <EditorHeaderGrid>
+          {props.recipient}
+          <Field className="ek-halb" label="Datum" error={check.error("issueDate")}>
+            {(control) => <DatumFeld {...control} min={ERSTES_DATUM} max={LETZTES_DATUM} value={header.issueDate} onChange={header.setIssueDate} required />}
+          </Field>
+          <Field className="ek-halb" label="Lieferdatum" error={check.error("deliveryDate")}>
+            {(control) => (
+              <DatumFeld {...control} min={ERSTES_DATUM} max={LETZTES_DATUM} value={header.deliveryDate} onChange={header.setDeliveryDate} required />
+            )}
+          </Field>
+          {props.deliveryAddress}
+        </EditorHeaderGrid>
+      </section>
+      <section className="card" aria-labelledby="lieferschein-positionen">
+        <h2 id="lieferschein-positionen">Positionen</h2>
+        {props.lines}
+        {/* Fußtext wie in Rechnung und Auftragsbestätigung; einen Kopftext hat der Lieferschein nicht, Platzhalter auch nicht */}
+        <BelegText
+          art="fuss"
+          label="Fußtext unter den Positionen"
+          offen={footerOpen}
+          onOeffnen={() => setFooterOpen(true)}
+          value={header.note}
+          onChange={header.setNote}
+          blocks={data.textBlocks}
+          contactId={props.contactId}
+          placeholders={[]}
+        />
+      </section>
     </>
   );
 }

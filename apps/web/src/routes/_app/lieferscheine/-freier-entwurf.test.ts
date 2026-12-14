@@ -30,6 +30,8 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
     contactId: "00000000-0000-4000-8000-000000000002",
     customer: "Bodenseewerft Bregenz GmbH",
     customerLand: "AT",
+    customerContactId: "00000000-0000-4000-8000-000000000002",
+    textBlocks: [],
     lieferanschriften: [lager],
     deliveryAddress: lager,
     externalId: null,
@@ -47,4 +49,8 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
   expect(html).not.toContain("der Kunde sitzt in");
   expect(html).toContain('value="Bodenseewerft Bregenz GmbH"');
   expect(html).not.toContain("Bodenseewerft Bregenz GmbH bearbeiten");
+  // Fußtext wie in der Rechnung (#3119): leer hinter dem leisen Knopf, einen Kopftext gibt es nicht
+  expect(html).toContain("Fußtext hinzufügen");
+  expect(html).not.toContain("Kopftext");
+  expect(html).not.toContain("Hinweis auf dem Lieferschein");
 });

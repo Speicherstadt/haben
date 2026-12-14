@@ -119,6 +119,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       finalizeOnly={["contact", "art"]}
       save={() => save({ data: { id: data.id, draft: form.draft() } })}
       preview={preview}
+      contactId={form.kind === "kontakt" ? form.contactId : null}
       afterDelete={() => navigate({ to: "/lieferscheine" })}
       recipient={<Recipient form={form} needsContact={choices.recipientNeedsContact} error={(key) => check.error(key)} />}
       deliveryAddress={

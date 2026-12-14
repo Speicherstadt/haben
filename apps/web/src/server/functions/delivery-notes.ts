@@ -22,7 +22,15 @@ import {
   updateDeliveryNoteDraft,
   updateFreeDeliveryNoteDraft,
 } from "../modules/rechnungen/index.ts";
-import { activeUnitLabels, articleOptions, getContact, listArticles, listCustomerChoicesWithDelivery, listUnits } from "../modules/stammdaten/index.ts";
+import {
+  activeUnitLabels,
+  articleOptions,
+  getContact,
+  listArticles,
+  listTextBlocks,
+  listCustomerChoicesWithDelivery,
+  listUnits,
+} from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -56,7 +64,16 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
       lieferanschriften: contact?.contact.lieferanschriften ?? [],
       // Auch für einen archivierten Kunden des freien Entwurfs, der in der Auswahl fehlt
       customerLand: contact?.contact.land ?? "DE",
+      // Kunde des Entwurfs, auch zur Auftragsbestätigung: Seine Textbausteine stehen im Fußtext zuerst
+      customerContactId: contactId ?? null,
       freeChoices: note.status === "draft" && !note.confirmation ? await freeDraftChoices() : null,
+      // Bausteine für den Fußtext des Entwurfs (Kopftext hat der Lieferschein nicht)
+      textBlocks:
+        note.status === "draft"
+          ? (await listTextBlocks())
+              .filter((block) => block.kind === "fuss")
+              .map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId }))
+          : [],
     };
   });
 

@@ -3,9 +3,10 @@ import { Fragment, useState } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { FormattedTextarea } from "../../../components/FormattedTextarea.tsx";
 import { Icon } from "../../../components/Icon.tsx";
+import { AddDescription } from "../../../components/LineDescription.tsx";
 import type { getDeliveryNoteDetail } from "../../../server/functions/delivery-notes.ts";
 
-/* Mengen je Position des Lieferscheinentwurfs (#2479) mit Zusatztext (#2433) und dem Hinweis bei Übermenge */
+/* Mengen je Position des Lieferscheinentwurfs (#2479) mit „Beschreibung ergänzen“ (#2433) und dem Hinweis bei Übermenge */
 
 export type Line = Awaited<ReturnType<typeof getDeliveryNoteDetail>>["lines"][number];
 
@@ -22,7 +23,7 @@ export function MengenTabelle({
   lines: Line[];
   mengen: string[];
   setMengen: (mengen: string[]) => void;
-  /** Text, der an den Positionstext angehängt wird, etwa Seriennummern */
+  /** Ergänzung der Beschreibung je Position, etwa Seriennummern */
   zusatz: string[];
   setZusatz: (zusatz: string[]) => void;
   error: (index: number) => string | undefined;
@@ -80,7 +81,7 @@ export function MengenTabelle({
               </tr>
               <tr className="zeilen-meldungen">
                 <td colSpan={4}>
-                  <Zusatztext
+                  <AddedDetail
                     line={line}
                     value={zusatz[i] ?? ""}
                     onChange={(value) => setZusatz(zusatz.map((z, j) => (j === i ? value : z)))}
@@ -96,28 +97,31 @@ export function MengenTabelle({
   );
 }
 
-/** Höchstlänge des Zusatztexts: Positionstext, Zeilenumbruch und Zusatz zusammen höchstens LINE_DETAIL_MAX (#2433) */
+/** Höchstlänge der Ergänzung: Beschreibung der Position, Zeilenumbruch und Ergänzung zusammen höchstens LINE_DETAIL_MAX (#2433) */
 const zusatzMax = (line: Line) => LINE_DETAIL_MAX - (line.baseDetail ? line.baseDetail.length + 1 : 0);
 
 export function zusatzFehler(line: Line, value: string): string | null {
-  return value.trim().length > zusatzMax(line) ? `Mit dem Text der Position höchstens ${zusatzMax(line)} Zeichen.` : null;
+  return value.trim().length > zusatzMax(line) ? `Mit der Beschreibung aus der Auftragsbestätigung höchstens ${zusatzMax(line)} Zeichen.` : null;
 }
 
 /**
- * Zusatztext einer Position, etwa Seriennummern (#2433): mehrzeilig wie der Text zur Position im Rechnungseditor, die
- * Zeilen bleiben erhalten. Leer erst auf Klick, damit acht Positionen nicht acht leere Felder bedeuten.
+ * Beschreibung ergänzen wie im Rechnungseditor (#2433, `LineDescription`): etwa Seriennummern, in einer neuen Zeile unter der
+ * Beschreibung aus der Bestätigung, die fest bleibt. Leer erst auf Klick, damit acht Positionen nicht acht leere Felder bedeuten.
  */
-function Zusatztext({ line, value, onChange, error }: { line: Line; value: string; onChange: (value: string) => void; error: string | undefined }) {
-  const [offen, setOffen] = useState(value !== "");
-  if (!offen && !error) {
+function AddedDetail({ line, value, onChange, error }: { line: Line; value: string; onChange: (value: string) => void; error: string | undefined }) {
+  const [open, setOpen] = useState(value !== "");
+  if (!open && !error)
     return (
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOffen(true)} aria-label={`Zusatztext zu Position ${line.position}`}>
-        + Zusatztext
-      </button>
+      <div className="line-add">
+        <AddDescription nummer={String(line.position)} onClick={() => setOpen(true)} />
+      </div>
     );
-  }
   return (
-    <Field label={`Zusatztext zu Position ${line.position} (optional)`} hint="Steht in einer neuen Zeile unter dem Text der Position" error={error}>
+    <Field
+      label={`Beschreibung zu Position ${line.position} (optional)`}
+      hint={line.baseDetail ? "Steht in einer neuen Zeile unter der Beschreibung aus der Auftragsbestätigung." : undefined}
+      error={error}
+    >
       {(control) => (
         <FormattedTextarea
           {...control}
