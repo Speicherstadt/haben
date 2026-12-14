@@ -10,6 +10,9 @@ import { anstossen, zustellbar } from "./zustellen.ts";
  * auch die Zustellung; gesendet wird erst nach dem Commit (zustellen.ts).
  */
 
+// let: letzter vergebener Zeitpunkt dieses Prozesses
+let zuletzt = 0;
+
 /** Merkt das Ereignis für alle zustellbaren Webhooks vor, die es abonniert haben; ohne Abonnenten schreibt es nichts. Gibt die Zahl der Zustellungen zurück */
 export async function melden(tx: Tx, type: WebhookEreignis, objectId: string): Promise<number> {
   const w = schema.webhooks;
@@ -23,7 +26,9 @@ export async function melden(tx: Tx, type: WebhookEreignis, objectId: string): P
     .for("key share", { of: w });
   if (ziele.length === 0) return 0;
   const eventId = randomUUID();
-  const occurredAt = new Date();
+  // Streng steigend: Ereignisse aus derselben Millisekunde behalten so ihre Reihenfolge beim Zustellen
+  zuletzt = Math.max(Date.now(), zuletzt + 1);
+  const occurredAt = new Date(zuletzt);
   await tx.insert(schema.webhookDeliveries).values(ziele.map((ziel) => ({ webhookId: ziel.id, eventId, type, objectId, occurredAt })));
   // Nach dem Commit der Aktion zustellen; endet die Transaktion später, holt der Takt des Zustellers die Zeilen
   anstossen();

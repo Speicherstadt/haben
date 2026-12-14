@@ -195,8 +195,18 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     await melden();
     await webhooks.zustellen();
     expect(empfaenger.received).toHaveLength(1);
-    // Die Reihenfolge innerhalb eines Laufs ist nicht festgelegt
-    expect((await zustellungen()).map((z) => z.status).sort()).toEqual(["aufgegeben", "offen"]);
+    expect((await zustellungen()).map((z) => z.status)).toEqual(["aufgegeben", "offen"]);
+  });
+
+  it("sendet Ereignisse aus derselben Millisekunde in der Reihenfolge, in der sie gemeldet wurden", async () => {
+    await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["kontakt.angelegt", "kontakt.geaendert"] });
+    // Viele Meldungen, damit einige in dieselbe Millisekunde fallen
+    const art = (i: number) => (i % 2 === 0 ? "kontakt.angelegt" : "kontakt.geaendert");
+    await withActor(actor, async (tx) => {
+      for (let i = 0; i < 200; i++) await webhooks.melden(tx, art(i), objekt);
+    });
+    while ((await webhooks.zustellen()).zugestellt > 0);
+    expect(empfaenger.received.map((e) => (JSON.parse(e.body) as { type: string }).type)).toEqual(Array.from({ length: 200 }, (_, i) => art(i)));
   });
 
   it("protokolliert Anlegen und Löschen im Audit-Log, das Secret nicht", async () => {
