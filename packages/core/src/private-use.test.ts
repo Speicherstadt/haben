@@ -31,7 +31,7 @@ describe("Kfz-Privatnutzung", () => {
     expect(balanced(lines)).toBe(true);
   });
 
-  it("Bruchteil vor dem Abrunden auf volle 100 € (BMF vom 05.11.2021, Rdnr. 11, Beispiel 5)", () => {
+  it("Bruchteil vor dem Abrunden auf volle 100 € (BMF vom 05.11.2021, Rdnr. 12, Beispiel 5)", () => {
     // Hälfte von 35.326 € sind 17.663 €, abgerundet 17.600 €, davon 1 %; die Umsatzsteuer bleibt beim vollen Listenpreis
     expect(privateUseMonth({ listPrice: 3_532_600, drive: "elektro", rate: 50, vat: true })).toMatchObject({ withdrawal: 17_600, vatBase: 28_240 });
   });

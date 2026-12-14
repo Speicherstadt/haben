@@ -62,7 +62,7 @@ export interface PrivateUseMonth {
 
 export function privateUseMonth(use: CarPrivateUse): PrivateUseMonth {
   // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel), dann auf volle 100 € abrunden, davon
-  // 1 % (BMF vom 05.11.2021, Rdnr. 11 und Beispiel 5); 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
+  // 1 % (BMF vom 05.11.2021, Rdnr. 12 und Beispiel 5); 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
   const withdrawal = roundedListPrice(Math.floor((use.listPrice * use.rate) / 100)) / 100;
   // 1 % des vollen Listenpreises abzüglich 20 % = 0,8 %
   const price = roundedListPrice(use.listPrice);
