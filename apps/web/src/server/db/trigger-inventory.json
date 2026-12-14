@@ -4855,8 +4855,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "945a1c68969b132ea6cb0cecab39ce34b4e9434c17f66163afa9825103e9be3b",
-      "definitionHash": "005c92ab584b34fcf25be242c149566b7178a2839ba16b587796854229cf15fc"
+      "sourceHash": "c5df3f3081eed344a12277012026a0f55647699e57313ffa6527dd49525c875a",
+      "definitionHash": "c125fdce9ee65389eec43c065a2670cdb861c99f017b2cc259221c5c5106bb63"
     },
     {
       "name": "public.haben_kleinunternehmer_eintrag(aktion text, akteur text, alt jsonb, neu jsonb)",
@@ -4887,16 +4887,16 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "34c222d23dc54e75891a2a63252f565d606ab2fef09cab616d2233592fd4532b",
-      "definitionHash": "f67089d6ceec1a189676e779ae5362403553cda6d5dd4e3e1a9f9c7b0bf36f92"
+      "sourceHash": "853dbe72d038b3d223793a748dff0cbf325b74fe366ec812f3d85abc0e86339f",
+      "definitionHash": "71fc71d5c0de1d2c477bed4c39ef9f76751e66a180985c0eed66238d961d4aee"
     },
     {
       "name": "public.haben_migration_check(befunde_beseitigen boolean)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "22f616de264dd5d2fe4ce1a8141588f14d1077506e71eee58db1f578c605e3fc",
-      "definitionHash": "771098ca62e67c59288a28684d28e3fe0908f7141c872327fac92e0f6b8a18c0"
+      "sourceHash": "6bdfdce0a839f7dc2312362f9de4d8de14dcb5519c448bb1eb0bd07233a88f86",
+      "definitionHash": "fbc08a334095578986137c8cbdce3f5b98a92905c47a37e5b3cc59f77b9ee524"
     },
     {
       "name": "public.haben_own_accounts_fest()",
@@ -5071,8 +5071,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": true,
-      "sourceHash": "b868ef0ad0a62b1e9b30c70c5cba49687a0e778ba3ab6104fe62e9b6e36bbaa8",
-      "definitionHash": "3558b4d16708a1c08c62d97a44f415d19dcf0d48b70f1c7cefeacddf129854ee"
+      "sourceHash": "6623cc88b40bd05fde9931e7df4f9f87eb5613be7d059c496db46e6a818a4bf2",
+      "definitionHash": "e9cbc2f66933ae290bd2380f44280e5149b20cdbaf4ff1350c555244a6f0b4e6"
     },
     {
       "name": "public.haben_seal_asset_of(uuid)",
@@ -5095,16 +5095,16 @@
       ],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "043a60f301f591a3612db2dee08e71e2d0626130323cff5c55c79f2adeb31add",
-      "definitionHash": "42bf89b0679f1985e31927302ebf7ba26a55bb249bc437b64a677b1ff65f9742"
+      "sourceHash": "c70284d6547ade6351226e1bb6d3ed349d415654220ec7dbe1da116b3d86f3bc",
+      "definitionHash": "2da636ac406df2889d28c71e68b6203723a06eec9f1f565698b6a38cac6e8d92"
     },
     {
       "name": "public.haben_seal_builder_sql(fn text, spec jsonb, legacy boolean)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "73965f357d96a8786d45ad0d4cacb524a24fe484a52387cf5e00c07e2bc3c63c",
-      "definitionHash": "e99957224e295d6a4f33cd83c10a8e6ad80d2e1fba6970cc0ac200f926394046"
+      "sourceHash": "63733fcc08d4180d94471b4d295f76b0e281e779fee24ed129923127c522e440",
+      "definitionHash": "3d4fced848042168a71de3f943f2e666e7be5ec8d33d1356adf68bc266f6aedc"
     },
     {
       "name": "public.haben_seal_columns(tbl text)",
@@ -5127,8 +5127,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "030a63c69c7a8b26ea2611253e8b938fad2aa746519db0fdaef4e6274c6962e2",
-      "definitionHash": "1c34417c712da2fe936028bda6ace59aad22757b885b2e2534c404ed6b7269a0"
+      "sourceHash": "a1cadd747a7ef9aadfdc6bdb5593a5dc466dfff03c7b1db1c37ec65af3ac598d",
+      "definitionHash": "30e0511a314fd66332485b6c94d05f5e5f13d2d3e065d6789cf6f790218d5b8d"
     },
     {
       "name": "public.haben_seal_format(kind text, builder text, contents jsonpath[], weglassen text[])",
@@ -5143,48 +5143,48 @@
       ],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9985b6370fd9c960df99c05ab38243832557e141e079e3897ca2bb2e0360538d",
-      "definitionHash": "1c6e51846d66aa794ef135e5ed74ba4a63c4e54961d7a2374ba98f4167d2be8b"
+      "sourceHash": "c03cb2a967a14cbd354f49a524b4a8a5ee4b452f80858b79db30d642ebcc336f",
+      "definitionHash": "500cb3cd6f985aaf9b4b6f0d552666b8dba51c5fb48d75d3fccb5ee93e131fa4"
     },
     {
       "name": "public.haben_seal_format_problems(max_rows integer)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "7a4efcb6df0d2771b7477cb66e799bc66fea21066a5da69757f298f41a2128ac",
-      "definitionHash": "a660390863541d0a44c43e894aeee771cb2c4b49475d664d323e477987718ffd"
+      "sourceHash": "82a9ade8ded5f5fba18c7134b473b480fa179c1bfc0cd106438f76707157b2a3",
+      "definitionHash": "da4dd910847c0b69b42384c2ac2b5d651d0f1d4475c61b42cf93bda662fc1745"
     },
     {
       "name": "public.haben_seal_format_rules()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9cc26c92ecd35f0bc0b5f1e8e4e697dcb6bffed6d3628a8ec18eec74c86e10b6",
-      "definitionHash": "4a17e104407a5db253c53260ab1c8fd1ff238b0dfad9a9e4b8f45a4d3d1fe56f"
+      "sourceHash": "f23f191c15514fd6be58714aaec0ce58d853acf3cfb5368ce470aac8ce1f981c",
+      "definitionHash": "085debefe9d8b4cd346fd05b1b29e0fb2ccb05728d9e748a0c959d539c471ec0"
     },
     {
       "name": "public.haben_seal_hashed(body text, paths jsonpath[])",
       "config": ["bytea_output=hex", "search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "0709572a3f482bbac28c6038206dd52702c49e3b55222066988ae4f09462ffd1",
-      "definitionHash": "140d24504a83559dcbd03cf1751d5d1d44fb531f2562162600db0ea33545f58d"
+      "sourceHash": "548536594fe653ca28a4925a2b7c5068d4e1fbb0ebd3ebb49c41db016a48c9f1",
+      "definitionHash": "0b883cee7d4fc4feae08f6af249c9d0d1a0bb4b4d6af3fee1f8bebbaef9cccb2"
     },
     {
       "name": "public.haben_seal_later_problems(kind text, nr integer, max_rows integer)",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "30672cc3129e9ec9786a8408588bd174772a5b52866b398e794a1f30d3f6c639",
-      "definitionHash": "303107dbe70ff2853f8cfcee4242c75622cf7054ffcaf869a6cfb05f63b0ed45"
+      "sourceHash": "29afd80a684666ba8c7e1595a4f8d1ea930bdacf4f13d4250f6240c37a9ffd20",
+      "definitionHash": "0eedf5ee30145b1fb207af8fc446a8c9d0429d2e5621681bc05fd2eb4198c7b0"
     },
     {
       "name": "public.haben_seal_legacy(doc jsonb, cols jsonb)",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "62fc132af78d6b5628150fcf6abe4be9f9dfa7cfca4c3b7cadcf1a877f9f143a",
-      "definitionHash": "94f0a538d6bee1dfcfcee24e481c9b2f16e36fc3869ec712346cdf1ab71e350c"
+      "sourceHash": "85332f0841774f654a9d7bf172ddc5ded8962c69d343226468da4ceb553f2891",
+      "definitionHash": "eabbc2a6e101c51edc3e8583162a721fa682706b4d9c34f61763c8e0549cad7d"
     },
     {
       "name": "public.haben_seal_legacy_defaults()",
@@ -5199,40 +5199,40 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "f02559d7219842240cf0d939854d3aee9a0aa10e5430bc71101bd459c32ba856",
-      "definitionHash": "c8808ee00c3af3559af7e016d37ae91ba2b0e72e47bd599f5bd17d969e4379b5"
+      "sourceHash": "1e05ac2647ffa561f44ba97b41c141716886f28b97bfa83fdeace2859675d43c",
+      "definitionHash": "ccc1706473e6b8e3cf6c9d2f8306f4f8e285090e4206118a8c0b6b3239ff93ea"
     },
     {
       "name": "public.haben_seal_path(VARIADIC keys text[])",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "789b2157b305a607aec652d87b7dc52c547d3ecbb718294813fe74620649e88e",
-      "definitionHash": "6c8d1c64e011e143e2ae4879a4b402e87715200296a18be98a28e645ecf1449f"
+      "sourceHash": "3c96af30813414a1dfb12b7028ba558d3f0b46f6877e81a3705306965eb2af9e",
+      "definitionHash": "1da5721e6eb6a5dbe9da754fa6622540fdb79c7a940f7356016e9ae2764f49a6"
     },
     {
       "name": "public.haben_seal_paths(rel regclass, spec jsonb, legacy text)",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "1f5dd77895b47c6b804766661d33bc3a62b0dceac3e77f750bef6f2911faa224",
-      "definitionHash": "2b2f6a95d05974beda8ed30a0dad763298d0ea0f56673496ce59bb0c441e08ad"
+      "sourceHash": "7bf10fe51ba828fd833a5186f4f860587d3b63aef014555ebc477143ff717055",
+      "definitionHash": "76e0cc9bda798998a7480bbeb31a825b8a27368c096c4874fe32c52f5eecb252"
     },
     {
       "name": "public.haben_seal_problems(kind text, nr integer, builder text, paths jsonpath[], max_rows integer)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "4f878631e32897e520c21b7dfc886e86bf9f5b82e30a824390a2c1b5a82183b9",
-      "definitionHash": "ca5e63e33991fbd2b03a6219985d91e2a7e940eabfbab4d9d0b09e2e40070fd8"
+      "sourceHash": "082e407151c8ab5b68ce50e24083b8ddb4f5ffd89fa9036583a93c0652ed8973",
+      "definitionHash": "291fe56c3bf1b9945c378aa6ec5c98454ab49b0aea7714005bc69b0220ab8473"
     },
     {
       "name": "public.haben_seal_refs(body text, paths jsonpath[])",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "cbdae0e6defa1d52bafb053691077c1547b5e9d01fb7e8bcd69241005f896bb1",
-      "definitionHash": "dc3d94e081b130f1f1008e07b2347c60c178dd1790e33e9d75689586a5149d5b"
+      "sourceHash": "9c9c8c4e49bf9bca54dad866879a69c81a99fc379d506ae7d365efe7d3a5315f",
+      "definitionHash": "8b3fc487ebbb84e109f432bd527ec1042efef877892b9a6cbc4be70d32b3a42f"
     },
     {
       "name": "public.haben_seal_rows(kind text)",
@@ -5247,8 +5247,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "5b65d2bd4642d88348332858a6ba97eea39dd748fcafa0ff4fdc2182b5f4acde",
-      "definitionHash": "8348518c45d0f6dc97db4b63515653d97cdf01df309aa251a8a271eb07fbdddc"
+      "sourceHash": "39062de3cfb08a6ce64775c561bdf32eccf2cb88d7b7410ae4f20e323b8a4d2e",
+      "definitionHash": "04d3e01afc3a7f7691b5f6d57ff5cacf353248f777912525858ef326ea6426f8"
     },
     {
       "name": "public.haben_unaccent(t text)",
