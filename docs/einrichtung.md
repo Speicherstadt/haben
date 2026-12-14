@@ -371,7 +371,7 @@ Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es da
 - nur, wenn sie 1.000 € übersteigt ([§ 44 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html)),
 - für den Rest von fünf Jahren ab der ersten Nutzung, bei Grundstücken und Gebäuden zehn, bei kürzerer Nutzungsdauer entsprechend weniger.
 
-Haben rechnet und meldet das nicht, weder in der Umsatzsteuererklärung, wohin es bis 6.000 € im Jahr gehört ([§ 44 Abs. 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html)), noch in der Voranmeldung (Kz 64); trage es auch nicht als **Abziehbare Vorsteuer in %** am Beleg ein, sondern kläre es mit der Steuerberatung.
+Haben rechnet und meldet das nicht, weder in der Umsatzsteuererklärung noch in der Voranmeldung (Kz 64, [§ 44 Abs. 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html)); trage es auch nicht als **Abziehbare Vorsteuer in %** am Beleg ein, sondern kläre es mit der Steuerberatung.
 
 Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
 
