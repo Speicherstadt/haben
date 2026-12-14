@@ -147,15 +147,17 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(abschlag.kategorien).toEqual(["edv"]);
   });
 
-  it("eine fremde Nummer, die mit der Vertragsnummer beginnt, bleibt eine Rechnungsnummer (#3007, Gegenprobe)", async () => {
+  it("eine als Rechnungsnummer beschriftete Nummer mit dem gemessenen Paar bleibt ein Beleg mit Hinweis (#3011)", async () => {
     await firma();
-    // Die gedruckte Nummer beginnt mit der Vertragsnummer und ist doch nicht zeichengleich: bei Versorgern ist eine
-    // Nummer mit diesem Anfang oft die echte Rechnungsnummer, deshalb entscheidet allein die zeichengleiche Nummer
+    // Das gemessene Paar aus der Abnahme: die gedruckte Nummer beginnt mit der Vertragsnummer und ist länger. Steht sie
+    // auf dem Schreiben als Rechnungsnummer, entscheidet die Beschriftung: es bleibt ein Beleg, der Hinweis sagt, dass
+    // das Schreiben nichts abrechnet.
     const fremd = await hochladen(
       { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088 2026", vertragsnummer: ["042 771 088"] },
       "fremde-nummer.jpg",
     );
 
+    expect(fremd.hinweis).toBe("Angekündigter Abschlag, keine abgerechnete Leistung.");
     expect(fremd.keinBeleg).toBe(false);
     expect(fremd.rechnungsnummer).toBe("042 771 088 2026");
     expect(fremd.brutto).toBe(11_900);
@@ -179,7 +181,8 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
 
   it("ein Abschlagsplan mit ausgewiesener Steuer bleibt Beleg und trägt den Hinweis zusätzlich (B3 zu #3011)", async () => {
     await firma();
-    // Der reale Fall: Das Willkommensschreiben beziffert den ersten Abschlag mit Entgelt und 19 % USt., die Auslesung
+    // Der reale Fall: Das Willkommensschreiben beziffert den ersten Abschlag mit Entgelt und 19 % USt. und druckt die
+    // Nummer mit dem gemessenen Paar (länger als die Vertragsnummer, die Vertragsnummer ist ihr Anfang). Die Auslesung
     // meldet deshalb keine künftige Forderung und erfasst das Schreiben als Beleg. Der Hinweis sagt zusätzlich, dass
     // darin keine Leistung abgerechnet ist; der Satz der KI bleibt daneben stehen, er erklärt die Einordnung.
     const plan = await hochladen(
@@ -187,14 +190,14 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
         ...antwort(false, "Willkommensschreiben mit Abschlagsplan; der Abschlag ist als Entgelt mit 19 % USt. ausgewiesen, daher als Beleg erfasst."),
         kuenftigeForderung: false,
         abschlagszahlung: true,
-        rechnungsnummer: "2026-0815",
+        rechnungsnummer: "042 771 088 2026",
         vertragsnummer: ["042 771 088"],
       },
       "abschlagsplan.jpg",
     );
 
     expect(plan.keinBeleg).toBe(false);
-    expect(plan.rechnungsnummer).toBe("2026-0815");
+    expect(plan.rechnungsnummer).toBe("042 771 088 2026");
     expect(plan.brutto).toBe(11_900);
     expect(plan.hinweis).toBe(
       "Angekündigter Abschlag, keine abgerechnete Leistung. · Willkommensschreiben mit Abschlagsplan; der Abschlag ist als Entgelt mit 19 % USt. ausgewiesen, daher als Beleg erfasst.",

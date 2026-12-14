@@ -53,9 +53,10 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
   });
 
-  it("nur die ganze Nummer zählt: der Anfang der Vertragsnummer ist keine Rechnungsnummer (#3011)", () => {
-    // Der Präfix-Vergleich ist mit #3011 zurückgenommen; die gedruckte Nummer ist länger als die Vertragsnummer und
-    // bleibt damit eine Rechnungsnummer, das Schreiben also ein Beleg mit Hinweis
+  it("beschriftet das Schreiben die Nummer als Rechnungsnummer, bleibt es ein Beleg mit Hinweis (#3011)", () => {
+    // Entscheidung des Maintainers vom 14.12.2026: die Beschriftung entscheidet, nicht das Merkmal „künftige Zahlung“.
+    // Die gedruckte Nummer ist länger als die Vertragsnummer (das gemessene Paar aus der Abnahme) und steht als
+    // Rechnungsnummer auf dem Schreiben; damit bleibt es ein Beleg mit dem Hinweis statt „Kein Beleg“.
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
@@ -87,17 +88,18 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
   });
 
   it("ein Abschlagsplan mit ausgewiesener Steuer bleibt ein Beleg und trägt den Hinweis (B3 zu #3011)", () => {
-    // Das Willkommensschreiben des Versorgers beziffert den ersten Abschlag mit 19 % USt. und druckt eine Rechnungsnummer;
-    // die Auslesung meldet deshalb keine künftige Forderung (er ist die Rechnung über die Abschläge), und der Beleg bleibt
-    // einer. Abgerechnet ist trotzdem nichts: der Hinweis gehört an den Beleg, zusätzlich zur Einordnung.
+    // Das Willkommensschreiben des Versorgers beziffert den ersten Abschlag mit 19 % USt. und druckt eine Rechnungsnummer
+    // mit dem gemessenen Paar (länger als die Vertragsnummer, die Vertragsnummer ist ihr Anfang); die Auslesung meldet
+    // deshalb keine künftige Forderung (er ist die Rechnung über die Abschläge), und der Beleg bleibt einer. Abgerechnet
+    // ist trotzdem nichts: der Hinweis gehört an den Beleg, zusätzlich zur Einordnung.
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: false,
       abschlagszahlung: true,
-      rechnungsnummer: "2026-0815",
-      vertragsnummer: ["731 908 244"],
+      rechnungsnummer: "042 771 088 2026",
+      vertragsnummer: ["042 771 088"],
     });
-    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "2026-0815", angekuendigterAbschlag: true });
+    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "042 771 088 2026", angekuendigterAbschlag: true });
   });
 
   it("eine Rechnung über eine erbrachte Leistung trägt den Hinweis nicht", () => {

@@ -2,21 +2,22 @@ import { describe, expect, it } from "vitest";
 import { EXTRACTION_INSTRUCTIONS } from "./extraction-schema.ts";
 
 /*
- * Der Auftrag an die Auslesung für die Nummer eines Anschreibens (#3007, TF3 von #3011). Ein Versorger druckt in einem
- * Anschreiben eine Referenz, die er selbst „Rechnungsnummer“ nennt, und daneben die Vertragsnummer; eine Rechnung ist
- * das Schreiben nicht. Die Einordnung kann es nicht auffangen: `belegEinordnung` lässt eine künftige Forderung nur dann
- * als „kein Beleg“ durch, wenn die Rechnungsnummer leer oder die Vertragsnummer ist, und die gelesene Nummer ist länger.
- * Also muss die Auslesung sie weglassen. Gemessen am 12.12.2026 an einem solchen Schreiben, je drei Läufe durch
- * `extractDocument` mit demselben Modell: vorher kam die 20-stellige Nummer zurück (die ersten neun Ziffern sind die
- * Vertragsnummer) dazu Belegdatum 24.01.2026, Status „zu prüfen“; mit dem Satz unten null und Status „kein Beleg“.
- * Dieser Test hält den Satz fest, nicht die Antwort des Modells — die hängt am eingerichteten Dienst.
+ * Der Auftrag an die Auslesung für die Nummer eines Anschreibens (#3007, #3011). Ein Versorger druckt in einem
+ * Anschreiben eine Referenz als Rechnungsnummer und daneben die Vertragsnummer. Nach der Entscheidung des Maintainers
+ * (14.12.2026, #3007) entscheidet die Beschriftung: Steht die Nummer als Rechnungsnummer da, bleibt das Schreiben ein
+ * Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“; nur eine Vertrags-, Kunden-, Zähler- oder
+ * Geschäftsnummer gehört in die Liste vertragsnummer. Der frühere Zusatz „auch wenn das Schreiben sie selbst so
+ * beschriftet“ ist gestrichen. Dieser Test hält die Anweisung fest, nicht die Antwort des Modells — die hängt am
+ * eingerichteten Dienst.
  */
 describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => {
-  it("eine Nummer ohne abgerechnete Leistung und ohne Rechnungsdatum ist keine Rechnungsnummer, auch wenn sie so beschriftet ist", () => {
+  it("eine als Rechnungsnummer beschriftete Nummer ist eine Rechnungsnummer, der frühere Zusatz ist gestrichen (#3011)", () => {
     expect(EXTRACTION_INSTRUCTIONS).toContain(
       "druckt ein Anschreiben eine Nummer nur als Referenz, obwohl es keine Leistung abrechnet und kein Rechnungsdatum trägt",
     );
-    expect(EXTRACTION_INSTRUCTIONS).toContain("ist das keine Rechnungsnummer, auch wenn das Schreiben sie selbst so beschriftet");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("ist das keine Rechnungsnummer; das Datum eines Anschreibens ist kein Belegdatum");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Setze rechnungsnummer nur, wenn der Beleg sie als Rechnungsnummer druckt");
+    expect(EXTRACTION_INSTRUCTIONS).not.toContain("auch wenn das Schreiben sie selbst so beschriftet");
   });
 
   it("die Vertrags-, Kunden-, Zähler- oder Geschäftsnummer gehört dann in vertragsnummer", () => {
