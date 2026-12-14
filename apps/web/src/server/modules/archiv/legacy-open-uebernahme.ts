@@ -217,11 +217,13 @@ function documentNote(voucher: LegacyVoucher, meldung: VorsteuerMeldung): string
   if (meldung === "berichtigen") {
     return `${uebernommen}; ${steuer} ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.`;
   }
-  // Abziehbar, sobald Leistung und Rechnung vorliegen (Abschn. 15.2 Abs. 2 Satz 6 UStAE), die Minderung im Monat der Gutschrift
-  // (§ 17 Abs. 1 Satz 7 UStG)
+  // Abziehbar, sobald Leistung und Rechnung vorliegen (Abschn. 15.2 Abs. 2 Satz 6 UStAE). Die Minderung gehört in den Zeitraum der
+  // Gutschrift (§ 17 Abs. 1 Satz 7 UStG), aber nicht vor den Abzug, den sie mindert: Bei einer Leistung nach der Gutschrift, also
+  // nach dem Wechsel zur Regelbesteuerung, gab es im Zeitraum der Gutschrift noch keine Vorsteuer (§ 17 Abs. 1 Satz 2 UStG).
+  // „Zeit“ statt „Monat“: Wer vierteljährlich anmeldet, trägt für das Quartal nach (Abschn. 15.3 Abs. 1 Satz 2 UStAE).
   const nachtragen = gutschrift
-    ? "trage sie für den Monat der Gutschrift nach"
-    : "trage sie für den Monat nach, in dem du Leistung und Rechnung beide hattest, bei Zahlung nach dem Wechsel, aber vor der Leistung, für den Monat der Zahlung";
+    ? "trage sie für die Zeit der Gutschrift nach, bei einer Leistung danach für die Zeit der Leistung"
+    : "trage sie für die Zeit nach, in der du Leistung und Rechnung beide hattest, bei Zahlung nach dem Wechsel, aber vor der Leistung, für die Zeit der Zahlung";
   return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), ${nachtragen}.`;
 }
 

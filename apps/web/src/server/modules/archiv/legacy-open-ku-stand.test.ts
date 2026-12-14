@@ -25,6 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let storage: typeof import("../../storage.ts");
+  let einrichtung: typeof import("../auswertungen/einrichtung.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -35,6 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
     storage = await import("../../storage.ts");
+    einrichtung = await import("../auswertungen/einrichtung.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -45,8 +47,8 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     await leeren(
       sql,
     )`truncate write_offs, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, document_amounts, documents,
-      invoice_lines, invoices, lexoffice_voucher_files, lexoffice_vouchers, lexoffice_imports, contact_versions, contacts, company, seals, audit_log,
-      audit_chain cascade`;
+      invoice_lines, invoices, lexoffice_voucher_files, lexoffice_vouchers, lexoffice_imports, contact_versions, contacts, einrichtung, vat_frequencies, company, seals,
+      audit_log, audit_chain cascade`;
     await sql`insert into lexoffice_imports (status, progress) values ('fertig', ${JSON.stringify({ phase: "fertig" })}::jsonb)`;
   });
 
@@ -136,7 +138,10 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
   }
 
   const NACHTRAGEN =
-    "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat nach, in dem du Leistung und Rechnung beide hattest, bei Zahlung nach dem Wechsel, aber vor der Leistung, für den Monat der Zahlung.";
+    "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für die Zeit nach, in der du Leistung und Rechnung beide hattest, bei Zahlung nach dem Wechsel, aber vor der Leistung, für die Zeit der Zahlung.";
+  // Die Minderung im Zeitraum der Gutschrift (§ 17 Abs. 1 Satz 7 UStG), aber nicht vor dem Abzug, also frühestens im Zeitraum der Leistung
+  const GUTSCHRIFT_NACHTRAGEN =
+    "Gutschrift aus Lexoffice übernommen; die Minderung der Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für die Zeit der Gutschrift nach, bei einer Leistung danach für die Zeit der Leistung.";
   const BERICHTIGEN =
     "Aus Lexoffice übernommen; die Vorsteuer ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.";
 
@@ -150,6 +155,28 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     it("Regelbesteuerung ab 1.1., Beleg aus dem Dezember davor: brutto in der Kategorie, keine gezahlte Vorsteuer", async () => {
       await regelbesteuerungAb2026(kontenrahmen, versteuerung);
       const id = await beleg({ number: "D-1", date: "2025-12-10" });
+      await bezahlt(id, "20.01.26");
+      expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+    });
+
+    // Wer erst nach dem Wechsel einrichtet, gibt den Tag dort an (#2772), auch mit dem Umzug
+    it("Regelbesteuerung ab 1.1. aus den Fragen zur Einrichtung, Beleg aus dem Dezember davor: kein Abzug", async () => {
+      await firma(kontenrahmen, versteuerung, false);
+      await einrichtung.einrichtungSpeichern(
+        actor,
+        {
+          selbstaendig: "freiberufler",
+          kleinunternehmer: false,
+          regelbesteuerungAb: "2026-01-01",
+          versteuerung,
+          voranmeldung: "monatlich",
+          ohneVorsteuerabzug: false,
+          kontenrahmen,
+          bereiche: {},
+        },
+        heute(),
+      );
+      const id = await beleg({ number: "E-1", date: "2025-12-10" });
       await bezahlt(id, "20.01.26");
       expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
     });
@@ -217,7 +244,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
 
   // Leistung vor dem Wechsel zum Kleinunternehmer, Rechnung danach: abziehbar (UStAE 15.1 Abs. 6 Satz 1), aber erst, wenn auch die
   // Rechnung vorliegt (15.2 Abs. 2 Satz 6), also nicht im Monat der Leistung
-  it("Leistung vor dem Wechsel zum Kleinunternehmer, Rechnung danach: voller Abzug, die Notiz nennt den Monat mit Leistung und Rechnung", async () => {
+  it("Leistung vor dem Wechsel zum Kleinunternehmer, Rechnung danach: voller Abzug, die Notiz nennt die Zeit mit Leistung und Rechnung", async () => {
     await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
     const id = await beleg({ number: "N-1", date: "2026-02-05", serviceFrom: "2026-01-20" });
     await bezahlt(id, "20.02.26");
@@ -227,7 +254,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
   });
 
   // Die Minderung durch eine Gutschrift gehört in den Monat der Gutschrift (§ 17 Abs. 1 Satz 7 UStG, UStAE 19.7 Abs. 8 Satz 2)
-  it("Gutschrift nach dem Wechsel zum Kleinunternehmer für eine Leistung davor: die Notiz nennt den Monat der Gutschrift", async () => {
+  it("Gutschrift nach dem Wechsel zum Kleinunternehmer für eine Leistung davor: die Notiz nennt die Zeit der Gutschrift", async () => {
     await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
     const id = await beleg({
       type: "purchasecreditnote",
@@ -237,9 +264,22 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
       taxes: [{ rate: 1900, net: -5_000, tax: -950 }],
     });
     const [doc] = await sql`select note from documents where id = ${id}`;
-    expect(doc!.note).toBe(
-      "Gutschrift aus Lexoffice übernommen; die Minderung der Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Gutschrift nach.",
-    );
+    expect(doc!.note).toBe(GUTSCHRIFT_NACHTRAGEN);
+  });
+
+  // Als Kleinunternehmer gab es im Monat der Gutschrift keine Vorsteuer, die sie mindern könnte (§ 17 Abs. 1 Satz 2 UStG)
+  it("Gutschrift vor dem Wechsel zur Regelbesteuerung für eine Leistung danach: die Notiz nennt die Zeit der Leistung", async () => {
+    await regelbesteuerungAb2026("SKR03", "ist");
+    const id = await beleg({
+      type: "purchasecreditnote",
+      number: "GS-2",
+      date: "2025-12-15",
+      serviceFrom: "2026-01-01",
+      serviceTo: "2026-01-31",
+      taxes: [{ rate: 1900, net: -5_000, tax: -950 }],
+    });
+    const [doc] = await sql`select note from documents where id = ${id}`;
+    expect(doc!.note).toBe(GUTSCHRIFT_NACHTRAGEN);
   });
 
   it("Rechnung mit 0 % vor dem Wechsel zum Kleinunternehmer, Leistung danach: die Notiz verlangt nichts", async () => {
