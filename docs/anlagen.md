@@ -310,8 +310,8 @@ Die Listenpreismethode gilt auch für ein Fahrzeug, das du mietest oder least un
 | Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus den Leasingraten voll ziehst. Teilst du sie nach privater und betrieblicher Nutzung auf, fällt keine Umsatzsteuer an: dann aus (UStAE 15.23 Abs. 7). |
 
 - **Rechnung:** Entnahme, Umsatzsteuer, Kz 81 und EÜR wie beim Firmenwagen. Der erste und der letzte Monat zählen voll.
-- **Buchung:** mit **AfA … buchen**, ohne Anlagen im Jahr heißt der Knopf **Privatnutzung … buchen**. Gebucht wird je Monat zum Monatsende wie beim Firmenwagen.
-- **Danach** stehen Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn fest; **Leasing bis** lässt sich nur noch in ein Jahr legen, das nicht gebucht ist. Löschen geht nur ohne Buchung.
+- **Buchung:** mit **AfA … buchen**; steht im Jahr keine AfA an, heißt der Knopf **Privatnutzung … buchen**. Gebucht wird je Monat zum Monatsende wie beim Firmenwagen.
+- **Nach der ersten Buchung** stehen Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn fest; **Leasing bis** lässt sich nur noch in ein Jahr legen, das nicht gebucht ist. Löschen geht nur ohne Buchung.
 - **Von Hand gebucht:** Hast du die Privatnutzung bisher selbst gebucht, etwa als Dauerbuchung, stell das ab **Leasing ab** ein; sonst zählt sie doppelt.
 - **Die Leasingraten** buchst du weiter als Beleg mit der Kategorie „Kfz: Leasing“.
 
