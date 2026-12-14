@@ -6,8 +6,9 @@ import { today } from "../../today.ts";
 /*
  * Eine Abrechnung über einen Zeitraum buchen (#3005, Weg a): Gebucht wird die Differenz aus Aufwand und Zahlungen, nicht die
  * Aufstellung der Kosten — sonst zählten die Abschläge doppelt. Die Positionen bleiben am Beleg (Kostenarten, Fläche,
- * Auswertung), tragen aber keine Buchung. Geprüft wird gegen die Gegenrechnung: derselbe Betrag ohne Positionen muss
- * dieselben Zeilen ergeben. Alle Beträge sind erfunden.
+ * Auswertung), tragen aber keine Buchung ihres eigenen Betrags. Trägt die Aufstellung einen Privatanteil, wird er als
+ * Entnahme vom Aufwand getrennt: Gebucht wird weiter die Differenz, die Vorsteuer trägt nur der betriebliche Teil.
+ * Geprüft wird gegen die Gegenrechnung: derselbe Betrag ohne Positionen ergibt dieselben Zeilen. Alle Beträge sind erfunden.
  */
 
 vi.mock("./extraction.ts", async (importOriginal) => {
@@ -163,16 +164,148 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     expect(await buchen(reentry)).toEqual(saldenOriginal);
   }, 30_000);
 
-  it("eine Abrechnung mit Privatanteil hält beim Buchen an, statt die Differenz ohne ihn zu buchen", async () => {
-    await firma();
-    const ausgelesen = schema.toFields(antwort);
+  type Eingabe = Parameters<typeof documents.updateDocument>[2];
+  type Merker = NonNullable<Eingabe["abrechnung"]>;
+
+  /** Kostenposition der Aufstellung. Eine Abrechnung trägt in ihren Positionen keine Steuer: ihre Beträge sind die Differenz */
+  const kostenposition = (net: number, taxRate: number) => ({
+    category: "miete" as const,
+    ownAccountId: null,
+    taxRate,
+    net,
+    tax: null,
+    description: "",
+    parentId: null,
+  });
+
+  /** Privatanteil nach Fläche unter einer Kostenposition: `business` von `total` Teilen betrieblich, der Rest privat */
+  const entnahme = (net: number, taxRate: number, parentId: number, business: number, total: number) => ({
+    category: "privatentnahme" as const,
+    ownAccountId: null,
+    taxRate,
+    net,
+    tax: null,
+    description: "",
+    parentId,
+    allocation: { kind: "area" as const, business, total },
+  });
+
+  /** Ein Beleg, wie ihn die Maske schickt: Beträge je Satz, die Aufstellung als Positionen, dazu der Merker einer Abrechnung */
+  async function beleg(felder: { positions?: Eingabe["positions"]; amounts?: Eingabe["amounts"]; category?: Eingabe["category"]; abrechnung?: Merker }) {
     const id = await hochladen({
-      ...ausgelesen,
-      positionen: [...(ausgelesen.positionen ?? []), { description: "", taxRate: 700, net: 5_000 }],
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      documentDate: "2026-11-04",
+      dueDate: null,
+      currency: "EUR",
+      category: "miete",
+      amounts: [{ taxRate: 1900, net: 100, tax: 19 }],
     });
-    await sql`update document_splits set category = 'privatentnahme' where document_id = ${id} and description = ''`;
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: `AW-${seq}`,
+      documentDate: "2026-11-04",
+      dueDate: null,
+      category: felder.category ?? null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: felder.positions ?? [],
+      amounts: felder.amounts ?? [],
+      statedGross: null,
+      ...(felder.abrechnung ? { abrechnung: felder.abrechnung } : {}),
+    } as Eingabe);
+    return id;
+  }
+
+  /** Die Betragszeilen des Belegs, wie sie in `document_amounts` stehen */
+  const betragszeilen = async (id: string) =>
+    (
+      await sql<{ tax_rate: number; net: string; tax: string }[]>`
+      select tax_rate, net, tax from document_amounts where document_id = ${id} order by tax_rate desc`
+    ).map((a) => ({ taxRate: a.tax_rate, net: Number(a.net), tax: Number(a.tax) }));
+
+  /** Salden aller Konten im Journal */
+  const saldenAlle = async () =>
+    (
+      await sql<{ account: string; saldo: number }[]>`select l.account, sum(l.debit - l.credit)::int as saldo
+      from journal_lines l group by l.account having sum(l.debit - l.credit) <> 0 order by l.account`
+    ).map((r) => [r.account, r.saldo]);
+
+  it("bucht eine Abrechnung mit Privatanteil: die Differenz, den Aufwand um die Entnahme getrennt, die Vorsteuer nur betrieblich", async () => {
+    await firma();
+    // Die Vorauszahlungen des Zeitraums sind schon Aufwand: ein Abschlag über 1.531,53 € (1.287,00 € und 244,53 € zu 19 %)
+    const abschlag = await beleg({ category: "miete", amounts: [{ taxRate: 1900, net: 128_700, tax: 24_453 }] });
+    await documents.bookDocument(actor, abschlag);
+    // Die Abrechnung: 13 Kostenpositionen zu 19 %, je 100,00 € brutto, davon 75 % privat; Zahlungen 1.531,53 €, Nachzahlung 15,47 €
+    const positionen = Array.from({ length: 13 }, (_, i) => [kostenposition(2_500, 1900), entnahme(7_500, 1900, 2 * i + 1, 1, 4)]).flat();
+    const id = await beleg({
+      positions: positionen,
+      abrechnung: { aufwand: 154_700, zahlungen: [153_153], saldo: 1_547, kostensumme: 154_700, betrag: 1_547 },
+    });
     const geladen = (await documents.getDocument(id))!;
-    const issues = documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen);
-    expect(issues.join(" ")).toMatch(/Der Privatanteil einer Abrechnung ist noch nicht umgesetzt/);
+    // Der Betrag bleibt die Differenz, die Aufstellung steht unverändert daneben
+    expect(geladen.document.gross).toBe(1_547);
+    expect(geladen.positionen.map((p) => [p.category, p.net, p.parentId ?? null])).toEqual(positionen.map((p) => [p.category, p.net, p.parentId ?? null]));
+    expect(await betragszeilen(id)).toEqual([{ taxRate: 1900, net: 1_300, tax: 247 }]);
+    // Nichts hält das Buchen auf
+    expect(documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen)).toEqual([]);
+    await documents.bookDocument(actor, id);
+    // Aufwand 962,00 € zurück, Entnahme 1.160,25 € (975,00 € und 185,25 € zu 19 %), Vorsteuer 182,78 € zurück
+    expect(await salden(id)).toEqual([
+      ["1576", -18_278],
+      ["1600", -1_547],
+      ["1800", 116_025],
+      ["4210", -96_200],
+    ]);
+    // Zusammen mit dem Abschlag endet der Aufwand beim betrieblichen Anteil der Kostensumme: 325,00 € netto, 61,75 € Vorsteuer
+    expect(await saldenAlle()).toEqual([
+      ["1576", 6_175],
+      ["1600", -154_700],
+      ["1800", 116_025],
+      ["4210", 32_500],
+    ]);
+  }, 30_000);
+
+  it("hält eine Abrechnung mit Privatanteil in der GmbH an", async () => {
+    await firma();
+    await sql`update company set rechtsform = 'gmbh' where id = 1`;
+    // Aufwand 119,00 € brutto zu 19 %, davon 40 % privat; Zahlungen 100,00 €, Nachzahlung 19,00 €
+    const id = await beleg({
+      positions: [kostenposition(6_000, 1900), entnahme(4_000, 1900, 1, 6, 10)],
+      abrechnung: { aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 },
+    });
+    // In der GmbH ist privat Genutztes Arbeitslohn oder verdeckte Gewinnausschüttung, keine Entnahme
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Einen Privatanteil gibt es nur im Einzelunternehmen/);
+    expect(await salden(id)).toEqual([]);
+  }, 30_000);
+
+  it("bucht eine Betragszeile je Steuersatz und zieht den Privatanteil je Satz ab", async () => {
+    await firma();
+    // Aufwand 419,00 €: 100,00 € netto zu 19 % und 300,00 € netto zu 0 %; Zahlungen 219,00 €, Nachzahlung 200,00 €
+    const positionen = [kostenposition(6_000, 1900), entnahme(4_000, 1900, 1, 6, 10), kostenposition(24_000, 0), entnahme(6_000, 0, 3, 8, 10)];
+    const id = await beleg({
+      positions: positionen,
+      abrechnung: { aufwand: 41_900, zahlungen: [21_900], saldo: 20_000, kostensumme: 41_900, betrag: 20_000 },
+    });
+    const geladen = (await documents.getDocument(id))!;
+    expect(documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen)).toEqual([]);
+    expect(await betragszeilen(id)).toEqual([
+      { taxRate: 1900, net: 4_773, tax: 907 },
+      { taxRate: 0, net: 14_320, tax: 0 },
+    ]);
+    await documents.bookDocument(actor, id);
+    // 19 %: 47,73 € minus 40,00 € Aufwand, 9,07 € minus 7,60 € Vorsteuer; 0 %: 143,20 € minus 60,00 €
+    expect(await salden(id)).toEqual([
+      ["1576", 147],
+      ["1600", -20_000],
+      ["1800", 10_760],
+      ["4210", 9_093],
+    ]);
   }, 30_000);
 });
