@@ -1050,8 +1050,8 @@ section.elster-zu { gap: 4px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(220px, calc((100% - 32px) / 3)), 1fr)); gap: 16px; }
 .checkbox { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .checkbox input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
-/* Gesperrt zeichnen Browser den Haken und den Punkt zu blass (#3172). Bei erzwungenen Systemfarben bleibt die native Darstellung. */
-@media (forced-colors: none) {
+/* Browser zeichnen die gesperrte Auswahl zu blass (#3172). Im Druck können Hintergrundfarben und damit die Zeichen entfallen. */
+@media screen and (forced-colors: none) {
   input:is([type="checkbox"], [type="radio"]):disabled {
     appearance: none;
     display: inline-grid;

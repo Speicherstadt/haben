@@ -518,7 +518,7 @@ Die Tasten der `Select` stehen in `docs/barrierefreiheit.md` unter Tastatur. Daz
 
 Ein gesperrtes Feld (`disabled`, auch in einem `<fieldset disabled>`) sieht überall gleich aus, ob der Beleg gebucht ist, die Steuerberatung nur liest oder das Formular beim Speichern kurz sperrt: Schrift `--muted` auf `--ground`, Rahmen `--line`, ohne Deckkraft, damit gebuchte Werte lesbar bleiben (4,5 : 1, `theme-kontrast.test.ts`). Der Rahmen bleibt bewusst blasser als `--control-border`: Man soll ein gesperrtes Feld nicht für eines halten, in das man tippen kann, und WCAG 1.4.11 nimmt gesperrte Bedienelemente aus.
 
-Gesperrte Kontrollkästchen und Optionsfelder haben denselben blassen Rahmen und dieselbe Fläche. Haken, Strich bei teilweiser Auswahl und Punkt stehen in `--muted` auf `--ground` mit mindestens 3 : 1 Kontrast. Bedienbare Felder und die Darstellung mit erzwungenen Systemfarben zeichnet der Browser.
+Gesperrte Kontrollkästchen und Optionsfelder haben denselben blassen Rahmen und dieselbe Fläche. Haken, Strich bei teilweiser Auswahl und Punkt stehen in `--muted` auf `--ground` mit mindestens 3 : 1 Kontrast. Bedienbare Felder zeichnet der Browser selbst, im Druck und bei erzwungenen Systemfarben auch die gesperrten.
 
 Die eine Regel in `styles.css` gilt für Textfelder in `Field`, Auswahllisten, Textbereiche, `Combobox`, `Select`, `MonthPicker`, die Felder der Positions-, Beleg- und Kennzahlzeilen und den Zusatztext im Lieferschein; ein neues Feld nimmt sie mit, statt eine eigene Deckkraft zu setzen. Nicht dabei sind Eingaben und Auswahllisten einer `.report-table` und `FilePicker`, der als Knopf blasser wird. Der Platzhalter eines gesperrten Felds behält seine Farbe.
 
