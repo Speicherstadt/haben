@@ -57,7 +57,7 @@ export interface Warum {
   unveraendert: number;
   /** Was über `hoechstens` hinausgeht, zusammengefasst; null, wenn alles in `teile` steht */
   uebrige: { anzahlKontakte: number; differenz: Cents } | null;
-  /** Unter den Gruppen ist eine Anlage (#1635): Die Seite nennt dann Kontakte oder Anlagen */
+  /** Unter den Gruppen ist eine Anlage (#1635) oder ein gemietetes oder geleastes Fahrzeug (#3085): Die Seite nennt dann Kontakte oder Anlagen */
   mitAnlagen: boolean;
 }
 
@@ -131,6 +131,6 @@ export function zerlegeAbweichung(posten: readonly WarumPosten[], zeitraum: Zeit
     teile: geaendert.slice(0, hoechstens),
     unveraendert: alle.length - geaendert.length,
     uebrige: rest.length === 0 ? null : { anzahlKontakte: rest.length, differenz: rest.reduce((s, t) => s + t.differenz, 0) },
-    mitAnlagen: alle.some((t) => t.anlageId !== null),
+    mitAnlagen: alle.some((t) => t.anlageId !== null || t.fahrzeugId !== null),
   };
 }

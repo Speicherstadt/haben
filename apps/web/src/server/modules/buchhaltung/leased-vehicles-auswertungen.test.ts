@@ -140,4 +140,65 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge in den Auswe
     const abschluss = await import("../jahresabschluss/abschluss.ts");
     await expect(abschluss.closeYear(actor, 2026, today)).rejects.toThrow("Privatnutzung 2026 fehlt für ein Fahrzeug");
   }, 60_000);
+
+  it("EÜR zählt die gebuchte Privatnutzung einmal, wenn danach eine Anlage im Jahr offen ist (SKR03, Soll; Review #3143)", async () => {
+    await reset("soll", "SKR03");
+    // Verbrenner 45.678 € → 45.600 €, 1 %: 456 € Entnahme, USt 19 % auf 364,80 € = 69,31 € je Monat, März bis August
+    await vehicles.createLeasedVehicle(actor, {
+      ...leasingwagen,
+      name: "Mietwagen",
+      listPrice: 4_567_800,
+      drive: "verbrenner",
+      rate: 100,
+      leaseEnd: "2026-08-20",
+    });
+    expect(await assets.bookDepreciation(actor, 2026, "2026-12-01")).toEqual({ booked: 0, vehicles: 1 });
+    const zeile = async (key: string) => (await euer.euerAusDemJournal(2026, db.db)).einnahmen.find((z) => z.key === key)?.amount ?? 0;
+    expect(await zeile("privateKfz")).toBe(273_600);
+    // Nachgetragen: ein Notebook vom 20.12.2026, dessen AfA 2026 noch offen ist
+    await assets.createAsset(actor, {
+      name: "Notebook",
+      kind: "edv",
+      method: "linear",
+      acquisitionDate: "2026-12-20",
+      cost: 180_000,
+      usefulLifeMonths: 36,
+      openingDate: "2026-12-20",
+      openingBookValue: 180_000,
+      disposalDate: null,
+      note: "",
+      privateUse: null,
+    });
+    expect((await assets.listAssets(2026)).filter((a) => a.pending)).toHaveLength(1);
+    expect(await zeile("privateKfz")).toBe(273_600);
+    expect(await zeile("ustEntnahmen")).toBe(41_586);
+  }, 60_000);
+
+  it("BWA vor dem Buchen: Monate als Kleinunternehmer ohne Umsatzsteuer, Jahr gleich EÜR (SKR04, Ist; Review #3143)", async () => {
+    await leeren(sql)`truncate leased_vehicle_years, leased_vehicles, asset_depreciations, assets, journal_lines, journal_entries, documents,
+      vat_return_submissions, vat_returns, annual_submissions, vat_frequencies, einrichtung, year_closings, company, seals, audit_log, audit_chain cascade`;
+    const company = await import("../stammdaten/company.ts");
+    const guard = await import("../auswertungen/settings-guard.ts");
+    // Das Protokoll lässt sich nicht zurückdatieren: das laufende Jahr, wie in regelbesteuerung-ab.test.ts
+    const heute = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    const jahr = Number(heute.slice(0, 4));
+    const input = company.companySchema.parse({
+      ...(await company.loadCompany()),
+      name: "Testfirma",
+      kleinunternehmer: true,
+      kontenrahmen: "SKR04",
+      versteuerung: "ist",
+      rechtsform: "einzelunternehmen",
+    });
+    await guard.saveCompany(actor, input, heute);
+    await guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: `${jahr}-07-01` }, heute);
+    // Ab März 200 € je Monat, Umsatzsteuer nur Juli bis Dezember: 10 × 200 € + 6 × 121,60 € = 2.729,60 €
+    await vehicles.createLeasedVehicle(actor, { ...leasingwagen, leaseStart: `${jahr}-03-01` });
+    const imJahr = async (key: string, art: "monat" | "jahr", monat?: number) =>
+      (await bwa.bwaBericht(bwaZeitraum(art, jahr, monat), "vorperiode")).zeilen.find((z) => z.key === key)!.betrag;
+    expect((await reports.euerForYear(jahr)).gewinn).toBe(272_960);
+    expect(await imJahr("umsatzsteuer", "monat", 4)).toBe(0);
+    expect(await imJahr("umsatzsteuer", "monat", 7)).toBe(12_160);
+    expect(await imJahr("gewinnEuer", "jahr")).toBe(272_960);
+  }, 60_000);
 });
