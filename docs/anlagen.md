@@ -263,19 +263,22 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 
 | Feld | Bedeutung |
 |---|---|
-| Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, für die Entnahme bei 0,5 % und 0,25 % erst nach dem Halbieren bzw. Vierteln. |
-| Antrieb | Verbrenner, Plug-in-Hybrid (begünstigt) oder Elektro |
+| Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, für die Entnahme bei 0,5 % und 0,25 % erst nach dem Halbieren bzw. Vierteln, mit [Batterieabschlag](#batterieabschlag) erst nach dem Abzug. |
+| Antrieb | Verbrenner, Plug-in-Hybrid oder Elektro |
 | Satz je Monat | Vorschlag aus Antrieb, Listenpreis und Anschaffungsdatum, änderbar |
 | Umsatzsteuer auf die Privatnutzung | Aus, wenn du beim Kauf keine Vorsteuer gezogen hast. Als Kleinunternehmer immer aus. |
+| Batteriekapazität (kWh) | Nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023: Feld 22 der Zulassungsbescheinigung Teil 1. Leer, wenn die Batterie gemietet ist. |
+| Jahr der Erstzulassung | Mit der Kapazität; vorbelegt mit dem Jahr der Anschaffung, beim Gebrauchtwagen das Jahr der ersten Zulassung. |
 
 | Antrieb | Satz |
 |---|---|
 | Verbrenner | 1 % |
 | Plug-in-Hybrid, begünstigt | 0,5 % |
+| Plug-in-Hybrid, nicht begünstigt | 1 % |
 | Elektro bis zur Preisgrenze | 0,25 % |
 | Elektro über der Preisgrenze | 0,5 % |
 
-Die Preisgrenze für 0,25 % liegt bei 60.000 € für Anschaffungen bis 2023, 70.000 € bis Juni 2025 und 100.000 € danach. Vor 2019 angeschaffte Elektro- und Hybridautos schlägt Haben mit 1 % vor.
+Die Preisgrenze für 0,25 % liegt bei 60.000 € für Anschaffungen bis 2023, 70.000 € bis Juni 2025 und 100.000 € danach. Vor 2019 angeschaffte Elektro- und Hybridautos schlägt Haben mit 1 % vor. Einen Plug-in-Hybrid, der die Bedingungen für die Hälfte nicht erfüllt (CO₂-Ausstoß oder elektrische Reichweite, [§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG](https://www.gesetze-im-internet.de/estg/__6.html)), stellst du selbst auf 1 %.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 
@@ -294,9 +297,30 @@ Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Ha
                                     1776 Umsatzsteuer 19 %         89,53
 ```
 
-Bei Verbrennern geht die Entnahme bis zur Höhe der Bemessung auf 8921 (SKR04 4645), der Rest ohne Umsatzsteuer auf 8924 (SKR04 4639). Die Kennzahl 81 rechnet Haben aus der Bemessung, nicht aus dem Erlöskonto.
+Liegt die Entnahme über der Bemessung, etwa bei Verbrennern, geht sie bis zur Höhe der Bemessung auf 8921 (SKR04 4645), der Rest ohne Umsatzsteuer auf 8924 (SKR04 4639). Die Kennzahl 81 rechnet Haben aus der Bemessung, nicht aus dem Erlöskonto.
 
 Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Anlagenverzeichnis, EÜR und Abgleich zeigen für gebuchte Jahre die gebuchten Beträge, auch wenn Haben heute anders rechnet.
+
+### Batterieabschlag
+
+Elektro- und Hybridautos, die vor 2023 angeschafft wurden und 1 % zahlen, mindern den Listenpreis für die Entnahme um die Kosten der Batterie ([§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__6.html), [BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 7 bis 10). Je kWh zieht Haben einen Betrag nach dem Jahr der Erstzulassung ab, gedeckelt:
+
+| Erstzulassung | je kWh | höchstens |
+|---|---|---|
+| 2013 und früher | 500 € | 10.000 € |
+| 2014 | 450 € | 9.500 € |
+| 2015 | 400 € | 9.000 € |
+| 2016 | 350 € | 8.500 € |
+| 2017 | 300 € | 8.000 € |
+| 2018 | 250 € | 7.500 € |
+| 2019 | 200 € | 7.000 € |
+| 2020 | 150 € | 6.500 € |
+| 2021 | 100 € | 6.000 € |
+| 2022 | 50 € | 5.500 € |
+
+Beispiel Elektroauto von 2018 mit 25,4 kWh und 45.000 € Listenpreis: 45.000 € − 6.350 € = 38.650 €, abgerundet 38.600 €, davon 1 % sind 386,00 € Entnahme im Monat statt 450,00 €. Die Umsatzsteuer rechnet weiter mit dem vollen Listenpreis, hier 360,00 € Bemessung.
+
+Die Kapazität trägst du ein, bevor die AfA des Fahrzeugs zum ersten Mal gebucht ist. Danach lässt sie sich wie die ganze Privatnutzung nicht mehr nachtragen, und Haben rechnet weiter ohne Abschlag; wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
 
 ## Gemietete und geleaste Fahrzeuge
 
@@ -334,6 +358,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Degressive AfA nur für Anschaffungen ab 2020 in den oben genannten Zeiträumen; ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
 - Wechselst du im Monat das Fahrzeug, rechnet Haben den Monat für beide voll; anzusetzen ist nur der Listenpreis des Fahrzeugs, das du in dem Monat an mehr Tagen genutzt hast (BMF-Schreiben vom 18.11.2009, Rz. 9). Ist das Fahrzeug, das in dem Monat nicht zählt, gemietet oder geleast: Endet es, lass es im Monat davor enden; beginnt es, trag als **In Haben ab** den Ersten des folgenden Monats ein. Liegt der Monat davor in einem gebuchten Jahr oder sind beide Fahrzeuge eigene, klärst du den Monat mit der Steuerberatung.
+- Den Batterieabschlag gibt es nur für Fahrzeuge im Anlagenverzeichnis, deren AfA noch nicht gebucht ist, nicht für gemietete oder geleaste. Im Jahresexport steht er nicht in `anlagen/anlagenverzeichnis.csv`, nur die geminderte Entnahme.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.
 - Kontenzuordnung vor dem Echtbetrieb mit dem Steuerberater abgleichen.
