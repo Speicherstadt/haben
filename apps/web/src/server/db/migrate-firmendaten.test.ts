@@ -96,8 +96,11 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       // Bisherige Einträge unverändert; neu sind nur die Zeile der Prüfung beim Update (Migration 0275, #1116) und das
       // Briefkopf-Profil mit dem bisherigen Layout für die eingerichtete Firma (Migration 0312, #113)
       // Dazu der Nachtrag von vat_items_since, das 0138 vor seinem Audit-Trigger anlegt, mit Hinweis (Migration 0339, #861)
-      // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038) sowie die zwei Wechsel aus dem Protokoll (#2843).
+      // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038); dann die Formate der Siegel und, wenn es
+      // schon Siegel gab, der Hinweis auf ihre Umstellung (Migration 0480, #2780) und die beiden Wechsel aus dem Protokoll (#2843).
       const audit = await sql`select * from audit_log order by seq`;
+      const [siegel] = await sql<{ formate: number; bestand: number }[]>`
+        select (select count(*) from seal_formats)::int as formate, (select count(*) from seals where format = 0)::int as bestand`;
       expect(audit.slice(0, before.audit.length)).toEqual(before.audit);
       expect(audit.slice(before.audit.length).map((a) => [a.table_name, a.action])).toEqual([
         ["journal_umstellung", "INSERT"],
@@ -105,6 +108,8 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ["vat_items_since", "INSERT"],
         ["audit_chain", "INSERT"],
         ["audit_hash_since", "INSERT"],
+        ...Array.from({ length: siegel!.formate }, () => ["seal_formats", "INSERT"]),
+        ...(siegel!.bestand > 0 ? [["seal_documents", "INSERT"]] : []),
         ["kleinunternehmer_changes", "INSERT"],
         ["kleinunternehmer_changes", "INSERT"],
       ]);

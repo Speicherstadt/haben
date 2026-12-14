@@ -1,5 +1,5 @@
 {
-  "id": "aa45f4e7-8e92-446e-9a08-f541a1dc4a82",
+  "id": "35913ed8-93de-4ba0-8d7b-02259863400a",
   "prevId": "b1f109c0-1d79-41c6-b8c5-fd4f7f7b385f",
   "version": "7",
   "dialect": "postgresql",
@@ -6666,7 +6666,13 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "external_source": {
           "name": "external_source",
@@ -6852,6 +6858,10 @@
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
           "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
+        },
+        "delivery_notes_has_pdf": {
+          "name": "delivery_notes_has_pdf",
+          "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -8404,7 +8414,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -14079,77 +14089,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.kleinunternehmer_changes": {
-      "name": "kleinunternehmer_changes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kleinunternehmer": {
-          "name": "kleinunternehmer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "explicit_date": {
-          "name": "explicit_date",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'setting'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "kleinunternehmer_changes_id_audit_log_seq_fk": {
-          "name": "kleinunternehmer_changes_id_audit_log_seq_fk",
-          "tableFrom": "kleinunternehmer_changes",
-          "tableTo": "audit_log",
-          "columnsFrom": [
-            "id"
-          ],
-          "columnsTo": [
-            "seq"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "kleinunternehmer_changes_date": {
-          "name": "kleinunternehmer_changes_date",
-          "value": "isfinite(\"kleinunternehmer_changes\".\"effective_date\") and \"kleinunternehmer_changes\".\"effective_date\" >= '0001-01-01'"
-        },
-        "kleinunternehmer_changes_source": {
-          "name": "kleinunternehmer_changes_source",
-          "value": "\"kleinunternehmer_changes\".\"source\" = 'setting' or (\"kleinunternehmer_changes\".\"source\" in ('used_default', 'reset') and not \"kleinunternehmer_changes\".\"kleinunternehmer\" and not \"kleinunternehmer_changes\".\"explicit_date\")"
-        },
-        "kleinunternehmer_changes_explicit": {
-          "name": "kleinunternehmer_changes_explicit",
-          "value": "not \"kleinunternehmer_changes\".\"kleinunternehmer\" or not \"kleinunternehmer_changes\".\"explicit_date\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.legacy_bank_transactions": {
       "name": "legacy_bank_transactions",
       "schema": "",
@@ -17529,7 +17468,13 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -17626,6 +17571,10 @@
         "order_confirmations_external_ref_pair": {
           "name": "order_confirmations_external_ref_pair",
           "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
+        },
+        "order_confirmations_has_pdf": {
+          "name": "order_confirmations_has_pdf",
+          "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
         "order_confirmations_number_year": {
           "name": "order_confirmations_number_year",
@@ -18561,7 +18510,7 @@
       "checkConstraints": {
         "payslips_final_has_pdf": {
           "name": "payslips_final_has_pdf",
-          "value": "\"payslips\".\"locked_at\" is null or (\"payslips\".\"pdf\" is not null and \"payslips\".\"sha256\" is not null)"
+          "value": "\"payslips\".\"locked_at\" is null or \"payslips\".\"sha256\" is not null"
         },
         "payslips_month_range": {
           "name": "payslips_month_range",
