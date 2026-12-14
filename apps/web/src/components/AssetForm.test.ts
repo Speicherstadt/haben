@@ -249,7 +249,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
         "s",
       ),
     );
-    // Beträge mit gleich breiten Ziffern (DESIGN.md, Gesperrte Knöpfe), auch der Listenpreis
+    // Beträge mit gleich breiten Ziffern (DESIGN.md, Zahlen), auch der Listenpreis
     expect(html).toContain('<dt>Bruttolistenpreis</dt><dd class="amount">48.050,00\u00a0€</dd>');
     expect(html).toContain('<dt>Entnahme je Monat</dt><dd class="amount">480,00\u00a0€</dd>');
     expect(html).toContain('<dt>Bemessung je Monat</dt><dd class="amount">384,00\u00a0€</dd>');
