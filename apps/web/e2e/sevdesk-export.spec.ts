@@ -136,7 +136,13 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   await expect(seitenansicht.getByText("Testbeleg", { exact: true })).toBeVisible();
   const dateiname = "2024-01-15_Rechnung_XX-1111-11-1111_00000000000000000000000000000000.pdf";
   await expect(seitenansicht.getByText(dateiname, { exact: true })).toBeVisible();
-  await expect(page.locator(".page-head").getByRole("link", { name: `${dateiname} herunterladen`, exact: true })).toBeVisible();
+  const download = page.locator(".page-head").getByRole("link", { name: `${dateiname} herunterladen`, exact: true });
+  await expect(download).toBeVisible();
+  // Auch auf einem schmalen Handy passt der lange Dateiname in den Downloadlink.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 812 });
+  await expect.poll(() => download.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize(desktop);
   const apiBeleg = await vorhandenenApiBelegAnlegen();
   await gehe(page, `/archiv/beleg/${apiBeleg}`);
   await expect(page.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
