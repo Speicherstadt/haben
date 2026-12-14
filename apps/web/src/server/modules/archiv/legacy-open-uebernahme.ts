@@ -1,5 +1,5 @@
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { addDays, openingDocumentPosting, openingInvoicePosting, saetzeOhneVorsteuerabzug, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
+import { addDays, openingDocumentPosting, openingInvoicePosting, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
@@ -7,7 +7,7 @@ import { openBooks, post, stapelOpeningCovering } from "../buchhaltung/index.ts"
 import { db, schema, type Tx } from "../../db/index.ts";
 import { createTakenOverInvoice, invoicePostingMode, rebuildInvoiceLines } from "../rechnungen/index.ts";
 import { loadFile } from "../../storage.ts";
-import { schreibePositionenAusBeleg } from "../belege/index.ts";
+import { schreibePositionenAusBeleg, wirksameVorsteuer } from "../belege/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { effectiveAmount, effectiveContactName, effectiveTaxes } from "../auswertungen/index.ts";
 import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
@@ -190,6 +190,18 @@ async function takeOverInvoice(
   });
 }
 
+/**
+ * Notiz am übernommenen Beleg. Annahme wie im Abgleich mit dem Altprogramm (legacyVatByMonth): Es meldet die Vorsteuer und
+ * ihre Minderung durch eine Gutschrift mit dem Belegdatum, auch wenn sie nach § 17 Abs. 1 Satz 8 UStG bei schon Bezahltem erst
+ * mit der Rückzahlung fällig wäre. Ohne „erstattet bereits Bezahltes“ verschiebt die Erstattung in Haben deshalb nichts. Ohne
+ * Vorsteuerabzug gibt es keine angemeldete Vorsteuer, auf die die Notiz verweisen könnte.
+ */
+function belegNotiz(voucher: LegacyVoucher, vorsteuerAbzug: boolean): string {
+  const herkunft = sourceLabel(voucher.source);
+  if (voucher.gross < 0) return `Gutschrift aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Minderung der Vorsteuer ist dort schon angemeldet" : ""}.`;
+  return `Aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Vorsteuer ist dort schon angemeldet" : ""}.`;
+}
+
 async function takeOverDocument(
   actor: string,
   voucher: LegacyVoucher,
@@ -209,6 +221,17 @@ async function takeOverDocument(
     const company = await openBooks(tx);
     const [existing] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.sha256, file.sha256));
     if (existing) throw new TakeoverError("Die Datei liegt in Haben schon als Beleg; bitte dort bezahlen.");
+    const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
+    // Abziehbarer Anteil wie beim Buchen (wirksameVorsteuer): Kleinunternehmer (§ 19 Abs. 1 UStG) und „ohne Vorsteuerabzug“
+    // ziehen nichts ab (#3113), nicht abziehbare Geschenke nie (§ 15 Abs. 1a UStG, #2474). Sonst zählte die Zahlung die
+    // Steuer als gezahlte Vorsteuer statt brutto in der Kategorie bzw. in der Spalte „nicht abziehbar“
+    const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(
+      company,
+      { vorsteuerAnteil: null },
+      amounts,
+      amounts.map((a) => ({ category, taxRate: a.taxRate })),
+    );
+    const vorsteuerAbzug = wirksameBetraege.some((a) => a.vorsteuerAnteil > 0);
     const now = new Date();
     const [doc] = await tx
       .insert(schema.documents)
@@ -223,25 +246,17 @@ async function takeOverDocument(
         documentDate: voucher.date,
         dueDate: voucher.dueDate,
         payment: "bank",
-        // Annahme wie im Abgleich mit dem Altprogramm (legacyVatByMonth): Es meldet die Vorsteuer und ihre Minderung durch eine
-        // Gutschrift mit dem Belegdatum, auch wenn sie nach § 17 Abs. 1 Satz 8 UStG bei schon Bezahltem erst mit der Rückzahlung
-        // fällig wäre. Ohne „erstattet bereits Bezahltes“ verschiebt die Erstattung in Haben deshalb nichts
-        note:
-          voucher.gross < 0
-            ? `Gutschrift aus ${sourceLabel(voucher.source)} übernommen; die Minderung der Vorsteuer ist dort schon angemeldet.`
-            : `Aus ${sourceLabel(voucher.source)} übernommen; die Vorsteuer ist dort schon angemeldet.`,
+        note: belegNotiz(voucher, vorsteuerAbzug),
         net: voucher.net,
         tax: voucher.tax,
         gross: voucher.gross,
+        vorsteuerAbzug,
+        vorsteuerAnteil,
         lexofficeVoucherId: voucher.id,
       })
       .returning({ id: schema.documents.id });
     const id = doc!.id;
-    const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
-    // Nicht abziehbare Geschenke ohne Vorsteuer (§ 15 Abs. 1a UStG, #2474), wie beim Buchen (wirksameVorsteuer): Sonst zählte
-    // die Zahlung die Steuer als gezahlte Vorsteuer statt brutto in die Spalte „nicht abziehbar“
-    const ohneAbzug = saetzeOhneVorsteuerabzug(amounts.map((a) => ({ category, taxRate: a.taxRate })));
-    await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a, ...(ohneAbzug.has(a.taxRate) ? { vorsteuerAnteil: 0 } : {}) })));
+    await tx.insert(schema.documentAmounts).values(wirksameBetraege.map((a) => ({ documentId: id, ...a })));
     // Die Kategorie als Position je Satz (#1975); gesperrt wird erst unten, mit der Buchung
     await schreibePositionenAusBeleg(tx, id, { category, ownAccountId: null, privateShare: 0, fremd: false }, amounts);
     if (!covering)
