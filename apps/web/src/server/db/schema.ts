@@ -1,4 +1,4 @@
-import type { Allocation, Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
+import type { Uebergangskorrektur, Allocation, Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -156,6 +156,10 @@ export const company = pgTable(
     kontenrahmen: kontenrahmenEnum("kontenrahmen").notNull().default("SKR03"),
     /** Einzelunternehmen oder Kapitalgesellschaft (GmbH, UG); fest ab der ersten Buchung (drizzle/0096) */
     rechtsform: text("rechtsform", { enum: RECHTSFORM_KEYS }).notNull().default("einzelunternehmen"),
+    /** Festgeschriebener Bilanzbeginn zum 1. Januar; null lässt die bisherige Gewinnermittlung bestehen (#418). */
+    bilanzAbJahr: smallint("bilanz_ab_jahr"),
+    /** EÜR-Wechsel oder Einstieg mit bereits bestehender Bilanzierung; nur über die geprüfte Eröffnung gesetzt. */
+    bilanzEinstieg: text("bilanz_einstieg", { enum: ["wechsel", "direkt"] }),
     /** GmbH und UG: Sitz laut Gesellschaftsvertrag (leer = Ort der Anschrift), Registergericht und Handelsregisternummer (§ 264 Abs. 1a HGB) */
     sitz: text("sitz").notNull().default(""),
     registergericht: text("registergericht").notNull().default(""),
@@ -274,6 +278,10 @@ export const company = pgTable(
   (t) => [
     check("company_single_row", sql`${t.id} = 1`),
     check("company_rechtsform", sql`${t.rechtsform} in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug')`),
+    check(
+      "company_bilanz_ab_jahr",
+      sql`(${t.bilanzAbJahr} is null and ${t.bilanzEinstieg} is null) or (${t.rechtsform} in ('einzelunternehmen', 'ek') and ${t.bilanzAbJahr} is not null and ${t.bilanzAbJahr} between 2000 and 2100 and ${t.bilanzEinstieg} is not null and ${t.bilanzEinstieg} in ('wechsel', 'direkt'))`,
+    ),
     check("company_nav_color", sql`${t.navColor} ~ '^#[0-9A-F]{6}$'`),
     // Abweichende Postanschrift (#923) ganz oder gar nicht, auch an Zod vorbei (Instanzwechsel, künftige Schreibwege)
     check(
@@ -1756,6 +1764,11 @@ export const invoices = pgTable(
     exemptRule: text("exempt_rule", { enum: ["leistung"] }),
     /** Angebot, aus dem bzw. zu dem die Rechnung entstanden ist; die Schlussrechnung zieht dessen Abschläge ab */
     quoteId: uuid("quote_id").references((): AnyPgColumn => quotes.id),
+    /**
+     * Auftragsbestätigung, deren Positionen die Rechnung berechnet (#2828); je Position nennt invoice_lines.confirmation_position
+     * die Nummer in der Bestätigung. Nur beim Anlegen an der Bestätigung gesetzt, der Editor ändert ihn nicht.
+     */
+    orderConfirmationId: uuid("order_confirmation_id").references((): AnyPgColumn => orderConfirmations.id),
     /** Abschlagsrechnung zu einer Zeile des Zahlungsplans im Angebot (Index ab 0) */
     paymentPlanRow: smallint("payment_plan_row"),
     /**
@@ -1859,6 +1872,7 @@ export const invoices = pgTable(
     index("invoices_issue_date_search_idx").on(t.issueDate),
     index("invoices_contactId_search_idx").on(t.contactId),
     index("invoices_corrects").on(t.correctsId),
+    index("invoices_order_confirmation").on(t.orderConfirmationId),
     index("invoices_quote").on(t.quoteId),
     // höchstens ein festgeschriebenes Storno je Rechnung
     uniqueIndex("invoices_one_storno").on(t.correctsId).where(sql`${t.kind} = 'storno' and ${t.status} = 'final'`),
@@ -1905,6 +1919,8 @@ export const invoiceLines = pgTable(
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
     hidePrice: boolean("hide_price").notNull().default(false),
+    /** Nummer der Position in der Auftragsbestätigung der Rechnung (#2828); ihre Menge zählt dort als berechnet. Leer = keine */
+    confirmationPosition: smallint("confirmation_position"),
   },
   (t) => [
     index("invoice_lines_invoice").on(t.invoiceId),
@@ -2703,6 +2719,27 @@ export const yearClosings = pgTable("year_closings", {
   digest: text("digest").notNull().default(""),
   closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Einmal geprüfter Einstieg: Eröffnungsbestände und davon getrennte steuerliche Übergangskorrekturen (#418). */
+export const accountingTransitions = pgTable(
+  "accounting_transitions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    kind: text("kind", { enum: ["wechsel", "direkt"] }).notNull(),
+    openingEntryId: uuid("opening_entry_id").references(() => journalEntries.id, { onDelete: "restrict" }),
+    balances: jsonb("balances").$type<{ account: string; saldo: Cents }[]>().notNull(),
+    corrections: jsonb("corrections").$type<Uebergangskorrektur[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("accounting_transitions_einmal").on(sql`(true)`),
+    check("accounting_transitions_year", sql`${t.year} between 2000 and 2100`),
+    check("accounting_transitions_kind", sql`${t.kind} in ('wechsel','direkt')`),
+    check("accounting_transitions_arrays", sql`jsonb_typeof(${t.balances}) = 'array' and jsonb_typeof(${t.corrections}) = 'array'`),
+    check("accounting_transitions_direct", sql`${t.kind} <> 'direkt' or ${t.corrections} = '[]'::jsonb`),
+  ],
+);
 
 /** Unveränderliche Beschlussvorlagen mit Abschlussfassung und dem tatsächlich ausgegebenen PDF. */
 export const shareholderResolutions = pgTable("shareholder_resolutions", {

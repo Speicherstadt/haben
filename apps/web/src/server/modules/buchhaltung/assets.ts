@@ -1,3 +1,4 @@
+import { scheduleInput } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   currentYear,
@@ -9,9 +10,9 @@ import {
   privateUseMonths,
   type CarPrivateUse,
   type EuerWithdrawals,
-  type ScheduleAsset,
   type ScheduleYear,
   iabAbgangZuFrueh,
+  nutztHandelsplan,
   isKapitalgesellschaft,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
@@ -35,21 +36,6 @@ export type Asset = typeof schema.assets.$inferSelect;
 export class AssetUserError extends UserError {}
 
 const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
-
-function scheduleInput(asset: Asset, herabsetzung = 0): ScheduleAsset {
-  return {
-    acquisitionDate: asset.acquisitionDate,
-    cost: asset.cost - herabsetzung,
-    method: asset.method,
-    kind: asset.kind,
-    usefulLifeMonths: asset.usefulLifeMonths,
-    degressiveRate: asset.degressiveRate,
-    linearFromYear: asset.linearFromYear,
-    memoValue: asset.memoValue,
-    opening: asset.openingDate ? { date: asset.openingDate, bookValue: asset.openingBookValue! } : null,
-    disposalDate: asset.disposalDate,
-  };
-}
 
 /** Plan bis mindestens untilYear: Mit Erinnerungswert hat jedes Jahr bis dahin seine Zeile mit 1 € Buchwert */
 export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabsetzung = 0): ScheduleYear[] {
@@ -128,7 +114,7 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     q,
   );
   const kleinunternehmer = await kleinunternehmerInYear(year, q);
-  const tax = ansatz === "steuerlich" || !isKapitalgesellschaft((await loadCompany(q)).rechtsform);
+  const tax = ansatz === "steuerlich" || !nutztHandelsplan((await loadCompany(q)).rechtsform);
   const minderungen = tax
     ? await iabHerabsetzungen(
         assets.map((asset) => asset.id),
@@ -164,7 +150,7 @@ export async function getAsset(id: string) {
   const booked = (await bookedYears([id])).get(id) ?? [];
   return {
     asset,
-    schedule: scheduleOf(asset, currentYear(), !isKapitalgesellschaft((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
+    schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
   };
@@ -273,7 +259,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
           ...scheduleInput(next, iab),
           specialDepreciation: next.specialDepreciation,
         });
-        if (next.openingDate && !isKapitalgesellschaft(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
+        if (next.openingDate && !nutztHandelsplan(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
           throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
         }
       } catch (error) {
@@ -283,8 +269,8 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     }
 
     const bookInput = {
-      ...scheduleInput(next, isKapitalgesellschaft(company.rechtsform) ? 0 : iab),
-      specialDepreciation: isKapitalgesellschaft(company.rechtsform) ? undefined : next.specialDepreciation,
+      ...scheduleInput(next, nutztHandelsplan(company.rechtsform) ? 0 : iab),
+      specialDepreciation: nutztHandelsplan(company.rechtsform) ? undefined : next.specialDepreciation,
     };
     const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
     const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
