@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_app/anlagen/$id")({
 });
 
 function AssetPage() {
-  const { asset, schedule, bookedYears, documentInputVat, costCenters } = Route.useLoaderData();
+  const { asset, schedule, bookedYears, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
@@ -155,6 +155,7 @@ function AssetPage() {
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
             privateUseLocked={booked}
+            kleinunternehmer={kleinunternehmer}
             disposalLocked={disposalLocked}
             inputVatDefault={documentInputVat ?? false}
             lifeEditable={!booked}

@@ -1,5 +1,6 @@
 import { scheduleInput } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
+import { today } from "../../today.ts";
 import {
   currentYear,
   assetAccount,
@@ -55,6 +56,12 @@ type KleinunternehmerInMonth = (month: number) => boolean;
 export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Promise<KleinunternehmerInMonth> {
   const history = await kleinunternehmerHistory(q);
   return (month) => history(lastDayOfMonth(year, month));
+}
+
+/** Kleinunternehmer im laufenden Monat: Die Seite einer Anlage nennt die Privatnutzung dann ohne Umsatzsteuer wie privateUseForYear */
+async function kleinunternehmerThisMonth(): Promise<boolean> {
+  const [year, month] = today().split("-").map(Number) as [number, number];
+  return (await kleinunternehmerInYear(year))(month);
 }
 
 /**
@@ -153,6 +160,7 @@ export async function getAsset(id: string) {
     schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
+    kleinunternehmer: asset.privateUse ? await kleinunternehmerThisMonth() : false,
   };
 }
 

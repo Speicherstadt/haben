@@ -1,23 +1,27 @@
 import { CAR_DRIVES, type CarPrivateUse, formatEuro, formatPercent, privateUseMonth } from "@haben/core";
 
 /**
- * Gebuchte Privatnutzung als Auskunft statt gesperrter Felder (#3161, DESIGN.md unter Gesperrte Knöpfe): steht im
- * Abschnitt „Privatnutzung“ des Formulars einer Anlage (AssetForm.tsx) an Stelle von `AssetPrivateUse`, mit den Werten
- * aus derselben Rechnung wie die Vorschau beim Bearbeiten (`privateUseMonth`) und dem Grund, warum sie fest sind
+ * Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161, DESIGN.md unter Gesperrte Knöpfe): steht im Abschnitt
+ * „Privatnutzung“ des Formulars einer Anlage (AssetForm.tsx) an Stelle von `AssetPrivateUse`. Erst die festen Eingaben
+ * mit dem Grund, dann was Haben daraus je Monat bucht, aus `privateUseMonth` wie die Vorschau beim Bearbeiten; als
+ * Kleinunternehmer ohne Umsatzsteuer, auch wenn sie beim Anlegen anfiel (`privateUseForYear` in buchhaltung/assets.ts).
+ * Wie Haben den Listenpreis abrundet, steht in docs/anlagen.md, deshalb keine Formel im Text.
  */
-export function AssetPrivateUseBooked({ privateUse }: { privateUse: CarPrivateUse }) {
-  return <p style={{ margin: 0 }}>{bookedPrivateUseText(privateUse)}</p>;
-}
-
-function bookedPrivateUseText(use: CarPrivateUse): string {
-  const month = privateUseMonth(use);
-  const vat = use.vat
-    ? `dazu ${formatEuro(month.vat)} Umsatzsteuer auf ${formatEuro(month.vatBase)} (1\u00a0% des Listenpreises abzüglich 20\u00a0%)`
-    : "ohne Umsatzsteuer";
-  // Der Listenpreis wie eingetragen; wie privateUseMonth rundet, steht in docs/anlagen.md
+export function AssetPrivateUseBooked({ privateUse, kleinunternehmer }: { privateUse: CarPrivateUse; kleinunternehmer: boolean }) {
+  const month = privateUseMonth(privateUse);
+  const vat = privateUse.vat && !kleinunternehmer;
   return (
-    `Privat genutzt nach der Listenpreismethode: Bruttolistenpreis ${formatEuro(use.listPrice)}, Antrieb ${CAR_DRIVES[use.drive]}, ` +
-    `Satz ${formatPercent(use.rate)}. Das sind ${formatEuro(month.withdrawal)} Entnahme je Monat, ${vat}. ` +
-    "Die Werte stehen fest, weil mit der ersten AfA-Buchung auch die Privatnutzung gebucht ist."
+    <p style={{ margin: 0 }}>
+      Nach der Listenpreismethode, mit der ersten AfA-Buchung gebucht und deshalb fest: Bruttolistenpreis {formatEuro(privateUse.listPrice)}, Antrieb{" "}
+      {CAR_DRIVES[privateUse.drive]}, Satz je Monat {formatPercent(privateUse.rate)}, {privateUse.vat ? "mit" : "ohne"} Umsatzsteuer auf die Privatnutzung.
+      Haben bucht daraus je Monat <span className="amount">{formatEuro(month.withdrawal)}</span> Entnahme
+      {vat && (
+        <>
+          {" "}
+          und <span className="amount">{formatEuro(month.vat)}</span> Umsatzsteuer
+        </>
+      )}
+      {privateUse.vat && kleinunternehmer && ", als Kleinunternehmer ohne Umsatzsteuer"}.
+    </p>
   );
 }

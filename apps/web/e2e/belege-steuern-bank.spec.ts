@@ -2013,7 +2013,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
 
 // Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs; deshalb nach allen Tests mit Anlagen und Auswertungen.
 // Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht wird also nur dieses Fahrzeug.
-test("Gebuchte Privatnutzung: ein Satz mit den gebuchten Werten statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
+test("Gebuchte Privatnutzung: Text mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Firmenwagen Elektro");
@@ -2040,9 +2040,9 @@ test("Gebuchte Privatnutzung: ein Satz mit den gebuchten Werten statt gesperrter
   const angaben = page.getByRole("region", { name: "Angaben" });
   const privat = angaben.getByRole("region", { name: "Privatnutzung" });
   await expect(privat).toContainText(
-    "Bruttolistenpreis 58.800,00 €, Antrieb Elektro, Satz 0,25 %. Das sind 147,00 € Entnahme je Monat, dazu 89,38 € Umsatzsteuer auf 470,40 €",
+    "Nach der Listenpreismethode, mit der ersten AfA-Buchung gebucht und deshalb fest: Bruttolistenpreis 58.800,00 €, Antrieb Elektro, " +
+      "Satz je Monat 0,25 %, mit Umsatzsteuer auf die Privatnutzung. Haben bucht daraus je Monat 147,00 € Entnahme und 89,38 € Umsatzsteuer.",
   );
-  await expect(privat).toContainText("Die Werte stehen fest, weil mit der ersten AfA-Buchung auch die Privatnutzung gebucht ist.");
   await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
   await ohneAxeVerstoesse(page, [anlage]);
   await kontrasteInThemes(page, [anlage]);
@@ -2054,7 +2054,7 @@ test("Gebuchte Privatnutzung: ein Satz mit den gebuchten Werten statt gesperrter
   await angaben.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Firmenwagen Elektro (R-AB 123)", level: 1 })).toBeVisible();
-  await expect(privat).toContainText("147,00 € Entnahme je Monat, dazu 89,38 € Umsatzsteuer");
+  await expect(privat).toContainText("Haben bucht daraus je Monat 147,00 € Entnahme und 89,38 € Umsatzsteuer.");
 });
 
 test("Keine Fehler im Browser", async () => {

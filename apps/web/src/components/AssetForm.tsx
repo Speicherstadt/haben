@@ -62,6 +62,7 @@ export function AssetForm({
   privateUseLocked,
   privateUseAvailable,
   elektroOffered,
+  kleinunternehmer = false,
   disposalLocked = false,
   inputVatDefault = false,
   showOpening,
@@ -75,8 +76,10 @@ export function AssetForm({
   locked: boolean;
   lifeEditable: boolean;
   switchEditable: boolean;
-  /** Privatnutzung gesperrt (schon gebucht) */
+  /** Privatnutzung schon gebucht: Text statt Feldern (`AssetPrivateUseBooked`) */
   privateUseLocked: boolean;
+  /** Kleinunternehmer im laufenden Monat: Die gebuchte Privatnutzung hat dann keine Umsatzsteuer */
+  kleinunternehmer?: boolean;
   /** Privatnutzung als Entnahme gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
   privateUseAvailable: boolean;
   /** AfA nach § 7 Abs. 2a EStG nur im Einzelunternehmen (elektroAvailable in @haben/core) */
@@ -132,7 +135,7 @@ export function AssetForm({
           <section className="form-section" aria-labelledby="asset-private-use">
             <h3 id="asset-private-use">Privatnutzung</h3>
             {privateUseLocked && initial.privateUse ? (
-              <AssetPrivateUseBooked privateUse={initial.privateUse} />
+              <AssetPrivateUseBooked privateUse={initial.privateUse} kleinunternehmer={kleinunternehmer} />
             ) : (
               <AssetPrivateUse v={v} set={set} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
             )}
