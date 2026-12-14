@@ -442,9 +442,14 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
   await expect(mehr).toHaveAttribute("aria-expanded", "true");
   await expect(tafel).toBeVisible();
   // Was darin steht, tut, was es soll: „Öffnen“ zeigt das Original im eigenen Tab
-  const [tab] = await Promise.all([page.waitForEvent("popup"), tafel.getByRole("link", { name: "Öffnen" }).click()]);
-  // Mit noopener hat der neue Tab erst nach dem Laden seine Adresse
-  await tab.waitForURL((url) => url.pathname === datei);
+  // Der neue Tab fragt die Datei an; ob er das PDF zeigt oder herunterlädt, entscheidet der Browser, nicht Haben
+  const [tab, anfrage] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.context().waitForEvent("request", (r) => new URL(r.url()).pathname === datei),
+    tafel.getByRole("link", { name: "Öffnen" }).click(),
+  ]);
+  // Eine Navigation, kein Nachladen der Seite: Der Tab selbst holt die Datei (frame() gibt es dafür im neuen Tab noch nicht)
+  expect(anfrage.isNavigationRequest()).toBe(true);
   await tab.close();
   // Am kleinen Telefon (320 px) gehen auch Drehen und Drucken dahinter; Drucken öffnet von dort den Druckdialog (abgefangen)
   try {
