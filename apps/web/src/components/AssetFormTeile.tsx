@@ -191,7 +191,7 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
  * (`null`), solange Listenpreis oder Beginn fehlen.
  */
 export function rateHint(drive: CarDrive, suggestion: PrivateUseRate | null): string | undefined {
-  return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein." : undefined;
+  return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %." : undefined;
 }
 
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode, bis zur ersten AfA-Buchung; danach `AssetPrivateUseBooked` */

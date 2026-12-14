@@ -231,7 +231,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
 
 describe("Hinweis am Satz beim Plug-in-Hybrid (#3132)", () => {
   it("nennt die Bedingung für 0,5 %, wo Haben sie vorschlägt, nicht beim Hybrid von vor 2019 und nicht bei anderen Antrieben", () => {
-    expect(rateHint("hybrid", 50)).toBe("0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein.");
+    expect(rateHint("hybrid", 50)).toBe("0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.");
     expect(rateHint("hybrid", 100)).toBeUndefined();
     expect(rateHint("elektro", 50)).toBeUndefined();
   });
