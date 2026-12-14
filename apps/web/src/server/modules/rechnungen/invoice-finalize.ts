@@ -239,7 +239,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   const quoteIds = await lockQuotes(tx, await quotesTouching(tx, [id, peek?.correctsId]));
   let invoice = await lockDraft(tx, id);
   // Vor dem Kurs unten: Der schreibt selbst in den Entwurf
-  await assertDraftVersion(tx, schema.invoices, id, version, (message) => new InvoiceError(message));
+  await assertDraftVersion(tx, "rechnung", id, version, (message) => new InvoiceError(message));
   await assertQuotesLocked(tx, quoteIds, [id, invoice.correctsId]);
   // Inzwischen veröffentlichten Kurs übernehmen, bevor geprüft wird
   if (await applyRateToDraft(tx, invoice)) invoice = await lockDraft(tx, id);

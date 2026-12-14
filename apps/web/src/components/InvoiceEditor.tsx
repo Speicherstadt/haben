@@ -66,7 +66,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
 
             <InvoiceEditorLines editor={editor} />
 
-            <InvoiceEditorAbschnitte editor={editor} anhaenge={attachments?.(abschnitt("anhaenge"))} />
+            <InvoiceEditorAbschnitte editor={editor} anhaenge={attachments?.(abschnitt("anhaenge"), editor.shownVersion)} />
 
             {/* Beschreibt „Festschreiben“ für Tastatur und Handy; die Rückfrage sagt dann ausführlich, was folgt (#355) */}
             <span id={FINALIZE_HINT_ID} hidden>

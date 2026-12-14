@@ -284,4 +284,12 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
     const [row] = await sql`select document from delivery_notes where id = ${id}`;
     expect(row!.document.lines).toMatchObject([{ quantity: 5_000 }]);
   });
+
+  it("Speichern vor dem Festschreiben überschreibt nicht, was ein zweiter Tab gespeichert hat", async () => {
+    const { id } = await notes.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    const tabA = await notes.updateFreeDeliveryNoteDraft(actor, id, angaben());
+    await notes.updateFreeDeliveryNoteDraft(actor, id, angaben({ lines: [{ ...leihgeraet, quantity: 5_000 }] }));
+    await expect(notes.updateFreeDeliveryNoteDraft(actor, id, angaben(), tabA.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect(await notes.getDeliveryNote(id)).toMatchObject({ status: "draft", lines: [{ quantity: 5_000 }] });
+  });
 });

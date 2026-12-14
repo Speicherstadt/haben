@@ -419,4 +419,31 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen (Postgres)", () => {
     const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand, undefined, tabB.version);
     expect(final).toMatchObject({ status: "final", net: 190_000 });
   });
+
+  it("Speichern vor dem Festschreiben überschreibt nicht, was ein zweiter Tab gespeichert hat", async () => {
+    const created = await invoices.createDraft(actor, draft());
+    await invoices.updateDraft(actor, created.id, draft([line(9500, 1900, 20_000)]));
+    await expect(invoices.updateDraft(actor, created.id, draft(), created.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect((await invoices.getInvoice(created.id))!.invoice).toMatchObject({ status: "draft", net: 190_000 });
+  });
+
+  it("ein Anhang aus einem zweiten Tab ändert den Stand; der eigene führt ihn weiter", async () => {
+    const pdf = (text: string) => ({ bytes: new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`), filename: `${text}.pdf` });
+    const { id, version: tabA } = await invoices.createDraft(actor, draft());
+    // Tab B hängt eine Datei an, die Tab A nicht gesehen hat
+    await invoices.addInvoiceAttachment(actor, id, pdf("fremd"));
+    await expect(invoices.finalizeInvoice(actor, id, kleinunternehmerStand, undefined, tabA)).rejects.toThrow(/zwischenzeitlich geändert/);
+    // Auf dem alten Stand führt das eigene Anhängen ihn nicht weiter, A bleibt beim Abbruch
+    expect((await invoices.addInvoiceAttachment(actor, id, pdf("alt"), tabA)).version).toBeNull();
+
+    // Auf dem aktuellen Stand schon, auch beim Entfernen
+    const { version: geladen } = await invoices.withDraftVersion("rechnung", id, async () => null);
+    const added = await invoices.addInvoiceAttachment(actor, id, pdf("eigen"), geladen!);
+    expect(added.version).toMatch(/^[0-9a-f]{32}$/);
+    expect(added.version).not.toBe(geladen);
+    const removed = await invoices.removeInvoiceAttachment(actor, id, added.id, added.version!);
+    expect(removed.version).toMatch(/^[0-9a-f]{32}$/);
+    const final = await invoices.finalizeInvoice(actor, id, kleinunternehmerStand, undefined, removed.version!);
+    expect(final.status).toBe("final");
+  });
 });

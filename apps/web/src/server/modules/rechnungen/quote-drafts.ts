@@ -18,7 +18,7 @@ import { quoteCalculation } from "./quote-calculation.ts";
 import { quoteDraftSchema, type Quote, type QuoteDraftInput } from "./quote-draft-schema.ts";
 import { QuoteError } from "./quote-error.ts";
 import { lockDraft } from "./quote-lock.ts";
-import { draftVersion } from "./draft-version.ts";
+import { assertDraftVersion, draftVersion } from "./draft-version.ts";
 
 /* Angebotsentwürfe anlegen, ändern und löschen, dazu die Vorgaben für ein neues Angebot */
 
@@ -100,15 +100,19 @@ export async function createQuoteDraft(actor: string, input: QuoteDraftInput, re
     const quote = await insertQuoteDraft(tx, parsed, reference);
     // Mit ihrem Zeitpunkt aus den Einstellungen, wie beim Kopieren: so bleibt deren Reihenfolge
     await attachStoredToQuote(tx, quote.id, await listQuoteDefaultAttachments(tx));
-    return { ...quote, version: (await draftVersion(tx, schema.quotes, quote.id))! };
+    return { ...quote, version: (await draftVersion(tx, "angebot", quote.id))! };
   });
 }
 
-/** Speichert den Entwurf; `version` ist sein neuer Stand, mit dem das Festschreiben ihn prüft (draft-version.ts) */
-export async function updateQuoteDraft(actor: string, id: string, input: QuoteDraftInput): Promise<Quote & { version: string }> {
+/**
+ * Speichert den Entwurf; `version` ist sein neuer Stand, mit dem das Festschreiben ihn prüft. Mit `basis` nur, wenn der
+ * Entwurf noch auf diesem Stand ist (Speichern vor dem Festschreiben, draft-version.ts)
+ */
+export async function updateQuoteDraft(actor: string, id: string, input: QuoteDraftInput, basis?: string): Promise<Quote & { version: string }> {
   const parsed = quoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {
     const draft = await lockDraft(tx, id);
+    await assertDraftVersion(tx, "angebot", id, basis, (message) => new QuoteError(message));
     // Nur ein neuer Kunde wird geprüft: ein Kontakt, der inzwischen kein Kunde mehr ist, bleibt am Angebot
     if (parsed.contactId !== draft.contactId) await checkCustomer(tx, parsed.contactId);
     // Die schon gewählte Person bleibt, auch wenn sie inzwischen deaktiviert ist; eine neue muss aktiv sein und zum Kunden gehören
@@ -118,7 +122,7 @@ export async function updateQuoteDraft(actor: string, id: string, input: QuoteDr
     if (parsed.lines.length > 0) await tx.insert(schema.quoteLines).values(lineRows(id, parsed));
     const bankverbindungId = await bankverbindungFuerEntwurf(tx, parsed.bankverbindungId, parsed.contactId, draft, (m) => new QuoteError(m));
     const [updated] = await tx.update(schema.quotes).set(draftValues(parsed, bankverbindungId)).where(eq(schema.quotes.id, id)).returning();
-    return { ...updated!, version: (await draftVersion(tx, schema.quotes, id))! };
+    return { ...updated!, version: (await draftVersion(tx, "angebot", id))! };
   });
 }
 

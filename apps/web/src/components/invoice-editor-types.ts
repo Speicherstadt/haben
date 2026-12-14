@@ -11,7 +11,7 @@ import type {
   OutgoingTaxDetails,
   TaxBreakdown,
 } from "@haben/core";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
 import type { KIND_TITLE } from "../lib/invoice.ts";
@@ -137,7 +137,8 @@ export type InvoiceEditorProps = {
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
   /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
-  attachments?: (aufklappen: Aufklappen) => ReactNode;
+  /** `version`: Stand, den der Editor zeigt; Anhänge führen ihn mit (draft-version.ts) */
+  attachments?: (aufklappen: Aufklappen, version: RefObject<string | null>) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */

@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, type RefObject, useId, useState } from "react";
 import { errorMessage, formatSize } from "../lib/format.ts";
 import { removeInvoiceAttachmentFn, uploadInvoiceAttachments, type AttachmentKind } from "../server/functions/invoice-attachments.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -68,6 +68,7 @@ export function InvoiceAttachments({
   attachments,
   editable,
   aufklappen,
+  version,
 }: {
   kind?: AttachmentKind;
   /** Rechnung oder Angebot; leer bei den Standardanhängen */
@@ -75,6 +76,8 @@ export function InvoiceAttachments({
   attachments: AttachmentRow[];
   editable: boolean;
   aufklappen?: Aufklappen;
+  /** Im Editor der Stand, den er zeigt: Eigene Änderungen an den Anhängen führen ihn weiter, nicht die eines anderen Tabs (draft-version.ts) */
+  version?: RefObject<string | null>;
 }) {
   const text = KINDS[kind];
   const router = useRouter();
@@ -106,7 +109,9 @@ export function InvoiceAttachments({
       form.append("kind", kind);
       if (ownerId) form.append("ownerId", ownerId);
       for (const file of files) form.append("files", file);
-      const results = await upload({ data: form });
+      if (version?.current) form.append("basis", version.current);
+      const { results, version: next } = await upload({ data: form });
+      if (version && next) version.current = next;
       return results.map((r) =>
         r.error
           ? { tone: "danger" as const, text: r.error }
@@ -119,7 +124,8 @@ export function InvoiceAttachments({
 
   const onRemove = (row: AttachmentRow) =>
     void work(async () => {
-      await remove({ data: { kind, ownerId, id: row.id } });
+      const removed = await remove({ data: { kind, ownerId, id: row.id, basis: version?.current ?? undefined } });
+      if (version && removed.version) version.current = removed.version;
       return [{ tone: "ok", text: `${row.filename}: entfernt.` }];
     });
 

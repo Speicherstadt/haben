@@ -1,30 +1,60 @@
 import { eq, sql } from "drizzle-orm";
-import type { Db, schema, Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /*
- * Stand eines Entwurfs von Rechnung, Angebot und Lieferschein: `xmin` der Zeile, also die Transaktion, die sie zuletzt
- * geschrieben hat (wie bei der Umsatzsteuer-Voranmeldung, vat.ts). Speichern und Festschreiben sind im Browser zwei
- * Aufrufe; dazwischen kann ein zweiter Tab oder die REST-API den Entwurf ändern. Das Festschreiben bekommt den Stand, den
- * die Person gespeichert oder geladen und im Dialog bestätigt hat, und bricht unter der Sperre des Entwurfs ab, wenn die
- * Zeile inzwischen jemand anderes geschrieben hat. Ohne Stand (REST-API, MCP, Serienrechnung) bleibt es wie bisher.
+ * Stand eines Entwurfs von Rechnung, Angebot und Lieferschein. Speichern und Festschreiben sind im Browser zwei Aufrufe;
+ * dazwischen kann ein zweiter Tab oder die REST-API den Entwurf ändern. Das Festschreiben bekommt den Stand, den das
+ * Formular zeigt, und bricht unter der Sperre des Entwurfs ab, wenn er nicht mehr gilt. Ebenso das Speichern direkt vor
+ * dem Festschreiben, sonst überschriebe es die Änderung des anderen Tabs ungesehen. Ohne Stand (REST-API, MCP,
+ * Serienrechnung) bleibt beides wie bisher.
+ *
+ * Der Stand ist ein Hash aus `xmin` der Zeile, also der Transaktion, die sie zuletzt geschrieben hat (wie bei der
+ * Umsatzsteuer-Voranmeldung, vat.ts), und den Anhängen: Die stehen in eigenen Tabellen, ohne die Zeile zu schreiben.
+ * Positionen schreibt nur das Speichern, und das schreibt immer auch die Zeile.
  */
 
-type DraftTable = typeof schema.invoices | typeof schema.quotes | typeof schema.deliveryNoteDrafts;
+export type DraftKind = "rechnung" | "angebot" | "lieferschein";
 
-/** Stand der Zeile; null, wenn es sie nicht gibt. In einer Transaktion nach dem Schreiben gelesen ist es deren eigener */
-export async function draftVersion(q: Db | Tx, table: DraftTable, id: string): Promise<string | null> {
-  const [row] = await q
-    .select({ version: sql<string>`${table}.xmin::text` })
-    .from(table as typeof schema.invoices)
-    .where(eq(table.id, id));
+function versionSql(kind: DraftKind, id: string) {
+  switch (kind) {
+    case "rechnung": {
+      const a = schema.invoiceAttachments;
+      return sql`select md5(${schema.invoices}.xmin::text || ':' || coalesce((select string_agg(${a.id}::text, ',' order by ${a.id})
+        from ${a} where ${eq(a.invoiceId, schema.invoices.id)}), '')) as version from ${schema.invoices} where ${eq(schema.invoices.id, id)}`;
+    }
+    case "angebot": {
+      const a = schema.quoteAttachments;
+      return sql`select md5(${schema.quotes}.xmin::text || ':' || coalesce((select string_agg(${a.id}::text, ',' order by ${a.id})
+        from ${a} where ${eq(a.quoteId, schema.quotes.id)}), '')) as version from ${schema.quotes} where ${eq(schema.quotes.id, id)}`;
+    }
+    case "lieferschein":
+      return sql`select md5(${schema.deliveryNoteDrafts}.xmin::text || ':') as version from ${schema.deliveryNoteDrafts}
+        where ${eq(schema.deliveryNoteDrafts.id, id)}`;
+  }
+}
+
+/** Stand des Entwurfs; null, wenn es ihn nicht gibt. In einer Transaktion nach dem Schreiben gelesen ist es deren eigener */
+export async function draftVersion(q: Db | Tx, kind: DraftKind, id: string): Promise<string | null> {
+  const [row] = await q.execute<{ version: string }>(versionSql(kind, id));
   return row?.version ?? null;
 }
 
-export const DRAFT_CHANGED =
-  "Der Entwurf wurde zwischenzeitlich geändert, etwa in einem anderen Tab. Lade die Seite neu und prüfe ihn, bevor du festschreibst.";
+/**
+ * Inhalt eines Entwurfs mit dem Stand, zu dem er passt: Ist der Stand vor und nach dem Lesen derselbe, hat dazwischen
+ * niemand geschrieben; sonst wird neu gelesen. Nach drei Versuchen gilt der Stand von davor, das Festschreiben bricht dann ab.
+ */
+export async function withDraftVersion<T>(kind: DraftKind, id: string, read: () => Promise<T>): Promise<{ version: string | null; result: T }> {
+  for (let attempt = 1; ; attempt++) {
+    const version = await draftVersion(db, kind, id);
+    const result = await read();
+    if (attempt === 3 || (await draftVersion(db, kind, id)) === version) return { version, result };
+  }
+}
 
-/** Unter der Sperre des Entwurfs aufrufen (lockDraft); ohne erwarteten Stand prüft es nichts */
-export async function assertDraftVersion(tx: Tx, table: DraftTable, id: string, expected: string | undefined, error: (message: string) => Error) {
+export const DRAFT_CHANGED = "Der Entwurf wurde zwischenzeitlich geändert. Lade die Seite neu und prüfe ihn, bevor du festschreibst.";
+
+/** Unter der Sperre des Entwurfs aufrufen (lockDraft), vor dem ersten Schreiben; ohne erwarteten Stand prüft es nichts */
+export async function assertDraftVersion(tx: Tx, kind: DraftKind, id: string, expected: string | undefined, error: (message: string) => Error) {
   if (expected === undefined) return;
-  if ((await draftVersion(tx, table, id)) !== expected) throw error(DRAFT_CHANGED);
+  if ((await draftVersion(tx, kind, id)) !== expected) throw error(DRAFT_CHANGED);
 }

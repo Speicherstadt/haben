@@ -102,7 +102,7 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
   if (issues.length > 0) throw new QuoteError(`Noch nicht bereit: ${issues.join(", ")}.`);
   return withActor(actor, async (tx) => {
     const quote = await lockDraft(tx, id);
-    await assertDraftVersion(tx, schema.quotes, id, version, (message) => new QuoteError(message));
+    await assertDraftVersion(tx, "angebot", id, version, (message) => new QuoteError(message));
     const company = await loadCompany(tx);
     const lines = await tx.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
     const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, quote.contactId!));

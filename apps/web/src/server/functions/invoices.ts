@@ -50,7 +50,7 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { draftVersion, dunningsFor } from "../modules/rechnungen/index.ts";
+import { dunningsFor, withDraftVersion } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, draftVersionSchema, textSucheSchema } from "./schemas.ts";
 
@@ -197,9 +197,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(detailId)
   .handler(async ({ data, context }) => {
-    // Stand vor dem Inhalt lesen: Ändert ihn jemand dazwischen, ist der Stand älter und das Festschreiben bricht ab
-    const version = await draftVersion(db, schema.invoices, data);
-    const result = await getInvoice(data);
+    const { version, result } = await withDraftVersion("rechnung", data, () => getInvoice(data));
     if (!result || (context.user.role !== "inhaber" && result.invoice.status === "draft")) throw notFound();
     const issues = result.invoice.status === "draft" ? await finalizeIssues(data) : [];
     // Hinweis statt Sperre (#694): Der Leistungsmonat kann in einer schon übermittelten Voranmeldung liegen.
@@ -296,9 +294,10 @@ export const reverseInvoiceSettlementFn = createServerFn({ method: "POST" })
 
 export const saveInvoiceDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema }))
+  // basis: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts)
+  .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema, basis: draftVersionSchema.optional() }))
   .handler(async ({ data, context }) => {
-    const saved = data.id ? await updateDraft(context.user.id, data.id, data.draft) : await createDraft(context.user.id, data.draft);
+    const saved = data.id ? await updateDraft(context.user.id, data.id, data.draft, data.basis) : await createDraft(context.user.id, data.draft);
     return { id: saved.id, version: saved.version };
   });
 

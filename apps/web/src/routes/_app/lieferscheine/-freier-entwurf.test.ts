@@ -43,6 +43,7 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
     lines: [],
     overDeliveries: [],
     freeChoices: frei,
+    version: null,
   };
   const html = renderToStaticMarkup(createElement(FreeDraft, { data, choices: frei }));
   expect(html).toContain("Lager West");

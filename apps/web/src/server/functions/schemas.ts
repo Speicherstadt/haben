@@ -25,5 +25,5 @@ export function detailId(id: string): string {
 /** Suche einer Liste in Positionen und Texten (#2075); so lang wie das Suchfeld der Belegliste annimmt */
 export const textSucheSchema = z.object({ suche: z.string().max(200) });
 
-/** Stand eines Entwurfs beim Festschreiben (xmin der Zeile, draft-version.ts) */
-export const draftVersionSchema = z.string().regex(/^\d{1,20}$/);
+/** Stand eines Entwurfs beim Festschreiben und beim Speichern davor (draft-version.ts) */
+export const draftVersionSchema = z.string().regex(/^[0-9a-f]{32}$/);

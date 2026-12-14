@@ -23,7 +23,7 @@ export {
   removeQuoteDefaultAttachment,
 } from "./quote-default-attachments.ts";
 export { fetchBaseRate } from "./base-rate.ts";
-export { draftVersion } from "./draft-version.ts";
+export { withDraftVersion } from "./draft-version.ts";
 export {
   confirmationFromQuoteSchema,
   confirmationQuotePreview,

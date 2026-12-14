@@ -21,6 +21,7 @@ import {
   listAllDeliveryNotes,
   updateDeliveryNoteDraft,
   updateFreeDeliveryNoteDraft,
+  withDraftVersion,
 } from "../modules/rechnungen/index.ts";
 import {
   activeUnitLabels,
@@ -54,13 +55,15 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(detailId)
   .handler(async ({ data }) => {
-    const note = await getDeliveryNote(data);
+    const { version, result: note } = await withDraftVersion("lieferschein", data, () => getDeliveryNote(data));
     if (!note) throw notFound();
     // Im Entwurf stehen die gespeicherten Lieferanschriften des Kunden zur Wahl (#913)
     const contactId = note.status !== "draft" ? null : note.confirmation ? (await getOrderConfirmation(note.confirmation.id))?.contactId : note.contactId;
     const contact = contactId ? await getContact(contactId) : null;
     return {
       ...note,
+      /** Stand des Entwurfs fürs Festschreiben (draft-version.ts) */
+      version: note.status === "draft" ? version : null,
       lieferanschriften: contact?.contact.lieferanschriften ?? [],
       // Auch für einen archivierten Kunden des freien Entwurfs, der in der Auswahl fehlt
       customerLand: contact?.contact.land ?? "DE",
@@ -105,9 +108,9 @@ export const newInvoiceDeliveryNote = createServerFn({ method: "POST" })
 
 export const saveFreeDeliveryNote = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), draft: freeDeliveryNoteDraftSchema }))
+  .validator(z.object({ id: z.uuid(), draft: freeDeliveryNoteDraftSchema, basis: draftVersionSchema.optional() }))
   .handler(async ({ data, context }) => {
-    return updateFreeDeliveryNoteDraft(context.user.id, data.id, data.draft);
+    return updateFreeDeliveryNoteDraft(context.user.id, data.id, data.draft, data.basis);
   });
 
 export const newDeliveryNote = createServerFn({ method: "POST" })
@@ -117,9 +120,10 @@ export const newDeliveryNote = createServerFn({ method: "POST" })
 
 export const saveDeliveryNote = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), draft: deliveryNoteDraftSchema }))
+  // basis: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts)
+  .validator(z.object({ id: z.uuid(), draft: deliveryNoteDraftSchema, basis: draftVersionSchema.optional() }))
   .handler(async ({ data, context }) => {
-    return updateDeliveryNoteDraft(context.user.id, data.id, data.draft);
+    return updateDeliveryNoteDraft(context.user.id, data.id, data.draft, data.basis);
   });
 
 export const removeDeliveryNote = createServerFn({ method: "POST" })

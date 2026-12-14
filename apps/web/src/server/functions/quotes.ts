@@ -12,9 +12,8 @@ import {
   quotePlanOverview,
   quotesSentByMail,
   confirmationInvoiceOfQuote,
-  draftVersion,
+  withDraftVersion,
 } from "../modules/rechnungen/index.ts";
-import { db, schema } from "../db/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   copyQuote,
@@ -55,9 +54,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(detailId)
   .handler(async ({ data }) => {
-    // Stand vor dem Inhalt lesen: Ändert ihn jemand dazwischen, ist der Stand älter und das Festschreiben bricht ab
-    const version = await draftVersion(db, schema.quotes, data);
-    const result = await getQuote(data);
+    const { version, result } = await withDraftVersion("angebot", data, () => getQuote(data));
     if (!result) throw notFound();
     const { pdf, ...quote } = result.quote;
     const draft = quote.status === "draft";
@@ -80,9 +77,10 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
 
 export const saveQuoteDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid().nullable(), draft: quoteDraftSchema }))
+  // basis: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts)
+  .validator(z.object({ id: z.uuid().nullable(), draft: quoteDraftSchema, basis: draftVersionSchema.optional() }))
   .handler(async ({ data, context }) => {
-    const saved = data.id ? await updateQuoteDraft(context.user.id, data.id, data.draft) : await createQuoteDraft(context.user.id, data.draft);
+    const saved = data.id ? await updateQuoteDraft(context.user.id, data.id, data.draft, data.basis) : await createQuoteDraft(context.user.id, data.draft);
     return { id: saved.id, version: saved.version };
   });
 

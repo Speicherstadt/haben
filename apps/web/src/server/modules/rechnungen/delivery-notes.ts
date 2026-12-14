@@ -177,11 +177,15 @@ export async function createDeliveryNoteDraft(
   });
 }
 
-/** Speichert den Entwurf und gibt seinen neuen Stand zurück (draft-version.ts), mit dem das Festschreiben ihn prüft */
-export async function updateDeliveryNoteDraft(actor: string, id: string, input: DeliveryNoteDraftInput): Promise<{ version: string }> {
+/**
+ * Speichert den Entwurf und gibt seinen neuen Stand zurück, mit dem das Festschreiben ihn prüft. Mit `basis` nur, wenn der
+ * Entwurf noch auf diesem Stand ist (Speichern vor dem Festschreiben, draft-version.ts)
+ */
+export async function updateDeliveryNoteDraft(actor: string, id: string, input: DeliveryNoteDraftInput, basis?: string): Promise<{ version: string }> {
   const values = deliveryNoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {
     const draft = await lockDraft(tx, id);
+    await assertDraftVersion(tx, "lieferschein", id, basis, (message) => new DeliveryNoteError(message));
     if (!draft.orderConfirmationId) throw new DeliveryNoteError("Der Lieferschein hat keine Auftragsbestätigung; seine Positionen stehen im Entwurf selbst.");
     const { order } = await orderState(tx, draft.orderConfirmationId);
     checkLines(order, values.lines);
@@ -189,7 +193,7 @@ export async function updateDeliveryNoteDraft(actor: string, id: string, input: 
       .update(drafts)
       .set({ ...values, updatedAt: new Date() })
       .where(eq(drafts.id, id));
-    return { version: (await draftVersion(tx, drafts, id))! };
+    return { version: (await draftVersion(tx, "lieferschein", id))! };
   });
 }
 
@@ -202,11 +206,12 @@ export async function createFreeDeliveryNoteDraft(actor: string, today: string):
   });
 }
 
-/** Freien Entwurf speichern (#390): Empfänger, Positionen und Angaben; ein Kontakt muss es geben */
-export async function updateFreeDeliveryNoteDraft(actor: string, id: string, input: FreeDeliveryNoteDraftInput): Promise<{ version: string }> {
+/** Freien Entwurf speichern (#390): Empfänger, Positionen und Angaben; ein Kontakt muss es geben. `basis` wie beim Entwurf zur Bestätigung */
+export async function updateFreeDeliveryNoteDraft(actor: string, id: string, input: FreeDeliveryNoteDraftInput, basis?: string): Promise<{ version: string }> {
   const { lines, ...values } = freeDeliveryNoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {
     const draft = await lockDraft(tx, id);
+    await assertDraftVersion(tx, "lieferschein", id, basis, (message) => new DeliveryNoteError(message));
     if (draft.orderConfirmationId) throw new DeliveryNoteError("Der Lieferschein gehört zu einer Auftragsbestätigung; ihre Positionen bleiben.");
     if (values.contactId) {
       const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, values.contactId));
@@ -216,7 +221,7 @@ export async function updateFreeDeliveryNoteDraft(actor: string, id: string, inp
       .update(drafts)
       .set({ ...values, lines: await freeLines(tx, lines), updatedAt: new Date() })
       .where(eq(drafts.id, id));
-    return { version: (await draftVersion(tx, drafts, id))! };
+    return { version: (await draftVersion(tx, "lieferschein", id))! };
   });
 }
 
@@ -297,7 +302,7 @@ export async function finalizeDeliveryNote(actor: string, id: string, version?: 
   return withActor(actor, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.lieferscheine'))`);
     const draft = await lockDraft(tx, id);
-    await assertDraftVersion(tx, drafts, id, version, (message) => new DeliveryNoteError(message));
+    await assertDraftVersion(tx, "lieferschein", id, version, (message) => new DeliveryNoteError(message));
     // Eine Korrektur ersetzt nur einen Lieferschein, der inzwischen weder storniert noch selbst ersetzt ist (#2711)
     if (draft.replacesId) await changeableNote(tx, draft.replacesId);
     const { confirmation, content } = await draftContent(tx, draft);

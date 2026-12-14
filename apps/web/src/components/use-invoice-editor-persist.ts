@@ -22,8 +22,9 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
 
   const draft = () => draftInput(editor);
 
-  async function persist(): Promise<string> {
-    const result = quote ? await saveQuote({ data: { id, draft: quoteDraftInput(editor) } }) : await save({ data: { id, draft: draft() } });
+  /** `basis` nur direkt vor dem Festschreiben: Hat ein anderer Tab den Entwurf geändert, überschreibt es ihn nicht (draft-version.ts) */
+  async function persist(basis?: string): Promise<string> {
+    const result = quote ? await saveQuote({ data: { id, draft: quoteDraftInput(editor), basis } }) : await save({ data: { id, draft: draft(), basis } });
     shownVersion.current = result.version;
     setDirty(false);
     return result.id;
@@ -86,7 +87,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
  * Festschreiben, bei Rechnungen mit der Rückfrage zur Kleinunternehmergrenze. Festgeschrieben wird nur der Stand, den das
  * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
  */
-function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
+function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?: string) => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
   const { dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setUmsatzwarnung, shownVersion } = editor;
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
@@ -97,8 +98,11 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => P
 
   const finalizeNow = () => {
     void run(async () => {
-      const savedId = dirty || id === null || shownVersion.current === null ? await persist() : id;
+      const basis = id === null ? undefined : (shownVersion.current ?? undefined);
+      const savedId = dirty || id === null || basis === undefined ? await persist(basis) : id;
       if (quote) {
+        // Scheitert das Festschreiben, legt der nächste Versuch keinen zweiten Entwurf an
+        if (initialId === null) setNeuerEntwurf(savedId);
         await finalizeQuote({ data: { id: savedId, version: shownVersion.current! } });
         if (initialId === null) await openSaved(savedId);
         else await reload();

@@ -507,4 +507,11 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
     const final = await quotes.finalizeQuote(actor, created.id, tabB.version);
     expect(final).toMatchObject({ status: "final", net: 760_000 });
   });
+
+  it("Speichern vor dem Festschreiben überschreibt nicht, was ein zweiter Tab gespeichert hat", async () => {
+    const created = await invoices.createQuoteDraft(actor, draft());
+    await invoices.updateQuoteDraft(actor, created.id, draft({ lines: [line(9500, 1900, 80_000)] }));
+    await expect(invoices.updateQuoteDraft(actor, created.id, draft(), created.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect((await invoices.getQuote(created.id))!.quote).toMatchObject({ status: "draft", net: 760_000 });
+  });
 });
