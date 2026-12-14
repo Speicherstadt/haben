@@ -13,7 +13,9 @@ describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187
     const pdf = html("application/pdf");
     expect(pdf).toContain('<div class="seitenansicht">');
     expect(pdf).not.toContain("<iframe");
-    expect(pdf).toMatch(/<a class="btn btn-sm btn-ghost" href="\/api\/beleg\/b1" target="_blank" rel="noreferrer">.*Öffnen<\/span><\/a>/);
+    expect(pdf).toMatch(
+      /<a class="btn btn-sm btn-ghost" href="\/api\/beleg\/b1" target="_blank" rel="noopener noreferrer">.*Öffnen<\/span><span class="visually-hidden"> \(öffnet in neuem Tab\)<\/span><\/a>/,
+    );
     // Die Seiten kommen erst im Browser; bis dahin steht ein leeres Blatt da und nichts lädt die Datei
     expect(pdf).toContain('class="seite seite-leer"');
     expect(pdf).not.toContain("<img");

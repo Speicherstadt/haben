@@ -303,8 +303,9 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await go("/rechnungen/neu");
   // Der Leistungszeitraum steht oben, Format und Währung eingeklappt unter den Positionen (#355)
   for (const feld of ["Leistung von", "Leistung bis"]) {
+    // Playwright trennt den absolut positionierten Tab-Hinweis mit einem Leerzeichen vom folgenden Punkt.
     await expect(page.getByLabel(feld, { exact: true })).toHaveAccessibleDescription(
-      /^Leer gilt das Rechnungsdatum \(\d{2}\.\d{2}\.\d{4}\)\. Erst mit Leistungstag erkennt Haben eine Vorauszahlung\.$/,
+      /^Leer gilt das Rechnungsdatum \(\d{2}\.\d{2}\.\d{4}\)\. Erst mit Leistungstag erkennt Haben eine Vorauszahlung \(öffnet in neuem Tab\) \.$/,
     );
   }
   await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
@@ -319,7 +320,7 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await editorAbschnittOeffnen(page, "Steuer und Währung");
   await page.getByLabel("Währung", { exact: true }).fill("USD");
   await expect(page.getByLabel("Währung", { exact: true })).toHaveAccessibleDescription(
-    /^Beträge in USD, die Umsatzsteuer zusätzlich in Euro\. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht\. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung\. Rechnungen in Fremdwährung$/,
+    /^Beträge in USD, die Umsatzsteuer zusätzlich in Euro\. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht\. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung\. Rechnungen in Fremdwährung \(öffnet in neuem Tab\)$/,
   );
   await expect(page.getByRole("link", { name: "Rechnungen in Fremdwährung" })).toHaveAttribute("href", /\/rechnungen\.html#rechnungen-in-fremdw/);
   // Das Vorauszahlungsverfahren gibt es nur für Euro; in Fremdwährung gilt der allgemeine Hinweis
