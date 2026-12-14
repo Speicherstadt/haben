@@ -17,7 +17,7 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 
 Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Vorschau wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
 
-Auch unter **Archiv › Belege** und **Archiv › Auftragsdokumente** zeigt Haben PDFs und Bilder in der Seitenansicht. Du kannst zoomen, die Ansicht drehen und Text aus PDFs kopieren. Über **Herunterladen** bekommst du die unveränderte Originaldatei, auch wenn sie sich in der Vorschau nicht öffnen lässt.
+<a id="seitenansicht-im-archiv"></a>Unter **Archiv › Belege** und **Archiv › Auftragsdokumente** zeigt Haben PDFs und Bilder in der Seitenansicht. Du kannst zoomen, die Ansicht drehen und Text aus PDFs kopieren. Der Downloadlink liefert die Originaldatei auch dann, wenn die Vorschau sie nicht öffnen kann.
 
 ### Werte im Beleg finden
 

@@ -69,7 +69,7 @@ test("Archiv: Auftragsdokument zeigt Seiten und Text, ein defektes PDF bleibt he
     await page.getByRole("button", { name: "PDF anhängen" }).click();
     await page.getByLabel("Datei auswählen").selectOption({ label: "defekt-2597.pdf" });
     await expect(page.getByRole("status").filter({ hasText: "Die Datei lässt sich nicht als PDF lesen" })).toBeVisible();
-    const download = page.getByRole("link", { name: "PDF herunterladen" });
+    const download = page.locator(".page-head").getByRole("link", { name: "PDF herunterladen" });
     const antwort = await page.request.get((await download.getAttribute("href"))!);
     expect(antwort.ok()).toBe(true);
     expect(antwort.headers()["content-disposition"]).toContain("attachment");

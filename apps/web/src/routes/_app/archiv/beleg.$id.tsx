@@ -51,6 +51,13 @@ function LegacyVoucherPage() {
           </div>
           <h1>{voucher.number || voucher.contactName || "Beleg"}</h1>
         </div>
+        {file && src && (
+          <div className="actions">
+            <a className="btn" href={`${src}?download`} download>
+              {file.filename} herunterladen
+            </a>
+          </div>
+        )}
       </div>
       <div className="grid-main">
         <section className="card stack" aria-label="Datei">
@@ -92,11 +99,6 @@ function LegacyVoucherPage() {
             )
           ) : (
             <ArchivDateivorschau datei={file} src={src} archiv="altbeleg" />
-          )}
-          {file && src && (
-            <a className="btn" href={`${src}?download`} download>
-              {file.filename} herunterladen
-            </a>
           )}
         </section>
         <div className="stack">
