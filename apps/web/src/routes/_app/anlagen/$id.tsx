@@ -40,8 +40,10 @@ function AssetPage() {
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
   const { busy, notice, run } = useAction();
-  // Beide Formulare ändern updatedAt. Nur das eigene Speichern setzt die Angaben zurück,
-  // auch wenn etwa die Bezeichnung nach dem Kürzen der Leerzeichen dieselbe bleibt.
+  const initial = assetValues(asset);
+  const firstYear = Number(asset.acquisitionDate.slice(0, 4));
+  // Neue Angaben, auch aus einem anderen Tab, stehen in initial. Nach dem eigenen Speichern
+  // setzt der Zähler das Formular auch dann zurück, wenn etwa nur Leerzeichen wegfallen.
   const [formVersion, setFormVersion] = useState(0);
 
   const booked = bookedYears.length > 0 || asset.openingEntryId !== null;
@@ -78,8 +80,9 @@ function AssetPage() {
           )}
           {(asset.method === "linear" || asset.method === "degressiv") && (
             <SpecialDepreciationForm
-              key={`${asset.id}-${asset.acquisitionDate}-${lastBooked}`}
-              asset={asset}
+              key={`${asset.id}-${firstYear}-${lastBooked}`}
+              firstYear={firstYear}
+              specialDepreciation={asset.specialDepreciation}
               lastBooked={lastBooked}
               nurSteuerlich={nutztHandelsplan(rechtsform)}
               busy={busy}
@@ -92,8 +95,8 @@ function AssetPage() {
             />
           )}
           <AssetForm
-            key={`${asset.id}-${formVersion}`}
-            initial={assetValues(asset)}
+            key={JSON.stringify([asset.id, initial, formVersion])}
+            initial={initial}
             locked={booked || fromDocument}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
@@ -232,13 +235,15 @@ function DeleteAsset({ asset, busy, run }: { asset: { id: string; name: string }
  * styles.css (`.plain-sections + form`).
  */
 function SpecialDepreciationForm({
-  asset,
+  firstYear,
+  specialDepreciation,
   lastBooked,
   nurSteuerlich,
   busy,
   onSave,
 }: {
-  asset: { acquisitionDate: string; specialDepreciation: SpecialDepreciationAmount[] };
+  firstYear: number;
+  specialDepreciation: SpecialDepreciationAmount[];
   lastBooked: number | null;
   nurSteuerlich: boolean;
   busy: boolean;
@@ -249,8 +254,8 @@ function SpecialDepreciationForm({
   const [confirmed, setConfirmed] = useState(false);
   useFokusNachSperre(busy);
   const amounts = Array.from({ length: 5 }, (_, index) => {
-    const year = Number(asset.acquisitionDate.slice(0, 4)) + index;
-    const saved = asset.specialDepreciation.find((entry) => entry.year === year)?.amount ?? 0;
+    const year = firstYear + index;
+    const saved = specialDepreciation.find((entry) => entry.year === year)?.amount ?? 0;
     const locked = year <= (lastBooked ?? 0);
     const value = edits[year] ?? formatDecimal(saved);
     return { year, value, locked, amount: locked ? saved : parseEuro(value || "0") };
