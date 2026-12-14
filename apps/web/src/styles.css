@@ -2626,7 +2626,7 @@ summary { cursor: pointer; min-height: 24px; }
 }
 /* Wie der feste Seitenkopf (#356): Titel oben und Knöpfe unten stehen, nur das Formular dazwischen scrollt.
    Der Dialog ist selbst die Karte; das Formular verliert ihren Rahmen, sonst stünde Karte in Karte.
-   Rand, Abstände und die stehende Knopfzeile setzt der Dialog selbst (DESIGN.md, Formular-Dialoge): Das Formular
+   Rand, Abstände und die stehende Knopfzeile setzt der Dialog selbst (DESIGN.md, Seitenkopf): Das Formular
    darin braucht keine eigene Klasse; Abschnitte (.form-section) und die letzte Knopfzeile reichen bis an den Rand. */
 .form-dialog { --dialog-footer: 73px; --dialog-pad: 24px; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); overflow: hidden; }
 .form-dialog[open] { display: flex; flex-direction: column; }
