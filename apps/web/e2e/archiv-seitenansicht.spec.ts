@@ -78,6 +78,12 @@ test("Archiv: Auftragsdokument zeigt Seiten und Text, ein defektes PDF bleibt he
     expect(antwort.ok()).toBe(true);
     expect(antwort.headers()["content-disposition"]).toContain("attachment");
     expect(await antwort.text()).toBe("%PDF-1.4 defekt");
+
+    // Beim Zurückwechseln beginnt die Vorschau wieder ungedreht und auf Breite eingepasst.
+    await page.getByLabel("Datei auswählen").selectOption({ label: "angebot-2597.pdf" });
+    await expect(wort).toBeVisible();
+    await expect(leiste.getByRole("button", { name: /^100 %/ })).toBeVisible();
+    await expect.poll(async () => (await blatt.boundingBox())!.height).toBeCloseTo(vorher.height, 0);
   } finally {
     try {
       await sql.begin(async (tx) => {
