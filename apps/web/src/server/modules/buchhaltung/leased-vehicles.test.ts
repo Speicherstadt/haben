@@ -185,7 +185,24 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     await reset("ist", "SKR04");
     await vehicles.createLeasedVehicle(actor, { ...elektro, leaseStart: "2024-05-01" });
     await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow(
-      "Zuerst die AfA früherer Jahre buchen: Leasingwagen (2024). Lief ein Leasing schon vor deinem ersten Jahr in Haben oder hast du seine Privatnutzung bisher von Hand gebucht, trag beim Fahrzeug „In Haben ab“ ein.",
+      "Zuerst die Privatnutzung früherer Jahre buchen: Leasingwagen (2024). Lief ein Leasing schon vor deinem ersten Jahr in Haben oder hast du seine Privatnutzung bisher von Hand gebucht, trag beim Fahrzeug „In Haben ab“ ein.",
+    );
+    // Fehlen auch Jahre einer Anlage, nennt die Meldung beides wie der Knopf (Review #3143)
+    await assets.createAsset(actor, {
+      name: "Notebook",
+      kind: "edv",
+      method: "linear",
+      acquisitionDate: "2023-01-10",
+      cost: 180_000,
+      usefulLifeMonths: 36,
+      openingDate: "2024-01-01",
+      openingBookValue: 120_000,
+      disposalDate: null,
+      note: "",
+      privateUse: null,
+    });
+    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow(
+      /^Zuerst AfA und Privatnutzung früherer Jahre buchen: Notebook \(2024\); Leasingwagen \(2024\)\. Lief ein Leasing/,
     );
   }, 30_000);
 
