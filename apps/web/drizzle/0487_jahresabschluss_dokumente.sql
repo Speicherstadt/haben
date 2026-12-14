@@ -53,22 +53,28 @@ SELECT 'system:migration', 'year_closing_digests', c.year::text, 'INSERT',
  CROSS JOIN LATERAL haben_year_document_digest(c.year) doc
  ORDER BY c.year;
 --> statement-breakpoint
--- Nur die erste Bestätigung je Jahr zählt. Ohne Bestätigung kann ein v1-Wert nie dem alten Hexwert
--- gleichen. closingStatus vergleicht weiter mit dem unveränderten Wert in year_closings.
+-- Nur die erste Bestätigung je Jahr zählt, und nur für Abschlüsse mit dem bisherigen Hexwert. Ihr Hash muss zum Inhalt
+-- und zum Nachfolger in der Kette (oder zum Kopf) passen, sonst gilt der Abschluss als nicht bestätigt. Ein v1-Abschluss
+-- wird immer neu gerechnet. closingStatus vergleicht weiter mit dem unveränderten Wert in year_closings.
 CREATE OR REPLACE FUNCTION haben_year_digest(y integer, OUT entries integer, OUT digest text)
 LANGUAGE sql STABLE SET search_path = public, pg_temp
 BEGIN ATOMIC
   SELECT d.entries,
-         CASE WHEN a.seq IS NULL THEN d.digest
-              WHEN a.new_value ->> 'document_digest' = d.digest THEN a.new_value ->> 'digest' END
+         CASE WHEN c.digest IS NULL OR c.digest LIKE 'v1:%' THEN d.digest
+              WHEN b.gueltig AND b.new_value ->> 'digest' = c.digest
+                   AND b.new_value ->> 'document_digest' = d.digest THEN c.digest END
     FROM haben_year_document_digest($1) d
-    LEFT JOIN (
-      SELECT seq, new_value
-        FROM audit_log
-       WHERE table_name = 'year_closing_digests' AND row_id = $1::text
-         AND actor = 'system:migration' AND action = 'INSERT'
-       ORDER BY seq LIMIT 1
-    ) a ON true;
+    LEFT JOIN year_closings c ON c.year = $1
+    LEFT JOIN LATERAL (
+      SELECT a.new_value,
+             a.row_hash = haben_audit_hash(a.prev_hash, a)
+               AND (EXISTS (SELECT FROM audit_log n WHERE n.seq = a.seq + 1 AND n.prev_hash = a.row_hash)
+                    OR EXISTS (SELECT FROM audit_chain h WHERE h.seq = a.seq AND h.hash = a.row_hash)) AS gueltig
+        FROM audit_log a
+       WHERE a.table_name = 'year_closing_digests' AND a.row_id = $1::text
+         AND a.actor = 'system:migration' AND a.action = 'INSERT'
+       ORDER BY a.seq LIMIT 1
+    ) b ON true;
 END;
 --> statement-breakpoint
 -- Neue Abschlüsse verwenden immer v1. Dieselbe Sperre wie in 0098, bevor die Buchungen gelesen werden.

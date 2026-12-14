@@ -5272,7 +5272,7 @@
       "language": "sql",
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "definitionHash": "abf5824947bae7cba148b32c23240dbecdc1c6d4eb446b756f6a50d3a44787ab"
+      "definitionHash": "73d360a8a4fb2a9beba38e582fadff1191f55258a30f410d3eea75ce4c9d8675"
     },
     {
       "name": "public.haben_year_document_digest(y integer, OUT entries integer, OUT digest text)",
