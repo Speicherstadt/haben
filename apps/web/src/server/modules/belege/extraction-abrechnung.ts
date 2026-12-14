@@ -324,7 +324,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
 }
 
 /**
- * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Kostenpositionen
+ * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Nettokostenpositionen
  * auf deren Sätze geteilt. Die Positionen selbst tragen die Aufstellung der Kosten und werden nicht gebucht; `null` heißt,
  * die Differenz lässt sich auf diese Sätze nicht aufteilen.
  */
