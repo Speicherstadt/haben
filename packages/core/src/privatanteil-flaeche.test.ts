@@ -49,6 +49,36 @@ describe("flaechenTeile (#2812, #3035)", () => {
       expect(teile[i]!.business.tax + teile[i]!.private.tax).toBe(zeile.betrag.tax);
     });
   });
+
+  it("ergibt eine Gruppe, die flaecheIssues annimmt (#3046)", () => {
+    // Zwei Mietpositionen zu 19 % mit 10,01 € und 10,22 € brutto, 15 von 80 qm betrieblich (81,25 % privat). Brutto und
+    // Steuer verteilt die Gruppe getrennt nach größtem Rest: Position 2 bekommt 8,31 € Brutto und 1,32 € Steuer, also
+    // 6,99 € privat netto. Genau wären es 8,59 € × 81,25 % = 6,979375 €, 1,0625 Cent daneben.
+    const zu19 = (brutto: number) => {
+      const net = roundHalfAwayFromZero((brutto * 10_000) / 11_900);
+      return { net, tax: brutto - net };
+    };
+    const zeilen = [zu19(1_001), zu19(1_022)].map((betrag) => ({ betrag, allocation: flaeche(15, 80) }));
+    const teile = flaechenTeile(zeilen);
+    expect(teile.map((t) => t.private)).toEqual([
+      { net: 683, tax: 130 },
+      { net: 699, tax: 132 },
+    ]);
+    // Wie der Dauerbeleg sie speichert: betriebliche Position und die Entnahme darunter
+    const positionen = zeilen.flatMap((zeile, i) => [
+      { category: "miete", taxRate: 1900, net: teile[i]!.business.net, tax: teile[i]!.business.tax, originalNet: null, parentId: null, allocation: null },
+      {
+        category: "privatentnahme",
+        taxRate: 1900,
+        net: teile[i]!.private.net,
+        tax: teile[i]!.private.tax,
+        originalNet: null,
+        parentId: 2 * i + 1,
+        allocation: zeile.allocation,
+      },
+    ]);
+    expect(flaecheIssues(positionen)).toEqual([]);
+  });
 });
 
 describe("flaechenRechnung (#2721)", () => {
@@ -101,7 +131,7 @@ describe("flaecheIssues (#2721)", () => {
     expect(flaecheIssues([miete, entnahme])).toEqual([]);
   });
 
-  it("toleriert den Cent, den die Rundung von Brutto und Steuer verschieben kann", () => {
+  it("toleriert die zwei Cent, die die getrennte Rundung von Brutto und Steuer verschieben kann", () => {
     // 81,63 % von 1.150,00 € netto sind 938,745 €
     expect(
       flaecheIssues([
