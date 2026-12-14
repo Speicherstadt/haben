@@ -1,4 +1,13 @@
-import { BELEGKATEGORIEN, EXPENSE_CATEGORIES, SELF_ASSESSED_TAX_KEYS, formatDecimal, formatEuro, taxOf, type BasisPoints, type Cents } from "@haben/core";
+import {
+  BELEGKATEGORIEN,
+  EXPENSE_CATEGORIES,
+  SELF_ASSESSED_TAX_KEYS,
+  betraegeAusPositionen,
+  formatDecimal,
+  formatEuro,
+  type BasisPoints,
+  type Cents,
+} from "@haben/core";
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
@@ -342,14 +351,15 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings,
   });
   // Was der Beleg sich merkt (#3005): die drei Zeilen und die Summe der Kostenpositionen. Ohne gelesene Zeilen bleibt die
-  // Kostensumme der Aufwand — dann gibt es keine Aufstellung, gegen die die Maske sie halten könnte
+  // Kostensumme der Aufwand — dann gibt es keine Aufstellung, gegen die die Maske sie halten könnte. Die Steuer je Satz
+  // kommt aus der Summe des Satzes, nicht aus je Zeile gerundeter Steuer (`betraegeAusPositionen`, dieselbe Rechnung wie
+  // beim Buchen und in der Maske): Vier Zeilen zu 19 % mit 266,83 € Netto ergeben 317,53 €, nicht 317,54 €, und die
+  // angezeigte Kostensumme bleibt die Zahl, die der Beleg nennt.
   const gemerkt: AbrechnungMerker | null = abrechnung
     ? {
         ...abrechnung.merker,
         kostensumme:
-          zeilen === null
-            ? abrechnung.merker.aufwand
-            : Math.abs(zeilen.reduce<Cents>((total, zeile) => total + zeile.net + taxOf(zeile.net, zeile.taxRate), 0)),
+          zeilen === null ? abrechnung.merker.aufwand : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + satz.tax, 0)),
       }
     : null;
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der

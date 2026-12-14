@@ -77,6 +77,32 @@ describe("Abrechnung: die Kostenzeilen bleiben die Aufstellung (#3005)", () => {
     expect(felder.warnings.filter((w) => w.startsWith("Die Positionen ergeben"))).toEqual([]);
   });
 
+  it("die Kostensumme rechnet die Steuer je Steuersatz auf der Summe, nicht aus je Zeile gerundeter Steuer", () => {
+    // Vier Kostenzeilen zu 19 %, Netto zusammen 266,83 € (alle Beträge erfunden). Je Zeile gerundet ergibt die Steuer 50,71 €
+    // (Reihe: 7,84 + 5,98 + 14,95 + 21,94), auf der Summe des Satzes 50,70 € — der Beleg nennt 317,53 €. Die angezeigte
+    // Kostensumme stand mit 317,54 € gegen den Beleg, und die Maske meldete deshalb „1 Cent sind noch nicht verteilt“.
+    // Gebucht wird die Steuer je Steuersatz auf der Summe (saetzeDerPositionen, beleg-eingabe); die Anzeige muss dieselbe
+    // Rechnung führen, sonst widerspricht sie dem Beleg und dem gebuchten Betrag.
+    const felder = toFields(
+      antwort({
+        betraege: [{ steuersatz: "19", netto: "266.83", steuer: "50.70" }],
+        brutto: "317.53",
+        positionen: [
+          { beschreibung: "Arbeitspreis", steuersatz: "19", netto: "41.24" },
+          { beschreibung: "Grundpreis", steuersatz: "19", netto: "31.45" },
+          { beschreibung: "Messstellenbetrieb", steuersatz: "19", netto: "78.68" },
+          { beschreibung: "Zählerwechsel", steuersatz: "19", netto: "115.46" },
+        ],
+        abrechnung: { aufwand: "317.53", zahlungen: [], saldo: "317.53" },
+      }),
+    );
+    // Die Aufstellung bleibt vollständig, die Gegenprobe ist grün
+    expect(felder.positionen?.map((p) => p.net)).toEqual([4_124, 3_145, 7_868, 11_546]);
+    expect(felder.warnings.filter((w) => w.startsWith("Die Positionen ergeben"))).toEqual([]);
+    // … und die Kostensumme ist die des Belegs, nicht die Summe der je Zeile gerundeten Steuer
+    expect(felder.abrechnung?.kostensumme).toBe(31_753);
+  });
+
   it("ergeben die Positionen nicht die Kosten des Zeitraums, fallen sie weg und der Hinweis nennt beide Zahlen", () => {
     // Die eine Zeile fehlt: 240,00 + 60,00 statt 240,00 + 90,00
     const felder = toFields(

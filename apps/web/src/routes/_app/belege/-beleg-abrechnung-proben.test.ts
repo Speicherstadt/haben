@@ -52,14 +52,13 @@ const felder = {
  * Die Maske, wie die Abrechnung sie öffnet: die Positionen mit dem Netto aus `netto`, der Betrag wie auf dem Beleg. `zeigen`
  * steht für den Stand der Feldprüfung — nach dem Öffnen sagt sie zu keinem Feld etwas (`zeigen: false`).
  */
-function maske(netto: readonly number[], gesamtText: string, zeigen = false) {
-  const auslesung = toFields(antwort);
+function maske(netto: readonly number[], gesamtText: string, zeigen = false, satz = 0, auslesung = toFields(antwort)) {
   const positionen = positionenAusDetail(
     netto.map((betrag) => ({
       category: "sonstiges" as const,
       ownAccountId: null,
       description: "",
-      taxRate: 0,
+      taxRate: satz,
       net: betrag,
       tax: 0,
       originalNet: null,
@@ -129,6 +128,29 @@ describe("Abrechnung: Kasten und Live-Status sagen dasselbe (Befund B2)", () => 
     const kosten = kasten(f, "beleg-rest");
     expect(kosten?.gruen).toBe(true);
     expect(kosten?.text).toMatch(/Die Positionen ergeben 346,80\s€ wie der Beleg\./);
+  });
+
+  it("vier Zeilen zu 19 % stehen gegen die Kostensumme des Belegs, und das Buchen geht auf", () => {
+    // Der Beleg nennt 317,53 € Kosten, die vier Zeilen zu 19 % ergeben je Zeile gerundet 317,54 € (alle Beträge erfunden).
+    // Stand die Kostensumme auf 317,54 €, meldete die Maske „1 Cent sind noch nicht verteilt“ und das Buchen blieb gesperrt —
+    // obwohl der gebuchte Betrag (Steuer je Steuersatz auf der Summe) der des Belegs ist. Beide Seiten rechnen jetzt gleich.
+    const beleg: Extraction = {
+      ...antwort,
+      betraege: [{ steuersatz: "19", netto: "266.83", steuer: "50.70" }],
+      brutto: "317.53",
+      positionen: [
+        { beschreibung: "Arbeitspreis", steuersatz: "19", netto: "41.24" },
+        { beschreibung: "Grundpreis", steuersatz: "19", netto: "31.45" },
+        { beschreibung: "Messstellenbetrieb", steuersatz: "19", netto: "78.68" },
+        { beschreibung: "Zählerwechsel", steuersatz: "19", netto: "115.46" },
+      ],
+      abrechnung: { aufwand: "317.53", zahlungen: [], saldo: "317.53" },
+    };
+    const f = maske([4_124, 3_145, 7_868, 11_546], "317.53", false, 1900, toFields(beleg));
+    expect(f.abrechnung?.kostensumme).toBe(31_753);
+    expect(f.rest).toBe(0);
+    expect(abgleichZustand(f)).toBe("Kosten und Betrag stimmen mit der Abrechnung");
+    expect(kasten(f, "beleg-rest")?.gruen).toBe(true);
   });
 
   it("weicht der Betrag vom Saldo ab, ist der zweite Kasten rot statt grün", () => {
