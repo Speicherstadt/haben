@@ -11,6 +11,7 @@ describe("Satz der Kfz-Privatnutzung (§ 6 Abs. 1 Nr. 4 Satz 2 EStG)", () => {
     ["2025-06-30", 7_000_001, 25, "0,5 %"],
     ["2025-07-01", 10_000_000, 50, "0,25 %"],
     ["2025-07-01", 10_000_001, 25, "0,5 %"],
+    ["2030-12-31", 7_000_000, 100, "0,25 %"],
   ] as const)("Elektroauto vom %s, Listenpreis %i Cent, %i Basispunkte abgelehnt, zulässig sind %s", (acquisitionDate, listPrice, rate, richtig) => {
     const privateUse = { listPrice, drive: "elektro" as const, rate, vat: true };
     expect(privateUseRateIssues({ acquisitionDate, openingDate: null, disposalDate: null, privateUse })).toEqual([
