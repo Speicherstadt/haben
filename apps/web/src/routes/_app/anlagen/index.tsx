@@ -16,7 +16,7 @@ import { ERSTES_JAHR, LETZTES_JAHR, jahrSchritt } from "../../../lib/jahre.ts";
 import styles from "../../../styles/auswertungen.css?url";
 
 import { IabAnlagen } from "./-iab.tsx";
-import { privatnutzungText, sichtbareAnlagen } from "./-liste.ts";
+import { offenGrund, privatnutzungText, sichtbareAnlagen } from "./-liste.ts";
 
 export const Route = createFileRoute("/_app/anlagen/")({
   validateSearch: z.object({ jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))) }),
@@ -154,8 +154,8 @@ function AssetsPage() {
                 <div>
                   {asset.bookedYears.includes(year) ? (
                     <Status tone="ok">Gebucht</Status>
-                  ) : asset.year && (asset.year.depreciation || asset.year.specialDepreciation || asset.year.disposal) ? (
-                    <Status detail="AfA nicht gebucht">Offen</Status>
+                  ) : offenGrund(asset) ? (
+                    <Status detail={offenGrund(asset)!}>Offen</Status>
                   ) : null}
                 </div>
               </Link>

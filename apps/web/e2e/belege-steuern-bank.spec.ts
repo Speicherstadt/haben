@@ -780,12 +780,15 @@ test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur U
   await abschlag.uncheck();
   await expect(hinweis).toContainText(/Umsatzsteuer 7,60\s€ auf 40,00\s€/);
   await abschlag.check();
-  // Beim Pkw stehen Antrieb und Satz, beim Fahrrad nicht; unter einer anderen Art gibt es das Häkchen nicht
+  // Beim Pkw stehen Antrieb und Satz, beim Fahrrad nicht; unter einer anderen Art gibt es das Häkchen nicht, und ein
+  // Wechsel der Art nimmt es zurück
   await expect(form.getByLabel("Antrieb")).toHaveCount(0);
   await art.selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
   await expect(fahrrad).toHaveCount(0);
   await art.selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
-  await expect(fahrrad).toBeChecked();
+  await expect(fahrrad).not.toBeChecked();
+  await fahrrad.check();
+  await expect(form.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
   // Erst nach dem Wechsel der Art: Er leert die Nutzungsdauer (#312)
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 1}-05-15`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("3.428,57");

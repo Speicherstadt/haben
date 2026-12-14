@@ -35,9 +35,9 @@ export interface AssetFormValues {
 export function kindPatch(kind: AssetKind, from?: AssetKind): Partial<AssetState> {
   const suggested = ASSET_KINDS[kind];
   const years = suggested.method === "linear" ? { years: suggested.usefulLifeYears ? String(suggested.usefulLifeYears) : "" } : {};
-  // Pkw und Fahrrad teilen das Häkchen „privat genutzt“, meinen aber anderes (#530)
-  const privat = new Set<AssetKind>(["kfz", "transport"]);
-  const reset = from !== undefined && from !== kind && privat.has(from) && privat.has(kind) ? { privateUsed: false } : {};
+  // Pkw und Fahrrad teilen das Häkchen „privat genutzt“, meinen aber anderes (#530); auch ein Umweg über eine andere Art,
+  // etwa mit den Pfeiltasten im Auswahlfeld, darf es nicht mitnehmen
+  const reset = from !== undefined && from !== kind ? { privateUsed: false } : {};
   return { kind, method: suggested.method, ...years, ...reset };
 }
 
