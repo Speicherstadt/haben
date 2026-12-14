@@ -42,6 +42,15 @@ export function kindPatch(kind: AssetKind, from?: AssetKind): Partial<AssetState
 }
 
 /**
+ * Abschnitt „Privatnutzung“ nur bei Fahrzeugen und Sonstigen Transportmitteln (Fahrrad, #530) außerhalb von GmbH und UG;
+ * nach der ersten Buchung (`locked`) nur, wenn privat genutzt: Ein leeres, gesperrtes Kästchen gehört nicht ins Formular
+ * (DESIGN.md, Sprache und Umfang, Regel 2)
+ */
+export function privateUseShown({ kind, available, locked, used }: { kind: AssetKind; available: boolean; locked: boolean; used: boolean }): boolean {
+  return (kind === "kfz" || kind === "transport") && available && (!locked || used);
+}
+
+/**
  * Formular für eine Anlage. `locked` sperrt die Berechnungsgrundlagen (gebucht oder aus einem Beleg),
  * `lifeEditable` erlaubt trotzdem Nutzungsdauer, Abschreibung und ihre Angaben (Beleg-Anlage vor der ersten AfA),
  * `switchEditable` den Wechsel von der degressiven zur linearen AfA (auch nach der ersten Buchung), `disposalLocked` sperrt den
@@ -121,12 +130,24 @@ export function AssetForm({
         {/* Entnahme wie Privatnutzung nur im Einzelunternehmen; in GmbH und UG wäre sie eine verdeckte Gewinnausschüttung */}
         <AssetDisposal v={v} set={set} error={error} locked={disposalLocked} withdrawalAvailable={privateUseAvailable} />
 
-        <div className="form-grid">
-          {v.kind === "kfz" && privateUseAvailable && (
-            <AssetPrivateUse v={v} set={set} locked={privateUseLocked} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
-          )}
-          {v.kind === "transport" && privateUseAvailable && <AssetBikePrivateUse v={v} set={set} locked={privateUseLocked} monthly={monthly} error={error} />}
-        </div>
+        {privateUseShown({ kind: v.kind, available: privateUseAvailable, locked: privateUseLocked, used: v.privateUsed }) && (
+          <section className="form-section" aria-labelledby="asset-private-use">
+            <h3 id="asset-private-use">Privatnutzung</h3>
+            {v.kind === "kfz" ? (
+              <AssetPrivateUse
+                v={v}
+                set={set}
+                locked={privateUseLocked}
+                suggestion={suggestion}
+                effectiveRate={effectiveRate}
+                monthly={monthly}
+                error={error}
+              />
+            ) : (
+              <AssetBikePrivateUse v={v} set={set} locked={privateUseLocked} monthly={monthly} error={error} />
+            )}
+          </section>
+        )}
 
         <section className="form-section" aria-labelledby="asset-note">
           <h3 id="asset-note">Notiz</h3>

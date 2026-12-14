@@ -17,14 +17,16 @@ export interface FieldControlProps {
  * Feldname (`.field-label`).
  *
  * children bekommt die Eigenschaften und gibt sie ans Feld weiter, so geht es für `input`, `select` und eigene Komponenten
- * gleich; das `<label>` hat die id `<id>-label`, damit eine aufgeklappte Liste (`Select`) denselben Namen trägt. describedBy nennt Hinweise, die außerhalb stehen, etwa einen gemeinsamen für zwei Felder. announceError liest
- * einen Fehler sofort vor, wenn er erst nach einer Aktion erscheint und der Fokus bleibt, etwa eine Antwort des Servers;
- * beim Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit. className und style
- * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
- * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
- * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`, oder `PlaceholderField`, dessen Menü und Liste
- * nach „{“ in das Feld schreiben. Ohne `error` zeigt das Feld selbst, was eine Regel am Eingabefeld meldet (`required`,
- * `pattern`, `min` …), sobald `felderPruefen` sie beim Absenden prüft (`useConstraintError`).
+ * gleich; das `<label>` hat die id `<id>-label`, damit eine aufgeklappte Liste (`Select`) denselben Namen trägt.
+ * describedBy nennt Hinweise, die außerhalb stehen, etwa einen gemeinsamen für zwei Felder. announceError liest einen
+ * Fehler sofort vor, wenn er erst nach einer Aktion erscheint und der Fokus bleibt, etwa eine Antwort des Servers; beim
+ * Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit.
+ * className und style gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er
+ * bleibt für Screenreader und Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo
+ * andere Teile das Feld über sie finden, etwa eine Position des Belegs über `position-betrag-<key>`, oder
+ * `PlaceholderField`, dessen Menü und Liste nach „{“ in das Feld schreiben. Ohne `error` zeigt das Feld selbst, was eine
+ * Regel am Eingabefeld meldet (`required`, `pattern`, `min` …), sobald `felderPruefen` sie beim Absenden prüft
+ * (`useConstraintError`).
  */
 export function Field({
   label,
@@ -80,7 +82,9 @@ export function Field({
 
 /**
  * Fehler und Hinweis unter dem Inhalt, wie `Field` und `FieldGroup` sie zeigen: erst der Fehler, darunter der Hinweis.
- * describedBy und invalid gehören an das, was den Feldnamen trägt (Eingabefeld oder `fieldset`).
+ * describedBy nennt zuerst den Fehler, damit der Screenreader ihn nicht erst nach einem langen Hinweis liest (#3147),
+ * dann was von außerhalb kommt, denn das kann auch eine Meldung sein (Banner in `MigrationVerbindung`), zuletzt den
+ * eigenen Hinweis. describedBy und invalid gehören an das, was den Feldnamen trägt (Eingabefeld oder `fieldset`).
  */
 export function fieldNotes(
   id: string,
@@ -89,7 +93,7 @@ export function fieldNotes(
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   return {
-    describedBy: [describedBy, hintId, errorId].filter(Boolean).join(" ") || undefined,
+    describedBy: [errorId, describedBy, hintId].filter(Boolean).join(" ") || undefined,
     invalid: errorId ? (true as const) : undefined,
     elements: (
       <>

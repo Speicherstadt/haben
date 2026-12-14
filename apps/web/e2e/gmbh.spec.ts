@@ -321,7 +321,9 @@ test("Jahresabschluss: Bilanz und GuV der Kleinst-GmbH, Vorjahr abschließen", a
   await vortragKst.fill("zehntausend");
   await steuern.getByRole("button", { name: "Angaben speichern" }).click();
   await expect(hebesatz).toBeFocused();
-  await expect(hebesatz).toHaveAccessibleDescription(/In ganzen Prozent, \d{4} mindestens \d+ %\..*Trag den Hebesatz der Gemeinde in ganzen Prozent ein/);
+  await expect(hebesatz).toHaveAccessibleDescription(
+    /^Trag den Hebesatz der Gemeinde in ganzen Prozent ein, etwa 400\. In ganzen Prozent, \d{4} mindestens \d+ %\.$/,
+  );
   await expect(vortragKst).toHaveAccessibleDescription("Trag den Betrag ein, etwa 10.000,00, oder lass das Feld leer.");
   await expect(page.getByText("Angaben gespeichert.")).toHaveCount(0);
   await hebesatz.fill("400");
@@ -448,7 +450,7 @@ test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner
   await anteil.fill("33,333");
   await form.getByRole("button", { name: "Angaben speichern" }).click();
   await expect(anteil).toHaveAccessibleDescription(
-    /^Über 0 bis 100 %, höchstens zwei Nachkommastellen\s+Trag den Anteil in Prozent ein, etwa 50 oder 33,33\.$/,
+    /^Trag den Anteil in Prozent ein, etwa 50 oder 33,33\.\s+Über 0 bis 100 %, höchstens zwei Nachkommastellen$/,
   );
   await expect(anteil).toBeFocused();
   await expect(page.getByText("Angaben gespeichert.")).toHaveCount(0);
