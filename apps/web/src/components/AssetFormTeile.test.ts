@@ -24,11 +24,11 @@ const wagen: AssetFormValues = {
   note: "",
 };
 
-/** `locked` wie auf der Seite einer gebuchten Anlage (`privateUseLocked` in anlagen/$id.tsx) */
-function zeichne(initial: AssetFormValues, locked: boolean) {
+/** Felder der Privatnutzung bis zur ersten AfA-Buchung; danach steht sie als Liste (`AssetPrivateUseBooked`, AssetForm.test.ts) */
+function zeichne(initial: AssetFormValues) {
   const v = assetState(initial);
   const { suggestion, effectiveRate, monthly } = readAsset(v, true, true);
-  return renderToStaticMarkup(createElement(AssetPrivateUse, { v, set: () => {}, locked, suggestion, effectiveRate, monthly, error: () => undefined }));
+  return renderToStaticMarkup(createElement(AssetPrivateUse, { v, set: () => {}, suggestion, effectiveRate, monthly, error: () => undefined }));
 }
 
 /** Text des Labels um das erste Kästchen und der Hinweis, auf den es per aria-describedby zeigt */
@@ -41,18 +41,9 @@ function kaestchen(html: string) {
 
 describe("Kästchen „Auch privat genutzt“: Der Hinweis zur Listenpreismethode steht darunter, nicht im Namen (#3162)", () => {
   it("vor der ersten Buchung: Name nur „Auch privat genutzt“, der Hinweis hängt per aria-describedby daran", () => {
-    expect(kaestchen(zeichne(wagen, false))).toEqual({
+    expect(kaestchen(zeichne(wagen))).toEqual({
       name: "Auch privat genutzt",
       hinweis: "Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).",
     });
-  });
-
-  it("gesperrt nach der ersten Buchung: Hinweis bleibt eingerückt unter dem Text (.checkbox-hinted im gesperrten fieldset)", () => {
-    const html = zeichne(wagen, true);
-    expect(kaestchen(html)).toEqual({
-      name: "Auch privat genutzt",
-      hinweis: "Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).",
-    });
-    expect(html).toMatch(/^<fieldset [^>]*disabled=""><div class="checkbox-hinted"><label class="checkbox"><input type="checkbox" checked=""/);
   });
 });

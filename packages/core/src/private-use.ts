@@ -28,6 +28,8 @@ export type PrivateUseRate = BasisPoints & (100 | 50 | 25);
 export const PRIVATE_USE_RATE_LABELS: Readonly<Record<number, string>> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" } satisfies Record<100 | 50 | 25, string>;
 
 export interface CarPrivateUse {
+  /** Nur am Fahrrad gesetzt; Pkw-Angaben aus der Zeit vor #530 haben das Feld nicht */
+  vehicle?: undefined;
   /** Bruttolistenpreis inklusive Sonderausstattung und Umsatzsteuer, in Cent */
   listPrice: Cents;
   drive: CarDrive;
@@ -39,6 +41,30 @@ export interface CarPrivateUse {
    */
   vat: boolean;
 }
+
+/**
+ * Fahrrad oder E-Bike ohne Kennzeichen-, Versicherungs- und Führerscheinpflicht (UStAE 15.24 Abs. 1), eine Anlage der Art
+ * „Sonstige Transportmittel“ (#530). Die private Nutzung bleibt für die Einkommensteuer außer Ansatz (§ 6 Abs. 1 Nr. 4
+ * Satz 6 EStG, bis 2030 nach § 52 Abs. 12 EStG), für die Umsatzsteuer nicht (UStAE 15.24 Abs. 2 Satz 1). Bemessung
+ * hilfsweise nach der 1-%-Regelung, ein Fahrtenbuch geht nicht (Abs. 2 Sätze 2 und 3; BMF vom 07.02.2022, III C 2 -
+ * S 7300/19/10004 :001, Abschnitt II). Die verweist auf 15.23 Abs. 5 Satz 4 Nr. 1, gilt also bei mehr als 50 %
+ * betrieblicher Nutzung; das fragt Haben nicht ab (docs/anlagen.md).
+ */
+export interface BikePrivateUse {
+  vehicle: "fahrrad";
+  /**
+   * Unverbindliche Preisempfehlung bei Inbetriebnahme inklusive Umsatzsteuer, in Cent, an der Stelle des Listenpreises.
+   * So steht es nur für Fahrräder an das Personal (UStAE 15.24 Abs. 3 Satz 3; Ländererlasse vom 09.01.2020, BStBl I
+   * S. 174, Rn. 1); für den Unternehmer selbst eine Auslegung, offen in #530.
+   */
+  listPrice: Cents;
+  vat: boolean;
+  /** Pauschaler Abschlag von 20 % für Kosten ohne Vorsteuer; eine Kann-Regel (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 3) */
+  withCostDeduction: boolean;
+}
+
+/** Privatnutzung an einer Anlage: Firmenwagen (Art „Fahrzeug“) oder Fahrrad (Art „Sonstige Transportmittel“) */
+export type PrivateUse = CarPrivateUse | BikePrivateUse;
 
 /** Preisgrenze für 0,25 % bei Elektroautos, nach Anschaffungsdatum */
 export function electricPriceLimit(acquisitionDate: string): Cents {
@@ -67,7 +93,8 @@ export interface PrivateUseMonth {
   vat: Cents;
 }
 
-export function privateUseMonth(use: CarPrivateUse): PrivateUseMonth {
+export function privateUseMonth(use: PrivateUse): PrivateUseMonth {
+  if (use.vehicle === "fahrrad") return bikePrivateUseMonth(use);
   // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel), dann auf volle 100 € abrunden, davon
   // 1 % (BMF vom 05.11.2021, Rdnr. 12 und Beispiel 5); 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
   const withdrawal = roundedListPrice(Math.floor((use.listPrice * use.rate) / 100)) / 100;
@@ -75,6 +102,18 @@ export function privateUseMonth(use: CarPrivateUse): PrivateUseMonth {
   const price = roundedListPrice(use.listPrice);
   const vatBase = use.vat ? Math.round((price * 8) / 1_000) : 0;
   return { withdrawal, vatBase, vat: taxOf(vatBase, 1900) };
+}
+
+/**
+ * Fahrrad: keine Entnahme; Umsatzsteuer auf 1 % der auf volle 100 € abgerundeten Preisempfehlung (Abrunden wie beim
+ * Listenpreis, BMF vom 18.11.2009, BStBl I S. 1326, Rz. 10, und für das Personal UStAE 15.24 Abs. 3 Satz 3), mit Abschlag
+ * 0,8 %. Das Ergebnis ist netto, die Umsatzsteuer kommt mit dem allgemeinen Satz hinzu (UStAE 15.23 Abs. 5 Satz 4 Nr. 1
+ * Buchst. a Satz 4).
+ */
+function bikePrivateUseMonth(use: BikePrivateUse): PrivateUseMonth {
+  const price = roundedListPrice(use.listPrice);
+  const vatBase = use.vat ? Math.round((price * (use.withCostDeduction ? 8 : 10)) / 1_000) : 0;
+  return { withdrawal: 0, vatBase, vat: taxOf(vatBase, 1900) };
 }
 
 /**
@@ -139,7 +178,8 @@ export const PRIVATE_USE_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, stri
  * Buchung eines Monats: Privatentnahmen an Erlöse aus Kfz-Nutzung (mit USt bis zur Höhe der
  * Bemessungsgrundlage, der Rest ohne USt) und Umsatzsteuer. Die Kennzahl 81 rechnet Haben aus der
  * Bemessungsgrundlage, nicht aus dem Erlöskonto, weil sie bei Elektroautos über der Entnahme liegt.
- * Dann trägt die Erlöszeile keinen Steuerschlüssel, denn 19 % auf ihren Betrag ergäben nicht die gebuchte Steuer.
+ * Dann trägt die Erlöszeile keinen Steuerschlüssel, denn 19 % auf ihren Betrag ergäben nicht die gebuchte Steuer. Beim
+ * Fahrrad ist die Entnahme 0: Es bleibt Privatentnahmen an Umsatzsteuer.
  */
 export function privateUsePosting(month: PrivateUseMonth, kontenrahmen: Kontenrahmen): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
