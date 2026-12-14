@@ -239,6 +239,44 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     expect(doc.components.securitySchemes.token.description).toContain("uebersicht:lesen");
   });
 
+  it("zählt Entwürfe und Belege zu prüfen und nennt die nächsten Fristen mit vollständiger Adresse", async () => {
+    // Ein Entwurf, zwei Belege „Zu prüfen“ und ein gebuchter Beleg, der nicht mitzählt. Erfunden.
+    await rechnungen.createDraft(
+      actor,
+      rechnungen.draftSchema.parse({
+        contactId,
+        issueDate: "2026-09-01",
+        serviceFrom: "2026-09-01",
+        serviceTo: null,
+        paymentTermDays: 14,
+        paymentMethod: "ueberweisung",
+        format: "zugferd",
+        language: "de",
+        note: "",
+        taxTreatment: "regulaer",
+        priceMode: "netto",
+        lines: [{ description: "Behandlung", quantity: 1000, unit: "Stk.", unitPrice: 10_000, taxRate: 1900 }],
+      }),
+    );
+    await sql`insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, category, document_date, due_date, net, tax, gross)
+      values ('p1.pdf', 'sha-p1', 'application/pdf', 1, 'neu', 'bank', 'Nordlicht Technik GmbH', 'R-P1', 'telefon', '2026-03-01', '2026-03-31', 1000, 0, 1000),
+             ('p2.pdf', 'sha-p2', 'application/pdf', 1, 'neu', 'bank', 'Nordlicht Technik GmbH', 'R-P2', 'telefon', '2026-03-01', '2026-03-31', 1000, 0, 1000),
+             ('g1.pdf', 'sha-g1', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-G1', 'telefon', '2026-03-01', '2026-03-31', 1000, 0, 1000)`;
+
+    const stand = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
+    expect(stand.invoices).toMatchObject({ drafts: 1, openCount: 0, openSum: 0 });
+    expect(stand.documentsToReview).toBe(2);
+    // Regelbesteuert mit monatlicher Voranmeldung: Es gibt immer offene Fristen, höchstens fünf werden genannt
+    expect(stand.nextDeadlines.length).toBeGreaterThan(0);
+    expect(stand.nextDeadlines.length).toBeLessThanOrEqual(5);
+    for (const frist of stand.nextDeadlines) {
+      expect(frist.url).toMatch(/^http:\/\/localhost:3000\/[a-z]/);
+      expect(frist.title).not.toBe("");
+    }
+    expect(stand.nextDeadlines.map((f) => f.date)).toEqual(stand.nextDeadlines.map((f) => f.date).sort());
+    expect(stand.vatReturn!.dueDate >= `${stand.today.slice(0, 8)}01`).toBe(true);
+  });
+
   // Zuletzt: Der Wechsel zum Kleinunternehmer steht im Änderungsprotokoll und gälte für spätere Tests weiter
   it("nennt für Kleinunternehmer keine Voranmeldung, den Zeitraum aber weiter", async () => {
     // Haben liest den Stand je Zeitraum aus dem Änderungsprotokoll: also von Anfang an Kleinunternehmer, ohne frühere Einträge
