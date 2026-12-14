@@ -186,23 +186,61 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     expect((await rechnungen.confirmationToInvoice(actor, fest.id, heute)).discountAmount).toBe(1_000);
   });
 
+  async function angenommen() {
+    const draft = await rechnungen.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines,
+    } as never);
+    const quote = await rechnungen.finalizeQuote(actor, draft.id);
+    await rechnungen.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, "2026-10-02", { id: crypto.randomUUID() });
+    return { quote, confirmation };
+  }
+
+  async function festschreiben(entwurf: Promise<{ id: string }>) {
+    const { number, status, net, gross } = await rechnungen.finalizeInvoice(actor, (await entwurf).id, kleinunternehmerStand);
+    return { number, status, net, gross };
+  }
+
+  it.each(["Angebot", "Bestätigung"])("Doppelabrechnung: nach Wechsel des Abrechnungswegs kein Ersatz für die Rechnung aus %s", async (weg) => {
+    const { quote, confirmation } = await angenommen();
+    const angebot = () => rechnungen.quoteToInvoice(actor, quote.id, heute);
+    const bestaetigt = () => rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    const [zuerst, danach] = weg === "Angebot" ? ([angebot, bestaetigt] as const) : ([bestaetigt, angebot] as const);
+    const original = await zuerst();
+    await rechnungen.finalizeInvoice(actor, original.id, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, original.id, heute);
+    expect(await festschreiben(danach())).toMatchObject({ status: "final", net: 262_600 });
+    const ersatz = rechnungen.copyInvoice(actor, original.id, heute, { replacement: true });
+    await expect(festschreiben(ersatz)).rejects.toThrow(/Angebot|Auftragsbestätigung/);
+  });
+
+  it("Doppelabrechnung: nach vollständiger Rechnung zur Bestätigung kein manueller Abschlag am Angebot", async () => {
+    const { quote, confirmation } = await angenommen();
+    expect(await festschreiben(rechnungen.confirmationToInvoice(actor, confirmation.id, heute))).toMatchObject({ status: "final", net: 262_600 });
+    const abschlag = rechnungen.draftSchema.parse({
+      contactId,
+      quoteId: quote.id,
+      variant: "abschlag",
+      advanceType: "anzahlung",
+      issueDate: heute,
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Abschlag", quantity: 1000, unit: "Stk.", unitPrice: 12_500, taxRate: 1900 }],
+    });
+    await expect(festschreiben(rechnungen.createDraft(actor, abschlag))).rejects.toThrow(/Angebot|Auftragsbestätigung/);
+  });
+
   it("am Angebot: erst die Bestätigung abgerechnet sperrt Rechnung aus Angebot, und umgekehrt", async () => {
-    async function angenommen() {
-      const draft = await rechnungen.createQuoteDraft(actor, {
-        contactId,
-        issueDate: "2026-10-01",
-        validUntil: "2026-10-31",
-        serviceFrom: null,
-        serviceTo: null,
-        note: "",
-        lines,
-      } as never);
-      const quote = await rechnungen.finalizeQuote(actor, draft.id);
-      await rechnungen.setQuoteDecision(actor, quote.id, "angenommen");
-      await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
-      const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, "2026-10-02", { id: crypto.randomUUID() });
-      return { quote, confirmation };
-    }
     const a = await angenommen();
     await rechnungen.confirmationToInvoice(actor, a.confirmation.id, heute, { quantities: [{ position: 1, quantity: 1_000 }] });
     await expect(rechnungen.quoteToInvoice(actor, a.quote.id, heute)).rejects.toThrow(

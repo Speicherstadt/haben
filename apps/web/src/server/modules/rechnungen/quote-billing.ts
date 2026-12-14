@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -14,7 +14,8 @@ export async function checkQuote(tx: Tx, quoteId: string | null | undefined) {
 
 /**
  * Angebote, deren Abrechnungsstand eine Rechnung berühren kann: ihr Bezug (quote_id) und Angebote, die über
- * quotes.invoice_id auf sie zeigen (auch ältere Rechnungen ohne quote_id), dazu `extra` (neuer Bezug beim Speichern)
+ * quotes.invoice_id auf sie zeigen (auch ältere Rechnungen ohne quote_id), das Angebot ihrer Auftragsbestätigung (#2828),
+ * dazu `extra` (neuer Bezug beim Speichern)
  */
 export async function quotesTouching(tx: Tx, invoiceIds: (string | null | undefined)[], extra: (string | null | undefined)[] = []): Promise<string[]> {
   const ids = invoiceIds.filter((i): i is string => Boolean(i));
@@ -24,6 +25,13 @@ export async function quotesTouching(tx: Tx, invoiceIds: (string | null | undefi
       : [
           ...(await tx.select({ id: schema.invoices.quoteId }).from(schema.invoices).where(inArray(schema.invoices.id, ids))).map((r) => r.id),
           ...(await tx.select({ id: schema.quotes.id }).from(schema.quotes).where(inArray(schema.quotes.invoiceId, ids))).map((r) => r.id),
+          ...(
+            await tx
+              .select({ id: schema.orderConfirmations.quoteId })
+              .from(schema.invoices)
+              .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, schema.invoices.orderConfirmationId))
+              .where(inArray(schema.invoices.id, ids))
+          ).map((r) => r.id),
         ];
   return [...new Set([...linked, ...extra].filter((q): q is string => Boolean(q)))].sort();
 }
@@ -101,4 +109,39 @@ export async function confirmationInvoiceOfQuote(quoteId: string, q: Db | Tx = d
   return row
     ? `Zur Auftragsbestätigung ${row.confirmation} gibt es schon ${row.number ? `Rechnung ${row.number}` : "einen Rechnungsentwurf"}; weitere Rechnungen bitte an der Auftragsbestätigung erstellen.`
     : null;
+}
+
+/**
+ * Beim Festschreiben (#2828): Ein Angebot rechnet entweder am Angebot oder über seine Auftragsbestätigung ab. Die Prüfungen beim
+ * Anlegen sehen weder Ersatzrechnungen noch Abschläge von Hand noch ältere Entwürfe; hier zählt, was auf dem anderen Weg schon
+ * festgeschrieben und nicht storniert ist. Die Angebote sind gesperrt (quotesTouching nennt auch das der Bestätigung).
+ */
+export async function otherBillingPathIssue(
+  invoice: { id: string; kind: string; quoteId: string | null; orderConfirmationId: string | null },
+  q: Db | Tx,
+): Promise<string | null> {
+  if (invoice.kind !== "rechnung") return null;
+  const inv = schema.invoices;
+  const oc = schema.orderConfirmations;
+  const fest = and(ne(inv.id, invoice.id), eq(inv.kind, "rechnung"), eq(inv.status, "final"), sql`${inv.id} not in (${cancelledIds})`);
+  if (invoice.orderConfirmationId) {
+    // Auch ältere Rechnungen ohne quote_id, die nur über quotes.invoice_id am Angebot hängen
+    const [row] = await q
+      .select({ number: inv.number })
+      .from(inv)
+      .innerJoin(oc, or(eq(oc.quoteId, inv.quoteId), sql`${inv.id} = (select invoice_id from quotes where id = ${oc.quoteId})`))
+      .where(and(eq(oc.id, invoice.orderConfirmationId), fest))
+      .limit(1);
+    if (row) return `Das Angebot zur Auftragsbestätigung ist schon am Angebot abgerechnet (Rechnung ${row.number})`;
+  }
+  if (invoice.quoteId) {
+    const [row] = await q
+      .select({ number: inv.number, confirmation: oc.number })
+      .from(inv)
+      .innerJoin(oc, eq(oc.id, inv.orderConfirmationId))
+      .where(and(eq(oc.quoteId, invoice.quoteId), fest))
+      .limit(1);
+    if (row) return `Das Angebot ist schon über die Auftragsbestätigung ${row.confirmation} abgerechnet (Rechnung ${row.number})`;
+  }
+  return null;
 }
