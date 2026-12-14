@@ -109,5 +109,13 @@ describe.skipIf(!testDatabaseUrl)("Status in der Liste, wenn nur die Entnahme be
     const nachher = await assets.listAssets(2026);
     expect(nachher).toMatchObject([{ name: "Notebook", year: null, pending: false, bookedYears: [2025, 2026] }]);
     expect(sichtbareAnlagen(nachher, 2026).map((a) => a.name)).toEqual(["Notebook"]);
+
+    // Nur im gebuchten Jahr: nach dem Abgang und vor der Übernahme steht sie nicht mehr da
+    const im2027 = await assets.listAssets(2027);
+    expect(im2027).toMatchObject([{ name: "Notebook", year: null, closing: 0, pending: false, privateUseYear: null, bookedYears: [2025, 2026] }]);
+    expect(sichtbareAnlagen(im2027, 2027)).toEqual([]);
+    const im2024 = await assets.listAssets(2024);
+    expect(im2024).toMatchObject([{ name: "Notebook", year: null, closing: null, pending: false, bookedYears: [2025, 2026] }]);
+    expect(sichtbareAnlagen(im2024, 2024)).toEqual([]);
   }, 60_000);
 });
