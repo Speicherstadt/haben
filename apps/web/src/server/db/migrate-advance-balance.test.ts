@@ -8,6 +8,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
+import { siegelFormate } from "./test-siegel-formate.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
@@ -113,10 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       // vor seinem Audit-Trigger anlegt, mit Hinweis (Migration 0339, #861), dazu der Stichtag der Hashes von PDF und XML
       // (Migration 0356, #2038), dann die Formate der Siegel und der Hinweis auf die Umstellung der vorhandenen Siegel
       // (Migration 0480, #2780)
-      const [{ formate, spaeter }] =
-        (await sql`select count(*) filter (where format <= 1)::int as formate, count(*) filter (where format > 1)::int as spaeter from seal_formats`) as unknown as [
-          { formate: number; spaeter: number },
-        ];
+      const { formate, spaeter } = await siegelFormate(sql);
       expect(await sql`select table_name, action from audit_log where seq > ${auditHead!.seq} order by seq`).toEqual([
         { table_name: "journal_umstellung", action: "INSERT" },
         { table_name: "letterhead_profiles", action: "INSERT" },
@@ -125,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         { table_name: "audit_hash_since", action: "INSERT" },
         ...Array.from({ length: formate }, () => ({ table_name: "seal_formats", action: "INSERT" })),
         { table_name: "seal_documents", action: "INSERT" },
-        // Spätere Formate legt je eine eigene Migration an (0483: invoices Format 2, #2828)
+        // Spätere Formate und Arten legt je eine eigene Migration an (siegelFormate)
         ...Array.from({ length: spaeter }, () => ({ table_name: "seal_formats", action: "INSERT" })),
       ]);
       expect(await sql`select status,advance_type,advance_accounting,replaces_invoice_id from invoices where id=${invoiceId}`).toEqual([
