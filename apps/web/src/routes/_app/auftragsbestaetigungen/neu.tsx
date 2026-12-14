@@ -105,7 +105,8 @@ function directInput(fields: DirectFields, issueDate: string) {
     priceMode: fields.priceMode,
     intro: fields.intro,
     note: fields.note,
-    lines: fields.parsed.map(({ valid: _valid, kind: _kind, discountError: _error, ...line }) => line),
+    // confirmationPosition gibt es nur an Rechnungszeilen (#2828); das Schema der Bestätigung ist streng
+    lines: fields.parsed.map(({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, ...line }) => line),
   };
 }
 
