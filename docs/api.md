@@ -21,7 +21,7 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno als E-Rechnung; übernommen und gebucht wird in Haben |
 | Wiederkehrende Rechnungen | [Vorlagen lesen, anlegen, ändern und löschen](#wiederkehrende-rechnungen); an jeder Rechnung steht, aus welcher Vorlage sie entstand |
 | Angebote | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote), der Antwort des Kunden und der Rechnung daraus; [Entwürfe](#angebotsentwürfe) anlegen, ändern und löschen, solange sie Entwurf sind; aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](#rechnung-aus-einem-angebot) anlegen |
-| Auftragsbestätigungen | [festschreiben, suchen, lesen und PDF herunterladen](#auftragsbestätigungen) |
+| Auftragsbestätigungen | [festschreiben, suchen, lesen und PDF herunterladen](#auftragsbestätigungen); [Rechnungsentwürfe](#rechnung-zur-auftragsbestätigung) dazu anlegen |
 | Lieferscheine | [Entwürfe zu einer Auftragsbestätigung anlegen, ändern und löschen, alle lesen und PDF herunterladen](#lieferscheine); festgeschrieben wird in Haben |
 | Belege | hochladen (landen als „Zu prüfen“), auflisten und lesen, ob sie schon geprüft und gebucht sind; nicht ändern oder löschen |
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
@@ -43,7 +43,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}` |
 | `kontakte:schreiben` | dazu `POST /kontakte`, `PATCH /kontakte/{id}` |
 | `rechnungen:lesen` | `GET /rechnungen`, `GET /rechnungen/{id}`, `GET /rechnungen/{id}/pdf`, `GET /rechnungen/{id}/anhaenge`, `GET /rechnungen/wiederkehrend`, `GET /rechnungen/wiederkehrend/{id}` |
-| `rechnungen:entwuerfe` | dazu `POST /rechnungen`, `PATCH /rechnungen/{id}`, `DELETE /rechnungen/{id}`, `POST /rechnungen/{id}/anhaenge`, `DELETE /rechnungen/{id}/anhaenge/{anhangId}`, `POST /angebote/{id}/rechnung` |
+| `rechnungen:entwuerfe` | dazu `POST /rechnungen`, `PATCH /rechnungen/{id}`, `DELETE /rechnungen/{id}`, `POST /rechnungen/{id}/anhaenge`, `DELETE /rechnungen/{id}/anhaenge/{anhangId}`, `POST /angebote/{id}/rechnung`, `POST /auftragsbestaetigungen/{id}/rechnung` |
 | `rechnungen:festschreiben` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/festschreiben` (nur Entwürfe der gewählten Quelle) |
 | `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern/{id}` |
 | `rechnungen:vorlagen-anlegen` | `POST /rechnungen/wiederkehrend` |
@@ -361,7 +361,7 @@ Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst
 - `deliveryAddress`: die [Lieferanschrift](rechnungen.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die des Angebots.
 - `externalSource` und `externalId`: wie bei `POST /rechnungen`. Gibt es die Referenz schon, kommt diese Rechnung mit `200` unverändert zurück.
 
-Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Passen Auswahl, Zusatzzeilen oder `lineDetails` nicht, kommt `422` mit dem Feld in `issues`.
+Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, gibt es zu einer seiner Auftragsbestätigungen schon eine Rechnung oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Passen Auswahl, Zusatzzeilen oder `lineDetails` nicht, kommt `422` mit dem Feld in `issues`.
 
 Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jeder Entwurf aus der API: in Haben, ein bereits bezahlter mit externer Referenz auch über [Festschreiben und versenden](#festschreiben-und-versenden).
 
@@ -375,13 +375,23 @@ Ein unbekanntes Feld, etwa `deliveryAddress`, lehnt Haben mit `400` ab. Mit `422
 
 Beim ersten Aufruf kommt `201 Created`, bei späteren und parallelen Aufrufen für dieselbe Referenz `200 OK` mit der vorhandenen, unveränderten Bestätigung. Beide Antworten liefern `Location`, die Bestätigungsnummer, `pdfUrl` und `url`, die Seite der Bestätigung in Haben.
 
-Mit `GET /auftragsbestaetigungen?externalSource=testshop&externalId=TEST-001` findest du die Bestätigung zur Bestellung. `net` und `gross` stehen in der Währung der Bestätigung, `currency` nennt sie (Vorgabe `EUR`).
+Mit `GET /auftragsbestaetigungen?externalSource=testshop&externalId=TEST-001` findest du die Bestätigung zur Bestellung. `net` und `gross` stehen in der Währung der Bestätigung, `currency` nennt sie (Vorgabe `EUR`). `GET /auftragsbestaetigungen/{id}` liest ihre Angaben mit Einleitung (`intro`), Schlusstext (`note`), Bestellnummer des Kunden (`buyerOrderReference`) und Leistungszeitraum, dazu:
 
-`GET /auftragsbestaetigungen/{id}` liest ihre Angaben mit Einleitung (`intro`), Schlusstext (`note`), Bestellnummer des Kunden (`buyerOrderReference`) und Leistungszeitraum.
-
-Je Position stehen unter `lines` Artikelnummer (`itemNumber`), Netto (`net`), die bestätigte (`confirmed`), gelieferte (`delivered`), in Lieferschein-Entwürfen stehende (`inDrafts`) und offene Menge (`open`); unter `references` stehen das Angebot, alle nicht stornierten Rechnungen dazu (`invoices`, auch Abschläge und Entwürfe) und die Lieferscheine.
+- je Position unter `lines` Artikelnummer (`itemNumber`), Netto (`net`) und die Mengen: bestätigt (`confirmed`), geliefert (`delivered`), in Lieferschein-Entwürfen (`inDrafts`), offen (`open`), berechnet (`invoiced`, festgeschriebene, nicht stornierte Rechnungen zur Bestätigung) und in Rechnungsentwürfen (`invoicedInDrafts`);
+- unter `references` das Angebot, alle nicht stornierten Rechnungen zur Bestätigung und zum Angebot (`invoices`, auch Abschläge und Entwürfe) und die Lieferscheine.
 
 Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind; ein Korrekturentwurf zählt nicht zusätzlich als Entwurf. Rufe das gespeicherte PDF unter `pdfUrl` mit demselben oder einem Token mit Leserecht ab. Der Download hat den Medientyp `application/pdf`.
+
+### Rechnung zur Auftragsbestätigung
+
+`POST /auftragsbestaetigungen/{id}/rechnung` legt einen Rechnungsentwurf zur Bestätigung an, wie **Rechnung erstellen** an der Bestätigung in Haben; was er übernimmt, steht unter [Rechnungen zur Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung). Je Bestätigung sind mehrere Rechnungen möglich, etwa je Teillieferung. Die Antwort `201` ist die Rechnung wie bei `GET /rechnungen/{id}`. Der Body ist ein JSON-Objekt, `{}` genügt; alle Felder sind freiwillig:
+
+- `quantities`: je Position `position` (wie `lines[].position` aus `GET /auftragsbestaetigungen/{id}`) und `quantity` in Tausendsteln, `0` = nicht berechnen. Nicht genannte Positionen stehen nicht auf der Rechnung. Ohne `quantities` nimmt der Entwurf je Position, was weder auf einer festgeschriebenen Rechnung noch in einem Entwurf zur Bestätigung steht.
+- `lineDetails`: Text je Position dieser Rechnung, etwa Seriennummern, wie bei der [Rechnung aus einem Angebot](#rechnung-aus-einem-angebot).
+- `deliveryAddress`: die [Lieferanschrift](rechnungen.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
+- `externalSource` und `externalId`: je Rechnung eine eigene Referenz. Gibt es sie schon, kommt diese Rechnung mit `200` unverändert zurück.
+
+Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`. Eine Position, die nicht zur Bestätigung gehört (in `lineDetails`: nicht auf dieser Rechnung steht), eine doppelte Position in `quantities` und ein zu langer Text ergeben `422` mit dem Feld in `issues`. Mehr als bestätigt ist erlaubt. Den Entwurf änderst und schreibst du in Haben fest; `PATCH /rechnungen/{id}` antwortet darauf mit `409`.
 
 ## Lieferscheine
 

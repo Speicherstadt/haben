@@ -47,6 +47,8 @@ export interface LineState {
   subtotalAfter: boolean;
   /** Einzelpreis, Betrag und Rabatt auf dem Blatt leer (#2084) */
   hidePrice: boolean;
+  /** Position der Auftragsbestätigung, die die Zeile berechnet (#2828); der Editor zeigt sie nicht, führt sie aber mit */
+  confirmationPosition?: number | null;
 }
 
 /** Ein fester Positionsrabatt gilt für die ganze Zeile. Der Katalog nennt den Betrag je Einheit. */
@@ -177,6 +179,7 @@ export function toLineState(line: EditorLine): LineState {
     heading: line.heading ? line.heading : null,
     subtotalAfter: line.subtotalAfter ?? false,
     hidePrice: line.hidePrice ?? false,
+    confirmationPosition: line.confirmationPosition ?? null,
   };
 }
 
@@ -207,6 +210,7 @@ export type ParsedLine = InvoiceLineInput & {
   heading: string;
   subtotalAfter: boolean;
   hidePrice: boolean;
+  confirmationPosition?: number | null;
   valid: boolean;
   discountError: boolean;
 };
@@ -229,6 +233,7 @@ export function parseLine(line: LineState): ParsedLine {
     heading: line.heading?.trim() ?? "",
     subtotalAfter: line.subtotalAfter,
     hidePrice: line.hidePrice,
+    confirmationPosition: line.confirmationPosition ?? null,
   };
   const discountError = discount === "ungültig" || lineDiscountProblem(parsed) !== null;
   return {
