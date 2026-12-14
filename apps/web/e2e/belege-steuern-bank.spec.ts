@@ -2336,7 +2336,10 @@ test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je
   await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
 });
 
-/** Bei 320 px bleibt jeder Wert einer Liste in seiner Spalte (`.amount` bricht nicht um) */
+/**
+ * Bei 320 px bleibt jeder Wert einer Liste in seiner Spalte (`.amount` bricht nicht um) und die Liste in ihrem Abschnitt:
+ * Wird die Spalte der Werte nie schmaler als ihr breitester Betrag, ragte sonst die ganze Liste heraus
+ */
 async function ohneUeberlaufBei320(liste: Locator) {
   const vorher = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 720 });
@@ -2346,6 +2349,7 @@ async function ohneUeberlaufBei320(liste: Locator) {
       .evaluateAll((dds) => dds.filter((dd) => dd.scrollWidth > dd.clientWidth + 1).map((dd) => `${dd.textContent}: ${dd.scrollWidth} > ${dd.clientWidth}`)),
     "Werte, die bei 320 px aus ihrer Spalte ragen",
   ).toEqual([]);
+  expect(await liste.locator("dl").evaluate((dl) => dl.scrollWidth - dl.clientWidth), "Liste ragt bei 320 px aus ihrem Abschnitt").toBeLessThanOrEqual(1);
   if (vorher) await page.setViewportSize(vorher);
 }
 

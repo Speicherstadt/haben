@@ -281,6 +281,9 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   const text = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("\u00a0", " ");
   const GRUND = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).";
 
+  /** Der Grund unter der Liste, als Text */
+  const grund = (html: string) => text(html.match(/<p class="small muted"[^>]*>(.*?)<\/p>/s)?.[1] ?? "");
+
   /** Name und Wert der Liste (`dl.facts`) im Abschnitt, als Text */
   function liste(html: string): [string, string][] {
     const dl = html.match(/<dl class="facts"[^>]*>(.*?)<\/dl>/s)?.[1];
@@ -328,24 +331,28 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
     ]);
   });
 
-  it("Plug-in-Hybrid mit 0,5 % ohne Umsatzsteuer", () => {
-    expect(liste(abschnitt(hybrid))).toEqual([
+  it("Plug-in-Hybrid mit 0,5 % ohne Umsatzsteuer: die Entnahme bleibt, der Grund nennt die Listenpreismethode", () => {
+    const html = abschnitt(hybrid);
+    expect(liste(html)).toEqual([
       ["Bruttolistenpreis", "45.000,00 €"],
       ["Antrieb", CAR_DRIVES.hybrid],
       ["Satz je Monat", "0,5 %"],
       ["Entnahme je Monat", "225,00 €"],
       ["Umsatzsteuer je Monat", "keine"],
     ]);
+    expect(grund(html)).toBe(GRUND);
   });
 
-  it("nach dem Wechsel zur Kleinunternehmerregelung keine Umsatzsteuer, auch wenn sie eingetragen ist (privateUseForYear)", () => {
-    expect(liste(abschnitt(elektro, true, true))).toEqual([
+  it("nach dem Wechsel zur Kleinunternehmerregelung keine Umsatzsteuer, auch wenn sie eingetragen ist (privateUseForYear); der Grund nennt die Listenpreismethode", () => {
+    const html = abschnitt(elektro, true, true);
+    expect(liste(html)).toEqual([
       ["Bruttolistenpreis", "58.800,00 €"],
       ["Antrieb", "Elektro"],
       ["Satz je Monat", "0,25 %"],
       ["Entnahme je Monat", "147,00 €"],
       ["Umsatzsteuer je Monat", "keine, als Kleinunternehmer"],
     ]);
+    expect(grund(html)).toBe(GRUND);
   });
 
   it("ohne Umsatzsteuer auf die Privatnutzung kein Zusatz als Kleinunternehmer", () => {
@@ -366,7 +373,6 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   // Der Grund nennt nur, was zum Fall passt: ohne Umsatzsteuer keine 1-%-Regelung; dass es keine Entnahme gibt, sagt die Zeile
   const radGrund = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der 1-%-Regelung.";
   const radGrundOhne = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist.";
-  const grund = (html: string) => text(html.match(/<p class="small muted"[^>]*>(.*?)<\/p>/s)?.[1] ?? "");
 
   it("Fahrrad (#530): erst Preisempfehlung und Abschlag, dann keine Entnahme und die Umsatzsteuer je Monat als Liste, darunter der Grund, ohne Bedienelemente", () => {
     const html = abschnitt(rad);
