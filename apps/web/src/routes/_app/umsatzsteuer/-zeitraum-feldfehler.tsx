@@ -8,7 +8,7 @@ type MitFehlern = { fehler: (field: FieldKey) => string | undefined };
  * Die Eingaben der Tabelle stehen ohne `Field` (DESIGN.md, Gesperrte Knöpfe): Bei einem Fehler tragen sie selbst
  * `aria-invalid` und zeigen per `aria-describedby` auf die Meldung, die als letztes Kind der Zeile ab der zweiten Spalte
  * steht (#1270). Die Meldung steht vor dem Hinweis: Der Browser setzt die Beschreibung in der Reihenfolge der IDs zusammen
- * (AccName 1.1, 4.3.1, Schritt 2B), und der Hinweis unter der Tabelle ist lang (#3157)
+ * (AccName 1.1, 4.3, Schritt 2B), und der Hinweis unter der Tabelle ist lang (#3157)
  */
 export function kzFeld(eingabe: MitFehlern, field: FieldKey, id: string, hint?: string) {
   const fehler = eingabe.fehler(field);

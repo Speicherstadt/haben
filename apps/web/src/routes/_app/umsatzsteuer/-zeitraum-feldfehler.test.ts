@@ -5,7 +5,7 @@ import type { FieldKey } from "./-zeitraum-kennzahlen.tsx";
 const fehlerAn = (feld: FieldKey) => ({ fehler: (f: FieldKey) => (f === feld ? "Trag den Betrag der Kennzahl ein, etwa 1.234,56." : undefined) });
 
 // #3157: Der Browser setzt die Beschreibung in der Reihenfolge der IDs in `aria-describedby` zusammen (AccName 1.1,
-// 4.3.1, Schritt 2B). Die Meldung steht in der Zeile der Kennzahl, der lange Hinweis unter der Tabelle
+// 4.3, Schritt 2B). Die Meldung steht in der Zeile der Kennzahl, der lange Hinweis unter der Tabelle
 describe("kzFeld", () => {
   it("nennt bei einem Fehler zuerst die Meldung, dann den Hinweis", () => {
     expect(kzFeld(fehlerAn("kz81"), "kz81", "kz-81", "kz-hint")).toEqual({ "aria-invalid": true, "aria-describedby": "kz-81-fehler kz-hint" });
