@@ -194,7 +194,7 @@ Die ganze Vitest-Suite läuft lokal kein zweites Mal, alle Ende-zu-Ende-Tests la
 
 Was sich sicher entscheiden lässt, prüft ein Skript; was nicht, erscheint als Hinweis.
 
-- **Vor dem Push** meldet `bun scripts/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` dasselbe wie der Workflow „PR-Regeln“, nur mit git und in unter einer Sekunde; verglichen wird mit `origin/main` (`--basis` für einen anderen Stand). Den Hinweis auf Selbstprüfung und Review gibt es nur im Workflow.
+- **Vor dem Push** prüft die [Werkbank](https://github.com/Speicherstadt/werkbank#entwicklung) auf dem Stand aus `.github/workflows/pr-regeln.yml` mit `bun ../werkbank/werkzeug/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` die PR-Regeln lokal in unter einer Sekunde. Der Workflow prüft zusätzlich die Skills mit `werkzeug/skills/pruefen.ts`. Die PR-Regeln vergleichen den Branch mit `origin/main` (`--basis` für einen anderen Stand). Den Hinweis auf Selbstprüfung und Review gibt es nur im Workflow.
 - **Im Pull Request** steht, was „PR-Regeln“ meldet, als ein Kommentar, bei jedem Push aktualisiert (Workflow „PR-Regeln Kommentar“; er startet aus der Fassung auf `main`, eine Änderung an ihm wirkt also erst nach dem Merge).
 - **`checks`** ist das gemeinsame Paket [`@firsttris/checks`](https://github.com/firsttris/workflows#checks), eingestellt in `checks.json`. Nennt `bun run lint` einen Befehl mit `--clean` (`.checks/large-files.txt`, `.checks/let.txt`) oder `--aufraeumen` (`altstellen.json`), läuft er im selben Pull Request, und die geänderte Liste wird mitcommittet.
 
@@ -219,17 +219,18 @@ Was sich sicher entscheiden lässt, prüft ein Skript; was nicht, erscheint als 
     | Jede Spalte vom Typ `Cents` ist `bigint` mit `mode: "number"` ([Einheit im Typ](entwicklung.md#konventionen)) | `scripts/einheiten/pruefen.ts` in `bun run lint` | Fehler |
     | Kein natives Aufklappen: `<details>` nur in `EinklappAbschnitt`, kein Dreieck (`▶`, `▸`, `▾` …) in TSX-Dateien ([DESIGN.md](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md#aufklappen)), außer den alten Stellen in `scripts/aufklappen/altstellen.json` | `scripts/aufklappen/` in `bun run lint` | Fehler |
     | Kein `waitForTimeout` in Playwright-Tests ([Ende-zu-Ende-Tests](entwicklung.md#ende-zu-ende-tests-mit-playwright)) | `scripts/warten/keine-feste-wartezeit.grit` (Biome-Regel) in `bun run lint` | Fehler |
-    | Alte große Datei wächst um 20 Zeilen oder mehr (außer `schema.ts`) | `scripts/pr-regeln/` | Hinweis |
-    | Funktion über 80 Zeilen neu oder gewachsen, außer in Tests | `scripts/pr-regeln/`, gezählt wie die Biome-Regel | Hinweis |
-    | Seite unter `docs/` wächst über 8.000 Wörter oder darüber um 300 und mehr ([Seiten der Doku](entwicklung.md#befehle)) | `scripts/pr-regeln/` | Hinweis |
-    | Absatz oder Listenpunkt unter `docs/` (ohne ADRs) mit mehr als 100 Wörtern, neu oder geändert ([Befehle](entwicklung.md#befehle), „Kurz halten“) | `scripts/pr-regeln/` | Hinweis |
-    | Titel `Bereich: was sich ändert`, `(#Issue)` für jedes Issue aus `Umgesetzt` (fehlt eins aus `Refs`: Hinweis) | `scripts/pr-regeln/`, Workflow „PR-Regeln“ | Fehler |
-    | Issues mit `Umgesetzt #…` oder `Refs #…`, nicht `Closes` oder `Fixes` | `scripts/pr-regeln/`, Workflow „PR-Regeln“ | Fehler |
-    | Doku zum geänderten Verhalten | `scripts/pr-regeln/`: Code unter `apps/web/src`, `apps/firmenportal/src` oder `packages/*/src` ohne Änderung in `docs/` | Hinweis |
-    | Bugfix beginnt mit einem Test | `scripts/pr-regeln/`: `fix`-Commit ohne geänderten Test | Hinweis |
-    | Selbstprüfung und unabhängiges Review mitbringen ([Beiträge annehmen](#beiträge-annehmen)) | `scripts/pr-regeln/`: Pull Request außerhalb des Entwurfs von jemandem ohne Schreibrecht, nennt `tdd-review` für Code, `doku-pruefen` für Markdown (`docs/`, `mkdocs.yml`, `LICENSE`), bei beidem beide | Hinweis |
-    | Neue Abhängigkeit nur mit Begründung ([Konventionen](entwicklung.md#konventionen), „Wenige Abhängigkeiten“) | `scripts/pr-regeln/`: neues Paket in einer `package.json` (auch von `devDependencies` nach `dependencies`); ohne den Paketnamen unter `## Neue Abhängigkeiten` in der Beschreibung Fehler | Hinweis, ohne Begründung Fehler |
-    | Fachlich heikle Pfade: Merge erst nach „OK“ des Maintainers ([Wer mergt was](#wer-mergt-was)) | `scripts/pr-regeln/`: Dateien unter `HEIKEL` in `regel.ts` | Hinweis |
+    | Alte große Datei wächst um 20 Zeilen oder mehr (außer `schema.ts`) | PR-Regeln der Werkbank | Hinweis |
+    | Funktion über 80 Zeilen neu oder gewachsen, außer in Tests | PR-Regeln der Werkbank, gezählt wie die Biome-Regel | Hinweis |
+    | Seite unter `docs/` wächst über 8.000 Wörter oder darüber um 300 und mehr ([Seiten der Doku](entwicklung.md#befehle)) | PR-Regeln der Werkbank | Hinweis |
+    | Absatz oder Listenpunkt unter `docs/` (ohne ADRs) mit mehr als 100 Wörtern, neu oder geändert ([Befehle](entwicklung.md#befehle), „Kurz halten“) | PR-Regeln der Werkbank | Hinweis |
+    | Titel `Bereich: was sich ändert`, `(#Issue)` für jedes Issue aus `Umgesetzt` (fehlt eins aus `Refs`: Hinweis) | PR-Regeln der Werkbank | Fehler |
+    | Issues mit `Umgesetzt #…` oder `Refs #…`, nicht `Closes` oder `Fixes` | PR-Regeln der Werkbank | Fehler |
+    | Doku zum geänderten Verhalten | PR-Regeln der Werkbank: Code unter `apps/web/src`, `apps/firmenportal/src` oder `packages/*/src` ohne Änderung in `docs/` | Hinweis |
+    | Bugfix beginnt mit einem Test | PR-Regeln der Werkbank: `fix`-Commit ohne geänderten Test | Hinweis |
+    | Selbstprüfung und unabhängiges Review mitbringen ([Beiträge annehmen](#beiträge-annehmen)) | PR-Regeln der Werkbank: Pull Request außerhalb des Entwurfs von jemandem ohne Schreibrecht, nennt `tdd-review` für Code, `doku-pruefen` für Markdown (`docs/`, `mkdocs.yml`, `LICENSE`), bei beidem beide | Hinweis |
+    | Neue Abhängigkeit nur mit Begründung ([Konventionen](entwicklung.md#konventionen), „Wenige Abhängigkeiten“) | PR-Regeln der Werkbank: neues Paket in einer `package.json` (auch von `devDependencies` nach `dependencies`); ohne den Paketnamen unter `## Neue Abhängigkeiten` in der Beschreibung Fehler | Hinweis, ohne Begründung Fehler |
+    | Änderungen an Workflows, Containerdefinitionen oder neue Pakete | PR-Regeln der Werkbank erinnern an die unabhängige Sicherheitsprüfung | Hinweis |
+    | Fachlich heikle Pfade: Merge erst nach „OK“ des Maintainers ([Wer mergt was](#wer-mergt-was)) | PR-Regeln der Werkbank: `heikel` und `heiklePakete` in `.github/werkbank.json` | Hinweis |
     | Skills: Beschreibung höchstens 320 Zeichen, Hauptteil höchstens 1.500 Wörter (außer erzeugten), jede Datei unter `references/` in `SKILL.md` genannt und vorhanden; `CLAUDE.md` und `AGENTS.md` höchstens 10.000 Zeichen, jeder Skill in `AGENTS.md` genannt ([Befehle](entwicklung.md#befehle), „Skills“) | `scripts/skills/` in `bun run lint` | Fehler |
     | Jedes Feld der Belegvorlagen im Feldvertrag, mit Beschreibung | `layout-schema.test.ts` in `bun run test` | Fehler |
     | Kein Feld einer Version fällt weg, wird umbenannt oder wechselt den Typ | `layout-schema.test.ts` gegen `layout-schema.v<n>.json` | Fehler |
@@ -338,7 +339,7 @@ Jeder Pull Request mit Code bekommt vor dem Merge ein unabhängiges **TDD-Review
 | Änderung | Gemergt wird |
 | --- | --- |
 | Alles nach Review (und Doku-Prüfung) bei grüner CI auf dem aktuellen Stand | vom Maintainer oder, mit dessen Zustimmung, von einem Collaborator, selbst oder über einen Agenten, den sie dafür aufrufen (Skills `beitrag-pruefen`, `prs-abarbeiten`) |
-| Fachlich heikel: was gebucht, versteuert, an ELSTER oder die Sozialversicherung gemeldet, ausgewertet oder festgeschrieben wird, dazu Migrationen auf bestehenden Daten | erst nach einem „OK“ des Maintainers auf eine kurze Zusammenfassung mit Quelle und Gegenrechnung ([Beiträge annehmen](#beiträge-annehmen)); „PR-Regeln“ weist bei den Pfaden in `HEIKEL` (`scripts/pr-regeln/regel.ts`) darauf hin, Buchungslogik anderswo und eine neue Version von `@speicherstadt/gobd-kern` erkennt die Prüfung selbst |
+| Fachlich heikel: was gebucht, versteuert, an ELSTER oder die Sozialversicherung gemeldet, ausgewertet oder festgeschrieben wird, dazu Migrationen auf bestehenden Daten | erst nach einem „OK“ des Maintainers auf eine kurze Zusammenfassung mit Quelle und Gegenrechnung ([Beiträge annehmen](#beiträge-annehmen)); „PR-Regeln“ weist auf Pfade und Paketversionen aus `.github/werkbank.json` hin, Buchungslogik anderswo prüft der Reviewer |
 | Ohne Issue, grundsätzliche Entscheidung, Ablehnen | entscheidet der Maintainer zuerst |
 | Release | nur nach ausdrücklichem „OK“ des Maintainers ([Veröffentlichen](entwicklung.md#veröffentlichen)) |
 | Ein Check ist auf dem Pull Request rot und auf `main` genauso: derselbe Job mit demselben Fehler | trotzdem, wie oben, wenn der Pull Request die fehlschlagende Stelle nicht berührt und nicht fachlich heikel ist; der Merge-Kommentar verlinkt den roten Lauf auf `main` |
