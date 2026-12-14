@@ -214,21 +214,32 @@ function documentNote(voucher: LegacyVoucher, meldung: VorsteuerMeldung): string
   const steuer = gutschrift ? "die Minderung der Vorsteuer" : "die Vorsteuer";
   if (meldung === "angemeldet") return `${uebernommen}; ${steuer} ist dort schon angemeldet.`;
   if (meldung === "keine") return `${uebernommen}.`;
+  if (meldung === "berichtigen") {
+    return `${uebernommen}; ${steuer} ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.`;
+  }
   return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung davor für den Monat der Zahlung.`;
 }
 
-type VorsteuerMeldung = "angemeldet" | "nachtragen" | "keine";
+type VorsteuerMeldung = "angemeldet" | "nachtragen" | "berichtigen" | "keine";
+
+type Vorsteuer = ReturnType<typeof wirksameVorsteuer>;
+
+/** Ein abziehbarer Satz mit ausgewiesener Steuer; bei 0 % gibt es nichts nachzutragen oder zu berichtigen */
+const ausgewiesen = (vorsteuer: Vorsteuer) => vorsteuer.wirksameBetraege.some((a) => a.vorsteuerAnteil > 0 && a.tax !== 0);
 
 /**
- * Was das Altprogramm von der abziehbaren Vorsteuer gemeldet hat. War die Firma am Belegdatum Kleinunternehmer, die Leistung
- * aber schon nach dem Wechsel zur Regelbesteuerung (#3124), nichts: abziehbar ist sie im Monat der Leistung, bei Zahlung davor
- * im Monat der Zahlung (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1, 15.3 Abs. 1 Satz 2 UStAE). Ohne ausgewiesene Steuer (0 %) gibt es
- * nichts nachzutragen.
+ * Was das Altprogramm von der Vorsteuer gemeldet hat, verglichen mit dem, was Haben abzieht: Das Altprogramm nahm den
+ * Kleinunternehmer-Stand am Belegdatum, Haben den am Tag der Leistung (#3124). Liegt dazwischen der Wechsel zur
+ * Regelbesteuerung, fehlt die Vorsteuer dort; abziehbar ist sie im Monat der Leistung, bei Zahlung davor im Monat der Zahlung
+ * (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1, 15.3 Abs. 1 Satz 2 UStAE). Liegt dazwischen der Wechsel zum Kleinunternehmer, ist sie dort
+ * angemeldet, aber nicht abziehbar (`vorsteuerDerUebernahme`).
  */
-function vorsteuerMeldung(vorsteuer: ReturnType<typeof wirksameVorsteuer>, kleinunternehmerAmBelegdatum: boolean): VorsteuerMeldung {
-  if (!vorsteuer.vorsteuerAbzug) return "keine";
-  if (!kleinunternehmerAmBelegdatum) return "angemeldet";
-  return vorsteuer.wirksameBetraege.some((a) => a.vorsteuerAnteil > 0 && a.tax !== 0) ? "nachtragen" : "keine";
+function vorsteuerMeldung(amBelegdatum: Vorsteuer, amLeistungstag: Vorsteuer): VorsteuerMeldung {
+  if (amLeistungstag.vorsteuerAbzug) {
+    if (amBelegdatum.vorsteuerAbzug) return "angemeldet";
+    return ausgewiesen(amLeistungstag) ? "nachtragen" : "keine";
+  }
+  return ausgewiesen(amBelegdatum) ? "berichtigen" : "keine";
 }
 
 /**
@@ -247,14 +258,15 @@ async function vorsteuerDerUebernahme(
 ) {
   const { serviceFrom, serviceTo } = belegterLeistungszeitraum(voucher);
   const stand = await kleinunternehmerStand(tx);
-  const kleinunternehmer = kleinunternehmerBeimBezug(stand, { belegdatum: voucher.date, leistungVon: serviceFrom, leistungBis: serviceTo });
-  const vorsteuer = wirksameVorsteuer(
-    { ...company, kleinunternehmer },
-    { vorsteuerAnteil: null },
-    amounts,
-    amounts.map((a) => ({ category, taxRate: a.taxRate })),
-  );
-  return { ...vorsteuer, meldung: vorsteuerMeldung(vorsteuer, kleinunternehmerAm(stand, voucher.date)) };
+  const vorsteuerBei = (kleinunternehmer: boolean) =>
+    wirksameVorsteuer(
+      { ...company, kleinunternehmer },
+      { vorsteuerAnteil: null },
+      amounts,
+      amounts.map((a) => ({ category, taxRate: a.taxRate })),
+    );
+  const vorsteuer = vorsteuerBei(kleinunternehmerBeimBezug(stand, { belegdatum: voucher.date, leistungVon: serviceFrom, leistungBis: serviceTo }));
+  return { ...vorsteuer, meldung: vorsteuerMeldung(vorsteuerBei(kleinunternehmerAm(stand, voucher.date)), vorsteuer) };
 }
 
 async function takeOverDocument(

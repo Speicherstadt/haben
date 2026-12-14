@@ -90,17 +90,12 @@ export function kleinunternehmerBeiLeistung(stand: KleinunternehmerStand, leistu
 /**
  * Kleinunternehmer beim Bezug einer Eingangsleistung (#3124): Den Vorsteuerabzug entscheidet der Stand an dem Tag, an dem die
  * Leistung ausgeführt wurde, nicht der Eingang der Rechnung (Abschn. 15.1 Abs. 5 Satz 2 und 6, Abs. 6 Satz 1 UStAE), also
- * `leistungsdatum`, ohne Angabe das Belegdatum. Reicht ein Leistungszeitraum über einen Wechsel, hängt der Tag davon ab, ob
- * Teilleistungen vereinbart waren (Abschn. 13.1 Abs. 3 Satz 2, 15.2 Abs. 2 Satz 11 UStAE); das weiß Haben nicht, dann gilt
- * der Stand am Belegdatum.
+ * `leistungsdatum`, ohne Angabe das Belegdatum. Eine Leistung über einen Zeitraum ist mit seinem Ende ausgeführt, auch wenn er
+ * über einen Wechsel reicht (Abschn. 13.1 Abs. 3 Satz 2 UStAE), wie bei Rechnungen (#2014); vereinbarte Teilleistungen
+ * (Abschn. 15.2 Abs. 2 Satz 11 UStAE) kennt Haben nicht.
  */
 export function kleinunternehmerBeimBezug(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
-  const abschnitte = kleinunternehmerVerlauf(stand);
-  const tag = leistungsdatum(leistung);
-  const beginn = leistung.leistungVon ?? tag;
-  // Datumsangaben JJJJ-MM-TT: der Vergleich der Schreibweise ordnet sie
-  const ueberWechsel = abschnitte.some((a) => a.von !== null && a.von > beginn && a.von <= tag);
-  return standIn(abschnitte, ueberWechsel ? leistung.belegdatum : tag).value;
+  return kleinunternehmerAm(stand, leistungsdatum(leistung));
 }
 
 /**

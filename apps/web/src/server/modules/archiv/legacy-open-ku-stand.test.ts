@@ -64,6 +64,18 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-01-01'`;
   }
 
+  /** Regelbesteuert, am `tag` auf Kleinunternehmer umgestellt: Den Tag nimmt Haben aus dem Protokoll, im Test zurückdatiert */
+  async function kleinunternehmerAb(kontenrahmen: string, versteuerung: string, tag: string) {
+    await firma(kontenrahmen, versteuerung, false);
+    await sql`update company set kleinunternehmer = true`;
+    await sql.begin(async (tx) => {
+      await tx`alter table audit_log disable trigger audit_log_append_only`;
+      await tx`update audit_log set at = (${tag}::date + time '12:00') at time zone 'Europe/Berlin'
+        where seq = (select max(seq) from audit_log where table_name = 'company')`;
+      await tx`alter table audit_log enable trigger audit_log_append_only`;
+    });
+  }
+
   async function beleg(values: {
     source?: "lexoffice" | "wiso";
     number: string;
@@ -150,6 +162,21 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
       expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
     });
 
+    // Eine sonstige Leistung über einen Zeitraum ist mit seinem Ende ausgeführt (UStAE 13.1 Abs. 3 Satz 2)
+    it("Leistungszeitraum über den Wechsel zur Regelbesteuerung, Beleg davor: zählt das Ende, voller Abzug", async () => {
+      await regelbesteuerungAb2026(kontenrahmen, versteuerung);
+      const id = await beleg({ number: "Z-1", date: "2025-12-01", serviceFrom: "2025-12-01", serviceTo: "2026-01-31" });
+      await bezahlt(id, "20.01.26");
+      expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
+    });
+
+    it("Leistungszeitraum über den Wechsel zum Kleinunternehmer, Beleg davor: zählt das Ende, kein Abzug", async () => {
+      await kleinunternehmerAb(kontenrahmen, versteuerung, "2026-02-01");
+      const id = await beleg({ number: "Z-2", date: "2026-01-15", serviceFrom: "2026-01-01", serviceTo: "2026-02-28" });
+      await bezahlt(id, "20.02.26");
+      expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+    });
+
     it("Wechsel zum Kleinunternehmer, Beleg aus der Regelbesteuerung davor: voller Abzug", async () => {
       await firma(kontenrahmen, versteuerung, false);
       await sql`update company set kleinunternehmer = true`;
@@ -157,17 +184,6 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
       await bezahlt(id, "30.09.26");
       expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
     });
-  });
-
-  // Ein Belegdatum nach dem Ende des Zeitraums unterscheidet es vom Beginn
-  it.each([
-    ["2025-12-01", "20.01.26", OHNE_ABZUG],
-    ["2026-02-01", "10.02.26", VOLLER_ABZUG],
-  ] as const)("Leistungszeitraum über den Wechsel, Beleg vom %s: zählt der Stand am Belegdatum", async (date, zahlung, erwartet) => {
-    await regelbesteuerungAb2026("SKR03", "ist");
-    const id = await beleg({ number: "Z-1", date, serviceFrom: "2025-12-01", serviceTo: "2026-01-31" });
-    await bezahlt(id, zahlung);
-    expect(await ergebnis(id)).toEqual(erwartet);
   });
 
   // Das alte Programm hat die Vorsteuer nach dem Belegdatum behandelt, als Kleinunternehmer also nicht angemeldet
@@ -179,6 +195,18 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     const [doc] = await sql`select note from documents where id = ${id}`;
     expect(doc!.note).toBe(
       "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung davor für den Monat der Zahlung.",
+    );
+  });
+
+  // Umgekehrt hat das alte Programm als Regelbesteuerter die Vorsteuer angemeldet, die dem Kleinunternehmer nicht zusteht
+  it("Rechnung vor dem Wechsel zum Kleinunternehmer, Leistung danach: kein Abzug, die Notiz nennt die zu berichtigende Anmeldung", async () => {
+    await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
+    const id = await beleg({ number: "K-1", date: "2026-01-15", serviceFrom: "2026-02-10" });
+    await bezahlt(id, "20.02.26");
+    expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+    const [doc] = await sql`select note from documents where id = ${id}`;
+    expect(doc!.note).toBe(
+      "Aus Lexoffice übernommen; die Vorsteuer ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.",
     );
   });
 
