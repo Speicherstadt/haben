@@ -525,13 +525,12 @@ test.describe("Handy", () => {
         const box = label.querySelector("input")!.getBoundingClientRect();
         const hinweis = block.querySelector<HTMLElement>(".field-hint")!;
         return {
-          mitte: box.top + box.height / 2,
-          zeile: { oben: zeile.top, unten: zeile.bottom },
+          versatz: box.top - zeile.top,
           einzug: hinweis.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(hinweis).paddingLeft) - zeile.left,
         };
       });
-      expect(lage.mitte, "Mitte des Kästchens in der ersten Textzeile").toBeGreaterThanOrEqual(lage.zeile.oben);
-      expect(lage.mitte, "Mitte des Kästchens in der ersten Textzeile").toBeLessThanOrEqual(lage.zeile.unten);
+      // Oberkante des Kästchens auf der Höhe der ersten Textzeile; mittig neben zwei Zeilen läge es rund 9px tiefer
+      expect(Math.abs(lage.versatz), "Kästchen oben bündig mit dem Text").toBeLessThanOrEqual(4);
       expect(Math.abs(lage.einzug), "Hinweis fluchtet mit dem Text").toBeLessThanOrEqual(1);
       expect(await axe(page), "/anlagen/neu, Privatnutzung angehakt").toEqual([]);
     });
