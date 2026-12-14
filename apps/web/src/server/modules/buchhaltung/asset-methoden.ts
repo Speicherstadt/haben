@@ -67,13 +67,16 @@ export function elektroIssues(asset: { method: AssetMethod; privateUse: CarPriva
  * Nur beim reinen Elektroauto bestimmen Anschaffung und Listenpreis den Satz. Bei Plug-in-Hybriden fehlen CO₂-Ausstoß
  * und Reichweite (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 bis 5 EStG, Preisgrenzen nach § 52 Abs. 12 Satz 4 bis 6 EStG).
  */
-export function privateUseRateIssues(asset: Pick<Asset, "privateUse" | "acquisitionDate" | "openingDate" | "disposalDate">): string[] {
-  const { privateUse, acquisitionDate, openingDate, disposalDate } = asset;
+export function privateUseRateIssues(
+  asset: Pick<Asset, "privateUse" | "acquisitionDate" | "openingDate" | "disposalDate">,
+  acquisitionDate = asset.acquisitionDate,
+): string[] {
+  const { privateUse, openingDate, disposalDate } = asset;
   if (privateUse?.drive !== "elektro" || acquisitionDate >= "2031-01-01") return [];
   const suggestion = suggestedPrivateUseRate(privateUse.drive, privateUse.listPrice, acquisitionDate);
   // Das Viertel gilt erst ab 2020 (§ 52 Abs. 12 Satz 4 EStG, BMF vom 05.11.2021, Rdnr. 12, Beispiel 5).
   // Umfasst die Anlage beide Zeiträume, ist nur 1 % eindeutig falsch.
-  const includes2019 = suggestion === 25 && (openingDate ?? acquisitionDate) < "2020-01-01";
+  const includes2019 = suggestion === 25 && acquisitionDate < "2020-01-01" && (openingDate ?? asset.acquisitionDate) < "2020-01-01";
   if (includes2019 && (!disposalDate || disposalDate >= "2020-01-01")) {
     return privateUse.rate === 100 ? ["Für dieses Elektroauto gelten 2019 monatlich 0,5 % und ab 2020 monatlich 0,25 %"] : [];
   }

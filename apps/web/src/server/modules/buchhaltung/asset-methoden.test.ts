@@ -20,6 +20,16 @@ describe("Satz der Kfz-Privatnutzung (§ 6 Abs. 1 Nr. 4 Satz 2 EStG)", () => {
   });
 
   it.each([
+    ["2019-12-30", "2020-01-02"],
+    ["2020-01-02", "2019-12-30"],
+  ])("kein Halbansatz für 2019, wenn erst 2020 geliefert oder erfasst wurde (Lieferung %s, Buchung %s)", (delivery, acquisitionDate) => {
+    const privateUse = { listPrice: 6_000_000, drive: "elektro" as const, rate: 50 as const, vat: true };
+    expect(privateUseRateIssues({ acquisitionDate, openingDate: null, disposalDate: null, privateUse }, delivery)).toEqual([
+      "Für dieses Elektroauto gilt ein Satz von 0,25 % je Monat",
+    ]);
+  });
+
+  it.each([
     ["elektro", "2018-12-31", 100],
     ["elektro", "2023-12-31", 50],
     ["elektro", "2024-01-01", 25],

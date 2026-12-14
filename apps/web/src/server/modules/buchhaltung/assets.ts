@@ -14,6 +14,7 @@ import {
   iabAbgangZuFrueh,
   nutztHandelsplan,
   isKapitalgesellschaft,
+  leistungsdatum,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
@@ -252,7 +253,10 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
         if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];
       }
       Object.assign(next, methodValues(next.method, next));
-      if (input.privateUse !== undefined) next.privateUse = privateUseValue(next.kind, input.privateUse, company);
+      if (input.privateUse !== undefined || next.kind !== asset.kind) {
+        const value = input.privateUse === undefined ? asset.privateUse : input.privateUse;
+        next.privateUse = privateUseValue(next.kind, value, company);
+      }
     } else {
       if (input.privateUse !== undefined && !samePrivateUse(input.privateUse, asset.privateUse)) {
         throw new AssetUserError("Für die Anlage ist schon gebucht; die Privatnutzung lässt sich nicht mehr ändern.");
@@ -279,7 +283,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
-    validateUpdatedAsset(next, company.rechtsform, booked, iab);
+    await validateUpdatedAsset(tx, next, company.rechtsform, booked, iab);
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
       .update(schema.assets)
@@ -290,7 +294,17 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
   });
 }
 
-function validateUpdatedAsset(next: Asset, rechtsform: Company["rechtsform"], booked: boolean, iab: number | undefined) {
+/** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
+async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
+  if (!asset.documentId || asset.privateUse?.drive !== "elektro") return asset.acquisitionDate;
+  const [doc] = await tx
+    .select({ leistungVon: schema.documents.serviceFrom, leistungBis: schema.documents.serviceTo })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, asset.documentId));
+  return leistungsdatum({ belegdatum: asset.acquisitionDate, ...doc });
+}
+
+async function validateUpdatedAsset(tx: Tx, next: Asset, rechtsform: Company["rechtsform"], booked: boolean, iab: number | undefined) {
   const handelsplan = nutztHandelsplan(rechtsform);
   if (next.specialDepreciation.length > 0) {
     try {
@@ -306,7 +320,7 @@ function validateUpdatedAsset(next: Asset, rechtsform: Company["rechtsform"], bo
   const bookInput = { ...scheduleInput(next, handelsplan ? 0 : iab), specialDepreciation: handelsplan ? undefined : next.specialDepreciation };
   // Gesperrte Altdaten dürfen eine Änderung der Bezeichnung oder des Abgangs nicht verhindern.
   const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-  const rateIssues = booked ? [] : privateUseRateIssues(next);
+  const rateIssues = booked ? [] : privateUseRateIssues(next, await privateUseAcquisitionDate(tx, next));
   const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...rateIssues];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
 }
