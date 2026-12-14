@@ -1,5 +1,5 @@
 import type { InvoicePaymentMethod } from "@haben/core";
-import { Link } from "@tanstack/react-router";
+import { NewTabLink } from "./NewTabLink.tsx";
 import type { CSSProperties, ReactNode } from "react";
 import { formatDate } from "../lib/format.ts";
 import type { MandateOption } from "../server/modules/stammdaten/index.ts";
@@ -179,11 +179,7 @@ export function PaymentMethodFields({
               {mandates.length === 0 ? (
                 <>
                   Für diesen Kunden gibt es kein gültiges Mandat. Du legst es beim Kontakt unter{" "}
-                  <Link to="/kontakte/$id" params={{ id: contactId }} hash="mandate-heading" target="_blank" rel="noopener">
-                    SEPA-Lastschriftmandate
-                    <span className="visually-hidden"> (öffnet in neuem Tab)</span>
-                  </Link>{" "}
-                  an.
+                  <NewTabLink href={`/kontakte/${contactId}#mandate-heading`}>SEPA-Lastschriftmandate</NewTabLink> an.
                 </>
               ) : (
                 "Die Rechnung kündigt den Einzug am Fälligkeitstag an. Ohne andere Absprache muss sie 14 Kalendertage vorher beim Kunden sein (SEPA-Rulebook); Skonto entfällt."

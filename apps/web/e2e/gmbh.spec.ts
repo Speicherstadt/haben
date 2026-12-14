@@ -13,6 +13,7 @@ import { amHandy, perTastaturBisSpalte } from "./handy-tabelle.ts";
 import { aufNetto, nettoEintragen, nettoFeld } from "./beleg-positionen.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
+import { optionList } from "./pick-option.ts";
 
 /**
  * Eine GmbH in eigener, leerer Datenbank (Projekt „gmbh“ in playwright.config.ts, eigener Server): einrichten mit
@@ -1425,9 +1426,12 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
 
   // Aus eigenem Geld bezahlt: bei der GmbH das Verrechnungskonto, keine Privateinlage
   await go("/dauerbelege/neu");
-  const bezahlung = page.getByLabel("Bezahlung");
-  await expect(bezahlung.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
-  await expect(bezahlung.getByRole("option", { name: /Privat/ })).toHaveCount(0);
+  const bezahlung = page.getByRole("combobox", { name: "Bezahlung", exact: true });
+  await bezahlung.click();
+  const bezahlungen = await optionList(bezahlung);
+  await expect(bezahlungen.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
+  await expect(bezahlungen.getByRole("option", { name: /Privat/ })).toHaveCount(0);
+  await bezahlung.press("Escape");
 
   await go("/kasse");
   await expect(page.getByText(/Einlagen,\s+Entnahmen/)).toHaveCount(0);

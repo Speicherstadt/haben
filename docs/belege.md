@@ -17,6 +17,8 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 
 Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Vorschau wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
 
+<a id="seitenansicht-im-archiv"></a>Unter **Archiv › Belege** und **Archiv › Auftragsdokumente** zeigt Haben PDFs und Bilder in der Seitenansicht. Du kannst zoomen, die Ansicht drehen und Text aus PDFs kopieren. Der Downloadlink liefert die Originaldatei auch dann, wenn die Vorschau sie nicht öffnen kann.
+
 ### Werte im Beleg finden
 
 Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Rechnungsnummer, Belegdatum, Leistung, Fällig am, USt-IdNr., die Positionen mit Beschreibung und Betrag, die Steuer je Satz und das Gesamt. Box und Feld tragen dieselbe Nummer.
@@ -112,9 +114,9 @@ Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv w
 Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank.md#dauerbelege-noch-zu-prüfen) vor; gebucht wird nichts von selbst.
 
 1. **Neuer Dauerbeleg** öffnen.
-2. **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), optional **USt-IdNr.** und **Vertrags- oder Kundennummer**, **Kategorie** und **Bezahlung** eintragen.
-3. Unter **Termine** das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Erster Beleg am**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
-4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** je Position **Kategorie**, **Steuersatz** und Betrag eintragen.
+2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
+3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
+4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
@@ -125,7 +127,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
 
-Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Jeder Steuersatz ist je Kategorie einmal möglich. Wechselst du die Kategorie der Vorlage, folgen ihr die Positionen, die zur Vorlagenkategorie vom Öffnen des Formulars gehören.
+Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Jeder Steuersatz ist je Kategorie einmal möglich. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz. **Position hinzufügen** übernimmt die Kategorie der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
 Mit [**⋯ › Privatanteil nach Fläche**](#nach-fläche) legst du unter der Position eine Entnahme an oder ersetzt ihren bisherigen Privatanteil. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
 
@@ -157,18 +159,18 @@ Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](#löschen), et
 
 Unter **Umsatzsteuer im Dokument** wählst du, was das Dokument zur Steuer sagt:
 
-- **Weist die Umsatzsteuer gesondert aus:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
-- **Nennt nur Endbetrag und Steuersatz, höchstens 250 € je Termin (Kleinbetragsrechnung):** etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
-- **Weist keine Umsatzsteuer aus:** Den Betrag erfasst du mit 0 %, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge; eine Vorlage mit Steuer lehnt Haben ab.
+- **Gesondert ausgewiesen:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
+- **Kleinbetragsrechnung**, nur Endbetrag und Steuersatz, höchstens 250 € je Termin: etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
+- **Nicht ausgewiesen:** Du trägst je Position nur den **Betrag** ein, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge. Der Satz steht fest auf 0 %. Enthält eine ältere Vorlage in derselben Kategorie mehrere Steuersätze, behält sie beim Öffnen ihre bisherigen Sätze.
 
 Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 ### Ändern, pausieren, beenden
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei. Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch. Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
-- **Pausieren** hält den Dauerbeleg an. **Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
-- **Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben.
-- **Löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
+- **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
+- **⋯ › Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben. Die Vorlage lässt sich danach nicht mehr ändern oder fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
+- **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
 - Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast.
 
 ## Beleg duplizieren
@@ -478,7 +480,7 @@ Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfas
 
 Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
-Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG macht Haben nicht von selbst.
+Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG macht Haben nicht.
 
 ### Gutschrift für schon Bezahltes
 

@@ -1,5 +1,5 @@
 {
-  "id": "a97544de-0d21-409d-b98a-7509f3fd486d",
+  "id": "40c4872d-4e43-4105-ade6-b72d25c9dc1e",
   "prevId": "c4f288a8-5f24-4f7a-b979-5e6cf5a046fd",
   "version": "7",
   "dialect": "postgresql",
@@ -6742,16 +6742,16 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "delivery_note_drafts_recipient_frei": {
-          "name": "delivery_note_drafts_recipient_frei",
+        "delivery_note_drafts_free_recipient": {
+          "name": "delivery_note_drafts_free_recipient",
           "value": "\"delivery_note_drafts\".\"order_confirmation_id\" is null or (\"delivery_note_drafts\".\"contact_id\" is null and \"delivery_note_drafts\".\"recipient\" is null)"
         },
-        "delivery_note_drafts_recipient_einer": {
-          "name": "delivery_note_drafts_recipient_einer",
+        "delivery_note_drafts_one_recipient": {
+          "name": "delivery_note_drafts_one_recipient",
           "value": "\"delivery_note_drafts\".\"contact_id\" is null or \"delivery_note_drafts\".\"recipient\" is null"
         },
-        "delivery_note_drafts_ein_bezug": {
-          "name": "delivery_note_drafts_ein_bezug",
+        "delivery_note_drafts_one_reference": {
+          "name": "delivery_note_drafts_one_reference",
           "value": "\"delivery_note_drafts\".\"order_confirmation_id\" is null or \"delivery_note_drafts\".\"invoice_id\" is null"
         },
         "delivery_note_drafts_external_ref_pair": {
@@ -7047,8 +7047,8 @@
           "name": "delivery_notes_external_ref_pair",
           "value": "(\"delivery_notes\".\"external_source\" is null) = (\"delivery_notes\".\"external_id\" is null)"
         },
-        "delivery_notes_ein_bezug": {
-          "name": "delivery_notes_ein_bezug",
+        "delivery_notes_one_reference": {
+          "name": "delivery_notes_one_reference",
           "value": "\"delivery_notes\".\"order_confirmation_id\" is null or \"delivery_notes\".\"invoice_id\" is null"
         },
         "delivery_notes_replaces_self": {
@@ -14323,77 +14323,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kleinunternehmer_changes": {
-      "name": "kleinunternehmer_changes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kleinunternehmer": {
-          "name": "kleinunternehmer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "explicit_date": {
-          "name": "explicit_date",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'setting'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "kleinunternehmer_changes_id_audit_log_seq_fk": {
-          "name": "kleinunternehmer_changes_id_audit_log_seq_fk",
-          "tableFrom": "kleinunternehmer_changes",
-          "tableTo": "audit_log",
-          "columnsFrom": [
-            "id"
-          ],
-          "columnsTo": [
-            "seq"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "kleinunternehmer_changes_date": {
-          "name": "kleinunternehmer_changes_date",
-          "value": "isfinite(\"kleinunternehmer_changes\".\"effective_date\") and \"kleinunternehmer_changes\".\"effective_date\" >= '0001-01-01'"
-        },
-        "kleinunternehmer_changes_source": {
-          "name": "kleinunternehmer_changes_source",
-          "value": "\"kleinunternehmer_changes\".\"source\" = 'setting' or (\"kleinunternehmer_changes\".\"source\" in ('used_default', 'reset') and not \"kleinunternehmer_changes\".\"kleinunternehmer\" and not \"kleinunternehmer_changes\".\"explicit_date\")"
-        },
-        "kleinunternehmer_changes_explicit": {
-          "name": "kleinunternehmer_changes_explicit",
-          "value": "not \"kleinunternehmer_changes\".\"kleinunternehmer\" or not \"kleinunternehmer_changes\".\"explicit_date\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.legacy_bank_transactions": {

@@ -3400,15 +3400,29 @@
     {
       "idx": 485,
       "version": "7",
-      "when": 1797244716739,
-      "tag": "0485_kleinunternehmer_changes",
+      "when": 1797257735827,
+      "tag": "0485_lieferschein_check_namen",
       "breakpoints": true
     },
     {
       "idx": 486,
       "version": "7",
-      "when": 1797244719715,
-      "tag": "0486_kleinunternehmer_changes_trigger",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1797270280862,
+      "tag": "0487_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797270283037,
+      "tag": "0488_kleinunternehmer_changes_trigger",
       "breakpoints": true
     }
   ]

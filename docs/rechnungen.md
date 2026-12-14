@@ -81,7 +81,7 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager oder eine Baustelle, wählst du unter **Bestellung und Lieferung** die **Lieferanschrift**:
 
 - **Gespeicherte Anschrift:** eine der [Lieferanschriften am Kontakt](kontakte.md#lieferanschriften); eine Vorgabe dort steht beim Wählen des Kunden schon drin.
-- **Nur für diesen Beleg:** Empfänger, Straße, PLZ, Ort und Land.
+- **Abweichende Lieferanschrift:** Empfänger, Straße, PLZ, Ort und Land.
 
 Der Beleg speichert die Lieferanschrift als Kopie und zeigt sie im PDF und in der E-Rechnung. Die Umsatzsteuer richtet sich weiter nach dem Kunden; liegt die Lieferanschrift in einem anderen Land, zeigt der Editor einen Hinweis, und du prüfst die gewählte Umsatzsteuer. Storno, Korrektur, Rechnung aus einem Angebot und Lieferschein übernehmen sie.
 
