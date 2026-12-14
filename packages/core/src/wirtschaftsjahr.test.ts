@@ -69,6 +69,14 @@ describe("Rumpfwirtschaftsjahr bei Gründung (§ 8b Satz 2 Nr. 1 EStDV)", () => 
     expect(wirtschaftsjahr(2027, e)).toEqual({ von: "2026-11-15", bis: "2027-09-30", jahr: 2027, bezeichnung: "2026/27", rumpf: true });
   });
 
+  it("Gründung am letzten Tag des Wirtschaftsjahres: ein Rumpfwirtschaftsjahr von einem Tag", () => {
+    const e = ab("2026-09-30");
+    const erstes = { von: "2026-09-30", bis: "2026-09-30", jahr: 2026, bezeichnung: "2026", rumpf: true };
+    expect(wirtschaftsjahr(2026, e)).toEqual(erstes);
+    expect(wirtschaftsjahrBis("2026-09-30", e)).toEqual(erstes);
+    expect(wirtschaftsjahr(2025, e)).toBeNull();
+  });
+
   it("ohne Gründungstag (founded_on leer) wie ohne Angabe", () => {
     expect(wirtschaftsjahrZu("2026-04-20", { beginnMonat: 10, gruendung: null })).toEqual(wirtschaftsjahrZu("2026-04-20", OKTOBER));
   });
