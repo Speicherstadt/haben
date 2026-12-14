@@ -13,6 +13,7 @@ CREATE TABLE "seal_formats" (
 	"format" integer NOT NULL,
 	"builder" text NOT NULL,
 	"content_paths" jsonpath[] DEFAULT '{}' NOT NULL,
+	"new_fields" jsonb DEFAULT '[]' NOT NULL,
 	CONSTRAINT "seal_formats_table_name_format_pk" PRIMARY KEY("table_name","format"),
 	CONSTRAINT "seal_formats_builder_prefix" CHECK (starts_with("seal_formats"."builder", 'haben_'))
 );

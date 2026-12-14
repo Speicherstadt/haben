@@ -168,10 +168,10 @@ Braucht ein Modul etwas von einem Modul über sich, gehört der Code woanders hi
     - Firmendaten, Kunde, Positionen, Beträge, umsatzsteuerliche Behandlung und Pflichtfelder des E-Rechnungsformats prüfen (`finalizeIssues`, dieselbe Prüfung wie in der Oberfläche),
     - den Nummernkreis sperren und die nächste Nummer nur lesen (`peekNumber`, Advisory Lock je Kreis: Jahr, durchlaufend oder je Kunde),
     - bei einer Korrektur die Steuer aus dem Gesamtstand neu rechnen (`correctionRecalculation`, #2079),
-    - PDF und XML erzeugen, bei Leistungseinträgen dazu den Stundennachweis; bis hierhin ist nichts mit Audit-Eintrag geschrieben, die Hash-Kette also frei,
-    - Zähler auf die Nummer setzen (`takeNumber`, ab hier ist die Kette gesperrt), Anhänge speichern, Rechnung mit Summen, PDF, XML, SHA-256 und `locked_at` auf `final` setzen,
+    - PDF und XML erzeugen, bei Leistungseinträgen dazu den Stundennachweis, das PDF im Dokumentenspeicher ablegen (`storeGeneratedPdf`, siehe [Dateiablage](#dateiablage)); bis hierhin ist nichts mit Audit-Eintrag geschrieben, die Hash-Kette also frei,
+    - Zähler auf die Nummer setzen (`takeNumber`, ab hier ist die Kette gesperrt), Anhänge speichern, Rechnung mit Summen, SHA-256 des PDF, XML und `locked_at` auf `final` setzen,
     - über `ledger.post` buchen und festschreiben; der Trigger prüft Soll = Haben.
-4. Schlägt ein Schritt fehl, wird alles zurückgerollt. Die Nummer ist dann nicht verbraucht; der Nummernkreis bleibt lückenlos.
+4. Schlägt ein Schritt fehl, wird alles zurückgerollt. Die Nummer ist dann nicht verbraucht; der Nummernkreis bleibt lückenlos. Ein schon abgelegtes PDF bleibt ohne Verweis im Speicher liegen.
 
 Daneben:
 
@@ -204,10 +204,10 @@ Aufheben legt eine Gegenzeile und eine Gegenbuchung an, statt etwas zu löschen.
 
 ## Dateiablage
 
-Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal und Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
+Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
 
 - Dieselbe Datei wird nur einmal abgelegt; ein zweites Hochladen findet den vorhandenen Beleg.
-- Gelöscht wird eine Datei erst, wenn kein Datensatz sie mehr nutzt (`fileInUse` in `server/db/file-in-use.ts`), etwa beim Löschen eines ungebuchten Belegs oder eines Anhangs im Rechnungsentwurf.
+- Gelöscht wird eine Datei erst, wenn kein Datensatz sie mehr nutzt (`fileInUse` in `server/db/file-in-use.ts`), etwa beim Löschen eines ungebuchten Belegs oder eines Anhangs im Rechnungsentwurf. Entfernt wird sie nach dem Commit unter der Sperre auf ihren Hash und nach erneuter Prüfung (`removeFiles` in `server/datei-entfernen.ts`); was unter derselben Sperre abgelegt wird (`storeGeneratedPdf`, `storeAttachmentFile`), geht so auch bei gleichzeitigem Löschen nicht verloren.
 - Geschrieben wird atomar über eine temporäre Datei und `rename`, mit Dateirechten 0640.
 - Beim Lesen prüft Haben den Hash. Eine veränderte Datei fällt sofort auf („beschädigt“).
 - Einmal am Tag prüft der Scheduler jede Datei, auf die ein Datensatz verweist, gestreamt und nacheinander (`modules/auswertungen/file-integrity.ts` über `pruefenAlle` des GoBD-Kerns); das Ergebnis steht in `file_checks`. Welche Spalten auf Dateien verweisen, steht einmal in `FILE_REFERENCES` (`server/db/file-in-use.ts`); `fileInUse` und die Vollprüfung lesen von dort, `deploy/backup/pruefen` hat eine Kopie, die `pruefen.test.ts` vergleicht.
@@ -217,7 +217,19 @@ Mehrere Dateien lädt der Browser einzeln hoch, Dateien über 32 MiB in Teilen (
 
 Die Gesamtprüfung liest die Dateien gestreamt; im Formular bleiben dateibasierte `File`-Objekte. „Ins Archiv legen“ liest einzeln hochgeladene Originale nacheinander und behält für die gemeinsame Prüfung deren Buchungsdaten statt sämtlicher Originalbytes im Arbeitsspeicher. Aus DATEV-ZIPs entpackte Einträge bleiben dagegen bis zur Übernahme im Speicher. Vor der Übernahme ins Archiv wird der Hash erneut verglichen; die gemeinsame Transaktion und das Entpack-Budget bleiben erhalten.
 
-Rechnungs-PDFs und -XML sowie ERiC-Protokolle liegen dagegen direkt in der Datenbank (`bytea` bzw. `text`). Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`).
+Erzeugte Dokumente:
+
+- `storeGeneratedPdf` (`server/erzeugtes-pdf.ts`) legt das PDF ab, bevor die Zeile geschrieben wird; die Zeile trägt nur den SHA-256 (`pdf_sha256`, bei `payslips` `sha256`), `pdf` bleibt leer. Scheitert die Ablage, wird nichts festgeschrieben und keine Nummer vergeben.
+- Ältere Zeilen behalten das PDF in `pdf`: Festgeschriebene und nur anhängbare Zeilen lassen sich nicht ändern. Gelesen wird deshalb überall mit `generatedPdf`, aus der Spalte, sonst aus dem Speicher.
+- In `FILE_REFERENCES` nennt `inlineColumn` die Spalte. Ist sie gefüllt, gehört zum SHA-256 keine Datei; die Zeile zählt dann weder als Nutzung noch für Vollprüfung und Test-Restore.
+- Der Hash steht im Siegel (`invoices`, `quotes`, `payslips`) und im Audit-Log. Bei den nur anhängbaren Tabellen (`dunnings`, `order_confirmations`, `delivery_notes`) vergleicht „Kette prüfen“ `pdf_sha256` mit dem ersten Eintrag und meldet auch ein nachträglich in `pdf` gelegtes PDF.
+
+Erzeugte Binärdateien gehören in den Dokumentenspeicher, Text bleibt in der Datenbank (Rechnungs-XML, SEPA-Dateien, ELSTER-Anfragen und -Antworten, Belegvorlagen). Ausnahmen in der Datenbank (`bytea`):
+
+- das ERiC-Protokoll, weil es erst nach der Abgabe entsteht: Scheiterte dann die Ablage, wäre die Erklärung beim Finanzamt, ihr Nachweis aber nicht gespeichert;
+- Logo, Briefpapier und eigene Schriften, weil sie Einstellungen sind.
+
+Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`): Ohne das Belegverzeichnis fehlen die PDFs aller seit der Ablage im Speicher festgeschriebenen Dokumente.
 
 ## ERiC-Worker
 
@@ -306,12 +318,12 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
 - **Siegel.**
   - Beim Festschreiben baut eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`) aus dem Datensatz und seinen abhängigen Zeilen ein Dokument, einen JSON-Text mit festen Feldnamen. Ein Trigger legt ihn in `seal_documents` ab und in `seals` den SHA-256 darüber, mit seinem Format (`seal_formats`). Nur anhängbare Zeilen mit eigenem Siegel bekommen es beim Anlegen.
   - PDFs stehen nicht im Dokument, sondern einmal unter ihrem SHA-256 in `seal_contents`.
-  - Die Dokumentfunktionen sind mit `BEGIN ATOMIC` angelegt und nennen jede Spalte einzeln: Sie folgen dem Umbenennen, und Postgres lehnt es ab, eine Spalte, die sie lesen, zu löschen oder im Typ zu ändern (`0479_siegel_dokumente.sql`, nach `@speicherstadt/gobd-kern`).
-  - Was erst ein späteres Format liest, bleibt an den Zeilen älterer Formate leer oder beim Standardwert.
+  - Die Dokumentfunktionen sind mit `BEGIN ATOMIC` angelegt und nennen jede Spalte einzeln: Sie folgen dem Umbenennen, und Postgres lehnt es ab, eine Spalte, die sie lesen, zu löschen oder im Typ zu ändern (`0480_siegel_dokumente.sql`, nach `@speicherstadt/gobd-kern`).
+  - Was erst ein späteres Format liest, bleibt an den Zeilen älterer Formate leer oder bei dem Wert, den das Format beim Anlegen festgehalten hat (`seal_formats.new_fields`, Standardwert von damals). Die Prüfung liest es über die Dokumentfunktion dieses Formats, also mit deren Zuordnung der Kindzeilen; das übersteht Umbenennen und Restore.
   - Siegel aus der Zeit davor sind Format 0: Ihr Dokument ist der Text, über den ihr Hash damals ging. Spalten, die nach dem Siegel und vor der Umstellung dazukamen, bleiben dort leer oder beim Standardwert, wie er bei der Umstellung stand.
   - Nur anhängbare Tabellen ohne Siegel vergleicht die Prüfung mit ihrem ersten Eintrag im Audit-Log nach dem Stichtag `audit_hash_since`.
 - **Jahresabschluss.** `haben_year_digest` prüft die Buchungen samt Zeilen gegen ihre Siegeldokumente. In der Reihenfolge Datum, ID gehen je Buchung ID, Siegelformat und SHA-256 des Dokuments in den Jahresprüfwert ein. Neue Abschlüsse speichern ihn mit dem Präfix `v1:` in `year_closings.digest`. Fehlt ein Dokument oder weicht eine Buchung ab, gilt der Abschluss als nicht intakt.
-    - Bei alten Abschlüssen bleibt `year_closings.digest` unverändert. Migration 0480 rechnet den bisherigen Prüfwert einmal über die Spalten nach. Nur wenn Anzahl und Prüfwert stimmen und der Dokumentabgleich gelingt, verknüpft sie den alten Wert im Audit-Log (`year_closing_digests`) mit dem neuen. Ohne Bestätigung bleibt der Abschluss als fehlerhaft erkennbar.
+    - Bei alten Abschlüssen bleibt `year_closings.digest` unverändert. Migration 0481 rechnet den bisherigen Prüfwert einmal über die Spalten nach. Nur wenn Anzahl und Prüfwert stimmen und der Dokumentabgleich gelingt, verknüpft sie den alten Wert im Audit-Log (`year_closing_digests`) mit dem neuen. Ohne Bestätigung bleibt der Abschluss als fehlerhaft erkennbar.
 - **Nur Trigger schreiben.** Bei getrennten Rollen schreibt die App `audit_log`, `audit_chain`, `seals` und die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`) nur über die Trigger: Deren Funktionen laufen mit den Rechten ihres Eigentümers (`SECURITY DEFINER`, in den Compose-Vorlagen ein Superuser), die App-Anmeldung liest diese Tabellen nur und darf Triggerfunktionen nicht ausführen, also auch nicht an eigene Tabellen hängen. Die Funktionen mit `SECURITY DEFINER` darf auch ohne getrennte Rollen nur ihr Eigentümer ausführen. Jede Triggerfunktion hat den festen Suchpfad `public, pg_temp`, damit keine temporäre Tabelle einer Sitzung ihre Tabellen überdeckt.
 - **Prüfung** (`auswertungen/integrity.ts`, `file-integrity.ts`): rechnet Kette und Siegel nach, jedes Siegel aus seinem Dokument, gleicht die Tabellen mit dem Dokument ab (Befundart `abgleich`, getrennt vom gebrochenen Siegel) und vergleicht den Katalog lesend mit dem ausgelieferten Sollbestand aus frisch angewendeten Migrationen (`scripts/sollbestand/`): Triggerdefinitionen, Funktionsrümpfe samt Einstellungen und die Standardwerte der versiegelten Tabellen. Die Prüfsumme der Sperren geht über den Sollbestand ohne die eingebauten Funktionen von PostgreSQL; `bun scripts/sollbestand/pruefsumme.ts <datei>` rechnet sie nach. Dazu meldet sie:
     - zusätzliche Trigger auf `audit_log`, `audit_chain` und `seals`;

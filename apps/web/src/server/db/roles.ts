@@ -4,7 +4,7 @@ type Reader = postgres.Sql | postgres.TransactionSql;
 /**
  * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0455_audit_nur_trigger.sql).
  * Mit Schreibrecht hängte die App erfundene Einträge als gültige Glieder an die Kette. Formate, Dokumente und Inhalte der
- * Siegel (0479) schreiben Migration und haben_seal; mit Schreibrecht legte die App ein Format mit eigener Dokumentfunktion an.
+ * Siegel (0480) schreiben Migration und haben_seal; mit Schreibrecht legte die App ein Format mit eigener Dokumentfunktion an.
  */
 export const AUDIT_TABLES = ["audit_log", "audit_chain", "seals", "seal_formats", "seal_documents", "seal_contents"];
 const REPLICA_PROBLEM = "Der Replikationsmodus dieser App-Sitzung ist replica; die normalen Sperr- und Audit-Trigger sind ausgeschaltet.";

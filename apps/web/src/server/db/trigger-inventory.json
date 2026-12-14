@@ -4814,16 +4814,16 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "b90f4cf97a5222c93a0521a4f2b36b7421ec85a23d3f8fbd35625c5cbdbfb34c",
-      "definitionHash": "b1662d44423d22cc6975fb0f0aa74635ae829e6c8b209997f79acc44777aec67"
+      "sourceHash": "853dbe72d038b3d223793a748dff0cbf325b74fe366ec812f3d85abc0e86339f",
+      "definitionHash": "71fc71d5c0de1d2c477bed4c39ef9f76751e66a180985c0eed66238d961d4aee"
     },
     {
-      "name": "public.haben_migration_check()",
+      "name": "public.haben_migration_check(befunde_beseitigen boolean)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "c2fc84a18ef5d210c165f328466e64cdf2e766857c9d195b083d142ae3f48f18",
-      "definitionHash": "0e11ef29d579c3db1682b8680607a3f33dc11a3bb2c4e54a90e552b85d5e3a1c"
+      "sourceHash": "6bdfdce0a839f7dc2312362f9de4d8de14dcb5519c448bb1eb0bd07233a88f86",
+      "definitionHash": "fbc08a334095578986137c8cbdce3f5b98a92905c47a37e5b3cc59f77b9ee524"
     },
     {
       "name": "public.haben_own_accounts_fest()",
@@ -5014,8 +5014,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "5ba634961a4a9d4444248f9f7abbac4828971d4ca52231c3746bb31eaae95670",
-      "definitionHash": "e5f269a9f180b18ff609c31675af2c1f27018c2e5bcc808b86101e38120e536b"
+      "sourceHash": "63733fcc08d4180d94471b4d295f76b0e281e779fee24ed129923127c522e440",
+      "definitionHash": "3d4fced848042168a71de3f943f2e666e7be5ec8d33d1356adf68bc266f6aedc"
     },
     {
       "name": "public.haben_seal_fields(rel regclass, alias text, spec jsonb)",
@@ -5026,20 +5026,28 @@
       "definitionHash": "30e0511a314fd66332485b6c94d05f5e5f13d2d3e065d6789cf6f790218d5b8d"
     },
     {
-      "name": "public.haben_seal_format(kind text, builder text, contents jsonpath[])",
-      "config": ["search_path=public, pg_temp"],
+      "name": "public.haben_seal_format(kind text, builder text, contents jsonpath[], weglassen text[])",
+      "config": [
+        "DateStyle=ISO, MDY",
+        "IntervalStyle=postgres",
+        "TimeZone=UTC",
+        "bytea_output=hex",
+        "extra_float_digits=1",
+        "lc_monetary=C",
+        "search_path=public, pg_temp"
+      ],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "b0e659fa0b1b94dc75f24e720d54156585e192c0ce8a1fecf7c66a1cde50f5c0",
-      "definitionHash": "634565d0b9e7f7623f417b801e325ba5ee905643e9add2040fab453edfe7992b"
+      "sourceHash": "c03cb2a967a14cbd354f49a524b4a8a5ee4b452f80858b79db30d642ebcc336f",
+      "definitionHash": "500cb3cd6f985aaf9b4b6f0d552666b8dba51c5fb48d75d3fccb5ee93e131fa4"
     },
     {
       "name": "public.haben_seal_format_problems(max_rows integer)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "75f2d9ae46f304ccf09c491cf90f7c003ddd7853eeb5cf88306737999208cf83",
-      "definitionHash": "a58d931cdbc335e1dc58abc4bb5010c8ee63145c02b073ce8418405a9e9af70a"
+      "sourceHash": "82a9ade8ded5f5fba18c7134b473b480fa179c1bfc0cd106438f76707157b2a3",
+      "definitionHash": "da4dd910847c0b69b42384c2ac2b5d651d0f1d4475c61b42cf93bda662fc1745"
     },
     {
       "name": "public.haben_seal_format_rules()",
@@ -5060,10 +5068,10 @@
     {
       "name": "public.haben_seal_later_problems(kind text, nr integer, max_rows integer)",
       "config": ["search_path=public, pg_temp"],
-      "language": "plpgsql",
+      "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "81fa5782e4a2c6c018eee872788ea3deeb87a30d29574cb61dfb5d72dc2e4557",
-      "definitionHash": "2cb4c43587f1a05156cde0b86c18484d4bbb0104be9cf764e3aa743816ea1cbf"
+      "sourceHash": "29afd80a684666ba8c7e1595a4f8d1ea930bdacf4f13d4250f6240c37a9ffd20",
+      "definitionHash": "0eedf5ee30145b1fb207af8fc446a8c9d0429d2e5621681bc05fd2eb4198c7b0"
     },
     {
       "name": "public.haben_seal_legacy(doc jsonb, cols jsonb)",
@@ -5345,6 +5353,7 @@
     { "table": "public.quotes", "column": "updated_at", "expression": "now()" },
     { "table": "public.seal_contents", "column": "sha256", "expression": "encode(sha256(content), 'hex'::text)" },
     { "table": "public.seal_formats", "column": "content_paths", "expression": "'{}'::jsonpath[]" },
+    { "table": "public.seal_formats", "column": "new_fields", "expression": "'[]'::jsonb" },
     { "table": "public.seals", "column": "created_at", "expression": "now()" },
     { "table": "public.seals", "column": "genesis", "expression": "false" },
     { "table": "public.seals", "column": "id", "expression": "nextval('public.seals_id_seq'::regclass)" },

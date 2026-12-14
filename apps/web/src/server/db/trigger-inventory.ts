@@ -51,7 +51,7 @@ function leser(reader: Reader): Leser {
 
 /**
  * Neben den versiegelten Tabellen zählen die Standardwerte von Audit-Log, Kopf der Kette und Siegeln samt Formaten,
- * Dokumenten und Inhalten (0479; dort steht auch der Ausdruck, aus dem seal_contents den Hash eines Inhalts rechnet): Ein
+ * Dokumenten und Inhalten (0480; dort steht auch der Ausdruck, aus dem seal_contents den Hash eines Inhalts rechnet): Ein
  * geänderter Standardwert dort ist ein Befund, auch wenn die Trigger die Zeitpunkte selbst setzen (0347). Das gilt nur für
  * Haben, deshalb hier und nicht im Kern.
  */

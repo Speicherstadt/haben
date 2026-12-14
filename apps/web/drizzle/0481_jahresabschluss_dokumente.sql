@@ -1,5 +1,5 @@
 -- Jahresabschluss (#3097). Das Format v1 bindet je Buchung die ID, das Siegelformat und den SHA-256 des
--- Dokuments (0479). BEGIN ATOMIC folgt auch dem Umbenennen von Datum und ID.
+-- Dokuments (0480). BEGIN ATOMIC folgt auch dem Umbenennen von Datum und ID.
 -- https://www.postgresql.org/docs/19/sql-createfunction.html (sql_body)
 -- https://www.postgresql.org/docs/19/functions-aggregate.html (string_agg)
 -- Nur über gespeicherte Dokumente zu rechnen würde Änderungen am Journal übersehen. Deshalb bei jedem
@@ -27,7 +27,7 @@ BEGIN ATOMIC
                   AND (format <> 0 OR NOT EXISTS (
                     SELECT FROM haben_seal_uncovered(doc, columns, haben_seal_legacy_defaults() -> 'journal_entries', '{}', '{}')
                   )))
-              -- Spätere Spalten und Kindtabellen je älterem Format einmal prüfen (0479).
+              -- Spätere Spalten und Kindtabellen je älterem Format einmal prüfen (0480).
               AND NOT EXISTS (
                 SELECT FROM (SELECT DISTINCT format FROM documents
                               WHERE format < (SELECT max(format) FROM seal_formats WHERE table_name = 'journal_entries')) f
@@ -86,7 +86,7 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- Letzter Aufrufer der Spaltenrechnung war der Jahresabschluss (0479). haben_pick bleibt für Format 0.
+-- Letzter Aufrufer der Spaltenrechnung war der Jahresabschluss (0480). haben_pick bleibt für Format 0.
 DROP FUNCTION haben_seal_digest(text, uuid, jsonb);
 --> statement-breakpoint
 DROP FUNCTION haben_seal_columns(text);

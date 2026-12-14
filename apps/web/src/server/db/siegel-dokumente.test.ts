@@ -4,7 +4,7 @@ import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { bestandJeArt, type Kontenrahmen } from "./test-siegel-bestand.ts";
 
 /*
- * Siegel über Dokumente mit Formatversion (#2780, 0479): Jede Art wird beim Festschreiben als Dokument versiegelt, aus dem
+ * Siegel über Dokumente mit Formatversion (#2780, 0480): Jede Art wird beim Festschreiben als Dokument versiegelt, aus dem
  * sich ihre Zeilen samt Kindzeilen wieder aufbauen lassen; eine Änderung an den Tabellen meldet die Prüfung als Abgleich,
  * getrennt vom Siegel; Umbenennen bricht kein Siegel. Je Kontenrahmen ein Bestand, weil Buchungen, Belege und Anlagen ihre
  * Konten tragen.
@@ -249,6 +249,75 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     ]);
   });
 
+  // Den zulässigen Wert hält das Format fest, das die Spalte zuerst liest; ein später geänderter Standardwert lässt einen
+  // Befund nicht verschwinden (Review #3096, Frage 2)
+  it("behält den Befund an einer späteren Spalte, wenn eine Migration danach ihren Standardwert ändert", async () => {
+    const befund = { art: "siegel", tabelle: "pauschalen", zeile: ids.pauschalen, befund: "Spalte pauschalen.vermerk geändert, die das Siegel nicht abdeckt" };
+    const found = await zurueckgerollt(async (tx) => {
+      await tx`select haben_migration_begin()`;
+      await tx`alter table pauschalen add column vermerk text`;
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_pauschalen_2', '{"tabelle": "pauschalen"}') as q`;
+      await tx.unsafe(neu!.q);
+      await tx`select haben_seal_format('pauschalen', 'haben_doc_pauschalen_2')`;
+      await tx`select haben_migration_check()`;
+      await vorbei(tx, () => tx`update pauschalen set vermerk = 'abgerechnet' where id = ${ids.pauschalen!}`);
+      await tx`set constraints all immediate`;
+      expect(await befunde(tx)).toEqual([befund]);
+      await tx`select haben_migration_begin()`;
+      await tx`alter table pauschalen alter column vermerk set default 'abgerechnet'`;
+      await tx`select haben_migration_check()`;
+      return befunde(tx);
+    });
+    expect(found).toEqual([befund]);
+  });
+
+  // Kindzeilen ordnet die Prüfung zu wie die Dokumentfunktion (teile[].fk), nicht nach dem ersten Fremdschlüssel: Nach
+  // einem Restore stünde deduction_of vor invoice_id (Review #3096, Frage 3). Das Neuanlegen von invoice_id stellt das nach.
+  it("ordnet eine spätere Spalte einer Kindtabelle über ihre Rechnung zu, auch wenn der Fremdschlüssel neu angelegt ist", async () => {
+    const befund = { art: "siegel", tabelle: "invoices", zeile: ids.invoices, befund: "Spalte invoice_lines.vermerk geändert, die das Siegel nicht abdeckt" };
+    const found = await zurueckgerollt(async (tx) => {
+      await tx`select haben_migration_begin()`;
+      await tx`alter table invoice_lines add column vermerk text`;
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_invoices_2', ${JSON.stringify({
+        tabelle: "invoices",
+        teile: [
+          { tabelle: "invoice_lines", fk: "invoice_id", reihenfolge: ["id"] },
+          { tabelle: "invoice_taxes", fk: "invoice_id", reihenfolge: ["rate"] },
+          { tabelle: "invoice_attachments", fk: "invoice_id", reihenfolge: ["id"] },
+        ],
+      })}::jsonb) as q`;
+      await tx.unsafe(neu!.q);
+      await tx`select haben_seal_format('invoices', 'haben_doc_invoices_2', haben_seal_paths('invoices', '{}'))`;
+      await tx`select haben_migration_check()`;
+      await vorbei(tx, () => tx`update invoice_lines set vermerk = 'nachgetragen' where invoice_id = ${ids.invoices!}`);
+      await tx`set constraints all immediate`;
+      expect(await befunde(tx)).toEqual([befund]);
+      const [fk] = await tx<{ name: string; def: string }[]>`
+        select c.conname as name, pg_get_constraintdef(c.oid) as def from pg_constraint c
+         where c.conrelid = 'invoice_lines'::regclass and c.contype = 'f'
+           and c.conkey = array[(select attnum from pg_attribute where attrelid = 'invoice_lines'::regclass and attname = 'invoice_id')]`;
+      await tx.unsafe(`alter table invoice_lines drop constraint "${fk!.name}"`);
+      await tx.unsafe(`alter table invoice_lines add constraint "${fk!.name}" ${fk!.def}`);
+      return befunde(tx);
+    });
+    expect(found).toEqual([befund]);
+  });
+
+  it("lehnt ein Format ab, dessen Dokument eine neue Spalte nicht unter ihrem Namen führt", async () => {
+    const fehler = await zurueckgerollt(async (tx) => {
+      await tx`alter table pauschalen add column vermerk text`;
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_pauschalen_2', '{"tabelle": "pauschalen"}') as q`;
+      // Dieselbe Funktion, nur führt sie vermerk unter einem anderen Schlüssel
+      expect(neu!.q).toContain("'vermerk', t.vermerk");
+      await tx.unsafe(neu!.q.replace("'vermerk', t.vermerk", "'notiz', t.vermerk"));
+      return tx`select haben_seal_format('pauschalen', 'haben_doc_pauschalen_2')`.then(
+        () => null,
+        (error: Error) => error.message,
+      );
+    });
+    expect(fehler).toMatch(/vermerk/);
+  });
+
   it("meldet eine Zeile in einer späteren Kindtabelle zu einem Siegel eines älteren Formats", async () => {
     const found = await zurueckgerollt(async (tx) => {
       await tx`select haben_migration_begin()`;
@@ -294,6 +363,71 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     expect([...fehlend].sort((a, b) => `${a.art} ${a.spalte}`.localeCompare(`${b.art} ${b.spalte}`))).toEqual(
       erwartet.sort((a, b) => `${a.art} ${a.spalte}`.localeCompare(`${b.art} ${b.spalte}`)),
     );
+  });
+
+  // Die Klammer vergleicht in beide Richtungen: Ein Befund, der durch die Migration verschwindet, etwa weil sie eine
+  // Funktion der Prüfung falsch neu anlegt, bricht sie ebenso ab; gewollt sagt die Migration es ausdrücklich (Review #3096)
+  it("bricht eine Migration ab, die einen Befund verschwinden lässt, außer sie sagt es ausdrücklich", async () => {
+    const beleg = ids.documents!;
+    const prueferAustauschen = (tx: postgres.TransactionSql) =>
+      tx`create or replace function haben_seal_matches(body text, doc jsonb, nr integer, cols jsonb) returns boolean
+        language sql stable set search_path = public, pg_temp as 'select true'`;
+    await expect(
+      zurueckgerollt(async (tx) => {
+        await vorbei(tx, () => tx`update documents set supplier_name = 'Andere' where id = ${beleg}`);
+        await tx`select haben_migration_begin()`;
+        await prueferAustauschen(tx);
+        await tx`select haben_migration_check()`;
+      }),
+    ).rejects.toThrow(/Die Migration lässt 1 Befunde verschwinden, zuerst: abgleich documents/);
+    const found = await zurueckgerollt(async (tx) => {
+      await vorbei(tx, () => tx`update documents set supplier_name = 'Andere' where id = ${beleg}`);
+      await tx`select haben_migration_begin()`;
+      await prueferAustauschen(tx);
+      await tx`select haben_migration_check(befunde_beseitigen => true)`;
+      return befunde(tx);
+    });
+    expect(found).toEqual([]);
+  });
+
+  // Was das vorige Format las, liest auch das neue, sonst fiele etwa eine Kindtabelle unbemerkt aus dem Siegel; eine gewollte
+  // Ausnahme nennt die Migration (Review #3096)
+  it("lehnt ein Format ab, das eine Kindtabelle oder Spalte des vorigen nicht mehr liest, außer die Migration nennt sie", async () => {
+    const fehler = await zurueckgerollt(async (tx) => {
+      await tx`alter table journal_entries add column vermerk text`;
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_journal_entries_2', '{"tabelle": "journal_entries"}') as q`;
+      await tx.unsafe(neu!.q);
+      return tx`select haben_seal_format('journal_entries', 'haben_doc_journal_entries_2')`.then(
+        () => null,
+        (error: Error) => error.message,
+      );
+    });
+    expect(fehler).toMatch(/liest nicht mehr, was Format 1 las: journal_lines\.id, .*journal_lines\.debit/);
+    const nr = await zurueckgerollt(async (tx) => {
+      await tx`alter table pauschalen add column vermerk text`;
+      const [neu] = await tx<
+        { q: string }[]
+      >`select haben_seal_builder_sql('haben_doc_pauschalen_2', '{"tabelle": "pauschalen", "ohne": ["description"]}') as q`;
+      await tx.unsafe(neu!.q);
+      const [r] = await tx<
+        { nr: number }[]
+      >`select haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', '{}', weglassen => '{pauschalen.description}') as nr`;
+      return r!.nr;
+    });
+    expect(nr).toBe(2);
+  });
+
+  // Ein Standardwert ändert keinen Siegelinhalt: Format 1 hat den Wert im Dokument, Format 0 und spätere Felder halten ihren
+  // Wert fest. Es braucht nur die Klammer und den neuen Sollbestand.
+  it("lässt den Standardwert einer versiegelten Spalte ändern und entfernen, ohne dass die Prüfung etwas meldet", async () => {
+    const found = await zurueckgerollt(async (tx) => {
+      await tx`select haben_migration_begin()`;
+      await tx`alter table document_splits alter column description set default 'Neu'`;
+      await tx`alter table documents alter column note drop default`;
+      await tx`select haben_migration_check()`;
+      return befunde(tx);
+    });
+    expect(found).toEqual([]);
   });
 
   it("bricht eine Migration ab, die einen neuen Befund erzeugt, und lässt einen alten stehen", async () => {

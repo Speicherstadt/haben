@@ -1,6 +1,6 @@
 {
-  "id": "02244a72-95eb-48dc-82bd-f04b3056dc0d",
-  "prevId": "f110978b-56e2-4c81-8097-610c8e48fd63",
+  "id": "331ca3f5-be8f-4047-b792-a24e1bacd52e",
+  "prevId": "e45eb6f2-51f4-464b-850d-d78e45185185",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6666,7 +6666,13 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "external_source": {
           "name": "external_source",
@@ -6852,6 +6858,10 @@
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
           "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
+        },
+        "delivery_notes_has_pdf": {
+          "name": "delivery_notes_has_pdf",
+          "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -8404,7 +8414,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -17458,7 +17468,13 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -17555,6 +17571,10 @@
         "order_confirmations_external_ref_pair": {
           "name": "order_confirmations_external_ref_pair",
           "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
+        },
+        "order_confirmations_has_pdf": {
+          "name": "order_confirmations_has_pdf",
+          "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
         "order_confirmations_number_year": {
           "name": "order_confirmations_number_year",
@@ -18490,7 +18510,7 @@
       "checkConstraints": {
         "payslips_final_has_pdf": {
           "name": "payslips_final_has_pdf",
-          "value": "\"payslips\".\"locked_at\" is null or (\"payslips\".\"pdf\" is not null and \"payslips\".\"sha256\" is not null)"
+          "value": "\"payslips\".\"locked_at\" is null or \"payslips\".\"sha256\" is not null"
         },
         "payslips_month_range": {
           "name": "payslips_month_range",
@@ -20888,6 +20908,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'"
+        },
+        "new_fields": {
+          "name": "new_fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'"
         }
       },
       "indexes": {},
