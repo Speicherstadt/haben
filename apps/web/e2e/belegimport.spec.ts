@@ -623,10 +623,9 @@ test("Beleg aus sevDesk: später hochgeladene Datei zeigt die Belegansicht als n
   const datei = page.getByRole("region", { name: "Datei", exact: true });
   await expect(datei).toContainText("Nachgeladen am");
   await expect(datei).toContainText("Die übrigen Angaben stammen aus dem ersten Import.");
-  await expect(datei.getByRole("link", { name: "rechnung-januar.pdf herunterladen" })).toBeVisible();
+  await expect(page.locator(".page-head").getByRole("link", { name: "rechnung-januar.pdf herunterladen" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Dateistand" })).toContainText("sevDesk nennt die Datei erst nach dem ersten Abruf");
-  // Die PDF-Vorschau ist ein eigenes Dokument ohne Landmarke
-  expect((await new AxeBuilder({ page }).include("main").exclude(".doc-preview").analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
 });
 
 test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", async () => {
