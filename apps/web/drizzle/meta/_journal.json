@@ -3389,6 +3389,13 @@
       "when": 1797235868503,
       "tag": "0483_rechnung_zur_auftragsbestaetigung",
       "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797239564974,
+      "tag": "0484_lieferschein_aus_rechnung",
+      "breakpoints": true
     }
   ]
 }
