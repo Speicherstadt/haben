@@ -13,7 +13,7 @@ import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
 // Speichern, Festschreiben, Entwurf als PDF, Kopieren und Löschen
 
 export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
-  const { dirty, id, initialId, kind, pruefe, quote, reload, run, setDirty, setNotice, variant } = editor;
+  const { dirty, id, initialId, kind, pruefe, quote, reload, run, setDirty, setNotice, shownVersion, variant } = editor;
   const navigate = useNavigate();
   const save = useServerFn(saveInvoiceDraft);
   const remove = useServerFn(removeInvoiceDraft);
@@ -24,6 +24,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
 
   async function persist(): Promise<string> {
     const result = quote ? await saveQuote({ data: { id, draft: quoteDraftInput(editor) } }) : await save({ data: { id, draft: draft() } });
+    shownVersion.current = result.version;
     setDirty(false);
     return result.id;
   }
@@ -81,9 +82,12 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
   return { deleteNow, draft, finalizeNow, finalizeSaved, onDraftPdf, onFinalize, onSave, copySource, prepareCopy };
 }
 
-/** Festschreiben, bei Rechnungen mit der Rückfrage zur Kleinunternehmergrenze */
+/**
+ * Festschreiben, bei Rechnungen mit der Rückfrage zur Kleinunternehmergrenze. Festgeschrieben wird nur der Stand, den das
+ * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
+ */
 function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
-  const { dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setUmsatzwarnung } = editor;
+  const { dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setUmsatzwarnung, shownVersion } = editor;
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
@@ -93,9 +97,9 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => P
 
   const finalizeNow = () => {
     void run(async () => {
-      const savedId = dirty || id === null ? await persist() : id;
+      const savedId = dirty || id === null || shownVersion.current === null ? await persist() : id;
       if (quote) {
-        await finalizeQuote({ data: savedId });
+        await finalizeQuote({ data: { id: savedId, version: shownVersion.current! } });
         if (initialId === null) await openSaved(savedId);
         else await reload();
         return;
@@ -106,7 +110,7 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => P
   };
 
   async function finalizeSaved(savedId: string, bestaetigt?: UmsatzgrenzeBestaetigung) {
-    const result = await finalize({ data: { id: savedId, bestaetigt } });
+    const result = await finalize({ data: { id: savedId, version: shownVersion.current!, bestaetigt } });
     if (result.status === "umsatzgrenze") {
       setUmsatzwarnung(result);
       return;

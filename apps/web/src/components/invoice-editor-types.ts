@@ -90,6 +90,8 @@ export type InvoiceEditorProps = {
   /** Vom Aufrufer, wenn er den Editor nach dem Speichern per `key` neu aufsetzt: sonst ginge die Meldung dabei verloren */
   action?: ReturnType<typeof useAction>;
   id: string | null;
+  /** Stand des geladenen Entwurfs (draft-version.ts); festgeschrieben wird nur er oder der zuletzt hier gespeicherte */
+  version?: string | null;
   kind: keyof typeof KIND_TITLE;
   /** Beim Angebot zusätzlich Gültigkeit und Zahlungsplan; Zahlungsziel und Format spielen dort keine Rolle */
   initial: EditorInitial;

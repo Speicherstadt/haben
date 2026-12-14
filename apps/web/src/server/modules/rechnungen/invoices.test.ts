@@ -405,4 +405,18 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen (Postgres)", () => {
     expect(await invoices.finalizeIssues(empty.id)).toContain("Keine Abschlagsrechnung abgezogen");
     await expect(sql`update invoices set variant = 'abschlag' where id = ${storno.id}`).rejects.toThrow();
   });
+
+  it("schreibt nur den gespeicherten Stand fest; ändert ein zweiter Tab den Entwurf dazwischen, bleibt er Entwurf", async () => {
+    const created = await invoices.createDraft(actor, draft());
+    // Tab A speichert 10 Stunden und fragt nach dem Festschreiben; Tab B speichert 20 Stunden, bevor A bestätigt
+    const tabA = await invoices.updateDraft(actor, created.id, draft());
+    const tabB = await invoices.updateDraft(actor, created.id, draft([line(9500, 1900, 20_000)]));
+    expect(tabB.version).not.toBe(tabA.version);
+
+    await expect(invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand, undefined, tabA.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect((await invoices.getInvoice(created.id))!.invoice).toMatchObject({ status: "draft", number: null, net: 190_000 });
+
+    const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand, undefined, tabB.version);
+    expect(final).toMatchObject({ status: "final", net: 190_000 });
+  });
 });

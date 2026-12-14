@@ -28,6 +28,7 @@ import { lockInvoice } from "./advance-vat.ts";
 import { attachmentFiles, removeFiles, unusedFiles } from "./attachments.ts";
 import { bankverbindungFuerEntwurf } from "./beleg-bankverbindung.ts";
 import { draftRate, MAX_EURO_CENTS } from "./draft-rate.ts";
+import { draftVersion } from "./draft-version.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { replacementQuote } from "./invoice-replacement.ts";
@@ -200,11 +201,13 @@ export async function assertCustomer(tx: Tx, contactId: string | null | undefine
   if (problem) throw new InvoiceError(problem);
 }
 
+/** Mit dem Stand des Entwurfs (draft-version.ts), wie updateDraft */
 export async function createDraft(actor: string, input: DraftInput, extra: DraftExtra = {}) {
   return withActor(actor, async (tx) => {
     // Storno, Korrektur und der Lauf einer Vorlage übernehmen den Kunden; gewählt wird er nur bei einer neuen Rechnung
     if (!extra.correctsId && !extra.recurringId) await assertCustomer(tx, input.contactId);
-    return insertDraft(tx, input, extra);
+    const invoice = await insertDraft(tx, input, extra);
+    return { ...invoice, version: (await draftVersion(tx, schema.invoices, invoice.id))! };
   });
 }
 
@@ -257,6 +260,7 @@ export async function lockDraft(tx: Tx, id: string): Promise<Invoice> {
   return invoice;
 }
 
+/** Speichert den Entwurf; `version` ist sein neuer Stand, mit dem das Festschreiben ihn prüft (draft-version.ts) */
 export async function updateDraft(actor: string, id: string, proposed: DraftInput) {
   return withActor(actor, async (tx) => {
     const quoteIds = await lockQuotes(tx, await quotesTouching(tx, [id, proposed.replacesInvoiceId], [proposed.quoteId]));
@@ -302,7 +306,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     await storeLines(tx, updated!, lines, calculation, taxes);
     // Bezug oder Rechnungsart geändert: das bisherige und das neue Angebot neu bewerten
     await syncQuoteBilling(tx, quoteIds);
-    return updated!;
+    return { ...updated!, version: (await draftVersion(tx, schema.invoices, id))! };
   });
 }
 

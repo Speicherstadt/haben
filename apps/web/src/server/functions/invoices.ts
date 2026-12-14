@@ -50,9 +50,9 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { dunningsFor } from "../modules/rechnungen/index.ts";
+import { draftVersion, dunningsFor } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
-import { detailId, textSucheSchema } from "./schemas.ts";
+import { detailId, draftVersionSchema, textSucheSchema } from "./schemas.ts";
 
 /** Ohne PDF und XML, die gehen über die Download-Routen; das PDF liegt in der Spalte oder im Dokumentenspeicher (#2835) */
 function withoutFiles<T extends { pdf: unknown; pdfSha256: string | null; xml: unknown }>({ pdf, xml, ...rest }: T) {
@@ -197,6 +197,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(detailId)
   .handler(async ({ data, context }) => {
+    // Stand vor dem Inhalt lesen: Ändert ihn jemand dazwischen, ist der Stand älter und das Festschreiben bricht ab
+    const version = await draftVersion(db, schema.invoices, data);
     const result = await getInvoice(data);
     if (!result || (context.user.role !== "inhaber" && result.invoice.status === "draft")) throw notFound();
     const issues = result.invoice.status === "draft" ? await finalizeIssues(data) : [];
@@ -206,6 +208,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
     const listed = result.invoice.status === "final" ? (await listInvoices(today(), data))[0] : undefined;
     return {
       ...result,
+      version: result.invoice.status === "draft" ? version : null,
       invoice: withoutFiles(result.invoice),
       ...(await replacementReferences(result)),
       issues,
@@ -296,7 +299,7 @@ export const saveInvoiceDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema }))
   .handler(async ({ data, context }) => {
     const saved = data.id ? await updateDraft(context.user.id, data.id, data.draft) : await createDraft(context.user.id, data.draft);
-    return { id: saved.id };
+    return { id: saved.id, version: saved.version };
   });
 
 export const removeInvoiceDraft = createServerFn({ method: "POST" })
@@ -312,6 +315,8 @@ export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
   .validator(
     z.object({
       id: z.uuid(),
+      /** Stand, den der Editor gespeichert oder geladen hat (draft-version.ts) */
+      version: draftVersionSchema,
       bestaetigt: z
         .object({ umsatz: inCents(z.int()), rechnung: inCents(z.int()), grenze: inCents(z.int()), vorjahresumsatz: inCents(z.int()).optional() })
         .optional(),
@@ -319,7 +324,7 @@ export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     try {
-      const invoice = await finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt);
+      const invoice = await finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt, data.version);
       deliverSoon();
       return { status: "final" as const, id: invoice.id };
     } catch (error) {

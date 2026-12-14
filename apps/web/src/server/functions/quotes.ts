@@ -12,7 +12,9 @@ import {
   quotePlanOverview,
   quotesSentByMail,
   confirmationInvoiceOfQuote,
+  draftVersion,
 } from "../modules/rechnungen/index.ts";
+import { db, schema } from "../db/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   copyQuote,
@@ -30,7 +32,7 @@ import {
   updateQuoteDraft,
 } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
-import { detailId, textSucheSchema } from "./schemas.ts";
+import { detailId, draftVersionSchema, textSucheSchema } from "./schemas.ts";
 
 export const getQuotes = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -53,12 +55,15 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(detailId)
   .handler(async ({ data }) => {
+    // Stand vor dem Inhalt lesen: Ändert ihn jemand dazwischen, ist der Stand älter und das Festschreiben bricht ab
+    const version = await draftVersion(db, schema.quotes, data);
     const result = await getQuote(data);
     if (!result) throw notFound();
     const { pdf, ...quote } = result.quote;
     const draft = quote.status === "draft";
     return {
       ...result,
+      version: draft ? version : null,
       quote: { ...quote, hasPdf: pdf !== null || quote.pdfSha256 !== null },
       listStatus: quoteStatus(quote, today()),
       issues: draft ? await quoteIssues(data) : [],
@@ -78,7 +83,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid().nullable(), draft: quoteDraftSchema }))
   .handler(async ({ data, context }) => {
     const saved = data.id ? await updateQuoteDraft(context.user.id, data.id, data.draft) : await createQuoteDraft(context.user.id, data.draft);
-    return { id: saved.id };
+    return { id: saved.id, version: saved.version };
   });
 
 export const removeQuoteDraft = createServerFn({ method: "POST" })
@@ -89,11 +94,12 @@ export const removeQuoteDraft = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Festschreiben des Stands, den der Editor gespeichert oder geladen hat (draft-version.ts) */
 export const finalizeQuoteDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.uuid())
+  .validator(z.object({ id: z.uuid(), version: draftVersionSchema }))
   .handler(async ({ data, context }) => {
-    const quote = await finalizeQuote(context.user.id, data);
+    const quote = await finalizeQuote(context.user.id, data.id, data.version);
     return { id: quote.id, number: quote.number };
   });
 

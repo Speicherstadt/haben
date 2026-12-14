@@ -25,6 +25,7 @@ function QuotePage() {
         key={quote.updatedAt.toISOString()}
         action={draftAction}
         id={quote.id}
+        version={data.version}
         kind="angebot"
         initial={{
           contactId: quote.contactId,

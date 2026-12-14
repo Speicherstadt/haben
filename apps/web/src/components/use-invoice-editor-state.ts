@@ -1,6 +1,6 @@
 import { discountInput, type InvoicePaymentMethod, type OutgoingTaxDetails, type PriceMode, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -20,6 +20,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const { id: initialId, kind, initial, action: sharedAction } = props;
   const [neuerEntwurf, setNeuerEntwurf] = useState<string | null>(null);
   const id = initialId ?? neuerEntwurf;
+  /** Stand des Entwurfs, den das Formular zeigt: beim Öffnen geladen, danach von jedem Speichern hier (draft-version.ts) */
+  const shownVersion = useRef(props.version ?? null);
   const router = useRouter();
   /**
    * Neu laden und warten, bis der neue Stand angezeigt wird. Ohne `sync` endet invalidate schon mit den alten Daten und
@@ -93,6 +95,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     ...zahlung,
     id,
     initialId,
+    shownVersion,
     reload,
     quote,
     editable,

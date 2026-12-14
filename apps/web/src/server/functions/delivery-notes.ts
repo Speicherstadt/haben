@@ -32,7 +32,7 @@ import {
   listUnits,
 } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
-import { detailId } from "./schemas.ts";
+import { detailId, draftVersionSchema } from "./schemas.ts";
 
 /** Lieferscheine zur Auftragsbestätigung (#2479) und frei ohne sie (#390) */
 
@@ -107,8 +107,7 @@ export const saveFreeDeliveryNote = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), draft: freeDeliveryNoteDraftSchema }))
   .handler(async ({ data, context }) => {
-    await updateFreeDeliveryNoteDraft(context.user.id, data.id, data.draft);
-    return { ok: true };
+    return updateFreeDeliveryNoteDraft(context.user.id, data.id, data.draft);
   });
 
 export const newDeliveryNote = createServerFn({ method: "POST" })
@@ -120,8 +119,7 @@ export const saveDeliveryNote = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), draft: deliveryNoteDraftSchema }))
   .handler(async ({ data, context }) => {
-    await updateDeliveryNoteDraft(context.user.id, data.id, data.draft);
-    return { ok: true };
+    return updateDeliveryNoteDraft(context.user.id, data.id, data.draft);
   });
 
 export const removeDeliveryNote = createServerFn({ method: "POST" })
@@ -138,10 +136,11 @@ export const renderDeliveryNotePreview = createServerFn({ method: "POST" })
   .validator(deliveryNotePreviewSchema)
   .handler(({ data }) => deliveryNotePreview(data));
 
+/** Festschreiben des Stands, den das Speichern davor zurückgegeben hat (draft-version.ts) */
 export const finalizeDeliveryNoteDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.uuid())
-  .handler(({ data, context }) => finalizeDeliveryNote(context.user.id, data));
+  .validator(z.object({ id: z.uuid(), version: draftVersionSchema }))
+  .handler(({ data, context }) => finalizeDeliveryNote(context.user.id, data.id, data.version));
 
 /** Storno eines festgeschriebenen Lieferscheins (#2711) */
 export const cancelDeliveryNoteFn = createServerFn({ method: "POST" })

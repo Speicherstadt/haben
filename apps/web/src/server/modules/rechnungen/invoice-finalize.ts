@@ -19,6 +19,7 @@ import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numbere
 import { lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { assertDraftVersion } from "./draft-version.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
@@ -200,9 +201,16 @@ function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company
  * Festschreiben: Nummer ziehen, PDF und XML erzeugen, sperren und buchen – alles in einer
  * Transaktion. Schlägt etwas fehl, bleibt der Entwurf ohne Nummer und es entsteht keine Lücke.
  * `umsatzStand` ist der vereinnahmte Umsatz für die Rückfrage zur Kleinunternehmergrenze (`kleinunternehmerStand`).
+ * Mit `version` nur der Stand, den die Person gespeichert oder geladen hat (draft-version.ts).
  */
-export async function finalizeInvoice(actor: string, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung): Promise<Invoice> {
-  return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt));
+export async function finalizeInvoice(
+  actor: string,
+  id: string,
+  umsatzStand: UmsatzStand,
+  bestaetigt?: UmsatzgrenzeBestaetigung,
+  version?: string,
+): Promise<Invoice> {
+  return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt, version));
 }
 
 /**
@@ -225,11 +233,13 @@ function documentReference(invoice: Pick<Invoice, "number" | "issueDate"> | null
 }
 
 /** Festschreiben in einer laufenden Transaktion; prüft dort, was finalizeIssues meldet */
-export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung): Promise<Invoice> {
+export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung, version?: string): Promise<Invoice> {
   // Angebote zuerst (lockQuotes): Die Prüfungen gegen andere Rechnungen desselben Angebots laufen erst unter der Sperre
   const [peek] = await tx.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, id));
   const quoteIds = await lockQuotes(tx, await quotesTouching(tx, [id, peek?.correctsId]));
   let invoice = await lockDraft(tx, id);
+  // Vor dem Kurs unten: Der schreibt selbst in den Entwurf
+  await assertDraftVersion(tx, schema.invoices, id, version, (message) => new InvoiceError(message));
   await assertQuotesLocked(tx, quoteIds, [id, invoice.correctsId]);
   // Inzwischen veröffentlichten Kurs übernehmen, bevor geprüft wird
   if (await applyRateToDraft(tx, invoice)) invoice = await lockDraft(tx, id);

@@ -30,6 +30,7 @@ function InvoicePage() {
           key={invoice.updatedAt.toISOString()}
           action={draftAction}
           id={invoice.id}
+          version={data.version}
           kind={invoice.kind}
           initial={draftInitial(data, invoice)}
           contacts={data.contacts}
