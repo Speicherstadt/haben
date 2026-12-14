@@ -336,9 +336,14 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     expect(block(GESPERRTE_FELDER)["border-color"]).toBe("var(--line)");
   });
 
+  const gesperrteAuswahl = 'input:is([type="checkbox"], [type="radio"]):disabled';
+  it("im Druck und bei erzwungenen Farben zeichnet der Browser die gesperrte Auswahl", () => {
+    expect(css).toContain(`@media screen and (forced-colors: none) {\n${gesperrteAuswahl} {`);
+  });
+
   // Auch eine gesperrte Auswahl muss ablesbar sein, etwa nach der Buchung der AfA (#3172).
   it("gesperrte Kästchen und Optionsfelder haben den blassen Rahmen und die Fläche gesperrter Felder", () => {
-    expect(block('input:is([type="checkbox"], [type="radio"]):disabled')).toMatchObject({
+    expect(block(gesperrteAuswahl)).toMatchObject({
       appearance: "none",
       border: "1px solid var(--line)",
       "background-color": "var(--ground)",
