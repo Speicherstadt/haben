@@ -143,7 +143,7 @@ In **Vertrags- oder Kundennummer** und **Notiz an jedem Beleg** ersetzt Haben be
 
 ### Was zu jedem Termin entsteht
 
-Haben prüft stündlich, ob ein Termin fällig ist; der Knopf **… fällige Belege jetzt anlegen** in der Liste nennt die Zahl der Belege, die er anlegt, nicht die der Vorlagen, und startet den Lauf sofort. Verpasste Termine, etwa weil Haben aus war, holt der Lauf mit ihrem Datum nach.
+Haben prüft stündlich, ob ein Termin fällig ist; der Knopf **… fällige Belege jetzt anlegen** in der Liste nennt die Zahl der Belege, die er anlegt, nicht die der Vorlagen, und öffnet die Rückfrage mit der Zahl der Belege, den betroffenen Vorlagen sowie dem ersten und letzten Termin. Erst die Aktion der Rückfrage startet den Lauf; **Abbrechen** legt nichts an. Verpasste Termine, etwa weil Haben aus war, holt der Lauf mit ihrem Datum nach.
 
 - **Ein Beleg „Zu prüfen“** mit Lieferant, Vertragsnummer, Termin als Belegdatum, Fälligkeit, Bezahlung und den Positionen der Vorlage. In der Liste steht er mit „Dauerbeleg“. Du buchst ihn wie jeden Beleg, auch im Bankabgleich mit **Buchen und zuordnen**.
 - **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](auswertungen.md) liegt er bei jedem Beleg.

@@ -1,6 +1,7 @@
 import { dauerbelegSummen, formatEuro, recurrenceLabel } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -8,8 +9,9 @@ import { getDauerbelegList, runDauerbelegeNow } from "../../../server/functions/
 import { RecurringDocumentStatus } from "../../../components/RecurringStatus.tsx";
 import { kategorienDerVorlage } from "../../../lib/dauerbeleg.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
-import { faelligeBelege } from "./-faellige.ts";
+import { faelligeUebersicht } from "./-faellige.ts";
 import { FaelligeJetztAnlegen } from "./-faellige-knopf.tsx";
+import { FaelligeRueckfrage } from "./-faellige-rueckfrage.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/")({
   loader: () => getDauerbelegList(),
@@ -22,7 +24,8 @@ function DauerbelegePage() {
   const router = useRouter();
   const runNow = useServerFn(runDauerbelegeNow);
   const { busy, notice, setNotice, run } = useAction();
-  const faellig = faelligeBelege(
+  const [rueckfrage, setRueckfrage] = useState(false);
+  const faellig = faelligeUebersicht(
     items.map(({ vorlage }) => vorlage),
     today,
   );
@@ -44,7 +47,7 @@ function DauerbelegePage() {
           <h1>Dauerbelege</h1>
         </div>
         <div className="actions">
-          <FaelligeJetztAnlegen anzahl={faellig} busy={busy} onRun={onRun} />
+          <FaelligeJetztAnlegen anzahl={faellig.belege} busy={busy} onRun={() => setRueckfrage(true)} />
           <Link to="/dauerbelege/neu" className="btn btn-primary">
             Neuer Dauerbeleg
           </Link>
@@ -54,6 +57,7 @@ function DauerbelegePage() {
         Wiederkehrende Ausgaben legst du einmal mit Betrag und Intervall an; Haben macht zu jedem Termin einen Beleg zum Prüfen daraus und schlägt ihn im
         Bankabgleich vor.
       </p>
+      <FaelligeRueckfrage open={rueckfrage} uebersicht={faellig} onConfirm={onRun} onClose={() => setRueckfrage(false)} />
       <NoticeBanner notice={notice} />
       <section className="card" aria-label="Dauerbelege">
         {items.length === 0 ? (
