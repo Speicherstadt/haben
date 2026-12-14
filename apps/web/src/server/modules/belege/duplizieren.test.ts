@@ -379,4 +379,126 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     const nachher = await duplizieren.duplicateDocument(actor, id, jpeg());
     expect(await kontierung(nachher.id)).toEqual(erwartet);
   });
+
+  /*
+   * Unvollständige Aufteilung aus dem früheren Formular (Review #3110): Die Beträge je Satz standen am Beleg, die Zeilen
+   * deckten nur einen Teil. Das Duplikat behält die Beträge je Satz; was noch nicht aufgeteilt war, wird eine Position ohne
+   * Kategorie. Telefonrechnung: 100,00 € netto, 19,00 € Steuer, aufgeteilt nur 60,00 € Telefon und 20,00 € Privatentnahme.
+   */
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const) {
+    it(`${kontenrahmen}, ${versteuerung}: EUR-Altentwurf behält 100 EUR netto und 19 EUR USt trotz Aufteilung 6000/2000`, async () => {
+      await reset(kontenrahmen, versteuerung);
+      const { id } = await documents.uploadDocument(actor, jpeg());
+      await documents.updateDocument(actor, id, {
+        supplierName: "Telefonica",
+        supplierUstId: "",
+        invoiceNumber: "T-1",
+        documentDate: "2026-09-15",
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 8_000, tax: 1_520 }],
+        positions: [
+          { category: "telefon", taxRate: 1900, net: 6_000 },
+          { category: "privatentnahme", taxRate: 1900, net: 2_000 },
+        ],
+      });
+      await sql`update document_amounts set net = 10000, tax = 1900 where document_id = ${id}`;
+
+      const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+      const copy = (await documents.getDocument(copyId))!;
+      expect(copy.amounts.map((a) => [a.net, a.tax])).toEqual([[10_000, 1_900]]);
+      expect(copy.positionen.map(({ category, net }) => ({ category, net }))).toEqual([
+        { category: "telefon", net: 6_000 },
+        { category: "privatentnahme", net: 2_000 },
+        { category: null, net: 2_000 },
+      ]);
+      // Ohne Kategorie ist das Duplikat nicht buchbar, bis jemand den Rest kontiert
+      expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).not.toEqual([]);
+      const original = (await documents.getDocument(id))!;
+      expect(original.amounts.map((a) => [a.net, a.tax])).toEqual([[10_000, 1_900]]);
+
+      // Mit kontiertem Rest bucht das Duplikat 119,00 € wie das Original
+      await documents.updateDocument(actor, copyId, {
+        supplierName: "Telefonica",
+        supplierUstId: "",
+        invoiceNumber: "T-1",
+        documentDate: today(),
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+        positions: [
+          { category: "telefon", taxRate: 1900, net: 8_000 },
+          { category: "privatentnahme", taxRate: 1900, net: 2_000 },
+        ],
+      });
+      await documents.bookDocument(actor, copyId);
+      const [summe] = await sql`select sum(l.credit)::int as haben from journal_lines l join journal_entries e on e.id = l.entry_id
+        where e.source_id = ${copyId}`;
+      expect(summe!.haben).toBe(11_900);
+    });
+  }
+
+  it("Fremdwährung: zwei leere Aufteilungszeilen behalten 100 USD netto; ein nicht aufgeteilter Satz bleibt", async () => {
+    await reset("SKR03", "soll");
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Figma Inc.",
+      supplierUstId: "",
+      invoiceNumber: "F-1003",
+      documentDate: "2026-09-15",
+      dueDate: null,
+      payment: "bank",
+      note: "",
+      currency: "USD",
+      exchangeRate: null,
+      amounts: [
+        { taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 },
+        { taxRate: 700, net: 0, tax: 0, originalNet: 5_000, originalTax: 350 },
+      ],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 5_000 },
+        { category: "software", taxRate: 1900, net: 5_000 },
+        { category: "literatur", taxRate: 700, net: 5_000 },
+      ],
+    });
+    // Früheres Formular: zwei leere Zeilen zu 19 %, der Satz zu 7 % gar nicht aufgeteilt
+    await sql`delete from document_splits where document_id = ${id} and tax_rate = 700`;
+    await sql`update document_splits set original_net = null, net = 0 where document_id = ${id}`;
+
+    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+    const copy = (await documents.getDocument(copyId))!;
+    expect(copy.amounts.map((a) => [a.taxRate, a.originalNet, a.originalTax])).toEqual([
+      [1900, 10_000, 1_900],
+      [700, 5_000, 350],
+    ]);
+    expect(copy.positionen.map(({ category, taxRate, originalNet }) => ({ category, taxRate, originalNet }))).toEqual([
+      { category: "telefon", taxRate: 1900, originalNet: 0 },
+      { category: "software", taxRate: 1900, originalNet: 0 },
+      { category: null, taxRate: 1900, originalNet: 10_000 },
+      { category: null, taxRate: 700, originalNet: 5_000 },
+    ]);
+  });
+
+  it("lehnt ab, wenn die Positionen mehr ergeben als die Beträge je Satz", async () => {
+    await reset("SKR03", "soll");
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Telefonica",
+      supplierUstId: "",
+      invoiceNumber: "T-2",
+      documentDate: "2026-09-15",
+      dueDate: null,
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: 12_000, tax: 2_280 }],
+      positions: [{ category: "telefon", taxRate: 1900, net: 12_000 }],
+    });
+    await sql`update document_amounts set net = 10000, tax = 1900 where document_id = ${id}`;
+    await expect(duplizieren.duplicateDocument(actor, id, jpeg())).rejects.toThrow(/mehr als/);
+  });
 });

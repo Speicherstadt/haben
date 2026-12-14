@@ -47,7 +47,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     vorgabe,
   );
   const fremd = original.currency !== "EUR";
-  const lautBeleg = fremd ? nettoLautBeleg(positionen, amounts) : [];
+  const { netto, rest } = nettoJePosition(positionen, amounts, fremd);
   return {
     supplierName: original.supplierName,
     supplierUstId: original.supplierUstId,
@@ -69,40 +69,57 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
       originalNet: a.originalNet,
       originalTax: a.originalTax,
     })),
-    positions: positionen.map((p, i) => ({
-      category: p.category as ExpenseCategory | null,
-      ownAccountId: p.ownAccountId,
-      kost1Id: p.kost1Id,
-      kost2Id: p.kost2Id,
-      taxRate: p.taxRate as Satz,
-      net: fremd ? lautBeleg[i]! : p.net,
-      tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
-      description: p.description,
-      parentId: p.parentId ?? null,
-      allocation: p.allocation ?? null,
-    })),
+    positions: [
+      ...positionen.map((p, i) => ({
+        category: p.category as ExpenseCategory | null,
+        ownAccountId: p.ownAccountId,
+        kost1Id: p.kost1Id,
+        kost2Id: p.kost2Id,
+        taxRate: p.taxRate as Satz,
+        net: netto[i]!,
+        tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
+        description: p.description,
+        parentId: p.parentId ?? null,
+        allocation: p.allocation ?? null,
+      })),
+      ...rest.map(({ taxRate, net }) => ({ category: null, taxRate: taxRate as Satz, net })),
+    ],
   };
 }
 
 /**
- * Netto laut Beleg je Position in Fremdwährung. Einer Aufteilung des früheren Formulars fehlt es (original_net leer);
- * für ihren Satz teilt Haben das Netto laut Beleg des Satzes nach dem gespeicherten Netto der Positionen. Das ist vor dem
- * Kurs das eingegebene, danach das umgerechnete in Euro; das Verhältnis bleibt dasselbe.
+ * Netto je Position in Belegwährung und der Rest je Satz, den die Positionen noch nicht decken. Eine Aufteilung des
+ * früheren Formulars deckte die Beträge je Satz nicht immer ganz, und in Fremdwährung fehlt ihr das Netto laut Beleg
+ * (original_net leer). Das Duplikat behält die Beträge je Satz (docs/belege.md, Beträge je Steuersatz): Der Rest wird eine
+ * Position ohne Kategorie. Ohne Netto laut Beleg teilt Haben das Netto laut Beleg des Satzes nach dem gespeicherten Netto
+ * der Positionen und dem Rest; das ist vor dem Kurs das eingegebene, danach das umgerechnete in Euro. Ergeben die
+ * Positionen mehr als ihr Satz, lässt sich nicht sagen, welcher Betrag gilt: dann kein Duplikat.
  */
-function nettoLautBeleg(positionen: readonly Belegposition[], amounts: readonly DocumentAmount[]): Cents[] {
-  const saetze = new Set(positionen.filter((p) => p.originalNet === null).map((p) => p.taxRate));
-  const anteil = new Map(
-    [...saetze].flatMap((satz) => {
-      const plaetze = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
-      const gesamt = amounts.find((a) => a.taxRate === satz)?.originalNet ?? 0;
-      const anteile = distribute(
-        gesamt,
-        plaetze.map((i) => positionen[i]!.net),
-      );
-      return plaetze.map((platz, k) => [platz, anteile[k]!] as const);
-    }),
-  );
-  return positionen.map((p, i) => anteil.get(i) ?? p.originalNet ?? 0);
+function nettoJePosition(
+  positionen: readonly Belegposition[],
+  amounts: readonly DocumentAmount[],
+  fremd: boolean,
+): { netto: Cents[]; rest: { taxRate: BasisPoints; net: Cents }[] } {
+  const saetze = [...new Set([...amounts.map((a) => a.taxRate), ...positionen.map((p) => p.taxRate)])];
+  const jeSatz = saetze.map((satz) => {
+    const plaetze = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
+    const betrag = amounts.find((a) => a.taxRate === satz);
+    const gesamt = (fremd ? betrag?.originalNet : betrag?.net) ?? 0;
+    const ohneLautBeleg = fremd && plaetze.some((i) => positionen[i]!.originalNet === null);
+    // Bezug der gespeicherten Nettos: vor dem Kurs (Euro noch 0) die Belegwährung, danach Euro
+    const bezug = ohneLautBeleg && betrag?.net ? betrag.net : gesamt;
+    const gespeichert = plaetze.map((i) => (fremd && !ohneLautBeleg ? positionen[i]!.originalNet! : positionen[i]!.net));
+    const offen = bezug - gespeichert.reduce((s, n) => s + n, 0);
+    if (offen !== 0 && Math.sign(offen) !== Math.sign(bezug))
+      throw new DocumentError("Die Positionen des Belegs ergeben mehr als seine Beträge je Steuersatz. Korrigiere den Beleg, dann dupliziere ihn.");
+    const anteile = ohneLautBeleg ? distribute(gesamt, [...gespeichert, offen]) : [...gespeichert, offen];
+    return { satz, plaetze, anteile };
+  });
+  const netto = new Map(jeSatz.flatMap(({ plaetze, anteile }) => plaetze.map((platz, k) => [platz, anteile[k]!] as const)));
+  return {
+    netto: positionen.map((_, i) => netto.get(i) ?? 0),
+    rest: jeSatz.flatMap(({ satz, anteile }) => (anteile.at(-1) ? [{ taxRate: satz, net: anteile.at(-1)! }] : [])),
+  };
 }
 
 /**
