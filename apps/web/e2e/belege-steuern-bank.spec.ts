@@ -772,6 +772,8 @@ test("Anlage: Speichern lässt die Eingaben im jeweils anderen Formular stehen (
 
   await betrag.fill("100");
   await bestaetigung.check();
+  // Eine Korrektur des Tages ändert keines der fünf Jahre der Sonder-AfA.
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-02");
   await name.fill("Werkbank vier  ");
   await speichern.click();
   await expect(name).toHaveValue("Werkbank vier");
@@ -797,6 +799,20 @@ test("Anlage: Speichern lässt die Eingaben im jeweils anderen Formular stehen (
   await page.reload();
   await expect(notiz).toHaveValue("Noch nicht gespeichert");
   await expect(betrag).toHaveValue("120,00");
+});
+
+test("Anlage: Nach dem Speichern der Sonder-AfA erscheint die in einem anderen Tab gespeicherte Notiz (#3191)", async () => {
+  const tab = await page.context().newPage();
+  await gehe(tab, page.url());
+  await tab.getByRole("textbox", { name: "Notiz" }).fill("Im zweiten Tab ergänzt");
+  await tab.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(tab.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await tab.close();
+
+  await page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
+  await page.getByRole("button", { name: "Sonder-AfA speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Notiz" })).toHaveValue("Im zweiten Tab ergänzt");
 });
 
 test("Anlage: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
