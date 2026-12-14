@@ -9,6 +9,7 @@ import {
   electricPriceLimit,
   formatEuro,
   PRIVATE_USE_RATE_LABELS,
+  parseEuro,
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
@@ -18,7 +19,7 @@ import { AssetPrivateUsePreview } from "./AssetPrivateUsePreview.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
-import type { AssetErrorKey, AssetState } from "./asset-form-lesen.ts";
+import { type AssetErrorKey, type AssetState, rateHint } from "./asset-form-lesen.ts";
 import { FieldGroup } from "./FieldGroup.tsx";
 import { Select, type SelectOption } from "./Select.tsx";
 
@@ -184,16 +185,6 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
-/**
- * Hinweis am Satz, wo Haben 0,5 % für einen Plug-in-Hybrid vorschlägt (ab 2019): Ob er begünstigt ist, weiß Haben nicht
- * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2, 4 und 5 EStG). Vor 2019 gibt es kein 0,5 %, bei einer Anlage dort 1 % mit
- * Batterieabschlag. Auch im Formular gemieteter und geleaster Fahrzeuge (`LeasedVehicleForm`), dort ohne Vorschlag
- * (`null`), solange Listenpreis oder Beginn fehlen.
- */
-export function rateHint(drive: CarDrive, suggestion: PrivateUseRate | null): string | undefined {
-  return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %." : undefined;
-}
-
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode, bis zur ersten AfA-Buchung; danach `AssetPrivateUseBooked` */
 export function AssetPrivateUse({
   v,
@@ -232,7 +223,7 @@ export function AssetPrivateUse({
           <Field label="Antrieb">
             {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
           </Field>
-          <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)} announceHint>
+          <Field label="Satz je Monat" hint={rateHint(v.drive, parseEuro(v.listPrice), v.acquisitionDate, effectiveRate)} announceHint>
             {(control) => (
               <Select
                 {...control}
@@ -242,7 +233,8 @@ export function AssetPrivateUse({
               />
             )}
           </Field>
-          <label className="checkbox" style={{ alignSelf: "end" }}>
+          {/* Eigene Zeile: Unten bündig stünde es neben dem Hinweis am Satz statt neben der Auswahl (DESIGN.md, Felder) */}
+          <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
             <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
             Umsatzsteuer auf die Privatnutzung
           </label>
