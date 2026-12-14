@@ -220,9 +220,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     const [asset] = await tx.select().from(schema.assets).where(eq(schema.assets.id, id)).for("update");
     if (!asset) throw new AssetUserError("Anlage nicht gefunden.");
     const company = await loadCompany(tx);
-    const years = (
-      await tx.select({ year: schema.assetDepreciations.year }).from(schema.assetDepreciations).where(eq(schema.assetDepreciations.assetId, id))
-    ).map((r) => r.year);
+    const years = (await bookedYears([id], tx)).get(id) ?? [];
     const booked = years.length > 0 || asset.openingEntryId !== null;
     const lastBooked = years.length ? Math.max(...years) : null;
 
@@ -281,29 +279,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
-    if (next.specialDepreciation.length > 0) {
-      try {
-        const taxSchedule = depreciationSchedule({
-          ...scheduleInput(next, iab),
-          specialDepreciation: next.specialDepreciation,
-        });
-        if (next.openingDate && !nutztHandelsplan(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
-          throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
-        }
-      } catch (error) {
-        if (error instanceof AssetError) throw new AssetUserError(error.message);
-        throw error;
-      }
-    }
-
-    const bookInput = {
-      ...scheduleInput(next, nutztHandelsplan(company.rechtsform) ? 0 : iab),
-      specialDepreciation: nutztHandelsplan(company.rechtsform) ? undefined : next.specialDepreciation,
-    };
-    const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-    const rateIssues = booked ? [] : privateUseRateIssues(next);
-    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform), ...rateIssues];
-    if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
+    validateUpdatedAsset(next, company.rechtsform, booked, iab);
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
       .update(schema.assets)
@@ -312,6 +288,27 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       .returning();
     return updated!;
   });
+}
+
+function validateUpdatedAsset(next: Asset, rechtsform: Company["rechtsform"], booked: boolean, iab: number | undefined) {
+  const handelsplan = nutztHandelsplan(rechtsform);
+  if (next.specialDepreciation.length > 0) {
+    try {
+      const taxSchedule = depreciationSchedule({ ...scheduleInput(next, iab), specialDepreciation: next.specialDepreciation });
+      if (next.openingDate && !handelsplan && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
+        throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
+      }
+    } catch (error) {
+      if (error instanceof AssetError) throw new AssetUserError(error.message);
+      throw error;
+    }
+  }
+  const bookInput = { ...scheduleInput(next, handelsplan ? 0 : iab), specialDepreciation: handelsplan ? undefined : next.specialDepreciation };
+  // Gesperrte Altdaten dürfen eine Änderung der Bezeichnung oder des Abgangs nicht verhindern.
+  const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
+  const rateIssues = booked ? [] : privateUseRateIssues(next);
+  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...rateIssues];
+  if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
 }
 
 async function updatedCostCenters(tx: Tx, asset: Asset, input: CostCenterAssignment, booked: boolean): Promise<CostCenterAssignment> {

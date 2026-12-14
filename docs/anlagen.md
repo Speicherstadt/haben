@@ -259,7 +259,7 @@ In der **EÜR** steht der Entnahmewert als „Veräußerung oder Entnahme von An
 
 Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; in GmbH und UG fehlt das Feld deshalb.
 
-Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 EStG). Auf der Seite der Anlage hakst du **Auch privat genutzt** an und trägst ein:
+Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Auf der Seite der Anlage hakst du **Auch privat genutzt** an und trägst ein:
 
 | Feld | Bedeutung |
 |---|---|
@@ -276,11 +276,11 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 | Elektro, 2019 bis 2030 angeschafft, bis zur Preisgrenze | 0,25 % |
 | Elektro, 2019 bis 2030 angeschafft, über der Preisgrenze | 0,5 % |
 
-Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.000 € für Anschaffungen bis Ende 2023, 70.000 € von Januar 2024 bis Juni 2025 und 100.000 € ab Juli 2025. Für 2019 selbst galt auch bis zur Preisgrenze noch 0,5 %, erst ab 2020 gilt dort 0,25 % ([§ 52 Abs. 12 Satz 4 bis 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html)).
+Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.000 € für Anschaffungen bis Ende 2023, 70.000 € von Januar 2024 bis Juni 2025 und 100.000 € ab Juli 2025 ([§ 52 Abs. 12 Satz 4 bis 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html)).
 
-**Reine Elektroautos:** Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei einer älteren Anlage prüft Haben ihn erst beim nächsten Speichern, solange die Privatnutzung noch änderbar ist. Gebuchte Jahre bleiben unverändert.
-
-Bei Plug-in-Hybriden prüfst du selbst, ob CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
+- **Reine Elektroautos** prüft Haben bei Anschaffung bis Ende 2030. Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei bestehenden Anlagen geschieht das erst beim nächsten Speichern und nur, solange die Privatnutzung änderbar ist. Gebuchte Jahre bleiben unverändert.
+- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Für 2019 galt 0,5 %, ab 2020 gilt 0,25 %. Erfasst du beide Zeiträume in Haben, lehnt es nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
+- **Bei Plug-in-Hybriden** prüfst du selbst, ob CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 

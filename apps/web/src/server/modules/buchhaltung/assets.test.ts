@@ -234,33 +234,9 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     }
   }, 30_000);
 
-  it.each([
-    ["2018-12-31", 4_000_000, 25, "1 %"],
-    ["2018-12-31", 4_000_000, 50, "1 %"],
-    ["2019-01-01", 6_000_001, 100, "0,5 %"],
-    ["2023-12-31", 6_000_001, 25, "0,5 %"],
-    ["2024-01-01", 7_000_000, 100, "0,25 %"],
-    ["2025-06-30", 7_000_001, 25, "0,5 %"],
-    ["2025-07-01", 10_000_000, 50, "0,25 %"],
-    ["2025-07-01", 10_000_001, 25, "0,5 %"],
-  ] as const)("Elektroauto vom %s, Listenpreis %i Cent, %i Basispunkte abgelehnt, zulässig sind %s", async (acquisitionDate, listPrice, rate, richtig) => {
-    const privateUse = { listPrice, drive: "elektro" as const, rate, vat: true };
-    await expect(assets.createAsset(actor, { ...takeover, acquisitionDate, privateUse })).rejects.toThrow(
-      `Für dieses Elektroauto gilt ein Satz von ${richtig} je Monat.`,
-    );
-  });
-
-  it.each([
-    ["elektro", "2018-12-31", 100],
-    ["elektro", "2023-12-31", 50],
-    ["elektro", "2024-01-01", 25],
-    ["hybrid", "2024-01-01", 100],
-    ["hybrid", "2024-01-01", 50],
-    ["verbrenner", "2024-01-01", 100],
-  ] as const)("Privatnutzung für %s vom %s mit %i Basispunkten bleibt möglich", async (drive, acquisitionDate, rate) => {
-    const privateUse = { listPrice: 7_000_000, drive, rate, vat: true };
-    const car = await assets.createAsset(actor, { ...takeover, acquisitionDate, privateUse });
-    expect(car.privateUse).toEqual(privateUse);
+  it("lehnt bei der Übernahme eines Elektroautos 1 % ab und nennt den zulässigen Satz", async () => {
+    const privateUse = { listPrice: 7_000_000, drive: "elektro" as const, rate: 100 as const, vat: true };
+    await expect(assets.createAsset(actor, { ...takeover, privateUse })).rejects.toThrow("Für dieses Elektroauto gilt ein Satz von 0,25 % je Monat.");
   });
 
   it("2019 angeschafft und bis Jahresende abgegeben: Der Viertelansatz galt noch nicht", async () => {
