@@ -1,7 +1,7 @@
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
@@ -24,10 +24,11 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
+import { optionList, pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
 import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
-import { abgearbeitet, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { abgearbeitet, aufgeklappt, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -63,37 +64,85 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   }
   await go("/anlagen");
   const iab = page.getByRole("region", { name: "Investitionsabzugsbeträge" });
-  await iab.getByText("IAB erfassen", { exact: true }).click();
-  await iab.getByLabel("Erfassung").selectOption("altbestand");
+  const hilfe = iab.getByRole("button", { name: "Was ist ein Investitionsabzugsbetrag?" });
+  await hilfe.focus();
+  await expect(iab.getByRole("tooltip")).toBeVisible();
+  await expect(hilfe).toHaveAccessibleDescription(/bis zu 50 %/);
+  await hilfe.hover();
+  await page.mouse.move(0, 0);
+  await expect(hilfe).toBeFocused();
+  await expect(iab.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(iab.getByRole("tooltip")).toBeHidden();
+  await iab.locator("summary").first().focus();
+  await hilfe.focus();
+  await iab.getByRole("tooltip").hover();
+  await page.keyboard.press("Tab");
+  await expect(hilfe).not.toBeFocused();
+  await expect(iab.getByRole("tooltip")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(iab.getByRole("tooltip")).toBeHidden();
+  await iab.locator("summary").first().focus();
+  await hilfe.hover();
+  await expect(iab.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(iab.getByRole("tooltip")).toBeHidden();
+  await iab.getByRole("heading", { name: "IAB erfassen" }).click();
+  // Der Knopf zum Speichern steht unten im Block, im Teil, den das Aufgleiten zuletzt freigibt (#3001)
+  await aufgeklappt(iab.locator("details", { has: page.getByRole("heading", { name: "IAB erfassen" }) }));
+  await iab.getByRole("button", { name: "IAB speichern" }).click();
+  await expect(iab.getByLabel("Abzugsbetrag in Euro", { exact: true })).toBeFocused();
+  await expect(iab.getByLabel("Abzugsbetrag in Euro", { exact: true })).toHaveAccessibleDescription("Trag den Betrag ein, etwa 1.234,56.");
+  await iab.getByRole("radio", { name: "Bereits erklärter Altbestand" }).check();
   await iab.getByLabel("Abzugsjahr").fill(String(YEAR - 1));
   // Leer abgeschickt: Die Meldung steht am Feld, der Fokus dort
   await iab.getByRole("button", { name: "IAB speichern" }).click();
   await expect(iab.getByLabel("Offener Altbestand in Euro")).toBeFocused();
-  await expect(iab.getByLabel("Offener Altbestand in Euro")).toHaveAccessibleDescription("Offener Altbestand in Euro fehlt.");
+  await expect(iab.getByLabel("Offener Altbestand in Euro")).toHaveAccessibleDescription("Trag den Betrag ein, etwa 1.234,56.");
   await iab.getByLabel("Offener Altbestand in Euro").fill("20.000,00");
   await iab.getByRole("button", { name: "IAB speichern" }).click();
-  await expect(iab.getByText("Offen: 20.000,00 €")).toBeVisible();
+  await expect(iab.getByText("20.000,00 € · bis")).toBeVisible();
 
-  await iab.getByText("IAB einer Anlage zuordnen", { exact: true }).click();
-  await iab.getByLabel("Investitionsabzugsbetrag", { exact: true }).selectOption({ label: `${YEAR - 1} · offen 20.000,00\u00a0€` });
-  await iab.getByLabel("Anlage", { exact: true }).selectOption({ label: "IAB-Testmaschine" });
+  await iab.getByRole("heading", { name: "IAB einer Anlage zuordnen" }).click();
+  await aufgeklappt(iab.locator("details", { has: page.getByRole("heading", { name: "IAB einer Anlage zuordnen" }) }));
+  await iab.getByRole("button", { name: "IAB zuordnen" }).click();
+  await expect(iab.getByLabel("Investitionsabzugsbetrag", { exact: true })).toBeFocused();
+  await expect(iab.getByLabel("Investitionsabzugsbetrag", { exact: true })).toHaveAccessibleDescription("Wähle den Investitionsabzugsbetrag.");
+  await pickOption(iab.getByLabel("Investitionsabzugsbetrag", { exact: true }), `${YEAR - 1} · offen 20.000,00\u00a0€`);
+  await pickOption(iab.getByLabel("Anlage", { exact: true }), "IAB-Testmaschine");
   await iab.getByLabel("Hinzurechnung in Euro").fill("15.000,00");
-  await iab.getByLabel("Optionale Herabsetzung in Euro").fill("15.000,00");
+  await iab.getByLabel("Herabsetzung in Euro").fill("15.000,00");
   // Ohne Haken meldet sich das Kästchen selbst
-  const nutzung = iab.getByRole("checkbox", { name: /Das bewegliche/ });
+  const nutzung = iab.getByRole("checkbox", { name: "Voraussetzungen für das Wirtschaftsgut erfüllt" });
   await iab.getByRole("button", { name: "IAB zuordnen" }).click();
   await expect(nutzung).toBeFocused();
-  await expect(nutzung).toHaveAccessibleDescription("Bestätigung der Nutzung fehlt.");
+  await expect(nutzung).toHaveAccessibleDescription(/^Bestätige die Voraussetzungen für das Wirtschaftsgut\./);
   await nutzung.check();
   await expect(nutzung).not.toHaveAttribute("aria-invalid");
+  // Eine ausdrückliche Null ist wie das leere optionale Feld: zuordnen, ohne die AfA-Basis zu mindern.
+  await iab.getByLabel("Herabsetzung in Euro").fill("0,00");
   await iab.getByRole("button", { name: "IAB zuordnen" }).click();
-  await expect(iab.getByText("Offen: 5.000,00 €")).toBeVisible();
+  await expect(iab.getByText("5.000,00 € · bis")).toBeVisible();
+  const zuordnungen = iab.getByRole("table", { name: "Zugeordnete Anlagen" });
+  await expect(zuordnungen.getByRole("cell", { name: "0,00 €", exact: true })).toBeVisible();
+  await iab.getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
+  await expect(iab.getByText("20.000,00 € · bis")).toBeVisible();
+  await pickOption(iab.getByLabel("Investitionsabzugsbetrag", { exact: true }), `${YEAR - 1} · offen 20.000,00\u00a0€`);
+  await pickOption(iab.getByLabel("Anlage", { exact: true }), "IAB-Testmaschine");
+  await iab.getByLabel("Hinzurechnung in Euro").fill("15.000,00");
+  await iab.getByLabel("Herabsetzung in Euro").fill("15.000,00");
+  await nutzung.check();
+  await iab.getByRole("button", { name: "IAB zuordnen" }).click();
+  await expect(iab.getByText("5.000,00 € · bis")).toBeVisible();
   await expect(page.getByRole("region", { name: "Anlagen", exact: true }).getByText("IAB-Testmaschine")).toBeVisible();
 
   await iab.getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
-  await expect(iab.getByText("Offen: 20.000,00 €")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
+  await expect(iab.getByText("20.000,00 € · bis")).toBeVisible();
   await iab.getByRole("button", { name: "Rest zurücknehmen" }).click();
-  await expect(iab.getByText(`Korrektur für ${YEAR - 1}: 20.000,00 €`)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Rest zurücknehmen" }).click();
+  await expect(iab.getByText("zurückgenommen 20.000,00 €")).toBeVisible();
   const aufraeumen = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await aufraeumen`delete from assets where name = 'IAB-Testmaschine'`;
@@ -485,10 +534,10 @@ test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus g
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Fräse");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   // Bei degressiv gibt es keinen Hinweis unter der Auswahl, also zeigt auch aria-describedby nicht darauf
   await expect(form.getByRole("combobox", { name: "Abschreibung", exact: true })).not.toHaveAttribute("aria-describedby", /method-hint/);
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
@@ -511,10 +560,10 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription("Trag eine Bezeichnung ein.");
   await expect(form.getByLabel("Anschaffungskosten netto (€)")).toHaveAccessibleDescription("Trag die Anschaffungskosten netto ein, etwa 1.200,00.");
   await form.getByLabel("Bezeichnung").fill("Drehbank degressiv");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   // Wachstumschancengesetz: April bis Dezember 2024 höchstens das Doppelte des linearen Satzes und 20 %
   await expect(form.getByText("Höchstens 20 %; leer lassen für den Höchstsatz.")).toBeVisible();
@@ -559,11 +608,65 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await expect(plan.locator(".table-row", { hasText: /^2026/ })).not.toContainText("Sonder-AfA");
 });
 
+/** Linie über dem unteren Abschnitt und die Abstände darum: vom Inhalt des oberen bis zur Linie, von der Linie bis zur Überschrift */
+async function trennung(oben: Locator, unten: Locator) {
+  const inhalt = await oben.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom);
+  const { linie, y } = await unten.evaluate((el) => ({ linie: getComputedStyle(el).borderTop, y: el.getBoundingClientRect().top }));
+  const titel = (await unten.getByRole("heading", { level: 3 }).boundingBox())!.y;
+  return { linie, darueber: Math.round(y - inhalt), darunter: Math.round(titel - y) };
+}
+
+// Die Sonder-AfA steht als eigener Abschnitt über dem Anlagenformular: benannte Region, bündig mit dessen Abschnitten und
+// durch dieselbe Linie von „Anlage“ getrennt. Ohne Sonder-AfA (GWG) beginnt die Karte ohne Linie (#3160).
+test("Anlage: Sonder-AfA als Abschnitt bündig über dem Anlagenformular, mit Linie zur Anlage und ohne axe-Verstöße (#3160)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const fenster = page.viewportSize();
+  try {
+    const [linear] = await sql<{ id: string }[]>`insert into assets
+      (name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value)
+      values ('Fräse Abschnitt', 'sonstiges', 'linear', '0490', '2025-03-01', 1200000, 120, '2026-01-01', 1110000) returning id`;
+    const [gwg] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, opening_date, opening_book_value)
+      values ('Stuhl Abschnitt', 'sonstiges', 'gwg', '0480', '2025-03-01', 50000, '2026-01-01', 0) returning id`;
+    const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+    // Der Abschnitt um eine Überschrift, gefunden über sie, damit er auch ohne Namen (vor #3160) messbar ist
+    const teil = (name: string) => angaben.getByRole("heading", { name, level: 3, exact: true }).locator("..");
+    const obenLinie = (name: string) => teil(name).evaluate((el) => getComputedStyle(el).borderTopWidth);
+
+    for (const groesse of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(groesse);
+      await go(`/anlagen/${linear!.id}`);
+      await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Sonder-AfA nach § 7g EStG", "Anlage", "Abschreibung", "Abgang", "Notiz"]);
+      const region = angaben.getByRole("region", { name: "Sonder-AfA nach § 7g EStG", exact: true });
+      await expect.soft(region.getByRole("button", { name: "Sonder-AfA speichern" }), `${groesse.width}px: Region`).toBeVisible();
+      const links = await Promise.all((await angaben.getByRole("heading", { level: 3 }).all()).map(async (h) => (await h.boundingBox())!.x));
+      expect.soft(links, `${groesse.width}px: x der Überschriften`).toEqual(links.map(() => links[1]));
+      // Wie zwischen Anlage und Abschreibung; die Sonder-AfA ist der erste Abschnitt, über ihr keine Linie
+      const zwischen = await trennung(teil("Sonder-AfA nach § 7g EStG"), teil("Anlage"));
+      expect.soft(zwischen, `${groesse.width}px: Linie zwischen Sonder-AfA und Anlage`).toEqual(await trennung(teil("Anlage"), teil("Abschreibung")));
+      expect.soft(await obenLinie("Sonder-AfA nach § 7g EStG"), `${groesse.width}px: Linie über der Sonder-AfA`).toBe("0px");
+    }
+
+    await page.setViewportSize(fenster!);
+    await go(`/anlagen/${gwg!.id}`);
+    await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
+    expect(await obenLinie("Anlage"), "ohne Sonder-AfA keine Linie über der Anlage").toBe("0px");
+
+    await ohneAxeVerstoesse(page, [`/anlagen/${linear!.id}`]);
+  } finally {
+    await sql`delete from assets where name in ('Fräse Abschnitt', 'Stuhl Abschnitt')`;
+    await sql.end();
+    if (fenster) await page.setViewportSize(fenster);
+  }
+});
+
 test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12. fragt nach dem 01.01. (#2714)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Drehbank Stichtag");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2025-10-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.200,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
@@ -608,11 +711,11 @@ test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wir
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Notebook mit Haken");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
   await form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen").check();
   // Computer: Nutzungsdauer ein Jahr, ohne Erinnerungswert; das ausgeblendete Häkchen darf nicht mitgehen
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Computer, Hardware und Software" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Computer, Hardware und Software");
   await expect(form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen")).toHaveCount(0);
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.500,00");
@@ -628,7 +731,7 @@ test("Anlage: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", asyn
   const form = page.getByRole("region", { name: "Angaben" });
   const bezeichnung = form.getByLabel("Bezeichnung");
   await bezeichnung.fill("Werkbank Sperre");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
@@ -671,7 +774,7 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera Entnahme");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
@@ -715,12 +818,147 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenverzeichnis offen, in der BWA, nach dem Löschen weg (#3085)", async () => {
+  const jahr = YEAR - 1;
+  await go(`/anlagen?jahr=${jahr}`);
+  const karte = page.getByRole("region", { name: "Gemietete und geleaste Fahrzeuge" });
+  await karte.getByRole("link", { name: "Fahrzeug erfassen" }).click();
+  await page.waitForURL(/\/anlagen\/fahrzeuge\/neu$/);
+  const form = page.getByRole("region", { name: "Angaben" });
+  // Ohne Angaben: Fehler an der Bezeichnung, der Fokus steht dort
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(form.getByLabel("Bezeichnung")).toBeFocused();
+  await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription(/Trag eine Bezeichnung ein/);
+  await form.getByLabel("Bezeichnung").fill("Leasing E-Auto");
+  await form.getByLabel("Bruttolistenpreis (€)").fill("80.000,00");
+  // Der Vorschlag richtet sich nach dem Beginn des Leasings: 80.000 € liegen bis Juni 2025 über der Grenze, danach darunter
+  const satz = form.getByRole("combobox", { name: "Satz je Monat" });
+  await form.getByLabel("Leasing ab").fill("2025-06-30");
+  await expect(satz).toHaveText("0,5 % (Vorschlag)");
+  await form.getByLabel("Leasing ab").fill(`${jahr}-07-01`);
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  // Antrieb und Satz als Auswahl wie im Anlageformular (#3148): Der Vorschlag folgt dem Antrieb, die Erklärung je Satz
+  // nennt den Beginn des Leasings statt der Anschaffung, ein gewählter Satz bleibt (Review #3143)
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Leasing ab 2019: Elektroauto bis 100\.000\s€ Listenpreis$/,
+  );
+  await page.keyboard.press("Escape");
+  await pickOptionByKeyboard(satz, "1 %");
+  await expect(satz).toHaveText("1 %");
+  await expect(form).toContainText("Je Monat 800,00 € Entnahme");
+  await pickOption(satz, "0,25 % (Vorschlag)");
+  await expect(form).toContainText("Je Monat 200,00 € Entnahme, Umsatzsteuer 121,60 € auf 640,00 €");
+  // Der Listenpreis ist Pflicht wie Bezeichnung und Beginn; die Wahl der Umsatzsteuer erklärt der Hinweis, nicht ihr Name (Review #3143)
+  await expect(form.getByLabel("Bruttolistenpreis (€)")).toHaveAttribute("required", "");
+  await expect(form.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung", exact: true })).toHaveAccessibleDescription(
+    /voll ziehst; teilst du sie nach der Nutzung auf, aus/,
+  );
+  // „In Haben ab“ nur als Monatserster; leer rechnet Haben ab „Leasing ab“
+  const inHaben = form.getByLabel("In Haben ab");
+  await inHaben.fill(`${jahr}-08-15`);
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(inHaben).toBeFocused();
+  await expect(inHaben).toHaveAccessibleDescription(/ist ein Monatserster/);
+  await inHaben.fill("");
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await page.waitForURL(/\/anlagen\/fahrzeuge\/[0-9a-f-]{36}$/);
+  const fahrzeug = new URL(page.url()).pathname;
+  await expect(page.getByRole("region", { name: "Gebuchte Jahre" })).toContainText("Noch kein Jahr gebucht");
+
+  // Im Anlagenverzeichnis: sechs Monate offen, der Dialog zum Buchen nennt das Fahrzeug
+  await go(`/anlagen?jahr=${jahr}`);
+  const zeile = karte.getByRole("link", { name: /Leasing E-Auto/ });
+  await expect(zeile).toHaveAttribute("href", fahrzeug);
+  await expect(zeile).toContainText("6 Monate");
+  await expect(zeile).toContainText("1.200,00 €");
+  await expect(zeile).toContainText("729,60 €");
+  await expect(zeile).toContainText("Offen");
+  await page.getByRole("button", { name: new RegExp(`^(AfA und Privatnutzung|Privatnutzung) ${jahr} buchen$`) }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(`Die Privatnutzung ${jahr} von „Leasing E-Auto“ wird je Monat gebucht und festgeschrieben`);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  // BWA vor dem Buchen: die Privatnutzung im Juli, im Drilldown und unter „Warum?“ mit Link zum Fahrzeug
+  await go(`/auswertungen/bwa?jahr=${jahr}&zeitraum=m7&vergleich=vorjahr&zeile=sonstigeErloese`);
+  const details = page.getByRole("region", { name: /^Sonstige Erlöse · / });
+  const anteil = page.getByRole("link", { name: "Fahrzeug Leasing E-Auto · noch nicht gebucht" });
+  await expect(details.getByRole("row").filter({ has: anteil })).toContainText("200,00");
+  await expect(details.locator(anteil)).toHaveAttribute("href", fahrzeug);
+  const warum = details.getByRole("region", { name: "Warum?" });
+  await expect(warum.getByRole("link", { name: "Leasing E-Auto", exact: true })).toHaveAttribute("href", fahrzeug);
+  await ohneAxeVerstoesse(page, [fahrzeug, "/anlagen/fahrzeuge/neu"]);
+
+  // Ungebucht lässt es sich löschen; danach steht es nicht mehr in der Liste
+  await go(fahrzeug);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Fahrzeug löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+  await go(`/anlagen?jahr=${jahr}`);
+  await expect(karte.getByRole("link", { name: /Leasing E-Auto/ })).toHaveCount(0);
+});
+
+test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorschlag markiert, per Tastatur gewählt (#3148)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Elektroauto Satz");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("48.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("40.000,00");
+  await form.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("58.990,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  // Vorbelegt ist Elektro; erst ein anderer Antrieb zeigt, dass die Wahl ankommt: der Vorschlag folgt ihm
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  // Elektroauto, vor Juli 2025 angeschafft, unter der Preisgrenze von 70.000 €: 0,25 % ist der Vorschlag, auch geschlossen erkennbar
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option")).toHaveCount(3);
+  await expect(saetze.getByRole("option", { name: "1 %", exact: true })).toHaveAccessibleDescription(
+    "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
+  );
+  await expect(saetze.getByRole("option", { name: "0,5 %", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über 70\.000\s€ Listenpreis$/,
+  );
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: Elektroauto bis 70\.000\s€ Listenpreis$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(satz).toHaveAttribute("aria-expanded", "false");
+  await pickOptionByKeyboard(satz, "0,5 %");
+  await expect(satz).toHaveText("0,5 %");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  // Gespeichert ist der gewählte Satz, nicht der Vorschlag
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("0,5 %");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Elektro");
+  await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
+  // Die Anlage gehört nur diesem Test
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und Link zur Anlage, ohne axe-Verstöße (#1635)", async () => {
   // Zum 01.01. übernommen, 1.200 € auf 24 Restmonate: 50 € im Monat, im Vorjahr noch nichts
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera BWA");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
@@ -869,6 +1107,7 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await expect(panel.getByRole("heading", { name: "Stadtkasse Regensburg" })).toBeVisible();
 
   // „Buchen“ bleibt bedienbar; ohne Bezugsjahr steht der Fehler am Feld, der Fokus dort, gebucht wird nichts (DESIGN.md, Gesperrte Knöpfe)
+  await panel.getByRole("button", { name: "Direkt buchen", exact: true }).click();
   await panel.getByLabel("Buchen als").selectOption("steuer");
   await panel.getByLabel("Bezugsjahr").fill("");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
@@ -1364,6 +1603,9 @@ test("Vorschlag aus früheren Direktbuchungen: Kategorie vorbelegt, mit Begründ
     .click();
   await warteAufSeite(page);
   await expect(panel.getByText("Prepaid-Aufladung Juli")).toBeVisible();
+  await expect(panel.getByLabel("Rechnung, Beleg oder Voranmeldung")).toBeVisible();
+  await expect(panel.getByLabel("Buchen als")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Direkt buchen", exact: true }).click();
   await expect(panel.getByText("Vorschlag ohne Rechnung")).toBeVisible();
   await expect(panel.getByText(/Ausgabe: Telefon \([0-9]{4}\)/)).toBeVisible();
   await expect(panel.getByText(`2 von 2 Umsätzen von dieser Gegenpartei so gebucht, zuletzt am ${day(0).split("-").reverse().join(".")}`)).toBeVisible();
@@ -1429,6 +1671,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
     .click();
   await warteAufSeite(page);
   await expect(panel.getByText("Fenster putzen 3")).toBeVisible();
+  await panel.getByRole("button", { name: "Direkt buchen", exact: true }).click();
   // Vorgeschlagen und vorbelegt sind Erlöse ohne Steuer; das Formular darf nicht „19 %“ zeigen
   await expect(panel.getByText("Einnahme: Erlöse (Kleinunternehmer)")).toBeVisible();
   await expect(panel.getByLabel("Buchen als")).toHaveValue("kategorie");
@@ -1656,8 +1899,8 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await neuesKonto.getByLabel("Name", { exact: true }).fill("Konto ohne Format");
   await neuesKonto.getByLabel("IBAN", { exact: true }).fill("DE75 5121 0800 1245 1261 99");
   await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(page.getByText("Konto angelegt.")).toBeVisible();
-  // „Datei importieren“ im Kopf nimmt das Konto aus der Datei; sie nennt keine IBAN, gewählt wird es in der Zuordnung
+  await expect(page.getByRole("navigation", { name: "Konten" }).locator('[aria-current="page"]')).toContainText("Konto ohne Format");
+  // Der Import gehört zum neu angelegten Konto; die Datei nennt keine IBAN.
   const upload = page.locator('input[type=file][aria-label="Kontoauszugsdateien"]');
   await upload.setInputFiles([{ name: "umsaetze.csv", mimeType: "text/csv", buffer: datei }]);
   await expect(page.getByText("umsaetze.csv: Haben kennt diese Bank nicht. Ordne die Spalten einmal selbst zu.")).toBeVisible({ timeout: 30_000 });
@@ -1913,7 +2156,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await expect(neuesKonto.getByLabel("Sachkonto")).toHaveValue("");
   await neuesKonto.getByLabel("Sachkonto").selectOption({ label: `${sachkonto} Bank` });
   await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(page.getByText("Konto angelegt.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Konten" }).locator('[aria-current="page"]')).toContainText("Rücklagenkonto");
 
   const zeile = ["Buchungsdatum", "Wertstellung"]
     .map(() => dkb(day(0)))

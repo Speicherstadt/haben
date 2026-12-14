@@ -303,8 +303,9 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await go("/rechnungen/neu");
   // Der Leistungszeitraum steht oben, Format und Währung eingeklappt unter den Positionen (#355)
   for (const feld of ["Leistung von", "Leistung bis"]) {
+    // Playwright trennt den absolut positionierten Tab-Hinweis mit einem Leerzeichen vom folgenden Punkt.
     await expect(page.getByLabel(feld, { exact: true })).toHaveAccessibleDescription(
-      /^Leer gilt das Rechnungsdatum \(\d{2}\.\d{2}\.\d{4}\)\. Erst mit Leistungstag erkennt Haben eine Vorauszahlung\.$/,
+      /^Leer gilt das Rechnungsdatum \(\d{2}\.\d{2}\.\d{4}\)\. Erst mit Leistungstag erkennt Haben eine Vorauszahlung \(öffnet in neuem Tab\) \.$/,
     );
   }
   await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
@@ -319,7 +320,7 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await editorAbschnittOeffnen(page, "Steuer und Währung");
   await page.getByLabel("Währung", { exact: true }).fill("USD");
   await expect(page.getByLabel("Währung", { exact: true })).toHaveAccessibleDescription(
-    /^Beträge in USD, die Umsatzsteuer zusätzlich in Euro\. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht\. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung\. Rechnungen in Fremdwährung$/,
+    /^Beträge in USD, die Umsatzsteuer zusätzlich in Euro\. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht\. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung\. Rechnungen in Fremdwährung \(öffnet in neuem Tab\)$/,
   );
   await expect(page.getByRole("link", { name: "Rechnungen in Fremdwährung" })).toHaveAttribute("href", /\/rechnungen\.html#rechnungen-in-fremdw/);
   // Das Vorauszahlungsverfahren gibt es nur für Euro; in Fremdwährung gilt der allgemeine Hinweis
@@ -469,7 +470,7 @@ test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum
   await expect(link).toHaveValue(/\/einladung\//);
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const stb = await context.newPage();
-  await stb.goto(await link.inputValue());
+  await gehe(stb, await link.inputValue());
   await stb.getByLabel("Name").fill("Kanzlei Personenkonten");
   await stb.getByLabel("E-Mail").fill("personenkonten@example.com");
   await stb.getByLabel("Passwort").fill("kanzlei-passwort-e2e");
@@ -1290,12 +1291,14 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   await expect(page.getByRole("button", { name: "Zulassen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Erneut anmelden" }).click();
   await page.waitForURL(/\/login\?weiter=/);
+  await warteAufHydrierung(page);
   await page.getByRole("button", { name: "Passwort verwenden" }).click();
   await page.getByLabel("E-Mail").fill(USER.email);
   await page.getByLabel("Passwort").fill(USER.password);
   const seite = page.waitForResponse((antwort) => new URL(antwort.url()).pathname === "/oauth/autorisieren" && antwort.request().isNavigationRequest());
   await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
   await page.waitForURL(/\/oauth\/autorisieren\?/);
+  await warteAufHydrierung(page);
   // Clickjacking (RFC 9700, 4.16): die Zustimmung steht in keinem Rahmen, auch nicht auf derselben Origin
   const kopf = (await seite).headers();
   expect(kopf["content-security-policy"]).toBe("frame-ancestors 'none'");
@@ -1592,6 +1595,8 @@ test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen o
   const context = await browser.newContext({ storageState: await page.context().storageState() });
   const axePage = await context.newPage();
   await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
+  // Erst nach der Hydrierung wählen, damit der neue Kontext die Dateiauswahl behält.
+  await warteAufHydrierung(axePage);
   await axePage.getByLabel("CSV-Datei").setInputFiles(datei);
   await axePage.getByRole("button", { name: "Vorschau" }).click();
   await expect(axePage.getByRole("radio", { name: "Neu anlegen" }).first()).toBeVisible();
@@ -1685,7 +1690,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await expect(auswahl).toHaveText(/Baustelle Rheinauhafen/);
 
-  // Am Handy: die gespeicherte am Kontakt ändern; der Entwurf behält seine Kopie, jetzt als „Nur für diesen Beleg“
+  // Am Handy: die gespeicherte am Kontakt ändern; der Entwurf behält seine Kopie, jetzt als „Abweichende Lieferanschrift“
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 812 });
   // Am Handy ohne axe-Verstöße, dunkel; neu geladen wie kontrasteInThemes, ohne Übergang der Farben
@@ -1705,7 +1710,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await expect(aendern).toBeFocused();
   await go(entwurf);
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
-  await expect(page.getByLabel("Nur für diesen Beleg", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Abweichende Lieferanschrift", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Straße und Hausnummer")).toHaveValue("Harry-Blum-Platz 2");
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");

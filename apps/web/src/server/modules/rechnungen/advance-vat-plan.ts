@@ -1,10 +1,11 @@
+import { legacyAdvanceBalancePlan } from "./advance-transition-plan.ts";
 import {
   advanceBalancePlan,
   advanceUsesPayments,
-  isKapitalgesellschaft,
+  gewinnermittlungImJahr,
+  isEinzelunternehmen,
   advanceVatSchedule,
   advanceVatDifference,
-  recordedTaxShares,
   type AdvanceBalanceChange,
   type AdvanceBalanceEvent,
   type AdvanceVatEvent,
@@ -13,6 +14,7 @@ import {
 } from "@haben/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { advancePayments } from "./advance-payments.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { invoiceTaxReader } from "./invoice-tax.ts";
 import { UserError } from "../../errors.ts";
@@ -45,28 +47,12 @@ const legacy = (invoice: Invoice) => invoice.kind !== "rechnung" && invoice.redu
 export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<AdvanceBalanceEvent[]> {
   const ids = invoices.map((i) => i.id);
   const byId = new Map(invoices.map((i) => [i.id, i]));
-  const totals = await invoiceTotalsById(ids, q);
-  const rows = await q.execute<{
-    invoice_id: string;
-    date: string;
-    amount: number;
-    tax_shares: typeof schema.allocations.$inferSelect.taxShares;
-    tax_shares_invoice_id: string | null;
-    source: "payment" | "write_off" | "settlement";
-    kind: "skonto" | "forderungsausfall" | null;
-  }>(sql`select a.invoice_id, coalesce(a.date, b.booking_date)::text as date, a.amount, a.tax_shares, a.tax_shares_invoice_id, 'payment' as source
-    , null::text as kind
-    from allocations a join bank_transactions b on b.id = a.transaction_id where a.invoice_id in ${ids}
-    union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'payment', null from cash_entries where invoice_id in ${ids}
-    union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'write_off', kind from write_offs where invoice_id in ${ids}
-    union all select invoice_id, date::text, amount, null, null, 'settlement', null from invoice_settlements where invoice_id in ${ids}`);
-  return [...rows].flatMap((r) => {
-    // `amount` ist bigint und kommt als Text aus dem Treiber; recordedTaxShares vergleicht Zahlen (#2587)
-    const shares = recordedTaxShares(totals.get(r.invoice_id)!, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null);
+  const rows = await advancePayments(ids, q, "plan");
+  return rows.flatMap<AdvanceBalanceEvent>(({ invoiceId, date, kind, shares }) => {
     // Rückzahlung oder Verrechnung einer Korrektur ohne Kennzeichen tilgt deren Anspruch; Verrechnen ist kein Zufluss.
-    const claim = legacy(byId.get(r.invoice_id)!) ? { legacyClaim: { id: r.invoice_id, shares } } : {};
-    if (r.source === "settlement") return Object.keys(claim).length ? [{ date: r.date, ...claim }] : [];
-    return [{ date: r.date, ...(r.kind ? { kind: r.kind } : {}), [r.source === "write_off" ? "writtenOff" : "paid"]: shares, ...claim }];
+    const claim = legacy(byId.get(invoiceId)!) ? { legacyClaim: { id: invoiceId, shares } } : {};
+    if (kind === "settlement") return claim.legacyClaim ? [{ date, ...claim }] : [];
+    return kind === "payment" ? [{ date, paid: shares, ...claim }] : [{ date, kind, writtenOff: shares, ...claim }];
   });
 }
 
@@ -92,7 +78,7 @@ export function correctionEvents(original: Invoice, invoices: Invoice[], totals:
 }
 
 /** Beim neuen Bilanzverfahren bleibt eine tatsächlich erbrachte Leistung auch nach bloßem Rechnungsaustausch bestehen. */
-async function performanceEvents(original: Invoice, q: Db | Tx, taxes: ReturnType<typeof invoiceTaxReader>) {
+async function performanceEvents(original: Invoice, q: Db | Tx, taxes: ReturnType<typeof invoiceTaxReader>, transition = false) {
   const finals = await q
     .selectDistinct({ invoice: schema.invoices })
     .from(schema.invoiceLines)
@@ -101,6 +87,7 @@ async function performanceEvents(original: Invoice, q: Db | Tx, taxes: ReturnTyp
   const events: AdvanceVatEvent[] = [];
   const balanceEvents: AdvanceBalanceEvent[] = [];
   for (const { invoice } of finals) {
+    if (transition && !invoice.replacesInvoiceId) balanceEvents.push({ date: invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate, performance: 1 });
     if (original.advanceAccounting === "deferred" || invoice.advanceAccounting === "deferred") {
       // Ein Ersatz dokumentiert denselben Leistungsstand, nicht eine zweite Ausführung.
       if (invoice.replacesInvoiceId) continue;
@@ -139,12 +126,10 @@ export interface ManagedAdvancePlan {
   /** Sonderumsätze: normale Ausbuchungsbasis abziehen, damit deren Neutralisierung nicht doppelt gemeldet wird. */
   postingChanges: AdvanceVatChange[];
   balanceChanges: AdvanceBalanceChange[];
+  /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
+  transitionYear?: number;
 }
 
-/**
- * Rechnung mit normalen Buchungen, auch ein Teilleistungs-Abschlag: Erstattungsregel nur als Ergänzung
- * (ManagedAdvancePlan, „refund“). Anzahlungen versteuert ihr eigener Plan.
- */
 /**
  * Aus dem Altprogramm übernommene Gutschrift an einen Kunden (#472), mit oder ohne Rechnung in Haben: Sie gehört in keinen
  * Plan der Rückgewähr. Bei Soll hat das Altprogramm die Minderung schon gemeldet; bei Ist bucht die Rückzahlung die Steuer
@@ -152,6 +137,10 @@ export interface ManagedAdvancePlan {
  */
 export const ausAltprogramm = (invoice: Pick<Invoice, "kind" | "lexofficeVoucherId">) => invoice.kind !== "rechnung" && invoice.lexofficeVoucherId !== null;
 
+/**
+ * Rechnung mit normalen Buchungen, auch ein Teilleistungs-Abschlag: Erstattungsregel nur als Ergänzung
+ * (ManagedAdvancePlan, „refund“). Anzahlungen versteuert ihr eigener Plan.
+ */
 export const refundOnly = (original: Pick<Invoice, "advanceType" | "advanceAccounting" | "variant">) =>
   original.advanceType !== "anzahlung" && (original.advanceAccounting === null || original.variant === "schluss");
 
@@ -159,8 +148,45 @@ export const refundOnly = (original: Pick<Invoice, "advanceType" | "advanceAccou
 export const heldUntilRefund = (original: Invoice, invoices: Invoice[], totals: Map<string, { taxes: TaxShare[] }>, events: AdvanceBalanceEvent[]) =>
   advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
 
+/** Leistungsdatum und Papierstorno gelten im bisherigen Rechnungsverfahren unverändert. */
+async function planPerformance(
+  original: Invoice,
+  invoices: Invoice[],
+  corrections: Invoice[],
+  q: Db | Tx,
+  taxes: ReturnType<typeof invoiceTaxReader>,
+  transition: boolean,
+) {
+  const normal = original.variant === null && original.advanceAccounting === "deferred";
+  const originalAndReplacements = new Set(invoices.filter((invoice) => invoice.kind === "rechnung").map((invoice) => invoice.id));
+  const cancellation = normal
+    ? corrections.find((invoice) => invoice.kind === "storno" && invoice.correctsId && originalAndReplacements.has(invoice.correctsId))
+    : undefined;
+  // Ein Storno vor der Leistung hebt auch die bereits vordatierte Realisierung durch neue Gegenbuchungen auf.
+  // Nach Leistung bleiben echte Entgeltkorrekturen datiert; erhaltene Zahlungen bleiben bis zur Rückzahlung besteuert
+  // (advanceVatSchedule). Die Papier-Schlusskette aus #750 behält ihren eigenen bestätigten Ablauf.
+  const performed =
+    original.status === "final" && original.serviceDate && (!cancellation || cancellation.issueDate > original.serviceDate)
+      ? [{ date: original.serviceDate, performance: 1 as const }]
+      : [];
+  return normal
+    ? {
+        vat:
+          (await taxes.companyMode(original)) === "soll"
+            ? [...performed, ...(performed.length && cancellation ? [{ date: cancellation.issueDate, performance: -1 as const }] : [])]
+            : [],
+        balance: performed,
+      }
+    : await performanceEvents(original, q, taxes, transition);
+}
+
 /** Gegenprobe aus den Nebenbüchern, ausdrücklich ohne Journalzeilen zu lesen. */
-export async function loadAdvanceVatPlan(reference: Pick<Invoice, "id">, q: Db | Tx = db, taxes = invoiceTaxReader(q)): Promise<ManagedAdvancePlan> {
+export async function loadAdvanceVatPlan(
+  reference: Pick<Invoice, "id">,
+  q: Db | Tx = db,
+  taxes = invoiceTaxReader(q),
+  previewYear?: number,
+): Promise<ManagedAdvancePlan> {
   // Die Festschreibung kann den Verfahrensmarker gerade erst gesetzt haben; der Vorher-Lader hält noch den Entwurf.
   const [original] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, reference.id));
   if (!original) throw new UserError("Die ursprüngliche Anzahlungsrechnung fehlt.");
@@ -185,32 +211,24 @@ export async function loadAdvanceVatPlan(reference: Pick<Invoice, "id">, q: Db |
         : [];
     return { original, kind: "refund", invoiceIds: new Set(), changes: held, postingChanges: held, balanceChanges: [] };
   }
-  const normal = original.variant === null && original.advanceAccounting === "deferred";
-  const originalAndReplacements = new Set(invoices.filter((invoice) => invoice.kind === "rechnung").map((invoice) => invoice.id));
-  const cancellation = normal
-    ? corrections.find((invoice) => invoice.kind === "storno" && invoice.correctsId && originalAndReplacements.has(invoice.correctsId))
-    : undefined;
-  // Ein Storno vor der Leistung hebt auch die bereits vordatierte Realisierung durch neue Gegenbuchungen auf.
-  // Nach Leistung bleiben echte Entgeltkorrekturen datiert; erhaltene Zahlungen bleiben bis zur Rückzahlung besteuert
-  // (advanceVatSchedule). Die Papier-Schlusskette aus #750 behält ihren eigenen bestätigten Ablauf.
-  const performed =
-    original.status === "final" && original.serviceDate && (!cancellation || cancellation.issueDate > original.serviceDate)
-      ? [{ date: original.serviceDate, performance: 1 as const }]
-      : [];
-  const performance = normal
-    ? {
-        vat:
-          (await taxes.companyMode(original)) === "soll"
-            ? [...performed, ...(performed.length && cancellation ? [{ date: cancellation.issueDate, performance: -1 as const }] : [])]
-            : [],
-        balance: performed,
-      }
-    : await performanceEvents(original, q, taxes);
-  events.push(...correctionEvents(original, corrections, totals));
   const [company] = await q
-    .select({ kontenrahmen: schema.company.kontenrahmen, rechtsform: schema.company.rechtsform })
+    .select({
+      kontenrahmen: schema.company.kontenrahmen,
+      rechtsform: schema.company.rechtsform,
+      bilanzAbJahr: schema.company.bilanzAbJahr,
+      bilanzEinstieg: schema.company.bilanzEinstieg,
+    })
     .from(schema.company)
     .where(eq(schema.company.id, 1));
+  const transitionYear = previewYear ?? (company?.bilanzEinstieg === "wechsel" ? company.bilanzAbJahr : null);
+  const transition =
+    !!transitionYear &&
+    isEinzelunternehmen(company!.rechtsform) &&
+    original.advanceType === "anzahlung" &&
+    original.advanceAccounting === null &&
+    original.issueDate < `${transitionYear}-01-01`;
+  const performance = await planPerformance(original, invoices, corrections, q, taxes, transition);
+  events.push(...correctionEvents(original, corrections, totals));
   // Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
   const special = original.advanceAccounting === "deferred" && ["reverse_charge", "ig_lieferung", "drittland"].includes(original.taxTreatment);
   const changes = advanceUsesPayments(original.taxTreatment)
@@ -227,8 +245,25 @@ export async function loadAdvanceVatPlan(reference: Pick<Invoice, "id">, q: Db |
     invoiceIds: new Set(invoices.map((i) => i.id)),
     changes,
     postingChanges: special ? advanceVatDifference(normalWriteOffs, changes) : changes,
-    balanceChanges:
-      original.advanceAccounting === "deferred" && isKapitalgesellschaft(company!.rechtsform)
+    ...(transition ? { transitionYear: transitionYear! } : {}),
+    balanceChanges: transition
+      ? (
+          await legacyAdvanceBalancePlan(
+            q,
+            original,
+            invoices,
+            totals,
+            company!.kontenrahmen,
+            advanceBalancePlan(
+              total,
+              [...events, ...performance.balance],
+              company!.kontenrahmen,
+              original.taxTreatment,
+              original.taxDetails?.assetDisposal ?? false,
+            ),
+          )
+        ).filter((change) => previewYear !== undefined || change.date >= `${transitionYear}-01-01`)
+      : original.advanceAccounting === "deferred" && gewinnermittlungImJahr(company!, Number(original.issueDate.slice(0, 4))) === "bilanz"
         ? advanceBalancePlan(
             total,
             [...events, ...performance.balance],

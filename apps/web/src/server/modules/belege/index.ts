@@ -13,10 +13,8 @@ export {
   bookingIssues,
   type BookingIssue,
   deleteDocument,
-  DocumentError,
   documentFileProblem,
   extractedAt,
-  documentInputSchema,
   getDocument,
   inputTaxForPeriod,
   MAX_DOCUMENT_SIZE,
@@ -25,6 +23,8 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
+export { DocumentError } from "./document-error.ts";
+export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau, type VorschauZeile } from "./buchungsvorschau.ts";
 export { belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
@@ -60,7 +60,7 @@ export {
 } from "./positionen.ts";
 export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
-export { belegZeilen } from "./belegbuchung.ts";
+export { belegZeilen, wirksameVorsteuer } from "./belegbuchung.ts";
 export { supplierDocuments } from "./lieferant-belege.ts";
 export { pdfPageTexts } from "./pdf-seitentext.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";
