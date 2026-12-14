@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { FreierEntwurf } from "./-freier-entwurf.tsx";
+import { FreeDraft } from "./-freier-entwurf.tsx";
 
 // Der Entwurf ist geladen. Ohne Eingabe laufen weder Dialoge noch Server-Funktionen.
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => ({}), useRouter: () => ({}), Link: () => null }));
@@ -13,6 +13,8 @@ vi.mock("../../../server/functions/delivery-notes.ts", () => ({
 }));
 vi.mock("../../../components/EditContactDialog.tsx", () => ({ EditContactDialog: () => null }));
 vi.mock("../../../components/NewContactDialog.tsx", () => ({ NewContactDialog: () => null }));
+// Die Positionen (LineRows mit dnd-kit) prüft -freie-positionen.test.ts; hier geht es um den Empfänger
+vi.mock("./-freie-positionen.tsx", async (original) => ({ ...(await original<object>()), FreeLines: () => null }));
 
 it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (Review #3100)", () => {
   const frei = { contacts: [], units: ["Stk."], articles: [], recipientNeedsContact: false };
@@ -39,7 +41,7 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
     overDeliveries: [],
     freeChoices: frei,
   };
-  const html = renderToStaticMarkup(createElement(FreierEntwurf, { data, frei }));
+  const html = renderToStaticMarkup(createElement(FreeDraft, { data, choices: frei }));
   expect(html).toContain("Lager West");
   expect(html).not.toContain("der Kunde sitzt in");
   expect(html).toContain('value="Bodenseewerft Bregenz GmbH"');

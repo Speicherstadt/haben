@@ -1,31 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { freieZeile, freieZeilenFehler, freieZeilenInput } from "./-freie-positionen.tsx";
+import { freeLine, freeLineErrors, freeLinesInput } from "./-freie-positionen.tsx";
 
 /* Positionen des freien Lieferscheins (#390): Menge über 0 schon im Browser, sonst fiele die Position beim Festschreiben still weg */
 
-describe("freieZeilenFehler", () => {
+describe("freeLineErrors", () => {
   it("verlangt Bezeichnung und eine Menge über 0, nimmt 0,5", () => {
     const lines = [
-      { ...freieZeile(), description: "Messgerät MX-200", quantity: "0" },
-      { ...freieZeile(), description: "  ", quantity: "0,5" },
-      { ...freieZeile(), description: "Kabel", quantity: "abc" },
+      { ...freeLine(), description: "Messgerät MX-200", quantity: "0" },
+      { ...freeLine(), description: "  ", quantity: "0,5" },
+      { ...freeLine(), description: "Kabel", quantity: "abc" },
     ];
-    const fehler = freieZeilenFehler(lines);
+    const fehler = freeLineErrors(lines);
     // Ohne Beispiel wie im Rechnungseditor: Das Feld zeigt die Form schon
     expect(fehler.m0).toBe("Menge muss eine Zahl über 0 sein.");
     expect(fehler.b0).toBeNull();
     expect(fehler.b1).toBe("Bezeichnung fehlt.");
     expect(fehler.m1).toBeNull();
     expect(fehler.m2).toBe("Menge muss eine Zahl über 0 sein.");
-    expect(freieZeilenInput([lines[1]!])[0]).toMatchObject({ description: "", quantity: 500 });
+    expect(freeLinesInput([lines[1]!])[0]).toMatchObject({ description: "", quantity: 500 });
   });
 
   it("meldet wie im Rechnungseditor eine leere und eine zu große Menge", () => {
-    const fehler = freieZeilenFehler([
-      { ...freieZeile(), description: "Kabel", quantity: "" },
-      { ...freieZeile(), description: "Kabel", quantity: "2.000.000" },
+    const fehler = freeLineErrors([
+      { ...freeLine(), description: "Kabel", quantity: "" },
+      { ...freeLine(), description: "Kabel", quantity: "2.000.000" },
     ]);
     expect(fehler.m0).toBe("Menge fehlt.");
     expect(fehler.m1).toMatch(/^Menge darf höchstens .* sein\.$/);
+  });
+});
+
+describe("Gliederung aus der Rechnung", () => {
+  it("zeigt die Überschrift, hält die Zwischensumme unsichtbar und speichert beide unverändert", () => {
+    const [mitGruppe, ohne] = [
+      freeLine({ description: "Rohbau", quantity: 1000, heading: "Bauabschnitt 1", subtotalAfter: true }),
+      freeLine({ description: "Dach", quantity: 2000, heading: "" }),
+    ];
+    // LineRows sieht die Zwischensumme nicht: Auf dem Lieferschein ohne Preise gibt es sie im Editor nicht
+    expect(mitGruppe).toMatchObject({ heading: "Bauabschnitt 1", subtotalAfter: false, subtotalFromInvoice: true });
+    expect(ohne.heading).toBeNull();
+    expect(freeLinesInput([mitGruppe, ohne])).toEqual([
+      expect.objectContaining({ heading: "Bauabschnitt 1", subtotalAfter: true }),
+      expect.not.objectContaining({ heading: expect.anything() }),
+    ]);
+  });
+
+  it("lässt eine leere Überschrift beim Speichern weg", () => {
+    expect(freeLinesInput([{ ...freeLine(), description: "Kabel", heading: "  " }])[0]).not.toHaveProperty("heading");
   });
 });

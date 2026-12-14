@@ -258,7 +258,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await menge.fill("7");
   await expect(page.getByRole("status").filter({ hasText: "Mehr als offen" })).toContainText("offen sind 6 ");
   await ohneAxeVerstoesse(page, [bestaetigung, festgeschrieben, new URL(page.url()).pathname]);
-  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(new RegExp(`${bestaetigung}$`));
   await expect(karte.getByRole("link")).toHaveCount(1);
@@ -430,7 +430,7 @@ test("Freier Lieferschein: beim Kundenwechsel folgt die Lieferanschrift dem neue
   await gehe(page, new URL(page.url()).pathname);
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue("Wechselkunde Ohne · Ulm");
   await expect(entwurf.getByText("Außenlager Kiel")).toHaveCount(0);
-  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/lieferscheine$/);
 });
@@ -484,7 +484,7 @@ test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde k
     await expect(entwurf.getByRole("combobox", { name: "Gespeicherte Lieferanschrift" })).toHaveText(/Bodenseewerft Halle 2/);
     await expect(anderesLand).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/lieferscheine$/);
 });
@@ -508,7 +508,7 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
   const ohneKontakt = entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" });
   const kunde = entwurf.getByRole("radio", { name: "Kunde aus den Kontakten" });
   const loeschen = async () => {
-    await page.getByRole("button", { name: "Entwurf löschen" }).click();
+    await editorMenue(page, "Entwurf löschen");
     await bestaetigen(page, "Entwurf löschen");
     await page.waitForURL(/\/lieferscheine$/);
   };
@@ -553,6 +553,43 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
   } finally {
     await format(bisher);
   }
+});
+
+test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Überschrift bleibt (#3119)", async () => {
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await kundeWaehlen(page, "Bodenseewerft Bregenz GmbH · Bregenz");
+  await bezeichnungUndMenge(entwurf, "Rettungsinsel", "1");
+  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
+  await entwurf.getByRole("combobox", { name: "Bezeichnung Position 2" }).fill("Schwimmwesten");
+  const reihenfolge = () =>
+    entwurf.locator("[data-line-key] input[aria-label^='Bezeichnung Position']").evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
+  expect(await reihenfolge()).toEqual(["Rettungsinsel", "Schwimmwesten"]);
+
+  // Ohne Maus: Enter am Griff öffnet „Nach oben“/„Nach unten“, der Fokus bleibt danach am Griff (DESIGN.md, Griff zum Verschieben)
+  const griff = entwurf.getByRole("button", { name: "Position 2 verschieben" });
+  await griff.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Nach oben" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  expect(await reihenfolge()).toEqual(["Schwimmwesten", "Rettungsinsel"]);
+  await expect(entwurf.getByRole("button", { name: "Position 1 verschieben" })).toBeFocused();
+
+  // Eine Überschrift über der ersten Position wandert mit ihr und bleibt nach dem Speichern
+  await entwurf.getByRole("button", { name: "Mehr zu Position 1" }).click();
+  await page.getByRole("menuitem", { name: "Überschrift darüber einfügen" }).click();
+  await entwurf.getByRole("textbox", { name: /Überschrift/ }).fill("Ausrüstung");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await gehe(page, new URL(page.url()).pathname);
+  expect(await reihenfolge()).toEqual(["Schwimmwesten", "Rettungsinsel"]);
+  await expect(entwurf.getByRole("textbox", { name: /Überschrift/ })).toHaveValue("Ausrüstung");
+  await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
 });
 
 async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {

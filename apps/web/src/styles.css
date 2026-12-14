@@ -1742,6 +1742,14 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen:has(.feld-waehrung:not([data-waehrung="€"])) > :nth-child(4) { grid-column: 1 / span 3; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: minmax(0, 1fr); }
 .positionen-beleg-rahmen[data-breite="handy"] { --einzug: 16px; }
+/* Freier Lieferschein (#3119): nur Menge mit Einheit, in einer Reihe mit Art.-Nr. und Bezeichnung, die Beschreibung darunter
+   bis zum Ende der Menge; in der Stufe „handy“ darunter in voller Breite */
+.positionen-lieferschein { --zahlen-ohne-knoepfe: 184px; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount { grid-template-columns: minmax(0, 1fr) 184px; column-gap: 16px; align-items: start; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-title > .line-unter-name { margin-right: calc(-1 * (var(--zahlen-ohne-knoepfe) + 16px)); }
+.positionen-lieferschein[data-breite] .line-zahlen.line-zahlen-menge { grid-template-columns: minmax(0, 1fr); }
+.positionen-lieferschein[data-breite] .line-zahlen.line-zahlen-menge > * { grid-column: 1 / -1; }
 /* Überschrift einer Gruppe wie eine Position: Griff und Nummer in der Linie, darunter das Feld und der Mülleimer am Ende */
 .positionen-beleg-rahmen .line-row.line-group-head .line-number { width: auto; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: 1 / -1; }
