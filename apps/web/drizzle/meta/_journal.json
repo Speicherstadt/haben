@@ -3414,8 +3414,22 @@
     {
       "idx": 487,
       "version": "7",
-      "when": 1797268763366,
-      "tag": "0487_privatnutzung_fahrrad",
+      "when": 1797268428660,
+      "tag": "0487_geleaste_fahrzeuge",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797268432327,
+      "tag": "0488_geleaste_fahrzeuge_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1797274181042,
+      "tag": "0489_privatnutzung_fahrrad",
       "breakpoints": true
     }
   ]

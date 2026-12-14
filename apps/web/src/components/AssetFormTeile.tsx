@@ -8,6 +8,7 @@ import {
   type CarDrive,
   electricPriceLimit,
   formatEuro,
+  PRIVATE_USE_RATE_LABELS,
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
@@ -23,27 +24,26 @@ import { Select, type SelectOption } from "./Select.tsx";
 
 type TeilProps = { v: AssetState; set: (patch: Partial<AssetState>) => void; error: (key: AssetErrorKey) => string | undefined };
 
-// Schlüssel als Literale: PrivateUseRate trägt die Einheit Basispunkte und taugt deshalb nicht als Schlüssel eines Record
-const RATE_LABELS: Record<100 | 50 | 25, string> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" };
-
 const KIND_OPTIONS: SelectOption[] = Object.entries(ASSET_KINDS).map(([value, k]) => ({ value, label: k.label }));
-const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([value, label]) => ({ value, label }));
+export const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([value, label]) => ({ value, label }));
 
 /**
  * Einträge von „Satz je Monat“, je mit dem Fall, für den der Satz gilt (§ 6 Abs. 1 Nr. 4 Satz 2 EStG, docs/anlagen.md).
  * Der Vorschlag steht in der Bezeichnung, damit das geschlossene Feld ihn zeigt. Die Preisgrenze für 0,25 % hängt am
- * Anschaffungsdatum (§ 52 Abs. 12 Sätze 4 bis 6 EStG, `electricPriceLimit`); ohne Datum heißt sie nur so.
+ * Anschaffungsdatum (§ 52 Abs. 12 Sätze 4 bis 6 EStG, `electricPriceLimit`); ohne Datum heißt sie nur so. Bei Miete und
+ * Leasing (#3085) zählt statt der Anschaffung der Beginn (BMF-Schreiben vom 05.11.2021, Rdnr. 21).
  */
-export function rateOptions(suggestion: PrivateUseRate, acquisitionDate: string): SelectOption[] {
+export function rateOptions(suggestion: PrivateUseRate | null, acquisitionDate: string, leasing = false): SelectOption[] {
   const limit = acquisitionDate ? `${euro(electricPriceLimit(acquisitionDate))} Listenpreis` : null;
+  const ab = leasing ? "Leasing ab 2019" : "Ab 2019 angeschafft";
   const descriptions: Record<100 | 50 | 25, string> = {
-    100: "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
-    50: `Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
-    25: `Ab 2019 angeschafft: Elektroauto bis ${limit ?? "zur Preisgrenze"}`,
+    100: `Verbrenner, Hybride ohne Begünstigung und jedes Auto, ${leasing ? "dessen Leasing vor 2019 begann" : "das vor 2019 angeschafft wurde"}`,
+    50: `${ab}: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
+    25: `${ab}: Elektroauto bis ${limit ?? "zur Preisgrenze"}`,
   };
   return ([100, 50, 25] as const).map((r) => ({
     value: String(r),
-    label: r === suggestion ? `${RATE_LABELS[r]} (Vorschlag)` : RATE_LABELS[r],
+    label: r === suggestion ? `${PRIVATE_USE_RATE_LABELS[r]} (Vorschlag)` : (PRIVATE_USE_RATE_LABELS[r] ?? ""),
     description: descriptions[r],
   }));
 }

@@ -45,11 +45,11 @@ describe("Wahl der Art im Anlageformular (#312)", () => {
     expect(kindPatch("kfz", "kfz")).not.toHaveProperty("privateUsed");
   });
 
-  it("auch wenn die Wahl über andere Arten führt: Pfeiltasten im Auswahlfeld, Fehlgriff (Review in PR #3127)", () => {
-    const pfeiltasten = waehle(assetState(pkw), ["edv", "buero", "sonstiges", "transport"]);
-    expect(pfeiltasten.kind).toBe("transport");
+  it("auch wenn die Wahl über andere Arten führt, etwa nach einem Fehlgriff (Review in PR #3127)", () => {
+    const umweg = waehle(assetState(pkw), ["edv", "buero", "sonstiges", "transport"]);
+    expect(umweg.kind).toBe("transport");
     // Nutzungsdauer neu eintragen, wie nach jedem Wechsel der Art (#312); dann darf keine Fahrrad-Privatnutzung entstehen
-    expect(readAsset({ ...pfeiltasten, years: "7" }, false).values?.privateUse).toBeNull();
+    expect(readAsset({ ...umweg, years: "7" }, false).values?.privateUse).toBeNull();
     expect(waehle(assetState(pkw), ["sonstiges", "transport"]).privateUsed).toBe(false);
   });
 

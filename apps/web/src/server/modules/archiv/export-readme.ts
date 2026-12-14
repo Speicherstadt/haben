@@ -59,6 +59,9 @@ buchungen/journal.csv    Journal, eine Zeile je Buchungszeile (Konto, Soll, Habe
 anlagen/anlagenverzeichnis.csv
                          Anlagenverzeichnis des Jahres: Anschaffung, Buchwert am
                          Jahresanfang, Zugang, AfA, Abgang und Buchwert am Jahresende.
+anlagen/fahrzeuge.csv    Nur wenn vorhanden: gemietete und geleaste Fahrzeuge mit
+                         Privatnutzung nach der 1-%-Regel, je Fahrzeug Listenpreis,
+                         Satz, Zeitraum, Monate, Entnahme und Umsatzsteuer im Jahr.
 pauschalen/pauschalen.csv
                          Nur wenn vorhanden: Pauschalen ohne Beleg (Homeoffice-Tage,
                          Fahrten, Verpflegungsmehraufwand, Wege zur Betriebsstätte) mit

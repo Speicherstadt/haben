@@ -55,6 +55,6 @@ describe.skipIf(!testDatabaseUrl)("Fahrrad nach einem Jahr als Kleinunternehmer 
     // 2026 regelbesteuert: je Monat 32 € Bemessung, 6,08 € Umsatzsteuer
     const [im2026] = await assets.listAssets(2026);
     expect(im2026).toMatchObject({ pending: true, privateUseYear: { withdrawal: 0, vat: 12 * 6_08 } });
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
   }, 60_000);
 });

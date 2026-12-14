@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Mit Restbuchwert 0 € übernommen, dann buch
     const [rad] = await assets.listAssets(2026);
     expect(rad).toMatchObject({ pending: true, privateUseYear: { withdrawal: 0, vat: 12 * 6_08 } });
 
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
     expect(await bookings(bike.id)).toEqual([{ year: 2026, depreciation: 0, private_use: 0, private_use_vat: 12 * 6_08 }]);
   }, 60_000);
 
@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Mit Restbuchwert 0 € übernommen, dann buch
       note: "",
       privateUse: { vehicle: "fahrrad", listPrice: 4_080_00, vat: true, withCostDeduction: true },
     });
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
     expect(await bookings(bike.id)).toEqual([{ year: 2026, depreciation: 1, private_use: 0, private_use_vat: 12 * 6_08 }]);
   }, 60_000);
 
@@ -89,7 +89,7 @@ describe.skipIf(!testDatabaseUrl)("Mit Restbuchwert 0 € übernommen, dann buch
     const [rad] = await assets.listAssets(2026);
     expect(rad).toMatchObject({ pending: true, privateUseYear: { withdrawal: 0, vat: 12 * 1_22 } });
 
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
     expect(await bookings(bike.id)).toEqual([{ year: 2026, depreciation: 0, private_use: 0, private_use_vat: 12 * 1_22 }]);
   }, 60_000);
 
@@ -112,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("Mit Restbuchwert 0 € übernommen, dann buch
     const [pkw] = await assets.listAssets(2026);
     expect(pkw).toMatchObject({ pending: true, privateUseYear: { withdrawal: 12 * 400_00, vatBase: 12 * 320_00, vat: 12 * 60_80 } });
 
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
     expect(await bookings(car.id)).toEqual([{ year: 2026, depreciation: 0, private_use: 12 * 400_00, private_use_vat: 12 * 60_80 }]);
   }, 60_000);
 });

@@ -52,8 +52,8 @@ describe.skipIf(!testDatabaseUrl)("Mit 0 € übernommen, Sperre und Folgejahre 
     expect(im2025).toMatchObject({ pending: false, editable: true });
     await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow("Für 2025 ist keine AfA (mehr) zu buchen.");
 
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
-    await expect(assets.bookDepreciation(actor, 2027, "2027-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
+    await expect(assets.bookDepreciation(actor, 2027, "2027-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
 
     const [row] = await sql`select opening_entry_id from assets where id = ${bike.id}`;
     expect(row!.opening_entry_id).toBeNull();

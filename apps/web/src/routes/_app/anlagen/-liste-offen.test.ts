@@ -98,14 +98,14 @@ describe.skipIf(!testDatabaseUrl)("Status in der Liste, wenn nur die Entnahme be
       note: "",
       privateUse: null,
     });
-    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
 
     // Vor dem Buchen offen und sichtbar
     const vorher = await assets.listAssets(2026);
     expect(sichtbareAnlagen(vorher, 2026).map((a) => a.name)).toEqual(["Notebook"]);
     expect(offenGrund(vorher[0]!)).toBe("Entnahme nicht gebucht");
 
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1, vehicles: 0 });
     const nachher = await assets.listAssets(2026);
     expect(nachher).toMatchObject([{ name: "Notebook", year: null, pending: false, bookedYears: [2025, 2026] }]);
     expect(sichtbareAnlagen(nachher, 2026).map((a) => a.name)).toEqual(["Notebook"]);

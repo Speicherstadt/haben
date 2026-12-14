@@ -36,7 +36,7 @@ export function kindPatch(kind: AssetKind, from?: AssetKind): Partial<AssetState
   const suggested = ASSET_KINDS[kind];
   const years = suggested.method === "linear" ? { years: suggested.usefulLifeYears ? String(suggested.usefulLifeYears) : "" } : {};
   // Pkw und Fahrrad teilen das Häkchen „privat genutzt“, meinen aber anderes (#530); auch ein Umweg über eine andere Art,
-  // etwa mit den Pfeiltasten im Auswahlfeld, darf es nicht mitnehmen
+  // etwa nach einem Fehlgriff in der Auswahl, darf es nicht mitnehmen
   const reset = from !== undefined && from !== kind ? { privateUsed: false } : {};
   return { kind, method: suggested.method, ...years, ...reset };
 }
