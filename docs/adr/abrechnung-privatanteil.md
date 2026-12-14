@@ -41,7 +41,7 @@ A lässt 20 % der Kosten als Betriebsausgabe stehen; B trifft Aufwand und Vorste
 
 **Folgen:**
 
-- Keine Migration: `documents.abrechnung` (0485) trägt Saldo und Kostensumme, `document_amounts` trägt weiter die Differenz, die Entnahme steht im Journal.
+- Keine Migration: `documents.abrechnung` (0486) trägt Saldo und Kostensumme, `document_amounts` trägt weiter die Differenz, die Entnahme steht im Journal.
 - Die Sperre in `abrechnungKontierung` (`belege/buchungsreife.ts`) fällt für den Privatanteil; sie bleibt für mehrere Kategorien und für GmbH und UG.
 - `positionenDerAbrechnung` gibt den Positionen einer Abrechnung die Steuer ihres eigenen Netto: Ohne sie ließ sich eine Entnahme nach Fläche zu 19 % nicht speichern und die Vorsteuer nicht kürzen. Die Differenz teilt sich dadurch im Verhältnis des Brutto der Kosten.
 - „So wird gebucht“ zeigt die Entnahme als Zeile; die Rückfrage **Beleg buchen?** nennt den Saldo statt der Kostensumme; die Summenzeile unter den Positionen nennt, wie viel betrieblich bleibt und wie viel als Entnahme gebucht wird.

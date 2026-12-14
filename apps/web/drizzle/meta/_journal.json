@@ -3403,6 +3403,13 @@
       "when": 1797257735827,
       "tag": "0485_lieferschein_check_namen",
       "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797263358664,
+      "tag": "0486_abrechnung",
+      "breakpoints": true
     }
   ]
 }
