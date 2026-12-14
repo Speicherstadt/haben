@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   werkbank:
-    uses: Speicherstadt/werkbank/.github/workflows/pr-regeln.yml@0207761377baa8ce4ea18e54d1af7b97ec8db264
+    uses: Speicherstadt/werkbank/.github/workflows/pr-regeln.yml@2da66f41cb273df133ee3bfbb745724947c1aed9
     with:
-      werkbank-ref: 0207761377baa8ce4ea18e54d1af7b97ec8db264
+      werkbank-ref: 2da66f41cb273df133ee3bfbb745724947c1aed9
 
   # Das Ruleset von Haben verlangt den einzelnen Check pr-regeln, auch bei einem Fehler im aufgerufenen Workflow.
   pr-regeln:
