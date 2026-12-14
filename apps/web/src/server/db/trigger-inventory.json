@@ -15,6 +15,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.accounting_transitions",
+      "name": "accounting_transitions_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER accounting_transitions_append_only BEFORE DELETE OR UPDATE ON public.accounting_transitions FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.accounting_transitions",
+      "name": "accounting_transitions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER accounting_transitions_audit AFTER INSERT ON public.accounting_transitions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.accounting_transitions",
+      "name": "accounting_transitions_complete",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER accounting_transitions_complete AFTER INSERT ON public.accounting_transitions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.haben_require_transition_complete()",
+      "function": "public.haben_require_transition_complete()"
+    },
+    {
+      "table": "public.accounting_transitions",
+      "name": "accounting_transitions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER accounting_transitions_no_truncate BEFORE TRUNCATE ON public.accounting_transitions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.allocations",
       "name": "allocations_append_only",
       "enabled": "O",
@@ -832,6 +860,20 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER company_settings_lock BEFORE UPDATE ON public.company FOR EACH ROW EXECUTE FUNCTION public.haben_check_company_settings()",
       "function": "public.haben_check_company_settings()"
+    },
+    {
+      "table": "public.company",
+      "name": "company_transition_complete",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER company_transition_complete AFTER INSERT OR UPDATE ON public.company DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.haben_require_company_transition()",
+      "function": "public.haben_require_company_transition()"
+    },
+    {
+      "table": "public.company",
+      "name": "company_transition_fixed",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER company_transition_fixed BEFORE DELETE OR UPDATE ON public.company FOR EACH ROW EXECUTE FUNCTION public.haben_check_transition_company()",
+      "function": "public.haben_check_transition_company()"
     },
     {
       "table": "public.company_logo",
@@ -2078,6 +2120,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER journal_entries_seal AFTER UPDATE OF locked_at ON public.journal_entries FOR EACH ROW WHEN (((old.locked_at IS NULL) AND (new.locked_at IS NOT NULL))) EXECUTE FUNCTION public.haben_seal('journal_entries')",
       "function": "public.haben_seal()"
+    },
+    {
+      "table": "public.journal_entries",
+      "name": "journal_entries_transition_reversal",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER journal_entries_transition_reversal BEFORE INSERT ON public.journal_entries FOR EACH ROW EXECUTE FUNCTION public.haben_check_transition_reversal()",
+      "function": "public.haben_check_transition_reversal()"
     },
     {
       "table": "public.journal_entries",
@@ -4233,8 +4282,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "3984f68939afc189df9f30bc5b6ec56279235c49ea0717f6bf14bfdfb896aa7a",
-      "definitionHash": "b95bd9a918e69b683bdeb45e36a9ff635c6dcaeeb496489acc818dcfba69c069"
+      "sourceHash": "dcf1436d0c6dfc866b873e191075d3ad1c1b3c3f557bc7f1d03ece75912aad50",
+      "definitionHash": "0e52ecc5f9f74cb395170aac01ee69ae3a6e94a750d8389139b3376d0693d3d6"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4313,8 +4362,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "cff0b008af389a3a81bd118099f89f99590e9ca2896adfcfcfea767f5d499f8e",
-      "definitionHash": "ed9bda0c0844108c5c8a6f2226d97d3b0009fd5d3bca2bcd27b98def58728395"
+      "sourceHash": "7015f4f879ddaa9f97f48231470ba74e02e58de50dfb59ce4fa4253f7b44b108",
+      "definitionHash": "0940b6ce7fb2afd854aea100876e15c2b9fcecc4eab93db3287c2db77fa0ae02"
     },
     {
       "name": "public.haben_check_allocation()",
@@ -4531,6 +4580,22 @@
       "securityDefiner": false,
       "sourceHash": "86462ecb414d36cf35a587eb235f4e74809ce9e82347ef82353781bbc716ad19",
       "definitionHash": "cce6d92be80bfe6f119d424e381067e806f3cae9bf5efdf4a715afeed440cb18"
+    },
+    {
+      "name": "public.haben_check_transition_company()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "7b02db0e0800b1556dae05654a74699a50bb3fbf041f8fa552bb8b7dec953999",
+      "definitionHash": "324263bc1b43d50bd5c1c3d417beac8cafcc13509cf6b77d6b3da75d4be173b8"
+    },
+    {
+      "name": "public.haben_check_transition_reversal()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "eafae3296e49a42e7ce844155cb5a1873a20a80687cf869cc6d39e3b61c0a82a",
+      "definitionHash": "cf417f790ae5f2ada450d25915f520680c6d7ca894317c7397746262a6d4a261"
     },
     {
       "name": "public.haben_check_year_open()",
@@ -5029,12 +5094,28 @@
       "definitionHash": "0c2364e59a9065d106e8d885d7603d1c0ae59245e2b215a3683ec46e279f518e"
     },
     {
+      "name": "public.haben_require_company_transition()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "c0112597376fc9af09ba9539567308f5b0050be522584837f985852bdc7244ee",
+      "definitionHash": "4e33c102c86eb0f9b2b5aa91fa67b1ce838bdb5c1ae75c7bcde7a737eb30f91b"
+    },
+    {
       "name": "public.haben_require_locked_entry()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "da9ce1c3dee14331d21d615d8558213e7ab571438f8ce243bef3be34a9326c3d",
       "definitionHash": "52bdf2c99b5b25ce6ce35d429cd4de4aaf4d47ee310c435c2dc153cd645a64ab"
+    },
+    {
+      "name": "public.haben_require_transition_complete()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "2eff64e9e046ea5dcaca341a70dc8d38e9a6c067534ab546be18f023c1119deb",
+      "definitionHash": "8730e32146455a645ed0aa06315b7d2a1296bcd572eec8f7e41d793427693f1f"
     },
     {
       "name": "public.haben_seal()",

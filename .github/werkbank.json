@@ -3,6 +3,12 @@
   "board": { "owner": "Speicherstadt", "nummer": 3 },
   "anleitung": "https://haben.app/mitwirken.html#wenn-eine-prüfung-anschlägt",
   "uebernehmen": "https://haben.app/mitwirken.html#etwas-übernehmen",
+  "sicherheit": ["(^|/)Containerfile$"],
+  "code": ["^(apps/(web|firmenportal)/src|packages/[^/]+/src)/.*\\.tsx?$"],
+  "grosseDateien": ".checks/large-files.txt",
+  "duerfenWachsen": ["apps/web/src/server/db/schema.ts"],
+  "absatzWorte": 100,
+  "heiklePakete": { "apps/web/package.json": ["@speicherstadt/gobd-kern"] },
   "heikel": [
     "^packages/(core|elster)/",
     "^apps/web/src/server/modules/(buchhaltung|umsatzsteuer|elster|jahreserklaerung|auswertungen|lohn|sv-meldungen|ausschuettung|finanzamt|koerperschaft)/",
