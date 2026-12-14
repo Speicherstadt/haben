@@ -344,13 +344,13 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
       "background-color": "var(--ground)",
       opacity: "1",
     });
-    for (const typ of ["checkbox", "radio"]) {
-      expect(block(`input[type="${typ}"]:disabled:checked::before`)).toMatchObject({ content: '""', "background-color": "var(--muted)" });
+    for (const auswahl of ['[type="checkbox"]:disabled:checked', '[type="checkbox"]:disabled:indeterminate', '[type="radio"]:disabled:checked']) {
+      expect(block(`input${auswahl}::before`)).toMatchObject({ content: '""', "background-color": "var(--muted)" });
     }
   });
   for (const farbe of FARBEN)
     for (const dunkel of [false, true])
-      it(`${farbe}${dunkel ? " dunkel" : ""}: Haken und Punkt gesperrter Felder mindestens 3 : 1`, () => {
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Haken, Strich und Punkt gesperrter Felder mindestens 3 : 1`, () => {
         const t = tokens(farbe, dunkel);
         expect(kontrast(t["--muted"]!, t["--ground"]!)).toBeGreaterThanOrEqual(3);
       });
