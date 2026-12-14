@@ -496,6 +496,9 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     const spalte = page.getByRole("region", { name: "Beleg", exact: true });
     const vergroessern = spalte.getByRole("button", { name: "Vergrößern" });
     await stand(page, 1, 2);
+    // Mit einer Fundstelle steht auch das Auge in der Leiste, wie bei jedem ausgelesenen Beleg
+    await nummer(page, "4711");
+    await expect(leiste(spalte).getByRole("button", { name: "Fundstellen zeigen" })).toBeVisible();
     // Breite Spalte (rund 610 px): alle Texte, die Leiste in einer Zeile, breit angeordnet (sie misst sich selbst)
     await expect.poll(() => zuSehen(vergroessern.locator(".preview-pane-label"))).toBe(true);
     expect(await ueberstand(page)).toBe(0);
@@ -507,10 +510,12 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     await expect(leiste(spalte)).toHaveAttribute("data-narrow", "");
     await expect(vergroessern).toBeVisible();
     expect(await ueberstand(page)).toBe(0);
-    // Spalte 300 px: „1 / 2“, Zoom, Drehen, Auge und „Öffnen“ in einer Zeile wie auf der alten Leiste, nichts ragt hinaus
+    // Spalte 300 px: „1 / 2“, Auge, Zoom, Drehen und „Öffnen“ in einer Zeile wie auf der alten Leiste, nichts ragt hinaus
+    // und nichts geht hinter „Mehr“
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect.poll(() => ueberstand(page)).toBe(0);
     await expect.poll(() => zeilen(page)).toBe(1);
+    await expect(leiste(page).getByRole("button", { name: "Fundstellen zeigen" })).toBeVisible();
     await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toBeVisible();
     await expect(leiste(page).getByRole("button", { name: "Drehen" })).toBeVisible();
     await expect(leiste(page).getByRole("button", { name: "Mehr", exact: true })).toBeHidden();
@@ -523,8 +528,18 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     await expect(blatt).toBeHidden();
   } finally {
     await page.setViewportSize(LAPTOP);
+    // Andere Tests sehen den Beleg ohne Fundstellen
+    await nummer(page, "");
   }
 });
+
+/** Trägt die Rechnungsnummer ein und speichert: Danach sucht der Server die Fundstellen neu */
+async function nummer(page: Page, wert: string) {
+  await page.getByRole("textbox", { name: "Rechnungsnummer" }).fill(wert);
+  const speichern = page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true });
+  await speichern.click();
+  await expect(speichern).toBeDisabled();
+}
 
 test("Belegdaten: Lieferant und Nummer nebeneinander, neben dem Beleg in schmaler Karte und am Handy untereinander (#3008)", async ({ page, browser }) => {
   const versatz = async (von: Page) => {

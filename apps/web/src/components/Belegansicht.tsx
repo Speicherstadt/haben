@@ -102,11 +102,14 @@ type Plaetze = { auge: HTMLElement; oeffnen: HTMLElement };
  * Zoom, Drehen und „Öffnen“. Im großen Blatt dazu die Suche, die den Platz füllt, „Ganze Seite“ und Drucken. Am Handy
  * und im Fenster der Belegliste nach Zoom die Suche (eine Lupe), Drehen, Drucken und „Öffnen“
  */
-function leistenTeile(spalte: boolean, stufe: Stufe | undefined, { auge, oeffnen }: Plaetze): ToolbarItem[] {
-  if (spalte) return ["pages", "spacer", auge, "zoom", "rotate", oeffnen];
-  if (stufe === "breit") return ["pages", "search", auge, "zoom", "fit", "rotate", "print", oeffnen];
+function leistenTeile(art: Anordnung, { auge, oeffnen }: Plaetze): ToolbarItem[] {
+  if (art === "spalte") return ["pages", "spacer", auge, "zoom", "rotate", oeffnen];
+  if (art === "breit") return ["pages", "search", auge, "zoom", "fit", "rotate", "print", oeffnen];
   return ["pages", "spacer", auge, "zoom", "search", "rotate", "print", oeffnen];
 }
+
+/** Welche Teile die Leiste hat: neben dem Formular immer dieselben, sonst nach der Breite der Ansicht */
+type Anordnung = "spalte" | "breit" | "schmal";
 
 /**
  * Der Viewer im Element; lebt so lange wie Beleg und Element. `onWort` darf sich ändern, ohne ihn neu zu bauen. `ebenen`
@@ -165,14 +168,27 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
       setEbenen(new Map());
     };
   }, [schluessel]);
-  // Die Leiste über der Wahl; mit der Stufe wechseln nur ihre Teile, nicht der Viewer
+  // Die Leiste über der Wahl. Neu gebaut wird sie nur, wenn sich ihre Teile ändern (im Blatt zwischen breit und schmal),
+  // nicht mit jeder Stufe: Neben dem Formular bleibt sie dieselbe, samt Fokus und offenem „Mehr“
+  const gebaut = useRef<{ art: Anordnung; leiste: { destroy: () => void } } | null>(null);
   useLayoutEffect(() => {
     const ort = leiste.current;
     if (!viewer || !ort || !plaetze || stufe === undefined) return;
-    const neu = viewer.createToolbar(leistenTeile(imSpalte(ort), stufe, plaetze));
+    const art: Anordnung = imSpalte(ort) ? "spalte" : stufe === "breit" ? "breit" : "schmal";
+    if (gebaut.current?.art === art) return;
+    gebaut.current?.leiste.destroy();
+    const neu = viewer.createToolbar(leistenTeile(art, plaetze));
     ort.append(neu.element);
-    return () => neu.destroy();
+    gebaut.current = { art, leiste: neu };
   }, [viewer, plaetze, stufe]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Mit einem anderen Viewer oder anderen Plätzen geht die alte Leiste
+  useLayoutEffect(
+    () => () => {
+      gebaut.current?.leiste.destroy();
+      gebaut.current = null;
+    },
+    [viewer, plaetze],
+  );
   // Zu einer Fundstelle rollt der Viewer selbst, nur seinen Bereich, nie die Seite: Wer im Formular tippt, bleibt, wo er
   // ist. Steht ihre Box schon ganz in der Fläche, rollt nichts. Die Box ist ein Anteil der Seite, der Viewer rechnet in Punkt
   const zeigen = useCallback<FundZeigen>(

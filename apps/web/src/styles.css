@@ -2392,7 +2392,7 @@ fieldset.card > legend + * { clear: both; }
    schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */
 .beleg-ansicht-leiste { flex-shrink: 0; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
 .beleg-ansicht-leiste:empty { display: none; }
-.beleg-ansicht-eng .beleg-ansicht-leiste { padding-left: 8px; }
+.beleg-ansicht-eng .beleg-ansicht-leiste { padding-left: 4px; }
 .beleg-ansicht-leiste > .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; --pdf-viewer-toolbar-gap: 4px; }
 /* Eng (Spalte von 300 px): Die Knöpfe stoßen aneinander, zwischen den Symbolen bleiben 20 px. So passen „1 / 2“, Auge,
    Zoom, Drehen und „Öffnen“ in die Zeile, ohne dass „Mehr“ etwas aufnimmt */
