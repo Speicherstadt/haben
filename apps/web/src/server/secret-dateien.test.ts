@@ -40,7 +40,7 @@ describe("Secrets aus Dateien (<NAME>_FILE)", () => {
     expect(umgebung.DATABASE_URL).toBe("postgres://db/haben");
   });
 
-  it("bricht ab, wenn Variable und Datei beide gesetzt sind", () => {
+  it("bricht ab, wenn Variable und Datei mit verschiedenen Werten gesetzt sind", () => {
     const umgebung: NodeJS.ProcessEnv = { HABEN_ENCRYPTION_KEY: "x", HABEN_ENCRYPTION_KEY_FILE: datei("k", "y") };
     expect(() => secretsAusDateien({ umgebung })).toThrow("HABEN_ENCRYPTION_KEY und HABEN_ENCRYPTION_KEY_FILE sind beide gesetzt");
   });
