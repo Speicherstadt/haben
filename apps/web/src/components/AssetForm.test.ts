@@ -161,8 +161,8 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
     expect(zeichne(wagen, { booked: true, fromDocument: false })).not.toContain('id="asset-private-use"');
   });
 
-  it("gebuchtes Fahrzeug mit Privatnutzung: Abschnitt bleibt, als Text statt gesperrter Felder (#3161)", () => {
-    expect(zeichne(privat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><p[ >]/);
+  it("gebuchtes Fahrzeug mit Privatnutzung: Abschnitt bleibt, als Angaben statt gesperrter Felder (#3161)", () => {
+    expect(zeichne(privat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><dl class="facts">/);
   });
 
   it("Fahrzeug aus einem Beleg vor der ersten AfA ohne Privatnutzung: Abschnitt zum Ankreuzen, nicht gesperrt", () => {
@@ -172,7 +172,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
   });
 });
 
-describe("Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161)", () => {
+describe("Gebuchte Privatnutzung als Angaben statt gesperrter Felder (#3161)", () => {
   const wagen: AssetFormValues = {
     name: "Firmenwagen",
     kind: "kfz",
@@ -191,7 +191,7 @@ describe("Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161)", () =
     privateUse: null,
     note: "",
   };
-  // Listenpreis mit Cent: der Satz nennt ihn wie eingetragen, gerechnet wird mit 48.000 €
+  // Listenpreis mit Cent: die Liste nennt ihn wie eingetragen, gerechnet wird mit 48.000 €
   const verbrenner: CarPrivateUse = { listPrice: 4_805_000, drive: "verbrenner", rate: 100, vat: true };
   const elektro: CarPrivateUse = { listPrice: 5_880_000, drive: "elektro", rate: 25, vat: true };
   // Ohne Vorsteuer beim Kauf (oder als Kleinunternehmer) speichert Haben die Privatnutzung ohne Umsatzsteuer
@@ -222,63 +222,69 @@ describe("Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161)", () =
     return treffer![1]!;
   }
   const text = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("\u00a0", " ");
-  const FEST = "Nach der Listenpreismethode, mit der ersten AfA-Buchung gebucht und deshalb fest: ";
+  const GRUND = "Nach der Listenpreismethode, mit der ersten AfA-Buchung gebucht und deshalb fest.";
 
-  it("Verbrenner: erst die festen Eingaben mit Grund, dann was Haben daraus je Monat bucht, ohne Bedienelemente", () => {
+  /** Name und Wert der Liste (`dl.facts`) im Abschnitt, als Text */
+  function angaben(html: string): [string, string][] {
+    const liste = html.match(/<dl class="facts">(.*?)<\/dl>/s)?.[1];
+    expect(liste, "Liste aus Name und Wert (dl.facts)").toBeDefined();
+    return [...liste!.matchAll(/<dt>(.*?)<\/dt><dd(?: class="amount")?>(.*?)<\/dd>/gs)].map(([, name, wert]) => [text(name!), text(wert!)]);
+  }
+
+  it("Verbrenner: feste Eingaben und was Haben daraus je Monat bucht als Liste aus Name und Wert, darunter der Grund, ohne Bedienelemente", () => {
     const html = abschnitt(verbrenner);
     expect(html).not.toMatch(/<(input|select|textarea|button|fieldset)\b/);
-    expect(text(html)).toBe(
-      "Privatnutzung" +
-        FEST +
-        "Bruttolistenpreis 48.050,00 €, Antrieb Verbrenner, Satz je Monat 1 %, mit Umsatzsteuer auf die Privatnutzung. " +
-        "Haben bucht daraus je Monat 480,00 € Entnahme und 72,96 € Umsatzsteuer.",
-    );
-    // Beträge im Fließtext mit gleich breiten Ziffern (DESIGN.md, Zahlen)
-    expect(html).toContain('<span class="amount">480,00\u00a0€</span>');
-    expect(html).toContain('<span class="amount">72,96\u00a0€</span>');
+    expect(angaben(html)).toEqual([
+      ["Bruttolistenpreis", "48.050,00 €"],
+      ["Antrieb", "Verbrenner"],
+      ["Satz je Monat", "1 %"],
+      ["Entnahme je Monat", "480,00 €"],
+      ["Umsatzsteuer je Monat", "72,96 € auf 384,00 €"],
+    ]);
+    // Unter der Liste der Grund, leise wie ein Hinweis
+    expect(html).toMatch(new RegExp(`^<h3 id="asset-private-use">Privatnutzung</h3><dl class="facts">.*</dl><p class="small muted"[^>]*>${GRUND}</p>$`, "s"));
+    // Beträge mit gleich breiten Ziffern (DESIGN.md, Zahlen), auch der Listenpreis
+    expect(html).toContain('<dt>Bruttolistenpreis</dt><dd class="amount">48.050,00\u00a0€</dd>');
+    expect(html).toContain('<dt>Entnahme je Monat</dt><dd class="amount">480,00\u00a0€</dd>');
+    expect(html).toContain('<dt>Umsatzsteuer je Monat</dt><dd class="amount">72,96\u00a0€ auf 384,00\u00a0€</dd>');
   });
 
   it("Elektro mit 0,25 %: Umsatzsteuer vom vollen Listenpreis", () => {
-    expect(text(abschnitt(elektro))).toBe(
-      "Privatnutzung" +
-        FEST +
-        "Bruttolistenpreis 58.800,00 €, Antrieb Elektro, Satz je Monat 0,25 %, mit Umsatzsteuer auf die Privatnutzung. " +
-        "Haben bucht daraus je Monat 147,00 € Entnahme und 89,38 € Umsatzsteuer.",
-    );
+    expect(angaben(abschnitt(elektro))).toEqual([
+      ["Bruttolistenpreis", "58.800,00 €"],
+      ["Antrieb", "Elektro"],
+      ["Satz je Monat", "0,25 %"],
+      ["Entnahme je Monat", "147,00 €"],
+      ["Umsatzsteuer je Monat", "89,38 € auf 470,40 €"],
+    ]);
   });
 
   it("Plug-in-Hybrid mit 0,5 % ohne Umsatzsteuer", () => {
-    expect(text(abschnitt(hybrid))).toBe(
-      "Privatnutzung" +
-        FEST +
-        `Bruttolistenpreis 45.000,00 €, Antrieb ${CAR_DRIVES.hybrid}, Satz je Monat 0,5 %, ohne Umsatzsteuer auf die Privatnutzung. ` +
-        "Haben bucht daraus je Monat 225,00 € Entnahme.",
-    );
+    expect(angaben(abschnitt(hybrid))).toEqual([
+      ["Bruttolistenpreis", "45.000,00 €"],
+      ["Antrieb", CAR_DRIVES.hybrid],
+      ["Satz je Monat", "0,5 %"],
+      ["Entnahme je Monat", "225,00 €"],
+      ["Umsatzsteuer je Monat", "keine"],
+    ]);
   });
 
   it("nach dem Wechsel zur Kleinunternehmerregelung keine Umsatzsteuer, auch wenn sie eingetragen ist (privateUseForYear)", () => {
-    expect(text(abschnitt(elektro, true, true))).toBe(
-      "Privatnutzung" +
-        FEST +
-        "Bruttolistenpreis 58.800,00 €, Antrieb Elektro, Satz je Monat 0,25 %, mit Umsatzsteuer auf die Privatnutzung. " +
-        "Haben bucht daraus je Monat 147,00 € Entnahme, als Kleinunternehmer ohne Umsatzsteuer.",
-    );
+    const html = abschnitt(elektro, true, true);
+    expect(angaben(html).at(-1)).toEqual(["Umsatzsteuer je Monat", "keine, als Kleinunternehmer"]);
+    expect(html).toContain("<dt>Umsatzsteuer je Monat</dt><dd>keine, als Kleinunternehmer</dd>");
   });
 
   it("ohne Umsatzsteuer auf die Privatnutzung kein Zusatz als Kleinunternehmer", () => {
-    expect(text(abschnitt(hybrid, true, true))).toBe(
-      "Privatnutzung" +
-        FEST +
-        `Bruttolistenpreis 45.000,00 €, Antrieb ${CAR_DRIVES.hybrid}, Satz je Monat 0,5 %, ohne Umsatzsteuer auf die Privatnutzung. ` +
-        "Haben bucht daraus je Monat 225,00 € Entnahme.",
-    );
+    expect(angaben(abschnitt(hybrid, true, true)).at(-1)).toEqual(["Umsatzsteuer je Monat", "keine"]);
   });
 
-  it("ungebucht bleiben die Felder wie bisher, ohne den Text", () => {
+  it("ungebucht bleiben die Felder wie bisher, ohne die Liste", () => {
     const html = abschnitt(elektro, false);
     expect(html).toMatch(/<input type="checkbox" checked=""[^>]*\/>Auch privat genutzt/);
     expect(html).toContain("Bruttolistenpreis (€)");
-    expect(text(html)).not.toContain(FEST);
+    expect(html).not.toContain('<dl class="facts">');
+    expect(text(html)).not.toContain(GRUND);
   });
 
   it("Speichern einer gebuchten Anlage schickt dieselbe Privatnutzung mit, wie sie gespeichert ist (samePrivateUse am Server)", () => {
