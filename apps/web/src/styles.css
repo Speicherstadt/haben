@@ -978,6 +978,9 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .dauerbeleg-flaeche-rahmen > .flaeche-entfernen { position: absolute; top: 4px; right: 4px; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+/* Leerer Platz für einen Hinweis, der angesagt wird (announceHint, VatTerritoryHint): außerhalb des Flusses, damit er keinen
+   Abstand (gap) erzeugt; im Barrierefreiheitsbaum bleibt er, sonst sagte der Screenreader den ersten Text nicht an (#3156) */
+.field-hint[aria-live]:empty { position: absolute; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
 .field input.uppercase { text-transform: uppercase; }
 .form-footer { padding: 16px 24px; border-top: 1px solid var(--line); align-items: center; }

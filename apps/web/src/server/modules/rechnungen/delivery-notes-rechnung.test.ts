@@ -143,6 +143,27 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     expect(row).toMatchObject({ invoice_id: invoice.id, bezug: invoice.number });
   });
 
+  it("die Rechnung listet ihre Lieferscheine: Entwurf, festgeschrieben, ersetzt und storniert, nicht die einer anderen (#2995)", async () => {
+    const invoice = await rechnung();
+    const andere = await rechnung();
+    const ersetzt = await notes.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-05");
+    const storniert = await notes.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-05");
+    await notes.finalizeDeliveryNote(actor, ersetzt.id);
+    await notes.finalizeDeliveryNote(actor, storniert.id);
+    await changes.cancelDeliveryNote(actor, storniert.id, "2026-10-06");
+    const korrektur = await changes.correctDeliveryNote(actor, ersetzt.id, "2026-10-07");
+    await notes.finalizeDeliveryNote(actor, korrektur.id);
+    const offen = await notes.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-08");
+    await notes.createInvoiceDeliveryNoteDraft(actor, andere.id, "2026-10-08");
+    const liste = await notes.listDeliveryNotes({ invoiceId: invoice.id });
+    expect(liste.map((n) => [n.id, n.status, n.number, n.cancelled, n.replacedBy])).toEqual([
+      [offen.id, "draft", null, null, null],
+      [korrektur.id, "final", "LS-2026-003", null, null],
+      [storniert.id, "final", "LS-2026-002", "2026-10-06", null],
+      [ersetzt.id, "final", "LS-2026-001", null, "LS-2026-003"],
+    ]);
+  });
+
   it("Rechnung ohne Kontakt: der Käufer wird eingetippter Empfänger; Storno liefert keinen Lieferschein", async () => {
     const invoice = await rechnung();
     const storno = await invoices.cancelInvoice(actor, invoice.id, "2026-10-03");

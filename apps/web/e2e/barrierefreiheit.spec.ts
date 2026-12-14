@@ -520,6 +520,39 @@ test.describe("Handy", () => {
       });
       expect(platz, `${jahr}: ${breite} px Text`).toBeGreaterThanOrEqual(breite);
     });
+
+    // Der Hinweis stand in Klammern im Label, zählte zum Namen und brach den Text um, das Kästchen stand mittig daneben (#3162)
+    test("Anlagenformular bei 320 px: „Auch privat genutzt“ mit dem Hinweis zur Listenpreismethode darunter, das Kästchen bündig mit dem Text", async ({
+      page,
+    }) => {
+      await withTheme(page, "wald");
+      await open(page, "/anlagen/neu");
+      const angaben = page.getByRole("region", { name: "Angaben" });
+      const kasten = page.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
+      await expect(kasten).toHaveAccessibleDescription(
+        "Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).",
+      );
+      await kasten.check();
+      await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
+      // Erste Zeile des Texts im Label; der Hinweis rückt auf ihre linke Kante ein (.checkbox-hinted)
+      const lage = await angaben.locator(".checkbox-hinted", { has: kasten }).evaluate((block) => {
+        const label = block.querySelector("label.checkbox")!;
+        const text = [...label.childNodes].find((knoten) => knoten.nodeType === Node.TEXT_NODE && knoten.textContent?.trim())!;
+        const bereich = document.createRange();
+        bereich.selectNodeContents(text);
+        const zeile = bereich.getClientRects()[0]!;
+        const box = label.querySelector("input")!.getBoundingClientRect();
+        const hinweis = block.querySelector<HTMLElement>(".field-hint")!;
+        return {
+          versatz: box.top - zeile.top,
+          einzug: hinweis.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(hinweis).paddingLeft) - zeile.left,
+        };
+      });
+      // Oberkante des Kästchens auf der Höhe der ersten Textzeile; mittig neben zwei Zeilen läge es rund 9px tiefer
+      expect(Math.abs(lage.versatz), "Kästchen oben bündig mit dem Text").toBeLessThanOrEqual(4);
+      expect(Math.abs(lage.einzug), "Hinweis fluchtet mit dem Text").toBeLessThanOrEqual(1);
+      expect(await axe(page), "/anlagen/neu, Privatnutzung angehakt").toEqual([]);
+    });
   });
 });
 
@@ -877,8 +910,13 @@ test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung
   await expect(teilleistung).toHaveAccessibleDescription(
     "Umsatzsteuer entsteht bei Zahlungseingang; bei Soll-Versteuerung spätestens mit der Schlussleistung.",
   );
+  // Der Hinweis wechselt mit dem Kästchen im selben Knoten, einer Live-Region (#3156)
+  const folge = page.locator("#invoice-advance-hint");
+  await expect(folge).toHaveAttribute("aria-live", "polite");
+  await folge.evaluate((el) => el.setAttribute("data-e2e-vorher", ""));
   await teilleistung.check();
   await expect(teilleistung).toHaveAccessibleDescription("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.");
+  await expect(folge).toHaveAttribute("data-e2e-vorher", "");
   await pickOption(art, "Schlussrechnung");
   await expect(teilleistung).toBeHidden();
   await expect(art).toHaveAccessibleDescription(/^Über die gesamte Leistung/);

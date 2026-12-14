@@ -170,10 +170,15 @@ export function AssetPrivateUse({
 }: TeilProps & { suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
   return (
     <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
-      <label className="checkbox">
-        <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} />
-        Auch privat genutzt (Listenpreismethode, ohne Fahrtenbuch)
-      </label>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} aria-describedby="private-use-hint" />
+          Auch privat genutzt
+        </label>
+        <span id="private-use-hint" className="field-hint">
+          Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).
+        </span>
+      </div>
       {v.privateUsed && (
         <div className="form-grid">
           <Field

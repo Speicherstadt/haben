@@ -88,6 +88,7 @@ export function TaxSection({
             ? "Als Kleinunternehmer übernimmt Haben hier Rechnungen nach § 19 UStG und Auslandsleistungen mit geklärtem Leistungsort."
             : treatmentHint(treatment, false, kleinunternehmerAmLeistungstag)
         }
+        announceHint
       >
         {(control) => (
           <select {...control} value={treatment} onChange={(e) => onTreatment(e.target.value as TaxTreatment)}>
