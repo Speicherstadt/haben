@@ -2811,10 +2811,11 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await haekchen.check();
   await expect(page.locator("details:has(> summary > #steuer-und-waehrung) > summary")).toContainText("je Monat");
 
-  // Ein Tag zu früh: Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen (#3158)
+  // Ein Tag zu früh: Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen, sobald der Fokus auf dem Kästchen liegt (#3158)
   const ende = zweiMonateAb(day(-80));
   await page.getByLabel("Leistung bis").fill(new Date(Date.parse(ende) - 86_400_000).toISOString().slice(0, 10));
   await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(haekchen).toBeFocused();
   await expect(haekchen).toHaveAccessibleDescription(
     /^Teilleistungen je Monat brauchen ganze Monate ab „Leistung von“: „Leistung bis“ am .+\. Für eine Leistung mit einem Preis je Monat/,
   );

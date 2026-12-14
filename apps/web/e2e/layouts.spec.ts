@@ -183,17 +183,18 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
         { name: "Testschrift-SemiBold.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "SemiBold" })) },
         { name: "kaputt.ttf", mimeType: "font/ttf", buffer: Buffer.from("keine Schrift") },
       ]);
+    const zeile = schriften().locator(".checkbox-hinted").filter({ hasText: "Lizenz der Schriften" });
+    const lizenz = zeile.getByRole("checkbox");
+    await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
     // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
-    // Ohne `schriften()` davor: Als `has` unten sucht Playwright den Locator innerhalb der Zeile
-    const lizenz = page.getByLabel("Die Lizenz der Schriften erlaubt das Einbetten in PDF-Dokumente");
-    await expect(lizenz).toHaveAccessibleDescription(/^Dafür bist du verantwortlich\./);
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     await expect(schriften().getByText("Bestätige die Lizenz")).toBeVisible();
-    // Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen (#3158)
-    await expect(lizenz).toHaveAccessibleDescription(/^Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch\. Dafür bist du verantwortlich\./);
-    const zeile = schriften().locator(".checkbox-hinted", { has: lizenz });
+    // Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen, sobald der Fokus auf dem Kästchen liegt (#3158)
+    await expect(lizenz).toBeFocused();
+    await expect(lizenz).toHaveAccessibleDescription(/^Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch\. Ob die Lizenz das Einbetten erlaubt/);
     expect((await zeile.locator(".field-error").boundingBox())!.y).toBeLessThan((await zeile.locator(".field-hint").boundingBox())!.y);
     await lizenz.check();
+    await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf
     const nachHochladen = schriften().locator(".banner").last();
