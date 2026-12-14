@@ -322,7 +322,7 @@ Beispiel Elektroauto von 2018 mit 25,4 kWh und 45.000 € Listenpreis: 45.000 �
 
 Ist die Batterie gemietet und nicht im Listenpreis, gibt es keinen Abschlag (Rdnr. 9).
 
-Die Kapazität trägst du ein, bevor die AfA des Fahrzeugs zum ersten Mal gebucht ist. Danach lässt sie sich wie die ganze Privatnutzung nicht mehr nachtragen, und Haben rechnet weiter ohne Abschlag; wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
+Trag die Kapazität ein, bevor du in Haben für das Fahrzeug erstmals AfA oder Privatnutzung buchst, auch bei [voll abgeschriebenen Fahrzeugen](#übernahme-aus-einer-anderen-buchhaltung). Fehlt die Kapazität dann, kannst du sie nicht mehr nachtragen und Haben rechnet weiter ohne Abschlag. Wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
 
 ## Gemietete und geleaste Fahrzeuge
 
