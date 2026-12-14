@@ -510,7 +510,6 @@ test.describe("Handy", () => {
       await withTheme(page, "wald");
       await open(page, "/anlagen/neu");
       const angaben = page.getByRole("region", { name: "Angaben" });
-      await angaben.getByRole("combobox", { name: "Art", exact: true }).selectOption("kfz");
       const kasten = page.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
       await expect(kasten).toHaveAccessibleDescription(
         "Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).",
