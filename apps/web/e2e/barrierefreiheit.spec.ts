@@ -369,6 +369,24 @@ test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
   expect(await axe(page), path!).toEqual([]);
 });
 
+// Privatnutzung eines Fahrzeugs außerhalb von GmbH und UG als eigener Abschnitt (#3146); angehakt, gespeichert wird nicht
+test("Anlagenformular: Privatnutzung mit eigener Überschrift, angehakt ohne axe-Verstöße", async ({ page }) => {
+  await withTheme(page, "wald");
+  await open(page, "/anlagen/neu");
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveValue("kfz");
+  await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Privatnutzung", "Notiz"]);
+  await angaben
+    .getByRole("region", { name: "Privatnutzung" })
+    .getByRole("checkbox", { name: /^Auch privat genutzt/ })
+    .check();
+  await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
+  expect(await axe(page), "/anlagen/neu mit Privatnutzung").toEqual([]);
+  // Nur für die Art Fahrzeug
+  await angaben.getByRole("combobox", { name: "Art", exact: true }).selectOption("buero");
+  await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
+});
+
 test.describe("Handy", () => {
   test.use({ viewport: { width: 320, height: 720 } });
 
@@ -712,8 +730,8 @@ test("Felder mit zustandsabhängigem Hinweis verweisen auf vorhandene Ziele: Zah
 
 /**
  * Kontrollkästchen und Optionsfelder mit Hinweis: Er steht nie im umschließenden `<label>` (sonst zählt er zum Namen) und
- * folgt dem Label als `.field-hint`, auf den die Eingabe per `aria-describedby` zeigt (DESIGN.md, Felder). Ein Absatz oder
- * `span` gleich hinter dem Label ohne diese Verknüpfung gilt als Hinweis, der es nicht ist.
+ * folgt dem Label als `.field-hint` (bei einem Fehler nach der `.field-error`), auf den die Eingabe per `aria-describedby`
+ * zeigt (DESIGN.md, Felder). Ein Absatz oder `span` an dieser Stelle ohne diese Verknüpfung gilt als Hinweis, der es nicht ist.
  */
 function checkboxHintProblems(p: Page) {
   return p.evaluate(() => {
@@ -726,7 +744,8 @@ function checkboxHintProblems(p: Page) {
       const hint = labels.some((label) => label.querySelector(".field-hint"));
       if (inLabel.length || hint) return [`${where(input)} trägt den Hinweis im Label (${inLabel.join(", ") || ".field-hint"})`];
       return labels.flatMap((label) => {
-        const next = label.nextElementSibling;
+        const first = label.nextElementSibling;
+        const next = first?.classList.contains("field-error") ? first.nextElementSibling : first;
         if (!next || !["P", "SPAN"].includes(next.tagName) || next.classList.contains("banner") || !(next.textContent ?? "").trim()) return [];
         const linked = next.id !== "" && ids.includes(next.id);
         const text = (next.textContent ?? "").trim().slice(0, 40);
