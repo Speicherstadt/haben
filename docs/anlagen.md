@@ -280,7 +280,7 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 
 Die Preisgrenze für 0,25 % liegt bei 60.000 € für Anschaffungen bis 2023, 70.000 € bis Juni 2025 und 100.000 € danach. Vor 2019 angeschaffte Elektro- und Hybridautos schlägt Haben mit 1 % vor. Einen Plug-in-Hybrid, der die Bedingungen für die Hälfte nicht erfüllt (CO₂-Ausstoß oder elektrische Reichweite, [§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2, 4 und 5 EStG](https://www.gesetze-im-internet.de/estg/__6.html)), stellst du selbst auf 1 %.
 
-Weicht der Satz vom Vorschlag ab, nennt ein Hinweis am Feld den Vorschlag und den Grund, etwa „Für einen Verbrenner gilt 1 %.“ Fallen dadurch die Felder zum [Batterieabschlag](#batterieabschlag) weg, auch nach einer berichtigten Anschaffung, sagt er es. Speichern lässt sich der Satz trotzdem.
+Weicht der Satz vom Vorschlag ab, nennt ein Hinweis am Feld den Vorschlag und den Grund, etwa „Für einen Verbrenner gilt 1 %.“ Gäbe es mit 1 % den [Batterieabschlag](#batterieabschlag), sagt er das auch; ebenso, wenn 1 % eingestellt ist, das Anschaffungsdatum aber keinen Abschlag mehr zulässt, etwa nach dem Ändern des Datums einer gespeicherten Anlage. Speichern lässt sich der Satz trotzdem.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 
