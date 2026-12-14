@@ -10,6 +10,7 @@ import { legacySource } from "../../../lib/altbestand.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { getLegacyVoucher } from "../../../server/functions/archiv-beleg.ts";
 import styles from "../../../styles/archiv.css?url";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 export const Route = createFileRoute("/_app/archiv/beleg/$id")({
   loader: ({ params }) => getLegacyVoucher({ data: { id: params.id } }),
@@ -216,9 +217,7 @@ function LegacyVoucherPage() {
                     {d.files[0] && (
                       <>
                         {" · "}
-                        <a href={`/api/archiv/mahnungsdatei/${d.files[0].id}`} target="_blank" rel="noreferrer">
-                          PDF
-                        </a>
+                        <NewTabLink href={`/api/archiv/mahnungsdatei/${d.files[0].id}`}>PDF</NewTabLink>
                       </>
                     )}
                   </span>

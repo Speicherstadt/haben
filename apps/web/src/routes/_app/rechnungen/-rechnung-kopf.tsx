@@ -5,6 +5,7 @@ import { InvoiceCopyButton } from "../../../components/InvoiceCopyButton.tsx";
 import { InvoiceReplacementNotice } from "../../../components/InvoiceReplacementNotice.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
 import { type Detail, titleOf } from "./-rechnung-daten.ts";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 /** Kopf einer festgeschriebenen Rechnung: Titel mit Status, Downloads, Kopieren und die Hinweise zu Storno und Leistungsmonat */
 export function RechnungKopf({
@@ -44,9 +45,9 @@ export function RechnungKopf({
             </a>
           )}
           {inhaber && invoice.kind === "rechnung" && (
-            <a className="btn" href={`/api/dokument/lieferschein-rechnung/${invoice.id}`} target="_blank" rel="noreferrer">
+            <NewTabLink className="btn" href={`/api/dokument/lieferschein-rechnung/${invoice.id}`}>
               Lieferschein
-            </a>
+            </NewTabLink>
           )}
           {inhaber && <InvoiceCopyButton invoice={invoice} action={action} />}
         </div>

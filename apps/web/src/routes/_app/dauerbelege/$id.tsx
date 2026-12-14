@@ -10,6 +10,7 @@ import { useAction } from "../../../lib/use-action.ts";
 import { changeDauerbelegStatus, getDauerbelegDetail, removeDauerbeleg, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { HistorieAngaben } from "./-historie.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/$id")({
   loader: ({ params }) => getDauerbelegDetail({ data: params.id }),
@@ -115,9 +116,7 @@ function DauerbelegDetailPage() {
             {vorlage.sha256 && vorlage.size !== null ? (
               <>
                 <p style={{ margin: 0 }}>
-                  <a href={`/api/dauerbeleg/${vorlage.id}`} target="_blank" rel="noreferrer">
-                    {vorlage.filename}
-                  </a>{" "}
+                  <NewTabLink href={`/api/dauerbeleg/${vorlage.id}`}>{vorlage.filename}</NewTabLink>{" "}
                   <span className="small muted">
                     {formatSize(vorlage.size)} · SHA-256 {vorlage.sha256.slice(0, 12)}…
                   </span>
