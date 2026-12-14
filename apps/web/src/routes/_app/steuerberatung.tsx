@@ -1,6 +1,6 @@
 import { currentYear } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { TwoFactorCard } from "../../components/TwoFactorCard.tsx";
@@ -65,26 +65,10 @@ function Aenderungen({ data }: { data: Data["aenderungen"] }) {
     );
   }
   const rows = [
-    {
-      n: data.neueBelege,
-      text: "neue Belege",
-      link: (inhalt: ReactNode) => (
-        <Link to="/belege" search={{ status: "pruefen" }}>
-          {inhalt}
-        </Link>
-      ),
-    },
-    {
-      n: data.gebuchteBelege,
-      text: "Belege gebucht",
-      link: (inhalt: ReactNode) => (
-        <Link to="/belege" search={{ status: "gebucht" }}>
-          {inhalt}
-        </Link>
-      ),
-    },
-    { n: data.rechnungen, text: "Rechnungen festgeschrieben", link: (inhalt: ReactNode) => <Link to="/rechnungen">{inhalt}</Link> },
-    { n: data.buchungen, text: "Buchungen im Journal", link: (inhalt: ReactNode) => <Link to="/buchungen">{inhalt}</Link> },
+    { n: data.neueBelege, text: "neue Belege", to: "/belege" as const, search: { status: "pruefen" as const } },
+    { n: data.gebuchteBelege, text: "Belege gebucht", to: "/belege" as const, search: { status: "gebucht" as const } },
+    { n: data.rechnungen, text: "Rechnungen festgeschrieben", to: "/rechnungen" as const },
+    { n: data.buchungen, text: "Buchungen im Journal", to: "/buchungen" as const },
   ];
   const nothing = rows.every((row) => row.n === 0);
   return (
@@ -112,10 +96,14 @@ function Aenderungen({ data }: { data: Data["aenderungen"] }) {
             .filter((row) => row.n > 0)
             .map((row) => (
               <li key={row.text}>
-                {row.link(
-                  <>
+                {row.to === "/belege" ? (
+                  <Link to="/belege" search={row.search}>
                     {row.n} {row.text}
-                  </>,
+                  </Link>
+                ) : (
+                  <Link to={row.to}>
+                    {row.n} {row.text}
+                  </Link>
                 )}
               </li>
             ))}

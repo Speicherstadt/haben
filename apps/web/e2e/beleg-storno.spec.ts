@@ -319,7 +319,7 @@ test("Belegliste: Status sortiert nach dem angezeigten Status, Storniert und Geb
   await documents.cancelDocument("e2e-storno", storniert, { reason: "", allocationIds: [] }, currentDay());
   await receipt(browser, "Statuswerk Dritter", "ST-3");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/belege?sort=status&dir=auf");
+  await page.goto("/belege?status=alle&sort=status&dir=auf");
   const zeilen = page.locator("a.table-row.document-cols");
   await expect(zeilen.filter({ hasText: "ST-3" })).toHaveCount(1);
   const status = (await zeilen.locator(":scope > div:nth-child(5) .status-label").allInnerTexts()).map((t) => t.trim());
@@ -399,7 +399,7 @@ test("Belegliste: ohne Sortierung der zuletzt hochgeladene oben und so benannt, 
   // Ein ungebuchter Beleg aus dem Vorjahr, zuletzt hochgeladen: Nach Datum stünde er unten
   await receipt(browser, "Altpapier Ahrens", "A-1", `${Number(currentDay().slice(0, 4)) - 1}-01-15`, false);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/belege");
+  await page.goto("/belege?status=alle");
   const zeilen = page.locator("a.table-row.document-cols");
   // Ohne Sortierung nach dem Hochladen, der neueste oben, gleich ob gebucht oder nicht (docs/belege.md, „Liste und Status“, #1735)
   const hochgeladen = (await sql`select id from documents order by uploaded_at desc, id desc`).map((d) => `/belege/${d.id}`);
@@ -633,7 +633,7 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
   try {
     const gesamt = Number((await sql`select count(*) from documents`)[0]!.count);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/belege");
+    await page.goto("/belege?status=alle");
     const liste = page.getByRole("region", { name: "Belegliste" });
     const zeilen = liste.locator("a.table-row.document-cols");
     await expect(zeilen).toHaveCount(500);

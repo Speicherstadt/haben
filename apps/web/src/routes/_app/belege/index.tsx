@@ -13,7 +13,8 @@ import { formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
-import { getBelegStandardfilter, getDocumentTextHits, getDocuments } from "../../../server/functions/documents.ts";
+import { getBelegStandardfilter } from "../../../server/functions/beleg-standardfilter.ts";
+import { getDocumentTextHits, getDocuments } from "../../../server/functions/documents.ts";
 import styles from "../../../styles/dokument-vorschau.css?url";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
 import { AuslesungLeiste, useAuslesung } from "./-belege-auslesung.tsx";
@@ -38,10 +39,12 @@ const adresse = z.object({
 export const Route = createFileRoute("/_app/belege/")({
   validateSearch: adresse,
   // Ohne Filter in der Adresse öffnet die Liste mit „Zu prüfen“, solange Belege warten, sonst mit „Alle“ (#2872). Das gilt für
-  // jeden Link auf /belege; `replace`, damit „Zurück“ nicht in die Umleitung führt. Suche und Sortierung bleiben
+  // jeden Link auf /belege; `replace`, damit „Zurück“ nicht in die Umleitung führt. Suche und Sortierung bleiben. Mit Suche
+  // (Link „Alle Treffer“ der Schnellsuche) gilt „Alle“, sonst fehlten gebuchte Treffer
   beforeLoad: async ({ search }) => {
     if (search.status) return;
-    throw redirect({ to: "/belege", search: { ...search, status: await getBelegStandardfilter() }, replace: true });
+    const status = search.suche ? "alle" : await getBelegStandardfilter();
+    throw redirect({ to: "/belege", search: { ...search, status }, replace: true });
   },
   // Filter, Suche und Sortierung wendet der Server an und schickt höchstens die Grenze an Zeilen (#2118). Die Suche fehlt
   // in den Deps, damit sie allein nicht neu lädt: Passen alle Belege des Filters unter die Grenze, schickt der Server sie

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { BelegFilter } from "../lib/belegliste.ts";
 import { zaehlerText } from "./ListenFilter.tsx";
 
-const FILTER: { filter: BelegFilter | undefined; label: string }[] = [
+const FILTER: { filter: BelegFilter; label: string }[] = [
   { filter: "alle", label: "Alle" },
   { filter: "pruefen", label: "Zu prüfen" },
   { filter: "kein-beleg", label: "Kein Beleg" },
@@ -39,7 +39,7 @@ export function BelegFilterChips({ openCount, keinBelegCount, filter }: { openCo
           activeOptions={{ exact: true }}
           className="chip"
         >
-          {f.filter && zahl[f.filter] !== undefined ? `${f.label} · ${zahl[f.filter]}` : f.label}
+          {zahl[f.filter] !== undefined ? `${f.label} · ${zahl[f.filter]}` : f.label}
         </Link>
       ))}
     </nav>

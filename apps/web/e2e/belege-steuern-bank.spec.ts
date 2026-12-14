@@ -2047,7 +2047,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForURL((url) => url.pathname === beleg);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Etsy Ireland UC");
   // In der Belegliste zeigt die Zeile den Zahlungsstand wie die Rechnungsliste (#2187)
-  await go("/belege");
+  await go("/belege?status=alle");
   const zeile = page.locator("a.table-row.document-cols", { hasText: `ETSY-${year}-10` });
   await expect(zeile.locator(".status-label")).toHaveText("Bezahlt");
 });
