@@ -1,3 +1,4 @@
+import { batteryOffered } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import type { AssetFormValues } from "./AssetForm.tsx";
 import { assetState, rateHint, readAsset } from "./asset-form-lesen.ts";
@@ -229,5 +230,12 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     expect(hint("hybrid", 4_500_000, "2020-06-01", 50)).toBe(bedingung);
     expect(hint("hybrid", 4_500_000, "2020-06-01", 100)).toBe(bedingung);
     expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toBe(`0,25 % gibt es nur für Elektroautos. ${bedingung}`);
+  });
+
+  it("sagt beim Plug-in-Hybrid von 2019 bis 2022 mit 0,25 %, dass die Batteriefelder wegfallen, die es mit 1 % gäbe (Review #3153)", () => {
+    // Angeschafft vor 2023 bekommt der Hybrid mit 1 % den Batterieabschlag (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG), mit 0,25 % nicht
+    expect(batteryOffered("hybrid", 100, "2020-06-01")).toBe(true);
+    expect(batteryOffered("hybrid", 25, "2020-06-01")).toBe(false);
+    expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toContain("Batterieabschlag");
   });
 });
