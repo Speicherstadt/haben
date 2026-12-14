@@ -5,6 +5,7 @@ import {
   invoiceIdsByText,
   invoicesSentByMail,
   leistungsmonatHinweisFuer,
+  listDeliveryNotes,
   listInvoiceAttachments,
   mailsForInvoice,
 } from "../modules/rechnungen/index.ts";
@@ -216,6 +217,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       leistungsmonat,
       attachments: (await listInvoiceAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
       dunnings: await dunningsFor([data]),
+      // Lieferscheine aus der festgeschriebenen Rechnung (#2995)
+      deliveryNotes: result.invoice.status === "final" && result.invoice.kind === "rechnung" ? await listDeliveryNotes({ invoiceId: data }) : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */
       ablage: result.invoice.status === "final" ? await deliveryForInvoice(result.invoice) : null,
