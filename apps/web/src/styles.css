@@ -1963,6 +1963,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Die Liste der Kategorien braucht mehr Breite als das Feld, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 /* Auch im Dauerbeleg: Lange Kategorien brechen in der Liste nicht um, wenn das Feld schmal ist */
 :is(.position-kategorie, .dauerbeleg-kategorie) .combobox-popup { min-width: 280px; }
+/* Art und Abschreibung der Anlage (#3148): In der halben Spalte bräche „Geschäftsausstattung“ und jede Methode über mehrere Zeilen */
+.asset-wahl .combobox-popup { min-width: min(320px, calc(100vw - 32px)); }
 .positionen[data-breite="schmal"] .position-felder { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie text text" ". . betrag satz"; }
 .positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost kost betrag satz"; }
 .positionen[data-breite="handy"] .position-felder { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie" "text text" "betrag satz"; }

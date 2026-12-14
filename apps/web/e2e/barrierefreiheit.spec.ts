@@ -374,7 +374,8 @@ test("Anlagenformular: Privatnutzung mit eigener Überschrift, angehakt ohne axe
   await withTheme(page, "wald");
   await open(page, "/anlagen/neu");
   const angaben = page.getByRole("region", { name: "Angaben" });
-  await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveValue("kfz");
+  const art = angaben.getByRole("combobox", { name: "Art", exact: true });
+  await expect(art).toHaveText("Fahrzeug");
   await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Privatnutzung", "Notiz"]);
   await angaben
     .getByRole("region", { name: "Privatnutzung" })
@@ -383,7 +384,7 @@ test("Anlagenformular: Privatnutzung mit eigener Überschrift, angehakt ohne axe
   await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
   expect(await axe(page), "/anlagen/neu mit Privatnutzung").toEqual([]);
   // Nur für die Art Fahrzeug
-  await angaben.getByRole("combobox", { name: "Art", exact: true }).selectOption("buero");
+  await pickOption(art, "Büromöbel und Büroeinrichtung");
   await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
 });
 
