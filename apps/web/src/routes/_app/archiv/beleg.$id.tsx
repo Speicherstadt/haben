@@ -53,7 +53,7 @@ function LegacyVoucherPage() {
         </div>
         {file && src && (
           <div className="actions">
-            <a className="btn" href={`${src}?download`} download>
+            <a className="btn archive-download" href={`${src}?download`} download>
               {file.filename} herunterladen
             </a>
           </div>
