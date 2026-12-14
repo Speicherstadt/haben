@@ -685,6 +685,48 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await expect(plan.locator(".table-row", { hasText: /^2026/ })).toContainText("240,00");
 });
 
+test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispiel 1 (#3132)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Renault Zoe");
+  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Fahrzeug" });
+  await form.getByLabel("Anschaffungsdatum").fill("2018-03-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("30.000,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("6.500,00");
+  await form.getByRole("checkbox", { name: /Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("45.000,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb" });
+  await expect(antrieb.getByRole("option")).toHaveText(["Verbrenner", "Plug-in-Hybrid", "Elektro"]);
+  await antrieb.selectOption({ label: "Elektro" });
+  const satz = form.getByRole("combobox", { name: "Satz je Monat" });
+  await expect(satz).toHaveValue("100");
+  const kapazitaet = form.getByLabel("Batteriekapazität (kWh)");
+  const erstzulassung = form.getByLabel("Jahr der Erstzulassung");
+  await expect(erstzulassung).toHaveValue("2018");
+  await expect(form.getByText(/^Je Monat 450,00 € Entnahme/)).toBeVisible();
+  await kapazitaet.fill("25,4");
+  // 45.000 € − 25,4 kWh × 250 € = 38.650 €, abgerundet 38.600 €; die Umsatzsteuer bleibt beim vollen Listenpreis
+  await expect(form.getByText(/^Je Monat 386,00 € Entnahme \(Listenpreis abzüglich 6\.350,00 € für die Batterie\), Umsatzsteuer 68,40 € auf 360,00 €/)).toBeVisible();
+  // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet
+  await satz.selectOption("50");
+  await expect(kapazitaet).toHaveCount(0);
+  await satz.selectOption("100");
+  await expect(kapazitaet).toHaveValue("25,4");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveValue("25,4");
+  await expect(angaben.getByLabel("Jahr der Erstzulassung")).toHaveValue("2018");
+  await expect(angaben.getByText(/^Je Monat 386,00 € Entnahme/)).toBeVisible();
+  // Die Anlage gehört nur diesem Test; ihre Privatnutzung zählte sonst in Voranmeldung und EÜR späterer Tests
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel lässt die sechs Jahre für Pkw nicht stehen (#312)", async ({ browser }) => {
   await go("/belege");
   await page
