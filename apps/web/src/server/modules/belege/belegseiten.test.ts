@@ -3,10 +3,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, assert, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
+import type { ArchivSeitenquelle } from "../../../lib/belegseiten.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
-vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ id: "inhaber", role: "inhaber" }) }));
+vi.mock("../../rollen.ts", () => ({ pruefeZugriff: vi.fn(async () => ({ id: "inhaber", role: "inhaber" })) }));
 
 /* Seiten eines Belegs aus der Ablage für die Vorschau (#2155). Alle Daten sind erfunden. */
 
@@ -83,6 +84,67 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       expect(await belege.belegSeitenbild(actor, id, 1, 600)).toBeNull();
       expect(await belege.belegSeitentext(actor, id, 1)).toBeNull();
     }
+  }, 30_000);
+
+  it("liefert Archivseiten nur dem Inhaber und trennt ihre Datei-IDs von der Ablage (#2597)", async () => {
+    const { storeFile } = await import("../../storage.ts");
+    const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
+    const { pruefeZugriff } = await import("../../rollen.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
+    const archivPdf = textPdf(["Archivdatei 2597"]);
+    const sha = await storeFile(archivPdf);
+    const ablage = await documents.uploadDocument(actor, { bytes: archivPdf, filename: "ablage-2597.pdf" });
+    const [lauf] = await sql`insert into lexoffice_imports (status, progress) values ('fertig', '{}') returning id`;
+    assert(lauf);
+    const [beleg] = await sql`insert into lexoffice_vouchers
+      (lexoffice_id, import_id, type, direction, date, status, net, tax, gross, taxes, categories, raw)
+      values ('test-2597', ${lauf.id}, 'voucher', 'ausgabe', '2026-01-08', 'übernommen', 300, 0, 300, '[]', '[]', '{}') returning id`;
+    const [auftrag] = await sql`insert into legacy_order_documents
+      (external_id, import_id, kind, number, date, status, contact_name, currency, raw)
+      values ('test-2597', ${lauf.id}, 'AN', 'AN-2597', '2026-01-08', 'angenommen', 'Muster', 'EUR', '{}') returning id`;
+    assert(beleg && auftrag);
+    const [belegdatei] = await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
+      values (${beleg.id}, 'pdf', 'beleg.pdf', 'application/pdf', ${sha}, ${archivPdf.byteLength}) returning id`;
+    const [auftragsdatei] = await sql`insert into legacy_order_files (order_id, filename, mime_type, sha256, size, origin)
+      values (${auftrag.id}, 'auftrag.pdf', 'application/pdf', ${sha}, ${archivPdf.byteLength}, 'import') returning id`;
+    assert(belegdatei && auftragsdatei);
+    const abruf = (id: string, archiv?: string) =>
+      handlers.GET({
+        request: new Request(`http://localhost/api/belegseite/${id}/1${archiv === undefined ? "" : `?archiv=${archiv}`}`),
+        params: { id, nr: "1" },
+      });
+
+    const dateien = [
+      ["altbeleg", belegdatei.id],
+      ["auftrag", auftragsdatei.id],
+    ] as const satisfies readonly [ArchivSeitenquelle, string][];
+    for (const [quelle, id] of dateien) {
+      const alsInhaber = { quelle, rolle: "inhaber" } as const;
+      const alsBeratung = { quelle, rolle: "steuerberatung" } as const;
+      await expect(belege.belegSeitenAngaben(actor, id, alsInhaber)).resolves.toMatchObject({ ok: true, seiten: 1 });
+      const antwort = await abruf(id, quelle);
+      expect(antwort.status).toBe(200);
+      expect(antwort.headers.get("content-type")).toBe("image/png");
+      expect([...new Uint8Array(await antwort.arrayBuffer()).slice(0, 4)]).toEqual(PNG);
+      const text = await belege.belegSeitentext(actor, id, 1, alsInhaber);
+      assert(text && text !== "ausgelastet");
+      expect(text.lines[0]?.words.map((wort) => wort.text)).toEqual(["Archivdatei", "2597"]);
+
+      // Auch bei warmer Vorschau entscheidet die Rolle vor dem Zugriff auf die Prüfsumme.
+      await expect(belege.belegSeitenAngaben(actor, id, alsBeratung)).resolves.toBeNull();
+      await expect(belege.belegSeitentext(actor, id, 1, alsBeratung)).resolves.toBeNull();
+      vi.mocked(pruefeZugriff).mockResolvedValueOnce({ id: "beratung", role: "steuerberatung" } as Awaited<ReturnType<typeof pruefeZugriff>>);
+      expect((await abruf(id, quelle)).status).toBe(404);
+      vi.mocked(pruefeZugriff).mockResolvedValueOnce(new Response(null, { status: 401 }));
+      expect((await abruf(id, quelle)).status).toBe(401);
+
+      expect((await abruf(ablage.id, quelle)).status).toBe(404);
+      expect((await abruf(id)).status).toBe(404);
+      await expect(belege.belegSeitentext(actor, ablage.id, 1, alsInhaber)).resolves.toBeNull();
+      await expect(belege.belegSeitentext(actor, id, 1)).resolves.toBeNull();
+    }
+    expect((await abruf(ablage.id, "unbekannt")).status).toBe(404);
+    expect((await abruf(ablage.id)).status).toBe(200);
   }, 30_000);
 
   it("findet die Werte des Belegs in seinem PDF und meldet einen ausgelesenen, der dort nicht steht (#2028)", async () => {
@@ -178,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     const voll = await abruf("1", "600");
     expect(voll.status).toBe(429);
     expect(voll.headers.get("Cache-Control")).toContain("no-store");
-    expect(bild).toHaveBeenCalledWith("inhaber", pdf.id, 1, 600);
+    expect(bild).toHaveBeenCalledWith("inhaber", pdf.id, 1, 600, undefined);
     const gibtEsNicht = [
       ["3", "600"],
       ["0", "600"],

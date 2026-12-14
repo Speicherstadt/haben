@@ -36,7 +36,7 @@ describe("FieldGroup", () => {
 
   it("setzt aria-describedby und aria-invalid am fieldset, an keiner Eingabe", () => {
     const { html, describedBy, invalid, hintId, errorId } = render({ describedBy: "gemeinsam", hint: "Wie bei der Bank", error: "Kontoart fehlt." });
-    expect(describedBy).toBe(`gemeinsam ${hintId} ${errorId}`);
+    expect(describedBy).toBe(`${errorId} gemeinsam ${hintId}`);
     expect(invalid).toBe("true");
     expect(html).not.toMatch(/<input[^>]*aria-(describedby|invalid)/);
   });
