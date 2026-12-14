@@ -690,7 +690,7 @@ Ein Werkzeug wie ein n8n-Trigger legt seinen Webhook selbst an und löscht ihn w
 | `POST /webhooks` | anlegen mit `url`, `events` und optional `description`; die Antwort enthält einmalig `secret` |
 | `GET /webhooks`, `GET /webhooks/{id}` | eigene Webhooks lesen, ohne Secret |
 | `DELETE /webhooks/{id}` | löschen; offene Zustellungen verfallen |
-| `POST /webhooks/{id}/test` | ein Ereignis `webhook.test` sofort senden; die Antwort nennt `ok`, `httpStatus` und `error` |
+| `POST /webhooks/{id}/test` | ohne Body: ein Ereignis `webhook.test` sofort senden, ohne Wiederholung; `data` nennt nur die `id` des Webhooks, ohne `url`. Die Antwort nennt `ok`, `httpStatus` und `error` |
 
 Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat. In den Einstellungen stehen sie mit dem Namen des Tokens.
 

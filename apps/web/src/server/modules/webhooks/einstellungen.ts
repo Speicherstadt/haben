@@ -66,7 +66,14 @@ export async function createWebhook(actor: string, input: WebhookInput, tokenId:
     if (anzahl >= MAX_WEBHOOKS) throw new WebhookError(`Höchstens ${MAX_WEBHOOKS} Webhooks.`);
     const [row] = await tx
       .insert(schema.webhooks)
-      .values({ url: daten.url, events: daten.events, description: daten.description, ciphertext: encrypt(new TextEncoder().encode(secret)), tokenId, habenUrl: habenUrl() })
+      .values({
+        url: daten.url,
+        events: daten.events,
+        description: daten.description,
+        ciphertext: encrypt(new TextEncoder().encode(secret)),
+        tokenId,
+        habenUrl: habenUrl(),
+      })
       .returning({ id: schema.webhooks.id });
     return row!.id;
   });
@@ -111,12 +118,14 @@ export async function getWebhook(id: string, tokenId?: string): Promise<WebhookO
 
 /** Löscht den Webhook samt offener Zustellungen; mit `tokenId` nur einen, den dieses Token angelegt hat */
 export async function deleteWebhook(actor: string, id: string, tokenId?: string): Promise<boolean> {
-  const geloescht = await withActor(actor, (tx) =>
-    tx
+  const geloescht = await withActor(actor, async (tx) => {
+    // melden sperrt Webhooks erst nach der Hash-Kette; Löschen nimmt sie in derselben Reihenfolge, sonst verklemmt es sich mit einer Buchung
+    await tx.execute(sql`select haben_lock_audit_chain()`);
+    return tx
       .delete(schema.webhooks)
       .where(and(eq(schema.webhooks.id, id), tokenId ? eq(schema.webhooks.tokenId, tokenId) : undefined))
-      .returning({ id: schema.webhooks.id }),
-  );
+      .returning({ id: schema.webhooks.id });
+  });
   return geloescht.length > 0;
 }
 
@@ -126,7 +135,12 @@ export async function deleteWebhook(actor: string, id: string, tokenId?: string)
  */
 export async function setWebhookEnabled(actor: string, id: string, enabled: boolean): Promise<void> {
   const neu = enabled ? { enabled, habenUrl: habenUrl() } : { enabled };
-  await withActor(actor, (tx) => tx.update(schema.webhooks).set({ ...neu, updatedAt: new Date() }).where(eq(schema.webhooks.id, id)));
+  await withActor(actor, (tx) =>
+    tx
+      .update(schema.webhooks)
+      .set({ ...neu, updatedAt: new Date() })
+      .where(eq(schema.webhooks.id, id)),
+  );
   if (enabled) anstossen();
 }
 

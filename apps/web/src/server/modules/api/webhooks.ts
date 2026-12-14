@@ -42,8 +42,9 @@ export async function deleteWebhookHandler(request: ApiRequest): Promise<ApiResu
 }
 
 export async function testWebhookHandler(request: ApiRequest): Promise<ApiResult> {
-  if (!(await getWebhook(request.params.id!, request.tokenId))) return notFound("Webhook nicht gefunden.");
-  const ergebnis = (await testWebhook(request.params.id!))!;
+  // Gleichzeitig gelöscht: auch dann 404
+  const ergebnis = (await getWebhook(request.params.id!, request.tokenId)) && (await testWebhook(request.params.id!));
+  if (!ergebnis) return notFound("Webhook nicht gefunden.");
   return ok(ergebnis.ok ? { ok: true, httpStatus: ergebnis.httpStatus, error: null } : { ok: false, httpStatus: ergebnis.httpStatus, error: ergebnis.error });
 }
 

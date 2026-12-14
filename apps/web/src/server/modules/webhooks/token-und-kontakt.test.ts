@@ -19,6 +19,19 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Gültigkeit des Tokens und Kontakt�
   let empfaenger: Empfaenger;
   const actor = "webhook-inhaber";
   const objekt = "22222222-2222-4222-8222-222222222222";
+  const nordwerk = {
+    kundennummer: "",
+    name: "Nordwerk Software GmbH",
+    strasse: "Hafenstraße 5",
+    plz: "20457",
+    ort: "Hamburg",
+    land: "DE",
+    email: "buchhaltung@nordwerk.example",
+    ustId: "",
+    iban: "",
+    leitwegId: "",
+    defaultFormat: null,
+  };
 
   const call = async (token: string, method: string, path: string, body?: unknown) => {
     const response = await api.handleApiRequest(
@@ -48,6 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Gültigkeit des Tokens und Kontakt�
     mcp = await import("../mcp/index.ts");
     mcpServer = await import("../mcp/server.ts");
     webhooks = await import("./index.ts");
+    webhooks.setAnstossenForTests(false);
     stammdaten = await import("../stammdaten/index.ts");
     ({ withActor } = await import("../../db/actor.ts"));
     db = await import("../../db/index.ts");
@@ -66,6 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Gültigkeit des Tokens und Kontakt�
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Inhaber', 'webhook-inhaber@example.de', 'inhaber')`;
     empfaenger.received.length = 0;
     empfaenger.status = 200;
+    empfaenger.beimEmpfang = undefined;
   });
 
   it("meldet und sendet nichts mehr, wenn das Token deaktiviert ist (Inhaberrolle des Verantwortlichen entzogen)", async () => {
@@ -109,22 +124,30 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Gültigkeit des Tokens und Kontakt�
     expect.soft(await offene()).toBe(1);
   });
 
+  it("prüft den Verantwortlichen vor jeder Zustellung, auch mitten in einem Lauf", async () => {
+    await tokenMitWebhook();
+    await melden();
+    await melden();
+    // Während der ersten Zustellung verliert der Verantwortliche die Rolle; bei SSO läuft ebenso seine Bestätigung ab
+    empfaenger.beimEmpfang = async () => {
+      await sql`update "user" set locked_at = now() where id = ${actor}`;
+    };
+    await webhooks.zustellen();
+    expect(empfaenger.received).toHaveLength(1);
+  });
+
+  it("meldet kontakt.geaendert, wenn Haben die IBAN aus einer Zahlung oder E-Rechnung lernt", async () => {
+    await mcp.setMcpEnabled(actor, true);
+    await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["kontakt.geaendert"] });
+    const kontakt = await stammdaten.createContact(actor, nordwerk);
+    expect(await withActor(actor, (tx) => stammdaten.setContactIbanIfEmpty(tx, kontakt.id, "DE02120300000000202051"))).toBe(true);
+    expect(await offene()).toBe(1);
+  });
+
   it("meldet kontakt.geaendert auch für Archivieren und eine neue Lieferanschrift", async () => {
     await mcp.setMcpEnabled(actor, true);
     await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["kontakt.geaendert"] });
-    const kontakt = await stammdaten.createContact(actor, {
-      kundennummer: "",
-      name: "Nordwerk Software GmbH",
-      strasse: "Hafenstraße 5",
-      plz: "20457",
-      ort: "Hamburg",
-      land: "DE",
-      email: "buchhaltung@nordwerk.example",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
+    const kontakt = await stammdaten.createContact(actor, nordwerk);
     await stammdaten.setContactArchived(actor, kontakt.id, true);
     expect.soft(await offene(), "nach dem Archivieren").toBe(1);
     await sql`delete from webhook_deliveries`;

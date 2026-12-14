@@ -87,7 +87,15 @@ export function WebhooksCard({ data }: { data: Data }) {
                   setNotice({ tone: ergebnis.ok ? "ok" : "danger", text: ergebnis.text });
                 })
               }
-              onRetry={() => aktion(() => retry({ data: { id: webhook.id } }), "Aufgegebene Zustellungen werden erneut gesendet.")}
+              onRetry={() =>
+                aktion(
+                  () => retry({ data: { id: webhook.id } }),
+                  // Pausiert oder ohne gültiges Token bleiben sie liegen; das sagt die Meldung statt eines Erfolgs
+                  webhook.zustellbar
+                    ? "Aufgegebene Zustellungen werden erneut gesendet."
+                    : "Aufgegebene Zustellungen gehen hinaus, sobald der Webhook wieder aktiv ist.",
+                )
+              }
               onDelete={() => setDeleting(webhook)}
             />
           ))

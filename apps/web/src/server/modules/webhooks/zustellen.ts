@@ -165,19 +165,27 @@ export interface ZustellErgebnis {
 
 async function lauf(): Promise<ZustellErgebnis> {
   const ergebnis: ZustellErgebnis = { zugestellt: 0, fehler: 0 };
-  const bedingung = await zustellbar(db);
-  for (const zeile of await uebernehmen(bedingung)) {
-    const webhook = await webhookLaden(zeile.webhookId, bedingung);
-    // Inzwischen nicht mehr zustellbar: Die Zeile bleibt offen für später; ist der Webhook gelöscht, ist sie es auch
-    if (!webhook) {
-      await db.update(schema.webhookDeliveries).set({ claimedUntil: null }).where(eq(schema.webhookDeliveries.id, zeile.id));
-      continue;
+  // Je Webhook der Reihe nach, die Webhooks nebeneinander: Ein langsamer Empfänger hält die anderen nicht auf
+  const jeWebhook = new Map<string, Faellig[]>();
+  // RETURNING liefert in beliebiger Reihenfolge; ein Empfänger bekommt seine Ereignisse in der Reihenfolge, in der sie geschahen
+  const faellig = (await uebernehmen(await zustellbar(db))).sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  for (const zeile of faellig) jeWebhook.set(zeile.webhookId, [...(jeWebhook.get(zeile.webhookId) ?? []), zeile]);
+  const zustellenAn = async (zeilen: Faellig[]) => {
+    for (const zeile of zeilen) {
+      // Vor jedem Senden neu geprüft, auch der Verantwortliche des Tokens: Er kann mitten im Lauf seine Rolle verlieren
+      const webhook = await webhookLaden(zeile.webhookId, await zustellbar(db));
+      // Inzwischen nicht mehr zustellbar: Die Zeile bleibt offen für später; ist der Webhook gelöscht, ist sie es auch
+      if (!webhook) {
+        await db.update(schema.webhookDeliveries).set({ claimedUntil: null }).where(eq(schema.webhookDeliveries.id, zeile.id));
+        continue;
+      }
+      const gesendet = await senden(webhook.url, webhook.secret, zeile.eventId, nutzlast(zeile.type as WebhookEreignis, zeile.objectId, zeile.occurredAt));
+      await ergebnisSpeichern(zeile, gesendet);
+      if (gesendet.ok) ergebnis.zugestellt++;
+      else ergebnis.fehler++;
     }
-    const gesendet = await senden(webhook.url, webhook.secret, zeile.eventId, nutzlast(zeile.type as WebhookEreignis, zeile.objectId, zeile.occurredAt));
-    await ergebnisSpeichern(zeile, gesendet);
-    if (gesendet.ok) ergebnis.zugestellt++;
-    else ergebnis.fehler++;
-  }
+  };
+  await Promise.all([...jeWebhook.values()].map(zustellenAn));
   return ergebnis;
 }
 
@@ -197,10 +205,16 @@ export async function zustellen(): Promise<ZustellErgebnis> {
 
 // let: Timer des Prozesses; gesetzt, solange ein Lauf angestoßen ist
 let anstoss: ReturnType<typeof setTimeout> | null = null;
+// let: Tests stellen selbst zu; ein Lauf aus dem Timer käme ihnen sonst zuvor
+let anstossAn = true;
+
+export function setAnstossenForTests(an: boolean): void {
+  anstossAn = an;
+}
 
 /** Nach einer Aktion bald zustellen; mehrere Ereignisse kurz hintereinander teilen sich einen Lauf */
 export function anstossen(): void {
-  if (anstoss) return;
+  if (anstoss || !anstossAn) return;
   anstoss = setTimeout(() => {
     anstoss = null;
     void zustellen().catch((error: unknown) => console.error("Webhooks", error));

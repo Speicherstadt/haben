@@ -17,6 +17,8 @@ export interface Empfaenger {
   /** Status der nächsten Antworten der Reihe nach; ist die Liste leer, gilt `status` */
   queue: number[];
   status: number;
+  /** Läuft vor jeder Antwort, etwa um eine langsame Gegenstelle nachzubilden oder mitten in der Zustellung etwas zu ändern */
+  beimEmpfang?: () => Promise<void>;
   close(): Promise<void>;
 }
 
@@ -27,6 +29,7 @@ export async function empfaengerStarten(status = 200): Promise<Empfaenger> {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(chunk as Buffer);
       state.received.push({ headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
+      await state.beimEmpfang?.();
       response.writeHead(state.queue.shift() ?? state.status, { "content-type": "text/plain" });
       response.end("ok");
     })();

@@ -21,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/webhooks (Postgres)", () => 
     mcp = await import("../mcp/index.ts");
     mcpServer = await import("../mcp/server.ts");
     webhooks = await import("../webhooks/index.ts");
+    webhooks.setAnstossenForTests(false);
     empfaenger = await empfaengerStarten();
   }, 30_000);
 
@@ -111,12 +112,24 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/webhooks (Postgres)", () => 
   it("sendet ein signiertes Testereignis", async () => {
     const t = await token(["webhooks:verwalten", "rechnungen:lesen"]);
     const { json } = await call(t, "POST", "/webhooks", { url: empfaenger.url, events: ["rechnung.bezahlt"] });
-    const test = await call(t, "POST", `/webhooks/${json.id}/test`, {});
+    // Ohne Body, wie die OpenAPI-Beschreibung den Aufruf beschreibt
+    const test = await call(t, "POST", `/webhooks/${json.id}/test`);
     expect(test).toMatchObject({ status: 200, json: { ok: true, httpStatus: 200, error: null } });
     expect(JSON.parse(empfaenger.received[0]!.body)).toMatchObject({ type: "webhook.test" });
 
     empfaenger.status = 500;
     expect((await call(t, "POST", `/webhooks/${json.id}/test`, {})).json).toEqual({ ok: false, httpStatus: 500, error: "HTTP 500" });
+  });
+
+  it("jede Ereignisart hat ihren Lesepfad in der API mit genau ihrem Leserecht", async () => {
+    const { API_ROUTES } = await import("./routes.ts");
+    const { TOKEN_SCOPES } = await import("../mcp/tokens.ts");
+    const { WEBHOOK_EREIGNISSE } = await import("../webhooks/index.ts");
+    // Sonst zeigt data.url ins Leere oder kein Token darf die Art abonnieren
+    for (const [art, { pfad, recht }] of Object.entries(WEBHOOK_EREIGNISSE)) {
+      expect.soft(API_ROUTES.find((r) => r.method === "GET" && r.path === `/${pfad}/{id}`)?.scope, art).toBe(recht);
+      expect.soft(TOKEN_SCOPES, art).toContain(recht);
+    }
   });
 
   it("beschreibt die Endpunkte in der OpenAPI-Beschreibung", async () => {

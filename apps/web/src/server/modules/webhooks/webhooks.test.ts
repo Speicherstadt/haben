@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     sql = await setupTestDb();
     process.env.HABEN_SCHEDULER = "off";
     webhooks = await import("./index.ts");
+    webhooks.setAnstossenForTests(false);
     ({ withActor } = await import("../../db/actor.ts"));
     db = await import("../../db/index.ts");
     empfaenger = await empfaengerStarten();
@@ -37,6 +38,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     empfaenger.received.length = 0;
     empfaenger.queue.length = 0;
     empfaenger.status = 200;
+    empfaenger.beimEmpfang = undefined;
   });
 
   it("stellt ein gemeldetes Ereignis signiert nach Standard Webhooks zu", async () => {
@@ -238,5 +240,37 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     for (const _ of Array.from({ length: 50 })) await melden();
     expect((await webhooks.webhookLog()).some((z) => z.status === "aufgegeben")).toBe(false);
     expect(await webhooks.mitAufgegebenen()).toEqual([webhook.id]);
+  });
+  it("löscht einen Webhook, während eine Aktion ihr Ereignis meldet, ohne Deadlock", async () => {
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    let loeschen: Promise<boolean> | undefined;
+    await withActor(actor, async (tx) => {
+      // Eine protokollierte Änderung hält die Sperre der Audit-Kette bis zum Commit, wie Buchen oder Festschreiben
+      await tx.update(db.schema.company).set({ name: "Testfirma 2" });
+      loeschen = webhooks.deleteWebhook(actor, webhook.id);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await webhooks.melden(tx, "rechnung.festgeschrieben", objekt);
+    });
+    expect(await loeschen).toBe(true);
+  });
+
+  it("hält andere Webhooks nicht auf, wenn ein Empfänger langsam antwortet", async () => {
+    const schnell = await empfaengerStarten();
+    try {
+      empfaenger.beimEmpfang = () => new Promise((resolve) => setTimeout(resolve, 1000));
+      await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+      await webhooks.createWebhook(actor, { url: schnell.url, events: ["rechnung.festgeschrieben"] });
+      for (const _ of [1, 2, 3]) await melden();
+      const start = Date.now();
+      let schnellFertig = 0;
+      schnell.beimEmpfang = async () => {
+        if (schnell.received.length === 3) schnellFertig = Date.now() - start;
+      };
+      await webhooks.zustellen();
+      expect(schnell.received).toHaveLength(3);
+      expect(schnellFertig).toBeLessThan(1000);
+    } finally {
+      await schnell.close();
+    }
   });
 });
