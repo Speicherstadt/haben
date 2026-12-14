@@ -1,5 +1,5 @@
 {
-  "id": "3cc66057-3b97-4e08-9205-198b0b43af01",
+  "id": "35913ed8-93de-4ba0-8d7b-02259863400a",
   "prevId": "b1f109c0-1d79-41c6-b8c5-fd4f7f7b385f",
   "version": "7",
   "dialect": "postgresql",
@@ -218,108 +218,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.allocation_files": {
-      "name": "allocation_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "allocation_id": {
-          "name": "allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "allocation_files_unique": {
-          "name": "allocation_files_unique",
-          "columns": [
-            {
-              "expression": "allocation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "allocation_files_sha256": {
-          "name": "allocation_files_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "allocation_files_allocation_id_allocations_id_fk": {
-          "name": "allocation_files_allocation_id_allocations_id_fk",
-          "tableFrom": "allocation_files",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -6768,7 +6666,13 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "external_source": {
           "name": "external_source",
@@ -6954,6 +6858,10 @@
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
           "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
+        },
+        "delivery_notes_has_pdf": {
+          "name": "delivery_notes_has_pdf",
+          "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -8506,7 +8414,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -17560,7 +17468,13 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -17657,6 +17571,10 @@
         "order_confirmations_external_ref_pair": {
           "name": "order_confirmations_external_ref_pair",
           "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
+        },
+        "order_confirmations_has_pdf": {
+          "name": "order_confirmations_has_pdf",
+          "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
         "order_confirmations_number_year": {
           "name": "order_confirmations_number_year",
@@ -18592,7 +18510,7 @@
       "checkConstraints": {
         "payslips_final_has_pdf": {
           "name": "payslips_final_has_pdf",
-          "value": "\"payslips\".\"locked_at\" is null or (\"payslips\".\"pdf\" is not null and \"payslips\".\"sha256\" is not null)"
+          "value": "\"payslips\".\"locked_at\" is null or \"payslips\".\"sha256\" is not null"
         },
         "payslips_month_range": {
           "name": "payslips_month_range",
