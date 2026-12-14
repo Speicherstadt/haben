@@ -81,9 +81,10 @@ function quelleFuer(quelle: Belegquelle, gemessen: (info: { pages: number; sizes
 
 /**
  * Leiste in schmaler Anordnung bis 480 px Breite der Ansicht, wie die Container-Query in viewer.css, die hier aus ist (#3008):
- * im Fenster der Belegliste und am Handy, nicht im großen Blatt hinter „Vergrößern“. Neben dem Formular immer
+ * im Fenster der Belegliste und am Handy, nicht im großen Blatt hinter „Vergrößern“. Neben dem Formular immer. Eng, bis
+ * 360 px, ist „Öffnen“ nur ein Symbol
  */
-const leistenBreite = (px: number) => (px > 480 ? "breit" : "schmal");
+const leistenBreite = (px: number) => (px > 480 ? "breit" : px > 360 ? "schmal" : "eng");
 
 /** Die Spalte neben dem Formular (PreviewLayout mit `file`), nicht das Blatt hinter „Vergrößern“ */
 const imSpalte = (element: Element) => element.closest(".preview-pane-file") !== null;
@@ -96,6 +97,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
   const flaeche = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<{ pages: number; sizes: Groesse[] } | null>(null);
   const [ebenen, setEbenen] = useState<ReadonlyMap<number, HTMLElement>>(new Map());
+  const [leistenEnde, setLeistenEnde] = useState<HTMLElement | null>(null);
   const rueckruf = useRef(onWort);
   rueckruf.current = onWort;
   const schmalJetzt = useRef(schmal);
@@ -107,7 +109,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
     if (!element) return;
     const ende = new AbortController();
     // Neben dem Formular die kurze Leiste: Seiten, Zoom und Drehen. Suche und Drucken hat das Blatt hinter „Vergrößern“
-    // und am Handy. Herunterladen steht im Seitenkopf (DESIGN.md), „Öffnen“ über dem Viewer; die Karte eines Belegs ohne
+    // und am Handy. Herunterladen steht im Seitenkopf (DESIGN.md), „Öffnen“ am Ende der Leiste; die Karte eines Belegs ohne
     // Vorschau (Passwort, beschädigt) bietet die Datei trotzdem an
     const spalte = imSpalte(element);
     const neu = createPdfViewer(element, {
@@ -121,6 +123,10 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
       onError: (fehler) => console.warn("Belegansicht:", fehler),
       // Ein Klick, der eine Markierung beendet, meldet der Viewer nicht: Wer markiert, wollte kein Wort übernehmen
       onWordClick: (wort, seite) => rueckruf.current?.(wort, seite),
+      toolbarEnd: (gruppe) => {
+        setLeistenEnde(gruppe);
+        return () => setLeistenEnde((alt) => (alt === gruppe ? null : alt));
+      },
       pageOverlay: (seite, ebene) => {
         setEbenen((alt) => new Map(alt).set(seite, ebene));
         return () =>
@@ -137,6 +143,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
       neu.destroy();
       setInfo(null);
       setEbenen(new Map());
+      setLeistenEnde(null);
     };
   }, [schluessel]);
   // Die Breite der Ansicht ändert sich ohne neuen Viewer: dann nur die Klasse an seinem Element
@@ -144,15 +151,37 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
     const element = flaeche.current;
     element?.querySelector(".pdf-viewer")?.classList.toggle("pdf-viewer-narrow", schmal || imSpalte(element));
   }, [schmal]);
-  return { flaeche, info, ebenen };
+  return { flaeche, info, ebenen, leistenEnde };
+}
+
+/**
+ * Am Ende der Leiste des Viewers (`toolbarEnd`): das Auge der Fundstellen und „Öffnen“ im eigenen Tab. Eng (Ansicht bis
+ * 360 px) nur das Symbol mit dem Namen, damit die Leiste eines Belegs mit einer Seite in einer Zeile bleibt
+ */
+export function LeistenEnde({ oeffnen, eng }: { oeffnen: string; eng: boolean }) {
+  return (
+    <>
+      <FundSchalter />
+      {eng ? (
+        <a className="btn btn-sm btn-ghost btn-icon" href={oeffnen} target="_blank" rel="noreferrer" aria-label="Öffnen" title="Öffnen">
+          <Icon name="external" size={16} />
+        </a>
+      ) : (
+        <a className="btn btn-sm btn-ghost" href={oeffnen} target="_blank" rel="noreferrer">
+          <Icon name="external" size={16} />
+          Öffnen
+        </a>
+      )}
+    </>
+  );
 }
 
 /**
  * Vorschau eines Belegs mit dem Viewer aus @speicherstadt/pdf (#2155): Seiten als Bilder vom Server mit unsichtbarem Text
  * zum Markieren, Kopieren und Anklicken (`onWort`), Seite, Zoom (auch mit Gesten), ganze Seite und Drehen; im Blatt dazu
- * Suche im Text und Drucken. Ein Bildbeleg ist ein Dokument mit einer Seite, ohne Text. Darüber stehen, was der Viewer
- * nicht kennt: der Schalter der Fundstellen, „Öffnen“ im eigenen Tab und `wahl`; die nummerierten Boxen der Fundstellen
- * liegen in seiner Ebene je Seite (DESIGN.md, „Seitenansicht des Belegs“).
+ * Suche im Text und Drucken. Ein Bildbeleg ist ein Dokument mit einer Seite, ohne Text. Der Schalter der Fundstellen
+ * und „Öffnen“ im eigenen Tab stehen am Ende seiner Leiste (`toolbarEnd`), `wahl` darüber; die nummerierten Boxen der
+ * Fundstellen liegen in seiner Ebene je Seite (DESIGN.md, „Seitenansicht des Belegs“).
  */
 export function Belegansicht({
   quelle,
@@ -169,17 +198,10 @@ export function Belegansicht({
 }) {
   useTastenkuerzel(SEITENANSICHT_GRUPPE, {});
   const { ref, step } = useWidthStep(leistenBreite);
-  const { flaeche, info, ebenen } = useViewer(quelle, oeffnen, onWort, step === "schmal");
+  const { flaeche, info, ebenen, leistenEnde } = useViewer(quelle, oeffnen, onWort, step === "schmal" || step === "eng");
   const mehr = info && info.pages > SEITEN_HOECHSTENS ? info.pages : null;
   return (
     <div className="beleg-ansicht" ref={ref}>
-      <div className="beleg-ansicht-kopf">
-        <FundSchalter />
-        <a className="btn btn-sm btn-ghost" href={oeffnen} target="_blank" rel="noreferrer">
-          <Icon name="external" size={16} />
-          Öffnen
-        </a>
-      </div>
       {wahl && <div className="beleg-ansicht-wahl">{wahl}</div>}
       <div ref={flaeche} className="beleg-ansicht-flaeche" />
       {mehr && (
@@ -190,6 +212,8 @@ export function Belegansicht({
           </a>
         </p>
       )}
+      {/* Am Ende der Leiste des Viewers: das Auge der Fundstellen und „Öffnen“ im eigenen Tab */}
+      {leistenEnde && createPortal(<LeistenEnde oeffnen={oeffnen} eng={step === "eng"} />, leistenEnde)}
       {/* Die Boxen der Fundstellen in der Ebene jeder Seite: Sie drehen und zoomen mit ihr */}
       {[...ebenen].map(([seite, ebene]) => createPortal(<FundBoxen seite={seite} />, ebene, `fund-${seite}`))}
       <FundListe />

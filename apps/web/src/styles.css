@@ -2369,10 +2369,10 @@ fieldset.card > legend + * { clear: both; }
   .pdf-open { justify-content: center; align-self: stretch; }
 }
 
-/* Belegansicht (Belegansicht.tsx, #2155): oben der Schalter der Fundstellen und „Öffnen“, darunter der Viewer aus
-   @speicherstadt/pdf mit Leiste und Seiten als weiße Blätter auf dem Grund. Für sich so hoch wie das Fenster; in der Spalte
+/* Belegansicht (Belegansicht.tsx, #2155): der Viewer aus @speicherstadt/pdf, oben seine Leiste auf --surface mit dem
+   Schalter der Fundstellen und „Öffnen“ am Ende, darunter die Seiten als weiße Blätter auf dem Grund. Für sich so hoch wie das Fenster; in der Spalte
    neben dem Formular und in der Überblendung füllt sie die Fläche. Die Farben des Viewers kommen aus den Theme-Tokens */
-.beleg-ansicht { display: flex; flex-direction: column; gap: 8px; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--ink);
+.beleg-ansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--ink);
   --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--accent); --pdf-viewer-page-shadow: var(--paper-shadow);
   /* Fundstellen und Treffer auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus Kontrast bleibt */
   --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec; --pdf-highlight: color-mix(in srgb, var(--fund) 16%, transparent); --pdf-highlight-current: color-mix(in srgb, var(--fund) 30%, transparent); --pdf-highlight-current-outline: var(--fund); }
@@ -2381,8 +2381,7 @@ fieldset.card > legend + * { clear: both; }
 [data-theme="graphit"] .beleg-ansicht { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
 .preview-pane-file > .beleg-ansicht, .preview-dialog-body > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .beleg-ansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.beleg-ansicht-kopf { flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.beleg-ansicht-wahl { flex-shrink: 0; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--surface); }
+.beleg-ansicht-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
 .beleg-wort-wahl p { margin: 4px 0 0; }
 .beleg-wort-wahl p:empty { margin: 0; }
 .beleg-ansicht-flaeche { flex: 1 1 auto; min-height: 0; }
@@ -2390,12 +2389,18 @@ fieldset.card > legend + * { clear: both; }
 .beleg-ansicht .pdf-viewer { container-type: normal; }
 /* Die Leiste so knapp wie die Werkzeugleisten der App: Knöpfe wie .btn-sm (36 px, am Finger 44 px), Symbole 16 px, Schrift
    13 px, wenig Abstand. So passt sie neben dem Formular in eine Zeile (DESIGN.md, „Seitenansicht des Belegs“) */
-.beleg-ansicht .pdf-viewer { --pdf-viewer-button-size: 36px; }
+.beleg-ansicht .pdf-viewer { --pdf-viewer-button-size: 36px; --pdf-viewer-gap: 0px; }
 @media (pointer: coarse) { .beleg-ansicht .pdf-viewer { --pdf-viewer-button-size: 44px; } }
-.beleg-ansicht .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; font-size: 13px; }
+/* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, ohne Abstand zu den Seiten; die rollen auf dem Grund mit
+   16px Rand und ohne Ecken */
+.beleg-ansicht .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; flex-shrink: 0; padding: 4px 8px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
+.beleg-ansicht .pdf-viewer-area { --pdf-viewer-gap: 16px; --pdf-viewer-radius: 0px; }
+/* Auge und „Öffnen“ in der Gruppe der App so hoch wie die Knöpfe des Viewers, auch am Finger */
+.beleg-ansicht .pdf-viewer-app .btn { min-height: var(--pdf-viewer-button-size); }
+.beleg-ansicht .pdf-viewer-app .btn-icon { width: var(--pdf-viewer-button-size); }
 .beleg-ansicht .pdf-viewer-button { padding-inline: 4px; }
 .beleg-ansicht .pdf-viewer-button svg { width: 16px; height: 16px; }
-.beleg-ansicht .pdf-viewer-zoom-value { min-width: 56px; }
+.beleg-ansicht .pdf-viewer-zoom-value { min-width: 48px; }
 .beleg-ansicht .pdf-viewer-page-field { width: 44px; padding-inline: 4px; }
 /* Im Dialog oder Blatt reicht die Ansicht das Rollen an ihrem Ende nicht weiter (DESIGN.md, Blätter am Handy) */
 :is(.preview-dialog-body, .dokument-fenster) > .beleg-ansicht .pdf-viewer-area { overscroll-behavior: contain; }
@@ -2404,7 +2409,7 @@ fieldset.card > legend + * { clear: both; }
 /* Die Wörter liegen unsichtbar über dem Seitenbild; markiert bleibt die Schrift des Bildes lesbar. Ein festes Blau wie in
    pdf.js, weder --accent noch die Systemfarbe: Der Akzent mancher Farbe ist im dunklen Modus fast weiß wie das Papier */
 .beleg-ansicht { --pdf-selection: rgb(0 0 255 / 0.25); }
-.beleg-ansicht-mehr { flex-shrink: 0; margin: 0; text-align: center; }
+.beleg-ansicht-mehr { flex-shrink: 0; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line-soft); background: var(--surface); text-align: center; }
 /* Fundstellen der Werte im Beleg (#2028), in der Ebene des Viewers je Seite: ruhige getönte Umrandung mit runder
    Nummernpille im Farbton des Themes (--fund auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus
    Kontrast bleibt; am Formular die normalen Theme-Tokens). Aktiv füllt sich die Nummer voll und die übrigen Boxen treten
@@ -2424,7 +2429,7 @@ fieldset.card > legend + * { clear: both; }
 .position-text-feld > input { flex: 1 1 auto; min-width: 0; }
 /* Die Liste unter dem Beleg nur in der Überblendung (Handy, vergrößert); neben dem Formular stehen die Nummern an den Feldern */
 .fund-liste { display: none; }
-.preview-dialog-body .fund-liste { display: block; margin-top: 16px; }
+.preview-dialog-body .fund-liste { display: block; padding: 16px 8px 8px; }
 .fund-liste h3 { margin: 0 0 8px; font-weight: 600; }
 .fund-liste ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .fund-eintrag { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; transition: background-color var(--fade), border-color var(--fade); }

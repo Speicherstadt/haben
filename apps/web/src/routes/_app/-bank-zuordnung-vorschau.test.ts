@@ -9,6 +9,17 @@ vi.mock("../../components/PreviewDialog.tsx", () => ({
   PreviewDialog: ({ label, caption, children }: { label: string; caption: ReactNode; children: ReactNode }) =>
     createElement("div", { "data-label": label }, createElement("span", { className: "caption" }, caption), children),
 }));
+// Die Gruppe am Ende der Leiste hängt erst im Browser der Viewer ein (`toolbarEnd`); hier steht sie mit derselben Adresse
+// hinter der Ansicht
+vi.mock("../../components/Belegansicht.tsx", async (original) => {
+  const echt = await original<typeof import("../../components/Belegansicht.tsx")>();
+  const { createElement: element, Fragment } = await import("react");
+  return {
+    ...echt,
+    Belegansicht: (props: Parameters<typeof echt.Belegansicht>[0]) =>
+      element(Fragment, null, element(echt.Belegansicht, props), element(echt.LeistenEnde, { oeffnen: props.oeffnen, eng: false })),
+  };
+});
 import type { Allocation } from "./-bank-daten.ts";
 import { ZuordnungVorschau } from "./-bank-zuordnung-vorschau.tsx";
 
@@ -50,7 +61,7 @@ describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review
       "Beleg Werkzeug Kontor KG (WK-88213)",
     );
     expect(html).toContain('<span class="caption">quittung-7.png</span>');
-    // Das Bild zeigt erst im Browser der Viewer; vom Server stehen die Belegansicht und „Öffnen“ zur Datei da
+    // Das Bild zeigt erst im Browser der Viewer; vom Server steht die Belegansicht da, „Öffnen“ zur Datei am Ende der Leiste
     expect(html).toContain('<div class="beleg-ansicht">');
     expect(html).toContain('href="/api/beleg/b3"');
   });

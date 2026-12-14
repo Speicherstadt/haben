@@ -66,8 +66,8 @@ async function vergroessern(page: Page): Promise<Locator> {
   await expect(blatt).toBeVisible();
   return blatt;
 }
-/** Kopf über dem Viewer: Schalter der Fundstellen und „Öffnen“ */
-const kopf = (von: Page | Locator) => von.locator(".beleg-ansicht-kopf");
+/** Gruppe der App am Ende der Leiste (`toolbarEnd`): Schalter der Fundstellen und „Öffnen“ */
+const kopf = (von: Page | Locator) => leiste(von).locator(".pdf-viewer-app");
 /** Die Seite, auf der die Ansicht steht, und wie viele es gibt */
 async function stand(von: Page | Locator, seite: number, gesamt: number) {
   await expect(leiste(von).getByRole("textbox", { name: "Seite" })).toHaveValue(String(seite));
@@ -400,6 +400,25 @@ test("Bildbeleg: dasselbe Blatt mit Zoom und Drehen, als Dokument mit einer Seit
   expect((await groesse(blatt)).width).toBeCloseTo(quer.width * 1.25, 0);
 });
 
+test("Beleg mit einer Seite neben dem Formular: Leiste und „Öffnen“ in einer Zeile, auch in der Spalte von 300 px", async ({ page }) => {
+  try {
+    const datei = await oeffnen(page, BON);
+    await geladen(seiten(page).getByRole("img", { name: `Beleg ${BON}` }));
+    // Kein eigener Kopf mehr: „Öffnen“ steht am Ende der Leiste, rechts neben Zoom und Drehen
+    await expect(page.locator(".beleg-ansicht-kopf")).toHaveCount(0);
+    await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
+    expect(await zeilen(page)).toBe(1);
+    expect(await ueberstand(page)).toBe(0);
+    // Spalte 300 px: „Öffnen“ nur als Symbol, mit Namen; weiter eine Zeile
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveClass(/btn-icon/);
+    await expect.poll(() => zeilen(page)).toBe(1);
+    expect(await ueberstand(page)).toBe(0);
+  } finally {
+    await page.setViewportSize(LAPTOP);
+  }
+});
+
 test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page }) => {
   await page.setViewportSize(HANDY);
   const datei = await oeffnen(page, RECHNUNG);
@@ -422,6 +441,9 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
 /** Ob ein Text zu sehen ist; ausgeblendet bleibt er nur als Name stehen (1 × 1 px) */
 const zuSehen = (text: Locator) => text.evaluate((el) => el.getBoundingClientRect().width > 1);
 
+/** In wie vielen Zeilen die Gruppen der Leiste stehen */
+const zeilen = (von: Page | Locator) =>
+  leiste(von).evaluate((el) => new Set([...el.children].filter((g) => !(g as HTMLElement).hidden).map((g) => Math.round(g.getBoundingClientRect().top))).size);
 /** Wie weit Knöpfe und Felder der Leiste über die Ansicht hinausragen, in Pixeln (0: alles darin) */
 const ueberstand = (von: Page | Locator) =>
   leiste(von).evaluate((el) => {
@@ -437,14 +459,10 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     const spalte = page.getByRole("region", { name: "Beleg", exact: true });
     const vergroessern = spalte.getByRole("button", { name: "Vergrößern" });
     await stand(page, 1, 2);
-    const zeilen = () =>
-      leiste(page).evaluate(
-        (el) => new Set([...el.children].filter((g) => !(g as HTMLElement).hidden).map((g) => Math.round(g.getBoundingClientRect().top))).size,
-      );
     // Breite Spalte (rund 610 px): alle Texte, die Leiste in einer Zeile; schmal angeordnet ist sie neben dem Formular immer
     await expect.poll(() => zuSehen(vergroessern.locator(".preview-pane-label"))).toBe(true);
     expect(await ueberstand(page)).toBe(0);
-    await expect.poll(zeilen).toBe(1);
+    await expect.poll(() => zeilen(page)).toBe(1);
     await expect(spalte.locator(".pdf-viewer")).toHaveClass(/pdf-viewer-narrow/);
     // Spalte schmaler als 480 px: im Kopf nur die Symbole
     await page.setViewportSize(LAPTOP);

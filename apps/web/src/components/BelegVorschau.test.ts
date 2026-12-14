@@ -1,10 +1,22 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { LeistenEnde } from "./Belegansicht.tsx";
 import { BelegVorschau } from "./BelegVorschau.tsx";
 
 // Die Seiten lädt erst der Browser
 vi.mock("../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
+// Die Gruppe am Ende der Leiste hängt erst im Browser der Viewer ein (`toolbarEnd`); hier steht sie mit derselben Adresse
+// hinter der Ansicht
+vi.mock("./Belegansicht.tsx", async (original) => {
+  const echt = await original<typeof import("./Belegansicht.tsx")>();
+  const { createElement: element, Fragment } = await import("react");
+  return {
+    ...echt,
+    Belegansicht: (props: Parameters<typeof echt.Belegansicht>[0]) =>
+      element(Fragment, null, element(echt.Belegansicht, props), element(echt.LeistenEnde, { oeffnen: props.oeffnen, eng: false })),
+  };
+});
 
 const html = (mimeType: string, filename = "beleg.pdf") => renderToStaticMarkup(createElement(BelegVorschau, { beleg: { id: "b1", mimeType, filename } }));
 
@@ -23,6 +35,14 @@ describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187
     const bild = html("image/jpeg", "quittung.jpg");
     expect(bild).toContain('<div class="beleg-ansicht">');
     expect(bild).toContain('href="/api/beleg/b1"');
+  });
+
+  it("Eng nur das Symbol von „Öffnen“, mit seinem Namen", () => {
+    const eng = renderToStaticMarkup(createElement(LeistenEnde, { oeffnen: "/api/beleg/b1", eng: true }));
+    expect(eng).toMatch(
+      /<a class="btn btn-sm btn-ghost btn-icon" href="\/api\/beleg\/b1" target="_blank" rel="noreferrer" aria-label="Öffnen" title="Öffnen">/,
+    );
+    expect(eng).not.toContain("Öffnen</a>");
   });
 
   it("XML und HEIC: keine Vorschau, aber die Datei zum Öffnen", () => {
