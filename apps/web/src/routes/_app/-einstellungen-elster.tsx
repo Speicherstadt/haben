@@ -16,6 +16,7 @@ import { Field } from "../../components/Field.tsx";
 import { Status } from "../../components/Status.tsx";
 import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
+import { NewTabLink } from "../../components/NewTabLink.tsx";
 
 const route = getRouteApi("/_app/einstellungen");
 
@@ -190,10 +191,8 @@ export function EricCard() {
             hint={
               <>
                 {eric.version && eric.vorschlag !== eric.version ? `Haben schlägt Version ${eric.vorschlag} vor. ` : ""}Die aktuelle Version steht auf der{" "}
-                <a href={ERIC_INFO_URL} target="_blank" rel="noreferrer">
-                  ERiC-Infoseite von ELSTER
-                </a>
-                . Neue Vordrucke (etwa für das nächste Steuerjahr) brauchen meist eine neue Version.
+                <NewTabLink href={ERIC_INFO_URL}>ERiC-Infoseite von ELSTER</NewTabLink>. Neue Vordrucke (etwa für das nächste Steuerjahr) brauchen meist eine
+                neue Version.
               </>
             }
             error={error("version")}
@@ -264,10 +263,8 @@ export function DatenschutzBestaetigung({ bestaetigt }: { bestaetigt: string | n
       <div className="section-label">Datenschutzhinweise der Finanzverwaltung</div>
       <p className="small muted" style={{ margin: 0 }}>
         Bevor Haben über ERiC prüft oder sendet, nimmst du einmal die{" "}
-        <a href="/elster-datenschutz.html" target="_blank" rel="noreferrer">
-          Datenschutzhinweise der Finanzverwaltung
-        </a>{" "}
-        zur Kenntnis; so verlangt es der Lizenzvertrag zu ERiC.
+        <NewTabLink href="/elster-datenschutz.html">Datenschutzhinweise der Finanzverwaltung</NewTabLink> zur Kenntnis; so verlangt es der Lizenzvertrag zu
+        ERiC.
       </p>
       {bestaetigt ? (
         <span className="small">Bestätigt am {formatDate(bestaetigt)}.</span>
