@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
   beforeEach(async () => {
     await leeren(
       sql,
-    )`truncate vat_returns, seals, audit_log, company, invoices, invoice_number_counters, contacts, journal_entries, bank_accounts, cash_entries cascade`;
+    )`truncate accounting_transitions, year_closings, vat_returns, seals, audit_log, company, invoices, invoice_number_counters, contacts, journal_entries, bank_accounts, cash_entries cascade`;
     await sql`insert into company (id,name,rechtsform,strasse,plz,ort,email,telefon,steuernummer,bundesland,iban,ust_id,
       kontenrahmen,versteuerung) values (1,'Test GmbH','gmbh','Musterstraße 1','93047','Regensburg',
       'rechnung@example.com','0941 1','198/113/10010','BY','DE89370400440532013000','DE123456789','SKR03','soll')`;
@@ -217,6 +217,31 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
     expect((await vat.computeVatFigures({ year: 2027, month: 1 })).kz41).toBe(betrag);
     expect((await vat.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag }]);
     expect((await vat.computeVatFigures({ year: 2027, month: 3 })).kz41).toBe(0);
+  });
+
+  it("Storno einer bezahlten EÜR-Anforderung nach Bilanzbeginn bleibt ohne Kz 41", async () => {
+    await sql`update company set rechtsform='einzelunternehmen'`;
+    const request = await anforderung("ig_lieferung", false, null, false);
+    await sql`insert into year_closings(year) values (2026)`;
+    const wechsel = await import("../gewinnermittlung/index.ts");
+    const entwurf = await wechsel.bilanzEntwurf({ year: 2027, kind: "wechsel" }, "2027-01-02");
+    await wechsel.bilanzFestschreiben(
+      actor,
+      {
+        year: entwurf.year,
+        kind: entwurf.kind,
+        stand: entwurf.stand,
+        balances: entwurf.balances,
+        bestaetigt: true,
+        corrections: [{ bezeichnung: "Erhaltene Anzahlung", betrag: -30_000, begruendung: "EÜR-Vorjahresanzahlung" }],
+      },
+      "2027-01-02",
+    );
+    const storno = await invoices.cancelInvoice(actor, request.id, "2027-01-20");
+    expect((await vat.computeVatFigures({ year: 2027, month: 1 })).kz41).toBe(0);
+    expect((await vat.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([]);
+    expect(storno.igAdvanceOnDelivery).toBe(true);
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });
 
   it("ZM: Der gesamte Lieferbetrag zählt zur USt-IdNr. bei Ausführung", async () => {
