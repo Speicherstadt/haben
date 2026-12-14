@@ -105,9 +105,12 @@ SET LOCAL session_replication_role = origin;
 --> statement-breakpoint
 `;
       writeFileSync(path, original.slice(0, pos) + angriff + original.slice(pos));
-      await expect(migrate(drizzle(sql), { migrationsFolder: folder })).rejects.toThrow(
-        art === "neu" ? /Die Migration erzeugt 1 neue Befunde/ : /Die Migration lässt 1 Befunde verschwinden/,
-      );
+      await expect(
+        migrate(drizzle(sql), { migrationsFolder: folder }).catch((error: unknown) => {
+          // Drizzle kapselt den PostgreSQL-Fehler; die Gegenprobe prüft dessen konkrete Ursache.
+          throw error instanceof Error && error.cause instanceof Error ? error.cause : error;
+        }),
+      ).rejects.toThrow(art === "neu" ? /Die Migration erzeugt 1 neue Befunde/ : /Die Migration lässt 1 Befunde verschwinden/);
       // Auch die DDL und der Angriff müssen mit dem fehlgeschlagenen Update zurückgerollt sein.
       expect(ordnen([...(await befunde())])).toEqual(ordnen(vorher.befunde));
       expect([...(await siegel())]).toEqual(vorher.siegel);
