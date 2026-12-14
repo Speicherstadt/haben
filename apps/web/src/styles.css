@@ -2393,15 +2393,22 @@ fieldset.card > legend + * { clear: both; }
 @media (pointer: coarse) { .beleg-ansicht .pdf-viewer { --pdf-viewer-button-size: 44px; } }
 /* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, ohne Abstand zu den Seiten; die rollen auf dem Grund mit
    16px Rand und ohne Ecken */
-.beleg-ansicht .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; flex-shrink: 0; padding: 4px 8px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
+.beleg-ansicht .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; flex-shrink: 0; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
 .beleg-ansicht .pdf-viewer-area { --pdf-viewer-gap: 16px; --pdf-viewer-radius: 0px; }
 /* Auge und „Öffnen“ in der Gruppe der App so hoch wie die Knöpfe des Viewers, auch am Finger */
 .beleg-ansicht .pdf-viewer-app .btn { min-height: var(--pdf-viewer-button-size); }
 .beleg-ansicht .pdf-viewer-app .btn-icon { width: var(--pdf-viewer-button-size); }
 .beleg-ansicht .pdf-viewer-button { padding-inline: 4px; }
 .beleg-ansicht .pdf-viewer-button svg { width: 16px; height: 16px; }
-.beleg-ansicht .pdf-viewer-zoom-value { min-width: 48px; }
-.beleg-ansicht .pdf-viewer-page-field { width: 44px; padding-inline: 4px; }
+.beleg-ansicht .pdf-viewer-zoom-value { min-width: 48px; font-weight: 500; }
+/* Wie die alte Leiste: „1 von 2“ gedämpft links, Zoom, Auge und „Öffnen“ zusammen rechts, auch in einer zweiten Zeile */
+.beleg-ansicht .pdf-viewer-page-count, .beleg-ansicht .pdf-viewer-narrow .pdf-viewer-page-field:not(:hover, :focus) { color: var(--muted); }
+.beleg-ansicht .pdf-viewer-toolbar { justify-content: flex-end; }
+.beleg-ansicht .pdf-viewer-paging { margin-inline-end: auto; }
+.beleg-ansicht .pdf-viewer-app { margin-inline-start: 0; }
+/* Die Wahl „Wort übernehmen in“ zwischen Leiste und Seiten (`belowToolbar`); ohne Wahl keine leere Zeile */
+.beleg-ansicht .pdf-viewer-below-toolbar { flex-shrink: 0; }
+.beleg-ansicht .pdf-viewer-below-toolbar:empty { display: none; }
 /* Im Dialog oder Blatt reicht die Ansicht das Rollen an ihrem Ende nicht weiter (DESIGN.md, Blätter am Handy) */
 :is(.preview-dialog-body, .dokument-fenster) > .beleg-ansicht .pdf-viewer-area { overscroll-behavior: contain; }
 /* Papier bleibt in jedem Theme weiß; hell auch für die Systemfarbe der Markierung */

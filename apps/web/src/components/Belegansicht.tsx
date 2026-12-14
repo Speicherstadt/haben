@@ -98,6 +98,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
   const [info, setInfo] = useState<{ pages: number; sizes: Groesse[] } | null>(null);
   const [ebenen, setEbenen] = useState<ReadonlyMap<number, HTMLElement>>(new Map());
   const [leistenEnde, setLeistenEnde] = useState<HTMLElement | null>(null);
+  const [unterLeiste, setUnterLeiste] = useState<HTMLElement | null>(null);
   const rueckruf = useRef(onWort);
   rueckruf.current = onWort;
   const schmalJetzt = useRef(schmal);
@@ -127,6 +128,10 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
         setLeistenEnde(gruppe);
         return () => setLeistenEnde((alt) => (alt === gruppe ? null : alt));
       },
+      belowToolbar: (zeile) => {
+        setUnterLeiste(zeile);
+        return () => setUnterLeiste((alt) => (alt === zeile ? null : alt));
+      },
       pageOverlay: (seite, ebene) => {
         setEbenen((alt) => new Map(alt).set(seite, ebene));
         return () =>
@@ -144,6 +149,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
       setInfo(null);
       setEbenen(new Map());
       setLeistenEnde(null);
+      setUnterLeiste(null);
     };
   }, [schluessel]);
   // Die Breite der Ansicht ändert sich ohne neuen Viewer: dann nur die Klasse an seinem Element
@@ -151,7 +157,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
     const element = flaeche.current;
     element?.querySelector(".pdf-viewer")?.classList.toggle("pdf-viewer-narrow", schmal || imSpalte(element));
   }, [schmal]);
-  return { flaeche, info, ebenen, leistenEnde };
+  return { flaeche, info, ebenen, leistenEnde, unterLeiste };
 }
 
 /**
@@ -180,7 +186,7 @@ export function LeistenEnde({ oeffnen, eng }: { oeffnen: string; eng: boolean })
  * Vorschau eines Belegs mit dem Viewer aus @speicherstadt/pdf (#2155): Seiten als Bilder vom Server mit unsichtbarem Text
  * zum Markieren, Kopieren und Anklicken (`onWort`), Seite, Zoom (auch mit Gesten), ganze Seite und Drehen; im Blatt dazu
  * Suche im Text und Drucken. Ein Bildbeleg ist ein Dokument mit einer Seite, ohne Text. Der Schalter der Fundstellen
- * und „Öffnen“ im eigenen Tab stehen am Ende seiner Leiste (`toolbarEnd`), `wahl` darüber; die nummerierten Boxen der
+ * und „Öffnen“ im eigenen Tab stehen am Ende seiner Leiste (`toolbarEnd`), `wahl` darunter über den Seiten (`belowToolbar`); die nummerierten Boxen der
  * Fundstellen liegen in seiner Ebene je Seite (DESIGN.md, „Seitenansicht des Belegs“).
  */
 export function Belegansicht({
@@ -193,16 +199,15 @@ export function Belegansicht({
   /** Adresse der Originaldatei, für „Öffnen“ im eigenen Tab */
   oeffnen: string;
   onWort?: WortKlick;
-  /** Zeile über den Seiten, etwa die Wahl des Feldes für ein angeklicktes Wort */
+  /** Zeile unter der Leiste über den Seiten, etwa die Wahl des Feldes für ein angeklicktes Wort */
   wahl?: ReactNode;
 }) {
   useTastenkuerzel(SEITENANSICHT_GRUPPE, {});
   const { ref, step } = useWidthStep(leistenBreite);
-  const { flaeche, info, ebenen, leistenEnde } = useViewer(quelle, oeffnen, onWort, step === "schmal" || step === "eng");
+  const { flaeche, info, ebenen, leistenEnde, unterLeiste } = useViewer(quelle, oeffnen, onWort, step === "schmal" || step === "eng");
   const mehr = info && info.pages > SEITEN_HOECHSTENS ? info.pages : null;
   return (
     <div className="beleg-ansicht" ref={ref}>
-      {wahl && <div className="beleg-ansicht-wahl">{wahl}</div>}
       <div ref={flaeche} className="beleg-ansicht-flaeche" />
       {mehr && (
         <p className="beleg-ansicht-mehr small muted">
@@ -214,6 +219,8 @@ export function Belegansicht({
       )}
       {/* Am Ende der Leiste des Viewers: das Auge der Fundstellen und „Öffnen“ im eigenen Tab */}
       {leistenEnde && createPortal(<LeistenEnde oeffnen={oeffnen} eng={step === "eng"} />, leistenEnde)}
+      {/* Zwischen Leiste und Seiten, wie die Wahl „Wort übernehmen in“ auf der Belegseite */}
+      {unterLeiste && wahl && createPortal(<div className="beleg-ansicht-wahl">{wahl}</div>, unterLeiste)}
       {/* Die Boxen der Fundstellen in der Ebene jeder Seite: Sie drehen und zoomen mit ihr */}
       {[...ebenen].map(([seite, ebene]) => createPortal(<FundBoxen seite={seite} />, ebene, `fund-${seite}`))}
       <FundListe />

@@ -406,6 +406,8 @@ test("Beleg mit einer Seite neben dem Formular: Leiste und „Öffnen“ in eine
     await geladen(seiten(page).getByRole("img", { name: `Beleg ${BON}` }));
     // Kein eigener Kopf mehr: „Öffnen“ steht am Ende der Leiste, rechts neben Zoom und Drehen
     await expect(page.locator(".beleg-ansicht-kopf")).toHaveCount(0);
+    // Ein Bild hat keine Wahl „Wort übernehmen in“: keine leere Zeile unter der Leiste
+    await expect(page.locator(".pdf-viewer-below-toolbar")).toBeHidden();
     await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
     expect(await zeilen(page)).toBe(1);
     expect(await ueberstand(page)).toBe(0);
