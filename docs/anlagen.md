@@ -265,17 +265,22 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 |---|---|
 | Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, für die Entnahme bei 0,5 % und 0,25 % erst nach dem Halbieren bzw. Vierteln. |
 | Antrieb | Verbrenner, Plug-in-Hybrid (begünstigt) oder Elektro |
-| Satz je Monat | Vorschlag aus Antrieb, Listenpreis und Anschaffungsdatum, änderbar |
+| Satz je Monat | Haben schlägt den Satz nach Antrieb, Bruttolistenpreis und Anschaffungsdatum vor. |
 | Umsatzsteuer auf die Privatnutzung | Aus, wenn du beim Kauf keine Vorsteuer gezogen hast. Als Kleinunternehmer immer aus. |
 
 | Antrieb | Satz |
 |---|---|
 | Verbrenner | 1 % |
 | Plug-in-Hybrid, begünstigt | 0,5 % |
-| Elektro bis zur Preisgrenze | 0,25 % |
-| Elektro über der Preisgrenze | 0,5 % |
+| Elektro, vor 2019 angeschafft | 1 % |
+| Elektro, 2019 bis 2030 angeschafft, bis zur Preisgrenze | 0,25 % |
+| Elektro, 2019 bis 2030 angeschafft, über der Preisgrenze | 0,5 % |
 
-Die Preisgrenze für 0,25 % liegt bei 60.000 € für Anschaffungen bis 2023, 70.000 € bis Juni 2025 und 100.000 € danach. Vor 2019 angeschaffte Elektro- und Hybridautos schlägt Haben mit 1 % vor.
+Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.000 € für Anschaffungen bis Ende 2023, 70.000 € von Januar 2024 bis Juni 2025 und 100.000 € ab Juli 2025. Für 2019 selbst galt auch bis zur Preisgrenze noch 0,5 %, erst ab 2020 gilt dort 0,25 % ([§ 52 Abs. 12 Satz 4 bis 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html)).
+
+**Reine Elektroautos:** Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei einer älteren Anlage prüft Haben ihn erst beim nächsten Speichern, solange die Privatnutzung noch änderbar ist. Gebuchte Jahre bleiben unverändert.
+
+Bei Plug-in-Hybriden prüfst du selbst, ob CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 

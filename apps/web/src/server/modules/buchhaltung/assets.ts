@@ -23,7 +23,7 @@ import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
-import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
+import { elektroIssues, methodValues, privateUseRateIssues, switchToLinearProblem } from "./asset-methoden.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { documentInputVat, sameWithdrawal, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -204,7 +204,8 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   if (withdrawal) throw new AssetUserError(withdrawal);
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
-  const issues = [...assetIssues(scheduleInput({ ...values, openingEntryId: null } as Asset)), ...elektroIssues(values, company.rechtsform)];
+  const plan = scheduleInput({ ...values, openingEntryId: null } as Asset);
+  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseRateIssues(values)];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;
@@ -300,7 +301,8 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       specialDepreciation: nutztHandelsplan(company.rechtsform) ? undefined : next.specialDepreciation,
     };
     const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
+    const rateIssues = booked ? [] : privateUseRateIssues(next);
+    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform), ...rateIssues];
     if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
