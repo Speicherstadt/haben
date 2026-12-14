@@ -75,6 +75,21 @@ test("Umsatzsteuer nennt die noch fehlende Bestätigung und entfernt sie beim We
   await expect(steuer).not.toHaveAttribute("aria-describedby");
 });
 
+test("Nach einem gescheiterten Speichern wird auch das erste Problem der neuen Steuerwahl angesagt", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  await page.getByLabel("Menge Position 1").fill("2");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.locator('[aria-invalid="true"]').first()).toBeVisible();
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  const steuer = page.getByLabel("Umsatzsteuer", { exact: true });
+  const platz = page.locator(".field").filter({ has: steuer }).locator(':scope > [id$="-error"][aria-live]');
+  await leerOhneAbstand(platz);
+  const problem = /Für die sonstige EU-Leistung bitte/;
+  await hinweisErscheint(platz, () => pickOption(steuer, TAX_TREATMENTS.eu_sonstige.label), problem, [steuer]);
+  await expect(steuer).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: problem })).toHaveCount(1);
+});
+
 test("Der Kundensatz steht erst nach der Wahl des Kunden am Stundensatz", async ({ page }) => {
   await gehe(page, "/leistungen");
   await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();

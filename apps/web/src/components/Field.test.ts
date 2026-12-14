@@ -94,6 +94,19 @@ describe("Field", () => {
     expect(render({ error: "Fehlt", announceError: true }).html).toContain('class="field-error" role="alert"');
   });
 
+  it("hält für einen Fehler nach einer Auswahl die höfliche Live-Region leer bereit, ohne das Feld als ungültig zu markieren", () => {
+    const leer = render({ announceError: "polite" });
+    expect(leer.html).toMatch(/<span[^>]*aria-live="polite"[^>]*><\/span>/);
+    expect(leer.describedBy).toBeUndefined();
+    expect(leer.invalid).toBeUndefined();
+
+    const meldung = render({ announceError: "polite", error: "Bestätigung fehlt." });
+    expect(meldung.html).toContain('class="field-error" aria-live="polite">Bestätigung fehlt.</span>');
+    expect(meldung.html).not.toContain('role="alert"');
+    expect(meldung.describedBy).toBe(meldung.errorId);
+    expect(meldung.invalid).toBe("true");
+  });
+
   describe("announceHint (#3156)", () => {
     it("hält den Platz für den Hinweis leer bereit, als Live-Region, ohne auf ihn zu verweisen", () => {
       const { html, hintId, describedBy } = render({ announceHint: true });
