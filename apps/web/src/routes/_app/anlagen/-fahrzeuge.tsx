@@ -1,12 +1,10 @@
-import { CAR_DRIVES, formatEuro } from "@haben/core";
+import { CAR_DRIVES, formatEuro, PRIVATE_USE_RATE_LABELS } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Status } from "../../../components/Status.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { getAssets } from "../../../server/functions/assets.ts";
 
 type Fahrzeug = Awaited<ReturnType<typeof getAssets>>["vehicles"][number];
-
-const SATZ: Record<number, string> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" };
 
 /**
  * Gemietete und geleaste Fahrzeuge unter dem Anlagenverzeichnis (#3085): Privatnutzung im Jahr, gebucht mit „AfA … buchen“.
@@ -39,7 +37,8 @@ export function GeleasteFahrzeuge({ fahrzeuge, jahr }: { fahrzeuge: Fahrzeug[]; 
               <div>
                 {f.name}
                 <div className="small muted">
-                  {CAR_DRIVES[f.drive]} · {SATZ[f.rate]} je Monat · {f.privateUseYear.months.length} {f.privateUseYear.months.length === 1 ? "Monat" : "Monate"}
+                  {CAR_DRIVES[f.drive]} · {PRIVATE_USE_RATE_LABELS[f.rate]} je Monat · {f.privateUseYear.months.length}{" "}
+                  {f.privateUseYear.months.length === 1 ? "Monat" : "Monate"}
                 </div>
               </div>
               <div className="small">

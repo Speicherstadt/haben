@@ -764,7 +764,7 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
-test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenverzeichnis offen, nach dem Löschen weg (#3085)", async () => {
+test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenverzeichnis offen, in der BWA, nach dem Löschen weg (#3085)", async () => {
   const jahr = YEAR - 1;
   await go(`/anlagen?jahr=${jahr}`);
   const karte = page.getByRole("region", { name: "Gemietete und geleaste Fahrzeuge" });
@@ -801,6 +801,15 @@ test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenve
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(`Die Privatnutzung ${jahr} von „Leasing E-Auto“ wird je Monat gebucht und festgeschrieben`);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  // BWA vor dem Buchen: die Privatnutzung im Juli, im Drilldown und unter „Warum?“ mit Link zum Fahrzeug
+  await go(`/auswertungen/bwa?jahr=${jahr}&zeitraum=m7&vergleich=vorjahr&zeile=sonstigeErloese`);
+  const details = page.getByRole("region", { name: /^Sonstige Erlöse · / });
+  const anteil = page.getByRole("link", { name: "Fahrzeug Leasing E-Auto · noch nicht gebucht" });
+  await expect(details.getByRole("row").filter({ has: anteil })).toContainText("200,00");
+  await expect(details.locator(anteil)).toHaveAttribute("href", fahrzeug);
+  const warum = details.getByRole("region", { name: "Warum?" });
+  await expect(warum.getByRole("link", { name: "Leasing E-Auto", exact: true })).toHaveAttribute("href", fahrzeug);
   await ohneAxeVerstoesse(page, [fahrzeug, "/anlagen/fahrzeuge/neu"]);
 
   // Ungebucht lässt es sich löschen; danach steht es nicht mehr in der Liste

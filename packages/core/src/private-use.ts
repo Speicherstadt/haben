@@ -23,6 +23,9 @@ export const CAR_DRIVE_KEYS = Object.keys(CAR_DRIVES) as [CarDrive, ...CarDrive[
 /** Monatlicher Satz in Hundertstel Prozent: 100 = 1 %, 50 = 0,5 %, 25 = 0,25 % */
 export type PrivateUseRate = BasisPoints & (100 | 50 | 25);
 
+/** Der Satz zum Anzeigen, für jeden Satz (satisfies); als Schlüssel taugt PrivateUseRate mit seiner Einheit nicht */
+export const PRIVATE_USE_RATE_LABELS: Readonly<Record<number, string>> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" } satisfies Record<100 | 50 | 25, string>;
+
 export interface CarPrivateUse {
   /** Bruttolistenpreis inklusive Sonderausstattung und Umsatzsteuer, in Cent */
   listPrice: Cents;

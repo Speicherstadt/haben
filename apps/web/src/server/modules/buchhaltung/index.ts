@@ -36,7 +36,7 @@ export {
   updateLeasedVehicle,
   vehiclePrivateUseForMonth,
 } from "./leased-vehicles.ts";
-export { anlagenFuerBwa } from "./assets-bwa.ts";
+export { anlagenFuerBwa, fahrzeugeFuerBwa } from "./assets-bwa.ts";
 export { bookDepreciation } from "./assets-buchen.ts";
 export { assetWithdrawalsForMonth } from "./asset-entnahme.ts";
 export { assetImportStichtagProblem, insertImportedAssets, planAssetCandidates, planAssetImport } from "./asset-import.ts";

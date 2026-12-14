@@ -7,6 +7,7 @@ import {
   CAR_DRIVES,
   type CarDrive,
   formatEuro,
+  PRIVATE_USE_RATE_LABELS,
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
@@ -20,9 +21,6 @@ import { FieldGroup } from "./FieldGroup.tsx";
 /* Abschnitte des Formulars für eine Anlage (AssetForm.tsx) */
 
 type TeilProps = { v: AssetState; set: (patch: Partial<AssetState>) => void; error: (key: AssetErrorKey) => string | undefined };
-
-// Schlüssel als Literale: PrivateUseRate trägt die Einheit Basispunkte und taugt deshalb nicht als Schlüssel eines Record
-const RATE_LABELS: Record<100 | 50 | 25, string> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" };
 
 export function AssetBasics({
   v,
@@ -200,7 +198,7 @@ export function AssetPrivateUse({
               <select {...control} value={effectiveRate} onChange={(e) => set({ rate: Number(e.target.value) as PrivateUseRate, rateTouched: true })}>
                 {([100, 50, 25] as const).map((r) => (
                   <option key={r} value={r}>
-                    {RATE_LABELS[r]}
+                    {PRIVATE_USE_RATE_LABELS[r]}
                     {r === suggestion ? " (Vorschlag)" : ""}
                   </option>
                 ))}

@@ -6,7 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * Privatnutzung gemieteter und geleaster Fahrzeuge ohne Anlage (#3085): dieselbe Rechnung wie bei einem Firmenwagen im
  * Anlagenverzeichnis (privateUseMonth), Kz 81 je Monat aus dem Nebenbuch, gebucht mit der AfA des Jahres.
  * Elektro im Geschäftsleasing ab Juli 2025, Bruttolistenpreis 80.000 €: 0,25 % = 200 € Entnahme je Monat, für die
- * Umsatzsteuer 1 % abzüglich 20 % = 640 €, darauf 121,60 € (BMF-Schreiben vom 05.11.2021, Rdnr. 23; UStAE 15.23 Abs. 7).
+ * Umsatzsteuer 1 % abzüglich 20 % = 640 €, darauf 121,60 € (BMF-Schreiben vom 05.11.2021, Rdnr. 21; UStAE 15.23 Abs. 7).
  */
 
 describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)", () => {
@@ -170,6 +170,14 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
 
     const [audit] = await sql`select count(*)::int as n from audit_log where table_name = 'leased_vehicles'`;
     expect(audit!.n).toBe(2);
+  }, 60_000);
+
+  it("ein Ende, das schon in einem gebuchten Jahr liegt, bleibt auch in der Datenbank (Review #3143)", async () => {
+    await reset("ist", "SKR04");
+    const wagen = await vehicles.createLeasedVehicle(actor, { ...elektro, leaseEnd: "2025-11-30" });
+    await assets.bookDepreciation(actor, 2025, "2025-12-15");
+    await expect(sql`update leased_vehicles set lease_end = '2026-03-31' where id = ${wagen.id}`).rejects.toThrow(/bis 2025 gebucht/);
+    await expect(sql`update leased_vehicles set lease_end = null where id = ${wagen.id}`).rejects.toThrow(/bis 2025 gebucht/);
   }, 60_000);
 
   it("verlangt erst die früheren Jahre", async () => {

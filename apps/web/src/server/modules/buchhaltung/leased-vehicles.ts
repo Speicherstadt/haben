@@ -1,9 +1,10 @@
-import { isKapitalgesellschaft, privateUseMonth, privateUseMonths, type CarPrivateUse, type PrivateUseMonth } from "@haben/core";
+import { isKapitalgesellschaft, type CarPrivateUse } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { kleinunternehmerHistory, lastDayOfMonth, loadCompany } from "../stammdaten/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { kleinunternehmerInYear, privateUseForYear } from "./assets.ts";
 import type { LeasedVehicleInput } from "./leased-vehicle-schema.ts";
 
 /*
@@ -16,35 +17,17 @@ export type LeasedVehicle = typeof schema.leasedVehicles.$inferSelect;
 
 export class LeasedVehicleUserError extends UserError {}
 
-/** Kleinunternehmer je Monat eines Jahres (Stand am Monatsende, wie die Voranmeldung) */
-export type KleinunternehmerImJahr = (year: number) => (month: number) => boolean;
-
-export async function kleinunternehmerImJahr(q: Db | Tx = db): Promise<KleinunternehmerImJahr> {
-  const history = await kleinunternehmerHistory(q);
-  return (year) => (month) => history(lastDayOfMonth(year, month));
-}
-
 export function vehiclePrivateUse(vehicle: LeasedVehicle): CarPrivateUse {
   return { listPrice: vehicle.listPrice, drive: vehicle.drive, rate: vehicle.rate, vat: vehicle.vat };
 }
 
 /**
  * Privatnutzung eines Jahres: von „Leasing ab“ bis „Leasing bis“, angefangene Monate voll; in Monaten als Kleinunternehmer
- * ohne Umsatzsteuer (§ 19 UStG), wie bei einer Anlage (privateUseForYear in assets.ts).
+ * ohne Umsatzsteuer (§ 19 UStG). Dieselbe Rechnung wie bei einer Anlage (privateUseForYear).
  */
 export function vehicleUseForYear(vehicle: LeasedVehicle, year: number, kleinunternehmer: (month: number) => boolean = () => false) {
-  const months = privateUseMonths({ acquisitionDate: vehicle.leaseStart, disposalDate: vehicle.leaseEnd }, year);
-  const use = vehiclePrivateUse(vehicle);
-  const regular = privateUseMonth(use);
-  const withoutVat = privateUseMonth({ ...use, vat: false });
-  const byMonth: PrivateUseMonth[] = months.map((m) => (kleinunternehmer(m) ? withoutVat : regular));
-  return {
-    months,
-    byMonth,
-    withdrawal: byMonth.reduce((sum, m) => sum + m.withdrawal, 0),
-    vatBase: byMonth.reduce((sum, m) => sum + m.vatBase, 0),
-    vat: byMonth.reduce((sum, m) => sum + m.vat, 0),
-  };
+  const asset = { privateUse: vehiclePrivateUse(vehicle), acquisitionDate: vehicle.leaseStart, openingDate: null, disposalDate: vehicle.leaseEnd };
+  return privateUseForYear(asset, year, kleinunternehmer)!;
 }
 
 export type VehicleYearUse = ReturnType<typeof vehicleUseForYear>;
@@ -65,7 +48,7 @@ export async function vehicleBookedYears(q: Db | Tx = db): Promise<Map<string, n
 export async function listLeasedVehicles(year: number, q: Db | Tx = db) {
   const vehicles = await q.select().from(schema.leasedVehicles).orderBy(asc(schema.leasedVehicles.leaseStart), asc(schema.leasedVehicles.name));
   const booked = await vehicleBookedYears(q);
-  const kleinunternehmer = (await kleinunternehmerImJahr(q))(year);
+  const kleinunternehmer = await kleinunternehmerInYear(year, q);
   return vehicles.map((vehicle) => {
     const privateUseYear = vehicleUseForYear(vehicle, year, kleinunternehmer);
     const bookedYears = booked.get(vehicle.id) ?? [];
