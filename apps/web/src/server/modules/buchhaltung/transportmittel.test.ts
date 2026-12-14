@@ -224,6 +224,9 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
       await expect(assets.updateAsset(actor, bike.id, { name: "E-Bike", privateUse: { ...fahrrad, withCostDeduction: false } })).rejects.toThrow(
         "Privatnutzung lässt sich nicht mehr ändern",
       );
+      // Bezeichnung und Notiz bleiben änderbar: Das Formular schickt dabei die gebuchte Privatnutzung unverändert mit (#3161)
+      const gespeichert = await assets.updateAsset(actor, bike.id, { ...eBike, name: "E-Bike", note: "Neuer Sattel", privateUse: fahrrad });
+      expect(gespeichert).toMatchObject({ name: "E-Bike", note: "Neuer Sattel", privateUse: fahrrad });
     },
     60_000,
   );

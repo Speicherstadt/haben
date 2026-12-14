@@ -6,15 +6,19 @@ import { type BikePrivateUse, CAR_DRIVES, type CarPrivateUse, formatEuro, format
  * `AssetBikePrivateUse`. Als Liste aus Name und Wert (`dl.facts`) erst die festen Eingaben unter den Namen ihrer Felder,
  * dann was Haben daraus je Monat bucht, aus `privateUseMonth` wie die Vorschau beim Bearbeiten, ein Betrag je Zeile; als
  * Kleinunternehmer ohne Umsatzsteuer, auch wenn sie eingetragen ist (`privateUseForYear` in buchhaltung/assets.ts).
- * Darunter der Grund. Wie Haben den Listenpreis abrundet, steht in docs/anlagen.md, deshalb keine Formel.
+ * Darunter der Grund; beim Fahrrad ohne Umsatzsteuer ohne die 1-%-Regelung, weil Haben dann nichts rechnet. Wie Haben den
+ * Listenpreis abrundet, steht in docs/anlagen.md, deshalb keine Formel.
  */
 export function AssetPrivateUseBooked({ privateUse, kleinunternehmer }: { privateUse: PrivateUse; kleinunternehmer: boolean }) {
   const month = privateUseMonth(privateUse);
   const vat = privateUse.vat && !kleinunternehmer;
   const fahrrad = privateUse.vehicle === "fahrrad";
+  const grund = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist";
   return (
     <>
-      <dl className="facts">
+      {/* Die Spalte der Werte wird nie schmaler als ihr breitester Betrag (`.amount` bricht nicht um); bei 320 px bricht
+          stattdessen ein langer Name wie „Abschlag für Kosten ohne Vorsteuer“ um */}
+      <dl className="facts" style={{ gridTemplateColumns: "auto minmax(min-content, 1fr)" }}>
         {fahrrad ? <BikeInputs privateUse={privateUse} vat={vat} /> : <CarInputs privateUse={privateUse} withdrawal={month.withdrawal} />}
         {vat ? (
           <>
@@ -31,9 +35,7 @@ export function AssetPrivateUseBooked({ privateUse, kleinunternehmer }: { privat
         )}
       </dl>
       <p className="small muted" style={{ margin: 0 }}>
-        {fahrrad
-          ? "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; beim Fahrrad keine Entnahme, nur Umsatzsteuer nach der 1-%-Regelung."
-          : "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch)."}
+        {!fahrrad ? `${grund}; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).` : vat ? `${grund}; gerechnet nach der 1-%-Regelung.` : `${grund}.`}
       </p>
     </>
   );
@@ -54,20 +56,23 @@ function CarInputs({ privateUse, withdrawal }: { privateUse: CarPrivateUse; with
   );
 }
 
-/** Fahrrad: keine Entnahme (§ 6 Abs. 1 Nr. 4 Satz 6 EStG); der Abschlag zählt nur, wenn Umsatzsteuer anfällt */
+/**
+ * Fahrrad: erst die Eingaben (der Abschlag zählt nur, wenn Umsatzsteuer anfällt), dann keine Entnahme (§ 6 Abs. 1 Nr. 4
+ * Satz 6 EStG) vor den Beträgen der Umsatzsteuer wie beim Pkw
+ */
 function BikeInputs({ privateUse, vat }: { privateUse: BikePrivateUse; vat: boolean }) {
   return (
     <>
       <dt>Unverbindliche Preisempfehlung</dt>
       <dd className="amount">{formatEuro(privateUse.listPrice)}</dd>
-      <dt>Entnahme je Monat</dt>
-      <dd>keine</dd>
       {vat && (
         <>
           <dt>Abschlag für Kosten ohne Vorsteuer</dt>
           <dd>{privateUse.withCostDeduction ? "20 %" : "keiner"}</dd>
         </>
       )}
+      <dt>Entnahme je Monat</dt>
+      <dd>keine</dd>
     </>
   );
 }

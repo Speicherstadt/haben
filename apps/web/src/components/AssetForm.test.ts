@@ -209,7 +209,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
   });
 
   it("gebuchtes Fahrzeug mit Privatnutzung: Abschnitt bleibt, als Liste statt gesperrter Felder (#3161)", () => {
-    expect(zeichne(privat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><dl class="facts">/);
+    expect(zeichne(privat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><dl class="facts"[^>]*>/);
   });
 
   it("Fahrrad (#530): Abschnitt mit dem Häkchen fürs Fahrrad, gebucht als Liste, gebucht ohne Privatnutzung keiner", () => {
@@ -218,7 +218,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
     expect(zeichne(rad, { booked: false, fromDocument: false })).toMatch(
       /<h3 id="asset-private-use">Privatnutzung<\/h3><fieldset class="stack fieldset-plain" style="gap:12px;"><label class="checkbox"><input type="checkbox"\/>Fahrrad oder E-Bike, auch privat genutzt/,
     );
-    expect(zeichne(radPrivat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><dl class="facts">/);
+    expect(zeichne(radPrivat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><dl class="facts"[^>]*>/);
     expect(zeichne(rad, { booked: true, fromDocument: false })).not.toContain('id="asset-private-use"');
   });
 
@@ -283,7 +283,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
 
   /** Name und Wert der Liste (`dl.facts`) im Abschnitt, als Text */
   function liste(html: string): [string, string][] {
-    const dl = html.match(/<dl class="facts">(.*?)<\/dl>/s)?.[1];
+    const dl = html.match(/<dl class="facts"[^>]*>(.*?)<\/dl>/s)?.[1];
     expect(dl, "Liste aus Name und Wert (dl.facts)").toBeDefined();
     return [...dl!.matchAll(/<dt>(.*?)<\/dt><dd(?: class="amount")?>(.*?)<\/dd>/gs)].map(([, name, wert]) => [text(name!), text(wert!)]);
   }
@@ -302,7 +302,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
     // Unter der Liste der Grund, leise wie ein Hinweis
     expect(html).toMatch(
       new RegExp(
-        `^<h3 id="asset-private-use">Privatnutzung</h3><dl class="facts">.*</dl><p class="small muted"[^>]*>${GRUND.replace(/[()]/g, "\\$&")}</p>$`,
+        `^<h3 id="asset-private-use">Privatnutzung</h3><dl class="facts"[^>]*>.*</dl><p class="small muted"[^>]*>${GRUND.replace(/[()]/g, "\\$&")}</p>$`,
         "s",
       ),
     );
@@ -357,52 +357,64 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
     const html = abschnitt(elektro, false);
     expect(html).toMatch(/<input type="checkbox" checked=""[^>]*\/>Auch privat genutzt/);
     expect(html).toContain("Bruttolistenpreis (€)");
-    expect(html).not.toContain('<dl class="facts">');
+    expect(html).not.toContain('<dl class="facts"');
     expect(text(html)).not.toContain(GRUND);
   });
 
   // Fahrrad (#530): UVP mit Cent wie eingetragen, gerechnet mit 4.000 €: 1 % abzüglich 20 % = 32 € netto, darauf 19 %
   const rad: BikePrivateUse = { vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true };
-  const radGrund = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; beim Fahrrad keine Entnahme, nur Umsatzsteuer nach der 1-%-Regelung.";
+  // Der Grund nennt nur, was zum Fall passt: ohne Umsatzsteuer keine 1-%-Regelung; dass es keine Entnahme gibt, sagt die Zeile
+  const radGrund = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der 1-%-Regelung.";
+  const radGrundOhne = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist.";
+  const grund = (html: string) => text(html.match(/<p class="small muted"[^>]*>(.*?)<\/p>/s)?.[1] ?? "");
 
-  it("Fahrrad (#530): Preisempfehlung, keine Entnahme, Abschlag und Umsatzsteuer je Monat als Liste, darunter der Grund, ohne Bedienelemente", () => {
+  it("Fahrrad (#530): erst Preisempfehlung und Abschlag, dann keine Entnahme und die Umsatzsteuer je Monat als Liste, darunter der Grund, ohne Bedienelemente", () => {
     const html = abschnitt(rad);
     expect(html).not.toMatch(/<(input|select|textarea|button|fieldset)\b/);
     expect(liste(html)).toEqual([
       ["Unverbindliche Preisempfehlung", "4.080,00 €"],
-      ["Entnahme je Monat", "keine"],
       ["Abschlag für Kosten ohne Vorsteuer", "20 %"],
+      ["Entnahme je Monat", "keine"],
       ["Bemessung je Monat", "32,00 €"],
       ["Umsatzsteuer je Monat", "6,08 €"],
     ]);
     expect([...html.matchAll(/<dd class="amount">(.*?)<\/dd>/g)].map(([, wert]) => wert)).toEqual(
       ["4.080,00", "32,00", "6,08"].map((betrag) => `${betrag}\u00a0€`),
     );
-    expect(text(html)).toContain(radGrund);
-    expect(text(html)).not.toContain("Listenpreismethode");
+    expect(grund(html)).toBe(radGrund);
   });
 
   it("Fahrrad ohne Abschlag: 1 % der Preisempfehlung", () => {
-    expect(liste(abschnitt({ ...rad, withCostDeduction: false })).slice(2)).toEqual([
+    expect(liste(abschnitt({ ...rad, withCostDeduction: false })).slice(1)).toEqual([
       ["Abschlag für Kosten ohne Vorsteuer", "keiner"],
+      ["Entnahme je Monat", "keine"],
       ["Bemessung je Monat", "40,00 €"],
       ["Umsatzsteuer je Monat", "7,60 €"],
     ]);
   });
 
-  it("Fahrrad ohne Umsatzsteuer oder als Kleinunternehmer: nichts je Monat, ohne Abschlag", () => {
-    expect(liste(abschnitt({ ...rad, vat: false }))).toEqual([
+  it("Fahrrad ohne Umsatzsteuer oder als Kleinunternehmer: nichts je Monat, ohne Abschlag, der Grund ohne 1-%-Regelung", () => {
+    const ohne = abschnitt({ ...rad, vat: false });
+    expect(liste(ohne)).toEqual([
       ["Unverbindliche Preisempfehlung", "4.080,00 €"],
       ["Entnahme je Monat", "keine"],
       ["Umsatzsteuer je Monat", "keine"],
     ]);
-    expect(liste(abschnitt(rad, true, true)).at(-1)).toEqual(["Umsatzsteuer je Monat", "keine, als Kleinunternehmer"]);
+    expect(grund(ohne)).toBe(radGrundOhne);
+    // Eingetragen ist die Umsatzsteuer samt Abschlag; als Kleinunternehmer zählt beides nicht
+    const klein = abschnitt(rad, true, true);
+    expect(liste(klein)).toEqual([
+      ["Unverbindliche Preisempfehlung", "4.080,00 €"],
+      ["Entnahme je Monat", "keine"],
+      ["Umsatzsteuer je Monat", "keine, als Kleinunternehmer"],
+    ]);
+    expect(grund(klein)).toBe(radGrundOhne);
   });
 
   it("Fahrrad ungebucht: Felder wie bisher, ohne die Liste", () => {
     const html = abschnitt(rad, false);
     expect(html).toMatch(/<input type="checkbox" checked=""\/>Fahrrad oder E-Bike, auch privat genutzt/);
-    expect(html).not.toContain('<dl class="facts">');
+    expect(html).not.toContain('<dl class="facts"');
   });
 
   it("Speichern einer gebuchten Anlage schickt dieselbe Privatnutzung mit, wie sie gespeichert ist (samePrivateUse am Server)", () => {

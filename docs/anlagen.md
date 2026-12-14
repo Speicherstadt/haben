@@ -334,7 +334,7 @@ Fährst du ein Fahrrad oder E-Bike des Betriebs zu mehr als 50 % betrieblich und
 - **Buchung:** Mit **AfA … buchen** je Monat `1800 Privatentnahmen an 1776 Umsatzsteuer 19 %` (SKR04 2100 an 3806), auch in einem Jahr ohne AfA, etwa nach dem Ende der Abschreibung.
 - **Bis 50 % betrieblich:** Die Pauschale gilt nicht, und das Häkchen bleibt aus. Den privaten Anteil schätzt du aus den Kosten mit Vorsteuer (UStAE 15.23 Abs. 5 Satz 4 Nr. 2 und 3). Eine [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) mit Umsatzsteuer zählt in der EÜR als Einnahme, obwohl die Nutzung dort außer Ansatz bleibt: Wert, Voranmeldung und EÜR klärst du mit der Steuerberatung.
 
-Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Die Seite der Anlage nennt dann die eingetragenen Werte und was Haben daraus je Monat bucht.
+Ist schon gebucht, gilt dasselbe wie beim [Firmenwagen](#private-nutzung-von-firmenwagen).
 
 ## In der EÜR
 
@@ -351,7 +351,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Lineare und degressive AfA, die Staffel für Elektrofahrzeuge, GWG und Sammelposten. Leistungs-AfA und Absetzungen für außergewöhnliche Abnutzung sind nicht verfügbar.
 - Degressive AfA nur für Anschaffungen ab 2020 in den oben genannten Zeiträumen; ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
-- Privatnutzung nur für Fahrzeuge sowie Fahrräder und E-Bikes, beim Fahrrad nur nach der 1-%-Regelung; für Anhänger, Boote und andere Transportmittel rechnet Haben keine.
+- Privatnutzung nur für Fahrzeuge sowie Fahrräder und E-Bikes im Anlagenverzeichnis, beim Fahrrad nur nach der 1-%-Regelung; für gemietete oder geleaste Fahrräder, Anhänger, Boote und andere Transportmittel rechnet Haben keine. Unter [Gemietete und geleaste Fahrzeuge](#gemietete-und-geleaste-fahrzeuge) rechnet Haben wie beim Pkw mit Entnahme, für ein Fahrrad also falsch.
 - Wechselst du im Monat das Fahrzeug, rechnet Haben den Monat für beide voll; anzusetzen ist nur der Listenpreis des Fahrzeugs, das du in dem Monat an mehr Tagen genutzt hast (BMF-Schreiben vom 18.11.2009, Rz. 9). Ist das Fahrzeug, das in dem Monat nicht zählt, gemietet oder geleast: Endet es, lass es im Monat davor enden; beginnt es, trag als **In Haben ab** den Ersten des folgenden Monats ein. Liegt der Monat davor in einem gebuchten Jahr oder sind beide Fahrzeuge eigene, klärst du den Monat mit der Steuerberatung.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.
