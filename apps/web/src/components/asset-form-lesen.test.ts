@@ -226,7 +226,7 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     expect(hint("hybrid", 4_500_000, "2023-02-01", 100)).toBe(`${bedingung} Den Batterieabschlag gibt es nur für Anschaffungen vor 2023.`);
   });
 
-  it("nennt beim Plug-in-Hybrid ab 2019 die Bedingung für 0,5 % (#3132), auch mit 1 %, denn dort ist die Abweichung gewollt", () => {
+  it("nennt beim Plug-in-Hybrid ab 2019 die Bedingung für 0,5 % (#3132), auch mit 1 %, denn dort ist die Abweichung gewollt, und mit 0,25 % den Grund", () => {
     expect(hint("hybrid", 4_500_000, "2020-06-01", 50)).toBe(bedingung);
     expect(hint("hybrid", 4_500_000, "2020-06-01", 100)).toBe(bedingung);
     expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toBe(`0,25 % gibt es nur für Elektroautos. ${bedingung} Den Batterieabschlag gibt es nur mit 1 %.`);
