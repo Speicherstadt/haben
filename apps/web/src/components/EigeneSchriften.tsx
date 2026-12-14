@@ -208,19 +208,19 @@ function FontUpload() {
             type="checkbox"
             checked={license}
             onChange={(event) => setLicense(event.target.checked)}
-            aria-describedby={licenseMessage ? `${licenseHint} ${licenseError}` : licenseHint}
+            aria-describedby={licenseMessage ? `${licenseError} ${licenseHint}` : licenseHint}
             aria-invalid={licenseMessage ? true : undefined}
           />
           Die Lizenz der Schriften erlaubt das Einbetten in PDF-Dokumente
         </label>
-        <span id={licenseHint} className="field-hint">
-          Dafür bist du verantwortlich. Freie Schriften (SIL Open Font License) erlauben es; gekaufte brauchen oft eine eigene Lizenz für Server oder Dokumente.
-        </span>
         {licenseMessage && (
           <span id={licenseError} className="field-error">
             {licenseMessage}
           </span>
         )}
+        <span id={licenseHint} className="field-hint">
+          Dafür bist du verantwortlich. Freie Schriften (SIL Open Font License) erlauben es; gekaufte brauchen oft eine eigene Lizenz für Server oder Dokumente.
+        </span>
       </div>
       <div className="actions">
         <button type="submit" className="btn" disabled={busy}>
