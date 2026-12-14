@@ -845,6 +845,22 @@ test("Anlage: Nach dem Speichern der Sonder-AfA erscheint die in einem anderen T
   await expect(page.getByRole("textbox", { name: "Notiz" })).toHaveValue("Im zweiten Tab ergänzt");
 });
 
+test("Anlage: Nach einem Wechsel des Anschaffungsjahres gilt die Bestätigung der Sonder-AfA nicht mehr (#3191)", async () => {
+  const form = page.getByRole("region", { name: "Angaben" });
+  const betrag = form.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  await expect(betrag).toHaveValue("120,00");
+  await betrag.fill("150");
+  await bestaetigung.check();
+  // Ein Jahr früher angeschafft. Das ändert die fünf Jahre und die Voraussetzungen der Sonder-AfA.
+  await form.getByLabel("Anschaffungsdatum").fill("2024-03-02");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("1.960,00");
+  await form.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(form.getByLabel("2024 (€)", { exact: true })).toBeVisible();
+  expect.soft(await betrag.inputValue()).toBe("120,00");
+  expect.soft(await bestaetigung.isChecked()).toBe(false);
+});
+
 test("Anlage: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Anlage aus den Tests davor
   await fokusNachFehlschlag(page, page.getByRole("region", { name: "Angaben" }).getByLabel("Bezeichnung"));
