@@ -162,6 +162,11 @@ export const refundOnly = (original: Pick<Invoice, "advanceType" | "advanceAccou
 export const heldUntilRefund = (original: Invoice, invoices: Invoice[], totals: Map<string, { taxes: TaxShare[] }>, events: AdvanceBalanceEvent[]) =>
   advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
 
+// Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
+const sonderumsatzNachLeistung = (original: Invoice) =>
+  original.igAdvanceOnDelivery ||
+  (original.advanceAccounting === "deferred" && ["reverse_charge", "ig_lieferung", "drittland"].includes(original.taxTreatment));
+
 /** ZM: Die gesamte Lieferung zählt zur USt-IdNr. des Erwerbers bei Ausführung (§ 18a Abs. 7 Satz 1 Nr. 1 UStG),
  * auch wenn sich die USt-IdNr. seit der Anforderung geändert hat. https://www.gesetze-im-internet.de/ustg_1980/__18a.html */
 function sonderumsatzAenderungen(total: TaxShare[], events: AdvanceVatEvent[], performance: Awaited<ReturnType<typeof performanceEvents>>) {
@@ -254,10 +259,7 @@ export async function loadAdvanceVatPlan(
     original.issueDate < `${transitionYear}-01-01`;
   const performance = await planPerformance(original, invoices, corrections, q, taxes, transition);
   events.push(...correctionEvents(original, corrections, totals));
-  // Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
-  const special =
-    original.igAdvanceOnDelivery ||
-    (original.advanceAccounting === "deferred" && ["reverse_charge", "ig_lieferung", "drittland"].includes(original.taxTreatment));
+  const special = sonderumsatzNachLeistung(original);
   const changes = advanceUsesPayments(original.taxTreatment)
     ? advanceVatSchedule(total, [...events, ...performance.vat])
     : special
