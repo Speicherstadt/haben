@@ -405,7 +405,7 @@ Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein
 
 Mehr als offen ist erlaubt: Die Antwort kommt mit `201` und nennt die Position unter `warnings` mit der Restmenge. Eine unbekannte Auftragsbestätigung, eine unbekannte oder doppelte Position und ein `detail`, mit dem der Text der Position länger als 2000 Zeichen würde, ergeben `422`; `issues` nennt das Feld. `PATCH` ändert nur die genannten Felder eines Entwurfs, `lines` ersetzt alle Positionen; `DELETE` löscht ihn. Ein festgeschriebener Lieferschein bleibt, wie er ist: `PATCH` und `DELETE` geben `409`. `GET /lieferscheine` filtert nach `orderConfirmationId`, `status` (`draft`, `final`) und externer Referenz. Jeder Lieferschein nennt unter `url` seine Seite in Haben.
 
-Einen [Lieferschein ohne Auftragsbestätigung](angebote.md#lieferscheine) liest `GET` mit `orderConfirmationId` und `orderConfirmationNumber` als `null` und dem Namen des Empfängers unter `customer`; `detail` einer Position ist ihre ganze Beschreibung. Anlegen und ändern lässt er sich nur in Haben: `PATCH` gibt `422`, `DELETE` löscht den Entwurf wie jeden anderen.
+Einen [Lieferschein ohne Auftragsbestätigung](angebote.md#lieferscheine) liest `GET` mit `orderConfirmationId` und `orderConfirmationNumber` als `null` und dem Namen des Empfängers unter `customer`; kommt er aus einer Rechnung, stehen deren ID und Nummer unter `invoiceId` und `invoiceNumber`, sonst `null`. `detail` einer Position ist ihre ganze Beschreibung. Anlegen und ändern lässt er sich nur in Haben: `PATCH` gibt `422`, `DELETE` löscht den Entwurf wie jeden anderen.
 
 ## Artikelkatalog
 

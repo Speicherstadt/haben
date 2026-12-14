@@ -3,19 +3,26 @@ import { createPdfViewer, type PdfViewer, type PdfViewerSource, type ToolbarItem
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ANSICHT_TEXTE, ansichtFehler, ansichtFehlerText, geduldig, seitenInfo } from "../lib/belegansicht.ts";
-import { BILDBREITEN, SEITEN_HOECHSTENS, SUCHE_HOECHSTENS } from "../lib/belegseiten.ts";
+import { type ArchivSeitenquelle, BILDBREITEN, SEITEN_HOECHSTENS, SUCHE_HOECHSTENS, seitenbildUrl } from "../lib/belegseiten.ts";
 import { SEITENANSICHT_GRUPPE } from "../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { getBelegSeiten, getBelegSeitentext, sucheImBeleg } from "../server/functions/belegseiten.ts";
 import { FundBoxen, FundListe, FundSchalter, type FundZeigen, useSpaltenAnsicht } from "./Fundstellen.tsx";
 import { Icon } from "./Icon.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /** Klick auf ein Wort der Textebene: das Wort mit seiner Lage auf der Seite in Punkt, und die Seite (ab 1) */
 export type WortKlick = (wort: Word, seite: number) => void;
 
-/** Was die Ansicht zeigt: die Seiten eines PDF-Belegs (Bilder, Text und Suche vom Server) oder ein Bild als eine Seite */
-export type Belegquelle = { art: "pdf"; belegId: string } | { art: "bild"; src: string /** Alternativtext des Bildes */; alt: string };
+/**
+ * Was die Ansicht zeigt: die Seiten eines PDF-Belegs (Bilder, Text und Suche vom Server) oder ein Bild als eine Seite. Mit
+ * `archiv` ist es eine Datei aus dem Archiv (Altbeleg oder Auftrag) statt aus der Belegablage; Seiten, Text und Suche gibt
+ * der Server dann nur der Rolle Inhaber
+ */
+export type Belegquelle =
+  | { art: "pdf"; belegId: string; archiv?: ArchivSeitenquelle }
+  | { art: "bild"; src: string /** Alternativtext des Bildes */; alt: string };
 
 type Groesse = { width: number; height: number };
 
@@ -51,20 +58,20 @@ function quelleFuer(quelle: Belegquelle, gemessen: (info: { pages: number; sizes
       imageWidths: BILDBREITEN.slice(-1),
     };
   }
-  const { belegId } = quelle;
+  const { belegId, archiv } = quelle;
   const groessen: Groesse[] = [];
   return {
     info: async () => {
-      const info = seitenInfo(await getBelegSeiten({ data: belegId }).catch(() => ({ ok: false as const, grund: "stoerung" as const })));
+      const info = seitenInfo(await getBelegSeiten({ data: { id: belegId, archiv } }).catch(() => ({ ok: false as const, grund: "stoerung" as const })));
       groessen.splice(0, groessen.length, ...info.sizes);
       gemessen(info);
       return info;
     },
-    imageUrl: (seite, breite) => `/api/belegseite/${belegId}/${seite}?breite=${breite}`,
+    imageUrl: (seite, breite) => seitenbildUrl(belegId, seite, breite, archiv),
     imageWidths: BILDBREITEN,
     // Eine Seite, die sich nicht lesen lässt, hat keine Wörter; ihr Bild zeigt der Viewer trotzdem
     text: async (seite): Promise<PageText> => {
-      const text = await geduldig(() => getBelegSeitentext({ data: { id: belegId, seite } }), ende);
+      const text = await geduldig(() => getBelegSeitentext({ data: { id: belegId, archiv, seite } }), ende);
       return text ?? { ...(groessen[seite - 1] ?? { width: 595, height: 842 }), lines: [], truncated: false };
     },
     // Bei Auslastung fragt sie geduldig erneut; ein unlesbares PDF hat keine Treffer
@@ -73,7 +80,7 @@ function quelleFuer(quelle: Belegquelle, gemessen: (info: { pages: number; sizes
           search: async (text: string) =>
             text.trim() === ""
               ? KEINE_TREFFER
-              : ((await geduldig(() => sucheImBeleg({ data: { id: belegId, text: text.slice(0, SUCHE_HOECHSTENS) } }), ende)) ?? KEINE_TREFFER),
+              : ((await geduldig(() => sucheImBeleg({ data: { id: belegId, archiv, text: text.slice(0, SUCHE_HOECHSTENS) } }), ende)) ?? KEINE_TREFFER),
         }
       : {}),
   };
@@ -130,8 +137,8 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
   const [ebenen, setEbenen] = useState<ReadonlyMap<number, HTMLElement>>(new Map());
   const rueckruf = useRef(onWort);
   rueckruf.current = onWort;
-  const schluessel = quelle.art === "pdf" ? `pdf:${quelle.belegId}` : `bild:${quelle.src}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `schluessel` steht für die Quelle; neu gebaut wird nur für einen anderen Beleg
+  const schluessel = quelle.art === "pdf" ? `pdf:${quelle.archiv ?? "beleg"}:${quelle.belegId}` : `bild:${quelle.src}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `schluessel` steht für die Quelle; neu gebaut wird nur für einen anderen Beleg oder eine andere Archivquelle
   useEffect(() => {
     const element = flaeche.current;
     if (!element) return;
@@ -219,14 +226,14 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
 /** „Öffnen“ im eigenen Tab, am Ende der Leiste. Eng (Ansicht bis 360 px) nur das Symbol mit dem Namen */
 export function Oeffnen({ oeffnen, eng }: { oeffnen: string; eng: boolean }) {
   return eng ? (
-    <a className="btn btn-sm btn-ghost btn-icon" href={oeffnen} target="_blank" rel="noreferrer" aria-label="Öffnen" title="Öffnen">
+    <NewTabLink className="btn btn-sm btn-ghost btn-icon" href={oeffnen} aria-label="Öffnen" title="Öffnen">
       <Icon name="external" size={16} />
-    </a>
+    </NewTabLink>
   ) : (
-    <a className="btn btn-sm btn-ghost" href={oeffnen} target="_blank" rel="noreferrer">
+    <NewTabLink className="btn btn-sm btn-ghost" href={oeffnen}>
       <Icon name="external" size={16} />
       Öffnen
-    </a>
+    </NewTabLink>
   );
 }
 
@@ -261,10 +268,7 @@ export function Belegansicht({
       <div ref={flaeche} className="beleg-ansicht-flaeche" />
       {mehr && (
         <p className="beleg-ansicht-mehr small muted">
-          Die Vorschau zeigt die ersten {SEITEN_HOECHSTENS} von {mehr} Seiten.{" "}
-          <a href={oeffnen} target="_blank" rel="noreferrer">
-            Ganze Datei öffnen
-          </a>
+          Die Vorschau zeigt die ersten {SEITEN_HOECHSTENS} von {mehr} Seiten. <NewTabLink href={oeffnen}>Ganze Datei öffnen</NewTabLink>
         </p>
       )}
       {/* Habens Teile der Leiste: das Auge der Fundstellen und „Öffnen“ im eigenen Tab */}

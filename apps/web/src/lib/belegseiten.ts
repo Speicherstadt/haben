@@ -36,6 +36,15 @@ export const SEITEN_MELDUNG: Record<SeitenGrund, string> = {
   ausgelastet: "Die Vorschau ist gerade ausgelastet.",
 };
 
+export const ARCHIV_SEITENQUELLEN = ["altbeleg", "auftrag"] as const;
+export type ArchivSeitenquelle = (typeof ARCHIV_SEITENQUELLEN)[number];
+
+/** Ohne Archivquelle verwendet die URL wie bisher die Belegablage. */
+export function seitenbildUrl(id: string, seite: number, breite: number, archiv?: ArchivSeitenquelle): string {
+  const basis = `/api/belegseite/${id}/${seite}?breite=${breite}`;
+  return archiv ? `${basis}&archiv=${archiv}` : basis;
+}
+
 /** Lädt Text oder Fundstellen nach, wenn die Vorschau wieder Platz hat. Beim Verlassen endet auch ein wartender Versuch. */
 export function ladeVorschaudaten<T extends object>(laden: () => Promise<T | null | "ausgelastet">, fertig: (wert: T | null) => void): () => void {
   let gilt = true;

@@ -209,6 +209,12 @@ function DeleteAsset({ asset, busy, run }: { asset: { id: string; name: string }
   );
 }
 
+/**
+ * Sonder-AfA nach § 7g EStG für das Anschaffungsjahr und die vier Folgejahre, gebuchte Jahre gesperrt. Ein eigenes
+ * Formular mit eigenem Knopf, weil es auch neben einem gesperrten Anlagenformular speichert; auf der Seite aber der
+ * erste Abschnitt der Karte „Angaben“, bündig mit denen des Anlagenformulars darunter. Die Linie zu „Anlage“ zieht
+ * styles.css (`.plain-sections + form`).
+ */
 function SpecialDepreciationForm({
   asset,
   lastBooked,
@@ -245,50 +251,52 @@ function SpecialDepreciationForm({
     <form
       ref={form}
       noValidate
-      className="form-section"
+      className="plain-sections"
       onSubmit={(event) => {
         event.preventDefault();
         if (!check()) return;
         void onSave(amounts.flatMap(({ year, amount }) => (amount && amount > 0 ? [{ year, amount }] : [])));
       }}
     >
-      <h3>Sonder-AfA nach § 7g EStG</h3>
-      {nurSteuerlich && <p>Die Sonder-AfA wirkt sich nur steuerlich aus. Der Abschreibungsplan oben zeigt die handelsrechtlichen Werte.</p>}
-      {years.map(({ year, locked }) => (
-        <Field key={year} label={`${year} (€)`} error={error(String(year))}>
-          {(control) => (
-            <input
-              {...control}
-              inputMode="decimal"
-              value={values[year]}
-              disabled={locked}
-              onChange={(event) => setValues({ ...values, [year]: event.target.value })}
-            />
-          )}
-        </Field>
-      ))}
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(event) => setConfirmed(event.target.checked)}
-          aria-required={needsConfirmation}
-          aria-invalid={Boolean(error("confirmed"))}
-          aria-describedby={error("confirmed") ? "sonder-afa-bestaetigung-fehler" : undefined}
-        />{" "}
-        Der maßgebliche Vorjahresgewinn beträgt höchstens 200.000 €. Die Anlage wird im Anschaffungsjahr und im Folgejahr vermietet oder zu mindestens 90 % in
-        einer inländischen Betriebsstätte betrieblich genutzt.
-      </label>
-      {error("confirmed") && (
-        <p id="sonder-afa-bestaetigung-fehler" className="field-error">
-          {error("confirmed")}
-        </p>
-      )}
-      <div className="actions">
-        <button type="submit" className="btn" disabled={busy}>
-          Sonder-AfA speichern
-        </button>
-      </div>
+      <section className="form-section" aria-labelledby="asset-special-depreciation">
+        <h3 id="asset-special-depreciation">Sonder-AfA nach § 7g EStG</h3>
+        {nurSteuerlich && <p>Die Sonder-AfA wirkt sich nur steuerlich aus. Der Abschreibungsplan oben zeigt die handelsrechtlichen Werte.</p>}
+        {years.map(({ year, locked }) => (
+          <Field key={year} label={`${year} (€)`} error={error(String(year))}>
+            {(control) => (
+              <input
+                {...control}
+                inputMode="decimal"
+                value={values[year]}
+                disabled={locked}
+                onChange={(event) => setValues({ ...values, [year]: event.target.value })}
+              />
+            )}
+          </Field>
+        ))}
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+            aria-required={needsConfirmation}
+            aria-invalid={Boolean(error("confirmed"))}
+            aria-describedby={error("confirmed") ? "sonder-afa-bestaetigung-fehler" : undefined}
+          />{" "}
+          Der maßgebliche Vorjahresgewinn beträgt höchstens 200.000 €. Die Anlage wird im Anschaffungsjahr und im Folgejahr vermietet oder zu mindestens 90 % in
+          einer inländischen Betriebsstätte betrieblich genutzt.
+        </label>
+        {error("confirmed") && (
+          <p id="sonder-afa-bestaetigung-fehler" className="field-error">
+            {error("confirmed")}
+          </p>
+        )}
+        <div className="actions">
+          <button type="submit" className="btn" disabled={busy}>
+            Sonder-AfA speichern
+          </button>
+        </div>
+      </section>
     </form>
   );
 }

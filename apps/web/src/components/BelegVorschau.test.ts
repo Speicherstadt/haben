@@ -24,7 +24,9 @@ describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187
     const pdf = html("application/pdf");
     expect(pdf).toContain('<div class="beleg-ansicht">');
     expect(pdf).not.toContain("<iframe");
-    expect(pdf).toMatch(/<a class="btn btn-sm btn-ghost" href="\/api\/beleg\/b1" target="_blank" rel="noreferrer">.*Öffnen<\/a>/);
+    expect(pdf).toMatch(
+      /<a class="btn btn-sm btn-ghost" href="\/api\/beleg\/b1" target="_blank" rel="noopener noreferrer">.*Öffnen<span class="visually-hidden"> \(öffnet in neuem Tab\)<\/span><\/a>/,
+    );
     // Den Viewer baut erst der Browser; bis dahin lädt nichts die Datei
     expect(pdf).toContain('<div class="beleg-ansicht-flaeche"></div>');
     expect(pdf).not.toContain("<img");
@@ -39,7 +41,7 @@ describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187
   it("Eng nur das Symbol von „Öffnen“, mit seinem Namen", () => {
     const eng = renderToStaticMarkup(createElement(Oeffnen, { oeffnen: "/api/beleg/b1", eng: true }));
     expect(eng).toMatch(
-      /<a class="btn btn-sm btn-ghost btn-icon" href="\/api\/beleg\/b1" target="_blank" rel="noreferrer" aria-label="Öffnen" title="Öffnen">/,
+      /<a class="btn btn-sm btn-ghost btn-icon" href="\/api\/beleg\/b1" title="Öffnen" aria-label="Öffnen \(öffnet in neuem Tab\)" target="_blank" rel="noopener noreferrer">/,
     );
     expect(eng).not.toContain("Öffnen</a>");
   });
@@ -47,6 +49,8 @@ describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187
   it("XML und HEIC: keine Vorschau, aber die Datei zum Öffnen", () => {
     expect(html("application/xml", "rechnung.xml")).toContain("Für XML-Rechnungen gibt es keine Vorschau.");
     expect(html("image/heic", "foto.heic")).toContain("Für dieses Format gibt es keine Vorschau.");
-    expect(html("image/heic", "foto.heic")).toContain('href="/api/beleg/b1"');
+    expect(html("image/heic", "foto.heic")).toMatch(
+      /<a href="\/api\/beleg\/b1" target="_blank" rel="noopener noreferrer">Datei öffnen<span class="visually-hidden"> \(öffnet in neuem Tab\)<\/span><\/a>/,
+    );
   });
 });

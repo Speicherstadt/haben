@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bildbreite, ladeVorschaudaten } from "./belegseiten.ts";
+import { bildbreite, ladeVorschaudaten, seitenbildUrl } from "./belegseiten.ts";
 
 describe("Seitenbilder der Belegvorschau (#2155)", () => {
   it("nimmt die nächste angebotene Breite, höchstens die größte: Andere Breiten rechnet der Server nicht", () => {
     expect([1, 600, 601, 1000, 1700, 2400, 99_999].map(bildbreite)).toEqual([600, 600, 1000, 1000, 2400, 2400, 2400]);
+  });
+
+  it("hängt die Archivquelle an die Adresse eines Seitenbilds, ohne sie bleibt es die Belegablage (#2597)", () => {
+    expect(seitenbildUrl("b1", 3, 1000)).toBe("/api/belegseite/b1/3?breite=1000");
+    expect(seitenbildUrl("a1", 2, 600, "altbeleg")).toBe("/api/belegseite/a1/2?breite=600&archiv=altbeleg");
+    expect(seitenbildUrl("a1", 1, 2400, "auftrag")).toBe("/api/belegseite/a1/1?breite=2400&archiv=auftrag");
   });
 });
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Belegansicht, type WortKlick } from "./Belegansicht.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /**
  * Vorschau eines Belegs: PDF und Bild in der Belegansicht (#2155), sonst (XML, HEIC) der Weg zur Datei. Auf der Belegseite
@@ -19,9 +20,7 @@ export function BelegVorschau({ beleg, onWort, wahl }: { beleg: { id: string; mi
     <section className="card">
       <p className="muted" style={{ margin: 0 }}>
         Für {beleg.mimeType === "application/xml" ? "XML-Rechnungen" : "dieses Format"} gibt es keine Vorschau.{" "}
-        <a href={datei} target="_blank" rel="noreferrer">
-          Datei öffnen
-        </a>
+        <NewTabLink href={datei}>Datei öffnen</NewTabLink>
       </p>
     </section>
   );

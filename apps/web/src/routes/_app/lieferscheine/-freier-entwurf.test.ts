@@ -1,0 +1,47 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { FreierEntwurf } from "./-freier-entwurf.tsx";
+
+// Der Entwurf ist geladen. Ohne Eingabe laufen weder Dialoge noch Server-Funktionen.
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => ({}), useRouter: () => ({}), Link: () => null }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => () => {} }));
+vi.mock("../../../server/functions/delivery-notes.ts", () => ({
+  saveFreeDeliveryNote: vi.fn(),
+  removeDeliveryNote: vi.fn(),
+  finalizeDeliveryNoteDraft: vi.fn(),
+}));
+vi.mock("../../../components/EditContactDialog.tsx", () => ({ EditContactDialog: () => null }));
+vi.mock("../../../components/NewContactDialog.tsx", () => ({ NewContactDialog: () => null }));
+
+it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (Review #3100)", () => {
+  const frei = { contacts: [], units: ["Stk."], articles: [], recipientNeedsContact: false };
+  const lager = { name: "Lager West", strasse: "Hafenstr. 1", plz: "6900", ort: "Bregenz", land: "AT", vorgabe: true };
+  const data = {
+    status: "draft" as const,
+    id: "00000000-0000-4000-8000-000000000001",
+    number: null,
+    issueDate: "2026-10-06",
+    deliveryDate: "2026-10-07",
+    note: "",
+    contactId: "00000000-0000-4000-8000-000000000002",
+    customer: "Bodenseewerft Bregenz GmbH",
+    customerLand: "AT",
+    lieferanschriften: [lager],
+    deliveryAddress: lager,
+    externalId: null,
+    externalSource: null,
+    replaces: null,
+    confirmation: null,
+    invoice: null,
+    recipient: null,
+    lines: [],
+    overDeliveries: [],
+    freeChoices: frei,
+  };
+  const html = renderToStaticMarkup(createElement(FreierEntwurf, { data, frei }));
+  expect(html).toContain("Lager West");
+  expect(html).not.toContain("der Kunde sitzt in");
+  expect(html).toContain('value="Bodenseewerft Bregenz GmbH"');
+  expect(html).not.toContain("Bodenseewerft Bregenz GmbH bearbeiten");
+});
