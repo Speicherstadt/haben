@@ -139,8 +139,11 @@ async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<vo
     }
     const aufgeben = ergebnis.aufgeben || naechster === undefined;
     // 410 Gone: Der Empfänger will nichts mehr; Haben pausiert den Webhook (Spezifikation, „Delivery success and failure“).
-    // Erst der Webhook, dann die Zustellung: dieselbe Reihenfolge wie deleteWebhook, sonst verklemmen sich beide
-    if (ergebnis.aufgeben) await tx.update(schema.webhooks).set({ enabled: false, updatedAt: jetzt }).where(eq(schema.webhooks.id, zeile.webhookId));
+    // Hash-Kette, Webhook, dann Zustellung: dieselbe Reihenfolge wie deleteWebhook, sonst verklemmen sich beide
+    if (ergebnis.aufgeben) {
+      await tx.execute(sql`select haben_lock_audit_chain()`);
+      await tx.update(schema.webhooks).set({ enabled: false, updatedAt: jetzt }).where(eq(schema.webhooks.id, zeile.webhookId));
+    }
     await tx
       .update(d)
       .set({

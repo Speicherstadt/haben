@@ -140,12 +140,14 @@ export async function deleteWebhook(actor: string, id: string, tokenId?: string)
  */
 export async function setWebhookEnabled(actor: string, id: string, enabled: boolean): Promise<void> {
   const neu = enabled ? { enabled, habenUrl: habenUrl() } : { enabled };
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    // Erst die Hash-Kette, dann die Zeile: dieselbe Reihenfolge wie deleteWebhook, sonst verklemmen sich beide
+    await tx.execute(sql`select haben_lock_audit_chain()`);
+    await tx
       .update(schema.webhooks)
       .set({ ...neu, updatedAt: new Date() })
-      .where(eq(schema.webhooks.id, id)),
-  );
+      .where(eq(schema.webhooks.id, id));
+  });
   if (enabled) anstossen();
 }
 

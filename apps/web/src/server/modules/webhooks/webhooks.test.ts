@@ -170,6 +170,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     // Der Trigger dehnt die Zeit zwischen den Änderungen von ergebnisSpeichern, damit das Löschen dazwischen fällt
     await sql`create function test_warten() returns trigger language plpgsql as $$ begin perform pg_sleep(1); return new; end $$`;
     await sql`create trigger test_warten after update on webhook_deliveries for each row when (new.status = 'aufgegeben') execute function test_warten()`;
+    await sql`create trigger test_warten before update on webhooks for each row execute function test_warten()`;
     try {
       const zustellen = webhooks.zustellen();
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -177,6 +178,23 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
       expect(ergebnisse.map((e) => e.status)).toEqual(["fulfilled", "fulfilled"]);
     } finally {
       await sql`drop trigger test_warten on webhook_deliveries`;
+      await sql`drop trigger test_warten on webhooks`;
+      await sql`drop function test_warten`;
+    }
+  });
+
+  it("pausieren und löschen im selben Moment verklemmen sich nicht", async () => {
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    // Der Trigger hält die Webhook-Zeile, bevor der Audit-Trigger die Hash-Kette nimmt; das Löschen fällt dazwischen
+    await sql`create function test_warten() returns trigger language plpgsql as $$ begin perform pg_sleep(1); return new; end $$`;
+    await sql`create trigger test_warten before update on webhooks for each row execute function test_warten()`;
+    try {
+      const pausieren = webhooks.setWebhookEnabled(actor, webhook.id, false);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const ergebnisse = await Promise.allSettled([pausieren, webhooks.deleteWebhook(actor, webhook.id)]);
+      expect(ergebnisse.map((e) => e.status)).toEqual(["fulfilled", "fulfilled"]);
+    } finally {
+      await sql`drop trigger test_warten on webhooks`;
       await sql`drop function test_warten`;
     }
   });
