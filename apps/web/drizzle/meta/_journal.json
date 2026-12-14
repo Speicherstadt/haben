@@ -3386,15 +3386,22 @@
     {
       "idx": 483,
       "version": "7",
-      "when": 1797235656013,
-      "tag": "0483_kleinunternehmer_changes",
+      "when": 1797235868503,
+      "tag": "0483_rechnung_zur_auftragsbestaetigung",
       "breakpoints": true
     },
     {
       "idx": 484,
       "version": "7",
-      "when": 1797235664013,
-      "tag": "0484_kleinunternehmer_changes_trigger",
+      "when": 1797242526772,
+      "tag": "0484_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797242530234,
+      "tag": "0485_kleinunternehmer_changes_trigger",
       "breakpoints": true
     }
   ]

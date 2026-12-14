@@ -1,5 +1,5 @@
 {
-  "id": "958084a2-4ed0-46fa-8607-e8a85389902d",
+  "id": "3905d8e0-36cb-4966-a12e-af55f7eeb6a3",
   "prevId": "92554769-8625-401f-9af9-6aeafaa91c1b",
   "version": "7",
   "dialect": "postgresql",
@@ -12338,6 +12338,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "confirmation_position": {
+          "name": "confirmation_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13053,6 +13059,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "order_confirmation_id": {
+          "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payment_plan_row": {
           "name": "payment_plan_row",
           "type": "smallint",
@@ -13428,6 +13440,21 @@
           "method": "btree",
           "with": {}
         },
+        "invoices_order_confirmation": {
+          "name": "invoices_order_confirmation",
+          "columns": [
+            {
+              "expression": "order_confirmation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "invoices_quote": {
           "name": "invoices_quote",
           "columns": [
@@ -13509,6 +13536,19 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoices_order_confirmation_id_order_confirmations_id_fk": {
+          "name": "invoices_order_confirmation_id_order_confirmations_id_fk",
+          "tableFrom": "invoices",
+          "tableTo": "order_confirmations",
+          "columnsFrom": [
+            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"
@@ -14207,77 +14247,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kleinunternehmer_changes": {
-      "name": "kleinunternehmer_changes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kleinunternehmer": {
-          "name": "kleinunternehmer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "explicit_date": {
-          "name": "explicit_date",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'setting'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "kleinunternehmer_changes_id_audit_log_seq_fk": {
-          "name": "kleinunternehmer_changes_id_audit_log_seq_fk",
-          "tableFrom": "kleinunternehmer_changes",
-          "tableTo": "audit_log",
-          "columnsFrom": [
-            "id"
-          ],
-          "columnsTo": [
-            "seq"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "kleinunternehmer_changes_date": {
-          "name": "kleinunternehmer_changes_date",
-          "value": "isfinite(\"kleinunternehmer_changes\".\"effective_date\") and \"kleinunternehmer_changes\".\"effective_date\" >= '0001-01-01'"
-        },
-        "kleinunternehmer_changes_source": {
-          "name": "kleinunternehmer_changes_source",
-          "value": "\"kleinunternehmer_changes\".\"source\" = 'setting' or (\"kleinunternehmer_changes\".\"source\" in ('used_default', 'reset') and not \"kleinunternehmer_changes\".\"kleinunternehmer\" and not \"kleinunternehmer_changes\".\"explicit_date\")"
-        },
-        "kleinunternehmer_changes_explicit": {
-          "name": "kleinunternehmer_changes_explicit",
-          "value": "not \"kleinunternehmer_changes\".\"kleinunternehmer\" or not \"kleinunternehmer_changes\".\"explicit_date\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.legacy_bank_transactions": {
