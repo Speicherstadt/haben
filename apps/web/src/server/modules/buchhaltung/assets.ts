@@ -18,7 +18,8 @@ import {
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { kleinunternehmerHistory, lastDayOfMonth, loadCompany, type Company } from "../stammdaten/index.ts";
+import { loadCompany, type Company } from "../stammdaten/index.ts";
+import { kleinunternehmerInYear, kleinunternehmerLastUseMonth, type KleinunternehmerInMonth } from "./asset-kleinunternehmer.ts";
 import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
@@ -48,14 +49,6 @@ export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabse
   } catch {
     return [];
   }
-}
-
-/** Kleinunternehmer je Monat (Stand am Monatsende, wie die Voranmeldung) */
-type KleinunternehmerInMonth = (month: number) => boolean;
-
-export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Promise<KleinunternehmerInMonth> {
-  const history = await kleinunternehmerHistory(q);
-  return (month) => history(lastDayOfMonth(year, month));
 }
 
 /**
@@ -181,6 +174,7 @@ export async function getAsset(id: string) {
     schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
+    kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
 }
 

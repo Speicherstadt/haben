@@ -5,15 +5,6 @@ import type { AssetErrorKey, AssetState } from "./asset-form-lesen.ts";
 /** Batterie für den Abschlag (#3132), nur wo er gilt (`batteryOffered`) */
 export type BatteryView = { offered: boolean; deduction: Cents | null; firstRegistration: string };
 
-/**
- * Batteriefelder nur, wo der Abschlag gilt; bei gesperrter (gebuchter) Privatnutzung nur mit gespeicherter Kapazität:
- * Leer und gesperrt verspräche das Feld einen Abschlag, der sich nicht mehr eintragen lässt (DESIGN.md, Sprache und
- * Umfang, Regel 2). Die Vorschau sagt dann „ohne Batterieabschlag“.
- */
-export function batteryShown(battery: BatteryView, locked: boolean, capacity: string): boolean {
-  return battery.offered && (!locked || capacity.trim() !== "");
-}
-
 type BatteryProps = {
   v: AssetState;
   set: (patch: Partial<AssetState>) => void;

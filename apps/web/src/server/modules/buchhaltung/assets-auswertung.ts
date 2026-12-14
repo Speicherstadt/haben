@@ -2,7 +2,8 @@ import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation, type E
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
-import { bookedPrivateUse, canBookYear, kleinunternehmerInYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
+import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
+import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 

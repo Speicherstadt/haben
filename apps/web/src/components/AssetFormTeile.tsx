@@ -12,7 +12,7 @@ import {
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
-import { AssetBattery, type BatteryView, batteryShown } from "./AssetBattery.tsx";
+import { AssetBattery, type BatteryView } from "./AssetBattery.tsx";
 import { AssetMethodOptions, euro, hasMethodHint } from "./AssetMethodOptions.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
@@ -191,25 +191,23 @@ export function rateHint(drive: CarDrive, suggestion: PrivateUseRate): string | 
   return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein." : undefined;
 }
 
-/** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */
+/** Privatnutzung eines Fahrzeugs nach der Listenpreismethode, bis zur ersten AfA-Buchung; danach `AssetPrivateUseBooked` */
 export function AssetPrivateUse({
   v,
   set,
-  locked,
   suggestion,
   effectiveRate,
   monthly,
   battery,
   error,
 }: TeilProps & {
-  locked: boolean;
   suggestion: PrivateUseRate;
   effectiveRate: PrivateUseRate;
   monthly: ReturnType<typeof privateUseMonth> | null;
   battery: BatteryView;
 }) {
   return (
-    <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
       <div className="checkbox-hinted">
         <label className="checkbox">
           <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} aria-describedby="private-use-hint" />
@@ -245,7 +243,7 @@ export function AssetPrivateUse({
             <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
             Umsatzsteuer auf die Privatnutzung
           </label>
-          {batteryShown(battery, locked, v.batteryCapacity) && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
+          {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
           {monthly && (
             <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
               {/* Nur der gerechnete Satz wird beim Tippen angesagt, nicht die festen Sätze danach */}
