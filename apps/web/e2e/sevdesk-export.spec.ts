@@ -13,7 +13,7 @@ import { gehe } from "./warten.ts";
 function exportZip(): Buffer {
   const zeitraum = "20240101_20241231";
   const ausgang = fixture("buchhaltung-1.0/document-rechnungsausgang.xml");
-  const belege = Object.fromEntries(fileNamesOf(ausgang).map((name) => [name, textPdf(["sevDesk Testbeleg"])]));
+  const belege = Object.fromEntries(fileNamesOf(ausgang).map((name) => [name, textPdf([`sevDesk Testbeleg\n${name}`])]));
   return Buffer.from(
     zip({
       [`EXTF_Buchungsstapel_${zeitraum}.csv`]: unmaskedStack10(),
@@ -134,6 +134,9 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   const seitenbild = seitenansicht.getByRole("img", { name: "Seite 1" });
   await expect.poll(() => seitenbild.evaluate((bild: HTMLImageElement) => bild.naturalWidth)).toBeGreaterThan(0);
   await expect(seitenansicht.getByText("Testbeleg", { exact: true })).toBeVisible();
+  const dateiname = "2024-01-15_Rechnung_XX-1111-11-1111_00000000000000000000000000000000.pdf";
+  await expect(seitenansicht.getByText(dateiname, { exact: true })).toBeVisible();
+  await expect(page.locator(".page-head").getByRole("link", { name: `${dateiname} herunterladen`, exact: true })).toBeVisible();
   const apiBeleg = await vorhandenenApiBelegAnlegen();
   await gehe(page, `/archiv/beleg/${apiBeleg}`);
   await expect(page.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
