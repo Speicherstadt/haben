@@ -978,9 +978,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .dauerbeleg-flaeche-rahmen > .flaeche-entfernen { position: absolute; top: 4px; right: 4px; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
-/* Leerer Platz für einen Hinweis, der angesagt wird (announceHint, VatTerritoryHint): außerhalb des Flusses, damit er keinen
-   Abstand (gap) erzeugt; im Barrierefreiheitsbaum bleibt er, sonst sagte der Screenreader den ersten Text nicht an (#3156) */
-.field-hint[aria-live]:empty { position: absolute; }
+/* Leere Live-Regionen bleiben für die erste Ansage im Barrierefreiheitsbaum. Außerhalb des Flusses erzeugen sie keinen Abstand. */
+.field > span[aria-live]:empty, .field-hint[aria-live]:empty, .field-errors[aria-live]:empty { position: absolute; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
 .field input.uppercase { text-transform: uppercase; }
 .form-footer { padding: 16px 24px; border-top: 1px solid var(--line); align-items: center; }
@@ -2115,6 +2114,11 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
   .editor-kopf-grid:not([data-breite]) > .ek-halb, .editor-kopf-grid:not([data-breite]) > .placeholder-events > .ek-halb { grid-column: span 3; }
+}
+/* Bei einer Spalte gehört der Hinweis zur Kundenanschrift direkt unter den Kunden, vor Ansprechpartner und Datum. */
+.editor-kopf-grid[data-breite="schmal"] > #invoice-territory-hint { grid-row: 2; }
+@media (width < 570px) {
+  .editor-kopf-grid:not([data-breite]) > #invoice-territory-hint { grid-row: 2; }
 }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

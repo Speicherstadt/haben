@@ -12,6 +12,22 @@ async function steuerOeffnen(page: Page, route: string) {
   await editorAbschnittOeffnen(page, route.startsWith("/rechnungen/wiederkehrend") ? "Steuer" : "Steuer und Währung");
 }
 
+/** Im schmalen Raster steht das Sondergebiet vor dem ersten Datum (#3173). */
+async function hinweisUnterKunde(page: Page) {
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  const raster = page.locator(".editor-kopf-grid");
+  await expect(raster).toHaveAttribute("data-breite", "schmal");
+  const kunde = raster.locator(".ek-kunde");
+  await expect(kunde.getByRole("combobox", { name: "Kunde", exact: true })).toHaveAccessibleDescription(/Kanarische Inseln/);
+  const oben = (await kunde.boundingBox())!;
+  const hinweis = (await raster.locator("#invoice-territory-hint").boundingBox())!;
+  const datum = (await raster.locator(".ek-datum").first().boundingBox())!;
+  expect(hinweis.y).toBeGreaterThanOrEqual(oben.y + oben.height);
+  expect(hinweis.y + hinweis.height).toBeLessThanOrEqual(datum.y);
+  await page.setViewportSize(vorher);
+}
+
 /** Die PLZ erklärt das Sondergebiet; die ausdrücklich gewählte Behandlung bleibt in beiden Editoren erhalten. */
 export async function sondergebietePruefen(page: Page) {
   const name = `Inselhandel ${crypto.randomUUID().slice(0, 8)}`;
@@ -43,6 +59,7 @@ export async function sondergebietePruefen(page: Page) {
     const platz = page.locator("#invoice-territory-hint");
     await leerOhneAbstand(platz);
     await hinweisErscheint(platz, () => kundeWaehlen(page, `${name} · Santa Cruz de Tenerife`), /Kanarische Inseln: umsatzsteuerlich Drittland/, [treatment]);
+    await hinweisUnterKunde(page);
     // Der Hinweis betrifft die Anschrift: Er steht oben unter dem Kunden, nicht nur im aufgeklappten Abschnitt „Steuer“
     await expect(
       page.getByRole("region", { name: /^(Rechnungsdaten|Angebotsdaten)$/ }).getByText(/^Kanarische Inseln: umsatzsteuerlich Drittland/),
