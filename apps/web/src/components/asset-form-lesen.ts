@@ -173,11 +173,12 @@ function privateUseOf(v: AssetState) {
 }
 
 /** Ob ein Plug-in-Hybrid 0,5 % bekommt, weiß Haben nicht (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG, #3132) */
-const HYBRID_CONDITION = "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein.";
+const HYBRID_CONDITION = "0,5 % nur bei höchstens 50\u00a0g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.";
 
 /**
- * Hinweis am Satz je Monat (#3145): Weicht der Satz vom Vorschlag ab (`suggestedPrivateUseRate`), nennt er Vorschlag und
- * Grund und, wo die Batteriefelder dadurch wegfallen (`batteryOffered`), auch das. Beim Plug-in-Hybrid ab 2019 steht die
+ * Hinweis am Satz je Monat (#3145, § 6 Abs. 1 Nr. 4 Satz 2 EStG): Weicht der Satz vom Vorschlag ab
+ * (`suggestedPrivateUseRate`), nennt er Vorschlag und Grund; gäbe es mit 1 % den Batterieabschlag oder schließt das
+ * Anschaffungsdatum ihn bei 1 % aus (`batteryOffered`), sagt er auch das. Beim Plug-in-Hybrid ab 2019 steht die
  * Bedingung für 0,5 %, denn mit 1 % weicht er dort gewollt ab. Ohne Anschaffungsdatum gibt es keinen Vorschlag, beim
  * Elektroauto ab 2019 auch ohne Listenpreis nicht. Einen Satz, den das Gesetz nicht zulässt, lehnt Haben nicht ab.
  */
@@ -193,22 +194,23 @@ function rateHintText(drive: CarDrive, listPrice: Cents | null, acquisitionDate:
   if (rate === suggestion) return undefined;
   if (drive === "verbrenner") return "Für einen Verbrenner gilt 1 %.";
   if (suggestion === 100) {
-    // Vor 2019 kein Bruchteil (Nr. 2 bis 4), dafür mit 1 % der Batterieabschlag (Nr. 1)
+    // Vor 2019 kein Bruchteil (Nr. 2 bis 5), dafür mit 1 % der Batterieabschlag (Nr. 1)
     const [car, fractions] = drive === "elektro" ? ["ein Elektroauto", "0,5 % und 0,25 % gibt"] : ["einen Plug-in-Hybrid", "0,5 % gibt"];
     return `Für ${car}, angeschafft ${acquisitionDate.slice(0, 4)}, gilt 1 %: ${fractions} es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1 %.`;
   }
   if (listPrice === null) return undefined;
-  // Elektroauto ab 2019: 0,25 % bis zur Preisgrenze (Nr. 3), darüber 0,5 % (Nr. 2 und 4); die Grenzen sind volle Euro
+  // Elektroauto ab 2019: 0,25 % bis zur Preisgrenze (Nr. 3), darüber 0,5 % (Nr. 2, 4 und 5); die Grenzen sind volle Euro
   const limit = `${formatDecimal(electricPriceLimit(acquisitionDate)).replace(/,00$/, "")}\u00a0€`;
   const reason = suggestion === 25 ? `Für ein Elektroauto bis ${limit} Listenpreis gilt 0,25 %` : `Für ein Elektroauto über ${limit} Listenpreis gilt 0,5 %`;
   return rate === 100 ? `${reason}; 1 % und den Batterieabschlag gibt es nur für Anschaffungen vor 2019.` : `${reason}.`;
 }
 
 function hybridRateHint(acquisitionDate: string, rate: PrivateUseRate): string {
-  if (rate === 25) return `0,25 % gibt es nur für Elektroautos. ${HYBRID_CONDITION}`;
-  // Mit 1 % ab 2023 kein Batterieabschlag mehr, etwa nach einer berichtigten Anschaffung
-  if (rate === 100 && !batteryOffered("hybrid", rate, acquisitionDate))
-    return `${HYBRID_CONDITION} Den Batterieabschlag gibt es nur für Anschaffungen vor 2023.`;
+  // Angeschafft vor 2023 gibt es mit 1 % den Batterieabschlag (Nr. 1)
+  const batteryWithFull = batteryOffered("hybrid", 100, acquisitionDate);
+  if (rate === 25) return `0,25 % gibt es nur für Elektroautos. ${HYBRID_CONDITION}${batteryWithFull ? " Den Batterieabschlag gibt es nur mit 1 %." : ""}`;
+  // Mit 1 % ab 2023 kein Batterieabschlag mehr, etwa nach einem geänderten Anschaffungsdatum
+  if (rate === 100 && !batteryWithFull) return `${HYBRID_CONDITION} Den Batterieabschlag gibt es nur für Anschaffungen vor 2023.`;
   return HYBRID_CONDITION;
 }
 

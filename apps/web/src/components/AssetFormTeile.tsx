@@ -233,12 +233,13 @@ export function AssetPrivateUse({
               />
             )}
           </Field>
-          {/* Eigene Zeile: Unten bündig stünde es neben dem Hinweis am Satz statt neben der Auswahl (DESIGN.md, Felder) */}
+          {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
+          {/* Eigene Zeile vor der Monatsvorschau, die die Umsatzsteuer nennt; die Batteriefelder hängen am Satz und stehen
+              direkt darunter. Unten bündig stünde es neben dem Hinweis am Satz statt neben der Auswahl (DESIGN.md, Felder) */}
           <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
             <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
             Umsatzsteuer auf die Privatnutzung
           </label>
-          {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
           {monthly && <AssetPrivateUsePreview monthly={monthly} battery={battery} />}
         </div>
       )}
