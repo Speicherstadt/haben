@@ -55,7 +55,7 @@ const grundVon = (fehler: unknown): AnsichtGrund =>
 
 /**
  * Für `describeError`: der Grund in Worten; bei Störung oder Auslastung hilft ein neuer Versuch. Sonst bietet die Karte
- * „Datei herunterladen“ an (`download` mit `toolbar: false`): Die Datei gibt es, nur die Vorschau nicht
+ * „Datei herunterladen“ an (`download`; die Leiste der Belegansicht hat es nicht): Die Datei gibt es, nur die Vorschau nicht
  */
 export function ansichtFehlerText(fehler: unknown): { message: string; retry: boolean } {
   const grund = grundVon(fehler);

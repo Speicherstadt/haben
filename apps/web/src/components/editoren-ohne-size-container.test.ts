@@ -43,12 +43,10 @@ describe("Editoren statt CSS-Size-Container (#2611, #2991, #3008)", () => {
     expect(verboten).toEqual([]);
   });
 
-  it("heben den Size-Container des Viewers aus @speicherstadt/pdf in der Belegansicht auf", () => {
-    // viewer.css setzt ihn für die Leiste; die Prüfung oben sieht nur die CSS-Dateien der App
+  it("bekommen vom Viewer aus @speicherstadt/pdf in der Belegansicht keinen Size-Container", () => {
+    // viewer.css misst die Leiste selbst (`data-narrow`); setzt sie wieder einen, braucht die Belegansicht eine Ausnahme
     const viewer = klassenMitSizeContainer([fileURLToPath(import.meta.resolve("@speicherstadt/pdf/viewer.css"))]);
-    expect(viewer).toContain("pdf-viewer");
-    const app = readFileSync(resolve(SRC, "styles.css"), "utf8");
-    for (const klasse of viewer) expect(app).toContain(`.beleg-ansicht .${klasse} { container-type: normal; }`);
+    expect(viewer).toEqual(new Set());
   });
 });
 

@@ -66,8 +66,8 @@ async function vergroessern(page: Page): Promise<Locator> {
   await expect(blatt).toBeVisible();
   return blatt;
 }
-/** Gruppe der App am Ende der Leiste (`toolbarEnd`): Schalter der Fundstellen und „Öffnen“ */
-const kopf = (von: Page | Locator) => leiste(von).locator(".pdf-viewer-app");
+/** Habens Teile der Leiste (`createToolbar`): Schalter der Fundstellen und „Öffnen“ */
+const kopf = (von: Page | Locator) => leiste(von).locator(".beleg-ansicht-teil");
 /** Die Seite, auf der die Ansicht steht, und wie viele es gibt */
 async function stand(von: Page | Locator, seite: number, gesamt: number) {
   await expect(leiste(von).getByRole("textbox", { name: "Seite" })).toHaveValue(String(seite));
@@ -407,7 +407,7 @@ test("Beleg mit einer Seite neben dem Formular: Leiste und „Öffnen“ in eine
     // Kein eigener Kopf mehr: „Öffnen“ steht am Ende der Leiste, rechts neben Zoom und Drehen
     await expect(page.locator(".beleg-ansicht-kopf")).toHaveCount(0);
     // Ein Bild hat keine Wahl „Wort übernehmen in“: keine leere Zeile unter der Leiste
-    await expect(page.locator(".pdf-viewer-below-toolbar")).toBeHidden();
+    await expect(page.locator(".beleg-ansicht-wahl")).toHaveCount(0);
     await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
     expect(await zeilen(page)).toBe(1);
     expect(await ueberstand(page)).toBe(0);
@@ -433,17 +433,25 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
   // Am Handy die ganze Leiste, schmal angeordnet: mit Suche und Drucken
   await expect(leiste(blatt).getByRole("search")).toBeVisible();
   await expect(leiste(blatt).getByRole("button", { name: "Drucken" })).toBeVisible();
-  await expect(blatt.locator(".pdf-viewer")).toHaveClass(/pdf-viewer-narrow/);
-  // Zwei Zeilen: oben Seite, Suche, Drucken, Auge und „Öffnen“, darunter allein der Zoom, nicht Auge und „Öffnen“ für sich
+  await expect(leiste(blatt)).toHaveAttribute("data-narrow", "");
+  // Zwei Zeilen: oben Seite, Suche, Drucken, Auge und „Öffnen“, darunter Zoom und Drehen, nicht Auge und „Öffnen“ für sich
   // In einem Zug gemessen: Das Blatt fährt noch herein
   const reihen = () =>
     leiste(blatt).evaluate((el) => {
-      const oben = (gruppe: string) => Math.round(el.querySelector(gruppe)!.getBoundingClientRect().top - el.getBoundingClientRect().top);
-      return { app: oben(".pdf-viewer-app"), seite: oben(".pdf-viewer-paging"), zoom: oben(".pdf-viewer-zoom") };
+      const oben = (teil: string) => Math.round(el.querySelector(teil)!.getBoundingClientRect().top - el.getBoundingClientRect().top);
+      return {
+        oeffnen: oben(".beleg-ansicht-teil a"),
+        seite: oben('input[aria-label="Seite"]'),
+        drucken: oben('button[aria-label="Drucken"]'),
+        zoom: oben('button[aria-label="Herauszoomen"]'),
+        drehen: oben('button[aria-label="Drehen"]'),
+      };
     });
-  const { app, seite, zoom } = await reihen();
+  const { oeffnen: app, seite, drucken, zoom, drehen } = await reihen();
   expect(app).toBe(seite);
+  expect(drucken).toBe(seite);
   expect(zoom).toBeGreaterThan(seite);
+  expect(drehen).toBe(zoom);
   // Hereingefahren steht das Blatt unten am Rand und füllt die Breite
   await expect.poll(async () => Math.round((await groesse(blatt)).y + (await groesse(blatt)).height)).toBe(HANDY.height);
   expect(Math.round((await groesse(blatt)).width)).toBe(HANDY.width);
@@ -453,9 +461,19 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
 /** Ob ein Text zu sehen ist; ausgeblendet bleibt er nur als Name stehen (1 × 1 px) */
 const zuSehen = (text: Locator) => text.evaluate((el) => el.getBoundingClientRect().width > 1);
 
-/** In wie vielen Zeilen die Gruppen der Leiste stehen */
+/** In wie vielen Zeilen die Teile der Leiste stehen (gemessen an ihrer Mitte: Ein leerer Platzhalter ist niedriger) */
 const zeilen = (von: Page | Locator) =>
-  leiste(von).evaluate((el) => new Set([...el.children].filter((g) => !(g as HTMLElement).hidden).map((g) => Math.round(g.getBoundingClientRect().top))).size);
+  leiste(von).evaluate(
+    (el) =>
+      new Set(
+        [...el.children]
+          .filter((teil) => teil.getClientRects().length > 0)
+          .map((teil) => {
+            const r = teil.getBoundingClientRect();
+            return Math.round(r.top + r.height / 2);
+          }),
+      ).size,
+  );
 /** Wie weit Knöpfe und Felder der Leiste über die Ansicht hinausragen, in Pixeln (0: alles darin) */
 const ueberstand = (von: Page | Locator) =>
   leiste(von).evaluate((el) => {
@@ -471,14 +489,15 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     const spalte = page.getByRole("region", { name: "Beleg", exact: true });
     const vergroessern = spalte.getByRole("button", { name: "Vergrößern" });
     await stand(page, 1, 2);
-    // Breite Spalte (rund 610 px): alle Texte, die Leiste in einer Zeile; schmal angeordnet ist sie neben dem Formular immer
+    // Breite Spalte (rund 610 px): alle Texte, die Leiste in einer Zeile, breit angeordnet (sie misst sich selbst)
     await expect.poll(() => zuSehen(vergroessern.locator(".preview-pane-label"))).toBe(true);
     expect(await ueberstand(page)).toBe(0);
     await expect.poll(() => zeilen(page)).toBe(1);
-    await expect(spalte.locator(".pdf-viewer")).toHaveClass(/pdf-viewer-narrow/);
-    // Spalte schmaler als 480 px: im Kopf nur die Symbole
+    await expect(leiste(spalte)).not.toHaveAttribute("data-narrow");
+    // Spalte schmaler als 480 px: im Kopf nur die Symbole, die Leiste schmal angeordnet
     await page.setViewportSize(LAPTOP);
     await expect.poll(() => zuSehen(vergroessern.locator(".preview-pane-label"))).toBe(false);
+    await expect(leiste(spalte)).toHaveAttribute("data-narrow", "");
     await expect(vergroessern).toBeVisible();
     expect(await ueberstand(page)).toBe(0);
     // Spalte 300 px: „1 / 2“, Zoom, Drehen, Auge und „Öffnen“ in einer Zeile wie auf der alten Leiste, nichts ragt hinaus
@@ -490,7 +509,7 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     await vergroessern.click();
     const blatt = page.getByRole("dialog", { name: "Beleg" });
     await expect(leiste(blatt)).toBeVisible();
-    await expect(blatt.locator(".pdf-viewer")).not.toHaveClass(/pdf-viewer-narrow/);
+    await expect(leiste(blatt)).not.toHaveAttribute("data-narrow");
     await page.keyboard.press("Escape");
     await expect(blatt).toBeHidden();
   } finally {

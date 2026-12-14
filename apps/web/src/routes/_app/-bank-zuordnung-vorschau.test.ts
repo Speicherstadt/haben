@@ -9,15 +9,14 @@ vi.mock("../../components/PreviewDialog.tsx", () => ({
   PreviewDialog: ({ label, caption, children }: { label: string; caption: ReactNode; children: ReactNode }) =>
     createElement("div", { "data-label": label }, createElement("span", { className: "caption" }, caption), children),
 }));
-// Die Gruppe am Ende der Leiste hängt erst im Browser der Viewer ein (`toolbarEnd`); hier steht sie mit derselben Adresse
-// hinter der Ansicht
+// „Öffnen“ kommt erst im Browser in die Leiste (`createToolbar`); hier steht es mit derselben Adresse hinter der Ansicht
 vi.mock("../../components/Belegansicht.tsx", async (original) => {
   const echt = await original<typeof import("../../components/Belegansicht.tsx")>();
   const { createElement: element, Fragment } = await import("react");
   return {
     ...echt,
     Belegansicht: (props: Parameters<typeof echt.Belegansicht>[0]) =>
-      element(Fragment, null, element(echt.Belegansicht, props), element(echt.LeistenEnde, { oeffnen: props.oeffnen, eng: false })),
+      element(Fragment, null, element(echt.Belegansicht, props), element(echt.Oeffnen, { oeffnen: props.oeffnen, eng: false })),
   };
 });
 import type { Allocation } from "./-bank-daten.ts";

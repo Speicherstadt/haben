@@ -2369,61 +2369,39 @@ fieldset.card > legend + * { clear: both; }
   .pdf-open { justify-content: center; align-self: stretch; }
 }
 
-/* Belegansicht (Belegansicht.tsx, #2155): der Viewer aus @speicherstadt/pdf, oben seine Leiste auf --surface mit dem
-   Schalter der Fundstellen und „Öffnen“ am Ende, darunter die Seiten als weiße Blätter auf dem Grund. Für sich so hoch wie das Fenster; in der Spalte
-   neben dem Formular und in der Überblendung füllt sie die Fläche. Die Farben des Viewers kommen aus den Theme-Tokens */
+/* Belegansicht (Belegansicht.tsx, #2155): der Viewer aus @speicherstadt/pdf ohne eigene Leiste; Habens Leiste darüber
+   (`createToolbar`) auf --surface mit dem Schalter der Fundstellen und „Öffnen“, darunter die Wahl, dann die Seiten als
+   weiße Blätter auf dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung
+   füllt sie die Fläche. Den Viewer stellt Haben nur über seine Variablen ein, nie über seine inneren Klassen */
 .beleg-ansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--ink);
-  --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--accent); --pdf-viewer-page-shadow: var(--paper-shadow);
   /* Fundstellen und Treffer auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus Kontrast bleibt */
   --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec; --pdf-highlight: color-mix(in srgb, var(--fund) 16%, transparent); --pdf-highlight-current: color-mix(in srgb, var(--fund) 30%, transparent); --pdf-highlight-current-outline: var(--fund); }
 [data-theme="ozean"] .beleg-ansicht { --fund: #1d5fa8; --fund-ink: #174d8a; --fund-soft: #e4eefa; }
 [data-theme="pflaume"] .beleg-ansicht { --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6; }
 [data-theme="graphit"] .beleg-ansicht { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
+/* Die Farben des Viewers aus den Theme-Tokens, auf ihm und auf der Leiste, die Haben frei hinstellt: Beide setzen ihre
+   Vorgaben selbst, geerbt käme nichts an. Knöpfe so groß wie .btn-sm (36 px, am Finger 44 px); 16 px Rand um die Seiten */
+.beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) {
+  --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--accent); --pdf-viewer-page-shadow: var(--paper-shadow);
+  --pdf-viewer-button-size: 36px; --pdf-viewer-gap: 16px; }
+@media (pointer: coarse) { .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) { --pdf-viewer-button-size: 44px; } }
 .preview-pane-file > .beleg-ansicht, .preview-dialog-body > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .beleg-ansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+/* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
+   schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */
+.beleg-ansicht-leiste { flex-shrink: 0; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
+.beleg-ansicht-leiste:empty { display: none; }
+.beleg-ansicht-eng .beleg-ansicht-leiste { padding-left: 8px; }
+.beleg-ansicht-leiste > .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; --pdf-viewer-toolbar-gap: 4px; }
+/* Habens Teile der Leiste: Auge und „Öffnen“ so hoch wie die Knöpfe des Viewers, auch am Finger; ohne Fundstellen kein Platz */
+.beleg-ansicht-teil { display: flex; }
+.beleg-ansicht-teil:empty { display: none; }
+.beleg-ansicht-teil .btn { min-height: var(--pdf-viewer-button-size); }
+.beleg-ansicht-teil .btn-icon { width: var(--pdf-viewer-button-size); }
 .beleg-ansicht-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
 .beleg-wort-wahl p { margin: 4px 0 0; }
 .beleg-wort-wahl p:empty { margin: 0; }
 .beleg-ansicht-flaeche { flex: 1 1 auto; min-height: 0; }
-/* Kein Größen-Container in Editoren (Chromium 159, #2611/#2991/#3008): Die Leiste bricht ohne @container um */
-.beleg-ansicht .pdf-viewer { container-type: normal; }
-/* Die Leiste so knapp wie die Werkzeugleisten der App: Knöpfe wie .btn-sm (36 px, am Finger 44 px), Symbole 16 px, Schrift
-   13 px, wenig Abstand. So passt sie neben dem Formular in eine Zeile (DESIGN.md, „Seitenansicht des Belegs“) */
-.beleg-ansicht .pdf-viewer { --pdf-viewer-button-size: 36px; --pdf-viewer-gap: 0px; }
-@media (pointer: coarse) { .beleg-ansicht .pdf-viewer { --pdf-viewer-button-size: 44px; } }
-/* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, ohne Abstand zu den Seiten; die rollen auf dem Grund mit
-   16px Rand und ohne Ecken */
-.beleg-ansicht .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; flex-shrink: 0; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
-.beleg-ansicht .pdf-viewer-area { --pdf-viewer-gap: 16px; --pdf-viewer-radius: 0px; }
-/* Auge und „Öffnen“ in der Gruppe der App so hoch wie die Knöpfe des Viewers, auch am Finger */
-.beleg-ansicht .pdf-viewer-app .btn { min-height: var(--pdf-viewer-button-size); }
-.beleg-ansicht .pdf-viewer-app .btn-icon { width: var(--pdf-viewer-button-size); }
-.beleg-ansicht .pdf-viewer-button { padding-inline: 4px; }
-.beleg-ansicht .pdf-viewer-button svg { width: 16px; height: 16px; }
-.beleg-ansicht .pdf-viewer-zoom-value { min-width: 48px; font-weight: 500; }
-/* Wie die alte Leiste: „1 von 2“ gedämpft links, Zoom, Auge und „Öffnen“ zusammen rechts, auch in einer zweiten Zeile */
-.beleg-ansicht .pdf-viewer-page-count, .beleg-ansicht .pdf-viewer-narrow .pdf-viewer-page-field:not(:hover, :focus) { color: var(--muted); }
-.beleg-ansicht .pdf-viewer-toolbar { justify-content: flex-end; }
-.beleg-ansicht .pdf-viewer-paging { margin-inline-end: auto; }
-.beleg-ansicht .pdf-viewer-app { margin-inline-start: 0; }
-/* Die Wahl „Wort übernehmen in“ zwischen Leiste und Seiten (`belowToolbar`); ohne Wahl keine leere Zeile */
-.beleg-ansicht .pdf-viewer-below-toolbar { flex-shrink: 0; }
-/* Schmal liest sich die Seite wie auf der alten Leiste als „1 / 2“: das Feld so breit wie seine Ziffern, ohne Lücke davor */
-.beleg-ansicht .pdf-viewer-narrow .pdf-viewer-page-field { field-sizing: content; width: auto; min-width: 0; text-align: center; }
-@supports not (field-sizing: content) { .beleg-ansicht .pdf-viewer-narrow .pdf-viewer-page-field { width: calc(2ch + 8px); } }
-.beleg-ansicht .pdf-viewer-narrow .pdf-viewer-page-count { padding-left: 0; }
-/* Eng (Ansicht bis 360 px, etwa die Spalte von 300 px): Knöpfe bleiben 36 px wie auf der alten Leiste (am Finger 44 px),
-   nur die Lücken und der Rand werden kleiner, damit „1 / 2“, Zoom, Drehen, Auge und „Öffnen“ in eine Zeile passen */
-.beleg-ansicht-eng .pdf-viewer-toolbar { --pdf-viewer-gap: 2px; padding-left: 8px; }
-.beleg-ansicht-eng .pdf-viewer-zoom-value { min-width: 44px; }
-/* Im Blatt und Fenster (Handy, Belegliste) brauchen zwei Zeilen: oben Seite, Suche, Drucken, Auge und „Öffnen“, darunter
-   allein der Zoom. Neben dem Formular bleibt das Auge mit „Öffnen“ am Ende wie auf der alten Leiste */
-:is(.preview-dialog-body, .dokument-fenster) .beleg-ansicht .pdf-viewer-narrow .pdf-viewer-app { order: 1; }
-.beleg-ansicht .pdf-viewer-below-toolbar:empty { display: none; }
-/* Im Dialog oder Blatt reicht die Ansicht das Rollen an ihrem Ende nicht weiter (DESIGN.md, Blätter am Handy) */
-:is(.preview-dialog-body, .dokument-fenster) > .beleg-ansicht .pdf-viewer-area { overscroll-behavior: contain; }
-/* Papier bleibt in jedem Theme weiß; hell auch für die Systemfarbe der Markierung */
-.beleg-ansicht .pdf-viewer-sheet { background: #fff; color-scheme: light; }
 /* Die Wörter liegen unsichtbar über dem Seitenbild; markiert bleibt die Schrift des Bildes lesbar. Ein festes Blau wie in
    pdf.js, weder --accent noch die Systemfarbe: Der Akzent mancher Farbe ist im dunklen Modus fast weiß wie das Papier */
 .beleg-ansicht { --pdf-selection: rgb(0 0 255 / 0.25); }

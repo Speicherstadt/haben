@@ -1,20 +1,19 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { LeistenEnde } from "./Belegansicht.tsx";
+import { Oeffnen } from "./Belegansicht.tsx";
 import { BelegVorschau } from "./BelegVorschau.tsx";
 
 // Die Seiten lädt erst der Browser
 vi.mock("../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
-// Die Gruppe am Ende der Leiste hängt erst im Browser der Viewer ein (`toolbarEnd`); hier steht sie mit derselben Adresse
-// hinter der Ansicht
+// „Öffnen“ kommt erst im Browser in die Leiste (`createToolbar`); hier steht es mit derselben Adresse hinter der Ansicht
 vi.mock("./Belegansicht.tsx", async (original) => {
   const echt = await original<typeof import("./Belegansicht.tsx")>();
   const { createElement: element, Fragment } = await import("react");
   return {
     ...echt,
     Belegansicht: (props: Parameters<typeof echt.Belegansicht>[0]) =>
-      element(Fragment, null, element(echt.Belegansicht, props), element(echt.LeistenEnde, { oeffnen: props.oeffnen, eng: false })),
+      element(Fragment, null, element(echt.Belegansicht, props), element(echt.Oeffnen, { oeffnen: props.oeffnen, eng: false })),
   };
 });
 
@@ -38,7 +37,7 @@ describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187
   });
 
   it("Eng nur das Symbol von „Öffnen“, mit seinem Namen", () => {
-    const eng = renderToStaticMarkup(createElement(LeistenEnde, { oeffnen: "/api/beleg/b1", eng: true }));
+    const eng = renderToStaticMarkup(createElement(Oeffnen, { oeffnen: "/api/beleg/b1", eng: true }));
     expect(eng).toMatch(
       /<a class="btn btn-sm btn-ghost btn-icon" href="\/api\/beleg\/b1" target="_blank" rel="noreferrer" aria-label="Öffnen" title="Öffnen">/,
     );
