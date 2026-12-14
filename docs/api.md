@@ -27,6 +27,7 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
 | Bank | Umsätze in eine am Konto freigegebene Quelle liefern und die Quellen mit ihrem Stand lesen; keine Umsätze lesen, nichts zuordnen |
+| Übersicht | [Stand auf einen Blick und offene Posten](#übersicht-und-offene-posten) lesen, für die Anzeige in eigenen Programmen |
 
 Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https://<deine Adresse>/api/v1/openapi.json`, ohne Token. Werkzeuge wie Swagger UI, Bruno oder Postman lesen sie ein.
 
@@ -61,6 +62,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `leistungen:lesen` | `GET /leistungen`, `GET /leistungen/{id}` |
 | `leistungen:schreiben` | dazu `POST /leistungen`, `DELETE /leistungen/{id}` |
 | `bank:importieren` | `GET /bankquellen`, `POST /bankimporte` |
+| `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
 | `haben:lesen` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
@@ -589,6 +591,29 @@ Die Antwort (`201`):
 | 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
 | 413 | Mehr als 1.000 Bewegungen |
 | 422 | Verstoß gegen den Vertrag, etwa andere Version, ungültiges Feld oder ein Fenster, das nach dem Abruf endet; `issues` nennt den Grund |
+
+## Übersicht und offene Posten
+
+Ein eigenes Programm, etwa eine Praxis- oder Auftragssoftware, zeigt damit, was in Haben offen ist, ohne dass du Haben öffnest. Beide Endpunkte lesen nur und brauchen das Recht `uebersicht:lesen`; Beträge stehen in Cent.
+
+```sh
+curl -s "$HABEN/uebersicht" -H "Authorization: Bearer $TOKEN"
+curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
+```
+
+- **`GET /uebersicht`** nennt den Stand von heute, mit denselben Zahlen wie die Übersicht in Haben:
+    - `invoices`: Summe und Anzahl der offenen Rechnungen, davon überfällig, Entwürfe, Umsatz netto im laufenden Monat und im Vormonat (Erlöskonten nach Buchungsdatum).
+    - `documentsToReview`: Belege mit dem Stand „Zu prüfen“.
+    - `unmatchedBankTransactions`: Bankumsätze ohne Zuordnung als Anzahl je Konto. Einzelne Umsätze liest die API nicht.
+    - `vatReturn`: die aktuelle Umsatzsteuer-Voranmeldung mit Fälligkeit, Stand (`sent`, `draft`, `missing`) und Zahllast; `null` bei Kleinunternehmern. `vatPeriod` nennt den Zeitraum immer.
+    - `pendingDepreciation`, `appealDeadlines`, `elsterCertificateValidUntil` und `nextDeadlines` (die nächsten fünf offenen Fristen, mit `url` zur Seite in Haben).
+    - `companyIssues`: Sätze zu fehlenden Firmendaten, leer, wenn alles da ist.
+- **`GET /offene-posten`** listet `receivables` (festgeschriebene Rechnungen, die noch nicht bezahlt sind) und `payables` (gebuchte Belege, die per Bank zu zahlen sind) nach Fälligkeit, je mit `sum`, `overdueSum`, `total` und einer Seite `data`.
+    - `limit` und `offset` gelten für beide Listen; die Summen zählen immer alle Posten.
+    - `daysOverdue` ist 0, solange ein Posten nicht überfällig ist.
+    - Die `id` einer Forderung ist die ID der Rechnung; ihren Zahlungsstand im Einzelnen liest `GET /rechnungen/{id}`.
+
+Über [MCP](ki-assistenten.md) liefern die Werkzeuge `uebersicht` und `offene_posten` dasselbe für KI-Assistenten, dort in Euro.
 
 ## Sicherheit
 
