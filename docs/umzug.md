@@ -135,10 +135,12 @@ Erlös und Aufwand stehen schon in den alten Büchern. Haben bucht deshalb gegen
 | Gutschrift an einen Kunden, Ist-Versteuerung | Minderung noch nicht angemeldet; die Rückzahlung im Bankabgleich mindert sie im Monat der Zahlung ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)) |
 | Gutschrift an einen Kunden (Soll) oder vom Lieferanten | Mit dem Datum der Gutschrift im alten Programm gemeldet; Haben zählt sie nicht noch einmal. Erstattet sie schon Bezahltes, wäre die Minderung erst mit der Rückzahlung fällig (§ 17 Abs. 1 Satz 8 UStG); eine Abweichung zeigt der Abgleich |
 
-Ob du als Kleinunternehmer Vorsteuer abziehst, entscheidet der Stand am Tag der Leistung, nicht der Eingang der Rechnung oder der Tag der Übernahme ([UStAE 15.1 Abs. 5 und 6](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/inhalt.html)):
+Ob die Vorsteuer als Kleinunternehmer entfällt, entscheidet der Stand am Tag der Leistung, nicht der Eingang der Rechnung oder der Tag der Übernahme ([UStAE 15.1 Abs. 5 und 6](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-1.html)):
 
-- Den Tag der Leistung nimmt Haben aus dem Leistungsdatum, wenn das alte Programm eines mitliefert, sonst das Belegdatum. Reicht ein Leistungszeitraum über den Wechsel, gilt ebenfalls das Belegdatum.
+- Den Tag der Leistung nimmt Haben aus dem Leistungsdatum, wenn das alte Programm eines mitliefert, sonst das Belegdatum.
+- Reicht ein Leistungszeitraum über den Wechsel, nimmt Haben das Belegdatum. Ob das stimmt, hängt davon ab, ob Teilleistungen vereinbart waren ([UStAE 13.1 Abs. 3 Satz 2](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-13/ae-13-1.html), 15.2 Abs. 2 Satz 11); kläre solche Belege vor dem Übernehmen mit der Steuerberatung.
 - Den Tag des Wechsels kennt Haben aus [Regelbesteuerung ab](einrichtung.md#wechsel-zur-regelbesteuerung), sonst ist es der Tag, an dem du den Haken in den Firmendaten geändert hast.
+- Liegt das Belegdatum vor dem Wechsel zur Regelbesteuerung und die Leistung danach, etwa bei einer Vorauszahlungsrechnung, zieht Haben die Vorsteuer ab; das alte Programm hat sie als Kleinunternehmer nicht angemeldet. Trage sie in der Voranmeldung für die Zeit der Leistung nach: nach dem Stichtag in Haben mit [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern), davor als Berichtigung. Darauf weist auch die Notiz am Beleg hin.
 - Bist du mit dem Umzug zum Kleinunternehmer geworden, kennt Haben die Regelbesteuerung davor nicht und zieht nichts ab. Dann gibst du die Anlage EÜR in [Mein ELSTER](elster-abgabe.md#über-mein-elster) ab und setzt dort die Steuer dieser Belege aus der Kategorie zu den gezahlten Vorsteuerbeträgen um.
 - „Ohne Vorsteuerabzug“ gilt so, wie es beim Übernehmen in den Firmendaten steht.
 

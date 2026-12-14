@@ -2,6 +2,7 @@ import { effectiveAmount, effectiveContactName, effectiveTaxes, legacyTakeoverCu
 import {
   addDays,
   type ExpenseCategory,
+  kleinunternehmerAm,
   kleinunternehmerBeimBezug,
   openingDocumentPosting,
   openingInvoicePosting,
@@ -204,12 +205,20 @@ async function takeOverInvoice(
  * Notiz am übernommenen Beleg. Annahme wie im Abgleich mit dem Altprogramm (legacyVatByMonth): Es meldet die Vorsteuer und
  * ihre Minderung durch eine Gutschrift mit dem Belegdatum, auch wenn sie nach § 17 Abs. 1 Satz 8 UStG bei schon Bezahltem erst
  * mit der Rückzahlung fällig wäre. Ohne „erstattet bereits Bezahltes“ verschiebt die Erstattung in Haben deshalb nichts. Ohne
- * Vorsteuerabzug gibt es keine angemeldete Vorsteuer, auf die die Notiz verweisen könnte.
+ * Vorsteuerabzug gibt es keine angemeldete Vorsteuer, auf die die Notiz verweisen könnte. War die Firma am Belegdatum
+ * Kleinunternehmer, die Leistung aber schon nach dem Wechsel zur Regelbesteuerung (#3124), hat das Altprogramm nichts
+ * angemeldet; abziehbar ist sie im Monat der Leistung (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1 UStAE).
  */
-function documentNote(voucher: LegacyVoucher, vorsteuerAbzug: boolean): string {
+function documentNote(voucher: LegacyVoucher, vorsteuerAbzug: boolean, kleinunternehmerAmBelegdatum: boolean): string {
   const herkunft = sourceLabel(voucher.source);
-  if (voucher.gross < 0) return `Gutschrift aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Minderung der Vorsteuer ist dort schon angemeldet" : ""}.`;
-  return `Aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Vorsteuer ist dort schon angemeldet" : ""}.`;
+  const gutschrift = voucher.gross < 0;
+  const uebernommen = gutschrift ? `Gutschrift aus ${herkunft} übernommen` : `Aus ${herkunft} übernommen`;
+  if (!vorsteuerAbzug) return `${uebernommen}.`;
+  const steuer = gutschrift ? "die Minderung der Vorsteuer" : "die Vorsteuer";
+  if (kleinunternehmerAmBelegdatum) {
+    return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach.`;
+  }
+  return `${uebernommen}; ${steuer} ist dort schon angemeldet.`;
 }
 
 /**
@@ -227,17 +236,15 @@ async function vorsteuerDerUebernahme(
   category: ExpenseCategory,
 ) {
   const { serviceFrom, serviceTo } = belegterLeistungszeitraum(voucher);
-  const kleinunternehmer = kleinunternehmerBeimBezug(await kleinunternehmerStand(tx), {
-    belegdatum: voucher.date,
-    leistungVon: serviceFrom,
-    leistungBis: serviceTo,
-  });
-  return wirksameVorsteuer(
+  const stand = await kleinunternehmerStand(tx);
+  const kleinunternehmer = kleinunternehmerBeimBezug(stand, { belegdatum: voucher.date, leistungVon: serviceFrom, leistungBis: serviceTo });
+  const vorsteuer = wirksameVorsteuer(
     { ...company, kleinunternehmer },
     { vorsteuerAnteil: null },
     amounts,
     amounts.map((a) => ({ category, taxRate: a.taxRate })),
   );
+  return { ...vorsteuer, kleinunternehmerAmBelegdatum: kleinunternehmerAm(stand, voucher.date) };
 }
 
 async function takeOverDocument(
@@ -260,7 +267,13 @@ async function takeOverDocument(
     const [existing] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.sha256, file.sha256));
     if (existing) throw new TakeoverError("Die Datei liegt in Haben schon als Beleg; bitte dort bezahlen.");
     const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
-    const { vorsteuerAbzug, vorsteuerAnteil, wirksameBetraege } = await vorsteuerDerUebernahme(tx, company, voucher, amounts, category);
+    const { vorsteuerAbzug, vorsteuerAnteil, wirksameBetraege, kleinunternehmerAmBelegdatum } = await vorsteuerDerUebernahme(
+      tx,
+      company,
+      voucher,
+      amounts,
+      category,
+    );
     const now = new Date();
     const [doc] = await tx
       .insert(schema.documents)
@@ -275,7 +288,7 @@ async function takeOverDocument(
         documentDate: voucher.date,
         dueDate: voucher.dueDate,
         payment: "bank",
-        note: documentNote(voucher, vorsteuerAbzug),
+        note: documentNote(voucher, vorsteuerAbzug, kleinunternehmerAmBelegdatum),
         net: voucher.net,
         tax: voucher.tax,
         gross: voucher.gross,

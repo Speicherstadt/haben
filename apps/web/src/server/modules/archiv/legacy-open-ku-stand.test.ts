@@ -157,6 +157,18 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
   });
 
+  // Das alte Programm hat die Vorsteuer nach dem Belegdatum behandelt, als Kleinunternehmer also nicht angemeldet
+  it("Vorauszahlungsrechnung vor dem Wechsel, Leistung danach: voller Abzug, die Notiz nennt die fehlende Anmeldung", async () => {
+    await regelbesteuerungAb2026("SKR03", "ist");
+    const id = await beleg({ number: "V-1", date: "2025-12-15", serviceFrom: "2026-01-10" });
+    await bezahlt(id, "20.01.26");
+    expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
+    const [doc] = await sql`select note from documents where id = ${id}`;
+    expect(doc!.note).toBe(
+      "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach.",
+    );
+  });
+
   // Frühere WISO-Importe setzten das Zahlungsdatum als Leistung (#565); dort zählt das Belegdatum
   it.each([
     ["lexoffice", OHNE_ABZUG],
