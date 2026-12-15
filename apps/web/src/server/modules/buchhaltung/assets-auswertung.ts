@@ -1,4 +1,4 @@
-import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
+import { iabAnlagenueberleitung, kalenderjahr, nutztHandelsplan, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
@@ -131,10 +131,11 @@ export async function afaBuchenStand(
 async function fruehereJahreOffen(year: number, anlagen: Anlagen, fahrzeuge: Fahrzeuge, q: Db | Tx): Promise<boolean> {
   const erstesJahr = Math.min(
     year,
-    ...anlagen.map((a) => Number((a.openingDate ?? a.acquisitionDate).slice(0, 4))),
-    ...fahrzeuge.map((v) => Number(v.leaseStart.slice(0, 4))),
+    ...anlagen.map((a) => kalenderjahr(a.openingDate ?? a.acquisitionDate)),
+    ...fahrzeuge.map((v) => kalenderjahr(v.leaseStart)),
   );
-  for (let y = year - 1; y >= erstesJahr; y--) {
+  // Vom Vorjahr rückwärts bis zum ersten Jahr; die Abfragen nacheinander, damit das erste offene Jahr den Rest spart
+  for (const y of Array.from({ length: year - erstesJahr }, (_, i) => year - 1 - i)) {
     const { anlagen: a, fahrzeuge: f } = await offeneAfa(y, q);
     if (a + f > 0) return true;
   }
