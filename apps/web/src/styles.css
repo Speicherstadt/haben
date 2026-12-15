@@ -2440,49 +2440,51 @@ fieldset.card > legend + * { clear: both; }
   .pdf-open { justify-content: center; align-self: stretch; }
 }
 
-/* Seitenansicht eines Belegs (Seitenansicht.tsx, #2155): oben die Leiste, darunter rollen die Seiten als weiße Blätter auf
-   dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung füllt sie die Fläche */
-.seitenansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
-.preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
-.preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
-.seiten-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+/* Belegansicht (Belegansicht.tsx, #2155): der Viewer aus @speicherstadt/pdf ohne eigene Leiste; Habens Leiste darüber
+   (`createToolbar`) auf --surface mit dem Schalter der Fundstellen und „Öffnen“, darunter die Wahl, dann die Seiten als
+   weiße Blätter auf dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung
+   füllt sie die Fläche. Den Viewer stellt Haben nur über seine Variablen ein, nie über seine inneren Klassen */
+.beleg-ansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--ink);
+  /* Fundstellen und Treffer auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus Kontrast bleibt */
+  --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec; --pdf-highlight: color-mix(in srgb, var(--fund) 16%, transparent); --pdf-highlight-current: color-mix(in srgb, var(--fund) 30%, transparent); --pdf-highlight-current-outline: var(--fund); }
+[data-theme="ozean"] .beleg-ansicht { --fund: #1d5fa8; --fund-ink: #174d8a; --fund-soft: #e4eefa; }
+[data-theme="pflaume"] .beleg-ansicht { --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6; }
+[data-theme="graphit"] .beleg-ansicht { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
+/* Die Farben des Viewers aus den Theme-Tokens, auf ihm und auf der Leiste, die Haben frei hinstellt: Beide setzen ihre
+   Vorgaben selbst, geerbt käme nichts an. Knöpfe so groß wie .btn-sm (36 px, am Finger 44 px) mit Symbolen
+   von 16 px, „/ 2“ gedämpft; 16 px Rand um die Seiten */
+.beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) {
+  --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--accent); --pdf-viewer-page-shadow: var(--paper-shadow);
+  --pdf-viewer-muted: var(--muted); --pdf-viewer-button-size: 36px; --pdf-viewer-icon-size: 16px; --pdf-viewer-gap: 16px; }
+@media (pointer: coarse) { .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) { --pdf-viewer-button-size: 44px; } }
+.preview-pane-file > .beleg-ansicht, .preview-dialog-body > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
+.preview-dialog-body:has(> .beleg-ansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+/* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
+   schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */
+.beleg-ansicht-leiste { flex-shrink: 0; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }
+.beleg-ansicht-leiste:empty { display: none; }
+.beleg-ansicht-eng .beleg-ansicht-leiste { padding-left: 4px; }
+.beleg-ansicht-leiste > .pdf-viewer-toolbar { --pdf-viewer-gap: 4px; --pdf-viewer-toolbar-gap: 4px; }
+/* Eng (Spalte von 300 px): Die Knöpfe stoßen aneinander, zwischen den Symbolen bleiben 20 px. So passen „1 / 2“, Auge,
+   Zoom, Drehen und „Öffnen“ in die Zeile, ohne dass „Mehr“ etwas aufnimmt */
+.beleg-ansicht-eng .beleg-ansicht-leiste > .pdf-viewer-toolbar { --pdf-viewer-toolbar-gap: 0px; }
+/* Habens Teile der Leiste: Auge und „Öffnen“ so hoch wie die Knöpfe des Viewers, auch am Finger; ohne Fundstellen kein Platz */
+.beleg-ansicht-teil { display: flex; }
+.beleg-ansicht-teil:empty { display: none; }
+.beleg-ansicht-teil .btn { min-height: var(--pdf-viewer-button-size); }
+.beleg-ansicht-teil .btn-icon { width: var(--pdf-viewer-button-size); }
+.beleg-ansicht-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
 .beleg-wort-wahl p { margin: 4px 0 0; }
 .beleg-wort-wahl p:empty { margin: 0; }
-.seiten-stand { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.seiten-stand-kurz { display: none; }
-.seiten-werkzeuge { flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: auto; }
-/* Feste Breite: „100 %“ und „75 %“ verschieben die Knöpfe daneben nicht */
-.seiten-zoom { min-width: 56px; padding-inline: 4px; justify-content: center; font-variant-numeric: tabular-nums; }
-/* Bei 100 % gibt es nichts einzupassen; die Zahl bleibt die einzige Anzeige der Stufe und deshalb in voller Farbe */
-.seiten-zoom[aria-disabled="true"] { opacity: 1; cursor: default; }
-/* Bezug für offsetTop der Seiten (aktuelle Seite) und Rahmen des IntersectionObserver */
-.seiten-rollen { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px; }
-.seiten-rollen:focus-visible { outline-offset: -2px; }
-/* Im Dialog oder Blatt reicht die Ansicht das Rollen an ihrem Ende nicht weiter (DESIGN.md, Blätter am Handy) */
-:is(.preview-dialog-body, .dokument-fenster) > .seitenansicht .seiten-rollen { overscroll-behavior: contain; }
-/* Abstand wie zwischen den Blättern der Rechnungsvorschau (.sheet): Enger fiele der Schatten einer Seite auf die davor */
-.seiten-stapel { display: flex; flex-direction: column; gap: 28px; margin-inline: auto; }
-/* Papier bleibt in jedem Theme weiß; hell auch für die Systemfarbe der Markierung */
-.seite { position: relative; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: var(--paper-shadow); color-scheme: light; --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec; }
-[data-theme="ozean"] .seite { --fund: #1d5fa8; --fund-ink: #174d8a; --fund-soft: #e4eefa; }
-[data-theme="pflaume"] .seite { --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6; }
-[data-theme="graphit"] .seite { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
-/* Das Blatt steht mittig in seiner Fläche und dreht sich darin (transform im Element) */
-.seite-blatt { position: absolute; top: 50%; left: 50%; }
-.seite-blatt > img { display: block; width: 100%; height: 100%; user-select: none; }
-/* Bild, dessen Größe der Browser noch nicht kennt: fließt in voller Breite */
-.seite-fliessend > .seite-blatt { position: static; }
-.seite-fliessend > .seite-blatt > img { height: auto; }
-.seite-hinweis { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; height: 100%; min-height: 160px; margin: 0; padding: 16px; text-align: center; color: #5b6b63; font-size: 14px; }
-/* Die Wörter liegen unsichtbar über dem Seitenbild (Textebene aus @speicherstadt/pdf); markiert bleibt die Schrift des Bildes
-   lesbar. Ein festes Blau wie in pdf.js (web/text_layer_builder.css), weder --accent noch die Systemfarbe: Der Akzent mancher
-   Farbe ist im dunklen Modus fast weiß wie das Papier, und macOS liefert SelectedItem schon so blass, dass davon nichts bleibt */
-.pdf-text-layer ::selection { color: transparent; background: rgb(0 0 255 / 0.25); }
-.seiten-mehr { margin: 0; text-align: center; }
-/* Fundstellen der Werte im Beleg (#2028): ruhige getönte Umrandung mit runder Nummernpille im Farbton des Themes
-   (--fund auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus Kontrast bleibt; am Formular die
-   normalen Theme-Tokens). Aktiv füllt sich die Nummer voll und die übrigen Boxen treten zurück. */
+.beleg-ansicht-flaeche { flex: 1 1 auto; min-height: 0; }
+/* Die Wörter liegen unsichtbar über dem Seitenbild; markiert bleibt die Schrift des Bildes lesbar. Ein festes Blau wie in
+   pdf.js, weder --accent noch die Systemfarbe: Der Akzent mancher Farbe ist im dunklen Modus fast weiß wie das Papier */
+.beleg-ansicht { --pdf-selection: rgb(0 0 255 / 0.25); }
+.beleg-ansicht-mehr { flex-shrink: 0; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line-soft); background: var(--surface); text-align: center; }
+/* Fundstellen der Werte im Beleg (#2028), in der Ebene des Viewers je Seite: ruhige getönte Umrandung mit runder
+   Nummernpille im Farbton des Themes (--fund auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus
+   Kontrast bleibt; am Formular die normalen Theme-Tokens). Aktiv füllt sich die Nummer voll und die übrigen Boxen treten
+   zurück. Die Ebene lässt Zeiger durch; nur die Nummer nimmt sie an, der Text darunter bleibt markierbar */
 .fund-ebene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .fund-box { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--fund) 8%, transparent); outline: 1px solid color-mix(in srgb, var(--fund) 80%, transparent); transition: opacity var(--fade), background-color var(--fade), outline-color var(--fade); }
 .fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 0.42; }
@@ -2498,7 +2500,7 @@ fieldset.card > legend + * { clear: both; }
 .position-text-feld > input { flex: 1 1 auto; min-width: 0; }
 /* Die Liste unter dem Beleg nur in der Überblendung (Handy, vergrößert); neben dem Formular stehen die Nummern an den Feldern */
 .fund-liste { display: none; }
-.preview-dialog-body .fund-liste { display: block; margin-top: 16px; }
+.preview-dialog-body .fund-liste { display: block; padding: 16px 8px 8px; }
 .fund-liste h3 { margin: 0 0 8px; font-weight: 600; }
 .fund-liste ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .fund-eintrag { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; transition: background-color var(--fade), border-color var(--fade); }
@@ -2513,15 +2515,8 @@ button.fund-eintrag { cursor: pointer; }
   .fund-nr, .fund-marke { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: Highlight; }
   .fund-box.aktiv .fund-nr, .fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: Highlight; color: HighlightText; }
 }
-.seiten-ersatz > p { margin: 0; }
-/* In der Belegspalte und in einer vorhandenen Karte braucht die Meldung keinen eigenen Rahmen (DESIGN.md, Karten). */
-.preview-pane-file > .card, .card > .seiten-ersatz { border: 0; border-radius: 0; box-shadow: none; }
-.card > .seiten-ersatz { padding: 0; }
-/* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand.
-   Die Breite misst ein ResizeObserver (data-breite, Seitenansicht.tsx), kein container-type (#3008) */
-.seitenansicht[data-breite="schmal"] :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.seitenansicht[data-breite="schmal"] .seiten-stand-kurz { display: inline; }
-.seitenansicht[data-breite="schmal"] .seiten-werkzeuge > a.btn { padding-inline: 8px; }
+/* Die Spalte ist schon die Karte: Eine Meldung statt der Ansicht steht darin ohne eigenen Rahmen (DESIGN.md, Karten) */
+.preview-pane-file > .card { border: 0; border-radius: 0; box-shadow: none; }
 
 @media (max-width: 640px) {
   .kz-row.total > :nth-child(3) { display: none; }
