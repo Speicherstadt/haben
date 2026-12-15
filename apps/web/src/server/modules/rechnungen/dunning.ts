@@ -120,8 +120,8 @@ function owed(list: Awaited<ReturnType<typeof listInvoices>>) {
 }
 
 /** Festgeschriebene Rechnung mit dem, was der Kunde schuldet; undefined, wenn es keine mit dieser Id gibt */
-async function finalInvoice(invoiceId: string, today: string) {
-  const invoice = owed(await listInvoices(today)).find((i) => i.id === invoiceId);
+async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
+  const invoice = owed(await listInvoices(today, undefined, q)).find((i) => i.id === invoiceId);
   return invoice?.status === "final" ? invoice : undefined;
 }
 
@@ -130,8 +130,8 @@ function assertOpen<T extends { kind: string; open: number }>(invoice: T): T {
   return invoice;
 }
 
-async function openInvoice(invoiceId: string, today: string) {
-  const invoice = await finalInvoice(invoiceId, today);
+async function openInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
+  const invoice = await finalInvoice(invoiceId, today, q);
   if (!invoice) throw new DunningError("Rechnung nicht gefunden.");
   return assertOpen(invoice);
 }
@@ -217,14 +217,15 @@ async function checkedInput(input: DunningInput, today: string, preview = false)
 }
 
 /**
- * Inhalt der Mahnung zum heutigen Stand. Mit `lock` sperrt sie die Rechnung und liest die letzte Mahnung erst danach:
- * Zwei gleichzeitige Mahnungen derselben Stufe sind so ausgeschlossen. Der Entwurf liest nur.
+ * Inhalt der Mahnung zum heutigen Stand. Mit `lock` sperrt sie die Rechnung und liest offenen Betrag und letzte Mahnung
+ * erst danach: Zwei gleichzeitige Mahnungen derselben Stufe sind so ausgeschlossen, und eine gerade gebuchte Zahlung
+ * zählt mit. Der Entwurf liest nur.
  */
 async function dunningDocument(
   q: Db | Tx,
   input: DunningInput,
   today: string,
-  { open, company, preview, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
+  { open: openBefore, company, preview, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
   lock: boolean,
 ): Promise<DunningDocument> {
   const query = q.select().from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId));
@@ -232,6 +233,7 @@ async function dunningDocument(
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new DunningError("Rechnung nicht gefunden.");
   // Offen ist der Euro-Betrag aus dem Kurs der Rechnung; der Kunde schuldet aber die Fremdwährung
   if (invoice.currency !== "EUR") throw new DunningError(`Mahnungen für Rechnungen in ${invoice.currency} erstellt Haben nicht; bitte selbst mahnen.`);
+  const open = lock ? (await openInvoice(invoice.id, today, q)).open : openBefore;
   const [last] = await q
     .select({ level: schema.dunnings.level })
     .from(schema.dunnings)

@@ -240,6 +240,32 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     expect(await dunning.createDunning(actor, input, "2026-10-15", 114_500)).toMatchObject({ open: 114_000, fee: 500, total: 114_500 });
   });
 
+  it("rechnet mit einer Teilzahlung, die bucht, während die Mahnung auf die Rechnung wartet", async () => {
+    const bank = await import("../bank/index.ts");
+    const input = { invoiceId, level: 1 as const, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
+    const wartend = async (anzahl: number) =>
+      vi.waitFor(async () => {
+        const [row] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        expect(row!.n).toBe(anzahl);
+      });
+    // Die Sperre stellt beide in eine Reihe: erst die Zahlung, dahinter die Mahnung, die den alten Stand schon gelesen hat
+    const { zahlung, mahnung } = await sql.begin(async (tx) => {
+      await tx`select id from invoices where id = ${invoiceId} for update`;
+      const zahlung = bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-03", amount: 5000, text: "Barteilzahlung" }, "2026-10-15");
+      await wartend(1);
+      const mahnung = dunning.createDunning(actor, input, "2026-10-15", 119_000).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      await wartend(2);
+      // In Listen verpackt, sonst wartete sql.begin auf beide und gäbe die Sperre nie frei
+      return { zahlung: [zahlung], mahnung: [mahnung] };
+    });
+    await zahlung[0];
+    expect(await mahnung[0]).toBeInstanceOf(dunning.DunningTotalChangedError);
+    expect(await sql`select id from dunnings`).toHaveLength(0);
+  });
+
   it("lehnt Mahnungen vor Fälligkeit und mit Frist in der Vergangenheit ab", async () => {
     const input = { invoiceId, level: 1 as const, dueDate: "2026-09-20", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
     await expect(dunning.createDunning(actor, input, "2026-09-10")).rejects.toThrow("noch nicht fällig");

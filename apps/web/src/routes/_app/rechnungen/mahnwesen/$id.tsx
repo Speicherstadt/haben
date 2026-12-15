@@ -122,7 +122,7 @@ function useDunningActions(invoiceId: string, { amounts, check, input }: ReturnT
       const result = await create({ data: { ...input, confirmedTotal: amounts.total } });
       if (!result.id) {
         // Inzwischen kam etwa eine Teilzahlung: neuen Stand laden, die eigenen Texte bleiben, und mit ihm erneut fragen
-        await router.invalidate();
+        await router.invalidate({ sync: true });
         setChanged(true);
         return;
       }

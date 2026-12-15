@@ -3,7 +3,7 @@ import { betragFeld, kopfAktion, nachweisWaehlen, summen } from "./dauerbeleg.ts
 import { waehleKategorie } from "./kategorie.ts";
 import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { readFileSync } from "node:fs";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
@@ -723,9 +723,16 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     const vorher = (await rueckfrage.locator("dd").last().textContent()) ?? "";
     await expect(rueckfrage).not.toContainText("hat sich inzwischen geändert");
     await basiszins(327);
+    // Auch wenn der neue Stand langsam lädt, fragt Haben erst mit ihm, nie noch einmal mit dem alten Betrag
+    const langsam = async (route: Route) => {
+      if (route.request().method() === "GET") await new Promise((fertig) => setTimeout(fertig, 1000));
+      await route.continue();
+    };
+    await page.route("**/_serverFn/**", langsam);
     await rueckfrage.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
     await expect(rueckfrage).toContainText("Die Forderung hat sich inzwischen geändert");
-    await expect(rueckfrage.locator("dd").last()).not.toHaveText(vorher);
+    expect(await rueckfrage.locator("dd").last().textContent()).not.toBe(vorher);
+    await page.unroute("**/_serverFn/**", langsam);
     await page.keyboard.press("Escape");
     await expect(rueckfrage).toHaveCount(0);
     await expect(erstellen).toBeFocused();
