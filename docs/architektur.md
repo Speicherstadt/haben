@@ -345,7 +345,7 @@ Für Änderungen gilt:
     - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`; die fremde Seite bekommt weder Sitzung noch Token und kann Haben nicht wegnavigieren.
     - Weil `allow-scripts` mit `allow-same-origin` auf derselben Herkunft die Sandbox aufheben würde, lehnt `checkPageUrl` die Herkunft von `BETTER_AUTH_URL` ab, ebenso andere Protokolle als http und https und Zugangsdaten in der Adresse.
     - Die Richtlinie für `frame-src` erlaubt HTTP und HTTPS. Die eingebettete Seite bestimmt mit `frame-ancestors`, wer sie anzeigen darf. Für den Hinweis darauf ruft der Server die Adresse einmal mit GET auf (nur der Inhaber, 5 s Zeitlimit) und liest nur die Header; den Inhalt verwirft er.
-    - Ein Menüeintrag „In neuem Tab“ ist ein Link mit `target="_blank"` und `rel="noreferrer"`.
+    - Ein Menüeintrag „In neuem Tab“ ist ein `NewTabLink` (`target="_blank"`, `rel="noopener noreferrer"`).
 - **Rollen:** Die Steuerberatung erreicht nur lesende Funktionen und keine Geheimnisse; schreibend ist nur, was ausdrücklich für den Inhaber ist. Wie Middleware, `withActor` und API-Routen das durchsetzen, steht unter [Anmeldung](architektur-anmeldung.md#anmeldung).
 - **Kein Geheimnis im Export:** Das Jahresarchiv enthält weder Zertifikat noch API-Schlüssel. Das Audit-Log speichert Chiffrate gar nicht erst, der Export filtert sie zusätzlich heraus.
 - **Kontoabruf:**
