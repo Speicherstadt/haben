@@ -36,9 +36,9 @@ export function withDunningSalutation(intro: string): string {
  * bleibt in der Einleitung: Ein eigenes Layout muss `salutation` nicht drucken, dort ginge sie sonst verloren.
  */
 export function splitDunningSalutation(intro: string): { salutation: string; intro: string } {
-  const first = `${DUNNING_SALUTATION}\n`;
-  const rest = intro.slice(first.length);
-  return intro.startsWith(first) && /^\S/.test(rest) ? { salutation: DUNNING_SALUTATION, intro: rest } : { salutation: "", intro };
+  const [first, ...lines] = intro.split("\n");
+  const rest = lines.join("\n");
+  return first?.trimEnd() === DUNNING_SALUTATION && /^\S/.test(rest) ? { salutation: DUNNING_SALUTATION, intro: rest } : { salutation: "", intro };
 }
 
 /** Vorschläge für Einleitung und Schluss je Stufe; im Formular änderbar */

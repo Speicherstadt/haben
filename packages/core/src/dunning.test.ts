@@ -20,8 +20,8 @@ describe("Mahnung", () => {
     },
   );
 
-  it("trennt für das Blatt nur die vorgeschlagene Anrede in eigener Zeile ab", () => {
-    expect(splitDunningSalutation("Sehr geehrte Damen und Herren,\nbitte zahlen.")).toEqual({
+  it.each(["\n", " \n", "\r\n"])("trennt für das Blatt die vorgeschlagene Anrede in eigener Zeile ab, Zeilenende %j", (ende) => {
+    expect(splitDunningSalutation(`Sehr geehrte Damen und Herren,${ende}bitte zahlen.`)).toEqual({
       salutation: "Sehr geehrte Damen und Herren,",
       intro: "bitte zahlen.",
     });
@@ -35,6 +35,7 @@ describe("Mahnung", () => {
     "Sehr geehrte Damen und Herren,\n\nbitte zahlen.",
     "*Sehr geehrte Damen und Herren,*\nbitte zahlen.",
     "Sehr geehrte Damen und Herren,",
+    "Sehr geehrte Damen und Herren,!",
   ])("lässt die Einleitung für das Blatt, wie sie geschrieben ist: %j", (intro) => {
     expect(splitDunningSalutation(intro)).toEqual({ salutation: "", intro });
   });
