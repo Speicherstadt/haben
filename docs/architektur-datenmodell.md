@@ -95,7 +95,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `journal_lines` | Buchungszeilen mit Konto, Soll, Haben, Steuerschlüssel, Kostenstellen und `euer_gruppierung` (hält durch Kostenstellen geteilte Zeilen für die EÜR-Rundung zusammen) | gesperrt mit der Buchung |
 | `own_accounts` | Eigene Sachkonten | Nummer, Kontenrahmen und Elternkategorie fest, Audit, Sperre gegen `TRUNCATE` |
 | `cost_centers` | Eigene Kostenstellen: Dimension, Kennung (DATEV-Format, 1 bis 36 Zeichen, eindeutig je Dimension), Name, `sphaere` (nur KOST1, Sphäre oder Sammelposten), `betrieb_id` (nur KOST1, Betrieb eines Einzelunternehmens, nie zugleich mit einer Sphäre) und `archived_at` | Kennung, Dimension, Sphäre und Betrieb fest, kein Löschen, Audit, Sperre gegen `TRUNCATE` |
-| `betriebe` | Betriebe eines Einzelunternehmers: Name (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Einkunftsart und `rueckfall` (genau einer, für Buchungszeilen ohne KOST1) | Kein Löschen, höchstens ein Rückfall, Audit, Sperre gegen `TRUNCATE` |
+| `betriebe` | Betriebe eines Einzelunternehmers: Name (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Einkunftsart und `is_fallback` (der Betrieb für Buchungszeilen ohne KOST1) | Kein Löschen, höchstens ein Fallback, Audit, Sperre gegen `TRUNCATE` |
 | `cash_entries` | Kassenbuch: jede Bewegung der Barkasse mit lückenloser Nummer, Beleg oder Art, Buchung | nur anhängen, Bareinnahme nur auf eine festgeschriebene Rechnung, Audit |
 | `bank_imports` | Auszugsdateien und Bankabrufe mit SHA-256, Zeitraum, Salden und gegebenenfalls eigener CSV-Zuordnung | nur anhängen, Audit |
 | `amazon_sp_connections` | Zugang zur Selling Partner API von Amazon, genau eine Zeile | Audit ohne `ciphertext`, TRUNCATE gesperrt |
