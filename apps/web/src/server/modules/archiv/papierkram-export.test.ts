@@ -125,4 +125,56 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     const partial = items.find((item) => item.source === "papierkram-export" && item.number === "304");
     expect(partial).toBeTruthy();
   }, 30_000);
+
+  it("legt gleichnamige Kontakte mit eigener Nummer getrennt an und Kunde und Lieferant zu einem zusammen (#3024)", async () => {
+    const zip = zipSync({
+      "CSVs/Kontakte.csv": strToU8(
+        [
+          "Name;Kontaktart;Kunden-/Lieferantennr.",
+          "Doppel GmbH;Lieferant;L-0007",
+          "Doppel GmbH;Kunde;K-0012",
+          "Zwilling Beratung;Kunde;K-0020",
+          "Zwilling Beratung;Kunde;K-0021",
+        ].join("\n"),
+      ),
+      "CSVs/Rechnungen.csv": strToU8(
+        [
+          "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+          "3001;;Zwilling Beratung;Deutschland;;K-0020;05.01.2026;19.01.2026;Unbezahlt;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+          "3002;;Zwilling Beratung;Deutschland;;K-0021;06.01.2026;20.01.2026;Unbezahlt;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+          "3003;;Doppel GmbH;Deutschland;;K-0012;07.01.2026;21.01.2026;Unbezahlt;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+        ].join("\n"),
+      ),
+      "CSVs/Belege.csv": strToU8(
+        [
+          "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+          "B-3001;Ware;Doppel GmbH;08.01.2026;22.01.2026;;unpaid;-100,00;-19,00;-119,00;0;inland;;;;;;",
+        ].join("\n"),
+      ),
+      "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+    });
+    const kontakte = () => sql`select name, kundennummer, lieferantennummer, is_customer, is_supplier from contacts order by name, kundennummer`;
+    const erwartet = [
+      { name: "Doppel GmbH", kundennummer: "K-0012", lieferantennummer: "L-0007", is_customer: true, is_supplier: true },
+      { name: "Zwilling Beratung", kundennummer: "K-0020", lieferantennummer: null, is_customer: true, is_supplier: false },
+      { name: "Zwilling Beratung", kundennummer: "K-0021", lieferantennummer: null, is_customer: true, is_supplier: false },
+    ];
+    const first = await pk.startPapierkramExportImport("test-user", zip, "papierkram-2026.zip");
+    const lauf = (id: string) =>
+      sql`select (progress->>'contacts')::int as neu, (progress->>'contactsLinked')::int as verknuepft from lexoffice_imports where id = ${id}`;
+    expect(first).toMatchObject({ contacts: 3, imported: 4 });
+    expect(await lauf(first.id)).toEqual([{ neu: 3, verknuepft: 0 }]);
+    expect(await kontakte()).toEqual(erwartet);
+    // Jeder Beleg hängt am Kontakt seiner Nummer, der Beleg ohne Nummer am Kontakt mit der Lieferantenrolle
+    expect(await sql`select v.number, c.kundennummer from lexoffice_vouchers v join contacts c on c.id = v.contact_id order by v.number`).toEqual([
+      { number: "3001", kundennummer: "K-0020" },
+      { number: "3002", kundennummer: "K-0021" },
+      { number: "3003", kundennummer: "K-0012" },
+      { number: "B-3001", kundennummer: "K-0012" },
+    ]);
+
+    const second = await pk.startPapierkramExportImport("test-user", zip, "papierkram-2026-nochmal.zip");
+    expect(await lauf(second.id)).toEqual([{ neu: 0, verknuepft: 3 }]);
+    expect(await kontakte()).toEqual(erwartet);
+  }, 30_000);
 });

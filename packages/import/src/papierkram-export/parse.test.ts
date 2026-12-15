@@ -464,4 +464,38 @@ describe("Papierkram-Export ZIP", () => {
       ["2026-01-13", -11_900],
     ]);
   });
+
+  it("legt gleichnamige Kontakte nur zusammen, wenn sich ihre Nummern nicht widersprechen (#3024)", () => {
+    const preview = readPapierkramExport(
+      sampleZip({
+        "CSVs/Kontakte.csv": strToU8(
+          [
+            "Name;Kontaktart;Kunden-/Lieferantennr.;Straße (Post);E-Mail",
+            "Doppel GmbH;Lieferant;L-0007;Lagerweg 2;",
+            "Zwilling Beratung;Kunde;K-0020;Nordstraße 1;",
+            "doppel gmbh ;Kunde;K-0012;;rechnung@doppel.example",
+            "Zwilling Beratung;Kunde;K-0021;Südstraße 9;",
+            "Einzeln KG;Kunde;K-0030;;",
+          ].join("\n"),
+        ),
+      }),
+    );
+    expect(preview.contacts.map((c) => [c.name, c.art, c.kundennummer, c.lieferantennummer])).toEqual([
+      ["Doppel GmbH", "beide", "K-0012", "L-0007"],
+      ["Zwilling Beratung", "kunde", "K-0020", ""],
+      ["Zwilling Beratung", "kunde", "K-0021", ""],
+      ["Einzeln KG", "kunde", "K-0030", ""],
+    ]);
+    // Die zusammengelegte Zeile ergänzt, was der ersten fehlt, und überschreibt nichts
+    expect(preview.contacts[0]).toMatchObject({ strasse: "Lagerweg 2", email: "rechnung@doppel.example" });
+    expect(preview.contacts[2]).toMatchObject({ strasse: "Südstraße 9" });
+    expect(papierkramExportSummary(preview).contacts).toBe(4);
+    expect(preview.warnings).toContain(
+      "Kontakte.csv: 2 Namen stehen mehrfach darin. 1 Zeile(n) mit einem Kontakt gleichen Namens zusammengelegt (Kunde und Lieferant), 1 gleichnamige(r) Kontakt(e) mit eigener Nummer getrennt angelegt.",
+    );
+  });
+
+  it("warnt nicht, wenn jeder Name in Kontakte.csv einmal vorkommt", () => {
+    expect(readPapierkramExport(sampleZip()).warnings.filter((w) => w.startsWith("Kontakte.csv"))).toEqual([]);
+  });
 });
