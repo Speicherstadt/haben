@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
 import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
 import { Field } from "../../components/Field.tsx";
+import { NewTabLink } from "../../components/NewTabLink.tsx";
 import { UploadButton } from "../../components/UploadButton.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
@@ -109,9 +110,9 @@ export function ZuordnungenListe({
             {a.category === "steuerfrei" && (
               <div className="stack" style={{ gap: 4, alignItems: "flex-start", marginTop: 4 }}>
                 {a.files.map((file) => (
-                  <a key={file.id} className="small" style={{ overflowWrap: "anywhere" }} href={`/api/bankbeleg/${file.id}`} target="_blank" rel="noreferrer">
+                  <NewTabLink key={file.id} className="small" style={{ overflowWrap: "anywhere" }} href={`/api/bankbeleg/${file.id}`}>
                     {file.filename}
-                  </a>
+                  </NewTabLink>
                 ))}
                 {!a.reversed && (
                   <UploadButton

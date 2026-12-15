@@ -1,5 +1,5 @@
 {
-  "id": "5d28f3cf-912a-4dae-bf5d-4eceed15c5fa",
+  "id": "c4f288a8-5f24-4f7a-b979-5e6cf5a046fd",
   "prevId": "3905d8e0-36cb-4966-a12e-af55f7eeb6a3",
   "version": "7",
   "dialect": "postgresql",
@@ -329,108 +329,6 @@
           "value": "\"accounting_transitions\".\"kind\" <> 'direkt' or \"accounting_transitions\".\"corrections\" = '[]'::jsonb"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.allocation_files": {
-      "name": "allocation_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "allocation_id": {
-          "name": "allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "allocation_files_unique": {
-          "name": "allocation_files_unique",
-          "columns": [
-            {
-              "expression": "allocation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "allocation_files_sha256": {
-          "name": "allocation_files_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "allocation_files_allocation_id_allocations_id_fk": {
-          "name": "allocation_files_allocation_id_allocations_id_fk",
-          "tableFrom": "allocation_files",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -6648,6 +6546,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "replaces_id": {
           "name": "replaces_id",
           "type": "uuid",
@@ -6728,6 +6632,21 @@
           "method": "btree",
           "with": {}
         },
+        "delivery_note_drafts_invoice": {
+          "name": "delivery_note_drafts_invoice",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "delivery_note_drafts_replaces": {
           "name": "delivery_note_drafts_replaces",
           "columns": [
@@ -6792,6 +6711,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "delivery_note_drafts_invoice_id_invoices_id_fk": {
+          "name": "delivery_note_drafts_invoice_id_invoices_id_fk",
+          "tableFrom": "delivery_note_drafts",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "delivery_note_drafts_replaces_id_delivery_notes_id_fk": {
           "name": "delivery_note_drafts_replaces_id_delivery_notes_id_fk",
           "tableFrom": "delivery_note_drafts",
@@ -6817,6 +6749,10 @@
         "delivery_note_drafts_recipient_einer": {
           "name": "delivery_note_drafts_recipient_einer",
           "value": "\"delivery_note_drafts\".\"contact_id\" is null or \"delivery_note_drafts\".\"recipient\" is null"
+        },
+        "delivery_note_drafts_ein_bezug": {
+          "name": "delivery_note_drafts_ein_bezug",
+          "value": "\"delivery_note_drafts\".\"order_confirmation_id\" is null or \"delivery_note_drafts\".\"invoice_id\" is null"
         },
         "delivery_note_drafts_external_ref_pair": {
           "name": "delivery_note_drafts_external_ref_pair",
@@ -6868,6 +6804,12 @@
         },
         "order_confirmation_id": {
           "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_id": {
+          "name": "invoice_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -6974,6 +6916,21 @@
           "method": "btree",
           "with": {}
         },
+        "delivery_notes_invoice": {
+          "name": "delivery_notes_invoice",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "delivery_notes_replaces": {
           "name": "delivery_notes_replaces",
           "columns": [
@@ -7047,6 +7004,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "delivery_notes_invoice_id_invoices_id_fk": {
+          "name": "delivery_notes_invoice_id_invoices_id_fk",
+          "tableFrom": "delivery_notes",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "delivery_notes_replaces_fk": {
           "name": "delivery_notes_replaces_fk",
           "tableFrom": "delivery_notes",
@@ -7076,6 +7046,10 @@
         "delivery_notes_external_ref_pair": {
           "name": "delivery_notes_external_ref_pair",
           "value": "(\"delivery_notes\".\"external_source\" is null) = (\"delivery_notes\".\"external_id\" is null)"
+        },
+        "delivery_notes_ein_bezug": {
+          "name": "delivery_notes_ein_bezug",
+          "value": "\"delivery_notes\".\"order_confirmation_id\" is null or \"delivery_notes\".\"invoice_id\" is null"
         },
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",

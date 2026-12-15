@@ -54,7 +54,8 @@ describe("„Zugeordnet“ im Bankabgleich verlinkt Rechnung oder Beleg (#2187)"
     expect(liste([direkt])).toContain("Beleg hochladen");
     const aufgehoben = liste([{ ...direkt, reversed: true }]);
     expect(aufgehoben).toContain('href="/api/bankbeleg/pdf"');
-    expect(aufgehoben).toContain("Abrechnung.pdf");
+    expect(aufgehoben).toContain('target="_blank" rel="noopener noreferrer"');
+    expect(aufgehoben).toContain('Abrechnung.pdf<span class="visually-hidden"> (öffnet in neuem Tab)</span>');
     expect(aufgehoben).not.toContain("Beleg hochladen");
   });
 

@@ -256,7 +256,7 @@ function SettingsPage() {
       <SettingsHead area={area} uebersicht={uebersicht} />
       <div className="settings-layout" data-uebersicht={uebersicht || undefined}>
         <SettingsNav areas={areas} current={bereich} uebersicht={uebersicht} />
-        <div className="stack settings-content" aria-label={area.label}>
+        <div className="stack settings-content">
           {bereich === "firma" && (
             <>
               <CompanyForm />

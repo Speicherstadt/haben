@@ -63,7 +63,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
   // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   await page.getByLabel("Empfänger", { exact: true }).fill("Nordwerk Software GmbH, Lager Süd");
   await page.getByLabel("Straße und Hausnummer").fill("Lagerweg 7");
   await page.getByLabel("PLZ", { exact: true }).fill("80331");
@@ -104,7 +104,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
   await expect(page.getByLabel("Eigene Auftragsnummer (optional)")).toHaveValue(/^AN-\d{4}-001$/);
-  await expect(page.getByLabel("Nur für diesen Beleg", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Abweichende Lieferanschrift", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Empfänger", { exact: true })).toHaveValue("Nordwerk Software GmbH, Lager Süd");
   // Den Entwurf wieder verwerfen; das Angebot lässt sich danach erneut abrechnen
   await editorMenue(page, "Entwurf löschen");
@@ -216,7 +216,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("button", { name: "Zusatztext zu Position 1" }).click();
   await page.getByLabel("Zusatztext zu Position 1 (optional)").fill("S/N 1001\nS/N 1002");
   // Abweichende Lieferanschrift; neben dem PDF bricht sie nach der Breite des Formulars um, der Ort bleibt bedienbar
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
   await entwurf.getByLabel("Empfänger", { exact: true }).fill("Baustelle Nord");
   await entwurf.getByLabel("Straße und Hausnummer").fill("Feldweg 1");
@@ -324,7 +324,7 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   // Ausgeblendet (Einstellungen › Bereiche) entfällt der Knopf an der Bestätigung; vorhandene Lieferscheine bleiben sichtbar
   await gehe(page, "/einstellungen?bereich=bereiche");
   const lieferscheine = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
-  await expect(lieferscheine).toHaveAccessibleDescription("Blendet auch den Knopf an der Auftragsbestätigung aus");
+  await expect(lieferscheine).toHaveAccessibleDescription("Blendet auch den Knopf an Auftragsbestätigung und Rechnung aus");
   await lieferscheine.uncheck();
   await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
   await go("/auftragsbestaetigungen");
@@ -356,7 +356,7 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  await entwurf.getByRole("radio", { name: "Empfänger eintippen" }).check();
+  await entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" }).check();
   await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
   await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
   await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
@@ -433,6 +433,126 @@ test("Freier Lieferschein: beim Kundenwechsel folgt die Lieferanschrift dem neue
   await page.getByRole("button", { name: "Entwurf löschen" }).click();
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/lieferscheine$/);
+});
+
+test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde kein Kunde mehr oder archiviert ist; Fokus bei „Position hinzufügen“ (#390, #913)", async () => {
+  /** Ändert den Kontakt von außen, wie es die Kontaktseite tut */
+  const kontaktAendern = async (aenderung: "rolle" | "archiv") => {
+    const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+    try {
+      await sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'e2e', true)`;
+        if (aenderung === "rolle") await tx`update contacts set is_customer = false, is_supplier = true where name = 'Bodenseewerft Bregenz GmbH'`;
+        else await tx`update contacts set archived_at = now() where name = 'Bodenseewerft Bregenz GmbH'`;
+      });
+    } finally {
+      await sql.end();
+    }
+  };
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`insert into contacts (name, strasse, plz, ort, land, is_customer, is_supplier, lieferanschriften) values
+        ('Bodenseewerft Bregenz GmbH', 'Seestraße 1', '6900', 'Bregenz', 'AT', true, false,
+         ${sql.json([{ name: "Bodenseewerft Halle 2", strasse: "Hafenweg 4", plz: "6900", ort: "Bregenz", land: "AT", vorgabe: true }])})`;
+    });
+  } finally {
+    await sql.end();
+  }
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await kundeWaehlen(page, "Bodenseewerft Bregenz GmbH · Bregenz");
+  await bezeichnungUndMenge(entwurf, "Rettungsinsel (Leihe)", "1");
+  // „Position hinzufügen“ behält den Fokus, die neue Position bekommt ihre Linie (docs/barrierefreiheit.md)
+  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
+  await expect(entwurf.getByRole("button", { name: "Position hinzufügen" })).toBeFocused();
+  await entwurf.getByRole("combobox", { name: "Bezeichnung Position 2" }).fill("Schwimmwesten");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+
+  // Kunde und Lieferanschrift in Österreich: kein Hinweis auf ein anderes Land
+  const anderesLand = entwurf.getByText(/der Kunde sitzt in/);
+  await expect(anderesLand).toHaveCount(0);
+  // Nimmt die Kontaktseite die Kundenrolle weg oder archiviert ihn, fehlt er in der Auswahl; Lieferanschrift und Land bleiben
+  for (const aenderung of ["rolle", "archiv"] as const) {
+    await kontaktAendern(aenderung);
+    await gehe(page, new URL(page.url()).pathname);
+    await expect(entwurf.getByLabel("Gespeicherte Anschrift", { exact: true })).toBeChecked();
+    await expect(entwurf.getByRole("combobox", { name: "Gespeicherte Lieferanschrift" })).toHaveText(/Bodenseewerft Halle 2/);
+    await expect(anderesLand).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
+});
+
+test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den Kontakten (#390)", async () => {
+  /** Setzt das Nummernformat und gibt das bisherige zurück */
+  const format = async (wert: string) => {
+    const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+    try {
+      return await sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'e2e', true)`;
+        const [alt] = await tx<{ format: string }[]>`select delivery_note_number_format as format from company where id = 1`;
+        await tx`update company set delivery_note_number_format = ${wert} where id = 1`;
+        return alt!.format;
+      });
+    } finally {
+      await sql.end();
+    }
+  };
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  const ohneKontakt = entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" });
+  const kunde = entwurf.getByRole("radio", { name: "Kunde aus den Kontakten" });
+  const loeschen = async () => {
+    await page.getByRole("button", { name: "Entwurf löschen" }).click();
+    await bestaetigen(page, "Entwurf löschen");
+    await page.waitForURL(/\/lieferscheine$/);
+  };
+  // Ein Entwurf an einen Empfänger ohne Kontakt, gespeichert, bevor {KUNDENNR} ins Nummernformat kam
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await ohneKontakt.check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Hannover");
+  await bezeichnungUndMenge(entwurf, "Messestand", "1");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  const alterEntwurf = new URL(page.url()).pathname;
+  const bisher = await format("LS-{KUNDENNR}-{JJJJ}-{NNN}");
+  try {
+    // Gesperrt mit Grund daneben (DESIGN.md, Felder): Ohne Kundennummer ließe er sich nicht festschreiben
+    const grund = "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an.";
+    // Die gespeicherte Wahl bleibt sichtbar gewählt und nicht gesperrt; der Grund steht trotzdem da (DESIGN.md, Felder)
+    await gehe(page, alterEntwurf);
+    await expect(ohneKontakt).toBeChecked();
+    await expect(ohneKontakt).toBeEnabled();
+    await expect(entwurf.getByText(grund)).toBeVisible();
+    // Festschreiben fragt nicht erst nach: Die Meldung steht an der Auswahl, der Fokus auf dem Kunden
+    await page.getByRole("button", { name: "Festschreiben" }).click();
+    await expect(entwurf.getByText("Wähle einen Kunden aus den Kontakten.")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(kunde).toBeFocused();
+    await loeschen();
+
+    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+    await expect(ohneKontakt).toBeDisabled();
+    await expect(ohneKontakt).toHaveAccessibleDescription(grund);
+    await expect(entwurf.getByText(grund)).toBeVisible();
+    await expect(entwurf.getByRole("link", { name: "Nummernformat" })).toHaveAttribute("href", "/einstellungen?bereich=rechnungen");
+    await expect(kunde).toBeChecked();
+    await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+    await loeschen();
+  } finally {
+    await format(bisher);
+  }
 });
 
 async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {
@@ -1214,7 +1334,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
     { name: "abnahme.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Abnahme") },
   ]);
   await expect(anhaenge.getByText("stundenzettel.pdf: angehängt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   // Nur PDF, am Inhalt erkannt: ein Bild mit der Endung .pdf wird abgelehnt
   await auswahl.setInputFiles([{ name: "foto.pdf", mimeType: "application/pdf", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }]);
   await expect(anhaenge.getByText("foto.pdf: Als Anhang sind nur PDF-Dateien erlaubt.")).toBeVisible();
@@ -1223,11 +1343,11 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   const anhangRueckfrage = page.getByRole("dialog", { name: "abnahme.pdf entfernen?" });
   await expect(anhangRueckfrage).toContainText("aus Haben gelöscht");
   await anhangRueckfrage.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   await anhaenge.getByRole("button", { name: "abnahme.pdf entfernen" }).click();
   await bestaetigen(page, "Entfernen");
   await expect(anhaenge.getByText("abnahme.pdf: entfernt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf", exact: true })).toHaveCount(0);
+  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf (öffnet in neuem Tab)", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
@@ -1317,14 +1437,14 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
     { name: "intern.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Intern") },
   ]);
   await expect(anhaenge.getByText("AGB.pdf: angehängt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "intern.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "intern.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   // Dieselbe Datei ein zweites Mal hängt nicht doppelt
   await auswahl.setInputFiles([{ name: "AGB-Kopie.pdf", mimeType: "application/pdf", buffer: attachmentPdf("AGB") }]);
   await expect(anhaenge.getByText("AGB-Kopie.pdf: hängt schon an diesem Angebot.")).toBeVisible();
   await anhaenge.getByRole("button", { name: "intern.pdf entfernen" }).click();
   await bestaetigen(page, "Entfernen");
   await expect(anhaenge.getByText("intern.pdf: entfernt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "intern.pdf", exact: true })).toHaveCount(0);
+  await expect(anhaenge.getByRole("link", { name: "intern.pdf (öffnet in neuem Tab)", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
@@ -1364,7 +1484,7 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
     { name: "Widerrufsbelehrung.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Widerruf") },
   ]);
   await expect(standard.getByText("AGB.pdf: angehängt.")).toBeVisible();
-  await expect(standard.getByRole("link", { name: "Widerrufsbelehrung.pdf", exact: true })).toBeVisible();
+  await expect(standard.getByRole("link", { name: "Widerrufsbelehrung.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
 
   await go("/angebote/neu");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
@@ -1375,7 +1495,7 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
-  await expect(anhaenge.getByRole("link", { name: "AGB.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "AGB.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   // Für dieses Angebot ohne Widerrufsbelehrung; die Einstellung bleibt
   await anhaenge.getByRole("button", { name: "Widerrufsbelehrung.pdf entfernen" }).click();
   await bestaetigen(page, "Entfernen");
@@ -1410,8 +1530,31 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
-  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein", exact: true }).getAttribute("href"))!);
-  expect(lieferschein.headers()["content-type"]).toBe("application/pdf");
+  // Lieferschein aus der Rechnung (#390): Entwurf mit ihren Positionen ohne Preise, festgeschrieben mit eigener Nummer
+  const rechnungUrl = page.url();
+  // Die Karte „Lieferscheine“ an der Rechnung (#2995): noch keiner, der Knopf steht in ihr statt im Kopf
+  const lieferscheine = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(lieferscheine).toContainText("Noch kein Lieferschein. Ein neuer übernimmt die Positionen der Rechnung ohne Preise.");
+  await expect(page.locator(".page-head").getByRole("button", { name: "Lieferschein anlegen" })).toHaveCount(0);
+  await lieferscheine.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
+  const ausRechnung = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await expect(ausRechnung.getByRole("combobox", { name: "Bezeichnung Position 1" })).toHaveValue("1. Abschlag Relaunch Website");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ })).toBeVisible({ timeout: 30_000 });
+  const lieferschein = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Lieferschein ", "").trim();
+  await go("/lieferscheine");
+  // Die Spalte Bezug nennt die Rechnung
+  await expect(page.getByRole("region", { name: "Liste der Lieferscheine" }).getByRole("link").filter({ hasText: number })).toHaveText(
+    /^LS-\d{4}-\d{3}Rheinpixel GmbH/,
+  );
+  await go(new URL(rechnungUrl).pathname);
+  // Zurück an der Rechnung steht er in ihrer Karte, mit Link
+  await expect(lieferscheine.getByRole("link", { name: `Lieferschein ${lieferschein}` })).toBeVisible();
+  await expect(lieferscheine).toContainText("Festgeschrieben");
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
   await page.waitForURL(/rechnungen\/neu\?schluss=/);
@@ -1661,7 +1804,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   const nummer = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Rechnung ", "").trim();
   const datei = `Stundennachweis-${nummer.replace(/[\\/:*?"<>|\s]+/g, "-")}.pdf`;
   const anhaenge = page.getByRole("region", { name: "Anhänge" });
-  await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: `${datei} (öffnet in neuem Tab)`, exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
   // Festgeschrieben ist der Nachweis ein Anhang; die Aktion des Entwurfs fällt weg
   await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toBeVisible();
@@ -2769,9 +2912,9 @@ test("Rechnungseditor: ein Fehler im zugeklappten Abschnitt klappt ihn auf und s
   await go("/rechnungen/neu");
   await einePositionAusfuellen();
 
-  // Prüfung im Browser: Die Lieferanschrift „Nur für diesen Beleg“ ist unvollständig
+  // Prüfung im Browser: Die Lieferanschrift „Abweichende Lieferanschrift“ ist unvollständig
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   await zuklappen("Bestellung und Lieferung");
   await speichern.click();
   await abschnittOffen("Bestellung und Lieferung", true);
@@ -2839,7 +2982,7 @@ test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem 
 
   // Die Lieferanschrift steht im Angebot ebenso eingeklappt
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   await zuklappen("Bestellung und Lieferung");
   await speichern.click();
   await abschnittOffen("Bestellung und Lieferung", true);
