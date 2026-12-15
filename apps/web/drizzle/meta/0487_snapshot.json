@@ -1,5 +1,5 @@
 {
-  "id": "c44a3fdc-60bb-4b3a-ab5a-209c4bfc0f5d",
+  "id": "a14aa49a-c6a4-42b3-8a0d-5083ca6115c0",
   "prevId": "46b4fe19-c293-4899-b7f9-e5cf20f4c741",
   "version": "7",
   "dialect": "postgresql",
@@ -14325,53 +14325,101 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.kleinunternehmer_changes": {
-      "name": "kleinunternehmer_changes",
+    "public.leased_vehicle_years": {
+      "name": "leased_vehicle_years",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
-          "type": "bigint",
+          "type": "uuid",
           "primaryKey": true,
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "kleinunternehmer": {
-          "name": "kleinunternehmer",
-          "type": "boolean",
+        "year": {
+          "name": "year",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true
         },
-        "explicit_date": {
-          "name": "explicit_date",
-          "type": "boolean",
+        "private_use": {
+          "name": "private_use",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
-        "source": {
-          "name": "source",
-          "type": "text",
+        "private_use_vat": {
+          "name": "private_use_vat",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": "'setting'"
+          "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "leased_vehicle_years_year": {
+          "name": "leased_vehicle_years_year",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "kleinunternehmer_changes_id_audit_log_seq_fk": {
-          "name": "kleinunternehmer_changes_id_audit_log_seq_fk",
-          "tableFrom": "kleinunternehmer_changes",
-          "tableTo": "audit_log",
+        "leased_vehicle_years_vehicle_id_leased_vehicles_id_fk": {
+          "name": "leased_vehicle_years_vehicle_id_leased_vehicles_id_fk",
+          "tableFrom": "leased_vehicle_years",
+          "tableTo": "leased_vehicles",
           "columnsFrom": [
-            "id"
+            "vehicle_id"
           ],
           "columnsTo": [
-            "seq"
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leased_vehicle_years_entry_id_journal_entries_id_fk": {
+          "name": "leased_vehicle_years_entry_id_journal_entries_id_fk",
+          "tableFrom": "leased_vehicle_years",
+          "tableTo": "journal_entries",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -14380,18 +14428,111 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.leased_vehicles": {
+      "name": "leased_vehicles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "list_price": {
+          "name": "list_price",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "drive": {
+          "name": "drive",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat": {
+          "name": "vat",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lease_start": {
+          "name": "lease_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opening_date": {
+          "name": "opening_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_end": {
+          "name": "lease_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
       "checkConstraints": {
-        "kleinunternehmer_changes_date": {
-          "name": "kleinunternehmer_changes_date",
-          "value": "isfinite(\"kleinunternehmer_changes\".\"effective_date\") and \"kleinunternehmer_changes\".\"effective_date\" >= '0001-01-01'"
+        "leased_vehicles_list_price_positive": {
+          "name": "leased_vehicles_list_price_positive",
+          "value": "\"leased_vehicles\".\"list_price\" > 0"
         },
-        "kleinunternehmer_changes_source": {
-          "name": "kleinunternehmer_changes_source",
-          "value": "\"kleinunternehmer_changes\".\"source\" = 'setting' or (\"kleinunternehmer_changes\".\"source\" in ('used_default', 'reset') and not \"kleinunternehmer_changes\".\"kleinunternehmer\" and not \"kleinunternehmer_changes\".\"explicit_date\")"
+        "leased_vehicles_rate": {
+          "name": "leased_vehicles_rate",
+          "value": "\"leased_vehicles\".\"rate\" in (100, 50, 25)"
         },
-        "kleinunternehmer_changes_explicit": {
-          "name": "kleinunternehmer_changes_explicit",
-          "value": "not \"kleinunternehmer_changes\".\"kleinunternehmer\" or not \"kleinunternehmer_changes\".\"explicit_date\""
+        "leased_vehicles_lease_end": {
+          "name": "leased_vehicles_lease_end",
+          "value": "\"leased_vehicles\".\"lease_end\" is null or \"leased_vehicles\".\"lease_end\" >= \"leased_vehicles\".\"lease_start\""
+        },
+        "leased_vehicles_opening_date": {
+          "name": "leased_vehicles_opening_date",
+          "value": "\"leased_vehicles\".\"opening_date\" is null or (\"leased_vehicles\".\"opening_date\" > \"leased_vehicles\".\"lease_start\" and extract(day from \"leased_vehicles\".\"opening_date\") = 1 and (\"leased_vehicles\".\"lease_end\" is null or \"leased_vehicles\".\"lease_end\" >= \"leased_vehicles\".\"opening_date\"))"
         }
       },
       "isRLSEnabled": false

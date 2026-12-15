@@ -416,7 +416,7 @@ Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine 
 
 [Ohne Vorsteuerabzug](#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €. Gerundet werden Brutto- und Steueranteil je kaufmännisch: 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €.
 
-Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
 
 ### Nach Fläche
 

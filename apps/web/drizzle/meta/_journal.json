@@ -3414,15 +3414,36 @@
     {
       "idx": 487,
       "version": "7",
-      "when": 1797270280862,
-      "tag": "0487_kleinunternehmer_changes",
+      "when": 1797268428660,
+      "tag": "0487_geleaste_fahrzeuge",
       "breakpoints": true
     },
     {
       "idx": 488,
       "version": "7",
-      "when": 1797270283037,
-      "tag": "0488_kleinunternehmer_changes_trigger",
+      "when": 1797268432327,
+      "tag": "0488_geleaste_fahrzeuge_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1797274181042,
+      "tag": "0489_privatnutzung_fahrrad",
+      "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1797315532119,
+      "tag": "0490_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1797315535035,
+      "tag": "0491_kleinunternehmer_changes_trigger",
       "breakpoints": true
     }
   ]

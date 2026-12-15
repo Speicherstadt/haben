@@ -742,7 +742,33 @@ test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Name
 
   await formular.getByRole("button", { name: "Buchen" }).click();
   await expect(monate).toHaveAccessibleDescription("Wähl mindestens einen Monat mit Mittelpunkt.");
-  await expect(monate.getByRole("checkbox", { name: "Januar", exact: true })).toBeFocused();
+  const januar = monate.getByRole("checkbox", { name: "Januar", exact: true });
+  await expect(januar).toBeFocused();
+  // Der Fokus kommt hier vom Mausklick auf „Buchen“, da greift `:focus-visible` der Feldregel nicht; das Kästchen trägt
+  // seinen Ring über `.monats-haken input:focus` (styles.css, DESIGN.md › Felder). Ohne die Regel steht `outlineStyle: none`.
+  const ring = await januar.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent)";
+    el.parentElement?.append(probe);
+    const akzent = getComputedStyle(probe).color;
+    probe.remove();
+    const stil = getComputedStyle(el);
+    return { art: stil.outlineStyle, breite: stil.outlineWidth, abstand: stil.outlineOffset, farbe: stil.outlineColor, akzent };
+  });
+  expect(ring, "Ring am fokussierten Kästchen").toMatchObject({ art: "solid", breite: "2px", abstand: "-1px" });
+  // Das Kästchen ist ein natives Kontrollkästchen: es malt mit `accent-color`, der Ring liegt als Kontur darüber
+  expect(ring.farbe, "Ring in der Akzentfarbe").toBe(ring.akzent);
+  // Der Ring gehört ums Kästchen, nicht um das Feld: `min-height: var(--control-h)` an `.field input` machte daraus einen
+  // 13 × 40 px hohen Kasten, und die Kontur zog sich um ihn. Gemessen wird deshalb die Kastengröße selbst (#3059)
+  const kasten = await januar.boundingBox();
+  expect(kasten, "Kästchen ist messbar").not.toBeNull();
+  expect({ breite: Math.round(kasten?.width ?? 0), hoehe: Math.round(kasten?.height ?? 0) }, "Größe des Kästchens in px").toEqual({ breite: 13, hoehe: 13 });
+  // Die Klickfläche trägt die Zeile: `.monats-haken-feld` steht auf `min-height: var(--control-h)` (40px, auf Touchgeräten
+  // 44px), damit ein Monat wie ein Eingabefeld zu treffen ist. Ohne die Zeile misst sie nur die 19px der Schrift (#3059)
+  for (const feld of await monate.locator("label").all()) {
+    await expect(feld).toHaveClass(/\bmonats-haken-feld\b/);
+    expect((await feld.boundingBox())?.height ?? 0, "Höhe der Klickzeile in px").toBeGreaterThanOrEqual(40);
+  }
 });
 
 // FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer

@@ -37,7 +37,7 @@ export async function protokollEintragen(sql: postgres.Sql, eintraege: Frueherer
   });
 }
 
-/** Nur in den Gegenproben zu #2799: Umstellungen in die Vergangenheit rücken, angegebene Tage bleiben stehen. */
+/** In Tests die Umstellung in Protokoll und Verlauf zurückdatieren. Ausdrücklich angegebene Wechseltage bleiben stehen. */
 export async function wechseltageSetzen(sql: postgres.Sql, tage: Record<number, string>): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`set local session_replication_role = replica`;

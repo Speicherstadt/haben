@@ -2,7 +2,7 @@ import type postgres from "postgres";
 
 type Reader = postgres.Sql | postgres.TransactionSql;
 /**
- * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (0455, 0488).
+ * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (0455, 0491).
  * Mit Schreibrecht hängte die App erfundene Einträge als gültige Glieder an die Kette. Formate, Dokumente und Inhalte der
  * Siegel (0480) schreiben Migration und haben_seal; mit Schreibrecht legte die App ein Format mit eigener Dokumentfunktion an.
  */

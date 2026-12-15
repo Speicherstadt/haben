@@ -94,12 +94,13 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab aus dem bisherigen Protok
     const json = (v: object | null) => (v === null ? null : JSON.stringify(v));
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
-      const [{ seq }] = await tx<{ seq: string }[]>`
+      const [eintrag] = await tx<{ seq: string }[]>`
         insert into audit_log (at, actor, table_name, row_id, action, old_value, new_value, seq, prev_hash, row_hash)
         select ${at}::timestamptz, 'test', ${tabelle}, '1', ${aktion}, ${json(alt)}::jsonb, ${json(neu)}::jsonb, coalesce(max(seq), 0) + 1,
           coalesce((select row_hash from audit_log order by seq desc limit 1), haben_audit_genesis()), ''::bytea
         from audit_log returning seq`;
-      await tx`update audit_log a set row_hash = haben_audit_hash(a.prev_hash, a) where seq = ${seq}`;
+      if (!eintrag) throw new Error("Der Protokolleintrag fehlt.");
+      await tx`update audit_log a set row_hash = haben_audit_hash(a.prev_hash, a) where seq = ${eintrag.seq}`;
       await tx`update audit_chain set (seq, hash) = (select seq, row_hash from audit_log order by seq desc limit 1) where id = 1`;
     });
   }

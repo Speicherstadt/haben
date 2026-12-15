@@ -565,7 +565,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(euer.figures).toMatchObject({
       steuerpflichtig: 400_000,
       vereinnahmteUst: 76_000 + 12 * 8_953,
-      privateKfz: 12 * 14_725,
+      privateKfz: 12 * 14_700,
       telekommunikation: 3857,
       arbeitsmittel: 1000,
       uebrige: 990,
@@ -573,7 +573,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
       vorsteuer: 923,
       gezahlteUst: 50_000,
       // Privatüberweisung, Privatnutzung mit Umsatzsteuer; Einlage: privat bezahlter Beleg
-      entnahmen: 300_000 + 12 * (14_725 + 8_953),
+      entnahmen: 300_000 + 12 * (14_700 + 8_953),
       einlagen: 1_190,
     });
     expect(euer.anlagen).toEqual([
@@ -594,7 +594,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
 
     // Wechsel auf SKR04 zum neuen Jahr: Entnahmen und Einlagen des Vorjahres zählen in dessen Kontenrahmen weiter
     await sql`update company set kontenrahmen = 'SKR04'`;
-    expect((await annual.euerYear(2025)).figures).toMatchObject({ entnahmen: 300_000 + 12 * (14_725 + 8_953), einlagen: 1_190 });
+    expect((await annual.euerYear(2025)).figures).toMatchObject({ entnahmen: 300_000 + 12 * (14_700 + 8_953), einlagen: 1_190 });
     await sql`update company set kontenrahmen = 'SKR03'`;
 
     await sql`update company set einkunftsart = null`;
