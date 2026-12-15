@@ -28,10 +28,6 @@ import { tageText } from "./-mahnung-texte.ts";
 
 type CardProps = { draft: DunningDraft; form: DunningForm };
 
-/** Was „erstellen“ bewirkt; steht in der Karte „Forderung“, der Knopf zeigt per `aria-describedby` darauf */
-export const CREATE_HINT = "Haben speichert die Mahnung als PDF. Danach lässt sie sich nicht mehr ändern.";
-export const CREATE_HINT_ID = "mahnung-erstellen-hinweis";
-
 /** Basispunkte als Prozent: 127 → „1,27 %“ */
 const percent = (basisPoints: BasisPoints) => `${formatHundredths(basisPoints)} %`;
 
@@ -98,9 +94,6 @@ export function ClaimCard({ draft, form }: CardProps) {
       <PlaceholderField label="Schluss" placeholders={placeholders} value={form.closing}>
         {(control) => <FormattedTextarea {...control} value={form.closing} onChange={(e) => form.setClosing(e.target.value)} maxLength={2000} rows={3} />}
       </PlaceholderField>
-      <p id={CREATE_HINT_ID} className="small muted">
-        {CREATE_HINT}
-      </p>
       {amounts.total > amounts.open && (
         <p className="small muted">
           Gebühren und Zinsen sind keine Rechnung: Zahlt der Kunde sie, ordnest du den Mehrbetrag im Bankabgleich „Mahngebühren und Verzugszinsen“ zu.

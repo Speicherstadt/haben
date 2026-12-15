@@ -494,7 +494,7 @@ test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf 
   const knoepfe = kopf.locator(":scope > .btn");
   await expect(knoepfe).toHaveText(["Zahlungserinnerung erstellen"]);
   await expect(knoepfe).toHaveClass(/btn-primary/);
-  await expect(knoepfe).toHaveAccessibleDescription("Haben speichert die Mahnung als PDF. Danach lässt sie sich nicht mehr ändern.");
+  await expect(knoepfe).toHaveAccessibleDescription("Danach nicht mehr änderbar, Haben speichert das PDF");
   await expect(kopf).toHaveCSS("flex-direction", "row");
   await knoepfe.focus();
   await page.keyboard.press("Tab");
@@ -584,6 +584,7 @@ test("Mahnung am Handy: Die Aktionen stehen in der Leiste unten, der Kopf zeigt 
     await einleitung.fill("");
     await leiste.getByRole("button", { name: "Erstellen" }).click();
     await expect(einleitung).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(einleitung).toHaveAccessibleDescription(/^Trag eine Einleitung ein\./);
 
     // Wird das Fenster breiter, geht der Fokus auf den gleichen Knopf im Kopf, auch wenn er dort anders heißt
@@ -712,7 +713,24 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   const mahnseite = new URL(page.url()).pathname;
   await warteAufSeite(page);
-  await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+  // Rückfrage mit dem, was bestätigt wird; Esc erstellt nichts und gibt den Fokus zurück (DESIGN.md, Rückfragen)
+  const erstellen = page.locator(".page-head").getByRole("button", { name: "Zahlungserinnerung erstellen" });
+  const rueckfrage = page.getByRole("dialog", { name: "Zahlungserinnerung erstellen?" });
+  const zuZahlen = await page
+    .getByRole("region", { name: "Forderung" })
+    .getByRole("row", { name: /^Zu zahlen/ })
+    .getByRole("cell")
+    .textContent();
+  await erstellen.click();
+  await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await expect(rueckfrage.locator("dt")).toHaveText(["Rechnung", "Kunde", "Neue Zahlungsfrist", "Zu zahlen"]);
+  await expect(rueckfrage.locator("dd").last()).toHaveText(zuZahlen ?? "");
+  await page.keyboard.press("Escape");
+  await expect(rueckfrage).toHaveCount(0);
+  await expect(erstellen).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe(mahnseite);
+  await erstellen.click();
+  await rueckfrage.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   const rechnungsseite = new URL(page.url()).pathname;
   const mahnungen = page.getByRole("region", { name: "Mahnungen" });

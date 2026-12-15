@@ -1,7 +1,7 @@
 import { DUNNING_LEVELS } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { ActionBar } from "../../../../components/ActionBar.tsx";
 import { DesignPanel, useDesignDraft } from "../../../../components/DesignPanel.tsx";
 import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
@@ -12,7 +12,8 @@ import { saveBase64File } from "../../../../lib/download.ts";
 import { useAction } from "../../../../lib/use-action.ts";
 import { useLoadedState } from "../../../../lib/use-loaded-state.ts";
 import { createDunningFn, dunningDraftPdfFn, getDunningDraft } from "../../../../server/functions/dunning.ts";
-import { ClaimCard, CREATE_HINT, CREATE_HINT_ID, DunningDataCard } from "./-dunning-cards.tsx";
+import { ClaimCard, DunningDataCard } from "./-dunning-cards.tsx";
+import { CREATE_HINT, CREATE_HINT_ID, CreateDunningDialog } from "./-dunning-confirm.tsx";
 import { useDunningForm } from "./-dunning-form.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/mahnwesen/$id")({
@@ -26,7 +27,7 @@ const FORM_ID = "dunning-form";
 function NewDunningPage() {
   const draft = Route.useLoaderData();
   const form = useDunningForm(draft);
-  const { busy, notice, onSubmit, onDraftPdf } = useDunningActions(draft.invoice.id, form);
+  const { busy, notice, confirm, onSubmit, onDraftPdf } = useDunningActions(draft.invoice.id, form);
   const preview = useDocumentPreview();
   const designDraft = useDesignDraft(draft.design);
   const [logo, setLogo] = useLoadedState(draft.logo);
@@ -52,6 +53,9 @@ function NewDunningPage() {
         <div className="actions editor-actions">
           <PreviewButton preview={preview} />
           {createButton(`${label} erstellen`)}
+          <span id={CREATE_HINT_ID} hidden>
+            {CREATE_HINT}
+          </span>
           <MoreActionsMenu items={menu} />
         </div>
       </div>
@@ -77,16 +81,18 @@ function NewDunningPage() {
         <ActionBarPreviewButton preview={preview} />
         {createButton("Erstellen")}
       </ActionBar>
+      <CreateDunningDialog {...confirm} draft={draft} form={form} />
     </>
   );
 }
 
-/** Entwurf als PDF und Erstellen, beide erst nach der Prüfung der Felder */
+/** Entwurf als PDF und Erstellen, beide erst nach der Prüfung der Felder; Erstellen fragt danach nach */
 function useDunningActions(invoiceId: string, { check, input }: ReturnType<typeof useDunningForm>) {
   const navigate = useNavigate();
   const create = useServerFn(createDunningFn);
   const draftPdf = useServerFn(dunningDraftPdfFn);
   const { busy, notice, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
 
   // Prüfausdruck mit dem Vermerk ENTWURF; gespeichert wird nichts, die Stufe bleibt frei
   function onDraftPdf() {
@@ -96,7 +102,10 @@ function useDunningActions(invoiceId: string, { check, input }: ReturnType<typeo
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!check()) return;
+    if (check()) setConfirming(true);
+  }
+
+  function onConfirm() {
     void run(async () => {
       const result = await create({ data: input });
       window.open(`/api/mahnung/${result.id}`, "_blank", "noopener");
@@ -104,5 +113,5 @@ function useDunningActions(invoiceId: string, { check, input }: ReturnType<typeo
     });
   }
 
-  return { busy, notice, onSubmit, onDraftPdf };
+  return { busy, notice, confirm: { open: confirming, onConfirm, onClose: () => setConfirming(false) }, onSubmit, onDraftPdf };
 }
