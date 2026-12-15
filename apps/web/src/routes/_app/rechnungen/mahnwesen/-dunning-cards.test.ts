@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../server/functions/dunning.ts", () => ({ getDunningDraft: () => undefined }));
-const { ClaimTotals, extrasSummary, interestOptions, levelOptions } = await import("./-dunning-cards.tsx");
+const { ClaimTotals, interestOptions, levelOptions } = await import("./-dunning-cards.tsx");
 
 const amounts = (input: Partial<Parameters<typeof dunningAmounts>[0]> = {}) =>
   dunningAmounts({ open: 100_000, dueDate: "2026-11-30", date: "2026-12-15", fee: 500, flatFee: false, interestRate: null, ...input });
@@ -45,12 +45,5 @@ describe("Forderung im Mahnungseditor", () => {
       "Offener Rechnungsbetrag: 1.000,00 €|Verzugspauschale: 40,00 €|Zinsen 10,27 % für 15 Tage: 4,22 €|Zu zahlen: 1.044,22 €|",
     );
     expect(totals(amounts({ date: "2026-12-01", interestRate: 1027 }))).toContain("Zinsen 10,27 % für 1 Tag: 0,28 €");
-  });
-
-  it("sagt im Titel des eingeklappten Abschnitts, was gesetzt ist", () => {
-    const summary = (...args: Parameters<typeof extrasSummary>) => extrasSummary(...args).replace(/ /g, " ");
-    expect(summary("", amounts())).toBe("keine");
-    expect(summary("", amounts({ flatFee: true }))).toBe("Pauschale 40,00 €");
-    expect(summary("geschaeftskunde", amounts({ flatFee: true, interestRate: 1027 }))).toBe("Zinsen 4,22 €, Pauschale 40,00 €");
   });
 });

@@ -118,7 +118,7 @@ Im Formular legst du fest:
 | Verzugspauschale | 40 € nach § 288 Abs. 5 BGB, nur gegenüber Geschäftskunden. Von Mahngebühr und Pauschale zählt nur der höhere Betrag. |
 | Einleitung und Schluss | Vorlage je Stufe oder der [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) der Stufe, frei änderbar, auch [fett, kursiv und Listen](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen). Die Anrede „Sehr geehrte Damen und Herren,“ setzt Haben selbst davor |
 
-Verzugszinsen und Verzugspauschale stehen eingeklappt unter der Karte **Forderung**, die auch den Gesamtbetrag zeigt. Oben rechts im Kopf, am Handy in der Leiste unten:
+Die Karte **Forderung** zeigt den Gesamtbetrag. Oben rechts im Kopf, am Handy in der Leiste unten:
 
 - **Vorschau** zeigt das Blatt der Mahnung, während du änderst ([wie bei der Rechnung](rechnungen.md#vorschau)).
 - **Entwurf als PDF herunterladen** im Menü **⋯** lädt sie mit dem Vermerk „ENTWURF“ herunter, ohne zu speichern ([Entwurf als PDF](rechnungen.md#entwurf-als-pdf)).

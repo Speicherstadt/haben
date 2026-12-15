@@ -502,23 +502,20 @@ test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf 
   await expect(mehr).toBeFocused();
 });
 
-test("Mahnung: Pauschale steht eingeklappt, zählt in der Forderung und ohne Basiszinssatz bleiben Zinsen gesperrt (#355)", async () => {
+test("Mahnung: Die Pauschale steht über der Summe und zählt mit, ohne Basiszinssatz bleiben Zinsen gesperrt (#355)", async () => {
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const forderung = page.getByRole("region", { name: "Forderung" });
-  const verzug = page.getByRole("region", { name: "Verzugszinsen und Verzugspauschale" });
-  const pauschale = verzug.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
-  await expect(pauschale).toBeHidden();
-  await expect(verzug.locator("summary")).toContainText("keine");
+  const pauschale = forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
   await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toHaveCount(0);
-  await verzug.locator("summary").focus();
-  await page.keyboard.press("Enter");
-  await expect(verzug.getByRole("combobox", { name: "Verzugszinsen" })).toBeDisabled();
-  await expect(verzug.getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", /#company-dunning$/);
+  await expect(forderung.getByRole("combobox", { name: "Verzugszinsen" })).toBeDisabled();
+  await expect(forderung.getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", /#company-dunning$/);
+  // Erst alles, was dazukommt, dann die Summe
+  const [feld, summe] = [await pauschale.boundingBox(), await forderung.getByRole("table").boundingBox()];
+  expect(feld!.y + feld!.height).toBeLessThanOrEqual(summe!.y);
   await pauschale.press("Space");
-  await expect(verzug.locator("summary")).toContainText(/Pauschale 40,00\s€/);
   await expect(forderung.getByRole("row", { name: /^Verzugspauschale 40,00\s€$/ })).toBeVisible();
   await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toBeVisible();
 });
@@ -692,12 +689,11 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
     await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
     await warteAufSeite(page);
-    const verzug = page.getByRole("region", { name: "Verzugszinsen und Verzugspauschale" });
-    await verzug.locator("summary").click();
-    await pickOptionByKeyboard(verzug.getByRole("combobox", { name: "Verzugszinsen" }), "Geschäftskunde");
-    await verzug.getByRole("checkbox", { name: "Verzugspauschale 40 €" }).check();
+    const forderung = page.getByRole("region", { name: "Forderung" });
+    await pickOptionByKeyboard(forderung.getByRole("combobox", { name: "Verzugszinsen" }), "Geschäftskunde");
+    await forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" }).check();
     // Basiszinssatz 1,27 % plus 9 Prozentpunkte (§ 288 Abs. 2 BGB), Pauschale nach Abs. 5
-    await expect(page.getByRole("region", { name: "Forderung" }).getByRole("row", { name: /^Zinsen 10,27 % für/ })).toBeVisible();
+    await expect(forderung.getByRole("row", { name: /^Zinsen 10,27 % für/ })).toBeVisible();
     const summen = page.getByLabel("Vorschau der Mahnung").locator('[data-teil="summen"]');
     await expect(summen).toContainText(/Verzugszinsen 10,27\s%/);
     await expect(summen).toContainText(/Verzugspauschale .*40,00\s€/);

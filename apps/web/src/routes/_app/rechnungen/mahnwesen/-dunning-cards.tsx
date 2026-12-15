@@ -9,12 +9,10 @@ import {
   type DunningLevel,
 } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
-import { Accordion, useAbschnitteHalten } from "../../../../components/Accordion.tsx";
+import { useId } from "react";
 import { DatumFeld } from "../../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../../components/EditorHeaderGrid.tsx";
 import { Field } from "../../../../components/Field.tsx";
-import { EinklappAbschnitt } from "../../../../components/firma/EinklappAbschnitt.tsx";
 import { FormattedTextarea } from "../../../../components/FormattedTextarea.tsx";
 import { PlaceholderField } from "../../../../components/PlaceholderField.tsx";
 import { Select, type SelectOption } from "../../../../components/Select.tsx";
@@ -24,7 +22,7 @@ import { tageText } from "./-mahnung-texte.ts";
 
 /*
  * Karten des Mahnungseditors nach dem Muster der Beleg-Editoren (DESIGN.md, #355): Mahndaten mit Stufe und Frist, Forderung
- * in der Folge des Blatts (Einleitung, Beträge, Schluss), darunter eingeklappt Verzugszinsen und Verzugspauschale
+ * in der Folge des Blatts: Einleitung, was zum offenen Betrag dazukommt, die Summe, Schluss
  */
 
 type CardProps = { draft: DunningDraft; form: DunningForm };
@@ -58,12 +56,6 @@ export function interestOptions(baseRate: BasisPoints | null): SelectOption[] {
   return [{ value: "", label: "Keine" }, option("geschaeftskunde", "Geschäftskunde"), option("verbraucher", "Verbraucher")];
 }
 
-/** Auskunft hinter dem Titel des eingeklappten Abschnitts */
-export function extrasSummary(interest: CustomerType | "", amounts: Pick<DunningAmounts, "interest" | "flatFee">): string {
-  const parts = [...(interest ? [`Zinsen ${formatEuro(amounts.interest)}`] : []), ...(amounts.flatFee > 0 ? [`Pauschale ${formatEuro(amounts.flatFee)}`] : [])];
-  return parts.join(", ") || "keine";
-}
-
 export function DunningDataCard({ draft, form }: CardProps) {
   const { invoice } = draft;
   return (
@@ -92,7 +84,7 @@ export function DunningDataCard({ draft, form }: CardProps) {
   );
 }
 
-export function ClaimCard({ form }: Pick<CardProps, "form">) {
+export function ClaimCard({ draft, form }: CardProps) {
   const { amounts, error, placeholders } = form;
   return (
     <section className="card stack dunning-card" aria-labelledby="forderung">
@@ -100,11 +92,7 @@ export function ClaimCard({ form }: Pick<CardProps, "form">) {
       <PlaceholderField label="Einleitung" placeholders={placeholders} value={form.intro} error={error("intro")}>
         {(control) => <FormattedTextarea {...control} value={form.intro} onChange={(e) => form.setIntro(e.target.value)} maxLength={2000} rows={4} />}
       </PlaceholderField>
-      <EditorHeaderGrid>
-        <Field className="ek-halb" label="Mahngebühr (€)" error={error("fee")}>
-          {(control) => <input {...control} inputMode="decimal" value={form.fee} placeholder="0,00" onChange={(e) => form.setFee(e.target.value)} />}
-        </Field>
-      </EditorHeaderGrid>
+      <SurchargeFields draft={draft} form={form} />
       <ClaimTotals amounts={amounts} />
       <PlaceholderField label="Schluss" placeholders={placeholders} value={form.closing}>
         {(control) => <FormattedTextarea {...control} value={form.closing} onChange={(e) => form.setClosing(e.target.value)} maxLength={2000} rows={3} />}
@@ -118,6 +106,56 @@ export function ClaimCard({ form }: Pick<CardProps, "form">) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Was zum offenen Betrag dazukommt: Mahngebühr, Verzugszinsen und Verzugspauschale; die Summe steht darunter */
+function SurchargeFields({ draft, form }: CardProps) {
+  const flatFeeHint = useId();
+  return (
+    <>
+      <EditorHeaderGrid>
+        <Field className="ek-halb" label="Mahngebühr (€)" error={form.error("fee")}>
+          {(control) => <input {...control} inputMode="decimal" value={form.fee} placeholder="0,00" onChange={(e) => form.setFee(e.target.value)} />}
+        </Field>
+        <Field
+          className="ek-halb"
+          label="Verzugszinsen"
+          hint={
+            draft.baseRate === null ? (
+              <>
+                Für Zinsen den Basiszinssatz in den{" "}
+                <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-dunning">
+                  Einstellungen
+                </Link>{" "}
+                eintragen.
+              </>
+            ) : (
+              `Basiszinssatz ${percent(draft.baseRate)}`
+            )
+          }
+        >
+          {(control) => (
+            <Select
+              {...control}
+              value={form.interest}
+              options={interestOptions(draft.baseRate)}
+              onChange={(value) => form.setInterest(value as CustomerType | "")}
+              disabled={draft.baseRate === null}
+            />
+          )}
+        </Field>
+      </EditorHeaderGrid>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input type="checkbox" checked={form.flatFee} aria-describedby={flatFeeHint} onChange={(e) => form.setFlatFee(e.target.checked)} />
+          Verzugspauschale 40 €
+        </label>
+        <span id={flatFeeHint} className="field-hint">
+          Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Von Mahngebühr und Pauschale zählt nur der höhere Betrag.
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -147,58 +185,5 @@ export function ClaimTotals({ amounts }: { amounts: DunningAmounts }) {
         </tr>
       </tbody>
     </table>
-  );
-}
-
-const EXTRAS_ID = { extras: "mahnung-verzug" };
-
-/** Selten gebraucht, deshalb eingeklappt: Verzugszinsen und Verzugspauschale; der Stand steht hinter dem Titel */
-export function ExtrasCard({ draft, form }: CardProps) {
-  const [open, setOpen] = useState(false);
-  const { abschnitt, nachlauf } = useAbschnitteHalten(() => ({ offen: open, onOffen: setOpen }), EXTRAS_ID);
-  const flatFeeHint = useId();
-  return (
-    <Accordion style={nachlauf ? { marginBottom: nachlauf } : undefined}>
-      <EinklappAbschnitt titel="Verzugszinsen und Verzugspauschale" kurz={extrasSummary(form.interest, form.amounts)} ebene={2} {...abschnitt("extras")}>
-        <EditorHeaderGrid>
-          <Field
-            className="ek-halb"
-            label="Verzugszinsen"
-            hint={
-              draft.baseRate === null ? (
-                <>
-                  Für Zinsen den Basiszinssatz in den{" "}
-                  <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-dunning">
-                    Einstellungen
-                  </Link>{" "}
-                  eintragen.
-                </>
-              ) : (
-                `Basiszinssatz ${percent(draft.baseRate)}`
-              )
-            }
-          >
-            {(control) => (
-              <Select
-                {...control}
-                value={form.interest}
-                options={interestOptions(draft.baseRate)}
-                onChange={(value) => form.setInterest(value as CustomerType | "")}
-                disabled={draft.baseRate === null}
-              />
-            )}
-          </Field>
-        </EditorHeaderGrid>
-        <div className="checkbox-hinted">
-          <label className="checkbox">
-            <input type="checkbox" checked={form.flatFee} aria-describedby={flatFeeHint} onChange={(e) => form.setFlatFee(e.target.checked)} />
-            Verzugspauschale 40 €
-          </label>
-          <span id={flatFeeHint} className="field-hint">
-            Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Von Mahngebühr und Pauschale zählt nur der höhere Betrag.
-          </span>
-        </div>
-      </EinklappAbschnitt>
-    </Accordion>
   );
 }

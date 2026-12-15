@@ -12,7 +12,7 @@ import { saveBase64File } from "../../../../lib/download.ts";
 import { useAction } from "../../../../lib/use-action.ts";
 import { useLoadedState } from "../../../../lib/use-loaded-state.ts";
 import { createDunningFn, dunningDraftPdfFn, getDunningDraft } from "../../../../server/functions/dunning.ts";
-import { ClaimCard, CREATE_HINT, CREATE_HINT_ID, DunningDataCard, ExtrasCard } from "./-dunning-cards.tsx";
+import { ClaimCard, CREATE_HINT, CREATE_HINT_ID, DunningDataCard } from "./-dunning-cards.tsx";
 import { useDunningForm } from "./-dunning-form.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/mahnwesen/$id")({
@@ -68,8 +68,7 @@ function NewDunningPage() {
       >
         <form ref={form.form} id={FORM_ID} className="stack" aria-label="Mahnung" onSubmit={onSubmit} noValidate>
           <DunningDataCard draft={draft} form={form} />
-          <ClaimCard form={form} />
-          <ExtrasCard draft={draft} form={form} />
+          <ClaimCard draft={draft} form={form} />
         </form>
       </PreviewLayout>
       {/* Am Handy: ⋯ links wie am Beleg, die Hauptaktion rechts */}
