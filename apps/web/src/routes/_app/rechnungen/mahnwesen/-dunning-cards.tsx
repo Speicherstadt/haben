@@ -16,6 +16,7 @@ import { Field } from "../../../../components/Field.tsx";
 import { FormattedTextarea } from "../../../../components/FormattedTextarea.tsx";
 import { PlaceholderField } from "../../../../components/PlaceholderField.tsx";
 import { Select, type SelectOption } from "../../../../components/Select.tsx";
+import { TotalsTable } from "../../../../components/TotalsTable.tsx";
 import { formatDate } from "../../../../lib/format.ts";
 import type { DunningDraft, DunningForm } from "./-dunning-form.ts";
 import { tageText } from "./-mahnung-texte.ts";
@@ -159,31 +160,17 @@ function SurchargeFields({ draft, form }: CardProps) {
   );
 }
 
-/**
- * Forderung in der Tabelle der Beleg-Editoren (`summen-tabelle`). `Summen` aus dem Rechnungseditor passt nicht: Es kennt
- * Netto, Umsatzsteuer und Gesamtrabatt, hier stehen offener Betrag, Gebühr, Pauschale und Zinsen ohne Umsatzsteuer.
- */
+/** Offener Betrag, was dazukommt, und was der Kunde damit zahlen soll */
 export function ClaimTotals({ amounts }: { amounts: DunningAmounts }) {
-  const rows: [string, number][] = [
-    ["Offener Rechnungsbetrag", amounts.open],
-    ...(amounts.fee > 0 ? [["Mahngebühr", amounts.fee] as [string, number]] : []),
-    ...(amounts.flatFee > 0 ? [["Verzugspauschale", amounts.flatFee] as [string, number]] : []),
-    ...(amounts.interest > 0 ? [[`Zinsen ${percent(amounts.interestRate)} für ${tageText(amounts.interestDays)}`, amounts.interest] as [string, number]] : []),
-  ];
+  const added = [
+    { label: "Mahngebühr", cents: amounts.fee },
+    { label: "Verzugspauschale", cents: amounts.flatFee },
+    { label: `Zinsen ${percent(amounts.interestRate)} für ${tageText(amounts.interestDays)}`, cents: amounts.interest },
+  ].filter((row) => row.cents > 0);
   return (
-    <table className="summen-tabelle">
-      <tbody>
-        {rows.map(([name, amount]) => (
-          <tr key={name}>
-            <th scope="row">{name}</th>
-            <td className="num">{formatEuro(amount)}</td>
-          </tr>
-        ))}
-        <tr className="summen-gesamt">
-          <th scope="row">Zu zahlen</th>
-          <td className="num">{formatEuro(amounts.total)}</td>
-        </tr>
-      </tbody>
-    </table>
+    <TotalsTable
+      rows={[{ label: "Offener Rechnungsbetrag", cents: amounts.open }, ...added].map(({ label, cents }) => ({ label, amount: formatEuro(cents) }))}
+      total={{ label: "Zu zahlen", amount: formatEuro(amounts.total) }}
+    />
   );
 }
