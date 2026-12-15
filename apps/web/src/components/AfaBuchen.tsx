@@ -6,8 +6,6 @@ import { useAction } from "../lib/use-action.ts";
 import { bookDepreciationFn } from "../server/functions/assets.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
-export { afaBuchenTexte, type AfaBuchenStand };
-
 /**
  * „AfA … buchen“ mit seiner Rückfrage, auf Anlagen und am Fehler der Anlage EÜR (#2884): eine Rückfrage für beide Wege,
  * mit Zahl der Anlagen und Summe der AfA. Gebucht wird wie unter Anlagen über bookDepreciation; danach lädt die Seite neu.

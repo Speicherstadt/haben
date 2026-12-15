@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { type Issue, Issues } from "../routes/_app/jahreserklaerung/-jahr-teile.tsx";
-import { afaBuchenTexte, type AfaBuchenStand } from "./AfaBuchen.tsx";
+import { afaBuchenTexte, type AfaBuchenStand } from "../lib/offene-afa.ts";
 
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
