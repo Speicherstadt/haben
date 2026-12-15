@@ -160,7 +160,7 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       data={data}
       header={header}
       check={check}
-      save={() => save({ data: { id: data.id, draft: draft() } })}
+      save={(basis) => save({ data: { id: data.id, draft: draft(), basis } })}
       preview={Object.values(errors).some((error) => error !== null) ? { missing: PREVIEW_INCOMPLETE } : { draft: draft() }}
       afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id } })}
       contactId={data.customerContactId}

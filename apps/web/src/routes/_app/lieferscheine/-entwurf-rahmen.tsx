@@ -155,8 +155,8 @@ export function DraftFrame<K extends string>(props: {
   check: Check<K | HeaderKey>;
   /** Was erst das Festschreiben braucht, nicht das Speichern (freier Entwurf ohne Empfänger) */
   finalizeOnly?: readonly K[];
-  /** Speichert den ganzen Entwurf, auch vor dem Festschreiben */
-  save: () => Promise<unknown>;
+  /** Speichert den ganzen Entwurf und gibt seinen neuen Stand zurück; vor dem Festschreiben mit dem gezeigten Stand als `basis` (draft-version.ts) */
+  save: (basis?: string) => Promise<{ version: string }>;
   /** Stand für die Vorschau wie beim Speichern, nur was sich setzen lässt, oder was dafür fehlt */
   preview: DraftPreview;
   /** Wohin es nach dem Löschen geht */
@@ -180,20 +180,23 @@ export function DraftFrame<K extends string>(props: {
   const { busy, notice, run } = useAction();
   useFokusNachSperre(busy);
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
+  /** Stand, den das Formular zeigt: geladen, danach vom eigenen Speichern; festgeschrieben wird nur er (draft-version.ts) */
+  const shownVersion = useRef(data.version);
   const preview = useDocumentPreview();
   const datesValid = !header.errors.issueDate && !header.errors.deliveryDate;
 
   const onSave = () =>
     check.check(props.finalizeOnly) &&
     run(async () => {
-      await props.save();
+      shownVersion.current = (await props.save()).version;
       await router.invalidate();
     }, "Entwurf gespeichert.");
   const onFinalize = () =>
     run(async () => {
       setConfirm(null);
-      await props.save();
-      await finalize({ data: data.id });
+      const { version } = await props.save(shownVersion.current ?? undefined);
+      shownVersion.current = version;
+      await finalize({ data: { id: data.id, version } });
       focusTitleAfterFinalize.add(data.id);
       await router.invalidate();
     });

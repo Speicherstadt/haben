@@ -117,7 +117,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       check={check}
       // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
       finalizeOnly={["contact", "art"]}
-      save={() => save({ data: { id: data.id, draft: form.draft() } })}
+      save={(basis) => save({ data: { id: data.id, draft: form.draft(), basis } })}
       preview={preview}
       contactId={form.kind === "kontakt" ? form.contactId : null}
       afterDelete={() => navigate({ to: "/lieferscheine" })}
