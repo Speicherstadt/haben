@@ -475,8 +475,12 @@ test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert"
   await pickOptionByKeyboard(page.getByRole("combobox", { name: "Stufe" }), "1. Mahnung");
   await expect(page.getByRole("heading", { level: 1, name: "1. Mahnung" })).toBeVisible();
   await page.getByLabel("Mahngebühr (€)").fill("5,00");
-  await page.getByRole("textbox", { name: "Einleitung", exact: true }).fill("Bitte überweisen Sie den offenen Betrag.");
-  await expect(blatt.locator('[data-teil="kopf"]')).toContainText("Bitte überweisen Sie den offenen Betrag.");
+  // Die Anrede steht im Feld und nur dort: Eine eigene ersetzt sie, Haben setzt keine davor (#355)
+  const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
+  await expect(einleitung).toHaveValue(/^Sehr geehrte Damen und Herren,\nleider/);
+  await einleitung.fill("Guten Tag Frau Muster,\nbitte überweisen Sie den offenen Betrag.");
+  await expect(blatt.locator('[data-teil="kopf"]')).toContainText(/Guten Tag Frau Muster,\s+bitte überweisen Sie den offenen Betrag\./);
+  await expect(blatt.locator('[data-teil="kopf"]')).not.toContainText("Sehr geehrte");
   await expect(blatt.locator('[data-teil="summen"]')).toContainText(/Mahngebühr: 5,00\s€/);
 });
 

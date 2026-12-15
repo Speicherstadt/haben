@@ -74,13 +74,14 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     ]);
     const mahnung = musterMahnung({}, sampleSeller);
     mahnung.invoice.number = "RE-123";
-    mahnung.intro = intro;
+    // Seit #355 ist die Anrede die erste Zeile der Einleitung statt ein Absatz davor: alles darunter 3 pt höher
+    mahnung.intro = `Sehr geehrte Damen und Herren,\n${intro}`;
     mahnung.closing = note;
     expect(koordinaten(buildDunningPdf(mahnung), ["RE-123", "Fragen"])).toEqual([
       ["RE-123", 509, 176],
       ["RE-123", 131, 301],
-      ["RE-123", 75, 417],
-      ["Fragen", 71, 641],
+      ["RE-123", 75, 414],
+      ["Fragen", 71, 638],
     ]);
   });
 

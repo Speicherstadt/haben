@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { baseRateError, daysOverdue, dunningAmounts, dunningFeeError, lateInterest, parseBaseRate } from "./dunning.ts";
+import { baseRateError, daysOverdue, dunningAmounts, dunningFeeError, lateInterest, parseBaseRate, withDunningSalutation } from "./dunning.ts";
 import { computeEuer } from "./euer.ts";
 import { directPosting } from "./posting.ts";
 
 describe("Mahnung", () => {
+  it.each(["Sehr geehrte Frau Muster,", "guten Tag {ansprechpartner},", "*Hallo* Max,", "Lieber Max,"])(
+    "lässt die eigene Anrede „%s“ allein stehen",
+    (anrede) => {
+      expect(withDunningSalutation(`${anrede}\nbitte zahlen.`)).toBe(`${anrede}\nbitte zahlen.`);
+    },
+  );
+
+  it("stellt einem Text ohne Anrede eine voran", () => {
+    expect(withDunningSalutation("leider fehlt die Zahlung.")).toBe("Sehr geehrte Damen und Herren,\nleider fehlt die Zahlung.");
+  });
+
   it("Verzugstage ab dem Tag nach der Fälligkeit", () => {
     expect(daysOverdue("2026-09-16", "2026-10-16")).toBe(30);
     expect(daysOverdue("2026-10-20", "2026-10-16")).toBe(0);

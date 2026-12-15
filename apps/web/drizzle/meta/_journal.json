@@ -3452,6 +3452,13 @@
       "when": 1797325879011,
       "tag": "0492_von_hand_dienstleister",
       "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1797363842496,
+      "tag": "0493_mahnung_anrede_in_einleitung",
+      "breakpoints": true
     }
   ]
 }

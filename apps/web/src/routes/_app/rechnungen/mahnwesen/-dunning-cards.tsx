@@ -91,7 +91,7 @@ export function ClaimCard({ draft, form }: CardProps) {
     <section className="card stack dunning-card" aria-labelledby="forderung">
       <h2 id="forderung">Forderung</h2>
       <PlaceholderField label="Einleitung" placeholders={placeholders} value={form.intro} error={error("intro")}>
-        {(control) => <FormattedTextarea {...control} value={form.intro} onChange={(e) => form.setIntro(e.target.value)} maxLength={2000} rows={4} />}
+        {(control) => <FormattedTextarea {...control} value={form.intro} onChange={(e) => form.setIntro(e.target.value)} maxLength={2000} rows={5} />}
       </PlaceholderField>
       <SurchargeFields draft={draft} form={form} />
       <ClaimTotals amounts={amounts} />

@@ -260,7 +260,7 @@ export const belegDatenSchema = z
 export const mahnungDatenSchema = z
   .strictObject({
     ...common,
-    salutation: text("Anrede"),
+    salutation: text("Immer leer: Die Anrede steht in der Einleitung"),
     intro: text("Einleitung ohne Auszeichnungszeichen"),
     introFormatted: runs.describe("Einleitung mit Auszeichnungen"),
     introBlocks: blocks.describe("Einleitung in Absätzen und Listen"),

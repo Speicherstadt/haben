@@ -312,7 +312,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `background` | `string` | nein |  | Dateiname des Briefpapiers neben der Vorlage; fehlt ohne Briefpapier |
 | `draft` | `string` | nein | ja | Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst |
 | `qrPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode |
-| `salutation` | `string` | ja |  | Anrede |
+| `salutation` | `string` | ja |  | Immer leer: Die Anrede steht in der Einleitung |
 | `intro` | `string` | ja | ja | Einleitung ohne Auszeichnungszeichen |
 | `introFormatted` | `object[]` | ja | ja | Einleitung mit Auszeichnungen |
 | `introFormatted[].text` | `string` | ja |  | Text des Abschnitts |

@@ -56,7 +56,8 @@ export function dunningPdfData(doc: DunningDocument) {
     senderLine: senderLine(seller),
     recipient: recipientLines(buyer),
     meta,
-    salutation: "Sehr geehrte Damen und Herren,",
+    // Die Anrede steht in der Einleitung; das Feld bleibt leer für eigene Layouts (Feldvertrag v1)
+    salutation: "",
     intro: doc.intro.trim(),
     introFormatted: parseTextFormatting(doc.intro.trim()),
     introBlocks: parseTextBlocks(doc.intro.trim()),

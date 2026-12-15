@@ -187,8 +187,6 @@
 
 #v(5mm)
 
-#d.salutation
-
 #zellenbloecke(d.introBlocks, footer-wrap, run-style)
 
 #v(3mm)
