@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { createServer, type ViteDevServer } from "vite";
@@ -30,6 +32,8 @@ describe("start.ts im Browser des Dev-Servers", () => {
     server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL("..", import.meta.url)),
+      // Eigener Cache: Im gemeinsamen löschte der Test die Abhängigkeiten eines laufenden Dev-Servers
+      cacheDir: mkdtempSync(join(tmpdir(), "haben-vite-")),
       logLevel: "silent",
       plugins: [tanstackStart()],
       optimizeDeps: { noDiscovery: true },
