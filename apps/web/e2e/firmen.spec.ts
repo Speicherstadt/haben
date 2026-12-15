@@ -129,7 +129,7 @@ test("ein Klick auf einen Menüpunkt unter der offenen Liste führt dorthin und 
   await knopf(handy).tap();
   await expect(auswahl(handy)).toBeVisible();
   await nav(handy).getByRole("link", { name: "Belege", exact: true }).tap();
-  await expect(handy).toHaveURL(/\/belege$/);
+  await expect(handy).toHaveURL(/\/belege(\?.*)?$/);
   await context.close();
 });
 
