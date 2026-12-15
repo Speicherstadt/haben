@@ -62,7 +62,7 @@ Ein Abschnitt behauptet die Spanne von der ersten bis zur letzten Buchung, keine
 
 Den Vermerk unter der Bezeichnung liest du so: Konto, Kennzahl, Netto und USt der Position. Die USt dort ist die Umsatzsteuer der Position, nicht der abziehbare Teil; bei anteiligem Vorsteuerabzug (§ 15 Abs. 4 UStG) steht der nicht abziehbare Teil deshalb als eigene Zeile auf dem Blatt. Betrieblich und privat zeigen die Beträge, wie sie im Journal stehen.
 
-Trägt eine Buchungszeile einen Betrag, der zu keiner Position des Belegs eindeutig gehört — zwei Positionen mit demselben Betrag ohne Satz im Steuerschlüssel, oder die nicht abziehbare Vorsteuer bei teilweisem Vorsteuerabzug (§ 15 Abs. 4 UStG) —, nennt das Blatt die Zeile in einem Hinweis. Netto und USt stehen dort mit 0,00 €, der gebuchte Betrag steht vollständig unter betrieblich.
+Trägt eine Buchungszeile einen Betrag, der zu keiner Position des Belegs eindeutig gehört — zwei Positionen mit demselben Betrag ohne Satz im Steuerschlüssel, oder die nicht abziehbare Vorsteuer bei teilweisem Vorsteuerabzug (§ 15 Abs. 4 UStG) —, nennt das Blatt die Zeile in einem Hinweis. Netto und USt stehen dort mit 0,00 €, der gebuchte Betrag steht vollständig unter betrieblich. Auch der Privatanteil steht in diesen Hinweiszeilen mit 0,00 €; die Summe privat des Blattes kann deshalb zu niedrig sein, wenn solche Zeilen eine Entnahme tragen.
 
 ## Fahrten mit dem Privatfahrzeug
 
