@@ -205,7 +205,7 @@ Gelöscht wird nichts, und der Schritt steht im [Änderungsprotokoll](buchhaltun
 
 ## Umsätze von Hand eintragen
 
-Ohne Abruf und ohne Datei trägst du die Umsätze vom Kontoauszug selbst ein, mit Fundstelle und Storno statt Änderung: [Umsätze von Hand eintragen](bank-von-hand.md).
+Ohne Abruf und ohne Datei trägst du die Umsätze vom Kontoauszug selbst ein, auch bei einem Zahlungsdienstleister, mit Fundstelle und Storno statt Änderung: [Umsätze von Hand eintragen](bank-von-hand.md).
 
 ## Was beim Import passiert
 

@@ -3431,6 +3431,13 @@
       "when": 1797274181042,
       "tag": "0489_privatnutzung_fahrrad",
       "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1797322774438,
+      "tag": "0490_von_hand_dienstleister",
+      "breakpoints": true
     }
   ]
 }

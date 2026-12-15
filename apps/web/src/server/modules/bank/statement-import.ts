@@ -80,8 +80,8 @@ export async function storeStatement(
   const stichtag = stichtagModus === "ueberspringen" ? await stichtagAmKonto(tx, account.id) : null;
   const teil = stichtag ? dateiVorAbruf(original, stichtag) : null;
   const vorAbruf = teil?.statement ?? original;
-  // Nur Dateien: Ein Abruf beginnt ohnehin nach dem letzten Umsatz des Kontos (syncStart)
-  const letzterEintrag = stichtagModus ? await letzterEintragVonHand(tx, account.id) : null;
+  // Dateien und Abrufe, die Auszüge speichern (Amazon, Stores): Deren Zeitraum richtet sich nicht nach den Einträgen (#2914)
+  const letzterEintrag = await letzterEintragVonHand(tx, account.id);
   const handTeil = letzterEintrag ? dateiNachVonHand(vorAbruf, letzterEintrag) : null;
   const statement = handTeil?.statement ?? vorAbruf;
   const ausgelassen = { abrufAusgelassen: teil?.abrufAusgelassen, vonHandAusgelassen: handTeil?.vonHandAusgelassen };

@@ -104,8 +104,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `bank_duplicate_decisions` | Entscheidungen zu diesen Paaren und Gegenzeilen, die jeweils eine konkrete Entscheidung aufheben | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_duplicate_check` | Abschluss der einmaligen Prüfung bestehender Bankumsätze auf Dubletten, auch ohne Treffer | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_transactions` | Importierte Umsätze mit Hash zur Deduplizierung | nur anhängen, Audit |
-| `bank_manual_entries` | Von Hand eingetragener Umsatz: Umsatz aus einem eigenen Import im Format `hand`, wer und wann; ein Storno als Gegenzeile mit `reverses_id` | nur anhängen, Trigger prüft Import „hand“ auf einem Bankkonto und beim Storno gleiches Konto, gleichen Tag und Gegenbetrag; höchstens ein Storno je Eintrag; Audit |
-| `bank_manual_entry_references` | Fundstelle eines Eintrags auf dem Kontoauszug, bis 200 Zeichen; je Nachtrag eine Zeile, es gilt die letzte | nur anhängen, Audit |
+| `bank_manual_entries` | Von Hand eingetragener Umsatz: Umsatz aus einem eigenen Import im Format `hand`, wer und wann; ein Storno als Gegenzeile mit `reverses_id` | nur anhängen, Trigger prüft Import „hand“ und beim Storno gleiches Konto, gleichen Tag und Gegenbetrag; höchstens ein Storno je Eintrag; Audit |
+| `bank_manual_entry_references` | Fundstelle eines Eintrags auf dem Kontoauszug oder in der Kontoübersicht des Zahlungsdienstleisters, bis 200 Zeichen; je Nachtrag eine Zeile, es gilt die letzte | nur anhängen, Audit |
 | `import_sources` | Quellenbindung des Importvertrags: Konto, Kennung beim Anbieter und Stichtag (erster Tag, den die Quelle liefert, gesetzt mit der Bindung), eindeutig je Anbieter und Kennung | nur anhängen, Audit |
 | `import_batches` | Angenommene Lieferungen mit Prüfwert, Fenster, offenen Ereignissen, nachweislich mehrfach vergebenen Enable-Banking-Referenzen und dem Abrufstand danach | nur anhängen, Audit |
 | `import_movements` | Quellenidentität: Ereignis und Komponente mit buchungsrelevantem Kern, den gelieferten Referenzen und dem Umsatz in `bank_transactions` | nur anhängen, Audit |
