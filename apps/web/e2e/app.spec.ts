@@ -28,6 +28,7 @@ import {
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { nettoEintragen } from "./beleg-positionen.ts";
+import { pickOptionByKeyboard } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
@@ -443,12 +444,12 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   const einleitung = page.getByLabel("Einleitung", { exact: true });
   const text = await einleitung.inputValue();
   await einleitung.fill("");
-  await page.getByRole("button", { name: "Entwurf als PDF" }).click();
+  await editorMenue(page, "Entwurf als PDF herunterladen");
   await expect(einleitung).toBeFocused();
   await expect(einleitung).toHaveAccessibleDescription(/^Trag eine Einleitung ein\./);
   await einleitung.fill(text);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Entwurf als PDF" }).click();
+  await editorMenue(page, "Entwurf als PDF herunterladen");
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^Zahlungserinnerung-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(
@@ -471,7 +472,8 @@ test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert"
   await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
   await expect(blatt.locator('[data-teil="kopf"]')).toContainText("Zahlungserinnerung");
 
-  await page.getByLabel("Stufe").selectOption({ label: "1. Mahnung" });
+  await pickOptionByKeyboard(page.getByRole("combobox", { name: "Stufe" }), "1. Mahnung");
+  await expect(page.getByRole("heading", { level: 1, name: "1. Mahnung" })).toBeVisible();
   await page.getByLabel("Mahngebühr (€)").fill("5,00");
   await page.getByRole("textbox", { name: "Einleitung", exact: true }).fill("Bitte überweisen Sie den offenen Betrag.");
   await expect(blatt.locator('[data-teil="kopf"]')).toContainText("Bitte überweisen Sie den offenen Betrag.");
@@ -479,19 +481,46 @@ test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert"
 });
 
 // Hier statt in knopfreihenfolge.spec.ts: Nach „ablauf“ ist keine Rechnung mehr überfällig, die Mahnseite gibt es nur jetzt
-test("Mahnung: Entwurf als PDF vor der Hauptaktion im Seitenkopf (DESIGN.md, Reihenfolge der Knöpfe)", async () => {
+test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf als PDF dahinter (DESIGN.md, Reihenfolge der Knöpfe)", async () => {
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const kopf = page.locator(".page-head .actions");
   const knoepfe = kopf.locator(":scope > .btn");
-  await expect(knoepfe).toHaveText(["Entwurf als PDF", "Zahlungserinnerung erstellen"]);
-  await expect(knoepfe.last()).toHaveClass(/btn-primary/);
+  await expect(knoepfe).toHaveText(["Zahlungserinnerung erstellen"]);
+  await expect(knoepfe).toHaveClass(/btn-primary/);
+  await expect(knoepfe).toHaveAccessibleDescription("Haben speichert die Mahnung als PDF. Danach lässt sie sich nicht mehr ändern.");
   await expect(kopf).toHaveCSS("flex-direction", "row");
-  await knoepfe.first().focus();
+  await knoepfe.focus();
   await page.keyboard.press("Tab");
-  await expect(knoepfe.last()).toBeFocused();
+  const mehr = kopf.getByRole("button", { name: "Weitere Aktionen" });
+  await expect(mehr).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveText(["Entwurf als PDF herunterladen"]);
+  await page.keyboard.press("Escape");
+  await expect(mehr).toBeFocused();
+});
+
+test("Mahnung: Pauschale steht eingeklappt, zählt in der Forderung und ohne Basiszinssatz bleiben Zinsen gesperrt (#355)", async () => {
+  await go("/rechnungen/mahnwesen");
+  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
+  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const forderung = page.getByRole("region", { name: "Forderung" });
+  const verzug = page.getByRole("region", { name: "Verzugszinsen und Verzugspauschale" });
+  const pauschale = verzug.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
+  await expect(pauschale).toBeHidden();
+  await expect(verzug.locator("summary")).toContainText("keine");
+  await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toHaveCount(0);
+  await verzug.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(verzug.getByRole("combobox", { name: "Verzugszinsen" })).toBeDisabled();
+  await expect(verzug.getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", /#company-dunning$/);
+  await pauschale.press("Space");
+  await expect(verzug.locator("summary")).toContainText(/Pauschale 40,00\s€/);
+  await expect(forderung.getByRole("row", { name: /^Verzugspauschale 40,00\s€$/ })).toBeVisible();
+  await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toBeVisible();
 });
 
 // #2465: Eine Nummer mit 36 Zeichen bricht in der Spalte des Mahnwesens um. Hier statt in seiten.spec.ts: Nach „ablauf“
@@ -518,9 +547,7 @@ test("Mahnwesen: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", 
   }
 });
 
-// Die Aktionsleiste gibt es nur im Rechnungs- und Angebotseditor (#396); der Mahnungseditor hat keine und behält seine
-// Aktionen am Handy im Kopf, sonst ließe sich dort keine Mahnung erstellen
-test("Mahnung am Handy: ohne Aktionsleiste bleiben die Aktionen im Kopf", async () => {
+test("Mahnung am Handy: Die Aktionen stehen in der Leiste unten, der Kopf zeigt nur den Titel (#355)", async () => {
   const vorher = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
   try {
@@ -528,20 +555,40 @@ test("Mahnung am Handy: ohne Aktionsleiste bleiben die Aktionen im Kopf", async 
     await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
     await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
     await warteAufSeite(page);
-    const kopf = page.locator(".main > .page-head");
-    await expect(page.locator(".main > .action-bar")).toHaveCount(0);
-    await expect(kopf.getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
-    await expect(kopf.getByRole("button", { name: "Entwurf als PDF" })).toBeVisible();
-    await expect(kopf.getByRole("button", { name: "Zahlungserinnerung erstellen" })).toBeVisible();
-    // Wie bisher im Rechnungsentwurf (#401): Die Aktionen füllen am Handy die volle Breite des Kopfes
-    const innen = await kopf.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      const stil = getComputedStyle(el);
-      return { links: box.left + Number.parseFloat(stil.paddingLeft), rechts: box.right - Number.parseFloat(stil.paddingRight) };
-    });
-    const zeile = await kopf.locator("> .actions").boundingBox();
-    expect(zeile?.x).toBeLessThanOrEqual(innen.links);
-    expect((zeile?.x ?? 0) + (zeile?.width ?? 0)).toBeGreaterThanOrEqual(innen.rechts);
+    await expect(page.locator(".main > .page-head > .actions")).toBeHidden();
+    const leiste = page.locator(".main > .action-bar");
+    await expect(leiste.getByRole("button")).toHaveText(["", "Vorschau", "Erstellen"]);
+    await expect(leiste).toBeInViewport({ ratio: 1 });
+    // Alle drei in einer Zeile, auch beim schmalsten Handy
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 812 });
+      const boxen = await leiste.getByRole("button").evaluateAll((alle) => alle.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+      expect(Math.max(...boxen.map((b) => b.top)) - Math.min(...boxen.map((b) => b.top)), `${width} px: eine Zeile`).toBeLessThanOrEqual(1);
+      expect(Math.max(...boxen.map((b) => b.right)), `${width} px: nichts ragt hinaus`).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    // Die Auswahl öffnet am Handy als Blatt von unten
+    await page.getByRole("combobox", { name: "Stufe" }).click();
+    await page.getByRole("dialog", { name: "Stufe" }).getByRole("option", { name: "Letzte Mahnung" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Letzte Mahnung" })).toBeVisible();
+
+    await leiste.getByRole("button", { name: "Vorschau" }).click();
+    await expect(page.getByRole("dialog", { name: "Vorschau" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(leiste.getByRole("button", { name: "Vorschau" })).toBeFocused();
+
+    // Prüft wie im Kopf: Der Fehler steht am Feld, der Fokus springt dorthin, erstellt wird nichts
+    const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
+    await einleitung.fill("");
+    await leiste.getByRole("button", { name: "Erstellen" }).click();
+    await expect(einleitung).toBeFocused();
+    await expect(einleitung).toHaveAccessibleDescription(/^Trag eine Einleitung ein\./);
+
+    // Wird das Fenster breiter, geht der Fokus auf den gleichen Knopf im Kopf, auch wenn er dort anders heißt
+    await leiste.getByRole("button", { name: "Erstellen" }).focus();
+    await page.setViewportSize({ width: 1280, height: 812 });
+    await expect(page.locator(".page-head").getByRole("button", { name: "Letzte Mahnung erstellen" })).toBeFocused();
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
@@ -621,7 +668,7 @@ test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (
 
   // Die Auszeichnungen gehen mit in den Prüfausdruck, gespeichert wird nichts
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Entwurf als PDF" }).click();
+  await editorMenue(page, "Entwurf als PDF herunterladen");
   const file = await download;
   expect(
     readFileSync(await file.path())
