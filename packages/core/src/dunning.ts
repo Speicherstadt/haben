@@ -17,8 +17,8 @@ export const DUNNING_SALUTATION = "Sehr geehrte Damen und Herren,";
 /** Höchste Länge von Einleitung und Schluss, wie bei den Textbausteinen */
 const MAX_TEXT = 2000;
 
-/** Anfang einer selbst geschriebenen Anrede, auch hinter Auszeichnungszeichen */
-const OWN_SALUTATION = /^[\s*_]*(sehr geehrte|guten tag|hallo|liebe|moin|grüß)/i;
+/** Anfang einer selbst geschriebenen Anrede, auch hinter Auszeichnungszeichen; `\s` umfasst das geschützte Leerzeichen */
+const OWN_SALUTATION = /^[\s*_]*(sehr\s+geehrte|guten\s+tag|hallo|liebe|moin|grüß)/i;
 
 /**
  * Einleitung aus der Zeit, als Haben die Anrede selbst davor setzte: Sie steht danach im Text. Eine eigene Anrede bleibt

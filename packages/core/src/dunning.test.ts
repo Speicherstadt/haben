@@ -4,7 +4,7 @@ import { computeEuer } from "./euer.ts";
 import { directPosting } from "./posting.ts";
 
 describe("Mahnung", () => {
-  it.each(["Sehr geehrte Frau Muster,", "guten Tag {ansprechpartner},", "*Hallo* Max,", "Lieber Max,"])(
+  it.each(["Sehr geehrte Frau Muster,", "guten Tag {ansprechpartner},", "*Hallo* Max,", "Lieber Max,", "\u00A0Sehr\u00A0geehrte Frau Muster,"])(
     "lässt die eigene Anrede „%s“ allein stehen",
     (anrede) => {
       expect(withDunningSalutation(`${anrede}\nbitte zahlen.`)).toBe(`${anrede}\nbitte zahlen.`);

@@ -44,7 +44,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Anrede der Mahnung in der Einleitu
     const zuLang = `${"b".repeat(1968)}😀`;
     const texte: [name: string, kind: string, text: string, standard: string | null][] = [
       ["Erinnerung", "kopf", "unsere Rechnung ist noch offen.", "mahnstufe_1"],
-      ["Eigene Anrede", "kopf", "*Guten Tag* {ansprechpartner}, bitte zahlen.", "mahnstufe_2"],
+      ["Eigene Anrede", "kopf", "*Guten\u00A0Tag* {ansprechpartner}, bitte zahlen.", "mahnstufe_2"],
       ["Passt genau", "kopf", passt, "mahnstufe_3"],
       ["Schluss", "fuss", "Rufen Sie mich gern an.", "mahnstufe_1"],
       ["Rechnung", "kopf", "Ich berechne Ihnen:", "rechnung"],
@@ -63,7 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Anrede der Mahnung in der Einleitu
     const danach = Object.fromEntries((await sql`select name, text from text_blocks`).map((r) => [r.name, r.text]));
     expect(danach).toEqual({
       Erinnerung: "Sehr geehrte Damen und Herren,\nunsere Rechnung ist noch offen.",
-      "Eigene Anrede": "*Guten Tag* {ansprechpartner}, bitte zahlen.",
+      "Eigene Anrede": "*Guten\u00A0Tag* {ansprechpartner}, bitte zahlen.",
       "Passt genau": `Sehr geehrte Damen und Herren,\n${passt}`,
       Schluss: "Rufen Sie mich gern an.",
       Rechnung: "Ich berechne Ihnen:",
