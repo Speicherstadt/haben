@@ -609,6 +609,16 @@ test("Mahnung: Eine Gebühr über der Grenze steht am Feld und zählt weder in F
   await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
   await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
   await expect(blatt.locator('[data-teil="summen"]')).not.toContainText("Mahngebühr");
+
+  // Eine geleerte Frist steht ebenso am Feld, die Seite bleibt stehen und fragt nicht nach
+  await page.getByLabel("Mahngebühr (€)").fill("");
+  const frist = page.getByLabel("Neue Zahlungsfrist", { exact: true });
+  await frist.fill("");
+  await frist.press("Tab");
+  await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+  await expect(frist).toBeFocused();
+  await expect(frist).toHaveAccessibleDescription(/^Wähle einen Tag nach dem /);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu werden (#1242)", async () => {

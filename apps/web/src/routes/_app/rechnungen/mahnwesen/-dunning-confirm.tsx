@@ -7,14 +7,17 @@ import type { DunningDraft, DunningForm } from "./-dunning-form.ts";
 export const CREATE_HINT = "Danach nicht mehr änderbar, Haben speichert das PDF";
 export const CREATE_HINT_ID = "mahnung-erstellen-hinweis";
 
-type Props = { open: boolean; draft: DunningDraft; form: DunningForm; onConfirm: () => void; onClose: () => void };
+type Props = { draft: DunningDraft; form: DunningForm; onConfirm: () => void; onClose: () => void };
 
-/** Rückfrage vor dem Erstellen: Eine Mahnung lässt sich danach weder ändern noch löschen */
-export function CreateDunningDialog({ open, draft, form, onConfirm, onClose }: Props) {
+/**
+ * Rückfrage vor dem Erstellen: Eine Mahnung lässt sich danach weder ändern noch löschen. Die Seite setzt sie erst nach der
+ * Prüfung der Felder ein, vorher kann die Frist leer sein
+ */
+export function CreateDunningDialog({ draft, form, onConfirm, onClose }: Props) {
   const { label } = DUNNING_LEVELS[form.level];
   return (
     <ConfirmDialog
-      open={open}
+      open
       title={`${label} erstellen?`}
       confirmLabel={`${label} erstellen`}
       facts={[

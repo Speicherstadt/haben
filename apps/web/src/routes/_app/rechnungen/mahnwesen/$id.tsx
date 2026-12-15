@@ -81,7 +81,7 @@ function NewDunningPage() {
         <ActionBarPreviewButton preview={preview} />
         {createButton("Erstellen")}
       </ActionBar>
-      <CreateDunningDialog {...confirm} draft={draft} form={form} />
+      {confirm.open && <CreateDunningDialog draft={draft} form={form} onConfirm={confirm.onConfirm} onClose={confirm.onClose} />}
     </>
   );
 }
