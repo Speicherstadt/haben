@@ -79,6 +79,10 @@ describe("Migrationswarteschlange im Beobachtungsmodus", () => {
     expect(bericht([], stand)).toContain("Keine offenen");
   });
 
+  it("meldet fehlende PRs aus Reihenfolge und Pause nur einmal", () => {
+    expect(bericht([a], stand, [12, 72], [72, 81])).toContain("Kein offener PR mit SQL-Migration für #72, #81.");
+  });
+
   it("prüft die Nummernlisten vor dem Lauf", () => {
     expect(nummern("15, 12")).toEqual([15, 12]);
     expect(nummern("")).toEqual([]);
