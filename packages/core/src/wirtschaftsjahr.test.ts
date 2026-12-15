@@ -4,6 +4,7 @@ import { bwaZeitraum } from "./bwa-zeitraum.ts";
 import {
   WIRTSCHAFTSJAHR_KALENDERJAHR,
   kalenderjahr,
+  kalenderjahrZeitraum,
   pruefeWirtschaftsjahrEinstellung,
   wirtschaftsjahr,
   wirtschaftsjahrBis,
@@ -20,6 +21,11 @@ describe("Kalenderjahr als Wirtschaftsjahr: wie bisher in Haben", () => {
     const jahr = kalenderjahr(datum);
     expect(wirtschaftsjahrZu(datum, WIRTSCHAFTSJAHR_KALENDERJAHR)).toEqual({ ...bwaZeitraum("jahr", jahr), jahr, bezeichnung: String(jahr), rumpf: false });
     expect(wirtschaftsjahr(jahr, WIRTSCHAFTSJAHR_KALENDERJAHR)).toEqual(wirtschaftsjahrZu(datum, WIRTSCHAFTSJAHR_KALENDERJAHR));
+  });
+
+  it("Kalenderjahr als Zeitraum: 01.01. bis 31.12., wie die BWA", () => {
+    expect(kalenderjahrZeitraum(2026)).toEqual({ von: "2026-01-01", bis: "2026-12-31" });
+    expect(kalenderjahrZeitraum(2026)).toEqual(bwaZeitraum("jahr", 2026));
   });
 
   it("Monatsindex wie die AfA: Ende des Wirtschaftsjahres ist year * 12 + 11", () => {

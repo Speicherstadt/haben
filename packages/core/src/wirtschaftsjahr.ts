@@ -43,6 +43,9 @@ const teile = (datum: string) => datum.split("-").map(Number) as [number, number
 /** Kalenderjahr eines ISO-Datums */
 export const kalenderjahr = (datum: string): number => teile(datum)[0];
 
+/** Das Kalenderjahr `jahr` vom 01.01. bis 31.12.: für alles, was nach Kalenderjahr rechnet (Umsatzsteuer, Lohn, Nummernkreise) */
+export const kalenderjahrZeitraum = (jahr: number): Zeitraum => ({ von: iso(jahr, 1, 1), bis: iso(jahr, 12, 31) });
+
 /** Ein gültiges ISO-Datum JJJJ-MM-TT */
 const istDatum = (datum: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(datum) && !Number.isNaN(Date.parse(datum)) && new Date(datum).toISOString().slice(0, 10) === datum;
