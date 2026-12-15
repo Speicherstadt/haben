@@ -10,7 +10,7 @@ import { secretsAusDateien } from "../secret-dateien.ts";
 // Läuft im Container vor dem Server (deploy/entrypoint.sh): Stufe, Format und Filter wie im Server
 routeConsoleThroughLogger({ component: "migration" });
 
-secretsAusDateien();
+secretsAusDateien({ namen: ["DATABASE_URL"] });
 const applicationUrl = process.env.DATABASE_URL;
 if (!applicationUrl) throw new Error("DATABASE_URL fehlt (oder DATABASE_URL_FILE)");
 const migrationUrl = process.env.MIGRATION_DATABASE_URL || applicationUrl;

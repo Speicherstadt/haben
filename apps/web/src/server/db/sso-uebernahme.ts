@@ -90,7 +90,7 @@ async function main() {
       ersetzen: { type: "boolean", default: false },
     },
   });
-  secretsAusDateien();
+  secretsAusDateien({ namen: ["DATABASE_URL"] });
   const url = process.env.DATABASE_URL;
   const configured = process.env.OIDC_ISSUER || undefined;
   if (!url || !values.konto || !values.subject) {

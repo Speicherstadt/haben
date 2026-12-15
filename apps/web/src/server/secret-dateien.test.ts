@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { secretsAusDateien } from "./secret-dateien.ts";
 
@@ -158,5 +160,33 @@ describe("env() mit Secrets aus Dateien", () => {
     vi.stubEnv("OIDC_ONLY", "false");
     vi.stubEnv("OIDC_CLIENT_SECRET_FILE", join(ordner, "fehlt"));
     expect((await import("./env.ts")).env().OIDC_CLIENT_SECRET).toBeUndefined();
+  });
+});
+
+describe("CLI-Skripte mit Secrets aus Dateien", () => {
+  let ordner: string;
+  beforeEach(() => {
+    ordner = mkdtempSync(join(tmpdir(), "haben-secrets-cli-"));
+  });
+  afterEach(() => rmSync(ordner, { recursive: true, force: true }));
+
+  it("migrate.ts ignoriert OIDC_CLIENT_SECRET_FILE im Standardmodus", () => {
+    const ergebnis = spawnSync(process.execPath, [fileURLToPath(new URL("./db/migrate.ts", import.meta.url))], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", OIDC_ONLY: "false", OIDC_CLIENT_SECRET_FILE: join(ordner, "fehlt") },
+    });
+    expect(ergebnis.status).not.toBe(0);
+    expect(ergebnis.stderr).toContain("DATABASE_URL");
+    expect(ergebnis.stderr).not.toContain("OIDC_CLIENT_SECRET_FILE");
+  });
+
+  it("sso-uebernahme.ts ignoriert fremde fehlende Secret-Dateien", () => {
+    const ergebnis = spawnSync(process.execPath, [fileURLToPath(new URL("./db/sso-uebernahme.ts", import.meta.url))], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", BETTER_AUTH_SECRET_FILE: join(ordner, "fehlt") },
+    });
+    expect(ergebnis.status).toBe(2);
+    expect(ergebnis.stderr).toContain("Aufruf: sso-uebernahme.ts");
+    expect(ergebnis.stderr).not.toContain("ENOENT");
   });
 });
