@@ -16,8 +16,10 @@ import {
   isKapitalgesellschaft,
   type Cents,
   wirtschaftsjahr,
+  wirtschaftsjahrZu,
   type Wirtschaftsjahr,
   type WirtschaftsjahrEinstellung,
+  kalenderjahrZeitraum,
 } from "@haben/core";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -190,6 +192,11 @@ export function wirtschaftsjahrDerFirma(company: Pick<Company, "wirtschaftsjahrB
   return wirtschaftsjahr(year, wirtschaftsjahrEinstellung(company))!;
 }
 
+/** Das Jahr der Bücher, in das ein Tag fällt: das Wirtschaftsjahr der Firma, benannt nach dem Kalenderjahr seines Endes */
+export async function jahrDesTages(datum: string, q: Db | Tx = db): Promise<number> {
+  return wirtschaftsjahrZu(datum, wirtschaftsjahrEinstellung(await loadCompany(q))).jahr;
+}
+
 /**
  * Versteuerung (Ist oder Soll), nach der ein Jahr gebucht ist. Umstellen geht nur zum Jahreswechsel, bevor im neuen
  * Jahr gebucht wird (auswertungen/settings-guard.ts); es gilt also, was beim Anlegen der ersten Buchung des Jahres eingestellt war.
@@ -202,7 +209,7 @@ export async function versteuerungForYear(year: number, q: Db | Tx = db): Promis
   const [first] = await q
     .select({ at: min(schema.journalEntries.createdAt) })
     .from(schema.journalEntries)
-    .where(and(gte(schema.journalEntries.date, `${year}-01-01`), lt(schema.journalEntries.date, `${year + 1}-01-01`)));
+    .where(and(gte(schema.journalEntries.date, kalenderjahrZeitraum(year).von), lt(schema.journalEntries.date, kalenderjahrZeitraum(year + 1).von)));
   if (first?.at) {
     const [setting] = await q
       .select({ newValue: schema.auditLog.newValue })
