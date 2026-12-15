@@ -2750,6 +2750,9 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 /* Gesperrte Option: leiser, der Grund steht darunter (DESIGN.md, Gesperrte Knöpfe) */
 .optionsfelder-reihe > .checkbox:has(> input:disabled) { color: var(--muted); cursor: not-allowed; }
 .optionsfelder > .field-hint { margin-top: 4px; }
+/* Kontrollkästchen untereinander in einer FieldGroup (Gründe nach § 15a): Text in --ink wie oben, nicht im --muted der .field,
+   das sonst gesperrte Einträge kennzeichnet */
+.kaestchen-liste .checkbox { color: var(--ink); }
 
 /* Segmented aus Links (`StandSchalter`): gewählt ist der mit aria-current; im Seitenkopf so hoch wie die Knöpfe daneben */
 .page-head .segmented .btn { min-height: var(--control-h); }
