@@ -1,5 +1,27 @@
+import { discountInput } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { editorFieldErrors, editorNumber, previewTotalsOf } from "./invoice-editor-figures.ts";
+import { parseLine, positionsFehler, toLineState } from "../lib/editor-lines.ts";
+import { editorFieldErrors, editorNumber, editorPayment, previewTotalsOf } from "./invoice-editor-figures.ts";
+
+describe("Feste Rabatte der Korrekturauswahl im Editor (#3229)", () => {
+  const position = { description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: -12000, taxRate: 1900 as const };
+
+  it("übernimmt einen Positionsrabatt und erhält ihn beim Ändern der Menge", () => {
+    const discount = { kind: "betrag" as const, value: -2000 };
+    const zeile = toLineState({ ...position, discount });
+    expect(zeile.discount).toBe("20,00");
+    expect(positionsFehler(zeile).rabatt).toBeNull();
+    expect(parseLine({ ...zeile, quantity: "2" })).toMatchObject({ valid: true, discount, quantity: 2000 });
+    expect(positionsFehler({ ...zeile, unitPrice: "-19,99" }).rabatt).toMatch(/höher/);
+  });
+
+  it("rechnet und speichert den anteiligen Gesamtrabatt mit dem Vorzeichen der Korrektur", () => {
+    const discount = { kind: "betrag" as const, value: -1200 };
+    const state = { kind: "korrektur", discountText: discountInput(discount), skontoRows: [], planRows: [], issueDate: "2026-11-12" };
+    const lines = { parsed: [parseLine(toLineState(position))], deductionPreview: [], grossPrices: false, foreign: false };
+    expect(editorPayment(state as never, lines as never, 0, true)).toMatchObject({ discountIssue: null, discount, previewNet: -10800, previewGross: -12852 });
+  });
+});
 
 describe("Fälligkeit im Rechnungseditor (#2849)", () => {
   it.each([
