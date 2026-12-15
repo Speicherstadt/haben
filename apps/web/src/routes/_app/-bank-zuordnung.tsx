@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { formatDecimal } from "@haben/core";
+import { formatDecimal, wirtschaftsjahrZu } from "@haben/core";
 import { useCallback } from "react";
 import { BankDuplicateNotice } from "../../components/BankDuplicateNotice.tsx";
 import { GebuehrWahl, zuordnenText } from "../../components/BankGebuehr.tsx";
@@ -182,6 +182,7 @@ function Auswahl({ z }: { z: Zuordnung }) {
   const { tx, wahl, error, optionen } = z;
   const { mode, directKind } = wahl;
   const kontenrahmen = bankRoute.useLoaderData().kontenrahmen;
+  const { wirtschaftsjahrBeginn } = bankRoute.useRouteContext();
   return (
     <>
       {mode === "other" && (
@@ -241,7 +242,11 @@ function Auswahl({ z }: { z: Zuordnung }) {
           wahl={kategorieAngabe(wahl.kategorie, optionen.kategorieOptionen.ownAccounts ?? [])}
           amount={wahl.signedAmount}
           kontenrahmen={kontenrahmen}
-          jahr={Number(buchungstag(z.detail.reassignment, wahl.signedAmount, z.reassignment, tx.bookingDate).slice(0, 4))}
+          // Buchungsjahr wie in ledger.post: das Wirtschaftsjahr des Buchungstags (#2880)
+          jahr={
+            wirtschaftsjahrZu(buchungstag(z.detail.reassignment, wahl.signedAmount, z.reassignment, tx.bookingDate), { beginnMonat: wirtschaftsjahrBeginn })
+              .jahr
+          }
         />
       )}
     </>

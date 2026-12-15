@@ -1,3 +1,4 @@
+import { addDays } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { formatDate } from "../lib/format.ts";
@@ -120,7 +121,8 @@ export function Hinterlegung({
               key={stand.festgestelltAm ?? "eingabe"}
               name="festgestelltAm"
               required
-              min={`${year + 1}-01-01`}
+              // Festgestellt wird nach dem Bilanzstichtag, dem Ende des Wirtschaftsjahres (#2880)
+              min={addDays(stichtag, 1)}
               defaultValue={stand.festgestelltAm ?? ""}
               readOnly={Boolean(stand.festgestelltAm)}
               style={{ maxWidth: 260 }}

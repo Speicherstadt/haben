@@ -1,7 +1,7 @@
-import { bwaZeitraum, currentYear, gewinnermittlungImJahr } from "@haben/core";
+import { bwaZeitraum, gewinnermittlungImJahr, wirtschaftsjahrZu } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { versteuerungForYear, loadCompany } from "../modules/stammdaten/index.ts";
+import { versteuerungForYear, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../modules/stammdaten/index.ts";
 import { readMiddleware } from "../middleware.ts";
 import { euerForYear, gesamtumsatzForYear, kostenstellenBericht, kundenBericht, openPositions, reportYears } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
@@ -16,7 +16,10 @@ export const getReports = createServerFn({ method: "GET" })
     // Der Schalter „31.12.“ zeigt den Abschlussstand des gewählten Jahres: Offen und überfällig rechnen zum Jahresende,
     // Zahlungen und Belege danach zählen nicht (#1110). Einen Abschlussstand gibt es nur für ein vergangenes Jahr; steht
     // der Parameter bei einem laufenden oder künftigen Jahr in der Adresse, gilt der Stand von heute.
-    const abschluss = data.stichtag && data.year < currentYear() ? `${data.year}-12-31` : null;
+    // Abschlussstand am Bilanzstichtag, dem Ende des Wirtschaftsjahres (#2880)
+    const company = await loadCompany();
+    const laufend = wirtschaftsjahrZu(now, wirtschaftsjahrEinstellung(company)).jahr;
+    const abschluss = data.stichtag && data.year < laufend ? wirtschaftsjahrDerFirma(company, data.year).bis : null;
     const stand = abschluss ?? now;
     const [euer, open, years, versteuerung, gesamtumsatz] = await Promise.all([
       euerForYear(data.year),
@@ -34,7 +37,7 @@ export const getReports = createServerFn({ method: "GET" })
       stichtag: abschluss ? data.stichtag! : null,
       versteuerung,
       gesamtumsatz,
-      gewinnermittlung: gewinnermittlungImJahr(await loadCompany(), data.year),
+      gewinnermittlung: gewinnermittlungImJahr(company, data.year),
     };
   });
 
