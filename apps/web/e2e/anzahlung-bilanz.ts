@@ -62,7 +62,7 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
   await page.getByLabel("Leistung von", { exact: true }).fill(currentDay());
   for (const [nr, text, preis] of [
     [1, "Entwurf und Konzeption", "600,00"],
-    [2, "Umsetzung", "300,00"],
+    [2, "Umsetzung", "310,00"],
     [3, "Abnahme", "100,00"],
   ] as const) {
     if (nr > 1) await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
@@ -70,6 +70,7 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
     await page.getByLabel(`Menge Position ${nr}`).fill("1");
     await page.getByLabel(`Einzelpreis netto Position ${nr}`).fill(preis);
   }
+  await page.getByLabel("Rabatt Position 2, Prozent oder Betrag").fill("10");
   await page.getByRole("button", { name: "Mehr zu Position 3" }).click();
   await page.getByRole("menuitem", { name: "Überschrift darüber einfügen" }).click();
   await page.getByLabel("Überschrift über Position 3", { exact: true }).fill("Abschluss");
@@ -149,11 +150,15 @@ async function korrekturWeg(page: Page, schluss: Invoice, tastatur: boolean, res
   if (tastatur) {
     if (!rest) {
       await expect(bezeichnungFeld(page, 1)).toHaveValue("Umsetzung");
+      await expect(page.getByLabel("Rabatt Position 1, Prozent oder Betrag")).toHaveValue("10,00");
+      await page.getByRole("button", { name: "Speichern", exact: true }).click();
+      await expect(page.getByText("Entwurf gespeichert.", { exact: true })).toBeVisible();
+      await expect(zeile("Diese Korrektur")).toHaveText("-476,00 €");
       await expect(bezeichnungFeld(page, "2.1")).toHaveValue("Abnahme");
       await expect(bezeichnungFeld(page, 3)).toHaveCount(0);
     }
     const preis = page.getByLabel("Einzelpreis netto Position 1");
-    await expect(preis).toHaveValue(rest ? "-700,00" : "-300,00");
+    await expect(preis).toHaveValue(rest ? "-700,00" : "-310,00");
     await expect(preis).toBeEditable();
   }
   await entwurfLoeschen(page);
