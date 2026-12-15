@@ -1,0 +1,158 @@
+import { spawnSync } from "node:child_process";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { anhang, BESTAND, DRIZZLE, type Eintrag, JOURNAL, journal, schritte, sollbestand } from "./regel.ts";
+
+function befehl(programm: string, args: string[], { cwd = ".", env = process.env, einsErlaubt = false } = {}) {
+  const lauf = spawnSync(programm, args, { cwd, env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  if (lauf.error) throw lauf.error;
+  if (lauf.status !== 0 && !(einsErlaubt && lauf.status === 1)) throw new Error(`${programm} ${args.join(" ")}: ${lauf.stderr || lauf.stdout}`);
+  // Drizzle Kit kann Ladefehler des Schemas mit Exitcode 0 auf stderr ausgeben.
+  if (args.includes("drizzle-kit") && lauf.stderr) throw new Error(lauf.stderr);
+  return lauf.stdout;
+}
+
+const git = (...args: string[]) => befehl("git", args).trimEnd();
+const lesen = (ref: string) => (pfad: string) => befehl("git", ["show", `${ref}:${pfad}`]);
+const diff = (von: string, bis: string) => git("diff", "--no-renames", "--name-status", von, bis, "--", DRIZZLE);
+const erzeugt = [DRIZZLE, BESTAND];
+
+function arbeitsstand() {
+  const branch = git("branch", "--show-current");
+  if (!branch || branch === "main" || branch.startsWith("release/")) throw new Error("Bitte auf dem PR-Branch aufrufen");
+  if (
+    git("rev-parse", "--show-prefix") ||
+    git("status", "--porcelain", "--untracked-files=all") ||
+    git("ls-files", "-oi", "--exclude-standard", "--", ...erzeugt)
+  )
+    throw new Error("Bitte im sauberen Arbeitsverzeichnis des Projekts aufrufen (auch unversionierte Migrationen prüfen)");
+  for (const datei of ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"]) {
+    if (existsSync(git("rev-parse", "--git-path", datei))) throw new Error(`Laufenden Git-Vorgang zuerst abschließen: ${datei}`);
+  }
+  return { branch, kopf: git("rev-parse", "HEAD") };
+}
+
+function konfliktPruefen(pfade: string[]) {
+  for (const pfad of pfade) {
+    if (pfad && pfad !== BESTAND && pfad !== JOURNAL && !/^apps\/web\/drizzle\/meta\/\d{4}_snapshot\.json$/.test(pfad))
+      throw new Error(`Konflikt in ${pfad} bitte von Hand lösen`);
+  }
+}
+
+// Git berechnet den Merge, ohne Arbeitsverzeichnis oder Index anzufassen. Ein eigener Index hält das Ergebnis
+// für die Probe und liefert am Ende genau den geprüften Baum für git restore.
+function probe(ordner: string, kopf: string, main: string) {
+  const ausgabe = befehl("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", kopf, main], { einsErlaubt: true });
+  const [baum, ...konflikte] = ausgabe.split("\0");
+  if (!baum) throw new Error("Git konnte keinen gemeinsamen Stand ermitteln");
+  konfliktPruefen(konflikte);
+  const ziel = join(ordner, "probe");
+  mkdirSync(ziel);
+  const env = { ...process.env, GIT_DIR: git("rev-parse", "--absolute-git-dir"), GIT_INDEX_FILE: join(ordner, "index"), GIT_WORK_TREE: ziel };
+  const index = (...args: string[]) => befehl("git", args, { env, cwd: ziel }).trimEnd();
+  index("read-tree", baum);
+  index("restore", "--source", main, "--staged", "--", ...erzeugt);
+  index("checkout-index", "--all");
+  // Buns isolierter Linker hält die Pakete in node_modules/.bun. Die relativen Links zu @haben/*
+  // müssen dagegen auf den zusammengeführten Quelltext zeigen, auch bei Änderungen in @haben/core.
+  symlinkSync(resolve("node_modules"), join(ziel, "node_modules"), "dir");
+  const pakete = existsSync(join(ziel, "packages")) ? readdirSync(join(ziel, "packages")).map((name) => `packages/${name}`) : [];
+  for (const pfad of ["apps/web", ...pakete]) {
+    const module = join(pfad, "node_modules");
+    if (existsSync(module)) cpSync(module, join(ziel, module), { recursive: true, verbatimSymlinks: true });
+  }
+  return {
+    ziel,
+    sichern: () => {
+      index("add", "--", ...erzeugt);
+      return index("write-tree");
+    },
+  };
+}
+
+function erzeugen(ziel: string, vorher: Eintrag[], plan: ReturnType<typeof schritte>) {
+  const datei = (pfad: string) => readFileSync(join(ziel, pfad), "utf8");
+  const generate = (name: string, custom = false) =>
+    befehl(process.execPath, ["--bun", "drizzle-kit", "generate", `--name=${name}`, ...(custom ? ["--custom"] : [])], { cwd: join(ziel, "apps/web") });
+  for (const [i, schritt] of plan.entries()) {
+    const ausgabe = generate(schritt.name, schritt.custom);
+    const neu = journal(datei)[vorher.length + i];
+    if (!neu || neu.tag.slice(5) !== schritt.name || neu.breakpoints !== schritt.breakpoints)
+      throw new Error(`Drizzle konnte ${schritt.tag}.sql nicht eindeutig erzeugen. Bitte manuell prüfen.\n${ausgabe.slice(-400)}`);
+    const alt = `${DRIZZLE}/${schritt.tag}.sql`;
+    const pfad = join(ziel, DRIZZLE, `${neu.tag}.sql`);
+    if (schritt.custom) copyFileSync(alt, pfad);
+    if (!readFileSync(alt).equals(readFileSync(pfad))) throw new Error(`Abweichendes SQL in ${alt}. Bitte manuell prüfen.`);
+    console.log(`${schritt.tag} → ${neu.tag} (SQL unverändert)`);
+  }
+  // Ohne Schema-Schritt könnte eine versehentlich fehlende Migration sonst unbemerkt bleiben.
+  if (plan.every((s) => s.custom) && !generate("schema_kontrolle").includes("No schema changes"))
+    throw new Error("Drizzle konnte das unveränderte Schema nicht bestätigen. Bitte manuell prüfen.");
+  const neu = journal(datei);
+  if (neu.length !== vorher.length + plan.length) throw new Error("Unerwartete Schemaänderung. Bitte Migrationen manuell prüfen.");
+  schritte(datei, vorher.at(-1)!, neu.slice(vorher.length));
+  return datei;
+}
+
+function vorbereiten(ordner: string, basis: string, main: string, kopf: string) {
+  const start = journal(lesen(basis));
+  const zielstand = journal(lesen(main));
+  const parallel = anhang(start, zielstand, diff(basis, main));
+  const eigene = anhang(start, journal(lesen(kopf)), diff(basis, kopf));
+  if (!eigene.length) throw new Error("Keine eigenen Migrationen gefunden");
+  const plan = schritte(lesen(kopf), start.at(-1)!, eigene);
+  if (plan.filter((s) => !s.custom).length > 1) throw new Error("Mehrere Schema-Schritte bitte in der ursprünglichen Reihenfolge manuell prüfen");
+  for (const { name } of plan) {
+    if (parallel.some(({ tag }) => tag.slice(5) === name)) throw new Error(`Migration ${name} gibt es auch auf main. Bitte manuell prüfen.`);
+  }
+  const pruefen = sollbestand(lesen(basis), lesen(main), lesen(kopf));
+  const { ziel, sichern } = probe(ordner, kopf, main);
+  const datei = erzeugen(ziel, zielstand, plan);
+  console.log(befehl(process.execPath, ["apps/web/src/server/db/write-trigger-inventory.ts"], { cwd: ziel }).trim());
+  pruefen(datei);
+  const baum = sichern();
+  anhang(zielstand, journal(lesen(baum)), diff(main, baum));
+  if (parallel.length) {
+    const muster = eigene.flatMap(({ tag }) => ["-e", tag]);
+    const treffer = befehl("git", ["grep", "-l", "-F", ...muster, baum, "--", "*.ts", "*.md"], { einsErlaubt: true });
+    if (treffer) console.log(`Verweise auf die bisherigen Namen prüfen:\n${treffer.replaceAll(`${baum}:`, "").trim()}`);
+  }
+  return baum;
+}
+
+function uebernehmen(main: string, baum: string) {
+  befehl("git", ["-c", "rerere.enabled=false", "merge", "--no-commit", "--no-ff", "--no-autostash", "--no-overwrite-ignore", main], { einsErlaubt: true });
+  if (git("rev-parse", "MERGE_HEAD") !== main) throw new Error("Unerwarteter Merge-Stand");
+  konfliktPruefen(git("diff", "--name-only", "--diff-filter=U", "-z").split("\0"));
+  git("restore", "--source", baum, "--staged", "--worktree", "--", ...erzeugt);
+  if (git("write-tree") !== baum) throw new Error("Merge weicht von der Probe ab. Bitte prüfen oder mit git merge --abort zurücknehmen.");
+  console.log("Merge vorbereitet. Eigene Änderungen mit git diff --cached origin/main prüfen und testen. Zurück mit git merge --abort.");
+}
+
+function abgleichen() {
+  const { branch, kopf } = arbeitsstand();
+  git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main");
+  const main = git("rev-parse", "refs/remotes/origin/main");
+  const basis = git("merge-base", "--all", main, kopf);
+  if (basis.includes("\n")) throw new Error("Mehrere gemeinsame Vorfahren. Bitte manuell prüfen.");
+  if (basis === main) return console.log("Der Branch enthält origin/main bereits.");
+  if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL für die frische Testdatenbank fehlt");
+  const ordner = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
+  try {
+    const baum = vorbereiten(ordner, basis, main, kopf);
+    const jetzt = arbeitsstand();
+    if (jetzt.kopf !== kopf || jetzt.branch !== branch || git("rev-parse", "refs/remotes/origin/main") !== main)
+      throw new Error("Branch oder origin/main hat sich während der Prüfung geändert. Bitte nochmals starten.");
+    uebernehmen(main, baum);
+  } finally {
+    rmSync(ordner, { recursive: true, force: true });
+  }
+}
+
+try {
+  abgleichen();
+} catch (fehler) {
+  console.error(fehler instanceof Error ? fehler.message : fehler);
+  process.exitCode = 1;
+}

@@ -145,6 +145,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run test` | Alle Tests mit Vitest (nicht `bun test`: das wäre der Test-Runner von Bun) |
 | `bun run db:generate` | Migration aus Schemaänderungen erzeugen (drizzle-kit) |
 | `bun run db:migrate` | Ausstehende Migrationen anwenden |
+| `bun run db:reconcile` | [Eigene Migrationen](#migrationen) mit dem aktuellen `main` abgleichen |
 | `bun run e2e` | Ende-zu-Ende-Tests mit Playwright (braucht `E2E_DATABASE_URL`, siehe [Ende-zu-Ende-Tests mit Playwright](#ende-zu-ende-tests-mit-playwright)) |
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
 | `bun run --cwd packages/dokumente kosit [ausgabeverzeichnis]` | Beispielrechnungen erzeugen und mit dem KoSIT-Validator prüfen |
@@ -365,9 +366,17 @@ Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie i
 - Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie.
 - Beim Wechsel der PostgreSQL-Hauptversion den Sollbestand neu erzeugen: Die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung kann sich ändern, und der Sollbestand enthält die eingebauten Funktionen dieser Version, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
 
-Pull Requests mit Migration werden einzeln gemergt; deine Migration erzeugst du erst kurz vor dem Merge auf dem aktuellen `main` neu, wenn der Maintainer sagt, dass du dran bist.
+**Vor dem Merge** kommen Pull Requests mit Migration einzeln dran. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind. Wenn der Maintainer dir Bescheid gibt, gleiche deinen PR-Branch mit `main` ab. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis.
 
-Bestehende Migrationen änderst du nicht; sie sind auf laufenden Installationen schon angewendet.
+Starte im sauberen Arbeitsverzeichnis vor einem Merge, mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
+
+```sh
+TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
+```
+
+Der Befehl holt `origin/main` und probiert den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode prüfst du die gemeldete Stelle und führst die Änderungen von Hand zusammen. Erzeuge dabei Journal und Snapshots immer mit Drizzle.
+
+Nach Erfolg steht der Merge ohne Commit bereit. Prüfe deine Änderungen mit `git diff --cached origin/main`. Der Befehl nennt Dateien in TypeScript und Markdown, die noch den alten Migrationsnamen enthalten. Passe Verweise auf alte Nummern an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
 
 Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts`:
 

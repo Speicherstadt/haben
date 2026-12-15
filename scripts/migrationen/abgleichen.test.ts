@@ -1,0 +1,135 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Zwei Zweige eines lokalen Repos, echtes Drizzle Kit. Nur der Postgres-Aufruf ist hier durch eine Probe ersetzt.
+function beispiel() {
+  const cwd = mkdtempSync(join(tmpdir(), "haben-abgleich-"));
+  const web = join(cwd, "apps/web");
+  const db = join(web, "src/server/db");
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: "pipe" }).trim();
+  const speichern = (name: string) => {
+    git("add", ".");
+    git("commit", "-m", name);
+  };
+  const erzeugen = (name: string, ...args: string[]) =>
+    execFileSync("bun", ["--bun", "drizzle-kit", "generate", `--name=${name}`, ...args], { cwd: web, stdio: "pipe" });
+  const sql = (tag: string) => join(web, "drizzle", `${tag}.sql`);
+  const schema = (spalte: string) =>
+    writeFileSync(
+      join(db, "schema.ts"),
+      `import { pgTable, integer } from "drizzle-orm/pg-core";
+export const test = pgTable("test", { id: integer("id"), ${spalte} });
+`,
+    );
+  const lauf = () => spawnSync("bun", [resolve("scripts/migrationen/abgleichen.ts")], { cwd, encoding: "utf8", env: { ...env, TEST_DATABASE_URL: "probe" } });
+  git("init", "-b", "main");
+  git("config", "user.email", "test@example.org");
+  git("config", "user.name", "Test");
+  git("config", "commit.gpgSign", "false");
+  git("remote", "add", "origin", ".");
+  mkdirSync(db, { recursive: true });
+  symlinkSync(resolve("apps/web/node_modules"), join(web, "node_modules"), "dir");
+  symlinkSync(resolve("node_modules"), join(cwd, "node_modules"), "dir");
+  writeFileSync(join(cwd, ".gitignore"), "node_modules\n");
+  writeFileSync(join(web, "drizzle.config.ts"), 'export default { dialect: "postgresql", schema: "./src/server/db/schema.ts", out: "./drizzle" };');
+  writeFileSync(join(db, "trigger-inventory.json"), '{"triggers":[],"functions":[],"defaults":[],"sealedTables":[]}');
+  writeFileSync(join(db, "write-trigger-inventory.ts"), 'console.log("Testdatenbank geprüft");');
+  schema("");
+  erzeugen("start");
+  speichern("Basis");
+  git("branch", "arbeit");
+  erzeugen("parallel", "--custom");
+  writeFileSync(sql("0001_parallel"), "SELECT 1;");
+  speichern("Parallel");
+  git("switch", "arbeit");
+  schema('betrag: integer("betrag")');
+  erzeugen("betrag");
+  erzeugen("trigger", "--custom");
+  writeFileSync(sql("0002_trigger"), "-- wichtig\nSELECT 2;\n");
+  writeFileSync(join(db, "beispiel.test.ts"), 'const tag = "0001_betrag";');
+  speichern("Eigene Migrationen");
+  return { git, speichern, sql, lauf, db, schema, erzeugen, aufraeumen: () => rmSync(cwd, { force: true, recursive: true }) };
+}
+
+describe("db:reconcile", () => {
+  it("löst Journal und Snapshot, bewahrt SQL und lässt einen abbrechbaren Merge ohne Commit stehen", ({ onTestFinished }) => {
+    const { git, sql, lauf, aufraeumen } = beispiel();
+    onTestFinished(aufraeumen);
+    const kopf = git("rev-parse", "HEAD");
+    const vorher = readFileSync(sql("0001_betrag"));
+    const ergebnis = lauf();
+    expect(ergebnis.status, ergebnis.stderr).toBe(0);
+    expect(ergebnis.stdout).toContain("0001_betrag → 0002_betrag");
+    expect(ergebnis.stdout).toContain("Testdatenbank geprüft");
+    expect(ergebnis.stdout).toContain("apps/web/src/server/db/beispiel.test.ts");
+    expect(git("rev-parse", "HEAD")).toBe(kopf);
+    expect(git("rev-parse", "MERGE_HEAD")).toBe(git("rev-parse", "main"));
+    expect(git("ls-files", "-u")).toBe("");
+    expect(git("diff", "--name-only")).toBe("");
+    expect(readFileSync(sql("0001_parallel"), "utf8")).toBe("SELECT 1;");
+    expect(readFileSync(sql("0002_betrag"))).toEqual(vorher);
+    expect(readFileSync(sql("0003_trigger"), "utf8")).toBe("-- wichtig\nSELECT 2;\n");
+    git("merge", "--abort");
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+
+  it("setzt reines Custom-SQL hinter die Schemaänderung von main und prüft das Schema mit", ({ onTestFinished }) => {
+    const { git, sql, lauf, aufraeumen } = beispiel();
+    onTestFinished(aufraeumen);
+    git("branch", "-m", "main", "nur-sql");
+    git("branch", "-m", "main");
+    expect(lauf().stderr).toContain("PR-Branch");
+    git("switch", "nur-sql");
+    const ergebnis = lauf();
+    expect(ergebnis.status, ergebnis.stderr).toBe(0);
+    expect(readFileSync(sql("0003_parallel"), "utf8")).toBe("SELECT 1;");
+    git("commit", "-m", "Merge");
+    expect(lauf().stdout).toContain("enthält origin/main bereits");
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+
+  it("beginnt bei einem Fehler der Testmigration oder einem Konflikt im Schema keinen Merge", ({ onTestFinished }) => {
+    const { git, speichern, db, schema, lauf, aufraeumen } = beispiel();
+    onTestFinished(aufraeumen);
+    writeFileSync(join(db, "write-trigger-inventory.ts"), 'throw new Error("Migration fehlgeschlagen");');
+    speichern("Fehler im Datenbanklauf");
+    expect(lauf().stderr).toContain("Migration fehlgeschlagen");
+    expect(git("status", "--porcelain")).toBe("");
+    git("switch", "main");
+    schema('betrag: integer("preis")');
+    speichern("Konkurrierende Änderung");
+    git("switch", "arbeit");
+    expect(lauf().stderr).toContain("Konflikt in apps/web/src/server/db/schema.ts");
+    expect(git("status", "--porcelain")).toBe("");
+    expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+  }, 60_000);
+
+  it("fasst mehrere Schema-Schritte auch mit SQL dazwischen nicht zusammen", ({ onTestFinished }) => {
+    const { git, speichern, schema, erzeugen, lauf, aufraeumen } = beispiel();
+    onTestFinished(aufraeumen);
+    schema('betrag: integer("betrag"), bezahlt: integer("bezahlt")');
+    erzeugen("bezahlt");
+    speichern("Zweiter Schema-Schritt");
+    expect(lauf().stderr).toContain("Mehrere Schema-Schritte");
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+
+  it("lässt lokale Arbeit, geänderte Historie und manuell ergänztes Schema-SQL unberührt", ({ onTestFinished }) => {
+    const { git, speichern, sql, lauf, aufraeumen } = beispiel();
+    onTestFinished(aufraeumen);
+    writeFileSync(sql("0001_betrag"), "SELECT 3;");
+    expect(lauf().stderr).toContain("Arbeitsverzeichnis");
+    expect(readFileSync(sql("0001_betrag"), "utf8")).toBe("SELECT 3;");
+    speichern("Ergänzung");
+    expect(lauf().stderr).toContain("0001_betrag.sql");
+    expect(git("status", "--porcelain")).toBe("");
+    writeFileSync(sql("0000_start"), "SELECT 4;");
+    speichern("Alte Migration verändert");
+    expect(lauf().stderr).toContain("0000_start.sql");
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+});
