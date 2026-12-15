@@ -99,6 +99,8 @@ export const DURCHLAEUFE = {
   gewinnermittlung: 71,
   // Konto eines verbundenen App Stores oder von Google Play (#2900): Status, Hinweis und Knopf zur Store-Verbindung
   "bank-store": 72,
+  // Mehrere Betriebe eines Einzelunternehmers (#484): Rechtsform und Betriebe sind ab der ersten Buchung Sache der Firma, deshalb eigene Firma
+  betriebe: 73,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -187,6 +189,7 @@ export const TEILE = {
     "gbr",
     "ek",
     "gewinnermittlung",
+    "betriebe",
   ],
   importe: [
     "abschlusskontrollen",
