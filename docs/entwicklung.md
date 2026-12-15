@@ -145,7 +145,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run test` | Alle Tests mit Vitest (nicht `bun test`: das wäre der Test-Runner von Bun) |
 | `bun run db:generate` | Migration aus Schemaänderungen erzeugen (drizzle-kit) |
 | `bun run db:migrate` | Ausstehende Migrationen anwenden |
-| `bun run db:check-migrations origin/main` | [Migrationen](#migrationen) mit Neuinstallation und Update prüfen |
+| `bun run db:check-migrations <Zielbranch oder Commit>` | [Migrationen](#migrationen) mit Neuinstallation und Update prüfen |
 | `bun run db:reconcile` | [Eigene Migrationen](#migrationen) mit dem aktuellen `main` abgleichen |
 | `bun run e2e` | Ende-zu-Ende-Tests mit Playwright (braucht `E2E_DATABASE_URL`, siehe [Ende-zu-Ende-Tests mit Playwright](#ende-zu-ende-tests-mit-playwright)) |
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
@@ -155,7 +155,8 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run docs:screenshots` | Nimmt die Bilder in README und Doku neu auf (`docs/screenshot-*.png`, hell und dunkel, siehe [Bilder für README und Doku](#bilder-für-readme-und-doku)), danach Vorschaubild und Hero |
 | `bun run --cwd apps/firmenportal start` | Startet das Firmenportal (#504); die Variablen wie in `deploy/firmenportal/firmenportal.env.example`, etwa in `apps/firmenportal/.env` (Bun liest sie selbst). Mit `PORTAL_URL=http://localhost:…` geht die Anmeldung nur in Chromium: Safari und WebKit speichern die `Secure`-Cookies dort nicht, für sie gehört TLS davor; Tests laufen mit `bun run test` (`apps/firmenportal/src/*.test.ts`, gegen einen OIDC-Testanbieter auf Loopback) |
 | `bun run --cwd apps/elster-helfer build` | Baut die Erweiterung „Haben für Mein ELSTER“ nach `apps/elster-helfer/dist`; diesen Ordner lädt Chrome als entpackte Erweiterung |
-| `bun scripts/prs/rangliste.ts` | Vorschlag für die Rangliste der offenen Pull Requests (Skill `prs-abarbeiten`), mit `gh` |
+| `bun scripts/prs/rangliste.ts` | Rangliste der offenen Pull Requests vorschlagen (Skill `prs-abarbeiten`), mit `gh` |
+| `bun scripts/prs/migrationen.ts` | [Migrationswarteschlange](#migrationen) mit angemeldetem `gh` anzeigen |
 | `bun scripts/release/vorschau.ts` | Vorschau auf das nächste Release: Art, Commits, Issues, die es schließt, und Hinweise (Skill `release`), nur mit git |
 | `bun run docs:social-preview` | Rendert `scripts/social-preview/social-preview.html` nach `docs/social-preview.png` (1280 × 640, Bild für Settings › Social preview) |
 | `bun run docs:hero` | Rendert `scripts/hero/hero.html` nach `docs/hero-hell.png` und `docs/hero-dunkel.png` (1280 × 360 bei doppelter Auflösung, Bild oben in der README; Slogan in IBM Plex Serif aus `packages/dokumente/fonts`) |
@@ -367,26 +368,40 @@ Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie i
 - Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie.
 - Beim Wechsel der PostgreSQL-Hauptversion den Sollbestand neu erzeugen: Die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung kann sich ändern, und der Sollbestand enthält die eingebauten Funktionen dieser Version, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
 
-**Vor dem Merge** kommen Pull Requests mit Migration einzeln dran. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind. Wenn der Maintainer dir Bescheid gibt, gleiche deinen PR-Branch mit `main` ab. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis.
+**Migrationswarteschlange.** Unter GitHub Actions → Migrationswarteschlange siehst du in der Zusammenfassung des täglichen Laufs, welche offenen PRs dieselbe Nummer beanspruchen oder auf einen anderen PR warten. Du kannst den Workflow auf `main` auch von Hand starten. Er liest nur den aktuellen Stand. Die Reihenfolge ist ein Vorschlag. Der Maintainer gibt weiterhin Bescheid, wann du dran bist.
 
-Starte im sauberen Arbeitsverzeichnis vor einem Merge, mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
+Ohne Vorgabe sortiert die Vorschau nach PR-Nummer. Nur PRs mit neuen SQL-Migrationen für `main` erhalten einen Platz. Entwürfe und pausierte PRs bleiben ohne Platz sichtbar. Ein Mergekonflikt ändert die Reihenfolge nicht. Ändert sich der Stand beim Einlesen, starte den Lauf erneut. Ist eine Dateiliste unvollständig, prüfe den PR auf GitHub.
+
+Mit `folge` legst du fest, welche PRs einen Platz bekommen und in welcher Reihenfolge. Mit `pause` setzt du einzelne aus. Trenne die Nummern durch Kommas. Lässt du ein Feld leer, gilt die jeweilige Repository-Variable `MIGRATIONSFOLGE` oder `MIGRATIONSPAUSE`, sofern gesetzt. Im folgenden lokalen Beispiel pausiert PR 3210.
+
+```sh
+MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.ts
+```
+
+**Vor der Freigabe** kommen Pull Requests mit Migration einzeln dran. Gleiche deinen PR-Branch mit `main` ab, sobald du dran bist. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind.
+
+Ändern sich bis zum Merge auf `main` die Migrationen, das Schema oder der Sollbestand, wiederhole den Abgleich. Andere Änderungen auf `main` erfordern keinen erneuten Abgleich. Ein neuer Push auf den PR-Branch erfordert eine neue Freigabe.
+
+Starte im sauberen Arbeitsverzeichnis mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
+
+**Ältere PR-Branches** können noch `origin/main` abrufen und so in einem Fork neue Migrationen übersehen. Verwendet `scripts/migrationen/abgleichen.ts` noch `origin/main` oder fehlt es, bleibe auf dem PR-Branch. Ersetze im folgenden Aufruf `bun run db:reconcile` durch das Skript aus einem aktuellen Checkout von `Speicherstadt/haben` auf `main`, etwa `bun ../haben-main/scripts/migrationen/abgleichen.ts`.
 
 ```sh
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
 ```
 
-Fehlt der Befehl noch auf einem älteren Branch, bleibe dort und rufe das Skript aus einem aktuellen Checkout von `main` auf, etwa mit `bun ../haben-main/scripts/migrationen/abgleichen.ts`. Auch hier muss `TEST_DATABASE_URL` gesetzt sein.
+Der Abgleich holt `main` direkt von `Speicherstadt/haben` und zeigt den Commit an. Das gilt auch, wenn `origin` auf deinen Fork zeigt oder fehlt. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen.
 
-Der Befehl holt `origin/main`. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen. Sonst probiert er den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand.
+Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Schlägt der Abruf fehl oder ändert sich `main` während der Probe, beginnt kein Merge.
 
-- Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode prüfst du die gemeldete Stelle und führst die Änderungen von Hand zusammen. Erzeuge dabei Journal und Snapshots immer mit Drizzle.
-- Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached origin/main`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
+- Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode führst du die Änderungen von Hand zusammen. Das gilt auch für Schema-Migrationen mit ergänztem SQL, etwa bei [versiegelten Tabellen](#versiegelte-tabellen-ändern). Erzeuge Journal und Snapshots immer mit Drizzle.
+- Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached MERGE_HEAD`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
 
 Die **Migrationsprüfung der CI** kannst du lokal auf dem zusammengeführten Stand gegen den aktuellen Zielbranch wiederholen. Verwende wie beim Abgleich nur vertrauten Code und eine separate Testinstanz mit dem Recht `CREATEDB`. Der Befehl liest auch neue Dateien im Arbeitsverzeichnis. Er verändert den Checkout nicht.
 
 ```sh
-git fetch origin main
-TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:check-migrations origin/main
+git fetch --no-tags https://github.com/Speicherstadt/haben.git refs/heads/main &&
+  TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:check-migrations FETCH_HEAD
 ```
 
 Der Check vergleicht Journal, SQL und Snapshots mit dem Zielbranch und lässt Drizzle das Schema gegen den letzten Snapshot prüfen. Anschließend vergleicht er eine Neuinstallation mit dem Update eines Bestands vom Zielbranch in zwei frischen Datenbanken. Auf beiden Wegen müssen alle Tabellen und Spalten des letzten Snapshots vorhanden sein. Prüfe bei Abweichungen die gemeldete Migration, die Siegel, die Audit-Kette und den Sollbestand. Neue Siegelformate müssen dieselben Definitionen wie bei der Neuinstallation protokollieren. Für andere beabsichtigte Ergänzungen der Audit-Kette gehört ein eigener Nachweis in die Migrationsprüfung.
