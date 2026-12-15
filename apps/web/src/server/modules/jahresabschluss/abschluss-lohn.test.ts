@@ -51,7 +51,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit Lohn und Eröffnung (Post
     await sql`update company set wirtschaftsjahr_beginn = 10`;
     await sql`update employees set eintritt = '2026-08-01', austritt = null`;
     await fest(8);
-    const text = (await abschluss.jahresabschluss(2026, "2026-10-05")).issues.map((i) => i.text);
+    const stand = await abschluss.jahresabschluss(2026, "2026-10-05");
+    const text = stand.bilanzierend ? stand.issues.map((i) => i.text) : [];
     // September fehlt; Oktober bis Dezember 2026 gehören zum Wirtschaftsjahr 2027
     expect(text).toContain("Max Beispiel: Lohn 2025/26 fehlt oder ist noch nicht endgültig für Monat 09/2026.");
     await fest(9);
