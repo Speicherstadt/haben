@@ -182,11 +182,9 @@ Starten, aktualisieren und sichern machst du im Verzeichnis der jeweiligen Insta
 ## Weitere Punkte
 
 - **ERiC** lädt jede Instanz einzeln (entpackt rund 1,3 GB). Um Platz zu sparen, entpackst du es einmal nach `/opt/eric` und bindest es überall mit `ERIC_HOME` ein ([ERiC einbinden](installation-anbindungen.md#eric-einbinden)), mit dem Werkzeug über `--eric-home /opt/eric`. Ob ein gemeinsames ERiC als Weitergabe gilt, wenn du Instanzen [für andere betreibst](#für-andere-betreiben), ist nicht geklärt.
-- **Einrichtungscode:** Ohne `HABEN_SETUP_CODE` erzeugt eine Instanz bei jedem Start einen neuen. Wer noch nicht eingerichtet hat, braucht dann nach jedem Update oder Neustart des Servers einen neuen Code. Mit `HABEN_SETUP_CODE=…` in der `.env` der Instanz bleibt der Code fest, bis das erste Konto angelegt ist. `deploy/compose.yml` reicht ihn noch nicht an die App weiter, deshalb gehört er zusätzlich in die `compose.override.yml`:
+- **Einrichtungscode:** Ohne [`HABEN_SETUP_CODE`](installation-konfiguration.md#umgebungsvariablen) erzeugt eine Instanz bei jedem Start einen neuen. Wer noch nicht eingerichtet hat, braucht dann nach jedem Update oder Neustart des Servers einen neuen Code. Mit `HABEN_SETUP_CODE=…` in der `.env` der Instanz bleibt der Code fest, bis das erste Konto angelegt ist. `deploy/compose.yml` reicht ihn noch nicht an die App weiter, deshalb gehört er zusätzlich in die `compose.override.yml`, unter den Dienst `app`, der dort schon steht:
 
   ```yaml
-  services:
-    app:
       environment:
         HABEN_SETUP_CODE: ${HABEN_SETUP_CODE:-}
   ```
