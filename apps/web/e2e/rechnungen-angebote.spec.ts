@@ -629,6 +629,38 @@ test("Lieferschein: nach gescheitertem Festschreiben zeigt der Entwurf beim Wied
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
 });
 
+test("Lieferschein: bricht die Verbindung nach dem Speichern ab, bleiben Formular und Meldung stehen (Review #3220)", async () => {
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" }).check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Werft");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Kai 1");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
+  await mitServerAufrufen(page, () => bezeichnungUndMenge(entwurf, "Boje", "2"));
+  await expect(page.getByLabel("Vorschau des Lieferscheins").filter({ visible: true }).first()).toContainText("Boje");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  // Nur das Speichern kommt durch, danach ist die Verbindung weg
+  let getrennt = false;
+  await page.route("**/_serverFn/**", async (route) => {
+    if (getrennt || !(route.request().postData() ?? "").includes("Boje")) return route.abort();
+    const antwort = await route.fetch();
+    getrennt = true;
+    await route.fulfill({ response: antwort });
+  });
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.locator(".banner-danger")).toBeVisible();
+  await expect(entwurf).toBeVisible();
+  await page.unroute("**/_serverFn/**");
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" })).toHaveValue("Boje");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
+});
+
 test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Überschrift bleibt (#3119)", async () => {
   await go("/lieferscheine");
   await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();

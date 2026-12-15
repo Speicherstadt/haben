@@ -19,12 +19,7 @@ import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler } from "../../../lib/use-submit-check.ts";
-import {
-  finalizeDeliveryNoteDraft,
-  type getDeliveryNoteDetail,
-  removeDeliveryNote,
-  renderDeliveryNotePreview,
-} from "../../../server/functions/delivery-notes.ts";
+import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, renderDeliveryNotePreview } from "../../../server/functions/delivery-notes.ts";
 import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
 import { useUnsaved } from "./-ungespeichert.ts";
 
@@ -208,13 +203,12 @@ export function DraftFrame<K extends string>(props: {
     run(async () => {
       setConfirm(null);
       await persist();
-      try {
-        await finalize({ data: data.id });
-        focusTitleAfterFinalize.add(data.id);
-      } finally {
-        // Auch wenn es scheitert: Gespeichert ist der Entwurf schon, sonst zeigte er beim Wiederkommen den Stand davor
-        await router.invalidate();
-      }
+      await finalize({ data: data.id }).catch(async (error) => {
+        await reloadIfReachable(data.id, () => router.invalidate());
+        throw error;
+      });
+      focusTitleAfterFinalize.add(data.id);
+      await router.invalidate();
     });
   const onDelete = () =>
     run(async () => {
@@ -344,6 +338,19 @@ function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]
       </section>
     </>
   );
+}
+
+/**
+ * Scheitert das Festschreiben, ist der Entwurf schon gespeichert; ohne Neuladen zeigte er beim Wiederkommen den Stand davor.
+ * Neu geladen wird nur, wenn der Server antwortet: Scheitert das Laden, ersetzt der Router Formular und Meldung durch seine
+ * Fehlerseite
+ */
+async function reloadIfReachable(id: string, reload: () => Promise<unknown>) {
+  const reachable = await getDeliveryNoteDetail({ data: id }).then(
+    () => true,
+    () => false,
+  );
+  if (reachable) await reload();
 }
 
 /** Rückfragen vor dem Festschreiben und dem Löschen des Entwurfs */
