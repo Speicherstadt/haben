@@ -3,7 +3,6 @@ import {
   gewinnermittlungImJahr,
   isKapitalgesellschaft,
   offeneVortragskonten,
-  wirtschaftsjahr,
   type Abschluss,
   type Bundesland,
   type Wirtschaftsjahr,
@@ -12,7 +11,7 @@ import { and, count, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammdaten/index.ts";
+import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { accountName, ledgerRangeDerFirma, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
@@ -42,9 +41,7 @@ async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bun
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
-    .where(
-      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, wj.von), lte(schema.documents.documentDate, wj.bis)),
-    );
+    .where(and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, wj.von), lte(schema.documents.documentDate, wj.bis)));
   const unbooked = documents?.n ?? 0;
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0) issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.` });
@@ -102,9 +99,6 @@ async function ledgerReport(year: number, kontenrahmen: Parameters<typeof accoun
   return { report, names: Object.fromEntries(rows.map((r) => [r.account, r.name])) };
 }
 
-/** Das Wirtschaftsjahr `year` der Firma; ohne Gründungstag gibt es zu jedem Jahr eines */
-const wirtschaftsjahrDerFirma = (company: Company, year: number): Wirtschaftsjahr => wirtschaftsjahr(year, wirtschaftsjahrEinstellung(company))!;
-
 /** Bilanz, GuV, offene Punkte und Stand des Abschlusses für ein Jahr; nur GmbH und UG */
 export async function jahresabschluss(year: number, today: string, q: Db | Tx = db) {
   const company = await loadCompany(q);
@@ -125,6 +119,8 @@ export async function jahresabschluss(year: number, today: string, q: Db | Tx = 
     bilanzierend: true as const,
     kapitalgesellschaft: isKapitalgesellschaft(company.rechtsform),
     kontenrahmen: company.kontenrahmen,
+    /** Bilanzstichtag, letzter Tag des Wirtschaftsjahres */
+    stichtag: wj.bis,
     name: company.name,
     report,
     names,

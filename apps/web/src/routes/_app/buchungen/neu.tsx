@@ -7,7 +7,6 @@ import {
   isKapitalgesellschaft,
   MANUAL_MAX_LINES,
   manualFindingTexts,
-  monthOfDate,
   parseEuro,
   privatSeite,
   type ManualKind,
@@ -26,7 +25,7 @@ import styles from "../../../styles/auswertungen.css?url";
 import { Field } from "../../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
-import { buchungsdatumFehler, buchungsjahr, eroeffnungstag } from "./-buchungsdatum.ts";
+import { buchungsdatumFehler, buchungsjahr, eroeffnungstag, journalMonat } from "./-buchungsdatum.ts";
 import { BuchungsZeile, SCHLUESSEL_NAME, sevdeskEroeffnungZeilen, useZeilen } from "./-buchungs-zeile.tsx";
 import { buchungsFehler, buchungsMeldungen, zellenSchluessel } from "./-buchungs-pruefung.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -244,9 +243,7 @@ function ManualEntryForm({ data }: { data: Data }) {
     void run(async () => {
       const buchungszeilen = lines.map((l) => ({ ...l, taxCode: l.taxCode ?? null }));
       await create({ data: { kind, date, description, lines: buchungszeilen, partnerNumber: gesellschafter.partnerNumber } });
-      // Die Seite Buchungen zeigt Kalendermonate
-      const { year, month } = monthOfDate(date);
-      await navigate({ to: "/buchungen", search: { jahr: year, monat: month } });
+      await navigate({ to: "/buchungen", search: journalMonat(date) });
     });
   }
 

@@ -46,6 +46,15 @@ export const kalenderjahr = (datum: string): number => teile(datum)[0];
 /** Das Kalenderjahr `jahr` vom 01.01. bis 31.12.: für alles, was nach Kalenderjahr rechnet (Umsatzsteuer, Lohn, Nummernkreise) */
 export const kalenderjahrZeitraum = (jahr: number): Zeitraum => ({ von: iso(jahr, 1, 1), bis: iso(jahr, 12, 31) });
 
+/**
+ * Der Abschlussstichtag `jahre` Jahre vor oder nach `stichtag`. Ein Wirtschaftsjahr endet an einem Monatsende, also auch
+ * dieser: 28.02.2027 → 29.02.2028.
+ */
+export function stichtagVerschoben(stichtag: string, jahre: number): string {
+  const [j, m] = teile(stichtag);
+  return addDays(m === 12 ? iso(j + jahre + 1, 1, 1) : iso(j + jahre, m + 1, 1), -1);
+}
+
 /** Ein gültiges ISO-Datum JJJJ-MM-TT */
 const istDatum = (datum: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(datum) && !Number.isNaN(Date.parse(datum)) && new Date(datum).toISOString().slice(0, 10) === datum;

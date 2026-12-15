@@ -48,11 +48,7 @@ export async function openBooks(tx: Tx): Promise<Company> {
  * Warum sich an diesem Tag nichts buchen lässt; null = es geht. Dieselben Regeln prüft post() vor jeder Buchung; wer einen
  * Buchungstag wählt (Belege mit § 13b, #2137), weicht damit vorher auf einen anderen aus, statt am Fehler zu scheitern.
  */
-export async function datumGesperrt(
-  q: Db | Tx,
-  books: Pick<Books, "kontenrahmen" | "wirtschaftsjahrBeginn">,
-  date: string,
-): Promise<string | null> {
+export async function datumGesperrt(q: Db | Tx, books: Pick<Books, "kontenrahmen" | "wirtschaftsjahrBeginn">, date: string): Promise<string | null> {
   // Abgeschlossene Jahre nehmen nichts mehr an; die Datenbank prüft dasselbe noch einmal (drizzle/0098, 0491)
   const wj = wirtschaftsjahrZu(date, wirtschaftsjahrEinstellung(books));
   const year = wj.jahr;
@@ -63,13 +59,7 @@ export async function datumGesperrt(
   const [other] = await q
     .select({ kontenrahmen: schema.journalEntries.kontenrahmen })
     .from(schema.journalEntries)
-    .where(
-      and(
-        gte(schema.journalEntries.date, wj.von),
-        lte(schema.journalEntries.date, wj.bis),
-        ne(schema.journalEntries.kontenrahmen, books.kontenrahmen),
-      ),
-    )
+    .where(and(gte(schema.journalEntries.date, wj.von), lte(schema.journalEntries.date, wj.bis), ne(schema.journalEntries.kontenrahmen, books.kontenrahmen)))
     .limit(1);
   if (other) {
     return `Das Jahr ${year} ist im Kontenrahmen ${other.kontenrahmen} gebucht, eingestellt ist jetzt ${books.kontenrahmen}. In dieses Jahr lässt sich nach dem Wechsel nichts mehr buchen.`;
@@ -281,7 +271,11 @@ async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<Sa
  * Posten aus dem Umzug oder die Eröffnung einer übernommenen Anlage. Sie gehören zum Stand am Beginn des Wirtschaftsjahres wie
  * die Eröffnungsbuchung (docs/gmbh-abschluss.md, „Saldenvortrag und Eröffnung“).
  */
-export async function uebernahmen(einstellung: WirtschaftsjahrEinstellung, year: number, kontenrahmen: Kontenrahmen): Promise<{ account: string; saldo: Cents }[]> {
+export async function uebernahmen(
+  einstellung: WirtschaftsjahrEinstellung,
+  year: number,
+  kontenrahmen: Kontenrahmen,
+): Promise<{ account: string; saldo: Cents }[]> {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const vortrag = ACCOUNTS[kontenrahmen].saldenvortrag;
@@ -397,9 +391,7 @@ export const ledgerPeriodSchema = z
  * Eröffnung des Kontenblatts zählt ab Beginn des Wirtschaftsjahres, deshalb muss der Zeitraum in einem liegen
  * (ledgerRangeVonBis).
  */
-export const ledgerVonBisSchema = z
-  .object({ von: z.iso.date(), bis: z.iso.date() })
-  .refine((r) => r.von <= r.bis, "Der Zeitraum endet vor seinem Beginn");
+export const ledgerVonBisSchema = z.object({ von: z.iso.date(), bis: z.iso.date() }).refine((r) => r.von <= r.bis, "Der Zeitraum endet vor seinem Beginn");
 
 export function ledgerRangeVonBis(einstellung: WirtschaftsjahrEinstellung, { von, bis }: { von: string; bis: string }): LedgerRange {
   if (wirtschaftsjahrZu(von, einstellung).jahr !== wirtschaftsjahrZu(bis, einstellung).jahr) {

@@ -1,4 +1,4 @@
-import { MONTHS, wirtschaftsjahrZu, type ManualKind } from "@haben/core";
+import { MONTHS, monthOfDate, wirtschaftsjahrZu, type ManualKind } from "@haben/core";
 import { formatDate } from "../../../lib/format.ts";
 
 const vollstaendig = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date));
@@ -24,4 +24,10 @@ export function buchungsjahr(date: string, beginnMonat: number): number {
 /** Tag, den die Wahl der Eröffnungsbuchung einsetzt: der erste Tag des Wirtschaftsjahres; ein unvollständiges Feld bleibt */
 export function eroeffnungstag(date: string, beginnMonat: number): string {
   return vollstaendig(date) ? wirtschaftsjahrZu(date, { beginnMonat }).von : date;
+}
+
+/** Suche der Seite Buchungen für den Monat eines Tages; sie zeigt Kalendermonate, unabhängig vom Wirtschaftsjahr */
+export function journalMonat(date: string): { jahr: number; monat: number } {
+  const { year, month } = monthOfDate(date);
+  return { jahr: year, monat: month };
 }

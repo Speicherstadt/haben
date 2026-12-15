@@ -204,9 +204,15 @@ describe.skipIf(!testDatabaseUrl)("BWA nach DATEV-Form 01 (Postgres, #1380)", ()
         expect(neutral[0]!.name).not.toBe("");
 
         // Kontenblatt für genau den Zeitraum: nur die Buchung darin, die Eröffnung ab Jahresbeginn
-        const blatt = await buchhaltung.kontenblatt(k.forderungsverlust, buchhaltung.ledgerRangeVonBis({ beginnMonat: 1 }, { von: "2027-05-02", bis: "2027-05-02" }));
+        const blatt = await buchhaltung.kontenblatt(
+          k.forderungsverlust,
+          buchhaltung.ledgerRangeVonBis({ beginnMonat: 1 }, { von: "2027-05-02", bis: "2027-05-02" }),
+        );
         expect(blatt.zeilen.map((z) => [z.date, z.soll])).toEqual([["2027-05-02", 5_000]]);
-        const danach = await buchhaltung.kontenblatt(k.forderungsverlust, buchhaltung.ledgerRangeVonBis({ beginnMonat: 1 }, { von: "2027-05-03", bis: "2027-12-31" }));
+        const danach = await buchhaltung.kontenblatt(
+          k.forderungsverlust,
+          buchhaltung.ledgerRangeVonBis({ beginnMonat: 1 }, { von: "2027-05-03", bis: "2027-12-31" }),
+        );
         expect(danach.zeilen).toEqual([]);
         expect(danach.eroeffnung).toBe(5_000);
       }, 60_000);

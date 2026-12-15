@@ -15,6 +15,8 @@ import {
   type Versteuerung,
   isKapitalgesellschaft,
   type Cents,
+  wirtschaftsjahr,
+  type Wirtschaftsjahr,
   type WirtschaftsjahrEinstellung,
 } from "@haben/core";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
@@ -180,6 +182,12 @@ export async function loadCompany(q: Db | Tx = db): Promise<Company> {
  */
 export function wirtschaftsjahrEinstellung(company: Pick<Company, "wirtschaftsjahrBeginn">): WirtschaftsjahrEinstellung {
   return { beginnMonat: company.wirtschaftsjahrBeginn };
+}
+
+/** Das Wirtschaftsjahr `year` (Kalenderjahr seines Endes) der Firma; sein letzter Tag ist der Abschlussstichtag */
+export function wirtschaftsjahrDerFirma(company: Pick<Company, "wirtschaftsjahrBeginn">, year: number): Wirtschaftsjahr {
+  // Ohne Gründungstag endet in jedem Kalenderjahr genau eines
+  return wirtschaftsjahr(year, wirtschaftsjahrEinstellung(company))!;
 }
 
 /**

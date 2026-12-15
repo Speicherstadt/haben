@@ -5,6 +5,7 @@ import {
   WIRTSCHAFTSJAHR_KALENDERJAHR,
   kalenderjahr,
   kalenderjahrZeitraum,
+  stichtagVerschoben,
   pruefeWirtschaftsjahrEinstellung,
   wirtschaftsjahr,
   wirtschaftsjahrBis,
@@ -125,5 +126,17 @@ describe("Prüfung der Einstellung", () => {
     expect(() => pruefeWirtschaftsjahrEinstellung(e)).toThrow(meldung);
     expect(() => wirtschaftsjahrZu("2026-04-20", e)).toThrow(meldung);
     expect(() => wirtschaftsjahr(2026, e)).toThrow(meldung);
+  });
+});
+
+describe("Abschlussstichtag ein Jahr früher oder später: Monatsende desselben Monats", () => {
+  it.each([
+    ["2025-12-31", 1, "2026-12-31"],
+    ["2025-09-30", 1, "2026-09-30"],
+    ["2026-09-30", -1, "2025-09-30"],
+    ["2027-02-28", 1, "2028-02-29"],
+    ["2028-02-29", 1, "2029-02-28"],
+  ] as const)("%s um %i Jahr: %s", (stichtag, jahre, erwartet) => {
+    expect(stichtagVerschoben(stichtag, jahre)).toBe(erwartet);
   });
 });

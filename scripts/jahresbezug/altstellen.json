@@ -2,12 +2,6 @@
   "apps/firmenportal/src/grenze.ts": {
     "gruppen .slice(0, 4)": 1
   },
-  "apps/web/src/components/abschluss/AbschlussVermerk.tsx": {
-    "`${year + 1}-01-01`": 2
-  },
-  "apps/web/src/components/abschluss/Gesellschafterbeschluss.tsx": {
-    "`${year + 1}-01-01`": 1
-  },
   "apps/web/src/components/archiv/ArchiveUpload.tsx": {
     "event.target.value.replace(/\\D/g, \"\").slice(0, 4)": 1
   },
@@ -502,9 +496,6 @@
   "apps/web/src/server/modules/jahresabschluss/abschluss-lohn.ts": {
     "m.slice(0, 4)": 1
   },
-  "apps/web/src/server/modules/jahreserklaerung/abschluss-vermerke.ts": {
-    "`${year + 1}-01-01`": 1
-  },
   "apps/web/src/server/modules/jahreserklaerung/entnahmen-einlagen.ts": {
     "`${year + 1}-01-01`": 1,
     "`${year}-01-01`": 1
@@ -523,20 +514,6 @@
   "apps/web/src/server/modules/jahreserklaerung/gbr.ts": {
     "`${year + 1}-01-01`": 1,
     "`${year}-01-01`": 1
-  },
-  "apps/web/src/server/modules/jahreserklaerung/gesellschafterbeschluss.ts": {
-    "`${input.year}-12-31`": 2
-  },
-  "apps/web/src/server/modules/jahreserklaerung/hinterlegung.ts": {
-    "`${year}-12-31`": 2
-  },
-  "apps/web/src/server/modules/jahreserklaerung/restlaufzeiten.ts": {
-    "`${year + 1}-12-31`": 1,
-    "`${year}-12-31`": 2
-  },
-  "apps/web/src/server/modules/jahreserklaerung/vermerk.ts": {
-    "`${year + 1}-01-01`": 1,
-    "heute.slice(0, 4)": 1
   },
   "apps/web/src/server/modules/koerperschaft/koerperschaft.ts": {
     "`${year}-01-01`": 1,

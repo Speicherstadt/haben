@@ -19,7 +19,10 @@ export async function jahresBilanzen(year: number, kontenrahmen: Kontenrahmen): 
   // Eine geprüfte Übergangseröffnung ist keine Bilanz des vorherigen EÜR-Jahres (#418).
   if (gewinnermittlungImJahr(company, year - 1) !== "bilanz") return { report, vorjahr: null };
   const salden = new Map<string, number>();
-  for (const { account, saldo } of [...rows.map((r) => ({ account: r.account, saldo: r.eroeffnung })), ...(await uebernahmen(einstellung, year, kontenrahmen))]) {
+  for (const { account, saldo } of [
+    ...rows.map((r) => ({ account: r.account, saldo: r.eroeffnung })),
+    ...(await uebernahmen(einstellung, year, kontenrahmen)),
+  ]) {
     salden.set(account, (salden.get(account) ?? 0) + saldo);
   }
   const eroeffnung = [...salden].filter(([, saldo]) => saldo !== 0).map(([account, saldo]) => ({ account, saldo }));

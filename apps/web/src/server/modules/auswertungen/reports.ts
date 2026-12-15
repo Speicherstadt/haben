@@ -1,4 +1,14 @@
-import { gewinnermittlungImJahr, type Cents, type EuerResult, LOHN_ZAHLUNGEN, documentOpen, periodKey, periodRange, postenOf, vatPostenLabel } from "@haben/core";
+import {
+  gewinnermittlungImJahr,
+  type Cents,
+  type EuerResult,
+  LOHN_ZAHLUNGEN,
+  documentOpen,
+  periodKey,
+  periodRange,
+  postenOf,
+  vatPostenLabel,
+} from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { loadCompany } from "../stammdaten/index.ts";
 import { euerAusDemJournal } from "./euer-quelle.ts";

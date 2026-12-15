@@ -56,6 +56,7 @@ export {
   setMindestbestand,
   setTageskurs,
   versteuerungForYear,
+  wirtschaftsjahrDerFirma,
   wirtschaftsjahrEinstellung,
   type Company,
   type CompanyInput,

@@ -106,7 +106,13 @@ export async function lohnAbschlussHinweise(wj: Wirtschaftsjahr, land: Bundeslan
       or(
         and(lte(e.eintritt, wj.bis), or(isNull(e.austritt), gte(e.austritt, wj.von))),
         // Bestehende Entwürfe und Stornos dürfen durch nachträglich geänderte Beschäftigungsdaten nicht verschwinden.
-        inArray(e.id, q.select({ id: p.employeeId }).from(p).where(inArray(p.year, [kalenderjahr(wj.von), kalenderjahr(wj.bis)]))),
+        inArray(
+          e.id,
+          q
+            .select({ id: p.employeeId })
+            .from(p)
+            .where(inArray(p.year, [kalenderjahr(wj.von), kalenderjahr(wj.bis)])),
+        ),
       ),
     );
   if (!employees.length) return [];

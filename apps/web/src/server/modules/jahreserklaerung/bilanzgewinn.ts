@@ -16,7 +16,9 @@ export async function einzelBilanzgewinn(year: number, q?: Db | Tx): Promise<Ein
   const company = await loadCompany(q);
   if (!isEinzelunternehmen(company.rechtsform) || gewinnermittlungImJahr(company, year) !== "bilanz")
     throw new UserError("Der steuerliche Bilanzgewinn gehört zum Bilanzjahr eines Einzelunternehmens.");
-  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), { aufgeloest: true }, q)).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), { aufgeloest: true }, q)).filter(
+    (r) => r.kontenrahmen === company.kontenrahmen,
+  );
   const report = abschluss(company.kontenrahmen, rows);
   const hinzurechnungen = einzelunternehmenHinzurechnungen(company.kontenrahmen, rows);
   const iab = await iabEuerWerte(year, q);
