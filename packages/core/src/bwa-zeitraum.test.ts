@@ -9,6 +9,24 @@ describe("Zeiträume der BWA", () => {
     expect(bwaZeitraum("jahr", 2027)).toEqual({ von: "2027-01-01", bis: "2027-12-31" });
   });
 
+  it("Wirtschaftsjahr ab Oktober (#2880): Jahr 2027 ist 01.10.2026 bis 30.09.2027, Quartale ab Oktober, Monate darin", () => {
+    const oktober = { beginnMonat: 10 };
+    expect(bwaZeitraum("jahr", 2027, 1, oktober)).toEqual({ von: "2026-10-01", bis: "2027-09-30" });
+    expect(bwaZeitraum("quartal", 2027, 1, oktober)).toEqual({ von: "2026-10-01", bis: "2026-12-31" });
+    expect(bwaZeitraum("quartal", 2027, 2, oktober)).toEqual({ von: "2027-01-01", bis: "2027-03-31" });
+    expect(bwaZeitraum("quartal", 2027, 4, oktober)).toEqual({ von: "2027-07-01", bis: "2027-09-30" });
+    expect(bwaZeitraum("monat", 2027, 10, oktober)).toEqual({ von: "2026-10-01", bis: "2026-10-31" });
+    expect(bwaZeitraum("monat", 2027, 12, oktober)).toEqual({ von: "2026-12-01", bis: "2026-12-31" });
+    expect(bwaZeitraum("monat", 2028, 2, oktober)).toEqual({ von: "2028-02-01", bis: "2028-02-29" });
+    expect(bwaZeitraum("monat", 2027, 9, oktober)).toEqual({ von: "2027-09-01", bis: "2027-09-30" });
+    // Beginn Juli: das 2. Quartal läuft über den Jahreswechsel
+    expect(bwaZeitraum("quartal", 2027, 2, { beginnMonat: 7 })).toEqual({ von: "2026-10-01", bis: "2026-12-31" });
+    expect(kumuliert({ von: "2027-03-01", bis: "2027-03-31" }, oktober)).toEqual({ von: "2026-10-01", bis: "2027-03-31" });
+    expect(kumuliert({ von: "2026-10-01", bis: "2026-10-31" }, oktober)).toEqual({ von: "2026-10-01", bis: "2026-10-31" });
+    expect(jahreVon({ von: "2026-09-01", bis: "2026-12-31" }, oktober)).toEqual([2026, 2027]);
+    expect(jahreVon({ von: "2026-10-01", bis: "2027-09-30" }, oktober)).toEqual([2027]);
+  });
+
   it("Vorjahreszeitraum: dieselben Kalendertage", () => {
     expect(vorjahreszeitraum({ von: "2027-03-01", bis: "2027-05-15" })).toEqual({ von: "2026-03-01", bis: "2026-05-15" });
     // Ein freier Zeitraum bis zum 29. Februar endet im Vorjahr am 28.
