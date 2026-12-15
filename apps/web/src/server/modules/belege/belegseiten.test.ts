@@ -247,6 +247,59 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect(fund.gefunden.find((f) => f.feld === "steuer-1900")).toMatchObject({ wert: "28,50" });
   }, 30_000);
 
+  it("nimmt bei einer Abrechnung den Privatanteil einer Kostenposition in die USt je Satz auf (#3005)", async () => {
+    const pdf = await documents.uploadDocument(actor, {
+      bytes: textPdf([
+        "Kontor Energie",
+        "Abrechnung Nr. AB-4715      vom 31.10.2025",
+        "Arbeitspreis 100,00",
+        "Grundpreis 50,00",
+        "USt 19 % 28,50",
+        "Abschlaege 158,50",
+        "Nachzahlung 20,00",
+      ]),
+      filename: "kontor-abrechnung-privat.pdf",
+    });
+    // Kosten 100,00 + 50,00 netto zu 19 % (Steuer 28,50); an der zweiten Position 20 % Privatanteil. Gespeichert traegt
+    // die Ausgangsposition nur den betrieblichen Rest (40,00), die Entnahme steht mit 10,00 daneben. Alle Betraege erfunden.
+    const abrechnung = { aufwand: 17850, zahlungen: [15850], saldo: 2000, kostensumme: 17850, betrag: 2000 };
+    const extraction = { lautBeleg: { gesamt: 2000, steuer: { "1900": 319 }, zeilen: true } };
+    await sql`update documents set extracted_by = 'ki', extraction = ${JSON.stringify(extraction)}::jsonb, invoice_number = 'AB-4715',
+      document_date = '2025-10-31', net = 1681, tax = 319, gross = 2000, stated_gross = 2000,
+      abrechnung = ${JSON.stringify(abrechnung)}::jsonb where id = ${pdf.id}`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${pdf.id}, 1900, 1681, 319)`;
+    await sql`insert into document_splits (document_id, position, tax_rate, net, tax, description) values
+      (${pdf.id}, 1, 1900, 10000, 1900, 'Arbeitspreis')`;
+    const [zweite] = await sql`insert into document_splits (document_id, position, tax_rate, net, tax, description) values
+      (${pdf.id}, 2, 1900, 4000, 760, 'Grundpreis') returning id`;
+    assert(zweite);
+    await sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, description, parent_id) values
+      (${pdf.id}, 3, 'privatentnahme', 1900, 1000, 190, '', ${zweite.id})`;
+    const fund = await belege.belegFundstellen(actor, pdf.id);
+    assert(fund && fund !== "ausgelastet");
+    expect(fund.nichtGefunden).toEqual([]);
+    expect(fund.gefunden.find((f) => f.feld === "steuer-1900")).toMatchObject({ wert: "28,50" });
+  }, 30_000);
+
+  it("nimmt bei einer Abrechnung ohne Kostenpositionen die Steuer der Betragszeilen, statt sie aus dem Netto zu rechnen (#3005)", async () => {
+    const pdf = await documents.uploadDocument(actor, {
+      bytes: textPdf(["Kontor Energie", "Abrechnung Nr. AB-4716      vom 31.10.2025", "USt 19 % 3,19", "Nachzahlung 20,01"]),
+      filename: "kontor-abrechnung-ohne-positionen.pdf",
+    });
+    // Nur Kostensumme und Saldo, keine gespeicherten Positionen: der Altbestand liest die Betragszeile (16,82 netto,
+    // 3,19 Steuer aus 20,01 brutto). Aus dem Netto gerechnet waeren es 3,20. Alle Betraege erfunden.
+    const abrechnung = { aufwand: 2001, zahlungen: [], saldo: 2001, kostensumme: 2001, betrag: 2001 };
+    const extraction = { lautBeleg: { gesamt: 2001 } };
+    await sql`update documents set extracted_by = 'ki', extraction = ${JSON.stringify(extraction)}::jsonb, invoice_number = 'AB-4716',
+      document_date = '2025-10-31', net = 1682, tax = 319, gross = 2001, stated_gross = 2001,
+      abrechnung = ${JSON.stringify(abrechnung)}::jsonb where id = ${pdf.id}`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${pdf.id}, 1900, 1682, 319)`;
+    const fund = await belege.belegFundstellen(actor, pdf.id);
+    assert(fund && fund !== "ausgelastet");
+    expect(fund.nichtGefunden).toEqual([]);
+    expect(fund.gefunden.find((f) => f.feld === "steuer-1900")).toMatchObject({ wert: "3,19" });
+  }, 30_000);
+
   it("liefert eine Seite über /api/belegseite als Bild, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
     const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
