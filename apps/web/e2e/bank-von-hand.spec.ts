@@ -231,6 +231,7 @@ async function dienstleisterEintragen(page: Page, kontoId: string) {
   }
   await expect(umsaetze.locator(".tx-row", { hasText: "Provision Oktober" })).toContainText("von Hand · Provision Oktober");
   const zuordnung = page.getByRole("complementary", { name: "Zuordnung" });
+  await expect(zuordnung.getByLabel("Verwendungszweck")).toHaveValue("Kontogebühr Oktober");
   await expect(zuordnung).toContainText("Fundstelle: Abrechnung 10/2026, Zeile 2");
   await zuordnung.getByRole("button", { name: "Fundstelle ändern" }).click();
   await expect(zuordnung.getByLabel("Fundstelle in der Kontoübersicht des Anbieters")).toHaveValue("Abrechnung 10/2026, Zeile 2");
