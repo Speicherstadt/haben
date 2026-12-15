@@ -156,3 +156,33 @@ describe("db:reconcile", () => {
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);
 });
+
+describe("Arbeitsstand und SQL im Index", () => {
+  it("bricht ab, wenn Git beim Umnummerieren Zeilenenden im SQL ändert", () => {
+    const { git, speichern, sql, lauf } = beispiel();
+    git("config", "core.autocrlf", "false");
+    writeFileSync(sql("0002_trigger"), "-- wichtig\r\nSELECT 2;\r\n");
+    speichern("Custom-SQL mit CRLF");
+    git("config", "core.autocrlf", "input");
+    expect(git("status", "--porcelain")).toBe("");
+    const ergebnis = lauf();
+    expect(ergebnis.status, ergebnis.stderr).not.toBe(0);
+    expect(ergebnis.stderr).toContain("0002_trigger.sql");
+    expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+
+  it("bricht schon bei durch Git normalisierten lokalen Zeilenenden ab", () => {
+    const { git, sql, lauf } = beispiel();
+    git("config", "core.autocrlf", "input");
+    const lokal = "-- wichtig\r\nSELECT 2;\r\n";
+    writeFileSync(sql("0002_trigger"), lokal);
+    git("add", "apps/web/drizzle/0002_trigger.sql");
+    expect(git("status", "--porcelain")).toBe("");
+    const ergebnis = lauf();
+    expect(ergebnis.status, ergebnis.stderr).not.toBe(0);
+    expect(ergebnis.stderr).toContain("0002_trigger.sql");
+    expect(readFileSync(sql("0002_trigger"), "utf8")).toBe(lokal);
+    expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+  }, 60_000);
+});
