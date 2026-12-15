@@ -503,7 +503,7 @@ describe("Papierkram-Export ZIP", () => {
 });
 
 describe("Papierkram-Export: Kontakte gleichen Namens (#3024)", () => {
-  const KOPF = "Name;Kontaktart;Kunden-/Lieferantennr.;Straße (Post);PLZ (Post);Stadt (Post);Land (Post);E-Mail;UStID;IBAN";
+  const KOPF = "Name;Kontaktart;Kunden-/Lieferantennr.;Straße (Post);PLZ (Post);Stadt (Post);Land (Post);E-Mail;UStID;IBAN;Telefon;Notiz";
   const lies = (...zeilen: string[]) => mergePapierkramContacts(readKontakteCsv(strToU8([KOPF, ...zeilen].join("\n"))));
   const kurz = (ergebnis: ReturnType<typeof lies>) => ergebnis.contacts.map((c) => [c.name, c.art, c.kundennummer, c.lieferantennummer]);
 
@@ -565,5 +565,29 @@ describe("Papierkram-Export: Kontakte gleichen Namens (#3024)", () => {
     expect(lies(...zeilen).warnings).toEqual([
       "Kontakte.csv: 7 Namen stehen mehrfach darin. Getrennt angelegt, weil Nummer, USt-IdNr. oder IBAN verschieden sind: A GmbH, B GmbH, C GmbH, D GmbH, E GmbH und 2 weitere.",
     ]);
+  });
+
+  it("leitet die Rollen des zusammengelegten Kontakts aus allen Zeilen ab", () => {
+    expect(kurz(lies("X;Kunde, Lieferant;77", "X;Kunde;77"))).toEqual([["X", "beide", "77", "77"]]);
+    expect(kurz(lies("X;Kunde, Lieferant;77", "X;Kunde;78"))).toHaveLength(2);
+    expect(kurz(lies("X;Kunde;77", "X;Lieferant;77"))).toEqual([["X", "beide", "77", "77"]]);
+    expect(kurz(lies("X;;", "X;;N1"))).toEqual([["X", "unbekannt", "N1", ""]]);
+    expect(kurz(lies("X;;", "X;Kunde;N1"))).toEqual([["X", "kunde", "N1", ""]]);
+    expect(kurz(lies("X;;N1", "X;Lieferant;L1"))).toEqual([["X", "beide", "N1", "L1"]]);
+    expect(kurz(lies("X;Lieferant;", "X;Lieferant;L1"))).toEqual([["X", "lieferant", "", "L1"]]);
+  });
+
+  it("ergänzt Telefon, IBAN und Notiz aus der ersten Zeile, die sie hat", () => {
+    const [kontakt] = lies(
+      "Doppel GmbH;Lieferant;L-7;;;;;;;;;",
+      "Doppel GmbH;Kunde;K-12;;;;;;;DE02120300000000202051;+49 40 555 01;zweite Notiz",
+      "Doppel GmbH;Kunde;;;;;;;;DE02120300000000202051;+49 40 555 02;dritte Notiz",
+    ).contacts;
+    expect(kontakt).toMatchObject({ iban: "DE02120300000000202051", telefon: "+49 40 555 01", notiz: "zweite Notiz" });
+  });
+
+  it("zählt eine Zeile nur mit PLZ und Ort als Anschrift", () => {
+    const [kontakt] = lies("Hafenkontor;Lieferant;L-1;;20457;Hamburg;Deutschland", "Hafenkontor;Kunde;K-1;Bergweg 3;6020;Innsbruck;Österreich").contacts;
+    expect(kontakt).toMatchObject({ strasse: "", plz: "20457", ort: "Hamburg", land: "DE" });
   });
 });

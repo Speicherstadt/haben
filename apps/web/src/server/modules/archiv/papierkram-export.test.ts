@@ -266,5 +266,67 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
         { number: "B-3001", lieferantennummer: "L-0020" },
       ]);
     }, 30_000);
+
+    it("legt Zeilen ohne Nummer unter einem getrennt angelegten Namen im zweiten Lauf nicht noch einmal an", async () => {
+      const datei = zipSync({
+        "CSVs/Kontakte.csv": strToU8(
+          [
+            "Name;Kontaktart;Kunden-/Lieferantennr.;IBAN",
+            "Zwilling Beratung;Kunde;K-0020;",
+            "Zwilling Beratung;Kunde;K-0021;",
+            "Zwilling Beratung;Lieferant;;",
+            "Stadtwerke Beispiel;Lieferant;;DE02120300000000202051",
+            "Stadtwerke Beispiel;Lieferant;;DE02500105170137075030",
+          ].join("\n"),
+        ),
+        "CSVs/Rechnungen.csv": strToU8(RECHNUNG_KOPF),
+        "CSVs/Belege.csv": strToU8(BELEG_KOPF),
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+      });
+      const stand = () => sql`select name, kundennummer, iban from contacts order by name, kundennummer nulls last, iban`;
+      const erwartet = [
+        { name: "Stadtwerke Beispiel", kundennummer: null, iban: "DE02120300000000202051" },
+        { name: "Stadtwerke Beispiel", kundennummer: null, iban: "DE02500105170137075030" },
+        { name: "Zwilling Beratung", kundennummer: "K-0020", iban: "" },
+        { name: "Zwilling Beratung", kundennummer: "K-0021", iban: "" },
+        { name: "Zwilling Beratung", kundennummer: null, iban: "" },
+      ];
+      await pk.startPapierkramExportImport("test-user", datei, "papierkram-2025.zip");
+      expect(await stand()).toEqual(erwartet);
+      await pk.startPapierkramExportImport("test-user", datei, "papierkram-2026.zip");
+      expect(await stand()).toEqual(erwartet);
+    }, 30_000);
+
+    it("hängt den Beleg an den gleichnamigen Lieferanten und die Rechnung ohne Nummer an den Kunden, wer immer in der Datei zuerst steht", async () => {
+      const beleg = (nr: string, lieferant: string) => `${nr};Ware;${lieferant};08.01.2026;22.01.2026;;unpaid;-100,00;-19,00;-119,00;0;inland;;;;;;`;
+      await pk.startPapierkramExportImport(
+        "test-user",
+        zipSync({
+          "CSVs/Kontakte.csv": strToU8(
+            [
+              "Name;Kontaktart;Kunden-/Lieferantennr.;UStID",
+              "Kunde Zuerst;Kunde;K-1;NL123456789B01",
+              "Kunde Zuerst;Lieferant;L-1;DE123456789",
+              "Lieferant Zuerst;Lieferant;L-2;DE223456789",
+              "Lieferant Zuerst;Kunde;K-2;NL223456789B01",
+            ].join("\n"),
+          ),
+          "CSVs/Rechnungen.csv": strToU8(
+            [RECHNUNG_KOPF, rechnung("3001", "Kunde Zuerst", "", "05.01.2026"), rechnung("3002", "Lieferant Zuerst", "", "05.01.2026")].join("\n"),
+          ),
+          "CSVs/Belege.csv": strToU8([BELEG_KOPF, beleg("B-3001", "Kunde Zuerst"), beleg("B-3002", "Lieferant Zuerst")].join("\n")),
+          "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+        }),
+        "papierkram-2026.zip",
+      );
+      expect(
+        await sql`select v.number, c.kundennummer, c.lieferantennummer from lexoffice_vouchers v join contacts c on c.id = v.contact_id order by v.number`,
+      ).toEqual([
+        { number: "3001", kundennummer: "K-1", lieferantennummer: null },
+        { number: "3002", kundennummer: "K-2", lieferantennummer: null },
+        { number: "B-3001", kundennummer: null, lieferantennummer: "L-1" },
+        { number: "B-3002", kundennummer: null, lieferantennummer: "L-2" },
+      ]);
+    }, 30_000);
   });
 });
