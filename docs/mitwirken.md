@@ -116,7 +116,7 @@ Aufgaben stehen im [Project „Roadmap Haben“](https://github.com/orgs/Speiche
 - **Entwurf:** Ein Pull Request bleibt Entwurf, solange noch an ihm gearbeitet wird; die CI startet erst mit „Ready for review“.
     - Danach belegt jeder Push alle Jobs neu, und die Runner teilt sich die ganze Organisation: Commits sammeln und gemeinsam pushen, auch im Review (die Fixes einer Runde mit einem Push).
     - Für größere Nacharbeit setzt der Autor zurück auf Entwurf (`gh pr ready --undo`).
-    - Die CI lässt Jobs aus, die die Änderung nicht berührt, bei reinem Markdown alles außer dem Doku-Build (Job `changes` in `ci.yml`); `container`, `dev-compose`, `e2e-sso` und `e2e-webkit` laufen im Pull Request nur bei passenden Änderungen.
+    - Bei reinen Markdown-Änderungen genügt der Doku-Build. Ausgenommen sind gelöschte oder verschobene Dateien und alle Dateien unter `apps/web/drizzle/`. Der Job `changes` in `ci.yml` wählt für jeden Pull Request die passenden Prüfungen aus, darunter `container`, `dev-compose`, `e2e-sso` und `e2e-webkit`.
     - Auf `main` laufen die Prüfungen der E-Rechnung und der Images für Nutzer ebenso nur bei passenden Änderungen, ein neuer Merge bricht den Lauf des vorigen ab; nachts und vor jedem Release läuft die Vollprüfung (`ci-voll.yml`).
 - **Titel:** `Bereich: was sich ändert (#Issue)`, etwa „Belege: eigene Ausgangsrechnung beim Upload erkennen (#104)“.
     - Die Nummer nur, falls es ein Issue gibt. Jede Nummer aus `Umgesetzt #…` gehört hinein; bei `Refs #…` nur, wenn es ein Issue ist und kein anderer Pull Request.

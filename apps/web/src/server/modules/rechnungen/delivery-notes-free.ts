@@ -1,4 +1,12 @@
-import { inMillis, invoiceLineInputSchema, ITEM_NUMBER_MAX, LINE_DESCRIPTION_MAX, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
+import {
+  DELIVERY_NOTE_FOOTER_MAX,
+  inMillis,
+  invoiceLineInputSchema,
+  ITEM_NUMBER_MAX,
+  LINE_DESCRIPTION_MAX,
+  LINE_DETAIL_MAX,
+  LINE_QUANTITY_MAX,
+} from "@haben/core";
 import type { Buyer, DeliveryAddress } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -43,7 +51,7 @@ export const freeDeliveryNoteDraftSchema = z
   .strictObject({
     issueDate: date,
     deliveryDate: date,
-    note: z.string().max(5000),
+    note: z.string().max(DELIVERY_NOTE_FOOTER_MAX),
     /** null = die des Empfängers */
     deliveryAddress: deliveryAddressSchema.nullable(),
     /** Kunde aus den Kontakten oder `recipient`; beide null, solange noch keiner gewählt ist */
