@@ -1,3 +1,4 @@
+import { betraegeAusPositionen } from "@haben/core";
 import { type Fundstellen, fundstellenSuchen, gesuchteWerte } from "../../../lib/fundstellen.ts";
 import { belegSeitenAngaben, belegSeitentext } from "./belegseiten.ts";
 import { getDocument } from "./documents.ts";
@@ -18,6 +19,10 @@ export async function belegFundstellen(nutzer: string, id: string): Promise<Fund
   // Beträge wie auf dem Beleg: bei Fremdwährung in ihr; das Netto einer Position, ihre Steuer gibt es dort nur je Satz
   const fremd = doc.currency !== "EUR";
   const nurNetto = fremd || Boolean(doc.reverseCharge);
+  // Bei einer Abrechnung über einen Zeitraum tragen die Betragszeilen die Differenz (#3005); die Steuer in der
+  // Summentabelle gehört zu den Kostenpositionen und wird wie im Formular aus deren Netto je Satz gerechnet. Die Steuer
+  // der Differenz steht nirgends auf dem Beleg und machte die richtige USt-Zeile zu „so nicht im Beleg gefunden“.
+  const abrechnungsSaetze = betraegeAusPositionen(positionen.filter((p) => !p.parentId).map((p) => ({ taxRate: p.taxRate, net: p.net })));
   const seitenzahl = Math.min(angaben.groessen.length, SEITEN_FUER_FUNDSTELLEN);
   const seiten = await Promise.all(Array.from({ length: seitenzahl }, (_, i) => belegSeitentext(nutzer, id, i + 1).catch(() => null)));
   if (!seiten.every((seite) => seite !== "ausgelastet")) return "ausgelastet";
@@ -38,7 +43,7 @@ export async function belegFundstellen(nutzer: string, id: string): Promise<Fund
       parentId: p.parentId,
     })),
     // Bei § 13b und Erwerb rechnet Haben die Steuer selbst, auf dem Beleg steht sie nicht
-    saetze: doc.reverseCharge ? [] : amounts.map((a) => ({ taxRate: a.taxRate, tax: fremd ? a.originalTax : a.tax })),
+    saetze: doc.reverseCharge ? [] : doc.abrechnung ? abrechnungsSaetze : amounts.map((a) => ({ taxRate: a.taxRate, tax: fremd ? a.originalTax : a.tax })),
     gelesen: lautBelegGelesen(doc.extraction),
     gesamt: doc.statedGross ?? (fremd ? null : doc.gross),
   });

@@ -215,6 +215,38 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect(neu.nichtGefunden.map((f) => f.feld)).toEqual(["steuer-1900", "gesamt"]);
   }, 30_000);
 
+  it("sucht bei einer Abrechnung die USt der Kostenpositionen, nicht die der Differenz (#3005)", async () => {
+    const pdf = await documents.uploadDocument(actor, {
+      bytes: textPdf([
+        "Kontor Energie",
+        "Abrechnung Nr. AB-4714      vom 30.09.2025",
+        "Arbeitspreis 100,00",
+        "Grundpreis 50,00",
+        "USt 19 % 28,50",
+        "Abschlaege 158,50",
+        "Nachzahlung 20,00",
+      ]),
+      filename: "kontor-abrechnung.pdf",
+    });
+    // Kosten 100,00 + 50,00 netto zu 19 % (Steuer 28,50), Abschlaege 158,50, Nachzahlung 20,00. Die Betragszeilen des
+    // Belegs tragen die Differenz: 20,00 brutto, darin 3,19 Steuer. Alle Betraege sind erfunden.
+    const abrechnung = { aufwand: 17850, zahlungen: [15850], saldo: 2000, kostensumme: 17850, betrag: 2000 };
+    const extraction = { lautBeleg: { gesamt: 2000, steuer: { "1900": 319 }, zeilen: true } };
+    await sql`update documents set extracted_by = 'ki', extraction = ${JSON.stringify(extraction)}::jsonb, invoice_number = 'AB-4714',
+      document_date = '2025-09-30', net = 1681, tax = 319, gross = 2000, stated_gross = 2000,
+      abrechnung = ${JSON.stringify(abrechnung)}::jsonb where id = ${pdf.id}`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${pdf.id}, 1900, 1681, 319)`;
+    await sql`insert into document_splits (document_id, position, tax_rate, net, tax, description) values
+      (${pdf.id}, 1, 1900, 10000, 213, 'Arbeitspreis'),
+      (${pdf.id}, 2, 1900, 5000, 106, 'Grundpreis')`;
+    const fund = await belege.belegFundstellen(actor, pdf.id);
+    assert(fund && fund !== "ausgelastet");
+    // Die Summentabelle zeigt die Steuer der Kosten (28,50); genau die steht im Beleg. Die Steuer der Differenz (3,19)
+    // steht nirgends und darf den Hinweis „so nicht im Beleg gefunden“ nicht ausloesen.
+    expect(fund.nichtGefunden).toEqual([]);
+    expect(fund.gefunden.find((f) => f.feld === "steuer-1900")).toMatchObject({ wert: "28,50" });
+  }, 30_000);
+
   it("liefert eine Seite über /api/belegseite als Bild, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
     const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
