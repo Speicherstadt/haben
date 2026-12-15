@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
     // Trotz intakter Siegel stimmt 2022 nur die Anzahl nicht, 2024 nur der Prüfwert.
     await sql.begin((tx) => tamper(tx, () => tx`update year_closings set entries = 7 where year = 2022`));
     await sql.begin((tx) => tamper(tx, () => tx`update year_closings set digest = repeat('0', 64) where year = 2024`));
-    await migrieren(sql, "0490_jahresabschluss_dokumente");
+    await migrieren(sql, "0495_jahresabschluss_dokumente");
     // 2026 enthält Buchungen beider Siegelformate, wurde aber noch über Spalten abgeschlossen.
     await buchen("2026-12-31");
     await sql`insert into year_closings (year) values (2026)`;

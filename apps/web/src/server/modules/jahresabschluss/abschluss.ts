@@ -9,7 +9,7 @@ import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
 /*
  * Jahresabschluss einer GmbH oder UG: Bilanz und GuV der Kleinstkapitalgesellschaft (abschluss in @haben/core) und das
- * Abschließen des Jahres. Die Datenbank sperrt das Jahr (0098) und prüft die Buchungen gegen ihre Dokumente (0490).
+ * Abschließen des Jahres. Die Datenbank sperrt das Jahr (0098) und prüft die Buchungen gegen ihre Dokumente (0495).
  */
 
 export class AbschlussError extends UserError {}

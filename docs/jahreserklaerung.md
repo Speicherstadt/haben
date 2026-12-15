@@ -51,10 +51,9 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 | Minderung der Bemessungsgrundlage bei Forderungsausfall (Kz 650) | Summe der [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86) des Jahres, nie negativ. Die Umsätze sind schon gemindert, die Steuer ändert sich nicht ([Anleitung zur Umsatzsteuererklärung 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf?__blob=publicationFile)) |
 | Abziehbare Vorsteuer (Kz 66) | Summe der Vorsteuer aus gebuchten Belegen |
 | Vorsteuer aus innergemeinschaftlichem Erwerb (Kz 61), Einfuhrumsatzsteuer (Kz 62) und aus §-13b-Leistungen (Kz 67) | Summe der zwölf Monate |
+| Nachträglich abziehbare und zurückzuzahlende Vorsteuer nach § 15a UStG (Kz 357 und 359) | von Hand, siehe [Berichtigung nach § 15a](#berichtigung-nach--15a) |
 | Vorauszahlungssoll | Summe der gesendeten oder vermerkten Voranmeldungen des Jahres, je Zeitraum die zuletzt abgegebene, dazu eine [Sondervorauszahlung](umsatzsteuer.md#sondervorauszahlung-berechnen) |
-| Abschlusszahlung bzw. Erstattung | Umsatzsteuer einschließlich § 13b und Erwerbsteuer minus Vorsteuer einschließlich Kz 61, 62 und 67 minus Vorauszahlungssoll |
-
-Eine Berichtigung des Vorsteuerabzugs nach § 15a UStG enthält die Erklärung nicht ([Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung)).
+| Abschlusszahlung bzw. Erstattung | Umsatzsteuer einschließlich § 13b und Erwerbsteuer minus Vorsteuer einschließlich Kz 61, 62 und 67, minus nachträglich abziehbare und plus zurückzuzahlende Vorsteuer nach § 15a, minus Vorauszahlungssoll |
 
 Voranmeldungen, die du in einem anderen Programm abgegeben hast, fehlen im Vorauszahlungssoll, bis du sie in Haben [vermerkst](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); bis dahin stimmt die Abschlusszahlung nicht, und Haben weist darauf hin. Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt der erste Eintrag unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), wenn kein früheres Jahr einen hat. Wechselt das Finanzamt mitten im Jahr und hast du bisher nichts eingestellt, stell auch das Vorjahr ein, sonst gilt der Wechsel als Beginn.
 
@@ -65,6 +64,18 @@ Haben übermittelt die Umsatzsteuererklärung nicht, wenn
 - das Jahr steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) enthält, die Haben keiner Zeile zuordnen kann. Dann gibst du dieses Jahr im ELSTER-Portal ab:
     - ohne lesbare Nummer in § 4 UStG im Befreiungsgrund, etwa eine Bareinnahme, eine Buchung ohne Rechnung oder ein Bereich wie „§ 4 Nr. 8 bis 29 UStG“. Gib bei künftigen Rechnungen den Befreiungsgrund mit Nummer an, etwa „Steuerfrei nach § 4 Nr. 21 UStG“.
     - nach § 4 Nr. 8 a bis h, 9 a und 10 UStG: Ob sie zum Gesamtumsatz gehören (Hilfsumsatz, UStAE 19.3 Abs. 2), kann Haben nicht entscheiden.
+
+### Berichtigung nach § 15a
+
+Die Berichtigung des Vorsteuerabzugs nach [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) rechnet Haben nicht. Unter **Umsatzsteuererklärung** trägst du im Block **Berichtigung nach § 15a** ein, was die Steuerberatung für das Jahr gerechnet hat: alle Berichtigungen des Jahres, auch die schon in einer Voranmeldung gemeldeten ([Kz 64](umsatzsteuer.md#berichtigung-nach--15a-kz-64)). Fehlt die Eingabe, obwohl eine gesendete oder vermerkte Voranmeldung des Jahres eine Kz 64 hat, weist Haben darauf hin.
+
+- **Beträge:** je Art des Wirtschaftsguts (Grundstücke und Gebäude, andere Wirtschaftsgüter und sonstige Leistungen, nur einmal verwendete Wirtschaftsgüter) nachträglich abziehbar und zurückzuzahlen, ohne Vorzeichen. Die Art meldet Haben aus den Beträgen.
+- **Grund der Berichtigung:** mindestens einer, wie im Vordruck. Den Wechsel zur oder von der Kleinunternehmerregelung meldet Haben bis 2024 wie die Durchschnittssatzbesteuerung in der Zeile „Wechsel der Besteuerungsform, § 15a Absatz 7 UStG“; eine eigene Zeile hat der Vordruck erst ab 2025 ([Vordruck 2026, Zeile 100](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf)). Bei **Andere Nutzungsänderung** gehört eine **Begründung für das Finanzamt** dazu; sie geht an ELSTER.
+- **Notiz:** Pflicht, mindestens 10 Zeichen; bleibt in Haben: woher die Beträge stammen.
+
+Die Eingabe bleibt änderbar, auch nach dem Senden; eine berichtigte Erklärung gibst du dann über Mein ELSTER oder die Steuerberatung ab ([Ablauf](#ablauf)). Jede Änderung steht im Änderungsprotokoll. Angaben zu Grundstücken und Gebäuden, die im Jahr erstmals verwendet wurden (Vordruck 2026, Zeile 95), übermittelt Haben nicht; hast du solche, gib die Erklärung im ELSTER-Portal ab.
+
+Ins Journal bucht Haben die Berichtigung nicht. In der EÜR zählt sie als an das Finanzamt gezahlte bzw. erstattete Umsatzsteuer, was in Kz 64 stand mit der Vorauszahlung, der Rest mit der Abschlusszahlung oder Erstattung; die Anschaffungs- oder Herstellungskosten bleiben unberührt ([Anleitung zur Anlage EÜR 2026, Zeilen 18 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=16), [§ 9b Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Bilanzierst du, buchst du Aufwand oder Ertrag nach Angabe der Steuerberatung als [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
 
 ## Anlage EÜR
 

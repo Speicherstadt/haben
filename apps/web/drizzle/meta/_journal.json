@@ -3435,8 +3435,43 @@
     {
       "idx": 490,
       "version": "7",
-      "when": 1797315603879,
-      "tag": "0490_jahresabschluss_dokumente",
+      "when": 1797283727126,
+      "tag": "0490_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1797283730017,
+      "tag": "0491_berichtigung_15a_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1797319835198,
+      "tag": "0492_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1797319838524,
+      "tag": "0493_kleinunternehmer_changes_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1797319848160,
+      "tag": "0494_verwaiste_dateien",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1797319882367,
+      "tag": "0495_jahresabschluss_dokumente",
       "breakpoints": true
     }
   ]
