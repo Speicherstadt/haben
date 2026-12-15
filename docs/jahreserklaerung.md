@@ -7,7 +7,7 @@ description: >-
 
 # Jahreserklärungen
 
-Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
+Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen in EÜR-Jahren und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
 
 Oben stehen die Erklärungen in der Reihenfolge, in der sie anstehen, jede mit ihrem Stand („Übermittelt“, „Außerhalb abgegeben“ oder „Noch nicht übermittelt“), darunter der **Nächste Schritt**. Je Erklärung zeigt die Seite Hinweise, die Summen und einen eigenen Bereich zum Übermitteln; die einzelnen Zeilen stehen eingeklappt hinter **Zeilen mit Kennzahl** bzw. **Zeilen mit Feldkennung**.
 
@@ -41,7 +41,7 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 
 | Zeile | Woher |
 | --- | --- |
-| Umsätze zu 19 % und 7 % | Summe der zwölf Monate aus den Buchungen, wie in der Voranmeldung: Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung.md#ist--und-soll-versteuerung)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Kfz-Nutzung ist in den 19 % enthalten |
+| Umsätze zu 19 % und 7 % | Summe der zwölf Monate aus den Buchungen, wie in der Voranmeldung: Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung.md#ist--und-soll-versteuerung)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Nutzung von Firmenwagen und Fahrrädern ist in den 19 % enthalten |
 | Steuerfreie innergemeinschaftliche Lieferungen (Kz 41) und weitere steuerfreie Umsätze mit Vorsteuerabzug (Kz 43 der Voranmeldung) | Summe der zwölf Monate, in vollen Euro. Die Erklärung trennt Kz 43: Ausfuhrlieferungen in ihrer Zeile, „Steuerfrei mit Vorsteuerabzug“ in der Zeile „Umsätze nach § ___ UStG“ mit der Nummer aus dem Hinweis der Rechnung, etwa „4 Nr. 2“ ([Vordruck und Anleitung USt 2 A](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf)) |
 | Innergemeinschaftliche Erwerbe zu 19 % (Kz 89) und 7 % (Kz 93) | Bemessungsgrundlage in vollen Euro und die Erwerbsteuer daraus |
 | Steuerfreie Umsätze ohne Vorsteuerabzug: Vermietung nach § 4 Nr. 12 UStG und übrige nicht zum Gesamtumsatz gehörende (mit den Nummern als Text) | Summe der zwölf Monate je Zeile; die Nummer liest Haben aus dem Befreiungsgrund der Rechnung. Umsätze als Kleinunternehmer gehören nicht hierher |
@@ -53,6 +53,8 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 | Vorsteuer aus innergemeinschaftlichem Erwerb (Kz 61), Einfuhrumsatzsteuer (Kz 62) und aus §-13b-Leistungen (Kz 67) | Summe der zwölf Monate |
 | Vorauszahlungssoll | Summe der gesendeten oder vermerkten Voranmeldungen des Jahres, je Zeitraum die zuletzt abgegebene, dazu eine [Sondervorauszahlung](umsatzsteuer.md#sondervorauszahlung-berechnen) |
 | Abschlusszahlung bzw. Erstattung | Umsatzsteuer einschließlich § 13b und Erwerbsteuer minus Vorsteuer einschließlich Kz 61, 62 und 67 minus Vorauszahlungssoll |
+
+Eine Berichtigung des Vorsteuerabzugs nach § 15a UStG enthält die Erklärung nicht ([Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung)).
 
 Voranmeldungen, die du in einem anderen Programm abgegeben hast, fehlen im Vorauszahlungssoll, bis du sie in Haben [vermerkst](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); bis dahin stimmt die Abschlusszahlung nicht, und Haben weist darauf hin. Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt der erste Eintrag unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), wenn kein früheres Jahr einen hat. Wechselt das Finanzamt mitten im Jahr und hast du bisher nichts eingestellt, stell auch das Vorjahr ein, sonst gilt der Wechsel als Beginn.
 
@@ -102,6 +104,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | [Pauschale](pauschalen.md): Verpflegungsmehraufwand | Verpflegungsmehraufwendungen (beschränkt abziehbar) |
 | [Pauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte): Wege zwischen Wohnung und Betriebsstätte | Mindestens abziehbare Kraftfahrzeugkosten für Wege zwischen Wohnung und Betriebsstätte, Familienheimfahrten (Entfernungspauschale) |
 | Private Kfz-Nutzung | Private Kfz-Nutzung (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
+| [Privatnutzung eines Fahrrads](anlagen.md#private-nutzung-von-fahrrädern-und-e-bikes) | keine Einnahme, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | [Entnahme einer Anlage](anlagen.md#entnahme) | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | Rechnung mit [Verkauf aus dem Anlagevermögen](anlagen.md#verkauf), bei Zahlung | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer bei der vereinnahmten Umsatzsteuer |
 | [Sachentnahme](buchhaltung.md#manuelle-und-freie-buchungen) (freie Buchung) | Sonstige Sach-, Nutzungs- und Leistungsentnahmen (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
@@ -120,7 +123,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 
 **Erstattete Umsatzsteuer überwiegt:** Wurde im Jahr mehr Umsatzsteuer erstattet als gezahlt, weist die Anlage EÜR den Betrag ohne Vorzeichen als Betriebseinnahme in der Zeile der erstatteten Umsatzsteuer aus, umgekehrt als Betriebsausgabe; ELSTER nimmt dort keine negativen Beträge. Der Gewinn bleibt gleich, die Vorprüfung nennt das Umgliedern als Hinweis.
 
-**Entnahmen und Einlagen** kommen aus dem Journal: alles, was auf den Privatkonten gebucht ist (Privatüberweisungen im Bankabgleich, private Steuern, privat bezahlte Belege, Pauschalen ohne Beleg, Privatanteile, Privatnutzung der Firmenwagen mit Umsatzsteuer).
+**Entnahmen und Einlagen** kommen aus dem Journal: alles, was auf den Privatkonten gebucht ist (Privatüberweisungen im Bankabgleich, private Steuern, privat bezahlte Belege, Pauschalen ohne Beleg, Privatanteile, Privatnutzung der Firmenwagen mit Umsatzsteuer, die Umsatzsteuer auf die Privatnutzung von Fahrrädern).
 
 **Allgemeine Angaben:** Rechtsform „Angehörige freier Berufe“ bzw. „Einzelgewerbetreibende“, Betriebsinhaber ist die steuerpflichtige Person, keine Veräußerung von Grundstücken.
 
@@ -148,7 +151,9 @@ Die Einkommensteuererklärung gibst du in Mein ELSTER ab; Haben rechnet und send
 | --- | --- |
 | Anlage | selbständige Arbeit: Anlage S, Gewerbebetrieb: Anlage G, aus der **Einkunftsart** der Firmendaten |
 | Tätigkeit | „Art des Betriebs“ aus den Firmendaten |
-| Gewinn oder Verlust | laut Anlage EÜR des Jahres; die Erweiterung trägt ihn in vollen Euro ein |
+| Gewinn oder Verlust | laut Anlage EÜR oder steuerlichem Bilanzgewinn des Jahres, einschließlich gesonderter Übergangskorrektur im Wechseljahr; die Erweiterung trägt ihn in vollen Euro ein |
+
+Beim Bilanzwechsel zeigt Haben den enthaltenen Übergangsgewinn oder Übergangsverlust gesondert. Der Gewinn zählt vollständig im Wechseljahr; eine Verteilung auf zwei oder drei Jahre beantragst du in Mein ELSTER. Haben verteilt nichts automatisch.
 
 **In Mein ELSTER eintragen** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen bis zum Ende des Jahres und solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
 

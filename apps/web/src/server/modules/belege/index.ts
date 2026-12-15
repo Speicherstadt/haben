@@ -60,7 +60,7 @@ export {
 } from "./positionen.ts";
 export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
-export { belegZeilen } from "./belegbuchung.ts";
+export { belegZeilen, wirksameVorsteuer } from "./belegbuchung.ts";
 export { supplierDocuments } from "./lieferant-belege.ts";
 export { pdfPageTexts } from "./pdf-seitentext.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";
@@ -104,5 +104,5 @@ export {
 } from "./dauerbelege-lauf.ts";
 export { runDueTextebene } from "./textebene.ts";
 export { vorschaubild } from "./vorschaubild.ts";
-export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, type Seitentext, schliesseBelegseiten } from "./belegseiten.ts";
+export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, belegSuche, type Seitentext, schliesseBelegseiten } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";

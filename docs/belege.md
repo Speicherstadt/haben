@@ -13,9 +13,11 @@ Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen lie
 
 <img src="screenshot-belege.png" alt="Belegdetail mit der Vorschau des Belegs links und rechts den ausgelesenen Belegdaten und Positionen mit Kategorie, Betrag und Satz" width="900">
 
-Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. **Öffnen** zeigt das Original im eigenen Tab, zum Drucken und Durchsuchen. Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
+Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. In der Leiste über den Seiten wählst du die Seite, zoomst und drehst die Ansicht, im vergrößerten Beleg am Desktop zeigst du dort auch die ganze Seite; im vergrößerten Beleg und am Handy suchst du dort auch im Text des PDF (**Im Beleg suchen**, Enter geht zum nächsten Treffer) und druckst. Ist die Leiste zu schmal, etwa am Handy, stehen die letzten Knöpfe hinter **Mehr** am Ende der Leiste. **Öffnen** rechts in der Leiste zeigt das Original im eigenen Tab, herunterladen kannst du es im Menü **⋯**. Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
 
-Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Vorschau wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
+Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Leiste über den Seiten wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
+
+<a id="seitenansicht-im-archiv"></a>Unter **Archiv › Belege** und **Archiv › Auftragsdokumente** zeigt Haben PDFs und Bilder in derselben Ansicht wie einen Beleg, nur ohne Wort übernehmen und Fundstellen. Du kannst zoomen, die Ansicht drehen, in PDFs suchen und Text kopieren. Der Downloadlink im Seitenkopf liefert die Originaldatei auch dann, wenn die Vorschau sie nicht öffnen kann.
 
 ### Werte im Beleg finden
 
@@ -24,7 +26,7 @@ Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Re
 - Zeigst du auf ein Feld oder eine Nummer, hebt Haben beide hervor.
 - Klickst du in ein Feld, rollt seine Box ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Steuer und Währung**. Liegt der Beleg über dem Formular, schließt er sich dabei.
 - Am Handy und im vergrößerten Beleg stehen unter dem Beleg die gefundenen Werte als Knöpfe (ein Klick rollt zur Box) und die Einträge mit „!“ als Hinweiszeilen.
-- Das Auge in der Leiste blendet die Boxen aus und wieder ein. Haben merkt sich die Wahl auf diesem Gerät, auch für die nächsten Belege.
+- Das Auge rechts in der Leiste über den Seiten blendet die Boxen aus und wieder ein. Haben merkt sich die Wahl auf diesem Gerät, auch für die nächsten Belege.
 
 Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Nach dem Speichern sucht Haben neu. Scans, Fotos und Seiten nach der zehnten bekommen keine Boxen.
 
@@ -112,9 +114,9 @@ Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv w
 Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank.md#dauerbelege-noch-zu-prüfen) vor; gebucht wird nichts von selbst.
 
 1. **Neuer Dauerbeleg** öffnen.
-2. **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), optional **USt-IdNr.** und **Vertrags- oder Kundennummer**, **Kategorie** und **Bezahlung** eintragen.
-3. Unter **Termine** das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Erster Beleg am**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
-4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** je Position **Kategorie**, **Steuersatz** und Betrag eintragen.
+2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
+3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
+4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
@@ -125,7 +127,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
 
-Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Jeder Steuersatz ist je Kategorie einmal möglich. Wechselst du die Kategorie der Vorlage, folgen ihr die Positionen, die zur Vorlagenkategorie vom Öffnen des Formulars gehören.
+Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Jeder Steuersatz ist je Kategorie einmal möglich. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz. **Position hinzufügen** übernimmt die Kategorie der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
 Mit [**⋯ › Privatanteil nach Fläche**](#nach-fläche) legst du unter der Position eine Entnahme an oder ersetzt ihren bisherigen Privatanteil. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
 
@@ -157,18 +159,18 @@ Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](#löschen), et
 
 Unter **Umsatzsteuer im Dokument** wählst du, was das Dokument zur Steuer sagt:
 
-- **Weist die Umsatzsteuer gesondert aus:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
-- **Nennt nur Endbetrag und Steuersatz, höchstens 250 € je Termin (Kleinbetragsrechnung):** etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
-- **Weist keine Umsatzsteuer aus:** Den Betrag erfasst du mit 0 %, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge; eine Vorlage mit Steuer lehnt Haben ab.
+- **Gesondert ausgewiesen:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
+- **Kleinbetragsrechnung**, nur Endbetrag und Steuersatz, höchstens 250 € je Termin: etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
+- **Nicht ausgewiesen:** Du trägst je Position nur den **Betrag** ein, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge. Der Satz steht fest auf 0 %. Enthält eine ältere Vorlage in derselben Kategorie mehrere Steuersätze, behält sie beim Öffnen ihre bisherigen Sätze.
 
 Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 ### Ändern, pausieren, beenden
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei. Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch. Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
-- **Pausieren** hält den Dauerbeleg an. **Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
-- **Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben.
-- **Löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
+- **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
+- **⋯ › Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben. Die Vorlage lässt sich danach nicht mehr ändern oder fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
+- **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
 - Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast.
 
 ## Beleg duplizieren
@@ -414,7 +416,7 @@ Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine 
 
 [Ohne Vorsteuerabzug](#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €. Gerundet werden Brutto- und Steueranteil je kaufmännisch: 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €.
 
-Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
 
 ### Nach Fläche
 
@@ -478,7 +480,7 @@ Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfas
 
 Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
-Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG macht Haben nicht von selbst.
+Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG macht Haben nicht.
 
 ### Gutschrift für schon Bezahltes
 
@@ -551,7 +553,7 @@ Nicht stornieren lassen sich:
 | --- | --- |
 | Es bleibt eine separate Ausbuchung ohne zugehörige Bankzuordnung offen | Erst die Ausbuchung im [Bankabgleich](bank.md) aufheben, dann stornieren. |
 | Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben. Erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). |
-| Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Die Vorsteuer ist im bisherigen Programm angemeldet; korrigiere den Beleg dort. |
+| Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Er ist im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet; korrigiere den Beleg dort. |
 | Das Jahr des Stornos oder der Zahlung ist abgeschlossen (GmbH, UG) | In ein abgeschlossenes Jahr bucht Haben nichts mehr. Korrigiere den Vorgang mit einer Buchung im offenen Jahr, etwa einer Direktbuchung auf die betroffene Kategorie. |
 | Der Kontenrahmen wurde seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |
 

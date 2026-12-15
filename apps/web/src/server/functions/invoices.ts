@@ -5,6 +5,7 @@ import {
   invoiceIdsByText,
   invoicesSentByMail,
   leistungsmonatHinweisFuer,
+  listDeliveryNotes,
   listInvoiceAttachments,
   mailsForInvoice,
 } from "../modules/rechnungen/index.ts";
@@ -53,9 +54,9 @@ import { dunningsFor } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
 
-/** Ohne PDF und XML, die gehen über die Download-Routen */
-function withoutFiles<T extends { pdf: unknown; xml: unknown }>({ pdf, xml, ...rest }: T) {
-  return { ...rest, hasPdf: pdf !== null, hasXml: xml !== null };
+/** Ohne PDF und XML, die gehen über die Download-Routen; das PDF liegt in der Spalte oder im Dokumentenspeicher (#2835) */
+function withoutFiles<T extends { pdf: unknown; pdfSha256: string | null; xml: unknown }>({ pdf, xml, ...rest }: T) {
+  return { ...rest, hasPdf: pdf !== null || rest.pdfSha256 !== null, hasXml: xml !== null };
 }
 
 export const getInvoices = createServerFn({ method: "GET" })
@@ -216,6 +217,11 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       leistungsmonat,
       attachments: (await listInvoiceAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
       dunnings: await dunningsFor([data]),
+      // Lieferscheine aus der festgeschriebenen Rechnung (#2995); nur für den Inhaber, die Steuerberatung sieht keine Lieferscheine
+      deliveryNotes:
+        context.user.role === "inhaber" && result.invoice.status === "final" && result.invoice.kind === "rechnung"
+          ? await listDeliveryNotes({ invoiceId: data })
+          : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */
       ablage: result.invoice.status === "final" ? await deliveryForInvoice(result.invoice) : null,

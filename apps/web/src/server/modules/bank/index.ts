@@ -189,3 +189,5 @@ export {
 } from "./externe-quellen.ts";
 export { keineExterneQuelle, keineExterneQuelleFuerAbruf } from "./abruf-bindung.ts";
 export { runExistingDuplicateCheck } from "./duplicate-scan.ts";
+
+export { kontoStandAm } from "./kontostand.ts";

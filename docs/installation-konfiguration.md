@@ -25,7 +25,7 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 **Extern verwaltete Datenbank, etwa CloudNativePG:**
 
 - Der Operator stellt beide Anmeldungen für dieselbe Datenbank bereit, die nur Haben nutzt. Die Eigentümerrolle braucht weder Superuser noch `CREATEROLE`, muss aber Eigentümer der Haben-Objekte sein und Schema- und Datenbankrechte vergeben können; die App-Rolle ist nicht Mitglied in ihr.
-- Unsichere Rechte, die die App-Rolle direkt oder geerbt hat, entfernt der Operator vorher, auch Ausführungsrechte auf [Serverdateifunktionen wie `lo_import` und `lo_export`](https://www.postgresql.org/docs/18/lo-funcs.html), Schreibrechte auf `audit_log`, `audit_chain` und `seals` über `PUBLIC` oder eine andere Rolle und Ausführungsrechte auf Triggerfunktionen über eine andere Rolle. Die übrigen Tabellen-, Sequenz- und Funktionsrechte vergibt Haben nach jeder Migration selbst.
+- Unsichere Rechte, die die App-Rolle direkt oder geerbt hat, entfernt der Operator vorher, auch Ausführungsrechte auf [Serverdateifunktionen wie `lo_import` und `lo_export`](https://www.postgresql.org/docs/18/lo-funcs.html), Schreibrechte auf `audit_log`, `audit_chain`, `seals`, `seal_formats`, `seal_documents` und `seal_contents` über `PUBLIC` oder eine andere Rolle und Ausführungsrechte auf Triggerfunktionen über eine andere Rolle. Die übrigen Tabellen-, Sequenz- und Funktionsrechte vergibt Haben nach jeder Migration selbst.
 - Ein Eigentümer ohne `CREATEDB` reicht zum Migrieren, aber nicht für die eingebauten Restore-Werkzeuge, die Wegwerf-Datenbanken anlegen. Dafür einen berechtigten Zugang bereitstellen oder Sicherung und Wiederherstellung des Operators verwenden.
 - Ein Pooler wie PgBouncer muss im Sitzungsmodus laufen (`pool_mode = session`); im Transaktionsmodus scheitern Migration und Server.
 
@@ -101,12 +101,23 @@ Bei Compose setzt `compose.yml` diese Variablen aus `.env` (`DATABASE_URL` und `
 
 In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unter `app` › `environment` stehen. Alle anderen, etwa `HABEN_TRUSTED_PROXIES` oder `HABEN_LOG_FORMAT`, wirken in `.env` allein nicht; trag sie in der `compose.override.yml` beim Dienst `app` unter `environment` ein. Bei den Quadlets gelten alle Zeilen aus `haben.env`.
 
+### Secrets als Dateien
+
+Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_FILE` am Namen, etwa `BETTER_AUTH_SECRET_FILE=/run/secrets/auth-secret` für ein Docker- oder Kubernetes-Secret: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `HABEN_SETUP_CODE`, `HABEN_METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `EXTRACTION_API_KEY` und `EBAY_DELETION_TOKEN`.
+
+- Ein Zeilenumbruch am Ende der Datei zählt nicht mit.
+- Je Variable nur eine Quelle: Stehen Variable und Datei mit verschiedenen Werten da, ist die Datei leer oder nicht lesbar, startet Haben nicht und nennt die Variable, bei der Datei auch den Pfad.
+- `MIGRATION_DATABASE_URL` bleibt eine Variable: Eine Datei bliebe im Container für den Server lesbar und höbe die [getrennten Datenbankrollen](#getrennte-datenbankrollen) auf. Damit bleibt auch `DB_PASSWORD` in `.env`.
+- Das Backup liest sein Passwort aus `RESTIC_PASSWORD_FILE` ([restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
+
+Für Compose steht ein vollständiges Beispiel in `compose.override.example.yml`, Abschnitt „Secrets als Dateien“.
+
 ## Datenablage
 
 | Was | Wo |
 | --- | --- |
-| Buchungen, Rechnungen (PDF und XML), Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexoffice und sevDesk | PostgreSQL, Volume `haben-db` |
-| Belegdateien und aus Lexoffice übernommene Dateien | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`) |
+| Buchungen, Rechnungen (XML), die PDFs der Dokumente aus der Zeit vor der Ablage im Belegverzeichnis, Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexoffice und sevDesk | PostgreSQL, Volume `haben-db` |
+| Belegdateien, aus Lexoffice übernommene Dateien und die PDFs der seither erzeugten Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Lohnabrechnungen | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`) |
 | ERiC, von Haben heruntergeladen | Volume `haben-eric` (Compose: `eric`), im Container `/var/lib/haben/eric` (`ERIC_DIR`). Lässt sich jederzeit neu laden, nicht im Backup |
 | ERiC-Logs | Volume `haben-eric-log` (Compose: `eric-log`), im Container `/var/lib/haben/eric-log` (`ERIC_LOG_DIR`). Nur zur Fehlersuche, nicht im Backup |
 | TLS-Zertifikate von Caddy | Volume `haben-caddy` |

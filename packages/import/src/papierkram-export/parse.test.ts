@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { legacyOpenAt } from "@haben/core";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { dunningAmountOf, mapAngebot, mapLieferschein, mapMahnung } from "./auftraege.ts";
@@ -27,6 +26,10 @@ import { mapPapierkramTimes, minutesOfHhMm } from "./zeiten.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "../../test-fixtures/papierkram-export");
 const fixture = (name: string) => readFileSync(join(fixtureDir, name));
+
+const BELEG_KOPF =
+  "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+const OHNE_ZAHLUNGEN = strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n");
 
 function sampleZip(extra: Record<string, Uint8Array> = {}): Uint8Array {
   return zipSync({
@@ -305,7 +308,7 @@ describe("Papierkram-Export ZIP", () => {
         "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
         "CSVs/Rechnungen.csv": rechnungen,
         "CSVs/Belege.csv": fixture("Belege.csv"),
-        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+        "CSVs/Zahlungseingaenge.csv": OHNE_ZAHLUNGEN,
       }),
     );
     const teil = preview.vouchers.find((v) => v.voucher.number === "2001")!;
@@ -321,17 +324,14 @@ describe("Papierkram-Export ZIP", () => {
 
   it("übernimmt negative Kategoriebeträge bei Eingangs-Gutschriften", () => {
     const belege = strToU8(
-      [
-        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
-        "399;Gutschrift;Elektromarkt;10.02.2026;24.02.2026;;unpaid;100,00;19,00;119,00;0;domestic;Software/EDV;;;;;",
-      ].join("\n"),
+      [BELEG_KOPF, "399;Gutschrift;Elektromarkt;10.02.2026;24.02.2026;;unpaid;100,00;19,00;119,00;0;domestic;Software/EDV;;;;;"].join("\n"),
     );
     const preview = readPapierkramExport(
       zipSync({
         "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
         "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
         "CSVs/Belege.csv": belege,
-        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+        "CSVs/Zahlungseingaenge.csv": OHNE_ZAHLUNGEN,
       }),
     );
     const gutschrift = preview.vouchers.find((v) => v.voucher.number === "399")!;
@@ -341,15 +341,81 @@ describe("Papierkram-Export ZIP", () => {
     expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
   });
 
-  it("setzt stornierte Dokumente mit Zahlungs- und Stornozeile auf cancelled statt open (#3020)", () => {
+  it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein, wenn genau einer passt (#3021)", () => {
+    const beleg = (nr: string, datum: string, netto: string, ust: string, brutto: string) =>
+      `${nr};Einkauf;Elektromarkt;${datum};${datum};;unpaid;${netto};${ust};${brutto};0;domestic;Software/EDV;;;;;`;
     const belege = strToU8(
       [
-        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
-        "B-0001;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
-        "B-0002;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
-        "B-0003;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
+        BELEG_KOPF,
+        // 1,12 ÷ 5,88 = 19,05 %
+        beleg("401", "10.02.2026", "-5,88", "-1,12", "-7,00"),
+        // 0,98 ÷ 14,02 = 6,99 %
+        beleg("402", "10.02.2026", "-14,02", "-0,98", "-15,00"),
+        // 0,69 ÷ 4,31 = 16,01 %, zweites Halbjahr 2020
+        beleg("403", "10.08.2020", "-4,31", "-0,69", "-5,00"),
+        // 0,48 ÷ 9,52 = 5,04 %, zweites Halbjahr 2020
+        beleg("404", "10.08.2020", "-9,52", "-0,48", "-10,00"),
+        // 0,05 auf 0,30 passt auf einen Cent zu 16 und zu 19 %: mehrdeutig, der errechnete Satz bleibt
+        beleg("405", "10.02.2026", "-0,30", "-0,05", "-0,35"),
+        // 0,04 auf 0,25 sind genau 16 % und passen auch zu 19 %: bleibt 16 %
+        beleg("411", "10.08.2020", "-0,25", "-0,04", "-0,29"),
+        // 0,04 auf 0,60 passt zu 7 und zu 5 %: mehrdeutig
+        beleg("412", "10.02.2026", "-0,60", "-0,04", "-0,64"),
+        // ohne USt. 0 %, auch wenn 7 % von 0,05 auf einen Cent zu 0,00 passten
+        beleg("413", "10.02.2026", "-0,05", "0,00", "-0,05"),
+        // Gutschrift eines Lieferanten: positive Beträge im CSV
+        beleg("406", "10.02.2026", "5,88", "1,12", "7,00"),
+        // 100,00 zu 19 % und 100,00 zu 7 % in einem Beleg: kein Satz passt, der errechnete bleibt
+        beleg("407", "10.02.2026", "-200,00", "-26,00", "-226,00"),
+        // 0,25 auf 0,50 passt zu keinem Satz: auch ein Kleinstbetrag bleibt dann beim errechneten
+        beleg("408", "10.02.2026", "-0,50", "-0,25", "-0,75"),
+        // Grenze ein Cent: 19,01 auf 100,00 ist noch 19 %, 19,02 nicht mehr
+        beleg("409", "10.02.2026", "-100,00", "-19,01", "-119,01"),
+        beleg("410", "10.02.2026", "-100,00", "-19,02", "-119,02"),
       ].join("\n"),
     );
+    const rechnungen = strToU8(
+      [
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+        "2101;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Unbezahlt;Rechnung;5,88;1,12;7,00;0,00;0,00;;;;",
+        "2102;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Unbezahlt;Rechnung;-5,88;-1,12;-7,00;0,00;0,00;;;;",
+        // Netto und USt. mit verschiedenen Vorzeichen: kein Satz, 0 %
+        "2103;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Unbezahlt;Rechnung;5,88;-1,12;4,76;0,00;0,00;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": rechnungen,
+        "CSVs/Belege.csv": belege,
+        "CSVs/Zahlungseingaenge.csv": OHNE_ZAHLUNGEN,
+      }),
+    );
+    const satz = (nummer: string) => preview.vouchers.find((v) => v.voucher.number === nummer)!.voucher.taxes.map((t) => t.rate);
+    expect(satz("401")).toEqual([1900]);
+    expect(satz("402")).toEqual([700]);
+    expect(satz("403")).toEqual([1600]);
+    expect(satz("404")).toEqual([500]);
+    expect(satz("405")).toEqual([1667]);
+    expect(satz("411")).toEqual([1600]);
+    expect(satz("412")).toEqual([667]);
+    expect(satz("413")).toEqual([0]);
+    expect(satz("406")).toEqual([1900]);
+    expect(satz("407")).toEqual([1300]);
+    expect(satz("408")).toEqual([5000]);
+    expect(satz("409")).toEqual([1900]);
+    expect(satz("410")).toEqual([1902]);
+    expect(satz("2101")).toEqual([1900]);
+    expect(satz("2102")).toEqual([1900]);
+    expect(satz("2103")).toEqual([0]);
+    const beleg401 = preview.vouchers.find((v) => v.voucher.number === "401")!.voucher;
+    expect(beleg401.taxes).toEqual([{ rate: 1900, net: 588, tax: 112 }]);
+    expect(beleg401.categories).toEqual([{ categoryId: "Software/EDV", net: 588, tax: 112, rate: 1900 }]);
+  });
+
+  it("setzt stornierte und gelöschte Dokumente auf cancelled und behält ihre Zahlungszeilen (#3020)", () => {
+    const beleg = (nummer: string, status: string) => `${nummer};Einkauf;Elektromarkt;10.12.2025;24.12.2025;;${status};-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;`;
+    const belege = strToU8([BELEG_KOPF, beleg("B-0001", "canceled"), beleg("B-0002", "deleted"), beleg("B-0003", "deleted")].join("\n"));
     const rechnungen = strToU8(
       [
         "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
@@ -359,14 +425,9 @@ describe("Papierkram-Export ZIP", () => {
     const zahlungen = strToU8(
       [
         "Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag",
-        // Zahlung und Storno nach dem Stichtag
-        "Zahlung zu B-0001;;;B-0001;2026-01-12;-100,00",
+        "Zahlung zu B-0001;;;B-0001;2025-12-12;-100,00",
         "Zahlung zu B-0001 (storniert);;;B-0001;2026-01-13;100,00",
-        // Zahlung vor, Storno nach dem Stichtag
         "Zahlung zu B-0002;;;B-0002;2025-12-12;-100,00",
-        "Zahlung zu B-0002 (storniert);;;B-0002;2026-01-13;100,00",
-        // Zahlung nach dem Stichtag ohne Stornozeile
-        "Zahlung zu B-0003;;;B-0003;2026-01-12;-100,00",
         "Zahlung zu 2201;10001;2201;;2026-01-12;119,00",
         "Zahlung zu 2201 (storniert);10001;2201;;2026-01-13;-119,00",
       ].join("\n"),
@@ -380,12 +441,20 @@ describe("Papierkram-Export ZIP", () => {
       }),
     );
     const dokument = (nummer: string) => preview.vouchers.find((v) => v.voucher.number === nummer)!;
+    const zeilen = (nummer: string) => dokument(nummer).payment.items.map((i) => [i.date, i.amount]);
     for (const nummer of ["B-0001", "B-0002", "B-0003", "2201"]) {
-      const { voucher, payment } = dokument(nummer);
-      expect(voucher.status).toBe("voided");
-      expect(payment).toEqual({ status: "cancelled", openAmount: 0, paidDate: null, items: [] });
-      // Kein offener Posten am Stichtag, wann immer Zahlung und Storno liegen
-      expect(legacyOpenAt({ gross: voucher.gross, status: voucher.status, payment }, "2025-12-31")).toEqual({ open: 0, paidAfter: 0, issue: null });
+      expect(dokument(nummer).voucher.status).toBe("voided");
+      expect(dokument(nummer).payment).toMatchObject({ status: "cancelled", openAmount: 0, paidDate: null });
     }
+    expect(zeilen("B-0001")).toEqual([
+      ["2025-12-12", -10_000],
+      ["2026-01-13", 10_000],
+    ]);
+    expect(zeilen("B-0002")).toEqual([["2025-12-12", -10_000]]);
+    expect(zeilen("B-0003")).toEqual([]);
+    expect(zeilen("2201")).toEqual([
+      ["2026-01-12", 11_900],
+      ["2026-01-13", -11_900],
+    ]);
   });
 });

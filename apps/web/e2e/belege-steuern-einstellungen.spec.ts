@@ -2,6 +2,7 @@ import { filePickerPruefen } from "./dateiauswahl.ts";
 import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
+import { MONTHS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
@@ -724,6 +725,103 @@ test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", 
     ),
   ).toBeVisible();
   await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
+});
+
+// #3000: Der Feldname hing per `htmlFor` am ersten Kästchen, es hieß „Monate mit Mittelpunkt Januar“, und die Gruppe hatte
+// keinen Namen. Jetzt benennt die Gruppe sich selbst (FieldGroup), jedes Kästchen heißt nur wie sein Monat, und der Fehler
+// steht an der Gruppe; der Fokus geht aufs erste Kästchen, weil das fieldset selbst keinen nimmt.
+test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Namen (#3000)", async () => {
+  await go("/pauschalen?jahr=2025");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
+
+  const monate = formular.getByRole("group", { name: "Monate mit Mittelpunkt", exact: true });
+  await expect(monate).toBeVisible();
+  for (const name of MONTHS) await expect(monate.getByRole("checkbox", { name, exact: true })).toBeVisible();
+
+  await formular.getByRole("button", { name: "Buchen" }).click();
+  await expect(monate).toHaveAccessibleDescription("Wähl mindestens einen Monat mit Mittelpunkt.");
+  const januar = monate.getByRole("checkbox", { name: "Januar", exact: true });
+  await expect(januar).toBeFocused();
+  // Der Fokus kommt hier vom Mausklick auf „Buchen“, da greift `:focus-visible` der Feldregel nicht; das Kästchen trägt
+  // seinen Ring über `.monats-haken input:focus` (styles.css, DESIGN.md › Felder). Ohne die Regel steht `outlineStyle: none`.
+  const ring = await januar.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent)";
+    el.parentElement?.append(probe);
+    const akzent = getComputedStyle(probe).color;
+    probe.remove();
+    const stil = getComputedStyle(el);
+    return { art: stil.outlineStyle, breite: stil.outlineWidth, abstand: stil.outlineOffset, farbe: stil.outlineColor, akzent };
+  });
+  expect(ring, "Ring am fokussierten Kästchen").toMatchObject({ art: "solid", breite: "2px", abstand: "-1px" });
+  // Das Kästchen ist ein natives Kontrollkästchen: es malt mit `accent-color`, der Ring liegt als Kontur darüber
+  expect(ring.farbe, "Ring in der Akzentfarbe").toBe(ring.akzent);
+  // Der Ring gehört ums Kästchen, nicht um das Feld: `min-height: var(--control-h)` an `.field input` machte daraus einen
+  // 13 × 40 px hohen Kasten, und die Kontur zog sich um ihn. Gemessen wird deshalb die Kastengröße selbst (#3059)
+  const kasten = await januar.boundingBox();
+  expect(kasten, "Kästchen ist messbar").not.toBeNull();
+  expect({ breite: Math.round(kasten?.width ?? 0), hoehe: Math.round(kasten?.height ?? 0) }, "Größe des Kästchens in px").toEqual({ breite: 13, hoehe: 13 });
+  // Die Klickfläche trägt die Zeile: `.monats-haken-feld` steht auf `min-height: var(--control-h)` (40px, auf Touchgeräten
+  // 44px), damit ein Monat wie ein Eingabefeld zu treffen ist. Ohne die Zeile misst sie nur die 19px der Schrift (#3059)
+  for (const feld of await monate.locator("label").all()) {
+    await expect(feld).toHaveClass(/\bmonats-haken-feld\b/);
+    expect((await feld.boundingBox())?.height ?? 0, "Höhe der Klickzeile in px").toBeGreaterThanOrEqual(40);
+  }
+});
+
+// FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
+// eine Wahl; ohne sie und mit `required` steht die Gruppe für jede Pflichtgruppe von Optionsfeldern ohne Vorbelegung.
+test("Eine Gruppe von Optionsfeldern meldet required an der Gruppe, der Fokus geht aufs Optionsfeld", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.getByRole("radio").evaluateAll((radios) => {
+    for (const radio of radios as HTMLInputElement[]) {
+      radio.checked = false;
+      radio.required = true;
+    }
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  const erstes = was.getByRole("radio").first();
+  await expect(erstes).toBeFocused();
+  await expect(erstes).not.toHaveAttribute("aria-invalid");
+
+  await was.getByRole("radio", { name: "Alle eingebauten Layouts" }).check();
+  await expect(was).not.toHaveAttribute("aria-invalid");
+  await expect(was).toHaveAccessibleDescription("");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+// Aus dem Review von #3103: Beim Absenden meldet `ungueltigeFelder` jede gültige Eingabe mit FELD_GUELTIG. Eine gültige neben
+// den ungültigen Optionsfeldern derselben Gruppe darf deren Meldung nicht wegnehmen. Die zweite Eingabe gibt es in der App
+// heute in keiner Gruppe, der Test baut sie dazu.
+test("Eine gültige Eingabe neben ungültigen Optionsfeldern lässt die Meldung der Gruppe stehen", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.evaluate((fieldset) => {
+    for (const radio of fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
+      radio.checked = false;
+      radio.required = true;
+    }
+    const weitere = document.createElement("input");
+    weitere.required = true;
+    weitere.value = "ausgefüllt";
+    weitere.setAttribute("aria-label", "Weitere Angabe");
+    fieldset.querySelector("label.checkbox:last-of-type")?.after(weitere);
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {

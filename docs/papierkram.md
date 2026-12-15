@@ -64,10 +64,13 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | Rechnung (nicht Entwurf) | Archivbeleg, Richtung Einnahme, ID `papierkram-export/invoice/<Rechnungsnr.>` |
 | Beleg | Archivbeleg, Richtung Ausgabe, Beträge positiv (Vorzeichen aus der CSV nur für Gutschrift-Erkennung), ID `papierkram-export/expense/<Belegnummer>` |
 | `Typ` Abschlag/Anzahlung | `downpaymentinvoice` |
+| Netto und USt. (das CSV nennt keinen Satz) | Steuersatz 19, 7, 16 oder 5 %, wenn die USt. auf einen Cent zu genau einem dieser Sätze passt. Passt keiner (mehrere Sätze in einem Beleg) oder passen bei wenigen Cent mehrere, bleibt USt. ÷ Netto, und der Beleg ist bei der Übernahme zu prüfen. Ohne USt. 0 %, ebenso wenn die USt. ein anderes Vorzeichen hat als das Netto oder es übersteigt. Schon importierte Belege behalten ihren Satz |
 | Status bezahlt / `paid` | Zahlungsstand `balanced` |
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
 | Status `canceled` bzw. „Storniert“ | Beleg `voided`, Zahlungsstand `cancelled`, nichts offen, auch mit Zahlungszeilen; die Zahlungszeilen eines stornierten Dokuments werden nicht übernommen (sie stehen weiter in der archivierten ZIP) |
 | Privatanteil, Herkunftsort, Kategorie | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |
+
+Prüfe bei ausländischen Steuersätzen den Originalbeleg. Bei 1,37 € netto und 0,27 € USt. erkennt Haben wegen der Toleranz von einem Cent 19 %. Tatsächlich könnten es 20 % sein.
 
 ### Zahlungseingänge
 

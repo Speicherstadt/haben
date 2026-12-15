@@ -14,7 +14,6 @@ import {
 } from "@haben/core";
 import { buildQuotePdf, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
-import { createHash } from "node:crypto";
 import { ansprechpartnerSnapshot, contactPersonProblem, loadCompany, sellerIssues } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -40,9 +39,11 @@ import { quoteCurrencyIssues } from "./quote-currency.ts";
 import type { Invoice } from "./invoices.ts";
 import { copyQuoteAttachments } from "./quote-attachments.ts";
 import { storeQuoteChoices } from "./quote-choices.ts";
+import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
 import { referenceColumns, referencesFromQuote } from "./order-references.ts";
 import { defaultSkonto } from "./skonto.ts";
 import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-platzhalter.ts";
+import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 /**
  * Angebote: eigener Nummernkreis (AN-2026-001), PDF mit der Rechnungsvorlage, keine Buchung.
@@ -91,8 +92,6 @@ export async function quoteIssues(id: string): Promise<string[]> {
   return issues;
 }
 
-const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
-
 /** Festschreiben: Nummer ziehen, PDF erzeugen, sperren – in einer Transaktion, ohne Lücke bei Fehlern */
 export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
   const issues = await quoteIssues(id);
@@ -119,6 +118,7 @@ export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
     const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), company);
     const pdf = await withCustomLayout("angebot", await loadLetterhead(), (letterhead) => buildQuotePdf({ ...doc, ...letterhead }));
+    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const now = new Date();
     await takeNumber(tx, "angebot", circle, counter, numberContactId);
     const used = { format: company.quoteNumberFormat, date: quote.issueDate, year: circle, contactId: numberContactId };
@@ -140,8 +140,7 @@ export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
         tax: doc.totals.tax,
         gross: doc.totals.gross,
         ...textMitVorlage(quote, doc),
-        pdf: Buffer.from(pdf),
-        pdfSha256: sha256(pdf),
+        pdfSha256,
         lockedAt: now,
         updatedAt: now,
       })
@@ -181,7 +180,7 @@ export async function quoteToInvoice(
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
-    const problem = quoteInvoiceProblem(locked);
+    const problem = quoteInvoiceProblem(locked) ?? (await confirmationInvoiceOfQuote(id, tx));
     if (problem) throw new QuoteError(problem);
     // Wie die Oberfläche: Nach festgeschriebenen Abschlägen rechnet nur die Schlussrechnung ab, sonst doppelt (#2432)
     if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {
@@ -332,7 +331,8 @@ export async function copyQuote(actor: string, id: string, today: string): Promi
 }
 
 export async function loadQuotePdf(id: string) {
-  const [row] = await db.select({ pdf: schema.quotes.pdf, number: schema.quotes.number }).from(schema.quotes).where(eq(schema.quotes.id, id));
-  if (!row?.pdf || !row.number) return null;
-  return { pdf: row.pdf, filename: `Angebot-${row.number}.pdf` };
+  const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
+  const pdf = row && (await generatedPdf(row.pdf, row.pdfSha256));
+  if (!pdf || !row.number) return null;
+  return { pdf, filename: `Angebot-${row.number}.pdf` };
 }
