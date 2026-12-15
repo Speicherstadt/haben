@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app/konten/$konto")({
     if (!/^\d{4,8}$/.test(params.konto)) throw notFound();
     const vonBis = deps.von && deps.bis ? { von: deps.von, bis: deps.bis } : undefined;
     return getKontenblatt({
-      data: { account: params.konto, year: vonBis ? Number(vonBis.von.slice(0, 4)) : (deps.jahr ?? currentYear()), period: deps.zeitraum ?? "jahr", vonBis },
+      data: { account: params.konto, year: deps.jahr ?? currentYear(), period: deps.zeitraum ?? "jahr", vonBis },
     });
   },
   head: ({ params }) => ({ meta: [{ title: `Konto ${params.konto} · Haben` }], links: [{ rel: "stylesheet", href: styles }] }),
@@ -76,7 +76,7 @@ function KontenblattPage() {
   const data = Route.useLoaderData();
   const { konto } = Route.useParams();
   const deps = Route.useSearch();
-  const year = Number(data.from.slice(0, 4));
+  const year = data.year;
   const vonBis = deps.von && deps.bis ? { von: deps.von, bis: deps.bis } : null;
   const zeitraum = vonBis ? "frei" : (deps.zeitraum ?? "jahr");
   // Links auf andere Konten zeigen denselben Zeitraum

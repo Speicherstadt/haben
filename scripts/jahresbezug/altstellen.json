@@ -145,18 +145,8 @@
     "z.bis.slice(0, 4)": 1,
     "zeitraum.von.slice(0, 4)": 1
   },
-  "apps/web/src/routes/_app/buchungen/-buchungs-pruefung.ts": {
-    "date.slice(0, 4)": 1
-  },
-  "apps/web/src/routes/_app/buchungen/-buchungsdatum.ts": {
-    "\"-01-01\"": 1
-  },
   "apps/web/src/routes/_app/buchungen/-journal-tabelle.tsx": {
     "entry.date.slice(0, 4)": 3
-  },
-  "apps/web/src/routes/_app/buchungen/neu.tsx": {
-    "`${date.slice(0, 4)}-01-01`": 1,
-    "date.slice(0, 4)": 3
   },
   "apps/web/src/routes/_app/csv-import.tsx": {
     "`${currentYear()}-01-01`": 1
@@ -170,13 +160,6 @@
   },
   "apps/web/src/routes/_app/konten/-kontenblatt-herkunft.tsx": {
     "zeile.date.slice(0, 4)": 1
-  },
-  "apps/web/src/routes/_app/konten/$konto.tsx": {
-    "data.from.slice(0, 4)": 1,
-    "vonBis.von.slice(0, 4)": 1
-  },
-  "apps/web/src/routes/_app/konten/index.tsx": {
-    "data.from.slice(0, 4)": 2
   },
   "apps/web/src/routes/_app/lohn/bescheinigung.$jahr.tsx": {
     "data.heute.slice(0, 4)": 1
@@ -517,8 +500,6 @@
     "`${year}-01-01`": 1
   },
   "apps/web/src/server/modules/jahresabschluss/abschluss-lohn.ts": {
-    "`${year}-01-01`": 1,
-    "`${year}-12-31`": 1,
     "m.slice(0, 4)": 1
   },
   "apps/web/src/server/modules/jahreserklaerung/abschluss-vermerke.ts": {
