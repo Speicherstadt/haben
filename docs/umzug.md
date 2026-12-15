@@ -163,6 +163,7 @@ Statt des Knopfs steht der Grund da. Eine Gutschrift an einen Kunden wird Korrek
 | nach dem Stichtag ausgestellt | Gehört in die Bücher von Haben: dort als Rechnung bzw. Beleg erfassen, oder im Einzelunternehmen den Stichtag später setzen |
 | bis zum Stichtag teilweise bezahlt | Den Rest im alten Programm ausgleichen oder die Zahlung in Haben direkt buchen |
 | Stand am Stichtag unklar | Im alten Programm prüfen, wann und was gezahlt wurde, und von Hand erfassen |
+| Stand am Stichtag unklar (Original storniert) | Nichts: Ein storniertes Original ist weder Forderung noch Verbindlichkeit |
 | Fremdwährung, Steuersatz außer 19, 7 und 0 %, Betrag nicht positiv | Von Hand in Haben erfassen |
 | Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung (Dauerfristverlängerung)“ |
 | Gutschrift zu Rechnung …, die noch offen ist | Erst die Rechnung übernehmen; **Alle … übernehmen** macht das in dieser Reihenfolge |

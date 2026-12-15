@@ -146,7 +146,12 @@ export function unclearFrom(voucher: PaymentSource, from: string): boolean {
   return settled === null || settled.slice(0, from.length) >= from;
 }
 
-/** Keine Verdichtung aus einem Altimport als echte Zahlung ausgeben; gespeicherte Originaldaten bleiben unberührt. */
+/**
+ * Keine Verdichtung aus einem Altimport als echte Zahlung ausgeben; gespeicherte Originaldaten bleiben unberührt.
+ * Die Zeilen eines stornierten Papierkram-Belegs sind keine Verdichtung, sondern Zahlung und Stornozeile des Exports: Sie
+ * bleiben sichtbar (#3020).
+ */
 export function visiblePayment(voucher: PaymentSource): LegacyPayment | null {
+  if (voucher.source === "papierkram-export") return voucher.payment;
   return voucher.payment && paymentHistoryIssue(voucher) ? { ...voucher.payment, paidDate: settledOn(voucher), items: [] } : voucher.payment;
 }

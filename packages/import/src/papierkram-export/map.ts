@@ -72,24 +72,19 @@ function expenseDocumentStatus(status: string): string {
   }
 }
 
-/** Storniert oder gelöscht: wie expenseDocumentStatus und invoiceDocumentStatus, die daraus `voided` machen */
-function isCancelledStatus(key: string): boolean {
-  return key.includes("storn") || key === "canceled" || key === "cancelled" || key === "deleted";
-}
-
 /**
- * Ein storniertes Dokument ist nicht offen, auch mit Zahlungszeilen (#3020): Papierkram führt zur Zahlung eine Stornozeile
- * mit umgekehrtem Vorzeichen (Muster aus einem echten Export, keine Formatbeschreibung nennt es), die Summe 0 hieße sonst
- * „nichts bezahlt“. Die Zeilen bleiben am Beleg; die Übernahme sperrt paymentHistoryIssue in apps/web über den Status.
+ * Ein storniertes oder gelöschtes Dokument (Belegstatus `voided`) ist nicht offen, auch mit Zahlungszeilen (#3020):
+ * Papierkram führt zur Zahlung eine Stornozeile mit umgekehrtem Vorzeichen (Muster aus einem echten Export, keine
+ * Formatbeschreibung nennt es), die Summe 0 hieße sonst „nichts bezahlt“. Die Zeilen bleiben am Beleg; die Übernahme
+ * sperrt paymentHistoryIssue in apps/web über den Belegstatus.
  */
 function paymentsFromRows(
   rows: PapierkramExportPaymentRow[],
   gross: Cents,
-  fallback: { status: string; paid: Cents; paidDate: string | null },
+  fallback: { status: string; voided: boolean; paid: Cents; paidDate: string | null },
 ): ImportedPayments {
-  const statusKey = fallback.status.toLowerCase();
   const items = rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null }));
-  if (isCancelledStatus(statusKey)) return { status: "cancelled", openAmount: ZERO, paidDate: null, items };
+  if (fallback.voided) return { status: "cancelled", openAmount: ZERO, paidDate: null, items };
   if (rows.length > 0) {
     const paidSigned = rows.reduce((sum, row) => sum + row.amount, 0);
     const paid = Math.abs(paidSigned);
@@ -102,6 +97,7 @@ function paymentsFromRows(
       items,
     };
   }
+  const statusKey = fallback.status.toLowerCase();
   if (statusKey.includes("teil") || statusKey === "partially_paid") {
     const paid = absCents(fallback.paid);
     const open: Cents = Math.max(0, absCents(gross) - paid);
@@ -109,6 +105,9 @@ function paymentsFromRows(
   }
   if (isPaidStatus(statusKey)) {
     return { status: "balanced", openAmount: ZERO, paidDate: fallback.paidDate, items: [] };
+  }
+  if (statusKey.includes("storn") || statusKey === "canceled" || statusKey === "cancelled") {
+    return { status: "cancelled", openAmount: ZERO, paidDate: null, items: [] };
   }
   return { status: "open", openAmount: absCents(gross), paidDate: null, items: [] };
 }
@@ -149,7 +148,7 @@ export function mapInvoice(row: InvoiceCsvRow, paymentRows: PapierkramExportPaym
   return {
     kind: "invoice",
     voucher,
-    payment: paymentsFromRows(paymentRows, gross, { status: row.status, paid: row.paid, paidDate: row.paidDate }),
+    payment: paymentsFromRows(paymentRows, gross, { status: row.status, voided: voucher.status === "voided", paid: row.paid, paidDate: row.paidDate }),
     files,
     raw: { ...row.raw, source: "papierkram-export", kind: "invoice" },
   };
@@ -194,6 +193,7 @@ export function mapExpense(row: ExpenseCsvRow, paymentRows: PapierkramExportPaym
   // Zahlungseingänge zu Belegen sind selten; sonst Fallback aus Status + Zahlung am (ohne erfundene Einzelzahlung)
   const payment = paymentsFromRows(paymentRows, gross, {
     status: row.status,
+    voided: voucher.status === "voided",
     paid: row.status.toLowerCase() === "paid" ? gross : ZERO,
     paidDate: row.paidDate,
   });
