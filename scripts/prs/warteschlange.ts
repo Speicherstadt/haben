@@ -33,13 +33,12 @@ function eintrag(pr: Kandidat, alle: Kandidat[], folge: number[], pause: number[
     .map((f) => f.path.match(/\/(\d{4})_/)?.[1])
     .filter((id) => id !== undefined)
     .sort();
-  const pruefen = neu.length !== sql.size || neu.some((f) => !/\/\d{4}_[a-zA-Z0-9_]+\.sql$/.test(f.path));
   const gruende = [
     ...ziel(pr, alle),
     ...(pr.isDraft ? ["Entwurf"] : []),
     ...(pause.includes(pr.number) ? ["Pausiert"] : []),
     ...(folge.length && !folge.includes(pr.number) ? ["Nicht eingeordnet"] : []),
-    ...(pruefen ? ["SQL-Änderung von Hand prüfen"] : []),
+    ...(ids.length !== sql.size ? ["SQL-Änderung von Hand prüfen"] : []),
   ];
   return [{ pr, ids, gruende }];
 }
@@ -65,9 +64,9 @@ function hinweise({ pr, ids, gruende }: Eintrag, eintraege: Eintrag[], stand: St
 // Reine Momentaufnahme. Ein Konflikt ändert die Reihenfolge nicht, auch beim nächsten Aufruf.
 export function warteschlange(alle: Kandidat[], stand: Stand, folge: number[] = [], pause: number[] = []) {
   const eintraege = alle.flatMap((pr) => eintrag(pr, alle, folge, pause)).sort((a, b) => a.pr.number - b.pr.number);
-  const geordnet = eintraege.filter((e) => !e.gruende.length);
+  const { geordnet = [], ohnePlatz = [] } = Object.groupBy(eintraege, (e) => (e.gruende.length ? "ohnePlatz" : "geordnet"));
   if (folge.length) geordnet.sort((a, b) => folge.indexOf(a.pr.number) - folge.indexOf(b.pr.number));
-  return [...geordnet, ...eintraege.filter((e) => e.gruende.length)].map((e, i) => {
+  return [...geordnet, ...ohnePlatz].map((e, i) => {
     const platz = e.gruende.length ? null : i + 1;
     const meldungen = hinweise(e, eintraege, stand);
     if (platz && i > 0) meldungen.unshift(`Wartet auf #${geordnet[i - 1]!.pr.number}`);
