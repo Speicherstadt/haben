@@ -34,6 +34,30 @@ describe.skipIf(!testDatabaseUrl)("Positionen oder Restbetrag für eine Korrektu
     expect(await fest(k.id)).toMatchObject({ net: -20000 });
   }, 40000);
 
+  it("prüft die Positionsauswahl nach einem gleichzeitigen Storno erneut", async () => {
+    const r = await rechnung(u, [betrag(10000), betrag(20000)]);
+    const [leistung] = await zeilen(r.id);
+    // Die Rechnung so lange sperren, bis zuerst das Storno und dann die Auswahl auf sie warten.
+    const wartende = async () => {
+      const [row] = await u.sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+      return row!.n;
+    };
+    const { storno, entwurf } = await u.sql.begin(async (tx) => {
+      await tx`select id from invoices where id = ${r.id} for update`;
+      const storno = u.invoices.cancelInvoice(actor, r.id, tag);
+      await expect.poll(wartende, { timeout: 5000 }).toBe(1);
+      const entwurf = auswahl(r.id, [leistung!.id]).then(
+        () => "angelegt",
+        (e: Error) => e.message,
+      );
+      await expect.poll(wartende, { timeout: 5000 }).toBe(2);
+      return { storno, entwurf };
+    });
+    expect((await storno).status).toBe("final");
+    expect(await entwurf).toMatch(/bereits storniert/);
+    expect((await u.invoices.getInvoice(r.id))!.correctedBy).toMatchObject([{ kind: "storno", status: "final" }]);
+  }, 40000);
+
   it("weist leere, doppelte, fremde und Abzugspositionen ab, ohne einen Entwurf anzulegen", async () => {
     const s = await schluss([betrag(20000)], [betrag(10000)]);
     const [leistung, abzug] = await zeilen(s.id);
