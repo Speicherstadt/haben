@@ -93,28 +93,30 @@ function probe(ordner: string, kopf: string, main: string) {
   };
 }
 
-function erzeugen(ziel: string, vorher: Eintrag[], plan: ReturnType<typeof schritte>) {
+function erzeugen(ziel: string, kopf: string, vorher: Eintrag[], plan: ReturnType<typeof schritte>) {
   const datei = (pfad: string) => readFileSync(join(ziel, pfad), "utf8");
   const generate = (name: string, custom = false) =>
     befehl(process.execPath, ["--bun", "drizzle-kit", "generate", `--name=${name}`, ...(custom ? ["--custom"] : [])], { cwd: join(ziel, "apps/web") });
-  for (const [i, schritt] of plan.entries()) {
+  const sql = plan.map((schritt, i) => {
     const ausgabe = generate(schritt.name, schritt.custom);
     const neu = journal(datei)[vorher.length + i];
     if (!neu || neu.tag.slice(5) !== schritt.name || neu.breakpoints !== schritt.breakpoints)
       throw new Error(`Drizzle konnte ${schritt.tag}.sql nicht eindeutig erzeugen. Bitte manuell prüfen.\n${ausgabe.slice(-400)}`);
     const alt = `${DRIZZLE}/${schritt.tag}.sql`;
     const pfad = join(ziel, DRIZZLE, `${neu.tag}.sql`);
+    const blob = git("rev-parse", `${kopf}:${alt}`);
+    if (git("hash-object", "--no-filters", "--", alt) !== blob) throw new Error(`Lokales SQL in ${alt} weicht vom Commit ab. Bitte Git-Filter prüfen.`);
     if (schritt.custom) copyFileSync(alt, pfad);
     if (!readFileSync(alt).equals(readFileSync(pfad))) throw new Error(`Abweichendes SQL in ${alt}. Bitte manuell prüfen.`);
-    console.log(`${schritt.tag} → ${neu.tag} (SQL unverändert)`);
-  }
+    return { alt: schritt.tag, neu: neu.tag, blob };
+  });
   // Ohne Schema-Schritt könnte eine versehentlich fehlende Migration sonst unbemerkt bleiben.
   if (plan.every((s) => s.custom) && !generate("schema_kontrolle").includes("No schema changes"))
     throw new Error("Drizzle konnte das unveränderte Schema nicht bestätigen. Bitte manuell prüfen.");
   const neu = journal(datei);
   if (neu.length !== vorher.length + plan.length) throw new Error("Unerwartete Schemaänderung. Bitte Migrationen manuell prüfen.");
   schritte(datei, vorher.at(-1)!, neu.slice(vorher.length));
-  return datei;
+  return { datei, sql };
 }
 
 function vorbereiten(ordner: string, basis: string, main: string, kopf: string) {
@@ -130,11 +132,16 @@ function vorbereiten(ordner: string, basis: string, main: string, kopf: string) 
   }
   const pruefen = sollbestand(lesen(basis), lesen(main), lesen(kopf));
   const { ziel, sichern } = probe(ordner, kopf, main);
-  const datei = erzeugen(ziel, zielstand, plan);
+  const { datei, sql } = erzeugen(ziel, kopf, zielstand, plan);
   console.log(befehl(process.execPath, ["apps/web/src/server/db/write-trigger-inventory.ts"], { cwd: ziel }).trim());
   pruefen(datei);
   const baum = sichern();
   anhang(zielstand, journal(lesen(baum)), diff(main, baum));
+  // Git kann beim Einchecken der umnummerierten Datei etwa CRLF in LF umwandeln.
+  for (const { alt, neu, blob } of sql) {
+    if (git("rev-parse", `${baum}:${DRIZZLE}/${neu}.sql`) !== blob) throw new Error(`Git verändert ${alt}.sql beim Umnummerieren. Bitte Git-Filter prüfen.`);
+    console.log(`${alt} → ${neu} (SQL unverändert)`);
+  }
   if (parallel.length) {
     const muster = eigene.flatMap(({ tag }) => ["-e", tag]);
     const treffer = befehl("git", ["grep", "-l", "-F", ...muster, baum, "--", "*.ts", "*.md"], { einsErlaubt: true });
