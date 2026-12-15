@@ -6,7 +6,7 @@ import {
   type PapierkramExportPreview,
   type PapierkramExportVoucher,
 } from "@haben/import";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress, PapierkramExportProgress } from "../../db/schema.ts";
@@ -142,19 +142,23 @@ async function importContacts(
   progress: LexofficeImportProgress,
 ): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
+  // Kontakte dieses Laufs: Ein gleichnamiger weiterer Kontakt der Datei ist ein anderer, kein Treffer über den Namen (#3024)
+  const taken = new Set<string>();
   await withActor(actor, async (tx) => {
     for (const contact of contacts) {
       if (!contact.name) continue;
-      const existing = await findContact(tx, contact);
+      const existing = await findContact(tx, contact, taken);
       if (existing) {
         progress.contactsLinked += 1;
         remember(ids, contact, existing);
+        taken.add(existing);
         continue;
       }
       try {
         const created = await insertContact(tx, contactInputOf(contact), { vergeben: false });
         progress.contacts += 1;
         remember(ids, contact, created.id);
+        taken.add(created.id);
       } catch (error) {
         // Ungültige Stammdaten einer Zeile sollen den Rest nicht stoppen; Verknüpfung läuft über den Namen.
         progress.failed.push({
@@ -169,9 +173,11 @@ async function importContacts(
   return ids;
 }
 
+/** Bei gleichnamigen Kontakten gilt der Name für den ersten, wie vor #3024; Belege mit Nummer hängen an ihrer Nummer */
 function remember(ids: Map<string, string>, contact: PapierkramExportContact, id: string) {
-  if (contact.nummer) ids.set(contact.nummer, id);
-  ids.set(`name:${contact.name.toLowerCase()}`, id);
+  for (const nummer of [contact.kundennummer, contact.lieferantennummer]) if (nummer) ids.set(nummer, id);
+  const nameKey = `name:${contact.name.toLowerCase()}`;
+  if (!ids.has(nameKey)) ids.set(nameKey, id);
 }
 
 function contactInputOf(contact: PapierkramExportContact): ContactInput {
@@ -179,8 +185,8 @@ function contactInputOf(contact: PapierkramExportContact): ContactInput {
   const isSupplier = contact.art === "lieferant" || contact.art === "beide";
   return {
     name: contact.name,
-    kundennummer: isCustomer ? contact.nummer : "",
-    lieferantennummer: isSupplier ? contact.nummer : "",
+    kundennummer: contact.kundennummer,
+    lieferantennummer: contact.lieferantennummer,
     adresszusatz: "",
     strasse: contact.strasse,
     plz: contact.plz,
@@ -203,23 +209,21 @@ function looksEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-async function findContact(tx: Tx, contact: PapierkramExportContact): Promise<string | null> {
-  if (contact.nummer) {
-    const byNumber = await tx
-      .select({ id: schema.contacts.id })
-      .from(schema.contacts)
-      .where(and(eq(schema.contacts.kundennummer, contact.nummer)))
-      .limit(1);
-    if (byNumber[0]) return byNumber[0].id;
-    const bySupplier = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.lieferantennummer, contact.nummer)).limit(1);
-    if (bySupplier[0]) return bySupplier[0].id;
+/** Treffer zuerst über die Nummern, sonst über den eindeutigen Namen, wenn der Kontakt in diesem Lauf noch keiner Zeile gehört */
+async function findContact(tx: Tx, contact: PapierkramExportContact, taken: ReadonlySet<string> = new Set()): Promise<string | null> {
+  for (const nummer of new Set([contact.kundennummer, contact.lieferantennummer, contact.nummer])) {
+    if (!nummer) continue;
+    for (const column of [schema.contacts.kundennummer, schema.contacts.lieferantennummer]) {
+      const [byNumber] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(column, nummer)).limit(1);
+      if (byNumber) return byNumber.id;
+    }
   }
   const matches = await tx
     .select({ id: schema.contacts.id })
     .from(schema.contacts)
     .where(sql`lower(btrim(${schema.contacts.name})) = lower(btrim(${contact.name}))`)
     .limit(2);
-  return matches.length === 1 ? matches[0]!.id : null;
+  return matches.length === 1 && !taken.has(matches[0]!.id) ? matches[0]!.id : null;
 }
 
 async function importVoucher(
@@ -236,6 +240,8 @@ async function importVoucher(
         name: item.voucher.contactName,
         art: item.kind === "invoice" ? "kunde" : "lieferant",
         nummer: item.voucher.contactLexofficeId ?? "",
+        kundennummer: "",
+        lieferantennummer: "",
         strasse: "",
         plz: "",
         ort: "",
