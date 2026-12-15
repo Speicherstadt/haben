@@ -77,6 +77,12 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
       ...fall,
     }) as Eingabe;
 
+  const ohneMerker = (fall: Eingabe) => {
+    const ohne = { ...fall } as Record<string, unknown>;
+    delete ohne.abrechnung;
+    return ohne as unknown as Eingabe;
+  };
+
   async function beleg(fall: Eingabe) {
     seq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, seq % 256, Math.floor(seq / 256), 74]);
@@ -148,13 +154,58 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
   }, 30_000);
 
-  it("Abrechnung ohne Kostenpositionen: die Vorschau wirft nicht, sondern nennt die fehlende Kontierung", async () => {
+  it("Abrechnung ohne Kostenpositionen: die Vorschau rechnet aus den gespeicherten Beträgen und nennt nur die fehlende Kontierung", async () => {
     await reset("SKR03");
     const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: 1_510, kostensumme: 10_490, betrag: -1_510 };
     const id = await beleg(eingabe(marker, [position(7_000, 700), position(3_000, 0)]));
     const ohnePositionen = eingabe(marker, []);
     const ergebnis = await vorschau.buchungsvorschau(id, ohnePositionen);
-    // Die Aufteilung kommt aus den gespeicherten Beträgen; erst die fehlende Kategorie hält das Buchen an
-    expect("problem" in ergebnis ? ergebnis.problem : "").toMatch(/Kategorie fehlt/);
+    // Die Aufteilung kommt aus den gespeicherten Beträgen; erst die fehlende Kategorie hält das Buchen an. Ohne den
+    // Rückgriff auf document_amounts stünden hier auch „Beträge fehlen“ im Grund.
+    expect(ergebnis).toEqual({ problem: "Noch nicht bereit: Kategorie fehlt." });
+  }, 30_000);
+
+  it("Abrechnung ohne Kostenpositionen und mit wirkungslosen Betragszeilen nennt den Randfall ohne Kostenpositionen", async () => {
+    await reset("SKR03");
+    const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: 1_510, kostensumme: 10_490, betrag: -1_510 };
+    const id = await beleg(eingabe(marker, [position(7_000, 700), position(3_000, 0)]));
+    const ohnePositionen = eingabe(marker, [], { amounts: [{ taxRate: 1900, net: 0, tax: 0 }] });
+    const ergebnis = await vorschau.buchungsvorschau(id, ohnePositionen);
+    expect(ergebnis).toEqual({
+      problem:
+        "Die Differenz der Abrechnung lässt sich nicht aufteilen: Es gibt weder Kostenpositionen noch Beträge, aus denen sie sich auf die Steuersätze verteilen lässt; bitte Netto und Steuersatz der Beträge prüfen.",
+    });
+  }, 30_000);
+
+  it("Vorschau ohne abrechnung (ältere Maske) hält den gespeicherten Merker und zeigt die Differenz", async () => {
+    await reset("SKR03");
+    const k = KONTEN.SKR03;
+    const marker = { aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 };
+    const fall = eingabe(marker, [position(10_000, 1900)]);
+    const id = await beleg(fall);
+    const zeilen = flach(await vorschau.buchungsvorschau(id, ohneMerker(fall)));
+    expect(zeilen).toEqual([
+      { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 1_597, credit: 0 },
+      { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 303, credit: 0 },
+      { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 0, credit: 1_900 },
+    ]);
+    // Gegenrechnung: dieselben Zeilen schreibt das Buchen mit dem gespeicherten Merker
+    await documents.bookDocument(actor, id);
+    expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
+  }, 30_000);
+
+  it("Vorschau mit neuem abrechnung: der gebaute Beleg übernimmt den Merker und bucht die Differenz", async () => {
+    await reset("SKR03");
+    const k = KONTEN.SKR03;
+    const marker = { aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 };
+    const positions = [position(10_000, 1900)];
+    const id = await beleg(ohneMerker(eingabe(marker, positions)));
+    // Der gespeicherte Beleg trägt noch keinen Merker; die Maske setzt ihn erst für die Vorschau
+    const zeilen = flach(await vorschau.buchungsvorschau(id, eingabe(marker, positions)));
+    expect(zeilen).toEqual([
+      { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 1_597, credit: 0 },
+      { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 303, credit: 0 },
+      { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 0, credit: 1_900 },
+    ]);
   }, 30_000);
 });

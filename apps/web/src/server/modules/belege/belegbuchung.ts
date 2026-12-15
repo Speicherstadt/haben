@@ -145,8 +145,8 @@ export function belegZeilen(
       doc.payment,
       vorsteuerAbzug,
       undefined,
-      // Der Privatanteil der Kostenpositionen gilt für die Aufstellung; welche Wirkung er auf die Differenz hat, ist nicht
-      // entschieden — ein solcher Beleg hält beim Buchen an (buchungsreife.ts)
+      // Der Privatanteil der Kostenpositionen gilt für die Aufstellung; seine Wirkung auf die Differenz ist in #3005
+      // entschieden und noch nicht umgesetzt — ein solcher Beleg hält beim Buchen an (buchungsreife.ts)
       0,
       doc.reverseCharge,
       doc.erstattetBezahltes,

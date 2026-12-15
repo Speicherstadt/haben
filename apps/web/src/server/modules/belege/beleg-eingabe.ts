@@ -111,7 +111,9 @@ export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: Abrec
           );
   if (geteilt === null)
     throw new UserError(
-      "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.",
+      kosten.length > 0
+        ? "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen."
+        : "Die Differenz der Abrechnung lässt sich nicht aufteilen: Es gibt weder Kostenpositionen noch Beträge, aus denen sie sich auf die Steuersätze verteilen lässt; bitte Netto und Steuersatz der Beträge prüfen.",
     );
   return geteilt.map((a) => ({
     taxRate: a.taxRate,
