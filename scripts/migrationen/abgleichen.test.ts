@@ -2,11 +2,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 // Zwei Zweige eines lokalen Repos, echtes Drizzle Kit. Nur der Postgres-Aufruf ist hier durch eine Probe ersetzt.
-function beispiel() {
+function beispiel({ aufteilen = false, parallel = true } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "haben-abgleich-"));
+  onTestFinished(() => rmSync(cwd, { force: true, recursive: true }));
   const web = join(cwd, "apps/web");
   const db = join(web, "src/server/db");
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
@@ -40,25 +41,38 @@ export const test = pgTable("test", { id: integer("id"), ${spalte} });
   writeFileSync(join(db, "write-trigger-inventory.ts"), 'console.log("Testdatenbank geprüft");');
   schema("");
   erzeugen("start");
+  if (aufteilen) {
+    mkdirSync(join(cwd, "alt"));
+    writeFileSync(join(cwd, "alt/1"), "eins");
+    writeFileSync(join(cwd, "alt/2"), "zwei");
+  }
   speichern("Basis");
   git("branch", "arbeit");
-  erzeugen("parallel", "--custom");
-  writeFileSync(sql("0001_parallel"), "SELECT 1;");
+  if (aufteilen) {
+    mkdirSync(join(cwd, "a"));
+    mkdirSync(join(cwd, "b"));
+    git("mv", "alt/1", "a/");
+    git("mv", "alt/2", "b/");
+  }
+  if (parallel) {
+    erzeugen("parallel", "--custom");
+    writeFileSync(sql("0001_parallel"), "SELECT 1;");
+  }
   speichern("Parallel");
   git("switch", "arbeit");
+  if (aufteilen) writeFileSync(join(cwd, "alt/3"), "drei");
   schema('betrag: integer("betrag")');
   erzeugen("betrag");
   erzeugen("trigger", "--custom");
   writeFileSync(sql("0002_trigger"), "-- wichtig\nSELECT 2;\n");
   writeFileSync(join(db, "beispiel.test.ts"), 'const tag = "0001_betrag";');
   speichern("Eigene Migrationen");
-  return { git, speichern, sql, lauf, db, schema, erzeugen, aufraeumen: () => rmSync(cwd, { force: true, recursive: true }) };
+  return { git, speichern, sql, lauf, db, schema, erzeugen };
 }
 
 describe("db:reconcile", () => {
-  it("löst Journal und Snapshot, bewahrt SQL und lässt einen abbrechbaren Merge ohne Commit stehen", ({ onTestFinished }) => {
-    const { git, sql, lauf, aufraeumen } = beispiel();
-    onTestFinished(aufraeumen);
+  it("löst Journal und Snapshot, bewahrt SQL und lässt einen abbrechbaren Merge ohne Commit stehen", () => {
+    const { git, sql, lauf } = beispiel();
     const kopf = git("rev-parse", "HEAD");
     const vorher = readFileSync(sql("0001_betrag"));
     const ergebnis = lauf();
@@ -77,9 +91,8 @@ describe("db:reconcile", () => {
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);
 
-  it("setzt reines Custom-SQL hinter die Schemaänderung von main und prüft das Schema mit", ({ onTestFinished }) => {
-    const { git, sql, lauf, aufraeumen } = beispiel();
-    onTestFinished(aufraeumen);
+  it("setzt reines Custom-SQL hinter die Schemaänderung von main und prüft das Schema mit", () => {
+    const { git, sql, lauf } = beispiel();
     git("branch", "-m", "main", "nur-sql");
     git("branch", "-m", "main");
     expect(lauf().stderr).toContain("PR-Branch");
@@ -92,9 +105,21 @@ describe("db:reconcile", () => {
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);
 
-  it("beginnt bei einem Fehler der Testmigration oder einem Konflikt im Schema keinen Merge", ({ onTestFinished }) => {
-    const { git, speichern, db, schema, lauf, aufraeumen } = beispiel();
-    onTestFinished(aufraeumen);
+  it.each([false, true])(
+    "stoppt bei geteiltem Verzeichnis auch ohne Dateikonflikt (parallele Migration: %s)",
+    (parallel) => {
+      const { git, lauf } = beispiel({ aufteilen: true, parallel });
+      const ergebnis = lauf();
+      expect(ergebnis.status).not.toBe(0);
+      expect(ergebnis.stderr).toContain("Konflikt");
+      expect(git("status", "--porcelain")).toBe("");
+      expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+    },
+    60_000,
+  );
+
+  it("beginnt bei einem Fehler der Testmigration oder einem Konflikt im Schema keinen Merge", () => {
+    const { git, speichern, db, schema, lauf } = beispiel();
     writeFileSync(join(db, "write-trigger-inventory.ts"), 'throw new Error("Migration fehlgeschlagen");');
     speichern("Fehler im Datenbanklauf");
     expect(lauf().stderr).toContain("Migration fehlgeschlagen");
@@ -108,9 +133,8 @@ describe("db:reconcile", () => {
     expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
   }, 60_000);
 
-  it("fasst mehrere Schema-Schritte auch mit SQL dazwischen nicht zusammen", ({ onTestFinished }) => {
-    const { git, speichern, schema, erzeugen, lauf, aufraeumen } = beispiel();
-    onTestFinished(aufraeumen);
+  it("fasst mehrere Schema-Schritte auch mit SQL dazwischen nicht zusammen", () => {
+    const { git, speichern, schema, erzeugen, lauf } = beispiel();
     schema('betrag: integer("betrag"), bezahlt: integer("bezahlt")');
     erzeugen("bezahlt");
     speichern("Zweiter Schema-Schritt");
@@ -118,9 +142,8 @@ describe("db:reconcile", () => {
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);
 
-  it("lässt lokale Arbeit, geänderte Historie und manuell ergänztes Schema-SQL unberührt", ({ onTestFinished }) => {
-    const { git, speichern, sql, lauf, aufraeumen } = beispiel();
-    onTestFinished(aufraeumen);
+  it("lässt lokale Arbeit, geänderte Historie und manuell ergänztes Schema-SQL unberührt", () => {
+    const { git, speichern, sql, lauf } = beispiel();
     writeFileSync(sql("0001_betrag"), "SELECT 3;");
     expect(lauf().stderr).toContain("Arbeitsverzeichnis");
     expect(readFileSync(sql("0001_betrag"), "utf8")).toBe("SELECT 3;");
