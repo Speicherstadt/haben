@@ -1,4 +1,4 @@
-import { currentYear, elektroAvailable, isKapitalgesellschaft } from "@haben/core";
+import { elektroAvailable, germanDay, isKapitalgesellschaft, wirtschaftsjahrZu } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AssetForm } from "../../../components/AssetForm.tsx";
@@ -14,12 +14,13 @@ export const Route = createFileRoute("/_app/anlagen/neu")({
 });
 
 function NewAssetPage() {
-  const { rechtsform } = Route.useRouteContext();
+  const { rechtsform, wirtschaftsjahrBeginn } = Route.useRouteContext();
   const costCenters = Route.useLoaderData();
   const navigate = useNavigate();
   const create = useServerFn(createAssetFn);
   const { busy, notice, run } = useAction();
-  const year = currentYear();
+  // Vorgabe für den ersten Tag in Haben: der Beginn des laufenden Wirtschaftsjahres (#2880)
+  const jahresbeginn = wirtschaftsjahrZu(germanDay(), { beginnMonat: wirtschaftsjahrBeginn }).von;
 
   return (
     <>
@@ -45,7 +46,7 @@ function NewAssetPage() {
               degressiveRate: null,
               linearFromYear: null,
               memoValue: false,
-              openingDate: `${year}-01-01`,
+              openingDate: jahresbeginn,
               openingBookValue: 0,
               kost1Id: null,
               disposalDate: null,

@@ -1,6 +1,6 @@
-import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
+import { iabAnlagenueberleitung, nutztHandelsplan, wirtschaftsjahrZu, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
 import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
@@ -10,7 +10,9 @@ import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehic
 /** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
 export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
   const assets = await q.select().from(schema.assets);
-  const tax = !nutztHandelsplan((await loadCompany(q)).rechtsform);
+  const company = await loadCompany(q);
+  const tax = !nutztHandelsplan(company.rechtsform);
+  const beginnMonat = company.wirtschaftsjahrBeginn;
   const minderungen = tax
     ? await iabHerabsetzungen(
         assets.map((asset) => asset.id),
@@ -24,7 +26,7 @@ export async function depreciationForEuer(year: number, q: Db | Tx = db): Promis
     restbuchwert: 0,
   };
   for (const asset of assets) {
-    const row = scheduleOf(asset, year, tax, minderungen.get(asset.id)).find((r) => r.year === year);
+    const row = scheduleOf(asset, year, { beginnMonat, tax, herabsetzung: minderungen.get(asset.id) }).find((r) => r.year === year);
     if (!row) continue;
     if (asset.method === "gwg") result.gwg += row.depreciation;
     else if (asset.method === "sammelposten") result.sammelposten += row.depreciation;
@@ -76,12 +78,16 @@ export async function privateUseForMonth(year: number, month: number, q: Db | Tx
   });
 }
 
-/** Jahre mit noch nicht gebuchter AfA, die sich schon buchen lassen (Vorjahr, im Dezember auch das laufende) */
+/**
+ * Jahre mit noch nicht gebuchter AfA, die sich schon buchen lassen (Vorjahr, im letzten Monat auch das laufende);
+ * Jahre sind Wirtschaftsjahre (#2880)
+ */
 export async function pendingDepreciation(today: string): Promise<{ year: number; count: number; vehicles: number }[]> {
-  const current = Number(today.slice(0, 4));
+  const einstellung = wirtschaftsjahrEinstellung(await loadCompany());
+  const current = wirtschaftsjahrZu(today, einstellung).jahr;
   const result: { year: number; count: number; vehicles: number }[] = [];
   for (const year of [current - 1, current]) {
-    if (!canBookYear(year, today)) continue;
+    if (!canBookYear(year, today, einstellung.beginnMonat)) continue;
     const { anlagen, fahrzeuge } = await offeneAfa(year);
     if (anlagen + fahrzeuge > 0) result.push({ year, count: anlagen, vehicles: fahrzeuge });
   }
@@ -96,6 +102,7 @@ export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlage
 /** Betroffene Anlagen mit Handelsplan, Steuerplan und der Abweichung im Wirtschaftsjahr. */
 export async function iabAnlagenUeberleitungen(year: number, q: Db | Tx = db) {
   const assets = await q.select().from(schema.assets);
+  const beginnMonat = (await loadCompany(q)).wirtschaftsjahrBeginn;
   const minderungen = await iabHerabsetzungen(
     assets.map(({ id }) => id),
     q,
@@ -103,8 +110,8 @@ export async function iabAnlagenUeberleitungen(year: number, q: Db | Tx = db) {
   return assets.flatMap((asset) => {
     const minderung = minderungen.get(asset.id) ?? 0;
     if (!minderung && !asset.specialDepreciation.some(({ amount }) => amount > 0)) return [];
-    const handelsplan = scheduleOf(asset, year);
-    const steuerplan = scheduleOf(asset, year, true, minderung);
+    const handelsplan = scheduleOf(asset, year, { beginnMonat });
+    const steuerplan = scheduleOf(asset, year, { beginnMonat, tax: true, herabsetzung: minderung });
     const handel = handelsplan.find((row) => row.year === year);
     const steuer = steuerplan.find((row) => row.year === year);
     if (!handel && !steuer) return [];

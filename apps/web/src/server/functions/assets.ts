@@ -21,6 +21,7 @@ import {
   iabZuordnungZuruecknehmen,
   updateAsset,
 } from "../modules/buchhaltung/index.ts";
+import { loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { detailId, yearSchema } from "./schemas.ts";
@@ -33,7 +34,8 @@ export const getAssets = createServerFn({ method: "GET" })
     const pending = assets.filter((a) => a.pending).length;
     // Gemietete und geleaste Fahrzeuge (#3085), gebucht im selben Lauf
     const pendingVehicles = vehicles.filter((v) => v.pending).length;
-    return { year, assets, pending, vehicles, pendingVehicles, canBook: canBookYear(year, today()) };
+    const { wirtschaftsjahrBeginn } = await loadCompany();
+    return { year, assets, pending, vehicles, pendingVehicles, canBook: canBookYear(year, today(), wirtschaftsjahrBeginn) };
   });
 
 export const getAssetDetail = createServerFn({ method: "GET" })
