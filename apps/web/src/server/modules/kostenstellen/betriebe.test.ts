@@ -69,6 +69,14 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     ]);
   });
 
+  it("ändert nur die Einkunftsart oder nur die Schreibweise des eigenen Namens, ohne den Betrieb für einen anderen gleichen Namens zu halten", async () => {
+    await m.setBetriebe(actor, true);
+    const lehre = await m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" });
+    await m.updateBetrieb(actor, lehre, { name: "Lehre", einkunftsart: "gewerbe" });
+    await m.updateBetrieb(actor, lehre, { name: "LEHRE", einkunftsart: "gewerbe" });
+    expect((await m.listBetriebe()).find((b) => b.id === lehre)).toMatchObject({ name: "LEHRE", einkunftsart: "gewerbe" });
+  });
+
   it("legt Betriebe nur bei eingeschalteten Betrieben an und prüft den Namen", async () => {
     await expect(m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" })).rejects.toThrow(/nicht eingeschaltet/);
     await m.setBetriebe(actor, true);
