@@ -145,7 +145,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run test` | Alle Tests mit Vitest (nicht `bun test`: das wäre der Test-Runner von Bun) |
 | `bun run db:generate` | Migration aus Schemaänderungen erzeugen (drizzle-kit) |
 | `bun run db:migrate` | Ausstehende Migrationen anwenden |
-| `bun run db:check-migrations origin/main` | [Migrationen](#migrationen) mit Neuinstallation und Update prüfen |
+| `bun run db:check-migrations <Zielbranch oder Commit>` | [Migrationen](#migrationen) mit Neuinstallation und Update prüfen |
 | `bun run db:reconcile` | [Eigene Migrationen](#migrationen) mit dem aktuellen `main` abgleichen |
 | `bun run e2e` | Ende-zu-Ende-Tests mit Playwright (braucht `E2E_DATABASE_URL`, siehe [Ende-zu-Ende-Tests mit Playwright](#ende-zu-ende-tests-mit-playwright)) |
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
@@ -382,26 +382,26 @@ MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.
 
 Ändern sich bis zum Merge auf `main` die Migrationen, das Schema oder der Sollbestand, wiederhole den Abgleich. Andere Änderungen auf `main` erfordern keinen erneuten Abgleich. Ein neuer Push auf den PR-Branch erfordert eine neue Freigabe.
 
-Prüfe mit `git remote get-url origin`, dass `origin` auf `Speicherstadt/haben` zeigt. Der Abgleich holt `origin/main`. Zeigt `origin` auf deinen Fork, kann der Befehl einen veralteten Stand für aktuell halten. Verwende dann einen Klon des Hauptrepositories mit dem Fork als zweitem Remote und wechsle dort auf deinen PR-Branch.
-
 Starte im sauberen Arbeitsverzeichnis mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
+
+**Ältere PR-Branches** können noch `origin/main` abrufen und so in einem Fork neue Migrationen übersehen. Verwendet `scripts/migrationen/abgleichen.ts` noch `origin/main` oder fehlt es, bleibe auf dem PR-Branch. Ersetze im folgenden Aufruf `bun run db:reconcile` durch das Skript aus einem aktuellen Checkout von `Speicherstadt/haben` auf `main`, etwa `bun ../haben-main/scripts/migrationen/abgleichen.ts`.
 
 ```sh
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
 ```
 
-Fehlt der Befehl noch auf einem älteren Branch, bleibe dort und rufe das Skript aus einem aktuellen Checkout von `main` auf, etwa mit `bun ../haben-main/scripts/migrationen/abgleichen.ts`. Auch hier muss `TEST_DATABASE_URL` gesetzt sein.
+Der Abgleich holt `main` direkt von `Speicherstadt/haben` und zeigt den Commit an. Das gilt auch, wenn `origin` auf deinen Fork zeigt oder fehlt. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen.
 
-Enthält dein Branch `origin/main` bereits, endet der Abgleich ohne Änderungen. Sonst probiert er den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand.
+Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Schlägt der Abruf fehl oder ändert sich `main` während der Probe, beginnt kein Merge.
 
-- Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode prüfst du die gemeldete Stelle und führst die Änderungen von Hand zusammen. Erzeuge dabei Journal und Snapshots immer mit Drizzle.
-- Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached origin/main`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
+- Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode führst du die Änderungen von Hand zusammen. Das gilt auch für Schema-Migrationen mit ergänztem SQL, etwa bei [versiegelten Tabellen](#versiegelte-tabellen-ändern). Erzeuge Journal und Snapshots immer mit Drizzle.
+- Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached MERGE_HEAD`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
 
 Die **Migrationsprüfung der CI** kannst du lokal auf dem zusammengeführten Stand gegen den aktuellen Zielbranch wiederholen. Verwende wie beim Abgleich nur vertrauten Code und eine separate Testinstanz mit dem Recht `CREATEDB`. Der Befehl liest auch neue Dateien im Arbeitsverzeichnis. Er verändert den Checkout nicht.
 
 ```sh
-git fetch origin main
-TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:check-migrations origin/main
+git fetch --no-tags https://github.com/Speicherstadt/haben.git refs/heads/main &&
+  TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:check-migrations FETCH_HEAD
 ```
 
 Der Check vergleicht Journal, SQL und Snapshots mit dem Zielbranch und lässt Drizzle das Schema gegen den letzten Snapshot prüfen. Anschließend vergleicht er eine Neuinstallation mit dem Update eines Bestands vom Zielbranch in zwei frischen Datenbanken. Auf beiden Wegen müssen alle Tabellen und Spalten des letzten Snapshots vorhanden sein. Prüfe bei Abweichungen die gemeldete Migration, die Siegel, die Audit-Kette und den Sollbestand. Neue Siegelformate müssen dieselben Definitionen wie bei der Neuinstallation protokollieren. Für andere beabsichtigte Ergänzungen der Audit-Kette gehört ein eigener Nachweis in die Migrationsprüfung.
