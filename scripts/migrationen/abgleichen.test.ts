@@ -172,6 +172,19 @@ describe("Arbeitsstand und SQL im Index", () => {
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);
 
+  it("bricht vor dem Merge ab, wenn Git erst beim Auschecken die Zeilenenden des SQL ändert", () => {
+    const { git, sql, lauf } = beispiel();
+    const vorher = readFileSync(sql("0002_trigger"));
+    git("config", "core.autocrlf", "true");
+    expect(git("status", "--porcelain")).toBe("");
+    const ergebnis = lauf();
+    expect(ergebnis.status, ergebnis.stderr).not.toBe(0);
+    expect(ergebnis.stderr).toContain("Git-Filter");
+    expect(readFileSync(sql("0002_trigger"))).toEqual(vorher);
+    expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+
   it("bricht schon bei durch Git normalisierten lokalen Zeilenenden ab", () => {
     const { git, sql, lauf } = beispiel();
     git("config", "core.autocrlf", "input");
