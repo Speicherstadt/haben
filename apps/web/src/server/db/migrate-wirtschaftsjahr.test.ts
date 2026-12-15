@@ -93,7 +93,7 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0490 und 0491: Wirtschaftsjahr (P
     expect(await sql`select table_name, action from audit_log where seq > ${vorher.kette.at(-1)!.seq} order by seq`).toEqual([
       { table_name: "seal_formats", action: "INSERT" },
       { table_name: "seal_formats", action: "INSERT" },
-      // 0493: documents Format 2 mit dem Merker abrechnung (#3080)
+      // 0495: documents Format 2 mit dem Merker abrechnung (#3080)
       { table_name: "seal_formats", action: "INSERT" },
     ]);
     expect(vorher.pruefwert[0]!.entries).toBe(5);

@@ -34,6 +34,7 @@ export * from "./document-split.ts";
 export * from "./steuer-satz.ts";
 export * from "./kontakt-historie.ts";
 export * from "./rechtsform.ts";
+export * from "./sphaeren.ts";
 export * from "./gewinnermittlung.ts";
 export * from "./inhaberkapital.ts";
 export * from "./gbr.ts";

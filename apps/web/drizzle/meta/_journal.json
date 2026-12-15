@@ -3456,8 +3456,22 @@
     {
       "idx": 493,
       "version": "7",
-      "when": 1797349052801,
-      "tag": "0493_abrechnung",
+      "when": 1797349212619,
+      "tag": "0493_sphaeren",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1797349219147,
+      "tag": "0494_sphaeren_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1797369288971,
+      "tag": "0495_abrechnung",
       "breakpoints": true
     }
   ]

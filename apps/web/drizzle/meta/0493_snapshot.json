@@ -1,5 +1,5 @@
 {
-  "id": "e4ec2c14-d78b-4d1b-b1a1-f25a0923b128",
+  "id": "9cfeeb18-9c6a-42e7-9728-3d4627e89a81",
   "prevId": "9116469d-96a1-4d3c-8fc2-02f03bb20d51",
   "version": "7",
   "dialect": "postgresql",
@@ -5074,6 +5074,13 @@
           "notNull": true,
           "default": false
         },
+        "sphaeren": {
+          "name": "sphaeren",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "elster_datenschutz_at": {
           "name": "elster_datenschutz_at",
           "type": "timestamp with time zone",
@@ -5975,6 +5982,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "sphaere": {
+          "name": "sphaere",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -6041,6 +6054,10 @@
         "cost_centers_name": {
           "name": "cost_centers_name",
           "value": "length(btrim(\"cost_centers\".\"name\")) between 1 and 80"
+        },
+        "cost_centers_sphaere": {
+          "name": "cost_centers_sphaere",
+          "value": "\"cost_centers\".\"sphaere\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and\n        \"cost_centers\".\"sphaere\" in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and\n        \"cost_centers\".\"sphaere\" = case\n        when \"cost_centers\".\"code\" = '1' then 'ideell'\n        when \"cost_centers\".\"code\" = '2' then 'vermoegensverwaltung'\n        when \"cost_centers\".\"code\" ~ '^3[1-9]?$' then 'zweckbetrieb'\n        when \"cost_centers\".\"code\" ~ '^4[1-9]?$' then 'wirtschaftlich'\n        when \"cost_centers\".\"code\" = '9' then 'sammelposten'\n        else \"cost_centers\".\"sphaere\" end)"
         }
       },
       "isRLSEnabled": false
@@ -8100,12 +8117,6 @@
         "stated_gross": {
           "name": "stated_gross",
           "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "abrechnung": {
-          "name": "abrechnung",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

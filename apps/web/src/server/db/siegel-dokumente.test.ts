@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     const arten = await sql<{ table_name: string; format: number }[]>`select table_name, max(format) as format from seal_formats group by 1 order by 1`;
     expect(Object.keys(ids).sort()).toEqual(arten.map((a) => a.table_name));
     // Format 1 seit 0480; invoices Format 2 mit den Spalten zur Auftragsbestätigung (0483, #2828);
-    // documents Format 2 mit dem Merker abrechnung (0493, #3080);
+    // documents Format 2 mit dem Merker abrechnung (0495, #3080);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880)
     expect(arten.filter((a) => a.format !== 1)).toEqual([
       { table_name: "asset_depreciations", format: 2 },

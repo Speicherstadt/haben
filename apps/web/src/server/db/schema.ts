@@ -36,6 +36,7 @@ import {
   PAYMENT_METHODS,
   PRICE_MODES,
   RECHTSFORM_KEYS,
+  SPHAEREN_AUSWAHL,
   TAX_TREATMENT_KEYS,
   SELF_ASSESSED_TAX_KEYS,
   EXCHANGE_RATE_SOURCE_KEYS,
@@ -251,6 +252,8 @@ export const company = pgTable(
     mcpEnabled: boolean("mcp_enabled").notNull().default(false),
     /** Das Finanzamt hat den Tageskurs statt der monatlichen USt-Umrechnungskurse gestattet (§ 16 Abs. 6 Satz 3 UStG) */
     tageskurs: boolean("tageskurs").notNull().default(false),
+    /** GmbH und UG: Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen und auswerten (#497); wirkt nur bei Kapitalgesellschaften (sphaerenAktiv) */
+    sphaeren: boolean("sphaeren").notNull().default(false),
     /** Datenschutzhinweise der Finanzverwaltung vor der ersten Nutzung von ERiC bestätigt (ERiC-Lizenz § 5) */
     elsterDatenschutzAt: timestamp("elster_datenschutz_at", { withTimezone: true }),
     /** Nur bewusstes Speichern der Firmendaten; Verwaltungsupdates bestätigen keinen Steuerstatus. */
@@ -1444,6 +1447,8 @@ export const costCenters = pgTable(
     dimension: text("dimension", { enum: ["kost1", "kost2"] }).notNull(),
     code: text("code").notNull(),
     name: text("name").notNull(),
+    /** Sphäre einer steuerbegünstigten Körperschaft (#497), nur an KOST1 und fest ab dem Anlegen; null = keine Zuordnung */
+    sphaere: text("sphaere", { enum: SPHAEREN_AUSWAHL }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1453,6 +1458,19 @@ export const costCenters = pgTable(
     check("cost_centers_dimension", sql`${t.dimension} in ('kost1', 'kost2')`),
     check("cost_centers_code", sql`${t.code} ~ '^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$' and ${t.code} = btrim(${t.code})`),
     check("cost_centers_name", sql`length(btrim(${t.name})) between 1 and 80`),
+    // Nur Standardkennungen sind reserviert (sphaerenKennungProblem in @haben/core).
+    check(
+      "cost_centers_sphaere",
+      sql`${t.sphaere} is null or (${t.dimension} = 'kost1' and
+        ${t.sphaere} in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and
+        ${t.sphaere} = case
+        when ${t.code} = '1' then 'ideell'
+        when ${t.code} = '2' then 'vermoegensverwaltung'
+        when ${t.code} ~ '^3[1-9]?$' then 'zweckbetrieb'
+        when ${t.code} ~ '^4[1-9]?$' then 'wirtschaftlich'
+        when ${t.code} = '9' then 'sammelposten'
+        else ${t.sphaere} end)`,
+    ),
     uniqueIndex("cost_centers_dimension_code_key").on(t.dimension, t.code),
   ],
 );
