@@ -13,6 +13,7 @@ import {
   type ScheduleYear,
   iabAbgangZuFrueh,
   nutztHandelsplan,
+  leistungsdatum,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
@@ -23,7 +24,7 @@ import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
-import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
+import { elektroIssues, methodValues, privateUseRateIssues, switchToLinearProblem } from "./asset-methoden.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, sameWithdrawal, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
@@ -201,7 +202,8 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   if (withdrawal) throw new AssetUserError(withdrawal);
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
-  const issues = [...assetIssues(scheduleInput({ ...values, openingEntryId: null } as Asset)), ...elektroIssues(values, company.rechtsform)];
+  const plan = scheduleInput({ ...values, openingEntryId: null } as Asset);
+  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseRateIssues(values)];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;
@@ -216,9 +218,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     const [asset] = await tx.select().from(schema.assets).where(eq(schema.assets.id, id)).for("update");
     if (!asset) throw new AssetUserError("Anlage nicht gefunden.");
     const company = await loadCompany(tx);
-    const years = (
-      await tx.select({ year: schema.assetDepreciations.year }).from(schema.assetDepreciations).where(eq(schema.assetDepreciations.assetId, id))
-    ).map((r) => r.year);
+    const years = (await bookedYears([id], tx)).get(id) ?? [];
     const booked = years.length > 0 || asset.openingEntryId !== null;
     const lastBooked = years.length ? Math.max(...years) : null;
 
@@ -250,7 +250,10 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
         if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];
       }
       Object.assign(next, methodValues(next.method, next));
-      if (input.privateUse !== undefined) next.privateUse = privateUseValue(next.kind, input.privateUse, company);
+      if (input.privateUse !== undefined || next.kind !== asset.kind) {
+        const value = input.privateUse === undefined ? asset.privateUse : input.privateUse;
+        next.privateUse = privateUseValue(next.kind, value, company);
+      }
     } else {
       if (input.privateUse !== undefined && !samePrivateUse(input.privateUse, asset.privateUse)) {
         throw new AssetUserError("Für die Anlage ist schon gebucht; die Privatnutzung lässt sich nicht mehr ändern.");
@@ -277,28 +280,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
-    if (next.specialDepreciation.length > 0) {
-      try {
-        const taxSchedule = depreciationSchedule({
-          ...scheduleInput(next, iab),
-          specialDepreciation: next.specialDepreciation,
-        });
-        if (next.openingDate && !nutztHandelsplan(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
-          throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
-        }
-      } catch (error) {
-        if (error instanceof AssetError) throw new AssetUserError(error.message);
-        throw error;
-      }
-    }
-
-    const bookInput = {
-      ...scheduleInput(next, nutztHandelsplan(company.rechtsform) ? 0 : iab),
-      specialDepreciation: nutztHandelsplan(company.rechtsform) ? undefined : next.specialDepreciation,
-    };
-    const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
-    if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
+    await validateUpdatedAsset(tx, next, company.rechtsform, booked, iab);
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
       .update(schema.assets)
@@ -307,6 +289,39 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       .returning();
     return updated!;
   });
+}
+
+/** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
+async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
+  if (!asset.documentId || !asset.privateUse || asset.privateUse.vehicle === "fahrrad" || asset.privateUse.drive !== "elektro") {
+    return asset.acquisitionDate;
+  }
+  const [doc] = await tx
+    .select({ leistungVon: schema.documents.serviceFrom, leistungBis: schema.documents.serviceTo })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, asset.documentId));
+  return leistungsdatum({ belegdatum: asset.acquisitionDate, ...doc });
+}
+
+async function validateUpdatedAsset(tx: Tx, next: Asset, rechtsform: Company["rechtsform"], booked: boolean, iab: number | undefined) {
+  const handelsplan = nutztHandelsplan(rechtsform);
+  if (next.specialDepreciation.length > 0) {
+    try {
+      const taxSchedule = depreciationSchedule({ ...scheduleInput(next, iab), specialDepreciation: next.specialDepreciation });
+      if (next.openingDate && !handelsplan && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
+        throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
+      }
+    } catch (error) {
+      if (error instanceof AssetError) throw new AssetUserError(error.message);
+      throw error;
+    }
+  }
+  const bookInput = { ...scheduleInput(next, handelsplan ? 0 : iab), specialDepreciation: handelsplan ? undefined : next.specialDepreciation };
+  // Gesperrte Altdaten dürfen eine Änderung der Bezeichnung oder des Abgangs nicht verhindern.
+  const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
+  const rateIssues = booked ? [] : privateUseRateIssues(next, await privateUseAcquisitionDate(tx, next));
+  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...rateIssues];
+  if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
 }
 
 async function updatedCostCenters(tx: Tx, asset: Asset, input: CostCenterAssignment, booked: boolean): Promise<CostCenterAssignment> {

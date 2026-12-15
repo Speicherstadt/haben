@@ -108,7 +108,9 @@ Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme d
 
 ## Sonder-AfA nach § 7g EStG
 
-Trage die Beträge je Wirtschaftsjahr in den Anlagendetails einer begünstigten Anlage mit linearer oder degressiver AfA ein. Das Anschaffungsjahr und die vier Folgejahre stehen zur Auswahl. Die Voraussetzungen nach [§ 7g EStG](https://www.gesetze-im-internet.de/estg/__7g.html) bestätigst du beim Speichern eines positiven Betrags.
+Auf der Seite einer begünstigten Anlage mit linearer oder degressiver AfA trägst du die Beträge für das Anschaffungsjahr und die vier Folgejahre ein. Bei einem positiven Betrag bestätigst du die Voraussetzungen nach [§ 7g EStG](https://www.gesetze-im-internet.de/estg/__7g.html).
+
+Speichere die eingetragenen Jahresbeträge mit **Sonder-AfA speichern** und die übrigen Angaben mit **Speichern** am Ende der Karte. Änderst du das Anschaffungsjahr, speichere es zuerst. Haben zeigt dann die neuen Jahresfelder an.
 
 - **Höchstbetrag:** Insgesamt sind höchstens 40 % der steuerlichen Anschaffungs- oder Herstellungskosten möglich. Eine Herabsetzung durch einen IAB mindert diese Bemessungsgrundlage. Für Anschaffungen vor 2024 gelten höchstens 20 % ([§ 52 Abs. 16 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html), [BMF zum Wachstumschancengesetz](https://www.bundesfinanzministerium.de/Monatsberichte/Ausgabe/2024/04/Inhalte/Kapitel-3-Analysen/3-4-wachstumschancengesetz.html)).
 - **Einzelunternehmen und GbR:** Haben bucht die Sonder-AfA separat und weist sie in EÜR, AVEÜR und im CSV-Anlagenverzeichnis aus.
@@ -259,23 +261,29 @@ In der **EÜR** steht der Entnahmewert als „Veräußerung oder Entnahme von An
 
 Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; in GmbH und UG fehlt das Feld deshalb.
 
-Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 EStG). Auf der Seite der Anlage hakst du **Auch privat genutzt** an und trägst ein:
+Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Hake auf der Seite der Anlage **Auch privat genutzt** an. Sobald du den Bruttolistenpreis einträgst, siehst du die monatliche Entnahme und gegebenenfalls die Umsatzsteuer.
 
 | Feld | Bedeutung |
 |---|---|
 | Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, für die Entnahme bei 0,5 % und 0,25 % erst nach dem Halbieren bzw. Vierteln. |
 | Antrieb | Verbrenner, Plug-in-Hybrid (begünstigt) oder Elektro |
-| Satz je Monat | Vorschlag aus Antrieb, Listenpreis und Anschaffungsdatum, änderbar |
+| Satz je Monat | Haben schlägt den Satz nach Antrieb, Bruttolistenpreis und Anschaffungsdatum vor. |
 | Umsatzsteuer auf die Privatnutzung | Aus, wenn du beim Kauf keine Vorsteuer gezogen hast. Als Kleinunternehmer immer aus. |
 
 | Antrieb | Satz |
 |---|---|
 | Verbrenner | 1 % |
 | Plug-in-Hybrid, begünstigt | 0,5 % |
-| Elektro bis zur Preisgrenze | 0,25 % |
-| Elektro über der Preisgrenze | 0,5 % |
+| Elektro, vor 2019 angeschafft | 1 % |
+| Elektro, 2019 bis 2030 angeschafft, bis zur Preisgrenze | 0,25 % |
+| Elektro, 2019 bis 2030 angeschafft, über der Preisgrenze | 0,5 % |
 
-Die Preisgrenze für 0,25 % liegt bei 60.000 € für Anschaffungen bis 2023, 70.000 € bis Juni 2025 und 100.000 € danach. Vor 2019 angeschaffte Elektro- und Hybridautos schlägt Haben mit 1 % vor.
+Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.000 € für Anschaffungen bis Ende 2023, 70.000 € von Januar 2024 bis Juni 2025 und 100.000 € ab Juli 2025 ([§ 52 Abs. 12 Satz 4 bis 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html)).
+
+- **Reine Elektroautos** prüft Haben bei Anschaffung bis Ende 2030. Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei bestehenden Anlagen geschieht das erst beim nächsten Speichern und nur, solange die Privatnutzung änderbar ist. Gebuchte Jahre bleiben unverändert.
+- **Bei einer Anlage aus einem Beleg** zählt für die Prüfung das Lieferdatum ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)). Hast du im Beleg kein Leistungsdatum erfasst, verwendet Haben den Buchungstag der Anlage.
+- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Für 2019 galt 0,5 %, ab 2020 gilt 0,25 %. Erfasst du beide Zeiträume in Haben, lehnt es nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
+- **Bei Plug-in-Hybriden** prüfst du selbst, ob CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 
@@ -296,7 +304,7 @@ Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Ha
 
 Bei Verbrennern geht die Entnahme bis zur Höhe der Bemessung auf 8921 (SKR04 4645), der Rest ohne Umsatzsteuer auf 8924 (SKR04 4639). Die Kennzahl 81 rechnet Haben aus der Bemessung, nicht aus dem Erlöskonto.
 
-Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Die Seite der Anlage nennt dann die eingetragenen Werte und was Haben daraus je Monat bucht. Anlagenverzeichnis, EÜR und Abgleich zeigen für gebuchte Jahre die gebuchten Beträge, auch wenn Haben heute anders rechnet.
+Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern. Die Seite der Anlage nennt dann die eingetragenen Werte und was sich daraus nach heutiger Rechnung je Monat ergibt. Anlagenverzeichnis, EÜR und Abgleich zeigen für gebuchte Jahre die gebuchten Beträge, auch wenn Haben heute anders rechnet.
 
 ## Gemietete und geleaste Fahrzeuge
 
