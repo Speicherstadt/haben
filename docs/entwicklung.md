@@ -154,7 +154,8 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run docs:screenshots` | Nimmt die Bilder in README und Doku neu auf (`docs/screenshot-*.png`, hell und dunkel, siehe [Bilder für README und Doku](#bilder-für-readme-und-doku)), danach Vorschaubild und Hero |
 | `bun run --cwd apps/firmenportal start` | Startet das Firmenportal (#504); die Variablen wie in `deploy/firmenportal/firmenportal.env.example`, etwa in `apps/firmenportal/.env` (Bun liest sie selbst). Mit `PORTAL_URL=http://localhost:…` geht die Anmeldung nur in Chromium: Safari und WebKit speichern die `Secure`-Cookies dort nicht, für sie gehört TLS davor; Tests laufen mit `bun run test` (`apps/firmenportal/src/*.test.ts`, gegen einen OIDC-Testanbieter auf Loopback) |
 | `bun run --cwd apps/elster-helfer build` | Baut die Erweiterung „Haben für Mein ELSTER“ nach `apps/elster-helfer/dist`; diesen Ordner lädt Chrome als entpackte Erweiterung |
-| `bun scripts/prs/rangliste.ts` | Vorschlag für die Rangliste der offenen Pull Requests (Skill `prs-abarbeiten`), mit `gh` |
+| `bun scripts/prs/rangliste.ts` | Rangliste der offenen Pull Requests vorschlagen (Skill `prs-abarbeiten`), mit `gh` |
+| `bun scripts/prs/migrationen.ts` | [Migrationswarteschlange](#migrationen) mit angemeldetem `gh` anzeigen |
 | `bun scripts/release/vorschau.ts` | Vorschau auf das nächste Release: Art, Commits, Issues, die es schließt, und Hinweise (Skill `release`), nur mit git |
 | `bun run docs:social-preview` | Rendert `scripts/social-preview/social-preview.html` nach `docs/social-preview.png` (1280 × 640, Bild für Settings › Social preview) |
 | `bun run docs:hero` | Rendert `scripts/hero/hero.html` nach `docs/hero-hell.png` und `docs/hero-dunkel.png` (1280 × 360 bei doppelter Auflösung, Bild oben in der README; Slogan in IBM Plex Serif aus `packages/dokumente/fonts`) |
@@ -366,7 +367,17 @@ Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie i
 - Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie.
 - Beim Wechsel der PostgreSQL-Hauptversion den Sollbestand neu erzeugen: Die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung kann sich ändern, und der Sollbestand enthält die eingebauten Funktionen dieser Version, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
 
-**Vor dem Merge** kommen Pull Requests mit Migration einzeln dran. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind. Wenn der Maintainer dir Bescheid gibt, gleiche deinen PR-Branch mit `main` ab. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis.
+**Migrationswarteschlange.** Unter GitHub Actions → Migrationswarteschlange siehst du in der Zusammenfassung des täglichen Laufs, welche offenen PRs dieselbe Nummer beanspruchen oder auf einen anderen PR warten. Du kannst den Workflow auf `main` auch von Hand starten. Er liest nur den aktuellen Stand. Die Reihenfolge ist ein Vorschlag. Der Maintainer gibt weiterhin Bescheid, wann du dran bist.
+
+Ohne Vorgabe sortiert die Vorschau nach PR-Nummer. Nur PRs mit neuen SQL-Migrationen für `main` erhalten einen Platz. Entwürfe und pausierte PRs bleiben ohne Platz sichtbar. Ein Mergekonflikt ändert die Reihenfolge nicht. Bei einem Abbruch starte den Lauf erneut.
+
+Mit `folge` legst du fest, welche PRs einen Platz bekommen und in welcher Reihenfolge. Mit `pause` setzt du einzelne aus. Trenne die Nummern durch Kommas. Lässt du ein Feld leer, gilt die jeweilige Repository-Variable `MIGRATIONSFOLGE` oder `MIGRATIONSPAUSE`, sofern gesetzt. Im folgenden lokalen Beispiel pausiert PR 3210.
+
+```sh
+MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.ts
+```
+
+**Vor dem Merge** kommen Pull Requests mit Migration einzeln dran. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind. Gleiche deinen PR-Branch erst dann mit `main` ab, wenn du dran bist. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis.
 
 Starte im sauberen Arbeitsverzeichnis vor einem Merge, mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
 
