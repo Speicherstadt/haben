@@ -16,7 +16,7 @@ export interface AfaBuchenStand {
   summe: number;
   /** Gemietete oder geleaste Fahrzeuge, deren Privatnutzung noch nicht gebucht ist (#3085) */
   fahrzeuge: string[];
-  /** Ab dem 1. Dezember des Jahres und nur, wenn im Vorjahr nichts mehr offen ist */
+  /** Etwas ist offen, ab dem 1. Dezember des Jahres, und kein früheres Jahr ist offen */
   buchbar: boolean;
 }
 

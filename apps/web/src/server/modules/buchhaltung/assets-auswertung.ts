@@ -98,8 +98,9 @@ type Anlagen = Awaited<ReturnType<typeof listAssets>>;
 type Fahrzeuge = Awaited<ReturnType<typeof listLeasedVehicles>>;
 
 /**
- * Was „AfA … buchen“ im Jahr bucht, für die Rückfrage auf Anlagen und Jahreserklärung (#2884). Buchbar ab dem 1. Dezember
- * und nur, wenn kein früheres Jahr offen ist; sonst lehnte bookDepreciation mit „Zuerst … früherer Jahre buchen“ ab.
+ * Was „AfA … buchen“ im Jahr bucht, für die Rückfrage auf Anlagen und Jahreserklärung (#2884). Buchbar, wenn etwas offen
+ * ist, ab dem 1. Dezember des Jahres und nur, wenn kein früheres Jahr offen ist; sonst lehnte bookDepreciation mit
+ * „Zuerst … früherer Jahre buchen“ ab.
  * `listen`: die Anlagen und Fahrzeuge des Jahres, wenn der Aufrufer sie schon geladen hat (getAssets).
  */
 export async function afaBuchenStand(
