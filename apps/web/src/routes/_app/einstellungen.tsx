@@ -1,4 +1,4 @@
-import { betriebeAktiv, isEinzelunternehmen, isKapitalgesellschaft } from "@haben/core";
+import { isEinzelunternehmen } from "@haben/core";
 import { currentFilingPeriod } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -33,9 +33,7 @@ import { getQuoteDefaultAttachments } from "../../server/functions/invoice-attac
 import { MailCard } from "../../components/MailCard.tsx";
 import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
-import { OwnAccountsCard } from "../../components/OwnAccountsCard.tsx";
-import { BetriebeKarte } from "../../components/BetriebeKarte.tsx";
-import { CostCentersCard } from "../../components/CostCentersCard.tsx";
+import { KontenBereich } from "../../components/KontenBereich.tsx";
 import { McpCard } from "../../components/McpCard.tsx";
 import { ExtractionCard } from "../../components/ExtractionCard.tsx";
 import { ExtractionKeyForm } from "../../components/ExtractionKeyForm.tsx";
@@ -342,19 +340,7 @@ function SettingsPage() {
               {extraction.provider !== null && <ExtractionLimitsCard limits={extraction.limits} />}
             </>
           )}
-          {bereich === "konten" && (
-            <>
-              <OwnAccountsCard overview={ownAccounts} />
-              {isEinzelunternehmen(company.rechtsform) && <BetriebeKarte betriebe={betriebe} aktiv={company.betriebe} />}
-              <CostCentersCard
-                costCenters={costCenters}
-                gesellschaft={isKapitalgesellschaft(company.rechtsform)}
-                sphaeren={company.sphaeren}
-                betriebe={betriebe}
-                betriebeAktiv={betriebeAktiv(company)}
-              />
-            </>
-          )}
+          {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
           {bereich === "seiten" && <EigeneSeitenCard pages={customPages} />}
           {bereich === "waehrung" && (
             <>
