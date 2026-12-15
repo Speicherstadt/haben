@@ -444,7 +444,7 @@ describe.skipIf(!testDatabaseUrl)("Eröffnung aus dem DATEV-Stapel (Postgres)", 
       },
       today,
     );
-    expect((await modul.datevEroeffnung(today))!.issues.join(" ")).toMatch(/Vor dem 1\.1\.\d{4} gibt es schon Buchungen/);
+    expect((await modul.datevEroeffnung(today))!.issues.join(" ")).toMatch(/Vor dem 01\.01\.\d{4} gibt es schon Buchungen/);
 
     // Stapel in einem anderen Kontenrahmen
     await setup("SKR04");

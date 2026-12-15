@@ -162,6 +162,41 @@ describe("takeoverCutoffIssue", () => {
   });
 });
 
+describe("GmbH mit Wirtschaftsjahr ab Oktober (#2880)", () => {
+  const einstellung = { beginnMonat: 10 };
+  const gmbh = {
+    rechtsform: "gmbh" as const,
+    openingDate: null,
+    stapelYear: null,
+    lastVoucherDate: null,
+    firstTakeoverDate: null,
+    today: "2026-11-02",
+    einstellung,
+  };
+
+  it("Stichtag am Ende des Wirtschaftsjahres, Eröffnung am 1. Oktober", () => {
+    expect(takeoverCutoff({ ...gmbh, stapelYear: 2026 })).toEqual({
+      date: "2026-09-30",
+      bookingDate: "2026-10-01",
+      fixed: "Die Eröffnung aus dem DATEV-Stapel 2026 steht am 01.10.2026.",
+    });
+    // Ohne Stapel: Ende des Vorjahres; am 02.11.2026 läuft das Jahr 2027, das Vorjahr endete am 30.09.2026
+    expect(takeoverCutoff({ ...gmbh, lastVoucherDate: "2026-10-20" }).date).toBe("2026-09-30");
+    expect(takeoverCutoff({ ...gmbh, lastVoucherDate: "2025-08-31" }).date).toBe("2025-09-30");
+  });
+
+  it("ein gewählter Stichtag ist ein 30. September", () => {
+    expect(takeoverCutoffIssue("2025-12-31", "gmbh", "2026-11-02", { rechtsform: "gmbh" }, einstellung)).toBe(
+      "Bei Bilanzierung ist der Stichtag ein 30. September: Die Eröffnung in Haben steht immer am 1. Oktober.",
+    );
+    expect(takeoverCutoffIssue("2026-09-30", "gmbh", "2026-11-02", { rechtsform: "gmbh" }, einstellung)).toBeNull();
+    // Kalenderjahr: dieselbe Meldung wie bisher
+    expect(takeoverCutoffIssue("2025-11-30", "gmbh", "2026-02-10")).toBe(
+      "Bei Bilanzierung ist der Stichtag ein 31. Dezember: Die Eröffnung in Haben steht immer am 1. Januar.",
+    );
+  });
+});
+
 describe("Bilanzierendes Einzelunternehmen bei der Übernahme (#418)", () => {
   const firma = { rechtsform: "einzelunternehmen" as const, bilanzAbJahr: 2027, bilanzEinstieg: "wechsel" as const };
   const basis = { ...firma, openingDate: null, stapelYear: 2027, lastVoucherDate: null, firstTakeoverDate: null, today: "2028-04-10" };
