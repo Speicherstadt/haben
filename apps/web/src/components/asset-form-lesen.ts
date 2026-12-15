@@ -180,7 +180,7 @@ const HYBRID_CONDITION = "0,5 % nur bei höchstens 50\u00a0g CO₂/km oder genug
  * (`suggestedPrivateUseRate`), nennt er Vorschlag und Grund; gäbe es mit 1 % den Batterieabschlag oder schließt das
  * Anschaffungsdatum ihn bei 1 % aus (`batteryOffered`), sagt er auch das. Beim Plug-in-Hybrid ab 2019 steht die
  * Bedingung für 0,5 %, denn mit 1 % weicht er dort gewollt ab. Ohne Anschaffungsdatum gibt es keinen Vorschlag, beim
- * Elektroauto ab 2019 auch ohne Listenpreis nicht. Einen Satz, den das Gesetz nicht zulässt, lehnt Haben nicht ab.
+ * Elektroauto ab 2019 auch ohne Listenpreis nicht. Den Satz für Elektroautos prüft beim Speichern privateUseRateIssues.
  */
 export function rateHint(drive: CarDrive, listPrice: Cents | null, acquisitionDate: string, rate: PrivateUseRate): string | undefined {
   // Geschütztes Leerzeichen: Zahl und Prozentzeichen bleiben in einer Zeile
