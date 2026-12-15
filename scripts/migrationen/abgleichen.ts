@@ -165,23 +165,31 @@ function uebernehmen(main: string, baum: string) {
   konfliktPruefen(git("diff", "--name-only", "--diff-filter=U", "-z").split("\0"));
   git("restore", "--source", baum, "--staged", "--worktree", "--", ...ERZEUGTE_PFADE);
   if (git("write-tree") !== baum) throw new Error("Merge weicht von der Probe ab. Bitte prüfen oder mit git merge --abort zurücknehmen.");
-  console.log("Merge vorbereitet. Eigene Änderungen mit git diff --cached origin/main prüfen und testen. Zurück mit git merge --abort.");
+  console.log("Merge vorbereitet. Eigene Änderungen mit git diff --cached MERGE_HEAD prüfen und testen. Zurück mit git merge --abort.");
+}
+
+function holeMain() {
+  // origin kann ein Fork sein. Ein eigener Verweis lässt dessen main und FETCH_HEAD unangetastet.
+  const ziel = "refs/haben/main";
+  git("fetch", "--no-tags", "--no-write-fetch-head", "https://github.com/Speicherstadt/haben.git", `refs/heads/main:${ziel}`);
+  return git("rev-parse", "--verify", `${ziel}^{commit}`);
 }
 
 function abgleichen() {
   const { branch, kopf } = arbeitsstand();
-  git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main");
-  const main = git("rev-parse", "refs/remotes/origin/main");
+  const main = holeMain();
+  console.log(`Abgleich mit Speicherstadt/haben (main): ${main}`);
   const basis = git("merge-base", "--all", main, kopf);
   if (basis.includes("\n")) throw new Error("Mehrere gemeinsame Vorfahren. Bitte manuell prüfen.");
-  if (basis === main) return console.log("Der Branch enthält origin/main bereits.");
+  if (basis === main) return console.log("Der Branch enthält diesen Stand bereits.");
   if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL für die frische Testdatenbank fehlt");
   const ordner = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
   try {
     const baum = vorbereiten(ordner, basis, main, kopf);
+    const ziel = holeMain();
     const jetzt = arbeitsstand();
-    if (jetzt.kopf !== kopf || jetzt.branch !== branch || git("rev-parse", "refs/remotes/origin/main") !== main)
-      throw new Error("Branch oder origin/main hat sich während der Prüfung geändert. Bitte nochmals starten.");
+    if (jetzt.kopf !== kopf || jetzt.branch !== branch || ziel !== main)
+      throw new Error("PR-Branch oder main von Speicherstadt/haben hat sich während der Prüfung geändert. Bitte nochmals starten.");
     uebernehmen(main, baum);
   } finally {
     rmSync(ordner, { recursive: true, force: true });
