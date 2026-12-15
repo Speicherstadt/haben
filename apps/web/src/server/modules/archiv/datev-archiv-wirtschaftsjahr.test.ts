@@ -76,6 +76,8 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Archiv im Wirtschaftsjahr (Postgres)", 
       ]),
     );
     await upload(2026, stack(2026, kontenrahmen, [[30_000, "S", k.bank, k.erloes, "1510"]]));
+    // Die Stapel stehen im Archiv unter dem Jahr, in dem ihr Wirtschaftsjahr endet
+    expect((await sql`select year from archive_files where kind = 'datev' order by year`).map((r) => r.year)).toEqual([2025, 2026]);
 
     const liste = await archive.datevBookingsForPeriod({ year: 2025, account: "", unmatched: false, limit: 50 });
     expect(liste.rows.map((r) => r.date).sort()).toEqual(["2024-10-01", "2024-12-15", "2025-09-30"]);

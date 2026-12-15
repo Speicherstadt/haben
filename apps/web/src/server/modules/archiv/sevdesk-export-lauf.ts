@@ -1,4 +1,5 @@
 import { archiveVoucherOf, type SevExportStack, type SevExportVoucher } from "@haben/import";
+import { kalenderjahr } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { progressSaver } from "./umzug-lauf.ts";
@@ -12,6 +13,7 @@ import { recordFileState } from "./dateistand.ts";
 import { sevdeskApiYears, sevdeskExportErgaenzung, sevdeskExportHinweise } from "./sevdesk-export-ergaenzung.ts";
 import { sevdeskExportNeedsFile } from "./sevdesk-export-abgleich.ts";
 import type { StagedSevdeskExport } from "./sevdesk-export.ts";
+import { stapelJahr } from "./jahr.ts";
 
 /*
  * Der Lauf mit der Export-ZIP von sevDesk, in einer Transaktion. Alles nur anhängend:
@@ -194,8 +196,7 @@ async function storeStack(
     .insert(schema.archiveFiles)
     .values({
       kind: "datev",
-      // Kein Buchungsjahr: Jahr aus dem Kopf der sevdesk-Exportdatei
-      year: Number((stack.header.fiscalYearStart || from).slice(0, 4)),
+      year: stack.header.fiscalYearStart ? stapelJahr(stack.header.fiscalYearStart) : kalenderjahr(from),
       filename: (name.split("/").pop() ?? name).slice(0, 200),
       sha256,
       mimeType: "text/csv",

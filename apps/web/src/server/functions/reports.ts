@@ -51,8 +51,9 @@ export const getKostenstellenBericht = createServerFn({ method: "GET" })
       seite: z.number().int().min(1).max(100_000).default(1),
     }),
   )
-  .handler(({ data }) => {
-    const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat) : bwaZeitraum("jahr", data.year);
+  .handler(async ({ data }) => {
+    const einstellung = wirtschaftsjahrEinstellung(await loadCompany());
+    const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat, einstellung) : bwaZeitraum("jahr", data.year, undefined, einstellung);
     return kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite });
   });
 

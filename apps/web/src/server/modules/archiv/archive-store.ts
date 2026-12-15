@@ -7,6 +7,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { datevStackOverlap } from "./datev-abgleich.ts";
+import { stapelJahr } from "./jahr.ts";
 
 /*
  * Ablegen im Archiv: Eine Datei wird erst gelesen (prepareArchiveFile), dann gegen Archiv und Upload geprüft
@@ -105,8 +106,7 @@ export function prepareArchiveFile(
     warnings = stack.warnings;
     if (bookings.length === 0) throw new ArchiveError(`${file.filename}: Der Buchungsstapel enthält keine Buchungen.`);
     const dates = bookings.map((b) => b.date).sort();
-    // Kein Buchungsjahr: Jahr aus dem Kopf der importierten Datei
-    year ??= Number(stack.header.fiscalYearStart.slice(0, 4));
+    year ??= stapelJahr(stack.header.fiscalYearStart);
     meta = { header: stack.header, dateFrom: dates[0]!, dateTo: dates[dates.length - 1]!, bookings: bookings.length, warnings };
   }
 

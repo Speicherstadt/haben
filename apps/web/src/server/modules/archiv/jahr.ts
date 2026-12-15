@@ -1,10 +1,14 @@
-import { kalenderjahrZeitraum } from "@haben/core";
+import { kalenderjahrZeitraum, wirtschaftsjahrZu } from "@haben/core";
 import { sql } from "drizzle-orm";
 
 /*
  * Das Archiv ist nach Kalenderjahren geordnet (#2880): Nummernkreise, Voranmeldungen und Kontoauszüge laufen im
- * Kalenderjahr, und die Aufbewahrungsfrist beginnt mit dem Schluss des Kalenderjahres (§ 147 Abs. 4 AO).
+ * Kalenderjahr, und die Aufbewahrungsfrist beginnt mit dem Schluss des Kalenderjahres (§ 147 Abs. 4 AO). Ein
+ * DATEV-Stapel gehört zu dem Wirtschaftsjahr, für das er erstellt ist (stapelJahr).
  */
+
+/** Jahr eines DATEV-Stapels aus dem Beginn seines Wirtschaftsjahres (Kopf, Feld 13), benannt nach dem Kalenderjahr seines Endes */
+export const stapelJahr = (wjBeginn: string) => wirtschaftsjahrZu(wjBeginn, { beginnMonat: Number(wjBeginn.slice(5, 7)) }).jahr;
 
 /** Grenzen eines Archivjahrs: erster und letzter Tag für Datumsspalten */
 export const yearStart = (year: number) => kalenderjahrZeitraum(year).von;

@@ -8,6 +8,7 @@ import { assertNoDatevOverlap } from "./archive.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 import { categoryRow, documentBlocker, externalId, mimeTypeOf, paymentOf, receiptFilename } from "./accountable-mapping.ts";
 import { type AccountableAnalysis, AccountableError, cancelled, OPEN_ITEM_LIMIT, type AccountableUpload } from "./accountable-state.ts";
+import { stapelJahr } from "./jahr.ts";
 
 /*
  * Der Lauf selbst: Export ins Archiv, Buchungen als Archivbelege mit ihrer Datei.
@@ -180,8 +181,7 @@ async function storeExportArchive(tx: Tx, importId: string, upload: AccountableU
     .insert(schema.archiveFiles)
     .values({
       kind: "datev",
-      // Kein Buchungsjahr: Jahr aus dem Kopf der importierten Datei
-      year: header.fiscalYearStart ? Number(header.fiscalYearStart.slice(0, 4)) : null,
+      year: header.fiscalYearStart ? stapelJahr(header.fiscalYearStart) : null,
       filename: upload.filename.slice(0, 200),
       sha256,
       mimeType: "application/zip",
