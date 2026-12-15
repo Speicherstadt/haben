@@ -377,9 +377,11 @@ Mit `folge` legst du fest, welche PRs einen Platz bekommen und in welcher Reihen
 MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.ts
 ```
 
-**Vor dem Merge** kommen Pull Requests mit Migration einzeln dran. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind. Gleiche deinen PR-Branch erst dann mit `main` ab, wenn du dran bist. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis.
+**Vor der Freigabe** kommen Pull Requests mit Migration einzeln dran. Gleiche deinen PR-Branch mit `main` ab, sobald du dran bist. Bei aufeinander aufbauenden PRs warte zuerst den Merge des Vorgängers ab und prüfe die Basis. Alle Migrationen seit dem gemeinsamen Vorfahren müssen deine eigenen sein. Bestehende Migrationen bleiben unverändert, weil sie auf laufenden Installationen schon angewendet sind.
 
-Starte im sauberen Arbeitsverzeichnis vor einem Merge, mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
+Ändern sich bis zum Merge auf `main` die Migrationen, das Schema oder der Sollbestand, wiederhole den Abgleich. Andere Änderungen auf `main` erfordern keinen erneuten Abgleich. Ein neuer Push auf den PR-Branch erfordert eine neue Freigabe.
+
+Starte im sauberen Arbeitsverzeichnis mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
 
 ```sh
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
