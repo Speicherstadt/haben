@@ -1,4 +1,4 @@
-import { formatQuantity, LINE_DETAIL_MAX, overDeliveries } from "@haben/core";
+import { formatQuantityWithUnit, LINE_DETAIL_MAX, overDeliveries } from "@haben/core";
 import { Fragment, useState } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { FormattedTextarea } from "../../../components/FormattedTextarea.tsx";
@@ -56,10 +56,10 @@ export function MengenTabelle({
                   {line.position}. {line.description}
                 </th>
                 <td className="num" data-label="Bestellt">
-                  {mengeMitEinheit(line.ordered!, line.unit)}
+                  {formatQuantityWithUnit(line.ordered!, line.unit)}
                 </td>
                 <td className="num" data-label="Geliefert">
-                  {mengeMitEinheit(line.delivered!, line.unit)}
+                  {formatQuantityWithUnit(line.delivered!, line.unit)}
                 </td>
                 <td className="num" data-label="Diese Lieferung">
                   <input
@@ -134,9 +134,6 @@ function Zusatztext({ line, value, onChange, error }: { line: Line; value: strin
   );
 }
 
-/** Menge mit Einheit, durch ein geschütztes Leerzeichen zusammengehalten */
-export const mengeMitEinheit = (menge: number, einheit: string) => `${formatQuantity(menge)}\u00a0${einheit}`;
-
 /** Positionen, die mehr liefern als offen ist, mit ihrer Restmenge */
 export function mehrAlsOffen(lines: Line[], mengen: (number | null)[]) {
   return overDeliveries(lines.map((line, i) => ({ ...line, ordered: line.ordered!, delivered: line.delivered!, quantity: mengen[i] ?? 0 }))).map((m) => ({
@@ -161,7 +158,7 @@ export function MehrAlsOffen({ lines, mengen }: { lines: Line[]; mengen: (number
             <ul className="banner-list">
               {mehr.map((m) => (
                 <li key={m.position}>
-                  Position {m.position} liefert {mengeMitEinheit(m.quantity, m.unit)}, offen sind {mengeMitEinheit(m.remainder, m.unit)}
+                  Position {m.position} liefert {formatQuantityWithUnit(m.quantity, m.unit)}, offen sind {formatQuantityWithUnit(m.remainder, m.unit)}
                 </li>
               ))}
             </ul>

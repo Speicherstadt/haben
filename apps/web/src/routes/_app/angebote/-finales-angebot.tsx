@@ -17,6 +17,7 @@ import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { OutcomeStatus } from "../../../components/Status.tsx";
 import { OrderConfirmationsCard } from "./-auftragsbestaetigungen.tsx";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 export type Detail = Awaited<ReturnType<typeof getQuoteDetail>>;
 
@@ -386,9 +387,9 @@ function AnswerCard({
       )}
       {quote.decision === "angenommen" && auftragsbestaetigungen && (
         <div className="actions" style={{ flexWrap: "wrap" }}>
-          <a className="btn btn-sm" href={`/api/dokument/auftragsbestaetigung/${quote.id}`} target="_blank" rel="noreferrer">
+          <NewTabLink className="btn btn-sm" href={`/api/dokument/auftragsbestaetigung/${quote.id}`}>
             Auftragsbestätigung (PDF)
-          </a>
+          </NewTabLink>
           <Link className="btn btn-sm" to="/auftragsbestaetigungen/neu" search={{ angebot: quote.id }}>
             Bestätigung festschreiben
           </Link>

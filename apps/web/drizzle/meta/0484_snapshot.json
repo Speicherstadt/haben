@@ -1,5 +1,5 @@
 {
-  "id": "9c0947c4-49da-44fb-a458-97edf83c4045",
+  "id": "c4f288a8-5f24-4f7a-b979-5e6cf5a046fd",
   "prevId": "3905d8e0-36cb-4966-a12e-af55f7eeb6a3",
   "version": "7",
   "dialect": "postgresql",
@@ -6546,6 +6546,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "replaces_id": {
           "name": "replaces_id",
           "type": "uuid",
@@ -6626,6 +6632,21 @@
           "method": "btree",
           "with": {}
         },
+        "delivery_note_drafts_invoice": {
+          "name": "delivery_note_drafts_invoice",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "delivery_note_drafts_replaces": {
           "name": "delivery_note_drafts_replaces",
           "columns": [
@@ -6690,6 +6711,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "delivery_note_drafts_invoice_id_invoices_id_fk": {
+          "name": "delivery_note_drafts_invoice_id_invoices_id_fk",
+          "tableFrom": "delivery_note_drafts",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "delivery_note_drafts_replaces_id_delivery_notes_id_fk": {
           "name": "delivery_note_drafts_replaces_id_delivery_notes_id_fk",
           "tableFrom": "delivery_note_drafts",
@@ -6715,6 +6749,10 @@
         "delivery_note_drafts_recipient_einer": {
           "name": "delivery_note_drafts_recipient_einer",
           "value": "\"delivery_note_drafts\".\"contact_id\" is null or \"delivery_note_drafts\".\"recipient\" is null"
+        },
+        "delivery_note_drafts_ein_bezug": {
+          "name": "delivery_note_drafts_ein_bezug",
+          "value": "\"delivery_note_drafts\".\"order_confirmation_id\" is null or \"delivery_note_drafts\".\"invoice_id\" is null"
         },
         "delivery_note_drafts_external_ref_pair": {
           "name": "delivery_note_drafts_external_ref_pair",
@@ -6766,6 +6804,12 @@
         },
         "order_confirmation_id": {
           "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_id": {
+          "name": "invoice_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -6872,6 +6916,21 @@
           "method": "btree",
           "with": {}
         },
+        "delivery_notes_invoice": {
+          "name": "delivery_notes_invoice",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "delivery_notes_replaces": {
           "name": "delivery_notes_replaces",
           "columns": [
@@ -6945,6 +7004,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "delivery_notes_invoice_id_invoices_id_fk": {
+          "name": "delivery_notes_invoice_id_invoices_id_fk",
+          "tableFrom": "delivery_notes",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "delivery_notes_replaces_fk": {
           "name": "delivery_notes_replaces_fk",
           "tableFrom": "delivery_notes",
@@ -6974,6 +7046,10 @@
         "delivery_notes_external_ref_pair": {
           "name": "delivery_notes_external_ref_pair",
           "value": "(\"delivery_notes\".\"external_source\" is null) = (\"delivery_notes\".\"external_id\" is null)"
+        },
+        "delivery_notes_ein_bezug": {
+          "name": "delivery_notes_ein_bezug",
+          "value": "\"delivery_notes\".\"order_confirmation_id\" is null or \"delivery_notes\".\"invoice_id\" is null"
         },
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
@@ -10142,18 +10218,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
-        },
-        "orphan_count": {
-          "name": "orphan_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "orphan_bytes": {
-          "name": "orphan_bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
