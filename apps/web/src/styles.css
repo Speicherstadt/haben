@@ -1757,18 +1757,22 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    Ergänzung über die volle Breite. In der Stufe „handy“ alles untereinander, die beiden Werte nebeneinander */
 .positionen-bestaetigt .line-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 8px; align-items: start; }
 .positionen-bestaetigt .line-row { border-top: 0; }
+/* Ohne ⋯ und Mülleimer endet die Linie mit den Feldern, auch mit Touch (pointer: coarse rückt sie sonst unter die Knöpfe) */
+.positionen-bestaetigt .line-header::after { margin-right: 0; }
 .positionen-bestaetigt .line-row > .line-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .positionen-bestaetigt .line-fest-name { display: flex; align-items: center; min-height: var(--control-h); font-weight: 500; overflow-wrap: anywhere; }
-.positionen-bestaetigt .line-fest-detail { font-size: 13px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.positionen-bestaetigt .line-fest-detail { font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .positionen-bestaetigt .line-zahlen-lieferung { display: grid; grid-template-columns: 88px 88px 184px; gap: 8px 16px; align-items: start; }
-.positionen-bestaetigt .line-fest-zahl { display: block; line-height: var(--control-h); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.positionen-bestaetigt .line-fest-zahl { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: center; column-gap: 4px; min-height: var(--control-h); font-variant-numeric: tabular-nums; }
+.positionen-bestaetigt .line-fest-zahl > span { white-space: nowrap; }
 .positionen-bestaetigt .line-fest-wert > .line-cell-label { text-align: right; }
 .positionen-bestaetigt .line-row > .line-unter-name { grid-column: 1 / -1; }
 .positionen-bestaetigt .line-unter-name > .line-add { margin-left: -8px; }
 .positionen-bestaetigt[data-breite="schmal"] .line-zahlen-lieferung { grid-template-columns: 72px 72px 144px; }
 .positionen-bestaetigt[data-breite="handy"] .line-row { grid-template-columns: minmax(0, 1fr); }
 .positionen-bestaetigt[data-breite="handy"] .line-zahlen-lieferung { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.positionen-bestaetigt[data-breite="handy"] .line-fest-wert > :is(.line-cell-label, .line-fest-zahl) { text-align: left; }
+.positionen-bestaetigt[data-breite="handy"] .line-fest-wert > .line-cell-label { text-align: left; }
+.positionen-bestaetigt[data-breite="handy"] .line-fest-zahl { justify-content: flex-start; }
 .positionen-bestaetigt[data-breite="handy"] .line-zahlen-lieferung > .field { grid-column: 1 / -1; }
 .feld-mit-einheit { display: flex; align-items: center; gap: 8px; }
 .feld-mit-einheit > input { flex: 1; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }

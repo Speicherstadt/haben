@@ -1,6 +1,7 @@
-import { formatQuantityWithUnit, LINE_DETAIL_MAX, overDeliveries } from "@haben/core";
+import { formatQuantity, formatQuantityWithUnit, LINE_DETAIL_MAX, overDeliveries } from "@haben/core";
 import { useState } from "react";
 import { Field } from "../../../components/Field.tsx";
+import { FormattedText } from "../../../components/FormattedText.tsx";
 import { FormattedTextarea } from "../../../components/FormattedTextarea.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { EINZEILIG_AB, usePositionenBreite } from "../../../components/InvoiceEditorLines.tsx";
@@ -44,11 +45,16 @@ export function ConfirmedLines({
           <div className="line-main line-cell">
             <span className="line-cell-label">Bezeichnung</span>
             <span className="line-fest-name">{line.description}</span>
-            {line.baseDetail && <span className="line-fest-detail">{line.baseDetail}</span>}
+            {line.baseDetail && (
+              // Formatiert wie im Beleg (rechnungen-texte.md, Formatierung)
+              <div className="line-fest-detail">
+                <FormattedText text={line.baseDetail} />
+              </div>
+            )}
           </div>
           <div className="line-zahlen-lieferung">
-            <FixedValue label="Bestellt">{formatQuantityWithUnit(line.ordered!, line.unit)}</FixedValue>
-            <FixedValue label="Geliefert">{formatQuantityWithUnit(line.delivered!, line.unit)}</FixedValue>
+            <FixedValue label="Bestellt" quantity={line.ordered!} unit={line.unit} />
+            <FixedValue label="Geliefert" quantity={line.delivered!} unit={line.unit} />
             <Field className="line-cell" label="Diese Lieferung" error={fehlerAn(i)}>
               {(control) => (
                 // Einheit fest aus der Bestätigung, als Text neben dem Feld; der zugängliche Name nennt sie
@@ -80,12 +86,18 @@ export function ConfirmedLines({
   );
 }
 
-/** Ein Wert aus der Bestätigung oder den festgeschriebenen Lieferscheinen, mit Namen wie die Felder daneben */
-function FixedValue({ label, children }: { label: string; children: string }) {
+/**
+ * Eine Menge aus der Bestätigung oder den festgeschriebenen Lieferscheinen, mit Namen wie die Felder daneben. Zahl und
+ * Einheit getrennt, damit eine lange Einheit („Kilogramm“) in der schmalen Spalte unter die Zahl bricht, statt in die
+ * Spalte daneben zu laufen
+ */
+function FixedValue({ label, quantity, unit }: { label: string; quantity: number; unit: string }) {
   return (
     <div className="line-cell line-fest-wert">
       <span className="line-cell-label">{label}</span>
-      <span className="line-fest-zahl">{children}</span>
+      <span className="line-fest-zahl">
+        <span>{formatQuantity(quantity)}</span> <span>{unit}</span>
+      </span>
     </div>
   );
 }

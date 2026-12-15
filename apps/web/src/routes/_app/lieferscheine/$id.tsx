@@ -14,7 +14,6 @@ import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { getDeliveryNoteDetail, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
-import reportStyles from "../../../styles/auswertungen.css?url";
 import { DeliveryNoteHead, DraftFrame, deliveryNoteTitle, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
 import { FreeDraft } from "./-freier-entwurf.tsx";
 import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
@@ -33,8 +32,6 @@ export const Route = createFileRoute("/_app/lieferscheine/$id")({
         title: `${loaderData ? deliveryNoteTitle(loaderData) : "Lieferschein"} · Haben`,
       },
     ],
-    // Mengentabelle: Karten am Handy und Felder in der Tabelle (.stack-table, .report-table td input)
-    links: [{ rel: "stylesheet", href: reportStyles }],
   }),
   component: DeliveryNotePage,
 });
