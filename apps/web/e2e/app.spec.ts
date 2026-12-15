@@ -716,15 +716,17 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   // Rückfrage mit dem, was bestätigt wird; Esc erstellt nichts und gibt den Fokus zurück (DESIGN.md, Rückfragen)
   const erstellen = page.locator(".page-head").getByRole("button", { name: "Zahlungserinnerung erstellen" });
   const rueckfrage = page.getByRole("dialog", { name: "Zahlungserinnerung erstellen?" });
-  const zuZahlen = await page
-    .getByRole("region", { name: "Forderung" })
-    .getByRole("row", { name: /^Zu zahlen/ })
-    .getByRole("cell")
-    .textContent();
+  // Mit Gebühr, damit offener Betrag und Summe verschieden sind
+  await page.getByLabel("Mahngebühr (€)").fill("5,00");
+  const summe = (zeile: RegExp) => page.getByRole("region", { name: "Forderung" }).getByRole("row", { name: zeile }).getByRole("cell").textContent();
+  const zuZahlen = (await summe(/^Zu zahlen/)) ?? "";
+  expect(zuZahlen).not.toBe(await summe(/^Offener Rechnungsbetrag/));
+  const frist = await page.getByLabel("Neue Zahlungsfrist").inputValue();
+  const nummer = (await page.locator(".page-head .eyebrow").textContent())?.split("Rechnung ")[1] ?? "";
   await erstellen.click();
   await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await expect(rueckfrage.locator("dt")).toHaveText(["Rechnung", "Kunde", "Neue Zahlungsfrist", "Zu zahlen"]);
-  await expect(rueckfrage.locator("dd").last()).toHaveText(zuZahlen ?? "");
+  await expect(rueckfrage.locator("dd")).toHaveText([nummer, /\S/, frist, zuZahlen]);
   await page.keyboard.press("Escape");
   await expect(rueckfrage).toHaveCount(0);
   await expect(erstellen).toBeFocused();
