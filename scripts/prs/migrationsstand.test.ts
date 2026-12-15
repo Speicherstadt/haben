@@ -51,6 +51,11 @@ describe("GitHub-Stand für die Migrationswarteschlange", () => {
     expect(neu.prs.map((p) => p.number)).toEqual([1, 42]);
   });
 
+  it("verwirft eine umgestellte Basis bei unverändertem PR-Commit", () => {
+    const neu = { pullRequest: { ...dateiseite(sql).pullRequest, baseRefName: "zweig-17" } };
+    expect(() => migrationsstand((_, nr) => (nr ? [dateiseite(doku), neu] : [seite(1), seite(42)]))).toThrow("PR #42");
+  });
+
   it("verwirft unvollständige, doppelte oder während der Abfrage geänderte Dateilisten", () => {
     for (const daten of [[dateiseite(doku)], [dateiseite(doku), dateiseite(doku)], [dateiseite(doku), dateiseite(sql, "neu")]])
       expect(() => migrationsstand((_, nr) => (nr ? daten : [seite(1), seite(42)]))).toThrow("PR #42");
