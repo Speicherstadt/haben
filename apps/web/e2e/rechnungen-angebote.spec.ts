@@ -207,6 +207,9 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   // Vorgeschlagen ist die ganze offene Menge
   const menge = page.getByLabel("Diese Lieferung Position 1");
   await expect(menge).toHaveValue("16");
+  // Ohne Änderung gibt es nichts zu speichern (DESIGN.md: Gesperrte Knöpfe), und Verlassen fragt nicht nach
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" });
+  await expect(speichern).toBeDisabled();
   // Die Positionen bleiben in ihrer Karte, auch neben dem PDF am Desktop
   const tabelle = (await page.getByRole("list", { name: "Mengen je Position" }).boundingBox())!;
   const formular = (await page.getByRole("form", { name: "Lieferscheinentwurf" }).boundingBox())!;
@@ -223,9 +226,29 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
   await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
   expect((await entwurf.getByLabel("Ort", { exact: true }).boundingBox())!.width).toBeGreaterThan(120);
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  // Mit ungespeicherten Änderungen fragt der Weg zur Bestätigung nach (#2550)
+  await expect(speichern).toBeEnabled();
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+  await expect(rueckfrage).toBeVisible();
+  await rueckfrage.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
+  await speichern.click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
-  await gehe(page, new URL(page.url()).pathname);
+  await expect(speichern).toBeDisabled();
+  // Der gesperrte Knopf kann den Fokus nicht zurücknehmen; er geht an den Titel
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeFocused();
+  // Eine geleerte Menge ist eine Änderung, auch wenn sie gespeichert wieder 0 wäre; zurückgetippt nicht mehr
+  await menge.fill("");
+  await expect(speichern).toBeEnabled();
+  await menge.fill("10");
+  await expect(speichern).toBeDisabled();
+  // Gespeichert fragt der Weg zur Bestätigung nicht mehr
+  const lieferschein = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  await page.waitForURL(new RegExp(`${bestaetigung}$`));
+  await expect(rueckfrage).toBeHidden();
+  await gehe(page, lieferschein);
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("S/N 1001\nS/N 1002");
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
   await page.getByRole("button", { name: "Festschreiben" }).click();
@@ -258,9 +281,11 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await menge.fill("7");
   await expect(page.getByRole("status").filter({ hasText: "Mehr als offen" })).toContainText("offen sind 6 ");
   await ohneAxeVerstoesse(page, [bestaetigung, festgeschrieben, new URL(page.url()).pathname]);
+  // Löschen verlässt den geänderten Entwurf ohne Rückfrage
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(new RegExp(`${bestaetigung}$`));
+  await expect(rueckfrage).toBeHidden();
   await expect(karte.getByRole("link")).toHaveCount(1);
 
   // Korrigieren: Der neue verweist auf den alten und zählt statt seiner (#2711)
@@ -354,7 +379,9 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(page.getByText("Das Blatt erscheint, sobald ein Empfänger gewählt ist.").filter({ visible: true }).first()).toBeVisible();
   if (await page.getByRole("dialog").isVisible()) await page.keyboard.press("Escape");
   // Ohne Kunden kein Festschreiben; die Rückfrage öffnet sich nicht
+  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeDisabled();
   await bezeichnungUndMenge(entwurf, "Messgerät MX-200 (Leihgerät)", "1");
+  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeEnabled();
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -560,6 +587,36 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
     await loeschen();
   } finally {
     await format(bisher);
+  }
+});
+
+test("Lieferschein: von einem Entwurf direkt zum anderen stehen dessen Eingaben im Formular", async () => {
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  const anlegen = async () => {
+    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+    await expect(entwurf).toBeVisible();
+    return new URL(page.url()).pathname;
+  };
+  await go("/lieferscheine");
+  const erster = await anlegen();
+  await bezeichnungUndMenge(entwurf, "Ankerboje", "3");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await page.locator(".page-head").getByRole("link", { name: "Lieferscheine", exact: true }).click();
+  await page.waitForURL(/\/lieferscheine$/);
+  const zweiter = await anlegen();
+  const bezeichnung = entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" });
+  await expect(bezeichnung).toHaveValue("");
+  // Zwei Schritte zurück im Verlauf: ohne Umweg über die Liste, wie über die Schnellsuche
+  await page.evaluate(() => history.go(-2));
+  await page.waitForURL(new RegExp(`${erster}$`));
+  await expect(bezeichnung).toHaveValue("Ankerboje");
+  for (const pfad of [erster, zweiter]) {
+    await gehe(page, pfad);
+    await editorMenue(page, "Entwurf löschen");
+    await bestaetigen(page, "Entwurf löschen");
+    await page.waitForURL(/\/lieferscheine$/);
   }
 });
 
