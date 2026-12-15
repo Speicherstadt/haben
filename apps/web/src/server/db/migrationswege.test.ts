@@ -29,6 +29,15 @@ describe.skipIf(!testDatabaseUrl)("Stand nach einer Migration (Postgres)", () =>
     ).rejects.toThrow("Migration 0000 fehlt");
   });
 
+  it("erkennt eine optionale Spalte, die trotz vollständigem Migrationsprotokoll fehlt", async () => {
+    await sql`alter table app_versions rename column note to alte_notiz`;
+    try {
+      await expect(pruefeStand(sql, MIGRATIONEN, soll)).rejects.toThrow("public.app_versions.note fehlt");
+    } finally {
+      await sql`alter table app_versions rename column alte_notiz to note`;
+    }
+  });
+
   it("entfernt die eigene Datenbank auch nach einem Fehler und lässt den Einstieg stehen", async () => {
     const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1 });
     let name = "";
