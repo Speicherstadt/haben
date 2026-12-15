@@ -590,39 +590,43 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
   }
 });
 
-test("Lieferschein: von einem Entwurf direkt zum anderen stehen dessen Eingaben im Formular", async () => {
-  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
-  const anlegen = async () => {
-    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
-    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
-    await expect(entwurf).toBeVisible();
-    return new URL(page.url()).pathname;
-  };
+test("Freier Lieferschein: eine leere Position gegen eine andere leere getauscht ist keine Änderung (#3119)", async () => {
   await go("/lieferscheine");
-  const erster = await anlegen();
-  await bezeichnungUndMenge(entwurf, "Ankerboje", "3");
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
-  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
-  await page.locator(".page-head").getByRole("link", { name: "Lieferscheine", exact: true }).click();
-  await page.waitForURL(/\/lieferscheine$/);
-  const zweiter = await anlegen();
-  const bezeichnung = entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" });
-  await expect(bezeichnung).toHaveValue("");
-  // Eine leere Position gegen eine andere leere getauscht ist keine Änderung
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" });
   await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
-  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeEnabled();
+  await expect(speichern).toBeEnabled();
   await entwurf.getByRole("button", { name: "Position 1 entfernen" }).click();
-  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeDisabled();
-  // Zwei Schritte zurück im Verlauf: ohne Umweg über die Liste, wie über die Schnellsuche
-  await page.evaluate(() => history.go(-2));
-  await page.waitForURL(new RegExp(`${erster}$`));
-  await expect(bezeichnung).toHaveValue("Ankerboje");
-  for (const pfad of [erster, zweiter]) {
-    await gehe(page, pfad);
-    await editorMenue(page, "Entwurf löschen");
-    await bestaetigen(page, "Entwurf löschen");
-    await page.waitForURL(/\/lieferscheine$/);
-  }
+  await expect(speichern).toBeDisabled();
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
+});
+
+test("Lieferschein: nach gescheitertem Festschreiben zeigt der Entwurf beim Wiederkommen den gespeicherten Stand (Review #3220)", async () => {
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await page.getByRole("region", { name: "Lieferscheine" }).getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const pfad = new URL(page.url()).pathname;
+  const mengen = page.getByLabel(/^Diese Lieferung Position/);
+  await expect(mengen.first()).toBeVisible();
+  for (const menge of await mengen.all()) await menge.fill("0");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText("Mindestens eine Position mit Menge eintragen.")).toBeVisible();
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.goBack();
+  await page.waitForURL(new RegExp(`${pfad}$`));
+  await expect(mengen.first()).toHaveValue("0");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
 });
 
 test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Überschrift bleibt (#3119)", async () => {

@@ -208,9 +208,13 @@ export function DraftFrame<K extends string>(props: {
     run(async () => {
       setConfirm(null);
       await persist();
-      await finalize({ data: data.id });
-      focusTitleAfterFinalize.add(data.id);
-      await router.invalidate();
+      try {
+        await finalize({ data: data.id });
+        focusTitleAfterFinalize.add(data.id);
+      } finally {
+        // Auch wenn es scheitert: Gespeichert ist der Entwurf schon, sonst zeigte er beim Wiederkommen den Stand davor
+        await router.invalidate();
+      }
     });
   const onDelete = () =>
     run(async () => {

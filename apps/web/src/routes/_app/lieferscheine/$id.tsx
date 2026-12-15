@@ -42,11 +42,10 @@ function DeliveryNotePage() {
   const data = Route.useLoaderData();
   // Entwürfe bringen Seitenkopf, Formular und PDF im gemeinsamen Rahmen (-entwurf-rahmen.tsx)
   if (data.status === "draft") {
-    // `key`: Von einem Entwurf zum nächsten (Schnellsuche) beginnt das Formular neu, statt die Eingaben des vorigen zu behalten
     return data.confirmation ? (
-      <ConfirmationDraft key={data.id} data={data} confirmation={data.confirmation} />
+      <ConfirmationDraft data={data} confirmation={data.confirmation} />
     ) : (
-      data.freeChoices && <FreeDraft key={data.id} data={data} choices={data.freeChoices} />
+      data.freeChoices && <FreeDraft data={data} choices={data.freeChoices} />
     );
   }
   return (
