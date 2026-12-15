@@ -7,7 +7,7 @@ import {
   type PapierkramExportPreview,
   type PapierkramExportVoucher,
 } from "@haben/import";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress, PapierkramExportProgress } from "../../db/schema.ts";
@@ -143,13 +143,14 @@ async function importContacts(
   progress: LexofficeImportProgress,
 ): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
-  // Steht ein Name mehrfach in der Datei, sind es verschiedene Kontakte: Dann zählt nur die Nummer, nie der Name (#3024)
+  // Trägt ein Name nach dem Zusammenlegen noch mehrere Kontakte, sind es verschiedene: Dann zählt die Nummer, der Name
+  // nur für eine Zeile ohne Nummer und nur unter Kontakten ohne Nummer (#3024)
   const names = contacts.map((contact) => papierkramContactNameKey(contact.name));
   const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index));
   await withActor(actor, async (tx) => {
     for (const contact of contacts) {
       if (!contact.name) continue;
-      const existing = await findContact(tx, contact, { byName: !repeated.has(papierkramContactNameKey(contact.name)) });
+      const existing = await findContact(tx, contact, repeated.has(papierkramContactNameKey(contact.name)) ? "ohne-nummer" : "jeder");
       if (existing) {
         progress.contactsLinked += 1;
         remember(ids, contact, existing);
@@ -172,12 +173,16 @@ async function importContacts(
 
 /**
  * Rechnungen, Angebote, Lieferscheine und Mahnungen nennen die Kundennummer; eine gleichlautende Lieferantennummer
- * gehört einem anderen Kontakt. Bei gleichnamigen Kontakten gilt der Name für den ersten der Datei.
+ * gehört einem anderen Kontakt. Bei gleichnamigen Kontakten gilt der Name für den ersten Kunden der Datei, für Belege
+ * (`name:lieferant:`) für den ersten Lieferanten.
  */
 function remember(ids: Map<string, string>, contact: PapierkramExportContact, id: string) {
   if (contact.kundennummer) ids.set(contact.kundennummer, id);
-  const nameKey = `name:${contact.name.toLowerCase()}`;
-  if (!ids.has(nameKey)) ids.set(nameKey, id);
+  const name = contact.name.toLowerCase();
+  const first = (key: string) => !ids.has(key) && ids.set(key, id);
+  if (contact.art !== "kunde" && contact.art !== "unbekannt") first(`name:lieferant:${name}`);
+  if (contact.art === "lieferant") first(`name:${name}`);
+  else if (first(`name:kunde:${name}`)) ids.set(`name:${name}`, id);
 }
 
 function contactInputOf(contact: PapierkramExportContact): ContactInput {
@@ -209,11 +214,15 @@ function looksEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-/** Treffer über die Nummer in ihrer Rolle, sonst, wenn erlaubt, über den eindeutigen Namen */
+/**
+ * Treffer über die Nummer in ihrer Rolle, sonst über den eindeutigen Namen: unter allen Kontakten (`jeder`) oder, für
+ * einen Namen mit mehreren Kontakten in der Datei, nur für eine Zeile ohne Nummer unter den Kontakten ohne Nummer, deren
+ * USt-IdNr. und IBAN ihr nicht widersprechen (`ohne-nummer`). So findet der nächste Lauf sie wieder.
+ */
 async function findContact(
   tx: Tx,
-  contact: Pick<PapierkramExportContact, "name" | "kundennummer" | "lieferantennummer">,
-  { byName }: { byName: boolean },
+  contact: Pick<PapierkramExportContact, "name" | "kundennummer" | "lieferantennummer"> & Partial<Pick<PapierkramExportContact, "ustId" | "iban">>,
+  byName: "jeder" | "ohne-nummer",
 ): Promise<string | null> {
   const numbers = [
     [schema.contacts.kundennummer, contact.kundennummer],
@@ -224,11 +233,23 @@ async function findContact(
     const [byNumber] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(column, nummer)).limit(1);
     if (byNumber) return byNumber.id;
   }
-  if (!byName) return null;
+  const sameName = sql`lower(btrim(${schema.contacts.name})) = lower(btrim(${contact.name}))`;
+  if (byName === "ohne-nummer" && (contact.kundennummer || contact.lieferantennummer)) return null;
+  const compatible = (column: typeof schema.contacts.iban | typeof schema.contacts.ustId, value = "") =>
+    sql`(${value} = '' or coalesce(${column}, '') in ('', ${value}))`;
   const matches = await tx
     .select({ id: schema.contacts.id })
     .from(schema.contacts)
-    .where(sql`lower(btrim(${schema.contacts.name})) = lower(btrim(${contact.name}))`)
+    .where(
+      byName === "jeder"
+        ? sameName
+        : and(
+            sameName,
+            sql`coalesce(${schema.contacts.kundennummer}, '') = '' and coalesce(${schema.contacts.lieferantennummer}, '') = ''`,
+            compatible(schema.contacts.ustId, contact.ustId),
+            compatible(schema.contacts.iban, contact.iban),
+          ),
+    )
     .limit(2);
   return matches.length === 1 ? matches[0]!.id : null;
 }
@@ -242,8 +263,9 @@ async function importVoucher(
   return withActor(actor, async (tx) => {
     const contactId =
       (item.voucher.contactLexofficeId && contactIds.get(item.voucher.contactLexofficeId)) ||
+      contactIds.get(`name:${item.kind === "expense" ? "lieferant" : "kunde"}:${item.voucher.contactName.toLowerCase()}`) ||
       contactIds.get(`name:${item.voucher.contactName.toLowerCase()}`) ||
-      (await findContact(tx, { name: item.voucher.contactName, kundennummer: item.voucher.contactLexofficeId ?? "", lieferantennummer: "" }, { byName: true }));
+      (await findContact(tx, { name: item.voucher.contactName, kundennummer: item.voucher.contactLexofficeId ?? "", lieferantennummer: "" }, "jeder"));
     const files: LegacyOriginalFile[] = item.files.map((file) => ({
       role: file.role,
       sourceFileId: null,
