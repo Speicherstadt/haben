@@ -185,4 +185,21 @@ describe("Arbeitsstand und SQL im Index", () => {
     expect(readFileSync(sql("0002_trigger"), "utf8")).toBe(lokal);
     expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
   }, 60_000);
+
+  it.each(["--assume-unchanged", "--skip-worktree"])(
+    "schützt von Git ausgeblendete lokale Änderungen bei %s",
+    (option) => {
+      const { git, sql, lauf } = beispiel();
+      git("update-index", option, "apps/web/drizzle/0000_start.sql");
+      const lokal = "-- lokale Arbeit\nSELECT 3;\n";
+      writeFileSync(sql("0000_start"), lokal);
+      expect(git("status", "--porcelain")).toBe("");
+      const ergebnis = lauf();
+      expect(readFileSync(sql("0000_start"), "utf8")).toBe(lokal);
+      expect(ergebnis.status, ergebnis.stderr).not.toBe(0);
+      expect(ergebnis.stderr).toContain("0000_start.sql");
+      expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+    },
+    60_000,
+  );
 });
