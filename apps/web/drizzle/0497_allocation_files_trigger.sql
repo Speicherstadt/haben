@@ -8,7 +8,7 @@ CREATE TRIGGER allocation_files_audit AFTER INSERT ON allocation_files
 CREATE TRIGGER allocation_files_no_truncate BEFORE TRUNCATE ON allocation_files
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
--- Liste aus 0462 mit den externen Belegen.
+-- Liste aus 0493 mit den externen Belegen.
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
   SELECT ARRAY['accounting_transitions',
@@ -18,7 +18,7 @@ LANGUAGE sql IMMUTABLE AS $$
     'datev_bookings', 'datev_personenkonten', 'delivery_note_cancellations', 'delivery_notes', 'dividends', 'document_iban_decisions',
     'document_settlements', 'dunnings', 'ebay_deletion_notifications', 'elster_messages', 'external_import_settlements', 'external_imports',
     'gbr_assignments', 'import_batches', 'import_conflicts', 'import_movements', 'import_resolutions', 'import_sources', 'inbox_messages',
-    'invoice_settlements', 'journal_umstellung', 'kapest_submissions', 'legacy_bank_transactions', 'legacy_dunning_files', 'legacy_dunnings',
+    'invoice_settlements', 'journal_umstellung', 'kapest_submissions', 'kleinunternehmer_changes', 'legacy_bank_transactions', 'legacy_dunning_files', 'legacy_dunnings',
     'legacy_feed_entries', 'legacy_file_states', 'legacy_order_documents', 'legacy_order_files', 'legacy_order_pdf_attempts',
     'legacy_vat_report_files', 'legacy_vat_reports', 'legacy_voucher_payments', 'lexoffice_voucher_files', 'lexoffice_vouchers',
     'local_owner_recoveries', 'lsta_submissions', 'lstb_submissions', 'mail_log', 'order_confirmations', 'password_changes',

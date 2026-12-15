@@ -68,8 +68,11 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
   it("versiegelt jede Art als Dokument mit ihrem neuesten Format, das Siegel ist der Hash des Dokuments", async () => {
     const arten = await sql<{ table_name: string; format: number }[]>`select table_name, max(format) as format from seal_formats group by 1 order by 1`;
     expect(Object.keys(ids).sort()).toEqual(arten.map((a) => a.table_name));
-    // Format 1 seit 0480; invoices Format 2 mit den Spalten zur Auftragsbestätigung (0483, #2828)
-    expect(arten.filter((a) => a.format !== 1)).toEqual([{ table_name: "invoices", format: 2 }]);
+    // Format 1 seit 0480; invoices Format 2 mit den Spalten zur Auftragsbestätigung (0483, #2828), vat_returns Format 2 mit Kz 64 (0490, #3144)
+    expect(arten.filter((a) => a.format !== 1)).toEqual([
+      { table_name: "invoices", format: 2 },
+      { table_name: "vat_returns", format: 2 },
+    ]);
     for (const { table_name: art, format: neuestes } of arten) {
       const { format, digest, hash } = await dokument(art);
       expect({ art, format, digest }).toEqual({ art, format: neuestes, digest: hash });
