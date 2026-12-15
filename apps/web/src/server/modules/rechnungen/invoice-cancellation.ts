@@ -1,4 +1,4 @@
-import { discountFromColumns, negateDiscount, selectedDiscount } from "@haben/core";
+import { discountedSelection, discountFromColumns, negateDiscount } from "@haben/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -170,16 +170,13 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
 /** Reihenfolge und Werte kommen aus dem Original. Auch ein übermittelter Abschlag ist keine wählbare Position. */
 function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[]) {
   const services = lines.filter((line) => !line.deductionOf);
-  if (!ids) return { lines: negatedLines(services), discount: negatedDiscount(invoice) };
+  const items = negatedLines(services);
+  const discount = negatedDiscount(invoice);
+  if (!ids) return { lines: items, discount };
   const wanted = new Set(ids);
-  const selected = services.filter((line) => wanted.has(line.id));
-  if (!selected.length || selected.length !== ids.length) throw new InvoiceError("Wähle gültige Positionen dieser Rechnung jeweils nur einmal aus.");
-  const discount = discountFromColumns(invoice.discountPercent, invoice.discountAmount);
-  const share = selectedDiscount(
-    services.map((line) => ({ ...lineInputOf(line), selected: wanted.has(line.id) })),
-    discount,
-  );
-  return { lines: negatedLines(selected), discount: negateDiscount(share) };
+  const result = discountedSelection(items, discount, (i) => wanted.has(services[i]!.id));
+  if (!result.lines.length || result.lines.length !== ids.length) throw new InvoiceError("Wähle gültige Positionen dieser Rechnung jeweils nur einmal aus.");
+  return result;
 }
 
 /** Die Anhänge der Rechnung kommen mit (#2166). Die Auswahl wird beim Anlegen auf dem aktuellen Stand aufgelöst. */

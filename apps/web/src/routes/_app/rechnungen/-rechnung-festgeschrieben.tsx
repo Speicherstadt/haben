@@ -1,4 +1,4 @@
-import { DUNNING_LEVELS, formatEuro, type DunningLevel } from "@haben/core";
+import { DUNNING_LEVELS, formatEuro, positionNumbers, type DunningLevel } from "@haben/core";
 import { Link, useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -200,6 +200,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
       await navigate({ to: "/rechnungen/$id", params: { id: draft.id } });
     });
   const buyer = invoice.buyer as { name: string } | null;
+  const nummern = positionNumbers(data.lines, invoice.groupedNumbering);
   const hatKorrekturen = correctedBy.some((c) => c.kind === "korrektur" && c.status === "final");
   return (
     <section className="card" aria-labelledby="amend-heading">
@@ -227,7 +228,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
       </ConfirmDialog>
       <KorrekturAktionen
         busy={action.busy}
-        positionen={data.lines.filter((l) => !l.deductionOf)}
+        positionen={data.lines.flatMap((line, i) => (line.deductionOf ? [] : [{ ...line, nummer: nummern[i]! }]))}
         waehrung={invoice.currency}
         preise={invoice.priceMode}
         rest={data.correctionRemainder}

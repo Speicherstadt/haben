@@ -70,6 +70,10 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
     await page.getByLabel(`Menge Position ${nr}`).fill("1");
     await page.getByLabel(`Einzelpreis netto Position ${nr}`).fill(preis);
   }
+  await page.getByRole("button", { name: "Mehr zu Position 3" }).click();
+  await page.getByRole("menuitem", { name: "Überschrift darüber einfügen" }).click();
+  await page.getByLabel("Überschrift über Position 3", { exact: true }).fill("Abschluss");
+  await page.getByLabel("Positionen nach Überschriften nummerieren (1, 2.1, 2.2)").check();
   return finalize(page, "Schlussrechnung");
 }
 
@@ -82,7 +86,7 @@ async function korrekturPruefen(page: Page, schluss: Invoice) {
   const zuViel = page.getByText(/Die Korrektur überschreitet den Rechnungsrest um/);
   await expect(zeile("Schlussrechnung nach Abschlägen")).toHaveText("833,00 €");
   await expect(zuViel).toContainText("357,00 € brutto");
-  for (const nr of [3, 2]) await page.getByRole("button", { name: `Position ${nr} entfernen`, exact: true }).click();
+  for (const nr of ["3.1", "2"]) await page.getByRole("button", { name: `Position ${nr} entfernen`, exact: true }).click();
   const preis = page.getByLabel("Einzelpreis netto Position 1");
   await preis.fill("-701,00");
   await expect(zuViel).toContainText("1,19 € brutto");
@@ -128,6 +132,7 @@ async function korrekturWeg(page: Page, schluss: Invoice, tastatur: boolean, res
     const entwurf = dialog.getByRole("button", { name: "Entwurf anlegen" });
     await expect(entwurf).toBeDisabled();
     await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+    await expect(dialog.getByRole("checkbox").last()).toHaveAccessibleName(/^3\.1\. Abnahme/);
     expect(await axeVerstoesse(page)).toEqual([]);
     for (const name of ["Umsetzung", "Abnahme"]) {
       const zeile = dialog.getByRole("checkbox", { name });
@@ -144,7 +149,7 @@ async function korrekturWeg(page: Page, schluss: Invoice, tastatur: boolean, res
   if (tastatur) {
     if (!rest) {
       await expect(bezeichnungFeld(page, 1)).toHaveValue("Umsetzung");
-      await expect(bezeichnungFeld(page, 2)).toHaveValue("Abnahme");
+      await expect(bezeichnungFeld(page, "2.1")).toHaveValue("Abnahme");
       await expect(bezeichnungFeld(page, 3)).toHaveCount(0);
     }
     const preis = page.getByLabel("Einzelpreis netto Position 1");

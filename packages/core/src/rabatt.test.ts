@@ -10,7 +10,7 @@ import {
   lineDiscountAmount,
   lineDiscountProblem,
   parseDiscount,
-  selectedDiscount,
+  discountedSelection,
   type Discount,
 } from "./rabatt.ts";
 
@@ -98,32 +98,28 @@ describe("Positionsrabatt", () => {
 
 describe("Gesamtrabatt einer Auswahl (#3229)", () => {
   const lines = [
-    { quantity: 1000, unitPrice: 1200, discount: betrag(200), taxRate: 1900, selected: true },
-    { quantity: 1000, unitPrice: 1000, taxRate: 700, selected: true },
-    { quantity: 1000, unitPrice: 1000, taxRate: 1900, selected: false },
-    { quantity: 1000, unitPrice: -1000, taxRate: 700, deductionOf: "Abschlag", selected: false },
+    { quantity: 1000, unitPrice: 1200, discount: betrag(200), taxRate: 1900 },
+    { quantity: 1000, unitPrice: 1000, taxRate: 700 },
+    { quantity: 1000, unitPrice: 1000, taxRate: 1900 },
+    { quantity: 1000, unitPrice: -1000, taxRate: 700, deductionOf: "Abschlag" },
   ];
 
   it("behält den Prozentsatz und lässt fehlenden Rabatt weg", () => {
-    expect(selectedDiscount(lines, prozent(1000))).toEqual(prozent(1000));
-    expect(selectedDiscount(lines, null)).toBeNull();
+    expect(discountedSelection(lines, prozent(1000), (i) => i < 2)).toEqual({ lines: lines.slice(0, 2), discount: prozent(1000) });
+    expect(discountedSelection(lines, null, (i) => i === 1)).toEqual({ lines: [lines[1]], discount: null });
   });
 
   it("nimmt vom festen Rabatt den Anteil je Satz nach Positionsrabatt ohne Abschläge", () => {
     // 5 Cent über 30 € sind 3 Cent zu 19 % und 2 Cent zu 7 %. Von den 3 Cent entfallen 2 auf die erste Position.
-    expect(selectedDiscount(lines, betrag(5))).toEqual(betrag(4));
-    expect(
-      selectedDiscount(
-        lines.map((l) => ({ ...l, selected: !l.selected })),
-        betrag(5),
-      ),
-    ).toEqual(betrag(1));
-    expect(
-      selectedDiscount(
-        lines.map((l) => ({ ...l, selected: true })),
-        betrag(5),
-      ),
-    ).toEqual(betrag(5));
+    expect(discountedSelection(lines, betrag(5), (i) => i < 2).discount).toEqual(betrag(4));
+    expect(discountedSelection(lines, betrag(5), (i) => i >= 2).discount).toEqual(betrag(1));
+    expect(discountedSelection(lines, betrag(5), () => true)).toEqual({ lines: lines.slice(0, 3), discount: betrag(5) });
+  });
+
+  it("erhält den Rabatt beim ursprünglichen Satz, auch mit Positionsrabatt und geänderten Gewichten", () => {
+    const selection = discountedSelection(lines, betrag(1), (i) => i < 2);
+    expect(selection.discount).toBeNull();
+    expect(selection.lines).toEqual([{ ...lines[0], discount: betrag(201) }, lines[1]]);
   });
 });
 

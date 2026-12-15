@@ -28,6 +28,7 @@ function KorrekturKnopf({ busy, positionen, waehrung, preise, rest, onCorrect }:
       key: "rest",
       label: "Gesamten Restbetrag korrigieren",
       hinweis: rest.problem ?? `${formatCurrency(rest.gross, waehrung)} brutto nach Abschlägen und Korrekturen`,
+      beschreibung: rest.problem ? "amend-correct-hint" : undefined,
       disabled: busy || !!rest.problem,
       onSelect: () => onCorrect({ kind: "rest" }),
     });

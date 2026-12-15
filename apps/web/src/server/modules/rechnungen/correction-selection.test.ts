@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, draftInput, korrektur, rechnung, umgebung, umsatz, type Zeile } from "../auswertungen/test-korrektur-ausbuchung.ts";
+import { actor, draftInput, firma, korrektur, rechnung, umgebung, umsatz, type Zeile } from "../auswertungen/test-korrektur-ausbuchung.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { DraftInput } from "./index.ts";
 
@@ -66,6 +66,20 @@ describe.skipIf(!testDatabaseUrl)("Positionen oder Restbetrag für eine Korrektu
     expect(erste.net + zweite.net).toBe(-r.net);
   }, 40000);
 
+  it("lässt den Rundungscent einer Auswahl beim ursprünglichen Steuersatz", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist", rechtsform: "gmbh" });
+    // 1 Cent Rabatt entfällt auf die erste der zwei Positionen zu 19 %. Die dritte bleibt mit 10,03 € + 1,91 € stehen.
+    const r = await neu({ ...draftInput(u, [betrag(1003), betrag(1003, 700), betrag(1003)], {}), discount: { kind: "betrag", value: 1 } });
+    const [a, b] = await zeilen(r.id);
+    const k = await auswahl(r.id, [a!.id, b!.id]);
+    expect(k.gross).toBe(-2265);
+    expect(r.gross + (await fest(k.id)).gross).toBe(1194);
+    expect((await u.invoices.invoiceDocumentTotals(k.id)).taxes).toMatchObject([
+      { rate: 1900, base: -1002, tax: -190 },
+      { rate: 700, base: -1003, tax: -70 },
+    ]);
+  }, 40000);
+
   it("1.000 € brutto abzüglich 300 € und 100 € ergibt −600 € trotz Zahlung und offenem Entwurf", async () => {
     const s = await schluss([betrag(100000)], [betrag(30000)], { priceMode: "brutto" });
     await u.bank.allocate(actor, { kind: "invoice", transactionId: await umsatz(u, 70000), invoiceId: s.id, amount: 70000 });
@@ -86,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Positionen oder Restbetrag für eine Korrektu
     const s = await schluss([betrag(20000), betrag(10000, 700)], [betrag(5000), betrag(2000, 700)], { discount: { kind: "prozent", value: 1000 } });
     const teil = await korrektur(u, s.id, [betrag(-50)], { datum: "2026-10-10" });
     const k = await rest(s.id);
-    expect(k).toMatchObject({ net: -19950, discountPercent: null, discountAmount: null });
+    expect(k).toMatchObject({ net: -19950, tax: -2951, gross: -22901, discountPercent: null, discountAmount: null });
     expect((await zeilen(k.id)).map((l) => [l.taxRate, l.unitPrice])).toEqual([
       [1900, -12950],
       [700, -7000],
@@ -101,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Positionen oder Restbetrag für eine Korrektu
     await expect(rest(r.id)).rejects.toThrow(/Schlussrechnung/);
     const s = await schluss([betrag(20000)], [betrag(5000)]);
     await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: s.id, date: "2026-11-10", amount: 1000 });
-    expect((await u.invoices.correctionDetails(s)).correctionRemainder?.problem).toMatch(/ausgebucht/);
+    expect((await u.invoices.correctionDetails(s)).correctionRemainder?.problem).toMatch(/10,00\s€.*ausgebucht.*Ausbuchung auf/);
     await expect(rest(s.id)).rejects.toThrow(/ausgebucht/);
     expect((await u.invoices.getInvoice(s.id))!.correctedBy).toEqual([]);
   }, 40000);

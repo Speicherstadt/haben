@@ -1,4 +1,4 @@
-import { totalsFromTaxes } from "@haben/core";
+import { formatEuro, totalsFromTaxes } from "@haben/core";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import type { LineInput } from "./draft-schema.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -6,16 +6,20 @@ import { correctionBasis } from "./invoice-taxes.ts";
 import type { Invoice } from "./invoices.ts";
 import { invoiceEntgeltWrittenOff } from "./zahlungsstand.ts";
 
-/** Rechnungsrest in Belegwährung, unabhängig von Zahlungen. Auch die Steuer steckt bereits im Gesamtstand (#2079). */
+/**
+ * Rechnungsrest in Belegwährung, unabhängig von Zahlungen. Die Schlussrechnung enthält die Abzüge bereits
+ * (§ 14 Abs. 5 Satz 2 UStG), der Gesamtstand auch die Steuer der Korrekturen (§ 17 Abs. 1 UStG, #2079).
+ */
 async function remainder(invoice: Invoice, q: Db | Tx) {
   if (invoice.kind !== "rechnung" || invoice.status !== "final" || invoice.variant !== "schluss") return null;
   const { document } = await correctionBasis(q, invoice.id);
   const { gross } = totalsFromTaxes(document);
+  const writtenOff = gross > 0 ? (await invoiceEntgeltWrittenOff(invoice.id, q)).amount : 0;
   const problem =
     gross <= 0
       ? "Es bleibt kein Restbetrag zum Korrigieren."
-      : (await invoiceEntgeltWrittenOff(invoice.id, q)).amount > 0
-        ? "Ein Teil ist als Skonto oder Forderungsausfall ausgebucht. Hebe zuerst die Ausbuchung auf."
+      : writtenOff > 0
+        ? `${formatEuro(writtenOff)} sind als Skonto oder Forderungsausfall ausgebucht. Hebe zuerst die Ausbuchung auf.`
         : null;
   return { gross, problem, document };
 }

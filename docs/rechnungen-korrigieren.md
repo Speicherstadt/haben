@@ -20,9 +20,11 @@ Im Abschnitt **Korrigieren**:
 | Bestätigung | Im Dialog **Stornieren**. | Festschreiben wie bei einer Rechnung. |
 | Bedingung | – | Der Betrag bleibt negativ. Die Korrekturen zusammen dürfen eine unbezahlte Rechnung nicht ganz aufheben, dafür nimmst du das Storno. Bei einer Schlussrechnung darfst du eine Korrektur über den gesamten Rest festschreiben. Ist ein Teil [ausgebucht](#ausbuchen), mindern Korrekturen die Rechnung höchstens bis auf diesen Teil. Für mehr hebst du zuerst die Ausbuchung auf. |
 
-**Rechnungskorrektur anlegen** übernimmt alle Leistungen mit umgekehrten Vorzeichen. Möchtest du nur einzelne Leistungen mindern, öffne den Pfeil daneben und wähle **Positionen auswählen**. Markiere die betroffenen Leistungen und klicke auf **Entwurf anlegen**. Ein fester Gesamtrabatt zählt anteilig, ein Prozentsatz bleibt gleich. Menge und Preis kannst du im Entwurf ändern.
+**Rechnungskorrektur anlegen** übernimmt alle Leistungen mit umgekehrten Vorzeichen. Möchtest du nur einzelne Leistungen mindern, öffne den Pfeil daneben und wähle **Positionen auswählen**. Markiere die betroffenen Leistungen und klicke auf **Entwurf anlegen**. Ein Prozentsatz bleibt gleich. Einen festen Gesamtrabatt übernimmt Haben anteilig. Würde die Aufteilung einen Cent zum falschen Steuersatz verschieben, steht der Rabatt direkt an den Positionen. Menge und Preis kannst du im Entwurf ändern.
 
 Bei einer **Schlussrechnung** findest du unter dem Pfeil auch **Gesamten Restbetrag korrigieren**. Du bekommst eine bearbeitbare Position je Steuersatz. Rabatte, Abschläge und bisherige festgeschriebene Korrekturen sind schon abgezogen. Von 1.000 € brutto bleiben nach 300 € Abschlag und 100 € Korrektur noch 600 €. Der Entwurf lautet auf −600 €, auch wenn der Kunde schon bezahlt hat.
+
+Für den gesonderten Ausweis von Arbeitskosten wähle einzelne Positionen. Bei der Restkorrektur trennst und markierst du die Arbeitskosten selbst im Entwurf.
 
 Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt. Weder netto noch brutto darf der Rechnungsbetrag unter null fallen. Ist der Rest bereits null oder ein Teil ausgebucht, zeigt Haben am Pfeil, warum du den gesamten Rest nicht übernehmen kannst.
 

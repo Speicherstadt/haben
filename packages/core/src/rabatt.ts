@@ -165,26 +165,43 @@ export function splitDocumentDiscount(lines: RateLine[], discount: Discount | nu
 }
 
 /**
- * Gesamtrabatt der ausgewählten Leistungen in Rechnungsreihenfolge (#3229). Ein fester Rabatt wird wie auf der
- * Rechnung je Steuersatz verteilt. Innerhalb des Satzes zählt der Zuwachs des gerundeten Anteils bis zu dieser
- * Position. So gehört ein Rundungscent auch bei zwei getrennten Auswahlen nur einer Position.
+ * Rabatt der ausgewählten Leistungen in Rechnungsreihenfolge (#3229). Die Aufteilung je Satz muss erhalten
+ * bleiben (§ 14 Abs. 4 Nr. 7 und 8 UStG). Innerhalb eines Satzes nimmt Haben den Zuwachs des gerundeten Anteils.
+ * So gehört ein Rundungscent auch bei getrennten Auswahlen nur einer Position.
  */
-export function selectedDiscount(lines: (RateLine & { selected: boolean })[], discount: Discount | null): Discount | null {
-  if (discount?.kind !== "betrag") return discount;
+export function discountedSelection<T extends RateLine>(lines: T[], discount: Discount | null, selected: (index: number) => boolean) {
+  const take = (line: T, i: number) => !line.deductionOf && selected(i);
+  if (discount?.kind !== "betrag") return { lines: lines.filter(take), discount };
   const basis = discountBasis(lines);
   const shares = splitDocumentDiscount(lines, discount);
   const running = new Map<BasisPoints, Cents>();
-  const value = lines.reduce((sum, line) => {
+  const chosen = new Map<BasisPoints, Cents>();
+  const parts = lines.flatMap((line, i) => {
+    if (line.deductionOf) return [];
     const rate = line.taxRate;
-    const total = basis.get(rate);
-    if (!total || line.deductionOf) return sum;
+    const total = basis.get(rate)!;
     const before = running.get(rate) ?? 0;
     const after = before + discountedLineAmount(line);
     running.set(rate, after);
-    const share = (amount: Cents) => roundHalfAwayFromZero((shares.get(rate)! * amount) / total);
-    return line.selected ? sum + share(after) - share(before) : sum;
-  }, 0);
-  return value === 0 ? null : { kind: "betrag", value };
+    if (!selected(i)) return [];
+    const share = (amount: Cents) => (total ? roundHalfAwayFromZero((shares.get(rate)! * amount) / total) : 0);
+    const amount = share(after) - share(before);
+    chosen.set(rate, (chosen.get(rate) ?? 0) + amount);
+    return [{ line, amount }];
+  });
+  const result = parts.map(({ line }) => line);
+  const fixed = (value: Cents): Discount | null => (value ? { kind: "betrag", value } : null);
+  const sum = fixed(parts.reduce((total, part) => total + part.amount, 0));
+  const split = splitDocumentDiscount(result, sum);
+  if ([...chosen].every(([rate, amount]) => split.get(rate) === amount)) return { lines: result, discount: sum };
+
+  // Würde die neue Gewichtung einen Cent in einen anderen Satz verschieben, den Anteil direkt an der Position abziehen.
+  const adjusted = parts.map(({ line, amount }) => {
+    if (!amount) return line;
+    const previous = lineDiscountAmount(grossLineAmount(line), line.discount);
+    return { ...line, discount: fixed(previous + amount) };
+  });
+  return { lines: adjusted, discount: null };
 }
 
 /** Ein Gesamtrabatt braucht Positionen mit dem Vorzeichen des Rabatts und darf ihre Summe nicht übersteigen; null = in Ordnung */
