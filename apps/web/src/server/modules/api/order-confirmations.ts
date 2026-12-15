@@ -34,6 +34,7 @@ const confirmationSchema = z
     externalSource: z.string().nullable(),
     externalId: z.string().nullable(),
     customer: z.string().describe("Name des Kunden beim Festschreiben"),
+    currency: z.string().length(3).describe("Währung der Beträge, etwa CHF; Vorgabe EUR"),
     net: inCents(z.number().int()).describe(CENTS),
     gross: inCents(z.number().int()).describe(CENTS),
     createdAt: timestamp,
@@ -63,9 +64,13 @@ const confirmationDetailSchema = confirmationSchema
           delivered: inMillis(z.number().int()).describe("Auf festgeschriebenen Lieferscheinen geliefert"),
           inDrafts: inMillis(z.number().int()).describe("In Lieferschein-Entwürfen, zählt noch nicht als geliefert"),
           open: inMillis(z.number().int()).describe("Noch offen: bestätigt minus geliefert, nie unter 0"),
+          invoiced: inMillis(z.number().int()).describe(
+            "Auf festgeschriebenen, nicht stornierten Rechnungen zur Bestätigung berechnet; kann über confirmed liegen",
+          ),
+          invoicedInDrafts: inMillis(z.number().int()).describe("In Rechnungsentwürfen zur Bestätigung, zählt noch nicht als berechnet"),
         }),
       )
-      .describe("Lieferstand je Position"),
+      .describe("Liefer- und Rechnungsstand je Position"),
     references: z.object({
       quote: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
       invoices: z
@@ -78,7 +83,7 @@ const confirmationDetailSchema = confirmationSchema
             variant: z.enum(["abschlag", "schluss"]).nullable().describe("abschlag = Abschlagsrechnung, schluss = Schlussrechnung"),
           }),
         )
-        .describe("Rechnungen zum Angebot, auch Abschläge und Entwürfe, ohne stornierte"),
+        .describe("Rechnungen zur Bestätigung und zu ihrem Angebot, auch Abschläge und Entwürfe, ohne stornierte"),
       deliveryNotes: z.array(z.object({ id: z.uuid(), number: z.string().nullable(), status: z.enum(["draft", "final"]) })),
     }),
   })

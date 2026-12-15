@@ -5,6 +5,7 @@ import {
   invoiceIdsByText,
   invoicesSentByMail,
   leistungsmonatHinweisFuer,
+  listDeliveryNotes,
   listInvoiceAttachments,
   mailsForInvoice,
 } from "../modules/rechnungen/index.ts";
@@ -53,9 +54,9 @@ import { dunningsFor } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
 
-/** Ohne PDF und XML, die gehen über die Download-Routen */
-function withoutFiles<T extends { pdf: unknown; xml: unknown }>({ pdf, xml, ...rest }: T) {
-  return { ...rest, hasPdf: pdf !== null, hasXml: xml !== null };
+/** Ohne PDF und XML, die gehen über die Download-Routen; das PDF liegt in der Spalte oder im Dokumentenspeicher (#2835) */
+function withoutFiles<T extends { pdf: unknown; pdfSha256: string | null; xml: unknown }>({ pdf, xml, ...rest }: T) {
+  return { ...rest, hasPdf: pdf !== null || rest.pdfSha256 !== null, hasXml: xml !== null };
 }
 
 export const getInvoices = createServerFn({ method: "GET" })
@@ -116,9 +117,9 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
   });
 
 /** Editor-Daten samt offenen Abschlagsrechnungen für die Schlussrechnung */
-async function invoiceEditorContext() {
+async function invoiceEditorContext(status: "draft" | "final") {
   const [context, abschlaege, lastFinalized, quotes] = await Promise.all([
-    editorContext("rechnung"),
+    editorContext("rechnung", status),
     openAbschlaege(),
     lastFinalizedByCircle(),
     db
@@ -139,6 +140,7 @@ async function invoiceEditorContext() {
         gross,
         rates,
         taxTreatment,
+        currency,
         taxDetails,
         exemptionReason,
         priceMode,
@@ -153,6 +155,7 @@ async function invoiceEditorContext() {
         gross,
         rates,
         taxTreatment,
+        currency,
         taxDetails,
         exemptionReason,
         priceMode,
@@ -168,13 +171,18 @@ async function invoiceEditorContext() {
 
 export const getNewInvoice = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({ draft: await newDraftDefaults(today()), ...(await invoiceEditorContext()) }));
+  .handler(async () => ({ draft: await newDraftDefaults(today()), ...(await invoiceEditorContext("draft")) }));
 
 /** Bezüge für den Rechnungsaustausch im Editor und am festgeschriebenen Beleg. */
 async function replacementReferences({ invoice, correctedBy }: NonNullable<Awaited<ReturnType<typeof getInvoice>>>) {
   if (invoice.kind !== "rechnung" || invoice.variant !== null) return { replaces: null, replacedBy: null };
   const { id, number, replacesInvoiceId, status, kind, variant } = schema.invoices;
-  const [replaces] = invoice.replacesInvoiceId ? await db.select({ id, number }).from(schema.invoices).where(eq(id, invoice.replacesInvoiceId)).limit(1) : [];
+  const { issueDate, serviceDate } = schema.invoices;
+  const [ersetzt] = invoice.replacesInvoiceId
+    ? await db.select({ id, number, issueDate, serviceDate }).from(schema.invoices).where(eq(id, invoice.replacesInvoiceId)).limit(1)
+    : [];
+  // Leistungstag des Originals: Er gilt für den Ersatz weiter, auch für § 19 nach dem Wechsel (#2014, replacementPerformanceDate)
+  const replaces = ersetzt && { id: ersetzt.id, number: ersetzt.number, leistungstag: ersetzt.serviceDate ?? ersetzt.issueDate };
   const [replacedBy] = correctedBy.some((row) => row.kind === "storno" && row.status === "final")
     ? await db
         .select({ id, number })
@@ -209,6 +217,11 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       leistungsmonat,
       attachments: (await listInvoiceAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
       dunnings: await dunningsFor([data]),
+      // Lieferscheine aus der festgeschriebenen Rechnung (#2995); nur für den Inhaber, die Steuerberatung sieht keine Lieferscheine
+      deliveryNotes:
+        context.user.role === "inhaber" && result.invoice.status === "final" && result.invoice.kind === "rechnung"
+          ? await listDeliveryNotes({ invoiceId: data })
+          : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */
       ablage: result.invoice.status === "final" ? await deliveryForInvoice(result.invoice) : null,
@@ -252,7 +265,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       /** Vorschlag für das Datum einer Ausbuchung, nach deutscher Zeit */
       today: today(),
       ...(await abschlagLinks(data)),
-      ...(await invoiceEditorContext()),
+      ...(await invoiceEditorContext(result.invoice.status)),
     };
   });
 

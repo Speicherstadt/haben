@@ -25,7 +25,7 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 **Extern verwaltete Datenbank, etwa CloudNativePG:**
 
 - Der Operator stellt beide Anmeldungen für dieselbe Datenbank bereit, die nur Haben nutzt. Die Eigentümerrolle braucht weder Superuser noch `CREATEROLE`, muss aber Eigentümer der Haben-Objekte sein und Schema- und Datenbankrechte vergeben können; die App-Rolle ist nicht Mitglied in ihr.
-- Unsichere Rechte, die die App-Rolle direkt oder geerbt hat, entfernt der Operator vorher, auch Ausführungsrechte auf [Serverdateifunktionen wie `lo_import` und `lo_export`](https://www.postgresql.org/docs/18/lo-funcs.html), Schreibrechte auf `audit_log`, `audit_chain` und `seals` über `PUBLIC` oder eine andere Rolle und Ausführungsrechte auf Triggerfunktionen über eine andere Rolle. Die übrigen Tabellen-, Sequenz- und Funktionsrechte vergibt Haben nach jeder Migration selbst.
+- Unsichere Rechte, die die App-Rolle direkt oder geerbt hat, entfernt der Operator vorher, auch Ausführungsrechte auf [Serverdateifunktionen wie `lo_import` und `lo_export`](https://www.postgresql.org/docs/18/lo-funcs.html), Schreibrechte auf `audit_log`, `audit_chain`, `seals`, `seal_formats`, `seal_documents` und `seal_contents` über `PUBLIC` oder eine andere Rolle und Ausführungsrechte auf Triggerfunktionen über eine andere Rolle. Die übrigen Tabellen-, Sequenz- und Funktionsrechte vergibt Haben nach jeder Migration selbst.
 - Ein Eigentümer ohne `CREATEDB` reicht zum Migrieren, aber nicht für die eingebauten Restore-Werkzeuge, die Wegwerf-Datenbanken anlegen. Dafür einen berechtigten Zugang bereitstellen oder Sicherung und Wiederherstellung des Operators verwenden.
 - Ein Pooler wie PgBouncer muss im Sitzungsmodus laufen (`pool_mode = session`); im Transaktionsmodus scheitern Migration und Server.
 
@@ -50,6 +50,7 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | `OIDC_GROUP_STEUERBERATUNG` | bei `OIDC_ONLY=true` | Gruppe für den Lesezugang der Steuerberatung; muss sich von der Inhaber-Gruppe unterscheiden | `haben-steuerberatung` |
 | `HABEN_ENCRYPTION_KEY` | ja | Genau 32 Byte, base64-kodiert. Verschlüsselt ELSTER-Zertifikat, Zugangsdaten und die API-Schlüssel für Lexoffice und sevDesk | Ausgabe von `openssl rand -base64 32` |
 | `HABEN_SETUP_CODE` | nein | Fester Einrichtungscode für das Anlegen des Kontos (mindestens 8 Zeichen). Ohne ihn erzeugt Haben bei jedem Start einen neuen und schreibt ihn ins Log, solange es kein Konto gibt | `mein-einrichtungscode` |
+| `HABEN_CSP` | nein | Standard `report-only`. Prüfe in der Browserkonsole, ob deine Seiten beim normalen Gebrauch Verstöße gegen die Content-Security-Policy melden. Mit `enforce` blockiert der Browser Verstöße. Meldungen bleiben im Browser. | `enforce` |
 | `HABEN_TRUSTED_PROXIES` | nein | Proxys, deren `X-Forwarded-For` für die Client-Adresse zählt, als Adressen oder Netze mit Komma; ersetzt die Vorgabe (ein Proxy aus Loopback oder einem privaten Netz). Wann du sie brauchst: [Eigener Reverse Proxy](installation.md#x-forwarded-for) | `203.0.113.10, 2001:db8::/48` |
 | `HABEN_ABWEICHUNG_UEBERNEHMEN` | nein | Jahre (mit Komma), deren Abweichung bei der Prüfung beim Update auf das Journal ausdrücklich übernommen wird; ohne sie startet Haben bei einer Abweichung nicht, siehe [Update auf das Journal](installation-backup.md#update-auf-das-journal) | `2026` |
 | `ERIC_HOME` | nein | Verzeichnis eines von Hand entpackten ERiC-Pakets; hat Vorrang vor dem heruntergeladenen. Ohne beides werden Prüfen und Senden simuliert | `/opt/eric` |
@@ -87,10 +88,10 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | `ENABLE_BANKING_KEY_FILE` | nein | Pfad zum privaten Schlüssel (PEM) der Anwendung. Bei Compose und Quadlets fest `/run/secrets/enablebanking.pem` | `/run/secrets/enablebanking.pem` |
 | `ENABLE_BANKING_KEY` | nein | Alternativ der Schlüssel selbst; Zeilenumbrüche als `\n` erlaubt | `-----BEGIN PRIVATE KEY-----\n…` |
 | `FINTS_PRODUKT_ID` | nein | Eigene Registrierungsnummer der Deutschen Kreditwirtschaft für den Kontoabruf über FinTS, bis 25 Buchstaben und Ziffern. Nur für einen eigenen Build nötig: Das offizielle Image bringt eine mit, eine hier gesetzte geht ihr vor ([Eigene Nummer](installation-anbindungen.md#eigene-nummer)) | `<Registrierungsnummer>` |
-| `EBAY_DELETION_URL` | nein | Exakte öffentliche HTTPS-Adresse des optionalen [Kontolöschungs-Empfangs](bank-ebay-kontoloeschungen.md), ohne Query, Fragment oder Zugangsdaten. Im Normalbetrieb gemeinsam mit Prüf-Token und Verbindungs-ID. | `https://meldungen.example.de/api/eingang/ebay-kontoloeschung` |
+| `EBAY_DELETION_URL` | nein | Exakte öffentliche HTTPS-Adresse des optionalen [Kontolöschungs-Empfangs](bank-ebay-kontoloeschungen.md), ohne Query, Fragment oder Zugangsdaten. Im Normalbetrieb gemeinsam mit Prüf-Token und eindeutig zugeordneter eBay-Verbindung. | `https://meldungen.example.de/api/eingang/ebay-kontoloeschung` |
 | `EBAY_DELETION_TOKEN` | nein | Derselbe Prüf-Token wie im eBay Developer Portal: 32–80 Buchstaben, Ziffern, `_` oder `-`. Geheim halten. | Ausgabe von `openssl rand -hex 32` |
-| `EBAY_DELETION_SETUP` | nein | Nur für den Erstaufbau einer neuen Production-App: Mit `true`, URL und Prüf-Token ausschließlich die Challenge beantworten. POST bleibt ohne Verbindungs-ID 404. Nach Aktivierung des Keysets und Einrichtung der Verbindung wieder entfernen. Standard `false`. | `true` |
-| `EBAY_DELETION_CONNECTION_ID` | nein | UUID einer bestehenden eBay-Verbindung derselben Entwickler-App. Ihre verschlüsselten App-Zugangsdaten dienen nur dem Abruf öffentlicher Prüfschlüssel; Live oder Sandbox folgt dieser Verbindung. | UUID der Verbindung |
+| `EBAY_DELETION_SETUP` | nein | Nur für den Erstaufbau einer neuen Production-App: Mit `true`, URL und Prüf-Token ausschließlich die Challenge beantworten. POST bleibt im Einrichtungsmodus 404. Nach Aktivierung des Keysets und Einrichtung der Verbindung wieder entfernen. Standard `false`. | `true` |
+| `EBAY_DELETION_CONNECTION_ID` | nein | Optionale feste Vorgabe für bestehende Installationen: UUID einer eBay-Verbindung derselben Entwickler-App und Umgebung. Ohne Vorgabe ordnet Haben eine einzelne Verbindung automatisch zu; bei mehreren wählst du unter Geld › Verbindungen. | UUID der Verbindung |
 | `LEXOFFICE_API_URL` | nein | Andere Basis-URL der Lexware-Office-API. Standard `https://api.lexware.io/v1` | `https://api.lexoffice.io/v1` |
 | `SEVDESK_API_URL` | nein | Andere Basis-URL der sevDesk-API, nur zum Testen oder falls sevDesk die Adresse ändert. Standard `https://my.sevdesk.de/api/v1`; Ablauf in [Umzug aus sevDesk](sevdesk.md) | `https://my.sevdesk.de/api/v1` |
 
@@ -104,8 +105,8 @@ In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unte
 
 | Was | Wo |
 | --- | --- |
-| Buchungen, Rechnungen (PDF und XML), Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexoffice und sevDesk | PostgreSQL, Volume `haben-db` |
-| Belegdateien und aus Lexoffice übernommene Dateien | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`) |
+| Buchungen, Rechnungen (XML), die PDFs der Dokumente aus der Zeit vor der Ablage im Belegverzeichnis, Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexoffice und sevDesk | PostgreSQL, Volume `haben-db` |
+| Belegdateien, aus Lexoffice übernommene Dateien und die PDFs der seither erzeugten Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Lohnabrechnungen | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`) |
 | ERiC, von Haben heruntergeladen | Volume `haben-eric` (Compose: `eric`), im Container `/var/lib/haben/eric` (`ERIC_DIR`). Lässt sich jederzeit neu laden, nicht im Backup |
 | ERiC-Logs | Volume `haben-eric-log` (Compose: `eric-log`), im Container `/var/lib/haben/eric-log` (`ERIC_LOG_DIR`). Nur zur Fehlersuche, nicht im Backup |
 | TLS-Zertifikate von Caddy | Volume `haben-caddy` |

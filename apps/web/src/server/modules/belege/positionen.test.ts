@@ -384,6 +384,59 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     expect.soft((await salden(id))[KONTEN[kontenrahmen].entnahme]).toBe(755);
   });
 
+  it.each(varianten)("Privatanteil in USD bei bekanntem und späterem Kurs (%s, %s, %s, #2470)", async (_basis, rahmen, art) => {
+    await reset(rahmen, art);
+    const daten = {
+      currency: "USD",
+      supplierName: "Telekom Deutschland GmbH",
+      supplierUstId: "",
+      documentDate: "2026-09-15",
+      payment: "bank",
+      dueDate: null,
+      note: "",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 502, originalTax: 95 }],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 301, description: "Telefon" },
+        { category: "privatentnahme", taxRate: 1900, net: 201, parentId: 1 },
+      ],
+    };
+    const wartend = await beleg(daten);
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.10" }], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    const sofort = await beleg(daten);
+    // 40 % von 5,42 € brutto = 2,17 €, von 0,86 € Steuer = 0,34 €. Für den Betrieb bleiben 0,52 € Vorsteuer.
+    for (const id of [sofort, wartend]) {
+      const betraege = await positionen(id);
+      expect(betraege.map(({ net, tax }) => [net, tax])).toEqual([
+        [273, 52],
+        [183, 34],
+      ]);
+      const { invoiceNumber } = (await documents.getDocument(id))!.document;
+      await documents.updateDocument(actor, id, { ...daten, invoiceNumber } as Parameters<typeof documents.updateDocument>[2]);
+      expect(await positionen(id)).toEqual(betraege);
+      await documents.bookDocument(actor, id);
+      expect((await salden(id))[KONTEN[rahmen].vorsteuer]).toBe(52);
+    }
+  });
+
+  it("verwendet bei identischem USD-Netto den passenden ganzen Satz (#2470)", async () => {
+    await reset("SKR03", "soll");
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.10" }], "bmf");
+    const id = await beleg({
+      currency: "USD",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 631, originalTax: 120 }],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 379 },
+        { category: "privatentnahme", taxRate: 1900, net: 252, parentId: 1 },
+      ],
+    });
+    // 39,90 % und 40 % ergeben dieselben USD-Cent. In Euro runden 40 % von 1,09 € auf 0,44 €.
+    expect((await positionen(id)).map(({ net, tax }) => [net, tax])).toEqual([
+      [345, 65],
+      [229, 44],
+    ]);
+  });
+
   it("in Fremdwährung zählt eine mitgeschickte Steuer der Entnahme nicht, ihre Steuer folgt dem Euro-Netto", async () => {
     await reset("SKR03", "soll");
     await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.25" }], "bmf");

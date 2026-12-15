@@ -3,7 +3,7 @@ import { buildNumberedConfirmationPdf, type NumberedConfirmationDocument } from 
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDate } from "../../../lib/format.ts";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { datumImBereich } from "../../../lib/jahre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -25,13 +25,11 @@ import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, lineLayoutOf, sellerFrom } from "./invoice-document.ts";
 import { acceptedQuote, confirmationQuoteDocument } from "./order-documents.ts";
 import { documentReferences } from "./order-references.ts";
-import { quoteDraftSchema } from "./quotes.ts";
+import { quoteDraftSchema } from "./quote-draft-schema.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
+import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
-const issueDate = z.iso.date().refine((date) => {
-  const year = Number(date.slice(0, 4));
-  return year >= ERSTES_JAHR && year <= LETZTES_JAHR;
-}, `Das Belegdatum muss zwischen ${ERSTES_JAHR} und ${LETZTES_JAHR} liegen.`);
+const issueDate = datumImBereich("Das Belegdatum");
 const fields = quoteDraftSchema.shape;
 export const directConfirmationSchema = z.strictObject({
   issueDate: issueDate.optional(),
@@ -156,6 +154,8 @@ const summaryColumns = {
   externalId: table.externalId,
   createdAt: table.createdAt,
   customer: sql<string>`${table.document} #>> '{buyer,name}'`,
+  // Beträge stehen in der Währung des Belegs; alte Bestätigungen ohne Feld sind in Euro (#516)
+  currency: sql<string>`coalesce(${table.document} #>> '{currency}', 'EUR')`,
   net: sql<number>`(${table.document} #>> '{totals,net}')::bigint`.mapWith(Number),
   gross: sql<number>`(${table.document} #>> '{totals,gross}')::bigint`.mapWith(Number),
 };
@@ -205,6 +205,7 @@ export async function createOrderConfirmation(
       (letterhead) => buildNumberedConfirmationPdf({ ...document, ...letterhead }),
       tx,
     );
+    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const [confirmation] = await tx
       .insert(table)
       .values({
@@ -216,7 +217,7 @@ export async function createOrderConfirmation(
         contactId,
         quoteId,
         document,
-        pdf: Buffer.from(pdf),
+        pdfSha256,
       })
       .returning(summaryColumns);
     return { confirmation: confirmation!, created: true };
@@ -246,6 +247,7 @@ export async function confirmationQuotePreview(id: string) {
     id,
     number: quote.number,
     customer: doc.buyer.name,
+    currency: doc.currency ?? "EUR",
     gross: doc.totals.gross,
     lines: doc.lines,
     selection: choices,
@@ -268,11 +270,18 @@ export async function listOrderConfirmations(query: { limit: number; offset: num
   return { data: rows, total: total!.count, limit: query.limit, offset: query.offset };
 }
 
+/** Alle Bestätigungen ohne Suche: Die Liste entscheidet damit zwischen Leerzustand und „Kein Treffer“ */
+export async function orderConfirmationCount() {
+  const [row] = await db.select({ count: count() }).from(table);
+  return row!.count;
+}
+
 export async function loadOrderConfirmationPdf(id: string) {
   const [row] = await db
-    .select({ pdf: table.pdf, number: table.number, language: sql<string>`${table.document} ->> 'language'` })
+    .select({ pdf: table.pdf, sha256: table.pdfSha256, number: table.number, language: sql<string>`${table.document} ->> 'language'` })
     .from(table)
     .where(eq(table.id, id));
-  if (!row) return null;
-  return { pdf: row.pdf, filename: `${row.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${row.number}.pdf` };
+  const pdf = row && (await generatedPdf(row.pdf, row.sha256));
+  if (!pdf) return null;
+  return { pdf, filename: `${row.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${row.number}.pdf` };
 }

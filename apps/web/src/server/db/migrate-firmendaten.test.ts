@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
+import { siegelFormate } from "./test-siegel-formate.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
@@ -92,14 +93,17 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           - 'archive_search' - 'founded_on' - 'invoice_counter_per_customer' - 'quote_counter_per_customer'
           - 'extraction_paused' - 'extraction_max_tokens_per_request' - 'extraction_requests_per_minute' - 'extraction_tokens_per_minute' - 'extraction_max_parallel'
           - 'mindestbestand' - 'postanschrift_adresszusatz' - 'postanschrift_strasse' - 'postanschrift_plz' - 'postanschrift_ort'
-          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' - 'regelbesteuerung_ab'
-          - 'wirtschaftsjahr_beginn' as value from company`,
+          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' - 'regelbesteuerung_ab' - 'bilanz_ab_jahr' - 'bilanz_einstieg' - 'wirtschaftsjahr_beginn' as value from company`,
       ).toEqual(before.company);
+      expect(await sql`select bilanz_ab_jahr,bilanz_einstieg from company`).toEqual([{ bilanz_ab_jahr: null, bilanz_einstieg: null }]);
       // Bisherige Einträge unverändert; neu sind nur die Zeile der Prüfung beim Update (Migration 0275, #1116) und das
       // Briefkopf-Profil mit dem bisherigen Layout für die eingerichtete Firma (Migration 0312, #113)
       // Dazu der Nachtrag von vat_items_since, das 0138 vor seinem Audit-Trigger anlegt, mit Hinweis (Migration 0339, #861)
-      // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038)
+      // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038); dann die Formate der Siegel und, wenn es
+      // schon Siegel gab, der Hinweis auf ihre Umstellung (Migration 0480, #2780)
       const audit = await sql`select * from audit_log order by seq`;
+      const { formate, spaeter } = await siegelFormate(sql);
+      const [{ bestand }] = (await sql`select count(*)::int as bestand from seals where format = 0`) as unknown as [{ bestand: number }];
       expect(audit.slice(0, before.audit.length)).toEqual(before.audit);
       expect(audit.slice(before.audit.length).map((a) => [a.table_name, a.action])).toEqual([
         ["journal_umstellung", "INSERT"],
@@ -107,6 +111,10 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ["vat_items_since", "INSERT"],
         ["audit_chain", "INSERT"],
         ["audit_hash_since", "INSERT"],
+        ...Array.from({ length: formate }, () => ["seal_formats", "INSERT"]),
+        ...(bestand > 0 ? [["seal_documents", "INSERT"]] : []),
+        // Spätere Formate und Arten legt je eine eigene Migration an (siegelFormate)
+        ...Array.from({ length: spaeter }, () => ["seal_formats", "INSERT"]),
       ]);
       expect(await sql`select * from journal_entries order by id`).toEqual(before.entries.map((entry) => ({ ...entry, gbr_partner_number: null })));
       expect(await sql`select to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung' as value from journal_lines l order by id`).toEqual(before.lines);

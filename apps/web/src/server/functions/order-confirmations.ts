@@ -3,14 +3,18 @@ import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
 import { notFound } from "@tanstack/react-router";
 import {
+  confirmationDeliveryState,
   confirmationQuotePreview,
+  confirmationToInvoice,
+  quoteBilledProblem,
   createOrderConfirmation,
   getOrderConfirmation,
   listDeliveryNotes,
   listOrderConfirmations,
+  orderConfirmationCount,
   orderConfirmationInputSchema,
 } from "../modules/rechnungen/index.ts";
-import { listContactChoices, listTextBlocks, listUnits, loadCompany, standardTexte } from "../modules/stammdaten/index.ts";
+import { editorArticles, listContactChoices, listTextBlocks, listUnits, loadCompany, standardTexte } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -19,7 +23,13 @@ const PAGE_SIZE = 50;
 export const getOrderConfirmations = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ search: z.string().trim().max(100).optional(), page: z.int().min(1).max(10_000_000).optional() }))
-  .handler(({ data }) => listOrderConfirmations({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }));
+  .handler(async ({ data }) => {
+    const [list, alle] = await Promise.all([
+      listOrderConfirmations({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }),
+      data.search ? orderConfirmationCount() : null,
+    ]);
+    return { ...list, alle: alle ?? list.total };
+  });
 
 export const getNewOrderConfirmation = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -27,14 +37,19 @@ export const getNewOrderConfirmation = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const base = { issueDate: today() };
     if (data) return { ...base, quote: await confirmationQuotePreview(data), direct: null };
-    const [contacts, units, { kleinunternehmer }, texts, textBlocks] = await Promise.all([
+    const [contacts, units, { kleinunternehmer }, texts, textBlocks, articles] = await Promise.all([
       listContactChoices("kunde"),
       listUnits(),
       loadCompany(),
       standardTexte("auftragsbestaetigung"),
       listTextBlocks(),
+      editorArticles(),
     ]);
-    return { ...base, quote: null, direct: { contacts, units: units.filter((u) => !u.archivedAt).map((u) => u.label), kleinunternehmer, texts, textBlocks } };
+    return {
+      ...base,
+      quote: null,
+      direct: { contacts, articles, units: units.filter((u) => !u.archivedAt).map((u) => u.label), kleinunternehmer, texts, textBlocks },
+    };
   });
 
 export const finalizeOrderConfirmation = createServerFn({ method: "POST" })
@@ -45,12 +60,27 @@ export const finalizeOrderConfirmation = createServerFn({ method: "POST" })
     return { id: confirmation.id, number: confirmation.number };
   });
 
-/** Eine Bestätigung mit ihren Lieferscheinen (#2479) */
+/** Eine Bestätigung mit ihren Lieferscheinen (#2479) und Rechnungen (#2828) */
 export const getOrderConfirmationDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(detailId)
   .handler(async ({ data }) => {
-    const confirmation = await getOrderConfirmation(data);
-    if (!confirmation) throw notFound();
-    return { confirmation, deliveryNotes: await listDeliveryNotes({ confirmationId: data }) };
+    const [confirmation, deliveryNotes, state] = await Promise.all([
+      getOrderConfirmation(data),
+      listDeliveryNotes({ confirmationId: data }),
+      confirmationDeliveryState(data),
+    ]);
+    if (!confirmation || !state) throw notFound();
+    // Wird das Angebot schon am Angebot oder über eine andere Bestätigung abgerechnet, steht der Grund statt des Knopfs (#2828)
+    const blocked = await quoteBilledProblem(confirmation.quoteId, undefined, confirmation.id);
+    return { confirmation, deliveryNotes, lines: state.lines, invoices: state.invoices, blocked };
+  });
+
+/** Rechnungsentwurf zur Bestätigung (#2828): alles noch nicht Berechnete oder nur das Gelieferte */
+export const invoiceFromConfirmation = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid(), scope: z.enum(["offen", "geliefert"]) }))
+  .handler(async ({ data, context }) => {
+    const invoice = await confirmationToInvoice(context.user.id, data.id, today(), { scope: data.scope });
+    return { id: invoice.id };
   });

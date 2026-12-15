@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { ANONYMOUS, firstLink, SESSION, USER, YEAR } from "./daten.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Zugang für die Steuerberatung (Roadmap Platz 10, Stufe 1), mit den Daten aus app.spec.ts: Der Inhaber lädt ein, die
@@ -21,7 +21,7 @@ async function axe(p: Page) {
 
 /** Der Inhaber erzeugt unter Einstellungen › Sicherheit einen Einladungslink */
 async function invite(owner: Page, label: string): Promise<string> {
-  await owner.goto("/einstellungen?bereich=sicherheit");
+  await gehe(owner, "/einstellungen?bereich=sicherheit");
   await owner.getByLabel("Bezeichnung").fill(label);
   await owner.getByRole("button", { name: "Einladungslink erzeugen" }).click();
   const link = owner.getByRole("textbox", { name: /Einladungslink für/ });
@@ -62,7 +62,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await eigene.page.getByLabel("Passwort").fill(USER.password);
   await eigene.page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
   await eigene.page.waitForURL((adresse) => !adresse.pathname.startsWith("/login"));
-  await eigene.page.goto(url);
+  await gehe(eigene.page, url);
   await expect(eigene.page.getByRole("heading", { name: "Einladung", exact: true })).toBeVisible();
   await expect(eigene.page.getByRole("link", { name: "Zu Haben" })).toHaveAttribute("href", "/");
   await eigene.page.getByRole("button", { name: "Abmelden" }).click();
@@ -72,14 +72,15 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
 
   // Ohne Konto: die Einladung einlösen
   const { context, page: stb } = await steuerberatung(browser);
-  await stb.goto(url);
+  await gehe(stb, url);
   await expect(stb.getByRole("heading", { name: "Zugang für die Steuerberatung" })).toBeVisible();
   expect(await axe(stb), "Einladung").toEqual([]);
   // Leer abgeschickt: Fehler an jedem Feld statt der Blase des Browsers, Fokus auf dem ersten (#2105)
   await stb.getByRole("button", { name: "Zugang anlegen" }).click();
   await expect(stb.getByLabel("Name")).toBeFocused();
   for (const feld of ["Name", "E-Mail", "Passwort"]) await expect(stb.getByLabel(feld), feld).toHaveAttribute("aria-invalid", "true");
-  await expect(stb.getByLabel("Passwort")).toHaveAccessibleDescription("Mindestens 12 Zeichen Gib ein Passwort ein.");
+  // Vorgelesen wird der Fehler vor dem Hinweis, wie er zu sehen ist (#3147)
+  await expect(stb.getByLabel("Passwort")).toHaveAccessibleDescription("Gib ein Passwort ein. Mindestens 12 Zeichen");
   expect(await axe(stb), "Einladung mit Fehlern").toEqual([]);
   await stb.getByLabel("Name").fill(KANZLEI.name);
   await stb.getByLabel("E-Mail").fill(KANZLEI.email);
@@ -137,7 +138,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await expect(stb.locator("tr[aria-current]").getByRole("link", { name: "Bank", exact: true })).toHaveCount(0);
   const beleg = await firstLink(stb, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
   expect(beleg, "app.spec.ts hat einen Beleg gebucht").not.toBeNull();
-  await stb.goto(beleg!);
+  await gehe(stb, beleg!);
   // Im Menü `⋯` des Kopfs nur, was nichts ändert: herunterladen, kein Löschen und kein neu Auslesen (#1975)
   await stb.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).click();
   await expect(stb.getByRole("menuitem")).toHaveText(["Original herunterladen"]);
@@ -149,6 +150,8 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await expect(stb.locator(".page-head").getByRole("link", { name: "PDF herunterladen" })).toBeVisible();
   await expect(stb.getByRole("button", { name: /Stornieren|senden/ })).toHaveCount(0);
   await expect(stb.getByRole("link", { name: "Neue Rechnung" })).toHaveCount(0);
+  // Lieferscheine sind nur für den Inhaber (#2995): an der Rechnung keine Karte
+  await expect(stb.getByRole("region", { name: "Lieferscheine" })).toHaveCount(0);
   expect((await stb.request.get(`/api/export/${YEAR}`)).status()).toBe(200);
   expect((await stb.request.get(beleg!.replace("/belege/", "/api/beleg/"))).status()).toBe(200);
 
@@ -162,6 +165,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   // Eine schreibende Server Function, wie sie der Inhaber aufruft (Einladung zurückziehen), mit der Sitzung der Steuerberatung
   await invite(owner, "Zweite Kanzlei");
   await owner.reload();
+  await warteAufHydrierung(owner);
   const revoke = owner.getByRole("button", { name: "Zurückziehen" }).first();
   const call = await captureServerFn(owner, () => revoke.click());
   const answer = await stb.evaluate(
@@ -174,6 +178,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   expect(answer.status).toBe(403);
   expect(answer.text).toContain("Lesezugriff");
   await owner.reload();
+  await warteAufHydrierung(owner);
   await expect(owner.getByRole("button", { name: "Zurückziehen" }).first()).toBeVisible();
 
   // Der Inhaber sieht die Anmeldung und sperrt den Zugang; die Sitzung endet sofort

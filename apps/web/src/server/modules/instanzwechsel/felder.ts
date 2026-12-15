@@ -101,6 +101,8 @@ export const FELDER = {
     ],
     {
       id: EINE_ZEILE,
+      bilanzAbJahr: "Gehört zu den Büchern und ihrer geprüften Eröffnung, nicht zu übertragbaren Einstellungen",
+      bilanzEinstieg: "Gehört zum festgeschriebenen Bilanzbeginn dieser Buchhaltung",
       journalAb: "Gelesen wird es nicht mehr (#1116), es entfällt mit modules/umstellung",
       wirtschaftsjahrBeginn: "Noch nicht einstellbar, überall 1; kommt mit der Einstellung in den Firmendaten in den Export (#2881)",
       calendarTokenHash: "Kalender-Abo der Fristen ist ein Zugang, in der neuen Instanz neu anlegen",

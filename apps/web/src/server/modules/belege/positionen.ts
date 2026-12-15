@@ -47,7 +47,7 @@ export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAc
 };
 
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId"> & Pick<Belegposition, "kost1Id" | "kost2Id">;
-type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null };
+type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null; originalTax?: Cents | null };
 
 /**
  * 100 % privat ist eine Privatentnahme: Positionen mit dieser Kategorie statt einer betrieblichen zu 0,00 € mit allem als

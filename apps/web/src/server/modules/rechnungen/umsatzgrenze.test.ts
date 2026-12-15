@@ -10,6 +10,7 @@ import { pruefeUmsatzgrenze, type UmsatzStand, UmsatzgrenzeError } from "./umsat
 
 const tx = {} as Tx;
 const rechnung = { kind: "rechnung" as const, issueDate: today(), taxTreatment: "kleinunternehmer" as const };
+const ku = { foundedOn: null, kleinunternehmer: true };
 const stand: UmsatzStand = async () => ({
   aktuell: { netto: 2_400_000 },
   vorjahr: { netto: 0 },
@@ -19,16 +20,42 @@ const stand: UmsatzStand = async () => ({
 
 describe("Kleinunternehmergrenze beim Festschreiben", () => {
   it("fragt mit dem übergebenen Umsatz zurück", async () => {
-    await expect(pruefeUmsatzgrenze(tx, rechnung, 50_000, null, stand)).resolves.toBeUndefined();
-    await expect(pruefeUmsatzgrenze(tx, rechnung, 200_000, null, stand)).rejects.toThrow(UmsatzgrenzeError);
+    await expect(pruefeUmsatzgrenze(tx, rechnung, 50_000, ku, stand)).resolves.toBeUndefined();
+    await expect(pruefeUmsatzgrenze(tx, rechnung, 200_000, ku, stand)).rejects.toThrow(UmsatzgrenzeError);
     const bestaetigt = { umsatz: 2_400_000, rechnung: 200_000, grenze: 2_500_000, vorjahresumsatz: undefined };
-    await expect(pruefeUmsatzgrenze(tx, rechnung, 200_000, null, stand, bestaetigt)).resolves.toBeUndefined();
+    await expect(pruefeUmsatzgrenze(tx, rechnung, 200_000, ku, stand, bestaetigt)).resolves.toBeUndefined();
   });
 
   it("fragt den Umsatz nicht ab, wo es keine Rückfrage gibt", async () => {
     const nieGefragt = vi.fn(stand);
-    await expect(pruefeUmsatzgrenze(tx, { ...rechnung, taxTreatment: "regulaer" }, 200_000, null, nieGefragt)).resolves.toBeUndefined();
+    await expect(pruefeUmsatzgrenze(tx, { ...rechnung, taxTreatment: "regulaer" }, 200_000, ku, nieGefragt)).resolves.toBeUndefined();
     expect(nieGefragt).not.toHaveBeenCalled();
+  });
+
+  // #2014: Heute regelbesteuert, rechnet eine Rechnung nach § 19 eine Leistung von vor dem Wechsel ab
+  const vorjahr = `${Number(today().slice(0, 4)) - 1}-12-15`;
+  const ausDemVorjahr = { ...rechnung, serviceFrom: vorjahr, serviceTo: vorjahr };
+  const regel = { ...ku, kleinunternehmer: false };
+
+  it("fragt nicht, wenn die Firma heute regelbesteuert ist und die Leistung im Vorjahr lag", async () => {
+    const nieGefragt = vi.fn(stand);
+    await expect(pruefeUmsatzgrenze(tx, ausDemVorjahr, 200_000, regel, nieGefragt)).resolves.toBeUndefined();
+    expect(nieGefragt).not.toHaveBeenCalled();
+  });
+
+  // Eine Leistung aus dem Jahr des Wechsels lehnt schon die Prüfung der Behandlung ab (kleinunternehmerFuerLeistungstag,
+  // Entscheidung in #2851; Postgres-Test „Wechsel mitten im Jahr“); bis hierher kommt nur eine aus einem Vorjahr
+  it("fragt nicht, wenn die Firma heute regelbesteuert ist, auch ohne Leistungsangabe", async () => {
+    const nieGefragt = vi.fn(stand);
+    await expect(pruefeUmsatzgrenze(tx, rechnung, 200_000, regel, nieGefragt)).resolves.toBeUndefined();
+    expect(nieGefragt).not.toHaveBeenCalled();
+  });
+
+  // Wer heute noch Kleinunternehmer ist, wird auch für eine Leistung aus dem Vorjahr gefragt: Das Entgelt fließt im
+  // laufenden Jahr zu und zählt zu dessen Gesamtumsatz (Abschn. 19.1 Abs. 2, 19.3 UStAE); die Rückfrage entfällt nur bei
+  // heute regelbesteuerter Firma (#2014, Vorgabe im Issue)
+  it("fragt weiter, wenn die Firma heute Kleinunternehmer ist und die Leistung im Vorjahr lag", async () => {
+    await expect(pruefeUmsatzgrenze(tx, ausDemVorjahr, 200_000, ku, stand)).rejects.toThrow(UmsatzgrenzeError);
   });
 
   // Im Build bündelt Nitro Plugins und Server Functions getrennt, jedes mit einer eigenen Kopie dieses Moduls; ein beim
@@ -36,6 +63,6 @@ describe("Kleinunternehmergrenze beim Festschreiben", () => {
   it("rechnet in jeder Kopie des Moduls gleich", async () => {
     vi.resetModules();
     const kopie = await import("./umsatzgrenze.ts");
-    await expect(kopie.pruefeUmsatzgrenze(tx, rechnung, 200_000, null, stand)).rejects.toThrow(kopie.UmsatzgrenzeError);
+    await expect(kopie.pruefeUmsatzgrenze(tx, rechnung, 200_000, ku, stand)).rejects.toThrow(kopie.UmsatzgrenzeError);
   });
 });

@@ -43,16 +43,28 @@ const zwischen = (wert: number, von: number, bis: number) => Math.min(Math.max(w
  * Vorzeichen teilt belegAnteile je für sich.
  */
 export function bruttoAnteile(betrag: NettoSteuer, privateShare: Prozent): { business: NettoSteuer; private: NettoSteuer } {
-  const { net, tax } = betrag;
+  return teileBrutto(betrag, (cents) => anteilInCent(cents, privateShare));
+}
+
+/** B2 mit dem Verhältnis zweier Bruttobeträge in Belegwährung, ohne Zwischenrundung auf Prozent. */
+export function bruttoAnteileNachBetrag(betrag: NettoSteuer, teil: Cents, gesamt: Cents) {
+  const nenner = BigInt(Math.abs(gesamt));
+  return teileBrutto(betrag, (cents) => {
+    if (nenner === 0n) return 0;
+    const produkt = BigInt(Math.abs(cents)) * BigInt(Math.abs(teil));
+    return Math.sign(cents) * Number((2n * produkt + nenner) / (2n * nenner)) + 0;
+  });
+}
+
+function teileBrutto({ net, tax }: NettoSteuer, anteil: (betrag: Cents) => Cents) {
   if ((net < 0 && tax > 0) || (net > 0 && tax < 0)) {
-    const netto = belegAnteile(net, privateShare);
-    const steuer = belegAnteile(tax, privateShare);
-    return { business: { net: netto.business, tax: steuer.business }, private: { net: netto.private, tax: steuer.private } };
+    const privat = { net: anteil(net), tax: anteil(tax) };
+    return { business: { net: net - privat.net, tax: tax - privat.tax }, private: privat };
   }
   const vorzeichen = net + tax < 0 ? -1 : 1;
   const [n, t] = [Math.abs(net), Math.abs(tax)];
-  const brutto = anteilInCent(n + t, privateShare);
-  const steuer = zwischen(anteilInCent(t, privateShare), Math.max(0, brutto - n), Math.min(t, brutto));
+  const brutto = anteil(n + t);
+  const steuer = zwischen(anteil(t), Math.max(0, brutto - n), Math.min(t, brutto));
   // + 0 macht aus −0 eine 0, damit eine gespiegelte 0 gleich 0 bleibt
   const privat = { net: vorzeichen * (brutto - steuer) + 0, tax: vorzeichen * steuer + 0 };
   return { business: { net: net - privat.net, tax: tax - privat.tax }, private: privat };

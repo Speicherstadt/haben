@@ -5,13 +5,14 @@ import { useId, useState } from "react";
 import { ElsterSubmit } from "../../components/ElsterSubmit.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { ELSTER_KIND_LABEL, elsterNotice, zahllastFakt } from "../../lib/elster.ts";
-import { formatDate, formatDateTime } from "../../lib/format.ts";
+import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { type getAusschuettungen, reverseAusschuettungFn, submitKapEStFn } from "../../server/functions/ausschuettung.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
-import { OutcomeStatus } from "../../components/Status.tsx";
+import { HistoryList, outcomeError, outcomeStatus } from "../../components/HistoryList.tsx";
 import { Status } from "../../components/Status.tsx";
 import { EmpfaengerTabelle, faelligkeit } from "./-ausschuettungen-neu.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 export type Data = Awaited<ReturnType<typeof getAusschuettungen>>;
 
@@ -52,6 +53,7 @@ export function Steuerbescheinigungen({ a }: { a: Ausschuettung }) {
 export function AusschuettungCard({ data, a }: { data: Data; a: Ausschuettung }) {
   const router = useRouter();
   const submit = useServerFn(submitKapEStFn);
+  const abwarten = useElsterAuftrag();
   const reverse = useServerFn(reverseAusschuettungFn);
   const { busy, notice, setNotice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
@@ -101,27 +103,23 @@ export function AusschuettungCard({ data, a }: { data: Data; a: Ausschuettung })
             footer="Die einbehaltenen Steuern überweist du bis zum 10. des Folgemonats; im Bankabgleich ordnest du die Zahlung „Kapitalertragsteuer an das Finanzamt“ zu."
             onSubmit={(kind, pin) =>
               run(async () => {
-                const result = await submit({ data: { id: a.id, kind, pin } });
+                const result = await abwarten(submit({ data: { id: a.id, kind, pin } }));
                 setNotice(elsterNotice(kind, result, "Übermittelt."));
                 await router.invalidate();
               })
             }
           />
-          <div className="stack" style={{ gap: 8 }}>
-            {a.history.map((h) => (
-              <div key={h.id} className="history-row">
-                <span className="small">
-                  {ELSTER_KIND_LABEL[h.kind]} <OutcomeStatus ok={h.ok}>{h.ok ? "OK" : `Fehler ${h.code}`}</OutcomeStatus> {formatDateTime(h.createdAt)}
-                  {h.transferTicket ? ` · Ticket ${h.transferTicket}` : ""}
-                </span>
-                {h.ok && h.kind !== "validate" && (
-                  <a href={`/api/protokoll/${h.id}`} target="_blank" rel="noreferrer" className="small">
-                    Protokoll
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
+          <HistoryList
+            label={`Verlauf ${titel}`}
+            entries={a.history.map((h) => ({
+              id: h.id,
+              title: ELSTER_KIND_LABEL[h.kind],
+              facts: [h.transferTicket && `Ticket ${h.transferTicket}`],
+              error: outcomeError(h),
+              protocolHref: h.ok && h.kind !== "validate" ? `/api/protokoll/${h.id}` : undefined,
+              status: outcomeStatus(h.ok, h.createdAt),
+            }))}
+          />
         </div>
       )}
       {!a.storniert && !a.angemeldet && (

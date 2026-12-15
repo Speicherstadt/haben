@@ -9,13 +9,13 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Migrationen 0464 und 0465 (#2880): Die Spalte company.wirtschaftsjahr_beginn kommt mit 1 dazu, und vier Funktionen lesen
- * sie statt das Kalenderjahr fest einzubauen. Der Bestand hier ist vor 0464 gebucht, abgeschlossen und versiegelt: ein
+ * Migrationen 0490 und 0491 (#2880): Die Spalte company.wirtschaftsjahr_beginn kommt mit 1 dazu, und die Funktionen lesen
+ * sie statt das Kalenderjahr fest einzubauen. Der Bestand hier ist vor 0490 gebucht, abgeschlossen und versiegelt: ein
  * abgeschlossenes Jahr 2025 mit Buchungen am 01.01. und 31.12., je eine Anlage mit AfA 2025 und Abgang am 31.12.2025
- * bzw. 01.01.2026. Danach müssen Siegel, Hash-Kette, Prüfwert des Abschlusses und Sollbestand gleich sein und die
- * Sperren an denselben Tagen greifen.
+ * bzw. 01.01.2026. Danach müssen Siegel, bestehende Hash-Kette, Prüfwert des Abschlusses und Sollbestand gleich sein und
+ * die Sperren an denselben Tagen greifen.
  */
-describe.skipIf(!testDatabaseUrl)("Migrationen 0464 und 0465: Wirtschaftsjahr (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migrationen 0490 und 0491: Wirtschaftsjahr (Postgres)", () => {
   let sql: postgres.Sql;
   let vorher: {
     siegel: { table_name: string; row_id: string; digest: string }[];
@@ -33,7 +33,7 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0464 und 0465: Wirtschaftsjahr (P
     const vorherFolder = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     cpSync(MIGRATIONS, vorherFolder, { recursive: true });
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0464_wirtschaftsjahr_beginn");
+    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0490_wirtschaftsjahr_beginn");
     writeFileSync(join(vorherFolder, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");
@@ -89,7 +89,11 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0464 und 0465: Wirtschaftsjahr (P
 
   it("lässt Siegel, Hash-Kette und den Prüfwert des Abschlusses 2025 unverändert und meldet nichts", async () => {
     expect(await sql`select table_name, row_id, digest from seals order by table_name, row_id`).toEqual(vorher.siegel);
-    expect(await sql`select seq, row_hash from audit_log order by seq`).toEqual(vorher.kette);
+    expect(await sql`select seq, row_hash from audit_log where seq <= ${vorher.kette.at(-1)!.seq} order by seq`).toEqual(vorher.kette);
+    expect(await sql`select table_name, action from audit_log where seq > ${vorher.kette.at(-1)!.seq} order by seq`).toEqual([
+      { table_name: "seal_formats", action: "INSERT" },
+      { table_name: "seal_formats", action: "INSERT" },
+    ]);
     expect(vorher.pruefwert[0]!.entries).toBe(5);
     expect(await sql`select entries, digest from haben_year_digest(2025)`).toEqual(vorher.pruefwert);
     expect(await sql`select art, tabelle, zeile, befund from haben_integrity_problems()`).toEqual([]);

@@ -6,7 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * Jahresgrenze der Datenbank (Refs #701). Vier Funktionen rechnen mit dem Jahr eines Datums: die Sperre abgeschlossener
  * Jahre und ihr Prüfwert (haben_check_year_open, haben_year_digest), die Sperre für den Abgang gebuchter Anlagen
- * (haben_reject_booked_asset) und das Siegel der AfA (haben_seal_digest). Bis 0465 bauten sie das Kalenderjahr fest ein;
+ * (haben_reject_booked_asset) und das Siegel der AfA (haben_doc_asset_depreciations_2). Bis 0491 bauten sie das Kalenderjahr fest ein;
  * seitdem folgen sie company.wirtschaftsjahr_beginn. Die Tests halten fest, was bei Kalenderjahr am 31.12. und am 01.01.
  * gilt, und dasselbe bei Beginn Oktober am 30.09. und am 01.10.
  */
@@ -176,7 +176,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
             return error.found;
           });
       expect(await nachAenderung("2027-01-01")).toEqual([]);
-      expect(await nachAenderung("2026-12-31")).toEqual([{ tabelle: "asset_depreciations", zeile: afa, befund: "Inhalt passt nicht zum Siegel" }]);
+      expect(await nachAenderung("2026-12-31")).toEqual([{ tabelle: "asset_depreciations", zeile: afa, befund: "Tabellen weichen vom Dokument ab" }]);
     });
 
     it("folgt bei Beginn Oktober dem Wirtschaftsjahr: Abgang am 30.09.2026 fest und im Siegel, am 01.10.2026 offen", async () => {
@@ -199,7 +199,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
           if (!error.found) throw error;
           return error.found;
         });
-      expect(befund).toEqual([{ tabelle: "asset_depreciations", zeile: fest.afa, befund: "Inhalt passt nicht zum Siegel" }]);
+      expect(befund).toEqual([{ tabelle: "asset_depreciations", zeile: fest.afa, befund: "Tabellen weichen vom Dokument ab" }]);
     });
   });
 

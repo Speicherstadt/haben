@@ -39,12 +39,16 @@ const zahl = (knoten: Knoten | undefined, wert: number) => knoten?.type === "Lit
 
 /** Stelle der Klammer, die die erste öffnende Klammer im Text schließt, sonst -1 */
 function passendeKlammer(text: string): number {
-  let tiefe = 0;
-  for (let i = text.indexOf("("); i >= 0 && i < text.length; i++) {
-    if (text[i] === "(") tiefe++;
-    else if (text[i] === ")" && --tiefe === 0) return i;
-  }
-  return -1;
+  const start = text.indexOf("(");
+  if (start < 0) return -1;
+  return [...text.slice(start).matchAll(/[()]/g)].reduce(
+    (zustand, match) => {
+      if (zustand.gefunden >= 0) return zustand;
+      const tiefe = zustand.tiefe + (match[0] === "(" ? 1 : -1);
+      return tiefe === 0 ? { tiefe, gefunden: start + match.index } : { tiefe, gefunden: -1 };
+    },
+    { tiefe: 0, gefunden: -1 },
+  ).gefunden;
 }
 
 /** SQL-Aufrufe in einem Textstück bis zu ihrer schließenden Klammer; endet das Stück vorher, mit dem folgenden Ausdruck */

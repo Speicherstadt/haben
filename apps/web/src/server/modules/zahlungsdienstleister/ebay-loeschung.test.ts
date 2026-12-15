@@ -1,5 +1,5 @@
 import { generateKeyPairSync, sign } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type postgres from "postgres";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
@@ -32,6 +32,11 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
       EBAY_DELETION_CONNECTION_ID: "00000000-0000-4000-8000-000000000001",
     });
     modul = await import("./ebay-loeschung.ts");
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test:eBay-Einrichtung', true)`;
+      await tx`insert into psp_connections (id, provider, name, account_id, ciphertext, fetch_from, abruf_start)
+        values ('00000000-0000-4000-8000-000000000001', 'ebay', 'Mein eBay-Konto', 'muster', decode('00', 'hex'), '2026-01-01', '2026-01-01')`;
+    });
   }, 60_000);
   afterAll(async () => {
     await sql?.end();
@@ -54,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
     expect(JSON.stringify(audit)).not.toMatch(/privat|ciphertext/);
   });
   it("speichert weder manipulierte noch unsignierte Meldungen", async () => {
-    expect((await modul.empfangeEbayLoeschung(post(body, ""), key)).status).toBe(412);
+    expect((await modul.empfangeEbayLoeschung(post(body, ""), key)).status).toBe(404);
     expect((await modul.empfangeEbayLoeschung(post(body.replace("privater-name", "fremd")), key)).status).toBe(412);
     expect((await modul.ebayLoeschmeldungen()).anzahl).toBe(1);
   });
@@ -68,13 +73,29 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
     ).toBe(503);
     expect((await modul.empfangeEbayLoeschung(post("x".repeat(32769)), key)).status).toBe(413);
   });
+  it("weist ungültige Anfragen nach Methode und Header mit 404 ab, bevor sie die Datenbank fragen", async () => {
+    const { db } = await import("../../db/index.ts");
+    const select = vi.spyOn(db, "select");
+    try {
+      const url = "https://meldungen.example/api/eingang/ebay-kontoloeschung";
+      expect((await modul.empfangeEbayLoeschung(new Request(url, { method: "PUT" }), key)).status).toBe(404);
+      expect((await modul.empfangeEbayLoeschung(post(body, ""), key)).status).toBe(404);
+      expect((await modul.empfangeEbayLoeschung(post(body, "x".repeat(4097)), key)).status).toBe(404);
+      const text = new Request(url, { method: "POST", headers: { "content-type": "text/plain", "x-ebay-signature": signature }, body });
+      expect((await modul.empfangeEbayLoeschung(text, key)).status).toBe(404);
+      expect((await modul.empfangeEbayLoeschung(new Request(url), key)).status).toBe(404);
+      expect(select).not.toHaveBeenCalled();
+    } finally {
+      select.mockRestore();
+    }
+  });
   it("verwendet für die Challenge die konfigurierte URL und erlaubt kein Auslesen gespeicherter Meldungen", async () => {
     const response = await modul.empfangeEbayLoeschung(new Request("https://fremd.example/api/eingang/ebay-kontoloeschung?challenge_code=abc"), key);
     const { challengeAntwort } = await import("./ebay-loeschung-protokoll.ts");
     expect(await response.json()).toEqual({
       challengeResponse: challengeAntwort("abc", "t".repeat(32), "https://meldungen.example/api/eingang/ebay-kontoloeschung"),
     });
-    expect((await modul.empfangeEbayLoeschung(new Request("https://fremd.example/api/eingang/ebay-kontoloeschung"), key)).status).toBe(400);
+    expect((await modul.empfangeEbayLoeschung(new Request("https://fremd.example/api/eingang/ebay-kontoloeschung"), key)).status).toBe(404);
   });
   it("lässt sich nicht versehentlich per TRUNCATE leeren", async () => {
     await expect(sql`truncate ebay_deletion_notifications`).rejects.toThrow();
@@ -133,7 +154,7 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
       expect((await modul.ebayLoeschmeldungen()).eingerichtet).toBe(false);
       e.EBAY_DELETION_CONNECTION_ID = undefined;
       setup.EBAY_DELETION_SETUP = false;
-      expect((await modul.empfangeEbayLoeschung(challenge(), key)).status).toBe(404);
+      expect((await modul.empfangeEbayLoeschung(challenge(), key)).status).toBe(200);
       setup.EBAY_DELETION_SETUP = true;
       expect((await modul.empfangeEbayLoeschung(challenge(), key)).status).toBe(200);
       expect((await modul.empfangeEbayLoeschung(post(), key)).status).toBe(404);
@@ -142,6 +163,17 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
     } finally {
       e.EBAY_DELETION_CONNECTION_ID = id;
       setup.EBAY_DELETION_SETUP = bisher;
+    }
+  });
+  it("verwendet eine vorhandene eBay-Verbindung ohne interne UUID in der Serverkonfiguration", async () => {
+    const e = (await import("../../env.ts")).env();
+    const id = e.EBAY_DELETION_CONNECTION_ID;
+    try {
+      e.EBAY_DELETION_CONNECTION_ID = undefined;
+      expect((await modul.ebayLoeschmeldungen()).eingerichtet).toBe(true);
+      expect((await modul.empfangeEbayLoeschung(post(), key)).status).toBe(204);
+    } finally {
+      e.EBAY_DELETION_CONNECTION_ID = id;
     }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Millis } from "./invoice.ts";
-import { allocationSchema, flaecheIssues, flaecheMoeglich, flaechenRechnung, flaechenSatz } from "./privatanteil-flaeche.ts";
+import { allocationSchema, flaecheIssues, flaecheMoeglich, flaechenRechnung, flaechenSatz, flaecheZeileText } from "./privatanteil-flaeche.ts";
 
 const qm = (n: number): Millis => Math.round(n * 1000);
 const flaeche = (business: number, total: number) => ({ kind: "area" as const, business: qm(business), total: qm(total) });
@@ -56,9 +56,10 @@ describe("allocationSchema (#2721)", () => {
   });
 });
 
-describe("flaecheMoeglich (#2721)", () => {
-  it("nur bei Miete für Geschäftsräume", () => {
+describe("flaecheMoeglich (#2721, #2853)", () => {
+  it("bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer", () => {
     expect(flaecheMoeglich("miete")).toBe(true);
+    expect(flaecheMoeglich("arbeitszimmer")).toBe(true);
     expect(flaecheMoeglich("telefon")).toBe(false);
     expect(flaecheMoeglich(null)).toBe(false);
   });
@@ -133,9 +134,23 @@ describe("flaecheIssues (#2721)", () => {
     expect(flaecheIssues([{ ...entnahme, parentId: null }])).toEqual(["Position 1: Eine Fläche gibt es nur an einem Privatanteil"]);
   });
 
-  it("nur unter Miete für Geschäftsräume", () => {
+  it("nennt die Kategorie, bei der es keinen Anteil nach Fläche gibt (#2853)", () => {
     expect(flaecheIssues([{ ...miete, category: "telefon" }, entnahme])).toEqual([
-      "Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume",
+      "Position 2: Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
     ]);
+  });
+
+  it("bleibt ohne Kategorie lesbar (#2853)", () => {
+    // Der Serverpfad (positionen.ts) macht aus null ein "", bevor flaecheIssues prueft
+    expect(flaecheIssues([{ ...miete, category: null }, entnahme])).toEqual([
+      "Position 2: Für diese Kategorie gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
+    ]);
+    expect(flaecheZeileText("")).toBe(
+      "Für diese Kategorie gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
+    );
+  });
+
+  it("auch unter dem Arbeitszimmer, wie unter der Miete (#2853)", () => {
+    expect(flaecheIssues([{ ...miete, category: "arbeitszimmer" }, entnahme])).toEqual([]);
   });
 });

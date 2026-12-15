@@ -1,0 +1,11 @@
+language js(typescript, jsx);
+
+// Karten (Klasse card) haben keine eigene Breite im style: Seitenkopf, Kennzahlen, Formulare und Listen nutzen dieselbe
+// Breite (DESIGN.md, Seitenbreite); lange Felder teilt form-row oder form-grid in Spalten. Fließtext darf schmaler sein
+// (maxWidth am Absatz), die Karte nicht. Bewusst anders: `// biome-ignore lint/plugin: Grund` davor. Berechnete Klassen
+// sieht das Muster, solange der Klassenname als Text darin steht.
+or { `<$tag $props>$children</$tag>`, `<$tag $props />` } as $karte where {
+    $props <: r"(?s).*className=.*[\"'`](?:[^\"'`]* )?card[ \"'`].*",
+    $props <: r"(?s).*style=\{\{[^}]*\b(?:maxWidth|width)\s*:.*",
+    register_diagnostic(span=$karte, message="Karte mit eigener Breite im style: Karten und Formulare nutzen die Breite der Seite (DESIGN.md, Seitenbreite). Bewusst anders: // biome-ignore lint/plugin: Grund.", severity="error")
+}

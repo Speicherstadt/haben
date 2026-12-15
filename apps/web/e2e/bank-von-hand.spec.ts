@@ -106,8 +106,26 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await expect(page.getByRole("menuitem", { name: "Umsatz eintragen …" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Am oder vor dem letzten importierten Tag nicht
+  // Leer abgeschickt: Die Meldung steht am Feld, der Fokus dort, keine Blase des Browsers (reportValidity zeigte sie
+  // auch mit noValidate, HTML Standard „report validity“)
   await umsaetze.getByRole("button", { name: "Umsatz eintragen" }).click();
+  await page.evaluate(() => {
+    const original = HTMLFormElement.prototype.reportValidity;
+    const fenster = window as unknown as { blasen: number };
+    fenster.blasen = 0;
+    HTMLFormElement.prototype.reportValidity = function (this: HTMLFormElement) {
+      const gueltig = original.call(this);
+      if (!gueltig) fenster.blasen++;
+      return gueltig;
+    };
+  });
+  await dialog.getByRole("button", { name: "Eintragen" }).click();
+  const buchungstag = dialog.getByLabel("Buchungstag");
+  await expect(buchungstag).toBeFocused();
+  await expect(buchungstag).toHaveAccessibleDescription(/Buchungstag fehlt\./);
+  expect(await page.evaluate(() => (window as unknown as { blasen: number }).blasen)).toBe(0);
+
+  // Am oder vor dem letzten importierten Tag nicht
   await formular("2026-10-02")();
   await expect(dialog.getByRole("alert")).toContainText(/Für .+ sind Umsätze bis 02\.10\.2026 importiert\./);
 
@@ -194,7 +212,7 @@ async function anfangsbestandEintragen(page: Page, kontoId: string) {
   await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
   await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
   const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
-  await expect(dialog.getByLabel("Stichtag")).toHaveValue("2026-10-01");
+  await expect(dialog.getByLabel("Stichtag")).toHaveValue("01.10.2026");
   await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Trag den Stand nicht zusätzlich als Umsatz ein/);
   // Ein Privatkonto zeigt keinen Stand
   await dialog.getByLabel("Zweck", { exact: true }).selectOption("privat");

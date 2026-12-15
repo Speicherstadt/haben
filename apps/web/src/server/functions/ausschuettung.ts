@@ -10,7 +10,7 @@ import {
   steuerbescheinigungenDesJahres,
   submitKapESt,
 } from "../modules/ausschuettung/index.ts";
-import { elsterClient, elsterMode, loadActiveCertificate } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -68,7 +68,18 @@ export const reverseAusschuettungFn = createServerFn({ method: "POST" })
 export const submitKapEStFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional() }))
-  .handler(async ({ data, context }) => {
-    const result = await submitKapESt(context.user.id, data.id, elsterClient(), { kind: data.kind, pin: data.pin, herstellerId: env().ELSTER_HERSTELLER_ID });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `kapest.${data.id}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitKapESt(context.user.id, data.id, elsterClient(), {
+          kind: data.kind,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );

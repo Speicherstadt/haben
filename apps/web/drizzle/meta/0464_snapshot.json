@@ -1,5 +1,5 @@
 {
-  "id": "498be5eb-6f1b-47d7-9e9f-15e7bb65d9db",
+  "id": "e8b39e84-1cda-4759-a140-243c2878b23c",
   "prevId": "c4e10e27-68a1-45b2-8115-4746bbe4e8ab",
   "version": "7",
   "dialect": "postgresql",
@@ -4598,13 +4598,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "wirtschaftsjahr_beginn": {
-          "name": "wirtschaftsjahr_beginn",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
           "type": "boolean",
@@ -4888,10 +4881,6 @@
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",
           "value": "\"company\".\"extraction_max_parallel\" between 1 and 20"
-        },
-        "company_wirtschaftsjahr_beginn": {
-          "name": "company_wirtschaftsjahr_beginn",
-          "value": "\"company\".\"wirtschaftsjahr_beginn\" between 1 and 12"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",
@@ -8416,6 +8405,107 @@
         }
       },
       "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.elster_jobs": {
+      "name": "elster_jobs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acknowledged_at": {
+          "name": "acknowledged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "elster_jobs_running": {
+          "name": "elster_jobs_running",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"elster_jobs\".\"status\" = 'running'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "elster_jobs_key": {
+          "name": "elster_jobs_key",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

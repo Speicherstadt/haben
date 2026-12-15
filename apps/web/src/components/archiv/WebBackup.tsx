@@ -7,6 +7,8 @@ import { getImportStatus } from "../../server/functions/umzug-status.ts";
 import { FilePicker } from "../FilePicker.tsx";
 import { Field } from "../Field.tsx";
 import { KonsolenWarnung } from "./KonsolenWarnung.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
+import { NewTabLink } from "../NewTabLink.tsx";
 
 const SCRIPT_URL = "/lexware-sicherung.js";
 
@@ -100,11 +102,11 @@ export function WebBackup() {
         <button type="button" className="btn" onClick={() => void copyScript()}>
           {copied ? "Kopiert" : "Skript kopieren"}
         </button>
-        <a className="btn" href={SCRIPT_URL} target="_blank" rel="noreferrer">
+        <NewTabLink className="btn" href={SCRIPT_URL}>
           Skript ansehen
-        </a>
+        </NewTabLink>
       </div>
-      <form className="stack" onSubmit={onSubmit} style={{ gap: 12 }}>
+      <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)} style={{ gap: 12 }}>
         <Field label="Teile der Sicherung (ZIP)">{(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}</Field>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={busy}>
