@@ -92,7 +92,7 @@ export async function assertNichtAusgebucht(tx: Tx, ids: string[]): Promise<void
 }
 
 /**
- * Stornorechnung mit allen Positionen negativ, sofort festgeschrieben; festgeschriebene Korrekturen der Rechnung
+ * Stornorechnung mit umgekehrten Vorzeichen, sofort festgeschrieben. Festgeschriebene Korrekturen der Rechnung
  * bekommen je ein eigenes Storno. Entwurf und Festschreiben in einer Transaktion:
  * Schlägt das Festschreiben fehl oder bricht der Server ab, bleibt kein Storno-Entwurf zurück.
  */
@@ -166,7 +166,7 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
   });
 }
 
-/** Rechnungskorrektur als Entwurf: Positionen negativ übernommen, zum Anpassen; die Anhänge der Rechnung kommen mit (#2166). */
+/** Entwurf mit umgekehrten Vorzeichen der Leistungen. Die Anhänge der Rechnung kommen mit (#2166). */
 export async function createCorrection(actor: string, id: string, today: string): Promise<Invoice> {
   const { invoice, lines } = await finalOriginal(id);
   return withActor(actor, async (tx) => {
