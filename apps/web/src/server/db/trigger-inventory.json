@@ -4679,8 +4679,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "cbf76fe7b4bbd70c28f79a9cfa756a301f98fd3e789eb70ddb9bc8323f97b53f",
-      "definitionHash": "6bf286f5889f80637847dd78e0b0a6881bfe45c3f59a40a6b14a7c25cbca39b7"
+      "sourceHash": "3f25f7744feb76425a3ff7ac46b389e6529435d7b497bd4bab4791b7fe3e43ca",
+      "definitionHash": "c35fb8600342990cda05f73870215ecf127cfa54d68dbab145737c90df956d48"
     },
     {
       "name": "public.haben_counter_monotonic()",
