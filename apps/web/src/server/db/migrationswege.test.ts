@@ -56,11 +56,26 @@ describe.skipIf(!testDatabaseUrl)("Stand nach einer Migration (Postgres)", () =>
   });
 
   // Kleine Tabellen in einer leeren Datenbank: Bei einer richtigen Installation verhindern die Sperren solche Updates.
+  async function testtabellen(client: postgres.Sql) {
+    await client`create temporary table seals as select 1 as id, 'invoices' as table_name, '1' as row_id, 1 as format, 'alt' as digest,
+        timestamptz '2026-03-01 10:00:00.123456+00' as created_at`;
+    await client`create temporary table audit_log as select 1 as seq, 'anfang' as row_hash, 'invoices' as table_name, 'INSERT' as action, '{}'::jsonb as new_value`;
+    await client`create temporary table seal_formats (format integer)`;
+  }
+
+  it("erkennt gerundete Siegelzeiten trotz unverändertem Digest", async () => {
+    await frischeDatenbank(async (client) => {
+      await testtabellen(client);
+      const pruefen = await nachweis(client, []);
+      await pruefen();
+      await client`alter table seals alter column created_at type timestamptz(3)`;
+      await expect(pruefen()).rejects.toThrow("Siegel");
+    });
+  });
+
   it("unterscheidet geänderte Siegel, geänderte Hashes und zusätzliche Audit-Einträge", async () => {
     await frischeDatenbank(async (client) => {
-      await client`create temporary table seals as select 1 as id, 'invoices' as table_name, '1' as row_id, 1 as format, 'alt' as digest`;
-      await client`create temporary table audit_log as select 1 as seq, 'anfang' as row_hash, 'invoices' as table_name, 'INSERT' as action, '{}'::jsonb as new_value`;
-      await client`create temporary table seal_formats (format integer)`;
+      await testtabellen(client);
       const pruefen = await nachweis(client, []);
       await pruefen();
       await client`update seals set digest = 'neu'`;
