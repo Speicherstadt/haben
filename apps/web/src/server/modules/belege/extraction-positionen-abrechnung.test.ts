@@ -51,7 +51,8 @@ describe("Abrechnung: die Kostenzeilen bleiben die Aufstellung (#3005)", () => {
     expect(betrag(felder)).toBe("-33,20\u00a0€");
     expect(felder.statedGross).toBe(-3_320);
     // Der Merker trägt die drei Zeilen und die Kostensumme, damit die Maske sie nach dem Speichern noch halten kann
-    expect(felder.abrechnung).toEqual({ aufwand: 34_680, zahlungen: [38_000], saldo: 3_320, kostensumme: 34_680, betrag: -3_320 });
+    // Der Saldo trägt das Vorzeichen des Rechenwegs: Guthaben negativ, damit die Richtung das Speichern übersteht (#3212)
+    expect(felder.abrechnung).toEqual({ aufwand: 34_680, zahlungen: [38_000], saldo: -3_320, kostensumme: 34_680, betrag: -3_320 });
     // Was nach `documents.extraction` geht: drei gelesene Belegzeilen, also zeilen: true (der Befund t_916da06b stand auf false)
     const laut = lautBelegAus({ amounts: felder.amounts, statedGross: felder.statedGross, positionen: felder.positionen });
     expect(laut.zeilen).toBe(true);

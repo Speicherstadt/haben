@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { formatEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
+import { abrechnungBetraege } from "./extraction-abrechnung.ts";
 import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
@@ -421,17 +422,31 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
   });
 
   it("rundet die Vorsteuer je Satz einmal, nicht je Kostenposition", () => {
-    // zehn Positionen zu 19 % und 100,00 € Differenz: je Position gerundet ergäben sich 10 × 0,16 € = 16,00 € Vorsteuer,
-    // auf der Summe des Satzes sind es 15,97 € (#3212).
+    // Zehn Betragszeilen zu 19 % sind die Kosten des Zeitraums (Aufwand 1.190,00 €), die Differenz beträgt 100,00 €: Je
+    // Zeile gerundet ergäben sich 10 × 0,16 € = 16,00 € Vorsteuer, auf der Summe des Satzes sind es 15,97 € (#3212). Eine
+    // einzige Zeile trägt den Fall nicht: Dann rechnet Haben Netto und Steuer aus dem Betrag selbst und berührt die
+    // Gruppierung in `alsBetraege` gar nicht (#3212, Gegenprobe des Prüfers).
     const felder = toFields({
       ...base,
-      betraege: [{ steuersatz: "19" as const, netto: "1000.00", steuer: "190.00" }],
+      betraege: Array.from({ length: 10 }, () => ({ steuersatz: "19" as const, netto: "100.00", steuer: "19.00" })),
       brutto: "100.00",
-      positionen: Array.from({ length: 10 }, (_, i) => ({ beschreibung: `Posten ${i + 1}`, steuersatz: "19" as const, netto: "100.00" })),
       abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
     });
     expect(felder.amounts).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
     expect(betrag(felder)).toBe("100,00\u00a0€");
+  });
+
+  it("abrechnungBetraege teilt dieselben zehn Positionen und rundet je Satz einmal", () => {
+    // Weg von beleg-eingabe.ts: Die Kostenpositionen zu 19 % stehen gegen den Merker mit der Differenz von 100,00 €; die
+    // Betragszeilen selbst sind hier je Position 100,00 € netto plus 19,00 € Steuer (dieselben zehn Zeilen wie oben).
+    const felder = toFields({
+      ...base,
+      betraege: Array.from({ length: 10 }, () => ({ steuersatz: "19" as const, netto: "100.00", steuer: "19.00" })),
+      brutto: "100.00",
+      abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
+    });
+    const kosten = Array.from({ length: 10 }, () => ({ taxRate: 1900, net: 10_000, tax: 1_900 }));
+    expect(abrechnungBetraege(kosten, felder.abrechnung!)).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
   });
 
   it("sind die Zeilen weder Betrag noch Aufwand, bleibt die Auslesung stehen", () => {

@@ -449,7 +449,7 @@ Nebenkosten-, Betriebskosten- und Abschlagsabrechnungen stellen die Kosten eines
 
 Die Kostenzeilen bleiben trotzdem stehen. Sie sind die Aufstellung der Kosten des Zeitraums und tragen Kostenart, Steuersatz und Privatanteil; gebucht wird die Differenz, und nur sie steht in der Buchhaltung und in der EÜR. Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
 
-Gebucht wird die Differenz auf die Kategorie der Positionen. Bei mehreren Kategorien in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kategorie, lege für jede einen Beleg an. Bei einem Privatanteil an einer Kostenposition hält Haben ebenfalls noch an; entschieden ist, dass er anteilig auf die Differenz dieser Position wirkt (nach Netto verteilt, die Vorauszahlungen tragen ihren Anteil schon auf ihren eigenen Belegen), umgesetzt ist das noch nicht. Eine Abrechnung in Fremdwährung gibt es nicht.
+Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostenstelle) der Positionen. Bei mehreren Kontierungen in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kontierung, lege für jede einen Beleg an. Bei einem Privatanteil an einer Kostenposition hält Haben ebenfalls noch an; entschieden ist, dass er anteilig auf die Differenz dieser Position wirkt (nach Netto verteilt, die Vorauszahlungen tragen ihren Anteil schon auf ihren eigenen Belegen), umgesetzt ist das noch nicht. Eine Abrechnung in Fremdwährung gibt es nicht.
 
 ## Buchen
 

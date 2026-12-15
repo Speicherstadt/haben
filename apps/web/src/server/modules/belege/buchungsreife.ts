@@ -5,6 +5,7 @@ import {
   einzigeKontierung,
   customRateProblem,
   elektroAvailable,
+  formatEuro,
   isCustomRate,
   VOLLER_ABZUG,
   assetIssues,
@@ -159,6 +160,19 @@ function abrechnungKontierung(positionen: readonly Belegposition[]): string[] {
 }
 
 /**
+ * Die Betragsprobe #3212 auf dem Server: Der Betrag des Belegs ist der Saldo laut Abrechnung, mit demselben Vorzeichen.
+ * Der Saldo im Merker trägt das Vorzeichen des Rechenwegs (Guthaben negativ) und übersteht das Speichern; die Maske
+ * nennt denselben Fehler, und hier hält die Probe das Buchen an, auch wenn ein Entwurf das falsche Vorzeichen trägt.
+ */
+function abrechnungBetragProblem(doc: Document, amounts: DocumentAmount[]): string | null {
+  const { abrechnung } = doc;
+  if (!abrechnung || abrechnung.saldo === null) return null;
+  const gross = totalsOf(amounts, doc.reverseCharge).gross;
+  if (gross === abrechnung.saldo) return null;
+  return `Der Betrag ist ${formatEuro(gross)}, der Saldo laut Abrechnung ${formatEuro(abrechnung.saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
+}
+
+/**
  * Hinweise „Vor dem Buchen“ für die Belegseite: wie bookingIssueList, der Vorsteuerabzug zum eigenen Satz aber nach der Firma
  * wie beim Buchen (abziehbarerAnteil, wirksameVorsteuer: ein Satz mit nicht abziehbaren Geschenken nie). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
  */
@@ -230,6 +244,10 @@ export function bookingIssueList(
   if (!doc.supplierName) add("Lieferant fehlt");
   if (!doc.documentDate) add("Belegdatum fehlt");
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
+  // Die Betragsprobe gegen den Saldo gilt auch auf dem Server (#3212): Die Maske nennt denselben Satz, ein Entwurf mit
+  // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
+  const betragProblem = abrechnungBetragProblem(doc, amounts);
+  if (betragProblem) issues.push({ text: betragProblem, feld: "abrechnung" });
   // Nicht abziehbare Geschenke (#2474): ohne Vorsteuer zu ihrem Satz, nicht mit § 13b oder Erwerb
   const ohneAbzug = vorsteuerabzugProblem(positionen, doc.reverseCharge, anteil);
   if (ohneAbzug) add(ohneAbzug);

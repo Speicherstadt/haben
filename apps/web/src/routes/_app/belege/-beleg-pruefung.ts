@@ -103,8 +103,10 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   const restKosten = abrechnung && gross !== null ? Math.abs(gross) - abrechnung.kostensumme : null;
   const gesamtBeleg = gesamtLautBeleg(gesamtText);
   // Der erwartete Betrag trägt das Vorzeichen der Abrechnung: Ein Guthaben ist negativ, und ein eingetragener Betrag mit
-  // dem falschen Vorzeichen weicht ab, statt als derselbe Betrag durchzugehen (#3212).
-  const saldoSoll = abrechnung && abrechnung.saldo !== null ? (abrechnung.betrag < 0 ? -abrechnung.saldo : abrechnung.saldo) : null;
+  // dem falschen Vorzeichen weicht ab, statt als derselbe Betrag durchzugehen (#3212). Die Richtung kommt aus dem Saldo
+  // im Merker, nicht aus `abrechnung.betrag`: Den Betrag überschreibt die Maske beim Speichern mit dem Eingabewert
+  // (`documentInput`), der Saldo bleibt stehen — so steht die Probe nach dem Neuladen wieder da.
+  const saldoSoll = abrechnung ? abrechnung.saldo : null;
   const restBetrag = saldoSoll !== null && typeof gesamtBeleg === "number" ? gesamtBeleg - saldoSoll : null;
   const rest = abrechnung ? restKosten : valid ? restZumBeleg(parsed, gesamtText, Boolean(reverseCharge)) : null;
   // Fremdwährung: dieselbe Umrechnung wie beim Speichern, damit die Vorschau mit dem Gebuchten übereinstimmt

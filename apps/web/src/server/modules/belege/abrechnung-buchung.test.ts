@@ -107,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     const geladen = (await documents.getDocument(mit))!;
     // Der Beleg trägt die Differenz, die Aufstellung der Kosten steht daneben
     expect(geladen.document.gross).toBe(-3_320);
-    expect(geladen.document.abrechnung).toEqual({ aufwand: 34_680, zahlungen: [38_000], saldo: 3_320, kostensumme: 34_680, betrag: -3_320 });
+    expect(geladen.document.abrechnung).toEqual({ aufwand: 34_680, zahlungen: [38_000], saldo: -3_320, kostensumme: 34_680, betrag: -3_320 });
     expect(geladen.positionen.map((p) => [p.description, p.net])).toEqual([
       ["Wasser", 15_000],
       ["Wasser Grundpreis", 9_000],

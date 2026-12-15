@@ -81,7 +81,12 @@ export interface AbrechnungMerker {
   aufwand: Cents;
   /** Geleistete Vorauszahlungen und Abschläge, je Zeile, ohne Vorzeichen */
   zahlungen: Cents[];
-  /** Saldo laut Beleg, ohne Vorzeichen; null, wenn der Beleg keinen nennt */
+  /**
+   * Saldo laut Beleg mit dem Vorzeichen des Rechenwegs: ein Guthaben negativ, eine Nachzahlung positiv; null, wenn der
+   * Beleg keinen nennt. Das Vorzeichen steht hier und nicht allein am Betrag, weil die Maske den Betrag mit dem
+   * Eingabewert überschreibt (`documentInput`) — ein falsches Vorzeichen im Feld darf die Richtung des Belegs nach dem
+   * Speichern und Neuladen nicht kippen (#3212).
+   */
   saldo: Cents | null;
   /** Summe der Kostenpositionen (Netto und Steuer); ohne gelesene Zeilen der Aufwand, denn dann gibt es keine Aufstellung */
   kostensumme: Cents;
@@ -309,8 +314,12 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
       `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.`,
     );
   }
+  // Der Saldo trägt das Vorzeichen des gebuchten Betrags, nicht das gedruckte: Ein Guthaben steht auf dem Beleg ohne
+  // Minus, im Merker aber negativ, damit die Richtung das Speichern übersteht — die Maske schreibt `betrag` mit dem
+  // Eingabewert um (#3212). Aufwand und Zahlungen bleiben ohne Vorzeichen wie gedruckt; den Storno trägt `betrag`.
+  const saldoImMerker = saldo === null ? null : gross < 0 ? -saldo : saldo;
   // Nach dem Rechenweg oben ist keine Zahlung mehr null; `zahlungen` kommt fertig aus `weg`, damit die Einheit am Typ bleibt
-  const merker: AbrechnungMerker = { aufwand, zahlungen, saldo, kostensumme: aufwand, betrag: gross };
+  const merker: AbrechnungMerker = { aufwand, zahlungen, saldo: saldoImMerker, kostensumme: aufwand, betrag: gross };
   return { amounts: aufteilung.amounts, gross, richtung: gross < 0 ? -1 : 1, merker };
 }
 

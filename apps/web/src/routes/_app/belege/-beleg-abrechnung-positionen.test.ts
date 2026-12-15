@@ -149,6 +149,22 @@ describe("Abrechnung in der Maske: Kosten gegen die Kostensumme, Betrag gegen de
     expect(m.figures.belegBetrag).toBe(3_000);
   });
 
+  it("ein falsches Vorzeichen übersteht Speichern und Neuladen nicht: die Probe bleibt rot (#3212)", () => {
+    // Aufwand 346,80 €, Zahlungen 380,00 €, Guthaben 33,20 €. Jemand trägt 33,20 statt −33,20 ein; die Maske warnt, und
+    // ein Entwurf darf so gespeichert werden. Der Merker, der dabei entsteht, wird beim Neuladen wieder zur Maske.
+    const vorher = maske(toFields(antwort), "33,20");
+    expect(vorher.fehler.abrechnung).toMatch(/Der Betrag ist 33,20\u00a0€, der Saldo laut Abrechnung -33,20\u00a0€/);
+    const eingabe = documentInput(felder, vorher.zeilen, vorher.figures);
+    // Der Saldo im Merker trägt das Vorzeichen der Abrechnung; der eingetragene Betrag ist positiv
+    expect(eingabe.abrechnung?.betrag).toBe(3_320);
+    const auslesung = { ...toFields(antwort), abrechnung: eingabe.abrechnung };
+    const neu = maske(auslesung, "33,20");
+    // Die Richtung kommt aus dem Saldo, nicht aus dem Betrag: Der Fehler steht wieder da und hält das Buchen an
+    expect(neu.fehler.rest).toBeNull();
+    expect(neu.fehler.abrechnung).toMatch(/Der Betrag ist 33,20\u00a0€, der Saldo laut Abrechnung -33,20\u00a0€/);
+    expect(blockiert(neu)).toEqual(["abrechnung"]);
+  });
+
   it("der Flächenanteil rechnet auf der Kostenposition, nicht auf der Differenz", () => {
     // Miete des Zeitraums 1.000,00 € netto, 20 % privat nach Fläche. Die Differenz des Belegs beträgt 10,00 €: 20 % davon
     // wären 2,00 €, 20 % der Kosten sind 200,00 € netto (238,00 € brutto).

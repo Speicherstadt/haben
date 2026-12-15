@@ -2995,7 +2995,8 @@ export const documents = pgTable(
      * Abrechnung über einen Zeitraum (#3005): die drei Zeilen des Belegs (Aufwand, Zahlungen, Saldo) und die Summe der
      * Kostenpositionen. Der Betrag des Belegs ist die Differenz aus Aufwand und Zahlungen; die Positionen bleiben die
      * Aufstellung der Kosten und werden nicht gebucht. null = keine Abrechnung. Ohne Standardwert, damit ältere Siegel gültig
-     * bleiben; Beträge in Cent, ohne Vorzeichen wie der Beleg sie druckt.
+     * bleiben; Beträge in Cent. Aufwand und Zahlungen ohne Vorzeichen wie der Beleg sie druckt, `saldo` mit dem Vorzeichen
+     * des Rechenwegs (Guthaben negativ), damit die Richtung das Speichern übersteht (#3212).
      */
     abrechnung: jsonb("abrechnung").$type<{
       aufwand: Cents;

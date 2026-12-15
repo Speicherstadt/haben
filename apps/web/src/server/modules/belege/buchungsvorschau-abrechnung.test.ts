@@ -133,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     await reset("SKR04");
     const k = KONTEN.SKR04;
     // Kosten 104,90 € brutto (70,00 € zu 7 %, 30,00 € zu 0 %), Vorauszahlungen 120,00 €, Guthaben 15,10 €
-    const fall = eingabe({ aufwand: 10_490, zahlungen: [12_000], saldo: 1_510, kostensumme: 10_490, betrag: -1_510 }, [
+    const fall = eingabe({ aufwand: 10_490, zahlungen: [12_000], saldo: -1_510, kostensumme: 10_490, betrag: -1_510 }, [
       position(7_000, 700),
       position(3_000, 0),
     ]);
@@ -156,7 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
 
   it("Abrechnung ohne Kostenpositionen: die Vorschau rechnet aus den gespeicherten Beträgen und nennt nur die fehlende Kontierung", async () => {
     await reset("SKR03");
-    const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: 1_510, kostensumme: 10_490, betrag: -1_510 };
+    const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: -1_510, kostensumme: 10_490, betrag: -1_510 };
     const id = await beleg(eingabe(marker, [position(7_000, 700), position(3_000, 0)]));
     const ohnePositionen = eingabe(marker, []);
     const ergebnis = await vorschau.buchungsvorschau(id, ohnePositionen);
@@ -167,7 +167,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
 
   it("Abrechnung ohne Kostenpositionen und mit wirkungslosen Betragszeilen nennt den Randfall ohne Kostenpositionen", async () => {
     await reset("SKR03");
-    const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: 1_510, kostensumme: 10_490, betrag: -1_510 };
+    const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: -1_510, kostensumme: 10_490, betrag: -1_510 };
     const id = await beleg(eingabe(marker, [position(7_000, 700), position(3_000, 0)]));
     const ohnePositionen = eingabe(marker, [], { amounts: [{ taxRate: 1900, net: 0, tax: 0 }] });
     const ergebnis = await vorschau.buchungsvorschau(id, ohnePositionen);
