@@ -36,6 +36,29 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(betriebe.getByText("Betrieb „Lehrtätigkeit“ angelegt.")).toBeVisible();
   await expect(betriebe.getByRole("group", { name: "Betriebe der Firma" })).toContainText("Selbständige Arbeit");
 
+  // Ein Betrieb ohne Einkunftsart (Firmendaten ohne sie beim Einschalten): Bearbeiten wählt keine vor und verlangt eine Wahl
+  const db = testClient(databaseUrlFuer("betriebe"), { max: 1 });
+  try {
+    await db.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`update betriebe set einkunftsart = null where is_fallback`;
+    });
+  } finally {
+    await db.end();
+  }
+  await gehe(page, "/einstellungen?bereich=konten");
+  await expect(betriebe.getByText("Einkunftsart nicht angegeben")).toHaveCount(1);
+  await betriebe.getByRole("button", { name: "Betrieb Hauptbetrieb bearbeiten" }).click();
+  const einkunftsartFeld = betriebe.getByRole("combobox", { name: "Einkunftsart von Hauptbetrieb" });
+  await expect(einkunftsartFeld).toContainText("Bitte wählen");
+  await betriebe.getByRole("button", { name: "Speichern" }).click();
+  await expect(betriebe.getByText("Wähle die Einkunftsart.")).toBeVisible();
+  await expect(betriebe.getByText("Betrieb geändert.")).toHaveCount(0);
+  await pickOption(einkunftsartFeld, "Gewerbebetrieb");
+  await betriebe.getByRole("button", { name: "Speichern" }).click();
+  await expect(betriebe.getByText("Betrieb geändert.")).toBeVisible();
+  await expect(betriebe.getByText("Einkunftsart nicht angegeben")).toHaveCount(0);
+
   // Eine KOST1 braucht den gewählten Betrieb, vorgewählt ist keiner; KOST2 hat keinen
   const betriebFeld = neueKost.getByRole("combobox", { name: "Betrieb" });
   await expect(betriebFeld).toBeVisible();
