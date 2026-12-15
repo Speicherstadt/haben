@@ -28,8 +28,8 @@ async function finalOriginal(id: string, q: Db | Tx = db) {
 }
 
 /**
- * Positionen mit umgekehrtem Vorzeichen; ein fester Positionsrabatt wechselt es mit. Abzüge einer Schlussrechnung bleiben
- * als solche markiert, damit sie wie dort nicht zur Grundlage des Gesamtrabatts zählen (Storno hebt so auf den Cent auf).
+ * Positionen mit umgekehrtem Vorzeichen; ein fester Positionsrabatt wechselt es mit. Beim Storno bleiben Abzüge markiert,
+ * damit sie wie in der Schlussrechnung nicht zur Grundlage des Gesamtrabatts zählen.
  */
 function negatedLines(lines: InvoiceLine[]): LineInput[] {
   return lines.map((line) => ({
@@ -191,7 +191,8 @@ export async function createCorrection(actor: string, id: string, today: string)
         taxDetails: invoice.taxDetails,
         priceMode: invoice.priceMode,
         language: invoice.language,
-        lines: negatedLines(lines),
+        // Eine Korrektur mindert nur Leistungen. Die Abschläge sind im Stand der Schlussrechnung schon abgezogen.
+        lines: negatedLines(lines.filter((line) => !line.deductionOf)),
         discount: negatedDiscount(invoice),
       },
       { kind: "korrektur", correctsId: invoice.id },
