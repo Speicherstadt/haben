@@ -35,10 +35,12 @@ async function pruefen() {
   const ordner = mkdtempSync(join(tmpdir(), "haben-migrationswege-"));
   try {
     schema(ordner, eintraege.at(-1)!.tag);
-    // Die SQL-Dateien sind bereits bytegenau gegen den Zielbranch geprüft. Drizzle liest nur SQL und Journal.
+    // Die SQL-Dateien sind bereits bytegenau gegen den Zielbranch geprüft. Der Stand vor dem Update braucht auch den letzten Snapshot des Zielbranches.
     const start = join(ordner, "basis");
     mkdirSync(join(start, "meta"), { recursive: true });
     writeFileSync(join(start, "meta/_journal.json"), vorher);
+    const letzter = snapshot(alt.at(-1)!.tag);
+    copyFileSync(letzter, join(start, "meta", basename(letzter)));
     for (const { tag } of alt) copyFileSync(join(DRIZZLE, `${tag}.sql`), join(start, `${tag}.sql`));
     const bestand = JSON.parse(execFileSync("git", ["show", `${basis}:${BESTAND}`], { encoding: "utf8" }));
     await migrationswege(start, DRIZZLE, bestand);

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -17,10 +19,31 @@ export async function pruefeProtokoll(sql: postgres.Sql | postgres.TransactionSq
       throw new Error(`drizzle.__drizzle_migrations: Migration ${i.toString().padStart(4, "0")} fehlt oder hat einen anderen Hash oder Zeitstempel`);
   }
   if (ist.length !== schritte.length) throw new Error("drizzle.__drizzle_migrations: zusätzliche Migration");
+  return schritte.length - 1;
+}
+
+// Beide Wege könnten dieselbe Spalte auslassen. Nur Drizzles Tabellen und Spalten sind vorgegeben,
+// daneben legt eigenes SQL weitere Objekte an.
+async function pruefeSnapshot(sql: postgres.Sql, datei: string) {
+  const { tables }: { tables: Record<string, { columns: Record<string, unknown> }> } = JSON.parse(readFileSync(datei, "utf8"));
+  const ist = await sql<{ tabelle: string; spalten: string[] }[]>`
+    select n.nspname || '.' || c.relname as tabelle, array_agg(a.attname::text) as spalten
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid
+    where c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped and n.nspname not in ('pg_catalog', 'information_schema')
+    group by n.nspname, c.relname`;
+  const tabellen = new Map(ist.map((zeile) => [zeile.tabelle, new Set(zeile.spalten)]));
+  for (const [tabelle, { columns }] of Object.entries(tables)) {
+    const namen = tabellen.get(tabelle);
+    if (!namen) throw new Error(`${datei}: Tabelle ${tabelle} fehlt in PostgreSQL`);
+    for (const name of Object.keys(columns)) {
+      if (!namen.has(name)) throw new Error(`${datei}: Spalte ${tabelle}.${name} fehlt in PostgreSQL`);
+    }
+  }
 }
 
 export async function pruefeStand(sql: postgres.Sql, migrationsFolder: string, erwartet: unknown) {
-  await pruefeProtokoll(sql, migrationsFolder);
+  const letzte = await pruefeProtokoll(sql, migrationsFolder);
+  await pruefeSnapshot(sql, join(migrationsFolder, "meta", `${String(letzte).padStart(4, "0")}_snapshot.json`));
   if (!isDeepStrictEqual(await readTriggerInventory(drizzle(sql)), erwartet))
     throw new Error("trigger-inventory.json: Der Sollbestand stimmt nicht mit der Datenbank überein");
   const [problem] = await sql`select art, tabelle, befund from haben_integrity_problems() limit 1`;
