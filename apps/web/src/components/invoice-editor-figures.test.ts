@@ -15,11 +15,20 @@ describe("Feste Rabatte der Korrekturauswahl im Editor (#3229)", () => {
     expect(positionsFehler({ ...zeile, unitPrice: "-19,99" }).rabatt).toMatch(/höher/);
   });
 
-  it("rechnet und speichert den anteiligen Gesamtrabatt mit dem Vorzeichen der Korrektur", () => {
-    const discount = { kind: "betrag" as const, value: -1200 };
-    const state = { kind: "korrektur", discountText: discountInput(discount), skontoRows: [], planRows: [], issueDate: "2026-11-12" };
-    const lines = { parsed: [parseLine(toLineState(position))], deductionPreview: [], grossPrices: false, foreign: false };
-    expect(editorPayment(state as never, lines as never, 0, true)).toMatchObject({ discountIssue: null, discount, previewNet: -10800, previewGross: -12852 });
+  it("prüft die Betragsgrenze auch bei einem negativen Positionsrabatt", () => {
+    const zeile = { ...toLineState(position), quantity: "2", unitPrice: "-100.000.000,00" };
+    expect(positionsFehler({ ...zeile, discount: "100.000.000,00" }).rabatt).toBeNull();
+    expect(positionsFehler({ ...zeile, discount: "100.000.000,01" }).rabatt).toMatch(/höchstens 100\.000\.000,00/);
+  });
+
+  it.each([
+    ["korrektur", -12000, -1200, -10800, -12852],
+    ["rechnung", 12000, 1200, 10800, 12852],
+  ] as const)("%s übernimmt das richtige Vorzeichen für den festen Gesamtrabatt", (kind, unitPrice, value, previewNet, previewGross) => {
+    const discount = { kind: "betrag" as const, value };
+    const state = { kind, discountText: discountInput(discount), skontoRows: [], planRows: [], issueDate: "2026-11-12" };
+    const lines = { parsed: [parseLine(toLineState({ ...position, unitPrice }))], deductionPreview: [], grossPrices: false, foreign: false };
+    expect(editorPayment(state as never, lines as never, 0, true)).toMatchObject({ discountIssue: null, discount, previewNet, previewGross });
   });
 });
 
