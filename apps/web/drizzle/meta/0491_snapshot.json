@@ -1,6 +1,6 @@
 {
-  "id": "bd2e7130-96b5-4f1f-a067-0287e1bc91ed",
-  "prevId": "61aea1be-89ef-4684-bb30-4bcd675dc511",
+  "id": "d660b292-a559-466d-a946-e3f9a7bac8a2",
+  "prevId": "fc7b1545-58ee-4a85-bc58-f0222690b8f5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4893,6 +4893,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "wirtschaftsjahr_beginn": {
+          "name": "wirtschaftsjahr_beginn",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
           "type": "boolean",
@@ -5180,6 +5187,10 @@
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",
           "value": "\"company\".\"extraction_max_parallel\" between 1 and 20"
+        },
+        "company_wirtschaftsjahr_beginn": {
+          "name": "company_wirtschaftsjahr_beginn",
+          "value": "\"company\".\"wirtschaftsjahr_beginn\" between 1 and 12"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",
@@ -12090,106 +12101,6 @@
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
           "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or (\"inbox_settings\".\"transport\" = 'graph' and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.input_tax_adjustments": {
-      "name": "input_tax_adjustments",
-      "schema": "",
-      "columns": {
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "real_estate_deductible": {
-          "name": "real_estate_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "real_estate_repayable": {
-          "name": "real_estate_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "other_deductible": {
-          "name": "other_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "other_repayable": {
-          "name": "other_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "single_use_deductible": {
-          "name": "single_use_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "single_use_repayable": {
-          "name": "single_use_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "reasons": {
-          "name": "reasons",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "other_reason": {
-          "name": "other_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "input_tax_adjustments_year": {
-          "name": "input_tax_adjustments_year",
-          "value": "\"input_tax_adjustments\".\"year\" between 2000 and 2100"
-        },
-        "input_tax_adjustments_amounts": {
-          "name": "input_tax_adjustments_amounts",
-          "value": "\"input_tax_adjustments\".\"real_estate_deductible\" >= 0 and \"input_tax_adjustments\".\"real_estate_repayable\" >= 0 and \"input_tax_adjustments\".\"other_deductible\" >= 0 and \"input_tax_adjustments\".\"other_repayable\" >= 0 and \"input_tax_adjustments\".\"single_use_deductible\" >= 0 and \"input_tax_adjustments\".\"single_use_repayable\" >= 0"
-        },
-        "input_tax_adjustments_reasons": {
-          "name": "input_tax_adjustments_reasons",
-          "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
         }
       },
       "isRLSEnabled": false
@@ -25447,12 +25358,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "kz64": {
-          "name": "kz64",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         },
         "kz83": {
           "name": "kz83",

@@ -3,7 +3,7 @@ import { and, desc, eq, lte } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadDauerfrist } from "../umsatzsteuer/index.ts";
 
-/** Kz 83 und Kz 64 einer gesendeten oder vermerkten Voranmeldung; Kz 64 leer (vor 0490) zählt als 0 */
+/** Kz 83 und Kz 64 einer gesendeten oder vermerkten Voranmeldung; Kz 64 leer (vor 0492) zählt als 0 */
 export type GesendeteAnmeldung = { kz83: Cents; kz64: Cents };
 
 /**

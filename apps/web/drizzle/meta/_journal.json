@@ -3435,15 +3435,29 @@
     {
       "idx": 490,
       "version": "7",
-      "when": 1797283727126,
-      "tag": "0490_berichtigung_15a",
+      "when": 1797321190986,
+      "tag": "0490_wirtschaftsjahr_beginn",
       "breakpoints": true
     },
     {
       "idx": 491,
       "version": "7",
-      "when": 1797283730017,
-      "tag": "0491_berichtigung_15a_trigger",
+      "when": 1797321217369,
+      "tag": "0491_wirtschaftsjahr_funktionen",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1797323334867,
+      "tag": "0492_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1797323337867,
+      "tag": "0493_berichtigung_15a_trigger",
       "breakpoints": true
     }
   ]
