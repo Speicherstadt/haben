@@ -72,14 +72,15 @@ function expenseDocumentStatus(status: string): string {
   }
 }
 
+/** Storniert oder gelöscht: wie expenseDocumentStatus und invoiceDocumentStatus, die daraus `voided` machen */
 function isCancelledStatus(key: string): boolean {
-  return key.includes("storn") || key === "canceled" || key === "cancelled";
+  return key.includes("storn") || key === "canceled" || key === "cancelled" || key === "deleted";
 }
 
 /**
  * Ein storniertes Dokument ist nicht offen, auch mit Zahlungszeilen (#3020): Papierkram führt zur Zahlung eine Stornozeile
- * mit umgekehrtem Vorzeichen, die Summe 0 hieße sonst „nichts bezahlt“. Seine Zahlungszeilen bleiben weg: Der Stand am
- * Stichtag (legacyOpenAt) zählt jede Zeile nach dem Stichtag als Ausgleich einer Schuld, die es hier nicht gibt.
+ * mit umgekehrtem Vorzeichen (Muster aus einem echten Export, keine Formatbeschreibung nennt es), die Summe 0 hieße sonst
+ * „nichts bezahlt“. Die Zeilen bleiben am Beleg; die Übernahme sperrt paymentHistoryIssue in apps/web über den Status.
  */
 function paymentsFromRows(
   rows: PapierkramExportPaymentRow[],
@@ -87,7 +88,8 @@ function paymentsFromRows(
   fallback: { status: string; paid: Cents; paidDate: string | null },
 ): ImportedPayments {
   const statusKey = fallback.status.toLowerCase();
-  if (isCancelledStatus(statusKey)) return { status: "cancelled", openAmount: ZERO, paidDate: null, items: [] };
+  const items = rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null }));
+  if (isCancelledStatus(statusKey)) return { status: "cancelled", openAmount: ZERO, paidDate: null, items };
   if (rows.length > 0) {
     const paidSigned = rows.reduce((sum, row) => sum + row.amount, 0);
     const paid = Math.abs(paidSigned);
@@ -97,7 +99,7 @@ function paymentsFromRows(
       status: open === 0 ? "balanced" : paid > 0 ? "partlyPaid" : "open",
       openAmount: open,
       paidDate: open === 0 ? last.date : null,
-      items: rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null })),
+      items,
     };
   }
   if (statusKey.includes("teil") || statusKey === "partially_paid") {
