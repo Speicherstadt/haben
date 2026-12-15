@@ -10,11 +10,6 @@ import {
   type Kontenrahmen,
   type SaldenZeile,
   addDays,
-  monthIndex,
-  monthOfDate,
-  monthOfIndex,
-  periodRange,
-  wirtschaftsjahr,
   wirtschaftsjahrZu,
   type WirtschaftsjahrEinstellung,
   zeilenFuersJournal,
@@ -29,6 +24,9 @@ import { accountName, herkunftVerweise } from "./journal.ts";
 import { UserError } from "../../errors.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { BOOKS, type Books, type Posting } from "./ledger-typen.ts";
+import { type LedgerRange, wirtschaftsjahrRange } from "./ledger-zeitraum.ts";
+
+export { type LedgerRange, ledgerPeriodSchema, ledgerRange, ledgerRangeDerFirma } from "./ledger-zeitraum.ts";
 
 /*
  * Hauptbuch: einzige Stelle, die ins Journal schreibt (post), dazu Saldenliste und Kontenblatt.
@@ -130,19 +128,6 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
   if (lines.length > 0) await tx.insert(schema.journalLines).values(lines.map((line) => ({ entryId: entry!.id, ...line })));
   await tx.update(schema.journalEntries).set({ lockedAt: new Date() }).where(eq(schema.journalEntries.id, entry!.id));
   return entry!.id;
-}
-
-/** Zeitraum mit Beginn (einschließlich) und Ende (ausschließlich), beide JJJJ-MM-TT, innerhalb eines Jahres */
-export interface LedgerRange {
-  from: string;
-  to: string;
-}
-
-/** Wirtschaftsjahr `year` (Kalenderjahr seines Endes) mit ausschließlichem Ende */
-function wirtschaftsjahrRange(einstellung: WirtschaftsjahrEinstellung, year: number): LedgerRange {
-  const wj = wirtschaftsjahr(year, einstellung);
-  if (!wj) throw new RangeError(`Im Jahr ${year} endet kein Wirtschaftsjahr der Firma.`);
-  return { from: wj.von, to: addDays(wj.bis, 1) };
 }
 
 /** Beginn des Wirtschaftsjahres, in dem ein Tag liegt */
@@ -380,12 +365,6 @@ export async function kontenblatt(account: string, { from, to }: LedgerRange): P
   };
 }
 
-/** Zeitraum als Text: das ganze Jahr, ein Quartal (q1–q4) oder ein Monat (m1–m12) */
-export const ledgerPeriodSchema = z
-  .string()
-  .regex(/^(jahr|q[1-4]|m([1-9]|1[0-2]))$/)
-  .default("jahr");
-
 /**
  * Zeitraum von–bis, beide Tage eingeschlossen: das Kontenblatt für genau den Zeitraum einer Zeile der BWA (#1380). Die
  * Eröffnung des Kontenblatts zählt ab Beginn des Wirtschaftsjahres, deshalb muss der Zeitraum in einem liegen
@@ -398,31 +377,4 @@ export function ledgerRangeVonBis(einstellung: WirtschaftsjahrEinstellung, { von
     throw new LedgerError("Von und bis müssen im selben Wirtschaftsjahr liegen.");
   }
   return { from: von, to: addDays(bis, 1) };
-}
-
-/** Erster Tag des Monats, der `monate` Monate nach dem Monat von `datum` liegt */
-const monatsbeginn = (datum: string, monate: number) => periodRange(monthOfIndex(monthIndex(monthOfDate(datum)) + monate)).start;
-
-/** Wie ledgerRange, mit dem Wirtschaftsjahr aus den Firmendaten */
-export async function ledgerRangeDerFirma(year: number, period?: string, q: Db | Tx = db): Promise<LedgerRange> {
-  return ledgerRange(wirtschaftsjahrEinstellung(await loadCompany(q)), year, period);
-}
-
-/**
- * Zeitraum aus dem Jahr des Wirtschaftsjahres und optional Monat (m1–m12, der Monat im Kalenderjahr, in dem er im
- * Wirtschaftsjahr liegt) oder Quartal (q1–q4, je drei Monate ab Beginn des Wirtschaftsjahres)
- */
-export function ledgerRange(einstellung: WirtschaftsjahrEinstellung, year: number, period?: string): LedgerRange {
-  const jahr = wirtschaftsjahrRange(einstellung, year);
-  const month = /^m(\d{1,2})$/.exec(period ?? "");
-  const quarter = /^q([1-4])$/.exec(period ?? "");
-  if (month && Number(month[1]) >= 1 && Number(month[1]) <= 12) {
-    const versatz = (Number(month[1]) - Number(jahr.from.slice(5, 7)) + 12) % 12;
-    return { from: monatsbeginn(jahr.from, versatz), to: monatsbeginn(jahr.from, versatz + 1) };
-  }
-  if (quarter) {
-    const q = Number(quarter[1]);
-    return { from: monatsbeginn(jahr.from, (q - 1) * 3), to: monatsbeginn(jahr.from, q * 3) };
-  }
-  return jahr;
 }

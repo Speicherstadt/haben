@@ -6,7 +6,6 @@ import {
   wirtschaftsjahrZu,
   assetAccount,
   assetIssues,
-  AssetError,
   depreciationSchedule,
   privateUseMonth,
   privateUseMonths,
@@ -15,13 +14,12 @@ import {
   type ScheduleYear,
   iabAbgangZuFrueh,
   nutztHandelsplan,
-  leistungsdatum,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { kleinunternehmerInYear, kleinunternehmerLastUseMonth, type KleinunternehmerInMonth } from "./asset-kleinunternehmer.ts";
-import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
+import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
@@ -29,17 +27,18 @@ export { bookDepreciation } from "./assets-buchen.ts";
 import { elektroIssues, methodValues, privateUseRateIssues, switchToLinearProblem } from "./asset-methoden.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
-import { documentInputVat, sameWithdrawal, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
+import { documentInputVat, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 import type { AssetInput, assetUpdateSchema } from "./asset-schema.ts";
+import { applyDisposal, updatedCostCenters, validateUpdatedAsset } from "./asset-aenderung.ts";
 export { assetInputSchema, assetUpdateSchema, type AssetInput } from "./asset-schema.ts";
 
 export type Asset = typeof schema.assets.$inferSelect;
 
 export class AssetUserError extends UserError {}
 
-const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
+export const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
 
 /**
  * Plan bis mindestens untilYear: Mit Erinnerungswert hat jedes Jahr bis dahin seine Zeile mit 1 € Buchwert. Jahre sind
@@ -313,73 +312,6 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       .returning();
     return updated!;
   });
-}
-
-/** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
-async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
-  if (!asset.documentId || !asset.privateUse || asset.privateUse.vehicle === "fahrrad" || asset.privateUse.drive !== "elektro") {
-    return asset.acquisitionDate;
-  }
-  const [doc] = await tx
-    .select({ leistungVon: schema.documents.serviceFrom, leistungBis: schema.documents.serviceTo })
-    .from(schema.documents)
-    .where(eq(schema.documents.id, asset.documentId));
-  return leistungsdatum({ belegdatum: asset.acquisitionDate, ...doc });
-}
-
-async function validateUpdatedAsset(
-  tx: Tx,
-  next: Asset,
-  { rechtsform, wirtschaftsjahrBeginn: beginnMonat }: Pick<Company, "rechtsform" | "wirtschaftsjahrBeginn">,
-  booked: boolean,
-  iab: number | undefined,
-) {
-  const handelsplan = nutztHandelsplan(rechtsform);
-  if (next.specialDepreciation.length > 0) {
-    try {
-      const taxSchedule = depreciationSchedule({ ...scheduleInput(next, { beginnMonat, herabsetzung: iab }), specialDepreciation: next.specialDepreciation });
-      if (next.openingDate && !handelsplan && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
-        throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
-      }
-    } catch (error) {
-      if (error instanceof AssetError) throw new AssetUserError(error.message);
-      throw error;
-    }
-  }
-  const bookInput = {
-    ...scheduleInput(next, { beginnMonat, herabsetzung: handelsplan ? 0 : iab }),
-    specialDepreciation: handelsplan ? undefined : next.specialDepreciation,
-  };
-  // Gesperrte Altdaten dürfen eine Änderung der Bezeichnung oder des Abgangs nicht verhindern.
-  const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-  const rateIssues = booked ? [] : privateUseRateIssues(next, await privateUseAcquisitionDate(tx, next));
-  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...rateIssues];
-  if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
-}
-
-async function updatedCostCenters(tx: Tx, asset: Asset, input: CostCenterAssignment, booked: boolean): Promise<CostCenterAssignment> {
-  const { kost1Id = asset.kost1Id, kost2Id = asset.kost2Id } = input;
-  if (kost1Id === asset.kost1Id && kost2Id === asset.kost2Id) return {};
-  if (booked) throw new AssetUserError("Für die Anlage ist schon gebucht; die Kostenstelle lässt sich nicht mehr ändern.");
-  const zuordnung = { kost1Id, kost2Id };
-  await loadCostCenterCodes(tx, zuordnung, { previous: asset });
-  return zuordnung;
-}
-
-/**
- * Abgang mit Datum und Entnahme: nur in ein Jahr, für das noch keine AfA gebucht ist (der Trigger haben_reject_booked_asset
- * prüft dasselbe). Ohne Abgangsdatum fällt die Entnahme weg.
- */
-function applyDisposal(next: Asset, input: z.infer<typeof assetUpdateSchema>, lastBooked: number | null, beginnMonat: number): void {
-  const date = input.disposalDate !== undefined ? input.disposalDate : next.disposalDate;
-  const withdrawal = date === null ? null : input.disposalWithdrawal !== undefined ? input.disposalWithdrawal : next.disposalWithdrawal;
-  const changed = date !== next.disposalDate || !sameWithdrawal(withdrawal, next.disposalWithdrawal);
-  if (changed && lastBooked !== null) {
-    const changedYear = Math.min(...[date, next.disposalDate].filter((d): d is string => d !== null).map((d) => wirtschaftsjahrZu(d, { beginnMonat }).jahr));
-    if (changedYear <= lastBooked) throw new AssetUserError(`Für ${lastBooked} ist die AfA schon gebucht; der Abgang kann nur in einem späteren Jahr liegen.`);
-  }
-  next.disposalDate = date;
-  next.disposalWithdrawal = withdrawal;
 }
 
 /** Kleinunternehmer zahlen keine Umsatzsteuer auf die Privatnutzung */
