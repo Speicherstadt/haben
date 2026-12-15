@@ -1412,7 +1412,8 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   expect(ziel).toMatch(/^#(ust|kst|gewst)$/);
   await naechster.click();
   await expect(page.locator(ziel!)).toBeInViewport();
-  await expect(page.getByText(/private Kfz-Nutzung/)).toHaveCount(0);
+  // Hinweis unter der Umsatzsteuer (UstTabelle), nur im Einzelunternehmen
+  await expect(page.getByText(/Privatnutzung von Firmenwagen und Fahrrädern/)).toHaveCount(0);
   // Anlage EÜR und Einkommensteuer gibt es für eine Kapitalgesellschaft nicht, auch nicht im Stand der Erklärungen
   await expect(page.getByRole("link", { name: "Anlage EÜR", exact: true })).toHaveCount(0);
 
@@ -1442,10 +1443,10 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await go("/kasse");
   await expect(page.getByText(/Einlagen,\s+Entnahmen/)).toHaveCount(0);
 
-  // Anlage aus dem Test davor: die AfA steht vor dem Buchen in keiner EÜR, private Kfz-Nutzung gibt es nicht
+  // Anlage aus dem Test davor: die AfA steht vor dem Buchen in keiner EÜR, Privatnutzung gibt es nicht
   await go(`/anlagen?jahr=${jahr}`);
   await expect(page.getByText(/In der EÜR/)).toHaveCount(0);
-  await expect(page.getByText(/private Kfz-Nutzung/)).toHaveCount(0);
+  await expect(page.getByText(/und die Privatnutzung/)).toHaveCount(0);
 
   // Persönliche Angaben braucht ELSTER für Nachrichten und Postfach; die Vorauszahlungen zur Einkommensteuer nicht
   await go("/einstellungen?bereich=persoenlich");

@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     }
   }, 30_000);
 
-  it("liefert Archivseiten nur dem Inhaber und trennt ihre Datei-IDs von der Ablage (#2597)", async () => {
+  it("liefert Archivseiten, ihren Text und die Suche nur dem Inhaber und trennt ihre Datei-IDs von der Ablage (#2597)", async () => {
     const { storeFile } = await import("../../storage.ts");
     const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
     const { pruefeZugriff } = await import("../../rollen.ts");
@@ -129,10 +129,14 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       const text = await belege.belegSeitentext(actor, id, 1, alsInhaber);
       assert(text && text !== "ausgelastet");
       expect(text.lines[0]?.words.map((wort) => wort.text)).toEqual(["Archivdatei", "2597"]);
+      const treffer = await belege.belegSuche(actor, id, "Archivdatei", alsInhaber);
+      assert(treffer && treffer !== "ausgelastet");
+      expect(treffer.hits.map((hit) => hit.page)).toEqual([1]);
 
       // Auch bei warmer Vorschau entscheidet die Rolle vor dem Zugriff auf die Prüfsumme.
       await expect(belege.belegSeitenAngaben(actor, id, alsBeratung)).resolves.toBeNull();
       await expect(belege.belegSeitentext(actor, id, 1, alsBeratung)).resolves.toBeNull();
+      await expect(belege.belegSuche(actor, id, "Archivdatei", alsBeratung)).resolves.toBeNull();
       vi.mocked(pruefeZugriff).mockResolvedValueOnce({ id: "beratung", role: "steuerberatung" } as Awaited<ReturnType<typeof pruefeZugriff>>);
       expect((await abruf(id, quelle)).status).toBe(404);
       vi.mocked(pruefeZugriff).mockResolvedValueOnce(new Response(null, { status: 401 }));
@@ -142,6 +146,8 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       expect((await abruf(id)).status).toBe(404);
       await expect(belege.belegSeitentext(actor, ablage.id, 1, alsInhaber)).resolves.toBeNull();
       await expect(belege.belegSeitentext(actor, id, 1)).resolves.toBeNull();
+      await expect(belege.belegSuche(actor, ablage.id, "Archivdatei", alsInhaber)).resolves.toBeNull();
+      await expect(belege.belegSuche(actor, id, "Archivdatei")).resolves.toBeNull();
     }
     expect((await abruf(ablage.id, "unbekannt")).status).toBe(404);
     expect((await abruf(ablage.id)).status).toBe(200);
@@ -251,6 +257,32 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     ] as const;
     for (const [nr, breite] of gibtEsNicht) expect((await abruf(nr, breite)).status, `Seite ${nr}, Breite ${breite}`).toBe(404);
     expect((await abruf("1", "600", "keine-uuid")).status).toBe(404);
+  }, 30_000);
+
+  it("sucht im ganzen PDF eines Belegs, die Lagen in Punkt (sucheImBeleg)", async () => {
+    const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Rechnung 4711\nSumme 119,00 EUR", "Summe Seite zwei"]), filename: "suche.pdf" });
+    const treffer = await belege.belegSuche(actor, pdf.id, "summe");
+    assert(treffer && treffer !== "ausgelastet");
+    expect(treffer.hits.map((hit) => hit.page)).toEqual([1, 2]);
+    expect(treffer.hits[0]?.boxes[0]?.x).toBeCloseTo(50, 0);
+    expect(treffer.truncated).toBe(false);
+  }, 30_000);
+
+  it("Angriff: Die Suche gibt für ein Bild oder einen unbekannten Beleg nichts heraus und nimmt weder überlangen Text noch einen Pfad", async () => {
+    const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Geheimer Vermerk 0815"]), filename: "geheim.pdf" });
+    const bild = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 7, 7, 96]),
+      filename: "foto.jpg",
+    });
+    // Haben trennt Belege nicht nach Nutzern: Ein fremder Beleg ist einer, den es hier nicht gibt. Die Rechte prüft
+    // readMiddleware vor dem Aufruf (rollen.test.ts, STEUERBERATUNG_LIEST)
+    for (const id of ["00000000-0000-4000-8000-000000000000", bild.id]) expect(await belege.belegSuche(actor, id, "Vermerk"), id).toBeNull();
+    // Mehr als 256 Zeichen nimmt der Leser nicht; ohne Text gibt es nichts zu suchen, ohne UUID keinen Beleg
+    const { sucheImBelegSchema } = await import("../../functions/belegseiten.ts");
+    expect(sucheImBelegSchema.safeParse({ id: pdf.id, text: "a".repeat(256) }).success).toBe(true);
+    for (const eingabe of [{ id: pdf.id, text: "a".repeat(257) }, { id: pdf.id, text: "" }, { id: pdf.id }, { id: "../beleg/x", text: "Vermerk" }]) {
+      expect(sucheImBelegSchema.safeParse(eingabe).success, JSON.stringify(eingabe).slice(0, 60)).toBe(false);
+    }
   }, 30_000);
 
   it("beendet beim Herunterfahren den Prozess, der PDFs liest: Laufende und wartende Seiten hielten den Server sonst am Leben", async () => {
