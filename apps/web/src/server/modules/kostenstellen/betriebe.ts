@@ -46,7 +46,8 @@ function betriebName(value: string): string {
 export async function setBetriebe(actor: string, mehrereBetriebe: boolean): Promise<void> {
   await withActor(actor, async (tx) => {
     const company = await loadCompany(tx);
-    if (mehrereBetriebe && !isEinzelunternehmen(company.rechtsform)) throw new UserError("Mehrere Betriebe gibt es nur für ein Einzelunternehmen oder einen e.K.");
+    if (mehrereBetriebe && !isEinzelunternehmen(company.rechtsform))
+      throw new UserError("Mehrere Betriebe gibt es nur für ein Einzelunternehmen oder einen e.K.");
     if (mehrereBetriebe) {
       await tx.execute(sql`lock table ${t} in share row exclusive mode`);
       const [vorhanden] = await tx.select({ id: t.id }).from(t).limit(1);
