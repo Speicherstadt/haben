@@ -60,6 +60,7 @@ export {
   post,
   saldenliste,
   uebernahmen,
+  type LedgerRange,
 } from "./ledger.ts";
 export {
   activeOpenings,

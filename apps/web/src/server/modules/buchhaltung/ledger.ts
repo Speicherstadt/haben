@@ -10,7 +10,10 @@ import {
   type Kontenrahmen,
   type SaldenZeile,
   addDays,
-  kalenderjahr,
+  monthIndex,
+  monthOfDate,
+  monthOfIndex,
+  periodRange,
   wirtschaftsjahr,
   wirtschaftsjahrZu,
   type WirtschaftsjahrEinstellung,
@@ -405,13 +408,8 @@ export function ledgerRangeVonBis(einstellung: WirtschaftsjahrEinstellung, { von
   return { from: von, to: addDays(bis, 1) };
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
 /** Erster Tag des Monats, der `monate` Monate nach dem Monat von `datum` liegt */
-function monatsbeginn(datum: string, monate: number): string {
-  const index = kalenderjahr(datum) * 12 + Number(datum.slice(5, 7)) - 1 + monate;
-  return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}-01`;
-}
+const monatsbeginn = (datum: string, monate: number) => periodRange(monthOfIndex(monthIndex(monthOfDate(datum)) + monate)).start;
 
 /** Wie ledgerRange, mit dem Wirtschaftsjahr aus den Firmendaten */
 export async function ledgerRangeDerFirma(year: number, period?: string, q: Db | Tx = db): Promise<LedgerRange> {

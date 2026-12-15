@@ -3,8 +3,8 @@ import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { loadCompany } from "../stammdaten/index.ts";
-import { accountName, ledgerRangeDerFirma, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
+import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import { accountName, ledgerRange, ledgerRangeDerFirma, offeneAfa, saldenliste, type LedgerRange } from "../buchhaltung/index.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
 /*
@@ -28,13 +28,13 @@ export interface JahresabschlussStatus {
 }
 
 /** Was vor dem Abschluss noch zu buchen ist; dieselben Fragen wie beim Jahreswechsel der Firmendaten */
-async function openWork(year: number, q: Db | Tx, land: Bundesland | null): Promise<AbschlussHinweis[]> {
+async function openWork(year: number, jahr: LedgerRange, q: Db | Tx, land: Bundesland | null): Promise<AbschlussHinweis[]> {
   const { anlagen: pendingAssets, fahrzeuge } = await offeneAfa(year, q);
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
     .where(
-      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, `${year}-01-01`), lt(schema.documents.documentDate, `${year + 1}-01-01`)),
+      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, jahr.from), lt(schema.documents.documentDate, jahr.to)),
     );
   const unbooked = documents?.n ?? 0;
   const issues: AbschlussHinweis[] = [];
@@ -100,10 +100,12 @@ export async function jahresabschluss(year: number, today: string, q: Db | Tx = 
     return { year, rechtsform: company.rechtsform, bilanzierend: false as const, kapitalgesellschaft: false as const };
   const { report, names } = await ledgerReport(year, company.kontenrahmen, q);
   const status = await closingStatus(year, q);
-  const yearOver = `${year}-12-31` < today;
+  const jahr = ledgerRange(wirtschaftsjahrEinstellung(company), year);
+  // Vorbei ist das Jahr ab dem Tag nach seinem letzten Tag
+  const yearOver = jahr.to <= today;
   const issues = [
     ...(yearOver ? [] : [{ tone: "fehler" as const, text: `Das Jahr ${year} ist noch nicht vorbei.` }]),
-    ...(status ? [] : await openWork(year, q, company.bundesland)),
+    ...(status ? [] : await openWork(year, jahr, q, company.bundesland)),
     ...reportIssues(report, company.kontenrahmen),
   ];
   return {
@@ -127,9 +129,10 @@ export async function closeYear(actor: string, year: number, today: string): Pro
     await tx.execute(sql`select haben_lock_audit_chain()`);
     const company = await loadCompany(tx);
     if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new AbschlussError("Ein Jahresabschluss setzt Bilanzierung im gewählten Jahr voraus.");
-    if (`${year}-12-31` >= today) throw new AbschlussError(`Das Jahr ${year} ist noch nicht vorbei.`);
+    const jahr = ledgerRange(wirtschaftsjahrEinstellung(company), year);
+    if (jahr.to > today) throw new AbschlussError(`Das Jahr ${year} ist noch nicht vorbei.`);
     if (await closingStatus(year, tx)) throw new AbschlussError(`Das Jahr ${year} ist bereits abgeschlossen.`);
-    const blocking = (await openWork(year, tx, company.bundesland)).filter((i) => i.tone === "fehler");
+    const blocking = (await openWork(year, jahr, tx, company.bundesland)).filter((i) => i.tone === "fehler");
     const { report } = await ledgerReport(year, company.kontenrahmen, tx);
     blocking.push(...reportIssues(report, company.kontenrahmen));
     if (blocking.length > 0) throw new AbschlussError(`Noch nicht bereit: ${blocking.map((i) => i.text).join(" ")}`);
