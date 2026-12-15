@@ -11,6 +11,7 @@ import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
+import type { CorrectionSelection } from "../../../server/modules/rechnungen/index.ts";
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { KorrekturAktionen } from "../../../components/KorrekturAktionen.tsx";
@@ -193,9 +194,9 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
       await navigate({ to: "/rechnungen/$id", params: { id: storno.id } });
     });
   };
-  const onCorrect = () =>
+  const onCorrect = (selection?: CorrectionSelection) =>
     action.run(async () => {
-      const draft = await correct({ data: invoice.id });
+      const draft = await correct({ data: { id: invoice.id, selection } });
       await navigate({ to: "/rechnungen/$id", params: { id: draft.id } });
     });
   const buyer = invoice.buyer as { name: string } | null;
@@ -224,7 +225,15 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
           {hatKorrekturen && " Jede festgeschriebene Korrektur bekommt ein eigenes Storno."}
         </p>
       </ConfirmDialog>
-      <KorrekturAktionen busy={action.busy} schlussrechnung={invoice.variant === "schluss"} onCancel={() => setConfirming(true)} onCorrect={onCorrect} />
+      <KorrekturAktionen
+        busy={action.busy}
+        positionen={data.lines.filter((l) => !l.deductionOf)}
+        waehrung={invoice.currency}
+        preise={invoice.priceMode}
+        rest={data.correctionRemainder}
+        onCancel={() => setConfirming(true)}
+        onCorrect={onCorrect}
+      />
     </section>
   );
 }

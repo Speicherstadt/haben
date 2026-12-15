@@ -164,6 +164,29 @@ export function splitDocumentDiscount(lines: RateLine[], discount: Discount | nu
   return new Map(rates.map((rate, i) => [rate, shares[i]!]));
 }
 
+/**
+ * Gesamtrabatt der ausgewählten Leistungen in Rechnungsreihenfolge (#3229). Ein fester Rabatt wird wie auf der
+ * Rechnung je Steuersatz verteilt. Innerhalb des Satzes zählt der Zuwachs des gerundeten Anteils bis zu dieser
+ * Position. So gehört ein Rundungscent auch bei zwei getrennten Auswahlen nur einer Position.
+ */
+export function selectedDiscount(lines: (RateLine & { selected: boolean })[], discount: Discount | null): Discount | null {
+  if (discount?.kind !== "betrag") return discount;
+  const basis = discountBasis(lines);
+  const shares = splitDocumentDiscount(lines, discount);
+  const running = new Map<BasisPoints, Cents>();
+  const value = lines.reduce((sum, line) => {
+    const rate = line.taxRate;
+    const total = basis.get(rate);
+    if (!total || line.deductionOf) return sum;
+    const before = running.get(rate) ?? 0;
+    const after = before + discountedLineAmount(line);
+    running.set(rate, after);
+    const share = (amount: Cents) => roundHalfAwayFromZero((shares.get(rate)! * amount) / total);
+    return line.selected ? sum + share(after) - share(before) : sum;
+  }, 0);
+  return value === 0 ? null : { kind: "betrag", value };
+}
+
 /** Ein Gesamtrabatt braucht Positionen mit dem Vorzeichen des Rabatts und darf ihre Summe nicht übersteigen; null = in Ordnung */
 export function documentDiscountProblem(lines: RateLine[], discount: Discount | null | undefined): string | null {
   if (!discount) return null;

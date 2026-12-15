@@ -10,6 +10,7 @@ import {
   lineDiscountAmount,
   lineDiscountProblem,
   parseDiscount,
+  selectedDiscount,
   type Discount,
 } from "./rabatt.ts";
 
@@ -92,6 +93,37 @@ describe("Positionsrabatt", () => {
     const { totals, lineNets } = computeInvoice([{ quantity: 1000, unitPrice: 11_900, taxRate: 1900, discount: betrag(1900) }], "brutto");
     expect(totals).toMatchObject({ gross: 10_000, tax: 1597, net: 8403 });
     expect(lineNets).toEqual([8403]);
+  });
+});
+
+describe("Gesamtrabatt einer Auswahl (#3229)", () => {
+  const lines = [
+    { quantity: 1000, unitPrice: 1200, discount: betrag(200), taxRate: 1900, selected: true },
+    { quantity: 1000, unitPrice: 1000, taxRate: 700, selected: true },
+    { quantity: 1000, unitPrice: 1000, taxRate: 1900, selected: false },
+    { quantity: 1000, unitPrice: -1000, taxRate: 700, deductionOf: "Abschlag", selected: false },
+  ];
+
+  it("behält den Prozentsatz und lässt fehlenden Rabatt weg", () => {
+    expect(selectedDiscount(lines, prozent(1000))).toEqual(prozent(1000));
+    expect(selectedDiscount(lines, null)).toBeNull();
+  });
+
+  it("nimmt vom festen Rabatt den Anteil je Satz nach Positionsrabatt ohne Abschläge", () => {
+    // 5 Cent über 30 € sind 3 Cent zu 19 % und 2 Cent zu 7 %. Von den 3 Cent entfallen 2 auf die erste Position.
+    expect(selectedDiscount(lines, betrag(5))).toEqual(betrag(4));
+    expect(
+      selectedDiscount(
+        lines.map((l) => ({ ...l, selected: !l.selected })),
+        betrag(5),
+      ),
+    ).toEqual(betrag(1));
+    expect(
+      selectedDiscount(
+        lines.map((l) => ({ ...l, selected: true })),
+        betrag(5),
+      ),
+    ).toEqual(betrag(5));
   });
 });
 

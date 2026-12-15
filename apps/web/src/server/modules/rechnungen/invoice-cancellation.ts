@@ -1,10 +1,11 @@
-import { discountFromColumns, negateDiscount } from "@haben/core";
+import { discountFromColumns, negateDiscount, selectedDiscount } from "@haben/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
-import { originalProblem } from "./correction-checks.ts";
-import type { LineInput } from "./draft-schema.ts";
+import { remainingLines } from "./correction-remainder.ts";
+import { originalProblem, reductionProblem } from "./correction-checks.ts";
+import type { CorrectionSelection, LineInput } from "./draft-schema.ts";
 import { copyInvoiceAttachments } from "./attachments.ts";
 import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -166,10 +167,29 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
   });
 }
 
-/** Entwurf mit umgekehrten Vorzeichen der Leistungen. Die Anhänge der Rechnung kommen mit (#2166). */
-export async function createCorrection(actor: string, id: string, today: string): Promise<Invoice> {
-  const { invoice, lines } = await finalOriginal(id);
+/** Reihenfolge und Werte kommen aus dem Original. Auch ein übermittelter Abschlag ist keine wählbare Position. */
+function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[]) {
+  const services = lines.filter((line) => !line.deductionOf);
+  if (!ids) return { lines: negatedLines(services), discount: negatedDiscount(invoice) };
+  const wanted = new Set(ids);
+  const selected = services.filter((line) => wanted.has(line.id));
+  if (!selected.length || selected.length !== ids.length) throw new InvoiceError("Wähle gültige Positionen dieser Rechnung jeweils nur einmal aus.");
+  const discount = discountFromColumns(invoice.discountPercent, invoice.discountAmount);
+  const share = selectedDiscount(
+    services.map((line) => ({ ...lineInputOf(line), selected: wanted.has(line.id) })),
+    discount,
+  );
+  return { lines: negatedLines(selected), discount: negateDiscount(share) };
+}
+
+/** Die Anhänge der Rechnung kommen mit (#2166). Die Auswahl wird beim Anlegen auf dem aktuellen Stand aufgelöst. */
+export async function createCorrection(actor: string, id: string, today: string, selection?: CorrectionSelection): Promise<Invoice> {
   return withActor(actor, async (tx) => {
+    // Bis insertDraft die Steuer aus demselben Gesamtstand berechnet hat, darf keine andere Korrektur dazukommen.
+    if (selection?.kind === "rest") await lockInvoice(tx, id);
+    const { invoice, lines } = await finalOriginal(id, tx);
+    const items =
+      selection?.kind === "rest" ? { lines: await remainingLines(invoice, tx), discount: null } : correctionItems(invoice, lines, selection?.lineIds);
     const draft = await insertDraft(
       tx,
       {
@@ -191,12 +211,14 @@ export async function createCorrection(actor: string, id: string, today: string)
         taxDetails: invoice.taxDetails,
         priceMode: invoice.priceMode,
         language: invoice.language,
-        // Eine Korrektur mindert nur Leistungen. Die Abschläge sind im Stand der Schlussrechnung schon abgezogen.
-        lines: negatedLines(lines.filter((line) => !line.deductionOf)),
-        discount: negatedDiscount(invoice),
+        ...items,
       },
       { kind: "korrektur", correctsId: invoice.id },
     );
+    if (selection?.kind === "rest") {
+      const problem = await reductionProblem(draft, invoice, tx);
+      if (problem) throw new InvoiceError(problem);
+    }
     await copyInvoiceAttachments(tx, invoice.id, draft.id);
     return draft;
   });
