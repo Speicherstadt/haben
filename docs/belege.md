@@ -487,7 +487,7 @@ Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfas
 
 Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
-Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG macht Haben nicht.
+Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG rechnet Haben nicht; die Beträge der Steuerberatung trägst du [von Hand](jahreserklaerung.md#berichtigung-nach--15a) ein.
 
 ### Gutschrift für schon Bezahltes
 

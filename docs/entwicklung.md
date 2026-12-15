@@ -420,7 +420,7 @@ Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor e
 
 Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`, mit `BEGIN ATOMIC`) aus den Tabellen baut ([Unveränderbarkeit](architektur.md#unveränderbarkeit-und-manipulationserkennung)). Eine Migration an einer versiegelten Tabelle oder ihren Kindtabellen steht zwischen `SELECT haben_migration_begin();` und `SELECT haben_migration_check();`. Die Prüfung danach bricht ab, wenn es einen Befund gibt, den es vorher nicht gab, oder einer fehlt. Beseitigt die Migration einen Befund mit Absicht, sagt sie es mit `haben_migration_check(befunde_beseitigen => true)`.
 
-`haben_seal_format` legt ein neues Format an und bricht ab, wenn seine Dokumentfunktion eine Spalte oder Kindtabelle nicht mehr liest, die das vorige Format las. Eine gewollte Ausnahme nennt die Migration mit `weglassen => '{tabelle.spalte}'` oder `'{tabelle}'`.
+`haben_seal_format` legt ein neues Format an und bricht ab, wenn seine Dokumentfunktion eine Spalte oder Kindtabelle nicht mehr liest, die das vorige Format las. Eine gewollte Ausnahme nennt die Migration mit `weglassen => '{tabelle.spalte}'` oder `'{tabelle}'`. Das neue Format steht im Audit-Log: Die Migration setzt vorher selbst `SELECT set_config('haben.actor', 'system:migration', true);`, weil eine frühere ihn zurückgesetzt haben kann; sonst gilt eine neue Instanz als Bestand mit Daten.
 
 | Änderung | Was die Migration dazu tut |
 | --- | --- |

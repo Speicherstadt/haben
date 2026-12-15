@@ -31,6 +31,7 @@ import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@h
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
+  BERICHTIGUNG_15A_GRUND_KEYS,
   CAR_DRIVE_KEYS,
   INVOICE_PAYMENT_METHODS,
   PAYMENT_METHODS,
@@ -405,6 +406,12 @@ export const vatReturns = pgTable(
     kz50: bigint("kz50", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Abzug der Sondervorauszahlung (Dauerfristverlängerung) in der letzten Voranmeldung des Jahres */
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /**
+     * Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand (#3144): positiv nachträglich abziehbar, negativ
+     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung.md, Versiegelte
+     * Tabellen ändern); leer zählt wie 0.
+     */
+    kz64: bigint("kz64", { mode: "number" }).$type<Cents>(),
     kz83: bigint("kz83", { mode: "number" }).$type<Cents>().notNull().default(0),
     status: vatReturnStatusEnum("status").notNull().default("draft"),
     /** Berichtigte Anmeldung (Kz 10) */
@@ -444,6 +451,7 @@ export const vatReturns = pgTable(
       kz62?: Cents;
       kz50?: Cents;
       kz39?: Cents;
+      kz64?: Cents;
       kz83: Cents;
     }>(),
     correctsId: uuid("corrects_id"),
@@ -761,6 +769,47 @@ export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Berichtigung des Vorsteuerabzugs nach § 15a UStG für die Umsatzsteuererklärung eines Jahres, wie die Steuerberatung sie
+ * gerechnet hat (#3144): je Art des Wirtschaftsguts die nachträglich abziehbaren und die zurückzuzahlenden Beträge, die Gründe
+ * und eine Begründung. Haben rechnet § 15a nicht (#1810). Änderbar, jede Änderung steht im Audit-Log; was übermittelt ist,
+ * steht in `annual_submissions`.
+ */
+export const inputTaxAdjustments = pgTable(
+  "input_tax_adjustments",
+  {
+    year: smallint("year").primaryKey(),
+    /** Grundstücke und Gebäude (§ 15a Abs. 1 Satz 2 UStG): E3008701 nachträglich abziehbar, E3008702 zurückzuzahlen */
+    realEstateDeductible: bigint("real_estate_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    realEstateRepayable: bigint("real_estate_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Andere Wirtschaftsgüter und sonstige Leistungen (§ 15a Abs. 1 Satz 1 UStG): E3008801, E3008802 */
+    otherDeductible: bigint("other_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    otherRepayable: bigint("other_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Nur einmalig verwendete Wirtschaftsgüter und sonstige Leistungen (§ 15a Abs. 2 UStG): E3008803, E3008804 */
+    singleUseDeductible: bigint("single_use_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    singleUseRepayable: bigint("single_use_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Gründe wie im Vordruck (BERICHTIGUNG_15A_GRUENDE); die Art der Wirtschaftsgüter folgt aus den Beträgen */
+    reasons: text("reasons", { enum: BERICHTIGUNG_15A_GRUND_KEYS }).array().notNull().default(sql`'{}'::text[]`),
+    /** Begründung der Nutzungsänderung aus anderen Gründen, geht an ELSTER (E3008402) */
+    otherReason: text("other_reason"),
+    /** Begründung des Eintrags, etwa woher die Beträge stammen; nur in Haben */
+    note: text("note").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("input_tax_adjustments_year", sql`${t.year} between 2000 and 2100`),
+    check(
+      "input_tax_adjustments_amounts",
+      sql`${t.realEstateDeductible} >= 0 and ${t.realEstateRepayable} >= 0 and ${t.otherDeductible} >= 0 and ${t.otherRepayable} >= 0 and ${t.singleUseDeductible} >= 0 and ${t.singleUseRepayable} >= 0`,
+    ),
+    check(
+      "input_tax_adjustments_reasons",
+      // Aus der Konstante, damit Typ und Datenbank dieselben Gründe kennen; ein neuer Grund braucht trotzdem eine Migration
+      sql`${t.reasons} <@ array[${sql.raw(BERICHTIGUNG_15A_GRUND_KEYS.map((grund) => `'${grund}'`).join(", "))}]::text[]`,
+    ),
+  ],
+);
 
 /**
  * Restlaufzeiten der Forderungen und Verbindlichkeiten einer GmbH oder UG zum 31.12. des Jahres, wie die Nutzerin sie

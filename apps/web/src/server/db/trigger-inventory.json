@@ -1863,6 +1863,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.input_tax_adjustments",
+      "name": "input_tax_adjustments_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER input_tax_adjustments_audit AFTER INSERT OR DELETE OR UPDATE ON public.input_tax_adjustments FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.input_tax_adjustments",
+      "name": "input_tax_adjustments_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER input_tax_adjustments_no_truncate BEFORE TRUNCATE ON public.input_tax_adjustments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.invitations",
       "name": "invitations_audit",
       "enabled": "O",
@@ -4937,6 +4951,14 @@
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "definitionHash": "1ffbdf48f71f4ff65946d685d33e384b857ef81d4b6e3a34514ec9b446f9dc7d"
+    },
+    {
+      "name": "public.haben_doc_vat_returns_2(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "3d2ee12eef8a63e87ec15f63709f0d885fdc491a521f7862090b802a268eef8f"
     },
     {
       "name": "public.haben_external_imports_no_truncate()",
