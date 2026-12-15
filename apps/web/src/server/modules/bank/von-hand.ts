@@ -15,11 +15,12 @@ import { vonHandVorlage, type ZahlungsZiel, zahlungsZielSchema, zielPruefen } fr
 
 /*
  * Umsätze von Hand (#1867): Wer sein Konto nicht mit Haben verbindet und keine Datei importiert, trägt Ein- und Ausgänge
- * selbst ein, auf einem Bankkonto wie bei einem Zahlungsdienstleister (#2914). Ein solcher Umsatz ist ein Bankumsatz wie jeder andere (Vorschläge, Zuordnung, Teilzahlung), mit einem eigenen
- * Import im Format „hand“. Er bleibt unverändert; einen Fehler hebt ein Storno auf: eine Gegenzeile am selben Tag, mit dem
- * Original verrechnet (#457). Die Fundstelle auf dem Kontoauszug (GoBD, Rz. 71 bis 74) lässt sich nachtragen:
- * Jeder Nachtrag ist eine eigene Zeile, es gilt die letzte. Von Rechnung oder Beleg aus nennt der Eintrag sein Ziel und
- * wird ihm in derselben Transaktion zugeordnet (von-hand-zahlung.ts).
+ * selbst ein, auf einem Bankkonto wie bei einem Zahlungsdienstleister (#2914). Ein solcher Umsatz ist ein Bankumsatz wie
+ * jeder andere (Vorschläge, Zuordnung, Teilzahlung), mit einem eigenen Import im Format „hand“. Er bleibt unverändert;
+ * einen Fehler hebt ein Storno auf: eine Gegenzeile am selben Tag, mit dem Original verrechnet (#457). Die Fundstelle auf
+ * dem Kontoauszug oder in der Kontoübersicht des Anbieters (GoBD, Rz. 71 bis 74) lässt sich nachtragen: Jeder Nachtrag ist
+ * eine eigene Zeile, es gilt die letzte. Von Rechnung oder Beleg aus nennt der Eintrag sein Ziel und wird ihm in derselben
+ * Transaktion zugeordnet (von-hand-zahlung.ts).
  */
 
 export const FORMAT_VON_HAND = "hand";
@@ -62,18 +63,16 @@ export type UmsatzEintragenInput = z.input<typeof umsatzEintragenSchema>;
  * Konten der Stores, die ihre Berichte selbst abrufen. Eine Stelle für den Eintrag und die Oberfläche.
  */
 async function andereQuelle(q: Tx | typeof db): Promise<Map<string, (name: string) => string>> {
-  const gruende = new Map<string, (name: string) => string>();
-  for (const id of await gebundeneKonten(q)) {
-    gruende.set(
-      id,
-      (name) => `Das Konto ${name} bekommt seine Umsätze schon aus einem Abruf oder einer Schnittstelle; ein Konto bekommt Umsätze nur aus einer Quelle.`,
-    );
-  }
-  for (const { id, provider } of await storeKonten(q)) {
+  const eineQuelle = "ein Konto bekommt Umsätze nur aus einer Quelle.";
+  const abruf = (name: string) => `Das Konto ${name} bekommt seine Umsätze schon aus einem Abruf oder einer Schnittstelle; ${eineQuelle}`;
+  const store = (provider: string) => {
     const label = PAYMENT_PROVIDERS[provider as keyof typeof PAYMENT_PROVIDERS]?.label ?? provider;
-    gruende.set(id, (name) => `Das Konto ${name} bekommt seine Umsätze aus den Berichten von ${label}; ein Konto bekommt Umsätze nur aus einer Quelle.`);
-  }
-  return gruende;
+    return (name: string) => `Das Konto ${name} bekommt seine Umsätze aus den Berichten von ${label}; ${eineQuelle}`;
+  };
+  return new Map([
+    ...(await gebundeneKonten(q)).map((id) => [id, abruf] as const),
+    ...(await storeKonten(q)).map(({ id, provider }) => [id, store(provider)] as const),
+  ]);
 }
 
 /** Konto sperren und prüfen, dass es Umsätze von Hand bekommen darf; liefert den letzten Tag aus einer anderen Quelle */
@@ -208,7 +207,7 @@ async function letzteFundstelle(q: Tx | typeof db, entryId: string): Promise<str
   return row?.reference ?? "";
 }
 
-/** Trägt die Fundstelle auf dem Kontoauszug nach: eine neue Zeile, die frühere bleibt im Verlauf; der Umsatz bleibt, wie er ist */
+/** Trägt die Fundstelle auf dem Kontoauszug oder in der Kontoübersicht des Anbieters nach: eine neue Zeile, die frühere bleibt im Verlauf; der Umsatz bleibt, wie er ist */
 export async function fundstelleSetzen(actor: string, input: z.input<typeof fundstelleSchema>): Promise<void> {
   const data = fundstelleSchema.parse(input);
   await withActor(actor, async (tx) => {
@@ -216,7 +215,7 @@ export async function fundstelleSetzen(actor: string, input: z.input<typeof fund
     // Die Sperre reiht gleichzeitige Nachträge ein; clock_timestamp() ordnet sie, auch innerhalb derselben Transaktion
     const [entry] = await tx.select().from(e).where(eq(e.transactionId, data.transactionId)).for("update");
     if (!entry) throw new BankError("Eine Fundstelle gibt es nur an einem von Hand eingetragenen Umsatz.");
-    if (entry.reversesId) throw new BankError("Die Gegenzeile eines Stornos steht auf keinem Kontoauszug und hat keine Fundstelle.");
+    if (entry.reversesId) throw new BankError("Die Gegenzeile eines Stornos steht auf keinem Auszug und hat keine Fundstelle.");
     if ((await letzteFundstelle(tx, entry.id)) === data.reference) return;
     await tx
       .insert(schema.bankManualEntryReferences)

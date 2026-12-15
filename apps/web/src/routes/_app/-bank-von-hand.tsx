@@ -17,10 +17,9 @@ import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { type VonHandTexte, vonHandTexte, vorgewaehltesKonto } from "../../lib/von-hand.ts";
 
 /*
- * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Konto ohne Abruf und ohne externe Quelle, auch beim
- * Zahlungsdienstleister (#2914), auch als
- * „Zahlung von Hand eintragen“ von Rechnung oder Beleg aus, und am gewählten Umsatz die Herkunft, die Fundstelle auf dem
- * Kontoauszug und das Storno.
+ * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Konto ohne Abruf und ohne externe Quelle, beim Bankkonto
+ * wie beim Zahlungsdienstleister (#2914), auch als „Zahlung von Hand eintragen“ von Rechnung oder Beleg aus, und am
+ * gewählten Umsatz die Herkunft, die Fundstelle (Kontoauszug oder Kontoübersicht des Anbieters) und das Storno.
  */
 
 /**

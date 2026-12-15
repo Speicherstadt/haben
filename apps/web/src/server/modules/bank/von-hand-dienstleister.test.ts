@@ -192,9 +192,21 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand bei Zahlungsdienstleistern 
     expect(ergebnis).toMatchObject({ added: 1, vonHandAusgelassen: { anzahl: 1, von: "2026-10-11", bis: "2026-10-11" } });
   });
 
-  it("nimmt einen Eintrag auf einem Zahlungsdienstleister auch in der Datenbank an", async () => {
-    const { transactionId } = await bank.umsatzEintragen(actor, eintrag());
-    const [eintragZeile] = await sql`select count(*)::int as n from bank_manual_entries where transaction_id = ${transactionId}`;
-    expect(eintragZeile).toEqual({ n: 1 });
+  it("schließt eine Amazon-Abrechnung ganz vor dem letzten Eintrag ab, damit der Abruf sie nicht jedes Mal neu lädt", async () => {
+    const { storeStatement } = await import("./statement-import.ts");
+    const amazon = (await bank.createProviderAccount(actor, { name: "Amazon.de", provider: "amazon", marketplace: "Amazon.de" })).id;
+    await bank.umsatzEintragen(actor, eintrag({ bankAccountId: amazon, bookingDate: "2026-10-12" }));
+    const zeile = { index: 0, bookingDate: "2026-10-05", amount: 2_000, counterpartyName: "Amazon", purpose: "Verkauf", currency: "EUR" };
+    const ergebnis = await db.db.transaction((tx) =>
+      storeStatement(
+        tx,
+        { format: "amazon-settlement", currency: "EUR", transactions: [zeile], warnings: [], periodFrom: "2026-10-01", periodTo: "2026-10-07" },
+        { filename: "abrechnung.txt", sha256: "b3", amazonReportId: "R-1" },
+        amazon,
+      ),
+    );
+    expect(ergebnis).toMatchObject({ added: 0, vonHandAusgelassen: { anzahl: 1, von: "2026-10-05", bis: "2026-10-05" } });
+    expect(await db.db.transaction((tx) => bank.amazonReportAbgeschlossen(tx, "R-1"))).toBe(true);
+    expect(await sql`select count(*)::int as n from bank_transactions where bank_account_id = ${amazon}`).toEqual([{ n: 1 }]);
   });
 });

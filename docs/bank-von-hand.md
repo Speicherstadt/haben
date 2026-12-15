@@ -44,3 +44,5 @@ Einen falsch eingetragenen Umsatz änderst du nicht. **Stornieren** legt nach de
 Ein Konto bekommt seine Umsätze aus einer Quelle. Von Hand trägst du nur Umsätze nach dem letzten importierten Tag ein; ein Auszug deckt dabei seinen ganzen Zeitraum ab, auch nach seinem letzten Umsatz. Importierst du später eine Datei, übernimmt Haben nur Buchungen nach dem letzten Tag, den du von Hand eingetragen hast, und nennt die ausgelassenen in der Meldung. Verbindest du das Konto für den Abruf, beim Zahlungsdienstleister auch über die API oder mit App Store und Google Play, übernimmt Haben ebenfalls nur Umsätze nach dem letzten eingetragenen Tag.
 
 Trag deshalb jeden Umsatz an dem Tag ein, an dem er bei Bank oder Anbieter gebucht ist: Ein späterer Tag ließe die echten Bewegungen bis dahin aus.
+
+App Store und Google Play rechnen je Monat ab: Einen Monat, in dem du schon etwas eingetragen hast, übernimmt Haben gar nicht und nennt ihn in der Meldung. Trag beim Store also bis zum Monatsende ein, bevor du ihn verbindest.
