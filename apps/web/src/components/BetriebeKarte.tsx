@@ -52,8 +52,8 @@ export function BetriebeKarte({ betriebe, aktiv }: { betriebe: Betrieb[]; aktiv:
           <span>Mehrere Betriebe erfassen</span>
         </label>
         <span id="betriebe-hint" className="field-hint">
-          Ordnet KOST1-Kostenstellen einem Betrieb zu, etwa Photovoltaik und Lehrtätigkeit. Die Auswertung „Betriebe“ zeigt Ertrag und Aufwand je Betrieb.
-          Umsatzsteuer, Anlage EÜR und Anlagenverzeichnis bleiben vorerst gemeinsam.
+          Ordnet KOST1-Kostenstellen einem Betrieb zu, etwa Photovoltaik und Lehrtätigkeit. Die Auswertung „Betriebe“ zeigt Ertrag und Aufwand je Betrieb. Die
+          Umsatzsteuer bleibt gemeinsam. Anlage EÜR und Anlagenverzeichnis je Betrieb erstellt Haben noch nicht.
         </span>
       </div>
       <NoticeBanner notice={notice} />
