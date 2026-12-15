@@ -1,3 +1,7 @@
+-- documents.abrechnung (#3080). Alle Migrationen laufen in einer Transaktion, 0491 setzt den Akteur am Ende zurück:
+-- ohne set_config hier stünde die neue seal_formats-Zeile ohne Akteur (NULL) im Audit-Log und gälte als Fremdeintrag.
+SELECT set_config('haben.actor', 'system:migration', true);
+--> statement-breakpoint
 SELECT haben_migration_begin();--> statement-breakpoint
 ALTER TABLE "documents" ADD COLUMN "abrechnung" jsonb;--> statement-breakpoint
 -- Neue Spalte an documents (#3080): Format 2 der Art documents liest sie, mit denselben Teilen wie Format 1 (0480).
@@ -14,3 +18,5 @@ END;
 $$;
 --> statement-breakpoint
 SELECT haben_migration_check();
+--> statement-breakpoint
+SELECT set_config('haben.actor', '', true);
