@@ -47,7 +47,8 @@ describe("start.ts im Browser des Dev-Servers", () => {
   afterAll(async () => {
     await server?.close();
     // Das Plugin lädt apps/web/.env in process.env; andere Tests im selben Prozess sähen die Werte
-    process.env = env;
+    for (const name of Object.keys(process.env)) if (!(name in env)) delete process.env[name];
+    Object.assign(process.env, env);
   });
 
   /** Importketten aller Module, die der Browser ab `entry` statisch lädt; in node_modules geht es nicht weiter */
