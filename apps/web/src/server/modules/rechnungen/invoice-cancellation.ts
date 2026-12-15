@@ -1,7 +1,7 @@
 import { discountedSelection, discountFromColumns, negateDiscount } from "@haben/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { schema, type Tx } from "../../db/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { remainingLines } from "./correction-remainder.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
@@ -20,10 +20,12 @@ import { invoiceWrittenOff } from "./zahlungsstand.ts";
 
 /* Storno (sofort festgeschrieben) und Rechnungskorrektur (als Entwurf) einer festgeschriebenen Rechnung */
 
-async function finalOriginal(id: string, q: Db | Tx = db) {
-  const data = await getInvoice(id, q);
+/** Erst nach der Sperre sind ein gleichzeitiges Storno und der aktuelle Rest zuverlässig sichtbar. */
+async function finalOriginal(tx: Tx, id: string) {
+  await lockInvoice(tx, id);
+  const data = await getInvoice(id, tx);
   if (!data) throw new InvoiceError("Rechnung nicht gefunden.");
-  const problem = await originalProblem(data.invoice, q);
+  const problem = await originalProblem(data.invoice, tx);
   if (problem) throw new InvoiceError(`${problem}.`);
   return data;
 }
@@ -105,8 +107,7 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
     await lockQuotes(tx, await quotesTouching(tx, [id]));
     // Original zuerst: Ein zweites Storno wartet hier und sieht danach das erste. Erst mit dem Entwurf (Fremdschlüssel
     // auf das Original) und dann sperren hieße, dass sich zwei gleichzeitige Stornos verklemmen.
-    await lockInvoice(tx, id);
-    const { invoice, lines } = await finalOriginal(id, tx);
+    const { invoice, lines } = await finalOriginal(tx, id);
     // Festgeschriebene Korrekturen haben die Rechnung schon gemindert: jede bekommt ihr eigenes Storno. Je Beleg genau
     // negiert (negateSealedAmounts) hebt sich auch die Steuer auf den Cent auf. Neue Korrekturen warten auf die Sperre
     // des Originals oben.
@@ -182,9 +183,7 @@ function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[])
 /** Die Anhänge der Rechnung kommen mit (#2166). Die Auswahl wird beim Anlegen auf dem aktuellen Stand aufgelöst. */
 export async function createCorrection(actor: string, id: string, today: string, selection?: CorrectionSelection): Promise<Invoice> {
   return withActor(actor, async (tx) => {
-    // Bis insertDraft die Steuer aus demselben Gesamtstand berechnet hat, darf keine andere Korrektur dazukommen.
-    if (selection?.kind === "rest") await lockInvoice(tx, id);
-    const { invoice, lines } = await finalOriginal(id, tx);
+    const { invoice, lines } = await finalOriginal(tx, id);
     const items =
       selection?.kind === "rest" ? { lines: await remainingLines(invoice, tx), discount: null } : correctionItems(invoice, lines, selection?.lineIds);
     const draft = await insertDraft(
