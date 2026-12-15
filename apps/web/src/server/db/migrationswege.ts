@@ -53,7 +53,9 @@ export async function pruefeStand(sql: postgres.Sql, migrationsFolder: string, e
 const formate = async (sql: postgres.Sql) =>
   (await sql<{ inhalt: string }[]>`select to_jsonb(f)::text as inhalt from seal_formats f order by 1`).map((zeile) => zeile.inhalt);
 
-const siegel = async (sql: postgres.Sql) => [...(await sql`select id, table_name, row_id, format, digest from seals order by id`)];
+// Als Text vergleichen, damit bei created_at auch die Mikrosekunden erhalten bleiben.
+const siegel = async (sql: postgres.Sql) =>
+  (await sql<{ inhalt: string }[]>`select to_jsonb(s)::text as inhalt from seals s order by id`).map((zeile) => zeile.inhalt);
 const kette = async (sql: postgres.Sql) => [...(await sql`select seq, row_hash from audit_log order by seq`)];
 
 // Auch eine neu berechnete, in sich stimmige Kette wäre ein Fehler. Die Vergleichswerte bleiben außerhalb der Datenbank.
