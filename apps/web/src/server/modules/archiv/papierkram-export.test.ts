@@ -177,4 +177,94 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     expect(await lauf(second.id)).toEqual([{ neu: 0, verknuepft: 3 }]);
     expect(await kontakte()).toEqual(erwartet);
   }, 30_000);
+
+  describe("gleichnamige Kontakte über mehrere Läufe (#3024)", () => {
+    const RECHNUNG_KOPF =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const BELEG_KOPF =
+      "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+    const rechnung = (nr: string, kunde: string, kundennr: string, datum: string) =>
+      `${nr};;${kunde};Deutschland;;${kundennr};${datum};${datum};Unbezahlt;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;`;
+    const zip = (kontakte: string[], rechnungen: string[] = [], belege: string[] = []) =>
+      zipSync({
+        "CSVs/Kontakte.csv": strToU8(["Name;Kontaktart;Kunden-/Lieferantennr.", ...kontakte].join("\n")),
+        "CSVs/Rechnungen.csv": strToU8([RECHNUNG_KOPF, ...rechnungen].join("\n")),
+        "CSVs/Belege.csv": strToU8([BELEG_KOPF, ...belege].join("\n")),
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+      });
+    const kontakte = () => sql`select name, kundennummer, lieferantennummer from contacts order by name, kundennummer nulls first, lieferantennummer`;
+
+    it("legt im Folgejahr den zweiten gleichnamigen Kunden an, auch wenn er in der Datei vor dem bekannten steht", async () => {
+      await pk.startPapierkramExportImport(
+        "test-user",
+        zip(["Zwilling Beratung;Kunde;K-0020"], [rechnung("2001", "Zwilling Beratung", "K-0020", "05.01.2025")]),
+        "papierkram-2025.zip",
+      );
+      await pk.startPapierkramExportImport(
+        "test-user",
+        zip(
+          ["Zwilling Beratung;Kunde;K-0021", "Zwilling Beratung;Kunde;K-0020"],
+          [rechnung("3001", "Zwilling Beratung", "K-0020", "05.01.2026"), rechnung("3002", "Zwilling Beratung", "K-0021", "06.01.2026")],
+        ),
+        "papierkram-2026.zip",
+      );
+      expect(await kontakte()).toEqual([
+        { name: "Zwilling Beratung", kundennummer: "K-0020", lieferantennummer: null },
+        { name: "Zwilling Beratung", kundennummer: "K-0021", lieferantennummer: null },
+      ]);
+      expect(await sql`select v.number, c.kundennummer from lexoffice_vouchers v join contacts c on c.id = v.contact_id order by v.number`).toEqual([
+        { number: "2001", kundennummer: "K-0020" },
+        { number: "3001", kundennummer: "K-0020" },
+        { number: "3002", kundennummer: "K-0021" },
+      ]);
+    }, 30_000);
+
+    it("verknüpft einen Namen, der in der Datei mehrfach steht, nie über den Namen: auch der zweite Lauf legt nichts dazu", async () => {
+      await sql`insert into contacts (name) values ('Zwilling Beratung')`;
+      const datei = zip(["Zwilling Beratung;Kunde;K-0020", "Zwilling Beratung;Kunde;K-0021"]);
+      const erwartet = [
+        { name: "Zwilling Beratung", kundennummer: null, lieferantennummer: null },
+        { name: "Zwilling Beratung", kundennummer: "K-0020", lieferantennummer: null },
+        { name: "Zwilling Beratung", kundennummer: "K-0021", lieferantennummer: null },
+      ];
+      await pk.startPapierkramExportImport("test-user", datei, "papierkram-2026.zip");
+      expect(await kontakte()).toEqual(erwartet);
+      await pk.startPapierkramExportImport("test-user", datei, "papierkram-2026-nochmal.zip");
+      expect(await kontakte()).toEqual(erwartet);
+    }, 30_000);
+
+    it("verknüpft einen Namen, der in der Datei einmal steht, weiter mit dem vorhandenen Kontakt", async () => {
+      await sql`insert into contacts (name) values ('Einzeln KG')`;
+      await pk.startPapierkramExportImport("test-user", zip(["Einzeln KG;Kunde;K-0030"]), "papierkram-2026.zip");
+      expect(await sql`select count(*)::int as n from contacts`).toEqual([{ n: 1 }]);
+    }, 30_000);
+
+    it("hält Kunden- und Lieferantennummer auseinander: gleiche Nummer, andere Rolle, anderer Kontakt", async () => {
+      await pk.startPapierkramExportImport(
+        "test-user",
+        zip(["Alpha GmbH;Kunde;31", "Beta GmbH;Lieferant;31"], [rechnung("3001", "Alpha GmbH", "31", "05.01.2026")]),
+        "papierkram-2026.zip",
+      );
+      expect(await kontakte()).toEqual([
+        { name: "Alpha GmbH", kundennummer: "31", lieferantennummer: null },
+        { name: "Beta GmbH", kundennummer: null, lieferantennummer: "31" },
+      ]);
+      expect(await sql`select c.name from lexoffice_vouchers v join contacts c on c.id = v.contact_id`).toEqual([{ name: "Alpha GmbH" }]);
+    }, 30_000);
+
+    it("hängt einen Beleg ohne Nummer bei gleichnamigen Lieferanten an den ersten der Datei", async () => {
+      await pk.startPapierkramExportImport(
+        "test-user",
+        zip(
+          ["Zwilling Beratung;Lieferant;L-0020", "Zwilling Beratung;Lieferant;L-0021"],
+          [],
+          ["B-3001;Ware;Zwilling Beratung;08.01.2026;22.01.2026;;unpaid;-100,00;-19,00;-119,00;0;inland;;;;;;"],
+        ),
+        "papierkram-2026.zip",
+      );
+      expect(await sql`select v.number, c.lieferantennummer from lexoffice_vouchers v join contacts c on c.id = v.contact_id`).toEqual([
+        { number: "B-3001", lieferantennummer: "L-0020" },
+      ]);
+    }, 30_000);
+  });
 });
