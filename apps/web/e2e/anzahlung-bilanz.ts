@@ -68,7 +68,9 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
 
 /** #3222: Der Abschlag steht nur im Rest der Schlussrechnung. Der Entwurf bleibt bis zum Speichern bearbeitbar. */
 async function korrekturPruefen(page: Page, schluss: Invoice) {
-  await page.getByRole("button", { name: "Rechnungskorrektur anlegen" }).click();
+  const anlegen = page.getByRole("button", { name: "Rechnungskorrektur anlegen" });
+  await expect(anlegen).toHaveAccessibleDescription(/Die Abschläge bleiben abgezogen/);
+  await anlegen.click();
   await page.waitForURL((url) => url.pathname !== schluss.path && /\/rechnungen\/[0-9a-f-]{36}$/.test(url.pathname));
   await warteAufSeite(page);
   const rest = page.getByRole("table", { name: "Stand der Schlussrechnung in Bruttobeträgen" });

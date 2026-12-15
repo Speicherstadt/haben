@@ -330,6 +330,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
       await pay(k.id, "2026-07-14", -5_950);
       expect(await kz(4)).toEqual({ kz81: 10_000, tax81: 1_900 });
       expect(await kz(5)).toEqual({ kz81: 20_000, tax81: 3_800 });
+      // Das Entgelt war vollständig bezahlt. Die Steuer mindert sich erst mit der Rückzahlung (Abschn. 17.1 Abs. 2 Satz 3 UStAE).
       expect(await kz(6)).toEqual({ kz81: 0, tax81: 0 });
       expect(await kz(7)).toEqual({ kz81: -5_000, tax81: -950 });
       expect(await vat.computeVatFigures({ year: 2026, month: 7 })).toMatchObject({ kz86: 0, tax86: 0 });
