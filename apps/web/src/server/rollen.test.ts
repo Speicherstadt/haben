@@ -40,6 +40,7 @@ const STEUERBERATUNG_LIEST = [
   "liquiditaet.ts:getLiquiditaet",
   "reports.ts:getReports",
   "reports.ts:getKostenstellenBericht",
+  "reports.ts:getSphaerenBericht",
   "reports.ts:getKundenBericht",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",

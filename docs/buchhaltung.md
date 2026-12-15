@@ -342,6 +342,26 @@ Unter **Auswertungen › Kostenstellen** siehst du gebuchte Aufwendungen je Jahr
 Kostenstelle zur Journalbuchung. Die Ansicht umfasst auch Abschreibungen und weist „Ohne Kostenstelle“ getrennt aus.
 Die Summen folgen dem Buchungsdatum. Die EÜR berechnet ihre Werte weiterhin nach Zu- und Abfluss.
 
+### Sphären
+
+Für eine steuerbegünstigte GmbH oder UG kannst du unter **Einstellungen › Eigene Konten › Kostenstellen** die **Sphären** einschalten. Wähle die Sphäre beim Anlegen einer KOST1-Kostenstelle aus. Die Kennung allein ordnet ihr keine Sphäre zu. Der DATEV-Export übergibt die Kennung unverändert.
+
+| Zuordnung | Standardkennung für KOST1 |
+| --- | --- |
+| Ideeller Bereich | `1` |
+| Vermögensverwaltung | `2` |
+| Zweckbetrieb | `3`, weitere Zweckbetriebe `31` bis `39` |
+| Wirtschaftlicher Geschäftsbetrieb | `4`, weitere Geschäftsbetriebe `41` bis `49` |
+| Sammelposten für Ungeklärtes und gemeinsame Kosten | `9` |
+
+Wähle **Sammelposten** beim Anlegen ausdrücklich aus. Eine vorhandene `9` ohne Zuordnung bleibt unter **KOST1 ohne Sphäre**.
+
+Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im selben Feld nicht erneut vergeben. Ist eine Standardkennung belegt, vereinbare mit der Kanzlei eine freie Kennung, etwa `KULTUR`. Eine Standardkennung kannst du ohne Zuordnung oder mit der Zuordnung aus der Tabelle anlegen.
+
+Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und der Bericht. Gespeicherte Zuordnungen bleiben erhalten. Ein alter Link zum Bericht öffnet dann die Übersicht der Auswertungen.
+
+Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind KOST1 an Rechnungspositionen und an Bankbuchungen ohne Beleg, eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
+
 ## Buchungssätze
 
 <a id="rechnung-festschreiben"></a><a id="stornorechnung-und-rechnungskorrektur"></a><a id="zahlungseingang-auf-eine-rechnung"></a><a id="beleg-buchen"></a><a id="zahlung-eines-belegs"></a><a id="bankumsätze-ohne-rechnung-oder-beleg"></a><a id="zuordnung-aufheben"></a><a id="eröffnungsbuchungen-für-offene-posten-aus-lexoffice"></a><a id="anlagen-und-afa"></a><a id="pauschalen-ohne-beleg"></a><a id="lohnabrechnung"></a>Was Haben bei jedem Vorgang bucht, von der Rechnung bis zur Lohnabrechnung, steht unter [Buchungssätze](buchhaltung-buchungssaetze.md).

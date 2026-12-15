@@ -70,7 +70,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     expect(Object.keys(ids).sort()).toEqual(arten.map((a) => a.table_name));
     // Format 1 seit 0480; invoices Format 2 mit den Spalten zur Auftragsbestätigung (0483, #2828);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
-    // vat_returns Format 2 mit Kz 64 (0493, #3144)
+    // vat_returns Format 2 mit Kz 64 (0495, #3144)
     expect(arten.filter((a) => a.format !== 1)).toEqual([
       { table_name: "asset_depreciations", format: 2 },
       { table_name: "invoices", format: 2 },

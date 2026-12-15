@@ -1,5 +1,5 @@
 {
-  "id": "7c6deefc-da73-494d-ab36-dee729b1e625",
+  "id": "9cfeeb18-9c6a-42e7-9728-3d4627e89a81",
   "prevId": "9116469d-96a1-4d3c-8fc2-02f03bb20d51",
   "version": "7",
   "dialect": "postgresql",
@@ -5074,6 +5074,13 @@
           "notNull": true,
           "default": false
         },
+        "sphaeren": {
+          "name": "sphaeren",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "elster_datenschutz_at": {
           "name": "elster_datenschutz_at",
           "type": "timestamp with time zone",
@@ -5975,6 +5982,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "sphaere": {
+          "name": "sphaere",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -6041,6 +6054,10 @@
         "cost_centers_name": {
           "name": "cost_centers_name",
           "value": "length(btrim(\"cost_centers\".\"name\")) between 1 and 80"
+        },
+        "cost_centers_sphaere": {
+          "name": "cost_centers_sphaere",
+          "value": "\"cost_centers\".\"sphaere\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and\n        \"cost_centers\".\"sphaere\" in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and\n        \"cost_centers\".\"sphaere\" = case\n        when \"cost_centers\".\"code\" = '1' then 'ideell'\n        when \"cost_centers\".\"code\" = '2' then 'vermoegensverwaltung'\n        when \"cost_centers\".\"code\" ~ '^3[1-9]?$' then 'zweckbetrieb'\n        when \"cost_centers\".\"code\" ~ '^4[1-9]?$' then 'wirtschaftlich'\n        when \"cost_centers\".\"code\" = '9' then 'sammelposten'\n        else \"cost_centers\".\"sphaere\" end)"
         }
       },
       "isRLSEnabled": false
@@ -12101,106 +12118,6 @@
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
           "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or (\"inbox_settings\".\"transport\" = 'graph' and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.input_tax_adjustments": {
-      "name": "input_tax_adjustments",
-      "schema": "",
-      "columns": {
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "real_estate_deductible": {
-          "name": "real_estate_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "real_estate_repayable": {
-          "name": "real_estate_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "other_deductible": {
-          "name": "other_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "other_repayable": {
-          "name": "other_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "single_use_deductible": {
-          "name": "single_use_deductible",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "single_use_repayable": {
-          "name": "single_use_repayable",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "reasons": {
-          "name": "reasons",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "other_reason": {
-          "name": "other_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "input_tax_adjustments_year": {
-          "name": "input_tax_adjustments_year",
-          "value": "\"input_tax_adjustments\".\"year\" between 2000 and 2100"
-        },
-        "input_tax_adjustments_amounts": {
-          "name": "input_tax_adjustments_amounts",
-          "value": "\"input_tax_adjustments\".\"real_estate_deductible\" >= 0 and \"input_tax_adjustments\".\"real_estate_repayable\" >= 0 and \"input_tax_adjustments\".\"other_deductible\" >= 0 and \"input_tax_adjustments\".\"other_repayable\" >= 0 and \"input_tax_adjustments\".\"single_use_deductible\" >= 0 and \"input_tax_adjustments\".\"single_use_repayable\" >= 0"
-        },
-        "input_tax_adjustments_reasons": {
-          "name": "input_tax_adjustments_reasons",
-          "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
         }
       },
       "isRLSEnabled": false
@@ -25458,12 +25375,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "kz64": {
-          "name": "kz64",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         },
         "kz83": {
           "name": "kz83",

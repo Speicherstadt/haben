@@ -3456,15 +3456,29 @@
     {
       "idx": 493,
       "version": "7",
-      "when": 1797352200654,
-      "tag": "0493_berichtigung_15a",
+      "when": 1797349212619,
+      "tag": "0493_sphaeren",
       "breakpoints": true
     },
     {
       "idx": 494,
       "version": "7",
-      "when": 1797352204266,
-      "tag": "0494_berichtigung_15a_trigger",
+      "when": 1797349219147,
+      "tag": "0494_sphaeren_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1797369404341,
+      "tag": "0495_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1797369407539,
+      "tag": "0496_berichtigung_15a_trigger",
       "breakpoints": true
     }
   ]

@@ -224,7 +224,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
           {hatKorrekturen && " Jede festgeschriebene Korrektur bekommt ein eigenes Storno."}
         </p>
       </ConfirmDialog>
-      <KorrekturAktionen busy={action.busy} onCancel={() => setConfirming(true)} onCorrect={onCorrect} />
+      <KorrekturAktionen busy={action.busy} schlussrechnung={invoice.variant === "schluss"} onCancel={() => setConfirming(true)} onCorrect={onCorrect} />
     </section>
   );
 }
