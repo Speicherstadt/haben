@@ -20,7 +20,7 @@ vi.mock("../server/functions/eigene-konten.ts", () => ({
   renameOwnAccountFn: vi.fn(),
 }));
 
-import { BetriebeKarte } from "./BetriebeKarte.tsx";
+import { BetriebBearbeiten, BetriebeKarte } from "./BetriebeKarte.tsx";
 import { CostCentersCard } from "./CostCentersCard.tsx";
 import { KontenBereich } from "./KontenBereich.tsx";
 
@@ -94,7 +94,7 @@ describe("Betriebe an KOST1 (#484)", () => {
     expect(karte).not.toContain("Neuer Betrieb");
   });
 
-  it("zeigt mit eingeschalteten Betrieben die Betriebe, den Rückfall, das Formular und den Hinweis zum BFH", () => {
+  it("zeigt mit eingeschalteten Betrieben die Betriebe, den Fallback, das Formular und den Hinweis zur Steuerberatung", () => {
     const karte = renderToStaticMarkup(createElement(BetriebeKarte, { betriebe: [pv, lehre], aktiv: true }));
     expect(karte).toContain("Photovoltaik");
     expect(karte).toContain("Gewerbebetrieb");
@@ -102,7 +102,7 @@ describe("Betriebe an KOST1 (#484)", () => {
     expect(karte).toContain("Für Buchungen ohne KOST1");
     expect(karte.match(/Für Buchungen ohne KOST1/g)).toHaveLength(1);
     expect(karte).toContain('aria-label="Neuer Betrieb"');
-    expect(karte).toContain("sprechen für einen einzigen Betrieb");
+    expect(karte).toContain("Steuerberatung");
   });
 
   it("fragt eine neue KOST1 nach dem Betrieb und nennt ihn an der Kostenstelle", () => {
@@ -110,6 +110,22 @@ describe("Betriebe an KOST1 (#484)", () => {
     expect(karte).toContain("Betrieb");
     expect(karte).toContain(">Photovoltaik<");
     expect(karte).toContain("die Kennung und der Betrieb bleiben nach dem Anlegen fest");
+  });
+
+  it("wählt für eine neue KOST1 keinen Betrieb vor, auch nicht den für Buchungen ohne KOST1", () => {
+    const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [], betriebe: [pv, lehre], betriebeAktiv: true }));
+    expect(karte).toContain("Bitte wählen");
+    expect(karte).not.toContain(">Photovoltaik<");
+    expect(karte).not.toContain(">Lehrtätigkeit<");
+  });
+
+  it("zeigt beim Bearbeiten eines Betriebs ohne Einkunftsart „Bitte wählen“ statt Gewerbebetrieb", () => {
+    const ohne = { id: "b-alt", name: "Hauptbetrieb", einkunftsart: null, isFallback: true } as const;
+    const formular = renderToStaticMarkup(createElement(BetriebBearbeiten, { betrieb: ohne, busy: false, run: vi.fn(), onClose: vi.fn() }));
+    expect(formular).toContain("Bitte wählen");
+    expect(formular).not.toContain(">Gewerbebetrieb<");
+    const mit = renderToStaticMarkup(createElement(BetriebBearbeiten, { betrieb: pv, busy: false, run: vi.fn(), onClose: vi.fn() }));
+    expect(mit).toContain("Gewerbebetrieb");
   });
 
   it("blendet Betrieb und Auswahl ohne eingeschaltete Betriebe aus", () => {

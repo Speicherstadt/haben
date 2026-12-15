@@ -124,20 +124,7 @@ function NeuerBetrieb({ busy, run }: Action) {
 }
 
 function BetriebZeile({ betrieb, busy, run }: { betrieb: Betrieb } & Action) {
-  const router = useRouter();
-  const update = useServerFn(updateBetriebFn);
-  const [editing, setEditing] = useState<{ name: string; einkunftsart: Einkunftsart } | null>(null);
-  const { form, check, error } = useSubmitCheck({ name: nameError(editing?.name ?? "") });
-
-  function saveEdit(event: FormEvent) {
-    event.preventDefault();
-    if (editing === null || !check()) return;
-    void run(async () => {
-      await update({ data: { id: betrieb.id, ...editing } });
-      setEditing(null);
-      await router.invalidate();
-    }, "Betrieb geändert.");
-  }
+  const [editing, setEditing] = useState(false);
 
   return (
     <div className="history-row">
@@ -146,45 +133,61 @@ function BetriebZeile({ betrieb, busy, run }: { betrieb: Betrieb } & Action) {
         <div className="small muted">{betrieb.einkunftsart ? EINKUNFTSARTEN[betrieb.einkunftsart] : "Einkunftsart nicht angegeben"}</div>
         {betrieb.isFallback && <div className="small muted">Für Buchungen ohne KOST1</div>}
       </div>
-      {editing === null ? (
+      {editing ? (
+        <BetriebBearbeiten betrieb={betrieb} busy={busy} run={run} onClose={() => setEditing(false)} />
+      ) : (
         <div className="actions">
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-label={`Betrieb ${betrieb.name} bearbeiten`}
-            onClick={() => setEditing({ name: betrieb.name, einkunftsart: betrieb.einkunftsart ?? "gewerbe" })}
-          >
+          <button type="button" className="btn btn-sm" aria-label={`Betrieb ${betrieb.name} bearbeiten`} onClick={() => setEditing(true)}>
             Bearbeiten
           </button>
         </div>
-      ) : (
-        <form ref={form} onSubmit={saveEdit} className="stack" style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }} noValidate>
-          <Field label={`Name von ${betrieb.name}`} error={error("name")}>
-            {(control) => (
-              <input {...control} value={editing.name} maxLength={80} onChange={(e) => setEditing({ ...editing, name: e.target.value })} autoFocus required />
-            )}
-          </Field>
-          <Field label={`Einkunftsart von ${betrieb.name}`}>
-            {(control) => (
-              <Select
-                {...control}
-                value={editing.einkunftsart}
-                onChange={(value) => setEditing({ ...editing, einkunftsart: einkunftsartLesen(value) ?? editing.einkunftsart })}
-                options={einkunftsartOptionen}
-                disabled={busy}
-              />
-            )}
-          </Field>
-          <div className="actions">
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>
-              Abbrechen
-            </button>
-            <button type="submit" className="btn btn-sm" disabled={busy}>
-              Speichern
-            </button>
-          </div>
-        </form>
       )}
     </div>
+  );
+}
+
+/** Fehlt die Einkunftsart, beginnt die Auswahl bei „Bitte wählen“ und verlangt eine Wahl, statt eine vorzuwählen */
+export function BetriebBearbeiten({ betrieb, busy, run, onClose }: { betrieb: Betrieb; onClose: () => void } & Action) {
+  const router = useRouter();
+  const update = useServerFn(updateBetriebFn);
+  const [name, setName] = useState(betrieb.name);
+  const [einkunftsart, setEinkunftsart] = useState<Einkunftsart | null>(betrieb.einkunftsart);
+  const { form, check, error } = useSubmitCheck({ name: nameError(name), einkunftsart: einkunftsart ? null : "Wähle die Einkunftsart." });
+
+  function saveEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!check() || !einkunftsart) return;
+    void run(async () => {
+      await update({ data: { id: betrieb.id, name, einkunftsart } });
+      onClose();
+      await router.invalidate();
+    }, "Betrieb geändert.");
+  }
+
+  return (
+    <form ref={form} onSubmit={saveEdit} className="stack" style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }} noValidate>
+      <Field label={`Name von ${betrieb.name}`} error={error("name")}>
+        {(control) => <input {...control} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoFocus required />}
+      </Field>
+      <Field label={`Einkunftsart von ${betrieb.name}`} error={error("einkunftsart")}>
+        {(control) => (
+          <Select
+            {...control}
+            value={einkunftsart ?? ""}
+            onChange={(value) => setEinkunftsart(einkunftsartLesen(value))}
+            options={[{ value: "", label: "Bitte wählen" }, ...einkunftsartOptionen]}
+            disabled={busy}
+          />
+        )}
+      </Field>
+      <div className="actions">
+        <button type="button" className="btn btn-sm" onClick={onClose}>
+          Abbrechen
+        </button>
+        <button type="submit" className="btn btn-sm" disabled={busy}>
+          Speichern
+        </button>
+      </div>
+    </form>
   );
 }

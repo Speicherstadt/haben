@@ -94,10 +94,10 @@ function NewCostCenterForm({ busy, run, sphaeren, betriebe }: Action & { sphaere
   // Eine Sphäre gibt es nur an KOST1 und nur, wenn die Firma Sphären erfasst
   const mitSphaere = sphaeren && dimension === "kost1";
   const sphaere = mitSphaere ? gewaehlt : null;
-  // Einen Betrieb gibt es nur an KOST1 und nur, wenn die Firma Betriebe erfasst; Vorauswahl ist der Rückfall-Betrieb
+  // Einen Betrieb gibt es nur an KOST1 und nur, wenn die Firma Betriebe erfasst; der Betrieb wird gewählt, nicht vorgewählt
   const mitBetrieb = betriebe !== null && dimension === "kost1";
   const [betriebWahl, setBetriebWahl] = useState<string | null>(null);
-  const betriebId = mitBetrieb ? (betriebWahl ?? betriebe.find((b) => b.isFallback)?.id ?? null) : null;
+  const betriebId = mitBetrieb ? betriebWahl : null;
   const { form, check, error } = useSubmitCheck({
     code: /^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$/.test(code.trim())
       ? sphaerenKennungProblem(code.trim(), sphaere)
@@ -114,6 +114,7 @@ function NewCostCenterForm({ busy, run, sphaeren, betriebe }: Action & { sphaere
       setCode("");
       setName("");
       setSphaere(null);
+      setBetriebWahl(null);
       await router.invalidate();
     }, `Kostenstelle „${code.trim()}“ angelegt.`);
   }
@@ -155,7 +156,7 @@ function NewCostCenterForm({ busy, run, sphaeren, betriebe }: Action & { sphaere
                 {...control}
                 value={betriebId ?? ""}
                 onChange={(value) => setBetriebWahl(value || null)}
-                options={betriebe.map((b) => ({ value: b.id, label: b.name }))}
+                options={[{ value: "", label: "Bitte wählen" }, ...betriebe.map((b) => ({ value: b.id, label: b.name }))]}
                 disabled={busy}
               />
             )}

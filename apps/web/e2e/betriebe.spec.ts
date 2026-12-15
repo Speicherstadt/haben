@@ -23,11 +23,11 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
 
   await betriebe.getByRole("checkbox", { name: "Mehrere Betriebe erfassen" }).check();
   await expect(betriebe.getByText("Mehrere Betriebe eingeschaltet.")).toBeVisible();
-  // Der erste Betrieb entsteht aus den Firmendaten und ist der Rückfall für Zeilen ohne KOST1
+  // Der erste Betrieb entsteht aus den Firmendaten und ist der Fallback für Zeilen ohne KOST1
   await expect(betriebe.getByText("Für Buchungen ohne KOST1")).toHaveCount(1);
 
   const neuerBetrieb = betriebe.getByRole("form", { name: "Neuer Betrieb" });
-  await expect(neuerBetrieb).toContainText("sprechen für einen einzigen Betrieb");
+  await expect(neuerBetrieb).toContainText("klärst du mit der Steuerberatung");
   await neuerBetrieb.getByLabel("Name des Betriebs").fill("Lehrtätigkeit");
   await neuerBetrieb.getByRole("button", { name: "Betrieb anlegen" }).click();
   await expect(neuerBetrieb.getByText("Wähle die Einkunftsart.")).toBeVisible();
@@ -36,13 +36,19 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(betriebe.getByText("Betrieb „Lehrtätigkeit“ angelegt.")).toBeVisible();
   await expect(betriebe.getByRole("group", { name: "Betriebe der Firma" })).toContainText("Selbständige Arbeit");
 
-  // Eine KOST1 braucht den Betrieb, KOST2 hat keinen
+  // Eine KOST1 braucht den gewählten Betrieb, vorgewählt ist keiner; KOST2 hat keinen
   const betriebFeld = neueKost.getByRole("combobox", { name: "Betrieb" });
   await expect(betriebFeld).toBeVisible();
+  await expect(betriebFeld).toContainText("Bitte wählen");
   await neueKost.getByLabel("Kennung").fill("PV1");
   await neueKost.getByLabel("Name", { exact: true }).fill("PV-Anlage 1");
   await neueKost.getByRole("button", { name: "Kostenstelle anlegen" }).click();
+  await expect(neueKost.getByText("Wähle den Betrieb.")).toBeVisible();
+  await expect(kosten.getByText("KOST1 · PV1")).toHaveCount(0);
+  await pickOption(betriebFeld, "Hauptbetrieb");
+  await neueKost.getByRole("button", { name: "Kostenstelle anlegen" }).click();
   await expect(kosten.getByText("KOST1 · PV1")).toBeVisible();
+  await expect(betriebFeld).toContainText("Bitte wählen");
   await pickOption(betriebFeld, "Lehrtätigkeit");
   await neueKost.getByLabel("Kennung").fill("LEHRE");
   await neueKost.getByLabel("Name", { exact: true }).fill("Dozentur");

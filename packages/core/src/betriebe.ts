@@ -2,9 +2,10 @@ import { isEinzelunternehmen, type Rechtsform } from "./rechtsform.ts";
 
 /*
  * Mehrere Betriebe eines Einzelunternehmers (#484): Ein Betrieb ist eine Eigenschaft der KOST1-Kostenstelle, deren Kennung
- * die Buchungszeile trägt. Mehrere Betriebe kann nur eine natürliche Person unterhalten, im Gegensatz zu Personen- und
- * Kapitalgesellschaften (BFH, X R 8/23); Haben bietet sie deshalb nur Einzelunternehmen und e.K. an. Einer der
- * Betriebe ist der Rückfall für Zeilen ohne KOST1. Umsatzsteuer, Vorsteuer und Anlage EÜR je Betrieb folgen in späteren Stufen.
+ * die Buchungszeile trägt. Mehrere gewerbliche Betriebe kann nur eine natürliche Person unterhalten, im Gegensatz zu Personen-
+ * und Kapitalgesellschaften (BFH, Urteil vom 28.01.2026, X R 8/23, III.2.a, Rz. 19); Haben bietet sie deshalb nur
+ * Einzelunternehmen und e.K. an. Einer der Betriebe ist der Fallback für Zeilen ohne KOST1. Umsatzsteuer, Vorsteuer und
+ * Anlage EÜR je Betrieb folgen in späteren Stufen.
  */
 
 export const EINKUNFTSARTEN = { gewerbe: "Gewerbebetrieb", selbstaendig: "Selbständige Arbeit" } as const;
@@ -14,9 +15,14 @@ export const EINKUNFTSART_KEYS = Object.keys(EINKUNFTSARTEN) as [Einkunftsart, .
 /** Name des ersten Betriebs, wenn die Firmendaten keine Tätigkeit nennen */
 export const HAUPTBETRIEB_NAME = "Hauptbetrieb";
 
-/** Hinweis beim Anlegen eines weiteren Betriebs; ob es zwei Betriebe sind, entscheidet Haben nicht (BFH X R 8/23) */
+/**
+ * Hinweis beim Anlegen eines weiteren Betriebs. Ob zwei gewerbliche Tätigkeiten zwei Betriebe sind, hängt von ihrer
+ * Gleichartigkeit und ihrem wirtschaftlichen, organisatorischen und finanziellen Zusammenhang ab; gemeinsame Kassen,
+ * Aufzeichnungen oder Bankkonten sprechen nur für den finanziellen (BFH, Urteil vom 28.01.2026, X R 8/23, III.2.a, Rz. 18 bis 23).
+ * Haben entscheidet das nicht.
+ */
 export const BETRIEBE_HINWEIS =
-  "Gemeinsame Kasse, gemeinsame Aufzeichnungen oder gemeinsame Bankkonten sprechen für einen einzigen Betrieb. Ob zwei Betriebe vorliegen, klärst du mit der Steuerberatung.";
+  "Ob zwei Tätigkeiten zwei Betriebe sind, hängt unter anderem davon ab, wie eng sie zusammenhängen, etwa durch gemeinsame Kassen, Aufzeichnungen oder Bankkonten. Das klärst du mit der Steuerberatung.";
 
 /** Betriebe gibt es nur im Einzelunternehmen und e.K., die sie in den Einstellungen einschalten */
 export function betriebeAktiv(firma: { rechtsform: Rechtsform; mehrereBetriebe: boolean }): boolean {
