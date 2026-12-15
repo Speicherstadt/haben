@@ -78,7 +78,17 @@ Jede Zeile hängt an `Rechnungsnummer` oder `Belegnummer`. Mehrere Zeilen = Teil
 
 ### Kontakte
 
-Aus `Kontakte.csv`: Name, Rolle (Kunde/Lieferant), Nummer, Anschrift, E-Mail, Telefon (wenn syntaktisch gültig), USt-IdNr., IBAN. Landestext → ISO-2 (`Deutschland` → `DE`). Vorhandene Kontakte: Treffer über Kunden-/Lieferantennummer, sonst eindeutiger Name. Steht ein Name mehrfach in der Datei, entscheiden die Nummern: Kunde und Lieferant gleichen Namens werden ein Kontakt mit beiden Rollen und beiden Nummern, zwei Kunden (oder zwei Lieferanten) mit eigener Nummer bleiben zwei Kontakte. Der Testlauf nennt beides und zählt die Kontakte danach. Belege und Zeiteinträge ohne Nummer hängen bei gleichnamigen Kontakten am ersten der Datei. Lieferanten nur auf Belegen, die nicht in `Kontakte.csv` stehen, bleiben ohne `contactId` (Name am Beleg).
+Aus `Kontakte.csv`: Name, Rolle (Kunde/Lieferant), Nummer, Anschrift, E-Mail, Telefon (wenn syntaktisch gültig), USt-IdNr., IBAN. Landestext → ISO-2 (`Deutschland` → `DE`). Vorhandene Kontakte: Treffer über Kunden-/Lieferantennummer, sonst eindeutiger Name. Lieferanten nur auf Belegen, die nicht in `Kontakte.csv` stehen, bleiben ohne `contactId` (Name am Beleg).
+
+Steht ein Name mehrfach in `Kontakte.csv`, etwa weil Papierkram Kunde und Lieferant derselben Firma als zwei Zeilen führt:
+
+- **Ein Kontakt**, wenn sich die Zeilen in Kundennummer, Lieferantennummer, USt-IdNr. und IBAN nicht widersprechen: mit beiden Rollen und beiden Nummern. Die erste Zeile gilt, spätere ergänzen leere Felder; die Anschrift kommt als Ganzes aus der ersten Zeile, die eine hat.
+- **Je Zeile ein Kontakt**, sobald sich zwei widersprechen, etwa zwei Kunden mit eigener Nummer.
+- Der Testlauf nennt die Namen beider Fälle und zählt die Kontakte danach.
+- Einen solchen Namen verknüpft der Import nur über die Nummer, nie über den Namen: Stand der Name schon ohne Nummer in Haben, kommt ein Kontakt dazu.
+- Belege und Zeiteinträge ohne Nummer hängen am ersten gleichnamigen Kontakt der Datei.
+
+Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferantennummern: Kunde 31 und Lieferant 31 sind zwei Kontakte.
 
 ### Kontoumsätze
 

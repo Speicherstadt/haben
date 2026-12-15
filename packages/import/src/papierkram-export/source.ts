@@ -1,4 +1,3 @@
-import { mergePapierkramContacts } from "./kontakte.ts";
 import type { Cents } from "@haben/core";
 import { entpackBudget, unzipBegrenzt } from "../entpack-grenze.ts";
 import { mapPapierkramArticles } from "./artikel.ts";
@@ -20,6 +19,7 @@ import {
   type InvoiceCsvRow,
 } from "./csv.ts";
 import { PapierkramExportError } from "./errors.ts";
+import { mergePapierkramContacts } from "./kontakte.ts";
 import { mapExpense, mapInvoice, paymentsForExpense, paymentsForInvoice } from "./map.ts";
 import { indexPdfs, isSepaPath, type PapierkramPdfIndex } from "./pdfs.ts";
 import type { ImportedTimeResult } from "../zeiten.ts";

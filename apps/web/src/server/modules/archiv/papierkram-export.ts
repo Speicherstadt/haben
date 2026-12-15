@@ -2,6 +2,7 @@ import {
   PapierkramExportError,
   papierkramExportSummary,
   readPapierkramExport,
+  papierkramContactNameKey,
   type PapierkramExportContact,
   type PapierkramExportPreview,
   type PapierkramExportVoucher,
@@ -142,30 +143,26 @@ async function importContacts(
   progress: LexofficeImportProgress,
 ): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
-  // Kontakte dieses Laufs: Ein gleichnamiger weiterer Kontakt der Datei ist ein anderer, kein Treffer über den Namen (#3024)
-  const taken = new Set<string>();
+  // Steht ein Name mehrfach in der Datei, sind es verschiedene Kontakte: Dann zählt nur die Nummer, nie der Name (#3024)
+  const names = contacts.map((contact) => papierkramContactNameKey(contact.name));
+  const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index));
   await withActor(actor, async (tx) => {
     for (const contact of contacts) {
       if (!contact.name) continue;
-      const existing = await findContact(tx, contact, taken);
+      const existing = await findContact(tx, contact, { byName: !repeated.has(papierkramContactNameKey(contact.name)) });
       if (existing) {
         progress.contactsLinked += 1;
         remember(ids, contact, existing);
-        taken.add(existing);
         continue;
       }
       try {
         const created = await insertContact(tx, contactInputOf(contact), { vergeben: false });
         progress.contacts += 1;
         remember(ids, contact, created.id);
-        taken.add(created.id);
       } catch (error) {
         // Ungültige Stammdaten einer Zeile sollen den Rest nicht stoppen; Verknüpfung läuft über den Namen.
-        progress.failed.push({
-          lexofficeId: `contact/${contact.nummer || contact.name}`,
-          number: contact.nummer || contact.name,
-          message: progressMessage(error),
-        });
+        const number = contact.kundennummer || contact.lieferantennummer || contact.name;
+        progress.failed.push({ lexofficeId: `contact/${number}`, number, message: progressMessage(error) });
       }
     }
   });
@@ -173,9 +170,12 @@ async function importContacts(
   return ids;
 }
 
-/** Bei gleichnamigen Kontakten gilt der Name für den ersten, wie vor #3024; Belege mit Nummer hängen an ihrer Nummer */
+/**
+ * Rechnungen, Angebote, Lieferscheine und Mahnungen nennen die Kundennummer; eine gleichlautende Lieferantennummer
+ * gehört einem anderen Kontakt. Bei gleichnamigen Kontakten gilt der Name für den ersten der Datei.
+ */
 function remember(ids: Map<string, string>, contact: PapierkramExportContact, id: string) {
-  for (const nummer of [contact.kundennummer, contact.lieferantennummer]) if (nummer) ids.set(nummer, id);
+  if (contact.kundennummer) ids.set(contact.kundennummer, id);
   const nameKey = `name:${contact.name.toLowerCase()}`;
   if (!ids.has(nameKey)) ids.set(nameKey, id);
 }
@@ -209,21 +209,28 @@ function looksEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-/** Treffer zuerst über die Nummern, sonst über den eindeutigen Namen, wenn der Kontakt in diesem Lauf noch keiner Zeile gehört */
-async function findContact(tx: Tx, contact: PapierkramExportContact, taken: ReadonlySet<string> = new Set()): Promise<string | null> {
-  for (const nummer of new Set([contact.kundennummer, contact.lieferantennummer, contact.nummer])) {
+/** Treffer über die Nummer in ihrer Rolle, sonst, wenn erlaubt, über den eindeutigen Namen */
+async function findContact(
+  tx: Tx,
+  contact: Pick<PapierkramExportContact, "name" | "kundennummer" | "lieferantennummer">,
+  { byName }: { byName: boolean },
+): Promise<string | null> {
+  const numbers = [
+    [schema.contacts.kundennummer, contact.kundennummer],
+    [schema.contacts.lieferantennummer, contact.lieferantennummer],
+  ] as const;
+  for (const [column, nummer] of numbers) {
     if (!nummer) continue;
-    for (const column of [schema.contacts.kundennummer, schema.contacts.lieferantennummer]) {
-      const [byNumber] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(column, nummer)).limit(1);
-      if (byNumber) return byNumber.id;
-    }
+    const [byNumber] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(column, nummer)).limit(1);
+    if (byNumber) return byNumber.id;
   }
+  if (!byName) return null;
   const matches = await tx
     .select({ id: schema.contacts.id })
     .from(schema.contacts)
     .where(sql`lower(btrim(${schema.contacts.name})) = lower(btrim(${contact.name}))`)
     .limit(2);
-  return matches.length === 1 && !taken.has(matches[0]!.id) ? matches[0]!.id : null;
+  return matches.length === 1 ? matches[0]!.id : null;
 }
 
 async function importVoucher(
@@ -236,23 +243,7 @@ async function importVoucher(
     const contactId =
       (item.voucher.contactLexofficeId && contactIds.get(item.voucher.contactLexofficeId)) ||
       contactIds.get(`name:${item.voucher.contactName.toLowerCase()}`) ||
-      (await findContact(tx, {
-        name: item.voucher.contactName,
-        art: item.kind === "invoice" ? "kunde" : "lieferant",
-        nummer: item.voucher.contactLexofficeId ?? "",
-        kundennummer: "",
-        lieferantennummer: "",
-        strasse: "",
-        plz: "",
-        ort: "",
-        land: "DE",
-        email: "",
-        telefon: "",
-        ustId: "",
-        iban: "",
-        notiz: "",
-        raw: {},
-      }));
+      (await findContact(tx, { name: item.voucher.contactName, kundennummer: item.voucher.contactLexofficeId ?? "", lieferantennummer: "" }, { byName: true }));
     const files: LegacyOriginalFile[] = item.files.map((file) => ({
       role: file.role,
       sourceFileId: null,

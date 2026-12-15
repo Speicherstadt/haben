@@ -89,7 +89,7 @@ function contactArt(value: string): PapierkramExportContact["art"] {
 
 /** Eine Zeile hat eine Nummer; ohne erkennbare Kontaktart gilt sie wie bisher als Kundennummer */
 function contactNumbers(art: PapierkramExportContact["art"], nummer: string) {
-  return { art, nummer, kundennummer: art === "lieferant" ? "" : nummer, lieferantennummer: art === "lieferant" || art === "beide" ? nummer : "" };
+  return { art, kundennummer: art === "lieferant" ? "" : nummer, lieferantennummer: art === "lieferant" || art === "beide" ? nummer : "" };
 }
 
 /** Liest Kontakte.csv */
