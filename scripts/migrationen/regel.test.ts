@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { anhang, journal, schritte, sollbestand } from "./regel.ts";
 
-const start = { tag: "0000_start", idx: 0, when: 100, breakpoints: true };
-const tabelle = { tag: "0001_tabelle", idx: 1, when: 200, breakpoints: true };
+const START = { tag: "0000_start", idx: 0, when: 100, breakpoints: true };
+const TABELLE = { tag: "0001_tabelle", idx: 1, when: 200, breakpoints: true };
 
 describe("Migrationsfolge", () => {
   it("verwirft eine übersprungene Nummer, ein manipuliertes Journal und rückläufige Zeitstempel", () => {
-    const mit = (aenderung: Partial<typeof tabelle>) => journal(() => JSON.stringify({ entries: [start, { ...tabelle, ...aenderung }] }));
+    const mit = (aenderung: Partial<typeof TABELLE>) => journal(() => JSON.stringify({ entries: [START, { ...TABELLE, ...aenderung }] }));
     expect(() => mit({ tag: "0002_tabelle" })).toThrow("Migrationsnummer");
     expect(() => mit({ when: 100 })).toThrow("Zeitstempel");
-    expect(() => anhang([start], [{ ...start, when: 101 }], "")).toThrow("Bestehende Einträge");
+    expect(() => anhang([START], [{ ...START, when: 101 }], "")).toThrow("Bestehende Einträge");
   });
 
   it("verlangt zu jedem neuen Eintrag auch SQL und Snapshot mit dem richtigen Vorgänger", () => {
-    expect(() => anhang([start], [start, tabelle], "M\tapps/web/drizzle/meta/_journal.json\nA\tapps/web/drizzle/0001_tabelle.sql")).toThrow(
+    expect(() => anhang([START], [START, TABELLE], "M\tapps/web/drizzle/meta/_journal.json\nA\tapps/web/drizzle/0001_tabelle.sql")).toThrow(
       "0001_snapshot.json",
     );
     const lesen = (pfad: string) => JSON.stringify({ id: pfad, prevId: "falsch", tables: {} });
-    expect(() => schritte(lesen, start, [tabelle])).toThrow("Falscher Vorgänger für 0001_tabelle");
+    expect(() => schritte(lesen, START, [TABELLE])).toThrow("Falscher Vorgänger für 0001_tabelle");
   });
 });
 

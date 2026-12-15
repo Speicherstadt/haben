@@ -4,19 +4,20 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { anhang, BESTAND, DRIZZLE, type Eintrag, JOURNAL, journal, schritte, sollbestand } from "./regel.ts";
 
-function befehl(programm: string, args: string[], { cwd = ".", env = process.env, einsErlaubt = false } = {}) {
+function ausfuehren(programm: string, args: string[], { cwd = ".", env = process.env, einsErlaubt = false } = {}) {
   const lauf = spawnSync(programm, args, { cwd, env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   if (lauf.error) throw lauf.error;
   if (lauf.status !== 0 && !(einsErlaubt && lauf.status === 1)) throw new Error(`${programm} ${args.join(" ")}: ${lauf.stderr || lauf.stdout}`);
   // Drizzle Kit kann Ladefehler des Schemas mit Exitcode 0 auf stderr ausgeben.
   if (args.includes("drizzle-kit") && lauf.stderr) throw new Error(lauf.stderr);
-  return lauf.stdout;
+  return lauf;
 }
 
+const befehl = (...args: Parameters<typeof ausfuehren>) => ausfuehren(...args).stdout;
 const git = (...args: string[]) => befehl("git", args).trimEnd();
 const lesen = (ref: string) => (pfad: string) => befehl("git", ["show", `${ref}:${pfad}`]);
 const diff = (von: string, bis: string) => git("diff", "--no-renames", "--name-status", von, bis, "--", DRIZZLE);
-const erzeugt = [DRIZZLE, BESTAND];
+const ERZEUGTE_PFADE = [DRIZZLE, BESTAND];
 
 function arbeitsstand() {
   const branch = git("branch", "--show-current");
@@ -24,7 +25,7 @@ function arbeitsstand() {
   if (
     git("rev-parse", "--show-prefix") ||
     git("status", "--porcelain", "--untracked-files=all") ||
-    git("ls-files", "-oi", "--exclude-standard", "--", ...erzeugt)
+    git("ls-files", "-oi", "--exclude-standard", "--", ...ERZEUGTE_PFADE)
   )
     throw new Error("Bitte im sauberen Arbeitsverzeichnis des Projekts aufrufen (auch unversionierte Migrationen prüfen)");
   for (const datei of ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"]) {
@@ -40,19 +41,40 @@ function konfliktPruefen(pfade: string[]) {
   }
 }
 
+// Bei unklarer Verzeichnisumbenennung kann Git einen Konflikt ohne einzelne Konfliktdatei melden.
+// Mit -z folgt auf die leere Trennzeile je Meldung die Anzahl der Pfade, die Pfade, der stabile Typ und der Text.
+// https://git-scm.com/docs/git-merge-tree#_informational_messages
+function mergeBaum(kopf: string, main: string) {
+  const { stdout, status } = ausfuehren("git", ["merge-tree", "--write-tree", "--name-only", "--messages", "-z", kopf, main], { einsErlaubt: true });
+  const [baum, ...felder] = stdout.split("\0");
+  if (!baum) throw new Error("Git konnte keinen gemeinsamen Stand ermitteln");
+  if (status === 0) return baum;
+  const ende = felder.indexOf("");
+  if (ende < 1) throw new Error("Git meldet einen Konflikt ohne Konfliktdatei. Bitte manuell prüfen.");
+  const konflikte = felder.slice(0, ende);
+  konfliktPruefen(konflikte);
+  const meldungen = felder.slice(ende + 1);
+  while (meldungen.length > 1) {
+    const anzahl = Number(meldungen.shift());
+    if (!Number.isSafeInteger(anzahl) || anzahl < 0 || anzahl + 2 > meldungen.length) throw new Error("Unlesbare Konfliktmeldung von Git");
+    const pfade = meldungen.splice(0, anzahl);
+    const [typ, text] = meldungen.splice(0, 2);
+    if (typ === "Auto-merging") continue;
+    if (typ !== "CONFLICT (contents)" || pfade.length !== 1 || !konflikte.includes(pfade[0]!)) throw new Error(`Konflikt bitte von Hand lösen: ${text}`);
+  }
+  return baum;
+}
+
 // Git berechnet den Merge, ohne Arbeitsverzeichnis oder Index anzufassen. Ein eigener Index hält das Ergebnis
 // für die Probe und liefert am Ende genau den geprüften Baum für git restore.
 function probe(ordner: string, kopf: string, main: string) {
-  const ausgabe = befehl("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", kopf, main], { einsErlaubt: true });
-  const [baum, ...konflikte] = ausgabe.split("\0");
-  if (!baum) throw new Error("Git konnte keinen gemeinsamen Stand ermitteln");
-  konfliktPruefen(konflikte);
+  const baum = mergeBaum(kopf, main);
   const ziel = join(ordner, "probe");
   mkdirSync(ziel);
   const env = { ...process.env, GIT_DIR: git("rev-parse", "--absolute-git-dir"), GIT_INDEX_FILE: join(ordner, "index"), GIT_WORK_TREE: ziel };
   const index = (...args: string[]) => befehl("git", args, { env, cwd: ziel }).trimEnd();
   index("read-tree", baum);
-  index("restore", "--source", main, "--staged", "--", ...erzeugt);
+  index("restore", "--source", main, "--staged", "--", ...ERZEUGTE_PFADE);
   index("checkout-index", "--all");
   // Buns isolierter Linker hält die Pakete in node_modules/.bun. Die relativen Links zu @haben/*
   // müssen dagegen auf den zusammengeführten Quelltext zeigen, auch bei Änderungen in @haben/core.
@@ -65,7 +87,7 @@ function probe(ordner: string, kopf: string, main: string) {
   return {
     ziel,
     sichern: () => {
-      index("add", "--", ...erzeugt);
+      index("add", "--", ...ERZEUGTE_PFADE);
       return index("write-tree");
     },
   };
@@ -125,7 +147,7 @@ function uebernehmen(main: string, baum: string) {
   befehl("git", ["-c", "rerere.enabled=false", "merge", "--no-commit", "--no-ff", "--no-autostash", "--no-overwrite-ignore", main], { einsErlaubt: true });
   if (git("rev-parse", "MERGE_HEAD") !== main) throw new Error("Unerwarteter Merge-Stand");
   konfliktPruefen(git("diff", "--name-only", "--diff-filter=U", "-z").split("\0"));
-  git("restore", "--source", baum, "--staged", "--worktree", "--", ...erzeugt);
+  git("restore", "--source", baum, "--staged", "--worktree", "--", ...ERZEUGTE_PFADE);
   if (git("write-tree") !== baum) throw new Error("Merge weicht von der Probe ab. Bitte prüfen oder mit git merge --abort zurücknehmen.");
   console.log("Merge vorbereitet. Eigene Änderungen mit git diff --cached origin/main prüfen und testen. Zurück mit git merge --abort.");
 }
