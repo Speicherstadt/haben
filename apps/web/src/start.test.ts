@@ -27,21 +27,28 @@ describe("Einbindung der Schutzschichten in start.ts", () => {
 // Modul darin auf ein `node:`-Modul zu, wirft es schon beim Laden, und keine Seite reagiert mehr.
 describe("start.ts im Browser des Dev-Servers", () => {
   let server: ViteDevServer;
+  const env = { ...process.env };
 
   beforeAll(async () => {
+    // Eigener Cache und Routenbaum: Sonst löschte der Test die vorgebündelten Abhängigkeiten eines laufenden Dev-Servers
+    // und schriebe in die versionierte routeTree.gen.ts
+    const temp = mkdtempSync(join(tmpdir(), "haben-vite-"));
     server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL("..", import.meta.url)),
-      // Eigener Cache: Im gemeinsamen löschte der Test die Abhängigkeiten eines laufenden Dev-Servers
-      cacheDir: mkdtempSync(join(tmpdir(), "haben-vite-")),
+      cacheDir: join(temp, "cache"),
       logLevel: "silent",
-      plugins: [tanstackStart()],
+      plugins: [tanstackStart({ router: { generatedRouteTree: join(temp, "routeTree.gen.ts") } })],
       optimizeDeps: { noDiscovery: true },
       server: { middlewareMode: true, ws: false },
     });
   }, 60_000);
 
-  afterAll(() => server?.close());
+  afterAll(async () => {
+    await server?.close();
+    // Das Plugin lädt apps/web/.env in process.env; andere Tests im selben Prozess sähen die Werte
+    process.env = env;
+  });
 
   /** Importketten aller Module, die der Browser ab `entry` statisch lädt; in node_modules geht es nicht weiter */
   async function browserImports(entry: string): Promise<string[]> {
