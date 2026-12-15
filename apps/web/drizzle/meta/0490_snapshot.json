@@ -1,5 +1,5 @@
 {
-  "id": "4c0e9b7a-5ead-40fa-abe4-e25a96b7aa88",
+  "id": "61aea1be-89ef-4684-bb30-4bcd675dc511",
   "prevId": "574c6f36-7f7a-4386-8d37-14380e084266",
   "version": "7",
   "dialect": "postgresql",
@@ -12094,6 +12094,106 @@
       },
       "isRLSEnabled": false
     },
+    "public.input_tax_adjustments": {
+      "name": "input_tax_adjustments",
+      "schema": "",
+      "columns": {
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "real_estate_deductible": {
+          "name": "real_estate_deductible",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "real_estate_repayable": {
+          "name": "real_estate_repayable",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "other_deductible": {
+          "name": "other_deductible",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "other_repayable": {
+          "name": "other_repayable",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "single_use_deductible": {
+          "name": "single_use_deductible",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "single_use_repayable": {
+          "name": "single_use_repayable",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reasons": {
+          "name": "reasons",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "other_reason": {
+          "name": "other_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "input_tax_adjustments_year": {
+          "name": "input_tax_adjustments_year",
+          "value": "\"input_tax_adjustments\".\"year\" between 2000 and 2100"
+        },
+        "input_tax_adjustments_amounts": {
+          "name": "input_tax_adjustments_amounts",
+          "value": "\"input_tax_adjustments\".\"real_estate_deductible\" >= 0 and \"input_tax_adjustments\".\"real_estate_repayable\" >= 0 and \"input_tax_adjustments\".\"other_deductible\" >= 0 and \"input_tax_adjustments\".\"other_repayable\" >= 0 and \"input_tax_adjustments\".\"single_use_deductible\" >= 0 and \"input_tax_adjustments\".\"single_use_repayable\" >= 0"
+        },
+        "input_tax_adjustments_reasons": {
+          "name": "input_tax_adjustments_reasons",
+          "value": "\"input_tax_adjustments\".\"reasons\" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.invitations": {
       "name": "invitations",
       "schema": "",
@@ -14323,77 +14423,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kleinunternehmer_changes": {
-      "name": "kleinunternehmer_changes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kleinunternehmer": {
-          "name": "kleinunternehmer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "explicit_date": {
-          "name": "explicit_date",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'setting'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "kleinunternehmer_changes_id_audit_log_seq_fk": {
-          "name": "kleinunternehmer_changes_id_audit_log_seq_fk",
-          "tableFrom": "kleinunternehmer_changes",
-          "tableTo": "audit_log",
-          "columnsFrom": [
-            "id"
-          ],
-          "columnsTo": [
-            "seq"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "kleinunternehmer_changes_date": {
-          "name": "kleinunternehmer_changes_date",
-          "value": "isfinite(\"kleinunternehmer_changes\".\"effective_date\") and \"kleinunternehmer_changes\".\"effective_date\" >= '0001-01-01'"
-        },
-        "kleinunternehmer_changes_source": {
-          "name": "kleinunternehmer_changes_source",
-          "value": "\"kleinunternehmer_changes\".\"source\" = 'setting' or (\"kleinunternehmer_changes\".\"source\" in ('used_default', 'reset') and not \"kleinunternehmer_changes\".\"kleinunternehmer\" and not \"kleinunternehmer_changes\".\"explicit_date\")"
-        },
-        "kleinunternehmer_changes_explicit": {
-          "name": "kleinunternehmer_changes_explicit",
-          "value": "not \"kleinunternehmer_changes\".\"kleinunternehmer\" or not \"kleinunternehmer_changes\".\"explicit_date\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.leased_vehicle_years": {
@@ -25418,6 +25447,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "kz64": {
+          "name": "kz64",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
         },
         "kz83": {
           "name": "kz83",

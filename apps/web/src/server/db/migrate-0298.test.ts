@@ -83,5 +83,6 @@ describe.skipIf(!testDatabaseUrl)("Migration 0298: Bankdubletten auf bestehenden
       /Erst die Zuordnung aufheben/,
     );
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
-  });
+    // Wendet alle Migrationen ab 0298 an; das dauert mit jeder neuen länger als die 5 s ohne Angabe (wie migrate-0339)
+  }, 120_000);
 });
