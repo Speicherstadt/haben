@@ -97,7 +97,7 @@ function NewCostCenterForm({ busy, run, sphaeren, betriebe }: Action & { sphaere
   // Einen Betrieb gibt es nur an KOST1 und nur, wenn die Firma Betriebe erfasst; Vorauswahl ist der Rückfall-Betrieb
   const mitBetrieb = betriebe !== null && dimension === "kost1";
   const [betriebWahl, setBetriebWahl] = useState<string | null>(null);
-  const betriebId = mitBetrieb ? (betriebWahl ?? betriebe.find((b) => b.rueckfall)?.id ?? null) : null;
+  const betriebId = mitBetrieb ? (betriebWahl ?? betriebe.find((b) => b.isFallback)?.id ?? null) : null;
   const { form, check, error } = useSubmitCheck({
     code: /^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$/.test(code.trim())
       ? sphaerenKennungProblem(code.trim(), sphaere)

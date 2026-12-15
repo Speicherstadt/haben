@@ -24,7 +24,7 @@ export async function betriebeBericht({ von, bis, gruppe, seite }: BetriebeZeitr
   if (!betriebeAktiv(await loadCompany(q))) return null;
   const [zeilen, kostenstellen, betriebe] = await Promise.all([guvZeilen(von, bis, q), listCostCenters(q), listBetriebe(q)]);
   const betriebJeKennung = new Map(kostenstellen.flatMap((k) => (k.dimension === "kost1" && k.betriebId ? [[k.code, k.betriebId] as const] : [])));
-  const rueckfall = betriebe.find((b) => b.rueckfall);
+  const fallback = betriebe.find((b) => b.isFallback);
   const summen = new Map<BetriebeGruppe, ReturnType<typeof leereSumme>>(
     [...betriebe.map((b) => b.id), GRUPPE_OHNE_BETRIEB, GRUPPE_OHNE_KOST1].map((g) => [g, leereSumme()]),
   );
@@ -39,16 +39,16 @@ export async function betriebeBericht({ von, bis, gruppe, seite }: BetriebeZeitr
     mitZeilen.add(g);
   }
   const gruppen = [
-    ...betriebe.map((b) => ({ gruppe: b.id, name: b.name, rueckfall: b.rueckfall, hinweis: null as string | null, ...summen.get(b.id)! })),
+    ...betriebe.map((b) => ({ gruppe: b.id, name: b.name, isFallback: b.isFallback, hinweis: null as string | null, ...summen.get(b.id)! })),
     // Altbestand zeigt der Bericht nur, wenn er im Zeitraum gebucht ist
     ...(mitZeilen.has(GRUPPE_OHNE_BETRIEB)
-      ? [{ gruppe: GRUPPE_OHNE_BETRIEB, name: "KOST1 ohne Betrieb", rueckfall: false, hinweis: null, ...summen.get(GRUPPE_OHNE_BETRIEB)! }]
+      ? [{ gruppe: GRUPPE_OHNE_BETRIEB, name: "KOST1 ohne Betrieb", isFallback: false, hinweis: null, ...summen.get(GRUPPE_OHNE_BETRIEB)! }]
       : []),
     {
       gruppe: GRUPPE_OHNE_KOST1,
       name: "Ohne KOST1",
-      rueckfall: false,
-      hinweis: rueckfall ? `Gehört zu ${rueckfall.name}` : null,
+      isFallback: false,
+      hinweis: fallback ? `Gehört zu ${fallback.name}` : null,
       ...summen.get(GRUPPE_OHNE_KOST1)!,
     },
   ];

@@ -18,18 +18,18 @@ export interface Betrieb {
   name: string;
   einkunftsart: Einkunftsart | null;
   /** Betrieb für Buchungszeilen ohne KOST1; genau einer */
-  rueckfall: boolean;
+  isFallback: boolean;
 }
 
 const t = schema.betriebe;
-const columns = { id: t.id, name: t.name, einkunftsart: t.einkunftsart, rueckfall: t.rueckfall };
+const columns = { id: t.id, name: t.name, einkunftsart: t.einkunftsart, isFallback: t.isFallback };
 
 /** Rückfall zuerst, dann nach Name */
 export function listBetriebe(q: Db | Tx = db): Promise<Betrieb[]> {
   return q
     .select(columns)
     .from(t)
-    .orderBy(desc(t.rueckfall), asc(sql`lower(${t.name})`));
+    .orderBy(desc(t.isFallback), asc(sql`lower(${t.name})`));
 }
 
 function betriebName(value: string): string {
@@ -43,18 +43,18 @@ function betriebName(value: string): string {
  * aus Tätigkeit und Einkunftsart der Firmendaten an; später legt es nichts mehr an. Ausschalten blendet nur aus: Betriebe und
  * Zuordnungen der Kostenstellen bleiben, damit gebuchte Zeilen in ihrem Betrieb bleiben.
  */
-export async function setBetriebe(actor: string, betriebe: boolean): Promise<void> {
+export async function setBetriebe(actor: string, mehrereBetriebe: boolean): Promise<void> {
   await withActor(actor, async (tx) => {
     const company = await loadCompany(tx);
-    if (betriebe && !isEinzelunternehmen(company.rechtsform)) throw new UserError("Mehrere Betriebe gibt es nur für ein Einzelunternehmen oder einen e.K.");
-    if (betriebe) {
+    if (mehrereBetriebe && !isEinzelunternehmen(company.rechtsform)) throw new UserError("Mehrere Betriebe gibt es nur für ein Einzelunternehmen oder einen e.K.");
+    if (mehrereBetriebe) {
       await tx.execute(sql`lock table ${t} in share row exclusive mode`);
       const [vorhanden] = await tx.select({ id: t.id }).from(t).limit(1);
       if (!vorhanden) {
-        await tx.insert(t).values({ name: ersterBetriebName(company.taetigkeit), einkunftsart: company.einkunftsart, rueckfall: true, createdBy: actor });
+        await tx.insert(t).values({ name: ersterBetriebName(company.taetigkeit), einkunftsart: company.einkunftsart, isFallback: true, createdBy: actor });
       }
     }
-    await tx.update(schema.company).set({ betriebe, updatedAt: new Date() }).where(eq(schema.company.id, 1));
+    await tx.update(schema.company).set({ mehrereBetriebe, updatedAt: new Date() }).where(eq(schema.company.id, 1));
   });
 }
 

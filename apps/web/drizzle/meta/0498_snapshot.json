@@ -1,6 +1,6 @@
 {
-  "id": "e5f287fa-af32-4f2e-9d63-b6339b0b2592",
-  "prevId": "5ab752ca-6431-423b-8585-81b17c035f83",
+  "id": "af805a1d-bf28-44cc-b69c-b3b7e91d58a2",
+  "prevId": "df0bb428-8dc5-4038-88ab-96522ef7f6c3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4397,8 +4397,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "rueckfall": {
-          "name": "rueckfall",
+        "is_fallback": {
+          "name": "is_fallback",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -4441,11 +4441,11 @@
           "method": "btree",
           "concurrently": false
         },
-        "betriebe_rueckfall_key": {
-          "name": "betriebe_rueckfall_key",
+        "betriebe_is_fallback_key": {
+          "name": "betriebe_is_fallback_key",
           "columns": [
             {
-              "expression": "rueckfall",
+              "expression": "is_fallback",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4454,7 +4454,7 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"betriebe\".\"rueckfall\"",
+          "where": "\"betriebe\".\"is_fallback\"",
           "concurrently": false
         }
       },
@@ -5181,8 +5181,8 @@
           "notNull": true,
           "default": false
         },
-        "betriebe": {
-          "name": "betriebe",
+        "mehrere_betriebe": {
+          "name": "mehrere_betriebe",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

@@ -25,16 +25,16 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
 
   it("legt beim ersten Einschalten den Rückfall-Betrieb aus den Firmendaten an, auch im e.K.", async () => {
     await m.setBetriebe(actor, true);
-    expect(await m.listBetriebe()).toEqual([{ id: expect.any(String), name: "Photovoltaik", einkunftsart: "gewerbe", rueckfall: true }]);
+    expect(await m.listBetriebe()).toEqual([{ id: expect.any(String), name: "Photovoltaik", einkunftsart: "gewerbe", isFallback: true }]);
     await firma("ek", "IT-Beratung", "selbstaendig");
     await m.setBetriebe(actor, true);
-    expect(await m.listBetriebe()).toMatchObject([{ name: "IT-Beratung", einkunftsart: "selbstaendig", rueckfall: true }]);
+    expect(await m.listBetriebe()).toMatchObject([{ name: "IT-Beratung", einkunftsart: "selbstaendig", isFallback: true }]);
   });
 
   it("nennt den ersten Betrieb ohne Tätigkeit Hauptbetrieb und übernimmt eine fehlende Einkunftsart", async () => {
     await firma("einzelunternehmen", "", null);
     await m.setBetriebe(actor, true);
-    expect(await m.listBetriebe()).toMatchObject([{ name: "Hauptbetrieb", einkunftsart: null, rueckfall: true }]);
+    expect(await m.listBetriebe()).toMatchObject([{ name: "Hauptbetrieb", einkunftsart: null, isFallback: true }]);
   });
 
   it("lehnt GbR, GmbH und UG ab und legt dabei nichts an", async () => {
@@ -47,23 +47,23 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
 
   it("legt beim Aus- und Wiedereinschalten keinen zweiten ersten Betrieb an und behält die Zuordnungen", async () => {
     await m.setBetriebe(actor, true);
-    const [rueckfall] = await m.listBetriebe();
-    const pv = await m.createCostCenter(actor, { dimension: "kost1", code: "PV1", name: "PV 1", betriebId: rueckfall!.id });
+    const [fallback] = await m.listBetriebe();
+    const pv = await m.createCostCenter(actor, { dimension: "kost1", code: "PV1", name: "PV 1", betriebId: fallback!.id });
     await m.setBetriebe(actor, false);
     await m.setBetriebe(actor, true);
     await m.setBetriebe(actor, true);
     expect(await m.listBetriebe()).toHaveLength(1);
-    expect((await m.listCostCenters()).find((k) => k.id === pv)?.betriebId).toBe(rueckfall!.id);
-    expect(await sql`select betriebe from company`).toEqual([{ betriebe: true }]);
+    expect((await m.listCostCenters()).find((k) => k.id === pv)?.betriebId).toBe(fallback!.id);
+    expect(await sql`select mehrere_betriebe from company`).toEqual([{ mehrere_betriebe: true }]);
   });
 
   it("hält genau einen Rückfall und die Namen ohne Rücksicht auf Groß- und Kleinschreibung eindeutig", async () => {
     await m.setBetriebe(actor, true);
-    await expect(sql`insert into betriebe (name, rueckfall, created_by) values ('Zweiter', true, 'test')`).rejects.toThrow(/betriebe_rueckfall_key/);
+    await expect(sql`insert into betriebe (name, is_fallback, created_by) values ('Zweiter', true, 'test')`).rejects.toThrow(/betriebe_is_fallback_key/);
     await expect(m.createBetrieb(actor, { name: "  photovoltaik ", einkunftsart: "gewerbe" })).rejects.toThrow(/gibt es schon/);
     const lehre = await m.createBetrieb(actor, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig" });
     await expect(m.updateBetrieb(actor, lehre, { name: "PHOTOVOLTAIK", einkunftsart: "selbstaendig" })).rejects.toThrow(/gibt es schon/);
-    expect((await m.listBetriebe()).map((b) => [b.name, b.rueckfall])).toEqual([
+    expect((await m.listBetriebe()).map((b) => [b.name, b.isFallback])).toEqual([
       ["Photovoltaik", true],
       ["Lehrtätigkeit", false],
     ]);
@@ -88,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     await m.setBetriebe(actor, true);
     const [erster] = await m.listBetriebe();
     await m.updateBetrieb(actor, erster!.id, { name: "PV-Betrieb", einkunftsart: "selbstaendig" });
-    expect(await m.listBetriebe()).toMatchObject([{ name: "PV-Betrieb", einkunftsart: "selbstaendig", rueckfall: true }]);
+    expect(await m.listBetriebe()).toMatchObject([{ name: "PV-Betrieb", einkunftsart: "selbstaendig", isFallback: true }]);
     expect(await sql`select action, actor from audit_log where table_name = 'betriebe' order by seq`).toEqual([
       { action: "INSERT", actor },
       { action: "UPDATE", actor },

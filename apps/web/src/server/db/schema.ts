@@ -201,7 +201,7 @@ export const company = pgTable(
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
     /** Für die Anlage EÜR: Einkunftsart und Art des Betriebs */
-    einkunftsart: text("einkunftsart", { enum: ["gewerbe", "selbstaendig"] }),
+    einkunftsart: text("einkunftsart", { enum: EINKUNFTSART_KEYS }),
     taetigkeit: text("taetigkeit").notNull().default(""),
     /** Nummernformate mit Platzhaltern {JJJJ}, {JJ}, {MM}, {N…} (packages/core/src/number-format.ts) */
     invoiceNumberFormat: text("invoice_number_format").notNull().default("{JJJJ}-{NNN}"),
@@ -257,7 +257,7 @@ export const company = pgTable(
     /** GmbH und UG: Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen und auswerten (#497); wirkt nur bei Kapitalgesellschaften (sphaerenAktiv) */
     sphaeren: boolean("sphaeren").notNull().default(false),
     /** Einzelunternehmen und e.K.: mehrere Betriebe an KOST1 erfassen und auswerten (#484); wirkt nur dort (betriebeAktiv) */
-    betriebe: boolean("betriebe").notNull().default(false),
+    mehrereBetriebe: boolean("mehrere_betriebe").notNull().default(false),
     /** Datenschutzhinweise der Finanzverwaltung vor der ersten Nutzung von ERiC bestätigt (ERiC-Lizenz § 5) */
     elsterDatenschutzAt: timestamp("elster_datenschutz_at", { withTimezone: true }),
     /** Nur bewusstes Speichern der Firmendaten; Verwaltungsupdates bestätigen keinen Steuerstatus. */
@@ -1493,7 +1493,7 @@ export const ownAccounts = pgTable(
 
 /**
  * Betriebe eines Einzelunternehmers (#484), Stufe 1: Name und Einkunftsart. Alle Betriebe stehen hier, auch der erste, der beim
- * Einschalten aus den Firmendaten entsteht. Genau einer ist der Rückfall für Buchungszeilen ohne KOST1 (`rueckfall`, höchstens
+ * Einschalten aus den Firmendaten entsteht. Einer ist der Fallback für Buchungszeilen ohne KOST1 (`isFallback`, höchstens
  * einer durch den Teilindex; ein Wechsel wäre ein Update zweier Zeilen in einer Transaktion). Aufgabe eines Betriebs, Steuerdaten
  * und Beginn kommen als weitere Spalten. Nicht löschbar, wie Kostenstellen.
  */
@@ -1504,7 +1504,7 @@ export const betriebe = pgTable(
     name: text("name").notNull(),
     /** null nur, weil company.einkunftsart es auch sein kann; neue Betriebe tragen sie immer */
     einkunftsart: text("einkunftsart", { enum: EINKUNFTSART_KEYS }),
-    rueckfall: boolean("rueckfall").notNull().default(false),
+    isFallback: boolean("is_fallback").notNull().default(false),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1513,7 +1513,7 @@ export const betriebe = pgTable(
     check("betriebe_name", sql`length(btrim(${t.name})) between 1 and 80`),
     check("betriebe_einkunftsart", sql`${t.einkunftsart} is null or ${t.einkunftsart} in ('gewerbe', 'selbstaendig')`),
     uniqueIndex("betriebe_name_key").on(sql`lower(btrim(${t.name}))`),
-    uniqueIndex("betriebe_rueckfall_key").on(t.rueckfall).where(sql`${t.rueckfall}`),
+    uniqueIndex("betriebe_is_fallback_key").on(t.isFallback).where(sql`${t.isFallback}`),
   ],
 );
 

@@ -153,12 +153,12 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen (PostgreSQL, #313)", () => {
   });
   describe("Betrieb an KOST1 (#484)", () => {
     const firma = (rechtsform: string, betriebe: boolean) =>
-      sql`insert into company (id, rechtsform, betriebe, taetigkeit, einkunftsart) values (1, ${rechtsform}, ${betriebe}, 'Photovoltaik', 'gewerbe')
-        on conflict (id) do update set rechtsform = excluded.rechtsform, betriebe = excluded.betriebe`;
+      sql`insert into company (id, rechtsform, mehrere_betriebe, taetigkeit, einkunftsart) values (1, ${rechtsform}, ${betriebe}, 'Photovoltaik', 'gewerbe')
+        on conflict (id) do update set rechtsform = excluded.rechtsform, mehrere_betriebe = excluded.mehrere_betriebe`;
 
     async function betrieb(name = "Photovoltaik") {
       await sql`select set_config('haben.actor', 'test', false)`;
-      const [b] = await sql<{ id: string }[]>`insert into betriebe (name, rueckfall, created_by) values (${name}, ${name === "Photovoltaik"}, 'test')
+      const [b] = await sql<{ id: string }[]>`insert into betriebe (name, is_fallback, created_by) values (${name}, ${name === "Photovoltaik"}, 'test')
         on conflict do nothing returning id`;
       return b?.id ?? (await sql<{ id: string }[]>`select id from betriebe where name = ${name}`)[0]!.id;
     }

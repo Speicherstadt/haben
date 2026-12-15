@@ -23,12 +23,12 @@ describe.skipIf(!testDatabaseUrl).each(["SKR03", "SKR04"] as const)("Bericht je 
     sql = await setupTestDb();
     bericht = (await import("./betriebe-bericht.ts")).betriebeBericht;
     await leeren(sql)`truncate journal_lines, journal_entries, cost_centers, betriebe, company cascade`;
-    await sql`insert into company (id, name, kontenrahmen, rechtsform, betriebe, versteuerung) values (1, 'Max Muster', ${rahmen}, 'einzelunternehmen', true, ${rahmen === "SKR03" ? "ist" : "soll"})`;
-    const eingefuegt = async (name: string, einkunftsart: string, rueckfall: boolean) =>
+    await sql`insert into company (id, name, kontenrahmen, rechtsform, mehrere_betriebe, versteuerung) values (1, 'Max Muster', ${rahmen}, 'einzelunternehmen', true, ${rahmen === "SKR03" ? "ist" : "soll"})`;
+    const eingefuegt = async (name: string, einkunftsart: string, isFallback: boolean) =>
       (
         await sql<
           { id: string }[]
-        >`insert into betriebe (name, einkunftsart, rueckfall, created_by) values (${name}, ${einkunftsart}, ${rueckfall}, 'test') returning id`
+        >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, ${einkunftsart}, ${isFallback}, 'test') returning id`
       )[0]!.id;
     pv = await eingefuegt("Photovoltaik", "gewerbe", true);
     lehre = await eingefuegt("Lehrtätigkeit", "selbstaendig", false);
@@ -63,9 +63,9 @@ describe.skipIf(!testDatabaseUrl).each(["SKR03", "SKR04"] as const)("Bericht je 
   const gruppe = async (id: string, zeitraum = jahr) => (await aktiv(zeitraum)).gruppen.find((g) => g.gruppe === id);
 
   it("liefert bei ausgeschalteten Betrieben und in anderen Rechtsformen auch zu einer gespeicherten Adresse keinen Bericht", async () => {
-    await sql`update company set betriebe = false`;
+    await sql`update company set mehrere_betriebe = false`;
     expect(await bericht({ ...jahr, gruppe: pv })).toBeNull();
-    await sql`update company set betriebe = true, rechtsform = 'gbr'`;
+    await sql`update company set mehrere_betriebe = true, rechtsform = 'gbr'`;
     expect(await bericht(jahr)).toBeNull();
     await sql`update company set rechtsform = 'ek'`;
     expect(await bericht(jahr)).not.toBeNull();
@@ -93,8 +93,8 @@ describe.skipIf(!testDatabaseUrl).each(["SKR03", "SKR04"] as const)("Bericht je 
       { konto: k.bank, saldo: 20_000 },
       { konto: k.erloes, saldo: -20_000, kost: "LEHRE" },
     ]);
-    expect(await gruppe(pv)).toMatchObject({ name: "Photovoltaik", rueckfall: true, ertrag: 80_000, aufwand: 5_000, ergebnis: 75_000 });
-    expect(await gruppe(lehre)).toMatchObject({ name: "Lehrtätigkeit", rueckfall: false, ertrag: 20_000, aufwand: 0, ergebnis: 20_000 });
+    expect(await gruppe(pv)).toMatchObject({ name: "Photovoltaik", isFallback: true, ertrag: 80_000, aufwand: 5_000, ergebnis: 75_000 });
+    expect(await gruppe(lehre)).toMatchObject({ name: "Lehrtätigkeit", isFallback: false, ertrag: 20_000, aufwand: 0, ergebnis: 20_000 });
   });
 
   it("weist KOST1 ohne Betrieb und Zeilen ohne KOST1 getrennt aus; alle Gruppen ergeben das Gesamt", async () => {

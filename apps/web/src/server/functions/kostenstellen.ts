@@ -54,9 +54,9 @@ export const getBetriebe = createServerFn({ method: "GET" })
 /** Mehrere Betriebe eines Einzelunternehmers (#484), Einstellungen › Kostenstellen; nicht Teil der Firmendaten */
 export const saveBetriebe = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ betriebe: z.boolean() }))
+  .validator(z.object({ mehrereBetriebe: z.boolean() }))
   .handler(async ({ data, context }) => {
-    await setBetriebe(context.user.id, data.betriebe);
+    await setBetriebe(context.user.id, data.mehrereBetriebe);
     return { ok: true };
   });
 

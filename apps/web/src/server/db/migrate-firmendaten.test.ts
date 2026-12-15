@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       // den eigenen Satz unter der Summe (#1211), den Lohn in der Liquiditätsvorschau (#1381), die WEEE-Reg.-Nr. (#1986), das Nummernformat der Lieferscheine (#2479), „Regelbesteuerung ab“ (#2772), die Sphären (#497), die Betriebe (#484) und den Beginn des Wirtschaftsjahres (#2880);
       // sonst bleibt alles gleich.
       expect(
-        await sql`select nav_color, nav_logo, ohne_vorsteuerabzug, archive_search, founded_on, mindestbestand, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn, weee_nummer, delivery_note_number_format, regelbesteuerung_ab, wirtschaftsjahr_beginn, sphaeren, betriebe from company`,
+        await sql`select nav_color, nav_logo, ohne_vorsteuerabzug, archive_search, founded_on, mindestbestand, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn, weee_nummer, delivery_note_number_format, regelbesteuerung_ab, wirtschaftsjahr_beginn, sphaeren, mehrere_betriebe from company`,
       ).toEqual([
         {
           nav_color: null,
@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           delivery_note_number_format: "LS-{JJJJ}-{NNN}",
           regelbesteuerung_ab: null,
           sphaeren: false,
-          betriebe: false,
+          mehrere_betriebe: false,
           wirtschaftsjahr_beginn: 1,
         },
       ]);
@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           - 'archive_search' - 'founded_on' - 'invoice_counter_per_customer' - 'quote_counter_per_customer'
           - 'extraction_paused' - 'extraction_max_tokens_per_request' - 'extraction_requests_per_minute' - 'extraction_tokens_per_minute' - 'extraction_max_parallel'
           - 'mindestbestand' - 'postanschrift_adresszusatz' - 'postanschrift_strasse' - 'postanschrift_plz' - 'postanschrift_ort'
-          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' - 'regelbesteuerung_ab' - 'bilanz_ab_jahr' - 'bilanz_einstieg' - 'wirtschaftsjahr_beginn' - 'sphaeren' - 'betriebe' as value from company`,
+          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' - 'regelbesteuerung_ab' - 'bilanz_ab_jahr' - 'bilanz_einstieg' - 'wirtschaftsjahr_beginn' - 'sphaeren' - 'mehrere_betriebe' as value from company`,
       ).toEqual(before.company);
       expect(await sql`select bilanz_ab_jahr,bilanz_einstieg from company`).toEqual([{ bilanz_ab_jahr: null, bilanz_einstieg: null }]);
       // Bisherige Einträge unverändert; neu sind nur die Zeile der Prüfung beim Update (Migration 0275, #1116) und das

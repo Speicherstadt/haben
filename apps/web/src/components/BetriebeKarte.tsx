@@ -32,7 +32,7 @@ export function BetriebeKarte({ betriebe, aktiv }: { betriebe: Betrieb[]; aktiv:
     setChecked(next);
     const ok = await run(
       async () => {
-        await save({ data: { betriebe: next } });
+        await save({ data: { mehrereBetriebe: next } });
         await router.invalidate();
       },
       next ? "Mehrere Betriebe eingeschaltet." : "Mehrere Betriebe ausgeschaltet.",
@@ -144,7 +144,7 @@ function BetriebZeile({ betrieb, busy, run }: { betrieb: Betrieb } & Action) {
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         <div>{betrieb.name}</div>
         <div className="small muted">{betrieb.einkunftsart ? EINKUNFTSARTEN[betrieb.einkunftsart] : "Einkunftsart nicht angegeben"}</div>
-        {betrieb.rueckfall && <div className="small muted">Für Buchungen ohne KOST1</div>}
+        {betrieb.isFallback && <div className="small muted">Für Buchungen ohne KOST1</div>}
       </div>
       {editing === null ? (
         <div className="actions">

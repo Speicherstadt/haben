@@ -14,12 +14,12 @@ export function KontenBereich({
   ownAccounts: ComponentProps<typeof OwnAccountsCard>["overview"];
   costCenters: ComponentProps<typeof CostCentersCard>["costCenters"];
   betriebe: ComponentProps<typeof BetriebeKarte>["betriebe"];
-  company: { rechtsform: Rechtsform; sphaeren: boolean; betriebe: boolean };
+  company: { rechtsform: Rechtsform; sphaeren: boolean; mehrereBetriebe: boolean };
 }) {
   return (
     <>
       <OwnAccountsCard overview={ownAccounts} />
-      {isEinzelunternehmen(company.rechtsform) && <BetriebeKarte betriebe={betriebe} aktiv={company.betriebe} />}
+      {isEinzelunternehmen(company.rechtsform) && <BetriebeKarte betriebe={betriebe} aktiv={company.mehrereBetriebe} />}
       <CostCentersCard
         costCenters={costCenters}
         gesellschaft={isKapitalgesellschaft(company.rechtsform)}

@@ -19,8 +19,8 @@ export const BETRIEBE_HINWEIS =
   "Gemeinsame Kasse, gemeinsame Aufzeichnungen oder gemeinsame Bankkonten sprechen für einen einzigen Betrieb. Ob zwei Betriebe vorliegen, klärst du mit der Steuerberatung.";
 
 /** Betriebe gibt es nur im Einzelunternehmen und e.K., die sie in den Einstellungen einschalten */
-export function betriebeAktiv(firma: { rechtsform: Rechtsform; betriebe: boolean }): boolean {
-  return firma.betriebe && isEinzelunternehmen(firma.rechtsform);
+export function betriebeAktiv(firma: { rechtsform: Rechtsform; mehrereBetriebe: boolean }): boolean {
+  return firma.mehrereBetriebe && isEinzelunternehmen(firma.rechtsform);
 }
 
 /** Name des ersten Betriebs aus der Tätigkeit der Firmendaten */

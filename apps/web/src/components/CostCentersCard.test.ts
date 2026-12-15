@@ -84,8 +84,8 @@ describe("Sphären an KOST1 (#497)", () => {
 });
 
 describe("Betriebe an KOST1 (#484)", () => {
-  const pv = { id: "b-pv", name: "Photovoltaik", einkunftsart: "gewerbe", rueckfall: true } as const;
-  const lehre = { id: "b-lehre", name: "Lehrtätigkeit", einkunftsart: "selbstaendig", rueckfall: false } as const;
+  const pv = { id: "b-pv", name: "Photovoltaik", einkunftsart: "gewerbe", isFallback: true } as const;
+  const lehre = { id: "b-lehre", name: "Lehrtätigkeit", einkunftsart: "selbstaendig", isFallback: false } as const;
   const kost1 = { id: "pv1", dimension: "kost1", code: "PV1", name: "PV 1", sphaere: null, betriebId: "b-pv", archivedAt: null } as const;
 
   it("zeigt den Schalter ohne Betriebe und ohne Formular", () => {
@@ -120,7 +120,7 @@ describe("Betriebe an KOST1 (#484)", () => {
 });
 
 describe("Betriebe nur im Einzelunternehmen und e.K. (#484)", () => {
-  const pv = { id: "b-pv", name: "Photovoltaik", einkunftsart: "gewerbe", rueckfall: true } as const;
+  const pv = { id: "b-pv", name: "Photovoltaik", einkunftsart: "gewerbe", isFallback: true } as const;
   const konten = (rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh" | "ug") =>
     renderToStaticMarkup(
       createElement(KontenBereich, {
@@ -128,7 +128,7 @@ describe("Betriebe nur im Einzelunternehmen und e.K. (#484)", () => {
         costCenters: [],
         betriebe: [pv],
         // Schalter gespeichert, etwa aus der Zeit vor einem Wechsel der Rechtsform
-        company: { rechtsform, sphaeren: false, betriebe: true },
+        company: { rechtsform, sphaeren: false, mehrereBetriebe: true },
       }),
     );
 

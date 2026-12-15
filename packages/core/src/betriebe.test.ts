@@ -4,14 +4,14 @@ import { RECHTSFORM_KEYS } from "./rechtsform.ts";
 
 describe("betriebeAktiv", () => {
   it("gilt nur im Einzelunternehmen und e.K. mit eingeschaltetem Schalter", () => {
-    expect(betriebeAktiv({ rechtsform: "einzelunternehmen", betriebe: true })).toBe(true);
-    expect(betriebeAktiv({ rechtsform: "ek", betriebe: true })).toBe(true);
-    expect(betriebeAktiv({ rechtsform: "einzelunternehmen", betriebe: false })).toBe(false);
+    expect(betriebeAktiv({ rechtsform: "einzelunternehmen", mehrereBetriebe: true })).toBe(true);
+    expect(betriebeAktiv({ rechtsform: "ek", mehrereBetriebe: true })).toBe(true);
+    expect(betriebeAktiv({ rechtsform: "einzelunternehmen", mehrereBetriebe: false })).toBe(false);
   });
 
   it("gilt in keiner anderen Rechtsform, auch nicht bei gespeichertem Schalter", () => {
     for (const rechtsform of RECHTSFORM_KEYS.filter((r) => r !== "einzelunternehmen" && r !== "ek")) {
-      expect(betriebeAktiv({ rechtsform, betriebe: true })).toBe(false);
+      expect(betriebeAktiv({ rechtsform, mehrereBetriebe: true })).toBe(false);
     }
   });
 });
