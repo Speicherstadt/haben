@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
 
   beforeEach(() => firma("einzelunternehmen"));
 
-  it("legt beim ersten Einschalten den Rückfall-Betrieb aus den Firmendaten an, auch im e.K.", async () => {
+  it("legt beim ersten Einschalten den Fallback-Betrieb aus den Firmendaten an, auch im e.K.", async () => {
     await m.setBetriebe(actor, true);
     expect(await m.listBetriebe()).toEqual([{ id: expect.any(String), name: "Photovoltaik", einkunftsart: "gewerbe", isFallback: true }]);
     await firma("ek", "IT-Beratung", "selbstaendig");
@@ -57,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     expect(await sql`select mehrere_betriebe from company`).toEqual([{ mehrere_betriebe: true }]);
   });
 
-  it("hält genau einen Rückfall und die Namen ohne Rücksicht auf Groß- und Kleinschreibung eindeutig", async () => {
+  it("hält höchstens einen Fallback und die Namen ohne Rücksicht auf Groß- und Kleinschreibung eindeutig", async () => {
     await m.setBetriebe(actor, true);
     await expect(sql`insert into betriebe (name, is_fallback, created_by) values ('Zweiter', true, 'test')`).rejects.toThrow(/betriebe_is_fallback_key/);
     await expect(m.createBetrieb(actor, { name: "  photovoltaik ", einkunftsart: "gewerbe" })).rejects.toThrow(/gibt es schon/);

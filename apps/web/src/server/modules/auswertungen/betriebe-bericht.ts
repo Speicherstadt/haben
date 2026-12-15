@@ -8,7 +8,7 @@ import { addiere, gruppenBuchungen, guvZeilen, leereSumme } from "./kost1-berich
  * Bericht je Betrieb (#484, Stufe 1): Erträge und Aufwendungen nach Buchungsdatum, aus dem Journal. Der Betrieb steht an der
  * KOST1-Kostenstelle, deren Kennung die Buchungszeile trägt; weil er ab dem Anlegen fest ist, bleibt eine frühere Buchung in
  * ihrem Betrieb. Neben den Betrieben stehen KOST1-Kennungen ohne Betrieb (Altbestand aus der Zeit vor dem Einschalten) und Zeilen
- * ohne KOST1, die zum Rückfall-Betrieb gehören, aber getrennt ausgewiesen werden. Die Summe aller Gruppen ist das Gesamtergebnis
+ * ohne KOST1, die zum Fallback-Betrieb gehören, aber getrennt ausgewiesen werden. Die Summe aller Gruppen ist das Gesamtergebnis
  * nach Buchungsdatum, nicht der Gewinn der EÜR nach Zufluss; die EÜR je Betrieb folgt mit Stufe 3.
  */
 
@@ -32,8 +32,7 @@ export async function betriebeBericht({ von, bis, gruppe, seite }: BetriebeZeitr
   const mitZeilen = new Set<BetriebeGruppe>();
   for (const zeile of zeilen) {
     const g = betriebeGruppe(zeile.code, betriebJeKennung);
-    const summe = summen.get(g);
-    if (!summe) continue;
+    const summe = summen.get(g)!;
     addiere(summe, zeile.art, zeile.betrag);
     addiere(gesamt, zeile.art, zeile.betrag);
     mitZeilen.add(g);

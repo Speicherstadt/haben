@@ -7,7 +7,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 
 /*
  * Betriebe eines Einzelunternehmers (#484), Stufe 1: Name und Einkunftsart. Alle Betriebe stehen in `betriebe`; der erste
- * entsteht beim ersten Einschalten aus den Firmendaten und ist der Rückfall für Buchungszeilen ohne KOST1. Der Betrieb einer
+ * entsteht beim ersten Einschalten aus den Firmendaten und ist der Fallback für Buchungszeilen ohne KOST1. Der Betrieb einer
  * KOST1-Kostenstelle ist ab dem Anlegen fest (Trigger haben_cost_centers_fest).
  */
 
@@ -24,7 +24,7 @@ export interface Betrieb {
 const t = schema.betriebe;
 const columns = { id: t.id, name: t.name, einkunftsart: t.einkunftsart, isFallback: t.isFallback };
 
-/** Rückfall zuerst, dann nach Name */
+/** Fallback zuerst, dann nach Name */
 export function listBetriebe(q: Db | Tx = db): Promise<Betrieb[]> {
   return q
     .select(columns)
@@ -39,7 +39,7 @@ function betriebName(value: string): string {
 }
 
 /**
- * Betriebe ein- oder ausschalten. Nur Einzelunternehmen und e.K. (BFH X R 8/23). Das erste Einschalten legt den Rückfall-Betrieb
+ * Betriebe ein- oder ausschalten. Nur Einzelunternehmen und e.K. (BFH, Urteil vom 28.01.2026, X R 8/23, III.2.a, Rz. 19). Das erste Einschalten legt den Fallback-Betrieb
  * aus Tätigkeit und Einkunftsart der Firmendaten an; später legt es nichts mehr an. Ausschalten blendet nur aus: Betriebe und
  * Zuordnungen der Kostenstellen bleiben, damit gebuchte Zeilen in ihrem Betrieb bleiben.
  */
@@ -95,5 +95,9 @@ export async function updateBetrieb(
     const [doppelt] = await tx.select({ id: t.id }).from(t).where(sql`lower(btrim(${t.name})) = lower(${name}) and ${t.id} <> ${id}`);
     if (doppelt) throw new BetriebError(`Einen Betrieb „${name}“ gibt es schon.`, { felder: ["name"] });
     await tx.update(t).set({ name, einkunftsart, updatedAt: sql`now()` }).where(eq(t.id, id));
+  }).catch((error: unknown) => {
+    // Zwei gleichzeitige Änderungen auf denselben Namen: der Index entscheidet
+    if (nameBelegt(error)) throw new BetriebError(`Einen Betrieb „${name}“ gibt es schon.`, { felder: ["name"] });
+    throw error;
   });
 }
