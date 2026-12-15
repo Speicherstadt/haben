@@ -2102,7 +2102,7 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
   // Aufräumen: Beleg löschen und Vorgabe zurücknehmen, damit spätere Tests regulär rechnen
   await belegLoeschen(page);
   // Danach steht Haben auf dem nächsten offenen Beleg oder in der Liste
-  await page.waitForURL(/\/belege(\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(\/[0-9a-f-]{36})?(\?.*)?$/);
   await go("/einstellungen");
   await firma.getByLabel("Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)", { exact: true }).uncheck();
   await firma.getByRole("button", { name: "Speichern" }).click();
@@ -2415,7 +2415,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await kostenstelleSpalteGeprueft(browser, page.url());
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
 });
 
 test("Review #2463: „Position hinzufügen“ am Handy über die ganze Breite, ohne Griff bei einer Position (#1975)", async ({ browser }) => {
@@ -2448,7 +2448,7 @@ test("Review #2463: „Position hinzufügen“ am Handy über die ganze Breite, 
     await context.close();
   }
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
   expect(versaetze).toEqual(["390 px: 0, 0", "320 px: 0, 0"]);
 });
 
@@ -2672,7 +2672,7 @@ test("Privatanteil: Hinweis und Fehler stehen bündig mit „davon privat“, re
   await expect(page.getByRole("button", { name: "Position 1 verschieben", exact: true })).toHaveCount(0);
   expect((await anteilLage(page)).normal).toBe(0);
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
 });
 
 async function kostenstelleFuerPosition() {
