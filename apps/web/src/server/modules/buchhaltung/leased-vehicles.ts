@@ -4,7 +4,8 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { kleinunternehmerInYear, privateUseForYear } from "./assets.ts";
+import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
+import { privateUseForYear } from "./assets.ts";
 import type { LeasedVehicleInput } from "./leased-vehicle-schema.ts";
 
 /*

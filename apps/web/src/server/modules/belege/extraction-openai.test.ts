@@ -33,6 +33,8 @@ const ANSWER: Extraction = {
   istGutschrift: false,
   betraege: [{ steuersatz: "19", netto: "32.40", steuer: "6.16", vorzeichen: null }],
   brutto: "38.56",
+  // Eine Rechnung ohne Vorauszahlungen; das Schema setzt das Feld seit #3005 auf null
+  abrechnung: null,
   kategorie: "edv",
   // Der Beleg nennt keinen Reverse-Charge-Hinweis
   reverseCharge: null,

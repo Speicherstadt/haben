@@ -3,7 +3,8 @@ import { asc } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
-import { bookedYears, kleinunternehmerInYear, privateUseForYear, scheduleOf } from "./assets.ts";
+import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
+import { bookedYears, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { vehicleBookedYears, vehicleUseForYear } from "./leased-vehicles.ts";
 

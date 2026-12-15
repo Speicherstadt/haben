@@ -2,6 +2,8 @@ import { BELEGKATEGORIEN, EXPENSE_CATEGORIES, SELF_ASSESSED_TAX_KEYS, formatDeci
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
+import { decimalToCentsGerundet } from "./betrag-lesen.ts";
+import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema } from "./extraction-abrechnung.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -70,6 +72,8 @@ export const extractionSchema = z.object({
     .nullable()
     .default(null)
     .describe("Die erkennbaren Zeilen des Belegs; null, wenn der Beleg keine Zeilen erkennen lässt"),
+  // Abrechnung über einen Zeitraum mit Vorauszahlungen (#3005): die drei Zeilen, aus denen sich der Betrag ergibt
+  abrechnung: abrechnungSchema,
   kategorie: z.enum(BELEGKATEGORIEN),
   // § 13b steht als Hinweis auf dem Beleg; die Wahl am Beleg bleibt bestehen und geht vor
   reverseCharge: z
@@ -146,6 +150,7 @@ Die Anschrift des Rechnungsstellers (Straße mit Hausnummer, Postleitzahl, Ort, 
 Weise die Beträge je Umsatzsteuersatz (19, 7 oder 0 %) aus. Wenn der Beleg nur einen Bruttobetrag und den Steuersatz nennt, rechne als Ausnahme Netto und Steuer daraus, auf zwei Nachkommastellen gerundet.
 Jede Betragszeile trägt ihr eigenes Vorzeichen: eine Gutschrift, eine Erstattung oder ein Abzug mindert den Betrag und bekommt vorzeichen: minus, alle anderen plus. Sind alle Zeilen des Belegs Gutschriften, sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt; steht eine Gutschrift neben einer Leistung, trägt die Leistung plus und die Gutschrift minus. Das gilt je Steuersatz: stehen eine Leistung und eine Gutschrift mit demselben Steuersatz auf dem Beleg, führe sie in einer Zeile, zieh die Gutschrift vom Netto ab und lass die Zeile das Vorzeichen des Ergebnisses tragen. Steht auf einer Rechnung eine Position ohne ausgewiesene Umsatzsteuer (Gutschrift, Leistung Dritter) neben Zeilen mit Steuer, führe sie als eigene Zeile zu 0 % auf: eine Gutschrift mit vorzeichen: minus, eine Leistung mit plus; stehen beide ohne Umsatzsteuer da, saldiere sie in der einen Zeile zu 0 % mit dem Vorzeichen des Ergebnisses. Sie mindert oder erhöht den Aufwand, berührt die Vorsteuer aber nicht.
 Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je Zeile eine kurze Beschreibung (Produkt- oder Leistungsname), den Steuersatz und den Nettobetrag dieser Zeile. Die Zeilen eines Steuersatzes müssen zusammen genau den Nettobetrag ergeben, den du für diesen Satz in betraege nennst; weicht es ab, prüfe die Zeilen noch einmal. Stehen in einem Satz eine Leistung und eine Gutschrift mit demselben Steuersatz, trage sie hier als eine Zeile mit dem saldierten Betrag ein; eine Position ohne ausgewiesene Umsatzsteuer gehört nicht dazu, führe sie als eigene Zeile zu 0 % auf, auch wenn sie zwischen den Zeilen einer Leistung mit Steuer steht. Ordne also erst jede Zeile nach dem Beleg ihrem Satz zu und saldiere dann je Satz, auch zu 0 %: eine Leistung Dritter und eine Gutschrift, beide ohne Umsatzsteuer, ergeben eine Zeile zu 0 %. Lässt der Beleg keine Zeilen erkennen (etwa nur eine Summe), setze positionen auf null und fülle nur betraege. Erfinde keine Zeilen, um eine Summe zu treffen.
+Bei einer Abrechnung über einen Zeitraum (Jahresabrechnung, Betriebskosten-, Nebenkosten- oder Abschlagsabrechnung) trage die Zeilen in abrechnung ein: die Kosten des Zeitraums als aufwand, die geleisteten Vorauszahlungen und Abschläge je Zeile in zahlungen und den Saldo, den der Beleg selbst nennt (Guthaben, Nachzahlung, Restbetrag), ohne Minus; nur bei einem Storno nimmst du das gedruckte Minus auch an aufwand, zahlungen und saldo mit. Sonst setze abrechnung auf null. Als betraege und als brutto nimm bei einer solchen Abrechnung den Saldo, nicht die Kosten, und setze positionen auf null: Die Kosten stehen nur in abrechnung, sonst zählen die Abschläge doppelt. Bei einer Abrechnung lass istGutschrift false und setze das Vorzeichen nicht am Belegkopf: der Rechenweg aus Aufwand und Zahlungen entscheidet, ob der Saldo ein Guthaben (minus) oder eine Nachzahlung (plus) ist. Ein Storno druckt die Beträge mit Minus — nimm es dann an aufwand, zahlungen und saldo mit, und die Richtung kehrt sich um.
 Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller im EU-Ausland, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU, bau bei einem Rechnungssteller in Deutschland, der eine Bauleistung abrechnet (Hinweis auf § 13b UStG, etwa Montage, Einbau, Abbruch oder Reparatur an einem Gebäude). Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
@@ -168,39 +173,15 @@ export function readableKind(kind: DocumentKind): ReadableKind {
 /** Nur echte Kalenderdaten, 2025-13-45 fällt weg */
 const isoDate = (value: string | null) => (value && z.iso.date().safeParse(value).success ? value : null);
 
-/** Höchstens 3 Mio. € je Betrag: auch drei Steuersätze mit Netto und Steuer passen in die int4-Spalten */
-const MAX_CENTS = 300_000_000;
-
 /**
  * Vorzeichen anwenden, ohne −0 zu erzeugen: `-1 * 0` ergibt in JavaScript −0, und −0 verhält sich in Vergleichen
  * und Prüfungen anders als 0.
  */
 const mitVorzeichen = (cents: Cents, sign: number): Cents => (cents === 0 ? 0 : sign * Math.abs(cents));
 
-/** "1234.5" → 123450; null, wenn kein (plausibler) Betrag */
-export function decimalToCents(value: string): Cents | null {
-  const match = /^(-)?(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim().replace(/\s/g, ""));
-  if (!match) return null;
-  const cents = Number(match[2]) * 100 + Number((match[3] ?? "").padEnd(2, "0"));
-  if (cents > MAX_CENTS) return null;
-  return match[1] ? -cents : cents;
-}
-
-/**
- * Wie decimalToCents, aber ab vier Nachkommastellen: kaufmännisch auf Cent gerundet (#1906). Modelle rechnen Zwischenwerte
- * aus und liefern dann etwa 42,1336 €, obwohl der Beleg 42,13 € druckt; verworfen wäre der Betrag verloren. Genau drei
- * Stellen bleiben null, weil „1.234“ auch ein Tausendertrennzeichen sein kann (#1907).
- */
-export function decimalToCentsGerundet(value: string): { cents: Cents; gerundet: boolean } | null {
-  const exakt = decimalToCents(value);
-  if (exakt !== null) return { cents: exakt, gerundet: false };
-  const match = /^(-)?(\d+)[.,](\d{4,})$/.exec(value.trim().replace(/\s/g, ""));
-  if (!match) return null;
-  const nachkomma = match[3] ?? "";
-  const cents = Number(match[2]) * 100 + Number(nachkomma.slice(0, 2)) + (Number(nachkomma[2]) >= 5 ? 1 : 0);
-  if (cents > MAX_CENTS) return null;
-  return { cents: match[1] ? -cents : cents, gerundet: true };
-}
+// Die Betragsparser stehen in betrag-lesen.ts (#3005: die Abrechnungsregel liest dieselben Zahlen); hier nur noch
+// weitergereicht, weil `extraction.ts` sie als Teil der Auslesung exportiert
+export { decimalToCents, decimalToCentsGerundet } from "./betrag-lesen.ts";
 
 /**
  * Liest die Betragszeilen der Antwort: Beträge, Rundung und das Vorzeichen jeder Zeile (#2485). Fehlt `vorzeichen`
@@ -284,7 +265,15 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const code = extraction.waehrung.trim().toUpperCase();
   const currency = code === "€" || code === "EURO" ? "EUR" : code.slice(0, 10);
   const betrag = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
-  const { amounts, ohneVorzeichen } = betraegeLesen(extraction, betrag, warnings);
+  const gelesen = betraegeLesen(extraction, betrag, warnings);
+  const grossBetrag = extraction.brutto ? decimalToCentsGerundet(extraction.brutto) : null;
+  // Abrechnung über einen Zeitraum (#3005): Der Beleg trägt nur die Differenz aus Aufwand und Zahlungen; das Vorzeichen
+  // folgt dem Rechenweg, ein Guthaben bucht negativ. `null` heißt: es bleibt bei der gelesenen Zeile
+  const abrechnung = abrechnungLesen(extraction.abrechnung, { amounts: gelesen.amounts }, betrag, warnings);
+  const amounts = abrechnung?.amounts ?? gelesen.amounts;
+  const gross = abrechnung?.gross ?? grossBetrag?.cents ?? null;
+  const richtung = abrechnung?.richtung ?? belegSign;
+  const ohneVorzeichen = abrechnung ? 0 : gelesen.ohneVorzeichen;
   // Welches Vorzeichen eine Betragszeile trägt, gilt auch für ihre Belegzeilen (#1975): sonst passten die Zeilen
   // nicht mehr zur Summe, und die Gegenprobe unten würde eine richtige Auslesung verwerfen. Das gilt je Steuersatz,
   // nicht je Belegzeile: stehen in einem Satz eine Leistung und ein Abzug (Rabatt, Gutschrift), trägt der Saldo das
@@ -308,24 +297,24 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const vorgeschlagen = extraction.reverseCharge ?? null;
   const passtZumLand = vorgeschlagen === "bau" ? ausDeutschland || supplierUstId === "" : !ausDeutschland;
   const reverseCharge = amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
-  const grossBetrag = extraction.brutto ? decimalToCentsGerundet(extraction.brutto) : null;
-  const gross = grossBetrag?.cents ?? null;
   // Angegeben, aber nicht lesbar: etwa genau drei Nachkommastellen oder ein Betrag über der Obergrenze (#1922). Ohne diesen Hinweis fiele die
-  // Summenprüfung still weg und niemand erführe, dass der gedruckte Gesamtbetrag nicht übernommen wurde.
-  if (extraction.brutto?.trim() && grossBetrag === null) {
+  // Summenprüfung still weg und niemand erführe, dass der gedruckte Gesamtbetrag nicht übernommen wurde. Bei einer
+  // Abrechnung kommt der Betrag aus dem Rechenweg, dann betrifft der gelesene Gesamtbetrag nur noch die Auslesung
+  if (!abrechnung && extraction.brutto?.trim() && grossBetrag === null) {
     warnings.push("Gesamtbetrag nicht lesbar");
   }
-  if (grossBetrag?.gerundet) {
+  if (!abrechnung && grossBetrag?.gerundet) {
     warnings.push(`Gesamtbetrag mit mehr als zwei Nachkommastellen, auf ${betrag(grossBetrag.cents)} gerundet`);
   }
   const sum = amounts.reduce((total, a) => total + a.net + a.tax, 0);
   if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
-  // Die Summe der Beträge muss die Richtung des Belegs tragen (#2485). Bei einer Gutschrift ist das Minus, auch
-  // wenn der Beleg den Gesamtbetrag positiv druckt; wer die Zeilen dann mit Plus liefert, kehrt die Buchung um und
-  // bekäme sonst still eine Vorsteuer mit falschem Vorzeichen.
-  if (sum !== 0 && Math.sign(sum) !== belegSign) {
+  // Die Summe der Beträge muss die Richtung tragen, in die der Beleg bucht (#2485). Bei einer Gutschrift ist das Minus,
+  // auch wenn der Beleg den Gesamtbetrag positiv druckt; wer die Zeilen dann mit Plus liefert, kehrt die Buchung um und
+  // bekäme sonst still eine Vorsteuer mit falschem Vorzeichen. Bei einer Abrechnung entscheidet der Rechenweg (#3005):
+  // ein Guthaben bucht negativ, obwohl der Beleg selbst keine Gutschrift ist.
+  if (sum !== 0 && Math.sign(sum) !== richtung) {
     warnings.push("Die Beträge laufen gegen die Richtung des Belegs");
   }
   // Antwortet das Modell ohne Vorzeichen, gilt der Belegkopf für die betroffenen Zeilen (Regeln in `rueckfallHinweis`)
@@ -337,7 +326,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und die Summen je Steuersatz zur ausgewiesenen
   // Summe passen. Sonst bliebe eine Aufteilung stehen, die dem Beleg widerspricht; dann gilt weiter die Summe je Satz.
   const zeilen: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[] = [];
-  let zeilenBrauchbar = (extraction.positionen?.length ?? 0) > 0;
+  // Bei einer Abrechnung tragen die Belegzeilen den Saldo, der Betrag kommt aber aus dem Rechenweg (#3005)
+  let zeilenBrauchbar = !abrechnung && (extraction.positionen?.length ?? 0) > 0;
   for (const zeile of extraction.positionen ?? []) {
     const net = decimalToCentsGerundet(zeile.netto);
     const beschreibung = zeile.beschreibung.trim().slice(0, 200);
@@ -374,6 +364,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
       }
     }
   }
+  // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der
+  // Abrechnung, nicht das Kennzeichen „Gutschrift zu unseren Gunsten“ (#3062). Ohne Abrechnung bleibt es beim Belegkopf.
+  const kopfRichtung = sum === 0 ? (abrechnungsRichtung(extraction.abrechnung) ?? belegSign) : Math.sign(sum);
   // Längen wie im Beleg-Formular (documentInputSchema)
   return {
     supplierName: extraction.lieferant?.trim().slice(0, 200) ?? "",
@@ -388,9 +381,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
     reverseCharge,
     amounts,
     ...(zeilenBrauchbar ? { positionen: zeilen } : {}),
-    // Mit dem Vorzeichen, das die Beträge ergeben (#2485); ohne Beträge das des Belegkopfs. `mitVorzeichen`, damit
-    // ein Gesamtbetrag von 0 nicht als −0 herauskommt.
-    statedGross: gross === null ? null : mitVorzeichen(gross, sum === 0 ? belegSign : Math.sign(sum)),
+    // Mit dem Vorzeichen aus `kopfRichtung` (#2485); `mitVorzeichen`, damit ein Gesamtbetrag von 0 nicht als −0 herauskommt.
+    statedGross: gross === null ? null : mitVorzeichen(gross, kopfRichtung),
     keinBeleg: extraction.keinBeleg ?? false,
     // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
     // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener

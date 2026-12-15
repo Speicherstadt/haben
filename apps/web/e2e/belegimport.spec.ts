@@ -344,8 +344,8 @@ test("Übernommene Buchung führt in Journal und Kontenblatt zu ihrem Beleg im A
   }
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.locator("dt").filter({ hasText: /^Im Journal$/ })).toBeVisible();
-  // Auch die Ersatzansicht des unlesbaren Test-PDFs gehört zur Kontrastprüfung.
-  await expect(page.getByRole("link", { name: "Datei öffnen" })).toBeVisible();
+  // Auch die Meldung der Belegansicht zum unlesbaren Test-PDF gehört zur Kontrastprüfung.
+  await expect(page.getByRole("region", { name: "Datei", exact: true }).getByRole("alert").getByRole("link", { name: "Datei herunterladen" })).toBeVisible();
   // Lesbar in beiden Modi wie an Rechnung und Beleg (DESIGN.md)
   const originalMode = await page.evaluate(() => localStorage.getItem("haben-modus"));
   try {
