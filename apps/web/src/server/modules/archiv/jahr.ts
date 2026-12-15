@@ -7,8 +7,12 @@ import { sql } from "drizzle-orm";
  * DATEV-Stapel gehört zu dem Wirtschaftsjahr, für das er erstellt ist (stapelJahr).
  */
 
-/** Jahr eines DATEV-Stapels aus dem Beginn seines Wirtschaftsjahres (Kopf, Feld 13), benannt nach dem Kalenderjahr seines Endes */
-export const stapelJahr = (wjBeginn: string) => wirtschaftsjahrZu(wjBeginn, { beginnMonat: Number(wjBeginn.slice(5, 7)) }).jahr;
+/**
+ * Jahr eines DATEV-Stapels: das Wirtschaftsjahr der Firma, in dem der Beginn aus seinem Kopf (Feld 13) liegt, benannt nach
+ * dem Kalenderjahr seines Endes. Der Beginnmonat kommt aus den Firmendaten, nicht aus dem Stapel: Ein Stapel eines
+ * Rumpfwirtschaftsjahres beginnt mitten im Jahr.
+ */
+export const stapelJahr = (wjBeginn: string, beginnMonat: number) => wirtschaftsjahrZu(wjBeginn, { beginnMonat }).jahr;
 
 /** Grenzen eines Archivjahrs: erster und letzter Tag für Datumsspalten */
 export const yearStart = (year: number) => kalenderjahrZeitraum(year).von;
