@@ -132,6 +132,8 @@ describe("Filter des Jobs changes in ci.yml", () => {
 
   it.each([
     ["apps/web/drizzle/meta/_journal.json", "true"],
+    ['apps/web/drizzle/0002_"rest".sql', "true"],
+    ["packages/core/src/zahlungsplan.ts", "true"],
     ["apps/web/src/server/db/schema.ts", "true"],
     ["apps/web/src/server/db/auth-schema.ts", "true"],
     ["apps/web/src/server/db/trigger-inventory.json", "true"],
