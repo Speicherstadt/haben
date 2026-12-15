@@ -252,7 +252,7 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     const positionen = Array.from({ length: 13 }, () => kostenposition(2_500, 1900));
     const id = await beleg({
       positions: positionen,
-      abrechnung: { aufwand: 38_675, zahlungen: [153_153], saldo: 114_478, kostensumme: 38_675, betrag: -114_478 },
+      abrechnung: { aufwand: 38_675, zahlungen: [153_153], saldo: -114_478, kostensumme: 38_675, betrag: -114_478 },
     });
     const geladen = (await documents.getDocument(id))!;
     // Der Betrag bleibt die Differenz: die Kostensumme von 386,75 € minus die Vorauszahlungen von 1.531,53 €
@@ -320,7 +320,7 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     // Dieselbe Abrechnung: Kostensumme 1.190,00 €, Zahlungen 1.428,00 €, Guthaben 238,00 €; davon 20 % privat
     const id = await beleg({
       positions: [kostenposition(80_000, 1900), entnahme(20_000, 1900, 1, 4, 5)],
-      abrechnung: { aufwand: 119_000, zahlungen: [142_800], saldo: 23_800, kostensumme: 119_000, betrag: -23_800 },
+      abrechnung: { aufwand: 119_000, zahlungen: [142_800], saldo: -23_800, kostensumme: 119_000, betrag: -23_800 },
     });
     const geladen = (await documents.getDocument(id))!;
     expect(geladen.document.gross).toBe(-23_800);
@@ -367,18 +367,19 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     });
     const geladen = (await documents.getDocument(id))!;
     expect(documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen)).toEqual([]);
-    // Die Differenz fällt nach Netto: 100,00 € zu 19 % und 300,00 € zu 0 %, also 25 % und 75 %
+    // Die Differenz fällt nach Netto: 100,00 € zu 19 % und 300,00 € zu 0 %, also 25 % und 75 %; die Steuer je Satz
+    // einmal gerechnet (#3212): 50,00 € brutto zu 19 % sind 42,02 € und 7,98 €
     expect(await betragszeilen(id)).toEqual([
-      { taxRate: 1900, net: 4_201, tax: 799 },
+      { taxRate: 1900, net: 4_202, tax: 798 },
       { taxRate: 0, net: 15_000, tax: 0 },
     ]);
     await documents.bookDocument(actor, id);
-    // 19 %: 42,01 € minus 8,40 € Aufwand, 7,99 € minus 1,60 € Vorsteuer; 0 %: 150,00 € minus 30,00 € Entnahme
+    // 19 %: 42,02 € minus 8,40 € Aufwand, 7,98 € minus 1,60 € Vorsteuer; 0 %: 150,00 € minus 30,00 € Entnahme
     expect(await salden(id)).toEqual([
-      ["1576", 639],
+      ["1576", 638],
       ["1600", -20_000],
       ["1800", 4_000],
-      ["4210", 15_361],
+      ["4210", 15_362],
     ]);
   }, 30_000);
 
