@@ -28,9 +28,9 @@ const modusSetzen = (modus: string | null) =>
     document.documentElement.dataset.mode = value === "dunkel" ? "dark" : "light";
   }, modus);
 
-/** Die Knöpfe wechseln ihre Farben mit --fade. Dazwischen misst axe den Kontrast zweier Zwischenfarben. */
+/** Ein neuer Farbwechsel bricht den vorigen ab. Erst ohne laufende Übergänge misst axe den endgültigen Kontrast. */
 async function pruefeNachModuswechsel() {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
   expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
 }
 

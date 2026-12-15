@@ -4,24 +4,44 @@ export const DRIZZLE = "apps/web/drizzle";
 export const JOURNAL = `${DRIZZLE}/meta/_journal.json`;
 export const BESTAND = "apps/web/src/server/db/trigger-inventory.json";
 
-export type Eintrag = { idx: number; tag: string; when: number; breakpoints: boolean };
+export type Eintrag = { idx: number; tag: string; when: number; breakpoints: boolean; version?: string };
 type Lesen = (pfad: string) => string;
 
-export function journal(lesen: Lesen): Eintrag[] {
-  const { entries }: { entries: Eintrag[] } = JSON.parse(lesen(JOURNAL));
-  entries.forEach(({ idx, when, tag }, i) => {
-    if (idx !== i || !/^\d{4}_[a-zA-Z0-9_]+$/.test(tag) || Number(tag.slice(0, 4)) !== i) throw new Error(`Ungültige Migrationsnummer bei ${tag}`);
-    if (!Number.isSafeInteger(when) || when <= (entries[i - 1]?.when ?? 0)) throw new Error(`Zeitstempel steigt bei ${tag} nicht an`);
-  });
-  return entries;
+function json(lesen: Lesen, pfad: string) {
+  try {
+    const wert = JSON.parse(lesen(pfad));
+    if (!wert || typeof wert !== "object" || Array.isArray(wert)) throw new Error("JSON-Objekt erwartet");
+    return wert;
+  } catch (fehler) {
+    throw new Error(`${pfad}: ${fehler}`);
+  }
 }
+
+export function journalDatei(lesen: Lesen) {
+  const { entries, ...kopf }: { entries: Eintrag[]; version?: string; dialect?: string } = json(lesen, JOURNAL);
+  if (!Array.isArray(entries) || !entries.length) throw new Error(`${JOURNAL}: Keine Migrationen`);
+  entries.forEach((eintrag, i) => {
+    if (!eintrag || typeof eintrag.tag !== "string") throw new Error(`${JOURNAL}: Ungültiger Eintrag an Position ${i}`);
+    const { idx, when, tag } = eintrag;
+    if (idx !== i || !/^\d{4}_[a-zA-Z0-9_]+$/.test(tag) || Number(tag.slice(0, 4)) !== i) throw new Error(`${JOURNAL}: Ungültige Migrationsnummer bei ${tag}`);
+    if (!Number.isSafeInteger(when) || when <= (entries[i - 1]?.when ?? 0)) throw new Error(`${JOURNAL}: Zeitstempel steigt bei ${tag} nicht an`);
+  });
+  return { entries, kopf };
+}
+
+export const journal = (lesen: Lesen) => journalDatei(lesen).entries;
 
 export const snapshot = (tag: string) => `${DRIZZLE}/meta/${tag.slice(0, 4)}_snapshot.json`;
 
+export function anfang(basis: Eintrag[], stand: Eintrag[]) {
+  const fehler = basis.find((eintrag, i) => !isDeepStrictEqual(eintrag, stand[i]));
+  if (fehler) throw new Error(`${JOURNAL}: Bestehende Einträge geändert oder entfernt ab ${fehler.tag}`);
+  return stand.slice(basis.length);
+}
+
 // Nur vollständige Paare aus SQL und Snapshot dürfen neu sein, auch nach der Erzeugung im temporären Verzeichnis.
 export function anhang(basis: Eintrag[], stand: Eintrag[], diff: string) {
-  if (!isDeepStrictEqual(basis, stand.slice(0, basis.length))) throw new Error("Bestehende Einträge im Journal wurden geändert");
-  const neu = stand.slice(basis.length);
+  const neu = anfang(basis, stand);
   const erwartet = new Set(neu.flatMap(({ tag }) => [`A\t${DRIZZLE}/${tag}.sql`, `A\t${snapshot(tag)}`]));
   if (neu.length) erwartet.add(`M\t${JOURNAL}`);
   for (const zeile of diff.split("\n").filter(Boolean)) {
@@ -31,9 +51,10 @@ export function anhang(basis: Eintrag[], stand: Eintrag[], diff: string) {
   return neu;
 }
 
-function stand(lesen: Lesen, tag: string) {
-  const { id, prevId, ...schema } = JSON.parse(lesen(snapshot(tag)));
-  if (!id || !prevId || id === prevId) throw new Error(`Ungültiger Snapshot für ${tag}`);
+export function stand(lesen: Lesen, tag: string) {
+  const { id, prevId, ...schema } = json(lesen, snapshot(tag));
+  if (typeof id !== "string" || !id || typeof prevId !== "string" || !prevId || id === prevId)
+    throw new Error(`${snapshot(tag)}: Ungültiger Snapshot für ${tag}`);
   return { id, prevId, schema };
 }
 
