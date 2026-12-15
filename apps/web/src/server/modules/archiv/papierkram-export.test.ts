@@ -328,5 +328,77 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
         { number: "B-3002", kundennummer: null, lieferantennummer: "L-2" },
       ]);
     }, 30_000);
+
+    describe("Zeilen ohne Nummer mit USt-IdNr. und IBAN", () => {
+      const datei = (kontakte: string[], extra: Record<string, Uint8Array> = {}) =>
+        zipSync({
+          "CSVs/Kontakte.csv": strToU8(["Name;Kontaktart;Kunden-/Lieferantennr.;UStID;IBAN", ...kontakte].join("\n")),
+          "CSVs/Rechnungen.csv": strToU8(RECHNUNG_KOPF),
+          "CSVs/Belege.csv": strToU8(BELEG_KOPF),
+          "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+          ...extra,
+        });
+      const anzahl = async () => (await sql`select count(*)::int as n from contacts`)[0]!.n as number;
+
+      it.each([
+        ["gültige und ungültige IBAN", ["Stadtwerke Beispiel;Lieferant;;;DE02120300000000202051", "Stadtwerke Beispiel;Lieferant;;;DE02-1203-0000"], 2],
+        ["USt-IdNr. und Steuernummer im Feld UStID", ["Stadtwerke Beispiel;Lieferant;;DE123456789;", "Stadtwerke Beispiel;Lieferant;;12/345/67890;"], 2],
+        [
+          "zwei IBAN und eine Zeile ohne",
+          [
+            "Stadtwerke Beispiel;Lieferant;;;DE02120300000000202051",
+            "Stadtwerke Beispiel;Lieferant;;;DE02500105170137075030",
+            "Stadtwerke Beispiel;Lieferant;;;",
+          ],
+          3,
+        ],
+        [
+          "USt-IdNr., nur IBAN, andere USt-IdNr.",
+          [
+            "Stadtwerke Beispiel;Lieferant;;DE123456789;",
+            "Stadtwerke Beispiel;Lieferant;;;DE02120300000000202051",
+            "Stadtwerke Beispiel;Lieferant;;DE223456789;",
+          ],
+          3,
+        ],
+      ])(
+        "legt sie in keinem weiteren Lauf noch einmal an (%s)",
+        async (_titel, kontakte, erwartet) => {
+          for (const jahr of [2024, 2025, 2026]) {
+            await pk.startPapierkramExportImport("test-user", datei(kontakte), `papierkram-${jahr}.zip`);
+            expect(await anzahl()).toBe(erwartet);
+          }
+        },
+        30_000,
+      );
+
+      it("findet jede über ihre eigene USt-IdNr. wieder", async () => {
+        const kontakte = ["Namensvetter;Lieferant;;DE123456789;", "Namensvetter;Lieferant;;DE223456789;"];
+        await pk.startPapierkramExportImport("test-user", datei(kontakte), "papierkram-2025.zip");
+        await pk.startPapierkramExportImport("test-user", datei(kontakte), "papierkram-2026.zip");
+        expect(await sql`select name, ust_id from contacts order by ust_id`).toEqual([
+          { name: "Namensvetter", ust_id: "DE123456789" },
+          { name: "Namensvetter", ust_id: "DE223456789" },
+        ]);
+      }, 30_000);
+
+      it("hängt ein Angebot ohne Kundennummer an den gleichnamigen Kunden, auch wenn der Lieferant in der Datei zuerst steht", async () => {
+        await pk.startPapierkramExportImport(
+          "test-user",
+          datei(["Lieferant Zuerst;Lieferant;L-2;DE223456789;", "Lieferant Zuerst;Kunde;K-2;NL223456789B01;"], {
+            "CSVs/Angebote.csv": strToU8(
+              [
+                "Angebots-Nr.;Betreff;Kunde;Kundennummer;Datum;Sendungsdatum;Status;Typ;Netto;USt.;Brutto;Notiz",
+                "A-3001;Wartung;Lieferant Zuerst;;06.03.2026;06.03.2026;Angenommen;Angebot;100,00;19,00;119,00;",
+              ].join("\n"),
+            ),
+          }),
+          "papierkram-2026.zip",
+        );
+        expect(await sql`select o.number, c.kundennummer from legacy_order_documents o join contacts c on c.id = o.contact_id`).toEqual([
+          { number: "A-3001", kundennummer: "K-2" },
+        ]);
+      }, 30_000);
+    });
   });
 });
