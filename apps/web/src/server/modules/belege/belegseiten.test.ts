@@ -300,6 +300,30 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect(fund.gefunden.find((f) => f.feld === "steuer-1900")).toMatchObject({ wert: "3,19" });
   }, 30_000);
 
+  it("sucht bei einer Abrechnung in Fremdwährung die USt je Satz in Belegwährung (#3005)", async () => {
+    const pdf = await documents.uploadDocument(actor, {
+      bytes: textPdf(["Kontor Energie", "Abrechnung Nr. AB-4717      vom 31.10.2025", "Arbeitspreis 1000,00", "USt 19 % 190,00", "Nachzahlung 200,00"]),
+      filename: "kontor-abrechnung-usd.pdf",
+    });
+    // Kosten 1.000,00 USD netto zu 19 % (Steuer 190,00 USD), Kurs 1 EUR = 1,0870 USD: 920,00 EUR netto, 174,80 EUR
+    // Steuer. Die Summentabelle weist die Steuer in Belegwährung aus; aus dem Euro-Netto gerechnet waeren es 174,80.
+    // Alle Betraege sind erfunden.
+    const abrechnung = { aufwand: 119000, zahlungen: [117000], saldo: 2000, kostensumme: 119000, betrag: 2000 };
+    const extraction = { lautBeleg: { gesamt: 2000, steuer: { "1900": 19000 }, zeilen: true } };
+    await sql`update documents set currency = 'USD', exchange_rate = '1.0870', extracted_by = 'ki',
+      extraction = ${JSON.stringify(extraction)}::jsonb, invoice_number = 'AB-4717',
+      document_date = '2025-10-31', net = 92000, tax = 17480, gross = 109480, stated_gross = null,
+      abrechnung = ${JSON.stringify(abrechnung)}::jsonb where id = ${pdf.id}`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax, original_net, original_tax) values
+      (${pdf.id}, 1900, 92000, 17480, 100000, 19000)`;
+    await sql`insert into document_splits (document_id, position, tax_rate, net, tax, original_net, description) values
+      (${pdf.id}, 1, 1900, 92000, 17480, 100000, 'Arbeitspreis')`;
+    const fund = await belege.belegFundstellen(actor, pdf.id);
+    assert(fund && fund !== "ausgelastet");
+    expect(fund.nichtGefunden).toEqual([]);
+    expect(fund.gefunden.find((f) => f.feld === "steuer-1900")).toMatchObject({ wert: "190,00" });
+  }, 30_000);
+
   it("liefert eine Seite über /api/belegseite als Bild, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
     const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
