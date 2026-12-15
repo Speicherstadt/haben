@@ -44,7 +44,7 @@ export function useAfaBuchen(stand: AfaBuchenStand, { person, zuDenAnlagen = fal
       )}
       {zuDenAnlagen && (
         <p>
-          Abgänge, Privatnutzung und Sonder-AfA prüfst du vorher{" "}
+          Abgänge, Privatnutzung, Sonder-AfA und IAB-Herabsetzung prüfst du vorher{" "}
           <Link to="/anlagen" search={{ jahr }}>
             unter Anlagen
           </Link>

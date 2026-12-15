@@ -42,8 +42,8 @@ describe.skipIf(!testDatabaseUrl)("afaBuchenStand (Postgres, #2884)", () => {
     note: "",
   };
 
-  // Neu angeschafft im Januar 2026: 60 Monate, 2026 also 12 × 20.000 Cent
-  const neu = { ...takeover, name: "Maschine", acquisitionDate: "2026-01-10", cost: 1_200_000, usefulLifeMonths: 60, openingDate: null, openingBookValue: null };
+  // Angeschafft im Januar 2025, ab 2026 in Haben: 48 Monate Rest, 2026 also 12 × 20.000 Cent
+  const neu = { ...takeover, name: "Maschine", acquisitionDate: "2025-01-10", cost: 1_200_000, usefulLifeMonths: 60, openingBookValue: 960_000 };
 
   const leasingwagen = {
     name: "Leasingwagen",
@@ -82,7 +82,15 @@ describe.skipIf(!testDatabaseUrl)("afaBuchenStand (Postgres, #2884)", () => {
 
   it("lässt sich nicht buchen, wenn ein Jahr vor dem Vorjahr offen ist, wie bookDepreciation", async () => {
     // Der Laptop ist 2024 voll abgeschrieben und hat 2025 nichts mehr zu buchen; seine AfA 2024 fehlt
-    await assets.createAsset(actor, { ...neu, name: "Laptop", acquisitionDate: "2024-01-15", cost: 150_000, usefulLifeMonths: 12 });
+    await assets.createAsset(actor, {
+      ...takeover,
+      name: "Laptop",
+      acquisitionDate: "2023-07-01",
+      cost: 150_000,
+      usefulLifeMonths: 18,
+      openingDate: "2024-01-01",
+      openingBookValue: 100_000,
+    });
     await assets.createAsset(actor, neu);
 
     await expect(assets.bookDepreciation(actor, 2026, "2026-12-05")).rejects.toThrow("Zuerst die AfA früherer Jahre buchen: Laptop (2024)");

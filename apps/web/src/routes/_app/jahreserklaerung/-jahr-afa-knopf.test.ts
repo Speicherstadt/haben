@@ -23,7 +23,12 @@ vi.mock("../../../components/AfaBuchen.tsx", () => ({
  * bleibt der Link zu den Anlagen. Die Rückfrage selbst prüfen AfaBuchen.test.ts und afa-buchen-stand.test.ts.
  */
 
-const fehler = { tone: "fehler", text: "Für eine Anlage ist die AfA bzw. Privatnutzung des Jahres noch nicht gebucht.", link: "/anlagen", aktion: "afa-buchen" };
+const fehler = {
+  tone: "fehler",
+  text: "Für eine Anlage ist die AfA bzw. Privatnutzung des Jahres noch nicht gebucht.",
+  link: "/anlagen",
+  aktion: "afa-buchen",
+};
 const html = (buchbar: boolean) =>
   renderToStaticMarkup(
     createElement(EuerSection, {
