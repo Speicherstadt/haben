@@ -5,7 +5,8 @@ import { withdrawalForYear } from "./asset-entnahme.ts";
 import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
-import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
+import type { AfaBuchenStand } from "../../../lib/offene-afa.ts";
+import { listLeasedVehicles, pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 
 /** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
 export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
@@ -91,6 +92,23 @@ export async function pendingDepreciation(today: string): Promise<{ year: number
 /** Was „AfA … buchen“ im Jahr noch bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085) */
 export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlagen: number; fahrzeuge: number }> {
   return { anlagen: (await listAssets(year, q)).filter((a) => a.pending).length, fahrzeuge: await pendingLeasedVehicles(year, q) };
+}
+
+/**
+ * Was „AfA … buchen“ im Jahr bucht, für die Rückfrage auf Anlagen und Jahreserklärung (#2884). Buchbar ab dem 1. Dezember
+ * und nur, wenn im Vorjahr nichts mehr offen ist; sonst lehnte bookDepreciation mit „Zuerst … früherer Jahre buchen“ ab.
+ */
+export async function afaBuchenStand(year: number, today: string, q: Db | Tx = db): Promise<AfaBuchenStand> {
+  const offen = (await listAssets(year, q)).filter((a) => a.pending);
+  const fahrzeuge = (await listLeasedVehicles(year, q)).filter((v) => v.pending).map((v) => v.name);
+  const vorjahr = await offeneAfa(year - 1, q);
+  return {
+    jahr: year,
+    anlagen: offen.length,
+    summe: offen.reduce((s, a) => s + (a.year?.depreciation ?? 0) + (a.year?.specialDepreciation ?? 0), 0),
+    fahrzeuge,
+    buchbar: canBookYear(year, today) && vorjahr.anlagen + vorjahr.fahrzeuge === 0,
+  };
 }
 
 /** Betroffene Anlagen mit Handelsplan, Steuerplan und der Abweichung im Wirtschaftsjahr. */
