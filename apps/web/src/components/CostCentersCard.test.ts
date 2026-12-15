@@ -13,9 +13,16 @@ vi.mock("../server/functions/kostenstellen.ts", () => ({
   updateBetriebFn: vi.fn(),
 }));
 vi.mock("../server/functions/company.ts", () => ({ saveSphaeren: vi.fn() }));
+vi.mock("../server/functions/eigene-konten.ts", () => ({
+  archiveOwnAccountFn: vi.fn(),
+  createOwnAccountFn: vi.fn(),
+  deleteOwnAccountFn: vi.fn(),
+  renameOwnAccountFn: vi.fn(),
+}));
 
 import { BetriebeKarte } from "./BetriebeKarte.tsx";
 import { CostCentersCard } from "./CostCentersCard.tsx";
+import { KontenBereich } from "./KontenBereich.tsx";
 
 describe("Kostenstellen in den Einstellungen (#2521)", () => {
   it("verwendet im Feld für die DATEV-Dimension standardmäßig KOST1", () => {
@@ -109,5 +116,36 @@ describe("Betriebe an KOST1 (#484)", () => {
     const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [kost1], betriebe: [pv, lehre], betriebeAktiv: false }));
     expect(karte).not.toContain(">Photovoltaik<");
     expect(karte).not.toContain(">Betrieb<");
+  });
+});
+
+describe("Betriebe nur im Einzelunternehmen und e.K. (#484)", () => {
+  const pv = { id: "b-pv", name: "Photovoltaik", einkunftsart: "gewerbe", rueckfall: true } as const;
+  const konten = (rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh" | "ug") =>
+    renderToStaticMarkup(
+      createElement(KontenBereich, {
+        ownAccounts: { accounts: [], parents: [], kontenrahmen: "SKR03" } as never,
+        costCenters: [],
+        betriebe: [pv],
+        // Schalter gespeichert, etwa aus der Zeit vor einem Wechsel der Rechtsform
+        company: { rechtsform, sphaeren: false, betriebe: true },
+      }),
+    );
+
+  it("bietet Schalter und Auswahl des Betriebs im Einzelunternehmen und e.K.", () => {
+    for (const rechtsform of ["einzelunternehmen", "ek"] as const) {
+      const bereich = konten(rechtsform);
+      expect(bereich).toContain("Mehrere Betriebe erfassen");
+      expect(bereich).toContain(">Photovoltaik<");
+    }
+  });
+
+  it("zeigt GbR, GmbH und UG weder den Schalter noch die Auswahl des Betriebs, auch bei gespeichertem Schalter", () => {
+    for (const rechtsform of ["gbr", "gmbh", "ug"] as const) {
+      const bereich = konten(rechtsform);
+      expect(bereich).not.toContain("Mehrere Betriebe erfassen");
+      expect(bereich).not.toContain(">Photovoltaik<");
+      expect(bereich).not.toContain("der Betrieb bleiben");
+    }
   });
 });
