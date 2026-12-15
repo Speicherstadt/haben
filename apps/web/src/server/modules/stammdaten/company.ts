@@ -15,6 +15,7 @@ import {
   type Versteuerung,
   isKapitalgesellschaft,
   type Cents,
+  type WirtschaftsjahrEinstellung,
 } from "@haben/core";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -170,6 +171,15 @@ export async function loadCompany(q: Db | Tx = db): Promise<Company> {
   const insert = (w: Db | Tx) => w.insert(schema.company).values({ id: 1 }).onConflictDoNothing().returning();
   const [created] = q === db ? await withActor("system:setup", insert) : await insert(q);
   return created ?? (await loadCompany(q));
+}
+
+/**
+ * Wirtschaftsjahr der Firma (#2880) für die Funktionen in @haben/core: Beginnmonat aus den Firmendaten, wie
+ * haben_wirtschaftsjahr in der Datenbank (drizzle/0491). Ohne Gründungstag; das Rumpfwirtschaftsjahr ab der Gründung nutzen
+ * nur Stellen, die es ausdrücklich brauchen (Körperschaftsteuer).
+ */
+export function wirtschaftsjahrEinstellung(company: Pick<Company, "wirtschaftsjahrBeginn">): WirtschaftsjahrEinstellung {
+  return { beginnMonat: company.wirtschaftsjahrBeginn };
 }
 
 /**

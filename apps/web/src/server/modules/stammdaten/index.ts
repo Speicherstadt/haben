@@ -56,6 +56,7 @@ export {
   setMindestbestand,
   setTageskurs,
   versteuerungForYear,
+  wirtschaftsjahrEinstellung,
   type Company,
   type CompanyInput,
 } from "./company.ts";

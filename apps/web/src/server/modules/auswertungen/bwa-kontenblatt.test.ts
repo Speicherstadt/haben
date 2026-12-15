@@ -121,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("BWA: Lohn- und Umsatzsteuerzahlungen im Konte
           const [eintrag] = await sql<{ id: string }[]>`
             select e.id from journal_entries e join allocations a on a.id = e.source_id where e.source_type = 'allocation' and e.source_id = ${v!.sourceId}`;
           expect(v!.buchungId, zeile).toBe(eintrag!.id);
-          const blatt = await buchhaltung.kontenblatt(v!.konto!, buchhaltung.ledgerRangeVonBis({ von: v!.datum, bis: v!.datum }));
+          const blatt = await buchhaltung.kontenblatt(v!.konto!, buchhaltung.ledgerRangeVonBis({ beginnMonat: 1 }, { von: v!.datum, bis: v!.datum }));
           expect(
             blatt.zeilen.filter((z) => z.entryId === v!.buchungId).map((z) => [z.date, z.soll]),
             zeile,
@@ -143,7 +143,7 @@ describe.skipIf(!testDatabaseUrl)("BWA: Lohn- und Umsatzsteuerzahlungen im Konte
           ["2026-12-31", "2027-01-08", 1_234_00, ACCOUNTS[kontenrahmen].ustVorauszahlung],
         ]);
         const [v] = vorgaenge;
-        const blatt = await buchhaltung.kontenblatt(v!.konto!, buchhaltung.ledgerRangeVonBis({ von: v!.buchungsdatum, bis: v!.buchungsdatum }));
+        const blatt = await buchhaltung.kontenblatt(v!.konto!, buchhaltung.ledgerRangeVonBis({ beginnMonat: 1 }, { von: v!.buchungsdatum, bis: v!.buchungsdatum }));
         expect(blatt.zeilen.filter((z) => z.entryId === v!.buchungId).map((z) => [z.date, z.soll])).toEqual([["2027-01-08", 1_234_00]]);
       }, 60_000);
     }

@@ -23,7 +23,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { createManualEntry, iabAnlagenGewinn, iabEuerWerte, ledgerRange, saldenliste } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 
 /*
  * Körperschaft- und Gewerbesteuer einer GmbH oder UG: Angaben je Jahr (Hebesatz, Verlustvorträge laut Bescheid), die
@@ -237,7 +237,7 @@ async function berechne(year: number, angaben: KapgSteuerAngaben): Promise<KapgS
   const company = await loadCompany();
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
   // Eigene Sachkonten auf das Konto der Elternkategorie aufgelöst, mit der gebuchten Nummer für die Hinzurechnung (kapgSteuern)
-  const rows = (await saldenliste(ledgerRange(year))).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year))).filter((r) => r.kontenrahmen === company.kontenrahmen);
   const eigene = await loadOwnAccountParents(company.kontenrahmen);
   const salden = rows.map((r) => ({ account: resolveOwnAccount(company.kontenrahmen, r.account, eigene), konto: r.account, saldo: r.saldo }));
   const [iab, anlagenkorrektur] = await Promise.all([iabEuerWerte(year), iabAnlagenGewinn(year)]);

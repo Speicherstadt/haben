@@ -382,7 +382,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerzahlungen im Bankabgleich (Postgres)", 
     }
     expect(ebilanzPosition("SKR04", "7302", 5_00)).toBe("is.netIncome.regular.fin.netInterest.expenses.regularInterest.relatedPayments.nondeduct");
     expect(ebilanzPosition("SKR04", "7641", -300_00)).toBe("is.netIncome.tax.prevPeriodReceived.gewst");
-    const liste = await ledger.saldenliste(ledger.ledgerRange(2026));
+    const liste = await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, 2026));
     expect(liste.find((z) => z.account === "7302")?.name).toMatch(/§ 4 Abs. 5b EStG/);
   });
 });

@@ -59,7 +59,7 @@ export function belegBuchungstag(doc: BelegTagAngaben): string {
 export async function belegBuchungstagIn(
   q: Db | Tx,
   doc: BelegTagAngaben,
-  firma: { kontenrahmen: "SKR03" | "SKR04"; datevPersonenkontenAb: number | null },
+  firma: { kontenrahmen: "SKR03" | "SKR04"; datevPersonenkontenAb: number | null; wirtschaftsjahrBeginn: number },
 ): Promise<string | null> {
   const wunschtag = doc.documentDate ? belegBuchungstag(doc) : null;
   return wunschtag && wunschtag !== doc.documentDate && (ohneKreditor(doc, firma) || (await datumGesperrt(q, firma, wunschtag))) ? doc.documentDate : wunschtag;

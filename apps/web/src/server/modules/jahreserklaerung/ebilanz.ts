@@ -36,7 +36,7 @@ import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { abschlussVermerke } from "./abschluss-vermerke.ts";
 import { ebilanzDavon } from "./restlaufzeiten.ts";
 import { ericKennt, PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
-import { companyIssuesWithField, loadCompany, type Company, type CompanyField } from "../stammdaten/index.ts";
+import { companyIssuesWithField, loadCompany, wirtschaftsjahrEinstellung, type Company, type CompanyField } from "../stammdaten/index.ts";
 
 /*
  * E-Bilanz (§ 5b EStG) einer GmbH oder UG: Bilanz und GuV in der HGB-Taxonomie des Wirtschaftsjahres (6.9 bis 2026, 6.10
@@ -92,7 +92,7 @@ function betriebsvermoegen(
 /** Werte, BVV und Anlagenspiegel des Jahres und was die Übermittlung hindert */
 export async function ebilanzDaten(year: number, company: Company): Promise<{ daten: EbilanzDaten; issues: EbilanzHinweis[]; iabStand: string }> {
   const kontenrahmen = company.kontenrahmen;
-  const rows = (await saldenliste(ledgerRange(year), { aufgeloest: true })).filter((r) => r.kontenrahmen === kontenrahmen);
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), { aufgeloest: true })).filter((r) => r.kontenrahmen === kontenrahmen);
   const einzelunternehmen = isEinzelunternehmen(company.rechtsform);
   const { zuordnung: roh, fehlend } = ebilanzZuordnung(kontenrahmen, rows, einzelunternehmen);
   const zuordnung = einzelunternehmen ? einzelKapitalZuordnung(kontenrahmen, rows, roh) : roh;

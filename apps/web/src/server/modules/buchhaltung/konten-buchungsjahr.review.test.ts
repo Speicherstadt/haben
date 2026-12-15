@@ -60,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2043: BWA-Drilldown einer Pauschale a
         expect(gruppe!.vorgaenge.map((v) => v.konto)).toEqual([konto]);
         // Die Seite verlinkt von der Überschrift der Gruppe ins Kontenblatt von `konto` im Jahr (auswertungen_.bwa.tsx,
         // ZeileDetails): Dort muss die Buchung stehen
-        const blatt = await buchhaltung.kontenblatt(gruppe!.konto!, buchhaltung.ledgerRange(jahr));
+        const blatt = await buchhaltung.kontenblatt(gruppe!.konto!, buchhaltung.ledgerRange({ beginnMonat: 1 }, jahr));
         expect(
           blatt.zeilen.filter((z) => z.entryId === pauschale.journalEntryId).map((z) => [z.date, z.soll]),
           `Kontenblatt ${gruppe!.konto} für ${jahr}`,

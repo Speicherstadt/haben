@@ -156,7 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Eröffnung aus dem DATEV-Stapel (Postgres)", 
 
   /** Saldo je Konto im Eröffnungsjahr (Eröffnung + Bewegungen), ohne Nullsalden */
   async function salden(): Promise<Record<string, number>> {
-    const rows = await ledger.saldenliste(ledger.ledgerRange(year));
+    const rows = await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, year));
     return Object.fromEntries(rows.filter((r) => r.saldo !== 0).map((r) => [r.account, r.saldo]));
   }
 

@@ -53,6 +53,7 @@ export {
   kontenblatt,
   ledgerPeriodSchema,
   ledgerRange,
+  ledgerRangeDerFirma,
   ledgerRangeVonBis,
   ledgerVonBisSchema,
   openBooks,

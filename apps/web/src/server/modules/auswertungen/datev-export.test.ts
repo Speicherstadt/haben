@@ -79,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
       saldo.set(b.account, (saldo.get(b.account) ?? 0) + b.amount);
       saldo.set(b.contraAccount, (saldo.get(b.contraAccount) ?? 0) - b.amount);
     }
-    const liste = await ledger.saldenliste(ledger.ledgerRange(2026));
+    const liste = await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, 2026));
     expect(liste.length).toBeGreaterThan(0);
     for (const zeile of liste) expect(saldo.get(zeile.account) ?? 0, zeile.account).toBe(zeile.saldo);
 

@@ -4,7 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { accountName, ledgerRange, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
+import { accountName, ledgerRangeDerFirma, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
 /*
@@ -85,7 +85,7 @@ async function closingStatus(year: number, q: Db | Tx): Promise<JahresabschlussS
 }
 
 async function ledgerReport(year: number, kontenrahmen: Parameters<typeof accountName>[0], q: Db | Tx = db) {
-  const rows = (await saldenliste(ledgerRange(year), { aufgeloest: true }, q)).filter((r) => r.kontenrahmen === kontenrahmen);
+  const rows = (await saldenliste(await ledgerRangeDerFirma(year, undefined, q), { aufgeloest: true }, q)).filter((r) => r.kontenrahmen === kontenrahmen);
   const report = abschluss(
     kontenrahmen,
     rows.map((r) => ({ account: r.account, saldo: r.saldo })),

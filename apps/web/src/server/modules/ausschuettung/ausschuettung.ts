@@ -21,7 +21,7 @@ import { anteilHinweis } from "./anteil-hinweis.ts";
 import { ledgerRange, openBooks, post, saldenliste } from "../buchhaltung/index.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
 import { kapgErklaerungAngaben } from "../koerperschaft/index.ts";
-import { companyIssueSentences, loadCompany, type Company } from "../stammdaten/index.ts";
+import { companyIssueSentences, loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammdaten/index.ts";
 
 /*
  * Gewinnausschüttungen einer GmbH oder UG: Gewinnverwendungsbeschluss buchen, Steuerabzug je Gesellschafter
@@ -83,7 +83,7 @@ function kapitalVorjahr(company: Company, rows: Salden) {
 }
 
 async function salden(company: Company, year: number, to?: string): Promise<Salden> {
-  return (await saldenliste({ ...ledgerRange(year), ...(to ? { to } : {}) }, { aufgeloest: true })).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  return (await saldenliste({ ...ledgerRange(wirtschaftsjahrEinstellung(company), year), ...(to ? { to } : {}) }, { aufgeloest: true })).filter((r) => r.kontenrahmen === company.kontenrahmen);
 }
 
 async function grundlagen(year: number, beschluss: string, q: Db | Tx): Promise<Grundlagen> {
