@@ -1769,6 +1769,41 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen:has(.feld-waehrung:not([data-waehrung="€"])) > :nth-child(4) { grid-column: 1 / span 3; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: minmax(0, 1fr); }
 .positionen-beleg-rahmen[data-breite="handy"] { --einzug: 16px; }
+/* Freier Lieferschein (#3119): nur Menge mit Einheit, in einer Reihe mit Art.-Nr. und Bezeichnung, die Beschreibung darunter
+   bis zum Ende der Menge; in der Stufe „handy“ darunter in voller Breite */
+.positionen-beleg-rahmen.positionen-lieferschein[data-breite] { --zahlen-ohne-knoepfe: 184px; }
+/* Zwischensumme aus der Rechnung: endet die Gruppe, ohne Preise aber ohne Zeile (-freie-positionen.tsx) */
+.positionen-lieferschein .line-subtotal-row { display: none; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount { grid-template-columns: minmax(0, 1fr) var(--zahlen-ohne-knoepfe); column-gap: 16px; align-items: start; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-title > .line-unter-name { margin-right: calc(-1 * (var(--zahlen-ohne-knoepfe) + 16px)); }
+.positionen-lieferschein[data-breite] .line-zahlen.line-zahlen-menge { grid-template-columns: minmax(0, 1fr); }
+.positionen-lieferschein[data-breite] .line-zahlen.line-zahlen-menge > * { grid-column: 1 / -1; }
+/* Lieferschein zur Auftragsbestätigung: Zeilen wie im Editor, aber fest (-mengen.tsx); links Bezeichnung und Beschreibung als
+   Text, rechts Bestellt und Geliefert als Werte und die Menge dieser Lieferung wie im freien Lieferschein; darunter die
+   Ergänzung über die volle Breite. In der Stufe „handy“ alles untereinander, die beiden Werte nebeneinander */
+.positionen-bestaetigt .line-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 8px; align-items: start; }
+.positionen-bestaetigt .line-row { border-top: 0; }
+/* Ohne ⋯ und Mülleimer endet die Linie mit den Feldern, auch mit Touch (pointer: coarse rückt sie sonst unter die Knöpfe) */
+.positionen-bestaetigt .line-header::after { margin-right: 0; }
+.positionen-bestaetigt .line-row > .line-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.positionen-bestaetigt .line-fest-name { display: flex; align-items: center; min-height: var(--control-h); font-weight: 500; overflow-wrap: anywhere; }
+.positionen-bestaetigt .line-fest-detail { font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.positionen-bestaetigt .line-zahlen-lieferung { display: grid; grid-template-columns: 88px 88px 184px; gap: 8px 16px; align-items: start; }
+.positionen-bestaetigt .line-fest-zahl { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: center; column-gap: 4px; min-height: var(--control-h); font-variant-numeric: tabular-nums; }
+.positionen-bestaetigt .line-fest-zahl > span { white-space: nowrap; }
+.positionen-bestaetigt .line-fest-wert > .line-cell-label { text-align: right; }
+.positionen-bestaetigt .line-row > .line-unter-name { grid-column: 1 / -1; }
+.positionen-bestaetigt .line-unter-name > .line-add { margin-left: -8px; }
+.positionen-bestaetigt[data-breite="schmal"] .line-zahlen-lieferung { grid-template-columns: 72px 72px 144px; }
+.positionen-bestaetigt[data-breite="handy"] .line-row { grid-template-columns: minmax(0, 1fr); }
+.positionen-bestaetigt[data-breite="handy"] .line-zahlen-lieferung { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.positionen-bestaetigt[data-breite="handy"] .line-fest-wert > .line-cell-label { text-align: left; }
+.positionen-bestaetigt[data-breite="handy"] .line-fest-zahl { justify-content: flex-start; }
+.positionen-bestaetigt[data-breite="handy"] .line-zahlen-lieferung > .field { grid-column: 1 / -1; }
+.feld-mit-einheit { display: flex; align-items: center; gap: 8px; }
+.feld-mit-einheit > input { flex: 1; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.feld-mit-einheit > span { color: var(--muted); white-space: nowrap; }
 /* Überschrift einer Gruppe wie eine Position: Griff und Nummer in der Linie, darunter das Feld und der Mülleimer am Ende */
 .positionen-beleg-rahmen .line-row.line-group-head .line-number { width: auto; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: 1 / -1; }
@@ -1799,7 +1834,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
 .line-row > :is(.format-field, .line-add) { grid-column: 1 / -1; }
-.line-row .line-detail, .delivery-lines .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
+.line-row .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -1854,13 +1889,13 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
    sagt den Fehler, die Farbe ergänzt sie. Fehler, Fokus und Sperre nennen dieselben Felder; jeder Selektor ist
    spezifischer als die Grundregel seines Felds oder steht bei gleicher Spezifität (select in einer Position) nach ihr.
    Fokus und Sperre folgen und gehen bei gleicher Spezifität vor (felder-fehler.spec.ts) */
-.field input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], .combobox input[aria-invalid="true"], .month-picker-trigger[aria-invalid="true"], .select-button[aria-invalid="true"], .line-row input[aria-invalid="true"], .line-row .line-detail[aria-invalid="true"], .delivery-lines .line-detail[aria-invalid="true"], .zeilen-feld[aria-invalid="true"], .kz-row input[aria-invalid="true"] { border-color: var(--danger-ink); }
+.field input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], .combobox input[aria-invalid="true"], .month-picker-trigger[aria-invalid="true"], .select-button[aria-invalid="true"], .line-row input[aria-invalid="true"], .line-row .line-detail[aria-invalid="true"], .zeilen-feld[aria-invalid="true"], .kz-row input[aria-invalid="true"] { border-color: var(--danger-ink); }
 /* Bei Feldern liegt der Fokusring auf dem eigenen Rahmen statt als zweiter Rahmen daneben, auch bei einem Fehler */
-.field input:focus-visible, select:focus-visible, textarea:focus-visible, .combobox input:focus-visible, .month-picker-trigger:focus-visible, .select-button:focus-visible, .line-row input:focus-visible, .line-row .line-detail:focus-visible, .delivery-lines .line-detail:focus-visible, .zeilen-feld:focus-visible, .kz-row input:focus-visible, .select-button[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.field input:focus-visible, select:focus-visible, textarea:focus-visible, .combobox input:focus-visible, .month-picker-trigger:focus-visible, .select-button:focus-visible, .line-row input:focus-visible, .line-row .line-detail:focus-visible, .zeilen-feld:focus-visible, .kz-row input:focus-visible, .select-button[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 /* Gesperrte Felder sehen gleich aus, gebucht, nur zum Lesen oder kurz beim Speichern (DESIGN.md › Felder). Nach den
    Grundregeln oben, die Schrift und Fläche fest setzen; ohne Deckkraft, damit der Wert lesbar bleibt (theme-kontrast.test.ts).
    Safari malt die Schrift gesperrter Felder mit -webkit-text-fill-color, Chromium dimmt Auswahllisten mit opacity */
-.field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .delivery-lines .line-detail:disabled, .zeilen-feld:disabled, .kz-row input:disabled { color: var(--muted); -webkit-text-fill-color: var(--muted); background-color: var(--ground); border-color: var(--line); opacity: 1; cursor: not-allowed; }
+.field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .zeilen-feld:disabled, .kz-row input:disabled { color: var(--muted); -webkit-text-fill-color: var(--muted); background-color: var(--ground); border-color: var(--line); opacity: 1; cursor: not-allowed; }
 /* -webkit-text-fill-color erbt auch der Platzhalter; er behält seine eigene Farbe, sonst sähe „Vorgabe“ aus wie ein Wert */
 :disabled::placeholder { -webkit-text-fill-color: currentColor; }
 
