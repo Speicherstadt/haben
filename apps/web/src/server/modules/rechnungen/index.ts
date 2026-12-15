@@ -45,6 +45,7 @@ export {
   dunningPreview,
   type DunningPreviewInput,
   dunningPreviewSchema,
+  DunningTotalChangedError,
   dunningsFor,
   loadDunningPdf,
   overdueInvoices,

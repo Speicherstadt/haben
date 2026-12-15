@@ -18,7 +18,7 @@ export const DUNNING_SALUTATION = "Sehr geehrte Damen und Herren,";
 const MAX_TEXT = 2000;
 
 /** Anfang einer selbst geschriebenen Anrede, auch hinter Auszeichnungszeichen; `\s` umfasst das geschützte Leerzeichen */
-const OWN_SALUTATION = /^[\s*_]*(sehr\s+geehrte|guten\s+tag|hallo|liebe|moin|grüß)/i;
+const OWN_SALUTATION = /^[\s*_]*((sehr\s+)?geehrte|werte|guten\s+(tag|morgen|abend)|hallo|liebe|moin|servus|grüß)/i;
 
 /**
  * Einleitung aus der Zeit, als Haben die Anrede selbst davor setzte: Sie steht danach im Text. Eine eigene Anrede bleibt

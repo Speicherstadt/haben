@@ -31,13 +31,15 @@ type CardProps = { draft: DunningDraft; form: DunningForm };
 /** Basispunkte als Prozent: 127 → „1,27 %“ */
 const percent = (basisPoints: BasisPoints) => `${formatHundredths(basisPoints)} %`;
 
-/** Alle Stufen; was vor der nächsten liegt, bleibt ausgegraut mit Grund sichtbar (DESIGN.md, Felder) */
-export const levelOptions = (next: DunningLevel, reason: string | null): SelectOption[] =>
-  ([1, 2, 3] as const).map((level) => ({
-    value: String(level),
-    label: DUNNING_LEVELS[level].label,
-    ...(level < next ? { disabledReason: reason } : {}),
-  }));
+/** Alle Stufen; was vor der nächsten liegt, steht ausgegraut mit Grund am Ende (DESIGN.md, Felder) */
+export function levelOptions(next: DunningLevel, reason: string | null): SelectOption[] {
+  const levels = [1, 2, 3] as const;
+  const option = (level: DunningLevel): SelectOption => ({ value: String(level), label: DUNNING_LEVELS[level].label });
+  return [
+    ...levels.filter((level) => level >= next).map(option),
+    ...levels.filter((level) => level < next).map((level) => ({ ...option(level), disabledReason: reason })),
+  ];
+}
 
 /** Verzugszinsen nach Kundenart, der Satz als zweite Zeile */
 export function interestOptions(baseRate: BasisPoints | null): SelectOption[] {
@@ -94,11 +96,11 @@ export function ClaimCard({ draft, form }: CardProps) {
       <PlaceholderField label="Schluss" placeholders={placeholders} value={form.closing}>
         {(control) => <FormattedTextarea {...control} value={form.closing} onChange={(e) => form.setClosing(e.target.value)} maxLength={2000} rows={3} />}
       </PlaceholderField>
-      {amounts.total > amounts.open && (
-        <p className="small muted">
-          Gebühren und Zinsen sind keine Rechnung: Zahlt der Kunde sie, ordnest du den Mehrbetrag im Bankabgleich „Mahngebühren und Verzugszinsen“ zu.
-        </p>
-      )}
+      {/* Steht leer bereit: Der Screenreader sagt den Hinweis an, wenn er mit Gebühr oder Zinsen erscheint (DESIGN.md, Felder) */}
+      <div className="field-hint" aria-live="polite">
+        {amounts.total > amounts.open &&
+          "Gebühren und Zinsen sind keine Rechnung: Zahlt der Kunde sie, ordnest du den Mehrbetrag im Bankabgleich „Mahngebühren und Verzugszinsen“ zu."}
+      </div>
     </section>
   );
 }

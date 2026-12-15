@@ -125,6 +125,8 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
   it("Absender und Kunde stehen mit dem heutigen Namen und der heutigen Anschrift auf der Mahnung, die übrigen Angaben wie auf der Rechnung", async () => {
     await ändern();
     const input = { invoiceId, level: 1 as const, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
+    // Mahndaten und Rückfrage nennen den Empfänger, der auf dem Blatt steht
+    expect((await dunning.dunningDraft(invoiceId, "2026-10-15"))!.invoice.customer).toBe("Nordwerk Software AG");
     const before = seen.docs.length;
     await dunning.dunningDraftPdf(input, "2026-10-15");
     await dunning.createDunning(actor, input, "2026-10-15");
@@ -228,6 +230,15 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     }
     expect(await sql`select count(*)::int as n from journal_entries`).toEqual(journalBefore);
   }, 60_000);
+
+  it("speichert nichts, wenn die Forderung von der bestätigten Summe abweicht, etwa nach einer Teilzahlung", async () => {
+    const bank = await import("../bank/index.ts");
+    const input = { invoiceId, level: 1 as const, dueDate: "2026-10-25", fee: 500, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
+    await bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-03", amount: 5000, text: "Barteilzahlung" }, "2026-10-15");
+    await expect(dunning.createDunning(actor, input, "2026-10-15", 119_500)).rejects.toThrow(dunning.DunningTotalChangedError);
+    expect(await sql`select id from dunnings`).toHaveLength(0);
+    expect(await dunning.createDunning(actor, input, "2026-10-15", 114_500)).toMatchObject({ open: 114_000, fee: 500, total: 114_500 });
+  });
 
   it("lehnt Mahnungen vor Fälligkeit und mit Frist in der Vergangenheit ab", async () => {
     const input = { invoiceId, level: 1 as const, dueDate: "2026-09-20", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };

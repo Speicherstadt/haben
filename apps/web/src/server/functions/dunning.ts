@@ -1,5 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import {
   createDunning,
   dunningDraft,
@@ -7,6 +8,7 @@ import {
   dunningInputSchema,
   dunningPreview,
   dunningPreviewSchema,
+  DunningTotalChangedError,
   fetchBaseRate,
   overdueInvoices,
 } from "../modules/rechnungen/index.ts";
@@ -27,12 +29,17 @@ export const getDunningDraft = createServerFn({ method: "GET" })
     return draft;
   });
 
+/** `id: null`, wenn die Summe nicht mehr die bestätigte ist: Gespeichert ist dann nichts, die Seite lädt neu und fragt erneut nach */
 export const createDunningFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(dunningInputSchema)
-  .handler(async ({ data, context }) => {
-    const created = await createDunning(context.user.id, data, today());
-    return { id: created.id };
+  .validator(dunningInputSchema.extend({ confirmedTotal: z.number().int() }))
+  .handler(async ({ data: { confirmedTotal, ...input }, context }) => {
+    try {
+      return { id: (await createDunning(context.user.id, input, today(), confirmedTotal)).id };
+    } catch (error) {
+      if (error instanceof DunningTotalChangedError) return { id: null };
+      throw error;
+    }
   });
 
 /** Mahnung als Entwurfs-PDF aus den Eingaben, ohne sie zu speichern; die Datei kommt Base64-kodiert zurück */

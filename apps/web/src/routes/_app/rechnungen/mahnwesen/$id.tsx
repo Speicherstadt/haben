@@ -1,7 +1,7 @@
 import { DUNNING_LEVELS } from "@haben/core";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { ActionBar } from "../../../../components/ActionBar.tsx";
 import { DesignPanel, useDesignDraft } from "../../../../components/DesignPanel.tsx";
 import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
@@ -68,7 +68,7 @@ function NewDunningPage() {
         }}
         label="Vorschau"
         caption="PDF"
-        sheet={<DunningSheet input={form.input} logo={logo} draft={designDraft} />}
+        sheet={<DunningSheet input={form.input} logo={logo} draft={designDraft} claim={[draft.invoice.open, draft.baseRate, draft.date]} />}
       >
         <form ref={form.form} id={FORM_ID} className="stack" aria-label="Mahnung" onSubmit={onSubmit} noValidate>
           <DunningDataCard draft={draft} form={form} />
@@ -81,18 +81,25 @@ function NewDunningPage() {
         <ActionBarPreviewButton preview={preview} />
         {createButton("Erstellen")}
       </ActionBar>
-      {confirm.open && <CreateDunningDialog draft={draft} form={form} onConfirm={confirm.onConfirm} onClose={confirm.onClose} />}
+      {confirm.open && <CreateDunningDialog draft={draft} form={form} changed={confirm.changed} onConfirm={confirm.onConfirm} onClose={confirm.onClose} />}
     </>
   );
 }
 
 /** Entwurf als PDF und Erstellen, beide erst nach der Prüfung der Felder; Erstellen fragt danach nach */
-function useDunningActions(invoiceId: string, { check, input }: ReturnType<typeof useDunningForm>) {
+function useDunningActions(invoiceId: string, { amounts, check, input }: ReturnType<typeof useDunningForm>) {
   const navigate = useNavigate();
+  const router = useRouter();
   const create = useServerFn(createDunningFn);
   const draftPdf = useServerFn(dunningDraftPdfFn);
   const { busy, notice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
+  const [changed, setChanged] = useState(false);
+
+  // Erneut fragen erst, wenn der Knopf wieder frei ist: Nur dann bekommt er nach „Abbrechen“ den Fokus zurück
+  useEffect(() => {
+    if (changed && !busy) setConfirming(true);
+  }, [changed, busy]);
 
   // Prüfausdruck mit dem Vermerk ENTWURF; gespeichert wird nichts, die Stufe bleibt frei
   function onDraftPdf() {
@@ -105,13 +112,24 @@ function useDunningActions(invoiceId: string, { check, input }: ReturnType<typeo
     if (check()) setConfirming(true);
   }
 
+  function onClose() {
+    setConfirming(false);
+    setChanged(false);
+  }
+
   function onConfirm() {
     void run(async () => {
-      const result = await create({ data: input });
+      const result = await create({ data: { ...input, confirmedTotal: amounts.total } });
+      if (!result.id) {
+        // Inzwischen kam etwa eine Teilzahlung: neuen Stand laden, die eigenen Texte bleiben, und mit ihm erneut fragen
+        await router.invalidate();
+        setChanged(true);
+        return;
+      }
       window.open(`/api/mahnung/${result.id}`, "_blank", "noopener");
       await navigate({ to: "/rechnungen/$id", params: { id: invoiceId } });
     });
   }
 
-  return { busy, notice, confirm: { open: confirming, onConfirm, onClose: () => setConfirming(false) }, onSubmit, onDraftPdf };
+  return { busy, notice, confirm: { open: confirming, changed, onConfirm, onClose }, onSubmit, onDraftPdf };
 }

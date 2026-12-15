@@ -712,6 +712,27 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     const summen = page.getByLabel("Vorschau der Mahnung").locator('[data-teil="summen"]');
     await expect(summen).toContainText(/Verzugszinsen 10,27\s%/);
     await expect(summen).toContainText(/Verzugspauschale .*40,00\s€/);
+
+    // Ändert sich die Forderung bei offener Rückfrage, entsteht keine Mahnung: Haben fragt mit der neuen Summe erneut
+    const seite = page.url();
+    const schluss = page.getByRole("textbox", { name: "Schluss", exact: true });
+    await schluss.fill("Eigener Schluss.");
+    const erstellen = page.locator(".page-head").getByRole("button", { name: "Zahlungserinnerung erstellen" });
+    const rueckfrage = page.getByRole("dialog", { name: "Zahlungserinnerung erstellen?" });
+    await erstellen.click();
+    const vorher = (await rueckfrage.locator("dd").last().textContent()) ?? "";
+    await expect(rueckfrage).not.toContainText("hat sich inzwischen geändert");
+    await basiszins(327);
+    await rueckfrage.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+    await expect(rueckfrage).toContainText("Die Forderung hat sich inzwischen geändert");
+    await expect(rueckfrage.locator("dd").last()).not.toHaveText(vorher);
+    await page.keyboard.press("Escape");
+    await expect(rueckfrage).toHaveCount(0);
+    await expect(erstellen).toBeFocused();
+    expect(page.url()).toBe(seite);
+    await expect(schluss).toHaveValue("Eigener Schluss.");
+    await expect(forderung.getByRole("row", { name: /^Zinsen 12,27 % für/ })).toBeVisible();
+    await expect(summen).toContainText(/Verzugszinsen 12,27\s%/);
   } finally {
     await basiszins(null);
   }

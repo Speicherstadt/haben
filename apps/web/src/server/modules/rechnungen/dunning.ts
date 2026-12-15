@@ -2,6 +2,7 @@ import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
   addDays,
+  type Cents,
   DEFAULT_INTEREST_MARKUP,
   DUNNING_LEVELS,
   DUNNING_TEXTS,
@@ -26,6 +27,9 @@ import { loadDesign, loadLetterhead, logoInfo, withCustomLayout } from "../stamm
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 export class DunningError extends UserError {}
+
+/** Die Forderung ist nicht mehr die bestätigte, etwa nach einer Teilzahlung; das Formular fragt dann mit der neuen erneut nach */
+export class DunningTotalChangedError extends DunningError {}
 
 export type Dunning = Omit<typeof schema.dunnings.$inferSelect, "pdf">;
 
@@ -146,7 +150,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
     importedDunnings([invoiceId]),
     loadDesign(),
     logoInfo(),
-    db.select({ buyer: schema.invoices.buyer }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
+    db.select({ buyer: schema.invoices.buyer, contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
   ]);
   const level = nextLevel(last, imported.get(invoiceId));
   return {
@@ -155,7 +159,8 @@ export async function dunningDraft(invoiceId: string, today: string) {
       number: invoice.number!,
       issueDate: invoice.issueDate,
       dueDate: invoice.dueDate,
-      customer: invoice.customer,
+      // Der Empfänger wie auf dem Blatt: der Kontakt von heute, nicht der auf der Rechnung
+      customer: beleg?.buyer ? (await withCurrentBuyer(db, beleg.buyer, beleg.contactId)).name : invoice.customer,
       ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
       open: invoice.open,
     },
@@ -284,11 +289,17 @@ export async function dunningPreview(input: z.output<typeof dunningPreviewSchema
   return renderPreview("mahnung", "mahnung.typ", sheet, letterhead, () => dunningSheetText(sheet), design.layoutOptions);
 }
 
-/** Erstellt die Mahnung mit PDF; Beträge werden zum heutigen Stand berechnet */
-export async function createDunning(actor: string, input: DunningInput, today: string): Promise<Dunning> {
+/**
+ * Erstellt die Mahnung mit PDF; Beträge werden zum heutigen Stand berechnet. Weicht die Summe von der in der Rückfrage
+ * bestätigten ab (`confirmedTotal`), speichert sie nichts
+ */
+export async function createDunning(actor: string, input: DunningInput, today: string, confirmedTotal?: Cents): Promise<Dunning> {
   const checked = await checkedInput(input, today);
   return withActor(actor, async (tx) => {
     const doc = await dunningDocument(tx, input, today, checked, true);
+    if (confirmedTotal !== undefined && doc.amounts.total !== confirmedTotal) {
+      throw new DunningTotalChangedError("Die Forderung hat sich geändert. Lade die Seite neu.");
+    }
     const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }));
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const [created] = await tx

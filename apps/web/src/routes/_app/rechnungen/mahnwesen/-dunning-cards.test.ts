@@ -17,11 +17,11 @@ const text = (markup: string) =>
 const totals = (a: ReturnType<typeof amounts>) => text(renderToStaticMarkup(createElement(ClaimTotals, { amounts: a })));
 
 describe("Auswahlen des Mahnungseditors", () => {
-  it("lässt Stufen vor der nächsten ausgegraut mit Grund stehen", () => {
+  it("stellt Stufen vor der nächsten ausgegraut mit Grund ans Ende", () => {
     expect(levelOptions(2, "Schon gemahnt.").map((o) => [o.label, o.disabledReason])).toEqual([
-      ["Zahlungserinnerung", "Schon gemahnt."],
       ["1. Mahnung", undefined],
       ["Letzte Mahnung", undefined],
+      ["Zahlungserinnerung", "Schon gemahnt."],
     ]);
     expect(levelOptions(1, null).every((o) => o.disabledReason === undefined)).toBe(true);
   });

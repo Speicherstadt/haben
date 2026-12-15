@@ -13,12 +13,20 @@ import { computeEuer } from "./euer.ts";
 import { directPosting } from "./posting.ts";
 
 describe("Mahnung", () => {
-  it.each(["Sehr geehrte Frau Muster,", "guten Tag {ansprechpartner},", "*Hallo* Max,", "Lieber Max,", "\u00A0Sehr\u00A0geehrte Frau Muster,"])(
-    "lässt die eigene Anrede „%s“ allein stehen",
-    (anrede) => {
-      expect(withDunningSalutation(`${anrede}\nbitte zahlen.`)).toBe(`${anrede}\nbitte zahlen.`);
-    },
-  );
+  it.each([
+    "Sehr geehrte Frau Muster,",
+    "Geehrte Frau Muster,",
+    "Werte Frau Muster,",
+    "guten Tag {ansprechpartner},",
+    "Guten Morgen {ansprechpartner},",
+    "Guten Abend Max,",
+    "Servus Max,",
+    "*Hallo* Max,",
+    "Lieber Max,",
+    "\u00A0Sehr\u00A0geehrte Frau Muster,",
+  ])("lässt die eigene Anrede „%s“ allein stehen", (anrede) => {
+    expect(withDunningSalutation(`${anrede}\nbitte zahlen.`)).toBe(`${anrede}\nbitte zahlen.`);
+  });
 
   it.each(["\n", " \n", "\r\n"])("trennt für das Blatt die vorgeschlagene Anrede in eigener Zeile ab, Zeilenende %j", (ende) => {
     expect(splitDunningSalutation(`Sehr geehrte Damen und Herren,${ende}bitte zahlen.`)).toEqual({

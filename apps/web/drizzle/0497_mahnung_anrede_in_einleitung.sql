@@ -6,6 +6,6 @@
 SELECT set_config('haben.actor', 'system:migration', true);--> statement-breakpoint
 UPDATE "text_blocks" SET "text" = E'Sehr geehrte Damen und Herren,\n' || "text", "updated_at" = now()
   WHERE "standard_fuer" IN ('mahnstufe_1', 'mahnstufe_2', 'mahnstufe_3') AND "kind" = 'kopf'
-    AND "text" !~* '^[\s\u00A0\u2007\u202F\uFEFF*_]*(sehr[\s\u00A0\u2007\u202F\uFEFF]+geehrte|guten[\s\u00A0\u2007\u202F\uFEFF]+tag|hallo|liebe|moin|grüß)'
+    AND "text" !~* '^[\s\u00A0\u2007\u202F\uFEFF*_]*((sehr[\s\u00A0\u2007\u202F\uFEFF]+)?geehrte|werte|guten[\s\u00A0\u2007\u202F\uFEFF]+(tag|morgen|abend)|hallo|liebe|moin|servus|grüß)'
     AND 31 + char_length("text") + char_length(regexp_replace("text", '[^\U00010000-\U0010FFFF]', '', 'g')) <= 2000;--> statement-breakpoint
 SELECT set_config('haben.actor', '', true);
