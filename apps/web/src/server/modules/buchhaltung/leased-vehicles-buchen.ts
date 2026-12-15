@@ -19,7 +19,7 @@ export async function vehiclesTodo(tx: Tx, year: number, kleinunternehmer: (mont
   const todo: { vehicle: LeasedVehicle; use: VehicleYearUse }[] = [];
   for (const vehicle of vehicles) {
     const done = booked.get(vehicle.id) ?? [];
-    // Kalenderjahr (#2880): Fahrzeuge gibt es nur im Einzelunternehmen und in der GbR, die im Kalenderjahr buchen
+    // Kalenderjahr (#2880): Fahrzeuge gibt es nur im Einzelunternehmen und in der GbR; ein abweichendes Wirtschaftsjahr gibt es nur für GmbH und UG (#701)
     const start = kalenderjahr(vehicle.leaseStart);
     const earlier = Array.from({ length: Math.max(0, year - start) }, (_, i) => start + i).filter(
       (y) => vehicleUseForYear(vehicle, y).withdrawal !== 0 && !done.includes(y),

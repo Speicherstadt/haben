@@ -13,7 +13,7 @@ type AssetRow = typeof schema.assets.$inferSelect;
 
 /** Entnahme im Jahr des Abgangs; die Umsatzsteuer nach dem Stand als Kleinunternehmer im Monat der Entnahme */
 export function withdrawalForYear(asset: AssetRow, year: number, kleinunternehmer: (month: number) => boolean) {
-  // Kalenderjahr (#2880): Entnahme und Privatnutzung gibt es nur im Einzelunternehmen und in der GbR, die im Kalenderjahr buchen
+  // Kalenderjahr (#2880): Entnahme und Privatnutzung gibt es nur im Einzelunternehmen und in der GbR; ein abweichendes Wirtschaftsjahr gibt es nur für GmbH und UG (#701)
   if (!asset.disposalWithdrawal || !asset.disposalDate || kalenderjahr(asset.disposalDate) !== year) return null;
   const month = Number(asset.disposalDate.slice(5, 7));
   return {

@@ -44,9 +44,10 @@ export function ebilanzAllePositionen(version: EbilanzTaxonomie): Readonly<Recor
 export class EbilanzError extends Error {}
 
 /**
- * Taxonomie für das Wirtschaftsjahr `year` (benannt nach dem Kalenderjahr seines Endes, #2880), nach seinem Beginn. BMF-Schreiben vom 8. Juni 2026 (IV C 6 - S 2133-b/00067/002/023):
- * 6.10 grundsätzlich für Wirtschaftsjahre, die nach dem 31. Dezember 2026 beginnen; für 2026 nur „nicht beanstandet“.
- * Für 2026 und früher bleibt es deshalb bei 6.9 (BMF-Schreiben vom 10. Juni 2025, BStBl I S. 1450: grundsätzlich ab
+ * Taxonomie für das Wirtschaftsjahr `year` (benannt nach dem Kalenderjahr seines Endes, #2880), nach seinem Beginn.
+ * BMF-Schreiben vom 8. Juni 2026 (IV C 6 - S 2133-b/00067/002/023): 6.10 grundsätzlich für Wirtschaftsjahre, die nach
+ * dem 31. Dezember 2026 beginnen; für 2026 nur „nicht beanstandet“. Für Wirtschaftsjahre, die vor dem 1. Januar 2027
+ * beginnen, bleibt es deshalb bei 6.9 (BMF-Schreiben vom 10. Juni 2025, BStBl I S. 1450: grundsätzlich ab
  * 2026, für 2025 nicht beanstandet), die auch ERiC 44 prüft und ERiC 45 als Echtfall sendet; 6.10 nimmt ERiC 45.1 nur
  * mit Testmerker an (ERiC-Releasenotes 45.1, Kap. 3.1.8), und die Release-Notes 45.2.6.0 nennen keinen Wegfall.
  */

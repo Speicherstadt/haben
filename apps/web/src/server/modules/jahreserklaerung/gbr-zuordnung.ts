@@ -150,7 +150,7 @@ export async function stornoJahreOhneZuordnung(year: number): Promise<number[]> 
   const l = schema.journalLines;
   const original = aliasedTable(e, "original");
   // Dieselbe Nummer ist im anderen Kontenrahmen kein Privatkonto (1800: SKR03 Privatentnahme, SKR04 Bank), darum je Zeile prüfen
-  // Kalenderjahr: GbR (SQL)
+  // Kalenderjahr: die GbR stellt je Kalenderjahr fest (SQL)
   const zeilen = await db
     .selectDistinct({ jahr: sql<number>`extract(year from ${original.date})::int`, kontenrahmen: e.kontenrahmen, account: l.account })
     .from(e)

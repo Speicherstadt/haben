@@ -133,7 +133,8 @@ export async function einlagekontoJahr(company: Company, year: number) {
 export async function ausschuettungVorschlag(input: AusschuettungInput, q: Db | Tx = db) {
   const data = ausschuettungSchema.parse(input);
   const zufluss = zuflussTag({ datum: data.beschluss, betrag: data.brutto, ...(data.auszahlungstag ? { auszahlungstag: data.auszahlungstag } : {}) });
-  // Wirtschaftsjahr des Beschlusses (#2880): Bestände zum Schluss des vorangegangenen (§ 27 Abs. 1 KStG)
+  // Wirtschaftsjahr des Beschlusses (#2880), meist das der Leistung: § 27 Abs. 1 Satz 3 KStG misst an den Beständen zum
+  // Schluss des Wirtschaftsjahres vor der Leistung
   const year = wirtschaftsjahrZu(data.beschluss, wirtschaftsjahrEinstellung(await loadCompany(q))).jahr;
   const g = await grundlagen(year, data.beschluss, q);
   const { angaben } = await kapgErklaerungAngaben(year);
@@ -237,7 +238,7 @@ export async function isReversed(entryId: string, q: Db | Tx = db): Promise<bool
   return (await reversedEntries([entryId], q)).size > 0;
 }
 
-/** Ausschüttungen mit Zufluss im Wirtschaftsjahr (Leistungen nach § 27 Abs. 1 Satz 3 KStG, #2880), mit Stand von Storno und Anmeldung */
+/** Ausschüttungen mit Zufluss im Wirtschaftsjahr (#2880), mit Stand von Storno und Anmeldung */
 export async function dividendsOfYear(year: number, q: Db | Tx = db) {
   const { von, bis } = wirtschaftsjahrDerFirma(await loadCompany(q), year);
   const rows = await q

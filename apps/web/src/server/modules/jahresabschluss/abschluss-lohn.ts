@@ -34,7 +34,7 @@ function vermerkHinweis(name: string, v: LohnVermerk, monate: string[]): Abschlu
 
 /**
  * Entscheidung in #2120: https://github.com/Speicherstadt/haben/issues/2120#issuecomment-7258177268. Geprüft werden die
- * Monate des Wirtschaftsjahres (#2880); beim Kalenderjahr heißen sie wie bisher „Monat 01“ bis „Monat 12“, sonst mit Jahr.
+ * Monate des Wirtschaftsjahres (#2880); beim Kalenderjahr heißen sie „Monat 01“ bis „Monat 12“, sonst mit Jahr.
  */
 function hinweiseProPerson(e: Employee, wj: Wirtschaftsjahr, land: Bundesland | null, slips: Abrechnung[]): AbschlussHinweis[] {
   // Auch stornierte Festschreibungen markieren den Beginn; ein Storno macht frühere Haben-Monate nicht extern.

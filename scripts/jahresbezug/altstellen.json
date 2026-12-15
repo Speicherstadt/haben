@@ -33,14 +33,8 @@
   "apps/web/src/server/db/schema.ts": {
     "extract(year from ${t.issueDate})": 2
   },
-  "apps/web/src/server/modules/archiv/accountable-import.ts": {
-    "header.fiscalYearStart.slice(0, 4)": 1
-  },
   "apps/web/src/server/modules/archiv/accountable.ts": {
     "exp.stack.header.dateFrom.slice(0, 4)": 1
-  },
-  "apps/web/src/server/modules/archiv/archive-store.ts": {
-    "stack.header.fiscalYearStart.slice(0, 4)": 1
   },
   "apps/web/src/server/modules/archiv/datev-belegnummer.ts": {
     "extract(year from ${date})": 1
@@ -72,7 +66,6 @@
     "extract(year from date)": 1
   },
   "apps/web/src/server/modules/archiv/sevdesk-export-lauf.ts": {
-    "(stack.header.fiscalYearStart || from).slice(0, 4)": 1,
     "upload.export.stacks[0]?.stack.header.dateFrom?.slice(0, 4)": 1,
     "voucher.date.slice(0, 4)": 1,
     "x.date.slice(0, 4)": 1
@@ -94,9 +87,6 @@
   },
   "apps/web/src/server/modules/liquiditaet/umsatzsteuer.ts": {
     "extract(year from e.date)": 1
-  },
-  "apps/web/src/server/modules/liquiditaet/vorauszahlungen.ts": {
-    "extract(year from coalesce(a.date, t.booking_date))": 1
   },
   "apps/web/src/server/modules/rechnungen/number-counter.ts": {
     "extract(year from ${numbered.issueDate})": 1
@@ -121,6 +111,9 @@
   },
   "packages/elster/src/fake-client.ts": {
     "new Date().getFullYear()": 1
+  },
+  "packages/elster/src/vorauszahlung-zeitraum.ts": {
+    "heute.slice(0, 4)": 2
   },
   "packages/import/src/buchhaltungsbutler/parse.ts": {
     "(stack.header.dateFrom ?? stack.header.fiscalYearStart).slice(0, 4)": 1

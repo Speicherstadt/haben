@@ -134,7 +134,7 @@ function bookedValues(vehicle: LeasedVehicle, input: LeasedVehicleInput, lastBoo
     );
   }
   if (input.leaseEnd !== vehicle.leaseEnd) {
-    // Kalenderjahr (#2880): Fahrzeuge gibt es nur im Einzelunternehmen und in der GbR, die im Kalenderjahr buchen
+    // Kalenderjahr (#2880): Fahrzeuge gibt es nur im Einzelunternehmen und in der GbR; ein abweichendes Wirtschaftsjahr gibt es nur für GmbH und UG (#701)
     const changedYear = Math.min(...[input.leaseEnd, vehicle.leaseEnd].filter((d): d is string => d !== null).map(kalenderjahr));
     if (changedYear <= lastBooked) {
       throw new LeasedVehicleUserError(`Für ${lastBooked} ist die Privatnutzung schon gebucht; das Ende kann nur in einem späteren Jahr liegen.`);

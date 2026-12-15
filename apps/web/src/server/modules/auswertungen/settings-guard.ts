@@ -55,7 +55,8 @@ async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
 }
 
 /**
- * Kontenrahmen, Versteuerungsart und Kleinunternehmerstatus gelten für ein ganzes Geschäftsjahr.
+ * Kontenrahmen, Versteuerungsart und Kleinunternehmerstatus gelten für ein ganzes Kalenderjahr (Umsatzsteuer; bei einer
+ * GmbH oder UG mit abweichendem Wirtschaftsjahr ist der Kontenrahmen bei Bilanzierung ohnehin ab der ersten Buchung fest).
  * Gibt es im laufenden Jahr schon Buchungen, passen alte und neue Buchungen nicht mehr zusammen.
  * Dasselbe gilt, solange im Vorjahr noch etwas zu buchen ist (AfA zum 31.12., Dezember-Belege).
  * Beim Wechsel der Versteuerung würden offene Rechnungen zusätzlich doppelt oder gar nicht
@@ -64,7 +65,7 @@ async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
  * der Abzug.
  */
 export async function settingsLocks(today: string, q: Db | Tx = db): Promise<SettingsLocks> {
-  // Kalenderjahr: Versteuerung, Kleinunternehmer und Kontenrahmen wechseln zum Jahreswechsel (Umsatzsteuer)
+  // Kalenderjahr, siehe oben
   const year = kalenderjahr(today);
   const [entries] = await q
     .select({ n: count() })

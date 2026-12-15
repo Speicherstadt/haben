@@ -11,7 +11,7 @@ import type { Anlage, Position } from "./-iab.tsx";
 export type Zuordnung = { assetId: string; zuordnung: { iabId: string; hinzurechnung: number; herabsetzung: number; nutzungBestaetigt: true } };
 
 /**
- * Angeschafft in den drei Wirtschaftsjahren nach dem Abzugsjahr (§ 7g Abs. 1 Satz 1 EStG, #2880), ohne Anfangsbestand und
+ * Angeschafft in den drei Wirtschaftsjahren nach dem Abzugsjahr (§ 7g Abs. 3 Satz 1 EStG, #2880), ohne Anfangsbestand und
  * im Einzelunternehmen noch ohne gebuchte AfA
  */
 function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {

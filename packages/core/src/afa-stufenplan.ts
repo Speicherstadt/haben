@@ -8,7 +8,7 @@ export const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Numb
 
 /*
  * Jahre im Abschreibungsplan sind Wirtschaftsjahre (#2880): die Zwölftelung im Anschaffungs- und Abgangsjahr
- * (§ 7 Abs. 1 Satz 4 EStG), der Sammelposten (§ 6 Abs. 2a Satz 2 EStG) und der Begünstigungszeitraum der Sonder-AfA
+ * (§ 7 Abs. 1 Satz 4 EStG, R 7.4 Abs. 8 EStR), der Sammelposten (§ 6 Abs. 2a Satz 2 EStG) und der Begünstigungszeitraum der Sonder-AfA
  * (§ 7g Abs. 5 EStG) zählen nach Wirtschaftsjahren. Den Beginnmonat trägt die Anlage (ScheduleAsset.beginnMonat).
  */
 type MitBeginn = { beginnMonat?: number };
