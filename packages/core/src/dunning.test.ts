@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { baseRateError, daysOverdue, dunningAmounts, dunningFeeError, lateInterest, parseBaseRate, withDunningSalutation } from "./dunning.ts";
+import {
+  baseRateError,
+  daysOverdue,
+  dunningAmounts,
+  dunningFeeError,
+  lateInterest,
+  parseBaseRate,
+  splitDunningSalutation,
+  withDunningSalutation,
+} from "./dunning.ts";
 import { computeEuer } from "./euer.ts";
 import { directPosting } from "./posting.ts";
 
@@ -10,6 +19,17 @@ describe("Mahnung", () => {
       expect(withDunningSalutation(`${anrede}\nbitte zahlen.`)).toBe(`${anrede}\nbitte zahlen.`);
     },
   );
+
+  it.each([
+    ["Guten Tag Frau Muster,\nbitte zahlen.", "Guten Tag Frau Muster,", "bitte zahlen."],
+    // Nicht allein in der Zeile, ausgezeichnet, mit Leerzeile dahinter oder keine Anrede: bleibt wie geschrieben
+    ["Guten Tag, bitte zahlen.", "", "Guten Tag, bitte zahlen."],
+    ["*Guten Tag,*\nbitte zahlen.", "", "*Guten Tag,*\nbitte zahlen."],
+    ["Guten Tag,\n\nbitte zahlen.", "", "Guten Tag,\n\nbitte zahlen."],
+    ["Die Rechnung ist offen.\nBitte zahlen.", "", "Die Rechnung ist offen.\nBitte zahlen."],
+  ])("trennt die Anrede der ersten Zeile für das Blatt: %j", (text, salutation, intro) => {
+    expect(splitDunningSalutation(text)).toEqual({ salutation, intro });
+  });
 
   it("stellt einem Text ohne Anrede eine voran", () => {
     expect(withDunningSalutation("leider fehlt die Zahlung.")).toBe("Sehr geehrte Damen und Herren,\nleider fehlt die Zahlung.");

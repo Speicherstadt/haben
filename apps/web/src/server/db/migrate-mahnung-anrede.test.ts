@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,13 +39,9 @@ describe.skipIf(!testDatabaseUrl)("Migration: Anrede der Mahnung in der Einleitu
   });
 
   it("stellt die Anrede nur den Standard-Einleitungen der Mahnstufen voran, die noch keine haben", async () => {
-    // Mit der Anrede (31 Einheiten) genau 2000 UTF-16-Einheiten, und eine zu viel
-    const passt = `${"a".repeat(1967)}😀`;
-    const zuLang = `${"b".repeat(1968)}😀`;
     const texte: [name: string, kind: string, text: string, standard: string | null][] = [
       ["Erinnerung", "kopf", "unsere Rechnung ist noch offen.", "mahnstufe_1"],
       ["Eigene Anrede", "kopf", "*Guten\u00A0Tag* {ansprechpartner}, bitte zahlen.", "mahnstufe_2"],
-      ["Passt genau", "kopf", passt, "mahnstufe_3"],
       ["Schluss", "fuss", "Rufen Sie mich gern an.", "mahnstufe_1"],
       ["Rechnung", "kopf", "Ich berechne Ihnen:", "rechnung"],
       ["Ohne Standard", "kopf", "wir mahnen die Rechnung an.", null],
@@ -64,15 +60,36 @@ describe.skipIf(!testDatabaseUrl)("Migration: Anrede der Mahnung in der Einleitu
     expect(danach).toEqual({
       Erinnerung: "Sehr geehrte Damen und Herren,\nunsere Rechnung ist noch offen.",
       "Eigene Anrede": "*Guten\u00A0Tag* {ansprechpartner}, bitte zahlen.",
-      "Passt genau": `Sehr geehrte Damen und Herren,\n${passt}`,
       Schluss: "Rufen Sie mich gern an.",
       Rechnung: "Ich berechne Ihnen:",
       "Ohne Standard": "wir mahnen die Rechnung an.",
     });
-    for (const name of ["Erinnerung", "Eigene Anrede", "Passt genau"]) expect(danach[name]).toBe(withDunningSalutation(texte.find(([n]) => n === name)![2]));
-    expect(withDunningSalutation(zuLang)).toBe(zuLang);
     const urheber = await sql`select distinct actor from audit_log where table_name = 'text_blocks' and actor <> 'test:vorher'`;
     expect(urheber).toEqual([{ actor: "system:migration" }]);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   }, 120_000);
+
+  // Mit der Anrede (31 Einheiten) genau 2000 UTF-16-Einheiten, und eine zu viel
+  it.each([
+    ["ohne Anrede", "bitte zahlen.", true],
+    ["genau 2000 Einheiten", `${"a".repeat(1967)}😀`, true],
+    ["eine Einheit zu lang", `${"b".repeat(1968)}😀`, false],
+    ["Umlaut groß", "GRÜSS GOTT, bitte zahlen.", true],
+    ["Umlaut", "Grüß Gott, bitte zahlen.", false],
+    ["Leerraum und Auszeichnung davor", " \n*\u202FHallo*, bitte zahlen.", false],
+    ["geschütztes Leerzeichen", "Sehr\u00A0geehrte Frau Muster, bitte zahlen.", false],
+  ])("ergänzt wie der Import älterer Dateien: %s", async (_name, text, ergaenzt) => {
+    const datei = readdirSync(MIGRATIONS).find((name) => name.endsWith("_mahnung_anrede_in_einleitung.sql"))!;
+    const update = readFileSync(join(MIGRATIONS, datei), "utf8")
+      .split("--> statement-breakpoint")
+      .find((teil) => teil.trim().startsWith("UPDATE"))!;
+    const [zeile] = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test:vergleich', true)`;
+      await tx`update text_blocks set text = ${text} where standard_fuer = 'mahnstufe_1' and kind = 'kopf'`;
+      await tx.unsafe(update);
+      return tx`select text from text_blocks where standard_fuer = 'mahnstufe_1' and kind = 'kopf'`;
+    });
+    expect(zeile!.text).toBe(withDunningSalutation(text));
+    expect(zeile!.text !== text).toBe(ergaenzt);
+  });
 });

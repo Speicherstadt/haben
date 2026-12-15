@@ -111,6 +111,7 @@ export interface DunningSheetData {
   reference: string;
   meta: Row[];
   introFormatted: FormattedTextRun[];
+  salutation: string;
   invoices: { number: string; date: string; due: string; open: string }[];
   rows: Row[];
   total: Row;
@@ -126,7 +127,7 @@ export function dunningSheetText(data: DunningSheetData): SheetTextPart[] {
   const parts: SheetTextPart[] = [
     {
       part: "kopf",
-      lines: filled([data.senderLine, ...data.recipient, data.title, data.reference, ...data.meta.map(row), plain(data.introFormatted)]),
+      lines: filled([data.senderLine, ...data.recipient, data.title, data.reference, ...data.meta.map(row), data.salutation, plain(data.introFormatted)]),
     },
     { part: "positionen", lines: data.invoices.map((i) => filled([i.number, i.date, i.due, i.open]).join(" ")) },
     { part: "summen", lines: [...data.rows.map(row), row(data.total)] },

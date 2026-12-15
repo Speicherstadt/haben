@@ -1,4 +1,13 @@
-import { DUNNING_LEVELS, formatEuro, parseTextBlocks, parseTextFormatting, type Cents, type DunningAmounts, type DunningLevel } from "@haben/core";
+import {
+  DUNNING_LEVELS,
+  formatEuro,
+  parseTextBlocks,
+  parseTextFormatting,
+  splitDunningSalutation,
+  type Cents,
+  type DunningAmounts,
+  type DunningLevel,
+} from "@haben/core";
 import { dunningLayoutData, dunningRate } from "./dunning-layout-data.ts";
 import { accountHolder, formatDate, formatIban } from "./format.ts";
 import { TEXTS } from "./i18n.ts";
@@ -28,6 +37,7 @@ export interface DunningDocument extends Letterhead {
 export function dunningPdfData(doc: DunningDocument) {
   const { seller, buyer, amounts } = doc;
   const details = dunningLayoutData(doc);
+  const { salutation, intro } = splitDunningSalutation(doc.intro.trim());
   const title = DUNNING_LEVELS[doc.level].title;
   const meta = [
     { label: "Datum", value: formatDate(doc.date) },
@@ -56,11 +66,10 @@ export function dunningPdfData(doc: DunningDocument) {
     senderLine: senderLine(seller),
     recipient: recipientLines(buyer),
     meta,
-    // Die Anrede steht in der Einleitung; das Feld bleibt leer für eigene Layouts (Feldvertrag v1)
-    salutation: "",
-    intro: doc.intro.trim(),
-    introFormatted: parseTextFormatting(doc.intro.trim()),
-    introBlocks: parseTextBlocks(doc.intro.trim()),
+    salutation,
+    intro,
+    introFormatted: parseTextFormatting(intro),
+    introBlocks: parseTextBlocks(intro),
     invoices: [
       {
         number: doc.invoice.number,

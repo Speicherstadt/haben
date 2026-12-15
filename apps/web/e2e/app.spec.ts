@@ -479,7 +479,7 @@ test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert"
   const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
   await expect(einleitung).toHaveValue(/^Sehr geehrte Damen und Herren,\nleider/);
   await einleitung.fill("Guten Tag Frau Muster,\nbitte überweisen Sie den offenen Betrag.");
-  await expect(blatt.locator('[data-teil="kopf"]')).toContainText(/Guten Tag Frau Muster,\s+bitte überweisen Sie den offenen Betrag\./);
+  await expect(blatt.locator('[data-teil="kopf"]')).toContainText(/Guten Tag Frau Muster,\s*bitte überweisen Sie den offenen Betrag\./);
   await expect(blatt.locator('[data-teil="kopf"]')).not.toContainText("Sehr geehrte");
   await expect(blatt.locator('[data-teil="summen"]')).toContainText(/Mahngebühr: 5,00\s€/);
 });

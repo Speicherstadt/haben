@@ -187,6 +187,8 @@
 
 #v(5mm)
 
+#if d.salutation != "" { d.salutation + parbreak() }
+
 #zellenbloecke(d.introBlocks, footer-wrap, run-style)
 
 #v(3mm)

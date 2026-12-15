@@ -527,6 +527,7 @@
   summen-stil: "linie",
   haengend: auto,
 ) = {
+  if d.salutation != "" { d.salutation + parbreak() }
   zellenbloecke(d.introBlocks, footer-wrap, run-style)
   v(3mm)
   satz-tabelle(

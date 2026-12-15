@@ -30,6 +30,16 @@ export function withDunningSalutation(intro: string): string {
   return OWN_SALUTATION.test(intro) || text.length > MAX_TEXT ? intro : text;
 }
 
+/**
+ * Anrede und Rest der Einleitung für das Blatt: Steht die Anrede allein in der ersten Zeile, setzen sie die Vorlagen als
+ * eigenen Absatz, auch eigene Layouts (Feld `salutation`). Sonst, auch mit Auszeichnung oder Leerzeile dahinter, bleibt
+ * die Einleitung wie geschrieben und `salutation` leer.
+ */
+export function splitDunningSalutation(intro: string): { salutation: string; intro: string } {
+  const [, line, rest] = /^([^\n*_]+)\n(?=\S)([\s\S]+)$/.exec(intro) ?? [];
+  return line && rest && OWN_SALUTATION.test(line) ? { salutation: line.trimEnd(), intro: rest } : { salutation: "", intro };
+}
+
 /** Vorschläge für Einleitung und Schluss je Stufe; im Formular änderbar */
 export const DUNNING_TEXTS: Record<DunningLevel, { intro: string; closing: string }> = {
   1: {
