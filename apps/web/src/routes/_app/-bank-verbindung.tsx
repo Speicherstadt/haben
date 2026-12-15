@@ -11,6 +11,7 @@ import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { Field } from "../../components/Field.tsx";
 import type { Data } from "./-bank-daten.ts";
 import { KontenwahlForm } from "./-bank-kontenwahl.tsx";
+import { FieldGroup } from "../../components/FieldGroup.tsx";
 
 export type Sync = Data["sync"];
 type Verbindung = Sync["connections"][number];
@@ -37,7 +38,7 @@ export function useEnableBankingAbruf({
   result: { ok: boolean; message: string } | null;
   /** Nach der Rückleitung: Die Zustimmung wartet auf die Wahl der Konten (wahl, meldung mit Hinweisen zu den Konten) */
   wahl: { id: string; hinweis: string | null } | null;
-  von: "/bank" | "/bank/verbindungen";
+  von: "/bank" | "/einstellungen";
 }) {
   const router = useRouter();
   const navigate = useNavigate({ from: von });
@@ -281,8 +282,7 @@ export function ConnectForm({
         )}
       </Field>
       {bank && bank.psuTypes.length > 1 && (
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend>Kontoart</legend>
+        <FieldGroup label="Kontoart">
           <label className="checkbox">
             <input type="radio" name="psuType" checked={psuType === "business"} onChange={() => setPsuType("business")} />
             Geschäftskonto
@@ -291,7 +291,7 @@ export function ConnectForm({
             <input type="radio" name="psuType" checked={psuType === "personal"} onChange={() => setPsuType("personal")} />
             Privatkonto (auch Einzelunternehmer mit Privatzugang)
           </label>
-        </fieldset>
+        </FieldGroup>
       )}
       <Field
         label="Umsätze abrufen ab"

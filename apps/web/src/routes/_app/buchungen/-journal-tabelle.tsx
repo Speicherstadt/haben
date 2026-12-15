@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
-import { JOURNAL_SOURCE, shortDate, VorgangLink, vorgangZurHerkunft } from "../../../components/Ledger.tsx";
+import { istPauschale, JOURNAL_SOURCE, shortDate, VorgangLink, vorgangZurHerkunft } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { useAction } from "../../../lib/use-action.ts";
 import { useZielzeile, zielzeile } from "../../../lib/use-zielzeile.ts";
@@ -23,7 +23,7 @@ function SourceLink({ entry, rolle }: { entry: Entry; rolle: string }) {
         {label}
       </VorgangLink>
     );
-  if (entry.sourceType === "pauschale")
+  if (istPauschale(entry.sourceType))
     return (
       <Link to="/pauschalen" search={{ jahr: Number(entry.date.slice(0, 4)) }} className="journal-source">
         {label}

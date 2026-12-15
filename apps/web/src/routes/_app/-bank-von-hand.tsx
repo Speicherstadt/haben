@@ -12,6 +12,8 @@ import { fundstelleSetzenFn, umsatzEintragenFn, umsatzStornierenFn } from "../..
 import { today } from "../../server/today.ts";
 import type { Data, Detail } from "./-bank-daten.ts";
 import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /*
  * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Bankkonto ohne Abruf und ohne externe Quelle, auch als
@@ -73,14 +75,14 @@ function UmsatzEintragenDialog({
   const [id] = useState(() => crypto.randomUUID());
   const [kontoWahl, setKontoWahl] = useState(kontoId);
   const konto = konten.find((a) => a.id === kontoWahl) ?? konten[0]!;
-  const partner = useGbrPartnerFeld(vorlage && konto.purpose === "privat" ? partners : null);
+  const partner = useGbrPartnerFeld(vorlage && konto.purpose === "privat" ? partners : null, { feldregeln: true });
   const [richtung, setRichtung] = useState<Richtung>(vorlage && vorlage.amount > 0 ? "eingang" : "ausgang");
   const [fehler, setFehler] = useState<{ betrag?: string; server?: string }>({});
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!partner.check() || !event.currentTarget.reportValidity()) return;
+    if (!partner.check()) return;
     const form = new FormData(event.currentTarget);
     const betrag = parseEuro(String(form.get("betrag")));
     if (betrag === null || betrag <= 0) return setFehler({ betrag: amountError("den Betrag ohne Vorzeichen", 119_00) });
@@ -196,7 +198,7 @@ function UmsatzFelder({ vorlage, betragFehler }: { vorlage: Vorlage | null; betr
   return (
     <>
       <Field label="Buchungstag">
-        {(control) => <input {...control} name="datum" type="date" required max={today()} defaultValue={vorlage ? today() : undefined} />}
+        {(control) => <DatumFeld {...control} name="datum" required max={today()} defaultValue={vorlage ? today() : undefined} />}
       </Field>
       <Field
         label="Betrag in €"
@@ -248,11 +250,12 @@ function FundstelleFormular({
 }) {
   return (
     <form
+      noValidate
       aria-label="Fundstelle ändern"
-      onSubmit={(e) => {
+      onSubmit={nachPruefung((e) => {
         e.preventDefault();
         onSave(String(new FormData(e.currentTarget).get("fundstelle")));
-      }}
+      })}
     >
       <Field label="Fundstelle auf dem Kontoauszug">
         {(control) => <input {...control} name="fundstelle" defaultValue={fundstelle} maxLength={200} autoFocus />}

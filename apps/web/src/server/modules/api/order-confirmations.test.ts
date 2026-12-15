@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -109,9 +110,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     expect(await sql`select 1 from mail_log`).toHaveLength(0);
     expect(await sql`select 1 from quotes`).toHaveLength(0);
     expect(
-      await sql`select actor, new_value -> 'omitted_sha256' ->> 'pdf' as hash
+      await sql`select actor, new_value ->> 'pdf_sha256' as hash, new_value -> 'omitted_sha256' -> 'pdf' as spalte
       from audit_log where table_name = 'order_confirmations' and row_id = ${first.id}`,
-    ).toEqual([{ actor: expect.stringMatching(/^api:.*:auftragsbestaetigungen:anlegen$/), hash: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
+      // Das PDF liegt im Dokumentenspeicher (#2835): Der Eintrag nennt seinen SHA-256 und die leere Spalte
+    ).toEqual([
+      { actor: expect.stringMatching(/^api:.*:auftragsbestaetigungen:anlegen$/), hash: createHash("sha256").update(bytes).digest("hex"), spalte: null },
+    ]);
     await expect(sql`update order_confirmations set pdf = 'falsch'`).rejects.toThrow();
     await expect(sql`delete from order_confirmations`).rejects.toThrow();
     await expect(sql`truncate order_confirmations`).rejects.toThrow();
@@ -195,7 +199,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
       serviceFrom: "2028-03-15",
       serviceTo: "2028-03-20",
       lines: [
-        { position: 1, description: "Bausatz Alpha", itemNumber: "ART-1", unit: "Stk.", net: 5000, confirmed: 2000, delivered: 0, inDrafts: 0, open: 2000 },
+        {
+          position: 1,
+          description: "Bausatz Alpha",
+          itemNumber: "ART-1",
+          unit: "Stk.",
+          net: 5000,
+          confirmed: 2000,
+          delivered: 0,
+          inDrafts: 0,
+          open: 2000,
+          invoiced: 0,
+          invoicedInDrafts: 0,
+        },
       ],
       references: { quote: null, invoices: [], deliveryNotes: [] },
     });

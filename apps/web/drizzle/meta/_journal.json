@@ -3246,15 +3246,218 @@
     {
       "idx": 463,
       "version": "7",
-      "when": 1796913586651,
-      "tag": "0463_sphaeren",
+      "when": 1796908413986,
+      "tag": "0463_vermerk_alte_buchhaltung",
       "breakpoints": true
     },
     {
       "idx": 464,
       "version": "7",
-      "when": 1796913599690,
-      "tag": "0464_sphaeren_trigger",
+      "when": 1796974212585,
+      "tag": "0464_elster_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1796974219473,
+      "tag": "0465_elster_jobs_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 466,
+      "version": "7",
+      "when": 1796975581559,
+      "tag": "0466_ebay_empfang_einrichtung",
+      "breakpoints": true
+    },
+    {
+      "idx": 467,
+      "version": "7",
+      "when": 1796975589948,
+      "tag": "0467_ebay_empfang_einrichtung_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 468,
+      "version": "7",
+      "when": 1797011251323,
+      "tag": "0468_steuerfrei_vorsteuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 469,
+      "version": "7",
+      "when": 1797011253591,
+      "tag": "0469_steuerfrei_vorsteuer_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 470,
+      "version": "7",
+      "when": 1797055517004,
+      "tag": "0470_ueberzahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 471,
+      "version": "7",
+      "when": 1797057316557,
+      "tag": "0471_steuerfreie_bankzuordnungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 472,
+      "version": "7",
+      "when": 1797060112666,
+      "tag": "0472_quotes_currency",
+      "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1797075452870,
+      "tag": "0473_belege_graph",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797104136493,
+      "tag": "0474_freier_lieferschein",
+      "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1797180410601,
+      "tag": "0475_triggerfunktionen_ohne_public",
+      "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1797186118132,
+      "tag": "0476_artikelrabatte",
+      "breakpoints": true
+    },
+    {
+      "idx": 477,
+      "version": "7",
+      "when": 1797186145895,
+      "tag": "0477_artikelrabatte_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1797189125029,
+      "tag": "0478_erzeugte_dokumente_im_speicher",
+      "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1797202828512,
+      "tag": "0479_siegel_dokumente_tabellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 480,
+      "version": "7",
+      "when": 1797202835825,
+      "tag": "0480_siegel_dokumente",
+      "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1797230964600,
+      "tag": "0481_bilanzbeginn_einzelunternehmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1797230969805,
+      "tag": "0482_bilanzbeginn_schutz",
+      "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1797235868503,
+      "tag": "0483_rechnung_zur_auftragsbestaetigung",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797239564974,
+      "tag": "0484_lieferschein_aus_rechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797257735827,
+      "tag": "0485_lieferschein_check_namen",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1797268428660,
+      "tag": "0487_geleaste_fahrzeuge",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797268432327,
+      "tag": "0488_geleaste_fahrzeuge_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1797274181042,
+      "tag": "0489_privatnutzung_fahrrad",
+      "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1797321190986,
+      "tag": "0490_wirtschaftsjahr_beginn",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1797321217369,
+      "tag": "0491_wirtschaftsjahr_funktionen",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1797346110102,
+      "tag": "0492_sphaeren",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1797346136489,
+      "tag": "0493_sphaeren_trigger",
       "breakpoints": true
     }
   ]

@@ -73,7 +73,7 @@ Bei Kontakten zählt auch der Name, wie beim [Abruf im Umzug](umzug.md#schritt-2
 | Adresszusatz, Straße, PLZ, Ort, Land | Adresszusatz, Zusatz, Straße, PLZ, Ort, Land, auch „Straße (Rechnungsadresse)“ … und „Straße 1“ … wie bei Lexware Office | In Deutschland, also auch bei leerem Land, hat die PLZ fünf Ziffern, wie im Formular; sonst ist die Zeile fehlerhaft. Land siehe [Werte](#werte). Die Lieferadresse („… (Lieferadresse)“, „Straße 2“ …) übernimmt Haben nicht |
 | E-Mail | E-Mail, Email, E-Mail-Adresse, Geschäftlich (E-Mail), E-Mail 1 | Mehrere Adressen mit Komma oder Semikolon, höchstens fünf; die Adressen bekommen den Zweck **Allgemein** (wie das Feld `email` der API) |
 | Telefon | Telefon, Telefonnummer, Rufnummer, Geschäftlich (Rufnummer), Telefon 1 | Ziffern, Leerzeichen und `+ ( ) / - .`, wie im Formular |
-| USt-IdNr. | USt-IdNr., USt-ID, Umsatzsteuer-ID, Umsatzsteuer ID, Umsatzsteuernummer | Form wie `DE123456789`; die deutsche auch mit Prüfziffer (ISO 7064). Ob sie erteilt ist, bestätigt das BZSt auf der [Detailseite des Kontakts](kontakte.md#ust-idnr-beim-bzst-bestätigen); der Import fragt nicht an |
+| USt-IdNr. | USt-IdNr., USt-ID, Umsatzsteuer-ID, Umsatzsteuer ID, Umsatzsteuernummer | Form wie `DE123456789`; die deutsche auch mit Prüfziffer (ISO 7064) und ohne 0 nach `DE`. Ob sie erteilt ist, bestätigt das BZSt auf der [Detailseite des Kontakts](kontakte.md#ust-idnr-beim-bzst-bestätigen); der Import fragt nicht an |
 | IBAN | IBAN | Prüfziffer nach ISO 13616; Leerzeichen fallen weg |
 | Leitweg-ID | Leitweg-ID | |
 | Rolle | Rolle, Typ, Kontaktart | „Kunde“, „Lieferant“ oder beides. Ohne Spalte: Lieferant, wenn nur eine Lieferantennummer oder ein Kreditor dasteht, beides bei Nummern für beide Rollen, sonst Kunde. Hat die Datei eine Spalte Lieferantennummer, aber keine Kundennummer (Lieferanten-Vorlage von Lexware Office), ist auch eine Zeile ohne Nummer ein Lieferant |
@@ -117,7 +117,7 @@ Wiedererkannt wird ein Kontakt am Personenkonto, nicht am Namen:
 
 Unter **Vorhandene Artikel** ist **Vorhandene überspringen** voreingestellt: Wie bei den anderen Importarten bleiben gefundene Artikel unverändert. Mit **Vorhandene aktualisieren** ordnet Haben eine Zeile mit Artikelnummer dem bestehenden Artikel mit derselben Nummer zu, auch wenn dieser archiviert ist. Der Archivierungsstatus bleibt dabei unverändert. Die Vorschau zeigt dann **Neu**, **Geändert**, **Unverändert**, **Dublette** oder **Fehler** und nennt bei Änderungen die abweichenden Importfelder.
 
-Ohne Artikelnummer bleibt die bisherige Dublettenregel über die Bezeichnung bestehen; Haben aktualisiert einen solchen Artikel nicht automatisch. Doppelte Artikelnummern in einer Datei und Nummern, die im Katalog nicht eindeutig sind, sind Fehler. Beim Aktualisieren schreibt Haben nur die Felder aus der Datei; Angaben wie **Kosten für § 35a EStG** bleiben erhalten. Bereits in Rechnungen übernommene Positionen ändert ein Artikelimport nicht.
+Ohne Artikelnummer bleibt die bisherige Dublettenregel über die Bezeichnung bestehen; Haben aktualisiert einen solchen Artikel nicht automatisch. Doppelte Artikelnummern in einer Datei und Nummern, die im Katalog nicht eindeutig sind, sind Fehler. Beim Aktualisieren schreibt Haben nur die Felder aus der Datei; Angaben wie **Kosten für § 35a EStG** bleiben erhalten. Bereits in Rechnungen übernommene Positionen ändert ein Artikelimport nicht. Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-texte.md#rabatte-je-kunde), passe vor dem Import den Rabatt am Artikel an oder entferne ihn.
 
 | Feld | Spaltennamen, die Haben vorschlägt | Prüfung |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ Diese Fälle lehnt der Import ab, weil Haben sonst im Jahr des ersten Tages in H
 | Degressive oder Elektro-AfA mit einem Restbuchwert, der nicht zum Plan passt, mit einem ersten Tag in Haben nicht am 01.01. oder außerhalb der Zeiträume | Haben kann nicht nachrechnen, wie die bisherige Buchhaltung abgeschrieben hat, und nennt den rechnerischen Wert. Übernimm die Anlage dann linear mit Restbuchwert; das ist der Wechsel zur linearen AfA nach § 7 Abs. 3 EStG ([Übernahme](anlagen.md#übernahme-aus-lexoffice)). |
 | Erster Tag in Haben in einem Jahr, für das schon AfA gebucht ist, oder in einem abgeschlossenen Jahr | Der Import sperrt dann die ganze Datei: Er änderte die AfA eines Jahres, dessen EÜR, Bilanz oder Voranmeldungen womöglich schon abgegeben sind. Nachträge für frühere Jahre klärst du mit der Steuerberatung. |
 
-Private Kfz-Nutzung und Abgang übernimmt der Import nicht. Beides trägst du danach auf der Seite der Anlage ein ([Private Nutzung](anlagen.md#private-nutzung-von-firmenwagen), [Abgang](anlagen.md#abgang)).
+Privatnutzung und Abgang übernimmt der Import nicht. Beides trägst du danach auf der Seite der Anlage ein ([Firmenwagen](anlagen.md#private-nutzung-von-firmenwagen), [Fahrrad](anlagen.md#private-nutzung-von-fahrrädern-und-e-bikes), [Abgang](anlagen.md#abgang)).
 
 ## Beispiele
 

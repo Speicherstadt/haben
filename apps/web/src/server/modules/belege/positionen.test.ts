@@ -384,6 +384,59 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     expect.soft((await salden(id))[KONTEN[kontenrahmen].entnahme]).toBe(755);
   });
 
+  it.each(varianten)("Privatanteil in USD bei bekanntem und späterem Kurs (%s, %s, %s, #2470)", async (_basis, rahmen, art) => {
+    await reset(rahmen, art);
+    const daten = {
+      currency: "USD",
+      supplierName: "Telekom Deutschland GmbH",
+      supplierUstId: "",
+      documentDate: "2026-09-15",
+      payment: "bank",
+      dueDate: null,
+      note: "",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 502, originalTax: 95 }],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 301, description: "Telefon" },
+        { category: "privatentnahme", taxRate: 1900, net: 201, parentId: 1 },
+      ],
+    };
+    const wartend = await beleg(daten);
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.10" }], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    const sofort = await beleg(daten);
+    // 40 % von 5,42 € brutto = 2,17 €, von 0,86 € Steuer = 0,34 €. Für den Betrieb bleiben 0,52 € Vorsteuer.
+    for (const id of [sofort, wartend]) {
+      const betraege = await positionen(id);
+      expect(betraege.map(({ net, tax }) => [net, tax])).toEqual([
+        [273, 52],
+        [183, 34],
+      ]);
+      const { invoiceNumber } = (await documents.getDocument(id))!.document;
+      await documents.updateDocument(actor, id, { ...daten, invoiceNumber } as Parameters<typeof documents.updateDocument>[2]);
+      expect(await positionen(id)).toEqual(betraege);
+      await documents.bookDocument(actor, id);
+      expect((await salden(id))[KONTEN[rahmen].vorsteuer]).toBe(52);
+    }
+  });
+
+  it("verwendet bei identischem USD-Netto den passenden ganzen Satz (#2470)", async () => {
+    await reset("SKR03", "soll");
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.10" }], "bmf");
+    const id = await beleg({
+      currency: "USD",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 631, originalTax: 120 }],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 379 },
+        { category: "privatentnahme", taxRate: 1900, net: 252, parentId: 1 },
+      ],
+    });
+    // 39,90 % und 40 % ergeben dieselben USD-Cent. In Euro runden 40 % von 1,09 € auf 0,44 €.
+    expect((await positionen(id)).map(({ net, tax }) => [net, tax])).toEqual([
+      [345, 65],
+      [229, 44],
+    ]);
+  });
+
   it("in Fremdwährung zählt eine mitgeschickte Steuer der Entnahme nicht, ihre Steuer folgt dem Euro-Netto", async () => {
     await reset("SKR03", "soll");
     await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.25" }], "bmf");
@@ -649,7 +702,8 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       // sie nach Netto (1.685 × 3.360 / 4.213 = 1.344,03 → 1.344 und 1.685 × 853 / 4.213 = 341,97 → 341), was nach B2
       // 40 % ergibt — oder, wenn der Rest anders fällt, gar keinen Wert. Mit Verweis je Zeile trägt jede Entnahme ihre
       // eigene Rechnung: 3.360 + 638 = 3.998 brutto zu 40 % = 1.599 − 255 Steuer = 1.344; 853 + 162 = 1.015 zu 40 %
-      // = 406 − 65 = 341. Beide ergeben genau 40 %.
+      // = 406 − 65 = 341. Beide ergeben genau 40 %. Seit #3035 rundet der Auslesepfad je Steuersatz aus der Summe
+      // (bruttoAnteileGruppe); hier fällt der Cent wie bisher, jede Zeile rechnet weiter auf 40 % zurück.
       const ergebnis = positionenModul.positionenAusZeilen(
         [
           { description: "Internet", taxRate: 1900 as const, net: 3360 },
@@ -670,6 +724,22 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
         ["Telefon", 853, 162],
       ]);
       expect(gesamt.map((z, i) => privatanteilInProzent(z, entnahmen[i]!))).toEqual([40, 40]);
+    });
+
+    it("rundet den Privatanteil im Auslesepfad je Steuersatz, nicht je Zeile (#3035)", () => {
+      // 13 Zeilen à 77,00 € (64,71 + 12,29) zu 19 %, zusammen 1.001,00 €; 81,25 % privat
+      // sind 81,25 % von 1.001,00 € = 813,3125 → 813,31 €. Je Zeile gerundet ergäben die 13 Entnahmen 813,28 €.
+      const zeilen = Array.from({ length: 13 }, (_, i) => ({ description: `Miete ${i + 1}`, taxRate: 1900 as const, net: 6_471 }));
+      const ergebnis = positionenModul.positionenAusZeilen(zeilen, { ...altbeleg(81.25), category: "miete" as const }, [
+        { taxRate: 1900 as const, net: 84_123, tax: 15_977 },
+      ]);
+      const entnahmen = ergebnis.filter((p) => p.category === "privatentnahme");
+      const summe = (feld: "net" | "tax") => entnahmen.reduce((s, p) => s + p[feld], 0);
+      expect(entnahmen).toHaveLength(13);
+      // Einmal aus der Summe: 683,50 € Netto und 129,81 € Steuer, zusammen 813,31 € (je Zeile 683,41 / 129,87)
+      expect([summe("net"), summe("tax")]).toEqual([68_350, 12_981]);
+      // Jede Zeile bleibt höchstens einen Cent neben ihrem genauen Anteil von 6.256,25 cent
+      expect(entnahmen.map((p) => p.net + p.tax)).toEqual([6_257, 6_257, 6_257, ...Array.from({ length: 10 }, () => 6_256)]);
     });
 
     it("50 erkannte Zeilen mit Privatanteil ergeben 100 Positionen, die sich wieder speichern lassen (Review #2467)", async () => {

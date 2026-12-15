@@ -13,10 +13,8 @@ export {
   bookingIssues,
   type BookingIssue,
   deleteDocument,
-  DocumentError,
   documentFileProblem,
   extractedAt,
-  documentInputSchema,
   getDocument,
   inputTaxForPeriod,
   MAX_DOCUMENT_SIZE,
@@ -25,6 +23,8 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
+export { DocumentError } from "./document-error.ts";
+export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau, type VorschauZeile } from "./buchungsvorschau.ts";
 export { belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
@@ -60,20 +60,13 @@ export {
 } from "./positionen.ts";
 export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
-export { belegZeilen } from "./belegbuchung.ts";
+export { belegZeilen, wirksameVorsteuer } from "./belegbuchung.ts";
 export { supplierDocuments } from "./lieferant-belege.ts";
 export { pdfPageTexts } from "./pdf-seitentext.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";
 export { documentNavigation, type DocumentNavigation } from "./navigation.ts";
-export {
-  deleteInboxSettings,
-  fetchInbox,
-  inboxSettingsSchema,
-  inboxSummary,
-  loadInboxSettings,
-  runDueInboxFetch,
-  saveInboxSettings,
-} from "./inbox.ts";
+export { fetchInbox, runDueInboxFetch } from "./inbox.ts";
+export { deleteInboxSettings, inboxSettingsSchema, inboxSummary, loadInboxSettings, saveInboxSettings } from "./inbox-einstellungen.ts";
 export {
   assertOutgoingOpen,
   discardOutgoing,
@@ -85,6 +78,7 @@ export {
   outgoingFile,
   type OutgoingRow,
 } from "./inbox-ausgang.ts";
+export { eindeutigePruefen, eindeutigeUebernehmen, type EindeutigGeprueft, type EindeutigUebernommen } from "./inbox-ausgang-eindeutig.ts";
 export {
   createDauerbeleg,
   DAUERBELEG_AKTIONEN,
@@ -110,5 +104,5 @@ export {
 } from "./dauerbelege-lauf.ts";
 export { runDueTextebene } from "./textebene.ts";
 export { vorschaubild } from "./vorschaubild.ts";
-export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, type Seitentext, schliesseBelegseiten } from "./belegseiten.ts";
+export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, belegSuche, type Seitentext, schliesseBelegseiten } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";

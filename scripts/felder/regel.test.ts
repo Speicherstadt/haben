@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
 /*
- * Die Regeln stehen in kein-label-field.grit und keine-nackte-auswahl.grit und laufen mit `bun run lint` (biome.jsonc, plugins).
+ * Die Regeln stehen in kein-label-field.grit, keine-nackte-auswahl.grit und kein-form-ohne-novalidate.grit und laufen mit `bun run lint` (biome.jsonc, plugins).
  * Hier werden sie an kleinen Beispielen geprüft: Biome liest die Datei im Repo, weil es Plugins nur dort mit der Konfiguration lädt.
  */
 
@@ -33,6 +33,7 @@ describe("Kein eigenes Feld mit Klasse field (Field-Komponente)", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: Quelltext der Probe, kein Template dieser Datei
     ["<div className={`field ${extra}`}><input /></div>", "Template-Literal mit Platzhalter"],
     ['<div\n      id="a"\n      className="field"\n    >\n      <input />\n    </div>', "Attribute über mehrere Zeilen"],
+    ['<fieldset className="field"><legend>Kontoart</legend><input type="radio" /></fieldset>', "Gruppe mit eigener legend statt FieldGroup"],
   ])("meldet %s (%s)", (source) => {
     expect(findings(source)).toBe(1);
   });
@@ -40,7 +41,7 @@ describe("Kein eigenes Feld mit Klasse field (Field-Komponente)", () => {
   it.each([
     ['<label className="checkbox"><input type="checkbox" />Ja</label>', "Kontrollkästchen"],
     ['<label className="field-label" htmlFor="x">Name</label>', "Feldname von Field"],
-    ['<fieldset className="field"><legend>Kontoart</legend><input type="radio" /></fieldset>', "Gruppe mit legend"],
+    ['<FieldGroup label="Kontoart"><label className="checkbox"><input type="radio" />Firma</label></FieldGroup>', "Gruppe über FieldGroup"],
     ['<div className="field-row"><input /></div>', "andere Klasse mit field im Namen"],
     ['<div className="form-field"><input /></div>', "field am Ende eines zusammengesetzten Namens"],
     ['<div className="subfield"><input /></div>', "field am Ende eines Worts"],
@@ -70,6 +71,28 @@ describe("Keine Auswahlliste ohne Field", () => {
     ['{/* biome-ignore lint/plugin: Zelle einer Tabelle */}\n    <select aria-label="Art"><option>a</option></select>', "mit Begründung ausgenommen"],
     ['{/* biome-ignore lint/plugin: Zelle einer Tabelle */}\n    <select aria-label="Art" />', "selbstschließend mit Begründung ausgenommen"],
     ['<input type="text" />', "anderes Feld"],
+  ])("lässt %s zu (%s)", (source) => {
+    expect(findings(source)).toBe(0);
+  });
+});
+
+describe("Kein Formular ohne noValidate", () => {
+  it.each([
+    ["<form><input required /></form>", "ohne Attribute"],
+    ['<form className="card" onSubmit={() => {}}><input required /></form>', "mit Eigenschaften"],
+    ['<form method="dialog" />', "selbstschließend"],
+    ['<form className="x">{/* noValidate fehlt */}<input /></form>', "noValidate nur im Inhalt"],
+  ])("meldet %s (%s)", (source) => {
+    expect(findings(source)).toBe(1);
+  });
+
+  it.each([
+    ["<form noValidate onSubmit={() => {}}><input required /></form>", "mit noValidate"],
+    [
+      "<form\n      ref={(element) => element}\n      noValidate\n    >\n      <input />\n    </form>",
+      "noValidate nach einer Pfeilfunktion, über mehrere Zeilen",
+    ],
+    ['<form method="dialog" noValidate />', "selbstschließend mit noValidate"],
   ])("lässt %s zu (%s)", (source) => {
     expect(findings(source)).toBe(0);
   });

@@ -2,21 +2,24 @@ import {
   ACCOUNTS,
   carryForward,
   resolveOwnAccount,
-  isKapitalgesellschaft,
+  gewinnermittlungImJahr,
+  einzelunternehmerVortrag,
+  isEinzelunternehmen,
   type Cents,
   type KontenblattZeile,
   type Kontenrahmen,
-  type PostingLine,
   type SaldenZeile,
   zeilenFuersJournal,
 } from "@haben/core";
-import { and, asc, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents, refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { openingAfter } from "./eroeffnung.ts";
 import { accountName, herkunftVerweise } from "./journal.ts";
 import { UserError } from "../../errors.ts";
+import { BOOKS, type Books, type Posting } from "./ledger-typen.ts";
 
 /*
  * Hauptbuch: einzige Stelle, die ins Journal schreibt (post), dazu Saldenliste und Kontenblatt.
@@ -25,24 +28,11 @@ import { UserError } from "../../errors.ts";
 
 export class LedgerError extends UserError {}
 
-/** Was eine Buchung von den Firmendaten braucht; der Tag der Regelbesteuerung bestimmt den Stand am Buchungstag mit (#2772) */
-const BOOKS = ["kontenrahmen", "rechtsform", "versteuerung", "kleinunternehmer", "regelbesteuerungAb"] as const;
-export type Books = Pick<Company, (typeof BOOKS)[number]>;
+export type { Books, Posting } from "./ledger-typen.ts";
 
 /** Firmendaten für Buchungen, gelesen in der buchenden Transaktion */
 export async function openBooks(tx: Tx): Promise<Company> {
   return loadCompany(tx);
-}
-
-export interface Posting {
-  date: string;
-  description: string;
-  sourceType: (typeof schema.journalEntries.$inferInsert)["sourceType"];
-  sourceId: string;
-  /** Storno: die aufgehobene Buchung */
-  reversesId?: string | null;
-  gbrPartnerNumber?: number | null;
-  lines: PostingLine[];
 }
 
 /**
@@ -71,13 +61,9 @@ export async function datumGesperrt(q: Db | Tx, books: Pick<Books, "kontenrahmen
     return `Das Jahr ${year} ist im Kontenrahmen ${other.kontenrahmen} gebucht, eingestellt ist jetzt ${books.kontenrahmen}. In dieses Jahr lässt sich nach dem Wechsel nichts mehr buchen.`;
   }
   // Mit einer Eröffnung beginnen die Bücher; davor gebucht, zählten die übernommenen Salden doppelt
-  const [opening] = await q
-    .select({ date: schema.journalEntries.date })
-    .from(schema.journalEntries)
-    .where(and(eq(schema.journalEntries.sourceType, OPENING_SOURCE), gt(schema.journalEntries.date, date)))
-    .limit(1);
+  const opening = await openingAfter(q, date);
   if (opening) {
-    return `Die Bücher beginnen am ${opening.date.slice(8, 10)}.${opening.date.slice(5, 7)}.${opening.date.slice(0, 4)} mit der Eröffnung; davor lässt sich nichts buchen.`;
+    return `Die Bücher beginnen am ${opening.slice(8, 10)}.${opening.slice(5, 7)}.${opening.slice(0, 4)} mit der Eröffnung; davor lässt sich nichts buchen.`;
   }
   return null;
 }
@@ -113,8 +99,12 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
     })
     .returning({ id: schema.journalEntries.id });
   const current = await loadCompany(tx);
-  if (BOOKS.some((feld) => current[feld] !== books[feld])) {
-    throw new LedgerError("Kontenrahmen, Rechtsform, Versteuerung oder Kleinunternehmer wurden gerade geändert. Bitte noch einmal buchen.");
+  if (
+    BOOKS.some((feld) => current[feld] !== books[feld]) ||
+    current.bilanzAbJahr !== (books.bilanzAbJahr ?? null) ||
+    current.bilanzEinstieg !== (books.bilanzEinstieg ?? null)
+  ) {
+    throw new LedgerError("Kontenrahmen, Rechtsform, Gewinnermittlung, Versteuerung oder Kleinunternehmer wurden gerade geändert. Bitte noch einmal buchen.");
   }
   // Noch einmal unter der Sperre der Hash-Kette, die das Einfügen genommen hat: Erst jetzt sieht die Prüfung eine Eröffnung
   // oder Buchung, die eine andere Transaktion inzwischen festgeschrieben hat
@@ -155,18 +145,24 @@ const OPENING_SOURCE = "eroeffnung" as const;
  */
 async function openingBalances(start: string, q: Db | Tx = db): Promise<{ kontenrahmen: Kontenrahmen; balances: Map<string, Cents> }> {
   const company = await loadCompany(q);
-  if (!isKapitalgesellschaft(company.rechtsform)) return { kontenrahmen: company.kontenrahmen, balances: new Map() };
+  if (gewinnermittlungImJahr(company, Number(start.slice(0, 4))) !== "bilanz") return { kontenrahmen: company.kontenrahmen, balances: new Map() };
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const rows = await q
     .select({ account: l.account, saldo: sql<string>`sum(${l.debit} - ${l.credit})` })
     .from(l)
     .innerJoin(e, eq(l.entryId, e.id))
-    .where(and(lt(e.date, start), eq(e.kontenrahmen, company.kontenrahmen)))
+    .where(
+      and(
+        lt(e.date, start),
+        eq(e.kontenrahmen, company.kontenrahmen),
+        company.bilanzAbJahr !== null ? gte(e.date, `${company.bilanzAbJahr}-01-01`) : undefined,
+      ),
+    )
     .groupBy(l.account);
   return {
     kontenrahmen: company.kontenrahmen,
-    balances: carryForward(
+    balances: (isEinzelunternehmen(company.rechtsform) ? einzelunternehmerVortrag : carryForward)(
       company.kontenrahmen,
       rows.map((r) => ({ account: r.account, saldo: Number(r.saldo) })),
     ),
@@ -195,23 +191,27 @@ export async function saldenliste(range: LedgerRange, optionen: { aufgeloest?: b
     }
     for (const feld of ["eroeffnung", "vortrag", "soll", "haben", "sollJahr", "habenJahr", "saldo"] as const) vorhanden[feld] += r[feld];
   }
-  return [...summen.values()].sort((a, b) => a.account.localeCompare(b.account)).filter((r) => r.eroeffnung !== 0 || r.soll !== 0 || r.haben !== 0);
+  return [...summen.values()].sort((a, b) => a.account.localeCompare(b.account));
 }
 
 async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<SaldenZeile[]> {
   await refreshOwnAccountNames(q);
   const e = schema.journalEntries;
   const l = schema.journalLines;
+  // Generalumkehr (#2582): Die gespeicherte Gegenbuchung tauscht die Seiten. In den Verkehrszahlen mindert sie die Ursprungsseite.
+  const sollUmsatz = sql`case when ${e.reversesId} is null then ${l.debit} else -${l.credit} end`;
+  const habenUmsatz = sql`case when ${e.reversesId} is null then ${l.credit} else -${l.debit} end`;
   const rows = await q
     .select({
       kontenrahmen: e.kontenrahmen,
       account: l.account,
+      bewegung: sql<boolean>`bool_or(${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE} and (${l.debit} <> 0 or ${l.credit} <> 0))`,
       eroeffnung: sql<string>`coalesce(sum(${l.debit} - ${l.credit}) filter (where ${e.date} < ${from} or ${e.sourceType} = ${OPENING_SOURCE}), 0)`,
-      soll: sql<string>`coalesce(sum(${l.debit}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
-      haben: sql<string>`coalesce(sum(${l.credit}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      soll: sql<string>`coalesce(sum(${sollUmsatz}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      haben: sql<string>`coalesce(sum(${habenUmsatz}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
       eb: sql<string>`coalesce(sum(${l.debit} - ${l.credit}) filter (where ${e.sourceType} = ${OPENING_SOURCE}), 0)`,
-      sollJahr: sql<string>`coalesce(sum(${l.debit}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
-      habenJahr: sql<string>`coalesce(sum(${l.credit}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      sollJahr: sql<string>`coalesce(sum(${sollUmsatz}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      habenJahr: sql<string>`coalesce(sum(${habenUmsatz}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
     })
     .from(l)
     .innerJoin(e, eq(l.entryId, e.id))
@@ -221,14 +221,16 @@ async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<Sa
   const vortrag = await openingBalances(yearStart(from), q);
   // Konten, die nur einen Vortrag haben und im Jahr nicht bebucht sind, stehen trotzdem in der Liste
   const booked = new Set(rows.filter((r) => r.kontenrahmen === vortrag.kontenrahmen).map((r) => r.account));
+  const ohneBewegung = { bewegung: false, eroeffnung: "0", soll: "0", haben: "0", eb: "0", sollJahr: "0", habenJahr: "0" };
   const carriedOnly = [...vortrag.balances.keys()]
     .filter((account) => !booked.has(account))
-    .map((account) => ({ kontenrahmen: vortrag.kontenrahmen, account, eroeffnung: "0", soll: "0", haben: "0", eb: "0", sollJahr: "0", habenJahr: "0" }));
+    .map((account) => ({ account, kontenrahmen: vortrag.kontenrahmen, ...ohneBewegung }));
   return [...rows, ...carriedOnly]
     .sort((a, b) => a.account.localeCompare(b.account))
-    .map((r) => {
+    .flatMap((r) => {
       const carried = r.kontenrahmen === vortrag.kontenrahmen ? (vortrag.balances.get(r.account) ?? 0) : 0;
       const eroeffnung = Number(r.eroeffnung) + carried;
+      if (!r.bewegung && eroeffnung === 0) return [];
       const soll = Number(r.soll);
       const haben = Number(r.haben);
       return {
@@ -243,8 +245,7 @@ async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<Sa
         habenJahr: Number(r.habenJahr),
         saldo: eroeffnung + soll - haben,
       };
-    })
-    .filter((r) => r.eroeffnung !== 0 || r.soll !== 0 || r.haben !== 0);
+    });
 }
 
 /**

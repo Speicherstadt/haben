@@ -198,7 +198,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       "Leipzig",
     ]);
     expect([firma!.zahlungssatz, firma!.schlusssatz_angebot]).toEqual(["Bitte zahle bis {faellig}.", "Gilt bis {gueltig}."]);
-    expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["personal"]);
+    expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["/lohn", "/sv-meldeportal"]);
 
     const kontakte = await sql`select id, kundennummer, name, debitor_nr, lexoffice_id, archived_at from contacts order by name`;
     expect(kontakte.map((k) => [k.id, k.kundennummer, k.name, k.debitor_nr, k.lexoffice_id, k.archived_at !== null])).toEqual([
@@ -283,6 +283,15 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       expect(nachher.ownAccounts).toEqual([expect.objectContaining({ kontenrahmen, account: konto })]);
     },
   );
+
+  it("übersetzt die Fragen einer Datei älterer Versionen in ihre Menüpunkte, feste und unbekannte fallen weg", async () => {
+    const { einrichtungUebernehmen } = await import("../stammdaten/uebernahme.ts");
+    const { withActor } = await import("../../db/actor.ts");
+    await withActor(actor, (tx) =>
+      einrichtungUebernehmen(tx, { ausgeblendeteBereiche: ["anlagen", "mahnwesen", "/rechnungen", "gibtsnicht"], fragenAt: null, offen: [] }),
+    );
+    expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["/anlagen", "/darlehen", "mahnwesen"]);
+  });
 
   it("wartet auf eine gleichzeitige Änderung der Fußzeile, damit zusammengeführt keine fünfte Spalte entsteht (#1651)", async () => {
     await testinstanz();

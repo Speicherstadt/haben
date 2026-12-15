@@ -1,5 +1,5 @@
 {
-  "id": "fcb84df6-e3ed-4d41-8343-3c71c5299e0f",
+  "id": "c4e10e27-68a1-45b2-8115-4746bbe4e8ab",
   "prevId": "64bc066e-4137-4ebc-bff5-9a366d327029",
   "version": "7",
   "dialect": "postgresql",
@@ -4772,13 +4772,6 @@
           "notNull": true,
           "default": false
         },
-        "sphaeren": {
-          "name": "sphaeren",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "elster_datenschutz_at": {
           "name": "elster_datenschutz_at",
           "type": "timestamp with time zone",
@@ -5672,12 +5665,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "sphaere": {
-          "name": "sphaere",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -5744,10 +5731,6 @@
         "cost_centers_name": {
           "name": "cost_centers_name",
           "value": "length(btrim(\"cost_centers\".\"name\")) between 1 and 80"
-        },
-        "cost_centers_sphaere": {
-          "name": "cost_centers_sphaere",
-          "value": "\"cost_centers\".\"sphaere\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and (\n        (\"cost_centers\".\"sphaere\" = 'ideell' and \"cost_centers\".\"code\" = '1') or (\"cost_centers\".\"sphaere\" = 'vermoegensverwaltung' and \"cost_centers\".\"code\" = '2')\n        or (\"cost_centers\".\"sphaere\" = 'zweckbetrieb' and \"cost_centers\".\"code\" ~ '^3[1-9]?$') or (\"cost_centers\".\"sphaere\" = 'wirtschaftlich' and \"cost_centers\".\"code\" ~ '^4[1-9]?$')))"
         }
       },
       "isRLSEnabled": false
@@ -24069,6 +24052,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "paid_in_previous_books": {
+          "name": "paid_in_previous_books",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {

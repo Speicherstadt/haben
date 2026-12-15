@@ -80,6 +80,12 @@ TAG=${RELEASE##*/}
 git fetch --depth 1 origin "refs/tags/$TAG" && git switch --detach FETCH_HEAD
 ```
 
+Auch der gemeinsame Caddy behält seine `proxy/compose.yml` und sein `proxy/Caddyfile`. Fehlt in `compose.yml` unter `ports` die Zeile `- "443:443/udp"`, bleibt der Browser bei HTTP/2. Für HTTP/3 trägst du sie ein, setzt in `Caddyfile` vor `import sites/*.caddy` die globalen Optionen vom Anfang von `deploy/Caddyfile` (`servers { 0rtt off }`, braucht Caddy 2.11) und baust den Caddy einmal mit neuem Image auf; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
+
+```sh
+cd ~/haben/proxy && docker compose pull && docker compose up -d
+```
+
 ### Mit SSO
 
 Jede Instanz ist ein eigener Client beim Anmeldedienst und bekommt eigene Gruppen, `haben-<name>-inhaber` und `haben-<name>-steuerberatung`. Teilten sich Instanzen dieselben Gruppennamen, wäre jedes Mitglied der Inhaber-Gruppe Inhaber in allen Firmen. Das Werkzeug nennt nach `neu` die Gruppen und die Redirect-URI `https://<domain>/api/auth/callback/oidc`; den Client legst du wie unter [Authelia konfigurieren](installation-sso.md#authelia-konfigurieren) an, je Instanz mit eigener `client_id` und eigenem Secret. Das Secret gibst du etwa aus dem Passwortmanager weiter: `pass show haben/firma1 | bun … --oidc-client-secret-stdin`.
@@ -146,13 +152,13 @@ Der mitgelieferte Caddy belegt Port 80 und 443 und kann nur einmal laufen. Jede 
 ```
 firma1.example.de {
 	request_body {
-		max_size 250MB
+		max_size 50MB
 	}
 	reverse_proxy haben-firma1:3000
 }
 firma2.example.de {
 	request_body {
-		max_size 250MB
+		max_size 50MB
 	}
 	reverse_proxy haben-firma2:3000
 }
@@ -175,7 +181,16 @@ Starten, aktualisieren und sichern machst du im Verzeichnis der jeweiligen Insta
 
 ## Weitere Punkte
 
-- **ERiC** lädt jede Instanz einzeln (rund 300 MB). Um Platz zu sparen, entpackst du es einmal nach `/opt/eric` und bindest es überall mit `ERIC_HOME` ein ([ERiC einbinden](installation-anbindungen.md#eric-einbinden)), mit dem Werkzeug über `--eric-home /opt/eric`. Ob ein gemeinsames ERiC als Weitergabe gilt, wenn du Instanzen [für andere betreibst](#für-andere-betreiben), ist nicht geklärt.
+- **ERiC** lädt jede Instanz einzeln (entpackt rund 1,3 GB). Um Platz zu sparen, entpackst du es einmal nach `/opt/eric` und bindest es überall mit `ERIC_HOME` ein ([ERiC einbinden](installation-anbindungen.md#eric-einbinden)), mit dem Werkzeug über `--eric-home /opt/eric`. Ob ein gemeinsames ERiC als Weitergabe gilt, wenn du Instanzen [für andere betreibst](#für-andere-betreiben), ist nicht geklärt.
+- **Einrichtungscode:** Ohne [`HABEN_SETUP_CODE`](installation-konfiguration.md#umgebungsvariablen) erzeugt eine Instanz bei jedem Start einen neuen. Wer noch nicht eingerichtet hat, braucht dann nach jedem Update oder Neustart des Servers einen neuen Code. Mit `HABEN_SETUP_CODE=…` in der `.env` der Instanz bleibt der Code fest, bis das erste Konto angelegt ist. `deploy/compose.yml` reicht ihn noch nicht an die App weiter, deshalb gehört er zusätzlich in die `compose.override.yml`, unter den Dienst `app`, der dort schon steht:
+
+  ```yaml
+      environment:
+        HABEN_SETUP_CODE: ${HABEN_SETUP_CODE:-}
+  ```
+
+  Danach `docker compose up -d`. Hat der Kunde schon einen Code aus dem Log, trag genau diesen ein. Sonst geht jeder mit mindestens 8 Zeichen.
+
 - **Hersteller-ID:** Für deine eigenen Instanzen nimmst du dieselbe ID. Für andere kommen Pflichten dazu, siehe [Für andere betreiben](#für-andere-betreiben).
 
 ## Firma wechseln

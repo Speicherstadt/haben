@@ -13,6 +13,8 @@ Haben setzt Belege mit Typst aus einer Vorlage. Neben den eingebauten Layouts ka
 
 Die Anleitung für Agenten gibt es als Skill, der ohne das Repository von Haben auskommt: alle Felder, Schriften, Pflichtangaben und Prüfungen stehen darin. Haben bietet ihn unter **Einstellungen › Beleggestaltung › Layouts** als „Anleitung für KI-Agenten“ zum Herunterladen an, dazu jedes [eingebaute Layout](beleggestaltung.md#layouts) als Grundlage, Beispieldaten und den Feldvertrag als JSON Schema. Im Repository liegt er unter `.agents/skills/belegvorlage/SKILL.md`.
 
+Für lange Wörter in Positionszellen setzt du den Umbruch in der eigenen Vorlage. In einem heruntergeladenen eingebauten Layout kannst du etwa `zellentext(l.description)` für die Bezeichnung verwenden. Der Helfer misst die verfügbare Zellbreite.
+
 ## Hochladen und zuordnen
 
 > **Keine Gewähr.** Für eigene Layouts übernimmt Haben keine Gewähr. Die Prüfung beim Hochladen findet nur Offensichtliches. Wer ein Layout hochlädt, ist selbst dafür verantwortlich, dass es alle Angaben richtig zeigt und die Belege den gesetzlichen Anforderungen genügen.

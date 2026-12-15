@@ -43,7 +43,8 @@ auftragsbestaetigungen/  Nur wenn vorhanden: festgeschriebene Auftragsbestätigu
                          der Angebotsnummer, sofern vorhanden, und SHA-256.
 lieferscheine/           Nur wenn vorhanden: festgeschriebene Lieferscheine als
                          gespeichertes PDF; lieferscheine.csv mit Datum, Lieferdatum,
-                         Kunde, Auftragsbestätigung, Storno, Ersatz und SHA-256.
+                         Kunde, Auftragsbestätigung, Rechnung, Storno, Ersatz und
+                         SHA-256.
 belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
@@ -58,6 +59,9 @@ buchungen/journal.csv    Journal, eine Zeile je Buchungszeile (Konto, Soll, Habe
 anlagen/anlagenverzeichnis.csv
                          Anlagenverzeichnis des Jahres: Anschaffung, Buchwert am
                          Jahresanfang, Zugang, AfA, Abgang und Buchwert am Jahresende.
+anlagen/fahrzeuge.csv    Nur wenn vorhanden: gemietete und geleaste Fahrzeuge mit
+                         Privatnutzung nach der 1-%-Regel, je Fahrzeug Listenpreis,
+                         Satz, Zeitraum, Monate, Entnahme und Umsatzsteuer im Jahr.
 pauschalen/pauschalen.csv
                          Nur wenn vorhanden: Pauschalen ohne Beleg (Homeoffice-Tage,
                          Fahrten, Verpflegungsmehraufwand, Wege zur Betriebsstätte) mit

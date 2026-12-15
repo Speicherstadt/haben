@@ -47,7 +47,7 @@ describe("Sphären an KOST1 (#497)", () => {
   it("fragt mit eingeschalteten Sphären nach der Sphäre einer neuen KOST1-Kostenstelle", () => {
     const card = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [], gesellschaft: true, sphaeren: true }));
     expect(card).toContain(">Keine Sphäre<");
-    expect(card).toContain("9 ist der Sammelposten ohne Sphäre");
+    expect(card).toContain("Wähle den Sammelposten ausdrücklich aus.");
     expect(card).toContain("die Kennung und die Sphäre bleiben nach dem Anlegen fest");
   });
 

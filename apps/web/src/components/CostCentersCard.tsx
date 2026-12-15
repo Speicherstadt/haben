@@ -1,4 +1,4 @@
-import { SAMMELPOSTEN_KOST1, SPHAERE_KEYS, SPHAEREN, type Sphaere, sphaerenKennungenText, sphaerenKennungProblem } from "@haben/core";
+import { SPHAEREN_AUSWAHL, SPHAEREN_ZUORDNUNGEN, type SphaerenZuordnung, sphaerenKennungenText, sphaerenKennungProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -55,11 +55,14 @@ export function CostCentersCard({
   );
 }
 
-const sphaereLesen = (value: string): Sphaere | null => SPHAERE_KEYS.find((key) => key === value) ?? null;
+const sphaereLesen = (value: string): SphaerenZuordnung | null => SPHAEREN_AUSWAHL.find((key) => key === value) ?? null;
 
-function kennungHinweis(sphaere: Sphaere | null, mitSphaeren: boolean): string {
-  if (sphaere) return `Für ${SPHAEREN[sphaere]}: ${sphaerenKennungenText(sphaere)}.`;
-  return mitSphaeren ? `Bis zu 36 Zeichen; ${SAMMELPOSTEN_KOST1} ist der Sammelposten ohne Sphäre.` : "Bis zu 36 Zeichen, etwa KFZ_A.";
+function kennungHinweis(sphaere: SphaerenZuordnung | null, mitSphaeren: boolean): string {
+  if (sphaere) {
+    const standard = sphaerenKennungenText(sphaere);
+    return `Üblich ist ${standard}. Schon vergeben? Stimme eine freie Kennung mit der Kanzlei ab.`;
+  }
+  return mitSphaeren ? "Bis zu 36 Zeichen. Wähle den Sammelposten ausdrücklich aus." : "Bis zu 36 Zeichen, etwa KFZ_A.";
 }
 
 function NewCostCenterForm({ busy, run, sphaeren }: Action & { sphaeren: boolean }) {
@@ -68,7 +71,7 @@ function NewCostCenterForm({ busy, run, sphaeren }: Action & { sphaeren: boolean
   const [dimension, setDimension] = useState<CostCenter["dimension"]>("kost1");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [gewaehlt, setSphaere] = useState<Sphaere | null>(null);
+  const [gewaehlt, setSphaere] = useState<SphaerenZuordnung | null>(null);
   // Eine Sphäre gibt es nur an KOST1 und nur, wenn die Firma Sphären erfasst
   const mitSphaere = sphaeren && dimension === "kost1";
   const sphaere = mitSphaere ? gewaehlt : null;
@@ -115,7 +118,7 @@ function NewCostCenterForm({ busy, run, sphaeren }: Action & { sphaeren: boolean
                 {...control}
                 value={sphaere ?? ""}
                 onChange={(value) => setSphaere(sphaereLesen(value))}
-                options={[{ value: "", label: "Keine Sphäre" }, ...SPHAERE_KEYS.map((key) => ({ value: key, label: SPHAEREN[key] }))]}
+                options={[{ value: "", label: "Keine Sphäre" }, ...SPHAEREN_AUSWAHL.map((key) => ({ value: key, label: SPHAEREN_ZUORDNUNGEN[key] }))]}
                 disabled={busy}
               />
             )}
@@ -171,7 +174,7 @@ function CostCenterRow({ center, busy, run, mitSphaeren }: { center: CostCenter;
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         <div className="mono small muted">{`${center.dimension.toUpperCase()} · ${center.code}`}</div>
         <div>{center.name}</div>
-        {mitSphaeren && center.sphaere && <span className="small muted">{SPHAEREN[center.sphaere]}</span>}
+        {mitSphaeren && center.sphaere && <span className="small muted">{SPHAEREN_ZUORDNUNGEN[center.sphaere]}</span>}
         {archived && <span className="small muted">Archiviert</span>}
       </div>
       {editing === null ? (

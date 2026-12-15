@@ -1,4 +1,4 @@
-import { sphaerenAktiv, sphaerenKennungProblem, type Sphaere } from "@haben/core";
+import { sphaerenAktiv, sphaerenKennungProblem, type SphaerenZuordnung } from "@haben/core";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -15,7 +15,7 @@ export interface CostCenter {
   code: string;
   name: string;
   /** Sphäre einer steuerbegünstigten Körperschaft (#497), nur an KOST1; fest ab dem Anlegen */
-  sphaere: Sphaere | null;
+  sphaere: SphaerenZuordnung | null;
   archivedAt: Date | null;
 }
 
@@ -43,7 +43,7 @@ function costCenterName(value: string): string {
 }
 
 /** Eine Sphäre nur an KOST1, mit der Kennung der Sphäre und wenn die Firma Sphären erfasst (#497) */
-async function checkSphaere(tx: Tx, dimension: CostCenterDimension, code: string, sphaere: Sphaere | null): Promise<void> {
+async function checkSphaere(tx: Tx, dimension: CostCenterDimension, code: string, sphaere: SphaerenZuordnung | null): Promise<void> {
   if (sphaere === null) return;
   if (dimension !== "kost1") throw new CostCenterError("Eine Sphäre gibt es nur an KOST1.", { felder: ["sphaere"] });
   const problem = sphaerenKennungProblem(code, sphaere);
@@ -58,7 +58,7 @@ export async function createCostCenter(
     code: requestedCode,
     name: requestedName,
     sphaere = null,
-  }: { dimension: CostCenterDimension; code: string; name: string; sphaere?: Sphaere | null },
+  }: { dimension: CostCenterDimension; code: string; name: string; sphaere?: SphaerenZuordnung | null },
 ): Promise<string> {
   const code = requestedCode.trim();
   // DATEV-Buchungsstapel: KOST1/KOST2, bis zu 36 Zeichen (Buchstaben, Ziffern, Unterstriche und Leerzeichen).

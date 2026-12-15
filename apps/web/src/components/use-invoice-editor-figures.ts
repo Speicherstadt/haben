@@ -6,7 +6,7 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { einzigerAnsprechpartner } from "../lib/invoice.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import type { SavedContact } from "./ContactForm.tsx";
-import { deliveryVorgabe } from "./DeliveryAddressFields.tsx";
+import { deliveryNachKundenwechsel } from "./DeliveryAddressFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
 import { abschnitteFuerFelder } from "./invoice-editor-abschnitte.ts";
 import { editorFieldErrors, editorLines, editorNumber, editorPayment } from "./invoice-editor-figures.ts";
@@ -15,7 +15,7 @@ import type { InvoiceEditorState } from "./use-invoice-editor-state.ts";
 // Aus dem Eingabestand abgeleitet: Summen, Nummer, Fälligkeit, Prüfung der Felder; dazu die Auswahl, die weitere Felder mitsetzt
 
 export function useInvoiceEditorFigures(state: InvoiceEditorState) {
-  const { aufklappen, contactId, contacts, markTouched, setAttempted } = state;
+  const { aufklappen, contactId, contacts, setAttempted } = state;
   const contact = contacts.find((c) => c.id === contactId) ?? null;
   const contactChoices: ContactChoice[] = useMemo(
     () =>
@@ -48,10 +48,9 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
   };
   /** Nur die Felder einer Position, etwa vor „Als Artikel speichern“; Fehler anderer Felder bleiben, wie sie sind */
   const pruefePosition = (key: number) => {
-    markTouched(key);
     if (checkNur(POSITIONS_FELDER.map((feld) => positionsSchluessel(key, feld)))) return true;
     // Das erste Feld mit Fehler dieser Position, nicht das des Formulars: Andere Positionen können schon markiert sein
-    document.querySelector<HTMLElement>(`[aria-describedby^="pos-fehler-${key}-"]`)?.focus();
+    document.querySelector<HTMLElement>(`[data-line-key="${key}"] [aria-invalid="true"]`)?.focus();
     return false;
   };
   const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number);
@@ -101,11 +100,8 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
       const vorgabe = contacts.find((c) => c.id === value)?.bankverbindungId;
       setBankverbindungId(bankverbindungen.some((b) => b.id === vorgabe) ? vorgabe! : "");
     }
-    // Lieferanschrift (#913): die Vorgabe des neuen Kunden; ohne Vorgabe fällt nur eine gespeicherte des bisherigen weg
-    if (value !== contactId) {
-      const vorgabe = deliveryVorgabe(contacts.find((c) => c.id === value)?.lieferanschriften);
-      if (vorgabe.art === "gespeichert" || delivery.art === "gespeichert") setDelivery(vorgabe);
-    }
+    // Lieferanschrift (#913)
+    if (value !== contactId) setDelivery(deliveryNachKundenwechsel(delivery, contacts.find((c) => c.id === value)?.lieferanschriften));
     if (chosen?.defaultFormat) setFormat(chosen.defaultFormat);
     else if (chosen?.leitwegId) setFormat("xrechnung-cii");
     if (chosen) setLanguage(chosen.language ?? "de");

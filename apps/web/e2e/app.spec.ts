@@ -1,3 +1,5 @@
+import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
+import { betragFeld, kopfAktion, nachweisWaehlen, summen } from "./dauerbeleg.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
@@ -45,6 +47,7 @@ let pageErrors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser));
+  await vorschauBilderMerken(page);
 });
 
 test.afterAll(async () => {
@@ -127,11 +130,7 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   // Die Vorschau im Editor übernimmt Akzentfarbe und Grautöne (#222): Text #191F27 statt des grünlichen #16211C
   await go("/rechnungen/neu");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
-  const blatt = () =>
-    vorschau
-      .locator(".sheet-page img")
-      .first()
-      .evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).text());
+  const blatt = () => vorschauSvg(vorschau.locator(".sheet-page img").first());
   await expect.poll(blatt).toContain('fill="#191f27"');
   await go("/einstellungen?bereich=gestaltung");
   await akzent.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
@@ -202,6 +201,55 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await expect(logoZeichen).toHaveCount(0);
 });
 
+test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", async () => {
+  await go("/bank");
+  await expect(page.locator(".page-head").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Datei importieren", exact: true })).toHaveCount(0);
+  await go("/einstellungen?bereich=bank");
+  await expect(page.getByText("Noch keine Verbindungen.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Banken", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Zahlungsdienstleister", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Stores und Marktplätze" })).toHaveCount(0);
+  const sync = page.getByRole("button", { name: "Alle abrufen", exact: true });
+  await expect(sync).toHaveText("");
+  await expect(sync).toHaveAttribute("title", "Alle abrufen");
+
+  await kontoVerbinden(page, "Zahlungsdienstleister hinzufügen");
+  const anbieter = page.getByRole("dialog", { name: "Zahlungsdienstleister hinzufügen" }).getByRole("combobox", { name: "Anbieter" });
+  await anbieter.click();
+  for (const name of ["Google Play", "App Store", "Etsy Payments", "Amazon"]) {
+    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("option", { name: "Vivid Business", exact: true })).toHaveCount(0);
+  await anbieter.fill("Etsy");
+  await anbieter.press("Enter");
+  await page.getByRole("radio", { name: "Unter Verbindungen", exact: true }).check();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Etsy Payments", exact: true }).getByLabel("App-Schlüssel (keystring)")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Amazon-Abrechnungen" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Vivid Business" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Google Play und App Store" })).toHaveCount(0);
+  // Eine Wahl ohne gespeicherten Zugang legt noch keine Verbindung an.
+  await go("/einstellungen?bereich=bank");
+  await expect(page.getByRole("region", { name: "Stores und Marktplätze" })).toHaveCount(0);
+  await kontoVerbinden(page, "Bank hinzufügen");
+  await expect(page.getByRole("dialog", { name: "Wie verbinden?" })).toBeVisible();
+  await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
+});
+
+test("Review 2908: Hover-Hilfe lässt sich ohne Fokuswechsel mit Escape schließen", async () => {
+  await go("/einstellungen?bereich=bank");
+  const sync = page.getByRole("button", { name: "Alle abrufen", exact: true });
+  const hilfe = page.getByRole("button", { name: "Was ist der automatische Kontoabruf?" });
+  await sync.focus();
+  await hilfe.hover();
+  await expect(hilfe).toHaveAttribute("aria-expanded", "true");
+  await expect(sync).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(hilfe).toHaveAttribute("aria-expanded", "false");
+  await expect(sync).toBeFocused();
+});
+
 test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
@@ -209,10 +257,10 @@ test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await expect(form.getByRole("link", { name: "Bank", exact: true })).toHaveAttribute("href", "/bank");
 });
 
-test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „+ Zeile“ (#2233)", async () => {
+test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „Zeile hinzufügen“ (#2233)", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
-  const zeile = form.getByRole("button", { name: "+ Zeile" });
+  const zeile = form.getByRole("button", { name: "Zeile hinzufügen" });
   const grund = form.getByText("Höchstens 20 Zeilen je Buchung.");
   await expect(grund).toHaveCount(0);
   for (let n = 2; n < 20; n++) await zeile.click();
@@ -343,7 +391,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   // Der Entwurf trägt seinen Status neben dem Titel wie die festgeschriebene Rechnung (DESIGN.md, Seitenkopf)
   await expect(page.locator(".main > .page-head .title-with-status .status-draft")).toHaveText("Entwurf");
   // Ohne Kunden gibt es noch kein Dokument: der Knopf sagt es am Feld Kunde (DESIGN.md, Gesperrte Knöpfe)
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
@@ -352,7 +400,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   let file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(
@@ -365,11 +413,11 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
 
   // Gespeichert: der Knopf lädt direkt; nach einer Änderung speichert er wieder zuerst
   await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF", exact: true })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF herunterladen", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.getByLabel("Menge Position 1").fill("3");
   download = page.waitForEvent("download");
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-/);
   await expect(page.getByText("Entwurf gespeichert, das PDF ist heruntergeladen.")).toBeVisible();
@@ -598,10 +646,9 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   const schalter = (name: string) => page.getByRole("checkbox", { name, exact: true });
   const aendern = async (sichtbar: boolean) => {
     await go(bereiche);
-    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) {
-      await schalter(name).setChecked(sichtbar);
-      await expect(schalter(name)).toBeEnabled();
-    }
+    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) await schalter(name).setChecked(sichtbar);
+    // Gespeichert wird nacheinander; die Meldung des letzten Klicks kommt erst, wenn beides gespeichert ist
+    await expect(page.getByText(`Rechnungen schreiben ist ${sichtbar ? "wieder sichtbar" : "ausgeblendet"}.`)).toBeVisible();
   };
   await aendern(false);
   try {
@@ -681,6 +728,16 @@ test("Überweisung als SEPA-Datei: offenen Beleg wählen, Datei herunterladen, V
   await accountForm.getByRole("button", { name: "Konto anlegen" }).click();
   // Das neue Konto ist gewählt: seine Karte steht in der Leiste (#1951)
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Girokonto/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".page-head").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Umsätze" }).getByRole("button", { name: "Datei importieren", exact: true })).toBeVisible();
+
+  await go("/einstellungen?bereich=bank");
+  const giro = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Girokonto", exact: true }) });
+  await expect(giro.getByRole("button", { name: /importieren/ })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Saldo", exact: true })).toHaveCount(0);
+  await giro.getByRole("button", { name: "Weitere Aktionen für Girokonto" }).click();
+  await expect(page.getByRole("menuitem", { name: "Datei importieren …" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await go("/ueberweisungen");
   const form = page.getByRole("form", { name: "SEPA-Überweisung erzeugen" });
@@ -1019,9 +1076,13 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
   await expect(page.getByText("Archivleistung")).toBeVisible();
   await expect(page.getByText("Abgelehnt", { exact: true })).toBeVisible();
   const attempts = page.getByRole("region", { name: "PDF-Abrufprotokoll" });
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
-  await expect(attempts.locator("pre")).toContainText('"status": "300"');
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
+  // Je Versuch eine Zeile, der Rohzustand im Dialog (#355)
+  await expect(attempts).toContainText("Buchhaltungsversion 1.0");
+  await attempts.getByRole("button", { name: /^PDF-Abruf vom / }).click();
+  const versuch = page.getByRole("dialog", { name: /^PDF-Abruf vom / });
+  await expect(versuch.locator("pre")).toContainText('"status": "300"');
+  await versuch.getByRole("button", { name: "Schließen" }).click();
+  await expect(versuch).toBeHidden();
   const preview = await browser.newPage();
   await preview.setContent("<h1>Beispielangebot AN-ARCHIV-1</h1><p>Archivkunde GmbH</p><p>Archivleistung: 2 Stück, 100,00 EUR netto, 119,00 EUR brutto</p>");
   const pdf = await preview.pdf({ format: "A4" });
@@ -1183,29 +1244,54 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await warteAufSeite(page);
   await page.getByLabel("Bezeichnung").fill("Büromiete Hafenstraße");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await page.getByLabel("Vertrags- oder Kundennummer (optional)").fill("MV-2026-17");
+  // Kategorie vor der Vertragsnummer: Die Liste der Lieferanten schließt mit dem nächsten Feld
   // Eigene Kategorie für Miete (#312): DATEV 4210 bzw. 6310
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
   await page.getByLabel("Erster Beleg am").fill(termin);
   await page.getByLabel("Fällig Tage nach dem Termin").fill("3");
+  // Die Seitenspalte nennt die folgenden Termine; ein vertipptes Ende lässt sie weg, statt nach dem vorigen Ende zu rechnen
+  const danach = page.getByText(/^Danach am /);
+  await expect(danach).toBeVisible();
+  const ende = page.getByLabel("Endet nach dem (optional)");
+  await ende.fill("31.02.2099");
+  await ende.blur();
+  await expect(danach).toBeHidden();
+  await ende.fill("");
+  await ende.blur();
+  await expect(danach).toBeVisible();
   await page
     .locator("input[type=file]")
     .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Mietvertrag Hafenstrasse 5"])) }]);
   // Ohne Steuerausweis gibt es keine Vorsteuer; der Vertrag weist sie hier aus (Option nach § 9 UStG)
-  await expect(page.getByText(/Vorsteuer nur mit einem Dokument/)).toBeVisible();
-  await page.getByLabel("Steuersatz 1").selectOption("1900");
-  await page.getByLabel(/^Weist die Umsatzsteuer gesondert aus/).check();
-  await page.getByLabel("Netto 1").fill("500,00");
-  await expect(page.getByLabel("Umsatzsteuer 1")).toHaveValue("95,00");
-  await expect(page.getByText("Je Termin: 500,00 € netto + 95,00 € Umsatzsteuer = 595,00 €")).toBeVisible();
+  await expect(page.getByText(/Ohne Steuerausweis ziehst du keine Vorsteuer ab/)).toBeVisible();
+  // Der Steuerausweis setzt den Satz auf 19 %; ohne ihn steht er fest auf 0 %
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await expect(page.getByRole("combobox", { name: "Steuersatz Position 1", exact: true })).toHaveText("19 %");
+  await betragFeld(page, "Netto", 1).fill("500,00");
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("95,00");
+  await expect(summen(page)).toContainText(/Gesamt je Beleg\s*595,00\s€/);
+  // Die Vertragsnummer steht offen in den Vorlagedaten, sie ist bei der Miete der Normalfall (#355)
+  await page.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Büromiete Hafenstraße" })).toBeVisible();
   await expect(page.getByRole("link", { name: "mietvertrag.pdf" })).toBeVisible();
 
-  // Der Termin liegt zurück: der Lauf legt den Beleg „Zu prüfen“ an, gebucht wird nichts
+  // Der Termin liegt zurück: der Knopf öffnet die Rückfrage (#3094), Abbrechen legt nichts an, erst die Aktion startet den Lauf
   await go("/dauerbelege");
-  await page.getByRole("button", { name: "1 fällige jetzt anlegen" }).click();
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "1 fälligen Beleg jetzt anlegen?" });
+  await expect(rueckfrage).toBeVisible();
+  await expect(rueckfrage).toContainText("Betroffene Vorlagen");
+  await expect(rueckfrage).toContainText("Erster Termin");
+  await expect(rueckfrage).toContainText("Letzter Termin");
+  await expect(rueckfrage).toContainText("„Abbrechen“ legt nichts an.");
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toBeHidden();
+  await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeHidden();
+  await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("0 Belege");
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  await page.getByRole("dialog", { name: "1 fälligen Beleg jetzt anlegen?" }).getByRole("button", { name: "Beleg anlegen" }).click();
   await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("1 zu prüfen");
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("Miete für Geschäftsräume");
@@ -1262,9 +1348,9 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await page.getByRole("link", { name: "Büromiete Hafenstraße" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
-  await page.getByRole("button", { name: "Pausieren" }).click();
+  await kopfAktion(page, "Pausieren");
   await expect(page.getByText(/Pausiert: Bis zum Fortsetzen/)).toBeVisible();
-  await page.getByRole("button", { name: "Fortsetzen" }).click();
+  await kopfAktion(page, "Fortsetzen");
   await expect(page.getByText(/Aktiv: Haben legt zu jedem Termin/)).toBeVisible();
 });
 
@@ -1375,10 +1461,10 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
       for (const [id, number, accountingTypeId] of [
         ["901", "GS-E2E-1", "E2E-1"],
         ["902", "GS-E2E-2", "E2E-2"],
-      ])
+      ] as const)
         await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
           values (${`creditnote/${id}`}, 'sevdesk', ${runId}, 'creditnote', 'einnahme', ${number}, '2019-03-10', 'open', 'Erfundene Agentur', -10000, -1900, -11900,
-          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id!, accountingTypeId!))})`;
+          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id, accountingTypeId))})`;
     });
     await go("/archiv?ansicht=belege&jahr=2019");
     await expect(page.getByRole("link", { name: /GS-E2E-1/ })).toContainText("Ausgabe-Gutschrift");
@@ -1552,21 +1638,22 @@ test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nu
   }
 });
 
-test("Suchmaschinen: Seiten und API tragen noindex im Antwortkopf, die Seite auch im Seitenkopf (#2559)", async ({ playwright, baseURL }) => {
+test("Suchmaschinen: Seiten und API tragen noindex im Antwortkopf, die Seite auch im Seitenkopf (#2559)", async ({ browser, baseURL }) => {
   // Ein Kontext ohne Anmeldung: so sieht ein Crawler die Instanz
-  const anonym = await playwright.request.newContext({ baseURL: baseURL! });
+  const anonym = await browser.newContext({ baseURL, javaScriptEnabled: false });
   try {
     for (const pfad of ["/login", "/setup", "/api/health", "/gibt-es-nicht", "/favicon.svg", "/manifest.webmanifest"]) {
-      const antwort = await anonym.get(pfad, { maxRedirects: 0 });
+      const antwort = await anonym.request.get(pfad, { maxRedirects: 0 });
       expect(antwort.headers()["x-robots-tag"], pfad).toBe("noindex, nofollow");
     }
-    const login = await anonym.get("/login");
-    expect(await login.text()).toMatch(/<meta name="robots" content="noindex"\s*\/?>/);
+    const seite = await anonym.newPage();
+    const login = await seite.goto("/login");
+    await expect(seite.locator('head meta[name="robots"]')).toHaveAttribute("content", "noindex");
     // Die Caches der Antworten bleiben, wie sie sind
-    expect((await anonym.get("/login")).headers()["cache-control"]).toBe("private, no-store");
-    expect((await anonym.get("/favicon.svg")).headers()["cache-control"]).toBe("no-cache");
+    expect(login?.headers()["cache-control"]).toBe("private, no-store");
+    expect((await anonym.request.get("/favicon.svg")).headers()["cache-control"]).toBe("no-cache");
   } finally {
-    await anonym.dispose();
+    await anonym.close();
   }
 });
 

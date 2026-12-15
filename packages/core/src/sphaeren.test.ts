@@ -24,20 +24,33 @@ describe("Sphären (#497)", () => {
     expect(alle).not.toContain(SAMMELPOSTEN_KOST1);
   });
 
+  it("erlaubt Ersatzkennungen, ohne die Zuordnung anderer Sphären zu übernehmen", () => {
+    expect(sphaerenKennungProblem("1_VEREIN", "ideell")).toBeNull();
+    expect(sphaerenKennungProblem("2_ZINS", "vermoegensverwaltung")).toBeNull();
+    expect(sphaerenKennungProblem("KULTUR", "zweckbetrieb")).toBeNull();
+    expect(sphaerenKennungProblem("9_ALT", "sammelposten")).toBeNull();
+    expect(sphaerenKennungProblem("1", "sammelposten")).not.toBeNull();
+  });
+
+  it("deutet eine vorhandene 9 nicht nachträglich als Sammelposten", () => {
+    expect(sphaerenGruppe("9", new Map())).toBe("ohneSphaere");
+    expect(sphaerenGruppe("9_NEU", new Map([["9_NEU", "sammelposten"]]))).toBe("sammelposten");
+  });
+
   it("nennt die Kennungen lesbar", () => {
     expect(sphaerenKennungenText("ideell")).toBe("1");
     expect(sphaerenKennungenText("zweckbetrieb")).toBe("3 oder 31 bis 39");
     expect(sphaerenKennungenText("wirtschaftlich")).toBe("4 oder 41 bis 49");
   });
 
-  it("lässt nur Kennungen der gewählten Sphäre zu", () => {
+  it("hält Standardkennungen für die zugehörige Sphäre frei", () => {
     expect(sphaerenKennungProblem("1", "ideell")).toBeNull();
     expect(sphaerenKennungProblem("31", "zweckbetrieb")).toBeNull();
     expect(sphaerenKennungProblem("49", "wirtschaftlich")).toBeNull();
-    expect(sphaerenKennungProblem("3", "ideell")).toBe("Für „Ideeller Bereich“ ist die Kennung 1.");
-    expect(sphaerenKennungProblem("41", "zweckbetrieb")).toBe("Für „Zweckbetrieb“ ist die Kennung 3 oder 31 bis 39.");
-    expect(sphaerenKennungProblem("30", "zweckbetrieb")).not.toBeNull();
-    expect(sphaerenKennungProblem("ZB_SPORT", "zweckbetrieb")).not.toBeNull();
+    expect(sphaerenKennungProblem("3", "ideell")).toBe("Die Kennung 3 ist für „Zweckbetrieb“ reserviert.");
+    expect(sphaerenKennungProblem("41", "zweckbetrieb")).toBe("Die Kennung 41 ist für „Wirtschaftlicher Geschäftsbetrieb“ reserviert.");
+    expect(sphaerenKennungProblem("30", "zweckbetrieb")).toBeNull();
+    expect(sphaerenKennungProblem("ZB_SPORT", "zweckbetrieb")).toBeNull();
   });
 
   it("hält den Sammelposten 9 frei von jeder Sphäre", () => {
@@ -63,6 +76,7 @@ describe("Gruppen des Sphärenberichts (#497)", () => {
   const sphaeren = new Map([
     ["1", "ideell"],
     ["31", "zweckbetrieb"],
+    ["9", "sammelposten"],
   ] as const);
 
   it("ordnet eine Kennung ihrer Sphäre zu und hält Sammelposten, Kennungen ohne Sphäre und leeres KOST1 auseinander", () => {

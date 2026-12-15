@@ -1,5 +1,5 @@
 import { RECHTSFORMEN, type Rechtsform, regelbesteuerungAbNach, type VatFrequency } from "@haben/core";
-import { BEREICHE, type BereichId } from "./bereiche.ts";
+import { antwortNachAusblendung, BEREICHE, type BereichId } from "./bereiche.ts";
 import { formatDate } from "./format.ts";
 
 /*
@@ -80,8 +80,10 @@ export function antwortenAus(stand: Stand): Antworten {
   const offen = (frage: OffeneFrage) => !entschieden || stand.einrichtungOffen.includes(frage);
   const bereiche: Partial<Record<BereichId, boolean>> = {};
   for (const { id } of BEREICHE) {
-    if (stand.ausgeblendet.includes(id)) bereiche[id] = false;
-    else if (stand.eingerichtet || (id === "personal" && stand.hatMitarbeiter)) bereiche[id] = true;
+    // Ist nur ein Teil der Menüpunkte ausgeblendet, bleibt die Frage offen; ohne Antwort ändert das Speichern daran nichts
+    const antwort = antwortNachAusblendung(id, stand.ausgeblendet);
+    if (antwort === false) bereiche[id] = false;
+    else if (antwort && (stand.eingerichtet || (id === "personal" && stand.hatMitarbeiter))) bereiche[id] = true;
   }
   return {
     selbstaendig: offen("rechtsform") ? null : selbstaendigAus(stand.rechtsform, stand.einkunftsart),

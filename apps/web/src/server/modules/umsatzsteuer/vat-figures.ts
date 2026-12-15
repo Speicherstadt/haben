@@ -1,4 +1,4 @@
-import { lastMonthOfPeriod, periodRange, type Cents, type ReverseChargeIn, type TaxTreatment, type VatPeriod } from "@haben/core";
+import { lastMonthOfPeriod, periodRange, type Cents, type ReverseChargeIn, type Section4Provision, type TaxTreatment, type VatPeriod } from "@haben/core";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 import { entnahmeQuellen } from "./entnahme-quellen.ts";
 import { vorsteuerAusBelegen } from "./vorsteuer-belege.ts";
@@ -20,6 +20,8 @@ export interface RevenueSource {
   type: "payment" | "invoice" | "entnahme" | "ausbuchung" | "direkt" | "kasse";
   /** Bei Entnahmen: das Fahrzeug bzw. die entnommene Anlage */
   assetId?: string;
+  /** Bei der Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085): das Fahrzeug */
+  vehicleId?: string;
   /** Bei Ausbuchungen: Skonto gewährt oder Forderungsausfall (dieser zählt bei 19 % und 7 % zusätzlich in Kz 50) */
   writeOffKind?: "skonto" | "forderungsausfall";
   /** Bei Direktbuchungen: der Bankumsatz */
@@ -33,6 +35,8 @@ export interface RevenueSource {
   treatment: TaxTreatment;
   /** Befreiungsgrund der Rechnung, bei „steuerfrei“ die Quelle der Nummer in § 4 UStG für die Zeilen 46/47 der Erklärung */
   exemptionReason?: string;
+  /** Strukturierte Vorschrift bei direkt gebuchten steuerfreien Erlösen */
+  exemptionProvision?: Section4Provision;
   rate: number;
   base: Cents;
   tax: Cents;
@@ -88,7 +92,7 @@ export interface VatFigures {
   kz84: Cents;
   kz85: Cents;
   kz67: Cents;
-  /** Steuerfreie Lieferungen mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr (43) */
+  /** Steuerfreie Umsätze mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr und § 4 Nr. 2 bis 7 (43) */
   kz41: Cents;
   kz43: Cents;
   /** Innergemeinschaftlicher Erwerb: Bemessungsgrundlagen 19 % (89) und 7 % (93) mit der Erwerbsteuer laut Beleg, Vorsteuer (61) */

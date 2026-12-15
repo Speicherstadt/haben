@@ -1,10 +1,9 @@
 import {
   addDays,
-  sphaerenAktiv,
   guvArt,
   resolveOwnAccount,
-  SAMMELPOSTEN_KOST1,
-  SPHAEREN,
+  sphaerenAktiv,
+  SPHAEREN_ZUORDNUNGEN,
   SPHAEREN_GRUPPEN,
   sphaerenGruppe,
   type Cents,
@@ -20,14 +19,13 @@ import { listCostCenters } from "../kostenstellen/index.ts";
 /*
  * Sphärenbericht (#497): Erträge und Aufwendungen je Sphäre nach Buchungsdatum, aus dem Journal. Die Sphäre steht an der
  * KOST1-Kostenstelle, deren Kennung die Buchungszeile trägt; weil sie ab dem Anlegen fest ist, bleibt eine frühere Buchung
- * in ihrer Sphäre. Neben den vier Sphären stehen der Sammelposten (KOST1 9), Kennungen ohne Sphäre und Zeilen ohne KOST1.
+ * in ihrer Sphäre. Neben den vier Sphären stehen der ausdrücklich zugeordnete Sammelposten, Kennungen ohne Sphäre und Zeilen ohne KOST1.
  * Zusammen ergeben sie das Ergebnis der GuV desselben Zeitraums: Ertrag und Aufwand sind die Konten, die abschluss in
  * @haben/core in die GuV stellt, bei eigenen Sachkonten das Konto darüber (wie die Saldenliste, aufgeloest).
  */
 
 const GRUPPEN_NAMEN: Record<SphaerenGruppe, string> = {
-  ...SPHAEREN,
-  sammelposten: `Sammelposten (KOST1 ${SAMMELPOSTEN_KOST1})`,
+  ...SPHAEREN_ZUORDNUNGEN,
   ohneSphaere: "KOST1 ohne Sphäre",
   ohneZuordnung: "Ohne Zuordnung",
 };

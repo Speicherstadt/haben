@@ -44,3 +44,4 @@ export { bwaForm01Anlagen, bwaForm01Konten, type BwaForm01Anlage, type BwaForm01
 export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-export.ts";
 export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { sphaerenBericht } from "./sphaeren-bericht.ts";
+export { kundenBericht, type KundenBericht, type KundenZeile } from "./kunden.ts";

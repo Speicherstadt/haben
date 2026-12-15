@@ -73,13 +73,14 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
       const [head] = await sql`select max(seq) as seq from audit_log`;
       const oldState = async () => ({
         invoice:
-          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice')::text as bytes from invoices i where id=${oldId}`,
+          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id')::text as bytes from invoices i where id=${oldId}`,
         invoiceLines:
-          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price')::text as bytes from invoice_lines l where invoice_id=${oldId} order by id`,
+          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price'-'confirmation_position')::text as bytes from invoice_lines l where invoice_id=${oldId} order by id`,
         invoiceTaxes: await sql`select to_jsonb(t)::text as bytes from invoice_taxes t where invoice_id=${oldId} order by rate`,
         entry: await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e where id=${entryId}`,
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l where entry_id=${entryId} order by id`,
-        seals: await sql`select to_jsonb(s)::text as bytes from seals s where row_id in (${oldId},${entryId}) order by id`,
+        // Die Migration der Siegel (0480, #2780) trägt das Format 0 nach
+        seals: await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s where row_id in (${oldId},${entryId}) order by id`,
         audit: await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${head!.seq} order by seq`,
       });
       const unchanged = await oldState();

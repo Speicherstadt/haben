@@ -20,11 +20,16 @@ export type Sphaere = keyof typeof SPHAEREN;
 
 export const SPHAERE_KEYS = Object.keys(SPHAEREN) as [Sphaere, ...Sphaere[]];
 
+/** Auch der Sammelposten wird ausdrücklich zugeordnet. Eine alte Kennung 9 behält ihre bisherige Bedeutung. */
+export const SPHAEREN_ZUORDNUNGEN = { ...SPHAEREN, sammelposten: "Sammelposten" } as const;
+export type SphaerenZuordnung = keyof typeof SPHAEREN_ZUORDNUNGEN;
+export const SPHAEREN_AUSWAHL = [...SPHAERE_KEYS, "sammelposten"] as const;
+
 /**
  * Gruppen des Sphärenberichts: die vier Sphären, der Sammelposten, KOST1-Kennungen ohne Sphäre und Zeilen ohne KOST1.
  * Zusammen ergeben sie das Ergebnis der GuV.
  */
-export const SPHAEREN_GRUPPEN = [...SPHAERE_KEYS, "sammelposten", "ohneSphaere", "ohneZuordnung"] as const;
+export const SPHAEREN_GRUPPEN = [...SPHAEREN_AUSWAHL, "ohneSphaere", "ohneZuordnung"] as const;
 
 export type SphaerenGruppe = (typeof SPHAEREN_GRUPPEN)[number];
 
@@ -33,7 +38,7 @@ export const SAMMELPOSTEN_KOST1 = "9";
 
 const zehner = (basis: number) => Array.from({ length: 9 }, (_, i) => String(basis * 10 + i + 1));
 
-/** Zulässige KOST1-Kennungen je Sphäre */
+/** Standardkennungen je Sphäre */
 export const SPHAEREN_KENNUNGEN: Record<Sphaere, readonly string[]> = {
   ideell: ["1"],
   vermoegensverwaltung: ["2"],
@@ -41,24 +46,26 @@ export const SPHAEREN_KENNUNGEN: Record<Sphaere, readonly string[]> = {
   wirtschaftlich: ["4", ...zehner(4)],
 };
 
+const kennungen = (zuordnung: SphaerenZuordnung) => (zuordnung === "sammelposten" ? [SAMMELPOSTEN_KOST1] : SPHAEREN_KENNUNGEN[zuordnung]);
+
 /** Die Kennungen einer Sphäre zum Lesen, etwa „3 oder 31 bis 39“ */
-export function sphaerenKennungenText(sphaere: Sphaere): string {
-  const [erste, ...weitere] = SPHAEREN_KENNUNGEN[sphaere];
+export function sphaerenKennungenText(sphaere: SphaerenZuordnung): string {
+  const [erste, ...weitere] = kennungen(sphaere);
   return weitere.length === 0 ? erste! : `${erste} oder ${weitere[0]} bis ${weitere.at(-1)}`;
 }
 
 /** Fehler, wenn eine KOST1-Kennung nicht zur gewählten Sphäre passt; null = passt oder keine Sphäre */
-export function sphaerenKennungProblem(code: string, sphaere: Sphaere | null): string | null {
+export function sphaerenKennungProblem(code: string, sphaere: SphaerenZuordnung | null): string | null {
   if (sphaere === null) return null;
+  const reserviert = SPHAEREN_AUSWAHL.find((gruppe) => kennungen(gruppe).includes(code));
+  if (!reserviert || reserviert === sphaere) return null;
   if (code === SAMMELPOSTEN_KOST1) return `Die Kennung ${SAMMELPOSTEN_KOST1} ist der Sammelposten und gehört zu keiner Sphäre.`;
-  if (SPHAEREN_KENNUNGEN[sphaere].includes(code)) return null;
-  return `Für „${SPHAEREN[sphaere]}“ ist die Kennung ${sphaerenKennungenText(sphaere)}.`;
+  return `Die Kennung ${code} ist für „${SPHAEREN_ZUORDNUNGEN[reserviert]}“ reserviert.`;
 }
 
 /** Gruppe einer KOST1-Kennung im Sphärenbericht: Sphäre der Kostenstelle, Sammelposten, Kennung ohne Sphäre oder keine Kennung */
-export function sphaerenGruppe(code: string | null, sphaereJeKennung: ReadonlyMap<string, Sphaere>): SphaerenGruppe {
+export function sphaerenGruppe(code: string | null, sphaereJeKennung: ReadonlyMap<string, SphaerenZuordnung>): SphaerenGruppe {
   if (code === null) return "ohneZuordnung";
-  if (code === SAMMELPOSTEN_KOST1) return "sammelposten";
   return sphaereJeKennung.get(code) ?? "ohneSphaere";
 }
 

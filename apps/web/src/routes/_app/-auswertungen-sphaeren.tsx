@@ -57,8 +57,8 @@ function SphaerenSummen({ data, suche, gruppe }: { data: Bericht; suche: Suche; 
     <section className="card" aria-labelledby="sphaeren-summen">
       <h2 id="sphaeren-summen">Ertrag und Aufwand je Sphäre</h2>
       <p className="muted small">
-        Nach Buchungsdatum, aus der KOST1-Kennung jeder Buchungszeile. Die Summe ist das Ergebnis der GuV im selben Zeitraum; Zahlungen auf gebuchte Belege
-        ändern nichts.
+        Nach Buchungsdatum, aus der KOST1-Kennung jeder Buchungszeile. Die Summe ist das Ergebnis der GuV im selben Zeitraum. Der reine Ausgleich einer
+        Forderung oder Verbindlichkeit ändert das Ergebnis nicht.
       </p>
       <ScrollTable className="report-table">
         <thead>

@@ -82,6 +82,28 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen (PostgreSQL, #313)", () => {
       sql`insert into company (id, rechtsform, sphaeren) values (1, ${rechtsform}, ${sphaeren})
         on conflict (id) do update set rechtsform = excluded.rechtsform, sphaeren = excluded.sphaeren`;
 
+    it("behält archivierte Standardkennungen und erlaubt freie Kennungen für neue Zuordnungen", async () => {
+      const { createCostCenter, setCostCenterArchived, listCostCenters } = kostenstellen;
+      await firma("gmbh", false);
+      for (const code of ["1", "2", "9"]) {
+        const id = await createCostCenter(actor, { dimension: "kost1", code, name: "Altbestand" });
+        await setCostCenterArchived(actor, id, true);
+      }
+      await firma("gmbh", true);
+      for (const [code, sphaere] of [
+        ["1", "ideell"],
+        ["2", "vermoegensverwaltung"],
+        ["9", "sammelposten"],
+      ] as const) {
+        const input = { dimension: "kost1", code, name: "Neu", sphaere } as const;
+        await expect(createCostCenter(actor, input)).rejects.toThrow(/schon/);
+        await createCostCenter(actor, { ...input, code: `NEU_${code}` });
+      }
+      const alle = await listCostCenters();
+      expect(alle.filter((k) => k.archivedAt).map((k) => k.sphaere)).toEqual([null, null, null]);
+      expect(alle.filter((k) => !k.archivedAt).map((k) => k.sphaere)).toEqual(["ideell", "vermoegensverwaltung", "sammelposten"]);
+    });
+
     it("legt eine Sphäre nur an KOST1, mit ihrer Kennung und bei eingeschalteten Sphären an", async () => {
       const { createCostCenter, listCostCenters } = kostenstellen;
       await firma("gmbh", false);
@@ -90,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen (PostgreSQL, #313)", () => {
       await expect(createCostCenter(actor, { dimension: "kost1", code: "1", name: "Ideell", sphaere: "ideell" })).rejects.toThrow(/nicht eingeschaltet/);
       await firma("gmbh", true);
       await expect(createCostCenter(actor, { dimension: "kost2", code: "1", name: "Ideell", sphaere: "ideell" })).rejects.toThrow(/nur an KOST1/);
-      await expect(createCostCenter(actor, { dimension: "kost1", code: "3", name: "Ideell", sphaere: "ideell" })).rejects.toThrow(/Kennung 1\./);
+      await expect(createCostCenter(actor, { dimension: "kost1", code: "3", name: "Ideell", sphaere: "ideell" })).rejects.toThrow(/Kennung 3.*reserviert/);
       await expect(createCostCenter(actor, { dimension: "kost1", code: "9", name: "Sammel", sphaere: "zweckbetrieb" })).rejects.toThrow(/Sammelposten/);
       const sport = await createCostCenter(actor, { dimension: "kost1", code: "31", name: "Sportbetrieb", sphaere: "zweckbetrieb" });
       const sammel = await createCostCenter(actor, { dimension: "kost1", code: "9", name: "Sammelposten" });
@@ -121,9 +143,10 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen (PostgreSQL, #313)", () => {
         sql`insert into cost_centers (dimension, code, name, sphaere, created_by) values (${dimension}, ${code}, 'Test', ${sphaere}, 'test')`;
       await expect(einfuegen("kost2", "1", "ideell")).rejects.toThrow(/cost_centers_sphaere/);
       await expect(einfuegen("kost1", "2", "ideell")).rejects.toThrow(/cost_centers_sphaere/);
-      await expect(einfuegen("kost1", "30", "zweckbetrieb")).rejects.toThrow(/cost_centers_sphaere/);
+      await expect(einfuegen("kost1", "41", "zweckbetrieb")).rejects.toThrow(/cost_centers_sphaere/);
       await expect(einfuegen("kost1", "9", "wirtschaftlich")).rejects.toThrow(/cost_centers_sphaere/);
       await expect(einfuegen("kost1", "1", "sonstiges")).rejects.toThrow(/cost_centers_sphaere/);
+      await einfuegen("kost1", "30", "zweckbetrieb");
       await einfuegen("kost1", "39", "zweckbetrieb");
       await einfuegen("kost1", "49", "wirtschaftlich");
     });

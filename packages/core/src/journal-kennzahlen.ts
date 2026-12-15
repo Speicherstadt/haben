@@ -1,16 +1,14 @@
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, REVERSE_CHARGE_IN, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
+import { DATEV_13B_OHNE_SATZ, istUstVerrechnung } from "./ust-verrechnung.ts";
 
 /*
- * Kennzahlen der Umsatzsteuer-Voranmeldung aus Konto und Steuerschlüssel der Journalzeilen (#542, Schritt 2). Heute
- * rechnet die Voranmeldung aus den Nebenbüchern (vat-figures.ts); diese Zuordnung ist die Grundlage, sie aus dem Journal
- * nachzurechnen und mit dem Nebenbuch abzugleichen. Die Felder heißen wie in VatFigures.
- *
- * Gemessen an allen Postgres-Tests (1364 Voranmeldungen): bei Soll-Versteuerung stimmen 98,5 % in allen Kennzahlen
- * überein. Was das Journal nicht trägt, steht in #542 unter „Messung“: die Privatnutzung von Fahrzeugen im Monat der
- * Nutzung und, nur in älteren Buchungen, die Bemessungsgrundlage an der Zahlung bei Ist-Versteuerung sowie § 13b bzw.
- * Erwerb ohne Vorsteuerabzug oder mit Privatanteil (seit #551 trägt das Journal sie voll).
+ * Kennzahlen der Umsatzsteuer-Voranmeldung aus Konto und Steuerschlüssel der Journalzeilen (#542): die Quelle der
+ * Voranmeldung (vat-journal.ts, docs/adr/journal-als-quelle.md). Die Felder heißen wie in VatFigures. Was das Journal nicht
+ * trägt, etwa die Privatnutzung von Fahrzeugen im Monat der Nutzung, ergänzt die Voranmeldung aus Anlagenverzeichnis und
+ * Nebenbüchern (vat-figures.ts); ältere Buchungen ohne Bemessungsgrundlage rechnet sie wie heute nach (beleg-alte-version.ts,
+ * zahlung-alte-version.ts).
  */
 
 export const JOURNAL_KENNZAHLEN = [
@@ -78,6 +76,7 @@ const BEMESSUNG: Record<string, Ziel> = {
   Steuerfrei: { feld: "kz48", seite: "haben" },
   IGL: { feld: "kz41", seite: "haben" },
   Ausfuhr: { feld: "kz43", seite: "haben" },
+  SteuerfreiVSt: { feld: "kz43", seite: "haben" },
   frei: { feld: "steuerfrei", seite: "haben" },
   RC13bEU: { feld: "kz46", seite: "soll" },
   RC13bDrittland: { feld: "kz84", seite: "soll" },
@@ -118,6 +117,7 @@ function steuerkonto(
     case a.ustRcNochNichtEntstanden:
       return null;
     case a.vorsteuerRc:
+    case DATEV_13B_OHNE_SATZ[kontenrahmen].vorsteuer:
       return { steuer: "kz67", seite: "soll" };
     case a.vorsteuerIge[1900]:
     case a.vorsteuerIge[700]:
@@ -125,6 +125,7 @@ function steuerkonto(
     // Die Umbuchung der geparkten Steuer (#2181) trägt die Bemessungsgrundlage an dieser Zeile; Belegbuchungen tragen sie
     // an der Aufwandszeile, nie hier
     case a.ustRc:
+    case DATEV_13B_OHNE_SATZ[kontenrahmen].ust:
       // Kennzahlen des Falls aus REVERSE_CHARGE_IN: 46/47 (EU) oder 84/85 (Drittland, Bauleistung im Inland)
       return Object.values(REVERSE_CHARGE_IN).find((f) => f.code === zeile.taxCode)?.taxKz === "85"
         ? { steuer: "kz85", seite: "haben", bemessung: "kz84" }
@@ -203,7 +204,9 @@ export function bemessungAnZahlungen(
  * Summe der Kennzahlen über die Buchungen eines Zeitraums, je Buchung ihre Zeilen. Bei Ist-Versteuerung zählt wie bei
  * DATEV ein Verkauf auf Ziel (Buchung mit dem Forderungskonto, also Rechnung, Storno, Skonto, Forderungsausfall) mit
  * seiner Bemessungsgrundlage noch nicht; erst die Zahlung meldet sie mit der Bemessungsgrundlage an ihren Zeilen (`basis`,
- * seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe direkt über Bank oder Kasse zählen sofort.
+ * seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe direkt über Bank oder Kasse zählen sofort. Eine
+ * Umbuchung der Steuersalden auf die Verrechnungskonten, etwa auf „Umsatzsteuer laufendes Jahr“ im Abschluss, meldet nichts
+ * (istUstVerrechnung, #2647).
  */
 export function kennzahlenAusJournal(
   kontenrahmen: Kontenrahmen,
@@ -213,6 +216,7 @@ export function kennzahlenAusJournal(
   const forderungen = ACCOUNTS[kontenrahmen].forderungen;
   const summe = leereJournalKennzahlen();
   for (const zeilen of buchungen) {
+    if (istUstVerrechnung(kontenrahmen, zeilen)) continue;
     const aufZiel = versteuerung === "ist" && zeilen.some((z) => z.account === forderungen);
     for (const zeile of zeilen) {
       // Eine ausdrückliche Bemessungsgrundlage (an der Zahlung) zählt immer

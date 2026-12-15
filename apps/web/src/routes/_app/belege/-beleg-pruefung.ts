@@ -56,10 +56,15 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
       const tax = gebucht?.get(s.taxRate);
       return tax === undefined || tax === null ? s : { ...s, tax, berechnet: tax };
     }) ?? null;
+  // Zahl der Positionen je Satz für die Toleranz, und ob die Steuer im Beleg steht: nur dann ist der Vergleich eine Aussage
+  // über den Beleg und nicht über Habens eigene Rundung (siehe steuer-satz.ts)
+  const belegt = gefuellt(positionen);
   const parsed = (saetze ?? []).map((s) => ({
     taxRate: s.taxRate,
     net: s.net,
     tax: reverseCharge ? s.berechnet : s.tax,
+    anzahl: Math.max(1, belegt.filter((p) => p.taxRate === s.taxRate).length),
+    ausBeleg: !reverseCharge && Boolean(steuerLautBeleg[s.taxRate]?.trim()) && !(rowState.steuerGehalten?.current?.has(s.taxRate) ?? false),
     vorsteuerAnteil: parseVorsteuerAnteil(vorsteuerAnteile[s.taxRate] ?? ""),
   }));
   // Entnahmen je Satz für die Vorschau der Vorsteuer; null, solange ein Privatanteil ungültig ist (#1221)
@@ -160,7 +165,7 @@ export const NUR_BEIM_BUCHEN = (positionen: readonly { key: number }[], gelesenO
   ...gelesenOhnePosition.map(ohnePositionSchluessel),
 ];
 
-/** Fehler je Feld; Felder in „Weitere Angaben“ heißen wie am Beleg, damit inWeitereAngaben sie erkennt */
+/** Fehler je Feld; Felder unter den Positionen heißen wie am Beleg, damit abschnittVon (-beleg-felder.ts) sie erkennt */
 export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures): Record<string, string | null> {
   const { currencyCode, foreign, rate, rest } = figures;
   const { positionen, steuerLautBeleg, vorsteuerAnteile, gesamt } = rowState;
@@ -227,13 +232,19 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
   };
 }
 
-/** Vor dem Buchen: Die Positionen ergeben das Gesamt laut Beleg auf den Cent */
+/**
+ * Vor dem Buchen: Die Positionen ergeben das Gesamt laut Beleg auf den Cent. Die Meldung nennt beide Zahlen, weil der
+ * Abgleich sonst offenlässt, worauf er sich bezieht — bei einer Abrechnung stehen in den Positionen die Kosten des
+ * Zeitraums und im Betrag die Differenz, und dann ist „zu viel verteilt" ohne die beiden Zahlen nicht zu deuten (#3062).
+ */
 function restFehler(rest: Cents | null, gesamt: Cents, waehrung: string | null): string | null {
   if (rest === null || rest === 0) return null;
-  const betrag = waehrung ? `${formatDecimal(Math.abs(rest))} ${waehrung}` : formatEuro(Math.abs(rest));
+  const zeige = (cents: Cents) => (waehrung ? `${formatDecimal(cents)} ${waehrung}` : formatEuro(cents));
+  const betrag = zeige(Math.abs(rest));
+  const positionen = zeige(gesamt - rest);
   return restFehlt(rest, gesamt)
-    ? `${betrag} sind noch nicht verteilt. Trag eine Position dafür ein oder korrigiere das Gesamt laut Beleg.`
-    : `${betrag} zu viel verteilt. Korrigiere die Positionen oder das Gesamt laut Beleg.`;
+    ? `${betrag} sind noch nicht verteilt: die Positionen ergeben ${positionen}, das Gesamt laut Beleg ${zeige(gesamt)}. Trag eine Position dafür ein oder korrigiere das Gesamt laut Beleg.`
+    : `${betrag} zu viel verteilt: die Positionen ergeben ${positionen}, das Gesamt laut Beleg ${zeige(gesamt)}. Korrigiere die Positionen oder das Gesamt laut Beleg.`;
 }
 
 /**

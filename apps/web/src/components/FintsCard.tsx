@@ -1,6 +1,8 @@
 import type { getEnableBankingSettings } from "../server/functions/bank.ts";
+import { EinklappKarte } from "./EinklappKarte.tsx";
 import { EnableBankingCard } from "./EnableBankingCard.tsx";
 import { FINTS_ANLEITUNG } from "./FintsAbruf.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /**
  * Einstellungen › Bank: ob der Abruf über FinTS (#654) eingerichtet ist. Die Registrierungsnummer bringt das
@@ -10,24 +12,32 @@ import { FINTS_ANLEITUNG } from "./FintsAbruf.tsx";
 export function FintsCard({ configured }: { configured: boolean }) {
   return (
     <section className="card" aria-labelledby="fints-heading">
-      <h2 id="fints-heading">Kontoabruf über FinTS</h2>
-      <p className="small muted" style={{ margin: 0 }}>
-        Über FinTS (früher HBCI) holt Haben die Umsätze direkt bei deiner Bank, ohne Enable Banking. Die Registrierungsnummer der Deutschen Kreditwirtschaft
-        dafür bringt das offizielle Image mit. Nur wer Haben selbst baut oder ändert, registriert sich selbst und trägt die Nummer als{" "}
-        <code>FINTS_PRODUKT_ID</code> ein.{" "}
-        <a href={FINTS_ANLEITUNG} target="_blank" rel="noreferrer">
-          Anleitung
-        </a>
-      </p>
-      {configured ? (
-        <div className="banner banner-ok" role="status">
-          Eingerichtet. Unter Bank verbindest du deine Bank mit „Konto verbinden › Bank hinzufügen“.
-        </div>
-      ) : (
-        <div className="banner banner-info" role="status">
-          Nicht eingerichtet: Dieser Build bringt keine Registrierungsnummer mit, und <code>FINTS_PRODUKT_ID</code> ist nicht gesetzt.
-        </div>
-      )}
+      <EinklappKarte
+        id="fints-heading"
+        anker="fints"
+        titel="Kontoabruf über FinTS"
+        kurz={configured ? "Eingerichtet" : "Nicht eingerichtet"}
+        hilfeName="Was ist der Kontoabruf über FinTS?"
+        hilfe={
+          <>
+            Über FinTS (früher HBCI) holt Haben die Umsätze direkt bei deiner Bank, ohne Enable Banking. Die Registrierungsnummer der Deutschen Kreditwirtschaft
+            dafür bringt das offizielle Image mit. Nur wer Haben selbst baut oder ändert, registriert sich selbst und trägt die Nummer als{" "}
+            <code>FINTS_PRODUKT_ID</code> ein. <NewTabLink href={FINTS_ANLEITUNG}>Anleitung</NewTabLink>
+          </>
+        }
+      >
+        {configured ? (
+          <div className="banner banner-ok" role="status">
+            Eingerichtet. Unter Verbindungen verbindest du deine Bank mit „Konten hinzufügen › Bank hinzufügen“.
+          </div>
+        ) : (
+          <div className="banner banner-info" role="status">
+            <span>
+              Nicht eingerichtet: Dieser Build bringt keine Registrierungsnummer mit, und <code>FINTS_PRODUKT_ID</code> ist nicht gesetzt.
+            </span>
+          </div>
+        )}
+      </EinklappKarte>
     </section>
   );
 }

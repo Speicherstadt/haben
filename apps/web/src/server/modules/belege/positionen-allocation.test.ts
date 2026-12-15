@@ -106,6 +106,30 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     });
   }
 
+  it("verwendet beim späteren Kurs die gespeicherte Fläche auch bei gerundet ganz privatem Netto in GBP", async () => {
+    await reset("SKR03");
+    const allocation = { kind: "area", business: 10_000, total: 100_000 } as const;
+    const fall = {
+      currency: "GBP",
+      amounts: [{ taxRate: 0, net: 0, tax: 0, originalNet: 5, originalTax: 0 }],
+      positions: [
+        { ...miete, net: 0 },
+        { ...entnahme, net: 5, allocation },
+      ],
+    } as Partial<Eingabe>;
+    const wartend = await beleg(fall);
+    const { storeExchangeRates } = await import("../stammdaten/index.ts");
+    await storeExchangeRates(actor, [{ currency: "GBP", month: "2026-12", rate: "0.80" }], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    // 0,05 GBP ergeben 0,06 €. Auf 90 % privat entfallen gerundet 0,05 €, auf die betriebliche Fläche 0,01 €.
+    for (const id of [wartend, await beleg(fall)]) {
+      expect(await geladen(id)).toEqual([
+        ["miete", 1, null, null],
+        ["privatentnahme", 5, 1, allocation],
+      ]);
+    }
+  });
+
   it("Duplikat einer Miete ohne Beschreibung mit glattem Satz behält die Fläche", async () => {
     // 20 von 80 qm sind 75 % privat: Ohne Fläche ließe sich das als Kategorie mit Privatanteil schreiben (bisherigeForm)
     await reset("SKR03");
@@ -166,12 +190,23 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     ]);
   });
 
-  it("lehnt eine Fläche unter einer anderen Kategorie als der Miete ab", async () => {
+  it("lehnt eine Fläche unter einer Kategorie ohne Anteil nach Fläche ab", async () => {
     await reset("SKR03");
     const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "telefon.jpg" });
     await expect(
       documents.updateDocument(actor, id, eingabe({ positions: [{ ...miete, category: "telefon" }, entnahme] } as Partial<Eingabe>)),
-    ).rejects.toThrow("Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume");
+    ).rejects.toThrow(
+      "Position 2: Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
+    );
+  });
+
+  it("speichert die Fläche auch unter dem Arbeitszimmer (#2853)", async () => {
+    await reset("SKR03");
+    const id = await beleg({ positions: [{ ...miete, category: "arbeitszimmer" }, entnahme] } as Partial<Eingabe>);
+    expect(await geladen(id)).toEqual([
+      ["arbeitszimmer", 21_125, null, null],
+      ["privatentnahme", 93_875, 1, flaeche],
+    ]);
   });
 
   it("CHECK: eine Fläche nur an einer Entnahme und nur mit bekannter Art", async () => {

@@ -6,7 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * Abnahmebeispiel aus dem Datenentwurf in #497 mit den Testfällen aus der Praxis dort, übertragen auf SKR03: Eine
  * gemeinsame Versicherungsrechnung über 100 € ohne Umsatzsteuer betrifft mit 60 € den ideellen Bereich (KOST1 1) und mit
  * 40 € den Zweckbetrieb (KOST1 3), beide auf demselben Aufwandskonto. Zahlung und Bargeldabhebung über Geldtransit ändern
- * die Beträge nicht, nach dem Vollstorno stehen beide Sphären bei 0 €, und der Sammelposten 9 bleibt von leerem KOST1
+ * die Beträge nicht, nach dem Vollstorno stehen beide Sphären bei 0 €, und der Sammelposten 9_NEU bleibt von leerem KOST1
  * unterscheidbar.
  */
 describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
@@ -22,7 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     await sql`insert into cost_centers (dimension, code, name, sphaere, created_by) values
       ('kost1', '1', 'Ideeller Bereich', 'ideell', 'test'), ('kost1', '2', 'Vermögensverwaltung', 'vermoegensverwaltung', 'test'),
       ('kost1', '3', 'Auftritte', 'zweckbetrieb', 'test'), ('kost1', '31', 'Musikunterricht', 'zweckbetrieb', 'test'),
-      ('kost1', '4', 'Sponsoring', 'wirtschaftlich', 'test'), ('kost1', '9', 'Sammelposten', null, 'test'),
+      ('kost1', '4', 'Sponsoring', 'wirtschaftlich', 'test'), ('kost1', '9', 'Altbestand 9', null, 'test'), ('kost1', '9_NEU', 'Sammelposten', 'sammelposten', 'test'),
       ('kost1', 'ALT', 'Ohne Sphäre', null, 'test')`;
   }, 30_000);
 
@@ -102,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     ]);
   });
 
-  it("hält den Sammelposten 9 von leerem KOST1 getrennt und ergibt zusammen das Ergebnis der GuV", async () => {
+  it("hält den Sammelposten 9_NEU von der alten 9 und leerem KOST1 getrennt und ergibt zusammen das Ergebnis der GuV", async () => {
     await buchen("2026-05-01", "Zinsen", [
       { konto: "1200", saldo: 1_000 },
       { konto: "2650", saldo: -1_000, kost: "2" },
@@ -117,21 +117,21 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     ]);
     await buchen("2026-05-02", "Spende", [
       { konto: "1200", saldo: 20_000 },
-      { konto: "8400", saldo: -20_000, kost: "9" },
+      { konto: "8400", saldo: -20_000, kost: "9_NEU" },
     ]);
     await buchen("2026-05-03", "Kontoführung", [
       { konto: "4970", saldo: 1_500 },
       { konto: "1200", saldo: -1_500 },
     ]);
     await buchen("2026-05-04", "Altbestand", [
-      { konto: "4530", saldo: 700, kost: "ALT" },
+      { konto: "4530", saldo: 700, kost: "9" },
       { konto: "1200", saldo: -700 },
     ]);
     const { gruppen, gesamt } = await aktiv(jahr);
     expect(gruppen.find((g) => g.gruppe === "vermoegensverwaltung")).toMatchObject({ ertrag: 1_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "zweckbetrieb")).toMatchObject({ ertrag: 10_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "wirtschaftlich")).toMatchObject({ ertrag: 40_000, aufwand: 0 });
-    expect(gruppen.find((g) => g.gruppe === "sammelposten")).toMatchObject({ name: "Sammelposten (KOST1 9)", ertrag: 20_000, aufwand: 0 });
+    expect(gruppen.find((g) => g.gruppe === "sammelposten")).toMatchObject({ name: "Sammelposten", ertrag: 20_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "ohneZuordnung")).toMatchObject({ ertrag: 0, aufwand: 1_500 });
     expect(gruppen.find((g) => g.gruppe === "ohneSphaere")).toMatchObject({ name: "KOST1 ohne Sphäre", aufwand: 700 });
     expect(gesamt).toEqual({ ertrag: 71_000, aufwand: 2_200, ergebnis: 68_800 });
