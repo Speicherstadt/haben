@@ -376,9 +376,10 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:re
 
 Fehlt der Befehl noch auf einem älteren Branch, bleibe dort und rufe das Skript aus einem aktuellen Checkout von `main` auf, etwa mit `bun ../haben-main/scripts/migrationen/abgleichen.ts`. Auch hier muss `TEST_DATABASE_URL` gesetzt sein.
 
-Der Befehl holt `origin/main` und probiert den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode prüfst du die gemeldete Stelle und führst die Änderungen von Hand zusammen. Erzeuge dabei Journal und Snapshots immer mit Drizzle.
+Der Befehl holt `origin/main`. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen. Sonst probiert er den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand.
 
-Nach Erfolg steht der Merge ohne Commit bereit. Prüfe deine Änderungen mit `git diff --cached origin/main`. Der Befehl nennt Dateien in TypeScript und Markdown, die noch den alten Migrationsnamen enthalten. Passe Verweise auf alte Nummern an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
+- Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode prüfst du die gemeldete Stelle und führst die Änderungen von Hand zusammen. Erzeuge dabei Journal und Snapshots immer mit Drizzle.
+- Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached origin/main`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
 
 Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts`:
 
