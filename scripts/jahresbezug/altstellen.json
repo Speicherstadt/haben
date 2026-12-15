@@ -197,9 +197,6 @@
   "apps/web/src/server/functions/annual.ts": {
     "now.slice(0, 4)": 1
   },
-  "apps/web/src/server/functions/ledger.ts": {
-    "r.von.slice(0, 4)": 1
-  },
   "apps/web/src/server/functions/lsta.ts": {
     "heute.slice(0, 4)": 1
   },
@@ -395,10 +392,6 @@
     "extract(year from min(d))": 1,
     "today.slice(0, 4)": 2
   },
-  "apps/web/src/server/modules/auswertungen/reports.ts": {
-    "`${jahr + 1}-01-01`": 1,
-    "extract(year from d)": 1
-  },
   "apps/web/src/server/modules/auswertungen/settings-guard.ts": {
     "`${year - 1}-01-01`": 1,
     "`${year}-01-01`": 3,
@@ -469,10 +462,6 @@
     "asset.acquisitionDate.slice(0, 4)": 2,
     "d.slice(0, 4)": 1
   },
-  "apps/web/src/server/modules/buchhaltung/eroeffnung.ts": {
-    "`${beginn.year}-01-01`": 1,
-    "`${wechsel.year}-01-01`": 1
-  },
   "apps/web/src/server/modules/buchhaltung/gemeldet.ts": {
     "date.slice(0, 4)": 1
   },
@@ -482,33 +471,11 @@
     "`${jahr}-01-01`": 1,
     "asset.acquisitionDate.slice(0, 4)": 2
   },
-  "apps/web/src/server/modules/buchhaltung/journal.ts": {
-    "`${year + 1}-01-01`": 1
-  },
   "apps/web/src/server/modules/buchhaltung/leased-vehicles-buchen.ts": {
     "vehicle.leaseStart.slice(0, 4)": 1
   },
   "apps/web/src/server/modules/buchhaltung/leased-vehicles.ts": {
     "d.slice(0, 4)": 1
-  },
-  "apps/web/src/server/modules/buchhaltung/ledger.ts": {
-    "`${company.bilanzAbJahr}-01-01`": 1,
-    "`${date.slice(0, 4)}-01-01`": 1,
-    "`${year + 1}-01-01`": 5,
-    "`${year}-01-01`": 3,
-    "date.slice(0, 4)": 2,
-    "opening.slice(0, 4)": 1,
-    "posting.date.slice(0, 4)": 1,
-    "r.bis.slice(0, 4)": 1,
-    "r.von.slice(0, 4)": 1,
-    "start.slice(0, 4)": 1,
-    "ursprung.date.slice(0, 4)": 1
-  },
-  "apps/web/src/server/modules/buchhaltung/manual.ts": {
-    "\"-01-01\"": 1,
-    "date.slice(0, 4)": 1,
-    "entry.date.slice(0, 4)": 1,
-    "parsed.date.slice(0, 4)": 1
   },
   "apps/web/src/server/modules/buchhaltung/pauschalen-ausschluss.ts": {
     "`${year + 1}-01-01`": 2,
@@ -553,11 +520,6 @@
     "`${year}-01-01`": 1,
     "`${year}-12-31`": 1,
     "m.slice(0, 4)": 1
-  },
-  "apps/web/src/server/modules/jahresabschluss/abschluss.ts": {
-    "`${year + 1}-01-01`": 1,
-    "`${year}-01-01`": 1,
-    "`${year}-12-31`": 2
   },
   "apps/web/src/server/modules/jahreserklaerung/abschluss-vermerke.ts": {
     "`${year + 1}-01-01`": 1
