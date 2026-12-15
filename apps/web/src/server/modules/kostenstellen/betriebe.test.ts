@@ -77,6 +77,44 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     expect((await m.listBetriebe()).find((b) => b.id === lehre)).toMatchObject({ name: "LEHRE", einkunftsart: "gewerbe" });
   });
 
+  it("meldet beim Ändern einen Namen, den eine gleichzeitige Änderung belegt, als Fachfehler wie beim Anlegen", async () => {
+    await m.setBetriebe(actor, true);
+    const lehre = await m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" });
+    const [pv] = await m.listBetriebe();
+    // Eine andere Sitzung benennt Photovoltaik in „Beratung“ um und hält ihre Transaktion offen: Die Prüfung in
+    // updateBetrieb sieht den Namen noch nicht, erst der Index betriebe_name_key entscheidet nach ihrem Commit
+    let freigeben!: () => void;
+    const offen = new Promise<void>((resolve) => {
+      freigeben = resolve;
+    });
+    let umbenannt!: () => void;
+    const gesperrt = new Promise<void>((resolve) => {
+      umbenannt = resolve;
+    });
+    const andere = sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`update betriebe set name = 'Beratung' where id = ${pv!.id}`;
+      umbenannt();
+      await offen;
+    });
+    await gesperrt;
+    const aendern = m.updateBetrieb(actor, lehre, { name: "Beratung", einkunftsart: "selbstaendig" }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    for (let i = 0; i < 200; i++) {
+      const [w] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+      if (w!.n > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    freigeben();
+    await andere;
+    const fehler = await aendern;
+    expect(fehler).toBeInstanceOf(Error);
+    expect((fehler as Error).message).toBe("Einen Betrieb „Beratung“ gibt es schon.");
+    expect((await m.listBetriebe()).map((b) => b.name)).toEqual(["Beratung", "Lehre"]);
+  });
+
   it("legt Betriebe nur bei eingeschalteten Betrieben an und prüft den Namen", async () => {
     await expect(m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" })).rejects.toThrow(/nicht eingeschaltet/);
     await m.setBetriebe(actor, true);
