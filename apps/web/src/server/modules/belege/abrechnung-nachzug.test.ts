@@ -115,10 +115,10 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung: Entwurf und Sperren am Rand (Post
     const geladen = (await documents.getDocument(id))!;
     expect(geladen).not.toBeNull();
     expect(documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen)).toContain(
-      "Bei einer Abrechnung bucht die Differenz auf eine Kategorie; die Positionen tragen mehrere. Lege für jede Kategorie einen Beleg an",
+      "Bei einer Abrechnung bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto, Kostenstelle); die Positionen tragen mehrere. Lege für jede Kontierung einen Beleg an",
     );
     await expect(documents.bookDocument(actor, id)).rejects.toThrow(
-      "Bei einer Abrechnung bucht die Differenz auf eine Kategorie; die Positionen tragen mehrere. Lege für jede Kategorie einen Beleg an",
+      "Bei einer Abrechnung bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto, Kostenstelle); die Positionen tragen mehrere. Lege für jede Kontierung einen Beleg an",
     );
   }, 30_000);
 });
