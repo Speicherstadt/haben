@@ -48,3 +48,18 @@ describe("Kästchen „Auch privat genutzt“: Der Hinweis zur Listenpreismethod
     });
   });
 });
+
+it("verknüpft den Umsatzsteuerhinweis auch bei Batterieabschlag genau einmal mit dem Kästchen", () => {
+  const html = zeichne({
+    ...wagen,
+    acquisitionDate: "2018-03-15",
+    privateUse: { drive: "elektro", rate: 100, listPrice: 4_500_000, vat: true, battery: { capacity: 25_400, firstRegistrationYear: 2018 } },
+  });
+  expect(html).toContain("Batteriekapazität");
+  expect(html).toContain("für die Batterie");
+  expect(kaestchen(html.slice(html.indexOf("Jahr der Erstzulassung")))).toEqual({
+    name: "Umsatzsteuer auf die Privatnutzung",
+    hinweis: "Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an.",
+  });
+  expect(html.match(/Ohne Vorsteuerabzug beim Kauf/g)).toHaveLength(1);
+});

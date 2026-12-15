@@ -21,7 +21,7 @@ export function AssetBattery({ v, set, firstRegistration, error }: BatteryProps)
         hint={
           "Mindert den Listenpreis für die Entnahme. Steht in Feld\u00a022 der Zulassungsbescheinigung Teil\u00a01; leer lassen, wenn der Listenpreis die Batterie nicht enthält, etwa bei gemieteter Batterie."
         }
-        // Eigene Zeile: Im dreispaltigen Raster stünde sonst das Kästchen zur Umsatzsteuer (alignSelf end) neben den Feldern und unter ihren Eingaben
+        // Die beiden Batteriefelder beginnen gemeinsam in der nächsten Zeile.
         style={{ gridColumnStart: 1 }}
         error={error("batteryCapacity")}
       >

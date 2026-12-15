@@ -221,34 +221,41 @@ export function AssetPrivateUse({
         </span>
       </div>
       {v.privateUsed && (
-        <div className="form-grid">
-          <Field
-            label="Bruttolistenpreis (€)"
-            hint="Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis."
-            error={error("listPrice")}
-          >
-            {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
-          </Field>
-          <Field label="Antrieb">
-            {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
-          </Field>
-          <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)} announceHint>
-            {(control) => (
-              <Select
-                {...control}
-                value={String(effectiveRate)}
-                options={rateOptions(suggestion, v.acquisitionDate)}
-                onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
-              />
-            )}
-          </Field>
-          <label className="checkbox" style={{ alignSelf: "end" }}>
-            <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
-            Umsatzsteuer auf die Privatnutzung
-          </label>
-          {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
+        <>
+          <div className="form-grid">
+            <Field
+              label="Bruttolistenpreis (€)"
+              hint="Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis."
+              error={error("listPrice")}
+            >
+              {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
+            </Field>
+            <Field label="Antrieb">
+              {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
+            </Field>
+            <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)} announceHint>
+              {(control) => (
+                <Select
+                  {...control}
+                  value={String(effectiveRate)}
+                  options={rateOptions(suggestion, v.acquisitionDate)}
+                  onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
+                />
+              )}
+            </Field>
+            {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
+          </div>
+          <div className="checkbox-hinted">
+            <label className="checkbox">
+              <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} aria-describedby="private-use-vat-hint" />
+              Umsatzsteuer auf die Privatnutzung
+            </label>
+            <span id="private-use-vat-hint" className="field-hint">
+              Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an.
+            </span>
+          </div>
           {monthly && <AssetPrivateUsePreview monthly={monthly} battery={battery} />}
-        </div>
+        </>
       )}
     </fieldset>
   );

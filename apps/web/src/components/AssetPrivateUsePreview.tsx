@@ -4,7 +4,7 @@ import type { BatteryView } from "./AssetBattery.tsx";
 /** Entnahme und Umsatzsteuer beim Bearbeiten eines Firmenwagens, nach der ersten AfA in AssetPrivateUseBooked. */
 export function AssetPrivateUsePreview({ monthly, battery }: { monthly: PrivateUseMonth; battery: BatteryView }) {
   return (
-    <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+    <p className="small muted" style={{ margin: 0 }}>
       {/* Nur der gerechnete Satz wird beim Tippen angesagt, nicht die festen Sätze danach */}
       <span aria-live="polite">
         {"Je Monat "}
@@ -30,8 +30,7 @@ export function AssetPrivateUsePreview({ monthly, battery }: { monthly: PrivateU
         ) : null}
         .
       </span>{" "}
-      Die Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine
-      Umsatzsteuer an.
+      {monthly.vat && "Die Umsatzsteuer kommt in die Voranmeldung. "}Gebucht wird mit der AfA zum Jahresende.
     </p>
   );
 }

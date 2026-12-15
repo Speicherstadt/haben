@@ -63,7 +63,7 @@ export const assetInputSchema = z.object({
 
 export type AssetInput = z.input<typeof assetInputSchema>;
 
-/** Was an einer Anlage nach der Anlage noch geändert werden darf */
+/** Was sich nach dem Anlegen noch ändern lässt */
 export const assetUpdateSchema = assetInputSchema.partial().extend({
   name: z.string().trim().min(1).max(200),
   // Ohne Vorgabe, damit eine Änderung ohne diese Felder sie nicht zurücksetzt
@@ -71,6 +71,7 @@ export const assetUpdateSchema = assetInputSchema.partial().extend({
   linearFromYear: z.number().int().min(2000).max(2200).nullable().optional(),
   memoValue: z.boolean().optional(),
   disposalWithdrawal: withdrawalSchema.nullable().optional(),
+  privateUse: assetInputSchema.shape.privateUse.removeDefault().optional(),
   specialDepreciation: z
     .array(
       z.object({
