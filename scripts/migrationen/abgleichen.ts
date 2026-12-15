@@ -91,8 +91,10 @@ function probe(ordner: string, kopf: string, main: string) {
   }
   return {
     ziel,
-    sichern: () => {
+    sichern: (sqlPfade: string[]) => {
       index("add", "--", ...ERZEUGTE_PFADE);
+      // Erst beim Auschecken können Git-Filter weitere Änderungen vornehmen. Ein leeres Ziel erzwingt die Ausgabe.
+      index("checkout-index", "--prefix=../ausgabe/", "--", ...sqlPfade);
       return index("write-tree");
     },
   };
@@ -140,11 +142,13 @@ function vorbereiten(ordner: string, basis: string, main: string, kopf: string) 
   const { datei, sql } = erzeugen(ziel, kopf, zielstand, plan);
   console.log(befehl(process.execPath, ["apps/web/src/server/db/write-trigger-inventory.ts"], { cwd: ziel }).trim());
   pruefen(datei);
-  const baum = sichern();
+  const baum = sichern(sql.map(({ neu }) => `${DRIZZLE}/${neu}.sql`));
   anhang(zielstand, journal(lesen(baum)), diff(main, baum));
   // Git kann beim Einchecken der umnummerierten Datei etwa CRLF in LF umwandeln.
   for (const { alt, neu, blob } of sql) {
-    if (git("rev-parse", `${baum}:${DRIZZLE}/${neu}.sql`) !== blob) throw new Error(`Git verändert ${alt}.sql beim Umnummerieren. Bitte Git-Filter prüfen.`);
+    const pfad = `${DRIZZLE}/${neu}.sql`;
+    if (git("rev-parse", `${baum}:${pfad}`) !== blob || git("hash-object", "--no-filters", "--", join(ordner, "ausgabe", pfad)) !== blob)
+      throw new Error(`Git verändert ${alt}.sql beim Umnummerieren. Bitte Git-Filter prüfen.`);
     console.log(`${alt} → ${neu} (SQL unverändert)`);
   }
   if (parallel.length) {
