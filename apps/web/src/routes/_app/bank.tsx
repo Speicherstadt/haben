@@ -259,6 +259,17 @@ function useRestHoehe(ref: RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
+function zuordnungsOptionen(data: Data) {
+  const { directKinds, steuerarten, steuerPosten, loans, loanParts, kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre } = data;
+  return {
+    directKinds,
+    steuerOptionen: { steuerarten, steuerPosten },
+    darlehenOptionen: { loans, loanParts },
+    ueberzahlungOptionen: { angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen },
+    kategorieOptionen: { kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre },
+  };
+}
+
 /** Umsätze links mit Filter, Suche und Stand des Abrufs, Zuordnung rechts */
 function UmsatzListe({
   data,
@@ -352,11 +363,7 @@ function UmsatzListe({
         <AllocationPanel
           key={`${data.detail.transaction.id}-${data.detail.transaction.open}`}
           detail={data.detail}
-          directKinds={data.directKinds}
-          steuerOptionen={{ steuerarten: data.steuerarten, steuerPosten: data.steuerPosten }}
-          darlehenOptionen={{ loans: data.loans, loanParts: data.loanParts }}
-          ueberzahlungOptionen={{ angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen }}
-          kategorieOptionen={{ kategorien: data.kategorien, kleinunternehmer: data.kleinunternehmer, ownAccounts: data.ownAccounts }}
+          {...zuordnungsOptionen(data)}
           nextOpenId={nextOpenAfter(sichtbar, data.detail.transaction.id)}
           gebuehr={zeilen.find((z) => z.umsatz.id === selectedId)?.gebuehr ?? null}
         />
