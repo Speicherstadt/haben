@@ -2,7 +2,9 @@ import { legacyAdvanceBalancePlan } from "./advance-transition-plan.ts";
 import {
   advanceBalancePlan,
   advanceUsesPayments,
-  gewinnermittlungImJahr,
+  gewinnermittlungAmTag,
+  kalenderjahrZeitraum,
+  wirtschaftsjahr,
   isEinzelunternehmen,
   advanceVatSchedule,
   advanceVatDifference,
@@ -128,6 +130,8 @@ export interface ManagedAdvancePlan {
   balanceChanges: AdvanceBalanceChange[];
   /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
   transitionYear?: number;
+  /** Erster Tag des Wirtschaftsjahres `transitionYear` */
+  transitionStart?: string;
 }
 
 /**
@@ -217,16 +221,19 @@ export async function loadAdvanceVatPlan(
       rechtsform: schema.company.rechtsform,
       bilanzAbJahr: schema.company.bilanzAbJahr,
       bilanzEinstieg: schema.company.bilanzEinstieg,
+      wirtschaftsjahrBeginn: schema.company.wirtschaftsjahrBeginn,
     })
     .from(schema.company)
     .where(eq(schema.company.id, 1));
   const transitionYear = previewYear ?? (company?.bilanzEinstieg === "wechsel" ? company.bilanzAbJahr : null);
+  // Erster Tag des Wirtschaftsjahres, ab dem bilanziert wird (#2880)
+  const transitionStart = transitionYear ? wirtschaftsjahr(transitionYear, { beginnMonat: company?.wirtschaftsjahrBeginn ?? 1 })!.von : "";
   const transition =
     !!transitionYear &&
     isEinzelunternehmen(company!.rechtsform) &&
     original.advanceType === "anzahlung" &&
     original.advanceAccounting === null &&
-    original.issueDate < `${transitionYear}-01-01`;
+    original.issueDate < transitionStart;
   const performance = await planPerformance(original, invoices, corrections, q, taxes, transition);
   events.push(...correctionEvents(original, corrections, totals));
   // Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
@@ -245,7 +252,7 @@ export async function loadAdvanceVatPlan(
     invoiceIds: new Set(invoices.map((i) => i.id)),
     changes,
     postingChanges: special ? advanceVatDifference(normalWriteOffs, changes) : changes,
-    ...(transition ? { transitionYear: transitionYear! } : {}),
+    ...(transition ? { transitionYear: transitionYear!, transitionStart } : {}),
     balanceChanges: transition
       ? (
           await legacyAdvanceBalancePlan(
@@ -262,8 +269,8 @@ export async function loadAdvanceVatPlan(
               original.taxDetails?.assetDisposal ?? false,
             ),
           )
-        ).filter((change) => previewYear !== undefined || change.date >= `${transitionYear}-01-01`)
-      : original.advanceAccounting === "deferred" && gewinnermittlungImJahr(company!, Number(original.issueDate.slice(0, 4))) === "bilanz"
+        ).filter((change) => previewYear !== undefined || change.date >= transitionStart)
+      : original.advanceAccounting === "deferred" && gewinnermittlungAmTag(company!, original.issueDate) === "bilanz"
         ? advanceBalancePlan(
             total,
             [...events, ...performance.balance],
@@ -277,8 +284,9 @@ export async function loadAdvanceVatPlan(
 
 /** Neue Anzahlungen und gekennzeichnete Korrekturketten: Bestandsbelege laufen unverändert durch ihre bisherigen Nebenbücher. */
 export async function advanceVatPlans(q: Db | Tx, year: number, taxes = invoiceTaxReader(q)): Promise<ManagedAdvancePlan[]> {
-  const start = `${year}-01-01`;
-  const end = `${year + 1}-01-01`;
+  // Umsatzsteuer: Kalenderjahr (§ 16 Abs. 1 UStG)
+  const start = kalenderjahrZeitraum(year).von;
+  const end = kalenderjahrZeitraum(year + 1).von;
   // Vorjahresanzahlungen zählen, wenn im Zieljahr Zahlung, Verrechnung, Korrektur oder Schlussleistung anfällt. Nicht die komplette
   // Historie je Quartal ausrechnen: Nur Kandidaten-IDs ermitteln, dann deren zusammenhängenden Plan laden.
   // Rechnungen mit normalen Buchungen nur, wenn ein Storno oder eine Korrektur das Kennzeichen „rueckgewaehr“ trägt.

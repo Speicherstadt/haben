@@ -1,5 +1,5 @@
 import { lexToCents, sevNumber } from "@haben/import";
-import { geldkonto, gewinnermittlungImJahr, type Cents } from "@haben/core";
+import { geldkonto, gewinnermittlungAmTag, type Cents, kalenderjahr } from "@haben/core";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { bankDuplicateConfirmedSql, echterImport } from "../../db/bank-open.ts";
@@ -121,7 +121,7 @@ function addDays(day: string, n: number): string {
 }
 
 function formatDe(day: string): string {
-  return `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+  return `${day.slice(8, 10)}.${day.slice(5, 7)}.${kalenderjahr(day)}`;
 }
 
 /** Anfangsbestand je passendem Bankkonto zum Stichtag der Übernahme (oder dem gewählten) */
@@ -200,7 +200,7 @@ export async function anfangsbestaende(requested?: string | null): Promise<Anfan
 export async function openingBalanceOverview(requested?: string | null): Promise<{ openingBalances: Anfangsbestand[]; kapitalgesellschaft: boolean }> {
   const [openingBalances, company] = await Promise.all([anfangsbestaende(requested), loadCompany()]);
   const stichtag = (await legacyTakeoverCutoff(requested)).date;
-  return { openingBalances, kapitalgesellschaft: gewinnermittlungImJahr(company, Number(addDays(stichtag, 1).slice(0, 4))) === "bilanz" };
+  return { openingBalances, kapitalgesellschaft: gewinnermittlungAmTag(company, addDays(stichtag, 1)) === "bilanz" };
 }
 
 /**
@@ -255,7 +255,7 @@ export async function eroeffnungAusSevdesk(): Promise<EroeffnungAusSevdesk | nul
   const bestaende = await anfangsbestaende();
   if (bestaende.length === 0) return null;
   const datum = addDays(bestaende[0]!.stichtag, 1);
-  if (gewinnermittlungImJahr(company, Number(datum.slice(0, 4))) !== "bilanz") return null;
+  if (gewinnermittlungAmTag(company, datum) !== "bilanz") return null;
   // Steht zu dem Tag schon eine Eröffnung (von Hand oder aus dem DATEV-Stapel), stünde die Bank sonst doppelt darin
   if ((await activeOpenings()).some((o) => o.date === datum)) return null;
   const konten = new Map((await db.select().from(schema.bankAccounts)).map((a) => [a.id, a]));
