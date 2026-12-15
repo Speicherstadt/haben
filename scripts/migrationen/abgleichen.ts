@@ -28,6 +28,11 @@ function arbeitsstand() {
     git("ls-files", "-oi", "--exclude-standard", "--", ...ERZEUGTE_PFADE)
   )
     throw new Error("Bitte im sauberen Arbeitsverzeichnis des Projekts aufrufen (auch unversionierte Migrationen prüfen)");
+  // git status übersieht lokale Änderungen bei assume-unchanged (Kleinbuchstabe) und skip-worktree (S).
+  const verdeckt = git("ls-files", "-v", "-z", "--", ...ERZEUGTE_PFADE)
+    .split("\0")
+    .find((zeile) => /^[a-zS] /.test(zeile));
+  if (verdeckt) throw new Error(`Bitte zuerst assume-unchanged oder skip-worktree für ${verdeckt.slice(2)} aufheben und lokale Änderungen prüfen.`);
   for (const datei of ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"]) {
     if (existsSync(git("rev-parse", "--git-path", datei))) throw new Error(`Laufenden Git-Vorgang zuerst abschließen: ${datei}`);
   }
