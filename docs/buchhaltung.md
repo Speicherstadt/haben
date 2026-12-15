@@ -362,6 +362,20 @@ Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und
 
 Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind KOST1 an Rechnungspositionen und an Bankbuchungen ohne Beleg, eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
 
+### Mehrere Betriebe
+
+Ein Einzelunternehmen oder ein e.K. mit mehreren Betrieben, etwa einer Photovoltaikanlage und einer Lehrtätigkeit, kann unter **Einstellungen › Eigene Konten › Betriebe** **Mehrere Betriebe erfassen** einschalten. GbR, GmbH und UG gibt es dafür nicht: Mehrere Betriebe kann nach [BFH X R 8/23](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137) nur eine natürliche Person unterhalten.
+
+Beim ersten Einschalten legt Haben den ersten Betrieb aus den Firmendaten an (Name aus der Tätigkeit, ohne sie „Hauptbetrieb“, dazu die Einkunftsart). Er ist der Betrieb für Buchungen ohne KOST1. Weitere Betriebe legst du mit Name und Einkunftsart an, den Namen und die Einkunftsart kannst du später ändern. Ob zwei Tätigkeiten wirklich zwei Betriebe sind, entscheidet Haben nicht: Gemeinsame Kasse, gemeinsame Aufzeichnungen oder gemeinsame Bankkonten sprechen für einen einzigen Betrieb. Frag dazu die Steuerberatung.
+
+Beim Anlegen einer KOST1-Kostenstelle wählst du den Betrieb, vorgewählt ist der erste. Mehrere Kennungen können zum selben Betrieb gehören, etwa `PV_DACH1` und `PV_DACH2`. Der Betrieb bleibt ab dem Anlegen fest, auch nach dem Archivieren; für einen anderen Betrieb legst du eine neue Kennung an. KOST2 hat keinen Betrieb. Eine KOST1 aus der Zeit vor dem Einschalten bleibt ohne Betrieb.
+
+Schaltest du die Betriebe aus, verschwinden sie in den Einstellungen und im Bericht. Betriebe und Zuordnungen bleiben gespeichert; ein alter Link zum Bericht öffnet die Übersicht der Auswertungen.
+
+Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betrieb nach Buchungsdatum für ein Jahr oder einen Monat; das ist nicht der Gewinn der EÜR nach Zufluss. Getrennt davon stehen KOST1-Kennungen ohne Betrieb und Buchungen ohne KOST1, die zum ersten Betrieb gehören. Zusammen ergeben alle Zeilen das Gesamtergebnis. Von jeder Zeile gelangst du zu den Buchungen; die Steuerberatung kann den Bericht lesen.
+
+Noch nicht möglich sind Umsatzsteuer, Vorsteuer, Anlage EÜR und Anlagenverzeichnis je Betrieb: Sie bleiben gemeinsam und folgen den Firmendaten. Ebenso fehlen KOST1 an Rechnungspositionen und Bankbuchungen ohne Beleg ([#2521](https://github.com/Speicherstadt/haben/issues/2521)), die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1. Die Einstellungsübernahme lässt den Schalter aus, weil sie die Kostenstellen nicht überträgt.
+
 ## Buchungssätze
 
 <a id="rechnung-festschreiben"></a><a id="stornorechnung-und-rechnungskorrektur"></a><a id="zahlungseingang-auf-eine-rechnung"></a><a id="beleg-buchen"></a><a id="zahlung-eines-belegs"></a><a id="bankumsätze-ohne-rechnung-oder-beleg"></a><a id="zuordnung-aufheben"></a><a id="eröffnungsbuchungen-für-offene-posten-aus-lexoffice"></a><a id="anlagen-und-afa"></a><a id="pauschalen-ohne-beleg"></a><a id="lohnabrechnung"></a>Was Haben bei jedem Vorgang bucht, von der Rechnung bis zur Lohnabrechnung, steht unter [Buchungssätze](buchhaltung-buchungssaetze.md).
