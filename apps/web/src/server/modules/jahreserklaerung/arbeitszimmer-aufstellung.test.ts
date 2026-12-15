@@ -141,6 +141,42 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(a.zeitraeume[0]!.summePrivat).toBe(66_660);
   });
 
+  /**
+   * Ein Beleg mit Arbeitszimmer-Position und ihrer „davon privat“-Entnahme ohne Fläche (`allocation` null), wie das
+   * Formular sie speichert, wenn der Anteil als Prozent oder Betrag eingegeben ist; `privat` null heißt: keine Entnahme.
+   */
+  async function arbeitszimmerBelegOhneFlaeche(datum: string, betrieblich: number, privat: number | null) {
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `arbeitszimmer-ohne-flaeche-${fileSeq}.jpg` });
+    const steuer = (net: number) => Math.round((net * 19) / 100);
+    const positions = [
+      { category: "arbeitszimmer" as const, ownAccountId: null, taxRate: 1900, net: betrieblich, description: "Miete Arbeitszimmer", parentId: null },
+      ...(privat === null
+        ? []
+        : [{ category: "privatentnahme" as const, ownAccountId: null, taxRate: 1900, net: privat, tax: steuer(privat), description: "", parentId: 1 }]),
+    ];
+    const netto = betrieblich + (privat ?? 0);
+    await documents.updateDocument(actor, id, {
+      supplierName: "Hausverwaltung Muster",
+      supplierUstId: "",
+      invoiceNumber: `AZ-${fileSeq}`,
+      documentDate: datum,
+      dueDate: null,
+      category: null,
+      payment: "privat",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: netto, tax: steuer(netto) }],
+      positions,
+    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
   /** Ein Beleg mit zwei Arbeitszimmer-Positionen in verschiedenen Räumen (16 von 48 und 8 von 48 qm), je mit Entnahme */
   async function arbeitszimmerBelegZweiRaeume(datum: string) {
     fileSeq++;
@@ -233,6 +269,21 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     await documents.bookDocument(actor, id);
     return id;
   }
+
+  it("zählt eine Privatentnahme ohne Fläche mit ihrem gebuchten Betrag in privat und Summe privat", async () => {
+    // Eine „davon privat“-Entnahme ohne Fläche (allocation null) trägt ihren Betrag in privat; die Fläche bleibt leer,
+    // weil keine da ist. Ein Beleg ohne „davon privat“ bleibt bei 0, und die Summe privat summiert beide Zeilen.
+    await arbeitszimmerBelegOhneFlaeche("2025-02-10", 20_000, 40_000);
+    await arbeitszimmerBelegOhneFlaeche("2025-03-10", 10_000, null);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const block = a.zeitraeume[0]!;
+    expect(block.titel).toBe("Jahr");
+    const mitEntnahme = block.zeilen.find((z) => z.beleg === "AZ-1")!;
+    const ohneEntnahme = block.zeilen.find((z) => z.beleg === "AZ-2")!;
+    expect(mitEntnahme).toMatchObject({ betrieblich: 20_000, privat: 40_000, flaeche: null });
+    expect(ohneEntnahme).toMatchObject({ betrieblich: 10_000, privat: 0, flaeche: null });
+    expect(block.summePrivat).toBe(40_000);
+  });
 
   it("führt einen Beleg mit zwei Räumen auf eine Zeile ohne Fläche zusammen", async () => {
     await arbeitszimmerBelegZweiRaeume("2025-02-10");

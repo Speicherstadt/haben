@@ -126,9 +126,12 @@ async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, B
   for (const doc of docs) {
     const positionen = zeilen.filter((z) => z.documentId === doc.id && z.category === "arbeitszimmer");
     if (positionen.length === 0) continue;
-    const entnahmen = zeilen.filter((z) => z.parentId !== null && positionen.some((p) => p.id === z.parentId) && z.allocation !== null);
-    // Eine Fläche je Beleg: Zwei Räume an einem Beleg lassen sich nicht auf eine Zeile zurückführen
-    const flaechen = [...new Set(entnahmen.map((z) => JSON.stringify(z.allocation)))];
+    // Jede „davon privat“-Entnahme einer Position; sie trägt ihren Betrag in privat, mit oder ohne Fläche
+    const entnahmen = zeilen.filter((z) => z.parentId !== null && positionen.some((p) => p.id === z.parentId));
+    // Eine Fläche je Beleg: Zwei Räume an einem Beleg lassen sich nicht auf eine Zeile zurückführen. Eine Entnahme ohne
+    // Fläche bestimmt keine Fläche, ihr Betrag zählt aber in privat und Summe privat mit
+    const mitFlaeche = entnahmen.filter((z) => z.allocation !== null);
+    const flaechen = [...new Set(mitFlaeche.map((z) => JSON.stringify(z.allocation)))];
     const gruppen = new Map<string, Gruppe>();
     const gruppe = (satz: number, kost1Id: string | null, kost2Id: string | null): Gruppe => {
       const kost1 = kost1Id === null ? null : (kennungen.get(kost1Id) ?? null);
@@ -161,7 +164,7 @@ async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, B
       supplierName: doc.supplierName,
       invoiceNumber: doc.invoiceNumber,
       beschreibung: positionen.map((z) => z.description).find((text) => text.trim() !== "") ?? "",
-      flaeche: flaechen.length === 1 ? flaecheAus(entnahmen[0]!.allocation) : null,
+      flaeche: flaechen.length === 1 ? flaecheAus(mitFlaeche[0]!.allocation) : null,
       gruppen: [...gruppen.values()],
       ganz,
     });
