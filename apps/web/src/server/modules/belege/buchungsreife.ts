@@ -142,12 +142,13 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
 
 /**
  * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kategorie; die Positionen sind die Aufstellung der
- * Kosten und werden nicht gebucht (#3005). Ein Privatanteil an einer Kostenposition und mehrere Kategorien in einem Beleg
- * sind dafür nicht entschieden: Der Beleg hält dann an, statt still etwas anderes zu buchen, als die Aufstellung zeigt.
+ * Kosten und werden nicht gebucht (#3005). Ein Privatanteil an einer Kostenposition ist noch nicht umgesetzt und mehrere
+ * Kategorien in einem Beleg sind dafür nicht entschieden: Der Beleg hält dann an, statt still etwas anderes zu buchen, als
+ * die Aufstellung zeigt.
  */
 function abrechnungKontierung(positionen: readonly Belegposition[]): string[] {
   if (positionen.some(istEntnahme))
-    return ["Der Privatanteil einer Abrechnung ist nicht entschieden: Die Positionen sind die Aufstellung der Kosten, gebucht wird die Differenz ohne ihn"];
+    return ["Der Privatanteil einer Abrechnung ist noch nicht umgesetzt: Die Positionen sind die Aufstellung der Kosten, gebucht wird die Differenz ohne ihn"];
   if (!belegKategorie(positionen))
     return ["Bei einer Abrechnung bucht die Differenz auf eine Kategorie; die Positionen tragen mehrere. Lege für jede Kategorie einen Beleg an"];
   // Die Positionen tragen die Kosten, die Beträge die Differenz: satzIssues vergliche beides und meldete jeden Beleg als Fehler

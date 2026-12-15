@@ -134,6 +134,6 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     await sql`update document_splits set category = 'privatentnahme' where document_id = ${id} and description = ''`;
     const geladen = (await documents.getDocument(id))!;
     const issues = documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen);
-    expect(issues.join(" ")).toMatch(/Der Privatanteil einer Abrechnung ist nicht entschieden/);
+    expect(issues.join(" ")).toMatch(/Der Privatanteil einer Abrechnung ist noch nicht umgesetzt/);
   }, 30_000);
 });

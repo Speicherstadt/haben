@@ -318,7 +318,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
 export function abrechnungBetraege(kosten: readonly Betragszeile[], merker: AbrechnungMerker): Betragszeile[] | null {
   const summe = kosten.reduce<Cents>((total, a) => total + a.net + a.tax, 0);
   const aufwand = Math.abs(summe);
-  // Ohne Kostenzeile bleibt es bei der Differenz als einer Zeile; `alsBetraege` rechnet sie aus dem ersten Satz
+  // Ohne Kostenzeile gibt es keinen Verteilschlüssel; `abrechnungAmounts` nimmt dann die Differenz aus den Betragszeilen
   const aufteilung = alsBetraege(kosten, merker.betrag, aufwand === 0 ? merker.aufwand : aufwand);
   return aufteilung?.amounts ?? null;
 }

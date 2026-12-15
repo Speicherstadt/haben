@@ -80,21 +80,35 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
 export const ABRECHNUNG_NUR_EURO =
   "Eine Abrechnung über einen Zeitraum gibt es nur in Euro: Die Differenz wird im Verhältnis der Kosten auf die Steuersätze verteilt.";
 
+/** Eine Betragszeile, aus der eine Abrechnung ohne Kostenpositionen die Differenz nehmen kann */
+export type AbrechnungsSatz = {
+  taxRate: BasisPoints;
+  net: Cents;
+  tax: Cents;
+  vorsteuerAnteil: BasisPoints | null;
+};
+
 /**
  * Die Beträge je Satz einer Abrechnung über einen Zeitraum (#3005): die Differenz aus Aufwand und Zahlungen, im Verhältnis
  * der Kostenpositionen geteilt, dazu der Vorsteueranteil je Satz aus der Eingabe. Die Positionen selbst bleiben die
- * Aufstellung der Kosten und tragen keine Beträge des Belegs. Lässt sich die Differenz nicht aufteilen, bleibt der Beleg
- * stehen, statt eine Aufteilung zu raten.
+ * Aufstellung der Kosten und tragen keine Beträge des Belegs. Ohne Kostenpositionen (der Beleg nennt nur eine Kostensumme,
+ * Auslesung oder gespeicherte Betragszeilen) kommt die Differenz aus diesen Betragszeilen; gibt es auch keine, bleibt sie
+ * leer, damit sich der Entwurf speichern lässt und Buchen an der fehlenden Kontierung anhält. Lässt sich die Differenz
+ * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten.
  */
-export function abrechnungAmounts(
-  kosten: readonly NeuePosition[],
-  merker: AbrechnungMerker,
-  gegeben: readonly { taxRate: BasisPoints; vorsteuerAnteil: BasisPoints | null }[],
-) {
-  const geteilt = abrechnungBetraege(
-    kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
-    merker,
-  );
+export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: AbrechnungMerker, gegeben: readonly AbrechnungsSatz[]) {
+  const geteilt =
+    kosten.length > 0
+      ? abrechnungBetraege(
+          kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
+          merker,
+        )
+      : gegeben.length === 0
+        ? []
+        : abrechnungBetraege(
+            gegeben.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
+            merker,
+          );
   if (geteilt === null)
     throw new UserError(
       "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.",

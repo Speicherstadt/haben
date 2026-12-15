@@ -40,10 +40,10 @@ export function abgleichZustand(f: DocumentFormState): string {
   // Abrechnung über einen Zeitraum (#3005): Kosten und Betrag, getrennt angesagt — aus demselben Stand wie die Kästen
   const proben = abrechnungProben(f);
   if (proben) {
-    if (proben.kosten === "offen" || proben.betrag === "offen") return "";
-    return proben.kosten === "stimmt" && proben.betrag === "stimmt"
-      ? "Kosten und Betrag stimmen mit der Abrechnung"
-      : "Die Kosten oder der Betrag weichen von der Abrechnung ab";
+    // Angesagt wird nur, was feststeht: eine Abweichung, auch wenn die andere Probe offen ist (etwa ohne Saldo im Beleg)
+    if (proben.kosten === "weicht ab" || proben.betrag === "weicht ab") return "Die Kosten oder der Betrag weichen von der Abrechnung ab";
+    if (proben.kosten === "stimmt" && proben.betrag === "stimmt") return "Kosten und Betrag stimmen mit der Abrechnung";
+    return "";
   }
   if (!gesamt.trim()) return "Ohne Gesamt vom Beleg prüft Haben nichts nach.";
   if (rest === null || saetze === null) return "";

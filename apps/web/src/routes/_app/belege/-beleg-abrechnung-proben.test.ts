@@ -169,4 +169,13 @@ describe("Abrechnung: Kasten und Live-Status sagen dasselbe (Befund B2)", () => 
     expect(kosten?.text).toMatch(/sind noch nicht verteilt: die Positionen ergeben/);
     expect(kosten?.text).toContain("Beim Buchen hält Haben hier an.");
   });
+
+  it("ohne Saldo im Beleg meldet der Live-Status die abweichenden Kosten trotzdem", () => {
+    // Der Beleg nennt keinen Saldo; die Betragsprobe ist offen, die Kosten weichen ab (33,20 € statt 346,80 €)
+    const ohneSaldo = toFields({ ...antwort, abrechnung: { aufwand: "346.80", zahlungen: ["380.00"], saldo: null } });
+    expect(ohneSaldo.abrechnung?.saldo).toBeNull();
+    const f = maske([-3_320], "33,20", false, 0, ohneSaldo);
+    expect(f.rest).toBe(-31_360);
+    expect(abgleichZustand(f)).toBe("Die Kosten oder der Betrag weichen von der Abrechnung ab");
+  });
 });

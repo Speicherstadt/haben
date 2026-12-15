@@ -144,4 +144,47 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung: Beträge je Steuersatz, nicht je 
     expect(zeilen.reduce((summe, a) => summe + a.net + a.tax, 0)).toBe(1_110);
     expect(await aufstellung(id)).toEqual(positions.map((p) => ["miete", p.net, null]));
   }, 30_000);
+
+  it("Update ohne abrechnung (ältere Maske) lässt Merker und Differenz stehen", async () => {
+    await firma();
+    // Aufwand 346,80 € (240,00 € zu 7 %, 90,00 € zu 0 %), Zahlungen 380,00 €, Guthaben 33,20 €
+    const positions = [position(24_000, 700), position(9_000, 0)];
+    const marker = { aufwand: 34_680, zahlungen: [38_000], saldo: 3_320, kostensumme: 34_680, betrag: -3_320 };
+    const id = await speichern(positions, marker);
+    expect((await documents.getDocument(id))!.document.abrechnung).toEqual(marker);
+    // Eine ältere Maske schickt das Feld nicht mit: Der Merker bleibt stehen, die Beträge bleiben die Differenz (#3080)
+    const ohne = { ...eingabe(positions, marker) } as Record<string, unknown>;
+    delete ohne.abrechnung;
+    await documents.updateDocument(actor, id, ohne as unknown as Eingabe);
+    const { document, amounts, positionen } = (await documents.getDocument(id))!;
+    expect(document.abrechnung).toEqual(marker);
+    expect(document.gross).toBe(-3_320);
+    expect(amounts.reduce((summe, a) => summe + a.net + a.tax, 0)).toBe(-3_320);
+    expect(positionen.map((p) => [p.category, p.net])).toEqual(positions.map((p) => ["miete", p.net]));
+  }, 30_000);
+
+  it("Abrechnung ohne Kostenpositionen speichert die Differenz aus den gespeicherten Beträgen", async () => {
+    await firma();
+    // Der Beleg nennt nur eine Kostensumme; die Auslesung hat die Differenz schon aufgeteilt gespeichert
+    const marker = { aufwand: 34_680, zahlungen: [38_000], saldo: 3_320, kostensumme: 34_680, betrag: -3_320 };
+    const id = await speichern([position(24_000, 700), position(9_000, 0)], marker);
+    const vorher = await betragszeilen(id);
+    // Die Maske schickt weder Positionen noch Beträge (Abrechnung ohne Kostenpositionen, #3080)
+    await documents.updateDocument(actor, id, eingabe([], marker));
+    const [zeilen] = await sql<{ anzahl: number }[]>`select count(*)::int as anzahl from document_splits where document_id = ${id}`;
+    expect(zeilen?.anzahl).toBe(0);
+    expect(await betragszeilen(id)).toEqual(vorher);
+    expect((await documents.getDocument(id))!.document.gross).toBe(-3_320);
+  }, 30_000);
+
+  it("Abrechnung ohne Kostenpositionen und ohne Beträge bleibt als Entwurf speicherbar", async () => {
+    await firma();
+    seq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, seq % 256, Math.floor(seq / 256), 92]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `abrechnung-${seq}.jpg` });
+    const marker = { aufwand: 34_680, zahlungen: [38_000], saldo: 3_320, kostensumme: 34_680, betrag: -3_320 };
+    await documents.updateDocument(actor, id, eingabe([], marker));
+    const { document } = (await documents.getDocument(id))!;
+    expect(document.abrechnung).toEqual(marker);
+  }, 30_000);
 });

@@ -147,4 +147,14 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     await documents.bookDocument(actor, id);
     expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
   }, 30_000);
+
+  it("Abrechnung ohne Kostenpositionen: die Vorschau wirft nicht, sondern nennt die fehlende Kontierung", async () => {
+    await reset("SKR03");
+    const marker = { aufwand: 10_490, zahlungen: [12_000], saldo: 1_510, kostensumme: 10_490, betrag: -1_510 };
+    const id = await beleg(eingabe(marker, [position(7_000, 700), position(3_000, 0)]));
+    const ohnePositionen = eingabe(marker, []);
+    const ergebnis = await vorschau.buchungsvorschau(id, ohnePositionen);
+    // Die Aufteilung kommt aus den gespeicherten Beträgen; erst die fehlende Kategorie hält das Buchen an
+    expect("problem" in ergebnis ? ergebnis.problem : "").toMatch(/Kategorie fehlt/);
+  }, 30_000);
 });

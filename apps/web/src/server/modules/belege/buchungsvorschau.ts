@@ -68,23 +68,31 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
           averageTaxRate: _satz,
           lautBelegVerworfen: _verworfen,
           statedGross: _gesamt,
+          abrechnung: _abrechnungEingabe,
           ...fields
         } = parsed.data;
         const rate = await resolveRate(tx, parsed.data, previous, (await loadCompany(tx)).tageskurs);
         // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten des Zeitraums, gebucht
         // wird die Differenz aus Aufwand und Zahlungen — dieselbe Rechnung wie beim Speichern (beleg-speichern.ts). Aus
         // den Positionen gerechnet zeigte die Vorschau die Kostensumme, mit den schon bezahlten Abschlägen doppelt.
-        const abrechnung = parsed.data.abrechnung ?? null;
+        // Fehlt das Feld (ältere Masken), bleibt der gespeicherte Merker stehen.
+        const abrechnung = parsed.data.abrechnung === undefined ? previous.abrechnung : parsed.data.abrechnung;
         if (abrechnung && parsed.data.currency !== "EUR") return { problem: ABRECHNUNG_NUR_EURO };
         const kosten = abrechnung ? positionenDerEingabe({ ...parsed.data, amounts: [] }, []) : null;
+        // Ohne Kostenpositionen trägt die Differenz aus den Betragszeilen: der Eingabe, sonst den gespeicherten des Belegs
+        const gegebeneBetraege =
+          abrechnung && (kosten?.length ?? 0) === 0 && parsed.data.amounts.length === 0
+            ? await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id))
+            : parsed.data.amounts;
         const amounts = abrechnung
-          ? abrechnungAmounts(kosten ?? [], abrechnung, parsed.data.amounts)
+          ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege)
           : euroAmounts({ ...parsed.data, amounts: betraegeDerEingabe(parsed.data), exchangeRate: rate.exchangeRate });
         const positionen = (kosten ?? positionenDerEingabe(parsed.data, amounts)).map((p, i) => ({ ...p, position: i + 1 }));
         const doc = {
           ...previous,
           ...fields,
           ...rate,
+          abrechnung,
           asset: belegKategorie(positionen) === "anlage" ? (asset ?? null) : null,
           ...totalsOf(amounts, fields.reverseCharge),
         };
