@@ -1,0 +1,91 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
+  let sql: postgres.Sql;
+  let m: typeof import("./index.ts");
+  const actor = "test-betriebe";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    m = await import("./index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function firma(rechtsform: string, taetigkeit = "Photovoltaik", einkunftsart: string | null = "gewerbe") {
+    await leeren(sql)`truncate audit_log, cost_centers, betriebe, company cascade`;
+    await sql`insert into company (id, name, rechtsform, taetigkeit, einkunftsart) values (1, 'Test', ${rechtsform}, ${taetigkeit}, ${einkunftsart})`;
+  }
+
+  beforeEach(() => firma("einzelunternehmen"));
+
+  it("legt beim ersten Einschalten den Rückfall-Betrieb aus den Firmendaten an, auch im e.K.", async () => {
+    await m.setBetriebe(actor, true);
+    expect(await m.listBetriebe()).toEqual([{ id: expect.any(String), name: "Photovoltaik", einkunftsart: "gewerbe", rueckfall: true }]);
+    await firma("ek", "IT-Beratung", "selbstaendig");
+    await m.setBetriebe(actor, true);
+    expect(await m.listBetriebe()).toMatchObject([{ name: "IT-Beratung", einkunftsart: "selbstaendig", rueckfall: true }]);
+  });
+
+  it("nennt den ersten Betrieb ohne Tätigkeit Hauptbetrieb und übernimmt eine fehlende Einkunftsart", async () => {
+    await firma("einzelunternehmen", "", null);
+    await m.setBetriebe(actor, true);
+    expect(await m.listBetriebe()).toMatchObject([{ name: "Hauptbetrieb", einkunftsart: null, rueckfall: true }]);
+  });
+
+  it("lehnt GbR, GmbH und UG ab und legt dabei nichts an", async () => {
+    for (const rechtsform of ["gbr", "gmbh", "ug"]) {
+      await firma(rechtsform);
+      await expect(m.setBetriebe(actor, true)).rejects.toThrow(/Einzelunternehmen/);
+      expect(await m.listBetriebe()).toEqual([]);
+    }
+  });
+
+  it("legt beim Aus- und Wiedereinschalten keinen zweiten ersten Betrieb an und behält die Zuordnungen", async () => {
+    await m.setBetriebe(actor, true);
+    const [rueckfall] = await m.listBetriebe();
+    const pv = await m.createCostCenter(actor, { dimension: "kost1", code: "PV1", name: "PV 1", betriebId: rueckfall!.id });
+    await m.setBetriebe(actor, false);
+    await m.setBetriebe(actor, true);
+    await m.setBetriebe(actor, true);
+    expect(await m.listBetriebe()).toHaveLength(1);
+    expect((await m.listCostCenters()).find((k) => k.id === pv)?.betriebId).toBe(rueckfall!.id);
+    expect(await sql`select betriebe from company`).toEqual([{ betriebe: true }]);
+  });
+
+  it("hält genau einen Rückfall und die Namen ohne Rücksicht auf Groß- und Kleinschreibung eindeutig", async () => {
+    await m.setBetriebe(actor, true);
+    await expect(sql`insert into betriebe (name, rueckfall, created_by) values ('Zweiter', true, 'test')`).rejects.toThrow(/betriebe_rueckfall_key/);
+    await expect(m.createBetrieb(actor, { name: "  photovoltaik ", einkunftsart: "gewerbe" })).rejects.toThrow(/gibt es schon/);
+    const lehre = await m.createBetrieb(actor, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig" });
+    await expect(m.updateBetrieb(actor, lehre, { name: "PHOTOVOLTAIK", einkunftsart: "selbstaendig" })).rejects.toThrow(/gibt es schon/);
+    expect((await m.listBetriebe()).map((b) => [b.name, b.rueckfall])).toEqual([
+      ["Photovoltaik", true],
+      ["Lehrtätigkeit", false],
+    ]);
+  });
+
+  it("legt Betriebe nur bei eingeschalteten Betrieben an und prüft den Namen", async () => {
+    await expect(m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" })).rejects.toThrow(/nicht eingeschaltet/);
+    await m.setBetriebe(actor, true);
+    await expect(m.createBetrieb(actor, { name: " ", einkunftsart: "gewerbe" })).rejects.toThrow(/Name/);
+    await expect(m.createBetrieb(actor, { name: "x".repeat(81), einkunftsart: "gewerbe" })).rejects.toThrow(/Name/);
+  });
+
+  it("ändert Name und Einkunftsart, hält die Änderung im Audit-Log fest und lässt das Löschen nicht zu", async () => {
+    await m.setBetriebe(actor, true);
+    const [erster] = await m.listBetriebe();
+    await m.updateBetrieb(actor, erster!.id, { name: "PV-Betrieb", einkunftsart: "selbstaendig" });
+    expect(await m.listBetriebe()).toMatchObject([{ name: "PV-Betrieb", einkunftsart: "selbstaendig", rueckfall: true }]);
+    expect(await sql`select action, actor from audit_log where table_name = 'betriebe' order by seq`).toEqual([
+      { action: "INSERT", actor },
+      { action: "UPDATE", actor },
+    ]);
+    await expect(sql`delete from betriebe`).rejects.toThrow(/nicht löschen/);
+    await expect(sql`truncate betriebe cascade`).rejects.toThrow();
+  });
+});
