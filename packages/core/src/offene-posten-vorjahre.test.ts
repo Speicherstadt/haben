@@ -45,4 +45,21 @@ describe("Vorjahresposten über der Tabelle", () => {
     expect(jahrVonDatum("ohne Datum")).toBe(0);
     expect(istVorjahr("", 2026)).toBe(false);
   });
+
+  it("Wirtschaftsjahr ab Oktober: November 2025 gehört zum Jahr 2026, September 2025 ist Vorjahr (#2880)", () => {
+    const oktober = { beginnMonat: 10 };
+    expect(jahrVonDatum("2025-11-15", oktober)).toBe(2026);
+    expect(istVorjahr("2025-11-15", 2026, oktober)).toBe(false);
+    expect(vorjahresVermerk("2025-09-30", 2026, oktober)).toBe("aus 2025");
+    expect(
+      vorjahresStand(
+        [
+          { date: "2025-11-15", open: 100 },
+          { date: "2025-09-30", open: 50 },
+        ],
+        2026,
+        oktober,
+      ),
+    ).toMatchObject({ anzahl: 1, betrag: 50 });
+  });
 });
