@@ -20,9 +20,11 @@ Im Abschnitt **Korrigieren**:
 | Bestätigung | Im Dialog **Stornieren**. | Festschreiben wie bei einer Rechnung. |
 | Bedingung | – | Der Betrag bleibt negativ. Die Korrekturen zusammen dürfen eine unbezahlte Rechnung nicht ganz aufheben, dafür nimmst du das Storno. Bei einer Schlussrechnung darfst du eine Korrektur über den gesamten Rest festschreiben. Ist ein Teil [ausgebucht](#ausbuchen), mindern Korrekturen die Rechnung höchstens bis auf diesen Teil. Für mehr hebst du zuerst die Ausbuchung auf. |
 
-**Rechnungskorrektur anlegen** übernimmt alle Leistungen mit umgekehrten Vorzeichen. Möchtest du nur einzelne Leistungen mindern, öffne den Pfeil daneben und wähle **Positionen auswählen**. Markiere die betroffenen Leistungen und klicke auf **Entwurf anlegen**. Ein Prozentsatz bleibt gleich. Einen festen Gesamtrabatt übernimmt Haben anteilig. Würde die Aufteilung einen Cent zum falschen Steuersatz verschieben, steht der Rabatt direkt an den Positionen. Menge und Preis kannst du im Entwurf ändern.
+**Rechnungskorrektur anlegen** übernimmt alle Leistungen mit umgekehrten Vorzeichen. Möchtest du nur einzelne Leistungen mindern, öffne den Pfeil daneben und wähle **Positionen auswählen**. Markiere die betroffenen Leistungen und klicke auf **Entwurf anlegen**. Menge und Preis kannst du im Entwurf ändern.
 
-Bei einer **Schlussrechnung** findest du unter dem Pfeil auch **Gesamten Restbetrag korrigieren**. Du bekommst eine bearbeitbare Position je Steuersatz. Rabatte, Abschläge und bisherige festgeschriebene Korrekturen sind schon abgezogen. Von 1.000 € brutto bleiben nach 300 € Abschlag und 100 € Korrektur noch 600 €. Der Entwurf lautet auf −600 €, auch wenn der Kunde schon bezahlt hat.
+Der Prozentsatz eines Gesamtrabatts bleibt gleich. Einen festen Gesamtrabatt übernimmt Haben anteilig. Würde beim Runden ein Cent den Steuersatz wechseln, fasst Haben den Anteil mit dem bisherigen Positionsrabatt als festen Betrag zusammen. Änderst du danach Menge oder Preis, prüfe auch diesen Betrag.
+
+Bei einer **Schlussrechnung** findest du unter dem Pfeil auch **Gesamten Restbetrag korrigieren**. Für jeden Steuersatz mit einem Restbetrag bekommst du eine bearbeitbare Position. Rabatte, Abschläge und bisherige festgeschriebene Korrekturen sind schon abgezogen. Von 1.000 € brutto bleiben nach 300 € Abschlag und 100 € Korrektur noch 600 €. Der Entwurf lautet auf −600 €, auch wenn der Kunde schon bezahlt hat.
 
 Für den gesonderten Ausweis von Arbeitskosten wähle einzelne Positionen. Bei der Restkorrektur trennst und markierst du die Arbeitskosten selbst im Entwurf.
 

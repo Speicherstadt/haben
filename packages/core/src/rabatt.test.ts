@@ -121,6 +121,14 @@ describe("Gesamtrabatt einer Auswahl (#3229)", () => {
     expect(selection.discount).toBeNull();
     expect(selection.lines).toEqual([{ ...lines[0], discount: betrag(201) }, lines[1]]);
   });
+
+  it("fasst im Rundungsfall auch einen prozentualen Positionsrabatt mit dem festen Anteil zusammen", () => {
+    const erste = { quantity: 1000, unitPrice: 1250, discount: prozent(2000), taxRate: 1900 };
+    const selection = discountedSelection([erste, ...lines.slice(1)], betrag(1), (i) => i < 2);
+    // 20 % von 12,50 € plus der eine Cent Gesamtrabatt für diesen Satz
+    expect(selection.lines[0]?.discount).toEqual(betrag(251));
+    expect(selection.discount).toBeNull();
+  });
 });
 
 describe("Gesamtrabatt je Steuersatz", () => {
