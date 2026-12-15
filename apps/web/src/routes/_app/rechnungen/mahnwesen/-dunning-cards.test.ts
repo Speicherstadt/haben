@@ -44,6 +44,9 @@ describe("Forderung im Mahnungseditor", () => {
     expect(totals(amounts({ flatFee: true, interestRate: 1027 }))).toBe(
       "Offener Rechnungsbetrag: 1.000,00 €|Verzugspauschale: 40,00 €|Zinsen 10,27 % für 15 Tage: 4,22 €|Zu zahlen: 1.044,22 €|",
     );
+    expect(totals(amounts({ fee: 5_000, flatFee: true }))).toBe(
+      "Offener Rechnungsbetrag: 1.000,00 €|Mahngebühr, soweit über der Pauschale: 10,00 €|Verzugspauschale: 40,00 €|Zu zahlen: 1.050,00 €|",
+    );
     expect(totals(amounts({ date: "2026-12-01", interestRate: 1027 }))).toContain("Zinsen 10,27 % für 1 Tag: 0,28 €");
   });
 });

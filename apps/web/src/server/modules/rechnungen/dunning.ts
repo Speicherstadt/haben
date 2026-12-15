@@ -71,7 +71,9 @@ function earlierLevelReason(last: Pick<Dunning, "level"> | undefined, imported: 
   const previous = previousLevel(last, imported);
   if (previous === 0) return null;
   const source = last || !imported ? "" : ` (in ${imported.source === "sevdesk" ? "sevDesk" : imported.source})`;
-  return `Die Rechnung ist schon mit „${DUNNING_LEVELS[previous as DunningLevel].label}“ gemahnt${source}. Als Nächstes folgt „${DUNNING_LEVELS[nextLevel(last, imported)].label}“.`;
+  // Nach der letzten Stufe folgt keine höhere, nur sie selbst noch einmal
+  const next = previous === 3 ? "Möglich ist nur noch eine weitere" : "Als Nächstes folgt";
+  return `Die Rechnung ist schon mit „${DUNNING_LEVELS[previous as DunningLevel].label}“ gemahnt${source}. ${next} „${DUNNING_LEVELS[nextLevel(last, imported)].label}“.`;
 }
 
 /**

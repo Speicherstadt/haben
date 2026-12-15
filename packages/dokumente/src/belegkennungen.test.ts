@@ -85,6 +85,21 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     ]);
   });
 
+  it.each(layouts)("%s druckt die Anrede der Mahnung genau einmal über der Einleitung (#355)", (_name, layout) => {
+    // Ohne Leerzeichen verglichen: Bei enger Schrift liest pdftotext Wortabstände nicht sicher
+    const zeilen = (intro: string) => {
+      const mahnung = { ...musterMahnung({}, sampleSeller), intro, layout };
+      const text = execFileSync("pdftotext", ["-raw", "-", "-"], { input: buildDunningPdf(mahnung), encoding: "utf8" });
+      return text.split("\n").map((zeile) => zeile.replace(/\s/g, ""));
+    };
+    const vorgeschlagen = zeilen("Sehr geehrte Damen und Herren,\nbitte zahlen Sie.");
+    expect(vorgeschlagen.filter((zeile) => zeile.includes("geehrte"))).toEqual(["SehrgeehrteDamenundHerren,"]);
+    expect(vorgeschlagen[vorgeschlagen.indexOf("SehrgeehrteDamenundHerren,") + 1]).toBe("bittezahlenSie.");
+    const eigene = zeilen("Guten Tag Frau Muster,\nbitte zahlen Sie.");
+    expect(eigene[eigene.indexOf("GutenTagFrauMuster,") + 1]).toBe("bittezahlenSie.");
+    expect(eigene.join("\n")).not.toContain("geehrte");
+  });
+
   it.each(layouts)("%s behält Freitext, Überschrift und Artikelnummer im Satzspiegel", (_name, layout) => {
     const doc = sampleDocument({ intro: "W".repeat(100), note: `- **${"Z".repeat(100)}**` });
     doc.lines[0]!.heading = "X".repeat(100);

@@ -163,7 +163,8 @@ function SurchargeFields({ draft, form }: CardProps) {
 /** Offener Betrag, was dazukommt, und was der Kunde damit zahlen soll */
 export function ClaimTotals({ amounts }: { amounts: DunningAmounts }) {
   const added = [
-    { label: "Mahngebühr", cents: amounts.fee },
+    // Mit Pauschale ist fee nur der Teil darüber (§ 288 Abs. 5 Satz 3 BGB), benannt wie auf dem Blatt
+    { label: amounts.flatFee > 0 ? "Mahngebühr, soweit über der Pauschale" : "Mahngebühr", cents: amounts.fee },
     { label: "Verzugspauschale", cents: amounts.flatFee },
     { label: `Zinsen ${percent(amounts.interestRate)} für ${tageText(amounts.interestDays)}`, cents: amounts.interest },
   ].filter((row) => row.cents > 0);

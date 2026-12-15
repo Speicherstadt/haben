@@ -186,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     expect((await dunning.dunningDraft(invoiceId, "2026-10-16"))!.earlierLevelReason).toBe(reason);
     await expect(dunning.createDunning(actor, input, "2026-10-16")).rejects.toThrow(reason);
     await dunning.createDunning(actor, { ...input, level: 3 }, "2026-10-16");
-    await expect(dunning.createDunning(actor, { ...input, level: 2 }, "2026-10-17")).rejects.toThrow(/Als Nächstes folgt „Letzte Mahnung“/);
+    await expect(dunning.createDunning(actor, { ...input, level: 2 }, "2026-10-17")).rejects.toThrow(/Möglich ist nur noch eine weitere „Letzte Mahnung“/);
     // Die letzte Stufe darf sich wiederholen
     expect((await dunning.createDunning(actor, { ...input, level: 3 }, "2026-10-17")).level).toBe(3);
   });

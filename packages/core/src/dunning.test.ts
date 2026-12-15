@@ -20,15 +20,23 @@ describe("Mahnung", () => {
     },
   );
 
+  it("trennt für das Blatt nur die vorgeschlagene Anrede in eigener Zeile ab", () => {
+    expect(splitDunningSalutation("Sehr geehrte Damen und Herren,\nbitte zahlen.")).toEqual({
+      salutation: "Sehr geehrte Damen und Herren,",
+      intro: "bitte zahlen.",
+    });
+  });
+
   it.each([
-    ["Guten Tag Frau Muster,\nbitte zahlen.", "Guten Tag Frau Muster,", "bitte zahlen."],
-    // Nicht allein in der Zeile, ausgezeichnet, mit Leerzeile dahinter oder keine Anrede: bleibt wie geschrieben
-    ["Guten Tag, bitte zahlen.", "", "Guten Tag, bitte zahlen."],
-    ["*Guten Tag,*\nbitte zahlen.", "", "*Guten Tag,*\nbitte zahlen."],
-    ["Guten Tag,\n\nbitte zahlen.", "", "Guten Tag,\n\nbitte zahlen."],
-    ["Die Rechnung ist offen.\nBitte zahlen.", "", "Die Rechnung ist offen.\nBitte zahlen."],
-  ])("trennt die Anrede der ersten Zeile für das Blatt: %j", (text, salutation, intro) => {
-    expect(splitDunningSalutation(text)).toEqual({ salutation, intro });
+    "Guten Tag Frau Muster,\nbitte zahlen.",
+    "Hallo `Muster & Sohn`,\nbitte zahlen.",
+    "Guten Tag, bitte zahlen Sie bis Freitag.\nMelden Sie sich gern.",
+    "Sehr geehrte Damen und Herren, bitte zahlen.",
+    "Sehr geehrte Damen und Herren,\n\nbitte zahlen.",
+    "*Sehr geehrte Damen und Herren,*\nbitte zahlen.",
+    "Sehr geehrte Damen und Herren,",
+  ])("lässt die Einleitung für das Blatt, wie sie geschrieben ist: %j", (intro) => {
+    expect(splitDunningSalutation(intro)).toEqual({ salutation: "", intro });
   });
 
   it("stellt einem Text ohne Anrede eine voran", () => {
