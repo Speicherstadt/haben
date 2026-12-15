@@ -356,7 +356,7 @@ Trigger und Funktionen (Festschreibung, Versionierung, Audit-Log) kann drizzle-k
 cd apps/web && bun --bun drizzle-kit generate --custom --name=mein_trigger
 ```
 
-Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain`, `seals` oder die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`), auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen. Ausführen darf eine neue Funktion zunächst [jede Rolle (`PUBLIC`)](https://www.postgresql.org/docs/18/ddl-priv.html#DDL-PRIV-DEFAULT); eine Triggerfunktion mit `SECURITY DEFINER` bekommt deshalb `REVOKE EXECUTE … FROM PUBLIC` dazu (wie in `0475_triggerfunktionen_ohne_public.sql`), sonst meldet die Prüfung der Sperren sie.
+Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`. Schreibt sie in eine [nur von Triggern beschriebene Tabelle](architektur.md#unveränderbarkeit-und-manipulationserkennung), braucht sie auch `SECURITY DEFINER`. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen. Ausführen darf eine neue Funktion zunächst [jede Rolle (`PUBLIC`)](https://www.postgresql.org/docs/18/ddl-priv.html#DDL-PRIV-DEFAULT); eine Triggerfunktion mit `SECURITY DEFINER` bekommt deshalb `REVOKE EXECUTE … FROM PUBLIC` dazu (wie in `0475_triggerfunktionen_ohne_public.sql`), sonst meldet die Prüfung der Sperren sie.
 
 Ändert eine Migration Trigger, `haben_*`-Funktionen, Erweiterungen oder den Standardwert einer Spalte in einer Tabelle, die in ein Siegel eingeht (auch mit einer neuen Spalte), oder in `audit_log`, `audit_chain`, `seals` oder den Tabellen der Siegel, muss auch der ausgelieferte Sollbestand zur [Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) aktualisiert werden:
 
@@ -383,11 +383,11 @@ Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor e
 
 Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`, mit `BEGIN ATOMIC`) aus den Tabellen baut ([Unveränderbarkeit](architektur.md#unveränderbarkeit-und-manipulationserkennung)). Eine Migration an einer versiegelten Tabelle oder ihren Kindtabellen steht zwischen `SELECT haben_migration_begin();` und `SELECT haben_migration_check();`. Die Prüfung danach bricht ab, wenn es einen Befund gibt, den es vorher nicht gab, oder einer fehlt. Beseitigt die Migration einen Befund mit Absicht, sagt sie es mit `haben_migration_check(befunde_beseitigen => true)`.
 
-`haben_seal_format` legt ein neues Format an und bricht ab, wenn seine Dokumentfunktion eine Spalte oder Kindtabelle nicht mehr liest, die das vorige Format las. Eine gewollte Ausnahme nennt die Migration mit `weglassen => '{tabelle.spalte}'` oder `'{tabelle}'`.
+`haben_seal_format` legt ein neues Format an und bricht ab, wenn seine Dokumentfunktion eine Spalte oder Kindtabelle nicht mehr liest, die das vorige Format las. Eine gewollte Ausnahme nennt die Migration mit `weglassen => '{tabelle.spalte}'` oder `'{tabelle}'`. Das neue Format steht im Audit-Log: Die Migration setzt vorher selbst `SELECT set_config('haben.actor', 'system:migration', true);`, weil eine frühere ihn zurückgesetzt haben kann; sonst gilt eine neue Instanz als Bestand mit Daten.
 
 | Änderung | Was die Migration dazu tut |
 | --- | --- |
-| Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
+| Tabelle oder Spalte umbenennen | Die Dokumentfunktionen folgen dem Umbenennen. Die Feldnamen im Dokument bleiben gleich. Ausdrücke mit alten Namen anpassen, etwa in PL/pgSQL-Triggern oder Aufrufen von `haben_seal_builder_sql` |
 | Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
 | Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt. Die `teile` des vorigen Formats bleiben |
 | Standardwert ändern oder entfernen | nur die Klammer und ein neuer Sollbestand; die Prüfung vergleicht mit dem Wert beim Anlegen des Formats |
@@ -404,7 +404,7 @@ SELECT haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', haben_seal_path
 SELECT haben_migration_check();
 ```
 
-Eine Spalte, deren Werte in Dokumenten stehen, bleibt: Der Abgleich braucht sie ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Ein Siegel gilt für immer in seinem Format: Ein älteres Format und seine Dokumentfunktion bleiben, solange es Siegel damit gibt. Den Prüfwert des Jahresabschlusses rechnet `haben_year_digest` weiter über die Zeilen der Buchungen (`haben_seal_digest`); eine Spalte von `journal_entries` oder `journal_lines` umzubenennen ändert ihn, und jedes abgeschlossene Jahr gilt dann als verändert (`closingStatus` in `jahresabschluss/abschluss.ts`).
+Der Abgleich braucht jede Spalte, deren Werte in Dokumenten stehen ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Solange es Siegel eines Formats gibt, bleiben das Format und seine Dokumentfunktion erhalten.
 
 ## Jahreswerte
 
