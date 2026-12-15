@@ -384,11 +384,11 @@ MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.
 
 Starte im sauberen Arbeitsverzeichnis mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
 
+**Ältere PR-Branches** können noch `origin/main` abrufen und so in einem Fork neue Migrationen übersehen. Verwendet `scripts/migrationen/abgleichen.ts` noch `origin/main` oder fehlt es, bleibe auf dem PR-Branch. Ersetze im folgenden Aufruf `bun run db:reconcile` durch das Skript aus einem aktuellen Checkout von `Speicherstadt/haben` auf `main`, etwa `bun ../haben-main/scripts/migrationen/abgleichen.ts`.
+
 ```sh
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
 ```
-
-Auf einem älteren PR-Branch kannst du das Skript aus einem aktuellen Checkout von `main` aufrufen, etwa mit `bun ../haben-main/scripts/migrationen/abgleichen.ts`. Bleibe dazu auf dem PR-Branch und setze auch hier `TEST_DATABASE_URL`.
 
 Der Abgleich holt `main` direkt von `Speicherstadt/haben` und zeigt den Commit an. Das gilt auch, wenn `origin` auf deinen Fork zeigt oder fehlt. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen.
 
