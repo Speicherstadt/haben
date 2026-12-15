@@ -22,6 +22,7 @@
     "format": "bun --bun biome format --write",
     "test": "bun --bun vitest run",
     "db:generate": "bun run --cwd apps/web db:generate",
+    "db:check-migrations": "bun apps/web/src/server/db/check-migrations.ts",
     "db:reconcile": "bun scripts/migrationen/abgleichen.ts",
     "db:migrate": "bun run --cwd apps/web db:migrate",
     "e2e": "bun run --cwd apps/web e2e",
