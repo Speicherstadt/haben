@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LegacyPayment } from "../../db/schema.ts";
-import { paymentHistoryIssue } from "./payment-history.ts";
+import { paymentHistoryIssue, visiblePayment } from "./payment-history.ts";
 
 const zeile = (date: string, amount: number) => ({ type: "payment", date, amount, account: null });
 const zahlung = (items: LegacyPayment["items"], rest: Partial<LegacyPayment> = {}): LegacyPayment => ({
@@ -39,5 +39,10 @@ describe("Zahlungshistorie stornierter Belege aus dem Papierkram-Export (#3020)"
     ).toBeNull();
     expect(paymentHistoryIssue(beleg("paid", zahlung([zeile("2025-12-12", -10_000)], { status: "balanced" })))).toBeNull();
     expect(paymentHistoryIssue(beleg("voided", zahlung([]), "lexoffice"))).toBeNull();
+  });
+
+  it("zeigt Zahlung und Stornozeile am stornierten Beleg weiter an", () => {
+    const zeilen = [zeile("2025-12-12", -10_000), zeile("2026-01-13", 10_000)];
+    expect(visiblePayment(beleg("voided", zahlung(zeilen)))?.items).toEqual(zeilen);
   });
 });

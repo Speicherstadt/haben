@@ -421,6 +421,8 @@ describe("Papierkram-Export ZIP", () => {
       [
         "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
         "2201;;Muster Consulting;Deutschland;;10001;10.12.2025;24.12.2025;Storniert;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+        // Nur was der Belegstatus als storniert kennt, wird cancelled: Rechnungen tragen im Export deutsche Status
+        "2202;;Muster Consulting;Deutschland;;10001;10.12.2025;24.12.2025;deleted;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
       ].join("\n"),
     );
     const zahlungen = strToU8(
@@ -431,6 +433,8 @@ describe("Papierkram-Export ZIP", () => {
         "Zahlung zu B-0002;;;B-0002;2025-12-12;-100,00",
         "Zahlung zu 2201;10001;2201;;2026-01-12;119,00",
         "Zahlung zu 2201 (storniert);10001;2201;;2026-01-13;-119,00",
+        "Zahlung zu 2202;10001;2202;;2025-12-12;119,00",
+        "Zahlung zu 2202 (storniert);10001;2202;;2026-01-13;-119,00",
       ].join("\n"),
     );
     const preview = readPapierkramExport(
@@ -447,6 +451,8 @@ describe("Papierkram-Export ZIP", () => {
       expect(dokument(nummer).voucher.status).toBe("voided");
       expect(dokument(nummer).payment).toMatchObject({ status: "cancelled", openAmount: 0, paidDate: null });
     }
+    expect(dokument("2202").voucher.status).toBe("unknown");
+    expect(dokument("2202").payment).toMatchObject({ status: "open", openAmount: 11_900 });
     expect(zeilen("B-0001")).toEqual([
       ["2025-12-12", -10_000],
       ["2026-01-13", 10_000],
