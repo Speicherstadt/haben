@@ -99,6 +99,51 @@ describe.skipIf(!testDatabaseUrl)("EÜR einer Abrechnung: die Differenz, nicht d
     return id;
   }
 
+  /**
+   * Abrechnung mit Privatanteil (#3005): Kostensumme 1.190,00 € (1.000,00 € zu 19 %), davon 20 % privat; Vorauszahlung
+   * 833,00 €, Nachzahlung 357,00 €. Die Entnahme ist 20 % der Differenz von 357,00 €: 60,00 € netto und 11,40 € Steuer.
+   */
+  async function abrechnungMitPrivat(): Promise<string> {
+    seq++;
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, seq % 256, Math.floor(seq / 256), 41]),
+      filename: `euer-abrechnung-privat-${seq}.jpg`,
+    });
+    type Eingabe = Parameters<typeof documents.updateDocument>[2];
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: `AW-2026-${seq}`,
+      documentDate: "2026-09-15",
+      dueDate: null,
+      category: null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: [
+        { category: "miete", ownAccountId: null, taxRate: 1900, net: 80_000, tax: null, description: "", parentId: null },
+        {
+          category: "privatentnahme",
+          ownAccountId: null,
+          taxRate: 1900,
+          net: 20_000,
+          tax: null,
+          description: "",
+          parentId: 1,
+          allocation: { kind: "area", business: 4, total: 5 },
+        },
+      ],
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, vorsteuerAnteil: 10_000 }],
+      statedGross: null,
+      abrechnung: { aufwand: 119_000, zahlungen: [83_300], saldo: 35_700, kostensumme: 119_000, betrag: 35_700 },
+    } as Eingabe);
+    return id;
+  }
+
   async function transaction(date: string, amount: string) {
     await bank.importStatement(actor, { bytes: dkbCsv(date, amount), filename: `zahlung-${seq}-${date}-${amount}.csv` }, null);
     const [row] = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions order by created_at desc limit 1`;
@@ -108,9 +153,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR einer Abrechnung: die Differenz, nicht d
   const betrag = (euer: Awaited<ReturnType<typeof quelle.euerAusDemJournal>>, key: string) =>
     [...euer.einnahmen, ...euer.ausgaben].find((l) => l.key === key)?.amount ?? 0;
 
-  async function erwartet(ausgabe: number, vorsteuer: number) {
+  async function erwartet(ausgabe: number, vorsteuer: number, key = "ausgabe:software") {
     const journal = await quelle.euerAusDemJournal(2026, db);
-    expect(betrag(journal, "ausgabe:software")).toBe(ausgabe);
+    expect(betrag(journal, key)).toBe(ausgabe);
     expect(betrag(journal, "vorsteuer")).toBe(vorsteuer);
     expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
   }
@@ -148,5 +193,20 @@ describe.skipIf(!testDatabaseUrl)("EÜR einer Abrechnung: die Differenz, nicht d
     const wirkung = nebenbuch.belegTeilzahlung(2026, neben, 4_500);
     expect(wirkung.zeilen["ausgabe:software"]).toBe(4_021);
     expect(wirkung.zeilen.vorsteuer).toBe(479);
+  });
+
+  it("Privatanteil einer Abrechnung: die Wirkung der Zahlung zieht die Entnahme von der Differenz ab", async () => {
+    await reset();
+    const id = await abrechnungMitPrivat();
+    await documents.bookDocument(actor, id);
+    const neben = (await nebenbuch.belegNebenbuecher(db, [id])).get(id)!;
+    // Volle Differenz 357,00 €: 20 % privat sind 60,00 € netto und 11,40 € Steuer; betrieblich 240,00 € und 45,60 €
+    const wirkung = nebenbuch.belegTeilzahlung(2026, neben, 35_700);
+    expect(wirkung.zeilen["ausgabe:miete"]).toBe(24_000);
+    expect(wirkung.zeilen.vorsteuer).toBe(4_560);
+    // Dieselbe Wirkung nach dem Buchen: volle Differenz 357,00 € über die Bank gezahlt
+    const zahlung = await transaction("20.10.26", "-357,00");
+    await bank.allocate(actor, { kind: "document", documentId: id, transactionId: zahlung.id, amount: zahlung.amount });
+    await erwartet(24_000, 4_560, "ausgabe:miete");
   });
 });

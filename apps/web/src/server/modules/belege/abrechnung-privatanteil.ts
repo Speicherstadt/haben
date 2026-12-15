@@ -6,7 +6,6 @@ import {
   roundHalfAwayFromZero,
   type BasisPoints,
   type Cents,
-  type Privatteil,
   type Prozent,
   type TaxShare,
 } from "@haben/core";
@@ -122,7 +121,7 @@ function anteilMal(teil: NettoSteuer, einheit: Anteileinheit): NettoSteuer {
   return { net: roundHalfAwayFromZero(teil.net * q), tax: roundHalfAwayFromZero(teil.tax * q) };
 }
 
-export type AbrechnungPrivat = { verschieden: true } | { verschieden: false; privatteil: Privatteil };
+export type AbrechnungPrivat = { verschieden: true } | { verschieden: false; privatteil: TaxShare[] };
 
 /**
  * Der Privatanteil einer Abrechnung über einen Zeitraum (#3005): Die Entnahme ist der Anteil je Position mal der Differenz
