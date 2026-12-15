@@ -414,7 +414,8 @@ describe("Papierkram-Export ZIP", () => {
   });
 
   it("setzt stornierte und gelöschte Dokumente auf cancelled und behält ihre Zahlungszeilen (#3020)", () => {
-    const beleg = (nummer: string, status: string) => `${nummer};Einkauf;Elektromarkt;10.12.2025;24.12.2025;;${status};-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;`;
+    const beleg = (nummer: string, status: string) =>
+      `${nummer};Einkauf;Elektromarkt;10.12.2025;24.12.2025;;${status};-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;`;
     const belege = strToU8([BELEG_KOPF, beleg("B-0001", "canceled"), beleg("B-0002", "deleted"), beleg("B-0003", "deleted")].join("\n"));
     const rechnungen = strToU8(
       [
