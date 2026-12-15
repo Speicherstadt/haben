@@ -3449,15 +3449,22 @@
     {
       "idx": 492,
       "version": "7",
-      "when": 1797323334867,
-      "tag": "0492_berichtigung_15a",
+      "when": 1797325879011,
+      "tag": "0492_von_hand_dienstleister",
       "breakpoints": true
     },
     {
       "idx": 493,
       "version": "7",
-      "when": 1797323337867,
-      "tag": "0493_berichtigung_15a_trigger",
+      "when": 1797352200654,
+      "tag": "0493_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1797352204266,
+      "tag": "0494_berichtigung_15a_trigger",
       "breakpoints": true
     }
   ]

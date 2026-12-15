@@ -115,6 +115,9 @@ export type EditorLine = DraftInput["lines"][number] & { kind?: QuoteLineKind | 
 
 let nextKey = 1;
 
+/** Neuer Schlüssel einer Position im Editor (LineRows), auch für Positionen ohne EditorLine wie im freien Lieferschein */
+export const newLineKey = () => nextKey++;
+
 /** Bezeichnungen vergleichen, ohne dass Zeilenumbrüche und doppelte Leerzeichen zählen */
 export const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
