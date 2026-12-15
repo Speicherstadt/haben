@@ -677,6 +677,35 @@ test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (
   ).toBe("%PDF-");
 });
 
+test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Blatt (#355)", async () => {
+  const basiszins = async (satz: number | null) => {
+    const sql = testClient(databaseUrlFuer(), { max: 1 });
+    try {
+      await sql`update company set dunning = jsonb_set(dunning, '{baseRate}', ${satz === null ? "null" : String(satz)}::text::jsonb)`;
+    } finally {
+      await sql.end();
+    }
+  };
+  await basiszins(127);
+  try {
+    await go("/rechnungen/mahnwesen");
+    await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
+    await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
+    await warteAufSeite(page);
+    const verzug = page.getByRole("region", { name: "Verzugszinsen und Verzugspauschale" });
+    await verzug.locator("summary").click();
+    await pickOptionByKeyboard(verzug.getByRole("combobox", { name: "Verzugszinsen" }), "Geschäftskunde");
+    await verzug.getByRole("checkbox", { name: "Verzugspauschale 40 €" }).check();
+    // Basiszinssatz 1,27 % plus 9 Prozentpunkte (§ 288 Abs. 2 BGB), Pauschale nach Abs. 5
+    await expect(page.getByRole("region", { name: "Forderung" }).getByRole("row", { name: /^Zinsen 10,27 % für/ })).toBeVisible();
+    const summen = page.getByLabel("Vorschau der Mahnung").locator('[data-teil="summen"]');
+    await expect(summen).toContainText(/Verzugszinsen 10,27\s%/);
+    await expect(summen).toContainText(/Verzugspauschale .*40,00\s€/);
+  } finally {
+    await basiszins(null);
+  }
+});
+
 test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sichtbar", async () => {
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();

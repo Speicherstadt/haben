@@ -181,6 +181,10 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     const results = await Promise.allSettled([dunning.createDunning(actor, input, "2026-10-15"), dunning.createDunning(actor, input, "2026-10-15")]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(String((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason)).toMatch(/schon mit „Zahlungserinnerung“ gemahnt/);
+    // Der Editor sperrt die frühere Stufe mit demselben Satz, den das Erstellen meldet
+    const reason = "Die Rechnung ist schon mit „Zahlungserinnerung“ gemahnt. Als Nächstes folgt „1. Mahnung“.";
+    expect((await dunning.dunningDraft(invoiceId, "2026-10-16"))!.earlierLevelReason).toBe(reason);
+    await expect(dunning.createDunning(actor, input, "2026-10-16")).rejects.toThrow(reason);
     await dunning.createDunning(actor, { ...input, level: 3 }, "2026-10-16");
     await expect(dunning.createDunning(actor, { ...input, level: 2 }, "2026-10-17")).rejects.toThrow(/Als Nächstes folgt „Letzte Mahnung“/);
     // Die letzte Stufe darf sich wiederholen

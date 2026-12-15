@@ -37,11 +37,11 @@ export const CREATE_HINT_ID = "mahnung-erstellen-hinweis";
 const percent = (basisPoints: BasisPoints) => `${formatHundredths(basisPoints)} %`;
 
 /** Alle Stufen; was vor der nächsten liegt, bleibt ausgegraut mit Grund sichtbar (DESIGN.md, Felder) */
-export const levelOptions = (next: DunningLevel): SelectOption[] =>
+export const levelOptions = (next: DunningLevel, reason: string | null): SelectOption[] =>
   ([1, 2, 3] as const).map((level) => ({
     value: String(level),
     label: DUNNING_LEVELS[level].label,
-    ...(level < next ? { disabledReason: `Als Nächstes folgt „${DUNNING_LEVELS[next].label}“.` } : {}),
+    ...(level < next ? { disabledReason: reason } : {}),
   }));
 
 /** Verzugszinsen nach Kundenart, der Satz als zweite Zeile */
@@ -79,13 +79,13 @@ export function DunningDataCard({ draft, form }: CardProps) {
             <Select
               {...control}
               value={String(form.level)}
-              options={levelOptions(draft.level)}
+              options={levelOptions(draft.level, draft.earlierLevelReason)}
               onChange={(value) => form.chooseLevel(Number(value) as DunningLevel)}
             />
           )}
         </Field>
         <Field className="ek-halb" label="Neue Zahlungsfrist" error={form.error("dueDate")}>
-          {(control) => <DatumFeld {...control} value={form.dueDate} onChange={form.setDueDate} />}
+          {(control) => <DatumFeld {...control} value={form.dueDate} onChange={form.setDueDate} required />}
         </Field>
       </EditorHeaderGrid>
     </section>
@@ -195,7 +195,7 @@ export function ExtrasCard({ draft, form }: CardProps) {
             Verzugspauschale 40 €
           </label>
           <span id={flatFeeHint} className="field-hint">
-            Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Die Mahngebühr wird darauf angerechnet.
+            Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Von Mahngebühr und Pauschale zählt nur der höhere Betrag.
           </span>
         </div>
       </EinklappAbschnitt>

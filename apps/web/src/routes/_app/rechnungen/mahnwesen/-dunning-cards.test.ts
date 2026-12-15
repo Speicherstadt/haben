@@ -18,12 +18,12 @@ const totals = (a: ReturnType<typeof amounts>) => text(renderToStaticMarkup(crea
 
 describe("Auswahlen des Mahnungseditors", () => {
   it("lässt Stufen vor der nächsten ausgegraut mit Grund stehen", () => {
-    expect(levelOptions(2).map((o) => [o.label, o.disabledReason])).toEqual([
-      ["Zahlungserinnerung", "Als Nächstes folgt „1. Mahnung“."],
+    expect(levelOptions(2, "Schon gemahnt.").map((o) => [o.label, o.disabledReason])).toEqual([
+      ["Zahlungserinnerung", "Schon gemahnt."],
       ["1. Mahnung", undefined],
       ["Letzte Mahnung", undefined],
     ]);
-    expect(levelOptions(1).every((o) => o.disabledReason === undefined)).toBe(true);
+    expect(levelOptions(1, null).every((o) => o.disabledReason === undefined)).toBe(true);
   });
 
   it("nennt den Zinssatz je Kundenart aus dem Basiszinssatz, auch aus einem negativen", () => {

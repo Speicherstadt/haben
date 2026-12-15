@@ -2477,10 +2477,9 @@ fieldset.card > legend + * { clear: both; }
   .doc-nav > .btn { min-width: 0; min-height: 44px; padding-inline: 8px; }
   .doc-nav > .btn:first-child { justify-self: start; }
   .doc-nav > .btn:last-child { justify-self: end; }
-  /* Belegeditor: Vorschau, Entwurf als PDF, Entwurf speichern und Festschreiben passen nicht in eine Zeile (#357);
-     seitlich gescrollt verschwänden Speichern und Festschreiben. Dort zwei Zeilen zu je zwei Knöpfen */
+  /* Beleg-Editoren ohne Aktionsleiste (neue Auftragsbestätigung, Serie): höchstens zwei gleich breite Knöpfe je Zeile (#357) */
   .page-head .editor-actions { flex-wrap: wrap; overflow: visible; }
-  .page-head .editor-actions > .btn, .page-head .editor-actions > .split-btn-solo > .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.2; }
+  .page-head .editor-actions > .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.2; }
   /* Kacheln: zwei Spalten, kleinere Zahlen, letzte allein über die volle Breite */
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .kpi-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }

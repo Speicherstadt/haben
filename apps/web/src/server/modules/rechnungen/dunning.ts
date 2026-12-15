@@ -64,6 +64,17 @@ const nextLevel = (last: Pick<Dunning, "level"> | undefined, imported?: Imported
   Math.min(previousLevel(last, imported) + 1, 3) as DunningLevel;
 
 /**
+ * Warum eine Stufe vor der nächsten nicht mehr geht; null, solange noch nicht gemahnt ist. Derselbe Satz am gesperrten
+ * Eintrag der Auswahl und als Fehler beim Erstellen (DESIGN.md, Felder)
+ */
+function earlierLevelReason(last: Pick<Dunning, "level"> | undefined, imported: ImportedDunning | undefined): string | null {
+  const previous = previousLevel(last, imported);
+  if (previous === 0) return null;
+  const source = last || !imported ? "" : ` (in ${imported.source === "sevdesk" ? "sevDesk" : imported.source})`;
+  return `Die Rechnung ist schon mit „${DUNNING_LEVELS[previous as DunningLevel].label}“ gemahnt${source}. Als Nächstes folgt „${DUNNING_LEVELS[nextLevel(last, imported)].label}“.`;
+}
+
+/**
  * Überfällige Rechnungen mit ihrer letzten Mahnung. „Frist läuft“, solange die Frist der letzten
  * Mahnung noch nicht abgelaufen ist.
  */
@@ -147,6 +158,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
       open: invoice.open,
     },
     level,
+    earlierLevelReason: earlierLevelReason(last, imported.get(invoiceId)),
     date: today,
     dueDate: addDays(today, dunning.deadlineDays),
     fee: dunning.fees[String(level) as "1" | "2" | "3"] ?? 0,
@@ -220,13 +232,8 @@ async function dunningDocument(
     .orderBy(desc(schema.dunnings.date), desc(schema.dunnings.createdAt))
     .limit(1);
   const imported = (await importedDunnings([invoice.id], q)).get(invoice.id);
-  const allowed = nextLevel(last, imported);
-  if (input.level < allowed) {
-    const previous = DUNNING_LEVELS[previousLevel(last, imported) as DunningLevel].label;
-    throw new DunningError(
-      `Die Rechnung ist schon mit „${previous}“ gemahnt${last ? "" : ` (in ${imported!.source === "sevdesk" ? "sevDesk" : imported!.source})`}. Als Nächstes folgt „${DUNNING_LEVELS[allowed].label}“.`,
-    );
-  }
+  // Unter der nächsten Stufe liegt nur etwas, wenn schon gemahnt ist: Dann gibt es den Grund
+  if (input.level < nextLevel(last, imported)) throw new DunningError(earlierLevelReason(last, imported)!);
   const name = invoice.buyer.ansprechpartner?.name ?? "";
   const intro = mahnText(input.intro, name);
   if (!preview && !intro.trim()) throw new DunningError("Trag eine Einleitung ein.");
