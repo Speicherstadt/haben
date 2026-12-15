@@ -11,6 +11,7 @@ import {
   legalInfo,
   type DunningLevel,
   type MailTemplateKind,
+  kalenderjahr,
 } from "@haben/core";
 import { invoiceFilename, invoiceKindTitle, legalLines, texts, type Language } from "@haben/dokumente";
 import { and, desc, eq, or } from "drizzle-orm";
@@ -37,7 +38,7 @@ import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 // Dieselbe Ersetzung wie in Einleitung und Hinweis der Belege (#1334)
 export { fillTemplate };
 
-const germanDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const germanDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${kalenderjahr(iso)}`;
 
 /** Text in einfaches HTML: Absätze und Zeilenumbrüche, alles escaped */
 export function textToHtml(text: string): string {

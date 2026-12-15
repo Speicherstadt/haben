@@ -1,4 +1,14 @@
-import { formatEuro, monthsOfPeriod, verprobeBuchung, type Cents, type JournalZeile, type Kontenrahmen, type VatPeriod, type Versteuerung } from "@haben/core";
+import {
+  formatEuro,
+  monthsOfPeriod,
+  verprobeBuchung,
+  type Cents,
+  type JournalZeile,
+  type Kontenrahmen,
+  type VatPeriod,
+  type Versteuerung,
+  kalenderjahr,
+} from "@haben/core";
 import { and, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
@@ -106,7 +116,7 @@ export async function journalBuchungen(from: string, to: string, q: Db | Tx = db
 
 const ART = { umsatzsteuer: "Umsatzsteuer", erwerbsteuer: "Erwerbsteuer", vorsteuer: "Vorsteuer" } as const;
 
-const datum = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+const datum = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${kalenderjahr(d)}`;
 
 /**
  * Abweichungen der Verprobung in den Buchungen eines Zeitraums, je Buchung und Satz eine Zeile; `beleg`: Vorsteuer eines

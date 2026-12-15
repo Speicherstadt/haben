@@ -322,6 +322,7 @@ export function buildEbilanzXml(input: EbilanzInput): string {
       herstellerId: input.herstellerId,
       datenlieferant: datenlieferant(input.firma),
     },
+    // Kein Buchungsjahr: die ersten vier Ziffern der Steuernummer (Finanzamtsnummer)
     [{ ticket: "1", empfaenger: { id: "F", wert: input.steuernummer13.slice(0, 4) }, produktVersion: input.produktVersion, nutzdaten: instanz }],
   );
 }

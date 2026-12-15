@@ -105,6 +105,7 @@ export function prepareArchiveFile(
     warnings = stack.warnings;
     if (bookings.length === 0) throw new ArchiveError(`${file.filename}: Der Buchungsstapel enthält keine Buchungen.`);
     const dates = bookings.map((b) => b.date).sort();
+    // Kein Buchungsjahr: Jahr aus dem Kopf der importierten Datei
     year ??= Number(stack.header.fiscalYearStart.slice(0, 4));
     meta = { header: stack.header, dateFrom: dates[0]!, dateTo: dates[dates.length - 1]!, bookings: bookings.length, warnings };
   }

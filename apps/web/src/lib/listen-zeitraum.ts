@@ -1,4 +1,4 @@
-import { bwaZeitraum, MONTHS, type Zeitraum } from "@haben/core";
+import { bwaZeitraum, MONTHS, type Zeitraum, kalenderjahr } from "@haben/core";
 import { z } from "zod";
 import { formatDate } from "./format.ts";
 
@@ -30,7 +30,8 @@ export function zeitraumText(zeitraum: ListenZeitraum): string | null {
   if (!von && !bis) return null;
   if (!von) return `bis ${formatDate(bis!)}`;
   if (!bis) return `ab ${formatDate(von)}`;
-  const jahr = Number(von.slice(0, 4));
+  // Kalenderjahr: Anzeige des Kalenderjahrs eines Datums
+  const jahr = kalenderjahr(von);
   if (istZeitraum(zeitraum, jahrZeitraum(jahr))) return String(jahr);
   for (let q = 1; q <= 4; q++) if (istZeitraum(zeitraum, quartalZeitraum(jahr, q))) return `${q}. Quartal ${jahr}`;
   const monat = Number(von.slice(5, 7));

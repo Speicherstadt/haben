@@ -1,5 +1,5 @@
-import { formatEuro, wirtschaftsjahr } from "@haben/core";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { formatEuro, kalenderjahrZeitraum } from "@haben/core";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { saveBase64File } from "../../lib/download.ts";
 import { previewWisoAssetsFn } from "../../server/functions/wiso-pdf.ts";
@@ -25,7 +25,6 @@ export function WisoAssets() {
 }
 
 function WisoAssetResult({ preview }: { preview: Preview }) {
-  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
   return (
     <div className="stack">
       <p role="status">
@@ -64,11 +63,8 @@ function WisoAssetResult({ preview }: { preview: Preview }) {
         <button type="button" className="btn" onClick={() => saveBase64File(preview.draft, "text/csv;charset=utf-8")}>
           CSV-Entwurf laden
         </button>
-        <Link
-          className="btn"
-          to="/csv-import"
-          search={{ art: "anlagen", stichtag: wirtschaftsjahr(preview.year + 1, { beginnMonat: wirtschaftsjahrBeginn })!.von }}
-        >
+        {/* Kalenderjahr: WISO liefert das Anlagenverzeichnis zum 31.12., übernommen wird zum 01.01. danach */}
+        <Link className="btn" to="/csv-import" search={{ art: "anlagen", stichtag: kalenderjahrZeitraum(preview.year + 1).von }}>
           Zum Anlagenimport
         </Link>
       </div>

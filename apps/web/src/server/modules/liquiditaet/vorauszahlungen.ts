@@ -38,6 +38,7 @@ interface Zahlung {
  * früheres Jahr ist eine Nachzahlung aus dem Bescheid, keine Vorauszahlung.
  */
 async function letzteZahlungen(heute: string): Promise<Zahlung[]> {
+  // Kalenderjahr: Jahr der Zahlung (SQL)
   const rows = await db.execute<{ art: VorauszahlungsArt; betrag: number; datum: string; transaction_id: string }>(sql`
     select distinct on (a.tax_type) a.tax_type as art, -a.amount as betrag, coalesce(a.date, t.booking_date)::text as datum,
       a.transaction_id

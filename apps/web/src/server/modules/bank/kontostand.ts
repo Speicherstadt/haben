@@ -1,4 +1,4 @@
-import { addDays, type Cents } from "@haben/core";
+import { addDays, type Cents, kalenderjahr } from "@haben/core";
 import { and, eq, sql } from "drizzle-orm";
 import { bankDuplicateConfirmedSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -36,5 +36,5 @@ export async function kontoStandAm(bankAccountId: string, tag: string, q: Db | T
 }
 
 function formatDe(day: string): string {
-  return `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+  return `${day.slice(8, 10)}.${day.slice(5, 7)}.${kalenderjahr(day)}`;
 }

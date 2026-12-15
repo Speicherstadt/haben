@@ -1,4 +1,4 @@
-import { buchungstagBeleg } from "@haben/core";
+import { buchungstagBeleg, kalenderjahr } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
 import { datumGesperrt } from "../buchhaltung/index.ts";
 
@@ -30,7 +30,7 @@ export function ohneKreditor(
   company: { datevPersonenkontenAb: number | null },
 ): boolean {
   const ab = company.datevPersonenkontenAb;
-  return doc.payment !== "bank" && !doc.supplierContactId && ab !== null && Number(doc.documentDate!.slice(0, 4)) >= ab;
+  return doc.payment !== "bank" && !doc.supplierContactId && ab !== null && kalenderjahr(doc.documentDate!) >= ab;
 }
 
 /**

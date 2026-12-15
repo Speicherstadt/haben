@@ -91,6 +91,7 @@ function companyFacts(input: EbilanzInput): string[] {
       fact("company.id.idNo.type.companyId.ST13", input.steuernummer13),
       fact("company.id.idNo.type.companyId.STID", null),
       fact("company.id.idNo.type.companyId.STWID", null),
+      // Kein Buchungsjahr: die ersten vier Ziffern der Steuernummer (Finanzamtsnummer)
       fact("company.id.idNo.type.companyId.BF4", input.steuernummer13.slice(0, 4)),
     ]),
     // Gesellschafter: Mussfeld der Stammdaten, bei Kapitalgesellschaften ohne Angaben (sie gelten Personengesellschaften).

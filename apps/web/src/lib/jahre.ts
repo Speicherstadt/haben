@@ -1,17 +1,18 @@
-import { currentYear, LSTA_KALENDERJAHR, periodLabel } from "@haben/core";
+import { currentYear, LSTA_KALENDERJAHR, periodLabel, kalenderjahrZeitraum, kalenderjahr } from "@haben/core";
 import { z } from "zod";
 
 /** Haben rechnet mit diesen Jahren; Adressen und Server Functions nehmen keine anderen an */
 export const ERSTES_JAHR = 2000;
 export const LETZTES_JAHR = 2100;
+// Kalenderjahr: erlaubter Datumsbereich
 /** Erster und letzter Tag dieser Jahre, für `min` und `max` der Datumsfelder */
-export const ERSTES_DATUM = `${ERSTES_JAHR}-01-01`;
-export const LETZTES_DATUM = `${LETZTES_JAHR}-12-31`;
+export const ERSTES_DATUM = kalenderjahrZeitraum(ERSTES_JAHR).von;
+export const LETZTES_DATUM = kalenderjahrZeitraum(LETZTES_JAHR).bis;
 
 /** Datum als JJJJ-MM-TT in diesen Jahren; `feld` beginnt die Meldung, etwa „Das Belegdatum“ */
 export const datumImBereich = (feld = "Das Datum") =>
   z.iso.date().refine((datum) => {
-    const jahr = Number(datum.slice(0, 4));
+    const jahr = kalenderjahr(datum);
     return jahr >= ERSTES_JAHR && jahr <= LETZTES_JAHR;
   }, `${feld} muss zwischen ${ERSTES_JAHR} und ${LETZTES_JAHR} liegen.`);
 

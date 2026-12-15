@@ -1,5 +1,5 @@
-import { ASSET_KIND_KEYS, ASSET_KINDS, type AssetKind, formatEuro, wirtschaftsjahrZu } from "@haben/core";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { ASSET_KIND_KEYS, ASSET_KINDS, type AssetKind, formatEuro, kalenderjahr, kalenderjahrZeitraum } from "@haben/core";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { errorMessage, formatDate } from "../../lib/format.ts";
@@ -21,17 +21,16 @@ const LOOK: Record<Row["status"], { text: string } & Pick<StatusProps, "tone" | 
 };
 
 /**
- * Anlagenverzeichnis aus sevDesk (docs/sevdesk.md): Vorschlag zum Beginn des Wirtschaftsjahres mit Restbuchwert, den Haben linear nachrechnet,
+ * Anlagenverzeichnis aus sevDesk (docs/sevdesk.md): Vorschlag zum 01.01. mit Restbuchwert, den Haben linear nachrechnet,
  * weil sevDesk keine bisherige AfA liefert. Übernommen wird nur, was angehakt ist; ohne Art aus sevDesk wählt man sie hier.
  * Der Stichtag der offenen Posten (`cutoff`) sagt, was im Jahr des Wechsels noch in sevDesk angeschafft wurde.
  */
 export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate: string } }) {
   const { bookingDate } = cutoff;
-  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
   const load = useServerFn(getSevdeskAssets);
   const takeOver = useServerFn(takeOverSevdeskAssetList);
-  // Vorschlag: der Beginn des Wirtschaftsjahres, in dem die Bücher in Haben beginnen (#2880)
-  const [stichtag, setStichtag] = useState(() => wirtschaftsjahrZu(bookingDate, { beginnMonat: wirtschaftsjahrBeginn }).von);
+  // Kalenderjahr: sevDesk liefert Restbuchwerte zum 31.12., übernommen wird zum 01.01. (mapSevAsset)
+  const [stichtag, setStichtag] = useState(kalenderjahrZeitraum(kalenderjahr(bookingDate)).von);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [picked, setPicked] = useState<Map<string, AssetKind | null>>(new Map());
   const [busy, setBusy] = useState<"abrufen" | "uebernehmen" | null>(null);

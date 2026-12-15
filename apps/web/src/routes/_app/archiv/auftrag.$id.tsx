@@ -11,6 +11,7 @@ import { Field } from "../../../components/Field.tsx";
 import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 import { FormDialog } from "../../../components/FormDialog.tsx";
 import { type HistoryEntry, HistoryList, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { kalenderjahr } from "@haben/core";
 
 export const Route = createFileRoute("/_app/archiv/auftrag/$id")({
   loader: ({ params }) => getOrderDocument({ data: { id: params.id } }),
@@ -30,7 +31,8 @@ function OrderDocumentPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <Link to="/archiv" search={{ ansicht: "auftraege", jahr: Number(document.date.slice(0, 4)) }}>
+            {/* Archivjahr = Kalenderjahr (server/modules/archiv/jahr.ts) */}
+            <Link to="/archiv" search={{ ansicht: "auftraege", jahr: kalenderjahr(document.date) }}>
               Archiv
             </Link>{" "}
             › {ORDER_KINDS[document.kind]} aus {document.sourceName}

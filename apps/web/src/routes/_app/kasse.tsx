@@ -11,6 +11,7 @@ import {
   parseEuro,
   type BareinnahmeAngabe,
   type CashBooking,
+  kalenderjahrZeitraum,
 } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -127,7 +128,8 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
     { value: "einnahme", label: "Bareinnahme ohne Rechnung" },
   ];
   const [busy, setBusy] = useState(false);
-  const defaultDate = `${data.year}-12-31` < data.today ? `${data.year}-12-31` : data.today;
+  // biome-ignore lint/complexity/useMathMinMax: ISO-Daten sind Zeichenketten, Math.min passt nicht
+  const defaultDate = kalenderjahrZeitraum(data.year).bis < data.today ? kalenderjahrZeitraum(data.year).bis : data.today;
   const [date, setDate] = useState(defaultDate);
   // Stand am Ende des Monats der Bareinnahme, wie ihn der Server prüft; nach dem Ende von § 19 gilt er für Monate davor weiter
   const kleinunternehmer = kleinunternehmerImMonat(data.kleinunternehmer, date || data.today);

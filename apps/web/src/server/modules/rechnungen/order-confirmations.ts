@@ -1,4 +1,14 @@
-import { computeInvoice, documentDiscountProblem, formatEuro, lineAmount, lineDiscountProblem, outgoingTaxIssues, treatmentIssues, UNITS } from "@haben/core";
+import {
+  computeInvoice,
+  documentDiscountProblem,
+  formatEuro,
+  lineAmount,
+  lineDiscountProblem,
+  outgoingTaxIssues,
+  treatmentIssues,
+  UNITS,
+  kalenderjahr,
+} from "@haben/core";
 import { buildNumberedConfirmationPdf, type NumberedConfirmationDocument } from "@haben/dokumente";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -189,7 +199,7 @@ export async function createOrderConfirmation(
     if (content.lines.length === 0) throw new OrderConfirmationError("Keine Positionen bestätigt.");
     if (content.totals.gross < 0) throw new OrderConfirmationError("Die Auftragssumme darf nicht negativ sein.");
 
-    const numberYear = Number(issueDate.slice(0, 4));
+    const numberYear = kalenderjahr(issueDate);
     const [last] = await tx
       .select({ counter: table.numberCounter })
       .from(table)
@@ -197,7 +207,7 @@ export async function createOrderConfirmation(
       .orderBy(desc(table.numberCounter))
       .limit(1);
     const numberCounter = (last?.counter ?? 0) + 1;
-    const number = `AB-${issueDate.slice(0, 4)}-${String(numberCounter).padStart(3, "0")}`;
+    const number = `AB-${kalenderjahr(issueDate)}-${String(numberCounter).padStart(3, "0")}`;
     const document = bestaetigungMitPlatzhaltern({ ...content, issueDate, number });
     const pdf = await withCustomLayout(
       "auftragsbestaetigung",

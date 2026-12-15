@@ -5,6 +5,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { fortsetzung, limitSchema, offsetSchema } from "./seite.ts";
 import { McpError } from "./tokens.ts";
 import { euro, link, type McpTool, tool } from "./werkzeug.ts";
+import { kalenderjahr } from "@haben/core";
 
 /*
  * Werkzeuge zum Umzug aus Lexoffice: lexoffice_belege, lexoffice_beleg und lexoffice_buchungen, dazu die Aufbereitung
@@ -199,7 +200,7 @@ export const LEXOFFICE_BUCHUNGEN_TOOLS: McpTool[] = [
       offset: offsetSchema,
     },
     run: async ({ zeitraum, konto, ohneBeleg, limit, offset }) => {
-      const year = Number(zeitraum.slice(0, 4));
+      const year = kalenderjahr(zeitraum);
       const month = zeitraum.length > 4 ? Number(zeitraum.slice(5, 7)) : undefined;
       if (month !== undefined && (month < 1 || month > 12)) throw new McpError(`Zeitraum „${zeitraum}“ ungültig.`);
       const { total, rows } = await datevBookingsForPeriod({ year, month, account: konto, unmatched: ohneBeleg, limit, offset });

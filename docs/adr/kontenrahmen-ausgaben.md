@@ -46,8 +46,9 @@ dient das Konto nur noch dem Vorjahresvergleich, 2026 ist es gelöscht (Dok.-Nr.
 
 ### 1. Das Konto richtet sich nach dem Buchungsjahr
 
-Eine neue Buchung steht auf dem Konto, das DATEV im Jahr ihres Buchungsdatums führt. Haben rechnet nur im Kalenderjahr,
-das Buchungsjahr ist also das Wirtschaftsjahr des DATEV-Stapels. Dieselbe Regel gilt schon für die anderen Jahreswerte:
+Eine neue Buchung steht auf dem Konto, das DATEV im Jahr ihres Buchungsdatums führt. Das Buchungsjahr ist das
+Wirtschaftsjahr, in dem das Buchungsdatum liegt, benannt nach dem Kalenderjahr, in dem es endet
+([#701](https://github.com/Speicherstadt/haben/issues/701)), und damit das Wirtschaftsjahr des DATEV-Stapels. Dieselbe Regel gilt schon für die anderen Jahreswerte:
 Lohnsteuer und Sozialversicherung rechnen mit den Werten des Jahres, die E-Bilanz sendet in der Taxonomie des
 Wirtschaftsjahres.
 

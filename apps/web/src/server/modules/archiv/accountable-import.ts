@@ -180,6 +180,7 @@ async function storeExportArchive(tx: Tx, importId: string, upload: AccountableU
     .insert(schema.archiveFiles)
     .values({
       kind: "datev",
+      // Kein Buchungsjahr: Jahr aus dem Kopf der importierten Datei
       year: header.fiscalYearStart ? Number(header.fiscalYearStart.slice(0, 4)) : null,
       filename: upload.filename.slice(0, 200),
       sha256,

@@ -1,4 +1,4 @@
-import { bareinnahmeText, cashEntryLabel, type Cents } from "@haben/core";
+import { bareinnahmeText, cashEntryLabel, type Cents, kalenderjahrZeitraum } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { openingCash } from "../buchhaltung/index.ts";
@@ -28,8 +28,8 @@ export async function cashBook(year: number) {
     .leftJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.cashEntries.journalEntryId))
     .leftJoin(schema.gbrPartners, eq(schema.gbrPartners.id, gbrPartnerDerBuchung()))
     .orderBy(asc(schema.cashEntries.date), asc(schema.cashEntries.number));
-  const start = `${year}-01-01`;
-  const end = `${year + 1}-01-01`;
+  const start = kalenderjahrZeitraum(year).von;
+  const end = kalenderjahrZeitraum(year + 1).von;
   // Eröffnungsbestand aus dem Journal (Eröffnung am 1. Januar) gehört zum Anfangsbestand seines Jahres
   const openings = await openingCash();
   const openingUntil = (date: string) => openings.filter((o) => o.date <= date).reduce((s, o) => s + o.amount, 0);
@@ -74,7 +74,7 @@ export async function cashBookCsv(year: number): Promise<string> {
       .join(";"),
     [
       csvText(""),
-      csvText(`${year}-01-01`),
+      csvText(kalenderjahrZeitraum(year).von),
       csvText("Anfangsbestand"),
       csvText(""),
       "",

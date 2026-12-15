@@ -1,4 +1,13 @@
-import { isKapitalgesellschaft, kontenOhneEuerZeile, sonstigeNachKontoart, type Cents, type Kontenrahmen, type Rechtsform } from "@haben/core";
+import {
+  isKapitalgesellschaft,
+  kontenOhneEuerZeile,
+  sonstigeNachKontoart,
+  type Cents,
+  type Kontenrahmen,
+  type Rechtsform,
+  kalenderjahr,
+  kalenderjahrZeitraum,
+} from "@haben/core";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { Abgleich } from "./abgleich.ts";
@@ -11,7 +20,7 @@ import { bloecke, buchungen } from "./euer-journal-buchungen.ts";
  * (sonstigeNachKontoart); ein Hinweis nennt die Konten.
  */
 
-const datum = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+const datum = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${kalenderjahr(d)}`;
 
 interface Fund {
   buchungId: string;
@@ -26,7 +35,11 @@ interface Fund {
 async function funde(year: number, q: Db | Tx): Promise<Fund[]> {
   const e = schema.journalEntries;
   // buchungen löst eigene Konten (#270) auf ihre Elternkategorie auf, die eine Zeile hat
-  const importiert = await buchungen(q, and(gte(e.date, `${year}-01-01`), lt(e.date, `${year + 1}-01-01`), eq(e.sourceType, "import")));
+  // Kalenderjahr: wie der ganze Abgleich (abgleich.ts)
+  const importiert = await buchungen(
+    q,
+    and(gte(e.date, kalenderjahrZeitraum(year).von), lt(e.date, kalenderjahrZeitraum(year + 1).von), eq(e.sourceType, "import")),
+  );
   return importiert.flatMap((b) =>
     kontenOhneEuerZeile(b.kontenrahmen, b.zeilen).flatMap((konto) => {
       const betrag = b.zeilen.filter((z) => z.account === konto).reduce((s, z) => s + z.debit - z.credit, 0);

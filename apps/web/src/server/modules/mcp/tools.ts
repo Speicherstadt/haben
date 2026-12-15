@@ -1,4 +1,4 @@
-import { computeUstva, dueDate, gemeldeteKennzahlen, kontenklasse, kontoart, periodKey, periodLabel } from "@haben/core";
+import { computeUstva, dueDate, gemeldeteKennzahlen, kontenklasse, kontoart, periodKey, periodLabel, kalenderjahr } from "@haben/core";
 import { z } from "zod";
 import { today as todayInGermany } from "../../today.ts";
 import { accountTotals, connectionStatus, listArchiveFiles, latestImport, reconciliation } from "../archiv/index.ts";
@@ -306,7 +306,7 @@ export const MCP_TOOLS: McpTool[] = [
         .describe("Jahr als JJJJ oder Monat als JJJJ-MM"),
     },
     run: async ({ zeitraum }) => {
-      const year = Number(zeitraum.slice(0, 4));
+      const year = kalenderjahr(zeitraum);
       const month = zeitraum.length > 4 ? Number(zeitraum.slice(5, 7)) : undefined;
       if (month !== undefined && (month < 1 || month > 12)) throw new McpError(`Zeitraum „${zeitraum}“ ungültig.`);
       const [company, totals] = await Promise.all([loadCompany(), accountTotals(year, month)]);

@@ -1,5 +1,5 @@
 import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
-import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type Kontenrahmen, type Rechtsform } from "@haben/core";
+import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type Kontenrahmen, type Rechtsform, kalenderjahrZeitraum } from "@haben/core";
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
@@ -51,7 +51,7 @@ async function verrechnungenImJahr(q: Db | Tx, year: number): Promise<Verrechnun
   return q
     .select({ id: s.id, dokumentId: s.documentId, date: s.date, betrag: s.amount })
     .from(s)
-    .where(and(gte(s.date, `${year}-01-01`), lt(s.date, `${year + 1}-01-01`)))
+    .where(and(gte(s.date, kalenderjahrZeitraum(year).von), lt(s.date, kalenderjahrZeitraum(year + 1).von)))
     .orderBy(asc(s.date), asc(s.createdAt), asc(s.id));
 }
 
@@ -97,8 +97,8 @@ export interface EuerJournal {
 function imZeitraum(year: number, ohneManuelle: boolean) {
   const e = schema.journalEntries;
   return and(
-    gte(e.date, `${year}-01-01`),
-    lt(e.date, `${year + 1}-01-01`),
+    gte(e.date, kalenderjahrZeitraum(year).von),
+    lt(e.date, kalenderjahrZeitraum(year + 1).von),
     ne(e.sourceType, "eroeffnung"),
     ohneManuelle ? ne(e.sourceType, "manuell") : undefined,
   );
@@ -141,7 +141,8 @@ export async function euerAusJournal(year: number, q: Db | Tx = db, ohneManuelle
   const belegIds = [...new Set([...einfacheBelege, ...verrechnet.map((v) => v.dokumentId)])];
   // Spätere Bilanzumbuchungen einer Altanzahlung verändern nicht deren bereits abgeschlossene EÜR-Zahlungsgrundlage.
   const beginn = await loadCompany(q);
-  const vorBilanz = beginn.bilanzEinstieg === "wechsel" && beginn.bilanzAbJahr && year < beginn.bilanzAbJahr ? `${beginn.bilanzAbJahr}-01-01` : undefined;
+  const vorBilanz =
+    beginn.bilanzEinstieg === "wechsel" && beginn.bilanzAbJahr && year < beginn.bilanzAbJahr ? kalenderjahrZeitraum(beginn.bilanzAbJahr).von : undefined;
   const gebuchtVon = { invoice: await buchungenJe(q, "invoice", rechnungIds, vorBilanz), document: await buchungenJe(q, "document", belegIds, vorBilanz) };
   const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds);
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der

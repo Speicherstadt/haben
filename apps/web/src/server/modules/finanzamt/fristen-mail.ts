@@ -1,4 +1,4 @@
-import { germanDay, tageBis } from "@haben/core";
+import { germanDay, tageBis, kalenderjahr } from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { baseUrl, berlinHour, escapeHtml, loadMailSettings, MAIL_ACTOR, MailError, send } from "../mail/index.ts";
@@ -17,7 +17,7 @@ export interface MailHinweis {
 }
 
 function datum(iso: string): string {
-  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${kalenderjahr(iso)}`;
 }
 
 function wann(tage: number): string {

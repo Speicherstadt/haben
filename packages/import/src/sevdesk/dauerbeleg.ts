@@ -1,4 +1,4 @@
-import { type Cents, parseRecurrence, type Recurrence, recurrenceParts } from "@haben/core";
+import { type Cents, parseRecurrence, type Recurrence, recurrenceParts, kalenderjahr } from "@haben/core";
 import { lexDate } from "../lexoffice/map.ts";
 import { mapSevVoucher, sevNumber } from "./map.ts";
 import type { SevVoucher, SevVoucherPos } from "./types.ts";
@@ -37,7 +37,7 @@ export type SevDauerbelegErgebnis = { ok: true; dauerbeleg: SevDauerbeleg; hinwe
 
 const SAETZE = new Set([1900, 700, 0]);
 
-const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${kalenderjahr(iso)}`;
 
 /**
  * Ankertag wie bei eigenen Dauerbelegen (recurring.ts, addMonthsAnchored): Fällt der nächste Termin auf das Monatsende eines
@@ -46,7 +46,7 @@ const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.s
 function ankertag(start: string | null, next: string): number {
   const tag = Number(next.slice(8, 10));
   const startTag = start ? Number(start.slice(8, 10)) : tag;
-  const monatsende = new Date(Date.UTC(Number(next.slice(0, 4)), Number(next.slice(5, 7)), 0)).getUTCDate();
+  const monatsende = new Date(Date.UTC(kalenderjahr(next), Number(next.slice(5, 7)), 0)).getUTCDate();
   return startTag > tag && tag === monatsende ? startTag : tag;
 }
 

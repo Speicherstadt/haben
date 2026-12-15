@@ -20,7 +20,7 @@ function rechenbar(e: Employee, year: number, month: number, land: Bundesland | 
   return r.ok ? { ok: true } : { ok: false, meldung: r.meldung };
 }
 
-const monatsname = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+const monatsname = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${kalenderjahr(m)}`;
 
 /** Hinweis statt Sperre für die Monate eines Vermerks „kein Lohn in Haben“ (Entscheidung des Maintainers zu #2100) */
 function vermerkHinweis(name: string, v: LohnVermerk, monate: string[]): AbschlussHinweis {

@@ -29,6 +29,7 @@ import { today } from "../today.ts";
 import { yearSchema } from "./schemas.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
+import { kalenderjahr } from "@haben/core";
 
 export const getAnnualReturns = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -43,7 +44,8 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       loadActiveCertificate(),
       kapgErklaerungen(year, now),
     ]);
-    const current = Number(now.slice(0, 4));
+    // Kalenderjahr: Veranlagungszeitraum der Jahreserklärung
+    const current = kalenderjahr(now);
     return {
       ...overview,
       kapg,

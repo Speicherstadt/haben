@@ -1,3 +1,4 @@
+import { kalenderjahr } from "@haben/core";
 /*
  * Zeitraum des Antrags auf Anpassung der Vorauszahlungen (AnpassungVorauszahlung v22, Eing_Vorauszlg-22.xsd), ohne
  * Abhängigkeiten, damit ihn auch der Browser nutzt (`@haben/elster/vorauszahlung-zeitraum`).
@@ -9,7 +10,7 @@ export type VorauszahlungQuartal = (typeof VORAUSZAHLUNG_QUARTALE)[number];
 
 /** Jahre, die ELSTER annimmt: eins voraus bis drei zurück (Regel eEing_144), von heute (JJJJ-MM-TT) aus */
 export function vorauszahlungJahre(heute: string): number[] {
-  const jahr = Number(heute.slice(0, 4));
+  const jahr = kalenderjahr(heute);
   return [jahr + 1, jahr, jahr - 1, jahr - 2, jahr - 3];
 }
 
@@ -18,7 +19,7 @@ export function vorauszahlungJahre(heute: string): number[] {
  * das 1. Quartal des Folgejahres.
  */
 export function naechsterTermin(heute: string): { quartal: Exclude<VorauszahlungQuartal, "nVz">; jahr: number } {
-  const jahr = Number(heute.slice(0, 4));
+  const jahr = kalenderjahr(heute);
   const tag = heute.slice(5);
   if (tag <= "03-10") return { quartal: "Q1", jahr };
   if (tag <= "06-10") return { quartal: "Q2", jahr };

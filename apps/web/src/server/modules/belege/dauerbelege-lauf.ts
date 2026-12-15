@@ -4,7 +4,16 @@
  * sperren, Beleg anlegen, nächsten Termin weiterrücken. Je Vorlage und Periode entsteht höchstens ein Beleg (eindeutiger
  * Index documents_recurring_period), auch nach einem Neustart oder bei zwei gleichzeitigen Läufen.
  */
-import { dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, dauerbelegText, documentOpen, folgeTermin } from "@haben/core";
+import {
+  dauerbelegFaellig,
+  dauerbelegPeriode,
+  dauerbelegPositionen,
+  dauerbelegSummen,
+  dauerbelegText,
+  documentOpen,
+  folgeTermin,
+  kalenderjahr,
+} from "@haben/core";
 import { and, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -25,7 +34,7 @@ export interface DauerbelegLauf {
 }
 
 /** 2026-11-01 → 01.11.2026 */
-const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${kalenderjahr(iso)}`;
 
 /** Datei der Vorlage; eine aktive Vorlage hat immer eine (Prüfung recurring_documents_active_file) */
 function contractOf(vorlage: Dauerbeleg) {
