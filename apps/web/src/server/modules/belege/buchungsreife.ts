@@ -130,6 +130,7 @@ export function bookingIssues(
  */
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return ["Kategorie fehlt"];
+  if (doc.abrechnung) return abrechnungKontierung(positionen);
   const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   if (!eine && !ganzPrivat(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
   const issues: string[] = [];
@@ -137,6 +138,20 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
   // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
   if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) issues.push("Einen Privatanteil gibt es nur im Einzelunternehmen");
   return [...issues, ...satzIssues(splitLines(positionen), amounts)];
+}
+
+/**
+ * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kategorie; die Positionen sind die Aufstellung der
+ * Kosten und werden nicht gebucht (#3005). Ein Privatanteil an einer Kostenposition und mehrere Kategorien in einem Beleg
+ * sind dafür nicht entschieden: Der Beleg hält dann an, statt still etwas anderes zu buchen, als die Aufstellung zeigt.
+ */
+function abrechnungKontierung(positionen: readonly Belegposition[]): string[] {
+  if (positionen.some(istEntnahme))
+    return ["Der Privatanteil einer Abrechnung ist nicht entschieden: Die Positionen sind die Aufstellung der Kosten, gebucht wird die Differenz ohne ihn"];
+  if (!belegKategorie(positionen))
+    return ["Bei einer Abrechnung bucht die Differenz auf eine Kategorie; die Positionen tragen mehrere. Lege für jede Kategorie einen Beleg an"];
+  // Die Positionen tragen die Kosten, die Beträge die Differenz: satzIssues vergliche beides und meldete jeden Beleg als Fehler
+  return [];
 }
 
 /**

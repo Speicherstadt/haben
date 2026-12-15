@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { formatEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { EXTRACTION_INSTRUCTIONS, toFields, type Extraction } from "./extraction-schema.ts";
+import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
  * Abrechnung über einen Zeitraum (#3005): In Haben sind Vorauszahlungen und Abschläge schon beim Bezahlen Aufwand
@@ -256,7 +256,21 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
   it("die Anweisung lässt das Modell die drei Zeilen vortragen statt zwischen ihnen zu entscheiden", () => {
     expect(EXTRACTION_INSTRUCTIONS).toContain("trage die Zeilen in abrechnung ein");
     expect(EXTRACTION_INSTRUCTIONS).toContain("Als betraege und als brutto nimm bei einer solchen Abrechnung den Saldo, nicht die Kosten");
-    expect(EXTRACTION_INSTRUCTIONS).toContain("Die Kosten stehen nur in abrechnung, sonst zählen die Abschläge doppelt");
+  });
+
+  it("die Anweisung lässt die Kostenzeilen in positionen stehen (#3005)", () => {
+    // Befund t_916da06b: Die Anweisung verlangte „setze positionen auf null“. Das Modell befolgte sie, die Abrechnung
+    // stand ohne Aufstellung da, und die Kostenprobe sperrte das Buchen. Die Kostenzeilen gehören nach positionen;
+    // null bleibt nur für den Beleg, der keine Kostenart einzeln nennt. Die Zeilen sind die Aufstellung, der Saldo
+    // bleibt der Betrag des Belegs (#3005, extraction-positionen.ts).
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Die Kostenzeilen trägst du trotzdem in positionen ein");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Netto plus Steuer der Zeilen muss den Aufwand ergeben");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Nennt der Beleg nur eine Kostensumme ohne einzelne Kostenarten, setze positionen auf null");
+    expect(EXTRACTION_INSTRUCTIONS).not.toContain("und setze positionen auf null: Die Kosten stehen nur in abrechnung");
+    // Anweisung und Feldbeschreibung gehen beide ans Modell; sie müssen dasselbe sagen
+    const beschreibung = extractionSchema.shape.positionen.description ?? "";
+    expect(beschreibung).toContain("bei einer Abrechnung");
+    expect(beschreibung).toContain("Kostenzeilen des Zeitraums");
   });
 
   it("die Anweisung nimmt bei einer Abrechnung den Haken aus dem Spiel und nennt den Storno", () => {

@@ -132,6 +132,27 @@ export function belegZeilen(
   kostenstellen: ReadonlyMap<Belegposition, Kostenstellen> = new Map(),
 ): PostingLine[] {
   const totals = belegSummen(doc, amounts);
+  // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten des Zeitraums und werden nicht
+  // gebucht; der Beleg trägt die Differenz aus Aufwand und Zahlungen, und die steht je Steuersatz in den Beträgen. Gebucht
+  // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt.
+  if (doc.abrechnung) {
+    const spaeterAbrechnung = leistungNochNichtAusgefuehrt(doc, positionen);
+    return documentPosting(
+      totals,
+      (belegKategorie(positionen) ?? "sonstiges") as ExpenseCategory,
+      books.kontenrahmen,
+      books.rechtsform,
+      doc.payment,
+      vorsteuerAbzug,
+      undefined,
+      // Der Privatanteil der Kostenpositionen gilt für die Aufstellung; welche Wirkung er auf die Differenz hat, ist nicht
+      // entschieden — ein solcher Beleg hält beim Buchen an (buchungsreife.ts)
+      0,
+      doc.reverseCharge,
+      doc.erstattetBezahltes,
+      spaeterAbrechnung,
+    );
+  }
   const eine = einzigePosition(positionen);
   const eineMitKostenstellen = einzigeKontierung(positionen, (p) => {
     const { kost1, kost2 } = kostenstellen.get(p) ?? {};

@@ -2991,6 +2991,19 @@ export const documents = pgTable(
      * Standardwert, damit ältere Siegel gültig bleiben.
      */
     statedGross: bigint("stated_gross", { mode: "number" }).$type<Cents>(),
+    /**
+     * Abrechnung über einen Zeitraum (#3005): die drei Zeilen des Belegs (Aufwand, Zahlungen, Saldo) und die Summe der
+     * Kostenpositionen. Der Betrag des Belegs ist die Differenz aus Aufwand und Zahlungen; die Positionen bleiben die
+     * Aufstellung der Kosten und werden nicht gebucht. null = keine Abrechnung. Ohne Standardwert, damit ältere Siegel gültig
+     * bleiben; Beträge in Cent, ohne Vorzeichen wie der Beleg sie druckt.
+     */
+    abrechnung: jsonb("abrechnung").$type<{
+      aufwand: Cents;
+      zahlungen: Cents[];
+      saldo: Cents | null;
+      kostensumme: Cents;
+      betrag: Cents;
+    }>(),
     /** Bei Kategorie „anlage“: Angaben für die Anlage, die beim Buchen entsteht */
     asset: jsonb("asset").$type<{ name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null }>(),
     /** Beim Buchen festgehalten: false ohne Vorsteuerabzug (Kleinunternehmer, Firmenvorgabe oder am Beleg), dann ist die Steuer Teil des Aufwands */

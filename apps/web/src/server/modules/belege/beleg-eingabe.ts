@@ -10,6 +10,7 @@ import {
   type Prozent,
 } from "@haben/core";
 import { UserError } from "../../errors.ts";
+import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { einzigePosition, ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput, SplitInput } from "./splits.ts";
 
@@ -69,6 +70,43 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
       ? { taxRate, net: 0, tax: 0, vorsteuerAnteil, originalNet: net, originalTax: tax }
       : { taxRate, net, tax, vorsteuerAnteil, originalNet: null, originalTax: null };
   });
+}
+
+/**
+ * Eine Abrechnung über einen Zeitraum gibt es nur in Euro (#3005): Die Differenz wird im Verhältnis der Kosten auf die
+ * Steuersätze verteilt, für eine Fremdwährung gäbe es keinen Kurs je Kostenzeile. Beim Speichern und in der Vorschau
+ * dieselbe Meldung.
+ */
+export const ABRECHNUNG_NUR_EURO =
+  "Eine Abrechnung über einen Zeitraum gibt es nur in Euro: Die Differenz wird im Verhältnis der Kosten auf die Steuersätze verteilt.";
+
+/**
+ * Die Beträge je Satz einer Abrechnung über einen Zeitraum (#3005): die Differenz aus Aufwand und Zahlungen, im Verhältnis
+ * der Kostenpositionen geteilt, dazu der Vorsteueranteil je Satz aus der Eingabe. Die Positionen selbst bleiben die
+ * Aufstellung der Kosten und tragen keine Beträge des Belegs. Lässt sich die Differenz nicht aufteilen, bleibt der Beleg
+ * stehen, statt eine Aufteilung zu raten.
+ */
+export function abrechnungAmounts(
+  kosten: readonly NeuePosition[],
+  merker: AbrechnungMerker,
+  gegeben: readonly { taxRate: BasisPoints; vorsteuerAnteil: BasisPoints | null }[],
+) {
+  const geteilt = abrechnungBetraege(
+    kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
+    merker,
+  );
+  if (geteilt === null)
+    throw new UserError(
+      "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.",
+    );
+  return geteilt.map((a) => ({
+    taxRate: a.taxRate,
+    net: a.net,
+    tax: a.tax,
+    vorsteuerAnteil: gegeben.find((g) => g.taxRate === a.taxRate)?.vorsteuerAnteil ?? null,
+    originalNet: null,
+    originalTax: null,
+  }));
 }
 
 /** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */
