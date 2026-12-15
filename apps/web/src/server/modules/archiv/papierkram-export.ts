@@ -199,8 +199,7 @@ function contactInputOf(contact: PapierkramExportContact): ContactInput {
     land: contact.land || "DE",
     email: contact.email && looksEmail(contact.email) ? contact.email : "",
     telefon: contact.telefon && !telefonProblem(contact.telefon) ? contact.telefon : "",
-    ustId: contact.ustId && /^[A-Z]{2}[0-9A-Z+*.]{2,12}$/.test(contact.ustId) ? contact.ustId : "",
-    iban: contact.iban && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(contact.iban) ? contact.iban : "",
+    ...storedIdentity(contact),
     leitwegId: "",
     unsereLieferantennummer: "",
     defaultFormat: null,
@@ -210,14 +209,22 @@ function contactInputOf(contact: PapierkramExportContact): ContactInput {
   };
 }
 
+/** USt-IdNr. und IBAN, wie sie am Kontakt stehen: Was nicht wie eine aussieht (etwa eine Steuernummer), bleibt leer */
+function storedIdentity(contact: Partial<Pick<PapierkramExportContact, "ustId" | "iban">>) {
+  return {
+    ustId: contact.ustId && /^[A-Z]{2}[0-9A-Z+*.]{2,12}$/.test(contact.ustId) ? contact.ustId : "",
+    iban: contact.iban && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(contact.iban) ? contact.iban : "",
+  };
+}
+
 function looksEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 /**
- * Treffer über die Nummer in ihrer Rolle, sonst über den eindeutigen Namen: unter allen Kontakten (`jeder`) oder, für
- * einen Namen mit mehreren Kontakten in der Datei, nur für eine Zeile ohne Nummer unter den Kontakten ohne Nummer, deren
- * USt-IdNr. und IBAN ihr nicht widersprechen (`ohne-nummer`). So findet der nächste Lauf sie wieder.
+ * Treffer über die Nummer in ihrer Rolle, sonst über den Namen: eindeutig unter allen Kontakten (`jeder`) oder, für
+ * einen Namen mit mehreren Kontakten in der Datei, nur für eine Zeile ohne Nummer und nur der Kontakt ohne Nummer mit
+ * genau ihrer USt-IdNr. und IBAN (`ohne-nummer`). Den legt der erste Lauf an, jeder weitere findet ihn wieder.
  */
 async function findContact(
   tx: Tx,
@@ -234,24 +241,25 @@ async function findContact(
     if (byNumber) return byNumber.id;
   }
   const sameName = sql`lower(btrim(${schema.contacts.name})) = lower(btrim(${contact.name}))`;
-  if (byName === "ohne-nummer" && (contact.kundennummer || contact.lieferantennummer)) return null;
-  const compatible = (column: typeof schema.contacts.iban | typeof schema.contacts.ustId, value = "") =>
-    sql`(${value} = '' or coalesce(${column}, '') in ('', ${value}))`;
-  const matches = await tx
+  if (byName === "jeder") {
+    const matches = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(sameName).limit(2);
+    return matches.length === 1 ? matches[0]!.id : null;
+  }
+  if (contact.kundennummer || contact.lieferantennummer) return null;
+  const { ustId, iban } = storedIdentity(contact);
+  const [numberless] = await tx
     .select({ id: schema.contacts.id })
     .from(schema.contacts)
     .where(
-      byName === "jeder"
-        ? sameName
-        : and(
-            sameName,
-            sql`coalesce(${schema.contacts.kundennummer}, '') = '' and coalesce(${schema.contacts.lieferantennummer}, '') = ''`,
-            compatible(schema.contacts.ustId, contact.ustId),
-            compatible(schema.contacts.iban, contact.iban),
-          ),
+      and(
+        sameName,
+        sql`coalesce(${schema.contacts.kundennummer}, '') = '' and coalesce(${schema.contacts.lieferantennummer}, '') = ''`,
+        sql`coalesce(${schema.contacts.ustId}, '') = ${ustId} and coalesce(${schema.contacts.iban}, '') = ${iban}`,
+      ),
     )
-    .limit(2);
-  return matches.length === 1 ? matches[0]!.id : null;
+    .orderBy(schema.contacts.createdAt, schema.contacts.id)
+    .limit(1);
+  return numberless?.id ?? null;
 }
 
 async function importVoucher(

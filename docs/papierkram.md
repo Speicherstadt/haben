@@ -85,7 +85,7 @@ Steht ein Name mehrfach in `Kontakte.csv`, etwa weil Papierkram Kunde und Liefer
 - **Ein Kontakt**, wenn sich die Zeilen in Kundennummer, Lieferantennummer, USt-IdNr. und IBAN nicht widersprechen: mit beiden Rollen und beiden Nummern. Die erste Zeile gilt, spätere ergänzen leere Felder; die Anschrift kommt als Ganzes aus der ersten Zeile, die eine hat.
 - **Je Zeile ein Kontakt**, sobald sich zwei widersprechen, etwa zwei Kunden mit eigener Nummer.
 - Der Testlauf nennt die Namen beider Fälle und zählt die Kontakte danach.
-- Getrennt angelegte Kontakte findet der nächste Import über ihre Nummer wieder, nicht über den Namen. Eine Zeile ohne Nummer findet er über den Namen unter den Kontakten ohne Nummer, wenn USt-IdNr. und IBAN nicht widersprechen. Stand der Name schon ohne Nummer in Haben, kommt für jede Zeile mit Nummer ein Kontakt dazu.
+- Getrennt angelegte Kontakte findet der nächste Import über ihre Nummer wieder, nicht über den Namen. Eine Zeile ohne Nummer findet er über den Namen am Kontakt ohne Nummer mit derselben USt-IdNr. und IBAN; Zeilen ohne Nummer, die darin gleich sind, teilen sich einen Kontakt. Stand der Name schon ohne Nummer in Haben, kommt für jede Zeile mit Nummer ein Kontakt dazu.
 - Ein Beleg hängt am ersten gleichnamigen Lieferanten der Datei; Rechnungen, Angebote, Lieferscheine und Mahnungen ohne Kundennummer und Zeiteinträge am ersten gleichnamigen Kunden.
 
 Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferantennummern: Kunde 31 und Lieferant 31 sind zwei Kontakte.
