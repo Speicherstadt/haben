@@ -75,15 +75,21 @@ describe("Zielstand von db:reconcile", () => {
   it("gleicht bei veraltetem Fork und lokalem main mit dem Hauptrepository ab und lässt beide unverändert", () => {
     const { git, lauf, cwd } = beispiel();
     const fork = git("rev-parse", "main^");
-    const main = git("rev-parse", "main");
     const hauptrepository = join(cwd, ".git/haupt.git");
-    git("clone", "--bare", ".", hauptrepository);
+    git("clone", "--bare", "-c", "user.name=Test", "-c", "user.email=test@example.org", ".", hauptrepository);
+    // Der letzte Commit muss tatsächlich geladen werden, er fehlt im lokalen Objektspeicher.
+    const main = git("-C", hauptrepository, "commit-tree", "main^{tree}", "-p", "main", "-m", "Nur im Hauptrepository");
+    git("-C", hauptrepository, "update-ref", "refs/heads/main", main);
+    expect(() => git("cat-file", "-e", main)).toThrow();
     git("config", "--rename-section", `url.${cwd}`, `url.${hauptrepository}`);
     git("branch", "-f", "main", fork);
     git("init", "--bare", ".git/fork.git");
     git("remote", "add", "origin", ".git/fork.git");
     git("push", "origin", `${fork}:refs/heads/main`);
     git("fetch", "origin", "main");
+    // Ein schon belegter symbolischer Verweis darf den Abruf nicht in den Fork umlenken.
+    git("symbolic-ref", "refs/haben/main", "refs/remotes/origin/main");
+    const verweise = git("show-ref");
     const ergebnis = lauf();
     expect(ergebnis.status, ergebnis.stderr).toBe(0);
     expect(ergebnis.stdout).toContain("0001_betrag → 0002_betrag");
@@ -94,6 +100,7 @@ describe("Zielstand von db:reconcile", () => {
     expect(git("rev-parse", "origin/main")).toBe(fork);
     expect(git("rev-parse", "FETCH_HEAD")).toBe(fork);
     expect(git("remote", "get-url", "origin")).toBe(".git/fork.git");
+    expect(git("show-ref")).toBe(verweise);
   }, 60_000);
 
   it("nennt ohne origin den enthaltenen Commit und verwendet ihn bei fehlgeschlagenem Abruf nicht erneut", () => {
@@ -106,7 +113,7 @@ describe("Zielstand von db:reconcile", () => {
     git("branch", "-m", "main", "nicht-verfuegbar");
     const fehler = lauf();
     expect(fehler.status).not.toBe(0);
-    expect(fehler.stderr).toContain("git fetch");
+    expect(fehler.stderr).toContain("main von Speicherstadt/haben wurde nicht gefunden");
     expect(fehler.stdout).not.toContain("bereits");
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);

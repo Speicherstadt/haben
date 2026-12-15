@@ -168,16 +168,20 @@ function uebernehmen(main: string, baum: string) {
   console.log("Merge vorbereitet. Eigene Änderungen mit git diff --cached MERGE_HEAD prüfen und testen. Zurück mit git merge --abort.");
 }
 
-function holeMain() {
-  // origin kann ein Fork sein. Ein eigener Verweis lässt dessen main und FETCH_HEAD unangetastet.
-  const ziel = "refs/haben/main";
-  git("fetch", "--no-tags", "--no-write-fetch-head", "https://github.com/Speicherstadt/haben.git", `refs/heads/main:${ziel}`);
-  return git("rev-parse", "--verify", `${ziel}^{commit}`);
+const HAUPTREPOSITORY = "https://github.com/Speicherstadt/haben.git";
+
+function zielstand() {
+  const refs = git("ls-remote", "--refs", HAUPTREPOSITORY, "refs/heads/main");
+  const commit = refs.match(/^([0-9a-f]+)\trefs\/heads\/main$/m)?.[1];
+  if (!commit) throw new Error("main von Speicherstadt/haben wurde nicht gefunden.");
+  return commit;
 }
 
 function abgleichen() {
   const { branch, kopf } = arbeitsstand();
-  const main = holeMain();
+  const main = zielstand();
+  // Nur den angekündigten Commit laden. Ein lokaler Zielverweis könnte auf einen anderen Branch zeigen.
+  git("fetch", "--no-tags", "--no-write-fetch-head", HAUPTREPOSITORY, main);
   console.log(`Abgleich mit Speicherstadt/haben (main): ${main}`);
   const basis = git("merge-base", "--all", main, kopf);
   if (basis.includes("\n")) throw new Error("Mehrere gemeinsame Vorfahren. Bitte manuell prüfen.");
@@ -186,7 +190,7 @@ function abgleichen() {
   const ordner = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
   try {
     const baum = vorbereiten(ordner, basis, main, kopf);
-    const ziel = holeMain();
+    const ziel = zielstand();
     const jetzt = arbeitsstand();
     if (jetzt.kopf !== kopf || jetzt.branch !== branch || ziel !== main)
       throw new Error("PR-Branch oder main von Speicherstadt/haben hat sich während der Prüfung geändert. Bitte nochmals starten.");
