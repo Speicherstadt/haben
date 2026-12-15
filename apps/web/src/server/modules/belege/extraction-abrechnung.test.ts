@@ -420,6 +420,20 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(felder.amounts.map((a) => a.taxRate)).toEqual([1900, 700, 0]);
   });
 
+  it("rundet die Vorsteuer je Satz einmal, nicht je Kostenposition", () => {
+    // zehn Positionen zu 19 % und 100,00 € Differenz: je Position gerundet ergäben sich 10 × 0,16 € = 16,00 € Vorsteuer,
+    // auf der Summe des Satzes sind es 15,97 € (#3212).
+    const felder = toFields({
+      ...base,
+      betraege: [{ steuersatz: "19" as const, netto: "1000.00", steuer: "190.00" }],
+      brutto: "100.00",
+      positionen: Array.from({ length: 10 }, (_, i) => ({ beschreibung: `Posten ${i + 1}`, steuersatz: "19" as const, netto: "100.00" })),
+      abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
+    });
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
+    expect(betrag(felder)).toBe("100,00\u00a0€");
+  });
+
   it("sind die Zeilen weder Betrag noch Aufwand, bleibt die Auslesung stehen", () => {
     const felder = toFields({
       ...base,

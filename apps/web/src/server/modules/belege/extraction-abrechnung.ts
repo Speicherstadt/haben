@@ -172,17 +172,21 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
   );
   if (anteile.every((a) => a === 0)) return null;
   const richtung = gross < 0 ? -1 : 1;
-  // Je Kostenposition fällt ein Anteil an, gebucht wird je Steuersatz eine Zeile (#3080): `document_amounts` trägt je
-  // Beleg und Satz genau eine Zeile (unique index document_amounts_rate), und dreizehn Positionen zu 0 % kollidierten
-  // sonst beim Speichern. Die Aufstellung bleibt mit allen Positionen am Beleg stehen.
+  // Erst je Steuersatz zusammenfassen, dann die Steuer einmal je Satz rechnen: Rundete Haben den Anteil jeder einzelnen
+  // Kostenposition, ergäben zehn Positionen zu 19 % bei 100,00 € Differenz 16,00 € Vorsteuer statt 15,97 € (#3080).
+  // Gebucht wird je Steuersatz eine Zeile (#3080): `document_amounts` trägt je Beleg und Satz genau eine Zeile (unique
+  // index document_amounts_rate), und dreizehn Positionen zu 0 % kollidierten sonst beim Speichern. Die Aufstellung bleibt
+  // mit allen Positionen am Beleg stehen.
+  const anteilJeSatz = new Map<BasisPoints, Cents>();
+  for (const [i, a] of amounts.entries()) {
+    anteilJeSatz.set(a.taxRate, (anteilJeSatz.get(a.taxRate) ?? 0) + (anteile[i] ?? 0));
+  }
   return {
-    amounts: betraegeJeSatz(
-      amounts.map((a, i) => {
-        const brutto = richtung * (anteile[i] ?? 0);
-        const tax = taxIncluded(brutto, a.taxRate);
-        return { taxRate: a.taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
-      }),
-    ),
+    amounts: [...anteilJeSatz].map(([taxRate, anteil]) => {
+      const brutto = richtung * anteil;
+      const tax = taxIncluded(brutto, taxRate);
+      return { taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
+    }),
     ausKosten: true,
   };
 }

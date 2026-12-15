@@ -21,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
   let documents: typeof import("./documents.ts");
   let extraction: typeof import("./extraction.ts");
   let schema: typeof import("./extraction-schema.ts");
+  let cancellation: typeof import("./cancellation.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let seq = 0;
@@ -30,17 +31,18 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
     documents = await import("./documents.ts");
     extraction = await import("./extraction.ts");
     schema = await import("./extraction-schema.ts");
+    cancellation = await import("./cancellation.ts");
   }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
   });
 
-  async function firma() {
+  async function firma(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
     await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, cash_entries, asset_depreciations, assets,
       journal_lines, journal_entries, document_splits, document_amounts, documents, exchange_rates, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer, private_shares)
-      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03', false, '{}'::jsonb)`;
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, false, '{}'::jsonb)`;
   }
 
   /** Lädt einen Beleg mit diesen ausgelesenen Feldern hoch; die Auslesung ist gemockt */
@@ -122,6 +124,43 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
       amounts: ausgelesen.amounts,
     });
     expect(await buchen(mit)).toEqual(await buchen(ohne));
+  }, 30_000);
+
+  it("bucht die Differenz auch in SKR04 mit Soll-Versteuerung", async () => {
+    await firma("SKR04", "soll");
+    const ausgelesen = schema.toFields(antwort);
+    const mit = await hochladen(ausgelesen);
+    const ohne = await hochladen({
+      supplierName: ausgelesen.supplierName,
+      supplierUstId: ausgelesen.supplierUstId,
+      documentDate: ausgelesen.documentDate,
+      dueDate: ausgelesen.dueDate,
+      currency: "EUR",
+      category: "sonstiges",
+      amounts: ausgelesen.amounts,
+    });
+    const saldenMit = await buchen(mit);
+    // Gegenrechnung: dieselbe Differenz ohne Positionen ergibt dieselben Zeilen, jetzt auf SKR04
+    expect(saldenMit).toEqual(await buchen(ohne));
+    expect(saldenMit).toEqual([
+      ["1401", -158],
+      ["3300", 3_320],
+      ["6300", -3_162],
+    ]);
+  }, 30_000);
+
+  it("Storno und Neuerfassung behalten den Abrechnungsmerker und buchen die Differenz", async () => {
+    await firma();
+    const ausgelesen = schema.toFields(antwort);
+    const id = await hochladen(ausgelesen);
+    const saldenOriginal = await buchen(id);
+    await cancellation.cancelDocument(actor, id, {}, "2026-10-05");
+    const reentry = await cancellation.reenterDocument(actor, id);
+    const kopie = (await documents.getDocument(reentry))!;
+    expect(kopie.document.abrechnung).toEqual(schema.toFields(antwort).abrechnung);
+    expect(kopie.document.gross).toBe(-3_320);
+    // Die Neuerfassung bucht dieselbe Differenz wie der stornierte Beleg, nicht die Kostensumme
+    expect(await buchen(reentry)).toEqual(saldenOriginal);
   }, 30_000);
 
   it("eine Abrechnung mit Privatanteil hält beim Buchen an, statt die Differenz ohne ihn zu buchen", async () => {

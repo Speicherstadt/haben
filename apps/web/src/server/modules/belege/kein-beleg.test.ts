@@ -112,6 +112,15 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(anzahl).toMatchObject({ offen: 1, keinBeleg: 1 });
   });
 
+  it("eine Beilage verliert auch den Abrechnungsmerker, den die KI mitgelesen hat", () => {
+    const gelesen = extraction.toFields({
+      ...(antwort(true, "Nebenkostenabrechnung als Anlage, keine Rechnung.") as import("./extraction.ts").Extraction),
+      abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
+    });
+    expect(gelesen.abrechnung).not.toBeNull();
+    expect(keinBeleg.ohneBelegdaten(gelesen).abrechnung).toBeNull();
+  });
+
   it("eine Vertragsbestätigung mit Abschlag ist kein Beleg: kein Betrag, kein Datum, keine Rechnungsnummer (#3007)", async () => {
     await firma();
     // Der Versorger bestätigt den Vertrag und kündigt den ersten Abschlag an; eine Rechnung ist das nicht

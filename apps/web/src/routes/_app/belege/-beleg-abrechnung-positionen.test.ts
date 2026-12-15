@@ -5,7 +5,7 @@ import { toFields } from "../../../server/modules/belege/extraction-schema.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
 import { positionenFuerSpeichern, type PositionState } from "./-beleg-positionen.ts";
-import { documentFieldErrors, documentFigures, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
+import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 /*
@@ -128,10 +128,25 @@ describe("Abrechnung in der Maske: Kosten gegen die Kostensumme, Betrag gegen de
 
   it("weicht der Betrag vom Saldo ab, hält „Betrag laut Abrechnung“ an und nennt beide Zahlen", () => {
     const m = maske(toFields(antwort), "34,00");
-    expect(m.fehler.abrechnung).toMatch(/Der Betrag ist 34,00\s€, der Saldo laut Abrechnung 33,20\s€/);
+    expect(m.fehler.abrechnung).toMatch(/Der Betrag ist 34,00\s€, der Saldo laut Abrechnung -33,20\s€/);
     // Die Positionen stimmen weiter, und der Fehler hält das Buchen an
     expect(m.fehler.rest).toBeNull();
     expect(blockiert(m)).toEqual(["abrechnung"]);
+  });
+
+  it("ein Betrag mit falschem Vorzeichen und sonst gleicher Zahl weicht ab", () => {
+    const m = maske(toFields(antwort), "33,20");
+    expect(m.fehler.rest).toBeNull();
+    expect(m.fehler.abrechnung).toMatch(/Der Betrag ist 33,20\s€, der Saldo laut Abrechnung -33,20\s€/);
+    expect(blockiert(m)).toEqual(["abrechnung"]);
+  });
+
+  it("der geänderte Betrag geht als abrechnung.betrag und als belegBetrag in die Eingabe", () => {
+    const m = maske(toFields(antwort), "30,00");
+    const eingabe = documentInput(felder, m.zeilen, m.figures);
+    expect(eingabe.statedGross).toBe(3_000);
+    expect(eingabe.abrechnung?.betrag).toBe(3_000);
+    expect(m.figures.belegBetrag).toBe(3_000);
   });
 
   it("der Flächenanteil rechnet auf der Kostenposition, nicht auf der Differenz", () => {

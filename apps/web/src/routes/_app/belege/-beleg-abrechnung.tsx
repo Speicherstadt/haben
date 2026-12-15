@@ -16,6 +16,7 @@ function Zeile({ name, wert }: { name: string; wert: string }) {
     <tr>
       <th scope="row">{name}</th>
       <td className="num">{wert}</td>
+      <td />
     </tr>
   );
 }
@@ -30,6 +31,19 @@ export function AbrechnungBetrag({ f }: { f: DocumentFormState }) {
     <div className="beleg-abrechnung">
       <h3 className="small">Betrag laut Abrechnung</h3>
       <table className="summen-tabelle">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="visually-hidden">Posten</span>
+            </th>
+            <th scope="col" className="num">
+              Abrechnung
+            </th>
+            <th scope="col" className="num">
+              laut Beleg
+            </th>
+          </tr>
+        </thead>
         <tbody>
           <Zeile name="Aufwand des Zeitraums" wert={formatEuro(abrechnung.aufwand)} />
           <Zeile name="Vorauszahlungen" wert={formatEuro(zahlt)} />
@@ -106,10 +120,10 @@ function kostenSatzText(proben: Proben, gross: number | null, abrechnung: Abrech
 }
 
 /** Der Satz der Betragsprobe: der grüne nennt den Saldo, der rote beide Zahlen, „offen“ die Differenz. */
-function betragSatzText(proben: Proben, gesamt: string, abrechnung: Abrechnung): string {
+function betragSatzText(proben: Proben, gesamt: string, abrechnung: Abrechnung, saldoSoll: number | null): string {
   const eingetragenCents = parseEuro(gesamt);
   const eingetragen = eingetragenCents === null ? "" : formatEuro(eingetragenCents);
-  const saldo = abrechnung.saldo === null ? "" : formatEuro(abrechnung.saldo);
+  const saldo = saldoSoll === null ? "" : formatEuro(saldoSoll);
   if (proben.betrag === "stimmt") {
     return `Der Betrag ist der Saldo von ${saldo}.`;
   }
@@ -130,17 +144,23 @@ function betragSatzText(proben: Proben, gesamt: string, abrechnung: Abrechnung):
  * ersten Druck grün und nannte im grünen Satz die Kostensumme statt der Summe der Positionen (Befund B2).
  */
 export function AbrechnungProben({ f }: { f: DocumentFormState }) {
-  const { abrechnung, error, readOnly, gross, gesamt } = f;
+  const { abrechnung, error, readOnly, gross, gesamt, saldoSoll } = f;
   const proben = abrechnungProben(f);
   if (!abrechnung || !proben) return null;
   // In den Zweigen „stimmt“ und „weicht ab“ stehen die Zahlen; „offen“ heißt gerade, dass eine davon fehlt
   const kostenSatz = kostenSatzText(proben, gross, abrechnung, readOnly);
-  const betragSatz = betragSatzText(proben, gesamt, abrechnung);
+  const betragSatz = betragSatzText(proben, gesamt, abrechnung, saldoSoll);
   const satz = (ausFeld: string | undefined, knapp: string) => (ausFeld ? `${ausFeld} Beim Buchen hält Haben hier an.` : knapp);
   return (
     <>
       {proben.kosten === "offen" ? null : (
-        <div id="beleg-rest" className={KASTEN[proben.kosten].klasse}>
+        <div
+          id="beleg-rest"
+          className={KASTEN[proben.kosten].klasse}
+          // Der Fehler der Kostenprobe liegt an keiner einzelnen Eingabe; der Kasten selbst ist das Fokusziel (#3212)
+          tabIndex={error("rest") ? -1 : undefined}
+          aria-invalid={error("rest") ? true : undefined}
+        >
           <Icon name={KASTEN[proben.kosten].zeichen} size={16} />
           <span>
             <strong>Kosten des Zeitraums</strong>

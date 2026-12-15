@@ -2260,6 +2260,9 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .summen-legende .muster { display: inline-block; width: 16px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px dashed var(--ausgelesen-line); border-radius: 3px; background: var(--ausgelesen-soft); }
 .summen-tabelle .summen-gesamt > * { border-top: 1px solid var(--line); padding-top: 12px; font-weight: 600; }
 .summen-gesamt th[scope="row"] { color: var(--ink); }
+.beleg-abrechnung { align-self: flex-end; width: min(100%, 420px); }
+.beleg-abrechnung > h3 { margin: 0 0 4px; }
+.beleg-abrechnung > .field-error { margin: 0; }
 .summen-ergebnis { align-self: flex-end; width: min(100%, 420px); }
 .summen-ergebnis > .banner { align-items: center; }
 .summen-ergebnis > .banner > .btn { margin-left: auto; flex: none; }

@@ -102,7 +102,10 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   const abrechnung = data.document.abrechnung ?? null;
   const restKosten = abrechnung && gross !== null ? Math.abs(gross) - abrechnung.kostensumme : null;
   const gesamtBeleg = gesamtLautBeleg(gesamtText);
-  const restBetrag = abrechnung && abrechnung.saldo !== null && typeof gesamtBeleg === "number" ? Math.abs(gesamtBeleg) - abrechnung.saldo : null;
+  // Der erwartete Betrag trägt das Vorzeichen der Abrechnung: Ein Guthaben ist negativ, und ein eingetragener Betrag mit
+  // dem falschen Vorzeichen weicht ab, statt als derselbe Betrag durchzugehen (#3212).
+  const saldoSoll = abrechnung && abrechnung.saldo !== null ? (abrechnung.betrag < 0 ? -abrechnung.saldo : abrechnung.saldo) : null;
+  const restBetrag = saldoSoll !== null && typeof gesamtBeleg === "number" ? gesamtBeleg - saldoSoll : null;
   const rest = abrechnung ? restKosten : valid ? restZumBeleg(parsed, gesamtText, Boolean(reverseCharge)) : null;
   // Fremdwährung: dieselbe Umrechnung wie beim Speichern, damit die Vorschau mit dem Gebuchten übereinstimmt
   const euroRows =
@@ -129,9 +132,11 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     gross,
     rest,
     abrechnung,
+    saldoSoll,
     restBetrag,
-    // Der Betrag, den der Beleg trägt: bei einer Abrechnung die Differenz, sonst die Summe der Positionen
-    belegBetrag: abrechnung ? data.document.gross : gross,
+    // Der Betrag, den der Beleg trägt: bei einer Abrechnung die Differenz (auch die im Feld eingetragene), sonst die Summe
+    // der Positionen
+    belegBetrag: abrechnung ? (typeof gesamtBeleg === "number" ? gesamtBeleg : abrechnung.betrag) : gross,
     euroRows,
     euroGross,
     looksLikeReverseCharge,
@@ -245,8 +250,8 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
       : restFehler(rest, gesamtLautBeleg(gesamt) ?? 0, figures.foreign ? figures.currencyCode : null),
     // Zweite Probe einer Abrechnung: Der Betrag des Belegs ist der Saldo, den der Beleg nennt (#3005)
     abrechnung:
-      figures.abrechnung && figures.abrechnung.saldo !== null
-        ? betragFehler(figures.restBetrag, figures.abrechnung.saldo, figures.foreign ? figures.currencyCode : null)
+      figures.abrechnung && figures.saldoSoll !== null
+        ? betragFehler(figures.restBetrag, figures.saldoSoll, figures.foreign ? figures.currencyCode : null)
         : null,
     vorsteuer: f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
   };
@@ -286,10 +291,10 @@ function kostenFehler(rest: Cents | null, kostensumme: Cents, waehrung: string |
  * Die Probe des Betrags gegen den Saldo (#3005): Der Beleg trägt die Differenz aus Aufwand und Zahlungen, also den Saldo,
  * den er selbst nennt. Weicht der eingetragene Betrag ab, hält das Buchen an; die Positionen bleiben davon unberührt.
  */
-function betragFehler(rest: Cents | null, saldo: Cents, waehrung: string | null): string | null {
+function betragFehler(rest: Cents | null, saldoSoll: Cents, waehrung: string | null): string | null {
   if (rest === null || rest === 0) return null;
   const zeige = (cents: Cents) => (waehrung ? `${formatDecimal(cents)} ${waehrung}` : formatEuro(cents));
-  return `Der Betrag ist ${zeige(saldo + rest)}, der Saldo laut Abrechnung ${zeige(saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
+  return `Der Betrag ist ${zeige(saldoSoll + rest)}, der Saldo laut Abrechnung ${zeige(saldoSoll)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
 }
 
 /**
@@ -308,6 +313,7 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
   const { exchangeRate, assetMethod } = f;
   const { parsed, foreign, gross, belegBetrag, abrechnung, category } = figures;
   const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis);
+  const gesamt = gesamtLautBeleg(rowState.gesamt);
   return {
     supplierName: f.supplierName,
     supplierUstId: f.supplierUstId,
@@ -360,8 +366,9 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
       ]),
     ].filter((satz) => !parsed.some((p) => p.taxRate === satz)),
     // Abrechnung über einen Zeitraum (#3005): Der Merker geht mit, die Beträge rechnet der Server aus der Differenz im
-    // Verhältnis der Kostenpositionen — die Positionen sind die Aufstellung, nicht die Buchungsgrundlage
-    abrechnung,
+    // Verhältnis der Kostenpositionen — die Positionen sind die Aufstellung, nicht die Buchungsgrundlage. Der im Feld
+    // geänderte Betrag ist der Betrag des Merkers; sonst buchte der Server den alten (#3212).
+    abrechnung: abrechnung && typeof gesamt === "number" ? { ...abrechnung, betrag: gesamt } : abrechnung,
     // Je Satz die Steuer wie gerechnet bzw. laut Beleg; bei § 13b rechnet Haben sie aus dem Netto
     amounts: abrechnung
       ? []

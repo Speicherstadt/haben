@@ -137,20 +137,27 @@ export function belegZeilen(
   // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt.
   if (doc.abrechnung) {
     const spaeterAbrechnung = leistungNochNichtAusgefuehrt(doc, positionen);
+    // Eigenes Konto und Kostenstellen gehen wie im regulären Pfad mit; mehrere Kontierungen hält buchungsreife.ts an
+    const eineAbrechnung = einzigeKontierung(positionen, (p) => {
+      const { kost1, kost2 } = kostenstellen.get(p) ?? {};
+      return JSON.stringify([p.category, p.ownAccountId, kost1, kost2]);
+    });
+    const eigenesAbrechnungskonto = eineAbrechnung?.ownAccountId ? eigene.get(eineAbrechnung.ownAccountId) : undefined;
     return documentPosting(
       totals,
-      (belegKategorie(positionen) ?? "sonstiges") as ExpenseCategory,
+      (eineAbrechnung?.category ?? "sonstiges") as ExpenseCategory,
       books.kontenrahmen,
       books.rechtsform,
       doc.payment,
       vorsteuerAbzug,
-      undefined,
+      eigenesAbrechnungskonto,
       // Der Privatanteil der Kostenpositionen gilt für die Aufstellung; seine Wirkung auf die Differenz ist in #3005
       // entschieden und noch nicht umgesetzt — ein solcher Beleg hält beim Buchen an (buchungsreife.ts)
       0,
       doc.reverseCharge,
       doc.erstattetBezahltes,
       spaeterAbrechnung,
+      eineAbrechnung ? kostenstellen.get(eineAbrechnung) : undefined,
     );
   }
   const eine = einzigePosition(positionen);

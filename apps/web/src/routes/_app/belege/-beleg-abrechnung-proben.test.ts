@@ -97,7 +97,7 @@ function maske(netto: readonly number[], gesamtText: string, zeigen = false, sat
 /** Ein Kasten der Proben: Farbe und Satz, wie der Screenreader ihn liest */
 function kasten(f: DocumentFormState, id: "beleg-rest" | "beleg-abrechnung") {
   const html = renderToStaticMarkup(createElement(AbrechnungProben, { f }));
-  const treffer = new RegExp(`<div id="${id}" class="([^"]*)">([\\s\\S]*?)</div>`).exec(html);
+  const treffer = new RegExp(`<div id="${id}"[^>]*?class="([^"]*)"[^>]*>([\\s\\S]*?)</div>`).exec(html);
   if (!treffer) return null;
   return {
     gruen: treffer[1]!.includes("banner-ok"),
@@ -122,8 +122,10 @@ describe("Abrechnung: Kasten und Live-Status sagen dasselbe (Befund B2)", () => 
   });
 
   it("stimmen die Positionen mit den Kosten, steht der Kasten grün mit der Summe der Positionen", () => {
-    const f = maske([34_680], "33,20");
+    // Der Betrag trägt das Vorzeichen der Abrechnung: ein Guthaben ist negativ.
+    const f = maske([34_680], "-33,20");
     expect(f.rest).toBe(0);
+    expect(f.restBetrag).toBe(0);
     expect(abgleichZustand(f)).toBe("Kosten und Betrag stimmen mit der Abrechnung");
     const kosten = kasten(f, "beleg-rest");
     expect(kosten?.gruen).toBe(true);
@@ -154,20 +156,32 @@ describe("Abrechnung: Kasten und Live-Status sagen dasselbe (Befund B2)", () => 
   });
 
   it("weicht der Betrag vom Saldo ab, ist der zweite Kasten rot statt grün", () => {
+    // 34,00 € statt −33,20 €: ohne Vorzeichen wären es nur 80 Cent Differenz, mit Vorzeichen sind es 67,20 €.
     const f = maske([34_680], "34,00");
-    expect(f.restBetrag).toBe(80);
+    expect(f.restBetrag).toBe(6_720);
     expect(abgleichZustand(f)).toBe("Die Kosten oder der Betrag weichen von der Abrechnung ab");
     const betrag = kasten(f, "beleg-abrechnung");
     expect(betrag?.gruen).toBe(false);
-    expect(betrag?.text).toMatch(/Der Betrag ist 34,00\s€, der Saldo laut Abrechnung 33,20\s€\./);
+    expect(betrag?.text).toMatch(/Der Betrag ist 34,00\s€, der Saldo laut Abrechnung -33,20\s€\./);
+  });
+
+  it("ein Betrag mit demselben Betrag und falschem Vorzeichen weicht ab", () => {
+    const f = maske([34_680], "33,20");
+    expect(f.rest).toBe(0);
+    expect(f.restBetrag).toBe(6_640);
+    expect(abgleichZustand(f)).toBe("Die Kosten oder der Betrag weichen von der Abrechnung ab");
+    expect(kasten(f, "beleg-abrechnung")?.gruen).toBe(false);
   });
 
   it("nennt die Feldprüfung den Fehler, steht ihr Satz im Kasten", () => {
-    const f = maske([-3_320], "33,20", true);
+    const f = maske([-3_320], "-33,20", true);
     const kosten = kasten(f, "beleg-rest");
     expect(kosten?.gruen).toBe(false);
     expect(kosten?.text).toMatch(/sind noch nicht verteilt: die Positionen ergeben/);
     expect(kosten?.text).toContain("Beim Buchen hält Haben hier an.");
+    // Der Kasten der Kostenprobe ist das Fokusziel, wenn nur sie den Fehler meldet (#3212)
+    const html = renderToStaticMarkup(createElement(AbrechnungProben, { f }));
+    expect(html).toMatch(/<div id="beleg-rest"[^>]*tabindex="-1"[^>]*aria-invalid="true"/);
   });
 
   it("ohne Saldo im Beleg meldet der Live-Status die abweichenden Kosten trotzdem", () => {
