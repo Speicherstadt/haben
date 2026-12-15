@@ -31,7 +31,7 @@ export const test = pgTable("test", { id: integer("id"), ${spalte} });
   git("config", "user.email", "test@example.org");
   git("config", "user.name", "Test");
   git("config", "commit.gpgSign", "false");
-  // Das lokale main steht für das Hauptrepository. Nur der Fork-Test braucht zusätzlich ein origin.
+  // Das lokale main steht für das Hauptrepository, außer im Fork-Test.
   git("config", `url.${cwd}.insteadOf`, "https://github.com/Speicherstadt/haben.git");
   mkdirSync(db, { recursive: true });
   symlinkSync(resolve("apps/web/node_modules"), join(web, "node_modules"), "dir");
@@ -72,10 +72,14 @@ export const test = pgTable("test", { id: integer("id"), ${spalte} });
 }
 
 describe("Zielstand von db:reconcile", () => {
-  it("gleicht bei veraltetem Fork mit dem Hauptrepository ab und lässt origin/main unverändert", () => {
-    const { git, lauf } = beispiel();
+  it("gleicht bei veraltetem Fork und lokalem main mit dem Hauptrepository ab und lässt beide unverändert", () => {
+    const { git, lauf, cwd } = beispiel();
     const fork = git("rev-parse", "main^");
     const main = git("rev-parse", "main");
+    const hauptrepository = join(cwd, ".git/haupt.git");
+    git("clone", "--bare", ".", hauptrepository);
+    git("config", "--rename-section", `url.${cwd}`, `url.${hauptrepository}`);
+    git("branch", "-f", "main", fork);
     git("init", "--bare", ".git/fork.git");
     git("remote", "add", "origin", ".git/fork.git");
     git("push", "origin", `${fork}:refs/heads/main`);
@@ -86,6 +90,7 @@ describe("Zielstand von db:reconcile", () => {
     expect(ergebnis.stdout).toContain(main);
     expect(ergebnis.stdout).toContain("git diff --cached MERGE_HEAD");
     expect(git("rev-parse", "MERGE_HEAD")).toBe(main);
+    expect(git("rev-parse", "main")).toBe(fork);
     expect(git("rev-parse", "origin/main")).toBe(fork);
     expect(git("rev-parse", "FETCH_HEAD")).toBe(fork);
     expect(git("remote", "get-url", "origin")).toBe(".git/fork.git");
