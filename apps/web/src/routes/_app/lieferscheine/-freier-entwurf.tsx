@@ -87,8 +87,8 @@ function useFreeDraft(data: Detail, choices: Choices) {
     deliveryAddress: kind === "kontakt" ? deliveryAddressInput(delivery) : null,
     lines: freeLinesInput(lines),
   });
-  /** Die Eingaben, wie sie im Formular stehen, für die Rückfrage beim Verlassen */
-  const inputs = { header: header.values(), kind, contactId, address, delivery, lines };
+  /** Die Eingaben, wie sie im Formular stehen, für die Rückfrage beim Verlassen; `key` einer Position ist keine */
+  const inputs = { header: header.values(), kind, contactId, address, delivery, lines: lines.map(({ key: _key, ...line }) => line) };
   return {
     ...{ header, kind, setKind, contactId, chooseContact, contact, address, setAddress, delivery, setDelivery, inputs },
     ...{ lines, setLines, errors, draft, contacts, setNewContacts },

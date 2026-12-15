@@ -608,6 +608,11 @@ test("Lieferschein: von einem Entwurf direkt zum anderen stehen dessen Eingaben 
   const zweiter = await anlegen();
   const bezeichnung = entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" });
   await expect(bezeichnung).toHaveValue("");
+  // Eine leere Position gegen eine andere leere getauscht ist keine Änderung
+  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
+  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeEnabled();
+  await entwurf.getByRole("button", { name: "Position 1 entfernen" }).click();
+  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeDisabled();
   // Zwei Schritte zurück im Verlauf: ohne Umweg über die Liste, wie über die Schnellsuche
   await page.evaluate(() => history.go(-2));
   await page.waitForURL(new RegExp(`${erster}$`));
