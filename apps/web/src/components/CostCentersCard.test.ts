@@ -6,11 +6,15 @@ vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: vi.fn
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("../server/functions/kostenstellen.ts", () => ({
   archiveCostCenterFn: vi.fn(),
+  createBetriebFn: vi.fn(),
   createCostCenterFn: vi.fn(),
   renameCostCenterFn: vi.fn(),
+  saveBetriebe: vi.fn(),
+  updateBetriebFn: vi.fn(),
 }));
 vi.mock("../server/functions/company.ts", () => ({ saveSphaeren: vi.fn() }));
 
+import { BetriebeKarte } from "./BetriebeKarte.tsx";
 import { CostCentersCard } from "./CostCentersCard.tsx";
 
 describe("Kostenstellen in den Einstellungen (#2521)", () => {
@@ -21,7 +25,7 @@ describe("Kostenstellen in den Einstellungen (#2521)", () => {
   });
 
   it("zeigt gleiche Kennungen in beiden Dimensionen mit eindeutig benannten Aktionen", () => {
-    const gleicheKennung = { code: "001", sphaere: null, archivedAt: null };
+    const gleicheKennung = { code: "001", sphaere: null, betriebId: null, archivedAt: null };
     const costCenters = [
       { ...gleicheKennung, id: "projekt", name: "Projekt", dimension: "kost1" },
       { ...gleicheKennung, id: "standort", name: "Standort", dimension: "kost2" },
@@ -35,7 +39,15 @@ describe("Kostenstellen in den Einstellungen (#2521)", () => {
 });
 
 describe("Sphären an KOST1 (#497)", () => {
-  const zweckbetrieb = { id: "sport", dimension: "kost1", code: "31", name: "Sportbetrieb", sphaere: "zweckbetrieb", archivedAt: null } as const;
+  const zweckbetrieb = {
+    id: "sport",
+    dimension: "kost1",
+    code: "31",
+    name: "Sportbetrieb",
+    sphaere: "zweckbetrieb",
+    betriebId: null,
+    archivedAt: null,
+  } as const;
 
   it("bietet den Schalter nur einer GmbH oder UG an", () => {
     expect(renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [] }))).not.toContain("Sphären erfassen");
@@ -61,5 +73,41 @@ describe("Sphären an KOST1 (#497)", () => {
     const card = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [zweckbetrieb], gesellschaft: true, sphaeren: true }));
     expect(card).toContain("KOST1 · 31");
     expect(card).toContain(">Zweckbetrieb<");
+  });
+});
+
+describe("Betriebe an KOST1 (#484)", () => {
+  const pv = { id: "b-pv", name: "Photovoltaik", einkunftsart: "gewerbe", rueckfall: true } as const;
+  const lehre = { id: "b-lehre", name: "Lehrtätigkeit", einkunftsart: "selbstaendig", rueckfall: false } as const;
+  const kost1 = { id: "pv1", dimension: "kost1", code: "PV1", name: "PV 1", sphaere: null, betriebId: "b-pv", archivedAt: null } as const;
+
+  it("zeigt den Schalter ohne Betriebe und ohne Formular", () => {
+    const karte = renderToStaticMarkup(createElement(BetriebeKarte, { betriebe: [], aktiv: false }));
+    expect(karte).toContain("Mehrere Betriebe erfassen");
+    expect(karte).not.toContain("Neuer Betrieb");
+  });
+
+  it("zeigt mit eingeschalteten Betrieben die Betriebe, den Rückfall, das Formular und den Hinweis zum BFH", () => {
+    const karte = renderToStaticMarkup(createElement(BetriebeKarte, { betriebe: [pv, lehre], aktiv: true }));
+    expect(karte).toContain("Photovoltaik");
+    expect(karte).toContain("Gewerbebetrieb");
+    expect(karte).toContain("Selbständige Arbeit");
+    expect(karte).toContain("Für Buchungen ohne KOST1");
+    expect(karte.match(/Für Buchungen ohne KOST1/g)).toHaveLength(1);
+    expect(karte).toContain('aria-label="Neuer Betrieb"');
+    expect(karte).toContain("sprechen für einen einzigen Betrieb");
+  });
+
+  it("fragt eine neue KOST1 nach dem Betrieb und nennt ihn an der Kostenstelle", () => {
+    const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [kost1], betriebe: [pv, lehre], betriebeAktiv: true }));
+    expect(karte).toContain("Betrieb");
+    expect(karte).toContain(">Photovoltaik<");
+    expect(karte).toContain("die Kennung und der Betrieb bleiben nach dem Anlegen fest");
+  });
+
+  it("blendet Betrieb und Auswahl ohne eingeschaltete Betriebe aus", () => {
+    const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [kost1], betriebe: [pv, lehre], betriebeAktiv: false }));
+    expect(karte).not.toContain(">Photovoltaik<");
+    expect(karte).not.toContain(">Betrieb<");
   });
 });
