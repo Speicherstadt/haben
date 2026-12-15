@@ -48,6 +48,28 @@ describe("Kfz-Privatnutzung", () => {
     expect(suggestedPrivateUseRate("elektro", 9_000_000, "2025-08-01")).toBe(25);
   });
 
+  describe("Fahrrad und E-Bike (#530): Umsatzsteuer ohne Entnahme", () => {
+    // Beispiel aus #530: Preisempfehlung 4.080 €, abgerundet 4.000 €, 1 % sind 40 € im Monat
+    const bike = { vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true } as const;
+
+    it("keine Entnahme, Umsatzsteuer auf 1 % abzüglich 20 %, ohne Abschlag auf 1 %", () => {
+      expect(privateUseMonth(bike)).toEqual({ withdrawal: 0, vatBase: 3_200, vat: 608 });
+      expect(privateUseMonth({ ...bike, withCostDeduction: false })).toEqual({ withdrawal: 0, vatBase: 4_000, vat: 760 });
+      expect(privateUseMonth({ ...bike, vat: false })).toEqual({ withdrawal: 0, vatBase: 0, vat: 0 });
+    });
+
+    it.each([
+      ["SKR03", "1800", "1776"],
+      ["SKR04", "2100", "3806"],
+    ] as const)("%s: nur Privatentnahmen an Umsatzsteuer", (kontenrahmen, privat, ust) => {
+      expect(privateUsePosting(privateUseMonth(bike), kontenrahmen)).toEqual([
+        { account: privat, debit: 608, credit: 0, taxCode: null },
+        { account: ust, debit: 0, credit: 608, taxCode: "USt19" },
+      ]);
+      expect(privateUsePosting(privateUseMonth({ ...bike, vat: false }), kontenrahmen)).toEqual([]);
+    });
+  });
+
   it("Monate ab Anschaffung bzw. Übernahme bis zum Abgang", () => {
     expect(privateUseMonths({ acquisitionDate: "2026-03-20" }, 2026)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(privateUseMonths({ acquisitionDate: "2023-03-20", openingDate: "2026-01-01", disposalDate: "2026-05-02" }, 2026)).toEqual([1, 2, 3, 4, 5]);

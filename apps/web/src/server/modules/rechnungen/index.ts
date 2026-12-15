@@ -140,6 +140,7 @@ export {
 export { deliveryNoteCount, listAllDeliveryNotes, listFinalDeliveryNotes, cancellationsAndReplacements } from "./delivery-notes-list.ts";
 export { deliveryNoteNumberNeedsCustomer } from "./delivery-note-number.ts";
 export { createInvoiceDeliveryNoteDraft, freeDeliveryNoteDraftSchema, type FreeDeliveryNoteDraftInput } from "./delivery-notes-free.ts";
+export { deliveryNotePreview, deliveryNotePreviewSchema } from "./delivery-note-preview.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";

@@ -31,11 +31,13 @@ import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@h
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
+  BERICHTIGUNG_15A_GRUND_KEYS,
   CAR_DRIVE_KEYS,
   INVOICE_PAYMENT_METHODS,
   PAYMENT_METHODS,
   PRICE_MODES,
   RECHTSFORM_KEYS,
+  SPHAEREN_AUSWAHL,
   TAX_TREATMENT_KEYS,
   SELF_ASSESSED_TAX_KEYS,
   EXCHANGE_RATE_SOURCE_KEYS,
@@ -53,7 +55,7 @@ import {
   type PlanTemplate,
   type AssetKind,
   type AssetMethod,
-  type CarPrivateUse,
+  type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
   type MailNamedTemplate,
@@ -190,6 +192,11 @@ export const company = pgTable(
      */
     regelbesteuerungAb: date("regelbesteuerung_ab", { mode: "string" }),
     foundedOn: date("founded_on", { mode: "string" }),
+    /**
+     * Monat, in dem das Wirtschaftsjahr beginnt (#701): 1 = Kalenderjahr, 10 = 01.10. bis 30.09. Ab der ersten Buchung
+     * oder dem ersten Jahresabschluss fest (haben_check_company_wirtschaftsjahr); Recht und Rechnung in packages/core/src/wirtschaftsjahr.ts
+     */
+    wirtschaftsjahrBeginn: smallint("wirtschaftsjahr_beginn").notNull().default(1),
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
     /** Für die Anlage EÜR: Einkunftsart und Art des Betriebs */
@@ -246,6 +253,8 @@ export const company = pgTable(
     mcpEnabled: boolean("mcp_enabled").notNull().default(false),
     /** Das Finanzamt hat den Tageskurs statt der monatlichen USt-Umrechnungskurse gestattet (§ 16 Abs. 6 Satz 3 UStG) */
     tageskurs: boolean("tageskurs").notNull().default(false),
+    /** GmbH und UG: Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen und auswerten (#497); wirkt nur bei Kapitalgesellschaften (sphaerenAktiv) */
+    sphaeren: boolean("sphaeren").notNull().default(false),
     /** Datenschutzhinweise der Finanzverwaltung vor der ersten Nutzung von ERiC bestätigt (ERiC-Lizenz § 5) */
     elsterDatenschutzAt: timestamp("elster_datenschutz_at", { withTimezone: true }),
     /** Nur bewusstes Speichern der Firmendaten; Verwaltungsupdates bestätigen keinen Steuerstatus. */
@@ -291,6 +300,7 @@ export const company = pgTable(
       sql`(${t.postanschriftStrasse} = '') = (${t.postanschriftPlz} = '') and (${t.postanschriftPlz} = '') = (${t.postanschriftOrt} = '')`,
     ),
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
+    check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     // Als Kleinunternehmer gilt keine Regelbesteuerung; ein alter Tag ritte sonst im Protokoll mit (#2772)
     check("company_regelbesteuerung_ab", sql`not ${t.kleinunternehmer} or ${t.regelbesteuerungAb} is null`),
@@ -396,6 +406,12 @@ export const vatReturns = pgTable(
     kz50: bigint("kz50", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Abzug der Sondervorauszahlung (Dauerfristverlängerung) in der letzten Voranmeldung des Jahres */
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /**
+     * Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand (#3144): positiv nachträglich abziehbar, negativ
+     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung.md, Versiegelte
+     * Tabellen ändern); leer zählt wie 0.
+     */
+    kz64: bigint("kz64", { mode: "number" }).$type<Cents>(),
     kz83: bigint("kz83", { mode: "number" }).$type<Cents>().notNull().default(0),
     status: vatReturnStatusEnum("status").notNull().default("draft"),
     /** Berichtigte Anmeldung (Kz 10) */
@@ -435,6 +451,7 @@ export const vatReturns = pgTable(
       kz62?: Cents;
       kz50?: Cents;
       kz39?: Cents;
+      kz64?: Cents;
       kz83: Cents;
     }>(),
     correctsId: uuid("corrects_id"),
@@ -752,6 +769,47 @@ export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Berichtigung des Vorsteuerabzugs nach § 15a UStG für die Umsatzsteuererklärung eines Jahres, wie die Steuerberatung sie
+ * gerechnet hat (#3144): je Art des Wirtschaftsguts die nachträglich abziehbaren und die zurückzuzahlenden Beträge, die Gründe
+ * und eine Begründung. Haben rechnet § 15a nicht (#1810). Änderbar, jede Änderung steht im Audit-Log; was übermittelt ist,
+ * steht in `annual_submissions`.
+ */
+export const inputTaxAdjustments = pgTable(
+  "input_tax_adjustments",
+  {
+    year: smallint("year").primaryKey(),
+    /** Grundstücke und Gebäude (§ 15a Abs. 1 Satz 2 UStG): E3008701 nachträglich abziehbar, E3008702 zurückzuzahlen */
+    realEstateDeductible: bigint("real_estate_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    realEstateRepayable: bigint("real_estate_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Andere Wirtschaftsgüter und sonstige Leistungen (§ 15a Abs. 1 Satz 1 UStG): E3008801, E3008802 */
+    otherDeductible: bigint("other_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    otherRepayable: bigint("other_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Nur einmalig verwendete Wirtschaftsgüter und sonstige Leistungen (§ 15a Abs. 2 UStG): E3008803, E3008804 */
+    singleUseDeductible: bigint("single_use_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    singleUseRepayable: bigint("single_use_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Gründe wie im Vordruck (BERICHTIGUNG_15A_GRUENDE); die Art der Wirtschaftsgüter folgt aus den Beträgen */
+    reasons: text("reasons", { enum: BERICHTIGUNG_15A_GRUND_KEYS }).array().notNull().default(sql`'{}'::text[]`),
+    /** Begründung der Nutzungsänderung aus anderen Gründen, geht an ELSTER (E3008402) */
+    otherReason: text("other_reason"),
+    /** Begründung des Eintrags, etwa woher die Beträge stammen; nur in Haben */
+    note: text("note").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("input_tax_adjustments_year", sql`${t.year} between 2000 and 2100`),
+    check(
+      "input_tax_adjustments_amounts",
+      sql`${t.realEstateDeductible} >= 0 and ${t.realEstateRepayable} >= 0 and ${t.otherDeductible} >= 0 and ${t.otherRepayable} >= 0 and ${t.singleUseDeductible} >= 0 and ${t.singleUseRepayable} >= 0`,
+    ),
+    check(
+      "input_tax_adjustments_reasons",
+      // Aus der Konstante, damit Typ und Datenbank dieselben Gründe kennen; ein neuer Grund braucht trotzdem eine Migration
+      sql`${t.reasons} <@ array[${sql.raw(BERICHTIGUNG_15A_GRUND_KEYS.map((grund) => `'${grund}'`).join(", "))}]::text[]`,
+    ),
+  ],
+);
 
 /**
  * Restlaufzeiten der Forderungen und Verbindlichkeiten einer GmbH oder UG zum 31.12. des Jahres, wie die Nutzerin sie
@@ -1438,6 +1496,8 @@ export const costCenters = pgTable(
     dimension: text("dimension", { enum: ["kost1", "kost2"] }).notNull(),
     code: text("code").notNull(),
     name: text("name").notNull(),
+    /** Sphäre einer steuerbegünstigten Körperschaft (#497), nur an KOST1 und fest ab dem Anlegen; null = keine Zuordnung */
+    sphaere: text("sphaere", { enum: SPHAEREN_AUSWAHL }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1447,6 +1507,19 @@ export const costCenters = pgTable(
     check("cost_centers_dimension", sql`${t.dimension} in ('kost1', 'kost2')`),
     check("cost_centers_code", sql`${t.code} ~ '^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$' and ${t.code} = btrim(${t.code})`),
     check("cost_centers_name", sql`length(btrim(${t.name})) between 1 and 80`),
+    // Nur Standardkennungen sind reserviert (sphaerenKennungProblem in @haben/core).
+    check(
+      "cost_centers_sphaere",
+      sql`${t.sphaere} is null or (${t.dimension} = 'kost1' and
+        ${t.sphaere} in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and
+        ${t.sphaere} = case
+        when ${t.code} = '1' then 'ideell'
+        when ${t.code} = '2' then 'vermoegensverwaltung'
+        when ${t.code} ~ '^3[1-9]?$' then 'zweckbetrieb'
+        when ${t.code} ~ '^4[1-9]?$' then 'wirtschaftlich'
+        when ${t.code} = '9' then 'sammelposten'
+        else ${t.sphaere} end)`,
+    ),
     uniqueIndex("cost_centers_dimension_code_key").on(t.dimension, t.code),
   ],
 );
@@ -5320,8 +5393,8 @@ export const assets = pgTable(
     disposalDate: date("disposal_date", { mode: "string" }),
     /** Abgang als Entnahme ins Privatvermögen (#1970): Entnahmewert netto und ob beim Kauf Vorsteuer gezogen wurde; null = Verkauf oder Verschrottung */
     disposalWithdrawal: jsonb("disposal_withdrawal").$type<AssetWithdrawal>(),
-    /** Firmenwagen: private Nutzung nach der Listenpreismethode */
-    privateUse: jsonb("private_use").$type<CarPrivateUse>(),
+    /** Private Nutzung: Firmenwagen nach der Listenpreismethode, Fahrrad unter „Sonstige Transportmittel“ nur Umsatzsteuer (#530) */
+    privateUse: jsonb("private_use").$type<PrivateUse>(),
     note: text("note").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -5329,7 +5402,11 @@ export const assets = pgTable(
   (t) => [
     check("assets_opening_complete", sql`(${t.openingDate} is null) = (${t.openingBookValue} is null)`),
     check("assets_cost_positive", sql`${t.cost} > 0`),
-    check("assets_private_use_car", sql`${t.privateUse} is null or ${t.kind} = 'kfz'`),
+    check(
+      "assets_private_use_vehicle",
+      // is not distinct from: Fehlt das Feld, gäbe = null, und null lässt eine Prüfung durch
+      sql`${t.privateUse} is null or (${t.kind} = 'kfz' and ${t.privateUse}->>'vehicle' is null) or (${t.kind} = 'transport' and ${t.privateUse}->>'vehicle' is not distinct from 'fahrrad')`,
+    ),
     check("assets_withdrawal_disposal", sql`${t.disposalWithdrawal} is null or ${t.disposalDate} is not null`),
     check(
       "assets_degressive_rate",
@@ -5394,7 +5471,7 @@ export const assetDepreciations = pgTable(
     depreciation: bigint("depreciation", { mode: "number" }).$type<Cents>().notNull(),
     /** Restbuchwert beim Abgang */
     disposal: bigint("disposal", { mode: "number" }).$type<Cents>().notNull().default(0),
-    /** Private Kfz-Nutzung im Jahr: Entnahme und Umsatzsteuer */
+    /** Privatnutzung im Jahr: Entnahme (beim Fahrrad 0) und Umsatzsteuer */
     privateUse: bigint("private_use", { mode: "number" }).$type<Cents>().notNull().default(0),
     privateUseVat: bigint("private_use_vat", { mode: "number" }).$type<Cents>().notNull().default(0),
     entryId: uuid("entry_id")

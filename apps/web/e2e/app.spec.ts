@@ -1277,9 +1277,21 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await expect(page.getByRole("heading", { name: "Büromiete Hafenstraße" })).toBeVisible();
   await expect(page.getByRole("link", { name: "mietvertrag.pdf" })).toBeVisible();
 
-  // Der Termin liegt zurück: der Lauf legt den Beleg „Zu prüfen“ an, gebucht wird nichts
+  // Der Termin liegt zurück: der Knopf öffnet die Rückfrage (#3094), Abbrechen legt nichts an, erst die Aktion startet den Lauf
   await go("/dauerbelege");
-  await page.getByRole("button", { name: "1 fällige jetzt anlegen" }).click();
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "1 fälligen Beleg jetzt anlegen?" });
+  await expect(rueckfrage).toBeVisible();
+  await expect(rueckfrage).toContainText("Betroffene Vorlagen");
+  await expect(rueckfrage).toContainText("Erster Termin");
+  await expect(rueckfrage).toContainText("Letzter Termin");
+  await expect(rueckfrage).toContainText("„Abbrechen“ legt nichts an.");
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toBeHidden();
+  await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeHidden();
+  await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("0 Belege");
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  await page.getByRole("dialog", { name: "1 fälligen Beleg jetzt anlegen?" }).getByRole("button", { name: "Beleg anlegen" }).click();
   await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("1 zu prüfen");
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("Miete für Geschäftsräume");

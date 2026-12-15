@@ -1,4 +1,4 @@
-import { deliveryRemainder, inMillis, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
+import { DELIVERY_NOTE_FOOTER_MAX, deliveryRemainder, inMillis, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
 import { buildDeliveryNotePdf } from "@haben/dokumente";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -34,7 +34,7 @@ const lineSchema = z.strictObject({
 export const deliveryNoteDraftSchema = z.strictObject({
   issueDate: date,
   deliveryDate: date,
-  note: z.string().max(5000),
+  note: z.string().max(DELIVERY_NOTE_FOOTER_MAX),
   /** fehlt = bleibt, null = die des Kunden */
   deliveryAddress: deliveryAddressSchema.nullable().optional(),
   lines: z.array(lineSchema).max(500),
