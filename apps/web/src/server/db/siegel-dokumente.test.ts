@@ -16,6 +16,9 @@ const NICHT_IM_DOKUMENT: Record<string, string[]> = {
   assets: ["name", "note", "created_at", "updated_at", "disposal_date", "disposal_withdrawal", "linear_from_year", "special_depreciation"],
 };
 
+/** Vom Fahrzeug nimmt das gebuchte Jahr nur die Grundlagen der Privatnutzung auf; Bezeichnung und Notiz bleiben änderbar (#3085) */
+const FAHRZEUG_NICHT_IM_DOKUMENT = ["name", "note", "created_at", "updated_at"];
+
 type Befund = { art: string; tabelle: string; zeile: string | null; befund: string };
 
 describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel über Dokumente, %s (Postgres)", (kontenrahmen) => {
@@ -81,8 +84,9 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     async (art) => aufbauen(art),
   );
 
-  it.each(["document_cancellations", "payslips", "payslip_cancellations", "quotes", "assets"])("baut %s aus dem Dokument wieder auf", async (art) =>
-    aufbauen(art),
+  it.each(["document_cancellations", "payslips", "payslip_cancellations", "quotes", "assets", "leased_vehicle_years"])(
+    "baut %s aus dem Dokument wieder auf",
+    async (art) => aufbauen(art),
   );
 
   /**
@@ -361,6 +365,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
         .concat(["updated_at", "useful_life_months"])
         .map((s) => ({ art: "asset_depreciations", spalte: `assets.${s}` })),
       ...NICHT_IM_DOKUMENT.assets!.map((s) => ({ art: "assets", spalte: `assets.${s}` })),
+      ...FAHRZEUG_NICHT_IM_DOKUMENT.map((s) => ({ art: "leased_vehicle_years", spalte: `leased_vehicles.${s}` })),
     ];
     expect([...fehlend].sort((a, b) => `${a.art} ${a.spalte}`.localeCompare(`${b.art} ${b.spalte}`))).toEqual(
       erwartet.sort((a, b) => `${a.art} ${a.spalte}`.localeCompare(`${b.art} ${b.spalte}`)),

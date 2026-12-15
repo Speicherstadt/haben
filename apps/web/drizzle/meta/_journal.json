@@ -3393,8 +3393,50 @@
     {
       "idx": 484,
       "version": "7",
-      "when": 1797242526768,
-      "tag": "0484_eu_anzahlung_meldung",
+      "when": 1797239564974,
+      "tag": "0484_lieferschein_aus_rechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797257735827,
+      "tag": "0485_lieferschein_check_namen",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1797268428660,
+      "tag": "0487_geleaste_fahrzeuge",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797268432327,
+      "tag": "0488_geleaste_fahrzeuge_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1797274181042,
+      "tag": "0489_privatnutzung_fahrrad",
+      "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1797315611195,
+      "tag": "0490_eu_anzahlung_meldung",
       "breakpoints": true
     }
   ]
