@@ -22,7 +22,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const id = initialId ?? neuerEntwurf;
   /** Stand des Entwurfs, den das Formular zeigt: beim Öffnen geladen, danach von jedem Speichern hier (draft-version.ts) */
   const shownVersion = useRef(props.version ?? null);
-  const anhangLaeuft = useRef<Promise<unknown> | null>(null);
+  const anhangLaeuft = useRef<Promise<boolean> | null>(null);
   const router = useRouter();
   /**
    * Neu laden und warten, bis der neue Stand angezeigt wird. Ohne `sync` endet invalidate schon mit den alten Daten und

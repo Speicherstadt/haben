@@ -94,14 +94,18 @@ export function InvoiceAttachments({
     setBusy(true);
     setMessages([]);
     const laeuft = action();
-    if (stand) stand.anhang.current = laeuft;
+    const gelungen = laeuft.then(
+      (meldungen) => meldungen.every((meldung) => meldung.tone !== "danger"),
+      () => false,
+    );
+    if (stand) stand.anhang.current = gelungen;
     try {
       setMessages(await laeuft);
       await router.invalidate();
     } catch (error) {
       setMessages([{ tone: "danger", text: errorMessage(error) }]);
     } finally {
-      if (stand?.anhang.current === laeuft) stand.anhang.current = null;
+      if (stand?.anhang.current === gelungen) stand.anhang.current = null;
       setBusy(false);
     }
   }

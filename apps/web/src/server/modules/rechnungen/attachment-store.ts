@@ -78,11 +78,6 @@ export function attachmentStore(spec: AttachmentOwner) {
   }
 
   /**
-   * Hängt eine PDF-Datei an einen Entwurf. Dieselbe Datei ein zweites Mal liefert den vorhandenen Anhang. Die Datei wird
-   * unter der Sperre auf ihren Hash (lockFileUse) abgelegt, damit ein gleichzeitiges Entfernen derselben Datei an anderer
-   * Stelle sie nicht nach dem Ablegen löscht; scheitert die Transaktion, bleibt sie unter ihrem Hash liegen, ohne Schaden.
-   */
-  /**
    * Neuer Stand des Entwurfs, wenn er vorher `basis` war: So führt der Editor seinen Stand mit, ohne die Änderung eines
    * anderen Tabs zu übernehmen (draft-version.ts); sonst null. Ohne `basis` undefined
    */
@@ -91,6 +86,11 @@ export function attachmentStore(spec: AttachmentOwner) {
     return before === basis ? await draftVersion(tx, spec.kind, ownerId) : null;
   }
 
+  /**
+   * Hängt eine PDF-Datei an einen Entwurf. Dieselbe Datei ein zweites Mal liefert den vorhandenen Anhang. Die Datei wird
+   * unter der Sperre auf ihren Hash (lockFileUse) abgelegt, damit ein gleichzeitiges Entfernen derselben Datei an anderer
+   * Stelle sie nicht nach dem Ablegen löscht; scheitert die Transaktion, bleibt sie unter ihrem Hash liegen, ohne Schaden.
+   */
   async function add(
     actor: string,
     ownerId: string,

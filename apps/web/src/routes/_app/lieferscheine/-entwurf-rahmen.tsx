@@ -196,7 +196,13 @@ export function DraftFrame<K extends string>(props: {
       setConfirm(null);
       const { version } = await props.save(shownVersion.current ?? undefined);
       shownVersion.current = version;
-      await finalize({ data: { id: data.id, version } });
+      try {
+        await finalize({ data: { id: data.id, version } });
+      } catch (error) {
+        // Gespeichert ist er: Ohne neue Daten zeigte die Seite nach „Zurück“ den Stand von davor
+        await router.invalidate();
+        throw error;
+      }
       focusTitleAfterFinalize.add(data.id);
       await router.invalidate();
     });

@@ -86,10 +86,11 @@ export type EditorInitial = Omit<DraftInput, "lines"> & {
 };
 
 /**
- * Stand des Entwurfs, den der Editor zeigt (draft-version.ts), und die laufende Änderung an den Anhängen: Festschreiben
- * wartet auf sie, sonst schickte es den Stand von davor
+ * Stand des Entwurfs, den der Editor zeigt (draft-version.ts), und die laufende Änderung an den Anhängen: Speichern und
+ * Festschreiben warten auf sie, sonst schickten sie den Stand von davor. Sie liefert, ob alles gelang; sonst fehlte dem
+ * festgeschriebenen Beleg eine Datei, ohne dass es jemand merkt
  */
-export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObject<Promise<unknown> | null> };
+export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObject<Promise<boolean> | null> };
 
 /** Props von InvoiceEditor */
 export type InvoiceEditorProps = {
@@ -142,8 +143,10 @@ export type InvoiceEditorProps = {
   rateInfo?: string | null;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
-  /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
-  /** `stand`: Stand, den der Editor zeigt; Anhänge führen ihn mit (draft-version.ts) */
+  /**
+   * Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem
+   * gespeicherten Entwurf. `stand`: Stand, den der Editor zeigt; Anhänge führen ihn mit (draft-version.ts)
+   */
   attachments?: (aufklappen: Aufklappen, stand: EntwurfsStand) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];

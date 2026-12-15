@@ -13,7 +13,7 @@ import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
 // Speichern, Festschreiben, Entwurf als PDF, Kopieren und Löschen
 
 export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
-  const { dirty, id, initialId, kind, pruefe, quote, reload, run, setDirty, setNotice, shownVersion, variant } = editor;
+  const { anhangLaeuft, dirty, id, initialId, kind, pruefe, quote, reload, run, setDirty, setNotice, shownVersion, variant } = editor;
   const navigate = useNavigate();
   const save = useServerFn(saveInvoiceDraft);
   const remove = useServerFn(removeInvoiceDraft);
@@ -24,6 +24,8 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
 
   /** `basis` nur direkt vor dem Festschreiben: Hat ein anderer Tab den Entwurf geändert, überschreibt es ihn nicht (draft-version.ts) */
   async function persist(basis?: string): Promise<string> {
+    // Ein Anhang, der noch hochlädt, führt den Stand nur weiter, wenn ihn dazwischen kein Speichern ändert
+    await anhangLaeuft.current;
     const result = quote ? await saveQuote({ data: { id, draft: quoteDraftInput(editor), basis } }) : await save({ data: { id, draft: draft(), basis } });
     shownVersion.current = result.version;
     setDirty(false);
@@ -88,7 +90,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
  * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
  */
 function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?: string) => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
-  const { anhangLaeuft, dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setUmsatzwarnung, shownVersion } = editor;
+  const { anhangLaeuft, dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setNotice, setUmsatzwarnung, shownVersion } = editor;
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
@@ -98,8 +100,11 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?
 
   const finalizeNow = () => {
     void run(async () => {
-      // Ein Anhang, der noch hochlädt, führt den Stand erst mit seiner Antwort weiter
-      await anhangLaeuft.current?.catch(() => undefined);
+      // Ein Anhang, der noch hochlädt, führt den Stand erst mit seiner Antwort weiter; scheitert er, fehlte er dem Beleg
+      if ((await anhangLaeuft.current) === false) {
+        setNotice({ tone: "danger", text: "Noch nicht festgeschrieben: Eine Änderung an den Anhängen hat nicht geklappt. Prüfe die Anhänge." });
+        return;
+      }
       const basis = id === null ? undefined : (shownVersion.current ?? undefined);
       const savedId = dirty || id === null || basis === undefined ? await persist(basis) : id;
       // Der Stand des bestätigten Dialogs, auch für die Rückfrage zur Umsatzgrenze; ein Anhang danach ändert ihn nicht mehr
