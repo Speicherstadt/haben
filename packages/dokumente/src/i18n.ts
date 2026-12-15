@@ -11,6 +11,7 @@ import {
   type TaxTreatment,
   type UnitLabel,
   kalenderjahr,
+  datumDeutsch,
 } from "@haben/core";
 import type { InvoiceKind, InvoiceVariant } from "./types.ts";
 
@@ -151,7 +152,7 @@ export const TEXTS = {
       supervisoryBoardChair: "Vorsitz des Aufsichtsrats",
     },
     page: (n: string, total: string) => `Seite ${n} von ${total}`,
-    date: (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${kalenderjahr(iso)}`,
+    date: datumDeutsch,
     /** Zeitraum kurz, damit er im Infoblock in eine Zeile passt: 01.–30.09.2026, 15.09.–14.10.2026, sonst beide Daten voll */
     period: (from: string, to: string) => {
       const tag = (iso: string) => `${iso.slice(8, 10)}.`;

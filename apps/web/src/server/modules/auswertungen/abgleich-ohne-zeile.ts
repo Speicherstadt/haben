@@ -1,3 +1,4 @@
+import { datumDeutsch } from "@haben/core";
 import {
   isKapitalgesellschaft,
   kontenOhneEuerZeile,
@@ -5,7 +6,6 @@ import {
   type Cents,
   type Kontenrahmen,
   type Rechtsform,
-  kalenderjahr,
   kalenderjahrZeitraum,
 } from "@haben/core";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
@@ -19,8 +19,6 @@ import { bloecke, buchungen } from "./euer-journal-buchungen.ts";
  * und UG zählt die Übersicht nach Zahlung sie nach dem GuV-Posten des Kontos als sonstige Einnahmen bzw. Ausgaben
  * (sonstigeNachKontoart); ein Hinweis nennt die Konten.
  */
-
-const datum = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${kalenderjahr(d)}`;
 
 interface Fund {
   buchungId: string;
@@ -89,7 +87,7 @@ export async function importeOhneEuerZeile(year: number, rechtsform: Rechtsform 
     zeilen: gefunden.map((f) => ({
       bereich: "euer",
       zeitraum: String(year),
-      posten: `Übernommene Buchung ${quelle.get(f.buchungId) ?? f.buchungId} vom ${datum(f.date)}: Konto ${f.konto} ohne Zeile der EÜR`,
+      posten: `Übernommene Buchung ${quelle.get(f.buchungId) ?? f.buchungId} vom ${datumDeutsch(f.date)}: Konto ${f.konto} ohne Zeile der EÜR`,
       schluessel: `ohneZeile:${f.buchungId}:${f.konto}`,
       journal: f.betrag,
       quelle: 0,

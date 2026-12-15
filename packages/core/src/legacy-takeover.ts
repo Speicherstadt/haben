@@ -1,3 +1,4 @@
+import { datumDeutsch } from "./period.ts";
 import { addDays } from "./holidays.ts";
 import type { Cents } from "./money.ts";
 import type { Rechtsform } from "./rechtsform.ts";
@@ -97,7 +98,6 @@ export interface TakeoverCutoff {
 const yearEnd = (year: number, e: WirtschaftsjahrEinstellung) => wirtschaftsjahr(year, e)!.bis;
 /** Das Wirtschaftsjahr, zu dem ein Tag gehört */
 const jahrVon = (date: string, e: WirtschaftsjahrEinstellung) => wirtschaftsjahrZu(date, e).jahr;
-const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 function at(date: string, fixed: string | null): TakeoverCutoff {
   return { date, bookingDate: addDays(date, 1), fixed };
@@ -114,7 +114,7 @@ function cutoffOfFirstTakeover(input: TakeoverCutoffInput): TakeoverCutoff | nul
   if (!input.firstTakeoverDate || gewinnermittlungImJahr(input, jahrVon(input.firstTakeoverDate, e)) === "bilanz") return null;
   return at(
     addDays(input.firstTakeoverDate, -1),
-    `Die ersten offenen Posten sind zum ${dayOf(input.firstTakeoverDate)} übernommen; alle weiteren kommen zum selben Stichtag, sonst bliebe ein dazwischen bezahlter Posten in Haben offen.`,
+    `Die ersten offenen Posten sind zum ${datumDeutsch(input.firstTakeoverDate)} übernommen; alle weiteren kommen zum selben Stichtag, sonst bliebe ein dazwischen bezahlter Posten in Haben offen.`,
   );
 }
 
@@ -128,7 +128,7 @@ function cutoffOfFirstTakeover(input: TakeoverCutoffInput): TakeoverCutoff | nul
  */
 export function takeoverCutoff(input: TakeoverCutoffInput): TakeoverCutoff {
   const e = input.einstellung ?? WIRTSCHAFTSJAHR_KALENDERJAHR;
-  if (input.openingDate) return at(addDays(input.openingDate, -1), `Die Bücher in Haben beginnen mit der Eröffnung am ${dayOf(input.openingDate)}.`);
+  if (input.openingDate) return at(addDays(input.openingDate, -1), `Die Bücher in Haben beginnen mit der Eröffnung am ${datumDeutsch(input.openingDate)}.`);
   const takenOver = cutoffOfFirstTakeover(input);
   if (takenOver) return takenOver;
   const currentYear = jahrVon(input.today, e);
@@ -145,7 +145,7 @@ export function takeoverCutoff(input: TakeoverCutoffInput): TakeoverCutoff {
 }
 
 /** „1.1.2027“ wie bisher für den 1. Januar, sonst das Datum */
-const eroeffnungstag = (date: string) => (date.endsWith("-01-01") ? `1.1.${date.slice(0, 4)}` : dayOf(date));
+const eroeffnungstag = (date: string) => (date.endsWith("-01-01") ? `1.1.${date.slice(0, 4)}` : datumDeutsch(date));
 
 /** Prüft einen gewählten Stichtag; null = in Ordnung */
 export function takeoverCutoffIssue(
@@ -175,5 +175,5 @@ export function takeoverCutoffConflict(requested: string, input: TakeoverCutoffI
   if (input.openingDate) return null;
   const takenOver = cutoffOfFirstTakeover(input);
   if (!takenOver || takenOver.date === requested) return null;
-  return `Der Stichtag steht seit der ersten Übernahme offener Posten fest auf dem ${dayOf(takenOver.date)}.`;
+  return `Der Stichtag steht seit der ersten Übernahme offener Posten fest auf dem ${datumDeutsch(takenOver.date)}.`;
 }

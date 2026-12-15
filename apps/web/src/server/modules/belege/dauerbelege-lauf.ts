@@ -1,19 +1,11 @@
+import { datumDeutsch } from "@haben/core";
 /**
  * Lauf der Dauerbelege: legt zu jedem fälligen Termin einen Beleg „Zu prüfen“ an, nach dem Muster der wiederkehrenden
  * Rechnungen (rechnungen/recurring.ts, docs/architektur.md › Hintergrundarbeit). Je Termin eine Transaktion: Vorlage
  * sperren, Beleg anlegen, nächsten Termin weiterrücken. Je Vorlage und Periode entsteht höchstens ein Beleg (eindeutiger
  * Index documents_recurring_period), auch nach einem Neustart oder bei zwei gleichzeitigen Läufen.
  */
-import {
-  dauerbelegFaellig,
-  dauerbelegPeriode,
-  dauerbelegPositionen,
-  dauerbelegSummen,
-  dauerbelegText,
-  documentOpen,
-  folgeTermin,
-  kalenderjahr,
-} from "@haben/core";
+import { dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, dauerbelegText, documentOpen, folgeTermin } from "@haben/core";
 import { and, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -33,9 +25,6 @@ export interface DauerbelegLauf {
   errors: string[];
 }
 
-/** 2026-11-01 → 01.11.2026 */
-const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${kalenderjahr(iso)}`;
-
 /** Datei der Vorlage; eine aktive Vorlage hat immer eine (Prüfung recurring_documents_active_file) */
 function contractOf(vorlage: Dauerbeleg) {
   const { sha256, filename, mimeType, size } = vorlage;
@@ -48,7 +37,7 @@ function contractOf(vorlage: Dauerbeleg) {
 function noteFor(vorlage: Dauerbeleg, termin: string): string {
   const { filename, sha256 } = contractOf(vorlage);
   const lines = [
-    `Aus Dauerbeleg „${vorlage.name}“, Termin ${deutsch(termin)}. Beleg: ${filename} (SHA-256 ${sha256.slice(0, 12)}…).`,
+    `Aus Dauerbeleg „${vorlage.name}“, Termin ${datumDeutsch(termin)}. Beleg: ${filename} (SHA-256 ${sha256.slice(0, 12)}…).`,
     vorlage.kleinbetrag
       ? "Kleinbetragsrechnung (§ 33 UStDV): Der Vertrag nennt Endbetrag und Steuersatz, mit dem Zahlungsbeleg die Rechnung über diesen Termin; Vorsteuer aus der Aufteilung (§ 35 Abs. 1 UStDV)."
       : vorlage.taxShown

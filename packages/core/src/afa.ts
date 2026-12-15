@@ -1,3 +1,4 @@
+import { datumDeutsch } from "./period.ts";
 import { AssetError, linearSpecialSchedule, specialDepreciationIssues, type SpecialDepreciationAmount } from "./afa-sonder.ts";
 import { DEGRESSIVE_PERIODS_TEXT, formatDegressiveRate, isElektroDate, MEMO_VALUE, maxDegressiveRate } from "./afa-methoden.ts";
 import { afaJahr, jahresbeginn, letzterMonat, monthIndex, planEnds, stepSchedule } from "./afa-stufenplan.ts";
@@ -219,7 +220,6 @@ export { AssetError } from "./afa-sonder.ts";
 
 /** Ob ein Tag der erste eines Wirtschaftsjahres ist */
 const amJahresbeginn = (date: string, asset: ScheduleAsset) => jahresbeginn(afaJahr(date, asset), asset) === date;
-const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 /**
  * Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag: Haben schreibt ab seinem Monat ab, und der
@@ -232,7 +232,7 @@ export function openingDateIssue(openingDate: string, acquisitionDate?: string |
   const next = addDays(openingDate, 1);
   if (next.endsWith("-01")) {
     const last = openingDate.endsWith("-12-31") ? "der letzte Tag des Jahres" : "der letzte Tag des Monats";
-    return `Der ${dayOf(openingDate)} ist ${last}: Nimm den ${dayOf(next)} als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.`;
+    return `Der ${datumDeutsch(openingDate)} ist ${last}: Nimm den ${datumDeutsch(next)} als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.`;
   }
   return acquisitionDate
     ? "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag."

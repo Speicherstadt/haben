@@ -1,14 +1,5 @@
-import {
-  formatEuro,
-  monthsOfPeriod,
-  verprobeBuchung,
-  type Cents,
-  type JournalZeile,
-  type Kontenrahmen,
-  type VatPeriod,
-  type Versteuerung,
-  kalenderjahr,
-} from "@haben/core";
+import { datumDeutsch } from "@haben/core";
+import { formatEuro, monthsOfPeriod, verprobeBuchung, type Cents, type JournalZeile, type Kontenrahmen, type VatPeriod, type Versteuerung } from "@haben/core";
 import { and, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
@@ -116,8 +107,6 @@ export async function journalBuchungen(from: string, to: string, q: Db | Tx = db
 
 const ART = { umsatzsteuer: "Umsatzsteuer", erwerbsteuer: "Erwerbsteuer", vorsteuer: "Vorsteuer" } as const;
 
-const datum = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${kalenderjahr(d)}`;
-
 /**
  * Abweichungen der Verprobung in den Buchungen eines Zeitraums, je Buchung und Satz eine Zeile; `beleg`: Vorsteuer eines
  * Belegs, nur ein Hinweis (siehe oben)
@@ -133,7 +122,7 @@ export function verprobungsZeilen(
     .flatMap((b) =>
       // Belege und Zahlungen alter Versionen liest journalBuchungen schon mit der Bemessungsgrundlage wie heute
       verprobeBuchung(b.kontenrahmen, b.versteuerung ?? versteuerung, b.zeilen).map((a) => ({
-        posten: `${ART[a.art]} ${a.satz / 100} % zur Bemessungsgrundlage ${formatEuro(a.bemessung)}: Buchung „${b.description}“ vom ${datum(b.date)}`,
+        posten: `${ART[a.art]} ${a.satz / 100} % zur Bemessungsgrundlage ${formatEuro(a.bemessung)}: Buchung „${b.description}“ vom ${datumDeutsch(b.date)}`,
         schluessel: `buchung:${b.id}:${a.art}:${a.satz}`,
         journal: a.steuer,
         erwartet: a.erwartet,

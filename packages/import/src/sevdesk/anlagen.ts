@@ -1,3 +1,4 @@
+import { datumDeutsch } from "@haben/core";
 import { ASSET_ACCOUNTS, type AssetKind, type Cents, depreciationSchedule, GWG_LIMIT, type Kontenrahmen, assetAccount, kalenderjahr } from "@haben/core";
 import { assetKeys, assetKindFromText, type AssetRow } from "../csv-import/assets.ts";
 import { duplicateKey, type DuplicateKey } from "../csv-import/plan.ts";
@@ -50,8 +51,6 @@ export interface SevAnlage {
   grund: string | null;
   hinweise: string[];
 }
-
-const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${kalenderjahr(date)}`;
 
 /** Kontonummer aus sevDesk („320“) vierstellig wie in Haben („0320“) */
 const konto = (value: string | null | undefined) => (value && /^\d{1,4}$/.test(value.trim()) ? value.trim().padStart(4, "0") : null);
@@ -146,7 +145,7 @@ export function mapSevAsset(asset: SevAsset, openingDate: string, firstDay: stri
   if (lexToCents(sevNumber(asset.purchasePriceAccounting)) !== cost) return exclude("Kaufpreis und gebuchter Betrag weichen in sevDesk voneinander ab");
   if (!Number.isInteger(years) || years < 0) return exclude(`Nutzungsdauer „${asset.usefulLife}“ ist keine Zahl ganzer Jahre`);
   const saleDate = lexDate(asset.saleDate);
-  if (saleDate && saleDate < openingDate) return { ...base, stand: "erledigt", grund: `Am ${dayOf(saleDate)} abgegangen` };
+  if (saleDate && saleDate < openingDate) return { ...base, stand: "erledigt", grund: `Am ${datumDeutsch(saleDate)} abgegangen` };
   // Ab dem ersten Tag in Haben gehört die Anschaffung in dessen Bücher; beginnt Haben später, gilt der Anschaffungstag
   if (acquisitionDate >= firstDay) {
     return exclude("Am oder nach dem ersten Tag in Haben angeschafft: als Beleg mit der Kategorie Anlagegut buchen");
@@ -164,7 +163,7 @@ export function mapSevAsset(asset: SevAsset, openingDate: string, firstDay: stri
   if (years === 1) {
     hinweise.push("Nutzungsdauer 1 Jahr: Haben schreibt wie sevDesk linear über 12 Monate ab; Computer nach BMF vom 22.02.2022 übernimmst du von Hand");
   }
-  if (saleDate) hinweise.push(`In sevDesk am ${dayOf(saleDate)} verkauft: Abgang nach dem Übernehmen auf der Seite der Anlage eintragen`);
+  if (saleDate) hinweise.push(`In sevDesk am ${datumDeutsch(saleDate)} verkauft: Abgang nach dem Übernehmen auf der Seite der Anlage eintragen`);
 
   // Im Jahr des Wechsels vor dem ersten Tag in Haben angeschafft: zum Anschaffungstag mit den vollen Kosten, damit der
   // Plan wie bei einem Zugang im Jahr rechnet, linear ab dem Anschaffungsmonat, ein GWG ganz im Anschaffungsjahr
