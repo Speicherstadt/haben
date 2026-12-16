@@ -4928,6 +4928,19 @@ export const legacyOrderDocuments = pgTable(
 );
 
 /** Manuell nachgereichte Original-PDFs; jeder Dateistand bleibt erhalten. */
+/** Entscheidung in Haben zu einem offen übernommenen Angebot; die Archivkopie bleibt unverändert. */
+export const legacyQuoteDecisions = pgTable(
+  "legacy_quote_decisions",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .references(() => legacyOrderDocuments.id),
+    decision: text("decision", { enum: ["accepted", "declined"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("legacy_quote_decisions_decision", sql`${t.decision} in ('accepted', 'declined')`)],
+);
+
 export const legacyOrderFiles = pgTable(
   "legacy_order_files",
   {

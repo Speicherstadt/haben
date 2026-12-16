@@ -1,3 +1,4 @@
+import { formatQuantityWithUnit } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ArchivDateivorschau } from "../../../components/archiv/ArchivDateivorschau.tsx";
@@ -11,6 +12,7 @@ import { Field } from "../../../components/Field.tsx";
 import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 import { FormDialog } from "../../../components/FormDialog.tsx";
 import { type HistoryEntry, HistoryList, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { ArchivAngebotAktionen } from "./-angebot-fortsetzen.tsx";
 
 export const Route = createFileRoute("/_app/archiv/auftrag/$id")({
   loader: ({ params }) => getOrderDocument({ data: { id: params.id } }),
@@ -22,7 +24,7 @@ export const Route = createFileRoute("/_app/archiv/auftrag/$id")({
 });
 
 function OrderDocumentPage() {
-  const { document, files, attempts } = Route.useLoaderData();
+  const { document, files, attempts, quoteWork } = Route.useLoaderData();
   const [selected, setSelected] = useState<string | null>(null);
   const file = files.find((f) => f.id === selected) ?? files[0];
   return (
@@ -30,6 +32,11 @@ function OrderDocumentPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">
+            {quoteWork && (
+              <>
+                <Link to="/angebote">Angebote</Link> ›{" "}
+              </>
+            )}
             <Link to="/archiv" search={{ ansicht: "auftraege", jahr: Number(document.date.slice(0, 4)) }}>
               Archiv
             </Link>{" "}
@@ -46,9 +53,10 @@ function OrderDocumentPage() {
         )}
       </div>
       <p className="banner banner-info">Unveränderliche Archivkopie ohne Buchungswirkung. Kein bearbeitbarer Haben-Entwurf.</p>
+      {quoteWork && <ArchivAngebotAktionen key={document.id} id={document.id} work={quoteWork} />}
       <div className="grid-main">
         <OrderFiles files={files} file={file} onSelect={setSelected} id={document.id} />
-        <OrderFacts document={document} />
+        <OrderFacts document={document} quoteWork={quoteWork} />
       </div>
       {attempts.length > 0 && (
         <section className="card" aria-labelledby="abrufprotokoll">
@@ -151,7 +159,7 @@ function OrderFiles({
   );
 }
 
-function OrderFacts({ document }: { document: OrderDetail["document"] }) {
+function OrderFacts({ document, quoteWork }: { document: OrderDetail["document"]; quoteWork: OrderDetail["quoteWork"] }) {
   const positions = document.positions;
   const relations = document.relatedObjects;
   return (
@@ -169,7 +177,21 @@ function OrderFacts({ document }: { document: OrderDetail["document"] }) {
         <dd>{formatDateTime(document.createdAt)}</dd>
       </dl>
       <h2>Positionen aus {document.sourceName}</h2>
-      {positions.length ? (
+      {quoteWork ? (
+        quoteWork.positions.length ? (
+          <ol>
+            {quoteWork.positions.map((position, i) => (
+              <li key={i}>
+                {position.description} · {formatQuantityWithUnit(position.quantity, position.unit)}
+                {position.kind === "optional" ? " · Optional" : null}
+                {position.detail ? <p className="small">{position.detail}</p> : null}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">Die Positionen sind im Original-PDF nachzulesen.</p>
+        )
+      ) : positions.length ? (
         <ol>
           {positions.map((position, i) => (
             <li key={String(position.id ?? i)}>

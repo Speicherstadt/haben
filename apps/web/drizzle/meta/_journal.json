@@ -3550,6 +3550,20 @@
       "when": 1797418789195,
       "tag": "0506_regelbesteuerung_stornopaare",
       "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1797421380214,
+      "tag": "0507_archiv_angebot_entscheidung",
+      "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797421392495,
+      "tag": "0508_archiv_angebot_entscheidung_trigger",
+      "breakpoints": true
     }
   ]
 }
