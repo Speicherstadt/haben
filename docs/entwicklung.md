@@ -344,7 +344,7 @@ Jedes Bild entsteht in Wald hell und dunkel (`screenshot-<name>-dunkel.png`), di
 E2E_DATABASE_URL=postgres://haben@localhost:5432/haben_e2e bun run docs:screenshots
 ```
 
-Nach einer Änderung am Aussehen startet man auf dem Branch den Workflow **Update screenshots** (Actions › Run workflow): Er nimmt die Bilder im Playwright-Image auf und committet, was sich geändert hat.
+Der Workflow **Update screenshots** läuft nach jedem erfolgreichen Release von selbst, wenn sich seit den letzten Bildern etwas in `apps/web`, `packages` oder den Skripten für Vorschaubild und Hero geändert hat: Er nimmt die Bilder im Playwright-Image auf und committet, was sich geändert hat. Zwischendurch, etwa auf einem Branch, startet man ihn von Hand (Actions › Run workflow); dann macht er immer Bilder.
 
 ## Migrationen
 
