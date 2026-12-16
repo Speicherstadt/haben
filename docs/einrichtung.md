@@ -224,7 +224,9 @@ Festgeschriebene Rechnungen, [Auftragsbestätigungen](angebote.md#auftragsbestä
 
 ### Zeichen in der Navigation
 
-Unter **Einstellungen › Firma › Zeichen in der Navigation** wählst du, woran du die Firma oben links in der Navigation erkennst, vor allem bei [mehreren Firmen als eigene Instanzen](installation-instanzen.md): das „H“ in der Farbe des Themes, das „H“ in eigener Farbe (`#RRGGBB`) oder das [Logo](beleggestaltung.md#logo) der Belege, am besten ein quadratisches Bildzeichen. Bei einer [eigenen Marke der Instanz](installation-instanzen.md#eigene-marke) ersetzt diese das „H“ in der Farbe des Themes. Ein selbst gewähltes Zeichen gilt für alle Zugänge der Instanz und erscheint auch im [Firmenportal](installation-instanzen.md#firmenportal).
+Unter **Einstellungen › Firma › Zeichen in der Navigation** wählst du, woran du die Firma oben links in der Navigation erkennst, vor allem bei [mehreren Firmen als eigene Instanzen](installation-instanzen.md): das „H“ in der Farbe des Themes, das „H“ in eigener Farbe (`#RRGGBB`) oder das [Logo](beleggestaltung.md#logo) der Belege, am besten ein quadratisches Bildzeichen. Bei einer [eigenen Marke der Instanz](installation-instanzen.md#eigene-marke) ersetzt diese das „H“ in der Farbe des Themes. Ein selbst gewähltes Zeichen gilt für alle Zugänge der Instanz.
+
+Nach dem [Abgleich](installation-instanzen.md#firmenportal-regelmäßig-abgleichen) zeigt das Firmenportal das Logo oder den Anfangsbuchstaben der Firma in der gewählten Farbe.
 
 ## Persönliche Angaben
 
