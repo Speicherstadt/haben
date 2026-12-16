@@ -3,6 +3,7 @@ import {
   bwaZeitraum,
   EXPENSE_CATEGORIES,
   flaechenSatz,
+  formatEuro,
   type ArbeitszimmerAufstellung,
   type AufstellungKostenzeile,
   type AufstellungPauschale,
@@ -150,10 +151,11 @@ async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, B
       // Die Steuer der Position, nicht der abziehbare Teil; die Unterzeile des Blattes nennt sie USt der Position (#3000)
       g.steuer += p.tax;
     }
-    // Die Entnahme gehört zu ihrer Ausgangsposition und trägt deren Satz und Kostenstelle (Trigger haben_check_split_parent_id)
+    // Die Entnahme gehört zu ihrer Ausgangsposition und trägt deren Satz und Kostenstelle (Trigger haben_check_split_parent_id).
+    // Das Journal bucht sie brutto auf 1800/2100 (line.net + line.tax, document-split.ts), so steht sie auch in privat
     for (const e of entnahmen) {
       const ausgang = positionen.find((p) => p.id === e.parentId)!;
-      gruppe(e.taxRate, ausgang.kost1Id, ausgang.kost2Id).privat += e.net;
+      gruppe(e.taxRate, ausgang.kost1Id, ausgang.kost2Id).privat += e.net + e.tax;
     }
     const ganz = { netto: 0, steuer: 0, privat: 0 };
     for (const g of gruppen.values()) {
@@ -301,7 +303,7 @@ async function kostenzeilen(
 
 /** Eine Zeile als „Beleg vom Datum über Betrag“, wie die Hinweise unten sie nennen */
 function zeilenStellen(zeilen: readonly AufstellungKostenzeile[]): string[] {
-  const betrag = (cents: number) => `${(Math.abs(cents) / 100).toFixed(2).replace(".", ",")} €`;
+  const betrag = (cents: number) => formatEuro(Math.abs(cents));
   const datum = (tag: string) => tag.split("-").reverse().join(".");
   // Ein Beleg kann mehrere solcher Zeilen haben; genannt wird er einmal
   return [...new Set(zeilen.map((z) => `${z.beleg ?? "ohne Belegnummer"} vom ${datum(z.datum)} über ${betrag(z.betrieblich)}`))];
@@ -348,7 +350,7 @@ async function abgleichHinweis(year: number, kosten: readonly AufstellungKostenz
   // figures.arbeitszimmer trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist es der Vergleich
   const erwartet = (euer.figures.arbeitszimmer ?? 0) - euer.jahrespauschale;
   if (kostenSumme === erwartet && (pauschale?.betrag ?? 0) === euer.jahrespauschale) return null;
-  const text = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",")} €`;
+  const text = (cents: number) => formatEuro(cents);
   return `Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben ${text(kostenSumme)}, die Zeile E6003101 ohne Jahrespauschale ${text(erwartet)}. Eine Differenz entsteht durch Belege, die erst mit der Zahlung zählen (§ 11 EStG), oder durch Buchungen, die keinem Beleg zugeordnet sind.`;
 }
 

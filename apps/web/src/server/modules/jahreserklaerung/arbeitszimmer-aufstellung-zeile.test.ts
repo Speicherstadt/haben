@@ -136,12 +136,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     // Jede Zeile trägt ihre Position, nicht die Summe des Satzes (die wäre 500,00 netto und 500,00 privat je Zeile)
     expect(block.zeilen).toHaveLength(2);
     expect(block.zeilen.map((z) => [z.netto, z.steuer, z.betrieblich, z.privat]).sort((x, y) => x[0]! - y[0]!)).toEqual([
-      [20_000, 3_800, 20_000, 20_000],
-      [30_000, 5_700, 30_000, 30_000],
+      [20_000, 3_800, 20_000, 23_800],
+      [30_000, 5_700, 30_000, 35_700],
     ]);
     expect(block.summeBetrieblich).toBe(50_000);
-    // 500,00 EUR privat auf dem Beleg, nicht 1.000,00 EUR
-    expect(block.summePrivat).toBe(50_000);
+    // 500,00 EUR privat netto plus 95,00 EUR USt, nicht 1.000,00 EUR
+    expect(block.summePrivat).toBe(59_500);
   });
 
   it("behält Netto, Steuer und Privatanteil ohne Vorsteuerabzug (keineVSt)", async () => {
@@ -153,13 +153,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     const block = a.zeitraeume[0]!;
     expect(block.zeilen).toHaveLength(2);
-    // Ohne Vorsteuerabzug trägt die Zeile Netto und Steuer in einem Betrag; ihre Position gehört trotzdem dazu
+    // Ohne Vorsteuerabzug trägt die Zeile Netto und Steuer in einem Betrag; ihre Position gehört trotzdem dazu.
+    // Privat bucht das Journal brutto auf 1800/2100, also steht dort derselbe Bruttobetrag wie bei betrieblich
     expect(block.zeilen.map((z) => [z.netto, z.steuer, z.betrieblich, z.privat]).sort((x, y) => x[0]! - y[0]!)).toEqual([
-      [10_000, 700, 10_700, 10_000],
-      [30_000, 5_700, 35_700, 30_000],
+      [10_000, 700, 10_700, 10_700],
+      [30_000, 5_700, 35_700, 35_700],
     ]);
     expect(block.summeBetrieblich).toBe(46_400);
-    expect(block.summePrivat).toBe(40_000);
+    expect(block.summePrivat).toBe(46_400);
   });
 
   it("lässt die Zeile leer und weist darauf hin, wenn zwei Positionen denselben Betrag tragen", async () => {
@@ -186,7 +187,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(hinweis).toHaveLength(1);
     expect(hinweis[0]).toContain("2 Zeilen");
     expect(hinweis[0]).toContain("AZ-1");
-    expect(hinweis[0]).toContain("100,00 €");
+    expect(hinweis[0]).toContain("100,00\u00a0€");
   });
 
   it("setzt den Hinweis auf das Blatt, wenn die Zuordnung offen bleibt", async () => {
@@ -245,7 +246,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     ]);
     expect(block.summeBetrieblich).toBe(23_800);
     expect(block.summePrivat).toBe(0);
-    expect(a.hinweise.filter((h) => h.includes("keineVSt") && h.includes("119,00 €"))).toHaveLength(1);
+    expect(a.hinweise.filter((h) => h.includes("keineVSt") && h.includes("119,00\u00a0€"))).toHaveLength(1);
   });
 
   it("ordnet eine Zeile nach ihrem genauen Betrag, wenn zwei Gruppen einen Cent auseinanderliegen", async () => {
@@ -258,10 +259,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const block = a.zeitraeume[0]!;
     expect(block.zeilen).toHaveLength(2);
     expect(block.zeilen.map((z) => [z.netto, z.steuer, z.betrieblich, z.privat]).sort((x, y) => x[0]! - y[0]!)).toEqual([
-      [10_000, 1_900, 11_900, 10_000],
-      [11_121, 778, 11_899, 11_121],
+      [10_000, 1_900, 11_900, 11_900],
+      [11_121, 778, 11_899, 11_899],
     ]);
-    expect(block.summePrivat).toBe(21_121);
+    expect(block.summePrivat).toBe(23_799);
     // Hier ist nichts offen: Der genaue Betrag entscheidet, es steht kein Hinweis auf dem Blatt
     expect(a.hinweise.filter((h) => h.includes("keineVSt"))).toEqual([]);
   });
@@ -285,9 +286,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const hinweis = a.hinweise.filter((h) => h.includes("keiner Position des Belegs"));
     expect(hinweis).toHaveLength(1);
     expect(hinweis[0]).toContain("AZ-1");
-    expect(hinweis[0]).toContain("9,50 \u20ac");
+    expect(hinweis[0]).toContain("9,50\u00a0€");
     expect(hinweis[0]).toContain("§ 15 Abs. 4 UStG");
     expect(hinweis[0]).not.toContain("steht nicht fest");
+  });
+
+  it("setzt im Zeilen-Hinweis den Tausenderpunkt", async () => {
+    // Teilabzug 50 % auf 12.000,00 € netto: Die nicht abziehbare Vorsteuer von 1.140,00 € steht als eigene Zeile im Hinweis
+    await beleg("2025-02-10", [betrieblich(1900, 1_200_000, null)], 5_000);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const hinweis = a.hinweise.filter((h) => h.includes("keiner Position des Belegs"));
+    expect(hinweis).toHaveLength(1);
+    expect(hinweis[0]).toContain("1.140,00\u00a0€");
   });
 
   it("setzt den Hinweis der Zeile ohne Position auf das Blatt", async () => {

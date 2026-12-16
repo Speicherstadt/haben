@@ -137,8 +137,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(zeile.konto).toBe("4288");
     expect(zeile.zeile).toBe("E6003101");
     expect(zeile.betrieblich).toBe(33_340);
-    expect(zeile.privat).toBe(66_660);
-    expect(a.zeitraeume[0]!.summePrivat).toBe(66_660);
+    // Die Entnahme bucht das Journal brutto (1800/2100): 666,60 netto plus 126,65 USt
+    expect(zeile.privat).toBe(79_325);
+    expect(a.zeitraeume[0]!.summePrivat).toBe(79_325);
   });
 
   /**
@@ -280,9 +281,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(block.titel).toBe("Jahr");
     const mitEntnahme = block.zeilen.find((z) => z.beleg === "AZ-1")!;
     const ohneEntnahme = block.zeilen.find((z) => z.beleg === "AZ-2")!;
-    expect(mitEntnahme).toMatchObject({ betrieblich: 20_000, privat: 40_000, flaeche: null });
+    // Die Entnahme bucht das Journal brutto: 400,00 netto plus 76,00 USt
+    expect(mitEntnahme).toMatchObject({ betrieblich: 20_000, privat: 47_600, flaeche: null });
     expect(ohneEntnahme).toMatchObject({ betrieblich: 10_000, privat: 0, flaeche: null });
-    expect(block.summePrivat).toBe(40_000);
+    expect(block.summePrivat).toBe(47_600);
   });
 
   it("führt einen Beleg mit zwei Räumen auf eine Zeile ohne Fläche zusammen", async () => {
@@ -291,7 +293,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     // Ein Beleg ist eine Zeile: Zwei Räume mit verschiedenen Flächen lassen sich nicht auf eine Fläche zurückführen, und
     // eine Fläche je Beleg ist die Zusage des ADR; die Zeile bleibt deshalb ohne Fläche statt eine zu raten
     expect(a.zeitraeume[0]!.zeilen).toHaveLength(1);
-    expect(a.zeitraeume[0]!.zeilen[0]).toMatchObject({ netto: 300, steuer: 57, betrieblich: 300, privat: 900, flaeche: null });
+    // Die Entnahmen buchen brutto: 400,00 + 76,00 USt und 500,00 + 95,00 USt
+    expect(a.zeitraeume[0]!.zeilen[0]).toMatchObject({ netto: 300, steuer: 57, betrieblich: 300, privat: 1_071, flaeche: null });
   });
 
   it("setzt Netto, Steuer und Privatanteil je Buchungszeile, nicht je Beleg", async () => {
@@ -302,12 +305,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     // jeder Zeile der ganze Beleg, der Privatanteil zählte also doppelt
     expect(block.zeilen).toHaveLength(2);
     expect(block.zeilen.map((z) => [z.netto, z.steuer, z.betrieblich, z.privat]).sort((x, y) => x[0]! - y[0]!)).toEqual([
-      [10_000, 700, 10_000, 19_994],
-      [20_000, 3_800, 20_000, 39_988],
+      [10_000, 700, 10_000, 21_394],
+      [20_000, 3_800, 20_000, 47_586],
     ]);
     expect(block.summeBetrieblich).toBe(30_000);
-    // 599,82 EUR privat auf dem Beleg, nicht 1.199,64 EUR
-    expect(block.summePrivat).toBe(59_982);
+    // 599,82 EUR privat netto plus 89,98 EUR USt auf dem Beleg, nicht 1.379,60 EUR
+    expect(block.summePrivat).toBe(68_980);
     expect(block.zeilen[0]!.flaeche).toEqual({ arbeitszimmer: 16, wohnung: 48, prozent: 3_334 });
   });
 
@@ -383,12 +386,21 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.zeitraeume[0]!.summeBetrieblich).toBe(33_340);
     const hinweis = a.hinweise.find((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
-    expect(hinweis).toContain("333,40 €");
-    expect(hinweis).toContain("0,00 €");
+    expect(hinweis).toContain("333,40\u00a0€");
+    expect(hinweis).toContain("0,00\u00a0€");
     // Das Tor des Abrufs ist die Datenlage und nicht die EÜR-Zahl: der Link erscheint, obwohl dort 0 steht, und das
     // Blatt trägt den Betrag schon vor der Zahlung
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2025)).toBe(true);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     expect(pdfText(datei.pdf)).toContain("333,40");
+  });
+
+  it("setzt in den Abgleich-Hinweis den Tausenderpunkt", async () => {
+    // 1.333,40 € stehen als 1.333,40 im Text, nicht als 1333,40
+    await arbeitszimmerBeleg("2025-02-10", 133_340, "bank");
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const hinweis = a.hinweise.find((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
+    expect(hinweis).toContain("1.333,40\u00a0€");
+    expect(hinweis).toContain("0,00\u00a0€");
   });
 });
