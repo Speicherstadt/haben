@@ -3529,6 +3529,13 @@
       "when": 1797412228748,
       "tag": "0503_allocation_files_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1797412264147,
+      "tag": "0504_lesbare_audit_eintraege",
+      "breakpoints": true
     }
   ]
 }

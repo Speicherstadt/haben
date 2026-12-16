@@ -4301,8 +4301,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "070a88c7dbba5e4ac4bc79cec0aa7365127949b14d1ad336a49b72c6bad4e298",
-      "definitionHash": "b4e2adbd0cf2f06f2e2c1c4d3e17be0d64abc416a3dbb6da956c4ca4c0adadf8"
+      "sourceHash": "92a07a60ea67493ab62ea4d3aafbdd205096d0e641ef66909f872a52504270d5",
+      "definitionHash": "9c3d0bd7e065ae321778bd039dbae2a7811fd09094902c7e758bb22c75c93213"
     },
     {
       "name": "public.haben_audit()",
@@ -4367,6 +4367,14 @@
       "securityDefiner": false,
       "sourceHash": "7dc2cb109f1cd4e6e12306907b72b530d35fa1ea64f5f61150e705d00caa1e68",
       "definitionHash": "007747efa69ad9b602e8ad6b1b94f8cdf37ccf49be59c402dfe4cdb00a7c2baa"
+    },
+    {
+      "name": "public.haben_audit_zeile(basis anyelement, wert jsonb)",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "9f42bc9bcda10d57a022ef6431c20e8d41115f3a6cabe29d774f47a634418d70",
+      "definitionHash": "33cf818ded129f17fbb6bcfa3796bb3fb55ecbc801fdc51985097b7d2bf3dd5e"
     },
     {
       "name": "public.haben_audited_append_only_tables()",
