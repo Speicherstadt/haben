@@ -25,7 +25,7 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 | Ausgelesene Werte „laut Beleg“ | `--ausgelesen-soft` (Fläche), `--ausgelesen-line` (gestrichelter Rahmen) |
 | Status | `--warn-ink`, `--warn-soft`, `--warn-dot`, `--info-ink`, `--info-soft`, `--info-line`, `--danger-ink`, `--danger-soft` |
 
-Weißes Papier, Logoflächen, Schatten, Abdunklungen und der Farbwähler behalten ihre festen Farben. Die Nummer einer Fundstelle bleibt auf `--fund` weiß, wenn sie aktiv ist oder der Zeiger auf der Nummer steht.
+Feste Farben bleiben für weißes Papier, Logoflächen, einzelne Schatten und Abdunklungen sowie für den Farbverlauf und den weißen Rand des Farbpunkts im Farbwähler. Die Nummer einer Fundstelle bleibt auf `--fund` weiß, wenn sie aktiv ist oder der Zeiger auf der Nummer steht.
 
 Das Zeichen der Firma links neben „Haben“ (`NavMarkSymbol`) hat eine eigene Einstellung der Instanz unter Einstellungen › Firma, getrennt von der Beleggestaltung. Ein „H“ in eigener Farbe bekommt Fläche und Schrift als Inline-Style, die Schrift wählt `inkOnAccent` (`packages/core/src/accent.ts`): Weiß oder Schwarz, je nachdem, was den höheren Kontrast hat, so hält jede Farbe mindestens 4,5 : 1. Ein Logo steht auf weißer Fläche (`.brand-logo`), weil Logos für Papier gemacht sind und ein dunkles auf der dunklen Navigation verschwände, verkleinert in dieselbe quadratische Kachel wie das „H“ (`object-fit: contain`). Ab Werk bleibt `--brand` des Themes.
 
