@@ -502,11 +502,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       const alle = schemas.documentListSchema.parse((await send(t, "GET", "/belege")).json);
       expect(alle.total).toBe(3);
 
+      // Gespeicherte Splits beider Vorlagegrundlagen bleiben unsichtbar: Detail liefert weder Kategorie noch Zeilen
+      for (const id of [vorlageId, abgelegtId]) {
+        await sql`insert into document_splits (document_id, position, category, description, tax_rate, net, tax)
+          values (${id}, 1, 'sonstiges', 'Abschlag laut Plan', 1900, 10000, 1900)`;
+      }
       const inVorlage = schemas.documentSchema.parse((await send(t, "GET", `/belege/${vorlageId}`)).json);
-      expect(inVorlage).toMatchObject({ status: "neu", inVorlage: true, abgelegtAm: null, abgelegtGrund: null });
+      expect(inVorlage).toMatchObject({ status: "neu", inVorlage: true, abgelegtAm: null, abgelegtGrund: null, category: null, lines: [] });
       expect(inVorlage.issues).toContain("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
       const abgelegt = schemas.documentSchema.parse((await send(t, "GET", `/belege/${abgelegtId}`)).json);
-      expect(abgelegt).toMatchObject({ status: "neu", inVorlage: false, abgelegtGrund: "kein_buchungsbeleg" });
+      expect(abgelegt).toMatchObject({ status: "neu", inVorlage: false, abgelegtGrund: "kein_buchungsbeleg", category: null, lines: [] });
       expect(abgelegt.abgelegtAm).not.toBeNull();
       expect(abgelegt.issues).toContain("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
 
@@ -518,6 +523,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       const alleMcp = await mcpBelege.belege({ status: "alle", limit: 100, offset: 0 }, (path) => `https://haben.example${path}`);
       expect(alleMcp.belege.find((b) => b.id === vorlageId)!.status).toBe("in Vorlage übernommen");
       expect(alleMcp.belege.find((b) => b.id === abgelegtId)!.status).toBe("abgelegt");
+      // Auch das MCP-Detail blendet Kategorie und Positionen der gespeicherten Splits aus
+      const link = (path: string) => `https://haben.example${path}`;
+      expect(await mcpBelege.beleg({ id: vorlageId }, link, "2026-12-16")).toMatchObject({ status: "in Vorlage übernommen", kategorie: null, positionen: [] });
+      expect(await mcpBelege.beleg({ id: abgelegtId }, link, "2026-12-16")).toMatchObject({ status: "abgelegt", kategorie: null, positionen: [] });
     });
   });
 });

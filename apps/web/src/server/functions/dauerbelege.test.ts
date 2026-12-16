@@ -45,6 +45,7 @@ vi.mock("../modules/belege/index.ts", async () => {
       note: z.string(),
       recurrence: z.string(),
       nextDate: z.string(),
+      startDate: z.string().nullable(),
       endDate: z.string().nullable(),
       dueDays: z.number(),
     }),
@@ -72,6 +73,7 @@ const VORLAGE = {
   note: "",
   recurrence: "P1M",
   nextDate: "2027-01-01",
+  startDate: "2027-01-01",
   endDate: null,
   dueDays: 0,
 };

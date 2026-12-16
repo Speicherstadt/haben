@@ -115,13 +115,14 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 
 1. **Neuer Dauerbeleg** öffnen.
 2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
-3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
+3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), optional **Vertragsbeginn (gilt ab)**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
 | --- | --- |
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. Die folgenden Termine liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen). |
+| Vertragsbeginn (gilt ab) | optional, mit dem ersten Termin vorbelegt. Hält den Vertragszeitraum fest und steuert den Lauf nicht: Ein Termin davor entsteht trotzdem. Liste und Detail zeigen daraus „gilt ab …“ (mit Ende „… bis …“, ohne Vertragsbeginn nur „bis …“; ohne beide Grenzen leer). |
 | Endet nach dem | optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
 | Fällig Tage nach dem Termin | Trag ganze Tage von 0 bis 120 ein. Für Fälligkeit am Termin trägst du 0 ein. Ein leeres Feld verhindert das Speichern. |
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
@@ -261,7 +262,7 @@ Ein Abschlagsplan mit Entgelt und ausgewiesener Steuer kann dagegen die Rechnung
 
 Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein Beleg; am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“. Denselben Hinweis trägt der Abschlagsplan mit ausgewiesener Steuer und ebenso das Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt: Der Hinweis sagt, dass darin keine Leistung abgerechnet ist, und ändert an der Einordnung nichts.
 
-Ein solches Schreiben ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](belegvorlagen.md) mit derselben Datei besteht: Dann gilt es als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen; gebucht wird über den Dauerbeleg. Alternativ legst du es unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+Ein solches Schreiben ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](#dauerbelege) mit derselben Datei besteht: Dann gilt es als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen; gebucht wird über den Dauerbeleg. Alternativ legst du es unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
 
 Solange das Original offen ist und an keiner Vorlage mit derselben Datei hängt, steht im Menü **⋯ › Als Vorlage anlegen**: Haben öffnet das Formular eines Dauerbelegs, vorbelegt mit Lieferant, Beträgen samt Steuersatz, Kategorie und Beschreibung aus der Auslesung; die Datei bleibt die des Belegs, ein zweiter Upload entfällt. Nach dem Speichern ist der Beleg **In Vorlage übernommen**.
 
@@ -307,6 +308,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
+| Entsorgung | 4969 | 6859 |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | 4805 | 6470 |
 | Beiträge zur Berufsgenossenschaft | 4138 | 6120 |
 | Versorgungskassen (Altersversorgung der Arbeitnehmer) | 4160 | 6150 |
@@ -320,6 +322,8 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand, siehe [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer) | 1588 | 1433 |
 
 **Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung. Eingangsfrachten für Handelsware buchst du beim **Wareneinkauf**.
+
+**Entsorgung** ist die Abholung von Müll, Bauschutt oder Altgeräten, etwa ein Container oder eine Rechnung des Wertstoffhofs (DATEV „Aufwendungen für Abraum- und Abfallbeseitigung“). Hast du schon ein [eigenes Konto](buchhaltung.md#eigene-konten) auf 4969 bzw. 6859 angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Solange es besteht, auch archiviert, zählt Haben alles auf dieser Nummer wie seine Elternkategorie, auch Belege mit **Entsorgung**. Zeigt noch kein Beleg, keine Bankzuordnung und keine Buchung darauf, lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
 
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 

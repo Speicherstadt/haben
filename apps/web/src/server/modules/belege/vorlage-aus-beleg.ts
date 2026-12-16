@@ -160,6 +160,8 @@ export function vorlageWerteAusBeleg(
     note: "",
     recurrence: "P1M",
     nextDate: naechsterMonatserster(heute),
+    // Vertragsbeginn wie am leeren Formular (#3274): der erste Termin, änderbar
+    startDate: naechsterMonatserster(heute),
     endDate: null,
     dueDays: 0,
   };

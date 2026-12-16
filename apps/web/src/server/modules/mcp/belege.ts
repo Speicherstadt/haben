@@ -84,6 +84,8 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   // Der Anteil, mit dem Haben bucht oder gebucht hat: offen wie beim Buchen, gebucht wie gespeichert
   const wirksam = wirksameVorsteuer(company, d, amounts, positionen);
   const anteilBeleg = d.lockedAt ? gespeicherterAnteil(d) : wirksam.vorsteuerAnteil;
+  // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Positionen bleiben leer
+  const vorlagegrundlage = d.abgelegtAm !== null || inVorlage;
   return {
     id: d.id,
     status: statusText(d.abgelegtAm ? "abgelegt" : inVorlage ? "in_vorlage" : d.status, cancellation !== null),
@@ -103,7 +105,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
     notiz: text(d.note),
     waehrung: d.currency,
     steuerschuldnerschaft: d.reverseCharge,
-    kategorie: belegKategorie(positionen),
+    kategorie: vorlagegrundlage ? null : belegKategorie(positionen),
     netto: inEuro ? euro(d.net) : null,
     steuer: inEuro ? euro(d.tax) : null,
     brutto: inEuro ? euro(d.gross) : null,
@@ -115,15 +117,17 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
       vorsteueranteil: prozent(d.lockedAt ? gespeicherterAnteil(d, a.vorsteuerAnteil) : wirksam.wirksameBetraege[i]!.vorsteuerAnteil),
       ...(fremd && a.originalNet !== null ? { nettoWaehrung: euro(a.originalNet), steuerWaehrung: a.originalTax === null ? null : euro(a.originalTax) } : {}),
     })),
-    positionen: positionen.map((p) => ({
-      kategorie: p.category,
-      eigenesKonto: p.ownAccountId ? (eigeneKonten.get(p.ownAccountId) ?? null) : null,
-      beschreibung: text(p.description ?? ""),
-      satz: prozent(p.taxRate),
-      netto: inEuro ? euro(p.net) : null,
-      steuer: inEuro ? euro(p.tax) : null,
-      ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
-    })),
+    positionen: vorlagegrundlage
+      ? []
+      : positionen.map((p) => ({
+          kategorie: p.category,
+          eigenesKonto: p.ownAccountId ? (eigeneKonten.get(p.ownAccountId) ?? null) : null,
+          beschreibung: text(p.description ?? ""),
+          satz: prozent(p.taxRate),
+          netto: inEuro ? euro(p.net) : null,
+          steuer: inEuro ? euro(p.tax) : null,
+          ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
+        })),
     privatanteil: privatanteil(privat, inEuro),
     offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, company),
     link: link(`/belege/${id}`),

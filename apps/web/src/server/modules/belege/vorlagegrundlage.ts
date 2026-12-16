@@ -1,7 +1,9 @@
+import type { Cents } from "@haben/core";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { angekuendigterAbschlagSql, inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
-import { ABLEGEN_GRUND, belegZustand, istVorlagegrundlage, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
+import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
+import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 
 export {
   angekuendigterAbschlagSql,
@@ -15,15 +17,6 @@ export {
 } from "../../db/vorlagegrundlage.ts";
 
 export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS };
-
-/** true, wenn der Beleg ein abgelegtes oder in eine Vorlage übernommenes Original ist */
-export async function istVorlagegrundlageLautDb(id: string, q: Db | Tx = db): Promise<boolean> {
-  const [row] = await q
-    .select({ treffer: vorlagegrundlageSql(schema.documents) })
-    .from(schema.documents)
-    .where(eq(schema.documents.id, id));
-  return row?.treffer ?? false;
-}
 
 /** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi) */
 export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
@@ -65,14 +58,6 @@ export async function vorlagenZumSha(sha256: string, q: Db | Tx = db): Promise<{
     .orderBy(asc(schema.recurringDocuments.name), asc(schema.recurringDocuments.id));
 }
 
-/** Ablegen nur an Originalen, die noch offen und weder abgelegt noch in Vorlage übernommen sind */
-export async function ablegenMoeglich(
-  doc: { status: "neu" | "gebucht" | "wartend"; recurringDocumentId: string | null; abgelegtAm: Date | null },
-  inVorlage: boolean,
-): Promise<boolean> {
-  return doc.status === "neu" && doc.recurringDocumentId === null && !doc.abgelegtAm && !inVorlage && !istVorlagegrundlage(zustandVon(doc, inVorlage));
-}
-
 /** Prüft im Transaktionskontext, ob der Beleg abgelegt oder in Vorlage übernommen ist */
 export async function vorlagegrundlageInTx(tx: Tx, id: string): Promise<boolean> {
   const [row] = await tx
@@ -89,4 +74,33 @@ export async function vorlagenZuShaInTx(tx: Tx, sha256: string): Promise<{ id: s
     .from(schema.recurringDocuments)
     .where(and(eq(schema.recurringDocuments.sha256, sha256)))
     .orderBy(asc(schema.recurringDocuments.name), asc(schema.recurringDocuments.id));
+}
+
+/** Eine Zeile der KI-Auslesung, die „Abschlag laut Schreiben“ als Aufschluesselung zeigt (#3298) */
+export interface AbschlagZeile {
+  beschreibung: string;
+  /** Steuersatz in Basispunkten */
+  satz: number;
+  /** Netto in Cent */
+  netto: Cents;
+}
+
+/**
+ * Die Belegzeilen aus `documents.extraction.positionen` (rohe KI-Antwort, Beschreibung/Steuersatz/Netto als Text) fuer
+ * „Abschlag laut Schreiben“ (#3298); unlesbare oder fehlende Zeilen fallen weg.
+ */
+export function abschlagZeilenAus(extraction: Record<string, unknown> | null): AbschlagZeile[] {
+  const roh = extraction?.positionen;
+  if (!Array.isArray(roh)) return [];
+  const zeilen: AbschlagZeile[] = [];
+  for (const eintrag of roh) {
+    if (!eintrag || typeof eintrag !== "object") continue;
+    const e = eintrag as Record<string, unknown>;
+    const beschreibung = typeof e.beschreibung === "string" ? e.beschreibung.trim().slice(0, 200) : "";
+    const satzRoh = typeof e.steuersatz === "string" ? Number(e.steuersatz) : Number.NaN;
+    const netto = typeof e.netto === "string" ? decimalToCentsGerundet(e.netto) : null;
+    if (!beschreibung || !Number.isFinite(satzRoh) || !netto) continue;
+    zeilen.push({ beschreibung, satz: Math.round(satzRoh * 100), netto: netto.cents });
+  }
+  return zeilen;
 }

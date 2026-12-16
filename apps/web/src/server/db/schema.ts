@@ -2997,8 +2997,8 @@ export const recurringDocuments = pgTable(
     recurrence: text("recurrence", { enum: RECURRENCE_KEYS }).notNull(),
     /** Tag im Monat, auf den die Termine fallen (31 = Monatsende); bei Wochen ohne Wirkung */
     anchorDay: smallint("anchor_day").notNull(),
-    /** Erster Termin beim Anlegen, nur zur Anzeige */
-    startDate: date("start_date", { mode: "string" }).notNull(),
+    /** Vertragsbeginn (gilt ab), optional; steuert den Lauf nicht (#3274) */
+    startDate: date("start_date", { mode: "string" }),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
     /** Fällig am = Termin plus so viele Tage */

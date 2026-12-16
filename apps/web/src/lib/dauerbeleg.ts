@@ -13,6 +13,7 @@ import {
 import type { SteuerNachweis } from "../components/DauerbelegDokument.tsx";
 import { parseIso } from "./date-input.ts";
 import { aendereBetragszeile, betragszeileAus, type Betragszeile } from "./betragszeile.ts";
+import { formatDate } from "./format.ts";
 import { flaecheAlsAllocation, LEERE_FLAECHE, type FlaecheText } from "./flaeche.ts";
 import { type PlaceholderGroup, placeholderGroups } from "./placeholders.ts";
 
@@ -42,6 +43,8 @@ export interface DauerbelegValues {
   note: string;
   recurrence: Recurrence;
   nextDate: string;
+  /** Vertragsbeginn (gilt ab), optional; steuert den Lauf nicht (#3274) */
+  startDate: string | null;
   endDate: string | null;
   dueDays: number;
 }
@@ -78,6 +81,8 @@ export function leererDauerbeleg(today: string): DauerbelegValues {
     note: "",
     recurrence: "P1M",
     nextDate: naechsterMonatserster(today),
+    // Vorbelegt mit dem ersten Termin, änderbar; leer erlaubt (#3274)
+    startDate: naechsterMonatserster(today),
     endDate: null,
     dueDays: 0,
   };
@@ -388,4 +393,23 @@ export function entnahmenFolgenPosition(zeilen: readonly Betragszeile[]): Betrag
     const position = z.flaeche && z.parentKey ? zeilen.find((p) => p.zeilenKey === z.parentKey) : undefined;
     return position && position.taxRate !== z.taxRate ? { ...z, taxRate: position.taxRate } : z;
   });
+}
+
+/**
+ * Vertragszeitraum einer Vorlage für Liste und Detail (#3274): beide Grenzen „gilt ab … bis …“, nur Beginn „gilt ab …“,
+ * nur Ende „bis …“, ohne beide leer. Der Vertragsbeginn steuert den Lauf nicht, er steht nur an der Vorlage.
+ */
+export function zeitraumText(startDate: string | null | undefined, endDate: string | null | undefined): string {
+  if (startDate && endDate) return `gilt ab ${formatDate(startDate)} bis ${formatDate(endDate)}`;
+  if (startDate) return `gilt ab ${formatDate(startDate)}`;
+  if (endDate) return `bis ${formatDate(endDate)}`;
+  return "";
+}
+
+/**
+ * Beim Anlegen folgt der Vertragsbeginn dem ersten Termin, solange er ihm noch gleich ist (#3274): Wer den Termin
+ * verschiebt, meint den Vertragsbeginn mit; ein geändertes oder geleertes Feld bleibt, wie es ist.
+ */
+export function startMitTermin(startDate: string, alterTermin: string, neuerTermin: string): string {
+  return startDate !== "" && startDate === alterTermin ? neuerTermin : startDate;
 }

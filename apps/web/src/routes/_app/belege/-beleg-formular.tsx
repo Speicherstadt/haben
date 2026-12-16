@@ -77,7 +77,7 @@ export function DocumentForm({
       <Belegdaten f={f} data={data} />
 
       {/* Vorlagegrundlagen haben keine Buchungspositionen: Splits bleiben gespeichert, werden aber ausgeblendet (#3298) */}
-      {vorlage ? <AbschlagLautSchreiben doc={data.document} /> : <Positionen f={f} data={data} />}
+      {vorlage ? <AbschlagLautSchreiben doc={data.document} zeilen={data.abschlag} /> : <Positionen f={f} data={data} />}
       {/* Seltenes eingeklappt in einer Karte unter den Positionen, wie in Rechnung und Angebot (#355) */}
       <Accordion>
         <SteuerUndWaehrung f={f} data={data} />

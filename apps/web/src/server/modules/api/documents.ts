@@ -78,8 +78,13 @@ function documentOut(
   { document, amounts, positionen, cancellation, reentryId, company, inVorlage }: Loaded,
   request: ApiRequest,
 ): z.output<typeof documentSchema> {
+  // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Zeilen bleiben leer, die Splits nur gespeichert
+  const vorlagegrundlage = document.abgelegtAm !== null || inVorlage;
   return {
-    ...summaryOut({ ...document, inVorlage, category: belegKategorie(positionen), cancelledOn: cancellation?.date ?? null }, request.baseUrl),
+    ...summaryOut(
+      { ...document, inVorlage, category: vorlagegrundlage ? null : belegKategorie(positionen), cancelledOn: cancellation?.date ?? null },
+      request.baseUrl,
+    ),
     size: document.size,
     extractedBy: document.extractedBy,
     extractionError: document.extractionError,
@@ -92,7 +97,7 @@ function documentOut(
     vorsteuerAnteil: document.vorsteuerAnteil,
     vorsteuerAbzug: document.vorsteuerAbzug,
     amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
-    lines: positionen.map(({ category, description, taxRate, net, tax }) => ({ category, description, taxRate, net, tax })),
+    lines: vorlagegrundlage ? [] : positionen.map(({ category, description, taxRate, net, tax }) => ({ category, description, taxRate, net, tax })),
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, company),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
