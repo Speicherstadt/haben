@@ -3557,6 +3557,20 @@
       "when": 1797421025772,
       "tag": "0507_lohn_stufe_c_bestand",
       "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797422557501,
+      "tag": "0508_papierkram_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797422564481,
+      "tag": "0509_papierkram_api_trigger",
+      "breakpoints": true
     }
   ]
 }
