@@ -1,3 +1,4 @@
+import { land } from "../../../lib/land.ts";
 import { formatEuro, leistungsdatum, outgoingTaxIssues } from "@haben/core";
 import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
@@ -63,7 +64,7 @@ async function steuerProbleme(company: Company, behandlung: KorrekturBehandlung,
   return [
     ...sellerIssues(company, true).map((issue) => `Firmendaten: ${issue}`),
     ...(await versteuerungIssues(company, issueDate, q)),
-    ...outgoingTaxIssues(behandlung, null, company.kleinunternehmer, await kleinunternehmerAmLeistungstag(company, behandlung, leistungstag, q)),
+    ...outgoingTaxIssues(behandlung, null, company.kleinunternehmer, land.inland, await kleinunternehmerAmLeistungstag(company, behandlung, leistungstag, q)),
   ];
 }
 
