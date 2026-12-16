@@ -2,7 +2,7 @@ import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import type { ExternalJournal } from "./external-schema.ts";
+import type { ExternalImport } from "./external-schema.ts";
 
 describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in der EÜR (Postgres, #3262)", () => {
   let sql: postgres.Sql;
@@ -27,6 +27,7 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       values (1,'Erfundener Testbetrieb',${mode},${kr},'einzelunternehmen',${kleinunternehmer})`;
   }
 
+  type ExternalJournal = Extract<ExternalImport["entries"][number], { kind: "journal" }>;
   const buchung = (externalId: string, date: string, lines: ExternalJournal["lines"], settles?: string): ExternalJournal => ({
     kind: "journal",
     externalId,
