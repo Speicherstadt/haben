@@ -44,6 +44,15 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
     expect(log.every((row) => row.actor === actor)).toBe(true);
   });
 
+  it("sortiert zuerst nach Position und innerhalb jeder Position nach Name (#3242)", async () => {
+    await pages.createCustomPage(actor, { name: "Lager", url: "https://lager.example/", position: "after" });
+    await pages.createCustomPage(actor, { name: "Wiki", url: "https://wiki.example/", position: "before" });
+    await pages.createCustomPage(actor, { name: "Abholung", url: "https://abholung.example/", position: "after" });
+    await pages.createCustomPage(actor, { name: "Portal", url: "https://portal.example/", position: "before" });
+
+    expect((await pages.listCustomPages()).map((seite) => seite.name)).toEqual(["Portal", "Wiki", "Abholung", "Lager"]);
+  });
+
   it("speichert die Position und das Öffnen im selben Tab auch beim Bearbeiten", async () => {
     const input = { name: "Portal", url: "https://portal.example/" };
     const portal = await pages.createCustomPage(actor, { ...input, openMode: "same_tab", position: "before" });
