@@ -5,7 +5,8 @@ import { darf, type Rolle } from "../../../lib/rollen.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { loadFile } from "../../storage.ts";
-import { type Belegseiten, belegseiten } from "./belegseiten-merker.ts";
+import { belegseiten } from "./belegseiten-merker.ts";
+import { ersteSeite, vorschaubilder } from "./vorschaubild.ts";
 
 export type { Seitentext } from "./belegseiten-merker.ts";
 
@@ -22,9 +23,9 @@ const LESER = Symbol.for("haben.belegseiten");
 const prozessweit = globalThis as { [LESER]?: { leser: PdfReader; fuerNutzer: ReturnType<typeof belegseiten> } };
 
 /** Der gebaute Server nennt den Einstieg des Prozesses in PDF_WORKER_PATH, im Entwicklungsserver startet der Baustein seinen eigenen. */
-function seiten(nutzer: string): Belegseiten {
+function pdfDienst() {
   const vorhanden = prozessweit[LESER];
-  if (vorhanden) return vorhanden.fuerNutzer(nutzer);
+  if (vorhanden) return vorhanden;
   const einstieg = env().PDF_WORKER_PATH;
   const pdfLeser = createPdfReader({
     maxPages: SEITEN_HOECHSTENS,
@@ -33,7 +34,13 @@ function seiten(nutzer: string): Belegseiten {
   });
   const fuerNutzer = belegseiten(pdfLeser);
   prozessweit[LESER] = { leser: pdfLeser, fuerNutzer };
-  return fuerNutzer(nutzer);
+  return prozessweit[LESER];
+}
+
+export const vorschaubild = vorschaubilder((quelle) => ersteSeite(pdfDienst().leser, quelle));
+
+function seiten(nutzer: string) {
+  return pdfDienst().fuerNutzer(nutzer);
 }
 
 /**

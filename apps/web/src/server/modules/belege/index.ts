@@ -104,6 +104,5 @@ export {
   runDueDauerbelege,
 } from "./dauerbelege-lauf.ts";
 export { runDueTextebene } from "./textebene.ts";
-export { vorschaubild } from "./vorschaubild.ts";
-export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, belegSuche, type Seitentext, schliesseBelegseiten } from "./belegseiten.ts";
+export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, belegSuche, type Seitentext, schliesseBelegseiten, vorschaubild } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";
