@@ -3533,8 +3533,15 @@
     {
       "idx": 504,
       "version": "7",
-      "when": 1797417289083,
-      "tag": "0504_regelbesteuerung_stornopaare",
+      "when": 1797412264147,
+      "tag": "0504_lesbare_audit_eintraege",
+      "breakpoints": true
+    },
+    {
+      "idx": 505,
+      "version": "7",
+      "when": 1797417948575,
+      "tag": "0505_regelbesteuerung_stornopaare",
       "breakpoints": true
     }
   ]
