@@ -76,7 +76,7 @@ export function DunningDataCard({ draft, form }: CardProps) {
           )}
         </Field>
         <Field className="ek-halb" label="Neue Zahlungsfrist" error={form.error("dueDate")}>
-          {(control) => <DatumFeld {...control} value={form.dueDate} onChange={form.setDueDate} required />}
+          {(control) => <DatumFeld {...control} value={form.dueDate} onChange={form.setDueDate} onUngueltig={form.setDueDateInvalid} required />}
         </Field>
       </EditorHeaderGrid>
     </section>
@@ -157,7 +157,7 @@ function SurchargeFields({ draft, form }: CardProps) {
         <span id={flatFeeHint} className="field-hint" aria-live="polite">
           {form.flatFeeAllowed
             ? "Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Von Mahngebühr und Pauschale zählt nur der höhere Betrag."
-            : "Gilt nicht gegenüber Verbrauchern (§ 288 Abs. 5 BGB)."}
+            : "Die Verzugspauschale gilt nicht gegenüber Verbrauchern (§ 288 Abs. 5 BGB)."}
         </span>
       </div>
     </>

@@ -111,7 +111,7 @@ Im Formular legst du fest:
 
 | Feld | Bedeutung |
 |---|---|
-| Stufe | Vorschlag ist die nächste, frühere sind gesperrt; beim Wechsel kommen Mahngebühr, Einleitung und Schluss aus der Vorlage der Stufe. Was du selbst geändert hast, bleibt stehen |
+| Stufe | Vorschlag ist die nächste, frühere sind gesperrt; beim Wechsel setzt Haben Mahngebühr, Einleitung und Schluss der neuen Stufe ein. Was du selbst geändert hast, bleibt stehen |
 | Neue Zahlungsfrist | Vorschlag: heute plus die Frist aus den Einstellungen (10 Tage) |
 | Mahngebühr | Vorschlag je Stufe aus den Einstellungen, höchstens 1.000 € |
 | Verzugszinsen | Geschäftskunde: Basiszinssatz plus 9 Prozentpunkte, Verbraucher: plus 5 (§ 288 BGB). Taggenau ab dem Tag nach der Fälligkeit bis heute, auf 365 Tage, auf den offenen Betrag. Nur mit Basiszinssatz in den Einstellungen. |

@@ -18,35 +18,42 @@ import type { getDunningDraft } from "../../../../server/functions/dunning.ts";
 
 export type DunningDraft = Awaited<ReturnType<typeof getDunningDraft>>;
 
-/** Feld mit Vorschlag: folgt ihm, bis jemand etwas anderes einträgt; danach bleibt das Eigene stehen, auch ein geleertes Feld */
-function useProposal(proposal: string) {
+/** Vorschläge einer Stufe, wie sie in den Feldern stehen */
+const proposals = ({ texts, fees }: DunningDraft, level: DunningLevel) => ({ ...texts[level], fee: fees[level] ? formatDecimal(fees[level]) : "" });
+
+/** Feld mit Vorschlag: folgt ihm, bis jemand etwas anderes einträgt; steht wieder der Vorschlag darin, folgt es ihm weiter */
+function useProposal(proposal: string): [string, (value: string) => void] {
   const [own, setOwn] = useState<string | null>(null);
-  return { value: own ?? proposal, set: (value: string) => setOwn(value === proposal ? null : value), changed: own !== null };
+  return [own ?? proposal, (value) => setOwn(value === proposal ? null : value)];
 }
 
-/** Stufe mit Gebühr, Einleitung und Schluss: Eine andere Stufe bringt ihre eigenen Vorschläge mit, selbst Eingetragenes bleibt */
-function useDunningLevel(draft: DunningDraft) {
-  const [level, chooseLevel] = useState<DunningLevel>(draft.level);
-  const [openedLevel] = useState(draft.level);
-  const intro = useProposal(draft.texts[level].intro);
-  const closing = useProposal(draft.texts[level].closing);
-  const fee = useProposal(draft.fees[level] ? formatDecimal(draft.fees[level]) : "");
-  const { ansprechpartner } = draft.invoice;
+/**
+ * Stufe mit Gebühr, Einleitung und Schluss: Eine andere Stufe bringt ihre eigenen Vorschläge mit, selbst Eingetragenes
+ * bleibt. Es gelten die Vorschläge vom Öffnen: Lädt die Seite vor der erneuten Rückfrage neu, tauscht sich nichts ungesehen aus
+ */
+function useDunningLevel(opened: DunningDraft) {
+  const [level, chooseLevel] = useState<DunningLevel>(opened.level);
+  const proposal = proposals(opened, level);
+  const [intro, setIntro] = useProposal(proposal.intro);
+  const [closing, setClosing] = useProposal(proposal.closing);
+  const [fee, setFee] = useProposal(proposal.fee);
+  const before = proposals(opened, opened.level);
 
   return {
-    ...{ level, chooseLevel, intro: intro.value, setIntro: intro.set, closing: closing.value, setClosing: closing.set, fee: fee.value, setFee: fee.set },
-    placeholders: placeholderGroups(MAHNUNG_PLATZHALTER, { ansprechpartner }),
-    introMissing: !mahnText(intro.value, ansprechpartner).trim(),
-    levelChanged: level !== openedLevel || intro.changed || closing.changed || fee.changed,
+    fields: { level, chooseLevel, intro, setIntro, closing, setClosing, fee, setFee },
+    levelChanged: level !== opened.level || intro !== before.intro || closing !== before.closing || fee !== before.fee,
   };
 }
 
 /** Zustand des Mahnungseditors: Felder, Forderung, Prüfung und die Eingabe für Vorschau, Entwurf und Erstellen */
 export function useDunningForm(draft: DunningDraft) {
-  const { introMissing, levelChanged, ...fields } = useDunningLevel(draft);
+  const [opened] = useState(draft);
+  const { fields, levelChanged } = useDunningLevel(opened);
   const { level, intro, closing, fee } = fields;
+  const { ansprechpartner } = draft.invoice;
   const [dueDate, setDueDate] = useState(draft.dueDate);
-  const [openedDueDate] = useState(draft.dueDate);
+  // Einen Text, der kein Datum ist, kennt nur das Feld; `dueDate` bleibt dann der alte Tag
+  const [dueDateInvalid, setDueDateInvalid] = useState(false);
   const [interest, setInterest] = useState<CustomerType | "">("");
   // Das Häkchen bleibt gemerkt: Nach einem Umweg über „Verbraucher“ gilt es wieder
   const [flatFeeChecked, setFlatFee] = useState(false);
@@ -67,15 +74,16 @@ export function useDunningForm(draft: DunningDraft) {
   const { form, error, check } = useSubmitCheck({
     dueDate: dueDate > draft.date ? null : `Wähle einen Tag nach dem ${formatDate(draft.date)}.`,
     fee: feeError,
-    intro: introMissing ? "Trag eine Einleitung ein." : null,
+    intro: !mahnText(intro, ansprechpartner).trim() ? "Trag eine Einleitung ein." : null,
   });
 
   return {
     ...fields,
-    ...{ dueDate, setDueDate, flatFee, setFlatFee, flatFeeAllowed: allowed, interest, setInterest },
+    placeholders: placeholderGroups(MAHNUNG_PLATZHALTER, { ansprechpartner }),
+    ...{ dueDate, setDueDate, setDueDateInvalid, flatFee, setFlatFee, flatFeeAllowed: allowed, interest, setInterest },
     ...{ amounts, form, error, check },
     /** Seit dem Öffnen geändert: Beim Verlassen fragt Haben nach */
-    changed: levelChanged || dueDate !== openedDueDate || flatFeeChecked || interest !== "",
+    changed: levelChanged || dueDate !== opened.dueDate || dueDateInvalid || flatFeeChecked || interest !== "",
     input: {
       invoiceId: draft.invoice.id,
       level,

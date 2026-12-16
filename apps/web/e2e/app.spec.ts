@@ -725,9 +725,17 @@ test("Mahnung: Geändertes geht weder beim Wechsel der Stufe noch beim Verlassen
     await bestaetigen(page, "Ohne Speichern verlassen");
     await page.waitForURL(/\/rechnungen\/mahnwesen$/);
 
+    // Auch eine Frist, die noch kein Datum ist, zählt als Eingabe
+    await neueMahnung();
+    await page.getByLabel("Neue Zahlungsfrist", { exact: true }).fill("31.1");
+    await page.goBack();
+    await bestaetigen(page, "Ohne Speichern verlassen");
+    await page.waitForURL(/\/rechnungen\/mahnwesen$/);
+
     // Ohne Änderung fragt nichts, auch nicht nach einem Hin und Zurück der Stufe
     await neueMahnung();
     await pickOptionByKeyboard(stufe, "1. Mahnung");
+    await gebuehr.fill("");
     await pickOptionByKeyboard(stufe, "Zahlungserinnerung");
     await page.goBack();
     await page.waitForURL(/\/rechnungen\/mahnwesen$/);
@@ -788,6 +796,8 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     const vorher = (await rueckfrage.locator("dd").last().textContent()) ?? "";
     await expect(rueckfrage).not.toContainText("haben sich inzwischen geändert");
     await basiszins(327);
+    // Neue Vorschläge aus den Einstellungen kämen sonst ungesehen in die Mahnung
+    await mahnEinstellung("fees", { 1: 300, 2: 0, 3: 0 });
     // Auch wenn der neue Stand langsam lädt, fragt Haben erst mit ihm, nie noch einmal mit dem alten Betrag
     const langsam = async (route: Route) => {
       if (route.request().method() === "GET") await new Promise((fertig) => setTimeout(fertig, 1000));
@@ -807,6 +817,7 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     await expect(erstellen).toBeFocused();
     expect(page.url()).toBe(seite);
     await expect(schluss).toHaveValue("Eigener Schluss.");
+    await expect(gebuehr).toHaveValue("");
     await expect(forderung.getByRole("row", { name: /^Zinsen 12,27 % für/ })).toBeVisible();
     await expect(summen).toContainText(/Verzugszinsen 12,27\s%/);
 
@@ -835,6 +846,7 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     await expect(rueckfrage).toHaveCount(0);
     await page.unroute("**/_serverFn/**", spaeter);
   } finally {
+    await mahnEinstellung("fees", { 1: 0, 2: 0, 3: 0 });
     await basiszins(null);
   }
 });
