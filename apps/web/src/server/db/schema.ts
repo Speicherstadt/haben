@@ -1281,6 +1281,31 @@ export const auditLog = pgTable(
   (t) => [index("audit_log_at").on(t.at), index("audit_log_row").on(t.tableName, t.rowId), uniqueIndex("audit_log_seq").on(t.seq)],
 );
 
+/** Stand ab dem Tag der Umstellung oder dem angegebenen Tag. Die ID ist die Kettenposition der Firmendaten (#2843). */
+export const kleinunternehmerChanges = pgTable(
+  "kleinunternehmer_changes",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .references(() => auditLog.seq),
+    effectiveDate: date("effective_date", { mode: "string" }).notNull(),
+    kleinunternehmer: boolean("kleinunternehmer").notNull(),
+    explicitDate: boolean("explicit_date").notNull(),
+    /** Eine unbestätigte Neuanlage zählt nur für die strenge Sperre ab ihrem Tag, außer die Firma hat die Vorgabe schon benutzt. */
+    source: text("source", { enum: ["setting", "used_default", "reset"] })
+      .notNull()
+      .default("setting"),
+  },
+  (t) => [
+    check("kleinunternehmer_changes_date", sql`isfinite(${t.effectiveDate}) and ${t.effectiveDate} >= '0001-01-01'`),
+    check(
+      "kleinunternehmer_changes_source",
+      sql`${t.source} = 'setting' or (${t.source} in ('used_default', 'reset') and not ${t.kleinunternehmer} and not ${t.explicitDate})`,
+    ),
+    check("kleinunternehmer_changes_explicit", sql`not ${t.kleinunternehmer} or not ${t.explicitDate}`),
+  ],
+);
+
 /** Kopf der Kette im Audit-Log, genau eine Zeile; nur der Trigger auf audit_log schreibt sie fort. */
 export const auditChain = pgTable(
   "audit_chain",

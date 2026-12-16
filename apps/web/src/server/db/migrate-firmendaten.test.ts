@@ -101,7 +101,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       // Briefkopf-Profil mit dem bisherigen Layout für die eingerichtete Firma (Migration 0312, #113)
       // Dazu der Nachtrag von vat_items_since, das 0138 vor seinem Audit-Trigger anlegt, mit Hinweis (Migration 0339, #861)
       // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038); dann die Formate der Siegel und, wenn es
-      // schon Siegel gab, der Hinweis auf ihre Umstellung (Migration 0480, #2780)
+      // schon Siegel gab, der Hinweis auf ihre Umstellung (Migration 0480, #2780) und die beiden Wechsel aus dem Protokoll (#2843).
       const audit = await sql`select * from audit_log order by seq`;
       const { formate, spaeter } = await siegelFormate(sql);
       const [{ bestand }] = (await sql`select count(*)::int as bestand from seals where format = 0`) as unknown as [{ bestand: number }];
@@ -116,6 +116,8 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ...(bestand > 0 ? [["seal_documents", "INSERT"]] : []),
         // Spätere Formate und Arten legt je eine eigene Migration an (siegelFormate)
         ...Array.from({ length: spaeter }, () => ["seal_formats", "INSERT"]),
+        ["kleinunternehmer_changes", "INSERT"],
+        ["kleinunternehmer_changes", "INSERT"],
       ]);
       expect(await sql`select * from journal_entries order by id`).toEqual(before.entries.map((entry) => ({ ...entry, gbr_partner_number: null })));
       expect(await sql`select to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung' as value from journal_lines l order by id`).toEqual(before.lines);

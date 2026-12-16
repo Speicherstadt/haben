@@ -3487,6 +3487,20 @@
       "when": 1797370523765,
       "tag": "0497_abrechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1797411844385,
+      "tag": "0498_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1797411846872,
+      "tag": "0499_kleinunternehmer_changes_trigger",
+      "breakpoints": true
     }
   ]
 }
