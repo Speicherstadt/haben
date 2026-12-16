@@ -24,14 +24,11 @@ function festgehalten(tx: Tx, von: string | null, bis: string | null = null) {
 
 // Der Tag nach der letzten offenen Buchung kann ein Stornopaar trennen (#2842).
 // Jedes dann allein stehende Storno verschiebt den Vorschlag mindestens einen Tag weiter.
-async function ersterFreierTag(tx: Tx, gesperrtBis: string, spaetestens: string) {
-  let tag = tagDanach(gesperrtBis);
-  while (tag <= spaetestens) {
-    const [eintrag] = await festgehalten(tx, tag);
-    if (!eintrag) return tag;
-    tag = tagDanach(eintrag.datum);
-  }
-  return null;
+async function ersterFreierTag(tx: Tx, gesperrtBis: string, spaetestens: string): Promise<string | null> {
+  const tag = tagDanach(gesperrtBis);
+  if (tag > spaetestens) return null;
+  const [eintrag] = await festgehalten(tx, tag);
+  return eintrag ? ersterFreierTag(tx, eintrag.datum, spaetestens) : tag;
 }
 
 /** Warum der Tag nicht geht, mit dem frühesten möglichen, wo es einen gibt; null = frei */
