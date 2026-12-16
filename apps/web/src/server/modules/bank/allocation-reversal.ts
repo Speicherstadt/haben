@@ -45,8 +45,26 @@ export async function reverseAllocation(actor: string, allocationId: string, dat
   });
 }
 
-/** Wie reverseAllocation, innerhalb der withActor-Transaktion des Aufrufers (z. B. gemeinsamer Belegstorno). */
+/**
+ * Sperrt die Umsätze der Zuordnungen vor dem ersten Eintrag ins Änderungsprotokoll, wie lockTransaction beim Zuordnen. Sonst
+ * sperrte sie erst der Trigger allocations_check beim Commit: Deadlock mit einem Abruf, der sie hält und auf das Protokoll wartet.
+ */
+export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[]): Promise<void> {
+  const umsaetze = tx.select({ id: schema.allocations.transactionId }).from(schema.allocations).where(inArray(schema.allocations.id, allocationIds));
+  await tx
+    .select({ id: schema.bankTransactions.id })
+    .from(schema.bankTransactions)
+    .where(inArray(schema.bankTransactions.id, umsaetze))
+    .orderBy(asc(schema.bankTransactions.id))
+    .for("update");
+}
+
+/**
+ * Wie reverseAllocation, innerhalb der withActor-Transaktion des Aufrufers (z. B. gemeinsamer Belegstorno). Wer mehrere
+ * Zuordnungen aufhebt, sperrt ihre Umsätze vorher zusammen (lockAllocatedTransactions).
+ */
 export async function reverseAllocationIn(tx: Tx, allocationId: string, date: string): Promise<void> {
+  await lockAllocatedTransactions(tx, [allocationId]);
   const [allocation] = await tx.select().from(schema.allocations).where(eq(schema.allocations.id, allocationId)).for("update");
   if (!allocation || allocation.reversesId) throw new BankError("Zuordnung nicht gefunden.");
   const [already] = await tx.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.reversesId, allocationId));

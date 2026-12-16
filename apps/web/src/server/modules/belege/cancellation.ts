@@ -4,7 +4,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
-import { documentBankAllocations, lockCash, reverseAllocationIn, reverseDocumentCashEntry } from "../bank/index.ts";
+import { documentBankAllocations, lockAllocatedTransactions, lockCash, reverseAllocationIn, reverseDocumentCashEntry } from "../bank/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { belegZeilen } from "./belegbuchung.ts";
@@ -78,6 +78,7 @@ async function reverseConfirmedAllocations(tx: Tx, doc: Pick<Document, "id" | "p
     throw new DocumentError("Die Bankzuordnungen haben sich geändert. Lade den Beleg neu und bestätige den aktuellen Umfang.");
   }
   const groups = new Map(allocations.map((a) => [a.splitId ?? a.id, a.id]));
+  await lockAllocatedTransactions(tx, [...groups.values()]);
   // Originale bleiben nachvollziehbar (§ 146 Abs. 4 AO); scheitert der Storno, werden auch die Bankgegenzeilen zurückgerollt.
   // https://www.gesetze-im-internet.de/ao_1977/__146.html
   for (const allocationId of groups.values()) await reverseAllocationIn(tx, allocationId, date);

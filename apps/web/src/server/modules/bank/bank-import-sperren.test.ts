@@ -2,6 +2,7 @@ import { type EbTransaction, enableBankingStatement, type ParsedStatement, trans
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
 
 const fenster = { dateFrom: "2026-10-01", dateTo: "2026-10-31" };
@@ -26,6 +27,8 @@ describe.skipIf(!testDatabaseUrl)("Sperrreihenfolge beim Bankimport (Postgres)",
     bank = await import("./index.ts");
     vertrag = await import("./import-batch.ts");
     neutralisierung = await import("./neutralisierung.ts");
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, kleinunternehmer)
+      values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR03', 'ist', 'einzelunternehmen', false)`;
   }, 60_000);
 
   afterAll(async () => {
@@ -42,32 +45,23 @@ describe.skipIf(!testDatabaseUrl)("Sperrreihenfolge beim Bankimport (Postgres)",
     throw new Error(`Die erwartete Sperrwartezeit auf Prozess ${sperrenderPid} ist ausgeblieben.`);
   }
 
-  /**
-   * Speichert einen Abruf, während jemand die ersten beiden Umsätze verrechnet. Eine Sperre auf dem dritten hält den Abruf an, der die
-   * beiden davor schon gesperrt hat; die Verrechnung wartet wiederum auf den Abruf. Liefert die Fehler beider Vorgänge.
-   */
-  async function parallelZurVerrechnung([transactionId, counterTransactionId, gesperrt]: string[], speichern: () => Promise<unknown>) {
-    const pausierer = (await import("postgres")).default(testDatabaseUrl!, { max: 1 });
+  /** Startet Vorgänge, während eine eigene Verbindung Sperren hält, und gibt sie danach frei. Liefert die Fehler der Vorgänge. */
+  async function beiGehaltenerSperre(
+    ablauf: (halter: postgres.TransactionSql, pid: number, starte: (vorgang: () => Promise<unknown>) => void) => Promise<unknown>,
+  ) {
+    const verbindung = (await import("postgres")).default(testDatabaseUrl!, { max: 1 });
     const parallel: Promise<unknown>[] = [];
     try {
-      await pausierer.begin(async (sitzung) => {
-        const [session] = await sitzung<{ pid: number }[]>`select pg_backend_pid() as pid`;
-        await sitzung`select id from bank_transactions where id = ${gesperrt!} for update`;
-        const abrufErgebnis = speichern();
-        parallel.push(abrufErgebnis);
-        void abrufErgebnis.catch(() => {});
-        const abrufPid = await warteAufSperre(session!.pid);
-        const verrechnung = neutralisierung.neutralizeTransactions("test", {
-          transactionId: transactionId!,
-          counterTransactionId: counterTransactionId!,
-          note: "Kartenverifizierung aufgehoben",
+      await verbindung.begin(async (halter) => {
+        const [session] = await halter<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        await ablauf(halter, session!.pid, (vorgang) => {
+          const ergebnis = vorgang();
+          parallel.push(ergebnis);
+          void ergebnis.catch(() => {});
         });
-        parallel.push(verrechnung);
-        void verrechnung.catch(() => {});
-        await warteAufSperre(abrufPid);
       });
     } finally {
-      await pausierer.end();
+      await verbindung.end();
     }
     const ergebnisse = await Promise.allSettled(parallel);
     return ergebnisse.flatMap((ergebnis) => {
@@ -76,6 +70,38 @@ describe.skipIf(!testDatabaseUrl)("Sperrreihenfolge beim Bankimport (Postgres)",
       return [cause?.code ?? cause?.message];
     });
   }
+
+  /**
+   * Speichert einen Abruf, während jemand die ersten beiden Umsätze verrechnet. Eine Sperre auf dem dritten hält den Abruf an, der die
+   * beiden davor schon gesperrt hat; die Verrechnung wartet wiederum auf den Abruf. Liefert die Fehler beider Vorgänge.
+   */
+  const parallelZurVerrechnung = ([transactionId, counterTransactionId, gesperrt]: string[], speichern: () => Promise<unknown>) =>
+    beiGehaltenerSperre(async (halter, pid, starte) => {
+      await halter`select id from bank_transactions where id = ${gesperrt!} for update`;
+      starte(speichern);
+      const abrufPid = await warteAufSperre(pid);
+      starte(() =>
+        neutralisierung.neutralizeTransactions("test", {
+          transactionId: transactionId!,
+          counterTransactionId: counterTransactionId!,
+          note: "Kartenverifizierung aufgehoben",
+        }),
+      );
+      await warteAufSperre(abrufPid);
+    });
+
+  /**
+   * Speichert einen Abruf, während eine Aufhebung läuft. Das gehaltene Änderungsprotokoll hält erst die Aufhebung an; der Abruf stellt
+   * sich dahinter an, am Umsatz oder am Protokoll. Liefert die Fehler beider Vorgänge.
+   */
+  const parallelZurAufhebung = (aufheben: () => Promise<unknown>, speichern: () => Promise<unknown>) =>
+    beiGehaltenerSperre(async (halter, pid, starte) => {
+      await halter`select pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
+      starte(aufheben);
+      const aufhebungPid = await warteAufSperre(pid);
+      starte(speichern);
+      await warteAufSperre(aufhebungPid);
+    });
 
   function abruf(iban: string, art: "mit Quellenbindung" | "ohne Quellenbindung", transactions: EbTransaction[]) {
     const fetchId = crypto.randomUUID();
@@ -164,27 +190,62 @@ describe.skipIf(!testDatabaseUrl)("Sperrreihenfolge beim Bankimport (Postgres)",
   }, 30_000);
 
   it("behält beim FinTS-Abruf einen Umsatz, der währenddessen zugeordnet wird", async () => {
-    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, kleinunternehmer)
-      values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR03', 'ist', 'einzelunternehmen', false)`;
     const { ids, speichern, verdacht } = await fintsKonto("DE12500105170648489890", 4, [zeile("2026-10-19", "Eins")], [zeile("2026-10-20", "Eins")]);
-    const zuordnung = (await import("postgres")).default(testDatabaseUrl!, { max: 1 });
-    const parallel: Promise<unknown>[] = [];
-    try {
-      await zuordnung.begin(async (sitzung) => {
-        const [session] = await sitzung<{ pid: number }[]>`select pg_backend_pid() as pid`;
-        await sitzung`select id from bank_transactions where id = ${ids[0]!} for update`;
-        const abrufErgebnis = speichern();
-        parallel.push(abrufErgebnis);
-        void abrufErgebnis.catch(() => {});
-        await warteAufSperre(session!.pid);
-        await sitzung`insert into allocations (transaction_id, kind, amount) values (${ids[0]!}, 'privat', 1000)`;
-      });
-    } finally {
-      await zuordnung.end();
-    }
-    await Promise.all(parallel);
+    const fehler = await beiGehaltenerSperre(async (halter, pid, starte) => {
+      await halter`select id from bank_transactions where id = ${ids[0]!} for update`;
+      starte(speichern);
+      await warteAufSperre(pid);
+      await halter`insert into allocations (transaction_id, kind, amount) values (${ids[0]!}, 'privat', 1000)`;
+    });
+    expect(fehler).toEqual([]);
     const [neu] = await sql<{ id: string }[]>`select t.id from bank_transactions t join bank_transactions alt on alt.bank_account_id = t.bank_account_id
       where alt.id = ${ids[0]!} and t.id <> alt.id`;
     expect(await verdacht()).toEqual([neu!.id]);
   }, 30_000);
+
+  it("hebt eine Zuordnung ohne Deadlock parallel zu einem FinTS-Abruf auf", async () => {
+    const { ids, speichern, verdacht } = await fintsKonto("DE75512108001245126199", 5, [zeile("2026-10-19", "Eins")], [zeile("2026-10-20", "Eins")]);
+    await bank.allocate("test", { kind: "privat", transactionId: ids[0]!, amount: 10_00 });
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${ids[0]!}`;
+    expect(await parallelZurAufhebung(() => bank.reverseAllocation("test", zuordnung!.id, "2026-10-19"), speichern)).toEqual([]);
+    // Der Abruf hat gewartet und sieht den alten Umsatz wieder offen
+    expect(await verdacht()).toEqual(ids);
+  }, 30_000);
+
+  it.each([0, 1])(
+    "storniert einen Beleg mit zwei Zahlungen ohne Deadlock parallel zu einem FinTS-Abruf, der Zahlung %i neu liefert",
+    async (neu) => {
+      const belege = await import("../belege/index.ts");
+      const { id } = await belege.uploadDocument("test", {
+        bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, neu]),
+        filename: `raten-${neu}.jpg`,
+      });
+      await belege.updateDocument(
+        "test",
+        id,
+        mitKontierung({
+          supplierName: "Musterlieferant GmbH",
+          supplierUstId: "",
+          invoiceNumber: `RATEN-${neu}`,
+          documentDate: "2026-10-15",
+          dueDate: null,
+          category: "software",
+          payment: "bank",
+          note: "",
+          amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00 }],
+        }),
+      );
+      await belege.bookDocument("test", id);
+      const bestand = [zeile("2026-10-19", "Rate 1", -60_00), zeile("2026-10-19", "Rate 2", -59_00)];
+      const iban = ["DE02500105170137075030", "DE27100777770209299700"][neu]!;
+      const { ids, speichern, verdacht } = await fintsKonto(iban, 6 + neu, bestand, [{ ...bestand[neu]!, bookingDate: "2026-10-20" }]);
+      for (const [index, transactionId] of ids.entries())
+        await bank.allocate("test", { kind: "document", documentId: id, transactionId, amount: bestand[index]!.amount });
+      const allocationIds = (await bank.documentBankAllocations(id)).map((zuordnung) => zuordnung.id);
+      const stornieren = () => belege.cancelDocument("test", id, { reason: "Falscher Beleg", allocationIds }, "2026-10-21");
+      expect(await parallelZurAufhebung(stornieren, speichern)).toEqual([]);
+      expect(await verdacht()).toEqual([ids[neu]]);
+    },
+    30_000,
+  );
 });
