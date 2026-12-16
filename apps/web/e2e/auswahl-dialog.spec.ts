@@ -163,40 +163,43 @@ test("Rollt das Fenster bei offener Liste, bleibt sie offen, auch wenn das Feld 
   await expect(page.getByRole("dialog", { name: "Neuen Kunden anlegen" })).toBeVisible();
 });
 
-test("Umsatzsteuer am Listenrand: Die Bezeichnung bleibt unter dem Mauszeiger, der Klick wählt den Eintrag (#3321)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gehe(page, "/rechnungen/neu");
-  await editorAbschnittOeffnen(page, "Steuer und Währung");
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  await feld.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await feld.click();
-  const name = TAX_TREATMENTS.reverse_charge.label;
-  const eintrag = page.getByRole("option", { name, exact: true });
-  // Nur die Bezeichnung ist sichtbar, die Beschreibung liegt noch unter dem Listenrand.
-  await eintrag.evaluate((element) => {
-    const liste = element.closest('[role="listbox"]')!;
-    liste.scrollTop += element.getBoundingClientRect().bottom - liste.getBoundingClientRect().bottom;
-  });
-  const beschreibung = page.locator(".combobox-option").filter({ has: eintrag }).locator(".option-list-description");
-  await expect(beschreibung).not.toBeInViewport({ ratio: 1 });
-  const r = await rahmen(eintrag);
-  const x = r.x + r.width / 2;
-  const y = r.y + r.height / 2;
-  await page.mouse.move(x, y);
-  await expect(eintrag).toHaveAttribute("aria-selected", "true");
-  // Ein Locator-Klick würde dem verschobenen Ziel folgen.
-  await page.mouse.down();
-  expect(await trifft(eintrag, x, y)).toBe(true);
-  await page.mouse.up();
-  await expect(feld).toContainText(name);
-  await expect(feld).toHaveAttribute("aria-expanded", "false");
+for (const eingabe of ["Maus", "Tastatur, dann Maus"] as const) {
+  test(`Umsatzsteuer am Listenrand (${eingabe}): Die Bezeichnung bleibt unter dem Zeiger und lässt sich wählen (#3321)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gehe(page, "/rechnungen/neu");
+    await editorAbschnittOeffnen(page, "Steuer und Währung");
+    const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+    await feld.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await feld.click();
+    if (eingabe === "Tastatur, dann Maus") await feld.press("Home");
+    const name = TAX_TREATMENTS.reverse_charge.label;
+    const eintrag = page.getByRole("option", { name, exact: true });
+    // Nur die Bezeichnung ist sichtbar, die Beschreibung liegt noch unter dem Listenrand.
+    await eintrag.evaluate((element) => {
+      const liste = element.closest('[role="listbox"]')!;
+      liste.scrollTop += element.getBoundingClientRect().bottom - liste.getBoundingClientRect().bottom;
+    });
+    const beschreibung = page.locator(".combobox-option").filter({ has: eintrag }).locator(".option-list-description");
+    await expect(beschreibung).not.toBeInViewport({ ratio: 1 });
+    const r = await rahmen(eintrag);
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    await page.mouse.move(x, y);
+    await expect(eintrag).toHaveAttribute("aria-selected", "true");
+    // Ein Locator-Klick würde dem verschobenen Ziel folgen.
+    await page.mouse.down();
+    expect(await trifft(eintrag, x, y)).toBe(true);
+    await page.mouse.up();
+    await expect(feld).toContainText(name);
+    await expect(feld).toHaveAttribute("aria-expanded", "false");
 
-  // Beim Öffnen und mit der Tastatur soll die ganze Zeile ins Bild rollen.
-  await feld.click();
-  await expect(beschreibung).toBeInViewport({ ratio: 1 });
-  await feld.press("End");
-  await expect(page.getByRole("option").last()).toBeInViewport({ ratio: 1 });
-});
+    // Beim Öffnen und mit der Tastatur soll die ganze Zeile ins Bild rollen.
+    await feld.click();
+    await expect(beschreibung).toBeInViewport({ ratio: 1 });
+    await feld.press("End");
+    await expect(page.getByRole("option").last()).toBeInViewport({ ratio: 1 });
+  });
+}
 
 // Desktop: Umsatzsteuer etwas unter der Mitte, die Liste füllt nach oben bis unter den Seitenkopf. Handy: Kunde oben auf der
 // Seite, die Liste geht nach unten über die stehende Aktionsleiste
