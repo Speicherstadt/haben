@@ -2,6 +2,7 @@ import {
   AUFLADUNG,
   formatEuro,
   istNichtSteuerbareDirekteinnahme,
+  kalenderjahr,
   kategorieAnteil,
   kategorieArt,
   kategorieFehler,
@@ -184,7 +185,7 @@ export function KategorieFelder(props: KategorieFelderProps) {
 
 function LeistungszeitraumHinweis({ tag, options }: { tag: string; options: KategorieOptionen }) {
   const monat = options.gemeldeteMonate?.includes(tag.slice(0, 7));
-  const jahr = options.gemeldeteUstJahre?.includes(Number(tag.slice(0, 4)));
+  const jahr = options.gemeldeteUstJahre?.includes(kalenderjahr(tag));
   if (!monat && !jahr) return null;
   const meldung = monat && jahr ? "Voranmeldung und Jahreserklärung sind" : monat ? "Die Voranmeldung ist" : "Die Jahreserklärung ist";
   return (

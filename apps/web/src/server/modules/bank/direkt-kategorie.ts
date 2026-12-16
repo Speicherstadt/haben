@@ -89,10 +89,14 @@ export async function gemeldeteUstJahre() {
 
 /** Die Journalsperre (0098) sieht nur den Zahlungstag. Der Leistungstag kann im Vorjahr liegen. */
 async function pruefeLeistungsjahr(tx: Tx, tag: string) {
-  const jahr = Number(tag.slice(0, 4));
   await tx.execute(sql`select haben_lock_audit_chain()`);
-  const [abschluss] = await tx.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, jahr));
-  if (abschluss) throw new KategorieError(`Das Leistungsjahr ${jahr} ist abgeschlossen. Eine Direktbuchung für diese Leistung ist nicht mehr möglich.`);
+  // Derselbe Jahresbezug wie bei der Abschlusssperre haben_check_year_open aus Migration 0491.
+  const [abschluss] = await tx
+    .select({ year: schema.yearClosings.year })
+    .from(schema.yearClosings)
+    .where(eq(schema.yearClosings.year, sql`haben_wirtschaftsjahr(${tag}::date)`));
+  if (abschluss)
+    throw new KategorieError(`Das Leistungsjahr ${abschluss.year} ist abgeschlossen. Eine Direktbuchung für diese Leistung ist nicht mehr möglich.`);
 }
 
 /** Buchung eines Teils eines Umsatzes auf eine Kategorie; lehnt ab, was ohne Beleg nicht richtig zu buchen ist */
