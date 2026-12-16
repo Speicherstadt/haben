@@ -94,7 +94,7 @@ Hat die Bilanz eine Vorjahresspalte, steht der Vorjahresstichtag darunter; was d
 **Jahr abschließen:** Wenn die Steuerberatung den Abschluss freigegeben hat, schließt der Knopf **‹Jahr› abschließen** (etwa „2025 abschließen“) im Abschnitt **Jahr abschließen** das Jahr ab, nach einer Rückfrage mit Häkchen. Vorher muss das Jahr vorbei sein. Haben prüft zusätzlich:
 
 - Die AfA aller Anlagen und jeder Beleg mit Datum im Jahr sind gebucht.
-- Für jeden Monat, den **Monat abrechnen** rechnen kann, liegt ab dem ersten festgeschriebenen Monat eine gültige, festgeschriebene und gebuchte Lohnabrechnung vor; Entwürfe sperren immer.
+- Für jeden Monat, den **Monat abrechnen** rechnen kann, liegt ab dem ersten festgeschriebenen Monat eine gültige, festgeschriebene und gebuchte Lohnabrechnung vor. Bearbeitbare Entwürfe sperren immer.
 - Die Vortragskonten sind ausgeglichen, die Saldenvortragskonten 9000 bis 9009 zusammen; jedes Konto mit Saldo ist der Bilanz oder GuV zugeordnet und Aktiva und Passiva stimmen überein.
 
 Unter **Offene Punkte** stehen:

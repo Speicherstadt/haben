@@ -19,16 +19,14 @@ Unter **Personal › Lohn** legst du Mitarbeiter an, rechnest jeden Monat ab und
 
 ## Was Haben abrechnet
 
-Haben rechnet zwei Beschäftigungsarten ab.
-
 | Stufe | Beschäftigung | Was Haben rechnet |
 | --- | --- | --- |
 | A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers |
-| B | Minijob im gewerblichen Bereich mit Pauschsteuer | Pauschalen zur Kranken- und Rentenversicherung, Pauschsteuer 2 %, Umlagen und Insolvenzgeldumlage (trägt alles der Arbeitgeber); vom Lohn ab geht nur der Anteil zur Rentenversicherung, ohne Befreiung 3,6 %. Gerundet wird wie im Minijob-Rechner der Minijob-Zentrale |
+| B | Minijob im gewerblichen Bereich mit Pauschsteuer | Der Arbeitgeber zahlt Pauschalen zur Kranken- und Rentenversicherung, 2 % Pauschsteuer und die Umlagen einschließlich Insolvenzgeldumlage. Ohne Befreiung gehen 3,6 % für die Rentenversicherung vom Lohn ab, bei weniger als 175 € kann der [Mindestbeitrag](https://www.minijob-zentrale.de/DE/die-minijobs/rentenversicherungspflicht/detailseite.html) den Eigenanteil erhöhen. Haben rundet wie der Minijob-Rechner der Minijob-Zentrale. |
 
-**Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Den Zeitraum vermerkst du unter [Kein Lohn in Haben](#kein-lohn-in-haben). Der Vermerk allein bucht keinen Lohn.
+**Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
 
-Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammdaten, PDFs, Lohnkonten, Steueranmeldungen, Bescheinigungen und Buchungen erhalten. Die Abrechnungen lassen sich nur noch ansehen. Auch alte Entwürfe bleiben lesbar. Du kannst sie weder neu berechnen noch festschreiben oder löschen. Sie zählen im Jahresabschluss nicht als offene Abrechnungen.
+Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammdaten, PDFs, Lohnkonten, Steueranmeldungen, Bescheinigungen und Buchungen erhalten. Eine festgeschriebene Abrechnung kannst du noch nachbuchen, wenn die Buchung fehlt. Stornieren kannst du sie nicht mehr. Auch alte Entwürfe bleiben lesbar. Du kannst sie weder neu berechnen noch festschreiben oder löschen. Sie zählen im Jahresabschluss nicht als offene Abrechnungen.
 
 Nicht unterstützt sind:
 
@@ -52,7 +50,7 @@ Gerechnet wird mit den Werten eines Jahres: dem Programmablaufplan des BMF für 
     - Beim Gesellschafter-Geschäftsführer zusätzlich der Stand der Statusfeststellung (§ 7a SGB IV): Solange sie keine Versicherungsfreiheit ergeben hat, steht ein Hinweis an der Abrechnung; hat sie Versicherungspflicht ergeben, rechnet Haben ihn nicht mehr ohne Sozialversicherung.
 - **Lohnsteuerabzugsmerkmale (ELStAM):** Steuer-ID, Steuerklasse, Kinderfreibeträge und Kirchensteuermerkmal. Den Abruf über ELSTER gibt es noch nicht; du überträgst die Merkmale aus dem ELSTER-Portal (Arbeitgeber › ELStAM).
 - **Kranken- und Pflegeversicherung** für die Lohnsteuer des Geschäftsführers. Trag bei gesetzlicher Versicherung den Zusatzbeitrag der Kasse ein, bei privater Versicherung den Monatsbeitrag zur Basisabsicherung. Für die Pflegeversicherung zählen der Zuschlag für Kinderlose und die Kinder unter 25.
-- **Meldedaten der Sozialversicherung** (Stufe B): Versicherungsnummer, Personengruppe, Beitragsgruppenschlüssel und Tätigkeitsschlüssel. Haben rechnet nicht mit ihnen, druckt sie aber auf die Entgeltbescheinigung. Im Minijob zusätzlich Pauschsteuer, Befreiung von der Rentenversicherung und die Teilnahme am U1-Verfahren; die Sätze sind die der Minijob-Zentrale.
+- **Meldedaten der Sozialversicherung** (Stufe B): Versicherungsnummer, Personengruppe und Beitragsgruppenschlüssel stehen auf der Entgeltbescheinigung. Für das SV-Meldeportal brauchst du zusätzlich den Tätigkeitsschlüssel. Im Minijob zusätzlich Pauschsteuer, Befreiung von der Rentenversicherung und die Teilnahme am U1-Verfahren; die Sätze sind die der Minijob-Zentrale.
 
 Personalnummern vergibt Haben fortlaufend. Die Stammdaten in Stufe A und B lassen sich jederzeit ändern; eine Abrechnung hält den Stand fest, mit dem sie gerechnet ist.
 
@@ -101,11 +99,11 @@ Festgeschriebene Abrechnungen sind wie Rechnungen und Buchungen in der Datenbank
 
 ## Storno und Korrektur
 
-Eine festgeschriebene Abrechnung korrigierst du mit **Stornieren**. Haben
+Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornieren**. Haben
 
 - hält das Storno mit Tag und Grund in einer eigenen, versiegelten Zeile fest und lässt die Abrechnung selbst unverändert,
 - bucht gegen,
-- legt gleich einen neuen Entwurf für denselben Monat mit den aktuellen Stammdaten an. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
+- legt einen neuen Entwurf für denselben Monat an, wenn sich der Lohn mit den aktuellen Stammdaten berechnen lässt. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
 
 ## Buchung
 
@@ -238,6 +236,8 @@ Unter **Weitere Abgaben** findest du im Monat der Abgabe auch frühere Vermerke 
 
 ### Beitragsnachweis
 
+Für bereits abgerechnete Monate zählt die Beschäftigungsart der Festschreibung. Ein späterer Wechsel zum Minijob erzeugt für einen früheren Monat mit sozialversicherungspflichtiger Abrechnung weder einen Beitragsnachweis noch eine Minijob-Meldung.
+
 Der Beitragsnachweis für die Minijob-Zentrale (Betriebsnummer 98000006, Formular „Beitragsnachweis geringfügig Beschäftigte“) summiert die festgeschriebenen, nicht stornierten Minijob-Abrechnungen des Monats.
 
 - 6000 Pauschalbeiträge zur Krankenversicherung
@@ -247,7 +247,7 @@ Der Beitragsnachweis für die Minijob-Zentrale (Betriebsnummer 98000006, Formula
 
 Dazu die Gesamtsumme, den Zeitraum und die Termine. Hinweise am Nachweis:
 
-- Wer im Monat beschäftigt ist, aber noch keine festgeschriebene Abrechnung hat, fehlt in der Summe.
+- Wer im Monat einen Minijob hat, aber noch keine festgeschriebene Abrechnung, fehlt in der Summe.
 - Beitragsgruppen- oder Personengruppenschlüssel in den Stammdaten passen nicht zu dem, womit Haben gerechnet hat (6100, 6500, 0100 oder 0500 und 109 im Minijob). Haben ändert die Schlüssel nicht selbst.
 
 **Termine:** Fälligkeit der Beiträge und Frist des Nachweises stehen unter [Fristen](fristen.md#welche-fristen). Den Sitz der Kasse kennt Haben nicht und nimmt die Feiertage aller Länder; der Termin ist so nie zu spät, in manchen Monaten einen Tag früher als bei der Kasse.
@@ -263,9 +263,9 @@ Die Liste zeigt für jeden Minijob die DEÜV-Meldungen im Monat ihres Anlasses.
 | Jahresmeldung | 50 | erster Zahltag im neuen Jahr, spätestens 15. Februar (§ 10 DEÜV); entfällt bei Abmeldung zum 31. Dezember |
 | Sofortmeldung | 20 | spätestens bei Aufnahme der Beschäftigung, nur in den Branchen nach § 28a Abs. 4 SGB IV (Bau, Gastronomie, Transport, Gebäudereinigung, Friseure und weitere); Haben kennt die Branche nicht und führt keine Frist |
 
-- **Jede Meldung** zeigt Einzugsstelle, Versicherungsnummer, Name, Anschrift, Zeitraum, Personengruppe, Beitragsgruppe und Tätigkeitsschlüssel aus den Stammdaten.
-- **Ab- und Jahresmeldung** zeigen das in der Rentenversicherung beitragspflichtige Entgelt des Kalenderjahres in vollen Euro (§ 5 Abs. 4 DEÜV), die Steuer-ID, die Steuernummer der Firma und die Art der Besteuerung. Fehlt eine Abrechnung im Zeitraum, bleibt das Entgelt leer.
-- **Was Haben nicht kennt,** etwa die Staatsangehörigkeit oder den Geburtsort, steht als leeres Feld mit Hinweis da.
+- **An-, Ab- und Jahresmeldung** zeigen Einzugsstelle, Versicherungsnummer, Name, Anschrift, Zeitraum, Personengruppe, Beitragsgruppe und Tätigkeitsschlüssel aus den Stammdaten.
+- **Ab- und Jahresmeldung** zeigen das in der Rentenversicherung beitragspflichtige Entgelt des Kalenderjahres in vollen Euro (§ 5 Abs. 4 DEÜV), die Steuer-ID, die Steuernummer der Firma und die Art der Besteuerung. Das Entgelt bleibt leer, wenn eine Abrechnung fehlt oder der Lohn in einem Monat unter der Mindestbemessungsgrundlage für die Rentenversicherung lag und Haben deshalb mit dem Mindestbeitrag gerechnet hat.
+- Bei der **Anmeldung** wählst du die Staatsangehörigkeit im Portal.
 
 Den Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht meldet Haben nicht.
 
@@ -303,7 +303,7 @@ Der Gesellschafter-Geschäftsführer ohne Sozialversicherung hat keine Beiträge
 | Stand | Bedeutung |
 | --- | --- |
 | keine Bescheinigung | Nur Minijob mit Pauschsteuer: pauschal besteuerter Arbeitslohn wird nicht bescheinigt (§ 41b Abs. 6 EStG) |
-| noch nicht fertig | Lohnkonto noch nicht abgeschlossen, ein Monat ohne festgeschriebene Abrechnung oder ein Entwurf |
+| noch nicht fertig | Lohnkonto noch nicht abgeschlossen, ein Monat ohne festgeschriebene Abrechnung oder ein bearbeitbarer Entwurf |
 | nicht unterstützt | Ein Fall, den Haben nicht sicher bescheinigt, siehe unten |
 | bereit zur Übermittlung | Die Werte stehen fest |
 | übermittelt | Die zuletzt übermittelte Bescheinigung passt zu den Abrechnungen |
@@ -315,7 +315,7 @@ Der Gesellschafter-Geschäftsführer ohne Sozialversicherung hat keine Beiträge
 - Monate ohne Arbeitslohn (Großbuchstabe U),
 - ein Wechsel zwischen Minijob mit Pauschsteuer und Lohnsteuer nach den ELStAM im selben Jahr,
 - Eintritt oder Austritt im Lauf eines Monats,
-- ein Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, weil dann andere Regeln für die Zeilen 24 bis 26 gelten,
+- bei früheren Abrechnungen sozialversicherungspflichtig Beschäftigter ein Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, weil dann andere Regeln für die Zeilen 24 bis 26 gelten,
 - Lohn, der als sonstiger Bezug eines anderen Jahres gilt, wie [bei der Anmeldung](#nicht-unterstützt).
 
 ### Übermitteln
