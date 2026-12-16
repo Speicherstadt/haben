@@ -34,6 +34,9 @@ export const pdfToPageImages: PdfToImages = async (pdf, maxPages, scaleTo = SCAL
     if (zeitlimit.aborted || (error instanceof PdfError && error.code === "timeout")) {
       throw new ExtractionError("Das PDF ließ sich nicht rechtzeitig in Bilder umwandeln.", "pdf-zeitueberschreitung");
     }
+    if (error instanceof PdfError && error.code === "busy") {
+      throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
+    }
     throw new ExtractionError("Das PDF ließ sich nicht in Bilder umwandeln. Ist es beschädigt oder mit einem Passwort geschützt?", "pdf-unlesbar");
   }
 };
