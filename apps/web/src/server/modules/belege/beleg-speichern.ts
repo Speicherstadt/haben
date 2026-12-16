@@ -4,7 +4,7 @@ import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
 import { contactRoleProblem, loadCompany } from "../stammdaten/index.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
-import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
+import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 import { euroAmounts } from "./belegbetraege.ts";
@@ -46,7 +46,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
   // Fehlt das Feld (ältere Masken), bleibt der gespeicherte Merker stehen (#3005)
   const abrechnung = parsed.abrechnung === undefined ? previous.abrechnung : parsed.abrechnung;
   if (abrechnung && parsed.currency !== "EUR") throw new DocumentError(ABRECHNUNG_NUR_EURO);
-  const kosten = abrechnung ? positionenDerEingabe({ ...parsed, amounts: [] }, []) : null;
+  const kosten = abrechnung ? positionenDerAbrechnung(parsed) : null;
   // Ohne Kostenpositionen trägt die Differenz aus den Betragszeilen: der Eingabe, sonst den gespeicherten des Belegs
   const gegebeneBetraege =
     abrechnung && (kosten?.length ?? 0) === 0 && parsed.amounts.length === 0

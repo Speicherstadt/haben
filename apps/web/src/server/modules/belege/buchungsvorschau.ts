@@ -5,7 +5,7 @@ import { userMessage } from "../../errors.ts";
 import { kassenbestandProblem } from "../bank/index.ts";
 import { accountName, datumGesperrt, openBooks } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
+import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { belegbuchungPlanen, belegBuchungstagIn, kostenstellenProblem, leistungNochNichtAusgefuehrt, totalsOf, wirksameVorsteuer } from "./belegbuchung.ts";
 import { zahlungGetrennt } from "./belegzahlung.ts";
@@ -72,7 +72,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
         // Fehlt das Feld (ältere Masken), bleibt der gespeicherte Merker stehen.
         const abrechnung = parsed.data.abrechnung === undefined ? previous.abrechnung : parsed.data.abrechnung;
         if (abrechnung && parsed.data.currency !== "EUR") return { problem: ABRECHNUNG_NUR_EURO };
-        const kosten = abrechnung ? positionenDerEingabe({ ...parsed.data, amounts: [] }, []) : null;
+        const kosten = abrechnung ? positionenDerAbrechnung(parsed.data) : null;
         // Ohne Kostenpositionen trägt die Differenz aus den Betragszeilen: der Eingabe, sonst den gespeicherten des Belegs
         const gegebeneBetraege =
           abrechnung && (kosten?.length ?? 0) === 0 && parsed.data.amounts.length === 0

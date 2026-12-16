@@ -3547,8 +3547,15 @@
     {
       "idx": 506,
       "version": "7",
-      "when": 1797419839817,
-      "tag": "0506_korrektur_vor_start",
+      "when": 1797418789195,
+      "tag": "0506_regelbesteuerung_stornopaare",
+      "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1797421219810,
+      "tag": "0507_korrektur_vor_start",
       "breakpoints": true
     }
   ]

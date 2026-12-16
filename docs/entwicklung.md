@@ -633,6 +633,8 @@ Die Kategorien stehen in `EXPENSE_CATEGORIES` in `packages/core/src/kontenplan.t
 - `eigenesKonto`: Elternkategorie eines eigenen Kontos
 - `dauerbeleg`: Vorlage für Dauerbelege
 
+Für einen einzelnen Gegenstand setzt der Steckbrief zusätzlich `gegenstand: true`. Daran erkennt Haben, wann beim [Privatanteil](belege.md#privatanteil) die Mindestnutzung für den Vorsteuerabzug gilt.
+
 Ein neuer Eintrag erscheint automatisch in der Auswahl am Beleg, in der Anweisung für die KI-Auslesung, im Journal und in der EÜR. Ist er Aufwand, verlangt der Typecheck seine Zeile der Anlage EÜR (`EUER_CATEGORY_FIELDS` in `jahreserklaerung/annual.ts`) und seine Position in der E-Bilanz (`KATEGORIEN` in `ebilanz.ts`). Die Kategorie steht als Text am Beleg, eine Migration ist nicht nötig. Für übernommene Lexoffice-Belege kannst du in `apps/web/src/server/modules/archiv/legacy-open.ts` (`CATEGORY_HINTS`) ein Suchmuster ergänzen. Die Kontonummern stimmst du mit der Steuerberatung ab.
 
 ## Veröffentlichen

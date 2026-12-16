@@ -167,7 +167,7 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     };
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
-  // Gewicht sind die Nettokosten der Kostenzeile, damit die Differenz im Verhältnis der Kosten fällt; `distribute`
+  // Gewicht sind die Nettokosten der Kostenzeile, damit die Differenz im Verhältnis der Nettokosten fällt; `distribute`
   // verteilt centgenau und legt den Rundungsrest auf den größten Anteil. Ohne positives Gewicht in irgendeiner Zeile
   // hätte die Differenz keinen Verteilschlüssel und `distribute` lieferte lauter Nullen — dann bleibt die Auslesung
   // stehen, statt eine Aufteilung von 0 zu behaupten (#3062)
@@ -324,7 +324,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
 }
 
 /**
- * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Kostenpositionen
+ * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Nettokostenpositionen
  * auf deren Sätze geteilt. Die Positionen selbst tragen die Aufstellung der Kosten und werden nicht gebucht; `null` heißt,
  * die Differenz lässt sich auf diese Sätze nicht aufteilen.
  */
