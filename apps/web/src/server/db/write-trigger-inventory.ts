@@ -4,12 +4,14 @@ import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { frischeDatenbank } from "./frische-datenbank.ts";
+import { pruefeListe } from "./pruefliste.ts";
 import { readTriggerInventory } from "./trigger-inventory.ts";
 
 await frischeDatenbank(async (client) => {
   const db = drizzle(client);
   await migrate(db, { migrationsFolder: fileURLToPath(new URL("../../../drizzle", import.meta.url)) });
   const inventory = await readTriggerInventory(db);
+  if (process.argv.includes("--pruefliste")) await pruefeListe(client, inventory.sealedTables);
   const file = fileURLToPath(new URL("./trigger-inventory.json", import.meta.url));
   const formatted = spawnSync(process.execPath, ["--bun", "biome", "format", "--stdin-file-path", file], {
     input: JSON.stringify(inventory),

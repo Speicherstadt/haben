@@ -12,7 +12,7 @@ import {
 } from "@haben/core";
 import { euerTotals, euerUstUmgliedern, type AveuerAnlage, type ElsterClient, type ElsterResult, type EuerFigureKey, type EuerFigures } from "@haben/elster";
 import { and, desc, eq } from "drizzle-orm";
-import { iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
+import { afaBuchenStand, iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import { kleinunternehmerForYear, missingAnnualFields, loadCompany, versteuerungForYear, type CompanyField } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -181,9 +181,9 @@ export async function euerYear(year: number): Promise<EuerYear> {
   ]);
   // figures.arbeitszimmer trägt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide für den Hinweis
   const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
-  // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
+  // Negative Umsatzsteuer zwischen Zahlung und Erstattung umgliedern, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
-  const kuAbzuege = await kleinunternehmerAbzuege(year);
+  const kuAbzuege = await kleinunternehmerAbzuege(year, euer.importKuAbzuege);
   if (kuAbzuege !== undefined) roheFiguren.kleinunternehmerAbzuege = kuAbzuege;
   const { figures, umgliederungen: ustUmgliederung } = euerUstUmgliedern(roheFiguren, year);
   const anlagen: AveuerAnlage[] = assets
@@ -222,6 +222,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
     lohnUmJahreswechsel,
     ustUmJahreswechsel,
     vorauszahlungHinweis,
+    importHinweise: euer.importHinweise ?? [],
     zehnTage,
     ustUmgliederung,
   };
@@ -287,6 +288,8 @@ export async function annualOverview(year: number, today: string) {
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
       sent: euerAbgabe,
+      // Für den Knopf am Fehler zur fehlenden AfA (#2884)
+      afaBuchen: euer.pendingAssets + euer.pendingVehicles > 0 ? await afaBuchenStand(year, today) : null,
       iabBerichtigung,
       submitted: euerVermerk,
       erklaert: euerZeilen,

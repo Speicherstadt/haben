@@ -146,6 +146,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run db:generate` | Migration aus Schemaänderungen erzeugen (drizzle-kit) |
 | `bun run db:migrate` | Ausstehende Migrationen anwenden |
 | `bun run db:check-migrations <Zielbranch oder Commit>` | [Migrationen](#migrationen) mit Neuinstallation und Update prüfen |
+| `bun run db:pruefliste <Tabelle>` | [Prüfliste für eine neue Custom-Migration](#migrationen) ausgeben |
 | `bun run db:reconcile` | [Eigene Migrationen](#migrationen) mit dem aktuellen `main` abgleichen |
 | `bun run e2e` | Ende-zu-Ende-Tests mit Playwright (braucht `E2E_DATABASE_URL`, siehe [Ende-zu-Ende-Tests mit Playwright](#ende-zu-ende-tests-mit-playwright)) |
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
@@ -359,7 +360,7 @@ Trigger und Funktionen (Festschreibung, Versionierung, Audit-Log) kann drizzle-k
 cd apps/web && bun --bun drizzle-kit generate --custom --name=mein_trigger
 ```
 
-Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain`, `seals` oder die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`), auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen. Ausführen darf eine neue Funktion zunächst [jede Rolle (`PUBLIC`)](https://www.postgresql.org/docs/18/ddl-priv.html#DDL-PRIV-DEFAULT); eine Triggerfunktion mit `SECURITY DEFINER` bekommt deshalb `REVOKE EXECUTE … FROM PUBLIC` dazu (wie in `0475_triggerfunktionen_ohne_public.sql`), sonst meldet die Prüfung der Sperren sie.
+Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`. Schreibt sie in eine [nur von Triggern beschriebene Tabelle](architektur.md#unveränderbarkeit-und-manipulationserkennung), braucht sie auch `SECURITY DEFINER`. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen. Ausführen darf eine neue Funktion zunächst [jede Rolle (`PUBLIC`)](https://www.postgresql.org/docs/18/ddl-priv.html#DDL-PRIV-DEFAULT); eine Triggerfunktion mit `SECURITY DEFINER` bekommt deshalb `REVOKE EXECUTE … FROM PUBLIC` dazu (wie in `0475_triggerfunktionen_ohne_public.sql`), sonst meldet die Prüfung der Sperren sie.
 
 Ändert eine Migration Trigger, `haben_*`-Funktionen, Erweiterungen oder den Standardwert einer Spalte in einer Tabelle, die in ein Siegel eingeht (auch mit einer neuen Spalte), oder in `audit_log`, `audit_chain`, `seals` oder den Tabellen der Siegel, muss auch der ausgelieferte Sollbestand zur [Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) aktualisiert werden:
 
@@ -370,7 +371,11 @@ Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie i
 
 **Migrationswarteschlange.** Unter GitHub Actions → Migrationswarteschlange siehst du in der Zusammenfassung des täglichen Laufs, welche offenen PRs dieselbe Nummer beanspruchen oder auf einen anderen PR warten. Du kannst den Workflow auf `main` auch von Hand starten. Er liest nur den aktuellen Stand. Die Reihenfolge ist ein Vorschlag. Der Maintainer gibt weiterhin Bescheid, wann du dran bist.
 
-Ohne Vorgabe sortiert die Vorschau nach PR-Nummer. Nur PRs mit neuen SQL-Migrationen für `main` erhalten einen Platz. Entwürfe und pausierte PRs bleiben ohne Platz sichtbar. Ein Mergekonflikt ändert die Reihenfolge nicht. Ändert sich der Stand beim Einlesen, starte den Lauf erneut. Ist eine Dateiliste unvollständig, prüfe den PR auf GitHub.
+Die Vorschau vergleicht bei PRs mit SQL-Migration den eigenen Anteil mit `main`. Lassen sich Basis oder Sollbestand nicht ermitteln, erhält der PR einen Prüfhinweis und keinen Platz. Sie nennt Konfliktdateien und gemeinsam geänderte Objekte im Sollbestand, auch wenn Git sie zusammenführen könnte. Für PRs ohne weitere Dateikonflikte prüft sie auch das Zusammenspiel zu zweit. „Nur Metadaten/Inventar“ bedeutet, dass Git nur dort Konflikte sieht und keine gemeinsamen Änderungen am selben Inventarobjekt auffallen. Das sagt nichts über die Wirkung des SQL aus.
+
+Dazu lädt Git die Commits ohne Checkout in ein temporäres Verzeichnis (`git merge-tree` mit `--merge-base`). Enthält ein PR einen Vorgänger, zählt dessen unveränderte SQL-Datei am selben Pfad nur beim Vorgänger. Bei gleichem Inhalt allein prüfe den Hinweis von Hand. Ändert sich der Stand während der Analyse, wiederholt die Vorschau den Vergleich einmal.
+
+Ohne Vorgabe sortiert die Vorschau nach PR-Nummer. Nur PRs mit neuen SQL-Migrationen für `main` erhalten einen Platz. Entwürfe, abhängige und pausierte PRs bleiben ohne Platz sichtbar. Ein Mergekonflikt ändert die Reihenfolge nicht. Ändert sich der Stand beim Einlesen, starte den Lauf erneut. Ist eine Dateiliste unvollständig, prüfe den PR auf GitHub.
 
 Mit `folge` legst du fest, welche PRs einen Platz bekommen und in welcher Reihenfolge. Mit `pause` setzt du einzelne aus. Trenne die Nummern durch Kommas. Lässt du ein Feld leer, gilt die jeweilige Repository-Variable `MIGRATIONSFOLGE` oder `MIGRATIONSPAUSE`, sofern gesetzt. Im folgenden lokalen Beispiel pausiert PR 3210.
 
@@ -384,7 +389,7 @@ MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.
 
 Starte im sauberen Arbeitsverzeichnis mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
 
-**Ältere PR-Branches** können noch `origin/main` abrufen und so in einem Fork neue Migrationen übersehen. Verwendet `scripts/migrationen/abgleichen.ts` noch `origin/main` oder fehlt es, bleibe auf dem PR-Branch. Ersetze im folgenden Aufruf `bun run db:reconcile` durch das Skript aus einem aktuellen Checkout von `Speicherstadt/haben` auf `main`, etwa `bun ../haben-main/scripts/migrationen/abgleichen.ts`.
+**Ältere PR-Branches** können über `origin/main` in einem Fork neue Migrationen übersehen oder die Option `--pruefliste` ignorieren. Ruft `scripts/migrationen/abgleichen.ts` noch `origin/main` ab, fehlt es oder kennt es die benötigte Option nicht, nutze einen aktuellen Checkout von `Speicherstadt/haben` auf `main` mit installierten Paketen. Bleibe im Stammverzeichnis deines PR-Branches und ersetze `bun run db:reconcile` durch `bun ../haben-main/scripts/migrationen/abgleichen.ts`. Fehlt `db:pruefliste`, verwende entsprechend `bun ../haben-main/scripts/migrationen/pruefliste.ts`.
 
 ```sh
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
@@ -392,7 +397,13 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:re
 
 Der Abgleich holt `main` direkt von `Speicherstadt/haben` und zeigt den Commit an. Das gilt auch, wenn `origin` auf deinen Fork zeigt oder fehlt. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen.
 
-Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Schlägt der Abruf fehl oder ändert sich `main` während der Probe, beginnt kein Merge.
+Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Ohne ausdrückliche Anmeldung zur Prüfliste muss das SQL bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Schlägt der Abruf fehl oder ändert sich `main` während der Probe, beginnt kein Merge.
+
+**Prüfliste ergänzen.** Bei einer [nur anhängbaren Tabelle ohne Siegel](#konventionen) gibt `bun run db:pruefliste allocation_files` die vollständige Funktion `haben_audited_append_only_tables()` auf Basis von `HEAD` aus. Ersetze den Beispielnamen durch die neue Tabelle, mehrere durch Kommas getrennt ohne Leerzeichen. Übernimm die Ausgabe als eigenen Schritt nach den Triggern in die neue Custom-Migration. Erzeuge anschließend den Sollbestand.
+
+Fügt ein anderer PR vor dir Tabellen hinzu, gib beim lokalen Abgleich deine eigenen Namen nochmals an, etwa `bun run db:reconcile --pruefliste=allocation_files`. Voraussetzung ist eine konstante Liste wie in `0482_bilanzbeginn_schutz.sql`.
+
+Nur diese Funktion wird aus der Liste auf `main` und den angemeldeten Namen sortiert neu erzeugt. PostgreSQL prüft die Definitionen, der Abgleich vergleicht den Sollbestand und die tatsächlichen Trigger. Bei Löschungen, Duplikaten, unangemeldeten Ergänzungen oder anderen Funktionskonflikten bricht er ab. Der Workflow der Warteschlange führt den Generator nie aus.
 
 - Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode führst du die Änderungen von Hand zusammen. Das gilt auch für Schema-Migrationen mit ergänztem SQL, etwa bei [versiegelten Tabellen](#versiegelte-tabellen-ändern). Erzeuge Journal und Snapshots immer mit Drizzle.
 - Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached MERGE_HEAD`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
@@ -424,7 +435,7 @@ Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format 
 
 | Änderung | Was die Migration dazu tut |
 | --- | --- |
-| Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
+| Tabelle oder Spalte umbenennen | Die Dokumentfunktionen folgen dem Umbenennen. Die Feldnamen im Dokument bleiben gleich. Ausdrücke mit alten Namen anpassen, etwa in PL/pgSQL-Triggern oder Aufrufen von `haben_seal_builder_sql` |
 | Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
 | Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt. Die `teile` des vorigen Formats bleiben |
 | Standardwert ändern oder entfernen | nur die Klammer und ein neuer Sollbestand; die Prüfung vergleicht mit dem Wert beim Anlegen des Formats |
@@ -441,13 +452,13 @@ SELECT haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', haben_seal_path
 SELECT haben_migration_check();
 ```
 
-Eine Spalte, deren Werte in Dokumenten stehen, bleibt: Der Abgleich braucht sie ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Ein Siegel gilt für immer in seinem Format: Ein älteres Format und seine Dokumentfunktion bleiben, solange es Siegel damit gibt. Den Prüfwert des Jahresabschlusses rechnet `haben_year_digest` weiter über die Zeilen der Buchungen (`haben_seal_digest`); eine Spalte von `journal_entries` oder `journal_lines` umzubenennen ändert ihn, und jedes abgeschlossene Jahr gilt dann als verändert (`closingStatus` in `jahresabschluss/abschluss.ts`).
+Der Abgleich braucht jede Spalte, deren Werte in Dokumenten stehen ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Solange es Siegel eines Formats gibt, bleiben das Format und seine Dokumentfunktion erhalten.
 
 ## Jahreswerte
 
-Lohnsteuer und Sozialversicherung rechnen mit den amtlichen Werten eines Kalenderjahres: dem Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und den Rechengrößen und Beitragssätzen in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`).
+Haben verwendet für die Lohnsteuer den Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und für gewerbliche Minijobs die Sätze und Grenzen des jeweiligen Kalenderjahres in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`).
 
-Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren: Am 1. Dezember sind sie amtlich oft noch nicht vollständig, den Faktor F für 2026 etwa machte der Bundesanzeiger erst am 18.12.2025 bekannt ([BAnz AT 18.12.2025 B5](https://www.bundesanzeiger.de/pub/publication/tEVvKJtcxc4VdUgfyAg/content/tEVvKJtcxc4VdUgfyAg/BAnz%20AT%2018.12.2025%20B5.pdf)).
+Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren.
 
 Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV, das Finanzamt zur Steuernummer an der Finanzamtsliste von ELSTER (`packages/core/src/finanzaemter.json`) und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
 
@@ -456,8 +467,8 @@ Was davon neu erscheint, beobachtet der Workflow **Jahreswerte prüfen** (`.gith
 | Kennung | Befund |
 | --- | --- |
 | `pap-<Jahr>`, `pap-<Jahr>-geaendert` | Der [BMF-Steuerrechner](https://www.bmf-steuerrechner.de/) hat einen PAP für ein Jahr ohne PAP in Haben oder eine geänderte Fassung (anderer SHA-256) |
-| `sv-<Jahr>` | Die Sozialversicherungsrechengrößen-Verordnung eines Jahres ohne Werte in Haben steht auf gesetze-im-internet.de |
-| `pap-<Jahr>-fehlt`, `sv-<Jahr>-fehlt` | Im Dezember fehlen in Haben PAP oder Sozialversicherungswerte des nächsten Jahres, ob schon veröffentlicht oder nicht |
+| `sv-<Jahr>` | Die Sozialversicherungsrechengrößen-Verordnung ist erschienen und die Werte für Minijobs fehlen noch |
+| `pap-<Jahr>-fehlt`, `sv-<Jahr>-fehlt` | Im Dezember fehlen in Haben PAP oder Minijob-Werte des nächsten Jahres, ob schon veröffentlicht oder nicht |
 | `ausland-<Jahr>-fehlt` | Im Dezember fehlen in Haben die Auslandspauschalen des nächsten Jahres, ob schon veröffentlicht oder nicht |
 | `eric`, `eric-<Version>-entfernt` | Auf download.elster.de gibt es eine neuere Version als `DEFAULT_ERIC_VERSION`, die keine BETA ist, oder die eingestellte ist weg; mit ihr kommen auch neue Taxonomien der E-Bilanz |
 | `datev-skr03`, `datev-skr04` | Der Stand im DATEV-Shop ist ein anderer als `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` |
@@ -621,6 +632,8 @@ Die Kategorien stehen in `EXPENSE_CATEGORIES` in `packages/core/src/kontenplan.t
 - `direkt`: unter „Direkt buchen“ ohne Beleg
 - `eigenesKonto`: Elternkategorie eines eigenen Kontos
 - `dauerbeleg`: Vorlage für Dauerbelege
+
+Für einen einzelnen Gegenstand setzt der Steckbrief zusätzlich `gegenstand: true`. Daran erkennt Haben, wann beim [Privatanteil](belege.md#privatanteil) die Mindestnutzung für den Vorsteuerabzug gilt.
 
 Ein neuer Eintrag erscheint automatisch in der Auswahl am Beleg, in der Anweisung für die KI-Auslesung, im Journal und in der EÜR. Ist er Aufwand, verlangt der Typecheck seine Zeile der Anlage EÜR (`EUER_CATEGORY_FIELDS` in `jahreserklaerung/annual.ts`) und seine Position in der E-Bilanz (`KATEGORIEN` in `ebilanz.ts`). Die Kategorie steht als Text am Beleg, eine Migration ist nicht nötig. Für übernommene Lexoffice-Belege kannst du in `apps/web/src/server/modules/archiv/legacy-open.ts` (`CATEGORY_HINTS`) ein Suchmuster ergänzen. Die Kontonummern stimmst du mit der Steuerberatung ab.
 

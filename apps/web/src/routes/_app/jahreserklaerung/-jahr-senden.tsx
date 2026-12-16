@@ -80,7 +80,7 @@ export function SubmitPanel({
     <div className="stack sticky-panel">
       {!ohneSenden && senden}
       {meinElster}
-      <VermerkAbschnitt art={form} year={data.year} today={data.today} berechnet={berechnet} vermerkt={submitted} />
+      <VermerkAbschnitt art={form} year={data.year} berechnet={berechnet} vermerkt={submitted} />
       {ohneSenden && senden}
     </div>
   );

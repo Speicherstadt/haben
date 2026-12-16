@@ -17,6 +17,7 @@ import { Field } from "../../../components/Field.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { formatDate } from "../../../lib/format.ts";
+import { land } from "../../../lib/land.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { type getDeliveryNoteDetail, saveFreeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import { type DraftPreview, DraftFrame, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
@@ -87,8 +88,10 @@ function useFreeDraft(data: Detail, choices: Choices) {
     deliveryAddress: kind === "kontakt" ? deliveryAddressInput(delivery) : null,
     lines: freeLinesInput(lines),
   });
+  /** Die Eingaben, wie sie im Formular stehen, für die Rückfrage beim Verlassen; `key` einer Position ist keine */
+  const inputs = { header: header.values(), kind, contactId, address, delivery, lines: lines.map(({ key: _key, ...line }) => line) };
   return {
-    ...{ header, kind, setKind, contactId, chooseContact, contact, address, setAddress, delivery, setDelivery },
+    ...{ header, kind, setKind, contactId, chooseContact, contact, address, setAddress, delivery, setDelivery, inputs },
     ...{ lines, setLines, errors, draft, contacts, setNewContacts },
   };
 }
@@ -117,17 +120,18 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       check={check}
       // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
       finalizeOnly={["contact", "art"]}
-      save={() => save({ data: { id: data.id, draft: form.draft() } })}
+      inputs={form.inputs}
+      save={(basis) => save({ data: { id: data.id, draft, basis } })}
       preview={preview}
       contactId={form.kind === "kontakt" ? form.contactId : null}
-      afterDelete={() => navigate({ to: "/lieferscheine" })}
+      afterDelete={() => navigate({ to: "/lieferscheine", ignoreBlocker: true })}
       recipient={<Recipient form={form} needsContact={choices.recipientNeedsContact} error={(key) => check.error(key)} />}
       deliveryAddress={
         form.kind === "kontakt" && (
           <DeliveryAddressFields
             value={form.delivery}
             onChange={form.setDelivery}
-            customerLand={form.contact?.land ?? "DE"}
+            customerLand={form.contact?.land ?? land.inland}
             saved={form.contact?.lieferanschriften ?? []}
             error={(key) => check.error(`liefer.${key}`)}
           />
@@ -183,7 +187,7 @@ function Recipient({ form, needsContact, error }: { form: Form; needsContact: bo
         onClose={() => setNewName(null)}
         onPickExisting={(id) => form.chooseContact(id)}
         onSaved={(contact) => {
-          const added = { ...savedAsChoice(contact), land: contact.land ?? "DE", lieferanschriften: [] };
+          const added = { ...savedAsChoice(contact), land: contact.land ?? land.inland, lieferanschriften: [] };
           form.setNewContacts((previous) => [...previous, added]);
           form.chooseContact(contact.id, added);
         }}

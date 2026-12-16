@@ -59,7 +59,7 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await expect(page.locator(".beleg-wort-wahl [role=status]")).toHaveText("„Kontor“ steht in Rechnungssteller.");
 
   // app.spec.ts bucht den Dauerbeleg mit PDF-Vertrag im Vorlauf von mit-daten-3.
-  await gehe(page, "/belege");
+  await gehe(page, "/belege?status=alle");
   await page.getByRole("link", { name: /Hafen Immobilien GmbH MV-2026-17/ }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
