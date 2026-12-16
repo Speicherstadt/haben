@@ -274,6 +274,12 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     ],
     // Siegel von 0190: nur was nach 0190 dazukam, ist nicht abgedeckt
     [
+      "invoices.ig_advance_on_delivery",
+      "invoices",
+      ID.rechnung2,
+      (tx: postgres.TransactionSql) => tx`update invoices set ig_advance_on_delivery = true where id = ${ID.rechnung2}`,
+    ],
+    [
       "invoices.intro_vorlage",
       "invoices",
       ID.rechnung2,

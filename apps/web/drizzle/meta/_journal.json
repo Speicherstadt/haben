@@ -3536,6 +3536,13 @@
       "when": 1797412264147,
       "tag": "0504_lesbare_audit_eintraege",
       "breakpoints": true
+    },
+    {
+      "idx": 505,
+      "version": "7",
+      "when": 1797412458725,
+      "tag": "0505_eu_anzahlung_meldung",
+      "breakpoints": true
     }
   ]
 }

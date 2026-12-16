@@ -22,7 +22,7 @@ import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
-import { exemptRule, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { exemptRule, igAdvanceOnDelivery, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { directDebitFor, directDebitIssues } from "./lastschrift.ts";
@@ -35,8 +35,6 @@ import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { rechnungMitPlatzhaltern, textMitVorlage } from "./beleg-platzhalter.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
-
-/* Festschreiben einer Rechnung: Prüfungen, Nummer, PDF und XML, Sperre und Buchung (GoBD) */
 
 type Company = Awaited<ReturnType<typeof loadCompany>>;
 
@@ -303,6 +301,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         // Ab hier fest: der Tag, an dem die Leistung ausgeführt wurde (#694)
         serviceDate: invoice.serviceDate,
         igDeliveryReportDate: invoice.igDeliveryReportDate,
+        igAdvanceOnDelivery: invoice.igAdvanceOnDelivery,
         ...textMitVorlage(invoice, doc),
         pdfSha256,
         xml: rendered.xml,
@@ -395,6 +394,7 @@ async function prepareReferences(tx: Tx, invoice: Invoice, lines: InvoiceLine[],
     ? { advanceAccounting: replacement.advanceAccounting, replacesInvoiceId: replacement.id }
     : await advanceProcedure(invoice, lines, company, tx);
   const prepared = { ...invoice, ...procedure, serviceDate: replacementPerformanceDate(invoice, replacement) };
+  prepared.igAdvanceOnDelivery = igAdvanceOnDelivery(prepared, company.rechtsform, corrects);
   prepared.igDeliveryReportDate = replacement ? replacement.igDeliveryReportDate : igDeliveryReportDate(prepared, corrects);
   return { corrects, replacement, prepared };
 }
