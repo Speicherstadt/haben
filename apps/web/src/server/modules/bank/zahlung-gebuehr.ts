@@ -6,7 +6,7 @@ import { bankDuplicateConfirmedSql } from "../../db/bank-open.ts";
 import { schema } from "../../db/index.ts";
 import { allocateIn } from "./allocation.ts";
 import { BankError } from "./bank-error.ts";
-import { lockTransaction } from "./payment-booking.ts";
+import { lockTransaction, lockTransactions } from "./payment-booking.ts";
 
 export const zahlungMitGebuehrSchema = z.object({
   /** Die Zahlung; ihre Gebühr findet der Server selbst */
@@ -49,6 +49,7 @@ export async function allocatePaymentWithFee(actor: string, input: z.infer<typeo
           )
       : [];
     if (fees.length !== 1) throw new BankError("Zu dieser Zahlung gibt es keine eindeutige Gebühr derselben Bewegung.");
+    await lockTransactions(tx, [input.transactionId, fees[0]!.id]);
     const payment = await lockTransaction(tx, input.transactionId);
     const fee = await lockTransaction(tx, fees[0]!.id);
     if (payment.purpose !== "zahlungsdienstleister") throw new BankError("Zahlung und Gebühr gibt es nur im Konto eines Zahlungsdienstleisters.");

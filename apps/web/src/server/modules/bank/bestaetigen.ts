@@ -3,6 +3,7 @@ import { BESTAETIGEN_HOECHSTENS } from "../../../lib/bestaetigen-grenze.ts";
 import { listAccounts, ownAccounts } from "./accounts.ts";
 import { allocateIn, allocateSplitIn } from "./allocation.ts";
 import { openItems } from "./offene-posten.ts";
+import { lockTransactions } from "./payment-booking.ts";
 import { listTransactions } from "./transaction-list.ts";
 import { BankError } from "./bank-error.ts";
 import { mitHinweisen } from "./umsatzauswahl.ts";
@@ -40,6 +41,7 @@ export async function bestaetigeVorschlaege(actor: string, transactionIds: reado
     if (!row.bestaetigung) throw new BankError(`Für den Umsatz ${name(row)} gibt es keinen Vorschlag zum Bestätigen. Es wurde nichts gebucht.`);
   }
   await withActor(actor, async (tx) => {
+    await lockTransactions(tx, ids);
     for (const id of ids) {
       const row = byId.get(id)!;
       try {

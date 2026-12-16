@@ -15,7 +15,7 @@ import {
   type DarlehenTeil,
   type TaxShare,
 } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -34,12 +34,27 @@ export async function assertNotCancelled(tx: Tx, documentId: string): Promise<vo
 }
 
 /**
+ * Sperrt Umsätze gemeinsam und nach ID, wie Abrufe, Verrechnung und Dublettenprüfung. Vor dem ersten Schreiben aufrufen:
+ * Ab da hält die Transaktion das Änderungsprotokoll, und ein später gesperrter Umsatz ergäbe einen Deadlock mit einem
+ * Abruf, der ihn hält und auf das Protokoll wartet.
+ */
+export async function lockTransactions(tx: Tx, ids: readonly string[]): Promise<void> {
+  const t = schema.bankTransactions;
+  await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(inArray(t.id, [...ids]))
+    .orderBy(asc(t.id))
+    .for("update");
+}
+
+/**
  * Sperrt den Umsatz für die Dauer der Zuordnung: Zwei gleichzeitige Zuordnungen sähen sonst denselben offenen Teil. Erst
  * sperren, dann lesen: Ändert jemand gleichzeitig das Sachkonto des Kontos (#1853), wartet die Sperre auf diese Änderung
  * (Trigger bank_accounts_geldkonto_fest), und erst die zweite Abfrage sieht das Konto, auf das jetzt gebucht wird.
  */
 export async function lockTransaction(tx: Tx, id: string) {
-  await tx.select({ id: schema.bankTransactions.id }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, id)).for("update");
+  await lockTransactions(tx, [id]);
   const [bank] = await tx
     .select({
       id: schema.bankTransactions.id,

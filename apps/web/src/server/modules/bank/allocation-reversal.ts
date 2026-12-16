@@ -11,6 +11,7 @@ import { lockInvoice } from "../rechnungen/index.ts";
 import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { today } from "../../today.ts";
 import { darlehenAufhebenPruefen } from "./darlehen.ts";
+import { lockTransactions } from "./payment-booking.ts";
 import { ueberzahlungAufhebenPruefen } from "./ueberzahlung.ts";
 import { negatedShares, settledOn } from "./settled-amounts.ts";
 import { reverseWriteOffRow } from "./write-offs.ts";
@@ -45,8 +46,18 @@ export async function reverseAllocation(actor: string, allocationId: string, dat
   });
 }
 
+/** Sperrt die Umsätze der Zuordnungen vor dem ersten Schreiben; sonst sperrte sie erst der Trigger allocations_check beim Commit. */
+export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[]): Promise<void> {
+  const rows = await tx.select({ id: schema.allocations.transactionId }).from(schema.allocations).where(inArray(schema.allocations.id, allocationIds));
+  await lockTransactions(
+    tx,
+    rows.map((row) => row.id),
+  );
+}
+
 /** Wie reverseAllocation, innerhalb der withActor-Transaktion des Aufrufers (z. B. gemeinsamer Belegstorno). */
 export async function reverseAllocationIn(tx: Tx, allocationId: string, date: string): Promise<void> {
+  await lockAllocatedTransactions(tx, [allocationId]);
   const [allocation] = await tx.select().from(schema.allocations).where(eq(schema.allocations.id, allocationId)).for("update");
   if (!allocation || allocation.reversesId) throw new BankError("Zuordnung nicht gefunden.");
   const [already] = await tx.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.reversesId, allocationId));
