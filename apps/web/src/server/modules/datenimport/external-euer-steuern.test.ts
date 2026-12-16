@@ -81,5 +81,42 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(euer.monthly.einnahmen.slice(9)).toEqual([0, 5_000, -1_000]);
       expect(euer.monthly.einnahmen.reduce((summe, betrag) => summe + betrag, 0)).toBe(4_000);
     });
+
+    it(`${kr}/${mode}: halbe Zahlung einer Rechnung mit zwei Steuersätzen enthält die halbe Umsatzsteuer`, async () => {
+      await reset(kr, mode);
+      const ust = kr === "SKR03" ? "1770" : "3800";
+      await importieren(kr, [
+        buchung("rechnung", "2026-10-01", [
+          { account: a.forderungen, debit: 2_278, credit: 0 },
+          { account: a.erloese[1900], debit: 0, credit: 1_006 },
+          { account: ust, debit: 0, credit: 191 },
+          { account: a.erloese[700], debit: 0, credit: 1_010 },
+          { account: ust, debit: 0, credit: 71 },
+        ]),
+        buchung("teilzahlung", "2026-11-02", satz(a.bank, a.forderungen, 1_139), "rechnung"),
+      ]);
+      // Die Hälfte von 20,16 € netto und 2,62 € Steuer ist ohne Rundung darstellbar.
+      const euer = await reports.euerForYear(2026);
+      expect(euer.einnahmen.find((z) => z.key === "vereinnahmteUst")?.amount).toBe(131);
+      expect(euer.monthly.einnahmen[10]).toBe(1_008);
+    });
+
+    it(`${kr}/${mode}: halbe Zahlung bei zwei EU-Steuersätzen ergibt den halben Nettoerlös`, async () => {
+      await reset(kr, mode);
+      await importieren(kr, [
+        buchung("rechnung", "2026-10-01", [
+          { account: a.forderungen, debit: 2_318, credit: 0 },
+          { account: a.erloeseSonder.eu_sonstige, debit: 0, credit: 1_005 },
+          { account: eu, debit: 0, credit: 201 },
+          { account: a.erloeseSonder.eu_sonstige, debit: 0, credit: 1_011 },
+          { account: eu, debit: 0, credit: 101 },
+        ]),
+        buchung("teilzahlung", "2026-11-02", satz(a.bank, a.forderungen, 1_159), "rechnung"),
+      ]);
+      // 20 % und 10 % ergeben zusammen 3,02 € Steuer auf 20,16 € netto.
+      const euer = await reports.euerForYear(2026);
+      expect(euer.gewinn).toBe(1_159);
+      expect(euer.monthly.einnahmen[10]).toBe(1_008);
+    });
   }
 });
