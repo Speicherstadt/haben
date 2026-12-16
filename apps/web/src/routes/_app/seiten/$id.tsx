@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { getCustomPageFn } from "../../../server/functions/eigene-seiten.ts";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/_app/seiten/$id")({
     if (!page) throw notFound();
     return page;
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Eigene Seite"} · Haben` }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.name ?? "Eigene Seite") }] }),
   component: CustomPage,
 });
 

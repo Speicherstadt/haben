@@ -1,5 +1,5 @@
 {
-  "id": "c6abe260-4ac0-4a53-94a2-bc60ffe74991",
+  "id": "2bd43ead-d76b-4bfc-92fe-14752e23edc6",
   "prevId": "61c028a7-4de8-417a-8aed-6b02f29c3026",
   "version": "7",
   "dialect": "postgresql",
@@ -4476,6 +4476,106 @@
       },
       "isRLSEnabled": false
     },
+    "public.betriebe": {
+      "name": "betriebe",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "einkunftsart": {
+          "name": "einkunftsart",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_fallback": {
+          "name": "is_fallback",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "betriebe_name_key": {
+          "name": "betriebe_name_key",
+          "columns": [
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "betriebe_is_fallback_key": {
+          "name": "betriebe_is_fallback_key",
+          "columns": [
+            {
+              "expression": "is_fallback",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"betriebe\".\"is_fallback\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "betriebe_name": {
+          "name": "betriebe_name",
+          "value": "length(btrim(\"betriebe\".\"name\")) between 1 and 80"
+        },
+        "betriebe_einkunftsart": {
+          "name": "betriebe_einkunftsart",
+          "value": "\"betriebe\".\"einkunftsart\" is null or \"betriebe\".\"einkunftsart\" in ('gewerbe', 'selbstaendig')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.cash_entries": {
       "name": "cash_entries",
       "schema": "",
@@ -5178,6 +5278,13 @@
         },
         "sphaeren": {
           "name": "sphaeren",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "mehrere_betriebe": {
+          "name": "mehrere_betriebe",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -6090,6 +6197,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "betrieb_id": {
+          "name": "betrieb_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -6140,7 +6253,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "cost_centers_betrieb_id_betriebe_id_fk": {
+          "name": "cost_centers_betrieb_id_betriebe_id_fk",
+          "tableFrom": "cost_centers",
+          "tableTo": "betriebe",
+          "columnsFrom": [
+            "betrieb_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -6160,6 +6287,10 @@
         "cost_centers_sphaere": {
           "name": "cost_centers_sphaere",
           "value": "\"cost_centers\".\"sphaere\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and\n        \"cost_centers\".\"sphaere\" in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and\n        \"cost_centers\".\"sphaere\" = case\n        when \"cost_centers\".\"code\" = '1' then 'ideell'\n        when \"cost_centers\".\"code\" = '2' then 'vermoegensverwaltung'\n        when \"cost_centers\".\"code\" ~ '^3[1-9]?$' then 'zweckbetrieb'\n        when \"cost_centers\".\"code\" ~ '^4[1-9]?$' then 'wirtschaftlich'\n        when \"cost_centers\".\"code\" = '9' then 'sammelposten'\n        else \"cost_centers\".\"sphaere\" end)"
+        },
+        "cost_centers_betrieb": {
+          "name": "cost_centers_betrieb",
+          "value": "\"cost_centers\".\"betrieb_id\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and \"cost_centers\".\"sphaere\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -6266,21 +6397,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "position": {
-          "name": "position",
-          "type": "custom_page_position",
-          "typeSchema": "public",
+        "open_in_new_tab": {
+          "name": "open_in_new_tab",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "'after'"
-        },
-        "open_mode": {
-          "name": "open_mode",
-          "type": "custom_page_open_mode",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'frame'"
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -26516,23 +26638,6 @@
         "ST",
         "SH",
         "TH"
-      ]
-    },
-    "public.custom_page_open_mode": {
-      "name": "custom_page_open_mode",
-      "schema": "public",
-      "values": [
-        "frame",
-        "new_tab",
-        "same_tab"
-      ]
-    },
-    "public.custom_page_position": {
-      "name": "custom_page_position",
-      "schema": "public",
-      "values": [
-        "before",
-        "after"
       ]
     },
     "public.document_status": {
