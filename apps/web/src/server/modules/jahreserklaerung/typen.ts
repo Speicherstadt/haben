@@ -47,9 +47,11 @@ export interface EuerYear {
   ustUmJahreswechsel: number;
   /** Vorauszahlungen für das Vorjahr, die hier zählen, weil es gesperrt war (vorauszahlungVorjahrHinweis) */
   vorauszahlungHinweis: string | null;
+  /** Angenommene Zahlungspartner bei Steuerkonten aus übernommenen Journalen. */
+  importHinweise: string[];
   /** Welche Vorauszahlungen um den Jahreswechsel diese EÜR verschiebt; wird mit der Übermittlung gespeichert (ZEHN_TAGE_REGEL) */
   zehnTage: ZehnTageKennzeichen;
-  /** Umsatzsteuer, die zwischen Zeile 18 und Zeile 58 umgegliedert wurde (#933); leer, wenn nichts umzugliedern war */
+  /** Hinweise zur Umgliederung zwischen gezahlter und erstatteter Umsatzsteuer (#933) */
   ustUmgliederung: string[];
   /**
    * Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfällt (Nr. 6c Satz 3, „soweit“), mit den Monaten, die

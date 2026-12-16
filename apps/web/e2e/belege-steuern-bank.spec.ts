@@ -404,7 +404,7 @@ test("Fremdwährung: fachlich abgelehnte Endbuchung bleibt nach Reload am Beleg 
     await expect(page.getByText(/Die Freigabe ist verfallen/)).toContainText(stand!.wartend_fehler);
     // Offen liegen gelassen, führte das Löschen eines späteren Belegs hierher statt zur Liste
     await belegLoeschen(page);
-    await page.waitForURL(/\/belege$/);
+    await page.waitForURL(/\/belege(\?.*)?$/);
   } finally {
     if (kursAufraeumen) await sql`delete from exchange_rates where currency = 'CHF' and month = ${`${YEAR}-02`}`;
     await sql.end();
@@ -766,7 +766,7 @@ test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel läs
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wird ohne Erinnerungswert gespeichert", async () => {
@@ -1709,6 +1709,15 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
+  const pdf = Buffer.from("%PDF-1.4\nAbrechnung\n%%EOF");
+  await panel.locator('input[type=file][aria-label="Externer Beleg"]').setInputFiles({ name: "Abrechnung.pdf", mimeType: "application/pdf", buffer: pdf });
+  const beleg = panel.getByRole("link", { name: "Abrechnung.pdf" });
+  await expect(beleg).toBeVisible();
+  const adresse = new URL((await beleg.getAttribute("href"))!, page.url()).href;
+  expect((await fetch(adresse)).status).toBe(401); // ohne die Sitzung der Seite
+  const antwort = await page.request.get(adresse);
+  expect(antwort.headers()["content-type"]).toBe("application/pdf");
+  expect(await antwort.body()).toEqual(pdf);
 });
 
 /** Beleg mit abweichender IBAN aus dem Test unten, für die Prüfung mit axe */
@@ -2109,7 +2118,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForURL((url) => url.pathname === beleg);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Etsy Ireland UC");
   // In der Belegliste zeigt die Zeile den Zahlungsstand wie die Rechnungsliste (#2187)
-  await go("/belege");
+  await go("/belege?status=alle");
   const zeile = page.locator("a.table-row.document-cols", { hasText: `ETSY-${year}-10` });
   await expect(zeile.locator(".status-label")).toHaveText("Bezahlt");
 });
@@ -2119,6 +2128,14 @@ test("Datei zum Abrufstichtag: Ausnahme gilt nur für die gewählte Datei und da
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
+  let kontenListeVerzoegern = false;
+  const wartendeKontenAntworten: Array<() => void> = [];
+  await page.route("**/_serverFn/**", async (route) => {
+    if (kontenListeVerzoegern && route.request().method() === "GET") {
+      await new Promise<void>((resolve) => wartendeKontenAntworten.push(resolve));
+    }
+    await route.continue();
+  });
   // Erfundene Bank mit Kopfblock, Soll und Haben in eigenen Spalten und dem Kontostand in der letzten Zeile
   const datei = readFileSync(new URL("../../../packages/import/test-fixtures/unbekannte-bank-soll-haben.csv", import.meta.url));
   await go("/bank");
@@ -2159,10 +2176,25 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByRole("alert")).toHaveText("Ordne den Betrag zu oder Soll und Haben.");
   await dialog.getByLabel("Soll (Ausgänge)").selectOption("15");
   await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  kontenListeVerzoegern = true;
   await dialog.getByRole("button", { name: "4 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("umsaetze.csv: 4 neue Umsätze für Konto ohne Format. Spaltenzuordnung für Konto ohne Format gespeichert.")).toBeVisible();
   await expect(page.getByText(/Zeile 9 nicht übernommen: Buchungstag „Kontostand“ ist kein Datum/)).toBeVisible();
+
+  // Beim Öffnen wartet die gespeicherte Zuordnung noch auf die verzögerte Antwort der Kontenliste.
+  await expect.poll(() => wartendeKontenAntworten.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
+  // Erst mit gelesener Datei sagt ein fehlender Hinweis etwas
+  await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toHaveCount(0);
+  kontenListeVerzoegern = false;
+  for (const antwortFreigeben of wartendeKontenAntworten) antwortFreigeben();
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
 
   // Der nächste Export mit derselben Kopfzeile, über „Datei importieren“ des gewählten Kontos: ohne Dialog, ohne Dubletten.
   // Die Datei nennt keine IBAN; erst das Konto bringt die gespeicherte Zuordnung mit (#1951)
@@ -2180,6 +2212,33 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
   await dialog.getByLabel("Verwendungszweck").selectOption("");
   await expect(dialog.getByText(/Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Wechselt die Seite dahinter das Konto (Zurück im Browser), bleibt das Konto, mit dem der Dialog geöffnet wurde.
+  // Die Leiste markiert das Ziel schon vor den Daten, deshalb warten die Schritte auf die Umsatzliste
+  const konten = page.getByRole("navigation", { name: "Konten" });
+  const umsatzOhneFormat = page.locator(".tx-row", { hasText: "Miete Büro Oktober" });
+  await konten
+    .getByRole("link")
+    .filter({ hasNotText: /Konto ohne Format|Alle Konten/ })
+    .first()
+    .click();
+  await expect(umsatzOhneFormat).toHaveCount(0);
+  await konten.getByRole("link", { name: /^Konto ohne Format/ }).click();
+  await expect(umsatzOhneFormat).toBeVisible();
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  const kontoFeld = dialog.getByLabel("Konto", { exact: true });
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  await page.goBack();
+  await expect(umsatzOhneFormat).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  // Wer das Feld selbst leert, bekommt auch beim nächsten Wechsel kein Konto nachgewählt
+  await kontoFeld.selectOption("");
+  await page.goForward();
+  await expect(umsatzOhneFormat).toHaveCount(1);
+  await expect(kontoFeld).toHaveValue("");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 

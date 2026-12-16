@@ -11,7 +11,6 @@ import {
   kleinunternehmerNachWechsel,
   orderRateAmounts,
   outgoingTaxIssues,
-  parseDiscount,
   planSchedule,
   quoteLineKindProblem,
   section4Note,
@@ -28,7 +27,7 @@ import {
 } from "@haben/core";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
-import { parseLine, positionenFehler } from "../lib/editor-lines.ts";
+import { parseEditorDiscount, parseLine, positionenFehler } from "../lib/editor-lines.ts";
 import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
 import { parsePlanRows } from "./PaymentPlanFields.tsx";
@@ -184,7 +183,7 @@ export function editorPayment(
   const skontoAllowed = kind === "rechnung" && !foreign && paymentMethod === "ueberweisung";
   const skonto = parseSkontoRows(skontoAllowed ? skontoRows : []);
   const skontoIssue = !skonto.valid ? "Je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben." : termValid ? skontoProblem(skonto.stufen, term) : null;
-  const parsedDiscount = parseDiscount(discountText);
+  const parsedDiscount = parseEditorDiscount(discountText, kind === "korrektur");
   const discount = parsedDiscount === "ungültig" ? null : parsedDiscount;
   // Optionale und alternative Positionen zählen nicht zur Summe, auch nicht für den Gesamtrabatt und den Zahlungsplan
   const counted = [...parsed.filter((l) => !quote || l.kind === null), ...deductionPreview].filter((l) => l.valid);
