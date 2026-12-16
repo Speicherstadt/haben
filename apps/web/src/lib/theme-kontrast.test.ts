@@ -401,6 +401,19 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
   });
 });
 
+describe("Fundstellen auf dem Beleg (--fund*)", () => {
+  // Sie stehen auf weißem Papier und behalten deshalb auch im dunklen Modus die Akzentwerte des hellen (DESIGN.md › Farben und Themes)
+  for (const theme of FARBEN)
+    for (const dark of [false, true])
+      it(`${theme}${dark ? " dunkel" : ""}: Akzentwerte des hellen Modus, Nummern mindestens 4,5 : 1`, () => {
+        const t = tokens(theme, dark);
+        const light = tokens(theme, false);
+        expect([t["--fund"], t["--fund-ink"], t["--fund-soft"]]).toEqual([light["--accent"], light["--accent-ink"], light["--accent-soft"]]);
+        expect(kontrast(t["--fund-ink"]!, t["--fund-soft"]!), "--fund-ink auf --fund-soft").toBeGreaterThanOrEqual(4.5);
+        expect(kontrast("#fff", t["--fund"]!), "Weiß auf --fund (aktive Nummer)").toBeGreaterThanOrEqual(4.5);
+      });
+});
+
 describe("Farbmuster der Farbschema-Auswahl", () => {
   // Das Muster (ThemePicker.tsx) zeigt jede Farbe außerhalb ihres Themes, also stehen die Werte eigens in styles.css
   for (const theme of FARBEN) {

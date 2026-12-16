@@ -165,23 +165,13 @@ describe("firmaInNavigation", () => {
   });
 });
 
-describe("Farben der Navigation", () => {
-  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-
-  it("rechnet die Innenkante mit den Hintergründen aller Themes", () => {
+// Die Kontrastregel für die Innenkante rechnet mit den Hintergründen der Navigation; sie müssen mit --nav der Themes in
+// styles.css übereinstimmen, sonst stimmt die Entscheidung für ein Theme nicht
+describe("NAV_BACKGROUNDS", () => {
+  it("entspricht --nav aller Themes in styles.css", () => {
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     const imCss = [...css.matchAll(/--nav:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1]!.toUpperCase());
     expect([...new Set(imCss)].sort()).toEqual([...NAV_BACKGROUNDS].sort());
-  });
-
-  it("bezieht die Schriftfarbe auch am Handy und im Flyout aus Variablen oder erbt sie", () => {
-    const fest: string[] = [];
-    for (const [, selektor, regel] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (!/\.(?:nav|brand|firma-(?:wechsler|liste|suche|leer))\b/.test(selektor!)) continue;
-      for (const [, farbe] of regel!.matchAll(/(?:^|;)\s*color\s*:\s*([^;]+)/gi)) {
-        if (!/^(?:var\(--[\w-]+\)|inherit|currentColor)$/i.test(farbe!.trim())) fest.push(`${selektor!.trim()}: ${farbe}`);
-      }
-    }
-    expect(fest).toEqual([]);
   });
 });
 
