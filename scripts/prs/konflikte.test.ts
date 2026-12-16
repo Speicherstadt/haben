@@ -228,3 +228,37 @@ it("trennt auch in derselben Datei den Konflikt des Vorgängers von eigenen Änd
     expect(vergleich.find((p) => p.nr === 2)!.hinweise).toContain("#3 – Dateikonflikt in kind.ts");
   }
 });
+
+it("meldet bei weiterentwickelter Basis nur Änderungen des Vorgängers nach dem Abzweig", () => {
+  const { pr, commit, git, datei, bestand, plan } = repo();
+  const a = pr(1);
+  datei("app.ts", "A");
+  bestand("A");
+  a.headRefOid = commit("Eltern");
+  const b = pr(2, "eigen", a.headRefOid);
+  datei("app.ts", "AB");
+  bestand("AB");
+  b.headRefOid = commit("Kind ergänzt die Änderung der Eltern");
+  b.baseRefName = a.headRefName;
+  git("switch", "-q", a.headRefName);
+  datei("weitere.ts", "X");
+  a.headRefOid = commit("Eltern ergänzen unabhängige Datei");
+  b.baseRef = { target: { oid: a.headRefOid } };
+  for (const prs of [
+    [a, b],
+    [b, a],
+  ])
+    expect.soft(plan(prs)[1]!.hinweise).toEqual(["Wartet auf #1"]);
+  datei("app.ts", "AC");
+  bestand("AC");
+  a.headRefOid = commit("Eltern ändern die gleichen Stellen wie das Kind");
+  b.baseRef = { target: { oid: a.headRefOid } };
+  for (const prs of [
+    [a, b],
+    [b, a],
+  ]) {
+    const kind = plan(prs)[1]!;
+    expect(kind.hinweise).toContain("#1 – Dateikonflikt in app.ts");
+    expect(kind.hinweise).toContain("#1 – gleichzeitig geändert im Sollbestand – Funktion public.pruefen()");
+  }
+});
