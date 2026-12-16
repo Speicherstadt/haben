@@ -66,19 +66,44 @@ describe("Standard und gespeicherte Wahl", () => {
     vi.stubGlobal("localStorage", { getItem: (key: string) => values[key] ?? null });
   }
 
-  it("behält die feste Basis beim Probieren und überschreibt die persönliche Farbe beim Speichern nicht", async () => {
+  async function wahl(dataset: Record<string, string>, storage: Record<string, string>) {
     vi.resetModules();
-    const theme = await import("./theme.ts");
-    const dataset = { basis: "graphit", vorgabe: "dunkel" };
-    const storage: Record<string, string> = { [THEME_KEY]: "ozean" };
     vi.stubGlobal("document", { documentElement: { dataset } });
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", {
-      getItem: (key: string) => storage[key],
+      getItem: (key: string) => storage[key] ?? null,
       setItem: (key: string, value: string) => {
         storage[key] = value;
       },
     });
+    return import("./theme.ts");
+  }
+
+  it("macht beim Farbwechsel die Modus-Vorgabe nicht zur persönlichen Wahl", async () => {
+    const dataset = { vorgabe: "dunkel" };
+    const storage = {};
+    const theme = await wahl(dataset, storage);
+    theme.saveTheme("ozean");
+    expect(storage).toEqual({ [THEME_KEY]: "ozean" });
+    expect(theme.readMode()).toBe("dunkel");
+    dataset.vorgabe = "hell";
+    expect(theme.readMode()).toBe("hell");
+  });
+
+  it("behält beim Farbwechsel den früheren und den ausdrücklich gewählten Modus", async () => {
+    const storage = { [THEME_KEY]: "nacht" };
+    const theme = await wahl({ vorgabe: "hell" }, storage);
+    theme.saveTheme("ozean");
+    expect(storage).toEqual({ [THEME_KEY]: "ozean", [MODE_KEY]: "dunkel" });
+    theme.saveMode("system");
+    theme.saveTheme("graphit");
+    expect(storage).toEqual({ [THEME_KEY]: "graphit", [MODE_KEY]: "system" });
+  });
+
+  it("behält die feste Basis beim Probieren und überschreibt die persönliche Farbe beim Speichern nicht", async () => {
+    const dataset = { basis: "graphit", vorgabe: "dunkel" };
+    const storage = { [THEME_KEY]: "ozean" };
+    const theme = await wahl(dataset, storage);
     expect(theme.readTheme()).toBe("graphit");
     expect(theme.readMode()).toBe("dunkel");
     theme.previewTheme({ theme: "wald", mode: "hell" });
