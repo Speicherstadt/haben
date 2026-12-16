@@ -18,6 +18,7 @@ import {
   lineAmount,
   befreiungFehlt,
 } from "@haben/core";
+import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
@@ -303,7 +304,7 @@ function recurringScheduleState(v: FormState, lines: LineState[], kleinunternehm
   const validDate = isRecurringCalendarDate(v.nextDate);
   const schedule = recurrence && validDate ? invoiceRecurrenceSchedule(v.nextDate, recurrence, v.servicePeriod) : null;
   const fehler: Record<string, string | null> = {
-    ...recurringErrors(v, lines, outgoingTaxIssues(v.taxTreatment, v.taxDetails, kleinunternehmer), taxNote),
+    ...recurringErrors(v, lines, outgoingTaxIssues(v.taxTreatment, v.taxDetails, kleinunternehmer, land.inland), taxNote),
     recurrence:
       recurrence === null
         ? "Abstand muss eine ganze Zahl ab 1 sein, die in den Kalender passt."

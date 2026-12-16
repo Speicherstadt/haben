@@ -2,7 +2,7 @@ import { type CarDrive, formatEuro, type PrivateUseRate } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { DRIVE_OPTIONS, rateOptions } from "./AssetFormTeile.tsx";
+import { DRIVE_OPTIONS, rateHint, rateOptions } from "./AssetFormTeile.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
@@ -91,7 +91,7 @@ export function LeasedVehicleForm({
                 {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
               </Field>
               {/* Wie im Formular einer Anlage (#3148), nur zählt der Beginn des Leasings statt der Anschaffung */}
-              <Field label="Satz je Monat">
+              <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)} announceHint>
                 {(control) => (
                   <Select
                     {...control}

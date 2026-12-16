@@ -1,12 +1,15 @@
+import type { Millis } from "./invoice.ts";
 import { taxOf, type BasisPoints, type Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
+import { kalenderjahr } from "./wirtschaftsjahr.ts";
 
 /**
  * Private Nutzung eines Firmenwagens nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 Satz 2 EStG):
  * je Monat 1 % des inländischen Bruttolistenpreises bei Erstzulassung, bei Elektro- und Hybridautos
  * 1 % seiner Hälfte oder seines Viertels, jeweils abgerundet auf volle 100 €. Der Satz hängt am
  * Antrieb: 1 % (Verbrenner), 0,5 % (begünstigter Plug-in-Hybrid, Elektro über der Preisgrenze),
- * 0,25 % (Elektro bis zur Preisgrenze).
+ * 0,25 % (Elektro bis zur Preisgrenze). Mit 1 % mindern Elektroautos, angeschafft vor 2019, und Plug-in-Hybride,
+ * angeschafft vor 2023, den Listenpreis um den Batterieabschlag (Nachteilsausgleich, Satz 2 Nr. 1).
  *
  * Umsatzsteuer: unentgeltliche Wertabgabe (§ 3 Abs. 9a UStG). Bemessung ist 1 % des vollen
  * Listenpreises abzüglich 20 % für Kosten ohne Vorsteuer, auch bei Elektro- und Hybridautos;
@@ -14,7 +17,8 @@ import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
  */
 export const CAR_DRIVES = {
   verbrenner: "Verbrenner",
-  hybrid: "Plug-in-Hybrid (begünstigt)",
+  // Ob er begünstigt ist (0,5 %) oder nicht (1 %), zeigt der Satz
+  hybrid: "Plug-in-Hybrid",
   elektro: "Elektro",
 } as const;
 
@@ -40,6 +44,16 @@ export interface CarPrivateUse {
    * rechnen trotzdem ohne (privateUseForYear in apps/web).
    */
   vat: boolean;
+  /** Nur wo batteryOffered gilt; ohne (etwa bei gemieteter Batterie, BMF vom 05.11.2021 Rdnr. 9) kein Abschlag */
+  battery?: CarBattery;
+}
+
+/** Batterie eines Elektro- oder Hybridautos für den Abschlag (#3132) */
+export interface CarBattery {
+  /** Kapazität in kWh, in Tausendsteln, also in Wh (25,4 kWh = 25_400); Feld 22 der Zulassungsbescheinigung Teil 1 */
+  capacity: Millis;
+  /** Jahr der Erstzulassung; beim Neuwagen das Jahr der Anschaffung, beim Gebrauchtwagen bestimmt es den Abschlag */
+  firstRegistrationYear: number;
 }
 
 /**
@@ -80,6 +94,37 @@ export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acqui
   return listPrice <= electricPriceLimit(acquisitionDate) ? 25 : 50;
 }
 
+/**
+ * Batterieabschlag nur für Fahrzeuge, die vor 2023 angeschafft wurden und keinen Bruchteil bekommen (§ 6 Abs. 1 Nr. 4
+ * Satz 2 Nr. 1 EStG, BMF vom 05.11.2021 Rdnr. 7 Satz 1): mit 1 %. Ein Elektroauto, angeschafft 2019 bis 2022, fällt immer
+ * unter Nr. 2, 3 oder 4, bekommt ihn also nur vor 2019, ein Plug-in-Hybrid vor 2023
+ */
+export function batteryOffered(drive: CarDrive, rate: PrivateUseRate, acquisitionDate: string): boolean {
+  const until = drive === "elektro" ? "2019-01-01" : "2023-01-01";
+  return drive !== "verbrenner" && rate === 100 && acquisitionDate !== "" && acquisitionDate < until;
+}
+
+/**
+ * Abschlag für das Batteriesystem nach dem Jahr J, beim Neuwagen dem der Anschaffung, beim Gebrauchtwagen dem der
+ * Erstzulassung (BMF vom 05.11.2021, Rdnr. 7 mit Tabelle): je kWh
+ * 500 € − 50 € × (J − 2013), höchstens 10.000 € − 500 € × (J − 2013); 2013 und früher wie 2013
+ */
+export function batteryDeduction(battery: CarBattery): Cents {
+  const years = Math.max(0, battery.firstRegistrationYear - 2013);
+  // Cent je kWh mal Wh durch 1.000; ein Vielfaches von 50 € je kWh ergibt immer ganze Cent
+  const perKwh = 50_000 - 5_000 * years;
+  return Math.min((battery.capacity * perKwh) / 1_000, 1_000_000 - 50_000 * years);
+}
+
+/** Fehler einer Batterie zur Anschaffung, null wenn sie passt; ohne Batterie immer null */
+export function batteryIssue(use: CarPrivateUse, acquisitionDate: string): string | null {
+  if (!use.battery) return null;
+  if (!batteryOffered(use.drive, use.rate, acquisitionDate))
+    return "Batterieabschlag nur mit 1 % für Elektroautos, angeschafft vor 2019, und Plug-in-Hybride, angeschafft vor 2023";
+  if (use.battery.firstRegistrationYear > kalenderjahr(acquisitionDate)) return "Die Erstzulassung kann nicht nach der Anschaffung liegen";
+  return null;
+}
+
 /** Listenpreis oder sein Bruchteil, abgerundet auf volle 100 € */
 export function roundedListPrice(listPrice: Cents): Cents {
   return Math.floor(listPrice / 10_000) * 10_000;
@@ -95,9 +140,11 @@ export interface PrivateUseMonth {
 
 export function privateUseMonth(use: PrivateUse): PrivateUseMonth {
   if (use.vehicle === "fahrrad") return bikePrivateUseMonth(use);
-  // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel), dann auf volle 100 € abrunden, davon
-  // 1 % (BMF vom 05.11.2021, Rdnr. 12 und Beispiel 5); 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
-  const withdrawal = roundedListPrice(Math.floor((use.listPrice * use.rate) / 100)) / 100;
+  // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel) oder bei 1 % der Listenpreis abzüglich
+  // des Batterieabschlags, dann auf volle 100 € abrunden, davon 1 % (BMF vom 05.11.2021, Rdnr. 8, 12 und Beispiele 1 und 5);
+  // 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
+  const deduction = use.battery ? batteryDeduction(use.battery) : 0;
+  const withdrawal = roundedListPrice(Math.max(0, Math.floor((use.listPrice * use.rate) / 100) - deduction)) / 100;
   // 1 % des vollen Listenpreises abzüglich 20 % = 0,8 %
   const price = roundedListPrice(use.listPrice);
   const vatBase = use.vat ? Math.round((price * 8) / 1_000) : 0;

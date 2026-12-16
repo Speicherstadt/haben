@@ -685,6 +685,57 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await expect(plan.locator(".table-row", { hasText: /^2026/ })).toContainText("240,00");
 });
 
+test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispiel 1 (#3132)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Renault Zoe");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2018-03-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("30.000,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("6.500,00");
+  await form.getByRole("checkbox", { name: /Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("45.000,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  // Vor 2019 gibt es für den Hybrid kein 0,5 %: kein Hinweis auf die Bedingung am Satz, aber die Batteriefelder
+  await pickOption(antrieb, "Plug-in-Hybrid");
+  await expect(form.getByLabel("Batteriekapazität (kWh)")).toBeVisible();
+  await expect(form.getByText(/^0,5 % nur bei/)).toHaveCount(0);
+  await pickOption(antrieb, "Elektro");
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  const kapazitaet = form.getByLabel("Batteriekapazität (kWh)");
+  const erstzulassung = form.getByLabel("Jahr der Erstzulassung");
+  await expect(erstzulassung).toHaveValue("2018");
+  // Der gerechnete Satz wird beim Tippen angesagt und nennt auch, dass kein Abschlag eingetragen ist
+  const vorschau = form.locator('[aria-live="polite"]').filter({ hasText: "Je Monat" });
+  await expect(vorschau).toHaveText(/^Je Monat 450,00\s€ Entnahme \(ohne Batterieabschlag\)/);
+  await kapazitaet.fill("25,4");
+  // 45.000 € − 25,4 kWh × 250 € = 38.650 €, abgerundet 38.600 €; die Umsatzsteuer bleibt beim vollen Listenpreis
+  await expect(vorschau).toHaveText(
+    /^Je Monat 386,00\s€ Entnahme \(Listenpreis abzüglich 6\.350,00\s€ für die Batterie\), Umsatzsteuer 68,40\s€ auf 360,00\s€ \(1\s%\sdes vollen Listenpreises abzüglich 20\s%\)\.$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet
+  await pickOption(satz, "0,5 %");
+  await expect(kapazitaet).toHaveCount(0);
+  await pickOption(satz, "1 % (Vorschlag)");
+  await expect(kapazitaet).toHaveValue("25,4");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveValue("25,4");
+  await expect(angaben.getByLabel("Jahr der Erstzulassung")).toHaveValue("2018");
+  await expect(angaben.getByText(/^Je Monat 386,00\s€ Entnahme/)).toBeVisible();
+  // Die Anlage gehört nur diesem Test; ihre Privatnutzung zählte sonst in Voranmeldung und EÜR späterer Tests
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel lässt die sechs Jahre für Pkw nicht stehen (#312)", async ({ browser }) => {
   await go("/belege");
   await page
@@ -1103,7 +1154,7 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await expect(form.getByRole("alert")).toHaveText("Für dieses Elektroauto gilt ein Satz von 0,25 % je Monat.");
   // Nur beim Hybrid kann Haben die Begünstigung ohne CO₂-Ausstoß und Reichweite nicht prüfen (#3183).
-  await pickOption(antrieb, "Plug-in-Hybrid (begünstigt)");
+  await pickOption(antrieb, "Plug-in-Hybrid");
   await expect(satz).toHaveText("0,5 % (Vorschlag)");
   await pickOptionByKeyboard(satz, "1 %");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
@@ -1111,7 +1162,7 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   // Gespeichert ist der gewählte Satz, nicht der Vorschlag
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("1 %");
-  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid (begünstigt)");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid");
   await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
   // Die Anlage gehört nur diesem Test
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();

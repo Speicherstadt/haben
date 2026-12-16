@@ -63,6 +63,7 @@ export function AssetForm({
   privateUseAvailable,
   elektroOffered,
   kleinunternehmer = false,
+  privateUseDate = null,
   inputVatDefault = false,
   showOpening,
   costCenters,
@@ -88,15 +89,21 @@ export function AssetForm({
   elektroOffered: boolean;
   /** Vorbelegung „Beim Kauf Vorsteuer gezogen“ einer Entnahme: der Anschaffungsbeleg hat Vorsteuer abgezogen */
   inputVatDefault?: boolean;
+  /** Lieferung laut Beleg, nur für die Privatnutzung */
+  privateUseDate?: string | null;
   showOpening: boolean;
   costCenters: KostenstellenWahlwert[];
   submitLabel: string;
   busy: boolean;
   onSubmit: (values: AssetFormValues) => void;
 }) {
-  const [v, setV] = useState<AssetState>(() => assetState(initial, inputVatDefault));
+  const [v, setV] = useState<AssetState>(() => assetState(initial, inputVatDefault, privateUseDate));
   const set = (patch: Partial<AssetState>) => setV((prev) => ({ ...prev, ...patch }));
-  const { lifeMonths, suggestion, effectiveRate, monthly, errors, values } = readAsset(v, showOpening, locked);
+  const { lifeMonths, suggestion, effectiveRate, monthly, batteryOffered, batteryDeduction, firstRegistrationText, errors, values } = readAsset(
+    v,
+    showOpening,
+    locked,
+  );
   const { form, error, check } = useSubmitCheck(errors);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -136,7 +143,15 @@ export function AssetForm({
             {privateUseLocked && initial.privateUse ? (
               <AssetPrivateUseBooked privateUse={initial.privateUse} kleinunternehmer={kleinunternehmer} />
             ) : v.kind === "kfz" ? (
-              <AssetPrivateUse v={v} set={set} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
+              <AssetPrivateUse
+                v={v}
+                set={set}
+                suggestion={suggestion}
+                effectiveRate={effectiveRate}
+                monthly={monthly}
+                battery={{ offered: batteryOffered, deduction: batteryDeduction, firstRegistration: firstRegistrationText }}
+                error={error}
+              />
             ) : (
               <AssetBikePrivateUse v={v} set={set} monthly={monthly} error={error} />
             )}
