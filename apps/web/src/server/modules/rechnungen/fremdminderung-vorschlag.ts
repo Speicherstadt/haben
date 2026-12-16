@@ -32,7 +32,7 @@ export async function minderungVorschlag(xml: IncomingInvoice, company: Company,
     vorStart: null,
     warning:
       refs.length > 0
-        ? `Das ist ein Storno oder eine Korrektur zu ${refs.map((ref) => ref.number).join(", ")}; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht.`
+        ? `Das ist ein Storno oder eine Korrektur zu ${refs.map((ref) => ref.number).join(", ")}; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht. Ob Haben sie als Korrektur zu einer Rechnung vor dem Start übernimmt, zeigt das Formular unter „Zu übernehmen“.`
         : "Das ist ein Storno oder eine Korrektur ohne Bezug auf eine Rechnung (BT-25); Haben übernimmt hier nur Rechnungen, Stornos übernommener Rechnungen und Korrekturen zu Rechnungen vor dem Start.",
   };
 }

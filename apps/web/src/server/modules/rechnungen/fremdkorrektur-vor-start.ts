@@ -11,6 +11,7 @@ import { sellerIssues, type Company } from "../stammdaten/index.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { referenzenDerDatei } from "./fremdrechnung-referenzen.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+import { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 import { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur, type KorrekturBehandlung } from "./fremdkorrektur-pruefung.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
@@ -78,6 +79,7 @@ export async function korrekturVorStartVorschlag(xml: IncomingInvoice, company: 
   const behandlung = behandlungDerKorrektur(xml);
   const problem =
     korrekturVorStartProblem(xml, start) ??
+    (rechnung ? await korrekturVorStartKonflikt(q, xml.number, rechnung.number) : null) ??
     (rechnung && behandlung
       ? (await steuerProbleme(company, behandlung, leistungDerRechnung(xml, rechnung.issueDate).leistungstag, xml.issueDate, q)).join(", ") || null
       : null);
@@ -117,6 +119,8 @@ export async function adoptKorrekturVorStartFile(
       const problem = korrekturVorStartProblem(xml, await startInHaben(tx), input);
       if (problem) throw new InvoiceError(problem);
       const rechnung = rechnungDerKorrektur(xml)!;
+      const konflikt = await korrekturVorStartKonflikt(tx, input.number, rechnung.number);
+      if (konflikt) throw new InvoiceError(konflikt);
       const behandlung = behandlungDerKorrektur(xml)!;
       const leistung = leistungDerRechnung(xml, rechnung.issueDate);
       const issues = await steuerProbleme(company, behandlung, leistung.leistungstag, input.issueDate, tx);

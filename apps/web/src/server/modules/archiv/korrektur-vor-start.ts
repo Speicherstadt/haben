@@ -6,7 +6,15 @@ import { formatDate } from "../../../lib/format.ts";
 import { startInHaben } from "../auswertungen/index.ts";
 import { discardOutgoing } from "../belege/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { InvoiceError, korrekturVorStartProblem, rechnungDerKorrektur } from "../rechnungen/index.ts";
+import { db, type Db, type Tx } from "../../db/index.ts";
+import {
+  behandlungDerKorrektur,
+  InvoiceError,
+  korrekturVorStartKonflikt,
+  korrekturVorStartProblem,
+  looksLikePdf,
+  rechnungDerKorrektur,
+} from "../rechnungen/index.ts";
 import { archiveFetchedFile } from "./archive.ts";
 
 /*
@@ -23,18 +31,27 @@ export async function archiveKorrekturVorStart(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   postfach: string | null,
 ): Promise<{ archiveFileId: string }> {
-  const read = await readEInvoice(file).catch(() => null);
+  const read = looksLikePdf(file.bytes) ? await readEInvoice(file).catch(() => null) : null;
   if (!read) throw new InvoiceError("Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start legt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF ab.");
   const xml = read.invoice;
-  const sha256 = await storeFile(file.bytes);
-  return withActor(actor, async (tx) => {
-    // Dieselbe Prüfung wie beim Übernehmen: nur eine Minderung zu einer Rechnung vor dem Start gehört hierher
-    const problem = korrekturVorStartProblem(xml, await startInHaben(tx), input);
+  // Vor dem Speichern prüfen, damit eine abgelehnte Datei nicht im Speicher liegen bleibt; in der Transaktion noch einmal
+  const pruefen = async (q: Db | Tx) => {
+    const problem = korrekturVorStartProblem(xml, await startInHaben(q), input);
     if (problem) throw new InvoiceError(problem);
     const rechnung = rechnungDerKorrektur(xml)!;
-    const soll = (await loadCompany(tx)).versteuerung === "soll";
-    // Erst der Eintrag (er hält die Kette im Audit-Log), dann das Archiv
-    if (postfach) await discardOutgoing(actor, postfach, tx);
+    const konflikt = await korrekturVorStartKonflikt(q, input.number, rechnung.number);
+    if (konflikt) throw new InvoiceError(konflikt);
+    return rechnung;
+  };
+  await pruefen(db);
+  const sha256 = await storeFile(file.bytes);
+  return withActor(actor, async (tx) => {
+    // Erst der Eintrag (er hält die Kette im Audit-Log), dann die Prüfung: Ein zweites Fenster kann inzwischen gebucht haben
+    if (postfach && !(await discardOutgoing(actor, postfach, tx))) throw new InvoiceError("Diese Ausgangsrechnung wartet nicht mehr auf das Übernehmen.");
+    const rechnung = await pruefen(tx);
+    // Nur bei Soll und nur mit ausgewiesener Steuer: eine Rechnung nach § 19 hat keine Umsatzsteuer zu mindern
+    const steuer = behandlungDerKorrektur(xml) === "regulaer" && xml.taxes.some((t) => t.tax !== 0);
+    const soll = steuer && (await loadCompany(tx)).versteuerung === "soll";
     const archiveFileId = await archiveFetchedFile(tx, {
       bytes: file.bytes,
       sha256,

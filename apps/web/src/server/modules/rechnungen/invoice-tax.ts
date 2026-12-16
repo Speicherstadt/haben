@@ -28,10 +28,18 @@ type Reference = Pick<TaxMetadata, "issueDate" | "correctsId"> & Partial<TaxMeta
 /**
  * Leistungstag einer Rechnung, wie ihn die Voranmeldung für Umsätze nach Leistung nimmt (Kz 43 und 48, #1268, #1312):
  * beim Festschreiben eingefroren (#694), ohne ihn (vor Version 0.9) wie bei Soll das Rechnungsdatum (docs/umsatzsteuer.md,
- * Leistungstag bei Soll-Versteuerung). Storno und Korrektur: ihr Datum.
+ * Leistungstag bei Soll-Versteuerung). Storno und Korrektur: ihr Datum, auch ohne Original in Haben.
  */
-export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoice, "kind" | "serviceDate" | "correctsId">>) =>
-  r.kind === "rechnung" || r.correctsId === null ? (r.serviceDate ?? r.issueDate) : r.issueDate;
+export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoice, "kind" | "serviceDate">>) =>
+  r.kind === "rechnung" ? (r.serviceDate ?? r.issueDate) : r.issueDate;
+
+/**
+ * Tag der Leistung, um die es in einer Kette geht, für die Frage nach § 19 (#2014): der Leistungstag ihres Anfangs. Eine
+ * Korrektur ohne Original in Haben (Korrektur zu einer Rechnung vor dem Start, #2911) trägt den Leistungstag ihrer Rechnung
+ * aus den alten Büchern; sie zählt trotzdem im Zeitraum ihres Datums (leistungstag).
+ */
+export const leistungstagDerKette = (anfang: Pick<Invoice, "issueDate"> & Partial<Pick<Invoice, "kind" | "serviceDate" | "correctsId">>) =>
+  anfang.kind !== "rechnung" && anfang.correctsId === null ? (anfang.serviceDate ?? anfang.issueDate) : leistungstag(anfang);
 
 /**
  * Storno oder Korrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911): Haben bucht sie nur, wenn die

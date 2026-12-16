@@ -1,4 +1,4 @@
-import { formatEuro, kalenderjahr } from "@haben/core";
+import { formatEuro, formatRate, kalenderjahr } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
@@ -196,8 +196,8 @@ function Wahl({ value, checked, onChange, label, hint }: { value: string; checke
 }
 
 /**
- * Bei Soll mindert die unbezahlte Korrektur die Steuer im Monat ihres Datums, ohne Buchung in Haben: Die Werte trägt man in
- * der Voranmeldung über „Werte von Hand ändern“ ein (Entscheidung in #2911).
+ * Bei Soll mindert die unbezahlte Korrektur die Steuer im Monat ihres Datums, ohne Buchung in Haben: Um die Minderung ändert
+ * man die berechneten Werte der Voranmeldung über „Werte von Hand ändern“, die ganze Kennzahl ersetzt (Entscheidung in #2911).
  */
 function UnbezahltSchritte({ vorStart, issueDate }: { vorStart: VorStart; issueDate: string }) {
   if (vorStart.versteuerung !== "soll" || vorStart.minderung.length === 0) return null;
@@ -206,8 +206,9 @@ function UnbezahltSchritte({ vorStart, issueDate }: { vorStart: VorStart; issueD
     <div className="banner banner-warn" role="status">
       <Icon name="alert" />
       <span>
-        Bei Soll-Versteuerung mindert die Korrektur die Umsatzsteuer im {monat}. Trag in der Voranmeldung {monat} über „Werte von Hand ändern“ ein:{" "}
-        {vorStart.minderung.map((t) => `${KENNZAHL[t.rate] ?? `${t.rate / 100} %`} ${formatEuro(t.net)}, Steuer ${formatEuro(t.tax)}`).join("; ")}.
+        Bei Soll-Versteuerung mindert die Korrektur die Umsatzsteuer im {monat}. Ändere in der Voranmeldung {monat} über „Werte von Hand ändern“ die berechneten
+        Werte um {vorStart.minderung.map((t) => `${KENNZAHL[t.rate] ?? formatRate(t.rate)} ${formatEuro(t.net)}, Steuer ${formatEuro(t.tax)}`).join("; ")},
+        ebenso in der Umsatzsteuererklärung des Jahres.
       </span>
     </div>
   );

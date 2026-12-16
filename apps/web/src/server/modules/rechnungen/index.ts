@@ -83,6 +83,7 @@ export {
   igMinderungVorLieferung,
   invoicePostingMode,
   leistungstag,
+  leistungstagDerKette,
   paymentProcedure,
 } from "./invoice-tax.ts";
 export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leistungsmonat.ts";
@@ -204,7 +205,9 @@ export {
   type KorrekturVorStartInput,
   type StartInHaben,
 } from "./fremdkorrektur-vor-start.ts";
-export { korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
+export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
+export { looksLikePdf } from "./fremdsystem.ts";
+export { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";
 export { layoutMuster, type LayoutMuster } from "./layout-muster.ts";

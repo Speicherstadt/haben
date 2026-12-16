@@ -1,6 +1,6 @@
 import { isQuarter, lastMonthOfPeriod, periodRange, quarterOfMonth, type Cents, type JournalKennzahlen, type VatPeriod, type Versteuerung } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
-import { leistungstag, nachLeistungBisZurRueckzahlung } from "../rechnungen/index.ts";
+import { leistungstagDerKette, nachLeistungBisZurRueckzahlung } from "../rechnungen/index.ts";
 import { kleinunternehmerHistory, lastDayOfMonth } from "../stammdaten/index.ts";
 import { ausbuchungenNachLeistung, gehalteneMinderungen, rechnungenNachLeistung, type Rechnung, summe, type Taxes, type Zaehlt } from "./leistung-belege.ts";
 import { steuerfreiNachLeistung } from "./steuerfrei-nach-leistung.ts";
@@ -43,8 +43,8 @@ const STEUERFREI_AB = "2025-01-01";
 function kleinunternehmerZaehlt(regelbesteuert: boolean, ohneVoranmeldung: (leistungstag: string) => boolean): { rechnung: Zaehlt; minderung: Zaehlt } {
   const anfangZaehlt = async (r: Rechnung, taxes: Taxes, minderung: boolean) => {
     const anfang = await taxes.original(r);
-    if (anfang.advanceType === "anzahlung" || leistungstag(anfang) < STEUERFREI_AB) return false;
-    return !(minderung && regelbesteuert && ohneVoranmeldung(leistungstag(anfang)));
+    if (anfang.advanceType === "anzahlung" || leistungstagDerKette(anfang) < STEUERFREI_AB) return false;
+    return !(minderung && regelbesteuert && ohneVoranmeldung(leistungstagDerKette(anfang)));
   };
   return {
     rechnung: (r, taxes) => anfangZaehlt(r, taxes, r.kind !== "rechnung"),
