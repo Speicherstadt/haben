@@ -1,0 +1,70 @@
+import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "@haben/core";
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { ExternalJournal } from "./external-schema.ts";
+
+describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in der EÜR (Postgres, #3262)", () => {
+  let sql: postgres.Sql;
+  let imports: typeof import("./external-import.ts");
+  let reports: typeof import("../auswertungen/index.ts");
+  let database: typeof import("../../db/index.ts");
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    imports = await import("./external-import.ts");
+    reports = await import("../auswertungen/index.ts");
+    database = await import("../../db/index.ts");
+  }, 30_000);
+  afterAll(async () => {
+    await database?.closeDatabase();
+    await sql?.end();
+  });
+
+  async function reset(kr: Kontenrahmen, mode: Versteuerung, kleinunternehmer = false) {
+    await leeren(sql)`truncate company, audit_log, audit_chain, journal_entries, external_imports, lexoffice_imports cascade`;
+    await sql`insert into company (id,name,versteuerung,kontenrahmen,rechtsform,kleinunternehmer)
+      values (1,'Erfundener Testbetrieb',${mode},${kr},'einzelunternehmen',${kleinunternehmer})`;
+  }
+
+  const buchung = (externalId: string, date: string, lines: ExternalJournal["lines"], settles?: string): ExternalJournal => ({
+    kind: "journal",
+    externalId,
+    date,
+    description: `Erfunden: ${externalId}`,
+    lines,
+    ...(settles ? { settles } : {}),
+  });
+  const satz = (soll: string, haben: string, betrag: number) => [
+    { account: soll, debit: betrag, credit: 0 },
+    { account: haben, debit: 0, credit: betrag },
+  ];
+  const importieren = (kontenrahmen: Kontenrahmen, entries: ExternalJournal[]) =>
+    imports.runExternalImport("euer-test", { version: 2, source: "kanzlei", kontenrahmen, entries }, async () => new Uint8Array());
+
+  for (const [kr, mode, eu] of [
+    ["SKR03", "ist", "1767"],
+    ["SKR04", "soll", "3817"],
+  ] as const) {
+    const a = ACCOUNTS[kr];
+    const rechnung = buchung("rechnung", "2026-10-01", [
+      { account: a.forderungen, debit: 12_000, credit: 0 },
+      { account: a.erloeseSonder.eu_sonstige, debit: 0, credit: 10_000 },
+      { account: eu, debit: 0, credit: 2_000 },
+    ]);
+
+    it(`${kr}/${mode}: Teilzahlung über Geldtransit enthält den bezahlten Anteil der EU-Umsatzsteuer`, async () => {
+      await reset(kr, mode);
+      await importieren(kr, [
+        rechnung,
+        buchung("teilzahlung", "2026-11-02", satz(a.geldtransit, a.forderungen, 6_000), "rechnung"),
+        buchung("auszahlung", "2026-11-03", satz(a.bank, a.geldtransit, 6_000)),
+      ]);
+      const { zeilen, hinweise } = await reports.euerAbgleich(2026);
+      expect(zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ journal: 6_000, quelle: 6_000 });
+      expect(hinweise).toContainEqual(expect.stringContaining(eu));
+      const euer = await reports.euerForYear(2026);
+      expect(euer.einnahmen.find((z) => z.key === "einnahmenSteuerfrei")?.amount).toBe(6_000);
+    });
+  }
+});
