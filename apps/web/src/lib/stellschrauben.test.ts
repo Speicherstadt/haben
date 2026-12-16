@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { THEMES } from "./theme.ts";
 
 /**
- * Stellschrauben für Betreiber (#3241): Hintergrund, Schatten und Glas der Karten, Fokus und Textauswahl. Jede ist
+ * Stellschrauben für Betreiber (#3241): Hintergrund, Schatten der Karten, Glas schwebender Flächen, Fokus und Textauswahl. Jede ist
  * optional, ihre Vorgabe ist der Wert von vorher, sodass sich ohne `betreiber.css` nichts ändert
  * (docs/installation-instanzen.md › Farben und Rundungen). Ob die Werte im Browser greifen, prüft e2e/design-variablen.spec.ts.
  */

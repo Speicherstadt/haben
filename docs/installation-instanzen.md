@@ -311,7 +311,7 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Seite | `--ground-image` als Bild über der Farbe des Grunds, etwa ein Verlauf. Wie in `background` mit Lage, Größe und `fixed` je Ebene, ohne Farbe |
 | Karten | `--card-shadow` als Schatten |
 | Schwebende Flächen | `--surface-blur` als `backdrop-filter` für Menüs, Auswahllisten, Blätter und Dialoge, sichtbar nur mit durchscheinender Fläche |
-| Fokus | `--focus` für Fokusring und aktiven Reiter, ab Werk der Akzent |
+| Fokus | `--focus` für Fokusring und aktiven Reiter, ab Werk der Akzent. In der Navigation bleibt der Ring in der Markenfarbe |
 | Textauswahl | `--selection` als Hintergrund, ohne Angabe die Farbe des Browsers |
 
 ## Links des Betreibers
