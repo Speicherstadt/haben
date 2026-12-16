@@ -203,6 +203,14 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     await expect(lohn.stornieren("test", { id: fest }, heute)).rejects.toThrow(/nur noch lesbar/);
   });
 
+  it("lehnt das Umwidmen der C-Stammdaten schon im Server ab, erlaubt aber den Vermerk zur externen Abrechnung", async () => {
+    const person = (await lohn.getEmployee(employeeId))!;
+    await expect(lohn.saveEmployee("test", employeeId, { ...person, art: "minijob", monatsgehalt: 52000 })).rejects.toThrow(lohn.LohnError);
+    const vermerke = [{ von: "2026-11", bis: null, grund: "extern" as const }];
+    await lohn.saveLohnVermerke("test", employeeId, vermerke);
+    expect(await lohn.getEmployee(employeeId)).toMatchObject({ art: "beschaeftigt", monatsgehalt: 400000, lohnVermerke: vermerke });
+  });
+
   it("rechnet den Minijob im selben Monat ab, ohne den Zahltag des alten Entwurfs zu ändern", async () => {
     await lohn.saveEmployee("test", null, {
       vorname: "Mia",
