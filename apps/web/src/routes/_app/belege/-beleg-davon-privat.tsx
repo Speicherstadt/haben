@@ -1,4 +1,4 @@
-import { formatDecimal, privatZulaessig, prozentText, type Prozent } from "@haben/core";
+import { formatDecimal, PRIVATENTNAHME, privatZulaessig, prozentText, type Prozent } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Field } from "../../../components/Field.tsx";
@@ -24,7 +24,7 @@ import { mitWaehrung } from "./-beleg-positionen-zellen.tsx";
 /*
  * Unterzeile „davon privat“ unter einer Position (#1975, #2274; DESIGN.md, Positionen eines Belegs): Prozentfeld, die
  * Entnahme und was betrieblich bleibt. Dazu der Vorschlag aus den Firmendaten, wenn eine Kategorie mit Vorgabe gewählt
- * wird: bewusst mit „Nur betrieblich“ oder „Privatanteil 40 %“, nie still angewendet. Nur im Einzelunternehmen; in GmbH und
+ * wird: bewusst mit „Nur betrieblich“ oder „Privatanteil 40 %“, nie still angewendet. Nur im Einzelunternehmen und in der GbR. In GmbH und
  * UG wäre ein Privatanteil Arbeitslohn oder verdeckte Gewinnausschüttung.
  */
 
@@ -173,6 +173,8 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const hinweis = !readOnly && !fehler && !anzeige.ganz;
   // Leer sagt das Feld darunter, was hineingehört (#2623); leer ist es nur, solange man es ausfüllen kann
   const feldHinweis = !fehler && leer;
+  const grenze = !readOnly && f.unterGrenze?.has(p.key);
+  const grenzeId = grenze ? `${id}-grenze` : undefined;
   const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
   // Der Hinweis steht nur im offenen Beleg: Gebucht ändert ihn niemand mehr (#2391)
   const arbeitszimmer = !readOnly ? arbeitszimmerStattMiete(positionen, p) : null;
@@ -200,7 +202,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
                 value={anzeige.text}
                 readOnly={readOnly}
                 aria-invalid={prozentFehler ? true : undefined}
-                aria-describedby={prozentFehler ? `${id}-fehler` : hinweisId}
+                aria-describedby={prozentFehler ? `${id}-fehler` : [hinweisId, grenzeId].filter(Boolean).join(" ") || undefined}
                 onChange={(e) => {
                   // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
                   if (!prozentFehler) setVerlassen(false);
@@ -227,7 +229,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
               value={p.privatBetrag ?? (entnahmeBetrag !== null && !fehler ? formatDecimal(entnahmeBetrag) : "")}
               readOnly={readOnly}
               aria-invalid={betragFehler ? true : undefined}
-              aria-describedby={betragFehler ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
+              aria-describedby={betragFehler ? `${id}-fehler` : [hinweis && hinweisId, grenzeId].filter(Boolean).join(" ") || undefined}
               onChange={(e) => updatePosition(p.key, { privatBetrag: e.target.value })}
             />
           )}
@@ -265,7 +267,28 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           )}
         </div>
       )}
+      {grenzeId && <MindestnutzungHinweis id={grenzeId} f={f} position={position} />}
       {arbeitszimmer && <ArbeitszimmerHinweis f={f} p={p} text={arbeitszimmer} />}
     </>
+  );
+}
+
+function MindestnutzungHinweis({ id, f, position }: { id: string; f: DocumentFormState; position: PositionState }) {
+  return (
+    <div className="position-vorschlag" role="group" aria-labelledby={id}>
+      <Icon name="info" size={16} />
+      <span className="position-vorschlag-text" id={id}>
+        Du nutzt den Gegenstand zu weniger als 10 % betrieblich. Auch für den betrieblichen Teil entfällt der Vorsteuerabzug.
+      </span>
+      <span className="position-vorschlag-knoepfe">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => f.updatePosition(position.key, { category: PRIVATENTNAHME, ownAccountId: "", kost1Id: "", kost2Id: "" })}
+        >
+          Ganze Position als Privatentnahme
+        </button>
+      </span>
+    </div>
   );
 }

@@ -3547,8 +3547,15 @@
     {
       "idx": 506,
       "version": "7",
-      "when": 1797420032539,
-      "tag": "0506_lohn_stufe_c_bestand",
+      "when": 1797418789195,
+      "tag": "0506_regelbesteuerung_stornopaare",
+      "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1797421025772,
+      "tag": "0507_lohn_stufe_c_bestand",
       "breakpoints": true
     }
   ]

@@ -78,6 +78,21 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab: der bisherige Wechsel W 
     });
   }
 
+  it.each([true, false])("nach einer Buchung ab dem bisherigen Wechsel keinen gesperrten Tag vorschlagen (Tag angegeben: %s)", async (angegeben) => {
+    await regelKleinRegel();
+    const jetzt = company.companySchema.parse(await company.loadCompany());
+    if (angegeben) await guard.saveCompany(actor, { ...jetzt, regelbesteuerungAb: `${vj}-05-01` }, today);
+    await buchen(`${vj}-06-10`);
+
+    // Ab Mai schon gebucht: Weder der Tag nach der Buchung noch das Leeren des Feldes verlegt den Wechsel.
+    const verschieben = (tag: string | null) => guard.saveCompany(actor, { ...jetzt, regelbesteuerungAb: tag }, today);
+    await verschieben(null);
+    expect(await verlauf.kleinunternehmerForMonth(vj, 5)).toBe(false);
+    await expect(verschieben(`${vj}-06-11`)).rejects.toThrow("Regelbesteuerung ab");
+    await expect(verschieben(`${vj}-03-01`)).rejects.toThrow("Der Tag lässt sich nicht mehr ändern.");
+    await expect(verschieben(`${vj}-04-01`)).rejects.toThrow("Der Tag lässt sich nicht mehr ändern.");
+  });
+
   it("W ist der früheste Tag nach K, nicht der des ersten Eintrags (Gegenprobe min statt ORDER BY a.seq LIMIT 1)", async () => {
     // Kleinunternehmer ab 01.03., am 01.05. ohne Tag ausgeschaltet, dann per App auf „Regelbesteuerung ab 01.04.“ vorgezogen
     await regelKleinRegel();

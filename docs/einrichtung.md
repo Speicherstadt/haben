@@ -354,7 +354,7 @@ Trage in den **Firmendaten** unter **Unternehmen** das **Gründungsdatum** ein. 
 | danach, wenn der Gesamtumsatz im Vorjahr höchstens 25.000 € betrug | 100.000 € im laufenden Jahr | 80.000 € (80 %) |
 | ohne Gründungsdatum | Haben rechnet mit 100.000 € für das laufende Jahr | 80.000 € (80 %) |
 
-Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er nennt den nächsten Schritt und verlinkt die Firmendaten: den Haken herausnehmen und bei **Regelbesteuerung ab** den 1. Januar eintragen. Das geht nur, solange ab dem 1. Januar nichts gebucht, festgeschrieben oder gemeldet ist ([Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung)).
+Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er verlinkt die Firmendaten für den [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung).
 
 Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg). Einen Anlagenverkauf lässt Haben nur weg, wenn die Rechnung **Verkauf aus dem Anlagevermögen: Ja** trägt, auch bei der Rückfrage zur Grenze; bei einer normalen Rechnung prüfe den Betrag selbst.
 
@@ -380,7 +380,14 @@ Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtige
 - ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
 - du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
 
-Festgehalten heißt: eine Buchung, eine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum im Zeitraum oder eine gesendete Voranmeldung für einen Zeitraum, der hineinreicht. Die Meldung nennt, was dort festgehalten ist, und wo möglich den frühesten Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
+Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn möglich, den frühesten Tag.
+
+**Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
+
+1. Hast du einer Rechnung schon eine Bankzahlung zugeordnet, [hebe die Zuordnung auf](bank.md#zuordnung-aufheben). Die Zahlung ist eine eigene Buchung.
+2. Storniere die betroffenen [Belege](belege.md#stornieren-und-neu-erfassen), [freien Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) und [Rechnungen](rechnungen.md#stornieren-und-korrigieren). Für Rechnungen brauchst du ein festgeschriebenes Storno. Eine Teilkorrektur reicht nicht.
+3. Nimm unter **Einstellungen › Firma** den Haken **Kleinunternehmer nach § 19 UStG** heraus, trage bei **Regelbesteuerung ab** den 1. Januar ein und speichere.
+4. Erfasse die Vorgänge neu und ordne die Zahlungen wieder zu. **Neu erfassen** übernimmt am Beleg auch den bisherigen Vorsteueranteil. Prüfe **Abziehbare Vorsteuer in %** vor dem Buchen. Kläre bei Rechnungen mit deiner Steuerberatung, ob du die Umsatzsteuer zusätzlich berechnest oder aus dem vereinbarten Betrag herausrechnest.
 
 ## Steuerfreie Umsätze nach § 4 UStG
 

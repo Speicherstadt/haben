@@ -228,9 +228,9 @@ export function entnahmenJeSatz(
   positionen: readonly PositionState[],
   basis: Basis,
   zaehlt: (p: PositionState) => boolean,
+  entnahmen = entnahmenVon(positionen, basis, zaehlt),
 ): Map<BasisPoints, NettoSteuer> | null {
   const summe = new Map<BasisPoints, NettoSteuer>();
-  const entnahmen = entnahmenVon(positionen, basis, zaehlt);
   for (const anteil of positionen) {
     if (anteil.parentKey === null) {
       // Eine Entnahme ohne Verweis (Altbestand) zählt mit ihren eigenen Beträgen

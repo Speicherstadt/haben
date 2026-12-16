@@ -7,6 +7,7 @@ import {
   restLautBeleg,
   taxOf,
   steuerJePosition,
+  type NettoSteuer,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
@@ -328,6 +329,11 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
   // Die Entnahmen je Steuersatz als Gruppe (#3035), gefiltert auf die Positionen, die in den Beleg gehen
   const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
   const entnahmen = entnahmenVon(positionen, basis, (p) => zaehlen.has(p.key));
+  return speicherzeilen(positionen, basis, entnahmen).map(({ key: _key, ...zeile }) => zeile);
+}
+
+/** Mit Formularschlüsseln, damit die Vorsteuervorschau jede gespeicherte Entnahme ihrer Unterzeile zuordnen kann. */
+export function speicherzeilen(positionen: readonly PositionState[], basis: Basis, entnahmen: ReadonlyMap<number, NettoSteuer | null>) {
   const zeilen = gefuellt(positionen).flatMap((p) => {
     const anteil = anteilVon(positionen, p.key);
     const privat = anteil ? (entnahmen.get(anteil.key) ?? null) : null;
@@ -363,5 +369,5 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
     return [position, { ...teil, key: anteil!.key, von: p.key }];
   });
   const platz = new Map(zeilen.map((z, i) => [z.key, i + 1]));
-  return zeilen.map(({ key: _key, von, ...z }) => ({ ...z, parentId: von === null ? null : (platz.get(von) ?? null) }));
+  return zeilen.map(({ von, ...z }) => ({ ...z, parentId: von === null ? null : (platz.get(von) ?? null) }));
 }

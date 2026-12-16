@@ -224,7 +224,13 @@ Für Kz 41 legt Haben den Meldetag beim Festschreiben fest. Beispiel: Lieferung 
 
 Kz 41 und 43 sind steuerfreie Umsätze **mit** Vorsteuerabzug: Die Vorsteuer aus den Einkäufen dafür bleibt abziehbar.
 
-Für Kz 43 und 48 gilt laut [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz43): Anzahlungen nicht eintragen, den Gesamtbetrag im Zeitraum der Leistung, auch bei Ist. Das gilt auch für Umsätze als Kleinunternehmer ([§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [Kz 48](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz48)). Diese meldet Haben erst ab 2025, seit sie steuerfrei sind; Storno, Korrektur und Ausbuchung einer Leistung vor 2025 zählen deshalb auch später nicht. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) zählen sie bei einer Rechnung nach § 19 ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)) ebenso nicht, wenn der Voranmeldungszeitraum ihrer Leistung ganz in deiner Zeit als Kleinunternehmer lag: Für ihn gab es keine Voranmeldung ([§ 19 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), § 18 Abs. 1 bis 4 gilt nicht). Lag die Leistung im Monat oder Quartal des Wechsels, mindern sie Kz 48 wie sonst.
+Für Kz 43 und 48 gilt laut [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz43): Anzahlungen nicht eintragen, den Gesamtbetrag im Zeitraum der Leistung, auch bei Ist. Das gilt auch für Umsätze als Kleinunternehmer ([§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [Kz 48](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz48)). Haben meldet sie erst ab 2025, seit sie steuerfrei sind. Storno, Korrektur und Ausbuchung einer Leistung vor 2025 zählen deshalb auch später nicht.
+
+Bei Rechnungen nach § 19 entscheidet nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) der ursprüngliche Leistungstag ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
+
+- Lag der Voranmeldungszeitraum der Leistung ganz in deiner Zeit als Kleinunternehmer, mindern Storno, Korrektur und Ausbuchung Kz 48 in Haben auch später nicht.
+- Lag die Leistung vor dem Wechsel, aber im selben Voranmeldungszeitraum, mindern sie Kz 48 wie sonst.
+- Gilt die Regelbesteuerung rückwirkend schon am Leistungstag, bleiben die irrtümlich nach § 19 ausgestellte Rechnung und ihr Storno aus Kz 48. Das gilt auch bei einem Storno im Folgemonat.
 
 Die Entnahme einer Anlage, für die du vor dem Wechsel zu § 19 Vorsteuer gezogen hast, steht als Kleinunternehmer in Kz 48 ([§ 3 Abs. 1b Satz 2 und Abs. 9a Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html), [Entnahme](anlagen.md#entnahme)), die private Nutzung eines solchen Firmenwagens oder Fahrrads nicht.
 
@@ -248,7 +254,7 @@ Vereinbarte **Teilleistungen** (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG) 
 
 ### Vorsteuer (Kz 66)
 
-Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Versteuerung, auch zu einem [eigenen Satz](belege.md#eigener-steuersatz). Bei [anteiligem Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug) zählt nur der abziehbare Teil, bei Privatanteil nur der betriebliche. In welchem Monat sie zählt:
+Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Versteuerung, auch zu einem [eigenen Satz](belege.md#eigener-steuersatz). Bei [anteiligem Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug) zählt nur der abziehbare Teil, bei [Privatanteil](belege.md#privatanteil) höchstens der betriebliche. Unterhalb der [Mindestnutzung](belege.md#mindestnutzung-für-den-vorsteuerabzug) entfällt der Abzug. In welchem Monat sie zählt:
 
 | Fall | Monat des Abzugs | Vorschrift |
 | --- | --- | --- |
