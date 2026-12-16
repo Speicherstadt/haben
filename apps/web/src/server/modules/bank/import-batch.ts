@@ -343,7 +343,6 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
     rows,
     fresh,
     input.eventOf,
-    statement.periodFrom,
     fallback,
   );
   const existingIds = [...observedIds, ...linked.flatMap((row) => (row.transactionId ? [row.transactionId] : []))];

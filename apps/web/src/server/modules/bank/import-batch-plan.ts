@@ -71,7 +71,6 @@ export async function planRows(
   rows: Row[],
   fresh: Map<string, ImportMovement>,
   eventOf: (t: ParsedTransaction) => string | undefined,
-  windowFrom: string | undefined,
   fallback?: { events: ReadonlySet<string>; accepted: ReadonlySet<string>; stableIds: string[] },
 ) {
   const known = await knownHashes(
@@ -85,7 +84,6 @@ export async function planRows(
     source,
     rows.filter((r) => fresh.has(eventOf(r) ?? "")).map((r) => r.dedupHash),
   );
-  const beforeWindow = (m: ImportMovement) => windowFrom !== undefined && m.bookingDate < windowFrom;
   const paypal =
     source.provider === "paypal"
       ? await paypalDateiabgleich(
@@ -98,7 +96,7 @@ export async function planRows(
   const inFiles = await otherImports(
     tx,
     accountId,
-    [...fresh.values()].filter(beforeWindow).map((m) => m.bookingDate),
+    [...fresh.values()].map((m) => m.bookingDate),
     [...aliases.values(), ...[...paypal.values()].flat()],
     // Mit Stichtag nur Dateien nach der Bindung; eine Bindung ohne Stichtag (vor 3b) gleicht wie bisher mit allen ab
     source.cutoverDate ? source.createdAt : undefined,
@@ -150,13 +148,14 @@ export async function planRows(
     const originals = paypal.get(row);
     const alias = originals ? undefined : aliases.get(row.dedupHash);
     const inFile = `${movement.bookingDate}|${movement.amount}`;
-    // Vor dem Fenster und an Tag und Betrag schon aus Datei oder FinTS: mit dieser Zeile verbunden, damit sie verbraucht ist
-    const fromFile = !alias && beforeWindow(movement) ? inFiles.get(inFile)?.shift() : undefined;
+    // An Tag und Betrag schon aus Datei oder FinTS, vor dem Fenster oder an einem Tag, den die Datei im Fenster schon hat
+    // (#2413): mit dieser Zeile verbunden, damit sie verbraucht ist
+    const fromFile = alias ? undefined : inFiles.get(inFile)?.shift();
     if (alias) linked.push({ movement, transactionId: alias });
     else if (fromFile) {
       linked.push({ movement, transactionId: fromFile });
       fileDays.push(
-        `${event}: Buchungstag ${movement.bookingDate} vor dem Fenster, mit dem Umsatz gleichen Tags und Betrags aus Datei oder FinTS verbunden, nicht neu angelegt.`,
+        `${event}: Buchungstag ${movement.bookingDate}, mit dem Umsatz gleichen Tags und Betrags aus Datei oder FinTS verbunden, nicht neu angelegt.`,
       );
     } else {
       const hash = known.has(row.dedupHash) || taken.has(row.dedupHash) ? await freeHash(tx, accountId, row, taken) : row.dedupHash;

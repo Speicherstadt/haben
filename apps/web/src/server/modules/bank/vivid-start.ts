@@ -10,8 +10,8 @@ const HISTORY_DAYS = 89;
 
 /**
  * Erster Tag des Abrufs: nicht vor den 90 Tagen, die Vivid herausgibt, nicht in Tage, die eine Datei oder ein anderer
- * Abrufweg schon abdeckt (sonst stünde dieselbe Zahlung mit anderem Verwendungszweck zweimal da), nicht vor „Umsätze abrufen
- * ab“. Beim ersten Abruf ohne gewählten Tag ab Jahresbeginn. `gekappt`: Der gewünschte Beginn lag vor den 90 Tagen.
+ * Abrufweg schon abdeckt und die an den Abrufstand anschließen (`abgedecktBis`; sonst stünde dieselbe Zahlung mit anderem
+ * Verwendungszweck zweimal da), nicht vor „Umsätze abrufen ab“. Beim ersten Abruf ohne gewählten Tag ab Jahresbeginn. `gekappt`: Der gewünschte Beginn lag vor den 90 Tagen.
  */
 export function vividStart(
   account: Pick<BankConnectionAccount, "syncedTo" | "fetchFrom">,
