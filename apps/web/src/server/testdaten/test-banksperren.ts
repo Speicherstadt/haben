@@ -6,9 +6,10 @@ import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 export const ACTOR = "test-user";
 export type Vorgang = () => Promise<unknown>;
 
-/** Eigene Testdaten je Suite. Die Postgres-Verbindungen laufen erst nach setupTestDb. */
-export function sperrtest() {
+/** Eigene Testdaten je Suite. Bestehende Postgres-Suiten können ihre Verbindung für die Umsatz- und Sperrhelfer übergeben. */
+export function sperrtest(vorhanden?: postgres.Sql) {
   let sql: postgres.Sql;
+  if (vorhanden) sql = vorhanden;
   let belege: typeof import("../modules/belege/index.ts");
   let nummer = 0;
   let sachkonten = 0;
