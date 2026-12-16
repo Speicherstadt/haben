@@ -398,7 +398,7 @@ Entscheidungen mit längerer Begründung stehen unter der Tabelle.
 | Bun als Laufzeit und Paketmanager | Ein Programm statt Node, npm, pnpm und tsx; TypeScript läuft ohne Build (ERiC-Worker, Migrationen, Skripte). Ausgeliefert wird ohnehin als Container. Die Prüfung aller Nachrichten mit dem echten ERiC (`eric-echt.test.ts`) läuft unter Bun wie zuvor unter Node |
 | Jahresexport als Stream | Ein Jahr mit vielen Belegen braucht kaum Arbeitsspeicher; die Prüfsummen entstehen beim Packen |
 | Keine Job-Queue | Ein Prozess, eine Datenbank, einfacher Betrieb. Die einzigen langen Aufgaben sind wiederholbar bzw. fortsetzbar |
-| PDF-Briefpapier mit `pdftoppm` | Ein kleines Systempaket statt einer Rendering-Bibliothek im Serverprozess; läuft als Kindprozess mit Zeitlimit, ein kaputtes PDF trifft die App nicht. Typst kann PDFs nur als Vektor-SVG ausgeben, nicht als Bild |
+| PDF-Briefpapier mit MuPDF | Typst kann ein PDF in PDF/A-3b nicht direkt einbetten. Der isolierte Leser der Belegvorschau wandelt die erste Seite in ein PNG mit 200 dpi um. Die gedrehte Seitengröße bestimmt die Pixelmaße. Die [Größenlimits für Briefpapier](beleggestaltung.md#briefpapier) gelten auch für das erzeugte PNG. |
 
 ### Voranmeldung und EÜR aus dem Journal, Abgleich gespeicherter Daten gegen das Journal
 

@@ -1,5 +1,5 @@
 import type { PdfReader, PdfSource } from "@speicherstadt/pdf";
-import { seitenAlsPng } from "./pdf-png.ts";
+import { seitenAlsPng } from "../../pdf-png.ts";
 
 /*
  * Vorschaubild der ersten Seite für Beleg- und Rechnungsliste (#2253). Fertige Bilder bleiben im Speicher: Die Schlüssel

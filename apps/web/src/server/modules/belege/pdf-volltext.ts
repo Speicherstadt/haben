@@ -1,5 +1,5 @@
 import { PdfError, type PageText } from "@speicherstadt/pdf";
-import { mitPdf } from "./pdf-dienst.ts";
+import { mitPdf } from "../../pdf-leser.ts";
 
 const TIMEOUT_MS = 60_000;
 export const MAX_SEITEN = 50;

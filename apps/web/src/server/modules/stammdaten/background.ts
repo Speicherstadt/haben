@@ -1,11 +1,9 @@
 import { embedsInPdf, logoFormat, type Logo } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
-import { execFile } from "node:child_process";
+import { PdfError } from "@speicherstadt/pdf";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { mitPdf } from "../../pdf-leser.ts";
+import { seitenAlsPng } from "../../pdf-png.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -14,7 +12,7 @@ import { UserError } from "../../errors.ts";
 
 export class BackgroundError extends UserError {}
 
-const run = promisify(execFile);
+const BACKGROUND_DPI = 200;
 
 export const MAX_BACKGROUND_BYTES = 2 * 1024 * 1024;
 
@@ -32,27 +30,16 @@ export async function backgroundInfo(): Promise<{ format: "png" | "jpg"; sha256:
 
 const isPdf = (data: Uint8Array): boolean => data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44 && data[3] === 0x46;
 
-/**
- * Erste Seite als Bild: Typst kann in PDF/A-3b kein PDF einbetten („embedding PDFs is currently not supported in this export
- * mode“). 200 dpi reichen für Bildschirm und Druck; pdftoppm läuft als eigener Prozess, ein beschädigtes PDF trifft den Server nicht.
- */
+/** Typst kann in PDF/A-3b kein PDF direkt einbetten. Die erste Seite wird zum PNG für Bildschirm und Druck. */
 async function firstPageImage(pdf: Uint8Array): Promise<Uint8Array> {
-  const dir = await mkdtemp(join(tmpdir(), "haben-briefpapier-"));
   try {
-    const input = join(dir, "briefpapier.pdf");
-    await writeFile(input, pdf);
-    await run("pdftoppm", ["-png", "-r", "200", "-singlefile", "-f", "1", "-l", "1", input, join(dir, "seite")], { timeout: 30_000 }).catch(
-      (error: { code?: unknown }) => {
-        throw new BackgroundError(
-          error.code === "ENOENT"
-            ? "PDFs lassen sich hier nicht umwandeln, weil pdftoppm fehlt. Bitte als PNG oder JPEG hochladen."
-            : "Das PDF lässt sich nicht lesen. Bitte als PNG oder JPEG hochladen.",
-        );
-      },
-    );
-    return new Uint8Array(await readFile(join(dir, "seite.png")));
-  } finally {
-    await rm(dir, { recursive: true, force: true });
+    const { pages } = await mitPdf(pdf, 30_000, (reader, source, signal) => seitenAlsPng(reader, source, 1, { dpi: BACKGROUND_DPI }, signal));
+    return pages[0]!;
+  } catch (error) {
+    if (error instanceof PdfError && error.code === "too-large")
+      throw new BackgroundError(`Die PDF-Seite ist für ${BACKGROUND_DPI} dpi zu groß. Bitte ein kleineres Seitenformat wählen.`);
+    if (error instanceof PdfError && error.code === "busy") throw new BackgroundError("Der PDF-Leser ist ausgelastet. Bitte später erneut versuchen.");
+    throw new BackgroundError("Das PDF lässt sich nicht lesen. Bitte als PNG oder JPEG hochladen.");
   }
 }
 
