@@ -1,5 +1,5 @@
 {
-  "id": "bf65a83a-23cd-4aca-a36e-b05ffa9b7588",
+  "id": "86fed703-560f-4b65-b245-7b82fbc490ce",
   "prevId": "ead8ffc7-c937-4d31-870e-547ece5ab529",
   "version": "7",
   "dialect": "postgresql",
@@ -2890,12 +2890,6 @@
         "excluded_at": {
           "name": "excluded_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_on": {
-          "name": "closed_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -21198,7 +21192,7 @@
           "name": "start_date",
           "type": "date",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "next_date": {
           "name": "next_date",

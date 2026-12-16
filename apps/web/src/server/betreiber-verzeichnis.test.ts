@@ -144,12 +144,12 @@ it("verweigert den Start, wenn ein SVG einen nicht deklarierten Namensraum verwe
 it("liefert Betreiber-CSS auch ohne Schrift und ändert die Prüfsumme nach dem Neustart", async () => {
   const pfad = ordner();
   writeFileSync(join(pfad, "betreiber.toml"), "[darstellung]\ntheme='pflaume'\nmodus='hell'");
-  const stil = ":root { --fund: red; }";
+  const stil = ":root { --finding: red; }";
   writeFileSync(join(pfad, "betreiber.css"), stil);
   const alt = ladeBetreiberVerzeichnis(pfad);
   expect(alt.marke).toMatchObject({ theme: "pflaume", modus: "hell" });
   const url = alt.marke.css!;
-  writeFileSync(join(pfad, "betreiber.css"), ":root { --fund: blue; }");
+  writeFileSync(join(pfad, "betreiber.css"), ":root { --finding: blue; }");
   const antwort = betreiberDatei(request(url), "betreiber.css", alt);
   expect(await antwort.text()).toBe(stil);
   expect(antwort.headers.get("content-type")).toBe("text/css");

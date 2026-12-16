@@ -303,8 +303,8 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Warnung | `--warn-ink`, `--warn-dot`, `--warn-soft` |
 | Hinweis | `--info-ink`, `--info-line`, `--info-soft` |
 | Fehler | `--danger-ink`, `--danger-soft` |
-| Ausgelesene Werte | `--ausgelesen-line`, `--ausgelesen-soft` |
-| Fundstellen im Beleg | `--fund`, `--fund-ink`, `--fund-soft` auf weißem Papier in beiden Modi |
+| Ausgelesene Werte | `--extracted-line`, `--extracted-soft` |
+| Fundstellen im Beleg | `--finding`, `--finding-ink`, `--finding-soft` auf weißem Papier in beiden Modi |
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 

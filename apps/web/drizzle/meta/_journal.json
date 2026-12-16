@@ -3589,15 +3589,22 @@
     {
       "idx": 512,
       "version": "7",
-      "when": 1797441982246,
-      "tag": "0512_bank_konto_stilllegen",
+      "when": 1797440796741,
+      "tag": "0512_dauerbeleg_vertragsbeginn",
       "breakpoints": true
     },
     {
       "idx": 513,
       "version": "7",
-      "when": 1797441986454,
-      "tag": "0513_bank_konto_stilllegen_trigger",
+      "when": 1797449890420,
+      "tag": "0513_bank_konto_stilllegen",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1797449894808,
+      "tag": "0514_bank_konto_stilllegen_trigger",
       "breakpoints": true
     }
   ]
