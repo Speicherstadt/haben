@@ -1,8 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MIGRATIONS_DATEI_VARIABLEN, SECRET_DATEI_VARIABLEN, secretsAusDateien } from "./secret-dateien.ts";
+import { secretsAusDateien } from "./secret-dateien.ts";
 
 describe("Secrets aus Dateien (<NAME>_FILE)", () => {
   let ordner: string;
@@ -77,15 +79,6 @@ describe("Secrets aus Dateien (<NAME>_FILE)", () => {
     const lesen = vi.fn(() => "x");
     secretsAusDateien({ umgebung: { LEXOFFICE_API_URL_FILE: "/etc/passwd", ENABLE_BANKING_KEY_FILE: "/run/secrets/enablebanking.pem" }, lesen });
     expect(lesen).not.toHaveBeenCalled();
-  });
-
-  it("liest die Eigentümerverbindung nur mit der Liste für migrate.ts", () => {
-    const umgebung: NodeJS.ProcessEnv = { MIGRATION_DATABASE_URL_FILE: datei("owner", "postgres://haben:x@db/haben\n") };
-    expect(SECRET_DATEI_VARIABLEN).not.toContain("MIGRATION_DATABASE_URL");
-    secretsAusDateien({ umgebung });
-    expect(umgebung.MIGRATION_DATABASE_URL).toBeUndefined();
-    secretsAusDateien({ umgebung, namen: MIGRATIONS_DATEI_VARIABLEN });
-    expect(umgebung.MIGRATION_DATABASE_URL).toBe("postgres://haben:x@db/haben");
   });
 });
 
@@ -167,5 +160,33 @@ describe("env() mit Secrets aus Dateien", () => {
     vi.stubEnv("OIDC_ONLY", "false");
     vi.stubEnv("OIDC_CLIENT_SECRET_FILE", join(ordner, "fehlt"));
     expect((await import("./env.ts")).env().OIDC_CLIENT_SECRET).toBeUndefined();
+  });
+});
+
+describe("CLI-Skripte mit Secrets aus Dateien", () => {
+  let ordner: string;
+  beforeEach(() => {
+    ordner = mkdtempSync(join(tmpdir(), "haben-secrets-cli-"));
+  });
+  afterEach(() => rmSync(ordner, { recursive: true, force: true }));
+
+  it("migrate.ts ignoriert OIDC_CLIENT_SECRET_FILE im Standardmodus", () => {
+    const ergebnis = spawnSync(process.execPath, [fileURLToPath(new URL("./db/migrate.ts", import.meta.url))], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", OIDC_ONLY: "false", OIDC_CLIENT_SECRET_FILE: join(ordner, "fehlt") },
+    });
+    expect(ergebnis.status).not.toBe(0);
+    expect(ergebnis.stderr).toContain("DATABASE_URL");
+    expect(ergebnis.stderr).not.toContain("OIDC_CLIENT_SECRET_FILE");
+  });
+
+  it("sso-uebernahme.ts ignoriert fremde fehlende Secret-Dateien", () => {
+    const ergebnis = spawnSync(process.execPath, [fileURLToPath(new URL("./db/sso-uebernahme.ts", import.meta.url))], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", BETTER_AUTH_SECRET_FILE: join(ordner, "fehlt") },
+    });
+    expect(ergebnis.status).toBe(2);
+    expect(ergebnis.stderr).toContain("Aufruf: sso-uebernahme.ts");
+    expect(ergebnis.stderr).not.toContain("ENOENT");
   });
 });

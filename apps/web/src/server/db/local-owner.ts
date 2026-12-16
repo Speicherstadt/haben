@@ -51,7 +51,7 @@ async function main() {
   const { values } = parseArgs({
     options: { konto: { type: "string" }, uebernehmen: { type: "boolean", default: false }, "passwort-stdin": { type: "boolean", default: false } },
   });
-  secretsAusDateien();
+  secretsAusDateien({ namen: ["DATABASE_URL"] });
   if (!process.env.DATABASE_URL || !values.konto)
     throw new Error("Aufruf: local-owner.ts --konto <ID> [--uebernehmen] [--passwort-stdin]; DATABASE_URL muss gesetzt sein.");
   // Nur Pipe/Dateideskriptor; kein Passwort als Argument, keine Ausgabe und kein Echo im Terminal.

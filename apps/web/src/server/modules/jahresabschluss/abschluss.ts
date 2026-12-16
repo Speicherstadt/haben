@@ -4,12 +4,12 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { accountName, ledgerRange, listAssets, saldenliste } from "../buchhaltung/index.ts";
+import { accountName, ledgerRange, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
 /*
  * Jahresabschluss einer GmbH oder UG: Bilanz und GuV der Kleinstkapitalgesellschaft (abschluss in @haben/core) und das
- * Abschließen des Jahres. Abgeschlossen nimmt das Jahr keine Buchung mehr an (Trigger in drizzle/0098).
+ * Abschließen des Jahres. Die Datenbank sperrt das Jahr (0098) und prüft die Buchungen gegen ihre Dokumente (0501).
  */
 
 export class AbschlussError extends UserError {}
@@ -29,7 +29,7 @@ export interface JahresabschlussStatus {
 
 /** Was vor dem Abschluss noch zu buchen ist; dieselben Fragen wie beim Jahreswechsel der Firmendaten */
 async function openWork(year: number, q: Db | Tx, land: Bundesland | null): Promise<AbschlussHinweis[]> {
-  const pendingAssets = (await listAssets(year, q)).filter((a) => a.pending).length;
+  const { anlagen: pendingAssets, fahrzeuge } = await offeneAfa(year, q);
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
@@ -39,6 +39,7 @@ async function openWork(year: number, q: Db | Tx, land: Bundesland | null): Prom
   const unbooked = documents?.n ?? 0;
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0) issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.` });
+  if (fahrzeuge > 0) issues.push({ tone: "fehler", text: `Privatnutzung ${year} fehlt für ${fahrzeuge === 1 ? "ein Fahrzeug" : `${fahrzeuge} Fahrzeuge`}.` });
   if (unbooked > 0) {
     issues.push({
       tone: "fehler",
@@ -79,8 +80,8 @@ export function reportIssues(
 async function closingStatus(year: number, q: Db | Tx): Promise<JahresabschlussStatus | null> {
   const [closing] = await q.select().from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   if (!closing) return null;
-  const [now] = await q.execute<{ entries: number; digest: string }>(sql`select entries, digest from haben_year_digest(${year})`);
-  return { closedAt: closing.closedAt, entries: closing.entries, intact: now?.entries === closing.entries && now?.digest === closing.digest };
+  const [now] = await q.execute<{ entries: number; digest: string | null }>(sql`select entries, digest from haben_year_digest(${year})`);
+  return { closedAt: closing.closedAt, entries: closing.entries, intact: now?.entries === closing.entries && now.digest === closing.digest };
 }
 
 async function ledgerReport(year: number, kontenrahmen: Parameters<typeof accountName>[0], q: Db | Tx = db) {

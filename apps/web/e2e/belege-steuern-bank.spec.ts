@@ -24,7 +24,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
-import { pickOption } from "./pick-option.ts";
+import { optionList, pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
 import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
@@ -404,7 +404,7 @@ test("Fremdwährung: fachlich abgelehnte Endbuchung bleibt nach Reload am Beleg 
     await expect(page.getByText(/Die Freigabe ist verfallen/)).toContainText(stand!.wartend_fehler);
     // Offen liegen gelassen, führte das Löschen eines späteren Belegs hierher statt zur Liste
     await belegLoeschen(page);
-    await page.waitForURL(/\/belege$/);
+    await page.waitForURL(/\/belege(\?.*)?$/);
   } finally {
     if (kursAufraeumen) await sql`delete from exchange_rates where currency = 'CHF' and month = ${`${YEAR}-02`}`;
     await sql.end();
@@ -534,10 +534,10 @@ test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus g
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Fräse");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   // Bei degressiv gibt es keinen Hinweis unter der Auswahl, also zeigt auch aria-describedby nicht darauf
   await expect(form.getByRole("combobox", { name: "Abschreibung", exact: true })).not.toHaveAttribute("aria-describedby", /method-hint/);
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
@@ -560,10 +560,10 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription("Trag eine Bezeichnung ein.");
   await expect(form.getByLabel("Anschaffungskosten netto (€)")).toHaveAccessibleDescription("Trag die Anschaffungskosten netto ein, etwa 1.200,00.");
   await form.getByLabel("Bezeichnung").fill("Drehbank degressiv");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   // Wachstumschancengesetz: April bis Dezember 2024 höchstens das Doppelte des linearen Satzes und 20 %
   await expect(form.getByText("Höchstens 20 %; leer lassen für den Höchstsatz.")).toBeVisible();
@@ -666,7 +666,7 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Drehbank Stichtag");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2025-10-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.200,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
@@ -704,18 +704,18 @@ test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel läs
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wird ohne Erinnerungswert gespeichert", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Notebook mit Haken");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
   await form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen").check();
   // Computer: Nutzungsdauer ein Jahr, ohne Erinnerungswert; das ausgeblendete Häkchen darf nicht mitgehen
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Computer, Hardware und Software" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Computer, Hardware und Software");
   await expect(form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen")).toHaveCount(0);
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.500,00");
@@ -726,12 +726,42 @@ test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wir
   await expect(page.getByRole("region", { name: "Abschreibungsplan", exact: true })).not.toContainText("Erinnerungswert");
 });
 
+test("Anlage: Sonder-AfA lässt beim Fahrzeug die Privatnutzung und eine angefangene Notiz stehen (#3191)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Lieferwagen mit Privatnutzung");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-01-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("36.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill("2026-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("30.000,00");
+  const privat = form.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
+  await privat.check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("40000");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await expect(privat).toBeChecked();
+  const notiz = form.getByRole("textbox", { name: "Notiz" });
+  await notiz.fill("Entwurf zum Lieferwagen");
+  await form.getByLabel("2026 (€)", { exact: true }).fill("100");
+  await form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
+  await form.getByRole("button", { name: "Sonder-AfA speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
+  expect.soft(await notiz.inputValue()).toBe("Entwurf zum Lieferwagen");
+  expect.soft(await privat.isChecked()).toBe(true);
+  await page.reload();
+  await expect(form.getByLabel("2026 (€)", { exact: true })).toHaveValue("100,00");
+  expect.soft(await privat.isChecked()).toBe(true);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Anlage: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   const bezeichnung = form.getByLabel("Bezeichnung");
   await bezeichnung.fill("Werkbank Sperre");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
@@ -761,10 +791,87 @@ test("Anlage: Kurz nacheinander gespeichert, baut sich das Formular jedes Mal ne
   });
 });
 
+test("Anlage: Speichern lässt die Eingaben im jeweils anderen Formular stehen (#3191)", async () => {
+  const form = page.getByRole("region", { name: "Angaben" });
+  const betrag = form.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  const notiz = form.getByRole("textbox", { name: "Notiz" });
+  const name = form.getByLabel("Bezeichnung");
+  const speichern = form.getByRole("button", { name: "Speichern", exact: true });
+  const sonderAfA = form.getByRole("button", { name: "Sonder-AfA speichern" });
+
+  await betrag.fill("100");
+  await bestaetigung.check();
+  // Eine Korrektur des Tages ändert keines der fünf Jahre der Sonder-AfA.
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-02");
+  await name.fill("Werkbank vier  ");
+  await speichern.click();
+  await expect(name).toHaveValue("Werkbank vier");
+  expect.soft(await betrag.inputValue()).toBe("100");
+  expect.soft(await bestaetigung.isChecked()).toBe(true);
+
+  await notiz.fill("Noch nicht gespeichert");
+  // Auch eine andere Schreibweise desselben Betrags soll nach dem Speichern wieder formatiert sein.
+  for (const wert of ["100", "120", "120"]) {
+    await betrag.fill(wert);
+    await bestaetigung.check();
+    await sonderAfA.click();
+    await expect(betrag).toHaveValue(`${wert},00`);
+    await expect(bestaetigung).not.toBeChecked();
+    expect.soft(await notiz.inputValue()).toBe("Noch nicht gespeichert");
+    await expect(sonderAfA).toBeFocused();
+  }
+  await mitServerAufrufen(page, () => speichern.click());
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await name.fill("Werkbank vier  ");
+  await speichern.click();
+  await expect(name).toHaveValue("Werkbank vier");
+  await page.reload();
+  await expect(notiz).toHaveValue("Noch nicht gespeichert");
+  await expect(betrag).toHaveValue("120,00");
+});
+
+test("Anlage: Nach dem Speichern der Sonder-AfA erscheint die in einem anderen Tab gespeicherte Notiz (#3191)", async () => {
+  const tab = await page.context().newPage();
+  await gehe(tab, page.url());
+  await tab.getByRole("textbox", { name: "Notiz" }).fill("Im zweiten Tab ergänzt");
+  await tab.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(tab.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await tab.close();
+
+  await page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
+  await page.getByRole("button", { name: "Sonder-AfA speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Notiz" })).toHaveValue("Im zweiten Tab ergänzt");
+});
+
+test("Anlage: Nach einem Wechsel des Anschaffungsjahres gilt die Bestätigung der Sonder-AfA nicht mehr (#3191)", async () => {
+  const form = page.getByRole("region", { name: "Angaben" });
+  const betrag = form.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  await expect(betrag).toHaveValue("120,00");
+  await betrag.fill("150");
+  await bestaetigung.check();
+  // Ein Jahr früher angeschafft. Das ändert die fünf Jahre und die Voraussetzungen der Sonder-AfA.
+  await form.getByLabel("Anschaffungsdatum").fill("2024-03-02");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("1.960,00");
+  await form.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(form.getByLabel("2024 (€)", { exact: true })).toBeVisible();
+  expect.soft(await betrag.inputValue()).toBe("120,00");
+  expect.soft(await bestaetigung.isChecked()).toBe(false);
+});
+
 test("Anlage: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Anlage aus den Tests davor
   await fokusNachFehlschlag(page, page.getByRole("region", { name: "Angaben" }).getByLabel("Bezeichnung"));
-  // Die Anlage gehört nur diesen drei Tests: die folgenden rechnen ohne sie
+  const betrag = page.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  await betrag.fill("80");
+  await bestaetigung.check();
+  await fokusNachFehlschlag(page, betrag);
+  await expect(betrag).toHaveValue("80");
+  await expect(bestaetigung).toBeChecked();
+  // Die folgenden Tests rechnen ohne diese Anlage
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
   await bestaetigen(page, "Anlage löschen");
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
@@ -774,7 +881,7 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera Entnahme");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
@@ -818,12 +925,206 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur Umsatzsteuer, keine Entnahme (#530)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("E-Bike Pendelrad");
+  const art = form.getByRole("combobox", { name: "Art", exact: true });
+  await pickOption(art, "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
+  const fahrrad = form.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" });
+  await fahrrad.check();
+  await form.getByLabel("Unverbindliche Preisempfehlung (€)").fill("4.080,00");
+  // 1 % von 4.080 € abzüglich 20 % = 32 € netto, darauf 19 %
+  const hinweis = form.getByText(/^Keine Entnahme für die Einkommensteuer/);
+  await expect(hinweis).toContainText(/Umsatzsteuer 6,08\s€ auf 32,00\s€/);
+  const abschlag = form.getByRole("checkbox", { name: /Abschlag für Kosten ohne Vorsteuer/ });
+  await abschlag.uncheck();
+  await expect(hinweis).toContainText(/Umsatzsteuer 7,60\s€ auf 40,00\s€/);
+  await abschlag.check();
+  // Beim Pkw stehen Antrieb und Satz, beim Fahrrad nicht; unter einer anderen Art gibt es das Häkchen nicht, und ein
+  // Wechsel der Art nimmt es zurück
+  await expect(form.getByLabel("Antrieb")).toHaveCount(0);
+  await pickOption(art, "Sonstige Betriebs- und Geschäftsausstattung");
+  await expect(fahrrad).toHaveCount(0);
+  await pickOption(art, "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
+  await expect(fahrrad).not.toBeChecked();
+  await fahrrad.check();
+  await expect(form.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
+  // Erst nach dem Wechsel der Art: Er leert die Nutzungsdauer (#312)
+  await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 1}-05-15`);
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("3.428,57");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("7");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("3.102,04");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+
+  // Das Formular baut sich aus den gespeicherten Werten neu auf
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" })).toBeChecked();
+  await expect(angaben.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
+  await expect(angaben.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung" })).toBeChecked();
+  await expect(angaben.getByRole("checkbox", { name: /Abschlag für Kosten ohne Vorsteuer/ })).toBeChecked();
+
+  // In der Liste steht die Umsatzsteuer statt einer Entnahme
+  await go("/anlagen");
+  const zeile = page.getByRole("link").filter({ hasText: "E-Bike Pendelrad" });
+  await expect(zeile).toContainText(/Privatnutzung, Umsatzsteuer \d/);
+  // Die Anlage gehört nur diesem Test
+  await zeile.click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
+test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenverzeichnis offen, in der BWA, nach dem Löschen weg (#3085)", async () => {
+  const jahr = YEAR - 1;
+  await go(`/anlagen?jahr=${jahr}`);
+  const karte = page.getByRole("region", { name: "Gemietete und geleaste Fahrzeuge" });
+  await karte.getByRole("link", { name: "Fahrzeug erfassen" }).click();
+  await page.waitForURL(/\/anlagen\/fahrzeuge\/neu$/);
+  const form = page.getByRole("region", { name: "Angaben" });
+  // Ohne Angaben: Fehler an der Bezeichnung, der Fokus steht dort
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(form.getByLabel("Bezeichnung")).toBeFocused();
+  await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription(/Trag eine Bezeichnung ein/);
+  await form.getByLabel("Bezeichnung").fill("Leasing E-Auto");
+  await form.getByLabel("Bruttolistenpreis (€)").fill("80.000,00");
+  // Der Vorschlag richtet sich nach dem Beginn des Leasings: 80.000 € liegen bis Juni 2025 über der Grenze, danach darunter
+  const satz = form.getByRole("combobox", { name: "Satz je Monat" });
+  await form.getByLabel("Leasing ab").fill("2025-06-30");
+  await expect(satz).toHaveText("0,5 % (Vorschlag)");
+  await form.getByLabel("Leasing ab").fill(`${jahr}-07-01`);
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  // Antrieb und Satz als Auswahl wie im Anlageformular (#3148): Der Vorschlag folgt dem Antrieb, die Erklärung je Satz
+  // nennt den Beginn des Leasings statt der Anschaffung, ein gewählter Satz bleibt (Review #3143)
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Leasing ab 2019: Elektroauto bis 100\.000\s€ Listenpreis$/,
+  );
+  await page.keyboard.press("Escape");
+  await pickOptionByKeyboard(satz, "1 %");
+  await expect(satz).toHaveText("1 %");
+  await expect(form).toContainText("Je Monat 800,00 € Entnahme");
+  await pickOption(satz, "0,25 % (Vorschlag)");
+  await expect(form).toContainText("Je Monat 200,00 € Entnahme, Umsatzsteuer 121,60 € auf 640,00 €");
+  // Der Listenpreis ist Pflicht wie Bezeichnung und Beginn; die Wahl der Umsatzsteuer erklärt der Hinweis, nicht ihr Name (Review #3143)
+  await expect(form.getByLabel("Bruttolistenpreis (€)")).toHaveAttribute("required", "");
+  await expect(form.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung", exact: true })).toHaveAccessibleDescription(
+    /voll ziehst; teilst du sie nach der Nutzung auf, aus/,
+  );
+  // „In Haben ab“ nur als Monatserster; leer rechnet Haben ab „Leasing ab“
+  const inHaben = form.getByLabel("In Haben ab");
+  await inHaben.fill(`${jahr}-08-15`);
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(inHaben).toBeFocused();
+  await expect(inHaben).toHaveAccessibleDescription(/ist ein Monatserster/);
+  await inHaben.fill("");
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await page.waitForURL(/\/anlagen\/fahrzeuge\/[0-9a-f-]{36}$/);
+  const fahrzeug = new URL(page.url()).pathname;
+  await expect(page.getByRole("region", { name: "Gebuchte Jahre" })).toContainText("Noch kein Jahr gebucht");
+
+  // Im Anlagenverzeichnis: sechs Monate offen, der Dialog zum Buchen nennt das Fahrzeug
+  await go(`/anlagen?jahr=${jahr}`);
+  const zeile = karte.getByRole("link", { name: /Leasing E-Auto/ });
+  await expect(zeile).toHaveAttribute("href", fahrzeug);
+  await expect(zeile).toContainText("6 Monate");
+  await expect(zeile).toContainText("1.200,00 €");
+  await expect(zeile).toContainText("729,60 €");
+  await expect(zeile).toContainText("Offen");
+  await page.getByRole("button", { name: new RegExp(`^(AfA und Privatnutzung|Privatnutzung) ${jahr} buchen$`) }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(`Die Privatnutzung ${jahr} von „Leasing E-Auto“ wird je Monat gebucht und festgeschrieben`);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  // BWA vor dem Buchen: die Privatnutzung im Juli, im Drilldown und unter „Warum?“ mit Link zum Fahrzeug
+  await go(`/auswertungen/bwa?jahr=${jahr}&zeitraum=m7&vergleich=vorjahr&zeile=sonstigeErloese`);
+  const details = page.getByRole("region", { name: /^Sonstige Erlöse · / });
+  const anteil = page.getByRole("link", { name: "Fahrzeug Leasing E-Auto · noch nicht gebucht" });
+  await expect(details.getByRole("row").filter({ has: anteil })).toContainText("200,00");
+  await expect(details.locator(anteil)).toHaveAttribute("href", fahrzeug);
+  const warum = details.getByRole("region", { name: "Warum?" });
+  await expect(warum.getByRole("link", { name: "Leasing E-Auto", exact: true })).toHaveAttribute("href", fahrzeug);
+  await ohneAxeVerstoesse(page, [fahrzeug, "/anlagen/fahrzeuge/neu"]);
+
+  // Ungebucht lässt es sich löschen; danach steht es nicht mehr in der Liste
+  await go(fahrzeug);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Fahrzeug löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+  await go(`/anlagen?jahr=${jahr}`);
+  await expect(karte.getByRole("link", { name: /Leasing E-Auto/ })).toHaveCount(0);
+});
+
+test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorschlag markiert, per Tastatur gewählt (#3148)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Elektroauto Satz");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("48.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("40.000,00");
+  await form.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("58.990,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  // Vorbelegt ist Elektro; erst ein anderer Antrieb zeigt, dass die Wahl ankommt: der Vorschlag folgt ihm
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  // Elektroauto, vor Juli 2025 angeschafft, unter der Preisgrenze von 70.000 €: 0,25 % ist der Vorschlag, auch geschlossen erkennbar
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option")).toHaveCount(3);
+  await expect(saetze.getByRole("option", { name: "1 %", exact: true })).toHaveAccessibleDescription(
+    "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
+  );
+  await expect(saetze.getByRole("option", { name: "0,5 %", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über 70\.000\s€ Listenpreis$/,
+  );
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: Elektroauto bis 70\.000\s€ Listenpreis$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(satz).toHaveAttribute("aria-expanded", "false");
+  await pickOptionByKeyboard(satz, "0,5 %");
+  await expect(satz).toHaveText("0,5 %");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Für dieses Elektroauto gilt ein Satz von 0,25 % je Monat.");
+  // Nur beim Hybrid kann Haben die Begünstigung ohne CO₂-Ausstoß und Reichweite nicht prüfen (#3183).
+  await pickOption(antrieb, "Plug-in-Hybrid (begünstigt)");
+  await expect(satz).toHaveText("0,5 % (Vorschlag)");
+  await pickOptionByKeyboard(satz, "1 %");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  // Gespeichert ist der gewählte Satz, nicht der Vorschlag
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("1 %");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid (begünstigt)");
+  await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
+  // Die Anlage gehört nur diesem Test
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und Link zur Anlage, ohne axe-Verstöße (#1635)", async () => {
   // Zum 01.01. übernommen, 1.200 € auf 24 Restmonate: 50 € im Monat, im Vorjahr noch nichts
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera BWA");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
@@ -1346,6 +1647,15 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
+  const pdf = Buffer.from("%PDF-1.4\nAbrechnung\n%%EOF");
+  await panel.locator('input[type=file][aria-label="Externer Beleg"]').setInputFiles({ name: "Abrechnung.pdf", mimeType: "application/pdf", buffer: pdf });
+  const beleg = panel.getByRole("link", { name: "Abrechnung.pdf" });
+  await expect(beleg).toBeVisible();
+  const adresse = new URL((await beleg.getAttribute("href"))!, page.url()).href;
+  expect((await fetch(adresse)).status).toBe(401); // ohne die Sitzung der Seite
+  const antwort = await page.request.get(adresse);
+  expect(antwort.headers()["content-type"]).toBe("application/pdf");
+  expect(await antwort.body()).toEqual(pdf);
 });
 
 /** Beleg mit abweichender IBAN aus dem Test unten, für die Prüfung mit axe */
@@ -1746,7 +2056,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForURL((url) => url.pathname === beleg);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Etsy Ireland UC");
   // In der Belegliste zeigt die Zeile den Zahlungsstand wie die Rechnungsliste (#2187)
-  await go("/belege");
+  await go("/belege?status=alle");
   const zeile = page.locator("a.table-row.document-cols", { hasText: `ETSY-${year}-10` });
   await expect(zeile.locator(".status-label")).toHaveText("Bezahlt");
 });
@@ -1756,6 +2066,14 @@ test("Datei zum Abrufstichtag: Ausnahme gilt nur für die gewählte Datei und da
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
+  let kontenListeVerzoegern = false;
+  const wartendeKontenAntworten: Array<() => void> = [];
+  await page.route("**/_serverFn/**", async (route) => {
+    if (kontenListeVerzoegern && route.request().method() === "GET") {
+      await new Promise<void>((resolve) => wartendeKontenAntworten.push(resolve));
+    }
+    await route.continue();
+  });
   // Erfundene Bank mit Kopfblock, Soll und Haben in eigenen Spalten und dem Kontostand in der letzten Zeile
   const datei = readFileSync(new URL("../../../packages/import/test-fixtures/unbekannte-bank-soll-haben.csv", import.meta.url));
   await go("/bank");
@@ -1796,10 +2114,25 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByRole("alert")).toHaveText("Ordne den Betrag zu oder Soll und Haben.");
   await dialog.getByLabel("Soll (Ausgänge)").selectOption("15");
   await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  kontenListeVerzoegern = true;
   await dialog.getByRole("button", { name: "4 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("umsaetze.csv: 4 neue Umsätze für Konto ohne Format. Spaltenzuordnung für Konto ohne Format gespeichert.")).toBeVisible();
   await expect(page.getByText(/Zeile 9 nicht übernommen: Buchungstag „Kontostand“ ist kein Datum/)).toBeVisible();
+
+  // Beim Öffnen wartet die gespeicherte Zuordnung noch auf die verzögerte Antwort der Kontenliste.
+  await expect.poll(() => wartendeKontenAntworten.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
+  // Erst mit gelesener Datei sagt ein fehlender Hinweis etwas
+  await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toHaveCount(0);
+  kontenListeVerzoegern = false;
+  for (const antwortFreigeben of wartendeKontenAntworten) antwortFreigeben();
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
 
   // Der nächste Export mit derselben Kopfzeile, über „Datei importieren“ des gewählten Kontos: ohne Dialog, ohne Dubletten.
   // Die Datei nennt keine IBAN; erst das Konto bringt die gespeicherte Zuordnung mit (#1951)
@@ -1817,6 +2150,33 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
   await dialog.getByLabel("Verwendungszweck").selectOption("");
   await expect(dialog.getByText(/Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Wechselt die Seite dahinter das Konto (Zurück im Browser), bleibt das Konto, mit dem der Dialog geöffnet wurde.
+  // Die Leiste markiert das Ziel schon vor den Daten, deshalb warten die Schritte auf die Umsatzliste
+  const konten = page.getByRole("navigation", { name: "Konten" });
+  const umsatzOhneFormat = page.locator(".tx-row", { hasText: "Miete Büro Oktober" });
+  await konten
+    .getByRole("link")
+    .filter({ hasNotText: /Konto ohne Format|Alle Konten/ })
+    .first()
+    .click();
+  await expect(umsatzOhneFormat).toHaveCount(0);
+  await konten.getByRole("link", { name: /^Konto ohne Format/ }).click();
+  await expect(umsatzOhneFormat).toBeVisible();
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  const kontoFeld = dialog.getByLabel("Konto", { exact: true });
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  await page.goBack();
+  await expect(umsatzOhneFormat).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  // Wer das Feld selbst leert, bekommt auch beim nächsten Wechsel kein Konto nachgewählt
+  await kontoFeld.selectOption("");
+  await page.goForward();
+  await expect(umsatzOhneFormat).toHaveCount(1);
+  await expect(kontoFeld).toHaveValue("");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 
@@ -2064,6 +2424,106 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await expect(dialog.getByText(/^Fest, weil ein Umsatz des Kontos gebucht ist/)).toBeVisible();
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
+
+// Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs und des Lastenrads; deshalb nach allen Tests mit Anlagen und
+// Auswertungen. Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht werden also nur diese beiden.
+test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, auch beim Fahrrad, Speichern ändert sie nicht (#3161, #530)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Firmenwagen Elektro");
+  await expect(form.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2024-03-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill("2025-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("34.444,44");
+  const neu = form.getByRole("region", { name: "Privatnutzung" });
+  await neu.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await neu.getByLabel("Bruttolistenpreis (€)").fill("58.800,00");
+  await pickOption(neu.getByRole("combobox", { name: "Antrieb", exact: true }), "Elektro");
+  await expect(neu.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("0,25 % (Vorschlag)");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  const anlage = new URL(page.url()).pathname;
+  // Ein Lastenrad über 10.000 €: Der breiteste Betrag neben dem längsten Namen der Liste
+  await go("/anlagen/neu");
+  await form.getByLabel("Bezeichnung").fill("Lastenrad");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
+  await form.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" }).check();
+  await form.getByLabel("Unverbindliche Preisempfehlung (€)").fill("12.345,00");
+  await form.getByLabel("Anschaffungsdatum").fill("2024-05-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("10.000,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("7");
+  await form.getByLabel("Erster Tag in Haben").fill("2025-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("9.047,62");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  const rad = new URL(page.url()).pathname;
+
+  await go("/anlagen?jahr=2025");
+  await page.getByRole("button", { name: "AfA 2025 buchen" }).click();
+  await bestaetigen(page, "AfA buchen");
+  await expect(page.getByRole("status").filter({ hasText: "AfA 2025 für 2 Anlagen gebucht." })).toBeVisible();
+
+  await go(anlage);
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  const privat = angaben.getByRole("region", { name: "Privatnutzung" });
+  await expect(privat.locator("dt")).toHaveText([
+    "Bruttolistenpreis",
+    "Antrieb",
+    "Satz je Monat",
+    "Entnahme je Monat",
+    "Bemessung je Monat",
+    "Umsatzsteuer je Monat",
+  ]);
+  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
+  await expect(privat.locator("p")).toHaveText(
+    "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).",
+  );
+  await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
+  await ohneUeberlaufBei320(privat);
+
+  // Beim Fahrrad keine Entnahme; 12.300 € × 0,8 % = 98,40 € netto, darauf 19 %
+  await go(rad);
+  await expect(privat.locator("dt")).toHaveText([
+    "Unverbindliche Preisempfehlung",
+    "Abschlag für Kosten ohne Vorsteuer",
+    "Entnahme je Monat",
+    "Bemessung je Monat",
+    "Umsatzsteuer je Monat",
+  ]);
+  await expect(privat.locator("dd")).toHaveText(["12.345,00 €", "20 %", "keine", "98,40 €", "18,70 €"]);
+  await expect(privat.locator("p")).toHaveText("Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der 1-%-Regelung.");
+  await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
+  await ohneUeberlaufBei320(privat);
+  await ohneAxeVerstoesse(page, [anlage, rad]);
+  await kontrasteInThemes(page, [anlage, rad]);
+
+  // Bezeichnung und Notiz bleiben änderbar; das Formular schickt die gebuchte Privatnutzung unverändert mit
+  await go(anlage);
+  await angaben.getByLabel("Bezeichnung").fill("Firmenwagen Elektro (R-AB 123)");
+  await angaben.getByRole("textbox", { name: "Notiz" }).fill("Winterreifen gewechselt");
+  await angaben.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Firmenwagen Elektro (R-AB 123)", level: 1 })).toBeVisible();
+  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
+});
+
+/**
+ * Bei 320 px bleibt jeder Wert einer Liste in seiner Spalte (`.amount` bricht nicht um) und die Liste in ihrem Abschnitt:
+ * Wird die Spalte der Werte nie schmaler als ihr breitester Betrag, ragte sonst die ganze Liste heraus
+ */
+async function ohneUeberlaufBei320(liste: Locator) {
+  const vorher = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(
+    await liste
+      .locator("dd")
+      .evaluateAll((dds) => dds.filter((dd) => dd.scrollWidth > dd.clientWidth + 1).map((dd) => `${dd.textContent}: ${dd.scrollWidth} > ${dd.clientWidth}`)),
+    "Werte, die bei 320 px aus ihrer Spalte ragen",
+  ).toEqual([]);
+  expect(await liste.locator("dl").evaluate((dl) => dl.scrollWidth - dl.clientWidth), "Liste ragt bei 320 px aus ihrem Abschnitt").toBeLessThanOrEqual(1);
+  if (vorher) await page.setViewportSize(vorher);
+}
 
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);

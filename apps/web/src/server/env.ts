@@ -106,6 +106,11 @@ const envSchema = z
       .optional(),
     /** Ablage der Belegdateien; im Container ein Volume */
     DOCUMENTS_DIR: z.string().default("data/belege"),
+    /** Frühester Beginn der täglichen Vollprüfung des Dokumentenspeichers, Berliner Zeit */
+    FILE_CHECK_TIME: z
+      .string()
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Uhrzeit im Format HH:MM von 00:00 bis 23:59")
+      .optional(),
     /** Höchstzahl eigener Belegvorlagen (#113); ohne Angabe unbegrenzt */
     LAYOUTS_MAX_COUNT: z.coerce.number().int().min(1).optional(),
     /** Speicher für eigene Belegvorlagen in MB, Quelltexte und Pakete zusammen; ohne Angabe unbegrenzt */

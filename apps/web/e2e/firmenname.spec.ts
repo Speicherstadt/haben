@@ -204,7 +204,7 @@ test("das Zeichen ist fest quadratisch, am Desktop 40 und am Handy 36 Pixel, auc
   let symbolLinks = 0;
   for (const breite of [1280, 375, 320]) {
     await page.setViewportSize({ width: breite, height: 812 });
-    await page.goto("/");
+    await gehe(page, "/");
     await expect(nav(page).getByText(FIRMA)).toBeVisible();
     const h = await zeichenGemessen(page);
     if (breite === 1280) {
@@ -437,6 +437,6 @@ test("Escape bei geschlossenem Namen führt in der Belegansicht weiter zur Liste
   // Die Seite reagiert erst nach dem Hydrieren auf Escape; bis dahin wiederholen, es geht nur ums Ergebnis
   await expect(async () => {
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/\/belege$/, { timeout: 1_000 });
+    await expect(page).toHaveURL(/\/belege(\?.*)?$/, { timeout: 1_000 });
   }).toPass();
 });

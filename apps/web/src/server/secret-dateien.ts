@@ -22,9 +22,8 @@ export const SECRET_DATEI_VARIABLEN = [
   "EBAY_DELETION_TOKEN",
 ] as const;
 
-/** Für migrate.ts: dazu die Eigentümerverbindung, die nur der Migrationsschritt braucht */
-export const MIGRATIONS_DATEI_VARIABLEN = [...SECRET_DATEI_VARIABLEN, "MIGRATION_DATABASE_URL"] as const;
-
+/** Für migrate.ts: nur die beiden Datenbankverbindungen, die der Migrationsschritt braucht */
+export const MIGRATIONS_DATEI_VARIABLEN = ["DATABASE_URL", "MIGRATION_DATABASE_URL"] as const;
 /** Inhalt ohne Zeilenumbruch am Ende; ein Fehler nennt Variable, Pfad und Fehlercode, nie den Inhalt */
 function dateiLesen(name: string, pfad: string, lesen: (pfad: string) => string): string {
   try {
