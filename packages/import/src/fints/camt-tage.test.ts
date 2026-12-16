@@ -77,6 +77,11 @@ describe.each([
 describe("camtTageOhneZone", () => {
   it("behält das Namensraum-Präfix", () => {
     expect(camtTageOhneZone("<n:BookgDt><n:DtTm>2026-10-05T00:00:00+02:00</n:DtTm></n:BookgDt>")).toBe("<n:BookgDt><n:Dt>2026-10-05</n:Dt></n:BookgDt>");
+    expect(camtTageOhneZone("<ns-2:Dt>2026-10-05+02:00</ns-2:Dt>")).toBe("<ns-2:Dt>2026-10-05</ns-2:Dt>");
+  });
+
+  it("liest den Tag auch mit Leerraum darum", () => {
+    expect(camtTageOhneZone("<Dt>\n  2026-10-05+02:00\n</Dt><DtTm> 2026-10-05T00:00:00+02:00 </DtTm>")).toBe("<Dt>2026-10-05</Dt><Dt>2026-10-05</Dt>");
   });
 
   it("lässt Zeitpunkte der Nachricht, andere Texte und kaputte Tage stehen", () => {
