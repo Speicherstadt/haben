@@ -112,7 +112,7 @@ function Summen<G extends string>({ data, texte, gruppe, link }: { data: Kost1Be
     <section className="card" aria-labelledby="kost1-summen">
       <h2 id="kost1-summen">{texte.ueberschrift}</h2>
       <p className="muted small">{texte.erklaerung}</p>
-      <ScrollTable className="report-table">
+      <ScrollTable className="report-table kost1-tabelle">
         <thead>
           <tr>
             <th scope="col">{texte.gruppe}</th>
@@ -130,7 +130,7 @@ function Summen<G extends string>({ data, texte, gruppe, link }: { data: Kost1Be
         <tbody>
           {data.gruppen.map((g) => (
             <tr key={g.gruppe} aria-current={g.gruppe === gruppe ? "true" : undefined}>
-              <td style={g.gruppe === gruppe ? { fontWeight: 600 } : undefined}>
+              <td>
                 <Link to="/auswertungen" search={link(g.gruppe as G)} aria-current={g.gruppe === gruppe ? "true" : undefined}>
                   {g.name}
                 </Link>
