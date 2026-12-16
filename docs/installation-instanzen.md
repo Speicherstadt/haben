@@ -308,6 +308,28 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 
+## Links des Betreibers
+
+Im [Betreiber-Verzeichnis](#eigene-marke) kannst du in `betreiber.toml` für jede Instanz Links vorgeben. Dafür brauchst du keine eigene Marke. Ergänze für jeden Link einen Abschnitt und starte die Instanz neu.
+
+```toml
+[[links]]
+name = "Zurück zur Anwendung"
+url = "https://app.example.de"
+position = "before"
+open = "same-tab"
+
+[[links]]
+name = "Hilfe"
+url = "https://hilfe.example.de"
+```
+
+- `position` setzt den Link vor die Navigation (`before`) oder dahinter (`after`, Vorgabe).
+- `open` öffnet ihn im selben Tab (`same-tab`), in einem neuen Tab (`new-tab`, Vorgabe) oder im Rahmen neben der Navigation (`frame`).
+- Für Name, Adresse und Rahmen gelten die Regeln für [eigene Seiten](eigene-seiten.md). Bei einem ungültigen Link bricht der Start ab. Die Meldung nennt die Datei, den Eintrag und den Grund. `links[2].url` meint die Adresse im zweiten Abschnitt `[[links]]`.
+
+Inhaber und Steuerberatung sehen diese Links nach der Anmeldung. Trage nur Adressen ein, die beide kennen dürfen. Die Links bleiben beim Instanzwechsel auf der jeweiligen Instanz.
+
 ## Für andere betreiben
 
 Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernimmst du Pflichten, die bei einer eigenen Instanz nicht anfallen. Diese Liste ist keine Rechtsberatung: Lass Vertrag, AGB und Auftragsverarbeitung von einer Anwältin oder einem Anwalt für IT- und Steuerrecht prüfen, bevor du anbietest.

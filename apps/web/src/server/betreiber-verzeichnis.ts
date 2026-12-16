@@ -3,12 +3,21 @@ import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { z } from "zod";
 import { de } from "zod/locales";
+import { checkPageUrl, seitenFelder } from "../lib/seiten-url.ts";
+import type { EigeneSeiteNav } from "../lib/navigation.ts";
 import { MODES, THEMES, type ModeId, type ThemeId } from "../lib/theme.ts";
 
 // Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.
 declare const Bun: { TOML: { parse(text: string): unknown }; XML: { parse(text: string): unknown } };
 
+const link = z.strictObject({
+  ...seitenFelder,
+  position: z.enum(["before", "after"], { error: "before oder after erwartet" }).default("after"),
+  open: z.enum(["same-tab", "new-tab", "frame"], { error: "same-tab, new-tab oder frame erwartet" }).default("new-tab"),
+});
+
 const konfiguration = z.strictObject({
+  links: z.array(link).default([]),
   darstellung: z
     .strictObject({
       theme: z.enum(THEMES.map((t) => t.id)).optional(),
@@ -18,14 +27,32 @@ const konfiguration = z.strictObject({
   marke: z.strictObject({ produktname: z.string().trim().min(1).max(80).optional() }).optional(),
 });
 
-function leseToml(datei: Buffer) {
+function leseToml(datei: Buffer, habenUrl?: string) {
   const daten = Bun.TOML.parse(new TextDecoder("utf-8", { fatal: true }).decode(datei));
   const result = konfiguration.safeParse(daten, { error: de().localeError });
-  if (result.success) return result.data;
+  if (result.success) {
+    const links = result.data.links.map(({ name, url, position, open }, index): EigeneSeiteNav => {
+      if (!habenUrl) throw new Error("BETTER_AUTH_URL fehlt für die Prüfung der Links.");
+      const geprueft = checkPageUrl(url, habenUrl);
+      if (!geprueft.ok) throw new Error(`links[${index + 1}].url: ${geprueft.message}`);
+      // Die Serverfunktionen für eigene Seiten nehmen nur UUIDs entgegen.
+      return {
+        id: `betreiber-${index + 1}`,
+        name,
+        url: geprueft.url,
+        position,
+        openMode: open === "frame" ? "frame" : open === "same-tab" ? "same_tab" : "new_tab",
+      };
+    });
+    return { ...result.data, links };
+  }
   throw new Error(
     result.error.issues
       .map((fehler) => {
-        const feld = fehler.path.join(".");
+        const feld = fehler.path
+          .map((teil) => (typeof teil === "number" ? `[${teil + 1}]` : teil))
+          .join(".")
+          .replace(".[", "[");
         if (fehler.code === "unrecognized_keys") return `${fehler.keys.map((key) => [feld, key].filter(Boolean).join(".")).join(", ")}: unbekanntes Feld`;
         return `${feld}: ${fehler.message}`;
       })
@@ -143,12 +170,12 @@ function datei(name: Name, daten: Buffer): Datei {
   return { daten, typ: TYPEN[name], adresse: `/api/betreiber/${name}?v=${hash}` };
 }
 
-export function ladeBetreiberVerzeichnis(pfad?: string): { marke: Marke; dateien: Map<string, Datei> } {
+export function ladeBetreiberVerzeichnis(pfad?: string, habenUrl?: string): { links: EigeneSeiteNav[]; marke: Marke; dateien: Map<string, Datei> } {
   const dateien = new Map<string, Datei>();
-  if (!pfad) return { marke: {}, dateien };
+  if (!pfad) return { marke: {}, dateien, links: [] };
   const ordner = realpathSync(pfad);
   if (!statSync(ordner).isDirectory()) throw new Error(`HABEN_BETREIBER_DIR: ${pfad} ist kein Verzeichnis`);
-  const config = lies(ordner, "betreiber.toml", leseToml);
+  const config = lies(ordner, "betreiber.toml", (daten) => leseToml(daten, habenUrl));
   function laden(name: Name) {
     return lies(ordner, name, (daten) => {
       pruefeFormat(TYPEN[name], daten);
@@ -179,15 +206,15 @@ export function ladeBetreiberVerzeichnis(pfad?: string): { marke: Marke; dateien
     maskierbar: laden("icon-maskable-512.png"),
     css: dateien.get("betreiber.css")?.adresse,
   };
-  return { marke, dateien };
+  return { marke, dateien, links: config?.links ?? [] };
 }
 
 // Nitro-Plugins und SSR-Bundle haben je eine Kopie des Moduls. Beide brauchen genau den beim Start gelesenen Stand.
 const KEY = Symbol.for("haben.betreiberVerzeichnis");
 const state = globalThis as { [KEY]?: ReturnType<typeof ladeBetreiberVerzeichnis> };
 
-export function betreiberVerzeichnis(pfad?: string) {
-  state[KEY] ??= ladeBetreiberVerzeichnis(pfad);
+export function betreiberVerzeichnis(pfad?: string, habenUrl?: string) {
+  state[KEY] ??= ladeBetreiberVerzeichnis(pfad, habenUrl);
   return state[KEY];
 }
 

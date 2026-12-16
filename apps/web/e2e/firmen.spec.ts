@@ -1,4 +1,5 @@
-import { expect, type Locator, test, type Page } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+import { type BrowserContext, expect, type Locator, test, type Page } from "@playwright/test";
 import { firmenServer, PRODUKTNAME } from "./firmen-server.ts";
 import { ANONYMOUS } from "./daten.ts";
 import { ANDERE_FIRMEN, BETREIBER } from "./durchlaeufe.ts";
@@ -21,6 +22,7 @@ const KANZLEI = { name: "Kanzlei Muster", email: "kanzlei@example.com", password
 const DESKTOP = { width: 1440, height: 900 };
 
 let page: Page;
+let kanzlei: Awaited<ReturnType<BrowserContext["storageState"]>>;
 let pageErrors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
@@ -217,6 +219,7 @@ test("Steuerberatung sieht den Namen der Firma, aber keine Zeile zum Wechseln", 
   await expect(knopf(stb)).toHaveCount(0);
   await expect(stb.getByText("Firma wechseln")).toHaveCount(0);
   await expect(stb.getByText(SUED.name)).toHaveCount(0);
+  kanzlei = await context.storageState();
   await context.close();
 });
 
@@ -351,7 +354,9 @@ test.describe("mit 20 anderen Firmen", () => {
     try {
       const login = await anonym.newPage();
       const antwort = await login.goto(`${adresse}/login`);
-      expect(await antwort!.text()).toContain(`<title>Anmelden · ${PRODUKTNAME}</title>`);
+      const html = await antwort!.text();
+      expect(html).toContain(`<title>Anmelden · ${PRODUKTNAME}</title>`);
+      expect(html).not.toMatch(/(?:portal|hilfe|archiv)[.]example/);
       await expect(login).toHaveTitle(`Anmelden · ${PRODUKTNAME}`);
       await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-hell.svg\?v=/);
       await login.emulateMedia({ colorScheme: "dark" });
@@ -359,6 +364,7 @@ test.describe("mit 20 anderen Firmen", () => {
       await expect(login.locator('link[rel="icon"]')).toHaveAttribute("href", /symbol.svg\?v=/);
       const manifest = await anonym.request.get(`${adresse}/manifest.webmanifest`);
       expect(await manifest.json()).toMatchObject({ short_name: PRODUKTNAME });
+      expect(await manifest.text()).not.toMatch(/(?:portal|hilfe|archiv)[.]example/);
       expect((await anonym.request.get(`${adresse}/api/betreiber/betreiber.toml`)).status()).toBe(404);
     } finally {
       await anonym.close();
@@ -432,6 +438,63 @@ test.describe("mit 20 anderen Firmen", () => {
     await blatt.getByRole("button", { name: "Fertig" }).click();
     await expect(feld).toHaveText("System");
     await page.setViewportSize(DESKTOP);
+  });
+
+  test("Links des Betreibers stehen vor den eigenen Seiten und sind in den Einstellungen gesperrt (#3242)", async () => {
+    await gehe(page, `${adresse}/einstellungen?bereich=seiten`);
+    await expect(page.getByText("Vom Betreiber vorgegeben")).toHaveCount(3);
+    const zeile = page.locator(".history-row").filter({ hasText: "Hilfeseite" });
+    await expect(zeile.getByRole("button")).toHaveCount(0);
+    await expect(nav().getByRole("link", { name: /Zum Kundenportal|Übersicht/ })).toHaveText(["Zum Kundenportal", "Übersicht"]);
+    await expect(nav().getByRole("link", { name: "Hilfeseite" })).toHaveAttribute("target", "_blank");
+    const form = page.getByRole("form", { name: "Neue eigene Seite" });
+    await form.getByLabel("Name im Menü").fill("Ablage");
+    await form.getByLabel("Adresse").fill("https://ablage.example/");
+    await form.getByLabel("Öffnen").click();
+    await page.getByRole("option", { name: "Im selben Tab" }).click();
+    await form.getByRole("button", { name: "Seite hinzufügen" }).click();
+    await expect(nav().getByRole("link", { name: /Hilfeseite|Archiv der Kanzlei|Ablage/ })).toHaveText([
+      "Hilfeseite (öffnet in neuem Tab)",
+      "Archiv der Kanzlei",
+      "Ablage",
+    ]);
+  });
+
+  test("Betreiberlinks für denselben oder einen neuen Tab haben beim direkten Aufruf keine Rahmenseite (#3242)", async () => {
+    for (const id of ["betreiber-1", "betreiber-2"]) {
+      const antwort = await page.request.get(`${adresse}/seiten/${id}`);
+      expect(antwort.status(), id).toBe(404);
+    }
+  });
+
+  test("beim Instanzwechsel geht nur die eigene Seite mit (#3242)", async () => {
+    const antwort = await page.request.get(`${adresse}/api/einstellungen/export`);
+    expect(antwort.ok()).toBe(true);
+    const zip = unzipSync(new Uint8Array(await antwort.body()));
+    const einstellungen = JSON.parse(strFromU8(zip["einstellungen.json"]!));
+    expect(einstellungen.customPages).toEqual([{ name: "Ablage", url: "https://ablage.example/", position: "after", openMode: "same_tab" }]);
+    expect(JSON.stringify(einstellungen)).not.toContain("archiv.example");
+  });
+
+  test("auch die Steuerberatung findet Betreiberlinks und öffnet den Rahmen, eigene Seiten bleiben privat (#3242)", async ({ browser }) => {
+    const stb = await browser.newPage({ storageState: kanzlei });
+    try {
+      await stb.route("https://archiv.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Archiv</h1>" }));
+      await gehe(stb, `${adresse}/steuerberatung`);
+      await expect(nav(stb).getByRole("link", { name: "Zum Kundenportal" })).toHaveAttribute("href", "https://portal.example/");
+      await expect(nav(stb).getByRole("link", { name: "Ablage" })).toHaveCount(0);
+      await nav(stb).getByRole("button", { name: "Suche", exact: true }).click();
+      const dialog = stb.getByRole("dialog", { name: "Befehlspalette" });
+      await dialog.getByRole("combobox").fill("Archiv der Kanzlei");
+      await dialog.getByRole("option", { name: /Archiv der Kanzlei/ }).click();
+      const rahmen = stb.locator('iframe[src="https://archiv.example/"]');
+      await expect(rahmen).toHaveAttribute("referrerpolicy", "no-referrer");
+      await expect(rahmen).toHaveAttribute("sandbox", /allow-scripts/);
+      await expect(rahmen).not.toHaveAttribute("sandbox", /allow-top-navigation/);
+      await expect(stb.getByRole("link", { name: "Eigene Seiten" })).toHaveCount(0);
+    } finally {
+      await stb.close();
+    }
   });
 
   test("grenzt die Liste über das Suchfeld ein", async () => {

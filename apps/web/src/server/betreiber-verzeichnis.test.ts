@@ -162,3 +162,79 @@ it("liefert Betreiber-CSS auch ohne Schrift und ändert die Prüfsumme nach dem 
   expect(mitSchrift.marke.css).not.toBe(neu.marke.css);
   expect(mitSchrift.dateien.get("betreiber.css")?.daten.toString()).toMatch(/^:root .*blue.*\n@font-face/);
 });
+
+const portal = `[[links]]
+name = "  Portal "
+url = "https://portal.example"
+position = "before"
+open = "same-tab"
+`;
+
+function mitLinks(toml: string) {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.toml"), toml);
+  return ladeBetreiberVerzeichnis(pfad, "https://buchhaltung.example");
+}
+
+it("behält die Darstellung bei Betreiberlinks und trennt öffentliche Angaben von Linkzielen (#3242)", () => {
+  const { marke, links } = mitLinks(`[marke]
+produktname = "Studio Nord"
+[darstellung]
+theme = "graphit"
+modus = "system"
+${portal}`);
+  expect(JSON.parse(JSON.stringify(marke))).toEqual({ produktname: "Studio Nord", theme: "graphit", modus: "system" });
+  expect(links.map((link) => link.url)).toEqual(["https://portal.example/"]);
+});
+
+it("liest Links getrennt von der öffentlichen Marke, in Dateireihenfolge und mit Vorgaben (#3242)", () => {
+  expect(ladeBetreiberVerzeichnis().links).toEqual([]);
+  const { links, marke } = mitLinks(`${portal}
+[[links]]
+name = "Hilfe"
+url = "https://hilfe.example"
+[[links]]
+name = "Archiv"
+url = "https://archiv.example"
+open = "frame"
+position = "before"
+[[links]]
+name = "Konto"
+url = "https://konto.example"
+position = "after"
+open = "new-tab"`);
+  expect(links).toEqual([
+    { id: "betreiber-1", name: "Portal", url: "https://portal.example/", position: "before", openMode: "same_tab" },
+    { id: "betreiber-2", name: "Hilfe", url: "https://hilfe.example/", position: "after", openMode: "new_tab" },
+    { id: "betreiber-3", name: "Archiv", url: "https://archiv.example/", position: "before", openMode: "frame" },
+    { id: "betreiber-4", name: "Konto", url: "https://konto.example/", position: "after", openMode: "new_tab" },
+  ]);
+  expect(JSON.stringify(marke)).toBe("{}");
+});
+
+it.each([
+  ["name", " ", "Name fehlt"],
+  ["name", "a".repeat(41), "40 Zeichen"],
+  ["url", "ftp://daten.example", "https://"],
+  ["url", "https://test:wort@daten.example", "Passwort"],
+  ["url", "https://buchhaltung.example:443/a", "andere"],
+  ["position", "oben", "before oder after"],
+  ["position", "davor", "before oder after"],
+  ["open", "fenster", "same-tab, new-tab oder frame"],
+  ["open", "same_tab", "same-tab, new-tab oder frame"],
+  ["oeffnen", "hier", "unbekannt"],
+  ["ziel", "tab", "unbekannt"],
+])("nennt bei ungültigem Feld %s am zweiten Link Datei, Eintrag und Grund", (feld, wert, grund) => {
+  const zweite = { name: "Hilfe", url: "https://hilfe.example", [feld]: wert };
+  const toml =
+    portal +
+    "[[links]]\n" +
+    Object.entries(zweite)
+      .map(([k, v]) => `${k} = "${v}"`)
+      .join("\n");
+  expect(() => mitLinks(toml)).toThrow(new RegExp(`betreiber.toml.*links\\[2\\].${feld}.*${grund}`));
+});
+
+it("erklärt auch ein fehlendes Feld am Link auf Deutsch (#3242)", () => {
+  expect(() => mitLinks('[[links]]\nname = "Archiv"')).toThrow(/betreiber.toml.*links\[1\].url.*erwartet/i);
+});
