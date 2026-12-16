@@ -1,5 +1,5 @@
 {
-  "id": "b5d1f853-6059-4acf-a4b5-ddc941f74589",
+  "id": "ead8ffc7-c937-4d31-870e-547ece5ab529",
   "prevId": "083530b7-282a-4f7d-8e42-9e1074fd295f",
   "version": "7",
   "dialect": "postgresql",
@@ -2890,12 +2890,6 @@
         "excluded_at": {
           "name": "excluded_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_on": {
-          "name": "closed_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -6403,12 +6397,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "open_in_new_tab": {
-          "name": "open_in_new_tab",
-          "type": "boolean",
+        "position": {
+          "name": "position",
+          "type": "custom_page_position",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "'after'"
+        },
+        "open_mode": {
+          "name": "open_mode",
+          "type": "custom_page_open_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'frame'"
         },
         "created_at": {
           "name": "created_at",
@@ -26644,6 +26647,23 @@
         "ST",
         "SH",
         "TH"
+      ]
+    },
+    "public.custom_page_open_mode": {
+      "name": "custom_page_open_mode",
+      "schema": "public",
+      "values": [
+        "frame",
+        "new_tab",
+        "same_tab"
+      ]
+    },
+    "public.custom_page_position": {
+      "name": "custom_page_position",
+      "schema": "public",
+      "values": [
+        "before",
+        "after"
       ]
     },
     "public.document_status": {

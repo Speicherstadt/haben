@@ -52,7 +52,6 @@ import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/sett
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
 import { getEricStatus } from "../../server/functions/eric.ts";
-import { getCustomPages } from "../../server/functions/eigene-seiten.ts";
 import { getExportArea } from "../../server/functions/export.ts";
 import { getNumbering } from "../../server/functions/invoices.ts";
 import { getInbox } from "../../server/functions/inbox.ts";
@@ -118,7 +117,6 @@ export const Route = createFileRoute("/_app/einstellungen")({
       mcp,
       rates,
       bankConnections,
-      customPages,
       zugaenge,
       extraction,
       quoteDefaultAttachments,
@@ -143,7 +141,6 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getMcpSettings(),
       getExchangeRates(),
       loadBankConnections(deps.bank),
-      getCustomPages(),
       getZugaenge(),
       getExtractionSettings(),
       getQuoteDefaultAttachments(),
@@ -170,7 +167,6 @@ export const Route = createFileRoute("/_app/einstellungen")({
       mcp,
       rates,
       ...bankConnections,
-      customPages,
       zugaenge,
       extraction,
       quoteDefaultAttachments,
@@ -211,7 +207,7 @@ function useAlterFremdwaehrungsAnker() {
 
 function SettingsPage() {
   useAlterFremdwaehrungsAnker();
-  const { oidc, ausgeblendet } = Route.useRouteContext();
+  const { oidc, ausgeblendet, eigeneSeiten } = Route.useRouteContext();
   const {
     company,
     numbering,
@@ -233,7 +229,6 @@ function SettingsPage() {
     rates,
     enableBanking,
     verbindungen,
-    customPages,
     zugaenge,
     extraction,
     quoteDefaultAttachments,
@@ -342,7 +337,7 @@ function SettingsPage() {
             </>
           )}
           {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
-          {bereich === "seiten" && <EigeneSeitenCard pages={customPages} />}
+          {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>
               <TageskursCard tageskurs={company.tageskurs} />
