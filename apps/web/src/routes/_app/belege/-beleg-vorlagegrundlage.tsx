@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { type BasisPoints, type Cents, formatEuro, taxOf } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../../../components/Icon.tsx";
 import { ABLEGEN_GRUND, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
@@ -64,15 +64,35 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
   return null;
 }
 
+/** Brutto einer Belegzeile aus Netto und Steuersatz in Basispunkten */
+function zeilenBrutto(z: { netto: Cents; satz: BasisPoints }): Cents {
+  return z.netto + taxOf(z.netto, z.satz);
+}
+
 /**
- * Statt der Positionsliste einer Vorlagegrundlage: Betrag und Laufzeit laut Schreiben, dazu die Belegzeilen aus der
- * KI-Auslesung (#3298). Die gespeicherten Splits bleiben unsichtbar.
+ * Klammerzusatz hinter dem Betrag: Nennt die Auslesung denselben Abschlag mehrfach, stehen statt einer Liste gleicher
+ * Zeilen nur Anzahl und Betrag, etwa `(12 × 121,00 €)` für zwölf Monatsabschläge (#3298). Die Summe muss zum Betrag
+ * laut Schreiben passen; sonst bleibt die Klammer weg.
+ */
+export function abschlagKlammer(doc: { gross: Cents }, zeilen: { netto: Cents; satz: BasisPoints }[]): string | null {
+  const erste = zeilen[0];
+  if (zeilen.length < 2 || !erste) return null;
+  const brutto = zeilenBrutto(erste);
+  if (brutto <= 0 || zeilen.some((z) => zeilenBrutto(z) !== brutto)) return null;
+  if (brutto * zeilen.length !== doc.gross) return null;
+  return `(${zeilen.length} × ${formatEuro(brutto)})`;
+}
+
+/**
+ * Statt der Positionsliste einer Vorlagegrundlage: Betrag, Laufzeit und Abschlag laut Schreiben aus der KI-Auslesung
+ * (#3298). Die gespeicherten Splits bleiben unsichtbar.
  */
 export function AbschlagLautSchreiben({ doc, zeilen }: { doc: Detail["document"]; zeilen: Detail["abschlag"] }) {
   const laufzeit =
     doc.serviceFrom || doc.serviceTo
       ? [doc.serviceFrom ? formatDate(doc.serviceFrom) : "", doc.serviceTo ? formatDate(doc.serviceTo) : ""].filter(Boolean).join("–")
       : "";
+  const klammer = abschlagKlammer(doc, zeilen);
   return (
     <section className="card stack" aria-label="Abschlag laut Schreiben">
       <p className="small muted" style={{ margin: 0 }}>
@@ -80,17 +100,9 @@ export function AbschlagLautSchreiben({ doc, zeilen }: { doc: Detail["document"]
       </p>
       <p style={{ margin: 0 }}>
         Abschlag laut Schreiben: <strong>{formatEuro(doc.gross)}</strong>
+        {klammer && <span> {klammer}</span>}
         {laufzeit && <span> · Laufzeit: {laufzeit}</span>}
       </p>
-      {zeilen.length > 0 && (
-        <ul className="small" style={{ margin: 0 }}>
-          {zeilen.map((z, i) => (
-            <li key={i}>
-              {z.beschreibung}: {formatEuro(z.netto)} netto ({z.satz / 100} %)
-            </li>
-          ))}
-        </ul>
-      )}
       <p className="small muted" style={{ margin: 0 }}>
         Keine Buchungspositionen: Der Beleg wird nicht gebucht, gebucht wird über den Dauerbeleg.
       </p>

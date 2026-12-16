@@ -33,6 +33,16 @@ export function zustandVon(doc: { status: "neu" | "gebucht" | "wartend"; abgeleg
   return belegZustand({ status: doc.status, abgelegtAm, inVorlage });
 }
 
+/** Wirksamer Zustand, Dauerbelege und Abschlagzeilen für die Beleg-Detailseite (#3298) */
+export async function detailVorlage(
+  id: string,
+  doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm: Date | null },
+  extraction: Record<string, unknown> | null,
+) {
+  const inVorlage = await inVorlageLautKi(id);
+  return { inVorlage, zustand: zustandVon(doc, inVorlage), vorlagen: await vorlagenZumBeleg(id), abschlag: abschlagZeilenAus(extraction) };
+}
+
 /** Dauerbelege, deren Datei dieselbe ist wie die dieses Belegs; mehrere möglich (#3298) */
 export async function vorlagenZumBeleg(id: string, q: Db | Tx = db): Promise<{ id: string; name: string }[]> {
   const [doc] = await q.select({ sha256: schema.documents.sha256 }).from(schema.documents).where(eq(schema.documents.id, id));

@@ -39,6 +39,7 @@ export {
   VORLAGE_BUCHEN_TEXT,
   VORLAGE_HINWEIS,
   abschlagZeilenAus,
+  detailVorlage,
   inVorlageLautKi,
   inVorlageSql,
   vorlagegrundlageSql,
