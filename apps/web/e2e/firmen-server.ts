@@ -23,7 +23,9 @@ export function firmenServer() {
     writeFileSync(join(ordner, "betreiber.toml"), `[marke]\nproduktname = "${PRODUKTNAME}"\n[darstellung]\ntheme = "graphit"\nmodus = "system"`);
     writeFileSync(
       join(ordner, "betreiber.css"),
-      ':root { --nav: #14324a; --nav-ink: #e3f2ff; } [data-mode="light"] { --link: #006666; } [data-mode="dark"] { --link: #80eeee; }',
+      `:root { --nav: #14324a; --nav-ink: #e3f2ff; }
+       [data-mode="light"] { --link: #006666; --accent: #0b6e99; --accent-fg: #ffffff; }
+       [data-mode="dark"] { --link: #80eeee; --accent: #5cc8f2; --accent-fg: #0c0d10; }`,
     );
     for (const name of ["symbol", "zeichen-auf-hell", "zeichen-auf-dunkel"]) {
       writeFileSync(

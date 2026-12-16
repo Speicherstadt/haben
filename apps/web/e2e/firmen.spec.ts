@@ -392,8 +392,11 @@ test.describe("mit 20 anderen Firmen", () => {
         await login.goto(`${adresse}/login`);
         await expect(login.locator("html")).toHaveAttribute("data-theme", "graphit");
         await expect(login.locator("html")).toHaveAttribute("data-mode", colorScheme);
-        const linkFarbe = await login.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--link").trim());
-        expect(linkFarbe).toBe(colorScheme === "light" ? "#006666" : "#80eeee");
+        const farben = await login.evaluate(() => {
+          const stil = getComputedStyle(document.documentElement);
+          return ["--link", "--accent", "--accent-fg"].map((name) => stil.getPropertyValue(name).trim());
+        });
+        expect(farben).toEqual(colorScheme === "light" ? ["#006666", "#0b6e99", "#ffffff"] : ["#80eeee", "#5cc8f2", "#0c0d10"]);
       }
     } finally {
       await anonym.close();
