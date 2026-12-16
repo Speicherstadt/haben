@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Fragment, useState, type ReactNode } from "react";
+import type { ConfirmFact } from "../../components/ConfirmDialog.tsx";
 import { ElsterSubmit, type SendeBestaetigung } from "../../components/ElsterSubmit.tsx";
 import { elsterNotice, finanzamtFakten, type ElsterKind } from "../../lib/elster.ts";
 import { PURPOSE_SHORT } from "../../lib/kontozweck.ts";
@@ -196,7 +197,7 @@ export function SendPanel({
 }: {
   data: Data;
   ready: boolean;
-  bestaetigung: SendeBestaetigung;
+  bestaetigung: SendeBestaetigung & { fakten: readonly ConfirmFact[] };
   footer: string;
   send: (kind: ElsterKind, pin?: string) => Promise<SendResult>;
   children: ReactNode;
