@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { warteAufSeite } from "./warten.ts";
 
@@ -237,24 +237,27 @@ async function ringSichtbar(page: Page) {
   });
 }
 
+async function pruefeFokusring(element: Locator, grund: string) {
+  const page = element.page();
+  await element.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(element).toBeFocused();
+  await expect(element).toHaveCSS("outline-style", "solid");
+  await expect(element).toHaveCSS("outline-width", "2px");
+  expect(await ringSichtbar(page), grund).toBe(true);
+}
+
 test("Am Handy schneidet nichts den Fokusring der Chips und der Zeilen im Accordion ab", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const pfad of ["/belege", "/bank"]) {
     await oeffnen(page, pfad);
     const chip = page.locator(".filter-leiste .chip-row .chip").first();
-    await chip.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await expect(chip).toBeFocused();
-    expect(await ringSichtbar(page), `${pfad}: Ring des ersten Chips`).toBe(true);
+    await pruefeFokusring(chip, `${pfad}: Ring des ersten Chips`);
   }
   await oeffnen(page, "/rechnungen/neu");
   const zeile = page.locator(".card.accordion > .form-section-zu > details > summary").first();
-  await zeile.focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
-  await expect(zeile).toBeFocused();
-  expect(await ringSichtbar(page), "Ring der Zeile im Accordion").toBe(true);
+  await pruefeFokusring(zeile, "Ring der Zeile im Accordion");
   // Die erste Zeile rundet oben wie die Karte innen, damit der Ring nach innen nicht eckig in ihrer Ecke steht
   const ecken = await zeile.evaluate((el) => {
     const karte = getComputedStyle(el.closest(".card")!);
@@ -303,9 +306,7 @@ test("Eigene Rundungen folgen den Außenkanten von Knöpfen, Feldern und Accordi
     }
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(ecken(".brand-mark")).toHaveCSS("border-radius", "4.5px");
-    await zeilen.first().focus();
-    await expect(zeilen.first()).toBeFocused();
-    expect(await ringSichtbar(page), "Fokusring im Accordion").toBe(true);
+    await pruefeFokusring(zeilen.first(), "Fokusring im Accordion");
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 });

@@ -2205,7 +2205,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .editor-karten-kopf > h2 { margin: 0; }
 /* Accordion: eingeklappte Abschnitte in einer Karte, eine Zeile je Abschnitt, der gesetzte Wert dahinter */
-.card.accordion { --card-inner-radius: max(0px, var(--card-radius) - 1px); padding: 0; gap: 0; }
+.card.accordion { --card-radius-inner: max(0px, var(--card-radius) - 1px); padding: 0; gap: 0; }
 /* Titelspalte fest, so breit wie der längste Titel („Rechnungsart, E-Rechnung und Sprache“): die Auskünfte stehen in einer Spalte.
    Bei 320 px höchstens so breit wie die Zeile, und eine lange Nummer ohne Leerzeichen in der Auskunft bricht um, statt überzustehen */
 .accordion > .form-section-zu > details > summary > :is(h2, h3, h4) { font-size: 14px; color: var(--ink); min-width: min(264px, 100%); }
@@ -2216,8 +2216,8 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* Die Zeile reicht bis an die Linie der Karte: Fokusring nach innen, sonst schneidet ihn die Karte oder `.preview-layout` (overflow-x: clip)
    ab. Die erste und eine eingeklappte letzte Zeile runden ihre Ecken wie die Karte innen (abzüglich 1px Linie), der Ring folgt ihnen */
 .card.accordion > .form-section-zu > details > summary:focus-visible { outline-offset: -2px; }
-.card.accordion > .form-section-zu:first-child > details > summary { border-radius: var(--card-inner-radius) var(--card-inner-radius) 0 0; }
-.card.accordion > .form-section-zu:last-child > details:not([open]) > summary { border-bottom-left-radius: var(--card-inner-radius); border-bottom-right-radius: var(--card-inner-radius); }
+.card.accordion > .form-section-zu:first-child > details > summary { border-radius: var(--card-radius-inner) var(--card-radius-inner) 0 0; }
+.card.accordion > .form-section-zu:last-child > details:not([open]) > summary { border-bottom-left-radius: var(--card-radius-inner); border-bottom-right-radius: var(--card-radius-inner); }
 .accordion .form-section-kurz { color: var(--muted); }
 .accordion .form-section-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 20px; }
 /* Am Handy wie jeder eingeklappte Abschnitt der Innenabstand der Karte (`--card-pad`): Pfeil und Felder an derselben Kante */
