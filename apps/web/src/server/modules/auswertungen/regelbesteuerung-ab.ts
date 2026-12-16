@@ -40,11 +40,11 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   await tx.execute(sql`select haben_lock_audit_chain()`);
   const alt = await kleinunternehmerStand(tx);
   const eingeschaltet = letztesEinschalten(alt);
-  const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
-  // Auch ohne eingetragenen Tag sperrt eine Buchung ab der damaligen Umstellung jeden späteren Vorschlag.
-  const spaetestens = bisher.kleinunternehmer ? today : (alterTag ?? kleinunternehmerVerlauf(alt).at(-1)?.von ?? today);
+  // Ohne eingetragenen Tag zählt die damalige Umstellung. Ab dem früheren der beiden Tage
+  // müssen Original und Storno vollständig im geprüften Zeitraum liegen.
+  const alterTag = bisher.kleinunternehmer ? null : (bisher.regelbesteuerungAb ?? kleinunternehmerVerlauf(alt).at(-1)?.von ?? null);
   const hinweis = async (gesperrtBis: string, beimAusschalten: string) => {
-    const fruehestens = await ersterFreierTag(tx, gesperrtBis, spaetestens);
+    const fruehestens = await ersterFreierTag(tx, gesperrtBis, alterTag ?? today);
     if (fruehestens) return `Frühestens möglich ist der ${formatDate(fruehestens)}.`;
     return bisher.kleinunternehmer ? beimAusschalten : "Der Tag lässt sich nicht mehr ändern.";
   };
