@@ -79,6 +79,13 @@ describe("Standard und gespeicherte Wahl", () => {
     return import("./theme.ts");
   }
 
+  it("speichert ohne Vorgabe beim Farbwechsel wie bisher den Standardmodus", async () => {
+    const storage = {};
+    const theme = await wahl({}, storage);
+    theme.saveTheme("ozean");
+    expect(storage).toEqual({ [THEME_KEY]: "ozean", [MODE_KEY]: "system" });
+  });
+
   it("macht beim Farbwechsel die Modus-Vorgabe nicht zur persönlichen Wahl", async () => {
     const dataset = { vorgabe: "dunkel" };
     const storage = {};
