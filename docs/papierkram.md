@@ -81,6 +81,16 @@ Jede Zeile hängt an `Rechnungsnummer` oder `Belegnummer`. Mehrere Zeilen = Teil
 
 Aus `Kontakte.csv`: Name, Rolle (Kunde/Lieferant), Nummer, Anschrift, E-Mail, Telefon (wenn syntaktisch gültig), USt-IdNr., IBAN. Landestext → ISO-2 (`Deutschland` → `DE`). Vorhandene Kontakte: Treffer über Kunden-/Lieferantennummer, sonst eindeutiger Name. Lieferanten nur auf Belegen, die nicht in `Kontakte.csv` stehen, bleiben ohne `contactId` (Name am Beleg).
 
+Steht ein Name mehrfach in `Kontakte.csv`, etwa weil Papierkram Kunde und Lieferant derselben Firma als zwei Zeilen führt:
+
+- **Ein Kontakt**, wenn sich die Zeilen in Kundennummer, Lieferantennummer, USt-IdNr. und IBAN nicht widersprechen: mit beiden Rollen und beiden Nummern. Die erste Zeile gilt, spätere ergänzen leere Felder; die Anschrift kommt als Ganzes aus der ersten Zeile, die eine hat.
+- **Je Zeile ein Kontakt**, sobald sich zwei widersprechen, etwa zwei Kunden mit eigener Nummer.
+- Der Testlauf nennt die Namen beider Fälle und zählt die Kontakte danach.
+- Getrennt angelegte Kontakte findet der nächste Import über ihre Nummer wieder, nicht über den Namen. Eine Zeile ohne Nummer findet er über den Namen am Kontakt ohne Nummer mit derselben USt-IdNr. und IBAN; Zeilen ohne Nummer, die darin gleich sind, teilen sich einen Kontakt. Stand der Name schon ohne Nummer in Haben, kommt für jede Zeile mit Nummer ein Kontakt dazu.
+- Ein Beleg hängt am ersten gleichnamigen Lieferanten der Datei; Rechnungen, Angebote, Lieferscheine und Mahnungen ohne Kundennummer und Zeiteinträge am ersten gleichnamigen Kunden.
+
+Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferantennummern: Kunde 31 und Lieferant 31 sind zwei Kontakte.
+
 ### Kontoumsätze
 
 Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.

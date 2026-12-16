@@ -21,6 +21,7 @@ import {
 } from "./csv.ts";
 import { PapierkramExportError } from "./errors.ts";
 import { matchDeliveryNotePdf, matchDunningPdf, matchExpensePdf, matchInvoicePdf, matchOfferPdf } from "./pdfs.ts";
+import { mergePapierkramContacts } from "./kontakte.ts";
 import { papierkramExportSummary, readPapierkramExport } from "./source.ts";
 import { mapPapierkramTimes, minutesOfHhMm } from "./zeiten.ts";
 
@@ -64,7 +65,8 @@ describe("Papierkram-Export CSV", () => {
     expect(contacts[0]).toMatchObject({
       name: "Muster Consulting",
       art: "kunde",
-      nummer: "10001",
+      kundennummer: "10001",
+      lieferantennummer: "",
       land: "DE",
       email: "info@muster-consulting.example",
     });
@@ -463,6 +465,130 @@ describe("Papierkram-Export ZIP", () => {
       ["2026-01-12", 11_900],
       ["2026-01-13", -11_900],
     ]);
+  });
+
+  it("legt gleichnamige Kontakte nur zusammen, wenn sich ihre Nummern nicht widersprechen (#3024)", () => {
+    const preview = readPapierkramExport(
+      sampleZip({
+        "CSVs/Kontakte.csv": strToU8(
+          [
+            "Name;Kontaktart;Kunden-/Lieferantennr.;Straße (Post);E-Mail",
+            "Doppel GmbH;Lieferant;L-0007;Lagerweg 2;",
+            "Zwilling Beratung;Kunde;K-0020;Nordstraße 1;",
+            "doppel gmbh ;Kunde;K-0012;;rechnung@doppel.example",
+            "Zwilling Beratung;Kunde;K-0021;Südstraße 9;",
+            "Einzeln KG;Kunde;K-0030;;",
+          ].join("\n"),
+        ),
+      }),
+    );
+    expect(preview.contacts.map((c) => [c.name, c.art, c.kundennummer, c.lieferantennummer])).toEqual([
+      ["Doppel GmbH", "beide", "K-0012", "L-0007"],
+      ["Zwilling Beratung", "kunde", "K-0020", ""],
+      ["Zwilling Beratung", "kunde", "K-0021", ""],
+      ["Einzeln KG", "kunde", "K-0030", ""],
+    ]);
+    // Die zusammengelegte Zeile ergänzt, was der ersten fehlt, und überschreibt nichts
+    expect(preview.contacts[0]).toMatchObject({ strasse: "Lagerweg 2", email: "rechnung@doppel.example" });
+    expect(preview.contacts[2]).toMatchObject({ strasse: "Südstraße 9" });
+    expect(papierkramExportSummary(preview).contacts).toBe(4);
+    expect(preview.warnings).toContain(
+      "Kontakte.csv: 2 Namen stehen mehrfach darin. Zu einem Kontakt zusammengelegt: Doppel GmbH. Getrennt angelegt, weil Nummer, USt-IdNr. oder IBAN verschieden sind: Zwilling Beratung.",
+    );
+  });
+
+  it("warnt nicht, wenn jeder Name in Kontakte.csv einmal vorkommt", () => {
+    expect(readPapierkramExport(sampleZip()).warnings.filter((w) => w.startsWith("Kontakte.csv"))).toEqual([]);
+  });
+});
+
+describe("Papierkram-Export: Kontakte gleichen Namens (#3024)", () => {
+  const KOPF = "Name;Kontaktart;Kunden-/Lieferantennr.;Straße (Post);PLZ (Post);Stadt (Post);Land (Post);E-Mail;UStID;IBAN;Telefon;Notiz";
+  const lies = (...zeilen: string[]) => mergePapierkramContacts(readKontakteCsv(strToU8([KOPF, ...zeilen].join("\n"))));
+  const kurz = (ergebnis: ReturnType<typeof lies>) => ergebnis.contacts.map((c) => [c.name, c.art, c.kundennummer, c.lieferantennummer]);
+
+  it("liest die Nummer je Rolle: Kunde und Lieferant in beiden, ohne Kontaktart als Kundennummer", () => {
+    const rows = readKontakteCsv(strToU8([KOPF, "Beides OHG;Kunde, Lieferant;77", "Offen e. K.;;X-1", "Nur Lieferant;Lieferant;L-3"].join("\n")));
+    expect(rows.map((c) => [c.art, c.kundennummer, c.lieferantennummer])).toEqual([
+      ["beide", "77", "77"],
+      ["unbekannt", "X-1", ""],
+      ["lieferant", "", "L-3"],
+    ]);
+  });
+
+  it("nimmt die Anschrift samt Land als Ganzes aus der ersten Zeile, die eine hat", () => {
+    const ohne = lies("Alpenholz GmbH;Lieferant;L-0007", "Alpenholz GmbH;Kunde;K-0012;Bergweg 3;6020;Innsbruck;Österreich");
+    expect(ohne.contacts).toHaveLength(1);
+    expect(ohne.contacts[0]).toMatchObject({ strasse: "Bergweg 3", plz: "6020", ort: "Innsbruck", land: "AT" });
+    const beide = lies("Hafenkontor;Lieferant;L-1;Nordstraße 1;;Hamburg;Deutschland", "Hafenkontor;Kunde;K-1;Südstraße 9;80331;München;Deutschland");
+    expect(beide.contacts[0]).toMatchObject({ strasse: "Nordstraße 1", plz: "", ort: "Hamburg", land: "DE" });
+  });
+
+  it("ergänzt leere Felder aus der späteren Zeile und überschreibt keins", () => {
+    const [kontakt] = lies(
+      "Doppel GmbH;Lieferant;L-0007;;;;;einkauf@doppel.example;;",
+      "Doppel GmbH;Kunde;K-0012;;;;;rechnung@doppel.example;DE123456789;",
+    ).contacts;
+    expect(kontakt).toMatchObject({ email: "einkauf@doppel.example", ustId: "DE123456789" });
+  });
+
+  it("legt nicht zusammen, wenn sich USt-IdNr. oder IBAN widersprechen", () => {
+    expect(kurz(lies("Namensvetter;Lieferant;L-1;;;;;;DE123456789;", "Namensvetter;Kunde;K-1;;;;;;NL123456789B01;"))).toEqual([
+      ["Namensvetter", "lieferant", "", "L-1"],
+      ["Namensvetter", "kunde", "K-1", ""],
+    ]);
+    expect(lies("Namensvetter;Lieferant;L-1;;;;;;;DE02120300000000202051", "Namensvetter;Kunde;K-1;;;;;;;DE02500105170137075030").contacts).toHaveLength(2);
+  });
+
+  it("lässt alle Zeilen eines Namens getrennt, sobald sich zwei widersprechen, in jeder Reihenfolge", () => {
+    const getrennt = [
+      ["Trio AG", "kunde", "K-1", ""],
+      ["Trio AG", "kunde", "K-2", ""],
+      ["Trio AG", "lieferant", "", "L-1"],
+    ];
+    expect(kurz(lies("Trio AG;Kunde;K-1", "Trio AG;Kunde;K-2", "Trio AG;Lieferant;L-1"))).toEqual(getrennt);
+    expect(kurz(lies("Trio AG;Lieferant;L-1", "Trio AG;Kunde;K-2", "Trio AG;Kunde;K-1")).sort()).toEqual([...getrennt].sort());
+    expect(kurz(lies("Zwilling Beratung;Lieferant;L-0020", "Zwilling Beratung;Lieferant;L-0021"))).toEqual([
+      ["Zwilling Beratung", "lieferant", "", "L-0020"],
+      ["Zwilling Beratung", "lieferant", "", "L-0021"],
+    ]);
+  });
+
+  it("legt zwei Zeilen derselben Rolle zusammen, wenn nur eine eine Nummer hat", () => {
+    const ergebnis = lies("Zwilling Beratung;Kunde;;Nordstraße 1", "Zwilling Beratung;Kunde;K-0020");
+    expect(kurz(ergebnis)).toEqual([["Zwilling Beratung", "kunde", "K-0020", ""]]);
+    expect(ergebnis.warnings).toEqual(["Kontakte.csv: 1 Namen stehen mehrfach darin. Zu einem Kontakt zusammengelegt: Zwilling Beratung."]);
+  });
+
+  it("nennt in der Warnung höchstens fünf Namen je Art", () => {
+    const zeilen = ["A", "B", "C", "D", "E", "F", "G"].flatMap((n) => [`${n} GmbH;Kunde;K-${n}1`, `${n} GmbH;Kunde;K-${n}2`]);
+    expect(lies(...zeilen).warnings).toEqual([
+      "Kontakte.csv: 7 Namen stehen mehrfach darin. Getrennt angelegt, weil Nummer, USt-IdNr. oder IBAN verschieden sind: A GmbH, B GmbH, C GmbH, D GmbH, E GmbH und 2 weitere.",
+    ]);
+  });
+
+  it("leitet die Rollen des zusammengelegten Kontakts aus allen Zeilen ab", () => {
+    expect(kurz(lies("X;Kunde, Lieferant;77", "X;Kunde;77"))).toEqual([["X", "beide", "77", "77"]]);
+    expect(kurz(lies("X;Kunde, Lieferant;77", "X;Kunde;78"))).toHaveLength(2);
+    expect(kurz(lies("X;Kunde;77", "X;Lieferant;77"))).toEqual([["X", "beide", "77", "77"]]);
+    expect(kurz(lies("X;;", "X;;N1"))).toEqual([["X", "unbekannt", "N1", ""]]);
+    expect(kurz(lies("X;;", "X;Kunde;N1"))).toEqual([["X", "kunde", "N1", ""]]);
+    expect(kurz(lies("X;;N1", "X;Lieferant;L1"))).toEqual([["X", "beide", "N1", "L1"]]);
+    expect(kurz(lies("X;Lieferant;", "X;Lieferant;L1"))).toEqual([["X", "lieferant", "", "L1"]]);
+  });
+
+  it("ergänzt Telefon, IBAN und Notiz aus der ersten Zeile, die sie hat", () => {
+    const [kontakt] = lies(
+      "Doppel GmbH;Lieferant;L-7;;;;;;;;;",
+      "Doppel GmbH;Kunde;K-12;;;;;;;DE02120300000000202051;+49 40 555 01;zweite Notiz",
+      "Doppel GmbH;Kunde;;;;;;;;DE02120300000000202051;+49 40 555 02;dritte Notiz",
+    ).contacts;
+    expect(kontakt).toMatchObject({ iban: "DE02120300000000202051", telefon: "+49 40 555 01", notiz: "zweite Notiz" });
+  });
+
+  it("zählt eine Zeile nur mit PLZ und Ort als Anschrift", () => {
+    const [kontakt] = lies("Hafenkontor;Lieferant;L-1;;20457;Hamburg;Deutschland", "Hafenkontor;Kunde;K-1;Bergweg 3;6020;Innsbruck;Österreich").contacts;
+    expect(kontakt).toMatchObject({ strasse: "", plz: "20457", ort: "Hamburg", land: "DE" });
   });
 
   it("setzt eine Stornorechnung wie ihr storniertes Original auf voided und cancelled (#3022)", () => {
