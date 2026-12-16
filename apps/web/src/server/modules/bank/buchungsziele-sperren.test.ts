@@ -46,24 +46,31 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     expect(await gleichzeitig(halten, () => teilen(ids[0]!), danach)).toEqual([]);
   });
 
+  const zahlung = async (id: string, amount: number) => {
+    const [r] = await sql<{ number: string }[]>`select number from invoices where id = ${id}`;
+    return { ...zeile(tag, id, amount), counterpartyName: "Nordwerk GmbH", purpose: `Rechnung ${r!.number}` };
+  };
+
+  async function zahlungEintragen(bankAccountId: string, invoiceId: string, amount: number, counterpartyIban?: string, ziel?: ZahlungsZiel) {
+    const { purpose, counterpartyName } = await zahlung(invoiceId, amount);
+    const { transactionId } = await bank.umsatzEintragen(ACTOR, {
+      id: crypto.randomUUID(),
+      bankAccountId,
+      bookingDate: tag,
+      amount,
+      purpose,
+      counterpartyName,
+      counterpartyIban,
+      ziel,
+    });
+    return transactionId;
+  }
+
   it.each(["Eintrag von Hand", "Aufteilung", "Skonto", "Bestätigung"])("sperrt den Kontakt vor der ersten Buchung bei %s mit IBAN", async (weg) => {
     const { rechnung, anzahlung } = await rechnungenMitAnzahlung();
     const { konto } = await kontoMit("hand", []);
     const iban = "DE02120300000000202051";
-    const eintragen = async (invoiceId: string, amount: number, ziel?: ZahlungsZiel) => {
-      const { purpose, counterpartyName } = await zahlung(invoiceId, amount);
-      const { transactionId } = await bank.umsatzEintragen(ACTOR, {
-        id: crypto.randomUUID(),
-        bankAccountId: konto,
-        bookingDate: tag,
-        amount,
-        purpose,
-        counterpartyName,
-        counterpartyIban: iban,
-        ziel,
-      });
-      return transactionId;
-    };
+    const eintragen = (invoiceId: string, amount: number, ziel?: ZahlungsZiel) => zahlungEintragen(konto, invoiceId, amount, iban, ziel);
     const direkt = await eintragen(anzahlung, 10_00);
     const zuordnen = () => bank.allocate(ACTOR, { transactionId: direkt, kind: "invoice", invoiceId: anzahlung, amount: 10_00 });
     const target = { kind: "invoice" as const, invoiceId: rechnung };
@@ -93,10 +100,21 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     expect(await sql`select c.iban from contacts c join invoices i on c.id = i.contact_id where i.id = ${rechnung}`).toEqual([{ iban }]);
   });
 
-  const zahlung = async (id: string, amount: number) => {
-    const [r] = await sql<{ number: string }[]>`select number from invoices where id = ${id}`;
-    return { ...zeile(tag, id, amount), counterpartyName: "Nordwerk GmbH", purpose: `Rechnung ${r!.number}` };
-  };
+  it("sperrt bei der Bestätigung nur Kontakte zu Umsätzen mit IBAN, nach Kontakt-ID", async () => {
+    const rechnungen = [await festeRechnung(100_00), await festeRechnung(200_00), await festeRechnung(300_00)];
+    const [ohne, klein, gross] = await sql<{ id: string; contact_id: string; gross: number }[]>`
+      select id, contact_id, gross from invoices where id in ${sql(rechnungen)} order by contact_id`;
+    const { konto } = await kontoMit("hand", []);
+    const ids: string[] = [];
+    for (const r of [gross!, klein!, ohne!]) ids.push(await zahlungEintragen(konto, r.id, r.gross, r === ohne ? undefined : "DE02120300000000202051"));
+    const halten = (halter: postgres.TransactionSql) => halter`select id from contacts where id = ${klein!.contact_id} for update`;
+    // Vor der kleineren betroffenen ID muss sowohl der Kontakt ohne Umsatz-IBAN als auch der danach noch frei sein.
+    const pruefen = async () => {
+      const frei = await sql`select id from contacts where id in (${ohne!.contact_id}, ${gross!.contact_id}) for no key update skip locked`;
+      expect(frei).toHaveLength(2);
+    };
+    expect(await gleichzeitig(halten, () => bank.bestaetigeVorschlaege(ACTOR, ids), pruefen, { zweiterWartet: false })).toEqual([]);
+  });
 
   it("bestätigt beide Vorschläge vor einer weiteren Zahlung auf die zweite Rechnung", async () => {
     const erste = await festeRechnung(100_00);
