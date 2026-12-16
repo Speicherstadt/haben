@@ -32,6 +32,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { contactRoleProblem } from "../stammdaten/index.ts";
+import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { documentFileProblem } from "./documents.ts";
 
 export type Dauerbeleg = typeof schema.recurringDocuments.$inferSelect;
@@ -66,6 +67,8 @@ export const dauerbelegInputSchema = z.object({
         tax: cents,
         category: z.enum(POSITION_KATEGORIEN, "Jede Position braucht eine Kategorie."),
         description: z.string().trim().max(200).default(""),
+        kost1Id: z.uuid().nullable().optional(),
+        kost2Id: z.uuid().nullable().optional(),
         /** Stabiler Schlüssel der Zeile; fehlt er (neue Zeile), vergibt ihn das Speichern */
         key: z.uuid().optional(),
         /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
@@ -182,6 +185,7 @@ export async function createDauerbeleg(actor: string, input: DauerbelegInput, fi
   const row = values(input);
   return withActor(actor, async (tx) => {
     await checkSupplier(tx, row.supplierContactId);
+    await pruefeBelegKostenstellen(tx, row.amounts, []);
     const contract = await storeContract(tx, file);
     const [created] = await tx
       .insert(schema.recurringDocuments)
@@ -223,6 +227,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const probleme = dauerbelegProbleme({ ...row, startDate });
     if (probleme.length > 0) throw new DauerbelegError(probleme.join(" "));
     await checkSupplier(tx, row.supplierContactId, previous.supplierContactId);
+    await pruefeBelegKostenstellen(tx, row.amounts, previous.amounts);
     await checkUnitChange(tx, id, previous.recurrence, row.recurrence);
     const contract = file ? await storeContract(tx, file) : {};
     // Unveränderter Termin: Ankertag behalten, sonst würde aus dem Monatsletzten nach einer Änderung am 28.02. der 28.

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type VividClient, type VividClientOptions, vividAbruf, vividClient, vividEventOf, VIVID_PROVIDER, vividZugangAbgelehnt } from "@haben/import";
 import { eq, isNotNull } from "drizzle-orm";
-import { lastOtherBooking } from "./andere-importe.ts";
+import { abgedecktBis } from "./andere-importe.ts";
 import { BankError } from "./bank-error.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { storeBatch } from "./import-batch.ts";
@@ -67,7 +67,7 @@ export async function vividAbrufen(actor: string, id: string, now = new Date(), 
         konflikte.push(`${account.name}: Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar).`);
         continue;
       }
-      const { from, gekappt } = vividStart(account, await lastOtherBooking(db, account.bankAccountId, "vivid"), today);
+      const { from, gekappt } = vividStart(account, await abgedecktBis(db, account.bankAccountId, "vivid", account.syncedTo), today);
       if (gekappt) hinweise.push(`${account.name}: Umsätze vom ${gekappt} bis vor dem ${from} liegen außerhalb des 90-Tage-Fensters von Vivid.`);
       let transactions: Awaited<ReturnType<VividClient["transactions"]>>;
       try {

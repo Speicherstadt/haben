@@ -78,6 +78,69 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     sql`select id, document_date::text, due_date::text, recurring_period::text, status, gross, sha256, invoice_number, supplier_ust_id
       from documents where recurring_document_id = ${vorlageId} order by recurring_period`;
 
+  it.each([
+    ["SKR03", "ist", "4210"],
+    ["SKR03", "soll", "4210"],
+    ["SKR04", "ist", "6310"],
+    ["SKR04", "soll", "6310"],
+  ] as const)("%s, %s: übernimmt KOST1 und KOST2 aus dem Dauerbeleg bis in den DATEV-Stapel (#2521)", async (kontenrahmen, versteuerung, aufwand) => {
+    await reset(kontenrahmen, versteuerung);
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    const { datevExport } = await import("../auswertungen/datev-export.ts");
+    const { parseDatevBuchungsstapel } = await import("@haben/import");
+    const kennung = `${kontenrahmen}_${versteuerung.toUpperCase()}`;
+    const kost1 = `MIETE_${kennung}`;
+    const kost2 = `NORD_${kennung}`;
+    const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: kost1, name: "Miete" });
+    const kost2Id = await createCostCenter(actor, { dimension: "kost2", code: kost2, name: "Standort Nord" });
+    const position = { taxRate: 1900 as const, net: 100_000, tax: 19_000, kost1Id, kost2Id };
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ category: "miete", amounts: [position] }), vertrag());
+
+    expect((await dauer.getDauerbeleg(vorlage.id))?.vorlage.amounts).toMatchObject([{ kost1Id, kost2Id }]);
+    expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+    const [beleg] = await belege(vorlage.id);
+    expect((await documents.getDocument(beleg!.id))?.positionen).toMatchObject([{ kost1Id, kost2Id }]);
+    await documents.bookDocument(actor, beleg!.id);
+    expect(await sql`select kost1, kost2, debit from journal_lines where account = ${aufwand}`).toEqual([{ kost1, kost2, debit: 100_000 }]);
+
+    await sql`update company set datev_berater_nr = '29098', datev_mandant_nr = '55003' where id = 1`;
+    const { bookings } = parseDatevBuchungsstapel((await datevExport(2026)).bytes);
+    expect(bookings.filter((buchung) => buchung.account === aufwand || buchung.contraAccount === aufwand)).toMatchObject([
+      { amount: 100_000, costCenter1: kost1, costCenter2: kost2 },
+    ]);
+    const vorsteuer = KONTEN[kontenrahmen].vorsteuer;
+    expect(bookings.filter((buchung) => buchung.account === vorsteuer || buchung.contraAccount === vorsteuer)).toMatchObject([
+      { amount: 19_000, costCenter1: "", costCenter2: "" },
+    ]);
+  });
+
+  it("prüft neue Zuordnungen und ändert bei Vorlagenkorrektur nur künftige Belege (#2521)", async () => {
+    await reset();
+    const { createCostCenter, setCostCenterArchived } = await import("../kostenstellen/index.ts");
+    const alt = await createCostCenter(actor, { dimension: "kost1", code: "BUERO_ALT", name: "Altes Büro" });
+    const neu = await createCostCenter(actor, { dimension: "kost1", code: "BUERO_NEU", name: "Neues Büro" });
+    const basis = { taxRate: 1900 as const, net: 100_000, tax: 19_000 };
+    const mit = (kost1Id: string) => miete({ amounts: [{ ...basis, kost1Id }] });
+
+    await expect(dauer.createDauerbeleg(actor, miete({ amounts: [{ ...basis, kost2Id: alt }] }), vertrag())).rejects.toThrow("gehört zu KOST1");
+    const vorlage = await dauer.createDauerbeleg(actor, mit(alt), vertrag());
+    expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+    await setCostCenterArchived(actor, alt, true);
+    await expect(dauer.createDauerbeleg(actor, mit(alt), vertrag())).rejects.toThrow("ist archiviert");
+
+    const naechsterTermin = { nextDate: "2026-09-30" };
+    await dauer.updateDauerbeleg(actor, vorlage.id, { ...mit(alt), ...naechsterTermin }, null);
+    await dauer.updateDauerbeleg(actor, vorlage.id, { ...mit(neu), ...naechsterTermin }, null);
+    expect(await lauf.runDueDauerbelege("2026-09-30")).toEqual({ created: 1, errors: [] });
+
+    const zeilen = await sql`select p.kost1_id, d.document_date::text from document_splits p
+      join documents d on d.id = p.document_id where d.recurring_document_id = ${vorlage.id} order by d.document_date`;
+    expect(zeilen).toEqual([
+      { kost1_id: alt, document_date: "2026-08-31" },
+      { kost1_id: neu, document_date: "2026-09-30" },
+    ]);
+  });
+
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     for (const versteuerung of ["ist", "soll"] as const) {
       const k = KONTEN[kontenrahmen];

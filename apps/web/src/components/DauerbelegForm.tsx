@@ -1,4 +1,6 @@
 import { gueltigesZahlungsziel } from "../lib/invoice.ts";
+import { DauerbelegKostenstellen } from "./DauerbelegKostenstellen.tsx";
+import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import {
   amountError,
   type Allocation,
@@ -39,6 +41,8 @@ export interface DauerbelegValues {
     tax: number;
     category: string;
     description?: string;
+    kost1Id?: string | null;
+    kost2Id?: string | null;
     key?: string;
     parentKey?: string | null;
     /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entsteht (#2812) */
@@ -69,7 +73,7 @@ const LIEFERANT_MAX = 200;
  */
 export function DauerbelegForm({
   initial,
-  stammdaten: { suppliers, categories, kleinunternehmer, rechtsform },
+  stammdaten: { suppliers, categories, kostenstellen, kleinunternehmer, rechtsform },
   vorlage: { isNew, withoutFile = false, vertrag = null, laeuft = true, anchorDay },
   busy,
   run,
@@ -82,6 +86,7 @@ export function DauerbelegForm({
   stammdaten: {
     suppliers: ContactChoice[];
     categories: { value: string; label: string }[];
+    kostenstellen: readonly KostenstellenWahlwert[];
     kleinunternehmer: boolean;
     rechtsform: Rechtsform;
   };
@@ -113,7 +118,7 @@ export function DauerbelegForm({
   const set = (patch: Partial<DauerbelegState>) => setV((prev) => ({ ...prev, ...patch }));
   /** Getippter Name, wenn der Dialog für einen neuen Lieferanten offen ist; null = geschlossen */
   const [newSupplierName, setNewSupplierName] = useState<string | null>(null);
-  const { nachweis, amounts, chooseNachweis, updateAmount, removeAmount, addRate, addFlaeche } = useBetraege(initial);
+  const { nachweis, amounts, chooseNachweis, updateAmount, updateKostenstelle, removeAmount, addRate, addFlaeche } = useBetraege(initial);
   const fileRef = useRef<HTMLInputElement>(null);
   // Ob eine Datei gewählt ist, für die Prüfung beim Speichern; die Datei selbst liest submit aus fileRef
   const [hasFile, setHasFile] = useState(false);
@@ -189,7 +194,9 @@ export function DauerbelegForm({
             addRate={addRate}
             addFlaeche={addFlaeche}
           />
-          <DauerbelegAbschnitte v={v} set={set} error={error} platzhalter={platzhalter} abschnitt={abschnitte.abschnitt} />
+          <DauerbelegAbschnitte v={v} set={set} error={error} platzhalter={platzhalter} abschnitt={abschnitte.abschnitt}>
+            <DauerbelegKostenstellen kostenstellen={kostenstellen} amounts={amounts} updateKostenstelle={updateKostenstelle} />
+          </DauerbelegAbschnitte>
         </fieldset>
       </form>
       <div className="stack">

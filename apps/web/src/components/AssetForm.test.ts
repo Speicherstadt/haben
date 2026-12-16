@@ -19,6 +19,7 @@ const pkw: AssetFormValues = {
   openingDate: "",
   openingBookValue: 0,
   kost1Id: "1ba4a840-cc02-49a4-90be-c13c2fb4c389",
+  kost2Id: null,
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: { listPrice: 4_000_000, drive: "verbrenner", rate: 100, vat: true },
@@ -110,6 +111,7 @@ describe("Sperre von Art und Abschreibung als Select (#3148)", () => {
     openingDate: "",
     openingBookValue: 0,
     kost1Id: null,
+    kost2Id: null,
     disposalDate: null,
     disposalWithdrawal: null,
     privateUse: null,
@@ -123,7 +125,9 @@ describe("Sperre von Art und Abschreibung als Select (#3148)", () => {
 
   it("Art: bei gesperrter Anlage (gebucht oder aus dem Beleg) gesperrt, sonst frei", () => {
     const basics = (locked: boolean) =>
-      renderToStaticMarkup(createElement(AssetBasics, { v, set: keep, error: noError, chooseKind: keep, locked, costCenters: [], costCenterLocked: false }));
+      renderToStaticMarkup(
+        createElement(AssetBasics, { v, set: keep, error: noError, chooseKind: keep, locked, costCenters: [], costCenterLocked: false, hadKost2: false }),
+      );
     expect(comboboxes(basics(true))).toEqual([true]);
     expect(comboboxes(basics(false))).toEqual([false]);
   });
@@ -185,6 +189,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt â€žPrivatnutzungâ
     openingDate: "2024-03-15",
     openingBookValue: 3_600_000,
     kost1Id: null,
+    kost2Id: null,
     disposalDate: null,
     disposalWithdrawal: null,
     privateUse: null,
@@ -248,6 +253,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
     openingDate: "2025-01-01",
     openingBookValue: 3_444_444,
     kost1Id: null,
+    kost2Id: null,
     disposalDate: null,
     disposalWithdrawal: null,
     privateUse: null,
