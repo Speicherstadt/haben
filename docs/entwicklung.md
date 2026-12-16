@@ -231,7 +231,7 @@ Einige Tests brauchen Werkzeuge oder Daten, die nicht überall da sind. Fehlen s
 | --- | --- | --- | --- |
 | `AUTHELIA_TEST_ISSUER`, `AUTHELIA_TEST_USERS_FILE` | Reale Authelia-Referenztests ohne eigene Testinstanz übersprungen | nein | nein |
 | `TEST_DATABASE_URL` | alle Postgres-Tests übersprungen | mit `-e`, siehe oben | ja |
-| `pdftotext`, `pdffonts`, `pdfimages` (poppler-utils) | WISO-PDF-Listen, Layoutprüfung, Text der erzeugten PDFs, eingebettete Schriften und Bilder übersprungen | ja | ja |
+| `pdftotext`, `pdffonts`, `pdfimages` (poppler-utils) | WISO-PDF-Listen, Text der erzeugten PDFs, eingebettete Schriften und Bilder übersprungen | ja | ja |
 | `helm` | Tests des Helm-Charts in `scripts/deploy-vorlagen/helm.test.ts` übersprungen | nein | ja |
 | `zip`, `unzip` | Test des Pakets „Haben für Mein ELSTER“ schlägt fehl | ja | ja |
 | `cc` | ERiC-Tests mit nachgebauter Bibliothek übersprungen | nein | ja |
