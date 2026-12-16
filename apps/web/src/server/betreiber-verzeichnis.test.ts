@@ -115,6 +115,17 @@ it("erkennt den SVG-Namensraum auch mit Präfix am Wurzelelement", () => {
   expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/symbol.svg.*SVG/);
 });
 
+it("prüft Namensräume je SVG-Gruppe, auch bei mehreren gleichnamigen Elementen", () => {
+  const pfad = ordner();
+  const symbol = join(pfad, "symbol.svg");
+  const gruppe = '<g xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#kreis"/></g>';
+  const bild = (zweite: string) => `<svg xmlns="http://www.w3.org/2000/svg"><defs><circle id="kreis" r="15"/></defs>${gruppe}${zweite}</svg>`;
+  writeFileSync(symbol, bild(gruppe));
+  expect(ladeBetreiberVerzeichnis(pfad).marke.symbol).toBeDefined();
+  writeFileSync(symbol, bild('<g><use xlink:href="#kreis"/></g>'));
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/symbol.svg.*xlink/);
+});
+
 it("verweigert den Start, wenn ein SVG einen nicht deklarierten Namensraum verwendet", () => {
   const pfad = ordner();
   const symbol = join(pfad, "symbol.svg");
