@@ -31,7 +31,9 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 
 ## Umgebungsvariablen
 
-Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
+Die App prüft ihre Variablen beim Start und meldet Fehler im Log von `haben-app`.
+
+Für die automatisierte Einrichtung findest du im [GitHub-Release](https://github.com/Speicherstadt/haben/releases) die Datei `manifest.json`. Unter `env` beschreibt ein JSON Schema die öffentlichen Variablen des Servers. `ebene` unterscheidet gemeinsame Vorgaben (`betreiber`), Angaben je `instanz` und automatisch erzeugte Werte (`auto`). Werte mit `geheim: true` verschlüsselt speichern und nie anzeigen. Einstellungen für Migrationen, Containerstart und Backup liegen außerhalb des Schemas.
 
 | Variable | Pflicht | Bedeutung | Beispiel |
 | --- | --- | --- | --- |
