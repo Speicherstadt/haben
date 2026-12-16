@@ -78,6 +78,9 @@ const STEUER_MIT_PRUEFBEDARF: Record<Kontenrahmen, { nachsteuer: string; eu: rea
   SKR04: { nachsteuer: "3832", eu: ["3798", "3817", "3818"], berichtigung: ["1376", "1377", "1396", "1397", "1398", "1399"] },
 };
 
+/** Auf diesen Konten steht die im anderen EU-Land geschuldete Umsatzsteuer. */
+export const istEuUstKonto = (kr: Kontenrahmen, konto: string) => STEUER_MIT_PRUEFBEDARF[kr].eu.includes(konto);
+
 /** Annahmen für Zahlungen aus übernommenen Journalen, jeweils mit dem Hinweis für die Prüfung am Beleg. */
 export function importSteuer(kr: Kontenrahmen, konto: string, kleinunternehmer: boolean) {
   const konten = STEUER_MIT_PRUEFBEDARF[kr];
@@ -85,7 +88,7 @@ export function importSteuer(kr: Kontenrahmen, konto: string, kleinunternehmer: 
   if (konto === konten.nachsteuer)
     return { zuordnung: "vereinnahmteUst", hinweis: "Nachsteuer als vereinnahmte Umsatzsteuer. Prüfe, ob die Zahlung einen Kundenumsatz korrigiert." } as const;
   // Im anderen EU-Land steuerpflichtig: im Inland nicht steuerbar (Anleitung, Zeilen 12, 13 und 16).
-  if (konten.eu.includes(konto))
+  if (istEuUstKonto(kr, konto))
     return {
       zuordnung: kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei",
       euUst: true,

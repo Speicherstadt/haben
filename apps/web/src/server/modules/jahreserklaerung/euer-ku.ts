@@ -5,7 +5,7 @@ import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 /**
  * EÜR 2025 und 2026, Zeile 13: nicht steuerbare Umsätze und Abzüge nach § 19 Abs. 2 nur nachrichtlich.
  * https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025
- * Zum Anteil der importierten EU-Umsatzsteuer aus Zeile 12 kommen die belegten Zahlungen aus den Nebenbüchern.
+ * Zu den importierten EU-Umsätzen mit ausgewiesener Steuer aus Zeile 12 kommen die belegten Zahlungen aus den Nebenbüchern.
  * Im Gesamtumsatz sind die Journalimporte ungeklärt, sie zählen dort nicht als ausgeschlossene Umsätze.
  */
 export async function kleinunternehmerAbzuege(year: number, ausImporten = 0): Promise<number | undefined> {

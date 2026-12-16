@@ -18,7 +18,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
-import { DATEV_13B_OHNE_SATZ, DATEV_UST_AUS_UMSAETZEN, importSteuer, istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { DATEV_13B_OHNE_SATZ, DATEV_UST_AUS_UMSAETZEN, importSteuer, istDatevSteuerkonto, istEuUstKonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542): die Grundlage der EÜR und der Übersicht nach Zahlung, die
@@ -321,6 +321,8 @@ export function euerAusZeilen(
   // (gezahlte Umsatzsteuer). Er zählt deshalb als Umsatzsteuer auf die Entnahme, wie bei DATEV, wo die Konten der
   // selbst geschuldeten Steuer in Zeile 17 stehen: Steuer im Haben abzüglich Vorsteuer und nicht abziehbarer Steuer.
   if (selbstGeschuldet) add("vereinnahmteUst", privateSelbstGeschuldeteSteuer(kontenrahmen, zeilen));
+  // Anlage EÜR 2026, Zeile 13: Beim EU-Umsatz gehört auch der zugehörige Erlös (DATEV 8339/4339) zum nicht steuerbaren Betrag.
+  const euUmsatz = kleinunternehmer && herkunft === "importZahlung" && zeilen.some((z) => istEuUstKonto(kontenrahmen, z.account));
   for (const zeile of zeilen) {
     if (selbstGeschuldet && zeile.taxCode === "keineVSt") continue;
     const soll = zeile.debit - zeile.credit;
@@ -348,10 +350,9 @@ export function euerAusZeilen(
     } else {
       const betrag = EINNAHMEN.has(zuordnung) ? -soll : soll;
       add(zuordnung, betrag, zeile.account, hinweis);
-      if (euUst) {
-        summe.importEuUst = (summe.importEuUst ?? 0) + betrag;
-        if (kleinunternehmer) summe.importKuAbzuege = (summe.importKuAbzuege ?? 0) + betrag;
-      }
+      if (euUst) summe.importEuUst = (summe.importEuUst ?? 0) + betrag;
+      if (euUmsatz && (euUst || zeile.account === ACCOUNTS[kontenrahmen].erloeseSonder.eu_sonstige))
+        summe.importKuAbzuege = (summe.importKuAbzuege ?? 0) + betrag;
       if (zuordnung === "anlagenabgang" && herkunft !== "asset") summe.anlagenverkauf = (summe.anlagenverkauf ?? 0) - soll;
     }
   }
