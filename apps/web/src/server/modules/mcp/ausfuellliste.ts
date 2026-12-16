@@ -31,7 +31,7 @@ const FELDER: { kz: Feld; abschnitt: string; bezeichnung: string; volleEuro: boo
   {
     kz: "kz43",
     abschnitt: "Steuerfreie Lieferungen und sonstige Leistungen",
-    bezeichnung: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (z. B. Ausfuhrlieferungen)",
+    bezeichnung: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (z. B. Ausfuhr, § 4 Nr. 2 bis 7)",
     volleEuro: true,
   },
   {
@@ -107,6 +107,13 @@ const FELDER: { kz: Feld; abschnitt: string; bezeichnung: string; volleEuro: boo
     kz: "kz67",
     abschnitt: "Abziehbare Vorsteuerbeträge",
     bezeichnung: "Vorsteuerbeträge aus Leistungen im Sinne des § 13b UStG (§ 15 Abs. 1 Satz 1 Nr. 4 UStG)",
+    volleEuro: false,
+  },
+  {
+    kz: "kz64",
+    abschnitt: "Abziehbare Vorsteuerbeträge",
+    // Wortlaut wie in UStVA-2026.xsd; zurückzuzahlen mit Minuszeichen (Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44)
+    bezeichnung: "Berichtigung des Vorsteuerabzugs (§ 15a UStG)",
     volleEuro: false,
   },
   {

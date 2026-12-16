@@ -24,13 +24,9 @@ export function euerBeitragszeilen(beitrag: Pick<EuerAusJournal, "zeilen">): Eue
 }
 
 export function euerZeilenSummen(zeilen: Iterable<EuerSummenzeile>): { einnahmen: Cents; ausgaben: Cents; saldo: Cents } {
-  let einnahmen = 0;
-  let ausgaben = 0;
-  for (const { art, betrag } of zeilen) {
-    if (art === "einnahme") einnahmen += betrag;
-    else ausgaben += betrag;
-  }
-  return { einnahmen, ausgaben, saldo: einnahmen - ausgaben };
+  const summen = { einnahme: 0, ausgabe: 0 };
+  for (const { art, betrag } of zeilen) summen[art] += betrag;
+  return { einnahmen: summen.einnahme, ausgaben: summen.ausgabe, saldo: summen.einnahme - summen.ausgabe };
 }
 
 /** Jahreswerte ohne Zahlungsdatum, etwa AfA aus dem Anlagenverzeichnis. Der Aufrufer ergänzt diese Differenz nur im ganzen EÜR-Jahr. */

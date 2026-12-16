@@ -1,9 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 
+import { TAX_TREATMENTS } from "@haben/core";
 import { abzugSichern } from "./abzug.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { hinweisErscheint, hinweisPlatz, leerOhneAbstand } from "./hinweis-ansage.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe } from "./warten.ts";
+import { optionList, pickOption } from "./pick-option.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Rechnungen, Angebote und Kasse in eigener, leerer Datenbank (Projekt „rechnungen“, e2e/durchlaeufe.ts), parallel zu
@@ -33,6 +37,50 @@ test("Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung", async (
   await rechnungFestschreiben(page, INVOICES[0]!);
 });
 
+test("Rechnungen nach Zeitraum, Status und Suche eingrenzen und alle Filter zurücksetzen", async () => {
+  await _go("/rechnungen");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const datum = INVOICES[0]!.date;
+  const dialog = page.getByRole("dialog", { name: "Zeitraum wählen" });
+  await filter.getByRole("button", { name: "Zeitraum wählen" }).click();
+  await dialog.getByLabel("Von").fill(datum);
+  await dialog.getByLabel("Bis").fill(datum);
+  await dialog.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page).toHaveURL(new RegExp(`von=${datum}&bis=${datum}`));
+  await filter.getByRole("link", { name: "Überfällig · 1" }).click();
+  await filter.getByRole("searchbox").fill("Nordwerk");
+  await expect(page).toHaveURL(/suche=Nordwerk/);
+  await page.reload();
+  await expect(filter.getByRole("searchbox")).toHaveValue("Nordwerk");
+  await expect(filter.getByRole("link", { name: "Überfällig · 1" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Rechnungsliste" })).toContainText("Nordwerk");
+  await filter.getByRole("link", { name: "Erledigt" }).click();
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
+  await expect(page.getByText(/Keine Rechnung.*Nordwerk.*Zeitraum.*Erledigt/)).toBeVisible();
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).toHaveURL(/\/rechnungen$/);
+  await expect(filter.getByRole("status")).toHaveText("1 Rechnung");
+  await page.goBack();
+  await expect(filter.getByRole("link", { name: "Erledigt" })).toHaveAttribute("aria-current", "page");
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
+});
+
+test("Beim Statuswechsel zählt die Suche aus der Adresse, auch während der Eingabe", async () => {
+  await _go("/rechnungen?suche=Nordwerk");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const jetzt = Date.now();
+  await page.clock.install({ time: jetzt });
+  await page.clock.pauseAt(jetzt + 1000);
+  try {
+    await filter.getByRole("searchbox").fill("Noch nicht übernommen");
+    await expect(filter.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
+    await filter.getByRole("link", { name: "Offen", exact: true }).click();
+    await expect(filter.getByRole("searchbox")).toHaveValue("Nordwerk");
+  } finally {
+    await page.clock.resume();
+  }
+});
+
 test("Der Rücksetzlink der Rechnungssuche leert nur den gewählten Tab", async () => {
   await _go("/rechnungen?suche=UnbekannterKunde");
   const suche = page.getByLabel("Rechnungen durchsuchen");
@@ -58,6 +106,22 @@ test("Der Rücksetzlink der Rechnungssuche leert nur den gewählten Tab", async 
   await expect(zaehler).toHaveText("0 von 1 Rechnung");
 });
 
+test("Mahnung bietet in Einleitung und Schluss nur den Ansprechpartner an", async () => {
+  await _go("/rechnungen/mahnwesen");
+  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).click();
+  for (const feld of ["Einleitung", "Schluss"]) {
+    const text = page.getByRole("textbox", { name: feld, exact: true });
+    await text.fill("Hallo ");
+    await page.getByRole("button", { name: `Platzhalter für ${feld}` }).click();
+    const eintrag = page.getByRole("menuitem");
+    await expect(eintrag).toHaveCount(1);
+    await expect(eintrag).toContainText("{ansprechpartner}");
+    await expect(eintrag).toContainText("Ansprechpartner beim Kunden");
+    await eintrag.click();
+    await expect(text).toHaveValue("Hallo {ansprechpartner}");
+  }
+});
+
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });
@@ -70,17 +134,19 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   const search = "Wartungsvertrag E2E";
   const name = `${search} ${"Nordwerk".repeat(10)}`;
   await _go("/rechnungen/wiederkehrend/neu");
-  await page.getByLabel("Bezeichnung", { exact: true }).fill(name);
+  await page.getByLabel("Name der Vorlage", { exact: true }).fill(name);
   await kundeWaehlen(page, INVOICES[0]!.customer);
   await page.getByLabel("Nächste Rechnung am").fill("2027-05-31");
   await bezeichnungFeld(page, 1).fill("Wartung {zeitraum}");
-  await page.getByLabel("Einzelpreis Position 1 in Euro").fill("450,00");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro").fill("450,00");
   const interval = page.getByLabel("Intervall", { exact: true });
   const preview = page.getByRole("region", { name: "Vorschau" });
-  await expect(interval.locator("option")).toHaveCount(10);
-  await interval.selectOption({ label: "Alle X Monate" });
+  await interval.click();
+  await expect((await optionList(interval)).getByRole("option")).toHaveCount(10);
+  await page.keyboard.press("Escape");
+  await pickOption(interval, "alle … Monate");
 
-  const months = page.getByRole("spinbutton", { name: "Anzahl Monate" });
+  const months = page.getByRole("spinbutton", { name: "Abstand in Monaten" });
   await expect(months).toHaveAccessibleDescription("Ganze Zahl ab 1.");
   await months.fill("2.5");
   await expect(months).toHaveAttribute("aria-invalid", "true");
@@ -88,7 +154,7 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await months.clear();
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(months).toBeFocused();
-  await expect(months).toHaveAccessibleDescription("Trag eine positive ganze Anzahl ein, die in den Kalender passt.");
+  await expect(months).toHaveAccessibleDescription("Abstand muss eine ganze Zahl ab 1 sein, die in den Kalender passt.");
   await months.fill("4");
   const date = page.getByLabel("Nächste Rechnung am");
   await date.fill("10000-01-01");
@@ -98,9 +164,9 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await date.fill("2027-05-31");
   await expect(months).not.toHaveAttribute("aria-invalid", "true");
   await expect(preview).toContainText("01.05.2027 – 31.08.2027");
-  await page.getByLabel("Leistungszeitraum").selectOption("bis");
+  await pickOption(page.getByLabel("Leistungszeitraum", { exact: true }), "Bis zum Rechnungsmonat");
   await expect(preview).toContainText("01.02.2027 – 31.05.2027");
-  await page.getByLabel("Leistungszeitraum").selectOption("vorher");
+  await pickOption(page.getByLabel("Leistungszeitraum", { exact: true }), "Vergangener Zeitraum");
   await expect(preview).toContainText("01.01.2027 – 30.04.2027");
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
@@ -120,20 +186,93 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await expect(months).toHaveValue("4");
   await expect(preview).toContainText("01.01.2027 – 30.04.2027");
 
-  await interval.selectOption({ label: "Alle X Jahre" });
-  const years = page.getByRole("spinbutton", { name: "Anzahl Jahre" });
+  await pickOption(interval, "alle … Jahre");
+  const years = page.getByRole("spinbutton", { name: "Abstand in Jahren" });
   await years.fill("3");
   await page.getByLabel("Nächste Rechnung am").fill("2028-02-29");
-  await page.getByLabel("Leistungszeitraum").selectOption("keiner");
+  await pickOption(page.getByLabel("Leistungszeitraum", { exact: true }), "Kein Leistungszeitraum");
   await expect(preview).toContainText("Am 29.02.2028, netto");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(years).toHaveValue("3");
 
+  // Das Kürzel hört erst nach der Hydrierung, der Wert steht schon im HTML vom Server
+  await warteAufHydrierung(page);
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Befehlspalette" });
   await palette.getByRole("combobox").fill(search);
   await expect(palette.getByText(/alle 3 Jahre/)).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test("Solange die Vorlage speichert, lässt sie sich nicht löschen", async () => {
+  await _go("/rechnungen/wiederkehrend");
+  await page.getByRole("link", { name: /Wartungsvertrag E2E/ }).click();
+  await warteAufHydrierung(page);
+  // Die Antwort aufs Speichern zurückhalten, bis das Menü geprüft ist
+  let freigeben = () => {};
+  const freigegeben = new Promise<void>((resolve) => {
+    freigeben = resolve;
+  });
+  await page.route(/\/_serverFn\//, async (route) => {
+    if (route.request().method() === "POST") await freigegeben;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Vorlage löschen" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  freigeben();
+  await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
+  await page.unroute(/\/_serverFn\//);
+  expect(pageErrors).toEqual([]);
+});
+
+test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne Abstand schon da war (#3156)", async () => {
+  // Rechnung: „Regulär“ hat keinen Hinweis, Reverse Charge nennt die Bedingungen
+  await _go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  const steuer = page.getByLabel("Umsatzsteuer", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(steuer));
+  await hinweisErscheint(hinweisPlatz(steuer), () => pickOption(steuer, TAX_TREATMENTS.reverse_charge.label), /^Nur für Dienstleistungen und Nutzungsrechte/, [
+    steuer,
+  ]);
+  // Der Hinweis zur Lastschrift steht im Rechnungseditor unter Zahlungsart und Mandat, als eigener Absatz außerhalb von Field
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsartRechnung = page.getByLabel("Zahlungsart", { exact: true });
+  const lastschrift = page.locator("#invoice-payment-hint");
+  await leerOhneAbstand(lastschrift);
+  await hinweisErscheint(
+    lastschrift,
+    () => pickOption(zahlungsartRechnung, "SEPA-Lastschrift"),
+    /Für diesen Kunden gibt es kein gültiges Mandat|Die Rechnung kündigt den Einzug am Fälligkeitstag an/,
+    [zahlungsartRechnung],
+  );
+
+  // Vorlage: Mit der SEPA-Lastschrift erscheint an der Zahlungsart, was ohne gültiges Mandat geschieht
+  await _go("/rechnungen/wiederkehrend/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(zahlungsart));
+  await hinweisErscheint(hinweisPlatz(zahlungsart), () => pickOption(zahlungsart, "SEPA-Lastschrift"), /^Jede Rechnung nimmt das jüngste Mandat/, [
+    zahlungsart,
+  ]);
+  // „Festschreiben und per E-Mail senden“ nennt, woher die E-Mail kommt
+  await editorAbschnittOeffnen(page, "Am Termin");
+  const neueRechnung = page.getByLabel("Neue Rechnung", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(neueRechnung));
+  await hinweisErscheint(hinweisPlatz(neueRechnung), () => pickOption(neueRechnung, "Festschreiben und per E-Mail senden"), /^Die E-Mail nimmt die Vorlage/, [
+    neueRechnung,
+  ]);
+
+  // Firmendaten: Mit Buchungen bleibt nur der Wechsel zum e.K.; was dann gilt, steht unter der Zeile, außerhalb von Field
+  await _go("/einstellungen");
+  const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
+  await expect(rechtsform).toHaveValue("einzelunternehmen");
+  const ek = page.locator("#rechtsform-ek-hint");
+  await leerOhneAbstand(ek);
+  await hinweisErscheint(ek, () => rechtsform.selectOption("ek").then(() => undefined), /^Privatkonten bleiben auch bei Bilanzierung erhalten/, [rechtsform]);
   expect(pageErrors).toEqual([]);
 });

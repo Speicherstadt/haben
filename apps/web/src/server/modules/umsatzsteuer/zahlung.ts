@@ -25,6 +25,7 @@ import { VatError } from "./vat.ts";
  * Voranmeldung als offener Posten (@haben/core ustva-posten.ts): Jede abgegebene Voranmeldung, über ERiC oder vermerkt,
  * ist ein Posten über ihre Zahllast (Kz 83) bzw. Erstattung, eine berichtigte über die Differenz. Bezahlt wird im
  * Bankabgleich mit „Umsatzsteuer an das Finanzamt“ (SKR03 1780, SKR04 3820) und dem Bezug auf die Voranmeldung.
+ * Altbestand ist erst mit einer Zahlung mit Bezug ein Posten (`altbestand`).
  */
 
 export interface UstvaPostenUebersicht {
@@ -55,6 +56,7 @@ async function filedReturns(q: Db | Tx, bis?: string) {
       correctsId: schema.vatReturns.correctsId,
       sentAt: schema.vatReturns.sentAt,
       filedOn: schema.vatReturnFilings.filedOn,
+      paidInPreviousBooks: schema.vatReturnFilings.paidInPreviousBooks,
     })
     .from(schema.vatReturns)
     .leftJoin(schema.vatReturnFilings, eq(schema.vatReturnFilings.vatReturnId, schema.vatReturns.id))
@@ -90,13 +92,15 @@ async function vatPayments(q: Db | Tx, bis?: string, { auchNachStichtag = false 
 }
 
 /**
- * Voranmeldungen, die vor dem Stichtag der offenen Posten (vat_items_since, gesetzt von Migration 0138) gesendet wurden.
- * Ohne Stichtag (nicht zu erwarten, die Zeile ist nur anhängbar) gibt es keinen Altbestand.
+ * Altbestand: Voranmeldungen, die vor dem Stichtag der offenen Posten (vat_items_since, gesetzt von Migration 0138)
+ * gesendet wurden, und solche, die mit „In der alten Buchhaltung bezahlt“ vermerkt sind (#2649): Nach einem Umzug steht
+ * ihre Zahlung im übernommenen Journal, nicht im Bankabgleich. Ohne Stichtag (nicht zu erwarten, die Zeile ist nur
+ * anhängbar) zählt nur der Haken.
  */
-async function altbestand(q: Db | Tx, returns: { id: string; sentAt: Date | null }[]): Promise<Set<string>> {
+async function altbestand(q: Db | Tx, returns: { id: string; sentAt: Date | null; paidInPreviousBooks: boolean | null }[]): Promise<Set<string>> {
   const [row] = await q.select({ since: schema.vatItemsSince.since }).from(schema.vatItemsSince);
-  if (!row) return new Set();
-  return new Set(returns.filter((r) => r.sentAt !== null && r.sentAt < row.since).map((r) => r.id));
+  const vorStichtag = (r: (typeof returns)[number]) => row !== undefined && r.sentAt !== null && r.sentAt < row.since;
+  return new Set(returns.filter((r) => r.paidInPreviousBooks === true || vorStichtag(r)).map((r) => r.id));
 }
 
 /**

@@ -2,6 +2,7 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
+  afaBuchenStand,
   assetInputSchema,
   assetUpdateSchema,
   bookDepreciation,
@@ -10,6 +11,7 @@ import {
   deleteAsset,
   getAsset,
   listAssets,
+  listLeasedVehicles,
   iabBestand,
   iabErfassen,
   iabErfassungSchema,
@@ -28,9 +30,10 @@ export const getAssets = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(yearSchema)
   .handler(async ({ data: year }) => {
-    const assets = await listAssets(year);
-    const pending = assets.filter((a) => a.pending).length;
-    return { year, assets, pending, canBook: canBookYear(year, today()) };
+    const [assets, vehicles] = await Promise.all([listAssets(year), listLeasedVehicles(year)]);
+    // Zahl und Summe für die Rückfrage, dieselben wie am Fehler der Anlage EÜR (#2884); Fahrzeuge (#3085) im selben Lauf
+    const afa = await afaBuchenStand(year, today(), undefined, { anlagen: assets, fahrzeuge: vehicles });
+    return { year, assets, vehicles, canBook: canBookYear(year, today()), afa };
   });
 
 export const getAssetDetail = createServerFn({ method: "GET" })

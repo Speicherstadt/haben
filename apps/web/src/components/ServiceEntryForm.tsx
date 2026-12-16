@@ -7,9 +7,19 @@ import type { Notice } from "../lib/use-action.ts";
 import { serviceEntrySource } from "../lib/zeiteintrag.ts";
 import { saveServiceEntry, type getServiceEntries } from "../server/functions/leistungen.ts";
 import { Field } from "./Field.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getServiceEntries>>;
 export type ServiceEntryRow = Data["entries"][number];
+
+/** Ohne Auswahl ist noch offen, ob ein Kundensatz hinterlegt ist. */
+function rateHint(customer: Data["customers"][number] | undefined) {
+  if (!customer) return undefined;
+  return customer.hourlyRateCents === null
+    ? "Der Kunde hat keinen Stundensatz. Ohne Angabe bleibt der Eintrag ohne Satz."
+    : `Ohne Angabe gilt der Stundensatz des Kunden: ${formatDecimal(customer.hourlyRateCents)} €.`;
+}
 
 /** Eintrag anlegen oder ändern (#417): Kunde, Arbeitstag, Dauer, Tätigkeit und, wenn er vom Satz des Kunden abweicht, ein eigener Stundensatz */
 export function ServiceEntryForm({
@@ -32,7 +42,7 @@ export function ServiceEntryForm({
   // Archivierte und reine Lieferanten nur am eigenen Eintrag; eine Vorgabe aus ?kunde= nur, wenn sie angeboten wird
   const offered = customers.filter((c) => !c.inactive || c.id === entry?.contactId);
   const [contactId, setContactId] = useState(entry?.contactId ?? offered.find((c) => c.id === defaultContactId)?.id ?? "");
-  const customerRate = customers.find((c) => c.id === contactId)?.hourlyRateCents ?? null;
+  const customer = offered.find((c) => c.id === contactId);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,7 +83,7 @@ export function ServiceEntryForm({
   }
 
   return (
-    <form className="card stack" aria-label={entry ? "Eintrag ändern" : "Neuer Eintrag"} onSubmit={onSubmit}>
+    <form noValidate className="card stack" aria-label={entry ? "Eintrag ändern" : "Neuer Eintrag"} onSubmit={nachPruefung(onSubmit)}>
       <h2 style={{ margin: 0 }}>{entry ? "Eintrag ändern" : "Neuer Eintrag"}</h2>
       {entry?.source && (
         <p className="muted small" style={{ margin: 0 }}>
@@ -95,20 +105,11 @@ export function ServiceEntryForm({
             </select>
           )}
         </Field>
-        <Field label="Arbeitstag">{(control) => <input {...control} name="workedOn" type="date" defaultValue={entry?.workedOn ?? today} required />}</Field>
+        <Field label="Arbeitstag">{(control) => <DatumFeld {...control} name="workedOn" defaultValue={entry?.workedOn ?? today} required />}</Field>
         <Field label="Dauer" hint="Stunden:Minuten (1:30), Stunden dezimal (1,5) oder Minuten (90 min).">
           {(control) => <input {...control} name="duration" defaultValue={entry ? formatDuration(entry.minutes) : ""} placeholder="1:30" required />}
         </Field>
-        <Field
-          label="Stundensatz (€, optional)"
-          hint={
-            entry
-              ? "Leer: bleibt, wie er ist."
-              : customerRate === null
-                ? "Der Kunde hat keinen Stundensatz; ohne Angabe bleibt der Eintrag ohne Satz."
-                : `Leer: ${formatDecimal(customerRate)} € vom Kunden.`
-          }
-        >
+        <Field label="Stundensatz (€, optional)" hint={entry ? "Leer: bleibt, wie er ist." : rateHint(customer)} announceHint>
           {(control) => (
             <input
               {...control}

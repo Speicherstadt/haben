@@ -5,6 +5,7 @@ import {
   kursdatumBeleg,
   leistungNichtAusgefuehrt,
   leistungsdatum,
+  meldetagIgLieferung,
   steuerWartetAufAusfuehrung,
   vorsteuerWartetAufAusfuehrung,
   type WarteAngabe,
@@ -29,6 +30,17 @@ describe("Leistungsdatum (#693, #694, #622)", () => {
 
   it("einpunktiger Zeitraum: von und bis gleich", () => {
     expect(leistungsdatum({ belegdatum: "2026-03-05", leistungVon: "2026-02-10", leistungBis: "2026-02-10" })).toBe("2026-02-10");
+  });
+});
+
+describe("Meldetag der innergemeinschaftlichen Lieferung", () => {
+  it.each([
+    ["2026-04-03", "2026-03-28", "2026-04-03"],
+    ["2026-01-03", "2026-02-20", "2026-02-20"],
+    ["2027-03-01", "2026-12-30", "2027-01-31"],
+    ["2028-03-01", "2028-01-31", "2028-02-29"],
+  ])("Rechnung %s, Lieferung %s ergibt %s", (rechnung, lieferung, erwartet) => {
+    expect(meldetagIgLieferung(rechnung, lieferung)).toBe(erwartet);
   });
 });
 

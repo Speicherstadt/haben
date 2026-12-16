@@ -11,7 +11,7 @@ import {
 } from "@haben/core";
 import { buildUstvaXml, type ElsterClient, type ElsterResult } from "@haben/elster";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { companyIssues, loadCompany } from "../stammdaten/index.ts";
+import { companyIssueSentences, loadCompany } from "../stammdaten/index.ts";
 import { PRODUKT_VERSION, uebermitteln, type ElsterVorgang } from "../elster/index.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { loadFrequencies, periodProblem } from "./zeitraum.ts";
@@ -77,6 +77,8 @@ export interface FiguresInput {
   kz50?: Cents;
   /** Abzug der Sondervorauszahlung in der letzten Voranmeldung des Jahres */
   kz39?: Cents;
+  /** Berichtigung nach § 15a UStG, nur von Hand; Haben rechnet sie nicht (#3144) */
+  kz64?: Cents;
 }
 
 /** Die gespeicherten Kennzahlen einer Anmeldung */
@@ -102,6 +104,7 @@ function stored(ustva: ReturnType<typeof computeUstva>) {
     kz62: ustva.kz62,
     kz50: ustva.kz50,
     kz39: ustva.kz39,
+    kz64: ustva.kz64,
     kz83: ustva.kz83,
   };
 }
@@ -223,6 +226,7 @@ export async function createCorrection(actor: string, period: VatPeriod): Promis
         kz62: latest.kz62,
         kz50: latest.kz50,
         kz39: latest.kz39,
+        kz64: latest.kz64,
         // Ohne die beim Vermerk angenommene Rundung (#2646): Ein Entwurf meldet Kz 83 aus seinen Kennzahlen, wie im XML
         kz83: computeUstva(latest).kz83,
         source: uebernommen ? "manuell" : latest.source,
@@ -312,8 +316,8 @@ export function submitReturn(actor: string, returnId: string, client: ElsterClie
       if (problem) throw new VatError(problem);
       vatReturn = await sendestand(actor, returnId, options.kind);
       const company = await loadCompany();
-      const issues = companyIssues(company);
-      if (issues.length > 0) throw new VatError(`Firmendaten unvollständig: ${issues.join(", ")}.`);
+      const issues = companyIssueSentences(company);
+      if (issues.length > 0) throw new VatError(issues.join(" "));
       const xml = buildUstvaXml({
         period: { year: vatReturn.year, month: vatReturn.month },
         steuernummer13: toElsterSteuernummer(company.steuernummer, company.bundesland!),

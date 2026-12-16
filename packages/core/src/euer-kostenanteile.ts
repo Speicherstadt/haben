@@ -38,7 +38,9 @@ function kostenstand(teile: readonly EuerKostenanteil[], gesamt: bigint, ziel: n
 
   const nenner = gesamt < 0n ? -gesamt : gesamt;
   const faktor = BigInt(gesamt < 0n ? -ziel : ziel);
+  // let: ungerundete Zwischensumme, damit jede Rundung auf dem vollständigen Stand beruht.
   let kumuliert = 0n;
+  // let: zuletzt zugeteilter Stand, von dem der Anteil des nächsten KOST-Paars abgezogen wird.
   let zugeteilt = 0n;
   return [...paare.keys()].sort().map((schluessel) => {
     const { kost1, kost2, betrag } = paare.get(schluessel)!;

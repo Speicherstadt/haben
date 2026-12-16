@@ -22,6 +22,9 @@
   {%- if not page or not page.canonical_url or weiterleitung %}
     {#- Die 404-Seite (ohne canonical_url) und Weiterleitungen gehören nicht in den Index -#}
     <meta name="robots" content="noindex">
+  {%- else %}
+    {#- Dieselbe Seite als Markdown für Sprachmodelle und Agenten (scripts/doku-llms) -#}
+    <link rel="alternate" type="text/markdown" href="{{ config.site_url ~ (page.url | replace('.html', '.md')) }}">
   {%- endif %}
   <meta property="og:type" content="{{ 'website' if is_home else 'article' }}">
   <meta property="og:locale" content="de_DE">

@@ -9,8 +9,8 @@ Bei einer GbR verteilt Haben den Gewinn der EÜR auf die Gesellschafter und füh
 
 ## Feststellung für die GbR
 
-1. Öffne **Jahreserklärung › Feststellung** und erfasse die Gesellschafter mit Name und Beteiligtennummer, derselben wie in der Feststellungserklärung. Einen Namen berichtigst du unter derselben Nummer.
-2. Trage den nach [§ 709 Abs. 3 BGB](https://www.gesetze-im-internet.de/bgb/__709.html) maßgeblichen Schlüssel für das Jahr als ganze Verhältniszahlen für mindestens zwei Beteiligte ein: `1` und `2` ergeben ein Drittel und zwei Drittel. Lass das Feld eines im Jahr unbeteiligten Gesellschafters leer. Haben verteilt den EÜR-Gewinn oder -Verlust in ganzen Cent; Restcent gehen an die größten Reste.
+1. Öffne **Jahreserklärung › Feststellung** und erfasse unter **Gesellschafter** jeden mit Name und Beteiligtennummer, derselben wie in der Feststellungserklärung. Einen Namen berichtigst du unter derselben Nummer. Solange weniger als zwei erfasst sind, steht der Abschnitt offen.
+2. Gib unter **Verteilungsschlüssel …** den nach [§ 709 Abs. 3 BGB](https://www.gesetze-im-internet.de/bgb/__709.html) maßgeblichen Schlüssel für das Jahr als ganze Verhältniszahlen für mindestens zwei Beteiligte an: `1` und `2` ergeben ein Drittel und zwei Drittel. Lass das Feld eines im Jahr unbeteiligten Gesellschafters leer. Haben verteilt den EÜR-Gewinn oder -Verlust in ganzen Cent; Restcent gehen an die größten Reste. Solange kein Schlüssel erfasst ist, steht der Abschnitt offen.
 3. Lade die **CSV** mit Anteilen und Geldbewegungen je Gesellschafter herunter und übertrage die Grundlagen in die [Feststellungserklärung ESt 1 B](https://www.elster.de/eportal/formulare-leistungen/alleformulare/fein90). Die [Anlage EÜR der GbR](https://www.elster.de/eportal/formulare-leistungen/alleformulare/euer) füllst du mit den Jahreswerten in Mein ELSTER aus.
 4. Die Abgabe der Anlage EÜR [vermerkst](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) du in Haben.
 
@@ -28,7 +28,7 @@ Zinsen sind Betriebseinnahmen ([§ 20 Abs. 8 EStG](https://www.gesetze-im-intern
 
 ## Gesellschafter wählen
 
-Einlagen und Entnahmen zählen in der Feststellung und im Kapitalkonto beim Gesellschafter, der an der Buchung steht oder ihr nachträglich zugeordnet ist. Haben fragt nach ihm bei einer privaten Bankzuordnung, beim Aufteilen eines Umsatzes, bei einer Bareinlage bzw. Barentnahme, beim Buchen eines privat bezahlten Belegs oder eines Belegs mit [Privatanteil](belege.md#privatanteil) und bei einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen) auf ein Privatkonto. Ein Storno folgt der Buchung.
+Einlagen und Entnahmen zählen in der Feststellung und im Kapitalkonto beim Gesellschafter, der an der Buchung steht oder ihr nachträglich zugeordnet ist. Haben fragt nach ihm im Bankabgleich beim Ziel **Privat** und bei jeder Buchung auf einem Privatkonto. Auf einem Privatkonto wählst du ihn für jeden Teil einer Aufteilung, auf einem Geschäftskonto für die Teile mit dem Ziel **Privat**. Haben fragt auch bei einer Bareinlage bzw. Barentnahme, beim Buchen eines privat bezahlten Belegs oder eines Belegs mit [Privatanteil](belege.md#privatanteil) und bei einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen) auf ein Privatkonto. Ein Storno folgt der Buchung.
 
 Gezählt werden die Konten SKR03 1800–1899 und SKR04 2100–2399: Einlagen sind 1890–1899 bzw. 2180–2199, alle anderen Entnahmen, etwa private Steuern auf 1810 bzw. 2150 oder Spenden auf 1840 bzw. 2250.
 
@@ -50,4 +50,4 @@ Unter der Feststellung steht unter **Kapital- und Privatkonten** je Gesellschaft
 
 Eigene Konten je Gesellschafter legt Haben nicht an: Gebucht wird auf die Privatkonten, den Gesellschafter hält die Buchung oder ihre Zuordnung fest.
 
-Unter **Anfangsstand am 1. Januar … eintragen** trägst du ihn je Gesellschafter ein und speicherst mit **Anfangsstand speichern**, etwa beim Umstieg auf Haben aus der letzten Kapitalkontenentwicklung; negativ mit Minus. Leer rechnet Haben vom Vorjahr weiter, im ersten Jahr mit Buchungen mit 0 €. Fehlt in einem Jahr der Verteilungsschlüssel oder ist eine Einlage oder Entnahme nicht zugeordnet, fehlt das im Kapitalkonto und in jedem Vortrag; die Seite nennt Jahr und Betrag.
+Unter **Anfangsstand am 1. Januar …** trägst du ihn je Gesellschafter ein und speicherst mit **Anfangsstand speichern**, etwa beim Umstieg auf Haben aus der letzten Kapitalkontenentwicklung; negativ mit Minus. Leer rechnet Haben vom Vorjahr weiter, im ersten Jahr mit Buchungen mit 0 €. Fehlt in einem Jahr der Verteilungsschlüssel oder ist eine Einlage oder Entnahme nicht zugeordnet, fehlt das im Kapitalkonto und in jedem Vortrag; die Seite nennt Jahr und Betrag.

@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { formatDate } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { vermerkeZmAbgabeFn } from "../../server/functions/zm.ts";
@@ -11,8 +12,9 @@ import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 
-type Angaben = { period: VatPeriod; zeilen: readonly ZmZeile[]; today: string };
+type Angaben = { period: VatPeriod; zeilen: readonly ZmZeile[] };
 
 /**
  * Zugeklappt „Schon anders abgegeben?“ wie auf der Voranmeldung; offen, wenn Haben nicht senden kann (Vorprüfung sperrt,
@@ -32,7 +34,8 @@ export function ZmVermerkAbschnitt({ gesperrt, ...angaben }: Angaben & { gesperr
  * Vorgangsnummer und Protokoll. Als gemeldet gelten die Meldezeilen der Seite; die Rückfrage bestätigt, dass sie dem
  * Protokoll entsprechen. Danach zählt der Vermerk wie eine Übermittlung.
  */
-function ZmAbgabeVermerken({ period, zeilen, today }: Angaben) {
+function ZmAbgabeVermerken({ period, zeilen }: Angaben) {
+  const today = useHeute();
   const router = useRouter();
   const vermerken = useServerFn(vermerkeZmAbgabeFn);
   const action = useAction();
@@ -79,7 +82,7 @@ function ZmAbgabeVermerken({ period, zeilen, today }: Angaben) {
         Rechnungen oder Kontakte.
       </p>
       <Field label="Tag der Abgabe" hint="Bei Monatsmeldungen der Tag der letzten." error={error("filedOn")}>
-        {(control) => <input {...control} type="date" value={filedOn} max={today} onChange={(event) => setFiledOn(event.target.value)} required />}
+        {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
       </Field>
       <Field label="Transferticket oder Vorgangsnummer" error={error("kennung")}>
         {(control) => (

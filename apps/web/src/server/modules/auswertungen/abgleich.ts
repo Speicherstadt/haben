@@ -1,9 +1,11 @@
-import { ASSET_ACCOUNTS, type Cents, type Kontenrahmen, formatEuro, isKapitalgesellschaft, periodKey, type VatPeriod } from "@haben/core";
+import { ASSET_ACCOUNTS, type Cents, type Kontenrahmen, formatEuro, gewinnermittlungImJahr, periodKey, type VatPeriod } from "@haben/core";
 import { and, desc, gte, lt, ne, sql } from "drizzle-orm";
-import { depreciationForEuer, listAssets } from "../buchhaltung/index.ts";
+import { offeneAfaText } from "../../../lib/offene-afa.ts";
+import { depreciationForEuer, offeneAfa } from "../buchhaltung/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
 import { anlagenZeilen } from "./abgleich-anlagen.ts";
+import { importeOhneEuerZeile } from "./abgleich-ohne-zeile.ts";
 import { bankZeilen } from "./abgleich-bank.ts";
 import { belegZeilen } from "./abgleich-beleg.ts";
 import { vorgangZeilen } from "./abgleich-vorgang.ts";
@@ -32,7 +34,7 @@ import { oposAbgleichJahr, oposYears } from "./opos-abgleich.ts";
  *   Rechnungen (abgleich-vorgang.ts);
  * - Bank: Endsaldo des letzten Kontoauszugs gegen die gebuchten Zahlungen (abgleich-bank.ts);
  * - EÜR: AfA, Privatnutzung und Entnahme von Anlagen gegen das Anlagenverzeichnis (abgleich-anlagen.ts), der Gewinn nach
- *   der DATEV-Formel gegen den Gewinn der Zeilen;
+ *   der DATEV-Formel gegen den Gewinn der Zeilen, importierte Buchungen auf Erfolgskonten ohne Zeile (abgleich-ohne-zeile.ts);
  * - OPOS-Abgleich der Anzahlungsbestände (opos-abgleich.ts).
  * Eine Abweichung heißt: eine Buchung passt nicht zu ihrem Beleg oder zur gesendeten Anmeldung, oder Daten wurden an Haben
  * vorbei geändert. Befunde, die beim Update ausdrücklich übernommen wurden (journal_umstellung), meldet der Abgleich
@@ -211,7 +213,7 @@ export async function vatAbgleich(period: VatPeriod): Promise<Abgleich> {
   return ohneUebernommene(period.year, abgleich, await uebernommeneBefunde(db));
 }
 
-/** Abgleich für die EÜR eines Jahres: AfA und Privatnutzung, Gewinn nach der DATEV-Formel */
+/** EÜR eines Jahres: AfA und Privatnutzung, Gewinn nach der DATEV-Formel und Hinweise zu übernommenen Konten */
 export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgleich> {
   const { from, to } = yearRange(year);
   const sums = await journalSums(from, to, q);
@@ -226,23 +228,29 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
   });
   const zeilen: AbgleichZeile[] = [];
   const hinweise: string[] = [];
-  const [firma] = await q.select({ rechtsform: schema.company.rechtsform }).from(schema.company).limit(1);
+  const [firma] = await q
+    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .from(schema.company)
+    .limit(1);
   // Nur im Einzelunternehmen: GmbH und UG bilanzieren und machen keine EÜR
-  const euerAusDemJournal = !firma || !isKapitalgesellschaft(firma.rechtsform);
+  const euerAusDemJournal = !firma || gewinnermittlungImJahr(firma, year) !== "bilanz";
   const ausJournal = euerAusDemJournal ? await euerAusJournal(year, q) : null;
+  const ohneZeile = await importeOhneEuerZeile(year, firma?.rechtsform ?? null, q);
+  zeilen.push(...ohneZeile.zeilen);
+  hinweise.push(...ohneZeile.hinweise);
+  for (const text of ausJournal?.summe.importHinweise?.keys() ?? []) hinweise.push(`EÜR ${year} – ${text}`);
   if (ausJournal && ausJournal.ungeklaerteImporte > 0)
     hinweise.push(
       `${ausJournal.ungeklaerteImporte} Import-Buchungen auf Forderungen oder Verbindlichkeiten haben keinen Zahlungsbezug. Vor der EÜR die Quellzuordnung prüfen; daraus werden keine Einnahmen oder Ausgaben geschätzt.`,
     );
 
   // AfA und Privatnutzung stehen erst im Journal, wenn das Jahr gebucht ist
-  const pending = (await listAssets(year, q)).filter((a) => a.pending).length;
-  if (pending > 0) {
-    hinweise.push(
-      `AfA ${year} ist für ${pending === 1 ? "eine Anlage" : `${pending} Anlagen`} noch nicht gebucht; AfA und Privatnutzung werden danach abgeglichen.`,
-    );
+  const offen = await offeneAfa(year, q);
+  if (offen.anlagen + offen.fahrzeuge > 0) {
+    const was = offen.anlagen > 0 ? `AfA ${year} ist` : `Die Privatnutzung ${year} ist`;
+    hinweise.push(`${was} für ${offeneAfaText(offen)} noch nicht gebucht; AfA und Privatnutzung werden danach abgeglichen.`);
   } else {
-    const anlage = (s: Summe) => s.sourceType === "asset";
+    const anlage = (s: Summe) => s.sourceType === "asset" || s.sourceType === "fahrzeug";
     for (const z of await anlagenZeilen(year, (accounts) => saldo(sums, accounts, anlage), q)) zeilen.push(row(z.posten, z.journal, z.quelle));
     // Gegenprobe (#542): der Gewinn nach der DATEV-Formel aus Erfolgs- und Steuerkonten, Forderungen und Verbindlichkeiten;
     // erst, wenn AfA und Privatnutzung gebucht sind, denn die EÜR rechnet sie aus dem Anlagenverzeichnis
@@ -254,7 +262,7 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
           (await depreciationForEuer(year, q)).sonderAfa ?? 0,
         ),
       );
-      const nichtAbziehbar = ausJournal.summe.bewirtungNichtAbziehbar + ausJournal.summe.gewerbesteuerNichtAbziehbar;
+      const nichtAbziehbar = ausJournal.summe.bewirtungNichtAbziehbar + ausJournal.summe.geschenkeNichtAbziehbar + ausJournal.summe.gewerbesteuerNichtAbziehbar;
       zeilen.push(
         row(
           "EÜR: Gewinn nach der DATEV-Formel",

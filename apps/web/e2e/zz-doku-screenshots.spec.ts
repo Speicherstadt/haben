@@ -288,10 +288,11 @@ test("Rechnung schreiben mit Vorschau", async () => {
   await bezeichnungFeld(page, 1).fill("Konzeption und Umsetzung Kundenportal");
   await page.getByLabel("Menge Position 1").fill("24");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("95,00");
-  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Hosting");
   await page.getByLabel("Menge Position 2").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("49,00");
+  // Der Leistungszeitraum steht oben in den Rechnungsdaten (#355)
   await page.getByLabel("Leistung von").fill(`${day(-30).slice(0, 8)}01`);
   await page.getByLabel("Leistung bis").fill(day(-1));
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2.329,00");
@@ -335,7 +336,7 @@ test("Umsatzsteuer, Auswertungen und Archiv", async () => {
   await elster.getByLabel("Zertifikats-PIN").fill("123456");
   await elster.getByRole("button", { name: "Prüfen und testweise senden" }).click();
   await expect(page.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Verlauf / })).toContainText(/Testübermittlung\s*OK/);
+  await expect(page.getByRole("region", { name: /^Verlauf / }).locator(".verlauf-zeile", { hasText: "Testübermittlung" })).toContainText("OK");
   await page.evaluate(() => window.scrollTo(0, 0));
   await shotBeide("umsatzsteuer");
   await go("/auswertungen");

@@ -1,4 +1,4 @@
-import { ACCOUNTS, type Cents, kontoart } from "@haben/core";
+import { ACCOUNTS, type Cents, DATEV_13B_OHNE_SATZ, kontoart } from "@haben/core";
 import { datevAutomatik, datevOhneSteuer, type DatevSteuersatz } from "./datev-automatikkonten.ts";
 import { datevSachkonto, isPersonenkonto, type Kontenrahmen } from "./datev-konten.ts";
 import { datevSteuerschluessel } from "./datev-steuerschluessel.ts";
@@ -31,17 +31,14 @@ export interface DatevZeile {
 
 type Hinweis = { art: "schluessel" | "seite"; schluessel: string } | { art: "konto"; konto: string };
 
-/**
- * Steuerkonten je Art und Satz. 19 % und 7 % aus dem Kontenplan; für § 13b mit 7 % die Konten ohne Satz (DATEV-Kontenrahmen
- * 2026: SKR03 1578 „Abziehbare Vorsteuer nach § 13b UStG“ und 1785 „Umsatzsteuer nach § 13b UStG“, SKR04 1408 und 3835).
- */
+/** Steuerkonten je Art und Satz. 19 % und 7 % aus dem Kontenplan; für § 13b mit 7 % die Konten ohne Satz (DATEV_13B_OHNE_SATZ). */
 function steuerkonten(kontenrahmen: Kontenrahmen, { art, rate }: DatevSteuersatz): { vorsteuer?: string; ust?: string } {
   const a = ACCOUNTS[kontenrahmen];
   if (art === "ust") return { ust: a.ust[rate] };
   if (art === "vorsteuer") return { vorsteuer: a.vorsteuer[rate] };
   if (art === "ige") return { vorsteuer: a.vorsteuerIge[rate], ust: a.ustIge[rate] };
   if (rate === 1900) return { vorsteuer: a.vorsteuerRc, ust: a.ustRc };
-  return kontenrahmen === "SKR03" ? { vorsteuer: "1578", ust: "1785" } : { vorsteuer: "1408", ust: "3835" };
+  return DATEV_13B_OHNE_SATZ[kontenrahmen];
 }
 
 /**

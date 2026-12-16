@@ -20,6 +20,7 @@ export function previewInput(editor: InvoiceEditorModel): ComponentProps<typeof 
     discountIssue,
     dueDate,
     grossPrices,
+    hasIssueDate,
     groupedNumbering,
     initial,
     intro,
@@ -53,7 +54,7 @@ export function previewInput(editor: InvoiceEditorModel): ComponentProps<typeof 
     kind,
     number: nextNumber,
     issueDate: issueDate || initial.issueDate,
-    dueDate,
+    dueDate: hasIssueDate ? dueDate : "",
     validUntil: quote ? validUntil || null : null,
     serviceFrom: serviceFrom || null,
     serviceTo: serviceTo || null,
@@ -80,7 +81,7 @@ export function previewInput(editor: InvoiceEditorModel): ComponentProps<typeof 
     correctionBasis: kind === "korrektur" ? correctionBasis : null,
     // Auch bei einer Korrektur: Sie übernimmt Währung und Kurs der Rechnung, nur ohne eigenes Feld dafür
     currency: currencyCode !== "EUR" && CURRENCY_CODE.test(currencyCode) ? currencyCode : "EUR",
-    skonto: skonto.stufen,
+    skonto: hasIssueDate ? skonto.stufen : [],
     sepaMandateId: lastschrift ? mandateId || null : null,
     ...(paidPayment ? { paidPayment } : {}),
   };

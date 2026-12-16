@@ -10,12 +10,13 @@ import {
   type KategorieAngabe,
   type Kontenrahmen,
   type PostingLine,
+  type Section4Provision,
   inBasisPoints,
 } from "@haben/core";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 
@@ -35,14 +36,31 @@ export class KategorieError extends UserError {}
 export const kategorieAngabeSchema = z.object({
   kategorie: z.string().min(1).max(40),
   steuersatz: inBasisPoints(z.number().int().min(0).max(10_000)),
+  exemption: z
+    .object({
+      number: z.string().regex(/^(?:[89]|1[0-9]|2[0-9])(?:[abc])?$/),
+      letter: z
+        .string()
+        .regex(/^[a-n]$/)
+        .nullish(),
+    })
+    .nullish(),
+  ancillary: z.boolean().nullish(),
+  serviceDate: z.iso.date().nullish(),
+  fullPaymentAmount: z.number().int().positive().nullish(),
   ownAccountId: z.preprocess((wert) => (wert === "" ? undefined : wert), z.uuid().nullish()),
 });
 
 export interface Kategoriebuchung {
   lines: PostingLine[];
   description: string;
-  /** Die Felder, die an der Zuordnung landen; `ownAccountId` muss hier stehen, sonst schreibt sie das Feld nie (#270) */
-  target: { category: DirektKategorie; taxRate: number; ownAccountId: string | null };
+  target: {
+    category: DirektKategorie;
+    taxRate: number;
+    ownAccountId: string | null;
+    serviceDate?: string;
+    taxExemption?: { provision: Section4Provision; ancillary: boolean | null };
+  };
 }
 
 /** Ein eigenes Aufwandskonto aufgelöst: ID für den Vorschlagsweg, Nummer, Elternkategorie und Name für Anzeige und Buchung */
@@ -59,6 +77,28 @@ async function eigenesKonto(tx: Tx, id: string) {
   return konto ?? null;
 }
 
+/** Bei einer abgegebenen Jahres-USt betrifft eine nachgetragene Leistung auch die Jahreserklärung. */
+export async function gemeldeteUstJahre() {
+  const a = schema.annualSubmissions;
+  const jahre = await db
+    .selectDistinct({ year: a.year })
+    .from(a)
+    .where(and(eq(a.form, "ust"), inArray(a.kind, ["send", "vermerk"]), eq(a.ok, true)));
+  return jahre.map((j) => j.year);
+}
+
+/** Die Journalsperre (0098) sieht nur den Zahlungstag. Der Leistungstag kann im Vorjahr liegen. */
+async function pruefeLeistungsjahr(tx: Tx, tag: string) {
+  await tx.execute(sql`select haben_lock_audit_chain()`);
+  // Derselbe Jahresbezug wie bei der Abschlusssperre haben_check_year_open aus Migration 0491.
+  const [abschluss] = await tx
+    .select({ year: schema.yearClosings.year })
+    .from(schema.yearClosings)
+    .where(eq(schema.yearClosings.year, sql`haben_wirtschaftsjahr(${tag}::date)`));
+  if (abschluss)
+    throw new KategorieError(`Das Leistungsjahr ${abschluss.year} ist abgeschlossen. Eine Direktbuchung für diese Leistung ist nicht mehr möglich.`);
+}
+
 /** Buchung eines Teils eines Umsatzes auf eine Kategorie; lehnt ab, was ohne Beleg nicht richtig zu buchen ist */
 export async function kategoriebuchung(
   tx: Tx,
@@ -73,15 +113,37 @@ export async function kategoriebuchung(
   const problem = await ownAccountAssignmentProblem(tx, ownAccountId, eingabe.kategorie);
   if (problem) throw new KategorieError(problem);
   const eigenes = ownAccountId === null ? null : await eigenesKonto(tx, ownAccountId);
-  const angabe: KategorieAngabe = { kategorie: eingabe.kategorie as DirektKategorie, steuersatz: eingabe.steuersatz, ownAccount: eigenes };
-  // Stand am Ende des Monats der Zahlung, wie die Voranmeldung ihn liest (computeVatFigures)
-  const kleinunternehmer = await kleinunternehmerForMonth(Number(bank.bookingDate.slice(0, 4)), Number(bank.bookingDate.slice(5, 7)), tx);
+  const angabe: KategorieAngabe = {
+    kategorie: eingabe.kategorie as DirektKategorie,
+    steuersatz: eingabe.steuersatz,
+    exemption: eingabe.exemption,
+    ancillary: eingabe.ancillary,
+    ownAccount: eigenes,
+  };
+  // Bei steuerfreien Erlösen zählt für die Umsatzsteuer der Leistungstag (Abschn. 19.7 Abs. 1 UStAE, USt 1 E Zeile 23),
+  // sonst der Zahlungstag, wie die Voranmeldung ihn liest (computeVatFigures)
+  const stichtag = angabe.kategorie === "steuerfrei" && eingabe.serviceDate ? eingabe.serviceDate : bank.bookingDate;
+  const kleinunternehmer = await kleinunternehmerForMonth(Number(stichtag.slice(0, 4)), Number(stichtag.slice(5, 7)), tx);
   const fehler = kategorieFehler(angabe, kleinunternehmer);
   if (fehler) throw new KategorieError(fehler);
+  const target: Kategoriebuchung["target"] = { category: angabe.kategorie, taxRate: angabe.steuersatz, ownAccountId };
+  if (angabe.kategorie === "steuerfrei") {
+    // Bank/EÜR am Zahlungstag; steuerfreie Umsätze für Kz 48 am Leistungstag (USt 1 E 2026, Zeile 23).
+    // https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7#page=10
+    if (!eingabe.serviceDate || !eingabe.exemption) throw new KategorieError("Bitte Leistungsdatum und Befreiungsvorschrift angeben.");
+    if (eingabe.serviceDate > bank.bookingDate) throw new KategorieError("Die Leistung muss bei Zahlung bereits erbracht sein.");
+    if (eingabe.fullPaymentAmount !== amount)
+      throw new KategorieError("Bestätige, dass die Leistung mit diesem Betrag vollständig bezahlt ist. Erfasse An- und Teilzahlungen über die Rechnung.");
+    await pruefeLeistungsjahr(tx, eingabe.serviceDate);
+    target.serviceDate = eingabe.serviceDate;
+    target.taxExemption = { provision: eingabe.exemption, ancillary: eingabe.ancillary ?? null };
+  } else if (eingabe.serviceDate) {
+    throw new KategorieError("Ein Leistungsdatum ist hier nur für steuerfreie Erlöse vorgesehen.");
+  }
   return {
     lines: kategoriePosting(angabe, amount, kontenrahmen),
     description: `${bank.counterpartyName || "Bankumsatz"} · ${kategorieText(angabe)}`,
-    target: { category: angabe.kategorie, taxRate: angabe.steuersatz, ownAccountId },
+    target,
   };
 }
 

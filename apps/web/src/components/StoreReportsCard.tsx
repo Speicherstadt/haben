@@ -16,6 +16,10 @@ import {
   syncStoreNow,
   type getStoreConnections,
 } from "../server/functions/stores.ts";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
+
+const SPALTE = { display: "flex", flexDirection: "column", gap: 12 } as const;
 
 type Settings = Awaited<ReturnType<typeof getStoreConnections>>;
 type Connection = Settings["connections"][number];
@@ -35,13 +39,7 @@ export function StoreReportsCard({ connections, contacts }: { connections: Conne
       <p className="small muted" style={{ margin: 0 }}>
         Haben holt die monatlichen Finanzberichte der Stores selbst, legt sie unverändert ins Archiv und übernimmt je Monat den Auszahlungsanspruch in das
         Zahlungsdienstleister-Konto des Stores (unter Bank anlegen, Anbieter Google Play bzw. App Store).{" "}
-        <a
-          href="https://github.com/Speicherstadt/haben/blob/main/docs/bank-zahlungsdienstleister.md#google-play-und-app-store"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Anleitung
-        </a>
+        <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/bank-zahlungsdienstleister.md#google-play-und-app-store">Anleitung</NewTabLink>
       </p>
       <StoreForm store="googleplay" connection={connections.find((c) => c.store === "googleplay") ?? null} contacts={contacts} />
       <StoreForm store="appstore" connection={connections.find((c) => c.store === "appstore") ?? null} contacts={contacts} />
@@ -121,7 +119,7 @@ function StoreForm({ store, connection, contacts }: { store: Store; connection: 
   }
 
   return (
-    <form onSubmit={onSubmit} onChange={onKeyChosen} aria-labelledby={`${prefix}-heading`} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <form noValidate onSubmit={nachPruefung(onSubmit)} onChange={onKeyChosen} aria-labelledby={`${prefix}-heading`} style={SPALTE}>
       <h3 id={`${prefix}-heading`}>{label}</h3>
       <StoreAnleitung store={store} />
       {connection && (

@@ -1,0 +1,1 @@
+ALTER TABLE "vat_return_filings" ADD COLUMN "paid_in_previous_books" boolean DEFAULT false NOT NULL;

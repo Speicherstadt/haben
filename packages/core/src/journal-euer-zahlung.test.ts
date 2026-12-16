@@ -3,7 +3,8 @@ import { ASSET_ACCOUNTS } from "./afa.ts";
 import { darlehenPosting } from "./darlehen.ts";
 import { computeEuer, type EuerPayment } from "./euer.ts";
 import type { InvoiceTotals } from "./invoice.ts";
-import { euerAusZeilen, euerZuordnung, leereEuerAusJournal, zahlungsAnteil, type EuerAusJournal } from "./journal-euer.ts";
+import { euerAusZeilen, euerZuordnung, leereEuerAusJournal, type EuerAusJournal } from "./journal-euer.ts";
+import { zahlungsAnteil } from "./journal-euer-zahlung.ts";
 import { ACCOUNTS, documentPosting, invoicePosting, settlementTaxShares, type Kontenrahmen, type PostingLine, type TaxShare } from "./posting.ts";
 
 /*
@@ -26,7 +27,12 @@ function totals(...taxes: { rate: 1900 | 700 | 0; base: number }[]): InvoiceTota
 function ausEuer(payments: EuerPayment[]): EuerAusJournal {
   const result = computeEuer(JAHR, payments);
   const zeilen = Object.fromEntries([...result.einnahmen, ...result.ausgaben].filter((l) => l.amount !== 0).map((l) => [l.key, l.amount]));
-  return { zeilen, bewirtungNichtAbziehbar: result.bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar: result.gewerbesteuerNichtAbziehbar };
+  return {
+    zeilen,
+    bewirtungNichtAbziehbar: result.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: result.geschenkeNichtAbziehbar,
+    gewerbesteuerNichtAbziehbar: result.gewerbesteuerNichtAbziehbar,
+  };
 }
 
 /** Zeilen ohne offenen Posten und der offene Posten (Soll − Haben) einer Buchung */

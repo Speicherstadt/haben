@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("../../server/functions/eric.ts", () => ({ getElsterAuftrag: {} }));
 vi.mock("../../server/functions/finanzamt.ts", () => ({
   disablePostfachAutoFetch: {},
   enablePostfachAutoFetch: {},
@@ -44,7 +45,9 @@ describe("Postfach abrufen je nach Einrichtung (#2156)", () => {
     const html = postfach(OHNE_ID);
     expect(html).toContain('<h2 id="postfach-abruf-heading">Postfach abrufen</h2>');
     expect(html).toContain("Zum Abrufen fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID).");
-    expect(html).toContain(`<a href="${HERSTELLER_ID_DOCS}" target="_blank" rel="noreferrer">Hersteller-ID beantragen</a>`);
+    expect(html).toContain(
+      `<a href="${HERSTELLER_ID_DOCS}" target="_blank" rel="noopener noreferrer">Hersteller-ID beantragen<span class="visually-hidden"> (öffnet in neuem Tab)</span></a>`,
+    );
     expect(html).not.toContain("<form");
     expect(html).not.toContain("Zertifikats-PIN");
     expect(html).not.toContain("Nur Testübermittlung");

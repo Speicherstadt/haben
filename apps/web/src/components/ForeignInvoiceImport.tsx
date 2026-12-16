@@ -1,4 +1,4 @@
-import { amountError, fixedRate, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
+import { amountError, fixedRate, kleinunternehmerNachWechsel, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -14,6 +14,7 @@ import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoi
 import { FOREIGN, nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { UmsatzgrenzeDialog } from "./UmsatzgrenzeDialog.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 export type Read = Awaited<ReturnType<typeof readForeignInvoice>>;
 
@@ -49,7 +50,7 @@ export function ForeignInvoiceImport({
   }
 
   return (
-    <section className="card form-card" aria-labelledby="fremdrechnung-heading" style={{ maxWidth: 720 }}>
+    <section className="card form-card" aria-labelledby="fremdrechnung-heading">
       <div className="form-card-head">
         <h2 id="fremdrechnung-heading">Ausgangsrechnung hochladen</h2>
         <p className="muted">
@@ -139,6 +140,36 @@ function useAdopt(file: File, postfach?: string, onAdopted?: () => void) {
   return { error, setError, busy, pending, setPending, adopt };
 }
 
+/** § 19 nach dem Wechsel zur Regelbesteuerung (#2014): War die Firma am Tag der eingetragenen Leistung Kleinunternehmer? */
+const kuAmLeistungstag = (read: Read, basics: Basics) =>
+  kleinunternehmerNachWechsel(read.kleinunternehmerStand, {
+    belegdatum: basics.issueDate,
+    leistungVon: basics.serviceFrom || null,
+    leistungBis: basics.serviceTo || null,
+  });
+
+/** Nummer, Daten und Leistungszeitraum aus dem Vorschlag, als Werte der Eingabefelder */
+const basicsOf = (p: Read["proposal"]): Basics => ({
+  number: p.number,
+  issueDate: p.issueDate,
+  dueDate: p.dueDate,
+  serviceFrom: p.serviceFrom ?? "",
+  serviceTo: p.serviceTo ?? "",
+});
+
+/** Netto und Steuer je Zeile in Cent; null, wenn ein Betrag fehlt, unlesbar oder negativ ist */
+function centZeilen(rows: TaxRow[]): { rate: number; net: number; tax: number }[] | null {
+  const taxes = rows.map((r) => ({ rate: Number(r.rate), net: parseEuro(r.net), tax: parseEuro(r.tax) }));
+  if (taxes.some((t) => t.net === null || t.tax === null || t.net < 0 || t.tax < 0)) return null;
+  return taxes.map((t) => ({ rate: t.rate, net: t.net!, tax: t.tax! }));
+}
+
+/** Leistungsort nur bei einer Auslandsleistung (#1392), dazu der Verkauf aus dem Anlagevermögen (#2873); ohne beides null */
+function steuerDetails(treatment: TaxTreatment, foreignPlace: OutgoingTaxDetails["foreignPlace"], assetDisposal: boolean): OutgoingTaxDetails | null {
+  const ort = FOREIGN.has(treatment) ? foreignPlace : null;
+  return ort || assetDisposal ? { ...EMPTY_DETAILS, foreignPlace: ort, assetDisposal } : null;
+}
+
 function ForeignInvoiceForm({
   file,
   read,
@@ -154,13 +185,7 @@ function ForeignInvoiceForm({
 }) {
   const p = read.proposal;
   const { error, setError, busy, pending, setPending, adopt } = useAdopt(file, postfach, onAdopted);
-  const [basics, setBasics] = useState<Basics>({
-    number: p.number,
-    issueDate: p.issueDate,
-    dueDate: p.dueDate,
-    serviceFrom: p.serviceFrom ?? "",
-    serviceTo: p.serviceTo ?? "",
-  });
+  const [basics, setBasics] = useState<Basics>(() => basicsOf(p));
   const [customers, setCustomers] = useState(read.customers);
   const [contactId, setContactId] = useState(p.contactId ?? "");
   /** Offener Dialog „Neuer Kunde“ mit dem vorgetragenen Namen; null = geschlossen */
@@ -170,6 +195,7 @@ function ForeignInvoiceForm({
   const [exemptionReason, setExemptionReason] = useState("");
   /** Nur der Leistungsort einer Auslandsleistung; null = ungeklärt, nie aus der Kundenanschrift vorbelegt */
   const [foreignPlace, setForeignPlace] = useState<OutgoingTaxDetails["foreignPlace"]>(null);
+  const [assetDisposal, setAssetDisposal] = useState(p.assetDisposal);
   const [rows, setRows] = useState<TaxRow[]>(() => startZeilen(p.taxes, initialTreatment));
   const [referenzen, setReferenzen] = useState<ForeignReferences>({
     buyerOrderReference: p.buyerOrderReference,
@@ -179,8 +205,8 @@ function ForeignInvoiceForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const taxes = rows.map((r) => ({ rate: Number(r.rate), net: parseEuro(r.net), tax: parseEuro(r.tax) }));
-    if (taxes.some((t) => t.net === null || t.tax === null || t.net < 0 || t.tax < 0)) {
+    const taxes = centZeilen(rows);
+    if (!taxes) {
       setError(amountError("Netto und Steuer als Betrag ab 0", 100_000));
       return;
     }
@@ -195,7 +221,7 @@ function ForeignInvoiceForm({
       contactId,
       taxTreatment: treatment,
       exemptionReason,
-      taxDetails: FOREIGN.has(treatment) && foreignPlace ? { ...EMPTY_DETAILS, foreignPlace } : null,
+      taxDetails: steuerDetails(treatment, foreignPlace, assetDisposal),
       serviceFrom: basics.serviceFrom || null,
       serviceTo: basics.serviceTo || null,
       taxes,
@@ -205,7 +231,7 @@ function ForeignInvoiceForm({
 
   return (
     <>
-      <form onSubmit={(e) => void submit(e)} aria-label="Angaben zur Rechnung" style={{ display: "flex", flexDirection: "column" }}>
+      <form noValidate onSubmit={nachPruefung((e) => void submit(e))} aria-label="Angaben zur Rechnung" style={{ display: "flex", flexDirection: "column" }}>
         <FormMessages warnings={p.warnings} error={error} />
         <BasicsSection value={basics} onChange={setBasics} />
         <CustomerSection
@@ -224,10 +250,14 @@ function ForeignInvoiceForm({
             if (fixedRate(value) === 0) setRows(nurNetto);
             // Wie im Rechnungseditor: Eine neue Behandlung braucht eine erneute Bestätigung des Leistungsorts
             setForeignPlace(null);
+            if (value === "nicht_steuerbar") setAssetDisposal(false);
           }}
           foreignPlace={foreignPlace}
           onForeignPlace={setForeignPlace}
+          assetDisposal={assetDisposal}
+          onAssetDisposal={setAssetDisposal}
           kleinunternehmer={read.kleinunternehmer}
+          kleinunternehmerAmLeistungstag={kuAmLeistungstag(read, basics)}
           exemptionReason={exemptionReason}
           onExemptionReason={setExemptionReason}
           rows={rows}
@@ -345,11 +375,9 @@ function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: B
           {(control) => <input {...control} value={value.number} onChange={(e) => set({ number: e.target.value })} required />}
         </Field>
         <Field label="Rechnungsdatum">
-          {(control) => <input {...control} type="date" value={value.issueDate} onChange={(e) => set({ issueDate: e.target.value })} required />}
+          {(control) => <DatumFeld {...control} value={value.issueDate} onChange={(wert) => set({ issueDate: wert })} required />}
         </Field>
-        <Field label="Fällig am">
-          {(control) => <input {...control} type="date" value={value.dueDate} onChange={(e) => set({ dueDate: e.target.value })} required />}
-        </Field>
+        <Field label="Fällig am">{(control) => <DatumFeld {...control} value={value.dueDate} onChange={(wert) => set({ dueDate: wert })} required />}</Field>
         <Field
           label="Leistung von"
           hint="Nur wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum: Bei Soll-Versteuerung zählt der Monat der Leistung"

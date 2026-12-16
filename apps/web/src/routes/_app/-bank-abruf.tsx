@@ -1,11 +1,75 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useFintsAbruf, type FintsZustand } from "../../components/FintsAbruf.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { KonfliktKlaeren } from "../../components/ImportKonflikt.tsx";
 import { usePspAbruf } from "../../components/ZahlungsdienstleisterAbruf.tsx";
 import { quelleZuAnbieter } from "../../lib/import-quelle.ts";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
+import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import { hinweisText, type Loesung, loesungFuer, sammelHinweis } from "../../lib/verbindungen.ts";
 import type { Data } from "./-bank-daten.ts";
+import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 import { useEnableBankingAbruf } from "./-bank-verbindung.tsx";
+
+/** Weg und Stand des gewählten Kontos über der Umsatzliste, mit Abruf oder Dateiimport. */
+export function AbrufStand({
+  karte,
+  alle,
+  hatVerbindungen,
+  abruf,
+  dateiFuer,
+  vonHand,
+}: {
+  karte: Kontokarte | null;
+  alle: boolean;
+  hatVerbindungen: boolean;
+  abruf: KontoAbruf;
+  dateiFuer: (id: string) => void;
+  vonHand: VonHandAktion;
+}) {
+  if (alle)
+    return hatVerbindungen ? (
+      <div className="tx-stand">
+        <button type="button" className="btn btn-ghost btn-sm" disabled={abruf.beschaeftigt} onClick={() => void abruf.alleAbrufen()}>
+          <Icon name="refresh" size={16} />
+          Alle abrufen
+        </button>
+      </div>
+    ) : null;
+  if (!karte) return null;
+  // Ein Store ruft seine Berichte selbst ab (#2900): am Konto bleibt der Dateiimport, die Verbindung steht in den Einstellungen
+  const z = abrufZugang(karte.zugang);
+  const geht = z ? abruf.abrufbar(z) : null;
+  return (
+    <div className="tx-stand">
+      {geht?.grund && (
+        <span id={geht.grund.id} className="small muted tx-stand-grund">
+          {geht.grund.text}
+        </span>
+      )}
+      <span className="small muted">{karte.quelle}</span>
+      {z ? (
+        <button type="button" className="btn btn-ghost btn-sm" disabled={!geht?.geht} aria-describedby={geht?.grund?.id} onClick={() => void abruf.abrufen(z)}>
+          <Icon name="refresh" size={16} />
+          {abruf.laeuft(z) ? "Rufe ab …" : "Jetzt abrufen"}
+        </button>
+      ) : (
+        <>
+          {vonHand.konten.has(karte.id) && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => vonHand.eintragen(karte.id)}>
+              <Icon name="plus" size={16} />
+              Umsatz eintragen
+            </button>
+          )}
+          <button id="bank-datei-import" type="button" className="btn btn-ghost btn-sm" onClick={() => dateiFuer(karte.id)}>
+            <Icon name="upload" size={16} />
+            Datei importieren
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 /*
  * Abruf der Konten für Bankseite und Seite Verbindungen (#1951): eine Stelle, die zu einer Karte die Verbindung findet
@@ -14,6 +78,10 @@ import { useEnableBankingAbruf } from "./-bank-verbindung.tsx";
  */
 
 export type Zugang = NonNullable<Kontokarte["zugang"]>;
+
+/** Wohin der Knopf bei einem Store führt (#2900): die eingeklappte Verbindung von App Store und Google Play unter Einstellungen › Bank */
+export const STORE_VERBINDUNG = { to: "/einstellungen", search: { bereich: "bank" }, hash: "stores" } as const;
+
 type AbrufDaten = Pick<Data, "sync" | "fints" | "zahlungsdienstleister">;
 
 export function useKontoAbruf(
@@ -31,7 +99,7 @@ export function useKontoAbruf(
     setConnecting: (v: boolean) => void;
     result: { ok: boolean; message: string } | null;
     wahl: { id: string; hinweis: string | null } | null;
-    von: "/bank" | "/bank/verbindungen";
+    von: "/bank" | "/einstellungen";
   },
 ) {
   const eb = useEnableBankingAbruf({ sync: data.sync, connecting, setConnecting, result, wahl, von });
@@ -134,7 +202,7 @@ export function konflikteVon(data: Pick<Data, "sync">, kontoId: string) {
 
 /**
  * Knopf, der den Status eines Kontos löst; null ohne Status. „Klären“ öffnet den Dialog des Konflikts, „Datei importieren“
- * die Dateiauswahl für dieses Konto
+ * die Dateiauswahl für dieses Konto, „Zur Store-Verbindung“ die Verbindung von App Store oder Google Play (#2900)
  */
 export function LoesungKnopf({
   karte,
@@ -147,13 +215,14 @@ export function LoesungKnopf({
   karte: Pick<Kontokarte, "id" | "name" | "status" | "zugang">;
   data: AbrufDaten;
   abruf: KontoAbruf;
-  dateiFuer: (kontoId: string) => void;
+  dateiFuer?: (kontoId: string) => void;
   klein?: boolean;
   /** ID des Grundes, wenn der Knopf gesperrt ist und die Seite den Grund zeigt */
   beschreibung?: string;
 }) {
+  const navigate = useNavigate();
   const loesung: Loesung | null = loesungFuer(karte);
-  if (!loesung) return null;
+  if (!loesung || (loesung.art === "datei" && !dateiFuer)) return null;
   // Neutral, auch bei einem Fehlschlag: Die Dringlichkeit zeigt der Status bzw. die Fläche des Hinweises, und die
   // Hauptaktion der Seite steht im Kopf (DESIGN.md, Knöpfe in Zeilen und Hinweisen)
   const klasse = `btn${klein ? " btn-sm" : ""}`;
@@ -163,7 +232,8 @@ export function LoesungKnopf({
   }
   const z = karte.zugang;
   const onClick = () => {
-    if (loesung.art === "datei" || !z) dateiFuer(karte.id);
+    if (loesung.art === "store") void navigate(STORE_VERBINDUNG);
+    else if (loesung.art === "datei" || !z) dateiFuer?.(karte.id);
     else if (loesung.art === "abrufen") void abruf.abrufen(z);
     else if (loesung.art === "waehlen") abruf.kontenWaehlen(z);
     else abruf.zugangAendern(z);

@@ -1,5 +1,6 @@
 import { euerKostenanteile, saldierterKostenstand, zahlungsStand, type EuerKostenanteil, type Kontenrahmen } from "@haben/core";
-import { offenerPosten, type Buchung, type Verrechnung, type Zeile } from "./euer-journal-buchungen.ts";
+import type { Verrechnung } from "./euer-journal-ausgleiche.ts";
+import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
 export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten(b.kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
 
@@ -98,7 +99,8 @@ export function rechnungsAnteile(
     const b = e.zahlung!;
     const betrag = -offenerSaldo(b);
     const umgekehrt = b.reversesId ? anteile.get(b.reversesId) : undefined;
-    const stand = umgekehrt ? null : zahlungsStand(kr, rahmen.zeilen, rahmen.gesamt, ausgeglichen + betrag);
+    const herkunft = b.sourceType === "import" ? "importZahlung" : "sonst";
+    const stand = umgekehrt ? null : zahlungsStand(kr, rahmen.zeilen, rahmen.gesamt, ausgeglichen + betrag, herkunft);
     const anteil = umgekehrt ? umgekehrt.map((v) => -v) : stand!.map((v, i) => v - erfasst[i]!);
     if (kosten && hatKosten) {
       const original = b.reversesId ? kosten.get(b.reversesId) : undefined;

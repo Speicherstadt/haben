@@ -71,6 +71,12 @@ describe.skipIf(!testDatabaseUrl)("Manuelle Buchungen (Postgres)", () => {
           { account: kapital, debit: 2_500_000, credit: 0, tax_code: null },
           { account: gesellschafter, debit: 0, credit: 2_500_000, tax_code: null },
         ]);
+        const { saldenliste, ledgerRange } = await import("./ledger.ts");
+        const salden = await saldenliste(ledgerRange(2026, "m1"));
+        expect(salden).toHaveLength(2);
+        for (const account of [gesellschafter, kapital]) {
+          expect(salden.find((r) => r.account === account)).toMatchObject({ soll: 0, haben: 0, saldo: 0, sollJahr: 0, habenJahr: 0 });
+        }
         await expect(manual.reverseManualEntry(actor, id)).rejects.toThrow("bereits storniert");
         await expect(manual.reverseManualEntry(actor, storno)).rejects.toThrow("Gegenbuchung lässt sich nicht stornieren");
         // Siegel früherer Testfälle bleiben nach truncate stehen; geprüft werden die beiden Buchungen dieses Falls
@@ -155,7 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Manuelle Buchungen (Postgres)", () => {
     // Gesellschafter-Verrechnungskonto
     await setup("einzelunternehmen", "SKR03");
     await expect(manual.createManualEntry(actor, input("2026-10-01"), today)).rejects.toThrow("neben einem Erfolgskonto nur ein Privatkonto");
-    await expect(manual.createManualEntry(actor, { ...input("2026-01-01"), kind: "eroeffnung" }, today)).rejects.toThrow("nur für GmbH und UG");
+    await expect(manual.createManualEntry(actor, { ...input("2026-01-01"), kind: "eroeffnung" }, today)).rejects.toThrow("Bilanzierung im Buchungsjahr");
     await setup("gmbh", "SKR03");
     await expect(manual.createManualEntry(actor, input("2026-10-05"), today)).rejects.toThrow("Zukunft");
     await expect(manual.createManualEntry(actor, input("2026-10-01", 90), today)).rejects.toThrow("Soll und Haben sind nicht gleich");

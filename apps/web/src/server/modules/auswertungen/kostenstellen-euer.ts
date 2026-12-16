@@ -1,4 +1,4 @@
-import type { EuerAusJournal, EuerLineKey } from "@haben/core";
+import { bwaZeitraum, kalenderjahr, type EuerAusJournal, type EuerLineKey } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
 import { euerAusJournal } from "./euer-journal.ts";
 import type { EuerBeitraege } from "./euer-journal-buchungen.ts";
@@ -29,7 +29,7 @@ function beitragJeKostenstelle(quelle: Quelle, beitrag: EuerAusJournal, dimensio
   const kontensummen = new Map<EuerLineKey, number>();
   for (const konto of beitrag.konten ?? []) {
     const key = konto.zeile;
-    if (key === "bewirtungNichtAbziehbar" || key === "gewerbesteuerNichtAbziehbar") continue;
+    if (key === "bewirtungNichtAbziehbar" || key === "geschenkeNichtAbziehbar" || key === "gewerbesteuerNichtAbziehbar") continue;
     kontensummen.set(key, (kontensummen.get(key) ?? 0) + konto.betrag);
     for (const teil of konto.kostenanteile ?? [{ kost1: null, kost2: null, betrag: konto.betrag }]) {
       if (teil.betrag !== 0) {
@@ -48,7 +48,7 @@ function beitragJeKostenstelle(quelle: Quelle, beitrag: EuerAusJournal, dimensio
  * Der Jahresabgleich ergänzt nur EÜR-Beträge ohne den einzelnen Zahlungsbezug.
  */
 export async function kostenstellenEuer(von: string, bis: string, dimension: "kost1" | "kost2", q: Db | Tx) {
-  const jahr = Number(von.slice(0, 4));
+  const jahr = kalenderjahr(von);
   const zeilen: KostenstellenEuerZeile[] = [];
   const journal = await euerAusJournal(
     jahr,
@@ -59,7 +59,8 @@ export async function kostenstellenEuer(von: string, bis: string, dimension: "ko
     },
     true,
   );
-  if (von === `${jahr}-01-01` && bis === `${jahr}-12-31`) {
+  const ganzesJahr = bwaZeitraum("jahr", jahr);
+  if (von === ganzesJahr.von && bis === ganzesJahr.bis) {
     const ergebnis = await euerAusDemJournal(jahr, q, { journal });
     for (const zeile of euerAbschlussDifferenzen(euerBeitragszeilen(journal.summe), ergebnis)) {
       zeilen.push({ ...zeile, buchungId: null, datum: null, buchungsdatum: null, text: "EÜR-Jahreswert", konto: null, code: null, belegId: null });

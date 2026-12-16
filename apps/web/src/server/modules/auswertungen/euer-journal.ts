@@ -1,18 +1,10 @@
-import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
-import { leereEuerAusJournal, type EuerAusJournal, type Kontenrahmen } from "@haben/core";
+import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
+import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type Kontenrahmen, type Rechtsform } from "@haben/core";
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
-import {
-  ausgleichsBuchungenJe,
-  bloecke,
-  buchungen,
-  type EuerBeitraege,
-  buchungenJe,
-  melden,
-  meldenVerrechnung,
-  verrechnungenJeRechnung,
-} from "./euer-journal-buchungen.ts";
+import { ausgleichsBuchungenJe, verrechnungenJeRechnung } from "./euer-journal-ausgleiche.ts";
+import { bloecke, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
 import { belegNebenbuecher } from "./euer-journal-nebenbuch.ts";
 import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
 import { importAnteile } from "./euer-import.ts";
@@ -72,10 +64,13 @@ async function anlagenverkaeufe(q: Db | Tx, ids: string[]): Promise<Set<string>>
   return result;
 }
 
-/** Kontenrahmen der Firma: für einen Beleg ganz ohne Buchung die einzige Angabe zum Rahmen (aus Lexoffice übernommen) */
-async function firmenKontenrahmen(q: Db | Tx): Promise<Kontenrahmen> {
-  const [firma] = await q.select({ kontenrahmen: schema.company.kontenrahmen }).from(schema.company).limit(1);
-  return firma?.kontenrahmen ?? "SKR03";
+/**
+ * Kontenrahmen und Rechtsform der Firma. Der Kontenrahmen ist für einen Beleg ganz ohne Buchung die einzige Angabe zum
+ * Rahmen (aus Lexoffice übernommen), die Rechtsform entscheidet über Erfolgskonten ohne Zeile in Importen (#2650).
+ */
+async function firma(q: Db | Tx): Promise<{ kontenrahmen: Kontenrahmen; rechtsform: Rechtsform | null }> {
+  const [row] = await q.select({ kontenrahmen: schema.company.kontenrahmen, rechtsform: schema.company.rechtsform }).from(schema.company).limit(1);
+  return { kontenrahmen: row?.kontenrahmen ?? "SKR03", rechtsform: row?.rechtsform ?? null };
 }
 
 export interface EuerJournal {
@@ -84,6 +79,11 @@ export interface EuerJournal {
   ungeklaerteImporte: number;
   /** Wirkung je Monat (Index 0 = Januar), für die Grafik nach Monaten */
   monate: EuerAusJournal[];
+  /**
+   * Wirkung der Buchungen von Anlagenverzeichnis und gemieteten oder geleasten Fahrzeugen (#3085): Solange davon etwas
+   * offen ist, ersetzt sie der Plan (euer-quelle.ts); von Hand gebuchte AfA oder Privatnutzung gehört nicht dazu
+   */
+  ausAnlagen: EuerAusJournal;
 }
 
 /** Buchungen des Jahres, ohne Eröffnungen und, wenn verlangt, ohne manuelle Buchungen */
@@ -109,6 +109,7 @@ export async function euerAusJournal(
   mitKostenstellen = false,
 ): Promise<EuerJournal> {
   const kuMonate = await Promise.all(Array.from({ length: 12 }, (_, i) => kleinunternehmerForMonth(year, i + 1, q)));
+  const { kontenrahmen: belegKontenrahmen, rechtsform } = await firma(q);
   const buchungenImJahr = await buchungen(q, imZeitraum(year, ohneManuelle), mitKostenstellen);
   // Vorauszahlung für Dezember bzw. das vierte Quartal vom 1. bis 10. Januar im Vorjahr (euer-jahreswechsel.ts)
   const jahr = await imEuerJahr(year, buchungenImJahr, q, mitKostenstellen);
@@ -137,9 +138,12 @@ export async function euerAusJournal(
   const verrechnet = await verrechnungenImJahr(q, year);
   const einfacheBelege = [...zielVon.values()].flatMap((z) => (!z.invoiceId && z.documentId ? [z.documentId] : []));
   const belegIds = [...new Set([...einfacheBelege, ...verrechnet.map((v) => v.dokumentId)])];
+  // Spätere Bilanzumbuchungen einer Altanzahlung verändern nicht deren bereits abgeschlossene EÜR-Zahlungsgrundlage.
+  const beginn = await loadCompany(q);
+  const vorBilanz = beginn.bilanzEinstieg === "wechsel" && beginn.bilanzAbJahr && year < beginn.bilanzAbJahr ? `${beginn.bilanzAbJahr}-01-01` : undefined;
   const gebuchtVon = {
-    invoice: await buchungenJe(q, "invoice", rechnungIds, mitKostenstellen),
-    document: await buchungenJe(q, "document", belegIds, mitKostenstellen),
+    invoice: await buchungenJe(q, "invoice", rechnungIds, { vorDatum: vorBilanz, mitKostenstellen }),
+    document: await buchungenJe(q, "document", belegIds, { vorDatum: vorBilanz, mitKostenstellen }),
   };
   const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds);
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der
@@ -173,6 +177,7 @@ export async function euerAusJournal(
     anlagen,
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),
     zaehler: { ungeklaerteImporte: 0 },
+    nachKontoart: rechtsform !== null && isKapitalgesellschaft(rechtsform),
     ursprung: new Map(),
     mitKonten: beitraege !== undefined,
     mitKostenstellen,
@@ -181,17 +186,18 @@ export async function euerAusJournal(
   };
   const summe = leereEuerAusJournal();
   const monate = Array.from({ length: 12 }, () => leereEuerAusJournal());
+  const ausAnlagen = leereEuerAusJournal();
   for (const b of jahr) {
     const beitrag = melden(beitraege, b, zielVon.get(b.sourceId), await wirkung(lauf, b));
     dazu(summe, beitrag);
     dazu(monate[Number(b.date.slice(5, 7)) - 1]!, beitrag);
+    if (b.sourceType === "asset" || b.sourceType === "fahrzeug") dazu(ausAnlagen, beitrag);
   }
   // Verrechnungen (#274) wie eine Zahlung im Monat der Aufrechnung; der Rahmen dient nur einem Beleg ganz ohne Buchung
-  const belegKontenrahmen = verrechnet.length > 0 ? await firmenKontenrahmen(q) : "SKR03";
   for (const v of verrechnet) {
     const beitrag = meldenVerrechnung(beitraege, v, belegKontenrahmen, await wirkungVerrechnung(lauf, v, belegKontenrahmen));
     dazu(summe, beitrag);
     dazu(monate[Number(v.date.slice(5, 7)) - 1]!, beitrag);
   }
-  return { summe, ungeklaerteImporte: lauf.zaehler.ungeklaerteImporte, monate };
+  return { summe, ungeklaerteImporte: lauf.zaehler.ungeklaerteImporte, monate, ausAnlagen };
 }

@@ -23,6 +23,7 @@ export const ACCOUNTS = {
       eu_sonstige: "8339",
       ig_lieferung: "8125",
       ausfuhr: "8120",
+      steuerfrei_vorsteuer: "8150",
       steuerfrei: "8100",
       kleinunternehmer: "8192",
     },
@@ -126,6 +127,7 @@ export const ACCOUNTS = {
       eu_sonstige: "4339",
       ig_lieferung: "4125",
       ausfuhr: "4120",
+      steuerfrei_vorsteuer: "4150",
       steuerfrei: "4100",
       kleinunternehmer: "4184",
     },
@@ -201,15 +203,16 @@ export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform,
  *   § 12 Nr. 1 EStG).
  * - `direkt`: unter „Direkt buchen“ ohne Beleg wählbar. Nicht, wo es den Beleg braucht: Anlagegut und geringwertiges
  *   Wirtschaftsgut für das Anlagenverzeichnis, Einfuhrumsatzsteuer für den Bescheid des Zolls, Bewirtung für den
- *   Bewirtungsbeleg (§ 4 Abs. 5 Satz 1 Nr. 2 Satz 2 EStG), Geschenke für die Empfänger (§ 4 Abs. 7 EStG); und nicht bei
- *   Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der Privatentnahme: Sie
- *   entsteht nur in einer Aufteilung.
+ *   Bewirtungsbeleg (§ 4 Abs. 5 Satz 1 Nr. 2 Satz 2 EStG), Geschenke beider Kategorien für die Empfänger (§ 4 Abs. 7
+ *   EStG); und nicht bei Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der
+ *   Privatentnahme: Sie entsteht nur in einer Aufteilung.
  * - `eigenesKonto`: Elternkategorie eines eigenen Sachkontos (#270). Nicht bei Kategorien ohne Aufwandsbuchung, mit eigener
  *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Fremdleistungen,
- *   Kfz-Steuer und Privatentnahme, für die niemand ein Sachkonto anlegt. Zusätzlich muss das Konto in der Aufwandsklasse
- *   liegen (ownAccountParents).
+ *   Kfz-Steuer, Privatentnahme und nicht abziehbare Geschenke, für die niemand ein Sachkonto anlegt. Zusätzlich muss
+ *   das Konto in der Aufwandsklasse liegen (ownAccountParents).
  * - `dauerbeleg`: Vorlage für wiederkehrende Belege. Nicht beim Anlagegut, das je Anschaffung eine eigene Anlage wird, und
- *   nicht bei der Privatentnahme: Eine wiederkehrende Entnahme ist keine Vorlage.
+ *   nicht bei der Privatentnahme: Eine wiederkehrende Entnahme ist keine Vorlage. Ebenso nicht bei nicht abziehbaren
+ *   Geschenken, die einzeln mit ihrem Empfänger aufzuzeichnen sind (§ 4 Abs. 7 EStG).
  */
 export type KategorieEigenschaft = "aufwand" | "direkt" | "eigenesKonto" | "dauerbeleg";
 
@@ -217,6 +220,8 @@ interface Kategoriesteckbrief {
   label: string;
   SKR03: string;
   SKR04: string;
+  /** Ein einheitlicher Gegenstand mit Mindestnutzung nach § 15 Abs. 1 Satz 2 UStG */
+  gegenstand?: true;
   /** Was für die Kategorie nicht gilt; leer = alles */
   nicht: readonly KategorieEigenschaft[];
 }
@@ -233,13 +238,17 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // Häusliches Arbeitszimmer nach § 4 Abs. 5 Satz 1 Nr. 6b EStG (#2391): 4288/6348 sind die DATEV-Konten dafür.
+  // Kein direkter Aufwand, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht; kein eigenes Konto, weil
+  // 4288 und 6348 die einzigen Konten für diesen Zweck sind (ADR arbeitszimmer-eine-kategorie)
+  arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] },
   // Miete und Leasing beweglicher Wirtschaftsgüter ohne Fahrzeuge (#2363), getrennt wie im DATEV-Kontenrahmen 2026 (G K):
   // „Mieten für Einrichtungen (bewegliche Wirtschaftsgüter)“ und „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und
   // Geschäftsausstattung“. Die E-Bilanz trennt sie ebenso (leaseMoveable, leasingAll.moveable); Anlage EÜR und Hinzurechnung
   // nach § 8 Nr. 1 d GewStG nicht (Kz 222, ein Fünftel, koerperschaft.ts)
   geraeteMiete: { label: "Miete für Geräte und Ausstattung (ohne Kfz)", SKR03: "4960", SKR04: "6835", nicht: [] },
   geraeteLeasing: { label: "Leasing für Geräte und Ausstattung (ohne Kfz)", SKR03: "4965", SKR04: "6840", nicht: [] },
-  hardware: { label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
+  hardware: { gegenstand: true, label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
   telefon: { label: "Telefon", SKR03: "4920", SKR04: "6805", nicht: [] },
   internet: { label: "Internet", SKR03: "4925", SKR04: "6810", nicht: [] },
   buero: { label: "Bürobedarf", SKR03: "4930", SKR04: "6815", nicht: [] },
@@ -250,14 +259,28 @@ export const EXPENSE_CATEGORIES = {
   fahrtkosten: { label: "Reisekosten: Fahrten", SKR03: "4673", SKR04: "6673", nicht: [] },
   uebernachtung: { label: "Reisekosten: Übernachtung", SKR03: "4676", SKR04: "6680", nicht: [] },
   porto: { label: "Porto", SKR03: "4910", SKR04: "6800", nicht: [] },
+  // DATEV „Kosten der Warenabgabe“ (#2918): Verpackung für die Ware und der Versand der Ware an Kunden, nicht die Post der
+  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (Bezugsnebenkosten)
+  verpackung: { label: "Verpackungsmaterial", SKR03: "4710", SKR04: "6710", nicht: [] },
+  ausgangsfrachten: { label: "Ausgangsfrachten (Versand an Kunden)", SKR03: "4730", SKR04: "6740", nicht: [] },
   werbung: { label: "Werbung", SKR03: "4600", SKR04: "6600", nicht: [] },
   // Bewirtung: 70 % Betriebsausgabe, die Vorsteuer voll (§ 4 Abs. 5 Nr. 2 EStG); die Aufteilung macht die EÜR
   bewirtung: { label: "Bewirtung von Geschäftspartnern (70 % abziehbar)", SKR03: "4650", SKR04: "6640", nicht: ["direkt"] },
   geschenke: { label: "Geschenke an Geschäftspartner (bis 50 € je Empfänger und Jahr)", SKR03: "4630", SKR04: "6610", nicht: ["direkt"] },
+  // Über der Freigrenze von 50 € je Empfänger und Jahr: Betriebsausgabe, die den Gewinn nicht mindern darf (§ 4 Abs. 5
+  // Satz 1 Nr. 1 EStG), keine Entnahme (§ 4 Abs. 1 Satz 2 EStG). Die Vorsteuer ist nicht abziehbar (§ 15 Abs. 1a UStG),
+  // gebucht wird brutto (KEIN_VORSTEUERABZUG); in der Anlage EÜR steht der Betrag nur in Zeile 62 „nicht abziehbar“
+  // (#2474). DATEV „Geschenke nicht abzugsfähig ohne § 37b EStG“; die Pauschalsteuer nach § 37b EStG ist nicht abgebildet.
+  geschenkeNichtAbziehbar: {
+    label: "Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)",
+    SKR03: "4635",
+    SKR04: "6620",
+    nicht: ["direkt", "eigenesKonto", "dauerbeleg"],
+  },
   beratung: { label: "Rechts- und Beratungskosten", SKR03: "4950", SKR04: "6825", nicht: [] },
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
-  wareneinkauf: { label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
+  wareneinkauf: { gegenstand: true, label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
   fremdleistung: { label: "Fremdleistungen", SKR03: "3100", SKR04: "5900", nicht: ["eigenesKonto"] },
   geldverkehr: { label: "Kontoführung und Gebühren", SKR03: "4970", SKR04: "6855", nicht: ["direkt", "eigenesKonto"] },
   kfzBetrieb: { label: "Kfz: Laden, Tanken, Wartung", SKR03: "4530", SKR04: "6530", nicht: [] },
@@ -276,7 +299,13 @@ export const EXPENSE_CATEGORIES = {
   versorgungskassen: { label: "Versorgungskassen (Altersversorgung der Arbeitnehmer)", SKR03: "4160", SKR04: "6150", nicht: [] },
   sonstiges: { label: "Sonstiger Aufwand", SKR03: "4900", SKR04: "6300", nicht: [] },
   // Kein Aufwand: gebucht wird auf das Anlagekonto der Anlage, abgeschrieben über das Anlagenverzeichnis
-  anlage: { label: "Anlagegut (wird abgeschrieben)", SKR03: "0490", SKR04: "0690", nicht: ["aufwand", "direkt", "eigenesKonto", "dauerbeleg"] },
+  anlage: {
+    gegenstand: true,
+    label: "Anlagegut (wird abgeschrieben)",
+    SKR03: "0490",
+    SKR04: "0690",
+    nicht: ["aufwand", "direkt", "eigenesKonto", "dauerbeleg"],
+  },
   // Kein Aufwand: Bescheid des Zolls über die Einfuhrumsatzsteuer, der ganze Betrag ist Vorsteuer (§ 15 Abs. 1 Satz 1 Nr. 2
   // UStG, Kz 62); DATEV-Kontenrahmen 2026 „Entstandene Einfuhrumsatzsteuer“ (SKR03 1588, SKR04 1433)
   einfuhrumsatzsteuer: { label: "Einfuhrumsatzsteuer (Bescheid des Zolls)", SKR03: "1588", SKR04: "1433", nicht: ["aufwand", "direkt", "eigenesKonto"] },
@@ -296,6 +325,13 @@ export const EXPENSE_CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [Expense
  */
 export const PRIVATENTNAHME = "privatentnahme" as const satisfies ExpenseCategory;
 
+/**
+ * Kategorien ohne Vorsteuerabzug, unabhängig von Firmendaten und Angabe am Beleg: Geschenke über der Freigrenze
+ * (§ 15 Abs. 1a UStG). Beim Buchen wird der Abzugsanteil ihres Steuersatzes 0 (belegbuchung.ts); so gilt er in Buchung,
+ * Voranmeldung und EÜR wie jeder gespeicherte Anteil.
+ */
+export const KEIN_VORSTEUERABZUG: ReadonlySet<ExpenseCategory> = new Set<ExpenseCategory>(["geschenkeNichtAbziehbar"]);
+
 /** Ob eine Kategorie die Privatentnahme ist; die eine Stelle, an der das entschieden wird */
 export function istPrivatentnahme(kategorie: string): boolean {
   return kategorie === PRIVATENTNAHME;
@@ -311,6 +347,11 @@ export function istPrivatentnahme(kategorie: string): boolean {
  * Auswahl einzeln.
  */
 export const BELEGKATEGORIEN = EXPENSE_CATEGORY_KEYS.filter((k) => k !== PRIVATENTNAHME) as [ExpenseCategory, ...ExpenseCategory[]];
+
+/** Bei vertretbaren Sachen und sonstigen Leistungen gilt die Mindestnutzung nicht (UStAE 15.2c Abs. 2 Nr. 1). */
+export function istGegenstand(kategorie: string | null): boolean {
+  return kategorie !== null && Object.hasOwn(EXPENSE_CATEGORIES, kategorie) && "gegenstand" in EXPENSE_CATEGORIES[kategorie as ExpenseCategory];
+}
 
 /** Ob die Kategorie die Eigenschaft hat (KategorieEigenschaft); eine unbekannte Kategorie hat keine */
 export function hatEigenschaft(kategorie: string, eigenschaft: KategorieEigenschaft): boolean {

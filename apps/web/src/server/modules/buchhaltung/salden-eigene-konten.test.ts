@@ -89,6 +89,15 @@ describe.skipIf(!testDatabaseUrl)("Saldenliste mit eigenen Konten (Postgres, #27
     await expect(manual.createManualEntry(actor, buchung("4998"), "2026-11-12")).rejects.toThrow(/Konto 4998 hat keine Zeile in der EÜR/);
   });
 
+  it("zeigt das Elternkonto nach vollständigem Storno beider Softwarebuchungen", async () => {
+    const { reverseManualEntry } = await import("./manual.ts");
+    const buchungen = await sql`select id from journal_entries where source_type = 'manuell'`;
+    expect(buchungen).toHaveLength(2);
+    for (const buchung of buchungen) await reverseManualEntry(actor, buchung.id);
+    const rows = await ledger.saldenliste(range(), { aufgeloest: true });
+    expect(rows.filter((r) => r.account.startsWith("49"))).toMatchObject([{ account: "4964", soll: 0, haben: 0, saldo: 0 }]);
+  });
+
   it("aufgelöst liegt das eigene Konto auf dem Konto der Elternkategorie, summiert mit dessen Buchungen", async () => {
     const rows = await ledger.saldenliste(range(), { aufgeloest: true });
     expect(rows.filter((r) => r.account.startsWith("49")).map((r) => [r.account, r.saldo, r.soll, r.sollJahr])).toEqual([["4964", 15000, 15000, 15000]]);

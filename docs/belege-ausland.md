@@ -9,9 +9,9 @@ description: >-
 | Auf dem Tisch liegt | In Haben | Abschnitt |
 | --- | --- | --- |
 | Rechnung ohne Umsatzsteuer für eine Dienstleistung aus dem Ausland (Software, Cloud, Beratung) oder eine Bauleistung im Inland | **Umsatzsteuer**: **§ 13b, EU-Leistung**, **§ 13b, Drittland-Leistung** oder **§ 13b, Bauleistung im Inland** | [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b) |
-| Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land zu dir kommt | **Umsatzsteuer**: **Erwerb aus der EU (§ 1a)** | [Innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg) |
+| Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land zu dir kommt | **Umsatzsteuer**: **§ 1a, Erwerb aus der EU** | [Innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg) |
 | Einfuhrabgabenbescheid des Zolls | Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)** | [Einfuhrumsatzsteuer](#einfuhrumsatzsteuer) |
-| Rechnung in US-Dollar, Pfund oder einer anderen Währung | **Währung** unter **Weitere Angaben** | [Fremdwährung](#fremdwährung) |
+| Rechnung in US-Dollar, Pfund oder einer anderen Währung | **Währung** unter **Steuer und Währung** | [Fremdwährung](#fremdwährung) |
 
 Was Haben bei § 13b, beim innergemeinschaftlichen Erwerb und bei Fremdwährung nicht abdeckt, steht unter [Grenzen](#grenzen).
 
@@ -72,7 +72,7 @@ Gebucht und gemeldet wird im Monat, in dem die Steuer entsteht:
 
 - **EU-Leistung:** im Monat der Leistung.
 - **Drittland und Bauleistung:** mit der Rechnung, spätestens im Monat nach der Leistung.
-- **EU-Leistung mit Entgelt je Monat** (Abo oder Wartung mit Monatspreis): Ist für eine EU-Leistung über mehrere Monate ein Entgelt je Monat vereinbart, setzt du unter **Weitere Angaben** das Häkchen **Teilleistungen je Monat**; Haben meldet dann je Monat seinen Teil.
+- **EU-Leistung mit Entgelt je Monat** (Abo oder Wartung mit Monatspreis): Ist für eine EU-Leistung über mehrere Monate ein Entgelt je Monat vereinbart, setzt du unter **Steuer und Währung** das Häkchen **Teilleistungen je Monat**; Haben meldet dann je Monat seinen Teil.
 
 Regeln, Parkkonten und Ausnahmen stehen unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger).
 
@@ -84,7 +84,7 @@ Regeln, Parkkonten und Ausnahmen stehen unter [§ 13b als Leistungsempfänger](u
 
 ??? info "Mit Privatanteil"
 
-    Mit Privatanteil ist die Steuer voll geschuldet, abziehbar nur der betriebliche Teil; beim Erwerb ebenso. Den privaten Teil der Steuer zahlt der Betrieb mit der Voranmeldung, er ist aber keine Betriebsausgabe: Die EÜR zählt ihn mit der Zahlung des Belegs in Zeile 17 („Vereinnahmte Umsatzsteuer sowie Umsatzsteuer auf unentgeltliche Wertabgaben“).
+    Mit Privatanteil ist die Steuer wie beim Erwerb voll geschuldet. Abziehbar ist nur der betriebliche Teil. Beachte bei Gegenständen die [Mindestnutzung](belege.md#mindestnutzung-für-den-vorsteuerabzug). Den privaten Teil der Steuer zahlt der Betrieb mit der Voranmeldung, er ist aber keine Betriebsausgabe: Die EÜR zählt ihn mit der Zahlung des Belegs in Zeile 17 („Vereinnahmte Umsatzsteuer sowie Umsatzsteuer auf unentgeltliche Wertabgaben“).
 
     Beispiel: 1.000,00 € netto, 190,00 € Steuer, Privatanteil 30 %: 700,00 € Ausgabe, 57,00 € in Zeile 17; mit der Voranmeldung gehen 57,00 € ans Finanzamt (190,00 € Steuer, 133,00 € Vorsteuer).
 
@@ -96,9 +96,9 @@ Kaufst du als Unternehmer **Ware** bei einem Unternehmer aus einem anderen EU-La
 
 Beispiel: Hardware von einem Händler aus den Niederlanden für 500 € netto; daraus entstehen 95 € Erwerbsteuer und 95 € Vorsteuer, an den Händler gehen 500 €.
 
-1. Unter **Umsatzsteuer** **Erwerb aus der EU (§ 1a)** wählen. Die Steuerbehandlung ist unabhängig von der Kategorie: Ware zum Weiterverkauf („Wareneinkauf (Handelsware)“), Büroausstattung, Hardware und auch ein **Anlagegut** gehen.
+1. Unter **Umsatzsteuer** **§ 1a, Erwerb aus der EU** wählen. Die Steuerbehandlung ist unabhängig von der Kategorie: Ware zum Weiterverkauf („Wareneinkauf (Handelsware)“), Büroausstattung, Hardware und auch ein **Anlagegut** gehen.
 2. Das Netto aus der Rechnung eintragen und 19 % oder 7 % wählen. Die Summen unter den Positionen zeigen die berechnete Steuer („USt 19 %, von dir geschuldet“); bei Änderungen am Netto oder am Satz rechnet Haben sie neu.
-3. Unter **Weitere Angaben** die **USt-IdNr. des Lieferanten** aus einem anderen EU-Land eintragen, im Aufbau dieses Landes wie bei der [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm); ohne sie bucht Haben nicht. Mit einer deutschen USt-IdNr. ist es kein innergemeinschaftlicher Erwerb.
+3. Unter **Steuer und Währung** die **USt-IdNr. des Lieferanten** aus einem anderen EU-Land eintragen, im Aufbau dieses Landes wie bei der [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm); ohne sie bucht Haben nicht. Mit einer deutschen USt-IdNr. ist es kein innergemeinschaftlicher Erwerb.
 4. Das Lieferdatum unter **Leistung von** oder **Leistung bis** eintragen; danach richtet sich, in welchem Monat die Erwerbsteuer spätestens zählt (siehe [Buchung und Voranmeldung](#buchung-und-voranmeldung)).
 
 Bezahlt wird der Nettobetrag. Bei einem Anlagegut kommt der Nettobetrag wie sonst ins [Anlagenverzeichnis](anlagen.md), Erwerbsteuer und Vorsteuer stehen daneben; dafür ist vollständiger Vorsteuerabzug nötig (siehe [Grenzen](#grenzen)).
@@ -114,14 +114,14 @@ Der Aufwand steht auf dem Konto der Kategorie, nicht auf den DATEV-Automatikkont
 
 - **[Voranmeldung](umsatzsteuer.md#innergemeinschaftlicher-erwerb):** das Netto in **Kz 89** (19 %) bzw. **Kz 93** (7 %), die Vorsteuer in **Kz 61**; beides hebt sich auf.
 - **Monat:** Die Erwerbsteuer zählt im Monat des **Belegdatums**, auch bei Ist-Versteuerung, spätestens im Monat nach der Lieferung (§ 13 Abs. 1 Nr. 6 UStG). Beispiel: Lieferung am 20.10., Rechnung vom 10.01.: Voranmeldung November.
-- **Privatanteil:** Die Erwerbsteuer ist voll geschuldet, als Vorsteuer abziehbar nur der betriebliche Teil (§ 15 Abs. 1 Satz 1 Nr. 3 UStG).
+- **Privatanteil:** Die Erwerbsteuer ist voll geschuldet, als Vorsteuer abziehbar nur der betriebliche Teil (§ 15 Abs. 1 Satz 1 Nr. 3 UStG). Unterhalb der [Mindestnutzung](belege.md#mindestnutzung-für-den-vorsteuerabzug) hält Haben beim Buchen an.
 - **EÜR:** Es zählt der gezahlte Nettobetrag; Erwerbsteuer und Vorsteuer heben sich auf.
 
 ### Kein Erwerb
 
 - **Dienstleistungen** aus dem EU-Ausland (Software-Abos, Cloud, Beratung): § 13b, siehe oben.
 - **Händler aus dem EU-Ausland mit deutscher Umsatzsteuer** auf der Rechnung, etwa im Versandhandel oder über einen Marktplatz: ein gewöhnlicher Beleg mit Vorsteuer. Der Sitz des Händlers oder der Marktplatz allein machen keinen Erwerb.
-- **Privatkauf:** Ware, die du von Anfang an nur privat kaufst, ist kein innergemeinschaftlicher Erwerb ([§ 1a Abs. 1 Nr. 2 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)), außer einem neuen Fahrzeug ([§ 1b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1b.html)); dann wählst du nicht **Erwerb aus der EU (§ 1a)**.
+- **Privatkauf:** Ware, die du von Anfang an nur privat kaufst, ist kein innergemeinschaftlicher Erwerb ([§ 1a Abs. 1 Nr. 2 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html)), außer einem neuen Fahrzeug ([§ 1b UStG](https://www.gesetze-im-internet.de/ustg_1980/__1b.html)); dann wählst du nicht **§ 1a, Erwerb aus der EU**.
 
 ## USt-IdNr. des Lieferanten bestätigen
 
@@ -153,7 +153,7 @@ Bei der Einfuhr von Waren aus dem Drittland erhebt der Zoll die Einfuhrumsatzste
 
 Rechnungen in US-Dollar, Pfund oder einer anderen Währung (Software-Abos, Hosting, Werbung) buchst du so:
 
-1. Unter **Weitere Angaben** bei **Währung** den Code eintragen, z. B. `USD`. Bei E-Rechnungen und der KI-Auslesung steht er schon da.
+1. Unter **Steuer und Währung** bei **Währung** den Code eintragen, z. B. `USD`. Bei E-Rechnungen und der KI-Auslesung steht er schon da.
 2. Die Beträge so eintragen, wie sie auf dem Beleg stehen, also in der Fremdwährung.
 3. **Kurs: 1 EUR = …** leer lassen. Für die Umsatzsteuer gilt der Umsatzsteuer-Umrechnungskurs, den das Bundesministerium der Finanzen (BMF) für jeden Monat veröffentlicht (§ 16 Abs. 6 UStG). Haben nimmt den Kurs für den Monat, in dem die Leistung ausgeführt wurde (das Datum bei **Leistung bis**, sonst bei **Leistung von**), aus den [abgerufenen Kursen](einrichtung.md#fremdwährung) und zeigt ihn mit Herkunft an, z. B. „1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)“.
 
@@ -185,7 +185,7 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
 
 ### Umrechnung
 
-- **Je Zeile:** Haben rechnet jede Zeile durch den Kurs in Euro um und rundet kaufmännisch auf den Cent. Unter **Gesamt** steht der Betrag in Euro, die Euro-Beträge je Steuersatz zeigt die Vorschau unter **Weitere Angaben**.
+- **Je Zeile:** Haben rechnet jede Zeile durch den Kurs in Euro um und rundet kaufmännisch auf den Cent. Unter **Gesamt** steht der Betrag in Euro, die Euro-Beträge je Steuersatz zeigt die Vorschau unter **Steuer und Währung**.
 - **Gebucht wird in Euro:** Gebucht, in die Voranmeldung übernommen und im Bankabgleich zugeordnet wird nur der Euro-Betrag. Währung, Kurs und Originalbeträge bleiben am Beleg gespeichert und stehen im Jahresexport in `belege.csv`.
 - **§ 13b:** Auf der Rechnung steht keine Steuer. Haben rechnet dann das Netto in Euro um und berechnet die Steuer aus diesem Euro-Betrag.
 - **Andere Belastung der Bank:** Belastet die Bank einen anderen Euro-Betrag als den umgerechneten, gleichst du die Differenz im Bankabgleich als [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) aus.

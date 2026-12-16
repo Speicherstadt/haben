@@ -6,11 +6,12 @@ import { errorMessage, formatDate } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { getBankOverview } from "../server/functions/bank.ts";
 import { connectFints, disconnectFints, syncFints } from "../server/functions/fints.ts";
-import { today as todayInGermany } from "../server/today.ts";
+import { useHeute } from "../lib/heute.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { type Offen, type Schritt, SchrittForm, useAntwort } from "./FintsSchritt.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /*
  * Kontoabruf über FinTS (#654) auf der Bankseite: Verbinden mit Bankleitzahl, FinTS-Adresse, Anmeldename und PIN,
@@ -118,7 +119,7 @@ const meldungenAus = (s: Extract<Schritt, { art: "fertig" }>): Meldung[] => [
 function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindung | null; onSchritt: (s: Schritt) => Promise<void>; onAbbrechen: () => void }) {
   const connect = useServerFn(connectFints);
   const antwort = useAntwort(onSchritt);
-  const today = todayInGermany();
+  const today = useHeute();
   const [blz, setBlz] = useState(vorlage?.bankCode ?? "");
   const [url, setUrl] = useState(vorlage?.url ?? "");
   const [benutzer, setBenutzer] = useState(vorlage?.login ?? "");
@@ -171,10 +172,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
         error={fehler("url")}
         hint={
           <>
-            Steht bei deiner Bank unter HBCI oder FinTS, etwa für Banking-Programme.{" "}
-            <a href={FINTS_ANLEITUNG} target="_blank" rel="noreferrer">
-              Anleitung
-            </a>
+            Steht bei deiner Bank unter HBCI oder FinTS, etwa für Banking-Programme. <NewTabLink href={FINTS_ANLEITUNG}>Anleitung</NewTabLink>
           </>
         }
       >

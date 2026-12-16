@@ -1,4 +1,5 @@
-import { type ListBlock, moveBlock } from "@haben/core";
+import { alternativeInsertIndex, type ListBlock, moveBlock, type QuoteLineKind } from "@haben/core";
+import { BELEG_POSITIONEN_MAX } from "./belegpositionsgrenze.ts";
 
 /*
  * Zeilen des Positionseditors (#2259). Gespeichert hängt die Überschrift an der ersten Position ihrer Gruppe und die
@@ -12,7 +13,33 @@ export interface GliederungsStand {
   heading: string | null;
   subtotalAfter: boolean;
   /** Art im Angebot: Die Überschrift einer Alternative beginnt keine Gruppe (wie lineSubtotals und die Nummer 2.1a) */
-  kind?: string | null;
+  kind?: QuoteLineKind | null;
+}
+
+/**
+ * Eine Hauptposition kommt hinter ihre Alternativen, damit diese beim Original bleiben. Überschriften und
+ * Zwischensummen bleiben an ihren Positionen, auch wenn man die Kopie später wieder entfernt.
+ */
+export function duplizierePosition<L extends GliederungsStand & { key: number; confirmationPosition?: number | null }>(
+  lines: L[],
+  key: number,
+  neuerKey: number,
+): L[] {
+  if (lines.length >= BELEG_POSITIONEN_MAX) return lines;
+  const index = lines.findIndex((line) => line.key === key);
+  const original = lines[index];
+  if (!original) return lines;
+
+  const stelle =
+    original.kind === null
+      ? alternativeInsertIndex(
+          lines.map((line) => line.kind ?? null),
+          index,
+        )
+      : index + 1;
+  const kopie = { ...original, key: neuerKey, heading: null, subtotalAfter: false };
+  if (kopie.confirmationPosition != null) kopie.confirmationPosition = null;
+  return [...lines.slice(0, stelle), kopie, ...lines.slice(stelle)];
 }
 
 /** Eine Zeile des Editors; `line` ist der Index der Position, an der Überschrift oder Zwischensumme hängt */
@@ -124,4 +151,30 @@ export function verschiebeZeilen(zeilen: Zeile[], blocks: ListBlock[], from: num
   // „Nach unten“ zielt auf den nächsten Block, bei einer Gruppe ihre eigene erste Position: gemeint ist die Einheit danach
   const nach = einheitVon[to]! === von && to > from ? von + 1 : einheitVon[to]!;
   return nach < einheiten.length ? moveBlock(zeilen, einheiten, von, nach) : zeilen;
+}
+
+/**
+ * Ein Block aufgeteilt für den Editor (#355): `vorne` bis vor die erste Alternative, die Alternativen (Indizes der
+ * Positionen in ihrer Reihenfolge) und `danach` ihre Zeilen, je Alternative ihre Position mit Überschrift und
+ * Zwischensumme. Ohne Alternativen ist alles `vorne`.
+ */
+export function alternativenImBlock(zeilen: readonly Zeile[]): { vorne: Zeile[]; alternativen: number[]; danach: Zeile[] } {
+  const erste = zeilen.findIndex((z, i) => i > 0 && z.art === "position" && z.line !== zeilen[0]!.line);
+  const ab = erste < 0 ? zeilen.length : zeilen[erste - 1]!.art === "ueberschrift" ? erste - 1 : erste;
+  const danach = zeilen.slice(ab);
+  return { vorne: zeilen.slice(0, ab), alternativen: [...new Set(danach.map((z) => z.line))], danach };
+}
+
+/**
+ * Die Positionen mit den Schlüsseln `keys` in der Reihenfolge, die `update` ihnen gibt, an denselben Stellen der Liste;
+ * alle übrigen bleiben, wo sie sind. Für die Alternativen einer Hauptposition, die nur untereinander tauschen (#355).
+ */
+export function tauscheUntereinander<L extends { key: number }>(lines: readonly L[], keys: ReadonlySet<number>, update: (keys: number[]) => number[]): L[] {
+  const stellen = lines.flatMap((line, i) => (keys.has(line.key) ? [i] : []));
+  const neu = update(stellen.map((i) => lines[i]!.key));
+  const next = [...lines];
+  stellen.forEach((stelle, j) => {
+    next[stelle] = lines.find((line) => line.key === neu[j])!;
+  });
+  return next;
 }

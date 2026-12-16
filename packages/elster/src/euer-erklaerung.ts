@@ -35,10 +35,43 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
     );
 }
 
-export function euerTotals(f: EuerFigures): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
-  const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(f) };
+/**
+ * § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: „Der Abzug der Tagespauschale ist nicht zulässig, soweit … ein Abzug nach
+ * Nummer 6b vorgenommen wird." Der Ausschluss trifft also nur die Zeiträume, für die Nr. 6b tatsächlich abgezogen
+ * wird. Das BMF-Schreiben vom 15.8.2023 grenzt ihn in Rn. 39 auf diese Zeiträume ab und rechnet in Rn. 21 vor
+ * (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Wer den Mittelpunkt nur einen Teil des Jahres hat,
+ * behält die Tagespauschale für die übrigen Monate.
+ *
+ * Die Funktion liefert deshalb die Fassung für die Übermittlung, in der die ausgeschlossene Tagespauschale fehlt.
+ * `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts addiert und
+ * nichts umgebucht, nur die eine Zeile ausgenommen, die das Gesetz ausnimmt.
+ *
+ * Der zweite Parameter ist der Betrag, der wirklich zusammenfällt; der Aufrufer kennt die Monate und rechnet ihn.
+ */
+export function ohneAusgeschlosseneTagespauschale(f: EuerFigures, ausschluss: Cents): EuerFigures {
+  if (ausschluss === 0) return f;
+  return { ...f, tagespauschale: Math.max(0, (f.tagespauschale ?? 0) - ausschluss) };
+}
+
+/**
+ * Die Figuren, wie die Anlage EÜR sie für das Jahr schreibt: dieselbe Fassung, aus der `buildEuerXml` seine Knoten und
+ * Summen bildet, und deshalb die einzige, die auch die Anzeige zeigen darf (#3151). Zwei Unterschiede zu `figures`:
+ * die ausgeschlossene Tagespauschale fehlt (Nr. 6c Satz 3), und für 2023, als die Tagespauschale noch kein eigenes
+ * Feld hatte, steht der verbliebene Rest in der Zeile des Arbeitszimmers (E6003101), nicht in E6006405.
+ *
+ * Die Summe der Betriebsausgaben ändert das Falten nicht: der Rest zählt vor wie nach dem Falten einmal.
+ */
+export function euerFigurenFuerXml(f: EuerFigures, ausschluss: Cents, year: number): EuerFigures {
+  const ohne = ohneAusgeschlosseneTagespauschale(f, ausschluss);
+  if (year >= 2024) return ohne;
+  return { ...ohne, arbeitszimmer: (ohne.arbeitszimmer ?? 0) + (ohne.tagespauschale ?? 0), tagespauschale: 0 };
+}
+
+export function euerTotals(f: EuerFigures, ausschluss: Cents = 0): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
+  const summen = ohneAusgeschlosseneTagespauschale(f, ausschluss);
+  const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
+  const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
+  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(summen) };
 }
 
 export interface EuerAllgemein {
@@ -49,6 +82,8 @@ export interface EuerAllgemein {
 
 export interface EuerXmlInput extends Omit<Envelope, "datenArt"> {
   allgemein: EuerAllgemein;
+  /** Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfällt (Nr. 6c Satz 3); ohne Angabe nichts */
+  tagespauschaleAusschluss?: Cents;
   figures: EuerFigures;
   anlagen: AveuerAnlage[];
 }
@@ -127,12 +162,13 @@ function sonstigeUnbeschraenkt(f: EuerFigures): XmlNode {
       sumNode("Auswertstaetigkeit", kz("reisekosten"), f.reisekosten),
       sumNode("Fortbildung", kz("fortbildung"), f.fortbildung),
       sumNode("Rechtsberatung_StB_Buchf", kz("beratung"), f.beratung),
-      // Zeilen 47 und 48; im Schema nach der Rechtsberatung, vor den Beiträgen
+      // Zeilen 47 und 48 der Anlage EÜR 2025
       sumNode("Miete_Leasing_bewegl_WG", kz("mieteLeasing"), f.mieteLeasing),
       sumNode("Erhaltungsaufwand", kz("erhaltung"), f.erhaltung),
       sumNode("Beitrag_Gebuehr_Abgabe_Versicherung", kz("beitraegeVersicherungen"), f.beitraegeVersicherungen),
       sumNode("EDV", kz("edv"), f.edv),
       sumNode("Arbeitsmittel", kz("arbeitsmittel"), f.arbeitsmittel),
+      sumNode("Verpackung_Transport", kz("verpackungTransport"), f.verpackungTransport),
       sumNode("Werbung", kz("werbung"), f.werbung),
       sumNode("Schuldzins_AnlageVerm", kz("schuldzinsenAnlage"), f.schuldzinsenAnlage),
       sumNode("Schuldzins_Uebrige", kz("schuldzinsen"), f.schuldzinsen),
@@ -143,15 +179,16 @@ function sonstigeUnbeschraenkt(f: EuerFigures): XmlNode {
   ];
 }
 
-function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
+function beschraenktAbziehbar(f: EuerFigures): XmlNode {
   return [
     "Beschr_abziehbar",
     [
-      // Nicht abziehbare Beträge stehen nur nachrichtlich in der Anlage: die Bewirtung muss positiv sein, die
-      // Gewerbesteuer ist nach Erstattungen auch negativ möglich
-      ((f.bewirtungNichtAbziehbar ?? 0) > 0 || (f.gewerbesteuerNichtAbziehbar ?? 0) !== 0) && [
+      // Nicht abziehbare Beträge stehen nur nachrichtlich in der Anlage: Geschenke und Bewirtung müssen positiv sein
+      // (E6004001, E6004101 ohne Vorzeichen), die Gewerbesteuer ist nach Erstattungen auch negativ möglich
+      ((f.geschenkeNichtAbziehbar ?? 0) > 0 || (f.bewirtungNichtAbziehbar ?? 0) > 0 || (f.gewerbesteuerNichtAbziehbar ?? 0) !== 0) && [
         "Nicht_abziehbar",
         [
+          (f.geschenkeNichtAbziehbar ?? 0) > 0 ? sumNode("Geschenke", EUER_FIELDS.geschenkeNichtAbziehbar.kz, f.geschenkeNichtAbziehbar) : null,
           (f.bewirtungNichtAbziehbar ?? 0) > 0 ? sumNode("Bewirtung", EUER_FIELDS.bewirtungNichtAbziehbar.kz, f.bewirtungNichtAbziehbar) : null,
           sumNode("Sonst", EUER_FIELDS.gewerbesteuerNichtAbziehbar.kz, f.gewerbesteuerNichtAbziehbar),
         ],
@@ -162,12 +199,13 @@ function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
           sumNode("Geschenke", kz("geschenke"), f.geschenke),
           sumNode("Bewirtung", kz("bewirtung"), f.bewirtung),
           sumNode("Verpflegung", kz("verpflegung"), f.verpflegung),
-          // Ab 2024 eigene Tagespauschale ohne Sum-Ebene, 2023 noch unter „Tätigkeit in der häuslichen Wohnung“
-          year >= 2024
-            ? f.tagespauschale
-              ? ["Tagespauschale_1", [[kz("tagespauschale"), elsterDecimal(f.tagespauschale)]]]
-              : null
-            : sumNode("Arbeitszimmer", "E6003101", f.tagespauschale),
+          // Die Pauschale nach Nr. 6b steht in E6003101, für 2024 wie für 2023. Für 2023 trägt diese Zeile auch, was
+          // von der Tagespauschale bleibt, weil es für sie noch kein eigenes Feld gab; euerFigurenFuerXml hat es davor
+          // hineingefaltet, und die Anzeige liest dieselbe Fassung.
+          sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer),
+          // Ab 2024 hat die Tagespauschale ein eigenes Feld ohne Sum-Ebene. Fällt sie nach euerFigurenFuerXml ganz weg,
+          // entsteht kein Knoten, und die Zeile nennt nichts, was nicht abgezogen wird.
+          f.tagespauschale ? ["Tagespauschale_1", [[kz("tagespauschale"), elsterDecimal(f.tagespauschale)]]] : null,
         ],
       ],
     ],
@@ -188,7 +226,7 @@ function kfzUndFahrtkosten(f: EuerFigures): XmlNode {
 }
 
 /** Betriebsausgaben mit ihrer Summe */
-function betriebsausgaben(f: EuerFigures, year: number, ausgaben: Cents): XmlNode {
+function betriebsausgaben(f: EuerFigures, ausgaben: Cents): XmlNode {
   return [
     "BAus",
     [
@@ -199,7 +237,7 @@ function betriebsausgaben(f: EuerFigures, year: number, ausgaben: Cents): XmlNod
       // Zeile 39; im Schema zwischen AfA und den sonstigen unbeschränkt abziehbaren Betriebsausgaben
       ["Raumkosten_u_sonst", [sumNode("Miete_Pacht", kz("miete"), f.miete)]],
       sonstigeUnbeschraenkt(f),
-      beschraenktAbziehbar(f, year),
+      beschraenktAbziehbar(f),
       kfzUndFahrtkosten(f),
       ["Summe_BAus", [["E6005301", elsterDecimal(ausgaben)]]],
     ],
@@ -254,10 +292,15 @@ export function buildEuerXml(input: EuerXmlInput): string {
   const envelopeInput: Envelope = { ...input, datenArt: "EUER" };
   checkEnvelope(envelopeInput);
   // Ein negativer Saldo aus Zeile 58 oder 18 wird umgegliedert, nicht mit Vorzeichen gesendet (#933, Vorgabe aus #708)
-  const { figures: f } = euerUstUmgliedern(input.figures, input.year);
+  const { figures: gegliedert } = euerUstUmgliedern(input.figures, input.year);
+  // Alle Knoten und die Summen kommen aus derselben Fassung. Sonst stünde die Tagespauschale als Abzug in
+  // Tagespauschale_1 und fehlte gleichzeitig in E6005301 und E6007002, eine Erklärung, die sich selbst widerspricht.
+  // Die Anzeige liest dieselbe Funktion, damit sie keine andere Zahl nennt als das XML (#3151).
+  const f = euerFigurenFuerXml(gegliedert, input.tagespauschaleAusschluss ?? 0, input.year);
   // Rückfall: bliebe danach ein negativer Betrag übrig, nimmt ihn die Anlage EÜR nicht an
   const vorzeichen = euerVorzeichenMeldungen(f, input.year);
   if (vorzeichen.length > 0) throw new ElsterEingabeError(vorzeichen.join(" "));
+  // `f` ist schon die Fassung ohne den Ausschluss
   const { einnahmen, ausgaben, gewinn } = euerTotals(f);
 
   const euer: XmlNode = [
@@ -265,7 +308,7 @@ export function buildEuerXml(input: EuerXmlInput): string {
     [
       allgemein(input),
       betriebseinnahmen(f, input.year, einnahmen),
-      betriebsausgaben(f, input.year, ausgaben),
+      betriebsausgaben(f, ausgaben),
       gewinnermittlung(f, einnahmen, ausgaben, gewinn),
       entnahmenEinlagen(f),
     ],

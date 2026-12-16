@@ -109,6 +109,41 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(Buffer.from(entwurf.pdf.subarray(0, 5)).toString()).toBe("%PDF-");
   });
 
+  // Freier Lieferschein ohne Auftragsbestätigung (#390), etwa für ein Leihgerät: ohne Bezugszeile
+  it("Lieferschein ohne vorausgehenden Beleg nennt keinen Bezug", () => {
+    const doc = { number: "LS-2026-005", deliveryDate: "2026-10-05", date: "2026-10-05", seller: sample.seller, buyer: sample.buyer, lines: sample.lines };
+    const data = deliveryNotePdfData(doc);
+    expect(data.docTitle).toBe("Lieferschein LS-2026-005");
+    expect(data.meta).toEqual([
+      { label: "Lieferscheinnummer", value: "LS-2026-005" },
+      { label: "Datum", value: "05.10.2026" },
+      { label: "Lieferdatum", value: "05.10.2026" },
+      { label: "Kundennummer", value: "K-1007" },
+    ]);
+    const { number: _number, ...draft } = doc;
+    expect(buildDeliveryNoteDraftPdf(draft).filename).toBe("Lieferschein-Entwurf-2026-10-05.pdf");
+  });
+
+  // Korrektur eines festgeschriebenen Lieferscheins (#2711): Sie nennt den ersetzten mit Nummer und Datum
+  it("Lieferschein als Korrektur nennt den ersetzten Lieferschein", () => {
+    const doc = {
+      number: "LS-2026-004",
+      reference: { kind: "auftragsbestaetigung" as const, number: "AB-2026-004", issueDate: "2026-09-20" },
+      replaces: { number: "LS-2026-003", date: "2026-10-02" },
+      deliveryDate: "2026-09-30",
+      date: "2026-10-05",
+      seller: sample.seller,
+      buyer: sample.buyer,
+      lines: sample.lines,
+    };
+    expect(deliveryNotePdfData(doc).meta).toContainEqual({ label: "Korrektur zu", value: "Lieferschein LS-2026-003 (02.10.2026)", group: "referenz" });
+    expect(deliveryNotePdfData({ ...doc, language: "en" }).meta).toContainEqual({
+      label: "Correction to",
+      value: "Delivery note LS-2026-003 (2 Oct 2026)",
+      group: "referenz",
+    });
+  });
+
   // Lieferschein bei Leistung über mehrere Tage: Zeitraum statt nur das Ende als Lieferdatum (#1865)
   describe("Lieferschein: Leistungszeitraum (#1865)", () => {
     const doc = {

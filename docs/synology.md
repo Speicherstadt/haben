@@ -73,8 +73,7 @@ Sichere dort auch `BETTER_AUTH_SECRET`: In einer Shell des laufenden App-Contain
 | Hostname | `haben.deinname.synology.me` | `127.0.0.1` |
 | Port | 443 | 3000 |
 
-Dazu HSTS aktivieren. In den erweiterten Einstellungen den Proxy-Lese-Timeout auf 300 Sekunden setzen: Eine Übermittlung an
-ELSTER wartet in der Anfrage auf ERiC, mit dem Standard bräche sie nach 60 Sekunden ab.
+Dazu HSTS aktivieren.
 
 Danach unter **Systemsteuerung › Sicherheit › Zertifikat › Einstellungen** für `haben.deinname.synology.me` das
 Zertifikat aus dem ersten Abschnitt wählen.

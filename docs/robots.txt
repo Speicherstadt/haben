@@ -1,5 +1,8 @@
 # Alles darf in den Index; die Sitemap baut Zensical aus mkdocs.yml (site_url)
+# Content-Signal (https://contentsignals.org/): Suche, Antworten von KI-Diensten und Training sind erlaubt.
+# Für Sprachmodelle gibt es llms.txt und jede Seite als Markdown (scripts/doku-llms)
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 
 Sitemap: https://haben.app/sitemap.xml

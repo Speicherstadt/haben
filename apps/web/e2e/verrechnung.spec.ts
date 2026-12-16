@@ -102,7 +102,7 @@ test("Verrechnen: Gegenbeleg wählen, Teilbetrag und Grund eintragen, Datum steh
   await expect(karte().getByLabel("Betrag")).toHaveValue("35,70");
   await karte().getByLabel("Betrag").fill("20,00");
   // Pflichtfeld, vorbelegt mit heute: unangetastet absenden
-  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(currentDay());
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(currentDay().split("-").reverse().join("."));
   await karte().getByLabel("Grund", { exact: true }).fill(GRUND);
   await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
 
@@ -145,7 +145,7 @@ test("Aufheben: der offene Rest ist wieder der volle Betrag", async () => {
   await zeile.getByRole("button", { name: "aufheben" }).click();
   const formular = zeile.locator("form");
   // Pflichtfeld, vorbelegt mit heute: unangetastet absenden, dazu ein optionaler Grund
-  await expect(formular.getByLabel("Tag der Aufhebung")).toHaveValue(currentDay());
+  await expect(formular.getByLabel("Tag der Aufhebung")).toHaveValue(currentDay().split("-").reverse().join("."));
   await formular.getByLabel("Grund (optional)").fill("versehentlich verrechnet");
   await formular.getByRole("button", { name: "Aufheben", exact: true }).click();
 
@@ -203,7 +203,7 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
   }
 
   // Die Seite Verbindungen nennt den Stichtag an der Zeile des Kontos (#1951)
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   await expect(page.getByRole("row").filter({ hasText: "Geschäftskonto" })).toContainText(`Bankabruf seit ${deutsch(day(-10))}`);
   // Auf der Bankseite steht der Konflikt im Hinweis unter der Leiste, „Klären“ rechts daneben
   await gehe(page, `/bank?konto=${kontoId!}`);
@@ -237,15 +237,16 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let konto: string;
   try {
-    [{ id: konto }] = await sql<
+    const [eintrag] = await sql<
       { id: string }[]
     >`insert into bank_accounts (name, purpose, provider) values ('eBay', 'zahlungsdienstleister', 'ebay') returning id`;
+    konto = eintrag!.id;
   } finally {
     await sql.end();
   }
 
   // Freigegeben wird an der Zeile des Kontos auf der Seite Verbindungen (#1951)
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   const zeile = page.getByRole("row").filter({ hasText: "eBay" });
   await zeile.getByRole("button", { name: "Weitere Aktionen für eBay" }).click();
   await page.getByRole("menuitem", { name: "Externe Quelle hinzufügen …" }).click();
@@ -293,7 +294,7 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
     await db.end();
   }
 
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   await expect(zeile).toContainText(/haben-ebay · verkaeufer-beispiel · .* geliefert bis/);
   await gehe(page, `/bank?konto=${konto}`);
   // Der offene Konflikt steht als Status auf der Karte des Kontos statt Weg und Zeit, „Klären“ im Hinweis darunter (#1951)

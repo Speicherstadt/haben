@@ -118,7 +118,7 @@ it.skipIf(!testDatabaseUrl)("berücksichtigt saldierte Erlöse verschiedener Kos
     credit: Math.max(-werte[i]!, 0),
     kostenanteile: kostenDerZahlung[i],
   }));
-  const euer = euerAusZeilen("SKR03", wirksam, "sonst", leereEuerAusJournal(true), false, true);
+  const euer = euerAusZeilen("SKR03", wirksam, "sonst", leereEuerAusJournal(true), false, false, true);
   expect(euer.zeilen).toMatchObject({ einnahmenSteuerpflichtig: 10_000, vereinnahmteUst: 700 });
   expect(euer.konten).toContainEqual(
     expect.objectContaining({

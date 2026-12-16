@@ -3,6 +3,7 @@ import {
   SACHENTNAHME_KONTEN,
   freieBuchungPosting,
   type FreierSteuerschluessel,
+  gewinnermittlungImJahr,
   isKapitalgesellschaft,
   MANUAL_MAX_LINES,
   manualFindingTexts,
@@ -27,6 +28,8 @@ import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { buchungsdatumFehler } from "./-buchungsdatum.ts";
 import { BuchungsZeile, SCHLUESSEL_NAME, sevdeskEroeffnungZeilen, useZeilen } from "./-buchungs-zeile.tsx";
 import { buchungsFehler, buchungsMeldungen, zellenSchluessel } from "./-buchungs-pruefung.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { AddButton } from "../../../components/AddButton.tsx";
 
 export const Route = createFileRoute("/_app/buchungen/neu")({
   loader: () => getManualEntryForm(),
@@ -191,6 +194,7 @@ function ManualEntryForm({ data }: { data: Data }) {
   const { rows, update, addRow, entfernen, uebernehmen } = useZeilen();
 
   const gmbh = isKapitalgesellschaft(data.rechtsform);
+  const bilanz = gewinnermittlungImJahr(data, Number(date.slice(0, 4))) === "bilanz";
   // Steuerschlüssel gibt es für Umbuchungen, nicht als Kleinunternehmer (§ 19 Abs. 1 UStG)
   const mitSchluesseln = kind === "umbuchung" && !data.kleinunternehmer;
   const lines: ManualLine[] = rows.map((r) => ({
@@ -201,7 +205,7 @@ function ManualEntryForm({ data }: { data: Data }) {
   }));
   const mitSchluessel = lines.some((l) => l.taxCode);
   const gesellschafter = useGesellschafter(data, lines);
-  const findings = buchungsMeldungen(rows, lines, data, kind);
+  const findings = buchungsMeldungen(rows, lines, data, kind, date);
   const { zellen, buchung } = buchungsFehler(rows, findings);
   const sum = (side: "debit" | "credit") => lines.reduce((s, l) => s + (Number.isFinite(l[side]) ? l[side] : 0), 0);
   const touched = rows.some((r) => r.account || r.accountText || r.debit || r.credit);
@@ -246,8 +250,8 @@ function ManualEntryForm({ data }: { data: Data }) {
   return (
     <>
       <form ref={form} className="card stack" onSubmit={onSubmit} aria-label="Manuelle Buchung" noValidate>
-        <Buchungshinweise kontenrahmen={data.kontenrahmen} gmbh={gmbh} mitSchluesseln={mitSchluesseln} />
-        {gmbh && (
+        <Buchungshinweise kontenrahmen={data.kontenrahmen} gmbh={gmbh} bilanz={bilanz} mitSchluesseln={mitSchluesseln} />
+        {bilanz && (
           <ArtDerBuchung
             kind={kind}
             onChange={(neu) => {
@@ -258,7 +262,7 @@ function ManualEntryForm({ data }: { data: Data }) {
         )}
         <div className="form-row cols-2">
           <Field label="Datum" error={error("date")}>
-            {(control) => <input {...control} type="date" value={date} max={data.today} onChange={(e) => setDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={date} max={data.today} onChange={(wert) => setDate(wert)} required />}
           </Field>
           <Field label="Buchungstext" error={error("description")}>
             {(control) => <input {...control} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} required minLength={3} />}
@@ -277,14 +281,12 @@ function ManualEntryForm({ data }: { data: Data }) {
           entfernen={entfernen}
         />
 
-        {/* Anfügen einer Zeile steht unter der Tabelle, nicht neben „Buchen“ (DESIGN.md, Knöpfe: btn-dashed); bei der
+        {/* Anfügen einer Zeile steht unter der Tabelle, nicht neben „Buchen“ (DESIGN.md, Knöpfe: AddButton); bei der
             Höchstzahl steht die Grenze an seiner Stelle (Gesperrte Knöpfe) */}
         {rows.length < MANUAL_MAX_LINES ? (
-          <div>
-            <button type="button" className="btn btn-dashed" onClick={addRow}>
-              + Zeile
-            </button>
-          </div>
+          <AddButton flush onClick={addRow}>
+            Zeile hinzufügen
+          </AddButton>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
             Höchstens {MANUAL_MAX_LINES} Zeilen je Buchung.
@@ -325,15 +327,17 @@ function ManualEntryForm({ data }: { data: Data }) {
 function Buchungshinweise({
   kontenrahmen,
   gmbh,
+  bilanz,
   mitSchluesseln,
 }: {
   kontenrahmen: Awaited<ReturnType<typeof getManualEntryForm>>["kontenrahmen"];
   gmbh: boolean;
+  bilanz: boolean;
   mitSchluesseln: boolean;
 }) {
   return (
     <>
-      {!gmbh && (
+      {!bilanz && (
         <p className="muted small" style={{ margin: 0 }}>
           <strong>Der Bank-Anfangsbestand braucht keine Buchung.</strong> Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter{" "}
           <Link to="/bank">Bank</Link>.
