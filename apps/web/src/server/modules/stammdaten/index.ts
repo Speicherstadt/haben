@@ -54,6 +54,7 @@ export {
   setArchiveSearch,
   setLiquiditaetLohn,
   setMindestbestand,
+  setSphaeren,
   setTageskurs,
   versteuerungForYear,
   jahrDesTages,

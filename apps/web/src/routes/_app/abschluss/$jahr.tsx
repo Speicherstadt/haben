@@ -118,7 +118,6 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
           key={data.year}
           year={data.year}
           stichtag={data.stichtag}
-          today={data.today}
           stand={data.beschluss}
           report={report}
           kontenrahmen={data.kontenrahmen}
@@ -136,11 +135,11 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
 
       {data.ebilanz && data.elster.mode === "simuliert" && <EricHinweis />}
       {data.ebilanz && (
-        <Ebilanz year={data.year} stichtag={data.stichtag} today={data.today} ebilanz={data.ebilanz} setup={data.elster} closed={Boolean(data.status)} />
+        <Ebilanz year={data.year} stichtag={data.stichtag} ebilanz={data.ebilanz} setup={data.elster} closed={Boolean(data.status)} />
       )}
 
       {data.hinterlegung && (
-        <Hinterlegung year={data.year} stichtag={data.stichtag} today={data.today} stand={data.hinterlegung} closed={Boolean(data.status)} />
+        <Hinterlegung year={data.year} stichtag={data.stichtag} stand={data.hinterlegung} closed={Boolean(data.status)} />
       )}
     </div>
   );

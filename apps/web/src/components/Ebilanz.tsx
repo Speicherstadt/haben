@@ -41,14 +41,12 @@ export interface EbilanzData {
 export function Ebilanz({
   year,
   stichtag,
-  today,
   ebilanz,
   setup,
   closed,
 }: {
   year: number;
   stichtag: string;
-  today: string;
   ebilanz: EbilanzData;
   setup: ElsterSetup;
   closed: boolean;
@@ -125,7 +123,6 @@ export function Ebilanz({
           <EbilanzVermerk
             year={year}
             stichtag={stichtag}
-            today={today}
             vermerk={ebilanz.vermerk}
             closed={closed}
             offenAnfangs={!setup.herstellerIdConfigured}
@@ -143,14 +140,12 @@ export function Ebilanz({
 function EbilanzVermerk({
   year,
   stichtag,
-  today,
   vermerk,
   closed,
   offenAnfangs,
 }: {
   year: number;
   stichtag: string;
-  today: string;
   vermerk: AbschlussVermerkStand | null;
   closed: boolean;
   offenAnfangs: boolean;
@@ -169,7 +164,7 @@ function EbilanzVermerk({
         </p>
       )}
       {closed || vermerk ? (
-        <AbschlussVermerk art="ebilanz" year={year} stichtag={stichtag} today={today} vermerk={vermerk} />
+        <AbschlussVermerk art="ebilanz" year={year} stichtag={stichtag} vermerk={vermerk} />
       ) : (
         <p className="small" style={{ margin: 0 }}>
           Vermerken geht erst, wenn {year} abgeschlossen ist.

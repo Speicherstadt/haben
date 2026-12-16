@@ -10,7 +10,7 @@ function beispiel({ aufteilen = false, parallel = true } = {}) {
   onTestFinished(() => rmSync(cwd, { force: true, recursive: true }));
   const web = join(cwd, "apps/web");
   const db = join(web, "src/server/db");
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null", GIT_ALLOW_PROTOCOL: "file" };
   const git = (...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: "pipe" }).trim();
   const speichern = (name: string) => {
     git("add", ".");
@@ -31,7 +31,8 @@ export const test = pgTable("test", { id: integer("id"), ${spalte} });
   git("config", "user.email", "test@example.org");
   git("config", "user.name", "Test");
   git("config", "commit.gpgSign", "false");
-  git("remote", "add", "origin", ".");
+  // Das lokale main steht für das Hauptrepository, außer im Fork-Test.
+  git("config", `url.${cwd}.insteadOf`, "https://github.com/Speicherstadt/haben.git");
   mkdirSync(db, { recursive: true });
   symlinkSync(resolve("apps/web/node_modules"), join(web, "node_modules"), "dir");
   symlinkSync(resolve("node_modules"), join(cwd, "node_modules"), "dir");
@@ -67,8 +68,73 @@ export const test = pgTable("test", { id: integer("id"), ${spalte} });
   writeFileSync(sql("0002_trigger"), "-- wichtig\nSELECT 2;\n");
   writeFileSync(join(db, "beispiel.test.ts"), 'const tag = "0001_betrag";');
   speichern("Eigene Migrationen");
-  return { git, speichern, sql, lauf, db, schema, erzeugen };
+  return { git, speichern, sql, lauf, db, schema, erzeugen, cwd };
 }
+
+describe("Zielstand von db:reconcile", () => {
+  it("gleicht bei veraltetem Fork und lokalem main mit dem Hauptrepository ab und lässt beide unverändert", () => {
+    const { git, lauf, cwd } = beispiel();
+    const fork = git("rev-parse", "main^");
+    const hauptrepository = join(cwd, ".git/haupt.git");
+    git("clone", "--bare", "-c", "user.name=Test", "-c", "user.email=test@example.org", ".", hauptrepository);
+    // Der letzte Commit muss tatsächlich geladen werden, er fehlt im lokalen Objektspeicher.
+    const main = git("-C", hauptrepository, "commit-tree", "main^{tree}", "-p", "main", "-m", "Nur im Hauptrepository");
+    git("-C", hauptrepository, "update-ref", "refs/heads/main", main);
+    expect(() => git("cat-file", "-e", main)).toThrow();
+    git("config", "--rename-section", `url.${cwd}`, `url.${hauptrepository}`);
+    git("branch", "-f", "main", fork);
+    git("init", "--bare", ".git/fork.git");
+    git("remote", "add", "origin", ".git/fork.git");
+    git("push", "origin", `${fork}:refs/heads/main`);
+    git("fetch", "origin", "main");
+    // Ein schon belegter symbolischer Verweis darf den Abruf nicht in den Fork umlenken.
+    git("symbolic-ref", "refs/haben/main", "refs/remotes/origin/main");
+    const verweise = git("show-ref");
+    const ergebnis = lauf();
+    expect(ergebnis.status, ergebnis.stderr).toBe(0);
+    expect(ergebnis.stdout).toContain("0001_betrag → 0002_betrag");
+    expect(ergebnis.stdout).toContain(main);
+    expect(ergebnis.stdout).toContain("git diff --cached MERGE_HEAD");
+    expect(git("rev-parse", "MERGE_HEAD")).toBe(main);
+    expect(git("rev-parse", "main")).toBe(fork);
+    expect(git("rev-parse", "origin/main")).toBe(fork);
+    expect(git("rev-parse", "FETCH_HEAD")).toBe(fork);
+    expect(git("remote", "get-url", "origin")).toBe(".git/fork.git");
+    expect(git("show-ref")).toBe(verweise);
+  }, 60_000);
+
+  it("nennt ohne origin den enthaltenen Commit und verwendet ihn bei fehlgeschlagenem Abruf nicht erneut", () => {
+    const { git, lauf } = beispiel();
+    git("switch", "-c", "aktuell", "main");
+    const aktuell = lauf();
+    expect(aktuell.status, aktuell.stderr).toBe(0);
+    expect(aktuell.stdout).toContain(git("rev-parse", "main"));
+    expect(aktuell.stdout).toContain("bereits");
+    git("branch", "-m", "main", "nicht-verfuegbar");
+    const fehler = lauf();
+    expect(fehler.status).not.toBe(0);
+    expect(fehler.stderr).toContain("main von Speicherstadt/haben wurde nicht gefunden");
+    expect(fehler.stdout).not.toContain("bereits");
+    expect(git("status", "--porcelain")).toBe("");
+  }, 60_000);
+
+  it("beginnt keinen Merge, wenn sich main im Hauptrepository während der Probe ändert", () => {
+    const { git, lauf, db, speichern, cwd } = beispiel();
+    const naechster = git("commit-tree", "main^{tree}", "-p", "main", "-m", "Nächster Merge");
+    writeFileSync(
+      join(db, "write-trigger-inventory.ts"),
+      `import { execFileSync } from "node:child_process";
+execFileSync("git", ["-C", ${JSON.stringify(cwd)}, "update-ref", "refs/heads/main", "${naechster}"]);
+`,
+    );
+    speichern("Zielstand während der Probe ändern");
+    const ergebnis = lauf();
+    expect(ergebnis.status).not.toBe(0);
+    expect(ergebnis.stderr).toContain("während der Prüfung geändert");
+    expect(git("status", "--porcelain")).toBe("");
+    expect(() => git("rev-parse", "--verify", "MERGE_HEAD")).toThrow();
+  }, 60_000);
+});
 
 describe("db:reconcile", () => {
   it("löst Journal und Snapshot, bewahrt SQL und lässt einen abbrechbaren Merge ohne Commit stehen", () => {
@@ -101,7 +167,7 @@ describe("db:reconcile", () => {
     expect(ergebnis.status, ergebnis.stderr).toBe(0);
     expect(readFileSync(sql("0003_parallel"), "utf8")).toBe("SELECT 1;");
     git("commit", "-m", "Merge");
-    expect(lauf().stdout).toContain("enthält origin/main bereits");
+    expect(lauf().stdout).toContain("enthält diesen Stand bereits");
     expect(git("status", "--porcelain")).toBe("");
   }, 60_000);
 

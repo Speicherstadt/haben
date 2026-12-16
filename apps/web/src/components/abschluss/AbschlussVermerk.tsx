@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDate } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { nimmAbschlussVermerkZurueckFn, vermerkeAbschlussFn } from "../../server/functions/abschluss.ts";
@@ -49,14 +50,12 @@ export function AbschlussVermerk({
   art,
   year,
   stichtag,
-  today,
   vermerk,
 }: {
   art: AbschlussVermerkArt;
   year: number;
   /** Bilanzstichtag, letzter Tag des Wirtschaftsjahres */
   stichtag: string;
-  today: string;
   vermerk: AbschlussVermerkStand | null;
 }) {
   const router = useRouter();
@@ -65,7 +64,7 @@ export function AbschlussVermerk({
   const [fragen, setFragen] = useState(false);
   const text = TEXT[art];
 
-  if (!vermerk) return <VermerkenKnopf art={art} year={year} stichtag={stichtag} today={today} />;
+  if (!vermerk) return <VermerkenKnopf art={art} year={year} stichtag={stichtag} />;
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -104,7 +103,8 @@ export function AbschlussVermerk({
   );
 }
 
-function VermerkenKnopf({ art, year, stichtag, today }: { art: AbschlussVermerkArt; year: number; stichtag: string; today: string }) {
+function VermerkenKnopf({ art, year, stichtag }: { art: AbschlussVermerkArt; year: number; stichtag: string }) {
+  const today = useHeute();
   const router = useRouter();
   const vermerken = useServerFn(vermerkeAbschlussFn);
   const { busy, notice, run } = useAction();

@@ -44,6 +44,7 @@ function appKontext(state: AuthState, user: NonNullable<AuthState["user"]>) {
     zeichen: state.zeichen,
     firmen: state.firmen,
     firmenportal: state.firmenportal,
+    heute: state.heute,
   };
 }
 

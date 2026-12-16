@@ -1,7 +1,8 @@
 import { inCents, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
-  correctionBasis,
+  correctionDetails,
+  correctionSelectionSchema,
   invoiceIdsByText,
   invoicesSentByMail,
   leistungsmonatHinweisFuer,
@@ -209,11 +210,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       invoice: withoutFiles(result.invoice),
       ...(await replacementReferences(result)),
       issues,
-      // Entwurf einer Korrektur: der Editor rechnet ihre Steuer aus dem Gesamtstand wie der Server (#2079)
-      correctionBasis:
-        result.invoice.status === "draft" && result.invoice.kind === "korrektur" && result.invoice.correctsId
-          ? (await correctionBasis(db, result.invoice.correctsId)).document
-          : null,
+      ...(context.user.role === "inhaber" ? await correctionDetails(result.invoice) : { correctionBasis: null, correctionRemainder: null }),
       leistungsmonat,
       attachments: (await listInvoiceAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
       dunnings: await dunningsFor([data]),
@@ -262,8 +259,6 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       zahlungVonHand: result.invoice.status === "final" && (await zahlungVonHandMoeglich(context.user.role, { kind: "invoice", invoiceId: data })),
       /** Leistungen, aus denen die Rechnung entstanden ist (Nachweis); die Steuerberatung sieht sie nicht, wie die Seite Leistungen */
       serviceEntries: context.user.role === "inhaber" ? await serviceEntriesOfInvoice(data) : [],
-      /** Vorschlag für das Datum einer Ausbuchung, nach deutscher Zeit */
-      today: today(),
       ...(await abschlagLinks(data)),
       ...(await invoiceEditorContext(result.invoice.status)),
     };
@@ -346,9 +341,9 @@ export const cancelFinalInvoice = createServerFn({ method: "POST" })
 
 export const correctFinalInvoice = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.uuid())
+  .validator(z.object({ id: z.uuid(), selection: correctionSelectionSchema.optional() }))
   .handler(async ({ data, context }) => {
-    const draft = await createCorrection(context.user.id, data, today());
+    const draft = await createCorrection(context.user.id, data.id, today(), data.selection);
     return { id: draft.id };
   });
 

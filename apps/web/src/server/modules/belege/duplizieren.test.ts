@@ -323,6 +323,85 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     expect(await kostenstellen.listCostCenters()).toMatchObject([{ id: fahrzeug, name: "Transporter A" }]);
   }, 30_000);
 
+  it("übernimmt eine Abrechnung mit Merker und Kostenpositionen, statt sie zu zerlegen (#3212)", async () => {
+    await reset("SKR03", "ist");
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: "AW-2026-77",
+      documentDate: "2026-11-04",
+      dueDate: null,
+      category: null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: [
+        { category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, tax: null, description: "", parentId: null },
+        { category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, tax: null, description: "", parentId: null },
+        { category: "miete", ownAccountId: null, taxRate: 700, net: 10_000, tax: null, description: "", parentId: null },
+      ],
+      amounts: [],
+      statedGross: null,
+      abrechnung: { aufwand: 34_500, zahlungen: [30_000], saldo: 4_500, kostensumme: 34_500, betrag: 4_500 },
+    });
+    const original = (await documents.getDocument(id))!;
+    expect(original.document.abrechnung).toEqual({ aufwand: 34_500, zahlungen: [30_000], saldo: 4_500, kostensumme: 34_500, betrag: 4_500 });
+
+    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+    const copy = (await documents.getDocument(copyId))!;
+    // Der Merker bleibt, sonst mischen sich die Kostenpositionen mit den Differenz-Steuern (#3212)
+    expect(copy.document.abrechnung).toEqual(original.document.abrechnung);
+    expect(copy.document.gross).toBe(original.document.gross);
+    expect(copy.amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual(original.amounts.map((a) => [a.taxRate, a.net, a.tax]));
+    expect(copy.positionen.map((p) => [p.category, p.taxRate, p.net])).toEqual(original.positionen.map((p) => [p.category, p.taxRate, p.net]));
+    expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).toEqual([]);
+    await documents.bookDocument(actor, copyId);
+    const [gebucht] = await sql<{ sollen: number; netto: number }[]>`select
+      sum(l.debit)::int as sollen,
+      sum(case when l.account = '4210' then l.debit - l.credit else 0 end)::int as netto
+      from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_id = ${copyId}`;
+    // Gebucht ist die Differenz von 45,00 € brutto, der Nettoaufwand 39,23 € auf 4210
+    expect(gebucht).toEqual({ sollen: 4_500, netto: 3_923 });
+  });
+
+  it("behält auch bei einer Abrechnung mit einer Kostenposition die Position statt sie in eine Kategorie zu falten (#3212)", async () => {
+    await reset("SKR03", "ist");
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: "AW-2026-78",
+      documentDate: "2026-11-04",
+      dueDate: null,
+      category: null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: [{ category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, tax: null, description: "", parentId: null }],
+      amounts: [],
+      statedGross: null,
+      abrechnung: { aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 },
+    });
+
+    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+    const copy = (await documents.getDocument(copyId))!;
+    expect(copy.document.abrechnung).toEqual({ aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 });
+    expect(copy.document.category).toBeNull();
+    expect(copy.positionen.map((p) => [p.category, p.taxRate, p.net])).toEqual([["miete", 1900, 10_000]]);
+    expect(copy.amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([[1900, 1_597, 303]]);
+    expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).toEqual([]);
+  });
+
   it("übernimmt eine Aufteilung in Fremdwährung aus dem bisherigen Formular mit den Beträgen laut Beleg", async () => {
     await reset("SKR03", "soll");
     // Das bisherige Formular behält eine Aufteilung, wenn die Währung danach umgestellt wird; ihre Zeilen haben kein

@@ -46,13 +46,11 @@ function Angabe({ name, legend, hint }: { name: string; legend: string; hint: st
 export function Hinterlegung({
   year,
   stichtag,
-  today,
   stand,
   closed,
 }: {
   year: number;
   stichtag: string;
-  today: string;
   stand: HinterlegungStand;
   closed: boolean;
 }) {
@@ -145,7 +143,7 @@ export function Hinterlegung({
           </button>
         </div>
       </form>
-      {(closed || stand.hinterlegt) && <Hinterlegt year={year} stichtag={stichtag} today={today} hinterlegt={stand.hinterlegt} />}
+      {(closed || stand.hinterlegt) && <Hinterlegt year={year} stichtag={stichtag} hinterlegt={stand.hinterlegt} />}
     </section>
   );
 }
@@ -193,7 +191,7 @@ function Maengel({ maengel }: { maengel: string[] }) {
 }
 
 /** Vermerk „Hinterlegt“ unter dem Formular (#2174): nach dem Abschluss vermerken, danach Tag und Zurücknehmen */
-function Hinterlegt({ year, stichtag, today, hinterlegt }: { year: number; stichtag: string; today: string; hinterlegt: HinterlegungStand["hinterlegt"] }) {
+function Hinterlegt({ year, stichtag, hinterlegt }: { year: number; stichtag: string; hinterlegt: HinterlegungStand["hinterlegt"] }) {
   return (
     <section className="stack" style={{ gap: 8, maxWidth: 760 }} aria-labelledby="hinterlegt-heading">
       <h3 id="hinterlegt-heading" style={{ margin: 0 }}>
@@ -204,7 +202,7 @@ function Hinterlegt({ year, stichtag, today, hinterlegt }: { year: number; stich
           Hast du die Bilanz hochgeladen oder hat die Steuerberatung sie hinterlegt, hältst du hier den Tag fest. Der Schritt „Hinterlegen“ ist damit erledigt.
         </p>
       )}
-      <AbschlussVermerk art="hinterlegung" year={year} stichtag={stichtag} today={today} vermerk={hinterlegt} />
+      <AbschlussVermerk art="hinterlegung" year={year} stichtag={stichtag} vermerk={hinterlegt} />
     </section>
   );
 }
