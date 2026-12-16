@@ -41,6 +41,8 @@ export interface DauerbelegBetrag {
   category: ExpenseCategory;
   /** Freie Beschreibung der Position, wie am Beleg (#1975) */
   description?: string;
+  kost1Id?: string | null;
+  kost2Id?: string | null;
   /** Stabiler Schlüssel der Zeile (UUID), auf den ein Privatanteil verweist; bleibt, wenn sich Zeilen verschieben */
   key?: string;
   /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
@@ -53,7 +55,7 @@ export interface DauerbelegBetrag {
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
-export interface DauerbelegPosition {
+export interface DauerbelegPosition extends Pick<DauerbelegBetrag, "kost1Id" | "kost2Id"> {
   category: ExpenseCategory;
   description: string;
   taxRate: BasisPoints;
@@ -99,6 +101,10 @@ function alsPositionen(zeilen: readonly DauerbelegBetrag[]): DauerbelegPosition[
       taxRate: a.taxRate,
       net: a.net,
       tax: a.tax,
+      // Die Felder 37 und 38 des DATEV-Buchungsstapels führen KOST1 und KOST2 getrennt.
+      // https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch
+      ...(a.kost1Id == null ? {} : { kost1Id: a.kost1Id }),
+      ...(a.kost2Id == null ? {} : { kost2Id: a.kost2Id }),
       ...(parentId === undefined ? {} : { parentId }),
       ...(a.allocation ? { allocation: a.allocation } : {}),
     };

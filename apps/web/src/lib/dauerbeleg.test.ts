@@ -438,6 +438,24 @@ describe("Fläche in einer gespeicherten Vorlage laden und speichern (#2812)", (
     expect(dauerbelegProbleme({ ...vorlageMiete, amounts: breiter as DauerbelegBetrag[] })).toEqual([]);
   });
 
+  it("behält KOST1 und KOST2 nach dem Öffnen und der Flächenteilung nur an der Aufwandsposition", () => {
+    const kost1Id = "11111111-1111-4111-8111-111111111111";
+    const kost2Id = "22222222-2222-4222-8222-222222222222";
+    const mitKostenstellen = gespeichert.map((zeile, i) => (i === 0 ? { ...zeile, kost1Id, kost2Id } : zeile));
+    const geladen = zeilenAusVorlage(mitKostenstellen);
+    const formular = geladen.map((a, i) => betragszeileAusVorlage(i + 1, a, true, nullNebenBetrag(geladen, i)));
+    const betraege = formular.map((z) => ({
+      taxRate: z.taxRate as VorlagenBetrag["taxRate"],
+      net: parseEuro(z.net) ?? 0,
+      tax: parseEuro(z.tax) ?? 0,
+    }));
+    const wieder = formularBetraege(betraege, formular);
+    expect(wieder[0]).toMatchObject({ net: 18_370, tax: 3_490, kost1Id, kost2Id });
+    expect(wieder[1]).toMatchObject({ net: 81_630, tax: 15_510, parentKey: MIETE, allocation });
+    expect(wieder[1]).not.toHaveProperty("kost1Id");
+    expect(wieder[1]).not.toHaveProperty("kost2Id");
+  });
+
   it("die Übersicht der Vorlagen zeigt als Brutto den ganzen Betrag je Termin, nicht zweimal", () => {
     // Listet die Übersicht (dauerbelege/index.tsx) die Zeilen der Vorlage auf, ergeben Rest und Entnahme zusammen die Miete
     expect(dauerbelegSummen(gespeichert as DauerbelegBetrag[])).toEqual({ net: 100_000, tax: 19_000, gross: 119_000 });

@@ -51,13 +51,13 @@ export type VorlagenBetrag = DauerbelegValues["amounts"][number];
  */
 export function vorlagenBetraege(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
-  zeilen: readonly {
+  zeilen: readonly (Pick<VorlagenBetrag, "kost1Id" | "kost2Id"> & {
     category?: string | null;
     description?: string;
     zeilenKey?: string;
     parentKey?: string | null;
     allocation?: Allocation | null;
-  }[],
+  })[],
 ): {
   taxRate: VorlagenBetrag["taxRate"];
   net: number;
@@ -67,13 +67,17 @@ export function vorlagenBetraege(
   key?: string;
   parentKey?: string;
   allocation?: Allocation;
+  kost1Id?: string;
+  kost2Id?: string;
 }[] {
   const gespeichert = betraege.map((betrag, i) => {
-    const { category, description, zeilenKey, allocation } = zeilen[i]!;
+    const { category, description, zeilenKey, allocation, kost1Id, kost2Id } = zeilen[i]!;
     return {
       ...betrag,
       category: category ?? "",
       description: description ?? "",
+      ...(kost1Id == null ? {} : { kost1Id }),
+      ...(kost2Id == null ? {} : { kost2Id }),
       ...(zeilenKey ? { key: zeilenKey } : {}),
       ...(allocation ? { allocation } : {}),
     };
@@ -106,6 +110,9 @@ export function aendereVorlagenZeile(zeilen: readonly Betragszeile[], key: numbe
 
 /** Eine Entnahme mit Verweis auf ihre Position (#1975, #2812): Ihr Satz ist der der Position, eine je Position */
 const mitVerweis = (z: { category?: string | null; parentKey?: string | null }) => z.category === PRIVATENTNAHME && Boolean(z.parentKey);
+
+/** Eine Entnahme mit Fläche hängt an ihrer Position und zählt nicht als eigene sichtbare Position (#2812). */
+export const dauerbelegUnterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey != null;
 
 /**
  * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).
@@ -201,13 +208,13 @@ export function zeilenAusVorlage(amounts: readonly VorlagenBetrag[]): VorlagenBe
  */
 export function formularBetraege(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
-  zeilen: readonly {
+  zeilen: readonly (Pick<VorlagenBetrag, "kost1Id" | "kost2Id"> & {
     category?: string | null;
     description?: string;
     zeilenKey?: string;
     parentKey?: string | null;
     flaeche?: FlaecheText;
-  }[],
+  })[],
 ): VorlagenBetrag[] {
   const { betraege: geteilt, allocation } = flaechenBetraege(betraege, zeilen);
   return vorlagenBetraege(

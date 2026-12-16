@@ -521,7 +521,7 @@ Am Desktop ist die offene Liste ein Popover in der obersten Ebene (`popover="man
 
 - **Seite:** darunter, linksbündig, mindestens so breit wie das Feld. Ist sie breiter als ein schmales Feld (Steuersatz am Beleg) und fehlt rechts der Platz, steht sie rechtsbündig.
 - **Oben oder unten:** Passt sie unten nicht ganz, steht sie darüber; passt sie weder unten noch oben ganz, auf der Seite mit mehr Platz bis kurz vor den Fensterrand.
-- **Rollen:** Rollt die Seite oder das Formular, folgt sie dem Feld. Die Pfeiltasten rollen nur die Liste, nie die Seite. Rollt ein Hilfsmittel einen Eintrag ins Bild, der über Seitenkopf oder Aktionsleiste liegt, rollt die Seite auch nicht: Solange die Liste offen ist, gilt das `scroll-padding` der Seite oben und unten nicht.
+- **Rollen:** Rollt die Seite oder das Formular, folgt sie dem Feld. Beim Überfahren bleibt die Liste stehen, auch wenn ein Eintrag am Rand nur teilweise sichtbar ist. Die Pfeiltasten rollen nur die Liste, nie die Seite. Rollt ein Hilfsmittel einen Eintrag ins Bild, der über Seitenkopf oder Aktionsleiste liegt, rollt die Seite auch nicht: Solange die Liste offen ist, gilt das `scroll-padding` der Seite oben und unten nicht.
 - **Schließen:** Ist vom Feld nichts mehr zu sehen, weil es aus seinem Bereich gerollt ist oder dort unter dessen stehender Leiste liegt (Knopfzeile des Dialogs), schließt sie ohne Wahl: Nur ausgeblendet ließe sie sich weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht.
 
 Die Fläche beim Überfahren ist in `Select` und `Combobox` dieselbe Tönung wie am aktiven Eintrag (`--accent-tint`) und gilt nur mit Maus (`@media (hover: hover)`): Auf Touchgeräten bliebe sie an der zuletzt getippten Zeile hängen, neben der aktiven.

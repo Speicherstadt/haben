@@ -3369,3 +3369,99 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });
+
+test("Dauerbeleg: Kostenstellen je Position bleiben nach dem Speichern erhalten (#2521)", async () => {
+  const datenbank = databaseUrlFuer(DURCHLAUF);
+  const sql = testClient(datenbank, { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-dauerbeleg', true)`;
+      await tx`insert into cost_centers (dimension, code, name, created_by)
+        values ('kost1', 'MIETE', 'Büromiete', 'e2e-dauerbeleg'), ('kost2', 'NORD', 'Standort Nord', 'e2e-dauerbeleg')`;
+    });
+  } finally {
+    await sql.end();
+  }
+  await go("/dauerbelege/neu");
+  await page.getByLabel("Bezeichnung").fill("Miete mit Kostenstellen");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
+  const kategorie = page.getByRole("combobox", { name: "Kategorie Position 1", exact: true });
+  await waehleKategorie(kategorie, "miete");
+  await page.getByLabel("Erster Beleg am").fill(day(30));
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Mietvertrag\n%%EOF\n") }]);
+  await betragFeld(page, "Betrag", 1).fill("119,00");
+
+  const abschnitt = page.getByText("Kostenstellen je Position", { exact: true });
+  await waehleKategorie(kategorie, "einfuhrumsatzsteuer");
+  await expect(abschnitt).toBeHidden();
+  await waehleKategorie(kategorie, "miete");
+  const kost1 = page.getByRole("combobox", { name: "KOST1 Position 1", exact: true });
+  const kost2 = page.getByRole("combobox", { name: "KOST2 Position 1", exact: true });
+  await expect(kost1).toBeHidden();
+  await abschnitt.click();
+  await expect(kost1).toHaveAttribute("aria-haspopup", "listbox");
+  await expect(kost1).toHaveText("Ohne Kostenstelle");
+  await expect(kost2).toHaveText("Ohne Kostenstelle");
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  const brutto = betragFeld(page, "Brutto", 1);
+  await brutto.fill("119,005");
+  await pickOption(kost1, "MIETE Büromiete");
+  await pickOption(kost2, "NORD Standort Nord");
+  await expect(brutto).toHaveValue("119,005");
+  await brutto.fill("119,00");
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+
+  await page.reload();
+  await warteAufHydrierung(page);
+  await abschnitt.click();
+  await expect(kost1).toHaveText("MIETE Büromiete");
+  await expect(kost2).toHaveText("NORD Standort Nord");
+
+  const archiv = testClient(datenbank, { max: 1 });
+  try {
+    await archiv.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-dauerbeleg', true)`;
+      await tx`update cost_centers set archived_at = now() where code in ('MIETE', 'NORD')`;
+    });
+  } finally {
+    await archiv.end();
+  }
+  const vorher = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.reload();
+    await warteAufHydrierung(page);
+    await abschnitt.click();
+    await expect(kost1).toHaveText("MIETE Büromiete");
+    await expect(kost2).toHaveText("NORD Standort Nord");
+    await kost1.click();
+    const miete = (await optionList(kost1)).getByRole("option", { name: "MIETE Büromiete", exact: true });
+    await expect(miete).toHaveAttribute("aria-disabled", "true");
+    await (await optionList(kost1)).getByRole("option", { name: "Ohne Kostenstelle", exact: true }).click();
+    await expect(kost2).toHaveAttribute("aria-haspopup", "dialog");
+    await kost2.click();
+    const nord = (await optionList(kost2)).getByRole("option", { name: "NORD Standort Nord", exact: true });
+    await expect(nord).toHaveAttribute("aria-disabled", "true");
+    await (await optionList(kost2)).getByRole("option", { name: "Ohne Kostenstelle", exact: true }).click();
+    await expect(kost2).toHaveText("Ohne Kostenstelle");
+    await expect(kost2).toBeFocused();
+    const ausklappen = page.getByRole("region", { name: "Kostenstellen je Position", exact: true }).locator("summary");
+    await ausklappen.press("Enter");
+    await expect(kost2).toBeHidden();
+    await expect(ausklappen).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Weitere Aktionen", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Gespeichert. Die Änderung gilt für künftige Belege.")).toBeVisible();
+    await page.reload();
+    await warteAufHydrierung(page);
+    await expect(ausklappen.getByText(/\d+ zugeordnet/)).toHaveCount(0);
+  } finally {
+    await page.setViewportSize(vorher);
+  }
+});

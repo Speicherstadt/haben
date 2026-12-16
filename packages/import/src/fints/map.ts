@@ -18,9 +18,9 @@ export function fintsCents(value: number): Cents | null {
 }
 
 /**
- * Tag eines Datums aus lib-fints als YYYY-MM-DD. Die Bibliothek legt Tage ohne Uhrzeit (MT940, CAMT `Dt`) als lokale
- * Mitternacht oder lokalen Mittag an; die lokalen Felder geben deshalb den Tag der Bank, toISOString könnte je nach
- * Zeitzone einen Tag daneben liegen.
+ * Tag eines Datums aus lib-fints als YYYY-MM-DD. Die Bibliothek legt Tage ohne Uhrzeit (MT940, CAMT, dort
+ * kürzt camt-tage.ts vorher Uhrzeit und Offset weg) als lokale Mitternacht oder lokalen Mittag an; die lokalen Felder geben
+ * deshalb den Tag der Bank, toISOString könnte je nach Zeitzone einen Tag daneben liegen.
  */
 export function fintsDay(date: Date | undefined): string | undefined {
   if (!date || Number.isNaN(date.getTime())) return undefined;
