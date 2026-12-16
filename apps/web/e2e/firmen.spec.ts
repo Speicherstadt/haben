@@ -1,9 +1,8 @@
 import { expect, type Locator, test, type Page } from "@playwright/test";
-import { type ChildProcess, spawn } from "node:child_process";
+import { firmenServer } from "./firmen-server.ts";
 import { ANONYMOUS } from "./daten.ts";
-import { ANDERE_FIRMEN, appDatabaseUrlFuer, BETREIBER, FIRMEN_VIELE_PORT, habenFirmen } from "./durchlaeufe.ts";
+import { ANDERE_FIRMEN, BETREIBER } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
-import { serverEnvironment } from "./server-env.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -345,50 +344,37 @@ test("Betreiber: die Anmeldeseite zeigt Name und Links, hell und dunkel, am Hand
  * hängen nicht am Port). Wie beenden.spec.ts nur gegen den gebauten Server (E2E_SERVER_COMMAND).
  */
 test.describe("mit 20 anderen Firmen", () => {
-  const command = process.env.E2E_SERVER_COMMAND;
-  const adresse = `http://localhost:${FIRMEN_VIELE_PORT}`;
-  const viele = [SUED, ...Array.from({ length: 19 }, (_, i) => ({ name: `Filiale ${i + 1}`, url: `https://filiale${i + 1}.example.de` }))];
-  let server: ChildProcess;
+  const adresse = firmenServer();
 
-  test.skip(!command, "nur gegen den gebauten Server (E2E_SERVER_COMMAND)");
-
-  test.beforeAll(async () => {
-    // exec: kill() trifft den Server selbst, nicht nur die Shell
-    server = spawn("sh", ["-c", `exec ${command}`], {
-      stdio: ["ignore", "pipe", "pipe"],
-      env: serverEnvironment({
-        ...process.env,
-        DATABASE_URL: appDatabaseUrlFuer("firmen", "firmen-viele"),
-        PORT: String(FIRMEN_VIELE_PORT),
-        BETTER_AUTH_URL: adresse,
-        BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
-        HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? Buffer.alloc(32, 7).toString("base64"),
-        HABEN_SCHEDULER: "off",
-        HABEN_SETUP_CODE: "e2e-einrichtungscode",
-        HABEN_FIRMEN: habenFirmen(adresse, viele),
-      }),
-    });
-    // In der CI ist der Server nach wenigen Sekunden da, gelegentlich aber nicht nach 30 (Ursache offen): mehr Zeit,
-    // und die Ausgabe des Servers steht in der Fehlermeldung, falls er trotzdem nicht hochkommt
-    let ausgabe = "";
-    const mitschreiben = (teil: Buffer) => (ausgabe = (ausgabe + teil.toString()).slice(-4_000));
-    server.stdout?.on("data", mitschreiben);
-    server.stderr?.on("data", mitschreiben);
-    const ende = Date.now() + 60_000;
-    while (Date.now() < ende) {
-      if (server.exitCode !== null || server.signalCode !== null) {
-        throw new Error(`Server beendet (${server.exitCode ?? server.signalCode}):\n${ausgabe}`);
-      }
-      // Mit Zeitgrenze: Eine hängende Anfrage verbrauchte sonst die ganze Wartezeit
-      const antwort = await fetch(`${adresse}/login`, { signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
-      if (antwort && antwort.status < 500) return;
-      await new Promise((weiter) => setTimeout(weiter, 250));
+  test("zeigt die Marke der Instanz schon bei der Anmeldung und behält sie beim Seitenwechsel", async ({ browser }) => {
+    const anonym = await browser.newContext(ANONYMOUS);
+    try {
+      const login = await anonym.newPage();
+      const antwort = await login.goto(`${adresse}/login`);
+      expect(await antwort!.text()).toContain("<title>Anmelden · Studio Nord</title>");
+      await expect(login).toHaveTitle("Anmelden · Studio Nord");
+      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-hell.svg\?v=/);
+      await login.emulateMedia({ colorScheme: "dark" });
+      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
+      await expect(login.locator('link[rel="icon"]')).toHaveAttribute("href", /symbol.svg\?v=/);
+      const manifest = await anonym.request.get(`${adresse}/manifest.webmanifest`);
+      expect(await manifest.json()).toMatchObject({ short_name: "Studio Nord" });
+      expect((await anonym.request.get(`${adresse}/api/betreiber/betreiber.toml`)).status()).toBe(404);
+    } finally {
+      await anonym.close();
     }
-    throw new Error(`Server unter ${adresse} nach 60 s nicht erreichbar:\n${ausgabe}`);
-  });
-
-  test.afterAll(() => {
-    server?.kill("SIGKILL");
+    await gehe(page, `${adresse}/`);
+    await expect(nav().locator(".nav-schriftzug")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
+    await expect(nav().locator(".brand-firma")).toHaveText(FIRMA);
+    await nav().getByRole("link", { name: "Belege", exact: true }).click();
+    await expect(page).toHaveTitle("Belege · Studio Nord");
+    await nav().getByRole("button", { name: "Seitenleiste einklappen" }).click();
+    await expect(nav().locator(".produkt-symbol")).toBeVisible();
+    await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(nav().locator(".produkt-symbol")).toBeVisible();
+    await expect(nav().locator(".produktname")).toHaveText("Studio Nord");
+    await page.setViewportSize(DESKTOP);
   });
 
   test("grenzt die Liste über das Suchfeld ein", async () => {

@@ -1,3 +1,4 @@
+import { produktname } from "../lib/produktname.ts";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -110,7 +111,7 @@ export function NavMarkCard({ color, logo, logoSha256 }: { color: string | null;
         </fieldset>
         <div className="nav-mark-preview" aria-hidden="true">
           <NavMarkSymbol mark={vorschau} />
-          Haben
+          {produktname()}
         </div>
       </div>
       <div className="actions">

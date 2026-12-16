@@ -216,6 +216,7 @@ const envSchema = z
       .string()
       .optional()
       .transform((value) => (value?.trim() ? (parseOrigin(value.trim()) ?? value) : undefined)),
+    HABEN_BETREIBER_DIR: z.string().optional(),
     /** Wer die Instanz für andere betreibt (#949): „Betrieben von <Name>“ unten in der Navigation und auf der Anmeldeseite; ohne die vier Variablen ändert sich nichts */
     HABEN_BETREIBER_NAME: z.string().trim().min(1).max(80).optional(),
     /** Wohin sich Nutzer bei Problemen wenden (Support nach § 7 ERiC-Lizenzvertrag); nur https */

@@ -229,6 +229,38 @@ Farbe und Logo sind das [Zeichen in der Navigation](einrichtung.md#zeichen-in-de
 
 Nach einer Änderung an `PORTAL_FIRMEN` startest du das Firmenportal mit `docker compose up -d` neu (`restart` liest die `.env` nicht neu), nach neuen Logos genügt `docker compose restart`.
 
+## Eigene Marke
+
+Für eine gehostete Instanz kannst du den Produktnamen in Tab, Navigation, Zugangsseiten und installierter App ersetzen. Das [Zeichen der Firma](einrichtung.md#zeichen-in-der-navigation), die Betreiberangaben, die Version und „Quellcode (AGPL)“ bleiben erhalten.
+
+Lege neben `compose.yml` das Verzeichnis `betreiber` an. Trage `HABEN_BETREIBER_DIR=/etc/haben/betreiber` in die `.env` ein und ergänze in `compose.override.yml` den Lesezugriff für die App.
+
+```yaml
+services:
+  app:
+    volumes:
+      - ./betreiber:/etc/haben/betreiber:ro
+```
+
+Für den Namen genügt `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `produktname`.
+
+```toml
+[marke]
+produktname = "Studio Nord"
+```
+
+| Datei | Verwendung |
+| --- | --- |
+| `zeichen-auf-dunkel.svg` | Schriftzug auf der dunklen Navigation und den dunklen Zugangsseiten |
+| `zeichen-auf-hell.svg` | Schriftzug auf hellen Zugangsseiten |
+| `symbol.svg` | Quadratisches Symbol für Browser-Tab, eingeklappte Navigation und Kopfzeile am Handy |
+| `icon-512.png`, `icon-maskable-512.png` | Installierte App und Apple-Symbol, je 512 × 512 Pixel. Beim maskierbaren Symbol bleibt das Motiv in der Mitte |
+| `schrift.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
+
+Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
+
+Starte mit `docker compose up -d`. Unbekannte Felder und ungültige Formate verhindern den Start. Nach Änderungen an den Dateien genügt `docker compose restart app`. Geänderte Dateien bekommen eine neue Adresse, unveränderte bleiben im Browser-Cache.
+
 ## Für andere betreiben
 
 Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernimmst du Pflichten, die bei einer eigenen Instanz nicht anfallen. Diese Liste ist keine Rechtsberatung: Lass Vertrag, AGB und Auftragsverarbeitung von einer Anwältin oder einem Anwalt für IT- und Steuerrecht prüfen, bevor du anbietest.

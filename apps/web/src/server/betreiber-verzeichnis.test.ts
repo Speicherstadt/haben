@@ -1,0 +1,105 @@
+import { copyFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { betreiberDatei, ladeBetreiberVerzeichnis } from "./betreiber-verzeichnis.ts";
+import { manifest } from "./manifest.ts";
+
+const ordner = () => mkdtempSync(join(tmpdir(), "betreiber-"));
+const request = (pfad: string) => new Request(new URL(pfad, "https://buchhaltung.example"));
+const svg = '<svg xmlns="http://www.w3.org/2000/svg"><title>Nord</title></svg>';
+
+it("ohne Verzeichnis oder mit leerer ConfigMap bleibt das Manifest von Haben erhalten", async () => {
+  for (const pfad of [undefined, "", ordner()]) {
+    const { marke, dateien } = ladeBetreiberVerzeichnis(pfad);
+    expect(JSON.stringify(marke)).toBe("{}");
+    expect(dateien.size).toBe(0);
+    const antwort = manifest(marke);
+    expect(antwort.headers.get("cache-control")).toBe("no-cache");
+    expect(antwort.headers.get("content-type")).toBe("application/manifest+json");
+    expect(await antwort.json()).toMatchObject({
+      name: "Haben – Buchhaltung",
+      short_name: "Haben",
+      start_url: "/",
+      display: "standalone",
+      icons: [{ src: "/icon-192.png" }, { src: "/icon-512.png" }, { src: "/icon-maskable-512.png", purpose: "maskable" }, { src: "/favicon.svg" }],
+      share_target: { action: "/api/belege/teilen" },
+    });
+  }
+});
+
+it.each([
+  ["betreiber.toml", "[marke", /TOML/],
+  ["betreiber.toml", "[marke]\nproduktnam='Nord'", /marke\.produktnam.*unbekannt/],
+  ["betreiber.toml", "[unbekannt]", /unbekannt/],
+  ["betreiber.toml", "[marke]\nproduktname=42", /marke\.produktname/],
+  ["betreiber.toml", "[marke]\nproduktname='  '", /marke\.produktname/],
+  ["symbol.svg", "<html></html>", /SVG/],
+  ["zeichen-auf-hell.svg", "<svg>", /SVG/],
+  ["icon-512.png", "keine Grafik", /512/],
+  ["schrift.woff2", "wOF2", /WOFF2/],
+  ["zeichen-auf-dunkel.svg", Buffer.alloc(1024 * 1024 + 1), /1 MiB/],
+] as const)("verweigert den Start bei %s mit Dateiname und Grund (%#)", (name, inhalt, grund) => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, name), inhalt);
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(new RegExp(`^${name}: .*${grund.source}`));
+});
+
+it("akzeptiert ConfigMap-Verweise nach innen, lehnt fremde Ziele und Unterverzeichnisse ab", () => {
+  const pfad = ordner();
+  mkdirSync(join(pfad, "..version"));
+  writeFileSync(join(pfad, "..version", "symbol.svg"), svg);
+  symlinkSync("..version/symbol.svg", join(pfad, "symbol.svg"));
+  expect(ladeBetreiberVerzeichnis(pfad).marke.symbol).toBeDefined();
+  const fremd = join(ordner(), "logo.svg");
+  writeFileSync(fremd, svg);
+  symlinkSync(fremd, join(pfad, "zeichen-auf-hell.svg"));
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/zeichen-auf-hell.svg.*außerhalb/);
+  const anderer = ordner();
+  mkdirSync(join(anderer, "betreiber.toml"));
+  expect(() => ladeBetreiberVerzeichnis(anderer)).toThrow(/betreiber.toml.*Datei/);
+});
+
+it("liefert bis zum Neustart den alten Stand und gibt eine veraltete Adresse danach nicht wieder frei", async () => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "symbol.svg"), svg);
+  const alt = ladeBetreiberVerzeichnis(pfad);
+  const url = alt.marke.symbol!;
+  writeFileSync(join(pfad, "symbol.svg"), svg.replace("Nord", "West"));
+  const antwort = betreiberDatei(request(url), "symbol.svg", alt);
+  expect(await antwort.text()).toBe(svg);
+  expect(antwort.headers.get("content-type")).toBe("image/svg+xml");
+  expect(antwort.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  expect(antwort.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(antwort.headers.get("content-security-policy")).toMatch(/^sandbox;/);
+  const neu = ladeBetreiberVerzeichnis(pfad);
+  expect(neu.marke.symbol).not.toBe(url);
+  for (const adresse of [url, "/api/betreiber/symbol.svg", `${neu.marke.symbol}&v=alt`]) {
+    const fehler = betreiberDatei(request(adresse), "symbol.svg", neu);
+    expect(fehler.status).toBe(404);
+    expect(fehler.headers.get("cache-control")).toBe("no-store");
+  }
+  expect(await betreiberDatei(request(neu.marke.symbol!), "symbol.svg", neu).text()).toContain("West");
+});
+
+it("veröffentlicht nur Marke und Dateien aus der Liste und bindet die Schrift mit Prüfsumme ein", async () => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.toml"), "[marke]\nproduktname='Nord & West' # öffentlicher Name");
+  writeFileSync(join(pfad, "intern.svg"), svg);
+  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(pfad, "schrift.woff2"));
+  for (const icon of ["icon-512.png", "icon-maskable-512.png"]) copyFileSync(new URL(`../../public/${icon}`, import.meta.url), join(pfad, icon));
+  const stand = ladeBetreiberVerzeichnis(pfad);
+  expect(stand.marke.produktname).toBe("Nord & West");
+  for (const datei of ["betreiber.toml", "intern.svg", "__proto__", "../intern.svg"]) {
+    expect(betreiberDatei(request(`/api/betreiber/${datei}`), datei, stand).status).toBe(404);
+    expect(stand.dateien.has(datei)).toBe(false);
+  }
+  const css = await betreiberDatei(request(stand.marke.css!), "betreiber.css", stand).text();
+  expect(css).toContain(stand.dateien.get("schrift.woff2")!.adresse);
+  expect(css).toContain("--sans:Betreiberschrift");
+  expect(await manifest(stand.marke).json()).toMatchObject({
+    name: "Nord & West",
+    short_name: "Nord & West",
+    icons: [{ src: stand.marke.icon }, { src: stand.marke.maskierbar, purpose: "maskable" }],
+  });
+});

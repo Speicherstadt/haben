@@ -1,0 +1,153 @@
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
+import { z } from "zod";
+
+// Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.
+declare const Bun: { TOML: { parse(text: string): unknown } };
+
+const konfiguration = z.strictObject({
+  marke: z.strictObject({ produktname: z.string().trim().min(1).max(80).optional() }).optional(),
+});
+
+function leseToml(datei: Buffer) {
+  const daten = Bun.TOML.parse(new TextDecoder("utf-8", { fatal: true }).decode(datei));
+  const result = konfiguration.safeParse(daten);
+  if (result.success) return result.data;
+  throw new Error(
+    result.error.issues
+      .map((fehler) => {
+        const feld = fehler.path.join(".");
+        if (fehler.code === "unrecognized_keys") return `${fehler.keys.map((key) => [feld, key].filter(Boolean).join(".")).join(", ")}: unbekanntes Feld`;
+        return `${feld}: ${fehler.message}`;
+      })
+      .join(", "),
+  );
+}
+
+const SVG = "image/svg+xml";
+const TYPEN = {
+  "zeichen-auf-hell.svg": SVG,
+  "zeichen-auf-dunkel.svg": SVG,
+  "symbol.svg": SVG,
+  "icon-512.png": "image/png",
+  "icon-maskable-512.png": "image/png",
+  "schrift.woff2": "font/woff2",
+  "betreiber.css": "text/css",
+} as const;
+type Name = keyof typeof TYPEN;
+
+function pruefeFormat(typ: string, daten: Buffer) {
+  switch (typ) {
+    case SVG: {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(daten);
+      if (!/^\s*(?:(?:<\?xml[^?]*\?>|<!--[\s\S]*?-->)\s*)*<svg(?=[\s/>])[^>]*(?:\/>|>[\s\S]*<\/svg\s*>)\s*$/.test(text)) throw new Error("SVG erwartet");
+      break;
+    }
+    case "image/png":
+      if (
+        daten.length < 45 ||
+        daten.toString("hex", 0, 16) !== "89504e470d0a1a0a0000000d49484452" ||
+        daten.readUInt32BE(16) !== 512 ||
+        daten.readUInt32BE(20) !== 512 ||
+        daten.subarray(-8, -4).toString("ascii") !== "IEND"
+      )
+        throw new Error("PNG mit 512 × 512 Pixeln erwartet");
+      break;
+    case "font/woff2":
+      if (daten.length < 48 || daten.toString("ascii", 0, 4) !== "wOF2" || daten.readUInt32BE(8) !== daten.length || !daten.readUInt16BE(12))
+        throw new Error("WOFF2 erwartet");
+  }
+}
+
+function lies<T>(ordner: string, name: string, lesen: (daten: Buffer) => T): T | undefined {
+  try {
+    const pfad = join(ordner, name);
+    if (!lstatSync(pfad, { throwIfNoEntry: false })) return undefined;
+    // ConfigMaps verlinken auf eine Version im selben Verzeichnis. Ein Verweis nach außen darf keine Datei veröffentlichen.
+    const ziel = realpathSync(pfad);
+    if (!ziel.startsWith(ordner + sep)) throw new Error("Verweis außerhalb des Betreiber-Verzeichnisses");
+    const info = statSync(ziel);
+    if (!info.isFile()) throw new Error("reguläre Datei erwartet");
+    if (info.size > 1024 * 1024) throw new Error("größer als 1 MiB");
+    return lesen(readFileSync(ziel));
+  } catch (error) {
+    throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+interface Datei {
+  daten: Buffer;
+  typ: string;
+  adresse: string;
+}
+
+export interface Marke {
+  produktname?: string;
+  hell?: string;
+  dunkel?: string;
+  symbol?: string;
+  icon?: string;
+  maskierbar?: string;
+  css?: string;
+}
+
+function datei(name: Name, daten: Buffer): Datei {
+  const hash = createHash("sha256").update(daten).digest("hex");
+  return { daten, typ: TYPEN[name], adresse: `/api/betreiber/${name}?v=${hash}` };
+}
+
+export function ladeBetreiberVerzeichnis(pfad?: string): { marke: Marke; dateien: Map<string, Datei> } {
+  const dateien = new Map<string, Datei>();
+  if (!pfad) return { marke: {}, dateien };
+  const ordner = realpathSync(pfad);
+  if (!statSync(ordner).isDirectory()) throw new Error(`HABEN_BETREIBER_DIR: ${pfad} ist kein Verzeichnis`);
+  const config = lies(ordner, "betreiber.toml", leseToml);
+  function laden(name: Name) {
+    return lies(ordner, name, (daten) => {
+      pruefeFormat(TYPEN[name], daten);
+      const asset = datei(name, daten);
+      dateien.set(name, asset);
+      return asset.adresse;
+    });
+  }
+  const schrift = laden("schrift.woff2");
+  if (schrift) {
+    const css = Buffer.from(`@font-face{font-family:Betreiberschrift;src:url("${schrift}") format("woff2");font-display:swap;font-weight:100 900}
+:root{--sans:Betreiberschrift,"IBM Plex Sans",sans-serif}`);
+    dateien.set("betreiber.css", datei("betreiber.css", css));
+  }
+  const marke: Marke = {
+    produktname: config?.marke?.produktname,
+    hell: laden("zeichen-auf-hell.svg"),
+    dunkel: laden("zeichen-auf-dunkel.svg"),
+    symbol: laden("symbol.svg"),
+    icon: laden("icon-512.png"),
+    maskierbar: laden("icon-maskable-512.png"),
+    css: dateien.get("betreiber.css")?.adresse,
+  };
+  return { marke, dateien };
+}
+
+// Nitro-Plugins und SSR-Bundle haben je eine Kopie des Moduls. Beide brauchen genau den beim Start gelesenen Stand.
+const KEY = Symbol.for("haben.betreiberVerzeichnis");
+const state = globalThis as { [KEY]?: ReturnType<typeof ladeBetreiberVerzeichnis> };
+
+export function betreiberVerzeichnis(pfad?: string) {
+  state[KEY] ??= ladeBetreiberVerzeichnis(pfad);
+  return state[KEY];
+}
+
+export function betreiberDatei(request: Request, name: string, verzeichnis = betreiberVerzeichnis()) {
+  const asset = verzeichnis.dateien.get(name);
+  const url = new URL(request.url);
+  if (!asset || url.pathname + url.search !== asset.adresse) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  return new Response(new Uint8Array(asset.daten), {
+    headers: {
+      "Content-Type": asset.typ,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      ...(asset.typ === SVG ? { "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } : {}),
+    },
+  });
+}
