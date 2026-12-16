@@ -133,7 +133,7 @@ export async function umsatzEintragen(actor: string, input: UmsatzEintragenInput
       );
     }
     // Schon das Anlegen des Imports schreibt ins Änderungsprotokoll.
-    if (data.ziel) await lockPaymentTargets(tx, [data.ziel]);
+    if (data.ziel) await lockPaymentTargets(tx, [{ ...data.ziel, counterpartyIban: data.counterpartyIban }]);
     const transactionId = await umsatzAnlegen(tx, data.id, konto.id, {
       bookingDate: data.bookingDate,
       amount: data.amount,

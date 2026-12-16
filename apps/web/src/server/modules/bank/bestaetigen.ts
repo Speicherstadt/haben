@@ -41,7 +41,10 @@ export async function bestaetigeVorschlaege(actor: string, transactionIds: reado
     if (!row.bestaetigung) throw new BankError(`Für den Umsatz ${name(row)} gibt es keinen Vorschlag zum Bestätigen. Es wurde nichts gebucht.`);
     return { row, bestaetigung: row.bestaetigung };
   });
-  const ziele = vorschlaege.flatMap<Part>(({ bestaetigung }) => ("split" in bestaetigung ? bestaetigung.split.parts : [bestaetigung.input]));
+  const ziele = vorschlaege.flatMap(({ row, bestaetigung }) => {
+    const teile: Part[] = "split" in bestaetigung ? bestaetigung.split.parts : [bestaetigung.input];
+    return teile.map((teil) => ({ ...teil, counterpartyIban: row.counterpartyIban }));
+  });
   await withActor(actor, async (tx) => {
     await lockTransactions(tx, ids);
     await lockPaymentTargets(tx, ziele);

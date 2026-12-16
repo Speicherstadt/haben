@@ -294,7 +294,10 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   if (sum !== bank.open) {
     throw new BankError(`Die Teile ergeben ${sum / 100} €, offen sind ${bank.open / 100} €. Sie müssen genau den offenen Betrag ergeben.`);
   }
-  await lockPaymentTargets(tx, input.parts);
+  await lockPaymentTargets(
+    tx,
+    input.parts.map((part) => ({ ...part, counterpartyIban: bank.counterpartyIban })),
+  );
   const splitId = randomUUID();
   for (const part of input.parts) await bookPart(tx, company, bank, part, splitId);
 }

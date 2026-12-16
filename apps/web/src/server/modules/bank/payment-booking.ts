@@ -49,7 +49,7 @@ export async function lockTransactions(tx: Tx, ids: readonly string[]): Promise<
     .for("update");
 }
 
-type PaymentTarget = { kind: string; invoiceId?: string | null; documentId?: string | null };
+type PaymentTarget = { kind: string; invoiceId?: string | null; documentId?: string | null; counterpartyIban?: string | null };
 
 /**
  * Nach den Umsätzen, vor dem ersten Schreiben: Auch die letzte Teilzahlung darf mit gesperrtem Protokoll
@@ -63,6 +63,15 @@ export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget
   }
   const invoices = targets.flatMap((t) => (t.invoiceId ? [t.invoiceId] : []));
   await lockInvoices(tx, invoices);
+  // invoiceBooking ergänzt am Kontakt eine fehlende IBAN. Ob sie fehlt, kann sich bis zum UPDATE ändern.
+  // Deshalb bei Umsätzen mit IBAN die Kontakte der Rechnungen in fester Reihenfolge vor dem Protokoll sperren.
+  const mitIban = targets.flatMap((t) => (t.kind === "invoice" && t.invoiceId && t.counterpartyIban ? [t.invoiceId] : []));
+  if (mitIban.length) {
+    const i = schema.invoices;
+    const c = schema.contacts;
+    const contacts = tx.select({ id: i.contactId }).from(i).where(inArray(i.id, mitIban));
+    await tx.select({ id: c.id }).from(c).where(inArray(c.id, contacts)).orderBy(asc(c.id)).for("no key update");
+  }
 }
 
 /**

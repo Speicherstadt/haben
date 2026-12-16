@@ -93,7 +93,7 @@ async function allocateWithCorrectionsAndSkonto(
   if (bank.amount <= 0) throw new BankError("Korrekturen und Skonto gibt es nur bei einem Zahlungseingang.");
   await lockPaymentTargets(
     tx,
-    [invoiceId, ...korrekturen].map((id) => ({ kind: "invoice", invoiceId: id })),
+    [invoiceId, ...korrekturen].map((id) => ({ kind: "invoice", invoiceId: id, counterpartyIban: bank.counterpartyIban })),
   );
   const [invoice] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
   if (invoice?.kind !== "rechnung" || invoice.status !== "final") throw new BankError("Rechnung nicht zuordenbar.");
