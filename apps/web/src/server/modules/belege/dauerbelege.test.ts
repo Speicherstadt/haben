@@ -276,6 +276,16 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     expect(stand!.start_date).toBeNull();
   });
 
+  it("Anlegen mit ausdrücklich leerem Vertragsbeginn speichert null statt des ersten Termins (#3274)", async () => {
+    await reset();
+    // Das Formular schickt beim geleerten Feld startDate: null. Das ist „leer erlaubt“ und nicht „nicht gesetzt“ wie ein
+    // fehlender Schlüssel (der nimmt den ersten Termin, siehe der Fall oben), deshalb bleibt die Spalte NULL.
+    const leer = await dauer.createDauerbeleg(actor, miete({ name: "Ohne Beginn", nextDate: "2026-10-31", startDate: null }), vertrag("Ohne Beginn"));
+    expect(leer.startDate).toBeNull();
+    const [stand] = await sql`select start_date::text from recurring_documents where id = ${leer.id}`;
+    expect(stand!.start_date).toBeNull();
+  });
+
   it("Vertragsbeginn nach dem Ende: beim Anlegen und im Update gegen den wirksamen Wert abgewiesen (#3274)", async () => {
     await reset();
     await expect(dauer.createDauerbeleg(actor, miete({ nextDate: "2026-09-30", startDate: "2027-01-01", endDate: "2026-12-31" }), vertrag())).rejects.toThrow(
