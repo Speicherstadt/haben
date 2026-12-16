@@ -268,4 +268,19 @@ describe("Position duplizieren", () => {
       [3, "optional", false],
     ]);
   });
+
+  it("kopiert auch Positionen ohne kind und Preis (freier Lieferschein) und lässt die Überschrift am Original", () => {
+    const original = {
+      key: 1,
+      itemNumber: "LS-10",
+      description: "Hardware-Paket",
+      detail: "Mit Netzteil",
+      quantity: "2",
+      unit: "Stk.",
+      heading: "Lieferung 1",
+      subtotalAfter: false,
+    };
+    const result = duplizierePosition([original], 1, 2);
+    expect(result).toEqual([original, { ...original, key: 2, heading: null }]);
+  });
 });
