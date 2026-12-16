@@ -9,7 +9,7 @@ import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
 import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
 import { date, type FreeDeliveryNoteDraftInput, freeDeliveryNoteDraftSchema, freeDraftContent, freeLines } from "./delivery-notes-free.ts";
-import { earlierDeliveryDates, firstDelivered } from "./predecessors.ts";
+import { deliveryVersions } from "./predecessors.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { deliveryNoteContent } from "./order-documents.ts";
 import { assertDraftVersion, draftVersion } from "./draft-version.ts";
@@ -70,10 +70,9 @@ export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: strin
 
 /** Lieferdatum, Menge und Zeitpunkt des Festschreibens je Position der Lieferscheine, die für die Bestätigung zählen (wie `deliveredByConfirmation`) */
 export async function deliveriesOfConfirmation(q: Db | Tx, confirmationId: string): Promise<Delivery[]> {
-  const rows = await q.execute<{ date: string; position: number; quantity: string; recordedAt: number; earlierDates: string[] }>(sql`
-    select n.document ->> 'deliveryDate' as date, (l ->> 'position')::int as position, (l ->> 'quantity')::bigint as quantity,
-           ${firstDelivered(sql`n.id`, sql`(l -> 'position')`)} as "recordedAt",
-           ${earlierDeliveryDates(sql`n.id`, sql`(l -> 'position')`)} as "earlierDates"
+  const rows = await q.execute<{ position: number; quantity: string; versions: Delivery["versions"] }>(sql`
+    select (l ->> 'position')::int as position, (l ->> 'quantity')::bigint as quantity,
+           ${deliveryVersions(sql`n.id`, sql`(l -> 'position')`)} as versions
       from ${finals} n, jsonb_array_elements(n.document -> 'lines') l
      where n.order_confirmation_id = ${confirmationId} and ${activeDeliveryNote("n")}`);
   return rows.map((r) => ({ ...r, quantity: Number(r.quantity) }));

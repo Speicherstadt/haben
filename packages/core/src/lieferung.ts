@@ -30,10 +30,12 @@ export function deliveryOutsideServiceMonths(deliveryDate: string, { belegdatum,
 }
 
 /**
- * Gelieferte Menge einer Position; `recordedAt` = wann der Lieferschein, bei einer Korrektur der erste mit dieser Position,
- * festgeschrieben wurde (ms), `earlierDates` = die Lieferdaten vor den Korrekturen
+ * Gelieferte Menge einer Position. `versions` = das Lieferdatum und wann es festgeschrieben wurde (ms), älteste zuerst: der
+ * erste Lieferschein mit dieser Position, danach seine Korrekturen. Die letzte gilt.
  */
-export type Delivery = { date: string; position: number; quantity: Millis; recordedAt: number; earlierDates?: string[] };
+export type Delivery = { position: number; quantity: Millis; versions: { date: string; recordedAt: number }[] };
+
+const deliveryDate = ({ versions }: Delivery) => versions.at(-1)!.date;
 
 /**
  * Menge einer Position auf einer bestehenden Rechnung, mit dem Zeitraum, den sie als Leistung nennt, sonst ihrem Datum;
@@ -47,7 +49,7 @@ function take(deliveries: Delivery[], quantity: Millis, fits: (delivery: Deliver
   const dates: string[] = [];
   const open = deliveries.reduce((left, delivery) => {
     const used = left > 0 && fits(delivery) ? Math.min(delivery.quantity, left) : 0;
-    if (used > 0) dates.push(delivery.date);
+    if (used > 0) dates.push(deliveryDate(delivery));
     if (used < delivery.quantity) rest.push(used > 0 ? { ...delivery, quantity: delivery.quantity - used } : delivery);
     return left - used;
   }, quantity);
@@ -59,29 +61,31 @@ type Match = (invoice: InvoicedQuantity, delivery: Delivery) => boolean;
 const inPeriod = ({ from, to }: InvoicedQuantity, date: string) => from <= date && date <= to;
 const inMonths = ({ from, to }: InvoicedQuantity, date: string) => from.slice(0, 7) <= date.slice(0, 7) && date.slice(0, 7) <= to.slice(0, 7);
 
-/** Passt mit dem heutigen Lieferdatum, sonst mit einem vor der Korrektur: Die Rechnung kannte vielleicht noch das alte */
-const todayThenEarlier = (near: typeof inPeriod): Match[] => [
-  (invoice, { date }) => near(invoice, date),
-  (invoice, { earlierDates = [] }) => earlierDates.some((date) => near(invoice, date)),
-];
+/** Passt das Lieferdatum, das beim Anlegen der Rechnung festgeschrieben war? Eine spätere Korrektur kannte sie nicht */
 const known =
-  (match: Match): Match =>
+  (near: typeof inPeriod): Match =>
+  (invoice, { versions }) => {
+    const version = versions.findLast(({ recordedAt }) => recordedAt <= invoice.createdAt);
+    return version !== undefined && near(invoice, version.date);
+  };
+/** Passt das heutige Lieferdatum? Eine Integration berechnet oft beim Versand, festgeschrieben wird der Lieferschein danach */
+const current =
+  (near: typeof inPeriod): Match =>
   (invoice, delivery) =>
-    delivery.recordedAt <= invoice.createdAt && match(invoice, delivery);
+    near(invoice, deliveryDate(delivery));
 
 /**
  * Welche Lieferungen zu einer Rechnung gehören, das Nächste zuerst: die in ihrem Zeitraum, die in seinen Kalendermonaten (auf
- * der Rechnung steht etwa der Monatsletzte), sonst die ältesten. Was es beim Anlegen der Rechnung schon gab, geht vor, im
- * Monat auch als ältere Lieferung: Eine Rechnung vom 1. steht eher für den Vortag als für eine Lieferung, die erst danach
- * kam. Ausgeschlossen sind spätere nicht: Eine Integration berechnet oft beim Versand, und der Lieferschein wird erst danach
- * festgeschrieben.
+ * der Rechnung steht etwa der Monatsletzte), sonst die ältesten. Eine Lieferung nach dem Zeitraum, die die Rechnung noch
+ * nicht kannte, kommt erst nach den älteren: Eine Rechnung vom 1. steht eher für den Vortag.
  */
 const ROUNDS: Match[] = [
-  ...todayThenEarlier(inPeriod).map(known),
-  ...todayThenEarlier(inPeriod),
-  ...todayThenEarlier(inMonths).map(known),
+  known(inPeriod),
+  current(inPeriod),
+  known(inMonths),
+  current((invoice, date) => inMonths(invoice, date) && date <= invoice.to),
   known(() => true),
-  ...todayThenEarlier(inMonths),
+  current(inMonths),
   () => true,
 ];
 
@@ -90,7 +94,7 @@ function uninvoiced(deliveries: readonly Delivery[], invoiced: readonly Invoiced
   // In der Reihenfolge, in der die Rechnungen entstanden: Eine spätere nimmt einer früheren keine Lieferung weg. Bei
   // gleichem Zeitpunkt zuerst, wessen Zeitraum früher endet; die andere kann auf spätere Lieferungen ausweichen
   const invoices = invoiced.toSorted((a, b) => a.createdAt - b.createdAt || a.to.localeCompare(b.to));
-  const start = { rest: deliveries.toSorted((a, b) => a.date.localeCompare(b.date)), invoices };
+  const start = { rest: deliveries.toSorted((a, b) => deliveryDate(a).localeCompare(deliveryDate(b))), invoices };
   return ROUNDS.reduce((state, belongs) => {
     const open: InvoicedQuantity[] = [];
     const rest = state.invoices.reduce((left, invoice) => {
