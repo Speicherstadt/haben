@@ -370,7 +370,11 @@ Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie i
 
 **Migrationswarteschlange.** Unter GitHub Actions → Migrationswarteschlange siehst du in der Zusammenfassung des täglichen Laufs, welche offenen PRs dieselbe Nummer beanspruchen oder auf einen anderen PR warten. Du kannst den Workflow auf `main` auch von Hand starten. Er liest nur den aktuellen Stand. Die Reihenfolge ist ein Vorschlag. Der Maintainer gibt weiterhin Bescheid, wann du dran bist.
 
-Ohne Vorgabe sortiert die Vorschau nach PR-Nummer. Nur PRs mit neuen SQL-Migrationen für `main` erhalten einen Platz. Entwürfe und pausierte PRs bleiben ohne Platz sichtbar. Ein Mergekonflikt ändert die Reihenfolge nicht. Ändert sich der Stand beim Einlesen, starte den Lauf erneut. Ist eine Dateiliste unvollständig, prüfe den PR auf GitHub.
+Die Vorschau vergleicht den eigenen Anteil jedes PRs mit `main`. Sie nennt Konfliktdateien und gemeinsam geänderte Objekte im Sollbestand, auch wenn Git sie zusammenführen könnte. Für PRs ohne weitere Dateikonflikte prüft sie auch das Zusammenspiel zu zweit. „Nur Metadaten/Inventar“ bedeutet, dass Git nur dort Konflikte sieht und keine gemeinsamen Änderungen am selben Inventarobjekt auffallen. Das sagt nichts über die Wirkung des SQL aus.
+
+Dazu lädt Git die Commits ohne Checkout in ein temporäres Verzeichnis (`git merge-tree` mit `--merge-base`). Enthält ein PR einen Vorgänger, zählt dessen unveränderte SQL-Datei am selben Pfad nur beim Vorgänger. Bei gleichem Inhalt allein prüfe den Hinweis von Hand. Ändert sich der Stand während der Analyse, wiederholt die Vorschau den Vergleich einmal.
+
+Ohne Vorgabe sortiert die Vorschau nach PR-Nummer. Nur PRs mit neuen SQL-Migrationen für `main` erhalten einen Platz. Entwürfe, abhängige und pausierte PRs bleiben ohne Platz sichtbar. Ein Mergekonflikt ändert die Reihenfolge nicht. Ändert sich der Stand beim Einlesen, starte den Lauf erneut. Ist eine Dateiliste unvollständig, prüfe den PR auf GitHub.
 
 Mit `folge` legst du fest, welche PRs einen Platz bekommen und in welcher Reihenfolge. Mit `pause` setzt du einzelne aus. Trenne die Nummern durch Kommas. Lässt du ein Feld leer, gilt die jeweilige Repository-Variable `MIGRATIONSFOLGE` oder `MIGRATIONSPAUSE`, sofern gesetzt. Im folgenden lokalen Beispiel pausiert PR 3210.
 
