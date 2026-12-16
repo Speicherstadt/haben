@@ -46,17 +46,10 @@ const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: Readonl
   if (b.sourceType === "import" && b.zeilen.reduce((saldo, z) => saldo + (istImportGeldkonto(b.kontenrahmen, z.account) ? z.debit - z.credit : 0), 0) !== 0)
     return "importZahlung";
   if (b.sourceType === "allocation" && ziel?.kategorie === "kartenCashback") return "kartenCashback";
-  return b.sourceType === "pauschaleArbeitszimmer"
-    ? "pauschaleArbeitszimmer"
-    : b.sourceType === "pauschale"
-      ? "pauschale"
-      : b.sourceType === "asset" || b.sourceType === "fahrzeug"
-        ? "asset"
-        : b.sourceType === "document" && anlagen.has(b.sourceId)
-          ? "anlage"
-          : ziel?.loanId && anlageDarlehen.has(ziel.loanId)
-            ? "darlehenAnlagevermoegen"
-            : "sonst";
+  if (b.sourceType === "pauschaleArbeitszimmer" || b.sourceType === "pauschale") return b.sourceType;
+  if (b.sourceType === "asset" || b.sourceType === "fahrzeug") return "asset";
+  if (b.sourceType === "document" && anlagen.has(b.sourceId)) return "anlage";
+  return ziel?.loanId && anlageDarlehen.has(ziel.loanId) ? "darlehenAnlagevermoegen" : "sonst";
 };
 
 /**
@@ -111,6 +104,10 @@ const alsZeilen = (zeilen: Zeile[], anteil: number[]): Zeile[] =>
 
 /** Summiert die Wirkung `von` in `nach`, bei einer aufgehobenen Zuordnung mit umgekehrtem Vorzeichen */
 export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | -1 = 1) {
+  if (von.importHinweise) {
+    nach.importHinweise ??= new Map();
+    for (const [text, key] of von.importHinweise) nach.importHinweise.set(text, key);
+  }
   for (const [key, betrag] of Object.entries(von.zeilen) as [keyof EuerAusJournal["zeilen"], number][])
     nach.zeilen[key] = (nach.zeilen[key] ?? 0) + vorzeichen * betrag;
   if (von.anlagenverkauf) nach.anlagenverkauf = (nach.anlagenverkauf ?? 0) + vorzeichen * von.anlagenverkauf;
@@ -240,8 +237,8 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
     umkehr ? -1 : 1,
   );
   if (importAnteil) {
-    // Der Anteil an einer importierten Buchung auf Ziel (euer-import.ts)
-    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "sonst", summe, kleinunternehmer, l.nachKontoart);
+    // Bei einer Teilzahlung gilt die Herkunft der Zahlung auch für den bezahlten Anteil der Quellbuchung.
+    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), herkunft, summe, kleinunternehmer, l.nachKontoart);
     return summe;
   }
   if (!hatOffenenPosten || ausgeglichen === 0) return summe;

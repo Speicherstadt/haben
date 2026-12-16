@@ -181,7 +181,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
   ]);
   // figures.arbeitszimmer trägt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide für den Hinweis
   const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
-  // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
+  // Negative Umsatzsteuer zwischen Zahlung und Erstattung umgliedern, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year);
   if (kuAbzuege !== undefined) roheFiguren.kleinunternehmerAbzuege = kuAbzuege;
@@ -222,6 +222,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
     lohnUmJahreswechsel,
     ustUmJahreswechsel,
     vorauszahlungHinweis,
+    importHinweise: euer.importHinweise ?? [],
     zehnTage,
     ustUmgliederung,
   };

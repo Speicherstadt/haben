@@ -6,8 +6,8 @@ import { euerAusJournal } from "./euer-journal.ts";
 /*
  * EÜR aus dem Journal (#542, #1116, docs/adr/journal-als-quelle.md, Entscheidung 3): die Zeilen aus euerAusJournal,
  * AfA, Privatnutzung und Entnahme von Anlagen und Privatnutzung gemieteter oder geleaster Fahrzeuge aus dem Journal,
- * sobald das Jahr gebucht ist, vorher aus Anlagenverzeichnis und Fahrzeugen. Der Verkauf einer Anlage per Rechnung (#2022) steht nicht im Anlagenverzeichnis: Sein Erlös bleibt in
- * Zeile 19 aus dem Journal. Die Monate für die Grafik netto wie computeEuer: Einnahmen und Ausgaben ohne Umsatz- und
+ * sobald das Jahr gebucht ist, vorher aus Anlagenverzeichnis und Fahrzeugen. Ein Anlagenverkauf per Rechnung (#2022)
+ * bleibt in Zeile 19 aus dem Journal. Die Monate für die Grafik netto wie computeEuer: Einnahmen und Ausgaben ohne Umsatz- und
  * Vorsteuer, Zahlungen an das Finanzamt, AfA, Privatnutzung und Entnahme; der Erlös eines Verkaufs ist eine Einnahme wie
  * vor #2022, als er noch in Zeile 15 stand.
  */
@@ -38,7 +38,7 @@ export async function euerAusDemJournal(year: number, q: Db | Tx, { ohneManuelle
     (Object.entries(m.zeilen) as [EuerLineKey, Cents][])
       .filter(([key]) => (einnahmen ? EINNAHMEN_IM_MONAT.has(key) : AUSGABEN_IM_MONAT(key)))
       .reduce((s, [, betrag]) => s + betrag, einnahmen ? (m.anlagenverkauf ?? 0) : 0);
-  return euerErgebnis(
+  const ergebnis = euerErgebnis(
     year,
     summen,
     { einnahmen: monate.map((m) => monat(m, true)), ausgaben: monate.map((m) => monat(m, false)) },
@@ -50,4 +50,13 @@ export async function euerAusDemJournal(year: number, q: Db | Tx, { ohneManuelle
     offen ? await depreciationForEuer(year, q) : undefined,
     offen ? await withdrawalsForEuer(year, q) : undefined,
   );
+  const { importHinweise } = summe;
+  if (importHinweise) {
+    ergebnis.importHinweise = [...importHinweise.keys()];
+    for (const zeile of [...ergebnis.einnahmen, ...ergebnis.ausgaben]) {
+      const hinweise = ergebnis.importHinweise.filter((text) => importHinweise.get(text) === zeile.key);
+      if (hinweise.length) zeile.note = hinweise.join(" ");
+    }
+  }
+  return ergebnis;
 }

@@ -44,11 +44,13 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
     description: `Erfunden: ${externalId}`,
     lines,
   });
-  const satz = (externalId: string, soll: string, haben: string, betrag: number) =>
-    buchung(externalId, "2026-12-31", [
+  const satz = (externalId: string, soll: string, haben: string, betrag: number, settles?: string) => ({
+    ...buchung(externalId, "2026-12-31", [
       { account: soll, debit: betrag, credit: 0 },
       { account: haben, debit: 0, credit: betrag },
-    ]);
+    ]),
+    ...(settles ? { settles } : {}),
+  });
   const importieren = (kr: Kontenrahmen, source: string, entries: ReturnType<typeof buchung>[]) =>
     imports.runExternalImport(actor, { version: 2, source, kontenrahmen: kr, entries, settlements: [] }, async () => new Uint8Array());
 
@@ -188,6 +190,78 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
       expect((await reports.euerForYear(2026)).gewinn).toBe(-1_700);
       expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
     }, 30_000);
+
+  for (const [kr, mode, nachsteuer, eu, mehr, weniger] of [
+    ["SKR03", "ist", "1782", "1767", "1556", "1557"],
+    ["SKR04", "soll", "3832", "3817", "1396", "1397"],
+  ] as const) {
+    const a = ACCOUNTS[kr];
+    for (const [fall, konto, gegenkonto, erwartet] of [
+      ["Nachsteuer", nachsteuer, nachsteuer, { vereinnahmteUst: 1_300 }],
+      ["ausländische Umsatzsteuer", eu, eu, { steuerfrei: 1_300 }],
+      ["Vorsteuerberichtigung", mehr, weniger, { erstatteteUst: 1_900, gezahlteUst: 600 }],
+    ] as const)
+      it(`${kr}/${mode}: ${fall} stimmt in Anlage EÜR und DATEV-Formel überein`, async () => {
+        await reset(kr, mode, "einzelunternehmen");
+        const vorher = await vat.computedValues(dezember);
+        await importieren(kr, "kanzlei-steuer", [
+          satz("eingang", a.bank, konto, 1_900),
+          satz("ausgang", gegenkonto, a.bank, 600),
+          satz("abschluss", konto, LAUFEND[kr], 1_300),
+        ]);
+        const { zeilen, hinweise } = await abgleich.euerAbgleich(2026);
+        expect(zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ journal: 1_300, quelle: 1_300 });
+        expect(abgleich.abweichungen(zeilen)).toEqual([]);
+        const { annualOverview } = await import("../jahreserklaerung/index.ts");
+        const { euer } = await annualOverview(2026, "2027-03-01");
+        expect(euer.gewinn).toBe(1_300);
+        expect(euer.figures).toMatchObject(erwartet);
+        for (const nr of new Set([konto, gegenkonto])) {
+          expect(hinweise.filter((text) => text.includes(nr))).toHaveLength(1);
+          expect(euer.issues).toContainEqual({ tone: "hinweis", text: expect.stringContaining(nr) });
+        }
+        expect(await vat.computedValues(dezember)).toEqual(vorher);
+      }, 30_000);
+  }
+
+  it("§ 15a auf demselben Konto erklärt beide Zahlungsrichtungen, auch bei mehreren Eingängen", async () => {
+    await reset("SKR04", "ist", "einzelunternehmen");
+    const bank = ACCOUNTS.SKR04.bank;
+    await importieren("SKR04", "kanzlei-berichtigung", [
+      satz("erstattung", bank, "1376", 500),
+      satz("weitere-erstattung", bank, "1376", 100),
+      satz("rueckzahlung", "1376", bank, 300),
+    ]);
+    const euer = await reports.euerForYear(2026);
+    expect(euer.einnahmen.find((z) => z.key === "erstatteteUst")).toMatchObject({ amount: 600, note: expect.stringContaining("1376") });
+    expect(euer.ausgaben.find((z) => z.key === "gezahlteUst")).toMatchObject({ amount: 300, note: expect.stringContaining("1376") });
+    expect(euer.importHinweise).toHaveLength(2);
+  });
+
+  it("EU-Umsatzsteuer zählt nur mit dem bezahlten Anteil, ohne Hinweis für Vortrag und Umbuchung", async () => {
+    await reset("SKR03", "soll", "einzelunternehmen");
+    const a = ACCOUNTS.SKR03;
+    await importieren("SKR03", "kanzlei-eu", [
+      satz("rechnung", a.forderungen, "1768", 2_000),
+      satz("teilzahlung", a.bank, a.forderungen, 750, "rechnung"),
+      satz("offen", a.forderungen, "1728", 5_000),
+      satz("umbuchung", "1782", LAUFEND.SKR03, 1_200),
+      satz("inland", a.forderungen, "1770", 400),
+      satz("zahlung-inland", a.bank, a.forderungen, 400, "inland"),
+      buchung("vortrag", "2026-01-01", [
+        { account: a.bank, debit: 1_500, credit: 0 },
+        { account: "1528", debit: 8_500, credit: 0 },
+        { account: "9000", debit: 0, credit: 10_000 },
+      ]),
+    ]);
+    const euer = await reports.euerForYear(2026);
+    expect(euer.gewinn).toBe(1_150);
+    expect(euer.einnahmen.find((z) => z.key === "vereinnahmteUst")?.amount).toBe(400);
+    expect(euer.einnahmen.find((z) => z.key === "einnahmenSteuerfrei")).toMatchObject({ amount: 750, note: expect.stringContaining("1768") });
+    const { zeilen, hinweise } = await abgleich.euerAbgleich(2026);
+    expect(abgleich.abweichungen(zeilen)).toEqual([]);
+    expect(hinweise).toEqual([expect.stringContaining("1768")]);
+  });
 
   for (const [kr, voraus, sonder, vorjahr, frueher, forderungen] of [
     ["SKR03", "1780", "1781", "1790", "1791", ["1546"]],

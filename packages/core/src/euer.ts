@@ -165,6 +165,8 @@ export interface EuerLine {
 
 export interface EuerResult {
   year: number;
+  /** Annahmen über Zahlungen im übernommenen Journal für die Vorprüfung der Anlage EÜR. */
+  importHinweise?: string[];
   einnahmen: EuerLine[];
   ausgaben: EuerLine[];
   totalEinnahmen: Cents;
