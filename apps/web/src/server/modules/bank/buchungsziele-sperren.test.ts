@@ -1,0 +1,129 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { testDatabaseUrl } from "../../test-db.ts";
+import { ACTOR, sperrtest, type Vorgang } from "./test-sperren.ts";
+import type { ZahlungsZiel } from "./von-hand-zahlung.ts";
+
+describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (Postgres)", { timeout: 30_000 }, () => {
+  let sql: postgres.Sql;
+  let bank: typeof import("./index.ts");
+  const { einrichten, zeile, kontoMit, gleichzeitig, protokoll, festeRechnung, gebuchterBeleg, zuordnung } = sperrtest();
+  const tag = "2026-10-19";
+
+  beforeAll(async () => {
+    ({ sql, bank } = await einrichten("SKR04", "soll"));
+  }, 60_000);
+  afterAll(() => sql?.end());
+
+  const vonHand = (bankAccountId: string, amount: number, ziel?: ZahlungsZiel) =>
+    bank.umsatzEintragen(ACTOR, { id: crypto.randomUUID(), bankAccountId, bookingDate: tag, amount, counterpartyName: "Nordwerk GmbH", ziel });
+
+  async function weitereZahlung(ziel: ZahlungsZiel, amount: number) {
+    const { ids } = await kontoMit("fints", [zeile(tag, "Teilzahlung", amount)]);
+    return () => bank.allocate(ACTOR, { transactionId: ids[0]!, ...ziel, amount });
+  }
+
+  it.each(["invoice", "document"] as const)("sperrt das Ziel %s vor dem Eintrag von Hand", async (kind) => {
+    const { konto } = await kontoMit("hand", []);
+    const ziel = kind === "invoice" ? { kind, invoiceId: await festeRechnung(100_00) } : { kind, documentId: await gebuchterBeleg() };
+    const vorzeichen = kind === "invoice" ? 1 : -1;
+    expect(await gleichzeitig(protokoll, () => vonHand(konto, vorzeichen * 100_00, ziel), await weitereZahlung(ziel, vorzeichen * 19_00))).toEqual([]);
+  });
+
+  it("bestätigt beide Vorschläge vor einer weiteren Zahlung auf die zweite Rechnung", async () => {
+    const erste = await festeRechnung(100_00);
+    const zweite = await festeRechnung(200_00);
+    const zahlung = async (id: string, amount: number) => {
+      const [r] = await sql<{ number: string }[]>`select number from invoices where id = ${id}`;
+      return { ...zeile(tag, id, amount), counterpartyName: "Nordwerk GmbH", purpose: `Rechnung ${r!.number}` };
+    };
+    const { ids } = await kontoMit("fints", [await zahlung(erste, 119_00), await zahlung(zweite, 238_00)]);
+    const weitere = await weitereZahlung({ kind: "invoice", invoiceId: zweite }, 38_00);
+    const fehler = await gleichzeitig(protokoll, () => bank.bestaetigeVorschlaege(ACTOR, ids), weitere);
+    expect(fehler).toEqual([expect.stringMatching(/ist nur noch über .* offen/)]);
+    expect(await sql`select invoice_id from allocations where transaction_id in ${sql(ids)} order by transaction_id`).toEqual([
+      { invoice_id: erste },
+      { invoice_id: zweite },
+    ]);
+  });
+
+  it("sperrt den Gebührenbeleg vor der Zahlung", async () => {
+    const { ids } = await kontoMit("stripe-csv", [zeile(tag, "txn_1", 59_50), zeile(tag, "txn_1-gebuehr", -1_50)], "stripe");
+    const invoiceId = await festeRechnung(50_00);
+    const gebuehrBelegId = await gebuchterBeleg();
+    const zahlen = () => bank.allocatePaymentWithFee(ACTOR, { transactionId: ids[0]!, target: { kind: "invoice", invoiceId }, amount: 59_50, gebuehrBelegId });
+    expect(await gleichzeitig(protokoll, zahlen, await weitereZahlung({ kind: "document", documentId: gebuehrBelegId }, -117_50))).toEqual([]);
+  });
+
+  it.each(["invoice", "document"] as const)("sperrt das zweite Ziel %s vor dem ersten Teil der Aufteilung", async (kind) => {
+    const ziel = kind === "invoice" ? { kind, invoiceId: await festeRechnung(100_00) } : { kind, documentId: await gebuchterBeleg() };
+    const amount = kind === "invoice" ? 100_00 : -100_00;
+    const { ids } = await kontoMit("fints", [zeile(tag, "Aufteilung", amount - 1_00)]);
+    const teilen = () =>
+      bank.allocateSplit(ACTOR, {
+        transactionId: ids[0]!,
+        parts: [
+          { kind: "gebuehren", amount: -1_00 },
+          { ...ziel, amount },
+        ],
+      });
+    expect(await gleichzeitig(protokoll, teilen, await weitereZahlung(ziel, Math.sign(amount) * 19_00))).toEqual([]);
+  });
+
+  it.each(["invoice", "document"] as const)("sperrt zwei Ziele %s nach ID, auch bei umgekehrter Aufteilung", async (kind) => {
+    const anlegen = () => (kind === "invoice" ? festeRechnung(100_00) : gebuchterBeleg());
+    const [klein, gross] = [await anlegen(), await anlegen()].sort();
+    const amount = kind === "invoice" ? 20_00 : -20_00;
+    const { ids } = await kontoMit("fints", [zeile(tag, "A", 2 * amount), zeile(tag, "B", 2 * amount)]);
+    const teil = (id: string) => (kind === "invoice" ? { kind, invoiceId: id, amount } : { kind, documentId: id, amount });
+    const sperre = (halter: postgres.TransactionSql) =>
+      kind === "invoice" ? halter`select id from invoices where id = ${klein!} for update` : halter`select id from documents where id = ${klein!} for update`;
+    const vor = () => bank.allocateSplit(ACTOR, { transactionId: ids[0]!, parts: [teil(klein!), teil(gross!)] });
+    const zurueck = () => bank.allocateSplit(ACTOR, { transactionId: ids[1]!, parts: [teil(gross!), teil(klein!)] });
+    expect(await gleichzeitig(sperre, vor, zurueck)).toEqual([]);
+  });
+
+  // Während der erste Schreibzugriff auf das Protokoll wartet, darf eine andere Verbindung keines der Ziele mehr sperren können.
+  async function gesperrt(vorgang: Vorgang, rechnungen: string[]) {
+    const pruefen = async () => {
+      const frei = await sql`select id from invoices where id in ${sql(rechnungen)} for update skip locked`;
+      expect(frei).toHaveLength(0);
+    };
+    expect(await gleichzeitig(protokoll, vorgang, pruefen, { zweiterWartet: false })).toEqual([]);
+  }
+
+  it("sperrt auch beim Aufheben alle Rechnungen einer Aufteilung vor der ersten Gegenzeile", async () => {
+    const rechnungen = [await festeRechnung(50_00), await festeRechnung(50_00)];
+    const { ids } = await kontoMit("fints", [zeile(tag, "Aufheben", 119_00)]);
+    const parts = rechnungen.map((invoiceId) => ({ kind: "invoice" as const, invoiceId, amount: 59_50 }));
+    await bank.allocateSplit(ACTOR, { transactionId: ids[0]!, parts });
+    const id = await zuordnung(ids[0]!);
+    await gesperrt(() => bank.reverseAllocation(ACTOR, id, tag), rechnungen);
+  });
+
+  it("sperrt die Korrektur vor der Skontobuchung", async () => {
+    const invoiceId = await festeRechnung(100_00);
+    const korrektur = await festeRechnung(-20_00, invoiceId);
+    const { ids } = await kontoMit("fints", [zeile(tag, "Skonto", 94_00)]);
+    const buchen = () =>
+      bank.allocateWithRest(ACTOR, { transactionId: ids[0]!, target: { kind: "invoice", invoiceId }, rest: "skonto", korrekturen: [korrektur] });
+    await gesperrt(buchen, [invoiceId, korrektur]);
+  });
+
+  it.each(["Kennzeichnung", "Storno"])("%s zuerst schließt den jeweils anderen Vorgang aus", async (zuerst) => {
+    const { konto } = await kontoMit("hand", []);
+    await sql`update bank_accounts set purpose = 'privat' where id = ${konto}`;
+    const { transactionId } = await vonHand(konto, 25_00);
+    const markieren = () => bank.markierePrivat(ACTOR, transactionId);
+    const stornieren = () => bank.umsatzStornieren(ACTOR, transactionId);
+    const privat = zuerst === "Kennzeichnung";
+    const fehler = privat ? await gleichzeitig(protokoll, markieren, stornieren) : await gleichzeitig(protokoll, stornieren, markieren);
+    expect(
+      await sql`select (select count(*)::int from bank_private_marks where transaction_id = ${transactionId}) as marken,
+      (select count(*)::int from bank_neutralizations where transaction_id = ${transactionId}) as verrechnet`,
+    ).toEqual([privat ? { marken: 1, verrechnet: 0 } : { marken: 0, verrechnet: 1 }]);
+    expect(fehler).toEqual([
+      privat ? "Der Umsatz ist als privat gekennzeichnet. Erst die Kennzeichnung aufheben." : "Der Umsatz ist schon verrechnet oder ausgebucht.",
+    ]);
+  });
+});
