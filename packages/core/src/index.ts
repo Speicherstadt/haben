@@ -1,5 +1,6 @@
 export * from "./beleg-positionssteuer.ts";
 export * from "./money.ts";
+export * from "./abrechnung-privatanteil.ts";
 export * from "./beleg-anteile.ts";
 export * from "./beleg-positionen.ts";
 export * from "./positionen-in-euro.ts";
