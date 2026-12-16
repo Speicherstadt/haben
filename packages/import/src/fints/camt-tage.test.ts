@@ -10,11 +10,12 @@ const IBAN = "DE02120300000000202051";
 const TAGE = ["2026-10-05", "2026-12-05"];
 const SALDOTAG = "2026-12-31";
 
-/** Schreibweisen eines Tags, die xs:date und xs:dateTime erlauben; die comdirect mischt die ersten beiden */
+/** Schreibweisen eines Tags, die xs:date und xs:dateTime erlauben; die ersten beiden stehen im Beispiel der comdirect (camt-tage.ts) */
 const SCHREIBWEISEN: [string, (tag: string) => string][] = [
   ["Dt mit Offset", (tag) => `<Dt>${tag}${tag < "2026-10-25" ? "+02:00" : "+01:00"}</Dt>`],
   ["DtTm um Mitternacht mit Offset", (tag) => `<DtTm>${tag}T00:00:00.000${tag < "2026-10-25" ? "+02:00" : "+01:00"}</DtTm>`],
   ["DtTm kurz vor Mitternacht ohne Offset", (tag) => `<DtTm>${tag}T23:30:00</DtTm>`],
+  ["Dt mit negativem Offset", (tag) => `<Dt>${tag}-01:00</Dt>`],
   ["Dt in UTC", (tag) => `<Dt>${tag}Z</Dt>`],
   ["Dt ohne Offset", (tag) => `<Dt>${tag}</Dt>`],
 ];
