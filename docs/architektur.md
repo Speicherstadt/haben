@@ -93,7 +93,7 @@ Das Firmenportal über den Instanzen der eigenen Firmen (#504), ein eigener Cont
 | `src/components/` | React-Komponenten, die mehrere Seiten nutzen |
 | `src/server/functions/` | Server Functions je Bereich: `authMiddleware`, Eingaben mit Zod prüfen, Modul aufrufen. Keine Fachlogik |
 | `src/server/modules/<name>/` | Dienste je Fachbereich, jeweils mit öffentlicher `index.ts` (siehe [Module im Server](#module-im-server)) |
-| `src/server/*.ts` | Gemeinsame Infrastruktur ohne Fachlogik (Anmeldung, Rollen, Middleware, Verschlüsselung, Dateiablage, Umgebung, Fehler, Log); dazu `scheduler.ts`, der die Hintergrundarbeit der Module zusammensetzt |
+| `src/server/*.ts` | Gemeinsame Infrastruktur ohne Fachlogik (Anmeldung, Rollen, Middleware, Verschlüsselung, Dateiablage, PDF-Leser, Umgebung, Fehler, Log); dazu `scheduler.ts`, der die Hintergrundarbeit der Module zusammensetzt |
 | `src/server/db/` | Drizzle-Schema (`schema.ts`, `auth-schema.ts`), Verbindung, `withActor` für das Audit-Log, Migrationsskript |
 | `apps/web/drizzle/` | SQL-Migrationen; Trigger und Funktionen stehen in eigenen Dateien (`0001_festschreibung.sql`, `*_trigger.sql`) |
 | `src/styles/`, `styles.css` | Globales und seitenbezogenes Stylesheet; Farben als CSS-Variablen, Themes per `[data-theme]` und `[data-mode]`. Klassen, die mehr als eine Seite nutzt, gehören ins globale |
