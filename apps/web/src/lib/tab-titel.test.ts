@@ -1,3 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AuthKarte } from "../components/AuthKarte.tsx";
+import { NavSchriftzug } from "../components/Schriftzug.tsx";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -9,7 +13,13 @@ it("keine Route trägt Haben selbst in den Tab-Titel ein", () => {
   const routes = fileURLToPath(new URL("../routes/", import.meta.url));
   const treffer = readdirSync(routes, { recursive: true, encoding: "utf8" }).filter((pfad) => {
     if (!/\.tsx?$/.test(pfad)) return false;
-    return /\btitle\s*:\s*["'`][^\n]*?\bHaben\b/.test(readFileSync(join(routes, pfad), "utf8"));
+    const code = readFileSync(join(routes, pfad), "utf8");
+    // Andere Objekte mit title (z. B. Aufgaben in der Übersicht) sind keine Tab-Titel.
+    const meta = code.matchAll(/\bmeta\s*:\s*\[([^\]]*)\]/g);
+    return Array.from(meta).some(([, block]) => {
+      const titel = block!.match(/\btitle\s*:\s*([^\n]+)/)?.[1];
+      return titel !== undefined && (!titel.startsWith("tabTitel(") || /["'`]Haben["'`]|·\s*Haben\b/.test(titel));
+    });
   });
   expect(treffer).toEqual([]);
 });
@@ -24,9 +34,12 @@ it("ein anderer Produktname gilt für Titel, Navigation und Zugangsseiten", () =
   try {
     expect(tabTitel()).toBe("Studio Nord");
     expect(tabTitel("Übersicht")).toBe("Übersicht · Studio Nord");
-    for (const datei of ["../routes/_app.tsx", "../components/AuthKarte.tsx"]) {
-      expect(readFileSync(new URL(datei, import.meta.url), "utf8"), datei).toContain("{produktname()}");
-    }
+    const nav = renderToStaticMarkup(createElement(NavSchriftzug, null, "Musterfirma"));
+    const karte = { titel: "Anmelden", children: null };
+    const zugang = renderToStaticMarkup(createElement(AuthKarte, karte));
+    expect(nav).toContain("Studio Nord");
+    expect(nav).toContain("Musterfirma");
+    expect(zugang).toContain("Studio Nord");
   } finally {
     name.mockRestore();
   }
