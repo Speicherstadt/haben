@@ -13,6 +13,9 @@ import { speicherzeilen, type Basis, type PositionState } from "./-beleg-positio
 import { entnahmenJeSatz, entnahmenVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
+export const RUNDUNG_MINDESTNUTZUNG =
+  "Die Rundung auf Cent würde den Vorsteuerabzug ändern. Prüfe Betrag und Steuer laut Beleg oder wähle Privatentnahme für die ganze Position.";
+
 /** Derselbe Privatanteil für die Vorsteuervorschau und den Hinweis an der einzelnen Position. */
 export function vorsteuerVorschau(
   f: DocumentFields,

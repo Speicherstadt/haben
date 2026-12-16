@@ -31,7 +31,7 @@ import {
 } from "./-beleg-positionen.ts";
 import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
-import { vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
+import { RUNDUNG_MINDESTNUTZUNG, vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
@@ -198,10 +198,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
               [
                 `position-privat-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? (anteilFehler(positionVon(positionen, p), p, basis) ??
-                    (figures.rundungsfehler?.has(p.key)
-                      ? "Die Rundung auf Cent würde den Vorsteuerabzug ändern. Prüfe Betrag und Steuer laut Beleg oder wähle Privatentnahme für die ganze Position."
-                      : null))
+                  ? (anteilFehler(positionVon(positionen, p), p, basis) ?? (figures.rundungsfehler?.has(p.key) ? RUNDUNG_MINDESTNUTZUNG : null))
                   : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
                     p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
                     ? "Trag zuerst den Betrag der Position darüber ein."
