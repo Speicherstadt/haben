@@ -42,6 +42,7 @@ describe("Dauerbeleg-Formular aus einem Beleg vorbelegen (#3298)", () => {
     return {
       suppliers: [],
       categories: [{ value: "sonstiges", label: "Sonstiges" }],
+      kostenstellen: [],
       kleinunternehmer: false,
       today: "2026-12-16",
       vorlage,
