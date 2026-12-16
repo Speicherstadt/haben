@@ -32,6 +32,7 @@ import { quoteDraftSchema, type Quote, type QuoteDraftInput, type QuoteLine } fr
 import { insertQuoteDraft } from "./quote-drafts.ts";
 import { QuoteError } from "./quote-error.ts";
 import { lockDraft, lockQuote } from "./quote-lock.ts";
+import { assertDraftVersion, DRAFT_CHANGED, draftVersion } from "./draft-version.ts";
 import { getQuote, quoteBilling } from "./quotes-read.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
@@ -92,12 +93,18 @@ export async function quoteIssues(id: string): Promise<string[]> {
   return issues;
 }
 
-/** Festschreiben: Nummer ziehen, PDF erzeugen, sperren – in einer Transaktion, ohne Lücke bei Fehlern */
-export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
+/**
+ * Festschreiben: Nummer ziehen, PDF erzeugen, sperren – in einer Transaktion, ohne Lücke bei Fehlern. Mit `version` nur
+ * der Stand, den die Person gespeichert oder geladen hat (draft-version.ts).
+ */
+export async function finalizeQuote(actor: string, id: string, version?: string): Promise<Quote> {
+  // Ein geänderter Entwurf zuerst nennen, nicht was in dessen Stand fehlt; verbindlich prüft es die Sperre unten
+  if (version !== undefined && (await draftVersion(db, "angebot", id)) !== version) throw new QuoteError(DRAFT_CHANGED);
   const issues = await quoteIssues(id);
   if (issues.length > 0) throw new QuoteError(`Noch nicht bereit: ${issues.join(", ")}.`);
   return withActor(actor, async (tx) => {
     const quote = await lockDraft(tx, id);
+    await assertDraftVersion(tx, "angebot", id, version, (message) => new QuoteError(message));
     const company = await loadCompany(tx);
     const lines = await tx.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
     const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, quote.contactId!));
