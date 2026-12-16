@@ -146,6 +146,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `bun run db:generate` | Migration aus Schemaänderungen erzeugen (drizzle-kit) |
 | `bun run db:migrate` | Ausstehende Migrationen anwenden |
 | `bun run db:check-migrations <Zielbranch oder Commit>` | [Migrationen](#migrationen) mit Neuinstallation und Update prüfen |
+| `bun run db:pruefliste <Tabelle>` | [Prüfliste für eine neue Custom-Migration](#migrationen) ausgeben |
 | `bun run db:reconcile` | [Eigene Migrationen](#migrationen) mit dem aktuellen `main` abgleichen |
 | `bun run e2e` | Ende-zu-Ende-Tests mit Playwright (braucht `E2E_DATABASE_URL`, siehe [Ende-zu-Ende-Tests mit Playwright](#ende-zu-ende-tests-mit-playwright)) |
 | `bun run --cwd apps/web start` | Gebaute App starten (`.output/server/index.mjs`) |
@@ -392,7 +393,13 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:re
 
 Der Abgleich holt `main` direkt von `Speicherstadt/haben` und zeigt den Commit an. Das gilt auch, wenn `origin` auf deinen Fork zeigt oder fehlt. Enthält dein Branch diesen Stand bereits, endet der Abgleich ohne Änderungen.
 
-Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Das SQL muss bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Schlägt der Abruf fehl oder ändert sich `main` während der Probe, beginnt kein Merge.
+Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle erzeugt höchstens einen Schema-Schritt und beliebig viele eigene SQL-Schritte in der bisherigen Reihenfolge neu. Ohne ausdrückliche Anmeldung zur Prüfliste muss das SQL bytegenau gleich bleiben. Eine frische Datenbank liefert den Sollbestand. Schlägt der Abruf fehl oder ändert sich `main` während der Probe, beginnt kein Merge.
+
+**Prüfliste ergänzen.** Bei einer [nur anhängbaren Tabelle ohne Siegel](#konventionen) gibt `bun run db:pruefliste allocation_files` die vollständige Funktion `haben_audited_append_only_tables()` auf Basis von `HEAD` aus. Ersetze den Beispielnamen durch die neue Tabelle, mehrere durch Kommas getrennt ohne Leerzeichen. Übernimm die Ausgabe als eigenen Schritt nach den Triggern in die neue Custom-Migration. Erzeuge anschließend den Sollbestand.
+
+Fügt ein anderer PR vor dir Tabellen hinzu, gib beim lokalen Abgleich deine eigenen Namen nochmals an, etwa `bun run db:reconcile --pruefliste=allocation_files`. Voraussetzung ist eine konstante Liste wie in `0482_bilanzbeginn_schutz.sql`.
+
+Nur diese Funktion wird aus der Liste auf `main` und den angemeldeten Namen sortiert neu erzeugt. PostgreSQL prüft die Definitionen, der Abgleich vergleicht den Sollbestand und die tatsächlichen Trigger. Bei Löschungen, Duplikaten, unangemeldeten Ergänzungen oder anderen Funktionskonflikten bricht er ab. Prüfe den Diff vor der Freigabe. Der Workflow der Warteschlange führt den Generator nie aus.
 
 - Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode führst du die Änderungen von Hand zusammen. Das gilt auch für Schema-Migrationen mit ergänztem SQL, etwa bei [versiegelten Tabellen](#versiegelte-tabellen-ändern). Erzeuge Journal und Snapshots immer mit Drizzle.
 - Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached MERGE_HEAD`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
