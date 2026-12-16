@@ -1485,6 +1485,13 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.employees",
+      "name": "employees_stufe_c",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER employees_stufe_c BEFORE INSERT OR UPDATE OF art ON public.employees FOR EACH ROW EXECUTE FUNCTION public.haben_lohn_stufe_c_bestand()",
+      "function": "public.haben_lohn_stufe_c_bestand()"
+    },
+    {
       "table": "public.enable_banking_settings",
       "name": "enable_banking_settings_audit",
       "enabled": "O",
@@ -2955,6 +2962,13 @@
       "function": "public.haben_seal()"
     },
     {
+      "table": "public.payslip_cancellations",
+      "name": "payslip_cancellations_stufe_c",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER payslip_cancellations_stufe_c BEFORE INSERT ON public.payslip_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_lohn_stufe_c_bestand()",
+      "function": "public.haben_lohn_stufe_c_bestand()"
+    },
+    {
       "table": "public.payslips",
       "name": "payslips_audit",
       "enabled": "O",
@@ -2995,6 +3009,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER payslips_seal_insert AFTER INSERT ON public.payslips FOR EACH ROW WHEN ((new.locked_at IS NOT NULL)) EXECUTE FUNCTION public.haben_seal('payslips')",
       "function": "public.haben_seal()"
+    },
+    {
+      "table": "public.payslips",
+      "name": "payslips_stufe_c",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER payslips_stufe_c BEFORE INSERT OR DELETE OR UPDATE ON public.payslips FOR EACH ROW EXECUTE FUNCTION public.haben_lohn_stufe_c_bestand()",
+      "function": "public.haben_lohn_stufe_c_bestand()"
     },
     {
       "table": "public.postfach_documents",
@@ -4653,8 +4674,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "8639955ac1f13e04880d7c5b8d7524150f77a6b6340597708b92e51341c90d8d",
-      "definitionHash": "c7f95118ebeb8b573d1c4543c11ed87c47a15455d22a5446b485cdb5cc5e3a0a"
+      "sourceHash": "f36d820a76011ef95e413c2b5fb5721b32976ed5590eae0bb0e46cb0013d8ca1",
+      "definitionHash": "5226d9e13b7611522a7733389d718e65334bb76e5331b0b8a3dd19502d3126da"
     },
     {
       "name": "public.haben_check_payslip_cancellation()",
@@ -5087,6 +5108,14 @@
       "securityDefiner": false,
       "sourceHash": "0f4cd123863508d1de1d74697b4211055caaa76d21c66d8d9a240a3a68761224",
       "definitionHash": "5f667698226a2aac21928a0bde0998b52cfc915f58dafe2f06d155a2aa548819"
+    },
+    {
+      "name": "public.haben_lohn_stufe_c_bestand()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "cc935e4114e933ac3a1684bc133b794983bfd94636de4e8ed2d41cea628e1714",
+      "definitionHash": "34864f362263845a5ecebdb3671dcaf9dce30ab3ad6d41bcf8219f782bf7204d"
     },
     {
       "name": "public.haben_migration_begin()",

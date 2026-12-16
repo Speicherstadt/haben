@@ -6048,7 +6048,7 @@ export const payslips = pgTable(
     steuertage: smallint("steuertage").notNull(),
     svTage: smallint("sv_tage").notNull(),
     stufe: text("stufe", { enum: ["A", "B", "C"] }).notNull(),
-    /** Stufe C: Entwurf zum Gegenprüfen; festschreiben erst mit der Bestätigung, dass gegengeprüft ist */
+    /** Stufe C im Altbestand, einschließlich der versiegelten Bestätigungen */
     gegenpruefen: boolean("gegenpruefen").notNull(),
     gegengeprueft: boolean("gegengeprueft").notNull().default(false),
     hinweise: jsonb("hinweise").$type<string[]>().notNull().default([]),
