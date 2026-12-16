@@ -1,4 +1,5 @@
-import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ladeVorschaudaten } from "../lib/belegseiten.ts";
 import type { Fundstelle, Fundstellen as FundstellenDaten } from "../lib/fundstellen.ts";
 import { nrLagen } from "../lib/fundstellen-lagen.ts";
 import { Icon } from "./Icon.tsx";
@@ -6,9 +7,9 @@ import { Icon } from "./Icon.tsx";
 /*
  * Fundstellen der Werte im Beleg (#2028): Im Blatt umrahmt eine nummerierte Box jeden Wert des Formulars, den Haben im
  * Text des PDF findet, am Feld steht dieselbe Nummer. Zeigen, Klick oder Fokus auf einer Seite hebt beide hervor; ein Fokus im
- * Feld rollt die Box ins Bild, die Nummer an der Box führt zum Feld (in der Überblendung zur Liste unter dem Beleg). Ein
+ * Feld rollt die Box ins Bild, die Nummer an der Box führt zum Feld, aus der Überblendung auch. Ein
  * ausgelesener Wert, der nicht im Text steht, trägt am Feld einen Hinweis in Warnfarbe. Ohne Anbieter (Bankseite,
- * Belegliste) zeigt die Seitenansicht nichts davon.
+ * Belegliste) zeigt die Belegansicht nichts davon.
  */
 
 interface FundstellenStand {
@@ -22,7 +23,12 @@ interface FundstellenStand {
   waehlen: (nr: number | null) => void;
   sichtbar: boolean;
   setSichtbar: (sichtbar: boolean) => void;
+  /** Die Belegansicht neben dem Formular meldet hier an, wie sie zu einer Fundstelle rollt (`useSpaltenAnsicht`) */
+  spalte: { current: FundZeigen | null };
 }
+
+/** Rollt eine Belegansicht zu einer Fundstelle, nur ihren Rollbereich (`viewer.show`) */
+export type FundZeigen = (fund: Fundstelle) => void;
 
 const Kontext = createContext<FundstellenStand | null>(null);
 
@@ -42,67 +48,80 @@ export function FundstellenAnbieter({
   belegId: string;
   pdf: boolean;
   stand: string;
-  laden: (belegId: string) => Promise<FundstellenDaten | null>;
+  laden: (belegId: string) => Promise<FundstellenDaten | null | "ausgelastet">;
   children?: ReactNode;
 }) {
   const [daten, setDaten] = useState<FundstellenDaten | null>(null);
   const [gezeigt, zeigen] = useState<number | null>(null);
   const [gewaehlt, waehlen] = useState<number | null>(null);
-  const [sichtbar, setSichtbar] = useState(true);
+  const [sichtbar, setSichtbarJetzt] = useState(gemerktSichtbar);
+  const spalte = useRef<FundZeigen | null>(null);
+  const setSichtbar = useCallback((neu: boolean) => {
+    setSichtbarJetzt(neu);
+    merkeSichtbar(neu);
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `stand` löst die neue Suche aus, gelesen wird er nicht
   useEffect(() => {
     zeigen(null);
     waehlen(null);
-    if (!pdf) {
-      setDaten(null);
-      return;
-    }
-    let gilt = true;
-    laden(belegId).then(
-      (neu) => gilt && setDaten(neu),
-      // Ohne Fundstellen bleibt der Beleg, wie er war
-      () => gilt && setDaten(null),
-    );
-    return () => {
-      gilt = false;
-    };
+    setDaten(null);
+    if (!pdf) return;
+    return ladeVorschaudaten(() => laden(belegId), setDaten);
   }, [belegId, pdf, stand, laden]);
   const wert = useMemo(
     () =>
-      daten ? { daten, nachFeld: new Map(daten.gefunden.map((f) => [f.feld, f])), aktiv: gezeigt ?? gewaehlt, zeigen, waehlen, sichtbar, setSichtbar } : null,
-    [daten, gezeigt, gewaehlt, sichtbar],
+      daten
+        ? { daten, nachFeld: new Map(daten.gefunden.map((f) => [f.feld, f])), aktiv: gezeigt ?? gewaehlt, zeigen, waehlen, sichtbar, setSichtbar, spalte }
+        : null,
+    [daten, gezeigt, gewaehlt, sichtbar, setSichtbar],
   );
   return <Kontext.Provider value={wert}>{children}</Kontext.Provider>;
 }
 
-/** Rollt nur den Rollbereich der Seitenansicht, nie die Seite: Wer im Formular tippt, bleibt, wo er ist */
-function rolleInsBild(element: Element) {
-  const rollen = element.closest(".seiten-rollen");
-  if (!rollen) return;
-  const r = rollen.getBoundingClientRect();
-  const e = element.getBoundingClientRect();
-  const innen = e.top >= r.top && e.bottom <= r.bottom && e.left >= r.left && e.right <= r.right;
-  if (innen) return;
-  const glatt = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  rollen.scrollBy({ top: e.top + e.height / 2 - (r.top + r.height / 2), left: e.left + e.width / 2 - (r.left + r.width / 2), behavior: glatt });
-}
+/**
+ * Ausgeblendet bleibt es beim nächsten Beleg und nach dem Neuladen, je Gerät im Browser wie die Wahl der Vorschau.
+ * Ohne localStorage (Server, gesperrte Websitedaten) gilt die Vorgabe: zu sehen
+ */
+const AUSGEBLENDET = "haben-fundstellen-aus";
 
-/** Zur Box im Blatt neben dem Formular */
-function zurBox(nr: number) {
-  const box = document.querySelector(`.preview-pane-file [data-fund-box="${nr}"]`);
-  if (box) rolleInsBild(box);
-}
-
-/** Zum Feld: in der Überblendung zur Liste unter dem Beleg, sonst ins Formular (aus „Weitere Angaben“ klappt es auf) */
-function zumGegenstueck(start: Element, fund: Fundstelle) {
-  const eintrag = start.closest(".seitenansicht")?.querySelector<HTMLElement>(`[data-fund-eintrag="${fund.nr}"]`);
-  if (eintrag && eintrag.offsetParent !== null) {
-    eintrag.scrollIntoView({ block: "nearest" });
-    eintrag.focus({ preventScroll: true });
-    return;
+function gemerktSichtbar() {
+  try {
+    return window.localStorage.getItem(AUSGEBLENDET) === null;
+  } catch {
+    return true;
   }
+}
+
+function merkeSichtbar(sichtbar: boolean) {
+  try {
+    if (sichtbar) window.localStorage.removeItem(AUSGEBLENDET);
+    else window.localStorage.setItem(AUSGEBLENDET, "1");
+  } catch {
+    // Dann gilt die Wahl bis zum nächsten Beleg
+  }
+}
+
+/** Meldet die Belegansicht neben dem Formular an: Ein Fokus im Feld rollt dort seine Box ins Bild */
+export function useSpaltenAnsicht(zeigen: FundZeigen | null) {
+  const ort = useFundstellen()?.spalte;
+  useEffect(() => {
+    if (!ort || !zeigen) return;
+    ort.current = zeigen;
+    return () => {
+      if (ort.current === zeigen) ort.current = null;
+    };
+  }, [ort, zeigen]);
+}
+
+/**
+ * Zum Feld im Formular (aus einem zugeklappten Abschnitt wie „Steuer und Währung“ klappt es auf). Aus der Überblendung (Handy, „Vergrößern“) wie neben dem
+ * Formular: Sie schließt sich, dahinter steht das Feld
+ */
+function zumFeld(start: Element, fund: Fundstelle) {
   const bereich = document.querySelector(`#beleg-form [data-fund="${fund.feld}"]`);
   if (!bereich) return;
+  // Geschlossen ist das Formular nicht mehr gesperrt; der Fokus landet danach im Feld, nicht wieder auf dem Auslöser
+  start.closest<HTMLDialogElement>("dialog.preview-dialog")?.close();
   const zu = bereich.closest("details");
   if (zu && !zu.open) zu.open = true;
   const feld = bereich.matches("input, textarea") ? (bereich as HTMLElement) : bereich.querySelector<HTMLElement>("input, textarea, [role=combobox]");
@@ -115,7 +134,7 @@ function zumGegenstueck(start: Element, fund: Fundstelle) {
 
 const prozent = (anteil: number) => `${Math.round(anteil * 100_000) / 1000}%`;
 
-/** Die Boxen einer Seite, im Blatt: So drehen und zoomen sie mit dem Bild */
+/** Die Boxen einer Seite, in der Ebene des Viewers auf ihrem Blatt (`pageOverlay`): So drehen und zoomen sie mit dem Bild */
 export function FundBoxen({ seite }: { seite: number }) {
   const stand = useFundstellen();
   const ebene = useRef<HTMLDivElement>(null);
@@ -164,7 +183,7 @@ export function FundBoxen({ seite }: { seite: number }) {
               onFocus={() => stand.waehlen(f.nr)}
               onClick={(e) => {
                 stand.waehlen(f.nr);
-                zumGegenstueck(e.currentTarget, f);
+                zumFeld(e.currentTarget, f);
               }}
             >
               {f.nr}
@@ -176,7 +195,7 @@ export function FundBoxen({ seite }: { seite: number }) {
   );
 }
 
-/** Schalter in der Leiste der Seitenansicht; ohne Fundstellen fehlt er */
+/** Schalter über der Belegansicht; ohne Fundstellen fehlt er */
 export function FundSchalter() {
   const stand = useFundstellen();
   if (!stand || stand.daten.gefunden.length === 0) return null;
@@ -233,7 +252,7 @@ export function FundFormular({ className, children }: { className?: string; chil
       onFocus={(e: FocusEvent) => {
         const fund = fundVon(e.target);
         stand?.waehlen(fund?.nr ?? null);
-        if (fund && stand?.sichtbar) zurBox(fund.nr);
+        if (fund && stand?.sichtbar) stand.spalte.current?.(fund);
       }}
     >
       {children}
@@ -245,7 +264,7 @@ export function FundFormular({ className, children }: { className?: string; chil
  * Die gefundenen Werte unter dem Beleg, nur in der Überblendung (am Handy und im vergrößerten Beleg): Dort steht kein
  * Formular daneben. Ein Eintrag rollt zu seiner Box.
  */
-export function FundListe() {
+export function FundListe({ zeigen }: { zeigen?: FundZeigen }) {
   const stand = useFundstellen();
   if (!stand || (stand.daten.gefunden.length === 0 && stand.daten.nichtGefunden.length === 0)) return null;
   return (
@@ -261,11 +280,10 @@ export function FundListe() {
               onPointerMove={() => stand.zeigen(f.nr)}
               onPointerLeave={() => stand.zeigen(null)}
               onFocus={() => stand.waehlen(f.nr)}
-              onClick={(e) => {
+              onClick={() => {
                 stand.waehlen(f.nr);
                 if (!stand.sichtbar) stand.setSichtbar(true);
-                const box = e.currentTarget.closest(".seitenansicht")?.querySelector(`[data-fund-box="${f.nr}"]`);
-                if (box) rolleInsBild(box);
+                zeigen?.(f);
               }}
             >
               <span className="fund-marke" aria-hidden="true">

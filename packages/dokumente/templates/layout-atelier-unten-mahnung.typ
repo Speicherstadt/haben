@@ -25,7 +25,7 @@
 #place(top + left, dy: 22.5mm, line(length: satzbreite, stroke: haar))
 #anschrift()
 // Angaben zum Beleg untereinander, Beschriftung über dem Wert, rechtsbündig mit der Tabelle (bis 190 mm)
-#let angabe(m) = stack(spacing: 1.3mm, text(size: 6.4pt, fill: muted, tracking: 0.08em, upper(m.label)), text(font: serif, size: 10.5pt, zusammen(m.value)))
+#let angabe(m) = stack(spacing: 1.3mm, text(size: 6.4pt, fill: muted, tracking: 0.08em, upper(m.label)), text(font: serif, size: 10.5pt, nummernfeld(zusammen(m.value), 65mm)))
 // Option „Kerndaten“: Liste (untereinander, rechtsbündig) oder zweispaltig
 #let kerndaten = box(width: 190mm - 125mm, if option("kerndaten", "liste") == "zweispaltig" {
   info-zweispaltig(info-rechts, angabe)
@@ -43,7 +43,7 @@
   v(5mm)
 }
 #titel-h1(groesse: 36pt, text(font: serif, d.title))
-#if d.reference != none { v(-1mm); text(fill: muted, d.reference) }
+#if d.reference != none { v(-1mm); text(fill: muted, zellentext(d.reference)) }
 #v(7mm)
 #let kopf(body) = gesperrt(body)
 #let linien(x, y) = if y == 0 { (bottom: haar) } else { (bottom: 0.3pt + rule) }

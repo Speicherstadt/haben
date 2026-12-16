@@ -58,9 +58,9 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
       await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, closing_balance, added, skipped)
         values (${konto!.id}, 'a.csv', ${name.padEnd(64, "0")}, 'camt', '2026-11-01', ${bis}, ${stand}, 1, 0)`;
     }
-    await sql`insert into recurring_documents (name, status, supplier_name, category, payment, private_share, amounts, tax_shown, kleinbetrag,
+    await sql`insert into recurring_documents (name, status, supplier_name, payment, amounts, tax_shown, kleinbetrag,
         recurrence, anchor_day, start_date, next_date, due_days, sha256, filename, mime_type, size)
-      values ('Miete', 'aktiv', 'Vermieter', 'miete', 'bank', 0, ${JSON.stringify([{ taxRate: 0, net: 500_000, tax: 0 }])}::jsonb, false, false,
+      values ('Miete', 'aktiv', 'Vermieter', 'bank', ${JSON.stringify([{ taxRate: 0, net: 500_000, tax: 0, category: "miete" }])}::jsonb, false, false,
               'P1M', 1, '2026-01-01', '2026-12-01', 0, ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)`;
     const kaeufer = JSON.stringify({ name: "Nordwerk Software GmbH" });
     await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross, buyer) values
@@ -315,8 +315,8 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
         steuerId: "47291830467",
         steuerklasse: 1,
         konfession: null,
-        art: "beschaeftigt",
-        monatsgehalt: 4000_00,
+        art: "minijob",
+        monatsgehalt: 520_00,
         krankenversicherung: "gesetzlich",
         zusatzbeitrag: 310,
         krankenkasse: "Techniker Krankenkasse",
@@ -324,8 +324,8 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
         kinderlosenzuschlag: false,
         u1Satz: 160,
         u2Satz: 44,
-        personengruppe: "101",
-        beitragsgruppen: "1111",
+        personengruppe: "109",
+        beitragsgruppen: "6100",
         taetigkeitsschluessel: "431143111",
         svNummer: "12120480m123",
         statusfeststellung: "",
@@ -337,7 +337,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
       await stammdaten.setLiquiditaetLohn(ACTOR, true);
       await lohn.abrechnen(ACTOR, { year: 2026, month: 11, zahltag: "2026-11-30" });
       for (const p of await sql<{ id: string }[]>`select id from payslips where locked_at is null`) {
-        await lohn.festschreiben(ACTOR, { id: p.id, gegengeprueft: true }, HEUTE);
+        await lohn.festschreiben(ACTOR, { id: p.id }, HEUTE);
       }
       const [summe] = await sql<{ s: number }[]>`select sum(auszahlung)::int as s from payslips where month = 11`;
 

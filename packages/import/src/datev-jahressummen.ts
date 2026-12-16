@@ -1,4 +1,4 @@
-import type { Cents } from "@haben/core";
+import { ACCOUNTS, type Cents, DATEV_13B_OHNE_SATZ, ustVerrechnungskonten } from "@haben/core";
 import { datevAccountKind, type Kontenrahmen } from "./datev-konten.ts";
 import { datevZeilen, type DatevSteuerBooking, type DatevZeile } from "./datev-steuer.ts";
 
@@ -7,15 +7,16 @@ export interface DatevYearSums {
   ausgaben: { net: Cents; tax: Cents };
 }
 
+/** „Umsatzsteuer nach § 13b UStG“ ohne Satz und zu 19 % im DATEV-Kontenrahmen 2026: SKR03 1785 und 1787, SKR04 3835 und 3837 */
+const ust13b = (kontenrahmen: Kontenrahmen) => [DATEV_13B_OHNE_SATZ[kontenrahmen].ust, ACCOUNTS[kontenrahmen].ustRc];
+
 /**
- * Konten, über die die Kanzlei Umsatzsteuer und Vorsteuer im Abschluss verrechnet, ohne Steuer im Sinn der Jahressummen.
- * DATEV-Kontenrahmen 2026: SKR03 1780 und 1781 „Umsatzsteuer-Vorauszahlungen“ (1/11), 1785 und 1787 „Umsatzsteuer nach
- * § 13b UStG“, 1789 „Umsatzsteuer laufendes Jahr“, 1790 und 1791 „Umsatzsteuerverbindlichkeiten Vorjahr“ und „frühere
- * Jahre“; SKR04 3820, 3830, 3835, 3837, 3840, 3841, 3845.
+ * Konten, über die die Kanzlei Umsatzsteuer und Vorsteuer im Abschluss verrechnet, ohne Steuer im Sinn der Jahressummen:
+ * die Verrechnungskonten aus @haben/core (Vorauszahlungen, 1/11, laufendes Jahr, Vorjahr, frühere Jahre) und § 13b.
  */
 const VERRECHNUNG: Record<Kontenrahmen, ReadonlySet<string>> = {
-  SKR03: new Set(["1780", "1781", "1785", "1787", "1789", "1790", "1791"]),
-  SKR04: new Set(["3820", "3830", "3835", "3837", "3840", "3841", "3845"]),
+  SKR03: new Set([...ustVerrechnungskonten("SKR03"), ...ust13b("SKR03")]),
+  SKR04: new Set([...ustVerrechnungskonten("SKR04"), ...ust13b("SKR04")]),
 };
 
 /** Erlös, Aufwand, Umsatz- oder Vorsteuer einer Zeile: Steuer aus der Buchung nach ihrer Art, sonst nach dem Kontenbereich */

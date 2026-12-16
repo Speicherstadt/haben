@@ -1,0 +1,2 @@
+ALTER TABLE "document_splits" ADD COLUMN "allocation" jsonb;--> statement-breakpoint
+ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_allocation_entnahme" CHECK ("document_splits"."allocation" is null or coalesce("document_splits"."category" = 'privatentnahme' and "document_splits"."allocation" ->> 'kind' = 'area' and jsonb_typeof("document_splits"."allocation" -> 'business') = 'number' and jsonb_typeof("document_splits"."allocation" -> 'total') = 'number', false));

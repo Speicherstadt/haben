@@ -8,6 +8,7 @@ import { Field } from "./Field.tsx";
 import { HOECHSTZAHL_VERMERKE, lohnVermerkeFehler, type Vermerk, type VermerkZeile, vermerkAusZeile, zeileAusVermerk } from "./lohn-vermerke-pruefung.ts";
 import { MonthPicker } from "./MonthPicker.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { AddButton } from "./AddButton.tsx";
 
 /*
  * Vermerk „kein Lohn in Haben“ je Mitarbeiter (#2100): Monate, die extern abgerechnet werden (Wechsel zur Kanzlei) oder
@@ -98,7 +99,7 @@ export function LohnVermerke({ id, vermerke }: { id: string; vermerke: readonly 
         </p>
       </div>
       <div className="form-section">
-        {zeilen.length === 0 && <p className="muted small">Kein Vermerk; jeder Beschäftigungsmonat wird in Haben abgerechnet.</p>}
+        {zeilen.length === 0 && <p className="muted small">Noch kein Zeitraum vermerkt.</p>}
         {zeilen.map((z, i) => (
           <VermerkFelder
             key={i}
@@ -111,11 +112,9 @@ export function LohnVermerke({ id, vermerke }: { id: string; vermerke: readonly 
         ))}
         {/* Mehr nimmt der Server nicht an (lohnVermerkeSchema); bei der Höchstzahl steht die Grenze an der Stelle des Knopfs */}
         {zeilen.length < HOECHSTZAHL_VERMERKE ? (
-          <div>
-            <button type="button" className="btn btn-dashed" onClick={() => setZeilen([...zeilen, { von: "", bis: "", offen: true, grund: "extern" }])}>
-              Zeitraum hinzufügen
-            </button>
-          </div>
+          <AddButton flush onClick={() => setZeilen([...zeilen, { von: "", bis: "", offen: true, grund: "extern" }])}>
+            Zeitraum hinzufügen
+          </AddButton>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
             Höchstens {HOECHSTZAHL_VERMERKE} Zeiträume.

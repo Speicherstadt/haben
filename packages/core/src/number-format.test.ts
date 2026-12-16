@@ -12,6 +12,7 @@ import {
   DEFAULT_QUOTE_NUMBER_FORMAT,
   formatDocumentNumber,
   numberFormatError,
+  parseDocumentNumber,
   usesCustomerNumber,
   voucherField,
 } from "./number-format.ts";
@@ -36,6 +37,41 @@ describe("formatDocumentNumber", () => {
 
   it("schneidet nie ab, wenn die laufende Nummer mehr Stellen hat", () => {
     expect(formatDocumentNumber("{JJJJ}-{NN}", "2026-01-15", 1234)).toBe("2026-1234");
+  });
+});
+
+describe("parseDocumentNumber (#2569)", () => {
+  it("liest Zähler und Jahr einer Nummer im eigenen Format", () => {
+    expect(parseDocumentNumber("RE-{JJJJ}-{NNN}", "RE-2026-050", "2027-01-03")).toEqual({ counter: 50, year: 2026, customerNumber: null });
+    expect(parseDocumentNumber("RE-{JJJJ}-{NNN}", "RE-2026-1234", "2026-05-01")).toEqual({ counter: 1234, year: 2026, customerNumber: null });
+    expect(parseDocumentNumber("R{JJ}{MM}{NNN}", "R2611007", "2026-11-30")).toEqual({ counter: 7, year: 2026, customerNumber: null });
+    expect(parseDocumentNumber("K-{NNNN}", "K-0012", "2026-05-01")).toEqual({ counter: 12, year: null, customerNumber: null });
+  });
+
+  it("liest die Kundennummer aus {KUNDENNR}", () => {
+    expect(parseDocumentNumber("{KUNDENNR}-{JJJJ}-{NNN}", "K-10.4-2026-003", "2026-05-01")).toEqual({ counter: 3, year: 2026, customerNumber: "K-10.4" });
+  });
+
+  it("nimmt nur Nummern, die das Format genau so vergäbe", () => {
+    // Mehr führende Nullen, als das Format setzt, vergibt der eigene Zähler nie
+    expect(parseDocumentNumber("RE-{JJJJ}-{NNN}", "RE-2026-0050", "2026-05-01")).toBeNull();
+    expect(parseDocumentNumber("RE-{JJJJ}-{NNN}", "re-2026-050", "2026-05-01")).toBeNull();
+    expect(parseDocumentNumber("RE-{JJJJ}-{NNN}", "RE-2026-050-A", "2026-05-01")).toBeNull();
+    expect(parseDocumentNumber("RE.{JJJJ}.{NNN}", "REX2026X050", "2026-05-01")).toBeNull();
+    expect(parseDocumentNumber("RE-{JJJJ}-{NNN}", "RE-2026-000", "2026-05-01")).toBeNull();
+    expect(parseDocumentNumber("{JJJJ}-{MM}-{NNN}", "2026-13-001", "2026-05-01")).toBeNull();
+    expect(parseDocumentNumber("{JJJJ}-{NNN}", "FS-2026-050", "2026-05-01")).toBeNull();
+  });
+
+  it("ergibt mit formatDocumentNumber wieder dieselbe Nummer", () => {
+    for (const [format, date, counter, customer] of [
+      ["RE-{JJJJ}-{NNNN}", "2026-03-04", 41, undefined],
+      ["{JJ}.{N}", "2009-01-15", 12, undefined],
+      ["R-{KUNDENNR}-{JJJJ}{MM}-{NN}", "2026-12-31", 105, "A_7"],
+    ] as const) {
+      const number = formatDocumentNumber(format, date, counter, customer);
+      expect(parseDocumentNumber(format, number, date)?.counter, number).toBe(counter);
+    }
   });
 });
 
@@ -235,6 +271,16 @@ describe("issueDateBeforeLastFinalized", () => {
     // steht der Kreis 0 des Kontakts, gilt nur er
     const mitNull = { ...kreise, "0:k1": { number: "RE-A-010", issueDate: "2026-05-02" } };
     expect(issueDateBeforeLastFinalized(mitNull, true, "2026-04-15", "k1")).toEqual(mitNull["0:k1"]);
+  });
+
+  it("ohne Rechnungsdatum oder ohne festgeschriebene Rechnung im eigenen Kreis: null", () => {
+    expect(issueDateBeforeLastFinalized(byCircle, false, "")).toBeNull();
+    expect(issueDateBeforeLastFinalized({}, true, "2026-10-01")).toBeNull();
+    // beim durchlaufenden Zähler zählt kein Jahr eines anderen Kreises
+    const nurKunde = { "2026:k1": { number: "RE-A-001", issueDate: "2026-11-02" } };
+    expect(issueDateBeforeLastFinalized(nurKunde, true, "2026-10-01")).toBeNull();
+    expect(issueDateBeforeLastFinalized(nurKunde, true, "2026-10-01", "k2")).toBeNull();
+    expect(issueDateBeforeLastFinalized({ ...nurKunde, 2026: byCircle[2026] }, true, "2026-10-01", "k2")).toBeNull();
   });
 });
 

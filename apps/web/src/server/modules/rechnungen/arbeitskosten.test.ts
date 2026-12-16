@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfText } from "./test-pdf-text.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 // Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712): Kennzeichen je Position, Satz unter den Summen und im XML
 describe.skipIf(!testDatabaseUrl)("Arbeits-, Maschinen- und Fahrtkosten nach § 35a EStG (Postgres, #712)", () => {
@@ -75,8 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Arbeits-, Maschinen- und Fahrtkosten nach § 
     const rechnung = await invoices.finalizeInvoice(actor, (await entwurf([melder, montage, anfahrt])).id, kleinunternehmerStand);
     expect(await kennzeichen("invoice_lines", "invoice_id", rechnung.id)).toEqual([false, true, true]);
     expect(ohneNbsp(rechnung.xml)).toContain(satz);
-    expect(rechnung.pdf).toBeTruthy();
-    const text = pdfText(rechnung.pdf!);
+    const text = pdfText(await pdfOf(rechnung));
     if (text !== null) expect(text).toContain(satz);
 
     const storno = await invoices.cancelInvoice(actor, rechnung.id, "2026-11-03");
@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Arbeits-, Maschinen- und Fahrtkosten nach § 
   }, 60_000);
 
   it("Angebot: optionale Positionen zählen nicht mit; Kopie und Rechnung aus dem Angebot behalten das Kennzeichen", async () => {
-    const angebotsEntwurf = await quotes.createQuoteDraft(actor, {
+    const angebotsEntwurf = await invoices.createQuoteDraft(actor, {
       contactId,
       issueDate: "2026-11-02",
       validUntil: "2026-11-30",
@@ -113,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Arbeits-, Maschinen- und Fahrtkosten nach § 
 
     const kopie = await quotes.copyQuote(actor, angebot.id, "2026-12-01");
     expect(await kennzeichen("quote_lines", "quote_id", kopie.id)).toEqual([false, true, true, true]);
-    await quotes.setQuoteDecision(actor, angebot.id, "angenommen");
+    await invoices.setQuoteDecision(actor, angebot.id, "angenommen");
     const ausAngebot = await quotes.quoteToInvoice(actor, angebot.id, "2026-12-01");
     expect((await kennzeichen("invoice_lines", "invoice_id", ausAngebot.id)).slice(0, 3)).toEqual([false, true, true]);
   }, 60_000);

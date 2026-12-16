@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
+import { saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -12,7 +12,8 @@ import { belegZahlungStornieren } from "./belegzahlung.ts";
 import { freigabeStornieren, PARKKONTEN } from "../umsatzsteuer/index.ts";
 
 export { vatPeriodsOf } from "../buchhaltung/index.ts";
-import { DocumentError, type Document } from "./documents.ts";
+import { DocumentError } from "./document-error.ts";
+import type { Document } from "./documents.ts";
 import {
   belegKategorie,
   hatGespeichertePositionen,
@@ -47,7 +48,7 @@ export type DocumentCancellation = typeof schema.documentCancellations.$inferSel
 /** Was gegen einen Storno spricht; leere Liste = stornierbar. Bank- und Kassenstand prüft cancelDocument selbst. */
 export function cancellationIssues(doc: Pick<Document, "lockedAt" | "lexofficeVoucherId">, positionen: readonly Belegposition[]): string[] {
   if (!doc.lockedAt) return ["Der Beleg ist noch nicht gebucht; einen Entwurf änderst oder löschst du einfach."];
-  if (doc.lexofficeVoucherId) return ["Aus einem Umzug übernommene Belege sind im bisherigen Programm angemeldet und lassen sich hier nicht stornieren."];
+  if (doc.lexofficeVoucherId) return ["Aus einem Umzug übernommene Belege sind im bisherigen Programm gebucht und lassen sich hier nicht stornieren."];
   // Die Anlage aus dem Beleg bleibt im Verzeichnis und würde weiter abgeschrieben; ihr Abgang gehört ins Anlagenverzeichnis
   if (belegKategorie(positionen) === "anlage")
     return ["Belege zu Anlagegütern lassen sich nicht stornieren. Erfasse stattdessen den Abgang im Anlagenverzeichnis."];
@@ -329,9 +330,14 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           teilleistungen13b: d.teilleistungen13b,
           // Dieselben Beträge und Daten: Die Bestätigung § 24 gilt weiter (#696)
           averageTaxRateApplies: d.averageTaxRateApplies,
+          // Die Neuerfassung bleibt eine Abrechnung; ohne den Merker buchte sie die Kostensumme statt der Differenz
+          abrechnung: d.abrechnung,
           replacesDocumentId: id,
         })
         .returning({ id: schema.documents.id });
+      // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer, #2474); geerbt hielte
+      // er auch, wenn die Neuerfassung eine andere Kategorie bekommt (wie duplizieren.ts)
+      const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
       if (amounts.length > 0) {
         await tx.insert(schema.documentAmounts).values(
           amounts.map((a) => ({
@@ -339,7 +345,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
             taxRate: a.taxRate,
             net: a.net,
             tax: a.tax,
-            vorsteuerAnteil: a.vorsteuerAnteil,
+            vorsteuerAnteil: ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
             originalNet: a.originalNet,
             originalTax: a.originalTax,
           })),

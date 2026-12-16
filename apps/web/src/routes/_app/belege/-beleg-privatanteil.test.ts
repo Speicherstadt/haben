@@ -1,16 +1,10 @@
+import { positionenInEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import {
-  aenderePositionen,
-  neuePosition,
-  neuePositionenWieVorige,
-  type PositionState,
-  positionenFuerSpeichern,
-  saetzeDerPositionen,
-  wechsleBasis,
-} from "./-beleg-positionen.ts";
+import { aenderePositionen, neuePosition, type PositionState, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
+import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
 import { abspaltenPunkt } from "./-beleg-davon-privat.tsx";
-import { anteilFehler, entnahme, entnahmenJeSatz, neuerAnteil, privatBetragFehler, prozentAnzeige } from "./-beleg-privatanteil.ts";
+import { anteilFehler, entnahme, entnahmenJeSatz, entnahmenVon, neuerAnteil, privatBetragFehler, prozentAnzeige } from "./-beleg-privatanteil.ts";
 
 // Privatanteil als Unterzeile „davon privat“ (#1975, #2274), Rundung nach B2 (docs/adr/privatanteil-rundung.md)
 
@@ -52,6 +46,41 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
       ["privatentnahme", 1_176, 224, 1],
       ["internet", 832, null, null],
     ]);
+  });
+
+  it("verwendet bei 0,74 USD brutto denselben Privatanteil wie das Formular (#2470)", () => {
+    const positionen = [
+      { ...telefonBetrieblich, net: 0, tax: 0, originalNet: 37 },
+      { ...telefonEntnahme, net: 0, tax: 0, originalNet: 25 },
+    ];
+    const saetze = [{ taxRate: 1900, net: 56, tax: 11, originalNet: 62, originalTax: 12 }];
+    const formular = positionenAusDetail(positionen, saetze, true, "brutto");
+    expect(formular[1]?.prozent).toBe("40");
+    // 40 % von 0,67 € brutto sind 27 Cent, von 11 Cent Steuer sind es 4 Cent.
+    const euro = positionenInEuro(positionen, saetze);
+    expect(euro[1]).toMatchObject({ net: 23, tax: 4 });
+    const geladen = positionenAusDetail(euro, saetze, true, "brutto");
+    const erneut = positionenFuerSpeichern(geladen, "brutto").map((p) => ({ ...p, originalNet: p.net }));
+    expect(positionenInEuro(erneut, saetze)[1]).toMatchObject({ net: 23, tax: 4 });
+  });
+
+  it("behält beim Speichern einer ausgelesenen Entnahme den privaten Euro-Steuerbetrag", () => {
+    const eltern = { ...telefonBetrieblich, originalNet: 15 };
+    const privat = { ...telefonEntnahme, originalNet: 60 };
+    const weitere = { ...internet, originalNet: 60 };
+    const saetze = [{ taxRate: 1900, net: 123, tax: 24, originalNet: 135, originalTax: 26 }];
+    // Die Auslesung hängt Entnahmen hinten an, das Formular setzt sie unter ihre Position.
+    const euro = positionenInEuro([eltern, weitere, privat], saetze);
+    const formular = positionenAusDetail(euro, saetze, true, "brutto");
+    const erneut = positionenFuerSpeichern(formular, "brutto").map((p) => ({ ...p, originalNet: p.net }));
+    const nachSpeichern = positionenInEuro(erneut, saetze);
+    // Auf Telefon entfallen 68 + 13 Euro-Cent. 80 % davon sind privat 65 Cent brutto mit 10 Cent Steuer.
+    for (const zeilen of [euro, nachSpeichern]) {
+      expect(zeilen.find((p) => p.category === "privatentnahme")).toMatchObject({ net: 55, tax: 10 });
+      expect(zeilen.find((p) => p.category === "telefon")).toMatchObject({ net: 13, tax: 3 });
+    }
+    expect(formular[1]?.prozent).toBe("80");
+    expect(positionenAusDetail(nachSpeichern, saetze, true, "brutto")[1]?.prozent).toBe("80");
   });
 
   it("eine Entnahme, die kein ganzer Prozentsatz ist, öffnet als Betrag und behält ihn", () => {
@@ -129,6 +158,18 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     // Ohne Privatanteil der vorigen nur die Position
     expect(neuePositionenWieVorige([position!], 1900)).toHaveLength(1);
     expect(neuePositionenWieVorige([], 1900)).toEqual([expect.objectContaining({ category: "" })]);
+  });
+
+  it("rundet zwei Anteile im selben Steuersatz je für sich (#3035)", () => {
+    // Telefon zu 40 % (12,04 € brutto) und Miete zu 25 % (12,02 € brutto), beide zu 19 %: Der Cent der Miete darf nicht
+    // auf das Telefonkonto wandern. 40 % von 12,04 € sind 4,816 €; 25 % von 12,02 € sind 3,005 €.
+    const telefon = { ...neuePosition([], 1900, "12,04"), category: "telefon" as const, net: 1_012 };
+    const miete = { ...neuePosition([], 1900, "12,02"), category: "miete" as const, net: 1_010 };
+    const positionen = [telefon, neuerAnteil(telefon.key, 9_001, "40"), miete, neuerAnteil(miete.key, 9_002, "25")];
+    const entnahmen = entnahmenVon(positionen, "brutto");
+    // Je Anteil die eigene Summe: 4,82 € (4,05 € + 0,77 €) und 3,01 € (2,53 € + 0,48 €)
+    expect(entnahmen.get(9_001)).toEqual({ net: 405, tax: 77 });
+    expect(entnahmen.get(9_002)).toEqual({ net: 253, tax: 48 });
   });
 
   it("meldet einen ungültigen Prozentsatz, gerundete 0 Cent und einen Privatanteil an einer Anlage", () => {
@@ -318,6 +359,19 @@ describe("Satz mit Nachkommastellen im Formular (#2623)", () => {
     const [position] = positionenAusDetail([zehnEuro], [], false, "brutto");
     const privat = entnahme(position!, neuerAnteil(position!.key, 99, "16,15"), "brutto")!;
     expect(privat.net + privat.tax).toBe(162);
+  });
+
+  // Die Fläche liefert 81,63 %; der Editor reicht den Satz über privatSatz an bruttoAnteile und speichert die Entnahme
+  // (positionenFuerSpeichern). Nicht der Helfer des Kerns, sondern dieser Weg trägt den Dezimal-Prozentsatz (#2391)
+  it("81,63 % gehen durch den Speicherweg des Editors: 183,70 € betrieblich, 816,30 € + 155,10 € Entnahme", () => {
+    const miete = { category: "miete", ownAccountId: null, description: "Wohnung", taxRate: 1900, net: 100_000, tax: 19_000, originalNet: null };
+    const [position] = positionenAusDetail([miete], [], false, "brutto");
+    const anteil = neuerAnteil(position!.key, 94, "81,63");
+    expect(anteilFehler(position!, anteil, "brutto")).toBeNull();
+    expect(positionenFuerSpeichern([position!, anteil], "brutto").map((z) => [z.category, z.net, z.tax, z.parentId])).toEqual([
+      ["miete", 18_370, null, null],
+      ["privatentnahme", 81_630, 15_510, 1],
+    ]);
   });
 
   it("„Position hinzufügen“ übernimmt 81,63 mit Komma", () => {

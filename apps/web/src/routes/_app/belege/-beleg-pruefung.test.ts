@@ -61,7 +61,8 @@ describe("Belegformular mit Positionen (#1975)", () => {
   it("schickt Positionen, Gesamt laut Beleg und keine Kategorie am Beleg", () => {
     const z = zeilen("45,90");
     const input = documentInput(felder, z, documentFigures(felder, z, data, false));
-    expect(input).toMatchObject({ category: null, ownAccountId: null, privateShare: 0, statedGross: 4_590 });
+    expect(input).toMatchObject({ statedGross: 4_590 });
+    for (const feld of ["category", "ownAccountId", "privateShare", "splits"]) expect(input).not.toHaveProperty(feld);
     expect(input.positions.map((p) => [p.category, p.net])).toEqual([
       ["telefon", 2_940],
       [null, 832],
@@ -99,6 +100,18 @@ describe("Belegformular mit Positionen (#1975)", () => {
     // Ein Prozentsatz aus „Position hinzufügen“ unter einer leeren Position hält nichts an
     const nurProzent = { ...z, positionen: [...positionen, leer, neuerAnteil(777, 778, "40", 1900)] } as DocumentRows;
     expect(documentFieldErrors(felder, nurProzent, documentFigures(felder, nurProzent, data, false))["position-privat-betrag-778"]).toBeNull();
+  });
+
+  it("eingegebene Flächen unter einer leeren Position halten das Speichern an, statt still zu verschwinden (Codex #2796)", () => {
+    const leer = { ...positionen[1]!, key: 777, category: "miete" as const, description: "", betrag: "", net: 0 };
+    const flaeche = { ...neuerAnteil(777, 778, "", 1900), flaeche: { business: "14,77", total: "80,42" } };
+    const z = { ...zeilen("45,90"), positionen: [...positionen, leer, flaeche] } as DocumentRows;
+    const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
+    expect(fehler["position-privat-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-778");
+    // Leer aus dem Menü gewählt hält nichts an
+    const unberuehrt = { ...z, positionen: [...positionen, leer, { ...flaeche, flaeche: { business: "", total: "" } }] } as DocumentRows;
+    expect(documentFieldErrors(felder, unberuehrt, documentFigures(felder, unberuehrt, data, false))["position-privat-778"]).toBeNull();
   });
 
   it("Kategorie und Rest halten nur das Buchen an", () => {

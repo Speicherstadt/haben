@@ -3,15 +3,17 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { fileURLToPath } from "node:url";
 import { recordAppVersion } from "./app-version.ts";
-import { dauerbelegeAufPositionen } from "./dauerbelege-positionen.ts";
+import { MIGRATION_LOCK } from "./app-lock.ts";
 import { checkApplicationConnection, grantApplicationAccess } from "./roles.ts";
 import { routeConsoleThroughLogger } from "../log.ts";
+import { secretsAusDateien } from "../secret-dateien.ts";
 
 // Läuft im Container vor dem Server (deploy/entrypoint.sh): Stufe, Format und Filter wie im Server
 routeConsoleThroughLogger({ component: "migration" });
 
+secretsAusDateien({ namen: ["DATABASE_URL"] });
 const applicationUrl = process.env.DATABASE_URL;
-if (!applicationUrl) throw new Error("DATABASE_URL fehlt");
+if (!applicationUrl) throw new Error("DATABASE_URL fehlt (oder DATABASE_URL_FILE)");
 const migrationUrl = process.env.MIGRATION_DATABASE_URL || applicationUrl;
 
 // Hinweise von PostgreSQL als Meldung mit Feldern; postgres.js schriebe sonst das ganze Objekt samt Quelldatei des Servers
@@ -21,19 +23,15 @@ const onnotice = ({ message, severity, code }: postgres.Notice) => console[sever
 const client = postgres(migrationUrl, { max: 1, onnotice });
 const application = process.env.MIGRATION_DATABASE_URL ? postgres(applicationUrl, { max: 1, onnotice }) : null;
 // Zwei gleichzeitig startende Container migrieren nacheinander statt gegeneinander.
-const LOCK = 0x686162656e; // "haben"
 try {
-  await client`select pg_advisory_lock(${LOCK})`;
-  const app = application ? await checkApplicationConnection(client, application, LOCK) : null;
+  await client`select pg_advisory_lock(${MIGRATION_LOCK})`;
+  const app = application ? await checkApplicationConnection(client, application, MIGRATION_LOCK) : null;
   await migrate(drizzle(client), {
     migrationsFolder: fileURLToPath(new URL("../../../drizzle", import.meta.url)),
   });
-  // Datenmigrationen, deren Rechnung nur in TypeScript steht, nach dem Schema und unter derselben Sperre
-  const dauerbelege = await dauerbelegeAufPositionen(client);
-  if (dauerbelege > 0) console.info(`Dauerbelege auf Positionen umgestellt: ${dauerbelege}`);
   if (app) await grantApplicationAccess(client, app);
   await recordAppVersion(client);
-  await client`select pg_advisory_unlock(${LOCK})`;
+  await client`select pg_advisory_unlock(${MIGRATION_LOCK})`;
 } finally {
   await Promise.all([client.end(), application?.end()]);
 }

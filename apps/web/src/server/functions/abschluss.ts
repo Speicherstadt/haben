@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { closeYear, jahresabschluss } from "../modules/jahresabschluss/index.ts";
-import { elsterClient, elsterMode, loadActiveCertificate } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import {
   abschlussVermerkSchema,
   beschlussStand,
@@ -35,11 +35,10 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
       hinterlegungStand(data, now),
       restlaufzeitenAnsicht(data),
     ]);
-    const vermerke = abschluss.kapitalgesellschaft ? (await bilanzVermerkeFuer(data, abschluss.kontenrahmen)).jahr : [];
+    const vermerke = abschluss.bilanzierend ? (await bilanzVermerkeFuer(data, abschluss.kontenrahmen)).jahr : [];
     return {
       ...abschluss,
-      beschluss: abschluss.kapitalgesellschaft && abschluss.rechtsform === "gmbh" ? await beschlussStand(data) : null,
-      today: now,
+      beschluss: abschluss.bilanzierend && abschluss.rechtsform === "gmbh" ? await beschlussStand(data) : null,
       vermerke,
       restlaufzeiten,
       ebilanz,
@@ -63,16 +62,23 @@ export const submitEbilanzFn = createServerFn({ method: "POST" })
   .validator(
     z.object({ year: yearSchema, kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional(), berichtigung: z.boolean().optional() }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitEbilanz(context.user.id, data.year, elsterClient(), {
-      kind: data.kind,
-      berichtigung: data.berichtigung,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-      today: today(),
-    });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.ebilanz.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitEbilanz(context.user.id, data.year, elsterClient(), {
+          kind: data.kind,
+          berichtigung: data.berichtigung,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+          today: today(),
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 export const saveKapgAngabenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

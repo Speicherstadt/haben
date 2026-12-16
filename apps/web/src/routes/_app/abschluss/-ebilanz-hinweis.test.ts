@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock("../../../server/functions/eric.ts", () => ({ getElsterAuftrag: {} }));
 vi.mock("../../../server/functions/abschluss.ts", () => ({
   getJahresabschluss: {},
   closeYearFn: {},
@@ -16,6 +17,7 @@ vi.mock("../../../server/functions/abschluss.ts", () => ({
   nimmAbschlussVermerkZurueckFn: {},
 }));
 vi.mock("../../../server/functions/gesellschafterbeschluss.ts", () => ({ erstelleBeschlussFn: {}, unterschreibeBeschlussFn: {} }));
+vi.mock("../../../lib/heute.ts", () => ({ useHeute: () => "2027-03-01" }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => ({}) }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options, useLoaderData: () => state.data }),
@@ -29,7 +31,7 @@ import type { getJahresabschluss } from "../../../server/functions/abschluss.ts"
 import { Route } from "./$jahr.tsx";
 
 type Daten = Awaited<ReturnType<typeof getJahresabschluss>>;
-type Kapitalgesellschaft = Extract<Daten, { kapitalgesellschaft: true }>;
+type Kapitalgesellschaft = Extract<Daten, { bilanzierend: true }>;
 
 const HINWEIS = renderToStaticMarkup(createElement(EricHinweis));
 const SENDEKASTEN = "E-Bilanz übermitteln";
@@ -46,9 +48,9 @@ const ebilanz = (year: number, issues: NonNullable<Kapitalgesellschaft["ebilanz"
 /** Wie `getJahresabschluss` für eine GmbH: leere Bilanz, Steuern und Hinterlegung wie im ersten Jahr ohne Angaben */
 const gmbh = (year: number, rechtsform: "gmbh" | "ug", status: Kapitalgesellschaft["status"]): Kapitalgesellschaft => ({
   year,
-  today: `${year + 2}-03-01`,
   rechtsform,
   kapitalgesellschaft: true,
+  bilanzierend: true,
   beschluss: null,
   kontenrahmen: "SKR03",
   name: "Muster GmbH",
@@ -72,6 +74,16 @@ const seite = (daten: Daten) => {
 };
 const mit = (daten: Kapitalgesellschaft, ueberschreiben: Partial<Kapitalgesellschaft> = {}): Daten => ({ ...daten, ...ueberschreiben });
 
+it("verweist bei nicht bestätigtem Abschluss auf das Änderungsprotokoll, auch wenn nur ein Siegeldokument fehlt", () => {
+  const html = seite(
+    mit(gmbh(2025, "gmbh", { ...abgeschlossen, intact: false }), {
+      beschluss: { vorlagen: [], gesellschafter: "", ort: "Hamburg", hinweis: null },
+    }),
+  );
+  expect(html.match(/Haben kann den Jahresabschluss nicht bestätigen\./g)).toHaveLength(2);
+  expect(html).toContain("Prüfe das Änderungsprotokoll");
+});
+
 describe("Jahresabschluss: Hinweis bei fehlendem ERiC", () => {
   it("zeigt ohne ERiC, dass die E-Bilanz nichts ans Finanzamt schickt", () => {
     expect(seite(gmbh(2025, "gmbh", null))).toContain(HINWEIS);
@@ -85,13 +97,13 @@ describe("Jahresabschluss: Hinweis bei fehlendem ERiC", () => {
     expect(html).not.toContain(HINWEIS);
   });
 
-  it("zeigt ihn im Einzelunternehmen nicht: dort gibt es keinen Sendekasten", () => {
+  it("zeigt ihn im EÜR-Jahr nicht: dort gibt es keinen Sendekasten", () => {
     const { elster } = gmbh(2025, "gmbh", null);
     const html = seite({
       year: 2025,
-      today: "2026-03-01",
       rechtsform: "einzelunternehmen",
       kapitalgesellschaft: false,
+      bilanzierend: false,
       beschluss: null,
       vermerke: [],
       restlaufzeiten: null,
@@ -100,7 +112,7 @@ describe("Jahresabschluss: Hinweis bei fehlendem ERiC", () => {
       steuern: null,
       elster,
     });
-    expect(html).toContain("Einen Jahresabschluss mit Bilanz gibt es für GmbH und UG");
+    expect(html).toContain("Für dieses Jahr gilt die EÜR.");
     expect(html).not.toContain(SENDEKASTEN);
     expect(html).not.toContain(HINWEIS);
   });
@@ -119,11 +131,11 @@ describe("Jahresabschluss: Hinweis bei fehlendem ERiC", () => {
   it("zeigt ihn auch, wenn offene Punkte den Sendekasten sperren: er gilt für Prüfen und Senden", () => {
     const daten = gmbh(2025, "gmbh", null);
     const issues = [
-      { tone: "fehler" as const, text: "Firmendaten: Steuernummer fehlt." },
+      { tone: "fehler" as const, text: "In den Firmendaten fehlt Steuernummer." },
       { tone: "hinweis" as const, text: "Echt senden lässt sich die E-Bilanz erst, wenn 2025 abgeschlossen ist." },
     ];
     const html = seite(mit(daten, { ebilanz: ebilanz(2025, issues), issues: [issues[0]!] }));
-    expect(html).toContain("Firmendaten: Steuernummer fehlt.");
+    expect(html).toContain("In den Firmendaten fehlt Steuernummer.");
     expect(html).toContain(HINWEIS);
   });
 });

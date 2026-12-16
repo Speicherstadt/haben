@@ -10,6 +10,8 @@ import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { Status, type StatusLook } from "../Status.tsx";
 import { ScrollTable } from "../ScrollTable.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
+import { NewTabLink } from "../NewTabLink.tsx";
 
 /*
  * Eine Abrechnung im Monat: Beträge, Hinweise und je nach Stand die Aktionen. Ein Entwurf lässt sich neu rechnen (auf
@@ -25,7 +27,7 @@ const STUFE = { A: "Stufe A", B: "Stufe B", C: "Stufe C" } as const;
 function status(p: Abrechnung): StatusLook & { detail: string | null } {
   if (p.storno) return { text: "Storniert", tone: "danger", detail: `am ${formatDate(p.storno.date)}` };
   if (p.lockedAt) return { text: "Festgeschrieben", tone: "ok", detail: p.gebucht ? "und gebucht" : null };
-  if (p.gegenpruefen) return { text: "Entwurf", tone: "warn", emphasis: "notice", draft: true, detail: "gegenprüfen" };
+  if (p.stufe === "C") return { text: "Entwurf", draft: true, detail: "nur lesbar" };
   return { text: "Entwurf", draft: true, detail: null };
 }
 
@@ -72,17 +74,17 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
   const fest = useServerFn(festschreibenFn);
   const { busy, setNotice, run } = aktion;
   const [entgelt, setEntgelt] = useState("");
-  const [geprueft, setGeprueft] = useState(false);
   const [bestaetigen, setBestaetigen] = useState(false);
   const [loeschenFragen, setLoeschenFragen] = useState(false);
-  const sperre = p.fehlend.length > 0 || p.veraltet || (p.gegenpruefen && !geprueft);
+  const sperre = p.fehlend.length > 0 || p.veraltet;
   return (
     <div className="stack" style={{ gap: 10 }}>
       <form
+        noValidate
         className="actions"
         style={{ alignItems: "end" }}
         aria-label="Entwurf neu berechnen"
-        onSubmit={(event) => {
+        onSubmit={nachPruefung((event) => {
           event.preventDefault();
           const betrag = entgelt.trim() ? parseEuro(entgelt) : null;
           if (entgelt.trim() && !betrag) {
@@ -94,7 +96,7 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
             setEntgelt("");
             await router.invalidate();
           }, "Entwurf neu berechnet.");
-        }}
+        })}
       >
         <Field label="Entgelt dieses Monats" describedBy={`entgelt-hinweis-${p.id}`}>
           {(control) => (
@@ -112,12 +114,6 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
       <p id={`entgelt-hinweis-${p.id}`} className="field-hint" style={{ margin: 0 }}>
         Leer lassen für das Monatsgehalt
       </p>
-      {p.gegenpruefen && (
-        <label className="checkbox">
-          <input type="checkbox" checked={geprueft} onChange={(e) => setGeprueft(e.target.checked)} />
-          Gegen ein Lohnprogramm oder die Steuerberatung gegengeprüft
-        </label>
-      )}
       <div className="actions">
         <button type="button" className="btn btn-primary" disabled={busy || sperre} onClick={() => setBestaetigen(true)}>
           Festschreiben
@@ -130,7 +126,7 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
         confirmLabel="Festschreiben"
         onConfirm={() =>
           void run(async () => {
-            await fest({ data: { id: p.id, gegengeprueft: geprueft } });
+            await fest({ data: { id: p.id } });
             await router.invalidate();
           }, "Abrechnung festgeschrieben.")
         }
@@ -235,11 +231,12 @@ export function AbrechnungKarte({ p, nummer, name }: { p: Abrechnung; nummer: nu
         </Status>
       </div>
       <Betraege p={p} />
-      {p.hinweise.map((h) => (
-        <div key={h} className="banner banner-info" role="note">
-          {h}
-        </div>
-      ))}
+      {p.stufe !== "C" &&
+        p.hinweise.map((h) => (
+          <div key={h} className="banner banner-info" role="note">
+            {h}
+          </div>
+        ))}
       {!p.lockedAt && p.fehlend.length > 0 && (
         <div className="banner banner-danger" role="note">
           Für die Entgeltbescheinigung fehlt: {p.fehlend.join(", ")}. Ergänze die Stammdaten und rechne den Entwurf neu.
@@ -252,13 +249,11 @@ export function AbrechnungKarte({ p, nummer, name }: { p: Abrechnung; nummer: nu
       )}
       {p.storno?.reason && <p className="small muted">Grund des Stornos: {p.storno.reason}</p>}
       <div className="actions">
-        <a href={`/api/lohn/abrechnung/${p.id}`} target="_blank" rel="noreferrer">
-          {p.lockedAt ? "Entgeltabrechnung (PDF)" : "Entwurf ansehen (PDF)"}
-        </a>
+        <NewTabLink href={`/api/lohn/abrechnung/${p.id}`}>{p.lockedAt ? "Entgeltabrechnung (PDF)" : "Entwurf ansehen (PDF)"}</NewTabLink>
       </div>
-      {!p.lockedAt && <EntwurfAktionen p={p} name={name} aktion={aktion} />}
+      {p.stufe !== "C" && !p.lockedAt && <EntwurfAktionen p={p} name={name} aktion={aktion} />}
       {p.lockedAt && !p.storno && !p.gebucht && <Nachbuchen p={p} aktion={aktion} />}
-      {p.lockedAt && !p.storno && <Storno p={p} name={name} aktion={aktion} />}
+      {p.stufe !== "C" && p.lockedAt && !p.storno && <Storno p={p} name={name} aktion={aktion} />}
       <NoticeBanner notice={aktion.notice} />
     </section>
   );

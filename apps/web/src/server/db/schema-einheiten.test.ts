@@ -44,7 +44,6 @@ describe("Einheiten der Spalten", () => {
 
   it("Privatanteil in ganzen Prozent", () => {
     expectTypeOf<Zeile<typeof documents>["privateShare"]>().toEqualTypeOf<Prozent>();
-    expectTypeOf<Zeile<typeof recurringDocuments>["privateShare"]>().toEqualTypeOf<Prozent>();
     expectTypeOf<Zeile<typeof company>["privateShares"][string]>().toEqualTypeOf<Prozent>();
   });
 });

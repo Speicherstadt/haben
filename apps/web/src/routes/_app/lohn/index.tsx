@@ -14,11 +14,12 @@ import { JahrAuswahl, MonatAuswahl, Zeitraumwahl } from "../../../components/Zei
 import { naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 /*
  * Personal › Lohn: Mitarbeiter und die Abrechnung eines Monats. Haben rechnet Lohnsteuer und Sozialversicherung, hält
- * die Abrechnung fest, bucht sie und gibt Entgeltabrechnung und Lohnkonto aus; Lohnsteuer-Anmeldung und Meldungen an die
- * Sozialversicherung kommen später (docs/lohn-plan.md).
+ * die Abrechnung fest, bucht sie und gibt Entgeltabrechnung und Lohnkonto aus.
  */
 
 export const Route = createFileRoute("/_app/lohn/")({
@@ -59,7 +60,10 @@ function Abrechnen({ data }: { data: Data }) {
   const { busy, notice, setNotice, run } = useAction();
   const { year, month } = data.monat;
   const [zahltag, setZahltag] = useState(data.monat.zahltag ?? monatsgrenzen(year, month).letzter);
-  const offen = data.monat.zeilen.filter((z) => !z.payslips.some((p) => !p.storno)).length;
+  const intern = data.monat.zeilen.filter((z) => z.employee.art !== "beschaeftigt");
+  const offen = intern.filter((z) => !z.hatAktiveAbrechnung).length;
+
+  if (!intern.length && data.monat.zeilen.length) return null;
 
   function absenden(event: FormEvent) {
     event.preventDefault();
@@ -93,15 +97,15 @@ function Abrechnen({ data }: { data: Data }) {
           </span>
         </div>
       )}
-      <form className="actions" style={{ alignItems: "end" }} onSubmit={absenden} aria-label={`${data.monat.name} abrechnen`}>
-        <Field label="Zahltag">{(control) => <input {...control} type="date" value={zahltag} onChange={(e) => setZahltag(e.target.value)} required />}</Field>
+      <form noValidate className="actions" style={{ alignItems: "end" }} onSubmit={nachPruefung(absenden)} aria-label={`${data.monat.name} abrechnen`}>
+        <Field label="Zahltag">{(control) => <DatumFeld {...control} value={zahltag} onChange={(wert) => setZahltag(wert)} required />}</Field>
         <button type="submit" className="btn btn-primary" disabled={busy || data.employees.length === 0}>
           Monat abrechnen
         </button>
       </form>
       <p className="small muted" style={{ margin: 0 }}>
-        {offen > 0 ? `${offen} von ${data.monat.zeilen.length} ohne Abrechnung. ` : ""}
-        Legt für jeden Mitarbeiter ohne Abrechnung in diesem Monat einen Entwurf an. Prüfe ihn, sieh dir das PDF an und schreib ihn fest.
+        {offen > 0 ? `${offen} von ${intern.length} ohne Abrechnung. ` : ""}
+        Legt die fehlenden Entwürfe für die interne Abrechnung an. Prüfe jeden Entwurf, sieh dir das PDF an und schreib ihn fest.
       </p>
       <NoticeBanner notice={notice} />
     </section>
@@ -121,6 +125,15 @@ function MitarbeiterMonat({ zeile }: { zeile: Zeile }) {
           Nr. {employee.personalnummer} · {BESCHAEFTIGUNGSARTEN[employee.art]}
         </span>
       </div>
+      {employee.art === "beschaeftigt" && !payslips.some((p) => p.lockedAt && !p.storno) && (
+        <p className="banner banner-info" role="note">
+          Bitte extern abrechnen lassen. Unter{" "}
+          <Link to="/lohn/mitarbeiter/$id" params={{ id: employee.id }}>
+            Kein Lohn in Haben
+          </Link>{" "}
+          kannst du den Zeitraum vermerken.
+        </p>
+      )}
       {vorschau && !vorschau.ok && (
         <div className="banner banner-danger" role="note">
           Nicht abrechenbar (
@@ -160,8 +173,8 @@ function MitarbeiterListe({ data }: { data: Data }) {
       {data.employees.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
           Noch keine Mitarbeiter. Den ersten legst du mit „Mitarbeiter anlegen“ an, danach rechnest du jeden Monat mit „Monat abrechnen“ ab. Haben rechnet{" "}
-          {gesellschaft && "Gesellschafter-Geschäftsführer ohne Sozialversicherung, "}Minijobs mit Pauschsteuer und, als Entwurf zum Gegenprüfen, Angestellte
-          mit festem Monatsgehalt und Sozialversicherung. Beispiel: eine Aushilfe im Minijob oder eine Angestellte mit 3.000 € brutto im Monat.
+          Minijobs mit Pauschsteuer{gesellschaft && " und Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht"}. Lass sozialversicherungspflichtig
+          Beschäftigte extern abrechnen.
         </p>
       ) : (
         <table className="report-table stack-table">

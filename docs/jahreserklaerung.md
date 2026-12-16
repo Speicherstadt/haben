@@ -7,9 +7,9 @@ description: >-
 
 # Jahreserklärungen
 
-Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
+Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen in EÜR-Jahren und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
 
-Oben stehen die Erklärungen in der Reihenfolge, in der sie anstehen, jede mit ihrem Stand („Übermittelt“, „Außerhalb abgegeben“ oder „Noch nicht übermittelt“), darunter der **Nächste Schritt**. Je Erklärung zeigt die Seite Hinweise, die Summen und einen eigenen Bereich zum Übermitteln; die einzelnen Zeilen mit Kennzahl bzw. Feldkennung stehen hinter **Zeilen anzeigen**.
+Oben stehen die Erklärungen in der Reihenfolge, in der sie anstehen, jede mit ihrem Stand („Übermittelt“, „Außerhalb abgegeben“ oder „Noch nicht übermittelt“), darunter der **Nächste Schritt**. Je Erklärung zeigt die Seite Hinweise, die Summen und einen eigenen Bereich zum Übermitteln; die einzelnen Zeilen stehen eingeklappt hinter **Zeilen mit Kennzahl** bzw. **Zeilen mit Feldkennung**.
 
 ## Feststellung für die GbR
 
@@ -25,7 +25,7 @@ Je Erklärung und Jahr gibt es eine Erstübermittlung. Eine aus Haben übermitte
 
 ## Abgabe außerhalb von Haben vermerken
 
-Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
+Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Die Umsatzsteuererklärung kannst du auch nach dem Jahresabschluss vermerken und ihre Zeilen aus dem Übermittlungsprotokoll nachtragen. Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
 
 Mit dem Vermerk treten Meldungen zurück, die Haben aus seinen eigenen Daten ableitet und die dem Vermerk widersprächen: die Nullerklärung, „Keine Betriebseinnahmen und -ausgaben im Jahr“ und der Hinweis auf fehlende Voranmeldungen.
 
@@ -35,24 +35,25 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 
 - Leere Felder bleiben Habens Rechnung, ein eingetragenes 0 gilt.
 - Erklärte Zeilen stehen über Habens Rechnung, mit dem Hinweis, dass sie aus dem Protokoll stammen; bei der Umsatzsteuererklärung auch Abschluss und Vorauszahlungssoll („laut Vermerk“).
-- Fehlende Zeilen lassen sich später nachtragen; gespeicherte lassen sich nicht ändern und stehen wie der Vermerk im Änderungsprotokoll. Ein abgeschlossenes Jahr nimmt keine Zeilen mehr auf.
+- Fehlende Zeilen kannst du nachtragen, bei der Anlage EÜR nur vor dem Jahresabschluss. Gespeicherte Zeilen sind unveränderlich und stehen wie der Vermerk im Änderungsprotokoll.
 
 ## Umsatzsteuererklärung
 
 | Zeile | Woher |
 | --- | --- |
-| Umsätze zu 19 % und 7 % | Summe der zwölf Monate aus den Buchungen, wie in der Voranmeldung: Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung.md#ist--und-soll-versteuerung)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Kfz-Nutzung ist in den 19 % enthalten |
-| Steuerfreie innergemeinschaftliche Lieferungen (Kz 41) und Ausfuhrlieferungen (Kz 43) | Summe der zwölf Monate, in vollen Euro |
+| Umsätze zu 19 % und 7 % | Summe der zwölf Monate aus den Buchungen, wie in der Voranmeldung: Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung.md#ist--und-soll-versteuerung)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Nutzung von Firmenwagen und Fahrrädern ist in den 19 % enthalten |
+| Steuerfreie innergemeinschaftliche Lieferungen (Kz 41) und weitere steuerfreie Umsätze mit Vorsteuerabzug (Kz 43 der Voranmeldung) | Summe der zwölf Monate, in vollen Euro. Die Erklärung trennt Kz 43: Ausfuhrlieferungen in ihrer Zeile, „Steuerfrei mit Vorsteuerabzug“ in der Zeile „Umsätze nach § ___ UStG“ mit der Nummer aus dem Hinweis der Rechnung, etwa „4 Nr. 2“ ([Vordruck und Anleitung USt 2 A](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf)) |
 | Innergemeinschaftliche Erwerbe zu 19 % (Kz 89) und 7 % (Kz 93) | Bemessungsgrundlage in vollen Euro und die Erwerbsteuer daraus |
-| Steuerfreie Umsätze ohne Vorsteuerabzug: Vermietung nach § 4 Nr. 12 UStG und übrige nicht zum Gesamtumsatz gehörende (mit den Nummern als Text) | Summe der zwölf Monate je Zeile; die Nummer liest Haben aus dem Befreiungsgrund der Rechnung. Umsätze als Kleinunternehmer gehören nicht hierher |
+| Steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 UStG) | Haben summiert Vermietung, übrige Umsätze außerhalb des Gesamtumsatzes und Umsätze im Gesamtumsatz getrennt. Bei [Direktbuchungen](bank.md#auf-eine-kategorie-buchen) zählt deine Angabe zum Hilfsumsatz. Hilfsumsätze bleiben außerhalb des Gesamtumsatzes, Hauptumsätze stehen in Kz 240 ([Vordruck 2026, Zeilen 51–54](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf?__blob=publicationFile&v=2#page=6)). Umsätze als Kleinunternehmer gehören nicht hierher. |
 | §-13b-Leistungen aus dem EU-Ausland (Kz 46/47) sowie aus dem Drittland und Bauleistungen im Inland (Kz 84/85) | Bemessungsgrundlage in vollen Euro und die Steuer, die du als Leistungsempfänger schuldest, nur gemeinsam |
 | Nicht steuerbare Leistungen, Ort im EU-Ausland (Kz 21), und nicht steuerbare Umsätze (Drittland, Kz 45) | Summe der zwölf Monate; ergänzende Angaben ohne Steuer |
 | Bauleistungen im Inland als Leistender (Kz 209) | Summe der [Kz 60](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) der zwölf Monate; ergänzende Angabe ohne Steuer |
 | Minderung der Bemessungsgrundlage bei Forderungsausfall (Kz 650) | Summe der [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86) des Jahres, nie negativ. Die Umsätze sind schon gemindert, die Steuer ändert sich nicht ([Anleitung zur Umsatzsteuererklärung 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf?__blob=publicationFile)) |
 | Abziehbare Vorsteuer (Kz 66) | Summe der Vorsteuer aus gebuchten Belegen |
 | Vorsteuer aus innergemeinschaftlichem Erwerb (Kz 61), Einfuhrumsatzsteuer (Kz 62) und aus §-13b-Leistungen (Kz 67) | Summe der zwölf Monate |
+| Nachträglich abziehbare und zurückzuzahlende Vorsteuer nach § 15a UStG (Kz 357 und 359) | von Hand, siehe [Berichtigung nach § 15a](#berichtigung-nach--15a) |
 | Vorauszahlungssoll | Summe der gesendeten oder vermerkten Voranmeldungen des Jahres, je Zeitraum die zuletzt abgegebene, dazu eine [Sondervorauszahlung](umsatzsteuer.md#sondervorauszahlung-berechnen) |
-| Abschlusszahlung bzw. Erstattung | Umsatzsteuer einschließlich § 13b und Erwerbsteuer minus Vorsteuer einschließlich Kz 61, 62 und 67 minus Vorauszahlungssoll |
+| Abschlusszahlung bzw. Erstattung | Umsatzsteuer einschließlich § 13b und Erwerbsteuer minus Vorsteuer einschließlich Kz 61, 62 und 67, minus nachträglich abziehbare und plus zurückzuzahlende Vorsteuer nach § 15a, minus Vorauszahlungssoll |
 
 Voranmeldungen, die du in einem anderen Programm abgegeben hast, fehlen im Vorauszahlungssoll, bis du sie in Haben [vermerkst](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); bis dahin stimmt die Abschlusszahlung nicht, und Haben weist darauf hin. Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt der erste Eintrag unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), wenn kein früheres Jahr einen hat. Wechselt das Finanzamt mitten im Jahr und hast du bisher nichts eingestellt, stell auch das Vorjahr ein, sonst gilt der Wechsel als Beginn.
 
@@ -61,8 +62,20 @@ Haben übermittelt die Umsatzsteuererklärung nicht, wenn
 - du Kleinunternehmer bist: Ab 2024 gibst du keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf (§ 18 Abs. 3 UStG); für 2023 übermittelst du die Angaben für Kleinunternehmer im ELSTER-Portal.
 - es weder Umsätze noch Vorsteuer gibt (Nullerklärung über das ELSTER-Portal).
 - das Jahr steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) enthält, die Haben keiner Zeile zuordnen kann. Dann gibst du dieses Jahr im ELSTER-Portal ab:
-    - ohne lesbare Nummer in § 4 UStG im Befreiungsgrund, etwa eine Bareinnahme, eine Buchung ohne Rechnung oder ein Bereich wie „§ 4 Nr. 8 bis 29 UStG“. Gib bei künftigen Rechnungen den Befreiungsgrund mit Nummer an, etwa „Steuerfrei nach § 4 Nr. 21 UStG“.
-    - nach § 4 Nr. 8 a bis h, 9 a und 10 UStG: Ob sie zum Gesamtumsatz gehören (Hilfsumsatz, UStAE 19.3 Abs. 2), kann Haben nicht entscheiden.
+    - ohne lesbare Nummer in § 4 UStG im Befreiungsgrund, etwa eine Bareinnahme, eine übernommene Buchung ohne Vorschrift oder ein Bereich wie „§ 4 Nr. 8 bis 29 UStG“. Gib bei künftigen Rechnungen den Befreiungsgrund mit Nummer an, etwa „Steuerfrei nach § 4 Nr. 21 UStG“.
+    - bei Rechnungen nach § 4 Nr. 8 a bis h, 9 a und 10 UStG, auch wenn du dort die Frage zum Hilfsumsatz beantwortet hast. Bei Direktbuchungen nach diesen Vorschriften sperrt Haben die Übermittlung nur, wenn die Angabe fehlt.
+
+### Berichtigung nach § 15a
+
+Die Berichtigung des Vorsteuerabzugs nach [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) rechnet Haben nicht. Unter **Umsatzsteuererklärung** trägst du im Block **Berichtigung nach § 15a** ein, was die Steuerberatung für das Jahr gerechnet hat: alle Berichtigungen des Jahres, auch die schon in einer Voranmeldung gemeldeten ([Kz 64](umsatzsteuer.md#berichtigung-nach--15a-kz-64)). Fehlt die Eingabe, obwohl eine gesendete oder vermerkte Voranmeldung des Jahres eine Kz 64 hat, weist Haben darauf hin.
+
+- **Beträge:** je Art des Wirtschaftsguts (Grundstücke und Gebäude, andere Wirtschaftsgüter und sonstige Leistungen, nur einmal verwendete Wirtschaftsgüter) nachträglich abziehbar und zurückzuzahlen, ohne Vorzeichen. Die Art meldet Haben aus den Beträgen.
+- **Grund der Berichtigung:** mindestens einer, wie im Vordruck. Den Wechsel zur oder von der Kleinunternehmerregelung meldet Haben bis 2024 wie die Durchschnittssatzbesteuerung in der Zeile „Wechsel der Besteuerungsform, § 15a Absatz 7 UStG“; eine eigene Zeile hat der Vordruck erst ab 2025 ([Vordruck 2026, Zeile 100](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf)). Bei **Andere Nutzungsänderung** gehört eine **Begründung für das Finanzamt** dazu; sie geht an ELSTER.
+- **Notiz:** Pflicht, mindestens 10 Zeichen; bleibt in Haben: woher die Beträge stammen.
+
+Die Eingabe bleibt änderbar, auch nach dem Senden; eine berichtigte Erklärung gibst du dann über Mein ELSTER oder die Steuerberatung ab ([Ablauf](#ablauf)). Jede Änderung steht im Änderungsprotokoll. Angaben zu Grundstücken und Gebäuden, die im Jahr erstmals verwendet wurden (Vordruck 2026, Zeile 95), übermittelt Haben nicht; hast du solche, gib die Erklärung im ELSTER-Portal ab.
+
+Ins Journal bucht Haben die Berichtigung nicht. In der EÜR zählt sie als an das Finanzamt gezahlte bzw. erstattete Umsatzsteuer, was in Kz 64 stand mit der Vorauszahlung, der Rest mit der Abschlusszahlung oder Erstattung; die Anschaffungs- oder Herstellungskosten bleiben unberührt ([Anleitung zur Anlage EÜR 2026, Zeilen 18 und 59](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=16), [§ 9b Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Bilanzierst du, buchst du Aufwand oder Ertrag nach Angabe der Steuerberatung als [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
 
 ## Anlage EÜR
 
@@ -74,6 +87,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Hardware (GWG) und GWG aus dem Anlagenverzeichnis | Geringwertige Wirtschaftsgüter |
 | Telefon, Internet | Telekommunikation |
 | Bürobedarf, Fachliteratur, Porto | Arbeitsmittel |
+| Verpackungsmaterial, Ausgangsfrachten | Kosten für Verpackung und Transport ([Kz 227](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=4)) |
 | Fortbildung | Fortbildungskosten |
 | Reisekosten: Übernachtung | Übernachtungs- und Reisenebenkosten |
 | Reisekosten: Fahrten, Kfz: Laden, Tanken, Wartung, Reparaturen, sonstige Kosten | Sonstige tatsächliche Fahrtkosten |
@@ -82,28 +96,31 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Rechts- und Beratungskosten, Buchführung und Steuerberatung | Rechts- und Steuerberatung, Buchführung |
 | Versicherungen, Beiträge | Beiträge, Gebühren, Abgaben und Versicherungen |
 | Werbung | Werbekosten |
-| Geschenke an Geschäftspartner | Geschenke (beschränkt abziehbar, Spalte „abziehbar“) |
+| Geschenke an Geschäftspartner (bis 50 €) | Geschenke (beschränkt abziehbar, Spalte „abziehbar“) |
+| Geschenke an Geschäftspartner (über 50 €, nicht abziehbar) | Geschenke, Spalte „nicht abziehbar“ (Kz 164), brutto mit der Umsatzsteuer; mindert den Gewinn nicht |
 | Bewirtung von Geschäftspartnern | Bewirtungsaufwendungen: 70 % „abziehbar“, 30 % „nicht abziehbar“. Die Vorsteuer bleibt voll abziehbar. |
 | Wareneinkauf (Handelsware) | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
 | Fremdleistungen | Bezogene Fremdleistungen |
 | Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
 | Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf | Übrige Betriebsausgaben |
 | Miete für Geschäftsräume | Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke (Kz 150) |
+| Arbeitszimmer (Belege und [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale)) | Aufwendungen für ein häusliches Arbeitszimmer (Kz E6003101) |
 | Miete für Geräte und Ausstattung, Leasing für Geräte und Ausstattung | Miete/Leasing für bewegliche Wirtschaftsgüter, ohne Kfz (Kz 222) |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | Erhaltungsaufwendungen, ohne solche für Gebäude und Kfz (Kz 225) |
 | Beiträge zur Berufsgenossenschaft, Versorgungskassen | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge für Arbeitnehmer) |
 | [Direkt gebuchte](bank.md#auf-eine-kategorie-buchen) Einnahme bzw. Ausgabe auf eine Kategorie | Steuerpflichtige Erlöse und vereinnahmte Umsatzsteuer. [Nicht steuerbare Betriebseinnahmen und Angaben für Kleinunternehmer](auswertungen.md#bruttomethode). Ausgaben stehen wie bei einem Beleg in der Zeile der gewählten Kategorie. |
 | AfA aus dem Anlagenverzeichnis, linear, degressiv und für Elektrofahrzeuge (§ 7 Abs. 2a EStG) sowie Sonder-AfA nach § 7g EStG | AfA auf bewegliche Wirtschaftsgüter, Sonderabschreibungen nach § 7g EStG, Auflösung Sammelposten, Restbuchwert ausgeschiedener Anlagen |
-| [Pauschale](pauschalen.md): Homeoffice-Tage | Tagespauschale für die Arbeit in der Wohnung |
+| [Pauschale](pauschalen.md): Homeoffice-Tage | Tagespauschale für die Arbeit in der Wohnung (Kz E6006405 ab 2024, für 2023 in E6003101). Ist ein Arbeitszimmer gebucht, fällt sie nur für die Monate mit Mittelpunkt aus der Summe; die Erklärung nennt die Monate und den Betrag als Hinweis |
 | [Pauschale](pauschalen.md): Fahrten mit dem Privatfahrzeug | Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage) |
 | [Pauschale](pauschalen.md): Verpflegungsmehraufwand | Verpflegungsmehraufwendungen (beschränkt abziehbar) |
 | [Pauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte): Wege zwischen Wohnung und Betriebsstätte | Mindestens abziehbare Kraftfahrzeugkosten für Wege zwischen Wohnung und Betriebsstätte, Familienheimfahrten (Entfernungspauschale) |
 | Private Kfz-Nutzung | Private Kfz-Nutzung (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
+| [Privatnutzung eines Fahrrads](anlagen.md#private-nutzung-von-fahrrädern-und-e-bikes) | keine Einnahme, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | [Entnahme einer Anlage](anlagen.md#entnahme) | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | Rechnung mit [Verkauf aus dem Anlagevermögen](anlagen.md#verkauf), bei Zahlung | Veräußerung oder Entnahme von Anlagevermögen, die Umsatzsteuer bei der vereinnahmten Umsatzsteuer |
 | [Sachentnahme](buchhaltung.md#manuelle-und-freie-buchungen) (freie Buchung) | Sonstige Sach-, Nutzungs- und Leistungsentnahmen (Einnahme), die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | Einfuhrumsatzsteuer ([Beleg](belege-ausland.md#einfuhrumsatzsteuer)), bei Zahlung | Gezahlte Vorsteuerbeträge |
-| Umsatzsteuer an das Finanzamt, einer [Voranmeldung zugeordnet](bank.md#voranmeldung-zahllast-und-erstattung) | An das Finanzamt gezahlte bzw. vom Finanzamt erstattete Umsatzsteuer, im Jahr der Zahlung. Die Vorauszahlung für Dezember bzw. das vierte Quartal nach der [Zehn-Tage-Regel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel) (§ 11 Abs. 2 Satz 2 EStG); eine Erstattung im Jahr des Eingangs |
+| Zahlung oder Erstattung der Umsatzsteuer, einer [Voranmeldung zugeordnet](bank.md#voranmeldung-zahllast-und-erstattung) | An das Finanzamt gezahlte bzw. vom Finanzamt erstattete Umsatzsteuer, im Jahr der Zahlung. Die Vorauszahlung für Dezember bzw. das vierte Quartal nach der [Zehn-Tage-Regel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel) (§ 11 Abs. 2 Satz 2 EStG); eine Erstattung im Jahr des Eingangs |
 | [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen): Umsatzsteuer früherer Jahre | An das Finanzamt gezahlte bzw. vom Finanzamt erstattete Umsatzsteuer, im Jahr der Zahlung (§ 11 EStG). Zahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis: Ist es die Vorauszahlung für Dezember bzw. das vierte Quartal, ordne sie der Voranmeldung zu, dann zählt Haben sie im Vorjahr |
 | Steuerzahlung: Zinsen, Säumnis- und Verspätungszuschläge zur Umsatzsteuer | Übrige unbeschränkt abziehbare Betriebsausgaben |
 | Steuerzahlung: Erstattungszinsen zur Umsatz- oder Gewerbesteuer, [Zinserträge](bank.md#direkt-buchen) | Betriebseinnahmen; zur steuerlichen Zuordnung siehe [Bruttomethode](auswertungen.md#bruttomethode) |
@@ -117,13 +134,13 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 
 **Erstattete Umsatzsteuer überwiegt:** Wurde im Jahr mehr Umsatzsteuer erstattet als gezahlt, weist die Anlage EÜR den Betrag ohne Vorzeichen als Betriebseinnahme in der Zeile der erstatteten Umsatzsteuer aus, umgekehrt als Betriebsausgabe; ELSTER nimmt dort keine negativen Beträge. Der Gewinn bleibt gleich, die Vorprüfung nennt das Umgliedern als Hinweis.
 
-**Entnahmen und Einlagen** kommen aus dem Journal: alles, was auf den Privatkonten gebucht ist (Privatüberweisungen im Bankabgleich, private Steuern, privat bezahlte Belege, Pauschalen ohne Beleg, Privatanteile, Privatnutzung der Firmenwagen mit Umsatzsteuer).
+**Entnahmen und Einlagen** kommen aus dem Journal: alles, was auf den Privatkonten gebucht ist (Privatüberweisungen im Bankabgleich, private Steuern, privat bezahlte Belege, Pauschalen ohne Beleg, Privatanteile, Privatnutzung der Firmenwagen mit Umsatzsteuer, die Umsatzsteuer auf die Privatnutzung von Fahrrädern).
 
 **Allgemeine Angaben:** Rechtsform „Angehörige freier Berufe“ bzw. „Einzelgewerbetreibende“, Betriebsinhaber ist die steuerpflichtige Person, keine Veräußerung von Grundstücken.
 
 [Investitionsabzugsbeträge](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) erfasst du im Anlagenverzeichnis. Haben übernimmt Abzug, Hinzurechnung und Herabsetzung in die Anlage EÜR.
 
-Nicht abgebildet sind das häusliche Arbeitszimmer als Mittelpunkt (die Tagespauschale schon), Verpflegung im Ausland, Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen, nicht abziehbare Schuldzinsen (Anlage SZ, § 4 Abs. 4a EStG) und Rücklagen. Brauchst du davon etwas, gib die Anlage im ELSTER-Portal ab statt aus Haben.
+Nicht abgebildet sind Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen, nicht abziehbare Schuldzinsen (Anlage SZ, § 4 Abs. 4a EStG) und Rücklagen. Brauchst du davon etwas, gib die Anlage im ELSTER-Portal ab statt aus Haben.
 
 ### Anlage AVEÜR
 
@@ -145,7 +162,9 @@ Die Einkommensteuererklärung gibst du in Mein ELSTER ab; Haben rechnet und send
 | --- | --- |
 | Anlage | selbständige Arbeit: Anlage S, Gewerbebetrieb: Anlage G, aus der **Einkunftsart** der Firmendaten |
 | Tätigkeit | „Art des Betriebs“ aus den Firmendaten |
-| Gewinn oder Verlust | laut Anlage EÜR des Jahres; die Erweiterung trägt ihn in vollen Euro ein |
+| Gewinn oder Verlust | laut Anlage EÜR oder steuerlichem Bilanzgewinn des Jahres, einschließlich gesonderter Übergangskorrektur im Wechseljahr; die Erweiterung trägt ihn in vollen Euro ein |
+
+Beim Bilanzwechsel zeigt Haben den enthaltenen Übergangsgewinn oder Übergangsverlust gesondert. Der Gewinn zählt vollständig im Wechseljahr; eine Verteilung auf zwei oder drei Jahre beantragst du in Mein ELSTER. Haben verteilt nichts automatisch.
 
 **In Mein ELSTER eintragen** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen bis zum Ende des Jahres und solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
 

@@ -2,6 +2,7 @@ import { formatDecimal, formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useEffect, useState } from "react";
+import { Accordion } from "../../../components/Accordion.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../../components/Icon.tsx";
@@ -12,9 +13,12 @@ import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
-import { SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
+import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
+import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
+import { Notiz, SteuerUndWaehrung } from "./-beleg-weitere-angaben.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
 
@@ -25,17 +29,25 @@ export function DocumentForm({
   api,
   onDirtyChange,
   onBusyChange,
+  onSaetzeChange,
+  soWirdGebucht,
 }: {
   data: Detail;
   inhaber: boolean;
   api?: Ref<BelegFormApi>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
+  /** Die Steuersätze, für die das Formular „Umsatzsteuer laut Beleg“ hat (#2289) */
+  onSaetzeChange: (saetze: number[]) => void;
+  soWirdGebucht: Aufgeklappt;
 }) {
   const f = useDocumentForm({ data, inhaber, onDirtyChange });
   const aktionen = useBelegAktionen(f, data);
   useBelegFormApi(api, f, aktionen);
   useEffect(() => onBusyChange(f.busy), [f.busy, onBusyChange]);
+  // Als Text, damit der Effekt nur bei einer echten Änderung läuft: die Liste wird bei jedem Rendern neu gebaut
+  const satzSchluessel = steuerSaetze(f).join(",");
+  useEffect(() => onSaetzeChange(satzSchluessel ? satzSchluessel.split(",").map(Number) : []), [satzSchluessel, onSaetzeChange]);
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
@@ -45,6 +57,7 @@ export function DocumentForm({
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
       <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
       {data.document.wartendFehler && (
         <div className="banner" role="status">
           <Icon name="alert" />
@@ -52,11 +65,19 @@ export function DocumentForm({
         </div>
       )}
 
+      {/* Passt die ausgewiesene Steuer nicht zu Netto × Satz (#2790): Hinweis, keine Sperre */}
+      <SteuerSatzHinweis hinweise={steuerHinweiseAmBeleg(f, f.locked)} />
+
       <Belegdaten f={f} data={data} />
 
       <Positionen f={f} data={data} />
-      {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
-      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} />}
+      {/* Seltenes eingeklappt in einer Karte unter den Positionen, wie in Rechnung und Angebot (#355) */}
+      <Accordion>
+        <SteuerUndWaehrung f={f} data={data} />
+        <Notiz f={f} />
+        {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
+        {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} aufgeklappt={soWirdGebucht} />}
+      </Accordion>
 
       {/* Bleibt auch bei Änderungen stehen; beim Speichern oder Buchen prüft der Server neu */}
       {/* Wartend: Alles andere war beim Buchen in Ordnung; worauf er wartet, sagt der Hinweis oben */}
@@ -75,9 +96,9 @@ export function DocumentForm({
         facts={[
           ...(f.supplierName.trim() ? [{ label: "Lieferant", value: f.supplierName.trim() }] : []),
           ...(f.documentDate ? [{ label: "Belegdatum", value: formatDate(f.documentDate) }] : []),
-          ...(f.gross === null
+          ...(f.belegBetrag === null
             ? []
-            : [{ label: "Betrag", value: f.foreign ? `${formatDecimal(f.gross)} ${f.currencyCode}` : formatEuro(f.gross), strong: true }]),
+            : [{ label: "Betrag", value: f.foreign ? `${formatDecimal(f.belegBetrag)} ${f.currencyCode}` : formatEuro(f.belegBetrag), strong: true }]),
         ]}
         // Gibt es noch einen offenen Beleg, ist „Buchen und weiter“ die Hauptaktion, „Buchen“ bleibt auf dem Beleg (#1975)
         confirmLabel={aktionen.weiterMoeglich ? "Buchen und weiter" : "Buchen"}
@@ -89,10 +110,10 @@ export function DocumentForm({
       >
         {data.kursAusstehend ? (
           <p>
-            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet; sobald der Kurs da ist, versucht Haben ihn zu buchen.
+            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet. Sobald der Kurs da ist, versucht Haben ihn zu buchen.
           </p>
         ) : (
-          <p>Der Beleg wird gebucht und festgeschrieben; danach ist er nicht mehr änderbar.</p>
+          <p>Der Beleg wird gebucht und festgeschrieben. Danach ist er nicht mehr änderbar.</p>
         )}
         {aktionen.gesellschafter && (
           <>
@@ -151,7 +172,7 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
           <Link to="/dauerbelege/$id" params={{ id: data.dauerbeleg.id }}>
             {data.dauerbeleg.name ?? "Vorlage"}
           </Link>{" "}
-          angelegt; die Datei ist der dort hinterlegte Vertrag.{!locked && " Bitte prüfen und buchen."}
+          angelegt. Die Datei ist der dort hinterlegte Vertrag.{!locked && " Prüf ihn und buche ihn."}
         </p>
       )}
       {doc.status === "wartend" && data.kursUeberfaellig && data.kursMonat && (
@@ -163,7 +184,7 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
             <Link to="/einstellungen" search={{ bereich: "waehrung" }}>
               Einstellungen › Fremdwährung
             </Link>{" "}
-            erneut ab oder lade dort die BMF-Datei hoch; Haben bucht den Beleg danach. Ein dort von Hand eingetragener Kurs rechnet ihn nur um; buchen musst du
+            erneut ab oder lade dort die BMF-Datei hoch. Haben bucht den Beleg danach. Ein dort von Hand eingetragener Kurs rechnet ihn nur um, buchen musst du
             ihn dann selbst.
           </span>
         </div>
@@ -220,7 +241,7 @@ function MoeglicheDublette({ belege, offen }: { belege: Detail["gleicheNummer"];
             {b.documentDate && ` vom ${formatDate(b.documentDate)}`}, {formatEuro(b.gross)}, {b.gebucht ? "gebucht" : "noch nicht gebucht"}
           </span>
         ))}
-        .{offen && " Ist es dieselbe Rechnung, buche sie nur einmal; Speichern und Buchen bleiben möglich, weil manche Lieferanten Nummern doppelt vergeben."}
+        .{offen && " Ist es dieselbe Rechnung, buche sie nur einmal. Speichern und Buchen gehen trotzdem, weil manche Lieferanten Nummern doppelt vergeben."}
       </span>
     </div>
   );

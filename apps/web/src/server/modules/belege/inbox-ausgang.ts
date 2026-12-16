@@ -3,7 +3,8 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
-import { DocumentError, documentFileProblem } from "./documents.ts";
+import { DocumentError } from "./document-error.ts";
+import { documentFileProblem } from "./documents.ts";
 
 /**
  * Ausgangsrechnungen, die auf das Übernehmen warten: aus dem Ordner für Ausgangsrechnungen des Postfachs (#660) oder über die
@@ -27,9 +28,9 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
   const sha256 = sha256Of(file.bytes);
   const known = await outgoingBySha256(sha256);
   if (known) return { row: known, duplicate: true };
-  await storeFile(file.bytes);
-  const [inserted] = await withActor(actor, (tx) =>
-    tx
+  const [inserted] = await withActor(actor, async (tx) => {
+    await storeFile(file.bytes, tx);
+    return tx
       .insert(schema.inboxOutgoing)
       .values({
         sha256,
@@ -41,8 +42,8 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
         subject: quelle.subject.slice(0, 500),
       })
       .onConflictDoNothing({ target: schema.inboxOutgoing.sha256 })
-      .returning(),
-  );
+      .returning();
+  });
   if (inserted) return { row: inserted, duplicate: false };
   return { row: (await outgoingBySha256(sha256))!, duplicate: true };
 }

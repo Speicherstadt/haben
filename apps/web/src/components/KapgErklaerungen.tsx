@@ -10,6 +10,7 @@ import { teileHinweise } from "../lib/hinweise.ts";
 import { Icon } from "./Icon.tsx";
 import { Status } from "./Status.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
+import { useElsterAuftrag } from "../lib/use-elster-auftrag.ts";
 
 /*
  * GmbH und UG auf der Seite Jahreserklärung: Körperschaftsteuer- und Gewerbesteuererklärung mit den Werten aus der
@@ -20,7 +21,7 @@ type Data = Awaited<ReturnType<typeof getAnnualReturns>>;
 type Kapg = NonNullable<Data["kapg"]>;
 type Hinweis = Kapg["kst"]["issues"][number];
 
-const LINK_LABEL = { "/einstellungen": "Zu den Einstellungen", "/abschluss": "Zum Jahresabschluss" } as const;
+const LINK_LABEL = { "/einstellungen": "Zu den Firmendaten", "/abschluss": "Zum Jahresabschluss" } as const;
 const ganzeEuro = (euros: number) => formatEuro(euros * 100);
 
 /** Hinweise einer Erklärung: je Ton ein Kasten, mehrere als Liste darin, statt eines Kastens je Hinweis */
@@ -56,7 +57,10 @@ function HinweisText({ issue }: { issue: Hinweis }) {
     <>
       {issue.text}{" "}
       {issue.link && (
-        <Link to={issue.link} search={issue.link === "/einstellungen" && issue.bereich ? { bereich: issue.bereich } : {}}>
+        <Link
+          to={issue.link}
+          search={issue.link === "/einstellungen" ? { ...(issue.bereich && { bereich: issue.bereich }), ...(issue.feld && { feld: issue.feld }) } : {}}
+        >
           {LINK_LABEL[issue.link]}
         </Link>
       )}
@@ -124,7 +128,6 @@ function Senden({ form, data, blocked, sent }: { form: "kst" | "gewst"; data: Da
         <VermerkAbschnitt
           art={form}
           year={data.year}
-          today={data.today}
           berechnet={0}
           vermerkt={vermerkt}
           gesperrt={kapg.closed ? null : `Vermerken geht erst, wenn ${data.year} abgeschlossen ist.`}
@@ -138,6 +141,7 @@ function Senden({ form, data, blocked, sent }: { form: "kst" | "gewst"; data: Da
 function SendenKarte({ form, data, blocked, sent }: { form: "kst" | "gewst"; data: Data; blocked: boolean; sent: boolean }) {
   const router = useRouter();
   const submit = useServerFn(submitKapgReturn);
+  const abwarten = useElsterAuftrag();
   const { busy, notice, setNotice, run } = useAction();
   const name = form === "kst" ? "Körperschaftsteuererklärung" : "Gewerbesteuererklärung";
   const kapg = data.kapg!;
@@ -165,7 +169,7 @@ function SendenKarte({ form, data, blocked, sent }: { form: "kst" | "gewst"; dat
       footer="„Nur prüfen“ lässt ERiC die Erklärung gegen die Vorgaben des Jahres prüfen, ohne zu senden. Die PIN wird nicht gespeichert."
       onSubmit={(kind, pin) =>
         run(async () => {
-          const result = await submit({ data: { form, year: data.year, kind, pin, berichtigung } });
+          const result = await abwarten(submit({ data: { form, year: data.year, kind, pin, berichtigung } }));
           setNotice(elsterNotice(kind, result, "Übermittelt."));
           await router.invalidate();
         })

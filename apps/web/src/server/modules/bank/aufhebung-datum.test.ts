@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Aufhebung einer Bank-Zuordnung trägt ihr eigenes Datum (#782): Die Gegenbuchung wirkt am Tag, an dem die Aufhebung
@@ -139,6 +140,30 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
     }, 30_000);
   }
 
+  it.each([
+    ["SKR03", "ist", "1200"],
+    ["SKR04", "soll", "1800"],
+  ] as const)(
+    "%s, %s: Aufheben im Folgemonat mindert den Soll-Umsatz der Bank und gleicht die Jahreswerte aus",
+    async (kontenrahmen, versteuerung, konto) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+      const { saldenliste, ledgerRange } = await import("../buchhaltung/index.ts");
+      const rechnung = await marchInvoice();
+      const { allocationId } = await marchPayment(rechnung.id);
+      await bank.reverseAllocation(actor, allocationId, "2026-04-02");
+      const april = await saldenliste(ledgerRange(2026, "m4"));
+      expect(april.find((r) => r.account === konto)).toMatchObject({
+        eroeffnung: 119_000,
+        soll: -119_000,
+        haben: 0,
+        saldo: 0,
+        sollJahr: 0,
+        habenJahr: 0,
+      });
+    },
+    30_000,
+  );
+
   it("Voranmeldung und Nebenbücher bleiben im Monat der Zahlung gleich, die Gegenzeile steht im Juli", async () => {
     const invoice = await marchInvoice();
     const { allocationId } = await marchPayment(invoice.id);
@@ -263,17 +288,21 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
     sequence++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, sequence % 256, 37]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `beleg-${sequence}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Codewerk Lizenzen GmbH",
-      supplierUstId: "",
-      invoiceNumber: `L-${sequence}`,
-      documentDate: "2026-03-10",
-      dueDate: null,
-      category: "software",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Codewerk Lizenzen GmbH",
+        supplierUstId: "",
+        invoiceNumber: `L-${sequence}`,
+        documentDate: "2026-03-10",
+        dueDate: null,
+        category: "software",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     await bank.importStatement(
       actor,
@@ -303,17 +332,21 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
     sequence++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, sequence % 256, 37]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `beleg-${sequence}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Codewerk Lizenzen GmbH",
-      supplierUstId: "",
-      invoiceNumber: `L-${sequence}`,
-      documentDate: "2026-09-15",
-      dueDate: null,
-      category: "software",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Codewerk Lizenzen GmbH",
+        supplierUstId: "",
+        invoiceNumber: `L-${sequence}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        category: "software",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     await bank.importStatement(
       actor,
@@ -361,17 +394,21 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
       sequence++;
       const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, sequence % 256, 37]);
       const { id } = await documents.uploadDocument(actor, { bytes, filename: `beleg-${sequence}.jpg` });
-      await documents.updateDocument(actor, id, {
-        supplierName: "Codewerk Lizenzen GmbH",
-        supplierUstId: "",
-        invoiceNumber: `V-${sequence}`,
-        documentDate: "2026-03-10",
-        dueDate: null,
-        category: "software",
-        payment: "bank",
-        note: "",
-        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-      });
+      await documents.updateDocument(
+        actor,
+        id,
+        mitKontierung({
+          supplierName: "Codewerk Lizenzen GmbH",
+          supplierUstId: "",
+          invoiceNumber: `V-${sequence}`,
+          documentDate: "2026-03-10",
+          dueDate: null,
+          category: "software",
+          payment: "bank",
+          note: "",
+          amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+        }),
+      );
       await documents.bookDocument(actor, id);
       belege.push(id);
     }
@@ -398,18 +435,22 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
     sequence++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, sequence % 256, 37]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `beleg-${sequence}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Codewerk Lizenzen GmbH",
-      supplierUstId: "",
-      invoiceNumber: `L-${sequence}`,
-      // Der Beleg datiert vor der Zahlung: 28.10. gebucht, bezahlt erst am 02.11.
-      documentDate: "2026-10-28",
-      dueDate: null,
-      category: "software",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Codewerk Lizenzen GmbH",
+        supplierUstId: "",
+        invoiceNumber: `L-${sequence}`,
+        // Der Beleg datiert vor der Zahlung: 28.10. gebucht, bezahlt erst am 02.11.
+        documentDate: "2026-10-28",
+        dueDate: null,
+        category: "software",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     await bank.importStatement(
       actor,

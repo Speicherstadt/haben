@@ -45,7 +45,9 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
 
   beforeEach(async () => {
     sent.length = 0;
-    await leeren(sql)`truncate journal_lines, journal_entries, vat_return_submissions, vat_returns, annual_submissions, abschluss_vermerke, elster_certificates,
+    await leeren(
+      sql,
+    )`truncate journal_lines, journal_entries, vat_return_submissions, vat_returns, annual_submissions, year_closings, abschluss_vermerke, elster_certificates,
       mail_log, mail_settings, vat_frequencies, vat_extensions, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland) values (1, 'Testfirma', 'Musterstraße 1', '77815', 'Bühl', '35/123/45678', 'BW')`;
     await taxpayer.saveTaxpayer(actor, {
@@ -138,10 +140,10 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
   });
 
   /** Die Rechtsform ist ab der ersten Buchung fest; deshalb die Buchung aus beforeEach nach dem Umstellen neu anlegen */
-  async function alsKapitalgesellschaft(rechtsform: "gmbh" | "ug", kontenrahmen: "SKR03" | "SKR04" = "SKR03") {
+  async function alsKapitalgesellschaft(rechtsform: "gmbh" | "ug", kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
     const [entry] = await sql`select date, description, source_type, source_id from journal_entries`;
     await leeren(sql)`truncate journal_lines, journal_entries cascade`;
-    await sql`update company set rechtsform = ${rechtsform}, kontenrahmen = ${kontenrahmen}`;
+    await sql`update company set rechtsform = ${rechtsform}, kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
     const [forderung, erloes] = kontenrahmen === "SKR03" ? ["1400", "8400"] : ["1200", "4400"];
     await sql.begin(async (tx) => {
       const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
@@ -150,6 +152,32 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
   }
+
+  it.each([
+    ["gmbh", "SKR04", "soll"],
+    ["ug", "SKR03", "ist"],
+  ] as const)("%s, %s, %s: der Umsatzsteuervermerk nach dem Abschluss erledigt die Frist", async (rechtsform, kontenrahmen, versteuerung) => {
+    await alsKapitalgesellschaft(rechtsform, kontenrahmen, versteuerung);
+    await sql`insert into year_closings (year) values (2026)`;
+    const heute = "2027-08-10";
+    const frist = async () => (await fristen.listFristen(heute)).find((f) => f.id === "ust-2026")?.status;
+    expect(await frist()).toBe("offen");
+    const { vermerkeJahresabgabe } = await import("../jahreserklaerung/index.ts");
+    await vermerkeJahresabgabe(
+      actor,
+      "ust",
+      2026,
+      {
+        filedOn: "2027-07-20",
+        transferTicket: "UST123456789",
+        amount: 0,
+        note: "Über die Steuerberatung abgegeben.",
+        abweichungBestaetigt: true,
+      },
+      heute,
+    );
+    expect(await frist()).toBe("erledigt");
+  });
 
   it("GmbH: Voranmeldungen, Umsatz-, Körperschaft- und Gewerbesteuererklärung und E-Bilanz, keine EÜR, Einkommensteuer oder Vorauszahlungen dafür", async () => {
     await alsKapitalgesellschaft("gmbh");

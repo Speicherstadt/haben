@@ -27,8 +27,7 @@ export const zeilenwerteSchema = z.object({
 
 /**
  * Erfasst die Zeilenwerte zu einem vorhandenen Vermerk. Ohne Vermerk gibt es keine Erklärung, zu der sie
- * gehören, und ohne bekannte Zeile wäre die Anzeige nicht zuordenbar. Ein abgeschlossenes Jahr bleibt
- * unverändert und nimmt keine Zeilen mehr auf, wie es keinen Vermerk mehr aufnimmt (vermerk.ts).
+ * gehören, und ohne bekannte Zeile wäre die Anzeige nicht zuordenbar.
  */
 export async function speichereErklaerteZeilen(
   actor: string,
@@ -63,9 +62,10 @@ export async function speichereErklaerteZeilen(
   if (!vermerk) throw new AnnualError("Für dieses Jahr gibt es keinen Vermerk, zu dem die Zeilen gehören.");
 
   await withActor(actor, async (tx) => {
-    // Ein abgeschlossenes Jahr bleibt unverändert (wie beim Vermerk, vermerk.ts): die Zeilen sind Steuerdaten
-    const [closed] = await tx.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
-    if (closed) throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; erklärte Zeilen lassen sich nicht mehr erfassen.`);
+    if (form === "euer") {
+      const [closed] = await tx.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
+      if (closed) throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; erklärte Zeilen lassen sich nicht mehr erfassen.`);
+    }
     // Gespeicherte Zeilen sind nur anhängbar; eine zweite Erfassung derselben Zeile wäre sonst ein Datenbankfehler
     const vorhanden = await tx
       .select({ field: schema.annualSubmissionFigures.field })

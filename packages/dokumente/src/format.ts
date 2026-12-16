@@ -62,7 +62,7 @@ export function paymentSentence(doc: PaymentFields, t: Texts = TEXTS.de): string
     return t.directDebit(t.money(doc.totals.gross), t.date(d.collectionDate), formatIban(d.debtorIban), d.mandateReference, d.creditorId);
   }
   const skonto = invoiceSkonto(doc).map((s) => t.skonto(t.percent(s.percent), t.date(s.until), t.money(s.amount), t.money(s.payable)));
-  return [doc.paymentText ?? t.payBy(t.date(doc.dueDate)), ...skonto].join(" ");
+  return [doc.paymentText ?? (doc.dueDate ? t.payBy(t.date(doc.dueDate)) : ""), ...skonto].filter(Boolean).join(" ");
 }
 
 export function countryName(code: string, locale = "de"): string {

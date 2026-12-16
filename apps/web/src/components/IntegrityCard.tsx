@@ -2,13 +2,14 @@ import { formatEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../lib/format.ts";
-import { integrityNotice, pruefwertNotice, weitereText } from "../lib/pruefbericht.ts";
+import { integrityNotice, pruefwertNotice, verwaisteDateienText, weitereText } from "../lib/pruefbericht.ts";
 import { releaseNotesUrl } from "../lib/release-notes.ts";
 import { useAction } from "../lib/use-action.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { comparePruefwert, runFileAndIntegrityCheck, runIntegrityCheck, type getChainHead } from "../server/functions/integrity.ts";
 import type { IntegrityReport } from "../server/modules/auswertungen/index.ts";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Head = Awaited<ReturnType<typeof getChainHead>>;
 
@@ -33,6 +34,7 @@ const TABELLEN: Record<string, string> = {
   asset_depreciations: "AfA",
   quotes: "Angebot",
   assets: "Anlage",
+  seal_formats: "Format der Siegel",
 };
 
 /** Prüfsumme der Sperren (#1683), zum Vergleich mit der Prüfsumme in den Versionshinweisen auf GitHub */
@@ -56,6 +58,7 @@ function InventoryChecksumResult({ checksum }: { checksum: IntegrityReport["inve
 /** Letzte Vollprüfung der Dateien im Dokumentenspeicher: Zeitpunkt, Anzahl und je Datei mit Befund Art und Name */
 function FileCheckResult({ files }: { files: IntegrityReport["files"] }) {
   if (!files) return <p className="small muted">Belegdateien: noch nicht vollständig geprüft. Haben prüft sie einmal am Tag.</p>;
+  const verwaist = verwaisteDateienText(files);
   return (
     <div className="small">
       <div className="muted">
@@ -73,6 +76,7 @@ function FileCheckResult({ files }: { files: IntegrityReport["files"] }) {
           {files.problemCount > files.problems.length && <li className="muted">und {files.problemCount - files.problems.length} weitere</li>}
         </ul>
       )}
+      {verwaist && <div className="muted">{verwaist}</div>}
     </div>
   );
 }
@@ -142,7 +146,7 @@ export function IntegrityCard({ head }: { head: Head }) {
             <li key={i} style={{ overflowWrap: "anywhere" }}>
               <strong>{TABELLEN[p.tabelle] ?? p.tabelle}</strong>
               {p.seq !== null && ` Nr. ${p.seq}`}
-              {p.art === "siegel" && p.zeile && <span className="mono muted"> {p.zeile}</span>}: {p.befund}
+              {(p.art === "siegel" || p.art === "abgleich") && p.zeile && <span className="mono muted"> {p.zeile}</span>}: {p.befund}
             </li>
           ))}
         </ul>
@@ -203,7 +207,12 @@ export function IntegrityCard({ head }: { head: Head }) {
           </ul>
         </section>
       )}
-      <form className="actions" style={{ alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }} onSubmit={onCompare}>
+      <form
+        noValidate
+        className="actions"
+        style={{ alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }}
+        onSubmit={nachPruefung(onCompare)}
+      >
         <Field label="Prüfwert aus Mail oder Jahresarchiv" style={{ flex: 1, minWidth: 0 }}>
           {(control) => (
             <input

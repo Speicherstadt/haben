@@ -53,6 +53,7 @@ export function bestaetigungFuer(
   kontenrahmen: Parameters<typeof kategorieAnzeige>[1],
   konto: Pick<Konto, "purpose" | "provider">,
 ): Bestaetigung | null {
+  if (rechtsform === "gbr" && konto.purpose === "privat") return null;
   const transactionId = row.id;
   const amount = row.open;
   if (match) {

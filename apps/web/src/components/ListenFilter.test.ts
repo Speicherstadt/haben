@@ -49,15 +49,17 @@ describe("Grenze der Liste (#1974, wie die Belegliste in #2118)", () => {
 
 describe("Adresse ändert sich, während getippt wird", () => {
   it("behält weiter Getipptes, wenn der neue Stand vom Feld kam", () => {
-    expect(entwurfNachAdresse("mieten", "miete", "miete")).toBe("mieten");
-    expect(entwurfNachAdresse("miete", "miete", "miete")).toBeNull();
+    expect(entwurfNachAdresse("mieten", "", "miete", "miete")).toBe("mieten");
+    expect(entwurfNachAdresse("miete", "", "miete", "miete")).toBeNull();
   });
 
   it("folgt der Adresse, wenn sie von außen kam, auch während das Feld auf die Pause wartet", () => {
     // „Filter zurücksetzen“ direkt nach dem Tippen
-    expect(entwurfNachAdresse("gibt es nicht", "", null)).toBeNull();
+    expect(entwurfNachAdresse("gibt es nicht", "", "", null)).toBeNull();
+    // Ein anderer Filter wechselt, nachdem das Feld selbst die Suche geleert hatte.
+    expect(entwurfNachAdresse("Rheinpixel", "", "", "")).toBeNull();
     // Zurück auf eine frühere Suche
-    expect(entwurfNachAdresse("mieten", "telefon", "miete")).toBeNull();
+    expect(entwurfNachAdresse("mieten", "miete", "telefon", "miete")).toBeNull();
   });
 });
 

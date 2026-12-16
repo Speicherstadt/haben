@@ -11,10 +11,10 @@ import { originalProblem } from "./correction-checks.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { assertNichtAusgebucht } from "./invoice-cancellation.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { sha256 } from "./invoice-finalize.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
+import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
@@ -138,6 +138,8 @@ export async function adoptForeignCancellationFile(
       if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, original.contactId!));
       if (!contact) throw new InvoiceError("Der Kunde der Rechnung fehlt.");
+      // Nach der Sperre der Rechnung, vor dem ersten Schreiben: Nummernkreis, dann Hash-Kette (#2569)
+      const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);
 
       const totals = {
         net: -original.net,
@@ -179,11 +181,11 @@ export async function adoptForeignCancellationFile(
           net: -l.net,
         })) as RebuiltInvoice["lines"],
         pdf: file.bytes,
-        pdfSha256: sha256(file.bytes),
         xml: read.xml,
         origin: { externalSource: FREMDSYSTEM, externalId: input.number },
-        storno: { correctsId: original.id, buyer: original.buyer },
+        storno: original,
       });
+      await assertForeignNumberingCurrent(tx, numbering);
       await postInvoice(tx, storno, totals, company, original, `Storno ${input.number} aus dem Fremdsystem · ${contact.name}`);
       await danach?.(tx, storno.id);
       return { id: storno.id };

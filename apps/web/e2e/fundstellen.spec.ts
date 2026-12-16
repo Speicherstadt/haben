@@ -36,7 +36,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async ({ browser }) => {
   // Andere Tests zählen die Belege
   const page = await browser.newPage({ storageState: SESSION });
-  await page.goto(adresse);
+  await gehe(page, adresse);
   await belegLoeschen(page);
   await page.waitForURL((url) => url.pathname !== adresse);
   await page.close();
@@ -75,7 +75,7 @@ test("Fokus im Feld rollt die Box ins Bild; die Boxen bleiben beim Zoomen an ihr
   // Seite und Box gemeinsam in einem Frame messen: sonst verschiebt weiches Scrollen die Seite zwischen beiden Abfragen
   const lage = () =>
     beleg.evaluate((el) => {
-      const seite = el.querySelector(".seite")!.getBoundingClientRect();
+      const seite = el.querySelector(".pdf-viewer-page")!.getBoundingClientRect();
       const b = el.querySelector('[data-fund-box="1"]')!.getBoundingClientRect();
       return { x: (b.x - seite.x) / seite.width, y: (b.y - seite.y) / seite.height };
     });
@@ -96,6 +96,14 @@ test("Fokus im Feld rollt die Box ins Bild; die Boxen bleiben beim Zoomen an ihr
   await schalter.click();
   await expect(schalter).toHaveAttribute("aria-pressed", "false");
   await expect(beleg.locator("[data-fund-box]")).toHaveCount(0);
+
+  // Die Wahl gilt auch beim nächsten Aufruf, bis man sie wieder einblendet
+  await gehe(page, adresse);
+  await expect(beleg.getByRole("button", { name: "Fundstellen zeigen" })).toHaveAttribute("aria-pressed", "false");
+  await expect(beleg.locator("[data-fund-box]")).toHaveCount(0);
+  await beleg.getByRole("button", { name: "Fundstellen zeigen" }).click();
+  await oeffnen(page);
+  await expect(beleg.getByRole("button", { name: "Fundstellen zeigen" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test.describe("am Handy", () => {
@@ -112,5 +120,15 @@ test.describe("am Handy", () => {
     await expect(blatt.locator('[data-fund-box="3"]')).toHaveClass(/aktiv/);
     await expect(blatt.locator('[data-fund-box="3"]')).toBeInViewport();
     await page.screenshot({ path: test.info().outputPath("fundstellen-handy.png") });
+  });
+
+  test("führt die Nummer an der Box wie am Rechner ins Feld und schließt dabei den Beleg", async ({ page }) => {
+    await gehe(page, adresse);
+    await page.locator(".action-bar").getByRole("button", { name: "Beleg" }).click();
+    const blatt = page.getByRole("dialog", { name: "Beleg" });
+    await blatt.getByRole("button", { name: /^3: Gesamt/ }).click();
+    await expect(blatt).toBeHidden();
+    await expect(page.getByLabel("Gesamt laut Beleg in Euro")).toBeFocused();
+    await expect(page.getByLabel("Gesamt laut Beleg in Euro")).toBeInViewport();
   });
 });

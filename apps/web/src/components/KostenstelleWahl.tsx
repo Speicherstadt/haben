@@ -25,7 +25,7 @@ export function KostenstelleWahl({
   style?: CSSProperties;
   disabled?: boolean;
 }) {
-  const auswahl = kost1Auswahl(kostenstellen, value);
+  const auswahl = kostenstellenAuswahl(kostenstellen, value, "kost1");
   if (auswahl.length === 0) return null;
   return (
     <Field label={label} style={style}>
@@ -49,9 +49,6 @@ function kostenstellenAuswahl(kostenstellen: readonly KostenstellenWahlwert[], v
   return kostenstellen.filter((k) => k.dimension === dimension && (!k.archivedAt || k.id === value));
 }
 
-export const kost1Auswahl = (kostenstellen: readonly KostenstellenWahlwert[], value: string): KostenstellenWahlwert[] =>
-  kostenstellenAuswahl(kostenstellen, value, "kost1");
-
 /**
  * Einträge für eine Auswahl (Select) in einer Zeile, „Ohne Kostenstelle“ zuerst, wie in KostenstelleWahl; eine
  * archivierte ist gesperrt und sagt, was stattdessen geht
@@ -59,7 +56,7 @@ export const kost1Auswahl = (kostenstellen: readonly KostenstellenWahlwert[], va
 export const kostenstellenEintraege = (
   kostenstellen: readonly KostenstellenWahlwert[],
   value: string,
-  dimension: KostenstellenWahlwert["dimension"] = "kost1",
+  dimension: KostenstellenWahlwert["dimension"],
 ): SelectOption[] => [
   { value: "", label: "Ohne Kostenstelle" },
   ...kostenstellenAuswahl(kostenstellen, value, dimension).map((k) => ({

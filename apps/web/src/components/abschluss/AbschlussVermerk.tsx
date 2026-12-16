@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDate } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { nimmAbschlussVermerkZurueckFn, vermerkeAbschlussFn } from "../../server/functions/abschluss.ts";
@@ -10,6 +11,7 @@ import { Field } from "../Field.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 
 export type AbschlussVermerkArt = "ebilanz" | "hinterlegung";
 
@@ -43,24 +45,14 @@ const TEXT = {
  * optionaler Notiz. Ohne Vermerk ein Knopf, der den Dialog öffnet; mit Vermerk der Stand und „Vermerk zurücknehmen“ nach einer
  * Rückfrage. Keine eigene Karte: E-Bilanz und Hinterlegung setzen den Teil in ihren Abschnitt.
  */
-export function AbschlussVermerk({
-  art,
-  year,
-  today,
-  vermerk,
-}: {
-  art: AbschlussVermerkArt;
-  year: number;
-  today: string;
-  vermerk: AbschlussVermerkStand | null;
-}) {
+export function AbschlussVermerk({ art, year, vermerk }: { art: AbschlussVermerkArt; year: number; vermerk: AbschlussVermerkStand | null }) {
   const router = useRouter();
   const zuruecknehmen = useServerFn(nimmAbschlussVermerkZurueckFn);
   const { busy, notice, run } = useAction();
   const [fragen, setFragen] = useState(false);
   const text = TEXT[art];
 
-  if (!vermerk) return <VermerkenKnopf art={art} year={year} today={today} />;
+  if (!vermerk) return <VermerkenKnopf art={art} year={year} />;
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -99,7 +91,8 @@ export function AbschlussVermerk({
   );
 }
 
-function VermerkenKnopf({ art, year, today }: { art: AbschlussVermerkArt; year: number; today: string }) {
+function VermerkenKnopf({ art, year }: { art: AbschlussVermerkArt; year: number }) {
+  const today = useHeute();
   const router = useRouter();
   const vermerken = useServerFn(vermerkeAbschlussFn);
   const { busy, notice, run } = useAction();
@@ -130,9 +123,7 @@ function VermerkenKnopf({ art, year, today }: { art: AbschlussVermerkArt; year: 
       <FormDialog open={open} title={text.dialog(year)} onClose={() => !busy && setOpen(false)}>
         <form ref={form} onSubmit={absenden} noValidate>
           <Field label={text.tag} error={error("datum")}>
-            {(control) => (
-              <input {...control} type="date" value={datum} min={`${year + 1}-01-01`} max={today} onChange={(event) => setDatum(event.target.value)} required />
-            )}
+            {(control) => <DatumFeld {...control} value={datum} min={`${year + 1}-01-01`} max={today} onChange={(wert) => setDatum(wert)} required />}
           </Field>
           <Field label="Notiz (optional)" hint="Etwa wer übermittelt hat oder das Aktenzeichen.">
             {(control) => <textarea {...control} value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={500} />}

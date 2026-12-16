@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { beschlussStand } from "../../server/modules/jahreserklaerung/index.ts";
 import { erstelleBeschlussFn, unterschreibeBeschlussFn } from "../../server/functions/gesellschafterbeschluss.ts";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
@@ -13,9 +14,11 @@ import { FilePicker } from "../FilePicker.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { NewTabLink } from "../NewTabLink.tsx";
 
 type Stand = Awaited<ReturnType<typeof beschlussStand>>;
-type Props = { year: number; today: string; stand: Stand; report: Abschluss; kontenrahmen: Kontenrahmen; blockiert: string | null };
+type Props = { year: number; stand: Stand; report: Abschluss; kontenrahmen: Kontenrahmen; blockiert: string | null };
 const dateiUrl = (id: string, art: "vorlage" | "unterschrift") => `/api/gesellschafterbeschluss/${id}?art=${art}`;
 
 /** Beschlussfassung bleibt eine Handlung des Gesellschafters; ein erzeugtes PDF ist nur eine Vorlage. */
@@ -52,7 +55,8 @@ export function Gesellschafterbeschluss(props: Props) {
   );
 }
 
-function BeschlussForm({ year, today, stand, report, kontenrahmen, onClose }: Props & { onClose: () => void }) {
+function BeschlussForm({ year, stand, report, kontenrahmen, onClose }: Props & { onClose: () => void }) {
+  const today = useHeute();
   const erstellen = useServerFn(erstelleBeschlussFn);
   const router = useRouter();
   const { busy, notice, run } = useAction();
@@ -137,9 +141,9 @@ function BeschlussVerlauf({ vorlage: v, blockiert }: { vorlage: Stand["vorlagen"
         Abschlussfassung: {v.snapshot.fassungBezeichnung} vom {formatDate(v.snapshot.fassungDatum)}. Erstellt {formatDateTime(v.createdAt)}.
       </p>
       <div className="actions">
-        <a className="btn" href={dateiUrl(v.id, "vorlage")} target="_blank" rel="noreferrer">
+        <NewTabLink className="btn" href={dateiUrl(v.id, "vorlage")}>
           Vorlage als PDF öffnen
-        </a>
+        </NewTabLink>
         {!blockiert && (
           <button type="button" className="btn" onClick={() => setOffen(true)}>
             {v.dateien.length ? "Weitere Fassung ablegen" : "Unterschriebenes Protokoll ablegen"}
@@ -150,10 +154,7 @@ function BeschlussVerlauf({ vorlage: v, blockiert }: { vorlage: Stand["vorlagen"
         <ul className="stack" style={{ margin: 0 }}>
           {v.dateien.map((f) => (
             <li key={f.id} style={{ overflowWrap: "anywhere" }}>
-              <a href={dateiUrl(f.id, "unterschrift")} target="_blank" rel="noreferrer">
-                {f.filename}
-              </a>{" "}
-              · {formatDateTime(f.createdAt)}
+              <NewTabLink href={dateiUrl(f.id, "unterschrift")}>{f.filename}</NewTabLink> · {formatDateTime(f.createdAt)}
               {f.note && (
                 <p className="small" style={{ margin: 0 }}>
                   {f.note}
@@ -301,13 +302,12 @@ function BeschlussFelder({
       ).map(([key, label]) => (
         <Field key={key} label={label} error={error(key)}>
           {(c) => (
-            <input
+            <DatumFeld
               {...c}
-              type="date"
               min={min}
               max={key === "datum" ? today : werte.datum}
               value={werte[key]}
-              onChange={(e) => setWerte({ ...werte, [key]: e.target.value })}
+              onChange={(wert) => setWerte({ ...werte, [key]: wert })}
               required
             />
           )}

@@ -1,0 +1,2 @@
+ALTER TABLE "company" ADD COLUMN "regelbesteuerung_ab" date;--> statement-breakpoint
+ALTER TABLE "company" ADD CONSTRAINT "company_regelbesteuerung_ab" CHECK (not "company"."kleinunternehmer" or "company"."regelbesteuerung_ab" is null);

@@ -52,6 +52,11 @@ export type EuerPayment =
       privateShare?: Prozent;
       /** Aufgeteilter Beleg (#271): Netto und Vorsteuer je Kontierungszeile; category gilt dann nicht */
       splits?: AllocatedSplitLine[];
+      /**
+       * Entnahme je Steuersatz (Netto und Steuer) einer Abrechnung (#3005): Ihre Beträge sind die Differenz, die
+       * Kostenpositionen stehen nur daneben. Gezahlt wird je Satz der betriebliche Teil, der Rest ist Entnahme.
+       */
+      entnahme?: readonly TaxShare[];
       /** § 13b und Erwerb: selbst geschuldete Steuer des ganzen Belegs je Steuersatz (totals tragen dann keine Steuer) */
       selbstGeschuldet?: readonly Cents[];
       group?: string;
@@ -139,6 +144,9 @@ export type EuerLineKey =
   | "erstatteteUst"
   | "kursgewinne"
   | "kursverluste"
+  /** GmbH und UG: importierte Buchungen auf Erfolgskonten ohne eigene Zeile, nach der Kontoart (#2650, journal-euer.ts) */
+  | "sonstigeEinnahmen"
+  | "sonstigeAusgaben"
   | `ausgabe:${ExpenseCategory}`
   | `pauschale:${PauschaleArt}`
   | "personal"
@@ -162,6 +170,10 @@ export interface EuerLine {
 
 export interface EuerResult {
   year: number;
+  /** Annahmen über Zahlungen im übernommenen Journal für die Vorprüfung der Anlage EÜR. */
+  importHinweise?: string[];
+  /** Nachrichtlicher Teil der Kleinunternehmerumsätze aus dem übernommenen Journal. */
+  importKuAbzuege?: Cents;
   einnahmen: EuerLine[];
   ausgaben: EuerLine[];
   totalEinnahmen: Cents;
@@ -169,6 +181,11 @@ export interface EuerResult {
   gewinn: Cents;
   /** Nicht abziehbarer Teil der Bewirtung (30 %): mindert den Gewinn nicht, steht aber in der Anlage EÜR */
   bewirtungNichtAbziehbar: Cents;
+  /**
+   * Geschenke über der Freigrenze von 50 € (§ 4 Abs. 5 Satz 1 Nr. 1 EStG), brutto mit der nicht abziehbaren Vorsteuer:
+   * mindern den Gewinn nicht, stehen nachrichtlich in Zeile 62, Spalte „nicht abziehbar“ (#2474)
+   */
+  geschenkeNichtAbziehbar: Cents;
   /**
    * Gezahlte Gewerbesteuer und Nebenleistungen darauf abzüglich Erstattungen: keine Betriebsausgabe (§ 4 Abs. 5b EStG), dazu
    * Hinterziehungszinsen (§ 4 Abs. 5 Satz 1 Nr. 8a EStG);
@@ -191,6 +208,8 @@ export const EUER_LABELS = {
   erstatteteUst: "Vom Finanzamt erstattete Umsatzsteuer",
   kursgewinne: "Erträge aus Kursdifferenzen",
   kursverluste: "Aufwendungen aus Kursdifferenzen",
+  sonstigeEinnahmen: "Sonstige Einnahmen",
+  sonstigeAusgaben: "Sonstige Ausgaben",
   afa: "AfA auf bewegliche Wirtschaftsgüter",
   sonderAfa: "Sonderabschreibungen nach § 7g EStG",
   gwg: "Sofortabschreibung geringwertiger Wirtschaftsgüter",
@@ -203,6 +222,9 @@ export const EUER_LABELS = {
   vorsteuer: "Gezahlte Vorsteuerbeträge",
   gezahlteUst: "An das Finanzamt gezahlte Umsatzsteuer",
 } as const;
+
+/** Was nur nachrichtlich in der Anlage EÜR steht und den Gewinn nicht mindert */
+export type EuerNichtAbziehbar = Pick<EuerResult, "bewirtungNichtAbziehbar" | "geschenkeNichtAbziehbar" | "gewerbesteuerNichtAbziehbar">;
 
 /** Abschreibungen eines Jahres aus dem Anlagenverzeichnis */
 export interface EuerDepreciation {
@@ -221,6 +243,21 @@ export interface EuerWithdrawals {
   ustEntnahmen: Cents;
 }
 
+/** Zeilen der EÜR, die euerErgebnis nur mit Betrag zeigt */
+type EuerZeileMitBetrag =
+  | "anlagenabgang"
+  | "privateKfz"
+  | "sachentnahmen"
+  | "ustEntnahmen"
+  | "kursgewinne"
+  | "kursverluste"
+  | "sonstigeEinnahmen"
+  | "sonstigeAusgaben"
+  | "personal"
+  | "steuerNebenleistungen"
+  | "schuldzinsenAnlage"
+  | "schuldzinsen";
+
 /**
  * Die EÜR aus den Summen je Zeile: Zeilen mit Bezeichnung in der Reihenfolge der Anlage EÜR, Summen und Gewinn. Gemeinsam
  * für computeEuer (Nebenbücher) und die EÜR aus dem Journal ab dem Stichjahr (#542). AfA und Privatnutzung kommen dazu, wenn
@@ -230,8 +267,7 @@ export function euerErgebnis(
   year: number,
   summen: ReadonlyMap<EuerLineKey, Cents>,
   monthly: { einnahmen: Cents[]; ausgaben: Cents[] },
-  bewirtungNichtAbziehbar: Cents,
-  gewerbesteuerNichtAbziehbar: Cents,
+  nichtAbziehbar: EuerNichtAbziehbar,
   depreciation?: EuerDepreciation,
   withdrawals?: EuerWithdrawals,
 ): EuerResult {
@@ -248,19 +284,7 @@ export function euerErgebnis(
     add("anlagenabgang", withdrawals.anlagenabgang);
     add("ustEntnahmen", withdrawals.ustEntnahmen);
   }
-  const optional = (
-    key:
-      | "anlagenabgang"
-      | "privateKfz"
-      | "sachentnahmen"
-      | "ustEntnahmen"
-      | "kursgewinne"
-      | "kursverluste"
-      | "personal"
-      | "steuerNebenleistungen"
-      | "schuldzinsenAnlage"
-      | "schuldzinsen",
-  ) => ((sums.get(key) ?? 0) !== 0 ? [line(key, EUER_LABELS[key])] : []);
+  const optional = (key: EuerZeileMitBetrag) => ((sums.get(key) ?? 0) !== 0 ? [line(key, EUER_LABELS[key])] : []);
   const einnahmen = [
     ...(sums.has("einnahmenKleinunternehmer") ? [line("einnahmenKleinunternehmer", EUER_LABELS.einnahmenKleinunternehmer)] : []),
     line("einnahmenSteuerpflichtig", EUER_LABELS.einnahmenSteuerpflichtig),
@@ -269,6 +293,7 @@ export function euerErgebnis(
     ...optional("privateKfz"),
     ...optional("sachentnahmen"),
     ...optional("kursgewinne"),
+    ...optional("sonstigeEinnahmen"),
     line("vereinnahmteUst", EUER_LABELS.vereinnahmteUst),
     ...optional("ustEntnahmen"),
     line("erstatteteUst", EUER_LABELS.erstatteteUst),
@@ -298,6 +323,7 @@ export function euerErgebnis(
     ...optional("steuerNebenleistungen"),
     ...optional("schuldzinsenAnlage"),
     ...optional("schuldzinsen"),
+    ...optional("sonstigeAusgaben"),
     line("vorsteuer", EUER_LABELS.vorsteuer),
     line("gezahlteUst", EUER_LABELS.gezahlteUst),
   ];
@@ -310,8 +336,9 @@ export function euerErgebnis(
     totalEinnahmen,
     totalAusgaben,
     gewinn: totalEinnahmen - totalAusgaben,
-    bewirtungNichtAbziehbar,
-    gewerbesteuerNichtAbziehbar,
+    bewirtungNichtAbziehbar: nichtAbziehbar.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: nichtAbziehbar.geschenkeNichtAbziehbar,
+    gewerbesteuerNichtAbziehbar: nichtAbziehbar.gewerbesteuerNichtAbziehbar,
     monthly,
   };
 }
@@ -325,6 +352,8 @@ export function euerToCsv(euer: EuerResult): string {
   rows.push(["Betriebsausgaben", "Summe Betriebsausgaben", euer.totalAusgaben]);
   rows.push(["Ergebnis", euer.gewinn >= 0 ? "Gewinn" : "Verlust", euer.gewinn]);
   if (euer.bewirtungNichtAbziehbar !== 0) rows.push(["Nachrichtlich", "Nicht abziehbare Bewirtungsaufwendungen (30 %)", euer.bewirtungNichtAbziehbar]);
+  if (euer.geschenkeNichtAbziehbar !== 0)
+    rows.push(["Nachrichtlich", "Nicht abziehbare Geschenke (über 50 € je Empfänger und Jahr)", euer.geschenkeNichtAbziehbar]);
   if (euer.gewerbesteuerNichtAbziehbar !== 0) {
     rows.push([
       "Nachrichtlich",

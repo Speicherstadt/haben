@@ -6,6 +6,7 @@
   "license": "AGPL-3.0-only",
   "exports": {
     ".": "./src/index.ts",
+    "./i18n": "./src/i18n.ts",
     "./qr": "./src/qr.ts",
     "./testschrift": "./src/testschrift.ts"
   },
@@ -24,7 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
-    "fast-xml-parser": "^5.11.2",
+    "fast-xml-parser": "^5.12.1",
     "jsqr": "1.4.0"
   }
 }

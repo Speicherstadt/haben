@@ -3,10 +3,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../server/functions/dateistand.ts", () => ({ confirmLegacyWithoutFile: vi.fn(), revokeLegacyConfirmation: vi.fn() }));
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, className }: { children: ReactNode; to: string; className?: string }) => createElement("a", { href: to, className }, children),
-  useNavigate: () => () => Promise.resolve(),
-}));
+vi.mock("@tanstack/react-router", () => {
+  const location = { pathname: "/archiv", search: {}, state: { __TSR_key: "archiv" } };
+  const state = { location, resolvedLocation: location };
+  return {
+    Link: ({ children, to, className }: { children: ReactNode; to: string; className?: string }) => createElement("a", { href: to, className }, children),
+    useNavigate: () => () => Promise.resolve(),
+    useRouter: () => ({ history: { location } }),
+    useRouterState: ({ select }: { select: (wert: typeof state) => unknown }) => select(state),
+  };
+});
 
 import { LegacyVouchers } from "./LegacyVouchers.tsx";
 
