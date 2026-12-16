@@ -109,7 +109,12 @@ export function Select(props: SelectProps) {
     />
   );
   return (
-    <div ref={select.wrapper} className={className ? `select ${className}` : "select"} style={fieldEndStyle(icons)} onMouseMove={select.onMouseMove}>
+    <div
+      ref={select.wrapper}
+      className={className ? `select ${className}` : "select"}
+      style={fieldEndStyle(icons)}
+      onMouseMoveCapture={select.onMouseMoveCapture}
+    >
       <button
         ref={select.button}
         type="button"
@@ -193,7 +198,8 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
     optionList,
     display: items[selected]?.closedLabel ?? items[selected]?.label ?? value,
     fieldName: useFieldName(id, label, optionList.open),
-    onMouseMove: fromPointer,
+    // Vor dem Hover der Zeile in den Mausmodus wechseln, sonst rollt die erste Bewegung nach einem Tastendruck noch die Liste.
+    onMouseMoveCapture: fromPointer,
     onKeyDown: onKeys,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (fromLabelClick.current) {
