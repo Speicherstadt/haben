@@ -49,6 +49,7 @@ function NewAssetPage() {
               openingDate: `${year}-01-01`,
               openingBookValue: 0,
               kost1Id: null,
+              kost2Id: null,
               disposalDate: null,
               disposalWithdrawal: null,
               privateUse: null,

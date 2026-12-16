@@ -26,7 +26,7 @@ const STATUS_TEXT = {
 } as const;
 
 function DauerbelegDetailPage() {
-  const { vorlage, belege, sevdesk, suppliers, categories, kleinunternehmer } = Route.useLoaderData();
+  const { vorlage, belege, sevdesk, suppliers, categories, kostenstellen, kleinunternehmer } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const router = useRouter();
   const save = useServerFn(saveDauerbeleg);
@@ -139,7 +139,7 @@ function DauerbelegDetailPage() {
           // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
           key={vorlage.updatedAt.toISOString()}
           initial={initial}
-          stammdaten={{ suppliers, categories, kleinunternehmer, rechtsform }}
+          stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
           vorlage={{ isNew: false, withoutFile: !vorlage.sha256, vertrag, laeuft: vorlage.status === "aktiv", anchorDay: vorlage.anchorDay }}
           busy={busy}
           run={run}

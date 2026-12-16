@@ -20,6 +20,7 @@ import {
   updateDauerbeleg,
   vorlageAusBeleg,
 } from "../modules/belege/index.ts";
+import { listCostCenters } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
@@ -29,9 +30,10 @@ const categoryOptions = (kontenrahmen: Kontenrahmen) =>
   kategorienMit("dauerbeleg").map((value): { value: string; label: string } => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
 
 async function formContext() {
-  const company = await loadCompany();
+  const [company, suppliers, kostenstellen] = await Promise.all([loadCompany(), listContactChoices("lieferant"), listCostCenters()]);
   return {
-    suppliers: await listContactChoices("lieferant"),
+    suppliers,
+    kostenstellen,
     categories: categoryOptions(company.kontenrahmen),
     kleinunternehmer: company.kleinunternehmer,
     today: today(),

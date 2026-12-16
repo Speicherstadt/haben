@@ -15,6 +15,8 @@ export interface DauerbelegValues {
     tax: number;
     category: string;
     description?: string;
+    kost1Id?: string | null;
+    kost2Id?: string | null;
     key?: string;
     parentKey?: string | null;
     /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entsteht (#2812) */

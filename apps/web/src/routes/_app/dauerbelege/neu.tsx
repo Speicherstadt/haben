@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_app/dauerbelege/neu")({
 });
 
 function NewDauerbelegPage() {
-  const { suppliers, categories, kleinunternehmer, today, vorlage } = Route.useLoaderData();
+  const { suppliers, categories, kostenstellen, kleinunternehmer, today, vorlage } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const navigate = useNavigate();
   const save = useServerFn(saveDauerbeleg);
@@ -58,7 +58,7 @@ function NewDauerbelegPage() {
       )}
       <DauerbelegForm
         initial={initial}
-        stammdaten={{ suppliers, categories, kleinunternehmer, rechtsform }}
+        stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
         vorlage={{ isNew: true, ...(vorlage ? { datei: vorlage.datei } : {}) }}
         busy={busy}
         run={run}
