@@ -1,18 +1,11 @@
 import type { getExtractionSettings } from "../server/functions/documents.ts";
 import type { ReactNode } from "react";
+import { extractionProviderLabel } from "../lib/extraction-providers.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
 
 type Settings = Awaited<ReturnType<typeof getExtractionSettings>>;
 
 export const EXTRACTION_DOCS = "https://haben.app/einrichtung.html#ki-auslesung-von-belegen";
-
-const PROVIDER = {
-  anthropic: "Anthropic (Claude, Cloud)",
-  openai: "OpenAI (Cloud)",
-  openrouter: "OpenRouter (Cloud)",
-  ollama: "Ollama (selbst betrieben)",
-  "openai-compatible": "Eigener Dienst (OpenAI-kompatibel)",
-} as const;
 
 /**
  * Was bei PDFs an den eigenen Dienst geht, nach EXTRACTION_INPUT (#329, extraction-openai.ts › modelInput): Text der
@@ -52,7 +45,7 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
         <>
           <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
             <dt className="muted">Anbieter</dt>
-            <dd style={{ margin: 0 }}>{PROVIDER[settings.providerKind ?? settings.provider]}</dd>
+            <dd style={{ margin: 0 }}>{extractionProviderLabel(settings.providerKind ?? settings.provider)}</dd>
             {settings.provider === "anthropic" && (
               <>
                 <dt className="muted">Schlüssel</dt>

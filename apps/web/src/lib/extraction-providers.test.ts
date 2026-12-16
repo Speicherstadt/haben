@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { extractionBaseEndpoint, extractionEndpointError, extractionKeyError, extractionModelError } from "./extraction-providers.ts";
+
+describe("Anbieter der KI-Auslesung im Formular", () => {
+  it("prüft die Schlüsselform je Anbieter", () => {
+    expect(extractionKeyError("anthropic", "sk-ant-x")).toBeNull();
+    expect(extractionKeyError("anthropic", "sk-proj-x")).toContain("sk-ant-");
+    expect(extractionKeyError("openai", "sk-proj-x")).toBeNull();
+    expect(extractionKeyError("openai", "kein-schluessel")).toContain("sk-");
+    expect(extractionKeyError("openrouter", "sk-or-v1-x")).toBeNull();
+    expect(extractionKeyError("openrouter", "sk-proj-x")).toContain("sk-or-v1-");
+    expect(extractionKeyError("ollama", "")).toBeNull();
+    expect(extractionKeyError("ollama", "mit leer")).toContain("Leerzeichen");
+  });
+
+  it("Modell ist außer bei Anthropic Pflicht, Adresse nur beim eigenen Dienst", () => {
+    expect(extractionModelError("anthropic", "")).toBeNull();
+    expect(extractionModelError("ollama", "")).toContain("Modellnamen");
+    expect(extractionModelError("openrouter", "mit leer")).toContain("Leerzeichen");
+    expect(extractionEndpointError("ollama", "")).toBeNull();
+    expect(extractionEndpointError("ollama", "keine-adresse")).toContain("http://");
+    expect(extractionEndpointError("openai-compatible", "")).toContain("Adresse");
+    expect(extractionEndpointError("openai-compatible", "https://ki.example.de/v1")).toBeNull();
+  });
+
+  it("kürzt die gespeicherte Adresse auf die Basisadresse für das Feld", () => {
+    expect(extractionBaseEndpoint("https://ki.example.de/v1/chat/completions")).toBe("https://ki.example.de/v1");
+    expect(extractionBaseEndpoint(null)).toBe("");
+  });
+});

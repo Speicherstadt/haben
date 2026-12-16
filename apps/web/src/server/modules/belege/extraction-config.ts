@@ -20,13 +20,13 @@ export interface StoredExtractionConfig {
   apiKey: string | null;
 }
 
-/** Vorgaben je Anbieter: Anzeigename, Adresse und Modell, soweit festgelegt */
-export const STORED_PROVIDER_DEFAULTS: Record<StoredProvider, { label: string; endpoint: string | null; model: string | null }> = {
-  anthropic: { label: "Anthropic (Claude, Cloud)", endpoint: null, model: ANTHROPIC_MODEL },
-  openai: { label: "OpenAI (Cloud)", endpoint: "https://api.openai.com/v1", model: null },
-  openrouter: { label: "OpenRouter (Cloud)", endpoint: "https://openrouter.ai/api/v1", model: null },
-  ollama: { label: "Ollama (selbst betrieben)", endpoint: "http://localhost:11434/v1", model: null },
-  "openai-compatible": { label: "Eigener Dienst (OpenAI-kompatibel)", endpoint: null, model: null },
+/** Feste Adressen je Anbieter; leer heißt, der Anbieter braucht eine eigene (Ollama, eigener Dienst) */
+const STORED_PROVIDER_ENDPOINTS: Record<StoredProvider, string | null> = {
+  anthropic: null,
+  openai: "https://api.openai.com/v1",
+  openrouter: "https://openrouter.ai/api/v1",
+  ollama: "http://localhost:11434/v1",
+  "openai-compatible": null,
 };
 
 export type ExtractionConfig =
@@ -78,7 +78,7 @@ export function storedKeyApplies(env: ExtractionEnv): boolean {
  * Genau ein Anbieter oder keiner. Ist ein selbst betriebener Dienst eingerichtet, gilt nur er, auch wenn zusätzlich
  * ANTHROPIC_API_KEY gesetzt ist: Belege sollen dann den eigenen Server nie Richtung Cloud verlassen. `stored` ist der
  * Zugang aus den Einstellungen; er zählt nur nach storedKeyApplies. Ein einzelner String gilt als Anthropic-Schlüssel
- * (Format der Zeilen vor #2324).
+ * (Format der Zeilen aus #2324).
  */
 export function extractionConfig(env: ExtractionEnv, stored: StoredExtractionConfig | string | null = null): ExtractionConfig | null {
   if (storedKeyApplies(env))
@@ -106,7 +106,7 @@ function storedConfig(env: ExtractionEnv, stored: StoredExtractionConfig): Extra
   if (stored.provider === "anthropic") {
     return stored.apiKey ? { provider: "anthropic", model: ANTHROPIC_MODEL, apiKey: stored.apiKey } : null;
   }
-  const vorgabe = STORED_PROVIDER_DEFAULTS[stored.provider].endpoint;
+  const vorgabe = STORED_PROVIDER_ENDPOINTS[stored.provider];
   // OpenAI und OpenRouter haben eine feste Adresse; nur Ollama und ein eigener Dienst nehmen eine eigene
   const endpoint = stored.provider === "openai" || stored.provider === "openrouter" ? vorgabe : (stored.endpoint ?? vorgabe);
   const model = stored.model?.trim();

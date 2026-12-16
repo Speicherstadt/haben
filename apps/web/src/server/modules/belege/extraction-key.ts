@@ -151,17 +151,20 @@ export async function loadExtractionKey(): Promise<StoredExtractionConfig | null
   const apiKey = row.ciphertext ? decryptKey(row.ciphertext) : null;
   // Mit einem anderen HABEN_ENCRYPTION_KEY verschlüsselt: gilt als nicht hinterlegt, der Inhaber trägt ihn neu ein
   if (row.ciphertext && apiKey === null) return null;
-  // Zeilen von vor #2324 kennen nur Anthropic; ein unbekannter Wert zählt ebenfalls als Anthropic
+  // Zeilen aus #2324 kennen nur Anthropic; ein unbekannter Wert zählt ebenfalls als Anthropic
   const provider = STORED_PROVIDERS.find((name) => name === row.provider) ?? "anthropic";
   return { provider, model: row.model, endpoint: row.endpoint, apiKey };
 }
 
-/** Speichert den Zugang; ein einzelner String gilt weiter als Anthropic-Schlüssel (Aufrufe und Tests vor #2324) */
+/** Speichert den Zugang; ein einzelner String gilt weiter als Anthropic-Schlüssel (Aufrufe und Tests aus #2324) */
 export async function saveExtractionKey(actor: string, input: string | StoredExtractionInput): Promise<void> {
-  const parsed =
+  const base =
     typeof input === "string"
       ? normalize({ provider: "anthropic", model: null, endpoint: null, apiKey: anthropicKeySchema.parse(input) })
       : normalize(storedExtractionSchema.parse(input));
+  // Ein leer gelassenes Schlüsselfeld behält den gespeicherten Schlüssel desselben Anbieters; löschen geht über Entfernen
+  const existing = base.apiKey ? null : await loadExtractionKey();
+  const parsed = !base.apiKey && existing?.provider === base.provider && existing.apiKey ? { ...base, apiKey: existing.apiKey } : base;
   const values = {
     provider: parsed.provider,
     model: parsed.model,
