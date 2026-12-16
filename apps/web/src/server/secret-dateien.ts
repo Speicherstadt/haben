@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
  * Kubernetes-Secret unter /run/secrets. So steht der Wert weder in `.env` noch in `docker inspect`.
  *
  * Bewusst nicht dabei:
- * - `MIGRATION_DATABASE_URL`: Migration und Server laufen im selben Container unter derselben Kennung. Eine Datei bliebe
- *   für den Server lesbar und höbe die Trennung der Datenbankrollen auf; als Variable leert sie `deploy/entrypoint.sh`.
+ * - `MIGRATION_DATABASE_URL`: Im App-Container bliebe eine Datei für den Server lesbar und höbe die Trennung der
+ *   Datenbankrollen auf. Als Datei liest sie nur migrate.ts (`MIGRATIONS_DATEI_VARIABLEN`), im eigenen Dienst mit
+ *   `haben-entrypoint migrate`; in der App lehnt `deploy/entrypoint.sh` `MIGRATION_DATABASE_URL_FILE` ab.
  * - `ENABLE_BANKING_KEY`: `ENABLE_BANKING_KEY_FILE` gab es schon vorher, mit eigener Regel (bank-sync.ts).
  */
 export const SECRET_DATEI_VARIABLEN = [
@@ -21,6 +22,8 @@ export const SECRET_DATEI_VARIABLEN = [
   "EBAY_DELETION_TOKEN",
 ] as const;
 
+/** Für migrate.ts: nur die beiden Datenbankverbindungen, die der Migrationsschritt braucht */
+export const MIGRATIONS_DATEI_VARIABLEN = ["DATABASE_URL", "MIGRATION_DATABASE_URL"] as const;
 /** Inhalt ohne Zeilenumbruch am Ende; ein Fehler nennt Variable, Pfad und Fehlercode, nie den Inhalt */
 function dateiLesen(name: string, pfad: string, lesen: (pfad: string) => string): string {
   try {
