@@ -1,5 +1,6 @@
 import { distribute, taxIncluded, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
+import { betraegeJeSatz } from "./belegbetraege.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 
 /*
@@ -20,6 +21,10 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
  * Beleg bleibt ein Storno (#3062). Geht der gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt
  * den Widerspruch — geraten wird nicht. Fehlt der Saldo, sagt der Hinweis, woher die Richtung kommt: vom Storno oder aus
  * dem Rechenweg.
+ *
+ * Die Positionen bleiben die Aufstellung der Kosten (#3005): Sie werden gegen die Kostensumme gehalten, der Betrag gegen
+ * den Saldo, und gebucht wird die Differenz. Damit die Maske das nach dem Speichern noch kann, merkt sich der Beleg die
+ * drei Zeilen und die Kostensumme (`AbrechnungMerker`, documents.abrechnung); nach dem Speichern ist die Auslesung weg.
  *
  * Die Betragszeilen des Modells sind nur die Aufteilung des Betrags, nicht der Betrag selbst (#3062). Nennt der Beleg
  * bei einer Abrechnung die Kosten, wo der Saldo gehört, ist die Summe der Zeilen der Aufwand statt der Differenz: Dann
@@ -66,6 +71,29 @@ export interface Gelesen {
   amounts: readonly Betragszeile[];
 }
 
+/**
+ * Was der Beleg sich als Abrechnung merkt (#3005, documents.abrechnung): die drei Zeilen, die Summe der Kostenpositionen
+ * und der Betrag, den der Beleg trägt. Ohne diesen Merker wäre nach dem Speichern nicht mehr zu erkennen, dass die
+ * Positionen die Kosten des Zeitraums sind statt der Buchungsgrundlage.
+ */
+export interface AbrechnungMerker {
+  /** Kosten des Abrechnungszeitraums, ohne Vorzeichen wie der Beleg sie druckt */
+  aufwand: Cents;
+  /** Geleistete Vorauszahlungen und Abschläge, je Zeile, ohne Vorzeichen */
+  zahlungen: Cents[];
+  /**
+   * Saldo laut Beleg mit dem Vorzeichen des Rechenwegs: ein Guthaben negativ, eine Nachzahlung positiv; null, wenn der
+   * Beleg keinen nennt. Das Vorzeichen steht hier und nicht allein am Betrag, weil die Maske den Betrag mit dem
+   * Eingabewert überschreibt (`documentInput`) — ein falsches Vorzeichen im Feld darf die Richtung des Belegs nach dem
+   * Speichern und Neuladen nicht kippen (#3212).
+   */
+  saldo: Cents | null;
+  /** Summe der Kostenpositionen (Netto und Steuer); ohne gelesene Zeilen der Aufwand, denn dann gibt es keine Aufstellung */
+  kostensumme: Cents;
+  /** Was der Beleg trägt: Aufwand minus Zahlungen, negativ als Guthaben oder Storno */
+  betrag: Cents;
+}
+
 /** Der Betrag des Belegs, wie der Rechenweg ihn ergibt */
 export interface Abrechnungsbetrag {
   amounts: Betragszeile[];
@@ -73,6 +101,8 @@ export interface Abrechnungsbetrag {
   gross: Cents;
   /** Vorzeichen des Betrags; bei einer Abrechnung entscheidet der Rechenweg, nicht der Belegkopf */
   richtung: 1 | -1;
+  /** Die drei Zeilen für documents.abrechnung; `kostensumme` trägt hier den Aufwand (toFields setzt sie aus den Zeilen) */
+  merker: AbrechnungMerker;
 }
 
 /** Ein gedruckter Betrag ohne Richtung: Negatives egal, gefragt ist die Größe */
@@ -85,7 +115,7 @@ const groesse = (text: string | null | undefined): Cents | null => {
  * Steht der Betrag mit Minus gedruckt? `groesse` wirft das Vorzeichen weg, weil der Rechenweg es nicht braucht; für den
  * Storno ist es die einzige Spur im Beleg: Eine stornierte Abrechnung druckt auch die Kosten mit Minus (#3005).
  */
-const mitMinusGedruckt = (text: string | null | undefined): boolean => {
+export const mitMinusGedruckt = (text: string | null | undefined): boolean => {
   const gelesen = text?.trim() ? decimalToCentsGerundet(text) : null;
   return gelesen !== null && gelesen.cents < 0;
 };
@@ -126,11 +156,13 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     // `0 - x` statt `-x`: eine Nullzeile (0 % Miete) darf kein −0 werden
     const dreht = Math.sign(summe) !== Math.sign(gross);
     return {
-      amounts: amounts.map((a) => ({
-        taxRate: a.taxRate,
-        net: dreht ? 0 - a.net : a.net,
-        tax: dreht ? 0 - a.tax : a.tax,
-      })),
+      amounts: betraegeJeSatz(
+        amounts.map((a) => ({
+          taxRate: a.taxRate,
+          net: dreht ? 0 - a.net : a.net,
+          tax: dreht ? 0 - a.tax : a.tax,
+        })),
+      ),
       ausKosten: false,
     };
   }
@@ -145,11 +177,20 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
   );
   if (anteile.every((a) => a === 0)) return null;
   const richtung = gross < 0 ? -1 : 1;
+  // Erst je Steuersatz zusammenfassen, dann die Steuer einmal je Satz rechnen: Rundete Haben den Anteil jeder einzelnen
+  // Kostenposition, ergäben zehn Positionen zu 19 % bei 100,00 € Differenz 16,00 € Vorsteuer statt 15,97 € (#3080).
+  // Gebucht wird je Steuersatz eine Zeile (#3080): `document_amounts` trägt je Beleg und Satz genau eine Zeile (unique
+  // index document_amounts_rate), und dreizehn Positionen zu 0 % kollidierten sonst beim Speichern. Die Aufstellung bleibt
+  // mit allen Positionen am Beleg stehen.
+  const anteilJeSatz = new Map<BasisPoints, Cents>();
+  for (const [i, a] of amounts.entries()) {
+    anteilJeSatz.set(a.taxRate, (anteilJeSatz.get(a.taxRate) ?? 0) + (anteile[i] ?? 0));
+  }
   return {
-    amounts: amounts.map((a, i) => {
-      const brutto = richtung * (anteile[i] ?? 0);
-      const tax = taxIncluded(brutto, a.taxRate);
-      return { taxRate: a.taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
+    amounts: [...anteilJeSatz].map(([taxRate, anteil]) => {
+      const brutto = richtung * anteil;
+      const tax = taxIncluded(brutto, taxRate);
+      return { taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
     }),
     ausKosten: true,
   };
@@ -178,13 +219,14 @@ function stornoSpur(abrechnung: Abrechnung): StornoSpur | null {
  * Der Rechenweg des Belegs, wie er gedruckt steht: Aufwand minus Zahlungen. `null`, wenn eine Zeile nicht lesbar ist —
  * dann wird nichts geraten.
  */
-function rechenweg(abrechnung: Abrechnung): { aufwand: Cents; gezahlt: Cents; differenz: Cents } | null {
+function rechenweg(abrechnung: Abrechnung): { aufwand: Cents; zahlungen: Cents[]; gezahlt: Cents; differenz: Cents } | null {
   const aufwand = groesse(abrechnung?.aufwand);
   if (aufwand === null) return null;
-  const zahlungen = (abrechnung?.zahlungen ?? []).map(groesse);
-  if (zahlungen.some((z) => z === null)) return null;
-  const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + (z ?? 0), 0);
-  return { aufwand, gezahlt, differenz: aufwand - gezahlt };
+  const gelesen = (abrechnung?.zahlungen ?? []).map(groesse);
+  if (gelesen.some((z) => z === null)) return null;
+  const zahlungen = gelesen.map((z) => z ?? 0);
+  const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + z, 0);
+  return { aufwand, zahlungen, gezahlt, differenz: aufwand - gezahlt };
 }
 
 /**
@@ -215,7 +257,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
     if (groesse(abrechnung?.aufwand) !== null) warnings.push("Abrechnung: eine Zahlung ist nicht lesbar — bitte den Betrag prüfen");
     return null;
   }
-  const { aufwand, gezahlt, differenz } = weg;
+  const { aufwand, zahlungen, gezahlt, differenz } = weg;
   // Nennt der Beleg einen Saldo, muss der Rechenweg ihn ergeben; sonst gehört er nicht zu diesen Zeilen. Verglichen wird der
   // Betrag, nicht die Richtung: Aufwand und Zahlungen vertauscht ergeben dieselbe Größe, und das Wort im Beleg
   // („Ihr Guthaben“, „Ihre Nachzahlung“) liest die Auslesung nicht.
@@ -272,5 +314,24 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
       `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.`,
     );
   }
-  return { amounts: aufteilung.amounts, gross, richtung: gross < 0 ? -1 : 1 };
+  // Der Saldo trägt das Vorzeichen des gebuchten Betrags, nicht das gedruckte: Ein Guthaben steht auf dem Beleg ohne
+  // Minus, im Merker aber negativ, damit die Richtung das Speichern übersteht — die Maske schreibt `betrag` mit dem
+  // Eingabewert um (#3212). Aufwand und Zahlungen bleiben ohne Vorzeichen wie gedruckt; den Storno trägt `betrag`.
+  const saldoImMerker = saldo === null ? null : gross < 0 ? -saldo : saldo;
+  // Nach dem Rechenweg oben ist keine Zahlung mehr null; `zahlungen` kommt fertig aus `weg`, damit die Einheit am Typ bleibt
+  const merker: AbrechnungMerker = { aufwand, zahlungen, saldo: saldoImMerker, kostensumme: aufwand, betrag: gross };
+  return { amounts: aufteilung.amounts, gross, richtung: gross < 0 ? -1 : 1, merker };
+}
+
+/**
+ * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Kostenpositionen
+ * auf deren Sätze geteilt. Die Positionen selbst tragen die Aufstellung der Kosten und werden nicht gebucht; `null` heißt,
+ * die Differenz lässt sich auf diese Sätze nicht aufteilen.
+ */
+export function abrechnungBetraege(kosten: readonly Betragszeile[], merker: AbrechnungMerker): Betragszeile[] | null {
+  const summe = kosten.reduce<Cents>((total, a) => total + a.net + a.tax, 0);
+  const aufwand = Math.abs(summe);
+  // Ohne Kostenzeile gibt es keinen Verteilschlüssel; `abrechnungAmounts` nimmt dann die Differenz aus den Betragszeilen
+  const aufteilung = alsBetraege(kosten, merker.betrag, aufwand === 0 ? merker.aufwand : aufwand);
+  return aufteilung?.amounts ?? null;
 }

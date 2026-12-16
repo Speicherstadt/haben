@@ -132,6 +132,34 @@ export function belegZeilen(
   kostenstellen: ReadonlyMap<Belegposition, Kostenstellen> = new Map(),
 ): PostingLine[] {
   const totals = belegSummen(doc, amounts);
+  // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten des Zeitraums und werden nicht
+  // gebucht; der Beleg trägt die Differenz aus Aufwand und Zahlungen, und die steht je Steuersatz in den Beträgen. Gebucht
+  // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt.
+  if (doc.abrechnung) {
+    const spaeterAbrechnung = leistungNochNichtAusgefuehrt(doc, positionen);
+    // Eigenes Konto und Kostenstellen gehen wie im regulären Pfad mit; mehrere Kontierungen hält buchungsreife.ts an
+    const eineAbrechnung = einzigeKontierung(positionen, (p) => {
+      const { kost1, kost2 } = kostenstellen.get(p) ?? {};
+      return JSON.stringify([p.category, p.ownAccountId, kost1, kost2]);
+    });
+    const eigenesAbrechnungskonto = eineAbrechnung?.ownAccountId ? eigene.get(eineAbrechnung.ownAccountId) : undefined;
+    return documentPosting(
+      totals,
+      (eineAbrechnung?.category ?? "sonstiges") as ExpenseCategory,
+      books.kontenrahmen,
+      books.rechtsform,
+      doc.payment,
+      vorsteuerAbzug,
+      eigenesAbrechnungskonto,
+      // Der Privatanteil der Kostenpositionen gilt für die Aufstellung; seine Wirkung auf die Differenz ist in #3005
+      // entschieden und noch nicht umgesetzt — ein solcher Beleg hält beim Buchen an (buchungsreife.ts)
+      0,
+      doc.reverseCharge,
+      doc.erstattetBezahltes,
+      spaeterAbrechnung,
+      eineAbrechnung ? kostenstellen.get(eineAbrechnung) : undefined,
+    );
+  }
   const eine = einzigePosition(positionen);
   const eineMitKostenstellen = einzigeKontierung(positionen, (p) => {
     const { kost1, kost2 } = kostenstellen.get(p) ?? {};

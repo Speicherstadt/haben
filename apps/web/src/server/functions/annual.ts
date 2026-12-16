@@ -3,6 +3,9 @@ import { z } from "zod";
 import {
   AnnualError,
   annualOverview,
+  berichtigung15aSchema,
+  loescheBerichtigung15a,
+  speichereBerichtigung15a,
   euerZeilenFuerListe,
   gbrFeststellung,
   gbrKapitalkonten,
@@ -60,7 +63,6 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       certificate: certificate ? { filename: certificate.filename, validUntil: certificate.validUntil } : null,
       mode: elsterMode(),
       herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
-      today: now,
     };
   });
 
@@ -204,3 +206,14 @@ export const saveKapgErklaerung = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, angaben: kapgErklaerungSchema }))
   .handler(({ data, context }) => saveKapgErklaerungAngaben(context.user.id, data.year, data.angaben));
+
+/** Berichtigung nach § 15a für die Umsatzsteuererklärung eines Jahres eintragen oder ändern (#3144) */
+export const saveBerichtigung15a = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema, angaben: berichtigung15aSchema }))
+  .handler(({ data, context }) => speichereBerichtigung15a(context.user.id, data.year, data.angaben));
+
+export const deleteBerichtigung15a = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema }))
+  .handler(({ data, context }) => loescheBerichtigung15a(context.user.id, data.year));

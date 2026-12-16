@@ -71,7 +71,7 @@ export function schritte(lesen: Lesen, vorher: Eintrag, neu: Eintrag[]) {
 
 // Das Inventar ist sortiert. Ein Textkonflikt zwischen benachbarten Einträgen ist harmlos, eine zweite Änderung
 // derselben Funktion dagegen könnte die erste auch bei grünem Datenbanklauf unbemerkt überschreiben.
-function objekte(lesen: Lesen) {
+export function objekte(lesen: Lesen) {
   const { functions, triggers, defaults, sealedTables, ...rest } = JSON.parse(lesen(BESTAND));
   const map = new Map<string, unknown>([["PostgreSQL und Erweiterungen", rest]]);
   for (const f of functions) map.set(`Funktion ${f.name}`, f);

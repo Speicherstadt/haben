@@ -132,6 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Fällige Freigaben: Öffnen der Voranmeldung,
         tone: "info",
         text: "Ein Beleg wartet auf die Umbuchung vom Zwischenkonto an einem Tag in diesem Zeitraum; Haben bucht sie an diesem Tag, bis dahin fehlt ihre Steuer in den Kennzahlen.",
         link: "/belege",
+        belegFilter: "gebucht",
       },
     ]);
     // Andere Zeiträume und ein vergangener Zeitraum: kein Hinweis
@@ -180,7 +181,7 @@ describe.skipIf(!testDatabaseUrl)("Fällige Freigaben: Öffnen der Voranmeldung,
     const kaputt = async () => ({ gebucht: 0, fehler: ["Freigabe zu Beleg x: Testfehler"] });
     const meldungen = await umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10", kaputt);
     expect(meldungen).toEqual([
-      expect.objectContaining({ tone: "warn", link: "/belege", text: expect.stringMatching(/Testfehler.*fehlt in der Voranmeldung/) }),
+      expect.objectContaining({ tone: "warn", link: "/belege", belegFilter: "gebucht", text: expect.stringMatching(/Testfehler.*fehlt in der Voranmeldung/) }),
     ]);
   });
 

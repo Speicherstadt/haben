@@ -6,11 +6,12 @@ import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
 import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
+import { InvoiceCorrectionBalance } from "./InvoiceCorrectionBalance.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { EditorLineRow } from "./InvoiceEditorLineRow.tsx";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText, PLATZHALTER_HINWEIS } from "./BelegText.tsx";
-import { GroupedNumberingField } from "./LineLayout.tsx";
+import { Belegpositionsgrenze, GroupedNumberingField } from "./LineLayout.tsx";
 import { RemoveButton } from "./LineHeader.tsx";
 import { LineRows } from "./LineRows.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
@@ -58,9 +59,6 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     kindIssue,
     lines,
     note,
-    previewGross,
-    previewNet,
-    previewTaxes,
     priceMode,
     quote,
     setDiscountText,
@@ -99,13 +97,14 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
             {kindIssue}.
           </p>
         )}
+        <Belegpositionsgrenze anzahl={lines.length} />
         <PositionenAktionen editor={editor} rabatt={!rabattOffen} onRabatt={() => rabattZeile.onOffen(true)} />
         <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
         <Summen
           geld={(cents) => formatCurrency(cents, currencyCode)}
-          netto={previewNet}
-          brutto={previewGross}
-          steuern={showsVat ? previewTaxes : null}
+          netto={editor.previewNet}
+          brutto={editor.previewGross}
+          steuern={showsVat ? editor.previewTaxes : null}
           name={quote ? "Angebotssumme" : "Gesamtbetrag"}
           hinweis={quote && lines.some((l) => l.kind !== null) ? "Optionale Positionen und Alternativen zählen nicht mit" : null}
           rabatt={
@@ -123,6 +122,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
               : null
           }
         />
+        <InvoiceCorrectionBalance editor={editor} />
       </div>
       <EditorText editor={editor} art="fuss" offen={zeigt.hinweis} onOeffnen={() => oeffnen("hinweis")} />
     </section>

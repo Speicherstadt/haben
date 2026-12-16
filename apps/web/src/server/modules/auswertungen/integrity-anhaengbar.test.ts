@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pruefeListe } from "../../db/pruefliste.ts";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { problems as problemsIn, rolledBack as rolledBackIn, tamper } from "./test-anhaengbar.ts";
 
@@ -217,25 +218,7 @@ describe.skipIf(!testDatabaseUrl)("Nur anhängbare Tabellen gegen das Audit-Log 
   // Tabelle mit haben_append_only kommt in haben_audited_append_only_tables oder bekommt ein Siegel.
   it("gleicht jede nur anhängbare Tabelle ohne Siegel mit dem Audit-Log ab", async () => {
     const inventory = JSON.parse(readFileSync(new URL("../../db/trigger-inventory.json", import.meta.url), "utf8")) as { sealedTables: string[] };
-    const versiegelt = new Set(inventory.sealedTables.map((t) => t.replace(/^public\./, "")));
-    // Sie selbst trägt die Kette (audit_log, audit_chain) bzw. 0311 gleicht sie ab (seals). Formate, Dokumente und Inhalte
-    // der Siegel prüft haben_integrity_problems gegen Audit-Log und Hash des Siegels (#2780)
-    const ausnahmen = new Set(["audit_log", "audit_chain", "seals", "seal_formats", "seal_documents", "seal_contents"]);
-    // tgtype: 1 = je Zeile, 8 = DELETE, 16 = UPDATE
-    const nurAnhaengbar = await sql<{ name: string }[]>`select distinct c.relname as name from pg_trigger t
-      join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid
-      where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and p.proname = 'haben_append_only'
-        and t.tgtype & 25 = 25 order by 1`;
-    const erwartet = nurAnhaengbar.map((r) => r.name).filter((t) => !versiegelt.has(t) && !ausnahmen.has(t));
+    const erwartet = await pruefeListe(sql, inventory.sealedTables);
     expect(erwartet).toEqual(expect.arrayContaining(["bank_transactions", "invoice_settlements", "dunnings"]));
-    const [liste] = await sql<{ tabellen: string[] }[]>`select haben_audited_append_only_tables() as tabellen`;
-    expect([...liste!.tabellen].sort()).toEqual(erwartet);
-
-    // Ohne Audit-Trigger beim Einfügen meldete der Abgleich jede Zeile
-    const mitAudit = await sql<{ name: string }[]>`select distinct c.relname as name from pg_trigger t
-      join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid
-      where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and p.proname = 'haben_audit' and t.tgtype & 4 = 4`;
-    const auditiert = new Set(mitAudit.map((r) => r.name));
-    expect(erwartet.filter((t) => !auditiert.has(t))).toEqual([]);
   });
 });

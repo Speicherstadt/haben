@@ -7,7 +7,7 @@ description: >-
 
 # Auswertungen
 
-Die Seite „Auswertungen“ zeigt die Einnahmen-Überschuss-Rechnung (EÜR) eines Jahres, Einnahmen und Ausgaben je Monat und die offenen Posten. Daneben stehen die [BWA](bwa.md), die gebuchten Aufwendungen je [Kostenstelle](buchhaltung.md#kostenstellen), die [Kunden](#kunden) und die [Liquiditätsvorschau](liquiditaet.md). Als Anlage EÜR an das Finanzamt geht die EÜR unter [Jahreserklärungen](jahreserklaerung.md); DATEV-Export und Jahresarchiv stehen unter [Exporte](exporte.md).
+Die Seite „Auswertungen“ zeigt die Einnahmen-Überschuss-Rechnung (EÜR) eines Jahres, Einnahmen und Ausgaben je Monat und die offenen Posten. Daneben stehen die [BWA](bwa.md), die gebuchten Aufwendungen je [Kostenstelle](buchhaltung.md#kostenstellen), bei einer steuerbegünstigten GmbH oder UG Ertrag und Aufwand je [Sphäre](buchhaltung.md#sphären), die [Kunden](#kunden) und die [Liquiditätsvorschau](liquiditaet.md). Als Anlage EÜR an das Finanzamt geht die EÜR unter [Jahreserklärungen](jahreserklaerung.md); DATEV-Export und Jahresarchiv stehen unter [Exporte](exporte.md).
 
 Eine GmbH oder UG bilanziert (§ 238 HGB, § 8 Abs. 1 KStG) und macht keine EÜR. Bei ihr zeigt die Seite Einnahmen und Ausgaben je Monat nach Zahlung, Überschuss bzw. Fehlbetrag (inkl. Abschreibungen) und die offenen Posten, aber keine EÜR-Tabelle; den Gewinn zeigt der [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug).
 
@@ -114,7 +114,7 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 
 Ab 2025 zeigt eine eigene Karte die Zählgrundlage nach [§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html): vereinnahmte Nettoentgelte mit dem tatsächlichen Zahlungstag, unabhängig von Ist- oder Soll-Versteuerung. Teilzahlungen und Anzahlungen zählen beim Eingang, auch vor der Rechnung; die spätere Rechnung zählt nicht noch einmal.
 
-Steuerbefreiungen nach § 4 Nr. 8 Buchst. i, Nr. 9 Buchst. b und Nr. 11 bis 29 UStG werden abgezogen, Nr. 8 Buchst. a bis h, Nr. 9 Buchst. a und Nr. 10 nur als Hilfsumsätze. Umsätze mit Anlagevermögen und bestätigte nicht im Inland steuerbare Leistungen bleiben außer Ansatz. Die Auswahl der Befreiung beweist nicht ihre gesetzlichen Voraussetzungen.
+Steuerbefreiungen nach § 4 Nr. 8 Buchst. i, Nr. 9 Buchst. b und Nr. 11 bis 29 UStG werden abgezogen, Nr. 8 Buchst. a bis h, Nr. 9 Buchst. a und Nr. 10 nur als Hilfsumsätze. Umsätze mit Anlagevermögen (§ 19 Abs. 2 Satz 2 UStG) und bestätigte nicht im Inland steuerbare Leistungen bleiben außer Ansatz. Die Auswahl der Befreiung beweist nicht ihre gesetzlichen Voraussetzungen.
 
 Unter **Berechnungsgrundlage** siehst du Quellen, Zahlungstag, Nettoentgelt und den Grund der Einordnung. Gibt es Ungeklärtes, steht sie offen und zeigt nur die ungeklärten Zuordnungen. Unter **Einordnung** wählst du die übrigen. Was Haben nicht sicher einordnen kann, etwa alte freie Befreiungstexte, Zinserträge oder Buchungen ohne belegte Zahlung, rät es nicht: Solange solche Fälle offen sind, heißt die Summe **Bekannter Teilbetrag**, ohne die ungeklärten Werte. Eine [manuelle Buchung](buchhaltung.md#manuelle-und-freie-buchungen) von der Kasse auf inländische Erlöskonten zählt am Buchungstag, wenn jede Erlöszeile den Steuerschlüssel **KU** trägt. Die Grundlage ist weder der EÜR-Gewinn noch die Summe ausgestellter Rechnungen; fehlende Geschäftsvorgänge musst du weiterhin erfassen.
 
