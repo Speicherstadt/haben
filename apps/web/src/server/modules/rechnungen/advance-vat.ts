@@ -53,39 +53,48 @@ async function flaggedChain(tx: Tx, originalId: string): Promise<boolean> {
   return [...rows].length > 0;
 }
 
+/** Eine Anzahlung kommt auch dann vor der Schlussrechnung, wenn diese die kleinere ID hat (wie bei lockInvoice). */
 async function lockInvoiceRows(tx: Tx, ids: string[]) {
   if (!ids.length) return;
   const i = schema.invoices;
-  await tx.select({ id: i.id }).from(i).where(inArray(i.id, ids)).orderBy(asc(i.id)).for("update");
+  await tx
+    .select({ id: i.id })
+    .from(i)
+    .where(inArray(i.id, ids))
+    .orderBy(sql`case when ${i.advanceType} = 'anzahlung' then 0 else 1 end`, asc(i.id))
+    .for("update");
 }
 
-/** Vor dem ersten Audit-Schreibzugriff alle betroffenen Anzahlungen gemeinsam sperren, auch die abgezogenen einer Schlussrechnung. */
-async function lockAdvanceVat(tx: Tx, invoiceIds: string[]) {
-  const ids: string[] = [];
-  for (const id of invoiceIds) {
-    for (const original of await affectedAdvances(tx, id)) ids.push(original.id);
-  }
-  await lockInvoiceRows(tx, ids);
+/** Vor dem ersten Audit-Schreibzugriff die betroffenen Originale für Anzahlung und Rückgewähr sperren. */
+async function lockAdvanceVat(tx: Tx, invoiceId: string) {
+  const originals = await affectedAdvances(tx, invoiceId);
+  await lockInvoiceRows(
+    tx,
+    originals.map((original) => original.id),
+  );
 }
 
 /**
- * Wie lockInvoice für mehrere Ziele. Wer erst bei der Schlussrechnung deren Anzahlung sperrt, kann schon
- * eine andere Rechnung halten, auf die eine Zahlung zur Anzahlung wartet (PostgreSQL 19, § 13.3.4 Deadlocks).
+ * Wie lockInvoice für mehrere Ziele. Alle Originale gemeinsam sperren (PostgreSQL 19, § 13.3.4 Deadlocks).
+ * Ob eine Korrektur die Rückgewährregel auslöst, darf die Reihenfolge nicht ändern. Sie kann während des Wartens
+ * hinzukommen oder noch aus der Zeit vor dem Kennzeichen stammen.
  */
 export async function lockInvoices(tx: Tx, ids: string[]) {
   if (!ids.length) return;
   const i = schema.invoices;
   const rows = await tx.select({ id: i.id, correctsId: i.correctsId }).from(i).where(inArray(i.id, ids));
-  const originals = [...new Set(rows.map((row) => row.correctsId ?? row.id))];
+  const originals = new Set(rows.map((row) => row.correctsId ?? row.id));
   const corrections = rows.filter((row) => row.correctsId).map((row) => row.id);
-  await lockAdvanceVat(tx, [...originals, ...corrections]);
-  await lockInvoiceRows(tx, originals);
+  for (const id of [...originals, ...corrections]) {
+    for (const original of await affectedAdvances(tx, id)) originals.add(original.id);
+  }
+  await lockInvoiceRows(tx, [...originals]);
   await lockInvoiceRows(tx, corrections);
 }
 
 /** Ein gemeinsamer Rechnungslader hält Anzahlungsoriginale vor allen weiteren Schreibzugriffen gesperrt. */
 export async function lockInvoice(tx: Tx, id: string) {
-  await lockAdvanceVat(tx, [id]);
+  await lockAdvanceVat(tx, id);
   const [invoice] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, id)).for("update");
   return invoice;
 }
@@ -97,7 +106,7 @@ export async function lockInvoice(tx: Tx, id: string) {
  */
 export async function withAdvanceVatChange<T>(tx: Tx, invoiceId: string | null, work: () => Promise<T>): Promise<T> {
   if (!invoiceId) return work();
-  await lockAdvanceVat(tx, [invoiceId]);
+  await lockAdvanceVat(tx, invoiceId);
   const originals = await affectedAdvances(tx, invoiceId);
   const before = await Promise.all(originals.map((original) => loadAdvanceVatPlan(original, tx)));
   const result = await work();
