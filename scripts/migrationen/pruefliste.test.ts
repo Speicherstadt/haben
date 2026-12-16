@@ -104,6 +104,11 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
       await expect(pruefeListe(sql, [])).rejects.toThrow("Audit-Trigger");
       await sql`create trigger protokoll after insert on bisher for each row execute function haben_audit()`;
       expect(await pruefeListe(sql, [])).toEqual(["bisher"]);
+      await sql`create schema beispiel`;
+      await sql`set search_path = beispiel, public`;
+      await sql.unsafe(definition(["abweichend"]));
+      expect(await pruefeListe(sql, [])).toEqual(["bisher"]);
+      await sql`reset search_path`;
       await sql`create table weitere(id int)`;
       await sql`create trigger sperre before update or delete on weitere for each row execute function haben_append_only()`;
       await sql`alter table weitere disable trigger sperre`;
