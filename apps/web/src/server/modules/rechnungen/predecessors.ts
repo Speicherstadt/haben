@@ -17,13 +17,24 @@ function overChain<T>(table: keyof typeof REPLACES, id: SQL, value: SQL): SQL<T>
     ) select ${value} from chain join ${from} b on b.id = chain.id)`;
 }
 
-/** Wann der erste Beleg der Kette entstand, in Millisekunden */
-export const firstCreated = (table: keyof typeof REPLACES, id: SQL) =>
-  overChain<number>(table, id, sql`floor(extract(epoch from min(b.created_at)) * 1000)::float8`);
+const firstMoment = (filter = sql``) => sql`floor(extract(epoch from min(b.created_at) ${filter}) * 1000)::float8`;
+
+/** Wann die erste Rechnung der Kette entstand, in Millisekunden */
+export const firstCreated = (id: SQL) => overChain<number>("invoices", id, firstMoment());
 
 /** Datum der ersten Rechnung der Kette: Ohne Leistungszeitraum nennt auch die Ersatzrechnung dessen Leistung */
 export const firstIssueDate = (id: SQL) => overChain<string>("invoices", id, sql`(array_agg(b.issue_date order by chain.depth desc))[1]`);
 
-/** Lieferdaten der Lieferscheine, die dieser ersetzt */
-export const earlierDeliveryDates = (id: SQL) =>
-  overChain<string[]>("delivery_notes", id, sql`coalesce(jsonb_agg(b.document ->> 'deliveryDate') filter (where chain.depth > 0), '[]')`);
+// Eine Position, die erst die Korrektur ergänzt, wurde mit den Vorgängern nicht geliefert
+const delivers = (position: SQL) => sql`b.document -> 'lines' @> jsonb_build_array(jsonb_build_object('position', ${position}))`;
+
+/** Wann der erste Lieferschein der Kette mit dieser Position festgeschrieben wurde, in Millisekunden */
+export const firstDelivered = (id: SQL, position: SQL) => overChain<number>("delivery_notes", id, firstMoment(sql`filter (where ${delivers(position)})`));
+
+/** Lieferdaten der Position auf den Lieferscheinen, die dieser ersetzt */
+export const earlierDeliveryDates = (id: SQL, position: SQL) =>
+  overChain<string[]>(
+    "delivery_notes",
+    id,
+    sql`coalesce(jsonb_agg(b.document ->> 'deliveryDate') filter (where chain.depth > 0 and ${delivers(position)}), '[]')`,
+  );

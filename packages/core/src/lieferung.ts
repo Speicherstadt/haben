@@ -30,8 +30,8 @@ export function deliveryOutsideServiceMonths(deliveryDate: string, { belegdatum,
 }
 
 /**
- * Gelieferte Menge einer Position; `recordedAt` = wann der Lieferschein, bei einer Korrektur der erste, festgeschrieben wurde
- * (ms), `earlierDates` = die Lieferdaten vor den Korrekturen
+ * Gelieferte Menge einer Position; `recordedAt` = wann der Lieferschein, bei einer Korrektur der erste mit dieser Position,
+ * festgeschrieben wurde (ms), `earlierDates` = die Lieferdaten vor den Korrekturen
  */
 export type Delivery = { date: string; position: number; quantity: Millis; recordedAt: number; earlierDates?: string[] };
 
@@ -54,23 +54,36 @@ function take(deliveries: Delivery[], quantity: Millis, fits: (delivery: Deliver
   return { rest, dates, open };
 }
 
-type Match = (invoice: InvoicedQuantity, date: string) => boolean;
+type Match = (invoice: InvoicedQuantity, delivery: Delivery) => boolean;
+
+const inPeriod = ({ from, to }: InvoicedQuantity, date: string) => from <= date && date <= to;
+const inMonths = ({ from, to }: InvoicedQuantity, date: string) => from.slice(0, 7) <= date.slice(0, 7) && date.slice(0, 7) <= to.slice(0, 7);
+
+/** Passt mit dem heutigen Lieferdatum, sonst mit einem vor der Korrektur: Die Rechnung kannte vielleicht noch das alte */
+const todayThenEarlier = (near: typeof inPeriod): Match[] => [
+  (invoice, { date }) => near(invoice, date),
+  (invoice, { earlierDates = [] }) => earlierDates.some((date) => near(invoice, date)),
+];
+const known =
+  (match: Match): Match =>
+  (invoice, delivery) =>
+    delivery.recordedAt <= invoice.createdAt && match(invoice, delivery);
 
 /**
  * Welche Lieferungen zu einer Rechnung gehören, das Nächste zuerst: die in ihrem Zeitraum, die in seinen Kalendermonaten (auf
- * der Rechnung steht etwa der Monatsletzte), sonst die ältesten. Je Stufe gehen die vor, die es beim Anlegen der Rechnung
- * schon gab. Ausgeschlossen sind die anderen nicht: Eine Integration berechnet oft beim Versand, und der Lieferschein wird
- * erst danach festgeschrieben. Ein korrigierter Lieferschein passt auch mit dem Datum, das die Rechnung noch kannte.
+ * der Rechnung steht etwa der Monatsletzte), sonst die ältesten. Was es beim Anlegen der Rechnung schon gab, geht vor, im
+ * Monat auch als ältere Lieferung: Eine Rechnung vom 1. steht eher für den Vortag als für eine Lieferung, die erst danach
+ * kam. Ausgeschlossen sind spätere nicht: Eine Integration berechnet oft beim Versand, und der Lieferschein wird erst danach
+ * festgeschrieben.
  */
-const NEAR: Match[] = [
-  ({ from, to }, date) => from <= date && date <= to,
-  ({ from, to }, date) => from.slice(0, 7) <= date.slice(0, 7) && date.slice(0, 7) <= to.slice(0, 7),
+const ROUNDS: Match[] = [
+  ...todayThenEarlier(inPeriod).map(known),
+  ...todayThenEarlier(inPeriod),
+  ...todayThenEarlier(inMonths).map(known),
+  known(() => true),
+  ...todayThenEarlier(inMonths),
   () => true,
 ];
-const ROUNDS = NEAR.flatMap((near) => {
-  const belongs = (invoice: InvoicedQuantity, { date, earlierDates = [] }: Delivery) => [date, ...earlierDates].some((day) => near(invoice, day));
-  return [(invoice: InvoicedQuantity, delivery: Delivery) => delivery.recordedAt <= invoice.createdAt && belongs(invoice, delivery), belongs];
-});
 
 /** Lieferungen einer Position, die keine Rechnung berechnet, älteste zuerst */
 function uninvoiced(deliveries: readonly Delivery[], invoiced: readonly InvoicedQuantity[]): Delivery[] {

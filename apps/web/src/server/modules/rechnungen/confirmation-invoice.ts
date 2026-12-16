@@ -55,7 +55,7 @@ export async function invoicedByPosition(q: Db | Tx, confirmationId: string) {
       quantity: sql<string>`sum(${l.quantity})`,
       from: sql<string>`coalesce(${inv.serviceFrom}, ${inv.serviceTo}, ${firstIssueDate(sql`${inv.id}`)})`,
       to: sql<string>`coalesce(${inv.serviceTo}, ${inv.serviceFrom}, ${firstIssueDate(sql`${inv.id}`)})`,
-      createdAt: firstCreated("invoices", sql`${inv.id}`),
+      createdAt: firstCreated(sql`${inv.id}`),
     })
     .from(l)
     .innerJoin(inv, eq(inv.id, l.invoiceId))

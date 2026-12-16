@@ -146,4 +146,23 @@ describe("Zeitraum der Lieferungen, die eine Rechnung berechnet", () => {
     const rechnung = { position: 1, quantity: 2_000, from: "2026-07-10", to: "2026-08-20", createdAt: 2 };
     expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 1_000]]))).toEqual({ from: "2026-07-14", to: "2026-07-14" });
   });
+
+  it("das heutige Lieferdatum geht vor dem Datum vor einer Korrektur", () => {
+    const lieferungen = [
+      { date: "2026-08-05", position: 1, quantity: 1_000, recordedAt: 1, earlierDates: ["2026-09-05"] },
+      { date: "2026-09-03", position: 1, quantity: 1_000, recordedAt: 3 },
+      { date: "2026-09-20", position: 1, quantity: 1_000, recordedAt: 3 },
+    ];
+    const september = { position: 1, quantity: 2_000, from: "2026-09-03", to: "2026-09-20", createdAt: 4 };
+    expect(deliveredPeriod(lieferungen, [september], new Map([[1, 1_000]]))).toEqual({ from: "2026-08-05", to: "2026-08-05" });
+  });
+
+  it("eine Rechnung am Monatsanfang steht für die Lieferung vom Vortag, nicht für eine spätere im selben Monat", () => {
+    const lieferungen = [
+      { date: "2026-08-31", position: 1, quantity: 1_000, recordedAt: 1 },
+      { date: "2026-09-10", position: 1, quantity: 1_000, recordedAt: 3 },
+    ];
+    const rechnung = { position: 1, quantity: 1_000, from: "2026-09-01", to: "2026-09-01", createdAt: 2 };
+    expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 1_000]]))).toEqual({ from: "2026-09-10", to: "2026-09-10" });
+  });
 });

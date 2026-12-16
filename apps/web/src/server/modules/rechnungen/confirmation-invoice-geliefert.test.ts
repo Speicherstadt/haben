@@ -60,15 +60,22 @@ describe.skipIf(!testDatabaseUrl)("Nur Geliefertes berechnen (Postgres)", () => 
   type Herkunft = "REST" | "Haben";
   const extern = (herkunft: Herkunft, externalId: string) => (herkunft === "REST" ? { externalSource: "versand", externalId } : undefined);
 
-  async function liefern(confirmationId: string, deliveryDate: string, quantity: number, herkunft: Herkunft = "Haben") {
-    const input = { deliveryDate, lines: [{ position: 1, quantity }] };
+  type Menge = { position: number; quantity: number };
+
+  async function liefern(confirmationId: string, deliveryDate: string, quantity: number | Menge[], herkunft: Herkunft = "Haben") {
+    const input = { deliveryDate, lines: typeof quantity === "number" ? [{ position: 1, quantity }] : quantity };
     const note = await notes.createDeliveryNoteDraft(actor, confirmationId, heute, input, extern(herkunft, deliveryDate));
     return (await notes.finalizeDeliveryNote(actor, note.id)).id;
   }
 
-  async function korrigieren(noteId: string, deliveryDate: string, quantity: number) {
+  async function korrigieren(noteId: string, deliveryDate: string, quantity: number | Menge[]) {
     const { id } = await changes.correctDeliveryNote(actor, noteId, heute);
-    await notes.updateDeliveryNoteDraft(actor, id, { issueDate: heute, deliveryDate, note: "", lines: [{ position: 1, quantity }] });
+    await notes.updateDeliveryNoteDraft(actor, id, {
+      issueDate: heute,
+      deliveryDate,
+      note: "",
+      lines: typeof quantity === "number" ? [{ position: 1, quantity }] : quantity,
+    });
     await notes.finalizeDeliveryNote(actor, id);
   }
 
@@ -199,5 +206,27 @@ describe.skipIf(!testDatabaseUrl)("Nur Geliefertes berechnen (Postgres)", () => 
     await rechnungen.copyInvoice(actor, rechnungId, heute, { replacement: true });
     await liefern(id, "2026-10-04", 3_000);
     expect((await berechnen(id)).zeitraum).toEqual(tag("2026-10-04"));
+  });
+
+  it("eine bei der Korrektur ergänzte Position erbt das frühere Lieferdatum nicht", async () => {
+    const zweiPositionen = [...lines, { ...lines[0]!, description: "Kabelsatz KS-10" }];
+    const { id } = await bestaetigung({ lines: zweiPositionen, serviceFrom: "2026-09-01", serviceTo: "2026-09-30" });
+    const korrigiert = await liefern(id, "2026-09-05", 1_000);
+    await liefern(id, "2026-09-10", [{ position: 2, quantity: 1_000 }]);
+    await berechnen(id, { quantities: [{ position: 2, quantity: 1_000 }] });
+    await korrigieren(korrigiert, "2026-06-10", [
+      { position: 1, quantity: 1_000 },
+      { position: 2, quantity: 1_000 },
+    ]);
+    expect((await berechnen(id)).zeitraum).toEqual(tag("2026-06-10"));
+  });
+
+  it("berechnet höchstens die bestätigte Menge", async () => {
+    const { id } = await bestaetigung();
+    await liefern(id, "2026-08-10", 8_000);
+    await liefern(id, "2026-09-15", 5_000);
+    const rechnung = await berechnen(id);
+    expect(rechnung.zeitraum).toEqual(["2026-08-10", "2026-09-15"]);
+    expect((await sql`select quantity::int as quantity from invoice_lines where invoice_id = ${rechnung.id}`).map((r) => r.quantity)).toEqual([10_000]);
   });
 });
