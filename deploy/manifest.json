@@ -301,8 +301,12 @@
         "then": { "required": ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_GROUP_INHABER", "OIDC_GROUP_STEUERBERATUNG"] }
       },
       {
-        "if": { "required": ["HABEN_FIRMENPORTAL_URL"] },
-        "then": { "required": ["OIDC_ONLY"], "properties": { "OIDC_ONLY": { "const": "true" } }, "not": { "required": ["HABEN_FIRMEN"] } }
+        "if": { "required": ["HABEN_FIRMENPORTAL_URL"], "properties": { "HABEN_FIRMENPORTAL_URL": { "pattern": "\\S" } } },
+        "then": {
+          "required": ["OIDC_ONLY"],
+          "properties": { "OIDC_ONLY": { "const": "true" } },
+          "not": { "required": ["HABEN_FIRMEN"], "properties": { "HABEN_FIRMEN": { "pattern": "\\S" } } }
+        }
       },
       {
         "if": {

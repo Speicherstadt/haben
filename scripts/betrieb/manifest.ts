@@ -23,9 +23,9 @@ export function manifest(schema = envSchema.toJSONSchema({ io: "input", target: 
       then: { required: SSO_PFLICHT },
     },
     {
-      if: { required: ["HABEN_FIRMENPORTAL_URL"] },
+      if: { required: ["HABEN_FIRMENPORTAL_URL"], properties: { HABEN_FIRMENPORTAL_URL: { pattern: "\\S" } } },
       // biome-ignore lint/suspicious/noThenProperty: Schlüsselwort für Bedingungen in JSON Schema 2020-12
-      then: { ...sso, not: { required: ["HABEN_FIRMEN"] } },
+      then: { ...sso, not: { required: ["HABEN_FIRMEN"], properties: { HABEN_FIRMEN: { pattern: "\\S" } } } },
     },
     {
       if: {
