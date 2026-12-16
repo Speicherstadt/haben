@@ -57,6 +57,15 @@ describe.each(KR)("Prüfung beim Anlegen (%s)", (kr) => {
     expect(ownAccountProblem({ ...ok, account: eigene, name: "Paketdienst", parentCategory: "ausgangsfrachten" })).toMatch(/belegt/);
   });
 
+  it("nimmt Entsorgung als Elternkategorie, nicht aber deren eigene Nummer (#3301)", () => {
+    expect(ownAccountParents(kr)).toContain("entsorgung");
+    // Zwischen 4965 und 4969 liegen im SKR03 Unterkonten der Hinzurechnung (§ 8 Nr. 1 d GewStG); 4989 hat keine
+    const neben = { SKR03: "4989", SKR04: "6858" }[kr];
+    expect(ownAccountProblem({ ...ok, account: neben, name: "Containerdienst", parentCategory: "entsorgung" })).toBeNull();
+    const eigene = EXPENSE_CATEGORIES.entsorgung[kr];
+    expect(ownAccountProblem({ ...ok, account: eigene, name: "Containerdienst", parentCategory: "betriebsbedarf" })).toMatch(/belegt/);
+  });
+
   it("verlangt genau vier Ziffern", () => {
     for (const account of ["", "499", "49999", "49a9", " 4999", "4,99"]) expect(ownAccountProblem({ ...ok, account }), account).toMatch(/vier Ziffern/);
   });

@@ -291,6 +291,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 Mieten für Einrichtungen (bewegliche Wirtschaftsgüter) | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und Geschäftsausstattung | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
+| Entsorgung | 4969 Aufwendungen für Abraum- und Abfallbeseitigung | 6859 |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | 4805 Reparaturen und Instandhaltung von anderen Anlagen und Betriebs- und Geschäftsausstattung | 6470 |
 | Kfz: sonstige Kosten | 4580 Sonstige Fahrzeugkosten | 6570 |
 | Beiträge zur Berufsgenossenschaft (Personalaufwand) | 4138 | 6120 |
