@@ -33,10 +33,12 @@ export interface RevenueSource {
   number: string;
   customer: string;
   treatment: TaxTreatment;
-  /** Befreiungsgrund der Rechnung, bei „steuerfrei“ die Quelle der Nummer in § 4 UStG für die Zeilen 46/47 der Erklärung */
+  /** Befreiungsgrund der Rechnung, bei „steuerfrei“ die Quelle der Nummer in § 4 UStG für die Jahreserklärung */
   exemptionReason?: string;
   /** Strukturierte Vorschrift bei direkt gebuchten steuerfreien Erlösen */
   exemptionProvision?: Section4Provision;
+  /** Ausdrückliche Antwort zur Hilfsumsatzfrage (§ 19 Abs. 2 UStG), auch bei der Aufhebung */
+  ancillary?: boolean | null;
   rate: number;
   base: Cents;
   tax: Cents;

@@ -25,7 +25,7 @@ export interface UstYear {
   abschluss: Cents;
   /**
    * Steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48), die Haben keiner Zeile der Erklärung zuordnen kann: keine
-   * lesbare Nummer in § 4 UStG oder die Hilfsumsatz-Frage der Nr. 8 a bis h, 9 a und 10 (Zeile 49). Solange
+   * lesbare Nummer in § 4 UStG oder keine Angabe zum Hilfsumsatz bei Nr. 8 a bis h, 9 a und 10. Solange
    * welche da sind, sperrt die Erklärung.
    */
   kz48Gesperrt: Kz48Gesperrt[];
@@ -116,6 +116,8 @@ export async function ustYear(year: number): Promise<UstYear> {
     kz48Zeile46: toWholeEuros(kz48.zeile46),
     kz48Zeile47: toWholeEuros(kz48.zeile47),
     kz48Zeile47Nummern: kz48.nummern,
+    kz48Zeile49: toWholeEuros(kz48.zeile49),
+    kz48Zeile49Vorschrift: kz48.vorschrift49,
     ...(berichtigung15a ? { ber15a: fuerElster(berichtigung15a) } : {}),
   };
   return {

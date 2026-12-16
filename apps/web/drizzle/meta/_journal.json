@@ -3515,6 +3515,20 @@
       "when": 1797412063746,
       "tag": "0501_jahresabschluss_dokumente",
       "breakpoints": true
+    },
+    {
+      "idx": 502,
+      "version": "7",
+      "when": 1797412226251,
+      "tag": "0502_allocation_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 503,
+      "version": "7",
+      "when": 1797412228748,
+      "tag": "0503_allocation_files_trigger",
+      "breakpoints": true
     }
   ]
 }
