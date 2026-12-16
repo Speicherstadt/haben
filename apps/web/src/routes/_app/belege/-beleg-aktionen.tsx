@@ -148,11 +148,12 @@ export type BelegFormApi = {
 
 export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentFormState, aktionen: ReturnType<typeof useBelegAktionen>) {
   const { pruefen } = f;
-  const { setConfirming, setConfirmingDelete, onReextract, buchenGesperrt, setAblegenOffen, zuruecknehmenNow } = aktionen;
+  const { setConfirming, setConfirmingDelete, onReextract, setAblegenOffen, zuruecknehmenNow } = aktionen;
   useImperativeHandle(api, () => ({
     book: () => {
-      // Der Knopf bleibt aktiv; fehlt etwas, springt der Fokus zum ersten Problem (useSubmitCheck)
-      if (!buchenGesperrt && pruefen()) setConfirming(true);
+      // Der Knopf bleibt aktiv; fehlt etwas, springt der Fokus zum ersten Problem (useSubmitCheck). Im GbR-Dialog
+      // bleibt „Buchen“ gesperrt, bis der Gesellschafter gewählt ist; `buchenGesperrt` sperrt ihn dort, nicht diesen Weg.
+      if (pruefen()) setConfirming(true);
     },
     delete: () => setConfirmingDelete(true),
     reextract: () => void onReextract(),
