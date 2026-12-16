@@ -423,9 +423,9 @@ Hintergrund: [Entscheidung E-Mail über Microsoft Graph](adr/mail-graph.md).
 
 ### Werte für alle Seiten aus dem Kontext des App-Layouts
 
-- `beforeLoad` von `routes/_app.tsx` holt mit `getAuthState` einmal je Seitenwechsel, was viele Seiten brauchen: Rolle, Rechtsform, Kontenrahmen, Firma und den heutigen Tag. Komponenten lesen es mit `useRouteContext({ from: "/_app" })`, statt es als Prop durch die Seite zu reichen; den Tag mit `useHeute()` (`lib/heute.ts`).
+- `beforeLoad` von `routes/_app.tsx` holt mit `getAuthState`, was viele Seiten brauchen: Rolle, Rechtsform, Kontenrahmen, Firma und den heutigen Tag; wann es neu holt, steht unter [Zugriffsschutz](architektur-anmeldung.md#zugriffsschutz). Komponenten lesen es aus dem Kontext der Route `/_app` (`getRouteApi("/_app").useRouteContext()`, in einer Route darunter `Route.useRouteContext()`), statt es als Prop durch die Seite zu reichen; den Tag mit `useHeute()` (`lib/heute.ts`).
 - Der heutige Tag kommt vom Server, damit Server und Browser denselben Tag rendern.
-- Bei geänderten Suchparametern holt das Layout nichts neu (`lib/anmeldestatus.ts`). Was zu einer Rechnung des Loaders passen muss, etwa Fristen oder der Kleinunternehmerstatus an einem Leistungstag, bleibt deshalb im Loader und als Prop.
+- Ändern sich nur die Suchparameter, bleibt der Kontext, während der Loader neu rechnet. Was zu einer Berechnung des Loaders passen muss (Fristen, Mahnungen, Zeiträume, der Kleinunternehmerstatus an einem Leistungstag), bleibt deshalb im Loader und kommt als Prop.
 
 ### KI-Auslesung optional, auch selbst betrieben
 
