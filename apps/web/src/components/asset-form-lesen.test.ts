@@ -223,6 +223,13 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     rateHint(drive, price, { acquisitionDate, openingDate, disposalDate, privateUseDate: null }, rate)?.replaceAll("\u00a0%", " %");
   const bedingung = "0,5 % nur bei höchstens 50\u00a0g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.";
 
+  it("empfiehlt ab 2031 keinen Bruchteil und keinen Batterieabschlag", () => {
+    for (const drive of ["elektro", "hybrid"] as const) {
+      expect(hint(drive, 4_500_000, "2031-01-01", 100)).toBeUndefined();
+      expect(hint(drive, 4_500_000, "2031-01-01", 50)).toBe("Haben schlägt 1 % vor. Die Begünstigung gilt für Anschaffungen bis Ende 2030.");
+    }
+  });
+
   it("hält Zahl und Prozentzeichen in einer Zeile zusammen", () => {
     expect(rateHint("verbrenner", 4_500_000, { acquisitionDate: "2026-03-15", openingDate: "", disposalDate: "", privateUseDate: null }, 50)).toBe(
       "Für einen Verbrenner gilt 1\u00a0%.",
