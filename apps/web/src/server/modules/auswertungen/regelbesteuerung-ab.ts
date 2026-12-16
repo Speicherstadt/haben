@@ -1,4 +1,4 @@
-import { abweichendeZeitraeume, type KleinunternehmerStand, letztesEinschalten } from "@haben/core";
+import { abweichendeZeitraeume, type KleinunternehmerStand, kleinunternehmerVerlauf, letztesEinschalten } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import type { Tx } from "../../db/index.ts";
@@ -41,9 +41,15 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   const alt = await kleinunternehmerStand(tx);
   const eingeschaltet = letztesEinschalten(alt);
   const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
+  // Auch ohne eingetragenen Tag sperrt eine Buchung ab der damaligen Umstellung jeden späteren Vorschlag.
+  const spaetestens = bisher.kleinunternehmer ? today : (alterTag ?? kleinunternehmerVerlauf(alt).at(-1)?.von ?? today);
+  const hinweis = async (gesperrtBis: string, beimAusschalten: string) => {
+    const fruehestens = await ersterFreierTag(tx, gesperrtBis, spaetestens);
+    if (fruehestens) return `Frühestens möglich ist der ${formatDate(fruehestens)}.`;
+    return bisher.kleinunternehmer ? beimAusschalten : "Der Tag lässt sich nicht mehr ändern.";
+  };
   if (eingeschaltet !== null && ab <= eingeschaltet) {
-    const fruehestens = await ersterFreierTag(tx, eingeschaltet, alterTag ?? today);
-    const dann = fruehestens ? `Frühestens möglich ist der ${formatDate(fruehestens)}.` : "Ohne Angabe gilt die Regelbesteuerung ab heute.";
+    const dann = await hinweis(eingeschaltet, "Ohne Angabe gilt die Regelbesteuerung ab heute.");
     return `Regelbesteuerung ab: Der ${formatDate(ab)} liegt nicht nach dem letzten Wechsel zum Kleinunternehmer am ${formatDate(eingeschaltet)}. ${dann}`;
   }
   const von = alterTag !== null && alterTag < ab ? alterTag : ab;
@@ -51,11 +57,8 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   if (danach) {
     const wann = `Am ${formatDate(danach.datum)} ist unter dem bisherigen Stand schon ${danach.art} festgehalten.`;
     if (von !== ab) return `Regelbesteuerung ab: ${wann} Der ${formatDate(alterTag!)} lässt sich deshalb nicht mehr nach hinten verschieben.`;
-    const fruehestens = await ersterFreierTag(tx, danach.datum, alterTag ?? today);
-    if (fruehestens) return `Regelbesteuerung ab: ${wann} Frühestens möglich ist der ${formatDate(fruehestens)}.`;
-    return bisher.kleinunternehmer
-      ? `Regelbesteuerung ab: ${wann} Ein früherer Tag als heute geht nicht mehr; ohne Angabe gilt die Regelbesteuerung ab heute.`
-      : `Regelbesteuerung ab: ${wann} Der Tag lässt sich nicht mehr ändern.`;
+    const dann = await hinweis(danach.datum, "Ein früherer Tag als heute geht nicht mehr; ohne Angabe gilt die Regelbesteuerung ab heute.");
+    return `Regelbesteuerung ab: ${wann} ${dann}`;
   }
   const neu: KleinunternehmerStand = { aenderungen: [...alt.aenderungen, { date: ab, value: false, ab: true }], aktuell: false };
   for (const zeitraum of abweichendeZeitraeume(alt, neu)) {
