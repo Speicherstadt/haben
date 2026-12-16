@@ -108,12 +108,12 @@ for (const { id } of THEMES) {
       // Das Papier bleibt weiß. Auch im dunklen Modus gelten die Akzente des hellen Themes.
       const akzente = await farben(html, ["--accent", "--accent-ink", "--accent-soft"]);
       await html.evaluate((el, modus) => el.setAttribute("data-mode", modus), mode);
-      expect(await farben(beleg, ["--fund", "--fund-ink", "--fund-soft"])).toEqual(akzente);
+      expect(await farben(beleg, ["--finding", "--finding-ink", "--finding-soft"])).toEqual(akzente);
       await expect(page.locator(".brand")).toHaveCSS("color", "rgb(255, 255, 255)");
 
       const farbe = "rgb(171, 205, 239)";
       const fund = "rgb(18, 52, 86)";
-      await page.addStyleTag({ content: `:root { --nav-ink-strong: ${farbe}; --fund: ${fund}; --fund-ink: #234567; --fund-soft: #fedcba; }` });
+      await page.addStyleTag({ content: `:root { --nav-ink-strong: ${farbe}; --finding: ${fund}; --finding-ink: #234567; --finding-soft: #fedcba; }` });
       for (const ziel of [".brand", ".brand-firma-voll", ".nav-mark-preview", ".nav-link[data-status]", ".nav-avatar", ".nav-user-name"]) {
         await expect(page.locator(ziel)).toHaveCSS("color", farbe);
       }
