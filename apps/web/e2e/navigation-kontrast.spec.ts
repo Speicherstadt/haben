@@ -1,6 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, type Locator, test } from "@playwright/test";
 import { THEMES } from "../src/lib/theme.ts";
+
+const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
 /**
  * Die blassen Texte der Navigation (Gruppennamen, Rolle unter dem Namen, Version) tragen `opacity`; axe übergeht
@@ -11,7 +13,6 @@ const TEXTE = [".nav-group-label", ".nav-user-meta", ".nav-version", ".nav-link"
 
 for (const mode of ["light", "dark"]) {
   test(`blasse Texte der Navigation mit mindestens 4,5 : 1 (Modus ${mode})`, async ({ page }) => {
-    const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
     const zuWenig: string[] = [];
     for (const { id } of THEMES) {
       await page.setContent(
@@ -48,4 +49,57 @@ for (const mode of ["light", "dark"]) {
     }
     expect(zuWenig).toEqual([]);
   });
+}
+
+const farben = (ziel: Locator, namen: string[]) => ziel.evaluate((el, namen) => namen.map((name) => getComputedStyle(el).getPropertyValue(name).trim()), namen);
+
+for (const { id } of THEMES) {
+  for (const mode of ["light", "dark"]) {
+    test(`${id} ${mode}: Navigation und Fundstellen übernehmen eigene Farben aus :root (#3279)`, async ({ page }) => {
+      await page.setContent(
+        `<html data-theme="${id}" data-mode="light"><style>${css}</style><body>
+        <nav class="nav">
+          <a class="brand" href="#">Haben<span class="brand-firma-voll">Muster GmbH</span></a>
+          <button class="nav-toggle">Menü</button>
+          <a class="nav-link" data-status="active" href="#">Belege</a>
+          <a class="nav-link" href="#">Bank</a>
+          <span class="nav-avatar">M</span><span class="nav-user-name">Max</span>
+          <a class="nav-version" href="#">Haben 1.0</a>
+          <button class="nav-link nav-rail-trigger" data-active="true">B</button>
+        </nav>
+        <div class="nav-mark-preview">Haben</div>
+        <div class="beleg-ansicht">
+          <div class="fund-box aktiv"><button class="fund-nr">1</button></div>
+          <div class="fund-box"><button class="fund-nr">2</button></div>
+        </div></body></html>`,
+      );
+      const html = page.locator("html");
+      const beleg = page.locator(".beleg-ansicht");
+      // Das Papier bleibt weiß. Auch im dunklen Modus gelten die Akzente des hellen Themes.
+      const akzente = await farben(html, ["--accent", "--accent-ink", "--accent-soft"]);
+      await html.evaluate((el, modus) => el.setAttribute("data-mode", modus), mode);
+      expect(await farben(beleg, ["--fund", "--fund-ink", "--fund-soft"])).toEqual(akzente);
+      await expect(page.locator(".brand")).toHaveCSS("color", "rgb(255, 255, 255)");
+
+      const farbe = "rgb(171, 205, 239)";
+      const fund = "rgb(18, 52, 86)";
+      await page.addStyleTag({ content: `:root { --nav-ink-strong: ${farbe}; --fund: ${fund}; --fund-ink: #234567; --fund-soft: #fedcba; }` });
+      for (const ziel of [".brand", ".brand-firma-voll", ".nav-mark-preview", ".nav-link[data-status]", ".nav-avatar", ".nav-user-name"]) {
+        await expect(page.locator(ziel)).toHaveCSS("color", farbe);
+      }
+      for (const ziel of [".brand", "a.nav-link:not([data-status])", ".nav-version"]) {
+        await page.locator(ziel).hover();
+        await expect(page.locator(ziel)).toHaveCSS("color", farbe);
+      }
+      await expect(beleg.locator(".fund-box.aktiv")).toHaveCSS("outline-color", fund);
+      await expect(beleg.locator(".aktiv .fund-nr")).toHaveCSS("background-color", fund);
+      await expect(beleg.locator(".fund-nr").last()).toHaveCSS("color", "rgb(35, 69, 103)");
+      await expect(beleg.locator(".fund-nr").last()).toHaveCSS("background-color", "rgb(254, 220, 186)");
+      await expect(beleg).toHaveCSS("--pdf-highlight-current-outline", fund);
+      await html.evaluate((el) => el.setAttribute("data-nav", "collapsed"));
+      await expect(page.locator(".nav-rail-trigger")).toHaveCSS("color", farbe);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(page.locator(".nav-toggle")).toHaveCSS("color", farbe);
+    });
+  }
 }
