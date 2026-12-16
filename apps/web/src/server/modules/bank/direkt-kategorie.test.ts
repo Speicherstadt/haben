@@ -216,6 +216,22 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await keineAbweichung(2026, 6);
   });
 
+  it("SKR03, ist: ein älteres eigenes Konto auf 4969 zählt auch Entsorgung wie seine Elternkategorie (#3301)", async () => {
+    await firma("SKR03", "ist");
+    await sql`delete from own_accounts`;
+    // Bestand von vor #3301: Damals war 4969 frei; heute meldet „Kette prüfen“ die Kollision, Haben deutet nichts um
+    await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
+      values ('SKR03', '4969', 'Containerdienst', 'reparatur', 'test-user')`;
+    await bank.importStatement(actor, dkbCsv([["12.06.26", "Containerdienst Süd", "Abholung Mai", "-89,25"]]), null);
+    const transactionId = await umsatz(-89_25);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -89_25, kategorie: { kategorie: "entsorgung", steuersatz: 0 } });
+    expect(await salden()).toEqual({ "1200": -89_25, "4969": 89_25 });
+    const anlage = await annual.euerYear(2026);
+    expect(anlage.figures.erhaltung).toBe(89_25);
+    expect(anlage.figures.uebrige).toBeUndefined();
+    await sql`delete from own_accounts`;
+  });
+
   it("SKR04, soll: eigenes Konto unter Ausgangsfrachten trägt dessen Nummer, die EÜR zählt es wie die Kategorie (#2918)", async () => {
     await firma("SKR04", "soll");
     await sql`delete from own_accounts`;
