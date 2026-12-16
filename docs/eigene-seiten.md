@@ -7,7 +7,7 @@ description: >-
 
 # Eigene Seiten
 
-Unter **Einstellungen › Eigene Seiten** verlinkst du als Inhaber etwa dein Kundenportal oder eine Bestellübersicht aus [n8n](https://n8n.io). Die Steuerberatung sieht deine eigenen Seiten nicht.
+Unter **Einstellungen › Eigene Seiten** verlinkst du als Inhaber etwa dein Kundenportal oder eine Bestellübersicht aus [n8n](https://n8n.io). Nur Inhaber der Instanz sehen die eigenen Seiten.
 
 ## Einrichten
 

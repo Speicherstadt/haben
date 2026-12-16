@@ -24,11 +24,6 @@ export async function listCustomPages(): Promise<CustomPage[]> {
   return db.select().from(schema.customPages).orderBy(asc(schema.customPages.position), asc(schema.customPages.name), asc(schema.customPages.createdAt));
 }
 
-export async function getCustomPage(id: string): Promise<CustomPage | null> {
-  const [row] = await db.select().from(schema.customPages).where(eq(schema.customPages.id, id));
-  return row ?? null;
-}
-
 function validate(input: CustomPageInput) {
   const { url, ...page } = customPageInputSchema.parse(input);
   const checked = checkPageUrl(url, env().BETTER_AUTH_URL);

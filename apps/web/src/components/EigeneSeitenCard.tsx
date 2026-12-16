@@ -73,7 +73,7 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
         <p>Die Seite selbst bleibt, wo sie ist.</p>
       </ConfirmDialog>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
-        Verlinke eigene Werkzeuge im Menü, etwa ein Kundenportal oder eine Bestellübersicht aus n8n. Deine eigenen Seiten siehst nur du.
+        Verlinke eigene Werkzeuge im Menü, etwa ein Kundenportal oder eine Bestellübersicht aus n8n. Nur Inhaber sehen eigene Seiten.
         {pages.some(vomBetreiber) && " Die Links des Betreibers sieht auch die Steuerberatung."}
       </p>
       {/* Ein Element: .banner ist ein Flex-Container und setzte Text und Links sonst in Spalten */}

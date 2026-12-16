@@ -17,7 +17,7 @@ export const seitenFelder = {
  */
 
 /** Ergebnis als Wert: die bereinigte Adresse oder die Meldung für den Nutzer */
-export type PageUrlResult = { ok: true; url: string } | { ok: false; message: string };
+type PageUrlResult = { ok: true; url: string } | { ok: false; message: string };
 
 export function checkPageUrl(raw: string, habenUrl: string): PageUrlResult {
   const url = URL.parse(raw.trim());
