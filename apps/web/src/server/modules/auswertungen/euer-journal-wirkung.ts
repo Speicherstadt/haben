@@ -238,8 +238,8 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
     umkehr ? -1 : 1,
   );
   if (importAnteil) {
-    // Bei einer Teilzahlung gilt die Herkunft der Zahlung auch für den bezahlten Anteil der Quellbuchung.
-    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), herkunft, summe, kleinunternehmer, l.nachKontoart);
+    // Der bestätigte Zahlungsbezug belegt den Zufluss oder Abfluss auch über Geldtransit oder ein Privatkonto.
+    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "importZahlung", summe, kleinunternehmer, l.nachKontoart);
     return summe;
   }
   if (!hatOffenenPosten || ausgeglichen === 0) return summe;
