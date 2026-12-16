@@ -146,6 +146,6 @@ export function vorsteuerabzugProblem(
   if (!gemischt) return null;
   const grund = [...gegenstaende].some((p) => p.taxRate === gemischt.taxRate)
     ? "Bei weniger als 10 % betrieblicher Nutzung entfällt die Vorsteuer."
-    : "Nicht abziehbare Geschenke haben keine Vorsteuer.";
+    : "Nicht abziehbare Geschenke haben keine Vorsteuer:";
   return `${grund} Eine andere Position mit demselben Steuersatz braucht einen eigenen Beleg.`;
 }
