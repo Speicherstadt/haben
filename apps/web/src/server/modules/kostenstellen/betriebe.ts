@@ -17,7 +17,7 @@ export interface Betrieb {
   id: string;
   name: string;
   einkunftsart: Einkunftsart | null;
-  /** Betrieb für Buchungszeilen ohne KOST1; genau einer */
+  /** Betrieb für Buchungszeilen ohne KOST1; höchstens einer */
   isFallback: boolean;
 }
 

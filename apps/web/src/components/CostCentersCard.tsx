@@ -213,7 +213,9 @@ function CostCenterRow({ center, busy, run, mitSphaeren, betriebe }: { center: C
         <div className="mono small muted">{`${center.dimension.toUpperCase()} · ${center.code}`}</div>
         <div>{center.name}</div>
         {mitSphaeren && center.sphaere && <span className="small muted">{SPHAEREN_ZUORDNUNGEN[center.sphaere]}</span>}
-        {betriebe && center.betriebId && <span className="small muted">{betriebe.find((b) => b.id === center.betriebId)?.name}</span>}
+        {betriebe && center.dimension === "kost1" && (
+          <span className="small muted">{center.betriebId ? `Betrieb: ${betriebe.find((b) => b.id === center.betriebId)?.name}` : "Ohne Betrieb"}</span>
+        )}
         {archived && <span className="small muted">Archiviert</span>}
       </div>
       {editing === null ? (

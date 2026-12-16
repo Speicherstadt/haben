@@ -58,6 +58,21 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await betriebe.getByRole("button", { name: "Speichern" }).click();
   await expect(betriebe.getByText("Betrieb geändert.")).toBeVisible();
   await expect(betriebe.getByText("Einkunftsart nicht angegeben")).toHaveCount(0);
+  // Nach dem Speichern kehrt der Fokus zu „Bearbeiten“ zurück, ebenso nach „Abbrechen“
+  const bearbeiten = betriebe.getByRole("button", { name: "Betrieb Hauptbetrieb bearbeiten" });
+  await expect(bearbeiten).toBeFocused();
+  await bearbeiten.click();
+  await betriebe.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(bearbeiten).toBeFocused();
+
+  // Ein doppelter Name steht am Feld, das den Fokus bekommt
+  await neuerBetrieb.getByLabel("Name des Betriebs").fill("lehrtätigkeit");
+  await pickOption(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" }), "Selbständige Arbeit");
+  await neuerBetrieb.getByRole("button", { name: "Betrieb anlegen" }).click();
+  await expect(neuerBetrieb.getByText("gibt es schon.")).toBeVisible();
+  await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toHaveAttribute("aria-invalid", "true");
+  await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toBeFocused();
+  await neuerBetrieb.getByLabel("Name des Betriebs").fill("");
 
   // Eine KOST1 braucht den gewählten Betrieb, vorgewählt ist keiner; KOST2 hat keinen
   const betriebFeld = neueKost.getByRole("combobox", { name: "Betrieb" });
@@ -72,6 +87,7 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await neueKost.getByRole("button", { name: "Kostenstelle anlegen" }).click();
   await expect(kosten.getByText("KOST1 · PV1")).toBeVisible();
   await expect(betriebFeld).toContainText("Bitte wählen");
+  await expect(kosten.getByText("Betrieb: Hauptbetrieb")).toBeVisible();
   await pickOption(betriebFeld, "Lehrtätigkeit");
   await neueKost.getByLabel("Kennung").fill("LEHRE");
   await neueKost.getByLabel("Name", { exact: true }).fill("Dozentur");

@@ -108,7 +108,7 @@ describe("Betriebe an KOST1 (#484)", () => {
   it("fragt eine neue KOST1 nach dem Betrieb und nennt ihn an der Kostenstelle", () => {
     const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [kost1], betriebe: [pv, lehre], betriebeAktiv: true }));
     expect(karte).toContain("Betrieb");
-    expect(karte).toContain(">Photovoltaik<");
+    expect(karte).toContain("Betrieb: Photovoltaik");
     expect(karte).toContain("die Kennung und der Betrieb bleiben nach dem Anlegen fest");
   });
 
@@ -121,16 +121,24 @@ describe("Betriebe an KOST1 (#484)", () => {
 
   it("zeigt beim Bearbeiten eines Betriebs ohne Einkunftsart „Bitte wählen“ statt Gewerbebetrieb", () => {
     const ohne = { id: "b-alt", name: "Hauptbetrieb", einkunftsart: null, isFallback: true } as const;
-    const formular = renderToStaticMarkup(createElement(BetriebBearbeiten, { betrieb: ohne, busy: false, run: vi.fn(), onClose: vi.fn() }));
+    const formular = renderToStaticMarkup(createElement(BetriebBearbeiten, { betrieb: ohne, busy: false, run: vi.fn(), setNotice: vi.fn(), onClose: vi.fn() }));
     expect(formular).toContain("Bitte wählen");
     expect(formular).not.toContain(">Gewerbebetrieb<");
-    const mit = renderToStaticMarkup(createElement(BetriebBearbeiten, { betrieb: pv, busy: false, run: vi.fn(), onClose: vi.fn() }));
+    const mit = renderToStaticMarkup(createElement(BetriebBearbeiten, { betrieb: pv, busy: false, run: vi.fn(), setNotice: vi.fn(), onClose: vi.fn() }));
     expect(mit).toContain("Gewerbebetrieb");
+  });
+
+  it("nennt bei einer alten KOST1 ohne Betrieb „Ohne Betrieb“, bei KOST2 nichts", () => {
+    const alt = { ...kost1, id: "alt", code: "ALT", name: "Altbestand", betriebId: null } as const;
+    const kost2 = { ...kost1, id: "k2", dimension: "kost2", code: "ORT", name: "Standort", betriebId: null } as const;
+    const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [alt, kost2], betriebe: [pv, lehre], betriebeAktiv: true }));
+    expect(karte.match(/Ohne Betrieb/g)).toHaveLength(1);
   });
 
   it("blendet Betrieb und Auswahl ohne eingeschaltete Betriebe aus", () => {
     const karte = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [kost1], betriebe: [pv, lehre], betriebeAktiv: false }));
-    expect(karte).not.toContain(">Photovoltaik<");
+    expect(karte).not.toContain("Betrieb: Photovoltaik");
+    expect(karte).not.toContain("Ohne Betrieb");
     expect(karte).not.toContain(">Betrieb<");
   });
 });
