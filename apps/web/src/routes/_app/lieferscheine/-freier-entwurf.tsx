@@ -87,8 +87,10 @@ function useFreeDraft(data: Detail, choices: Choices) {
     deliveryAddress: kind === "kontakt" ? deliveryAddressInput(delivery) : null,
     lines: freeLinesInput(lines),
   });
+  /** Die Eingaben, wie sie im Formular stehen, für die Rückfrage beim Verlassen; `key` einer Position ist keine */
+  const inputs = { header: header.values(), kind, contactId, address, delivery, lines: lines.map(({ key: _key, ...line }) => line) };
   return {
-    ...{ header, kind, setKind, contactId, chooseContact, contact, address, setAddress, delivery, setDelivery },
+    ...{ header, kind, setKind, contactId, chooseContact, contact, address, setAddress, delivery, setDelivery, inputs },
     ...{ lines, setLines, errors, draft, contacts, setNewContacts },
   };
 }
@@ -117,10 +119,11 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       check={check}
       // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
       finalizeOnly={["contact", "art"]}
-      save={() => save({ data: { id: data.id, draft: form.draft() } })}
+      inputs={form.inputs}
+      save={() => save({ data: { id: data.id, draft } })}
       preview={preview}
       contactId={form.kind === "kontakt" ? form.contactId : null}
-      afterDelete={() => navigate({ to: "/lieferscheine" })}
+      afterDelete={() => navigate({ to: "/lieferscheine", ignoreBlocker: true })}
       recipient={<Recipient form={form} needsContact={choices.recipientNeedsContact} error={(key) => check.error(key)} />}
       deliveryAddress={
         form.kind === "kontakt" && (

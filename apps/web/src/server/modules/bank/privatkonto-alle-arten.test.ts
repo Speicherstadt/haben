@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { EmployeeInput } from "../lohn/employees.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Privatkonto-Regel für alle Buchungsarten (#873): Läuft die Zahlung über ein Konto mit dem Zweck „privat“, bucht Haben
@@ -473,20 +474,24 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
   it("Zahlung eines Belegs bucht gegen die Privateinlage", async () => {
     await firma();
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 17]), filename: "beleg.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Softwarehaus Beispiel",
-      supplierUstId: "",
-      invoiceNumber: "B-1",
-      documentDate: "2026-11-03",
-      dueDate: null,
-      category: "software",
-      payment: "bank",
-      note: "",
-      erstattetBezahltes: false,
-      currency: "EUR",
-      exchangeRate: null,
-      amounts: [{ taxRate: 0, net: 119_00, tax: 0 }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Softwarehaus Beispiel",
+        supplierUstId: "",
+        invoiceNumber: "B-1",
+        documentDate: "2026-11-03",
+        dueDate: null,
+        category: "software",
+        payment: "bank",
+        note: "",
+        erstattetBezahltes: false,
+        currency: "EUR",
+        exchangeRate: null,
+        amounts: [{ taxRate: 0, net: 119_00, tax: 0 }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     const privat = await konto("privat");
     const transaction = await umsatz(privat, "2026-11-16", -119_00, "Softwarehaus Beispiel");

@@ -11,7 +11,7 @@ import { Segmented } from "./Segmented.tsx";
 import { EditorLineRow } from "./InvoiceEditorLineRow.tsx";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText, PLATZHALTER_HINWEIS } from "./BelegText.tsx";
-import { GroupedNumberingField } from "./LineLayout.tsx";
+import { Belegpositionsgrenze, GroupedNumberingField } from "./LineLayout.tsx";
 import { RemoveButton } from "./LineHeader.tsx";
 import { LineRows } from "./LineRows.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
@@ -97,6 +97,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
             {kindIssue}.
           </p>
         )}
+        <Belegpositionsgrenze anzahl={lines.length} />
         <PositionenAktionen editor={editor} rabatt={!rabattOffen} onRabatt={() => rabattZeile.onOffen(true)} />
         <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
         <Summen

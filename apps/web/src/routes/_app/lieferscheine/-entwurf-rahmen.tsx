@@ -1,7 +1,7 @@
 import { DELIVERY_NOTE_FOOTER_MAX } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { ActionBar } from "../../../components/ActionBar.tsx";
 import { BelegText } from "../../../components/BelegText.tsx";
 import { FINALIZE_HINT } from "../../../components/InvoiceEditorHinweise.tsx";
@@ -13,25 +13,23 @@ import { Field } from "../../../components/Field.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { RenderedSheet } from "../../../components/RenderedSheet.tsx";
+import { VerlassenNachfragen } from "../../../components/VerlassenNachfragen.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
 import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler } from "../../../lib/use-submit-check.ts";
-import {
-  finalizeDeliveryNoteDraft,
-  type getDeliveryNoteDetail,
-  removeDeliveryNote,
-  renderDeliveryNotePreview,
-} from "../../../server/functions/delivery-notes.ts";
+import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, renderDeliveryNotePreview } from "../../../server/functions/delivery-notes.ts";
 import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
+import { useUnsaved } from "./-ungespeichert.ts";
 
 /*
  * Rahmen beider Lieferschein-Entwürfe (#3119), zur Auftragsbestätigung ($id.tsx) und frei (#390, -freier-entwurf.tsx), nach
  * dem Muster der Beleg-Editoren (DESIGN.md, #355): Vorschau, Speichern, Festschreiben und ⋯ mit „Entwurf löschen“ im Seitenkopf,
  * unter 861 px in der Leiste unten; Karte „Lieferscheindaten“ mit Empfänger, Datum, Lieferdatum und Lieferanschrift, Karte
  * „Positionen“ mit dem Fußtext; daneben die Vorschau aus dem Stand des Formulars (`DraftSheet`). Empfänger, Lieferanschrift
- * und Positionen bringt der Entwurf mit, alles andere steht nur hier.
+ * und Positionen bringt der Entwurf mit, alles andere steht nur hier. Wie im Rechnungseditor ist „Entwurf speichern“ gesperrt,
+ * solange der Stand dem gespeicherten gleicht, und mit Änderungen fragt das Verlassen nach (`VerlassenNachfragen`, #2550).
  */
 
 type Detail = Awaited<ReturnType<typeof getDeliveryNoteDetail>>;
@@ -68,12 +66,13 @@ export const deliveryNoteTitle = (data: Detail) =>
 const focusTitleAfterFinalize = new Set<string>();
 
 /** Seitenkopf jedes Lieferscheins: Bezug, Titel mit Status, rechts die Aktionen */
-export function DeliveryNoteHead({ data, actions }: { data: Detail; actions?: ReactNode }) {
-  const title = useRef<HTMLHeadingElement>(null);
+export function DeliveryNoteHead({ data, actions, titleRef }: { data: Detail; actions?: ReactNode; titleRef?: RefObject<HTMLHeadingElement | null> }) {
+  const ownTitle = useRef<HTMLHeadingElement>(null);
+  const title = titleRef ?? ownTitle;
   useEffect(() => {
     if (data.status !== "final" || !focusTitleAfterFinalize.delete(data.id)) return;
     title.current?.focus();
-  }, [data.status, data.id]);
+  }, [data.status, data.id, title]);
   return (
     <div className="page-head">
       <div>
@@ -155,11 +154,16 @@ export function DraftFrame<K extends string>(props: {
   check: Check<K | HeaderKey>;
   /** Was erst das Festschreiben braucht, nicht das Speichern (freier Entwurf ohne Empfänger) */
   finalizeOnly?: readonly K[];
+  /**
+   * Die Eingaben, wie sie im Formular stehen; weichen sie vom zuletzt gespeicherten Stand ab, ist der Entwurf geändert.
+   * Nicht erst das, was `save` schickt: Eine geleerte Menge würde dort wieder 0 und ginge ohne Rückfrage verloren
+   */
+  inputs: unknown;
   /** Speichert den ganzen Entwurf, auch vor dem Festschreiben */
   save: () => Promise<unknown>;
   /** Stand für die Vorschau wie beim Speichern, nur was sich setzen lässt, oder was dafür fehlt */
   preview: DraftPreview;
-  /** Wohin es nach dem Löschen geht */
+  /** Wohin es nach dem Löschen geht, mit `ignoreBlocker`: Der gelöschte Entwurf fragt nicht nach ungespeicherten Änderungen */
   afterDelete: () => Promise<unknown>;
   /** Empfänger vor Datum und Lieferdatum, als Felder im Raster der Karte */
   recipient?: ReactNode;
@@ -179,21 +183,30 @@ export function DraftFrame<K extends string>(props: {
   const finalize = useServerFn(finalizeDeliveryNoteDraft);
   const { busy, notice, run } = useAction();
   useFokusNachSperre(busy);
+  const unsaved = useUnsaved(props.inputs, busy);
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
   const preview = useDocumentPreview();
   const datesValid = !header.errors.issueDate && !header.errors.deliveryDate;
+  const persist = async () => {
+    await props.save();
+    unsaved.markSaved();
+  };
 
   const onSave = () =>
     check.check(props.finalizeOnly) &&
     run(async () => {
-      await props.save();
+      await persist();
       await router.invalidate();
+      unsaved.focusTitleAfterSave();
     }, "Entwurf gespeichert.");
   const onFinalize = () =>
     run(async () => {
       setConfirm(null);
-      await props.save();
-      await finalize({ data: data.id });
+      await persist();
+      await finalize({ data: data.id }).catch(async (error) => {
+        await reloadIfReachable(data.id, () => router.invalidate());
+        throw error;
+      });
       focusTitleAfterFinalize.add(data.id);
       await router.invalidate();
     });
@@ -206,7 +219,8 @@ export function DraftFrame<K extends string>(props: {
 
   const menu: ActionMenuItem[] = [{ key: "loeschen", label: "Entwurf löschen", danger: true, disabled: busy, onSelect: () => setConfirm("delete") }];
   const saveButton = (
-    <button type="submit" form={FORM_ID} className="btn" disabled={busy}>
+    // Gesperrt, solange nichts geändert ist (DESIGN.md: Gesperrte Knöpfe), wie im Rechnungseditor
+    <button type="submit" form={FORM_ID} className="btn" disabled={busy || !unsaved.changed}>
       Entwurf speichern
     </button>
   );
@@ -225,8 +239,10 @@ export function DraftFrame<K extends string>(props: {
 
   return (
     <>
+      <VerlassenNachfragen geaendert={unsaved.changed} />
       <DeliveryNoteHead
         data={data}
+        titleRef={unsaved.title}
         actions={
           <>
             <PreviewButton preview={preview} />
@@ -263,26 +279,14 @@ export function DraftFrame<K extends string>(props: {
           </fieldset>
         </form>
       </PreviewLayout>
-      <ConfirmDialog
-        open={confirm === "finalize"}
-        title="Lieferschein festschreiben?"
-        confirmLabel="Festschreiben"
-        facts={props.finalizeFacts}
-        onConfirm={() => void onFinalize()}
-        onClose={() => setConfirm(null)}
-      >
-        Er bekommt die nächste Nummer und bleibt danach unverändert. {props.finalizeText}
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={confirm === "delete"}
-        title="Entwurf löschen?"
-        confirmLabel="Entwurf löschen"
-        danger
-        onConfirm={() => void onDelete()}
-        onClose={() => setConfirm(null)}
-      >
-        Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.
-      </ConfirmDialog>
+      <DraftConfirmations
+        confirm={confirm}
+        close={() => setConfirm(null)}
+        onFinalize={onFinalize}
+        onDelete={onDelete}
+        finalizeFacts={props.finalizeFacts}
+        finalizeText={props.finalizeText}
+      />
       {/* Am Handy: ⋯ links wie am Beleg, die Hauptaktion rechts */}
       <ActionBar>
         <MoreActionsMenu items={menu} />
@@ -332,6 +336,54 @@ function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]
           maxLength={DELIVERY_NOTE_FOOTER_MAX}
         />
       </section>
+    </>
+  );
+}
+
+/**
+ * Scheitert das Festschreiben, ist der Entwurf schon gespeichert; ohne Neuladen zeigte er beim Wiederkommen den Stand davor.
+ * Neu geladen wird nur, wenn der Server antwortet: Scheitert das Laden, ersetzt der Router Formular und Meldung durch seine
+ * Fehlerseite
+ */
+async function reloadIfReachable(id: string, reload: () => Promise<unknown>) {
+  const reachable = await getDeliveryNoteDetail({ data: id }).then(
+    () => true,
+    () => false,
+  );
+  if (reachable) await reload();
+}
+
+/** Rückfragen vor dem Festschreiben und dem Löschen des Entwurfs */
+function DraftConfirmations(props: {
+  confirm: "delete" | "finalize" | null;
+  close: () => void;
+  onFinalize: () => unknown;
+  onDelete: () => unknown;
+  finalizeFacts: { label: string; value: string }[];
+  finalizeText: ReactNode;
+}) {
+  return (
+    <>
+      <ConfirmDialog
+        open={props.confirm === "finalize"}
+        title="Lieferschein festschreiben?"
+        confirmLabel="Festschreiben"
+        facts={props.finalizeFacts}
+        onConfirm={() => void props.onFinalize()}
+        onClose={props.close}
+      >
+        Er bekommt die nächste Nummer und bleibt danach unverändert. {props.finalizeText}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={props.confirm === "delete"}
+        title="Entwurf löschen?"
+        confirmLabel="Entwurf löschen"
+        danger
+        onConfirm={() => void props.onDelete()}
+        onClose={props.close}
+      >
+        Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.
+      </ConfirmDialog>
     </>
   );
 }

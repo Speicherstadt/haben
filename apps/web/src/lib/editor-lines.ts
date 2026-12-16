@@ -12,6 +12,7 @@ import {
   LINE_QUANTITY_MAX,
   LINE_UNIT_PRICE_MAX,
   lineDiscountProblem,
+  negateDiscount,
   parseDiscount,
   parseEuro,
   parseQuantity,
@@ -168,7 +169,7 @@ export const nullPosition = (line: { valid: boolean; quantity: number; unitPrice
 
 export function toLineState(line: EditorLine): LineState {
   return {
-    key: nextKey++,
+    key: newLineKey(),
     description: line.description,
     detail: line.detail ?? "",
     itemNumber: line.itemNumber ?? "",
@@ -188,7 +189,7 @@ export function toLineState(line: EditorLine): LineState {
 
 /** Leere Zeile mit Einheit und Satz der letzten */
 export const emptyLine = (unit: string, taxRate: 1900 | 700 | 0): LineState => ({
-  key: nextKey++,
+  key: newLineKey(),
   description: "",
   detail: "",
   itemNumber: "",
@@ -218,10 +219,16 @@ export type ParsedLine = InvoiceLineInput & {
   discountError: boolean;
 };
 
+/** Im Eingabefeld steht ein Betrag ohne Vorzeichen. Beim Rechnen folgt er der Position bzw. der Korrektur. */
+export function parseEditorDiscount(text: string, negative: boolean) {
+  const discount = parseDiscount(text);
+  return negative && discount !== "ungültig" ? negateDiscount(discount) : discount;
+}
+
 export function parseLine(line: LineState): ParsedLine {
   const quantity = parseQuantity(line.quantity);
   const unitPrice = parseEuro(line.unitPrice);
-  const discount = parseDiscount(line.discount);
+  const discount = parseEditorDiscount(line.discount, (unitPrice ?? 0) < 0);
   const parsed = {
     description: line.description.trim(),
     detail: line.detail.trim(),
@@ -283,11 +290,12 @@ function einzelpreisFehler(text: string): string | null {
 }
 
 function rabattFehler(line: PositionsEingabe & { discount: string }): string | null {
-  const discount = parseDiscount(line.discount);
+  const unitPrice = parseEuro(line.unitPrice) ?? 0;
+  const discount = parseEditorDiscount(line.discount, unitPrice < 0);
   if (discount === "ungültig") return RABATT_UNLESBAR;
-  const problem = lineDiscountProblem({ quantity: parseQuantity(line.quantity) ?? 0, unitPrice: parseEuro(line.unitPrice) ?? 0, discount });
+  const problem = lineDiscountProblem({ quantity: parseQuantity(line.quantity) ?? 0, unitPrice, discount });
   if (problem) return `${problem}.`;
-  return discount?.kind === "betrag" && discount.value > DISCOUNT_AMOUNT_MAX
+  return discount?.kind === "betrag" && Math.abs(discount.value) > DISCOUNT_AMOUNT_MAX
     ? `Rabatt darf als Betrag höchstens ${formatDecimal(DISCOUNT_AMOUNT_MAX)} sein.`
     : null;
 }

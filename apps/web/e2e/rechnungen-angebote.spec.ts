@@ -207,6 +207,9 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   // Vorgeschlagen ist die ganze offene Menge
   const menge = page.getByLabel("Diese Lieferung Position 1");
   await expect(menge).toHaveValue("16");
+  // Ohne Änderung gibt es nichts zu speichern (DESIGN.md: Gesperrte Knöpfe), und Verlassen fragt nicht nach
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" });
+  await expect(speichern).toBeDisabled();
   // Die Positionen bleiben in ihrer Karte, auch neben dem PDF am Desktop
   const tabelle = (await page.getByRole("list", { name: "Mengen je Position" }).boundingBox())!;
   const formular = (await page.getByRole("form", { name: "Lieferscheinentwurf" }).boundingBox())!;
@@ -223,9 +226,29 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
   await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
   expect((await entwurf.getByLabel("Ort", { exact: true }).boundingBox())!.width).toBeGreaterThan(120);
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  // Mit ungespeicherten Änderungen fragt der Weg zur Bestätigung nach (#2550)
+  await expect(speichern).toBeEnabled();
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+  await expect(rueckfrage).toBeVisible();
+  await rueckfrage.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
+  await speichern.click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
-  await gehe(page, new URL(page.url()).pathname);
+  await expect(speichern).toBeDisabled();
+  // Der gesperrte Knopf kann den Fokus nicht zurücknehmen; er geht an den Titel
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeFocused();
+  // Eine geleerte Menge ist eine Änderung, auch wenn sie gespeichert wieder 0 wäre; zurückgetippt nicht mehr
+  await menge.fill("");
+  await expect(speichern).toBeEnabled();
+  await menge.fill("10");
+  await expect(speichern).toBeDisabled();
+  // Gespeichert fragt der Weg zur Bestätigung nicht mehr
+  const lieferschein = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  await page.waitForURL(new RegExp(`${bestaetigung}$`));
+  await expect(rueckfrage).toBeHidden();
+  await gehe(page, lieferschein);
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("S/N 1001\nS/N 1002");
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
   await page.getByRole("button", { name: "Festschreiben" }).click();
@@ -258,9 +281,11 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await menge.fill("7");
   await expect(page.getByRole("status").filter({ hasText: "Mehr als offen" })).toContainText("offen sind 6 ");
   await ohneAxeVerstoesse(page, [bestaetigung, festgeschrieben, new URL(page.url()).pathname]);
+  // Löschen verlässt den geänderten Entwurf ohne Rückfrage
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(new RegExp(`${bestaetigung}$`));
+  await expect(rueckfrage).toBeHidden();
   await expect(karte.getByRole("link")).toHaveCount(1);
 
   // Korrigieren: Der neue verweist auf den alten und zählt statt seiner (#2711)
@@ -354,7 +379,9 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(page.getByText("Das Blatt erscheint, sobald ein Empfänger gewählt ist.").filter({ visible: true }).first()).toBeVisible();
   if (await page.getByRole("dialog").isVisible()) await page.keyboard.press("Escape");
   // Ohne Kunden kein Festschreiben; die Rückfrage öffnet sich nicht
+  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeDisabled();
   await bezeichnungUndMenge(entwurf, "Messgerät MX-200 (Leihgerät)", "1");
+  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeEnabled();
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -561,6 +588,77 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
   } finally {
     await format(bisher);
   }
+});
+
+test("Freier Lieferschein: eine leere Position gegen eine andere leere getauscht ist keine Änderung (#3119)", async () => {
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" });
+  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
+  await expect(speichern).toBeEnabled();
+  await entwurf.getByRole("button", { name: "Position 1 entfernen" }).click();
+  await expect(speichern).toBeDisabled();
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
+});
+
+test("Lieferschein: nach gescheitertem Festschreiben zeigt der Entwurf beim Wiederkommen den gespeicherten Stand (Review #3220)", async () => {
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await page.getByRole("region", { name: "Lieferscheine" }).getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const pfad = new URL(page.url()).pathname;
+  const mengen = page.getByLabel(/^Diese Lieferung Position/);
+  await expect(mengen.first()).toBeVisible();
+  for (const menge of await mengen.all()) await menge.fill("0");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText("Mindestens eine Position mit Menge eintragen.")).toBeVisible();
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.goBack();
+  await page.waitForURL(new RegExp(`${pfad}$`));
+  await expect(mengen.first()).toHaveValue("0");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+});
+
+test("Lieferschein: bricht die Verbindung nach dem Speichern ab, bleiben Formular und Meldung stehen (Review #3220)", async () => {
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" }).check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Werft");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Kai 1");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
+  await mitServerAufrufen(page, () => bezeichnungUndMenge(entwurf, "Boje", "2"));
+  await expect(page.getByLabel("Vorschau des Lieferscheins").filter({ visible: true }).first()).toContainText("Boje");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  // Nur das Speichern kommt durch, danach ist die Verbindung weg
+  let getrennt = false;
+  await page.route("**/_serverFn/**", async (route) => {
+    if (getrennt || !(route.request().postData() ?? "").includes("Boje")) return route.abort();
+    const antwort = await route.fetch();
+    getrennt = true;
+    await route.fulfill({ response: antwort });
+  });
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.locator(".banner-danger")).toBeVisible();
+  await expect(entwurf).toBeVisible();
+  await page.unroute("**/_serverFn/**");
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" })).toHaveValue("Boje");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
 });
 
 test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Überschrift bleibt (#3119)", async () => {

@@ -120,11 +120,11 @@ function DeliveryNotePage() {
 
 type FieldKey = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof ReturnType<typeof deliveryErrors>;
 
-/** Fehler je Feld des Entwurfs, wie der Server sie prüft */
 /** Menge je Position wie der Server (deliveryNoteDraftSchema): eine Zahl, 0 erlaubt, höchstens LINE_QUANTITY_MAX */
 const quantityError = (q: number | null) =>
   q === null ? "Menge als Zahl, etwa 2 oder 0,5." : q > LINE_QUANTITY_MAX ? `Menge darf höchstens ${formatQuantity(LINE_QUANTITY_MAX)} sein.` : null;
 
+/** Fehler je Feld des Entwurfs, wie der Server sie prüft */
 function draftErrors(values: { lines: Detail["lines"]; parsed: (number | null)[]; addedDetails: string[]; delivery: DeliveryValues }) {
   return Object.fromEntries([
     ...values.parsed.map((q, i) => [`q${i}`, quantityError(q)]),
@@ -160,9 +160,10 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       data={data}
       header={header}
       check={check}
+      inputs={{ header: header.values(), quantities, addedDetails, delivery }}
       save={() => save({ data: { id: data.id, draft: draft() } })}
       preview={Object.values(errors).some((error) => error !== null) ? { missing: PREVIEW_INCOMPLETE } : { draft: draft() }}
-      afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id } })}
+      afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id }, ignoreBlocker: true })}
       contactId={data.customerContactId}
       correctionSuffix=", seine Mengen zählen dann nicht mehr als geliefert"
       deliveryAddress={

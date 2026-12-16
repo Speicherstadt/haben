@@ -180,3 +180,7 @@ gemessen, nicht von Hand gerechnet.
 - [EuGH, 18.12.2008, C-488/07](https://lexetius.com/2008,3487), Rn. 25 und 27
 - [BFH, 15.04.2010, V R 11/09](https://www.bundesfinanzhof.de/en/entscheidungen/entscheidungen-online/decision-detail/STRE201050514/) (Rundungsdifferenz von 0,07 €: unter 1 € wie eine Nullfestsetzung, weil nicht erhoben wird; Verfahrensrecht, keine Grenze für die Aufteilung)
 - DATEV-Hilfe [1004241](https://help-center.apps.datev.de/documents/1004241) und [1004323](https://help-center.apps.datev.de/documents/1004323)
+
+### Nachtrag: Übergang beendet (#1975, 13.12.2026)
+
+Das bisherige Formular, das Aufteilungsformular und mit ihnen `privatanteilDerPositionen` sind entfallen. Die Wege über diese Formulare unter „Entscheidung“ und „Folgen“ gibt es nicht mehr. Einen Prozentsatz am Beleg hat nur noch festgeschriebener Altbestand, und er bucht weiter wie oben (`documentPosting`).

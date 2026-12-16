@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
+import { type Kontierung, mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Eine Abrechnung über einen Zeitraum buchen (#3005, Weg a): Gebucht wird die Differenz aus Aufwand und Zahlungen, nicht die
@@ -194,8 +195,8 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
   async function beleg(felder: {
     positions?: Eingabe["positions"];
     amounts?: Eingabe["amounts"];
-    category?: Eingabe["category"];
-    privateShare?: number;
+    category?: Kontierung["category"];
+    privateShare?: Kontierung["privateShare"];
     abrechnung?: Merker;
   }) {
     const id = await hochladen({
@@ -207,25 +208,29 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
       category: "miete",
       amounts: [{ taxRate: 1900, net: 100, tax: 19 }],
     });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Beispiel Hausverwaltung",
-      supplierUstId: "",
-      invoiceNumber: `AW-${seq}`,
-      documentDate: "2026-11-04",
-      dueDate: null,
-      category: felder.category ?? null,
-      ownAccountId: null,
-      payment: "bank",
-      note: "",
-      privateShare: felder.privateShare ?? 0,
-      reverseCharge: null,
-      currency: "EUR",
-      exchangeRate: null,
-      positions: felder.positions ?? [],
-      amounts: felder.amounts ?? [],
-      statedGross: null,
-      ...(felder.abrechnung ? { abrechnung: felder.abrechnung } : {}),
-    } as Eingabe);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Beispiel Hausverwaltung",
+        supplierUstId: "",
+        invoiceNumber: `AW-${seq}`,
+        documentDate: "2026-11-04",
+        dueDate: null,
+        category: felder.category ?? null,
+        ownAccountId: null,
+        payment: "bank",
+        note: "",
+        privateShare: felder.privateShare ?? 0,
+        reverseCharge: null,
+        currency: "EUR",
+        exchangeRate: null,
+        positions: felder.positions ?? [],
+        amounts: felder.amounts ?? [],
+        statedGross: null,
+        ...(felder.abrechnung ? { abrechnung: felder.abrechnung } : {}),
+      }),
+    );
     return id;
   }
 

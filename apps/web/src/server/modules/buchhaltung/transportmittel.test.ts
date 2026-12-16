@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Anlagenart „Sonstige Transportmittel“ (Roadmap Platz 1, #312) mit Postgres: Zugang über einen Beleg, AfA nach der
@@ -54,20 +55,24 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
       bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, 3, 80]),
       filename: `anhaenger-${fileSeq}.jpg`,
     });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Anhänger Center",
-      supplierUstId: "",
-      invoiceNumber: `AH-${fileSeq}`,
-      documentDate: "2026-04-10",
-      dueDate: null,
-      category: "anlage",
-      payment: "privat",
-      note: "",
-      reverseCharge: null,
-      amounts: [{ taxRate: 1900, net: 6_600_00, tax: 1_254_00 }],
-      // AfA-Tabelle für allgemein verwendbare Anlagegüter: Anhänger 11 Jahre
-      asset: { name: "Kofferanhänger", kind: "transport", method, usefulLifeMonths: method === "linear" ? 132 : null },
-    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Anhänger Center",
+        supplierUstId: "",
+        invoiceNumber: `AH-${fileSeq}`,
+        documentDate: "2026-04-10",
+        dueDate: null,
+        category: "anlage",
+        payment: "privat",
+        note: "",
+        reverseCharge: null,
+        amounts: [{ taxRate: 1900, net: 6_600_00, tax: 1_254_00 }],
+        // AfA-Tabelle für allgemein verwendbare Anlagegüter: Anhänger 11 Jahre
+        asset: { name: "Kofferanhänger", kind: "transport", method, usefulLifeMonths: method === "linear" ? 132 : null },
+      } as never),
+    );
     return id;
   }
 

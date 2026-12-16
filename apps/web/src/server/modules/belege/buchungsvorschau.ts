@@ -57,14 +57,8 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
         if (!previous) return { problem: "Beleg nicht gefunden." };
         const {
           amounts: _amounts,
-          splits: _splits,
           positions: _positions,
           asset,
-          category: _category,
-          ownAccountId: _konto,
-          kost1Id: _kost1,
-          kost2Id: _kost2,
-          privateShare: _privat,
           averageTaxRate: _satz,
           lautBelegVerworfen: _verworfen,
           statedGross: _gesamt,
