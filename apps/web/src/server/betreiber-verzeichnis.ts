@@ -2,11 +2,18 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { z } from "zod";
+import { MODES, THEMES, type ModeId, type ThemeId } from "../lib/theme.ts";
 
 // Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.
 declare const Bun: { TOML: { parse(text: string): unknown }; XML: { parse(text: string): unknown } };
 
 const konfiguration = z.strictObject({
+  darstellung: z
+    .strictObject({
+      theme: z.enum(THEMES.map((t) => t.id)).optional(),
+      modus: z.enum(MODES.map((m) => m.id)).optional(),
+    })
+    .optional(),
   marke: z.strictObject({ produktname: z.string().trim().min(1).max(80).optional() }).optional(),
 });
 
@@ -119,6 +126,8 @@ interface Datei {
 }
 
 export interface Marke {
+  theme?: ThemeId;
+  modus?: ModeId;
   produktname?: string;
   hell?: string;
   dunkel?: string;
@@ -148,12 +157,19 @@ export function ladeBetreiberVerzeichnis(pfad?: string): { marke: Marke; dateien
     });
   }
   const schrift = laden("schrift.woff2");
-  if (schrift) {
-    const css = Buffer.from(`@font-face{font-family:Betreiberschrift;src:url("${schrift}") format("woff2");font-display:swap;font-weight:100 900}
-:root{--sans:Betreiberschrift,"IBM Plex Sans",sans-serif}`);
-    dateien.set("betreiber.css", datei("betreiber.css", css));
-  }
+  const stil = lies(ordner, "betreiber.css", (daten) => daten);
+  // @import bleibt am Anfang, die Prüfsumme schließt die Schrift ein.
+  const css = schrift
+    ? Buffer.concat([
+        stil ?? Buffer.alloc(0),
+        Buffer.from(`
+@font-face{font-family:Betreiberschrift;src:url("${schrift}") format("woff2");font-display:swap;font-weight:100 900}
+:root{--sans:Betreiberschrift,"IBM Plex Sans",sans-serif}`),
+      ])
+    : stil;
+  if (css) dateien.set("betreiber.css", datei("betreiber.css", css));
   const marke: Marke = {
+    ...config?.darstellung,
     produktname: config?.marke?.produktname,
     hell: laden("zeichen-auf-hell.svg"),
     dunkel: laden("zeichen-auf-dunkel.svg"),

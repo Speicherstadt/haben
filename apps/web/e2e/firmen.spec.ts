@@ -381,6 +381,37 @@ test.describe("mit 20 anderen Firmen", () => {
     await page.setViewportSize(DESKTOP);
   });
 
+  test("setzt die Darstellung schon vor der Hydrierung am Handy und lässt den Modus wählbar", async ({ browser }) => {
+    const anonym = await browser.newContext({ ...ANONYMOUS, viewport: { width: 375, height: 812 } });
+    try {
+      const login = await anonym.newPage();
+      await login.route("**/*.js", (route) => route.abort());
+      for (const colorScheme of ["light", "dark"] as const) {
+        await login.emulateMedia({ colorScheme });
+        await login.goto(`${adresse}/login`);
+        await expect(login.locator("html")).toHaveAttribute("data-theme", "graphit");
+        await expect(login.locator("html")).toHaveAttribute("data-mode", colorScheme);
+        const linkFarbe = await login.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--link").trim());
+        expect(linkFarbe).toBe(colorScheme === "light" ? "#006666" : "#80eeee");
+      }
+    } finally {
+      await anonym.close();
+    }
+
+    await gehe(page, `${adresse}/`);
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#14324a");
+    const feld = nav().getByRole("combobox", { name: "Darstellung" });
+    await feld.click();
+    await expect(page.getByRole("listbox", { name: "Farbe" })).toHaveCount(0);
+    await feld.press("ArrowLeft");
+    await page.getByRole("option", { name: "Dunkel" }).click();
+    await feld.press("Escape");
+    await page.reload();
+    await expect(feld).toHaveText("Dunkel");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "graphit");
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+  });
+
   test("grenzt die Liste über das Suchfeld ein", async () => {
     await gehe(page, `${adresse}/`);
     await knopf().click();
