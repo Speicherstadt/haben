@@ -64,7 +64,8 @@ export async function runDueAmazonAbruf(now = new Date(), optionen: Omit<AbrufOp
       verbindungName: "Amazon",
       ausloeser: "zeitplan",
       gestartetAm: now,
-      beendetAm: new Date(),
+      // Die Datenbank verlangt beendet_am >= gestartet_am; bei vorgegebener Zeit (Test, Uhrensprung) kann `now` nach Date.now() liegen
+      beendetAm: new Date(Math.max(now.getTime(), Date.now())),
       ergebnis: "fehler",
       meldung,
     });

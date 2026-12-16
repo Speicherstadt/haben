@@ -55,6 +55,7 @@ export function AbrufprotokollAbschnitt({
   const [offen, setOffen] = useState(false);
   const [eintraege, setEintraege] = useState(protokoll.eintraege);
   const [gesamt, setGesamt] = useState(protokoll.gesamt);
+  const [hatMehr, setHatMehr] = useState(protokoll.hatMehr);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const anker = useLocation({ select: (l) => l.hash });
@@ -65,6 +66,7 @@ export function AbrufprotokollAbschnitt({
   useEffect(() => {
     setEintraege(protokoll.eintraege);
     setGesamt(protokoll.gesamt);
+    setHatMehr(protokoll.hatMehr);
     liste.current?.scrollTo({ top: 0 });
   }, [protokoll]);
 
@@ -81,6 +83,7 @@ export function AbrufprotokollAbschnitt({
       });
       setEintraege((alt) => [...alt, ...seite.eintraege]);
       setGesamt(seite.gesamt);
+      setHatMehr(seite.hatMehr);
     } catch {
       setFehler("Das Abrufprotokoll konnte nicht geladen werden.");
     } finally {
@@ -109,7 +112,7 @@ export function AbrufprotokollAbschnitt({
         )}
         <AbrufprotokollInhalt
           eintraege={eintraege}
-          gesamt={gesamt}
+          hatMehr={hatMehr}
           busy={busy}
           fehler={fehler}
           gefiltert={gefiltert}
@@ -174,7 +177,7 @@ function AbrufprotokollFilter({
 
 function AbrufprotokollInhalt({
   eintraege,
-  gesamt,
+  hatMehr,
   busy,
   fehler,
   gefiltert,
@@ -183,7 +186,7 @@ function AbrufprotokollInhalt({
   onMehr,
 }: {
   eintraege: Lauf[];
-  gesamt: number;
+  hatMehr: boolean;
   busy: boolean;
   fehler: string | null;
   gefiltert: boolean;
@@ -224,7 +227,7 @@ function AbrufprotokollInhalt({
           ))}
         </div>
       )}
-      {eintraege.length < gesamt && (
+      {hatMehr && (
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={onMehr}>
           Mehr anzeigen
         </button>

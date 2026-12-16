@@ -78,8 +78,7 @@ test("ein langer Firmenname wird nach zwei Zeilen gekürzt und läuft nicht aus 
 test("„Haben“ bleibt, wie es ist, der Name steht kleiner darunter", async ({ page }) => {
   for (const breite of [1280, 375]) {
     await page.setViewportSize({ width: breite, height: 812 });
-    // Erst nach der Hydration: Vorher ersetzt React das eingesetzte Logo wieder durch das „H“
-    await gehe(page, "/");
+    await page.goto("/");
     await expect(nav(page).getByText(FIRMA)).toBeVisible();
     const marke = await nav(page)
       .locator(".brand")

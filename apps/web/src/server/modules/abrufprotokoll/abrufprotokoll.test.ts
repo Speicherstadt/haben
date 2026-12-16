@@ -76,16 +76,26 @@ describe.skipIf(!testDatabaseUrl)("Abrufprotokoll (Postgres)", () => {
     expect(seite.gesamt).toBe(3);
     expect(seite.eintraege).toHaveLength(2);
     expect(seite.eintraege[0]?.anbieter).toBe("wechselkurse");
+    expect(seite.hatMehr).toBe(true);
     expect(seite.letzter).toMatchObject({ anbieter: "wechselkurse", ergebnis: "ok" });
 
     const gefiltert = await protokoll.listAbrufLaeufe({ anbieter: "bank", ergebnis: "fehler" });
     expect(gefiltert.gesamt).toBe(1);
+    expect(gefiltert.hatMehr).toBe(false);
     expect(gefiltert.eintraege[0]?.meldung).toBe("kaputt");
 
     const zweite = await protokoll.listAbrufLaeufe({ limit: 2, before: seite.eintraege.at(-1)!.id });
     expect(zweite.eintraege).toHaveLength(1);
     expect(zweite.eintraege[0]?.anbieter).toBe("bank");
     expect(zweite.gesamt).toBe(3);
+    expect(zweite.hatMehr).toBe(false);
+
+    // Ein Lauf im Hintergrund wächst in `gesamt`, darf „Mehr anzeigen“ aber nicht wieder öffnen (#2989)
+    await anlegen("bank", "ok", 4);
+    const nochmal = await protokoll.listAbrufLaeufe({ limit: 2, before: zweite.eintraege.at(-1)!.id });
+    expect(nochmal.eintraege).toHaveLength(0);
+    expect(nochmal.gesamt).toBe(4);
+    expect(nochmal.hatMehr).toBe(false);
 
     const zeitraum = await protokoll.listAbrufLaeufe({ von: "2026-12-02", bis: "2026-12-02" });
     expect(zeitraum.gesamt).toBe(1);

@@ -18,6 +18,8 @@ export interface AbrufprotokollFilter {
 export interface AbrufprotokollSeite {
   eintraege: AbrufLauf[];
   gesamt: number;
+  /** Ob hinter der Seite noch ältere Läufe liegen; unabhängig von `gesamt`, das im Hintergrund wachsen kann */
+  hatMehr: boolean;
   /** Jüngster Lauf ohne Filter, für den Stand in der Überschrift */
   letzter: Pick<AbrufLauf, "anbieter" | "ergebnis" | "gestartetAm"> | null;
 }
@@ -36,8 +38,14 @@ export async function listAbrufLaeufe(filter: AbrufprotokollFilter = {}): Promis
   const where = bedingungen.length > 0 ? and(...bedingungen) : undefined;
   const aelter = filter.before ? and(where, lt(schema.abrufLaeufe.id, filter.before)) : where;
   const limit = Math.max(1, Math.min(filter.limit ?? 25, HOECHSTENS));
-  const [eintraege, [zaehler], [letzter]] = await Promise.all([
-    db.select().from(schema.abrufLaeufe).where(aelter).orderBy(desc(schema.abrufLaeufe.id)).limit(limit),
+  const [zeilen, [zaehler], [letzter]] = await Promise.all([
+    // Eine Zeile mehr, um „Mehr anzeigen“ ohne Blick auf den wachsenden Gesamtstand zu erkennen
+    db
+      .select()
+      .from(schema.abrufLaeufe)
+      .where(aelter)
+      .orderBy(desc(schema.abrufLaeufe.id))
+      .limit(limit + 1),
     db.select({ n: count() }).from(schema.abrufLaeufe).where(where),
     db
       .select({ anbieter: schema.abrufLaeufe.anbieter, ergebnis: schema.abrufLaeufe.ergebnis, gestartetAm: schema.abrufLaeufe.gestartetAm })
@@ -45,5 +53,5 @@ export async function listAbrufLaeufe(filter: AbrufprotokollFilter = {}): Promis
       .orderBy(desc(schema.abrufLaeufe.id))
       .limit(1),
   ]);
-  return { eintraege, gesamt: zaehler?.n ?? 0, letzter: letzter ?? null };
+  return { eintraege: zeilen.slice(0, limit), gesamt: zaehler?.n ?? 0, hatMehr: zeilen.length > limit, letzter: letzter ?? null };
 }
