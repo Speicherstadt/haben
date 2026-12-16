@@ -248,7 +248,7 @@ Vereinbarte **Teilleistungen** (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG) 
 
 ### Vorsteuer (Kz 66)
 
-Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Versteuerung, auch zu einem [eigenen Satz](belege.md#eigener-steuersatz). Bei [anteiligem Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug) zählt nur der abziehbare Teil, bei Privatanteil nur der betriebliche. In welchem Monat sie zählt:
+Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Versteuerung, auch zu einem [eigenen Satz](belege.md#eigener-steuersatz). Bei [anteiligem Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug) zählt nur der abziehbare Teil, bei [Privatanteil](belege.md#privatanteil) höchstens der betriebliche. Unterhalb der [Mindestnutzung](belege.md#mindestnutzung-für-den-vorsteuerabzug) entfällt der Abzug. In welchem Monat sie zählt:
 
 | Fall | Monat des Abzugs | Vorschrift |
 | --- | --- | --- |
