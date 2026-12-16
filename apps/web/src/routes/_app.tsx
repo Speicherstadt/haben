@@ -1,3 +1,4 @@
+import { NavSchriftzug } from "../components/Schriftzug.tsx";
 import { Link, Outlet, type ParsedLocation, createFileRoute, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { type PointerEvent, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon.tsx";
@@ -333,8 +334,7 @@ function NavBrand({ inhaber }: { inhaber: boolean }) {
       onBlur={firmaZuklappen}
     >
       <NavMarkSymbol mark={zeichen} />
-      <span className="brand-text">
-        Haben
+      <NavSchriftzug>
         {/* Mehrere Firmen (#504): Der Name unter „Haben“ zeigt, in welcher Instanz man gerade arbeitet. Ist er länger
                 als zwei Zeilen, klappt er beim Überfahren und mit Fokus nach unten ganz auf (nur am Desktop); das
                 Element dafür ist für Hilfstechnik verborgen, der Name steht schon in der Marke */}
@@ -348,7 +348,7 @@ function NavBrand({ inhaber }: { inhaber: boolean }) {
             {firmaVoll}
           </span>
         )}
-      </span>
+      </NavSchriftzug>
     </Link>
   );
 }

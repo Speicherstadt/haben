@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ActionBar } from "../../../components/ActionBar.tsx";
@@ -9,7 +10,7 @@ import { getDauerbelegForm, saveDauerbeleg } from "../../../server/functions/dau
 
 export const Route = createFileRoute("/_app/dauerbelege/neu")({
   loader: () => getDauerbelegForm(),
-  head: () => ({ meta: [{ title: "Neuer Dauerbeleg · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Neuer Dauerbeleg") }] }),
   component: NewDauerbelegPage,
 });
 

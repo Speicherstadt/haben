@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { dauerbelegSummen, formatEuro, recurrenceLabel } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,7 +16,7 @@ import { FaelligeRueckfrage } from "./-faellige-rueckfrage.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/")({
   loader: () => getDauerbelegList(),
-  head: () => ({ meta: [{ title: "Dauerbelege · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Dauerbelege") }] }),
   component: DauerbelegePage,
 });
 

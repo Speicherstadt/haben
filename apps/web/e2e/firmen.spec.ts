@@ -115,10 +115,12 @@ test("schließt mit Klick, Escape, Tab aus der Liste und Klick daneben", async (
 // Maustaste, rutschen die Menüpunkte unter dem Zeiger weg, bevor die Taste losgelassen ist, und der Klick geht verloren
 test("ein Klick auf einen Menüpunkt unter der offenen Liste führt dorthin und schließt sie", async ({ browser }) => {
   await gehe(page, "/");
+  await expect(page).toHaveTitle("Übersicht · Haben");
   await knopf().click();
   await expect(auswahl()).toBeVisible();
   await nav().getByRole("link", { name: "Belege", exact: true }).click();
   await expect(page).toHaveURL(/\/belege\?status=(pruefen|alle)$/);
+  await expect(page).toHaveTitle("Belege · Haben");
   await expect(auswahl()).toHaveCount(0);
 
   // Am Handy im Menü ebenso, mit dem Finger
