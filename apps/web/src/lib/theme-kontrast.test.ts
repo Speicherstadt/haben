@@ -402,10 +402,10 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
 });
 
 describe("Fundstellen auf dem Beleg (--fund*)", () => {
-  // Sie stehen auf weißem Papier und behalten deshalb auch im dunklen Modus die hellen Töne des Akzents (DESIGN.md › Belegansicht)
+  // Sie stehen auf weißem Papier und behalten deshalb auch im dunklen Modus die Akzentwerte des hellen (DESIGN.md › Farben und Themes)
   for (const theme of FARBEN)
     for (const dark of [false, true])
-      it(`${theme}${dark ? " dunkel" : ""}: helle Töne des Akzents, Nummern mindestens 4,5 : 1`, () => {
+      it(`${theme}${dark ? " dunkel" : ""}: Akzentwerte des hellen Modus, Nummern mindestens 4,5 : 1`, () => {
         const t = tokens(theme, dark);
         const light = tokens(theme, false);
         expect([t["--fund"], t["--fund-ink"], t["--fund-soft"]]).toEqual([light["--accent"], light["--accent-ink"], light["--accent-soft"]]);

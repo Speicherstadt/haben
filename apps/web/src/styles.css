@@ -84,7 +84,7 @@
     --ausgelesen-soft: #fffbea;
     --ausgelesen-line: #8f7a2a;
     /* Fundstellen und Treffer der Suche in der Belegansicht: Sie stehen auf weißem Papier und behalten deshalb auch im dunklen
-       Modus die hellen Töne des Akzents, der dunkle Modus setzt sie nicht (theme-kontrast.test.ts) */
+       Modus die Akzentwerte des hellen, der dunkle Modus setzt sie nicht (theme-kontrast.test.ts) */
     --fund: #1f6f5c;
     --fund-ink: #17574a;
     --fund-soft: #e5f1ec;
@@ -2566,7 +2566,7 @@ fieldset.card > legend + * { clear: both; }
 .beleg-ansicht { --pdf-selection: rgb(0 0 255 / 0.25); }
 .beleg-ansicht-mehr { flex-shrink: 0; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line-soft); background: var(--surface); text-align: center; }
 /* Fundstellen der Werte im Beleg (#2028), in der Ebene des Viewers je Seite: ruhige getönte Umrandung mit runder
-   Nummernpille im Farbton des Themes (--fund, auch im dunklen Modus hell; am Formular die normalen Theme-Tokens). Aktiv
+   Nummernpille im Farbton des Themes (--fund, auch im dunklen Modus wie im hellen; am Formular die normalen Theme-Tokens). Aktiv
    füllt sich die Nummer voll und die übrigen Boxen treten zurück. Die Ebene lässt Zeiger durch; nur die Nummer nimmt sie
    an, der Text darunter bleibt markierbar */
 .fund-ebene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
