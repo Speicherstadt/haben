@@ -64,6 +64,11 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
     expect(bild).not.toHaveBeenCalled();
   });
 
+  it("meldet auch das eigene Zeitlimit des Lesers beim Rendern einer Seite", async () => {
+    vi.spyOn(pdfDienst().leser, "pageImage").mockRejectedValueOnce(new PdfError("timeout"));
+    await expect(pdfToPageImages(textPdf(["Test"]), 1)).rejects.toMatchObject({ reason: "pdf-zeitueberschreitung" });
+  });
+
   it("bittet bei voller Warteschlange um einen späteren Versuch", async () => {
     vi.spyOn(pdfDienst().leser, "info").mockRejectedValueOnce(new PdfError("busy"));
     await expect(pdfToPageImages(textPdf(["Rechnung"]), 1)).rejects.toMatchObject({
