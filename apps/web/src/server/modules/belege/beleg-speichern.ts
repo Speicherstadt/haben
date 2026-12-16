@@ -15,7 +15,7 @@ import type { Document } from "./documents.ts";
 import { ohneKeinBelegHinweis } from "./kein-beleg.ts";
 import { resolveRate } from "./kurs.ts";
 import { ohneVerworfeneSaetze } from "./laut-beleg.ts";
-import { belegKategorie, einzigePosition, loadPositionen, schreibePositionen } from "./positionen.ts";
+import { belegKategorie, loadPositionen, schreibePositionen } from "./positionen.ts";
 
 /** Liest den Beleg mit Zeilensperre (for update) zum Ändern, Buchen oder Löschen; einen gebuchten lehnt es ab */
 export async function lockOpen(tx: Tx, id: string): Promise<Document> {
@@ -34,12 +34,10 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
     const problem = await contactRoleProblem(tx, parsed.supplierContactId, "lieferant", "Lieferant nicht gefunden.");
     if (problem) throw new DocumentError(problem);
   }
-  // Eigene Sachkonten (#270): am Beleg (bisheriges Formular) oder je Position, passend zur Kategorie; ein archiviertes nur,
-  // wenn schon gewählt
+  // Eigene Sachkonten (#270) je Position, passend zur Kategorie; ein archiviertes nur, wenn schon gewählt
   const bisherigePositionen = await loadPositionen(id, tx);
-  const beleg = parsed.splits.length > 0 || parsed.positions.length > 0 ? { ownAccountId: null, category: null } : parsed;
-  const bisher = { beleg: einzigePosition(bisherigePositionen)?.ownAccountId ?? null, zeilen: bisherigePositionen.map((p) => p.ownAccountId) };
-  const [kontoProblem] = await documentOwnAccountProblems(tx, beleg, [...parsed.splits, ...parsed.positions], bisher);
+  const bisher = bisherigePositionen.map((p) => p.ownAccountId);
+  const [kontoProblem] = await documentOwnAccountProblems(tx, parsed.positions, bisher);
   if (kontoProblem) throw new DocumentError(kontoProblem);
   const rate = await resolveRate(tx, parsed, previous, (await loadCompany(tx)).tageskurs);
   // Abrechnung über einen Zeitraum (#3005): Die Positionen bleiben die Aufstellung der Kosten, gebucht wird die Differenz aus
@@ -54,7 +52,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
     abrechnung && (kosten?.length ?? 0) === 0 && parsed.amounts.length === 0
       ? await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id))
       : parsed.amounts;
-  // Positionen (#1975): Beträge je Satz folgen aus ihnen; im bisherigen Formular aus Kategorie und Privatanteil daneben
+  // Positionen (#1975): Beträge je Satz folgen aus ihnen
   const amounts = abrechnung
     ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege)
     : euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
@@ -72,21 +70,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
     }
   }
   await schreibePositionen(tx, id, positionen);
-  const {
-    amounts: _amounts,
-    splits: _splits,
-    positions: _positions,
-    asset,
-    category: _category,
-    ownAccountId: _konto,
-    kost1Id: _kost1,
-    kost2Id: _kost2,
-    privateShare: _privat,
-    averageTaxRate,
-    lautBelegVerworfen,
-    abrechnung: _abrechnungEingabe,
-    ...fields
-  } = parsed;
+  const { amounts: _amounts, positions: _positions, asset, averageTaxRate, lautBelegVerworfen, abrechnung: _abrechnungEingabe, ...fields } = parsed;
   const nextState = { ...fields, applies: fields.averageTaxRateApplies, forRate: averageTaxRate, rates: amounts.map((a) => a.taxRate) };
   const averageTaxRateApplies = await confirmationOnSave(tx, previous, nextState);
   await tx

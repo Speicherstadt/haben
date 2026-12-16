@@ -177,7 +177,7 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 Kaufst du beim selben Lieferanten immer wieder Ähnliches, aber nicht in festen Abständen, nimmst du einen früheren Beleg als Vorlage: auf seiner Seite im Menü **⋯** **Beleg duplizieren** und die Datei des neuen Belegs wählen. Haben legt damit einen Beleg „Zu prüfen“ an und öffnet ihn.
 
-- **Übernommen:** Lieferant, Positionen mit Kategorie und eigenem Konto, Angaben zur Anlage, Bezahlung, Privatanteil, § 13b oder Erwerb, Währung und die Beträge je Steuersatz, bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) auch der Merker mit ihren Kostenpositionen, dazu ein abweichender [Vorsteueranteil](#anteiliger-vorsteuerabzug). Hast du die Firmendaten seitdem geändert, etwa nach dem Ende der Kleinunternehmerregelung, prüfe ihn.
+- **Übernommen:** Lieferant, Positionen mit Kategorie und eigenem Konto, Angaben zur Anlage, Bezahlung, Privatanteil, § 13b oder Erwerb, Währung und die Beträge je Steuersatz, bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) auch der Merker mit ihren Kostenpositionen, dazu ein abweichender [Vorsteueranteil](#anteiliger-vorsteuerabzug). Hast du die Firmendaten seitdem geändert, etwa nach dem Ende der Kleinunternehmerregelung, prüfe ihn. Decken die Positionen einen Steuersatz nicht ganz, wird der Rest eine Position ohne Kategorie. Ergeben sie mehr als der Steuersatz, dupliziert Haben nicht. Korrigiere dann zuerst den Beleg.
 - **Neu:** Das Belegdatum ist heute; Rechnungsnummer, Fälligkeit, Leistungszeitraum und Notiz sind leer.
 - **Nicht ausgelesen** wird die neue Datei, auch keine E-Rechnung. Die lädst du besser normal hoch; Kategorie und Bezahlung kommen dann aus den [Vorschlägen](#vorschläge-aus-früheren-belegen).
 
@@ -582,7 +582,7 @@ Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
-- **Filter:** **Alle**, **Zu prüfen** (alle ungebuchten außer den auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner) und **Gebucht** (alle gebuchten, dazu die auf den Umrechnungskurs wartenden).
+- **Filter:** **Alle**, **Zu prüfen** (alle ungebuchten außer den auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner) und **Gebucht** (alle gebuchten, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche (etwa aus der Schnellsuche), zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 

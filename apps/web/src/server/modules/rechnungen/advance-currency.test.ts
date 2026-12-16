@@ -320,6 +320,9 @@ describe.skipIf(!testDatabaseUrl)("Abschlagsrechnungen in Fremdwährung (Postgre
     expect(schluss.gross).toBe(72_222);
     const entwurf = await invoices.createCorrection(actor, schluss.id, "2026-12-03");
     expect((await invoices.getInvoice(entwurf.id))?.corrects?.finalInvoiceGross).toBe(65_000);
+    const rest = await invoices.createCorrection(actor, schluss.id, "2026-12-03", { kind: "rest" });
+    expect(rest).toMatchObject({ currency: "CHF", gross: -72_222 });
+    expect((await invoices.getInvoice(rest.id))?.lines).toMatchObject([{ unitPrice: -65_000 }]);
   });
 
   // Anzahlung und Rest stehen im Monat der Leistung mit ihrem Euro-Betrag in Kz 43 bzw. 48: 319,15 € + 722,22 € =

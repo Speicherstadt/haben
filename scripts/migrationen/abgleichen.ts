@@ -1,5 +1,6 @@
+import { anmeldungen, bisher, KOPF, pruefliste } from "./pruefliste.ts";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { anhang, BESTAND, DRIZZLE, type Eintrag, JOURNAL, journal, schritte, sollbestand } from "./regel.ts";
@@ -100,7 +101,21 @@ function probe(ordner: string, kopf: string, main: string) {
   };
 }
 
-function erzeugen(ziel: string, kopf: string, vorher: Eintrag[], plan: ReturnType<typeof schritte>) {
+type Ersatz = { tag: string; sql: string };
+
+async function abgleich(basis: string, main: string, kopf: string, plan: ReturnType<typeof schritte>) {
+  const args = process.argv.slice(2);
+  if (!args.length) return { pruefen: sollbestand(lesen(basis), lesen(main), lesen(kopf)), ersatz: undefined };
+  if (args.length !== 1 || !args[0]!.startsWith("--pruefliste=")) throw new Error("Aufruf: db:reconcile [--pruefliste=tabelle]");
+  const neu = anmeldungen(args[0]!.slice("--pruefliste=".length));
+  const eigene = plan.map(({ tag, custom }) => ({ tag, custom, sql: lesen(kopf)(`${DRIZZLE}/${tag}.sql`) })).filter((s) => s.sql.includes(KOPF));
+  if (eigene.length !== 1 || !eigene[0]!.custom) throw new Error("Genau eine eigene Prüfliste in einer Custom-Migration erwartet.");
+  const { tag, sql } = eigene[0]!;
+  const ergebnis = await pruefliste(bisher(basis), bisher(main), sql, neu, [lesen(basis)(BESTAND), lesen(main)(BESTAND), lesen(kopf)(BESTAND)]);
+  return { pruefen: ergebnis.pruefen, ersatz: { tag, sql: ergebnis.sql } };
+}
+
+function erzeugen(ziel: string, kopf: string, vorher: Eintrag[], plan: ReturnType<typeof schritte>, ersatz?: Ersatz) {
   const datei = (pfad: string) => readFileSync(join(ziel, pfad), "utf8");
   const generate = (name: string, custom = false) =>
     befehl(process.execPath, ["--bun", "drizzle-kit", "generate", `--name=${name}`, ...(custom ? ["--custom"] : [])], { cwd: join(ziel, "apps/web") });
@@ -113,9 +128,12 @@ function erzeugen(ziel: string, kopf: string, vorher: Eintrag[], plan: ReturnTyp
     const pfad = join(ziel, DRIZZLE, `${neu.tag}.sql`);
     const blob = git("rev-parse", `${kopf}:${alt}`);
     if (git("hash-object", "--no-filters", "--", alt) !== blob) throw new Error(`Lokales SQL in ${alt} weicht vom Commit ab. Bitte Git-Filter prüfen.`);
-    if (schritt.custom) copyFileSync(alt, pfad);
-    if (!readFileSync(alt).equals(readFileSync(pfad))) throw new Error(`Abweichendes SQL in ${alt}. Bitte manuell prüfen.`);
-    return { alt: schritt.tag, neu: neu.tag, blob };
+    const ersetzt = ersatz?.tag === schritt.tag;
+    if (ersetzt && !Buffer.from(lesen(kopf)(alt)).equals(readFileSync(alt))) throw new Error("SQL ist kein unveränderter UTF-8-Text");
+    const erwartet = ersetzt ? Buffer.from(ersatz.sql) : readFileSync(alt);
+    if (schritt.custom) writeFileSync(pfad, erwartet);
+    if (!erwartet.equals(readFileSync(pfad))) throw new Error(`Abweichendes SQL in ${alt}. Bitte manuell prüfen.`);
+    return { alt: schritt.tag, neu: neu.tag, ersetzt, blob: ersetzt ? git("hash-object", "--no-filters", "--", pfad) : blob };
   });
   // Ohne Schema-Schritt könnte eine versehentlich fehlende Migration sonst unbemerkt bleiben.
   if (plan.every((s) => s.custom) && !generate("schema_kontrolle").includes("No schema changes"))
@@ -126,7 +144,7 @@ function erzeugen(ziel: string, kopf: string, vorher: Eintrag[], plan: ReturnTyp
   return { datei, sql };
 }
 
-function vorbereiten(ordner: string, basis: string, main: string, kopf: string) {
+async function vorbereiten(ordner: string, basis: string, main: string, kopf: string) {
   const start = journal(lesen(basis));
   const zielstand = journal(lesen(main));
   const parallel = anhang(start, zielstand, diff(basis, main));
@@ -137,19 +155,19 @@ function vorbereiten(ordner: string, basis: string, main: string, kopf: string) 
   for (const { name } of plan) {
     if (parallel.some(({ tag }) => tag.slice(5) === name)) throw new Error(`Migration ${name} gibt es auch auf main. Bitte manuell prüfen.`);
   }
-  const pruefen = sollbestand(lesen(basis), lesen(main), lesen(kopf));
+  const { pruefen, ersatz } = await abgleich(basis, main, kopf, plan);
   const { ziel, sichern } = probe(ordner, kopf, main);
-  const { datei, sql } = erzeugen(ziel, kopf, zielstand, plan);
-  console.log(befehl(process.execPath, ["apps/web/src/server/db/write-trigger-inventory.ts"], { cwd: ziel }).trim());
+  const { datei, sql } = erzeugen(ziel, kopf, zielstand, plan, ersatz);
+  console.log(befehl(process.execPath, ["apps/web/src/server/db/write-trigger-inventory.ts", ...(ersatz ? ["--pruefliste"] : [])], { cwd: ziel }).trim());
   pruefen(datei);
   const baum = sichern(sql.map(({ neu }) => `${DRIZZLE}/${neu}.sql`));
   anhang(zielstand, journal(lesen(baum)), diff(main, baum));
   // Git kann beim Einchecken der umnummerierten Datei etwa CRLF in LF umwandeln.
-  for (const { alt, neu, blob } of sql) {
+  for (const { alt, neu, blob, ersetzt } of sql) {
     const pfad = `${DRIZZLE}/${neu}.sql`;
     if (git("rev-parse", `${baum}:${pfad}`) !== blob || git("hash-object", "--no-filters", "--", join(ordner, "ausgabe", pfad)) !== blob)
       throw new Error(`Git verändert ${alt}.sql beim Umnummerieren. Bitte Git-Filter prüfen.`);
-    console.log(`${alt} → ${neu} (SQL unverändert)`);
+    console.log(`${alt} → ${neu} (${ersetzt ? "Prüfliste neu erzeugt" : "SQL unverändert"})`);
   }
   if (parallel.length) {
     const muster = eigene.flatMap(({ tag }) => ["-e", tag]);
@@ -177,7 +195,7 @@ function zielstand() {
   return commit;
 }
 
-function abgleichen() {
+async function abgleichen() {
   const { branch, kopf } = arbeitsstand();
   const main = zielstand();
   // Nur den angekündigten Commit laden. Ein lokaler Zielverweis könnte auf einen anderen Branch zeigen.
@@ -189,7 +207,7 @@ function abgleichen() {
   if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL für die frische Testdatenbank fehlt");
   const ordner = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
   try {
-    const baum = vorbereiten(ordner, basis, main, kopf);
+    const baum = await vorbereiten(ordner, basis, main, kopf);
     const ziel = zielstand();
     const jetzt = arbeitsstand();
     if (jetzt.kopf !== kopf || jetzt.branch !== branch || ziel !== main)
@@ -201,7 +219,7 @@ function abgleichen() {
 }
 
 try {
-  abgleichen();
+  await abgleichen();
 } catch (fehler) {
   console.error(fehler instanceof Error ? fehler.message : fehler);
   process.exitCode = 1;

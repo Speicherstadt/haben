@@ -63,7 +63,6 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       certificate: certificate ? { filename: certificate.filename, validUntil: certificate.validUntil } : null,
       mode: elsterMode(),
       herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
-      today: now,
     };
   });
 

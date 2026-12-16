@@ -3491,8 +3491,29 @@
     {
       "idx": 498,
       "version": "7",
-      "when": 1797401685949,
-      "tag": "0498_mahnung_anrede_in_einleitung",
+      "when": 1797411844385,
+      "tag": "0498_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1797411846872,
+      "tag": "0499_kleinunternehmer_changes_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 500,
+      "version": "7",
+      "when": 1797411945991,
+      "tag": "0500_verwaiste_dateien",
+      "breakpoints": true
+    },
+    {
+      "idx": 501,
+      "version": "7",
+      "when": 1797415528639,
+      "tag": "0501_mahnung_anrede_in_einleitung",
       "breakpoints": true
     }
   ]

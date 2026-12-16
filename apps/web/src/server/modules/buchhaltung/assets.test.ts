@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
   let assets: typeof import("./assets.ts");
@@ -47,19 +48,23 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
 
   async function bookCar(documentDate: string, serviceFrom: string | null = null) {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]), filename: "auto.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Autohaus",
-      supplierUstId: "",
-      invoiceNumber: "A-1",
-      documentDate,
-      serviceFrom,
-      dueDate: null,
-      category: "anlage",
-      payment: "privat",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 3_600_000, tax: 684_000 }],
-      asset: { name: "Tesla Model 3", kind: "kfz", method: "linear", usefulLifeMonths: 72 },
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Autohaus",
+        supplierUstId: "",
+        invoiceNumber: "A-1",
+        documentDate,
+        serviceFrom,
+        dueDate: null,
+        category: "anlage",
+        payment: "privat",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 3_600_000, tax: 684_000 }],
+        asset: { name: "Tesla Model 3", kind: "kfz", method: "linear", usefulLifeMonths: 72 },
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -92,18 +97,22 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
 
   it("Beleg als Anlage braucht die Angaben zur Anlage", async () => {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 8]), filename: "x.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Händler",
-      supplierUstId: "",
-      invoiceNumber: "",
-      documentDate: "2026-03-15",
-      dueDate: null,
-      category: "anlage",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 90_000, tax: 17_100 }],
-      asset: { name: "Monitor", kind: "edv", method: "gwg", usefulLifeMonths: null },
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Händler",
+        supplierUstId: "",
+        invoiceNumber: "",
+        documentDate: "2026-03-15",
+        dueDate: null,
+        category: "anlage",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 90_000, tax: 17_100 }],
+        asset: { name: "Monitor", kind: "edv", method: "gwg", usefulLifeMonths: null },
+      }),
+    );
     await expect(documents.bookDocument(actor, id)).rejects.toThrow("bis 800 €");
   });
 
@@ -418,18 +427,22 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     const figures = await import("../umsatzsteuer/vat-figures.ts");
     await sql`update company set private_shares = '{"telefon": 20}'::jsonb`;
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9]), filename: "telekom.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Telekom",
-      supplierUstId: "",
-      invoiceNumber: "T-1",
-      documentDate: "2026-10-05",
-      dueDate: null,
-      category: "telefon",
-      payment: "privat",
-      note: "",
-      privateShare: 20,
-      amounts: [{ taxRate: 1900, net: 4_000, tax: 760 }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Telekom",
+        supplierUstId: "",
+        invoiceNumber: "T-1",
+        documentDate: "2026-10-05",
+        dueDate: null,
+        category: "telefon",
+        payment: "privat",
+        note: "",
+        privateShare: 20,
+        amounts: [{ taxRate: 1900, net: 4_000, tax: 760 }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     expect(await linesOf(id)).toEqual([
       { date: "2026-10-05", account: "4920", debit: 3_200, credit: 0 },

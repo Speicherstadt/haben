@@ -80,10 +80,10 @@ async function postenAnlegen(): Promise<Posten> {
     invoiceNumber: "L-4711",
     documentDate: "2026-10-03",
     dueDate: null,
-    category: "software",
     payment: "bank",
     note: "",
     amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    positions: [{ category: "software", taxRate: 1900, net: 10_000 }],
   });
   await documents.bookDocument(actor, beleg);
   return { rechnung: rechnung.id, nummer: rechnung.number ?? "", beleg };

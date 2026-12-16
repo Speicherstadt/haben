@@ -1281,6 +1281,31 @@ export const auditLog = pgTable(
   (t) => [index("audit_log_at").on(t.at), index("audit_log_row").on(t.tableName, t.rowId), uniqueIndex("audit_log_seq").on(t.seq)],
 );
 
+/** Stand ab dem Tag der Umstellung oder dem angegebenen Tag. Die ID ist die Kettenposition der Firmendaten (#2843). */
+export const kleinunternehmerChanges = pgTable(
+  "kleinunternehmer_changes",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .references(() => auditLog.seq),
+    effectiveDate: date("effective_date", { mode: "string" }).notNull(),
+    kleinunternehmer: boolean("kleinunternehmer").notNull(),
+    explicitDate: boolean("explicit_date").notNull(),
+    /** Eine unbestätigte Neuanlage zählt nur für die strenge Sperre ab ihrem Tag, außer die Firma hat die Vorgabe schon benutzt. */
+    source: text("source", { enum: ["setting", "used_default", "reset"] })
+      .notNull()
+      .default("setting"),
+  },
+  (t) => [
+    check("kleinunternehmer_changes_date", sql`isfinite(${t.effectiveDate}) and ${t.effectiveDate} >= '0001-01-01'`),
+    check(
+      "kleinunternehmer_changes_source",
+      sql`${t.source} = 'setting' or (${t.source} in ('used_default', 'reset') and not ${t.kleinunternehmer} and not ${t.explicitDate})`,
+    ),
+    check("kleinunternehmer_changes_explicit", sql`not ${t.kleinunternehmer} or not ${t.explicitDate}`),
+  ],
+);
+
 /** Kopf der Kette im Audit-Log, genau eine Zeile; nur der Trigger auf audit_log schreibt sie fort. */
 export const auditChain = pgTable(
   "audit_chain",
@@ -5749,7 +5774,7 @@ export interface FileCheckProblem {
 
 /**
  * Läufe der Vollprüfung der Dateien im Dokumentenspeicher (modules/auswertungen/file-integrity.ts, #857): Zeitpunkt,
- * Anzahl der geprüften Dateien und die ersten Befunde. „Kette prüfen“ und die Wochenmail zeigen den letzten Lauf.
+ * Anzahl der geprüften Dateien, die ersten Befunde und der Platzbedarf verwaister Dateien.
  * Betriebsdaten wie backup_status: ohne Audit-Log und Siegel, sonst stünde jeder Lauf in der Kette.
  */
 export const fileChecks = pgTable(
@@ -5762,6 +5787,9 @@ export const fileChecks = pgTable(
     /** Dateien mit Befund; gespeichert sind höchstens die ersten MAX_FILE_PROBLEMS */
     problemCount: integer("problem_count").notNull(),
     problems: jsonb("problems").$type<FileCheckProblem[]>().notNull(),
+    /** Verwaiste Dateien samt temporären Resten. Bei früheren Läufen unbekannt. */
+    orphanCount: integer("orphan_count"),
+    orphanBytes: bigint("orphan_bytes", { mode: "number" }),
   },
   (t) => [index("file_checks_at").on(t.at)],
 );

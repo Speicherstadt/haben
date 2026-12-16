@@ -251,12 +251,12 @@ async function belegeAnlegen(actor: string, heute: string, lieferanten: { funkne
           invoiceNumber: felder.invoiceNumber,
           documentDate: tag(heute, felder.tage),
           dueDate: felder.dueDate,
-          category: felder.category,
           payment: "bank",
           note: "",
           reverseCharge: null,
           asset: null,
           amounts: [{ taxRate: 1900, net: felder.net, tax: felder.tax }],
+          positions: [{ category: felder.category, taxRate: 1900, net: felder.net }],
         }),
       },
     );

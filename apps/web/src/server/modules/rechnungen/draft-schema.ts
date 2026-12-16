@@ -28,6 +28,13 @@ const isoDate = z.iso.date();
 /** Währung eines Belegs; Preise und Summen stehen in dieser Währung */
 export const currencyFieldSchema = z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD").default("EUR");
 
+/** Die Auswahl nennt nur Zeilen der Originalrechnung. Beträge und Rabatte ermittelt der Server. */
+export const correctionSelectionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("positionen"), lineIds: z.array(z.uuid()).min(1).max(200) }),
+  z.object({ kind: z.literal("rest") }),
+]);
+export type CorrectionSelection = z.infer<typeof correctionSelectionSchema>;
+
 export const draftSchema = z
   .object({
     contactId: z.uuid().nullable(),

@@ -17,7 +17,7 @@ const OFFEN = `query($endCursor: String) {
     pullRequests(first:50, after:$endCursor, states:OPEN, orderBy:{field:CREATED_AT,direction:ASC}) {
       totalCount pageInfo { hasNextPage endCursor }
       nodes {
-        number headRefName headRefOid baseRefName isCrossRepository isDraft mergeable changedFiles
+        number headRefName headRefOid baseRefName baseRef { target { oid } } isCrossRepository isDraft mergeable changedFiles
         files(first:100) { nodes { path changeType } }
       }
     }
@@ -42,7 +42,7 @@ function github(query: string, nr?: number) {
 }
 
 function vollstaendig(pr: PR, laden: typeof github) {
-  if (pr.files.nodes.length === pr.changedFiles) return pr.files.nodes;
+  if (pr.files.nodes.length === pr.changedFiles && new Set(pr.files.nodes.map((f) => f.path)).size === pr.changedFiles) return pr.files.nodes;
   const seiten: { pullRequest: Pick<PR, "headRefOid" | "baseRefName" | "files"> }[] = laden(DATEIEN, pr.number);
   const dateien = seiten.flatMap(({ pullRequest }) => {
     if (pullRequest.headRefOid !== pr.headRefOid || pullRequest.baseRefName !== pr.baseRefName)
