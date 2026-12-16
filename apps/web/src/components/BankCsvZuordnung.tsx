@@ -28,9 +28,11 @@ export type ImportedCsv = Awaited<ReturnType<typeof importBankCsv>>;
 export type ZuordnungKonto = { id: string; name: string; csvMapping: BankCsvMapping | null };
 
 function useKontoAuswahl(accounts: ZuordnungKonto[], accountId: string) {
-  const [konto, setKonto] = useState(accounts.some((a) => a.id === accountId) ? accountId : "");
+  // Das Konto beim Öffnen: wechselt die Seite dahinter, bleibt das Ziel des Imports
+  const [vorgabe] = useState(accountId);
+  const [konto, setKonto] = useState(accounts.some((a) => a.id === vorgabe) ? vorgabe : "");
   const [manuellGeaendert, setManuellGeaendert] = useState(false);
-  useEffect(() => setKonto((bisher) => kontoNachladen(bisher, accountId, accounts, manuellGeaendert)), [accountId, accounts, manuellGeaendert]);
+  useEffect(() => setKonto((bisher) => kontoNachladen(bisher, vorgabe, accounts, manuellGeaendert)), [vorgabe, accounts, manuellGeaendert]);
   return { konto, setKonto, setManuellGeaendert };
 }
 
