@@ -78,6 +78,19 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" })).toContainText("Selbständige Arbeit");
   await neuerBetrieb.getByLabel("Name des Betriebs").fill("");
 
+  // Ebenso beim Bearbeiten: Der doppelte Name steht am Feld, das Formular bleibt offen, „Betrieb geändert.“ erscheint nicht
+  await bearbeiten.click();
+  const nameVonHauptbetrieb = betriebe.getByLabel("Name von Hauptbetrieb");
+  await nameVonHauptbetrieb.fill("Lehrtätigkeit");
+  await betriebe.getByRole("button", { name: "Speichern" }).click();
+  await expect(betriebe.getByText("Einen Betrieb „Lehrtätigkeit“ gibt es schon.")).toBeVisible();
+  await expect(nameVonHauptbetrieb).toHaveAttribute("aria-invalid", "true");
+  await expect(nameVonHauptbetrieb).toBeFocused();
+  await expect(betriebe.getByText("Betrieb geändert.")).toHaveCount(0);
+  await betriebe.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(bearbeiten).toBeFocused();
+  await expect(betriebe.getByRole("group", { name: "Betriebe der Firma" })).toContainText("Hauptbetrieb");
+
   // Eine KOST1 braucht den gewählten Betrieb, vorgewählt ist keiner; KOST2 hat keinen
   const betriebFeld = neueKost.getByRole("combobox", { name: "Betrieb" });
   await expect(betriebFeld).toBeVisible();
