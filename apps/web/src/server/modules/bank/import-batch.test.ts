@@ -681,6 +681,26 @@ describe.skipIf(!testDatabaseUrl)("storeBatch (Postgres)", () => {
     expect(await syncStart(verbunden, "2026-10-25")).toEqual({ from: "2026-10-21", fallback: null });
   });
 
+  it("nimmt bei einer Datei ohne Zeitraum den ersten und letzten Buchungstag", async () => {
+    const { syncStart } = await import("./abruf-beginn.ts");
+    const konto = neuesKonto();
+    const verbunden = await kontoMitAbrufBis10Oktober(konto);
+    const statement = { ...abruf(konto, [tx("ER-A", "2026-10-11"), tx("ER-B", "2026-10-14", "12.00")]).statement, format: "csv" as const };
+    delete (statement as { periodFrom?: string }).periodFrom;
+    delete (statement as { periodTo?: string }).periodTo;
+    await db.db.transaction((t) => bank.storeStatement(t, statement, { filename: "ohne-zeitraum.csv", sha256: `ohne-${konto.hash}` }, null));
+    expect(await syncStart(verbunden, "2026-10-25")).toEqual({ from: "2026-10-15", fallback: null });
+  });
+
+  it("rechnet eine Datei mit, die vor dem Abrufstand endet, innerhalb der Überlappung", async () => {
+    const { syncStart } = await import("./abruf-beginn.ts");
+    const konto = neuesKonto();
+    const verbunden = await kontoMitAbrufBis10Oktober(konto);
+    // Der Abruf deckt die Tage bis 10.10. selbst ab; die Datei endet am 08.10. mitten in den sieben Tagen Überlappung
+    await datei(konto, "vor-stand", "2026-10-01", "2026-10-08", [tx("ER-F", "2026-10-08", "12.00")]);
+    expect(await syncStart(verbunden, "2026-10-25")).toEqual({ from: "2026-10-09", fallback: null });
+  });
+
   it("rechnet mehrere Dateien mit, die zusammen lückenlos an den Abrufstand anschließen, und nur diese", async () => {
     const { syncStart } = await import("./abruf-beginn.ts");
     const konto = neuesKonto();
