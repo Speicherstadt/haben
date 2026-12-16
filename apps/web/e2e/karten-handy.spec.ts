@@ -264,3 +264,48 @@ test("Am Handy schneidet nichts den Fokusring der Chips und der Zeilen im Accord
   });
   expect(ecken, "Ecken der ersten Zeile wie die Karte innen").toEqual([0, 0]);
 });
+
+test("Eigene Rundungen folgen den Außenkanten von Knöpfen, Feldern und Accordion (#3280)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await oeffnen(page, "/angebote/neu");
+  const karte = page.locator(".card.accordion").first();
+  const zeilen = karte.locator(":scope > .form-section-zu > details > summary");
+  const ecken = (selektor: string) => page.locator(selektor).first();
+
+  for (const [radius, feld, innen] of [
+    [0, 0, "0px"],
+    [20, 14, "19px"],
+  ] as const) {
+    await page.evaluate(
+      ([karte, feld]) => {
+        const stil = document.documentElement.style;
+        stil.setProperty("--card-radius", `${karte}px`);
+        stil.setProperty("--control-radius", `${feld}px`);
+        stil.setProperty("--item-radius", "9px");
+        stil.setProperty("--small-radius", "2px");
+      },
+      [radius, feld],
+    );
+    await expect(karte).toHaveCSS("border-radius", `${radius}px`);
+    await expect(zeilen.first()).toHaveCSS("border-top-left-radius", innen);
+    await expect(zeilen.first()).toHaveCSS("border-top-right-radius", innen);
+    await expect(zeilen.last()).toHaveCSS("border-bottom-left-radius", innen);
+    await expect(zeilen.last()).toHaveCSS("border-bottom-right-radius", innen);
+    await expect(ecken(".nav-link")).toHaveCSS("border-radius", "12px");
+    await expect(ecken(".brand-mark")).toHaveCSS("border-radius", "5px");
+    for (const [links, rechts] of [
+      [".combo-field > input:first-child", ".combo-field > .select:last-child > .select-button"],
+      [".split-btn > .btn:first-child", ".split-btn > .more-actions-menu > .btn"],
+      [".segmented .btn:first-child", ".segmented .btn:last-child"],
+    ] as const) {
+      await expect(ecken(links)).toHaveCSS("border-radius", feld ? `${feld}px 0px 0px ${feld}px` : "0px");
+      await expect(ecken(rechts)).toHaveCSS("border-radius", feld ? `0px ${feld}px ${feld}px 0px` : "0px");
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(ecken(".brand-mark")).toHaveCSS("border-radius", "4.5px");
+    await zeilen.first().focus();
+    await expect(zeilen.first()).toBeFocused();
+    expect(await ringSichtbar(page), "Fokusring im Accordion").toBe(true);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+});

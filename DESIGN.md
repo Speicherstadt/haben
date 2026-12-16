@@ -53,6 +53,20 @@ Die Schriften stehen in `--sans` und `--mono`, die einheitliche Höhe von Eingab
 
 Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-variant-numeric: tabular-nums`), damit sie bündig untereinander stehen: in Tabellen `.num`, im Fließtext `.amount`. Ein negativer Saldo oder Stand (Konto, Liquiditätsvorschau) steht in `.betrag-negativ`, der Farbe für Gefahr; positive Salden bleiben in der Schrift, eine eigene Klasse dafür gibt es nicht. Umsätze und Buchungen mit Minus bleiben schwarz: Eine Ausgabe ist kein Problem. `--mono` bleibt für Kennungen und Code wie IBAN, Token, Kennzahlen der Formulare und Eingaben, deren Zeichen man einzeln prüft.
 
+## Rundungen
+
+Die Rolle des Elements bestimmt die Variable in `:root` von `styles.css`. Größenvarianten skalieren dieselbe Rundung. Die kleine Kontokarte etwa hat zwei Drittel des Radius einer großen Karte.
+
+| Variable | Rolle |
+| --- | --- |
+| `--card-radius` | Karten, Dialoge, Gruppen und Ablageflächen, verkleinert auch Banner und gerahmte Inhalte |
+| `--control-radius` | Knöpfe, Eingabefelder, Menüs und Sprechblasen |
+| `--item-radius` | Einträge in Listen und Menüs, darunter Navigation und Schnellsuche |
+| `--small-radius` | Kästchen, Marken, Symbole, Firmenzeichen und Vorschaubilder |
+| `--sheet-radius` | Obere Ecken der Blätter am Handy |
+
+Geteilte Knöpfe und Felder runden nur ihre äußeren Ecken. Direkt am Kartenrand gilt innen der Kartenradius abzüglich der Randbreite, mindestens null. Kreise, Pillen, gerade Kanten und Details bis 3px bleiben fest.
+
 ## Sprache und Umfang
 
 1. **Klartext zuerst.** Ein Hinweis nennt erst die Folge im Alltag, dann Fachbegriff, Paragraf oder den Link zur Doku. Kein Hinweis beginnt mit einem Paragrafen, und ein Fachbegriff ist beim ersten Auftreten erklärt. Vorbild ist „Senden ist noch nicht eingerichtet“ (`EricHinweis`, siehe Karten).
@@ -411,7 +425,13 @@ Eine Einrichtung mit mehreren Schritten (Zahlungsdienstleister verbinden, `bank_
 
 ### Karten
 
-Inhalte stehen in `.card`: Fläche `--surface`, Linie `--line`, Schatten `--shadow-xs`, Ecken 12px, Innenabstand 20px (`--card-pad`). Am Handy (bis 640px) hat die Karte 16px Innenabstand und steht 8px von der Bildschirmkante (`--main-pad-x`). Seitenkopf, Hinweise, Aktionsleiste und bis 860px die Navigationsleiste oben (Marke links, Menüknopf rechts) fluchten mit ihr. Linie und Ecken bleiben: Randlos verlöre die Seite ihre Struktur. Was in einer Karte bis an ihren Rand reicht und selbst einrückt (Zeilen der Umsätze und Verbindungen), nimmt `--card-pad`, keine feste Zahl. Eine solche Zeile trägt ihren Fokusring nach innen, die erste und letzte runden ihre Ecken dazu wie die Karte. Formularkarten rücken am Desktop 24px ein, am Handy ebenfalls um `--card-pad`. Bis 720px stehen `.grid-3`, `.grid-4` und `.grid-5` (fünf Kennzahlen, am Desktop in einer Reihe, wenn sie passen) in zwei Spalten mit 12px Abstand, die Karten darin haben 16px Innenabstand; bei ungerader Zahl füllt die letzte Karte die Zeile. Felder und normale Knöpfe sind auf Touchgeräten 44px hoch (`--control-h`); ausgenommen sind kleine Knöpfe (`.btn-sm`) und die Knöpfe der Auszeichnungen (`.format-bar`). Wo eine Ansicht breit kompakter wird (der Belegeditor ab 1201px, bei eingeklappter Leiste ab 1033px), schrumpfen Kontrollkästchen nur mit Maus (`pointer: fine`), damit das Tablet quer seine 44px behält.
+Die Karte (`.card`) hat die Fläche `--surface`, die Linie `--line`, den Schatten `--shadow-xs` und die Rundung `--card-radius`. Ihr Innenabstand (`--card-pad`) beträgt 20px, am Handy bis 640px 16px. Dort steht sie 8px von der Bildschirmkante (`--main-pad-x`). Seitenkopf, Hinweise, Aktionsleiste und bis 860px die Navigationsleiste oben (Marke links, Menüknopf rechts) fluchten mit ihr. Linie und Ecken bleiben erhalten.
+
+Zeilen, die bis zum Kartenrand reichen und selbst einrücken (Umsätze und Verbindungen), nehmen dafür `--card-pad`. Ihr Fokusring liegt innen und folgt an der ersten und letzten Zeile der Rundung der Karte.
+
+Formularkarten rücken am Desktop 24px ein, am Handy ebenfalls um `--card-pad`. Bis 720px stehen `.grid-3`, `.grid-4` und `.grid-5` (fünf Kennzahlen, am Desktop in einer Reihe, wenn sie passen) in zwei Spalten mit 12px Abstand. Die Karten darin haben 16px Innenabstand. Bei ungerader Zahl füllt die letzte Karte die Zeile.
+
+Felder und normale Knöpfe sind auf Touchgeräten 44px hoch (`--control-h`). Ausgenommen sind kleine Knöpfe (`.btn-sm`) und die Knöpfe der Auszeichnungen (`.format-bar`). Wo eine Ansicht breit kompakter wird (der Belegeditor ab 1201px, bei eingeklappter Leiste ab 1033px), schrumpfen Kontrollkästchen nur mit Maus (`pointer: fine`), damit das Tablet quer seine 44px behält.
 
 Karte in Karte gibt es nicht: Ist ein Dialog oder Blatt selbst die Karte, verliert der Inhalt seinen Rahmen (wie das Formular im `NewContactDialog`).
 
@@ -445,7 +465,7 @@ Jede Karte hat oben rechts `⋯` (`btn-ghost btn-icon`, „Aktionen für …“)
 
 Zwischen Leiste und Liste steht nur ein Hinweis, wenn das gewählte Konto einen Status hat: der volle Satz mit dem Namen des Kontos links, rechts der eine Knopf, der den Status löst (siehe Hinweis mit Aktion); bei „Alle Konten“ ein Satz für alle mit „Zu den Verbindungen“. Bei einem Konto mit verbundenem Store (Google Play, App Store) heißt der Knopf „Zur Store-Verbindung“ und führt zu Einstellungen › Bank (`#stores`), bei Etsy und Amazon heißt er „Zur Verbindung“ und führt zu `#etsy` bzw. `#amazon`; das Konto bietet dann „Datei importieren“ statt „Jetzt abrufen“, im Menü „Verbindung bearbeiten“. Darunter erscheinen, solange sie offen sind, die Formulare zum Verbinden und die Meldungen von Abruf und Import (`.bank-abruf`). Die Liste beginnt mit einer Zeile für das gewählte Konto: links Weg und Stand, rechts „Jetzt abrufen“ (`btn-ghost` mit `refresh`). Darunter steht in der Karte die Filterleiste (siehe Filter über Listen, `-bank-filter.tsx`): die Suche, die Chips „Alle“, „Offen · 9“, „Zugeordnet“ und „Vorschlag“ und rechts der Zähler „9 von 10 Umsätzen“. Am Handy rollen die Chips bis an den Rand der Karte. Verbindungen verwalten (Zugang, Trennen, Ausschließen) gehört in die Verbindungen unter Einstellungen › Bank (`-verbindungen-bereich.tsx`), über den Karten für Enable Banking und FinTS, eine Tabelle je Gruppe (Banken vor Zahlungsdienstleistern), Probleme oben; eingerichtete Store-Berichte, Etsy und Amazon stehen darunter in „Stores und Marktplätze“ als eingeklappte Abschnitte mit dem Stand in der Überschrift. Leere Gruppen und ungenutzte Dienste erscheinen nicht. Die Tabellen werden zur Liste, sobald ihre Karte schmaler als 860 px ist (Container-Abfrage), weil die Einstellungen neben ihrer Liste der Bereiche weniger Platz lassen als das Fenster. „Konten hinzufügen“ in der Überschrift „Verbindungen“ öffnet die Auswahl einschließlich Vivid und der Stores und Marktplätze; erst die Wahl zeigt deren Einrichtung. Daneben steht „Alle abrufen“ als Sync-Symbolknopf (`refresh`, mit zugänglichem Namen und Tooltip). Die Karten für Enable Banking und FinTS darunter beginnen eingeklappt (`EinklappKarte`, Knopf mit `aria-expanded` in der Überschrift, rechts der Stand „Eingerichtet“ oder „Nicht eingerichtet“). Ihre Erklärung steht hinter dem Fragezeichen (`help`) neben der Überschrift: beim Überfahren, ein Klick hält sie offen, Escape oder ein Klick daneben schließt sie. Weil sie Links und die Redirect URL enthält, ist sie ein Toggletip und kein `title`. Der Link „Einstellungen › Bank“ im Grund des gesperrten Wegs Enable Banking im Dialog „Wie verbinden?“ schließt den Dialog und springt per `#enablebanking` die Karte an: Sie klappt auf und trägt einen Rahmen in der Akzentfarbe (`data-hervorgehoben`), der nach etwa drei Sekunden verblasst.
 
-Bis 1100 px Breite, wo Liste und Zuordnung untereinander stehen, und am Handy werden die Karten zu einer schmalen Zeile kleiner Karten (48px hoch, Ecken 8px, gleiche Kante und Auswahl wie die großen), die unter dem Seitenkopf stehen bleibt (`top: var(--below-head)`). Sie zeigen linksbündig den Namen und darunter den Status mit Punkt in seiner Farbe, ohne Status die Zahl offener Umsätze (fehlt bei null). Runde Chips bleiben den Filtern über Listen.
+Bis 1100 px Breite, wo Liste und Zuordnung untereinander stehen, und am Handy werden die Karten zu einer schmalen Zeile kleiner Karten (48px hoch, gleiche Kante und Auswahl wie die großen), die unter dem Seitenkopf stehen bleibt (`top: var(--below-head)`). Sie zeigen linksbündig den Namen und darunter den Status mit Punkt in seiner Farbe, ohne Status die Zahl offener Umsätze (fehlt bei null). Runde Chips bleiben den Filtern über Listen.
 
 ### Blätter am Handy
 
