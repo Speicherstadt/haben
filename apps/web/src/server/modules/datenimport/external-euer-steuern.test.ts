@@ -119,5 +119,25 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(euer.gewinn).toBe(1_159);
       expect(euer.monthly.einnahmen[10]).toBe(1_008);
     });
+
+    it(`${kr}/${mode}: Zeile 13 umfasst die EU-Leistung samt Steuer und lässt Inlandsumsätze außen vor`, async () => {
+      await reset(kr, mode, true);
+      await importieren(kr, [
+        rechnung,
+        buchung("teilzahlung", "2026-11-02", satz(a.bank, a.forderungen, 6_000), "rechnung"),
+        buchung("rueckzahlung", "2026-12-03", satz(a.forderungen, a.bank, 1_200), "rechnung"),
+        buchung("gemischt", "2026-12-04", [
+          { account: a.bank, debit: 1_600, credit: 0 },
+          { account: a.erloeseSonder.eu_sonstige, debit: 0, credit: 1_000 },
+          { account: eu, debit: 0, credit: 200 },
+          { account: a.erloeseSonder.kleinunternehmer, debit: 0, credit: 400 },
+        ]),
+      ]);
+      const { euerYear } = await import("../jahreserklaerung/index.ts");
+      const euer = await euerYear(2026);
+      expect(euer.gewinn).toBe(6_400);
+      expect(euer.figures).toMatchObject({ kleinunternehmer: 6_400, kleinunternehmerAbzuege: 6_000 });
+      expect((await reports.gesamtumsatzForYear(2026)).included).toBe(0);
+    });
   }
 });
