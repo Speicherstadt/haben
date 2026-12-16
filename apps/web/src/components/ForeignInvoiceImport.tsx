@@ -4,12 +4,13 @@ import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { adoptForeignInvoiceFn, readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
-import { ContactCombobox, replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
+import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
-import type { SavedContact } from "./ContactForm.tsx";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { ForeignCancellationForm } from "./ForeignCancellationForm.tsx";
+import { CustomerSection, FormMessages } from "./ForeignInvoiceParts.tsx";
+import { ForeignCorrectionBeforeStartForm } from "./ForeignCorrectionBeforeStartForm.tsx";
 import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoiceReferences.tsx";
 import { FOREIGN, nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -54,8 +55,8 @@ export function ForeignInvoiceImport({
       <div className="form-card-head">
         <h2 id="fremdrechnung-heading">Ausgangsrechnung hochladen</h2>
         <p className="muted">
-          Für Rechnungen, die ein anderes Programm geschrieben und verschickt hat, und deren Stornos. Nummer und PDF bleiben unverändert, die Rechnung wird wie
-          eine eigene gebucht und läuft danach durch Bankabgleich und Mahnwesen.
+          Für Rechnungen, die ein anderes Programm geschrieben und verschickt hat, und deren Stornos und Korrekturen. Nummer und PDF bleiben unverändert, die
+          Rechnung wird wie eine eigene gebucht und läuft danach durch Bankabgleich und Mahnwesen.
         </p>
       </div>
       <div className="form-section">
@@ -80,6 +81,16 @@ export function ForeignInvoiceImport({
           file={read.file}
           proposal={read.data.proposal}
           cancels={read.data.proposal.cancels}
+          postfach={vorgabe?.postfach}
+          onAdopted={onAdopted}
+          onClose={onClose}
+        />
+      ) : read?.data.proposal.vorStart ? (
+        <ForeignCorrectionBeforeStartForm
+          key={read.file.name + read.file.size + read.file.lastModified}
+          file={read.file}
+          read={read.data}
+          vorStart={read.data.proposal.vorStart}
           postfach={vorgabe?.postfach}
           onAdopted={onAdopted}
           onClose={onClose}
@@ -295,71 +306,6 @@ function ForeignInvoiceForm({
         </UmsatzgrenzeDialog>
       )}
     </>
-  );
-}
-
-/** Hinweise aus dem Lesen der Datei und der Fehler beim Übernehmen über dem Formular */
-function FormMessages({ warnings, error }: { warnings: readonly string[]; error: string | null }) {
-  if (warnings.length === 0 && !error) return null;
-  return (
-    <div className="form-section">
-      {warnings.map((w) => (
-        <div key={w} className="banner banner-warn" role="status">
-          {w}
-        </div>
-      ))}
-      {error && (
-        <div className="banner banner-danger" role="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Kunde wählen oder anlegen; der Dialog „Neuer Kunde“ steht neben dem Formular (siehe ForeignInvoiceForm) */
-function CustomerSection({
-  proposal,
-  customers,
-  contactId,
-  onContactId,
-  onNewContact,
-  onContactSaved,
-}: {
-  proposal: Read["proposal"];
-  customers: Read["customers"];
-  contactId: string;
-  onContactId: (id: string) => void;
-  /** Öffnet den Dialog mit diesem Namen als Vorgabe */
-  onNewContact: (name: string) => void;
-  onContactSaved: (saved: SavedContact) => void;
-}) {
-  return (
-    <section className="form-section" aria-labelledby="fremdrechnung-kunde">
-      <h2 id="fremdrechnung-kunde">Kunde</h2>
-      <Field
-        label="Kunde"
-        hint={proposal.buyerName && !proposal.contactId ? `Auf der Rechnung: ${proposal.buyerName}. Dazu gibt es keinen eindeutigen Kontakt.` : undefined}
-      >
-        {(control) => (
-          <ContactCombobox
-            {...control}
-            rolle="kunde"
-            contacts={customers}
-            contactId={contactId}
-            required
-            onChoose={onContactId}
-            onCreate={(name) => onNewContact(name || proposal.buyerName || "")}
-            onContactSaved={onContactSaved}
-          />
-        )}
-      </Field>
-      <div className="actions">
-        <button type="button" className="btn btn-sm" onClick={() => onNewContact(proposal.buyerName ?? "")}>
-          Neuen Kunden anlegen
-        </button>
-      </div>
-    </section>
   );
 }
 

@@ -21,6 +21,7 @@ type TaxMetadata = Pick<
   | "taxTreatment"
   | "number"
   | "exemptRule"
+  | "externalSource"
 >;
 type Reference = Pick<TaxMetadata, "issueDate" | "correctsId"> & Partial<TaxMetadata>;
 
@@ -29,8 +30,17 @@ type Reference = Pick<TaxMetadata, "issueDate" | "correctsId"> & Partial<TaxMeta
  * beim Festschreiben eingefroren (#694), ohne ihn (vor Version 0.9) wie bei Soll das Rechnungsdatum (docs/umsatzsteuer.md,
  * Leistungstag bei Soll-Versteuerung). Storno und Korrektur: ihr Datum.
  */
-export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoice, "kind" | "serviceDate">>) =>
-  r.kind === "rechnung" ? (r.serviceDate ?? r.issueDate) : r.issueDate;
+export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoice, "kind" | "serviceDate" | "correctsId">>) =>
+  r.kind === "rechnung" || r.correctsId === null ? (r.serviceDate ?? r.issueDate) : r.issueDate;
+
+/**
+ * Storno oder Korrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911): Haben bucht sie nur, wenn die
+ * Rechnung im alten Programm bezahlt ist. Die Minderung entsteht deshalb erst mit der Rückzahlung, bei Soll wie bei Ist
+ * (UStAE 17.1 Abs. 2 Satz 3): Bis dahin steht die Steuer auf „nicht fällig“, die Rückzahlung meldet sie mit ihrer
+ * Bemessungsgrundlage (istZahlungsanteil in @haben/core).
+ */
+export const korrekturVorStart = (r: Partial<Pick<Invoice, "kind" | "correctsId" | "externalSource">>) =>
+  r.kind === "korrektur" && r.correctsId === null && r.externalSource != null;
 
 /**
  * Kennzeichen beim Festschreiben (#1312, Trigger invoices_exempt_rule): Rechnungen über § 4 und Ausfuhr (STEUERFREI_NACH_LEISTUNG) zählen in Kz 48
@@ -90,6 +100,7 @@ function invoiceMetadataReader(q: Db | Tx) {
           taxTreatment: schema.invoices.taxTreatment,
           number: schema.invoices.number,
           exemptRule: schema.invoices.exemptRule,
+          externalSource: schema.invoices.externalSource,
         })
         .from(schema.invoices)
         .where(eq(schema.invoices.id, id))
@@ -170,10 +181,12 @@ export function invoiceTaxReader(q: Db | Tx = db) {
   }
   // "ist" bedeutet hier Steuer zunächst nicht fällig buchen, nicht die Firmen-Versteuerung wechseln.
   async function postingMode(invoice: Reference): Promise<Versteuerung> {
+    if (korrekturVorStart(await original(invoice))) return "ist";
     return (await managedAdvance(invoice)) ? "ist" : companyMode(invoice);
   }
   // Die Pflicht-Steuerumbuchung macht der Persistenzschreiber; die Zahlung bucht bei neuen Anzahlungen nur Bank/Kasse an Forderung.
   async function paymentPostingMode(invoice: Reference): Promise<Versteuerung> {
+    if (korrekturVorStart(await original(invoice))) return "ist";
     return (await managedAdvance(invoice)) ? "soll" : companyMode(invoice);
   }
   /**

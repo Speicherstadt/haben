@@ -3487,6 +3487,13 @@
       "when": 1797370523765,
       "tag": "0497_abrechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1797405824922,
+      "tag": "0498_korrektur_vor_start",
+      "breakpoints": true
     }
   ]
 }

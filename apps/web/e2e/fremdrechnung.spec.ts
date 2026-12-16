@@ -319,6 +319,51 @@ test("Storno aus dem Fremdsystem: E-Rechnung mit Bezug (BT-25) auf eine übernom
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Stornorechnung\s+SHOP-S1/);
 });
 
+test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archiv, bezahlt gebucht (#2911)", async () => {
+  // Die Rechnung steht in den alten Büchern, lange vor der ersten Buchung in Haben; die Korrektur kommt danach
+  const alt = `${Number(day(0).slice(0, 4)) - 2}-12-15`;
+  const korrektur = (nummer: string, rechnung: string) => ({
+    ...sampleDocument({
+      kind: "storno",
+      number: nummer,
+      lines: [{ description: "Widerruf Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 25_13, taxRate: 1900 }],
+    }),
+    issueDate: day(-1),
+    dueDate: day(-1),
+    serviceFrom: alt,
+    serviceTo: alt,
+    corrects: { number: rechnung, issueDate: alt },
+  });
+  const hochladen = async (nummer: string, rechnung: string) => {
+    await formularOeffnen(page);
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: `${nummer}.pdf`, mimeType: "application/pdf", buffer: Buffer.from((await buildEInvoice(korrektur(nummer, rechnung))).pdf) });
+    const form = page.getByRole("form", { name: "Storno oder Korrektur vor dem Start" });
+    await expect(form.getByRole("status").filter({ hasText: "Die Datei mindert" })).toContainText(`Die Datei mindert die Rechnung ${rechnung}`);
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toHaveCount(0);
+    return form;
+  };
+
+  const offen = await hochladen("SHOP-K1", "SHOP-ALT-1");
+  expect(await axeVerstoesse(page), "Storno oder Korrektur vor dem Start").toEqual([]);
+  // Ohne Antwort auf die Frage nach der Zahlung geht nichts
+  await offen.getByRole("button", { name: "Storno oder Korrektur übernehmen" }).click();
+  await expect(offen.getByRole("alert")).toContainText("ob die Rechnung SHOP-ALT-1 im alten Programm bezahlt war");
+  await offen.getByRole("radio", { name: "Nein, noch offen" }).check();
+  // Ist-Versteuerung: nichts von Hand in die Voranmeldung
+  await expect(offen.getByText("Werte von Hand ändern")).toHaveCount(0);
+  await offen.getByRole("button", { name: "Im Archiv ablegen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Das Original liegt im Archiv" })).toContainText("Gebucht ist nichts.");
+
+  const bezahlt = await hochladen("SHOP-K2", "SHOP-ALT-2");
+  await bezahlt.getByRole("radio", { name: "Ja, bezahlt" }).check();
+  await kundeWaehlen(page, KUNDE);
+  await bezahlt.getByRole("button", { name: "Storno oder Korrektur übernehmen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-K2/);
+});
+
 test("Keine Seitenfehler im ganzen Durchlauf", () => {
   expect(pageErrors).toEqual([]);
 });

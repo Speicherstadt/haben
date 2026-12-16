@@ -119,13 +119,14 @@ export async function markOutgoingAdopted(actor: string, id: string, invoiceId: 
 }
 
 /** Verwerfen: Die Datei wird nicht übernommen und weder vom Abruf noch über die REST-API wieder angeboten */
-export async function discardOutgoing(actor: string, id: string): Promise<void> {
-  await withActor(actor, async (tx) => {
+export async function discardOutgoing(actor: string, id: string, inTx?: Tx): Promise<void> {
+  const discard = async (tx: Tx) => {
     // Erst die Kette im Audit-Log, dann die Zeile: Wer bucht, hält die Kette schon, wenn er den Eintrag markiert
     await tx.execute(sql`select haben_lock_audit_chain()`);
     await tx
       .update(schema.inboxOutgoing)
       .set({ status: "verworfen" })
       .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")));
-  });
+  };
+  await (inTx ? discard(inTx) : withActor(actor, discard));
 }
