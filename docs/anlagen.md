@@ -261,7 +261,7 @@ In der **EÜR** steht der Entnahmewert als „Veräußerung oder Entnahme von An
 
 Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; in GmbH und UG fehlt das Feld deshalb.
 
-Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Hake auf der Seite der Anlage **Auch privat genutzt** an. Sobald du den Bruttolistenpreis einträgst, siehst du die monatliche Entnahme und gegebenenfalls die Umsatzsteuer.
+Nutzt du das Fahrzeug zu mehr als 50 % betrieblich und führst kein Fahrtenbuch, rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Hake auf der Seite der Anlage **Auch privat genutzt** an. Sobald du den Bruttolistenpreis einträgst, siehst du die monatliche Entnahme und gegebenenfalls die Umsatzsteuer.
 
 | Feld | Bedeutung |
 |---|---|
@@ -285,7 +285,7 @@ Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.0
 
 - **Reine Elektroautos** prüft Haben bei Anschaffung bis Ende 2030. Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei bestehenden Anlagen geschieht das erst beim nächsten Speichern und nur, solange die Privatnutzung änderbar ist. Gebuchte Jahre bleiben unverändert.
 - **Bei einer Anlage aus einem Beleg** zählt für Satz und Batterieabschlag das Lieferdatum ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)). Hast du im Beleg kein Leistungsdatum erfasst, verwendet Haben den Buchungstag der Anlage.
-- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Für 2019 galt 0,5 %, ab 2020 gilt 0,25 %. Bei Abgang noch 2019 schlägt Haben 0,5 % vor. Erfasst du beide Zeiträume in Haben, schlägt Haben 0,25 % vor und lehnt nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
+- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Bei Abgang noch 2019 schlägt Haben 0,5 % vor. Erfasst du beide Zeiträume in Haben, schlägt Haben 0,25 % vor und lehnt nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
 - **Bei Plug-in-Hybriden** prüfst du selbst, ob [CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen](https://www.gesetze-im-internet.de/estg/__6.html). Sonst stellst du den Satz auf 1 %. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
 
 Für Anschaffungen ab 2031 schlägt Haben nach derzeitigem Recht auch bei Elektroautos und Plug-in-Hybriden 1 % vor ([§ 6 Abs. 1 Nr. 4 Satz 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)).
@@ -332,7 +332,7 @@ Elektroautos, die vor 2019 angeschafft wurden, und Plug-in-Hybride, die vor 2023
 
 Beispiel Elektroauto von 2018 mit 25,4 kWh und 45.000 € Listenpreis: 45.000 € − 6.350 € = 38.650 €, abgerundet 38.600 €, davon 1 % sind 386,00 € Entnahme im Monat statt 450,00 €. Die Umsatzsteuer rechnet weiter mit dem vollen Listenpreis, hier 360,00 € Bemessung (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 2).
 
-Mietest du die Batterie separat, trag den Listenpreis ohne Batterie ein und lass die Kapazität leer (Rdnr. 9). Gibt es dasselbe Auto auch mit Batterie zu kaufen, erlaubt Rdnr. 10 für die Entnahme den Vergleichspreis mit Batterie samt Abschlag. Haben verwendet einen gemeinsamen Listenpreis. Bei eingeschalteter Umsatzsteuer würde ein höherer Vergleichspreis auch deren Bemessung erhöhen. Klär diesen Fall mit deiner Steuerberatung.
+Mietest du die Batterie separat, trag den Listenpreis ohne Batterie ein und lass die Kapazität leer (Rdnr. 9). Gibt es dasselbe Auto auch mit Batterie zu kaufen, erlaubt Rdnr. 10 für die Entnahme den Vergleichspreis mit Batterie samt Abschlag. Haben verwendet einen gemeinsamen Listenpreis. Bei eingeschalteter Umsatzsteuer kann ein höherer Vergleichspreis auch deren Bemessung erhöhen. Klär diesen Fall mit deiner Steuerberatung.
 
 Trag die Kapazität ein, bevor du in Haben für das Fahrzeug erstmals AfA oder Privatnutzung buchst, auch bei [voll abgeschriebenen Fahrzeugen](#übernahme-aus-einer-anderen-buchhaltung). Fehlt die Kapazität dann, kannst du sie nicht mehr nachtragen und Haben rechnet weiter ohne Abschlag. Wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
 
