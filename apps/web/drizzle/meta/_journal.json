@@ -3554,15 +3554,22 @@
     {
       "idx": 507,
       "version": "7",
-      "when": 1797421380214,
-      "tag": "0507_archiv_angebot_entscheidung",
+      "when": 1797421025772,
+      "tag": "0507_lohn_stufe_c_bestand",
       "breakpoints": true
     },
     {
       "idx": 508,
       "version": "7",
-      "when": 1797421392495,
-      "tag": "0508_archiv_angebot_entscheidung_trigger",
+      "when": 1797422203017,
+      "tag": "0508_archiv_angebot_entscheidung",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797422210719,
+      "tag": "0509_archiv_angebot_entscheidung_trigger",
       "breakpoints": true
     }
   ]
