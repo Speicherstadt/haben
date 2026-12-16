@@ -148,3 +148,23 @@ it("akzeptiert ausschließlich Commit-IDs als Eingabe für den Git-Abruf", () =>
   const { pr, plan } = repo();
   expect(() => plan([{ ...pr(1), headRefOid: "--all" }])).toThrow("Ungültiger Commit");
 });
+
+it("ordnet geerbte Datei- und Inventarkonflikte auch beim Ziel main nur dem Vorgänger zu", () => {
+  const { pr, commit, plan, datei, bestand } = repo();
+  const a = pr(1);
+  datei("app.ts", "A");
+  bestand("A");
+  a.headRefOid = commit("Eltern");
+  const b = pr(2, "eigen", a.headRefOid);
+  b.files.push(...a.files);
+  const c = pr(3);
+  datei("app.ts", "Main");
+  bestand("Main");
+  c.headRefOid = commit("Main");
+  const [eltern, kind] = plan([a, b], c.headRefOid);
+  expect(eltern!.hinweise.join(" ")).toContain("app.ts");
+  expect(eltern!.hinweise.join(" ")).toContain("public.pruefen()");
+  expect(eltern!.hinweise.join(" ")).toContain("_journal.json");
+  expect(kind!.hinweise.join(" ")).not.toMatch(/app\.ts|public\.pruefen/);
+  expect(kind!.hinweise.join(" ")).toContain("Enthält #1");
+});

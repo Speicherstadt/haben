@@ -18,13 +18,25 @@ function befund(gegen: string, merge: ReturnType<Git["merge"]>, gemeinsam: strin
   return [
     ...(merge.weitere.length ? [`${gegen} – Dateikonflikt in ${namen(merge.weitere)}`] : []),
     ...(gemeinsam.length ? [`${gegen} – gleichzeitig geändert im Sollbestand – ${namen(gemeinsam)}`] : []),
-    ...(merge.meta && !gemeinsam.length ? [`${gegen} – nur Metadaten/Inventar`] : []),
+    ...(merge.meta.length ? [`${gegen} – ${merge.weitere.length || gemeinsam.length ? "" : "nur "}Metadaten/Inventar – ${namen(merge.meta)}`] : []),
   ];
 }
 
-function anteil(git: Git, pr: Kandidat, main: string, aktuell: NonNullable<ReturnType<Git["inventar"]>>) {
+function schritte(git: Git, pr: Kandidat) {
+  const dateien = git.sql(pr.headRefOid);
+  const sql = pr.files.filter((f) => f.changeType === "ADDED" && dateien.has(f.path)).map((f) => ({ pfad: f.path, hash: dateien.get(f.path)! }));
+  return { pr, sql, hinweise: [] as string[], geerbt: new Set<string>(), eltern: new Map<number, string>() };
+}
+type Schritte = ReturnType<typeof schritte>;
+
+// Bei mehreren belegten Vorgängern muss einer alle anderen und die bisherige Basis enthalten.
+function anteil(git: Git, schritt: Schritte, main: string, aktuell: NonNullable<ReturnType<Git["inventar"]>>) {
+  const { pr, eltern } = schritt;
   const ref = ziel(pr, main);
-  const basis = ref && git.basis(ref, pr.headRefOid);
+  const start = ref && git.basis(ref, pr.headRefOid);
+  if (!start) return;
+  const refs = [start, ...eltern.values()];
+  const basis = refs.length === 1 ? start : refs.find((kandidat) => refs.every((r) => r === kandidat || git.basis(r, kandidat) === r));
   if (!basis) return;
   const merge = git.merge(basis, main, pr.headRefOid);
   const alt = git.inventar(basis);
@@ -33,38 +45,34 @@ function anteil(git: Git, pr: Kandidat, main: string, aktuell: NonNullable<Retur
   const objekte = geaendert(alt, kopf);
   const aufMain = geaendert(alt, aktuell);
   const gemeinsam = [...objekte].filter((name) => aufMain.has(name));
-  const dateien = git.sql(pr.headRefOid);
-  const sql = pr.files.filter((f) => f.changeType === "ADDED" && dateien.has(f.path)).map((f) => ({ pfad: f.path, hash: dateien.get(f.path)! }));
-  return { pr, basis, merge, objekte, sql, hinweise: befund("main", merge, gemeinsam), geerbt: new Set<string>(), eltern: new Set<number>() };
+  return { ...schritt, basis, merge, objekte, hinweise: [...schritt.hinweise, ...befund("main", merge, gemeinsam)] };
 }
 type Anteil = NonNullable<ReturnType<typeof anteil>>;
 
-function doppelt(git: Git, a: Anteil, b: Anteil) {
+function doppelt(git: Git, a: Schritte, b: Schritte) {
   const gemeinsam = a.sql.filter((s) => b.sql.some((t) => t.hash === s.hash));
-  if (!gemeinsam.length) return false;
+  if (!gemeinsam.length) return;
   const vorgaenger = git.basis(a.pr.headRefOid, b.pr.headRefOid);
   const eltern = vorgaenger === a.pr.headRefOid ? a : vorgaenger === b.pr.headRefOid ? b : undefined;
   if (eltern && a.pr.headRefOid !== b.pr.headRefOid) {
     const kind = eltern === a ? b : a;
-    kind.eltern.add(eltern.pr.number);
+    kind.eltern.set(eltern.pr.number, eltern.pr.headRefOid);
     for (const s of kind.sql) if (eltern.sql.some((t) => t.hash === s.hash && t.pfad === s.pfad)) kind.geerbt.add(s.pfad);
     if (!kind.geerbt.size) kind.hinweise.push("Umbenanntes SQL prüfen");
-    return true;
+    return;
   }
   a.hinweise.push(`SQL identisch mit #${b.pr.number}, prüfen`);
   b.hinweise.push(`SQL identisch mit #${a.pr.number}, prüfen`);
-  return false;
 }
 
 function paare(git: Git, teile: Anteil[]) {
   for (const [i, a] of teile.entries())
     for (const b of teile.slice(i + 1)) {
-      if (doppelt(git, a, b)) continue;
+      if (a.eltern.has(b.pr.number) || b.eltern.has(a.pr.number)) continue;
       const gemeinsam = [...a.objekte].filter((name) => b.objekte.has(name));
       // Bei ungelösten Dateikonflikten keinen Baum mit Konfliktmarken zum nächsten Vergleich heranziehen.
-      const merge =
-        a.merge.weitere.length || b.merge.weitere.length ? { baum: "", weitere: [], meta: false } : git.merge(b.basis, a.merge.baum, b.pr.headRefOid);
-      if (merge.meta || merge.weitere.length || gemeinsam.length) {
+      const merge = a.merge.weitere.length || b.merge.weitere.length ? { baum: "", weitere: [], meta: [] } : git.merge(b.basis, a.merge.baum, b.pr.headRefOid);
+      if (merge.meta.length || merge.weitere.length || gemeinsam.length) {
         a.hinweise.push(...befund(`#${b.pr.number}`, merge, gemeinsam));
         b.hinweise.push(...befund(`#${a.pr.number}`, merge, gemeinsam));
       }
@@ -79,7 +87,9 @@ export function analysieren({ prs, stand: { oid } }: Stand, quelle?: string): Ka
     const aktuell = git.inventar(oid);
     if (!aktuell) throw new Error("Sollbestand von main nicht lesbar.");
     const bekannt = new Set(git.sql(oid).values());
-    const teile = kandidaten.map((pr) => anteil(git, pr, oid, aktuell)).filter((t) => t !== undefined);
+    const alle = kandidaten.map((pr) => schritte(git, pr));
+    for (const [i, a] of alle.entries()) for (const b of alle.slice(i + 1)) doppelt(git, a, b);
+    const teile = alle.map((s) => anteil(git, s, oid, aktuell)).filter((t) => t !== undefined);
     paare(git, teile);
     return prs.map((pr) => {
       if (!kandidaten.includes(pr)) return pr;
@@ -88,7 +98,7 @@ export function analysieren({ prs, stand: { oid } }: Stand, quelle?: string): Ka
       const { hinweise, geerbt, eltern, sql } = teil;
       const vorhanden = sql.filter((s) => bekannt.has(s.hash));
       if (vorhanden.length) hinweise.push(`SQL bereits auf main, prüfen: ${namen(vorhanden.map((s) => s.pfad))}`);
-      const gruende = [...eltern].map((n) => `Enthält #${n}`);
+      const gruende = [...eltern.keys()].map((n) => `Enthält #${n}`);
       return { ...pr, analyse: { hinweise, gruende, geerbt } };
     });
   } finally {

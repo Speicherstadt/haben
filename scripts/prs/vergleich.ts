@@ -58,7 +58,7 @@ export function vergleich(ids: string[], quelle = REPO) {
     const pfade = felder.slice(0, felder.indexOf(""));
     const weitere = pfade.filter((p) => p !== JOURNAL && p !== BESTAND && !/^apps\/web\/drizzle\/meta\/\d{4}_snapshot\.json$/.test(p));
     if (lauf.status === 1 && !pfade.length) weitere.push("Konflikt ohne Pfad");
-    return { baum, weitere, meta: pfade.length > 0 && !weitere.length };
+    return { baum, weitere, meta: pfade.filter((p) => !weitere.includes(p)) };
   };
   return { aufraeumen, basis, inventar, sql, merge };
 }
