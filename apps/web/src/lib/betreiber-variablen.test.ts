@@ -8,11 +8,13 @@ it("hält die zugesagten Farben und Rundungen in der Installationsanleitung und 
   const farben =
     /^--(ink|muted|ground|surface|line(?:-soft|-strong)?$|hover|control-border|nav-control-border|accent|link|brand|nav-ink|warn|info|danger|ausgelesen|fund)(-|$)/;
   const variablen = Array.from(css.matchAll(/(--[\w-]+)\s*:/g), (m) => m[1]!).filter(
-    (name) => farben.test(name) || name === "--nav" || name === "--nav-active" || name.endsWith("-radius"),
+    (name) => farben.test(name) || name === "--nav" || name === "--nav-active",
   );
+  // Nur die Radien auf :root sind Vorgaben. Einzelne Bauteile leiten daraus eigene Maße ab.
+  const radien = Array.from(css.matchAll(/:root\s*\{([^{}]*)\}/g), (block) => Array.from(block[1]!.matchAll(/(--[\w-]+-radius)\s*:/g), (m) => m[1]!)).flat();
   // Bis #3280 ist nur der Radius des Blatts verfügbar. Sobald weitere Radien dazukommen, gilt die ganze Gruppe.
-  const rollen = variablen.some((name) => name.endsWith("-radius") && name !== "--sheet-radius");
+  const rollen = radien.some((name) => name !== "--sheet-radius");
   const stand = rollen ? tabelle : tabelle.split("| Weitere Rundungen ab ")[0]!;
   const zugesagt = Array.from(stand.matchAll(/`(--[\w-]+)`/g), (m) => m[1]!);
-  expect(zugesagt.sort()).toEqual([...new Set(variablen)].sort());
+  expect(zugesagt.sort()).toEqual([...new Set([...variablen, ...radien])].sort());
 });
