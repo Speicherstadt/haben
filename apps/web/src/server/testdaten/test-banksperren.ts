@@ -159,12 +159,13 @@ async function festeRechnung(unitPrice: number, correctsId?: string) {
 }
 
 /** Die ID der normalen Rechnung liegt sicher zwischen Anzahlung und Schlussrechnung, unabhängig von den zufälligen UUIDs. */
-export async function rechnungenMitAnzahlung() {
+export async function rechnungenMitAnzahlung({ anzahlungZuletzt = false } = {}) {
   const { kleinunternehmerStand } = await import("../modules/auswertungen/index.ts");
   const { createDraft, updateDraft, finalizeInvoice } = await import("../modules/rechnungen/index.ts");
   const daten = await rechnungsdaten(50_00);
   const neu = async () => (await createDraft(ACTOR, daten)).id;
-  const [anzahlung, rechnung, schluss] = [await neu(), await neu(), await neu()].sort();
+  const ids = [await neu(), await neu(), await neu()].sort();
+  const [anzahlung, rechnung, schluss] = anzahlungZuletzt ? ids.reverse() : ids;
   await updateDraft(ACTOR, anzahlung!, { ...daten, variant: "abschlag", advanceType: "anzahlung" });
   await finalizeInvoice(ACTOR, anzahlung!, kleinunternehmerStand);
   await finalizeInvoice(ACTOR, rechnung!, kleinunternehmerStand);

@@ -132,6 +132,19 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     expect(await gleichzeitig(halten, teilen(ids[0]!, schluss), teilen(ids[1]!, anzahlung))).toEqual([]);
   });
 
+  it("sperrt die Anzahlung vor der Schlussrechnung auch bei größerer ID wie bei der Einzelzahlung", async () => {
+    const { rechnung, schluss } = await rechnungenMitAnzahlung({ anzahlungZuletzt: true });
+    const { ids } = await kontoMit("fints", [zeile(tag, "Aufteilung", 20_00)]);
+    const teilen = () =>
+      bank.allocateSplit(ACTOR, {
+        transactionId: ids[0]!,
+        parts: [schluss, rechnung].map((invoiceId) => ({ kind: "invoice" as const, invoiceId, amount: 10_00 })),
+      });
+    const einzeln = await weitereZahlung({ kind: "invoice", invoiceId: schluss }, 10_00);
+    const halten = (halter: postgres.TransactionSql) => halter`select id from invoices where id = ${schluss} for update`;
+    expect(await gleichzeitig(halten, teilen, einzeln)).toEqual([]);
+  });
+
   // Während der erste Schreibzugriff auf das Protokoll wartet, darf eine andere Verbindung keines der Ziele mehr sperren können.
   async function gesperrt(vorgang: Vorgang, rechnungen: string[]) {
     const pruefen = async () => {
