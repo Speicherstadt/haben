@@ -120,6 +120,17 @@ async function daten(q: Db | Tx, ids: string[]): Promise<Map<string, string>> {
   return new Map((await q.select({ id: e.id, date: e.date }).from(e).where(inArray(e.id, ids))).map((r) => [r.id, r.date]));
 }
 
+/** Belege der Kategorie Anlage unter den genannten */
+async function anlageBelege(q: Db | Tx, belegIds: string[]): Promise<Set<string>> {
+  if (belegIds.length === 0) return new Set();
+  const d = schema.documents;
+  const rows = await q
+    .select({ id: d.id })
+    .from(d)
+    .where(and(inArray(d.id, belegIds), sql`${belegKategorieSql(d.id, d.category)} = 'anlage'`));
+  return new Set(rows.map((r) => r.id));
+}
+
 /**
  * Gewinn eines Jahres nach der DATEV-Formel, ohne die nicht abziehbaren Beträge (`nichtAbziehbar`: der nicht abziehbare
  * Teil der Bewirtung und die Gewerbesteuer samt Nebenleistungen, die auf Erfolgskonten stehen, den Gewinn der EÜR aber
@@ -140,17 +151,7 @@ export async function gewinnNachDatevFormel(year: number, nichtAbziehbar: Cents,
     b.zeilen.some((z) => offenerPosten(b.kontenrahmen, z)),
   );
   // Belege der Kategorie Anlage: das GWG-Konto ist dort Anlagevermögen
-  const belegIds = [...new Set([...jahr, ...aufZiel].filter((b) => b.sourceType === "document").map((b) => b.sourceId))];
-  const anlagen = new Set(
-    belegIds.length === 0
-      ? []
-      : (
-          await q
-            .select({ id: schema.documents.id })
-            .from(schema.documents)
-            .where(and(inArray(schema.documents.id, belegIds), sql`${belegKategorieSql(schema.documents.id, schema.documents.category)} = 'anlage'`))
-        ).map((r) => r.id),
-  );
+  const anlagen = await anlageBelege(q, [...new Set([...jahr, ...aufZiel].filter((b) => b.sourceType === "document").map((b) => b.sourceId))]);
   let formel = 0;
   for (const b of jahr) for (const z of ohneVorgetrageneUst(b)) if (zaehlt(b, z.account, anlagen)) formel -= z.debit - z.credit;
 

@@ -43,17 +43,7 @@ function Angabe({ name, legend, hint }: { name: string; legend: string; hint: st
  * es kostet, steht zugeklappt (#2115). Nach dem Abschluss hält „Hinterlegung vermerken“ den Tag fest (#2174); danach steht
  * er statt der Frist oben. Die Überschrift trägt eine feste ID: Der Ablauf oben verlinkt sie.
  */
-export function Hinterlegung({
-  year,
-  stichtag,
-  stand,
-  closed,
-}: {
-  year: number;
-  stichtag: string;
-  stand: HinterlegungStand;
-  closed: boolean;
-}) {
+export function Hinterlegung({ year, stichtag, stand, closed }: { year: number; stichtag: string; stand: HinterlegungStand; closed: boolean }) {
   const [erklaerung, setErklaerung] = useState(false);
   const blocked = stand.maengel.length > 0;
   return (

@@ -120,13 +120,7 @@ export function Ebilanz({
           />
         )}
         {!ebilanz.sent && (
-          <EbilanzVermerk
-            year={year}
-            stichtag={stichtag}
-            vermerk={ebilanz.vermerk}
-            closed={closed}
-            offenAnfangs={!setup.herstellerIdConfigured}
-          />
+          <EbilanzVermerk year={year} stichtag={stichtag} vermerk={ebilanz.vermerk} closed={closed} offenAnfangs={!setup.herstellerIdConfigured} />
         )}
       </div>
     </div>

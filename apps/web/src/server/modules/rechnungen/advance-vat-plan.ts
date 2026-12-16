@@ -184,6 +184,23 @@ async function planPerformance(
     : await performanceEvents(original, q, taxes, transition);
 }
 
+/** Firma und Wechsel zur Bilanz: Jahr und erster Tag des Wirtschaftsjahres, ab dem bilanziert wird (#2880) */
+async function bilanzWechsel(q: Db | Tx, previewYear?: number) {
+  const [company] = await q
+    .select({
+      kontenrahmen: schema.company.kontenrahmen,
+      rechtsform: schema.company.rechtsform,
+      bilanzAbJahr: schema.company.bilanzAbJahr,
+      bilanzEinstieg: schema.company.bilanzEinstieg,
+      wirtschaftsjahrBeginn: schema.company.wirtschaftsjahrBeginn,
+    })
+    .from(schema.company)
+    .where(eq(schema.company.id, 1));
+  const transitionYear = previewYear ?? (company?.bilanzEinstieg === "wechsel" ? company.bilanzAbJahr : null);
+  const transitionStart = transitionYear ? wirtschaftsjahr(transitionYear, { beginnMonat: company?.wirtschaftsjahrBeginn ?? 1 })!.von : "";
+  return { company, transitionYear, transitionStart };
+}
+
 /** Gegenprobe aus den Nebenbüchern, ausdrücklich ohne Journalzeilen zu lesen. */
 export async function loadAdvanceVatPlan(
   reference: Pick<Invoice, "id">,
@@ -215,19 +232,7 @@ export async function loadAdvanceVatPlan(
         : [];
     return { original, kind: "refund", invoiceIds: new Set(), changes: held, postingChanges: held, balanceChanges: [] };
   }
-  const [company] = await q
-    .select({
-      kontenrahmen: schema.company.kontenrahmen,
-      rechtsform: schema.company.rechtsform,
-      bilanzAbJahr: schema.company.bilanzAbJahr,
-      bilanzEinstieg: schema.company.bilanzEinstieg,
-      wirtschaftsjahrBeginn: schema.company.wirtschaftsjahrBeginn,
-    })
-    .from(schema.company)
-    .where(eq(schema.company.id, 1));
-  const transitionYear = previewYear ?? (company?.bilanzEinstieg === "wechsel" ? company.bilanzAbJahr : null);
-  // Erster Tag des Wirtschaftsjahres, ab dem bilanziert wird (#2880)
-  const transitionStart = transitionYear ? wirtschaftsjahr(transitionYear, { beginnMonat: company?.wirtschaftsjahrBeginn ?? 1 })!.von : "";
+  const { company, transitionYear, transitionStart } = await bilanzWechsel(q, previewYear);
   const transition =
     !!transitionYear &&
     isEinzelunternehmen(company!.rechtsform) &&
