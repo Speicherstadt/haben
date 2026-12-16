@@ -226,10 +226,10 @@ Kz 41 und 43 sind steuerfreie Umsätze **mit** Vorsteuerabzug: Die Vorsteuer aus
 
 Für Kz 43 und 48 gilt laut [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz43): Anzahlungen nicht eintragen, den Gesamtbetrag im Zeitraum der Leistung, auch bei Ist. Das gilt auch für Umsätze als Kleinunternehmer ([§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [Kz 48](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz48)). Haben meldet sie erst ab 2025, seit sie steuerfrei sind. Storno, Korrektur und Ausbuchung einer Leistung vor 2025 zählen deshalb auch später nicht.
 
-Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) entscheidet der ursprüngliche Leistungstag ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
+Bei Rechnungen nach § 19 entscheidet nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) der ursprüngliche Leistungstag ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
-- Lag der ganze Monat oder das ganze Quartal der Leistung in deiner Zeit als Kleinunternehmer, gab es dafür keine Voranmeldung ([§ 19 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)). Storno, Korrektur und Ausbuchung mindern Kz 48 dann auch später nicht.
-- Lag die Leistung vor dem Wechsel, aber im selben Monat oder Quartal, mindern sie Kz 48 wie sonst.
+- Lag der Voranmeldungszeitraum der Leistung ganz in deiner Zeit als Kleinunternehmer, mindern Storno, Korrektur und Ausbuchung Kz 48 in Haben auch später nicht.
+- Lag die Leistung vor dem Wechsel, aber im selben Voranmeldungszeitraum, mindern sie Kz 48 wie sonst.
 - Gilt die Regelbesteuerung rückwirkend schon am Leistungstag, bleiben die irrtümlich nach § 19 ausgestellte Rechnung und ihr Storno aus Kz 48. Das gilt auch bei einem Storno im Folgemonat.
 
 Die Entnahme einer Anlage, für die du vor dem Wechsel zu § 19 Vorsteuer gezogen hast, steht als Kleinunternehmer in Kz 48 ([§ 3 Abs. 1b Satz 2 und Abs. 9a Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html), [Entnahme](anlagen.md#entnahme)), die private Nutzung eines solchen Firmenwagens oder Fahrrads nicht.
