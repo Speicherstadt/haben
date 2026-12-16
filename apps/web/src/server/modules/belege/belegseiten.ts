@@ -6,7 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { loadFile } from "../../storage.ts";
 import { belegseiten } from "./belegseiten-merker.ts";
-import { ersteSeite, vorschaubilder } from "./vorschaubild.ts";
+import { ersteSeite, type Vorschaubild, vorschaubilder } from "./vorschaubild.ts";
 
 export type { Seitentext } from "./belegseiten-merker.ts";
 
@@ -20,7 +20,7 @@ const WOERTER_HOECHSTENS = 5000;
  * db/index.ts). Leser, Merker und Kontingent eines Nutzers gehören zu allen Aufrufwegen.
  */
 const LESER = Symbol.for("haben.belegseiten");
-const prozessweit = globalThis as { [LESER]?: { leser: PdfReader; fuerNutzer: ReturnType<typeof belegseiten> } };
+const prozessweit = globalThis as { [LESER]?: { leser: PdfReader; fuerNutzer: ReturnType<typeof belegseiten>; bild: Vorschaubild; ende: AbortController } };
 
 /** Der gebaute Server nennt den Einstieg des Prozesses in PDF_WORKER_PATH, im Entwicklungsserver startet der Baustein seinen eigenen. */
 function pdfDienst() {
@@ -33,11 +33,14 @@ function pdfDienst() {
     ...(einstieg ? { workerCommand: [process.execPath, einstieg] } : {}),
   });
   const fuerNutzer = belegseiten(pdfLeser);
-  prozessweit[LESER] = { leser: pdfLeser, fuerNutzer };
+  // Auch die Aufträge vor dem Leser gehören zu diesem Dienst. Sie dürfen ihn beim Herunterfahren nicht neu starten.
+  const ende = new AbortController();
+  const bild = vorschaubilder((quelle) => ersteSeite(pdfLeser, quelle, ende.signal));
+  prozessweit[LESER] = { leser: pdfLeser, fuerNutzer, bild, ende };
   return prozessweit[LESER];
 }
 
-export const vorschaubild = vorschaubilder((quelle) => ersteSeite(pdfDienst().leser, quelle));
+export const vorschaubild: Vorschaubild = (schluessel, laden) => pdfDienst().bild(schluessel, laden);
 
 function seiten(nutzer: string) {
   return pdfDienst().fuerNutzer(nutzer);
@@ -48,6 +51,7 @@ function seiten(nutzer: string) {
  * laufende und wartende Auftrag hielte ihn sonst am Leben, bis zur Zeitgrenze des Lesers je Auftrag.
  */
 export function schliesseBelegseiten(): void {
+  prozessweit[LESER]?.ende.abort();
   prozessweit[LESER]?.leser.close();
   delete prozessweit[LESER];
 }

@@ -22,12 +22,14 @@ const GLEICHZEITIG = 2;
 export type Vorschaubild = (schluessel: string, pdf: () => Promise<Uint8Array>) => Promise<Uint8Array>;
 
 /** Der Leser nimmt nur ganze Pixel als Breite. Bei schmalen Belegen kann dadurch die Höhe um mehrere Pixel abweichen. */
-export async function ersteSeite(leser: Pick<PdfReader, "info" | "pageImage">, quelle: PdfSource): Promise<Uint8Array> {
+export async function ersteSeite(leser: Pick<PdfReader, "info" | "pageImage">, quelle: PdfSource, ende?: AbortSignal): Promise<Uint8Array> {
+  ende?.throwIfAborted();
   const [seite] = (await leser.info(quelle)).sizes;
   if (!seite || !(seite.width > 0 && seite.height > 0)) throw new Error("Keine lesbare erste Seite");
   const faktor = KANTE / Math.max(seite.width, seite.height);
   const breite = Math.max(1, Math.round(seite.width * faktor));
   const hoehe = Math.max(1, Math.round(seite.height * faktor));
+  ende?.throwIfAborted();
   const bild = await leser.pageImage(quelle, 1, breite);
   if (bild.type === "image/png" && bild.width === breite && bild.height === hoehe) return bild.bytes;
   // Nur das vom Leser erzeugte Bild nachbearbeiten. Die Route liefert auch für Scans immer PNG.
