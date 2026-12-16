@@ -309,10 +309,11 @@ function UnbezahltSchritte({ vorStart, issueDate, voranmeldung }: { vorStart: Vo
       <div className="stack" style={{ gap: 8 }}>
         <span>
           Bei Soll-Versteuerung mindert die Korrektur die Umsatzsteuer {voranmeldung ? `der Voranmeldung ${voranmeldung}` : `des Jahres ${jahr}`}. Haben bucht
-          sie nicht: Ändere {voranmeldung ? "dort" : "in der Umsatzsteuererklärung"} über „Werte von Hand ändern“ die berechneten Werte um diese Beträge
-          {voranmeldung ? `, ebenso in der Umsatzsteuererklärung ${jahr}` : ""}.
+          sie nicht
+          {voranmeldung ? <>: Ändere dort über „Werte von Hand ändern“ die berechneten Werte um diese Beträge.</> : "."} Die Umsatzsteuererklärung {jahr}{" "}
+          rechnet Haben aus den Buchungen, ohne diese Minderung: Gib sie mit der Minderung über Mein ELSTER ab und vermerke die Abgabe in Haben.
         </span>
-        <ScrollTable className="report-table" aria-label="Werte zum Ändern von Hand">
+        <ScrollTable className="report-table" aria-label="Minderung je Kennzahl">
           <thead>
             <tr>
               <th scope="col">Kennzahl</th>
