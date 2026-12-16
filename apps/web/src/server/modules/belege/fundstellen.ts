@@ -25,16 +25,13 @@ export async function belegFundstellen(nutzer: string, id: string): Promise<Fund
   // der Differenz steht nirgends auf dem Beleg und machte die richtige USt-Zeile zu „so nicht im Beleg gefunden“.
   // Ein Privatanteil steht als eigene Zeile mit parentId neben dem betrieblichen Rest seiner Ausgangsposition und gehört
   // mit in das Netto des Satzes, so wie das Formular beides zusammenfaltet. Bei Fremdwährung zählt das Netto laut Beleg
-  // (originalNet) und die Steuer der Betragszeilen in Belegwährung (originalTax); Euro rechnet wie auf dem Beleg aus dem
-  // Netto. Ohne gespeicherte Positionen trägt der Altbestand die Betragszeilen selbst: Ihre Steuer ist beim Brutto
-  // eingegeben aus taxIncluded entstanden und würde aus dem Netto neu gerechnet um einen Cent abweichen.
+  // (originalNet), die Steuer rechnet wie auf dem Beleg aus dem Netto je Satz; Euro nimmt das Netto in Euro. Ohne
+  // gespeicherte Positionen trägt der Altbestand die Betragszeilen selbst: Ihre Steuer ist beim Brutto eingegeben aus
+  // taxIncluded entstanden und würde aus dem Netto neu gerechnet um einen Cent abweichen.
   const abrechnungsSaetze =
     doc.abrechnung && !doc.reverseCharge
       ? (await hatGespeichertePositionen(id))
-        ? betraegeAusPositionen(
-            positionen.map((p) => ({ taxRate: p.taxRate, net: fremd ? (p.originalNet ?? 0) : p.net })),
-            fremd ? amounts.flatMap((a) => (a.originalTax === null ? [] : [{ taxRate: a.taxRate, tax: a.originalTax }])) : [],
-          )
+        ? betraegeAusPositionen(positionen.map((p) => ({ taxRate: p.taxRate, net: fremd ? (p.originalNet ?? 0) : p.net })))
         : amounts.map((a) => ({ taxRate: a.taxRate, tax: fremd ? a.originalTax : a.tax }))
       : null;
   const seitenzahl = Math.min(angaben.groessen.length, SEITEN_FUER_FUNDSTELLEN);
