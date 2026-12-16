@@ -2141,6 +2141,28 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 
+  // Wechselt die Seite dahinter das Konto (Zurück im Browser), bleibt das Konto, mit dem der Dialog geöffnet wurde
+  const konten = page.getByRole("navigation", { name: "Konten" });
+  const anderes = konten.getByRole("link").filter({ hasNotText: /Konto ohne Format|Alle Konten/ }).first();
+  await anderes.click();
+  await expect(anderes).toHaveAttribute("aria-current", "page");
+  await konten.getByRole("link", { name: /^Konto ohne Format/ }).click();
+  await expect(konten.locator('[aria-current="page"]')).toContainText("Konto ohne Format");
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  const kontoFeld = dialog.getByLabel("Konto", { exact: true });
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  await page.goBack();
+  await expect(anderes).toHaveAttribute("aria-current", "page");
+  await expect(dialog).toBeVisible();
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  // Wer das Feld selbst leert, bekommt auch beim nächsten Wechsel kein Konto nachgewählt
+  await kontoFeld.selectOption("");
+  await page.goForward();
+  await expect(konten.locator('[aria-current="page"]')).toContainText("Konto ohne Format");
+  await expect(kontoFeld).toHaveValue("");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+
   await go("/bank?filter=alle");
   await page.getByRole("link", { name: /^Konto ohne Format/ }).click();
   await page.getByLabel("Umsätze durchsuchen").fill("Hafen Immobilien");
