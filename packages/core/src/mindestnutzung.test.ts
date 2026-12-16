@@ -38,6 +38,13 @@ describe("Unternehmerische Mindestnutzung eines Gegenstands (§ 15 Abs. 1 Satz 2
     expect(vorsteuerabzugProblem(teile("telefon", 95), art)).toBeNull();
   });
 
+  it("erkennt die auf Brutto und Steuer gerundeten 90 Prozent auch in Fremdwährung", () => {
+    // 119,35 × 90 % = 107,42 brutto, 19,06 × 90 % = 17,15 Steuer. Die Differenz ist 90,27, nicht 90,26.
+    const teile = (anteil: number) => positionenAusSaetzen("hardware", anteil, [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_029, originalTax: 1_906 }]);
+    expect([...saetzeOhneVorsteuerabzug(teile(90))]).toEqual([]);
+    expect([...saetzeOhneVorsteuerabzug(teile(95))]).toEqual([1900]);
+  });
+
   it("entscheidet in Belegwährung, auch wenn der Eurokurs noch fehlt", () => {
     const positionen = positionenAusSaetzen("hardware", 95, [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }]);
     expect([...saetzeOhneVorsteuerabzug(positionen)]).toEqual([1900]);

@@ -1,6 +1,7 @@
 import { istGegenstand, KEIN_VORSTEUERABZUG, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
+import { bruttoAnteile } from "./beleg-anteile.ts";
 import { distribute } from "./rabatt.ts";
-import { anteilInCent, roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
+import { anteilInCent, roundHalfAwayFromZero, taxOf, type BasisPoints, type Cents } from "./money.ts";
 
 /** Voller Vorsteuerabzug in Basispunkten */
 export const VOLLER_ABZUG: BasisPoints = 10_000;
@@ -92,8 +93,11 @@ type Kontierung = {
  * Abzug für den ganzen Gegenstand. Gespeichert sind die Cent, kein Satz. Deshalb mit der wie beim Abspalten gerundeten
  * 90-%-Entnahme vergleichen: Bei 119,05 € sind auch 107,15 € noch genau an der Grenze. Gutschriften spiegeln den Betrag.
  */
-export function unterMindestnutzung(category: string | null, gesamt: Cents, privat: Cents): boolean {
-  return istGegenstand(category) && Math.abs(privat) > anteilInCent(Math.abs(gesamt), 90);
+export function unterMindestnutzung(category: string | null, gesamt: Cents, privat: Cents, fremdSatz?: BasisPoints): boolean {
+  if (!istGegenstand(category)) return false;
+  // In Belegwährung bleibt nur das Netto. Auch dort die Grenze aus gerundetem Brutto minus gerundeter Steuer bilden.
+  const grenze = fremdSatz === undefined ? anteilInCent(gesamt, 90) : bruttoAnteile({ net: gesamt, tax: taxOf(gesamt, fremdSatz) }, 90).private.net;
+  return Math.abs(privat) > Math.abs(grenze);
 }
 
 /** Nur eine verknüpfte Entnahme gehört zum Gegenstand. Bei Fremdwährung zählt das Netto laut Beleg, auch ohne Eurokurs. */
@@ -105,7 +109,7 @@ function gegenstaendeOhneAbzug(positionen: readonly Kontierung[]): Set<Kontierun
     if (!bezug || bezug.net == null || p.net == null) continue;
     const betrieb = bezug.originalNet ?? bezug.net + (bezug.tax ?? 0);
     const privat = p.originalNet ?? p.net + (p.tax ?? 0);
-    if (unterMindestnutzung(bezug.category, betrieb + privat, privat)) treffer.add(bezug);
+    if (unterMindestnutzung(bezug.category, betrieb + privat, privat, bezug.originalNet == null ? undefined : bezug.taxRate)) treffer.add(bezug);
   }
   return treffer;
 }

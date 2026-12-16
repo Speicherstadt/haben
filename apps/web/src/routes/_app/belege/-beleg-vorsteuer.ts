@@ -70,7 +70,7 @@ function mindestnutzungImFormular(
     const kategorie = zeilen[zeile.parentId - 1]!.category;
     if (!istGegenstand(kategorie)) continue;
     const anteil = positionen.find((p) => p.key === zeile.key)!;
-    const nachBetrag = unterMindestnutzung(kategorie, betrag(zeile.parentId - 1) + betrag(i), betrag(i));
+    const nachBetrag = unterMindestnutzung(kategorie, betrag(zeile.parentId - 1) + betrag(i), betrag(i), fremd ? zeile.taxRate : undefined);
     const prozent = anteil.fest ? null : privatSatz(anteil.prozent);
     const ausgeschlossen = prozent === null ? nachBetrag : prozent > 90;
     if (ausgeschlossen) unterGrenze.set(anteil.key, zeile.taxRate);
