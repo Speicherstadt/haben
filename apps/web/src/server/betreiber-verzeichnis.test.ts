@@ -36,6 +36,8 @@ it.each([
   ["betreiber.toml", "[marke]\nproduktname='  '", /marke\.produktname/],
   ["symbol.svg", "<html></html>", /SVG/],
   ["zeichen-auf-hell.svg", "<svg>", /SVG/],
+  ["symbol.svg", '<svg xmlns="http://www.w3.org/2000/svg"><g></svg>', /SVG/],
+  ["zeichen-auf-dunkel.svg", '<svg xmlns="http://www.w3.org/1999/xhtml"></svg>', /SVG/],
   ["icon-512.png", "keine Grafik", /512/],
   ["schrift.woff2", "wOF2", /WOFF2/],
   ["zeichen-auf-dunkel.svg", Buffer.alloc(1024 * 1024 + 1), /1 MiB/],

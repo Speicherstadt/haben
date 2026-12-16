@@ -4,7 +4,7 @@ import { join, sep } from "node:path";
 import { z } from "zod";
 
 // Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.
-declare const Bun: { TOML: { parse(text: string): unknown } };
+declare const Bun: { TOML: { parse(text: string): unknown }; XML: { parse(text: string): unknown } };
 
 const konfiguration = z.strictObject({
   marke: z.strictObject({ produktname: z.string().trim().min(1).max(80).optional() }).optional(),
@@ -41,7 +41,12 @@ function pruefeFormat(typ: string, daten: Buffer) {
   switch (typ) {
     case SVG: {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(daten);
-      if (!/^\s*(?:(?:<\?xml[^?]*\?>|<!--[\s\S]*?-->)\s*)*<svg(?=[\s/>])[^>]*(?:\/>|>[\s\S]*<\/svg\s*>)\s*$/.test(text)) throw new Error("SVG erwartet");
+      try {
+        const bild = z.object({ svg: z.object({ "@xmlns": z.literal("http://www.w3.org/2000/svg") }) });
+        if (!bild.safeParse(Bun.XML.parse(text)).success) throw new Error("Wurzelelement svg mit SVG-Namensraum fehlt");
+      } catch (error) {
+        throw new Error(`SVG erwartet: ${error instanceof Error ? error.message : String(error)}`);
+      }
       break;
     }
     case "image/png":
