@@ -1,7 +1,7 @@
 import { addReportMonths, appleFiscalPeriod, reportMonthsBetween } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { archiveFetchedFile } from "../archiv/index.ts";
-import { providerKontoStillgelegt } from "../bank/index.ts";
+import { providerAccountClosed } from "../bank/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
@@ -150,7 +150,7 @@ export async function runDueStoreSyncs(now = new Date()): Promise<{ synced: numb
   const connections = await db.select({ store: schema.storeConnections.store, lastSyncAt: schema.storeConnections.lastSyncAt }).from(schema.storeConnections);
   for (const connection of connections) {
     if (connection.lastSyncAt && now.getTime() - connection.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
-    if (await providerKontoStillgelegt(connection.store)) continue;
+    if (await providerAccountClosed(connection.store)) continue;
     try {
       const result = await syncStore(STORE_SYNC_ACTOR, connection.store, now);
       summary.synced++;

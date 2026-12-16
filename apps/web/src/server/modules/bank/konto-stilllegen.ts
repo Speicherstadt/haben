@@ -101,7 +101,7 @@ export async function kontenOhneAbruf(): Promise<Set<string>> {
 }
 
 /** Ist das Konto stillgelegt, in das Etsy und die Stores schreiben (das älteste des Anbieters)? Dann lässt der Zeitplan den Abruf aus */
-export async function providerKontoStillgelegt(provider: (typeof schema.bankAccounts.$inferSelect)["provider"] & string): Promise<boolean> {
+export async function providerAccountClosed(provider: (typeof schema.bankAccounts.$inferSelect)["provider"] & string): Promise<boolean> {
   const a = schema.bankAccounts;
   const [konto] = await db
     .select({ closedOn: a.closedOn })

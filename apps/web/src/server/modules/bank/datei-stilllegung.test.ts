@@ -20,9 +20,8 @@ describe("Datei und Abruf für ein stillgelegtes Konto (#2899)", () => {
     expect(teil?.stilllegungAusgelassen).toEqual({ anzahl: 2, von: "2026-10-03", bis: "2026-10-09", closedOn: "2026-10-02" });
   });
 
-  it("kürzt nur den Zeitraum, wenn die Datei länger reicht, aber danach keinen Umsatz nennt", () => {
-    const teil = dateiBisStilllegung(auszug(["2026-10-01"], "2026-10-31"), "2026-10-02");
-    expect(teil).toMatchObject({ statement: { periodTo: "2026-10-02" }, stilllegungAusgelassen: undefined });
+  it("lässt den letzten Auszug ganz, mit Zeitraum und Endsaldo, wenn er länger reicht, aber danach keinen Umsatz nennt", () => {
+    expect(dateiBisStilllegung(auszug(["2026-10-01"], "2026-10-31"), "2026-10-02")).toBeNull();
   });
 
   it("lehnt die Lieferung eines Abrufs mit Umsätzen nach dem letzten Tag ab, bis dahin nicht", () => {

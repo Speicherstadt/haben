@@ -11,8 +11,12 @@ import { dateiVorAbruf } from "./datei-stichtag.ts";
 
 export type StilllegungAusgelassen = { anzahl: number; von: string; bis: string; closedOn: string };
 
-/** Der Teil der Datei bis zum letzten Tag des Kontos; null, wenn die Datei ganz davor endet */
+/**
+ * Der Teil der Datei bis zum letzten Tag des Kontos; null, wenn sie danach keinen Umsatz nennt. Der letzte Kontoauszug reicht
+ * oft über den letzten Tag hinaus: Ohne spätere Umsätze bleibt er ganz, mit Zeitraum und Endsaldo.
+ */
 export function dateiBisStilllegung(original: ParsedStatement, closedOn: string) {
+  if (!original.transactions.some((row) => row.bookingDate > closedOn)) return null;
   const teil = dateiVorAbruf(original, addDays(closedOn, 1));
   if (!teil) return null;
   const { anzahl, von, bis } = teil.abrufAusgelassen ?? {};

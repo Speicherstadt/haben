@@ -245,6 +245,17 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     ]);
   });
 
+  it("wählt ein stillgelegtes Konto nie vor (#2899)", async () => {
+    const konto = await kontoAnlegen(TAGESGELD, "Aufgelöstes Tagesgeld");
+    const { closeAccount } = await import("./konto-stilllegen.ts");
+    await closeAccount(ACTOR, { id: konto.id, closedOn: "2026-01-31" });
+    const r = await verbinden([giro, tagesgeld]);
+    expect((await wahl.kontenwahlLaden(r.connectionId)).konten.map((k) => [k.iban, k.gewaehlt])).toEqual([
+      [GIRO, true],
+      [TAGESGELD, false],
+    ]);
+  });
+
   it("sperrt ein Konto mit externer Quelle mit Grund; die übrigen lassen sich verbinden", async () => {
     const konto = await kontoAnlegen(GIRO, "Shop-Konto");
     const { addExternalSource } = await import("./externe-quellen.ts");

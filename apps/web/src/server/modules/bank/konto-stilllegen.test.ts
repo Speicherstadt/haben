@@ -136,38 +136,40 @@ describe.skipIf(!testDatabaseUrl)("Bankkonto stilllegen (Postgres, #2899)", () =
     expect(abrufe).toBe(1);
   });
 
-  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
-    for (const versteuerung of ["ist", "soll"] as const) {
-      it(`lässt Journal, EÜR, Voranmeldung und Jahresarchiv unverändert (${kontenrahmen}, ${versteuerung})`, async () => {
-        await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
-        const id = await erledigtesKonto();
-        const stand = async () => {
-          const chunks: Uint8Array[] = [];
-          for await (const chunk of exporter.exportYear(2026, new Date("2026-12-01T10:00:00Z"))) chunks.push(chunk);
-          // Ohne das Änderungsprotokoll, in dem der Schritt stehen soll, und ohne die Dateien, die dessen Prüfwert oder Hash nennen
-          const archiv = Object.fromEntries(
-            Object.entries(unzipSync(Buffer.concat(chunks)))
-              .map(([pfad, bytes]) => [pfad, new TextDecoder().decode(bytes)] as const)
-              .filter(([pfad, text]) => !pfad.startsWith("protokoll/") && pfad !== "verfahrensdokumentation.md" && !text.includes("protokoll/audit.csv")),
-          );
-          return {
-            journal:
-              await sql`select to_jsonb(e)::text as buchung, to_jsonb(l)::text as zeile from journal_lines l join journal_entries e on e.id = l.entry_id order by 1, 2`,
-            euer: await reports.euerForYear(2026),
-            voranmeldung: await figures.computeVatFigures({ year: 2026, month: 9 }),
-            jahre: await reports.reportYears(),
-            archiv,
-          };
+  // SKR03 und SKR04, Ist und Soll je einmal, nicht jede Kombination gegen Postgres
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`lässt Journal, EÜR, Voranmeldung und Jahresarchiv unverändert (${kontenrahmen}, ${versteuerung})`, async () => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+      const id = await erledigtesKonto();
+      const stand = async () => {
+        const chunks: Uint8Array[] = [];
+        for await (const chunk of exporter.exportYear(2026, new Date("2026-12-01T10:00:00Z"))) chunks.push(chunk);
+        // Ohne das Änderungsprotokoll, in dem der Schritt stehen soll, und ohne die Dateien, die dessen Prüfwert oder Hash nennen
+        const archiv = Object.fromEntries(
+          Object.entries(unzipSync(Buffer.concat(chunks)))
+            .map(([pfad, bytes]) => [pfad, new TextDecoder().decode(bytes)] as const)
+            .filter(([pfad, text]) => !pfad.startsWith("protokoll/") && pfad !== "verfahrensdokumentation.md" && !text.includes("protokoll/audit.csv")),
+        );
+        return {
+          journal:
+            await sql`select to_jsonb(e)::text as buchung, to_jsonb(l)::text as zeile from journal_lines l join journal_entries e on e.id = l.entry_id order by 1, 2`,
+          euer: await reports.euerForYear(2026),
+          voranmeldung: await figures.computeVatFigures({ year: 2026, month: 9 }),
+          jahre: await reports.reportYears(),
+          archiv,
         };
-        const vorher = await stand();
-        expect(vorher.journal.length).toBeGreaterThan(0);
-        expect(Object.keys(vorher.archiv).some((pfad) => pfad.startsWith("bank/") && pfad.endsWith("umsaetze.csv"))).toBe(true);
+      };
+      const vorher = await stand();
+      expect(vorher.journal.length).toBeGreaterThan(0);
+      expect(Object.keys(vorher.archiv).some((pfad) => pfad.startsWith("bank/") && pfad.endsWith("umsaetze.csv"))).toBe(true);
 
-        await bank.closeAccount(actor, { id, closedOn: "2026-09-30" });
+      await bank.closeAccount(actor, { id, closedOn: "2026-09-30" });
 
-        expect(await stand()).toEqual(vorher);
-      }, 60_000);
-    }
+      expect(await stand()).toEqual(vorher);
+    }, 60_000);
   }
 
   it("nimmt eine Datei bis zum Tag noch an und lässt spätere Umsätze mit Hinweis aus", async () => {
@@ -194,5 +196,14 @@ describe.skipIf(!testDatabaseUrl)("Bankkonto stilllegen (Postgres, #2899)", () =
       select bank_account_id, import_id, ${tag}, 100, ${`test:${tag}`} from bank_transactions where bank_account_id = ${id} limit 1`;
     await neu("2026-10-02");
     await expect(neu("2026-10-03")).rejects.toThrow(/seit dem 02\.10\.2026 stillgelegt/);
+  });
+
+  it("legt kein Konto an, das stillgelegt und ausgeschlossen zugleich ist (Trigger)", async () => {
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'test', true)`;
+        await tx`insert into bank_accounts (name, iban, closed_on, excluded_at) values ('Beides', 'DE12500105170648489890', '2026-01-01', now())`;
+      }),
+    ).rejects.toThrow(/stillgelegtes nicht ausschließen/);
   });
 });

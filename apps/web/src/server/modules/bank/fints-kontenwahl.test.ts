@@ -140,6 +140,17 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
     }
   });
 
+  it("wählt ein stillgelegtes Konto nicht vor (#2899)", async () => {
+    await sql`update bank_accounts set closed_on = '2099-12-31' where iban = ${TAGESGELD}`;
+    try {
+      const { id, vorwahl } = await bisZurWahl("2026-10-25");
+      expect(vorwahl).toEqual({ [GIRO]: true, [TAGESGELD]: false, [PRIVAT]: false });
+      vorgang.vorgangVerwerfen(ACTOR, id);
+    } finally {
+      await sql`update bank_accounts set closed_on = null where iban = ${TAGESGELD}`;
+    }
+  });
+
   it("übernimmt nur Konten, die die Bank zum Abruf gemeldet hat, und lässt die Verbindung sonst, wie sie war", async () => {
     const { id } = await bisZurWahl("2026-10-25");
     await expect(vorgang.vorgangFortsetzen(ACTOR, id, { konten: ["DE89370400440532013000"] })).rejects.toThrow(
