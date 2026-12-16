@@ -421,6 +421,12 @@ Hintergrund: [Entscheidung E-Mail über Microsoft Graph](adr/mail-graph.md).
 - Redact rendert synchron ohne Time-Slicing, das braucht Haben nicht.
 - Die Version ist fest gepinnt, weil Redact noch 0.x ist; die Tests aus der Wurzel laden das Plugin ebenfalls (`vitest.config.ts`), damit sie prüfen, was ausgeliefert wird; zurück zu React geht es, indem man `redact()` aus beiden Dateien nimmt.
 
+### Werte für alle Seiten aus dem Kontext des App-Layouts
+
+- `beforeLoad` von `routes/_app.tsx` holt mit `getAuthState` einmal je Seitenwechsel, was viele Seiten brauchen: Rolle, Rechtsform, Kontenrahmen, Firma und den heutigen Tag. Komponenten lesen es mit `useRouteContext({ from: "/_app" })`, statt es als Prop durch die Seite zu reichen; den Tag mit `useHeute()` (`lib/heute.ts`).
+- Der heutige Tag kommt vom Server, damit Server und Browser denselben Tag rendern.
+- Bei geänderten Suchparametern holt das Layout nichts neu (`lib/anmeldestatus.ts`). Was zu einer Rechnung des Loaders passen muss, etwa Fristen oder der Kleinunternehmerstatus an einem Leistungstag, bleibt deshalb im Loader und als Prop.
+
 ### KI-Auslesung optional, auch selbst betrieben
 
 - Ohne Anbieter oder mit eigenem Modell bleiben alle Daten auf dem eigenen Server; E-Rechnungen werden ohnehin direkt gelesen.

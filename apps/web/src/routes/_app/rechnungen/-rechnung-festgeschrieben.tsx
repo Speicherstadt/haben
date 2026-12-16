@@ -94,7 +94,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
           )}
 
           {inhaber && invoice.kind !== "storno" && (data.open > 0 || data.writeOffs.length > 0) && (
-            <WriteOffs invoiceId={invoice.id} open={data.open} ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} today={data.today} />
+            <WriteOffs invoiceId={invoice.id} open={data.open} ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} />
           )}
 
           {invoice.status === "final" && invoice.kind !== "storno" && <RechnungVerrechnung invoiceId={invoice.id} readOnly={!inhaber} />}

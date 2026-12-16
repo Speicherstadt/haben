@@ -9,7 +9,7 @@ import { FormDialog } from "../../components/FormDialog.tsx";
 import { Select } from "../../components/Select.tsx";
 import { errorMessage, formatDate, formatDateTime } from "../../lib/format.ts";
 import { fundstelleSetzenFn, umsatzEintragenFn, umsatzStornierenFn } from "../../server/functions/bank-von-hand.ts";
-import { today } from "../../server/today.ts";
+import { useHeute } from "../../lib/heute.ts";
 import type { Data, Detail } from "./-bank-daten.ts";
 import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
@@ -196,11 +196,10 @@ function KontoUndRichtung({
 
 /** Buchungstag, Betrag, Gegenpartei, Verwendungszweck, IBAN und Fundstelle; mit Vorlage aus dem offenen Posten vorbelegt */
 function UmsatzFelder({ vorlage, betragFehler, texte }: { vorlage: Vorlage | null; betragFehler: string | undefined; texte: VonHandTexte }) {
+  const heute = useHeute();
   return (
     <>
-      <Field label="Buchungstag">
-        {(control) => <DatumFeld {...control} name="datum" required max={today()} defaultValue={vorlage ? today() : undefined} />}
-      </Field>
+      <Field label="Buchungstag">{(control) => <DatumFeld {...control} name="datum" required max={heute} defaultValue={vorlage ? heute : undefined} />}</Field>
       <Field
         label="Betrag in €"
         error={betragFehler}

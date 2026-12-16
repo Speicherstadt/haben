@@ -262,8 +262,6 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       zahlungVonHand: result.invoice.status === "final" && (await zahlungVonHandMoeglich(context.user.role, { kind: "invoice", invoiceId: data })),
       /** Leistungen, aus denen die Rechnung entstanden ist (Nachweis); die Steuerberatung sieht sie nicht, wie die Seite Leistungen */
       serviceEntries: context.user.role === "inhaber" ? await serviceEntriesOfInvoice(data) : [],
-      /** Vorschlag für das Datum einer Ausbuchung, nach deutscher Zeit */
-      today: today(),
       ...(await abschlagLinks(data)),
       ...(await invoiceEditorContext(result.invoice.status)),
     };
