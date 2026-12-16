@@ -84,10 +84,11 @@ export function importSteuer(kr: Kontenrahmen, konto: string, kleinunternehmer: 
   // Anleitung zur Anlage EÜR 2026, Zeilen 15–17: Nachsteuer auf einen steuerpflichtigen Umsatz (UStVA Kz 65).
   if (konto === konten.nachsteuer)
     return { zuordnung: "vereinnahmteUst", hinweis: "Nachsteuer als vereinnahmte Umsatzsteuer. Prüfe, ob die Zahlung einen Kundenumsatz korrigiert." } as const;
-  // Im anderen EU-Land steuerpflichtig: Teil der im Inland nicht steuerbaren Einnahme (Anleitung, Zeilen 12 und 16).
+  // Im anderen EU-Land steuerpflichtig: im Inland nicht steuerbar (Anleitung, Zeilen 12, 13 und 16).
   if (konten.eu.includes(konto))
     return {
       zuordnung: kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei",
+      kuAbzug: kleinunternehmer,
       hinweis: `Ausländische Umsatzsteuer als Teil der ${kleinunternehmer ? "Kleinunternehmerumsätze" : "im Inland nicht steuerbaren Einnahmen"}. Prüfe, ob die Zahlung einen Kundenumsatz betrifft.`,
     } as const;
   // § 9b Abs. 2 EStG: Mehrbetrag als Einnahme, Minderbetrag als Ausgabe. Bei Zahlung über das Finanzamt gelten Zeilen 18 und 59.

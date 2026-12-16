@@ -167,6 +167,8 @@ export interface EuerResult {
   year: number;
   /** Annahmen über Zahlungen im übernommenen Journal für die Vorprüfung der Anlage EÜR. */
   importHinweise?: string[];
+  /** Nachrichtlicher Teil der Kleinunternehmerumsätze aus dem übernommenen Journal. */
+  importKuAbzuege?: Cents;
   einnahmen: EuerLine[];
   ausgaben: EuerLine[];
   totalEinnahmen: Cents;

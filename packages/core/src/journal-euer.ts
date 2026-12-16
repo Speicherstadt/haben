@@ -105,7 +105,7 @@ function zuordnungMitHinweis(
   herkunft: EuerHerkunft,
   kleinunternehmer: boolean,
   taxCode?: string | null,
-): { zuordnung: EuerZuordnung | null; hinweis?: string } {
+): { zuordnung: EuerZuordnung | null; hinweis?: string; kuAbzug?: boolean } {
   if (herkunft === "importZahlung") {
     const steuer = importSteuer(kr, konto, kleinunternehmer);
     if (steuer) return steuer;
@@ -245,6 +245,8 @@ export interface EuerAusJournal {
   zeilen: Partial<Record<EuerLineKey, Cents>>;
   /** Je Konto und betroffener Zeile ein Hinweis, auch bei mehreren Zahlungen. */
   importHinweise?: Map<string, EuerLineKey>;
+  /** Im Inland nicht steuerbarer Anteil aus Importen, in Zeile 12 enthalten und in Zeile 13 nachrichtlich. */
+  importKuAbzuege?: Cents;
   /**
    * Teil von Zeile 19, der nicht aus dem Anlagenverzeichnis kommt: Verkaufserlöse (#2022). Fehlt, solange es keinen gibt.
    * Die EÜR braucht ihn getrennt, solange Anlagen des Jahres noch nicht gebucht sind (euer-quelle.ts).
@@ -315,7 +317,7 @@ export function euerAusZeilen(
     if (selbstGeschuldet && zeile.taxCode === "keineVSt") continue;
     const soll = zeile.debit - zeile.credit;
     if (soll === 0) continue;
-    const { zuordnung: direkt, hinweis } = zuordnungMitHinweis(kontenrahmen, zeile.account, herkunft, kleinunternehmer, zeile.taxCode);
+    const { zuordnung: direkt, hinweis, kuAbzug } = zuordnungMitHinweis(kontenrahmen, zeile.account, herkunft, kleinunternehmer, zeile.taxCode);
     const zuordnung = direkt ?? (nachKontoart ? sonstigeNachKontoart(kontenrahmen, zeile.account, soll) : null);
     if (zuordnung === null) continue;
     if (zuordnung === "ustZahlung") {
@@ -336,7 +338,9 @@ export function euerAusZeilen(
       summe.bewirtungNichtAbziehbar += soll - abziehbar;
       konto("bewirtungNichtAbziehbar", zeile.account, soll - abziehbar);
     } else {
-      add(zuordnung, EINNAHMEN.has(zuordnung) ? -soll : soll, zeile.account, hinweis);
+      const betrag = EINNAHMEN.has(zuordnung) ? -soll : soll;
+      add(zuordnung, betrag, zeile.account, hinweis);
+      if (kuAbzug) summe.importKuAbzuege = (summe.importKuAbzuege ?? 0) + betrag;
       if (zuordnung === "anlagenabgang" && herkunft !== "asset") summe.anlagenverkauf = (summe.anlagenverkauf ?? 0) - soll;
     }
   }

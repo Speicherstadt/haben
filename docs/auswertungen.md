@@ -117,7 +117,7 @@ Bei den folgenden Konten lässt sich der Zahlungspartner aus der Kontonummer all
 | Fall | [SKR03](https://download.datev-shop.de/Gi9BwAwOqa5BR27mLwzWxA4Hzmw7JzTZ/12057#page=5) | [SKR04](https://download.datev-shop.de/MNCYtcVlKlAY2gMZzpefsLr0e9XFskQb/12058#page=4) | Annahme in der [Anlage EÜR 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3) |
 | --- | --- | --- | --- |
 | Nachsteuer | 1782 | 3832 | Korrektur eines Kundenumsatzes, vereinnahmte Umsatzsteuer in Zeile 17 |
-| Im anderen EU-Land geschuldete Umsatzsteuer | 1728, 1767, 1768 | 3798, 3817, 3818 | Teil der im Inland nicht steuerbaren Kundenzahlung in Zeile 16, bei Kleinunternehmern in Zeile 12 |
+| Im anderen EU-Land geschuldete Umsatzsteuer | 1728, 1767, 1768 | 3798, 3817, 3818 | Teil der im Inland nicht steuerbaren Kundenzahlung in Zeile 16, bei Kleinunternehmern in Zeile 12 und nachrichtlich in Zeile 13 |
 | Vorsteuerberichtigung nach [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) | 1528–1529, 1556–1559 | 1376–1377, 1396–1399 | Eingang als Erstattung vom Finanzamt in Zeile 18, Ausgang als Zahlung ans Finanzamt in Zeile 59 ([§ 9b Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)) |
 
 Die Konten für die Abführung an andere Länder (1729 und 1754 bzw. 3799 und 3854) fallen nicht unter diese Zuordnung. Eine [Berichtigung in der Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) trägst du weiterhin von Hand ein.

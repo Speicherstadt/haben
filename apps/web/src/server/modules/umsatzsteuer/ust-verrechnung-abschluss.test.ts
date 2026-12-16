@@ -30,10 +30,13 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
     await sql?.end();
   });
 
-  async function reset(kr: Kontenrahmen, mode: Versteuerung, rechtsform: "gmbh" | "einzelunternehmen") {
-    await leeren(sql)`truncate company, journal_entries, external_imports, lexoffice_imports, vat_returns, vat_frequencies, cash_entries cascade`;
-    await sql`insert into company (id,name,strasse,plz,ort,email,steuernummer,bundesland,iban,versteuerung,kontenrahmen,rechtsform)
-      values (1,'Erfundene Umzugs GmbH','Musterweg 1','93047','Regensburg','test@example.com','198/113/10010','BY','DE89370400440532013000',${mode},${kr},${rechtsform})`;
+  async function reset(kr: Kontenrahmen, mode: Versteuerung, rechtsform: "gmbh" | "einzelunternehmen", kleinunternehmer = false) {
+    // Der Kleinunternehmerverlauf hängt am Prüfprotokoll und muss mit der Testfirma wechseln.
+    await leeren(
+      sql,
+    )`truncate company, audit_log, audit_chain, journal_entries, external_imports, lexoffice_imports, vat_returns, vat_frequencies, cash_entries cascade`;
+    await sql`insert into company (id,name,strasse,plz,ort,email,steuernummer,bundesland,iban,versteuerung,kontenrahmen,rechtsform,kleinunternehmer)
+      values (1,'Erfundene Umzugs GmbH','Musterweg 1','93047','Regensburg','test@example.com','198/113/10010','BY','DE89370400440532013000',${mode},${kr},${rechtsform},${kleinunternehmer})`;
   }
 
   type Zeile = { account: string; debit: number; credit: number; taxCode?: "USt19" | "VSt19" };
@@ -196,6 +199,19 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
     ["SKR04", "soll", "3832", "3817", "1396", "1397"],
   ] as const) {
     const a = ACCOUNTS[kr];
+    it(`${kr}/${mode}: EU-Umsatzsteuer bei Kleinunternehmern steht nachrichtlich auch in Zeile 13`, async () => {
+      await reset(kr, mode, "einzelunternehmen", true);
+      await importieren(kr, "kanzlei-ku", [
+        satz("rechnung", a.forderungen, eu, 2_000),
+        satz("teilzahlung", a.bank, a.forderungen, 750, "rechnung"),
+        satz("rueckzahlung", eu, a.bank, 150),
+        satz("inland", a.bank, a.erloeseSonder.kleinunternehmer, 400),
+      ]);
+      const { annualOverview } = await import("../jahreserklaerung/index.ts");
+      const { euer } = await annualOverview(2026, "2027-03-01");
+      expect(euer.gewinn).toBe(1_000);
+      expect(euer.figures).toMatchObject({ kleinunternehmer: 1_000, kleinunternehmerAbzuege: 600 });
+    }, 30_000);
     for (const [fall, konto, gegenkonto, erwartet] of [
       ["Nachsteuer", nachsteuer, nachsteuer, { vereinnahmteUst: 1_300 }],
       ["ausländische Umsatzsteuer", eu, eu, { steuerfrei: 1_300 }],

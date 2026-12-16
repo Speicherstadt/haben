@@ -50,6 +50,7 @@ export async function euerAusDemJournal(year: number, q: Db | Tx, { ohneManuelle
     offen ? await depreciationForEuer(year, q) : undefined,
     offen ? await withdrawalsForEuer(year, q) : undefined,
   );
+  if (summe.importKuAbzuege) ergebnis.importKuAbzuege = summe.importKuAbzuege;
   const { importHinweise } = summe;
   if (importHinweise) {
     ergebnis.importHinweise = [...importHinweise.keys()];
