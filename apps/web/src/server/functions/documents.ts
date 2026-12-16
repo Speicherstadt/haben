@@ -114,6 +114,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     if (!result) throw notFound();
     const company = await loadCompany();
     const vorlage = await detailVorlage(data, result.document);
+    const mitVorlage = { ...result.document, inVorlage: vorlage.inVorlage };
     const { extraction, ...document } = result.document;
     const [asset] = await db.select({ id: schema.assets.id }).from(schema.assets).where(eq(schema.assets.documentId, data));
     const { cancellation, reentryId } = await documentCancellation(data);
@@ -129,7 +130,6 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       extractedAt: extractedAt(extraction),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
       lautBeleg: lautBelegGelesen(extraction),
-      // Belegzeilen der Rohantwort fuer „Abschlag laut Schreiben“ einer Vorlagegrundlage (#3298)
       abschlag: abschlagZeilenAus(extraction),
       cancellation,
       reentryId,
@@ -166,9 +166,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // eine je Satz mit Kategorie und Konto des Belegs (positionenJeBeleg), sein Privatanteil steht dann am Beleg
       positionen: result.positionen,
       // Je Hinweis das Feld, an dem er liegt: Die Seite klappt dessen Abschnitt dafür auf (abschnittVon)
-      issues: result.document.lockedAt
-        ? []
-        : pageBookingIssues({ ...result.document, inVorlage: vorlage.inVorlage }, result.amounts, today(), result.positionen, company),
+      issues: result.document.lockedAt ? [] : pageBookingIssues(mitVorlage, result.amounts, today(), result.positionen, company),
       // Wartend: Monat, auf dessen USt-Umrechnungskurs der Beleg wartet
       kursMonat,
       // Buchen jetzt hieße warten: Monat des noch nicht veröffentlichten Kurses, für die Rückfrage beim Buchen
