@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 /*
  * Text der Seiten eines PDFs für die KI-Auslesung (#329): Hat das PDF eine Textschicht, liest Haben sie lokal mit
- * pdftotext (poppler-utils, wie pdftoppm in pdf-pages.ts) und gibt sie dem Modell mit, auf Wunsch statt der
+ * pdftotext (poppler-utils) und gibt sie dem Modell mit, auf Wunsch statt der
  * Seitenbilder für ein reines Textmodell. „-layout“ hält Spalten und Tabellen in ihrer Lage; Seiten trennt ein
  * Seitenvorschub. Fehlt das Werkzeug oder ist das PDF kaputt, gibt es keinen Text, nie einen Fehler.
  */
