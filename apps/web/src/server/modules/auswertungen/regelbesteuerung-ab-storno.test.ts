@@ -172,6 +172,21 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
     expect(await sql`select regelbesteuerung_ab::text as ab from company`).toEqual([{ ab }]);
   });
 
+  it("der früheste Tag trennt auch überlappende Rechnungen und Stornos nicht", async () => {
+    const wechseln = await firma();
+    const { cancelInvoice } = await import("../rechnungen/index.ts");
+    const erste = await rechnung(januar);
+    const zweite = await rechnung(`${jahr}-01-15`);
+    await cancelInvoice(actor, erste.id, `${jahr}-01-31`);
+    await cancelInvoice(actor, zweite.id, februar);
+    await entnahme("SKR03", januar);
+
+    await expect(wechseln()).rejects.toThrow(`Frühestens möglich ist der 02.02.${jahr}`);
+    await expect(ohneApp(`${jahr}-01-02`)).rejects.toThrow("schon gebucht");
+    await expect(ohneApp(februar)).rejects.toThrow("schon gebucht");
+    await wechseln(`${jahr}-02-02`);
+  }, 30_000);
+
   it("eine Gegenbuchung nach dem Stichtag zu einer vorher gemeldeten Buchung sperrt auch allein", async () => {
     const wechseln = await firma();
     const { reverseManualEntry } = await import("../buchhaltung/index.ts");

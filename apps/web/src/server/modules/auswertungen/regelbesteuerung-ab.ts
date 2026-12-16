@@ -18,6 +18,22 @@ function tagDanach(date: string): string {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 }
 
+function festgehalten(tx: Tx, von: string | null, bis: string | null = null) {
+  return tx.execute<{ datum: string; art: string }>(sql`select datum::text, art from haben_regelbesteuerung_festgehalten(${von}, ${bis})`);
+}
+
+// Der Tag nach der letzten offenen Buchung kann ein Stornopaar trennen (#2842).
+// Jedes dann allein stehende Storno verschiebt den Vorschlag mindestens einen Tag weiter.
+async function ersterFreierTag(tx: Tx, gesperrtBis: string, spaetestens: string) {
+  let tag = tagDanach(gesperrtBis);
+  while (tag <= spaetestens) {
+    const [eintrag] = await festgehalten(tx, tag);
+    if (!eintrag) return tag;
+    tag = tagDanach(eintrag.datum);
+  }
+  return null;
+}
+
 /** Warum der Tag nicht geht, mit dem frühesten möglichen, wo es einen gibt; null = frei */
 export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: string | null, today: string): Promise<string | null> {
   if (ab === null || (!bisher.kleinunternehmer && ab === bisher.regelbesteuerungAb)) return null;
@@ -27,21 +43,19 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   await tx.execute(sql`select haben_lock_audit_chain()`);
   const alt = await kleinunternehmerStand(tx);
   const eingeschaltet = letztesEinschalten(alt);
+  const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
   if (eingeschaltet !== null && ab <= eingeschaltet) {
-    const fruehestens = tagDanach(eingeschaltet);
-    const dann = fruehestens <= today ? `Frühestens möglich ist der ${formatDate(fruehestens)}.` : "Ohne Angabe gilt die Regelbesteuerung ab heute.";
+    const fruehestens = await ersterFreierTag(tx, eingeschaltet, alterTag ?? today);
+    const dann = fruehestens ? `Frühestens möglich ist der ${formatDate(fruehestens)}.` : "Ohne Angabe gilt die Regelbesteuerung ab heute.";
     return `Regelbesteuerung ab: Der ${formatDate(ab)} liegt nicht nach dem letzten Wechsel zum Kleinunternehmer am ${formatDate(eingeschaltet)}. ${dann}`;
   }
-  const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
   const von = alterTag !== null && alterTag < ab ? alterTag : ab;
-  const eintrag = (anfang: string | null, ende: string | null) =>
-    tx.execute<{ datum: string; art: string }>(sql`select datum::text, art from haben_regelbesteuerung_festgehalten(${anfang}, ${ende})`);
-  const [danach] = await eintrag(von, null);
+  const [danach] = await festgehalten(tx, von);
   if (danach) {
     const wann = `Am ${formatDate(danach.datum)} ist unter dem bisherigen Stand schon ${danach.art} festgehalten.`;
     if (von !== ab) return `Regelbesteuerung ab: ${wann} Der ${formatDate(alterTag!)} lässt sich deshalb nicht mehr nach hinten verschieben.`;
-    const fruehestens = tagDanach(danach.datum);
-    if (fruehestens <= today) return `Regelbesteuerung ab: ${wann} Frühestens möglich ist der ${formatDate(fruehestens)}.`;
+    const fruehestens = await ersterFreierTag(tx, danach.datum, alterTag ?? today);
+    if (fruehestens) return `Regelbesteuerung ab: ${wann} Frühestens möglich ist der ${formatDate(fruehestens)}.`;
     return bisher.kleinunternehmer
       ? `Regelbesteuerung ab: ${wann} Ein früherer Tag als heute geht nicht mehr; ohne Angabe gilt die Regelbesteuerung ab heute.`
       : `Regelbesteuerung ab: ${wann} Der Tag lässt sich nicht mehr ändern.`;
@@ -50,7 +64,7 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   for (const zeitraum of abweichendeZeitraeume(alt, neu)) {
     if (zeitraum.von !== null && zeitraum.von >= von) continue;
     // Ab `von` ist nichts festgehalten (oben), der Zeitraum braucht also kein Ende davor
-    const [davor] = await eintrag(zeitraum.von, zeitraum.bis);
+    const [davor] = await festgehalten(tx, zeitraum.von, zeitraum.bis);
     if (davor) {
       return `Regelbesteuerung ab: Vor dem ${formatDate(ab)} galt bisher die Regelbesteuerung, und am ${formatDate(davor.datum)} ist darunter schon ${davor.art} festgehalten. Als Kleinunternehmer lässt sich diese Zeit nicht mehr eintragen.`;
     }
