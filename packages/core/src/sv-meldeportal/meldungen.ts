@@ -10,7 +10,7 @@ import { type Abschnitt, datumText, type Feld, type SvAbrechnung, type SvPerson 
  * (Benutzerhandbuch SV-Meldeportal, Stand 01.12.2025, Kap. 4.1): Anmeldung mit Meldegrund 10, Abmeldung 30,
  * Jahresmeldung 50 und Sofortmeldung 20. Inhalt nach § 28a Abs. 3 und 4 SGB IV
  * (https://www.gesetze-im-internet.de/sgb_4/__28a.html) und § 5 DEÜV (https://www.gesetze-im-internet.de/de_v/__5.html).
- * Was Haben nicht kennt (Staatsangehörigkeit, Statuskennzeichen, Geburtsort), steht als leeres Feld mit Hinweis da;
+ * Was Haben nicht kennt (Staatsangehörigkeit, Geburtsort), steht als leeres Feld mit Hinweis da;
  * Haben rät nichts. Den Gesellschafter-Geschäftsführer ohne SV-Pflicht meldet Haben nicht: Er ist nicht beschäftigt im
  * Sinne von § 7 Abs. 1 SGB IV.
  */
@@ -90,15 +90,10 @@ function monate(von: string, bis: string): [number, number][] {
   return monthsBetween(monthOfDate(von), monthOfDate(bis)).map(({ year, month }): [number, number] => [year, month]);
 }
 
-/**
- * Entgelt des Meldezeitraums: das in der Rentenversicherung beitragspflichtige Arbeitsentgelt (§ 28a Abs. 3 Satz 2
- * Nr. 2 b SGB IV), im Übergangsbereich die reduzierte beitragspflichtige Einnahme mit Kennzeichen und zusätzlich das
- * Entgelt ohne Übergangsbereich als Entgelt für die Rentenberechnung (Nr. 2 c; § 5 Abs. 10 DEÜV; DRV, summa summarum,
- * Lexikon „Übergangsbereich“). Kennzeichen 1: in allen Monaten im Übergangsbereich, 2: nur in einzelnen.
- */
+/** RV-pflichtiges Entgelt des Meldezeitraums (§ 28a Abs. 3 Satz 2 Nr. 2 b SGB IV). */
 function entgeltAbschnitt(e: MeldungenEingabe, von: string, bis: string): { abschnitt: Abschnitt; hinweise: string[] } {
   const zeitraum = monate(von, bis);
-  const imZeitraum = zeitraum.map(([j, m]) => e.abrechnungen.find((a) => a.jahr === j && a.monat === m));
+  const imZeitraum = zeitraum.map(([j, m]) => e.abrechnungen.find((a) => a.person.lohn.art === "minijob" && a.jahr === j && a.monat === m));
   const fehlend = zeitraum.filter((_, i) => !imZeitraum[i]).map(([j, m]) => `${String(m).padStart(2, "0")}/${j}`);
   const hinweise: string[] = [];
   if (fehlend.length > 0)
@@ -112,16 +107,12 @@ function entgeltAbschnitt(e: MeldungenEingabe, von: string, bis: string): { absc
     );
   }
   const offen = fehlend.length > 0 || mindestbemessung.length > 0;
-  const uebergang = vorhanden.filter((a) => a.sv.bemessung.arbeitnehmer !== null).length;
-  const kennzeichen = uebergang === 0 ? "0" : uebergang === zeitraum.length ? "1" : "2";
   const beitragspflichtig = vorhanden.reduce((s, a) => s + a.sv.bemessung.rvAv, 0);
-  const rentenberechnung = vorhanden.reduce((s, a) => s + (a.sv.bemessung.arbeitnehmer !== null ? a.svBrutto : a.sv.bemessung.rvAv), 0);
   const betrag = (cents: Cents) =>
     offen ? feld("", "", { fehlt: true, hinweis: "siehe Hinweise" }) : feld("", vollerEuro(cents), { hinweis: "volle Euro (§ 5 Abs. 4 DEÜV)" });
   const felder: Feld[] = [
     { ...betrag(beitragspflichtig), name: "Beitragspflichtiges Bruttoarbeitsentgelt in Euro" },
-    feld("Kennzeichen Übergangsbereich", offen ? "" : kennzeichen, { hinweis: "0 kein, 1 in allen Monaten, 2 in einzelnen Monaten im Übergangsbereich" }),
-    ...(kennzeichen !== "0" ? [{ ...betrag(rentenberechnung), name: "Entgelt Rentenberechnung in Euro" }] : []),
+    feld("Kennzeichen Übergangsbereich", offen ? "" : "0", { hinweis: "0 kein Übergangsbereich" }),
   ];
   return { abschnitt: { titel: "Entgelt", felder }, hinweise };
 }
@@ -153,14 +144,6 @@ function meldesachverhalt(art: MeldungArt, p: SvPerson, von: string, bis: string
   ];
   if (art === "anmeldung") {
     felder.push(feld("Staatsangehörigkeit", "", { hinweis: "kennt Haben nicht; Schlüssel im Portal wählen (§ 28a Abs. 3 Satz 2 Nr. 1 f SGB IV)" }));
-    if (p.lohn.art === "beschaeftigt") {
-      felder.push(
-        feld("Statuskennzeichen", "", {
-          hinweis:
-            "nur bei Ehegatte, Lebenspartner oder Abkömmling des Arbeitgebers (1) oder geschäftsführendem GmbH-Gesellschafter (2), § 28a Abs. 3 Satz 2 Nr. 1 d und e SGB IV; kennt Haben nicht",
-        }),
-      );
-    }
     if (p.lohn.art === "minijob") {
       felder.push(
         feld("Befreiung von der Rentenversicherungspflicht", p.lohn.minijob.rvBefreit ? "ja" : "nein", {
@@ -289,7 +272,7 @@ export function jahresmeldung(e: MeldungenEingabe, jahr: number): DeuevMeldung {
  */
 export function meldungen(e: MeldungenEingabe, bisJahr: number): DeuevMeldung[] {
   const { lohn } = e.person;
-  if (lohn.art === "ggf") return [];
+  if (lohn.art !== "minijob") return [];
   const liste = [anmeldung(e), sofortmeldung(e)];
   const ab = abmeldung(e);
   const erstes = Number(lohn.eintritt.slice(0, 4));

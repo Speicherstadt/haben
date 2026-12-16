@@ -3515,6 +3515,13 @@
       "when": 1797412063746,
       "tag": "0501_jahresabschluss_dokumente",
       "breakpoints": true
+    },
+    {
+      "idx": 502,
+      "version": "7",
+      "when": 1797416347587,
+      "tag": "0502_lohn_stufe_c_bestand",
+      "breakpoints": true
     }
   ]
 }
