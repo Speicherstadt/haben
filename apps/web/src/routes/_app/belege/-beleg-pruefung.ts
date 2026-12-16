@@ -325,10 +325,6 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
     dueDate: f.dueDate || null,
     serviceFrom: f.serviceFrom || null,
     serviceTo: f.serviceTo || null,
-    // Kontierung steht in den Positionen (#1975)
-    category: null,
-    ownAccountId: null,
-    privateShare: 0,
     payment: f.payment,
     note: f.note,
     vorsteuerAnteil: parseVorsteuerAnteil(f.vorsteuerAnteil),
