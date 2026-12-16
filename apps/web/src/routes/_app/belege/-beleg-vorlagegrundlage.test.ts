@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ablegenGrundText, AbschlagLautSchreiben } from "./-beleg-vorlagegrundlage.tsx";
+import { ablegenGrundText, AbschlagLautSchreiben, OhnePositionen } from "./-beleg-vorlagegrundlage.tsx";
 
 describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
   it("macht aus dem gespeicherten Grund den lesbaren Text", () => {
@@ -23,5 +23,20 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(markup).toContain("12 × 121,00 €");
     expect(markup).toMatch(/121,00\s€/);
     expect(markup).toContain("Keine Buchungspositionen");
+  });
+
+  it("zeigt beim Abgelegten den Abschlag-Kasten nicht, denn abgelegt wird jedes offene Original", () => {
+    const doc = { gross: 145200, serviceFrom: "2026-01-01", serviceTo: "2026-12-31" } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const zeilen = [{ beschreibung: "12 × 121,00 €", satz: 1900, netto: 12100 }];
+    const abgelegt = renderToStaticMarkup(createElement(OhnePositionen, { zustand: "abgelegt", doc, zeilen }));
+    expect(abgelegt).toContain("Abgelegt als kein Buchungsbeleg");
+    expect(abgelegt).toContain("Keine Buchungspositionen: Der Beleg wird nicht gebucht.");
+    expect(abgelegt).not.toContain("Abschlag laut Schreiben");
+    expect(abgelegt).not.toContain("gebucht wird über den Dauerbeleg");
+    expect(abgelegt).not.toContain("1.452,00");
+    // Übernommen gilt weiter der Kasten laut Schreiben mit Verweis auf den Dauerbeleg
+    const übernommen = renderToStaticMarkup(createElement(OhnePositionen, { zustand: "in_vorlage", doc, zeilen }));
+    expect(übernommen).toContain("Abschlag laut Schreiben");
+    expect(übernommen).toContain("Keine Buchungspositionen: Der Beleg wird nicht gebucht, gebucht wird über den Dauerbeleg.");
   });
 });
