@@ -30,13 +30,14 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     expect(await gleichzeitig(protokoll, () => vonHand(konto, vorzeichen * 100_00, ziel), await weitereZahlung(ziel, vorzeichen * 19_00))).toEqual([]);
   });
 
+  const zahlung = async (id: string, amount: number) => {
+    const [r] = await sql<{ number: string }[]>`select number from invoices where id = ${id}`;
+    return { ...zeile(tag, id, amount), counterpartyName: "Nordwerk GmbH", purpose: `Rechnung ${r!.number}` };
+  };
+
   it("bestätigt beide Vorschläge vor einer weiteren Zahlung auf die zweite Rechnung", async () => {
     const erste = await festeRechnung(100_00);
     const zweite = await festeRechnung(200_00);
-    const zahlung = async (id: string, amount: number) => {
-      const [r] = await sql<{ number: string }[]>`select number from invoices where id = ${id}`;
-      return { ...zeile(tag, id, amount), counterpartyName: "Nordwerk GmbH", purpose: `Rechnung ${r!.number}` };
-    };
     const { ids } = await kontoMit("fints", [await zahlung(erste, 119_00), await zahlung(zweite, 238_00)]);
     const weitere = await weitereZahlung({ kind: "invoice", invoiceId: zweite }, 38_00);
     const fehler = await gleichzeitig(protokoll, () => bank.bestaetigeVorschlaege(ACTOR, ids), weitere);
@@ -91,6 +92,14 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     };
     expect(await gleichzeitig(protokoll, vorgang, pruefen, { zweiterWartet: false })).toEqual([]);
   }
+
+  it("sperrt die Aufteilung eines späteren Vorschlags samt Korrektur", async () => {
+    const erste = await festeRechnung(100_00);
+    const zweite = await festeRechnung(200_00);
+    const korrektur = await festeRechnung(-20_00, zweite);
+    const { ids } = await kontoMit("fints", [await zahlung(erste, 119_00), await zahlung(zweite, 214_20)]);
+    await gesperrt(() => bank.bestaetigeVorschlaege(ACTOR, ids), [erste, zweite, korrektur]);
+  });
 
   it("sperrt auch beim Aufheben alle Rechnungen einer Aufteilung vor der ersten Gegenzeile", async () => {
     const rechnungen = [await festeRechnung(50_00), await festeRechnung(50_00)];
