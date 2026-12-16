@@ -5,7 +5,8 @@ import { z } from "zod";
 import { ActionBar } from "../../../components/ActionBar.tsx";
 import { DAUERBELEG_FORM_ID, DauerbelegForm } from "../../../components/DauerbelegForm.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { type DauerbelegValues, dauerbelegFormData, leererDauerbeleg } from "../../../lib/dauerbeleg.ts";
+import { dauerbelegFormData } from "../../../lib/dauerbeleg.ts";
+import { type DauerbelegValues, leererDauerbeleg } from "../../../lib/dauerbeleg-werte.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegForm, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 

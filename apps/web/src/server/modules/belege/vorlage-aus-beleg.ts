@@ -1,7 +1,7 @@
 import { type Cents, kategorienMit, taxOf } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { type DauerbelegValues, naechsterMonatserster } from "../../../lib/dauerbeleg.ts";
+import { type DauerbelegValues, naechsterMonatserster } from "../../../lib/dauerbeleg-werte.ts";
 import { formatSize } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { angekuendigterAbschlagSql, inVorlageSql } from "../../db/vorlagegrundlage.ts";
