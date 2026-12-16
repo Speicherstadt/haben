@@ -32,8 +32,8 @@ modus = "system"
 [[links]]
 name = "Zum Kundenportal"
 url = "https://portal.example/"
-position = "davor"
-oeffnen = "hier"
+position = "before"
+open = "same-tab"
 
 [[links]]
 name = "Hilfeseite"
@@ -42,7 +42,7 @@ url = "https://hilfe.example/"
 [[links]]
 name = "Archiv der Kanzlei"
 url = "https://archiv.example/"
-oeffnen = "rahmen"
+open = "frame"
 `,
     );
     writeFileSync(

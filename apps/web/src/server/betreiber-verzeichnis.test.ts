@@ -166,8 +166,8 @@ it("liefert Betreiber-CSS auch ohne Schrift und ändert die Prüfsumme nach dem 
 const portal = `[[links]]
 name = "  Portal "
 url = "https://portal.example"
-position = "davor"
-oeffnen = "hier"
+position = "before"
+open = "same-tab"
 `;
 
 function mitLinks(toml: string) {
@@ -196,12 +196,18 @@ url = "https://hilfe.example"
 [[links]]
 name = "Archiv"
 url = "https://archiv.example"
-oeffnen = "rahmen"
-position = "davor"`);
+open = "frame"
+position = "before"
+[[links]]
+name = "Konto"
+url = "https://konto.example"
+position = "after"
+open = "new-tab"`);
   expect(links).toEqual([
     { id: "betreiber-1", name: "Portal", url: "https://portal.example/", position: "before", openMode: "same_tab" },
     { id: "betreiber-2", name: "Hilfe", url: "https://hilfe.example/", position: "after", openMode: "new_tab" },
     { id: "betreiber-3", name: "Archiv", url: "https://archiv.example/", position: "before", openMode: "frame" },
+    { id: "betreiber-4", name: "Konto", url: "https://konto.example/", position: "after", openMode: "new_tab" },
   ]);
   expect(JSON.stringify(marke)).toBe("{}");
 });
@@ -212,8 +218,11 @@ it.each([
   ["url", "ftp://daten.example", "https://"],
   ["url", "https://test:wort@daten.example", "Passwort"],
   ["url", "https://buchhaltung.example:443/a", "andere"],
-  ["position", "oben", "davor"],
-  ["oeffnen", "fenster", "rahmen"],
+  ["position", "oben", "before oder after"],
+  ["position", "davor", "before oder after"],
+  ["open", "fenster", "same-tab, new-tab oder frame"],
+  ["open", "same_tab", "same-tab, new-tab oder frame"],
+  ["oeffnen", "hier", "unbekannt"],
   ["ziel", "tab", "unbekannt"],
 ])("nennt bei ungültigem Feld %s am zweiten Link Datei, Eintrag und Grund", (feld, wert, grund) => {
   const zweite = { name: "Hilfe", url: "https://hilfe.example", [feld]: wert };
