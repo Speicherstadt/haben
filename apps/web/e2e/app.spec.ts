@@ -1031,10 +1031,16 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
   // Die überfällige Ausgabe steht als offener Posten bereit
   const offen = page.getByRole("region", { name: "Offene Posten übernehmen" });
   await expect(offen).toContainText("2025-4711");
-  // Stichtag: letzter Tag der alten Buchhaltung; im Einzelunternehmen wählbar, gebucht wird am Tag danach
-  await offen.getByLabel("Stichtag (letzter Tag der alten Buchhaltung)").fill(`${YEAR - 1}-12-30`);
-  await offen.getByRole("button", { name: "Stichtag ändern" }).click();
-  await expect(offen).toContainText(`Stichtag 30.12.${YEAR - 1}`);
+  // Stichtag: letzter Tag der alten Buchhaltung; im Einzelunternehmen wählbar, gebucht wird am Tag danach.
+  // Der Vorschlag hängt vom letzten übernommenen Beleg ab: Kommt das Neuladen nach dem Abruf erst nach dem Tippen an,
+  // baut es das Formular mit neuem Vorschlag neu auf, und der getippte Stichtag ist weg.
+  await expect(async () => {
+    if ((await offen.getByText(`Stichtag 30.12.${YEAR - 1}`).count()) === 0) {
+      await offen.getByLabel("Stichtag (letzter Tag der alten Buchhaltung)").fill(`${YEAR - 1}-12-30`, { timeout: 2_000 });
+      await offen.getByRole("button", { name: "Stichtag ändern" }).click({ timeout: 2_000 });
+    }
+    await expect(offen).toContainText(`Stichtag 30.12.${YEAR - 1}`, { timeout: 5_000 });
+  }).toPass();
   await expect(offen).toContainText(`Gebucht wird zum 31.12.${YEAR - 1}`);
   await expect(offen).toContainText("2025-4711");
   // Nach der ersten Übernahme steht der Stichtag fest: kein „Stichtag ändern“ mehr, der Grund steht im Text

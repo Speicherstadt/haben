@@ -80,10 +80,10 @@ async function postenAnlegen(): Promise<Posten> {
     invoiceNumber: "L-4711",
     documentDate: "2026-10-03",
     dueDate: null,
-    category: "software",
     payment: "bank",
     note: "",
     amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    positions: [{ category: "software", taxRate: 1900, net: 10_000 }],
   });
   await documents.bookDocument(actor, beleg);
   return { rechnung: rechnung.id, nummer: rechnung.number ?? "", beleg };
@@ -231,6 +231,9 @@ async function dienstleisterEintragen(page: Page, kontoId: string) {
   }
   await expect(umsaetze.locator(".tx-row", { hasText: "Provision Oktober" })).toContainText("von Hand · Provision Oktober");
   const zuordnung = page.getByRole("complementary", { name: "Zuordnung" });
+  // Der zweite Umsatz ist erst mit der Antwort des Servers gewählt: Bis dahin steht die Zuordnung noch auf dem ersten, der
+  // dieselbe Fundstelle trägt, und „Fundstelle ändern“ öffnet dessen Formular, das beim Wechsel auf den neuen verschwindet
+  await expect(zuordnung).toContainText("Kontogebühr Oktober");
   await expect(zuordnung).toContainText("Fundstelle: Abrechnung 10/2026, Zeile 2");
   await zuordnung.getByRole("button", { name: "Fundstelle ändern" }).click();
   await expect(zuordnung.getByLabel("Fundstelle in der Kontoübersicht des Anbieters")).toHaveValue("Abrechnung 10/2026, Zeile 2");

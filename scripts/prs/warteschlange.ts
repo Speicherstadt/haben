@@ -5,6 +5,8 @@ export type Kandidat = Pick<PullRequest, "number" | "headRefOid" | "isDraft" | "
   headRefName: string;
   baseRefName: string;
   files: Datei[];
+  baseRef?: { target: { oid: string } } | null;
+  analyse?: { hinweise: string[]; gruende: string[]; geerbt: Set<string> };
 };
 type Stand = { oid: string; naechste: number };
 
@@ -28,17 +30,18 @@ function ziel(pr: Kandidat, alle: Kandidat[]) {
 function eintrag(pr: Kandidat, alle: Kandidat[], folge: number[], pause: number[]) {
   const sql = new Set(migrationen(pr.files));
   if (!sql.size) return [];
-  const neu = pr.files.filter((f) => sql.has(f.path) && f.changeType === "ADDED");
+  const neu = pr.files.filter((f) => sql.has(f.path) && !pr.analyse?.geerbt.has(f.path) && f.changeType === "ADDED");
   const ids = neu
     .map((f) => f.path.match(/\/(\d{4})_/)?.[1])
     .filter((id) => id !== undefined)
     .sort();
   const gruende = [
     ...ziel(pr, alle),
+    ...(pr.analyse?.gruende ?? []),
     ...(pr.isDraft ? ["Entwurf"] : []),
     ...(pause.includes(pr.number) ? ["Pausiert"] : []),
     ...(folge.length && !folge.includes(pr.number) ? ["Nicht eingeordnet"] : []),
-    ...(ids.length !== sql.size ? ["SQL-Änderung von Hand prüfen"] : []),
+    ...(ids.length + (pr.analyse?.geerbt.size ?? 0) !== sql.size ? ["SQL-Änderung von Hand prüfen"] : []),
   ];
   return [{ pr, ids, gruende }];
 }
@@ -46,7 +49,7 @@ function eintrag(pr: Kandidat, alle: Kandidat[], folge: number[], pause: number[
 type Eintrag = ReturnType<typeof eintrag>[number];
 
 function hinweise({ pr, ids, gruende }: Eintrag, eintraege: Eintrag[], stand: Stand) {
-  const liste = [...gruende];
+  const liste = [...gruende, ...(pr.analyse?.hinweise ?? [])];
   if (pr.isCrossRepository) liste.push("Fork");
   if (pr.mergeable === "CONFLICTING") liste.push("Mergekonflikt");
   else if (pr.mergeable !== "MERGEABLE") liste.push("Merge-Status offen");

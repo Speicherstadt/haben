@@ -53,18 +53,22 @@ Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreibe
 - geänderte, gelöschte oder fehlende Einträge im Änderungsprotokoll,
 - gelöschte festgeschriebene Datensätze, aufgehobene Festschreibungen und Siegel, deren Dokument verändert wurde („Inhalt passt nicht zum Siegel“) oder fehlt, samt PDF, auf das es verweist,
 - festgeschriebene Datensätze, deren Daten nicht mehr zu ihrem versiegelten Dokument passen („Tabellen weichen vom Dokument ab“): Das Siegel ist dann heil, geändert wurden die Daten, aus denen Haben liest,
-- Zeilen, die nur angehängt werden dürfen, aber fehlen oder von ihrem Eintrag im Protokoll abweichen,
+- nur anhängbare Zeilen ohne eigenes Siegel, die fehlen oder von ihrem Eintrag im Protokoll abweichen,
 - abgeschaltete, fehlende oder veränderte Sperren und Datenbankobjekte, die sie umgehen könnten,
-- den letzten Lauf der Dateiprüfung mit jeder fehlenden, veränderten oder nicht lesbaren Datei; „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
+- den letzten Lauf der Dateiprüfung mit der Zahl fehlender, veränderter oder nicht lesbarer Dateien. Bei mehr als 100 Befunden zeigt Haben die ersten 100 einzeln an. „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
 
-Unter den Befunden steht die **Prüfsumme der Sperren**. Jedes Release nennt sie in den Versionshinweisen auf GitHub; stimmt sie überein, gleichen die Sperren deiner Datenbank den ausgelieferten.
+Die Prüfung zeigt auch Anzahl und Größe [verwaister Dateien](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen). Sie können etwa nach einem abgebrochenen Upload zurückbleiben. Das ist ein Hinweis für den Betrieb. Haben löscht sie bei der Prüfung nicht.
+
+Kann Haben bei einer nur anhängbaren Zeile ohne eigenes Siegel den Eintrag zum Anlegen nicht lesen, nennt es die Nummer des Eintrags im Protokoll und prüft die übrigen Zeilen derselben Tabelle weiter.
+
+Unter den Befunden steht die **Prüfsumme der Sperren**. Jedes Release nennt sie in den Versionshinweisen auf GitHub. Stimmt sie überein, gleichen die Sperren deiner Datenbank den ausgelieferten.
 
 Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nummer Haben inzwischen selbst verwendet (außer einer, die wie das Konto der Elternkategorie zählt, siehe [Eigene Konten](#eigene-konten)), auch archivierte und aus früheren Kontenrahmen. Liegt die Nummer in einer Gruppe der [Hinzurechnung bei der Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug), die Elternkategorie aber nicht, steht das dabei. Eine Kollision ist kein Hinweis auf eine beschädigte Kette, kann aber Auswertungen verfälschen: Kläre die Zuordnung mit deiner Steuerberatung. Archivieren allein löst sie nicht.
 
-**Was die Kette nicht kann:** Sie verhindert keine Änderung, sie macht sie sichtbar. Wer vollen Zugriff hat, kann nach einer Änderung auch Kette und Siegel neu berechnen; wer Sperren abschaltet, Daten ändert und sie unverändert wieder einschaltet, hinterlässt an den Sperren keinen Befund. Das fällt nur mit einem Prüfwert auf, der außerhalb des Servers liegt. Deshalb:
+**Was die Kette nicht kann:** Sie verhindert keine Änderung, sie macht sie sichtbar. Wer vollen Zugriff hat, kann nach einer Änderung auch Kette und Siegel neu berechnen; wer Sperren abschaltet, Daten ändert und sie unverändert wieder einschaltet, hinterlässt an den Sperren keinen Befund. Das fällt nur mit einem Prüfwert auf, der außerhalb des Servers liegt. Hebe den Prüfwert deshalb separat auf.
 
-- schickt Haben den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat (abschaltbar unter Einstellungen › E-Mail); die Mail prüft vorher Kette, Siegel, Sperren und Dateien und nennt Befunde, auch wenn die Prüfung scheitert,
-- steht er im Jahresarchiv in `protokoll/pruefwert.txt`.
+- Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen Befund meldet oder es verwaiste Dateien gibt (abschaltbar unter Einstellungen › E-Mail). Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
+- Im Jahresarchiv steht der Prüfwert in `protokoll/pruefwert.txt`.
 
 Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht. Stärker sind schreibgeschützte Backups (z. B. Object Lock).
 
@@ -341,6 +345,26 @@ als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 Unter **Auswertungen › Kostenstellen** siehst du gebuchte Aufwendungen je Jahr oder Monat und gelangst von der
 Kostenstelle zur Journalbuchung. Die Ansicht umfasst auch Abschreibungen und weist „Ohne Kostenstelle“ getrennt aus.
 Die Summen folgen dem Buchungsdatum. Die EÜR berechnet ihre Werte weiterhin nach Zu- und Abfluss.
+
+### Sphären
+
+Für eine steuerbegünstigte GmbH oder UG kannst du unter **Einstellungen › Eigene Konten › Kostenstellen** die **Sphären** einschalten. Wähle die Sphäre beim Anlegen einer KOST1-Kostenstelle aus. Die Kennung allein ordnet ihr keine Sphäre zu. Der DATEV-Export übergibt die Kennung unverändert.
+
+| Zuordnung | Standardkennung für KOST1 |
+| --- | --- |
+| Ideeller Bereich | `1` |
+| Vermögensverwaltung | `2` |
+| Zweckbetrieb | `3`, weitere Zweckbetriebe `31` bis `39` |
+| Wirtschaftlicher Geschäftsbetrieb | `4`, weitere Geschäftsbetriebe `41` bis `49` |
+| Sammelposten für Ungeklärtes und gemeinsame Kosten | `9` |
+
+Wähle **Sammelposten** beim Anlegen ausdrücklich aus. Eine vorhandene `9` ohne Zuordnung bleibt unter **KOST1 ohne Sphäre**.
+
+Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im selben Feld nicht erneut vergeben. Ist eine Standardkennung belegt, vereinbare mit der Kanzlei eine freie Kennung, etwa `KULTUR`. Eine Standardkennung kannst du ohne Zuordnung oder mit der Zuordnung aus der Tabelle anlegen.
+
+Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und der Bericht. Gespeicherte Zuordnungen bleiben erhalten. Ein alter Link zum Bericht öffnet dann die Übersicht der Auswertungen.
+
+Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind KOST1 an Rechnungspositionen und an Bankbuchungen ohne Beleg, eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
 
 ## Buchungssätze
 

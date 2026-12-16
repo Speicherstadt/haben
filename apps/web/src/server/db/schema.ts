@@ -31,11 +31,13 @@ import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@h
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
+  BERICHTIGUNG_15A_GRUND_KEYS,
   CAR_DRIVE_KEYS,
   INVOICE_PAYMENT_METHODS,
   PAYMENT_METHODS,
   PRICE_MODES,
   RECHTSFORM_KEYS,
+  SPHAEREN_AUSWAHL,
   TAX_TREATMENT_KEYS,
   SELF_ASSESSED_TAX_KEYS,
   EXCHANGE_RATE_SOURCE_KEYS,
@@ -251,6 +253,8 @@ export const company = pgTable(
     mcpEnabled: boolean("mcp_enabled").notNull().default(false),
     /** Das Finanzamt hat den Tageskurs statt der monatlichen USt-Umrechnungskurse gestattet (§ 16 Abs. 6 Satz 3 UStG) */
     tageskurs: boolean("tageskurs").notNull().default(false),
+    /** GmbH und UG: Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen und auswerten (#497); wirkt nur bei Kapitalgesellschaften (sphaerenAktiv) */
+    sphaeren: boolean("sphaeren").notNull().default(false),
     /** Datenschutzhinweise der Finanzverwaltung vor der ersten Nutzung von ERiC bestätigt (ERiC-Lizenz § 5) */
     elsterDatenschutzAt: timestamp("elster_datenschutz_at", { withTimezone: true }),
     /** Nur bewusstes Speichern der Firmendaten; Verwaltungsupdates bestätigen keinen Steuerstatus. */
@@ -402,6 +406,12 @@ export const vatReturns = pgTable(
     kz50: bigint("kz50", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Abzug der Sondervorauszahlung (Dauerfristverlängerung) in der letzten Voranmeldung des Jahres */
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /**
+     * Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand (#3144): positiv nachträglich abziehbar, negativ
+     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung.md, Versiegelte
+     * Tabellen ändern); leer zählt wie 0.
+     */
+    kz64: bigint("kz64", { mode: "number" }).$type<Cents>(),
     kz83: bigint("kz83", { mode: "number" }).$type<Cents>().notNull().default(0),
     status: vatReturnStatusEnum("status").notNull().default("draft"),
     /** Berichtigte Anmeldung (Kz 10) */
@@ -441,6 +451,7 @@ export const vatReturns = pgTable(
       kz62?: Cents;
       kz50?: Cents;
       kz39?: Cents;
+      kz64?: Cents;
       kz83: Cents;
     }>(),
     correctsId: uuid("corrects_id"),
@@ -758,6 +769,47 @@ export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Berichtigung des Vorsteuerabzugs nach § 15a UStG für die Umsatzsteuererklärung eines Jahres, wie die Steuerberatung sie
+ * gerechnet hat (#3144): je Art des Wirtschaftsguts die nachträglich abziehbaren und die zurückzuzahlenden Beträge, die Gründe
+ * und eine Begründung. Haben rechnet § 15a nicht (#1810). Änderbar, jede Änderung steht im Audit-Log; was übermittelt ist,
+ * steht in `annual_submissions`.
+ */
+export const inputTaxAdjustments = pgTable(
+  "input_tax_adjustments",
+  {
+    year: smallint("year").primaryKey(),
+    /** Grundstücke und Gebäude (§ 15a Abs. 1 Satz 2 UStG): E3008701 nachträglich abziehbar, E3008702 zurückzuzahlen */
+    realEstateDeductible: bigint("real_estate_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    realEstateRepayable: bigint("real_estate_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Andere Wirtschaftsgüter und sonstige Leistungen (§ 15a Abs. 1 Satz 1 UStG): E3008801, E3008802 */
+    otherDeductible: bigint("other_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    otherRepayable: bigint("other_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Nur einmalig verwendete Wirtschaftsgüter und sonstige Leistungen (§ 15a Abs. 2 UStG): E3008803, E3008804 */
+    singleUseDeductible: bigint("single_use_deductible", { mode: "number" }).$type<Cents>().notNull().default(0),
+    singleUseRepayable: bigint("single_use_repayable", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Gründe wie im Vordruck (BERICHTIGUNG_15A_GRUENDE); die Art der Wirtschaftsgüter folgt aus den Beträgen */
+    reasons: text("reasons", { enum: BERICHTIGUNG_15A_GRUND_KEYS }).array().notNull().default(sql`'{}'::text[]`),
+    /** Begründung der Nutzungsänderung aus anderen Gründen, geht an ELSTER (E3008402) */
+    otherReason: text("other_reason"),
+    /** Begründung des Eintrags, etwa woher die Beträge stammen; nur in Haben */
+    note: text("note").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("input_tax_adjustments_year", sql`${t.year} between 2000 and 2100`),
+    check(
+      "input_tax_adjustments_amounts",
+      sql`${t.realEstateDeductible} >= 0 and ${t.realEstateRepayable} >= 0 and ${t.otherDeductible} >= 0 and ${t.otherRepayable} >= 0 and ${t.singleUseDeductible} >= 0 and ${t.singleUseRepayable} >= 0`,
+    ),
+    check(
+      "input_tax_adjustments_reasons",
+      // Aus der Konstante, damit Typ und Datenbank dieselben Gründe kennen; ein neuer Grund braucht trotzdem eine Migration
+      sql`${t.reasons} <@ array[${sql.raw(BERICHTIGUNG_15A_GRUND_KEYS.map((grund) => `'${grund}'`).join(", "))}]::text[]`,
+    ),
+  ],
+);
 
 /**
  * Restlaufzeiten der Forderungen und Verbindlichkeiten einer GmbH oder UG zum 31.12. des Jahres, wie die Nutzerin sie
@@ -1229,6 +1281,31 @@ export const auditLog = pgTable(
   (t) => [index("audit_log_at").on(t.at), index("audit_log_row").on(t.tableName, t.rowId), uniqueIndex("audit_log_seq").on(t.seq)],
 );
 
+/** Stand ab dem Tag der Umstellung oder dem angegebenen Tag. Die ID ist die Kettenposition der Firmendaten (#2843). */
+export const kleinunternehmerChanges = pgTable(
+  "kleinunternehmer_changes",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .references(() => auditLog.seq),
+    effectiveDate: date("effective_date", { mode: "string" }).notNull(),
+    kleinunternehmer: boolean("kleinunternehmer").notNull(),
+    explicitDate: boolean("explicit_date").notNull(),
+    /** Eine unbestätigte Neuanlage zählt nur für die strenge Sperre ab ihrem Tag, außer die Firma hat die Vorgabe schon benutzt. */
+    source: text("source", { enum: ["setting", "used_default", "reset"] })
+      .notNull()
+      .default("setting"),
+  },
+  (t) => [
+    check("kleinunternehmer_changes_date", sql`isfinite(${t.effectiveDate}) and ${t.effectiveDate} >= '0001-01-01'`),
+    check(
+      "kleinunternehmer_changes_source",
+      sql`${t.source} = 'setting' or (${t.source} in ('used_default', 'reset') and not ${t.kleinunternehmer} and not ${t.explicitDate})`,
+    ),
+    check("kleinunternehmer_changes_explicit", sql`not ${t.kleinunternehmer} or not ${t.explicitDate}`),
+  ],
+);
+
 /** Kopf der Kette im Audit-Log, genau eine Zeile; nur der Trigger auf audit_log schreibt sie fort. */
 export const auditChain = pgTable(
   "audit_chain",
@@ -1444,6 +1521,8 @@ export const costCenters = pgTable(
     dimension: text("dimension", { enum: ["kost1", "kost2"] }).notNull(),
     code: text("code").notNull(),
     name: text("name").notNull(),
+    /** Sphäre einer steuerbegünstigten Körperschaft (#497), nur an KOST1 und fest ab dem Anlegen; null = keine Zuordnung */
+    sphaere: text("sphaere", { enum: SPHAEREN_AUSWAHL }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1453,6 +1532,19 @@ export const costCenters = pgTable(
     check("cost_centers_dimension", sql`${t.dimension} in ('kost1', 'kost2')`),
     check("cost_centers_code", sql`${t.code} ~ '^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$' and ${t.code} = btrim(${t.code})`),
     check("cost_centers_name", sql`length(btrim(${t.name})) between 1 and 80`),
+    // Nur Standardkennungen sind reserviert (sphaerenKennungProblem in @haben/core).
+    check(
+      "cost_centers_sphaere",
+      sql`${t.sphaere} is null or (${t.dimension} = 'kost1' and
+        ${t.sphaere} in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and
+        ${t.sphaere} = case
+        when ${t.code} = '1' then 'ideell'
+        when ${t.code} = '2' then 'vermoegensverwaltung'
+        when ${t.code} ~ '^3[1-9]?$' then 'zweckbetrieb'
+        when ${t.code} ~ '^4[1-9]?$' then 'wirtschaftlich'
+        when ${t.code} = '9' then 'sammelposten'
+        else ${t.sphaere} end)`,
+    ),
     uniqueIndex("cost_centers_dimension_code_key").on(t.dimension, t.code),
   ],
 );
@@ -1703,6 +1795,8 @@ export const invoices = pgTable(
     serviceDate: date("service_date", { mode: "string" }),
     /** Meldezeitpunkt für Kz 41 und ZM, beim Festschreiben bestimmt. Bestandsrechnungen zählen weiterhin nach Rechnungsdatum. */
     igDeliveryReportDate: date("ig_delivery_report_date", { mode: "string" }),
+    /** EU-Anforderung des Einzelunternehmens: die Meldung folgt erst der Schlusslieferung (#2862). */
+    igAdvanceOnDelivery: boolean("ig_advance_on_delivery"),
     paymentTermDays: smallint("payment_term_days").notNull().default(14),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     /**
@@ -2742,8 +2836,8 @@ export const gbrAssignments = pgTable(
 );
 
 /**
- * Abgeschlossene Geschäftsjahre (GmbH, UG). Nur anhängen; ein Trigger lehnt danach jede Buchung mit Datum im Jahr ab und
- * hält beim Abschluss Zahl und Prüfwert der Buchungen fest (SHA-256 über ihren Inhalt, gerechnet wie ihre Siegel, drizzle/0098).
+ * Abgeschlossene Geschäftsjahre (GmbH, UG). Nur anhängen. Ein Trigger sperrt weitere Buchungen im Jahr (0098).
+ * Der Abschluss hält Anzahl und Prüfwert der Buchungen fest. Seit 0501 geht der Prüfwert über ihre Siegeldokumente.
  */
 export const yearClosings = pgTable("year_closings", {
   year: integer("year").primaryKey(),
@@ -2991,6 +3085,20 @@ export const documents = pgTable(
      * Standardwert, damit ältere Siegel gültig bleiben.
      */
     statedGross: bigint("stated_gross", { mode: "number" }).$type<Cents>(),
+    /**
+     * Abrechnung über einen Zeitraum (#3005): die drei Zeilen des Belegs (Aufwand, Zahlungen, Saldo) und die Summe der
+     * Kostenpositionen. Der Betrag des Belegs ist die Differenz aus Aufwand und Zahlungen; die Positionen bleiben die
+     * Aufstellung der Kosten und werden nicht gebucht. null = keine Abrechnung. Ohne Standardwert, damit ältere Siegel gültig
+     * bleiben; Beträge in Cent. Aufwand und Zahlungen ohne Vorzeichen wie der Beleg sie druckt, `saldo` mit dem Vorzeichen
+     * des Rechenwegs (Guthaben negativ), damit die Richtung das Speichern übersteht (#3212).
+     */
+    abrechnung: jsonb("abrechnung").$type<{
+      aufwand: Cents;
+      zahlungen: Cents[];
+      saldo: Cents | null;
+      kostensumme: Cents;
+      betrag: Cents;
+    }>(),
     /** Bei Kategorie „anlage“: Angaben für die Anlage, die beim Buchen entsteht */
     asset: jsonb("asset").$type<{ name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null }>(),
     /** Beim Buchen festgehalten: false ohne Vorsteuerabzug (Kleinunternehmer, Firmenvorgabe oder am Beleg), dann ist die Steuer Teil des Aufwands */
@@ -4061,6 +4169,22 @@ export const allocations = pgTable(
     foreignKey({ name: "allocations_reassigns_fk", columns: [t.reassignsId], foreignColumns: [t.id] }),
     foreignKey({ name: "allocations_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
   ],
+);
+
+/** Externe Abrechnungen einer steuerfreien Direktbuchung. Nur anhängen, auch nach Aufhebung bleibt der Bezug zum Original. */
+export const allocationFiles = pgTable(
+  "allocation_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    allocationId: uuid("allocation_id")
+      .notNull()
+      .references(() => allocations.id),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("allocation_files_unique").on(t.allocationId, t.sha256), index("allocation_files_sha256").on(t.sha256)],
 );
 
 /**
@@ -5668,7 +5792,7 @@ export interface FileCheckProblem {
 
 /**
  * Läufe der Vollprüfung der Dateien im Dokumentenspeicher (modules/auswertungen/file-integrity.ts, #857): Zeitpunkt,
- * Anzahl der geprüften Dateien und die ersten Befunde. „Kette prüfen“ und die Wochenmail zeigen den letzten Lauf.
+ * Anzahl der geprüften Dateien, die ersten Befunde und der Platzbedarf verwaister Dateien.
  * Betriebsdaten wie backup_status: ohne Audit-Log und Siegel, sonst stünde jeder Lauf in der Kette.
  */
 export const fileChecks = pgTable(
@@ -5681,6 +5805,9 @@ export const fileChecks = pgTable(
     /** Dateien mit Befund; gespeichert sind höchstens die ersten MAX_FILE_PROBLEMS */
     problemCount: integer("problem_count").notNull(),
     problems: jsonb("problems").$type<FileCheckProblem[]>().notNull(),
+    /** Verwaiste Dateien samt temporären Resten. Bei früheren Läufen unbekannt. */
+    orphanCount: integer("orphan_count"),
+    orphanBytes: bigint("orphan_bytes", { mode: "number" }),
   },
   (t) => [index("file_checks_at").on(t.at)],
 );

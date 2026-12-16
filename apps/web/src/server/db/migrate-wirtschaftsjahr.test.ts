@@ -22,6 +22,8 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0490 und 0491: Wirtschaftsjahr (P
     kette: { seq: number; row_hash: string }[];
     pruefwert: { entries: number; digest: string }[];
   };
+  /** Was 0490 und 0491 ins Audit-Log schreiben, gelesen vor den späteren Migrationen */
+  let protokoll: { table_name: string; action: string }[];
   const ANLAGE = { ende: "00000000-0000-4000-8000-0000000000a1", anfang: "00000000-0000-4000-8000-0000000000a2" };
 
   beforeAll(async () => {
@@ -30,15 +32,18 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0490 und 0491: Wirtschaftsjahr (P
     await admin`drop database if exists ${admin(name)} with (force)`;
     await admin`create database ${admin(name)}`;
     await admin.end();
-    const vorherFolder = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
-    cpSync(MIGRATIONS, vorherFolder, { recursive: true });
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
     const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0490_wirtschaftsjahr_beginn");
-    writeFileSync(join(vorherFolder, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
+    const ersteMigrationen = (anzahl: number) => {
+      const ordner = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
+      cpSync(MIGRATIONS, ordner, { recursive: true });
+      writeFileSync(join(ordner, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, anzahl) }));
+      return ordner;
+    };
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    await migrate(drizzle(sql), { migrationsFolder: vorherFolder });
+    await migrate(drizzle(sql), { migrationsFolder: ersteMigrationen(idx) });
     await bestand();
     vorher = {
       siegel: [
@@ -47,6 +52,8 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0490 und 0491: Wirtschaftsjahr (P
       kette: [...(await sql<{ seq: number; row_hash: string }[]>`select seq, row_hash from audit_log order by seq`)],
       pruefwert: [...(await sql<{ entries: number; digest: string }[]>`select entries, digest from year_closings where year = 2025`)],
     };
+    await migrate(drizzle(sql), { migrationsFolder: ersteMigrationen(idx + 2) });
+    protokoll = [...(await sql<typeof protokoll>`select table_name, action from audit_log where seq > ${vorher.kette.at(-1)!.seq} order by seq`)];
     await migrate(drizzle(sql), { migrationsFolder: MIGRATIONS });
   }, 180_000);
 
@@ -90,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("Migrationen 0490 und 0491: Wirtschaftsjahr (P
   it("lässt Siegel, Hash-Kette und den Prüfwert des Abschlusses 2025 unverändert und meldet nichts", async () => {
     expect(await sql`select table_name, row_id, digest from seals order by table_name, row_id`).toEqual(vorher.siegel);
     expect(await sql`select seq, row_hash from audit_log where seq <= ${vorher.kette.at(-1)!.seq} order by seq`).toEqual(vorher.kette);
-    expect(await sql`select table_name, action from audit_log where seq > ${vorher.kette.at(-1)!.seq} order by seq`).toEqual([
+    expect(protokoll).toEqual([
       { table_name: "seal_formats", action: "INSERT" },
       { table_name: "seal_formats", action: "INSERT" },
     ]);

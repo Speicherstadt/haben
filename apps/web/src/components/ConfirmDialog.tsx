@@ -105,7 +105,7 @@ function OpenConfirmDialog({
         {title}
       </h2>
       <div id={bodyId} className="confirm-dialog-body">
-        {facts && (
+        {facts && facts.length > 0 && (
           <dl className="confirm-dialog-facts">
             {facts.map(({ label, value, strong }) => (
               <div key={label}>

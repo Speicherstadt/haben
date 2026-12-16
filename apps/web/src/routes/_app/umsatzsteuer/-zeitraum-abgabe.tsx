@@ -191,7 +191,6 @@ export function AbgabeSpalte({
         source={current.source}
         paidInPreviousBooks={data.filings.some((f) => f.vatReturnId === current.correctsId && f.paidInPreviousBooks)}
         blocked={dirty || stale}
-        today={data.today}
         onFiled={(altBezahlt) =>
           setNotice({
             tone: "ok",

@@ -215,7 +215,7 @@ function ZmSenden({ data }: { data: Data }) {
         />
       )}
       {!data.sent && data.zeilen.length > 0 && (
-        <ZmVermerkAbschnitt period={data.period} zeilen={data.zeilen} today={data.today} gesperrt={fehler || !data.herstellerIdConfigured} />
+        <ZmVermerkAbschnitt period={data.period} zeilen={data.zeilen} gesperrt={fehler || !data.herstellerIdConfigured} />
       )}
       {(data.submissions.length > 0 || data.vermerk) && (
         <section className="card" aria-labelledby="zm-verlauf-heading">
