@@ -356,7 +356,7 @@ test.describe("mit 20 anderen Firmen", () => {
       const antwort = await login.goto(`${adresse}/login`);
       const html = await antwort!.text();
       expect(html).toContain(`<title>Anmelden · ${PRODUKTNAME}</title>`);
-      expect(html).not.toContain("portal.example");
+      expect(html).not.toMatch(/(?:portal|hilfe|archiv)[.]example/);
       await expect(login).toHaveTitle(`Anmelden · ${PRODUKTNAME}`);
       await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-hell.svg\?v=/);
       await login.emulateMedia({ colorScheme: "dark" });
@@ -364,6 +364,7 @@ test.describe("mit 20 anderen Firmen", () => {
       await expect(login.locator('link[rel="icon"]')).toHaveAttribute("href", /symbol.svg\?v=/);
       const manifest = await anonym.request.get(`${adresse}/manifest.webmanifest`);
       expect(await manifest.json()).toMatchObject({ short_name: PRODUKTNAME });
+      expect(await manifest.text()).not.toMatch(/(?:portal|hilfe|archiv)[.]example/);
       expect((await anonym.request.get(`${adresse}/api/betreiber/betreiber.toml`)).status()).toBe(404);
     } finally {
       await anonym.close();
@@ -404,6 +405,13 @@ test.describe("mit 20 anderen Firmen", () => {
       "Archiv der Kanzlei",
       "Ablage",
     ]);
+  });
+
+  test("Betreiberlinks für denselben oder einen neuen Tab haben beim direkten Aufruf keine Rahmenseite (#3242)", async () => {
+    for (const id of ["betreiber-1", "betreiber-2"]) {
+      const antwort = await page.request.get(`${adresse}/seiten/${id}`);
+      expect(antwort.status(), id).toBe(404);
+    }
   });
 
   test("beim Instanzwechsel geht nur die eigene Seite mit (#3242)", async () => {
