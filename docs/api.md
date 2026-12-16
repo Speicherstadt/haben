@@ -472,7 +472,7 @@ Ein Dokumentenarchiv, ein Scanner mit eigenem Skript oder ein Werkzeug, das Rech
 
 - **Formate und Größe** wie beim Upload: PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML (XRechnung, ZUGFeRD), höchstens 20 MB. Haben erkennt das Format am Inhalt, nicht am Dateinamen. Genau eine Datei je Anfrage, im Feld `datei` oder `file` (für Werkzeuge mit festem Feldnamen wie [Paperless-ngx](#paperless-ngx)); beide zugleich lehnt die API mit `400` ab.
 - **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege.md#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
-- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`). Kategorie, Zahlungsweg und Buchen bleiben in Haben.
+- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), solange er keine Vorlagegrundlage ist. Ein abgelegter Beleg (`abgelegtAm`) oder ein in eine Vorlage übernommener (`inVorlage: true`) behält `status: "neu"`, ist aber nicht buchbar und steht unter „Abgelegt“ bzw. „In Vorlage übernommen“. Kategorie, Zahlungsweg und Buchen bleiben in Haben.
 - **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit.
 - **Vorbelegen** lässt sich nur eine Notiz (`note`). Lieferant, Nummer, Datum und Beträge nimmt die API bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe, und geprüft werden sie ohnehin in Haben.
 
@@ -490,6 +490,9 @@ Die Antwort ist der Beleg mit `url`, dem Link auf seine Seite in Haben, und `iss
   "id": "0c9a…",
   "filename": "rechnung.pdf",
   "status": "neu",
+  "abgelegtAm": null,
+  "abgelegtGrund": null,
+  "inVorlage": false,
   "booked": false,
   "extractionStatus": "fertig",
   "extractedBy": "zugferd",
@@ -523,11 +526,11 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 
 | `status` | Bedeutung | `booked`, `bookedAt` |
 | --- | --- | --- |
-| `neu` | „Zu prüfen“ | `false`, `null` |
+| `neu` | „Zu prüfen“; bei gesetztem `abgelegtAm` „Abgelegt“, bei `inVorlage: true` „In Vorlage übernommen“ | `false`, `null` |
 | `wartend` | freigegeben, wartet auf den [Kurs](belege-ausland.md#fremdwährung); nicht festgeschrieben, änderbar | `false`, `null` |
 | `gebucht` | festgeschrieben | `true`, Zeitpunkt |
 
-Der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon; `status=wartend` fragt sie direkt ab.
+Die Antwort nennt dazu `abgelegtAm` (Zeitpunkt der Ablage, sonst `null`), `abgelegtGrund` (Grund der Ablage, fester Wert `kein_buchungsbeleg`, optional mit Freitext hinter `: `, sonst `null`) und `inVorlage` (wahr, wenn die Datei an einem Dauerbeleg hängt und der Beleg einen angekündigten Abschlag oder „Kein Beleg?“ meldet). Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlagen, also weder abgelegt noch in Vorlage. Der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon; `status=wartend` fragt sie direkt ab.
 
 Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg ([Stornieren und neu erfassen](belege.md#stornieren-und-neu-erfassen)). Ein gebuchter Beleg ist gesperrt und versiegelt, mit seiner Referenz ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert dann weiter diesen Beleg. Löschst du einen ungebuchten Beleg in Haben, ist seine Referenz wieder frei. Die Datei selbst gibt die API nicht heraus, und ändern oder löschen lässt sich ein Beleg nur in Haben.
 

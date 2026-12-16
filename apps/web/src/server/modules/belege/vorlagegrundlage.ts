@@ -11,7 +11,6 @@ export {
   inVorlageRaw,
   inVorlageSql,
   inVorlageText,
-  vorlagegrundlageRaw,
   vorlagegrundlageSql,
   vorlagegrundlageText,
 } from "../../db/vorlagegrundlage.ts";

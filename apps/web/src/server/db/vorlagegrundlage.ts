@@ -78,5 +78,4 @@ export const inVorlageSql = (_d: typeof documents): SQL<boolean> => sql<boolean>
 export const vorlagegrundlageSql = (_d: typeof documents): SQL<boolean> => sql<boolean>`${sql.raw(vorlagegrundlageText("documents"))}`;
 
 /** Bedingung als roher Ausdruck mit Tabellen-Alias, für `db.execute` und Unterabfragen */
-export const vorlagegrundlageRaw = (tabelle: string): SQL => sql.raw(vorlagegrundlageText(tabelle));
 export const inVorlageRaw = (tabelle: string): SQL => sql.raw(inVorlageText(tabelle));

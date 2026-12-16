@@ -427,4 +427,18 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     await sql`update document_splits set own_account_id = ${konto} where document_id = ${inVorlage.id}`;
     await expect(eigeneKonten.deleteOwnAccount(actor, konto)).rejects.toThrow(/Vorlagegrundlage/);
   });
+
+  it("Schnellsuche mit Text findet verborgene Positionen nicht und nennt die sichtbare Fundstelle (Regression Such-Alias)", async () => {
+    const sha = "such-alias";
+    await vorlageAnlegen(sha);
+    const inVorlage = await beleg({ sha });
+    const normal = await beleg();
+    await splits(inVorlage.id, null, "Geheimes Objekt Nordflügel");
+    await splits(normal.id, null, "Sichtbares Objekt Nordflügel");
+
+    const verborgen = await search.searchBelege("geheimes objekt", ["documents"]);
+    expect(verborgen.documents?.hits.map((hit) => hit.id)).toEqual([]);
+    const sichtbar = await search.searchBelege("sichtbares objekt", ["documents"]);
+    expect(sichtbar.documents?.hits.map((hit) => [hit.id, hit.fundstelle])).toEqual([[normal.id, "Position: Sichtbares Objekt Nordflügel"]]);
+  });
 });
