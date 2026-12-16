@@ -316,16 +316,16 @@ Im [Betreiber-Verzeichnis](#eigene-marke) kannst du in `betreiber.toml` für jed
 [[links]]
 name = "Zurück zur Anwendung"
 url = "https://app.example.de"
-position = "davor"
-oeffnen = "hier"
+position = "before"
+open = "same-tab"
 
 [[links]]
 name = "Hilfe"
 url = "https://hilfe.example.de"
 ```
 
-- `position` setzt den Link vor die Navigation (`davor`) oder dahinter (`dahinter`, Vorgabe).
-- `oeffnen` öffnet ihn im selben Tab (`hier`), in einem neuen Tab (`tab`, Vorgabe) oder im Rahmen neben der Navigation (`rahmen`).
+- `position` setzt den Link vor die Navigation (`before`) oder dahinter (`after`, Vorgabe).
+- `open` öffnet ihn im selben Tab (`same-tab`), in einem neuen Tab (`new-tab`, Vorgabe) oder im Rahmen neben der Navigation (`frame`).
 - Für Name, Adresse und Rahmen gelten die Regeln für [eigene Seiten](eigene-seiten.md). Bei einem ungültigen Link bricht der Start ab. Die Meldung nennt die Datei, den Eintrag und den Grund. `links[2].url` meint die Adresse im zweiten Abschnitt `[[links]]`.
 
 Inhaber und Steuerberatung sehen diese Links nach der Anmeldung. Trage nur Adressen ein, die beide kennen dürfen. Die Links bleiben beim Instanzwechsel auf der jeweiligen Instanz.

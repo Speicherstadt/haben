@@ -12,8 +12,8 @@ declare const Bun: { TOML: { parse(text: string): unknown }; XML: { parse(text: 
 
 const link = z.strictObject({
   ...seitenFelder,
-  position: z.enum(["davor", "dahinter"], { error: "davor oder dahinter erwartet" }).default("dahinter"),
-  oeffnen: z.enum(["hier", "tab", "rahmen"], { error: "hier, tab oder rahmen erwartet" }).default("tab"),
+  position: z.enum(["before", "after"], { error: "before oder after erwartet" }).default("after"),
+  open: z.enum(["same-tab", "new-tab", "frame"], { error: "same-tab, new-tab oder frame erwartet" }).default("new-tab"),
 });
 
 const konfiguration = z.strictObject({
@@ -31,7 +31,7 @@ function leseToml(datei: Buffer, habenUrl?: string) {
   const daten = Bun.TOML.parse(new TextDecoder("utf-8", { fatal: true }).decode(datei));
   const result = konfiguration.safeParse(daten, { error: de().localeError });
   if (result.success) {
-    const links = result.data.links.map(({ name, url, position, oeffnen }, index): EigeneSeiteNav => {
+    const links = result.data.links.map(({ name, url, position, open }, index): EigeneSeiteNav => {
       if (!habenUrl) throw new Error("BETTER_AUTH_URL fehlt für die Prüfung der Links.");
       const geprueft = checkPageUrl(url, habenUrl);
       if (!geprueft.ok) throw new Error(`links[${index + 1}].url: ${geprueft.message}`);
@@ -40,8 +40,8 @@ function leseToml(datei: Buffer, habenUrl?: string) {
         id: `betreiber-${index + 1}`,
         name,
         url: geprueft.url,
-        position: position === "davor" ? "before" : "after",
-        openMode: oeffnen === "rahmen" ? "frame" : oeffnen === "hier" ? "same_tab" : "new_tab",
+        position,
+        openMode: open === "frame" ? "frame" : open === "same-tab" ? "same_tab" : "new_tab",
       };
     });
     return { ...result.data, links };
