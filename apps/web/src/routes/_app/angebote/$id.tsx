@@ -25,6 +25,7 @@ function QuotePage() {
         key={quote.updatedAt.toISOString()}
         action={draftAction}
         id={quote.id}
+        version={data.version}
         kind="angebot"
         initial={{
           contactId: quote.contactId,
@@ -87,7 +88,9 @@ function QuotePage() {
         articles={data.articles}
         units={data.units}
         textBlocks={data.textBlocks}
-        attachments={(aufklappen) => <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable aufklappen={aufklappen} />}
+        attachments={(aufklappen, stand) => (
+          <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable aufklappen={aufklappen} stand={stand} />
+        )}
       />
     );
   }

@@ -161,7 +161,7 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       header={header}
       check={check}
       inputs={{ header: header.values(), quantities, addedDetails, delivery }}
-      save={() => save({ data: { id: data.id, draft: draft() } })}
+      save={(basis) => save({ data: { id: data.id, draft: draft(), basis } })}
       preview={Object.values(errors).some((error) => error !== null) ? { missing: PREVIEW_INCOMPLETE } : { draft: draft() }}
       afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id }, ignoreBlocker: true })}
       contactId={data.customerContactId}

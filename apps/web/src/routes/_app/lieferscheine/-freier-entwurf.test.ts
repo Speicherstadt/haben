@@ -42,6 +42,7 @@ const data = {
   lines: [],
   overDeliveries: [],
   freeChoices: frei,
+  version: null,
 };
 
 it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (Review #3100)", () => {
