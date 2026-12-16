@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { saveDauerbeleg } from "./dauerbelege.ts";
+import { getDauerbelegForm, saveDauerbeleg } from "./dauerbelege.ts";
 
 /*
  * saveDauerbeleg ohne hochgeladene Datei (#3298): Mit `beleg` kommt die Datei aus dem Speicher (derselbe SHA-256 wie der
  * Beleg), ohne `beleg` bleibt „Ohne Dokument kein Beleg.“ Die Server Function wird mit ersetzter HTTP-Laufzeit ausgeführt.
+ * getDauerbelegForm nimmt jede Beleg-Kennung ohne Laengenrand an; unpassendes ergibt in `vorlageAusBeleg` das leere Formular.
  */
 const M = vi.hoisted(() => ({
   createDauerbeleg: vi.fn(),
@@ -16,9 +17,15 @@ const M = vi.hoisted(() => ({
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
     middleware: () => ({
-      validator: (pruefen: (data: unknown) => unknown) => ({
-        handler: (h: (args: { data: unknown; context: unknown }) => unknown) => async (args: { data: unknown; context: unknown }) =>
-          h({ ...args, data: pruefen(args.data) }),
+      validator: (pruefen: unknown) => ({
+        handler: (h: (args: { data: unknown; context: unknown }) => unknown) => async (args: { data: unknown; context: unknown }) => {
+          // Die Server Functions geben teils eine Prueffunktion, teils ein Zod-Schema an `.validator`
+          const data =
+            typeof pruefen === "function"
+              ? (pruefen as (wert: unknown) => unknown)(args.data)
+              : (pruefen as { parse: (wert: unknown) => unknown }).parse(args.data);
+          return h({ ...args, data });
+        },
       }),
       handler: (h: (args: { context: unknown }) => unknown) => async (args: { context: unknown }) => h(args),
     }),
@@ -81,6 +88,7 @@ const VORLAGE = {
 };
 
 const speichern = saveDauerbeleg as unknown as (args: { data: unknown; context: { user: { id: string } } }) => Promise<{ id: string }>;
+const formAngaben = getDauerbelegForm as unknown as (args: { data: unknown; context: { user: { id: string } } }) => Promise<{ vorlage: unknown }>;
 
 function formular(eintraege: Record<string, string> = {}): FormData {
   const data = new FormData();
@@ -129,5 +137,19 @@ describe("saveDauerbeleg aus einem Beleg (#3298)", () => {
     );
     expect(M.createDauerbelegAusBeleg).not.toHaveBeenCalled();
     expect(ergebnis).toEqual({ id: "vorlage-upload" });
+  });
+
+  it("getDauerbelegForm nimmt eine Beleg-Kennung ueber 200 Zeichen ohne Schemafehler an", async () => {
+    // Gegenprobe zu `.max(200)` im Validator: eine lange Kennung erreicht `vorlageAusBeleg`, das sie als keine UUID erkennt
+    const lang = "a".repeat(201);
+    const ergebnis = await formAngaben(aufruf({ beleg: lang }));
+    expect(M.vorlageAusBeleg).toHaveBeenCalledWith(lang, expect.any(String));
+    expect(ergebnis.vorlage).toBeNull();
+  });
+
+  it("getDauerbelegForm fragt ohne Beleg-Kennung nicht nach einer Vorlage", async () => {
+    const ergebnis = await formAngaben(aufruf(undefined));
+    expect(M.vorlageAusBeleg).not.toHaveBeenCalled();
+    expect(ergebnis.vorlage).toBeNull();
   });
 });

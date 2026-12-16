@@ -96,8 +96,6 @@ describe("Dauerbeleg-Formular aus einem Beleg vorbelegen (#3298)", () => {
     expect(optionen.loaderDeps({ search: { beleg: lang } })).toEqual({ beleg: lang });
     await optionen.loader({ deps: { beleg: lang } });
     expect(state.aufrufe).toEqual([{ data: { beleg: lang } }]);
-    state.data = angaben(null);
-    expect(rendern()).toContain('name="name" value=""');
   });
 
   it("reicht beleg an die Server Function und gibt ihn ohne Adresse als null weiter", async () => {
