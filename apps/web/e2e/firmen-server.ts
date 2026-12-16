@@ -21,7 +21,10 @@ export function firmenServer() {
   test.beforeAll(async () => {
     ordner = mkdtempSync(join(tmpdir(), "haben-marke-"));
     writeFileSync(join(ordner, "betreiber.toml"), `[marke]\nproduktname = "${PRODUKTNAME}"\n[darstellung]\ntheme = "graphit"\nmodus = "system"`);
-    writeFileSync(join(ordner, "betreiber.css"), ':root { --nav: #14324a; } [data-mode="light"] { --link: #006666; } [data-mode="dark"] { --link: #80eeee; }');
+    writeFileSync(
+      join(ordner, "betreiber.css"),
+      ':root { --nav: #14324a; --nav-ink: #e3f2ff; } [data-mode="light"] { --link: #006666; } [data-mode="dark"] { --link: #80eeee; }',
+    );
     for (const name of ["symbol", "zeichen-auf-hell", "zeichen-auf-dunkel"]) {
       writeFileSync(
         join(ordner, `${name}.svg`),

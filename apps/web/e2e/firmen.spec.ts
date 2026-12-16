@@ -410,6 +410,16 @@ test.describe("mit 20 anderen Firmen", () => {
     await expect(feld).toHaveText("Dunkel");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "graphit");
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: "Menü" }).click();
+    await feld.click();
+    const blatt = page.getByRole("dialog", { name: "Darstellung wählen" });
+    await expect(blatt.getByRole("radio")).toHaveCount(3);
+    await blatt.getByText("System", { exact: true }).click();
+    await blatt.getByRole("button", { name: "Fertig" }).click();
+    await expect(feld).toHaveText("System");
+    await page.setViewportSize(DESKTOP);
   });
 
   test("grenzt die Liste über das Suchfeld ein", async () => {
