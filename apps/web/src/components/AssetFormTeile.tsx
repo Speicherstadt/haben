@@ -12,7 +12,9 @@ import {
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
+import { AssetBattery, type BatteryView } from "./AssetBattery.tsx";
 import { AssetMethodOptions, euro, hasMethodHint } from "./AssetMethodOptions.tsx";
+import { AssetPrivateUsePreview } from "./AssetPrivateUsePreview.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
@@ -182,6 +184,16 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
+/**
+ * Hinweis am Satz, wo Haben 0,5 % für einen Plug-in-Hybrid vorschlägt (ab 2019): Ob er begünstigt ist, weiß Haben nicht
+ * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2, 4 und 5 EStG). Vor 2019 gibt es kein 0,5 %, bei einer Anlage dort 1 % mit
+ * Batterieabschlag. Auch im Formular gemieteter und geleaster Fahrzeuge (`LeasedVehicleForm`), dort ohne Vorschlag
+ * (`null`), solange Listenpreis oder Beginn fehlen.
+ */
+export function rateHint(drive: CarDrive, suggestion: PrivateUseRate | null): string | undefined {
+  return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %." : undefined;
+}
+
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode, bis zur ersten AfA-Buchung; danach `AssetPrivateUseBooked` */
 export function AssetPrivateUse({
   v,
@@ -189,8 +201,14 @@ export function AssetPrivateUse({
   suggestion,
   effectiveRate,
   monthly,
+  battery,
   error,
-}: TeilProps & { suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
+}: TeilProps & {
+  suggestion: PrivateUseRate;
+  effectiveRate: PrivateUseRate;
+  monthly: ReturnType<typeof privateUseMonth> | null;
+  battery: BatteryView;
+}) {
   return (
     <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
       <div className="checkbox-hinted">
@@ -215,16 +233,17 @@ export function AssetPrivateUse({
             <Field label="Antrieb">
               {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
             </Field>
-            <Field label="Satz je Monat">
+            <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)} announceHint>
               {(control) => (
                 <Select
                   {...control}
                   value={String(effectiveRate)}
-                  options={rateOptions(suggestion, v.acquisitionDate)}
+                  options={rateOptions(suggestion, v.privateUseDate ?? v.acquisitionDate)}
                   onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
                 />
               )}
             </Field>
+            {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
           </div>
           <div className="checkbox-hinted">
             <label className="checkbox">
@@ -235,15 +254,7 @@ export function AssetPrivateUse({
               Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an.
             </span>
           </div>
-          {monthly && (
-            <p className="small muted" style={{ margin: 0 }}>
-              Je Monat {formatEuro(monthly.withdrawal)} Entnahme
-              {monthly.vat
-                ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% des Listenpreises abzüglich 20\u00a0%). Die Umsatzsteuer kommt in die Voranmeldung.`
-                : "."}{" "}
-              Gebucht wird mit der AfA zum Jahresende.
-            </p>
-          )}
+          {monthly && <AssetPrivateUsePreview monthly={monthly} battery={battery} />}
         </>
       )}
     </fieldset>

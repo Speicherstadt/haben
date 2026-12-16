@@ -174,7 +174,7 @@ async function invoiceEditorContext(status: "draft" | "final") {
 
 export const getNewInvoice = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({ draft: await newDraftDefaults(today()), ...(await invoiceEditorContext("draft")) }));
+  .handler(async () => ({ draft: await newDraftDefaults(today()), kontext: await invoiceEditorContext("draft") }));
 
 /** Bezüge für den Rechnungsaustausch im Editor und am festgeschriebenen Beleg. */
 async function replacementReferences({ invoice, correctedBy }: NonNullable<Awaited<ReturnType<typeof getInvoice>>>) {
@@ -254,7 +254,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       /** Leistungen, aus denen die Rechnung entstanden ist (Nachweis); die Steuerberatung sieht sie nicht, wie die Seite Leistungen */
       serviceEntries: context.user.role === "inhaber" ? await serviceEntriesOfInvoice(data) : [],
       ...(await abschlagLinks(data)),
-      ...(await invoiceEditorContext(result.invoice.status)),
+      kontext: await invoiceEditorContext(result.invoice.status),
     };
   });
 

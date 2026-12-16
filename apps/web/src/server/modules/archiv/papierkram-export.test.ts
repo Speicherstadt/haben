@@ -126,6 +126,73 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     expect(partial).toBeTruthy();
   }, 30_000);
 
+  it("hängt Zahlungszeilen aus einem späteren Jahres-ZIP an schon archivierte Belege (#3019)", async () => {
+    const empty = "";
+    const kontakte = [
+      "Name;Kontaktart;Kunden-/Lieferantennr.;Straße (Post);PLZ (Post);Stadt (Post);Land (Post);Straße (Haus);PLZ (Haus);Stadt (Haus);Land;Website;E-Mail;Telefon;Fax;UStID;Notiz;Kontonummer;Bankname;BLZ;IBAN;BIC;SEPA-Mandatsreferenz;SEPA-Lastschrift akzeptiert;Anrede (Standardempfänger);Titel (Standardempfänger);Vorname (Standardempfänger);Nachname (Standardempfänger);E-Mail (Standardempfänger);Telefonnummer (Standardempfänger);Fax (Standardempfänger);Handynummer (Standardempfänger);Skype (Standardempfänger);Notiz (Standardempfänger)",
+      [
+        "Muster Consulting",
+        "Kunde",
+        "10001",
+        "Musterstraße 1",
+        "12345",
+        "Musterstadt",
+        "Deutschland",
+        "Musterstraße 1",
+        "12345",
+        "Musterstadt",
+        "Deutschland",
+        empty,
+        "info@muster.example",
+        ...Array(21).fill(empty),
+      ].join(";"),
+      "",
+    ].join("\n");
+    const rechnungenHeader =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen\n";
+    const belegeHeader =
+      "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen\n";
+    const zahlungenHeader = "Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n";
+    const year2025 = zipSync({
+      "CSVs/Kontakte.csv": strToU8(kontakte),
+      "CSVs/Rechnungen.csv": strToU8(
+        `${rechnungenHeader}R-0001;;Muster Consulting;Deutschland;;10001;15.11.2025;29.11.2025;Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;\n`,
+      ),
+      "CSVs/Belege.csv": strToU8(belegeHeader),
+      "CSVs/Zahlungseingaenge.csv": strToU8(`${zahlungenHeader}Zahlung zu R-0001;10001;R-0001;;2025-12-10;1.000,00\n`),
+    });
+    const year2026 = zipSync({
+      "CSVs/Kontakte.csv": strToU8(kontakte),
+      "CSVs/Rechnungen.csv": strToU8(rechnungenHeader),
+      "CSVs/Belege.csv": strToU8(belegeHeader),
+      "CSVs/Zahlungseingaenge.csv": strToU8(`${zahlungenHeader}Zahlung zu R-0001 (storniert);10001;R-0001;;2026-02-01;-1.000,00\n`),
+    });
+
+    await pk.startPapierkramExportImport("test-user", year2025, "papierkram-2025.zip");
+    expect(await sql`select count(*)::int as n from lexoffice_vouchers where lexoffice_id = 'papierkram-export/invoice/R-0001'`).toEqual([{ n: 1 }]);
+    expect(await sql`select count(*)::int as n from legacy_voucher_payments`).toEqual([{ n: 1 }]);
+
+    const secondPreview = pk.pkSummary(pk.previewPapierkramExport(year2026));
+    expect(secondPreview.warnings.some((w) => /Zahlungszeile.*ohne passenden Beleg/.test(w))).toBe(true);
+
+    await pk.startPapierkramExportImport("test-user", year2026, "papierkram-2026.zip");
+    expect(await sql`select count(*)::int as n from legacy_voucher_payments`).toEqual([{ n: 2 }]);
+    expect(await sql`select amount::int as amount from legacy_voucher_payments order by date`).toEqual([{ amount: 100_000 }, { amount: -100_000 }]);
+
+    // Stichtag zwischen Zahlung 2025 und Zahlungsstorno 2026: am 31.12.2025 war die Rechnung bezahlt (offen = 0)
+    const beforeReversal = await legacy.openLegacyItems("2025-12-31");
+    expect(beforeReversal.find((item) => item.source === "papierkram-export" && item.number === "R-0001")).toBeUndefined();
+
+    // Stichtag nach dem Zahlungsstorno: Netto der Zeilen beider Jahre ergibt wieder den vollen offenen Betrag
+    const items = await legacy.openLegacyItems("2026-06-30");
+    const open = items.find((item) => item.source === "papierkram-export" && item.number === "R-0001");
+    expect(open).toMatchObject({ open: 100_000, openKnown: true });
+
+    // Wiederholter Import desselben Folgejahres-ZIPs bleibt idempotent
+    await pk.startPapierkramExportImport("test-user", year2026, "papierkram-2026.zip");
+    expect(await sql`select count(*)::int as n from legacy_voucher_payments`).toEqual([{ n: 2 }]);
+  }, 30_000);
+
   it("legt gleichnamige Kontakte mit eigener Nummer getrennt an und Kunde und Lieferant zu einem zusammen (#3024)", async () => {
     const zip = zipSync({
       "CSVs/Kontakte.csv": strToU8(
