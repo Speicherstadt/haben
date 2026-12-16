@@ -88,7 +88,7 @@ export function importSteuer(kr: Kontenrahmen, konto: string, kleinunternehmer: 
   if (konten.eu.includes(konto))
     return {
       zuordnung: kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei",
-      kuAbzug: kleinunternehmer,
+      euUst: true,
       hinweis: `Ausländische Umsatzsteuer als Teil der ${kleinunternehmer ? "Kleinunternehmerumsätze" : "im Inland nicht steuerbaren Einnahmen"}. Prüfe, ob die Zahlung einen Kundenumsatz betrifft.`,
     } as const;
   // § 9b Abs. 2 EStG: Mehrbetrag als Einnahme, Minderbetrag als Ausgabe. Bei Zahlung über das Finanzamt gelten Zeilen 18 und 59.

@@ -105,7 +105,7 @@ function zuordnungMitHinweis(
   herkunft: EuerHerkunft,
   kleinunternehmer: boolean,
   taxCode?: string | null,
-): { zuordnung: EuerZuordnung | null; hinweis?: string; kuAbzug?: boolean } {
+): { zuordnung: EuerZuordnung | null; hinweis?: string; euUst?: boolean } {
   if (herkunft === "importZahlung") {
     const steuer = importSteuer(kr, konto, kleinunternehmer);
     if (steuer) return steuer;
@@ -245,6 +245,8 @@ export interface EuerAusJournal {
   zeilen: Partial<Record<EuerLineKey, Cents>>;
   /** Je Konto und betroffener Zeile ein Hinweis, auch bei mehreren Zahlungen. */
   importHinweise?: Map<string, EuerLineKey>;
+  /** Gesondert gebuchte EU-Umsatzsteuer in den Einnahmen, die in den monatlichen Nettowerten entfällt. */
+  importEuUst?: Cents;
   /** Im Inland nicht steuerbarer Anteil aus Importen, in Zeile 12 enthalten und in Zeile 13 nachrichtlich. */
   importKuAbzuege?: Cents;
   /**
@@ -317,7 +319,7 @@ export function euerAusZeilen(
     if (selbstGeschuldet && zeile.taxCode === "keineVSt") continue;
     const soll = zeile.debit - zeile.credit;
     if (soll === 0) continue;
-    const { zuordnung: direkt, hinweis, kuAbzug } = zuordnungMitHinweis(kontenrahmen, zeile.account, herkunft, kleinunternehmer, zeile.taxCode);
+    const { zuordnung: direkt, hinweis, euUst } = zuordnungMitHinweis(kontenrahmen, zeile.account, herkunft, kleinunternehmer, zeile.taxCode);
     const zuordnung = direkt ?? (nachKontoart ? sonstigeNachKontoart(kontenrahmen, zeile.account, soll) : null);
     if (zuordnung === null) continue;
     if (zuordnung === "ustZahlung") {
@@ -340,7 +342,10 @@ export function euerAusZeilen(
     } else {
       const betrag = EINNAHMEN.has(zuordnung) ? -soll : soll;
       add(zuordnung, betrag, zeile.account, hinweis);
-      if (kuAbzug) summe.importKuAbzuege = (summe.importKuAbzuege ?? 0) + betrag;
+      if (euUst) {
+        summe.importEuUst = (summe.importEuUst ?? 0) + betrag;
+        if (kleinunternehmer) summe.importKuAbzuege = (summe.importKuAbzuege ?? 0) + betrag;
+      }
       if (zuordnung === "anlagenabgang" && herkunft !== "asset") summe.anlagenverkauf = (summe.anlagenverkauf ?? 0) - soll;
     }
   }

@@ -37,7 +37,7 @@ export async function euerAusDemJournal(year: number, q: Db | Tx, { ohneManuelle
   const monat = (m: (typeof monate)[number], einnahmen: boolean) =>
     (Object.entries(m.zeilen) as [EuerLineKey, Cents][])
       .filter(([key]) => (einnahmen ? EINNAHMEN_IM_MONAT.has(key) : AUSGABEN_IM_MONAT(key)))
-      .reduce((s, [, betrag]) => s + betrag, einnahmen ? (m.anlagenverkauf ?? 0) : 0);
+      .reduce((s, [, betrag]) => s + betrag, einnahmen ? (m.anlagenverkauf ?? 0) - (m.importEuUst ?? 0) : 0);
   const ergebnis = euerErgebnis(
     year,
     summen,
