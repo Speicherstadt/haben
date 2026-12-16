@@ -1,3 +1,4 @@
+import { PdfError } from "@speicherstadt/pdf";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
 import { pdfToPageImages } from "./pdf-pages.ts";
@@ -61,6 +62,14 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
     }
     await new Promise((weiter) => setTimeout(weiter, 0));
     expect(bild).not.toHaveBeenCalled();
+  });
+
+  it("bittet bei voller Warteschlange um einen späteren Versuch", async () => {
+    vi.spyOn(pdfDienst().leser, "info").mockRejectedValueOnce(new PdfError("busy"));
+    await expect(pdfToPageImages(textPdf(["Rechnung"]), 1)).rejects.toMatchObject({
+      reason: "pdf-ausgelastet",
+      message: expect.stringMatching(/später erneut/),
+    });
   });
 
   it("meldet einen Lesefehler ohne Beleginhalt", async () => {
