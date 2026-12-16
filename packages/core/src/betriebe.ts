@@ -30,9 +30,9 @@ export function betriebeAktiv(firma: { rechtsform: Rechtsform; mehrereBetriebe: 
   return firma.mehrereBetriebe && isEinzelunternehmen(firma.rechtsform);
 }
 
-/** Name des ersten Betriebs aus der Tätigkeit der Firmendaten */
+/** Name des ersten Betriebs aus der Tätigkeit der Firmendaten, höchstens 80 Zeichen wie die Prüfung betriebe_name */
 export function ersterBetriebName(taetigkeit: string): string {
-  return taetigkeit.trim().slice(0, 80) || HAUPTBETRIEB_NAME;
+  return [...taetigkeit.trim()].slice(0, 80).join("").trim() || HAUPTBETRIEB_NAME;
 }
 
 /** Gruppe im Bericht: ein Betrieb (seine id), KOST1 ohne Betrieb (Altbestand) oder Zeilen ohne KOST1 */

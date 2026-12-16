@@ -132,6 +132,25 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     await expect(m.createBetrieb(actor, { name: "x".repeat(81), einkunftsart: "gewerbe" })).rejects.toThrow(/Name/);
   });
 
+  it("zählt beim Namen Zeichen wie die Datenbank, nicht UTF-16-Einheiten", async () => {
+    await m.setBetriebe(actor, true);
+    const id = await m.createBetrieb(actor, { name: "Sonne", einkunftsart: "gewerbe" });
+    await expect(m.createBetrieb(actor, { name: "🌞".repeat(81), einkunftsart: "gewerbe" })).rejects.toThrow(/Name/);
+    await m.updateBetrieb(actor, id, { name: "🌞".repeat(80), einkunftsart: "gewerbe" });
+    expect((await m.listBetriebe()).find((b) => b.id === id)?.name).toBe("🌞".repeat(80));
+  });
+
+  it("ändert Betriebe nur, solange sie eingeschaltet sind und die Rechtsform passt", async () => {
+    await m.setBetriebe(actor, true);
+    const [erster] = await m.listBetriebe();
+    await m.setBetriebe(actor, false);
+    await expect(m.updateBetrieb(actor, erster!.id, { name: "Aus", einkunftsart: "gewerbe" })).rejects.toThrow(/nicht eingeschaltet/);
+    await m.setBetriebe(actor, true);
+    await sql`update company set rechtsform = 'gmbh' where id = 1`;
+    await expect(m.updateBetrieb(actor, erster!.id, { name: "GmbH", einkunftsart: "gewerbe" })).rejects.toThrow(/nicht eingeschaltet/);
+    expect(await m.listBetriebe()).toMatchObject([{ name: "Photovoltaik", einkunftsart: "gewerbe" }]);
+  });
+
   it("ändert Name und Einkunftsart, hält die Änderung im Audit-Log fest und lässt das Löschen nicht zu", async () => {
     await m.setBetriebe(actor, true);
     const [erster] = await m.listBetriebe();

@@ -31,7 +31,8 @@ export function listBetriebe(q: Db | Tx = db): Promise<Betrieb[]> {
 
 function betriebName(value: string): string {
   const name = value.trim();
-  if (name.length < 1 || name.length > 80) throw new BetriebError("Der Name braucht 1 bis 80 Zeichen.", { felder: ["name"] });
+  // Zeichen zählen wie length() in der Prüfung betriebe_name, nicht UTF-16-Einheiten
+  if (!name || [...name].length > 80) throw new BetriebError("Der Name braucht 1 bis 80 Zeichen.", { felder: ["name"] });
   return name;
 }
 
@@ -87,6 +88,7 @@ export async function updateBetrieb(
 ): Promise<void> {
   const name = betriebName(requestedName);
   await withActor(actor, async (tx) => {
+    await pruefeAktiv(tx);
     const [current] = await tx.select(columns).from(t).where(eq(t.id, id)).for("update");
     if (!current) throw new BetriebError("Betrieb nicht gefunden.");
     if (current.name === name && current.einkunftsart === einkunftsart) return;

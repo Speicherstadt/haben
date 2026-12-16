@@ -30,5 +30,8 @@ describe("ersterBetriebName", () => {
     expect(ersterBetriebName("  IT-Beratung ")).toBe("IT-Beratung");
     expect(ersterBetriebName("")).toBe(HAUPTBETRIEB_NAME);
     expect(ersterBetriebName("x".repeat(100))).toHaveLength(80);
+    // 80 Zeichen wie die Prüfung in der Datenbank, ohne ein Emoji zu zerschneiden oder Leerraum am Ende zu lassen
+    expect(ersterBetriebName("🌞".repeat(100))).toBe("🌞".repeat(80));
+    expect(ersterBetriebName(`${"x".repeat(79)} Ende`)).toBe("x".repeat(79));
   });
 });
