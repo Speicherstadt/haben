@@ -59,10 +59,10 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
       einrichtung, company, seals, audit_log, audit_chain cascade`;
   });
 
-  type Firma = { kontenrahmen: "SKR03" | "SKR04"; versteuerung: "ist" | "soll"; kleinunternehmerBis?: boolean; eroeffnung?: boolean };
+  type Firma = { kontenrahmen: "SKR03" | "SKR04"; versteuerung: "ist" | "soll"; kleinunternehmerBis?: boolean; eroeffnung?: boolean; startAm?: string };
 
   /** Firma, Kunde und (wenn gewollt) die erste Buchung am 1. Januar als Start in Haben; gibt den Kunden zurück */
-  async function firma({ kontenrahmen, versteuerung, kleinunternehmerBis = false, eroeffnung = true }: Firma) {
+  async function firma({ kontenrahmen, versteuerung, kleinunternehmerBis = false, eroeffnung = true, startAm = start }: Firma) {
     const input = company.companySchema.parse({
       ...(await company.loadCompany()),
       name: "Musterbetrieb Test",
@@ -85,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
       await manual.createManualEntry(
         actor,
         {
-          date: start,
+          date: startAm,
           description: "Erste Buchung in Haben",
           lines: [
             { account: k.privatentnahmen, debit: 1_00, credit: 0 },
@@ -114,7 +114,9 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
   const webdesign: Zeile = { description: "Webdesign Dezember", quantity: 1000, unit: "Psch.", unitPrice: 25_13, taxRate: 1900 };
 
   /** Die Korrektur als ZUGFeRD aus dem Fremdsystem; Leistung im Dezember, Bezug auf SHOP-1042 (BT-25, BT-26) */
-  async function datei(over: { lines?: Zeile[]; kleinunternehmer?: boolean; corrects?: { number: string; issueDate: string } } = {}) {
+  async function datei(
+    over: { lines?: Zeile[]; kleinunternehmer?: boolean; corrects?: { number: string; issueDate: string }; issueDate?: string; leistung?: [string, string] } = {},
+  ) {
     const { pdf } = await buildEInvoice({
       ...sampleDocument({
         kind: "storno",
@@ -122,21 +124,20 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
         lines: over.lines ?? [webdesign],
         ...(over.kleinunternehmer ? { taxTreatment: "kleinunternehmer", exemptionReason: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." } : {}),
       }),
-      issueDate: korrekturdatum,
-      dueDate: korrekturdatum,
-      serviceFrom: `${year - 1}-12-01`,
-      serviceTo: rechnungsdatum,
+      issueDate: over.issueDate ?? korrekturdatum,
+      dueDate: over.issueDate ?? korrekturdatum,
+      serviceFrom: over.leistung?.[0] ?? `${year - 1}-12-01`,
+      serviceTo: over.leistung?.[1] ?? rechnungsdatum,
       corrects: over.corrects ?? { number: "SHOP-1042", issueDate: rechnungsdatum },
     });
     return { bytes: pdf, filename: "SHOP-S-1042.pdf", mimeType: "application/pdf" };
   }
 
-  const uebernehmen = async (contactId: string, file: Awaited<ReturnType<typeof datei>>) =>
-    korrektur.adoptKorrekturVorStartFile(actor, { contactId, number: "SHOP-S-1042", issueDate: korrekturdatum, bezahlt: true }, file, startInHaben);
+  const uebernehmen = async (contactId: string, file: Awaited<ReturnType<typeof datei>>, issueDate = korrekturdatum) =>
+    korrektur.adoptKorrekturVorStartFile(actor, { contactId, number: "SHOP-S-1042", issueDate, bezahlt: true }, file, startInHaben);
 
   /** Rückzahlung an den Kunden über das Bankkonto, der Korrektur zugeordnet */
-  async function zurueckzahlen(invoiceId: string, amount: number) {
-    const d = rueckzahlung;
+  async function zurueckzahlen(invoiceId: string, amount: number, d = rueckzahlung) {
     const deutsch = `${d.slice(8)}.${d.slice(5, 7)}.${d.slice(2, 4)}`;
     const purpose = `Erstattung SHOP-S-1042`;
     const euro = `-${Math.trunc(amount / 100)},${String(amount % 100).padStart(2, "0")}`;
@@ -157,9 +158,10 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
     return Object.fromEntries(rows.filter((r) => !ohne.has(r.account)).map((r) => [r.account, r.saldo]));
   }
 
-  async function januar() {
-    const f = await vat.computeVatFigures({ year, month: 1 });
-    expect.soft((await reports.vatAbgleich({ year, month: 1 })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+  /** Kennzahlen eines Monats, ohne Angabe Januar des laufenden Jahres */
+  async function monat(jahr = year, month = 1) {
+    const f = await vat.computeVatFigures({ year: jahr, month });
+    expect.soft((await reports.vatAbgleich({ year: jahr, month })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
     return { kz81: f.kz81, tax81: f.tax81, kz86: f.kz86, tax86: f.tax86, kz48: f.kz48 };
   }
 
@@ -200,15 +202,34 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
         [a.erloese[1900]]: 25_13,
         [a.ustNichtFaellig[1900]]: 4_77,
       });
-      expect(await januar()).toMatchObject({ kz81: 0, tax81: 0 });
+      expect(await monat()).toMatchObject({ kz81: 0, tax81: 0 });
 
       await zurueckzahlen(id, 29_90);
       expect(await salden(kontenrahmen)).toEqual({ [a.erloese[1900]]: 25_13, [a.ust[1900]]: 4_77 });
-      expect(await januar()).toMatchObject({ kz81: -25_13, tax81: -4_77, kz86: 0, kz48: 0 });
+      expect(await monat()).toMatchObject({ kz81: -25_13, tax81: -4_77, kz86: 0, kz48: 0 });
       await integrity();
     },
     60_000,
   );
+
+  it("SKR04, Soll: Korrektur im Dezember, Rückzahlung im Januar: EÜR und Voranmeldung im Jahr der Rückzahlung (§ 11 Abs. 2 EStG)", async () => {
+    const vorjahr = year - 1;
+    const kunde = await firma({ kontenrahmen: "SKR04", versteuerung: "soll", startAm: `${vorjahr}-11-01` });
+    const file = await datei({
+      issueDate: `${vorjahr}-12-10`,
+      leistung: [`${vorjahr}-10-01`, `${vorjahr}-10-15`],
+      corrects: { number: "SHOP-1042", issueDate: `${vorjahr}-10-15` },
+    });
+    const { id } = await uebernehmen(kunde, file, `${vorjahr}-12-10`);
+    await zurueckzahlen(id, 29_90, `${year}-01-05`);
+    const zeilen = async (j: number) =>
+      Object.fromEntries((await reports.euerForYear(j)).einnahmen.filter((z) => z.amount !== 0).map((z) => [z.key, z.amount]));
+    expect(await zeilen(vorjahr)).toEqual({});
+    expect(await zeilen(year)).toEqual({ einnahmenSteuerpflichtig: -25_13, vereinnahmteUst: -4_77 });
+    expect(await monat(vorjahr, 12)).toMatchObject({ kz81: 0, tax81: 0 });
+    expect(await monat(year, 1)).toMatchObject({ kz81: -25_13, tax81: -4_77 });
+    await integrity();
+  }, 60_000);
 
   it("SKR03, Soll: Teilkorrektur über zwei Steuersätze mindert je Satz", async () => {
     const a = ACCOUNTS.SKR03;
@@ -219,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
     );
     await zurueckzahlen(id, 29_90 + 10_70);
     expect(await salden("SKR03")).toEqual({ [a.erloese[1900]]: 25_13, [a.erloese[700]]: 10_00, [a.ust[1900]]: 4_77, [a.ust[700]]: 70 });
-    expect(await januar()).toMatchObject({ kz81: -25_13, tax81: -4_77, kz86: -10_00, tax86: -70 });
+    expect(await monat()).toMatchObject({ kz81: -25_13, tax81: -4_77, kz86: -10_00, tax86: -70 });
     await integrity();
   }, 60_000);
 
@@ -236,7 +257,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
       await zurueckzahlen(id, 29_90);
       expect(await salden(kontenrahmen)).toEqual({ [a.erloeseSonder.kleinunternehmer]: 29_90 });
       // Die Leistung lag vor dem Wechsel: nichts in der Voranmeldung (Kz 48 nur für Zeiträume mit Voranmeldung, #2851)
-      expect(await januar()).toEqual({ kz81: 0, tax81: 0, kz86: 0, tax86: 0, kz48: 0 });
+      expect(await monat()).toEqual({ kz81: 0, tax81: 0, kz86: 0, tax86: 0, kz48: 0 });
       const euer = await reports.euerForYear(year);
       const zeile = (key: string) => euer.einnahmen.find((z) => z.key === key)?.amount ?? 0;
       expect({ ku: zeile("einnahmenKleinunternehmer"), steuerpflichtig: zeile("einnahmenSteuerpflichtig") }).toEqual({ ku: -29_90, steuerpflichtig: 0 });
