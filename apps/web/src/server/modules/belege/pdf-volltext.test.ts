@@ -1,6 +1,17 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { MAX_BYTES, MAX_SEITEN, pdfVolltext, volltextAusAusgabe } from "./pdf-volltext.ts";
-import { hasPdftotext, textPdf } from "./test-text-pdf.ts";
+import { textPdf } from "./test-text-pdf.ts";
+
+/** Ob pdftotext (poppler-utils) da ist, wie im Dev-Container und in der CI; ohne fallen die Tests damit aus */
+const hasPdftotext = (() => {
+  try {
+    execFileSync("pdftotext", ["-v"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 const seite = (wort: string) => `${wort} Wartung der Heizungsanlage im Objekt Nordflügel laut Auftrag vom Oktober.`;
 

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 /*
- * Ganzer Text eines PDFs für die Suche (#2160): pdftotext aus poppler-utils als eigener Prozess wie in pdf-text.ts, ohne
+ * Ganzer Text eines PDFs für die Suche (#2160): pdftotext aus poppler-utils als eigener Prozess, ohne
  * Lage und Layout, denn die Suche braucht nur die Wörter in Lesereihenfolge. Höchstens MAX_SEITEN Seiten und MAX_BYTES
  * Text je Datei; was darüber liegt, fehlt in der Suche (`gekuerzt`).
  */
