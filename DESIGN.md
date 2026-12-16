@@ -25,6 +25,12 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 
 Einzige Ausnahme ist das Zeichen der Firma links neben „Haben“ (`NavMarkSymbol`), eine eigene Einstellung der Instanz unter Einstellungen › Firma, getrennt von der Beleggestaltung. Ein „H“ in eigener Farbe bekommt Fläche und Schrift als Inline-Style, die Schrift wählt `inkOnAccent` (`packages/core/src/accent.ts`): Weiß oder Schwarz, je nachdem, was den höheren Kontrast hat, so hält jede Farbe mindestens 4,5 : 1. Ein Logo steht auf weißer Fläche (`.brand-logo`), weil Logos für Papier gemacht sind und ein dunkles auf der dunklen Navigation verschwände, verkleinert in dieselbe quadratische Kachel wie das „H“ (`object-fit: contain`). Ab Werk bleibt `--brand` des Themes.
 
+Die Blöcke mit den Variablen stehen in einer CSS-Ebene, `@layer tokens`: die Vorgaben in `:root` mit allen Variablen, auch Schrift und Maßen, die Farben und der dunkle Modus. CSS ohne Ebene gewinnt gegen sie, gleich mit welchem Selektor. So kann eigenes CSS eines Betreibers (#3241) die Variablen setzen, ohne die Selektoren der Farben nachzubauen.
+
+- **In die Ebene** gehört jede neue Farbe und jede neue Variable dieser Blöcke.
+- **Ohne Ebene** bleiben Regeln für Bauteile und die Anpassungen an Fenstergröße und Touch (`@media … { :root { … } }`), die gegen die Vorgaben gewinnen müssen.
+- **Nur unter `:root` gesetzt,** gilt ein Wert ohne Ebene auch im dunklen Modus. Für ihn braucht es zusätzlich `[data-mode="dark"]`.
+
 Farbe und Modus wählt man getrennt (`apps/web/src/lib/theme.ts`), in einem Feld „Darstellung“ unten in der Navigation, dessen Liste zwei Spalten hat: Wald (Standard), Ozean, Pflaume oder Graphit, jede nach der Einstellung des Geräts („System“, Standard ohne gespeicherte Wahl), hell oder dunkel. Jede Farbe steht dort als Muster, links ihr Akzent hell, rechts dunkel (`.theme-swatch`). Im hellen Modus hat jede Farbe ihre eigene dunkle Navigation.
 
 Der dunkle Modus ist für alle Farben gleich aufgebaut: neutrale Flächen ohne Farbstich (`--ground`, `--surface`, Linien und Text in Grau), Farbe nur im Akzent. Der Akzent ist dort heller als im hellen Modus und trägt dunkle Schrift (`--accent-fg`), damit er auf dem Grund leuchtet; Links nehmen das noch hellere `--accent-ink`. Die Navigation hat den Ton des Grunds und trennt sich mit einer Linie ab. Eine neue Farbe braucht deshalb im dunklen Modus nur ihre fünf Akzentwerte.

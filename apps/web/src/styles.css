@@ -40,75 +40,80 @@
 @font-face { font-family: "Belegschrift J"; font-style: normal; font-weight: 400; font-display: block; src: url("./fonts/letterhead/letterhead-font-j-regular.woff2") format("woff2"); }
 @font-face { font-family: "Belegschrift J"; font-style: normal; font-weight: 600; font-display: block; src: url("./fonts/letterhead/letterhead-font-j-semibold.woff2") format("woff2"); }
 
-:root {
-  /* Papier liegt wie eine Karte auf dem Grund: Haarlinie, Kante, Körper und ein weiter, weicher Schatten nach unten */
-  --paper-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 4px -1px rgb(0 0 0 / 0.08), 0 12px 24px -6px rgb(0 0 0 / 0.16), 0 32px 64px -16px rgb(0 0 0 / 0.22);
-  --ink: #16211c;
-  --ink-2: #3f4a44;
-  --muted: #56625c;
-  --ground: #f4f5f2;
-  --surface: #ffffff;
-  --line: #dde2de;
-  --line-soft: #eef0ee;
-  --line-strong: #c9d0cb;
-  /* Rahmen von Feldern, Auswahllisten, Chips und Suchfeldern: der Ton, der 3 : 1 auf --surface und --ground knapp
-     erreicht (WCAG 1.4.11, theme-kontrast.test.ts); --nav-control-border ebenso auf --nav für die Felder der Navigation */
-  --control-border: #87908b;
-  /* Rahmen der Felder auf getönten Flächen (Positionen im Editor, #2343); auf dem Wurzelelement gerechnet, wo auch Theme und
-     Modus ihre Werte setzen, damit --control-border sich nicht selbst einmischt */
-  --control-border-flaeche: color-mix(in srgb, var(--ink) 25%, var(--control-border));
-  --nav-control-border: #5e6c66;
-  --accent: #1f6f5c;
-  --accent-hover: #174f42;
-  --accent-ink: #17574a;
-  --accent-soft: #e5f1ec;
-  --accent-tint: #eef4f1;
-  /* Schrift auf Akzentfläche (Hauptknopf): Weiß, im dunklen Modus dunkel auf dem hellen Akzent */
-  --accent-fg: #fff;
-  /* Text in Akzentfarbe (Links, Aktionen): im dunklen Modus das helle accent-ink, sonst reicht der Kontrast nicht */
-  --link: var(--accent);
-  --link-hover: var(--accent-hover);
-  --brand: #3fa284;
-  --nav: #16211c;
-  --nav-active: #2a3b34;
-  --nav-ink: #b9c4be;
-  /* Hervorgehobene Schrift auf der Navigation, in jeder Farbe und in beiden Modi weiß */
-  --nav-ink-strong: #fff;
-  --warn-ink: #8a3f05;
-  --warn-soft: #fbebdd;
-  /* Ausgelesen und noch nicht geändert (#1975): Felder „laut Beleg“, getönt und gestrichelt, nie nur über die Farbe */
-  --ausgelesen-soft: #fffbea;
-  --ausgelesen-line: #8f7a2a;
-  --warn-dot: #b45309;
-  --info-ink: #1d4e89;
-  --info-soft: #e6eef8;
-  /* Verbindungslinie des Vorschlags unter einer Position (#1975), wie --line-strong bei „davon privat“ */
-  --info-line: #b9cde3;
-  --danger-ink: #9b1c1c;
-  --danger-soft: #fbe4e4;
-  --sans: "IBM Plex Sans", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
-  /* Einheitliche Höhe für Eingabefelder, Auswahllisten und Buttons; auf Touch-Geräten 44px als Tippfläche */
-  --control-h: 40px;
-  /* Fester Seitenkopf: Höhe der Navigation darüber (nur auf dem Handy oben) und des Kopfs selbst.
-     --page-head-height misst usePageHeadHeight; der Vorgabewert gilt, bis der Kopf der Seite gemessen ist */
-  --nav-height: 0px;
-  --page-head-height: 80px;
-  --action-bar-height: 0px;
-  /* Unterkante des stehenden Kopfs: darunter beginnen Unternavigation, Belegansicht, Tabellenköpfe und Sprungziele */
-  --below-head: calc(var(--nav-height) + var(--page-head-height));
-  /* Seitenrand neben dem Inhalt und Innenabstand der Karten (DESIGN.md, Karten); am Handy kleiner, siehe unten */
-  --main-pad-x: 40px;
-  --card-pad: 20px;
-  /* Markierfeld vorn in einer Liste (.tx-check, .doc-check): Kästchen (18px) und 6px bis zur Zeile, die so 15px rechts seiner
-     Mitte beginnt (WCAG 2.2, 2.5.8). Rücken die Zeilen selbst ein (Umsätze), kommt --card-pad davor */
-  --check-spalte: 24px;
-  /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
-  /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
-  --rand-schatten: rgb(0 0 0 / 0.14);
-  --hover: var(--line-soft);
-  --fade: 0.15s ease;
+/* Nur die Design-Variablen stehen in der Ebene „tokens“, hier die Vorgaben, unten Farben und dunkler Modus. Regeln ohne
+   Ebene gewinnen gegen sie unabhängig vom Selektor: die Anpassungen an Fenster und Touch gleich danach und eigenes CSS
+   eines Betreibers (DESIGN.md › Farben und Themes, e2e/design-variablen.spec.ts) */
+@layer tokens {
+  :root {
+    /* Papier liegt wie eine Karte auf dem Grund: Haarlinie, Kante, Körper und ein weiter, weicher Schatten nach unten */
+    --paper-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 4px -1px rgb(0 0 0 / 0.08), 0 12px 24px -6px rgb(0 0 0 / 0.16), 0 32px 64px -16px rgb(0 0 0 / 0.22);
+    --ink: #16211c;
+    --ink-2: #3f4a44;
+    --muted: #56625c;
+    --ground: #f4f5f2;
+    --surface: #ffffff;
+    --line: #dde2de;
+    --line-soft: #eef0ee;
+    --line-strong: #c9d0cb;
+    /* Rahmen von Feldern, Auswahllisten, Chips und Suchfeldern: der Ton, der 3 : 1 auf --surface und --ground knapp
+       erreicht (WCAG 1.4.11, theme-kontrast.test.ts); --nav-control-border ebenso auf --nav für die Felder der Navigation */
+    --control-border: #87908b;
+    /* Rahmen der Felder auf getönten Flächen (Positionen im Editor, #2343); auf dem Wurzelelement gerechnet, wo auch Theme und
+       Modus ihre Werte setzen, damit --control-border sich nicht selbst einmischt */
+    --control-border-flaeche: color-mix(in srgb, var(--ink) 25%, var(--control-border));
+    --nav-control-border: #5e6c66;
+    --accent: #1f6f5c;
+    --accent-hover: #174f42;
+    --accent-ink: #17574a;
+    --accent-soft: #e5f1ec;
+    --accent-tint: #eef4f1;
+    /* Schrift auf Akzentfläche (Hauptknopf): Weiß, im dunklen Modus dunkel auf dem hellen Akzent */
+    --accent-fg: #fff;
+    /* Text in Akzentfarbe (Links, Aktionen): im dunklen Modus das helle accent-ink, sonst reicht der Kontrast nicht */
+    --link: var(--accent);
+    --link-hover: var(--accent-hover);
+    --brand: #3fa284;
+    --nav: #16211c;
+    --nav-active: #2a3b34;
+    --nav-ink: #b9c4be;
+    /* Hervorgehobene Schrift auf der Navigation, in jeder Farbe und in beiden Modi weiß */
+    --nav-ink-strong: #fff;
+    --warn-ink: #8a3f05;
+    --warn-soft: #fbebdd;
+    /* Ausgelesen und noch nicht geändert (#1975): Felder „laut Beleg“, getönt und gestrichelt, nie nur über die Farbe */
+    --ausgelesen-soft: #fffbea;
+    --ausgelesen-line: #8f7a2a;
+    --warn-dot: #b45309;
+    --info-ink: #1d4e89;
+    --info-soft: #e6eef8;
+    /* Verbindungslinie des Vorschlags unter einer Position (#1975), wie --line-strong bei „davon privat“ */
+    --info-line: #b9cde3;
+    --danger-ink: #9b1c1c;
+    --danger-soft: #fbe4e4;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    /* Einheitliche Höhe für Eingabefelder, Auswahllisten und Buttons; auf Touch-Geräten 44px als Tippfläche */
+    --control-h: 40px;
+    /* Fester Seitenkopf: Höhe der Navigation darüber (nur auf dem Handy oben) und des Kopfs selbst.
+       --page-head-height misst usePageHeadHeight; der Vorgabewert gilt, bis der Kopf der Seite gemessen ist */
+    --nav-height: 0px;
+    --page-head-height: 80px;
+    --action-bar-height: 0px;
+    /* Unterkante des stehenden Kopfs: darunter beginnen Unternavigation, Belegansicht, Tabellenköpfe und Sprungziele */
+    --below-head: calc(var(--nav-height) + var(--page-head-height));
+    /* Seitenrand neben dem Inhalt und Innenabstand der Karten (DESIGN.md, Karten); am Handy kleiner, siehe unten */
+    --main-pad-x: 40px;
+    --card-pad: 20px;
+    /* Markierfeld vorn in einer Liste (.tx-check, .doc-check): Kästchen (18px) und 6px bis zur Zeile, die so 15px rechts seiner
+       Mitte beginnt (WCAG 2.2, 2.5.8). Rücken die Zeilen selbst ein (Umsätze), kommt --card-pad davor */
+    --check-spalte: 24px;
+    /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
+    /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
+    --rand-schatten: rgb(0 0 0 / 0.14);
+    --hover: var(--line-soft);
+    --fade: 0.15s ease;
+  }
 }
 @media (pointer: coarse) { :root { --control-h: 44px; } }
 /* Safari auf dem iPhone vergrößert die Seite beim Fokus in ein Feld mit weniger als 16 px Schrift und bleibt vergrößert:
@@ -127,50 +132,52 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
   html { scroll-padding-bottom: 16px; }
 }
 
-/* Farben: Auswahl unten in der Navigation (lib/theme.ts), gespeichert im Browser. Ohne data-theme gilt Wald, ohne data-mode hell. */
-:root { color-scheme: light; }
-[data-theme="ozean"] {
-  --accent: #1d5fa8; --accent-hover: #164a84; --accent-ink: #174d8a; --accent-soft: #e4eefa; --accent-tint: #eef4fb;
-  --brand: #4a90d9; --nav: #131c2b; --nav-active: #24324a; --nav-ink: #b6c2d4;
-  --ink: #152030; --ink-2: #3c4859; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
-  --control-border: #858f9c; --nav-control-border: #5a687d;
+@layer tokens {
+  /* Farben: Auswahl unten in der Navigation (lib/theme.ts), gespeichert im Browser. Ohne data-theme gilt Wald, ohne data-mode hell. */
+  :root { color-scheme: light; }
+  [data-theme="ozean"] {
+    --accent: #1d5fa8; --accent-hover: #164a84; --accent-ink: #174d8a; --accent-soft: #e4eefa; --accent-tint: #eef4fb;
+    --brand: #4a90d9; --nav: #131c2b; --nav-active: #24324a; --nav-ink: #b6c2d4;
+    --ink: #152030; --ink-2: #3c4859; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
+    --control-border: #858f9c; --nav-control-border: #5a687d;
+  }
+  [data-theme="pflaume"] {
+    --accent: #7a3e8f; --accent-hover: #5f2f70; --accent-ink: #6a347d; --accent-soft: #f3e8f6; --accent-tint: #f8f1fa;
+    --brand: #b073c4; --nav: #1f1624; --nav-active: #362840; --nav-ink: #c8bccd;
+    --ink: #21182a; --ink-2: #4a3f52; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
+    --control-border: #938a99; --nav-control-border: #6e6076;
+  }
+  [data-theme="graphit"] {
+    --accent: #2f3a45; --accent-hover: #1c242c; --accent-ink: #2f3a45; --accent-soft: #e9ecef; --accent-tint: #f2f4f6;
+    --brand: #8a98a6; --nav: #15191d; --nav-active: #2a3037; --nav-ink: #b8bfc6;
+    --ink: #181c20; --ink-2: #40474e; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
+    --control-border: #8a8e93; --nav-control-border: #5f666d;
+  }
+  /* Dunkler Modus (data-mode, lib/theme.ts) für jede Farbe: neutrale Flächen ohne Farbstich, Farbe nur im Akzent.
+     Der Akzent ist heller als im hellen Modus und trägt dunkle Schrift (--accent-fg), damit er auf dem Grund leuchtet. */
+  [data-mode="dark"] {
+    color-scheme: dark;
+    /* Auf Dunkel trägt der Schatten kaum, die helle Haarlinie hält die Kante des Papiers */
+    --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -8px rgb(0 0 0 / 0.6), 0 32px 64px -16px rgb(0 0 0 / 0.5);
+    --ink: #f4f4f5; --ink-2: #d4d4d8; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d;
+    --line: #2c2c31; --line-soft: #232327; --line-strong: #3f3f46; --control-border: #66666b;
+    /* Die Navigation hat den Ton des Grunds und trennt sich mit einer Linie ab (.nav unten), statt als eigener Block */
+    /* --nav-ink heller als --muted: Gruppennamen, Rolle und Version tragen opacity 0.7 und brauchen trotzdem 4,5 : 1 */
+    --nav: #111113; --nav-active: #232327; --nav-ink: #b4b4bb; --nav-control-border: #606065;
+    --link: var(--accent-ink); --link-hover: var(--ink);
+    --accent: #4cc29a; --accent-hover: #6dd0ad; --accent-ink: #7fd3b5; --accent-soft: #193a2f; --accent-tint: #162a23; --accent-fg: #111113;
+    --warn-ink: #f0bd8c; --warn-soft: #30241a; --warn-dot: #e08a3c;
+    --ausgelesen-soft: #2a2614;
+    --ausgelesen-line: #9c8a45;
+    --info-ink: #a3c4ee; --info-soft: #1a2536; --info-line: #34507a;
+    --danger-ink: #f2a8a8; --danger-soft: #371d1e;
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+    --rand-schatten: rgb(0 0 0 / 0.55);
+  }
+  [data-theme="ozean"][data-mode="dark"] { --accent: #6aa8f0; --accent-hover: #8cbcf5; --accent-ink: #93bdf0; --accent-soft: #1b2d47; --accent-tint: #172338; }
+  [data-theme="pflaume"][data-mode="dark"] { --accent: #c99ad8; --accent-hover: #d8b2e4; --accent-ink: #d7aee5; --accent-soft: #35233d; --accent-tint: #281d2e; }
+  [data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-hover: #fafafa; --accent-ink: #e4e4e7; --accent-soft: #2c2c31; --accent-tint: #222226; }
 }
-[data-theme="pflaume"] {
-  --accent: #7a3e8f; --accent-hover: #5f2f70; --accent-ink: #6a347d; --accent-soft: #f3e8f6; --accent-tint: #f8f1fa;
-  --brand: #b073c4; --nav: #1f1624; --nav-active: #362840; --nav-ink: #c8bccd;
-  --ink: #21182a; --ink-2: #4a3f52; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
-  --control-border: #938a99; --nav-control-border: #6e6076;
-}
-[data-theme="graphit"] {
-  --accent: #2f3a45; --accent-hover: #1c242c; --accent-ink: #2f3a45; --accent-soft: #e9ecef; --accent-tint: #f2f4f6;
-  --brand: #8a98a6; --nav: #15191d; --nav-active: #2a3037; --nav-ink: #b8bfc6;
-  --ink: #181c20; --ink-2: #40474e; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
-  --control-border: #8a8e93; --nav-control-border: #5f666d;
-}
-/* Dunkler Modus (data-mode, lib/theme.ts) für jede Farbe: neutrale Flächen ohne Farbstich, Farbe nur im Akzent.
-   Der Akzent ist heller als im hellen Modus und trägt dunkle Schrift (--accent-fg), damit er auf dem Grund leuchtet. */
-[data-mode="dark"] {
-  color-scheme: dark;
-  /* Auf Dunkel trägt der Schatten kaum, die helle Haarlinie hält die Kante des Papiers */
-  --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -8px rgb(0 0 0 / 0.6), 0 32px 64px -16px rgb(0 0 0 / 0.5);
-  --ink: #f4f4f5; --ink-2: #d4d4d8; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d;
-  --line: #2c2c31; --line-soft: #232327; --line-strong: #3f3f46; --control-border: #66666b;
-  /* Die Navigation hat den Ton des Grunds und trennt sich mit einer Linie ab (.nav unten), statt als eigener Block */
-  /* --nav-ink heller als --muted: Gruppennamen, Rolle und Version tragen opacity 0.7 und brauchen trotzdem 4,5 : 1 */
-  --nav: #111113; --nav-active: #232327; --nav-ink: #b4b4bb; --nav-control-border: #606065;
-  --link: var(--accent-ink); --link-hover: var(--ink);
-  --accent: #4cc29a; --accent-hover: #6dd0ad; --accent-ink: #7fd3b5; --accent-soft: #193a2f; --accent-tint: #162a23; --accent-fg: #111113;
-  --warn-ink: #f0bd8c; --warn-soft: #30241a; --warn-dot: #e08a3c;
-  --ausgelesen-soft: #2a2614;
-  --ausgelesen-line: #9c8a45;
-  --info-ink: #a3c4ee; --info-soft: #1a2536; --info-line: #34507a;
-  --danger-ink: #f2a8a8; --danger-soft: #371d1e;
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
-  --rand-schatten: rgb(0 0 0 / 0.55);
-}
-[data-theme="ozean"][data-mode="dark"] { --accent: #6aa8f0; --accent-hover: #8cbcf5; --accent-ink: #93bdf0; --accent-soft: #1b2d47; --accent-tint: #172338; }
-[data-theme="pflaume"][data-mode="dark"] { --accent: #c99ad8; --accent-hover: #d8b2e4; --accent-ink: #d7aee5; --accent-soft: #35233d; --accent-tint: #281d2e; }
-[data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-hover: #fafafa; --accent-ink: #e4e4e7; --accent-soft: #2c2c31; --accent-tint: #222226; }
 
 * { box-sizing: border-box; }
 /* Das Design der Leiste der Navigation überall, auch am Fensterrand und in den Einstellungen: Der Daumen in

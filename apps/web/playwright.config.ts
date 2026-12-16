@@ -235,6 +235,7 @@ const projekte = [
       "beenden.spec.ts",
       "doku-startseite.spec.ts",
       "datenbankrolle.spec.ts",
+      "design-variablen.spec.ts",
       "felder-fehler.spec.ts",
       "knoepfe.spec.ts",
       "navigation-kontrast.spec.ts",
