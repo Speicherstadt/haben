@@ -26,7 +26,7 @@ interface FieldState {
   model: string;
   endpoint: string;
   key: string;
-  stored: boolean;
+  keepHint: boolean;
 }
 
 /**
@@ -56,6 +56,7 @@ export function ExtractionKeyForm({ settings }: { settings: Settings }) {
     setProvider(next);
     // Adresse und Modell gehören zum Anbieter: beim Wechsel gilt dessen Vorgabe, keine Reste des vorherigen
     setEndpoint(EXTRACTION_PROVIDERS[next].endpoint);
+    setKey("");
     if (next !== "anthropic") setModel("");
   };
 
@@ -84,13 +85,17 @@ export function ExtractionKeyForm({ settings }: { settings: Settings }) {
         onConfirm={() =>
           void run(async () => {
             await remove();
+            setProvider("anthropic");
+            setModel("");
+            setEndpoint("");
+            setKey("");
             await router.invalidate();
           }, "Zugang entfernt. Die KI-Auslesung ist aus.")
         }
       />
       <form ref={form} onSubmit={onSubmit} className="stack" style={{ gap: 12, maxWidth: 520 }} noValidate>
         <ExtractionFields
-          state={{ provider, model, endpoint, key, stored }}
+          state={{ provider, model, endpoint, key, keepHint: stored && settings.keySet && settings.providerKind === provider }}
           error={error}
           onProvider={changeProvider}
           onModel={setModel}
@@ -129,7 +134,7 @@ function ExtractionFields({
   onEndpoint: (value: string) => void;
   onKey: (value: string) => void;
 }) {
-  const { provider, model, endpoint, key, stored } = state;
+  const { provider, model, endpoint, key, keepHint } = state;
   const current = EXTRACTION_PROVIDERS[provider];
   return (
     <>
@@ -168,7 +173,7 @@ function ExtractionFields({
           label={provider === "ollama" ? "Adresse (Ollama)" : "Adresse"}
           hint={
             provider === "ollama"
-              ? "Basisadresse der OpenAI-kompatiblen Schnittstelle. Läuft Ollama auf demselben Server wie Haben, ist das je nach Betrieb host.docker.internal:11434 oder host.containers.internal:11434."
+              ? "Öffentlich erreichbare Basisadresse der OpenAI-kompatiblen Schnittstelle. Lokales Ollama auf dem Server richtest du über EXTRACTION_BASE_URL ein."
               : "Basisadresse des Dienstes, etwa https://ki.example.de/v1. /chat/completions hängt Haben selbst an."
           }
           error={error("endpoint")}
@@ -196,9 +201,7 @@ function ExtractionFields({
             spellCheck={false}
             autoCapitalize="off"
             value={key}
-            placeholder={
-              stored ? (current.keyRequired ? "Neuen Schlüssel eintragen" : "Gespeichert – leer lassen, um ihn zu behalten") : current.keyPlaceholder
-            }
+            placeholder={keepHint ? "Gespeichert – leer lassen, um ihn zu behalten" : current.keyPlaceholder}
             onChange={(e) => onKey(e.target.value)}
           />
         )}

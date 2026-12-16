@@ -327,14 +327,37 @@ describe("OpenAI-kompatibler Dienst", () => {
   it("HTTP-Fehler werden verständlich gemeldet", async () => {
     service.reply(() => ({ status: 401, body: { error: { message: "invalid api key" } } }));
     await expect(extract({ apiKey: "falsch" })).rejects.toThrow(/Schlüssel abgelehnt/);
-    // Zugang aus den Einstellungen: die Meldung führt nicht zu Umgebungsvariablen, die der Inhaber nicht setzen kann
-    await expect(extract({ kind: "openai", apiKey: "falsch" })).rejects.toThrow(/Einstellungen › KI-Assistenten und API/);
     service.reply(() => ({ status: 404, body: { error: { message: 'model "qwen" not found' } } }));
     await expect(extract()).rejects.toThrow(/kennt das Modell „qwen2.5vl:7b“/);
     service.reply(() => ({ status: 400, body: { error: { message: "this model does not support images" } } }));
     await expect(extract()).rejects.toThrow(/Vision-Modell.*does not support images/);
     service.reply(() => ({ status: 500, body: "kaputt" }));
     await expect(extract()).rejects.toThrow(/HTTP 500/);
+  });
+
+  it("sperrt bei Zugängen aus den Einstellungen lokale Adressen vor dem Abruf", async () => {
+    await expect(extract({ kind: "ollama", endpoint: "http://127.0.0.1:11434/v1/chat/completions" })).rejects.toMatchObject({ reason: "endpunkt-intern" });
+  });
+
+  it("spiegelt bei Zugängen aus den Einstellungen keine Upstream-Meldung und keinen Status zurück", async () => {
+    const antwort = (status: number, body: string) => vi.fn(async () => new Response(body, { status }));
+    const lauf = (status: number, body: string) =>
+      extractWithOpenAiCompatible(
+        { ...config, kind: "openai", endpoint: "https://ki.example.de/v1/chat/completions", apiKey: "falsch" },
+        JPEG,
+        "jpeg",
+        openGate,
+        { fetch: antwort(status, body) as unknown as typeof globalThis.fetch, pdfToImages: noPdf, pdfToText: noText },
+      ).catch((e: unknown) => e);
+
+    // 401: Meldung führt in die Einstellungen, nicht zu Umgebungsvariablen
+    const abgelehnt = await lauf(401, "invalid api key");
+    expect(String((abgelehnt as Error).message)).toMatch(/Einstellungen › KI-Assistenten und API/);
+    expect(String((abgelehnt as Error).message)).not.toContain("EXTRACTION_API_KEY");
+    // 500: weder Upstream-Text noch Status
+    const kaputt = await lauf(500, "kaputt-geheim");
+    expect(String((kaputt as Error).message)).not.toContain("kaputt-geheim");
+    expect(String((kaputt as Error).message)).not.toContain("HTTP 500");
   });
 });
 

@@ -17,8 +17,12 @@ describe("Anbieter der KI-Auslesung im Formular", () => {
     expect(extractionModelError("anthropic", "")).toBeNull();
     expect(extractionModelError("ollama", "")).toContain("Modellnamen");
     expect(extractionModelError("openrouter", "mit leer")).toContain("Leerzeichen");
-    expect(extractionEndpointError("ollama", "")).toBeNull();
+    expect(extractionEndpointError("ollama", "")).toContain("Ollama-Dienstes");
     expect(extractionEndpointError("ollama", "keine-adresse")).toContain("http://");
+    expect(extractionEndpointError("ollama", "http://localhost:11434/v1")).toContain("lokales oder internes Netz");
+    expect(extractionEndpointError("openai-compatible", "http://192.168.178.20:11434/v1")).toContain("lokales oder internes Netz");
+    expect(extractionEndpointError("openai-compatible", "http://169.254.169.254/latest/meta-data")).toContain("lokales oder internes Netz");
+    expect(extractionEndpointError("openai-compatible", "https://metadata.google.internal/computeMetadata")).toContain("lokales oder internes Netz");
     expect(extractionEndpointError("openai-compatible", "")).toContain("Adresse");
     expect(extractionEndpointError("openai-compatible", "https://ki.example.de/v1")).toBeNull();
     expect(extractionEndpointError("ollama", "https://nutzer:passwort@ki.example.de/v1")).toContain("Zugangsdaten");

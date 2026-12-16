@@ -25,7 +25,7 @@ const STORED_PROVIDER_ENDPOINTS: Record<StoredProvider, string | null> = {
   anthropic: null,
   openai: "https://api.openai.com/v1",
   openrouter: "https://openrouter.ai/api/v1",
-  ollama: "http://localhost:11434/v1",
+  ollama: null,
   "openai-compatible": null,
 };
 
@@ -66,7 +66,7 @@ type ExtractionEnv = Pick<
 >;
 
 /**
- * Der Anthropic-Schlüssel aus den Einstellungen gilt nur, wenn die Umgebung keinen Anbieter vorgibt. Wer per Umgebung
+ * Der Zugang aus den Einstellungen gilt nur, wenn die Umgebung keinen Anbieter vorgibt. Wer per Umgebung
  * einen eigenen Dienst einrichtet, verlässt sich darauf, dass kein Beleg in die Cloud geht, auch wenn in der Datenbank
  * noch ein Schlüssel liegt.
  */
@@ -160,7 +160,7 @@ export interface ExtractionSettings {
   providerKind?: StoredProvider;
   /** Woher die Auslesung kommt: Umgebungsvariablen oder der Schlüssel aus den Einstellungen */
   source: "umgebung" | "einstellungen" | null;
-  /** Der Anthropic-Schlüssel lässt sich in der Oberfläche eintragen, weil die Umgebung keinen Anbieter vorgibt */
+  /** Der Zugang lässt sich in der Oberfläche eintragen, weil die Umgebung keinen Anbieter vorgibt */
   keyEditable: boolean;
   model: string | null;
   endpoint: string | null;

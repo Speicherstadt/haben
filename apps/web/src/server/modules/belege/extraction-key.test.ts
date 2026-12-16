@@ -70,11 +70,11 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
     });
 
     // Ollama: ohne Schlüssel, mit eigener Adresse
-    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://192.168.178.20:11434/v1" });
+    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ollama.example.de/v1" });
     expect(await key.loadExtractionKey()).toEqual({
       provider: "ollama",
       model: "qwen2.5vl:7b",
-      endpoint: "http://192.168.178.20:11434/v1",
+      endpoint: "https://ollama.example.de/v1",
       apiKey: null,
     });
     const [row] = await sql`select ciphertext from extraction_key`;
@@ -92,9 +92,14 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
       { provider: "openai", model: "mit leer", apiKey: "sk-proj-x" },
       { provider: "openrouter", model: "qwen/qwen2.5-vl-72b-instruct", apiKey: "sk-proj-falsch" },
       { provider: "ollama", model: "", apiKey: null },
-      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "ftp://192.168.178.20:11434/v1" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "ftp://ollama.example.de/v1" },
       { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://nutzer:passwort@ki.example.de/v1" },
       { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ki.example.de/v1?api_key=geheim" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://localhost:11434/v1" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://127.0.0.1:11434/v1" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://169.254.169.254/latest" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://metadata.google.internal/v1" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://[::1]:11434/v1" },
       { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: "", apiKey: null },
       { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: "keine-adresse" },
     ];
@@ -103,9 +108,9 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
   });
 
   it("behält einen gespeicherten optionalen Schlüssel, wenn das Feld leer bleibt; ein anderer Anbieter übernimmt ihn nicht", async () => {
-    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://localhost:11434/v1", apiKey: "geheim-proxy" });
-    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://192.168.178.20:11434/v1", apiKey: null });
-    expect(await key.loadExtractionKey()).toMatchObject({ endpoint: "http://192.168.178.20:11434/v1", apiKey: "geheim-proxy" });
+    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ollama.example.de/v1", apiKey: "geheim-proxy" });
+    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ollama2.example.de/v1", apiKey: null });
+    expect(await key.loadExtractionKey()).toMatchObject({ endpoint: "https://ollama2.example.de/v1", apiKey: "geheim-proxy" });
 
     await key.saveExtractionKey(actor, { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: "https://ki.example.de/v1", apiKey: null });
     expect(await key.loadExtractionKey()).toMatchObject({ provider: "openai-compatible", apiKey: null });

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
+import { env } from "../../env.ts";
+import { endpointBlockedReason } from "./extraction-endpunkt.ts";
 import { STORED_PROVIDERS, type StoredExtractionConfig } from "./extraction-config.ts";
 
 /*
@@ -67,7 +69,11 @@ const endpointSchema = z
   .refine((value) => {
     const url = httpUrl(value);
     return !url || (!url.username && !url.password && !url.search && !url.hash);
-  }, "Die Adresse enthält keine Zugangsdaten, keine Query und kein Fragment; den Schlüssel trägst du im Schlüsselfeld ein.");
+  }, "Die Adresse enthält keine Zugangsdaten, keine Query und kein Fragment; den Schlüssel trägst du im Schlüsselfeld ein.")
+  .refine((value) => {
+    const url = httpUrl(value);
+    return !url || endpointBlockedReason(url, env().BETTER_AUTH_URL) === null;
+  }, "Die Adresse zeigt auf ein lokales oder internes Netz. Bitte eine öffentlich erreichbare Adresse eintragen.");
 
 const inputSchema = z.object({
   provider: z.enum(STORED_PROVIDERS),
@@ -111,8 +117,8 @@ export const storedExtractionSchema = inputSchema.superRefine((value, ctx) => {
   const parsedKey = optionalKeySchema.safeParse(key);
   if (!parsedKey.success) issue("apiKey", parsedKey.error.issues[0]!.message);
 
-  if (value.provider === "openai-compatible" && !endpoint) {
-    issue("endpoint", "Bitte die Adresse des Dienstes eintragen.");
+  if ((value.provider === "ollama" || value.provider === "openai-compatible") && !endpoint) {
+    issue("endpoint", value.provider === "ollama" ? "Bitte die Adresse des Ollama-Dienstes eintragen." : "Bitte die Adresse des Dienstes eintragen.");
     return;
   }
   if (endpoint) {

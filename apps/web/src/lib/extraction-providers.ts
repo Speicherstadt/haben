@@ -61,14 +61,14 @@ export const EXTRACTION_PROVIDERS: Record<ExtractionProvider, ExtractionProvider
   },
   ollama: {
     label: "Ollama (selbst betrieben)",
-    endpoint: "http://localhost:11434/v1",
+    endpoint: "",
     endpointFixed: false,
     keyRequired: false,
     keyLabel: "Schlüssel (meist keiner)",
     keyHint: "Ollama verlangt normalerweise keinen Schlüssel. Nur wenn ein Proxy davor einen verlangt, trägst du ihn hier ein.",
     keyPlaceholder: "leer lassen, wenn keiner nötig ist",
     modelHint:
-      "Vision-Modell aus Ollama, etwa qwen2.5vl:7b. Im Container ist localhost der Container; läuft Ollama auf dem Server, steht hier die Adresse des Servers.",
+      "Vision-Modell aus Ollama, etwa qwen2.5vl:7b. Hier nur eine öffentlich erreichbare Adresse; lokales Ollama auf dem Server richtest du über EXTRACTION_BASE_URL ein.",
     modelPlaceholder: "z. B. qwen2.5vl:7b",
   },
   "openai-compatible": {
@@ -110,7 +110,9 @@ export function extractionModelError(provider: ExtractionProvider, model: string
 
 export function extractionEndpointError(provider: ExtractionProvider, endpoint: string): string | null {
   const value = endpoint.trim();
-  if (provider === "openai-compatible" && !value) return "Bitte die Adresse des Dienstes eintragen.";
+  if ((provider === "ollama" || provider === "openai-compatible") && !value) {
+    return provider === "ollama" ? "Bitte die Adresse des Ollama-Dienstes eintragen." : "Bitte die Adresse des Dienstes eintragen.";
+  }
   if (!value) return null;
   if (!/^https?:\/\/\S+$/.test(value)) return "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.";
   try {
@@ -118,10 +120,33 @@ export function extractionEndpointError(provider: ExtractionProvider, endpoint: 
     if (url.username || url.password || url.search || url.hash) {
       return "Die Adresse enthält keine Zugangsdaten, keine Query und kein Fragment; den Schlüssel trägst du im Schlüsselfeld ein.";
     }
+    if (blockedHostLiteral(url.hostname)) return "Die Adresse zeigt auf ein lokales oder internes Netz. Bitte eine öffentlich erreichbare Adresse eintragen.";
   } catch {
     return "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.";
   }
   return null;
+}
+
+/** Wie der Server nur die Adresse selbst: lokale Namen, Metadaten-Hosts und private IP-Literale */
+function blockedHostLiteral(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  if (["metadata.google.internal", "metadata.goog", "instance-data"].includes(host)) return true;
+  if (host === "::" || host === "::1" || /^f[cd]/.test(host) || /^fe[89ab]/.test(host) || /^ff/.test(host)) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!v4) return false;
+  const [a, b] = [Number(v4[1]), Number(v4[2])];
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224
+  );
 }
 
 /** Gespeicherte Adresse für das Formular: ohne /chat/completions, weil das Feld die Basisadresse erwartet */

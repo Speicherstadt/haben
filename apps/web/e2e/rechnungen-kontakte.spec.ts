@@ -1107,7 +1107,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   // Ollama: Anbieter wechseln, Modell und Adresse genügen, ein Schlüssel ist nicht nötig
   await auslesung.getByLabel("Anbieter").selectOption("ollama");
   await auslesung.getByLabel("Modell").fill("qwen2.5vl:7b");
-  await auslesung.getByLabel("Adresse (Ollama)").fill("http://localhost:11434/v1");
+  await auslesung.getByLabel("Adresse (Ollama)").fill("https://ollama.example.de/v1");
   await auslesung.getByRole("button", { name: "Zugang speichern" }).click();
   await expect(auslesung).toContainText("Ollama (selbst betrieben)");
   await expect(auslesung).toContainText("keiner");

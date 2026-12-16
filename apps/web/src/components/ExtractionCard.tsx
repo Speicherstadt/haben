@@ -73,7 +73,9 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
           </dl>
           <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
             {settings.provider === "openai-compatible"
-              ? "Belege gehen nur an diesen Dienst. Ist er nicht erreichbar oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nicht auf einen anderen Anbieter aus."
+              ? settings.providerKind === "openrouter"
+                ? "Belege gehen an OpenRouter und an den Anbieter des gewählten Modells. Ist der Dienst nicht erreichbar oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nicht auf einen anderen Anbieter aus."
+                : "Belege gehen nur an diesen Dienst. Ist er nicht erreichbar oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nicht auf einen anderen Anbieter aus."
               : "Belege gehen an die Anthropic-API."}{" "}
             {docs}
           </p>

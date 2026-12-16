@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DocumentKind } from "../../storage.ts";
+import { endpointAllowedAtFetch } from "./extraction-endpunkt.ts";
 import { publicEndpoint, type ExtractionConfig } from "./extraction-config.ts";
 import { estimateTokens, openGate, type RequestGate } from "./extraction-limits.ts";
 import {
@@ -144,6 +145,11 @@ function requestBody(config: OpenAiConfig, images: string[], text: string | null
 }
 
 async function post(config: OpenAiConfig, deps: OpenAiDeps, body: unknown, signal: AbortSignal): Promise<Response> {
+  // Zugänge aus den Einstellungen dürfen keine internen Netze ansprechen, auch nicht über DNS
+  if (config.kind) {
+    const grund = await endpointAllowedAtFetch(config.endpoint);
+    if (grund) throw new ExtractionError(grund, "endpunkt-intern");
+  }
   const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
   if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;
   const endpoint = new URL(config.endpoint);
@@ -252,15 +258,17 @@ async function httpError(config: OpenAiConfig, response: Response): Promise<Extr
       reason,
     );
   }
-  const detail = await serverMessage(config, response);
+  // Bei Zugängen aus den Einstellungen keine Upstream-Antwort und keinen Status zurückspiegeln (Status-Orakel)
+  const detail = config.kind ? null : await serverMessage(config, response);
+  const statusText = config.kind ? "" : ` (HTTP ${status})`;
   if (status === 400 || status === 413 || status === 422) {
     return new ExtractionError(
-      `Der KI-Dienst konnte den Beleg nicht verarbeiten (HTTP ${status}). Kann das Modell „${config.model}“ Bilder lesen (Vision-Modell)?${detail ? ` Meldung: ${detail}` : ""}`,
+      `Der KI-Dienst konnte den Beleg nicht verarbeiten${statusText}. Kann das Modell „${config.model}“ Bilder lesen (Vision-Modell)?${detail ? ` Meldung: ${detail}` : ""}`,
       reason,
     );
   }
   if (status === 429) return new ExtractionError("Der KI-Dienst ist gerade ausgelastet. Bitte später erneut auslesen.", reason);
-  return new ExtractionError(`Fehler des KI-Dienstes (HTTP ${status}).${detail ? ` Meldung: ${detail}` : ""}`, reason);
+  return new ExtractionError(`Fehler des KI-Dienstes${statusText}.${detail ? ` Meldung: ${detail}` : ""}`, reason);
 }
 
 const completionSchema = z.object({
