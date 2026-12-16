@@ -145,21 +145,7 @@ export function DauerbelegForm({
     event.preventDefault();
     abschnitte.vorPruefung(fehler);
     if (!check()) return;
-    const values: DauerbelegValues = {
-      ...v,
-      name: v.name.trim(),
-      supplierName: v.supplierName.trim(),
-      supplierUstId: v.supplierUstId.trim(),
-      reference: v.reference.trim(),
-      // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975, #355); die Prüfung oben verlangt sie. Eine
-      // Fläche teilt ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
-      amounts: formularBetraege(parsed, amounts),
-      taxShown: nachweis === "ausweis",
-      kleinbetrag: nachweis === "kleinbetrag",
-      startDate: v.startDate || null,
-      endDate: v.endDate || null,
-      dueDays: Number(v.dueDays),
-    };
+    const values = formularWerte(v, amounts, parsed, nachweis);
     const file = fileRef.current?.files?.[0] ?? null;
     void abschnitte.run(() => onSubmit(values, file), erfolg);
   }
@@ -238,6 +224,30 @@ function useAenderungenMelden(stand: unknown, hasFile: boolean, onDirtyChange?: 
   const [anfang] = useState(jetzt);
   const dirty = hasFile || jetzt !== anfang;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+}
+
+/** Was das Formular beim Speichern schickt: Eingaben getrimmt und die Zeilen als Positionen (#1975, #2812, #3274) */
+function formularWerte(
+  v: DauerbelegState,
+  amounts: readonly Betragszeile[],
+  parsed: ReturnType<typeof betragAus>[],
+  nachweis: SteuerNachweis,
+): DauerbelegValues {
+  return {
+    ...v,
+    name: v.name.trim(),
+    supplierName: v.supplierName.trim(),
+    supplierUstId: v.supplierUstId.trim(),
+    reference: v.reference.trim(),
+    // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975, #355); die Prüfung oben verlangt sie. Eine
+    // Fläche teilt ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
+    amounts: formularBetraege(parsed, amounts),
+    taxShown: nachweis === "ausweis",
+    kleinbetrag: nachweis === "kleinbetrag",
+    startDate: v.startDate || null,
+    endDate: v.endDate || null,
+    dueDays: Number(v.dueDays),
+  };
 }
 
 function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: _kleinbetrag, ...values }: DauerbelegValues): DauerbelegState {
