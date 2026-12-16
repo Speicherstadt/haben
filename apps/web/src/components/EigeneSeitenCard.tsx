@@ -78,12 +78,12 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
       {/* Ein Element: .banner ist ein Flex-Container und setzte Text und Links sonst in Spalten */}
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
         <span>
-          Haben gibt der Seite keine Anmeldung mit. Braucht sie Daten aus Haben, nutzt sie die REST-API mit einem eigenen Token (
+          Nutze einen anderen Hostnamen als für Haben. Bei gleichem Hostnamen kann der Browser das Sitzungscookie auch an einen anderen Port senden. Für Daten
+          aus Haben braucht die Seite einen eigenen API-Token (
           <Link to="/einstellungen" search={{ bereich: "ki" }}>
             KI-Assistenten und API
           </Link>
-          ). Die Seite muss unter einer anderen Adresse laufen als Haben und, damit sie in Haben erscheint, das Einbetten erlauben.{" "}
-          <NewTabLink href={EIGENE_SEITEN_DOCS}>Anleitung</NewTabLink>
+          ). Für die Ansicht in Haben muss sie das Einbetten erlauben. <NewTabLink href={EIGENE_SEITEN_DOCS}>Anleitung</NewTabLink>
         </span>
       </div>
 
