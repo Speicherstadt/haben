@@ -30,7 +30,7 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (kontaktZusatzSchema in stammdaten/uebernahme.ts).
 // 15: eigene Schriften für eigene Layouts (#1376). Eine ältere Datei hat keine.
 // 16: gespeicherte Lieferanschriften am Kontakt (#913). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an
-// (contactSchema in stammdaten/contacts.ts, die Spalte hat die Vorgabe []).
+// (contactSchema in stammdaten/contact-input.ts, die Spalte hat die Vorgabe []).
 // 17: benannte E-Mail-Vorlagen (#2501). Eine ältere Datei hat keine; die Instanz behält ihre (mailCommonSchema in
 // mail/settings.ts, das Feld ist optional).
 // 18: Nummernformat der Lieferscheine (#2479). Eine ältere Datei hat keines; die Firma behält ihres, in einer neuen Instanz
@@ -41,4 +41,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // bekommt ohne Wechsel keinen (companySchema in stammdaten/company.ts, regelbesteuerungAbNach in packages/core).
 // 21: Die Anrede der Mahnung steht in der Einleitung (#355). Die Standard-Einleitungen der Mahnstufen aus einer älteren
 // Datei bekommen sie vorangestellt (textbausteineUebernehmen in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 21;
+// 22: bestätigtes Umsatzsteuer-Sondergebiet am Kontakt (#2392). Eine ältere Datei hat keine manuelle Gebietsangabe.
+export const SETTINGS_EXPORT_VERSION = 22;

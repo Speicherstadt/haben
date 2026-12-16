@@ -10,6 +10,7 @@ import type {
   TaxTreatment,
   OutgoingTaxDetails,
   TaxBreakdown,
+  VatTerritory,
 } from "@haben/core";
 import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
@@ -32,6 +33,7 @@ export interface ContactOption {
   strasse: string;
   plz: string;
   land: string;
+  vatTerritory?: VatTerritory | null;
   kundennummer: string | null;
   defaultFormat: DraftInput["format"] | null;
   leitwegId: string;
