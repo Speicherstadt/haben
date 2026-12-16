@@ -5,12 +5,10 @@ import type { Tx } from "../../db/index.ts";
 import { type Company, kleinunternehmerStand } from "../stammdaten/index.ts";
 
 /*
- * Regelbesteuerung ab (#2772): der Tag, ab dem nach dem Kleinunternehmer die Regelbesteuerung gilt. Er deutet den Stand
- * rückwirkend um und darf deshalb nichts treffen, was unter dem bisherigen Stand schon festgehalten ist: eine Buchung, eine
- * festgeschriebene Rechnung (Rechnungs- oder Leistungsdatum) oder eine gesendete Voranmeldung, und er liegt nicht in der
- * Zukunft. Dasselbe sperrt auch die Datenbank (haben_check_company_settings), für die Tage vor dem Wechsel mit einer
- * Obermenge. Hier genau aus dem Verlauf (abweichendeZeitraeume), etwa wenn jemand bei bisher immer Regelbesteuerung
- * angibt, vorher Kleinunternehmer gewesen zu sein, und mit dem frühesten möglichen Tag in der Meldung.
+ * Der Wechseltag (#2772) deutet den bisherigen Stand rückwirkend um. Was ihn sperrt, prüfen App und Trigger
+ * gemeinsam in haben_regelbesteuerung_festgehalten, einschließlich der Ausnahme für vollständige Stornopaare
+ * ab dem früheren Wechseltag (#2842). Die App ermittelt aus dem Verlauf auch die betroffenen Zeiträume davor
+ * und nennt, wenn möglich, den frühesten freien Tag.
  */
 
 type Bisher = Pick<Company, "kleinunternehmer" | "regelbesteuerungAb">;
