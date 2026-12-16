@@ -113,7 +113,7 @@ export function FreeLines(props: Props) {
             index={index}
             handle={handle}
             update={(patch) => update(line.key, patch)}
-            duplicate={() => setLines((prev) => duplizierePosition(prev, line.key, newLineKey()))}
+            duplicate={() => setLines((prev) => duplizierePosition(prev, line.key, newLineKey(), MAX_LINES))}
             anzahl={lines.length}
             remove={lines.length > 1 ? () => setLines((prev) => prev.filter((l) => l.key !== line.key)) : null}
           />
@@ -155,7 +155,7 @@ function FreeLineRow(
   const number = String(index + 1);
   // Nur „Duplizieren“ und „Überschrift darüber einfügen“: Zwischensumme und Preis gibt es auf dem Lieferschein nicht
   const menu = [
-    ...duplizierenAktionen(props.anzahl, props.duplicate),
+    ...duplizierenAktionen(props.anzahl, props.duplicate, MAX_LINES),
     ...lineLayoutActions({ ...line, hidePrice: false }, update).filter((item) => item.key === "ueberschrift"),
   ];
   return (
