@@ -32,8 +32,6 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
    */
   const reload = () => router.invalidate({ sync: true });
   const quote = kind === "angebot";
-  /** Rechnung oder Angebot, an dem Kunde und Steuer noch frei wählbar sind */
-  const editable = kind === "rechnung" || quote;
 
   const kopf = useKopfFelder(initial, kontext.contacts);
   const steuer = useSteuerFelder(initial);
@@ -101,7 +99,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     anhangLaeuft,
     reload,
     quote,
-    editable,
+    editable: kind === "rechnung" || quote,
     dirty,
     geaendert,
     setDirty,
