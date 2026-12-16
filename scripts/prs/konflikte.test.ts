@@ -168,3 +168,63 @@ it("ordnet geerbte Datei- und Inventarkonflikte auch beim Ziel main nur dem Vorg
   expect(kind!.hinweise.join(" ")).not.toMatch(/app\.ts|public\.pruefen/);
   expect(kind!.hinweise.join(" ")).toContain("Enthält #1");
 });
+
+it("verwechselt die Änderung des Vorgängers nicht mit einer Änderung auf main", () => {
+  const { pr, commit, datei, bestand, plan } = repo();
+  const a = pr(1);
+  datei("app.ts", "A");
+  bestand("A");
+  a.headRefOid = commit("Eltern");
+  const b = pr(2, "eigen", a.headRefOid);
+  datei("app.ts", "AB");
+  bestand("AB");
+  b.headRefOid = commit("Kind ergänzt die Änderung der Eltern");
+  b.baseRefName = a.headRefName;
+  b.baseRef = { target: { oid: a.headRefOid } };
+  const kind = plan([a, b])[1]!;
+  expect.soft(kind.hinweise).toEqual(["Wartet auf #1"]);
+  const parallel = pr(3);
+  datei("app.ts", "C");
+  bestand("C");
+  parallel.headRefOid = commit("parallel");
+  const gegenMain = plan([a, b], parallel.headRefOid)[1]!.hinweise;
+  expect(gegenMain).toContain("main – Dateikonflikt in app.ts");
+  expect(gegenMain).toContain("main – gleichzeitig geändert im Sollbestand – Funktion public.pruefen()");
+  for (const prs of [
+    [b, parallel],
+    [parallel, b],
+  ]) {
+    const vergleich = plan(prs);
+    const kind = vergleich.find((p) => p.nr === 2)!;
+    expect.soft(kind.hinweise).toContain("#3 – Dateikonflikt in app.ts");
+    expect(kind.hinweise).toContain("#3 – gleichzeitig geändert im Sollbestand – Funktion public.pruefen()");
+  }
+});
+
+it("trennt auch in derselben Datei den Konflikt des Vorgängers von eigenen Änderungen", () => {
+  const { pr, commit, datei, plan } = repo();
+  const text = (oben: string, unten: string) => [oben, "1", "2", "3", "4", unten].join("\n");
+  datei("app.ts", text("alt", "alt"));
+  const start = commit("Basis");
+  const a = pr(1, "erstes", start);
+  datei("app.ts", text("A", "alt"));
+  a.headRefOid = commit("Eltern");
+  const b = pr(2, "zweites", a.headRefOid);
+  b.files.push(...a.files);
+  datei("app.ts", text("A", "B"));
+  datei("kind.ts", "B");
+  b.headRefOid = commit("Kind");
+  const c = pr(3, "drittes", start);
+  datei("app.ts", text("C", "alt"));
+  datei("kind.ts", "C");
+  c.headRefOid = commit("parallel");
+  expect(plan([a, b], c.headRefOid)[1]!.hinweise).toContain("main – Dateikonflikt in kind.ts");
+  for (const prs of [
+    [a, b, c],
+    [c, b, a],
+  ]) {
+    const vergleich = plan(prs);
+    expect(vergleich.find((p) => p.nr === 1)!.hinweise).toContain("#3 – Dateikonflikt in app.ts");
+    expect(vergleich.find((p) => p.nr === 2)!.hinweise).toContain("#3 – Dateikonflikt in kind.ts");
+  }
+});
