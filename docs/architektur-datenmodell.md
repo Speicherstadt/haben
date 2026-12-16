@@ -78,7 +78,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `quote_number_counters` | Letzte Angebotsnummer je Jahr | darf nicht sinken, Audit |
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
 | `document_amounts` | Beträge eines Belegs je Steuersatz | gesperrt mit dem Beleg, Audit |
-| `extraction_key` | Anthropic-Schlüssel der KI-Auslesung aus den Einstellungen (eine Zeile), verschlüsselt in `ciphertext` | Audit ohne den Schlüssel |
+| `extraction_key` | Zugang der KI-Auslesung aus den Einstellungen (Anthropic, OpenAI, OpenRouter, Ollama oder eigener Dienst; eine Zeile), Schlüssel verschlüsselt in `ciphertext` | Audit ohne den Schlüssel |
 | `recurring_documents` | Dauerbelege mit Positionen und Privatanteil als Entnahmezeile | änderbar, Audit; die Belege selbst wie jeder Beleg |
 | `document_splits` | Positionen eines Belegs (#271, #1975, [Entscheidung](adr/belege-positionen.md)); an einer Entnahme in `allocation`, wie ihr Betrag entstand ([Entscheidung](adr/positionen-allocation.md)) | gesperrt mit dem Beleg, Teil seines Siegels, Audit |
 | `file_texts` | Ausgelesener Text von Dateien für die Suche (#2160, [Entscheidung](adr/suche-pdf-text.md)) | abgeleitet und neu erzeugbar, kein Siegel, Audit, kein `TRUNCATE` |

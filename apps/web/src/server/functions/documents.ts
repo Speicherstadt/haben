@@ -37,10 +37,10 @@ import {
   deleteExtractionKey,
   documentIdsByText,
   extractionAvailable,
-  extractionKeySchema,
   extractionSettings,
   keinBelegLautKi,
   saveExtractionKey,
+  storedExtractionSchema,
   supplierSuggestion,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
@@ -296,7 +296,7 @@ export const getExtractionSettings = createServerFn({ method: "GET" })
 /** Anthropic-Schlüssel in den Einstellungen; gilt nur, solange die Umgebung keinen Anbieter vorgibt */
 export const saveExtractionKeyFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(extractionKeySchema)
+  .validator(storedExtractionSchema)
   .handler(async ({ data, context }) => {
     await saveExtractionKey(context.user.id, data);
     // Belege, die bis eben auf eine Auslesung gewartet haben, kommen jetzt dran

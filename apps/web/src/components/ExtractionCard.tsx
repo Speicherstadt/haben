@@ -8,6 +8,9 @@ export const EXTRACTION_DOCS = "https://haben.app/einrichtung.html#ki-auslesung-
 
 const PROVIDER = {
   anthropic: "Anthropic (Claude, Cloud)",
+  openai: "OpenAI (Cloud)",
+  openrouter: "OpenRouter (Cloud)",
+  ollama: "Ollama (selbst betrieben)",
   "openai-compatible": "Eigener Dienst (OpenAI-kompatibel)",
 } as const;
 
@@ -27,8 +30,8 @@ export function pdfEingabe(input: NonNullable<Settings["input"]>, maxPages: numb
 
 /**
  * Einstellungen → KI-Assistenten und API: wer Belege ausliest. Gibt die Umgebung keinen Anbieter vor, steht unter der
- * Anzeige das Formular für den Anthropic-Schlüssel (`children`, ExtractionKeyForm); die Seite reicht es herein, damit die
- * Karte ohne Serverfunktionen ladbar bleibt (ExtractionCard.test.ts).
+ * Anzeige das Formular für den Zugang (`children`, ExtractionKeyForm); die Seite reicht es herein, damit die Karte ohne
+ * Serverfunktionen ladbar bleibt (ExtractionCard.test.ts).
  */
 export function ExtractionCard({ settings, children }: { settings: Settings; children?: ReactNode }) {
   const docs = <NewTabLink href={EXTRACTION_DOCS}>Belegauslesung einrichten</NewTabLink>;
@@ -40,7 +43,7 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
         eine OpenAI-kompatible Schnittstelle, selbst betrieben mit Ollama, LM Studio oder vLLM oder als Dienst wie OpenRouter. Die Felder bleiben „Zu prüfen“,
         bis du sie bestätigst.{" "}
         {settings.keyEditable
-          ? "Claude richtest du hier mit einem eigenen Schlüssel der Anthropic-API ein, einen anderen Dienst über Umgebungsvariablen auf dem Server."
+          ? "Anthropic, OpenAI, OpenRouter, Ollama und einen eigenen OpenAI-kompatiblen Dienst richtest du hier mit Adresse, Modell und Schlüssel ein."
           : "Eingestellt ist die Auslesung über Umgebungsvariablen auf dem Server."}
       </p>
       {settings.provider === null ? (
@@ -49,7 +52,7 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
         <>
           <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
             <dt className="muted">Anbieter</dt>
-            <dd style={{ margin: 0 }}>{PROVIDER[settings.provider]}</dd>
+            <dd style={{ margin: 0 }}>{PROVIDER[settings.providerKind ?? settings.provider]}</dd>
             {settings.provider === "anthropic" && (
               <>
                 <dt className="muted">Schlüssel</dt>

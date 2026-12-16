@@ -33,10 +33,10 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
     await key.saveExtractionKey(actor, `  ${SCHLUESSEL}  `);
     const [row] = await sql`select ciphertext from extraction_key`;
     expect(Buffer.from(row!.ciphertext).toString("latin1")).not.toContain("test_geheim");
-    expect(await key.loadExtractionKey()).toBe(SCHLUESSEL);
+    expect(await key.loadExtractionKey()).toMatchObject({ provider: "anthropic", model: null, endpoint: null, apiKey: SCHLUESSEL });
 
     await key.saveExtractionKey(actor, "sk-ant-api03-test_geheim-2");
-    expect(await key.loadExtractionKey()).toBe("sk-ant-api03-test_geheim-2");
+    expect(await key.loadExtractionKey()).toMatchObject({ apiKey: "sk-ant-api03-test_geheim-2" });
     await key.deleteExtractionKey(actor);
     expect(await key.loadExtractionKey()).toBeNull();
 
@@ -53,6 +53,36 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
       await expect(key.saveExtractionKey(actor, falsch)).rejects.toThrow();
     }
     expect(await key.loadExtractionKey()).toBeNull();
+  });
+
+  it("speichert OpenAI, OpenRouter und Ollama mit Modell und Adresse; Ollama braucht keinen Schlüssel", async () => {
+    await key.saveExtractionKey(actor, {
+      provider: "openrouter",
+      model: "qwen/qwen2.5-vl-72b-instruct",
+      apiKey: "sk-or-v1-test_geheim",
+    });
+    expect(await key.loadExtractionKey()).toMatchObject({
+      provider: "openrouter",
+      model: "qwen/qwen2.5-vl-72b-instruct",
+      endpoint: null,
+      apiKey: "sk-or-v1-test_geheim",
+    });
+
+    // Ollama: ohne Schlüssel, mit eigener Adresse
+    await key.saveExtractionKey(actor, { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "http://192.168.178.20:11434/v1" });
+    expect(await key.loadExtractionKey()).toEqual({
+      provider: "ollama",
+      model: "qwen2.5vl:7b",
+      endpoint: "http://192.168.178.20:11434/v1",
+      apiKey: null,
+    });
+    const [row] = await sql`select ciphertext from extraction_key`;
+    expect(row!.ciphertext).toBeNull();
+
+    // OpenAI: Schlüssel und Modell sind Pflicht
+    await expect(key.saveExtractionKey(actor, { provider: "openai", model: "gpt-5.2" })).rejects.toThrow();
+    await key.saveExtractionKey(actor, { provider: "openai", model: "gpt-5.2", apiKey: "sk-proj-test_geheim" });
+    expect(await key.loadExtractionKey()).toMatchObject({ provider: "openai", model: "gpt-5.2", apiKey: "sk-proj-test_geheim" });
   });
 
   it("schaltet die Auslesung mit Claude ein und wieder aus; die Einstellungen nennen die Herkunft, nie den Schlüssel", async () => {
