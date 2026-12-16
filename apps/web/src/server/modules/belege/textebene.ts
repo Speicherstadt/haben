@@ -6,7 +6,7 @@ import { type PdfVolltext, type PdfZuVolltext, pdfVolltext } from "./pdf-volltex
 
 /*
  * Textebene der PDFs für die Suche (#2160): Belege beim Hochladen, der Bestand und die Dateien des Umzugsarchivs im
- * Nachlauf des Schedulers, je Lauf ein Stapel, bis alles ausgelesen ist. Ausgelesen wird nur lokal mit pdftotext, nie
+ * Nachlauf des Schedulers, je Lauf ein Stapel, bis alles ausgelesen ist. Ausgelesen wird nur lokal mit MuPDF, nie
  * über einen KI-Dienst.
  */
 
@@ -65,12 +65,12 @@ async function eintragen(quelle: TextQuelle, id: string, { text, gekuerzt }: Pdf
   );
 }
 
-/** Liest die Textebene einer PDF-Datei aus und speichert sie; false, wenn pdftotext fehlt */
-export async function textebeneAuslesen(id: string, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext, quelle: TextQuelle = "beleg"): Promise<boolean> {
+/** Liest die Textebene einer PDF-Datei aus und meldet, ob sie gespeichert wurde */
+export async function textebeneAuslesen(id: string, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext, quelle: TextQuelle = "beleg") {
   const ergebnis = await lesen(pdf);
-  if (ergebnis === "werkzeug-fehlt") return false;
+  if (typeof ergebnis === "string") return ergebnis;
   await textebeneSpeichern(id, ergebnis, quelle);
-  return true;
+  return "gespeichert" as const;
 }
 
 /** Nach dem Hochladen: Fehler landen im Log und halten den Upload nie auf; der Nachlauf versucht es erneut */
@@ -105,8 +105,8 @@ export interface TextebeneLauf {
   ausgelesen: number;
   /** Datei fehlt; das meldet die Vollprüfung der Dateien, sie bleibt für den nächsten Lauf offen */
   ohneDatei: number;
-  /** pdftotext fehlt, nichts ausgelesen */
-  ohneWerkzeug: boolean;
+  /** Mindestens eine Datei bleibt nach einem Lesefehler offen */
+  lesefehler: boolean;
 }
 
 /** Belege zuerst, sie sucht man am häufigsten; danach das Umzugsarchiv */
@@ -118,13 +118,15 @@ const REIHENFOLGE: readonly TextQuelle[] = ["beleg", "archivbeleg", "auftrag"];
  */
 export async function runDueTextebene(lesen: PdfZuVolltext = pdfVolltext, grenzen = { jeLauf: JE_LAUF, dauerMs: DAUER_MS }): Promise<TextebeneLauf> {
   const ende = Date.now() + grenzen.dauerMs;
-  const lauf: TextebeneLauf = { ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false };
+  const lauf: TextebeneLauf = { ausgelesen: 0, ohneDatei: 0, lesefehler: false };
+  // let: Auch fehlende Dateien und abgebrochene Leseversuche zählen zum Stapel.
+  let rest = grenzen.jeLauf;
   for (const quelle of REIHENFOLGE) {
-    const rest = grenzen.jeLauf - lauf.ausgelesen - lauf.ohneDatei;
     if (rest <= 0 || Date.now() > ende) break;
     // Einmal die Liste holen: Eine Datei, die im Speicher fehlt, bleibt offen und käme sonst in derselben Runde wieder
     for (const { id, sha256 } of await offene(quelle, rest)) {
       if (Date.now() > ende) return lauf;
+      rest--;
       let pdf: Uint8Array;
       try {
         pdf = await loadFile(sha256);
@@ -132,11 +134,10 @@ export async function runDueTextebene(lesen: PdfZuVolltext = pdfVolltext, grenze
         lauf.ohneDatei++;
         continue;
       }
-      if (!(await textebeneAuslesen(id, pdf, lesen, quelle))) {
-        lauf.ohneWerkzeug = true;
-        return lauf;
-      }
-      lauf.ausgelesen++;
+      const status = await textebeneAuslesen(id, pdf, lesen, quelle);
+      if (status === "gespeichert") lauf.ausgelesen++;
+      else lauf.lesefehler = true;
+      if (status === "leser-nicht-verfuegbar") return lauf;
     }
   }
   return lauf;

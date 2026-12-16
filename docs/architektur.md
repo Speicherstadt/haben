@@ -473,6 +473,10 @@ Für Originaljournale und Zahlungsbezüge siehe [Belegimport](belegimport.md#zah
 
 Die Schnellsuche (`server/functions/search-query.ts`) fragt die Module über ihre `index.ts` ab und prüft die Rolle bei jeder Anfrage: Die Steuerberatung findet nur festgeschriebene Rechnungen sowie alle Belege, Buchungen und Konten. Die zuletzt geöffneten Einträge speichert der Browser nur als Typ und ID; der Server löst sie mit den aktuellen Berechtigungen auf.
 
+Für die Suche liest der lokale MuPDF-Prozess der Belegvorschau beim Upload und im Job `document_texts` höchstens 50 Seiten und 1.000.000 Bytes je PDF. Entfällt Text wegen dieser Grenzen oder der Wortgrenze einer Seite, markiert Haben den Suchtext als gekürzt. Scans ohne brauchbaren Text und dauerhaft unlesbare Dateien erhalten einen Eintrag ohne Text.
+
+Bei vorübergehenden Lesefehlern bleibt die Datei für den nächsten Lauf offen. Erreicht eine Datei das Zeit- oder Speicherlimit, zählt sie zum Stapel und der Job liest die nächste Datei. Ist der Leser ausgelastet oder geschlossen, endet der Lauf. Nach 500 Dateien oder zehn Minuten beginnt der Job keine weitere Datei.
+
 Gesucht wird in PostgreSQL mit GIN-Indizes über `pg_trgm` und `haben_unaccent` („Muller“ findet „Müller“), die Textebene der PDFs über einen `tsvector`-Index ([Entscheidung](adr/suche-pdf-text.md)). Je Eingabe fragt die Suche nur die Gruppen, die Rolle und Eingabe zulassen (`search-plan.ts`), je Modul in einer Abfrage, deren Teile ihren Index behalten (`server/db/search-parts.ts`). Warum es keinen eigenen Suchdienst gibt und wie gemessen wird: [Entscheidung](adr/suche-postgres.md); wie eine neue Gruppe dazukommt: Skill [`schnellsuche-erweitern`](https://github.com/Speicherstadt/haben/blob/main/.agents/skills/schnellsuche-erweitern/SKILL.md).
 
 ## Eingehende Webhooks

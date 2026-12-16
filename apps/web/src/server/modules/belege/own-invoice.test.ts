@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
     const pdf = fall === "Scan" ? scanPdf() : dokumente.renderInvoicePdf(invoiceDocument("eigene"));
     const read = vi.spyOn(pdfDienst().leser, "pageText");
-    if (fall === "Lesefehler") read.mockRejectedValueOnce(new Error("PDF nicht lesbar"));
+    if (fall === "Lesefehler") read.mockRejectedValue(new Error("PDF nicht lesbar"));
     try {
       const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "beleg.pdf" });
       expect(read).toHaveBeenCalled();

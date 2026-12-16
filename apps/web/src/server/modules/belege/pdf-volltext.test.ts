@@ -1,55 +1,79 @@
-import { execFileSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
-import { MAX_BYTES, MAX_SEITEN, pdfVolltext, volltextAusAusgabe } from "./pdf-volltext.ts";
-import { textPdf } from "./test-text-pdf.ts";
+import { PdfError } from "@speicherstadt/pdf";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
+import { MAX_BYTES, MAX_SEITEN, pdfVolltext } from "./pdf-volltext.ts";
+import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
-/** Ob pdftotext (poppler-utils) da ist, wie im Dev-Container und in der CI; ohne fallen die Tests damit aus */
-const hasPdftotext = (() => {
-  try {
-    execFileSync("pdftotext", ["-v"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+vi.mock("../../env.ts", () => ({ env: () => ({}) }));
+afterAll(schliesseBelegseiten);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const seite = (wort: string) => `${wort} Wartung der Heizungsanlage im Objekt Nordflügel laut Auftrag vom Oktober.`;
 
+function leserSeite(text: string, truncated = false) {
+  return {
+    width: 595,
+    height: 842,
+    truncated,
+    lines: [{ rotation: 0 as const, words: [{ text, x: 50, y: 60, width: 200, height: 12 }] }],
+  };
+}
+
 describe("Textebene eines PDFs für die Suche (#2160)", () => {
-  it("fasst Seiten und Leerraum zu einem Text zusammen und lässt NUL weg", () => {
-    expect(volltextAusAusgabe(`${seite("Erste")}\n\n  Zeile\f${seite("Zweite")}\0\f`)).toEqual({
+  it("fasst Seiten und Leerraum zu einem Text zusammen und lässt NUL weg", async () => {
+    vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValueOnce(leserSeite(`  ${seite("Erste")}\n\n  Zeile\0 `));
+    expect(await pdfVolltext(textPdf(["Erste", "", seite("Zweite")]))).toEqual({
       text: `${seite("Erste")} Zeile ${seite("Zweite")}`,
       gekuerzt: false,
     });
   });
 
-  it("gibt bei einem Scan mit Stempel oder Seitenzahl keinen Text", () => {
-    expect(volltextAusAusgabe("Seite 1\f\f  \f")).toEqual({ text: null, gekuerzt: false });
-    expect(volltextAusAusgabe("")).toEqual({ text: null, gekuerzt: false });
+  it("gibt bei Scans, Seitenzahlen oder kaputten Dateien keinen Text", async () => {
+    for (const pdf of [scanPdf(), textPdf(["Seite 1", "", ""]), new TextEncoder().encode("%PDF-1.4 kaputt")]) {
+      expect(await pdfVolltext(pdf)).toEqual({ text: null, gekuerzt: false });
+    }
   });
 
-  it("nimmt höchstens 50 Seiten und meldet, dass mehr da war", () => {
+  it("liest höchstens 50 Seiten und meldet, dass mehr da war", async () => {
     const seiten = Array.from({ length: MAX_SEITEN + 1 }, (_, i) => seite(`Seite${i + 1}`));
-    const { text, gekuerzt } = volltextAusAusgabe(`${seiten.join("\f")}\f`);
-    expect(gekuerzt).toBe(true);
-    expect(text).toContain("Seite50 ");
-    expect(text).not.toContain("Seite51");
-    expect(volltextAusAusgabe(`${seiten.slice(0, MAX_SEITEN).join("\f")}\f`).gekuerzt).toBe(false);
+    const lesen = vi.spyOn(pdfDienst().leser, "pageText");
+    const text = seiten.slice(0, MAX_SEITEN).join(" ");
+    expect(await pdfVolltext(textPdf(seiten))).toEqual({ text, gekuerzt: true });
+    expect(lesen).toHaveBeenCalledTimes(50);
+    expect(await pdfVolltext(textPdf(seiten.slice(0, MAX_SEITEN)))).toEqual({ text, gekuerzt: false });
   });
 
-  it("kürzt auf 1 MB, ohne ein Zeichen zu zerschneiden", () => {
-    const { text, gekuerzt } = volltextAusAusgabe("ä".repeat(MAX_BYTES));
-    expect(gekuerzt).toBe(true);
-    expect(new TextEncoder().encode(text!).byteLength).toBe(MAX_BYTES);
-    expect(text).toMatch(/^ä+$/);
+  it("kennzeichnet das Seitenlimit auch bei 50 leeren Seiten vor dem ersten Text", async () => {
+    const pdf = textPdf([...Array.from({ length: 50 }, () => ""), seite("Nachtrag")]);
+    expect(await pdfVolltext(pdf)).toEqual({ text: null, gekuerzt: true });
   });
 
-  it.skipIf(!hasPdftotext)("liest ein PDF mit pdftotext aus, ein PDF ohne Text oder ein kaputtes gibt keinen", async () => {
-    expect(await pdfVolltext(textPdf([seite("Hausmeisterdienst Lindenhof"), "Zweite Seite mit Gewährleistung und Abnahmeprotokoll"]))).toEqual({
-      text: `${seite("Hausmeisterdienst Lindenhof")} Zweite Seite mit Gewährleistung und Abnahmeprotokoll`,
-      gekuerzt: false,
-    });
-    expect(await pdfVolltext(textPdf(["", ""]))).toEqual({ text: null, gekuerzt: false });
-    expect(await pdfVolltext(new TextEncoder().encode("%PDF-1.4 kaputt"))).toEqual({ text: null, gekuerzt: false });
+  it("zählt Seitenabstände mit und kürzt bei 1 MB ohne ein halbes UTF-8-Zeichen", async () => {
+    const anfang = "ä".repeat(MAX_BYTES / 2 - 1);
+    const lesen = vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValueOnce(leserSeite(anfang));
+    expect(await pdfVolltext(textPdf(["A", "B"]))).toEqual({ text: `${anfang} B`, gekuerzt: false });
+    lesen.mockResolvedValueOnce(leserSeite(anfang));
+    expect(await pdfVolltext(textPdf(["A", "Ö", "C"]))).toEqual({ text: `${anfang} `, gekuerzt: true });
+    expect(lesen).toHaveBeenCalledTimes(4);
+  });
+
+  it("kennzeichnet gekürzte Seiten und liest die nächste Seite weiter", async () => {
+    vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValueOnce(leserSeite(seite("Erste"), true));
+    expect(await pdfVolltext(textPdf(["A", "Zweite"]))).toEqual({ text: `${seite("Erste")} Zweite`, gekuerzt: true });
+  });
+
+  it.each([
+    ["crashed", "datei-offen"],
+    ["timeout", "datei-offen"],
+    ["memory", "datei-offen"],
+    ["busy", "leser-nicht-verfuegbar"],
+    ["closed", "leser-nicht-verfuegbar"],
+  ] as const)("lässt den Beleg bei Leserausfall offen (%s)", async (code, status) => {
+    vi.spyOn(pdfDienst().leser, "pageText")
+      .mockResolvedValueOnce(leserSeite(seite("Erste")))
+      .mockRejectedValueOnce(new PdfError(code));
+    expect(await pdfVolltext(textPdf(["A", "B"]))).toBe(status);
   });
 });
