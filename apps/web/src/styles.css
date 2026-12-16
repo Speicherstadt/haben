@@ -68,7 +68,7 @@
     --accent-soft: #e5f1ec;
     --accent-tint: #eef4f1;
     /* Fundstellen und Suchtreffer auf weißem Papier behalten die Akzente des hellen Themes. */
-    --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec;
+    --finding: #1f6f5c; --finding-ink: #17574a; --finding-soft: #e5f1ec;
     /* Schrift auf Akzentfläche (Hauptknopf): Weiß, im dunklen Modus dunkel auf dem hellen Akzent */
     --accent-fg: #fff;
     /* Text in Akzentfarbe (Links, Aktionen): im dunklen Modus das helle accent-ink, sonst reicht der Kontrast nicht */
@@ -83,8 +83,8 @@
     --warn-ink: #8a3f05;
     --warn-soft: #fbebdd;
     /* Ausgelesen und noch nicht geändert (#1975): Felder „laut Beleg“, getönt und gestrichelt, nie nur über die Farbe */
-    --ausgelesen-soft: #fffbea;
-    --ausgelesen-line: #8f7a2a;
+    --extracted-soft: #fffbea;
+    --extracted-line: #8f7a2a;
     --warn-dot: #b45309;
     --info-ink: #1d4e89;
     --info-soft: #e6eef8;
@@ -143,21 +143,21 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
   :root { color-scheme: light; }
   [data-theme="ozean"] {
     --accent: #1d5fa8; --accent-hover: #164a84; --accent-ink: #174d8a; --accent-soft: #e4eefa; --accent-tint: #eef4fb;
-    --fund: #1d5fa8; --fund-ink: #174d8a; --fund-soft: #e4eefa;
+    --finding: #1d5fa8; --finding-ink: #174d8a; --finding-soft: #e4eefa;
     --brand: #4a90d9; --nav: #131c2b; --nav-active: #24324a; --nav-ink: #b6c2d4;
     --ink: #152030; --ink-2: #3c4859; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
     --control-border: #858f9c; --nav-control-border: #5a687d;
   }
   [data-theme="pflaume"] {
     --accent: #7a3e8f; --accent-hover: #5f2f70; --accent-ink: #6a347d; --accent-soft: #f3e8f6; --accent-tint: #f8f1fa;
-    --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6;
+    --finding: #7a3e8f; --finding-ink: #6a347d; --finding-soft: #f3e8f6;
     --brand: #b073c4; --nav: #1f1624; --nav-active: #362840; --nav-ink: #c8bccd;
     --ink: #21182a; --ink-2: #4a3f52; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
     --control-border: #938a99; --nav-control-border: #6e6076;
   }
   [data-theme="graphit"] {
     --accent: #2f3a45; --accent-hover: #1c242c; --accent-ink: #2f3a45; --accent-soft: #e9ecef; --accent-tint: #f2f4f6;
-    --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef;
+    --finding: #2f3a45; --finding-ink: #2f3a45; --finding-soft: #e9ecef;
     --brand: #8a98a6; --nav: #15191d; --nav-active: #2a3037; --nav-ink: #b8bfc6;
     --ink: #181c20; --ink-2: #40474e; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
     --control-border: #8a8e93; --nav-control-border: #5f666d;
@@ -176,8 +176,8 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
     --link: var(--accent-ink); --link-hover: var(--ink);
     --accent: #4cc29a; --accent-hover: #6dd0ad; --accent-ink: #7fd3b5; --accent-soft: #193a2f; --accent-tint: #162a23; --accent-fg: #111113;
     --warn-ink: #f0bd8c; --warn-soft: #30241a; --warn-dot: #e08a3c;
-    --ausgelesen-soft: #2a2614;
-    --ausgelesen-line: #9c8a45;
+    --extracted-soft: #2a2614;
+    --extracted-line: #9c8a45;
     --info-ink: #a3c4ee; --info-soft: #1a2536; --info-line: #34507a;
     --danger-ink: #f2a8a8; --danger-soft: #371d1e;
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -2271,12 +2271,12 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 /* Gegen text-align: left der Zellen oben; die Ziffern setzt .num */
 .summen-tabelle .num { text-align: right; white-space: nowrap; }
 .summen-tabelle .summen-feld { width: 112px; }
-.summen-tabelle .summen-feld.ausgelesen { background-color: var(--ausgelesen-soft); border-style: dashed; border-color: var(--ausgelesen-line); }
+.summen-tabelle .summen-feld.ausgelesen { background-color: var(--extracted-soft); border-style: dashed; border-color: var(--extracted-line); }
 /* Mit Fehler durchgezogen in --danger-ink: Die gemeinsame Regel der Felder mit Fehler verliert gegen die Farbe hier oben.
    Gesperrt bleibt er getönt und gestrichelt wie ohne Fehler (:enabled) */
 .summen-tabelle .summen-feld.ausgelesen[aria-invalid="true"]:enabled { border-style: solid; border-color: var(--danger-ink); }
 .summen-legende { align-self: flex-end; width: min(100%, 420px); margin: 0; }
-.summen-legende .muster { display: inline-block; width: 16px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px dashed var(--ausgelesen-line); border-radius: 3px; background: var(--ausgelesen-soft); }
+.summen-legende .muster { display: inline-block; width: 16px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px dashed var(--extracted-line); border-radius: 3px; background: var(--extracted-soft); }
 .summen-tabelle .summen-gesamt > * { border-top: 1px solid var(--line); padding-top: 12px; font-weight: 600; }
 .summen-gesamt th[scope="row"] { color: var(--ink); }
 .beleg-abrechnung { align-self: flex-end; width: min(100%, 420px); }
@@ -2530,7 +2530,7 @@ fieldset.card > legend + * { clear: both; }
    weiße Blätter auf dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung
    füllt sie die Fläche. Den Viewer stellt Haben nur über seine Variablen ein, nie über seine inneren Klassen */
 .beleg-ansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: calc(var(--card-radius) * 2 / 3); background: var(--ground); color: var(--ink);
-  --pdf-highlight: color-mix(in srgb, var(--fund) 16%, transparent); --pdf-highlight-current: color-mix(in srgb, var(--fund) 30%, transparent); --pdf-highlight-current-outline: var(--fund); }
+  --pdf-highlight: color-mix(in srgb, var(--finding) 16%, transparent); --pdf-highlight-current: color-mix(in srgb, var(--finding) 30%, transparent); --pdf-highlight-current-outline: var(--finding); }
 /* Die Farben des Viewers aus den Theme-Tokens, auf ihm und auf der Leiste, die Haben frei hinstellt: Beide setzen ihre
    Vorgaben selbst, geerbt käme nichts an. Knöpfe so groß wie .btn-sm (36 px, am Finger 44 px) mit Symbolen
    von 16 px, „/ 2“ gedämpft; 16 px Rand um die Seiten */
@@ -2563,16 +2563,16 @@ fieldset.card > legend + * { clear: both; }
 .beleg-ansicht { --pdf-selection: rgb(0 0 255 / 0.25); }
 .beleg-ansicht-mehr { flex-shrink: 0; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line-soft); background: var(--surface); text-align: center; }
 /* Fundstellen der Werte im Beleg (#2028), in der Ebene des Viewers je Seite: ruhige getönte Umrandung mit runder
-   Nummernpille im Farbton des Themes (--fund auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus
+   Nummernpille im Farbton des Themes (--finding auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus
    Kontrast bleibt; am Formular die normalen Theme-Tokens). Aktiv füllt sich die Nummer voll und die übrigen Boxen treten
    zurück. Die Ebene lässt Zeiger durch; nur die Nummer nimmt sie an, der Text darunter bleibt markierbar */
 .fund-ebene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.fund-box { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--fund) 8%, transparent); outline: 1px solid color-mix(in srgb, var(--fund) 80%, transparent); transition: opacity var(--fade), background-color var(--fade), outline-color var(--fade); }
+.fund-box { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--finding) 8%, transparent); outline: 1px solid color-mix(in srgb, var(--finding) 80%, transparent); transition: opacity var(--fade), background-color var(--fade), outline-color var(--fade); }
 .fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 0.42; }
-.fund-box.aktiv { z-index: 2; opacity: 1; background: color-mix(in srgb, var(--fund) 16%, transparent); outline: 2px solid var(--fund); outline-offset: 1px; }
-.fund-nr { position: absolute; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--fund) 45%, transparent); border-radius: 999px; background: var(--fund-soft); color: var(--fund-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; pointer-events: auto; transition: background-color var(--fade), color var(--fade), border-color var(--fade); }
-.fund-box.aktiv .fund-nr, .fund-nr:hover { background: var(--fund); color: #fff; border-color: var(--fund); }
-.fund-nr:focus-visible { outline: 2px solid var(--fund); outline-offset: 2px; }
+.fund-box.aktiv { z-index: 2; opacity: 1; background: color-mix(in srgb, var(--finding) 16%, transparent); outline: 2px solid var(--finding); outline-offset: 1px; }
+.fund-nr { position: absolute; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--finding) 45%, transparent); border-radius: 999px; background: var(--finding-soft); color: var(--finding-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; pointer-events: auto; transition: background-color var(--fade), color var(--fade), border-color var(--fade); }
+.fund-box.aktiv .fund-nr, .fund-nr:hover { background: var(--finding); color: #fff; border-color: var(--finding); }
+.fund-nr:focus-visible { outline: 2px solid var(--finding); outline-offset: 2px; }
 /* Am Feld dieselbe Nummernpille in den Theme-Tokens; nicht gefunden ein Ausrufezeichen in Warnfarbe */
 .fund-marke { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; vertical-align: 1px; transition: background-color var(--fade), color var(--fade), border-color var(--fade), box-shadow var(--fade); }
 .fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -2837,7 +2837,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 /* Die anderen Ansichten einer Seite (`.ansichten`, Auswertungen: BWA, Kostenstellen, Liquidität) stehen verbunden wie der
    Stand-Schalter, aber als eigene Gruppe (DESIGN.md › Seitenkopf). Am Handy löst sich die Gruppe auf, die Knöpfe füllen die Zeile */
 @media (max-width: 720px) {
-  .page-head .actions > .ansichten { display: flex; flex: 1 1 auto; gap: 8px; }
+  .page-head .actions > .ansichten { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 8px; }
   .page-head .actions > .ansichten .btn { flex: 1 1 auto; margin-left: 0; border-radius: var(--control-radius); justify-content: center; }
 }
 .color-swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }

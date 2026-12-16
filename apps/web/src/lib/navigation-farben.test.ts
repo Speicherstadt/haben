@@ -9,7 +9,7 @@ const SRC = new URL("../", import.meta.url);
 const DATEIEN = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".css"));
 const NAVIGATION = /\.(?:nav|brand|firma-(?:wechsler|liste|suche|leer)|theme-(?:picker|sheet))(?![a-z0-9])/;
 /** Die Schriftfarbe und die Variablen, über die das Blatt „Darstellung“ am Handy sie an seine Bauteile gibt */
-const SCHRIFT = /(?:^|;)\s*(color|--(?:ink|ink-2|muted|accent-ink))\s*:([^;]+)/g;
+const SCHRIFT = /(?:^|;)\s*(color|--(?:ink|ink-2|muted|accent-ink))\s*:([^;]+)/gi;
 /** Erlaubt sind Variablen ohne Rückfallwert, vererbte Werte und Mischungen daraus; was übrig bleibt, ist eine feste Farbe */
 const OHNE_FESTE_FARBE = /var\(--[\w-]+\)|color-mix\(in [\w-]+|\b(?:inherit|currentcolor|transparent|unset)\b|!important|[\d.]+%|[\s,()]/gi;
 
@@ -38,6 +38,7 @@ describe("Schriftfarben der Navigation", () => {
     [".card,\n.brand { color: rgb(255 255 255 / 0.9) }", "a.css: .card, .brand { color: rgb(255 255 255 / 0.9) }"],
     [".nav { color: var(--nav-ink-strong, #fff); }", "a.css: .nav { color: var(--nav-ink-strong, #fff) }"],
     [".nav { color: color-mix(in srgb, white 80%, transparent); }", "a.css: .nav { color: color-mix(in srgb, white 80%, transparent) }"],
+    [".nav-link { COLOR: #fff; }", "a.css: .nav-link { COLOR: #fff }"],
     [".firma-leer { color : #000; }", "a.css: .firma-leer { color: #000 }"],
     [".theme-sheet-row { color: #fff; }", "a.css: .theme-sheet-row { color: #fff }"],
     [".option-sheet.nav-tone { --ink: #fff; --muted: var(--nav-ink); }", "a.css: .option-sheet.nav-tone { --ink: #fff }"],

@@ -223,12 +223,12 @@ function RecurringLinesCard(props: {
   return (
     <LinesCard
       duplizieren
-      lines={props.lines}
-      setLines={props.setLines}
-      parsed={props.parsed}
-      special={props.special}
-      priceMode={TAX_TREATMENTS[v.taxTreatment].showsVat ? v.priceMode : null}
-      setPriceMode={(priceMode) => set({ priceMode })}
+      positionen={{ lines: props.lines, setLines: props.setLines, parsed: props.parsed }}
+      preise={{
+        special: props.special,
+        priceMode: TAX_TREATMENTS[v.taxTreatment].showsVat ? v.priceMode : null,
+        setPriceMode: (priceMode) => set({ priceMode }),
+      }}
       units={props.units}
       error={props.error}
       texte={{
@@ -238,10 +238,10 @@ function RecurringLinesCard(props: {
         setNote: (note) => set({ note }),
         blocks: props.textBlocks,
         contactId: v.contactId || null,
+        platzhalterHinweis: "Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Bezeichnung und Beschreibung.",
+        platzhalter: SERIE_PLATZHALTER,
+        platzhalterNamen: SERIE_NAMEN,
       }}
-      platzhalterHinweis="Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Bezeichnung und Beschreibung."
-      platzhalter={SERIE_PLATZHALTER}
-      platzhalterNamen={SERIE_NAMEN}
       gegliedert={{ an: v.groupedNumbering, setAn: (groupedNumbering) => set({ groupedNumbering }) }}
       arbeitskosten={props.arbeitskosten}
       preisHinweis={PREIS_AUSBLENDEN_HINWEIS}
