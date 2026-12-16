@@ -3564,6 +3564,13 @@
       "when": 1797421991317,
       "tag": "0508_mahnung_anrede_in_einleitung",
       "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797424713484,
+      "tag": "0509_rechnungsposition_kostenstelle",
+      "breakpoints": true
     }
   ]
 }

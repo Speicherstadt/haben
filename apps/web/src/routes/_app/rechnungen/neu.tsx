@@ -66,6 +66,7 @@ function NewInvoicePage() {
       kleinunternehmerStand={data.kleinunternehmerStand}
       companySkonto={data.companySkonto}
       articles={data.articles}
+      kostenstellen={data.kostenstellen}
       units={data.units}
       textBlocks={data.textBlocks}
       abschlaege={data.abschlaege}
