@@ -88,6 +88,8 @@ Geschützt wird an vier Stellen:
 
     `beforeLoad` fragt den Anmeldestatus (`getAuthState`) bei jedem Seitenwechsel und nach `router.invalidate` am Server ab. Ändert eine Navigation nur die Suchparameter (Suche und Filter einer Liste, auch beim Vorladen), gilt der Stand der angezeigten Seite weiter (`src/lib/anmeldestatus.ts`); Abmelden und Verlassen des Layouts verwerfen ihn.
 
+    Derselbe Stand bringt mit, was viele Seiten brauchen (Rechtsform, Kontenrahmen, Firma, den heutigen Tag vom Server). Komponenten lesen ihn mit `getRouteApi("/_app").useRouteContext()`, statt ihn als Prop durchzureichen, den Tag mit `useHeute()` (`src/lib/heute.ts`). Was zu einer Berechnung des Loaders passen muss (Fristen, Mahnungen, Zeiträume, der Kleinunternehmerstatus an einem Leistungstag), bleibt im Loader, weil der bei geänderten Suchparametern neu rechnet und der Stand nicht.
+
     Eine am Server beendete Sitzung führt deshalb erst beim nächsten Seitenwechsel zur Anmeldung oder wenn ein Loader mit 401 ablehnt (etwa beim Monatswechsel im Journal); andere Server Functions lehnen bis dahin nur mit 401 ab. Beim Loader prüft die Fehlerseite (`SeitenFehler`) das Layout per `router.invalidate` neu, höchstens einmal in zehn Sekunden, und es leitet wie beim Seitenwechsel um.
 
 - **Server Functions:** Jede Server Function mit Daten hängt genau eine von zwei Middlewares an (`apps/web/src/server/middleware.ts`): `authMiddleware` lässt nur den Inhaber durch und ist die Vorgabe; `readMiddleware` lässt auch die Steuerberatung durch und steht nur an lesenden GET-Funktionen. Beide lesen die Sitzung über `sessionUser` (`server/rollen.ts`), das gesperrte Konten und unbekannte Rollen als nicht angemeldet behandelt, und legen das Konto mit Rolle in den Kontext. Abgelehnt wird ohne Sitzung mit 401, ohne Recht mit 403. Eine neue Server Function ist also ohne Zutun nur für den Inhaber.
@@ -120,7 +122,7 @@ KI-Assistenten melden sich an `/api/mcp` nicht mit der Sitzung an, sondern mit e
 
 Der Endpunkt ist zustandslos (Streamable HTTP mit JSON-Antworten, nur POST): `authenticateMcp` prüft das Token gegen den SHA-256 in `mcp_tokens` und ob der Zugang eingeschaltet ist, dann beantwortet `@speicherstadt/mcp` (`createMcpEndpoint` auf `@modelcontextprotocol/server`, mit genauer `Origin`-Prüfung gegen DNS-Rebinding; `mcp-sdk.test.ts` prüft den Endpunkt mit dem Client des offiziellen SDK) die Anfrage mit den Werkzeugen, die die Rechte des Tokens erlauben.
 
-- Die Werkzeuge (`tools.ts`) rufen nur die `index.ts` der Module auf und lesen nur.
+- Die Werkzeuge (`MCP_TOOLS` in `tools.ts`, Gruppen in den Dateien daneben) rufen nur die `index.ts` der Module auf und lesen nur.
 - Jeder Aufruf landet ohne Inhalte in `mcp_calls`.
 - Alles hinter `authenticateMcp` kennt nur den Zugang mit seinen Rechten, nicht die Art der Anmeldung.
 

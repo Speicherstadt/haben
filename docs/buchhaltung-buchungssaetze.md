@@ -78,7 +78,7 @@ Ein [eigener Steuersatz](belege.md#eigener-steuersatz) und 16 % oder 5 % aus dem
 
 Ein privat oder bar aus der [Kasse](kasse.md) bezahlter Beleg ist damit erledigt, außer bei der [Zahlung zum Beleg](#zahlung-zum-beleg). Ein über die Bank zu zahlender bleibt als Verbindlichkeit offen, bis die Zahlung im Bankabgleich zugeordnet ist. Gutschriften (negative Beträge) drehen die Seiten.
 
-Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG oder am Beleg gewählt) entfällt die Vorsteuerzeile: Der Bruttobetrag je Satz geht mit dem Steuerschlüssel `keineVSt` auf das Aufwandskonto. Ob mit oder ohne Vorsteuerabzug gebucht wurde, speichert Haben am Beleg (`documents.vorsteuer_abzug`, den angewandten Anteil in `documents.vorsteuer_anteil`), damit Voranmeldung und EÜR auch nach einem späteren Wechsel stimmen.
+Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG, am Beleg gewählt oder beim Steuersatz nicht abziehbarer Geschenke) entfällt die Vorsteuerzeile: Der Bruttobetrag je Satz geht mit dem Steuerschlüssel `keineVSt` auf das Aufwandskonto. Ob mit oder ohne Vorsteuerabzug gebucht wurde, speichert Haben am Beleg (`documents.vorsteuer_abzug`, den angewandten Anteil in `documents.vorsteuer_anteil`), damit Voranmeldung und EÜR auch nach einem späteren Wechsel stimmen.
 
 ### Zahlung zum Beleg
 
@@ -135,8 +135,8 @@ Im Bankabgleich lassen sich Umsätze ohne Rechnung oder Beleg einer dieser Arten
 | --- | --- | --- | --- | --- |
 | Privat | 1800 Privatentnahmen bzw. 1890 Privateinlagen | 2100 Privatentnahmen bzw. 2180 Privateinlagen | Entnahme an Bank | Bank an Einlage |
 | Geldtransit (eigenes Konto) | 1360 | 1460 | Geldtransit an Bank | Bank an Geldtransit |
-| Umsatzsteuer an das Finanzamt | 1780 | 3820 | Vorauszahlung an Bank | Bank an Vorauszahlung (Erstattung) |
-| Sondervorauszahlung (Dauerfristverlängerung) | 1781 | 3830 | Sondervorauszahlung an Bank | Bank an Sondervorauszahlung (Erstattung) |
+| Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung) | 1780 | 3820 | Vorauszahlung an Bank | Bank an Vorauszahlung (Erstattung) |
+| Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung) | 1781 | 3830 | Sondervorauszahlung an Bank | Bank an Sondervorauszahlung (Erstattung) |
 | Kapitalertragsteuer an das Finanzamt (Ausschüttung, nur GmbH und UG) | 1746 | 3760 | Verbindlichkeit an Bank | Bank an Verbindlichkeit |
 | Kontoführung und Bankgebühren | 4970 | 6855 | Gebühren an Bank | Bank an Gebühren |
 | Mahngebühren und Verzugszinsen | 2650 Sonstige Zinsen und ähnliche Erträge | 7100 | – | Bank an Zinserträge, ohne Umsatzsteuer |
@@ -146,9 +146,10 @@ Im Bankabgleich lassen sich Umsätze ohne Rechnung oder Beleg einer dieser Arten
 | Steuerzahlung oder Erstattung | nach Steuerart, Bezugsjahr und Teil, siehe [Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen) | ebenso | Steuerkonto an Bank | Bank an Steuerkonto |
 | Einnahme oder Ausgabe (Kategorie, Steuersatz) | Erlöse 8400/8300 mit Umsatzsteuer 1776/1771, Kleinunternehmer 8192, nicht steuerbare Einnahme 2742, Karten-Cashback 8603, Ausgaben auf das Konto der Kategorie, siehe [Auf eine Kategorie buchen](bank.md#auf-eine-kategorie-buchen) | 4400/4300 mit 3806/3801, 4184, 4970, 4830, Konto der Kategorie | Aufwand an Bank (ohne Vorsteuer), Erlösminderung | Bank an Erlöse und Umsatzsteuer bzw. an Versicherungsentschädigungen und Schadenersatzleistungen oder Sonstige betriebliche Erträge (ohne Umsatzsteuer) |
 | Aufladung Guthaben (Aufwand ohne Vorsteuer) | Konto der gewählten Ausgabekategorie, siehe [Aufladung eines Guthabens](bank.md#aufladung-eines-guthabens) | Konto der Kategorie | Aufwand an Bank | – |
+| Überzahlung eines Kunden und ihre Rückzahlung, siehe [Überzahlung eines Kunden](bank.md#überzahlung-eines-kunden) | 1590 Verrechnungskonto (durchlaufende Posten) | 1370 | Verrechnungskonto an Bank (Rückzahlung) | Bank an Verrechnungskonto, ohne Umsatzsteuer |
 | Darlehen: Auszahlung, Tilgung, Zinsen, Gebühren | Darlehenskonto (0630–0650, 1705–1708), Zinsen 2110/2120/2126, Gebühren 2141, siehe [Darlehen](bank-steuern-darlehen.md#darlehen) | 3150–3170, 3560–3567, 7310/7320/7326, 7355 | Tilgung, Zinsen, Gebühren an Bank | Bank an Darlehen (Auszahlung) |
 | Lohn/Gehalt an Mitarbeiter | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 | Verbindlichkeit an Bank | Bank an Verbindlichkeit (Rückzahlung) |
-| Lohnsteuer an das Finanzamt | 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | Verbindlichkeit an Bank | Bank an Verbindlichkeit (Erstattung) |
+| Lohnsteuer-Anmeldung (Zahlung oder Erstattung) | 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | Verbindlichkeit an Bank | Bank an Verbindlichkeit (Erstattung) |
 | SV-Beiträge an Krankenkasse oder Minijob-Zentrale | 1742 Verbindlichkeiten im Rahmen der sozialen Sicherheit | 3740 | Verbindlichkeit an Bank | Bank an Verbindlichkeit (Erstattung) |
 
 Auf einem Konto mit dem Zweck **privat** bucht die Umsatzsteuer gegen die Privatentnahme bzw. die Einlage statt gegen die Bank ([Bank](bank.md#voranmeldung-zahllast-und-erstattung)).
@@ -172,7 +173,9 @@ Beispiel Bankgebühr von 9,90 € in SKR03:
 
 ## Zuordnung aufheben
 
-Eine Zuordnung wird nicht gelöscht. Haben legt eine Gegenzeile mit negativem Betrag an (`allocations.reverses_id`) und bucht eine Gegenbuchung mit allen Zeilen der ursprünglichen Buchung, Soll und Haben vertauscht. Sie verweist über `reverses_id` auf die ursprüngliche Buchung, trägt die Beschreibung `Storno: …` und das Datum des Bankumsatzes. Danach ist der Umsatz wieder offen und kann neu zugeordnet werden.
+Eine Zuordnung wird nicht gelöscht. Haben legt eine Gegenzeile mit negativem Betrag an (`allocations.reverses_id`) und bucht eine Gegenbuchung mit allen Zeilen der ursprünglichen Buchung, Soll und Haben vertauscht. Sie verweist über `reverses_id` auf die ursprüngliche Buchung, trägt die Beschreibung `Storno: …` und das Datum der Aufhebung. Danach ist der Umsatz wieder offen und kann neu zugeordnet werden.
+
+Im Kontenblatt stehen Gegenbuchungen auf den gebuchten Seiten. Die [Saldenliste](buchhaltung.md) rechnet sie als Generalumkehr. Im DATEV-Buchungsstapel trägt jede Zeile der Gegenbuchung eine „1“ im [Feld 118 „Generalumkehr (GU)“](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch).
 
 ## Eröffnungsbuchungen für offene Posten aus Lexoffice
 
@@ -193,14 +196,14 @@ Offene Rechnung bei Soll-Versteuerung (die Steuer ist schon angemeldet):
 | 1400 Forderungen | 1200 Forderungen | brutto | |
 | 9000 Saldenvorträge | 9000 Saldenvorträge | | brutto |
 
-Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet):
+Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet oder nicht abziehbar):
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
 | 9000 Saldenvorträge | 9000 Saldenvorträge | brutto | |
 | 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | brutto |
 
-Eine offene Gutschrift vom Lieferanten bucht Haben genauso mit negativem Betrag, also Verbindlichkeiten an Saldenvortrag; die Minderung der Vorsteuer ist schon angemeldet. Eine Gutschrift im Gutschriftverfahren (Honorar, Provision aus sevDesk) ist ein Eingangsbeleg. Eine offene Gutschrift an einen Kunden ist eine Rechnungskorrektur und bucht wie die offene Rechnung mit negativen Beträgen: Forderungen im Haben, bei Ist die Steuer im Soll von „USt nicht fällig“.
+Eine offene Gutschrift vom Lieferanten bucht Haben genauso mit negativem Betrag, also Verbindlichkeiten an Saldenvortrag; mit Vorsteuerabzug ist die Minderung der Vorsteuer schon angemeldet. Eine Gutschrift im Gutschriftverfahren (Honorar, Provision aus sevDesk) ist ein Eingangsbeleg. Eine offene Gutschrift an einen Kunden ist eine Rechnungskorrektur und bucht wie die offene Rechnung mit negativen Beträgen: Forderungen im Haben, bei Ist die Steuer im Soll von „USt nicht fällig“.
 
 Die spätere Zahlung wird wie jede andere gebucht. Für die Voranmeldung zählt bei Soll-Versteuerung eine übernommene Rechnung nicht noch einmal, ebenso wenig die Vorsteuer eines übernommenen Belegs. Steht schon eine [Eröffnung aus dem DATEV-Stapel](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) nach dem Belegdatum, entfällt die Buchung: Der Posten steckt im Saldo der Forderungen bzw. Verbindlichkeiten der Eröffnung. Umgekehrt rechnet der Vorschlag der Eröffnung vorher übernommene Posten heraus.
 
@@ -215,11 +218,12 @@ Konten und Beispiele stehen unter [Anlagen und AfA](anlagen.md).
 
 ## Pauschalen ohne Beleg
 
-Homeoffice-Tage, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand und Wege zur Betriebsstätte bucht Haben beim Eintragen als Aufwand an Privateinlage (1890 bzw. 2180):
+Homeoffice-Tage, die Jahrespauschale für das Arbeitszimmer, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand und Wege zur Betriebsstätte bucht Haben beim Eintragen als Aufwand an Privateinlage (1890 bzw. 2180):
 
 | Pauschale | SKR03 | SKR04 |
 | --- | --- | --- |
 | Homeoffice-Tagespauschale | 4287 | 6347 |
+| Arbeitszimmer-Jahrespauschale (Buchung zum 31.12.) | 4288 | 6348 |
 | Fahrten mit dem Privatfahrzeug | 4673 | 6673 |
 | Verpflegungsmehraufwand | 4674 | 6674 |
 | Wege zwischen Wohnung und Betriebsstätte (Entfernungspauschale) | 4678 | 6688 |
@@ -239,7 +243,7 @@ Beim Festschreiben einer [Lohnabrechnung](lohn.md#buchung), gebucht auf den letz
 | 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | | Lohnsteuer, Soli, Kirchensteuer |
 | 1742 Verbindlichkeiten im Rahmen der sozialen Sicherheit | 3740 | | Anteile beider Seiten, Umlagen, im Minijob die Pauschsteuer |
 
-Beispiel Beschäftigter mit 4.000,00 € im Oktober 2026 (Steuerklasse I ohne Kinderfreibetrag, vier Kinder unter 25 in der Pflegeversicherung, Zusatzbeitrag 3,1 %, Umlagen 1,6 % und 0,44 %), SKR04:
+Beispiel für die Nachbuchung einer früheren Abrechnung eines sozialversicherungspflichtig Beschäftigten mit 4.000,00 € im Oktober 2026 (Steuerklasse I ohne Kinderfreibetrag, vier Kinder unter 25 in der Pflegeversicherung, Zusatzbeitrag 3,1 %, Umlagen 1,6 % und 0,44 %), SKR04:
 
 | Konto | Soll | Haben |
 | --- | --- | --- |
@@ -249,7 +253,7 @@ Beispiel Beschäftigter mit 4.000,00 € im Oktober 2026 (Steuerklasse I ohne Ki
 | 3730 Verbindlichkeiten aus Lohn- und Kirchensteuer | | 539,83 |
 | 3740 Verbindlichkeiten im Rahmen der sozialen Sicherheit | | 1.757,60 |
 
-Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“. Ein Storno der Abrechnung ist eine Gegenbuchung am selben Tag. Bezahlt werden die Verbindlichkeiten im Bankabgleich ([Bankumsätze ohne Rechnung oder Beleg](#bankumsätze-ohne-rechnung-oder-beleg)).
+Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“. Bei Geschäftsführern und Minijobs ist ein Storno der Abrechnung eine Gegenbuchung am selben Tag. Bezahlt werden die Verbindlichkeiten im Bankabgleich ([Bankumsätze ohne Rechnung oder Beleg](#bankumsätze-ohne-rechnung-oder-beleg)).
 
 Für Minijobs nennt der DATEV-Kontenrahmen 2026 eigene Konten (4195, 4194, 4144 bzw. 6035, 6036, 6171), nicht die allgemeinen Aushilfslöhne (4190 bzw. 6030); die E-Bilanz fragt Löhne für Minijobs getrennt ab. Beiträge zur Berufsgenossenschaft (4138 bzw. 6120) bucht die Lohnabrechnung nicht; sie kommen jährlich mit dem Bescheid.
 

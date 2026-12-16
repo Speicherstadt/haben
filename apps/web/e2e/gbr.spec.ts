@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe } from "./warten.ts";
+import { aufgeklappt, gehe, warteAufSeite } from "./warten.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -25,8 +25,9 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const gleicheTeile = page.getByText(/Vermerk der Anlage EÜR gleiche Teile fest/);
   await expect(page.getByText(/Erfasse mindestens zwei Gesellschafter/)).toBeVisible();
   await expect(gleicheTeile).toHaveCount(0);
-  await page.getByText("Gesellschafter erfassen oder Namen berichtigen", { exact: true }).click();
+  // Ohne Gesellschafter steht ihr Abschnitt offen: Ohne sie gibt es keine Feststellung (#355)
   const partner = page.getByRole("form", { name: "Gesellschafter speichern" });
+  await expect(partner).toBeVisible();
   for (const [number, name] of [
     ["1", "Testperson A"],
     ["2", "Testperson B"],
@@ -62,7 +63,8 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
     await rueckfrage.getByRole("button", { name: "Umbenennen" }).click();
     await expect(schluesselFeld(neu)).toHaveCount(1);
   }
-  await page.getByText(`Verteilungsschlüssel ${year}`, { exact: true }).click();
+  // Ohne Schlüssel steht auch sein Abschnitt offen
+  await expect(page.getByRole("form", { name: "Verteilungsschlüssel speichern" })).toBeVisible();
   await page.getByLabel(/Verhältniszahl für 1/).fill("1");
   await page.getByLabel(/Verhältniszahl für 2/).fill("2");
   await page.getByRole("button", { name: "Verteilung speichern" }).click();
@@ -135,7 +137,8 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(kapital.getByRole("heading", { name: `Kapital- und Privatkonten ${year}` })).toBeVisible();
   const zeileA = kapital.getByRole("row", { name: /Testperson A/ });
   await expect(zeileA).toContainText("119,00");
-  await kapital.getByText(`Anfangsstand am 1. Januar ${year} eintragen`).click();
+  await kapital.locator("summary", { hasText: `Anfangsstand am 1. Januar ${year}` }).click();
+  await aufgeklappt(kapital.locator("details:has(> summary > #gbr-anfangsstand)"));
   const anfang = kapital.getByRole("form", { name: "Anfangsstand speichern" });
   await anfang.getByLabel("1 · Testperson A").fill("zehn");
   await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
@@ -165,7 +168,50 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("23,80");
   // Ohne offene Bewegung fällt die Zeile „Ohne Zuordnung“ weg
   await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
+
+  await test.step("Bankabgleich auf dem Privatkonto fragt bei jeder Buchungsart nach dem Gesellschafter (#2771)", () => privatkontoBuchen(page, feststellung));
 });
+
+/** Ein Ausgang über 59,50 € auf einem privaten Konto, als Kategorie gebucht: Einlage von Testperson B (vorher 169,00 €) */
+async function privatkontoBuchen(page: Page, feststellung: Locator) {
+  const [jahr, monat, tag] = currentDay().split("-");
+  const kopf = `"Girokonto";"DE02 1203 0000 0000 2020 51"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  const datum = `${tag}.${monat}.${jahr!.slice(2)}`;
+  const zeile = [datum, datum, "Gebucht", "Testperson B", "Papeterie Beispiel", "Druckerpapier", "Ausgang", "", "-59,50", "", "", ""];
+  await gehe(page, "/bank");
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([{ name: "privat.csv", mimeType: "text/csv", buffer: Buffer.from(`\ufeff${kopf}${zeile.map((c) => `"${c}"`).join(";")}\n`) }]);
+  await expect(page.getByText(/1 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const zweck = page.getByRole("dialog", { name: "Name und Zweck" });
+  await zweck.getByLabel("Zweck", { exact: true }).selectOption("privat");
+  await zweck.getByRole("button", { name: "Speichern" }).click();
+  await expect(zweck).toBeHidden();
+
+  await page
+    .getByRole("link", { name: /Papeterie Beispiel/ })
+    .first()
+    .click();
+  await warteAufSeite(page);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await panel.getByRole("button", { name: "Direkt buchen", exact: true }).click();
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  await waehleKategorie(panel.getByLabel("Kategorie"), "buero");
+  // Ohne Wahl meldet das Feld den Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe)
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  const wahl = panel.getByLabel("Gesellschafter");
+  await expect(wahl).toBeFocused();
+  await expect(wahl).toHaveAccessibleDescription(/Wähle einen Gesellschafter\./);
+  await wahl.selectOption("2");
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Buchen", exact: true })).toBeHidden();
+
+  await gehe(page, `/jahreserklaerung/${currentYear()}`);
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("228,50");
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
+}
 
 /**
  * Legt wie ein Import eine Entnahme ohne Gesellschafter an, direkt in der Datenbank des Durchlaufs (die Oberfläche verlangt

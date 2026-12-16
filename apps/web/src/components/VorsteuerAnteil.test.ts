@@ -1,7 +1,7 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { VorsteuerAnteil, parseVorsteuerAnteil, privatanteilHinweis, steuerSpalte, vorsteuerAnteilWeichtAb } from "./VorsteuerAnteil.tsx";
+import { VorsteuerAnteil, parseVorsteuerAnteil, privatanteilHinweis, steuerSpalte, vorsteuerAnteilWeichtAb, zeilenAnteil } from "./VorsteuerAnteil.tsx";
 
 function render(patch: Partial<ComponentProps<typeof VorsteuerAnteil>> = {}) {
   return renderToStaticMarkup(
@@ -40,11 +40,39 @@ describe("Vorsteueranteil im Beleg", () => {
     const html = render();
     expect(html).toContain("9,50 €");
     expect(html).toContain("109,50 €");
-    expect(html).toContain("Wirtschaftlich zugeordneter Anteil, unabhängig vom Privatanteil.");
+    expect(html).toContain("Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.");
   });
   it("übernimmt die Firmenvorgabe und lässt den Satz den Beleg überschreiben", () => {
     expect(render({ value: "", company: { kleinunternehmer: false, ohneVorsteuerabzug: true } })).toContain("119,00 €");
     expect(render({ rows: [{ key: 1, taxRate: 1900, net: 10_000, tax: 1_900, vorsteuerAnteil: "25" }] })).toContain("4,75 €");
+  });
+  it("zeigt nicht abziehbare Geschenke ohne Vorsteuer, wie beim Buchen, und lässt die anderen Sätze abziehen", () => {
+    const rows = [
+      { key: 1, taxRate: 1900, net: 10_000, tax: 1_900, vorsteuerAnteil: "100" },
+      { key: 2, taxRate: 700, net: 10_000, tax: 700, vorsteuerAnteil: "" },
+    ];
+    const html = render({ value: "100", rows, saetzeOhneAbzug: [1900] });
+    expect(html).toMatch(/Abziehbare Vorsteuer <strong class="amount">7,00\s€/);
+    expect(html).toMatch(/Nicht abziehbare Steuer <span class="amount">19,00\s€/);
+    expect(html).toMatch(/Aufwand <span class="amount">219,00\s€/);
+    expect(html).toMatch(/<input[^>]*value="0"[^>]*disabled/);
+    expect(html).toContain("Nicht abziehbare Geschenke: ohne Vorsteuer (§ 15 Abs. 1a UStG).");
+  });
+  it("zeigt trotz früherer Fehleingabe die wirksame Sperre unterhalb der Mindestnutzung (#2078)", () => {
+    const rows = [{ key: 1, taxRate: 1900, net: 500, tax: 95, vorsteuerAnteil: "110" }];
+    const html = render({ rows, saetzeOhneAbzug: [1900], unterGrenze: [1900] });
+    expect(html).toMatch(/Abziehbare Vorsteuer <strong class="amount">0,00\s€/);
+    expect(html).toMatch(/Aufwand <span class="amount">5,95\s€/);
+    expect(html).toContain("Weniger als 10 % betriebliche Nutzung");
+    expect(render({ rows })).toContain("Vorschau nach gültiger Eingabe");
+  });
+  it("liest den Anteil eines Satzes mit Geschenken ungebucht als 0, gebucht wie gespeichert", () => {
+    const beleg = { value: "", company: { kleinunternehmer: false, ohneVorsteuerabzug: false }, booked: false, storedDeduction: true, saetzeOhneAbzug: [1900] };
+    expect(zeilenAnteil(beleg, "", 1900)).toBe(0);
+    expect(zeilenAnteil(beleg, "", 700)).toBe(10_000);
+    expect(zeilenAnteil(beleg, "")).toBe(10_000);
+    // Gebucht gilt der gespeicherte Anteil; den hat das Buchen für den Satz schon auf 0 gesetzt
+    expect(zeilenAnteil({ ...beleg, booked: true }, "0", 1900)).toBe(0);
   });
   it("sperrt KU auch bei eigenen Beleg- und Satzanteilen", () => {
     const html = render({
@@ -123,8 +151,8 @@ describe("Beschriftung der Steuerspalte (#978)", () => {
 
 describe("Hinweis am Privatanteil (#1261)", () => {
   const beleg = { value: "", company: { kleinunternehmer: false, ohneVorsteuerabzug: false }, booked: false, storedDeduction: true };
-  const mitVorsteuer = "Z. B. beim Handyvertrag: nur der betriebliche Teil wird Ausgabe und Vorsteuer.";
-  const ohneVorsteuer = "Z. B. beim Handyvertrag: nur der betriebliche Teil wird Ausgabe.";
+  const mitVorsteuer = "Etwa beim Handyvertrag: Nur der betriebliche Teil wird Ausgabe und Vorsteuer.";
+  const ohneVorsteuer = "Etwa beim Handyvertrag: Nur der betriebliche Teil wird Ausgabe.";
 
   const saetze = (...anteile: string[]) => anteile.map((vorsteuerAnteil) => ({ vorsteuerAnteil }));
 
@@ -171,7 +199,7 @@ describe("Vorschau mit Privatanteil (#1975)", () => {
   });
 });
 
-describe("Weitere Angaben offen, wenn ein Anteil abweicht (#1975)", () => {
+describe("„Steuer und Währung“ offen, wenn ein Anteil abweicht (#1975)", () => {
   it("volle 100 % eines gebuchten Belegs zählen nicht, weniger oder ohne Abzug schon", () => {
     expect(vorsteuerAnteilWeichtAb(false, [null, null])).toBe(false);
     expect(vorsteuerAnteilWeichtAb(false, [10_000, 10_000])).toBe(false);

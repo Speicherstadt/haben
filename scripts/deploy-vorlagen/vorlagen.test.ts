@@ -17,24 +17,24 @@ const text = (path: string) => readFileSync(join(root, path), "utf8");
 
 // Liste („NAME=wert“ oder nur „NAME“) oder Objekt; Variablen, die Coolify selbst auswertet (SERVICE_URL_APP_3000), zählen nicht
 const namen = (environment: ComposeService["environment"]) =>
-  (Array.isArray(environment) ? environment.map((e) => e.split("=")[0]) : Object.keys(environment ?? {})).filter((name) => !name.startsWith("SERVICE_"));
+  (Array.isArray(environment) ? environment.map((e) => e.split("=")[0]!) : Object.keys(environment ?? {})).filter((name) => !name.startsWith("SERVICE_"));
 const ausCompose = (service: ComposeService): Dienst => ({
   image: service.image ?? "",
   variablen: namen(service.environment),
-  ziele: (service.volumes ?? []).map((v) => v.split(":")[1]),
+  ziele: (service.volumes ?? []).map((v) => v.split(":")[1]!),
   entrypoint: (service.entrypoint ?? []).join("\n"),
 });
 const compose = (path: string) => {
   const { services } = Bun.YAML.parse(text(path)) as Compose;
-  return { app: ausCompose(services.app), db: ausCompose(services.db), backup: ausCompose(services.backup) };
+  return { app: ausCompose(services.app!), db: ausCompose(services.db!), backup: ausCompose(services.backup!) };
 };
 
 // Unraid (dockerMan): je Container eine XML-Datei mit <Repository> und <Config Type="Variable|Path" Target="…">
 const unraidVorlage = (path: string): Dienst => {
   const xml = text(path);
   const configs = [...xml.matchAll(/<Config ([^>]*?)\/?>/g)].map((m) => ({
-    type: m[1].match(/Type="([^"]*)"/)?.[1],
-    target: m[1].match(/Target="([^"]*)"/)?.[1] ?? "",
+    type: m[1]!.match(/Type="([^"]*)"/)?.[1],
+    target: m[1]!.match(/Target="([^"]*)"/)?.[1] ?? "",
   }));
   return {
     image: xml.match(/<Repository>([^<]*)<\/Repository>/)?.[1] ?? "",
@@ -50,6 +50,12 @@ const unraid = () => ({
 });
 
 const haupt = compose("deploy/compose.yml");
+
+test("reicht FILE_CHECK_TIME aus der .env an die App weiter und lässt die Uhrzeit ohne Angabe offen (#2834)", () => {
+  const { services } = Bun.YAML.parse(text("deploy/compose.yml")) as Compose;
+  expect(services.app?.environment).toMatchObject({ FILE_CHECK_TIME: `\${FILE_CHECK_TIME:-}` });
+  expect(text("deploy/compose.env.example").split("\n")).toContain("FILE_CHECK_TIME=");
+});
 
 // SSO in einer Compose-Datei nachzutragen, die man im Feld einer Oberfläche bearbeitet, ist fehleranfällig; in den
 // Unraid-Vorlagen stehen dafür eigene Felder
@@ -69,6 +75,9 @@ const sso = [
 // Betreiber-Angaben (#949) gibt es für Instanzen, die jemand für andere betreibt: auf Compose und Coolify, nicht auf dem
 // eigenen NAS (Synology, TrueNAS) oder Unraid; wer sie dort braucht, ergänzt sie nach docs/installation-konfiguration.md
 const betreiber = ["HABEN_BETREIBER_NAME", "HABEN_BETREIBER_SUPPORT_URL", "HABEN_BETREIBER_IMPRESSUM_URL", "HABEN_BETREIBER_DATENSCHUTZ_URL"];
+// Der feste Einrichtungscode (#3207) kommt auf Compose und Coolify über die .env; auf den NAS-Vorlagen und Unraid gilt
+// weiter der Code aus dem Log, wer einen festen braucht, ergänzt ihn nach docs/installation-konfiguration.md
+const einrichtungscode = ["HABEN_SETUP_CODE"];
 // ERiC von Hand oder emuliert braucht eine Shell, der Kontoabruf eine eingehängte Schlüsseldatei, der Rest wird selten
 // gebraucht; wer das braucht, ergänzt es nach docs/installation-konfiguration.md
 const ohneShell = [
@@ -93,7 +102,7 @@ const vorlagen = [
     dienste: compose("deploy/synology/compose.yml"),
     // Setzt der Einstiegspunkt der App aus den erzeugten Schlüsseln
     ausSchluesseln: ["DATABASE_URL", "BETTER_AUTH_SECRET", "HABEN_ENCRYPTION_KEY"],
-    ausgelassen: [...sso, ...betreiber, ...ohneShell],
+    ausgelassen: [...sso, ...betreiber, ...einrichtungscode, ...ohneShell],
     // Backup und Restore lesen diese Geheimnisse aus Dateien im Volume schluessel
     backupAlsDatei: { PGPASSWORD: "PGPASSFILE", RESTIC_PASSWORD: "RESTIC_PASSWORD_FILE" } as Record<string, string>,
   },
@@ -102,7 +111,7 @@ const vorlagen = [
     dienste: compose("deploy/truenas/compose.yml"),
     // Wie die Synology-Vorlage
     ausSchluesseln: ["DATABASE_URL", "BETTER_AUTH_SECRET", "HABEN_ENCRYPTION_KEY"],
-    ausgelassen: [...sso, ...betreiber, ...ohneShell],
+    ausgelassen: [...sso, ...betreiber, ...einrichtungscode, ...ohneShell],
     backupAlsDatei: { PGPASSWORD: "PGPASSFILE", RESTIC_PASSWORD: "RESTIC_PASSWORD_FILE" } as Record<string, string>,
   },
   {
@@ -117,7 +126,7 @@ const vorlagen = [
     name: "deploy/unraid/*.xml",
     dienste: unraid(),
     ausSchluesseln: [],
-    ausgelassen: [...betreiber, ...ohneShell],
+    ausgelassen: [...betreiber, ...einrichtungscode, ...ohneShell],
     backupAlsDatei: {} as Record<string, string>,
   },
 ];
@@ -174,7 +183,7 @@ describe.each(["deploy/synology/compose.yml", "deploy/truenas/compose.yml"])("%s
         { mode: 0o700 },
       );
       // Compose löst $$ zu $ auf; nur der Schlüsselpfad zeigt hier auf künstliche Dateien.
-      const skript = (vorlage.app.entrypoint?.[2] ?? "").replaceAll("$$", "$").replaceAll("/run/haben", ordner);
+      const skript = (vorlage.app!.entrypoint?.[2] ?? "").replaceAll("$$", "$").replaceAll("/run/haben", ordner);
       const lauf = spawnSync("sh", ["-c", skript], {
         env: { ...process.env, DATABASE_URL: adresse, MIGRATION_DATABASE_URL: migration, PATH: `${ordner}:${process.env.PATH}` },
         encoding: "utf8",
@@ -196,7 +205,7 @@ describe("deploy/compose.yml – S3-Region", () => {
     const { services } = Bun.YAML.parse(text("deploy/compose.yml")) as { services: Record<string, { environment?: Record<string, string> }> };
     // biome-ignore lint/suspicious/noTemplateCurlyInString: Variable für Compose, kein Template-String
     const erwartet = "${AWS_DEFAULT_REGION:-}";
-    expect(services.backup.environment?.AWS_DEFAULT_REGION).toBe(erwartet);
-    expect(services.restore.environment?.AWS_DEFAULT_REGION).toBe(erwartet);
+    expect(services.backup!.environment?.AWS_DEFAULT_REGION).toBe(erwartet);
+    expect(services.restore!.environment?.AWS_DEFAULT_REGION).toBe(erwartet);
   });
 });

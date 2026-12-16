@@ -13,7 +13,8 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 
 /*
- * Nummernkreise für Rechnungen und Angebote, lückenlos je Kreis. Ein Kreis ist das Jahr des Belegdatums oder, wenn der
+ * Nummernkreise für Rechnungen und Angebote, lückenlos je Kreis bis auf die von Hand gesetzte nächste Nummer
+ * (setNextNumber) und den Sprung hinter eine Fremdrechnung im eigenen Format (fremdnummer-kreis.ts, #2569). Ein Kreis ist das Jahr des Belegdatums oder, wenn der
  * Zähler in den Einstellungen durchläuft, der eine Kreis 0 (counterCircle, #328); beim Zähler je Kunde trägt jeder
  * Kontakt einen eigenen Kreis (contact_id der Zählertabelle, NULL = gemeinsamer Kreis wie bisher, #1426). Die
  * Funktionen unten nehmen den Kreis.

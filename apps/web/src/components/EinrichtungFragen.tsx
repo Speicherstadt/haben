@@ -3,6 +3,7 @@ import { useId } from "react";
 import { BEREICHE, type BereichId } from "../lib/bereiche.ts";
 import { type Antworten, rechtsformVon, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
 import type { SettingsLocks } from "../server/modules/auswertungen/index.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 
 /*
@@ -65,6 +66,56 @@ export interface UnternehmenProps {
   setSteuerberatung: (wert: boolean | null) => void;
 }
 
+/** Regelbesteuerung ab (#2772) für alle, die erst nach dem Wechsel einrichten; ein gespeicherter Tag lässt sich nur verschieben */
+function RegelbesteuerungAbFrage({ antworten, setzen, stand }: Pick<UnternehmenProps, "antworten" | "setzen" | "stand">) {
+  return (
+    <Field
+      label="Warst du vorher Kleinunternehmer? Regelbesteuerung ab"
+      hint="Leer, wenn du nie Kleinunternehmer warst. Bis zum Vortag zählt Haben dich als Kleinunternehmer, etwa bei Voranmeldung und EÜR."
+    >
+      {(control) => (
+        <DatumFeld
+          {...control}
+          value={antworten.regelbesteuerungAb ?? ""}
+          onChange={(wert) => setzen("regelbesteuerungAb", wert || null)}
+          required={stand.regelbesteuerungAb !== null}
+        />
+      )}
+    </Field>
+  );
+}
+
+/** Versteuerung und Voranmeldung, nur ohne Kleinunternehmer */
+function UmsatzsteuerFragen({ antworten, setzen, stand, locks }: Pick<UnternehmenProps, "antworten" | "setzen" | "stand" | "locks">) {
+  return (
+    <>
+      <Frage
+        frage="Wann zahlst du die Umsatzsteuer?"
+        hinweis={
+          locks.versteuerung ??
+          "Ist: wenn das Geld da ist, auf Antrag (§ 20 UStG). Soll: mit der Rechnung. Was gilt, steht im Schreiben des Finanzamts zur steuerlichen Erfassung."
+        }
+        optionen={[
+          { value: "ist", label: "Ist-Versteuerung, nach Zahlungseingang", disabled: Boolean(locks.versteuerung) && stand.versteuerung !== "ist" },
+          { value: "soll", label: "Soll-Versteuerung, nach Rechnung", disabled: Boolean(locks.versteuerung) && stand.versteuerung !== "soll" },
+        ]}
+        wert={antworten.versteuerung}
+        onChange={(wert) => setzen("versteuerung", wert)}
+      />
+      <Frage
+        frage="Wie oft gibst du die Voranmeldung ab?"
+        hinweis="Das legt das Finanzamt fest (§ 18 Abs. 2 UStG). Gilt ab Januar dieses Jahres; ein Wechsel im Jahr geht auf der Seite der Voranmeldung."
+        optionen={[
+          { value: "monatlich", label: "Monatlich" },
+          { value: "vierteljaehrlich", label: "Vierteljährlich" },
+        ]}
+        wert={antworten.voranmeldung}
+        onChange={(wert) => setzen("voranmeldung", wert)}
+      />
+    </>
+  );
+}
+
 /** Schritt 1: Art des Unternehmens und Umsatzsteuer; schreibt die vorhandenen Felder der Firmendaten */
 export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberatung, setSteuerberatung }: UnternehmenProps) {
   // Gesperrt: nur Antworten, die die Rechtsform ändern; Freiberufler und Gewerbe ändern nur die Einkunftsart
@@ -97,33 +148,8 @@ export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberat
         wert={antworten.kleinunternehmer}
         onChange={(wert) => setzen("kleinunternehmer", wert)}
       />
-      {antworten.kleinunternehmer !== true && (
-        <>
-          <Frage
-            frage="Wann zahlst du die Umsatzsteuer?"
-            hinweis={
-              locks.versteuerung ??
-              "Ist: wenn das Geld da ist, auf Antrag (§ 20 UStG). Soll: mit der Rechnung. Was gilt, steht im Schreiben des Finanzamts zur steuerlichen Erfassung."
-            }
-            optionen={[
-              { value: "ist", label: "Ist-Versteuerung, nach Zahlungseingang", disabled: Boolean(locks.versteuerung) && stand.versteuerung !== "ist" },
-              { value: "soll", label: "Soll-Versteuerung, nach Rechnung", disabled: Boolean(locks.versteuerung) && stand.versteuerung !== "soll" },
-            ]}
-            wert={antworten.versteuerung}
-            onChange={(wert) => setzen("versteuerung", wert)}
-          />
-          <Frage
-            frage="Wie oft gibst du die Voranmeldung ab?"
-            hinweis="Das legt das Finanzamt fest (§ 18 Abs. 2 UStG). Gilt ab Januar dieses Jahres; ein Wechsel im Jahr geht auf der Seite der Voranmeldung."
-            optionen={[
-              { value: "monatlich", label: "Monatlich" },
-              { value: "vierteljaehrlich", label: "Vierteljährlich" },
-            ]}
-            wert={antworten.voranmeldung}
-            onChange={(wert) => setzen("voranmeldung", wert)}
-          />
-        </>
-      )}
+      {antworten.kleinunternehmer === false && <RegelbesteuerungAbFrage antworten={antworten} setzen={setzen} stand={stand} />}
+      {antworten.kleinunternehmer !== true && <UmsatzsteuerFragen antworten={antworten} setzen={setzen} stand={stand} locks={locks} />}
       <Frage
         frage="Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, etwa Heilbehandlung oder Unterricht?"
         hinweis="Dann bucht Haben Belege ohne Vorsteuer, am einzelnen Beleg änderbar (§ 4 Nr. 14 und 21 UStG)."
@@ -202,13 +228,13 @@ export function StartFrage({
   );
 }
 
-/** Schritt 2: Bereiche. „Nein“ blendet den Menüpunkt aus, „weiß ich noch nicht“ lässt ihn stehen */
+/** Schritt 2: Bereiche. „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie, „weiß ich noch nicht“ lässt sie, wie sie sind */
 export function BereichFragen({ bereiche, setzen }: { bereiche: Antworten["bereiche"]; setzen: (id: BereichId, wert: boolean | null) => void }) {
   return (
     <>
       <p className="small muted" style={{ margin: 0 }}>
-        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleibt der Punkt stehen. Daten, Auswertungen und Links bleiben,
-        und unter Einstellungen › Bereiche schaltest du es jederzeit wieder ein.
+        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleiben die Menüpunkte, wie sie sind. Daten, Auswertungen und
+        Links bleiben, und unter Einstellungen › Bereiche schaltest du es jederzeit wieder ein.
       </p>
       {BEREICHE.map((bereich) => (
         <Frage

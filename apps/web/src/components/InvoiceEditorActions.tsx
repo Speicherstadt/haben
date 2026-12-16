@@ -1,6 +1,5 @@
-import { useRef } from "react";
 import { ActionBar } from "./ActionBar.tsx";
-import { PreviewButton, type DocumentPreview } from "./DocumentPreview.tsx";
+import { ActionBarPreviewButton, type DocumentPreview } from "./DocumentPreview.tsx";
 import { FINALIZE_HINT, FINALIZE_HINT_ID } from "./InvoiceEditorHinweise.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
@@ -14,7 +13,14 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 export function entwurfMenue(editor: InvoiceEditorModel, onCopy: (() => void) | null): ActionMenuItem[] {
   const { busy, dirty, id, onDraftPdf, setConfirmingDelete } = editor;
   return [
-    { key: "pdf", label: dirty ? "Speichern und als PDF" : "Entwurf als PDF", icon: "invoice" as const, disabled: busy, onSelect: onDraftPdf },
+    // Sagt, was passiert: herunterladen, bei Änderungen vorher speichern (#355)
+    {
+      key: "pdf",
+      label: dirty ? "Speichern und PDF herunterladen" : "Entwurf als PDF herunterladen",
+      icon: "invoice" as const,
+      disabled: busy,
+      onSelect: onDraftPdf,
+    },
     ...(onCopy ? [{ key: "kopieren", label: "Kopieren", icon: "plus" as const, disabled: busy, onSelect: onCopy }] : []),
     ...(id
       ? [
@@ -34,23 +40,10 @@ export function entwurfMenue(editor: InvoiceEditorModel, onCopy: (() => void) | 
 
 export function InvoiceEditorActions({ editor, preview, onCopy }: { editor: InvoiceEditorModel; preview: DocumentPreview; onCopy: (() => void) | null }) {
   const { busy, dirty, onFinalize } = editor;
-  const barPreviewBtn = useRef<HTMLButtonElement>(null);
   return (
     <ActionBar>
       <MoreActionsMenu items={entwurfMenue(editor, onCopy)} />
-      {/* triggerRef bleibt der Knopf im Kopf: Anheften, Ausblenden und Schließen geben den Fokus dorthin zurück, und
-          anheften lässt sich nur am Laptop. Die Überblendung am Handy merkt sich den Knopf in der Leiste als Auslöser;
-          Safari fokussiert Knöpfe beim Tippen nicht, deshalb hier ausdrücklich */}
-      <PreviewButton
-        preview={{
-          ...preview,
-          triggerRef: barPreviewBtn,
-          openOverlay: () => {
-            barPreviewBtn.current?.focus({ preventScroll: true });
-            preview.openOverlay();
-          },
-        }}
-      />
+      <ActionBarPreviewButton preview={preview} />
       <button type="submit" form="invoice-form" className="btn" disabled={busy || !dirty}>
         Speichern
       </button>

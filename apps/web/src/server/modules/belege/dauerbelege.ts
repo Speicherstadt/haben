@@ -19,15 +19,17 @@ import {
   recurrenceParts,
   inCents,
   inBasisPoints,
+  allocationSchema,
 } from "@haben/core";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { removeFiles } from "../../datei-entfernen.ts";
 import { withActor } from "../../db/actor.ts";
 import { fileInUse, lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { removeFile, sha256Of, sniff, storeFile } from "../../storage.ts";
+import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { contactRoleProblem } from "../stammdaten/index.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { documentFileProblem } from "./documents.ts";
@@ -51,11 +53,10 @@ export const dauerbelegInputSchema = z.object({
   supplierUstId: z.string().trim().max(20).default(""),
   supplierContactId: z.uuid().nullable().default(null),
   reference: z.string().trim().max(100).default(""),
-  category: z.enum(kategorienMit("dauerbeleg") as [ExpenseCategory, ...ExpenseCategory[]]),
   payment: z.enum(["bank", "privat", "kasse"]),
   /**
-   * Positionen der Vorlage (#1975): je Zeile Satz, Netto und Steuer, dazu Kategorie und Beschreibung. Ohne Kategorie
-   * gilt die Kategorie der Vorlage. Den Privatanteil trägt eine Zeile mit der Kategorie `privatentnahme`.
+   * Positionen der Vorlage (#1975): je Zeile Satz, Netto, Steuer und Kategorie, dazu die Beschreibung. Den Privatanteil
+   * trägt eine Zeile mit der Kategorie `privatentnahme`.
    */
   amounts: z
     .array(
@@ -63,7 +64,7 @@ export const dauerbelegInputSchema = z.object({
         taxRate: inBasisPoints(z.union([z.literal(1900), z.literal(700), z.literal(0)])),
         net: cents,
         tax: cents,
-        category: z.enum(POSITION_KATEGORIEN).nullable().optional(),
+        category: z.enum(POSITION_KATEGORIEN, "Jede Position braucht eine Kategorie."),
         description: z.string().trim().max(200).default(""),
         kost1Id: z.uuid().nullable().optional(),
         kost2Id: z.uuid().nullable().optional(),
@@ -71,6 +72,8 @@ export const dauerbelegInputSchema = z.object({
         key: z.uuid().optional(),
         /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
         parentKey: z.uuid().nullable().optional(),
+        /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entstand (#2812, wie `document_splits.allocation`) */
+        allocation: allocationSchema.nullable().optional(),
       }),
     )
     .min(1, "Beträge fehlen")
@@ -109,10 +112,6 @@ function values(raw: DauerbelegInput) {
   };
 }
 
-function kostenpositionen(vorlage: ReturnType<typeof values>) {
-  return vorlage.amounts.map((position) => ({ ...position, category: position.category ?? vorlage.category }));
-}
-
 /** Nur eine neue Zuordnung wird geprüft: ein Kontakt, der inzwischen kein Lieferant mehr ist, bleibt an der Vorlage */
 async function checkSupplier(tx: Tx, contactId: string | null, previous: string | null = null): Promise<void> {
   if (!contactId || contactId === previous) return;
@@ -130,7 +129,7 @@ async function storeContract(tx: Tx, file: DauerbelegFile) {
   return { sha256, filename: file.filename.slice(0, 200), mimeType: sniff(file.bytes)!.mimeType, size: file.bytes.byteLength };
 }
 
-/** Löscht die Datei, wenn nach dem Ersetzen oder Löschen niemand sie mehr nutzt; in derselben Transaktion fragen */
+/** Die Datei, wenn nach dem Ersetzen oder Löschen niemand sie mehr nutzt, sonst null; in derselben Transaktion fragen. Entfernt wird sie nach dem Commit (removeFiles). */
 async function unusedFile(tx: Tx, sha256: string): Promise<string | null> {
   await lockFileUse(tx, sha256);
   return (await fileInUse(tx, sha256)) ? null : sha256;
@@ -147,14 +146,13 @@ export async function listDauerbelege() {
     .leftJoin(schema.documents, eq(schema.documents.recurringDocumentId, schema.recurringDocuments.id))
     .groupBy(schema.recurringDocuments.id)
     .orderBy(sql`${schema.recurringDocuments.status} = 'beendet'`, asc(schema.recurringDocuments.nextDate));
-  // Der Prozentwert der Zeit vor den Positionen ist umgestellt und gilt nicht mehr (dauerbelege-positionen.ts, #1975)
-  return rows.map(({ vorlage: { sevdeskRaw: _raw, privateShare: _privat, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
+  return rows.map(({ vorlage: { sevdeskRaw: _raw, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
 }
 
 export async function getDauerbeleg(id: string) {
   const [row] = await db.select().from(schema.recurringDocuments).where(eq(schema.recurringDocuments.id, id));
   if (!row) return null;
-  const { sevdeskRaw: _raw, privateShare: _privat, ...vorlage } = row;
+  const { sevdeskRaw: _raw, ...vorlage } = row;
   /** Übernommen aus sevDesk: was der Nutzer prüfen muss; null bei eigenen Dauerbelegen */
   const sevdesk = row.sevdeskId ? { id: row.sevdeskId, hinweise: sevdeskHinweise(row) } : null;
   const belege = await db
@@ -184,7 +182,7 @@ export async function createDauerbeleg(actor: string, input: DauerbelegInput, fi
   const row = values(input);
   return withActor(actor, async (tx) => {
     await checkSupplier(tx, row.supplierContactId);
-    await pruefeBelegKostenstellen(tx, kostenpositionen(row), []);
+    await pruefeBelegKostenstellen(tx, row.amounts, []);
     const contract = await storeContract(tx, file);
     const [created] = await tx
       .insert(schema.recurringDocuments)
@@ -222,7 +220,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const previous = await lockVorlage(tx, id);
     if (previous.status === "beendet") throw new DauerbelegError("Ein beendeter Dauerbeleg lässt sich nicht mehr ändern. Lege bei Bedarf einen neuen an.");
     await checkSupplier(tx, row.supplierContactId, previous.supplierContactId);
-    await pruefeBelegKostenstellen(tx, kostenpositionen(row), previous.amounts);
+    await pruefeBelegKostenstellen(tx, row.amounts, previous.amounts);
     await checkUnitChange(tx, id, previous.recurrence, row.recurrence);
     const contract = file ? await storeContract(tx, file) : {};
     // Unveränderter Termin: Ankertag behalten, sonst würde aus dem Monatsletzten nach einer Änderung am 28.02. der 28.
@@ -237,7 +235,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const replaced = file && previous.sha256 && previous.sha256 !== saved!.sha256 ? await unusedFile(tx, previous.sha256) : null;
     return { updated: saved!, unused: replaced };
   });
-  if (unused) await removeFile(unused);
+  if (unused) await removeFiles([unused]);
   return updated;
 }
 
@@ -246,7 +244,7 @@ export type DauerbelegAktion = (typeof DAUERBELEG_AKTIONEN)[number];
 
 /**
  * Pausieren hält die Vorlage an, Fortsetzen macht beim ersten Termin ab heute weiter: Termine, die in die Pause fielen,
- * legt Haben nicht an (etwa mietfreie Monate). Beenden ist endgültig; angelegte Belege bleiben.
+ * legt Haben nicht an (etwa mietfreie Monate). Beenden ist endgültig (#308); angelegte Belege bleiben.
  */
 export async function setDauerbelegStatus(actor: string, id: string, aktion: DauerbelegAktion, heute: string): Promise<Dauerbeleg> {
   return withActor(actor, async (tx) => {
@@ -274,7 +272,10 @@ function nextStatus(vorlage: Dauerbeleg, aktion: DauerbelegAktion, heute: string
   const problems = dauerbelegProbleme({ ...vorlage, endDate: null });
   if (problems.length > 0) throw new DauerbelegError(problems.join(" "));
   const nextDate = terminAbStichtag(vorlage, heute);
-  return { status: vorlage.endDate !== null && nextDate > vorlage.endDate ? "beendet" : "aktiv", nextDate };
+  // Fortsetzen hinter dem Ende beendete still, und Beenden ist endgültig: Das Ende ließe sich nicht mehr verschieben (#355)
+  if (vorlage.endDate !== null && nextDate > vorlage.endDate)
+    throw new DauerbelegError("Der nächste Termin liegt nach „Endet nach dem“. Verschiebe zuerst das Ende und speichere, oder beende den Dauerbeleg.");
+  return { status: "aktiv", nextDate };
 }
 
 /** Löschen nur, solange kein Beleg daraus entstanden ist; sonst beenden */
@@ -286,7 +287,7 @@ export async function deleteDauerbeleg(actor: string, id: string): Promise<void>
     await tx.delete(schema.recurringDocuments).where(eq(schema.recurringDocuments.id, id));
     return vorlage.sha256 ? unusedFile(tx, vorlage.sha256) : null;
   });
-  if (unused) await removeFile(unused);
+  if (unused) await removeFiles([unused]);
 }
 
 /** Datei der Vorlage zum Herunterladen */
@@ -326,13 +327,13 @@ export async function importSevdeskDauerbeleg(
           .where(and(eq(schema.contacts.sevdeskId, vorlage.supplierSevdeskId), eq(schema.contacts.isSupplier, true)))
       : [];
     const stored = contract ? await storeContract(tx, contract) : {};
-    const { supplierSevdeskId: _supplier, documentId: _document, amounts, ...felder } = vorlage;
+    const { supplierSevdeskId: _supplier, documentId: _document, amounts, category, ...felder } = vorlage;
     const [created] = await tx
       .insert(schema.recurringDocuments)
       .values({
         ...felder,
-        // Jede Zeile eine Position mit der Kategorie der Vorlage, wie das Formular sie speichert (#1975)
-        amounts: amounts.map((a) => ({ ...a, category: felder.category, description: "", key: randomUUID() })),
+        // Jede Zeile eine Position mit der Kategorie aus sevDesk, wie das Formular sie speichert (#1975, #355)
+        amounts: amounts.map((a) => ({ ...a, category, description: "", key: randomUUID() })),
         supplierContactId: contact?.id ?? null,
         ...stored,
         sevdeskRaw: raw,

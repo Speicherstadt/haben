@@ -74,3 +74,25 @@ describe("Nicht steuerbarer Schadensersatz", () => {
     ]);
   });
 });
+
+// #2014: Umsätze, die vor dem Übergang zur Regelbesteuerung ausgeführt wurden, fallen unter § 19 Abs. 1 UStG, auch wenn
+// die Rechnung danach geschrieben wird (Abschn. 19.7 Abs. 1 Satz 1 UStAE, BMF-Schreiben vom 18.03.2025)
+describe("§ 19 nach dem Wechsel zur Regelbesteuerung", () => {
+  it("lässt § 19 zu, wenn die Firma am Leistungstag Kleinunternehmer war", () => {
+    expect(outgoingTaxIssues("kleinunternehmer", null, false, true)).toEqual([]);
+  });
+
+  it("lässt daneben die Regelbesteuerung zu (Abs. 1 Satz 2: Grenze im laufenden Jahr überschritten)", () => {
+    expect(outgoingTaxIssues("regulaer", null, false, true)).toEqual([]);
+  });
+
+  it("lehnt § 19 für eine Leistung nach dem Wechsel ab und nennt die Regel", () => {
+    expect(outgoingTaxIssues("kleinunternehmer", null, false, false)).toEqual([
+      "Die Kleinunternehmerregelung ist nicht eingeschaltet und gilt nur für Leistungen aus einem Jahr vor Beginn der Regelbesteuerung; bitte eine andere Behandlung wählen",
+    ]);
+  });
+
+  it("ohne Leistungstag (Angebot, Auftragsbestätigung) wie bisher nach dem heutigen Stand", () => {
+    expect(outgoingTaxIssues("kleinunternehmer", null, false).join(" ")).toContain("in den Einstellungen nicht eingeschaltet");
+  });
+});

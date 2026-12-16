@@ -2,12 +2,15 @@ import { ACCOUNTS } from "@haben/core";
 import { readEInvoice } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pdfWithXml } from "../../test-pdf.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 /**
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): fremde Nummer und Original-PDF bleiben, gebucht wird wie beim
- * Festschreiben einer eigenen Rechnung, der eigene Nummernkreis bleibt unberührt, Zahlung und Storno laufen wie sonst.
+ * Festschreiben einer eigenen Rechnung, eine Nummer außerhalb des eigenen Formats lässt den Nummernkreis unberührt
+ * (sonst nummernkreis-fremdrechnung.test.ts), Zahlung und Storno laufen wie sonst.
  * In SKR03 und SKR04, Ist und Soll.
  */
 describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres)", () => {
@@ -81,6 +84,18 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     );
   }
 
+  it("bucht die übernommene innergemeinschaftliche Lieferung spätestens im Folgemonat", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer("AT", "ATU12345678");
+    const { id } = await foreign.adoptForeignInvoice(
+      actor,
+      input(contactId, { taxTreatment: "ig_lieferung", serviceFrom: "2026-05-13", taxes: [{ rate: 0, net: 40_000, tax: 0 }] }),
+      pdf,
+      kleinunternehmerStand,
+    );
+    expect(await sql`select date::text from journal_entries where source_id = ${id}`).toEqual([{ date: "2026-06-30" }]);
+  });
+
   // #2587: Die Cent-Spalten der Rechnung sind bigint; der Übernahmeweg kürzte den Betrag noch auf int4
   it("übernimmt eine Fremdrechnung über 25 Mio. €", async () => {
     await company("SKR03", "ist");
@@ -136,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         // Dieselbe Rechnung kein zweites Mal, und die Nummer ist belegt
         await expect(foreign.adoptForeignInvoice(actor, input(contactId), pdf, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
 
-        // Der eigene Nummernkreis ist unberührt: die erste eigene Rechnung bekommt die erste Nummer
+        // RE-2026-0042 passt nicht zum Format {JJJJ}-{NNN}: Der eigene Nummernkreis ist unberührt, die erste eigene Rechnung bekommt die erste Nummer
         const draft = await invoices.createDraft(actor, {
           ...(await invoices.newDraftDefaults("2026-09-26")),
           contactId,
@@ -154,6 +169,31 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         expect(october).toMatchObject(versteuerung === "ist" ? { kz81: 400_000, tax81: 76_000 } : { kz81: 0, tax81: 0 });
       }, 30_000);
     }
+  }
+
+  // #2873: Verkauf einer Anlage, Rechnung aus einem anderen System; Konten wie in euer-anlagenverkauf.test.ts (#2022)
+  for (const [kontenrahmen, versteuerung, verkaufskonto] of [
+    ["SKR03", "ist", "8820"],
+    ["SKR04", "soll", "4845"],
+  ] as const) {
+    it(`${kontenrahmen}, ${versteuerung}: Verkauf aus dem Anlagevermögen bucht auf das Verkaufskonto und zählt mit der Zahlung in EÜR-Zeile 19`, async () => {
+      await company(kontenrahmen, versteuerung);
+      const contactId = await customer();
+      const details = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: true };
+      const { id } = await foreign.adoptForeignInvoice(actor, input(contactId, { taxDetails: details }), pdf, kleinunternehmerStand);
+      expect(await balances()).toEqual({
+        [ACCOUNTS[kontenrahmen].forderungen]: 476_000,
+        [verkaufskonto]: -400_000,
+        [ACCOUNTS[kontenrahmen][versteuerung === "ist" ? "ustNichtFaellig" : "ust"][1900]]: -76_000,
+      });
+      await cash.createCashInvoiceEntry(actor, { invoiceId: id, date: "2026-10-02", amount: 476_000 }, today);
+      const e = await auswertungen.euerForYear(2026);
+      const zeile = (key: string) => e.einnahmen.find((l) => l.key === key)?.amount ?? 0;
+      expect({ anlagenabgang: zeile("anlagenabgang"), steuerpflichtig: zeile("einnahmenSteuerpflichtig") }).toEqual({
+        anlagenabgang: 400_000,
+        steuerpflichtig: 0,
+      });
+    }, 30_000);
   }
 
   it("lehnt ab, was nicht stimmt: Steuer nicht centgenau, kein PDF, Fälligkeit vor Rechnungsdatum, unbekannter Steuersatz, fehlende USt-IdNr.", async () => {
@@ -444,6 +484,27 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     ).rejects.toThrow(UmsatzgrenzeError);
   }, 30_000);
 
+  // § 19 Abs. 2 Satz 2 UStG: Der Verkauf aus dem Anlagevermögen zählt nicht zum Gesamtumsatz (#3185)
+  it("übernimmt einen Verkauf aus dem Anlagevermögen über der Umsatzgrenze ohne Rückfrage, dieselbe Rechnung ohne Kennzeichen nicht", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer();
+    await sql`update company set kleinunternehmer = true where id = 1`;
+    const year = new Date().getFullYear();
+    const verkauf = (number: string, assetDisposal: boolean) =>
+      input(contactId, {
+        number,
+        issueDate: `${year}-01-10`,
+        dueDate: `${year}-01-24`,
+        taxTreatment: "kleinunternehmer",
+        exemptionReason: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
+        taxes: [{ rate: 0, net: 12_000_000, tax: 0 }],
+        taxDetails: { exemption: null, ancillary: null, foreignPlace: null, assetDisposal },
+      });
+    await expect(foreign.adoptForeignInvoice(actor, verkauf("K3", false), pdf, kleinunternehmerStand)).rejects.toThrow(UmsatzgrenzeError);
+    await foreign.adoptForeignInvoice(actor, verkauf("K4", true), pdf, kleinunternehmerStand);
+    expect(await sql`select 1 from invoices where number = ${"K4"}`).toHaveLength(1);
+  }, 30_000);
+
   it("übernimmt eine Rechnung über der Umsatzgrenze erst mit der Bestätigung der gemeldeten Werte", async () => {
     await company("SKR03", "ist");
     const contactId = await customer();
@@ -492,7 +553,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
       foreign.adoptForeignInvoiceFile(
         actor,
         input(contactId, { number: "FREMD-1" }),
-        { bytes: own.pdf!, filename: "re.pdf", mimeType: "application/pdf" },
+        { bytes: await pdfOf(own), filename: "re.pdf", mimeType: "application/pdf" },
         kleinunternehmerStand,
       ),
     ).rejects.toThrow(/passt nicht zu den Angaben/);
@@ -713,7 +774,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     // Dieselbe Rechnung als Original aus dem Fremdsystem: eigene Bücher leer, das PDF trägt die E-Rechnung mit Kategorie E
     await company("SKR03", "soll");
     const contactId = await customer();
-    const file = { bytes: new Uint8Array(own.pdf!), filename: "re.pdf", mimeType: "application/pdf" };
+    const file = { bytes: new Uint8Array(await pdfOf(own)), filename: "re.pdf", mimeType: "application/pdf" };
     const base = { number: own.number!, issueDate: "2026-09-26", dueDate: "2026-10-10", contactId, taxes: [{ rate: 0, net: 10_000, tax: 0 }] };
     await expect(foreign.adoptForeignInvoiceFile(actor, { ...base, taxTreatment: "regulaer" }, file, kleinunternehmerStand)).rejects.toThrow(/passt nicht/);
     expect(await sql`select 1 from invoices`).toHaveLength(0);
@@ -724,6 +785,31 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
       kleinunternehmerStand,
     );
     expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz48: 10_000 });
+  }, 30_000);
+
+  it("übernimmt eine E-Rechnung mit Kategorie E als steuerfrei mit Vorsteuerabzug nach § 4 Nr. 2 mit Kz 43 (#2883)", async () => {
+    // Haben selbst schreibt für § 4 Nr. 2 bis 7 Kategorie E (treatment.ts); dieselbe Rechnung aus dem Fremdsystem muss so übernommen werden
+    const hinweis = "Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.";
+    await company("SKR04", "soll");
+    const own = await invoices.finalizeInvoice(
+      actor,
+      (
+        await invoices.createDraft(actor, {
+          ...(await invoices.newDraftDefaults("2026-09-26")),
+          contactId: await customer(),
+          taxTreatment: "steuerfrei_vorsteuer",
+          exemptionReason: hinweis,
+          lines: [{ description: "Bordmagazin, Druck", quantity: 1000, unit: "Psch.", unitPrice: 12_000, taxRate: 0 }],
+        })
+      ).id,
+      kleinunternehmerStand,
+    );
+    await company("SKR04", "soll");
+    const contactId = await customer();
+    const file = { bytes: new Uint8Array(await pdfOf(own)), filename: "re.pdf", mimeType: "application/pdf" };
+    const base = { number: own.number!, issueDate: "2026-09-26", dueDate: "2026-10-10", contactId, taxes: [{ rate: 0, net: 12_000, tax: 0 }] };
+    await foreign.adoptForeignInvoiceFile(actor, { ...base, taxTreatment: "steuerfrei_vorsteuer", exemptionReason: hinweis }, file, kleinunternehmerStand);
+    expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz43: 12_000, kz48: 0 });
   }, 30_000);
 
   it("lehnt eine E-Rechnung mit steuerpflichtigen und steuerfreien Zeilen (S und E) ab, statt den steuerfreien Teil ohne Kennzahl zu buchen", async () => {
@@ -813,42 +899,3 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     expect(await sql`select tax_treatment from invoices`).toEqual([{ tax_treatment: "kleinunternehmer" }]);
   }, 30_000);
 });
-
-/** Kleinstes PDF mit eingebetteter Rechnungs-XML (unkomprimiert, mit Querverweistabelle) */
-function pdfWithXml(xml: string): Uint8Array {
-  const enc = new TextEncoder();
-  const data = enc.encode(xml);
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 4 0 R] >> >> >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>",
-    "<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship /Data /EF << /F 5 0 R >> >>",
-  ];
-  const parts: Uint8Array[] = [];
-  const offsets: number[] = [];
-  let length = 0;
-  const push = (chunk: string | Uint8Array) => {
-    const bytes = typeof chunk === "string" ? enc.encode(chunk) : chunk;
-    parts.push(bytes);
-    length += bytes.length;
-  };
-  push("%PDF-1.7\n");
-  objects.forEach((body, i) => {
-    offsets.push(length);
-    push(`${i + 1} 0 obj\n${body}\nendobj\n`);
-  });
-  offsets.push(length);
-  push(`5 0 obj\n<< /Type /EmbeddedFile /Subtype /text#2Fxml /Length ${data.length} >>\nstream\n`);
-  push(data);
-  push("\nendstream\nendobj\n");
-  const xref = length;
-  push(`xref\n0 6\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
-  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-  const out = new Uint8Array(length);
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
-}

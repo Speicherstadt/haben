@@ -14,6 +14,8 @@ import { Field } from "../../components/Field.tsx";
 import { CsvExistingArticleMode, type ExistingArticleMode } from "../../components/CsvExistingArticleMode.tsx";
 import { type Choice, type Choices, NameChoice } from "../../components/CsvNameChoice.tsx";
 import { Status, type StatusLook } from "../../components/Status.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Kind = "kontakte" | "artikel" | "anlagen";
 type Preview = Awaited<ReturnType<typeof previewCsvImportFn>>;
@@ -183,7 +185,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
 
   return (
     <div className="stack">
-      <form className="card stack" onSubmit={onSubmit} aria-labelledby="csv-file-heading">
+      <form noValidate className="card stack" onSubmit={nachPruefung(onSubmit)} aria-labelledby="csv-file-heading">
         <h2 id="csv-file-heading">Datei</h2>
         <div className="form-grid">
           <Field label="CSV-Datei" hint="Bis 5 MB und 5.000 Zeilen, erste Zeile mit den Spaltennamen." style={{ gridColumn: "1 / -1" }}>
@@ -210,9 +212,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
           </Field>
           {kind === "anlagen" && (
             <Field label="Erster Tag in Haben" hint="Ein Monatserster, in der Regel der 01.01. des ersten Jahres in Haben; Restbuchwert zum Vortag.">
-              {(control) => (
-                <input {...control} type="date" value={settings.stichtag} required onChange={(e) => changeSettings({ stichtag: e.target.value })} />
-              )}
+              {(control) => <DatumFeld {...control} value={settings.stichtag} required onChange={(wert) => changeSettings({ stichtag: wert })} />}
             </Field>
           )}
           {kind === "artikel" && (

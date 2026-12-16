@@ -1,10 +1,14 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
+import type { EntwurfsStand } from "./invoice-editor-types.ts";
 import { errorMessage, formatSize } from "../lib/format.ts";
 import { removeInvoiceAttachmentFn, uploadInvoiceAttachments, type AttachmentKind } from "../server/functions/invoice-attachments.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { anhaengeKurz } from "./invoice-editor-abschnitte.ts";
 import { UploadButton } from "./UploadButton.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 export interface AttachmentRow {
   id: string;
@@ -14,6 +18,9 @@ export interface AttachmentRow {
 
 type Message = { tone: "ok" | "info" | "danger"; text: string };
 
+const ENTWURF_ENTFERNEN =
+  "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.";
+
 /** Was sich je Belegart unterscheidet: Download-Route und Wortlaut */
 const KINDS = {
   rechnung: {
@@ -21,20 +28,18 @@ const KINDS = {
     empty: "Keine zusätzlichen Anhänge.",
     href: "/api/rechnungsanhang",
     owner: "dieser Rechnung",
-    removeHint:
-      "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.",
+    removeHint: ENTWURF_ENTFERNEN,
     examples: "Etwa Stundenzettel oder Leistungsnachweise",
     locked: "Mit der Rechnung festgeschrieben.",
     lockHint:
-      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das Rechnungsbild bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter den Rechnungsdaten.",
+      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das Rechnungsbild bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter „Rechnungsart, E-Rechnung und Sprache“.",
   },
   angebot: {
     heading: "Anhänge",
     empty: "Keine zusätzlichen Anhänge.",
     href: "/api/angebotsanhang",
     owner: "diesem Angebot",
-    removeHint:
-      "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.",
+    removeHint: ENTWURF_ENTFERNEN,
     examples: "Etwa AGB, Widerrufsbelehrung oder eine Leistungsbeschreibung",
     locked: "Mit dem Angebot festgeschrieben.",
     lockHint: "Mit dem Festschreiben werden die Anhänge zusammen mit dem Angebot gesperrt; das PDF des Angebots bleibt unverändert.",
@@ -55,19 +60,25 @@ const KINDS = {
 /**
  * Zusätzliche PDF-Anhänge einer Rechnung (#272) oder eines Angebots (#415), dazu die Standardanhänge für Angebote in
  * den Einstellungen. Im Entwurf hinzufügen und entfernen, nach dem Festschreiben nur noch ansehen und herunterladen. Die Dateiauswahl lädt sofort hoch, ein eigenes Formular gibt
- * es nicht: Im Editor steht der Abschnitt im Formular des Belegs.
+ * es nicht: Im Editor steht der Abschnitt im Formular des Belegs, mit `aufklappen` eingeklappt und der Zahl der Dateien in der
+ * Überschrift (#2457); den Zustand hält der Editor.
  */
 export function InvoiceAttachments({
   kind = "rechnung",
   ownerId,
   attachments,
   editable,
+  aufklappen,
+  stand,
 }: {
   kind?: AttachmentKind;
   /** Rechnung oder Angebot; leer bei den Standardanhängen */
   ownerId?: string;
   attachments: AttachmentRow[];
   editable: boolean;
+  aufklappen?: Aufklappen;
+  /** Im Editor der Stand, den er zeigt: Eigene Änderungen an den Anhängen führen ihn weiter, nicht die eines anderen Tabs (draft-version.ts) */
+  stand?: EntwurfsStand;
 }) {
   const text = KINDS[kind];
   const router = useRouter();
@@ -82,12 +93,19 @@ export function InvoiceAttachments({
   async function work(action: () => Promise<Message[]>) {
     setBusy(true);
     setMessages([]);
+    const laeuft = action();
+    const gelungen = laeuft.then(
+      (meldungen) => meldungen.every((meldung) => meldung.tone !== "danger"),
+      () => false,
+    );
+    if (stand) stand.anhang.current = gelungen;
     try {
-      setMessages(await action());
+      setMessages(await laeuft);
       await router.invalidate();
     } catch (error) {
       setMessages([{ tone: "danger", text: errorMessage(error) }]);
     } finally {
+      if (stand?.anhang.current === gelungen) stand.anhang.current = null;
       setBusy(false);
     }
   }
@@ -99,7 +117,9 @@ export function InvoiceAttachments({
       form.append("kind", kind);
       if (ownerId) form.append("ownerId", ownerId);
       for (const file of files) form.append("files", file);
-      const results = await upload({ data: form });
+      if (stand?.version.current) form.append("basis", stand.version.current);
+      const { results, version: next } = await upload({ data: form });
+      if (stand && next) stand.version.current = next;
       return results.map((r) =>
         r.error
           ? { tone: "danger" as const, text: r.error }
@@ -112,15 +132,15 @@ export function InvoiceAttachments({
 
   const onRemove = (row: AttachmentRow) =>
     void work(async () => {
-      await remove({ data: { kind, ownerId, id: row.id } });
+      const removed = await remove({ data: { kind, ownerId, id: row.id, basis: stand?.version.current ?? undefined } });
+      if (stand && removed.version) stand.version.current = removed.version;
       return [{ tone: "ok", text: `${row.filename}: entfernt.` }];
     });
 
   if (!editable && attachments.length === 0) return null;
 
   return (
-    <section className="card" aria-labelledby={headingId}>
-      <h2 id={headingId}>{text.heading}</h2>
+    <Rahmen id={headingId} titel={text.heading} kurz={anhaengeKurz(attachments.length)} aufklappen={aufklappen}>
       <ConfirmDialog
         open={removing !== null}
         title={`${removing?.filename} entfernen?`}
@@ -137,9 +157,9 @@ export function InvoiceAttachments({
         <ul className="stack" style={{ gap: 8, listStyle: "none", margin: 0, padding: 0 }} aria-label="Zusätzliche Anhänge">
           {attachments.map((row) => (
             <li key={row.id} className="history-row">
-              <a href={`${text.href}/${row.id}`} target="_blank" rel="noreferrer" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              <NewTabLink href={`${text.href}/${row.id}`} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                 {row.filename}
-              </a>
+              </NewTabLink>
               <span className="small muted">
                 {formatSize(row.size)}{" "}
                 <a className="link-button" href={`${text.href}/${row.id}?download`} aria-label={`${row.filename} herunterladen`}>
@@ -187,6 +207,35 @@ export function InvoiceAttachments({
           ))}
         </ul>
       )}
-    </section>
+    </Rahmen>
+  );
+}
+
+/** Die Karte mit Überschrift; im Editor ein eingeklappter Abschnitt in der Karte der Abschnitte (#355) */
+function Rahmen({
+  id,
+  titel,
+  kurz,
+  aufklappen,
+  children,
+}: {
+  id: string;
+  titel: string;
+  kurz: string;
+  aufklappen: Aufklappen | undefined;
+  children: ReactNode;
+}) {
+  if (!aufklappen) {
+    return (
+      <section className="card" aria-labelledby={id}>
+        <h2 id={id}>{titel}</h2>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <EinklappAbschnitt id={id} titel={titel} kurz={kurz} ebene={2} {...aufklappen}>
+      {children}
+    </EinklappAbschnitt>
   );
 }

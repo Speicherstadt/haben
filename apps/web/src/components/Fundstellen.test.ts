@@ -1,6 +1,6 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Fundstellen } from "../lib/fundstellen.ts";
 import { FundMarke, FundstellenAnbieter } from "./Fundstellen.tsx";
 
@@ -78,10 +78,11 @@ const belegDaten: Fundstellen = {
 describe("FundstellenAnbieter", () => {
   const vorher = globalThis.document;
   afterEach(() => {
+    vi.useRealTimers();
     globalThis.document = vorher;
   });
 
-  it("verwirft Fundstellen und !-Hinweise, wenn pdf auf false wechselt (z. B. Bild-Beleg oder laufende Auslesung)", async () => {
+  it("holt Fundstellen nach Auslastung nach und verwirft sie beim Wechsel zu einem Bild", async () => {
     const wurzel = knoten(1, "div");
     globalThis.document = {
       createElement: (tag: string) => knoten(1, tag),
@@ -90,7 +91,8 @@ describe("FundstellenAnbieter", () => {
       createComment: (text: string) => knoten(8, undefined, text),
     } as unknown as Document;
 
-    const laden = async () => belegDaten;
+    vi.useFakeTimers();
+    const laden = vi.fn().mockResolvedValueOnce("ausgelastet").mockResolvedValue(belegDaten);
     const tree = (pdf: boolean) =>
       createElement(
         FundstellenAnbieter,
@@ -104,6 +106,11 @@ describe("FundstellenAnbieter", () => {
       root.render(tree(true));
       await Promise.resolve();
     });
+    expect(wurzel.textContent).toBe("");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(laden).toHaveBeenCalledTimes(2);
     expect(wurzel.textContent).toContain("1");
     expect(wurzel.textContent).toContain("!so nicht im Beleg gefunden");
 

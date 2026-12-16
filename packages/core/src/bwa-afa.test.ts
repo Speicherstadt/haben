@@ -57,6 +57,10 @@ describe("Monatsanteile je Methode", () => {
     ]);
   });
 
+  it("linear ohne Nutzungsdauer (unvollständige Daten): nur der Anschaffungsmonat", () => {
+    expect(afaMonate(anlage({ usefulLifeMonths: null }))).toEqual([2026 * 12 + 2, 2026 * 12 + 2]);
+  });
+
   it("linear mit Übernahme: ab dem Monat der Übernahme", () => {
     expect(afaMonate(anlage({ acquisitionDate: "2024-03-12", openingDate: "2026-07-01", usefulLifeMonths: 60 }))).toEqual([2026 * 12 + 6, 2026 * 12 + 11]);
   });
@@ -178,6 +182,7 @@ describe("mitAnlagenverzeichnis", () => {
     kontenrahmen: "SKR03",
     zeilen,
     bewirtungNichtAbziehbar: 0,
+    geschenkeNichtAbziehbar: 0,
     gewerbesteuerNichtAbziehbar: 0,
     quelle: quelle(sourceType, sourceId),
   });
@@ -210,6 +215,23 @@ describe("mitAnlagenverzeichnis", () => {
     expect(ergebnis.filter((p) => p.datum.startsWith("2025")).reduce((s, p) => s + (p.zeilen.afa ?? 0), 0)).toBe(30_000);
     expect(ergebnis.filter((p) => p.datum.startsWith("2026")).reduce((s, p) => s + (p.zeilen.afa ?? 0), 0)).toBe(100_000);
     expect(ergebnis.every((p) => p.kontenrahmen === "SKR03" || p.quelle.anlage?.ausPlan)).toBe(true);
+  });
+
+  it("gemietete und geleaste Fahrzeuge (#3085): ohne Buchung je Monat aus den Angaben, gebucht aus dem Journal mit Namen", () => {
+    const privatnutzung = [
+      { monat: 3, entnahme: 20_000, ust: 12_160 },
+      { monat: 4, entnahme: 20_000, ust: 0 },
+    ];
+    const fahrzeug = { id: "f1", name: "Leasingwagen", jahr: 2026, gebucht: false, privatnutzung };
+    const offen = mitAnlagenverzeichnis([], [], "SKR03", [fahrzeug]);
+    expect(offen.map((p) => [p.datum, p.zeilen, p.quelle.sourceType, p.quelle.anlage])).toEqual([
+      ["2026-03-31", { privateKfz: 20_000 }, "fahrzeug", { id: "f1", name: "Leasingwagen", ausPlan: true, fahrzeug: true }],
+      ["2026-03-31", { ustEntnahmen: 12_160 }, "fahrzeug", { id: "f1", name: "Leasingwagen", ausPlan: true, fahrzeug: true }],
+      ["2026-04-30", { privateKfz: 20_000 }, "fahrzeug", { id: "f1", name: "Leasingwagen", ausPlan: true, fahrzeug: true }],
+    ]);
+    const journal = [posten("2026-03-31", { privateKfz: 20_000 }, "fahrzeug", "f1")];
+    const gebucht = mitAnlagenverzeichnis(journal, [], "SKR03", [{ ...fahrzeug, gebucht: true }]);
+    expect(gebucht).toEqual([{ ...journal[0], quelle: { ...journal[0]!.quelle, anlage: { id: "f1", name: "Leasingwagen", ausPlan: false, fahrzeug: true } } }]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { type computeUstva, kz83WieGebucht, periodLabel } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { EinklappAbschnitt, type Aufklappen } from "../../../components/firma/EinklappAbschnitt.tsx";
@@ -15,6 +15,8 @@ import type { Notice } from "../../../lib/use-action.ts";
 import { createVatCorrection, getMeinElsterUstvaWerte, saveVatDraft, submitVatReturn } from "../../../server/functions/vat.ts";
 import type { FieldKey } from "./-zeitraum-kennzahlen.tsx";
 import { History, type PageData } from "./-zeitraum-quellen.tsx";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
+import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 
 /** Speichern, Senden und Berichtigen der Anmeldung; `busy`, solange eine davon läuft */
 export function useVoranmeldungAktionen(
@@ -31,6 +33,7 @@ export function useVoranmeldungAktionen(
   const router = useRouter();
   const save = useServerFn(saveVatDraft);
   const submit = useServerFn(submitVatReturn);
+  const abwarten = useElsterAuftrag();
   const correct = useServerFn(createVatCorrection);
   const current = data.current;
   const [busy, setBusy] = useState(false);
@@ -67,7 +70,7 @@ export function useVoranmeldungAktionen(
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     run(async () => {
       const id = dirty || !current ? await persist() : current.id;
-      const result = await submit({ data: { id, kind, pin } });
+      const result = await abwarten(submit({ data: { id, kind, pin } }));
       await router.invalidate({ sync: true });
       setNotice(elsterNotice(kind, result, "Voranmeldung übermittelt und festgeschrieben."));
     });
@@ -186,9 +189,16 @@ export function AbgabeSpalte({
         kz83={shown.kz83}
         kz83WieGebucht={kz83WieGebucht({ ...data.figures, kz39: data.kz39 })}
         source={current.source}
+        paidInPreviousBooks={data.filings.some((f) => f.vatReturnId === current.correctsId && f.paidInPreviousBooks)}
         blocked={dirty || stale}
-        today={data.today}
-        onFiled={() => setNotice({ tone: "ok", text: "Abgabe vermerkt und Voranmeldung festgeschrieben. Die Zahllast steht jetzt im Bankabgleich." })}
+        onFiled={(altBezahlt) =>
+          setNotice({
+            tone: "ok",
+            text: altBezahlt
+              ? "Abgabe vermerkt und Voranmeldung festgeschrieben. Bezahlt in der alten Buchhaltung, daher kein offener Posten."
+              : "Abgabe vermerkt und Voranmeldung festgeschrieben. Die Zahllast steht jetzt im Bankabgleich.",
+          })
+        }
       />
     </EinklappAbschnitt>
   );
@@ -198,12 +208,7 @@ export function AbgabeSpalte({
       label={`Umsatzsteuer-Voranmeldung ${periodLabel(data.period)}`}
       sperrgrund={
         data.companyIssues.length > 0 ? (
-          <>
-            Firmendaten unvollständig: {data.companyIssues.join(", ")}.{" "}
-            <Link to="/einstellungen" search={{ bereich: "firma" }}>
-              In den Einstellungen ergänzen
-            </Link>
-          </>
+          <FirmendatenFehlen saetze={data.companyIssues} />
         ) : dirty || stale ? (
           "Erst den Entwurf speichern; kopiert werden die gespeicherten Werte."
         ) : null

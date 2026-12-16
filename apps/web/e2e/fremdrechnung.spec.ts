@@ -10,6 +10,7 @@ import { day } from "./daten.ts";
 import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
+import { pickOption } from "./pick-option.ts";
 import { gehe, serverAufrufe } from "./warten.ts";
 
 /**
@@ -19,7 +20,7 @@ import { gehe, serverAufrufe } from "./warten.ts";
  * Nummer ablehnen und die Angaben aus einer E-Rechnung (ZUGFeRD aus Haben selbst) vorbelegen. Buchung, Zahlung und
  * die Steuerfälle (SKR03/SKR04 × Ist/Soll) prüft fremdrechnung.test.ts. Dazu die Karte „Zu übernehmen“: PDFs, die der
  * Abruf aus dem Ordner für Ausgangsrechnungen geholt oder ein Fremdsystem über die REST-API eingeliefert hat (inbox.test.ts,
- * fremdrechnungen.test.ts), prüfen, verwerfen und übernehmen.
+ * fremdrechnungen.test.ts), prüfen, verwerfen und übernehmen, eindeutige gesammelt nach einer Rückfrage (#2628).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -152,7 +153,7 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   await formularOeffnen(page);
   await datei(page, "eigene-zugferd.pdf", pdf);
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue(nummer);
-  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date);
+  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date.split("-").reverse().join("."));
   await expect(page.getByLabel("Steuer 1 (€)")).not.toHaveValue("");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(KUNDE);
   await expect(page.getByRole("form", { name: "Angaben zur Rechnung" }).getByRole("status")).toHaveCount(0);
@@ -162,6 +163,23 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   // Es ist die eigene Rechnung: die Nummer gibt es schon
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("alert")).toContainText("gibt es in Haben schon");
+});
+
+test("Fremde Nummer im eigenen Format: die nächste eigene Rechnung bekommt eine höhere Nummer (#2569)", async () => {
+  // Die eigene Rechnung aus dem Test davor trägt das Format ab Werk, {JJJJ}-{NNN}
+  const jahr = INVOICES[0]!.date.slice(0, 4);
+  await formularOeffnen(page);
+  await datei(page, `${jahr}-050.pdf`, await fremdesPdf(page, `${jahr}-050`));
+  await angabenEintragen(`${jahr}-050`);
+  await page.getByLabel("Rechnungsdatum").fill(INVOICES[0]!.date);
+  await page.getByLabel("Fällig am").fill(INVOICES[0]!.date);
+  await kundeWaehlen(page, KUNDE);
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: `Rechnung ${jahr}-050` })).toBeVisible();
+
+  await rechnungFestschreiben(page, INVOICES[0]!);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Rechnung ${jahr}-051`);
 });
 
 test("Steuerbehandlung: nur, was die Übernahme annimmt; die Befreiungsvorschrift ist nur bei „steuerfrei“ Pflicht", async () => {
@@ -205,7 +223,8 @@ test("Auslandsleistung: Leistungsort wie im Rechnungseditor, bei der sonstigen E
   await datei(page, "FS-1005.pdf", await fremdesPdf(page, "FS-1005"));
   const behandlung = page.getByLabel("Steuerbehandlung");
   const land = page.getByLabel("Land des tatsächlichen Leistungsorts");
-  const auslandsSteuer = page.getByLabel("Ausländische Umsatzsteuer");
+  // Die Auswahl, nicht ihre offene Liste („… Einträge“)
+  const auslandsSteuer = page.getByRole("combobox", { name: "Ausländische Umsatzsteuer", exact: true });
   await expect(land).toHaveCount(0);
   await behandlung.selectOption("drittland");
   await expect(land).toHaveValue("");
@@ -213,15 +232,48 @@ test("Auslandsleistung: Leistungsort wie im Rechnungseditor, bei der sonstigen E
   await expect(page.getByText("Gesamtumsatz: Leistungsort ungeklärt.")).toBeVisible();
   await land.fill("ch");
   await expect(land).toHaveValue("CH");
-  await auslandsSteuer.selectOption("bestaetigt");
+  await pickOption(auslandsSteuer, "Geprüft");
   await expect(page.getByText("Gesamtumsatz: Leistungsort ungeklärt.")).toHaveCount(0);
   // Eine andere Behandlung verlangt eine neue Bestätigung
   await behandlung.selectOption("eu_sonstige");
   await expect(land).toHaveValue("");
   await expect(land).toHaveJSProperty("required", true);
-  await expect(auslandsSteuer).toHaveJSProperty("required", true);
+  // Eine Auswahl wie die übrigen Felder der Steuer (#355): Pflicht über aria-required
+  await expect(auslandsSteuer).toHaveAttribute("aria-required", "true");
   await behandlung.selectOption("regulaer");
   await expect(land).toHaveCount(0);
+});
+
+test("Verkauf aus dem Anlagevermögen wie im Rechnungseditor: gespeichert und auf dem Verkaufskonto gebucht (#2873)", async () => {
+  await formularOeffnen(page);
+  await datei(page, "FS-1006.pdf", await fremdesPdf(page, "FS-1006"));
+  const feld = page.getByLabel("Verkauf aus dem Anlagevermögen", { exact: true });
+  await expect(feld).toHaveText("Nein");
+  await expect(feld).toHaveAccessibleDescription(/in der EÜR in Zeile 19 und nicht im Gesamtumsatz\./);
+  // Wie im Rechnungseditor: „nicht steuerbar“ setzt das Kennzeichen zurück, das die Übernahme sonst ablehnt
+  await pickOption(feld, "Ja");
+  await page.getByLabel("Steuerbehandlung").selectOption("nicht_steuerbar");
+  await expect(feld).toHaveText("Nein");
+  await page.getByLabel("Steuerbehandlung").selectOption("regulaer");
+  await page.getByLabel("Steuersatz 1").selectOption("1900");
+  await angabenEintragen("FS-1006");
+  await kundeWaehlen(page, KUNDE);
+  await pickOption(feld, "Ja");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Rechnung FS-1006" })).toBeVisible();
+  const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
+  try {
+    const [rechnung] = await sql`select id, tax_details from invoices where number = 'FS-1006'`;
+    expect(rechnung!.tax_details.assetDisposal).toBe(true);
+    const konten = await sql`select l.account from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'invoice' and e.source_id = ${rechnung!.id} and l.credit > 0 and l.account like '8%'`;
+    // SKR03: „Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchgewinn)“ statt 8400; SKR04 prüft fremdrechnung.test.ts
+    expect(konten.map((k) => k.account)).toEqual(["8820"]);
+  } finally {
+    await sql.end();
+  }
 });
 
 test("Ein negativer Betrag wird schon im Formular abgefangen", async () => {
@@ -472,7 +524,14 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     const auth = { Authorization: `Bearer ${await page.getByLabel(/Token für „Webshop-Anbindung“/).inputValue()}` };
 
     const [kunde] = await sql`select id from contacts where name = ${CUSTOMERS[0]!.name}`;
-    const angaben = { number: "API-1", issueDate: day(-20), dueDate: day(-6), contactId: kunde!.id, taxes: [{ rate: 1900, net: 10_000, tax: 1_900 }] };
+    const angaben = {
+      number: "API-1",
+      issueDate: day(-20),
+      dueDate: day(-6),
+      contactId: kunde!.id,
+      taxes: [{ rate: 1900, net: 10_000, tax: 1_900 }],
+      assetDisposal: true,
+    };
     const antwort = await page.request.post("/api/v1/rechnungen/extern", {
       headers: auth,
       multipart: {
@@ -492,6 +551,8 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     await expect(page.getByText("Über die REST-API (Webshop-Anbindung):")).toContainText("Rechnung-API-1.pdf");
     await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("API-1");
     await expect(page.getByLabel("Netto 1 (€)")).toHaveValue("100,00");
+    // #2873: Verkauf aus dem Anlagevermögen aus den Angaben
+    await expect(page.getByLabel("Verkauf aus dem Anlagevermögen", { exact: true })).toHaveText("Ja");
     await absenden(page);
     await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name: "Rechnung API-1" })).toBeVisible();
@@ -502,6 +563,60 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     };
     expect(stand.status).toBe("uebernommen");
     expect(page.url()).toContain(stand.invoiceId);
+  });
+});
+
+test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rückfrage die eindeutigen, das PDF ohne E-Rechnung öffnet im Formular (#2628)", async () => {
+  await mitDatenbank(async (sql) => {
+    await sql`delete from inbox_outgoing`;
+    // ZUGFeRD aus einem Shop an den Kunden aus der Einrichtung: 25,13 € netto, 19 % USt 4,77 €, brutto 29,90 €
+    const kunde = CUSTOMERS[0]!;
+    const kaeufer = { name: kunde.name, strasse: kunde.street, plz: kunde.zip, ort: kunde.city, land: "DE" };
+    const bestellung = async (nummer: string) =>
+      Buffer.from(
+        (
+          await buildEInvoice({
+            ...sampleDocument({
+              number: nummer,
+              buyer: kaeufer,
+              lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_513, taxRate: 1900 }],
+            }),
+            issueDate: day(-3),
+            dueDate: day(11),
+            serviceFrom: day(-3),
+            serviceTo: day(-3),
+          })
+        ).pdf,
+      );
+    await imPostfachAblegen(sql, "EI-1", await bestellung("EI-1"));
+    await imPostfachAblegen(sql, "EI-2", await bestellung("EI-2"));
+    await imPostfachAblegen(sql, "EI-3");
+
+    await gehe(page, "/rechnungen");
+    const karte = page.getByRole("region", { name: "Zu übernehmen" });
+    await karte.getByRole("button", { name: "Alle eindeutigen übernehmen" }).click();
+    // Wie beim Festschreiben: Anzahl, Summe und je Rechnung Nummer, Kunde und Betrag; gebucht ist noch nichts
+    const dialog = page.getByRole("dialog", { name: "2 Ausgangsrechnungen übernehmen?" });
+    await expect(dialog).toContainText("59,80 €");
+    await expect(dialog).toContainText(`EI-1 · ${kunde.name} · 19 % USt · 29,90 €`);
+    await expect(dialog).toContainText("Eine weitere braucht das Formular");
+    expect(await axeVerstoesse(page)).toEqual([]);
+    expect(await sql`select count(*)::int as n from invoices where number like 'EI-%'`).toEqual([{ n: 0 }]);
+    await dialog.getByRole("button", { name: "Übernehmen" }).click();
+
+    // Danach öffnet nur das PDF ohne E-Rechnung im Formular
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+    await expect(page.getByText("Per E-Mail von Webshop:")).toContainText("Rechnung-EI-3.pdf");
+    const rechnungen = await sql`select number, status, payment_reference from invoices where number like 'EI-%' order by number`;
+    expect(rechnungen.map((r) => ({ ...r }))).toEqual([
+      { number: "EI-1", status: "final", payment_reference: "EI-1" },
+      { number: "EI-2", status: "final", payment_reference: "EI-2" },
+    ]);
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(karte.getByRole("status")).toContainText("2 Ausgangsrechnungen übernommen. Im Formular:");
+    await expect(karte.getByRole("status")).toContainText("EI-3: Das PDF enthält keine E-Rechnung.");
+    await expect(karte.getByText("1 offen")).toBeVisible();
+    expect(pageErrors).toEqual([]);
   });
 });
 

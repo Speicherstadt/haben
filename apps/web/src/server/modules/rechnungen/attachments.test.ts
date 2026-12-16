@@ -149,8 +149,9 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
     expect((await attachments.loadInvoiceAttachment(attachmentId))?.filename).toBe("stundenzettel.pdf");
 
     // Das Siegel der Rechnung schließt die Anhänge ein; die Integritätsprüfung findet nichts
-    const [seal] = await sql`select columns from seals where table_name = 'invoices' and row_id = ${id}`;
-    expect(seal!.columns).toHaveProperty("invoice_attachments");
+    const [seal] = await sql`select d.body::jsonb as dokument from seals s join seal_documents d on d.seal_id = s.id
+      where s.table_name = 'invoices' and s.row_id = ${id}`;
+    expect(seal!.dokument.invoice_attachments).toHaveLength(1);
     const problems = await sql`select * from haben_integrity_problems()`;
     expect(problems).toEqual([]);
   });
@@ -158,15 +159,18 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
   it("ein Siegel ohne Anhänge in seinen Spalten (vor 0125) ergibt denselben Inhalt wie bisher", async () => {
     const { id } = await draft();
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    // Format 0 legt im Dokument nur den Verweis auf das PDF ab. Im ursprünglichen Text steht das PDF selbst.
     const [row] = await sql`
-      select haben_seal_digest('invoices', ${id}::uuid, s.columns - 'invoice_attachments') as ohne,
-             encode(sha256(convert_to(jsonb_build_object(
-               'invoices', (select haben_pick(to_jsonb(i), s.columns -> 'invoices') from invoices i where i.id = ${id}),
-               'invoice_lines', (select coalesce(jsonb_agg(haben_pick(to_jsonb(l), s.columns -> 'invoice_lines') order by l.id), '[]'::jsonb)
+      select haben_seal_hashed(haben_seal_legacy(haben_seal_build(f.builder, ${id}), s.cols)::text, f.content_paths) as ohne,
+             jsonb_build_object(
+               'invoices', (select haben_pick(to_jsonb(i), s.cols -> 'invoices') from invoices i where i.id = ${id}),
+               'invoice_lines', (select jsonb_agg(haben_pick(to_jsonb(l), s.cols -> 'invoice_lines') order by l.id)
                                    from invoice_lines l where l.invoice_id = ${id}),
-               'invoice_taxes', (select coalesce(jsonb_agg(haben_pick(to_jsonb(t), s.columns -> 'invoice_taxes') order by t.rate), '[]'::jsonb)
-                                   from invoice_taxes t where t.invoice_id = ${id}))::text, 'UTF8')), 'hex') as bisher
-        from seals s where s.table_name = 'invoices' and s.row_id = ${id}`;
+               'invoice_taxes', (select jsonb_agg(haben_pick(to_jsonb(t), s.cols -> 'invoice_taxes') order by t.rate)
+                                   from invoice_taxes t where t.invoice_id = ${id}))::text as bisher
+        from seal_formats f
+       cross join (select (haben_seal_legacy_defaults() -> 'invoices') - 'invoice_attachments' as cols) s
+       where f.table_name = 'invoices' and f.format = 0`;
     expect(row!.ohne).toBe(row!.bisher);
   });
 

@@ -1,5 +1,16 @@
-import { ACCOUNTS, type EuerAusJournal, type JournalZeile, type Kontenrahmen, resolveOwnAccount } from "@haben/core";
-import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
+import {
+  ACCOUNTS,
+  carriesForward,
+  isSaldenvortrag,
+  istDatevSteuerkonto,
+  istOffenerPostenKonto,
+  ustVerrechnungskonten,
+  type EuerAusJournal,
+  type JournalZeile,
+  type Kontenrahmen,
+  resolveOwnAccount,
+} from "@haben/core";
+import { and, asc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 
@@ -165,7 +176,17 @@ export async function buchungen(q: Db | Tx, where: SQL | undefined): Promise<Buc
   return [...byId.values()];
 }
 
-export const offenerPosten = (kr: Kontenrahmen, z: Zeile) => z.account === ACCOUNTS[kr].forderungen || z.account === ACCOUNTS[kr].verbindlichkeiten;
+/** Vorgetragene Umsatzsteuersalden sind keine Zahlung. Ein offener Posten derselben Buchung bleibt für seinen Ausgleich erhalten. */
+export function ohneVorgetrageneUst(b: Buchung): Zeile[] {
+  if (b.sourceType !== "import" || !b.zeilen.some((z) => isSaldenvortrag(z.account)) || !b.zeilen.every((z) => carriesForward(b.kontenrahmen, z.account))) {
+    return b.zeilen;
+  }
+  const abrechnung = ustVerrechnungskonten(b.kontenrahmen);
+  return b.zeilen.filter((z) => !abrechnung.includes(z.account) && !istDatevSteuerkonto(b.kontenrahmen, z.account));
+}
+
+/** Zeile auf Forderungen, Verbindlichkeiten oder einem Personenkonto aus einem Belegimport (#2777): wirkt erst mit der Zahlung */
+export const offenerPosten = (kr: Kontenrahmen, z: Zeile) => istOffenerPostenKonto(kr, z.account);
 
 /** Fügt `b` der Liste unter `key` an */
 function anhaengen<T>(map: Map<string, T[]>, key: string, b: T) {
@@ -178,11 +199,12 @@ function anhaengen<T>(map: Map<string, T[]>, key: string, b: T) {
  * Buchungen je Rechnung bzw. Beleg (Herkunft `typ`), je ID in der Reihenfolge von `buchungen`. Alle Buchungen einer ID
  * stehen im selben Block, die Reihenfolge ist deshalb dieselbe wie mit einer Abfrage je ID.
  */
-export async function buchungenJe(q: Db | Tx, typ: "invoice" | "document" | "freigabe", ids: string[]): Promise<Map<string, Buchung[]>> {
+export async function buchungenJe(q: Db | Tx, typ: "invoice" | "document" | "freigabe", ids: string[], vorDatum?: string): Promise<Map<string, Buchung[]>> {
   const e = schema.journalEntries;
   const result = new Map<string, Buchung[]>();
   for (const block of bloecke([...new Set(ids)]))
-    for (const b of await buchungen(q, and(eq(e.sourceType, typ), inArray(e.sourceId, block)))) anhaengen(result, b.sourceId, b);
+    for (const b of await buchungen(q, and(eq(e.sourceType, typ), inArray(e.sourceId, block), vorDatum ? lt(e.date, vorDatum) : undefined)))
+      anhaengen(result, b.sourceId, b);
   return result;
 }
 

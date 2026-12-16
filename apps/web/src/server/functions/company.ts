@@ -5,8 +5,9 @@ import { UserError } from "../errors.ts";
 import { applyPublishedRates, wartendeKurse } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
-  companyIssues,
   companySchema,
+  missingAnnualFields,
+  missingCompanyFields,
   deleteExchangeRate,
   letterIssues,
   ExchangeRateFetchError,
@@ -15,8 +16,11 @@ import {
   loadCompany,
   navMarkSchema,
   refreshExchangeRates,
+  regelbesteuerungAngaben,
   saveNavMark,
+  setSphaeren,
   setTageskurs,
+  taxNumberIssue,
   storeExchangeRates,
 } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -28,7 +32,15 @@ export const getCompany = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const company = await loadCompany();
-    return { company, issues: companyIssues(company), letterIssues: letterIssues(company), locks: await settingsLocks(today()) };
+    return {
+      company,
+      // Was ELSTER braucht: leere Felder, auch die der Jahreserklärung, und eine Steuernummer, die nicht passt (Hinweis über den Firmendaten)
+      missingFields: [...missingCompanyFields(company), ...missingAnnualFields(company)],
+      taxNumberIssue: taxNumberIssue(company),
+      letterIssues: letterIssues(company),
+      locks: await settingsLocks(today()),
+      regelbesteuerung: await regelbesteuerungAngaben(today()),
+    };
   });
 
 export const saveCompany = createServerFn({ method: "POST" })
@@ -45,6 +57,15 @@ export const saveTageskurs = createServerFn({ method: "POST" })
   .validator(z.object({ tageskurs: z.boolean() }))
   .handler(async ({ data, context }) => {
     await setTageskurs(context.user.id, data.tageskurs);
+    return { ok: true };
+  });
+
+/** Sphären einer steuerbegünstigten GmbH oder UG an KOST1 (#497), Einstellungen › Kostenstellen; nicht Teil der Firmendaten */
+export const saveSphaeren = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ sphaeren: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    await setSphaeren(context.user.id, data.sphaeren);
     return { ok: true };
   });
 

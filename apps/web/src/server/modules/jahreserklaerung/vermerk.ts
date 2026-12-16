@@ -1,4 +1,4 @@
-import { formatEuro, isKapitalgesellschaft, type Cents, inCents } from "@haben/core";
+import { formatEuro, gewinnermittlungImJahr, isKapitalgesellschaft, type Cents, inCents } from "@haben/core";
 import { ERSTES_ERKLAERUNGSJAHR, transferticketProblem } from "@haben/elster";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -154,12 +154,10 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
     throw new AnnualError(`Der Tag der Abgabe liegt vor dem Ende des Jahres ${year}; so früh kann die Erklärung nicht abgegeben worden sein.`);
   // Kapitalgesellschaften bilanzieren (§ 6, § 238 HGB); eine EÜR nach § 4 Abs. 3 EStG gibt es für sie nicht
   // wie checkAnnual beim Senden
-  const { rechtsform } = await loadCompany();
+  const firma = await loadCompany();
+  const { rechtsform } = firma;
   const kapg = isKapitalgesellschaft(rechtsform);
-  if (form === "euer" && kapg)
-    throw new AnnualError(
-      `Eine Kapitalgesellschaft gibt keine ${FORM_LABEL[form]} ab; vermerken lassen sich Umsatz-, Körperschaft- und Gewerbesteuererklärung.`,
-    );
+  if (form === "euer" && gewinnermittlungImJahr(firma, year) === "bilanz") throw new AnnualError("Im Bilanzjahr gibt es keine Anlage EÜR.");
   if (KAPG_FORMS.has(form) && !kapg) throw new AnnualError(`Die ${FORM_LABEL[form]} gibt es nur für GmbH und UG.`);
   // Bei Umsatzsteuer und EÜR steht der Betrag in der abgegebenen Erklärung; das Übermittlungsprotokoll der
   // Körperschaft- und Gewerbesteuer nennt keinen, er entsteht erst mit dem Bescheid (#1073)
@@ -175,8 +173,7 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
 async function bestandPruefen(form: VermerkForm, year: number, transferTicket: string): Promise<void> {
   const [closed] = await db.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   if (KAPG_FORMS.has(form) && !closed) throw new AnnualError(`Die ${FORM_LABEL[form]} lässt sich erst vermerken, wenn ${year} abgeschlossen ist.`);
-  if (closed && !KAPG_FORMS.has(form))
-    throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
+  if (closed && form === "euer") throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
   const [schonVermerkt] = await db
     .select({ id: schema.annualSubmissions.id })
     .from(schema.annualSubmissions)
@@ -200,9 +197,11 @@ async function bestandPruefen(form: VermerkForm, year: number, transferTicket: s
 /**
  * Vermerkt die Abgabe außerhalb von Haben. Unter derselben Sendesperre wie die Übermittlung über ERiC, damit nicht beide
  * zugleich festschreiben. Je Formular und Jahr ist nur ein Vermerk möglich; ein Transferticket gehört zu genau einer
- * Erklärung, nur Anlage EÜR und ein älterer Vermerk der Einkommensteuererklärung desselben Jahres teilen sich eins. Ein abgeschlossenes Jahr bleibt unverändert und nimmt keinen Vermerk mehr auf.
- * Ausnahme sind Körperschaft- und Gewerbesteuer: Sie bauen auf dem Jahresabschluss auf und lassen sich wie die Übermittlung
- * (submitKapg) erst vermerken, wenn das Jahr abgeschlossen ist; der Vermerk ändert daran nichts.
+ * Erklärung, nur Anlage EÜR und ein älterer Vermerk der Einkommensteuererklärung desselben Jahres teilen sich eins.
+ * Die Umsatzsteuererklärung lässt sich auch nach dem Jahresabschluss vermerken (#2232), Körperschaft- und
+ * Gewerbesteuer wie bei der Übermittlung erst danach. Der Abschluss schreibt die Buchungen des Jahres fest
+ * (Migration 0098, § 146 Abs. 4 AO); der Vermerk ändert keine, er hängt nur eine unveränderliche Zeile an. Die
+ * Erklärung nach § 18 Abs. 3 UStG gibt eine beratene GmbH oft erst nach dem Abschluss ab (§ 149 Abs. 3 AO).
  *
  * Der Betrag laut Protokoll bleibt maßgeblich und wird unverändert gespeichert. Weicht er vom in Haben gerechneten Wert ab,
  * verlangt der Vermerk eine ausdrückliche Bestätigung; die Abweichung bleibt an der Zeile festgehalten. Eine harte Sperre

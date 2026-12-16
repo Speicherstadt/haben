@@ -6,6 +6,8 @@ import { Icon } from "./Icon.tsx";
 import { Field } from "./Field.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { AbschlussVermerk } from "./abschluss/AbschlussVermerk.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 /** Eine Angabe unter der Bilanz: „Keine“ vorgewählt, sonst Freitext, den Haben unverändert unter die Bilanz setzt */
 function Angabe({ name, legend, hint }: { name: string; legend: string; hint: string }) {
@@ -40,7 +42,7 @@ function Angabe({ name, legend, hint }: { name: string; legend: string; hint: st
  * es kostet, steht zugeklappt (#2115). Nach dem Abschluss hält „Hinterlegung vermerken“ den Tag fest (#2174); danach steht
  * er statt der Frist oben. Die Überschrift trägt eine feste ID: Der Ablauf oben verlinkt sie.
  */
-export function Hinterlegung({ year, today, stand, closed }: { year: number; today: string; stand: HinterlegungStand; closed: boolean }) {
+export function Hinterlegung({ year, stand, closed }: { year: number; stand: HinterlegungStand; closed: boolean }) {
   const [erklaerung, setErklaerung] = useState(false);
   const blocked = stand.maengel.length > 0;
   return (
@@ -84,6 +86,8 @@ export function Hinterlegung({ year, today, stand, closed }: { year: number; tod
       )}
       {blocked && <Maengel maengel={stand.maengel} />}
       <form
+        noValidate
+        onSubmit={nachPruefung()}
         method="get"
         action={`/api/hinterlegung/${year}`}
         className="stack"
@@ -99,10 +103,9 @@ export function Hinterlegung({ year, today, stand, closed }: { year: number; tod
           }
         >
           {(control) => (
-            <input
+            <DatumFeld
               {...control}
               key={stand.festgestelltAm ?? "eingabe"}
-              type="date"
               name="festgestelltAm"
               required
               min={`${year + 1}-01-01`}
@@ -128,7 +131,7 @@ export function Hinterlegung({ year, today, stand, closed }: { year: number; tod
           </button>
         </div>
       </form>
-      {(closed || stand.hinterlegt) && <Hinterlegt year={year} today={today} hinterlegt={stand.hinterlegt} />}
+      {(closed || stand.hinterlegt) && <Hinterlegt year={year} hinterlegt={stand.hinterlegt} />}
     </section>
   );
 }
@@ -176,7 +179,7 @@ function Maengel({ maengel }: { maengel: string[] }) {
 }
 
 /** Vermerk „Hinterlegt“ unter dem Formular (#2174): nach dem Abschluss vermerken, danach Tag und Zurücknehmen */
-function Hinterlegt({ year, today, hinterlegt }: { year: number; today: string; hinterlegt: HinterlegungStand["hinterlegt"] }) {
+function Hinterlegt({ year, hinterlegt }: { year: number; hinterlegt: HinterlegungStand["hinterlegt"] }) {
   return (
     <section className="stack" style={{ gap: 8, maxWidth: 760 }} aria-labelledby="hinterlegt-heading">
       <h3 id="hinterlegt-heading" style={{ margin: 0 }}>
@@ -187,7 +190,7 @@ function Hinterlegt({ year, today, hinterlegt }: { year: number; today: string; 
           Hast du die Bilanz hochgeladen oder hat die Steuerberatung sie hinterlegt, hältst du hier den Tag fest. Der Schritt „Hinterlegen“ ist damit erledigt.
         </p>
       )}
-      <AbschlussVermerk art="hinterlegung" year={year} today={today} vermerk={hinterlegt} />
+      <AbschlussVermerk art="hinterlegung" year={year} vermerk={hinterlegt} />
     </section>
   );
 }

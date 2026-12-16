@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Beträge eines Belegs im Audit-Log (#1978): Jede Änderung an document_amounts steht mit Akteur in der Kette, auch am
@@ -40,22 +41,26 @@ describe.skipIf(!testDatabaseUrl)("Beträge eines Belegs im Audit-Log (Postgres)
   }
 
   async function save(id: string, amounts: Betrag[]) {
-    await documents.updateDocument(actor, id, {
-      supplierName: "Bürohaus Nord GmbH",
-      supplierUstId: "",
-      invoiceNumber: `BN-${fileSeq}`,
-      documentDate: "2026-09-15",
-      dueDate: null,
-      category: "buero",
-      payment: "bank",
-      note: "",
-      privateShare: 0,
-      reverseCharge: null,
-      currency: "EUR",
-      exchangeRate: null,
-      amounts,
-      splits: [],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Bürohaus Nord GmbH",
+        supplierUstId: "",
+        invoiceNumber: `BN-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        category: "buero",
+        payment: "bank",
+        note: "",
+        privateShare: 0,
+        reverseCharge: null,
+        currency: "EUR",
+        exchangeRate: null,
+        amounts,
+        positions: [],
+      }),
+    );
   }
 
   /** Einträge zu den Beträgen dieses Belegs in der Reihenfolge der Kette */
@@ -120,12 +125,16 @@ describe.skipIf(!testDatabaseUrl)("Beträge eines Belegs im Audit-Log (Postgres)
       await save(id, [{ taxRate: 1900, net: 17_000, tax: 3_230 }]);
       await documents.bookDocument(actor, id);
 
-      const [siegel] = await sql<{ digest: string; columns: Record<string, unknown> }[]>`
-        select digest, columns from seals where table_name = 'documents' and row_id = ${id}`;
-      expect(Object.keys(siegel!.columns)).toContain("document_amounts");
+      const [siegel] = await sql<{ digest: string; dokument: Record<string, unknown> }[]>`
+        select s.digest, d.body::jsonb as dokument from seals s join seal_documents d on d.seal_id = s.id
+         where s.table_name = 'documents' and s.row_id = ${id}`;
+      expect(siegel!.dokument.document_amounts).toHaveLength(1);
+      // Das Dokument aus den Tabellen neu gebaut (#2780)
       const digest = async () =>
         (
-          await sql<{ d: string }[]>`select haben_seal_digest(table_name, row_id, columns) as d from seals where table_name = 'documents' and row_id = ${id}`
+          await sql<{ d: string }[]>`select encode(sha256(convert_to(haben_seal_build(f.builder, s.row_id)::text, 'UTF8')), 'hex') as d
+            from seals s join seal_formats f on f.table_name = s.table_name and f.format = s.format
+           where s.table_name = 'documents' and s.row_id = ${id}`
         )[0]!.d;
       expect(await digest()).toBe(siegel!.digest);
       // Beim Buchen hält Haben den angewandten Vorsteueranteil an jedem Betrag fest, vor dem Siegel

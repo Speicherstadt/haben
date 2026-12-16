@@ -10,6 +10,7 @@ description: >-
 
 **Status:** umgesetzt in [#2723](https://github.com/Speicherstadt/haben/pull/2723), Entscheidung des Maintainers vom 08.12.2026.
 **Bezug:** [Rundung des Privatanteils](privatanteil-rundung.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [Privatanteile in den Firmendaten](../einrichtung.md#privatanteile), [#2623](https://github.com/Speicherstadt/haben/issues/2623).
+**Fortsetzung:** [Privatanteil nach Fläche](positionen-allocation.md) (09.12.2026) speichert an der Entnahme, woraus der Satz entsteht. Ein Satz, den jemand von Hand eintippt, öffnet weiter als Betrag.
 
 **Anlass:** Der Privatanteil eines Belegs ließ sich nur in ganzen Prozent erfassen. Wer beruflich und privat nach Köpfen oder nach Tagen teilt, kommt auf Brüche, etwa 81,63 % privat. Mit 82 % verschiebt sich die Entnahme um Cents.
 
@@ -35,3 +36,7 @@ description: >-
 - [§ 15 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)
 - [UStAE beim BMF](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html): 15.2c Abs. 2 und 8, 15.17 Abs. 3 und 3a
 - [#2623](https://github.com/Speicherstadt/haben/issues/2623), [#2723](https://github.com/Speicherstadt/haben/pull/2723)
+
+### Nachtrag: Übergang beendet (#1975, 13.12.2026)
+
+Das bisherige Formular ist entfallen. Die Spalte `private_share` am Beleg steht nur noch an festgeschriebenem Altbestand.

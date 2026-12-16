@@ -43,7 +43,8 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | --- | --- | --- |
 | 0490 | Elektronik/IT | Hardware (GWG bis 800 € netto); darüber je Buchung Anlagegut (wird abgeschrieben) |
 | 0420, 4280, 4930 | Büroeinrichtung, Dekoration, Büromaterial | Bürobedarf (Haben hat keine eigene für Möbel) |
-| 4288 | Miete/Nebenkosten häusliches Arbeitszimmer | Miete für Geschäftsräume, siehe unten |
+| 4288 | Miete/Nebenkosten häusliches Arbeitszimmer | Arbeitszimmer, eigene Zeile der Anlage EÜR, siehe unten |
+| 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege.md#kategorien)) |
 | 4670 | Öffentliche Verkehrsmittel | Reisekosten: Fahrten |
 | 4806 | Hosting | Hosting und IT-Dienste |
 | 4909 | Fremdleistungen | Fremdleistungen |
@@ -57,7 +58,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 „Nicht bezahlt“ heißt offener Posten über den Bruttobetrag. Fehlt `Daten.xlsx`, gilt jeder Beleg als bezahlt.
 
 > [!WARNING]
-> Belege mit Code 4288 stehen in der Anlage EÜR unter „Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke“. Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
+> Belege mit Code 4288 landen seit #2391 in der Kategorie `arbeitszimmer` und in der Anlage EÜR unter „Aufwendungen für ein häusliches Arbeitszimmer“ (E6003101). Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
 
 > [!WARNING]
 > <a id="rechnungen-mit-mehreren-buchungscodes"></a>**Rechnungen mit mehreren Buchungscodes:** Verteilt Accountable eine Rechnung auf mehrere Konten, kommt sie als mehrere Zeilen ohne gemeinsame Nummer; Haben fasst sie nicht zusammen. Prüfe Zeilen mit gleichem Lieferanten und Datum, sonst fehlen Teile in Aufwand und Vorsteuer. Wer einen eigenen Exportadapter nutzt, kann sie dort zusammenfassen und über den [Belegimport](belegimport.md) übernehmen.

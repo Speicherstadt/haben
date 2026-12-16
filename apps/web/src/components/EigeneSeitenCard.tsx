@@ -6,6 +6,8 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { checkCustomPageEmbeddingFn, deleteCustomPageFn, saveCustomPage, type getCustomPages } from "../server/functions/eigene-seiten.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 type Page = Awaited<ReturnType<typeof getCustomPages>>[number];
 
@@ -72,9 +74,7 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
             KI-Assistenten und API
           </Link>
           ). Die Seite muss unter einer anderen Adresse laufen als Haben und, damit sie in Haben erscheint, das Einbetten erlauben.{" "}
-          <a href={EIGENE_SEITEN_DOCS} target="_blank" rel="noreferrer">
-            Anleitung
-          </a>
+          <NewTabLink href={EIGENE_SEITEN_DOCS}>Anleitung</NewTabLink>
         </span>
       </div>
 
@@ -110,9 +110,10 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
 
       {/* key: beim Wechsel der bearbeiteten Seite stehen ihre Werte im Formular */}
       <form
+        noValidate
         key={editing?.id ?? `neu-${saved}`}
         className="form-grid"
-        onSubmit={onSubmit}
+        onSubmit={nachPruefung(onSubmit)}
         aria-label={editing ? `${editing.name} bearbeiten` : "Neue eigene Seite"}
       >
         <Field label="Name im Menü">
@@ -195,9 +196,7 @@ function PageTargetFields({ editing }: { editing: Page | null }) {
         <div className="banner banner-warn" role="status" style={{ gridColumn: "1 / -1" }}>
           <span>
             Diese Seite verbietet das Einbetten ({result.header}). In Haben bliebe sie leer. Wähle „In neuem Tab“ oder erlaube Haben das Einbetten in der Seite.{" "}
-            <a href={`${EIGENE_SEITEN_DOCS}#was-die-seite-können-muss`} target="_blank" rel="noreferrer">
-              Wie das geht
-            </a>
+            <NewTabLink href={`${EIGENE_SEITEN_DOCS}#was-die-seite-können-muss`}>Wie das geht</NewTabLink>
           </span>
         </div>
       )}

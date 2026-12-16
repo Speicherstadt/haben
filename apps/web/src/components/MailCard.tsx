@@ -11,6 +11,8 @@ import { MailGraphFields } from "./MailGraphFields.tsx";
 import { MailSmtpFields, type SmtpServer } from "./MailSmtpFields.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { removeMail, saveMail, sendMailTest, type getMailSettings } from "../server/functions/mail.ts";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { FieldGroup } from "./FieldGroup.tsx";
 
 type Data = Awaited<ReturnType<typeof getMailSettings>>;
 
@@ -55,7 +57,7 @@ export function MailCard({ data }: { data: Data }) {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} aria-labelledby="mail-heading">
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="mail-heading">
       <h2 id="mail-heading">E-Mail-Versand</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Haben schickt Rechnungen, Mahnungen und Erinnerungen an Fristen über deinen eigenen E-Mail-Zugang: über SMTP oder über Microsoft 365. Bei Gmail, GMX und
@@ -153,8 +155,7 @@ function ReminderFields({ stored, days, setDays }: { stored: Data["settings"]; d
         <input type="checkbox" name="remindersEnabled" defaultChecked={stored?.remindersEnabled ?? true} />
         Erinnerungen an Fristen per E-Mail
       </label>
-      <fieldset className="field optionsfelder">
-        <legend>Tage vorher</legend>
+      <FieldGroup label="Tage vorher" className="optionsfelder">
         <div className="optionsfelder-reihe">
           {STUFEN.map((d) => (
             <label key={d} className="checkbox">
@@ -167,7 +168,7 @@ function ReminderFields({ stored, days, setDays }: { stored: Data["settings"]; d
             </label>
           ))}
         </div>
-      </fieldset>
+      </FieldGroup>
       <p className="small muted" style={{ margin: 0 }}>
         Morgens nach 7 Uhr, mehrere Fristen in einer Mail; Überfälliges einmal. Erledigte Fristen werden nicht erinnert.
       </p>

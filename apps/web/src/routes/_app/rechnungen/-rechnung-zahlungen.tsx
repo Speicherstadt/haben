@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { reverseWriteOffFn, writeOffRest } from "../../../server/functions/bank.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { useHeute } from "../../../lib/heute.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
@@ -13,6 +14,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 
 const appRoute = getRouteApi("/_app");
 
@@ -72,14 +74,12 @@ export function WriteOffs({
   open,
   ausbuchbar,
   writeOffs,
-  today,
 }: {
   invoiceId: string;
   open: number;
   /** Offen, gemindert um offene Korrekturen (#2136): so viel lässt sich höchstens ausbuchen */
   ausbuchbar: number;
   writeOffs: WriteOffRow[];
-  today: string;
 }) {
   // Getrennt: Eine Meldung zum Aufheben gehört in die Karte, die zum Ausbuchen ins Formular, solange es noch steht
   const zeilen = useAction();
@@ -103,7 +103,7 @@ export function WriteOffs({
           {ausbuchbar <= 0 && <NoticeBanner notice={formular.notice} />}
         </section>
       )}
-      {ausbuchbar > 0 && <RestAusbuchen invoiceId={invoiceId} open={ausbuchbar} gemindert={ausbuchbar < open} today={today} action={formular} />}
+      {ausbuchbar > 0 && <RestAusbuchen invoiceId={invoiceId} open={ausbuchbar} gemindert={ausbuchbar < open} action={formular} />}
     </>
   );
 }
@@ -172,14 +172,12 @@ function RestAusbuchen({
   invoiceId,
   open,
   gemindert,
-  today,
   action,
 }: {
   invoiceId: string;
   /** Höchstens ausbuchbar; mit offener Korrektur weniger als offen (`gemindert`) */
   open: number;
   gemindert: boolean;
-  today: string;
   action: ReturnType<typeof useAction>;
 }) {
   const router = useRouter();
@@ -187,6 +185,7 @@ function RestAusbuchen({
   const [offen, setOffen] = useState(false);
   const [kind, setKind] = useState<"skonto" | "forderungsausfall">("forderungsausfall");
   const [amount, setAmount] = useState(formatDecimal(open));
+  const today = useHeute();
   const [date, setDate] = useState(today);
   const parsed = parseEuro(amount);
   const pruefung = useSubmitCheck(ausbuchenFehler({ betrag: amount, offen: open, datum: date, nachKorrekturen: gemindert }));
@@ -228,7 +227,7 @@ function RestAusbuchen({
             )}
           </Field>
           <Field label="Datum" error={pruefung.error("datum")}>
-            {(control) => <input {...control} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={date} onChange={(wert) => setDate(wert)} required />}
           </Field>
           <Field label="Betrag" error={pruefung.error("betrag")}>
             {(control) => <input {...control} className="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}

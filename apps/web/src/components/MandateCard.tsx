@@ -13,6 +13,8 @@ import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
 import { UploadButton } from "./UploadButton.tsx";
 import { Status } from "./Status.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /** Mandate eines Kunden für SEPA-Lastschriften (#445): anlegen, PDF hinterlegen, widerrufen; nichts wird überschrieben */
 
@@ -152,12 +154,12 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
         </div>
       )}
       {adding && (
-        <form className="stack" onSubmit={onSubmit} aria-label="Neues Mandat">
+        <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)} aria-label="Neues Mandat">
           <Field label="Mandatsreferenz" hint={<>Steht auf dem Mandat; bis 35 Zeichen, nur A–Z, a–z, 0–9, Leerzeichen und + ? / - : ( ) . , &apos;</>}>
             {(control) => <input {...control} name="reference" required maxLength={35} className="mono" />}
           </Field>
           <div className="form-row cols-2">
-            <Field label="Unterschrieben am">{(control) => <input {...control} name="signedOn" type="date" required max={today} defaultValue={today} />}</Field>
+            <Field label="Unterschrieben am">{(control) => <DatumFeld {...control} name="signedOn" required max={today} defaultValue={today} />}</Field>
             <Field label="Verfahren">
               {(control) => (
                 <select {...control} name="scheme" defaultValue="CORE">
@@ -228,9 +230,9 @@ function MandateRow({ mandate: m, busy, onFile, onRevoke }: RowProps) {
       <span className="small muted mono">{m.debtorIban}</span>
       <div className="actions" style={{ alignItems: "center", marginTop: 4 }}>
         {m.file ? (
-          <a className="small" href={`/api/mandat/${m.id}`} target="_blank" rel="noreferrer">
+          <NewTabLink className="small" href={`/api/mandat/${m.id}`}>
             Mandat als PDF
-          </a>
+          </NewTabLink>
         ) : (
           <span className="small muted">Noch kein PDF</span>
         )}

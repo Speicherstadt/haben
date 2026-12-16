@@ -19,6 +19,6 @@
 #box(width: 28mm, height: 0.9mm, radius: 0.45mm, fill: accent)
 #v(2.5mm)
 #titel-h1(groesse: 26pt, semibold(d.title))
-#if d.reference != none { v(1mm); text(fill: muted, d.reference) }
+#if d.reference != none { v(1mm); text(fill: muted, zellentext(d.reference)) }
 #v(6mm)
 #mahnung-inhalt(kopf: kopf, stroke: linien)

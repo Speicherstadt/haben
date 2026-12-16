@@ -2,6 +2,7 @@ import { Gesellschafterbeschluss } from "../../../components/abschluss/Gesellsch
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { EinzelabschlussAblauf } from "../../../components/abschluss/EinzelabschlussAblauf.tsx";
 import { AbschlussAblauf } from "../../../components/abschluss/AbschlussAblauf.tsx";
 import { BilanzGuv } from "../../../components/BilanzGuv.tsx";
 import { Ebilanz } from "../../../components/Ebilanz.tsx";
@@ -12,6 +13,7 @@ import { KapgSteuern } from "../../../components/KapgSteuern.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Restlaufzeiten } from "../../../components/Restlaufzeiten.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
+import { ABSCHLUSS_NICHT_BESTAETIGT } from "../../../lib/jahresabschluss.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { closeYearFn, getJahresabschluss } from "../../../server/functions/abschluss.ts";
 import styles from "../../../styles/auswertungen.css?url";
@@ -30,7 +32,7 @@ export const Route = createFileRoute("/_app/abschluss/$jahr")({
 });
 
 type Data = Awaited<ReturnType<typeof getJahresabschluss>>;
-type Kapitalgesellschaft = Extract<Data, { kapitalgesellschaft: true }>;
+type Kapitalgesellschaft = Extract<Data, { bilanzierend: true }>;
 
 function AbschlussPage() {
   const data = Route.useLoaderData();
@@ -59,12 +61,11 @@ function AbschlussPage() {
           </Zeitraumwahl>
         </div>
       </div>
-      {data.kapitalgesellschaft ? (
+      {data.bilanzierend ? (
         <Report data={data} />
       ) : (
         <p className="muted" style={{ maxWidth: 760 }}>
-          Einen Jahresabschluss mit Bilanz gibt es für GmbH und UG. Im Einzelunternehmen ermittelt Haben den Gewinn mit der Anlage EÜR unter{" "}
-          <Link to="/jahreserklaerung">Jahreserklärung</Link>.
+          Für dieses Jahr gilt die EÜR. Du findest sie unter <Link to="/jahreserklaerung">Jahreserklärung</Link>.
         </p>
       )}
     </>
@@ -77,12 +78,15 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
 
   return (
     <div className="stack" style={{ gap: 24 }}>
-      <AbschlussAblauf data={data} />
+      {data.kapitalgesellschaft ? <AbschlussAblauf data={data} /> : <EinzelabschlussAblauf data={data} />}
       <div className="banner banner-info" role="note">
         <Icon name="info" />
         <span>
-          Entwurf für die Steuerberatung: Bilanz und GuV einer Kleinstkapitalgesellschaft (§ 267a HGB) aus den Buchungen, die Posten nach dem
-          DATEV-Kontenrahmen. Rückstellungen, Abgrenzungen und Steuern bucht ihr vorher als manuelle Buchung; die Bewertung bleibt Sache der Steuerberatung.
+          {data.kapitalgesellschaft
+            ? "Entwurf für die Steuerberatung: Bilanz und GuV einer Kleinstkapitalgesellschaft (§ 267a HGB)"
+            : "Entwurf für die Steuerberatung: Bilanz und GuV des Einzelunternehmens"}{" "}
+          aus den Buchungen, die Posten nach dem DATEV-Kontenrahmen. Rückstellungen, Abgrenzungen und Steuern bucht ihr vorher als manuelle Buchung; die
+          Bewertung bleibt Sache der Steuerberatung.
         </span>
       </div>
 
@@ -114,7 +118,6 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
         <Gesellschafterbeschluss
           key={data.year}
           year={data.year}
-          today={data.today}
           stand={data.beschluss}
           report={report}
           kontenrahmen={data.kontenrahmen}
@@ -122,7 +125,7 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
             !data.status
               ? "Schließe das Jahr nach der fachlichen Prüfung zuerst ab. Danach lässt sich die Beschlussvorlage erstellen."
               : !data.status.intact
-                ? "Die Buchungen weichen vom abgeschlossenen Jahresstand ab."
+                ? ABSCHLUSS_NICHT_BESTAETIGT
                 : blocking.length
                   ? "Die offenen Abschlussfehler sind zuerst zu klären."
                   : null
@@ -131,9 +134,9 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
       )}
 
       {data.ebilanz && data.elster.mode === "simuliert" && <EricHinweis />}
-      {data.ebilanz && <Ebilanz year={data.year} today={data.today} ebilanz={data.ebilanz} setup={data.elster} closed={Boolean(data.status)} />}
+      {data.ebilanz && <Ebilanz year={data.year} ebilanz={data.ebilanz} setup={data.elster} closed={Boolean(data.status)} />}
 
-      {data.hinterlegung && <Hinterlegung year={data.year} today={data.today} stand={data.hinterlegung} closed={Boolean(data.status)} />}
+      {data.hinterlegung && <Hinterlegung year={data.year} stand={data.hinterlegung} closed={Boolean(data.status)} />}
     </div>
   );
 }
@@ -152,7 +155,7 @@ function JahrAbschliessen({ data }: { data: Kapitalgesellschaft }) {
       {data.status ? (
         <p style={{ margin: 0 }}>
           Abgeschlossen am {formatDateTime(data.status.closedAt)} mit {data.status.entries} Buchungen.{" "}
-          {data.status.intact ? "Die Buchungen sind seitdem unverändert." : <strong>Die Buchungen des Jahres wurden seitdem an Haben vorbei geändert.</strong>}
+          {data.status.intact ? "Die Buchungen sind seitdem unverändert." : <strong>{ABSCHLUSS_NICHT_BESTAETIGT} Prüfe das Änderungsprotokoll.</strong>}
         </p>
       ) : (
         <>

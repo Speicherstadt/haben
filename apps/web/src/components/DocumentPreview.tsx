@@ -1,4 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
+import { scrollleisteMerken } from "../lib/seitensperre.ts";
+import { useWidthStep } from "../lib/use-width-step.ts";
 import { type PreviewConfig, type PreviewMode, INVOICE_PREVIEW, previewLayout, readPreviewMode, writePreviewMode } from "../lib/vorschau.ts";
 import { Icon } from "./Icon.tsx";
 import { PreviewDialog } from "./PreviewDialog.tsx";
@@ -91,8 +93,8 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
     // Safari und Firefox auf dem Mac fokussieren Knöpfe beim Klick nicht: Dann steht der Fokus auf <body>
     const active = document.activeElement;
     returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : triggerRef.current;
-    // Vor der Sperre messen, solange die Scrollleiste noch steht; fährt die Leiste gerade hinaus, ist sie schon weg
-    if (!overlayOpen) document.documentElement.style.setProperty("--page-scrollbar", `${window.innerWidth - document.documentElement.clientWidth}px`);
+    // Vor der Sperre messen, solange die Scrollleiste noch steht
+    scrollleisteMerken();
     setDesignOpen(withDesign);
     setOverlayRun((run) => run + 1);
     setOverlayOpen(true);
@@ -131,6 +133,9 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
   };
 }
 
+/** Spalte mit einer Originaldatei: Bis 480 px Breite zeigen „Vergrößern“ und „Ausblenden“ nur das Symbol */
+const paneStep = (px: number) => (px > 480 ? "breit" : "schmal");
+
 /**
  * Container für Formular (children) und Vorschau (sheet); angeheftet zwei Spalten, sonst hat das Formular die volle Breite.
  * Das Blatt einer Rechnung steht rechts und scrollt in einer Karte; eine Originaldatei (`file`, der Beleg beim Prüfen) steht links, und ihre
@@ -157,12 +162,15 @@ export function PreviewLayout({
   // Hinausfahrend bleibt die Spalte bis zum Schluss: So springt das Formular einmal auf volle Breite, statt mitzufließen
   const leaving = preview.paneMotion === "out";
   const showPane = preview.pinned || leaving;
+  const pane = useWidthStep(paneStep);
   return (
     <div ref={preview.layoutRef} className={file ? "preview-layout preview-layout-file" : "preview-layout"} data-pinned={showPane || undefined}>
       {!file && children}
       {showPane && (
         <section
           className="preview-pane"
+          ref={file ? pane.ref : undefined}
+          data-breite={file ? pane.step : undefined}
           aria-label={label}
           data-motion={preview.paneMotion ?? undefined}
           inert={leaving}
@@ -209,6 +217,27 @@ export function PreviewLayout({
         </PreviewDialog>
       )}
     </div>
+  );
+}
+
+/**
+ * „Vorschau“ in der Leiste unten am Handy (`ActionBar`). `triggerRef` bleibt der Knopf im Kopf: Anheften, Ausblenden und
+ * Schließen geben den Fokus dorthin zurück, und anheften lässt sich nur am Laptop. Die Überblendung am Handy merkt sich den
+ * Knopf in der Leiste als Auslöser; Safari fokussiert Knöpfe beim Tippen nicht, deshalb hier ausdrücklich
+ */
+export function ActionBarPreviewButton({ preview }: { preview: DocumentPreview }) {
+  const barButton = useRef<HTMLButtonElement>(null);
+  return (
+    <PreviewButton
+      preview={{
+        ...preview,
+        triggerRef: barButton,
+        openOverlay: () => {
+          barButton.current?.focus({ preventScroll: true });
+          preview.openOverlay();
+        },
+      }}
+    />
   );
 }
 

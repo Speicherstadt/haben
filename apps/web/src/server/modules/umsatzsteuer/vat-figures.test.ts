@@ -4,6 +4,7 @@ import { kennzahlenAusJournal } from "@haben/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 function dkbCsv(rows: string[][]) {
   const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
@@ -84,17 +85,21 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus Buchungen (Postgres)", () =>
   async function bookedDocument(date: string, net: number, tax: number) {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, net % 256, tax % 256, 1]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "b.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Hetzner Online GmbH",
-      supplierUstId: "",
-      invoiceNumber: "R1",
-      documentDate: date,
-      dueDate: null,
-      category: "edv",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net, tax }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Hetzner Online GmbH",
+        supplierUstId: "",
+        invoiceNumber: "R1",
+        documentDate: date,
+        dueDate: null,
+        category: "edv",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net, tax }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -501,18 +506,22 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus Buchungen (Postgres)", () =>
   async function reverseChargeDocument(date: string, net: number, kind: "eu" | "drittland" | "bau", payment: "bank" | "privat" = "bank") {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, net % 256, kind.length, 2]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "rc.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: kind === "eu" ? "Google Cloud EMEA Ltd" : kind === "bau" ? "Beispiel Montagebau GmbH" : "Example Software Inc.",
-      supplierUstId: kind === "eu" ? "IE6388047V" : kind === "bau" ? "DE123456788" : "",
-      invoiceNumber: "RC1",
-      documentDate: date,
-      dueDate: null,
-      category: kind === "bau" ? "fremdleistung" : "software",
-      payment,
-      note: "",
-      reverseCharge: kind,
-      amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: kind === "eu" ? "Google Cloud EMEA Ltd" : kind === "bau" ? "Beispiel Montagebau GmbH" : "Example Software Inc.",
+        supplierUstId: kind === "eu" ? "IE6388047V" : kind === "bau" ? "DE123456788" : "",
+        invoiceNumber: "RC1",
+        documentDate: date,
+        dueDate: null,
+        category: kind === "bau" ? "fremdleistung" : "software",
+        payment,
+        note: "",
+        reverseCharge: kind,
+        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -558,8 +567,8 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus Buchungen (Postgres)", () =>
     expect(euer.ausgaben.filter((l) => l.amount !== 0).map((l) => [l.key, l.amount])).toEqual([["ausgabe:software", 5_000]]);
     expect(euer.monthly.ausgaben[9]).toBe(5_000);
     // Die Jahreserklärung summiert § 13b über die Monate und übermittelt ihn
-    const annual = await import("../jahreserklaerung/annual.ts");
-    expect((await annual.ustYear(2026)).figures).toMatchObject({ kz46: 10_000, kz47: 1_900, kz84: 5_000, kz85: 950, kz67: 2_850 });
+    const ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
+    expect((await ustErklaerung.ustYear(2026)).figures).toMatchObject({ kz46: 10_000, kz47: 1_900, kz84: 5_000, kz85: 950, kz67: 2_850 });
   }, 30_000);
 
   // #1934: Bauleistung eines Unternehmers im Inland an einen Bauleister (§ 13b Abs. 2 Nr. 4, Abs. 5 Satz 2 UStG); Anleitung
@@ -610,6 +619,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus Buchungen (Postgres)", () =>
   it("Versteuerung des Jahres: nach einem Wechsel zum Jahreswechsel rechnet das Vorjahr weiter wie gebucht", async () => {
     const company = await import("../stammdaten/company.ts");
     const annual = await import("../jahreserklaerung/annual.ts");
+    const ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
     // 2025 nach Soll gebucht, bezahlt ist alles (sonst sperrt Haben den Wechsel)
     await sql`update company set versteuerung = 'soll'`;
     const nov = await invoice([{ net: 100_000, rate: 1900 }], "2025-11-10");
@@ -632,7 +642,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus Buchungen (Postgres)", () =>
     expect(await figures.computeVatFigures({ year: 2026, month: 1 })).toMatchObject({ versteuerung: "ist", kz81: 0 });
 
     // Die Umsatzsteuererklärung 2025 entsteht 2026, rechnet und meldet aber nach Soll
-    expect((await annual.ustYear(2025)).figures).toMatchObject({ base19: 100_000, tax19: 19_000 });
+    expect((await ustErklaerung.ustYear(2025)).figures).toMatchObject({ base19: 100_000, tax19: 19_000 });
     expect((await annual.annualOverview(2025, "2026-03-01")).versteuerung).toBe("soll");
     expect((await annual.annualOverview(2026, "2026-03-01")).versteuerung).toBe("ist");
 

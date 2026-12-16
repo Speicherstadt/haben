@@ -1,9 +1,13 @@
-import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, EUER_IAB_KORREKTUREN, type EuerFigures } from "@haben/elster";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   AnnualError,
   annualOverview,
+  arbeitszimmerAufstellungVorhanden,
+  berichtigung15aSchema,
+  loescheBerichtigung15a,
+  speichereBerichtigung15a,
+  euerZeilenFuerListe,
   gbrFeststellung,
   gbrKapitalkonten,
   gbrOhneZuordnung,
@@ -20,21 +24,15 @@ import {
 } from "../modules/jahreserklaerung/index.ts";
 import { zeilenForm } from "../../lib/zeilenwerte.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
-import { elsterClient, elsterMode } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { kapgErklaerungSchema, saveKapgErklaerungAngaben } from "../modules/koerperschaft/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { reportYears } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
-import { loadActiveCertificate } from "../modules/elster/index.ts";
 import { yearSchema } from "./schemas.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
-
-/** Zeilen der Anlage EÜR mit Feldkennung und amtlichem Text, nur belegte */
-function euerRows(figures: EuerFigures, keys: readonly (keyof typeof EUER_FIELDS)[]) {
-  return keys.filter((key) => (figures[key] ?? 0) !== 0).map((key) => ({ key, ...EUER_FIELDS[key], amount: figures[key]! }));
-}
 
 export const getAnnualReturns = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -58,22 +56,17 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       gbrKapital: gbr ? await gbrKapitalkonten(year, overview.euer.gewinn) : null,
       // Einlagen und Entnahmen ohne Gesellschafter an der Buchung, nachträglich zuzuordnen (#2540)
       gbrZuordnung: gbr ? await gbrOhneZuordnung(year) : null,
-      euerRows: {
-        einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
-        ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),
-        korrekturen: euerRows(overview.euer.figures, EUER_IAB_KORREKTUREN),
-        // Nach dem Gewinn: nachrichtlich die nicht abziehbare Bewirtung, dann Entnahmen und Einlagen
-        privat: [
-          ...euerRows(overview.euer.figures, ["kleinunternehmerAbzuege", "bewirtungNichtAbziehbar", "gewerbesteuerNichtAbziehbar"]),
-          ...(["entnahmen", "einlagen"] as const).map((key) => ({ key, ...EUER_FIELDS[key], amount: overview.euer.figures[key] ?? 0 })),
-        ],
-      },
+      // Der Abruf der Jahresaufstellung hängt an der Datenlage, nicht an der Zahl der Anlage EÜR (#2934): ein Beleg auf
+      // Ziel steht im Journal und damit auf dem Blatt, in figures.arbeitszimmer erst mit der Zahlung (§ 11 EStG)
+      arbeitszimmerAufstellung: await arbeitszimmerAufstellungVorhanden(year),
+      // Zeilen der Anlage EÜR aus derselben Fassung, die übermittelt wird: Der Ausschluss der Tagespauschale fällt
+      // aus der Zeile und nicht nur aus der Summe (#3151)
+      euerRows: euerZeilenFuerListe(overview.euer),
       // Abgeschlossene Jahre mit Daten, dazu das Vorjahr
       years: [...new Set([...years.filter((y) => y < current), current - 1, ...(gbr ? [current] : [])])].sort((a, b) => b - a),
       certificate: certificate ? { filename: certificate.filename, validUntil: certificate.validUntil } : null,
       mode: elsterMode(),
       herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
-      today: now,
     };
   });
 
@@ -88,16 +81,23 @@ export const submitAnnualReturn = createServerFn({ method: "POST" })
       pin: z.string().max(64).optional(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitAnnual(context.user.id, data.form, data.year, elsterClient(), {
-      kind: data.kind,
-      berichtigung: data.berichtigung,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-      today: today(),
-    });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.${data.form}.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitAnnual(context.user.id, data.form, data.year, elsterClient(), {
+          kind: data.kind,
+          berichtigung: data.berichtigung,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+          today: today(),
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 /**
  * Abgabe außerhalb von Haben vermerken (WISO, Accountable, ELSTER-Portal): Tag, Transferticket, Betrag, Begründung und
@@ -188,18 +188,36 @@ export const submitKapgReturn = createServerFn({ method: "POST" })
       berichtigung: z.boolean().optional(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitKapg(context.user.id, data.form, data.year, elsterClient(), {
-      kind: data.kind,
-      berichtigung: data.berichtigung,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-      today: today(),
-    });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.${data.form}.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitKapg(context.user.id, data.form, data.year, elsterClient(), {
+          kind: data.kind,
+          berichtigung: data.berichtigung,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+          today: today(),
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 export const saveKapgErklaerung = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, angaben: kapgErklaerungSchema }))
   .handler(({ data, context }) => saveKapgErklaerungAngaben(context.user.id, data.year, data.angaben));
+
+/** Berichtigung nach § 15a für die Umsatzsteuererklärung eines Jahres eintragen oder ändern (#3144) */
+export const saveBerichtigung15a = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema, angaben: berichtigung15aSchema }))
+  .handler(({ data, context }) => speichereBerichtigung15a(context.user.id, data.year, data.angaben));
+
+export const deleteBerichtigung15a = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema }))
+  .handler(({ data, context }) => loescheBerichtigung15a(context.user.id, data.year));

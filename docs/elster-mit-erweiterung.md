@@ -31,7 +31,7 @@ Nach einem Update von Haben lädst du das neue ZIP, entpackst es in denselben Or
 
 ## Abgeben
 
-1. In Haben bei der Voranmeldung bzw. Jahreserklärung auf **Werte für Mein ELSTER kopieren** klicken. Der Knopf erscheint ohne eigene Hersteller-ID, solange die Erklärung offen ist; ist er gesperrt, steht der Grund darüber.
+1. In Haben bei der Voranmeldung bzw. Jahreserklärung auf **Werte für Mein ELSTER kopieren** klicken. Der Knopf erscheint ohne eigene Hersteller-ID, solange die Erklärung offen ist; ist er gesperrt, steht darüber, warum, oder ein Link zu den Warnungen der Jahreserklärung.
 2. Auf das Symbol der Erweiterung (das grüne „H“) klicken, die Werte einfügen und **Werte übernehmen**.
 3. In Mein ELSTER das Formular für denselben Zeitraum öffnen (Formulare und Leistungen › Formular › Jahr), „Ohne Datenübernahme fortfahren“, bei Jahreserklärungen die Anlagen wählen.
 4. Seite für Seite durchgehen. Auf jeder Seite trägt die Erweiterung ein, was dorthin gehört, rahmt die Felder grün und zeigt unten rechts eine Leiste (siehe [unten](#was-die-leiste-zeigt)).
@@ -58,7 +58,7 @@ Die Werte enthalten Monat und Kennzahlen. Auf der Startseite des Formulars wähl
 
 ### Einkommensteuer
 
-Für die Einkommensteuer liefert Haben nur den Gewinn aus der Anlage EÜR mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)). Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
+Für die Einkommensteuer liefert Haben den Gewinn aus der Anlage EÜR oder den steuerlichen Bilanzgewinn des Jahres mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)). Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
 
 Die Anlagen **S** und **G** führt Mein ELSTER je Person, mit dem Namen in der Überschrift: „Anlage S (Erika Muster)“. Haben gibt deinen Namen aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben) mit; die Erweiterung trägt den Gewinn nur auf deine Anlage ein, bei Zusammenveranlagung nicht auf die des Ehegatten. Stimmen die Namen in Haben und Mein ELSTER nicht überein, erkennt sie die Person nicht und listet die Werte unter „gehört zur Anlage einer anderen Person“.
 
