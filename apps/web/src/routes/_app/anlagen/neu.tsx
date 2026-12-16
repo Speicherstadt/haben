@@ -53,12 +53,9 @@ function NewAssetPage() {
               privateUse: null,
               note: "",
             }}
-            locked={false}
+            sperren={{ locked: false, privateUseLocked: false, lifeEditable: true, switchEditable: true }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
-            privateUseLocked={false}
-            lifeEditable
-            switchEditable
             showOpening
             costCenters={costCenters}
             submitLabel="Anlage übernehmen"

@@ -59,40 +59,37 @@ export function privateUseShown({ kind, available, locked, used }: { kind: Asset
  */
 export function AssetForm({
   initial,
-  locked,
-  lifeEditable,
-  switchEditable,
-  privateUseLocked,
+  sperren: { locked, lifeEditable, switchEditable, privateUseLocked, disposalLocked = false, costCenterLocked = false },
   privateUseAvailable,
   elektroOffered,
   kleinunternehmer = false,
-  disposalLocked = false,
   inputVatDefault = false,
   showOpening,
   costCenters,
-  costCenterLocked = false,
   submitLabel,
   busy,
   onSubmit,
 }: {
   initial: AssetFormValues;
-  locked: boolean;
-  lifeEditable: boolean;
-  switchEditable: boolean;
-  /** Privatnutzung schon gebucht: Liste statt Feldern (`AssetPrivateUseBooked`) */
-  privateUseLocked: boolean;
+  sperren: {
+    locked: boolean;
+    lifeEditable: boolean;
+    switchEditable: boolean;
+    /** Privatnutzung schon gebucht: Liste statt Feldern (`AssetPrivateUseBooked`) */
+    privateUseLocked: boolean;
+    disposalLocked?: boolean;
+    costCenterLocked?: boolean;
+  };
   /** Kleinunternehmer im letzten Monat mit Privatnutzung (laufender Monat oder Abgangsmonat): Die gebuchte Privatnutzung hat dann keine Umsatzsteuer */
   kleinunternehmer?: boolean;
   /** Privatnutzung von Fahrzeug oder Fahrrad gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
   privateUseAvailable: boolean;
   /** AfA nach § 7 Abs. 2a EStG nur im Einzelunternehmen (elektroAvailable in @haben/core) */
   elektroOffered: boolean;
-  disposalLocked?: boolean;
   /** Vorbelegung „Beim Kauf Vorsteuer gezogen“ einer Entnahme: der Anschaffungsbeleg hat Vorsteuer abgezogen */
   inputVatDefault?: boolean;
   showOpening: boolean;
   costCenters: KostenstellenWahlwert[];
-  costCenterLocked?: boolean;
   submitLabel: string;
   busy: boolean;
   onSubmit: (values: AssetFormValues) => void;

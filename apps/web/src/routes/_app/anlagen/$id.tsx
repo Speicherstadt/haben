@@ -97,18 +97,20 @@ function AssetPage() {
           <AssetForm
             key={JSON.stringify([asset.id, initial, formVersion])}
             initial={initial}
-            locked={booked || fromDocument}
+            sperren={{
+              locked: booked || fromDocument,
+              privateUseLocked: booked,
+              disposalLocked,
+              lifeEditable: !booked,
+              switchEditable,
+              costCenterLocked: booked,
+            }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
-            privateUseLocked={booked}
             kleinunternehmer={kleinunternehmer}
-            disposalLocked={disposalLocked}
             inputVatDefault={documentInputVat ?? false}
-            lifeEditable={!booked}
-            switchEditable={switchEditable}
             showOpening={!fromDocument}
             costCenters={costCenters}
-            costCenterLocked={booked}
             submitLabel="Speichern"
             busy={busy}
             onSubmit={(values) =>
