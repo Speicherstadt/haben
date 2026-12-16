@@ -43,11 +43,10 @@ export async function insertDocument(
     const sha256 = await storeFile(bytes, tx);
     const existing = await latestWithFile(tx, sha256);
     if (existing) return { id: existing, duplicate: true };
-    // Das Anlegen schreibt ins Audit-Log; die eigenen Konten der Felder deshalb vorher sperren (sperreEigeneKonten)
+    // Das Anlegen schreibt ins Audit-Log; die eigenen Konten der Positionen deshalb vorher sperren (sperreEigeneKonten)
     if (fields) {
-      const eingaben = [fields, ...(fields.splits ?? []), ...(fields.positions ?? [])];
-      await sperreEigeneKonten(tx, eingaben);
-      await sperreKostenstellen(tx, eingaben);
+      await sperreEigeneKonten(tx, fields.positions ?? []);
+      await sperreKostenstellen(tx, fields.positions ?? []);
     }
     const [created] = await tx
       .insert(schema.documents)
