@@ -340,7 +340,7 @@ als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
 Unter **Auswertungen › Kostenstellen** siehst du gebuchte Aufwendungen je Jahr oder Monat und gelangst von der
 Kostenstelle zur Journalbuchung. Die Ansicht umfasst auch Abschreibungen und weist „Ohne Kostenstelle“ getrennt aus.
-Die Summen folgen dem Buchungsdatum. Die EÜR berechnet ihre Werte weiterhin nach Zu- und Abfluss. KOST1 an Rechnungspositionen und an Bankbuchungen ohne Beleg gibt es noch nicht ([#2521](https://github.com/Speicherstadt/haben/issues/2521)).
+Die Summen folgen dem Buchungsdatum. Die EÜR berechnet ihre Werte weiterhin nach Zu- und Abfluss. Kostenstellen an Rechnungspositionen und an Bankbuchungen ohne Beleg gibt es noch nicht ([#2521](https://github.com/Speicherstadt/haben/issues/2521)).
 
 ### Sphären
 
@@ -370,7 +370,7 @@ Beim ersten Einschalten legt Haben den ersten Betrieb aus den Firmendaten an (Na
 
 Ob zwei gewerbliche Tätigkeiten zwei Betriebe sind, hängt davon ab, wie gleichartig sie sind und wie eng sie wirtschaftlich, organisatorisch und finanziell zusammenhängen; für einen finanziellen Zusammenhang sprechen etwa gemeinsame Kassen, Aufzeichnungen oder Bankkonten ([BFH X R 8/23, Rz. 18 bis 23](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137)). Haben entscheidet das nicht; frag dazu die Steuerberatung.
 
-Beim Anlegen einer KOST1-Kostenstelle wählst du den Betrieb; vorgewählt ist keiner. Mehrere Kennungen können zum selben Betrieb gehören, etwa `PV_DACH1` und `PV_DACH2`. Der Betrieb bleibt ab dem Anlegen fest, auch nach dem Archivieren; für einen anderen Betrieb legst du eine neue Kennung an. KOST2 hat keinen Betrieb. Eine KOST1 aus der Zeit vor dem Einschalten bleibt ohne Betrieb und bleibt bebuchbar; sie steht im Bericht unter „KOST1 ohne Betrieb“. Soll sie zu einem Betrieb gehören, archivierst du sie und legst die Kennung mit dem Betrieb neu an.
+Beim Anlegen einer KOST1-Kostenstelle wählst du den Betrieb; vorgewählt ist keiner. Mehrere Kennungen können zum selben Betrieb gehören, etwa `PV_DACH1` und `PV_DACH2`. Der Betrieb bleibt ab dem Anlegen fest, auch nach dem Archivieren; für einen anderen Betrieb legst du eine neue Kennung an. KOST2 hat keinen Betrieb. Eine KOST1 aus der Zeit vor dem Einschalten bleibt ohne Betrieb und bleibt bebuchbar; sie steht im Bericht unter „KOST1 ohne Betrieb“. Soll sie zu einem Betrieb gehören, archivierst du sie und legst eine neue Kennung mit dem Betrieb an; Buchungen auf die alte Kennung bleiben unter „KOST1 ohne Betrieb“.
 
 Schaltest du die Betriebe aus, verschwinden die Betriebe in den Einstellungen und der Bericht. Betriebe und Zuordnungen bleiben gespeichert; ein alter Link zum Bericht öffnet die Übersicht der Auswertungen.
 
