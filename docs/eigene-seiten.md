@@ -32,7 +32,7 @@ Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den 
 
 ## Was die Seite können muss
 
-- **Eine eigene Adresse.** Die Seite muss unter einer anderen Herkunft laufen als Haben, also auf einer anderen Subdomain (`n8n.example.de` neben `haben.example.de`) oder einem anderen Port (`http://192.168.1.20:5678`). Die Adresse von Haben selbst lehnt Haben ab: Eine Seite derselben Herkunft hätte im Rahmen die volle Sitzung und könnte Rechnungen festschreiben oder an ELSTER senden.
+- **Eine eigene Adresse.** Nutze einen anderen Hostnamen als für Haben, etwa `n8n.example.de` neben `haben.example.de`. Haben lehnt die eigene Herkunft ab. Ein anderer Port ist zwar erlaubt, doch beim gleichen Hostnamen kann der Browser das Sitzungscookie von Haben auch an diesen Port senden.
 - **Einbetten erlauben** (nur für **In Haben**). Viele Seiten verbieten, dass eine andere Seite sie im Rahmen zeigt (`X-Frame-Options: DENY` oder `SAMEORIGIN`, oder `Content-Security-Policy: frame-ancestors` ohne die Adresse von Haben). Dann bleibt der Rahmen leer oder der Browser meldet, dass die Verbindung abgelehnt wurde. Abhilfe: die Seite mit diesem Header ausliefern, mit der Adresse deiner Haben-Instanz:
 
     ```
@@ -45,7 +45,7 @@ Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den 
 
 ## Anmeldung und Zugriff auf Haben
 
-Haben übergibt der Seite weder Sitzung noch Token. Rahmen und Links senden keinen Referrer. Die Seite kümmert sich selbst um ihre Anmeldung, etwa mit der Anmeldung von n8n oder einem Reverse-Proxy davor.
+Haben fügt dem Link kein Anmeldetoken hinzu. Rahmen und Links senden keinen Referrer. Die Seite kümmert sich selbst um ihre Anmeldung, etwa mit der Anmeldung von n8n oder einem Reverse-Proxy davor.
 
 Braucht die Seite Daten aus Haben, nutzt sie die [REST-API](api.md) mit einem eigenen API-Token. Das Token gehört auf den Server, also in den Workflow in n8n, nicht in das JavaScript der Seite: Was im Browser steht, kann jeder lesen, der die Seite öffnet. Für eine Bestellübersicht, die Rechnungen anlegt, reichen meist die Rechte „Kontakte lesen, anlegen und ändern“ und „Rechnungen lesen, Entwürfe anlegen, ändern und löschen“. Mit diesen Rechten bucht nichts und nichts wird festgeschrieben: Die Rechnung schreibst du in Haben fest.
 
