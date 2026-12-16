@@ -141,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       values ('Testschrift A', 'Regular', 'Haus schrift.ttf', ${Buffer.from(SCHRIFT)}, 'x', false)`;
     const sha256 = await storage.storeFile(PDF);
     await sql`insert into quote_default_attachments(filename, mime_type, sha256, size) values ('AGB.pdf', 'application/pdf', ${sha256}, ${PDF.length})`;
-    await sql`insert into custom_pages(name, url, position, open_mode) values ('Wiki', 'https://wiki.example.org/', 'davor', 'hier')`;
+    await sql`insert into custom_pages(name, url, position, open_mode) values ('Wiki', 'https://wiki.example.org/', 'before', 'same_tab')`;
     await sql`insert into procedure_details(id, verantwortlich) values (1, 'Erika Mustermann')`;
     await mailEinrichten();
     await sql`update mail_settings set from_name = 'Muster Design', reply_to = 'antworten@muster.example', templates = ${JSON.stringify({ "rechnung:de": { subject: "Rechnung {nummer}", body: "Hallo" } })}::jsonb`;
