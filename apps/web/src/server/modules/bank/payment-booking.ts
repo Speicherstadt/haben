@@ -19,7 +19,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
-import { invoicePaymentPostingMode, invoiceTotalsById, lockInvoice, paperCancellationIds, paymentProcedure } from "../rechnungen/index.ts";
+import { invoicePaymentPostingMode, invoiceTotalsById, lockInvoice, lockInvoices, paperCancellationIds, paymentProcedure } from "../rechnungen/index.ts";
 import { belegTotals } from "../umsatzsteuer/index.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 import { invoiceTaxShares, settledOn } from "./settled-amounts.ts";
@@ -36,7 +36,8 @@ export async function assertNotCancelled(tx: Tx, documentId: string): Promise<vo
 /**
  * Sperrt Umsätze gemeinsam und nach ID, wie Abrufe, Verrechnung und Dublettenprüfung. Vor dem ersten Schreiben aufrufen:
  * Ab da hält die Transaktion das Änderungsprotokoll, und ein später gesperrter Umsatz ergäbe einen Deadlock mit einem
- * Abruf, der ihn hält und auf das Protokoll wartet.
+ * Abruf, der ihn hält und auf das Protokoll wartet. Nach dem Warten sehen Unterabfragen erst in der nächsten
+ * Anweisung den neuen Stand (PostgreSQL 19, § 13.2.1 Read Committed).
  */
 export async function lockTransactions(tx: Tx, ids: readonly string[]): Promise<void> {
   const t = schema.bankTransactions;
@@ -61,13 +62,7 @@ export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget
     await tx.select({ id: d.id }).from(d).where(inArray(d.id, documents)).orderBy(asc(d.id)).for("update");
   }
   const invoices = targets.flatMap((t) => (t.invoiceId ? [t.invoiceId] : []));
-  if (!invoices.length) return;
-  // Die ID einer Korrektur kann vor der ihres Originals liegen. lockInvoice berücksichtigt auch Anzahlungen.
-  const i = schema.invoices;
-  const rows = await tx.select({ id: i.id, correctsId: i.correctsId }).from(i).where(inArray(i.id, invoices)).orderBy(asc(i.id));
-  const originals = new Set(rows.map((row) => row.correctsId ?? row.id));
-  for (const id of [...originals].sort()) await lockInvoice(tx, id);
-  for (const row of rows) if (row.correctsId) await lockInvoice(tx, row.id);
+  await lockInvoices(tx, invoices);
 }
 
 /**
