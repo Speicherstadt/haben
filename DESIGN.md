@@ -427,7 +427,7 @@ Eine Einrichtung mit mehreren Schritten (Zahlungsdienstleister verbinden, `bank_
 
 Die Karte (`.card`) hat die Fläche `--surface`, die Linie `--line`, den Schatten `--shadow-xs` und die Rundung `--card-radius`. Ihr Innenabstand (`--card-pad`) beträgt 20px, am Handy bis 640px 16px. Dort steht sie 8px von der Bildschirmkante (`--main-pad-x`). Seitenkopf, Hinweise, Aktionsleiste und bis 860px die Navigationsleiste oben (Marke links, Menüknopf rechts) fluchten mit ihr. Linie und Ecken bleiben erhalten.
 
-Zeilen, die bis zum Kartenrand reichen und selbst einrücken (Umsätze und Verbindungen), nehmen dafür `--card-pad`. Ihr Fokusring liegt innen und folgt an der ersten und letzten Zeile der Rundung der Karte.
+Umsätze und Verbindungen reichen bis zum Kartenrand und rücken ihren Inhalt um `--card-pad` ein. Umsatzzeilen und Überschriften im Accordion tragen den Fokusring innen. Im Accordion folgt er oben an der ersten Zeile der Kartenrundung und unten an der letzten, wenn sie eingeklappt ist.
 
 Formularkarten rücken am Desktop 24px ein, am Handy ebenfalls um `--card-pad`. Bis 720px stehen `.grid-3`, `.grid-4` und `.grid-5` (fünf Kennzahlen, am Desktop in einer Reihe, wenn sie passen) in zwei Spalten mit 12px Abstand. Die Karten darin haben 16px Innenabstand. Bei ungerader Zahl füllt die letzte Karte die Zeile.
 
