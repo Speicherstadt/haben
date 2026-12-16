@@ -12,6 +12,7 @@
   :root:not([data-nav="collapsed"]) .nav-schriftzug + .produktname,
   [data-nav="collapsed"] .nav-schriftzug { display: none; }
   [data-nav="collapsed"] .produktname { white-space: normal; }
+  [data-nav="collapsed"] .brand-text { align-self: flex-start; }
 }
 @media (max-width: 860px) {
   .nav-schriftzug { display: none; }

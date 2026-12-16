@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ANDERE_FIRMEN, appDatabaseUrlFuer, FIRMEN_VIELE_PORT, habenFirmen } from "./durchlaeufe.ts";
 import { serverEnvironment } from "./server-env.ts";
 
-export const PRODUKTNAME = "Studio Nord Buchhaltung und Jahresabschluss";
+export const PRODUKTNAME = "Steuerkanzlei Mecklenburg-Vorpommern – Buchhaltungssoftware für Kleinunternehmen";
 
 /** Zweiter Server im Durchlauf „firmen“ mit Suchfeld und eigener Marke. */
 export function firmenServer() {
