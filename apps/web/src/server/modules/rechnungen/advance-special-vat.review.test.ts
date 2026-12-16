@@ -219,6 +219,16 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
     expect((await vat.computeVatFigures({ year: 2027, month: 3 })).kz41).toBe(0);
   });
 
+  it("EÜR: Berichtigungshinweis enthält neben dem Schlussrest auch die EU-Anzahlung abzüglich Skonto", async () => {
+    await sql`update company set rechtsform='einzelunternehmen', versteuerung='ist'`;
+    const januar = await vat.saveDraft(actor, { year: 2027, month: 1 }, { mode: "berechnet" });
+    await sql`update vat_returns set status = 'sent', sent_at = now() - interval '1 day' where id = ${januar.id}`;
+    const { final } = await chain("ig_lieferung", true, "2027-03-10", "2026-12-20", 100_000, null, false);
+    const hinweis = await invoices.leistungsmonatHinweisFuer(final);
+    expect(hinweis).toContain("Voranmeldung 01/2027");
+    expect(hinweis).toContain("netto 994,00");
+  });
+
   it("Storno einer bezahlten EÜR-Anforderung nach Bilanzbeginn bleibt ohne Kz 41", async () => {
     await sql`update company set rechtsform='einzelunternehmen'`;
     const request = await anforderung("ig_lieferung", false, null, false);
