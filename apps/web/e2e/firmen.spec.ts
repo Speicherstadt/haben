@@ -405,6 +405,14 @@ test.describe("mit 20 anderen Firmen", () => {
     await gehe(page, `${adresse}/`);
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#14324a");
     const feld = nav().getByRole("combobox", { name: "Darstellung" });
+    // Auch beim Öffnen per Taste muss der Modus aktiv sein, wenn die Farbspalte fehlt.
+    await feld.press("End");
+    const modus = page.getByRole("listbox", { name: "Modus" });
+    await expect(feld).toHaveAttribute("aria-controls", (await modus.getAttribute("id"))!);
+    await expect(modus.getByRole("option", { name: "Dunkel" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    await feld.press("Escape");
+    await expect(feld).toHaveText("System");
     await feld.click();
     await expect(page.getByRole("listbox", { name: "Farbe" })).toHaveCount(0);
     await feld.press("ArrowLeft");
