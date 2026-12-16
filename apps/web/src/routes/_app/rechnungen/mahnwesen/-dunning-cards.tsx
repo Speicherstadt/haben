@@ -144,11 +144,20 @@ function SurchargeFields({ draft, form }: CardProps) {
       </EditorHeaderGrid>
       <div className="checkbox-hinted">
         <label className="checkbox">
-          <input type="checkbox" checked={form.flatFee} aria-describedby={flatFeeHint} onChange={(e) => form.setFlatFee(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={form.flatFee}
+            disabled={!form.flatFeeAllowed}
+            aria-describedby={flatFeeHint}
+            onChange={(e) => form.setFlatFee(e.target.checked)}
+          />
           Verzugspauschale 40 €
         </label>
-        <span id={flatFeeHint} className="field-hint">
-          Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Von Mahngebühr und Pauschale zählt nur der höhere Betrag.
+        {/* Der Screenreader sagt an, warum die Pauschale mit den Zinsen für Verbraucher wegfällt */}
+        <span id={flatFeeHint} className="field-hint" aria-live="polite">
+          {form.flatFeeAllowed
+            ? "Nur bei Geschäftskunden (§ 288 Abs. 5 BGB). Von Mahngebühr und Pauschale zählt nur der höhere Betrag."
+            : "Gilt nicht gegenüber Verbrauchern (§ 288 Abs. 5 BGB)."}
         </span>
       </div>
     </>

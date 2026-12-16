@@ -8,6 +8,7 @@ import {
   DUNNING_TEXTS,
   dunningAmounts,
   type DunningLevel,
+  flatFeeAllowed,
   letterheadDesignInputSchema,
   MAX_DUNNING_FEE,
   mahnText,
@@ -168,7 +169,8 @@ export async function dunningDraft(invoiceId: string, today: string) {
     earlierLevelReason: earlierLevelReason(last, imported.get(invoiceId)),
     date: today,
     dueDate: addDays(today, dunning.deadlineDays),
-    fee: dunning.fees[String(level) as "1" | "2" | "3"] ?? 0,
+    /** Mahngebühr je Stufe: Das Formular wechselt sie mit der Stufe */
+    fees: { 1: dunning.fees["1"], 2: dunning.fees["2"], 3: dunning.fees["3"] } satisfies Record<DunningLevel, Cents>,
     baseRate: dunning.baseRate,
     texts: await mahnTexte(),
     /** Für Vorschau und Gestaltung, wie im Rechnungseditor */
@@ -204,11 +206,16 @@ export const dunningPreviewSchema = dunningInputSchema.extend({
 
 export type DunningPreviewInput = z.input<typeof dunningPreviewSchema>;
 
-/** Prüfungen vor jeder Mahnung, auch vor dem Entwurf: offen, fällig, Frist in der Zukunft, Basiszins für Zinsen; die Vorschau lässt die Frist offen */
+/** Prüfungen vor jeder Mahnung, auch vor dem Entwurf: offen, fällig, Frist in der Zukunft, Basiszins für Zinsen, keine Pauschale für Verbraucher; die Vorschau lässt die Frist offen */
 async function checkedInput(input: DunningInput, today: string, preview = false) {
   const listed = await openInvoice(input.invoiceId, today);
   if (listed.dueDate >= today) throw new DunningError("Die Rechnung ist noch nicht fällig.");
   if (!preview && input.dueDate <= today) throw new DunningError("Die neue Zahlungsfrist muss in der Zukunft liegen.");
+  if (input.flatFee && !flatFeeAllowed(input.interest)) {
+    throw new DunningError(
+      "Die Verzugspauschale gilt nur gegenüber Geschäftskunden (§ 288 Abs. 5 BGB). Nimm sie heraus oder wähle die Zinsen für Geschäftskunden.",
+    );
+  }
   const company = await loadCompany();
   if (input.interest && company.dunning.baseRate === null) {
     throw new DunningError("Für Verzugszinsen bitte zuerst den Basiszinssatz in den Einstellungen eintragen.");

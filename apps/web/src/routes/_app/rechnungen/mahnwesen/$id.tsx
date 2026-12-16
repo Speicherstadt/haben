@@ -9,6 +9,7 @@ import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPrevie
 import { DunningSheet } from "../../../../components/DunningSheet.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../../components/MoreActionsMenu.tsx";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
+import { VerlassenNachfragen } from "../../../../components/VerlassenNachfragen.tsx";
 import { saveBase64File } from "../../../../lib/download.ts";
 import { useAction } from "../../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../../lib/use-fokus-nach-sperre.ts";
@@ -45,6 +46,7 @@ function NewDunningPage() {
 
   return (
     <>
+      <VerlassenNachfragen geaendert={form.changed} />
       <div className="page-head">
         <div>
           <div className="eyebrow">
@@ -138,7 +140,7 @@ function useDunningActions({ id: invoiceId, customer }: { id: string; customer: 
         return;
       }
       window.open(`/api/mahnung/${result.id}`, "_blank", "noopener");
-      await navigate({ to: "/rechnungen/$id", params: { id: invoiceId } });
+      await navigate({ to: "/rechnungen/$id", params: { id: invoiceId }, ignoreBlocker: true });
     });
   }
 

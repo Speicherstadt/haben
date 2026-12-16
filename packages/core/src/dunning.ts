@@ -99,6 +99,9 @@ export function baseRateError(text: string): string | null {
 /** Verzugspauschale für Geschäftskunden (§ 288 Abs. 5 BGB) */
 export const LATE_PAYMENT_FLAT_FEE: Cents = 4_000;
 
+/** Die Verzugspauschale gibt es nicht gegenüber Verbrauchern; ohne Zinsen (null) ist die Kundenart nicht angegeben */
+export const flatFeeAllowed = (interest: CustomerType | null): boolean => interest !== "verbraucher";
+
 const dayIndex = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
 
 /** Verzugstage: ab dem Tag nach der Fälligkeit bis einschließlich Stichtag */

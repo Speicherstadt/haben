@@ -432,6 +432,23 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await page.waitForURL(/\/rechnungen$/);
 });
 
+/** Eine Einstellung des Mahnwesens direkt in der Datenbank setzen, ohne den Umweg über die Firmendaten */
+async function mahnEinstellung(name: "baseRate" | "fees", wert: number | null | Record<string, number>) {
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  try {
+    await sql`update company set dunning = jsonb_set(dunning, array[${name}], ${JSON.stringify(wert)}::text::jsonb)`;
+  } finally {
+    await sql.end();
+  }
+}
+
+async function neueMahnung() {
+  await go("/rechnungen/mahnwesen");
+  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
+  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+}
+
 test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => {
   await go("/rechnungen/mahnwesen");
   const offen = await page.getByText("noch nicht gemahnt").count();
@@ -464,10 +481,7 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
 });
 
 test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   // Angeheftet wie in jedem Durchlauf (vorschauAnheften): neben dem Formular, ohne Klick
   const blatt = page.getByLabel("Vorschau der Mahnung");
   await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
@@ -487,10 +501,7 @@ test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert"
 
 // Hier statt in knopfreihenfolge.spec.ts: Nach „ablauf“ ist keine Rechnung mehr überfällig, die Mahnseite gibt es nur jetzt
 test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf als PDF dahinter (DESIGN.md, Reihenfolge der Knöpfe)", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   const kopf = page.locator(".page-head .actions");
   const knoepfe = kopf.locator(":scope > .btn");
   await expect(knoepfe).toHaveText(["Zahlungserinnerung erstellen"]);
@@ -508,10 +519,7 @@ test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf 
 });
 
 test("Mahnung: Die Pauschale steht über der Summe und zählt mit, ohne Basiszinssatz bleiben Zinsen gesperrt (#355)", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   const forderung = page.getByRole("region", { name: "Forderung" });
   const pauschale = forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
   await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toHaveCount(0);
@@ -553,10 +561,7 @@ test("Mahnung am Handy: Die Aktionen stehen in der Leiste unten, der Kopf zeigt 
   const vorher = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
   try {
-    await go("/rechnungen/mahnwesen");
-    await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-    await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-    await warteAufSeite(page);
+    await neueMahnung();
     await expect(page.locator(".main > .page-head > .actions")).toBeHidden();
     const leiste = page.locator(".main > .action-bar");
     await expect(leiste.getByRole("button")).toHaveText(["", "Vorschau", "Erstellen"]);
@@ -598,10 +603,7 @@ test("Mahnung am Handy: Die Aktionen stehen in der Leiste unten, der Kopf zeigt 
 });
 
 test("Mahnung: Eine Gebühr über der Grenze steht am Feld und zählt weder in Forderung noch Vorschau", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   const blatt = page.getByLabel("Vorschau der Mahnung");
   await page.getByLabel("Mahngebühr (€)").fill("1.500,00");
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
@@ -623,10 +625,7 @@ test("Mahnung: Eine Gebühr über der Grenze steht am Feld und zählt weder in F
 });
 
 test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu werden (#1242)", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   await page.getByLabel("Mahngebühr (€)").fill("5€00");
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
   await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
@@ -635,10 +634,7 @@ test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu
 });
 
 test("Mahnung: Das Zahnrad zeigt nur Schalter, die auf das Blatt wirken", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   await page.getByRole("button", { name: "Gestaltung" }).first().click();
   const gestaltung = page.getByRole("complementary", { name: "Gestaltung" });
   for (const schalter of ["Falz- und Lochmarken", "GiroCode", "Kundennummer"]) await expect(gestaltung.getByRole("checkbox", { name: schalter })).toBeVisible();
@@ -649,10 +645,7 @@ test("Mahnung: Das Zahnrad zeigt nur Schalter, die auf das Blatt wirken", async 
 });
 
 test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (#359)", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
+  await neueMahnung();
   const fett = page.getByRole("button", { name: "Fett", exact: true });
   const kursiv = page.getByRole("button", { name: "Kursiv", exact: true });
   const unterstrichen = page.getByRole("button", { name: "Unterstrichen", exact: true });
@@ -690,21 +683,92 @@ test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (
   ).toBe("%PDF-");
 });
 
+test("Mahnung: Geändertes geht weder beim Wechsel der Stufe noch beim Verlassen still verloren (#355)", async () => {
+  await mahnEinstellung("fees", { 1: 0, 2: 500, 3: 1000 });
+  try {
+    await neueMahnung();
+    const einleitung = page.getByRole("textbox", { name: "Einleitung", exact: true });
+    const schluss = page.getByRole("textbox", { name: "Schluss", exact: true });
+    const gebuehr = page.getByLabel("Mahngebühr (€)");
+    const stufe = page.getByRole("combobox", { name: "Stufe" });
+    const vorlage = await einleitung.inputValue();
+
+    // Unverändertes folgt der Stufe, auch die Gebühr; der eigene Schluss bleibt
+    await schluss.fill("Eigener Schluss.");
+    await expect(gebuehr).toHaveValue("");
+    await pickOptionByKeyboard(stufe, "1. Mahnung");
+    await expect(einleitung).toHaveValue(/^Sehr geehrte Damen und Herren,\nleider/);
+    await expect(gebuehr).toHaveValue("5,00");
+    await expect(schluss).toHaveValue("Eigener Schluss.");
+
+    // Eine eigene Gebühr bleibt, auch eine geleerte
+    await gebuehr.fill("7,50");
+    await pickOptionByKeyboard(stufe, "Letzte Mahnung");
+    await expect(gebuehr).toHaveValue("7,50");
+    await gebuehr.fill("");
+    await pickOptionByKeyboard(stufe, "1. Mahnung");
+    await expect(gebuehr).toHaveValue("");
+    await pickOptionByKeyboard(stufe, "Zahlungserinnerung");
+    await expect(einleitung).toHaveValue(vorlage);
+    await expect(schluss).toHaveValue("Eigener Schluss.");
+
+    // Verlassen fragt nach, auch über den Link „Einstellungen“ an den Zinsen
+    const seite = page.url();
+    const rueckfrage = page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+    await page.getByRole("region", { name: "Forderung" }).getByRole("link", { name: "Einstellungen" }).click();
+    await expect(rueckfrage).toBeVisible();
+    await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(rueckfrage).toHaveCount(0);
+    expect(page.url()).toBe(seite);
+    await expect(schluss).toHaveValue("Eigener Schluss.");
+    await page.goBack();
+    await bestaetigen(page, "Ohne Speichern verlassen");
+    await page.waitForURL(/\/rechnungen\/mahnwesen$/);
+
+    // Ohne Änderung fragt nichts, auch nicht nach einem Hin und Zurück der Stufe
+    await neueMahnung();
+    await pickOptionByKeyboard(stufe, "1. Mahnung");
+    await pickOptionByKeyboard(stufe, "Zahlungserinnerung");
+    await page.goBack();
+    await page.waitForURL(/\/rechnungen\/mahnwesen$/);
+    await expect(rueckfrage).toHaveCount(0);
+  } finally {
+    await mahnEinstellung("fees", { 1: 0, 2: 0, 3: 0 });
+  }
+});
+
+test("Mahnung: Mit Zinsen für Verbraucher gibt es keine Verzugspauschale (§ 288 Abs. 5 BGB, #355)", async () => {
+  await mahnEinstellung("baseRate", 127);
+  try {
+    await neueMahnung();
+    const forderung = page.getByRole("region", { name: "Forderung" });
+    const zinsen = forderung.getByRole("combobox", { name: "Verzugszinsen" });
+    const pauschale = forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
+    const zeile = forderung.getByRole("row", { name: /^Verzugspauschale/ });
+    await pauschale.check();
+    await expect(zeile).toBeVisible();
+    await pickOptionByKeyboard(zinsen, "Verbraucher");
+    await expect(pauschale).toBeDisabled();
+    await expect(pauschale).not.toBeChecked();
+    await expect(pauschale).toHaveAccessibleDescription(/nicht gegenüber Verbrauchern/);
+    await expect(zeile).toHaveCount(0);
+    const summen = page.getByLabel("Vorschau der Mahnung").locator('[data-teil="summen"]');
+    await expect(summen).toContainText(/Verzugszinsen 6,27\s%/);
+    await expect(summen).not.toContainText("Verzugspauschale");
+    // Zurück auf Geschäftskunde: Das gesetzte Häkchen gilt wieder
+    await pickOptionByKeyboard(zinsen, "Geschäftskunde");
+    await expect(pauschale).toBeChecked();
+    await expect(zeile).toBeVisible();
+  } finally {
+    await mahnEinstellung("baseRate", null);
+  }
+});
+
 test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Blatt (#355)", async () => {
-  const basiszins = async (satz: number | null) => {
-    const sql = testClient(databaseUrlFuer(), { max: 1 });
-    try {
-      await sql`update company set dunning = jsonb_set(dunning, '{baseRate}', ${satz === null ? "null" : String(satz)}::text::jsonb)`;
-    } finally {
-      await sql.end();
-    }
-  };
+  const basiszins = (satz: number | null) => mahnEinstellung("baseRate", satz);
   await basiszins(127);
   try {
-    await go("/rechnungen/mahnwesen");
-    await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-    await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-    await warteAufSeite(page);
+    await neueMahnung();
     const forderung = page.getByRole("region", { name: "Forderung" });
     await pickOptionByKeyboard(forderung.getByRole("combobox", { name: "Verzugszinsen" }), "Geschäftskunde");
     await forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" }).check();

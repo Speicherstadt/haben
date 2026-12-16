@@ -4,6 +4,7 @@ import {
   daysOverdue,
   dunningAmounts,
   dunningFeeError,
+  flatFeeAllowed,
   lateInterest,
   parseBaseRate,
   splitDunningSalutation,
@@ -78,6 +79,12 @@ describe("Mahnung", () => {
     expect(hoch).toMatchObject({ fee: 1_000, flatFee: 4_000, total: 105_000 });
     expect(dunningAmounts({ open: 100_000, dueDate: "2026-09-01", date: "2026-10-01", fee: 1_000, flatFee: false, interestRate: null }).total).toBe(101_000);
     expect(dunningAmounts({ open: 119_000, dueDate: "2026-09-01", date: "2026-10-01", fee: 0, flatFee: false, interestRate: null }).total).toBe(119_000);
+  });
+
+  it("Verzugspauschale nicht gegenüber Verbrauchern (§ 288 Abs. 5 BGB)", () => {
+    expect(flatFeeAllowed("verbraucher")).toBe(false);
+    expect(flatFeeAllowed("geschaeftskunde")).toBe(true);
+    expect(flatFeeAllowed(null)).toBe(true);
   });
 
   it("Zahlung von Gebühren und Zinsen: Bank an Zinserträge, in der EÜR ohne Umsatzsteuer", () => {
