@@ -261,7 +261,7 @@ In der **EÜR** steht der Entnahmewert als „Veräußerung oder Entnahme von An
 
 Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; in GmbH und UG fehlt das Feld deshalb.
 
-Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Hake auf der Seite der Anlage **Auch privat genutzt** an. Sobald du den Bruttolistenpreis einträgst, siehst du die monatliche Entnahme und gegebenenfalls die Umsatzsteuer.
+Nutzt du das Fahrzeug zu mehr als 50 % betrieblich und führst kein Fahrtenbuch, rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Hake auf der Seite der Anlage **Auch privat genutzt** an. Sobald du den Bruttolistenpreis einträgst, siehst du die monatliche Entnahme und gegebenenfalls die Umsatzsteuer.
 
 | Feld | Bedeutung |
 |---|---|
@@ -328,7 +328,7 @@ Elektroautos, die vor 2019 angeschafft wurden, und Plug-in-Hybride, die vor 2023
 
 Beispiel Elektroauto von 2018 mit 25,4 kWh und 45.000 € Listenpreis: 45.000 € − 6.350 € = 38.650 €, abgerundet 38.600 €, davon 1 % sind 386,00 € Entnahme im Monat statt 450,00 €. Die Umsatzsteuer rechnet weiter mit dem vollen Listenpreis, hier 360,00 € Bemessung (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 2).
 
-Mietest du die Batterie separat, trag den Listenpreis ohne Batterie ein und lass die Kapazität leer (Rdnr. 9). Gibt es dasselbe Auto auch mit Batterie zu kaufen, erlaubt Rdnr. 10 für die Entnahme den Vergleichspreis mit Batterie samt Abschlag. Haben verwendet einen gemeinsamen Listenpreis. Bei eingeschalteter Umsatzsteuer würde ein höherer Vergleichspreis auch deren Bemessung erhöhen. Klär diesen Fall mit deiner Steuerberatung.
+Mietest du die Batterie separat, trag den Listenpreis ohne Batterie ein und lass die Kapazität leer (Rdnr. 9). Gibt es dasselbe Auto auch mit Batterie zu kaufen, erlaubt Rdnr. 10 für die Entnahme den Vergleichspreis mit Batterie samt Abschlag. Haben verwendet einen gemeinsamen Listenpreis. Bei eingeschalteter Umsatzsteuer kann ein höherer Vergleichspreis auch deren Bemessung erhöhen. Klär diesen Fall mit deiner Steuerberatung.
 
 Trag die Kapazität ein, bevor du in Haben für das Fahrzeug erstmals AfA oder Privatnutzung buchst, auch bei [voll abgeschriebenen Fahrzeugen](#übernahme-aus-einer-anderen-buchhaltung). Fehlt die Kapazität dann, kannst du sie nicht mehr nachtragen und Haben rechnet weiter ohne Abschlag. Wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
 
