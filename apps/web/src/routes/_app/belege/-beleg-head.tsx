@@ -6,7 +6,7 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { alsVorlageAnlegenMoeglich, istVorlagegrundlage, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
+import { alsVorlageAnlegenMoeglich, buchenHinweis, istVorlagegrundlage } from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
@@ -74,7 +74,7 @@ export function BelegHead({
               type="button"
               className="btn btn-primary"
               disabled={gesperrt || vorlage}
-              title={vorlage ? VORLAGE_HINWEIS : bookTitle}
+              title={buchenHinweis(data.zustand) ?? bookTitle}
               onClick={() => headState.api.current?.book()}
             >
               Buchen
@@ -117,7 +117,7 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
             type="button"
             className="btn btn-primary"
             disabled={gesperrt || vorlage}
-            title={vorlage ? VORLAGE_HINWEIS : undefined}
+            title={buchenHinweis(data.zustand) ?? undefined}
             onClick={() => headState.api.current?.book()}
           >
             Buchen

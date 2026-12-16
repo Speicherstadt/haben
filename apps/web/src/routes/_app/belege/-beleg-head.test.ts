@@ -1,6 +1,13 @@
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type BelegHeadState, belegMenuItems } from "./-beleg-head.tsx";
+import { type BelegHeadState, BelegHead, belegMenuItems } from "./-beleg-head.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, ...rest }: { children?: ReactNode; to: string }) => createElement("a", { href: to, ...rest }, children),
+  useNavigate: () => async () => {},
+}));
 
 /*
  * „Als Vorlage anlegen“ (#3298) im Menü `⋯` des Belegs: nur bei offenem Original mit dem Hinweis „angekündigter Abschlag“
@@ -26,6 +33,10 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
       vorlagen: [],
       assetId: null,
       aiAvailable: true,
+      cancellation: null,
+      keinBeleg: false,
+      kursMonat: null,
+      navigation: { position: 0 },
       ...override.rest,
     } as unknown as Detail;
   }
@@ -69,5 +80,24 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
 
   it("zeigt ihn nicht, wer nicht buchen darf", () => {
     expect(punkte(angaben(), kopf(false)).some((i) => i.key === "vorlage")).toBe(false);
+  });
+
+  it("beschriftet den gesperrten Buchen-Knopf bei Abgelegt ohne Dauerbeleg, bei In Vorlage mit Dauerbeleg", () => {
+    const gerendert = (zustand: Detail["zustand"], dokument: Record<string, unknown> = {}) =>
+      renderToStaticMarkup(
+        createElement(BelegHead, {
+          data: angaben({ document: dokument, rest: { zustand, inVorlage: zustand === "in_vorlage" } }),
+          headState: kopf(),
+          preview: { pinned: true } as Parameters<typeof BelegHead>[0]["preview"],
+          go: () => {},
+        }),
+      );
+    const abgelegt = gerendert("abgelegt", { abgelegtAm: "2026-12-16T10:00:00Z" });
+    expect(abgelegt).toContain("Abgelegt");
+    expect(abgelegt).toContain('title="Abgelegt als kein Buchungsbeleg — wird nicht gebucht."');
+    expect(abgelegt).not.toContain("wird über den Dauerbeleg gebucht");
+    const inVorlage = gerendert("in_vorlage");
+    expect(inVorlage).toContain("In Vorlage übernommen");
+    expect(inVorlage).toContain('title="Vorlagegrundlage — wird über den Dauerbeleg gebucht."');
   });
 });
