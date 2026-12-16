@@ -21,6 +21,8 @@ import { useDunningForm } from "./-dunning-form.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/mahnwesen/$id")({
   loader: ({ params }) => getDunningDraft({ data: params.id }),
+  // Nicht merken: Nach „Zurück“ oder der vorigen Mahnung stünden sonst alte Stufe, Gebühr und Texte in den Feldern
+  gcTime: 0,
   head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Mahnung zu ${loaderData?.invoice.number ?? ""}`) }] }),
   component: NewDunningPage,
 });

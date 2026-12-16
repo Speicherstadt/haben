@@ -745,6 +745,24 @@ test("Mahnung: Geändertes geht weder beim Wechsel der Stufe noch beim Verlassen
   }
 });
 
+test("Mahnung: Nach „Zurück“ aus den Einstellungen gilt die neue Mahngebühr (#355)", async () => {
+  await neueMahnung();
+  const gebuehr = page.getByLabel("Mahngebühr (€)");
+  await expect(gebuehr).toHaveValue("");
+  await page.getByRole("region", { name: "Forderung" }).getByRole("link", { name: "Einstellungen" }).click();
+  await page.waitForURL(/\/einstellungen/);
+  await warteAufSeite(page);
+  await mahnEinstellung("fees", { 1: 300, 2: 0, 3: 0 });
+  try {
+    await page.goBack();
+    await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
+    await warteAufSeite(page);
+    await expect(gebuehr).toHaveValue("3,00");
+  } finally {
+    await mahnEinstellung("fees", { 1: 0, 2: 0, 3: 0 });
+  }
+});
+
 test("Mahnung: Mit Zinsen für Verbraucher gibt es keine Verzugspauschale (§ 288 Abs. 5 BGB, #355)", async () => {
   await mahnEinstellung("baseRate", 127);
   try {
@@ -881,6 +899,11 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   const rechnungsseite = new URL(page.url()).pathname;
   const mahnungen = page.getByRole("region", { name: "Mahnungen" });
   await expect(mahnungen.getByRole("button", { name: "per E-Mail" })).toBeVisible();
+  // Gleich danach steht das Formular auf der nächsten Stufe, nicht auf der gerade erstellten
+  await page.getByRole("link", { name: "Nächste Mahnstufe" }).click();
+  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await expect(page.getByRole("heading", { level: 1, name: "1. Mahnung" })).toBeVisible();
 
   const bereiche = "/einstellungen?bereich=bereiche";
   const schalter = (name: string) => page.getByRole("checkbox", { name, exact: true });
