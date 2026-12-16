@@ -43,7 +43,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
     <>
       <InvoiceEditorDialogs editor={editor} />
       <VerlassenNachfragen geaendert={editor.geaendert} />
-      <InvoiceEditorHead editor={editor} preview={preview} replaces={props.replaces} onCopy={onCopy} />
+      <InvoiceEditorHead editor={editor} preview={preview} onCopy={onCopy} />
 
       <PreviewLayout
         preview={preview}

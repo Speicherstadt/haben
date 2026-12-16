@@ -242,15 +242,20 @@ services:
       - ./betreiber:/etc/haben/betreiber:ro
 ```
 
-Für den Namen genügt `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `produktname`.
+Beispiel für `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `produktname` und einer festen Basisfarbe.
 
 ```toml
 [marke]
 produktname = "Studio Nord"
+
+[darstellung]
+theme = "graphit"  # wald, ozean, pflaume oder graphit
+modus = "system"   # hell, dunkel oder system
 ```
 
 | Datei | Verwendung |
 | --- | --- |
+| `betreiber.css` | [Farben und Rundungen](#farben-und-rundungen) für die ganze Instanz |
 | `zeichen-auf-dunkel.svg` | Schriftzug auf der dunklen Navigation und den dunklen Zugangsseiten |
 | `zeichen-auf-hell.svg` | Schriftzug auf hellen Zugangsseiten |
 | `symbol.svg` | Quadratisches Symbol für Browser-Tab, installierte App, eingeklappte Navigation und Kopfzeile am Handy |
@@ -260,6 +265,48 @@ produktname = "Studio Nord"
 Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
 
 Starte mit `docker compose up -d`. Bei Fehlern in der TOML-Datei und unbekannten Feldern startet die App nicht. Sie prüft bei SVG das XML und den Namensraum, bei PNG den Dateikopf, die Größe in Pixeln und die Endmarke, bei WOFF2 den Dateikopf. Nach Änderungen an den Dateien genügt `docker compose restart app`. Geänderte Dateien bekommen eine neue Adresse, unveränderte bleiben im Browser-Cache.
+
+### Farben und Rundungen
+
+Mit `theme` legst du die Basis für alle fest. Dann entfällt die Farbwahl unter „Darstellung“. Ohne diese Vorgabe können alle ihre Farbe wählen, anfangs ist es Wald. Mit `modus` gibst du die Darstellung bis zur ersten eigenen Wahl vor. „System“ folgt dem Gerät und ist der Standard. Eine gespeicherte Wahl hat Vorrang.
+
+Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf auf die Stile von Haben. Eine Rundung unter `:root` gilt in beiden Modi. Setze Farben getrennt für helle und dunkle Flächen. Fehlende Werte kommen aus dem gewählten Theme. Die Navigation bleibt in beiden Modi dunkel. Die Browserleiste übernimmt ihre Farbe aus `--nav`.
+
+```css
+:root {
+  --sheet-radius: 14px;
+}
+:root[data-mode="light"] {
+  --accent: #0b6e99;
+  --accent-fg: #ffffff;
+}
+:root[data-mode="dark"] {
+  --accent: #5cc8f2;
+  --accent-fg: #0c0d10;
+}
+```
+
+Du verantwortest Inhalt und Lesbarkeit. Prüfe [Text nach WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) mit mindestens 4,5 zu 1 gegen seinen Hintergrund, große Schrift mit 3 zu 1. Für [erkennbare Bedienelemente und Zustände](https://www.w3.org/TR/WCAG22/#non-text-contrast) sind mindestens 3 zu 1 zur Nachbarfarbe nötig. Prüfe auch die Schrift auf dem Akzent beim Überfahren und die Navigation in beiden Modi. Gruppennamen verwenden `--nav-ink` mit 70 % Deckkraft auf `--nav`.
+
+Haben prüft nur Größe und Lesbarkeit der Datei. Andere CSS-Regeln können mit jedem Update brechen. Fremde Adressen blockiert der Browser erst mit `HABEN_CSP=enforce`. In der Voreinstellung meldet er Verstöße nur.
+
+Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Versionshinweisen.
+
+| Einsatz | Zusammengehörige Variablen |
+| --- | --- |
+| Text auf Flächen | `--ink`, `--ink-2`, `--muted` auf `--ground` und `--surface` |
+| Linien und Tönung | `--line`, `--line-soft`, `--line-strong`, `--hover` |
+| Rahmen von Feldern | `--control-border`, `--control-border-flaeche`, `--nav-control-border` |
+| Akzent | `--accent-fg` auf `--accent` und `--accent-hover`, `--accent-ink` auf `--accent-soft` und `--accent-tint` |
+| Links | `--link`, `--link-hover` |
+| Navigation | `--brand`, `--nav-ink` und `--nav-ink-strong` auf `--nav` und `--nav-active` |
+| Warnung | `--warn-ink`, `--warn-dot`, `--warn-soft` |
+| Hinweis | `--info-ink`, `--info-line`, `--info-soft` |
+| Fehler | `--danger-ink`, `--danger-soft` |
+| Ausgelesene Werte | `--ausgelesen-line`, `--ausgelesen-soft` |
+| Fundstellen im Beleg | `--fund`, `--fund-ink`, `--fund-soft` auf weißem Papier in beiden Modi |
+| Blatt am Handy | `--sheet-radius` |
+| Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 
 ## Links des Betreibers
 

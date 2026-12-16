@@ -388,6 +388,58 @@ test.describe("mit 20 anderen Firmen", () => {
     await page.setViewportSize(DESKTOP);
   });
 
+  test("setzt die Darstellung schon vor der Hydrierung am Handy und lässt den Modus wählbar", async ({ browser }) => {
+    const anonym = await browser.newContext({ ...ANONYMOUS, viewport: { width: 375, height: 812 } });
+    try {
+      const login = await anonym.newPage();
+      await login.route("**/*.js", (route) => route.abort());
+      for (const colorScheme of ["light", "dark"] as const) {
+        await login.emulateMedia({ colorScheme });
+        await login.goto(`${adresse}/login`);
+        await expect(login.locator("html")).toHaveAttribute("data-theme", "graphit");
+        await expect(login.locator("html")).toHaveAttribute("data-mode", colorScheme);
+        const farben = await login.evaluate(() => {
+          const stil = getComputedStyle(document.documentElement);
+          return ["--link", "--accent", "--accent-fg"].map((name) => stil.getPropertyValue(name).trim());
+        });
+        expect(farben).toEqual(colorScheme === "light" ? ["#006666", "#0b6e99", "#ffffff"] : ["#80eeee", "#5cc8f2", "#0c0d10"]);
+      }
+    } finally {
+      await anonym.close();
+    }
+
+    await gehe(page, `${adresse}/`);
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#14324a");
+    const feld = nav().getByRole("combobox", { name: "Darstellung" });
+    // Auch beim Öffnen per Taste muss der Modus aktiv sein, wenn die Farbspalte fehlt.
+    await feld.press("End");
+    const modus = page.getByRole("listbox", { name: "Modus" });
+    await expect(feld).toHaveAttribute("aria-controls", (await modus.getAttribute("id"))!);
+    await expect(modus.getByRole("option", { name: "Dunkel" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    await feld.press("Escape");
+    await expect(feld).toHaveText("System");
+    await feld.click();
+    await expect(page.getByRole("listbox", { name: "Farbe" })).toHaveCount(0);
+    await feld.press("ArrowLeft");
+    await page.getByRole("option", { name: "Dunkel" }).click();
+    await feld.press("Escape");
+    await page.reload();
+    await expect(feld).toHaveText("Dunkel");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "graphit");
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: "Menü" }).click();
+    await feld.click();
+    const blatt = page.getByRole("dialog", { name: "Darstellung wählen" });
+    await expect(blatt.getByRole("radio")).toHaveCount(3);
+    await blatt.getByText("System", { exact: true }).click();
+    await blatt.getByRole("button", { name: "Fertig" }).click();
+    await expect(feld).toHaveText("System");
+    await page.setViewportSize(DESKTOP);
+  });
+
   test("Links des Betreibers stehen vor den eigenen Seiten und sind in den Einstellungen gesperrt (#3242)", async () => {
     await gehe(page, `${adresse}/einstellungen?bereich=seiten`);
     await expect(page.getByText("Vom Betreiber vorgegeben")).toHaveCount(3);

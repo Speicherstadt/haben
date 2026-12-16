@@ -25,6 +25,10 @@ export function firmenServer() {
       `[marke]
 produktname = "${PRODUKTNAME}"
 
+[darstellung]
+theme = "graphit"
+modus = "system"
+
 [[links]]
 name = "Zum Kundenportal"
 url = "https://portal.example/"
@@ -40,6 +44,12 @@ name = "Archiv der Kanzlei"
 url = "https://archiv.example/"
 oeffnen = "rahmen"
 `,
+    );
+    writeFileSync(
+      join(ordner, "betreiber.css"),
+      `:root { --nav: #14324a; --nav-ink: #e3f2ff; }
+       :root[data-mode="light"] { --link: #006666; --accent: #0b6e99; --accent-fg: #ffffff; }
+       :root[data-mode="dark"] { --link: #80eeee; --accent: #5cc8f2; --accent-fg: #0c0d10; }`,
     );
     for (const name of ["symbol", "zeichen-auf-hell", "zeichen-auf-dunkel"]) {
       writeFileSync(

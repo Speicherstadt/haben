@@ -1,5 +1,5 @@
+import { isEinzelunternehmen } from "@haben/core";
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { isEinzelunternehmen, isKapitalgesellschaft } from "@haben/core";
 import { currentFilingPeriod } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -34,8 +34,7 @@ import { getQuoteDefaultAttachments } from "../../server/functions/invoice-attac
 import { MailCard } from "../../components/MailCard.tsx";
 import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
-import { OwnAccountsCard } from "../../components/OwnAccountsCard.tsx";
-import { CostCentersCard } from "../../components/CostCentersCard.tsx";
+import { KontenBereich } from "../../components/KontenBereich.tsx";
 import { McpCard } from "../../components/McpCard.tsx";
 import { ExtractionCard } from "../../components/ExtractionCard.tsx";
 import { ExtractionKeyForm } from "../../components/ExtractionKeyForm.tsx";
@@ -66,7 +65,7 @@ import { getVatPeriod } from "../../server/functions/vat.ts";
 import { CompanyForm } from "../../components/firma/FirmaForm.tsx";
 import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
-import { getCostCenters } from "../../server/functions/kostenstellen.ts";
+import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
 import { UnitsCard } from "../../components/UnitsCard.tsx";
 import { getUnits } from "../../server/functions/units.ts";
@@ -123,6 +122,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       quoteDefaultAttachments,
       ownAccounts,
       costCenters,
+      betriebe,
       units,
       bankverbindungen,
     ] = await Promise.all([
@@ -146,6 +146,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getQuoteDefaultAttachments(),
       getOwnAccounts(),
       getCostCenters(),
+      getBetriebe(),
       getUnits(),
       getBankverbindungen(),
     ]);
@@ -171,6 +172,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       quoteDefaultAttachments,
       ownAccounts,
       costCenters,
+      betriebe,
       units,
       bankverbindungen,
     };
@@ -232,6 +234,7 @@ function SettingsPage() {
     quoteDefaultAttachments,
     ownAccounts,
     costCenters,
+    betriebe,
     units,
     bankverbindungen,
     footerPreview,
@@ -333,12 +336,7 @@ function SettingsPage() {
               {extraction.provider !== null && <ExtractionLimitsCard limits={extraction.limits} />}
             </>
           )}
-          {bereich === "konten" && (
-            <>
-              <OwnAccountsCard overview={ownAccounts} />
-              <CostCentersCard costCenters={costCenters} gesellschaft={isKapitalgesellschaft(company.rechtsform)} sphaeren={company.sphaeren} />
-            </>
-          )}
+          {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
           {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>

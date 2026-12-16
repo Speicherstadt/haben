@@ -17,6 +17,7 @@ import { Field } from "../../../components/Field.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { formatDate } from "../../../lib/format.ts";
+import { land } from "../../../lib/land.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { type getDeliveryNoteDetail, saveFreeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import { type DraftPreview, DraftFrame, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
@@ -130,7 +131,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
           <DeliveryAddressFields
             value={form.delivery}
             onChange={form.setDelivery}
-            customerLand={form.contact?.land ?? "DE"}
+            customerLand={form.contact?.land ?? land.inland}
             saved={form.contact?.lieferanschriften ?? []}
             error={(key) => check.error(`liefer.${key}`)}
           />
@@ -186,7 +187,7 @@ function Recipient({ form, needsContact, error }: { form: Form; needsContact: bo
         onClose={() => setNewName(null)}
         onPickExisting={(id) => form.chooseContact(id)}
         onSaved={(contact) => {
-          const added = { ...savedAsChoice(contact), land: contact.land ?? "DE", lieferanschriften: [] };
+          const added = { ...savedAsChoice(contact), land: contact.land ?? land.inland, lieferanschriften: [] };
           form.setNewContacts((previous) => [...previous, added]);
           form.chooseContact(contact.id, added);
         }}

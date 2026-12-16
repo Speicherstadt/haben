@@ -42,6 +42,7 @@ export const Route = createRootRoute({
 
 function Document({ children }: { children: ReactNode }) {
   const nonce = useRouter().options.ssr?.nonce;
+  const produkt = marke();
   // Service Worker fürs Installieren und für Teil-Uploads aus dem Teilen-Menü; data-bereit zeigt den E2E-Tests die Hydrierung
   useEffect(() => {
     document.documentElement.dataset.bereit = "1";
@@ -50,7 +51,7 @@ function Document({ children }: { children: ReactNode }) {
   useEffect(syncThemeColor, []);
   return (
     // data-theme und data-mode setzt das Skript vor dem Hydrieren; der Server kennt die Wahl nicht
-    <html lang="de" data-marke={JSON.stringify(marke())} suppressHydrationWarning>
+    <html lang="de" data-basis={produkt.theme} data-vorgabe={produkt.modus} data-marke={JSON.stringify(produkt)} suppressHydrationWarning>
       <head>
         {/* Theme und Seitenleisten-Breite vor dem ersten Zeichnen setzen, sonst blitzt oder springt die Oberfläche */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: feste Skripte aus dem Quelltext, keine Eingaben */}

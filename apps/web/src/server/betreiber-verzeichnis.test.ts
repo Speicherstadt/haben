@@ -34,6 +34,10 @@ it.each([
   ["betreiber.toml", "[unbekannt]", /unbekannt/],
   ["betreiber.toml", "[marke]\nproduktname=42", /marke\.produktname/],
   ["betreiber.toml", "[marke]\nproduktname='  '", /marke\.produktname/],
+  ["betreiber.toml", "[darstellung]\ntheme='blau'", /darstellung\.theme.*Ungültige Option.*wald/],
+  ["betreiber.toml", "[darstellung]\nmodus='light'", /darstellung\.modus.*Ungültige Option.*hell/],
+  ["betreiber.toml", "[darstellung]\nfarbe='wald'", /darstellung\.farbe.*unbekannt/],
+  ["betreiber.css", Buffer.alloc(1024 * 1024 + 1), /1 MiB/],
   ["symbol.svg", "<html></html>", /SVG/],
   ["zeichen-auf-hell.svg", "<svg>", /SVG/],
   ["symbol.svg", '<svg xmlns="http://www.w3.org/2000/svg"><g></svg>', /SVG/],
@@ -137,6 +141,28 @@ it("verweigert den Start, wenn ein SVG einen nicht deklarierten Namensraum verwe
   expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/symbol.svg.*SVG/);
 });
 
+it("liefert Betreiber-CSS auch ohne Schrift und ändert die Prüfsumme nach dem Neustart", async () => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.toml"), "[darstellung]\ntheme='pflaume'\nmodus='hell'");
+  const stil = ":root { --fund: red; }";
+  writeFileSync(join(pfad, "betreiber.css"), stil);
+  const alt = ladeBetreiberVerzeichnis(pfad);
+  expect(alt.marke).toMatchObject({ theme: "pflaume", modus: "hell" });
+  const url = alt.marke.css!;
+  writeFileSync(join(pfad, "betreiber.css"), ":root { --fund: blue; }");
+  const antwort = betreiberDatei(request(url), "betreiber.css", alt);
+  expect(await antwort.text()).toBe(stil);
+  expect(antwort.headers.get("content-type")).toBe("text/css");
+  expect(antwort.headers.get("cache-control")).toContain("immutable");
+  const neu = ladeBetreiberVerzeichnis(pfad);
+  expect(neu.marke.css).not.toBe(url);
+  expect(betreiberDatei(request(url), "betreiber.css", neu).status).toBe(404);
+  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(pfad, "schrift.woff2"));
+  const mitSchrift = ladeBetreiberVerzeichnis(pfad);
+  expect(mitSchrift.marke.css).not.toBe(neu.marke.css);
+  expect(mitSchrift.dateien.get("betreiber.css")?.daten.toString()).toMatch(/^:root .*blue.*\n@font-face/);
+});
+
 const portal = `[[links]]
 name = "  Portal "
 url = "https://portal.example"
@@ -149,6 +175,17 @@ function mitLinks(toml: string) {
   writeFileSync(join(pfad, "betreiber.toml"), toml);
   return ladeBetreiberVerzeichnis(pfad, "https://buchhaltung.example");
 }
+
+it("behält die Darstellung bei Betreiberlinks und trennt öffentliche Angaben von Linkzielen (#3242)", () => {
+  const { marke, links } = mitLinks(`[marke]
+produktname = "Studio Nord"
+[darstellung]
+theme = "graphit"
+modus = "system"
+${portal}`);
+  expect(JSON.parse(JSON.stringify(marke))).toEqual({ produktname: "Studio Nord", theme: "graphit", modus: "system" });
+  expect(links.map((link) => link.url)).toEqual(["https://portal.example/"]);
+});
 
 it("liest Links getrennt von der öffentlichen Marke, in Dateireihenfolge und mit Vorgaben (#3242)", () => {
   expect(ladeBetreiberVerzeichnis().links).toEqual([]);
