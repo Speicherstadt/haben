@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryRemainder, overDeliveries } from "./lieferung.ts";
+import { deliveredPeriod, deliveryOutsideServiceMonths, deliveryRemainder, overDeliveries } from "./lieferung.ts";
 
 describe("Lieferung aus dem Auftrag (#2479)", () => {
   it("Restmenge ist bestellt minus geliefert, nie unter null", () => {
@@ -18,5 +18,132 @@ describe("Lieferung aus dem Auftrag (#2479)", () => {
       { position: 2, remainder: 4_000, quantity: 5_000 },
       { position: 3, remainder: 0, quantity: 1_000 },
     ]);
+  });
+});
+
+describe("Lieferdatum gegen die Leistungsangabe der Rechnung (§ 14 Abs. 4 Nr. 6 UStG, § 31 Abs. 4 UStDV)", () => {
+  const juni = { belegdatum: "2026-07-03", leistungVon: "2026-06-10", leistungBis: "2026-06-20" };
+
+  it("im selben Kalendermonat passt auch ein anderer Tag", () => {
+    expect(deliveryOutsideServiceMonths("2026-06-01", juni)).toBe(false);
+    expect(deliveryOutsideServiceMonths("2026-06-30", juni)).toBe(false);
+  });
+
+  it("davor oder danach passt nicht, auch nicht im selben Monat eines anderen Jahres", () => {
+    expect(deliveryOutsideServiceMonths("2026-05-31", juni)).toBe(true);
+    expect(deliveryOutsideServiceMonths("2026-07-01", juni)).toBe(true);
+    expect(deliveryOutsideServiceMonths("2025-06-15", juni)).toBe(true);
+  });
+
+  it("ein Zeitraum über mehrere Monate deckt alle dazwischen", () => {
+    expect(deliveryOutsideServiceMonths("2027-01-15", { belegdatum: "2027-03-01", leistungVon: "2026-12-20", leistungBis: "2027-02-10" })).toBe(false);
+  });
+
+  it("nur ein Tag eingetragen gilt dieser, ohne Angabe das Rechnungsdatum", () => {
+    expect(deliveryOutsideServiceMonths("2026-06-30", { belegdatum: "2026-07-03", leistungVon: "2026-06-10", leistungBis: null })).toBe(false);
+    expect(deliveryOutsideServiceMonths("2026-07-01", { belegdatum: "2026-07-03", leistungVon: null, leistungBis: "2026-06-10" })).toBe(true);
+    expect(deliveryOutsideServiceMonths("2026-07-31", { belegdatum: "2026-07-03", leistungVon: null, leistungBis: null })).toBe(false);
+    expect(deliveryOutsideServiceMonths("2026-06-30", { belegdatum: "2026-07-03" })).toBe(true);
+  });
+});
+
+describe("Zeitraum der Lieferungen, die eine Rechnung berechnet", () => {
+  const deliveries = [
+    { date: "2026-07-05", position: 1, quantity: 3_000, recordedAt: 1 },
+    { date: "2026-06-10", position: 1, quantity: 6_000, recordedAt: 1 },
+    { date: "2026-08-01", position: 2, quantity: 4_000, recordedAt: 1 },
+  ];
+
+  // Nennt einen Monat, in dem nichts geliefert wurde: Dann gelten die ältesten Lieferungen als berechnet
+  const andererMonat = (position: number, quantity: number) => ({ position, quantity, from: "2026-12-31", to: "2026-12-31", createdAt: 2 });
+
+  it("alles Gelieferte: vom ersten bis zum letzten Lieferdatum", () => {
+    expect(
+      deliveredPeriod(
+        deliveries,
+        [],
+        new Map([
+          [1, 9_000],
+          [2, 4_000],
+        ]),
+      ),
+    ).toEqual({ from: "2026-06-10", to: "2026-08-01" });
+  });
+
+  it("schon Berechnetes verbraucht die ältesten Lieferungen zuerst", () => {
+    expect(deliveredPeriod(deliveries, [andererMonat(1, 6_000)], new Map([[1, 3_000]]))).toEqual({ from: "2026-07-05", to: "2026-07-05" });
+    expect(deliveredPeriod(deliveries, [andererMonat(1, 5_000)], new Map([[1, 4_000]]))).toEqual({ from: "2026-06-10", to: "2026-07-05" });
+  });
+
+  it("eine Teilmenge aus der ersten Lieferung nimmt die spätere nicht mit", () => {
+    expect(deliveredPeriod(deliveries, [], new Map([[1, 6_000]]))).toEqual({ from: "2026-06-10", to: "2026-06-10" });
+  });
+
+  it("ohne passende Lieferung gibt es keinen Zeitraum", () => {
+    expect(deliveredPeriod([], [], new Map([[1, 1_000]]))).toBeNull();
+    expect(deliveredPeriod(deliveries, [], new Map())).toBeNull();
+  });
+
+  it("eine Rechnung verbraucht zuerst die Lieferungen aus ihrem eigenen Zeitraum, auch wenn eine ältere wieder offen ist", () => {
+    // Die Junirechnung ist storniert, die über Juli bleibt: offen ist der Juni, nicht noch einmal der Juli
+    const juli = { position: 1, quantity: 3_000, from: "2026-07-05", to: "2026-07-05", createdAt: 2 };
+    expect(deliveredPeriod(deliveries, [juli], new Map([[1, 6_000]]))).toEqual({ from: "2026-06-10", to: "2026-06-10" });
+  });
+
+  it("berechnet eine Rechnung mehr, als in ihren Zeitraum fällt, nimmt der Rest die ältesten übrigen", () => {
+    const juli = { position: 1, quantity: 5_000, from: "2026-07-01", to: "2026-07-31", createdAt: 2 };
+    expect(deliveredPeriod(deliveries, [juli], new Map([[1, 4_000]]))).toEqual({ from: "2026-06-10", to: "2026-06-10" });
+    expect(deliveredPeriod(deliveries, [{ ...juli, quantity: 9_000 }], new Map([[1, 1_000]]))).toBeNull();
+  });
+
+  it("eine Rechnung über mehrere Monate nimmt einer über einen Monat nichts weg", () => {
+    const jeMonat = ["2026-05-10", "2026-06-10", "2026-07-10"].map((date) => ({ date, position: 1, quantity: 3_000, recordedAt: 1 }));
+    const beide = { position: 1, quantity: 3_000, from: "2026-06-01", to: "2026-07-31", createdAt: 2 };
+    const juni = { position: 1, quantity: 3_000, from: "2026-06-10", to: "2026-06-10", createdAt: 2 };
+    expect(deliveredPeriod(jeMonat, [beide, juni], new Map([[1, 3_000]]))).toEqual({ from: "2026-05-10", to: "2026-05-10" });
+  });
+
+  it("eine nach der Rechnung festgeschriebene Lieferung mitten in ihrem Zeitraum bleibt offen", () => {
+    const lieferungen = [
+      { date: "2026-08-01", position: 1, quantity: 1_000, recordedAt: 1 },
+      { date: "2026-09-10", position: 1, quantity: 2_000, recordedAt: 2 },
+      { date: "2026-08-20", position: 1, quantity: 1_000, recordedAt: 3 },
+      { date: "2026-09-15", position: 1, quantity: 2_000, recordedAt: 1 },
+    ];
+    const rechnung = { position: 1, quantity: 5_000, from: "2026-08-01", to: "2026-09-15", createdAt: 2 };
+    expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 1_000]]))).toEqual({ from: "2026-08-20", to: "2026-08-20" });
+  });
+
+  it("nennt die Rechnung einen anderen Tag im Monat der Lieferung, gehört ihr trotzdem diese Lieferung", () => {
+    const ende = { position: 1, quantity: 3_000, from: "2026-07-31", to: "2026-07-31", createdAt: 2 };
+    expect(deliveredPeriod(deliveries, [ende], new Map([[1, 6_000]]))).toEqual({ from: "2026-06-10", to: "2026-06-10" });
+  });
+
+  it("gab es die Lieferung bei der Rechnung noch nicht, zählt sie trotzdem für ihren Zeitraum, vor einer früheren aus einem anderen Monat", () => {
+    // Eine Integration berechnet beim Versand, der Lieferschein wird erst danach festgeschrieben
+    const lieferungen = [
+      { date: "2026-08-10", position: 1, quantity: 3_000, recordedAt: 1 },
+      { date: "2026-10-05", position: 1, quantity: 3_000, recordedAt: 3 },
+    ];
+    const rechnung = { position: 1, quantity: 3_000, from: "2026-10-05", to: "2026-10-05", createdAt: 2 };
+    expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 3_000]]))).toEqual({ from: "2026-08-10", to: "2026-08-10" });
+  });
+
+  it("überlappen sich zwei Rechnungen, nimmt die spätere der früheren keine Lieferung weg", () => {
+    const am = (date: string, recordedAt: number) => ({ date, position: 1, quantity: 1_000, recordedAt });
+    const lieferungen = [am("2026-05-10", 1), am("2026-07-10", 1), am("2026-10-10", 1), am("2026-06-10", 3), am("2026-09-10", 3), am("2026-08-10", 5)];
+    const a = { position: 1, quantity: 3_000, from: "2026-05-10", to: "2026-10-10", createdAt: 2 };
+    const b = { position: 1, quantity: 2_000, from: "2026-06-10", to: "2026-09-10", createdAt: 4 };
+    expect(deliveredPeriod(lieferungen, [b, a], new Map([[1, 1_000]]))).toEqual({ from: "2026-08-10", to: "2026-08-10" });
+  });
+
+  it("ein korrigierter Lieferschein passt auch mit dem Datum vor der Korrektur zur Rechnung", () => {
+    const lieferungen = [
+      { date: "2026-07-10", position: 1, quantity: 1_000, recordedAt: 1 },
+      { date: "2026-09-01", position: 1, quantity: 1_000, recordedAt: 1, earlierDates: ["2026-08-20"] },
+      { date: "2026-07-14", position: 1, quantity: 1_000, recordedAt: 3 },
+    ];
+    const rechnung = { position: 1, quantity: 2_000, from: "2026-07-10", to: "2026-08-20", createdAt: 2 };
+    expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 1_000]]))).toEqual({ from: "2026-07-14", to: "2026-07-14" });
   });
 });
