@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Laut KI gar kein Beleg (#2353): Die KI-Auslesung ist gemockt, geprüft wird der Weg durch applyFields bis in die
@@ -294,14 +295,14 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
   it("mit Beträgen von Hand gespeichert ist es ein Beleg, wenn die KI sich geirrt hat; Einschätzung und Hinweis fallen weg", async () => {
     await firma();
     const { id } = await hochladen(antwort(true, "Angebot, keine Rechnung."), "angebot.jpg");
-    await documents.updateDocument(actor, id, vonHand([{ taxRate: 1900, net: 10_000, tax: 1_900 }]));
+    await documents.updateDocument(actor, id, mitKontierung(vonHand([{ taxRate: 1900, net: 10_000, tax: 1_900 }])));
     expect(await stand(id)).toMatchObject({ keinBeleg: false, hinweis: null });
   });
 
   it("nur eine Notiz an einer Beilage ändert nichts an der Einschätzung", async () => {
     await firma();
     const { id } = await hochladen(antwort(true, "Allgemeine Geschäftsbedingungen."), "agb-notiz.jpg");
-    await documents.updateDocument(actor, id, vonHand([]));
+    await documents.updateDocument(actor, id, mitKontierung(vonHand([])));
     expect(await stand(id)).toMatchObject({ keinBeleg: true, hinweis: "Laut KI kein Beleg: Allgemeine Geschäftsbedingungen." });
   });
 

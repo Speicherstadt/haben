@@ -69,10 +69,10 @@ async function receipt(
     invoiceNumber: number,
     documentDate: date,
     dueDate: null,
-    category,
     payment: "bank",
     note,
     amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    positions: [{ category, taxRate: 1900, net: 10_000 }],
   });
   if (book) await documents.bookDocument("e2e-storno", id);
   return id;
@@ -239,11 +239,11 @@ test("gebuchtes Anlagegut verspricht keinen Storno zum Aufteilen", async ({ brow
     invoiceNumber: "A-900",
     documentDate: currentDay(),
     dueDate: null,
-    category: "anlage",
     asset: { name: "Notebook", kind: "edv", method: "digital", usefulLifeMonths: null },
     payment: "bank",
     note: "",
     amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+    positions: [{ category: "anlage", taxRate: 1900, net: 100_000 }],
   });
   await documents.bookDocument("e2e-storno", id);
   await page.goto(`/belege/${id}`);

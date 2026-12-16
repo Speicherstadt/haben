@@ -366,8 +366,8 @@ export async function pruefeBuchungsreife(
   }
   // Eigene Sachkonten (#270): Kontenrahmen oder Kategorie können sich seit dem Speichern geändert haben; das Konto selbst
   // darf archiviert sein. Die Konten stehen in den Positionen
-  const gespeichert = { beleg: null, zeilen: positionen.map((p) => p.ownAccountId) };
-  const konten = await documentOwnAccountProblems(tx, { ownAccountId: null, category: null }, positionen, gespeichert);
+  const gespeichert = positionen.map((p) => p.ownAccountId);
+  const konten = await documentOwnAccountProblems(tx, positionen, gespeichert);
   issues.push(...konten.map((p) => p.replace(/.$/, "")));
   // Mit den Feldern der Hinweise, damit die Seite sie zeigen kann
   const felder = vorab.flatMap((issue) => (issue.feld ? [issue.feld] : []));
