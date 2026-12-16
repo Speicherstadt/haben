@@ -48,6 +48,28 @@ export async function lockTransactions(tx: Tx, ids: readonly string[]): Promise<
     .for("update");
 }
 
+type PaymentTarget = { kind: string; invoiceId?: string | null; documentId?: string | null };
+
+/**
+ * Nach den Umsätzen, vor dem ersten Schreiben: Auch die letzte Teilzahlung darf mit gesperrtem Protokoll
+ * auf kein neues Ziel mehr warten. Die Sperrfolge hängt nicht von der Reihenfolge der Buchungen ab.
+ */
+export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget[]): Promise<void> {
+  const documents = targets.flatMap((t) => (t.documentId ? [t.documentId] : []));
+  if (documents.length) {
+    const d = schema.documents;
+    await tx.select({ id: d.id }).from(d).where(inArray(d.id, documents)).orderBy(asc(d.id)).for("update");
+  }
+  const invoices = targets.flatMap((t) => (t.invoiceId ? [t.invoiceId] : []));
+  if (!invoices.length) return;
+  // Die ID einer Korrektur kann vor der ihres Originals liegen. lockInvoice berücksichtigt auch Anzahlungen.
+  const i = schema.invoices;
+  const rows = await tx.select({ id: i.id, correctsId: i.correctsId }).from(i).where(inArray(i.id, invoices)).orderBy(asc(i.id));
+  const originals = new Set(rows.map((row) => row.correctsId ?? row.id));
+  for (const id of [...originals].sort()) await lockInvoice(tx, id);
+  for (const row of rows) if (row.correctsId) await lockInvoice(tx, row.id);
+}
+
 /**
  * Sperrt den Umsatz für die Dauer der Zuordnung: Zwei gleichzeitige Zuordnungen sähen sonst denselben offenen Teil. Erst
  * sperren, dann lesen: Ändert jemand gleichzeitig das Sachkonto des Kontos (#1853), wartet die Sperre auf diese Änderung

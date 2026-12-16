@@ -7,11 +7,10 @@ import { withActor } from "../../db/actor.ts";
 import { gesendeteMonate } from "./aufhebung-vorbelegung.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { lockInvoice } from "../rechnungen/index.ts";
 import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { today } from "../../today.ts";
 import { darlehenAufhebenPruefen } from "./darlehen.ts";
-import { lockTransactions } from "./payment-booking.ts";
+import { lockPaymentTargets, lockTransactions } from "./payment-booking.ts";
 import { ueberzahlungAufhebenPruefen } from "./ueberzahlung.ts";
 import { negatedShares, settledOn } from "./settled-amounts.ts";
 import { reverseWriteOffRow } from "./write-offs.ts";
@@ -46,13 +45,20 @@ export async function reverseAllocation(actor: string, allocationId: string, dat
   });
 }
 
-/** Sperrt die Umsätze der Zuordnungen vor dem ersten Schreiben; sonst sperrte sie erst der Trigger allocations_check beim Commit. */
+/** Auch beim Belegstorno alle mit aufgehobenen Teile sperren, bevor die erste Gegenzeile ins Protokoll schreibt. */
 export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[]): Promise<void> {
-  const rows = await tx.select({ id: schema.allocations.transactionId }).from(schema.allocations).where(inArray(schema.allocations.id, allocationIds));
+  if (!allocationIds.length) return;
+  const a = schema.allocations;
+  const splits = tx.select({ id: a.splitId }).from(a).where(inArray(a.id, allocationIds));
+  const rows = await tx
+    .select({ transactionId: a.transactionId, kind: a.kind, invoiceId: a.invoiceId, documentId: a.documentId })
+    .from(a)
+    .where(or(inArray(a.id, allocationIds), inArray(a.splitId, splits)));
   await lockTransactions(
     tx,
-    rows.map((row) => row.id),
+    rows.map((row) => row.transactionId),
   );
+  await lockPaymentTargets(tx, rows);
 }
 
 /** Wie reverseAllocation, innerhalb der withActor-Transaktion des Aufrufers (z. B. gemeinsamer Belegstorno). */
@@ -137,7 +143,6 @@ async function assertNoReturnWithoutPayment(tx: Tx, parts: (typeof schema.alloca
 }
 
 async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSelect, date: string) {
-  if (allocation.invoiceId) await lockInvoice(tx, allocation.invoiceId);
   const [already] = await tx.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.reversesId, allocation.id));
   if (already) return;
   const [entry] = await tx

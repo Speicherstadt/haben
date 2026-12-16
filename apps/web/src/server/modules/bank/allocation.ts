@@ -27,13 +27,20 @@ import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import type { Tx } from "../../db/index.ts";
 import { offeneLohnverbindlichkeit } from "../lohn/index.ts";
-import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
-import { assertUstvaOffen } from "../umsatzsteuer/index.ts";
+import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
 import { ueberzahlungBuchung } from "./ueberzahlung.ts";
 import { aufladungBuchung, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
-import { documentBooking, invoiceBooking, type LockedTransaction, lockTransaction, returnBooking, type Zuordnungsziel } from "./payment-booking.ts";
+import {
+  documentBooking,
+  invoiceBooking,
+  type LockedTransaction,
+  lockPaymentTargets,
+  lockTransaction,
+  returnBooking,
+  type Zuordnungsziel,
+} from "./payment-booking.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 /**
@@ -287,6 +294,7 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   if (sum !== bank.open) {
     throw new BankError(`Die Teile ergeben ${sum / 100} €, offen sind ${bank.open / 100} €. Sie müssen genau den offenen Betrag ergeben.`);
   }
+  await lockPaymentTargets(tx, input.parts);
   const splitId = randomUUID();
   for (const part of input.parts) await bookPart(tx, company, bank, part, splitId);
 }

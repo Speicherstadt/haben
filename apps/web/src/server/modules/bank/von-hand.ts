@@ -10,6 +10,7 @@ import { today } from "../../today.ts";
 import { gebundeneKonten, storeKonten } from "./abruf-bindung.ts";
 import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { allocateIn } from "./allocation.ts";
+import { lockPaymentTargets, lockTransactions } from "./payment-booking.ts";
 import { BankError } from "./bank-error.ts";
 import { vonHandVorlage, type ZahlungsZiel, zahlungsZielSchema, zielPruefen } from "./von-hand-zahlung.ts";
 
@@ -131,6 +132,8 @@ export async function umsatzEintragen(actor: string, input: UmsatzEintragenInput
         `Für ${konto.name} sind Umsätze bis ${formatDate(letzterImportierter)} importiert. Von Hand trägst du erst Umsätze ab dem Tag danach ein; ein Konto bekommt Umsätze nur aus einer Quelle.`,
       );
     }
+    // Schon das Anlegen des Imports schreibt ins Änderungsprotokoll.
+    if (data.ziel) await lockPaymentTargets(tx, [data.ziel]);
     const transactionId = await umsatzAnlegen(tx, data.id, konto.id, {
       bookingDate: data.bookingDate,
       amount: data.amount,
@@ -148,6 +151,8 @@ export async function umsatzEintragen(actor: string, input: UmsatzEintragenInput
 
 /** Der Eintrag zu einem Umsatz, gesperrt, mit dem, was ein Storno wissen muss */
 async function eintragZumUmsatz(tx: Tx, transactionId: string) {
+  // Erst die nächste Abfrage sieht nach dem Warten auch die Kennzeichnung oder Verrechnung.
+  await lockTransactions(tx, [transactionId]);
   const [row] = await tx
     .select({
       entry: schema.bankManualEntries,
@@ -159,7 +164,8 @@ async function eintragZumUmsatz(tx: Tx, transactionId: string) {
     .from(schema.bankManualEntries)
     .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.bankManualEntries.transactionId))
     .where(eq(schema.bankManualEntries.transactionId, transactionId))
-    .for("update");
+    // Die Gegenzeile verweist auf den Eintrag. Vor dem Protokoll sperren, wie beim Nachtragen der Fundstelle.
+    .for("update", { of: schema.bankManualEntries });
   if (!row) throw new BankError("Nur von Hand eingetragene Umsätze lassen sich hier stornieren.");
   return row;
 }
