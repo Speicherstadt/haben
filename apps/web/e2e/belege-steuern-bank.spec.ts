@@ -2115,10 +2115,13 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect.poll(() => wartendeKontenAntworten.length).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Zuordnung ändern" }).click();
   await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
+  // Erst mit gelesener Datei sagt ein fehlender Hinweis etwas
+  await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
   await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toHaveCount(0);
   kontenListeVerzoegern = false;
   for (const antwortFreigeben of wartendeKontenAntworten) antwortFreigeben();
   await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 
