@@ -72,6 +72,10 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(neuerBetrieb.getByText("gibt es schon.")).toBeVisible();
   await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toHaveAttribute("aria-invalid", "true");
   await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toBeFocused();
+  // Nichts angelegt: keine Erfolgsmeldung, Name und Einkunftsart bleiben zum Korrigieren stehen
+  await expect(betriebe.getByText(/angelegt\./)).toHaveCount(0);
+  await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toHaveValue("lehrtätigkeit");
+  await expect(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" })).toContainText("Selbständige Arbeit");
   await neuerBetrieb.getByLabel("Name des Betriebs").fill("");
 
   // Eine KOST1 braucht den gewählten Betrieb, vorgewählt ist keiner; KOST2 hat keinen
