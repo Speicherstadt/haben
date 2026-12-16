@@ -46,8 +46,10 @@ export function ExtractionKeyForm({ settings }: { settings: Settings }) {
   const [removing, setRemoving] = useState(false);
   const stored = settings.source === "einstellungen";
   const current = EXTRACTION_PROVIDERS[provider];
+  // Gespeicherten Schlüssel desselben Anbieters behalten, wenn das Feld leer bleibt
+  const keepExisting = stored && settings.keySet && (settings.providerKind === provider || (provider === "anthropic" && settings.provider === "anthropic"));
   const { form, error, check } = useSubmitCheck({
-    key: extractionKeyError(provider, key),
+    key: extractionKeyError(provider, key, keepExisting),
     model: extractionModelError(provider, model),
     endpoint: extractionEndpointError(provider, endpoint),
   });
@@ -95,7 +97,7 @@ export function ExtractionKeyForm({ settings }: { settings: Settings }) {
       />
       <form ref={form} onSubmit={onSubmit} className="stack" style={{ gap: 12, maxWidth: 520 }} noValidate>
         <ExtractionFields
-          state={{ provider, model, endpoint, key, keepHint: stored && settings.keySet && settings.providerKind === provider }}
+          state={{ provider, model, endpoint, key, keepHint: keepExisting }}
           error={error}
           onProvider={changeProvider}
           onModel={setModel}
@@ -186,7 +188,7 @@ function ExtractionFields({
               spellCheck={false}
               autoCapitalize="off"
               value={endpoint}
-              placeholder="http://localhost:11434/v1"
+              placeholder="https://ollama.example.de/v1"
               onChange={(e) => onEndpoint(e.target.value)}
             />
           )}

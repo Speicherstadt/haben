@@ -4,6 +4,7 @@ import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { UserError } from "../../errors.ts";
 import { endpointBlockedReason } from "./extraction-endpunkt.ts";
 import { STORED_PROVIDERS, type StoredExtractionConfig } from "./extraction-config.ts";
 
@@ -94,8 +95,10 @@ export const storedExtractionSchema = inputSchema.superRefine((value, ctx) => {
   const endpoint = value.endpoint ?? "";
 
   if (value.provider === "anthropic") {
-    const parsed = anthropicKeySchema.safeParse(key);
-    if (!parsed.success) issue("apiKey", parsed.error.issues[0]!.message);
+    if (key) {
+      const parsed = anthropicKeySchema.safeParse(key);
+      if (!parsed.success) issue("apiKey", parsed.error.issues[0]!.message);
+    }
     return;
   }
 
@@ -103,13 +106,17 @@ export const storedExtractionSchema = inputSchema.superRefine((value, ctx) => {
   if (!parsedModel.success) issue("model", parsedModel.error.issues[0]!.message);
 
   if (value.provider === "openai") {
-    const parsed = openAiKeySchema.safeParse(key);
-    if (!parsed.success) issue("apiKey", parsed.error.issues[0]!.message);
+    if (key) {
+      const parsed = openAiKeySchema.safeParse(key);
+      if (!parsed.success) issue("apiKey", parsed.error.issues[0]!.message);
+    }
     return;
   }
   if (value.provider === "openrouter") {
-    const parsed = openRouterKeySchema.safeParse(key);
-    if (!parsed.success) issue("apiKey", parsed.error.issues[0]!.message);
+    if (key) {
+      const parsed = openRouterKeySchema.safeParse(key);
+      if (!parsed.success) issue("apiKey", parsed.error.issues[0]!.message);
+    }
     return;
   }
 
@@ -180,6 +187,9 @@ export async function saveExtractionKey(actor: string, input: string | StoredExt
   // Ein leer gelassenes Schlüsselfeld behält den gespeicherten Schlüssel desselben Anbieters; löschen geht über Entfernen
   const existing = base.apiKey ? null : await loadExtractionKey();
   const parsed = !base.apiKey && existing?.provider === base.provider && existing.apiKey ? { ...base, apiKey: existing.apiKey } : base;
+  if (!parsed.apiKey && (parsed.provider === "anthropic" || parsed.provider === "openai" || parsed.provider === "openrouter")) {
+    throw new UserError("Bitte den Schlüssel eintragen.");
+  }
   const values = {
     provider: parsed.provider,
     model: parsed.model,

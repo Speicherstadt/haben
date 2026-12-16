@@ -116,6 +116,12 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
     expect(await key.loadExtractionKey()).toMatchObject({ provider: "openai-compatible", apiKey: null });
   });
 
+  it("behält den Schlüssel eines Cloud-Anbieters, wenn nur das Modell geändert wird", async () => {
+    await key.saveExtractionKey(actor, { provider: "openai", model: "gpt-5.2", apiKey: "sk-proj-test_geheim" });
+    await key.saveExtractionKey(actor, { provider: "openai", model: "gpt-5.2-mini" });
+    expect(await key.loadExtractionKey()).toMatchObject({ provider: "openai", model: "gpt-5.2-mini", apiKey: "sk-proj-test_geheim" });
+  });
+
   it("schaltet die Auslesung mit Claude ein und wieder aus; die Einstellungen nennen die Herkunft, nie den Schlüssel", async () => {
     expect(await extraction.extractionAvailable()).toBe(false);
     expect(await extraction.extractionSettings()).toMatchObject({ provider: null, source: null, keyEditable: true });

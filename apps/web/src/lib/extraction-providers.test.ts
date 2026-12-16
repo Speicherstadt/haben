@@ -11,6 +11,9 @@ describe("Anbieter der KI-Auslesung im Formular", () => {
     expect(extractionKeyError("openrouter", "sk-proj-x")).toContain("sk-or-v1-");
     expect(extractionKeyError("ollama", "")).toBeNull();
     expect(extractionKeyError("ollama", "mit leer")).toContain("Leerzeichen");
+    // Gespeicherter Schlüssel desselben Anbieters: leer lassen behält ihn
+    expect(extractionKeyError("openai", "", true)).toBeNull();
+    expect(extractionKeyError("openai", "", false)).toContain("Schlüssel eintragen");
   });
 
   it("Modell ist außer bei Anthropic Pflicht, Adresse nur beim eigenen Dienst", () => {
@@ -23,6 +26,10 @@ describe("Anbieter der KI-Auslesung im Formular", () => {
     expect(extractionEndpointError("openai-compatible", "http://192.168.178.20:11434/v1")).toContain("lokales oder internes Netz");
     expect(extractionEndpointError("openai-compatible", "http://169.254.169.254/latest/meta-data")).toContain("lokales oder internes Netz");
     expect(extractionEndpointError("openai-compatible", "https://metadata.google.internal/computeMetadata")).toContain("lokales oder internes Netz");
+    // Öffentliche Domains, die mit fc/fd/fe/ff beginnen, sind keine IPv6-Adressen
+    for (const gast of ["https://februar.de/v1", "https://feast.ai/v1", "https://ffm.example.de/v1", "https://fc-ai.de/v1"]) {
+      expect(extractionEndpointError("ollama", gast), gast).toBeNull();
+    }
     expect(extractionEndpointError("openai-compatible", "")).toContain("Adresse");
     expect(extractionEndpointError("openai-compatible", "https://ki.example.de/v1")).toBeNull();
     expect(extractionEndpointError("ollama", "https://nutzer:passwort@ki.example.de/v1")).toContain("Zugangsdaten");

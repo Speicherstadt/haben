@@ -9,6 +9,9 @@ import type { PdfToImages } from "./pdf-pages.ts";
 import type { PdfToPageTexts } from "./pdf-seitentext.ts";
 import { completion, startTestService, unusedPort, type TestService } from "./test-ki-dienst.ts";
 
+// Zugänge aus den Einstellungen lösen den Host vor dem Abruf auf; Tests brauchen dafür keine echte DNS-Antwort
+vi.mock("node:dns/promises", () => ({ lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]) }));
+
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 const ANSWER: Extraction = {

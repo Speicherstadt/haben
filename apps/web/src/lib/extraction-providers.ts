@@ -92,10 +92,10 @@ export function extractionProviderLabel(kind: string): string {
 }
 
 /** Wie extraction-key.ts › storedExtractionSchema, damit der Fehler am Feld steht statt nach dem Absenden */
-export function extractionKeyError(provider: ExtractionProvider, key: string): string | null {
+export function extractionKeyError(provider: ExtractionProvider, key: string, keepExisting = false): string | null {
   const value = key.trim();
   const spec = EXTRACTION_PROVIDERS[provider];
-  if (!value) return spec.keyRequired ? "Bitte den Schlüssel eintragen." : null;
+  if (!value) return spec.keyRequired && !keepExisting ? "Bitte den Schlüssel eintragen." : null;
   if (/\s/.test(value)) return "Ein Schlüssel enthält keine Leerzeichen.";
   if (spec.keyPattern && !spec.keyPattern.test(value)) return spec.keyError ?? null;
   return null;
@@ -129,10 +129,13 @@ export function extractionEndpointError(provider: ExtractionProvider, endpoint: 
 
 /** Wie der Server nur die Adresse selbst: lokale Namen, Metadaten-Hosts und private IP-Literale */
 function blockedHostLiteral(hostname: string): boolean {
-  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const host = hostname
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase()
+    .replace(/\.+$/, "");
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   if (["metadata.google.internal", "metadata.goog", "instance-data"].includes(host)) return true;
-  if (host === "::" || host === "::1" || /^f[cd]/.test(host) || /^fe[89ab]/.test(host) || /^ff/.test(host)) return true;
+  if (host.includes(":") && (host === "::" || host === "::1" || /^f[cd]/.test(host) || /^fe[89ab]/.test(host) || /^ff/.test(host))) return true;
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!v4) return false;
   const [a, b] = [Number(v4[1]), Number(v4[2])];

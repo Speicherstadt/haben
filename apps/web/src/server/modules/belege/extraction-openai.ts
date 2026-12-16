@@ -147,7 +147,7 @@ function requestBody(config: OpenAiConfig, images: string[], text: string | null
 async function post(config: OpenAiConfig, deps: OpenAiDeps, body: unknown, signal: AbortSignal): Promise<Response> {
   // Zugänge aus den Einstellungen dürfen keine internen Netze ansprechen, auch nicht über DNS
   if (config.kind) {
-    const grund = await endpointAllowedAtFetch(config.endpoint);
+    const grund = await endpointAllowedAtFetch(config.endpoint, process.env.BETTER_AUTH_URL);
     if (grund) throw new ExtractionError(grund, "endpunkt-intern");
   }
   const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
