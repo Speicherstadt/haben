@@ -29,12 +29,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
       ["Abholung", "http://192.168.1.20:5678/abholung"],
       ["Bestellungen", "https://n8n.example.de/webhook/bestellungen"],
     ]);
-    expect(await pages.getCustomPage(bestellungen.id)).toMatchObject({ name: "Bestellungen", position: "dahinter", openMode: "haben" });
+    expect(await pages.getCustomPage(bestellungen.id)).toMatchObject({ name: "Bestellungen", position: "after", openMode: "frame" });
 
     // #636: je Seite einstellbar, ob der Menüeintrag einen neuen Tab öffnet
-    const paperless = await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url, openMode: "tab" });
-    expect(paperless.openMode).toBe("tab");
-    expect((await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url })).openMode).toBe("haben");
+    const paperless = await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url, openMode: "new_tab" });
+    expect(paperless.openMode).toBe("new_tab");
+    expect((await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url })).openMode).toBe("frame");
 
     await pages.deleteCustomPage(actor, bestellungen.id);
     expect(await pages.getCustomPage(bestellungen.id)).toBeNull();
@@ -46,10 +46,10 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
 
   it("speichert die Position und das Öffnen im selben Tab auch beim Bearbeiten", async () => {
     const input = { name: "Portal", url: "https://portal.example/" };
-    const portal = await pages.createCustomPage(actor, { ...input, openMode: "hier", position: "davor" });
-    expect(await pages.getCustomPage(portal.id)).toMatchObject({ openMode: "hier", position: "davor" });
-    await pages.updateCustomPage(actor, portal.id, { ...input, openMode: "hier", position: "dahinter" });
-    expect(await pages.listCustomPages()).toMatchObject([{ ...input, openMode: "hier", position: "dahinter" }]);
+    const portal = await pages.createCustomPage(actor, { ...input, openMode: "same_tab", position: "before" });
+    expect(await pages.getCustomPage(portal.id)).toMatchObject({ openMode: "same_tab", position: "before" });
+    await pages.updateCustomPage(actor, portal.id, { ...input, openMode: "same_tab", position: "after" });
+    expect(await pages.listCustomPages()).toMatchObject([{ ...input, openMode: "same_tab", position: "after" }]);
     expect(pages.customPageInputSchema.safeParse({ ...input, position: "oben" }).success).toBe(false);
     expect(pages.customPageInputSchema.safeParse({ ...input, openMode: "neu" }).success).toBe(false);
   });

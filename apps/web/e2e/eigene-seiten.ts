@@ -66,6 +66,10 @@ export async function eigeneSeitenPruefen(page: Page) {
   const paperless = menu.getByRole("link", { name: /^Paperless/ });
   await expect(paperless).toHaveAttribute("href", verboten.href);
   await expect(paperless).toHaveAttribute("target", "_blank");
+  const eintrag = page.locator(".history-row").getByRole("link", { name: /^Paperless/ });
+  await expect(eintrag).toHaveAttribute("href", verboten.href);
+  await expect(eintrag).toHaveAttribute("target", "_blank");
+  await expect(eintrag).toHaveAttribute("rel", "noopener noreferrer");
   // Das Symbol zeigt, wohin der Eintrag führt: neuer Tab oder im Rahmen neben dem Menü
   await expect(paperless.locator("svg")).toHaveAttribute("data-icon", "external");
   await expect(menu.getByRole("link", { name: EIGENE_SEITE.name }).locator("svg")).toHaveAttribute("data-icon", "embed");
@@ -103,6 +107,10 @@ async function imSelbenTab(page: Page) {
   const reihenfolge = nav.getByRole("link", { name: /^(Kundenportal|Übersicht)$/ });
   await expect(reihenfolge).toHaveText([name, "Übersicht"]);
   await expect(link.locator("svg")).toHaveAttribute("data-icon", "link");
+  const eintrag = page.locator(".history-row").getByRole("link", { name });
+  await expect(eintrag).toHaveAttribute("href", url);
+  await expect(eintrag).not.toHaveAttribute("target", "_blank");
+  await expect(eintrag).toHaveAttribute("rel", "noreferrer");
   await expect(form.getByLabel("Position")).toHaveText("Hinter der Navigation");
   await expect(form.getByLabel("Öffnen")).toHaveText("In Haben, neben dem Menü");
 

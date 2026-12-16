@@ -5879,8 +5879,8 @@ export const mcpCalls = pgTable(
   (t) => [index("mcp_calls_at").on(t.at)],
 );
 
-export const customPagePosition = pgEnum("custom_page_position", ["davor", "dahinter"]);
-export const customPageOpenMode = pgEnum("custom_page_open_mode", ["haben", "tab", "hier"]);
+export const customPagePosition = pgEnum("custom_page_position", ["before", "after"]);
+export const customPageOpenMode = pgEnum("custom_page_open_mode", ["frame", "new_tab", "same_tab"]);
 
 /** Eigene Seiten (#199, #3242) sind Einstellungen. Jede Änderung steht im Änderungsprotokoll. */
 export const customPages = pgTable("custom_pages", {
@@ -5888,8 +5888,8 @@ export const customPages = pgTable("custom_pages", {
   name: text("name").notNull(),
   /** HTTP(S)-Adresse auf einer anderen Herkunft als Haben */
   url: text("url").notNull(),
-  position: customPagePosition("position").notNull().default("dahinter"),
-  openMode: customPageOpenMode("open_mode").notNull().default("haben"),
+  position: customPagePosition("position").notNull().default("after"),
+  openMode: customPageOpenMode("open_mode").notNull().default("frame"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

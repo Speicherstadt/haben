@@ -116,7 +116,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     expect(export_.ownAccounts).toEqual([
       expect.objectContaining({ kontenrahmen: "SKR04", account: "6837", name: "Software-Abos", parentCategory: "software" }),
     ]);
-    expect(export_.customPages).toEqual([{ name: "Wiki", url: "https://wiki.example.org", position: "dahinter", openMode: "haben" }]);
+    expect(export_.customPages).toEqual([{ name: "Wiki", url: "https://wiki.example.org", position: "after", openMode: "frame" }]);
     expect(export_.procedureDetails).toMatchObject({ verantwortlich: "Erika Mustermann" });
   });
 

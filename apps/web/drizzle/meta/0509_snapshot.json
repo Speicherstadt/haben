@@ -1,5 +1,5 @@
 {
-  "id": "c45dc7e1-3a30-4270-ae4c-19e1f9bc23ff",
+  "id": "c6abe260-4ac0-4a53-94a2-bc60ffe74991",
   "prevId": "61c028a7-4de8-417a-8aed-6b02f29c3026",
   "version": "7",
   "dialect": "postgresql",
@@ -6272,7 +6272,7 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'dahinter'"
+          "default": "'after'"
         },
         "open_mode": {
           "name": "open_mode",
@@ -6280,7 +6280,7 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'haben'"
+          "default": "'frame'"
         },
         "created_at": {
           "name": "created_at",
@@ -26522,17 +26522,17 @@
       "name": "custom_page_open_mode",
       "schema": "public",
       "values": [
-        "haben",
-        "tab",
-        "hier"
+        "frame",
+        "new_tab",
+        "same_tab"
       ]
     },
     "public.custom_page_position": {
       "name": "custom_page_position",
       "schema": "public",
       "values": [
-        "davor",
-        "dahinter"
+        "before",
+        "after"
       ]
     },
     "public.document_status": {

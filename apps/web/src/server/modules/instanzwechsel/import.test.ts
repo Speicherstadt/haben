@@ -228,7 +228,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       { kontenrahmen: "SKR04", account: "6999", name: "Software-Abos", created_by: actor },
     ]);
     expect(await sql`select name, url, position, open_mode from custom_pages`).toEqual([
-      { name: "Wiki", url: "https://wiki.example.org/", position: "davor", open_mode: "hier" },
+      { name: "Wiki", url: "https://wiki.example.org/", position: "before", open_mode: "same_tab" },
     ]);
     expect((await sql`select verantwortlich from procedure_details`)[0]!.verantwortlich).toBe("Erika Mustermann");
   });
@@ -664,9 +664,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const alt = withChecksum({ ...inhalt, version: 21, customPages });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, position, open_mode from custom_pages order by name`).toEqual([
-      { name: "Lager", position: "dahinter", open_mode: "haben" },
-      { name: "Portal", position: "dahinter", open_mode: "tab" },
-      { name: "Wiki", position: "dahinter", open_mode: "haben" },
+      { name: "Lager", position: "after", open_mode: "frame" },
+      { name: "Portal", position: "after", open_mode: "new_tab" },
+      { name: "Wiki", position: "after", open_mode: "frame" },
     ]);
   });
 

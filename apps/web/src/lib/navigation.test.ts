@@ -183,9 +183,9 @@ describe("sichtbareNavSeiten", () => {
       bilanz: false,
       hatMitarbeiter: false,
       eigeneSeiten: [
-        { id: "1", name: "Wiki", url: "https://wiki.example", openMode: "haben", position: "dahinter" },
-        { id: "2", name: "Bankportal", url: "https://bank.example", openMode: "tab", position: "dahinter" },
-        { id: "3", name: "Portal", url: "https://portal.example", openMode: "hier", position: "davor" },
+        { id: "1", name: "Wiki", url: "https://wiki.example", openMode: "frame", position: "after" },
+        { id: "2", name: "Bankportal", url: "https://bank.example", openMode: "new_tab", position: "after" },
+        { id: "3", name: "Portal", url: "https://portal.example", openMode: "same_tab", position: "before" },
       ],
     });
     const pfade = euOhneMa.map((s) => s.to);
@@ -229,7 +229,7 @@ describe("sichtbareNavSeiten", () => {
       gesellschaft: true,
       bilanz: true,
       hatMitarbeiter: true,
-      eigeneSeiten: [{ id: "1", name: "Wiki", url: "https://wiki.example", openMode: "haben", position: "dahinter" }],
+      eigeneSeiten: [{ id: "1", name: "Wiki", url: "https://wiki.example", openMode: "frame", position: "after" }],
     });
     expect(stb.map((s) => s.to)).toEqual(["/steuerberatung", "/auswertungen", "/buchungen", "/konten", "/belege", "/rechnungen"]);
   });

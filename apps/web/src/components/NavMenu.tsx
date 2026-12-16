@@ -113,7 +113,7 @@ interface EigeneSeitenProps {
 function EigeneSeiten({ seiten, position, leiste }: EigeneSeitenProps) {
   const gruppe = seiten.filter((seite) => seite.position === position);
   if (!gruppe.length) return null;
-  const davor = position === "davor";
+  const davor = position === "before";
   const label = davor ? "Eigene Seiten vor der Navigation" : "Eigene Seiten";
   const links = gruppe.map((seite) => <EigeneSeiteLink key={seite.id} seite={seite} imMenue />);
   if (leiste) {
@@ -201,7 +201,7 @@ function NavRailBody({
           </NavFlyout>
         )
       )}
-      <EigeneSeiten seiten={eigeneSeiten} position="davor" leiste={{ pathname, ...flyout("eigene-seiten-davor") }} />
+      <EigeneSeiten seiten={eigeneSeiten} position="before" leiste={{ pathname, ...flyout("eigene-seiten-davor") }} />
       <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link nav-rail-link nav-tip-anker" aria-label="Übersicht" activeOptions={{ exact: true }}>
         <Icon name="overview" />
         <NavTip>Übersicht</NavTip>
@@ -220,7 +220,7 @@ function NavRailBody({
           ))}
         </NavFlyout>
       ))}
-      <EigeneSeiten seiten={eigeneSeiten} position="dahinter" leiste={{ pathname, ...flyout("eigene-seiten") }} />
+      <EigeneSeiten seiten={eigeneSeiten} position="after" leiste={{ pathname, ...flyout("eigene-seiten") }} />
       <div className="nav-spacer" />
       <div className="nav-foot nav-foot-rail">
         {inhaber && (
@@ -275,7 +275,7 @@ function NavExpandedBody({
     <>
       {/* Firma wechseln (#504), mit HABEN_FIRMENPORTAL_URL stattdessen der Link „Zum Firmenportal“; sonst nur mit anderen Firmen. Als Erstes im rollenden Menü */}
       {firmenportal ? <ZumFirmenportal url={firmenportal} /> : firmen.length > 0 && <FirmaWechsler andere={firmen} />}
-      <EigeneSeiten seiten={eigeneSeiten} position="davor" />
+      <EigeneSeiten seiten={eigeneSeiten} position="before" />
       <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link" activeOptions={{ exact: true }}>
         <Icon name="overview" />
         <span className="nav-collapse-label">Übersicht</span>
@@ -290,7 +290,7 @@ function NavExpandedBody({
           ))}
         </div>
       ))}
-      <EigeneSeiten seiten={eigeneSeiten} position="dahinter" />
+      <EigeneSeiten seiten={eigeneSeiten} position="after" />
       <div className="nav-spacer" />
       <div className="nav-foot">
         <div className="nav-user">

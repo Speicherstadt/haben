@@ -15,8 +15,8 @@ export const customPageInputSchema = z.object({
   /** Kurz, er steht im Menü */
   name: z.string().trim().min(1, "Name fehlt").max(40, "Der Name darf höchstens 40 Zeichen lang sein."),
   url: z.string().trim().min(1, "Adresse fehlt").max(2000, "Die Adresse ist zu lang."),
-  position: z.enum(schema.customPagePosition.enumValues).default("dahinter"),
-  openMode: z.enum(schema.customPageOpenMode.enumValues).default("haben"),
+  position: z.enum(schema.customPagePosition.enumValues).default("after"),
+  openMode: z.enum(schema.customPageOpenMode.enumValues).default("frame"),
 });
 
 export type CustomPageInput = z.input<typeof customPageInputSchema>;

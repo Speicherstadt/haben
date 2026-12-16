@@ -80,7 +80,7 @@ const alteSeite = customPageInputSchema.pick({ name: true, url: true }).extend({
 function eigeneSeite(raw: Record<string, unknown>, version: number) {
   if (version >= 22) return geprueft(customPageInputSchema, raw, "Eigene Seite");
   const { name, url, openInNewTab } = geprueft(alteSeite, raw, "Eigene Seite");
-  return { name, url, openMode: openInNewTab ? ("tab" as const) : ("haben" as const) };
+  return { name, url, openMode: openInNewTab ? ("new_tab" as const) : ("frame" as const) };
 }
 
 async function uebernehmen(tx: Tx, actor: string, datei: SettingsFile, today: string): Promise<SettingsImportResult> {

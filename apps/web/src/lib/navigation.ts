@@ -217,14 +217,14 @@ export interface SichtbareSeite {
 
 export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position" | "openMode">;
 
-/** Menü, Einstellungen und Schnellsuche zeigen dasselbe Ziel mit demselben Symbol (#3242). */
+/** Gemeinsames Ziel für Menü, Einstellungen und Schnellsuche. Menü und Suche zeigen dazu ein Symbol (#3242). */
 export function eigeneSeiteZiel(seite: EigeneSeiteNav) {
   switch (seite.openMode) {
-    case "tab":
+    case "new_tab":
       return { to: seite.url, externalTarget: "_blank", icon: "external" } as const;
-    case "hier":
+    case "same_tab":
       return { to: seite.url, externalTarget: "_self", icon: "link" } as const;
-    case "haben":
+    case "frame":
       return { to: "/seiten/$id", params: { id: seite.id }, icon: "embed" } as const;
   }
 }

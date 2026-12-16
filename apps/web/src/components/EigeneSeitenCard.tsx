@@ -15,13 +15,13 @@ type Page = Awaited<ReturnType<typeof getCustomPages>>[number];
 type PageInput = Pick<Page, "name" | "url" | "position" | "openMode">;
 
 const POSITIONS = [
-  { value: "dahinter", label: "Hinter der Navigation" },
-  { value: "davor", label: "Vor der Navigation" },
+  { value: "after", label: "Hinter der Navigation" },
+  { value: "before", label: "Vor der Navigation" },
 ];
 const OPEN_MODES = [
-  { value: "haben", label: "In Haben, neben dem Menü" },
-  { value: "tab", label: "In neuem Tab" },
-  { value: "hier", label: "Im selben Tab" },
+  { value: "frame", label: "In Haben, neben dem Menü" },
+  { value: "new_tab", label: "In neuem Tab" },
+  { value: "same_tab", label: "Im selben Tab" },
 ];
 
 export const EIGENE_SEITEN_DOCS = "https://haben.app/eigene-seiten.html";
@@ -101,8 +101,8 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
                   {page.url}
                 </span>
                 <span className="small muted">
-                  {page.position === "davor" ? "Vor der Navigation" : "Hinter der Navigation"} ·{" "}
-                  <span>{page.openMode === "tab" ? "Öffnet in neuem Tab" : page.openMode === "hier" ? "Öffnet im selben Tab" : "Öffnet in Haben"}</span>
+                  {page.position === "before" ? "Vor der Navigation" : "Hinter der Navigation"} ·{" "}
+                  <span>{page.openMode === "new_tab" ? "Öffnet in neuem Tab" : page.openMode === "same_tab" ? "Öffnet im selben Tab" : "Öffnet in Haben"}</span>
                 </span>
               </div>
               <div className="actions">
@@ -133,9 +133,9 @@ interface PageFormProps {
 
 function PageForm({ editing, busy, onSave, onCancel }: PageFormProps) {
   const [url, setUrl] = useState(editing?.url ?? "");
-  const [openMode, setOpenMode] = useState(editing?.openMode ?? "haben");
-  const [position, setPosition] = useState(editing?.position ?? "dahinter");
-  const result = useEmbedding(openMode === "haben" ? url.trim() : "");
+  const [openMode, setOpenMode] = useState(editing?.openMode ?? "frame");
+  const [position, setPosition] = useState(editing?.position ?? "after");
+  const result = useEmbedding(openMode === "frame" ? url.trim() : "");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -218,8 +218,8 @@ function useEmbedding(trimmed: string) {
 }
 
 function EmbeddingHint({ open, result }: { open: Page["openMode"]; result: Embedding | null | undefined }) {
-  if (open === "hier") return "Du verlässt Haben. Mit der Zurück-Taste des Browsers kommst du zurück.";
-  if (open === "tab") return "Der Menüeintrag öffnet die Seite in einem neuen Tab, ohne Rahmen. Das geht mit jeder Seite.";
+  if (open === "same_tab") return "Du verlässt Haben. Mit der Zurück-Taste des Browsers kommst du zurück.";
+  if (open === "new_tab") return "Der Menüeintrag öffnet die Seite in einem neuen Tab, ohne Rahmen. Das geht mit jeder Seite.";
   if (result === null) return "Prüfe, ob die Seite das Einbetten erlaubt …";
   if (result?.status === "allowed") return "Die Seite erlaubt das Einbetten.";
   if (result?.status === "unknown") return "Haben erreicht die Seite nicht. Ob sie sich einbetten lässt, siehst du nach dem Speichern im Menü.";

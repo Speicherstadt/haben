@@ -16,8 +16,8 @@ it.skipIf(!testDatabaseUrl)(
       expect(eintraege).toHaveLength(2);
       await migrieren(sql);
       expect(await sql`select * from custom_pages order by name`).toEqual([
-        { ...vorher[0], position: "dahinter", open_mode: "haben" },
-        { ...vorher[1], position: "dahinter", open_mode: "tab" },
+        { ...vorher[0], position: "after", open_mode: "frame" },
+        { ...vorher[1], position: "after", open_mode: "new_tab" },
       ]);
       expect(await protokoll()).toEqual(eintraege);
     });
