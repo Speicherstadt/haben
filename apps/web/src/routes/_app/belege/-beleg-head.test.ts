@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from "vitest";
+import { type BelegHeadState, belegMenuItems } from "./-beleg-head.tsx";
+import type { Detail } from "./-beleg-vorschau.tsx";
+
+/*
+ * „Als Vorlage anlegen“ (#3298) im Menü `⋯` des Belegs: nur bei offenem Original mit dem Hinweis „angekündigter Abschlag“
+ * und ohne Vorlage mit derselben Datei. Der Punkt führt auf `/dauerbelege/neu?beleg=<id>`.
+ */
+describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
+  const belegId = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";
+
+  function angaben(override: { document?: Record<string, unknown>; rest?: Record<string, unknown> } = {}) {
+    return {
+      document: {
+        id: belegId,
+        status: "neu",
+        recurringDocumentId: null,
+        abgelegtAm: null,
+        extractionStatus: "fertig",
+        mimeType: "application/pdf",
+        ...override.document,
+      },
+      zustand: "neu",
+      inVorlage: false,
+      angekuendigterAbschlag: true,
+      vorlagen: [],
+      assetId: null,
+      aiAvailable: true,
+      ...override.rest,
+    } as unknown as Detail;
+  }
+
+  function kopf(inhaber = true): BelegHeadState {
+    return { inhaber, dirty: false, busy: false, api: { current: null }, duplizieren: { busy: false, waehlen: () => {} } } as unknown as BelegHeadState;
+  }
+
+  const punkte = (data: Detail, head = kopf()) => belegMenuItems(data, head, vi.fn(), vi.fn());
+
+  it("zeigt den Punkt am offenen Original mit Hinweis und ohne Vorlage", () => {
+    const eintrag = punkte(angaben()).find((i) => i.label === "Als Vorlage anlegen");
+    expect(eintrag).toBeDefined();
+    expect(eintrag).toMatchObject({ key: "vorlage", disabled: false });
+  });
+
+  it("führt auf das Dauerbeleg-Formular mit der Beleg-Kennung", () => {
+    const zurVorlage = vi.fn();
+    const eintrag = belegMenuItems(angaben(), kopf(), vi.fn(), zurVorlage).find((i) => i.key === "vorlage");
+    eintrag?.onSelect?.();
+    expect(zurVorlage).toHaveBeenCalledWith(belegId);
+  });
+
+  it("zeigt ihn ohne Hinweis auf einen angekündigten Abschlag nicht", () => {
+    expect(punkte(angaben({ rest: { angekuendigterAbschlag: false } })).some((i) => i.key === "vorlage")).toBe(false);
+  });
+
+  it("zeigt ihn nicht, wenn eine Vorlage mit derselben Datei besteht", () => {
+    expect(
+      punkte(angaben({ rest: { vorlagen: [{ id: "vorlage-1", name: "Abschlag" }], inVorlage: true, zustand: "in_vorlage" } })).some((i) => i.key === "vorlage"),
+    ).toBe(false);
+  });
+
+  it("zeigt ihn bei abgelegten, gebuchten und Termin-Belegen nicht", () => {
+    expect(punkte(angaben({ document: { abgelegtAm: "2026-12-16T10:00:00Z" }, rest: { zustand: "abgelegt" } })).some((i) => i.key === "vorlage")).toBe(false);
+    expect(
+      punkte(angaben({ document: { status: "gebucht", extractionStatus: "fertig" }, rest: { zustand: "gebucht" } })).some((i) => i.key === "vorlage"),
+    ).toBe(false);
+    expect(punkte(angaben({ document: { recurringDocumentId: "vorlage-1" } })).some((i) => i.key === "vorlage")).toBe(false);
+  });
+
+  it("zeigt ihn nicht, wer nicht buchen darf", () => {
+    expect(punkte(angaben(), kopf(false)).some((i) => i.key === "vorlage")).toBe(false);
+  });
+});

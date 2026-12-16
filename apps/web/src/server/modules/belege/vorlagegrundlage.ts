@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
+import { angekuendigterAbschlagSql, inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
 import { ABLEGEN_GRUND, belegZustand, istVorlagegrundlage, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
 
 export {
@@ -32,6 +32,15 @@ export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<bool
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
   return row?.inVorlage ?? false;
+}
+
+/** Hinweis „angekündigter Abschlag“ und abgeleitete Übernahme in einer Abfrage, für die Detailseite (#3298) */
+export async function vorlageHinweiseLautKi(id: string, q: Db | Tx = db): Promise<{ inVorlage: boolean; angekuendigterAbschlag: boolean }> {
+  const [row] = await q
+    .select({ inVorlage: inVorlageSql(schema.documents), angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents) })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  return { inVorlage: row?.inVorlage ?? false, angekuendigterAbschlag: row?.angekuendigterAbschlag ?? false };
 }
 
 /** Der wirksame Zustand eines Belegs; `abgelegt` geht vor `in_vorlage` (#3298) */

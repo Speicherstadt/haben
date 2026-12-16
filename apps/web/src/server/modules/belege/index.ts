@@ -42,6 +42,7 @@ export {
   inVorlageSql,
   istVorlagegrundlageLautDb,
   vorlagegrundlageSql,
+  vorlageHinweiseLautKi,
   vorlagenZumBeleg,
   vorlagenZumSha,
   zustandVon,
@@ -110,6 +111,13 @@ export {
   type DauerbelegAktion,
   type DauerbelegInput,
 } from "./dauerbelege.ts";
+export {
+  createDauerbelegAusBeleg,
+  dateiAusBeleg,
+  vorlageAusBeleg,
+  vorlageWerteAusBeleg,
+  type VorlageAusBeleg,
+} from "./vorlage-aus-beleg.ts";
 export {
   bookAndAllocateDauerbeleg,
   bookAndAllocateSchema,

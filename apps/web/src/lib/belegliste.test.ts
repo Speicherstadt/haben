@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatEuro } from "@haben/core";
 import {
+  alsVorlageAnlegenMoeglich,
   BELEG_SUCHE_HOECHSTENS,
   belegZustand,
   belegeImZeitraum,
@@ -259,5 +260,28 @@ describe("standardFilter", () => {
 
   it("öffnet mit „Alle“, wenn keiner wartet", () => {
     expect(standardFilter(0)).toBe("alle");
+  });
+});
+
+describe("alsVorlageAnlegenMoeglich (#3298)", () => {
+  const offen = { status: "neu" as const, recurringDocumentId: null, abgelegtAm: null };
+
+  it("bietet die Aktion am offenen Original mit Hinweis auf einen angekündigten Abschlag an", () => {
+    expect(alsVorlageAnlegenMoeglich(offen, true)).toBe(true);
+  });
+
+  it("bietet sie ohne Hinweis nicht an", () => {
+    expect(alsVorlageAnlegenMoeglich(offen, false)).toBe(false);
+  });
+
+  it("bietet sie nicht an, wenn eine Vorlage mit derselben Datei besteht", () => {
+    expect(alsVorlageAnlegenMoeglich(offen, true, [{ id: "vorlage-1", name: "Abschlag" }])).toBe(false);
+  });
+
+  it("bietet sie bei abgelegten, gebuchten und Termin-Belegen nicht an", () => {
+    expect(alsVorlageAnlegenMoeglich({ ...offen, abgelegtAm: "2026-12-16T10:00:00Z" }, true)).toBe(false);
+    expect(alsVorlageAnlegenMoeglich({ ...offen, status: "gebucht" }, true)).toBe(false);
+    expect(alsVorlageAnlegenMoeglich({ ...offen, status: "wartend" }, true)).toBe(false);
+    expect(alsVorlageAnlegenMoeglich({ ...offen, recurringDocumentId: "vorlage-1" }, true)).toBe(false);
   });
 });

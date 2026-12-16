@@ -263,6 +263,8 @@ Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein B
 
 Ein solches Schreiben ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](belegvorlagen.md) mit derselben Datei besteht: Dann gilt es als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen; gebucht wird über den Dauerbeleg. Alternativ legst du es unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
 
+Solange das Original offen ist und an keiner Vorlage mit derselben Datei hängt, steht im Menü **⋯ › Als Vorlage anlegen**: Haben öffnet das Formular eines Dauerbelegs, vorbelegt mit Lieferant, Beträgen samt Steuersatz, Kategorie und Beschreibung aus der Auslesung; die Datei bleibt die des Belegs, ein zweiter Upload entfällt. Nach dem Speichern ist der Beleg **In Vorlage übernommen**.
+
 Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Beleg, oder, wenn die KI sich irrt, trägst du die Beträge ein und speicherst ihn; danach gilt er als Beleg.
 
 ## Kategorien
