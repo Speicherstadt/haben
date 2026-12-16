@@ -1,8 +1,6 @@
 import { type ParsedTransaction, transactionHash } from "@haben/import";
 import type postgres from "postgres";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
-import { mitKontierung } from "../belege/test-kontierung.ts";
+import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 export const ACTOR = "test-user";
 export type Vorgang = () => Promise<unknown>;
@@ -10,14 +8,14 @@ export type Vorgang = () => Promise<unknown>;
 /** Eigene Testdaten je Suite. Die Postgres-Verbindungen laufen erst nach setupTestDb. */
 export function sperrtest() {
   let sql: postgres.Sql;
-  let belege: typeof import("../belege/index.ts");
+  let belege: typeof import("../modules/belege/index.ts");
   let nummer = 0;
   let sachkonten = 0;
 
   async function einrichten(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
     sql = await setupTestDb();
-    const bank = await import("./index.ts");
-    belege = await import("../belege/index.ts");
+    const bank = await import("../modules/bank/index.ts");
+    belege = await import("../modules/belege/index.ts");
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010', 'DE123456789', 'BY',
         'DE89370400440532013000', ${versteuerung}, ${kontenrahmen})`;
@@ -101,21 +99,17 @@ export function sperrtest() {
       bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, ++nummer]),
       filename: `${nummer}.jpg`,
     });
-    await belege.updateDocument(
-      ACTOR,
-      id,
-      mitKontierung({
-        supplierName: "Musterlieferant GmbH",
-        supplierUstId: "",
-        invoiceNumber: `B-${nummer}`,
-        documentDate: "2026-10-15",
-        dueDate: null,
-        category: "software",
-        payment: "bank",
-        note: "",
-        amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00 }],
-      }),
-    );
+    await belege.updateDocument(ACTOR, id, {
+      supplierName: "Musterlieferant GmbH",
+      supplierUstId: "",
+      invoiceNumber: `B-${nummer}`,
+      documentDate: "2026-10-15",
+      dueDate: null,
+      positions: [{ category: "software", taxRate: 1900, net: 100_00 }],
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00 }],
+    });
     await belege.bookDocument(ACTOR, id);
     return id;
   }
@@ -125,8 +119,9 @@ export function sperrtest() {
 
 const protokoll = (halter: postgres.TransactionSql) => halter`select pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
 async function festeRechnung(unitPrice: number, correctsId?: string) {
-  const { createContact } = await import("../stammdaten/index.ts");
-  const { createDraft, finalizeInvoice, getInvoice } = await import("../rechnungen/index.ts");
+  const { kleinunternehmerStand } = await import("../modules/auswertungen/index.ts");
+  const { createContact } = await import("../modules/stammdaten/index.ts");
+  const { createDraft, finalizeInvoice, getInvoice } = await import("../modules/rechnungen/index.ts");
   const contact = correctsId
     ? (await getInvoice(correctsId))!.contact!
     : await createContact(ACTOR, {

@@ -2,7 +2,7 @@ import { type ImportBatch, type ParsedTransaction, statementFromBatch } from "@h
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { ACTOR, sperrtest, type Vorgang } from "./test-sperren.ts";
+import { ACTOR, sperrtest, type Vorgang } from "../../testdaten/test-banksperren.ts";
 
 /*
  * Sperrreihenfolge rund um Bankumsätze: erst das Konto, dann alle seine Umsätze nach ID, dann Beleg oder Rechnung, dann das

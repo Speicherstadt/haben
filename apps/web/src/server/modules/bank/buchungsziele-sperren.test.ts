@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { ACTOR, sperrtest, type Vorgang } from "./test-sperren.ts";
+import { ACTOR, sperrtest, type Vorgang } from "../../testdaten/test-banksperren.ts";
 import type { ZahlungsZiel } from "./von-hand-zahlung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (Postgres)", { timeout: 30_000 }, () => {
@@ -108,6 +108,13 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     const buchen = () =>
       bank.allocateWithRest(ACTOR, { transactionId: ids[0]!, target: { kind: "invoice", invoiceId }, rest: "skonto", korrekturen: [korrektur] });
     await gesperrt(buchen, [invoiceId, korrektur]);
+  });
+
+  it("sperrt den Eintrag vor dem Storno, wenn gleichzeitig eine Fundstelle nachgetragen wird", async () => {
+    const { konto } = await kontoMit("hand", []);
+    const { transactionId } = await vonHand(konto, 25_00);
+    const nachtragen = () => bank.fundstelleSetzen(ACTOR, { transactionId, reference: "Auszug 1" });
+    expect(await gleichzeitig(protokoll, () => bank.umsatzStornieren(ACTOR, transactionId), nachtragen)).toEqual([]);
   });
 
   it.each(["Kennzeichnung", "Storno"])("%s zuerst schließt den jeweils anderen Vorgang aus", async (zuerst) => {
