@@ -1,5 +1,6 @@
 import { formatDecimal } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
+import { documentInputSchema } from "../../../server/modules/belege/beleg-schema.ts";
 import { betraegeDerEingabe, positionenDerEingabe } from "../../../server/modules/belege/beleg-eingabe.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { aenderePositionen, positionenFuerSpeichern } from "./-beleg-positionen.ts";
@@ -184,4 +185,47 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
     );
     expect(altNull[0]!.category).toBe("telefon");
   });
+});
+
+describe("Vorsteuer bei weniger als 10 % betrieblicher Nutzung (#2078)", () => {
+  it.each([
+    ["hardware", "90", []],
+    ["hardware", "90,01", [1900]],
+    ["wareneinkauf", "95", [1900]],
+    ["telefon", "95", []],
+    ["internet", "95", []],
+  ] as const)("prüft bei %s den Anteil %s vor und nach dem Speichern", (kategorie, prozent, erwartet) => {
+    const [position] = positionenAusDetail([gespeichert(kategorie, 1900, 10_000, 1_900)], [], false, "brutto");
+    const z = zeilen([position!, neuerAnteil(position!.key, 999, prozent, 1900)]);
+    const zahlen = documentFigures(felder(), z, data, false);
+    expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual(erwartet);
+    const input = documentInputSchema.parse(documentInput(felder(), z, zahlen));
+    const neu = positionenDerEingabe(input, betraegeDerEingabe(input));
+    const geladen = zeilen(positionenAusDetail(neu, [], false, "brutto"));
+    expect(documentFigures(felder(), geladen, data, false).vorsteuerBeleg.saetzeOhneAbzug).toEqual(erwartet);
+  });
+
+  it("prüft den eingegebenen Betrag und übernimmt den Ausschluss nicht beim Wechsel zu Telefon", () => {
+    const [p] = positionenAusDetail([gespeichert("hardware", 1900, 10_000, 1_900)], [], false, "brutto");
+    const mitBetrag = aenderePositionen([p!, neuerAnteil(p!.key, 999, "", 1900)], 999, { privatBetrag: "113,05" }, "brutto");
+    expect(documentFigures(felder(), zeilen(mitBetrag), data, false).vorsteuerBeleg.saetzeOhneAbzug).toEqual([1900]);
+    const telefon = aenderePositionen(mitBetrag, p!.key, { category: "telefon" }, "brutto");
+    expect(documentFigures(felder(), zeilen(telefon), data, false).vorsteuerBeleg.saetzeOhneAbzug).toEqual([]);
+  });
+});
+
+it("verhindert, dass 90,01 % bei 34,99 € als abziehbare 90 % gespeichert werden (#2078)", () => {
+  const [p] = positionenAusDetail([gespeichert("hardware", 1900, 2_940, 559)], [], false, "brutto");
+  const z = zeilen([p!, neuerAnteil(p!.key, 999, "90,01", 1900)]);
+  const zahlen = documentFigures(felder(), z, data, false);
+  expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual([1900]);
+  expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/Rundung/);
+});
+
+it("meldet, wenn eine korrigierte Belegsteuer die 90-%-Grenze verschieben würde (#2078)", () => {
+  const [p] = positionenAusDetail([gespeichert("hardware", 1900, 10_000, 1_900)], [], false, "brutto");
+  const z = zeilen([p!, neuerAnteil(p!.key, 999, "90", 1900)], { 1900: "18,99" });
+  const zahlen = documentFigures(felder(), z, data, false);
+  expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual([]);
+  expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/Rundung/);
 });

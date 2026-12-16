@@ -100,6 +100,35 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
 }
 
 function privatanteilVorschauPruefen(getPage: () => Page) {
+  test("Hardware mit mehr als 90 % Privatanteil hat keine Vorsteuer und lässt sich ganz privat erfassen (#2078)", async ({ browser }) => {
+    const page = getPage();
+    const route = await belegAnlegen(page, browser);
+    try {
+      const karte = positionsKarte(page);
+      const preview = page.getByRole("status", { name: "Vorsteuervorschau" });
+      await waehleKategorie(karte.getByLabel("Kategorie Position 1", { exact: true }), "hardware");
+      await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
+      const privat = karte.getByLabel("Prozent privat Position 1", { exact: true });
+      const ganz = karte.getByRole("button", { name: "Ganze Position als Privatentnahme" });
+      await privat.fill("90");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 1,90");
+      await expect(ganz).toHaveCount(0);
+      await privat.fill("95");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 0,00");
+      await expect(preview).toContainText("Aufwand 5,95");
+      await expect(karte).toContainText("weniger als 10 %");
+      await ganz.click();
+      await expect(privat).toHaveCount(0);
+      await expect(karte.getByLabel("Kategorie Position 1", { exact: true })).toHaveValue(/^Privatentnahme/);
+      await expect(karte.getByLabel("Netto Position 1 in Euro", { exact: true })).toHaveValue("100,00");
+      await expect(preview).toContainText("Aufwand 0,00");
+    } finally {
+      await belegLoeschen(page);
+      await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
+    }
+  });
+
   test("Privatanteil: ein ungültiger Anteil zeigt keine scheinbar gültige Vorsteuervorschau (#1221)", async ({ browser }) => {
     const page = getPage();
     const route = await belegAnlegen(page, browser);

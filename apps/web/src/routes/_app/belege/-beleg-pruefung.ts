@@ -8,7 +8,6 @@ import {
   parseEuro,
   parseExchangeRate,
   PRIVATENTNAHME,
-  saetzeOhneVorsteuerabzug,
   teilleistungenProblem,
   usesUsefulLife,
   type BasisPoints,
@@ -30,8 +29,9 @@ import {
   saetzeDerPositionen,
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
-import { anteilFehler, entnahmenJeSatz, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
+import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
+import { vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
@@ -67,22 +67,9 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     ausBeleg: !reverseCharge && Boolean(steuerLautBeleg[s.taxRate]?.trim()) && !(rowState.steuerGehalten?.current?.has(s.taxRate) ?? false),
     vorsteuerAnteil: parseVorsteuerAnteil(vorsteuerAnteile[s.taxRate] ?? ""),
   }));
-  // Entnahmen je Satz für die Vorschau der Vorsteuer; null, solange ein Privatanteil ungültig ist (#1221)
-  const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
-  const entnahmen = entnahmenJeSatz(positionen, f.reverseCharge ? "netto" : rowState.basis, (p) => zaehlen.has(p.key));
-  const vorsteuerBeleg = {
-    value: f.vorsteuerAnteil,
-    company: data,
-    booked: locked,
-    storedDeduction: data.document.vorsteuerAbzug,
-    prozentAmBeleg: data.privatanteilAmBeleg,
-    // Wie beim Buchen nur aus Positionen mit Betrag (positionenFuerSpeichern)
-    saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(gefuellt(positionen))],
-  };
-  // Privatanteil in Prozent am festgeschriebenen Altbestand (vor den Positionen); neue Belege tragen ihn als Entnahme
-  const privateShareAmBeleg = data.privatanteilAmBeleg ? data.document.privateShare : 0;
   const currencyCode = f.currency.trim().toUpperCase();
   const foreign = currencyCode !== "EUR";
+  const vorschau = vorsteuerVorschau(f, rowState, data, locked, foreign, belegt, parsed);
   const rate = exchangeRate.trim() ? parseExchangeRate(exchangeRate) : null;
   const currencyValid = CURRENCY_CODE.test(currencyCode) && (!foreign || !exchangeRate.trim() || rate !== null);
   const steuerLesbar = Object.values(steuer).every((text) => !text.trim() || parseEuro(text) !== null);
@@ -124,10 +111,8 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   return {
     category,
     saetze,
-    entnahmen,
-    privateShareAmBeleg,
+    ...vorschau,
     parsed,
-    vorsteuerBeleg,
     currencyCode,
     foreign,
     rate,
@@ -213,7 +198,10 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
               [
                 `position-privat-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? anteilFehler(positionVon(positionen, p), p, basis)
+                  ? (anteilFehler(positionVon(positionen, p), p, basis) ??
+                    (figures.rundungsfehler?.has(p.key)
+                      ? "Die Rundung auf Cent würde den Vorsteuerabzug ändern. Prüfe Betrag und Steuer laut Beleg oder wähle Privatentnahme für die ganze Position."
+                      : null))
                   : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
                     p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
                     ? "Trag zuerst den Betrag der Position darüber ein."

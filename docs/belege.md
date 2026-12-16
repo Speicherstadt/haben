@@ -411,9 +411,13 @@ Gespeichert wird der Betrag, nicht der Satz. Ein eingetippter Satz mit Nachkomma
 
 Bei Fremdwährung speichert Haben den privaten Nettobetrag in der Belegwährung. Zwei Bruttobeträge können dasselbe Netto ergeben. Bei 20,24 USD brutto (17,01 USD netto und 3,23 USD Steuer) ergeben zum Beispiel sowohl 10,11 als auch 10,12 USD privat ein Netto von 8,50 USD. Erkennt Haben beim Öffnen 50 %, zeigt es dafür 10,12 USD an. Wenn du diesen Betrag erneut eingibst, bleibt das private Netto bei 8,50 USD.
 
-Ganz privat wählst du stattdessen die Kategorie **Privatentnahme**.
+**Weniger als 10 % betrieblich.** Nutzt du einen einzelnen Gegenstand zu mehr als 90 % privat, entfällt der gesamte Vorsteuerabzug ([§ 15 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)). Bei **Hardware** und **Wareneinkauf** bleibt der betriebliche Rest dann brutto als Aufwand stehen. Mit **Ganze Position als Privatentnahme** erfasst du stattdessen den vollen Betrag privat. Kläre mit deiner Steuerberatung, ob du den Rest als Aufwand ansetzen kannst.
 
-Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine Entnahme:
+Bei genau 90 % privat bleibt der anteilige Abzug möglich. Für Telefon, Internet und andere sonstige Leistungen gilt die Grenze nicht. Erfasse einzeln zuordenbare Waren getrennt nach betrieblichem und privatem Einkauf. Braucht eine weitere Position zum selben Steuersatz einen Vorsteuerabzug, erfasse sie auf einem eigenen Beleg. Mit § 13b oder innergemeinschaftlichem Erwerb unterstützt Haben die Aufteilung unterhalb der Mindestnutzung nicht.
+
+Würde die Rundung auf Cent die Entscheidung über den Vorsteuerabzug ändern, hält Haben beim Speichern an. Bei 34,99 € ergeben zum Beispiel 90 % und 90,01 % privat beide 31,49 €.
+
+Für eine ganz private Position wählst du **Privatentnahme**. Beim gemischt genutzten Telefon teilt Haben zum Beispiel 47,60 € mit 20 % Privatanteil so auf:
 
 ```
 4920 Telefon             32,00

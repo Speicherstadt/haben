@@ -213,13 +213,13 @@ type Firma = Awaited<ReturnType<typeof openBooks>>;
 
 /**
  * Abziehbarer Anteil der Vorsteuer: Kleinunternehmer nie, sonst die Angabe am Beleg bzw. je Satz vor der Firmenvorgabe (#852);
- * ein Satz mit nicht abziehbaren Geschenken nie (§ 15 Abs. 1a UStG, #2474)
+ * ausgenommen Sätze ohne Abzug nach § 15 Abs. 1 Satz 2 oder Abs. 1a UStG
  */
 export function wirksameVorsteuer<A extends Amount>(
   firma: Firma,
   doc: Pick<Document, "vorsteuerAnteil">,
   amounts: readonly A[],
-  positionen: readonly Pick<Belegposition, "category" | "taxRate">[],
+  positionen: Parameters<typeof saetzeOhneVorsteuerabzug>[0],
 ) {
   const vorsteuerAnteil = abziehbarerAnteil(firma, doc.vorsteuerAnteil);
   const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
