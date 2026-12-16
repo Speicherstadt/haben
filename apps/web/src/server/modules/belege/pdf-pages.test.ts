@@ -1,42 +1,71 @@
-import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
-import { describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
 import { pdfToPageImages } from "./pdf-pages.ts";
-import { hasPdftoppm } from "./test-text-pdf.ts";
+import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
+vi.mock("../../env.ts", () => ({ env: () => ({}) }));
 
-function pdfWithPages(count: number): Uint8Array {
-  const pages = Array.from({ length: count }, (_, i) => `Seite ${i + 1}`).join("\n#pagebreak()\n");
-  return new Uint8Array(NodeCompiler.create().pdf({ mainFileContent: `#set page(width: 105mm, height: 148mm)\n${pages}` }));
-}
-
-describe.skipIf(!hasPdftoppm)("PDF in Seitenbilder (pdftoppm)", () => {
-  it("wandelt jede Seite in ein PNG, in Seitenfolge", async () => {
-    const { pages, truncated } = await pdfToPageImages(pdfWithPages(2), 4);
-    expect(truncated).toBe(false);
-    expect(pages).toHaveLength(2);
-    for (const page of pages) expect([...page.subarray(0, 4)]).toEqual(PNG_SIGNATURE);
-  });
-
-  it("höchstens maxPages Seiten und meldet den Rest", async () => {
-    const { pages, truncated } = await pdfToPageImages(pdfWithPages(3), 2);
-    expect(pages).toHaveLength(2);
-    expect(truncated).toBe(true);
-  });
-
-  it("kaputtes PDF: verständlicher Fehler", async () => {
-    await expect(pdfToPageImages(new TextEncoder().encode("%PDF-1.7 kaputt"), 2)).rejects.toThrow(/nicht in Bilder umwandeln/);
-  });
+afterAll(schliesseBelegseiten);
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-describe("PDF in Seitenbilder ohne pdftoppm", () => {
-  it("meldet verständlich, dass poppler-utils fehlt", async () => {
-    const path = process.env.PATH;
-    process.env.PATH = "/nirgendwo";
+function pruefePng(bild: Uint8Array, breite: number, hoehe: number) {
+  const png = Buffer.from(bild);
+  expect([...png.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([breite, hoehe]);
+}
+
+describe("PDF in Seitenbilder für die KI-Auslesung", () => {
+  it("liefert die Seiten in Reihenfolge als PNG mit 1600 Pixeln an der langen Kante", async () => {
+    const { pages, truncated } = await pdfToPageImages(textPdf(["Eins", "Zwei"]), 4);
+    expect(truncated).toBe(false);
+    expect(pages).toHaveLength(2);
+    for (const page of pages) pruefePng(page, 1131, 1600);
+    const erste = await pdfToPageImages(textPdf(["Eins"]), 1);
+    expect(Buffer.from(pages[0]!).equals(erste.pages[0]!)).toBe(true);
+    expect(Buffer.from(pages[1]!).equals(erste.pages[0]!)).toBe(false);
+  });
+
+  it.each([2, 3])("meldet bei %i Seiten nur tatsächlich abgeschnittene Seiten", async (anzahl) => {
+    const { pages, truncated } = await pdfToPageImages(textPdf(["A", "B", "C"].slice(0, anzahl)), 2, 160);
+    expect(pages).toHaveLength(2);
+    expect(truncated).toBe(anzahl > 2);
+    for (const page of pages) pruefePng(page, 113, 160);
+  });
+
+  it("liefert auch einen querformatigen Scan als PNG", async () => {
+    const { pages } = await pdfToPageImages(scanPdf(), 1, 600);
+    pruefePng(pages[0]!, 600, 86);
+  });
+
+  it("bricht auch während der Wartezeit ab und fordert danach keine Bilder an", async () => {
+    const { leser } = pdfDienst();
+    const zeitlimit = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(zeitlimit.signal);
+    let freigeben!: () => void;
+    const warten = new Promise<void>((weiter) => {
+      freigeben = weiter;
+    });
+    vi.spyOn(leser, "info").mockImplementationOnce(async () => {
+      await warten;
+      return { pages: 1, sizes: [{ width: 595, height: 842 }] };
+    });
+    const bild = vi.spyOn(leser, "pageImage");
+    const lauf = pdfToPageImages(textPdf(["Test"]), 1);
+    zeitlimit.abort();
     try {
-      await expect(pdfToPageImages(new TextEncoder().encode("%PDF-1.7"), 2)).rejects.toMatchObject({ reason: "pdftoppm-fehlt" });
+      await expect(lauf).rejects.toMatchObject({ reason: "pdf-zeitueberschreitung" });
     } finally {
-      process.env.PATH = path;
+      freigeben();
     }
+    await new Promise((weiter) => setTimeout(weiter, 0));
+    expect(bild).not.toHaveBeenCalled();
+  });
+
+  it("meldet einen Lesefehler ohne Beleginhalt", async () => {
+    const lauf = pdfToPageImages(new TextEncoder().encode("%PDF-1.7 vertrauliche Rechnungsnummer"), 2);
+    await expect(lauf).rejects.toMatchObject({ reason: "pdf-unlesbar", message: expect.stringMatching(/nicht in Bilder umwandeln/) });
+    await expect(lauf).rejects.not.toThrow(/vertraulich|Rechnungsnummer/);
   });
 });
