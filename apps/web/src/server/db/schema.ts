@@ -5911,19 +5911,17 @@ export const mcpCalls = pgTable(
   (t) => [index("mcp_calls_at").on(t.at)],
 );
 
-/**
- * Eigene Seiten (#199): Menüeinträge, die eine Seite außerhalb von Haben im Rahmen zeigen, etwa eine Bestellübersicht aus n8n.
- * Haben gibt der Seite weder Sitzung noch Token; sie greift wie jedes Werkzeug mit eigenem API-Token zu. Einstellungen, keine
- * Buchungsdaten: frei änderbar, jede Änderung steht im Änderungsprotokoll.
- */
+export const customPagePosition = pgEnum("custom_page_position", ["before", "after"]);
+export const customPageOpenMode = pgEnum("custom_page_open_mode", ["frame", "new_tab", "same_tab"]);
+
+/** Eigene Seiten (#199, #3242) sind Einstellungen. Jede Änderung steht im Änderungsprotokoll. */
 export const customPages = pgTable("custom_pages", {
   id: uuid("id").primaryKey().defaultRandom(),
-  /** Text im Menü und Überschrift der Seite */
   name: text("name").notNull(),
-  /** http(s)-Adresse auf einem anderen Host als Haben */
+  /** HTTP(S)-Adresse auf einer anderen Herkunft als Haben */
   url: text("url").notNull(),
-  /** Menüeintrag öffnet die Seite in einem neuen Tab statt im Rahmen (#636), für Seiten, die das Einbetten verbieten */
-  openInNewTab: boolean("open_in_new_tab").notNull().default(false),
+  position: customPagePosition("position").notNull().default("after"),
+  openMode: customPageOpenMode("open_mode").notNull().default("frame"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

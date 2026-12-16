@@ -8,8 +8,8 @@ import { NewTabLink } from "../../../components/NewTabLink.tsx";
  *
  * `sandbox` erlaubt, was solche Seiten brauchen: Skripte, Formulare, ihre eigene Herkunft (für ihre Anmeldung),
  * Fenster und Downloads (etwa ein Etikett als PDF) und Dialoge (auch `print()`). Nicht erlaubt ist, das Fenster von
- * Haben wegzunavigieren (allow-top-navigation fehlt). Haben gibt der Seite nichts mit: keine Sitzung, kein Token,
- * dank `no-referrer` nicht einmal die eigene Adresse.
+ * Haben wegzunavigieren (allow-top-navigation fehlt). Haben ergänzt kein Token und unterdrückt den Referrer.
+ * Die Regeln des Browsers für Cookies gelten auch im Rahmen (docs/eigene-seiten.md).
  */
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
 
