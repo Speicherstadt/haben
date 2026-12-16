@@ -1,0 +1,51 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Schrift auf der Navigation kommt aus Variablen (DESIGN.md › Farben und Themes), damit eigenes CSS eines Betreibers sie überall
+ * erreicht (#3279). Geprüft wird jede Regel, deren Selektor eine Klasse der Navigation nennt, in allen Stylesheets der App.
+ */
+const SRC = new URL("../", import.meta.url);
+const DATEIEN = ["styles.css", ...readdirSync(new URL("styles/", SRC)).map((name) => `styles/${name}`)].filter((name) => name.endsWith(".css"));
+const NAVIGATION = /\.(?:nav|brand|firma-(?:wechsler|liste|suche)|theme-picker)(?![a-z0-9])/;
+/** Erlaubt sind Variablen ohne Rückfallwert, vererbte Werte und Mischungen daraus; was übrig bleibt, ist eine feste Farbe */
+const OHNE_FESTE_FARBE = /var\(--[\w-]+\)|color-mix\(in [\w-]+|\b(?:inherit|currentcolor|transparent|unset)\b|!important|[\d.]+%|[\s,()]/gi;
+
+/** Feste Schriftfarben in den Regeln der Navigation, je Fund Datei, Selektor und Wert */
+function festeSchriftfarben(datei: string, css: string): string[] {
+  const regeln = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{([^{}]*)\}/g);
+  return [...regeln].flatMap(([, selektor, inhalt]) =>
+    NAVIGATION.test(selektor!)
+      ? [...inhalt!.matchAll(/(?:^|;)\s*color:([^;]+)/g)]
+          .map((treffer) => treffer[1]!.trim())
+          .filter((wert) => wert.replace(OHNE_FESTE_FARBE, "") !== "")
+          .map((wert) => `${datei}: ${selektor!.trim().replace(/\s+/g, " ")} { color: ${wert} }`)
+      : [],
+  );
+}
+
+describe("Schriftfarben der Navigation", () => {
+  it("stehen in keiner Regel fest, sondern kommen aus Variablen", () => {
+    expect(DATEIEN).toContain("styles/bank.css");
+    expect(DATEIEN.flatMap((datei) => festeSchriftfarben(datei, readFileSync(new URL(datei, SRC), "utf8")))).toEqual([]);
+  });
+
+  it.each([
+    [".nav-link:hover { color: #fff; }", "a.css: .nav-link:hover { color: #fff }"],
+    ["@media (max-width: 860px) {\n  .nav-toggle { border: 0; color: white; }\n}", "a.css: .nav-toggle { color: white }"],
+    [".card,\n.brand { color: rgb(255 255 255 / 0.9) }", "a.css: .card, .brand { color: rgb(255 255 255 / 0.9) }"],
+    [".nav { color: var(--nav-ink-strong, #fff); }", "a.css: .nav { color: var(--nav-ink-strong, #fff) }"],
+    [".nav { color: color-mix(in srgb, white 80%, transparent); }", "a.css: .nav { color: color-mix(in srgb, white 80%, transparent) }"],
+  ])("der Wächter meldet Datei und Selektor: %s", (css, fund) => {
+    expect(festeSchriftfarben("a.css", css)).toEqual([fund]);
+  });
+
+  it.each([
+    ".nav-link { color: var(--nav-ink); }",
+    ".nav-version { color: inherit; background: #fff; border-color: #fff; }",
+    ".nav { color: color-mix(in srgb, var(--nav-ink) 55%, transparent); }",
+    "/* .nav { color: #fff; } */ .navigation, .brandung { color: #fff; }",
+  ])("und lässt stehen: %s", (css) => {
+    expect(festeSchriftfarben("a.css", css)).toEqual([]);
+  });
+});
