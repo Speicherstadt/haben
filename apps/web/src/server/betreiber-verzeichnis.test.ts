@@ -105,3 +105,55 @@ it("veröffentlicht nur Marke und Dateien aus der Liste und bindet die Schrift m
     icons: [{ src: stand.marke.icon }, { src: stand.marke.maskierbar, purpose: "maskable" }],
   });
 });
+
+const portal = `[[links]]
+name = "  Portal "
+url = "https://portal.example"
+position = "davor"
+oeffnen = "hier"
+`;
+
+function mitLinks(toml: string) {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.toml"), toml);
+  return ladeBetreiberVerzeichnis(pfad, "https://buchhaltung.example");
+}
+
+it("liest Links getrennt von der öffentlichen Marke, in Dateireihenfolge und mit Vorgaben (#3242)", () => {
+  expect(ladeBetreiberVerzeichnis().links).toEqual([]);
+  const { links, marke } = mitLinks(`${portal}
+[[links]]
+name = "Hilfe"
+url = "https://hilfe.example"
+[[links]]
+name = "Archiv"
+url = "https://archiv.example"
+oeffnen = "rahmen"
+position = "davor"`);
+  expect(links).toEqual([
+    { id: "betreiber-1", name: "Portal", url: "https://portal.example/", position: "before", openMode: "same_tab" },
+    { id: "betreiber-2", name: "Hilfe", url: "https://hilfe.example/", position: "after", openMode: "new_tab" },
+    { id: "betreiber-3", name: "Archiv", url: "https://archiv.example/", position: "before", openMode: "frame" },
+  ]);
+  expect(JSON.stringify(marke)).toBe("{}");
+});
+
+it.each([
+  ["name", " ", "Name fehlt"],
+  ["name", "a".repeat(41), "40 Zeichen"],
+  ["url", "ftp://daten.example", "https://"],
+  ["url", "https://test:wort@daten.example", "Passwort"],
+  ["url", "https://buchhaltung.example:443/a", "andere"],
+  ["position", "oben", "davor"],
+  ["oeffnen", "fenster", "rahmen"],
+  ["ziel", "tab", "unbekannt"],
+])("nennt bei ungültigem Feld %s am zweiten Link Datei, Eintrag und Grund", (feld, wert, grund) => {
+  const zweite = { name: "Hilfe", url: "https://hilfe.example", [feld]: wert };
+  const toml =
+    portal +
+    "[[links]]\n" +
+    Object.entries(zweite)
+      .map(([k, v]) => `${k} = "${v}"`)
+      .join("\n");
+  expect(() => mitLinks(toml)).toThrow(new RegExp(`betreiber.toml.*links\\[2\\].${feld}.*${grund}`));
+});

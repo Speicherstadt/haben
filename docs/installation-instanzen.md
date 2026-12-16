@@ -261,6 +261,28 @@ Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produ
 
 Starte mit `docker compose up -d`. Unbekannte Felder und ungültige Formate verhindern den Start. Nach Änderungen an den Dateien genügt `docker compose restart app`. Geänderte Dateien bekommen eine neue Adresse, unveränderte bleiben im Browser-Cache.
 
+## Links des Betreibers
+
+Im [Betreiber-Verzeichnis](#eigene-marke) kannst du in `betreiber.toml` für jede Instanz Links vorgeben. Dafür brauchst du keine eigene Marke. Ergänze für jeden Link einen Abschnitt und starte die Instanz neu.
+
+```toml
+[[links]]
+name = "Zurück zur Anwendung"
+url = "https://app.example.de"
+position = "davor"
+oeffnen = "hier"
+
+[[links]]
+name = "Hilfe"
+url = "https://hilfe.example.de"
+```
+
+- `position` setzt den Link vor die Navigation (`davor`) oder dahinter (`dahinter`, Vorgabe).
+- `oeffnen` öffnet ihn im selben Tab (`hier`), in einem neuen Tab (`tab`, Vorgabe) oder im Rahmen neben der Navigation (`rahmen`).
+- Für Name, Adresse und Rahmen gelten die Regeln für [eigene Seiten](eigene-seiten.md). Bei einem ungültigen Link bricht der Start ab. Die Meldung nennt die Datei, den Eintrag und den Grund. `links[2].url` meint die Adresse im zweiten Abschnitt `[[links]]`.
+
+Inhaber und Steuerberatung sehen diese Links nach der Anmeldung. Trage nur Adressen ein, die beide kennen dürfen. Die Links bleiben beim Instanzwechsel auf der jeweiligen Instanz.
+
 ## Für andere betreiben
 
 Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernimmst du Pflichten, die bei einer eigenen Instanz nicht anfallen. Diese Liste ist keine Rechtsberatung: Lass Vertrag, AGB und Auftragsverarbeitung von einer Anwältin oder einem Anwalt für IT- und Steuerrecht prüfen, bevor du anbietest.

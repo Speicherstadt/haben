@@ -1,9 +1,10 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
+import { type EigeneSeiteNav as Page, vomBetreiber } from "../lib/navigation.ts";
 import { useAction } from "../lib/use-action.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { checkCustomPageEmbeddingFn, deleteCustomPageFn, saveCustomPage, type getCustomPages } from "../server/functions/eigene-seiten.ts";
+import { checkCustomPageEmbeddingFn, deleteCustomPageFn, saveCustomPage } from "../server/functions/eigene-seiten.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { EigeneSeiteLink } from "./EigeneSeiteLink.tsx";
 import { Select } from "./Select.tsx";
@@ -11,7 +12,6 @@ import { Field } from "./Field.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
 
-type Page = Awaited<ReturnType<typeof getCustomPages>>[number];
 type PageInput = Pick<Page, "name" | "url" | "position" | "openMode">;
 
 const POSITIONS = [
@@ -73,7 +73,8 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
         <p>Die Seite selbst bleibt, wo sie ist.</p>
       </ConfirmDialog>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
-        Verlinke eigene Werkzeuge im Menü, etwa ein Kundenportal oder eine Bestellübersicht aus n8n. Nur Inhaber sehen diese Seiten.
+        Verlinke eigene Werkzeuge im Menü, etwa ein Kundenportal oder eine Bestellübersicht aus n8n. Deine eigenen Seiten siehst nur du.
+        {pages.some(vomBetreiber) && " Die Links des Betreibers sieht auch die Steuerberatung."}
       </p>
       {/* Ein Element: .banner ist ein Flex-Container und setzte Text und Links sonst in Spalten */}
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
@@ -105,14 +106,18 @@ export function EigeneSeitenCard({ pages }: { pages: Page[] }) {
                   <span>{page.openMode === "new_tab" ? "Öffnet in neuem Tab" : page.openMode === "same_tab" ? "Öffnet im selben Tab" : "Öffnet in Haben"}</span>
                 </span>
               </div>
-              <div className="actions">
-                <button type="button" className="btn" disabled={busy} onClick={() => setEditing(page)} aria-label={`${page.name} bearbeiten`}>
-                  Bearbeiten
-                </button>
-                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(page)} aria-label={`${page.name} entfernen`}>
-                  Entfernen
-                </button>
-              </div>
+              {vomBetreiber(page) ? (
+                <span className="small muted">Vom Betreiber vorgegeben</span>
+              ) : (
+                <div className="actions">
+                  <button type="button" className="btn" disabled={busy} onClick={() => setEditing(page)} aria-label={`${page.name} bearbeiten`}>
+                    Bearbeiten
+                  </button>
+                  <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(page)} aria-label={`${page.name} entfernen`}>
+                    Entfernen
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

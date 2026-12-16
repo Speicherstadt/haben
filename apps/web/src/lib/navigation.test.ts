@@ -229,9 +229,12 @@ describe("sichtbareNavSeiten", () => {
       gesellschaft: true,
       bilanz: true,
       hatMitarbeiter: true,
-      eigeneSeiten: [{ id: "1", name: "Wiki", url: "https://wiki.example", openMode: "frame", position: "after" }],
+      eigeneSeiten: [
+        { id: "betreiber-1", name: "Portal", url: "https://portal.example", openMode: "same_tab", position: "before" },
+        { id: "1", name: "Wiki", url: "https://wiki.example", openMode: "frame", position: "after" },
+      ],
     });
-    expect(stb.map((s) => s.to)).toEqual(["/steuerberatung", "/auswertungen", "/buchungen", "/konten", "/belege", "/rechnungen"]);
+    expect(stb.map((s) => s.to)).toEqual(["/steuerberatung", "/auswertungen", "/buchungen", "/konten", "/belege", "/rechnungen", "https://portal.example"]);
   });
 });
 

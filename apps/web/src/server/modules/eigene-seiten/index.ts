@@ -18,4 +18,4 @@ export {
   type CustomPage,
   type CustomPageInput,
 } from "./pages.ts";
-export { checkPageUrl, type PageUrlResult } from "./url.ts";
+export { checkPageUrl, type PageUrlResult } from "../../seiten-url.ts";

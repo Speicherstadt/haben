@@ -215,6 +215,8 @@ export interface SichtbareSeite {
   hinweis?: string;
 }
 
+export const vomBetreiber = (seite: EigeneSeiteNav) => seite.id.startsWith("betreiber-");
+
 export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position" | "openMode">;
 
 /** Gemeinsames Ziel für Menü, Einstellungen und Schnellsuche. Menü und Suche zeigen dazu ein Symbol (#3242). */
@@ -257,10 +259,10 @@ export function sichtbareNavSeiten({
       seiten.push({ key: link.to, label: link.label, group: group.label, icon: link.icon, to: link.to, hinweis: group.hinweis });
     }
   }
+  for (const seite of eigeneSeiten) {
+    if (inhaber || vomBetreiber(seite)) seiten.push({ key: `seite-${seite.id}`, label: seite.name, group: "Eigene Seiten", ...eigeneSeiteZiel(seite) });
+  }
   if (inhaber) {
-    for (const seite of eigeneSeiten) {
-      seiten.push({ key: `seite-${seite.id}`, label: seite.name, group: "Eigene Seiten", ...eigeneSeiteZiel(seite) });
-    }
     seiten.push({
       key: "einstellungen",
       label: "Einstellungen",

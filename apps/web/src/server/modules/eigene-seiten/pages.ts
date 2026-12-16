@@ -5,16 +5,14 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { checkEmbedding, type EmbeddingResult } from "./embedding.ts";
-import { checkPageUrl } from "./url.ts";
+import { checkPageUrl, seitenFelder } from "../../seiten-url.ts";
 
 export type CustomPage = typeof schema.customPages.$inferSelect;
 
 export class CustomPageError extends UserError {}
 
 export const customPageInputSchema = z.object({
-  /** Kurz, er steht im Menü */
-  name: z.string().trim().min(1, "Name fehlt").max(40, "Der Name darf höchstens 40 Zeichen lang sein."),
-  url: z.string().trim().min(1, "Adresse fehlt").max(2000, "Die Adresse ist zu lang."),
+  ...seitenFelder,
   position: z.enum(schema.customPagePosition.enumValues).default("after"),
   openMode: z.enum(schema.customPageOpenMode.enumValues).default("frame"),
 });

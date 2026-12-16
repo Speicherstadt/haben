@@ -1,6 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
-import { getCustomPageFn } from "../../../server/functions/eigene-seiten.ts";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 /**
@@ -14,8 +13,8 @@ import { NewTabLink } from "../../../components/NewTabLink.tsx";
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
 
 export const Route = createFileRoute("/_app/seiten/$id")({
-  loader: async ({ params }) => {
-    const page = await getCustomPageFn({ data: { id: params.id } });
+  loader: ({ context, params }) => {
+    const page = context.eigeneSeiten.find((eintrag) => eintrag.id === params.id && eintrag.openMode === "frame");
     if (!page) throw notFound();
     return page;
   },
@@ -25,15 +24,18 @@ export const Route = createFileRoute("/_app/seiten/$id")({
 
 function CustomPage() {
   const page = Route.useLoaderData();
+  const { user } = Route.useRouteContext();
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">
-            <Link to="/einstellungen" search={{ bereich: "seiten" }}>
-              Eigene Seiten
-            </Link>
-          </div>
+          {user.role === "inhaber" && (
+            <div className="eyebrow">
+              <Link to="/einstellungen" search={{ bereich: "seiten" }}>
+                Eigene Seiten
+              </Link>
+            </div>
+          )}
           <h1>{page.name}</h1>
         </div>
         <div className="actions">

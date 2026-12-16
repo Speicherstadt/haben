@@ -18,7 +18,27 @@ export function firmenServer() {
 
   test.beforeAll(async () => {
     ordner = mkdtempSync(join(tmpdir(), "haben-marke-"));
-    writeFileSync(join(ordner, "betreiber.toml"), '[marke]\nproduktname = "Studio Nord"');
+    writeFileSync(
+      join(ordner, "betreiber.toml"),
+      `[marke]
+produktname = "Studio Nord"
+
+[[links]]
+name = "Zum Kundenportal"
+url = "https://portal.example/"
+position = "davor"
+oeffnen = "hier"
+
+[[links]]
+name = "Hilfeseite"
+url = "https://hilfe.example/"
+
+[[links]]
+name = "Archiv der Kanzlei"
+url = "https://archiv.example/"
+oeffnen = "rahmen"
+`,
+    );
     for (const name of ["symbol", "zeichen-auf-hell", "zeichen-auf-dunkel"]) {
       writeFileSync(
         join(ordner, `${name}.svg`),

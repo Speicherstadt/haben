@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPageUrl } from "./url.ts";
+import { checkPageUrl } from "./seiten-url.ts";
 
 const HABEN = "https://haben.example.de";
 

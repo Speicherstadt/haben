@@ -26,6 +26,10 @@ Nur der Rahmen braucht die Erlaubnis zum Einbetten. Erreicht der Server die Seit
 
 Mit **Bearbeiten** änderst du alle vier Angaben. **Entfernen** löscht nur den Menüeintrag. Jede Änderung steht im Änderungsprotokoll. Beim [Instanzwechsel](einrichtung-echtbetrieb.md) gehen Position und Öffnen mit. Seiten aus älteren Dateien stehen wie bisher hinter der Navigation und öffnen im Rahmen oder im neuen Tab.
 
+## Links des Betreibers
+
+[Links des Betreibers](installation-instanzen.md#links-des-betreibers) sehen auch die Steuerberaterinnen und Steuerberater. An jeder Position stehen sie in der vorgegebenen Reihenfolge vor deinen eigenen Seiten. In den Einstellungen erkennst du sie an **Vom Betreiber vorgegeben**. Nur der Betreiber kann sie ändern oder entfernen. Diese Links gehören zur Instanz und fehlen deshalb im Export.
+
 ## Was die Seite können muss
 
 - **Eine eigene Adresse.** Die Seite muss unter einer anderen Herkunft laufen als Haben, also auf einer anderen Subdomain (`n8n.example.de` neben `haben.example.de`) oder einem anderen Port (`http://192.168.1.20:5678`). Die Adresse von Haben selbst lehnt Haben ab: Eine Seite derselben Herkunft hätte im Rahmen die volle Sitzung und könnte Rechnungen festschreiben oder an ELSTER senden.
