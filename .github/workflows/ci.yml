@@ -258,8 +258,8 @@ jobs:
             echo "::notice::$image fehlt, E2E ohne CI-Image"
           fi
 
-  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch und sichert den Abzug samt Build-Artefakt. Nichts
-  # sonst: e2e-mit-daten wartet darauf, jeder weitere Durchlauf hier verlängerte die Kette (e2e/durchlaeufe.ts, TEILE).
+  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch und sichert den Abzug samt Build-Artefakt, sonst
+  # nichts (e2e/durchlaeufe.ts, TEILE).
   e2e-vorlauf:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}

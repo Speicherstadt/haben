@@ -3,10 +3,9 @@ import type { FullResult, Reporter, TestCase, TestResult } from "@playwright/tes
 import { dauernJeProjekt, type TestZeit, zusammenfassung } from "./dauern.ts";
 
 /**
- * Misst in der CI die Dauer jedes Projekts (e2e/dauern.ts) und macht den Lauf rot, wenn eines seine Grenze
- * überschreitet. Nur mit E2E_DAUER_PRUEFEN=1 und nur, wenn sonst alles grün ist: Ein Lauf mit Fehlern oder nur
- * einem Teil der Tests misst nichts Brauchbares. Playwright ruft den Reporter mit `new` auf; eine Funktion, die ein
- * Objekt zurückgibt, genügt dafür.
+ * Misst die Dauer jedes Projekts (e2e/dauern.ts) und macht den Lauf rot, wenn eines seine Grenze überschreitet. Nur mit
+ * E2E_DAUER_PRUEFEN=1, das die CI für ganze Teile setzt, und nur in einem sonst grünen Lauf. Playwright ruft den
+ * Reporter mit `new` auf; eine Funktion, die ein Objekt zurückgibt, genügt dafür.
  */
 export default function dauerReporter(): Reporter {
   const tests: TestZeit[] = [];

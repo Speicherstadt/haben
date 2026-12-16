@@ -1,18 +1,11 @@
-/**
- * Wächter über die Dauer der E2E-Projekte in der CI. Ein CI-Teil ist nie kürzer als sein längstes Projekt: Die
- * Durchläufe laufen seriell auf einem Worker (`test.describe.configure({ mode: "serial" })`), mehr Worker oder Teile
- * helfen dort nicht. Wächst ein Projekt über seine Grenze, wird der Lauf rot (e2e/dauer-reporter.ts), bevor der Teil
- * über sein Budget von 5 Minuten wächst. Abhilfe: einen Abschnitt abspalten, der vom Abzug beginnt (ABZUG_AUS in
- * e2e/durchlaeufe.ts), oder bei „mit-daten“ eine Datei in eine kürzere Gruppe legen (playwright.config.ts).
- */
+/** Grenzen der Dauer je E2E-Projekt in der CI, geprüft von e2e/dauer-reporter.ts; warum und was bei Überschreitung zu tun ist: docs/entwicklung.md, Ende-zu-Ende-Tests */
 
 /** Grenze in Sekunden für jedes Projekt ohne eigenen Eintrag: 5 Minuten Budget des Teils abzüglich Serverstart */
 export const DAUER_GRENZE = 240;
 
 /**
  * Projekte, die heute schon länger brauchen: höchster Wert aus zehn CI-Läufen im Dezember 2026 plus 15 % Streuung der
- * Runner. Ein Eintrag wird nur kleiner oder fällt weg, sobald das Projekt aufgeteilt ist; neue Einträge sind keine
- * Abhilfe (docs/entwicklung.md, Ende-zu-Ende-Tests).
+ * Runner. Ein Eintrag wird nur kleiner oder fällt weg, sobald das Projekt aufgeteilt ist.
  */
 export const DAUER_AUSNAHMEN: Readonly<Record<string, number>> = {
   "belege-steuern-belege": 590,
