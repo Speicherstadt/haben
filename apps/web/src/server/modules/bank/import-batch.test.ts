@@ -685,9 +685,8 @@ describe.skipIf(!testDatabaseUrl)("storeBatch (Postgres)", () => {
     const { syncStart } = await import("./abruf-beginn.ts");
     const konto = neuesKonto();
     const verbunden = await kontoMitAbrufBis10Oktober(konto);
-    const statement = { ...abruf(konto, [tx("ER-A", "2026-10-11"), tx("ER-B", "2026-10-14", "12.00")]).statement, format: "csv" as const };
-    delete (statement as { periodFrom?: string }).periodFrom;
-    delete (statement as { periodTo?: string }).periodTo;
+    const { periodFrom: _von, periodTo: _bis, ...ohneZeitraum } = abruf(konto, [tx("ER-A", "2026-10-11"), tx("ER-B", "2026-10-14", "12.00")]).statement;
+    const statement = { ...ohneZeitraum, format: "dkb-csv" as const };
     await db.db.transaction((t) => bank.storeStatement(t, statement, { filename: "ohne-zeitraum.csv", sha256: `ohne-${konto.hash}` }, null));
     expect(await syncStart(verbunden, "2026-10-25")).toEqual({ from: "2026-10-15", fallback: null });
   });
