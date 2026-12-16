@@ -75,9 +75,12 @@ const HERVORGEHOBEN: { ziel: string; zeiger?: true; nurHandy?: true; nurDesktop?
 const BELEGANSICHT = `<div class="beleg-ansicht"><div class="fund-ebene">
   <div class="fund-box" data-probe="box"><button type="button" class="fund-nr">1</button></div>
   <div class="fund-box aktiv" data-probe="aktiv"><button type="button" class="fund-nr">2</button></div>
-  <span data-probe="treffer" style="background: var(--pdf-highlight)"></span>
-  <span data-probe="treffer-aktuell" style="background: var(--pdf-highlight-current); outline: 2px solid var(--pdf-highlight-current-outline)"></span>
+  <span data-probe="treffer"></span><span data-probe="treffer-aktuell"></span>
 </div></div>`;
+/** Die Treffer wie in der viewer.css des Viewers, die diese Seite nicht lädt; ohne Übergänge, sonst misst der Test eine Zwischenfarbe */
+const VIEWER = `[data-probe="treffer"] { background: var(--pdf-highlight); }
+[data-probe="treffer-aktuell"] { background: var(--pdf-highlight-current); outline: 2px solid var(--pdf-highlight-current-outline); }
+* { transition: none !important; }`;
 const FUND = { "--fund": "#010203", "--fund-ink": "#040506", "--fund-soft": "#fefdfc" };
 const fundMischung = (anteil: number) => `color-mix(in srgb, ${FUND["--fund"]} ${anteil}%, transparent)`;
 const FUNDSTELLEN: [ziel: string, eigenschaft: "color" | "background-color" | "outline-color" | "border-top-color", farbe: string][] = [
@@ -95,13 +98,11 @@ const FUNDSTELLEN: [ziel: string, eigenschaft: "color" | "background-color" | "o
   ['[data-probe="treffer-aktuell"]', "outline-color", FUND["--fund"]],
 ];
 
-/** Ersetzt den Inhalt der Seite, ohne Übergänge, sonst misst der Test eine Zwischenfarbe */
-async function inhalt(page: Page, html: string): Promise<void> {
-  await page.evaluate((neu) => {
+/** Ersetzt den Inhalt der Seite; ohne style-Attribute und <style>, die sperrt die Content-Security-Policy des gebauten Servers */
+const inhalt = (page: Page, html: string) =>
+  page.evaluate((neu) => {
     document.body.innerHTML = neu;
   }, html);
-  await page.addStyleTag({ content: "* { transition: none !important; }" });
-}
 
 /** Eine Farbe so, wie der Browser sie aufgelöst ausgibt */
 const aufgeloest = (page: Page, farbe: string) =>
@@ -147,7 +148,7 @@ for (const { id, label } of THEMES)
     test(`${label} ${modus}: --fund* unter :root gilt in der ganzen Belegansicht (#3279)`, async ({ page }) => {
       await seiteIn(page, id, mode);
       await inhalt(page, BELEGANSICHT);
-      await testStylesheet(page, regel(":root", FUND));
+      await testStylesheet(page, `${regel(":root", FUND)}\n${VIEWER}`);
       const gemessen: Record<string, string> = {};
       const erwartet: Record<string, string> = {};
       for (const [ziel, eigenschaft, farbe] of FUNDSTELLEN) {
