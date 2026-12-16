@@ -71,6 +71,9 @@ export interface UstErklaerungFigures {
   kz48Zeile47?: Cents;
   /** Die Nummern in § 4 UStG der Zeile 47 als Text (E3104501), etwa „14, 21“ */
   kz48Zeile47Nummern?: string;
+  /** Zum Gesamtumsatz gehörend, Kz 240 (2025 Zeile 49, 2026 Zeile 54), E3104902 und zugehörige Vorschrift E3104901 */
+  kz48Zeile49?: Cents;
+  kz48Zeile49Vorschrift?: string;
   /** Vorsteuer aus innergemeinschaftlichem Erwerb (Kz 61, E3006301) */
   kz61?: Cents;
   /** Entstandene Einfuhrumsatzsteuer (Kz 62, E3006401) */
@@ -128,6 +131,7 @@ export function ustErklaerungLeer(f: UstErklaerungFigures): boolean {
     f.kz50,
     f.kz48Zeile46,
     f.kz48Zeile47,
+    f.kz48Zeile49,
     f.kz61,
     f.kz62,
     f.kz67,

@@ -1647,6 +1647,15 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
+  const pdf = Buffer.from("%PDF-1.4\nAbrechnung\n%%EOF");
+  await panel.locator('input[type=file][aria-label="Externer Beleg"]').setInputFiles({ name: "Abrechnung.pdf", mimeType: "application/pdf", buffer: pdf });
+  const beleg = panel.getByRole("link", { name: "Abrechnung.pdf" });
+  await expect(beleg).toBeVisible();
+  const adresse = new URL((await beleg.getAttribute("href"))!, page.url()).href;
+  expect((await fetch(adresse)).status).toBe(401); // ohne die Sitzung der Seite
+  const antwort = await page.request.get(adresse);
+  expect(antwort.headers()["content-type"]).toBe("application/pdf");
+  expect(await antwort.body()).toEqual(pdf);
 });
 
 /** Beleg mit abweichender IBAN aus dem Test unten, für die Prüfung mit axe */

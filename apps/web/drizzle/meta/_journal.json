@@ -3519,8 +3519,22 @@
     {
       "idx": 502,
       "version": "7",
-      "when": 1797416484203,
-      "tag": "0502_regelbesteuerung_stornopaare",
+      "when": 1797412226251,
+      "tag": "0502_allocation_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 503,
+      "version": "7",
+      "when": 1797412228748,
+      "tag": "0503_allocation_files_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1797417289083,
+      "tag": "0504_regelbesteuerung_stornopaare",
       "breakpoints": true
     }
   ]

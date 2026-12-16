@@ -544,6 +544,8 @@ const faelle: [string, () => string][] = [
             kz48Zeile46: 50_000,
             kz48Zeile47: 130_000,
             kz48Zeile47Nummern: "8 i, 14, 21",
+            kz48Zeile49: 10_000,
+            kz48Zeile49Vorschrift: "4 Nr. 8 a",
           },
         }),
     ],
