@@ -90,6 +90,8 @@ describe("Vorlagegrundlagen (#3298)", () => {
 
   it("documentStatusText nennt die zwei Zustände, abgelegt zuerst", () => {
     expect(documentStatusText({ status: "neu", extractionStatus: "fertig", inVorlage: true })).toBe("In Vorlage übernommen");
+    // Mietvertrag: laut KI kein Beleg, aber an einem Dauerbeleg -> der Zustandstext ist die Übernahme
+    expect(documentStatusText({ status: "neu", extractionStatus: "fertig", keinBeleg: true, inVorlage: true })).toBe("In Vorlage übernommen");
     expect(documentStatusText({ status: "neu", extractionStatus: "fertig", abgelegtAm: "2026-12-16" })).toBe("Abgelegt");
     expect(documentStatusText({ status: "neu", extractionStatus: "fertig", abgelegtAm: "2026-12-16", inVorlage: true })).toBe("Abgelegt");
     expect(documentStatusText({ status: "neu", extractionStatus: "fertig" })).toBe("Zu prüfen");

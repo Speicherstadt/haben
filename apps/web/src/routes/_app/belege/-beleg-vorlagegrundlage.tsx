@@ -93,16 +93,19 @@ export function AbschlagLautSchreiben({ doc, zeilen }: { doc: Detail["document"]
       ? [doc.serviceFrom ? formatDate(doc.serviceFrom) : "", doc.serviceTo ? formatDate(doc.serviceTo) : ""].filter(Boolean).join("–")
       : "";
   const klammer = abschlagKlammer(doc, zeilen);
+  const hatBetrag = Math.abs(doc.gross) > 0;
   return (
-    <section className="card stack" aria-label="Abschlag laut Schreiben">
+    <section className="card stack" aria-label={hatBetrag ? "Abschlag laut Schreiben" : "Vorlagegrundlage"}>
       <p className="small muted" style={{ margin: 0 }}>
         Vorlagegrundlage
       </p>
-      <p style={{ margin: 0 }}>
-        Abschlag laut Schreiben: <strong>{formatEuro(doc.gross)}</strong>
-        {klammer && <span> {klammer}</span>}
-        {laufzeit && <span> · Laufzeit: {laufzeit}</span>}
-      </p>
+      {hatBetrag && (
+        <p style={{ margin: 0 }}>
+          Abschlag laut Schreiben: <strong>{formatEuro(doc.gross)}</strong>
+          {klammer && <span> {klammer}</span>}
+          {laufzeit && <span> · Laufzeit: {laufzeit}</span>}
+        </p>
+      )}
       <p className="small muted" style={{ margin: 0 }}>
         Keine Buchungspositionen: Der Beleg wird nicht gebucht, gebucht wird über den Dauerbeleg.
       </p>

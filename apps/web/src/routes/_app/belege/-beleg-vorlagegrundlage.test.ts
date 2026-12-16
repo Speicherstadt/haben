@@ -26,6 +26,19 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(markup).toContain("Keine Buchungspositionen");
   });
 
+  it("zeigt beim Mietvertrag ohne Betrag kein „Abschlag laut Schreiben“", () => {
+    const markup = renderToStaticMarkup(
+      createElement(AbschlagLautSchreiben, {
+        doc: { gross: 0, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"],
+        zeilen: [],
+      }),
+    );
+    expect(markup).not.toContain("Abschlag laut Schreiben");
+    expect(markup).not.toMatch(/0,00\s€/);
+    expect(markup).toContain("Vorlagegrundlage");
+    expect(markup).toContain("Keine Buchungspositionen");
+  });
+
   it("setzt keine Klammer bei einem einzelnen Abschlag (E.ON-Vertragsbestätigung)", () => {
     const markup = renderToStaticMarkup(
       createElement(AbschlagLautSchreiben, {

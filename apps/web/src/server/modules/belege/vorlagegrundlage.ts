@@ -18,7 +18,7 @@ export {
 
 export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS };
 
-/** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi) */
+/** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi); auch ein Vertrag („Kein Beleg?“)](#3298) */
 export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
   const [row] = await q
     .select({ inVorlage: inVorlageSql(schema.documents) })
