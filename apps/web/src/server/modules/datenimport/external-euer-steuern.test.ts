@@ -139,5 +139,20 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(euer.figures).toMatchObject({ kleinunternehmer: 6_400, kleinunternehmerAbzuege: 6_000 });
       expect((await reports.gesamtumsatzForYear(2026)).included).toBe(0);
     });
+
+    it.each([false, true])(`${kr}/${mode}: Umsatzrendite der Form 43 ohne ausgewiesene EU-Umsatzsteuer (Kleinunternehmer %s)`, async (ku) => {
+      await reset(kr, mode, ku);
+      await importieren(kr, [
+        rechnung,
+        buchung("teilzahlung", "2026-11-02", satz(a.bank, a.forderungen, 6_000), "rechnung"),
+        buchung("gebuehren", "2026-11-03", satz(a.nebenkostenGeldverkehr, a.bank, 1_000)),
+      ]);
+      const zeitraum = { von: "2026-01-01", bis: "2026-12-31" };
+      const bwa = await reports.bwaExport({ zeitraum, vergleich: "keiner", leer: false }, "2027-01-01");
+      expect(bwa.zeilen.find((z) => z.key === "gewinnEuer")?.betrag).toBe(5_000);
+      expect(bwa.kennzahlen.zeitraum.find((z) => z.key === "umsatzrendite")?.wert).toBe(8_000);
+      expect(bwa.nachweis.find((z) => z.key === "erloese")?.posten).toMatchObject([{ konto: a.erloeseSonder.eu_sonstige, betrag: 5_000 }]);
+      expect(bwa.nachweis.find((z) => z.key === "umsatzsteuer")?.posten).toMatchObject([{ konto: eu, betrag: 1_000 }]);
+    });
   }
 });
