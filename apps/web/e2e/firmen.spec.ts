@@ -380,6 +380,7 @@ test.describe("mit 20 anderen Firmen", () => {
     const hinweis = nav().locator(".brand-text");
     await expect(hinweis).toHaveCSS("position", "fixed");
     expect(await hinweis.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await hinweis.locator(".produktname").evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
     await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(nav().locator(".produkt-symbol")).toBeVisible();
