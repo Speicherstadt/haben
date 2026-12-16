@@ -63,6 +63,15 @@ async function planFallbackRows(tx: Tx, accountId: string, rows: Row[], stableId
   return { rows: candidates.filter((row) => !known.has(row.dedupHash)), observed: candidates.filter((row) => known.has(row.dedupHash)) };
 }
 
+/**
+ * Welche Umsätze eines Abrufs über Tag und Betrag mit Dateiumsätzen abgeglichen werden: bei Bankabrufen auch Tage im Fenster
+ * (#2413), bei Zahlungsdienstleistern nur Tage davor; ihre Dubletten klärt der Nutzer als Verdachtspaar.
+ */
+function dateiAbgleichbar(provider: string, windowFrom: string | undefined): (m: ImportMovement) => boolean {
+  const bankAbruf = provider === "enablebanking" || provider === "vivid";
+  return (m) => bankAbruf || (windowFrom !== undefined && m.bookingDate < windowFrom);
+}
+
 /** Welche Umsätze neu angelegt werden und welche Bewegung zu welchem Umsatz gehört (neu oder per Alias) */
 export async function planRows(
   tx: Tx,
@@ -85,10 +94,7 @@ export async function planRows(
     source,
     rows.filter((r) => fresh.has(eventOf(r) ?? "")).map((r) => r.dedupHash),
   );
-  // Bankabrufe gleichen auch Tage im Fenster mit Dateiumsätzen ab (#2413); Zahlungsdienstleister nur Tage davor, ihre
-  // Dubletten klärt der Nutzer als Verdachtspaar
-  const bankAbruf = source.provider === "enablebanking" || source.provider === "vivid";
-  const abgleichbar = (m: ImportMovement) => bankAbruf || (windowFrom !== undefined && m.bookingDate < windowFrom);
+  const abgleichbar = dateiAbgleichbar(source.provider, windowFrom);
   const paypal =
     source.provider === "paypal"
       ? await paypalDateiabgleich(
@@ -153,8 +159,7 @@ export async function planRows(
     const originals = paypal.get(row);
     const alias = originals ? undefined : aliases.get(row.dedupHash);
     const inFile = `${movement.bookingDate}|${movement.amount}`;
-    // An Tag und Betrag schon aus Datei oder FinTS, vor dem Fenster oder (Bankabruf) im Fenster: mit dieser Zeile verbunden,
-    // damit sie verbraucht ist
+    // An Tag und Betrag schon aus Datei oder FinTS (`dateiAbgleichbar`): mit dieser Zeile verbunden, damit sie verbraucht ist
     const fromFile = !alias && abgleichbar(movement) ? inFiles.get(inFile)?.shift() : undefined;
     if (alias) linked.push({ movement, transactionId: alias });
     else if (fromFile) {
