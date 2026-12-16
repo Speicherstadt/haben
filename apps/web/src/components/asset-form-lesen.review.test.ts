@@ -19,6 +19,7 @@ const zoe: AssetFormValues = {
   openingDate: "",
   openingBookValue: 0,
   kost1Id: null,
+  kost2Id: null,
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: null,

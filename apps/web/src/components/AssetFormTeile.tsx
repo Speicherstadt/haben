@@ -18,7 +18,7 @@ import { AssetMethodOptions, euro, hasMethodHint } from "./AssetMethodOptions.ts
 import { AssetPrivateUsePreview } from "./AssetPrivateUsePreview.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
-import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
+import { KostenstelleWahl, kostenstellenEintraege, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import { type AssetErrorKey, type AssetState, rateHint } from "./asset-form-lesen.ts";
 import { FieldGroup } from "./FieldGroup.tsx";
 import { Select, type SelectOption } from "./Select.tsx";
@@ -65,7 +65,9 @@ export function AssetBasics({
   error,
   costCenters,
   costCenterLocked,
-}: TeilProps & { chooseKind: (kind: AssetKind) => void; locked: boolean; costCenters: KostenstellenWahlwert[]; costCenterLocked: boolean }) {
+  hadKost2,
+}: TeilProps & { chooseKind: (kind: AssetKind) => void; locked: boolean; costCenters: KostenstellenWahlwert[]; costCenterLocked: boolean; hadKost2: boolean }) {
+  const kost2 = kostenstellenEintraege(costCenters, v.kost2Id ?? "", "kost2");
   return (
     <section className="form-section" aria-labelledby="asset-basics">
       <h3 id="asset-basics">Anlage</h3>
@@ -93,6 +95,14 @@ export function AssetBasics({
         {(control) => <input {...control} inputMode="decimal" value={v.cost} onChange={(e) => set({ cost: e.target.value })} disabled={locked} />}
       </Field>
       <KostenstelleWahl kostenstellen={costCenters} value={v.kost1Id ?? ""} disabled={costCenterLocked} onChange={(id) => set({ kost1Id: id || null })} />
+      {/* Auch nach dem Abwählen einer archivierten Zuordnung bleibt der Fokus bis zum Speichern am Feld. */}
+      {(hadKost2 || kost2.length > 1) && (
+        <Field label="Kostenstelle (KOST2)">
+          {(control) => (
+            <Select {...control} options={kost2} value={v.kost2Id ?? ""} disabled={costCenterLocked} onChange={(id) => set({ kost2Id: id || null })} />
+          )}
+        </Field>
+      )}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { eq, max } from "drizzle-orm";
-import { lastOtherBooking } from "./andere-importe.ts";
+import { abgedecktBis } from "./andere-importe.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 
@@ -17,15 +17,16 @@ export function addDays(date: string, days: number): string {
 }
 
 /**
- * Beginn eines Folgeabrufs: sieben Tage vor dem letzten Abruf, aber nicht in Tage, die schon eine Datei abdeckt.
- * Sonst kämen deren Umsätze mit dem anders formatierten Verwendungszweck der API ein zweites Mal (wie beim
- * ersten Abruf, siehe syncStart). Reicht die Datei über heute hinaus, ab heute. Nie vor „Umsätze abrufen ab“:
+ * Beginn eines Folgeabrufs: sieben Tage vor dem letzten Abruf, aber nicht in Tage, die eine Datei schon abdeckt und
+ * die lückenlos an den Abrufstand anschließen (`abgedecktBis`, #2413); Tage zwischen Abrufstand und einer späteren
+ * Datei holt der Abruf. Sonst kämen die Umsätze der Datei mit dem anders formatierten Verwendungszweck der API ein
+ * zweites Mal (wie beim ersten Abruf, siehe syncStart). Reicht die Datei über heute hinaus, ab heute. Nie vor „Umsätze abrufen ab“:
  * Beim Umzug unter dem Jahr stehen die Tage davor in der alten Buchhaltung, und die Überlappung holte sie sonst
  * mit dem zweiten Abruf doch noch (z. B. erster Abruf ab 01.11., zweiter am 02.11. ab 26.10.).
  */
-export function followUpStart(syncedTo: string, lastFileBooking: string | null, today: string, fetchFrom?: string): string {
+export function followUpStart(syncedTo: string, coveredTo: string | null, today: string, fetchFrom?: string): string {
   const overlap = addDays(syncedTo, -OVERLAP_DAYS);
-  const afterFile = lastFileBooking ? addDays(lastFileBooking, 1) : null;
+  const afterFile = coveredTo ? addDays(coveredTo, 1) : null;
   const from = !afterFile || afterFile <= overlap ? overlap : afterFile > today ? today : afterFile;
   return fetchFrom && fetchFrom > from ? fetchFrom : from;
 }
@@ -55,7 +56,10 @@ export async function syncStart(
   format: "enablebanking" | "fints" = "enablebanking",
 ): Promise<{ from: string; fallback: string | null }> {
   if (account.syncedTo) {
-    return { from: followUpStart(account.syncedTo, await lastOtherBooking(db, account.bankAccountId, format), today, account.fetchFrom), fallback: null };
+    return {
+      from: followUpStart(account.syncedTo, await abgedecktBis(db, account.bankAccountId, format, account.syncedTo), today, account.fetchFrom),
+      fallback: null,
+    };
   }
   const [latest] = await db
     .select({ date: max(schema.bankTransactions.bookingDate) })

@@ -41,4 +41,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // bekommt ohne Wechsel keinen (companySchema in stammdaten/company.ts, regelbesteuerungAbNach in packages/core).
 // 21: Die Anrede der Mahnung steht in der Einleitung (#355). Die Standard-Einleitungen der Mahnstufen aus einer älteren
 // Datei bekommen sie vorangestellt (textbausteineUebernehmen in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 21;
+// 22: Eigene Seiten mit Position und drei Zielen (#3242). Bis Version 21 stand nur openInNewTab in der Datei.
+export const SETTINGS_EXPORT_VERSION = 22;

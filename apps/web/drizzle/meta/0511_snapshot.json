@@ -1,5 +1,5 @@
 {
-  "id": "dd8623ac-5c8c-4a3d-9fed-213a32912070",
+  "id": "ead8ffc7-c937-4d31-870e-547ece5ab529",
   "prevId": "083530b7-282a-4f7d-8e42-9e1074fd295f",
   "version": "7",
   "dialect": "postgresql",
@@ -6397,12 +6397,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "open_in_new_tab": {
-          "name": "open_in_new_tab",
-          "type": "boolean",
+        "position": {
+          "name": "position",
+          "type": "custom_page_position",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "'after'"
+        },
+        "open_mode": {
+          "name": "open_mode",
+          "type": "custom_page_open_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'frame'"
         },
         "created_at": {
           "name": "created_at",
@@ -14194,7 +14203,7 @@
         },
         "invoices_corrects_original": {
           "name": "invoices_corrects_original",
-          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and (\"invoices\".\"lexoffice_voucher_id\" is not null or \"invoices\".\"external_source\" is not null))"
+          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and \"invoices\".\"lexoffice_voucher_id\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -26638,6 +26647,23 @@
         "ST",
         "SH",
         "TH"
+      ]
+    },
+    "public.custom_page_open_mode": {
+      "name": "custom_page_open_mode",
+      "schema": "public",
+      "values": [
+        "frame",
+        "new_tab",
+        "same_tab"
+      ]
+    },
+    "public.custom_page_position": {
+      "name": "custom_page_position",
+      "schema": "public",
+      "values": [
+        "before",
+        "after"
       ]
     },
     "public.document_status": {
