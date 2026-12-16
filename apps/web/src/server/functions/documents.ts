@@ -1,6 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import { BELEGKATEGORIEN, kategorieMitKonto, kursUeberfaellig, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
-import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
+import { abschlagZeilenAus, belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -129,6 +129,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       extractedAt: extractedAt(extraction),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
       lautBeleg: lautBelegGelesen(extraction),
+      // Belegzeilen der Rohantwort fuer „Abschlag laut Schreiben“ einer Vorlagegrundlage (#3298)
+      abschlag: abschlagZeilenAus(extraction),
       cancellation,
       reentryId,
       // Buchung des Belegs, Freigabe der Vorsteuer (#693) und Storno im Journal (#1855)

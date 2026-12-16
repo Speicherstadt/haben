@@ -13,8 +13,7 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Freitext aus `abgelegt_grund` lesbar: fester Wert oder „kein_buchungsbeleg: Freitext“ */
 export function ablegenGrundText(grund: string | null): string {
-  if (!grund) return "kein Buchungsbeleg";
-  if (grund === ABLEGEN_GRUND) return "kein Buchungsbeleg";
+  if (!grund || grund === ABLEGEN_GRUND) return "";
   if (grund.startsWith(`${ABLEGEN_GRUND}: `)) return grund.slice(ABLEGEN_GRUND.length + 2);
   return grund;
 }
@@ -44,12 +43,12 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
     );
   }
   if (data.zustand === "abgelegt") {
+    const angaben = [ablegenGrundText(doc.abgelegtGrund), doc.abgelegtAm ? `am ${formatDate(doc.abgelegtAm)}` : ""].filter(Boolean).join(", ");
     return (
       <div className="banner" role="status">
         <Icon name="info" />
         <span>
-          Abgelegt als kein Buchungsbeleg{` (${ablegenGrundText(doc.abgelegtGrund)}`}
-          {doc.abgelegtAm ? `, am ${formatDate(doc.abgelegtAm)}` : ""}). Der Beleg bleibt im Archiv und als Anlage erhalten.
+          Abgelegt als kein Buchungsbeleg{angaben ? ` (${angaben})` : ""}. Der Beleg bleibt im Archiv und als Anlage erhalten.
           {inhaber && (
             <>
               {" "}
@@ -65,8 +64,15 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
   return null;
 }
 
-/** Statt der Positionsliste einer Vorlagegrundlage: der Abschlag laut Schreiben aus der Auslesung (#3298) */
-export function AbschlagLautSchreiben({ doc }: { doc: Detail["document"] }) {
+/**
+ * Statt der Positionsliste einer Vorlagegrundlage: Betrag und Laufzeit laut Schreiben, dazu die Belegzeilen aus der
+ * KI-Auslesung (#3298). Die gespeicherten Splits bleiben unsichtbar.
+ */
+export function AbschlagLautSchreiben({ doc, zeilen }: { doc: Detail["document"]; zeilen: Detail["abschlag"] }) {
+  const laufzeit =
+    doc.serviceFrom || doc.serviceTo
+      ? [doc.serviceFrom ? formatDate(doc.serviceFrom) : "", doc.serviceTo ? formatDate(doc.serviceTo) : ""].filter(Boolean).join("–")
+      : "";
   return (
     <section className="card stack" aria-label="Abschlag laut Schreiben">
       <p className="small muted" style={{ margin: 0 }}>
@@ -74,7 +80,17 @@ export function AbschlagLautSchreiben({ doc }: { doc: Detail["document"] }) {
       </p>
       <p style={{ margin: 0 }}>
         Abschlag laut Schreiben: <strong>{formatEuro(doc.gross)}</strong>
+        {laufzeit && <span> · Laufzeit: {laufzeit}</span>}
       </p>
+      {zeilen.length > 0 && (
+        <ul className="small" style={{ margin: 0 }}>
+          {zeilen.map((z, i) => (
+            <li key={i}>
+              {z.beschreibung}: {formatEuro(z.netto)} netto ({z.satz / 100} %)
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="small muted" style={{ margin: 0 }}>
         Keine Buchungspositionen: Der Beleg wird nicht gebucht, gebucht wird über den Dauerbeleg.
       </p>

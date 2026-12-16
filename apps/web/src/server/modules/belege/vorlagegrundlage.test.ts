@@ -130,11 +130,9 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     const ids: string[] = [];
     const erwartet = new Map<string, boolean>();
     for (const fall of faelle) {
-      const mitEntscheidung = {
-        ...fall.extraction,
-        keinBeleg: einordnung.belegEinordnung(fall.extraction as Parameters<typeof einordnung.belegEinordnung>[0]).keinBeleg,
-      };
-      const { id } = await beleg({ extraction: mitEntscheidung });
+      // Rohe KI-Antwort speichern: `keinBeleg` wird nicht vorab aus `belegEinordnung` eingesetzt, sonst bliebe der
+      // Nummernzweig `ankuendigung` der SQL-Regel ungeprueft (Gegenprobe: Zweig entfernt, Matrix bliebe gruen).
+      const { id } = await beleg({ extraction: fall.extraction });
       ids.push(id);
       erwartet.set(id, einordnung.belegEinordnung(fall.extraction as Parameters<typeof einordnung.belegEinordnung>[0]).angekuendigterAbschlag);
     }
@@ -151,6 +149,21 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     // Eigene Ausgangsrechnung: die Erkennung geht vor, kein angekündigter Abschlag (wie keinBelegSql)
     const eigene = await beleg({ extraction: { ...HINWEIS, eigeneRechnung: { art: "eigene" } } });
     expect(await vorlage.inVorlageLautKi(eigene.id)).toBe(false);
+  });
+
+  it("abschlagZeilenAus liest die Belegzeilen der Rohantwort fuer Abschlag laut Schreiben", () => {
+    expect(vorlage.abschlagZeilenAus(null)).toEqual([]);
+    expect(vorlage.abschlagZeilenAus({ positionen: "kaputt" })).toEqual([]);
+    expect(
+      vorlage.abschlagZeilenAus({
+        positionen: [
+          { beschreibung: "12 × 121,00 €", steuersatz: "19", netto: "121.00" },
+          { beschreibung: "  ", steuersatz: "19", netto: "10.00" },
+          { beschreibung: "unlesbar", steuersatz: "19", netto: "x" },
+          { beschreibung: "Satz fehlt", steuersatz: "x", netto: "10.00" },
+        ],
+      }),
+    ).toEqual([{ beschreibung: "12 × 121,00 €", satz: 1900, netto: 12100 }]);
   });
 
   it("in Vorlage nur als Original mit Hinweis und Dauerbeleg mit derselben Datei", async () => {
