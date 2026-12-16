@@ -12,6 +12,7 @@ import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { Select } from "./Select.tsx";
+import { TotalsTable } from "./TotalsTable.tsx";
 
 /*
  * Karte „Positionen“ des Dauerbelegs (#355, DESIGN.md, Positionen eines Belegs): je Position eine Linie mit Nummer, ⋯ und
@@ -67,25 +68,12 @@ export function DauerbelegPositionen(props: {
           </button>
         </div>
       </div>
-      <table className="summen-tabelle dauerbeleg-summen">
-        <caption className="visually-hidden">Summe je Beleg</caption>
-        <tbody>
-          <tr>
-            <th scope="row">Netto</th>
-            <td className="num">{formatEuro(sums.net)}</td>
-          </tr>
-          {nachweis !== "keine" && (
-            <tr>
-              <th scope="row">Umsatzsteuer</th>
-              <td className="num">{formatEuro(sums.tax)}</td>
-            </tr>
-          )}
-          <tr className="summen-gesamt">
-            <th scope="row">Gesamt je Beleg</th>
-            <td className="num">{formatEuro(sums.gross)}</td>
-          </tr>
-        </tbody>
-      </table>
+      <TotalsTable
+        className="dauerbeleg-summen"
+        caption="Summe je Beleg"
+        rows={[{ label: "Netto", amount: formatEuro(sums.net) }, ...(nachweis !== "keine" ? [{ label: "Umsatzsteuer", amount: formatEuro(sums.tax) }] : [])]}
+        total={{ label: "Gesamt je Beleg", amount: formatEuro(sums.gross) }}
+      />
     </section>
   );
 }

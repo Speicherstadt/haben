@@ -3554,8 +3554,22 @@
     {
       "idx": 507,
       "version": "7",
-      "when": 1797421219810,
-      "tag": "0507_korrektur_vor_start",
+      "when": 1797421025772,
+      "tag": "0507_lohn_stufe_c_bestand",
+      "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797421991317,
+      "tag": "0508_mahnung_anrede_in_einleitung",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797425111681,
+      "tag": "0509_korrektur_vor_start",
       "breakpoints": true
     }
   ]

@@ -495,7 +495,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 /* Feste Aktionsleiste am unteren Fensterrand am Handy (< 861 px) für alle Aktionen (#396, Variante E) */
 .action-bar { position: sticky; bottom: 0; z-index: 10; margin: auto calc(-1 * var(--main-pad-x)) -20px; padding: 12px var(--main-pad-x) max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--ground); box-shadow: 0 -6px 12px -10px rgb(0 0 0 / 0.3); }
 @media (min-width: 861px) { .action-bar { display: none; } }
-/* Nur wo es eine Aktionsleiste gibt (Rechnungs- und Angebotseditor), wandern die Aktionen aus dem Kopf; der Mahnungseditor behält sie */
+/* Nur wo es eine Aktionsleiste gibt (Beleg-Editoren mit `ActionBar`), wandern die Aktionen aus dem Kopf; die übrigen Seiten behalten sie */
 @media (max-width: 860px) { .main > .page-head:has(~ .action-bar) > .actions { display: none; } }
 @media (max-height: 300px) { .action-bar { position: static; } }
 .more-actions-menu { position: relative; display: inline-flex; }
@@ -1923,10 +1923,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Wie die Vorlage: mindestens 80 mm, sonst so breit wie die längste Zeile */
 /* Bruttopreise: Netto und Umsatzsteuer, die im Gesamtbetrag enthalten sind */
 /* Im Fluss statt fest unten: Ein hoher eigener Fuß schiebt das Blatt länger, statt den Text zu verdecken */
-.paper-totals { display: grid; grid-template-columns: auto 120px; gap: 4px 16px; margin: 0 0 0 auto; }
-.paper-totals dt { text-align: right; color: var(--muted); }
-.paper-totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.paper-totals .strong { color: var(--ink); font-weight: 600; border-top: 1px solid var(--ink); padding-top: 4px; }
 .pdf-frame { width: 100%; height: var(--viewer-height); min-height: 520px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .facts dt { color: var(--muted); font-size: 13px; }
@@ -2320,6 +2316,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 /* Während neu gerechnet wird, steht das alte Ergebnis blass da */
 .so-wird-gebucht-inhalt .veraltet { opacity: 0.55; transition: opacity var(--fade); }
 .positionen-karte > p { margin: 0; }
+/* Karten des Mahnungseditors: Sätze zwischen den Feldern, den Abstand setzt .stack */
+.dunning-card > p { margin: 0; }
 .page-head .actions { align-items: center; }
 /* Kopf der Belegansicht: Titel links, rechts oben das Blättern, darunter die Aktionen. „Nächster“ steht so immer am
    rechten Rand, gleich wie lang der Lieferant heißt und ob die Vorschau angeheftet ist (#1975) */
@@ -2490,10 +2488,9 @@ fieldset.card > legend + * { clear: both; }
   .doc-nav > .btn { min-width: 0; min-height: 44px; padding-inline: 8px; }
   .doc-nav > .btn:first-child { justify-self: start; }
   .doc-nav > .btn:last-child { justify-self: end; }
-  /* Belegeditor: Vorschau, Entwurf als PDF, Entwurf speichern und Festschreiben passen nicht in eine Zeile (#357);
-     seitlich gescrollt verschwänden Speichern und Festschreiben. Dort zwei Zeilen zu je zwei Knöpfen */
+  /* Beleg-Editoren ohne Aktionsleiste (neue Auftragsbestätigung, Serie): höchstens zwei gleich breite Knöpfe je Zeile (#357) */
   .page-head .editor-actions { flex-wrap: wrap; overflow: visible; }
-  .page-head .editor-actions > .btn, .page-head .editor-actions > .split-btn-solo > .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.2; }
+  .page-head .editor-actions > .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.2; }
   /* Kacheln: zwei Spalten, kleinere Zahlen, letzte allein über die volle Breite */
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .kpi-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }

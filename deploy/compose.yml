@@ -21,7 +21,8 @@ x-backup: &backup
     db:
       condition: service_healthy
   environment:
-    PGPASSWORD: ${DB_PASSWORD}
+    # Leer, wenn PGPASSFILE es aus einer Datei liest (compose.override.example.yml, „Secrets als Dateien“)
+    PGPASSWORD: ${DB_PASSWORD:-}
     # Standard: Volume backups auf diesem Host. Besser ein zweites System: sftp:…, s3:…, rest:…
     RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-/backups}
     # Leer, wenn RESTIC_PASSWORD_FILE es aus einer Datei liest (compose.override.example.yml, „Secrets als Dateien“)
@@ -50,7 +51,8 @@ services:
     environment:
       POSTGRES_USER: haben
       POSTGRES_DB: haben
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt in .env}
+      # Leer, wenn POSTGRES_PASSWORD_FILE es aus einer Datei liest; fehlt beides, startet nur eine neue Datenbank nicht
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
@@ -75,7 +77,7 @@ services:
       - no-new-privileges:true
     environment:
       # Alte .env ohne getrennte Adressen startet weiter mit dem bisherigen Zugang.
-      DATABASE_URL: ${DATABASE_URL:-postgres://haben:${DB_PASSWORD}@db:5432/haben}
+      DATABASE_URL: ${DATABASE_URL:-postgres://haben:${DB_PASSWORD:-}@db:5432/haben}
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
       # Betriebsart: false lokale Anmeldung, true ausschließlich OpenID Connect mit Rollen aus Gruppen (docs/installation-sso.md)
       OIDC_ONLY: ${OIDC_ONLY:-false}
