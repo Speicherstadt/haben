@@ -113,6 +113,12 @@ function zuordnungMitHinweis(
   return { zuordnung: kontoZuordnung(kr, konto, herkunft, kleinunternehmer, taxCode) };
 }
 
+/** Für Teilzahlungen auch ausländische Umsatzsteuer getrennt vom Nettoerlös runden. */
+export function istEuerSteueranteil(kr: Kontenrahmen, zeile: Pick<JournalZeile, "account" | "taxCode">, herkunft: EuerHerkunft): boolean {
+  const { zuordnung, euUst } = zuordnungMitHinweis(kr, zeile.account, herkunft, false, zeile.taxCode);
+  return zuordnung === "vereinnahmteUst" || zuordnung === "vorsteuer" || euUst === true;
+}
+
 function kontoZuordnung(
   kontenrahmen: Kontenrahmen,
   konto: string,
