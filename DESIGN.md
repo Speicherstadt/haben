@@ -20,7 +20,9 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 | Rahmen von Feldern | `--control-border`, `--nav-control-border` (Felder auf der Navigation) |
 | Akzent | `--accent`, `--accent-hover`, `--accent-ink`, `--accent-soft`, `--accent-tint`, `--accent-fg` (Schrift auf Akzentfläche) |
 | Links | `--link`, `--link-hover` |
-| Navigation | `--brand`, `--nav`, `--nav-active`, `--nav-ink`, `--nav-ink-strong` (hervorgehobene Schrift, immer weiß) |
+| Navigation | `--brand`, `--nav`, `--nav-active`, `--nav-ink`, `--nav-ink-strong` (hervorgehobene Schrift, ab Werk weiß) |
+| Fundstellen und Suchtreffer auf weißem Papier | `--fund`, `--fund-ink`, `--fund-soft` (Akzent, Schrift und Tönung des hellen Themes in beiden Modi) |
+| Ausgelesene Werte „laut Beleg“ | `--ausgelesen-soft` (Fläche), `--ausgelesen-line` (gestrichelter Rahmen) |
 | Status | `--warn-ink`, `--warn-soft`, `--warn-dot`, `--info-ink`, `--info-soft`, `--info-line`, `--danger-ink`, `--danger-soft` |
 
 Einzige Ausnahme ist das Zeichen der Firma links neben „Haben“ (`NavMarkSymbol`), eine eigene Einstellung der Instanz unter Einstellungen › Firma, getrennt von der Beleggestaltung. Ein „H“ in eigener Farbe bekommt Fläche und Schrift als Inline-Style, die Schrift wählt `inkOnAccent` (`packages/core/src/accent.ts`): Weiß oder Schwarz, je nachdem, was den höheren Kontrast hat, so hält jede Farbe mindestens 4,5 : 1. Ein Logo steht auf weißer Fläche (`.brand-logo`), weil Logos für Papier gemacht sind und ein dunkles auf der dunklen Navigation verschwände, verkleinert in dieselbe quadratische Kachel wie das „H“ (`object-fit: contain`). Ab Werk bleibt `--brand` des Themes.
@@ -650,7 +652,6 @@ Der Code hält diese Regeln noch nicht überall ein. Neuer Code hält sich an di
 
 - **4px-Raster:** In `apps/web/src/**/*.css` und in den Inline-Styles (`style={…}`) der TSX-Dateien haben manche `padding`, `margin` und `gap` px-Werte, die nicht durch 4 teilbar sind (meist 2, 6 oder 10px). Sie stehen in `scripts/raster/altstellen.json`; neue meldet `bun run lint` als Fehler. Geräumt wird eine alte Stelle nur, wenn ein Pull Request sie ohnehin ändert.
 - **Text der Optionsfelder:** In diesen `FieldGroup`s stehen Optionsfelder untereinander noch ohne `kaestchen-liste`, ihr Text in `--muted`: „Art des Abgangs“ (`components/AssetFormTeile.tsx`), „Was“ (`components/EingebauteLayouts.tsx`) und „Kontoart“ (`routes/_app/-bank-verbindung.tsx`).
-- **Farben:** Einige Regeln setzen einen festen Hex-Wert statt einer Variable, meist `#fff` für Text auf Navigationsflächen (`.brand`, `.nav-link:hover`).
 - **Gesperrte Knöpfe:** Nicht sperrende Warnungen (`warn`) stehen wie die sperrenden Gründe als `.banner` mit `alert`: in der Lohnsteuer-Anmeldung (`routes/_app/lohn/anmeldung.$zeitraum.tsx`) und der Zusammenfassenden Meldung (`routes/_app/umsatzsteuer/zm.$quartal.tsx`) neben den Fehlern, die das Senden sperren, in der Voranmeldung (`routes/_app/umsatzsteuer/-zeitraum-hinweise.tsx`) die Vorabprüfung neben dem Zeitraum, der nicht zum Voranmeldungszeitraum passt. Die offenen Punkte der E-Bilanz (`components/Ebilanz.tsx`) stehen als Liste, ohne zu zeigen, welcher das Senden sperrt.
 - **Feste Gruppen nach einer Buchung:** Die Abschreibung einer Anlage (`AssetDepreciation`, bei degressiver AfA erst, wenn sich der Wechsel zur linearen nicht mehr eintragen lässt) und ihr Abgang (`AssetDisposal`, sobald die AfA des Abgangsjahres gebucht ist) stehen als gesperrte Felder statt als Liste aus Name und Wert, ebenso die Privatnutzung eines gemieteten oder geleasten Fahrzeugs nach der ersten Buchung (`LeasedVehicleForm`).
 - **Schriftgrößen:** `components/IbanCheck.tsx` setzt an zwei Überschriften `fontSize: 15`.
