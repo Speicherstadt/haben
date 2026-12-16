@@ -67,6 +67,7 @@ export function AssetForm({
   elektroOffered,
   kleinunternehmer = false,
   disposalLocked = false,
+  privateUseDate = null,
   inputVatDefault = false,
   showOpening,
   costCenters,
@@ -90,6 +91,8 @@ export function AssetForm({
   disposalLocked?: boolean;
   /** Vorbelegung „Beim Kauf Vorsteuer gezogen“ einer Entnahme: der Anschaffungsbeleg hat Vorsteuer abgezogen */
   inputVatDefault?: boolean;
+  /** Lieferung laut Beleg, nur für die Privatnutzung */
+  privateUseDate?: string | null;
   showOpening: boolean;
   costCenters: KostenstellenWahlwert[];
   costCenterLocked?: boolean;
@@ -97,7 +100,7 @@ export function AssetForm({
   busy: boolean;
   onSubmit: (values: AssetFormValues) => void;
 }) {
-  const [v, setV] = useState<AssetState>(() => assetState(initial, inputVatDefault));
+  const [v, setV] = useState<AssetState>(() => assetState(initial, inputVatDefault, privateUseDate));
   const set = (patch: Partial<AssetState>) => setV((prev) => ({ ...prev, ...patch }));
   const { lifeMonths, suggestion, effectiveRate, monthly, batteryOffered, batteryDeduction, firstRegistrationText, errors, values } = readAsset(
     v,

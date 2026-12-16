@@ -176,6 +176,7 @@ export async function getAsset(id: string) {
     asset,
     schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
+    privateUseDate: asset.documentId && asset.kind === "kfz" ? await privateUseAcquisitionDate(db, asset) : null,
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
     kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
@@ -291,9 +292,9 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
   });
 }
 
-/** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
-async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
-  if (!asset.documentId || !asset.privateUse || asset.privateUse.vehicle === "fahrrad" || asset.privateUse.drive !== "elektro") {
+/** Für Preisgrenze und Batterieabschlag zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
+async function privateUseAcquisitionDate(tx: Db | Tx, asset: Asset): Promise<string> {
+  if (!asset.documentId || asset.kind !== "kfz") {
     return asset.acquisitionDate;
   }
   const [doc] = await tx

@@ -30,7 +30,7 @@ export function AssetPrivateUsePreview({ monthly, battery }: { monthly: PrivateU
         ) : null}
         .
       </span>{" "}
-      {monthly.vat && "Die Umsatzsteuer kommt in die Voranmeldung. "}Gebucht wird mit der AfA zum Jahresende.
+      {monthly.vat > 0 && "Die Umsatzsteuer kommt in die Voranmeldung. "}Gebucht wird mit der AfA zum Jahresende.
     </p>
   );
 }

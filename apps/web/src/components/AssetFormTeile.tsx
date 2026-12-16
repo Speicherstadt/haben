@@ -229,7 +229,7 @@ export function AssetPrivateUse({
                 <Select
                   {...control}
                   value={String(effectiveRate)}
-                  options={rateOptions(suggestion, v.acquisitionDate)}
+                  options={rateOptions(suggestion, v.privateUseDate ?? v.acquisitionDate)}
                   onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
                 />
               )}

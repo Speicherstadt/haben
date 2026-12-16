@@ -1165,7 +1165,7 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await expect(form.getByRole("alert")).toHaveText("Für dieses Elektroauto gilt ein Satz von 0,25 % je Monat.");
   // Nur beim Hybrid kann Haben die Begünstigung ohne CO₂-Ausstoß und Reichweite nicht prüfen (#3183).
-  await pickOption(antrieb, "Plug-in-Hybrid (begünstigt)");
+  await pickOption(antrieb, "Plug-in-Hybrid");
   await expect(satz).toHaveText("0,5 % (Vorschlag)");
   await pickOptionByKeyboard(satz, "1 %");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
@@ -1173,7 +1173,7 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   // Gespeichert ist der gewählte Satz, nicht der Vorschlag
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("1 %");
-  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid (begünstigt)");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid");
   await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
   // Die Anlage gehört nur diesem Test
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
