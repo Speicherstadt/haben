@@ -14,6 +14,7 @@ import {
 } from "@haben/core";
 import { buildQuotePdf, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
+import { land } from "../../../lib/land.ts";
 import { ansprechpartnerSnapshot, contactPersonProblem, loadCompany, sellerIssues } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -68,17 +69,21 @@ export async function quoteIssues(id: string): Promise<string[]> {
   const { quote, lines, contact } = data;
   const company = await loadCompany();
   const issues = sellerIssues(company).map((issue) => `Firmendaten: ${issue}`);
-  issues.push(...outgoingTaxIssues(quote.taxTreatment, quote.taxDetails, company.kleinunternehmer));
+  issues.push(...outgoingTaxIssues(quote.taxTreatment, quote.taxDetails, company.kleinunternehmer, land.inland));
   issues.push(
-    ...treatmentIssues(quote.taxTreatment, {
-      rates: lines.map((line) => line.taxRate),
-      sellerUstId: company.ustId,
-      buyerUstId: contact?.ustId,
-      buyerCountry: contact?.land,
-      buyerPostalCode: contact?.plz,
-      foreignPlace: quote.taxDetails?.foreignPlace,
-      exemptionReason: quote.exemptionReason,
-    }),
+    ...treatmentIssues(
+      quote.taxTreatment,
+      {
+        rates: lines.map((line) => line.taxRate),
+        sellerUstId: company.ustId,
+        buyerUstId: contact?.ustId,
+        buyerCountry: contact?.land,
+        buyerPostalCode: contact?.plz,
+        foreignPlace: quote.taxDetails?.foreignPlace,
+        exemptionReason: quote.exemptionReason,
+      },
+      land.inland,
+    ),
   );
   if (quote.taxTreatment === "steuerfrei" && !quote.exemptionReason) issues.push("Befreiungsvorschrift fehlt");
   issues.push(...buyerIssues(company.quoteNumberFormat, contact));
