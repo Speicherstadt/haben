@@ -753,6 +753,22 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     await page.keyboard.press("Escape");
     await expect(rueckfrage).toHaveCount(0);
     await expect(gebuehr).toBeFocused();
+
+    // Wechselt beim Neuladen der Tag, kann die Frist verstrichen sein: Dann steht der Fehler am Feld statt einer zweiten Rückfrage
+    const heute = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    const spaeter = async (route: Route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replaceAll(heute, "2099-12-31") });
+    };
+    await basiszins(527);
+    await page.route("**/_serverFn/**", spaeter);
+    await erstellen.click();
+    await rueckfrage.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+    await expect(page.getByText("Wähle einen Tag nach dem 31.12.2099.")).toBeVisible();
+    await expect(page.getByLabel("Neue Zahlungsfrist", { exact: true })).toBeFocused();
+    await expect(rueckfrage).toHaveCount(0);
+    await page.unroute("**/_serverFn/**", spaeter);
   } finally {
     await basiszins(null);
   }

@@ -103,10 +103,13 @@ function useDunningActions({ id: invoiceId, customer }: { id: string; customer: 
   const [confirming, setConfirming] = useState(false);
   const [changed, setChanged] = useState(false);
 
-  // Erneut fragen erst, wenn der Knopf wieder frei ist: Nur dann bekommt er nach „Abbrechen“ den Fokus zurück
+  // Erneut fragen erst, wenn der Knopf wieder frei ist: Nur dann bekommt er nach „Abbrechen“ den Fokus zurück.
+  // Vorher prüfen, denn mit dem neuen Stand kann die Frist verstrichen sein. `check` rendert sofort, das geht erst nach dem Effekt
   useEffect(() => {
-    if (changed && !busy) setConfirming(true);
-  }, [changed, busy]);
+    if (!changed || busy || confirming) return;
+    const timer = setTimeout(() => (check() ? setConfirming(true) : setChanged(false)));
+    return () => clearTimeout(timer);
+  });
 
   // Prüfausdruck mit dem Vermerk ENTWURF; gespeichert wird nichts, die Stufe bleibt frei
   function onDraftPdf() {
