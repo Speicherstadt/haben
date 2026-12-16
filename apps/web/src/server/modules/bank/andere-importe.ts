@@ -45,12 +45,8 @@ export async function abgedecktBis(
     .groupBy(schema.bankImports.id);
   const ranges = rows.filter((r): r is { from: string; to: string } => r.from !== null && r.to !== null && r.from <= r.to);
   const connected = connectedRanges({ from: BEGINN_DER_ZEIT, to: syncedTo }, ranges);
-  return (
-    connected
-      .map((r) => r.to)
-      .sort()
-      .at(-1) ?? null
-  );
+  const bis = connected.map((r) => r.to).sort().at(-1);
+  return bis ?? null;
 }
 
 /**
