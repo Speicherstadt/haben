@@ -164,6 +164,7 @@ Der Editor listet auf, was noch fehlt:
 - Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
 - Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur einen negativen. Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
 - GmbH und UG: Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
+- Festgeschrieben wird der Stand, den der Editor zeigt. Hat ihn inzwischen etwas anderes geändert, etwa ein zweiter Tab, die REST-API oder der Abruf eines Wechselkurses, bleibt der Entwurf; lade die Seite neu und prüfe ihn. Das gilt auch für Angebot und Lieferschein.
 - Pflichtangaben je Format:
 
 | Angabe | ZUGFeRD | XRechnung |

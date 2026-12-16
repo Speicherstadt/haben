@@ -159,8 +159,8 @@ export function DraftFrame<K extends string>(props: {
    * Nicht erst das, was `save` schickt: Eine geleerte Menge würde dort wieder 0 und ginge ohne Rückfrage verloren
    */
   inputs: unknown;
-  /** Speichert den ganzen Entwurf, auch vor dem Festschreiben */
-  save: () => Promise<unknown>;
+  /** Speichert den ganzen Entwurf und gibt seinen neuen Stand zurück; vor dem Festschreiben mit dem gezeigten Stand als `basis` (draft-version.ts) */
+  save: (basis?: string) => Promise<{ version: string }>;
   /** Stand für die Vorschau wie beim Speichern, nur was sich setzen lässt, oder was dafür fehlt */
   preview: DraftPreview;
   /** Wohin es nach dem Löschen geht, mit `ignoreBlocker`: Der gelöschte Entwurf fragt nicht nach ungespeicherten Änderungen */
@@ -185,11 +185,15 @@ export function DraftFrame<K extends string>(props: {
   useFokusNachSperre(busy);
   const unsaved = useUnsaved(props.inputs, busy);
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
+  /** Stand, den das Formular zeigt: geladen, danach vom eigenen Speichern; festgeschrieben wird nur er (draft-version.ts) */
+  const shownVersion = useRef(data.version);
   const preview = useDocumentPreview();
   const datesValid = !header.errors.issueDate && !header.errors.deliveryDate;
-  const persist = async () => {
-    await props.save();
+  const persist = async (basis?: string) => {
+    const { version } = await props.save(basis);
+    shownVersion.current = version;
     unsaved.markSaved();
+    return version;
   };
 
   const onSave = () =>
@@ -202,8 +206,8 @@ export function DraftFrame<K extends string>(props: {
   const onFinalize = () =>
     run(async () => {
       setConfirm(null);
-      await persist();
-      await finalize({ data: data.id }).catch(async (error) => {
+      const version = await persist(shownVersion.current ?? undefined);
+      await finalize({ data: { id: data.id, version } }).catch(async (error) => {
         await reloadIfReachable(data.id, () => router.invalidate());
         throw error;
       });

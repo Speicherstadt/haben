@@ -251,6 +251,20 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await gehe(page, lieferschein);
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("S/N 1001\nS/N 1002");
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
+  // Ein zweiter Tab speichert eine andere Menge: Festschreiben im ersten überschreibt sie nicht, der Entwurf bleibt
+  const zweiter = await page.context().newPage();
+  await gehe(zweiter, new URL(page.url()).pathname);
+  await zweiter.getByLabel("Diese Lieferung Position 1").fill("9");
+  await zweiter.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(zweiter.getByText("Entwurf gespeichert.")).toBeVisible();
+  await zweiter.close();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/zwischenzeitlich geändert/)).toBeVisible();
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(menge).toHaveValue("9");
+  // Auf dem aktuellen Stand speichert Festschreiben die ungespeicherte Menge mit
+  await menge.fill("10");
   await page.getByRole("button", { name: "Festschreiben" }).click();
   // Die Rückfrage nennt die Mengen, die danach als geliefert zählen
   await expect(page.getByRole("dialog")).toContainText("10\u00a0");

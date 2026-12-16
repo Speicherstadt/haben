@@ -19,10 +19,12 @@ import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numbere
 import { lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { assertDraftVersion } from "./draft-version.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
-import { exemptRule, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { documentReference, procedureColumns } from "./invoice-finalize-columns.ts";
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { directDebitFor, directDebitIssues } from "./lastschrift.ts";
@@ -200,36 +202,26 @@ function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company
  * Festschreiben: Nummer ziehen, PDF und XML erzeugen, sperren und buchen – alles in einer
  * Transaktion. Schlägt etwas fehl, bleibt der Entwurf ohne Nummer und es entsteht keine Lücke.
  * `umsatzStand` ist der vereinnahmte Umsatz für die Rückfrage zur Kleinunternehmergrenze (`kleinunternehmerStand`).
+ * Mit `version` nur der Stand, den die Person gespeichert oder geladen hat (draft-version.ts).
  */
-export async function finalizeInvoice(actor: string, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung): Promise<Invoice> {
-  return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt));
-}
-
-/**
- * Verfahrensspalten beim Festschreiben. Ab #853 mindern Storno und Korrektur bereits Vereinnahmtes erst mit der
- * Rückzahlung; der Trigger invoices_reduction_rule verlangt das Kennzeichen. Ab #1312 zählen Rechnungen über § 4 und
- * Ausfuhr in Kz 48 bzw. 43 im Zeitraum der Leistung (Trigger invoices_exempt_rule).
- */
-function procedureColumns(invoice: Invoice) {
-  return {
-    advanceType: invoice.advanceType,
-    advanceAccounting: invoice.advanceAccounting,
-    replacesInvoiceId: invoice.replacesInvoiceId,
-    reductionRule: invoice.kind === "rechnung" ? null : ("rueckgewaehr" as const),
-    exemptRule: exemptRule(invoice),
-  };
-}
-
-function documentReference(invoice: Pick<Invoice, "number" | "issueDate"> | null | undefined) {
-  return invoice?.number ? { number: invoice.number, issueDate: invoice.issueDate } : null;
+export async function finalizeInvoice(
+  actor: string,
+  id: string,
+  umsatzStand: UmsatzStand,
+  bestaetigt?: UmsatzgrenzeBestaetigung,
+  version?: string,
+): Promise<Invoice> {
+  return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt, version));
 }
 
 /** Festschreiben in einer laufenden Transaktion; prüft dort, was finalizeIssues meldet */
-export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung): Promise<Invoice> {
+export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung, version?: string): Promise<Invoice> {
   // Angebote zuerst (lockQuotes): Die Prüfungen gegen andere Rechnungen desselben Angebots laufen erst unter der Sperre
   const [peek] = await tx.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, id));
   const quoteIds = await lockQuotes(tx, await quotesTouching(tx, [id, peek?.correctsId]));
   let invoice = await lockDraft(tx, id);
+  // Vor dem Kurs unten: Der schreibt selbst in den Entwurf
+  await assertDraftVersion(tx, "rechnung", id, version, (message) => new InvoiceError(message));
   await assertQuotesLocked(tx, quoteIds, [id, invoice.correctsId]);
   // Inzwischen veröffentlichten Kurs übernehmen, bevor geprüft wird
   if (await applyRateToDraft(tx, invoice)) invoice = await lockDraft(tx, id);

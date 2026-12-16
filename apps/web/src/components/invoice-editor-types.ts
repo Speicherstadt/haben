@@ -11,7 +11,7 @@ import type {
   OutgoingTaxDetails,
   TaxBreakdown,
 } from "@haben/core";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
 import type { KIND_TITLE } from "../lib/invoice.ts";
@@ -85,11 +85,20 @@ export type EditorInitial = Omit<DraftInput, "lines"> & {
   paymentPlanInConfirmation?: boolean;
 };
 
+/**
+ * Stand des Entwurfs, den der Editor zeigt (draft-version.ts), und die laufende Änderung an den Anhängen: Speichern und
+ * Festschreiben warten auf sie, sonst schickten sie den Stand von davor. Sie liefert, ob alles gelang; sonst fehlte dem
+ * festgeschriebenen Beleg eine Datei, ohne dass es jemand merkt
+ */
+export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObject<Promise<boolean> | null> };
+
 /** Props von InvoiceEditor */
 export type InvoiceEditorProps = {
   /** Vom Aufrufer, wenn er den Editor nach dem Speichern per `key` neu aufsetzt: sonst ginge die Meldung dabei verloren */
   action?: ReturnType<typeof useAction>;
   id: string | null;
+  /** Stand des geladenen Entwurfs (draft-version.ts); festgeschrieben wird nur er oder der zuletzt hier gespeicherte */
+  version?: string | null;
   kind: keyof typeof KIND_TITLE;
   /** Beim Angebot zusätzlich Gültigkeit und Zahlungsplan; Zahlungsziel und Format spielen dort keine Rolle */
   initial: EditorInitial;
@@ -134,8 +143,11 @@ export type InvoiceEditorProps = {
   rateInfo?: string | null;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
-  /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
-  attachments?: (aufklappen: Aufklappen) => ReactNode;
+  /**
+   * Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem
+   * gespeicherten Entwurf. `stand`: Stand, den der Editor zeigt; Anhänge führen ihn mit (draft-version.ts)
+   */
+  attachments?: (aufklappen: Aufklappen, stand: EntwurfsStand) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */
