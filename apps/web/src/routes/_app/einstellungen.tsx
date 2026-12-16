@@ -1,3 +1,4 @@
+import { tabTitel } from "../../lib/tab-titel.ts";
 import { isEinzelunternehmen, isKapitalgesellschaft } from "@haben/core";
 import { currentFilingPeriod } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
@@ -179,7 +180,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
     };
   },
   head: () => ({
-    meta: [{ title: "Einstellungen · Haben" }],
+    meta: [{ title: tabTitel("Einstellungen") }],
     links: [reportStyles, ...verbindungenStyles].map((href) => ({ rel: "stylesheet", href })),
   }),
   // feld: In dieses Feld der Firmendaten geht der Fokus beim Laden, etwa vom Hinweis „In den Firmendaten fehlen …“

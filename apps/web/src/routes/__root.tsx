@@ -1,3 +1,4 @@
+import { tabTitel } from "../lib/tab-titel.ts";
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { syncThemeColor, THEME_SCRIPT } from "../lib/theme.ts";
@@ -14,7 +15,7 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#16211C" },
       // Eine Instanz gehört nicht in Suchmaschinen (zusammen mit X-Robots-Tag, security-headers.ts)
       { name: "robots", content: "noindex" },
-      { title: "Haben" },
+      { title: tabTitel() },
     ],
     links: [
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
