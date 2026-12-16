@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { migrieren, migrationsDb } from "./test-migrationen.ts";
 
@@ -75,7 +75,10 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
       art: "minijob",
       monatsgehalt: 52000,
     });
+    // Vor dem Update gibt es noch keine externen Abrechnungen. Nur für den alten Lohnlauf ausblenden.
+    const extern = vi.spyOn(await import("../modules/lohn/extern.ts"), "externeImMonat").mockResolvedValueOnce([]);
     await lohn.abrechnen("test", { year: 2026, month: 2, zahltag: "2026-02-26" });
+    extern.mockRestore();
     await sql`update employees set art='beschaeftigt' where id=${zuC}`;
     const [e] = await sql`insert into employees (personalnummer,vorname,nachname,geburtsdatum,art,monatsgehalt,eintritt,austritt)
       values (3,'Jan','Test','1990-01-01','beschaeftigt',400000,'2026-01-01','2026-02-28') returning id`;
@@ -253,5 +256,53 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
       { zahltag: "2026-11-30", stufe: "B" },
       { zahltag: "2026-11-26", stufe: "C" },
     ]);
+  });
+  it("sperrt den festgeschriebenen C-Monat auch für das Lohnbüro", async () => {
+    await expect(
+      lohn.bucheExterneAbrechnung(
+        "test",
+        { employeeId, monat: "2026-10", bezug: "laufend", brutto: 100, lohnsteuer: 0, auszahlung: 100 },
+        { bytes: pdf, filename: "Oktober.pdf" },
+      ),
+    ).rejects.toThrow(/festgeschrieben/);
+    await expect(sql`insert into external_payslips (employee_id, year, month, bezug, art, brutto, lohnsteuer, soli, kirchensteuer,
+      sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, auszahlung, sha256, filename, mime_type, size)
+      values (${employeeId}, 2026, 10, 'sonstig', 'beschaeftigt', 100, 0, 0, 0, 0, 0, 0, 100, 'x', 'x.pdf', 'application/pdf', 1)`).rejects.toThrow(
+      /Abrechnung von Haben/,
+    );
+  });
+
+  it("bucht neben dem archivierten C-Entwurf nur die Abrechnung des Lohnbüros und lässt den Bestand auch beim Storno unberührt", async () => {
+    const id = await lohn.bucheExterneAbrechnung(
+      "test",
+      {
+        employeeId,
+        monat: "2026-11",
+        bezug: "laufend",
+        brutto: 300000,
+        lohnsteuer: 33000,
+        svArbeitnehmer: 61000,
+        svArbeitgeber: 63000,
+        auszahlung: 206000,
+      },
+      { bytes: pdf, filename: "November.pdf" },
+    );
+    const zeile = (await lohn.monatsuebersicht(2026, 11)).zeilen.find((z) => z.employee.id === employeeId);
+    expect(zeile).toMatchObject({ hatAktiveAbrechnung: false, vorschau: null, payslips: [{ id: entwurf, stufe: "C", lockedAt: null }], extern: [{ id }] });
+    const vorschau = await lohn.lohnVorschau(heute, "2026-12-31");
+    expect(vorschau.anteile.filter((a) => a.monat === 11 && a.herkunft === "gebucht")).toMatchObject([
+      { betrag: 206000, sozialversicherung: 124000, einzugsstelle: { name: "Testkasse" } },
+    ]);
+    expect(vorschau.anteile.filter((a) => a.monat === 12 && a.herkunft === "fortgeschrieben")).toMatchObject([{ betrag: 206000 }]);
+    const abschluss = await abschlussModul.jahresabschluss(2026, "2027-01-10");
+    expect(abschluss.issues?.filter((i) => i.text.includes("Max Beispiel: Lohn") && i.text.includes("11"))).toMatchObject([
+      { tone: "hinweis", text: expect.stringContaining("extern abgerechnet und gebucht") },
+    ]);
+    await lohn.storniereExterneAbrechnung("test", { id }, heute);
+    expect((await lohn.monatsuebersicht(2026, 11)).zeilen.find((z) => z.employee.id === employeeId)?.extern).toEqual([]);
+    expect(await sql`select * from payslips where employee_id = ${employeeId} order by month`).toEqual(
+      vorher.abrechnungen.filter((a) => a.employee_id === employeeId),
+    );
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });
 });

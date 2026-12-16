@@ -14,9 +14,12 @@ test("Einzelunternehmen: Lohn ohne Gesellschafter-Geschäftsführer, Journal ohn
   // Einen Gesellschafter-Geschäftsführer gibt es nur in einer Kapitalgesellschaft; der Lohn des Inhabers ist eine Entnahme
   await gehe(page, "/lohn/mitarbeiter/neu");
   const art = page.getByLabel("Art der Beschäftigung");
-  await expect(art.getByRole("option")).toHaveText(["Minijob (geringfügig entlohnt)"]);
+  await expect(art.getByRole("option")).toHaveText(["Minijob (geringfügig entlohnt)", "Nur extern abgerechnet"]);
   await expect(art).toHaveValue("minijob");
   await expect(page.getByLabel("Statusfeststellung (§ 7a SGB IV)")).toHaveCount(0);
+  await art.selectOption("extern");
+  await expect(page.getByLabel("Monatsgehalt brutto in Euro")).toHaveCount(0);
+  await expect(page.getByLabel("Steuerklasse")).toHaveCount(0);
 
   // Eröffnung und Ausschüttung entstehen nur in GmbH und UG; die Auswahl der Herkunft bietet nur, was im Monat vorkommt (#1974)
   await gehe(page, "/buchungen");

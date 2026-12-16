@@ -4,10 +4,13 @@ import { authMiddleware } from "../middleware.ts";
 import {
   abrechnen,
   abrechnenSchema,
+  bucheExterneAbrechnung,
   employeeSchema,
   entwurfLoeschen,
   entwurfNeuBerechnen,
   entwurfSchema,
+  externeAbrechnungen,
+  externStornoSchema,
   festschreiben,
   festschreibenSchema,
   getEmployee,
@@ -19,7 +22,10 @@ import {
   saveLohnVermerke,
   stornieren,
   stornoSchema,
+  storniereExterneAbrechnung,
 } from "../modules/lohn/index.ts";
+import { UserError } from "../errors.ts";
+import { MAX_DOCUMENT_SIZE } from "../grenzen.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -51,7 +57,37 @@ export const getMitarbeiter = createServerFn({ method: "GET" })
   .validator(detailId)
   .handler(async ({ data }) => {
     const e = await getEmployee(data);
-    return e ? { ...e, createdAt: undefined, updatedAt: undefined } : null;
+    return e ? { ...e, createdAt: undefined, updatedAt: undefined, extern: await externeAbrechnungen(e.id) } : null;
+  });
+
+/** Abrechnung des Lohnbüros buchen (#2159): Beträge als JSON im Feld „daten“, die Abrechnung als Datei */
+export const bucheExterneAbrechnungFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new UserError("FormData erwartet");
+    const datei = data.get("datei");
+    if (!(datei instanceof File) || datei.size === 0) throw new UserError("Die Abrechnung als PDF oder Bild fehlt.");
+    if (datei.size > MAX_DOCUMENT_SIZE) throw new UserError("Die Datei der Abrechnung ist größer als 20 MB.");
+    const roh = data.get("daten");
+    if (typeof roh !== "string") throw new UserError("Die Angaben zur Abrechnung fehlen.");
+    try {
+      // Die Beträge prüft das Modul (externeAbrechnungSchema)
+      return { daten: JSON.parse(roh) as Parameters<typeof bucheExterneAbrechnung>[1], datei };
+    } catch {
+      throw new UserError("Die Angaben zur Abrechnung sind kein gültiges JSON.");
+    }
+  })
+  .handler(async ({ data, context }) => {
+    const bytes = new Uint8Array(await data.datei.arrayBuffer());
+    return { id: await bucheExterneAbrechnung(context.user.id, data.daten, { bytes, filename: data.datei.name }) };
+  });
+
+export const storniereExterneAbrechnungFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(externStornoSchema)
+  .handler(async ({ data, context }) => {
+    await storniereExterneAbrechnung(context.user.id, data, today());
+    return { ok: true };
   });
 
 export const saveMitarbeiterFn = createServerFn({ method: "POST" })

@@ -2,7 +2,7 @@ import { type Bundesland, MONTHS, monatsgrenzen } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { LohnVermerk } from "../../db/schema.ts";
-import { berechne, gebuchteAbrechnungen, ohneAlteEntwuerfe, type Employee } from "../lohn/index.ts";
+import { berechne, externeImJahr, gebuchteAbrechnungen, laufenderLohnFehlt, vermerkImMonat, ohneAlteEntwuerfe, type Employee } from "../lohn/index.ts";
 import type { AbschlussHinweis } from "./abschluss.ts";
 
 type Abrechnung = { year: number; month: number; lockedAt: Date | null; storno: string | null; gebucht: boolean };
@@ -27,27 +27,52 @@ function vermerkHinweis(name: string, v: LohnVermerk, monate: string[]): Abschlu
   const zeitraum = v.bis ? `${monatsname(v.von)} bis ${monatsname(v.bis)}` : `ab ${monatsname(v.von)}`;
   const text =
     v.grund === "extern"
-      ? `${name} für Monat ${monate.join(", ")} laut Vermerk extern abgerechnet (${zeitraum}); hier nicht geprüft.`
+      ? `${name} für Monat ${monate.join(", ")} laut Vermerk extern abgerechnet (${zeitraum}), in Haben nicht gebucht; hier nicht geprüft.`
       : `${name} für Monat ${monate.join(", ")} laut Vermerk ruhend, ohne Lohn (${zeitraum}).`;
   return { tone: "hinweis", text };
 }
 
-/** Entscheidung in #2120: https://github.com/Speicherstadt/haben/issues/2120#issuecomment-7258177268 */
-function hinweiseProPerson(e: Employee, year: number, land: Bundesland | null, slips: Abrechnung[]): AbschlussHinweis[] {
+/**
+ * Entscheidung in #2120: https://github.com/Speicherstadt/haben/issues/2120#issuecomment-7258177268. Ein Monat mit
+ * gebuchtem externem laufendem Lohn (#2159) ist erledigt; eine Abrechnung von Haben kann es daneben nicht geben (Datenbank-Trigger).
+ * Ein extern gebuchter sonstiger Bezug allein erledigt den Monat nicht: Haben kann ihn daneben nicht selbst rechnen, also
+ * fehlt im Beschäftigungsmonat ohne Vermerk der laufende Lohn, außer bei reiner Tantieme (#2159).
+ */
+function hinweiseProPerson(
+  e: Employee,
+  year: number,
+  land: Bundesland | null,
+  slips: Abrechnung[],
+  externe: { month: number; bezug: string }[],
+): AbschlussHinweis[] {
   // Auch stornierte Festschreibungen markieren den Beginn; ein Storno macht frühere Haben-Monate nicht extern.
   const beginn = Math.min(...slips.filter((p) => p.lockedAt).map(zeitraum));
   const fehlend: string[] = [];
   const ungebucht: string[] = [];
   const extern: string[] = [];
+  const gebuchtExtern: string[] = [];
+  const ohneLaufend: string[] = [];
   const issues: AbschlussHinweis[] = [];
   const vermerkt = new Map<LohnVermerk, string[]>();
   const vermerken = (v: LohnVermerk, mm: string) => vermerkt.set(v, [...(vermerkt.get(v) ?? []), mm]);
   const name = `${e.vorname} ${e.nachname}: Lohn ${year}`;
   for (let month = 1; month <= 12; month++) {
     const mm = String(month).padStart(2, "0");
-    const monat = `${year}-${mm}`;
+    const externImMonat = externe.filter((x) => x.month === month);
+    if (externImMonat.some((x) => x.bezug === "laufend")) {
+      gebuchtExtern.push(mm);
+      continue;
+    }
     // Ohne gültige Haben-Abrechnung im Monat ersetzt der Vermerk die Sperre; Entwürfe und Ungebuchtes sperren weiter.
-    const vermerk = e.lohnVermerke.find((v) => v.von <= monat && (v.bis === null || monat <= v.bis));
+    const vermerk = vermerkImMonat(e, year, month);
+    if (externImMonat.length) {
+      if (vermerk) {
+        const grund = vermerk.grund === "extern" ? "extern abgerechnet" : "ruhend";
+        issues.push({ tone: "hinweis", text: `${name} für Monat ${mm}, sonstiger Bezug extern gebucht. Für den laufenden Lohn gilt der Vermerk „${grund}“.` });
+      } else if (laufenderLohnFehlt(e, year, month)) ohneLaufend.push(mm);
+      else gebuchtExtern.push(mm);
+      continue;
+    }
     const vorhanden = slips.filter((p) => p.year === year && p.month === month);
     if (vorhanden.length) {
       const aktuell = vorhanden.filter((p) => !p.storno);
@@ -76,8 +101,15 @@ function hinweiseProPerson(e: Employee, year: number, land: Bundesland | null, s
     else issues.push({ tone: "hinweis", text: `${name}, Monat ${mm}: ${r.meldung} Externe Abrechnung prüfen.` });
   }
   for (const [v, monate] of vermerkt) issues.push(vermerkHinweis(name, v, monate));
+  if (gebuchtExtern.length) issues.push({ tone: "hinweis", text: `${name} für Monat ${gebuchtExtern.join(", ")} extern abgerechnet und gebucht.` });
   if (extern.length) {
     issues.unshift({ tone: "hinweis", text: `${name} für Monat ${extern.join(", ")} gilt als extern; die externe Abrechnung ist hier nicht geprüft.` });
+  }
+  if (ohneLaufend.length) {
+    issues.unshift({
+      tone: "fehler",
+      text: `${name} für Monat ${ohneLaufend.join(", ")}: extern ist nur ein sonstiger Bezug gebucht, der laufende Lohn fehlt. Die Abrechnung des Lohnbüros für den Monat ebenfalls extern buchen.`,
+    });
   }
   if (fehlend.length) issues.unshift({ tone: "fehler", text: `${name} fehlt oder ist noch nicht endgültig für Monat ${fehlend.join(", ")}.` });
   if (ungebucht.length) {
@@ -102,6 +134,8 @@ export async function lohnAbschlussHinweise(year: number, land: Bundesland | nul
         and(lte(e.eintritt, `${year}-12-31`), or(isNull(e.austritt), gte(e.austritt, `${year}-01-01`))),
         // Bestehende Entwürfe und Stornos dürfen durch nachträglich geänderte Beschäftigungsdaten nicht verschwinden.
         inArray(e.id, q.select({ id: p.employeeId }).from(p).where(eq(p.year, year))),
+        // Externe Abrechnungen auch nach dem Austritt, etwa eine Tantieme
+        inArray(e.id, q.select({ id: schema.externalPayslips.employeeId }).from(schema.externalPayslips).where(eq(schema.externalPayslips.year, year))),
       ),
     );
   if (!employees.length) return [];
@@ -124,12 +158,14 @@ export async function lohnAbschlussHinweise(year: number, land: Bundesland | nul
     slips.map((p) => p.id),
     q,
   );
+  const externe = await externeImJahr(year, q);
   return employees.flatMap((e) =>
     hinweiseProPerson(
       e,
       year,
       land,
       slips.filter((p) => p.employeeId === e.id).map((p) => ({ ...p, gebucht: gebucht.has(p.id) })),
+      externe.filter((x) => x.employeeId === e.id),
     ),
   );
 }

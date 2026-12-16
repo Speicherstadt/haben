@@ -7,6 +7,7 @@ export const BESCHAEFTIGUNGSARTEN = {
   ggf: "Gesellschafter-Geschäftsführer ohne SV-Pflicht",
   minijob: "Minijob (geringfügig entlohnt)",
   beschaeftigt: "Sozialversicherungspflichtig beschäftigt",
+  extern: "Nur extern abgerechnet",
 } as const;
 
 export type Beschaeftigungsart = keyof typeof BESCHAEFTIGUNGSARTEN;

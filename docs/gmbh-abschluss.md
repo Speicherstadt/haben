@@ -100,7 +100,7 @@ Hat die Bilanz eine Vorjahresspalte, steht der Vorjahresstichtag darunter; was d
 Unter **Offene Punkte** stehen:
 
 - die sperrenden Fehler;
-- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht.
+- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind. [Extern gebuchter laufender Lohn](lohn.md#extern-abgerechnet) erledigt den Monat. Wann ein sonstiger Bezug allein genügt, steht unter [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben).
 
 Bilanzfehler sperren auch das Senden der E-Bilanz und, solange das Jahr offen ist, der Körperschaft- und Gewerbesteuererklärung; in einem abgeschlossenen Jahr stehen sie bei den Erklärungen als Hinweis.
 

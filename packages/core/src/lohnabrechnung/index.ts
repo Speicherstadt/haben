@@ -150,10 +150,13 @@ function steuern(e: LohnabrechnungEingabe, entgelt: Cents): Fehler | { lohnsteue
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
   const s = e.stammdaten;
-  if (s.art === "beschaeftigt") return fehler("nicht-unterstuetzt", "Bitte sozialversicherungspflichtig Beschäftigte extern abrechnen.");
+  if (s.art === "beschaeftigt" || s.art === "extern") return fehler("nicht-unterstuetzt", "Bitte sozialversicherungspflichtig Beschäftigte extern abrechnen.");
   const entgelt = e.entgelt ?? s.monatsgehalt;
   const zeitraum = pruefeZeitraum(e);
   if (zeitraum) return zeitraum;
+  // Ohne Monatsgehalt rechnet das Lohnbüro (#2159): Haben bucht dessen Abrechnung, rechnet aber nicht selbst
+  if (s.monatsgehalt === 0)
+    return fehler("nicht-unterstuetzt", "Ohne Monatsgehalt rechnet Haben den Monat nicht; die Abrechnung des Lohnbüros wird extern gebucht.");
   const ungueltig = pruefeBetraege(s, entgelt);
   if (ungueltig) return fehler("ungueltig", `${ungueltig}.`);
   const offen = nichtUnterstuetzt(s);

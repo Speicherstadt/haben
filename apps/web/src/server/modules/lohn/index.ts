@@ -21,7 +21,6 @@ export {
 export { searchEmployees, type EmployeeHit } from "./search.ts";
 export {
   abrechnen,
-  ohneAlteEntwuerfe,
   berechne,
   abrechnenSchema,
   entwurfLoeschen,
@@ -34,7 +33,19 @@ export {
   stornoSchema,
 } from "./payroll.ts";
 export { abrechnungDatei, lohnkontoDatei, lohnkontoDesJahres } from "./lohnkonto.ts";
-export { gebuchteAbrechnungen, nachbuchen, offeneLohnverbindlichkeit } from "./buchung.ts";
+export { ohneAlteEntwuerfe, gebuchteAbrechnungen, nachbuchen, offeneLohnverbindlichkeit } from "./buchung.ts";
+export {
+  bucheExterneAbrechnung,
+  externeAbrechnungDatei,
+  externeAbrechnungen,
+  externeAbrechnungSchema,
+  externeImJahr,
+  laufenderLohnFehlt,
+  vermerkImMonat,
+  externStornoSchema,
+  storniereExterneAbrechnung,
+  type ExterneAbrechnungMitStorno,
+} from "./extern.ts";
 export { lohnStand, lohnVorschau, type LohnVorschau } from "./vorschau.ts";
 export { svLohnDaten, type SvLohnDaten, type SvMitarbeiter } from "./sv-daten.ts";
 export {

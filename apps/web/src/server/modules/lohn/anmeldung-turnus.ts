@@ -1,4 +1,4 @@
-import { ersterVollerMonat, lstaTurnusVorschlag, volleMonateImJahr, type LstaTurnus, type LstaTurnusVorschlag } from "@haben/core";
+import { ersterVollerMonat, monthOfDate, lstaTurnusVorschlag, volleMonateImJahr, type LstaTurnus, type LstaTurnusVorschlag } from "@haben/core";
 import { and, asc, eq, isNotNull, isNull, min, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -7,15 +7,27 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
  * oder des ersten vollen Monats, Einstellung und schon gesendete Anmeldungen (anmeldung.ts).
  */
 
-/** Lohnsteuer der festgeschriebenen, nicht stornierten Abrechnungen eines Lohnzahlungszeitraums (Jahr, optional Monat) */
-async function lohnsteuerFuer(year: number, month: number | null, q: Db | Tx): Promise<number> {
+/**
+ * § 41a Abs. 2 EStG (https://www.gesetze-im-internet.de/estg/__41a.html): Die abzuführende Lohnsteuer
+ * bestimmt den Turnus. Nur für diesen Vorschlag auch die Beträge des Lohnbüros berücksichtigen (#2159).
+ * Ohne Abrechnung ist die Steuer des ersten vollen Monats noch unbekannt.
+ */
+async function lohnsteuerFuer(year: number, month: number | null, q: Db | Tx): Promise<number | null> {
   const p = schema.payslips;
-  const [row] = await q
-    .select({ summe: sql<string>`coalesce(sum(${p.lohnsteuer}), 0)` })
+  const x = schema.externalPayslips;
+  const c = schema.externalPayslipCancellations;
+  const [intern] = await q
+    .select({ summe: sql<string | null>`sum(${p.lohnsteuer})` })
     .from(p)
     .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
     .where(and(isNotNull(p.lockedAt), isNull(schema.payslipCancellations.id), eq(p.year, year), month === null ? undefined : eq(p.month, month)));
-  return Number(row?.summe ?? 0);
+  const [extern] = await q
+    .select({ summe: sql<string | null>`sum(${x.lohnsteuer})` })
+    .from(x)
+    .leftJoin(c, eq(c.externalPayslipId, x.id))
+    .where(and(isNull(c.id), eq(x.year, year), month === null ? undefined : eq(x.month, month)));
+  if (intern?.summe == null && extern?.summe == null) return null;
+  return Number(intern?.summe ?? 0) + Number(extern?.summe ?? 0);
 }
 
 /**
@@ -32,28 +44,20 @@ async function turnusVorschlag(year: number, q: Db | Tx): Promise<LstaTurnusVors
   if (!bekannt) {
     // Ein älterer Betrieb: das Vorjahr nur, wenn Haben es ganz führt
     if (start > `${year - 1}-01-01`) return null;
-    return lstaTurnusVorschlag({ year, vorjahr: { lohnsteuer: await lohnsteuerFuer(year - 1, null, q), monate: 12 }, ersterVollerMonat: null });
+    return lstaTurnusVorschlag({ year, vorjahr: { lohnsteuer: (await lohnsteuerFuer(year - 1, null, q)) ?? 0, monate: 12 }, ersterVollerMonat: null });
   }
   if (Number(start.slice(0, 4)) > year) return null;
   const monate = volleMonateImJahr(start, year - 1);
   if (Number(start.slice(0, 4)) < year && monate > 0) {
-    return lstaTurnusVorschlag({ year, vorjahr: { lohnsteuer: await lohnsteuerFuer(year - 1, null, q), monate }, ersterVollerMonat: null });
+    return lstaTurnusVorschlag({ year, vorjahr: { lohnsteuer: (await lohnsteuerFuer(year - 1, null, q)) ?? 0, monate }, ersterVollerMonat: null });
   }
   // Im Vorjahr noch nicht (oder keinen vollen Monat) bestanden: erster voller Kalendermonat nach der Eröffnung, sobald
   // er abgerechnet ist
   const monat = ersterVollerMonat(start);
-  const p = schema.payslips;
-  const [abgerechnet] = await q
-    .select({ id: p.id })
-    .from(p)
-    .where(and(isNotNull(p.lockedAt), eq(p.year, Number(monat.slice(0, 4))), eq(p.month, Number(monat.slice(5, 7)))))
-    .limit(1);
-  if (!abgerechnet) return null;
-  return lstaTurnusVorschlag({
-    year,
-    vorjahr: null,
-    ersterVollerMonat: { lohnsteuer: await lohnsteuerFuer(Number(monat.slice(0, 4)), Number(monat.slice(5, 7)), q), monat },
-  });
+  const erster = monthOfDate(monat);
+  const lohnsteuer = await lohnsteuerFuer(erster.year, erster.month, q);
+  if (lohnsteuer === null) return null;
+  return lstaTurnusVorschlag({ year, vorjahr: null, ersterVollerMonat: { lohnsteuer, monat } });
 }
 
 export interface TurnusStand {

@@ -1,12 +1,14 @@
 import { Link, createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { currentYear, isKapitalgesellschaft } from "@haben/core";
+import { ExterneAbrechnungen } from "../../../../components/lohn/ExterneAbrechnungen.tsx";
 import { formatDate } from "../../../../lib/format.ts";
 import { LohnVermerke } from "../../../../components/LohnVermerke.tsx";
 import { beschaeftigungsartenFor, MitarbeiterForm } from "../../../../components/MitarbeiterForm.tsx";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../../lib/use-action.ts";
 import { getMitarbeiter, saveMitarbeiterFn } from "../../../../server/functions/lohn.ts";
+import styles from "../../../../styles/auswertungen.css?url";
 
 export const Route = createFileRoute("/_app/lohn/mitarbeiter/$id")({
   loader: async ({ params }) => {
@@ -14,7 +16,11 @@ export const Route = createFileRoute("/_app/lohn/mitarbeiter/$id")({
     if (!mitarbeiter) throw notFound();
     return mitarbeiter;
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData ? `${loaderData.vorname} ${loaderData.nachname}` : "Mitarbeiter"} · Haben` }] }),
+  head: ({ loaderData }) => ({
+    meta: [{ title: `${loaderData ? `${loaderData.vorname} ${loaderData.nachname}` : "Mitarbeiter"} · Haben` }],
+    // Tabelle der externen Abrechnungen (report-table)
+    links: [{ rel: "stylesheet", href: styles }],
+  }),
   component: MitarbeiterPage,
 });
 
@@ -59,8 +65,9 @@ function MitarbeiterPage() {
         ) : (
           <>
             <p className="muted small" style={{ margin: 0 }}>
-              Änderungen gelten für neue Abrechnungen. Festgeschriebene Abrechnungen behalten den Stand, mit dem sie gerechnet sind; Entwürfe rechnest du nach
-              einer Änderung neu.
+              {m.art === "extern"
+                ? "Die Abrechnung des Lohnbüros buchst du unter „Extern abgerechnet“."
+                : "Änderungen gelten für neue Abrechnungen. Festgeschriebene Abrechnungen behalten den Stand der Berechnung. Entwürfe rechnest du nach einer Änderung neu."}
             </p>
             <MitarbeiterForm
               initial={m}
@@ -77,6 +84,7 @@ function MitarbeiterPage() {
             <NoticeBanner notice={notice} />
           </>
         )}
+        <ExterneAbrechnungen m={m} />
         <LohnVermerke id={m.id} vermerke={m.lohnVermerke} />
       </div>
     </>

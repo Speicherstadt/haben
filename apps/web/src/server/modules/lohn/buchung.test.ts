@@ -238,7 +238,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
     const umsatz = async (amount: number) => (await sql`select id from bank_transactions where amount = ${amount}`)[0]!.id as string;
     // Ohne festgeschriebene Abrechnung keine Lohnzahlung, etwa für eine Entnahme des Inhabers
     await expect(bank.allocate(actor, { kind: "lohn", transactionId: await umsatz(-500_00), amount: -500_00 })).rejects.toThrow(
-      /erst zuordnen, wenn eine Lohnabrechnung festgeschrieben ist/,
+      /erst zuordnen, wenn eine Lohnabrechnung festgeschrieben oder die eines Lohnbüros gebucht ist/,
     );
 
     const { payslipId } = await festgeschrieben(MINIJOB);

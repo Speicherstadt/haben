@@ -617,7 +617,6 @@
   },
   "apps/web/src/server/modules/lohn/anmeldung-turnus.ts": {
     "`${year - 1}-01-01`": 1,
-    "monat.slice(0, 4)": 2,
     "start.slice(0, 4)": 2
   },
   "apps/web/src/server/modules/lohn/anmeldung.ts": {

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { type Bundesland, lohnabrechnung, type LohnabrechnungErgebnis, monatsgrenzen, monatsname, inCents } from "@haben/core";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -9,6 +9,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { abrechnungPdf } from "./abrechnung-pdf.ts";
 import { bucheAbrechnung, bucheStorno, gebuchteAbrechnungen } from "./buchung.ts";
 import { type Employee, fehlendeAngaben, hinweiseZuStammdaten, LohnError, payslipMitarbeiter } from "./employees.ts";
+import { externeImMonat, laufenderLohnFehlt } from "./extern.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 /*
@@ -19,12 +20,6 @@ import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
  */
 
 export type Payslip = typeof schema.payslips.$inferSelect;
-
-/** Für Auswertungen zählen frühere Abrechnungen der Stufe C erst ab der Festschreibung. */
-export function ohneAlteEntwuerfe() {
-  const p = schema.payslips;
-  return or(isNotNull(p.lockedAt), ne(p.stufe, "C"));
-}
 
 const monthSchema = z.object({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) });
 
@@ -124,22 +119,27 @@ function stand(payslips: PayslipMitStorno[]) {
   return { aktiv, offenStorniert };
 }
 
+/** Meldung für einen Beschäftigungsmonat, in dem extern nur ein sonstiger Bezug gebucht ist */
+export const NUR_SONSTIGER_BEZUG =
+  "Extern ist nur ein sonstiger Bezug gebucht; daneben rechnet Haben den Monat nicht. Den laufenden Lohn aus der Abrechnung des Lohnbüros ebenfalls extern buchen.";
+
 /**
  * Übersicht eines Monats: je beschäftigtem Mitarbeiter (und jedem mit Abrechnung im Monat) die Abrechnungen, und wo
  * keine aktive besteht, was die Rechnung jetzt ergäbe oder warum sie nicht geht
  */
 export async function monatsuebersicht(year: number, month: number) {
-  const [company, employees, payslips, [run]] = await Promise.all([
+  const [company, employees, payslips, externe, [run]] = await Promise.all([
     loadCompany(),
     beschaeftigteImMonat(year, month, db),
     payslipsImMonat(year, month, db),
+    externeImMonat(year, month, db),
     db
       .select()
       .from(schema.payrollRuns)
       .where(and(eq(schema.payrollRuns.year, year), eq(schema.payrollRuns.month, month))),
   ]);
-  // Auch wer nicht mehr beschäftigt ist, aber im Monat eine Abrechnung hat
-  const ids = new Set([...employees.map((e) => e.id), ...payslips.map((p) => p.employeeId)]);
+  // Auch wer nicht mehr beschäftigt ist, aber im Monat eine Abrechnung hat, etwa eine Tantieme nach dem Austritt
+  const ids = new Set([...employees.map((e) => e.id), ...payslips.map((p) => p.employeeId), ...externe.map((x) => x.employeeId)]);
   const alle =
     ids.size > employees.length
       ? await db
@@ -153,7 +153,17 @@ export async function monatsuebersicht(year: number, month: number) {
     .map((e) => {
       const eigene = payslips.filter((p) => p.employeeId === e.id);
       const { aktiv } = stand(eigene);
-      const vorschau = aktiv || e.art === "beschaeftigt" ? null : company.bundesland ? berechne(e, year, month, company.bundesland) : null;
+      const extern = externe.filter((x) => x.employeeId === e.id).map(({ employeeId: _, ...x }) => x);
+      // Extern abgerechnet (#2159): Haben rechnet den Monat nicht, also auch keine Vorschau. Steht im Beschäftigungsmonat
+      // extern nur ein sonstiger Bezug, fehlt der laufende Lohn des Lohnbüros.
+      const vorschau =
+        aktiv || e.art === "beschaeftigt" || e.art === "extern" || extern.length > 0
+          ? null
+          : company.bundesland
+            ? berechne(e, year, month, company.bundesland)
+            : null;
+      const laufendFehlt =
+        !aktiv && extern.length > 0 && !extern.some((x) => x.bezug === "laufend") && laufenderLohnFehlt(e, year, month) ? NUR_SONSTIGER_BEZUG : null;
       return {
         employee: { id: e.id, personalnummer: e.personalnummer, name: `${e.vorname} ${e.nachname}`, art: e.art },
         hatAktiveAbrechnung: Boolean(aktiv),
@@ -164,6 +174,8 @@ export async function monatsuebersicht(year: number, month: number) {
           veraltet: p.stufe !== "C" && !p.lockedAt && veraltet(p, e),
           gebucht: gebucht.has(p.id),
         })),
+        extern,
+        laufendFehlt,
         vorschau:
           vorschau &&
           (vorschau.ok
@@ -212,11 +224,12 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
   return withActor(actor, async (tx) => {
     // Zuerst die Zeilen sperren, dann schreiben (Reihenfolge der Sperren, docs/architektur.md)
     const alle = await beschaeftigteImMonat(year, month, tx, true);
-    const employees = alle.filter((e) => e.art !== "beschaeftigt");
+    const employees = alle.filter((e) => e.art !== "beschaeftigt" && e.art !== "extern");
     if (alle.length && !employees.length)
       throw new LohnError("Keine intern abzurechnenden Mitarbeiter im Monat. Sozialversicherungspflichtig Beschäftigte bitte extern abrechnen.");
     const land = await bundesland(tx);
     const payslips = await payslipsImMonat(year, month, tx);
+    const extern = await externeImMonat(year, month, tx);
     const runId = await lohnlauf(tx, year, month, zahltag);
     // Ein geänderter Zahltag gilt auch für die bearbeitbaren Entwürfe des Monats
     await tx
@@ -240,7 +253,15 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
     let angelegt = 0;
     for (const e of employees) {
       const { aktiv, offenStorniert } = stand(payslips.filter((p) => p.employeeId === e.id));
-      if (aktiv) continue;
+      // Extern abgerechnet (#2159): Der Monat gehört dem Lohnbüro, Haben legt keinen Entwurf an (Datenbank-Trigger). Steht
+      // extern nur ein sonstiger Bezug, fehlt dessen laufender Lohn; das meldet der Lauf, statt still zu übergehen.
+      const externe = extern.filter((x) => x.employeeId === e.id);
+      if (aktiv || externe.some((x) => x.bezug === "laufend")) continue;
+      if (externe.length) {
+        if (!laufenderLohnFehlt(e, year, month)) continue;
+        fehler.push({ name: `${e.vorname} ${e.nachname}`, meldung: NUR_SONSTIGER_BEZUG });
+        continue;
+      }
       const r = berechne(e, year, month, land);
       if (!r.ok) {
         fehler.push({ name: `${e.vorname} ${e.nachname}`, meldung: r.meldung });

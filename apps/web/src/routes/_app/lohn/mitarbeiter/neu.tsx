@@ -29,7 +29,8 @@ function NeuerMitarbeiterPage() {
       </div>
       <div className="stack">
         <p className="muted small" style={{ margin: 0 }}>
-          Die Lohnsteuerabzugsmerkmale (ELStAM) überträgst du aus dem ELSTER-Portal; den Abruf über ELSTER gibt es noch nicht.
+          Für die interne Abrechnung überträgst du die Lohnsteuerabzugsmerkmale (ELStAM) aus dem ELSTER-Portal. Für sozialversicherungspflichtig Beschäftigte
+          wählst du „Nur extern abgerechnet“.
         </p>
         <MitarbeiterForm
           initial={{ ...NEUER_MITARBEITER, art: arten[0]! }}

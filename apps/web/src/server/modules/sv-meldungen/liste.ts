@@ -1,4 +1,4 @@
-import { type Beitragsnachweis, beitragsnachweis, type DeuevMeldung, meldungen, monatsgrenzen, monatsname, type SvPerson } from "@haben/core";
+import { type Beitragsnachweis, beitragsnachweis, type DeuevMeldung, meldungen, monatsgrenzen, monatsname, monthOfDate, type SvPerson } from "@haben/core";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import type { SvPortalWert } from "../../db/schema.ts";
 import { type SvLohnDaten, svLohnDaten } from "../lohn/index.ts";
@@ -31,6 +31,7 @@ export function beitragsnachweiseImMonat(d: ListenDaten, jahr: number, monat: nu
   // Bei einem Wechsel der Beschäftigungsart zählt im abgerechneten Monat allein der damalige Stand.
   const imLauf = d.abrechnungen.filter((a) => a.jahr === jahr && a.monat === monat);
   const abgerechnet = new Set(imLauf.map((a) => a.employeeId));
+  for (const x of d.externeMonate) if (x.year === jahr && x.month === monat) abgerechnet.add(x.employeeId);
   const abrechnungen = imLauf.filter((a) => a.person.lohn.art === "minijob");
   const ohneAbrechnung = d.mitarbeiter
     .filter((m) => m.person.lohn.art === "minijob" && imMonat(m.person, jahr, monat) && !abgerechnet.has(m.id))
@@ -53,7 +54,12 @@ export function alleMeldungen(d: ListenDaten, bisJahr: number): (DeuevMeldung & 
         steuernummer: d.steuernummer,
       },
       bisJahr,
-    ).map((meldung) => ({ ...meldung, employeeId: m.id })),
+    )
+      .filter((meldung) => {
+        const { year, month } = monthOfDate(meldung.anlass);
+        return !d.externeMonate.some((x) => x.employeeId === m.id && x.year === year && x.month === month);
+      })
+      .map((meldung) => ({ ...meldung, employeeId: m.id })),
   );
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { migrieren, migrationsDb } from "./test-migrationen.ts";
 
@@ -28,7 +28,10 @@ describe.skipIf(!testDatabaseUrl)("SV-Meldeportal nach Wechsel von B zu C vor de
         svNummer: "12120480m131",
       });
       const heute = "2026-10-21";
+      // Vor dem Update gibt es noch keine externen Abrechnungen. Nur für den alten Lohnlauf ausblenden.
+      const extern = vi.spyOn(await import("../modules/lohn/extern.ts"), "externeImMonat").mockResolvedValueOnce([]);
       await lohn.abrechnen("test", { year: 2026, month: 10, zahltag: "2026-10-28" });
+      extern.mockRestore();
       const [abrechnung] = await sql`select id from payslips`;
       await lohn.festschreiben("test", { id: abrechnung!.id }, heute);
       await sql`update employees set art='beschaeftigt', monatsgehalt=400000 where id=${id}`;

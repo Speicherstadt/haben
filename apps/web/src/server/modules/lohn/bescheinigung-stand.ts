@@ -3,7 +3,7 @@ import { lstbOhneSchnittstelle } from "@haben/elster";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { companyIssueSentences, loadCompany } from "../stammdaten/index.ts";
-import { ohneAlteEntwuerfe } from "./payroll.ts";
+import { ohneAlteEntwuerfe } from "./buchung.ts";
 
 /*
  * Stand der Lohnsteuerbescheinigungen (bescheinigung.ts): je Mitarbeiter und Jahr die Werte aus den festgeschriebenen

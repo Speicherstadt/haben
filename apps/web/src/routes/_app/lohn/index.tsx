@@ -60,8 +60,8 @@ function Abrechnen({ data }: { data: Data }) {
   const { busy, notice, setNotice, run } = useAction();
   const { year, month } = data.monat;
   const [zahltag, setZahltag] = useState(data.monat.zahltag ?? monatsgrenzen(year, month).letzter);
-  const intern = data.monat.zeilen.filter((z) => z.employee.art !== "beschaeftigt");
-  const offen = intern.filter((z) => !z.hatAktiveAbrechnung).length;
+  const intern = data.monat.zeilen.filter((z) => z.employee.art !== "beschaeftigt" && z.employee.art !== "extern");
+  const offen = intern.filter((z) => !z.hatAktiveAbrechnung && (!z.extern.length || z.laufendFehlt)).length;
 
   if (!intern.length && data.monat.zeilen.length) return null;
 
@@ -114,7 +114,7 @@ function Abrechnen({ data }: { data: Data }) {
 
 function MitarbeiterMonat({ zeile }: { zeile: Zeile }) {
   const headingId = useId();
-  const { employee, payslips, vorschau } = zeile;
+  const { employee, payslips, vorschau, extern, laufendFehlt } = zeile;
   return (
     <section className="card stack" aria-labelledby={headingId}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
@@ -125,13 +125,13 @@ function MitarbeiterMonat({ zeile }: { zeile: Zeile }) {
           Nr. {employee.personalnummer} · {BESCHAEFTIGUNGSARTEN[employee.art]}
         </span>
       </div>
-      {employee.art === "beschaeftigt" && !payslips.some((p) => p.lockedAt && !p.storno) && (
+      {(employee.art === "beschaeftigt" || employee.art === "extern") && !zeile.hatAktiveAbrechnung && !extern.length && (
         <p className="banner banner-info" role="note">
-          Bitte extern abrechnen lassen. Unter{" "}
+          Bitte extern abrechnen lassen. Auf der{" "}
           <Link to="/lohn/mitarbeiter/$id" params={{ id: employee.id }}>
-            Kein Lohn in Haben
+            Seite der Person
           </Link>{" "}
-          kannst du den Zeitraum vermerken.
+          kannst du die Abrechnung buchen oder den Zeitraum vermerken.
         </p>
       )}
       {vorschau && !vorschau.ok && (
@@ -146,6 +146,20 @@ function MitarbeiterMonat({ zeile }: { zeile: Zeile }) {
           Noch nicht abgerechnet; voraussichtlich {formatEuro(vorschau.brutto)} brutto, {formatEuro(vorschau.netto)} netto.
         </p>
       )}
+      {laufendFehlt && (
+        <div className="banner banner-danger" role="note">
+          Laufender Lohn fehlt: {laufendFehlt}
+        </div>
+      )}
+      {extern.map((x) => (
+        <p key={x.id} className="small" style={{ margin: 0 }}>
+          Extern abgerechnet und gebucht{x.bezug === "sonstig" ? " (sonstiger Bezug)" : ""}: {formatEuro(x.brutto)} brutto, {formatEuro(x.auszahlung)}{" "}
+          Auszahlung.{" "}
+          <Link to="/lohn/mitarbeiter/$id" params={{ id: employee.id }}>
+            Zur Abrechnung
+          </Link>
+        </p>
+      ))}
       {payslips.map((p, i) => <AbrechnungKarte key={p.id} p={p} nummer={i + 1} name={employee.name} />).reverse()}
     </section>
   );
@@ -201,7 +215,7 @@ function MitarbeiterListe({ data }: { data: Data }) {
                 </th>
                 <td data-label="Beschäftigung">{BESCHAEFTIGUNGSARTEN[e.art]}</td>
                 <td className="num" data-label="Monatsgehalt">
-                  {formatEuro(e.monatsgehalt)}
+                  {e.monatsgehalt > 0 ? formatEuro(e.monatsgehalt) : "extern"}
                 </td>
                 <td data-label="Zeitraum">{e.austritt ? `${formatDate(e.eintritt)} – ${formatDate(e.austritt)}` : `seit ${formatDate(e.eintritt)}`}</td>
                 <td data-label={`Lohnkonto ${jahr}`}>

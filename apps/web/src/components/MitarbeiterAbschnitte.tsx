@@ -10,7 +10,19 @@ import type { MitarbeiterFeld, MitarbeiterWerte, Texte } from "./mitarbeiter-pru
 type Eingabe = { value: string; onChange: (e: { target: { value: string } }) => void };
 
 /** Felder, die als Text direkt in den Werten stehen */
-type TextFeld = "vorname" | "nachname" | "strasse" | "plz" | "ort" | "steuerId" | "personengruppe" | "beitragsgruppen" | "taetigkeitsschluessel" | "svNummer";
+type TextFeld =
+  | "krankenkasse"
+  | "krankenkasseBetriebsnummer"
+  | "vorname"
+  | "nachname"
+  | "strasse"
+  | "plz"
+  | "ort"
+  | "steuerId"
+  | "personengruppe"
+  | "beitragsgruppen"
+  | "taetigkeitsschluessel"
+  | "svNummer";
 
 export interface AbschnittProps {
   w: MitarbeiterWerte;
@@ -68,7 +80,7 @@ export function Person({ w, set, feld, error }: AbschnittProps) {
   );
 }
 
-export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & { arten: readonly Beschaeftigungsart[] }) {
+export function Beschaeftigung({ w, set, text, feld, error, arten }: AbschnittProps & { arten: readonly Beschaeftigungsart[] }) {
   return (
     <Abschnitt titel="Beschäftigung">
       <div className="form-row cols-2">
@@ -83,9 +95,15 @@ export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & 
             </select>
           )}
         </Field>
-        <Field label="Monatsgehalt brutto in Euro" error={error("monatsgehalt")}>
-          {(control) => <input {...control} {...text("monatsgehalt")} inputMode="decimal" placeholder="0,00" required />}
-        </Field>
+        {w.art === "extern" ? (
+          <p className="small muted">
+            Für sozialversicherungspflichtig Beschäftigte. Nach dem Anlegen buchst du die Abrechnung des Lohnbüros auf der Seite der Person.
+          </p>
+        ) : (
+          <Field label="Monatsgehalt brutto in Euro" hint="Leer, wenn ein Lohnbüro abrechnet" error={error("monatsgehalt")}>
+            {(control) => <input {...control} {...text("monatsgehalt")} inputMode="decimal" placeholder="0,00" />}
+          </Field>
+        )}
         <Field label="Eintritt" error={error("eintritt")}>
           {(control) => <DatumFeld {...control} value={w.eintritt} onChange={(wert) => set("eintritt", wert)} required />}
         </Field>
@@ -93,6 +111,16 @@ export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & 
           {(control) => <DatumFeld {...control} value={w.austritt ?? ""} onChange={(wert) => set("austritt", wert || null)} />}
         </Field>
       </div>
+      {w.art === "extern" && (
+        <div className="form-row cols-2">
+          <Field label="Krankenkasse (optional)" hint="Für die Liquiditätsvorschau">
+            {(control) => <input {...control} {...feld("krankenkasse")} maxLength={100} />}
+          </Field>
+          <Field label="Betriebsnummer der Krankenkasse (optional)" error={error("krankenkasseBetriebsnummer")}>
+            {(control) => <input {...control} {...feld("krankenkasseBetriebsnummer")} maxLength={8} inputMode="numeric" />}
+          </Field>
+        </div>
+      )}
       {w.art === "ggf" && (
         <Field label="Statusfeststellung (§ 7a SGB IV)">
           {(control) => (

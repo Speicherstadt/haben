@@ -129,7 +129,7 @@ Beim Zuordnen eines Bankumsatzes zu einem gebuchten Beleg, gebucht auf den Buchu
 
 ## Bankumsätze ohne Rechnung oder Beleg
 
-Im Bankabgleich lassen sich Umsätze ohne Rechnung oder Beleg einer dieser Arten zuordnen; die drei Lohnzahlungen nur über das, was eine festgeschriebene [Lohnabrechnung](#lohnabrechnung) als Verbindlichkeit gebucht hat und noch offen ist (ein Eingang nur, soweit überzahlt). Gebucht wird Bank gegen ein Gegenkonto, auf den Buchungstag. Bei einem Ausgang (negativer Betrag) steht die Bank im Haben, bei einem Eingang im Soll.
+Im Bankabgleich lassen sich Umsätze ohne Rechnung oder Beleg einer dieser Arten zuordnen. Für die drei Lohnzahlungen gilt der Saldo der [Lohnverbindlichkeiten](lohn.md#buchung). Gebucht wird Bank gegen ein Gegenkonto, auf den Buchungstag. Bei einem Ausgang (negativer Betrag) steht die Bank im Haben, bei einem Eingang im Soll.
 
 | Art | Gegenkonto SKR03 | Gegenkonto SKR04 | Ausgang | Eingang |
 | --- | --- | --- | --- | --- |
@@ -253,7 +253,9 @@ Beispiel für die Nachbuchung einer früheren Abrechnung eines sozialversicherun
 | 3730 Verbindlichkeiten aus Lohn- und Kirchensteuer | | 539,83 |
 | 3740 Verbindlichkeiten im Rahmen der sozialen Sicherheit | | 1.757,60 |
 
-Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“. Bei Geschäftsführern und Minijobs ist ein Storno der Abrechnung eine Gegenbuchung am selben Tag. Bezahlt werden die Verbindlichkeiten im Bankabgleich ([Bankumsätze ohne Rechnung oder Beleg](#bankumsätze-ohne-rechnung-oder-beleg)).
+Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“. Bei Geschäftsführern und Minijobs ist ein Storno der eigenen Abrechnung eine Gegenbuchung am selben Tag.
+
+Die [Abrechnung eines Lohnbüros](lohn.md#extern-abgerechnet) bucht Haben mit denselben Konten und Spalten, aus den Beträgen der Abrechnung statt aus eigener Rechnung (`externeLohnBuchung` in `packages/core/src/lohn-extern.ts`). Beschreibung: `Lohn <Monat>[, sonstiger Bezug] · <Name> (extern abgerechnet)`. Auch ein sonstiger Bezug wie eine Tantieme geht auf das Lohnkonto der Beschäftigungsart, beim Gesellschafter-Geschäftsführer also 4124 bzw. 6024. Bezahlt werden die Verbindlichkeiten im Bankabgleich ([Bankumsätze ohne Rechnung oder Beleg](#bankumsätze-ohne-rechnung-oder-beleg)).
 
 Für Minijobs nennt der DATEV-Kontenrahmen 2026 eigene Konten (4195, 4194, 4144 bzw. 6035, 6036, 6171), nicht die allgemeinen Aushilfslöhne (4190 bzw. 6030); die E-Bilanz fragt Löhne für Minijobs getrennt ab. Beiträge zur Berufsgenossenschaft (4138 bzw. 6120) bucht die Lohnabrechnung nicht; sie kommen jährlich mit dem Bescheid.
 

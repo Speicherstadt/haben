@@ -3564,6 +3564,20 @@
       "when": 1797421991317,
       "tag": "0508_mahnung_anrede_in_einleitung",
       "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797424573149,
+      "tag": "0509_lohn_extern",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797424606329,
+      "tag": "0510_lohn_extern_trigger",
+      "breakpoints": true
     }
   ]
 }

@@ -1576,6 +1576,55 @@
       "function": "public.haben_external_imports_no_truncate()"
     },
     {
+      "table": "public.external_payslip_cancellations",
+      "name": "external_payslip_cancellations_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslip_cancellations_append_only BEFORE DELETE OR UPDATE ON public.external_payslip_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.external_payslip_cancellations",
+      "name": "external_payslip_cancellations_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslip_cancellations_audit AFTER INSERT ON public.external_payslip_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.external_payslip_cancellations",
+      "name": "external_payslip_cancellations_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslip_cancellations_no_truncate BEFORE TRUNCATE ON public.external_payslip_cancellations FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.external_payslips",
+      "name": "external_payslips_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslips_append_only BEFORE DELETE OR UPDATE ON public.external_payslips FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.external_payslips",
+      "name": "external_payslips_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslips_audit AFTER INSERT ON public.external_payslips FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.external_payslips",
+      "name": "external_payslips_check",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslips_check BEFORE INSERT ON public.external_payslips FOR EACH ROW EXECUTE FUNCTION public.haben_check_external_payslip()",
+      "function": "public.haben_check_external_payslip()"
+    },
+    {
+      "table": "public.external_payslips",
+      "name": "external_payslips_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER external_payslips_no_truncate BEFORE TRUNCATE ON public.external_payslips FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.extraction_key",
       "name": "extraction_key_audit",
       "enabled": "O",
@@ -2981,6 +3030,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER payslips_check BEFORE INSERT OR UPDATE OF employee_id, year, month, replaces_id ON public.payslips FOR EACH ROW EXECUTE FUNCTION public.haben_check_payslip()",
       "function": "public.haben_check_payslip()"
+    },
+    {
+      "table": "public.payslips",
+      "name": "payslips_check_internal",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER payslips_check_internal BEFORE INSERT OR UPDATE OF employee_id, year, month, mitarbeiter ON public.payslips FOR EACH ROW EXECUTE FUNCTION public.haben_check_internal_payslip()",
+      "function": "public.haben_check_internal_payslip()"
     },
     {
       "table": "public.payslips",
@@ -4402,8 +4458,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "5faff0c48275dfdd6a24fd55994fd6ba2a061a4cb276a9e1fa7eb25f97a7323f",
-      "definitionHash": "f3875dd4c7f02e0c7522c8bbecfd3a9b2241ace31d2b4c6573dd22cfb2c06786"
+      "sourceHash": "54edf4df5e45508b916f953078d20d044274fe2d8841d996b9a7ce7c5f142d88",
+      "definitionHash": "672afd027f265a499835e18b36997ce8e9615401bd2eef46038016478d087f83"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4620,6 +4676,22 @@
       "securityDefiner": false,
       "sourceHash": "6f9d1996872d0f5d92979512e97e32f906b22081ad0f357401a9907d59b979c1",
       "definitionHash": "da472c2a510a54776dcd88a3c2d0522ff2c990ea0b4f809b09d530a02647261d"
+    },
+    {
+      "name": "public.haben_check_external_payslip()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "1c3aa1eb6fef45151fb9c54fb0b02cb293d1a92405c1fd3351b9440899a7b512",
+      "definitionHash": "c19b8e94876d248e318c7736c2dfab744817c8f904a4525df360a097f97e58c5"
+    },
+    {
+      "name": "public.haben_check_internal_payslip()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "e821d9130fbca9a119c072af411a21ab1a6a77bbde38274c8b4d59bd49bd19d5",
+      "definitionHash": "0adc4ac06151c2381ad9f2432fac37c88bae238c247e8396050741b5c8c11978"
     },
     {
       "name": "public.haben_check_invitation_update()",

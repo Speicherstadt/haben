@@ -80,7 +80,8 @@ export const employeeSchema = z
     art: z
       .enum(Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]])
       .refine((art) => art !== "beschaeftigt", "Bitte extern abrechnen."),
-    monatsgehalt: cents("Monatsgehalt").min(1, "Monatsgehalt fehlt"),
+    // 0: kein festes Gehalt, die Abrechnung kommt vom Lohnbüro (#2159)
+    monatsgehalt: cents("Monatsgehalt"),
     krankenversicherung: z.enum(["gesetzlich", "privat"]).default("gesetzlich"),
     krankenkasse: z.string().trim().max(100).default(""),
     krankenkasseBetriebsnummer: digits(8, "Die Betriebsnummer der Krankenkasse").default(""),
@@ -110,6 +111,10 @@ export const employeeSchema = z
       .transform((s) => s.replace(/\s+/g, "").toUpperCase())
       .refine((s) => s === "" || isValidIban(s), "Die IBAN ist ungültig")
       .default(""),
+  })
+  .refine((e) => e.art !== "extern" || e.monatsgehalt === 0, {
+    message: "Bei ausschließlich externer Abrechnung bleibt das Monatsgehalt leer.",
+    path: ["monatsgehalt"],
   })
   .refine((e) => e.austritt === null || e.austritt >= e.eintritt, { message: "Der Austritt liegt vor dem Eintritt", path: ["austritt"] })
   .refine((e) => e.steuerklasse === 4 || e.faktor === 1000, { message: "Einen Faktor gibt es nur in Steuerklasse IV", path: ["faktor"] })
@@ -147,6 +152,10 @@ export async function saveEmployee(actor: string, id: string | null, input: Empl
     if (id) {
       const [bisher] = await tx.select({ art: schema.employees.art }).from(schema.employees).where(eq(schema.employees.id, id)).for("update");
       if (bisher?.art === "beschaeftigt") throw new LohnError("Stufe C ist Altbestand. Bitte extern abrechnen.");
+      if (bisher && (bisher.art === "extern") !== (data.art === "extern"))
+        throw new LohnError(
+          "Die Auswahl „Nur extern abgerechnet“ ist nach der Anlage fest. Externe Monate kannst du auch bei einem Minijob oder Geschäftsführer buchen.",
+        );
       const [row] = await tx
         .update(schema.employees)
         .set({ ...data, updatedAt: new Date() })

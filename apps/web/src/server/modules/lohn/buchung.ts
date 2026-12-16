@@ -1,9 +1,15 @@
 import { type Cents, type Kontenrahmen, lohnBuchung, lohnStornoBuchung, monatsgrenzen, monatsname } from "@haben/core";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import { LohnError } from "./employees.ts";
+
+/** Für Auswertungen zählen frühere Abrechnungen der Stufe C erst ab der Festschreibung. */
+export function ohneAlteEntwuerfe() {
+  const p = schema.payslips;
+  return or(isNotNull(p.lockedAt), ne(p.stufe, "C"));
+}
 
 /*
  * Buchung der Lohnabrechnung (docs/lohn-plan.md, PR 4): Beim Festschreiben bucht Haben in derselben Transaktion Aufwand an
@@ -48,9 +54,12 @@ async function buchungDer(q: Db | Tx, payslipId: string) {
  * Gegenbuchung beim Storno. Eine Abrechnung, die vor der Lohnbuchung festgeschrieben wurde, hat keine Buchung; dann gibt
  * es nichts zurückzunehmen.
  */
-export async function bucheStorno(tx: Tx, p: Abrechnung, stornoTag: string): Promise<void> {
+export async function bucheStorno(tx: Tx, p: Abrechnung | typeof schema.externalPayslips.$inferSelect, stornoTag: string): Promise<void> {
   const entry = await buchungDer(tx, p.id);
-  if (!entry) return;
+  if (!entry) {
+    if ("bezug" in p) throw new LohnError("Zur externen Abrechnung fehlt die Buchung.");
+    return;
+  }
   const lines = await tx.select().from(schema.journalLines).where(eq(schema.journalLines.entryId, entry.id));
   await post(tx, await openBooks(tx), {
     date: entry.date,

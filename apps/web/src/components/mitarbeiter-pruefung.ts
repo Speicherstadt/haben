@@ -135,6 +135,7 @@ export type MitarbeiterFeld =
   | "svNummer"
   | "personengruppe"
   | "beitragsgruppen"
+  | "krankenkasseBetriebsnummer"
   | "taetigkeitsschluessel";
 
 /** Höchstbetrag wie `cents` im Schema des Servers */
@@ -149,10 +150,15 @@ function lesen<T>(wert: T | null, bisher: T, meldung: string): Gelesen<T> {
   return wert === null ? { wert: bisher, fehler: meldung } : { wert, fehler: null };
 }
 
+/** Leer heißt kein festes Gehalt: Das Lohnbüro rechnet ab, Haben bucht dessen Abrechnung (#2159) */
 function monatsgehaltLesen(text: string, bisher: Cents): Gelesen<Cents> {
+  if (text.trim() === "") return { wert: 0, fehler: null };
   const cents = parseEuro(text);
-  if (cents === null) return { wert: bisher, fehler: amountError() };
-  if (cents <= 0 || cents > HOECHSTBETRAG) return { wert: bisher, fehler: amountError(`einen Betrag über 0 bis ${formatDecimal(HOECHSTBETRAG)}`) };
+  const optional = { optional: true };
+  if (cents === null) return { wert: bisher, fehler: amountError("den Betrag", undefined, optional) };
+  if (cents <= 0 || cents > HOECHSTBETRAG) {
+    return { wert: bisher, fehler: amountError(`einen Betrag über 0 bis ${formatDecimal(HOECHSTBETRAG)}`, undefined, optional) };
+  }
   return { wert: cents, fehler: null };
 }
 
@@ -225,6 +231,8 @@ function angabenPruefen(w: MitarbeiterWerte, kinderUnter25: number): FieldErrors
       minijob && svNummer !== "" && !/^\d{8}[A-Z]\d{3}$/.test(svNummer)
         ? "Trag die Versicherungsnummer mit 12 Stellen ein (8 Ziffern, Buchstabe, 3 Ziffern), oder lass das Feld leer."
         : null,
+    krankenkasseBetriebsnummer:
+      w.art === "extern" ? ziffern(w.krankenkasseBetriebsnummer, 8, "Trag die Betriebsnummer mit 8 Ziffern ein, oder lass das Feld leer.") : null,
     personengruppe: minijob ? ziffern(w.personengruppe, 3, "Trag den Schlüssel mit 3 Ziffern ein, etwa 109, oder lass das Feld leer.") : null,
     beitragsgruppen: minijob ? ziffern(w.beitragsgruppen, 4, "Trag den Schlüssel mit 4 Ziffern ein, etwa 6500, oder lass das Feld leer.") : null,
     taetigkeitsschluessel: minijob ? ziffern(w.taetigkeitsschluessel, 9, "Trag den Schlüssel mit 9 Ziffern ein, oder lass das Feld leer.") : null,
@@ -233,11 +241,39 @@ function angabenPruefen(w: MitarbeiterWerte, kinderUnter25: number): FieldErrors
 
 /**
  * Werte aus den Texten und je Feld die Meldung für useSubmitCheck, null heißt „stimmt“. Gemeldet wird nur, was zu sehen ist;
- * ein ausgeblendetes Feld behält seinen Wert.
+ * beim Wechsel zwischen interner und externer Abrechnung gehen verdeckte Eingaben nicht an den Server.
  */
-export function auswerten(w: MitarbeiterWerte, t: Texte): { werte: MitarbeiterWerte; fehler: FieldErrors<MitarbeiterFeld> } {
+export function auswerten(
+  eingabe: MitarbeiterWerte,
+  text: Texte,
+  initial: MitarbeiterWerte = NEUER_MITARBEITER,
+): { werte: MitarbeiterWerte; fehler: FieldErrors<MitarbeiterFeld> } {
+  const w =
+    eingabe.art === "extern"
+      ? externeStammdaten(eingabe)
+      : { ...eingabe, krankenkasse: initial.krankenkasse, krankenkasseBetriebsnummer: initial.krankenkasseBetriebsnummer };
+  const t = w.art === "extern" ? texte(w) : text;
   const zahlen = zahlenLesen(w, t);
   const werte = Object.fromEntries(Object.entries(zahlen).map(([key, g]) => [key, g.wert])) as Pick<MitarbeiterWerte, keyof Texte>;
   const zahlenFehler = Object.fromEntries(Object.entries(zahlen).map(([key, g]) => [key, g.fehler])) as FieldErrors<keyof Texte>;
   return { werte: { ...w, ...werte }, fehler: { ...angabenPruefen(w, werte.kinderUnter25), ...zahlenFehler } };
+}
+
+function externeStammdaten(w: MitarbeiterWerte): MitarbeiterWerte {
+  const { vorname, nachname, strasse, plz, ort, geburtsdatum, iban, eintritt, austritt, krankenkasse, krankenkasseBetriebsnummer } = w;
+  return {
+    ...NEUER_MITARBEITER,
+    art: "extern",
+    vorname,
+    nachname,
+    strasse,
+    plz,
+    ort,
+    geburtsdatum,
+    iban,
+    eintritt,
+    austritt,
+    krankenkasse,
+    krankenkasseBetriebsnummer,
+  };
 }

@@ -39,12 +39,13 @@ Die Kommentare im Code verweisen auf diese Schritte:
 | PR 5 | Lohnsteuer-Anmeldung über ERiC | `packages/elster/src/lsta.ts`, [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) |
 | PR 6 | Ausfüllliste für SV-Meldeportal und Minijob-Zentrale | Modul `sv-meldungen`, [SV-Meldeportal](lohn.md#sv-meldeportal) |
 | PR 7 | Lohnsteuerbescheinigung (bis 2025 über ERiC, ab 2026 im ELSTER-Portal mit Vermerk); ELStAM offen | `packages/elster/src/lstb.ts`, [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung) |
+| [#2159](https://github.com/Speicherstadt/haben/issues/2159) | Abrechnung des Lohnbüros buchen | `packages/core/src/lohn-extern.ts`, [Extern abgerechnet](lohn.md#extern-abgerechnet) |
 
 ## Offen
 
 - **Weitere Fälle** wie Stundenlohn, Teilmonate, sonstige Bezüge, ELStAM-Abruf (braucht die Hersteller-ID eine Freischaltung für ElsterLohn2?) und Lohnsteuerbescheinigung ab 2026 über die LSTMitteilung, sobald ihr Schema vorliegt: [#1205](https://github.com/Speicherstadt/haben/issues/1205).
 - **Dienstwagen als Sachbezug** für den Gesellschafter-Geschäftsführer: [#2293](https://github.com/Speicherstadt/haben/issues/2293).
-- **Extern abgerechnete Monate buchen:** [#2159](https://github.com/Speicherstadt/haben/issues/2159).
+- **Abzüge nach dem Netto** bei [extern abgerechneten Monaten](lohn.md#extern-abgerechnet), etwa Sachbezug oder Vorschuss ([#3052](https://github.com/Speicherstadt/haben/issues/3052)).
 - **Jahreswerte 2027:** Lohnsteuer-PAP [#2327](https://github.com/Speicherstadt/haben/issues/2327), Minijob-Abgaben [#2328](https://github.com/Speicherstadt/haben/issues/2328).
 
 ## Gesellschafter-Geschäftsführer

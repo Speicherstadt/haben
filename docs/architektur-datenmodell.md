@@ -177,10 +177,12 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
-| `employees` | Mitarbeiter: Person, Lohnsteuerabzugsmerkmale, Kranken- und Pflegeversicherung, Meldedaten, Monatsgehalt, Eintritt und Austritt, Statusfeststellung des Gesellschafter-Geschäftsführers, Zeiträume ohne Lohn in Haben | änderbar, Audit |
+| `employees` | Mitarbeiter: Person, Lohnsteuerabzugsmerkmale, Kranken- und Pflegeversicherung, Meldedaten, Monatsgehalt, Eintritt und Austritt, Statusfeststellung des Gesellschafter-Geschäftsführers, Zeiträume ohne Lohn in Haben | Art `extern` nur für externe Buchungen, `beschaeftigt` nur im Bestand. Audit |
 | `payroll_runs` | Lohnlauf je Monat mit Zahltag | Audit |
-| `payslips` | Abrechnung je Mitarbeiter und Monat: Stand der Stammdaten (JSON), Bestandteile, Brutto, Steuern, SV-Anteile mit Einzelheiten, Netto, Auszahlung, Stufe, frühere Gegenprüfung, festgeschrieben mit PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `sha256`, ältere Zeilen in `pdf`) | Entwurf in A und B änderbar, C nur lesbar. Ab `locked_at` gesperrt und versiegelt. Je Mitarbeiter und Monat höchstens eine aktive Abrechnung (Trigger, frühere C-Entwürfe zählen nicht); Audit ohne PDF |
+| `payslips` | Abrechnung je Mitarbeiter und Monat: Stand der Stammdaten (JSON), Bestandteile, Brutto, Steuern, SV-Anteile mit Einzelheiten, Netto, Auszahlung, Stufe, frühere Gegenprüfung, festgeschrieben mit PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `sha256`, ältere Zeilen in `pdf`) | Entwurf in A und B änderbar, C nur lesbar. Ab `locked_at` gesperrt und versiegelt. Je Mitarbeiter und Monat höchstens eine aktive Abrechnung und keine neben einer externen (Trigger, frühere C-Entwürfe zählen nicht); Audit ohne PDF |
 | `payslip_cancellations` | Storno einer festgeschriebenen Abrechnung mit Tag und Grund | nur anhängen, nur für festgeschriebene, Audit, Siegel |
+| `external_payslips` | Abrechnung eines Lohnbüros je Mitarbeiter und Monat (#2159): laufender Lohn oder sonstiger Bezug, Beträge wie ausgewiesen, Einzugsstelle beim Buchen, Datei der Abrechnung (SHA-256 in der Dokumentablage) | Nur anhängen, Audit. Neben einer aktiven internen Abrechnung gesperrt. Höchstens ein laufender Lohn je Monat (Trigger). Die Buchung ist versiegelt |
+| `external_payslip_cancellations` | Storno einer externen Abrechnung mit Tag und Grund | nur anhängen, Audit |
 | `lsta_turnus` | Anmeldungszeitraum der Lohnsteuer je Jahr, wenn der Nutzer ihn abweichend vom Vorschlag festlegt | änderbar, Audit |
 | `lsta_submissions` | Prüfungen und Übermittlungen der Lohnsteuer-Anmeldung je Zeitraum mit gemeldeten Kennzahlen (JSON), berichtigt, XML, Antwort und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `lstb_submissions` | Lohnsteuerbescheinigung je Mitarbeiter und Jahr | nur anhängen, je echt gesendeter KmId eine Zeile, Audit mit SHA-256 statt PDF und XML |
