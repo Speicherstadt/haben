@@ -10,6 +10,7 @@ import { dauerbelegFormData, zeitraumText } from "../../../lib/dauerbeleg.ts";
 import { formatDate, formatDateTime, formatSize } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegDetail, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
+import { BeendetFormular } from "./-beendet-formular.tsx";
 import { useDauerbelegKopf } from "./-dauerbeleg-kopf.tsx";
 import { HistorieAngaben } from "./-historie.tsx";
 
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_app/dauerbelege/$id")({
 const STATUS_TEXT = {
   aktiv: "Aktiv: Haben legt zu jedem Termin einen Beleg zum Prüfen an.",
   pausiert: "Pausiert: Bis zum Fortsetzen entstehen keine Belege. Termine, die in die Pause fallen, legt Haben auch danach nicht an.",
-  beendet: "Beendet: Es entstehen keine Belege mehr. Die angelegten bleiben, wie sie sind.",
+  beendet: "Beendet: Es entstehen keine Belege mehr. Die angelegten bleiben, wie sie sind. Fortsetzen nimmt die Vorlage wieder auf.",
 } as const;
 
 function DauerbelegDetailPage() {
@@ -31,8 +32,8 @@ function DauerbelegDetailPage() {
   const router = useRouter();
   const save = useServerFn(saveDauerbeleg);
   const { busy, notice, run } = useAction();
-  // Das Formular meldet ungespeicherte Änderungen; Pausieren und Fortsetzen fragen dann erst nach (#1805). Eine beendete
-  // Vorlage steht nur zum Lesen da: Beenden ist endgültig (#308)
+  // Formular und Block der beendeten Vorlage melden ungespeicherte Änderungen; Pausieren und Fortsetzen fragen dann erst
+  // nach (#1805). Beenden stoppt die Vorlage, fortsetzen geht danach wieder (#3111)
   const [dirty, setDirty] = useState(false);
 
   const initial: DauerbelegValues = {
@@ -67,7 +68,7 @@ function DauerbelegDetailPage() {
         <section className="card stack" aria-labelledby="sevdesk-heading">
           <h2 id="sevdesk-heading">Aus sevDesk übernommen</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            Vorlage {sevdesk.id}.{vorlage.status === "beendet" ? "" : " Prüfe die Angaben, bevor du fortsetzt."} Ein neuer Abruf ändert diesen Dauerbeleg nicht.
+            Vorlage {sevdesk.id}. Prüfe die Angaben, bevor du fortsetzt. Ein neuer Abruf ändert diesen Dauerbeleg nicht.
           </p>
           {sevdesk.hinweise.length > 0 && (
             <ul className="small" style={{ margin: 0 }}>
@@ -117,21 +118,31 @@ function DauerbelegDetailPage() {
       </p>
       {vorlage.status === "beendet" ? (
         <div className="editor-grid serie-grid">
-          <section className="card stack" aria-label="Dauerbeleg">
-            <p style={{ margin: 0 }}>
-              {vorlage.supplierName} · {formatEuro(vorlage.amounts.reduce((s, a) => s + a.net + a.tax, 0))} je Beleg
-            </p>
-            {zeitraum && (
-              <p className="small muted" style={{ margin: 0 }}>
-                {zeitraum}
+          <div className="stack">
+            <section className="card stack" aria-label="Dauerbeleg">
+              <p style={{ margin: 0 }}>
+                {vorlage.supplierName} · {formatEuro(vorlage.amounts.reduce((s, a) => s + a.net + a.tax, 0))} je Beleg
               </p>
-            )}
-            {vertrag && (
-              <p className="small muted" style={{ margin: 0 }}>
-                Vertrag: <NewTabLink href={vertrag.href}>{vertrag.name}</NewTabLink> ({vertrag.groesse})
-              </p>
-            )}
-          </section>
+              {zeitraum && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  {zeitraum}
+                </p>
+              )}
+              {vertrag && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  Vertrag: <NewTabLink href={vertrag.href}>{vertrag.name}</NewTabLink> ({vertrag.groesse})
+                </p>
+              )}
+            </section>
+            <BeendetFormular
+              key={vorlage.updatedAt.toISOString()}
+              vorlage={vorlage}
+              hatDatei={Boolean(vorlage.sha256)}
+              busy={busy}
+              run={run}
+              onDirtyChange={setDirty}
+            />
+          </div>
           <div className="stack">{seite}</div>
         </div>
       ) : (

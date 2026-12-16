@@ -97,6 +97,7 @@ export {
   type DauerbelegAktion,
   type DauerbelegInput,
 } from "./dauerbelege.ts";
+export { beendetAendern, type BeendetAendernInput } from "./dauerbeleg-beendet.ts";
 export {
   bookAndAllocateDauerbeleg,
   bookAndAllocateSchema,
