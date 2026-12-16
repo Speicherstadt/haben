@@ -3540,8 +3540,15 @@
     {
       "idx": 505,
       "version": "7",
-      "when": 1797418038734,
-      "tag": "0505_lohn_stufe_c_bestand",
+      "when": 1797412458725,
+      "tag": "0505_eu_anzahlung_meldung",
+      "breakpoints": true
+    },
+    {
+      "idx": 506,
+      "version": "7",
+      "when": 1797420032539,
+      "tag": "0506_lohn_stufe_c_bestand",
       "breakpoints": true
     }
   ]
