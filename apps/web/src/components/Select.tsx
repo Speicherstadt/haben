@@ -174,12 +174,11 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
     onAction: (key) => actions.find((action) => action.key === key)?.run(),
   });
 
-  useActiveVisible(optionList, listId, sheet);
+  const { keyboard, setKeyboard, onKeys, fromPointer } = useKeyboardMode(useSelectKeys(optionList, rows, selected));
+  useActiveVisible(optionList, listId, sheet, keyboard);
 
   // Das Blatt steht im DOM in der Hülle; einen Tipp daneben fängt es selbst
   useClickOutside(wrapper, optionList.open, () => optionList.step({ type: "cancel" }));
-
-  const { keyboard, setKeyboard, onKeys, fromPointer } = useKeyboardMode(useSelectKeys(optionList, rows, selected));
 
   return {
     listId,
@@ -216,14 +215,16 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
 }
 
 /**
- * Der aktive Eintrag rollt in die offene Liste, wenn Tasten oder Öffnen ihn wechseln, und wenn die Liste zwischen Popover
- * und Blatt wechselt: Sie hängt dann neu und stünde oben, Enter nähme einen Eintrag, den niemand sieht
+ * Beim Öffnen, beim Wechsel zwischen Popover und Blatt und per Tastatur die ganze Zeile zeigen.
+ * Beim Überfahren würde die Bezeichnung am Listenrand unter dem Mauszeiger wegrutschen.
  */
-function useActiveVisible(optionList: { open: boolean; active: number }, listId: string, sheet: boolean) {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: sheet löst das Rollen neu aus, die Liste hängt nach dem Wechsel neu
+function useActiveVisible({ open, active }: { open: boolean; active: number }, listId: string, sheet: boolean, keyboard: boolean) {
+  const previousSheet = useRef<boolean | null>(null);
   useEffect(() => {
-    if (optionList.open && optionList.active >= 0) scrollRowIntoList(optionId(listId, optionList.active));
-  }, [optionList.open, optionList.active, listId, sheet]);
+    const newlyMounted = previousSheet.current !== sheet;
+    previousSheet.current = open ? sheet : null;
+    if (open && active >= 0 && (newlyMounted || keyboard)) scrollRowIntoList(optionId(listId, active));
+  }, [open, active, listId, sheet, keyboard]);
 }
 
 /** Wer zuletzt bewegt hat: Die Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung */

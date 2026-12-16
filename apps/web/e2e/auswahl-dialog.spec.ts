@@ -49,8 +49,7 @@ async function feldMittig(feld: Locator) {
 }
 
 /** Trifft der Punkt das Ziel oder ist es abgeschnitten oder verdeckt? */
-const trifft = (ziel: Locator, x: number, y: number) =>
-  ziel.evaluate((element, [px, py]) => element.contains(document.elementFromPoint(px!, py!)), [x, y]);
+const trifft = (ziel: Locator, x: number, y: number) => ziel.evaluate((element, [px, py]) => element.contains(document.elementFromPoint(px!, py!)), [x, y]);
 
 for (const modus of ["hell", "dunkel"] as const) {
   for (const geraet of ["desktop", "handy"] as const) {
