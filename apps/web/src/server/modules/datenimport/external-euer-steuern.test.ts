@@ -66,5 +66,20 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       const euer = await reports.euerForYear(2026);
       expect(euer.einnahmen.find((z) => z.key === "einnahmenSteuerfrei")?.amount).toBe(6_000);
     });
+
+    it.each([false, true])(`${kr}/${mode}: Monatswerte ohne EU-Umsatzsteuer bei Teilzahlung und Rückzahlung (Kleinunternehmer %s)`, async (ku) => {
+      await reset(kr, mode, ku);
+      await importieren(kr, [
+        rechnung,
+        buchung("teilzahlung", "2026-11-02", satz(a.bank, a.forderungen, 6_000), "rechnung"),
+        buchung("rueckzahlung", "2026-12-03", satz(a.forderungen, a.bank, 1_200), "rechnung"),
+      ]);
+      const euer = await reports.euerForYear(2026);
+      expect(euer.gewinn).toBe(4_800);
+      const zeile = ku ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei";
+      expect(euer.einnahmen.find((z) => z.key === zeile)?.amount).toBe(4_800);
+      expect(euer.monthly.einnahmen.slice(9)).toEqual([0, 5_000, -1_000]);
+      expect(euer.monthly.einnahmen.reduce((summe, betrag) => summe + betrag, 0)).toBe(4_000);
+    });
   }
 });
