@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
  * erreicht (#3279). Geprüft wird jede Regel, deren Selektor eine Klasse der Navigation nennt, in allen Stylesheets der App.
  */
 const SRC = new URL("../", import.meta.url);
-const DATEIEN = ["styles.css", ...readdirSync(new URL("styles/", SRC)).map((name) => `styles/${name}`)].filter((name) => name.endsWith(".css"));
+const DATEIEN = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".css"));
 const NAVIGATION = /\.(?:nav|brand|firma-(?:wechsler|liste|suche)|theme-picker)(?![a-z0-9])/;
 /** Erlaubt sind Variablen ohne Rückfallwert, vererbte Werte und Mischungen daraus; was übrig bleibt, ist eine feste Farbe */
 const OHNE_FESTE_FARBE = /var\(--[\w-]+\)|color-mix\(in [\w-]+|\b(?:inherit|currentcolor|transparent|unset)\b|!important|[\d.]+%|[\s,()]/gi;
@@ -26,7 +26,7 @@ function festeSchriftfarben(datei: string, css: string): string[] {
 
 describe("Schriftfarben der Navigation", () => {
   it("stehen in keiner Regel fest, sondern kommen aus Variablen", () => {
-    expect(DATEIEN).toContain("styles/bank.css");
+    expect(DATEIEN).toEqual(expect.arrayContaining(["styles.css", "styles/bank.css", "components/two-factor.css"]));
     expect(DATEIEN.flatMap((datei) => festeSchriftfarben(datei, readFileSync(new URL(datei, SRC), "utf8")))).toEqual([]);
   });
 
