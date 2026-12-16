@@ -719,7 +719,7 @@ test("Belegliste über 500 Belegen: zurück zur Liste zeigt nicht kurz die Treff
     await expect(feld).toHaveValue("");
     // /belege öffnet mit „Zu prüfen“, solange Belege warten; die 500 gebuchten stehen unter „Alle“
     await expect(page).toHaveURL(/status=(pruefen|alle)/);
-    await expect(page.getByText("Grenzwerk Uralt")).toHaveCount(0);
+    expect(await page.getByText("Grenzwerk Uralt").count()).toBe(0);
     await page.unroute(listenAbruf);
     await page.getByRole("navigation", { name: "Filter" }).getByRole("link", { name: "Alle", exact: true }).click();
     await expect(zeilen).toHaveCount(500);
