@@ -16,11 +16,11 @@ const frei = freeDeliveryNoteDraftSchema.shape.lines.element.shape;
 
 export const deliveryNoteLineIn = z.strictObject({
   position: zurBestaetigung.position.optional().describe("Mit Auftragsbestätigung: Nummer ihrer Position (Pflicht); ohne: weglassen"),
-  quantity: zurBestaetigung.quantity,
+  quantity: zurBestaetigung.quantity.describe("Menge in Tausendsteln: 1 Stück = 1000. Mit Auftragsbestätigung 0 = steht nicht darauf, ohne über 0"),
   detail: frei.detail.describe("Mit Auftragsbestätigung an ihren Positionstext angehängt, etwa Seriennummern; ohne: zweite Zeile der Position"),
-  description: frei.description.optional().describe("Ohne Auftragsbestätigung: Bezeichnung (Pflicht); mit: weglassen"),
+  description: z.optional(frei.description).describe("Ohne Auftragsbestätigung: Bezeichnung (Pflicht); mit: weglassen"),
   itemNumber: frei.itemNumber.describe("Ohne Auftragsbestätigung: Artikelnummer, etwa aus GET /artikel"),
-  unit: frei.unit.optional().describe("Ohne Auftragsbestätigung: Einheit aus Haben wie bei Rechnungen, etwa Stk. (Pflicht); mit: weglassen"),
+  unit: z.optional(frei.unit).describe("Ohne Auftragsbestätigung: Einheit aus Haben wie bei Rechnungen, etwa Stk. (Pflicht); mit: weglassen"),
 });
 type LineIn = z.output<typeof deliveryNoteLineIn>;
 type Issue = { path: string; message: string };
@@ -42,7 +42,7 @@ export const draftFields = {
     "Lieferdatum; fehlt beim Anlegen = Ende des Leistungszeitraums der Bestätigung (ohne Zeitraum heute), ohne Bestätigung das Datum des Lieferscheins",
   ),
   issueDate: deliveryNoteDraftSchema.shape.issueDate.describe("Datum des Lieferscheins; fehlt beim Anlegen = heute"),
-  note: deliveryNoteDraftSchema.shape.note.describe("Hinweis auf dem Lieferschein; fehlt beim Anlegen = der Standard-Textbaustein"),
+  note: deliveryNoteDraftSchema.shape.note.describe("Fußtext des Lieferscheins; fehlt beim Anlegen = der Standard-Textbaustein"),
 };
 
 export const createSchema = z
@@ -152,12 +152,14 @@ export function zeilenZurBestaetigung(lines: LineIn[]) {
   return { data: lines.map(({ position, quantity, detail }) => ({ position: position!, quantity, ...(detail ? { detail } : {}) })) };
 }
 
-/** Freie Positionen (#390): Bezeichnung und Einheit Pflicht, laufend nummeriert, ohne Bezug auf eine Bestätigung */
+/** Freie Positionen (#390): Bezeichnung, Einheit und eine Menge über 0 Pflicht, laufend nummeriert, ohne Bezug auf eine Bestätigung */
 export function freieZeilen(lines: LineIn[]) {
   const issues = lines.flatMap((line, i): Issue[] => [
     ...(line.position === undefined ? [] : [{ path: `lines.${i}.position`, message: `Position ${i + 1}: position gibt es nur mit Auftragsbestätigung.` }]),
     ...(line.description === undefined ? [{ path: `lines.${i}.description`, message: `Position ${i + 1}: Bezeichnung fehlt.` }] : []),
     ...(line.unit === undefined ? [{ path: `lines.${i}.unit`, message: `Position ${i + 1}: Einheit fehlt.` }] : []),
+    // Wie freeLineSchema (#3100): Eine Position ohne Menge fiele vom Lieferschein; hier mit Feld statt Zod-Meldung
+    ...(line.quantity < 1 ? [{ path: `lines.${i}.quantity`, message: `Position ${i + 1}: Menge muss über 0 liegen.` }] : []),
   ]);
   if (issues.length) return abgelehnt(issues);
   return {
