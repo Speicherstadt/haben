@@ -1,5 +1,6 @@
 import {
   arbeitszimmerAufstellung,
+  bwaZeitraum,
   EXPENSE_CATEGORIES,
   flaechenSatz,
   type ArbeitszimmerAufstellung,
@@ -8,7 +9,7 @@ import {
   pauschaleMonateAusDetails,
 } from "@haben/core";
 import { buildArbeitszimmerAufstellungPdf } from "@haben/dokumente";
-import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { euerYear } from "./annual.ts";
@@ -175,10 +176,11 @@ async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, B
 /** Die gebuchte Jahrespauschale des Jahres nach Storno: Betrag und Monate, oder null ohne Buchung */
 async function pauschaleImJahr(year: number, q: Db | Tx): Promise<AufstellungPauschale | null> {
   const p = schema.pauschalen;
+  const zeitraum = bwaZeitraum("jahr", year);
   const rows = await q
     .select({ id: p.id, amount: p.amount, details: p.details, reversesId: p.reversesId })
     .from(p)
-    .where(and(eq(p.art, "arbeitszimmer"), gte(p.date, `${year}-01-01`), lt(p.date, `${year + 1}-01-01`)));
+    .where(and(eq(p.art, "arbeitszimmer"), gte(p.date, zeitraum.von), lte(p.date, zeitraum.bis)));
   const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
   const aktiv = rows.filter((r) => !r.reversesId && !aufgehoben.has(r.id));
   if (aktiv.length === 0) return null;
@@ -238,6 +240,7 @@ async function kostenzeilen(
 ): Promise<{ kosten: AufstellungKostenzeile[]; offen: AufstellungKostenzeile[]; ohnePosition: AufstellungKostenzeile[] }> {
   const e = schema.journalEntries;
   const l = schema.journalLines;
+  const zeitraum = bwaZeitraum("jahr", year);
   const rows = await q
     .select({
       entryId: e.id,
@@ -253,7 +256,7 @@ async function kostenzeilen(
     })
     .from(l)
     .innerJoin(e, eq(l.entryId, e.id))
-    .where(and(gte(e.date, `${year}-01-01`), lt(e.date, `${year + 1}-01-01`), inArray(l.account, KONTEN), ne(e.sourceType, "eroeffnung")))
+    .where(and(gte(e.date, zeitraum.von), lte(e.date, zeitraum.bis), inArray(l.account, KONTEN), ne(e.sourceType, "eroeffnung")))
     .orderBy(e.date);
   // Der Beleg und die Pauschale stehen auf demselben Konto; die Herkunft hält sie auseinander (#2391)
   const belegZeilen = rows.filter((r) => r.sourceType !== "pauschale" && r.sourceType !== "pauschaleArbeitszimmer");
