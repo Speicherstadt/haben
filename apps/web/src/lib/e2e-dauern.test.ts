@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import type { FullResult, TestCase, TestResult } from "@playwright/test/reporter";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import dauerReporter from "../../e2e/dauer-reporter.ts";
 import { DAUER_AUSNAHMEN, DAUER_GRENZE, dauernJeProjekt, grenzeFuer, zusammenfassung } from "../../e2e/dauern.ts";
 import { DURCHLAEUFE, HAUPTPROJEKTE } from "../../e2e/durchlaeufe.ts";
 
@@ -41,5 +43,37 @@ describe("zusammenfassung", () => {
     ]);
     expect(text).toContain("| ❌ gmbh | 500 s | 430 s |");
     expect(text).toContain("| ek | 40 s | 240 s |");
+  });
+});
+
+describe("dauerReporter", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /** Ein Lauf mit einem Test im Projekt „ek“ (Grenze DAUER_GRENZE) von `sekunden` Länge */
+  const lauf = async (sekunden: number, status: TestResult["status"] = "passed", gesamt: FullResult["status"] = "passed") => {
+    const reporter = dauerReporter();
+    const test = { parent: { project: () => ({ name: "ek" }) } } as unknown as TestCase;
+    reporter.onTestEnd?.(test, { status, startTime: new Date(0), duration: sekunden * 1000 } as TestResult);
+    return reporter.onEnd?.({ status: gesamt } as FullResult);
+  };
+
+  it("macht einen grünen Lauf rot, wenn ein Projekt über seiner Grenze liegt", async () => {
+    vi.stubEnv("E2E_DAUER_PRUEFEN", "1");
+    vi.stubEnv("GITHUB_STEP_SUMMARY", "");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await lauf(DAUER_GRENZE + 10)).toEqual({ status: "failed" });
+    expect(await lauf(DAUER_GRENZE - 10)).toBeUndefined();
+  });
+
+  it("prüft nicht ohne E2E_DAUER_PRUEFEN, nicht in einem roten Lauf und ohne übersprungene Tests", async () => {
+    expect(await lauf(DAUER_GRENZE + 10)).toBeUndefined();
+    vi.stubEnv("E2E_DAUER_PRUEFEN", "1");
+    vi.stubEnv("GITHUB_STEP_SUMMARY", "");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await lauf(DAUER_GRENZE + 10, "passed", "failed")).toBeUndefined();
+    expect(await lauf(DAUER_GRENZE + 10, "skipped")).toBeUndefined();
   });
 });
