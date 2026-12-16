@@ -6,7 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { fundstelleFeld, fundstelleSql, textebeneAnfrage, textebeneFund, textebeneTrifft, volltextMuster } from "../../db/volltext.ts";
 import { keinBelegSql } from "./kein-beleg.ts";
-import { inVorlageSql, vorlagegrundlageRaw, vorlagegrundlageText } from "./vorlagegrundlage.ts";
+import { inVorlageSql, vorlagegrundlageSql, vorlagegrundlageText } from "./vorlagegrundlage.ts";
 import { recurringDocumentsPart } from "./search-recurring.ts";
 
 export type { RecurringDocumentHit } from "./search-recurring.ts";
@@ -74,7 +74,7 @@ function documentFundstelle(query: string) {
     const position = db
       .select({ fund: sql`json_build_object('art', 'position', 'text', ${splits.description})` })
       .from(splits)
-      .where(and(eq(splits.documentId, d.id), unaccentIlike(splits.description, pattern), sql`not ${vorlagegrundlageRaw("d")}`))
+      .where(and(eq(splits.documentId, d.id), unaccentIlike(splits.description, pattern), sql`not ${vorlagegrundlageSql(d)}`))
       .orderBy(splits.position)
       .limit(1);
     const fund = fundstelleSql(pattern, position, [["notiz", d.note]]);
