@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
       versteuerung,
     });
     await saveCompany(actor, input, heute);
-    return (ab = januar) => saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: ab }, heute);
+    return (ab: string | null = januar) => saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: ab }, heute);
   }
 
   const ohneApp = (ab = januar) =>
@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
     );
   }
 
-  async function rechnung(datum: string, leistung = datum) {
+  async function rechnung(datum: string, leistung = datum, taxTreatment: "kleinunternehmer" | "regulaer" = "kleinunternehmer") {
     const { createContact } = await import("../stammdaten/index.ts");
     const { createDraft, finalizeInvoice } = await import("../rechnungen/index.ts");
     const { id: contactId } = await createContact(actor, {
@@ -96,8 +96,8 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
       paymentTermDays: 14,
       format: "zugferd",
       note: "",
-      taxTreatment: "kleinunternehmer",
-      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 20_000, taxRate: 0 }],
+      taxTreatment,
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 20_000, taxRate: taxTreatment === "regulaer" ? 1900 : 0 }],
     });
     return finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
   }
@@ -277,5 +277,27 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
     await sql`insert into vat_returns (year, month, status) values (${jahr}, 41, 'sent')`;
     await expect(wechseln()).rejects.toThrow("eine gesendete Voranmeldung");
     await expect(ohneApp()).rejects.toThrow("schon gebucht");
+  });
+
+  it.each([
+    ["App", false],
+    ["Datenbank", false],
+    ["App", true],
+    ["Datenbank", true],
+  ] as const)("%s: Ein vollständiges Stornopaar ab dem bisherigen Wechsel erlaubt das Verschieben (Tag angegeben: %s)", async (weg, angegeben) => {
+    const { wechseltageSetzen } = await import("../../db/test-protokoll.ts");
+    const { cancelInvoice } = await import("../rechnungen/index.ts");
+    const wechseln = await firma();
+    await wechseln(angegeben ? januar : null);
+    const [ku, regel] = await sql`select id from kleinunternehmer_changes order by id`;
+    await wechseltageSetzen(sql, { [ku!.id]: `${jahr - 1}-01-01`, [regel!.id]: januar });
+
+    // Ab dem 1. Januar liegen beide im Zeitraum, ab dem 15. Januar nur das Storno.
+    const tag = `${jahr}-01-05`;
+    const original = await rechnung(tag, tag, "regulaer");
+    await cancelInvoice(actor, original.id, februar);
+    const neu = `${jahr}-01-15`;
+    await (weg === "App" ? wechseln(neu) : ohneApp(neu));
+    expect(await sql`select regelbesteuerung_ab::text as ab from company`).toEqual([{ ab: neu }]);
   });
 });
