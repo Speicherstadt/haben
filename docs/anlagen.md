@@ -182,7 +182,7 @@ Solange nichts gebucht ist, lässt sich eine übernommene Anlage ändern und lö
 
 ## AfA buchen
 
-**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem 1. Dezember des Jahres, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
+**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem 1. Dezember des Jahres, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Die Rückfrage nennt die Zahl der Anlagen und die Summe der AfA. Denselben Knopf hat der Fehler zur fehlenden AfA auf der [Jahreserklärung](jahreserklaerung.md). Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
 
 ```
 4832 Abschreibungen auf Kfz   6.000,00   an  0320 Pkw   6.000,00

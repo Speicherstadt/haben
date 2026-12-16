@@ -14,6 +14,7 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 
 - Ohne `MIGRATION_DATABASE_URL` startet eine bestehende Installation weiter mit dem bisherigen Zugang; **Einstellungen › Prüfung und Betrieb** warnt vor dessen weitergehenden Rechten.
 - Mit Trennung startet die App nicht, wenn ihr Zugang zu viele Rechte hat (etwa Superuser, Rollenverwaltung, Eigentümerrechte) oder per Login-Vorgabe `session_replication_role=replica` die Trigger ausschaltet. Korrigiere dann die Rolle; Haben überschreibt sie nicht.
+- Mit `HABEN_MIGRATION=extern` migriert ein eigener Dienst `migrate` vor der App, und nur er bekommt die Eigentümerverbindung ([Secrets als Dateien](#secrets-als-dateien)). Die App migriert dann nicht, prüft beim Start aber dieselben Rechte und den Stand der Datenbank. So startet sie auch nach einem Neustart des Hosts, bei dem Docker nur die App wieder hochfährt, nicht `migrate`. Fehlt eine Migration, etwa nach einem neuen Image ohne Lauf von `migrate`, startet sie nicht.
 
 **Bestehende Installation umstellen:**
 
@@ -37,6 +38,7 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | --- | --- | --- | --- |
 | `DATABASE_URL` | ja | Echte PostgreSQL-Anmeldung der App; ohne zweite Adresse auch für Migrationen | `postgres://haben_app:…@haben-db:5432/haben` |
 | `MIGRATION_DATABASE_URL` | nein | Eigentümerverbindung nur für Migrationen und Rechtevergabe, siehe [Getrennte Datenbankrollen](#getrennte-datenbankrollen) | `postgres://haben:…@haben-db:5432/haben` |
+| `HABEN_MIGRATION` | nein | `extern`: Die App migriert beim Start nicht, das tut vorher ein eigener Dienst mit `haben-entrypoint migrate` ([Secrets als Dateien](#secrets-als-dateien)). Sie prüft nur ihre eigene Anmeldung und den Stand der Datenbank und startet nicht, wenn die Migration fehlt | `extern` |
 | `BETTER_AUTH_SECRET` | ja | Geheimnis für Sitzungen und Verschlüsselung der Authenticator-Schlüssel und Wiederherstellungscodes, mindestens 32 Zeichen | Ausgabe von `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | ja | Öffentliche Adresse, unter der Haben im Browser läuft. Bestimmt die Domain der Passkeys | `https://haben.example.de` |
 | `OIDC_ONLY` | nein | Betriebsart: `false` (Vorgabe) ausschließlich lokale Anmeldung, `true` ausschließlich SSO. Andere Werte verhindern den Start | `false` |
@@ -108,10 +110,18 @@ Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_
 
 - Ein Zeilenumbruch am Ende der Datei zählt nicht mit.
 - Je Variable nur eine Quelle: Stehen Variable und Datei mit verschiedenen Werten da, ist die Datei leer oder nicht lesbar, startet Haben nicht und nennt die Variable, bei der Datei auch den Pfad.
-- `MIGRATION_DATABASE_URL` bleibt eine Variable: Eine Datei bliebe im Container für den Server lesbar und höbe die [getrennten Datenbankrollen](#getrennte-datenbankrollen) auf. Damit bleibt auch `DB_PASSWORD` in `.env`.
-- Das Backup liest sein Passwort aus `RESTIC_PASSWORD_FILE` ([restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
+- `MIGRATION_DATABASE_URL_FILE` gilt nur in einem eigenen Dienst, der vor der App mit `haben-entrypoint migrate` die Migrationen anwendet und sich beendet. Im App-Container bliebe die Datei für den Server lesbar und höbe die [getrennten Datenbankrollen](#getrennte-datenbankrollen) auf, deshalb startet die App mit ihr nicht. Quadlets und Helm geben die Eigentümerverbindung weiter als Variable aus ihrem Secret-Speicher (`type=env` bzw. `existingSecret`).
+- Die Datenbank liest das Passwort des Eigentümers aus `POSTGRES_PASSWORD_FILE` ([postgres-Image](https://hub.docker.com/_/postgres), „Docker Secrets“), das Backup aus einer [Passwortdatei von libpq](https://www.postgresql.org/docs/current/libpq-pgpass.html) in `PGPASSFILE` mit der Zeile `*:*:*:haben:<Passwort>` und den Rechten 600.
+- Das Backup liest sein restic-Passwort aus `RESTIC_PASSWORD_FILE` ([restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
 
-Für Compose steht ein vollständiges Beispiel in `compose.override.example.yml`, Abschnitt „Secrets als Dateien“.
+Für Compose steht ein vollständiges Beispiel in `compose.override.example.yml`, Abschnitt „Secrets als Dateien“. Es nimmt die Passwörter der Datenbank, beide Schlüssel und das Backup-Passwort aus `.env`; weitere Secrets aus der Liste oben kommen nach demselben Muster dazu. App und `migrate` lesen ihre Dateien als UID 1000 (`chown 1000` und `chmod 600`), Datenbank und Backup als root (`chmod 600` genügt).
+
+Eine bestehende Installation umstellen:
+
+1. Ein Backup anlegen (`docker compose exec backup backup.sh`).
+2. Die Werte aus `.env` in die Dateien übernehmen. In `db-password`, `pgpass` und `migration-database-url` gehört das bisherige `DB_PASSWORD`: Eine bestehende Datenbank behält ihr Passwort, `POSTGRES_PASSWORD_FILE` gilt nur beim ersten Start.
+3. Die Zeilen aus `.env` löschen. Stehen `DB_PASSWORD` und die Datei beide da, startet die Datenbank nicht.
+4. `docker compose up -d`.
 
 ## Datenablage
 
