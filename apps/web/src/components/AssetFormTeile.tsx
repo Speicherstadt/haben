@@ -39,10 +39,13 @@ export const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([va
 export function rateOptions(suggestion: PrivateUseRate | null, acquisitionDate: string, leasing = false): SelectOption[] {
   const limit = acquisitionDate ? `${euro(electricPriceLimit(acquisitionDate))} Listenpreis` : null;
   const ab = leasing ? "Leasing ab 2019" : "Ab 2019 angeschafft";
+  const in2019 = acquisitionDate >= "2019-01-01" && acquisitionDate < "2020-01-01";
   const descriptions: Record<100 | 50 | 25, string> = {
     100: `Verbrenner, Hybride ohne Begünstigung und jedes Auto, ${leasing ? "dessen Leasing vor 2019 begann" : "das vor 2019 angeschafft wurde"}`,
-    50: `${ab}: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
-    25: `${ab}: Elektroauto bis ${limit ?? "zur Preisgrenze"}`,
+    50: in2019
+      ? `Begünstigter Plug-in-Hybrid oder Elektroauto (2019 alle, ab 2020 über ${limit})`
+      : `${ab}: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
+    25: `${in2019 ? "Ab 2020" : ab}: Elektroauto bis ${limit ?? "zur Preisgrenze"}`,
   };
   return ([100, 50, 25] as const).map((r) => ({
     value: String(r),
@@ -224,7 +227,7 @@ export function AssetPrivateUse({
             <Field label="Antrieb">
               {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
             </Field>
-            <Field label="Satz je Monat" hint={rateHint(v.drive, parseEuro(v.listPrice), v.acquisitionDate, effectiveRate)} announceHint>
+            <Field label="Satz je Monat" hint={rateHint(v.drive, parseEuro(v.listPrice), v, effectiveRate)} announceHint>
               {(control) => (
                 <Select
                   {...control}

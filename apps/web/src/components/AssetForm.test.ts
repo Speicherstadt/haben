@@ -61,6 +61,15 @@ describe("Wahl der Art im Anlageformular (#312)", () => {
 });
 
 describe("Satz je Monat der Privatnutzung (#3148)", () => {
+  it("unterscheidet für 2019 die Preise erst ab dem Jahreswechsel", () => {
+    const options = rateOptions(50, "2019-01-01");
+    expect(options[1]).toMatchObject({
+      label: "0,5 % (Vorschlag)",
+      description: "Begünstigter Plug-in-Hybrid oder Elektroauto (2019 alle, ab 2020 über 60.000\u00a0€ Listenpreis)",
+    });
+    expect(options[2]!.description).toBe("Ab 2020: Elektroauto bis 60.000\u00a0€ Listenpreis");
+  });
+
   it("nennt je Satz, wofür er gilt, und markiert den Vorschlag in der Bezeichnung", () => {
     const options = rateOptions(25, "2025-03-01");
     expect(options.map((o) => [o.value, o.label])).toEqual([

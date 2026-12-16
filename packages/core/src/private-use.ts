@@ -95,6 +95,22 @@ export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acqui
 }
 
 /**
+ * Das Viertel galt 2019 noch nicht (§ 52 Abs. 12 Satz 4 EStG, BMF vom 05.11.2021, Rdnr. 12, Beispiel 5).
+ * Bei einer Übernahme zählt erst die Zeit ab dem ersten Tag in Haben, bei einem Beleg für die Preisgrenze die Lieferung.
+ */
+export function privateUseRateForAsset(
+  drive: CarDrive,
+  listPrice: Cents,
+  asset: { acquisitionDate: string; openingDate: string | null; disposalDate: string | null },
+  acquisitionDate = asset.acquisitionDate,
+) {
+  const rate = suggestedPrivateUseRate(drive, listPrice, acquisitionDate);
+  const includes2019 = rate === 25 && acquisitionDate < "2020-01-01" && (asset.openingDate || asset.acquisitionDate) < "2020-01-01";
+  const only2019 = includes2019 && asset.disposalDate && asset.disposalDate < "2020-01-01";
+  return { suggestion: only2019 ? (50 as const) : rate, includes2019 };
+}
+
+/**
  * Batterieabschlag nur für Fahrzeuge, die vor 2023 angeschafft wurden und keinen Bruchteil bekommen (§ 6 Abs. 1 Nr. 4
  * Satz 2 Nr. 1 EStG, BMF vom 05.11.2021 Rdnr. 7 Satz 1): mit 1 %. Ein Elektroauto, angeschafft 2019 bis 2022, fällt immer
  * unter Nr. 2, 3 oder 4, bekommt ihn also nur vor 2019, ein Plug-in-Hybrid vor 2023

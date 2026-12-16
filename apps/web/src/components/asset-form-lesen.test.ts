@@ -1,7 +1,7 @@
 import { batteryOffered } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import type { AssetFormValues } from "./AssetForm.tsx";
-import { assetState, rateHint, readAsset } from "./asset-form-lesen.ts";
+import { assetState, type AssetState, rateHint, readAsset } from "./asset-form-lesen.ts";
 
 const pkw: AssetFormValues = {
   name: "VW Passat",
@@ -58,6 +58,21 @@ describe("readAsset", () => {
     const vonHand = readAsset({ ...privat, rate: 50, rateTouched: true }, false);
     expect(vonHand.values?.privateUse).toMatchObject({ rate: 50 });
     expect(vonHand.monthly).not.toBeNull();
+  });
+
+  it("schlägt beim Elektroauto bis 60.000 € für 2019 allein 0,5 % vor und behält die Wahl von Hand (#3145)", () => {
+    const auto = {
+      ...assetState({ ...pkw, acquisitionDate: "2019-01-01", disposalDate: "2019-12-31" }),
+      privateUsed: true,
+      drive: "elektro" as const,
+      listPrice: "60.000,00",
+    };
+    const bis2019 = readAsset(auto, false);
+    expect(bis2019.suggestion).toBe(50);
+    expect(bis2019.values?.privateUse).toMatchObject({ rate: 50 });
+    expect(bis2019.monthly?.withdrawal).toBe(30_000);
+    expect(readAsset({ ...auto, rate: 25, rateTouched: true }, false).effectiveRate).toBe(25);
+    expect(readAsset({ ...auto, openingDate: "2020-01-01", disposalDate: "" }, true).suggestion).toBe(25);
   });
 
   it("verlangt bei Privatnutzung einen Listenpreis", () => {
@@ -204,11 +219,20 @@ describe("readAsset", () => {
 
 describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
   // Zwischen Zahl und Prozentzeichen steht ein geschütztes Leerzeichen; hier zum Lesen ein normales
-  const hint = (...args: Parameters<typeof rateHint>) => rateHint(...args)?.replaceAll("\u00a0%", " %");
+  const hint = (drive: AssetState["drive"], price: number | null, acquisitionDate: string, rate: AssetState["rate"], openingDate = "", disposalDate = "") =>
+    rateHint(drive, price, { acquisitionDate, openingDate, disposalDate, privateUseDate: null }, rate)?.replaceAll("\u00a0%", " %");
   const bedingung = "0,5 % nur bei höchstens 50\u00a0g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.";
 
   it("hält Zahl und Prozentzeichen in einer Zeile zusammen", () => {
-    expect(rateHint("verbrenner", 4_500_000, "2026-03-15", 50)).toBe("Für einen Verbrenner gilt 1\u00a0%.");
+    expect(rateHint("verbrenner", 4_500_000, { acquisitionDate: "2026-03-15", openingDate: "", disposalDate: "", privateUseDate: null }, 50)).toBe(
+      "Für einen Verbrenner gilt 1\u00a0%.",
+    );
+  });
+
+  it("verwendet am Feld dasselbe Lieferdatum wie beim Speichern einer Beleganlage", () => {
+    const auto = { acquisitionDate: "2024-01-02", privateUseDate: "2023-12-29", openingDate: "", disposalDate: "" };
+    expect(rateHint("elektro", 6_500_000, auto, 50)).toBeUndefined();
+    expect(rateHint("elektro", 6_500_000, auto, 25)).toContain("über 60.000\u00a0€");
   });
 
   it("steht nicht, wo der Satz dem Vorschlag folgt, und nicht ohne Anschaffungsdatum", () => {
@@ -238,8 +262,18 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     );
   });
 
+  it("berücksichtigt den Abgang 2019 und den ersten Tag in Haben beim Übergang zum Viertelansatz", () => {
+    expect(hint("elektro", 6_000_000, "2019-01-01", 50, "", "2019-12-31")).toBeUndefined();
+    expect(hint("elektro", 6_000_000, "2019-01-01", 25, "", "2019-12-31")).toBe("Für 2019 gilt 0,5 %. Den Viertelansatz gibt es erst ab 2020.");
+    expect(hint("elektro", 6_000_000, "2019-01-01", 50, "", "2020-01-01")).toBe(
+      "Für 2019 gilt 0,5 %, ab 2020 gilt 0,25 %. Der Satz wechselt nicht automatisch.",
+    );
+    expect(hint("elektro", 6_000_000, "2019-01-01", 25, "2020-01-01")).toBeUndefined();
+    expect(hint("elektro", 6_000_001, "2019-01-01", 50)).toBeUndefined();
+  });
+
   it("sagt, dass die Batteriefelder mit 1 % nach einem geänderten Anschaffungsdatum wegfallen", () => {
-    expect(hint("elektro", 4_500_000, "2019-03-15", 100)).toBe(
+    expect(hint("elektro", 4_500_000, "2019-03-15", 100, "2026-01-01")).toBe(
       "Für ein Elektroauto bis 60.000\u00a0€ Listenpreis gilt 0,25 %; 1 % und den Batterieabschlag gibt es nur für Anschaffungen vor 2019.",
     );
     expect(hint("hybrid", 4_500_000, "2023-02-01", 100)).toBe(`${bedingung} Den Batterieabschlag gibt es nur für Anschaffungen vor 2023.`);

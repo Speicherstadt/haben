@@ -285,7 +285,7 @@ Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.0
 
 - **Reine Elektroautos** prüft Haben bei Anschaffung bis Ende 2030. Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei bestehenden Anlagen geschieht das erst beim nächsten Speichern und nur, solange die Privatnutzung änderbar ist. Gebuchte Jahre bleiben unverändert.
 - **Bei einer Anlage aus einem Beleg** zählt für Satz und Batterieabschlag das Lieferdatum ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)). Hast du im Beleg kein Leistungsdatum erfasst, verwendet Haben den Buchungstag der Anlage.
-- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Für 2019 galt 0,5 %, ab 2020 gilt 0,25 %. Erfasst du beide Zeiträume in Haben, lehnt es nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
+- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Bei Abgang noch 2019 schlägt Haben 0,5 % vor. Ab 2020 gilt 0,25 %. Erfasst du beide Zeiträume in Haben, schlägt Haben 0,25 % vor und lehnt nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
 - **Bei Plug-in-Hybriden** prüfst du selbst, ob [CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen](https://www.gesetze-im-internet.de/estg/__6.html). Sonst stellst du den Satz auf 1 %. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
 
 Weicht der Satz vom Vorschlag ab, erklärt ein Hinweis am Feld den Grund, etwa „Für einen Verbrenner gilt 1 %.“ Er zeigt auch, wann bei 1 % ein [Batterieabschlag](#batterieabschlag) möglich ist oder durch ein geändertes Anschaffungsdatum entfällt.
