@@ -170,6 +170,22 @@ describe("kontenkarten", () => {
     expect(bankkontoStand({ lastImport: null, providerBalance: null })).toBeNull();
   });
 
+  it("ein stillgelegtes Konto steht zuletzt in seiner Gruppe, ohne Status und Verbindung, mit dem Tag (#2899)", () => {
+    const alt = konto({ id: "alt", closedOn: "2026-09-30", lastImport: { format: "dkb-csv", createdAt: "2026-10-01T05:00:00Z", closingBalance: 0 } });
+    const { karten, alle } = kontenkarten({
+      accounts: [alt, accounts[1]!],
+      // Die Zustimmung des alten Kontos ist abgelaufen und sein Abruf fehlgeschlagen: Beides meldet die Karte nicht mehr
+      zugaenge: [
+        { bankAccountId: "alt", art: "enablebanking" as const, verbindungId: "v-alt", weg: "Abruf", lastSyncAt: null, fehler: "abgelehnt", abgelaufen: true },
+      ],
+      konflikte: [],
+      jetzt,
+    });
+    expect(karten.map((k) => k.id)).toEqual(["giro", "alt"]);
+    expect(karten[1]).toMatchObject({ quelle: "Stillgelegt seit 30.09.2026", status: null, zugang: null, fehler: null, saldo: 0 });
+    expect(alle.mitStatus).toBe(0);
+  });
+
   it("ein Konto ohne Zugang hat weder Verbindung noch Fehler", () => {
     const { karten } = kontenkarten({ accounts: [accounts[2]!], zugaenge: [], konflikte: [], jetzt });
     expect(karten[0]).toMatchObject({ zugang: null, fehler: null });

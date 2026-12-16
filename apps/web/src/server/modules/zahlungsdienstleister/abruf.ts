@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
-import { BankError, recordRefusedBatch, storeBatch } from "../bank/index.ts";
+import { BankError, kontenOhneAbruf, recordRefusedBatch, storeBatch } from "../bank/index.ts";
 import type { Lieferung } from "./adapter.ts";
 import { erneuereZugang } from "./zugang-erneuern.ts";
 import { bereinigeOAuth } from "./oauth.ts";
@@ -121,7 +121,9 @@ export interface Zeitplanergebnis {
 export async function runDuePspSyncs(now = new Date()): Promise<Zeitplanergebnis> {
   await bereinigeOAuth("system:pspabruf", now);
   const summary: Zeitplanergebnis = { synced: 0, added: 0, messages: [], errors: [] };
+  const ohneAbruf = await kontenOhneAbruf();
   for (const row of await alleVerbindungen()) {
+    if (row.bankAccountId && ohneAbruf.has(row.bankAccountId)) continue;
     const letzter = row.lastSyncAt ? { zeit: row.lastSyncAt, fehlgeschlagen: row.lastError !== null } : null;
     if (!abrufFaellig(row.rhythmus as Rhythmus, letzter, now)) continue;
     const actor = syncActor(row.provider);

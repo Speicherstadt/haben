@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { providerKontoStillgelegt } from "../bank/index.ts";
 import { abrufFaellig, dayOf, type EtsyRhythmus, gebuehrenBisAm, naechsterAbrufStart } from "./abruf-regeln.ts";
 import { etsyClientFor, EtsyError, loadEtsyConnection, storeEtsySecret } from "./connections.ts";
 import { importEtsyLedger, type EtsyImportResult } from "./import.ts";
@@ -109,6 +110,7 @@ export async function runDueEtsySyncs(now = new Date()): Promise<{ synced: numbe
     ? { zeit: connection.row.lastSyncAt, tag: todayInGermany(connection.row.lastSyncAt), fehlgeschlagen: connection.row.lastError !== null }
     : null;
   if (!abrufFaellig(connection.row.rhythmus as EtsyRhythmus, letzter, now, todayInGermany(now))) return summary;
+  if (await providerKontoStillgelegt("etsy")) return summary;
   try {
     const result = await syncEtsy(ETSY_SYNC_ACTOR, now);
     summary.synced = 1;

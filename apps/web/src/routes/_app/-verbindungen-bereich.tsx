@@ -4,6 +4,7 @@ import { useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { AmazonAbrufOben, AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
 import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { ExcludedAccounts, KontoAusschliessenDialog } from "../../components/BankKontoAusschliessen.tsx";
+import { KontoStilllegenDialog, StillgelegteKonten } from "../../components/BankKontoStilllegen.tsx";
 import { EbayLoeschmeldungen } from "../../components/EbayLoeschmeldungen.tsx";
 import { getEbayLoeschmeldungen } from "../../server/functions/ebay-loeschung.ts";
 import ebayLoeschStyles from "../../styles/ebay-loeschmeldungen.css?url";
@@ -77,7 +78,7 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
     setAmazonMeldungen([]);
     amazonAbruf.meldungenSchliessen();
   };
-  const [dialog, setDialog] = useState<{ art: "name" | "quelle" | "ausschliessen"; id: string } | null>(null);
+  const [dialog, setDialog] = useState<{ art: "name" | "quelle" | "ausschliessen" | "stilllegen"; id: string } | null>(null);
   const [hinweis, setHinweis] = useState<Notice>(null);
   const [verbinden, setVerbinden] = useState<VerbindenDialog>(null);
   const konto = data.accounts.find((a) => a.id === dialog?.id);
@@ -87,12 +88,19 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
     if (blocker) setHinweis({ tone: "info", text: blocker });
     else setDialog({ art: "ausschliessen", id });
   };
+  // Wie beim Ausschließen: Was dagegen spricht, steht auf der Seite, statt einen Dialog zu öffnen, der nichts tun kann
+  const stilllegen = (id: string) => {
+    const blocker = data.closeStates[id]?.blocker;
+    if (blocker) setHinweis({ tone: "info", text: blocker });
+    else setDialog({ art: "stilllegen", id });
+  };
   const menue = (zeile: Zeile) =>
     zeilenMenue(zeile, {
       abruf,
       nameUndZweck: (id) => setDialog({ art: "name", id }),
       quelleFreigeben: (id) => setDialog({ art: "quelle", id }),
       ausschliessen,
+      stilllegen,
       kannQuelle: zeile.kontoId !== null && !data.gebundeneKonten.includes(zeile.kontoId) && !data.quellen.some((q) => q.accountId === zeile.kontoId),
       istBank: data.accounts.some((a) => a.id === zeile.kontoId && a.purpose !== "zahlungsdienstleister"),
       amazon: data.amazon.configured && amazonKonten.size > 0 ? { konten: amazonKonten, starten: amazonAbruf.start, laeuft: amazonAbruf.laeuft } : null,
@@ -140,6 +148,7 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
           onCloseMeldungen={amazonMeldungenSchliessen}
         />
       )}
+      <StillgelegteKonten accounts={data.closedAccounts} />
       <ExcludedAccounts accounts={data.excludedAccounts} />
 
       {dialog?.art === "name" && konto && (
@@ -147,6 +156,14 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
       )}
       {dialog?.art === "quelle" && konto && <QuelleFreigebenDialog account={konto} onClose={() => setDialog(null)} />}
       {dialog?.art === "ausschliessen" && konto && <KontoAusschliessenDialog account={konto} onClose={() => setDialog(null)} />}
+      {dialog?.art === "stilllegen" && konto && (
+        <KontoStilllegenDialog
+          account={konto}
+          letzterUmsatz={data.closeStates[konto.id]?.lastBookingDate ?? null}
+          heute={data.heute}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </>
   );
 }

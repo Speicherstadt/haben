@@ -25,6 +25,7 @@ import { sha256Of } from "../../storage.ts";
 import { quellenHinweis } from "./quellen.ts";
 import { normalizeIban } from "./accounts.ts";
 import { dateiVorAbruf, stichtagAmKonto, type AbrufAusgelassen, type DateiStichtagModus } from "./datei-stichtag.ts";
+import { abrufNachStilllegungAblehnen, dateiBisStilllegung, type StilllegungAusgelassen } from "./datei-stilllegung.ts";
 import { dateiNachVonHand, letzterEintragVonHand, type VonHandAusgelassen } from "./datei-von-hand.ts";
 
 /** Eine CSV, die keiner bekannten Bank gehört; die Seite bietet dann die Spaltenzuordnung an (#1275) */
@@ -38,6 +39,8 @@ export interface ImportResult {
   abrufAusgelassen?: AbrufAusgelassen;
   /** Umsätze der Datei bis zum letzten von Hand eingetragenen Tag (#1867), nicht übernommen */
   vonHandAusgelassen?: VonHandAusgelassen;
+  /** Umsätze der Datei nach dem letzten Tag eines stillgelegten Kontos (#2899), nicht übernommen */
+  stilllegungAusgelassen?: StilllegungAusgelassen;
   warnings: string[];
   gap: string | null;
   /** Meldung, wenn im Zeitraum schon Umsätze aus einem anderen Dateiformat liegen (#632) */
@@ -84,10 +87,19 @@ export async function storeStatement(
   // Stores ist keine Quelle: Haben legt sie selbst zu einem Bankeingang an, auch wenn danach schon von Hand eingetragen ist.
   const letzterEintrag = eingang.format === "store-payout" ? null : await letzterEintragVonHand(tx, account.id);
   const handTeil = letzterEintrag ? dateiNachVonHand(vorAbruf, letzterEintrag) : null;
-  const statement = handTeil?.statement ?? vorAbruf;
-  const ausgelassen = { abrufAusgelassen: teil?.abrufAusgelassen, vonHandAusgelassen: handTeil?.vonHandAusgelassen };
+  const nachHand = handTeil?.statement ?? vorAbruf;
+  const stillTeil = account.closedOn ? dateiBisStilllegung(nachHand, account.closedOn) : null;
+  const statement = stillTeil?.statement ?? nachHand;
+  // Nur gesetzte Hinweise, damit das Ergebnis ohne Kürzung keine leeren Felder trägt
+  const ausgelassen = Object.fromEntries(
+    Object.entries({
+      abrufAusgelassen: teil?.abrufAusgelassen,
+      vonHandAusgelassen: handTeil?.vonHandAusgelassen,
+      stilllegungAusgelassen: stillTeil?.stilllegungAusgelassen,
+    }).filter(([, wert]) => wert),
+  ) as Pick<ImportResult, "abrufAusgelassen" | "vonHandAusgelassen" | "stilllegungAusgelassen">;
   // Eine Amazon-Abrechnung ohne neue Zeilen bekommt trotzdem ihren Import und ihr Protokoll, sonst lädt der Abruf sie immer wieder
-  if ((teil || handTeil) && !statement.transactions.length && statement.format !== "amazon-settlement") {
+  if ((teil || handTeil || stillTeil) && !statement.transactions.length && statement.format !== "amazon-settlement") {
     return { accountId: account.id, accountName: account.name, added: 0, skipped: 0, warnings: statement.warnings, gap: null, quelle: null, ...ausgelassen };
   }
   const continuity = await statementContinuity(tx, account.id, statement);
@@ -125,28 +137,26 @@ export async function storeStatement(
   // Ohne Quellenbindung ist auch eine innerhalb des Abrufs eindeutige Referenz kein Beleg über mehrere Abrufe.
   await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()), new Set());
   const result = await statementResult(tx, account, statement, continuity, fresh.length, transactions);
-  return {
-    ...result,
-    ...(ausgelassen.abrufAusgelassen ? { abrufAusgelassen: ausgelassen.abrufAusgelassen } : {}),
-    ...(ausgelassen.vonHandAusgelassen ? { vonHandAusgelassen: ausgelassen.vonHandAusgelassen } : {}),
-  };
+  return { ...result, ...ausgelassen };
 }
 
 /** Konto finden, Saldenfolge zum vorigen Import prüfen und das Konto sperren, damit parallele Importe nichts doppelt anlegen */
 export async function prepareStatement(tx: Tx, statement: ParsedStatement, filename: string, accountId: string | null) {
   const account = await lockStatementAccount(tx, statement, filename, accountId);
+  abrufNachStilllegungAblehnen(statement, account);
   return { account, continuity: await statementContinuity(tx, account.id, statement) };
 }
 
 async function lockStatementAccount(tx: Tx, statement: ParsedStatement, filename: string, accountId: string | null) {
   const account = await importAccount(tx, statement, filename, accountId);
   const [locked] = await tx
-    .select({ excludedAt: schema.bankAccounts.excludedAt })
+    .select({ excludedAt: schema.bankAccounts.excludedAt, closedOn: schema.bankAccounts.closedOn })
     .from(schema.bankAccounts)
     .where(eq(schema.bankAccounts.id, account.id))
     .for("update");
   if (!locked || locked.excludedAt) throw new BankError("Das Konto ist ausgeschlossen oder nicht mehr vorhanden.");
-  return account;
+  // Der letzte Tag aus der gesperrten Zeile: Ein Stilllegen, das gerade durchging, gilt schon
+  return { ...account, closedOn: locked.closedOn };
 }
 
 async function statementContinuity(tx: Tx, accountId: string, statement: ParsedStatement) {
