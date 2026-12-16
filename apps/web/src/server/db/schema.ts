@@ -3378,6 +3378,9 @@ export const bankAccounts = pgTable(
     excludedAt: timestamp("excluded_at", { withTimezone: true }),
     /** Spaltenzuordnung für die CSV einer Bank, die Haben nicht kennt (#1275); gilt für Dateien mit genau dieser Kopfzeile */
     csvMapping: jsonb("csv_mapping").$type<BankCsvMapping>(),
+    /** Vorbelegung bei direkt gebuchten Einnahmen und Ausgaben (#2521). */
+    defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
+    defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

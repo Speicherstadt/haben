@@ -15,7 +15,8 @@ import {
   type DarlehenTeil,
   type TaxShare,
 } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -40,6 +41,8 @@ export async function assertNotCancelled(tx: Tx, documentId: string): Promise<vo
  */
 export async function lockTransaction(tx: Tx, id: string) {
   await tx.select({ id: schema.bankTransactions.id }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, id)).for("update");
+  const vorgabe1 = alias(schema.costCenters, "vorgabe_kost1");
+  const vorgabe2 = alias(schema.costCenters, "vorgabe_kost2");
   const [bank] = await tx
     .select({
       id: schema.bankTransactions.id,
@@ -50,10 +53,14 @@ export async function lockTransaction(tx: Tx, id: string) {
       ledgerIndex: schema.bankAccounts.ledgerIndex,
       bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
       purpose: schema.bankAccounts.purpose,
+      standardKost1: vorgabe1.code,
+      standardKost2: vorgabe2.code,
       open: openAmountSql.mapWith(Number),
     })
     .from(schema.bankTransactions)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.bankAccountId))
+    .leftJoin(vorgabe1, and(eq(vorgabe1.id, schema.bankAccounts.defaultKost1Id), eq(vorgabe1.dimension, "kost1"), isNull(vorgabe1.archivedAt)))
+    .leftJoin(vorgabe2, and(eq(vorgabe2.id, schema.bankAccounts.defaultKost2Id), eq(vorgabe2.dimension, "kost2"), isNull(vorgabe2.archivedAt)))
     .where(eq(schema.bankTransactions.id, id));
   if (!bank) throw new BankError("Umsatz nicht gefunden.");
   return bank;
