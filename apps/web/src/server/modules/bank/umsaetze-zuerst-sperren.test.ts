@@ -6,8 +6,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
- * Sperrreihenfolge rund um Bankumsätze: erst alle Umsätze nach ID, dann Beleg oder Rechnung, dann das Änderungsprotokoll.
- * Jeder Fall lässt zwei Vorgänge so ineinanderlaufen, dass ein später gesperrter Umsatz einen Deadlock (40P01) ergibt.
+ * Sperrreihenfolge rund um Bankumsätze: erst das Konto, dann alle seine Umsätze nach ID, dann Beleg oder Rechnung, dann das
+ * Änderungsprotokoll. Die Fälle lassen zwei Vorgänge so ineinanderlaufen, dass eine andere Reihenfolge einen Deadlock (40P01) ergibt.
  */
 
 const ACTOR = "test-user";
@@ -67,31 +67,34 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
     return id;
   }
 
-  /** Bis jeder gestartete Vorgang auf eine Sperre wartet oder fertig ist; mindestens einer muss warten, sonst prüft der Fall nichts */
-  async function warteAuf(gestartet: unknown[], fertig: unknown[], ausser: number) {
+  async function warteAuf(anzahl: () => number, ausser: number) {
     for (let versuch = 0; versuch < 500; versuch++) {
       const wartend = await sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> ${ausser}`;
-      if (wartend.length > 0 && wartend.length + fertig.length >= gestartet.length) return;
+      if (wartend.length >= anzahl()) return;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    throw new Error(`Von ${gestartet.length} Vorgängen wartet keiner auf eine Sperre, oder einer läuft noch.`);
+    throw new Error(`Es warten keine ${anzahl()} Vorgänge auf eine Sperre.`);
   }
 
-  /** Hält eine Sperre, startet die Vorgänge nacheinander, bis jeder wartet oder fertig ist, und gibt dann frei. Liefert je gescheitertem Vorgang Code oder Meldung. */
-  async function gleichzeitig(halten: (halter: postgres.TransactionSql) => Promise<unknown>, ...vorgaenge: Vorgang[]) {
+  /**
+   * Hält eine Sperre, startet beide Vorgänge nacheinander, bis jeder wartet, und gibt dann frei. Nur mit `zweiterWartet: false`
+   * darf der zweite fertig werden, ohne zu warten. Liefert je gescheitertem Vorgang Code oder Meldung.
+   */
+  async function gleichzeitig(halten: (halter: postgres.TransactionSql) => Promise<unknown>, erster: Vorgang, zweiter: Vorgang, { zweiterWartet = true } = {}) {
     const verbindung = (await import("postgres")).default(testDatabaseUrl!, { max: 1 });
     const laufend: Promise<unknown>[] = [];
     const fertig: Vorgang[] = [];
+    const wartende = () => (zweiterWartet ? laufend.length : Math.max(1, laufend.length - fertig.length));
     try {
       await verbindung.begin(async (halter) => {
         const [session] = await halter<{ pid: number }[]>`select pg_backend_pid() as pid`;
         await halten(halter);
-        for (const vorgang of vorgaenge) {
+        for (const vorgang of [erster, zweiter]) {
           const ergebnis = vorgang();
           const merken = () => fertig.push(vorgang);
           void ergebnis.then(merken, merken);
           laufend.push(ergebnis);
-          await warteAuf(laufend, fertig, session!.pid);
+          await warteAuf(wartende, session!.pid);
         }
       });
     } finally {
@@ -300,6 +303,8 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
   });
 
   describe("Konto vor seinen Umsätzen", () => {
+    // Der Geldtransit braucht das Konto nicht und wird neben dem wartenden Vorgang fertig
+    const ohneWarten = { zweiterWartet: false };
     const eingang = (ref: string, amount: number) => ({ ...zeile("2026-10-20", ref, amount), counterpartyName: "Stripe Payments Europe" });
 
     it("Storno eines Umsatzes von Hand gegen den ersten Abruf des Kontos", async () => {
@@ -320,7 +325,7 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
       const { konto, ids } = await kontoMit("stripe-csv", [zeile("2026-10-19", "po_1", -50_00)], "stripe");
       const { ids: eingaenge } = await kontoMit("fints", [eingang("E1", 50_00)]);
       const verbinden = () => bank.allocateTransfer(ACTOR, { transactionId: eingaenge[0]!, counterpartId: ids[0]! });
-      expect(await gleichzeitig(kontosperre(konto), abruf("stripe", konto, [bewegung("txn_g1", "2026-10-19")]), verbinden)).toEqual([]);
+      expect(await gleichzeitig(kontosperre(konto), abruf("stripe", konto, [bewegung("txn_g1", "2026-10-19")]), verbinden, ohneWarten)).toEqual([]);
     });
 
     it("zwei Geldtransite zwischen denselben Konten", async () => {
@@ -329,7 +334,21 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
       const { ids: eingaenge } = await kontoMit("fints", [eingang("E2", 10_00), eingang("E3", 20_00)]);
       auszahlungen.push(await umsatzIn(konto, zeile("2026-10-19", "po_3", -20_00)));
       const verbinden = (i: number) => () => bank.allocateTransfer(ACTOR, { transactionId: eingaenge[i]!, counterpartId: auszahlungen[i]! });
-      expect(await gleichzeitig(umsatz(eingaenge[0]!), verbinden(0), verbinden(1))).toEqual([]);
+      expect(await gleichzeitig(umsatz(eingaenge[0]!), verbinden(0), verbinden(1), ohneWarten)).toEqual([]);
+    });
+
+    it("Geldtransit gegen einen Abruf, der den Eingang noch einmal liefert", async () => {
+      const { ids } = await kontoMit("stripe-csv", [zeile("2026-10-19", "po_4", -50_00)], "stripe");
+      const { konto, ids: eingaenge } = await kontoMit("enablebanking", [eingang("E4", 50_00)]);
+      const verbinden = () => bank.allocateTransfer(ACTOR, { transactionId: eingaenge[0]!, counterpartId: ids[0]! });
+      expect(await gleichzeitig(protokoll, verbinden, speichern("enablebanking", konto, [eingang("E4", 50_00)]))).toEqual([]);
+    });
+
+    it("zweimal derselbe Geldtransit: Der zweite liest nach dem Warten den neuen Stand", async () => {
+      const { ids } = await kontoMit("stripe-csv", [zeile("2026-10-19", "po_5", -50_00)], "stripe");
+      const { ids: eingaenge } = await kontoMit("fints", [eingang("E5", 50_00)]);
+      const verbinden = () => bank.allocateTransfer(ACTOR, { transactionId: eingaenge[0]!, counterpartId: ids[0]! });
+      expect(await gleichzeitig(protokoll, verbinden, verbinden)).toEqual(["Beide Umsätze müssen noch ganz offen sein."]);
     });
   });
 
