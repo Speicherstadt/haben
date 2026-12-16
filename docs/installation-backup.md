@@ -70,6 +70,30 @@ systemctl --user list-timers haben-backup.timer
 
 `list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht.
 
+### Dokumentenspeicher prüfen und aufräumen
+
+Bricht ein Upload nach dem Speichern der Datei ab, kann eine Datei ohne Verweis zurückbleiben. Die tägliche Vollprüfung zählt solche Dateien und Reste abgebrochener Schreibvorgänge (`.tmp`), sobald sie älter als 24 Stunden sind. Sie löscht nichts. Unter **Kette prüfen**, in der Wochenmail und in `haben status` siehst du die Anzahl und den belegten Platz.
+
+In `haben status --json` steht unter `speicher.verwaist` der letzte Stand mit `dateien`, `bytes` und `stand`. Bis zur ersten Zählung ist der Wert `null`. Bricht das Auflisten ab, bleibt der Wert für diesen Lauf ebenfalls `null` und das Log nennt die Ursache. Die Befunde zu fehlenden oder veränderten Dateien bleiben erhalten.
+
+Mit [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) kannst du die Prüfung zeitlich vom Backup trennen. Trage etwa `FILE_CHECK_TIME=02:00` in die `.env` ein und erstelle den Dienst mit `docker compose up -d --no-deps app` neu. Wenn du eine ältere Compose-Vorlage verwendest, ergänze unter `app.environment` die Zeile `FILE_CHECK_TIME: ${FILE_CHECK_TIME:-}`.
+
+Haben prüft beim ersten stündlichen Lauf ab 02:00 Uhr Berliner Zeit. Termine zwischen 23:00 Uhr und Mitternacht holt Haben nötigenfalls in der ersten Stunde des Folgetags nach. Ohne Angabe ist die Prüfung 24 Stunden nach dem letzten Lauf wieder fällig.
+
+Mit diesem Befehl siehst du den aktuellen Bestand, ohne etwas zu löschen.
+
+```bash
+docker compose exec app haben dateien-aufraeumen
+```
+
+Prüfe die Liste und deine letzte Sicherung. Wenn du die verwaisten Dateien löschen willst, führe den Befehl mit `--loeschen` aus.
+
+```bash
+docker compose exec app haben dateien-aufraeumen --loeschen
+```
+
+Bei Quadlets ersetze `docker compose exec app` durch `podman exec haben-app`. Der Befehl prüft die Verweise vor dem Löschen erneut. Dateien, die inzwischen zu einem Datensatz gehören, bleiben erhalten. Für jede gelöschte Datei gibt der Befehl Hash oder Namen des temporären Rests und die Größe aus. Die nächste Vollprüfung aktualisiert die Anzeige.
+
 ### Repository auf einem zweiten System
 
 Ohne `RESTIC_REPOSITORY` liegt das Backup im Volume `backups` bzw. `haben-backups` auf demselben Server. Das hilft gegen ein missglücktes Update, aber nicht gegen einen Plattenschaden, einen verlorenen Server oder ein versehentliches `docker compose down -v`, das die Volumes samt Backup löscht. Für den Ernstfall gehört das Repository auf ein zweites System. restic kennt dafür unter anderem:
@@ -259,7 +283,7 @@ Die App auf dem alten System bleibt gestoppt, sonst arbeiten zwei Instanzen nebe
 ### Update zurücknehmen
 
 1. Vor dem Update ein Backup machen (`docker compose exec backup backup.sh` bzw. `systemctl --user start haben-backup`), wie unter [Updates](#updates).
-2. Geht nach dem Update etwas schief: die vorherige Version fest eintragen, in `compose.override.yml` beim Dienst `app` etwa `image: tristanteu/haben:x.y.z` (der [Compose-Generator](compose-generator.md) setzt den Tag für alle Dienste), im Quadlet `Image=docker.io/tristanteu/haben:x.y.z`.
+2. Geht nach dem Update etwas schief: die vorherige Version fest eintragen, in `compose.override.yml` beim Dienst `app` etwa `image: tristanteu/haben:x.y.z` (der [Compose-Generator](compose-generator.md) setzt den Tag für alle Dienste), im Quadlet `Image=docker.io/tristanteu/haben:x.y.z`. Bei einer Instanz aus dem [Werkzeug](installation-instanzen.md#mit-dem-werkzeug) stehen die Zeilen `image:` für `app`, `db`, `backup` und `restore` dort, sobald `neu` oder `update` sie eingetragen hat; du änderst bei allen vier die Version. `update --version` nimmt keine ältere Version, weil die Datenbank dann schon migriert ist.
 3. Den Stand von vor dem Update einspielen, wie oben unter [Wiederherstellen](#wiederherstellen). Die Snapshot-ID zeigt `restore.sh` ohne Argument; `latest` passt nur, wenn seit dem Update kein Backup mehr lief.
 4. Die App starten (`docker compose up -d` bzw. `systemctl --user daemon-reload && systemctl --user start haben-app`).
 
@@ -312,7 +336,7 @@ podman exec haben-db rm -rf /var/lib/postgresql/data/16     # Quadlets
 
 Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder.
 
-Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:19` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
+Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
 
 ### Update auf das Journal
 

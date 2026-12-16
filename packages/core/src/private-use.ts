@@ -1,6 +1,7 @@
 import type { Millis } from "./invoice.ts";
 import { taxOf, type BasisPoints, type Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
+import { kalenderjahr } from "./wirtschaftsjahr.ts";
 
 /**
  * Private Nutzung eines Firmenwagens nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 Satz 2 EStG):
@@ -120,7 +121,7 @@ export function batteryIssue(use: CarPrivateUse, acquisitionDate: string): strin
   if (!use.battery) return null;
   if (!batteryOffered(use.drive, use.rate, acquisitionDate))
     return "Batterieabschlag nur mit 1 % für Elektroautos, angeschafft vor 2019, und Plug-in-Hybride, angeschafft vor 2023";
-  if (use.battery.firstRegistrationYear > Number(acquisitionDate.slice(0, 4))) return "Die Erstzulassung kann nicht nach der Anschaffung liegen";
+  if (use.battery.firstRegistrationYear > kalenderjahr(acquisitionDate)) return "Die Erstzulassung kann nicht nach der Anschaffung liegen";
   return null;
 }
 

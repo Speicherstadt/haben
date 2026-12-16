@@ -10,6 +10,7 @@ import {
   formatDecimal,
   formatDegressiveRate,
   formatQuantity,
+  kalenderjahr,
   maxDegressiveRate,
   openingDateIssue,
   parseEuro,
@@ -96,7 +97,7 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
     batteryCapacity: battery ? formatQuantity(battery.capacity) : "",
     firstRegistration: battery ? String(battery.firstRegistrationYear) : "",
     // Gleich dem Jahr der Anschaffung (Neuwagen): folgt ihm weiter, wenn die Anschaffung vor der ersten Buchung berichtigt wird
-    firstRegistrationTouched: battery !== undefined && String(battery.firstRegistrationYear) !== initial.acquisitionDate.slice(0, 4),
+    firstRegistrationTouched: battery !== undefined && battery.firstRegistrationYear !== kalenderjahr(initial.acquisitionDate),
     withCostDeduction: initial.privateUse?.vehicle === "fahrrad" ? initial.privateUse.withCostDeduction : true,
   };
 }
@@ -121,7 +122,7 @@ export type AssetErrorKey =
  * von Hand geändert ist.
  */
 function batteryOf(v: AssetState, offered: boolean) {
-  const acquisitionYear = v.acquisitionDate.slice(0, 4);
+  const acquisitionYear = v.acquisitionDate ? String(kalenderjahr(v.acquisitionDate)) : "";
   const yearText = v.firstRegistrationTouched ? v.firstRegistration.trim() : acquisitionYear;
   const none = { battery: undefined, yearText, errors: { batteryCapacity: null, firstRegistration: null } };
   if (!offered || v.batteryCapacity.trim() === "") return none;

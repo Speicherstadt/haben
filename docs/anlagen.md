@@ -328,7 +328,7 @@ Elektroautos, die vor 2019 angeschafft wurden, und Plug-in-Hybride, die vor 2023
 
 Beispiel Elektroauto von 2018 mit 25,4 kWh und 45.000 € Listenpreis: 45.000 € − 6.350 € = 38.650 €, abgerundet 38.600 €, davon 1 % sind 386,00 € Entnahme im Monat statt 450,00 €. Die Umsatzsteuer rechnet weiter mit dem vollen Listenpreis, hier 360,00 € Bemessung (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 2).
 
-Ist die Batterie gemietet und nicht im Listenpreis, gibt es keinen Abschlag (Rdnr. 9).
+Mietest du die Batterie separat, trag den Listenpreis ohne Batterie ein und lass die Kapazität leer (Rdnr. 9). Haben verwendet denselben Listenpreis für Entnahme und Umsatzsteuer. Einen abweichenden Vergleichspreis mit Batterie nur für die Entnahme (Rdnr. 10) kannst du daher nicht eintragen.
 
 Trag die Kapazität ein, bevor du in Haben für das Fahrzeug erstmals AfA oder Privatnutzung buchst, auch bei [voll abgeschriebenen Fahrzeugen](#übernahme-aus-einer-anderen-buchhaltung). Fehlt die Kapazität dann, kannst du sie nicht mehr nachtragen und Haben rechnet weiter ohne Abschlag. Wie du gebuchte und künftige Jahre berichtigst, klärst du mit deiner Steuerberatung.
 
