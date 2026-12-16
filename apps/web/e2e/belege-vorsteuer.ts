@@ -6,7 +6,7 @@ import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, belegLoeschen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
-import { nettoEintragen, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
+import { aufNetto, bruttoFeld, nettoEintragen, nettoFeld, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
 import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
@@ -145,7 +145,9 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
       await ganz.click();
       await expect(privat).toHaveCount(0);
       await expect(karte.getByLabel("Kategorie Position 1", { exact: true })).toHaveValue(/^Privatentnahme/);
-      await expect(karte.getByLabel("Netto Position 1 in Euro", { exact: true })).toHaveValue("100,00");
+      await expect(bruttoFeld(page)).toHaveValue("119,00");
+      await aufNetto(page);
+      await expect(nettoFeld(page)).toHaveValue("100,00");
       await expect(preview).toContainText("Aufwand 0,00");
     } finally {
       await belegLoeschen(page);
