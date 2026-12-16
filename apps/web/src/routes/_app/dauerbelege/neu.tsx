@@ -59,6 +59,8 @@ function NewDauerbelegPage() {
           note: "",
           recurrence: "P1M",
           nextDate: nextMonthStart(today),
+          // Vorbelegt mit dem ersten Termin, änderbar; leer erlaubt (#3274)
+          startDate: nextMonthStart(today),
           endDate: null,
           dueDays: 0,
         }}

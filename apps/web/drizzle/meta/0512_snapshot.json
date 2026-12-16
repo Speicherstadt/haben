@@ -1,5 +1,5 @@
 {
-  "id": "b7714414-5bf9-4a85-8fc5-09063ef00a83",
+  "id": "86fed703-560f-4b65-b245-7b82fbc490ce",
   "prevId": "ead8ffc7-c937-4d31-870e-547ece5ab529",
   "version": "7",
   "dialect": "postgresql",
@@ -8471,18 +8471,6 @@
         },
         "wartend_fehler": {
           "name": "wartend_fehler",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "abgelegt_am": {
-          "name": "abgelegt_am",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "abgelegt_grund": {
-          "name": "abgelegt_grund",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -21204,7 +21192,7 @@
           "name": "start_date",
           "type": "date",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "next_date": {
           "name": "next_date",
