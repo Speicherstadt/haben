@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Icon } from "./Icon.tsx";
 import { FINALIZE_HINT, FINALIZE_HINT_ID, vorFestschreibenText } from "./InvoiceEditorHinweise.tsx";
-import { InvoiceCopyButton } from "./InvoiceCopyButton.tsx";
+import { entwurfMenue } from "./InvoiceEditorActions.tsx";
 import { InvoiceReplacementNotice } from "./InvoiceReplacementNotice.tsx";
+import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { PreviewButton, type DocumentPreview } from "./DocumentPreview.tsx";
 import { Status } from "./Status.tsx";
@@ -15,15 +16,16 @@ export function InvoiceEditorHead({
   editor,
   preview,
   replaces,
+  onCopy,
 }: {
   editor: InvoiceEditorModel;
   preview: DocumentPreview;
   replaces?: InvoiceEditorProps["replaces"];
+  onCopy: (() => void) | null;
 }) {
   const {
     alreadyPaid,
     busy,
-    copySource,
     customerNumberIssue,
     dirty,
     issues,
@@ -32,11 +34,8 @@ export function InvoiceEditorHead({
     nextNumber,
     notice,
     numberLengthIssue,
-    onDraftPdf,
     onFinalize,
-    prepareCopy,
     quote,
-    run,
     sellerIssues,
     title,
   } = editor;
@@ -67,22 +66,13 @@ export function InvoiceEditorHead({
         </div>
         <div className="actions editor-actions">
           <PreviewButton preview={preview} />
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={onDraftPdf}
-            title="PDF mit dem Vermerk ENTWURF, ohne Nummer; es wird nichts gebucht oder versendet"
-          >
-            {dirty ? "Speichern und als PDF" : "Entwurf als PDF"}
-          </button>
           <button type="submit" form="invoice-form" className="btn" disabled={busy || !dirty}>
-            Entwurf speichern
+            Speichern
           </button>
-          <InvoiceCopyButton invoice={copySource} action={{ busy, run }} prepare={prepareCopy} />
           <button type="button" className="btn btn-primary" title={FINALIZE_HINT} aria-describedby={FINALIZE_HINT_ID} disabled={busy} onClick={onFinalize}>
             Festschreiben
           </button>
+          <MoreActionsMenu items={entwurfMenue(editor, onCopy)} />
         </div>
       </div>
 

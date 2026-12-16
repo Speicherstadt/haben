@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigserial, boolean, check, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigserial, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { ROLLEN } from "../../lib/rollen.ts";
 
 // Tabellen für Better Auth (Kern + Passkey-Plugin)
@@ -22,6 +22,12 @@ export const user = pgTable(
     role: text("role", { enum: ROLLEN }).default("steuerberatung"),
     /** Gesperrt vom Inhaber: keine neue Sitzung, laufende sind gelöscht */
     lockedAt: timestamp("locked_at", { withTimezone: true }),
+    twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+    /**
+     * „Nur mit Passkey anmelden“ (#2280): ab hier keine Anmeldung mit Passwort für diesen Zugang. Einschalten nur mit
+     * mindestens zwei Passkeys; der Trigger auf passkey hält sie, solange der Schalter an ist.
+     */
+    passwordLoginDisabledAt: timestamp("password_login_disabled_at", { withTimezone: true }),
   },
   // Genau ein Inhaber, auch bei zwei gleichzeitigen Einrichtungen
   (t) => [uniqueIndex("user_inhaber_single").on(t.role).where(sql`${t.role} = 'inhaber'`), check("user_role", sql`${t.role} in ('inhaber', 'steuerberatung')`)],
@@ -40,6 +46,10 @@ export const session = pgTable(
     ssoRole: text("sso_role", { enum: ROLLEN }),
     ssoCheckedAt: timestamp("sso_checked_at", { withTimezone: true }),
     ssoExpiresAt: timestamp("sso_expires_at", { withTimezone: true }),
+    /** Standardmodus: Art der Anmeldung dieser Sitzung (`loginMethod` in server/anmeldung.ts); „Nur mit Passkey anmelden“ schaltet nur eine per Passkey eröffnete ein (#2280) */
+    loginMethod: text("login_method"),
+    /** Bestätigte Anmeldung durch Passkey oder Passwort mit zweitem Faktor, niemals aus der Anfrage. */
+    twoFactorVerified: boolean("two_factor_verified").notNull().default(false),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
     userId: text("user_id")
@@ -81,6 +91,22 @@ export const verification = pgTable("verification", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Better Auth verschlüsselt beide Geheimnisse mit BETTER_AUTH_SECRET; das Audit lässt sie aus. */
+export const twoFactor = pgTable("two_factor", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  secret: text("ciphertext").notNull(),
+  backupCodes: text("backup_codes_ciphertext").notNull(),
+  verified: boolean("verified").notNull().default(false),
+  failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  /** Ein HMAC, kein Code: verhindert die erneute Verwendung innerhalb des gesamten TOTP-Zeitfensters. */
+  usedTotpHashes: jsonb("used_totp_hashes").$type<{ hash: string; at: number }[]>().notNull().default([]),
 });
 
 export const passkey = pgTable(
@@ -126,6 +152,27 @@ export const invitations = pgTable(
   },
   // Über eine Einladung entsteht nie ein zweiter Inhaber
   (t) => [check("invitations_role", sql`${t.role} = 'steuerberatung'`)],
+);
+
+/**
+ * Einmalige Links des Inhabers, mit denen ein Zugang der Steuerberatung ein neues Passwort setzt (#2300). Wie bei der
+ * Einladung ist nur der SHA-256 des Tokens gespeichert. Eine Zeile wird nur eingelöst oder zurückgezogen, nie gelöscht
+ * (Trigger); je Zugang ist höchstens ein Link offen. Audit-Log per Trigger.
+ */
+export const passwordResetLinks = pgTable(
+  "password_reset_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Ohne Fremdschlüssel: der Link bleibt nach dem Entfernen des Zugangs im Protokoll */
+    userId: text("user_id").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("password_reset_links_open").on(t.userId).where(sql`${t.redeemedAt} is null and ${t.revokedAt} is null`)],
 );
 
 /** Jede Anmeldung mit Rolle und Art (Passwort, Passkey, nach der Einladung), nur anhängen, Audit-Log per Trigger */

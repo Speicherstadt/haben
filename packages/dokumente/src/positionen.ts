@@ -1,4 +1,14 @@
-import { type Discount, discountedLineAmount, lineAmount, lineDiscountAmount, type TaxTreatment, lineSubtotals } from "@haben/core";
+import {
+  type Discount,
+  discountedLineAmount,
+  groupNumber,
+  lineAmount,
+  lineDiscountAmount,
+  lineSubtotals,
+  positionNumbers,
+  TAX_TREATMENTS,
+  type TaxTreatment,
+} from "@haben/core";
 import { belegText } from "./format.ts";
 import type { Texts } from "./i18n.ts";
 import type { InvoiceDocumentLine } from "./types.ts";
@@ -16,8 +26,25 @@ function lineDiscountText(line: InvoiceDocumentLine, t: Texts): string | null {
 /** Betrag der Position, wie ihn die letzte Spalte zeigt: nach Positionsrabatt, bei Bruttopreisen brutto */
 export const columnAmount = (line: InvoiceDocumentLine, gross: boolean) => (gross ? discountedLineAmount(line) : line.net);
 
-/** Überschrift über der Position; ohne Text fehlt das Feld, damit Belege ohne Gliederung dieselben Daten haben wie bisher */
-export const headingField = (line: Pick<InvoiceDocumentLine, "heading">) => (line.heading?.trim() ? { heading: line.heading.trim() } : {});
+/**
+ * Nummer je Position auf dem Blatt und in der E-Rechnung: gegliedert nummeriert (#2259) 1, 2.1, 2.2, sonst die
+ * gespeicherte Positionsnummer wie bisher
+ */
+export const lineNumbers = (
+  lines: readonly Pick<InvoiceDocumentLine, "position" | "heading" | "subtotalAfter" | "deductionOf">[],
+  grouped?: boolean,
+): string[] => (grouped ? positionNumbers(lines, true) : lines.map((line) => String(line.position)));
+
+/**
+ * Überschrift über der Position; ohne Text fehlt das Feld, damit Belege ohne Gliederung dieselben Daten haben wie bisher.
+ * Gegliedert steht die Nummer der Gruppe davor („2. Website“), so zeigt sie auch ein eigenes Layout nach Feldvertrag v1.
+ */
+export function headingField(line: Pick<InvoiceDocumentLine, "heading">, pos?: string): { heading?: string } {
+  const heading = line.heading?.trim();
+  if (!heading) return {};
+  const group = pos ? groupNumber(pos) : null;
+  return { heading: group ? `${group}. ${heading}` : heading };
+}
 
 /**
  * Positionen für die Vorlage von Rechnung, Angebot und Auftragsbestätigung. Ein ausgeblendeter Preis (#2084) lässt
@@ -31,20 +58,21 @@ export const headingField = (line: Pick<InvoiceDocumentLine, "heading">) => (lin
 export function sheetLines<L extends InvoiceDocumentLine>(
   lines: L[],
   t: Texts,
-  { gross, treatment, counts }: { gross: boolean; treatment: TaxTreatment; counts?: (line: L) => boolean },
+  { gross, treatment, counts, grouped }: { gross: boolean; treatment: TaxTreatment; counts?: (line: L) => boolean; grouped?: boolean },
 ) {
-  const subtotals = lineSubtotals(lines, (line) => columnAmount(line, gross), counts);
+  const subtotals = lineSubtotals(lines, (line) => columnAmount(line, gross), counts, grouped);
+  const numbers = lineNumbers(lines, grouped);
   return lines.map((line, i) => {
     const subtotal = subtotals[i];
     return {
-      ...headingField(line),
-      pos: String(line.position),
+      ...headingField(line, numbers[i]),
+      pos: numbers[i]!,
       itemNumber: line.itemNumber?.trim() ?? "",
       description: line.description,
       ...belegText("detail", line.detail),
       quantity: t.quantity(line.quantity, line.unit),
       unitPrice: line.hidePrice ? "" : t.money(line.unitPrice),
-      rate: treatment === "regulaer" ? t.rate(line.taxRate) : "–",
+      rate: TAX_TREATMENTS[treatment].showsVat ? t.rate(line.taxRate) : "–",
       net: line.hidePrice ? "" : t.money(columnAmount(line, gross)),
       discount: line.hidePrice ? null : lineDiscountText(line, t),
       ...(subtotal === null || subtotal === undefined ? {} : { subtotal: { label: t.subtotal, value: t.money(subtotal) } }),

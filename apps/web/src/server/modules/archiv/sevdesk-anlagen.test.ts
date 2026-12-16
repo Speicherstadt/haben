@@ -132,9 +132,9 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
         { date: "2026-12-31", account: pkwKonto, debit: 0, credit: afa },
       ]);
 
-      // Nach gebuchter AfA 2026 kein Stichtag mehr in 2026
+      // Nach gebuchter AfA 2026 kein erster Tag in Haben mehr in 2026
       expect((await anlagen.previewSevdeskAssets(STICHTAG)).problem).toBe(
-        "Für 2026 ist die AfA schon gebucht; der Übernahmestichtag muss danach liegen, frühestens am 01.01.2027.",
+        "Für 2026 ist die AfA schon gebucht; der erste Tag in Haben muss danach liegen, frühestens am 01.01.2027.",
       );
       await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_6")])).rejects.toThrow("AfA schon gebucht");
     });

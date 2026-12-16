@@ -1,5 +1,16 @@
-import { ACCOUNTS, type EuerAusJournal, type JournalZeile, type Kontenrahmen, resolveOwnAccount } from "@haben/core";
-import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
+import {
+  ACCOUNTS,
+  carriesForward,
+  isSaldenvortrag,
+  istDatevSteuerkonto,
+  istOffenerPostenKonto,
+  ustVerrechnungskonten,
+  type EuerAusJournal,
+  type JournalZeile,
+  type Kontenrahmen,
+  resolveOwnAccount,
+} from "@haben/core";
+import { and, asc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 
@@ -88,13 +99,24 @@ export async function buchungen(q: Db | Tx, where: SQL | undefined): Promise<Buc
       debit: l.debit,
       credit: l.credit,
       taxCode: l.taxCode,
+      euerGruppierung: l.euerGruppierung,
     })
     .from(l)
     .innerJoin(e, eq(e.id, l.entryId))
     .where(where)
     .orderBy(asc(e.date), asc(e.createdAt), asc(e.id));
   const byId = new Map<string, Buchung>();
+  const kontenDerGegenbuchung = new Map<string, string[]>();
+  // Kostenstellen teilen Buchungszeilen für Journal und DATEV. Für die EÜR bleiben diese Centbeträge vor der Rundung
+  // einer Teilzahlung oder der 70-%-Grenze der Bewirtung in derselben ursprünglichen Zeile.
+  const gruppen = new Map<string, Zeile>();
   for (const r of rows) {
+    // Beim Vergleich mit dem ursprünglichen Kontenrahmen zählt jede tatsächlich gebuchte Zeile.
+    if (r.reversesId) {
+      const konten = kontenDerGegenbuchung.get(r.id) ?? [];
+      konten.push(r.account);
+      kontenDerGegenbuchung.set(r.id, konten);
+    }
     let b = byId.get(r.id);
     if (!b) {
       b = {
@@ -108,7 +130,18 @@ export async function buchungen(q: Db | Tx, where: SQL | undefined): Promise<Buc
       };
       byId.set(r.id, b);
     }
-    b.zeilen.push({ account: r.account, debit: r.debit, credit: r.credit, taxCode: r.taxCode });
+    const z = { account: r.account, debit: r.debit, credit: r.credit, taxCode: r.taxCode };
+    if (r.euerGruppierung !== null) {
+      const key = JSON.stringify([r.id, r.euerGruppierung, r.account, r.taxCode]);
+      const erste = gruppen.get(key);
+      if (erste) {
+        erste.debit += r.debit;
+        erste.credit += r.credit;
+        continue;
+      }
+      gruppen.set(key, z);
+    }
+    b.zeilen.push(z);
   }
   // Bis #570 übernahm das Storno einer Bareinnahme bzw. das Aufheben einer Ausbuchung nach einem Wechsel des Kontenrahmens
   // die Kontonummern der aufgehobenen Buchung unverändert; solche Gegenbuchungen gehören zum Kontenrahmen der aufgehobenen.
@@ -130,15 +163,7 @@ export async function buchungen(q: Db | Tx, where: SQL | undefined): Promise<Buc
     const gleich = (x: string[], y: string[]) => x.length === y.length && [...x].sort().join() === [...y].sort().join();
     for (const b of byId.values()) {
       const o = b.reversesId ? original.get(b.reversesId) : undefined;
-      if (
-        o &&
-        o.kontenrahmen !== b.kontenrahmen &&
-        gleich(
-          o.konten,
-          b.zeilen.map((z) => z.account),
-        )
-      )
-        b.kontenrahmen = o.kontenrahmen;
+      if (o && o.kontenrahmen !== b.kontenrahmen && gleich(o.konten, kontenDerGegenbuchung.get(b.id) ?? [])) b.kontenrahmen = o.kontenrahmen;
     }
   }
   // Eigene Sachkonten (#270): Die EÜR rechnet nach Kontonummer, ein eigenes Konto zählt dort wie das seiner Elternkategorie
@@ -151,7 +176,17 @@ export async function buchungen(q: Db | Tx, where: SQL | undefined): Promise<Buc
   return [...byId.values()];
 }
 
-export const offenerPosten = (kr: Kontenrahmen, z: Zeile) => z.account === ACCOUNTS[kr].forderungen || z.account === ACCOUNTS[kr].verbindlichkeiten;
+/** Vorgetragene Umsatzsteuersalden sind keine Zahlung. Ein offener Posten derselben Buchung bleibt für seinen Ausgleich erhalten. */
+export function ohneVorgetrageneUst(b: Buchung): Zeile[] {
+  if (b.sourceType !== "import" || !b.zeilen.some((z) => isSaldenvortrag(z.account)) || !b.zeilen.every((z) => carriesForward(b.kontenrahmen, z.account))) {
+    return b.zeilen;
+  }
+  const abrechnung = ustVerrechnungskonten(b.kontenrahmen);
+  return b.zeilen.filter((z) => !abrechnung.includes(z.account) && !istDatevSteuerkonto(b.kontenrahmen, z.account));
+}
+
+/** Zeile auf Forderungen, Verbindlichkeiten oder einem Personenkonto aus einem Belegimport (#2777): wirkt erst mit der Zahlung */
+export const offenerPosten = (kr: Kontenrahmen, z: Zeile) => istOffenerPostenKonto(kr, z.account);
 
 /** Fügt `b` der Liste unter `key` an */
 function anhaengen<T>(map: Map<string, T[]>, key: string, b: T) {
@@ -164,11 +199,12 @@ function anhaengen<T>(map: Map<string, T[]>, key: string, b: T) {
  * Buchungen je Rechnung bzw. Beleg (Herkunft `typ`), je ID in der Reihenfolge von `buchungen`. Alle Buchungen einer ID
  * stehen im selben Block, die Reihenfolge ist deshalb dieselbe wie mit einer Abfrage je ID.
  */
-export async function buchungenJe(q: Db | Tx, typ: "invoice" | "document" | "freigabe", ids: string[]): Promise<Map<string, Buchung[]>> {
+export async function buchungenJe(q: Db | Tx, typ: "invoice" | "document" | "freigabe", ids: string[], vorDatum?: string): Promise<Map<string, Buchung[]>> {
   const e = schema.journalEntries;
   const result = new Map<string, Buchung[]>();
   for (const block of bloecke([...new Set(ids)]))
-    for (const b of await buchungen(q, and(eq(e.sourceType, typ), inArray(e.sourceId, block)))) anhaengen(result, b.sourceId, b);
+    for (const b of await buchungen(q, and(eq(e.sourceType, typ), inArray(e.sourceId, block), vorDatum ? lt(e.date, vorDatum) : undefined)))
+      anhaengen(result, b.sourceId, b);
   return result;
 }
 
@@ -341,4 +377,24 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[]):
     result.set(z.invoiceId, liste);
   }
   return result;
+}
+
+/**
+ * Das Zwischenkonto der noch nicht abziehbaren Vorsteuer (SKR03 1548, SKR04 1434; #693, #786) zählt wie die Vorsteuer: In
+ * der EÜR ist gezahlte Vorsteuer Betriebsausgabe im Jahr der Zahlung (§ 11 Abs. 2 EStG), gleich, ob sie bis zur Ausführung
+ * geparkt ist. Die Umbuchung vom Zwischenkonto auf die Vorsteuer (Freigabe, Zahlung vor der Ausführung) hebt sich so auf;
+ * eine Zahlung zieht ihren Anteil an der geparkten Steuer, gerundet wie die Steuer der Nebenbücher (zahlungsStand).
+ * Die geparkte Steuer nach § 13b (#2181) zählt ebenso wie die entstandene: die Vorsteuer § 13b auf dem Zwischenkonto wie
+ * SKR03 1577 / SKR04 1407, die Umsatzsteuer „in Folgeperiode fällig“ wie 1787 / 3837. So ist die EÜR dieselbe wie ohne
+ * Parken (journal-euer.ts: die Steuer nach § 13b ist keine Ausgabe, nur ihr privater Teil zählt als Umsatzsteuer).
+ * Liefert die Zeilen ohne Forderungen und Verbindlichkeiten (offenerPosten).
+ */
+export function zwischenkontoAlsVorsteuer(kr: Kontenrahmen, zeilen: readonly Zeile[]): Zeile[] {
+  const a = ACCOUNTS[kr];
+  const konto = (z: Zeile) => {
+    if (z.account === a.ustRcNochNichtEntstanden) return a.ustRc;
+    if (z.account !== a.vorsteuerNochNichtAbziehbar) return z.account;
+    return z.taxCode === "VSt13b" ? a.vorsteuerRc : a.vorsteuer[1900];
+  };
+  return zeilen.filter((z) => !offenerPosten(kr, z)).map((z) => ({ ...z, account: konto(z) }));
 }

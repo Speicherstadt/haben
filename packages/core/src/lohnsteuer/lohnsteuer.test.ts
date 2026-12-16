@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { kirchensteuerSatz } from "../income-tax.ts";
 import { fehlendeLohnsteuerJahre, kirchensteuerSatzBasispunkte, LOHNSTEUER_JAHRE, type LohnsteuerEingabe, lohnkirchensteuer, lohnsteuer } from "./index.ts";
 
 const MONAT: LohnsteuerEingabe = { LZZ: 2, RE4: 5000_00, STKL: 1 };
@@ -12,17 +11,16 @@ describe("lohnsteuer, Jahressperre", () => {
     expect(lohnsteuer(2025, MONAT)).toEqual({ ok: false, grund: "nicht-hinterlegt", meldung: "Lohnsteuer 2025 ist noch nicht hinterlegt." });
   });
 
-  it("verlangt ab Dezember den PAP des Folgejahres", () => {
+  it("verlangt den PAP des laufenden Jahres, den des Folgejahres erst ab 1. Januar", () => {
     expect(fehlendeLohnsteuerJahre(new Date("2026-01-01T12:00:00Z"))).toEqual([]);
-    expect(fehlendeLohnsteuerJahre(new Date("2026-11-30T12:00:00Z"))).toEqual([]);
-    expect(fehlendeLohnsteuerJahre(new Date("2026-12-01T12:00:00Z"))).toEqual([2027]);
+    expect(fehlendeLohnsteuerJahre(new Date("2026-12-31T12:00:00Z"))).toEqual([]);
     expect(fehlendeLohnsteuerJahre(new Date("2027-01-02T12:00:00Z"))).toEqual([2027]);
     expect(fehlendeLohnsteuerJahre(new Date("2025-12-31T12:00:00Z"))).toEqual([2025]);
   });
 
-  // Liest als einziger Test das echte Datum: Ab Dezember schlägt er fehl, bis der PAP des nächsten Jahres
-  // hinterlegt ist (Skill jahreswerte, „Lohnsteuer: PAP“).
-  it("Jahreswechsel (echtes Datum): PAP für dieses und ab Dezember das nächste Jahr ist hinterlegt", () => {
+  // Liest als einziger Test das echte Datum: Ab 1. Januar schlägt er fehl, bis der PAP des Jahres hinterlegt ist
+  // (Skill jahreswerte, „Lohnsteuer: PAP“). Ab Dezember meldet der Workflow „Jahreswerte prüfen“ das fehlende Jahr als Issue.
+  it("Jahreswechsel (echtes Datum): PAP des laufenden Jahres ist hinterlegt", () => {
     expect(fehlendeLohnsteuerJahre(new Date())).toEqual([]);
   });
 });
@@ -92,11 +90,9 @@ describe("lohnkirchensteuer", () => {
     expect(() => lohnkirchensteuer(-1, "HH")).toThrow(RangeError);
   });
 
-  it("nutzt denselben Satz wie die Steuerprognose", () => {
-    for (const land of ["BY", "BW", "BE", "NW", null] as const) {
-      expect(kirchensteuerSatz(land)).toBe(kirchensteuerSatzBasispunkte(land) / 10_000);
-    }
-    expect(kirchensteuerSatz("BY")).toBe(0.08);
-    expect(kirchensteuerSatz("HE")).toBe(0.09);
+  it("8 % in Baden-Württemberg und Bayern, sonst 9 %", () => {
+    expect(kirchensteuerSatzBasispunkte("BY")).toBe(800);
+    expect(kirchensteuerSatzBasispunkte("BW")).toBe(800);
+    for (const land of ["BE", "NW", "HE", null] as const) expect(kirchensteuerSatzBasispunkte(land)).toBe(900);
   });
 });

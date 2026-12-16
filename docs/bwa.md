@@ -1,29 +1,29 @@
 ---
 title: "BWA: betriebswirtschaftliche Auswertung mit Vergleich"
 description: >-
-  Einnahmen-Ausgaben-BWA nach DATEV-Form 43, Kurzfristige Erfolgsrechnung für GmbH und UG, Kennzahlen,
-  Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“ und Grenzen.
+  Einnahmen-Ausgaben-BWA nach DATEV-Form 43, Kurzfristige Erfolgsrechnung für bilanzierende Unternehmen, Kennzahlen,
+  Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“, anteilige AfA, Export als CSV und PDF.
 ---
 
 # BWA
 
-„BWA“ im Kopf der Auswertungen öffnet die betriebswirtschaftliche Auswertung: wie der Betrieb in einem Monat, einem Quartal, einem Jahr oder einem freien Zeitraum (von–bis) dasteht. Sie bucht nichts. Im Einzelunternehmen rechnet sie aus denselben Zahlungen wie die EÜR; über ein ganzes Jahr ist ihre Zeile „Gewinn laut EÜR“ der Gewinn der EÜR (siehe Grenzen). GmbH und UG bekommen die [Kurzfristige Erfolgsrechnung](#bwa-für-gmbh-und-ug) periodengerecht wie die GuV. Zeitraum und Jahr wählst du rechts im Kopf, ‹ und › daneben blättern um den gewählten Zeitraum, von–bis ohne Blättern. Zeitraum, Vergleich, „Leere Zeilen anzeigen“ und eine aufgeklappte Zeile stehen in der Adresse, ein Link zeigt also dieselbe Auswertung.
+„BWA“ im Kopf der Auswertungen öffnet die betriebswirtschaftliche Auswertung: wie der Betrieb in einem Monat, einem Quartal, einem Jahr oder einem freien Zeitraum (von–bis) dasteht. Sie bucht nichts. In EÜR-Jahren rechnet sie aus denselben Zahlungen wie die EÜR; über ein ganzes Jahr ist ihre Zeile „Gewinn laut EÜR“ der Gewinn der EÜR. Bilanzierende Unternehmen bekommen die [Kurzfristige Erfolgsrechnung](#bwa-für-gmbh-und-ug) periodengerecht wie die GuV. Zeitraum und Jahr wählst du rechts im Kopf; ein Link auf die Seite zeigt dieselbe Auswertung.
 
-Es ist eine eigene Auswertung von Haben, keine Auswertung von DATEV; im Einzelunternehmen gegliedert wie die Einnahmen-Ausgaben-BWA von DATEV (BWA-Form 43, Zeilen nach der DATEV-Musterauswertung BWA, 2016): Erlöse und sonstige Erlöse, Umsatzsteuer und Erstattung, Kosten nach Kostenart (Material, Fremdleistungen, Personal, Raum, Steuern/Versicherungen/Beiträge, Fahrzeug, Werbe- und Reisekosten, Warenabgabe, Instandhaltung, Abschreibungen, verschiedene Kosten), Buchwert der Anlagenabgänge, Zinsen und sonstige Aufwendungen, Vorsteuer und Umsatzsteuer-Zahlungen, darunter das vorläufige Ergebnis. Welche Kostenart ein Konto hat, folgt den Kontengruppen des DATEV-Kontenrahmens 2026 ([SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf), [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)), soweit beide Rahmen sie gleich gliedern, sonst dem Posten der GuV; ein [eigenes Konto](buchhaltung.md#eigene-konten) zählt wie seine Kategorie.
+Es ist eine eigene Auswertung von Haben, in EÜR-Jahren gegliedert wie die Einnahmen-Ausgaben-BWA von DATEV (BWA-Form 43, DATEV-Musterauswertung BWA, 2016), darunter das vorläufige Ergebnis. Welche Kostenart ein Konto hat, folgt den Kontengruppen des DATEV-Kontenrahmens 2026 ([SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf), [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)); ein [eigenes Konto](buchhaltung.md#eigene-konten) zählt wie seine Kategorie.
 
 | Spalte | Bedeutung |
 | --- | --- |
-| Zeitraum | Zahlungen (GmbH und UG: Buchungen) im gewählten Zeitraum, beide Tage eingeschlossen; von–bis über höchstens drei Kalenderjahre |
-| Anteil | Erlöse in % der Summe der Erlöse, Kosten in % der Summe der Kosten (GmbH und UG [siehe unten](#bwa-für-gmbh-und-ug)), die übrigen Zeilen ohne Anteil, ebenso, wenn die Summe 0 oder negativ ist. DATEV zeigt mehrere Prozentspalten (etwa Kosten auch in % der Gesamtleistung bzw. der Erlöse, in Form 01 auch Neutrales und Ergebnisse), Haben je Zeile eine |
+| Zeitraum | Zahlungen in EÜR-Jahren, Buchungen in Bilanzjahren im gewählten Zeitraum, beide Tage eingeschlossen; von–bis über höchstens drei Kalenderjahre |
+| Anteil | Erlöse in % der Summe der Erlöse, Kosten in % der Summe der Kosten (bei Bilanzierung [siehe unten](#bwa-für-gmbh-und-ug)), die übrigen Zeilen ohne Anteil, ebenso, wenn die Summe 0 oder negativ ist. |
 | Vergleich | **Vorjahreszeitraum**: dieselben Kalendertage ein Jahr früher, ganze Monate als ganze Monate (Februar mit Februar, auch im Schaltjahr); **Vorperiode**: gleich viele ganze Monate direkt davor (der Monat, das Quartal, das Jahr davor); bei einem freien Zeitraum, der nicht aus ganzen Monaten besteht, gleich viele Tage direkt davor |
 | Abweichung, in % | Zeitraum minus Vergleich, in Prozent des Vergleichs; ohne Prozent, wenn der Vergleich 0 ist |
 | Kumuliert | Vom 1. Januar bis zum Ende des Zeitraums; beim Vorjahresvergleich daneben dasselbe im Vorjahr |
 
 Zeilen, die in allen Spalten 0 sind, fehlen, Summen und Ergebnisse ausgenommen; mit **Leere Zeilen anzeigen** steht jede Zeile der Form, etwa um die BWA Zeile für Zeile neben die der Steuerberatung zu legen.
 
-Über der Tabelle stehen **Kennzahlen** für den Zeitraum, mit Vergleich klein darunter der Wert im Vergleichszeitraum, dazu in einer Zeile, was durch was geteilt ist. Die Formeln folgen der DATEV-Musterauswertung BWA (Form 01 S. 3, Spalten „% Ges.-Leistg.“ und „Aufschlag“; Form 43 S. 32, Spalte „% Ges.-Erlöse“); die Rohertragsquote des Einzelunternehmens zieht wie der Rohertrag der Form 01 Material und Fremdleistungen ab:
+Über der Tabelle stehen **Kennzahlen** für den Zeitraum, mit Vergleich darunter der Wert im Vergleichszeitraum. Die Formeln folgen der DATEV-Musterauswertung BWA:
 
-| Kennzahl | Einzelunternehmen (Form 43) | GmbH und UG (Form 01) |
+| Kennzahl | EÜR-Jahre (Form 43) | Bilanzjahre (Form 01) |
 | --- | --- | --- |
 | Rohertragsquote | (Summe der Erlöse − Material − Fremdleistungen) / Summe der Erlöse | Rohertrag / Gesamtleistung |
 | Personalkostenquote | Personalkosten / Summe der Erlöse | Personalkosten / Gesamtleistung |
@@ -31,40 +31,60 @@ Zeilen, die in allen Spalten 0 sind, fehlen, Summen und Ergebnisse ausgenommen; 
 | Umsatzrendite | (Summe der Erlöse − Summe der Kosten − Buchwert der Anlagenabgänge − Zinsen und sonstige Aufwendungen) / Summe der Erlöse | Vorläufiges Ergebnis / Gesamtleistung |
 | Aufschlag | – | Rohertrag / Material- und Wareneinkauf, nur wenn Material gebucht ist |
 
-Die Umsatzrendite im Einzelunternehmen rechnet ohne Umsatzsteuer und Vorsteuer, denn die schwanken im Monat mit den Zahlungen an das Finanzamt; DATEV teilt dort das Ergebnis mit Steuern durch die Betriebseinnahmen. Ist der Nenner 0 oder negativ, steht „–“.
+Die Umsatzrendite in EÜR-Jahren rechnet ohne Umsatzsteuer und Vorsteuer, denn die schwanken mit den Zahlungen an das Finanzamt. Ist der Nenner 0 oder negativ, steht „–“.
 
-Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf dorthin, wo es sich beheben lässt, im gebündelten Hinweis mit Links (die Steuerberatung sieht den Weg zur Bank nicht):
+Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf dorthin, wo es sich beheben lässt:
 
-- offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege und, nur bei GmbH und UG, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
-- „Umsätze vom Konto … nur bis TT.MM.“, wenn Kontoauszug und Umsätze eines Kontos (außer privaten) vor dem Ende des Zeitraums aufhören, im laufenden Zeitraum vor gestern, auch bis 3 Monate vor Beginn des Zeitraums; mehrere Konten in einem Hinweis. Fällt dieser Tag auf ein Wochenende oder einen bundesweiten Feiertag, reicht der Bankarbeitstag davor. Das Jahr steht dabei, wenn Tag und Zeitraum nicht im selben Jahr liegen („nur bis 20.10.2025“).
+- offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
+- „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören.
 
-Jeder Hinweis sagt, was dadurch fehlen kann, vorsichtig, denn ein offener Umsatz kann auch eine Einlage, Entnahme, ein Geldtransit oder eine Tilgung sein. Was die Zahlen sicher verfälscht, steht je als eigener Hinweis. Bei GmbH und UG zählt eine Rechnung schon festgeschrieben als Erlös und ein gebuchter Beleg als Aufwand; offene Ausgaben, Zahlungseingänge, Entwürfe und „nur bis“ stehen dort gebündelt als ruhiger Hinweis, denn nach dem letzten Umsatz fehlt nur, was erst die Bank bucht (Gebühren, Zinsen). Die Hinweise gelten für den Zeitraum, nicht für die kumulierte Spalte und den Vergleich.
+Jeder Hinweis sagt, was dadurch fehlen kann; ein offener Umsatz kann auch eine Einlage, Entnahme, ein Geldtransit oder eine Tilgung sein. Die Hinweise gelten für den Zeitraum, nicht für die kumulierte Spalte und den Vergleich.
 
-Anders als die EÜR zählt die BWA nicht abziehbare Ausgaben (30 % der Bewirtung, Gewerbesteuer, nicht abziehbare Nebenleistungen) als Kosten, denn bezahlt sind sie trotzdem. Die Zeile „nicht abziehbare Ausgaben“ darunter führt zum Gewinn laut EÜR. Eine Umsatzsteuer-Vorauszahlung, die die EÜR dem Vorjahr zurechnet ([Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)), steht in der BWA am 31. Dezember des Vorjahres.
+Anders als die EÜR zählt die BWA nicht abziehbare Ausgaben (30 % der Bewirtung, Geschenke über 50 €, Gewerbesteuer, nicht abziehbare Nebenleistungen) als Kosten, denn bezahlt sind sie trotzdem. Die Zeile „nicht abziehbare Ausgaben“ darunter führt zum Gewinn laut EÜR. Eine Umsatzsteuer-Vorauszahlung, die die EÜR dem Vorjahr zurechnet ([Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)), steht in der BWA am 31. Dezember des Vorjahres.
 
-Ein Klick auf eine Zeile mit Beträgen zeigt darunter, was darin steht: je Zeile der EÜR die Zahlungen mit Datum, Betrag und Link zur Rechnung oder zum Beleg. Die Kontonummer führt zum Kontenblatt; das zeigt die Buchungen nach Buchungsdatum, nicht nach Zahlung. Zahlungen ohne Rechnung und Beleg, etwa Lohn oder Umsatzsteuer an das Finanzamt, führen zu ihrer Buchung im Kontenblatt: am Tag der Zahlung, auch wenn die BWA sie am 31. Dezember des Vorjahres zeigt, die Zeile markiert.
+Ein Klick auf eine Zeile mit Beträgen zeigt darunter, was darin steht: die Zahlungen mit Datum, Betrag und Link zur Rechnung oder zum Beleg, die Abschreibungen je Anlage. Die Kontonummer führt zum Kontenblatt; das zeigt die Buchungen nach Buchungsdatum, nicht nach Zahlung.
 
-Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach Kontakt, die fünf größten einzeln, der Rest als „übrige“. Zusammen ergeben sie genau die Abweichung der Zeile.
-
-- **neu**: im Vergleich keine Zahlung mit dem Kontakt; **weggefallen**: jetzt keine; sonst **gestiegen** oder **gesunken**.
-- Die Spalte „Vorgänge“ zeigt Anzahl und Betrag je Zahlung („3 × 240,00 € statt 1 × 90,00 €“), also ob es mehr Zahlungen waren oder höhere Beträge; drei Teilzahlungen auf eine Rechnung zählen dreimal.
-- Kontakt ist der Kunde der bezahlten Rechnung bzw. der Lieferant des Belegs; bei einer Rechnung oder einem Beleg aus Lexware Office ohne eigenen Kontakt der Kontakt am archivierten Beleg. Ein verknüpfter Kontakt ist verlinkt, für die Steuerberatung nicht, weil sie keine Kontakte öffnet.
-    - Vorgänge desselben Kunden bzw. Lieferanten stehen in einer Zeile, mit und ohne Kontakt: gleicher Kontakt, gleiche USt-IdNr. oder gleicher Name (ohne Groß- und Kleinschreibung, auch Name und USt-IdNr. am Kontakt), auch über mehrere Schritte.
-    - Zwei Kontakte stehen nie in einer Zeile. Passen Vorgänge ohne Kontakt, allein oder erst zusammen, zu zwei Kontakten, stehen sie bei keinem, sondern in einer eigenen Zeile mit den übrigen Vorgängen ohne Kontakt, die bei keinem Kontakt stehen und denselben Namen oder dieselbe USt-IdNr. tragen.
-    - Ohne Kontakt, Namen und USt-IdNr. und bei Zahlungen ohne Rechnung und Beleg (Pauschalen, Lohn, Finanzamt) steht der Betrag unter „Ohne Kontakt“.
+Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach Kontakt (Kunde der Rechnung bzw. Lieferant des Belegs), bei Abschreibungen und Privatnutzung nach Anlage bzw. Fahrzeug, die fünf größten einzeln, der Rest als „übrige“. Zusammen ergeben sie genau die Abweichung der Zeile. **neu** heißt: im Vergleich keine Zahlung mit dem Kontakt, **weggefallen**: jetzt keine, sonst **gestiegen** oder **gesunken**. Die Spalte „Vorgänge“ zeigt Anzahl und Betrag je Zahlung („3 × 240,00 € statt 1 × 90,00 €“). Vorgänge ohne Kontakt stehen beim Kontakt mit gleichem Namen oder gleicher USt-IdNr., sonst unter „Ohne Kontakt“.
 
 Grenzen:
 
-- Abschreibungen, Restbuchwerte, die Entnahme von Anlagen und die Privatnutzung von Fahrzeugen zeigt die BWA erst, wenn das Jahr im [Anlagenverzeichnis](anlagen.md) gebucht ist. Die EÜR rechnet sie vorher schon aus dem Anlagenverzeichnis; bis dahin weicht der Gewinn ab, und die BWA weist darauf hin.
-- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum. Endet ein Konto mehr als 3 Monate vor dem Zeitraum, gilt es als stillgelegt und fehlt ebenfalls. Nennt ein Kontoauszug keinen Zeitraum, reicht das Konto bis zum letzten Umsatz; ein Konto mit wenigen Umsätzen kann die BWA dann melden, obwohl nichts fehlt. Ruft Haben Stripe oder PayPal über eine [Verbindung](bank-zahlungsdienstleister.md#verbindungen-über-die-api) ab, reicht das Konto bis zum Tag vor dem letzten Abruf, wenn der gelungen ist.
-- Im Einzelunternehmen stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
+- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
+- In EÜR-Jahren stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
 
-## BWA für GmbH und UG
+## Export
 
-GmbH und UG bilanzieren; ihre BWA ist eine eigene Auswertung von Haben, gegliedert wie die Kurzfristige Erfolgsrechnung von DATEV (BWA-Form 01, Musterauswertung BWA, 2016): Umsatzerlöse, Bestandsveränderungen und aktivierte Eigenleistungen bis zur Gesamtleistung, Material- und Wareneinkauf (mit Fremdleistungen) bis zum Rohertrag, sonstige betriebliche Erlöse, die Kostenarten bis zum Betriebsergebnis, dann neutraler Aufwand (Zinsen, sonstiger neutraler Aufwand) und neutraler Ertrag (Zinserträge, sonstiger neutraler Ertrag, verrechnete kalkulatorische Kosten), das Ergebnis vor Steuern, die Steuern vom Einkommen und Ertrag (mit der Gewerbesteuer) und das vorläufige Ergebnis. Spalten, Vergleich und leere Zeilen wie oben; der **Anteil** steht für Leistung, Material und sonstige Erlöse bis zum betrieblichen Rohertrag in % der Gesamtleistung, für die Kostenarten in % der Gesamtkosten, nicht für Neutrales, Steuern und Ergebnisse.
+**CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter, auch für die Steuerberatung: Kopf mit Firma, Zeitraum, Vergleich und Stand, Kennzahlen und Tabelle, den Kontennachweis je Zeile mit Konten und Beträgen (Abschreibungen je Anlage) und am Ende die Hinweise. Die Zahlen sind vorläufig; was später gebucht wird, ändert sie.
 
-Sie rechnet aus den Salden der Erfolgskonten im Journal nach Buchungsdatum, mit manuellen Buchungen, ohne Eröffnungsbuchungen. Welche Zeile ein Konto hat, folgt den Kontengruppen des DATEV-Kontenrahmens 2026 wie oben. **Neutral** sind im SKR03 die übrigen Abgrenzungskonten der Klasse 2, etwa Forderungsverluste (2400), nicht abziehbare Vorsteuer (2170 bis 2176), Kursdifferenzen (2150, 2660; [§ 277 Abs. 5 HGB](https://www.gesetze-im-internet.de/hgb/__277.html) verlangt die Währungsumrechnung gesondert), Anlagenabgänge, Spenden und periodenfremde Posten; im SKR04 die gleich benannten Konten (6930, 6860 bis 6871, 6880, 4840 …). Neutral ist auch die nicht abziehbare Vorsteuer außerhalb der Klasse 2 (SKR03 3600 und 4300, SKR04 5600) und die Erlöse aus Anlagenverkäufen (SKR03 8800 bis 8839, SKR04 4844 bis 4852 und 6884 bis 6892): Ein Anlagenabgang steht mit Erlös und Restbuchwert im neutralen Ergebnis. Neutral sind auch die Abschreibungen auf Finanzanlagen und auf Wertpapiere des Umlaufvermögens (SKR03 4866 bis 4878, SKR04 7200 bis 7255): Sie gehören zum Finanzergebnis ([§ 275 Abs. 2 Nr. 12 HGB](https://www.gesetze-im-internet.de/hgb/__275.html)). Konten der Ergebnisverwendung nach dem Jahresergebnis (Einstellungen in Rücklagen, Gewinnvortrag, Vorabausschüttung) fehlen wie in der GuV. Ein Erfolgskonto, das im Kontenrahmen in einer Lücke liegt, steht unter „Kontenklasse unbesetzt“.
+Die CSV hat das [CSV-Format der Exporte](exporte.md#csv-format), Prozente stehen als Zahl mit zwei Nachkommastellen. Die Datei heißt nach Zeitraum und Betrieb, etwa `BWA-2026-Q1-Muster-GmbH.csv`.
 
-Über ein ganzes Jahr ist das vorläufige Ergebnis der Jahresüberschuss bzw. Jahresfehlbetrag der [GuV im Jahresabschluss](gmbh-abschluss.md), solange nichts unter „Kontenklasse unbesetzt“ steht (die GuV führt solche Konten als nicht zugeordnet). Vorläufig ist es, weil Abschlussbuchungen (Rückstellungen, Abgrenzungen, AfA) erst gebucht zählen; was davon noch fehlt, fehlt auch hier.
+## Abschreibungen
 
-Ein Klick auf eine Zeile zeigt ihre Konten mit Betrag, ohne „Warum?“; die Kontonummer öffnet das Kontenblatt für genau den Zeitraum der BWA. Reicht der Zeitraum über den Jahreswechsel, zeigt das Kontenblatt das letzte Jahr darin ab dem 1. Januar.
+Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf die Monate, vor und nach dem Buchen gleich, auch im Vergleich und in Bilanzjahren. Darüber steht dann „Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende.“
+
+- Linear und degressiv: je Monat ein Zwölftel ab dem Monat der Anschaffung, bis zum Ende der Nutzungsdauer, im Jahr des Abgangs bis zum Abgangsmonat.
+- GWG, Computer und Software und Elektrofahrzeuge im ersten Jahr: alles im Monat der Anschaffung. Elektrofahrzeuge ab dem zweiten Jahr: gleichmäßig auf die Monate, im Jahr des Abgangs bis zum Abgangsmonat.
+- Sammelposten: das Fünftel des Jahres gleichmäßig auf die Monate, im ersten Jahr ab dem Monat der Anschaffung.
+- Sonder-AfA und die Minderung durch einen Investitionsabzugsbetrag (§ 7g EStG) stehen dort, wo sie gebucht werden: im Dezember bzw. am Tag des Abgangs.
+- Restbuchwert und Entnahme einer Anlage stehen am Tag des Abgangs, die Privatnutzung eines Fahrzeugs in jedem Monat. In EÜR-Jahren gilt das auch für [gemietete und geleaste Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge) vor dem Buchen; bis dahin führt der Drilldown zum Fahrzeug, danach zur Buchung.
+
+Ist das Jahr gebucht, verteilt die BWA die gebuchte AfA ebenso; weicht sie vom Plan ab, steht der Unterschied am Tag der Buchung. AfA, die ohne Anlage von Hand gebucht ist, bleibt an ihrem Tag.
+
+<a id="bwa-für-gmbh-und-ug"></a>
+
+## BWA für bilanzierende Unternehmen
+
+GmbH und UG sowie Einzelunternehmen in Bilanzjahren erhalten eine BWA, gegliedert wie die Kurzfristige Erfolgsrechnung von DATEV (BWA-Form 01, Musterauswertung BWA, 2016): von den Umsatzerlösen über Gesamtleistung, Rohertrag und Kostenarten bis zum Betriebsergebnis, dann neutraler Aufwand und Ertrag, das Ergebnis vor Steuern, die Steuern vom Einkommen und Ertrag und das vorläufige Ergebnis. Der **Anteil** steht für Leistung, Material und sonstige Erlöse in % der Gesamtleistung, für die Kostenarten in % der Gesamtkosten.
+
+Sie rechnet aus den Salden der Erfolgskonten im Journal nach Buchungsdatum, mit manuellen Buchungen, ohne Eröffnungsbuchungen. **Neutral** sind:
+
+- die übrigen Abgrenzungskonten der Klasse 2 im SKR03 und die gleich benannten im SKR04, etwa Forderungsverluste (SKR03 2400, SKR04 6930), nicht abziehbare Vorsteuer (SKR03 2170 bis 2176, 3600 und 4300, SKR04 6860 bis 6871 und 5600), Kursdifferenzen (SKR03 2150 und 2660, SKR04 6880 und 4840; [§ 277 Abs. 5 HGB](https://www.gesetze-im-internet.de/hgb/__277.html)), Spenden und periodenfremde Posten,
+- Anlagenabgänge mit Erlös und Restbuchwert (Erlöse SKR03 8800 bis 8839, SKR04 4844 bis 4852 und 6884 bis 6892),
+- Abschreibungen auf Finanzanlagen und Wertpapiere des Umlaufvermögens (SKR03 4866 bis 4878, SKR04 7200 bis 7255), denn sie gehören zum Finanzergebnis ([§ 275 Abs. 2 Nr. 12 HGB](https://www.gesetze-im-internet.de/hgb/__275.html)).
+
+Konten der Ergebnisverwendung fehlen wie in der GuV. Ein Erfolgskonto, das im Kontenrahmen in einer Lücke liegt, steht unter „Kontenklasse unbesetzt“.
+
+Über ein ganzes Jahr ist das vorläufige Ergebnis der Jahresüberschuss bzw. Jahresfehlbetrag der [GuV im Jahresabschluss](gmbh-abschluss.md), solange nichts unter „Kontenklasse unbesetzt“ steht (die GuV führt solche Konten als nicht zugeordnet). Vorläufig ist es, weil Abschlussbuchungen (Rückstellungen, Abgrenzungen) erst gebucht zählen; was davon noch fehlt, fehlt auch hier. Die [Abschreibungen](#abschreibungen) stehen schon vor dem Buchen anteilig darin.
+
+Ein Klick auf eine Zeile zeigt ihre Konten mit Betrag und die Anlagen mit ihrem Anteil, ohne „Warum?“; die Kontonummer öffnet das Kontenblatt für den Zeitraum der BWA.
+
+Beim [Wechsel von EÜR zur Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) darf ein Zeitraum nicht beide Verfahren umfassen. Ein Vergleich mit einem anders ermittelten Vorjahr entfällt mit Hinweis; die Jahre bleiben einzeln auswertbar.

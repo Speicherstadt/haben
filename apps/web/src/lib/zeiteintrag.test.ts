@@ -13,6 +13,7 @@ describe("Hinweiszeile eines Zeiteintrags in der Liste", () => {
 describe("Quelle eines Zeiteintrags beim Bearbeiten", () => {
   it("nennt Quellen aus dem Umzug mit dem Namen des Programms, andere wie übergeben", () => {
     expect(serviceEntrySource("fastbill")).toBe("FastBill");
+    expect(serviceEntrySource("moco")).toBe("MOCO");
     expect(serviceEntrySource("kimai")).toBe("kimai");
     expect(serviceEntrySource("toString")).toBe("toString");
   });

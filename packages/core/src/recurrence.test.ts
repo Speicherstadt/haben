@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRecurrence, parseRecurrence, RECURRENCE_KEYS, recurrenceLabel, recurrenceParts } from "./recurrence.ts";
+import { isInvoiceRecurrence, isRecurrence, parseRecurrence, RECURRENCE_KEYS, recurrenceLabel, recurrenceParts } from "./recurrence.ts";
 
 describe("Intervall als Dauer nach ISO 8601 (#1691)", () => {
   it("kennt acht Intervalle, kürzestes zuerst", () => {
@@ -14,8 +14,23 @@ describe("Intervall als Dauer nach ISO 8601 (#1691)", () => {
       "halbjährlich",
       "jährlich",
     ]);
-    expect(recurrenceLabel("P12M")).toBe("–");
+    expect(recurrenceLabel("P3W")).toBe("–");
     expect(isRecurrence("toString")).toBe(false);
+  });
+
+  it("erweitert nur Rechnungsvorlagen um frei wählbare Monats- und Jahresintervalle", () => {
+    for (const value of [...RECURRENCE_KEYS, "P4M", "P12M", "P3Y", "P4Y", "P119987M", "P9998Y"]) {
+      expect(isInvoiceRecurrence(value), value).toBe(true);
+    }
+    for (const value of ["P0M", "P-2Y", "P2.5M", "P3W", "P28D", "P1Y2M", "P04M", "P4M\n", "P119988M", "P9999Y", "P999999999999999M"]) {
+      expect(isInvoiceRecurrence(value), value).toBe(false);
+    }
+    expect(recurrenceLabel("P4M")).toBe("alle 4 Monate");
+    expect(recurrenceLabel("P12M")).toBe("alle 12 Monate");
+    expect(recurrenceLabel("P3Y")).toBe("alle 3 Jahre");
+    expect(recurrenceParts("P4Y")).toEqual({ weeks: null, months: 48 });
+    expect(parseRecurrence("P4M")).toBeNull();
+    expect(parseRecurrence("P3Y")).toBeNull();
   });
 
   it("zerlegt in Wochen oder Monate, ein Jahr sind 12 Monate", () => {

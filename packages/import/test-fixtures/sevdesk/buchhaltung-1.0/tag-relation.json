@@ -1,0 +1,94 @@
+{
+  "objects": [
+    {
+      "id": "251",
+      "objectName": "TagRelation",
+      "additionalInformation": null,
+      "create": "2022-09-03T11:41:47+02:00",
+      "tag": {
+        "id": "202",
+        "objectName": "Tag"
+      },
+      "object": {
+        "id": "9111",
+        "objectName": "Voucher"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "252",
+      "objectName": "TagRelation",
+      "additionalInformation": null,
+      "create": "2022-09-03T11:43:21+02:00",
+      "tag": {
+        "id": "202",
+        "objectName": "Tag"
+      },
+      "object": {
+        "id": "9112",
+        "objectName": "Voucher"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "253",
+      "objectName": "TagRelation",
+      "additionalInformation": null,
+      "create": "2022-09-03T11:49:51+02:00",
+      "tag": {
+        "id": "202",
+        "objectName": "Tag"
+      },
+      "object": {
+        "id": "9113",
+        "objectName": "Voucher"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "254",
+      "objectName": "TagRelation",
+      "additionalInformation": null,
+      "create": "2022-10-06T16:09:33+02:00",
+      "tag": {
+        "id": "202",
+        "objectName": "Tag"
+      },
+      "object": {
+        "id": "9114",
+        "objectName": "Voucher"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "255",
+      "objectName": "TagRelation",
+      "additionalInformation": null,
+      "create": "2025-01-04T15:49:51+01:00",
+      "tag": {
+        "id": "204",
+        "objectName": "Tag"
+      },
+      "object": {
+        "id": "9115",
+        "objectName": "Contact"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    }
+  ]
+}

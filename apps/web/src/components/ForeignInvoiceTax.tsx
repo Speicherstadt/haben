@@ -1,8 +1,12 @@
-import { formatDecimal, type OutgoingTaxDetails, parseEuro, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
+import { fixedRate, formatDecimal, type OutgoingTaxDetails, parseEuro, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { Field } from "./Field.tsx";
-import { EMPTY_DETAILS, ForeignTaxFields, treatmentHint } from "./OutgoingTaxFields.tsx";
+import { AssetDisposalField, EMPTY_DETAILS, ForeignTaxFields } from "./OutgoingTaxFields.tsx";
+import { treatmentHint } from "./treatment-hint.ts";
 
-/** Steuer der übernommenen Fremdrechnung (#660): Behandlung, Leistungsort im Ausland (#1392), Netto und Steuer je Satz */
+/**
+ * Steuer der übernommenen Fremdrechnung (#660): Behandlung, Leistungsort im Ausland (#1392), Verkauf aus dem Anlagevermögen
+ * (#2873), Netto und Steuer je Satz
+ */
 
 export type TaxRow = { rate: string; net: string; tax: string };
 
@@ -18,11 +22,15 @@ export const FOREIGN = new Set<TaxTreatment>(["reverse_charge", "drittland", "eu
 /**
  * Behandlungen, die die Übernahme annimmt: Ein Kleinunternehmer übernimmt Rechnungen nach § 19 UStG und Auslandsleistungen mit
  * bestätigtem Leistungsort (wie im Editor), alle anderen nicht § 19. Die eigenen Befreiungen von Kleinunternehmern brauchen eine
- * strukturierte Vorschrift, die das Formular nicht abfragt; der Server lehnt sie ab, also werden sie nicht angeboten.
+ * strukturierte Vorschrift, die das Formular nicht abfragt; der Server lehnt sie ab, also werden sie nicht angeboten. Nach dem
+ * Wechsel zur Regelbesteuerung steht § 19 da, wenn die Leistung in die Kleinunternehmerzeit fällt (#2014), und bleibt sichtbar,
+ * solange er gewählt ist: Passt das Datum nicht mehr, nennt der Hinweis den Grund, statt dass die Auswahl still springt.
  */
-function offeredTreatments(kleinunternehmer: boolean): TaxTreatment[] {
+export function offeredTreatments(kleinunternehmer: boolean, amLeistungstag?: boolean, gewaehlt?: TaxTreatment): TaxTreatment[] {
   const all = Object.keys(TAX_TREATMENTS) as TaxTreatment[];
-  return kleinunternehmer ? all.filter((key) => key === "kleinunternehmer" || FOREIGN.has(key)) : all.filter((key) => key !== "kleinunternehmer");
+  return kleinunternehmer
+    ? all.filter((key) => key === "kleinunternehmer" || key === "nicht_steuerbar" || FOREIGN.has(key))
+    : all.filter((key) => key !== "kleinunternehmer" || amLeistungstag === true || gewaehlt === "kleinunternehmer");
 }
 
 /**
@@ -43,28 +51,35 @@ export function nurNetto(rows: TaxRow[]): TaxRow[] {
  */
 export function startZeilen(taxes: { rate: number; net: number; tax: number }[], treatment: TaxTreatment): TaxRow[] {
   if (taxes.length > 0) return taxes.map((t) => ({ rate: String(t.rate), net: formatDecimal(t.net), tax: formatDecimal(t.tax) }));
-  return treatment === "regulaer" ? [{ rate: "1900", net: "", tax: "" }] : nurNetto([{ rate: "1900", net: "", tax: "" }]);
+  return fixedRate(treatment) === 0 ? nurNetto([{ rate: "1900", net: "", tax: "" }]) : [{ rate: "1900", net: "", tax: "" }];
 }
 
 /** Nur der Nettobetrag, wenn ohne deutsche Umsatzsteuer eine Zeile zu 0 % bleibt; sonst Satz, Netto und Steuer je Zeile */
-const nurNettoFeld = (treatment: TaxTreatment, rows: TaxRow[]) => treatment !== "regulaer" && rows.length === 1 && rows[0]!.rate === "0";
+const nurNettoFeld = (treatment: TaxTreatment, rows: TaxRow[]) => fixedRate(treatment) === 0 && rows.length === 1 && rows[0]!.rate === "0";
 
 export function TaxSection({
   treatment,
   onTreatment,
   kleinunternehmer,
+  kleinunternehmerAmLeistungstag,
   exemptionReason,
   onExemptionReason,
   foreignPlace,
   onForeignPlace,
+  assetDisposal,
+  onAssetDisposal,
   rows,
   onRows,
 }: {
   treatment: TaxTreatment;
   kleinunternehmer: boolean;
+  /** Firma heute regelbesteuert: War sie am Leistungstag Kleinunternehmer? Sonst undefined (#2014) */
+  kleinunternehmerAmLeistungstag?: boolean | undefined;
   onTreatment: (treatment: TaxTreatment) => void;
   foreignPlace: OutgoingTaxDetails["foreignPlace"];
   onForeignPlace: (place: OutgoingTaxDetails["foreignPlace"]) => void;
+  assetDisposal: boolean;
+  onAssetDisposal: (assetDisposal: boolean) => void;
   exemptionReason: string;
   onExemptionReason: (reason: string) => void;
   rows: TaxRow[];
@@ -78,23 +93,29 @@ export function TaxSection({
         hint={
           kleinunternehmer && treatment === "kleinunternehmer"
             ? "Als Kleinunternehmer übernimmt Haben hier Rechnungen nach § 19 UStG und Auslandsleistungen mit geklärtem Leistungsort."
-            : treatmentHint(treatment, false)
+            : treatmentHint(treatment, false, kleinunternehmerAmLeistungstag)
         }
+        announceHint
       >
         {(control) => (
           <select {...control} value={treatment} onChange={(e) => onTreatment(e.target.value as TaxTreatment)}>
-            {offeredTreatments(kleinunternehmer).map((key) => (
+            {offeredTreatments(kleinunternehmer, kleinunternehmerAmLeistungstag, treatment).map((key) => (
               <option key={key} value={key}>
-                {TAX_TREATMENTS[key].label}
+                {TAX_TREATMENTS[key].kurz}
               </option>
             ))}
           </select>
         )}
       </Field>
-      {(treatment === "steuerfrei" || treatment === "kleinunternehmer") && (
+      {(treatment === "steuerfrei" || treatment === "steuerfrei_vorsteuer" || treatment === "kleinunternehmer") && (
         <Field label="Befreiungsvorschrift" hint="Wie auf der Rechnung, etwa „Steuerfrei nach § 4 Nr. 14 UStG“">
           {(control) => (
-            <input {...control} value={exemptionReason} onChange={(e) => onExemptionReason(e.target.value)} required={treatment === "steuerfrei"} />
+            <input
+              {...control}
+              value={exemptionReason}
+              onChange={(e) => onExemptionReason(e.target.value)}
+              required={treatment === "steuerfrei" || treatment === "steuerfrei_vorsteuer"}
+            />
           )}
         </Field>
       )}
@@ -107,6 +128,7 @@ export function TaxSection({
           kleinunternehmer={kleinunternehmer}
         />
       )}
+      <AssetDisposalField values={{ ...EMPTY_DETAILS, assetDisposal }} disabled={false} update={(patch) => onAssetDisposal(patch.assetDisposal ?? false)} />
       {!nurNettoFeld(treatment, rows) ? (
         <>
           <TaxRowFields rows={rows} onChange={onRows} />

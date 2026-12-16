@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { lieferscheinZumAngebot, lieferscheinZurRechnung } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +26,6 @@ describe.skipIf(!testDatabaseUrl)("Artikelnummer in Positionen (Postgres)", () =
   let invoices: typeof import("./index.ts");
   let quotes: typeof import("./quotes.ts");
   let recurring: typeof import("./recurring.ts");
-  let orderDocuments: typeof import("./order-documents.ts");
   let externalReference: typeof import("./external-reference.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let sql: postgres.Sql;
@@ -63,11 +63,10 @@ describe.skipIf(!testDatabaseUrl)("Artikelnummer in Positionen (Postgres)", () =
     (await sql`select item_number from invoice_lines where invoice_id = ${invoiceId} order by position`).map((r) => r.item_number);
 
   beforeAll(async () => {
-    sql = await setupTestDb();
+    sql = await setupTestDb({ echtePdf: true });
     invoices = await import("./index.ts");
     quotes = await import("./quotes.ts");
     recurring = await import("./recurring.ts");
-    orderDocuments = await import("./order-documents.ts");
     externalReference = await import("./external-reference.ts");
     contacts = await import("../stammdaten/contacts.ts");
   }, 30_000);
@@ -132,20 +131,20 @@ describe.skipIf(!testDatabaseUrl)("Artikelnummer in Positionen (Postgres)", () =
   });
 
   it("übernimmt die Artikelnummer aus dem Angebot in Rechnung und Kopie, im Angebot und Lieferschein steht sie", async () => {
-    const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, quoteDraft())).id);
+    const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, quoteDraft())).id);
     const quoteText = pdfText(quote.pdf!);
     if (quoteText !== null) expect(quoteText).toMatch(/1\s+ET-1042\s+Dichtungssatz/);
     const copy = await quotes.copyQuote(actor, quote.id, "2026-10-01");
-    expect((await quotes.getQuote(copy.id))!.lines.map((l) => l.itemNumber)).toEqual(["ET-1042", ""]);
+    expect((await invoices.getQuote(copy.id))!.lines.map((l) => l.itemNumber)).toEqual(["ET-1042", ""]);
     const invoice = await quotes.quoteToInvoice(actor, quote.id, "2026-10-01");
     expect(await storedNumbers(invoice.id)).toEqual(["ET-1042", ""]);
-    const note = pdfText((await orderDocuments.deliveryNotePdf("angebot", quote.id)).pdf);
+    const note = pdfText((await lieferscheinZumAngebot(quote.id)).pdf);
     if (note !== null) expect(note).toMatch(/1\s+ET-1042\s+Dichtungssatz/);
   });
 
   it("zeigt die Artikelnummer im Lieferschein zur Rechnung", async () => {
     const final = await invoices.finalizeInvoice(actor, (await invoices.createDraft(actor, invoiceDraft())).id, kleinunternehmerStand);
-    const note = pdfText((await orderDocuments.deliveryNotePdf("rechnung", final.id)).pdf);
+    const note = pdfText((await lieferscheinZurRechnung(final.id)).pdf);
     if (note !== null) expect(note).toMatch(/1\s+ET-1042\s+Dichtungssatz/);
   });
 

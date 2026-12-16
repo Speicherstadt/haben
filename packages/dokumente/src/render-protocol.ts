@@ -11,6 +11,13 @@ export interface RenderJob {
   files: { name: string; base64: string }[];
   /** Statt des SVG ein PDF/A-3b mit diesem Datum als Erstellungszeit (ISO-Datum) */
   pdf?: { date: string };
+  /** Eigene Schriften neben den mitgelieferten (#1376); sha256 kennzeichnet die Datei */
+  fonts?: RenderFont[];
+}
+
+export interface RenderFont {
+  sha256: string;
+  base64: string;
 }
 
 export interface RenderedSheet {
@@ -22,9 +29,12 @@ export interface RenderedSheet {
   height: number;
   /** Kompilieren und SVG, ohne Warten in der Schlange */
   ms: number;
+  /** Schriftfamilien, die die Vorlage nennt, die Typst aber nicht kennt, in Kleinbuchstaben wie von Typst gemeldet */
+  missingFonts: string[];
 }
 
-export type RenderRequest = RenderJob & { id: number };
+/** Eine Schrift, die der Prozess schon hat, kommt nur mit sha256 (render-client.ts merkt sich, was er geschickt hat) */
+export type RenderRequest = Omit<RenderJob, "fonts"> & { id: number; fonts: { sha256: string; base64?: string }[] };
 
 export type RenderResponse =
   | { id: number; ok: true; sheet: RenderedSheet }

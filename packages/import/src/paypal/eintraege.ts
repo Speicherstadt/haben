@@ -24,6 +24,10 @@ import type { PayPalTransaction } from "./client.ts";
 /** Teil des Grunds für ein Ereignis, das Haben nicht einordnet */
 const PAYPAL_NICHT_UNTERSTUETZT = "Ereignis nicht unterstützt";
 
+/** Wie im Aktivitätenexport zählen Reservierung und Freigabe nicht als Geldbewegung (#2200). */
+const EINBEHALTUNGEN = new Set(["T1500", "T1501", "T1105"]);
+const BANKGUTSCHRIFT: [MovementKind, string] = ["adjustment", "Bank Deposit to PP Account"];
+
 /** T-Code → Art und Beschreibung wie in der [T-Code-Tabelle](https://developer.paypal.com/reports/reference/t-codes); die Beschreibung ist die Spalte „Type“ des Exports (auf Englisch) */
 const CODES: Record<string, [MovementKind, string]> = {
   T0000: ["payment", "General payment"],
@@ -63,6 +67,22 @@ const CODES: Record<string, [MovementKind, string]> = {
   T1200: ["adjustment", "General account adjustment"],
   T1900: ["adjustment", "General account correction"],
 };
+
+/**
+ * Beschreibungen nativer Umsätze nach T-Code (https://developer.paypal.com/reports/reference/t-codes).
+ * T0014 ist Cashback; T0001 (Massenzahlung) sowie T1113, T1602 und T1800 (Guthaben-/Kreditbewegungen)
+ * enden ebenfalls auf „payment“, sind aber keine Kundenzahlungen.
+ */
+const NICHT_KUNDENZAHLUNGEN = ["Mass payment", "Non-reference credit payment", "Buyer Credit payment", "General Buyer Credit payment"] as const;
+
+const KUNDENZAHLUNGSART = new Map([
+  ...Object.entries(CODES).map(([code, [kind, beschreibung]]) => [beschreibung.toLowerCase(), kind === "payment" && code !== "T0014"] as const),
+  ...NICHT_KUNDENZAHLUNGEN.map((beschreibung) => [beschreibung.toLowerCase(), false] as const),
+]);
+
+export function paypalKundenzahlungsart(art: string): boolean | undefined {
+  return KUNDENZAHLUNGSART.get(art.toLowerCase());
+}
 
 /** Bei diesen Arten steht PayPal selbst auf der Gegenseite */
 const PAYPAL_IST_GEGENPARTEI = new Set<MovementKind>(["payout", "fee"]);
@@ -118,14 +138,17 @@ export function classify(transactions: PayPalTransaction[], window: PayPalWindow
     const first = codeOf.get(tx.id);
     if (first === undefined) codeOf.set(tx.id, tx.eventCode);
     const eventId = first === undefined || first === tx.eventCode ? tx.id : `${tx.id}/${tx.eventCode || "ohne-code"}`;
+    // T0300 ist eine Gutschrift auf dem PayPal-Konto. Wie in der CSV zählt sie bei Guthabenwirkung auch ausstehend.
+    const bankgutschrift = tx.eventCode === "T0300" && tx.amount > 0;
     // S abgeschlossen, V nachträglich zurückgebucht: die Zahlung bleibt gebucht, die Rückbuchung ist ein eigenes Ereignis
-    if (tx.status === "D") refuse("Status D (abgelehnt).", true);
-    else if (tx.status === "P") refuse("Status P (ausstehend); folgt, sobald PayPal ihn abschließt.");
-    else if (tx.status !== "S" && tx.status !== "V") refuse(`Status ${tx.status || "ohne Angabe"} nicht bekannt.`);
+    if (EINBEHALTUNGEN.has(tx.eventCode)) refuse("Einbehaltung und ihre Rückbuchung (nur eine Reservierung im Guthaben)", true);
+    else if (tx.status === "D") refuse("Status D (abgelehnt).", true);
+    else if (tx.status === "P" && !bankgutschrift) refuse("Status P (ausstehend); folgt, sobald PayPal ihn abschließt.");
+    else if (tx.status !== "S" && tx.status !== "V" && tx.status !== "P") refuse(`Status ${tx.status || "ohne Angabe"} nicht bekannt.`);
     else if (tx.currency !== "EUR" || (tx.fee !== 0 && tx.feeCurrency !== "EUR"))
       refuse(`Währung ${tx.currency !== "EUR" ? tx.currency : tx.feeCurrency}, Haben übernimmt nur Euro.`, true);
     else {
-      const known = CODES[tx.eventCode];
+      const known = bankgutschrift ? BANKGUTSCHRIFT : CODES[tx.eventCode];
       if (known?.[0] === "payment" && tx.amount > 0 && tx.fee > 0) {
         refuse(`Gebühr mit unerwartetem Vorzeichen (+${euro(tx.fee)}) bei einer Zahlung, nicht übernommen.`);
         continue;

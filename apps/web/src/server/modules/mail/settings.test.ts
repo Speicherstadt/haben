@@ -146,6 +146,23 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     expect((await row()).reply_to).toBe("");
   });
 
+  it("speichert Ordner und IMAP-Server für die Ablage gesendeter Mails, nur bei SMTP (#2326)", async () => {
+    await mail.saveMailSettings(actor, { ...smtp, sentFolder: " Rechnungen gesendet ", imapHost: " imap.example.com " });
+    expect(await row()).toMatchObject({ sent_folder: "Rechnungen gesendet", imap_host: "imap.example.com" });
+    expect(await mail.mailSettingsSummary()).toMatchObject({ sentFolder: "Rechnungen gesendet", imapHost: "imap.example.com" });
+    for (const ordner of ['Rechnung "neu"', "Ordner\\Unterordner", "Zeile\nzwei"]) {
+      expect(await reason(mail.saveMailSettings(actor, { ...smtp, sentFolder: ordner }))).toContain("Der Ordnername darf keine");
+    }
+    expect(await reason(mail.saveMailSettings(actor, { ...smtp, imapHost: "imaps://imap.example.com" }))).toContain("Nur der Servername");
+    expect((await row()).sent_folder).toBe("Rechnungen gesendet");
+    // Microsoft 365 legt selbst ab: Beim Wechsel fallen Ordner und IMAP-Server weg
+    await mail.saveMailSettings(actor, graph);
+    expect(await row()).toMatchObject({ sent_folder: "", imap_host: "" });
+    // Ohne die Felder, etwa aus einem älteren Aufrufer: keine Ablage
+    await mail.saveMailSettings(actor, smtp);
+    expect(await row()).toMatchObject({ sent_folder: "", imap_host: "" });
+  });
+
   it("erzwingt die Spalten des Versandwegs in der Datenbank", async () => {
     await mail.saveMailSettings(actor, graph);
     await expect(sql`update mail_settings set graph_tenant_id = null where id = 1`).rejects.toThrow(/mail_settings_transport/);
@@ -165,5 +182,48 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
       ["smtp", true],
     ]);
     expect(sent).toHaveLength(2);
+  });
+
+  describe("Vorlagen in eigener Karte (#2501)", () => {
+    const wartung = { id: "w1", name: "Wartung", kind: "rechnung" as const, language: "de" as const, subject: "Wartung {nummer}", body: "Hinweis zur Wartung" };
+
+    it("speichert Vorlagen und benannte Vorlagen für sich; das Speichern des Zugangs lässt sie stehen", async () => {
+      await mail.saveMailSettings(actor, smtp);
+      await mail.saveMailTemplates(actor, { templates: { "rechnung:de": { subject: "Rechnung {nummer}", body: "" } }, namedTemplates: [wartung] });
+      await mail.saveMailSettings(actor, { ...smtp, password: undefined, fromName: "Testfirma" });
+      expect(await row()).toMatchObject({
+        from_name: "Testfirma",
+        templates: { "rechnung:de": { subject: "Rechnung {nummer}", body: "" } },
+        named_templates: [wartung],
+      });
+    });
+
+    it("prüft Name, Art, Sprache und doppelte Namen", async () => {
+      const bad = (named: unknown[]) => reason(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: named as never }));
+      expect(await bad([{ ...wartung, name: " " }])).toMatch(/Name/);
+      expect(await bad([{ ...wartung, kind: "mahnung", language: "en" }])).toMatch(/Mahnungen nur auf Deutsch/);
+      expect(await bad([wartung, { ...wartung, id: "w2", name: "wartung" }])).toMatch(/schon/);
+      // Beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl: dort derselbe Name nicht
+      expect(await bad([wartung, { ...wartung, id: "w4", kind: "abschlag" }])).toMatch(/schon/);
+      // „Standard“ heißt die Vorgabe
+      expect(await bad([{ ...wartung, name: "standard" }])).toMatch(/Standard/);
+      // derselbe Name in einer anderen Sprache ist erlaubt
+      expect(await bad([wartung, { ...wartung, id: "w3", language: "en" }])).toBeNull();
+    });
+
+    it("höchstens 50 benannte Vorlagen, jede Kennung einmal", async () => {
+      await mail.saveMailSettings(actor, smtp);
+      const bad = (named: unknown[]) => reason(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: named as never }));
+      const viele = (n: number) => Array.from({ length: n }, (_, i) => ({ ...wartung, id: `w${i + 1}`, name: `Wartung ${i + 1}` }));
+      expect(await bad(viele(50))).toBeNull();
+      expect(await bad(viele(51))).toMatch(/Höchstens 50/);
+      // gleiche Kennung, anderer Name: die Auswahl im Formular könnte die beiden nicht unterscheiden
+      expect(await bad([wartung, { ...wartung, name: "Webdesign" }])).toMatch(/Doppelte Kennung/);
+    });
+
+    it("ohne eingerichteten Zugang gibt es nichts zu speichern", async () => {
+      await sql`delete from mail_settings`;
+      expect(await reason(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: [] }))).toMatch(/E-Mail-Zugang/);
+    });
   });
 });

@@ -100,9 +100,71 @@ describe.skipIf(!testDatabaseUrl)("Absender der E-Mails (Postgres)", () => {
 
   it("setzt ohne Antwortadresse keine Kopfzeile Reply-To", async () => {
     await mail.saveMailSettings(actor, { ...settings, fromName: "Muster IT-Beratung" });
-    expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null });
+    expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null, sentFolderError: null });
     expect(sent[0]).not.toHaveProperty("replyTo");
     expect(header()).not.toMatch(/^Reply-To:/im);
     expect(header()).toMatch(/^From: "?Muster IT-Beratung"? <rechnung@testfirma\.example>$/m);
+  });
+
+  describe("Ablage gesendeter Mails im Postfach (#2326)", () => {
+    /** Postfach im Speicher: was abgelegt wurde, oder der Fehler, mit dem der Server ablehnt */
+    const postfach = { abgelegt: [] as { folder: string; raw: string }[], fehler: "" };
+
+    beforeAll(() => {
+      mail.setSentFolderForTests(() => ({
+        append: async (folder, raw) => {
+          if (postfach.fehler) throw new Error(postfach.fehler);
+          postfach.abgelegt.push({ folder, raw: raw.toString("utf8") });
+        },
+      }));
+    });
+    afterAll(() => mail.setSentFolderForTests(null));
+    beforeEach(() => {
+      postfach.abgelegt = [];
+      postfach.fehler = "";
+    });
+
+    const letzteZeile = async () => (await sql`select ok, error, sent_folder, sent_folder_error from mail_log order by created_at desc limit 1`)[0];
+
+    it("legt genau die gesendete Nachricht im Ordner ab und vermerkt ihn im Protokoll", async () => {
+      await mail.saveMailSettings(actor, { ...settings, sentFolder: "Rechnungen gesendet" });
+      expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null, sentFolderError: null });
+      expect(postfach.abgelegt).toHaveLength(1);
+      expect(postfach.abgelegt[0]!.folder).toBe("Rechnungen gesendet");
+      // dieselben Bytes wie per SMTP, also auch dieselbe Message-ID
+      expect(postfach.abgelegt[0]!.raw.replace(/\r\n/g, "\n")).toBe(raw[0]);
+      expect(postfach.abgelegt[0]!.raw).toMatch(/^Message-ID: <.+>$/m);
+      expect(await letzteZeile()).toEqual({ ok: true, error: null, sent_folder: "Rechnungen gesendet", sent_folder_error: null });
+    });
+
+    it("schickt die Blindkopie nur im Umschlag, nicht als Kopfzeile in der abgelegten Mail", async () => {
+      await mail.saveMailSettings(actor, { ...settings, sentFolder: "Gesendet" });
+      await mail.send(actor, {
+        kind: "test",
+        to: "kunde@example.org",
+        bcc: "rechnung@testfirma.example",
+        subject: "Rechnung",
+        text: "Hallo",
+        html: "<p>Hallo</p>",
+      });
+      expect(envelopes[0]).toMatchObject({ to: ["kunde@example.org", "rechnung@testfirma.example"] });
+      expect(postfach.abgelegt[0]!.raw).not.toMatch(/^Bcc:/im);
+    });
+
+    it("lässt den Versand bei einer gescheiterten Ablage erfolgreich und nennt den Grund", async () => {
+      await mail.saveMailSettings(actor, { ...settings, sentFolder: "Gesendet" });
+      postfach.fehler = "Postfach voll";
+      expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null, sentFolderError: "Nicht in „Gesendet“ abgelegt: Postfach voll" });
+      expect(sent).toHaveLength(1);
+      expect(await letzteZeile()).toEqual({ ok: true, error: null, sent_folder: null, sent_folder_error: "Nicht in „Gesendet“ abgelegt: Postfach voll" });
+    });
+
+    it("legt ohne Ordner nichts ab und schickt wie bisher", async () => {
+      await mail.saveMailSettings(actor, settings);
+      await mail.sendTestMail(actor);
+      expect(postfach.abgelegt).toEqual([]);
+      expect(sent[0]).not.toHaveProperty("raw");
+      expect(await letzteZeile()).toEqual({ ok: true, error: null, sent_folder: null, sent_folder_error: null });
+    });
   });
 });

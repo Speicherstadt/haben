@@ -1,10 +1,13 @@
+import { pickOption } from "./pick-option.ts";
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
-import { ericSenden } from "./elster-senden.ts";
+import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
+import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Die Bilder in README und Doku (docs/screenshot-*.png), aufgenommen mit den Daten, die app.spec.ts
@@ -32,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
   await vorschauAnheften(page);
   await page.goto("/login");
   // Erst nach dem Hydrieren reagiert der Knopf
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await page.getByRole("button", { name: "Passwort verwenden" }).click();
   await page.getByLabel("E-Mail").fill(USER.email);
   await page.getByLabel("Passwort").fill(USER.password);
@@ -45,30 +48,19 @@ test.afterAll(async () => {
 });
 
 async function go(path: string) {
-  await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, path);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 
 /**
- * Setzt den Modus ohne Neuladen, damit Eingaben und Auswahl der Seite stehen bleiben; die Farbe bleibt Wald. Über die
- * Auswahl „Modus“ unten in der Navigation, sonst zeigte sie im dunklen Bild „Hell“; die eingeklappte Leiste hat eine
- * zweite Auswahl, beide lesen denselben gespeicherten Modus. Per Ereignis statt per Klick, weil die Navigation am Handy
- * zugeklappt ist; steht dort keine Auswahl im DOM, wie die Auswahl es täte über localStorage.
+ * Setzt den Modus ohne Neuladen, damit Eingaben und Auswahl der Seite stehen bleiben; die Farbe bleibt Wald. Über
+ * localStorage und das Ereignis `storage`, wie aus einem anderen Tab: Das Feld „Darstellung“ unten in der Navigation
+ * (lib/theme.ts, subscribeTheme) zeigt dann den neuen Modus, auch am Handy, wo die Navigation zugeklappt ist.
  */
 async function theme(mode: "hell" | "dunkel") {
   await page.evaluate((m) => {
-    const select = [...document.querySelectorAll(".nav-theme label")]
-      .find((label) => label.querySelector("span")?.textContent === "Modus")
-      ?.querySelector("select");
-    if (select) {
-      // Über den Setter des Elements, sonst hält React den alten Wert und meldet keine Änderung
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, m);
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    } else {
-      localStorage.setItem("haben-modus", m);
-      (window as { __habenTheme?: () => void }).__habenTheme?.();
-    }
+    localStorage.setItem("haben-modus", m);
+    window.dispatchEvent(new StorageEvent("storage", { key: "haben-modus", newValue: m }));
   }, mode);
   await expect(page.locator("html")).toHaveAttribute("data-mode", mode === "dunkel" ? "dark" : "light");
   // Ein Bild erst, wenn der Browser mit den neuen Farben gezeichnet hat
@@ -106,6 +98,91 @@ async function shot(name: string, fullPage = false) {
     await writeFile(`${DOCS}/screenshot-${name}${suffix}.png`, png);
   }
   await theme("hell");
+}
+
+/**
+ * Dieselbe Ansicht am Desktop und am Handy (`<name>-mobil`): Am Handy zeigt die Startseite der Doku die schmale
+ * Aufnahme, ein verkleinertes Desktopfenster ist dort nicht zu lesen.
+ */
+async function shotBeide(name: string, mobil = `${name}-mobil`) {
+  await shot(name);
+  await page.setViewportSize(MOBIL);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(mobil);
+  await page.setViewportSize(DESKTOP);
+}
+
+const PROTOKOLL = { name: "Uebermittlungsprotokoll.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Übermittlungsprotokoll\n%%EOF\n") };
+
+/**
+ * Die Voranmeldung unter `href` (/umsatzsteuer/JJJJ-MM) als heute in Mein ELSTER abgegeben vermerken. Mit einem Tag vor
+ * der Frist stünde jede Zahllast seitdem als „nicht bezahlt“ in der Übersicht.
+ */
+async function voranmeldungVermerken(href: string) {
+  await go(href);
+  // Vermerken lässt sich nur ein gespeicherter Entwurf
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" });
+  if (await speichern.isEnabled()) {
+    await speichern.click();
+    await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  }
+  const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
+  if (!(await vermerk.isVisible())) await page.locator('section[aria-labelledby="ust-vermerk"] > details > summary').click();
+  // Jedes Transferticket gibt es nur einmal
+  await vermerk.getByLabel("Transferticket").fill(`et${href.replace(/\D/g, "")}k9m2q8w4x1z`);
+  // Haben nimmt den Vermerk nur an, wenn Kz 83 laut Protokoll zur Voranmeldung passt; der Wert steht im Hinweis am Feld
+  const kz83 = (await vermerk.textContent())?.match(/entsprechen \(([^)]*?)\s€\)/)?.[1];
+  expect(kz83, "Kz 83 im Hinweis am Feld").toBeTruthy();
+  await vermerk.getByLabel("Kz 83 laut Protokoll").fill(kz83!);
+  await vermerk.locator("input[type=file]").setInputFiles(PROTOKOLL);
+  await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText(/Abgegeben .* \(vermerkt\)/).first()).toBeVisible();
+}
+
+const ERKLAERUNGEN = [
+  ["Anlage EÜR", "euer"],
+  ["Umsatzsteuererklärung", "ust"],
+] as const;
+
+/** Die Jahreserklärung `titel` (etwa „Anlage EÜR 2025“) unter `href` als außerhalb von Haben abgegeben vermerken */
+async function erklaerungVermerken(href: string, titel: string) {
+  const art = ERKLAERUNGEN.find(([anfang]) => titel.startsWith(anfang))?.[1];
+  if (!art) return;
+  await go(href);
+  const jahr = Number(href.split("/").at(-1));
+  await (await vermerkKarte(page, art, jahr)).getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${titel} als abgegeben vermerken` });
+  await dialog.getByLabel("Transferticket", { exact: true }).fill(`et${art}${jahr}k9m2q8w4x`);
+  await dialog.getByLabel("Begründung", { exact: true }).fill("In Mein ELSTER abgegeben.");
+  await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/**
+ * Erledigt, was auf der Seite Fristen überfällig ist, damit die Übersicht im Bild keine verpasste Frist zeigt: Die
+ * Daten aus app.spec.ts reichen bis ins Vorjahr zurück, und abgegeben hat dort niemand etwas. Erst nach dem Bild der
+ * Voranmeldung, das den Bereich zum Übermitteln zeigt.
+ */
+async function ueberfaelligeFristenErledigen() {
+  await go("/fristen");
+  const links = await page
+    .getByRole("region", { name: /^Überfällig/ })
+    .getByRole("link")
+    .evaluateAll((all) => all.map((a) => ({ href: a.getAttribute("href") ?? "", titel: a.textContent ?? "" })));
+  for (const { href, titel } of links) {
+    if (href.startsWith("/umsatzsteuer/")) await voranmeldungVermerken(href);
+    else if (href.startsWith("/jahreserklaerung/")) await erklaerungVermerken(href, titel);
+    else if (href.startsWith("/sv-meldeportal")) {
+      await go(href);
+      await mitServerAufrufen(page, () =>
+        page
+          .getByRole("form", { name: /^Abgabe vermerken: Beitragsnachweis/ })
+          .getByRole("button", { name: "Im Portal abgegeben" })
+          .click(),
+      );
+    }
+  }
 }
 
 /** Rechnungen in den Monaten davor, nur im Jahr der übrigen Daten; alle bis auf die letzte nach zwölf Tagen bezahlt */
@@ -159,7 +236,7 @@ test("Daten für die Bilder ergänzen", async () => {
       .getByRole("link", { name: new RegExp(`${name}.*${gross.replace(".", "\\.")}`) })
       .first()
       .click();
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     // Erst zuordnen, wenn rechts der angeklickte Umsatz steht, nicht mehr der zuerst ausgewählte offene
     const panel = page.getByRole("complementary", { name: "Zuordnung" });
     await expect(panel.getByRole("heading", { name })).toBeVisible();
@@ -169,7 +246,7 @@ test("Daten für die Bilder ergänzen", async () => {
     const gespeichert = page.waitForResponse((response) => response.request().method() === "POST" && response.ok());
     await panel.getByRole("button", { name: "Zuordnen", exact: true }).click();
     await gespeichert;
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
   }
 
   await go("/pauschalen");
@@ -178,7 +255,7 @@ test("Daten für die Bilder ergänzen", async () => {
   await homeoffice.getByLabel("Tage im Homeoffice", { exact: true }).fill("16");
   await homeoffice.getByRole("button", { name: /buchen$/ }).click();
   await expect(neu.getByRole("status")).toContainText("gebucht");
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Anlass und Ziel", { exact: true }).fill("Workshop Alpenblick, München");
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("120");
@@ -195,7 +272,7 @@ test("Daten für die Bilder ergänzen", async () => {
   await expect(cert.getByRole("button", { name: "Entfernen" })).toBeVisible();
 
   // Den Stand des Backups schreibt im Betrieb der Backup-Container (deploy/backup); hier ein Lauf von heute Nacht
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   try {
     await sql`insert into backup_status (kind, ok, snapshot, bytes, message) values
       ('backup', true, 'a1b2c3d4', 48234496, 'Backup erfolgreich'),
@@ -205,21 +282,17 @@ test("Daten für die Bilder ergänzen", async () => {
   }
 });
 
-test("Übersicht", async () => {
-  await go("/");
-  await shot("uebersicht");
-});
-
 test("Rechnung schreiben mit Vorschau", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
-  await page.getByLabel("Beschreibung Position 1").fill("Konzeption und Umsetzung Kundenportal");
+  await bezeichnungFeld(page, 1).fill("Konzeption und Umsetzung Kundenportal");
   await page.getByLabel("Menge Position 1").fill("24");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("95,00");
-  await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Hosting");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("95,00");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await bezeichnungFeld(page, 2).fill("Hosting");
   await page.getByLabel("Menge Position 2").fill("1");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("49,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("49,00");
+  // Der Leistungszeitraum steht oben in den Rechnungsdaten (#355)
   await page.getByLabel("Leistung von").fill(`${day(-30).slice(0, 8)}01`);
   await page.getByLabel("Leistung bis").fill(day(-1));
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2.329,00");
@@ -228,7 +301,7 @@ test("Rechnung schreiben mit Vorschau", async () => {
     (document.activeElement as HTMLElement | null)?.blur();
     window.scrollTo(0, 0);
   });
-  await shot("rechnung");
+  await shotBeide("rechnung");
 });
 
 test("Bankabgleich mit Vorschlag", async () => {
@@ -237,10 +310,10 @@ test("Bankabgleich mit Vorschlag", async () => {
     .getByRole("link", { name: /Rheinpixel GmbH/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(page.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
   await expect(page.getByText("Bester Treffer")).toBeVisible();
-  await shot("bank");
+  await shotBeide("bank");
 });
 
 test("Beleg mit ausgelesenen Feldern", async () => {
@@ -252,29 +325,30 @@ test("Beleg mit ausgelesenen Feldern", async () => {
     .getAttribute("href");
   expect(href, "die Mobilfunkrechnung in der Liste").toBeTruthy();
   await go(href!);
-  await shot("belege");
+  await shotBeide("belege");
 });
 
 test("Umsatzsteuer, Auswertungen und Archiv", async () => {
+  // Der Monat des Bezugsdatums (daten.ts), meist noch nicht fällig; /umsatzsteuer zeigt sonst den ältesten offenen Zeitraum
+  await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);
   // Die Voranmeldung testweise gesendet: Verlauf mit Prüfung und Testübermittlung statt „Noch nichts geprüft“
-  await go("/umsatzsteuer");
   const elster = await ericSenden(page, "An ELSTER übermitteln");
   await elster.getByLabel("Zertifikats-PIN").fill("123456");
   await elster.getByRole("button", { name: "Prüfen und testweise senden" }).click();
   await expect(page.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Verlauf / })).toContainText(/Testübermittlung\s*OK/);
+  await expect(page.getByRole("region", { name: /^Verlauf / }).locator(".verlauf-zeile", { hasText: "Testübermittlung" })).toContainText("OK");
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot("umsatzsteuer");
+  await shotBeide("umsatzsteuer");
   await go("/auswertungen");
-  await shot("auswertungen");
+  await shotBeide("auswertungen");
   await go("/archiv");
   // Der obere Teil für die Startseite der Doku; die ganze Seite für die übrigen Seiten
-  await shot("archiv-oben");
+  await shotBeide("archiv-oben", "archiv-mobil");
   await shot("archiv", true);
 });
 
-test("Übersicht auf dem Handy", async () => {
-  await page.setViewportSize(MOBIL);
+test("Übersicht, am Desktop und am Handy", async () => {
+  await ueberfaelligeFristenErledigen();
   await go("/");
-  await shot("mobil");
+  await shotBeide("uebersicht", "mobil");
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildEInvoice, netUnitPrice } from "./xml.ts";
-import { extractFacturXXml } from "@firsttris/erechnung/zugferd";
-import { euBuyer, grossPriceLines, mixedRateLines, publicBuyer, sampleDocument, thirdCountryBuyer, zeroRateLines } from "./samples.ts";
+import { extractFacturXXml } from "@speicherstadt/einvoice/zugferd";
+import { euBuyer, gmbhSeller, grossPriceLines, mixedRateLines, publicBuyer, sampleDocument, thirdCountryBuyer, zeroRateLines } from "./samples.ts";
 
 const ascii = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1");
 
@@ -183,5 +183,28 @@ describe("Rechnung in Fremdwährung", () => {
     expect(xml).toContain("<cbc:DocumentCurrencyCode>USD</cbc:DocumentCurrencyCode>");
     expect(xml).toContain("<cbc:TaxCurrencyCode>EUR</cbc:TaxCurrencyCode>");
     expect(xml).toContain('<cbc:TaxAmount currencyID="EUR">17.57</cbc:TaxAmount>');
+  });
+});
+
+describe("WEEE-Reg.-Nr. in BT-33", () => {
+  it("steht beim Einzelunternehmen allein in BT-33 (CII und UBL)", async () => {
+    const doc = sampleDocument({ format: "xrechnung-ubl" });
+    doc.seller = { ...doc.seller, weeeNummer: "DE 12345678" };
+    const ubl = await buildEInvoice(doc);
+    expect(ubl.xml).toContain("<cbc:CompanyLegalForm>WEEE-Reg.-Nr. DE 12345678</cbc:CompanyLegalForm>");
+    const cii = await buildEInvoice({ ...doc, format: "xrechnung-cii" });
+    expect(cii.xml).toContain("<ram:Description>WEEE-Reg.-Nr. DE 12345678</ram:Description>");
+  });
+
+  it('hängt sich bei GmbH und UG mit " · " hinter die Pflichtangaben', async () => {
+    const doc = sampleDocument({ format: "xrechnung-ubl" });
+    doc.seller = { ...gmbhSeller, weeeNummer: "DE 12345678" };
+    const { xml } = await buildEInvoice(doc);
+    expect(xml).toMatch(/<cbc:CompanyLegalForm>[^<]*Registergericht[^<]* · WEEE-Reg\.-Nr\. DE 12345678<\/cbc:CompanyLegalForm>/);
+  });
+
+  it("fehlt ohne Nummer", async () => {
+    const { xml } = await buildEInvoice(sampleDocument({ format: "xrechnung-ubl" }));
+    expect(xml).not.toContain("WEEE");
   });
 });

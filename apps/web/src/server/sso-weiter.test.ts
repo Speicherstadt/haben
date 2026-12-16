@@ -59,6 +59,9 @@ describe.skipIf(!testDatabaseUrl)("SSO: Rückkehr nach erneuter Anmeldung (Postg
   it("kehrt nach dem Callback auf die geprüfte eigene Seite zurück", async () => {
     expect(ziel(await login("/", inhaber("start")))).toBe("/");
     expect(ziel(await login("/einstellungen?bereich=zugaenge", inhaber("start")))).toBe("/einstellungen?bereich=zugaenge");
+    expect(ziel(await login("/sso/erneuern?v=123e4567-e89b-42d3-a456-426614174000", inhaber("erneuerung-neu")))).toBe(
+      "/sso/erneuern?v=123e4567-e89b-42d3-a456-426614174000",
+    );
   });
 
   it.each(["https://evil.example/", "//evil.example/belege", "/\\evil.example", "/.//evil.example", "/login?anmelden=erneut", "/api/auth/sign-out", 42])(

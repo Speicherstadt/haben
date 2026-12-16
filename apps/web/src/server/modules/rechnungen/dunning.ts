@@ -9,11 +9,11 @@ import {
   type DunningLevel,
   letterheadDesignInputSchema,
   MAX_DUNNING_FEE,
+  mahnText,
   inCents,
 } from "@haben/core";
-import { asDraft, buildDunningDraftPdf, buildDunningPdf, type DraftPdf, type DunningDocument, dunningPdfData, dunningSheetText, texts } from "@haben/dokumente";
+import { buildDunningDraftPdf, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { loadCompany, mahnstufeStandard, standardTexte } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
@@ -23,6 +23,7 @@ import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { listInvoices } from "./invoices.ts";
 import { importedDunnings, type ImportedDunning } from "./mahnung-altbestand.ts";
 import { loadDesign, loadLetterhead, logoInfo, withCustomLayout } from "../stammdaten/index.ts";
+import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 export class DunningError extends UserError {}
 
@@ -126,12 +127,13 @@ export async function dunningDraft(invoiceId: string, today: string) {
   const found = await finalInvoice(invoiceId, today);
   if (!found) return null;
   const invoice = assertOpen(found);
-  const [{ dunning }, [last], imported, design, logo] = await Promise.all([
+  const [{ dunning }, [last], imported, design, logo, [beleg]] = await Promise.all([
     loadCompany(),
     dunningsFor([invoiceId]),
     importedDunnings([invoiceId]),
     loadDesign(),
     logoInfo(),
+    db.select({ buyer: schema.invoices.buyer }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
   ]);
   const level = nextLevel(last, imported.get(invoiceId));
   return {
@@ -141,6 +143,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
       issueDate: invoice.issueDate,
       dueDate: invoice.dueDate,
       customer: invoice.customer,
+      ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
       open: invoice.open,
     },
     level,
@@ -191,7 +194,7 @@ async function checkedInput(input: DunningInput, today: string, preview = false)
   if (input.interest && company.dunning.baseRate === null) {
     throw new DunningError("Für Verzugszinsen bitte zuerst den Basiszinssatz in den Einstellungen eintragen.");
   }
-  return { open: listed.open, company, letterhead: await loadLetterhead() };
+  return { open: listed.open, company, preview, letterhead: await loadLetterhead() };
 }
 
 /**
@@ -202,7 +205,7 @@ async function dunningDocument(
   q: Db | Tx,
   input: DunningInput,
   today: string,
-  { open, company, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
+  { open, company, preview, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
   lock: boolean,
 ): Promise<DunningDocument> {
   const query = q.select().from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId));
@@ -224,6 +227,9 @@ async function dunningDocument(
       `Die Rechnung ist schon mit „${previous}“ gemahnt${last ? "" : ` (in ${imported!.source === "sevdesk" ? "sevDesk" : imported!.source})`}. Als Nächstes folgt „${DUNNING_LEVELS[allowed].label}“.`,
     );
   }
+  const name = invoice.buyer.ansprechpartner?.name ?? "";
+  const intro = mahnText(input.intro, name);
+  if (!preview && !intro.trim()) throw new DunningError("Trag eine Einleitung ein.");
   return {
     ...letterhead,
     level: input.level,
@@ -242,8 +248,8 @@ async function dunningDocument(
       flatFee: input.flatFee,
       interestRate: input.interest ? company.dunning.baseRate! + DEFAULT_INTEREST_MARKUP[input.interest] : null,
     }),
-    intro: input.intro,
-    closing: input.closing,
+    intro,
+    closing: mahnText(input.closing, name),
   };
 }
 
@@ -265,7 +271,7 @@ export async function dunningPreview(input: z.output<typeof dunningPreviewSchema
   const letterhead = withDesign(checked.letterhead, design);
   const doc = await dunningDocument(db, form, today, { ...checked, letterhead }, false);
   // Statt des GiroCodes ein Platzhalter, damit niemand eine Vorschau bezahlt; Mahnungen sind deutsch
-  const { draft: _noMark, ...sheet } = asDraft(dunningPdfData(doc), texts("de", "EUR"));
+  const { draft: _noMark, ...sheet } = dunningDraftPdfData(doc);
   return renderPreview("mahnung", "mahnung.typ", sheet, letterhead, () => dunningSheetText(sheet), design.layoutOptions);
 }
 
@@ -275,6 +281,7 @@ export async function createDunning(actor: string, input: DunningInput, today: s
   return withActor(actor, async (tx) => {
     const doc = await dunningDocument(tx, input, today, checked, true);
     const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }));
+    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const [created] = await tx
       .insert(schema.dunnings)
       .values({
@@ -283,10 +290,9 @@ export async function createDunning(actor: string, input: DunningInput, today: s
         date: today,
         dueDate: input.dueDate,
         ...doc.amounts,
-        intro: input.intro,
-        closing: input.closing,
-        pdf: Buffer.from(pdf),
-        pdfSha256: createHash("sha256").update(pdf).digest("hex"),
+        intro: doc.intro,
+        closing: doc.closing,
+        pdfSha256,
       })
       .returning(dunningColumns);
     return created!;
@@ -295,12 +301,15 @@ export async function createDunning(actor: string, input: DunningInput, today: s
 
 export async function loadDunningPdf(id: string) {
   const [row] = await db
-    .select({ pdf: schema.dunnings.pdf, level: schema.dunnings.level, number: schema.invoices.number })
+    .select({ pdf: schema.dunnings.pdf, sha256: schema.dunnings.pdfSha256, level: schema.dunnings.level, number: schema.invoices.number })
     .from(schema.dunnings)
     .innerJoin(schema.invoices, eq(schema.invoices.id, schema.dunnings.invoiceId))
     .where(eq(schema.dunnings.id, id));
   if (!row) return null;
-  return { pdf: row.pdf, filename: `${DUNNING_LEVELS[row.level as DunningLevel].title.replace(/ /g, "-")}-${row.number}.pdf` };
+  return {
+    pdf: (await generatedPdf(row.pdf, row.sha256))!,
+    filename: `${DUNNING_LEVELS[row.level as DunningLevel].title.replace(/ /g, "-")}-${row.number}.pdf`,
+  };
 }
 
 /** Texte je Stufe: Kopftext des Standards der Stufe als Einleitung, sein Fußtext als Schluss (#1678), sonst die Vorgabe der Stufe */

@@ -4,6 +4,7 @@ import { BankError } from "./bank-error.ts";
 import {
   documentOpen,
   documentPaymentPosting,
+  formatEuro,
   invoiceOpen,
   invoicePaymentPosting,
   advancePaymentDateProblem,
@@ -32,8 +33,13 @@ export async function assertNotCancelled(tx: Tx, documentId: string): Promise<vo
   if (cancelled) throw new BankError("Der Beleg ist storniert.");
 }
 
-/** Sperrt den Umsatz für die Dauer der Zuordnung: Zwei gleichzeitige Zuordnungen sähen sonst denselben offenen Teil */
+/**
+ * Sperrt den Umsatz für die Dauer der Zuordnung: Zwei gleichzeitige Zuordnungen sähen sonst denselben offenen Teil. Erst
+ * sperren, dann lesen: Ändert jemand gleichzeitig das Sachkonto des Kontos (#1853), wartet die Sperre auf diese Änderung
+ * (Trigger bank_accounts_geldkonto_fest), und erst die zweite Abfrage sieht das Konto, auf das jetzt gebucht wird.
+ */
 export async function lockTransaction(tx: Tx, id: string) {
+  await tx.select({ id: schema.bankTransactions.id }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, id)).for("update");
   const [bank] = await tx
     .select({
       id: schema.bankTransactions.id,
@@ -42,13 +48,13 @@ export async function lockTransaction(tx: Tx, id: string) {
       counterpartyName: schema.bankTransactions.counterpartyName,
       counterpartyIban: schema.bankTransactions.counterpartyIban,
       ledgerIndex: schema.bankAccounts.ledgerIndex,
+      bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
       purpose: schema.bankAccounts.purpose,
       open: openAmountSql.mapWith(Number),
     })
     .from(schema.bankTransactions)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.bankAccountId))
-    .where(eq(schema.bankTransactions.id, id))
-    .for("update", { of: schema.bankTransactions });
+    .where(eq(schema.bankTransactions.id, id));
   if (!bank) throw new BankError("Umsatz nicht gefunden.");
   return bank;
 }
@@ -70,7 +76,7 @@ export async function returnBooking(
   if (invoice?.status !== "final" || invoice.kind !== "rechnung") throw new BankError("Rechnung nicht zuordenbar.");
 
   const paid = await settledOn(tx, "invoice_id", invoice.id);
-  if (part.amount >= 0 || -part.amount > paid) throw new BankError(`Rechnung ${invoice.number} ist nur über ${paid / 100} € bezahlt.`);
+  if (part.amount >= 0 || -part.amount > paid) throw new BankError(`Rechnung ${invoice.number} ist nur über ${formatEuro(paid)} bezahlt.`);
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const taxShares = await invoiceTaxShares(tx, invoice.id, totals, part.amount);
   return {
@@ -94,8 +100,12 @@ export type Zuordnungsziel = {
   loanPart?: DarlehenTeil;
   category?: DirektKategorie;
   taxRate?: number;
+  /** Eigenes Aufwandskonto der Ausgabe (#270); leer heißt Konto der Kategorie */
+  ownAccountId?: string | null;
   directDebitItemId?: string;
-};
+  /** Rückzahlung einer Überzahlung (#2333) */
+  overpaymentId?: string;
+} & Pick<typeof schema.allocations.$inferInsert, "serviceDate" | "taxExemption">;
 
 /** Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen */
 export async function invoiceBooking(
@@ -126,7 +136,7 @@ export async function invoiceBooking(
     open = invoiceOpen({ ...invoice, paid: await paidOn(invoice.id), cancelled: false });
   }
   if (Math.sign(open) !== Math.sign(part.amount) || Math.abs(part.amount) > Math.abs(open)) {
-    throw new BankError(`Rechnung ${invoice.number} ist nur noch über ${open / 100} € offen.`);
+    throw new BankError(`Rechnung ${invoice.number} ist nur noch über ${formatEuro(open)} offen.`);
   }
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const taxShares = await invoiceTaxShares(tx, invoice.id, totals, part.amount);
@@ -159,7 +169,7 @@ export async function documentBooking(
   await assertNotCancelled(tx, doc.id);
   const open = documentOpen(doc.gross, await settledOn(tx, "document_id", doc.id));
   if (!part.sammel && (Math.sign(open) !== Math.sign(part.amount) || Math.abs(part.amount) > Math.abs(open))) {
-    throw new BankError(`Der Beleg ist nur noch über ${Math.abs(open) / 100} € offen.`);
+    throw new BankError(`Der Beleg ist nur noch über ${formatEuro(Math.abs(open))} offen.`);
   }
   const lines = documentPaymentPosting(part.amount, company.kontenrahmen);
   // Vorsteuer vom Zwischenkonto auf die Vorsteuer: die Zahlung einer Rechnung, deren Leistung beim Buchen noch nicht

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Safari auf dem iPhone vergrößert die Seite beim Fokus in ein Feld mit einer Schrift unter 16 px und bleibt danach
@@ -41,8 +42,7 @@ function ueberstand(page: Page): Promise<number> {
 }
 
 async function laden(page: Page, pfad: string): Promise<void> {
-  await page.goto(pfad);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, pfad);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 
@@ -61,10 +61,17 @@ for (const pfad of FORMULARE) {
   });
 }
 
-test("Die Auswahl von Farbe und Modus im Handy-Menü zoomt die Seite nicht", async ({ page }) => {
+test("Die Darstellung im Handy-Menü zoomt die Seite nicht und ist 44px hoch", async ({ page }) => {
   await laden(page, "/");
   await page.getByRole("button", { name: "Menü" }).click();
-  // Farbe und Modus; die schmale Leiste des Desktops steht verborgen daneben im DOM
-  await expect(page.locator(".nav-theme select:visible")).toHaveCount(2);
+  // Ein Knopf, kein Eingabefeld: Safari vergrößert nur beim Fokus in ein Feld. Die schmale Leiste des Desktops steht
+  // verborgen daneben im DOM
+  const themeField = page.getByRole("combobox", { name: "Darstellung" }).filter({ visible: true });
+  await expect(themeField).toHaveCount(1);
+  expect(await themeField.evaluate((el) => el.tagName)).toBe("BUTTON");
+  expect((await themeField.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await themeField.click();
+  // Am Handy ein Blatt von unten mit Modus und Farbe als Radiogruppen (ThemeSheet)
+  await expect(page.getByRole("dialog", { name: "Darstellung wählen" }).getByRole("group", { name: "Farbe" })).toBeVisible();
   expect(await zuKleineFelder(page)).toEqual([]);
 });

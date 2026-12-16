@@ -46,6 +46,46 @@ describe("linearer Plan mit Sonder-AfA", () => {
   it("lehnt eine Sonder-AfA über dem verfügbaren Buchwert ab", () => {
     expect(() => depreciationSchedule({ ...asset, usefulLifeMonths: 12, specialDepreciation: [{ year: 2024, amount: 1 }] })).toThrow("Buchwert");
   });
+
+  const kurz = { ...asset, usefulLifeMonths: 36 };
+
+  it("endet, sobald die Sonder-AfA den Buchwert vor dem Ende der Nutzungsdauer aufgebraucht hat", () => {
+    expect(depreciationSchedule({ ...kurz, specialDepreciation: [{ year: 2024, amount: 400_000 }] })).toEqual([
+      { year: 2024, opening: 0, addition: 1_000_000, depreciation: 333_333, specialDepreciation: 400_000, disposal: 0, closing: 266_667 },
+      { year: 2025, opening: 266_667, addition: 0, depreciation: 266_667, specialDepreciation: 0, disposal: 0, closing: 0 },
+    ]);
+  });
+
+  it("mit Erinnerungswert: 1 € bleibt bis untilYear stehen, auch nach dem Begünstigungszeitraum", () => {
+    const plan = depreciationSchedule({ ...kurz, memoValue: true, specialDepreciation: [{ year: 2024, amount: 400_000 }] }, 2030);
+    expect(plan.map((r) => [r.year, r.depreciation, r.specialDepreciation, r.closing])).toEqual([
+      [2024, 333_333, 400_000, 266_667],
+      [2025, 266_567, 0, 100],
+      [2026, 0, 0, 100],
+      [2027, 0, 0, 100],
+      [2028, 0, 0, 100],
+      [2029, 0, undefined, 100],
+      [2030, 0, undefined, 100],
+    ]);
+  });
+
+  it("Abgang im Begünstigungszeitraum: Restbuchwert als Abgang, danach endet der Plan", () => {
+    expect(depreciationSchedule({ ...asset, disposalDate: "2026-06-30", specialDepreciation: [{ year: 2024, amount: 400_000 }] })).toEqual([
+      { year: 2024, opening: 0, addition: 1_000_000, depreciation: 100_000, specialDepreciation: 400_000, disposal: 0, closing: 500_000 },
+      { year: 2025, opening: 500_000, addition: 0, depreciation: 100_000, specialDepreciation: 0, disposal: 0, closing: 400_000 },
+      { year: 2026, opening: 400_000, addition: 0, depreciation: 50_000, specialDepreciation: 0, disposal: 350_000, closing: 0 },
+    ]);
+  });
+
+  it("lehnt eine Sonder-AfA in einem Jahr ab, in dem der Plan schon zu Ende ist", () => {
+    const specialDepreciation = [
+      { year: 2024, amount: 100_000 },
+      { year: 2027, amount: 100_000 },
+    ];
+    expect(() => depreciationSchedule({ ...kurz, specialDepreciation })).toThrow(
+      "Für die Sonder-AfA fehlt im angegebenen Wirtschaftsjahr ein verfügbarer Buchwert",
+    );
+  });
 });
 
 describe("degressiver Plan mit Sonder-AfA", () => {
@@ -79,6 +119,21 @@ describe("degressiver Plan mit Sonder-AfA", () => {
     expect(plan[6]?.depreciation).toBe(28_376);
     expect(plan.at(-1)?.closing).toBe(0);
   });
+
+  /** Nutzungsdauer ein Jahr: Der Buchwert ist Ende 2026 aufgebraucht */
+  const kurz = { acquisitionDate: "2025-07-01", cost: 1_000_000, method: "degressiv" as const, usefulLifeMonths: 12, degressiveRate: 3000 };
+
+  it("lehnt eine Sonder-AfA über dem verfügbaren Buchwert ab", () => {
+    expect(() => depreciationSchedule({ ...kurz, specialDepreciation: [{ year: 2026, amount: 1 }] })).toThrow(
+      "Sonder-AfA überschreitet den verfügbaren Buchwert",
+    );
+  });
+
+  it("lehnt eine Sonder-AfA in einem Jahr ab, in dem der Plan schon zu Ende ist", () => {
+    expect(() => depreciationSchedule({ ...kurz, specialDepreciation: [{ year: 2027, amount: 1 }] })).toThrow(
+      "Für die Sonder-AfA fehlt im angegebenen Wirtschaftsjahr ein verfügbarer Buchwert",
+    );
+  });
 });
 
 it.each(["2025-12-01", "2026-12-01"])("lehnt Sonder-AfA bei einem frühen Abgang am %s ab", (disposalDate) => {
@@ -105,4 +160,16 @@ it("führt eine übernommene Anlage mit der bisherigen Sonder-AfA ab dem Stichta
   });
   expect(plan[0]).toMatchObject({ year: 2026, opening: 400_000, addition: 0, depreciation: 100_000, closing: 300_000 });
   expect(plan.every((row) => row.year >= 2026)).toBe(true);
+});
+
+it("behält den übernommenen Buchwert bei Sonder-AfA ab dem Übernahmejahr", () => {
+  const plan = depreciationSchedule({
+    acquisitionDate: "2025-01-01",
+    cost: 1_000_000,
+    method: "linear",
+    usefulLifeMonths: 120,
+    opening: { date: "2027-01-01", bookValue: 750_000 },
+    specialDepreciation: [{ year: 2027, amount: 100_000 }],
+  });
+  expect(plan[0]).toMatchObject({ year: 2027, opening: 750_000, depreciation: 93_750, specialDepreciation: 100_000, closing: 556_250 });
 });

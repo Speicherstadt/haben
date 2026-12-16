@@ -1,18 +1,20 @@
-import { UserError } from "../../errors.ts";
 import {
+  emailText,
   joinEmails,
+  kommunikationAusText,
+  type KommunikationEintrag,
   MAX_EMAIL_RECIPIENTS,
   normalizeTelefon,
   normalizeUstId,
   PERSONENKONTO_LABEL,
   type PersonenkontoRolle,
   personenkontoProblem,
-  plzProblem,
   skontoProblem,
   skontoStufenSchema,
   sortSkonto,
   splitEmails,
   telefonProblem,
+  telefonText,
   inCents,
 } from "@haben/core";
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
@@ -21,9 +23,13 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
+import { kommunikationSchema } from "./kommunikation.ts";
+import { lieferanschriftenSchema } from "./lieferanschriften.ts";
 import { contactSearchFilter } from "./contact-search.ts";
+import { assertIban, assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
 import { customerNumberLocked } from "./kundennummer-sperre.ts";
+import { assertLedgerAccountsFree } from "./reserved-ledger-accounts.ts";
 
 function personenkonto(rolle: PersonenkontoRolle) {
   return z.optional(
@@ -46,15 +52,19 @@ export const contactSchema = z.object({
     .string()
     .trim()
     .regex(/^[A-Z]{2}$/, "Ländercode wie DE"),
-  /** Eine oder mehrere Adressen, durch Komma getrennt (z. B. Rechnungseingang und Freigeber); gespeichert mit „, “ */
+  /**
+   * Eine oder mehrere Adressen als Text, durch Komma getrennt (API, Import); gespeichert mit „, “. Das Formular schickt
+   * kommunikation, dann gilt die Liste (unten).
+   */
   email: z
     .string()
     .trim()
     .max(1000)
+    .default("")
     .refine((value) => splitEmails(value).length <= MAX_EMAIL_RECIPIENTS, `Höchstens ${MAX_EMAIL_RECIPIENTS} E-Mail-Adressen`)
     .refine((value) => splitEmails(value).every((v) => z.email().safeParse(v).success), "Keine gültige E-Mail-Adresse")
     .transform((value) => joinEmails(splitEmails(value))),
-  /** Fehlt = leer, wie bei Kontakten von vor #322 */
+  /** Fehlt = leer, wie bei Kontakten von vor #322; wie email, solange keine Liste kommt */
   telefon: z
     .string()
     .default("")
@@ -90,6 +100,8 @@ export const contactSchema = z.object({
     const problem = skonto ? skontoProblem(skonto, 120) : null;
     if (problem) ctx.addIssue({ code: "custom", message: problem });
   }),
+  /** Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe; fehlt = unverändert */
+  lieferanschriften: z.optional(lieferanschriftenSchema),
   /** Sprache von Rechnungen und Angeboten */
   language: z.enum(["de", "en"]).default("de"),
   /** Rollen; mindestens eine (cleanRoles). Fehlt = Kunde wie bisher */
@@ -105,6 +117,8 @@ export const contactSchema = z.object({
   ),
   /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */
   bankverbindungId: z.optional(z.nullable(z.uuid())),
+  /** Alle Kontaktwege mit Zweck (#912); fehlt = aus email und telefon, sonst gilt die Liste */
+  kommunikation: z.optional(kommunikationSchema),
 });
 
 export type ContactRole = "kunde" | "lieferant";
@@ -112,7 +126,10 @@ export type ContactRole = "kunde" | "lieferant";
 export type ContactInput = z.input<typeof contactSchema>;
 export type Contact = typeof schema.contacts.$inferSelect;
 
-export class ContactError extends UserError {}
+export { ContactError } from "./contact-feldpruefung.ts";
+
+/** Gesamtzahl für die Kontaktliste, einschließlich archivierter Kontakte. */
+export const contactCount = () => db.$count(schema.contacts);
 
 /** Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden) */
 export async function listContacts(includeArchived = false, role?: ContactRole, query = ""): Promise<Contact[]> {
@@ -122,36 +139,6 @@ export async function listContacts(includeArchived = false, role?: ContactRole, 
     .from(schema.contacts)
     .where(and(includeArchived ? undefined : isNull(schema.contacts.archivedAt), roleFilter, query ? contactSearchFilter(query, true) : undefined))
     .orderBy(asc(schema.contacts.name));
-}
-
-/** Ein Kontakt zur Auswahl in einem Formular (ContactCombobox): mit der Nummer der Rolle, Kunden- oder Lieferantennummer */
-export interface ContactChoice {
-  id: string;
-  name: string;
-  ort: string;
-  nummer: string | null;
-  ustId: string;
-  isCustomer: boolean;
-  isSupplier: boolean;
-}
-
-/**
- * Kontakte (ohne archivierte) zur Auswahl in einem Formular. Bei Lieferanten nur die Lieferanten, wie bisher: Das Formular
- * braucht keine anderen, und der Beleg geht auch an die Steuerberatung. Bei Kunden alle, denn ein gewählter Kontakt, der kein
- * Kunde mehr ist, soll im Feld sichtbar bleiben; die Combobox filtert nach der Rolle. role bestimmt auch, welche Nummer
- * als Nummer gilt.
- */
-export async function listContactChoices(role: ContactRole): Promise<ContactChoice[]> {
-  const contacts = await listContacts(false, role === "lieferant" ? "lieferant" : undefined);
-  return contacts.map((c) => ({
-    id: c.id,
-    name: c.name,
-    ort: c.ort,
-    nummer: role === "lieferant" ? c.lieferantennummer : c.kundennummer,
-    ustId: c.ustId,
-    isCustomer: c.isCustomer,
-    isSupplier: c.isSupplier,
-  }));
 }
 
 /**
@@ -229,7 +216,7 @@ export async function getContact(id: string) {
   return { contact, versions };
 }
 
-function clean(input: ContactInput) {
+function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
   if (!isCustomer && !isSupplier) throw new ContactError("Ein Kontakt ist Kunde oder Lieferant oder beides.");
@@ -238,34 +225,26 @@ function clean(input: ContactInput) {
     const problem = nr == null ? null : personenkontoProblem(rolle, nr);
     if (problem) throw new ContactError(problem, { felder: [`${rolle}Nr`] });
   }
+  const kommunikation = input.kommunikation ?? kommunikationAusText({ email: input.email, telefon: input.telefon }, bisher);
   return {
     ...input,
     isCustomer,
     isSupplier,
     lieferantennummer: input.lieferantennummer?.trim() || null,
     kundennummer: input.kundennummer || null,
-    email: joinEmails(splitEmails(input.email)),
-    telefon: normalizeTelefon(input.telefon ?? ""),
+    kommunikation,
+    email: emailText(kommunikation),
+    telefon: telefonText(kommunikation),
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
     iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
   };
 }
 
-/**
- * PLZ je Land (#914) für Formular und API. Nicht in insertContact: Die Übernahme aus einer anderen Instanz und die
- * Umzüge nehmen die PLZ, wie sie dort stand; der CSV-Import meldet sie schon in der Vorschau (contactCandidates).
- * Beim Ändern nur, wenn PLZ oder Land sich ändern: Eine alte PLZ hält das Speichern anderer Felder nicht auf, auch
- * nicht ein PATCH der API.
- */
-function assertPlz(input: ContactInput, bisher?: { plz: string; land: string }) {
-  if (bisher && bisher.plz === input.plz.trim() && bisher.land === input.land) return;
-  const problem = plzProblem(input.land, input.plz);
-  if (problem) throw new ContactError(problem, { felder: ["plz"] });
-}
-
 export async function createContact(actor: string, input: ContactInput): Promise<Contact> {
   assertPlz(input);
+  assertIban(input);
+  assertUstId(input);
   return withActor(actor, (tx) => insertContact(tx, input));
 }
 
@@ -281,6 +260,7 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   // ein reiner Lieferant hat keine Kundennummer (#224)
   // Eine eigene Nummer geht immer über die Sperre der Firmenzeile, damit keine gleichzeitige Vergabe sie doppelt nimmt
   const kundennummer = values.kundennummer || (vergeben && values.isCustomer) ? await takeCustomerNumber(tx, values.kundennummer) : null;
+  await assertLedgerAccountsFree(tx, values, null, personenkontoError);
   const [created] = await samePersonenkonto(tx, () =>
     tx
       .insert(schema.contacts)
@@ -289,6 +269,8 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   );
   return created!;
 }
+
+const personenkontoError = (message: string, rolle: PersonenkontoRolle) => new ContactError(message, { felder: [`${rolle}Nr`] });
 
 /**
  * Debitor und Kreditor sind eindeutig (Unique-Constraints in contacts). Statt des Fehlers der Datenbank nennt die Meldung
@@ -312,19 +294,31 @@ async function samePersonenkonto<T>(tx: Tx, write: () => Promise<T>): Promise<T>
 /** Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. */
 export async function updateContact(actor: string, id: string, input: ContactInput): Promise<Contact> {
   return withActor(actor, async (tx) => {
-    const values = clean(input);
     const [current] = await tx
-      .select({ kundennummer: schema.contacts.kundennummer, plz: schema.contacts.plz, land: schema.contacts.land })
+      .select({
+        kundennummer: schema.contacts.kundennummer,
+        plz: schema.contacts.plz,
+        land: schema.contacts.land,
+        ustId: schema.contacts.ustId,
+        iban: schema.contacts.iban,
+        debitorNr: schema.contacts.debitorNr,
+        kreditorNr: schema.contacts.kreditorNr,
+        kommunikation: schema.contacts.kommunikation,
+      })
       .from(schema.contacts)
       .where(eq(schema.contacts.id, id));
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
+    const values = clean(input, current.kommunikation);
     assertPlz(input, current);
+    assertIban(input, current.iban);
+    assertUstId(input, current.ustId);
     await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
     if (current.kundennummer !== values.kundennummer && (await customerNumberLocked(tx, id))) {
       throw new ContactError(
         `Die Kundennummer ${current.kundennummer} ist gesperrt, weil festgeschriebene Belege im Nummernkreis dieses Kunden sie in der Nummer tragen.`,
       );
     }
+    await assertLedgerAccountsFree(tx, values, current, personenkontoError);
     const [updated] = await samePersonenkonto(tx, () => tx.update(schema.contacts).set(values).where(eq(schema.contacts.id, id)).returning());
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
     return updated;

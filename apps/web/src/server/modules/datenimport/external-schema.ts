@@ -1,7 +1,8 @@
 import { LEGACY_TAX_TYPES, type TaxCode, inBasisPoints, inCents } from "@haben/core";
 import { z } from "zod";
 
-const cents = inCents(z.number().int().min(-2_147_483_647).max(2_147_483_647));
+// z.int() hält sich an den sicheren Zahlenbereich; Cent-Spalten sind bigint (#2587)
+const cents = inCents(z.number().int());
 const key = z.string().trim().min(1).max(200);
 const tax = z.strictObject({ rate: inBasisPoints(z.number().int().min(0).max(10000)), net: cents, tax: cents });
 const original = {
@@ -85,12 +86,17 @@ const taxCodes = [
   "KU",
   "VSt19",
   "VSt7",
+  "VSt16",
+  "VSt5",
+  "VStAndere",
   "keineVSt",
   "RC13bEU",
   "RC13bDrittland",
+  "RC13bInland",
   "VSt13b",
   "IGL",
   "Ausfuhr",
+  "SteuerfreiVSt",
   "IGE19",
   "IGE7",
   "VStIGE",
@@ -103,6 +109,11 @@ export const externalJournalSchema = z.strictObject({
   description: z.string().min(1).max(2000),
   /** Quellidentität der ursprünglichen OP-Buchung derselben Quelle; keine Belegnummer und kein Zahlungsstatus. */
   settles: key.optional(),
+  /**
+   * Quellidentität des `invoice`-Eintrags derselben Quelle, zu dem die Buchung gehört (Belegfeld 1 des DATEV-Stapels, #2651).
+   * Ohne Vorgabe, damit Einträge ohne Verweis ihren Payload-Hash behalten.
+   */
+  beleg: key.optional(),
   lines: z
     .array(
       z
@@ -137,3 +148,4 @@ export type ExternalQuote = z.output<typeof externalQuoteSchema>;
 export type ExternalInvoice = z.output<typeof externalInvoiceSchema>;
 export type ExternalJournal = z.output<typeof externalJournalSchema>;
 export type ExternalImport = z.input<typeof externalImportSchema>;
+export type ExternalImportEntry = z.output<typeof externalImportSchema>["entries"][number];

@@ -7,13 +7,16 @@ import { taxOf, type Cents } from "./money.ts";
  * dort volle Euro. Kz 46 und 84 sind Bemessungsgrundlagen von Leistungen, für die du als Empfänger die Steuer
  * schuldest (§ 13b UStG), in vollen Euro; Kz 47 und 85 die Steuer dazu in Cent. Kz 66 ist Vorsteuer, Kz 67
  * die Vorsteuer aus § 13b, beide in Cent. Kz 41 (innergemeinschaftliche Lieferungen an Abnehmer mit USt-IdNr.) und 43
- * (weitere steuerfreie Umsätze mit Vorsteuerabzug, hier Ausfuhrlieferungen) in vollen Euro; Kz 89 und 93 die
+ * (weitere steuerfreie Umsätze mit Vorsteuerabzug: Ausfuhr und § 4 Nr. 2 bis 7) in vollen Euro; Kz 89 und 93 die
  * Bemessungsgrundlagen steuerpflichtiger innergemeinschaftlicher Erwerbe zu 19 und 7 % in vollen Euro, die Steuer daraus
  * rechnet das Formular wie bei Kz 81 und 86; Kz 61 die Vorsteuer aus dem Erwerb in Cent (Vordruckmuster USt 1 A 2026); Kz 62 die
  * entstandene Einfuhrumsatzsteuer (§ 15 Abs. 1 Satz 1 Nr. 2 UStG) in Cent. Kz 50 nennt zusätzlich, um wie viel Kz 81 und 86
- * gemindert sind, weil Entgelte uneinbringlich wurden (§ 17 Abs. 2 Nr. 1 Satz 1 UStG), in vollen Euro.
- * Kz 83 wird gerechnet. Alle Werte außer Kz 50 dürfen negativ
- * sein, etwa wenn Gutschriften im Monat überwiegen.
+ * gemindert sind, weil Entgelte uneinbringlich wurden (§ 17 Abs. 2 Nr. 1 Satz 1 UStG), in vollen Euro. Kz 64 ist die
+ * Berichtigung des Vorsteuerabzugs nach § 15a UStG in Cent, die Haben nicht rechnet, sondern nur von Hand annimmt (#3144):
+ * nachträglich abziehbar positiv, zurückzuzahlen negativ (Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44, Anlage zum
+ * BMF-Schreiben vom 29. Dezember 2025, III C 3 - S 7344/00039/007/036).
+ * Kz 83 wird gerechnet, bei einem Vermerk gilt sie laut Protokoll (siehe unten). Alle Werte außer Kz 50 dürfen
+ * negativ sein, etwa wenn Gutschriften im Monat überwiegen.
  */
 /**
  * Größter Betrag je Kennzahl, den Haben beim Speichern einer Voranmeldung von Hand annimmt, in beide Richtungen
@@ -46,6 +49,8 @@ export interface UstvaValues {
   kz50?: Cents;
   /** Abzug der festgesetzten Sondervorauszahlung (Dauerfristverlängerung), in der letzten Voranmeldung des Jahres */
   kz39?: Cents;
+  /** Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand; leer an Anmeldungen von vor #3144 */
+  kz64?: Cents | null;
 }
 
 export interface UstvaFigures {
@@ -67,7 +72,7 @@ export interface UstvaFigures {
   kz84: Cents;
   kz85: Cents;
   kz67: Cents;
-  /** Steuerfreie Lieferungen mit Vorsteuerabzug in vollen Euro: innergemeinschaftlich (41), Ausfuhr (43) */
+  /** Steuerfreie Umsätze mit Vorsteuerabzug in vollen Euro: innergemeinschaftlich (41), Ausfuhr und § 4 Nr. 2 bis 7 (43) */
   kz41: Cents;
   kz43: Cents;
   /** Innergemeinschaftlicher Erwerb: Bemessungsgrundlagen in vollen Euro, Steuer daraus, Vorsteuer (61) in Cent */
@@ -85,6 +90,8 @@ export interface UstvaFigures {
   kz50: Cents;
   /** Abzug der Sondervorauszahlung, centgenau (§ 48 Abs. 4 UStDV) */
   kz39: Cents;
+  /** Berichtigung nach § 15a UStG in Cent: positiv nachträglich abziehbar, negativ zurückzuzahlen; mindert Kz 83 wie Vorsteuer */
+  kz64: Cents;
   /** Verbleibende Vorauszahlung; negativ = Erstattung */
   kz83: Cents;
 }
@@ -105,6 +112,7 @@ export function computeUstva(input: UstvaValues): UstvaFigures {
   const tax93 = taxOf(kz93, 700);
   const kz61 = input.kz61 ?? 0;
   const kz62 = input.kz62 ?? 0;
+  const kz64 = input.kz64 ?? 0;
   return {
     kz81,
     tax81,
@@ -130,6 +138,50 @@ export function computeUstva(input: UstvaValues): UstvaFigures {
     kz62,
     kz50: Math.max(0, toWholeEuros(input.kz50 ?? 0)),
     kz39: input.kz39 ?? 0,
-    kz83: tax81 + tax86 + tax89 + tax93 + (input.kz47 ?? 0) + (input.kz85 ?? 0) - input.kz66 - (input.kz67 ?? 0) - kz61 - kz62 - (input.kz39 ?? 0),
+    kz64,
+    kz83: tax81 + tax86 + tax89 + tax93 + (input.kz47 ?? 0) + (input.kz85 ?? 0) - input.kz66 - (input.kz67 ?? 0) - kz61 - kz62 - kz64 - (input.kz39 ?? 0),
   };
+}
+
+/*
+ * Kz 83 laut Übermittlungsprotokoll (#2646). Die Vorauszahlung berechnet der Unternehmer selbst (§ 18 Abs. 1 Satz 1 UStG),
+ * und die Anmeldung steht einer Festsetzung unter Vorbehalt der Nachprüfung gleich (§ 168 Satz 1 AO): Beim Finanzamt gilt
+ * Kz 83 laut Protokoll. Bemessungsgrundlagen sind „in vollen Euro (ohne Centbeträge) anzugeben“ (Anleitung zur UStVA 2026,
+ * „Lieferungen und sonstige Leistungen“, „Allgemein“); an ELSTER gehen zu Kz 81, 86, 89 und 93 nur sie und Kz 83
+ * (packages/elster/src/xml.ts). Haben rechnet die Steuer daraus; DATEV meldet, wie an Übermittlungsprotokollen beobachtet,
+ * die gebuchte Steuer, also die Summe der je Buchung gerundeten Beträge auf centgenauer Basis. Bei einer aus den Buchungen
+ * berechneten Anmeldung nimmt der Vermerk deshalb genau einen der beiden Werte an und speichert ihn; die übrigen Kennzahlen
+ * bleiben gerechnet. Jeder andere Wert, auch wenige Cent daneben, ist etwas anderes als gebucht und wird abgelehnt.
+ */
+
+/** Steuer, Vorsteuer und Abzüge, wie gebucht: die Kennzahlen aus `computeVatFigures` vor dem Abschneiden auf volle Euro */
+export type GebuchteSteuer = UstvaValues & { tax81: Cents; tax86: Cents; tax89?: Cents; tax93?: Cents };
+
+/** Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro, sonst wie `computeUstva` */
+export function kz83WieGebucht(input: GebuchteSteuer): Cents {
+  const steuer = input.tax81 + input.tax86 + (input.tax89 ?? 0) + (input.tax93 ?? 0) + (input.kz47 ?? 0) + (input.kz85 ?? 0);
+  return steuer - input.kz66 - (input.kz67 ?? 0) - (input.kz61 ?? 0) - (input.kz62 ?? 0) - (input.kz64 ?? 0) - (input.kz39 ?? 0);
+}
+
+/**
+ * Nimmt der Vermerk Kz 83 laut Protokoll an? Genau Kz 83 der Anmeldung; bei einer berechneten auch genau Kz 83 aus der
+ * gebuchten Steuer (`wieGebucht`). Werte von Hand müssen genau treffen.
+ */
+export function kz83LautProtokollPasst(anmeldung: { source: "berechnet" | "manuell"; kz83: Cents }, lautProtokoll: Cents, wieGebucht: Cents): boolean {
+  return lautProtokoll === anmeldung.kz83 || (anmeldung.source === "berechnet" && lautProtokoll === wieGebucht);
+}
+
+/**
+ * Beim Vermerk angenommene Rundung einer berechneten Anmeldung: gespeicherte Kz 83 (laut Protokoll) minus Kz 83 der beim
+ * Speichern gerechneten Werte (`computed`, der Vermerk speichert den Entwurf direkt davor). Fest mit dem Vermerk: Rechnet
+ * eine spätere Version von Haben Kz 83 aus denselben Kennzahlen anders, ist das keine Rundung und fällt im Abgleich auf.
+ * Ohne `computed` 0. Nur für vermerkte berechnete Anmeldungen; bei Werten von Hand ist die Differenz die Überschreibung
+ */
+export function kz83Rundung(anmeldung: { kz83: Cents; computed: { kz83: Cents } | null }): Cents {
+  return anmeldung.computed ? anmeldung.kz83 - anmeldung.computed.kz83 : 0;
+}
+
+/** Kennzahlen einer gespeicherten Anmeldung, Kz 83 wie gespeichert (bei einem Vermerk laut Protokoll) */
+export function gemeldeteKennzahlen(anmeldung: UstvaValues & { kz83: Cents }): UstvaFigures {
+  return { ...computeUstva(anmeldung), kz83: anmeldung.kz83 };
 }

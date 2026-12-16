@@ -1,9 +1,10 @@
 import { plainFormattedText, priceBundles } from "@haben/core";
 import type { Texts } from "./i18n.ts";
+import { lineNumbers } from "./positionen.ts";
 import type { InvoiceDocumentLine } from "./types.ts";
 
-/** Position der E-Rechnung; eine Pauschale bringt ihre Beschreibung (BT-154) schon als reinen Text mit */
-export type EInvoiceLine = InvoiceDocumentLine & { plainDetail?: string };
+/** Position der E-Rechnung mit ihrer Nummer (BT-126); eine Pauschale bringt ihre Beschreibung (BT-154) schon als reinen Text mit */
+export type EInvoiceLine = InvoiceDocumentLine & { lineId: string; plainDetail?: string };
 
 /**
  * Positionen für die E-Rechnung (#2084). EN 16931 verlangt je Position Einzelpreis und Betrag (BT-146, BT-131), eine
@@ -15,7 +16,9 @@ export type EInvoiceLine = InvoiceDocumentLine & { plainDetail?: string };
  * Leistung (Nr. 5) und das Entgelt je Steuersatz (Nr. 7); die Beschreibung steht im strukturierten Teil, wie es
  * Abschnitt 14.5 Abs. 15 Satz 2 UStAE (BMF-Schreiben vom 15.10.2025) für die E-Rechnung verlangt.
  */
-export function eInvoiceLines(lines: readonly InvoiceDocumentLine[], t: Texts): EInvoiceLine[] {
+export function eInvoiceLines(lines: readonly InvoiceDocumentLine[], t: Texts, grouped?: boolean): EInvoiceLine[] {
+  // Nummern wie auf dem Blatt (#2259); eine Pauschale trägt die ihrer ersten Position
+  const numbers = lineNumbers(lines, grouped);
   // Ein Abzug der Schlussrechnung zählt nicht zum Paket; er steht immer mit Betrag im XML
   const bundles = priceBundles(lines, (line) => Boolean(line.hidePrice) && !line.deductionOf);
   const bundleAt = new Map(bundles.map((bundle) => [bundle.lines[0]!, bundle]));
@@ -25,9 +28,9 @@ export function eInvoiceLines(lines: readonly InvoiceDocumentLine[], t: Texts): 
   const sections = lines.map((line) => (heading = line.heading?.trim() || heading));
   return lines.flatMap((line, i) => {
     const bundle = bundleAt.get(i);
-    if (!bundle) return bundled.has(i) ? [] : [line];
+    if (!bundle) return bundled.has(i) ? [] : [{ ...line, lineId: numbers[i]! }];
     const members = bundle.lines.map((j) => lines[j]!);
-    return [bundleLine(members, sections[i]!, bundle.sharesBlock, t)];
+    return [{ ...bundleLine(members, sections[i]!, bundle.sharesBlock, t), lineId: numbers[i]! }];
   });
 }
 
@@ -43,7 +46,7 @@ function memberText(line: InvoiceDocumentLine, t: Texts): string {
 }
 
 /** Pauschale aus den Positionen eines Pakets; hat der Block Pakete zu mehreren Sätzen, nennt ihr Name den Satz */
-function bundleLine(members: InvoiceDocumentLine[], section: string, withRate: boolean, t: Texts): EInvoiceLine {
+function bundleLine(members: InvoiceDocumentLine[], section: string, withRate: boolean, t: Texts): Omit<EInvoiceLine, "lineId"> {
   const first = members[0]!;
   const net = members.reduce((sum, line) => sum + line.net, 0);
   const name = section || t.bundle;

@@ -6,13 +6,13 @@ import type { AmazonSettlementReportInfo } from "@haben/import";
  */
 
 export interface LetzterVersuch {
-  ergebnis: "kein_konto" | "mehrdeutig" | "fehler";
+  ergebnis: "kein_konto" | "mehrdeutig" | "fehler" | "kein_kurs";
   marketplace: string | null;
   settlementId: string | null;
 }
 
 export interface Auswahl {
-  /** Zuerst nie versuchte, dann Reports mit früherem Fehler; je ältester zuerst */
+  /** Zuerst nie versuchte, dann Reports mit früherem Fehler; je Zeitraum ältester zuerst */
   zuLaden: AmazonSettlementReportInfo[];
   schonAbgerufen: number;
   ohneKonto: string[];
@@ -54,7 +54,10 @@ export function waehleReports(
     }
     (letzter.ergebnis === "fehler" ? mitFehler : neu).push(report);
   }
-  const nachZeit = (a: AmazonSettlementReportInfo, b: AmazonSettlementReportInfo) => a.createdTime.localeCompare(b.createdTime);
+  // Nach Beginn des Abrechnungszeitraums, nicht nach Erzeugung: Der Vortrag („Payable to Amazon“) der ältesten Abrechnung ist der
+  // Anfangssaldo des Kontos, kommt eine jüngere zuerst, brauchte es Ausgleichsumsätze (#2565)
+  const zeitpunkt = (r: AmazonSettlementReportInfo) => Date.parse(r.dataStartTime ?? r.createdTime);
+  const nachZeit = (a: AmazonSettlementReportInfo, b: AmazonSettlementReportInfo) => zeitpunkt(a) - zeitpunkt(b) || a.createdTime.localeCompare(b.createdTime);
   auswahl.zuLaden = [...neu.sort(nachZeit), ...mitFehler.sort(nachZeit)];
   return auswahl;
 }

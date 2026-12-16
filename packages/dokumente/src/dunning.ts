@@ -96,8 +96,13 @@ export function buildDunningPdf(doc: DunningDocument): Uint8Array {
   return renderDunningPdf(dunningPdfData(doc), doc.date, doc);
 }
 
+export function dunningDraftPdfData(doc: DunningDocument) {
+  const data = dunningPdfData(doc);
+  return asDraft({ ...data, docTitle: `${TEXTS.de.draft.file} – ${data.docTitle}` }, TEXTS.de);
+}
+
 /** Mahnung als Entwurf: „ENTWURF“ über jeder Seite, statt des GiroCodes ein Platzhalter; Mahnungen sind deutsch */
 export function buildDunningDraftPdf(doc: DunningDocument): DraftPdf {
-  const data = dunningPdfData(doc);
-  return { pdf: renderDunningPdf(asDraft(data, TEXTS.de), doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };
+  const data = dunningDraftPdfData(doc);
+  return { pdf: renderDunningPdf(data, doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };
 }

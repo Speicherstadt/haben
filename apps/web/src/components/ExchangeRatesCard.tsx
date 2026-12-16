@@ -26,6 +26,30 @@ async function readText(file: File): Promise<string> {
   }
 }
 
+/** Worauf Belege warten: Währung, Monat und Zahl; überfällige (siehe kursUeberfaellig) als Warnung mit den Wegen zum Kurs */
+function WartendeKurse({ wartend }: { wartend: Data["wartend"] }) {
+  const liste = (kurse: Data["wartend"]) => kurse.map((w) => `${w.currency} ${formatRateMonth(w.month)} (${plural(w.belege, "Beleg", "Belege")})`).join(", ");
+  const ueberfaellig = wartend.filter((w) => w.ueberfaellig);
+  const erwartet = wartend.filter((w) => !w.ueberfaellig);
+  return (
+    <>
+      {ueberfaellig.length > 0 && (
+        <div className="banner banner-warn" role="status">
+          <span>
+            Belege warten auf Kurse, die noch fehlen: {liste(ueberfaellig)}. Ruf die Kurse jetzt ab oder lade die CSV-Datei des BMF hoch; Haben versucht danach,
+            die Belege zu buchen. Ein unten von Hand eingetragener Kurs rechnet sie nur um; buchen musst du sie dann selbst.
+          </span>
+        </div>
+      )}
+      {erwartet.length > 0 && (
+        <div className="banner banner-info" role="status">
+          <span>Belege warten auf den Kurs: {liste(erwartet)}. Sobald der Kurs in Haben vorliegt, versucht Haben sie zu buchen.</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 function ManualExchangeRateForm({ busy, onSave }: { busy: boolean; onSave: (currency: string, month: string, rate: string, reset: () => void) => void }) {
   const [currency, setCurrency] = useState("");
   const [month, setMonth] = useState("");
@@ -180,7 +204,7 @@ export function ExchangeRatesCard({ data }: { data: Data }) {
           onClick={() =>
             void run(async () => {
               const result = await refresh();
-              await router.invalidate();
+              await router.invalidate({ sync: true });
               setNotice({ tone: "ok", text: `Abgerufen bis ${result.latest ? formatRateMonth(result.latest) : "–"}: ${summary(result)}` });
             })
           }
@@ -189,6 +213,7 @@ export function ExchangeRatesCard({ data }: { data: Data }) {
         </button>
       </div>
       <NoticeBanner notice={notice} />
+      <WartendeKurse wartend={data.wartend} />
       <ManualExchangeRateForm
         busy={busy}
         onSave={(currency, month, rate, reset) =>

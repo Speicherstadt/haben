@@ -110,12 +110,14 @@ describe.skipIf(!testDatabaseUrl)("Belegzeilen buchen wie die Summe je Steuersat
       const mit = await hochladen({ ...telefon, positionen: telefonZeilen });
       const ohne = await hochladen(telefon);
       const zeilen = (await documents.getDocument(mit))!.positionen;
-      // Drei Zeilen und je Satz eine Entnahme; zusammen genau die Beträge des Belegs
+      // Drei Zeilen und je Zeile eine Entnahme mit Verweis; zusammen genau die Beträge des Belegs
+      // (1.685 = 1.344 + 341, 320 = 255 + 65)
       expect(zeilen.map((p) => [p.category, p.description, p.taxRate, p.net, p.tax])).toEqual([
         ["telefon", "Internet", 1900, 2_016, 383],
         ["telefon", "Telefon", 1900, 512, 97],
         ["telefon", "Zeitschrift", 700, 600, 42],
-        ["privatentnahme", "", 1900, 1_685, 320],
+        ["privatentnahme", "", 1900, 1_344, 255],
+        ["privatentnahme", "", 1900, 341, 65],
         ["privatentnahme", "", 700, 400, 28],
       ]);
       const gebucht = await buchen(mit);
@@ -242,11 +244,13 @@ describe.skipIf(!testDatabaseUrl)("Belegzeilen buchen wie die Summe je Steuersat
       ],
     });
     const geladen = (await documents.getDocument(mit))!;
-    // 25 % privat: 25,00 USD Entnahme, betrieblich 45,00 und 30,00 USD; in Euro 92,49 € zusammen
+    // 25 % privat je Zeile: Entnahme 25 % von 60,00 = 15,00 und von 40,00 = 10,00 USD, betrieblich 45,00 und 30,00 USD;
+    // in Euro 92,49 € zusammen
     expect(geladen.positionen.map((p) => [p.category, p.originalNet])).toEqual([
       ["edv", 4_500],
       ["edv", 3_000],
-      ["privatentnahme", 2_500],
+      ["privatentnahme", 1_500],
+      ["privatentnahme", 1_000],
     ]);
     expect(geladen.positionen.reduce((summe, p) => summe + p.net, 0)).toBe(9_249);
     const ohne = await hochladen(usd);
@@ -274,16 +278,19 @@ describe.skipIf(!testDatabaseUrl)("Belegzeilen buchen wie die Summe je Steuersat
     expect((await documents.getDocument(mit))!.positionen.map((p) => [p.category, p.net, p.originalNet])).toEqual([
       ["edv", 0, 4_500],
       ["edv", 0, 3_000],
-      ["privatentnahme", 0, 2_500],
+      ["privatentnahme", 0, 1_500],
+      ["privatentnahme", 0, 1_000],
     ]);
     await sql`insert into exchange_rates (currency, month, rate, source) values ('USD', '2026-09', 1.0812, 'bmf')`;
     const { applyPublishedRates } = await import("./kurs.ts");
     expect(await applyPublishedRates(actor)).toBe(2);
-    // 92,49 €, davon 25 % privat wie ohne Zeilen
+    // 92,49 €, davon 25 % privat wie ohne Zeilen: 4.500 und 3.000 USD netto laut Beleg ergeben 41,62 € und 27,75 €
+    // betrieblich; die Entnahmen tragen 13,87 € und 9,25 €, zusammen 23,12 €
     expect((await documents.getDocument(mit))!.positionen.map((p) => [p.category, p.net])).toEqual([
       ["edv", 4_162],
       ["edv", 2_775],
-      ["privatentnahme", 2_312],
+      ["privatentnahme", 1_387],
+      ["privatentnahme", 925],
     ]);
     expect(await buchen(mit)).toEqual(await buchen(ohne));
   }, 30_000);

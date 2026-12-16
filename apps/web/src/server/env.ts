@@ -1,11 +1,44 @@
 import { z } from "zod";
 import { parseOrigin } from "@haben/core";
+import { parseNetwork } from "@speicherstadt/auth-security/ip";
+import type { Betreiber } from "../lib/betreiber.ts";
 import { parseFirmen } from "../lib/firmen.ts";
 import { LOG_FORMATS, LOG_LEVELS } from "../lib/log-werte.ts";
+import { SECRET_DATEI_VARIABLEN, secretsAusDateien } from "./secret-dateien.ts";
+
+function gueltigesNetz(netz: string): boolean {
+  try {
+    parseNetwork(netz);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Adresse, die als Link auf der Seite steht (#949): nur https, ohne Zugangsdaten, da sie im Quelltext und in der Anmeldeseite jedem zu sehen ist */
+const httpsAdresse = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((adresse) => {
+    if (!URL.canParse(adresse)) return false;
+    const url = new URL(adresse);
+    return url.protocol === "https:" && !url.username && !url.password;
+  }, "nur https://-Adressen ohne Zugangsdaten")
+  .optional();
+
+/** Form der FinTS-Registrierungsnummer (HKVVB Produktbezeichnung, an..25), auch für die Nummer aus dem Image */
+export const FINTS_PRODUKT_FORM = /^[0-9A-Za-z]{1,25}$/;
+
+/** Meldung für eine fehlende Pflichtvariable; bei Compose kam sie früher schon aus `${VAR:?…}` in compose.yml */
+const pflicht = (name: string, compose?: string) => ({
+  error: (issue: { input: unknown }) =>
+    issue.input === undefined ? `fehlt: ${compose ? `${compose} in .env` : name} oder ${name}_FILE (docs/installation-konfiguration.md)` : undefined,
+});
 
 const envSchema = z
   .object({
-    DATABASE_URL: z.string().url(),
+    DATABASE_URL: z.string(pflicht("DATABASE_URL")).url(),
     OIDC_ONLY: z
       .enum(["true", "false"])
       .default("false")
@@ -23,17 +56,29 @@ const envSchema = z
       .default("groups"),
     OIDC_GROUP_INHABER: z.string().optional(),
     OIDC_GROUP_STEUERBERATUNG: z.string().optional(),
-    BETTER_AUTH_SECRET: z.string().min(32),
+    BETTER_AUTH_SECRET: z.string(pflicht("BETTER_AUTH_SECRET", "AUTH_SECRET")).min(32),
     /** Öffentliche Adresse, z. B. https://haben.example.de */
     BETTER_AUTH_URL: z.string().url(),
     /** Code für die Ersteinrichtung unter /setup; ohne ihn erzeugt Haben beim Start einen und schreibt ihn ins Log */
     HABEN_SETUP_CODE: z.union([z.literal(""), z.string().min(8)]).optional(),
+    /**
+     * Proxys, deren X-Forwarded-For für die Client-Adresse zählt (Rate-Limits), als Adressen oder Netze mit Komma; Standard:
+     * Loopback und private Netze, in denen Caddy aus compose.yml und den Quadlets oder ein Ingress läuft (client-ip.ts)
+     */
+    HABEN_TRUSTED_PROXIES: z
+      .string()
+      .optional()
+      .transform((wert) => (wert?.trim() ? wert.split(",").map((netz) => netz.trim()) : undefined))
+      .refine((netze) => !netze || netze.every(gueltigesNetz), "Adressen oder Netze wie 10.0.0.0/8, mit Komma getrennt"),
     /** 32 Byte, base64 – verschlüsselt die ELSTER-Zertifikatsdatei und die API-Schlüssel für Lexoffice und sevDesk */
-    HABEN_ENCRYPTION_KEY: z.string().refine((value) => Buffer.from(value, "base64").length === 32, "muss 32 Byte (base64) sein"),
+    HABEN_ENCRYPTION_KEY: z
+      .string(pflicht("HABEN_ENCRYPTION_KEY", "ENCRYPTION_KEY"))
+      .refine((value) => Buffer.from(value, "base64").length === 32, "muss 32 Byte (base64) sein"),
     /** Verzeichnis des entpackten ERiC-Pakets; fehlt es, sendet Haben nur simuliert */
     ERIC_HOME: z.string().optional(),
     /** Commit, aus dem das Image gebaut ist; setzt das Containerfile aus dem gleichnamigen Build-Argument */
     HABEN_COMMIT: z.string().optional(),
+    HABEN_CSP: z.enum(["report-only", "enforce"]).default("report-only"),
     /** Ab welcher Stufe der Serverprozess schreibt (#1860); debug meldet jeden Lauf der Hintergrundjobs mit Dauer */
     HABEN_LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
     /** text: lesbare Zeilen, wie bisher mit console.*; json: ein Objekt je Zeile mit time, level, component und msg (#1860) */
@@ -42,8 +87,12 @@ const envSchema = z
     HABEN_METRICS_TOKEN: z.string().trim().min(32, "mindestens 32 Zeichen, z. B. openssl rand -hex 32").optional(),
     ERIC_LOG_DIR: z.string().optional(),
     ERIC_WORKER_PATH: z.string().optional(),
+    /** Einstieg des Prozesses, der PDFs für die Belegvorschau liest. Der gebaute Server braucht ihn (Containerfile, e2e/server-env.ts): Neben dem gebündelten Baustein liegt kein Einstieg. Im Entwicklungsserver startet der Baustein seinen eigenen */
+    PDF_WORKER_PATH: z.string().optional(),
     /** Befehl für den ERiC-Worker statt der eigenen Laufzeit, z. B. ein Skript, das ihn unter QEMU als x86_64 startet (arm64) */
     ERIC_WORKER_COMMAND: z.string().optional(),
+    /** Ohne ERiC: So lange braucht der simulierte Client für jede Antwort, etwa um im E2E-Test ein langsames ERiC nachzustellen */
+    ELSTER_SIMULIERT_DAUER_MS: z.coerce.number().int().min(0).max(600_000).optional(),
     /** Ziel für ERiC, das Haben selbst herunterlädt; gilt, wenn ERIC_HOME nicht gesetzt ist. Im Image ein Volume */
     ERIC_DIR: z.string().default("data/eric"),
     /** Andere Download-Adresse für ERiC, nur zum Testen */
@@ -97,18 +146,23 @@ const envSchema = z
     SEVDESK_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
     /** Adresse der FastBill-API, nur zum Testen oder falls FastBill die Adresse ändert */
     FASTBILL_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
+    /** Adresse der MOCO-API statt https://<subdomain>.mocoapp.com/api/v1, nur zum Testen */
+    MOCO_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
     /** Automatischer Kontoabruf: Application ID und privater Schlüssel (PEM oder Pfad zur PEM-Datei) der Enable-Banking-Anwendung */
     ENABLE_BANKING_APP_ID: z.string().optional(),
     ENABLE_BANKING_KEY: z.string().optional(),
     ENABLE_BANKING_KEY_FILE: z.string().optional(),
     ENABLE_BANKING_API_URL: z.string().url().optional(),
+    /** Basis-URL der Vivid Business API (#1393), nur zum Testen oder falls Vivid die Adresse ändert */
+    VIVID_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
     /**
      * Kontoabruf über FinTS (#654): eigene Registrierungsnummer des Produkts bei der Deutschen Kreditwirtschaft
-     * (HKVVB Produktbezeichnung, an..25). Haben bringt keine mit; ohne sie bleibt FinTS aus.
+     * (HKVVB Produktbezeichnung, an..25). Geht der Nummer vor, die das offizielle Image mitbringt (#2423,
+     * modules/bank/fints-produkt.ts); ohne beide bleibt FinTS aus.
      */
     FINTS_PRODUKT_ID: z
       .string()
-      .regex(/^[0-9A-Za-z]{1,25}$/, "FINTS_PRODUKT_ID: die Registrierungsnummer der Deutschen Kreditwirtschaft, bis 25 Buchstaben und Ziffern")
+      .regex(FINTS_PRODUKT_FORM, "FINTS_PRODUKT_ID: die Registrierungsnummer der Deutschen Kreditwirtschaft, bis 25 Buchstaben und Ziffern")
       .optional(),
     /** Nur zum Testen: nachgebaute APIs für den Abruf der Store-Finanzberichte */
     GOOGLE_PLAY_TOKEN_URL: z.string().url().optional(),
@@ -122,6 +176,28 @@ const envSchema = z
     ETSY_AUTH_URL: z.string().url().optional(),
     /** Transaction Search von PayPal: nur im E2E-Durchlauf „paypal-abruf“ auf die nachgebaute API gesetzt, für Live und Sandbox */
     PAYPAL_API_URL: z.string().url().optional(),
+    EBAY_API_URL: z.string().url().optional(),
+    EBAY_TOKEN_URL: z.string().url().optional(),
+    EBAY_AUTH_URL: z.string().url().optional(),
+    /** Optionaler Kontolöschungs-Empfang: öffentliche URL, Prüf-Token und bestehender eBay-Zugang derselben App. */
+    EBAY_DELETION_URL: z
+      .string()
+      .url()
+      .refine((value) => {
+        const u = new URL(value);
+        return u.protocol === "https:" && !u.username && !u.password && !u.search && !u.hash && u.pathname === "/api/eingang/ebay-kontoloeschung";
+      }, "öffentliche HTTPS-Adresse mit /api/eingang/ebay-kontoloeschung, ohne Query oder Zugangsdaten")
+      .optional(),
+    EBAY_DELETION_TOKEN: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{32,80}$/)
+      .optional(),
+    EBAY_DELETION_CONNECTION_ID: z.uuid().optional(),
+    /** Nur für den Erstaufbau: Challenge beantworten, noch keine Meldungen annehmen. */
+    EBAY_DELETION_SETUP: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     /** Stripe-API: nur im E2E-Durchlauf „stripe-abruf“ auf die nachgebaute API gesetzt, sonst gilt https://api.stripe.com */
     STRIPE_API_URL: z.string().url().optional(),
     /** Selling Partner API von Amazon (#1947): nur im E2E-Durchlauf „amazon-abruf“ auf die nachgebaute API gesetzt, sonst https://sellingpartnerapi-eu.amazon.com */
@@ -135,6 +211,14 @@ const envSchema = z
       .string()
       .optional()
       .transform((value) => (value?.trim() ? (parseOrigin(value.trim()) ?? value) : undefined)),
+    /** Wer die Instanz für andere betreibt (#949): „Betrieben von <Name>“ unten in der Navigation und auf der Anmeldeseite; ohne die vier Variablen ändert sich nichts */
+    HABEN_BETREIBER_NAME: z.string().trim().min(1).max(80).optional(),
+    /** Wohin sich Nutzer bei Problemen wenden (Support nach § 7 ERiC-Lizenzvertrag); nur https */
+    HABEN_BETREIBER_SUPPORT_URL: httpsAdresse,
+    /** Impressum des Betreibers; nur https */
+    HABEN_BETREIBER_IMPRESSUM_URL: httpsAdresse,
+    /** Datenschutzerklärung des Betreibers; nur https */
+    HABEN_BETREIBER_DATENSCHUTZ_URL: httpsAdresse,
   })
   // Unvollständig eingerichteter Dienst: lieber nicht starten als stillschweigend einen anderen Anbieter nehmen
   .superRefine((value, ctx) => {
@@ -226,6 +310,8 @@ export type Env = z.infer<typeof envSchema>;
 let cached: Env | undefined;
 
 export function env(): Env {
+  // Wie unten: Anbieterwerte von OIDC gelten nur mit OIDC_ONLY=true, auch ihre Dateien
+  if (!cached) secretsAusDateien({ namen: SECRET_DATEI_VARIABLEN.filter((name) => process.env.OIDC_ONLY === "true" || !name.startsWith("OIDC_")) });
   // Leere Zeilen aus haben.env (z. B. „ELSTER_HERSTELLER_ID=“) gelten als nicht gesetzt
   cached ??= envSchema.parse(
     Object.fromEntries(
@@ -235,4 +321,19 @@ export function env(): Env {
     ),
   );
   return cached;
+}
+
+/**
+ * Die Betreiber-Angaben (#949) aus HABEN_BETREIBER_*, `null`, solange keine gesetzt ist. Sie gehen auch ohne Anmeldung an den
+ * Browser (Anmeldeseite): Deshalb nur diese vier Werte, nie das Objekt aus `env()`.
+ */
+export function betreiberAngaben(): Betreiber | null {
+  const e = env();
+  const angaben: Betreiber = {
+    name: e.HABEN_BETREIBER_NAME ?? null,
+    supportUrl: e.HABEN_BETREIBER_SUPPORT_URL ?? null,
+    impressumUrl: e.HABEN_BETREIBER_IMPRESSUM_URL ?? null,
+    datenschutzUrl: e.HABEN_BETREIBER_DATENSCHUTZ_URL ?? null,
+  };
+  return Object.values(angaben).some((wert) => wert !== null) ? angaben : null;
 }

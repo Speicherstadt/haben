@@ -59,14 +59,25 @@ export async function linkInvitation(token: string, userId: string): Promise<voi
   );
 }
 
-/** Lokale Rolle und Sperre eines Kontos; null, wenn es das Konto nicht gibt. Nur per SSO entstandene Konten haben keine Rolle. */
-export async function accountState(userId: string, q: Db | Tx = db): Promise<{ role: Rolle | null; locked: boolean } | null> {
-  const [row] = await q.select({ role: schema.user.role, lockedAt: schema.user.lockedAt }).from(schema.user).where(eq(schema.user.id, userId));
-  return row ? { role: row.role, locked: row.lockedAt !== null } : null;
+/**
+ * Lokale Rolle, Sperre und „Nur mit Passkey anmelden“ (#2280) eines Kontos; null, wenn es das Konto nicht gibt. Nur per
+ * SSO entstandene Konten haben keine Rolle.
+ */
+export async function accountState(userId: string, q: Db | Tx = db): Promise<{ role: Rolle | null; locked: boolean; passwordLoginDisabled: boolean } | null> {
+  const [row] = await q
+    .select({ role: schema.user.role, lockedAt: schema.user.lockedAt, passwordLoginDisabledAt: schema.user.passwordLoginDisabledAt })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId));
+  return row ? { role: row.role, locked: row.lockedAt !== null, passwordLoginDisabled: row.passwordLoginDisabledAt !== null } : null;
 }
+
+/** Ob eine Sitzung von Better Auth per Passkey eröffnet wurde (Spalte session.login_method, #2280) */
+export const sitzungMitPasskey = (session: unknown): boolean => (session as { loginMethod?: unknown } | null)?.loginMethod === "passkey";
 
 /** Art der Anmeldung aus dem Pfad von Better Auth */
 export function loginMethod(path: string | undefined): string {
+  if (path === "/two-factor/verify-totp") return "authenticator";
+  if (path === "/two-factor/verify-backup-code") return "wiederherstellungscode";
   if (path?.startsWith("/sign-in/passkey") || path?.startsWith("/passkey/")) return "passkey";
   if (path === "/sign-in/email") return "passwort";
   if (path?.startsWith("/callback/")) return "sso";

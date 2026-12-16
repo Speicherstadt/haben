@@ -90,9 +90,11 @@ function fakeLexware(options: { fail?: boolean; asked?: string[] } = {}) {
 /** Führt das Skript aus wie in der Konsole und gibt die heruntergeladenen ZIP-Teile zurück */
 async function runScript(fetchFn: ReturnType<typeof fakeLexware>) {
   const browser = fakeBrowser();
-  const body = SCRIPT.slice(SCRIPT.indexOf("(async () =>"));
+  // Das Skript wartet nicht auf seinen Ablauf; zurückgegeben wird er, damit der Test ihn abwarten kann
+  const source = SCRIPT.replace("(async () =>", "return (async () =>");
+  expect(source).not.toBe(SCRIPT);
   const location = { hostname: "app.lexware.de", origin: "https://app.lexware.de" };
-  await runInConsole(`return ${body}`, { ...browser.globals, location, fetch: fetchFn, console: { log: () => {} } });
+  await runInConsole(source, { ...browser.globals, location, fetch: fetchFn, console: { log: () => {} } });
   return browser.downloads();
 }
 

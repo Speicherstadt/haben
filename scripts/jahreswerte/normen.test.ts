@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { antwort, type Nachgestellt, nachgestellt } from "./nachgestellt.ts";
+import { antwort, type Nachgestellt, nachgestellt, netzwerkfehler } from "./nachgestellt.ts";
 import { mitAktuellenHashes, type Norm, normText, pruefeNormen } from "./normen.ts";
 
 // Aufbau einer Einzelnorm auf gesetze-im-internet.de (gekürzt): Navigation, Überschrift, Text, Fußnote, Fußzeile
@@ -111,5 +111,41 @@ describe("Gesetzeswächter", () => {
     const weg = antwort(404, "<html><body>Seite nicht gefunden</body></html>", { "content-type": "text/html; charset=iso-8859-1" });
     const { ergebnis } = await pruefeNormen([norm(unveraendert)], nachgestellt({ [URL_247]: weg }));
     expect(ergebnis.befunde.map((b) => b.schluessel)).toEqual(["norm-bgb-247"]);
+  });
+
+  describe("Seite nicht erreichbar (#2329)", () => {
+    const fuenf = Array.from({ length: 5 }, (_, i) => ({
+      ...norm(unveraendert),
+      id: `n${i}`,
+      norm: `§ ${i}`,
+      url: `https://www.gesetze-im-internet.de/x/__${i}.html`,
+    }));
+    const urls = fuenf.map((n) => n.url);
+
+    it("ruft die übrigen nicht mehr ab, wenn die ersten vier keine Antwort bekommen, und zählt sie als nicht erreichbar", async () => {
+      const holen = nachgestellt({ [urls[0]!]: netzwerkfehler, [urls[1]!]: netzwerkfehler, [urls[2]!]: antwort(503), [urls[3]!]: netzwerkfehler });
+      const { ergebnis, nichtErreichbar } = await pruefeNormen(fuenf, holen);
+      expect(holen.aufrufe.map((a) => a.url)).toEqual(urls.slice(0, 4));
+      expect(nichtErreichbar).toEqual(["n0", "n1", "n2", "n3", "n4"]);
+      expect(ergebnis.warnungen.at(-1)).toBe(`§ 4: ${urls[4]} nicht abgerufen, die ersten 4 Normen waren nicht erreichbar`);
+    });
+
+    it("ruft weiter ab, wenn eine der ersten vier antwortet", async () => {
+      const holen = nachgestellt({
+        [urls[0]!]: netzwerkfehler,
+        [urls[1]!]: latin1(seite("(1) Text")),
+        [urls[2]!]: netzwerkfehler,
+        [urls[3]!]: netzwerkfehler,
+        [urls[4]!]: latin1(seite("(1) Text")),
+      });
+      const { nichtErreichbar } = await pruefeNormen(fuenf, holen);
+      expect(holen.aufrufe).toHaveLength(5);
+      expect(nichtErreichbar).toEqual(["n0", "n2", "n3"]);
+    });
+
+    it("zählt eine aufgehobene Norm (404) nicht als nicht erreichbar", async () => {
+      const { nichtErreichbar } = await pruefeNormen([norm(unveraendert)], nachgestellt({ [URL_247]: antwort(404) }));
+      expect(nichtErreichbar).toEqual([]);
+    });
   });
 });

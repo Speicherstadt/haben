@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ParsedLine } from "../lib/editor-lines.ts";
+import { deliveryValues } from "./DeliveryAddressFields.tsx";
 
 // Nur die Entwürfe, wie der Editor sie speichert: Server-Funktionen und Datenbank bleiben draußen
 vi.mock("../server/functions/invoices.ts", () => ({
@@ -45,6 +46,7 @@ const editor = (parsed: ParsedLine[], kind: "rechnung" | "angebot") =>
     exchangeRate: "",
     deducted: [],
     plan: { rows: [] },
+    delivery: deliveryValues(null),
   }) as never;
 
 describe("Gliederung beim Speichern im Editor (#2084)", () => {

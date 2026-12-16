@@ -1,0 +1,1074 @@
+{
+  "Invoice": [
+    {
+      "beleg": "5001",
+      "einzelabruf": [
+        {
+          "id": "5002",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:57:27+02:00",
+          "update": "2022-07-04T23:30:11+02:00",
+          "invoice": {
+            "id": "5001",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5003",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5004",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:57:27+02:00",
+          "update": "2022-07-04T23:30:11+02:00",
+          "invoice": {
+            "id": "5001",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5005",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "1",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ],
+      "massenabruf": [
+        {
+          "id": "5002",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:57:27+02:00",
+          "update": "2022-07-04T23:30:11+02:00",
+          "invoice": {
+            "id": "5001",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5003",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5004",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:57:27+02:00",
+          "update": "2022-07-04T23:30:11+02:00",
+          "invoice": {
+            "id": "5001",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5005",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "1",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ]
+    },
+    {
+      "beleg": "5006",
+      "einzelabruf": [
+        {
+          "id": "5007",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-08-07T00:48:20+02:00",
+          "update": "2022-08-07T00:57:02+02:00",
+          "invoice": {
+            "id": "5006",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5008",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "390570",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5009",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-08-07T00:48:20+02:00",
+          "update": "2022-08-07T00:57:02+02:00",
+          "invoice": {
+            "id": "5006",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5010",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "390570",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ],
+      "massenabruf": [
+        {
+          "id": "5007",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-08-07T00:48:20+02:00",
+          "update": "2022-08-07T00:57:02+02:00",
+          "invoice": {
+            "id": "5006",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5008",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "390570",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5009",
+          "objectName": "InvoicePos",
+          "additionalInformation": null,
+          "create": "2022-08-07T00:48:20+02:00",
+          "update": "2022-08-07T00:57:02+02:00",
+          "invoice": {
+            "id": "5006",
+            "objectName": "Invoice"
+          },
+          "part": {
+            "id": "5010",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "390570",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ]
+    }
+  ],
+  "vorlageNurImMassenabruf": {
+    "id": "5011",
+    "objectName": "InvoicePos",
+    "additionalInformation": null,
+    "create": "2022-07-04T23:39:12+02:00",
+    "update": "2025-10-02T13:36:53+02:00",
+    "invoice": {
+      "id": "5012",
+      "objectName": "Invoice"
+    },
+    "part": {
+      "id": "5008",
+      "objectName": "Part"
+    },
+    "quantity": "1",
+    "price": "100",
+    "name": "<anon>",
+    "priority": "100",
+    "unity": {
+      "id": "390570",
+      "objectName": "Unity"
+    },
+    "sevClient": {
+      "id": "1",
+      "objectName": "SevClient"
+    },
+    "positionNumber": "0",
+    "text": "<anon>",
+    "discount": "0",
+    "isPercentage": "1",
+    "discountedValue": "0",
+    "taxRate": "19",
+    "temporary": "0",
+    "sumNet": "100",
+    "sumGross": "119",
+    "sumDiscount": "0",
+    "sumTax": "19",
+    "sumNetAccounting": "100",
+    "sumTaxAccounting": "19",
+    "sumGrossAccounting": "119",
+    "priceNet": "100",
+    "priceGross": "119",
+    "priceTax": "19",
+    "sumNetForeignCurrency": "0",
+    "sumTaxForeignCurrency": "0",
+    "sumGrossForeignCurrency": "0",
+    "sumDiscountForeignCurrency": "0",
+    "createNextPart": null
+  },
+  "Order": [
+    {
+      "beleg": "5013",
+      "einzelabruf": [
+        {
+          "id": "5014",
+          "objectName": "OrderPos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:36:24+02:00",
+          "update": "2022-07-04T22:56:44+02:00",
+          "order": {
+            "id": "5013",
+            "objectName": "Order"
+          },
+          "part": {
+            "id": "5003",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "priceNet": "100",
+          "priceTax": "19",
+          "priceGross": "119",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "optional": "0",
+          "optionalChargeable": "0",
+          "taxRate": "19",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumTax": "19",
+          "sumDiscount": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5015",
+          "objectName": "OrderPos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:36:24+02:00",
+          "update": "2022-07-04T22:56:44+02:00",
+          "order": {
+            "id": "5013",
+            "objectName": "Order"
+          },
+          "part": {
+            "id": "5005",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "priceNet": "100",
+          "priceTax": "19",
+          "priceGross": "119",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "1",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "optional": "0",
+          "optionalChargeable": "0",
+          "taxRate": "19",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumTax": "19",
+          "sumDiscount": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ],
+      "massenabruf": [
+        {
+          "id": "5014",
+          "objectName": "OrderPos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:36:24+02:00",
+          "update": "2022-07-04T22:56:44+02:00",
+          "order": {
+            "id": "5013",
+            "objectName": "Order"
+          },
+          "part": {
+            "id": "5003",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "priceNet": "100",
+          "priceTax": "19",
+          "priceGross": "119",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "optional": "0",
+          "optionalChargeable": "0",
+          "taxRate": "19",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumTax": "19",
+          "sumDiscount": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5015",
+          "objectName": "OrderPos",
+          "additionalInformation": null,
+          "create": "2022-07-04T22:36:24+02:00",
+          "update": "2022-07-04T22:56:44+02:00",
+          "order": {
+            "id": "5013",
+            "objectName": "Order"
+          },
+          "part": {
+            "id": "5005",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "priceNet": "100",
+          "priceTax": "19",
+          "priceGross": "119",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "392874",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "1",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "optional": "0",
+          "optionalChargeable": "0",
+          "taxRate": "19",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumTax": "19",
+          "sumDiscount": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ]
+    }
+  ],
+  "CreditNote": [
+    {
+      "beleg": "5016",
+      "einzelabruf": [
+        {
+          "id": "5017",
+          "objectName": "CreditNotePos",
+          "additionalInformation": null,
+          "create": "2025-11-09T23:53:45+01:00",
+          "update": "2025-11-10T00:10:01+01:00",
+          "creditNote": {
+            "id": "5016",
+            "objectName": "CreditNote"
+          },
+          "part": {
+            "id": "5018",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "479997",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5019",
+          "objectName": "CreditNotePos",
+          "additionalInformation": null,
+          "create": "2025-11-09T23:53:45+01:00",
+          "update": "2025-11-10T00:10:01+01:00",
+          "creditNote": {
+            "id": "5016",
+            "objectName": "CreditNote"
+          },
+          "part": {
+            "id": "5020",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "479997",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "1",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ],
+      "massenabruf": [
+        {
+          "id": "5017",
+          "objectName": "CreditNotePos",
+          "additionalInformation": null,
+          "create": "2025-11-09T23:53:45+01:00",
+          "update": "2025-11-10T00:10:01+01:00",
+          "creditNote": {
+            "id": "5016",
+            "objectName": "CreditNote"
+          },
+          "part": {
+            "id": "5018",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "479997",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "0",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        },
+        {
+          "id": "5019",
+          "objectName": "CreditNotePos",
+          "additionalInformation": null,
+          "create": "2025-11-09T23:53:45+01:00",
+          "update": "2025-11-10T00:10:01+01:00",
+          "creditNote": {
+            "id": "5016",
+            "objectName": "CreditNote"
+          },
+          "part": {
+            "id": "5020",
+            "objectName": "Part"
+          },
+          "quantity": "1",
+          "price": "100",
+          "name": "<anon>",
+          "priority": "100",
+          "unity": {
+            "id": "479997",
+            "objectName": "Unity"
+          },
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "positionNumber": "1",
+          "text": "<anon>",
+          "discount": "0",
+          "isPercentage": "1",
+          "discountedValue": null,
+          "taxRate": "19",
+          "temporary": "0",
+          "sumNet": "100",
+          "sumGross": "119",
+          "sumDiscount": "0",
+          "sumTax": "19",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "priceNet": "100",
+          "priceGross": "119",
+          "priceTax": "19",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null
+        }
+      ]
+    }
+  ],
+  "Voucher": [
+    {
+      "beleg": "5021",
+      "einzelabruf": [
+        {
+          "id": "5022",
+          "objectName": "VoucherPos",
+          "additionalInformation": null,
+          "create": "2024-09-17T11:17:10+02:00",
+          "update": "2024-09-17T11:19:37+02:00",
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "voucher": {
+            "id": "5021",
+            "objectName": "Voucher"
+          },
+          "accountingType": {
+            "id": "1178691",
+            "objectName": "AccountingType"
+          },
+          "estimatedAccountingType": {
+            "id": "1178691",
+            "objectName": "AccountingType"
+          },
+          "taxRate": "0",
+          "sum": "100",
+          "net": "0",
+          "isAsset": "0",
+          "assetMemoValue": "0",
+          "sumNet": "100",
+          "sumTax": "0",
+          "sumGross": "100",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "0",
+          "sumGrossAccounting": "100",
+          "comment": "<anon>",
+          "isGwg": "0",
+          "cateringTaxRate": null,
+          "cateringTip": null,
+          "specialAccountingField1": null,
+          "specialAccountingField2": null,
+          "specialAccountingField3": null,
+          "specialAccountingField4": null,
+          "specialAccountingField5": null,
+          "isPercentage": "1",
+          "discountedValue": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null,
+          "name": "<anon>",
+          "text": "<anon>",
+          "quantity": "1"
+        },
+        {
+          "id": "5023",
+          "objectName": "VoucherPos",
+          "additionalInformation": null,
+          "create": "2024-09-17T11:19:37+02:00",
+          "update": "2024-09-17T11:19:37+02:00",
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "voucher": {
+            "id": "5021",
+            "objectName": "Voucher"
+          },
+          "accountingType": {
+            "id": "1178691",
+            "objectName": "AccountingType"
+          },
+          "taxRate": "19",
+          "sum": "119",
+          "net": "0",
+          "isAsset": "0",
+          "assetMemoValue": "0",
+          "sumNet": "100",
+          "sumTax": "19",
+          "sumGross": "119",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "comment": "<anon>",
+          "isGwg": "0",
+          "cateringTaxRate": null,
+          "cateringTip": null,
+          "specialAccountingField1": null,
+          "specialAccountingField2": null,
+          "specialAccountingField3": null,
+          "specialAccountingField4": null,
+          "specialAccountingField5": null,
+          "isPercentage": "1",
+          "discountedValue": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null,
+          "name": "<anon>",
+          "text": "<anon>",
+          "quantity": "1"
+        }
+      ],
+      "massenabruf": [
+        {
+          "id": "5022",
+          "objectName": "VoucherPos",
+          "additionalInformation": null,
+          "create": "2024-09-17T11:17:10+02:00",
+          "update": "2024-09-17T11:19:37+02:00",
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "voucher": {
+            "id": "5021",
+            "objectName": "Voucher"
+          },
+          "accountingType": {
+            "id": "1178691",
+            "objectName": "AccountingType"
+          },
+          "estimatedAccountingType": {
+            "id": "1178691",
+            "objectName": "AccountingType"
+          },
+          "taxRate": "0",
+          "sum": "100",
+          "net": "0",
+          "isAsset": "0",
+          "assetMemoValue": "0",
+          "sumNet": "100",
+          "sumTax": "0",
+          "sumGross": "100",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "0",
+          "sumGrossAccounting": "100",
+          "comment": "<anon>",
+          "isGwg": "0",
+          "cateringTaxRate": null,
+          "cateringTip": null,
+          "specialAccountingField1": null,
+          "specialAccountingField2": null,
+          "specialAccountingField3": null,
+          "specialAccountingField4": null,
+          "specialAccountingField5": null,
+          "isPercentage": "1",
+          "discountedValue": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null,
+          "name": "<anon>",
+          "text": "<anon>",
+          "quantity": "1"
+        },
+        {
+          "id": "5023",
+          "objectName": "VoucherPos",
+          "additionalInformation": null,
+          "create": "2024-09-17T11:19:37+02:00",
+          "update": "2024-09-17T11:19:37+02:00",
+          "sevClient": {
+            "id": "1",
+            "objectName": "SevClient"
+          },
+          "voucher": {
+            "id": "5021",
+            "objectName": "Voucher"
+          },
+          "accountingType": {
+            "id": "1178691",
+            "objectName": "AccountingType"
+          },
+          "taxRate": "19",
+          "sum": "119",
+          "net": "0",
+          "isAsset": "0",
+          "assetMemoValue": "0",
+          "sumNet": "100",
+          "sumTax": "19",
+          "sumGross": "119",
+          "sumNetAccounting": "100",
+          "sumTaxAccounting": "19",
+          "sumGrossAccounting": "119",
+          "comment": "<anon>",
+          "isGwg": "0",
+          "cateringTaxRate": null,
+          "cateringTip": null,
+          "specialAccountingField1": null,
+          "specialAccountingField2": null,
+          "specialAccountingField3": null,
+          "specialAccountingField4": null,
+          "specialAccountingField5": null,
+          "isPercentage": "1",
+          "discountedValue": "0",
+          "sumNetForeignCurrency": "0",
+          "sumTaxForeignCurrency": "0",
+          "sumGrossForeignCurrency": "0",
+          "sumDiscountForeignCurrency": "0",
+          "createNextPart": null,
+          "name": "<anon>",
+          "text": "<anon>",
+          "quantity": "1"
+        }
+      ]
+    }
+  ]
+}

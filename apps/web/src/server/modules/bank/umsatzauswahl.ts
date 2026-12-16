@@ -1,47 +1,80 @@
 import {
   aufKontoAngeboten,
   directBookingLabel,
-  kategorieText,
+  ganzOffen,
+  kategorieAnzeige,
+  mitGebuehrPartnern,
   type AccountPurpose,
   type DirectSuggestion,
   type Suggestion,
   suggestDirectBooking,
   suggestLohnsteuer,
   suggestMatches,
+  zahlungsReferenz,
 } from "@haben/core";
+import { paypalKundenzahlungsart } from "@haben/import";
+import { db } from "../../db/index.ts";
 import { lstaZahlbetraege } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { ownAccounts } from "./accounts.ts";
+import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts";
 import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
 import { openItems } from "./offene-posten.ts";
-import { listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
+import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
-type Konto = { id: string; purpose: AccountPurpose };
+type Konto = { id: string; purpose: AccountPurpose; provider?: string | null };
 
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
-const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "zinsertrag"] as const;
+const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
+
+// Der Importvertrag speichert „Zahlung“, Exporte nennen auch Verkauf/Bestellung oder ihren Zahlungstyp.
+// Unbekannte Typen bleiben in der Detailansicht, auch wenn der Betrag zu einem offenen Posten passt.
+const DIENSTLEISTER_KUNDENZAHLUNG = /^(charge|sale|verkauf|order|bestellung)$|(?:zahlung|payment)$/iu;
+const DIENSTLEISTER_KEINE_KUNDENZAHLUNG =
+  /gebühr|fee|erstattung|rückzahlung|rückbelastung|rückbuchung|refund|reversal|chargeback|korrektur|adjustment|auszahlung|abbuchung|payout|bankgutschrift|einzahlung|topup|massenzahlung|rabatt|cashback|bonus/iu;
+
+// Etsy-Zeilen der Art „Zahlung“/„Payment“ sind keine Verkäufe (Karteneinzug, Ausgleich oder unbekannte Art; #1313).
+const ETSY_GUTHABENBEWEGUNG = /^(zahlung|payment)(?: · |$)/iu;
+const ETSY_ALTE_GUTHABENBEWEGUNG = /^(zahlung|payment) · (kartenzahlung|gebühr für rückerstattung)\b/iu;
 
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
 export type Bestaetigung = { input: AllocationInput; text: string } | { split: SplitInput; text: string };
 
-function bestaetigungFuer(
-  row: { id: string; open: number },
+export function bestaetigungFuer(
+  row: Pick<Umsatz, "id" | "open" | "amount" | "type" | "bankReference" | "purpose">,
   match: Suggestion | undefined,
   direkt: DirectSuggestion | null,
   gelernt: DirectSuggestion | undefined,
   rechtsform: Parameters<typeof directBookingLabel>[1],
-  zahlungsdienstleister: boolean,
+  kontenrahmen: Parameters<typeof kategorieAnzeige>[1],
+  konto: Pick<Konto, "purpose" | "provider">,
 ): Bestaetigung | null {
+  if (rechtsform === "gbr" && konto.purpose === "privat") return null;
   const transactionId = row.id;
   const amount = row.open;
   if (match) {
     // Nur der volle Betrag ohne Skonto oder Kursdifferenz; alles andere entscheidet der Mensch in der Detailansicht.
-    // Beim Zahlungsdienstleister kann zur Zahlung eine Gebühr gehören, die erst die Detailansicht mitbucht („Zuordnen und Gebühr buchen“)
-    if (match.amount !== amount || match.skonto || match.exchangeDifference || (zahlungsdienstleister && amount > 0)) return null;
+    // Zahlungseingänge beim Zahlungsdienstleister nur bei voller Übereinstimmung. Eine separate Gebühr bleibt offen.
+    if (match.amount !== amount || match.skonto || match.exchangeDifference) return null;
+    if (konto.purpose === "zahlungsdienstleister" && amount > 0) {
+      const art = row.type ?? "";
+      // Neben dem exakten Betrag muss noch ein Merkmal des Vorschlags passen, etwa die Bestellnummer.
+      // Gebühren, Geldtransit und Rückbuchungen bleiben auch bei passender Referenz in der Detailansicht.
+      if (
+        match.item.open !== amount ||
+        !ganzOffen(row) ||
+        match.reasons.length < 2 ||
+        !(paypalKundenzahlungsart(art) ?? DIENSTLEISTER_KUNDENZAHLUNG.test(art)) ||
+        DIENSTLEISTER_KEINE_KUNDENZAHLUNG.test(art) ||
+        (konto.provider === "etsy" ? ETSY_GUTHABENBEWEGUNG : ETSY_ALTE_GUTHABENBEWEGUNG).test(row.purpose) ||
+        zahlungsReferenz(row.bankReference)
+      )
+        return null;
+    }
     // „Rechnung minus Korrektur“ (#1398): wie „Mit Korrektur … aufteilen“, die Rechnung voll und jede Korrektur negativ
     if (match.item.type === "invoice" && match.corrections) {
       const parts = [match.item, ...match.corrections].map((p) => ({ kind: "invoice" as const, invoiceId: p.id, amount: p.open }));
@@ -61,10 +94,18 @@ function bestaetigungFuer(
   const art = direkt ?? gelernt;
   if (!art || art.requiresCounterpart) return null;
   if (art.kind === "kategorie") {
-    return art.kategorie ? { input: { kind: "kategorie", transactionId, amount, kategorie: art.kategorie }, text: kategorieText(art.kategorie) } : null;
+    // Das gelernte eigene Aufwandskonto (#270) ging sonst unterwegs verloren: Die Buchung braucht die ID, nicht die Angabe
+    if (!art.kategorie) return null;
+    const { kategorie, steuersatz, ownAccount } = art.kategorie;
+    return {
+      input: { kind: "kategorie", transactionId, amount, kategorie: { kategorie, steuersatz, ownAccountId: ownAccount?.id } },
+      // Mit dem eigenen Aufwandskonto (#270) zeigt die Zeile dessen Nummer und Namen, nicht die Kategorie:
+      // bestätigt wird genau das, was dasteht
+      text: kategorieAnzeige(art.kategorie, kontenrahmen),
+    };
   }
   const kind = EINFACHE_ARTEN.find((k) => k === art.kind);
-  if (!kind) return null;
+  if (!kind || (kind === "privat" && rechtsform === "gbr")) return null;
   return { input: { kind, transactionId, amount }, text: directBookingLabel(kind, rechtsform) };
 }
 
@@ -77,8 +118,9 @@ export async function mitHinweisen(
 ) {
   const lohnsteuer = await lstaZahlbetraege();
   const learned = await learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount));
-  const { rechtsform } = await loadCompany();
-  return umsatze.map((row) => {
+  const { rechtsform, kontenrahmen } = await loadCompany();
+  const zahlungsdienstleister = new Set(konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id));
+  const mitVorschlaegen = umsatze.map((row) => {
     if (row.duplicateConfirmed) return { ...row, suggestion: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
     if (row.duplicatePending) return { ...row, suggestion: null, bestaetigung: null, hint: "dublette" as const };
     if (row.neutralized) return { ...row, suggestion: null, bestaetigung: null, hint: "verrechnet" as const };
@@ -86,7 +128,8 @@ export async function mitHinweisen(
     if (row.privat) return { ...row, suggestion: null, bestaetigung: null, hint: "privat" as const };
     if (row.open === 0) return { ...row, suggestion: null, bestaetigung: null, hint: "zugeordnet" as const };
     const current = own.find((account) => account.id === row.bankAccountId);
-    const purpose = konten.find((konto) => konto.id === row.bankAccountId)?.purpose ?? "geschaeft";
+    const konto = konten.find((k) => k.id === row.bankAccountId);
+    const purpose = konto?.purpose ?? "geschaeft";
     // Wie die Detailansicht mit dem Konto des Umsatzes: Es zählt für Rechnungen auf diese IBAN (#1887)
     const [match] = suggestMatches({ ...row, amount: row.open, kontoIban: current?.iban ?? null }, items, 1);
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
@@ -97,7 +140,9 @@ export async function mitHinweisen(
     const previous = learned.get(row.id);
     const hasSuggestion = !!match || (direct !== null && !direct.requiresCounterpart) || (previous !== undefined && aufKontoAngeboten(previous.kind, purpose));
     const gelerntErlaubt = previous !== undefined && aufKontoAngeboten(previous.kind, purpose) ? previous : undefined;
-    const bestaetigung = hasSuggestion ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, purpose === "zahlungsdienstleister") : null;
+    const bestaetigung = hasSuggestion
+      ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, kontenrahmen, { purpose, provider: konto?.provider })
+      : null;
     return {
       ...row,
       bestaetigung,
@@ -111,16 +156,43 @@ export async function mitHinweisen(
             : ("offen" as const),
     };
   });
+  const kandidaten = mitVorschlaegen.filter((row) => {
+    const vorschlag = row.bestaetigung;
+    if (!vorschlag || !("input" in vorschlag) || row.open <= 0 || !zahlungsdienstleister.has(row.bankAccountId)) return false;
+    return vorschlag.input.kind === "invoice" || vorschlag.input.kind === "document";
+  });
+  if (kandidaten.length === 0) return mitVorschlaegen;
+
+  // Die Wiederzuordnung verlangt bei mehreren Aufhebungen oder einem zu kleinen Rest eine Wahl in der Detailansicht.
+  const reste = new Map<string, number>();
+  const quellen = await reassignmentSourcesForTransactions(
+    db,
+    kandidaten.map((row) => row.id),
+  );
+  for (const quelle of quellen) {
+    if (quelle.remaining > 0) reste.set(quelle.transactionId, reste.has(quelle.transactionId) ? 0 : quelle.remaining);
+  }
+  for (const row of kandidaten) {
+    const rest = reste.get(row.id);
+    if (rest !== undefined && rest < row.open) row.bestaetigung = null;
+  }
+  return mitVorschlaegen;
 }
 
 type UmsatzAuswahlFilter = Parameters<typeof listTransactions>[1] | "vorschlag";
 
-/** Umsätze eines Kontos oder, in „Alle Konten“, mehrerer, mit Hinweis und Filter wie in der Liste der Bankseite */
-export async function umsatzauswahl(konten: readonly Konto[], filter: UmsatzAuswahlFilter, search: string, sortierung: UmsatzSortierung) {
+/**
+ * Umsätze eines Kontos oder, in „Alle Konten“, mehrerer, mit Hinweis und Filter wie in der Liste der Bankseite. An der
+ * Grenze kommen hinten die Partner von Zahlung und Gebühr hinzu, die dahinter liegen (#2248); die Liste hat dann mehr
+ * als 500 Umsätze.
+ */
+export async function umsatzauswahl(konten: readonly Konto[], filter: UmsatzAuswahlFilter, search: UmsatzSuche, sortierung: UmsatzSortierung) {
   const ids = konten.map((konto) => konto.id);
+  const dienstleister = konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id);
   const proposalsOnly = filter === "vorschlag";
   const sqlFilter = proposalsOnly ? "offen" : filter;
   let rows = await listTransactions(ids, sqlFilter, search, sortierung, proposalsOnly ? 0 : undefined);
+  if (!proposalsOnly) rows = mitGebuehrPartnern(rows, await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, rows), new Set(dienstleister));
   const [items, own] = rows.some((row) => row.open !== 0) ? await Promise.all([openItems(), ownAccounts()]) : [[], []];
   const withHints = await mitHinweisen(rows, items, own, konten);
   if (!proposalsOnly) return sortierung.feld === "status" ? nachStatusSortieren(withHints, sortierung.richtung) : withHints;
@@ -132,5 +204,10 @@ export async function umsatzauswahl(konten: readonly Konto[], filter: UmsatzAusw
     const annotated = await mitHinweisen(rows, items, own, konten);
     matches.push(...annotated.filter((row) => row.hint === "vorschlag"));
   }
-  return matches.slice(0, UMSATZ_LISTENLIMIT);
+  // Der Partner eines Treffers zählt nur mit eigenem Vorschlag, wie jeder Umsatz dieses Filters
+  const treffer = matches.slice(0, UMSATZ_LISTENLIMIT);
+  const partner = await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, treffer);
+  if (partner.length === 0) return treffer;
+  const mitVorschlag = (await mitHinweisen(partner, items, own, konten)).filter((row) => row.hint === "vorschlag");
+  return mitGebuehrPartnern(treffer, mitVorschlag, new Set(dienstleister));
 }

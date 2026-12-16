@@ -1,7 +1,7 @@
 import type { FinTSClient } from "lib-fints";
 
 /*
- * lib-fints 1.5.3 setzt einen Auftrag bei einem entkoppelten TAN-Verfahren immer mit einer Statusabfrage fort (HKTAN
+ * lib-fints (bis 1.6.0) setzt einen Auftrag bei einem entkoppelten TAN-Verfahren immer mit einer Statusabfrage fort (HKTAN
  * Prozess S, dist/dialog.js, createCurrentTanMessage), auch wenn eine TAN mitkommt. Die Consorsbank führt ihr App-Verfahren
  * in den BPD als entkoppelt, verlangt bei der Anmeldung aber eine TAN aus der App zum Eintippen (0030 ohne 3955) und lehnt
  * die Statusabfrage mit 9010 ab (Speicherstadt/haben#654, so auch python-fints#218). Kommt eine TAN, gilt das Verfahren

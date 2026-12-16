@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { readBodyLimited } from "../../body-limit.ts";
+import { rateLimitKey } from "@speicherstadt/auth-security/ip";
+import { clientIp } from "../../client-ip.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
@@ -268,9 +270,9 @@ async function refresh(client: OAuthClient, form: URLSearchParams, now: Date) {
 
 const hits = new Map<string, number[]>();
 
-/** Gleitendes Fenster im Speicher; die Adresse kommt von Caddy in X-Forwarded-For */
+/** Gleitendes Fenster im Speicher je Client-Adresse (client-ip.ts), IPv6 je /64 wie bei Better Auth */
 function limited(request: Request, endpoint: string, max: number, windowMs: number, now = Date.now()): boolean {
-  const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || "unbekannt";
+  const ip = rateLimitKey(clientIp(request) ?? "") ?? "unbekannt";
   const key = `${endpoint}:${ip}`;
   const recent = (hits.get(key) ?? []).filter((at) => at > now - windowMs);
   recent.push(now);

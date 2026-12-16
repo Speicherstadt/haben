@@ -1,19 +1,10 @@
 /*
- * Finanzamt: Nachrichten und Bankverbindung, Postfach mit Bescheiden, Belege der vorausgefüllten Steuererklärung,
- * Abrufberechtigung und Fristen mit Kalender-Abo.
+ * Finanzamt: Nachrichten und Bankverbindung, Postfach mit Bescheiden und Fristen mit Kalender-Abo.
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { searchPostfachDocuments, type PostfachDocumentHit } from "./search.ts";
-export {
-  activateBerechtigung,
-  berechtigungEhegatte,
-  defaultGueltigBis,
-  refreshBerechtigungen,
-  requestBerechtigung,
-  revokeBerechtigung,
-} from "./berechtigung.ts";
 export {
   bankChangeIssues,
   bankChangeSchema,
@@ -21,6 +12,7 @@ export {
   messageIssues,
   messageSchema,
   prepaymentBasis,
+  prepaymentBasisFor,
   sendBankChange,
   sendMessage,
 } from "./finanzamt.ts";
@@ -51,5 +43,4 @@ export {
   runDuePostfachFetch,
 } from "./postfach.ts";
 export { erledigtStand, erledigtVermerken, type ErledigtArt, type ErledigtStand } from "./postfach-erledigt.ts";
-export { fetchVastBelege, lastVastRequest, listVastBelege, vastBelegXml } from "./vast.ts";
 export { runDueFristenMails } from "./fristen-mail.ts";

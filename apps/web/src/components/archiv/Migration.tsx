@@ -1,23 +1,30 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Field } from "../Field.tsx";
 import { Icon } from "../Icon.tsx";
-import { Optionsfelder } from "../Optionsfelder.tsx";
+import { Select } from "../Select.tsx";
+import { Anfangsbestaende } from "./Anfangsbestaende.tsx";
 import { ArchiveUpload } from "./ArchiveUpload.tsx";
 import { auftragsarchivText } from "./auftragsarchiv-text.ts";
+import { FastbillDatev } from "./FastbillDatev.tsx";
 import { YearCheck } from "./MigrationJahre.tsx";
 import { MigrationCards } from "./MigrationKarten.tsx";
 import { OpenItems } from "./OpenItems.tsx";
 import { SevdeskAssets } from "./SevdeskAssets.tsx";
 import { ALL_SOURCES, type MigrationData, type Source } from "./migration-quellen.ts";
 
+const SOURCE_OPTIONS = (Object.keys(ALL_SOURCES) as Source[]).map((s) => ({ value: s, label: ALL_SOURCES[s].product }));
+
 /** Die zuletzt genutzte Quelle, sonst Lexware Office */
 function startSource(data: MigrationData): Source {
   if (data.connection || data.lastImport) return "lexoffice";
   if (data.sevdeskConnection || data.sevdeskImport || data.sevdeskExportImport) return "sevdesk";
   if (data.fastbillConnection || data.fastbillImport) return "fastbill";
+  if (data.mocoConnection || data.mocoImport) return "moco";
   if (data.accountableImport) return "accountable";
   if (data.bbImport) return "buchhaltungsbutler";
   if (data.wisoImport) return "wiso";
+  if (data.papierkramExportImport) return "papierkram-export";
   return "lexoffice";
 }
 
@@ -47,12 +54,10 @@ export function Migration({ data }: { data: MigrationData }) {
         Haben übernimmt alle Jahre aus {config.product}, damit du nach der Kündigung jede Frage des Finanzamts aus Haben beantworten kannst. Kündige erst, wenn
         der Abgleich unten für jedes Jahr aufgeht. Alles, was hier landet, ist danach unveränderlich.
       </div>
-      <Optionsfelder
-        label="Bisherige Buchhaltung"
-        options={(Object.keys(ALL_SOURCES) as Source[]).map((s) => ({ value: s, label: ALL_SOURCES[s].product }))}
-        value={source}
-        onChange={setSource}
-      />
+      {/* Auswahl statt Optionsfeldern: Die Quellen sind viele und werden mehr (DESIGN.md › Felder) */}
+      <Field label="Bisherige Buchhaltung" style={{ maxWidth: 280 }}>
+        {(control) => <Select {...control} value={source} options={SOURCE_OPTIONS} onChange={(s) => setSource(s as Source)} />}
+      </Field>
       <MigrationCards source={source} data={data} />
       <OpenItems
         items={data.openItems}
@@ -63,9 +68,11 @@ export function Migration({ data }: { data: MigrationData }) {
             data.sevdeskImport ||
             data.sevdeskExportImport ||
             data.fastbillImport ||
+            data.mocoImport ||
             data.accountableImport ||
             data.bbImport ||
             data.wisoImport ||
+            data.papierkramExportImport ||
             data.externalImports.length,
         )}
       />
@@ -81,7 +88,9 @@ export function Migration({ data }: { data: MigrationData }) {
         <p className="small muted" style={{ margin: 0 }}>
           {config.exportsHelp} Die Dateien bleiben unverändert und mit Prüfsumme im Archiv; den Buchungsstapel liest Haben zusätzlich zeilenweise ein.
         </p>
-        <ArchiveUpload kinds={data.kinds} />
+        {source === "fastbill" && <FastbillDatev years={data.fastbillDatevYears} />}
+        {/* Je Quelle neu: Die Meldungen eines Uploads gehören zur Quelle, für die er war */}
+        <ArchiveUpload key={source} kinds={data.kinds} />
       </section>
       <section className="stack" aria-labelledby="check-heading">
         <div className="card stack">
@@ -113,6 +122,7 @@ export function Migration({ data }: { data: MigrationData }) {
             </div>
           )}
         </div>
+        {source === "sevdesk" && <Anfangsbestaende bestaende={data.openingBalances} gmbh={data.kapitalgesellschaft} />}
         {data.years.map((year) => (
           <YearCheck key={year.year} year={year} versteuerung={data.versteuerung} product={config.product} />
         ))}

@@ -4,11 +4,13 @@ import { siehtSeite } from "../lib/rollen.ts";
 import { ScrollTable } from "./ScrollTable.tsx";
 
 /*
- * „Warum?“ je Zeile der BWA (#1380): die Abweichung der aufgeklappten Zeile zum Vergleich nach Kontakt, die größten einzeln,
+ * „Warum?“ je Zeile der BWA (#1380): die Abweichung der aufgeklappten Zeile zum Vergleich nach Kontakt bzw. Anlage, die größten einzeln,
  * der Rest als „übrige“. Die Spalte Abweichung ergibt zusammen genau die Abweichung der Zeile; sie steht darunter.
  */
 
-const kontakte = (n: number) => (n === 1 ? "1 Kontakt" : `${n} Kontakte`);
+/** „3 Kontakte“, mit Anlagen (#1635) „3 Kontakte oder Anlagen“ */
+const kontakte = (n: number, mitAnlagen: boolean) =>
+  mitAnlagen ? (n === 1 ? "1 Kontakt oder Anlage" : `${n} Kontakte oder Anlagen`) : n === 1 ? "1 Kontakt" : `${n} Kontakte`;
 
 /** „3 × 240,00 €“; ohne Vorgang null */
 const vorgaenge = (anzahl: number, jeVorgang: Cents | null) => (jeVorgang === null ? null : `${anzahl}\u00a0×\u00a0${formatEuro(jeVorgang)}`);
@@ -21,18 +23,34 @@ function vorgangText(t: WarumTeil): string {
   return `${jetzt ?? "keine"} statt ${vorher}`;
 }
 
-// Ohne Zugriff auf die Kontaktseite (Steuerberatung) nur der Name: der Link führte auf die Startseite der Rolle
+/** Kontakt, Anlage (#1635) bzw. Fahrzeug (#3085) mit Link; ohne Zugriff auf die Seite (Steuerberatung) nur der Name: der Link führte auf die Startseite der Rolle */
+function TeilName({ teil: t, rolle }: { teil: WarumTeil; rolle: string }) {
+  if (t.fahrzeugId && siehtSeite(rolle, `/anlagen/fahrzeuge/${t.fahrzeugId}`))
+    return (
+      <Link to="/anlagen/fahrzeuge/$id" params={{ id: t.fahrzeugId }}>
+        {t.name}
+      </Link>
+    );
+  if (t.anlageId && siehtSeite(rolle, `/anlagen/${t.anlageId}`))
+    return (
+      <Link to="/anlagen/$id" params={{ id: t.anlageId }}>
+        {t.name}
+      </Link>
+    );
+  if (t.kontaktId && siehtSeite(rolle, `/kontakte/${t.kontaktId}`))
+    return (
+      <Link to="/kontakte/$id" params={{ id: t.kontaktId }}>
+        {t.name}
+      </Link>
+    );
+  return <>{t.name}</>;
+}
+
 function TeilZeile({ teil: t, rolle }: { teil: WarumTeil; rolle: string }) {
   return (
     <tr>
       <th scope="row">
-        {t.kontaktId && siehtSeite(rolle, `/kontakte/${t.kontaktId}`) ? (
-          <Link to="/kontakte/$id" params={{ id: t.kontaktId }}>
-            {t.name}
-          </Link>
-        ) : (
-          t.name
-        )}
+        <TeilName teil={t} rolle={rolle} />
       </th>
       <td>{t.art}</td>
       <td className="num">{formatEuro(t.betrag)}</td>
@@ -52,11 +70,11 @@ export function BwaWarum({ warum, zeitraum, vergleich, rolle }: { warum: Warum; 
       ) : (
         <ScrollTable className="report-table">
           <caption className="visually-hidden">
-            Abweichung {zeitraum} zu {vergleich} nach Kontakt
+            Abweichung {zeitraum} zu {vergleich} nach {warum.mitAnlagen ? "Kontakt oder Anlage" : "Kontakt"}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Kontakt</th>
+              <th scope="col">{warum.mitAnlagen ? "Kontakt oder Anlage" : "Kontakt"}</th>
               <th scope="col">Art</th>
               <th scope="col" className="num">
                 {zeitraum}
@@ -76,7 +94,7 @@ export function BwaWarum({ warum, zeitraum, vergleich, rolle }: { warum: Warum; 
             ))}
             {warum.uebrige && (
               <tr>
-                <th scope="row">übrige ({kontakte(warum.uebrige.anzahlKontakte)})</th>
+                <th scope="row">übrige ({kontakte(warum.uebrige.anzahlKontakte, warum.mitAnlagen)})</th>
                 <td colSpan={3} />
                 <td className="num">{formatEuro(warum.uebrige.differenz)}</td>
                 <td />
@@ -95,7 +113,7 @@ export function BwaWarum({ warum, zeitraum, vergleich, rolle }: { warum: Warum; 
           </tfoot>
         </ScrollTable>
       )}
-      {warum.unveraendert > 0 && <p className="small muted">{kontakte(warum.unveraendert)} unverändert</p>}
+      {warum.unveraendert > 0 && <p className="small muted">{kontakte(warum.unveraendert, warum.mitAnlagen)} unverändert</p>}
     </section>
   );
 }

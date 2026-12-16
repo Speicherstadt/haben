@@ -16,6 +16,12 @@ const ANSWER: Extraction = {
   lieferantUstId: "DE812871812",
   lieferantIban: null,
   lieferantIbanFundstelle: null,
+  // Anschrift und E-Mail nennt die Antwort nicht; das Schema setzt sie auf null (#330)
+  lieferantStrasse: null,
+  lieferantPlz: null,
+  lieferantOrt: null,
+  lieferantLand: null,
+  lieferantEmail: null,
   empfaenger: null,
   empfaengerUstId: null,
   rechnungsnummer: "R0018834512",
@@ -25,14 +31,23 @@ const ANSWER: Extraction = {
   leistungBis: null,
   waehrung: "EUR",
   istGutschrift: false,
-  betraege: [{ steuersatz: "19", netto: "32.40", steuer: "6.16" }],
+  betraege: [{ steuersatz: "19", netto: "32.40", steuer: "6.16", vorzeichen: null }],
   brutto: "38.56",
+  // Eine Rechnung ohne Vorauszahlungen; das Schema setzt das Feld seit #3005 auf null
+  abrechnung: null,
   kategorie: "edv",
   // Der Beleg nennt keinen Reverse-Charge-Hinweis
   reverseCharge: null,
   // Belegzeilen nennt die Antwort nicht; das Schema setzt sie auf null (#1975)
   positionen: null,
   hinweis: null,
+  // Eine Rechnung, keine Beilage (#2353); das Schema setzt das Feld ohne Angabe auf false
+  keinBeleg: false,
+  // Die Rechnung kündigt keine Zahlung an und nennt keine Vertragsnummer; so setzt das Schema beide Felder (#3007)
+  kuenftigeForderung: false,
+  // Kein Abschlag, sondern eine abgerechnete Leistung; das Schema setzt das Feld ohne Angabe auf false (#3011)
+  abschlagszahlung: false,
+  vertragsnummer: [],
 };
 
 type OpenAiConfig = Extract<ExtractionConfig, { provider: "openai-compatible" }>;
@@ -256,6 +271,26 @@ describe("OpenAI-kompatibler Dienst", () => {
     expect(service.requests[1]!.body.response_format).toBeUndefined();
   });
 
+  it("schaltet Buns eigene Leerlauf-Frist ab, damit nur EXTRACTION_TIMEOUT_SECONDS gilt, auch bei der Wiederholung (#2510)", async () => {
+    // Bun bricht fetch sonst nach 5 Minuten Stille ab (bun-types, globals.d.ts: BunFetchRequestInit.timeout)
+    const inits: Array<RequestInit & { timeout?: unknown }> = [];
+    const recordingFetch: typeof fetch = (url, init) => {
+      inits.push(init ?? {});
+      return fetch(url, init);
+    };
+    service.reply((_request, index) =>
+      index === 0
+        ? { status: 400, body: { error: { message: "response_format json_schema is not supported" } } }
+        : { body: completion(JSON.stringify(ANSWER)) },
+    );
+    await extractWithOpenAiCompatible({ ...config }, JPEG, "jpeg", openGate, { fetch: recordingFetch, pdfToImages: noPdf, pdfToText: noText });
+    expect(inits).toHaveLength(2);
+    for (const init of inits) {
+      expect(init.timeout).toBe(false);
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
   it("falsches JSON oder fremdes Schema: verständlicher Fehler, keine Felder", async () => {
     service.reply(() => ({ body: completion("Ich kann den Beleg nicht lesen.") }));
     await expect(extract()).rejects.toThrow(/passt nicht zum Belegschema/);
@@ -387,12 +422,23 @@ describe("Meldungen des Dienstes", () => {
 describe("Antwort ohne strukturierte Ausgabe lesen", () => {
   it("nimmt Zahlen als Dezimaltext an", () => {
     const parsed = parseExtraction(JSON.stringify({ ...ANSWER, betraege: [{ steuersatz: 19, netto: 32.4, steuer: 6.16 }], brutto: 38.56 }));
-    expect(parsed.betraege).toEqual([{ steuersatz: "19", netto: "32.4", steuer: "6.16" }]);
+    expect(parsed.betraege).toEqual([{ steuersatz: "19", netto: "32.4", steuer: "6.16", vorzeichen: null }]);
     expect(parsed.brutto).toBe("38.56");
   });
 
   it("lehnt einen unbekannten Steuersatz ab", () => {
     expect(() => parseExtraction(JSON.stringify({ ...ANSWER, betraege: [{ steuersatz: 16, netto: "1", steuer: "0.16" }] }))).toThrow(/Belegschema/);
+  });
+
+  // #3007: Eine Antwort, die vor der Beleg-Einordnung gültig war, bleibt gültig und gilt als Beleg
+  it("nimmt eine Antwort ohne die Felder zum Belegcharakter an", () => {
+    const { keinBeleg: _keinBeleg, kuenftigeForderung: _kuenftig, abschlagszahlung: _abschlag, vertragsnummer: _vertrag, ...withoutEinordnung } = ANSWER;
+    const parsed = parseExtraction(JSON.stringify(withoutEinordnung));
+    expect(parsed.keinBeleg).toBe(false);
+    expect(parsed.kuenftigeForderung).toBe(false);
+    expect(parsed.abschlagszahlung).toBe(false);
+    expect(parsed.vertragsnummer).toEqual([]);
+    expect(parsed).toEqual(ANSWER);
   });
 
   // Zweites TDD-Review PR #363: Eine Antwort, die vor der Erkennung eigener Rechnungen gültig war, bleibt gültig

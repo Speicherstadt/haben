@@ -99,6 +99,12 @@ function ausweis(report: Abschluss): { posten: Record<BilanzPosten, Cents>; fehl
 
 const summe = (posten: Record<BilanzPosten, Cents>, seite: readonly BilanzPosten[]) => seite.reduce((s, p) => s + posten[p], 0);
 
+/** Bilanzsumme einschließlich ungedecktem Fehlbetrag: https://www.gesetze-im-internet.de/hgb/__268.html Abs. 3. */
+export function bilanzsumme(report: Abschluss): Cents {
+  const jahr = ausweis(report);
+  return summe(jahr.posten, AKTIVA) + jahr.fehlbetrag;
+}
+
 /**
  * Was der Hinterlegung entgegensteht: fehlende Pflichtangaben nach § 264 Abs. 1a HGB und eine Bilanz, deren Seiten nicht
  * gleich sind (nicht zugeordnete Konten, unvollständige Eröffnung). Leer = die Datei lässt sich erzeugen.
@@ -189,8 +195,8 @@ export function hinterlegungBilanz(input: {
     passiva: zeilen(PASSIVA, jahr.posten, vorjahr?.posten ?? null, vermerke),
     summeAktiva: {
       label: "Summe Aktiva",
-      betrag: summe(jahr.posten, AKTIVA) + jahr.fehlbetrag,
-      vorjahr: vorjahr ? summe(vorjahr.posten, AKTIVA) + vorjahr.fehlbetrag : null,
+      betrag: bilanzsumme(input.report),
+      vorjahr: input.vorjahr ? bilanzsumme(input.vorjahr) : null,
     },
     summePassiva: {
       label: "Summe Passiva",

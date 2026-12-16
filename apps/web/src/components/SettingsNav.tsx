@@ -1,13 +1,13 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { type MouseEvent, useEffect, useRef } from "react";
-import type { SettingsArea } from "../lib/settings-areas.ts";
+import type { SettingsArea, SettingsGruppe } from "../lib/settings-areas.ts";
 import { Icon } from "./Icon.tsx";
 
 /** Im Verlauf am Eintrag des Bereichs: geöffnet aus der Liste aller Bereiche (/einstellungen ohne ?bereich). Ohne
     eigenen Typ, weil HistoryState in @tanstack/history liegt, das Haben nicht direkt einbindet */
 const ausListeMerken = <T extends object>(state: T) => ({ ...state, ausEinstellungsliste: true });
 
-type Area = { id: SettingsArea; label: string; hint: string };
+type Area = { id: SettingsArea; gruppe: SettingsGruppe; label: string; hint: string };
 
 /* Typen der View Transition (styles.css): am Handy schiebt sich der Bereich von rechts über die Liste und beim Zurück
    wieder hinaus. Wischen am Rand geht ohne sie zurück, das animiert der Browser selbst. */
@@ -69,25 +69,39 @@ export function SettingsNav({ areas, current, uebersicht }: { areas: Area[]; cur
     const nav = liste.current;
     if (nav && !uebersicht) zeigen(nav, nav.querySelector<HTMLElement>(`[href$="?bereich=${current}"]`));
   }, [current, uebersicht]);
+  // Die häufigen Bereiche stehen oben ohne Überschrift, darunter die seltenen unter „Erweitert“ (#2459). Je Gruppe eine
+  // Liste, die Überschrift davor: Tastatur und Screenreader folgen der sichtbaren Reihenfolge.
+  const gruppen = [
+    { id: "haeufig", titel: null, areas: areas.filter((a) => a.gruppe === "haeufig") },
+    { id: "erweitert", titel: "Erweitert", areas: areas.filter((a) => a.gruppe === "erweitert") },
+  ] as const;
   return (
     <nav ref={liste} className="settings-nav" aria-label="Bereiche der Einstellungen">
-      {areas.map((a) => (
-        <Link
-          key={a.id}
-          to="/einstellungen"
-          search={{ bereich: a.id }}
-          state={uebersicht ? ausListeMerken : undefined}
-          viewTransition={uebersicht ? VOR : undefined}
-          className="settings-nav-link"
-          // Ohne ?bereich ist am Handy nur die Liste offen, kein Bereich; am Desktop steht daneben die Firma, die
-          // data-standard nur hervorhebt (styles.css)
-          aria-current={!uebersicht && a.id === current ? "page" : undefined}
-          data-standard={(uebersicht && a.id === current) || undefined}
-        >
-          <span className="settings-nav-label">{a.label}</span>
-          <span className="settings-nav-hint">{a.hint}</span>
-          <Icon name="chevron-right" size={18} />
-        </Link>
+      {gruppen.map((gruppe) => (
+        <div key={gruppe.id} className="settings-nav-gruppe">
+          {gruppe.titel && <h2 id={`settings-nav-${gruppe.id}`}>{gruppe.titel}</h2>}
+          <ul aria-labelledby={gruppe.titel ? `settings-nav-${gruppe.id}` : undefined}>
+            {gruppe.areas.map((a) => (
+              <li key={a.id}>
+                <Link
+                  to="/einstellungen"
+                  search={{ bereich: a.id }}
+                  state={uebersicht ? ausListeMerken : undefined}
+                  viewTransition={uebersicht ? VOR : undefined}
+                  className="settings-nav-link"
+                  // Ohne ?bereich ist am Handy nur die Liste offen, kein Bereich; am Desktop steht daneben die Firma, die
+                  // data-standard nur hervorhebt (styles.css)
+                  aria-current={!uebersicht && a.id === current ? "page" : undefined}
+                  data-standard={(uebersicht && a.id === current) || undefined}
+                >
+                  <span className="settings-nav-label">{a.label}</span>
+                  <span className="settings-nav-hint">{a.hint}</span>
+                  <Icon name="chevron-right" size={18} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
     </nav>
   );

@@ -15,7 +15,7 @@ const SUPPLIER_IBAN = "DE02120300000000202051";
 /** E-Rechnung (CII) mit Skonto nach XRechnung BR-DE-18: 2 % in 7 Tagen, 1 % in 14 Tagen */
 const einvoice = () =>
   new TextEncoder().encode(
-    readFileSync(new URL("../../../../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replace(
+    readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8").replace(
       "<a:SpecifiedTradePaymentTerms>",
       "<a:SpecifiedTradePaymentTerms><a:Description>#SKONTO#TAGE=7#PROZENT=2.00#\n#SKONTO#TAGE=14#PROZENT=1.00#\n</a:Description></a:SpecifiedTradePaymentTerms><a:SpecifiedTradePaymentTerms>",
     ),
@@ -53,7 +53,7 @@ describe.skipIf(!testDatabaseUrl)("Skonto und Privatentnahme (Postgres)", () => 
     const { id } = await documents.uploadDocument(actor, { bytes: einvoice(), filename: `RE-2026-${counter}.xml` });
     await documents.updateDocument(actor, id, {
       supplierName: "Netzwerk Hosting GmbH",
-      supplierUstId: "DE987654321",
+      supplierUstId: "DE987654328",
       invoiceNumber: `RE-2026/${counter}`,
       documentDate: "2026-09-15",
       dueDate: "2026-09-29",

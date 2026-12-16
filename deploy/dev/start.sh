@@ -2,9 +2,12 @@
 # Start des Entwicklungs-Containers (compose.yml im Hauptordner): Abhängigkeiten, Schlüssel, Migrationen, Dev-Server
 set -eu
 
-modules="/app/node_modules /app/apps/web/node_modules /app/apps/elster-helfer/node_modules /app/apps/firmenportal/node_modules /app/packages/core/node_modules
-  /app/packages/dokumente/node_modules /app/packages/erechnung/node_modules /app/packages/elster/node_modules /app/packages/gobd-kern/node_modules
-  /app/packages/import/node_modules"
+# Die Volumes für node_modules (compose.yml und, für weitere Workspaces, compose.override.yml), aus den eingehängten
+# Ordnern ermittelt statt aufgezählt. Ein node_modules ohne Volume liegt auf dem Rechner und bleibt unberührt.
+modules=/app/node_modules
+for dir in /app/apps/*/node_modules /app/packages/*/node_modules; do
+  if mountpoint -q "$dir"; then modules="$modules $dir"; fi
+done
 
 # Als root nur die Volumes dem Benutzer bun geben und dann als bun weiter. Ein Volume übernimmt den Besitzer
 # nur beim ersten Anlegen; nach einem Neubau mit anderer HABEN_DEV_UID gehört es sonst noch der alten ID und

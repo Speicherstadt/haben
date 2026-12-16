@@ -84,6 +84,15 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen am Beleg (Postgres, #2187)", () => 
     }, 30_000);
   }
 
+  it("Zuordnung unter „Zugeordnet“ trägt Art und Dateiname des Belegs für die Vorschau (#2187)", async () => {
+    const id = await bookedDocument("bank", 10_000); // 119,00
+    await importRows([["20.09.26", "-119,00"]]);
+    const transactionId = await txId(-11_900);
+    await bank.allocate(actor, { kind: "document", transactionId, documentId: id, amount: -11_900 });
+    const [zuordnung] = (await bank.transactionDetail(transactionId))!.allocations;
+    expect(zuordnung).toMatchObject({ documentId: id, documentMimeType: "image/jpeg", documentFilename: `beleg-${sequence}.jpg` });
+  }, 30_000);
+
   it("Eine aufgehobene Zuordnung erscheint nicht, auch nicht ihre Gegenzeile", async () => {
     const id = await bookedDocument("bank", 10_000); // 119,00
     await importRows([["20.09.26", "-119,00"]]);

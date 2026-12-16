@@ -64,6 +64,28 @@ describe("Tag in der Zeitzone des Kontos", () => {
 });
 
 describe("Einordnung der Zeilen", () => {
+  it("übernimmt eine Rückbuchung der Einbehaltung auch ohne die ursprüngliche Reservierung nicht", () => {
+    const result = classify([tx({ eventCode: "T1105", amount: 4_500, fee: 0 })], window);
+    expect(result.entries).toEqual([]);
+    expect(result.unsupported).toEqual([expect.objectContaining({ reason: expect.stringContaining("Einbehaltung"), final: true })]);
+  });
+
+  it("übernimmt die ausstehende Bankgutschrift zur Lastschrift", () => {
+    const result = classify([tx({ eventCode: "T0300", status: "P", amount: 4_200, fee: 0 })], window);
+    expect(result.entries.map(({ tx: entry }) => entry.amount)).toEqual([4_200]);
+    expect(result.unsupported).toEqual([]);
+  });
+
+  it("behandelt T0300 mit negativem Betrag nicht als Bankgutschrift", () => {
+    const ausstehend = classify([tx({ eventCode: "T0300", status: "P", amount: -4_200, fee: 0 })], window);
+    expect(ausstehend.entries).toEqual([]);
+    expect(ausstehend.unsupported).toEqual([expect.objectContaining({ reason: "Status P (ausstehend); folgt, sobald PayPal ihn abschließt." })]);
+
+    const abgeschlossen = classify([tx({ eventCode: "T0300", status: "S", amount: -4_200, fee: 0 })], window);
+    expect(abgeschlossen.entries.map((entry) => entry.kind)).toEqual([null]);
+    expect(abgeschlossen.unsupported).toEqual([expect.objectContaining({ reason: "Ereignis nicht unterstützt: T0300." })]);
+  });
+
   it("übernimmt abgeschlossene und nachträglich zurückgebuchte Zeilen und meldet den Rest unter unsupported", async () => {
     const { entries, unsupported } = classify(await load(), window);
     expect(entries.map((e) => [e.tx.id, e.kind, e.bookingDate])).toEqual([
@@ -288,6 +310,39 @@ describe("Auszug und Aktivitätenexport", () => {
     expect(api.format).toBe("paypal-api");
     expect(api.transactions.map(key)).toEqual(csv.transactions.map(key));
     expect(withDedupHashes(api.transactions).map((t) => t.dedupHash)).toEqual(withDedupHashes(csv.transactions).map((t) => t.dedupHash));
+  });
+
+  it("liefert für Einbehaltungen und eine Lastschrift dieselben Umsätze wie der Aktivitätenexport", () => {
+    const Zahlung = tx({ id: "ZAHLUNG", amount: -4_200, fee: 0 });
+    const Gutschrift = tx({ id: "GUTSCHRIFT", eventCode: "T0300", status: "P", amount: 4_200, fee: 0 });
+    const Einbehaltung = tx({ id: "EINBEHALTUNG", eventCode: "T1501", amount: -4_500, status: "P", fee: 0 });
+    const Freigabe = tx({ id: "FREIGABE", eventCode: "T1105", amount: 4_500, fee: 0 });
+    const rows = [
+      ["Date", "Name", "Type", "Status", "Currency", "Gross", "Fee", "Net", "Transaction ID", "Balance Impact"],
+      ["2026-10-06", "", "Express Checkout payment", "Completed", "EUR", "-42.00", "0.00", "-42.00", Zahlung.id, "Debit"],
+      ["2026-10-06", "", "Bank Deposit to PP Account", "Pending", "EUR", "42.00", "0.00", "42.00", Gutschrift.id, "Credit"],
+      ["2026-10-06", "", "Account hold for open authorization", "Pending", "EUR", "-45.00", "0.00", "-45.00", Einbehaltung.id, "Debit"],
+      ["2026-10-06", "", "Reversal of general account hold", "Completed", "EUR", "45.00", "0.00", "45.00", Freigabe.id, "Credit"],
+    ];
+    const classified = classify([Zahlung, Gutschrift, Einbehaltung, Freigabe], window);
+    const api = paypalStatement(classified.entries);
+    const csv = parsePayPal(rows, 0);
+    expect(api.transactions.map(key).sort()).toEqual(csv.transactions.map(key).sort());
+    expect(api.transactions.map((t) => t.amount).sort()).toEqual([-4_200, 4_200]);
+    expect(classified.unsupported).toHaveLength(2);
+    expect(classified.unsupported.every((entry) => entry.final && entry.reason.includes("Einbehaltung"))).toBe(true);
+
+    const batch = (status: string) =>
+      paypalBatch({
+        externalAccountId: "A",
+        classified: classify([{ ...Gutschrift, status }], window),
+        dateFrom: window.dateFrom,
+        dateTo: window.dateTo,
+        fetchedAt: "2026-11-01T06:00:00Z",
+        fetchId: status,
+      });
+    expect(batch("P").movements).toEqual(batch("S").movements);
+    expect(batch("P").movements).toMatchObject([{ sourceEventId: Gutschrift.id, amount: 4_200, references: { eventCode: "T0300" } }]);
   });
 
   it("ergibt als Summe aller Umsätze Betrag plus Gebühr der übernommenen Zeilen", async () => {

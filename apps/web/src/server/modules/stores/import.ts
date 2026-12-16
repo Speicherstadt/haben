@@ -1,10 +1,12 @@
 import { parseAppStoreFinanceDetail, parseGooglePlayEarnings, StatementParseError, type ParsedStoreReport, type StoreSettlement } from "@haben/import";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { storeStatement } from "../bank/index.ts";
+import { letzterEintragVonHand, storeStatement } from "../bank/index.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
 import { loadFile } from "../../storage.ts";
+import { exchangeRateLookup } from "../stammdaten/index.ts";
 import { STORE_LABELS } from "./connections.ts";
 import { createSettlementDrafts, type DraftOutcome } from "./drafts.ts";
 
@@ -25,6 +27,7 @@ export interface StoreImportResult {
   messages: string[];
 }
 
+/** Das älteste Konto des Stores; dieselbe Wahl treffen storeAccount (payout.ts) und storeKonten (bank/abruf-bindung.ts) */
 async function providerAccount(store: Store) {
   const [account] = await db
     .select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name })
@@ -33,13 +36,6 @@ async function providerAccount(store: Store) {
     .orderBy(asc(schema.bankAccounts.createdAt))
     .limit(1);
   return account ?? null;
-}
-
-/** Alle Umsatzsteuer-Umrechnungskurse; die Parser fragen synchron je Währung und Monat */
-async function rateLookup() {
-  const rows = await db.select().from(schema.exchangeRates);
-  const rates = new Map(rows.map((r) => [`${r.currency} ${r.month}`, r.rate]));
-  return (currency: string, month: string) => rates.get(`${currency} ${month}`) ?? null;
 }
 
 /** Liest einen archivierten Bericht */
@@ -65,7 +61,7 @@ async function readReports(store: Store) {
     .innerJoin(schema.archiveFiles, eq(schema.archiveFiles.id, schema.storeReports.archiveFileId))
     .where(eq(schema.storeReports.store, store))
     .orderBy(asc(schema.storeReports.period), asc(schema.storeReports.fetchedAt), asc(schema.storeReports.part));
-  const rateFor = await rateLookup();
+  const rateFor = await exchangeRateLookup();
   const seenParts = new Map<string, number>();
   const parsed: { filename: string; sha256: string; report: ParsedStoreReport }[] = [];
   const messages: string[] = [];
@@ -122,7 +118,16 @@ export async function importStoreReports(actor: string, store: Store): Promise<S
             .where(and(eq(schema.bankTransactions.bankAccountId, account.id), inArray(schema.bankTransactions.bankReference, references)))
         ).map((r) => r.ref),
       );
-      const missing = report.statement.transactions.filter((t) => !present.has(t.bankReference!)).map((t, index) => ({ ...t, index }));
+      const offen = report.statement.transactions.filter((t) => !present.has(t.bankReference!));
+      // Ein Bericht, dessen Zeitraum bis zum letzten Umsatz von Hand beginnt, gilt ganz als eingetragen (#2914): Seine Zeile
+      // steht am Monatsende und enthielte die eingetragenen Tage noch einmal. Ausgelassen gibt es dafür auch keinen Entwurf.
+      const letzterEintrag = offen.length ? await letzterEintragVonHand(tx, account.id) : null;
+      const beginn = report.statement.periodFrom ?? offen[0]?.bookingDate;
+      if (letzterEintrag && beginn && beginn <= letzterEintrag) {
+        result.messages.push(`${filename}: nicht übernommen, die Umsätze bis ${formatDate(letzterEintrag)} sind von Hand eingetragen.`);
+        return [];
+      }
+      const missing = offen.map((t, index) => ({ ...t, index }));
       if (missing.length === 0) return [];
       await storeStatement(tx, { ...report.statement, transactions: missing }, { filename, sha256 }, account.id);
       return missing.map((t) => t.bankReference!);

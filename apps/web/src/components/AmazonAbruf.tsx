@@ -1,11 +1,16 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { ActionMenuItem } from "./MoreActionsMenu.tsx";
 import type { ImportMessage } from "./BankImportMeldungen.tsx";
 import { restMinuten } from "../lib/amazon-restzeit.ts";
 import { errorMessage } from "../lib/format.ts";
-import { amazonDatenabrufAbbrechenFn, amazonDatenabrufStandFn, amazonDatenabrufStartenFn } from "../server/functions/amazon.ts";
+import {
+  amazonDatenabrufAbbrechenFn,
+  amazonDatenabrufMeldungenSchliessenFn,
+  amazonDatenabrufStandFn,
+  amazonDatenabrufStartenFn,
+} from "../server/functions/amazon.ts";
 
 type Stand = NonNullable<Awaited<ReturnType<typeof amazonDatenabrufStandFn>>>;
 
@@ -13,13 +18,13 @@ const uhrzeit = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hou
 
 /** Statuszeile eines laufenden Abrufs: die Phase für die Live-Region, „zuletzt“ daneben */
 export function laufText(s: Stand, jetzt = Date.now()): { phase: string; zuletzt: string | null } {
-  if (s.abbrechenAngefragt) return { phase: "Wird nach dem laufenden Report beendet …", zuletzt: null };
+  if (s.abbrechenAngefragt) return { phase: "Wird beendet …", zuletzt: null };
   if (s.phase === "liste") return { phase: "Fragt Amazon nach den Abrechnungen …", zuletzt: null };
   const nr = `Report ${s.nummer} von ${s.gesamt}`;
   if (s.phase === "warten" && s.wartenBis) {
     const min = restMinuten({ nummer: s.nummer, gesamt: s.gesamt, wartenBis: s.wartenBis }, jetzt);
     return {
-      phase: `Amazon drosselt die Abrufe: ${nr}, nächster Versuch um ${uhrzeit(s.wartenBis)} Uhr · noch etwa ${min === 1 ? "1 Minute" : `${min} Minuten`}`,
+      phase: `Amazon drosselt die Abrufe: ${s.gesamt === 0 ? "Liste der Abrechnungen" : nr}, nächster Versuch um ${uhrzeit(s.wartenBis)} Uhr · noch etwa ${min === 1 ? "1 Minute" : `${min} Minuten`}`,
       zuletzt: null,
     };
   }
@@ -32,47 +37,20 @@ const NICHT_VERFUEGBAR =
   "Der Stand des Abrufs ist nicht mehr verfügbar, etwa nach einem Neustart des Servers. Erneut „Amazon Datenabruf“ macht dort weiter, wo er war.";
 const NICHT_ABFRAGBAR = "Der Stand des Abrufs lässt sich nicht abfragen. Lade die Seite neu; erneut „Amazon Datenabruf“ macht dort weiter, wo er war.";
 
-/**
- * „Amazon Datenabruf“ (#1947): startet den Abruf im Hintergrund und hält seinen Fortschritt; der Stand wird alle 2 s
- * abgefragt, auch nach Neuladen der Seite. Der Abschnitt Amazon-Abrechnungen, die Zeilen unter Verbindungen und das ⋯ der
- * Amazon-Karte auf der Bankseite nutzen denselben Aufruf; die Meldungen am Ende gehen an `onMessages`.
- *
- * `aktiv` schaltet die Abfragen ab, solange es keinen Amazon-Zugang und kein Amazon-Konto gibt: Ohne Amazon soll keine
- * offene Bankseite alle 5 s beim Server nachfragen.
- */
-export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, aktiv = true) {
-  const router = useRouter();
-  const starten = useServerFn(amazonDatenabrufStartenFn);
-  const abfragen = useServerFn(amazonDatenabrufStandFn);
-  const abbrechen = useServerFn(amazonDatenabrufAbbrechenFn);
-  const [stand, setStand] = useState<Stand | null>(null);
-  /** Wo gestartet wurde: Abschnitt unten oder Seite oben (Zeile, Karte); dort steht dann der Fortschritt. Null nach dem Neuladen: oben */
-  const [quelle, setQuelle] = useState<"abschnitt" | "seite" | null>(null);
-  const laeuft = stand?.laeuft ?? false;
-
-  useEffect(() => {
-    if (!aktiv) return;
-    void abfragen()
-      .then((s) => {
-        if (s?.laeuft) setStand(s);
-      })
-      .catch(() => {});
-  }, [abfragen, aktiv]);
-
-  // Läuft der Abruf an anderer Stelle (Abschnitt, Karte, andere Seite), soll ihn auch diese Seite zeigen: alle 5 s fragen,
-  // solange hier nichts läuft
-  useEffect(() => {
-    if (!aktiv || laeuft) return;
-    const timer = setInterval(() => {
-      void abfragen()
-        .then((s) => {
-          if (s?.laeuft) setStand(s);
-        })
-        .catch(() => {});
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [aktiv, laeuft, abfragen]);
-
+/** Fragt den Stand eines laufenden Abrufs alle 2 s ab, bis er endet (`amEnde`) oder sich nicht mehr abfragen lässt */
+function useLaufVerfolgen({
+  laeuft,
+  abfragen,
+  setStand,
+  amEnde,
+  onMessages,
+}: {
+  laeuft: boolean;
+  abfragen: () => Promise<Stand | null>;
+  setStand: (s: Stand | null) => void;
+  amEnde: (s: Stand) => void;
+  onMessages: (messages: ImportMessage[]) => void;
+}) {
   useEffect(() => {
     if (!laeuft) return;
     let gestoppt = false;
@@ -83,7 +61,7 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, 
       onMessages([message]);
     };
     const abfrage = async () => {
-      let s: Awaited<ReturnType<typeof abfragen>> | undefined;
+      let s: Stand | null | undefined;
       try {
         s = await abfragen();
         fehlversuche = 0;
@@ -97,11 +75,7 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, 
         return beenden({ tone: "info", text: NICHT_VERFUEGBAR });
       } else {
         setStand(s);
-        if (!s.laeuft) {
-          onMessages(s.meldungen);
-          void router.invalidate();
-          return;
-        }
+        if (!s.laeuft) return amEnde(s);
       }
       timer = setTimeout(() => void abfrage(), 2000);
     };
@@ -110,7 +84,91 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, 
       gestoppt = true;
       clearTimeout(timer);
     };
-  }, [laeuft, abfragen, onMessages, router]);
+  }, [laeuft, abfragen, setStand, amEnde, onMessages]);
+}
+
+/**
+ * Stand beim Laden und, solange hier nichts läuft, alle 5 s: Ein Lauf an anderer Stelle (Abschnitt, Karte, andere Seite)
+ * wird hier verfolgt; die Meldungen eines beendeten, die noch niemand geschlossen hat, erscheinen hier, auch wenn das Ende
+ * niemand miterlebt hat (#2209)
+ */
+function useStandUebernehmen({
+  aktiv,
+  laeuft,
+  abfragen,
+  setStand,
+  onMessages,
+  gezeigt,
+}: {
+  aktiv: boolean;
+  laeuft: boolean;
+  abfragen: () => Promise<Stand | null>;
+  setStand: (s: Stand | null) => void;
+  onMessages: (messages: ImportMessage[]) => void;
+  gezeigt: RefObject<string | null>;
+}) {
+  const uebernehmen = useCallback(
+    (s: Stand | null) => {
+      if (s?.laeuft) setStand(s);
+      else if (s && s.meldungen.length > 0 && gezeigt.current !== s.gestartet) {
+        gezeigt.current = s.gestartet;
+        onMessages(s.meldungen);
+      }
+    },
+    [setStand, onMessages, gezeigt],
+  );
+
+  useEffect(() => {
+    if (!aktiv) return;
+    void abfragen()
+      .then(uebernehmen)
+      .catch(() => {});
+  }, [abfragen, aktiv, uebernehmen]);
+
+  useEffect(() => {
+    if (!aktiv || laeuft) return;
+    const timer = setInterval(() => {
+      void abfragen()
+        .then(uebernehmen)
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [aktiv, laeuft, abfragen, uebernehmen]);
+}
+
+/**
+ * „Amazon Datenabruf“ (#1947): startet den Abruf im Hintergrund und hält seinen Fortschritt; der Stand wird alle 2 s
+ * abgefragt, auch nach Neuladen der Seite. Der Abschnitt Amazon-Abrechnungen, die Zeilen unter Verbindungen und das ⋯ der
+ * Amazon-Karte auf der Bankseite nutzen denselben Aufruf; die Meldungen am Ende gehen an `onMessages`, auch nach dem
+ * Neuladen, bis die Seite `meldungenSchliessen` ruft (#2209).
+ *
+ * `aktiv` schaltet die Abfragen ab, solange es keinen Amazon-Zugang und kein Amazon-Konto gibt: Ohne Amazon soll keine
+ * offene Bankseite alle 5 s beim Server nachfragen.
+ */
+export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, aktiv = true) {
+  const router = useRouter();
+  const starten = useServerFn(amazonDatenabrufStartenFn);
+  const abfragen = useServerFn(amazonDatenabrufStandFn);
+  const abbrechen = useServerFn(amazonDatenabrufAbbrechenFn);
+  const schliessen = useServerFn(amazonDatenabrufMeldungenSchliessenFn);
+  const [stand, setStand] = useState<Stand | null>(null);
+  /** Wo gestartet wurde: Abschnitt unten oder Seite oben (Zeile, Karte); dort steht dann der Fortschritt. Null nach dem Neuladen: oben */
+  const [quelle, setQuelle] = useState<"abschnitt" | "seite" | null>(null);
+  const laeuft = stand?.laeuft ?? false;
+  /** Beginn des Laufs, dessen Meldungen diese Seite schon zeigt: jede Meldung einmal je Seite (#2209) */
+  const gezeigt = useRef<string | null>(null);
+  useStandUebernehmen({ aktiv, laeuft, abfragen, setStand, onMessages, gezeigt });
+
+  // Am Ende eines hier verfolgten Laufs: Meldungen zeigen und die Daten der Seite neu laden
+  const amEnde = useCallback(
+    (s: Stand) => {
+      gezeigt.current = s.gestartet;
+      onMessages(s.meldungen);
+      void router.invalidate();
+    },
+    [onMessages, router],
+  );
+  useLaufVerfolgen({ laeuft, abfragen, setStand, amEnde, onMessages });
 
   const start = useCallback(
     async (wo: "abschnitt" | "seite") => {
@@ -134,7 +192,20 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, 
     }
   }, [abbrechen, onMessages]);
 
-  return { laeuft, stand, quelle, abbrechenAngefragt: stand?.abbrechenAngefragt ?? false, start, abbrechen: abbrechenJetzt };
+  /** „Meldungen schließen“ auf der Seite: auch der Server vergisst sie, damit sie nach dem Neuladen nicht wiederkommen */
+  const meldungenSchliessen = useCallback(() => {
+    if (gezeigt.current) void schliessen({ data: { gestartet: gezeigt.current } }).catch(() => {});
+  }, [schliessen]);
+
+  return {
+    laeuft,
+    stand,
+    quelle,
+    abbrechenAngefragt: stand?.abbrechenAngefragt ?? false,
+    start,
+    abbrechen: abbrechenJetzt,
+    meldungenSchliessen,
+  };
 }
 
 export type AmazonAbruf = ReturnType<typeof useAmazonAbruf>;

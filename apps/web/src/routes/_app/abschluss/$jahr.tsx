@@ -1,6 +1,8 @@
+import { Gesellschafterbeschluss } from "../../../components/abschluss/Gesellschafterbeschluss.tsx";
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { EinzelabschlussAblauf } from "../../../components/abschluss/EinzelabschlussAblauf.tsx";
 import { AbschlussAblauf } from "../../../components/abschluss/AbschlussAblauf.tsx";
 import { BilanzGuv } from "../../../components/BilanzGuv.tsx";
 import { Ebilanz } from "../../../components/Ebilanz.tsx";
@@ -29,7 +31,7 @@ export const Route = createFileRoute("/_app/abschluss/$jahr")({
 });
 
 type Data = Awaited<ReturnType<typeof getJahresabschluss>>;
-type Kapitalgesellschaft = Extract<Data, { kapitalgesellschaft: true }>;
+type Kapitalgesellschaft = Extract<Data, { bilanzierend: true }>;
 
 function AbschlussPage() {
   const data = Route.useLoaderData();
@@ -58,12 +60,11 @@ function AbschlussPage() {
           </Zeitraumwahl>
         </div>
       </div>
-      {data.kapitalgesellschaft ? (
+      {data.bilanzierend ? (
         <Report data={data} />
       ) : (
         <p className="muted" style={{ maxWidth: 760 }}>
-          Einen Jahresabschluss mit Bilanz gibt es für GmbH und UG. Im Einzelunternehmen ermittelt Haben den Gewinn mit der Anlage EÜR unter{" "}
-          <Link to="/jahreserklaerung">Jahreserklärung</Link>.
+          Für dieses Jahr gilt die EÜR. Du findest sie unter <Link to="/jahreserklaerung">Jahreserklärung</Link>.
         </p>
       )}
     </>
@@ -72,20 +73,19 @@ function AbschlussPage() {
 
 function Report({ data }: { data: Kapitalgesellschaft }) {
   const { report } = data;
-  const router = useRouter();
-  const close = useServerFn(closeYearFn);
-  const { busy, notice, run } = useAction();
-  const [confirming, setConfirming] = useState(false);
   const blocking = data.issues.filter((i) => i.tone === "fehler");
 
   return (
     <div className="stack" style={{ gap: 24 }}>
-      <AbschlussAblauf data={data} />
+      {data.kapitalgesellschaft ? <AbschlussAblauf data={data} /> : <EinzelabschlussAblauf data={data} />}
       <div className="banner banner-info" role="note">
         <Icon name="info" />
         <span>
-          Entwurf für die Steuerberatung: Bilanz und GuV einer Kleinstkapitalgesellschaft (§ 267a HGB) aus den Buchungen, die Posten nach dem
-          DATEV-Kontenrahmen. Rückstellungen, Abgrenzungen und Steuern bucht ihr vorher als manuelle Buchung; die Bewertung bleibt Sache der Steuerberatung.
+          {data.kapitalgesellschaft
+            ? "Entwurf für die Steuerberatung: Bilanz und GuV einer Kleinstkapitalgesellschaft (§ 267a HGB)"
+            : "Entwurf für die Steuerberatung: Bilanz und GuV des Einzelunternehmens"}{" "}
+          aus den Buchungen, die Posten nach dem DATEV-Kontenrahmen. Rückstellungen, Abgrenzungen und Steuern bucht ihr vorher als manuelle Buchung; die
+          Bewertung bleibt Sache der Steuerberatung.
         </span>
       </div>
 
@@ -111,53 +111,79 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
 
       {data.steuern && <KapgSteuern year={data.year} data={data.steuern} closed={Boolean(data.status)} />}
 
-      <section className="card" aria-labelledby="close-heading">
-        <h2 id="close-heading" style={{ marginTop: 0 }}>
-          Jahr abschließen
-        </h2>
-        {data.status ? (
-          <p style={{ margin: 0 }}>
-            Abgeschlossen am {formatDateTime(data.status.closedAt)} mit {data.status.entries} Buchungen.{" "}
-            {data.status.intact ? (
-              "Die Buchungen sind seitdem unverändert."
-            ) : (
-              <strong>Die Buchungen des Jahres wurden seitdem an Haben vorbei geändert.</strong>
-            )}
-          </p>
-        ) : (
-          <>
-            <p className="small muted" style={{ marginTop: 0, maxWidth: 760 }}>
-              Danach nimmt das Jahr keine Buchung mehr an, auch keine Korrektur; das lässt sich nicht rückgängig machen. Haben hält Zahl und Prüfwert der
-              Buchungen fest und zeigt hier, ob sie unverändert sind. Schließe erst ab, wenn die Steuerberatung den Abschluss freigegeben hat.
-            </p>
-            <button type="button" className="btn btn-primary" disabled={busy || blocking.length > 0} onClick={() => setConfirming(true)}>
-              {data.year} abschließen
-            </button>
-            <ConfirmDialog
-              open={confirming}
-              title={`Jahr ${data.year} endgültig abschließen?`}
-              confirmLabel={`${data.year} abschließen`}
-              danger
-              acknowledge="Mir ist klar, dass das Jahr danach nicht mehr änderbar ist."
-              onConfirm={() =>
-                void run(async () => {
-                  await close({ data: { year: data.year } });
-                  await router.invalidate();
-                }, `Das Jahr ${data.year} ist abgeschlossen.`)
-              }
-              onClose={() => setConfirming(false)}
-            >
-              <p>Danach nimmt das Jahr keine Buchung mehr an, auch keine Korrektur; das lässt sich nicht rückgängig machen.</p>
-            </ConfirmDialog>
-          </>
-        )}
-        <NoticeBanner notice={notice} />
-      </section>
+      <JahrAbschliessen data={data} />
+
+      {data.beschluss && (
+        <Gesellschafterbeschluss
+          key={data.year}
+          year={data.year}
+          stand={data.beschluss}
+          report={report}
+          kontenrahmen={data.kontenrahmen}
+          blockiert={
+            !data.status
+              ? "Schließe das Jahr nach der fachlichen Prüfung zuerst ab. Danach lässt sich die Beschlussvorlage erstellen."
+              : !data.status.intact
+                ? "Die Buchungen weichen vom abgeschlossenen Jahresstand ab."
+                : blocking.length
+                  ? "Die offenen Abschlussfehler sind zuerst zu klären."
+                  : null
+          }
+        />
+      )}
 
       {data.ebilanz && data.elster.mode === "simuliert" && <EricHinweis />}
-      {data.ebilanz && <Ebilanz year={data.year} today={data.today} ebilanz={data.ebilanz} setup={data.elster} closed={Boolean(data.status)} />}
+      {data.ebilanz && <Ebilanz year={data.year} ebilanz={data.ebilanz} setup={data.elster} closed={Boolean(data.status)} />}
 
-      {data.hinterlegung && <Hinterlegung year={data.year} today={data.today} stand={data.hinterlegung} closed={Boolean(data.status)} />}
+      {data.hinterlegung && <Hinterlegung year={data.year} stand={data.hinterlegung} closed={Boolean(data.status)} />}
     </div>
+  );
+}
+
+function JahrAbschliessen({ data }: { data: Kapitalgesellschaft }) {
+  const router = useRouter();
+  const close = useServerFn(closeYearFn);
+  const { busy, notice, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  const blocking = data.issues.filter((i) => i.tone === "fehler");
+  return (
+    <section className="card" aria-labelledby="close-heading">
+      <h2 id="close-heading" style={{ marginTop: 0 }}>
+        Jahr abschließen
+      </h2>
+      {data.status ? (
+        <p style={{ margin: 0 }}>
+          Abgeschlossen am {formatDateTime(data.status.closedAt)} mit {data.status.entries} Buchungen.{" "}
+          {data.status.intact ? "Die Buchungen sind seitdem unverändert." : <strong>Die Buchungen des Jahres wurden seitdem an Haben vorbei geändert.</strong>}
+        </p>
+      ) : (
+        <>
+          <p className="small muted" style={{ marginTop: 0, maxWidth: 760 }}>
+            Danach nimmt das Jahr keine Buchung mehr an, auch keine Korrektur; das lässt sich nicht rückgängig machen. Haben hält Zahl und Prüfwert der
+            Buchungen fest und zeigt hier, ob sie unverändert sind. Schließe erst ab, wenn die Steuerberatung den Abschluss freigegeben hat.
+          </p>
+          <button type="button" className="btn btn-primary" disabled={busy || blocking.length > 0} onClick={() => setConfirming(true)}>
+            {data.year} abschließen
+          </button>
+          <ConfirmDialog
+            open={confirming}
+            title={`Jahr ${data.year} endgültig abschließen?`}
+            confirmLabel={`${data.year} abschließen`}
+            danger
+            acknowledge="Mir ist klar, dass das Jahr danach nicht mehr änderbar ist."
+            onConfirm={() =>
+              void run(async () => {
+                await close({ data: { year: data.year } });
+                await router.invalidate();
+              }, `Das Jahr ${data.year} ist abgeschlossen.`)
+            }
+            onClose={() => setConfirming(false)}
+          >
+            <p>Danach nimmt das Jahr keine Buchung mehr an, auch keine Korrektur; das lässt sich nicht rückgängig machen.</p>
+          </ConfirmDialog>
+        </>
+      )}
+      <NoticeBanner notice={notice} />
+    </section>
   );
 }

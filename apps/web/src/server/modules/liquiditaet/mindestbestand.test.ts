@@ -31,9 +31,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Mindestbestand (Postgre
       values ('Giro', 'geschaeft', 'DE02100100100006820101') returning id`;
     await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, closing_balance, added, skipped)
       values (${konto!.id}, 'a.csv', ${"a".repeat(64)}, 'camt', '2026-11-01', '2026-11-19', 1000000, 1, 0)`;
-    await sql`insert into recurring_documents (name, status, supplier_name, category, payment, private_share, amounts, tax_shown, kleinbetrag,
+    await sql`insert into recurring_documents (name, status, supplier_name, payment, amounts, tax_shown, kleinbetrag,
         recurrence, anchor_day, start_date, next_date, due_days, sha256, filename, mime_type, size)
-      values ('Miete', 'aktiv', 'Vermieter', 'miete', 'bank', 0, ${JSON.stringify([{ taxRate: 0, net: 500_000, tax: 0 }])}::jsonb, false, false,
+      values ('Miete', 'aktiv', 'Vermieter', 'bank', ${JSON.stringify([{ taxRate: 0, net: 500_000, tax: 0, category: "miete" }])}::jsonb, false, false,
               'P1M', 1, '2026-01-01', '2026-12-01', 0, ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)`;
   }
 
@@ -63,6 +63,14 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Mindestbestand (Postgre
     expect(await liquiditaet.mindestbestandWarnung("2026-11-20")).toMatchObject({ datum: "2027-02-01", stand: -500_000 });
     await stammdaten.setMindestbestand(ACTOR, null);
     expect(await liquiditaet.mindestbestandWarnung("2026-11-20")).toBeNull();
+  });
+
+  it("berichtUnterschreitung warnt ohne Mindestbestand auch vor einem Minus nicht", async () => {
+    await bestand();
+    const bericht = await liquiditaet.liquiditaetsvorschau("2026-11-20", "13w");
+    // Nach der dritten Miete am 01.02.2027 stehen −5.000 € da: 0 € warnt, kein Mindestbestand nicht
+    expect(liquiditaet.berichtUnterschreitung({ ...bericht, mindestbestand: 0 })).toMatchObject({ datum: "2027-02-01", stand: -500_000 });
+    expect(liquiditaet.berichtUnterschreitung({ ...bericht, mindestbestand: null })).toBeNull();
   });
 
   it("ohne bekannten Kontostand keine Warnung: die Vorschau startet sonst bei 0 € und meldete „heute“", async () => {
@@ -107,6 +115,28 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Mindestbestand (Postgre
       values (${giro!.id}, 'a.csv', ${"a".repeat(64)}, 'camt', '2026-11-01', '2026-11-19', 1000000, 1, 0)`;
     expect((await liquiditaet.liquiditaetsvorschau("2026-11-20", "13w")).konten.bekannt).toBe(true);
     expect(await liquiditaet.mindestbestandWarnung("2026-11-20")).toMatchObject({ datum: "2026-12-01", stand: 500_000 });
+    // Sechs Kontostände mit je bis zu drei Vorschauen: rund 2 s Arbeit, unter Last der CI-Worker mehr als die üblichen 5 s.
+  }, 30_000);
+
+  it("ein Dienstleister kennt seinen Stand mit Anfangsbestand; ohne zählt nur die Summe seit dem ersten Umsatz (#2503)", async () => {
+    await bestand();
+    await leeren(sql)`truncate bank_imports, bank_accounts, bank_opening_balances cascade`;
+    const [paypal] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1) returning id`;
+    const konten = async () => (await liquiditaet.liquiditaetsvorschau("2026-11-20", "13w")).konten;
+
+    // Nur ein Anfangsbestand, noch kein Umsatz: Der Stand ist bekannt
+    await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
+      values (${paypal!.id}, '2026-11-17', 10000, 'set', 'eingabe', ${ACTOR})`;
+    expect(await konten()).toMatchObject({ bekannt: true, bestand: 10_000, konten: [{ name: "PayPal", stand: 10_000, seit: null }] });
+
+    // Ohne Anfangsbestand mit Umsätzen: wie bisher bekannt, aber nur als Summe seit dem ersten
+    await leeren(sql)`truncate bank_opening_balances`;
+    const [imp] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${paypal!.id}, 'paypal.csv', ${"p".repeat(64)}, 'paypal', 1, 0) returning id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)
+      values (${paypal!.id}, ${imp!.id}, '2026-11-18', 2500, 'Zahlung', 'paypal-1')`;
+    expect(await konten()).toMatchObject({ bekannt: true, bestand: 2_500, konten: [{ stand: 2_500, seit: "2026-11-18" }] });
   });
 
   it("die Datenbank nimmt keinen negativen Mindestbestand", async () => {

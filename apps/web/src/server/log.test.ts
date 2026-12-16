@@ -79,13 +79,6 @@ describe("Umleitung von console.* (#1860)", () => {
     expect(JSON.stringify(lines)).not.toContain("DE89");
   });
 
-  it("lässt den Inhalt unlesbarer Antworten von lib-fints weg", () => {
-    const { lines, restore } = captureLog();
-    console.error("Response Message Content:\n", "HNHBK:1:3+000000000428+300'HIKAZ:DE89370400440532013000 Erika Mustermann");
-    restore();
-    expect(lines.map((z) => z.msg)).toEqual(["FinTS: Inhalt der unlesbaren Antwort der Bank nicht ins Log geschrieben (Bankdaten)."]);
-  });
-
   it("verpackt im JSON-Format auch, was direkt nach stdout geht, und filtert fertige JSON-Zeilen", () => {
     const geschrieben: string[] = [];
     const original = process.stdout.write;

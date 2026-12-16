@@ -1,0 +1,14 @@
+{
+  "status": 404,
+  "body": {
+    "error": {
+      "exceptionUUID": "00000000-0000-0000-0000-000000000000",
+      "message": "No Model_Voucher with the id 9999  was found",
+      "errorCode": 0,
+      "code": null,
+      "data": [],
+      "responseCode": 404
+    },
+    "objects": null
+  }
+}

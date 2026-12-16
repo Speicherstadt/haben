@@ -2,6 +2,7 @@ import {
   ACCOUNT_NAMES,
   ACCOUNTS,
   ASSET_ACCOUNT_NAMES,
+  istBankSachkonto,
   EXPENSE_CATEGORIES,
   LOHN_KONTO_NAMEN,
   pauschaleKontoNamen,
@@ -13,6 +14,7 @@ import {
   type Kontenrahmen,
 } from "@haben/core";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
 
@@ -24,7 +26,10 @@ const KATEGORIEN_MIT_KONTONAME = Object.entries(EXPENSE_CATEGORIES)
 const EXTRA_NAMES: Record<Kontenrahmen, Record<string, string>> = {
   SKR03: {
     [ACCOUNTS.SKR03.vorsteuer[1900]]: "Vorsteuer 19 %",
+    [ACCOUNTS.SKR03.vorsteuer[1600]]: "Abziehbare Vorsteuer 16 %",
     [ACCOUNTS.SKR03.vorsteuer[700]]: "Vorsteuer 7 %",
+    [ACCOUNTS.SKR03.vorsteuer[500]]: "Abziehbare Vorsteuer 5 %",
+    [ACCOUNTS.SKR03.vorsteuer.custom]: "Abziehbare Vorsteuer",
     [ACCOUNTS.SKR03.vorsteuerRc]: "Abziehbare Vorsteuer nach § 13b UStG",
     [ACCOUNTS.SKR03.verbindlichkeiten]: "Verbindlichkeiten aus Lieferungen und Leistungen",
     [ACCOUNTS.SKR03.privateinlagen]: "Privateinlagen",
@@ -43,7 +48,10 @@ const EXTRA_NAMES: Record<Kontenrahmen, Record<string, string>> = {
   },
   SKR04: {
     [ACCOUNTS.SKR04.vorsteuer[1900]]: "Vorsteuer 19 %",
+    [ACCOUNTS.SKR04.vorsteuer[1600]]: "Abziehbare Vorsteuer 16 %",
     [ACCOUNTS.SKR04.vorsteuer[700]]: "Vorsteuer 7 %",
+    [ACCOUNTS.SKR04.vorsteuer[500]]: "Abziehbare Vorsteuer 5 %",
+    [ACCOUNTS.SKR04.vorsteuer.custom]: "Abziehbare Vorsteuer",
     [ACCOUNTS.SKR04.vorsteuerRc]: "Abziehbare Vorsteuer nach § 13b UStG",
     [ACCOUNTS.SKR04.verbindlichkeiten]: "Verbindlichkeiten aus Lieferungen und Leistungen",
     [ACCOUNTS.SKR04.privateinlagen]: "Privateinlagen",
@@ -63,7 +71,10 @@ const EXTRA_NAMES: Record<Kontenrahmen, Record<string, string>> = {
 };
 
 export function accountName(kontenrahmen: Kontenrahmen, account: string): string {
-  return ACCOUNT_NAMES[kontenrahmen][account] ?? EXTRA_NAMES[kontenrahmen][account] ?? ownAccountName(kontenrahmen, account) ?? "";
+  const name = ACCOUNT_NAMES[kontenrahmen][account] ?? EXTRA_NAMES[kontenrahmen][account] ?? ownAccountName(kontenrahmen, account);
+  // Ein eigenes Sachkonto eines Bankkontos (1201 …, #1853) heißt wie die Bank
+  if (name === undefined && istBankSachkonto(kontenrahmen, account)) return ACCOUNT_NAMES[kontenrahmen][ACCOUNTS[kontenrahmen].bank] ?? "";
+  return name ?? "";
 }
 
 /** Alle Konten mit Namen, die Haben kennt, z. B. als Hilfe beim Erfassen einer manuellen Buchung */
@@ -107,16 +118,46 @@ async function zuordnungsUmsaetze(ids: string[]): Promise<Map<string, string>> {
 }
 
 /**
+ * Übernommene Buchung und ihr Beleg im Archiv (#2651): Quelle einer Buchung mit Herkunft „Import“ ist ihre Zeile in
+ * external_imports; deren `beleg` nennt den `invoice`-Eintrag derselben Quelle, und der trägt den Archivbeleg.
+ */
+function importBelegVerweis() {
+  const buchung = alias(schema.externalImports, "import_buchung");
+  const beleg = alias(schema.externalImports, "import_beleg");
+  const verweis = and(
+    eq(buchung.kind, "journal"),
+    eq(beleg.source, buchung.source),
+    eq(beleg.kind, "invoice"),
+    eq(beleg.externalId, sql`${buchung.payload}->>'beleg'`),
+  );
+  return { buchung, beleg, verweis };
+}
+
+/** Archivbeleg je Zeile in external_imports, für Buchungen mit Herkunft „Import“ */
+async function importArchivbelege(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { buchung, beleg, verweis } = importBelegVerweis();
+  const rows = await db.select({ id: buchung.id, voucherId: beleg.voucherId }).from(buchung).innerJoin(beleg, verweis).where(inArray(buchung.id, ids));
+  return new Map(rows.flatMap((r) => (r.voucherId ? [[r.id, r.voucherId] as const] : [])));
+}
+
+/**
  * Vorgänge hinter Buchungen, auf die Journal und Kontenblatt verlinken (vorgangZurHerkunft): bei einer Verrechnung
- * Beleg bzw. Rechnung (#786, #877) statt der Bank, bei einer Bankzuordnung ihr Umsatz (#1855).
+ * Beleg bzw. Rechnung (#786, #877) statt der Bank, bei einer Bankzuordnung ihr Umsatz (#1855), bei einer übernommenen
+ * Buchung mit Verweis ihr Beleg im Archiv (#2651).
  */
 export async function herkunftVerweise(entries: { sourceType: string; sourceId: string }[]) {
   const ids = (type: string) => [...new Set(entries.flatMap((e) => (e.sourceType === type ? [e.sourceId] : [])))];
-  const [{ belege, rechnungen }, umsaetze] = await Promise.all([verrechnungQuellen(ids("verrechnung")), zuordnungsUmsaetze(ids("allocation"))]);
+  const [{ belege, rechnungen }, umsaetze, archivbelege] = await Promise.all([
+    verrechnungQuellen(ids("verrechnung")),
+    zuordnungsUmsaetze(ids("allocation")),
+    importArchivbelege(ids("import")),
+  ]);
   return (e: { sourceType: string; sourceId: string }) => ({
     documentId: (e.sourceType === "verrechnung" && belege.get(e.sourceId)) || null,
     invoiceId: (e.sourceType === "verrechnung" && rechnungen.get(e.sourceId)) || null,
     transactionId: (e.sourceType === "allocation" && umsaetze.get(e.sourceId)) || null,
+    voucherId: (e.sourceType === "import" && archivbelege.get(e.sourceId)) || null,
   });
 }
 
@@ -141,6 +182,20 @@ export async function buchungenZu(sourceTypes: JournalSourceType[], sourceIds: s
 }
 
 type JournalSourceType = (typeof schema.journalEntries.$inferSelect)["sourceType"];
+
+/** Rückweg vom Archivbeleg zu den übernommenen Buchungen, die auf ihn verweisen (#2651), in der Reihenfolge des Journals */
+export async function buchungenZumArchivbeleg(voucherId: string): Promise<BuchungVerweis[]> {
+  const e = schema.journalEntries;
+  const { buchung, beleg, verweis } = importBelegVerweis();
+  const rows = await db
+    .select({ id: e.id, date: e.date, reversesId: e.reversesId })
+    .from(buchung)
+    .innerJoin(beleg, verweis)
+    .innerJoin(e, and(eq(e.sourceType, "import"), eq(e.sourceId, buchung.id)))
+    .where(eq(beleg.voucherId, voucherId))
+    .orderBy(asc(e.date), asc(e.createdAt));
+  return rows.map((r) => ({ id: r.id, date: r.date, reversal: r.reversesId !== null }));
+}
 
 /** Buchungen eines Monats mit ihren Zeilen, nur lesend */
 export async function loadJournal(year: number, month: number) {
@@ -187,7 +242,7 @@ export async function loadJournal(year: number, month: number) {
     description: entry.description,
     sourceType: entry.sourceType,
     sourceId: entry.sourceId,
-    // Beleg oder Rechnung einer Verrechnung, Umsatz einer Bankzuordnung
+    // Beleg oder Rechnung einer Verrechnung, Umsatz einer Bankzuordnung, Archivbeleg einer übernommenen Buchung
     ...herkunft(entry),
     reversal: entry.reversesId !== null,
     reversed: reversedIds.has(entry.id),

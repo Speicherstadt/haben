@@ -1,4 +1,5 @@
-import { keepLayout } from "@haben/core";
+import { countsInTotal, keepLayout, TAX_TREATMENTS } from "@haben/core";
+import { deliveryAddressInput } from "./DeliveryAddressFields.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import type { FormEvent } from "react";
@@ -27,8 +28,11 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
     return result.id;
   }
 
+  // ignoreBlocker: Nach dem Speichern, Festschreiben, Kopieren und Löschen fragt VerlassenNachfragen nicht (#2550); `geaendert` kann hier noch der alte Stand sein, React rendert erst nach dem Aufruf
   const openSaved = (savedId: string) =>
-    quote ? navigate({ to: "/angebote/$id", params: { id: savedId } }) : navigate({ to: "/rechnungen/$id", params: { id: savedId } });
+    quote
+      ? navigate({ to: "/angebote/$id", params: { id: savedId }, ignoreBlocker: true })
+      : navigate({ to: "/rechnungen/$id", params: { id: savedId }, ignoreBlocker: true });
 
   const onSave = (event: FormEvent) => {
     event.preventDefault();
@@ -70,7 +74,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
   const deleteNow = () => {
     void run(async () => {
       if (id) await (quote ? removeQuote({ data: id }) : remove({ data: id }));
-      await (quote ? navigate({ to: "/angebote" }) : navigate({ to: "/rechnungen" }));
+      await (quote ? navigate({ to: "/angebote", ignoreBlocker: true }) : navigate({ to: "/rechnungen", ignoreBlocker: true }));
     });
   };
 
@@ -118,8 +122,24 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => P
 export function draftInput(editor: InvoiceEditorFigures): DraftInput {
   const { advanceType, alreadyPaid, bankverbindungId, contactId, contactPersonId, currencyCode, deducted, discount, exchangeRate, exchangeRateDate, foreign } =
     editor;
-  const { format, grossPrices, initial, intro, issueDate, kind, language, lastschrift, mandateId, note, paidOn, paidVia, parsed } = editor;
-  const { paymentMethod, propertyRetention, quote, quoteId, references, schluss, serviceFrom, serviceTo, skonto, special } = editor;
+  const {
+    attachmentsInEInvoice,
+    format,
+    grossPrices,
+    groupedNumbering,
+    initial,
+    intro,
+    issueDate,
+    kind,
+    language,
+    lastschrift,
+    mandateId,
+    note,
+    paidOn,
+    paidVia,
+    parsed,
+  } = editor;
+  const { delivery, paymentMethod, propertyRetention, quote, quoteId, references, schluss, serviceFrom, serviceTo, skonto, special } = editor;
   const { taxDetails, taxNote, taxTreatment, term, termValid, variant } = editor;
   return {
     contactId: contactId || null,
@@ -135,7 +155,10 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     intro,
     note,
     propertyRetention: !quote && propertyRetention,
+    groupedNumbering,
+    attachmentsInEInvoice: !quote && attachmentsInEInvoice,
     ...references,
+    deliveryAddress: deliveryAddressInput(delivery),
     taxTreatment,
     taxDetails,
     exemptionReason: special ? taxNote : "",
@@ -165,7 +188,6 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     paymentTermDays: _term,
     skonto: _skonto,
     format: _format,
-    currency: _currency,
     exchangeRate: _rate,
     exchangeRateDate: _rateDate,
     quoteId: _quote,
@@ -177,5 +199,11 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     ...common
   } = draftInput(editor);
   const quoteLines = keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, ...line }) => line);
-  return { ...common, lines: quoteLines, validUntil, paymentPlan: plan.rows, paymentPlanInConfirmation: plan.rows.length > 0 && planInConfirmation };
+  // Aus jeder Zeile des Plans entsteht eine Abschlagsrechnung; eine Anzahlung mit deutscher Umsatzsteuer gibt es in
+  // Fremdwährung nicht (#516). Ohne deutsche Steuer bleibt der Plan.
+  const germanVat =
+    TAX_TREATMENTS[common.taxTreatment ?? "regulaer"].vatPayable &&
+    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null }) && line.taxRate > 0);
+  const rows = common.currency === "EUR" || !germanVat ? plan.rows : [];
+  return { ...common, lines: quoteLines, validUntil, paymentPlan: rows, paymentPlanInConfirmation: rows.length > 0 && planInConfirmation };
 }

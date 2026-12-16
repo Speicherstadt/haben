@@ -1,9 +1,15 @@
-import { PAYMENT_METHODS, PRICE_MODES, RECURRENCE_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
+import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
+import { INVOICE_RECURRENCE_PATTERN, isRecurringCalendarDate, PAYMENT_METHODS, PRICE_MODES, SERVICE_PERIOD_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
 import { z } from "zod";
 import { draftLineSchema } from "./draft-line.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 
-const isoDate = z.iso.date();
+const isoDate = z.iso.date().refine(isRecurringCalendarDate, "Wähle ein Datum mit einem Jahr von 0001 bis 9999.");
+
+export const recurringIntervalSchema = z
+  .string()
+  .regex(INVOICE_RECURRENCE_PATTERN, "Intervall nicht unterstützt.")
+  .describe("Abstand als Dauer nach ISO 8601: P1W, P2W, P4W oder PnM bzw. PnY mit positiver ganzer Anzahl n.");
 
 export const recurringInputSchema = z.object({
   name: z.string().trim().min(1, "Bezeichnung fehlt").max(200),
@@ -15,17 +21,19 @@ export const recurringInputSchema = z.object({
   intro: z.string().max(2000).default(""),
   note: z.string().max(2000),
   propertyRetention: z.boolean().default(false),
+  /** Positionen gegliedert nummeriert (#2259); die REST-API setzt es nicht */
+  groupedNumbering: z.boolean().default(false),
   taxTreatment: z.enum(TAX_TREATMENT_KEYS),
   exemptionReason: z.string().trim().max(300),
   taxDetails: outgoingTaxDetailsSchema,
   /** Einzelpreise netto oder brutto inkl. USt */
   priceMode: z.enum(PRICE_MODES).default("netto"),
-  lines: z.array(draftLineSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(draftLineSchema).min(1, "Mindestens eine Position").max(BELEG_POSITIONEN_MAX),
   /** Abstand als Dauer nach ISO 8601, etwa P1W oder P3M (#1691) */
-  recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall nicht unterstützt." }),
+  recurrence: recurringIntervalSchema,
   nextDate: isoDate,
   endDate: isoDate.nullable(),
-  servicePeriod: z.enum(["laufend", "vorher", "keiner"]),
+  servicePeriod: z.enum(SERVICE_PERIOD_KEYS),
   mode: z.enum(["entwurf", "festschreiben"]),
   /** Nur mit festschreiben wirksam */
   sendByMail: z.boolean().default(false),
@@ -36,7 +44,7 @@ export const recurringInputSchema = z.object({
 export type RecurringInput = z.input<typeof recurringInputSchema>;
 
 export const recurringPatchSchema = recurringInputSchema
-  .omit({ active: true, mode: true, sendByMail: true })
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true })
   .extend({
     intro: recurringInputSchema.shape.intro.removeDefault(),
     propertyRetention: recurringInputSchema.shape.propertyRetention.removeDefault(),

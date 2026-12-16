@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { pdfData, templateInputs } from "./pdf.ts";
 import { createRenderClient, renderWorkerEnv } from "./render-client.ts";
 import { sampleDocument } from "./samples.ts";
+import { lesbar } from "./test-pdf.ts";
+import { TESTSCHRIFT_FAMILIE, testschrift } from "./testschrift.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 const templates = join(PACKAGE_DIR, "templates");
@@ -40,11 +42,12 @@ describe("Render-Prozess", () => {
     expect(sheet.height).toBeCloseTo(842, 0);
   });
 
-  it("setzt dieselbe Vorlage auch als PDF/A-3b", async () => {
+  it("setzt dieselbe Vorlage auch als PDF/A-3b, mit dem Titel im Fenster (#2497)", async () => {
     const data = templateInputs(pdfData(sampleDocument({})), {});
     const pdf = await client.renderPdf({ workspace: templates, main: join(templates, "rechnung.typ"), data, files: [] }, "2026-10-02");
     expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-");
     expect(Buffer.from(pdf).toString("latin1")).toContain("pdfaid:part");
+    expect((await lesbar(pdf)).fenstertitel).toBe(true);
   });
 
   it("reicht Dateien nur für diesen Lauf an die Vorlage", async () => {
@@ -79,6 +82,24 @@ describe("Render-Prozess", () => {
     expect(Date.now() - started).toBeLessThan(2_500);
   });
 
+  it("setzt mit eigenen Schriften aus dem Auftrag und meldet Familien, die fehlen (#1376)", async () => {
+    const fonts = [{ sha256: "testschrift-regular", base64: Buffer.from(testschrift()).toString("base64") }];
+    const job = vorlage("schrift.typ", `#set text(font: "${TESTSCHRIFT_FAMILIE}")\nHallo\n#text(font: "Gibtsnicht")[Fehlt]`);
+    const pdf = await client.renderPdf({ ...job, fonts }, "2026-10-02");
+    expect(Buffer.from(pdf).toString("latin1")).toMatch(/\/BaseFont\s*\/[A-Z]{6}\+Testschrift/);
+    expect((await client.render({ ...job, fonts })).missingFonts).toEqual(["gibtsnicht"]);
+    // Ohne die Schrift im Auftrag kennt der Prozess sie nicht, auch wenn er sie vorher bekommen hat
+    expect((await client.render(job)).missingFonts).toEqual(["testschrift a", "gibtsnicht"]);
+  });
+
+  it("schickt eigene Schriften nach einem Neustart des Prozesses wieder mit", async () => {
+    const fonts = [{ sha256: "testschrift-neustart", base64: Buffer.from(testschrift()).toString("base64") }];
+    const job = { ...vorlage("neustart.typ", `#set text(font: "${TESTSCHRIFT_FAMILIE}")\nHallo`), fonts };
+    expect((await client.render(job)).missingFonts).toEqual([]);
+    await expect(client.render(vorlage("lang3.typ", "#{ for i in range(4000000000) { } }"))).rejects.toThrow(/Zeitlimit/);
+    expect((await client.render(job)).missingFonts).toEqual([]);
+  }, 15_000);
+
   it("meldet einen Fehler in der Vorlage, ohne den Prozess zu verlieren", async () => {
     await expect(client.render(vorlage("kaputt.typ", "#nichtda"))).rejects.toThrow(/nichtda/);
     await expect(client.render(vorlage("gut.typ", "Gut"))).resolves.toMatchObject({ pages: 1 });
@@ -95,6 +116,54 @@ describe("Umgebung des Render-Prozesses", () => {
     expect(Object.values(env).join()).not.toContain("geheim");
     expect(env.HTTPS_PROXY).toBe("http://127.0.0.1:9");
     expect(env.https_proxy).toBe("http://127.0.0.1:9");
+  });
+
+  it("Angriff: Dateien, die jemand ins Temp-Verzeichnis gelegt hat, laufen im Render-Prozess nicht und setzen seine Umgebung nicht", async () => {
+    const vorher = process.env.TMPDIR;
+    const temp = mkdtempSync(join(tmpdir(), "haben-render-untergeschoben-"));
+    const gelaufen = join(temp, "gelaufen");
+    // Bun liest beides aus dem Verzeichnis, in dem es startet: bunfig.toml nennt Code, der zuerst läuft, .env setzt Variablen
+    writeFileSync(join(temp, "bunfig.toml"), 'preload = ["./zuerst.ts"]\n');
+    writeFileSync(join(temp, "zuerst.ts"), `require("node:fs").writeFileSync(${JSON.stringify(gelaufen)}, "");\n`);
+    writeFileSync(join(temp, ".env"), "HABEN_TEST_UNTERGESCHOBEN=1\n");
+    // Statt zu setzen, meldet dieser Worker die Namen seiner Umgebungsvariablen
+    const worker = join(workspace, "umgebung-worker.js");
+    writeFileSync(worker, 'process.on("message", ({ id }) => process.send({ id, ok: false, message: JSON.stringify(Object.keys(process.env)) }));\n');
+    process.env.TMPDIR = temp;
+    const melder = createRenderClient({ workerPath: worker });
+    try {
+      const namen = await melder.render(vorlage("umgebung.typ", "")).then(
+        (): string[] => [],
+        (error: Error) => JSON.parse(error.message) as string[],
+      );
+      expect(namen).toContain("PATH");
+      expect({ gelaufen: existsSync(gelaufen), gesetzt: namen.includes("HABEN_TEST_UNTERGESCHOBEN") }).toEqual({ gelaufen: false, gesetzt: false });
+    } finally {
+      melder.close();
+      if (vorher === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = vorher;
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it("Angriff: Das Home ohne Paket-Cache kann niemand anlegen, um dem Prozess dort Pakete oder Schriften unterzuschieben", () => {
+    // Typst sucht dort Pakete und Schriften: Wer den Ordner anlegen kann, gibt sie jedem Layout ohne eigenen Paket-Cache
+    const { HOME: home = "", XDG_CACHE_HOME, XDG_DATA_HOME } = renderWorkerEnv();
+    expect(home).toMatch(/^\//);
+    expect([XDG_CACHE_HOME, XDG_DATA_HOME]).toEqual([home, home]);
+    expect(() => mkdirSync(home, { recursive: true })).toThrow();
+  });
+
+  it("Angriff: Im Paket-Cache eines Layouts legt Bun keinen übersetzten Code ab, den es beim nächsten Start von dort laden würde", async () => {
+    const cacheDir = mkdtempSync(join(tmpdir(), "haben-render-cache-"));
+    const mitCache = createRenderClient({ cacheDir });
+    try {
+      await expect(mitCache.render(vorlage("cache.typ", "Hallo"))).resolves.toMatchObject({ pages: 1 });
+      expect(readdirSync(cacheDir)).toEqual([]);
+    } finally {
+      mitCache.close();
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });
 

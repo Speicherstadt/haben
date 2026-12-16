@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from haben_doku_startseite import startseite_umstellen
+from haben_doku_startseite import noindex_aus_sitemap, robots_umstellen, startseite_umstellen
 
 URL = "https://haben.app/"
 
@@ -23,6 +23,9 @@ class Startseite(unittest.TestCase):
             "<url><loc>https://haben.app/bank.html</loc></url>\n"
             "<url><loc>https://haben.app/index.html</loc></url>\n",
             encoding="utf-8",
+        )
+        (self.site / "robots.txt").write_text(
+            "User-agent: *\nAllow: /\n\nSitemap: https://haben.app/sitemap.xml\n", encoding="utf-8"
         )
 
     def tearDown(self):
@@ -46,3 +49,28 @@ class Startseite(unittest.TestCase):
     def test_zweiter_lauf_aendert_nichts(self):
         startseite_umstellen(self.site, URL)
         self.assertEqual(startseite_umstellen(self.site, URL), 0)
+
+    def test_robots_zeigt_auf_eine_andere_adresse_mit_unterpfad(self):
+        self.assertEqual(robots_umstellen(self.site, "https://speicherstadt.org/haben-at/"), 1)
+        self.assertEqual(
+            self.lies("robots.txt"),
+            "User-agent: *\nAllow: /\n\nSitemap: https://speicherstadt.org/haben-at/sitemap.xml\n",
+        )
+
+    def test_robots_mit_der_vorgabe_bleibt_gleich(self):
+        vorher = self.lies("robots.txt")
+        self.assertEqual(robots_umstellen(self.site, URL), 1)
+        self.assertEqual(self.lies("robots.txt"), vorher)
+
+    def test_seiten_mit_noindex_fallen_aus_der_sitemap(self):
+        (self.site / "bank.html").write_text("<head></head>", encoding="utf-8")
+        (self.site / "alt.html").write_text('<meta name="robots" content="noindex">', encoding="utf-8")
+        (self.site / "sitemap.xml").write_text(
+            "<urlset>\n  <url>\n    <loc>https://haben.app/alt.html</loc>\n    <lastmod>2026-12-06</lastmod>\n  </url>\n"
+            "  <url>\n    <loc>https://haben.app/bank.html</loc>\n  </url>\n</urlset>\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(noindex_aus_sitemap(self.site, URL), 1)
+        self.assertNotIn("alt.html", self.lies("sitemap.xml"))
+        self.assertIn("<loc>https://haben.app/bank.html</loc>", self.lies("sitemap.xml"))
+        self.assertEqual(noindex_aus_sitemap(self.site, URL), 0)

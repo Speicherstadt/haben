@@ -65,10 +65,10 @@ export async function correctionBasis(q: Db | Tx, originalId: string, ohne?: str
   const rows = await q
     .select({
       rate: t.rate,
-      base: sql<number>`sum(${t.base})::int`,
-      tax: sql<number>`sum(${t.tax})::int`,
-      originalBase: sql<number>`sum(coalesce(${t.originalBase}, ${t.base}))::int`,
-      originalTax: sql<number>`sum(coalesce(${t.originalTax}, ${t.tax}))::int`,
+      base: sql<number>`sum(${t.base})::bigint`.mapWith(Number),
+      tax: sql<number>`sum(${t.tax})::bigint`.mapWith(Number),
+      originalBase: sql<number>`sum(coalesce(${t.originalBase}, ${t.base}))::bigint`.mapWith(Number),
+      originalTax: sql<number>`sum(coalesce(${t.originalTax}, ${t.tax}))::bigint`.mapWith(Number),
     })
     .from(t)
     .innerJoin(i, eq(i.id, t.invoiceId))
@@ -142,8 +142,19 @@ export async function invoiceTotalsById(ids: string[], q: Db | Tx = db): Promise
   return new Map(ids.map((id) => [id, totalsFromTaxes(rows.filter((r) => r.invoiceId === id))]));
 }
 
+/** Steuerzeile in der Währung der Rechnung: bei Fremdwährung die gespeicherten Originalbeträge */
+const inCurrency = (r: typeof schema.invoiceTaxes.$inferSelect): TaxBreakdown =>
+  r.originalBase === null ? r : { rate: r.rate, base: r.originalBase, tax: r.originalTax ?? 0 };
+
 /** Summen in der Währung der Rechnung, wie auf PDF und XML; bei Euro dieselben wie invoiceTotalsById */
 export async function invoiceDocumentTotals(id: string, q: Db | Tx = db): Promise<InvoiceTotals> {
   const rows = await q.select().from(schema.invoiceTaxes).where(eq(schema.invoiceTaxes.invoiceId, id));
-  return totalsFromTaxes(rows.map((r) => (r.originalBase === null ? r : { rate: r.rate, base: r.originalBase, tax: r.originalTax ?? 0 })));
+  return totalsFromTaxes(rows.map(inCurrency));
+}
+
+/** Summen mehrerer Rechnungen in ihrer jeweiligen Währung, etwa für die Abzüge einer Schlussrechnung (#516) */
+export async function invoiceDocumentTotalsById(ids: string[], q: Db | Tx = db): Promise<Map<string, InvoiceTotals>> {
+  if (ids.length === 0) return new Map();
+  const rows = await q.select().from(schema.invoiceTaxes).where(inArray(schema.invoiceTaxes.invoiceId, ids));
+  return new Map(ids.map((id) => [id, totalsFromTaxes(rows.filter((r) => r.invoiceId === id).map(inCurrency))]));
 }

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { type Browser, chromium, expect, type Page, type Route, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante, LAPTOP, sichtbar, ziehen, zumEnde } from "./kopfzeile.ts";
-import { abgearbeitet, bilder } from "./warten.ts";
+import { abgearbeitet, bilder, gehe, warteAufHydrierung } from "./warten.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Vorschau der Belegeditoren (#357): Split-Button „Vorschau“ im Seitenkopf, Überblendung als <dialog>, Anheften neben
@@ -23,17 +24,16 @@ async function editor(browser: Browser, viewport: { width: number; height: numbe
   const context = await browser.newContext({ viewport, storageState: { ...state, origins } });
   if (modus) await context.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
   const page = await context.newPage();
-  await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   return page;
 }
 
 /** Eine gültige Position; ohne Preis zeigt die Vorschau „[Positionen]“ */
 async function position(p: Page, beschreibung: string): Promise<void> {
-  await p.getByLabel("Beschreibung Position 1").fill(beschreibung);
+  await bezeichnungFeld(p, 1).fill(beschreibung);
   await p.getByLabel("Menge Position 1").fill("2");
-  await p.getByLabel(/Einzelpreis Position 1/).fill("10,00");
+  await p.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
 }
 
 const head = (p: Page) => p.locator(".main > .page-head");
@@ -87,7 +87,7 @@ test("Laptop: Überblendung ohne Verlust von Eingaben und Scrollposition, Fokus 
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   await expect(vorschauKnopf(page)).toBeFocused();
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Überblendung prüfen");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Überblendung prüfen");
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 
   // Auch der Knopf „Schließen“ und ein Klick neben das Blatt schließen
@@ -123,7 +123,7 @@ test("Laptop: per Tastatur anheften, steht beim Scrollen fest, bleibt nach Neula
   await expect(pfeil(page)).toHaveAttribute("aria-expanded", "false");
   await expect(pfeil(page)).toBeFocused();
   await expect(seitenansicht(page).getByLabel("Vorschau der Rechnung")).toContainText("Angeheftet prüfen");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Angeheftet prüfen");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Angeheftet prüfen");
   // Formular und Vorschau nebeneinander, das Formular behält seine Mindestbreite (FORM_MIN_WIDTH)
   const [form, pane] = await Promise.all([page.locator("#invoice-form").boundingBox(), seitenansicht(page).boundingBox()]);
   expect(pane!.x).toBeGreaterThan(form!.x + form!.width);
@@ -160,7 +160,7 @@ test("Laptop: per Tastatur anheften, steht beim Scrollen fest, bleibt nach Neula
 
   // Je Gerät gemerkt
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(seitenansicht(page)).toBeVisible();
   await pfeil(page).click();
   await expect(page.getByRole("menuitem", { name: "Vorschau abheften" })).toBeVisible();
@@ -176,7 +176,7 @@ test("Laptop: per Tastatur anheften, steht beim Scrollen fest, bleibt nach Neula
   await expect(seitenansicht(page)).toHaveCount(0);
   await expect(vorschauKnopf(page)).toBeFocused();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(pfeil(page)).toBeVisible();
   await expect(seitenansicht(page)).toHaveCount(0);
   await page.context().close();
@@ -201,7 +201,7 @@ test("Laptop: angeheftete Vorschau fährt auf Zuruf herein und hinaus, beim Lade
   const page = await editor(browser, LAPTOP);
   await fahrtenZaehlen(page);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
 
   const anheften = async () => {
     await pfeil(page).click();
@@ -215,7 +215,7 @@ test("Laptop: angeheftete Vorschau fährt auf Zuruf herein und hinaus, beim Lade
 
   // Beim Laden steht sie einfach da
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(seitenansicht(page)).toBeVisible();
   // Eine Fahrt meldete ihren Start im Bild nach dem Setzen der Klasse
   await bilder(page);
@@ -240,8 +240,10 @@ test("Scrollleiste, die Platz braucht (Windows, Linux): Überblendung reicht bis
   // Playwright blendet Scrollleisten sonst aus; ein eigener Browser, weil sich das je Test nicht umstellen lässt
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
   const page = await editor(browser, LAPTOP);
-  await page.addStyleTag({ content: "html::-webkit-scrollbar { width: 15px; background: #ccc; }" });
-  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(LAPTOP.width - 15);
+  // Die Leiste der App selbst braucht Platz (klassische Breite am Fensterrand, styles.css am Anfang); früher
+  // simulierte ::-webkit-scrollbar eine breite, aber Chromium ignoriert die Pseudoelemente, sobald
+  // scrollbar-color oder scrollbar-width nicht mehr auto ist (am Fensterrand färbt :root, innen stellt * dünn)
+  expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBeGreaterThan(0);
   const formular = () => page.locator("#invoice-form").evaluate((form) => form.getBoundingClientRect().width);
   const vorher = await formular();
 
@@ -375,9 +377,8 @@ test("Gesperrter Speicher: Der Editor öffnet, Anheften gilt bis zum Neuladen", 
   const page = await context.newPage();
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto("/rechnungen/neu");
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByLabel("Beschreibung Position 1")).toBeVisible();
+  await gehe(page, "/rechnungen/neu");
+  await expect(bezeichnungFeld(page, 1)).toBeVisible();
   await pfeil(page).click();
   await page.getByRole("menuitem", { name: "Neben Formular anheften" }).click();
   await expect(seitenansicht(page)).toBeVisible();
@@ -461,7 +462,7 @@ test("Überblendung: Ein Fokus, den man während der Fahrt hinaus setzt, bleibt"
   await lageNachDerFahrt(page);
   await page.keyboard.press("Escape");
   // Die Leiste fährt noch; wer schon ins Formular klickt, tippt sonst ins Leere
-  const feld = page.getByLabel("Beschreibung Position 1");
+  const feld = bezeichnungFeld(page, 1);
   await feld.focus();
   await expect(dialog(page)).toHaveCount(0);
   // Nach der Fahrt ist der Dialog aus dem DOM; dann darf der Fokus nicht zurückspringen

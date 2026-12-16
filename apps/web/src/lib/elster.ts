@@ -14,26 +14,23 @@ export interface AbgabePille {
 }
 
 /**
- * Stand einer Jahreserklärung für die Pille: in Haben übermittelt, außerhalb abgegeben, nicht geschuldet oder offen. Bei der
- * Einkommensteuererklärung ist „offen“ ohne Übermittlung aus Haben und ohne Vermerk keine Pflicht, sondern der Normalfall,
- * und die Pille sagt das neutral (#869). Nicht geschuldet ist die Umsatzsteuererklärung eines Kleinunternehmers ab 2024
- * (§ 18 Abs. 3 UStG): Ohne Sendung und Vermerk ist dann nichts zu tun.
+ * Stand einer Jahreserklärung für die Pille: in Haben übermittelt, außerhalb abgegeben, nicht geschuldet oder offen. Nicht
+ * geschuldet ist die Umsatzsteuererklärung eines Kleinunternehmers ab 2024 (§ 18 Abs. 3 UStG): Ohne Sendung und Vermerk ist
+ * dann nichts zu tun.
  */
 export function abgabePille({
   sent,
   submitted,
-  verwaltet = true,
   geschuldet = true,
 }: {
   sent: string | Date | null;
   submitted: { filedOn: string | null } | null;
-  verwaltet?: boolean;
   geschuldet?: boolean;
 }): AbgabePille {
   if (sent) return { ok: true, text: `Übermittelt am ${formatDate(sent)}` };
   if (submitted) return { ok: true, text: `Außerhalb abgegeben${submitted.filedOn ? ` am ${formatDate(submitted.filedOn)}` : ""}` };
   if (!geschuldet) return { ok: true, text: "Keine Erklärung nötig" };
-  return { ok: false, text: verwaltet ? "Noch nicht übermittelt" : "Nicht aus Haben übermittelt" };
+  return { ok: false, text: "Noch nicht übermittelt" };
 }
 
 /** Antwort von ERiC als Meldung; `sentText` sagt, was nach der Echtsendung passiert ist */
@@ -60,14 +57,11 @@ export function zahllastFakt(cents: number): ConfirmFact {
 
 /**
  * Faktenzeile vor dem Senden einer Jahreserklärung: das Ergebnis, das sie dem Finanzamt nennt, immer ohne Vorzeichen
- * (Abschlusszahlung oder Erstattung, Gewinn oder Verlust). Bei der Einkommensteuer ist es der Gewinn aus der EÜR; ohne
- * Buchungen sagt eine 0 nichts über den Gewinn, dann entfällt die Zeile (#869).
+ * (Abschlusszahlung oder Erstattung, Gewinn oder Verlust).
  */
-export function jahresergebnisFakt(form: "ust" | "euer" | "est", cents: number): ConfirmFact | null {
+export function jahresergebnisFakt(form: "ust" | "euer", cents: number): ConfirmFact {
   if (form === "ust") return { label: cents < 0 ? "Erstattung" : "Abschlusszahlung", value: formatEuro(Math.abs(cents)), strong: true };
-  if (form === "est" && cents === 0) return null;
-  const art = cents < 0 ? "Verlust" : "Gewinn";
-  return { label: form === "est" ? `${art} laut EÜR` : art, value: formatEuro(Math.abs(cents)), strong: true };
+  return { label: cents < 0 ? "Verlust" : "Gewinn", value: formatEuro(Math.abs(cents)), strong: true };
 }
 
 /** Wohin eine Nachricht oder neue Bankverbindung geht; eine falsche Steuernummer soll vor dem Senden auffallen */

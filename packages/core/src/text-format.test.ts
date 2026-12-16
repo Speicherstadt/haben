@@ -41,6 +41,7 @@ describe("Einfache Textformatierung", () => {
       "document.__draft__.txt",
       "https://example.org/_datei_",
       "C:\\_archiv_\\2026",
+      "(/srv/2026-*alt*)",
       "2 * 3 = 6",
       "* offen",
       "_offen",
@@ -95,5 +96,59 @@ describe("Kursiv und unterstrichen zusammen", () => {
   it("lässt nicht geschlossene und vier Unterstriche wörtlich", () => {
     expect(parseTextFormatting("___x")).toEqual([{ text: "___x", bold: false, italic: false, underline: false }]);
     expect(parseTextFormatting("____x____")).toEqual([{ text: "____x____", bold: false, italic: false, underline: false }]);
+  });
+});
+
+describe("Text in Backticks und Rückstriche (#2102)", () => {
+  const plain = (text: string) => [run(text)];
+
+  it("lässt Text in Backticks wörtlich, ohne die Backticks: keine Auszeichnung, keine Escapes, keine Pfad-Erkennung", () => {
+    expect(parseTextFormatting("`*nicht fett*`")).toEqual(plain("*nicht fett*"));
+    expect(parseTextFormatting("Pfad `C:\\Projekte\\_alt\\` und `\\\\server\\_x`")).toEqual(plain("Pfad C:\\Projekte\\_alt\\ und \\\\server\\_x"));
+    expect(parseTextFormatting("`\\*` und `__x__`")).toEqual(plain("\\* und __x__"));
+    expect(plainFormattedText("Feld `*_name_*` ausfüllen")).toBe("Feld *_name_* ausfüllen");
+  });
+
+  it("übernimmt in einer Auszeichnung deren Stil, der Inhalt bleibt wörtlich", () => {
+    expect(parseTextFormatting("*fett `x*y` fett*")).toEqual([run("fett x*y fett", { bold: true })]);
+    expect(parseTextFormatting("_`*a*`_ und *`b`*")).toEqual([run("*a*", { italic: true }), run(" und "), run("b", { bold: true })]);
+  });
+
+  it("braucht ein Gegenstück in derselben Zeile, Inhalt und Wortgrenzen; sonst bleiben die Backticks stehen", () => {
+    for (const text of ["ein ` Backtick", "`offen", "leer `` hier", "`a\nb`", "Rock`n`Roll", "geht`s gut, `nicht`s", "`a`b"]) {
+      expect(parseTextFormatting(text), text).toEqual(plain(text));
+    }
+    expect(parseTextFormatting("(`*x*`), `y`.")).toEqual(plain("(*x*), y."));
+  });
+
+  it("schreibt mit \\` den Backtick als Text", () => {
+    // Wie bei `\\*`: Vor einem Rückstrich schließt kein Zeichen, darum mit Leerzeichen
+    expect(parseTextFormatting("\\` *fett* \\`")).toEqual([run("` "), run("fett", { bold: true }), run(" `")]);
+    expect(parseTextFormatting("\\`nicht\\` wörtlich")).toEqual(plain("`nicht` wörtlich"));
+  });
+
+  it("liest \\\\ vor *, _ oder | immer als Rückstrich, auch am Wortanfang und in einem Wort, das wie ein Pfad aussieht", () => {
+    expect(parseTextFormatting("\\\\*")).toEqual(plain("\\*"));
+    expect(parseTextFormatting("x\\\\*")).toEqual(plain("x\\*"));
+    expect(parseTextFormatting("\\\\_x_")).toEqual(plain("\\_x_"));
+    expect(parseTextFormatting("a \\\\|")).toEqual(plain("a \\|"));
+    expect(parseTextFormatting("Ordner\\\\_alt")).toEqual(plain("Ordner\\_alt"));
+  });
+
+  it("lässt Pfade ohne \\\\ vor *, _ oder | wie bisher wörtlich", () => {
+    for (const text of ["C:\\Projekte\\_alt\\", "\\\\server\\freigabe", "\\\\server\\_x", "a\\\\b", "\\\\", "/home/_x_/"]) {
+      expect(parseTextFormatting(text), text).toEqual(plain(text));
+    }
+  });
+});
+
+describe("Pfad hinter Schlusszeichen, die vor ihm stehen", () => {
+  // `.` hinter `__` ist ein Pfad, `\\*` sein Ende; das `__` davor schließt keine Auszeichnung um den Pfad
+  it("verdoppelt keinen Text", () => {
+    expect(plainFormattedText("__`_2 ___.\\\\*")).toBe("__`_2 ___.\\*");
+  });
+
+  it("kommt zum Ende des Texts", () => {
+    expect(parseTextFormatting("__`_2 t__.\\\\*")).toEqual([run("__`"), run("2 t", { italic: true }), run("_.\\*")]);
   });
 });

@@ -22,7 +22,7 @@ import { ACCOUNTS, type Kontenrahmen, type Privatteil } from "./posting.ts";
  * apps/web); die Form allein unterscheidet keine Versionen.
  */
 
-const SELBST_GESCHULDET: ReadonlySet<string> = new Set(["RC13bEU", "RC13bDrittland", "IGE19", "IGE7"]);
+const SELBST_GESCHULDET: ReadonlySet<string> = new Set(["RC13bEU", "RC13bDrittland", "RC13bInland", "IGE19", "IGE7"]);
 
 /**
  * Privater Teil (Netto und Steuer) je Steuerschlüssel eines Erwerbs, aus den Beträgen und dem Privatanteil des Belegs, je

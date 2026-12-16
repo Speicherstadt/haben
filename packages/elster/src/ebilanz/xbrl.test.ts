@@ -93,6 +93,60 @@ describe("E-Bilanz: Summen nach den Rechenregeln der Taxonomie 6.9", () => {
     expect(xml).toContain('<de-gcd:genInfo.company.id.shareholder.name contextRef="D-AKTJAHR" xsi:nil="true"/>');
   });
 
+  // Leer (xsi:nil) lehnt ERiC die angekündigte GuV ab: „Zum angekündigten Berichtsbestandteil '…GuV' liegen keine
+  // werthaltigen Angaben vor“; mit 0 nimmt es sie an (ERiC 45.2.6.0, eric-ebilanz.test.ts, #2523)
+  it("schreibt den Jahresüberschuss eines Jahres ohne Buchung in der GuV mit 0, ab 6.10 mit Eintrag ohne Konto (#2523)", () => {
+    const ohneGuV = { ...gmbh, bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 100_000 }, anlagen: [] };
+    const jahresueberschuss = '<de-gaap-ci:is.netIncome contextRef="D-AKTJAHR" unitRef="EUR" decimals="2">0.00</de-gaap-ci:is.netIncome>';
+    expect(buildEbilanzXml(ohneGuV)).toContain(jahresueberschuss);
+
+    const konten = [
+      { account: "1200", name: "Bank", position: "bs.ass.currAss.cashEquiv.bank", betrag: 100_000 },
+      { account: "0800", name: "Gezeichnetes Kapital", position: "bs.eqLiab.equity.subscribed.corp", betrag: 100_000 },
+    ];
+    const xml = buildEbilanzXml({ ...ohneGuV, year: 2027, taxonomie: "6.10", konten });
+    expect(xml).toContain(jahresueberschuss);
+    const nachweis = xml.match(/<de-gaap-ci:detailedInformation\.accountBalances>.*?<\/de-gaap-ci:detailedInformation\.accountBalances>/g) ?? [];
+    const zumErgebnis = nachweis.filter((e) => e.includes(">de-gaap-ci:is.netIncome<"));
+    expect(zumErgebnis).toHaveLength(1);
+    expect(zumErgebnis[0]).toContain('accountNumber xsi:nil="true"');
+    expect(zumErgebnis[0]).toContain('unitRef="EUR" decimals="2">0.00<');
+    expect(zumErgebnis[0]).toContain('notPossible contextRef="D-AKTJAHR">true<');
+  });
+
+  // Gegenstück zu #2523 für die CI, die ohne ERiC läuft: Mit Buchungen in der GuV bleibt der Jahresüberschuss die Summe der
+  // GuV, auch 0, wenn sich Erträge und Aufwendungen aufheben; dann belegen ihn seine Unterpositionen, kein Eintrag ohne Konto
+  it.each(["6.9", "6.10"] as const)("lässt den Jahresüberschuss einer GuV mit Buchungen, wie die GuV ihn ergibt (%s)", (taxonomie) => {
+    const erloese = "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT";
+    const sonstige = "is.netIncome.regular.operatingTC.otherCost.miscellaneous";
+    const mitGuV = (erloes: number, aufwand: number) => ({
+      ...gmbh,
+      year: taxonomie === "6.9" ? 2025 : 2027,
+      taxonomie,
+      werte: {
+        "bs.ass.currAss.cashEquiv.bank": 100_000 + erloes - aufwand,
+        "bs.eqLiab.equity.subscribed.corp": 100_000,
+        "bs.eqLiab.equity.netIncome": erloes - aufwand,
+        [erloese]: erloes,
+        [sonstige]: aufwand,
+      },
+      konten: [
+        { account: "1200", name: "Bank", position: "bs.ass.currAss.cashEquiv.bank", betrag: 100_000 + erloes - aufwand },
+        { account: "0800", name: "Gezeichnetes Kapital", position: "bs.eqLiab.equity.subscribed.corp", betrag: 100_000 },
+        { account: "8400", name: "Erlöse 19 % USt", position: erloese, betrag: erloes },
+        { account: "4900", name: "Sonstige betriebliche Aufwendungen", position: sonstige, betrag: aufwand },
+      ],
+      bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 100_000 },
+      anlagen: [],
+    });
+    const jahresueberschuss = (betrag: string) =>
+      `<de-gaap-ci:is.netIncome contextRef="D-AKTJAHR" unitRef="EUR" decimals="2">${betrag}</de-gaap-ci:is.netIncome>`;
+    expect(buildEbilanzXml(mitGuV(1_000_000, 690_000))).toContain(jahresueberschuss("3100.00"));
+    const aufgehoben = buildEbilanzXml(mitGuV(500_000, 500_000));
+    expect(aufgehoben).toContain(jahresueberschuss("0.00"));
+    expect(aufgehoben).not.toContain(">de-gaap-ci:is.netIncome<");
+  });
+
   it("lehnt einen Anlagenspiegel ab, dessen Buchwert nicht zur Bilanz passt", () => {
     expect(() =>
       buildEbilanzXml({
@@ -103,6 +157,19 @@ describe("E-Bilanz: Summen nach den Rechenregeln der Taxonomie 6.9", () => {
         ],
       }),
     ).toThrow("Anlagenspiegel");
+  });
+
+  it("weist Sonder-AfA getrennt von der planmäßigen AfA im Anlagenspiegel aus", () => {
+    const position = "bs.ass.fixAss.tan.otherEquipm.passengerCars";
+    const xml = buildEbilanzXml({
+      ...gmbh,
+      werte: { [position]: 750_000, "bs.eqLiab.equity.subscribed.corp": 750_000 },
+      bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 750_000 },
+      anlagen: [{ position, akAnfang: 0, zugaenge: 1_000_000, abgaenge: 0, afaAnfang: 0, afaJahr: 250_000, sonderAfa: 200_000, afaAbgaenge: 0 }],
+    });
+    const context = `contextRef="D-AS-${position}" unitRef="EUR" decimals="2"`;
+    expect(xml).toContain(`accDepr.DeprPeriod.regular ${context}>500.00<`);
+    expect(xml).toContain(`accDepr.DeprPeriod.impairment ${context}>2000.00<`);
   });
 
   it("Absender im Format des Übertragungsprotokolls", () => {

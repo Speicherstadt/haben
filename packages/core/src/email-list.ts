@@ -16,8 +16,3 @@ export function splitEmails(value: string | null | undefined): string[] {
 export function joinEmails(list: string[]): string {
   return list.join(", ");
 }
-
-/** Erste Adresse: für die E-Rechnung, die nur eine elektronische Adresse des Käufers kennt (BT-49) */
-export function firstEmail(value: string | null | undefined): string {
-  return splitEmails(value)[0] ?? "";
-}

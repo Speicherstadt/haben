@@ -2,6 +2,7 @@ import { formatEuro, formatPercent, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
@@ -159,14 +160,13 @@ export function NeueAusschuettung() {
         <div className="form-row cols-2">
           <Field label="Datum des Beschlusses" error={pruefung.error("beschluss")}>
             {(control) => (
-              <input
+              <DatumFeld
                 {...control}
-                type="date"
                 value={beschluss}
-                onChange={(e) => {
-                  setBeschluss(e.target.value);
+                onChange={(wert) => {
+                  setBeschluss(wert);
                   // Meist beschließt die Gesellschafterversammlung über den Gewinn des Vorjahres
-                  if (!jahrSelbstGesetzt && /^\d{4}-/.test(e.target.value)) setGeschaeftsjahr(String(Number(e.target.value.slice(0, 4)) - 1));
+                  if (!jahrSelbstGesetzt && /^\d{4}-/.test(wert)) setGeschaeftsjahr(String(Number(wert.slice(0, 4)) - 1));
                   setVorschlag(null);
                 }}
                 required
@@ -175,12 +175,11 @@ export function NeueAusschuettung() {
           </Field>
           <Field label="Auszahlungstag laut Beschluss (optional)" error={pruefung.error("auszahlungstag")}>
             {(control) => (
-              <input
+              <DatumFeld
                 {...control}
-                type="date"
                 value={auszahlungstag}
-                onChange={(e) => {
-                  setAuszahlungstag(e.target.value);
+                onChange={(wert) => {
+                  setAuszahlungstag(wert);
                   setVorschlag(null);
                 }}
               />

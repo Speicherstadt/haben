@@ -33,6 +33,7 @@ export interface BareinnahmeAngabe {
   steuersatz: BasisPoints;
 }
 
+// Eigene Behandlungen und Sätze (19 % oder 7 %, ohne 0 %), nicht die Eigenschaften aus TAX_TREATMENTS (#2557)
 const SAETZE = [1900, 700] as const;
 
 /** Was die Bareinnahme verhindert; null = buchbar. kleinunternehmer: Stand am Tag der Bareinnahme */

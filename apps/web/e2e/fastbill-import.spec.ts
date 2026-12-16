@@ -1,13 +1,14 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { zipSync } from "fflate";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Umzug aus FastBill: verbundener Zugang, Ausgaben und Einnahmen, deren Beleg FastBill nur im Browser herausgibt, Skript kopieren, ZIP
- * hochladen und den Rest ohne Beleg freigeben, dazu der Weg zu den Artikeln, in eigener, leerer Datenbank (Projekt „fastbill-import“, e2e/durchlaeufe.ts).
+ * hochladen und den Rest ohne Beleg freigeben, Buchungsstapel per Skript (#2027), dazu der Weg zu den Artikeln, in eigener, leerer Datenbank (Projekt „fastbill-import“, e2e/durchlaeufe.ts).
  * Den Abruf über die API prüfen die Postgres-Tests in modules/archiv; hier stellt die Datenbank seinen Stand nach, damit kein
  * Test eine Adresse von FastBill aufruft.
  */
@@ -25,7 +26,7 @@ function verschluesseln(text: string): Buffer {
 }
 
 async function abrufNachstellen() {
-  const sql = postgres(databaseUrlFuer("fastbill-import"), { max: 1 });
+  const sql = testClient(databaseUrlFuer("fastbill-import"), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;
@@ -49,7 +50,7 @@ test("FastBill: wartende Belege von Ausgaben und Einnahmen per Skript nachreiche
   await abrufNachstellen();
   await gehe(page, "/archiv");
 
-  await expect(page.getByRole("radio", { name: "FastBill", exact: true })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Bisherige Buchhaltung" })).toContainText("FastBill");
   await expect(page.getByText("Verbunden mit inhaber@example.de")).toBeVisible();
   await expect(page.getByText(/Tarif Pro, 500 Anfragen pro Stunde/)).toBeVisible();
   // Solange Ausgaben oder Einnahmen auf ihren Beleg warten, ist das Jahr nicht vollständig
@@ -59,10 +60,10 @@ test("FastBill: wartende Belege von Ausgaben und Einnahmen per Skript nachreiche
 
   const kasten = page.getByRole("region", { name: "Belege, die FastBill nur im Browser herausgibt" });
   await expect(kasten.locator(".progress-facts")).toContainText("warten auf Beleg2");
-  // Die Liste nennt, ob ein Eintrag Ausgabe oder Einnahme ist
-  await kasten.getByText("2 Einträge ohne Beleg").click();
-  await expect(kasten.getByRole("listitem").filter({ hasText: "L-881" })).toContainText("Ausgabe · 15.02.2024 · L-881 · Software Beispiel");
-  await expect(kasten.getByRole("listitem").filter({ hasText: "GS-2024-4" })).toContainText("Einnahme · 01.03.2024 · GS-2024-4 · Plattform Beispiel GmbH");
+  // Die Liste steht offen (#355) und nennt, ob ein Eintrag Ausgabe oder Einnahme ist
+  await expect(kasten.getByRole("heading", { name: "2 Einträge ohne Beleg" })).toBeVisible();
+  await expect(kasten.getByText(/Ausgabe · 15\.02\.2024 · L-881 · Software Beispiel/)).toBeVisible();
+  await expect(kasten.getByText(/Einnahme · 01\.03\.2024 · GS-2024-4 · Plattform Beispiel GmbH/)).toBeVisible();
   // Das Skript bekommt die Download-Adressen der wartenden Einträge eingesetzt; die Einnahme mit eigener Kennung
   await kasten.getByRole("button", { name: "Skript kopieren" }).click();
   await expect(kasten.getByRole("button", { name: "Kopiert" })).toBeVisible();
@@ -89,6 +90,50 @@ test("FastBill: wartende Belege von Ausgaben und Einnahmen per Skript nachreiche
   await expect(kasten.getByRole("button", { name: "Skript kopieren" })).toHaveCount(0);
   // Wartet kein Eintrag mehr, muss der Kasten weiter sagen, dass erst „Erneut abrufen“ sie ins Archiv bringt
   await expect(kasten.getByRole("status")).toContainText("2 Einträge kommen beim nächsten Abruf ins Archiv: Starte in Schritt 2 „Erneut abrufen“.");
+
+  // Buchungsstapel per Skript (#2027): Für 2024 hat Haben Daten aus FastBill, aber noch keinen Stapel
+  // Eingeklappt, die fehlenden Jahre in der Überschrift
+  const datev = page.getByRole("region", { name: "Buchungsstapel per Skript holen" });
+  await expect(datev).toContainText("fehlen: 2024");
+  await expect(datev.getByRole("button", { name: "Skript kopieren" })).toBeHidden();
+  await datev.getByText("Buchungsstapel per Skript holen").click();
+  // Jedes fehlende Jahr ist angehakt; ohne Jahr gibt es kein Skript
+  const jahr2024 = datev.getByRole("group", { name: "Jahre fürs Skript" }).getByRole("checkbox", { name: "2024" });
+  await expect(jahr2024).toBeChecked();
+  await jahr2024.uncheck();
+  await datev.getByRole("button", { name: "Skript kopieren" }).click();
+  await expect(datev.getByText("Hake mindestens ein Jahr an.")).toBeVisible();
+  await jahr2024.check();
+  await datev.getByRole("button", { name: "Skript kopieren" }).click();
+  await expect(datev.getByRole("button", { name: "Kopiert" })).toBeVisible();
+  const datevSkript = await page.evaluate(() => navigator.clipboard.readText());
+  expect(datevSkript).toContain("})([2024]);");
+  const stapel = Buffer.from(
+    [
+      '"EXTF";700;21;"Buchungsstapel";13;;;"FB";"";"";1001;12345;20240101;4;20240101;20241231;"FastBill";"";1;0;0;"EUR";;"";;;"";;;"";',
+      "Umsatz;Soll-/Haben-Kennzeichen;WKZ Umsatz;Kurs;Basisumsatz;WKZ Basisumsatz;Konto;Gegenkonto (ohne BU-Schlüssel);BU-Schlüssel;Belegdatum;Belegfeld 1;Belegfeld 2;Skonto;Buchungstext",
+      '5,95;"S";"EUR";;;;4980;1200;;1502;"L-881";;;"Software Beispiel"',
+    ].join("\r\n"),
+  );
+  const datevManifest = Buffer.from(
+    JSON.stringify({
+      format: "haben-fastbill-datev",
+      version: 1,
+      createdAt: "2026-11-30T10:00:00.000Z",
+      jahre: [
+        { jahr: 2023, buchungen: 0 },
+        { jahr: 2024, datei: "EXTF_2024.csv", buchungen: 1 },
+      ],
+    }),
+  );
+  const datevZip = Buffer.from(zipSync({ "manifest.json": datevManifest, "EXTF_2024.csv": stapel }));
+  // Die ZIP geht durch den normalen Upload in Schritt 4, der sie am Manifest erkennt
+  await page.getByLabel("Dateien für das Archiv").setInputFiles({ name: "fastbill-datev.zip", mimeType: "application/zip", buffer: datevZip });
+  await page.getByRole("button", { name: "Ins Archiv legen" }).click();
+  await expect(page.getByText("EXTF_2024.csv: archiviert, 1 Buchung übernommen.")).toBeVisible();
+  await expect(page.getByText("fastbill-datev.zip: ohne Buchungen in FastBill: 2023.")).toBeVisible();
+  // Liegt für jedes Jahr ein Stapel, entfällt der Abschnitt
+  await expect(datev).toHaveCount(0);
 
   // Artikel kommen über den CSV-Import; „Aus FastBill holen“ ruft FastBill auf und bleibt deshalb ungeklickt
   await page.getByRole("region", { name: "Artikel", exact: true }).getByRole("link", { name: "Artikel aus FastBill übernehmen" }).click();

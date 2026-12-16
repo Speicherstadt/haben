@@ -77,6 +77,38 @@ describe.skipIf(!testDatabaseUrl)("Neues Anzahlungsverfahren zum historischen St
     return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
   }
 
+  // #2587: Der Zahlungsbetrag kommt aus einer bigint-Spalte. Die gespeicherten Nettoanteile der Teilzahlungen müssen
+  // gelten; rechnet der Leser anteilig nach, steht ein Cent zu viel in den erhaltenen Anzahlungen (11267+11266+11267).
+  it("nimmt den gespeicherten Nettoanteil der Teilzahlungen, nicht die anteilige Rundung", async () => {
+    const draft = await invoices.createDraft(actor, {
+      contactId,
+      issueDate: "2025-12-01",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      variant: "abschlag",
+      advanceType: "anzahlung",
+      lines: [{ description: "Anzahlung vor Leistung", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }],
+    });
+    const invoice = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    // 3.967 + 3.967 + 3.966 = 11.900; anteilig gerechnet ergäbe jede Rate 3.334 Cent netto, zusammen einen Cent zu viel
+    for (const [date, amount] of [
+      ["2026-01-05", 3967],
+      ["2026-01-06", 3967],
+      ["2026-01-07", 3966],
+    ] as const)
+      await bank.createCashInvoiceEntry(actor, { invoiceId: invoice.id, date, amount }, "2026-01-10");
+    const gespeichert = await sql<{ net: number }[]>`
+      select sum((share ->> 'base')::int)::int as net
+        from cash_entries, jsonb_array_elements(tax_shares) share
+       where invoice_id = ${invoice.id}`;
+    const stand = await reader("2026-01-10");
+    expect(summary(stand).netAdvances).toBe(10_000);
+    expect(summary(stand).netAdvances).toBe(gespeichert[0]!.net);
+  });
+
   it("führt eine neue unbezahlte Anforderung auch ohne irgendeine Journalbuchung im eigenen Umfang", async () => {
     const invoice = await advance();
     expect(await sql`select id from journal_entries`).toEqual([]);

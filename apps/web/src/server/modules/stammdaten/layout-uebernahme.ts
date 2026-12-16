@@ -5,6 +5,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { checkLayout, LayoutError, LayoutPaketFehltError } from "./layout-pruefung.ts";
 import { checkLimits, checkSource, cleanName, envLimits, type LayoutArt, type LayoutLimits } from "./layouts.ts";
 import { type LayoutPackage, packageSpec } from "./paket-download.ts";
+import { fontsForRender } from "./schriften.ts";
 
 /**
  * Layout aus der Einstellungsdatei einer anderen Instanz (#488) in der Transaktion des Aufrufers, mit seiner ID, damit die
@@ -55,7 +56,7 @@ export async function insertImportedLayout(
  */
 async function brauchtPakete(layout: { id: string; source: string; art: LayoutArt }, roots: readonly LayoutPackage[]): Promise<boolean> {
   try {
-    await checkLayout({ id: layout.id, source: layout.source, art: layout.art });
+    await checkLayout({ id: layout.id, source: layout.source, art: layout.art }, await fontsForRender());
     return false;
   } catch (error) {
     const imQuelltext = new Set(roots.map(packageSpec));

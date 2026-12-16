@@ -35,12 +35,19 @@ jobs:
       contents: read
       packages: read # der Image-Test der CI liest den Build-Cache, schreibt ihn aber nicht
 
+  # Vollprüfung (alle Seiten in barrierefreiheit.spec.ts, handy-webkit, Schnellsuche-Messung) vor jedem Release,
+  # auch wenn tested-on-main die reguläre CI auf main schon gesehen hat
+  checks-voll:
+    uses: ./.github/workflows/ci-voll.yml
+    permissions:
+      contents: read
+
   # Die Erweiterung „Haben für Mein ELSTER“ als ZIP fürs GitHub-Release, im Format der anderen Erweiterungen
   # (Artefakt extension mit <name>-chrome-<version>.zip): so kann browser-extension-stores.yml aus firsttris/workflows
   # sie später auch in den Chrome Web Store bringen
   erweiterung:
-    needs: [tested, checks]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.tested.result == 'success' && needs.checks.result != 'failure' }}
+    needs: [tested, checks, checks-voll]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -56,13 +63,34 @@ jobs:
           path: ${{ runner.temp }}/haben-fuer-mein-elster-chrome-*.zip
           if-no-files-found: error
 
+  # Registrierungsnummer für FinTS (#2423): Ohne das Secret entstünde ein Image ohne Nummer, und der Lauf wäre trotzdem
+  # grün (build-push-action warnt nur). Ein zweiter Lauf desselben Commits holte die Schicht ohne Nummer aus dem
+  # Build-Cache. Deshalb bricht das Release der App hier ab, bevor ihr Image gebaut ist (die Images für Backup,
+  # Datenbank und Firmenportal hängen nicht daran). Ein Fork baut ohne Nummer weiter.
+  fints-nummer:
+    if: github.repository == 'Speicherstadt/haben'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Secret FINTS_PRODUKT_ID ist gesetzt und kann eine Nummer sein
+        env:
+          FINTS_PRODUKT_ID: ${{ secrets.FINTS_PRODUKT_ID }}
+        run: |
+          # Der ganze Wert, nicht je Zeile: Von einem mehrzeiligen Secret nähme der Build nur die erste Zeile oder keine
+          if [[ ! "${FINTS_PRODUKT_ID%$'\n'}" =~ ^[0-9A-Za-z]{1,25}$ ]]; then
+            echo "::error::Das Secret FINTS_PRODUKT_ID fehlt oder ist keine Registrierungsnummer (bis 25 Buchstaben und Ziffern)."
+            exit 1
+          fi
+
   # Secrets mit Namen statt `inherit`: `inherit` reicht nur an Workflows desselben Owners, firsttris/workflows
-  # gehört seit dem Umzug nach Speicherstadt einem anderen (wie Speicherstadt/kontext#276)
+  # gehört seit dem Umzug nach Speicherstadt einem anderen (wie Speicherstadt/kontext#276). DOCKER_PAT liegt im
+  # Environment release, das der Docker-Release setzt; übergeben werden muss es trotzdem, sonst ist es dort leer
+  # (docs/entwicklung.md, „Veröffentlichen“)
   docker:
-    needs: [tested, checks, erweiterung]
-    # Die Prüfungen liefen durch oder waren nicht nötig; ohne Tag (Start von Hand, :edge) fehlt die Erweiterung
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.erweiterung.result != 'failure' }}
-    uses: firsttris/workflows/.github/workflows/docker-release.yml@83964dcf916e4241fabb68488676ef4dcd610c3b # main
+    needs: [tested, checks, checks-voll, erweiterung, fints-nummer]
+    # Die Prüfungen liefen durch oder waren nicht nötig; ohne Tag (Start von Hand, :edge) fehlt die Erweiterung, im
+    # Fork die Prüfung der FinTS-Nummer
+    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' && needs.erweiterung.result != 'failure' && (needs.fints-nummer.result == 'success' || needs.fints-nummer.result == 'skipped') }}
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben
       # haben status nennt den Commit des Images (#887), auch bei :edge und :next
@@ -75,6 +103,9 @@ jobs:
       release-artifact: extension
     secrets:
       DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+      # Registrierungsnummer für FinTS (#2423) als Build-Secret, nicht als build-args: Die bleiben im Image sichtbar.
+      # Auch :edge und :next bekommen sie, sie sind unverändert aus diesem Repository gebaut
+      BUILD_SECRETS: fints_produkt_id=${{ secrets.FINTS_PRODUKT_ID }}
     permissions:
       contents: write
       packages: write
@@ -90,9 +121,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      # pruefsumme.ts lädt @speicherstadt/gobd-kern aus apps/web/node_modules (#2534); ohne Install-Skripte, der Job darf schreiben
+      - run: bun install --frozen-lockfile --ignore-scripts
       - name: Sollbestand anhängen, Prüfsumme in die Release Notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -147,9 +182,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker-backup:
-    needs: [tested, checks]
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' }}
-    uses: firsttris/workflows/.github/workflows/docker-release.yml@5011fb6bf2b7423d211ecffa82218ba067fb5fed # main
+    needs: [tested, checks, checks-voll]
+    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben-backup
       description: "Backup für Haben: pg_dump und Belegdateien, verschlüsselt mit restic"
@@ -166,9 +201,9 @@ jobs:
       packages: write
 
   docker-db:
-    needs: [tested, checks]
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' }}
-    uses: firsttris/workflows/.github/workflows/docker-release.yml@5011fb6bf2b7423d211ecffa82218ba067fb5fed # main
+    needs: [tested, checks, checks-voll]
+    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben-db
       description: "Datenbank für Haben: PostgreSQL, das ältere Datenbestände beim Start selbst mit pg_upgrade anhebt"
@@ -186,9 +221,9 @@ jobs:
 
   # Firmenportal über den Instanzen (#504, Stufe 2); Kontext ist das Repository wegen bun.lock und packages/core
   docker-firmenportal:
-    needs: [tested, checks]
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' }}
-    uses: firsttris/workflows/.github/workflows/docker-release.yml@5011fb6bf2b7423d211ecffa82218ba067fb5fed # main
+    needs: [tested, checks, checks-voll]
+    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben-firmenportal
       description: "Firmenportal für Haben: Anmeldung per SSO und Wechsel zwischen den Instanzen der eigenen Firmen"

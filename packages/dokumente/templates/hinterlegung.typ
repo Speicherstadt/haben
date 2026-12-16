@@ -3,6 +3,7 @@
 // Schlicht in Schwarz und Grau, ohne Logo: Das Register übernimmt das Blatt, wie es ist.
 
 #let d = json(bytes(sys.inputs.data))
+#import "barrierefreiheit.typ": titel-h1
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -30,7 +31,7 @@
 #d.kopf.join(linebreak())
 
 #v(6mm)
-#semibold(text(size: 16pt, d.title))
+#titel-h1(groesse: 16pt, semibold(d.title))
 #v(4mm)
 
 #let vorjahr = d.spalten.vorjahr != none

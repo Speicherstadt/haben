@@ -1,4 +1,5 @@
 import { csvDecimal, type UstvaFigures } from "@haben/core";
+import { ustvaKennzahlen } from "@haben/elster";
 
 /*
  * Ausfüllliste für die Umsatzsteuer-Voranmeldung in Mein ELSTER (#124): die Kennzahlen in der Reihenfolge des
@@ -30,7 +31,7 @@ const FELDER: { kz: Feld; abschnitt: string; bezeichnung: string; volleEuro: boo
   {
     kz: "kz43",
     abschnitt: "Steuerfreie Lieferungen und sonstige Leistungen",
-    bezeichnung: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (z. B. Ausfuhrlieferungen)",
+    bezeichnung: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (z. B. Ausfuhr, § 4 Nr. 2 bis 7)",
     volleEuro: true,
   },
   {
@@ -109,6 +110,13 @@ const FELDER: { kz: Feld; abschnitt: string; bezeichnung: string; volleEuro: boo
     volleEuro: false,
   },
   {
+    kz: "kz64",
+    abschnitt: "Abziehbare Vorsteuerbeträge",
+    // Wortlaut wie in UStVA-2026.xsd; zurückzuzahlen mit Minuszeichen (Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44)
+    bezeichnung: "Berichtigung des Vorsteuerabzugs (§ 15a UStG)",
+    volleEuro: false,
+  },
+  {
     kz: "kz39",
     abschnitt: "Steuerberechnung",
     // Wortlaut wie im ERiC-Plugin checkUStVA_2026
@@ -122,10 +130,12 @@ const FELDER: { kz: Feld; abschnitt: string; bezeichnung: string; volleEuro: boo
 const eingabe = (cents: number, volleEuro: boolean) => (volleEuro ? String(cents / 100) : csvDecimal(cents));
 
 export function ustvaAusfuellliste(figures: UstvaFigures, berichtigt: boolean) {
+  // Dieselben Kennzahlen wie im XML, das ERiC prüft, etwa § 13b nur als Paar (#2456)
+  const gemeldet = new Set(ustvaKennzahlen(figures).map((k) => `kz${k.kz}`));
   return {
     felder: [
       ...(berichtigt ? [{ kz: 10, abschnitt: "Allgemeine Angaben", bezeichnung: "Berichtigte Anmeldung", eingabe: "1" }] : []),
-      ...FELDER.filter((f) => figures[f.kz] !== 0).map((f) => ({
+      ...FELDER.filter((f) => gemeldet.has(f.kz)).map((f) => ({
         kz: Number(f.kz.slice(2)),
         abschnitt: f.abschnitt,
         bezeichnung: f.bezeichnung,

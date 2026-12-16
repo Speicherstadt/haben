@@ -6,11 +6,21 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
-export { insertImportedArticles, insertImportedContacts, planArticleImport, planContactImport } from "./csv-import.ts";
+export {
+  applyArticleUpdateImport,
+  insertImportedArticles,
+  insertImportedContacts,
+  planArticleImport,
+  planArticleUpdateImport,
+  planContactImport,
+} from "./csv-import.ts";
 export { applyDatevContactImport, planDatevContactImport, type DatevContactImportPlan } from "./datev-kontakte-import.ts";
 export { assertKnownUnit, createUnit, listUnits, loadUnitCodes, setUnitArchived, UnitError, type Unit } from "./units.ts";
 export {
   articleInputSchema,
+  customerDiscountsSchema,
+  discountsForContact,
+  listCatalogArticles,
   articlePatchSchema,
   createArticle,
   getArticle,
@@ -18,17 +28,20 @@ export {
   listArticles,
   patchArticle,
   setArticleArchived,
+  updateImportedArticle,
   updateArticle,
   type Article,
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
-  companyIssues,
+  missingAnnualFields,
+  missingCompanyFields,
+  companyIssueSentences,
+  companyIssuesWithField,
+  COMPANY_FIELD_LABEL,
+  taxNumberIssue,
+  type CompanyField,
   companySchema,
-  kleinunternehmerForMonth,
-  kleinunternehmerForYear,
-  kleinunternehmerHistory,
-  kleinunternehmerStand,
   lastDayOfMonth,
   letterIssues,
   loadCompany,
@@ -41,13 +54,22 @@ export {
   setArchiveSearch,
   setLiquiditaetLohn,
   setMindestbestand,
+  setSphaeren,
+  setTageskurs,
   versteuerungForYear,
   type Company,
   type CompanyInput,
 } from "./company.ts";
+export {
+  kleinunternehmerForMonth,
+  kleinunternehmerForYear,
+  kleinunternehmerHistory,
+  kleinunternehmerStand,
+  regelbesteuerungAngaben,
+} from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
-export { editorContext } from "./editor-context.ts";
+export { activeUnitLabels, articleOptions, editorArticles, editorContext } from "./editor-context.ts";
 export {
   bankverbindungAuswahl,
   bankverbindungNachIban,
@@ -68,20 +90,22 @@ export {
   createContact,
   findContactsByUstId,
   getContact,
-  listContactChoices,
+  contactCount,
+  insertContact,
   listContacts,
   setContactArchived,
   updateContact,
   type Contact,
-  type ContactChoice,
   type ContactInput,
   type ContactRole,
   type UstIdMatch,
 } from "./contacts.ts";
+export { contactsLastUsed, listContactChoices, listCustomerChoicesWithDelivery, type ContactChoice } from "./contact-choices.ts";
 export { searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,
   ExchangeRateFetchError,
+  exchangeRateLookup,
   exchangeRateSchema,
   listExchangeRates,
   rateForMonth,
@@ -95,6 +119,18 @@ export {
 } from "./exchange-rates.ts";
 export { AccentColorError, loadDesign, loadLetterhead, lockFooter, saveAccentColor, saveDesign } from "./letterhead.ts";
 export { loadLogo, logoInfo, MAX_LOGO_BYTES, removeLogo, saveLogo } from "./logo.ts";
+export {
+  type CustomFont,
+  fontsForRender,
+  layoutsNeedingFonts,
+  listFonts,
+  MAX_FONT_BYTES,
+  MAX_FONTS,
+  putFont,
+  removeAllFonts,
+  removeFont,
+  saveFont,
+} from "./schriften.ts";
 export {
   loadNavMark,
   NavMarkError,
@@ -129,7 +165,8 @@ export {
 } from "./layouts.ts";
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
-export { personenkontoKey, vergibPersonenkonten } from "./personenkonten-vergabe.ts";
+export { personenkontoBelegtVon, personenkontoKey, personenkontoKontakt, vergibPersonenkonten } from "./personenkonten-vergabe.ts";
+export { lockLedgerAccounts, reservedLedgerAccount, reserveLedgerAccounts } from "./reserved-ledger-accounts.ts";
 export { PlanTemplateError, planTemplatesProblem, savePlanTemplates } from "./plan-templates.ts";
 export {
   addMandateFile,
@@ -177,6 +214,12 @@ export {
   type ContactPerson,
   type ContactPersonInput,
 } from "./contact-persons.ts";
+export {
+  deliveryAddressSchema,
+  lieferanschriftenSchema,
+  setLieferanschriften,
+  type Lieferanschrift,
+} from "./lieferanschriften.ts";
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
 export {
   createTextBlock,
@@ -201,3 +244,16 @@ export {
   alteStandardEinleitungen,
 } from "./uebernahme.ts";
 export { gestaltungUebernehmen } from "./uebernahme-gestaltung.ts";
+export {
+  gbrPartnerDerBuchung,
+  gbrPartnerForPosting,
+  gbrPartnerWahl,
+  gbrPrivatZeilen,
+  gbrPartnerNumberSchema,
+  gbrPartnerSchema,
+  gbrSharesSchema,
+  gleicheTeileFestschreiben,
+  listGbrPartners,
+  saveGbrPartner,
+  saveGbrShares,
+} from "./gbr.ts";

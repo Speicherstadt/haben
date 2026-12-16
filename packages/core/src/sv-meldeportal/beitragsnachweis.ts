@@ -208,7 +208,14 @@ export function beitragsnachweis(e: BeitragsnachweisEingabe): Beitragsnachweis {
     { name: "Zeitraum bis", wert: datumText(letzter) },
     { name: "Dauer-Beitragsnachweis", wert: "nein", hinweis: "Haben weist jeden Monat einzeln nach" },
     ...(minijob && pauschsteuer
-      ? [{ name: "Steuernummer des Arbeitgebers", wert: e.steuernummer, ...(e.steuernummer ? {} : { fehlt: true }), hinweis: "§ 28f Abs. 3 Satz 4 SGB IV" }]
+      ? [
+          {
+            name: "Steuernummer des Arbeitgebers",
+            wert: e.steuernummer,
+            ...(e.steuernummer ? {} : { fehlt: true }),
+            hinweis: "Gehört bei der Pauschsteuer für Minijobs in den Nachweis (§ 28f Abs. 3 Satz 4 SGB IV)",
+          },
+        ]
       : []),
   ];
   const hinweise = [

@@ -1,4 +1,4 @@
-import type { TaxTreatment } from "@haben/core";
+import { fixedRate, type TaxTreatment } from "@haben/core";
 
 /** Steuerart des JSON-Originals (Lexoffice-Namen wie in packages/core/src/legacy-vat.ts) und ihre native Behandlung */
 const IMPORT_TAX_TREATMENTS: Record<string, TaxTreatment> = {
@@ -32,7 +32,7 @@ export function importedTaxTreatment(voucher: {
     return { problem: "OSS-Umsätze kann Haben nicht als Rechnung übernehmen; den Posten von Hand erfassen." };
   const treatment = IMPORT_TAX_TREATMENTS[typeof voucher.raw.taxType === "string" ? voucher.raw.taxType : "net"];
   if (!treatment) return { problem: "Für die Steuerart des Originals hat Haben keine eigene Behandlung; den Posten von Hand erfassen." };
-  if (treatment !== "regulaer" && voucher.taxes.some((t) => t.rate !== 0 || t.tax !== 0))
+  if (fixedRate(treatment) === 0 && voucher.taxes.some((t) => t.rate !== 0 || t.tax !== 0))
     return { problem: "Die Steuerart und die Steuerbeträge des Originals widersprechen sich." };
   return { treatment };
 }

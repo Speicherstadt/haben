@@ -1,6 +1,6 @@
 import { unitLabelIssues } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { EINHEITENCODES } from "@firsttris/erechnung/codelisten";
+import { UNIT_CODES } from "@speicherstadt/einvoice/code-lists";
 import { TEXTS } from "./i18n.ts";
 import { sampleDocument } from "./samples.ts";
 import { validateForFormat } from "./validate.ts";
@@ -14,9 +14,9 @@ describe("Eigene Einheiten in der E-Rechnung", () => {
   };
 
   it("kennt die Codeliste der EN 16931 samt der festen Einheiten", () => {
-    expect(EINHEITENCODES.size).toBeGreaterThan(2000);
-    for (const code of ["HUR", "DAY", "MON", "H87", "LS", "KMT", "MTK", "LM", "C62", "E48"]) expect(EINHEITENCODES.has(code)).toBe(true);
-    expect(EINHEITENCODES.has("QM")).toBe(false);
+    expect(UNIT_CODES.size).toBeGreaterThan(2000);
+    for (const code of ["HUR", "DAY", "MON", "H87", "LS", "KMT", "MTK", "LM", "C62", "E48"]) expect(UNIT_CODES.has(code)).toBe(true);
+    expect(UNIT_CODES.has("QM")).toBe(false);
   });
 
   it("schreibt den Code der eigenen Einheit, die Bezeichnung bleibt auf dem Blatt", async () => {

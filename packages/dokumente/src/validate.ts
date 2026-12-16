@@ -1,5 +1,5 @@
 import { treatmentIssues } from "@haben/core";
-import { EINHEITENCODES, LAENDERCODES, WAEHRUNGSCODES } from "@firsttris/erechnung/codelisten";
+import { COUNTRY_CODES, CURRENCY_CODES, UNIT_CODES } from "@speicherstadt/einvoice/code-lists";
 import { unitCodeOf } from "./einheit-code.ts";
 import { isCreditNote, paidInvoicePayment } from "./format.ts";
 import type { InvoiceDocument } from "./types.ts";
@@ -29,16 +29,16 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
   }
 
   // Codes nach EN 16931; ein unbekannter ergäbe XML, das der Empfänger ablehnt
-  if (!LAENDERCODES.has(seller.land.toUpperCase())) problems.push(`Ländercode des Rechnungsstellers „${seller.land}“ unbekannt`);
-  if (!LAENDERCODES.has(buyer.land.toUpperCase())) problems.push(`Ländercode des Kunden „${buyer.land}“ unbekannt`);
-  if (!WAEHRUNGSCODES.has(doc.currency)) problems.push(`Währung „${doc.currency}“ unbekannt`);
+  if (!COUNTRY_CODES.has(seller.land.toUpperCase())) problems.push(`Ländercode des Rechnungsstellers „${seller.land}“ unbekannt`);
+  if (!COUNTRY_CODES.has(buyer.land.toUpperCase())) problems.push(`Ländercode des Kunden „${buyer.land}“ unbekannt`);
+  if (!CURRENCY_CODES.has(doc.currency)) problems.push(`Währung „${doc.currency}“ unbekannt`);
 
   if (doc.lines.length === 0) problems.push("Rechnung hat keine Positionen");
   // Eigene Einheiten (#748): Ohne Code nach UN/ECE Rec. 20/21 (BR-CL-23) lehnt der Empfänger die E-Rechnung ab
   for (const line of new Map(doc.lines.map((l) => [l.unit, l])).values()) {
     const code = unitCodeOf(line);
     if (!code) problems.push(`Einheit „${line.unit}“ hat keinen Code für die E-Rechnung`);
-    else if (!EINHEITENCODES.has(code)) problems.push(`Code „${code}“ der Einheit „${line.unit}“ steht nicht in UN/ECE Rec. 20/21`);
+    else if (!UNIT_CODES.has(code)) problems.push(`Code „${code}“ der Einheit „${line.unit}“ steht nicht in UN/ECE Rec. 20/21`);
   }
   if (doc.totals.taxes.some((t) => t.rate !== 1900 && t.rate !== 700 && t.rate !== 0)) {
     problems.push("Nur Steuersätze 19 %, 7 % und 0 % werden unterstützt");
@@ -57,5 +57,21 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
     }),
   );
 
+  problems.push(...supportingDocumentIssues(doc));
+
+  return problems;
+}
+
+/** Rechnungsbegründende Unterlagen (BG-24): Kennung (BR-52), eindeutiger Dateiname (XRechnung BR-DE-22), nicht leer */
+function supportingDocumentIssues(doc: InvoiceDocument): string[] {
+  const problems: string[] = [];
+  const filenames = new Set<string>();
+  for (const unterlage of doc.supportingDocuments ?? []) {
+    if (blank(unterlage.id)) problems.push("Kennung einer rechnungsbegründenden Unterlage fehlt (BR-52)");
+    if (blank(unterlage.filename)) problems.push("Dateiname einer rechnungsbegründenden Unterlage fehlt");
+    else if (filenames.has(unterlage.filename)) problems.push(`Dateiname „${unterlage.filename}“ steht zweimal in der E-Rechnung (BR-DE-22)`);
+    filenames.add(unterlage.filename);
+    if (unterlage.content.byteLength === 0) problems.push(`Unterlage „${unterlage.filename}“ ist leer`);
+  }
   return problems;
 }

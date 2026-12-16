@@ -42,7 +42,7 @@ export const separateDuplicateFetchesSql = sql<boolean>`not haben_bank_shared_fe
 export const bankDuplicatePendingSql = sql<boolean>`not ${bankDuplicateConfirmedSql} and exists (
   select 1 from bank_duplicate_reviews dupe
   where dupe.transaction_id = ${schema.bankTransactions}.id and haben_active_bank_duplicate_decision(dupe.id) is null
-    and ${separateDuplicateFetchesSql}
+    and not dupe.manual and ${separateDuplicateFetchesSql}
 )`;
 
 /** Ein offener oder bestätigter Dublettenvermerk schließt den Umsatz aus Zuordnungsvorschlägen aus. */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseContentDispositionFilename } from "../lexoffice/client.ts";
+import { parseContentDispositionFilename } from "../dateiname.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import { describeIssues, errorTexts, listOf } from "./antwort.ts";
 import { abortableSleep, contentType, errorMessage, isAbortError, isFastbillHost } from "./hilfen.ts";

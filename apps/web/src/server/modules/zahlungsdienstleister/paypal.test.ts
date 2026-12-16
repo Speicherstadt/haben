@@ -246,7 +246,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf (Postgres)", () => {
   it("legt CSV und Abruf zur Nutzerentscheidung vor und erkennt wiederholte Dateiimporte", async () => {
     const konto = (await sql`select id from bank_accounts where provider = 'paypal'`)[0]!.id as string;
     const before = (await sql`select count(*)::int as n from bank_transactions`)[0]!.n;
-    const result = await bank.importStatement(actor, { bytes: csv(), filename: "aktivitaeten.csv" }, konto);
+    const result = await bank.importStatement(actor, { bytes: csv(), filename: "aktivitaeten.csv" }, konto, "trotzdem");
     expect(result.added).toBe(12);
     expect((await sql`select count(*)::int as n from bank_transactions`)[0]!.n).toBe(before + 12);
     const [review] = await sql`select r.id, r.transaction_id from bank_duplicate_reviews r
@@ -256,7 +256,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf (Postgres)", () => {
     expect((await duplicateReviewsForTransaction(review!.transaction_id))[0]!.decision).toBe("pending");
     await decideDuplicate(actor, { id: review!.id, decision: "duplicate", requestId: crypto.randomUUID() });
     expect((await duplicateReviewsForTransaction(review!.transaction_id))[0]!.decision).toBe("duplicate");
-    expect((await bank.importStatement(actor, { bytes: csv(), filename: "nochmal.csv" }, konto)).added).toBe(0);
+    expect((await bank.importStatement(actor, { bytes: csv(), filename: "nochmal.csv" }, konto, "trotzdem")).added).toBe(0);
   });
 
   it("legt eine deutsche Transaktionsart ebenfalls zur Entscheidung vor", async () => {
@@ -264,7 +264,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf (Postgres)", () => {
     const text = new TextDecoder().decode(csv()).replaceAll("Express Checkout payment", "Express-Checkout-Zahlung");
     const neueZeilen = text.split("\n").filter((zeile) => zeile.includes("Express-Checkout-Zahlung"));
     const gemeinsam = [new TextDecoder().decode(csv()), ...neueZeilen].join("\n");
-    const result = await bank.importStatement(actor, { bytes: new TextEncoder().encode(gemeinsam), filename: "gemeinsam.csv" }, konto);
+    const result = await bank.importStatement(actor, { bytes: new TextEncoder().encode(gemeinsam), filename: "gemeinsam.csv" }, konto, "trotzdem");
     // Drei neue Zeilen mit je einer Gebühr.
     expect(result.added).toBe(6);
     const [paar] = await sql`select haben_bank_shared_fetch(a.id,b.id) as gemeinsam
@@ -278,7 +278,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf (Postgres)", () => {
     const { decideDuplicate, duplicateReviewsForTransaction } = await import("../bank/duplicate-review.ts");
     await decideDuplicate(actor, { id: row!.id, decision: "distinct", requestId: crypto.randomUUID() });
     expect((await duplicateReviewsForTransaction(row!.transaction_id))[0]!.decision).toBe("distinct");
-    expect((await bank.importStatement(actor, { bytes: new TextEncoder().encode(text), filename: "deutsch.csv" }, konto)).added).toBe(0);
+    expect((await bank.importStatement(actor, { bytes: new TextEncoder().encode(text), filename: "deutsch.csv" }, konto, "trotzdem")).added).toBe(0);
   });
 
   it("nimmt einen Abruf mit anderem Betrag zu einer schon übernommenen Bewegung nicht an und zeigt den Konflikt", async () => {
@@ -398,6 +398,49 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf (Postgres)", () => {
       felder: [],
     });
     await expect(fehlerBeim(new PayPalApiError("PayPal nicht erreichbar: fetch failed", 0, "/v1/reporting/balances"))).resolves.toMatchObject({ felder: [] });
+  });
+
+  it("meldet Einbehaltungen gesammelt und findet die Lastschrift zur Bankgutschrift auch nach erneutem Abruf", async () => {
+    const zeile = (id: string, code: string, amount: string, status: string): Row => ({
+      transaction_info: {
+        transaction_id: id,
+        transaction_event_code: code,
+        transaction_initiation_date: "2026-11-30T12:00:00Z",
+        transaction_amount: { currency_code: "EUR", value: amount },
+        transaction_status: status,
+      },
+    });
+    const reservierungen = [zeile("HOLD-R", "T1500", "-45.00", "S"), zeile("HOLD-A", "T1501", "-45.00", "P"), zeile("HOLD-F", "T1105", "45.00", "S")];
+    rows = [...reservierungen, zeile("FUNDING-42", "T0300", "42.00", "P")];
+    try {
+      jetzt = new Date("2026-12-02T10:00:00Z");
+      const abruf = await paypal.syncPayPal(actor, jetzt);
+      expect(abruf).toMatchObject({ added: 1, error: null });
+      expect(abruf.messages).toEqual([expect.stringMatching(/3 Zeilen.*Einbehaltung/)]);
+      expect(abruf.messages.join(" ")).not.toContain("nicht als vollständig abgerufen");
+
+      const dkb = new TextEncoder().encode(
+        [
+          '"Girokonto";"DE12 1203 0000 1234 5678 90"',
+          '""',
+          '"Kontostand vom 30.11.2026:";"958,00 €"',
+          '""',
+          '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+          '"30.11.26";"30.11.26";"Gebucht";"Testperson";"PayPal Europe";"PayPal-Lastschrift";"Ausgang";"";"-42,00";"";"";""',
+        ].join("\n"),
+      );
+      expect(await bank.importStatement(actor, { bytes: dkb, filename: "dkb.csv" }, null)).toMatchObject({ added: 1 });
+      const [lastschrift] = await sql`select id from bank_transactions where amount = -4200 and booking_date = '2026-11-30'`;
+      const [gutschrift] = await sql`select id from bank_transactions where bank_reference = 'FUNDING-42'`;
+      expect((await bank.transactionDetail(lastschrift!.id))?.direct).toMatchObject({ kind: "geldtransit", counterpart: { id: gutschrift!.id } });
+
+      rows = [...reservierungen, zeile("FUNDING-42", "T0300", "42.00", "S")];
+      jetzt = new Date("2026-12-03T10:00:00Z");
+      expect(await paypal.syncPayPal(actor, jetzt)).toMatchObject({ added: 0, error: null });
+      expect(await sql`select id from bank_transactions where bank_reference = 'FUNDING-42'`).toEqual([{ id: gutschrift!.id }]);
+    } finally {
+      rows = fixture.transaction_details;
+    }
   });
 
   it("beginnt bei Zugangsdaten eines anderen Kontos wieder am gewählten Tag", async () => {

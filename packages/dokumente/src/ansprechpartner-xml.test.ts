@@ -6,8 +6,9 @@ import { buildEInvoice } from "./xml.ts";
 /*
  * Ansprechpartner des Käufers (#424) als BT-56 „Buyer contact point“ (EN 16931-1): UBL cac:AccountingCustomerParty/
  * cac:Party/cac:Contact/cbc:Name, CII ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:DefinedTradeContact/
- * ram:PersonName; XRechnung 3.0 und ZUGFeRD 2.x übernehmen es unverändert. Die E-Mail des Kontakts bleibt BT-58, wie bisher
- * ohne Ansprechpartner. Telefon, E-Mail und Funktion der Person stehen nicht im XML. Alle Namen sind erfunden.
+ * ram:PersonName; XRechnung 3.0 und ZUGFeRD 2.x übernehmen es unverändert. Die E-Mail des Kontakts bleibt BT-58, seit
+ * #912 die Buchhaltungs-Adresse, sonst Allgemein. Telefon, E-Mail und Funktion der Person stehen nicht im XML. Alle
+ * Namen sind erfunden.
  */
 
 const person: Buyer = {
@@ -23,6 +24,32 @@ function buyerBlock(xml: string, format: InvoiceFormat): string {
       : /<ram:BuyerTradeParty>([\s\S]*?)<\/ram:BuyerTradeParty>/;
   return xml.match(pattern)?.[1] ?? "";
 }
+
+describe("Adressen in der E-Rechnung (BT-49 und BT-58)", () => {
+  const adressen: Buyer = { ...sampleBuyer, email: "er@kunde.example", kontaktEmail: "bu@kunde.example" };
+
+  it.each(FORMATS)("nimmt BT-49 aus email und BT-58 aus kontaktEmail (%s)", async (format) => {
+    const { xml } = await buildEInvoice(sampleDocument({ format, buyer: adressen }));
+    const block = buyerBlock(xml, format);
+    if (format === "xrechnung-ubl") {
+      expect(block).toMatch(/<cbc:EndpointID schemeID="EM">er@kunde\.example<\/cbc:EndpointID>/);
+      expect(block).toMatch(/<cbc:ElectronicMail>bu@kunde\.example<\/cbc:ElectronicMail>/);
+    } else {
+      expect(block).toMatch(/<ram:URIID schemeID="EM">er@kunde\.example<\/ram:URIID>/);
+      expect(block).toMatch(/<ram:URIID>bu@kunde\.example<\/ram:URIID>/);
+    }
+  });
+
+  it.each(FORMATS)("nimmt ohne kontaktEmail wie bisher email für BT-58, damit alte Belege gleich bleiben (%s)", async (format) => {
+    const { xml } = await buildEInvoice(sampleDocument({ format, buyer: sampleBuyer }));
+    const block = buyerBlock(xml, format);
+    expect(block).toMatch(
+      format === "xrechnung-ubl"
+        ? /<cbc:ElectronicMail>buchhaltung@beispiel\.example<\/cbc:ElectronicMail>/
+        : /<ram:URIID>buchhaltung@beispiel\.example<\/ram:URIID>/,
+    );
+  });
+});
 
 describe("Ansprechpartner in der E-Rechnung (BT-56)", () => {
   it.each(FORMATS)("schreibt den Namen als BT-56 am Käufer (%s)", async (format) => {

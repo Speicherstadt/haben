@@ -1,32 +1,6 @@
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { RCLONE_CONFIG, rcloneAbschnitt, zielHerkunft } from "./backup-ziel.ts";
-
-const DIR = fileURLToPath(new URL(".", import.meta.url));
-const BACKUP = join(DIR, "../../../../deploy/backup");
-
-/** rclone_ziel_abschnitt aus restic-ziel.sh, wie entrypoint.sh und backup.sh sie aufrufen; liest RESTIC_REPOSITORY aus der Umgebung */
-function abschnittAusSkript(repository: string): string {
-  const r = spawnSync("bash", ["-c", `source "${join(BACKUP, "restic-ziel.sh")}" && rclone_ziel_abschnitt`], {
-    env: { ...process.env, RESTIC_REPOSITORY: repository },
-    encoding: "utf8",
-  });
-  expect(r.stderr).toBe("");
-  // cut setzt am Ende einen Zeilenumbruch, printf davor nicht
-  return r.stdout.replace(/\n$/, "");
-}
-
-/** rclone_config_file aus rclone-ziel.sh, mit und ohne gesetztes RCLONE_CONFIG */
-function konfigurationsdateiAusSkript(wert: string | undefined): string {
-  const env: Record<string, string | undefined> = { ...process.env, RESTIC_REPOSITORY: "rclone:onedrive:haben" };
-  if (wert === undefined) delete env.RCLONE_CONFIG;
-  else env.RCLONE_CONFIG = wert;
-  const r = spawnSync("bash", ["-c", `source "${join(BACKUP, "rclone-ziel.sh")}" && rclone_config_file`], { env, encoding: "utf8" });
-  expect(r.stderr).toBe("");
-  return r.stdout.replace(/\n$/, "");
-}
 
 describe("rcloneAbschnitt", () => {
   it("liest den Abschnitt vor Pfad und Parametern", () => {
@@ -44,19 +18,11 @@ describe("rcloneAbschnitt", () => {
       expect(rcloneAbschnitt(repository), repository).toBeNull();
   });
 
-  // Verhalten statt Quelltext: dieselbe Funktion aus dem Container, an denselben Adressen wie oben
-  it("liefert denselben Abschnitt wie rclone_ziel_abschnitt im Container", () => {
-    for (const repository of [
-      "rclone:onedrive:haben",
-      "rclone:fern,pass=GEHEIM:haben",
-      "rclone:webdav,vendor=nextcloud:haben",
-      "rclone::webdav:haben",
-      "rclone::sftp,host=backup.example:haben",
-      "rclone:",
-      "/backups",
-      "sftp:backup.example:/srv/restic",
-    ])
-      expect(abschnittAusSkript(repository), repository).toBe(rcloneAbschnitt(repository) ?? "");
+  // Wie rclone_ziel_abschnitt im Backup-Image (Speicherstadt/bausteine, images/backup/bin/restic-ziel.sh): der Name reicht
+  // bis zum ersten Komma oder Doppelpunkt
+  it("nimmt den Namen bis zum ersten Komma oder Doppelpunkt", () => {
+    expect(rcloneAbschnitt("rclone:webdav,vendor=nextcloud:haben")).toBe("webdav");
+    expect(rcloneAbschnitt("rclone:")).toBe("");
   });
 });
 
@@ -84,11 +50,10 @@ describe("zielHerkunft", () => {
 });
 
 describe("RCLONE_CONFIG", () => {
-  // Gefragt wird der Container selbst, nicht sein Quelltext: gesetzte Variable, keine Variable, leer gesetzt
-  it("sucht die Datei wie der Backup-Container", () => {
-    expect(konfigurationsdateiAusSkript("/sonst/wo/rclone.conf")).toBe("/sonst/wo/rclone.conf");
-    expect(konfigurationsdateiAusSkript(undefined)).toBe(RCLONE_CONFIG.datei);
-    expect(konfigurationsdateiAusSkript("")).toBe(RCLONE_CONFIG.datei);
+  // Das Backup-Image sucht die Datei unter RCLONE_CONFIG; Habens Containerfile setzt die Variable auf diesen Pfad
+  it("ist der Pfad, den Habens Backup-Image setzt", () => {
+    const containerfile = readFileSync(new URL("../../../../deploy/backup/Containerfile", import.meta.url), "utf8");
+    expect(containerfile).toMatch(new RegExp(`\\bRCLONE_CONFIG=${RCLONE_CONFIG.datei.replaceAll("/", "\\/")}\\b`));
     expect(RCLONE_CONFIG).toEqual({ variable: "RCLONE_CONFIG", datei: "/var/lib/haben-backup/rclone.conf" });
   });
 });

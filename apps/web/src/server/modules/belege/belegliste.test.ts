@@ -43,7 +43,8 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
     const { documents, anzahl } = await liste.belegliste({}, "SKR03");
     expect(alle).toHaveLength(ANZAHL);
     expect(documents.map((d) => d.id)).toEqual(alle.slice(0, liste.BELEGLISTE_GRENZE).map((d) => d.id));
-    expect(anzahl).toEqual({ alle: ANZAHL, offen: Math.floor(ANZAHL / 7), gefiltert: ANZAHL, treffer: ANZAHL });
+    // Ohne KI-Auslesung ist keiner „kein Beleg“ (#2353)
+    expect(anzahl).toEqual({ alle: ANZAHL, offen: Math.floor(ANZAHL / 7), keinBeleg: 0, gefiltert: ANZAHL, treffer: ANZAHL });
   });
 
   it("Suche und Filter finden auch Belege jenseits der Grenze", async () => {
@@ -56,6 +57,20 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
     expect(offen.anzahl).toMatchObject({ offen: Math.floor(ANZAHL / 7), gefiltert: Math.floor(ANZAHL / 7) });
     // Der älteste zu prüfende steht in der ganzen Liste hinter der Grenze
     expect(alle.findIndex((d) => d.id === offen.documents.at(-1)!.id)).toBeGreaterThanOrEqual(liste.BELEGLISTE_GRENZE);
+  });
+
+  it("filtert nach Zeitraum über alle Belege, auch hinter der Grenze und mit Status (#2330)", async () => {
+    // Belegdatum 1.1.2026 + (g % 300): am 1. Januar liegen g = 300, 600, …
+    const tag = await liste.belegliste({ von: "2026-01-01", bis: "2026-01-01" }, "SKR03");
+    expect(tag.documents.map((d) => d.invoiceNumber).sort()).toEqual(
+      alle
+        .filter((d) => d.documentDate === "2026-01-01")
+        .map((d) => d.invoiceNumber)
+        .sort(),
+    );
+    expect(tag.anzahl).toMatchObject({ alle: ANZAHL, gefiltert: Math.floor(ANZAHL / 300), treffer: Math.floor(ANZAHL / 300) });
+    const offen = await liste.belegliste({ status: "pruefen", von: "2026-10-01" }, "SKR03");
+    expect(offen.anzahl.gefiltert).toBe(alle.filter((d) => d.status === "neu" && d.documentDate! >= "2026-10-01").length);
   });
 
   it("über der Grenze sucht der Server auch in Notizen", async () => {

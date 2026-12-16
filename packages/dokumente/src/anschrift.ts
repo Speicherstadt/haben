@@ -1,6 +1,7 @@
 import { countryName } from "./format.ts";
 import { TEXTS, type Texts } from "./i18n.ts";
-import type { Address, Buyer, Seller } from "./types.ts";
+import type { MetaZeile } from "./format.ts";
+import type { Address, Buyer, DeliveryAddress, Seller } from "./types.ts";
 
 /** Anschriften auf den Belegen: Zeilen einer Anschrift, Absenderzeile und Empfängerblock */
 
@@ -22,4 +23,18 @@ export function senderLine(seller: Seller): string {
  */
 export function recipientLines(buyer: Buyer, t: Texts = TEXTS.de): string[] {
   return [buyer.name, ...(buyer.ansprechpartner ? [t.attention(buyer.ansprechpartner.name)] : []), ...addressLines(buyer, t)];
+}
+
+/**
+ * Abweichende Lieferanschrift (#913) auf Rechnung, Angebot, Auftragsbestätigung und Lieferschein: als Zeile im Kopfblock
+ * (meta, Gruppe „referenz“), die jedes Layout schon setzt, und als Block für eigene Layouts, die sie neben die Anschrift
+ * stellen wollen. Ohne abweichende Anschrift nichts.
+ */
+export function deliveryAddressData(address: DeliveryAddress | undefined, t: Texts = TEXTS.de) {
+  if (!address) return { meta: [] as MetaZeile[], deliveryAddress: null };
+  const lines = [address.name, ...addressLines(address, t)];
+  return {
+    meta: [{ label: t.deliveryAddress, value: lines.join(", "), group: "referenz" as const }],
+    deliveryAddress: { label: t.deliveryAddress, lines },
+  };
 }

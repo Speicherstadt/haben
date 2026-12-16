@@ -5,8 +5,16 @@ import { page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./s
 
 // Ohne Pflicht-Zeilenumbrüche nach UAX #14 (BK, CR, LF, NL), an denen Typst im PDF umbricht
 const articleDescription = articleInputSchema.shape.description.regex(/^[^\n\v\f\r\u0085\u2028\u2029]+$/, "Die Bezeichnung muss in einer Zeile stehen.");
-const articleCreateSchema = articleInputSchema.extend({ description: articleDescription }).strict().register(requestSchemas, { id: "ArticleCreate" });
-const articleUpdateSchema = articlePatchSchema.extend({ description: articleDescription.optional() }).register(requestSchemas, { id: "ArticlePatch" });
+const articleDescriptionEn = articleInputSchema.shape.descriptionEn
+  .unwrap()
+  .regex(/^[^\n\v\f\r\u0085\u2028\u2029]*$/, "Die englische Bezeichnung muss in einer Zeile stehen.");
+const articleCreateSchema = articleInputSchema
+  .extend({ description: articleDescription, descriptionEn: articleDescriptionEn.default("") })
+  .strict()
+  .register(requestSchemas, { id: "ArticleCreate" });
+const articleUpdateSchema = articlePatchSchema
+  .extend({ description: articleDescription.optional(), descriptionEn: articleDescriptionEn.optional() })
+  .register(requestSchemas, { id: "ArticlePatch" });
 
 const articleSchema = articleInputSchema
   .extend({
@@ -33,6 +41,8 @@ function articleOut(article: Article): z.output<typeof articleSchema> {
     number: article.number,
     description: article.description,
     detail: article.detail,
+    descriptionEn: article.descriptionEn,
+    detailEn: article.detailEn,
     unit: article.unit,
     unitPrice: article.unitPrice,
     taxRate: article.taxRate,

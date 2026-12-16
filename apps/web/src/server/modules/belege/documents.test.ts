@@ -198,7 +198,7 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
       amounts: [{ taxRate: 1900 as const, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
     };
     await documents.updateDocument(actor, id, input);
-    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.080000", exchangeRateSource: "ust" });
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.080000", exchangeRateSource: "ust_vorlaeufig" });
     // Ein eigener Kurs am zweiten Beleg bleibt
     const { id: own } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 78]), filename: "gh2.jpg" });
     await documents.updateDocument(actor, own, { ...input, invoiceNumber: "GH-2", exchangeRate: "1,05" });
@@ -259,6 +259,19 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     const again = await documents.uploadDocument(actor, { bytes: pdf, filename: "nochmal.pdf" });
     expect(again).toEqual({ id, duplicate: true });
   }, 30_000);
+
+  it("merkt sich, wann ausgelesen wurde, neben der Rohantwort; ohne Auslesung kein Zeitpunkt (#1975)", async () => {
+    const vorher = Date.now();
+    const { id } = await documents.uploadDocument(actor, { bytes: JPEG, filename: "zeitpunkt.jpg" });
+    const geladen = (await documents.getDocument(id))!;
+    expect(geladen.document.extraction).toMatchObject({ quelle: "test" });
+    const am = documents.extractedAt(geladen.document.extraction);
+    expect(am).not.toBeNull();
+    expect(Date.parse(am!)).toBeGreaterThanOrEqual(vorher - 1000);
+    expect(Date.parse(am!)).toBeLessThanOrEqual(Date.now());
+    expect(documents.extractedAt(null)).toBeNull();
+    expect(documents.extractedAt({ quelle: "alt" })).toBeNull();
+  });
 
   it("Foto geht an die KI, Buchen erzeugt Aufwand und Vorsteuer und sperrt", async () => {
     const { id } = await documents.uploadDocument(actor, { bytes: JPEG, filename: "quittung.jpg" });
@@ -359,12 +372,14 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     expect(extracted.document).toMatchObject({ currency: "USD", exchangeRate: null, net: 0, tax: 0, gross: 0 });
     expect(extracted.amounts.map((a) => [a.net, a.tax, a.originalNet, a.originalTax])).toEqual([[0, 0, 10_000, 1_900]]);
     expect(documents.bookingIssues(extracted.document, extracted.amounts, "2026-10-22", extracted.positionen)).toEqual([
-      "Umrechnungskurs für USD 09/2026 fehlt",
+      "Kurs für USD 09/2026 fehlt weiterhin; buchst du jetzt, wartet der Beleg darauf. Ruf die BMF-Kurse ab oder lade die BMF-Datei hoch (Einstellungen › Fremdwährung)",
     ]);
     expect(documents.bookingIssues(extracted.document, extracted.amounts, "2026-09-30", extracted.positionen)[0]).toMatch(
-      /^Kurs für 09\/2026 noch nicht veröffentlicht/,
+      /^Kurs für USD 09\/2026 fehlt in Haben/,
     );
-    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Kurs für 09\/2026|Umrechnungskurs für USD 09\/2026/);
+    // Ohne Kurs wartet der Beleg statt gebucht zu werden
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document).toMatchObject({ status: "wartend", lockedAt: null });
 
     const input = {
       supplierName: "Figma Inc.",
@@ -460,7 +475,27 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     });
     const doc = (await documents.getDocument(id))!;
     // § 13b Abs. 1 UStG gilt nur für sonstige Leistungen (Kz 46/47); Waren gehören in Kz 89/93 (§ 1a UStG)
-    expect(documents.bookingIssues(doc.document, doc.amounts, today(), doc.positionen)).toContain("§ 13b gilt nicht für Wareneinkäufe");
+    expect(documents.bookingIssues(doc.document, doc.amounts, today(), doc.positionen)).toContain("Bei Wareneinkäufen gilt § 13b nicht");
+  });
+
+  it("nennt bei § 13b und Anlagegut zuerst die Sache, dann den Paragrafen (#1253)", async () => {
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 44]), filename: "anlage-13b.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Software Ltd.",
+      supplierUstId: "IE1234567T",
+      invoiceNumber: "IE-2026-1",
+      documentDate: "2026-09-30",
+      dueDate: null,
+      category: "anlage",
+      payment: "bank",
+      note: "",
+      reverseCharge: "eu",
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    });
+    const doc = (await documents.getDocument(id))!;
+    expect(documents.bookingIssues(doc.document, doc.amounts, today(), doc.positionen)).toContain("Bei Anlagegütern wird § 13b nicht unterstützt");
   });
 
   it("nennt das Feld eines Hinweises vor dem Buchen, auch wenn der Server das Buchen ablehnt (#1253)", async () => {
@@ -640,15 +675,16 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
         amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 1, originalTax: 0 }],
       }),
     ).rejects.toThrow(/Umrechnungskurs ungültig/);
+    // Winziger Kurs: der umgerechnete Euro-Betrag liegt über 2^53 Cent, also außerhalb der sicheren Zahlen (#2587)
     await expect(
       documents.updateDocument(actor, id, {
         ...base,
         currency: "USD",
         exchangeRate: "0,000001",
-        amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000_000, originalTax: 0 }],
+        amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000_000_000, originalTax: 0 }],
       }),
     ).rejects.toMatchObject({ message: expect.stringMatching(/zu groß/), felder: ["exchangeRate"] });
-    // 50 Mio. Yen passen nicht in int4-Cent, als Originalbetrag aber schon; umgerechnet (1 EUR = 160 JPY) sind es 312.500 €
+    // 50 Mio. Yen als Originalbetrag passen in bigint; umgerechnet (1 EUR = 160 JPY) sind es 312.500 €
     await documents.updateDocument(actor, id, {
       ...base,
       currency: "JPY",
@@ -699,7 +735,10 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     expect(after.document).toMatchObject({ currency: "USD", net: 0, tax: 0, gross: 0 });
     expect(after.amounts.map((a) => [a.net, a.originalNet])).toEqual([[0, 10000]]);
     expect(documents.bookingIssueList(after.document, after.amounts, "2026-10-22", after.positionen)).toEqual([
-      { text: "Umrechnungskurs für USD 09/2026 fehlt", feld: "exchangeRate" },
+      {
+        text: "Kurs für USD 09/2026 fehlt weiterhin; buchst du jetzt, wartet der Beleg darauf. Ruf die BMF-Kurse ab oder lade die BMF-Datei hoch (Einstellungen › Fremdwährung)",
+        feld: "exchangeRate",
+      },
     ]);
   });
 

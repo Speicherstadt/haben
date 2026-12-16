@@ -43,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
   let reports: typeof import("./reports.ts");
   let quelle: typeof import("./euer-quelle.ts");
   let annual: typeof import("../jahreserklaerung/annual.ts");
+  let euerHinweise: typeof import("../jahreserklaerung/euer-hinweise.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
   let db: typeof import("../../db/index.ts").db;
   let sql: postgres.Sql;
@@ -61,6 +62,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
     reports = await import("./reports.ts");
     quelle = await import("./euer-quelle.ts");
     annual = await import("../jahreserklaerung/annual.ts");
+    euerHinweise = await import("../jahreserklaerung/euer-hinweise.ts");
     stammdaten = await import("../stammdaten/index.ts");
     db = (await import("../../db/index.ts")).db;
   }, 30_000);
@@ -231,7 +233,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
     expect(daten).toMatchObject({ erstatteteUst: 19_000, gewinn: (await reports.euerForYear(2027)).gewinn });
     expect(daten.gezahlteUst ?? 0).toBe(0);
     // Hinweis statt Fehler; ab 2026 steht E6005101 in Zeile 59 (Jahresdokumentation E77 2026)
-    const issues = annual.euerIssues(await stammdaten.loadCompany(), jahr).filter((i) => /Kz E6005101/.test(i.text));
+    const issues = euerHinweise.euerIssues(jahr).filter((i) => /Kz E6005101/.test(i.text));
     expect(issues.map((i) => i.tone)).toEqual(["hinweis"]);
     expect(issues[0]!.text).toMatch(/^In Zeile 59 \(Kz E6005101.*Betriebseinnahme in Zeile 18 \(Kz E6000701/);
   }, 60_000);
@@ -277,15 +279,19 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
     await beideWegeGleich();
   }, 60_000);
 
-  it("Einkommensteuererklärung 2026 außerhalb von Haben vermerkt: die vorher zugeordnete Zahlung bleibt in der EÜR 2026 (#1073)", async () => {
-    // Die ESt enthält den Gewinn der EÜR; wie beim Senden (annual.ts) hält auch ihr Vermerk fest, welche Zahlungen er verschiebt
-    const { vermerkeJahresabgabe } = await import("../jahreserklaerung/vermerk.ts");
+  it("älterer Vermerk der Einkommensteuererklärung 2026: die vorher zugeordnete Zahlung bleibt in der EÜR 2026 (#1073)", async () => {
+    // Die ESt enthält den Gewinn der EÜR; wie beim Senden (annual.ts) hielt auch ihr Vermerk fest, welche Zahlungen er
+    // verschiebt. Neue Vermerke der ESt nimmt Haben seit #2739 nicht mehr an, ältere wirken weiter.
+    const { ZEHN_TAGE_REGEL } = await import("./euer-jahreswechsel.ts");
     await reset();
     const dez = await dezemberMitVoranmeldung();
     await zahlung(dez.id, "08.01.27");
     expect(await euer(2026)).toEqual(MIT_DEZEMBER);
     seq++;
-    await vermerkeJahresabgabe(actor, "est", 2026, { filedOn: "2027-02-10", transferTicket: `TTEST2026x${seq}`, note: "Mit WISO abgegeben." }, "2027-02-10");
+    const [zuordnung] = await sql`select id from allocations where kind = 'ustVorauszahlung'`;
+    const figures = { [ZEHN_TAGE_REGEL]: { herein: [zuordnung!.id], hinaus: [] } };
+    await sql`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, filed_on, figures, request_xml, response_xml, server_response_xml)
+      values ('est', 2026, 'vermerk', true, 0, 'Außerhalb von Haben abgegeben', ${`TTEST2026x${seq}`}, '2027-02-10', ${JSON.stringify(figures)}::jsonb, '', '', '')`;
     expect(await euer(2026)).toEqual(MIT_DEZEMBER);
     expect(await euer(2027)).toEqual({ gewinn: 0 });
     await beideWegeGleich();

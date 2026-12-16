@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext } from "@playwright/test";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient, zeilenAusJsonEinfuegen } from "../src/server/test-db-client.ts";
 import { currentDay, SESSION } from "./daten.ts";
 import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 
@@ -65,17 +66,80 @@ async function kopieren(admin: postgres.Sql, quelle: string, kopie: string) {
   }
 }
 
-const verwaltung = (url: URL) => postgres(Object.assign(new URL(url), { pathname: "/postgres" }).toString(), { max: 1, onnotice: () => {} });
+const verwaltung = (url: URL) => testClient(Object.assign(new URL(url), { pathname: "/postgres" }).toString(), { max: 1, onnotice: () => {} });
+
+interface AbzugDaten {
+  tabellen: { tabelle: string; zeilenJson: string }[];
+  sequenzen: { name: string; wert: string; aufgerufen: boolean }[];
+}
+
+/** Exportiert alle nicht-leeren Tabellen und Sequenzen einer Vorlagendatenbank als JSON (unabhängig von der pg_dump-Version) */
+export async function abzugDatenExportieren(dbUrl: string, zielDatei: string): Promise<void> {
+  const sql = testClient(dbUrl, { max: 1, onnotice: () => {} });
+  try {
+    const tableRows = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by tablename`;
+    const tabellen: { tabelle: string; zeilenJson: string }[] = [];
+    for (const { tablename } of tableRows) {
+      const [res] = await sql.unsafe<{ rows_json: string | null }[]>(`select jsonb_agg(to_jsonb(t))::text as rows_json from public."${tablename}" t`);
+      if (res?.rows_json) tabellen.push({ tabelle: tablename, zeilenJson: res.rows_json });
+    }
+    const seqRows = await sql<{ sequencename: string; wert: string; aufgerufen: boolean }[]>`
+      select sequencename, coalesce(last_value, start_value)::text as wert, (last_value is not null) as aufgerufen
+      from pg_sequences where schemaname = 'public' order by sequencename`;
+    const daten: AbzugDaten = {
+      tabellen,
+      sequenzen: seqRows.map((r) => ({ name: r.sequencename, wert: r.wert, aufgerufen: r.aufgerufen })),
+    };
+    writeFileSync(zielDatei, JSON.stringify(daten));
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Stellt eine Vorlagendatenbank aus einer exportierten JSON-Datei wieder her (Schema über db:migrate, Daten per replica-Transaktion) */
+export async function abzugDatenImportieren(vorlageUrl: string, quellDatei: string): Promise<void> {
+  const daten = JSON.parse(readFileSync(quellDatei, "utf8")) as AbzugDaten;
+  const sql = testClient(vorlageUrl, { max: 1, onnotice: () => {} });
+  try {
+    const tableRows = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by tablename`;
+    const tableList = tableRows.map((r) => `'${r.tablename.replace(/'/g, "''")}'`).join(",");
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      if (tableList) {
+        await tx.unsafe(`DO $$
+          DECLARE tbl text; hat boolean;
+          BEGIN
+            FOREACH tbl IN ARRAY ARRAY[${tableList}] LOOP
+              EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I)', tbl) INTO hat;
+              IF hat THEN EXECUTE format('DELETE FROM public.%I', tbl); END IF;
+            END LOOP;
+          END $$`);
+      }
+      for (const { tabelle, zeilenJson } of daten.tabellen) {
+        await zeilenAusJsonEinfuegen(tx, tabelle, zeilenJson);
+      }
+      if (daten.sequenzen.length > 0) {
+        const names = daten.sequenzen.map((s) => `public."${s.name}"`);
+        const values = daten.sequenzen.map((s) => s.wert);
+        const called = daten.sequenzen.map((s) => s.aufgerufen);
+        await tx`select setval(n::regclass, v, c) from unnest(${names}::text[], ${values}::bigint[], ${called}::boolean[]) as t(n, v, c)`;
+      }
+    });
+  } finally {
+    await sql.end();
+  }
+}
 
 /**
  * Datenbank, Belege und Sitzung sichern: ohne Durchlauf nach app.spec.ts (Sitzung aus SESSION), mit Durchlauf nach dessen
- * Einrichtung (Sitzung aus `context`)
+ * Einrichtung (Sitzung aus `context`). Mit E2E_ABZUG_EXPORT=1 zusätzlich als JSON-Datei für andere CI-Runner.
  */
 export async function abzugSichern(durchlauf?: Durchlauf, context?: BrowserContext): Promise<void> {
   const { url, name } = datenbank(durchlauf);
+  const vorlage = vorlageFuer(durchlauf);
   const admin = verwaltung(url);
   try {
-    await kopieren(admin, name, vorlageFuer(durchlauf));
+    await kopieren(admin, name, vorlage);
   } finally {
     await admin.end();
   }
@@ -86,6 +150,10 @@ export async function abzugSichern(durchlauf?: Durchlauf, context?: BrowserConte
   if (context) await context.storageState({ path: `${ziel}sitzung.json` });
   else cpSync(SESSION, `${ziel}sitzung.json`);
   writeFileSync(`${ziel}info.json`, JSON.stringify({ fingerabdruck: fingerabdruck(durchlauf) }));
+  if (process.env.E2E_ABZUG_EXPORT === "1" && !durchlauf) {
+    const vorlageUrl = Object.assign(new URL(url), { pathname: `/${vorlage}` }).toString();
+    await abzugDatenExportieren(vorlageUrl, `${ziel}daten.json`);
+  }
 }
 
 /** Warum es keinen passenden Abzug gibt, oder null */
@@ -105,9 +173,28 @@ export async function abzugEinspielen(quelle?: Durchlauf, ziel: Durchlauf | unde
   const grund = abzugFehlt(quelle);
   if (grund) throw new Error(`${grund} Einmal ohne E2E_ABZUG laufen lassen, etwa \`bun run e2e --project mit-daten\`.`);
   const { url, name } = datenbank(ziel);
+  const vorlage = vorlageFuer(quelle);
+  const von = ordner(quelle);
   const admin = verwaltung(url);
   try {
-    await kopieren(admin, vorlageFuer(quelle), name);
+    const [vorhanden] = await admin`select 1 from pg_database where datname = ${vorlage}`;
+    if (!vorhanden && existsSync(`${von}daten.json`)) {
+      await admin.unsafe(`create database ${bezeichner(vorlage)}`);
+      try {
+        const vorlageUrl = Object.assign(new URL(url), { pathname: `/${vorlage}` }).toString();
+        const mig = spawnSync("bun", ["run", "db:migrate"], {
+          cwd: fileURLToPath(new URL("..", import.meta.url)),
+          env: { ...process.env, DATABASE_URL: vorlageUrl, MIGRATION_DATABASE_URL: "" },
+          encoding: "utf8",
+        });
+        if (mig.status !== 0) throw new Error(`Migration der Vorlage fehlgeschlagen:\n${mig.stdout}${mig.stderr}`);
+        await abzugDatenImportieren(vorlageUrl, `${von}daten.json`);
+      } catch (fehler) {
+        await admin.unsafe(`drop database if exists ${bezeichner(vorlage)} with (force)`);
+        throw fehler;
+      }
+    }
+    await kopieren(admin, vorlage, name);
   } finally {
     await admin.end();
   }
@@ -118,7 +205,6 @@ export async function abzugEinspielen(quelle?: Durchlauf, ziel: Durchlauf | unde
     encoding: "utf8",
   });
   if (migration.status !== 0) throw new Error(`Migration nach dem Einspielen fehlgeschlagen:\n${migration.stdout}${migration.stderr}`);
-  const von = ordner(quelle);
   rmSync(belege(ziel), { recursive: true, force: true });
   if (existsSync(`${von}belege`)) cpSync(`${von}belege`, belege(ziel), { recursive: true });
   if (quelle) return `${von}sitzung.json`;

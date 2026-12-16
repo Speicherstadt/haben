@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AMAZON_SETTLEMENT_REPORT_TYPE, AmazonSpApiError, AmazonSpClient, type AmazonSpClientOptions } from "./client.ts";
 
 /*
@@ -23,7 +23,9 @@ interface Call {
 type Bericht = { reportId: string; doc: string; created: string };
 type Datei = { bytes: Uint8Array<ArrayBuffer>; gzip?: boolean };
 
-function api(o: { seiten?: Bericht[][]; dateien?: Record<string, Datei>; respond?: (call: Call) => Response | undefined } = {}) {
+function api(
+  o: { seiten?: Bericht[][]; dateien?: Record<string, Datei>; respond?: (call: Call) => Response | undefined; haengt?: (call: Call) => boolean } = {},
+) {
   const calls: Call[] = [];
   const seiten = o.seiten ?? [[{ reportId: "R1", doc: "D1", created: "2026-11-17T21:16:17+00:00" }]];
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -35,6 +37,14 @@ function api(o: { seiten?: Bericht[][]; dateien?: Record<string, Datei>; respond
       body: init?.body ? String(init.body) : undefined,
     };
     calls.push(call);
+    // Wie ein echter fetch: antwortet nie, endet aber mit dem Signal
+    if (o.haengt?.(call)) {
+      return new Promise<Response>((_, reject) => {
+        const signal = init?.signal;
+        if (signal?.aborted) reject(signal.reason);
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    }
     const custom = o.respond?.(call);
     if (custom) return custom;
     if (url.href === TOKEN_URL) return Response.json({ access_token: "Atza|zugang", token_type: "bearer", expires_in: 3600, refresh_token: TOKEN });
@@ -254,10 +264,66 @@ describe("AmazonSpClient", () => {
       reportId: "100000000001",
       reportDocumentId: "amzn1.spdoc.1.4.eu.00000000-0000-4000-8000-000000000001.TBEISPIEL1.1118",
       createdTime: "2026-11-19T21:06:17+00:00",
+      dataStartTime: "2026-01-27T20:57:55+00:00",
     });
     expect(calls.filter((x) => x.url.pathname === "/reports/2021-06-30/reports").map((x) => x.url.searchParams.get("nextToken"))).toEqual([
       null,
       "BEISPIELNEXTTOKEN",
     ]);
+  });
+
+  describe("hängende Anfragen (#2207)", () => {
+    const dateien = { D1: { bytes: text("eins") } };
+    const stellen = {
+      Anmeldung: (call: Call) => call.url.href === TOKEN_URL,
+      Liste: (call: Call) => call.url.pathname === "/reports/2021-06-30/reports",
+      "Dokument-Info": (call: Call) => call.url.pathname === "/reports/2021-06-30/documents/D1",
+      Download: (call: Call) => call.url.origin === "https://s3.example",
+    };
+
+    it.each(Object.entries(stellen))(
+      "beendet eine Anfrage ohne Antwort (%s) nach der Zeitgrenze als „zeitgrenze“, ohne zu wiederholen",
+      async (_name, haengt) => {
+        const { calls, client } = api({ dateien, haengt });
+        const c = client({ anfrageZeitMs: 20 });
+        const error = await fehlerVon(_name === "Liste" ? c.settlementReports() : c.download("D1"));
+        expect(error.art).toBe("zeitgrenze");
+        expect(error.message).toMatch(/antwortet nicht/);
+        expect(calls.filter(haengt)).toHaveLength(1);
+      },
+    );
+
+    it.each(Object.entries(stellen))("endet bei Abbruch von außen sofort (%s) und gibt den Abbruch weiter", async (_name, haengt) => {
+      const { calls, client } = api({ dateien, haengt });
+      const abbruch = new AbortController();
+      const c = client();
+      const lauf = _name === "Liste" ? c.settlementReports(abbruch.signal) : c.download("D1", abbruch.signal);
+      const ergebnis = lauf.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      await vi.waitFor(() => expect(calls.some(haengt)).toBe(true));
+      abbruch.abort();
+      const error = await ergebnis;
+      expect(error).not.toBeInstanceOf(AmazonSpApiError);
+      expect((error as Error).name).toBe("AbortError");
+      expect(calls.filter(haengt)).toHaveLength(1);
+    });
+
+    it("beendet auch die Wartezeit vor einer Wiederholung (503 mit Retry-After)", async () => {
+      const { client } = api({
+        dateien,
+        respond: (call) =>
+          call.url.pathname === "/reports/2021-06-30/documents/D1" ? new Response("", { status: 503, headers: { "retry-after": "100" } }) : undefined,
+      });
+      const abbruch = new AbortController();
+      const lauf = client({ sleep: undefined }).download("D1", abbruch.signal);
+      const ergebnis = lauf.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      setTimeout(() => abbruch.abort(), 20);
+      expect(((await ergebnis) as Error).name).toBe("AbortError");
+    });
   });
 });

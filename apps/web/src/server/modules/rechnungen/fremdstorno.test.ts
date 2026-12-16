@@ -1,4 +1,5 @@
 import { buildEInvoice, type IncomingInvoice } from "@haben/dokumente";
+import { setTimeout as pause } from "node:timers/promises";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
@@ -6,6 +7,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kuerzeKorrektur } from "./test-korrektur.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { cancellationMismatch } from "./fremdstorno-pruefung.ts";
+import { loadFile } from "../../storage.ts";
 
 /*
  * Storno einer aus dem Fremdsystem übernommenen Rechnung (#1900): Rechnung 2026-034 und Storno 2026-035 kommen als
@@ -111,9 +113,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
   const datei = (bytes: Uint8Array, filename: string) => ({ bytes, filename, mimeType: "application/pdf" });
 
   /** Rechnung 2026-034 wie über „Ausgangsrechnung hochladen“ übernehmen */
-  async function rechnungUebernehmen(contactId: string) {
+  async function rechnungUebernehmen(contactId: string, referenzen: Record<string, string> = {}) {
     const proposal = await foreign.foreignInvoiceProposal(datei(rechnungPdf, "2026-034.pdf"));
-    return foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, datei(rechnungPdf, "2026-034.pdf"), kleinunternehmerStand);
+    return foreign.adoptForeignInvoiceFile(actor, { ...proposal, ...referenzen, contactId }, datei(rechnungPdf, "2026-034.pdf"), kleinunternehmerStand);
   }
 
   async function stornoUebernehmen() {
@@ -147,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       const { id: rechnungId } = await rechnungUebernehmen(contactId);
       const { id } = await stornoUebernehmen();
 
-      const [row] = await sql`select kind, status, number, corrects_id, external_source, external_id, issue_date::text, net, tax, gross, pdf, xml
+      const [row] = await sql`select kind, status, number, corrects_id, external_source, external_id, issue_date::text, net, tax, gross, pdf, pdf_sha256, xml
       from invoices where id = ${id}`;
       expect(row).toMatchObject({
         kind: "storno",
@@ -161,10 +163,12 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
         tax: -277_968,
         gross: -1_740_958,
       });
-      expect(Buffer.from(row!.pdf as Uint8Array).equals(Buffer.from(stornoPdf))).toBe(true);
+      // Das Original liegt im Dokumentenspeicher, nicht in der Zeile (#2835)
+      expect(row!.pdf).toBeNull();
+      expect((await loadFile(row!.pdf_sha256)).equals(Buffer.from(stornoPdf))).toBe(true);
       expect(row!.xml).toContain("2026-034");
-      // Der eigene Nummernkreis bleibt unberührt
-      expect(await sql`select 1 from invoice_number_counters`).toHaveLength(0);
+      // Rechnung und Storno tragen Nummern im eigenen Format {JJJJ}-{NNN}: Der eigene Zähler springt dahinter (#2569)
+      expect(await sql`select year, contact_id, last from invoice_number_counters`).toEqual([{ year: 2026, contact_id: null, last: 35 }]);
       // Forderung, Erlös und Umsatzsteuer (bei Ist: noch nicht fällig) heben sich auf
       expect(await balances()).toEqual({});
       // Soll: die Rechnung im Monat der Leistung (September), das Storno im Monat der Gutschrift (§ 17 Abs. 1 UStG)
@@ -200,6 +204,19 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     expect(beleg!.buyer).toEqual(rechnung!.buyer);
   }, 60_000);
 
+  it("erbt Bestell- und Auftragsnummer der Rechnung wie das Storno in Haben, nicht ihren Verwendungszweck (#2554)", async () => {
+    // Die Erstattung beim Zahlungsdienstleister nennt die Bestellnummer; über sie findet der Abgleich das Storno (#389)
+    const contactId = await company("SKR03", "ist");
+    await rechnungUebernehmen(contactId, {
+      buyerOrderReference: "PO-77812",
+      sellerOrderReference: "AU-1042",
+      paymentReference: "Shop-Bestellung 2026-1042-AX",
+    });
+    const { id } = await stornoUebernehmen();
+    const [beleg] = await sql`select buyer_order_reference, seller_order_reference, payment_reference from invoices where id = ${id}`;
+    expect(beleg).toEqual({ buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", payment_reference: "" });
+  }, 60_000);
+
   it("lehnt ab, wenn die Rechnung eine Korrektur hat, und ohne übernommene Rechnung gibt es keinen Vorschlag", async () => {
     const contactId = await company("SKR03", "soll");
     // Ohne übernommene Rechnung: kein Storno, nur der Hinweis auf die Gutschrift
@@ -220,5 +237,62 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       storno.adoptForeignCancellationFile(actor, { invoiceId: rechnungId, number: "2026-035", issueDate: "2026-10-02" }, datei(stornoPdf, "2026-035.pdf")),
     ).rejects.toThrow(/hat eine Korrektur/);
     expect(await sql`select 1 from invoices where kind = 'storno'`).toHaveLength(0);
+  }, 60_000);
+  it("Abgleich ordnet die Erstattung beim Dienstleister über die Bestellnummer dem Storno zu (Review #2596)", async () => {
+    const contactId = await company("SKR04", "soll");
+    const bank = await import("../bank/index.ts");
+    const rechnung = await rechnungUebernehmen(contactId, { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1042" });
+    const head = '"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Kontostand vom 20.10.2026:";"0,00 €"\n""\n';
+    const columns =
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n';
+    const rows = [
+      ["05.10.26", "Auszahlung Verkauf", "17.409,58"],
+      ["20.10.26", "Refund for Order PO-77812", "-17.409,58"],
+    ].map(([date, purpose, amount]) => [date, date, "Gebucht", "Shop Payments", "Erika Mustermann", purpose, "Umsatz", "", amount, "", "", ""]);
+    const csv = `\uFEFF${head}${columns}${rows.map((row) => row.map((v) => `"${v}"`).join(";")).join("\n")}\n`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "a.csv" }, null);
+    const [payment] = await sql`select id from bank_transactions where amount = 1740958`;
+    await bank.allocate(actor, { kind: "invoice", transactionId: payment!.id, invoiceId: rechnung.id, amount: 1_740_958 });
+    const { id } = await stornoUebernehmen();
+    const [refund] = await sql`select id from bank_transactions where amount = -1740958`;
+    const detail = await bank.transactionDetail(refund!.id);
+    expect(detail?.suggestions[0]?.item.id).toBe(id);
+    expect(detail?.suggestions[0]?.reasons).toContain("Bestellnummer im Verwendungszweck (PO-77812)");
+  }, 60_000);
+
+  it("rollt das Storno zurück, wenn gleichzeitig der durchlaufende Zähler eingeschaltet wird (#2569)", async () => {
+    const formats = await import("./number-formats.ts");
+    const contactId = await company("SKR03", "soll");
+    const { id: rechnungId } = await rechnungUebernehmen(contactId);
+    const settled = <T>(promise: Promise<T>) => Promise.allSettled([promise]).then(([result]) => result!);
+    const uebernehmen = () =>
+      storno.adoptForeignCancellationFile(actor, { invoiceId: rechnungId, number: "2026-035", issueDate: "2026-10-02" }, datei(stornoPdf, "2026-035.pdf"));
+    let ergebnis: Promise<PromiseSettledResult<{ id: string }>> | undefined;
+    await sql.begin(async (blocker) => {
+      // Das Storno liest die alten Einstellungen (Zähler je Jahr) und wartet dann auf den Kreis 2026
+      await blocker`select pg_advisory_xact_lock(hashtext('haben.nummernkreis.rechnung.2026'))`;
+      ergebnis = settled(uebernehmen());
+      const deadline = Date.now() + 5_000;
+      for (;;) {
+        // pg_locks gilt für den ganzen Server; parallele Testdateien warten in ihren eigenen Datenbanken
+        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())`;
+        if (row!.count >= 1) break;
+        if (Date.now() > deadline) throw new Error("Das Storno wartet nicht");
+        await pause(20);
+      }
+      // Der durchlaufende Kreis beginnt hinter 2026-034; das Storno 2026-035 ist noch nicht gezählt
+      await formats.saveNumberFormats(actor, { invoice: "{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}", invoiceRunning: true });
+    });
+    const r = await ergebnis;
+    expect(r?.status === "rejected" ? String(r.reason) : "übernommen").toContain("wurden gerade in den Einstellungen geändert");
+    // Noch einmal übernommen, zählt es im durchlaufenden Kreis: Die nächste eigene Rechnung ist 2026-036
+    await uebernehmen();
+    const draft = await invoices.createDraft(actor, {
+      ...(await invoices.newDraftDefaults("2026-11-02")),
+      contactId,
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }],
+    });
+    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).number).toBe("2026-036");
   }, 60_000);
 });

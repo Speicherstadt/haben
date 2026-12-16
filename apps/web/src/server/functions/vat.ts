@@ -8,6 +8,7 @@ import {
   latestEndedPeriod,
   recentFilingPeriods,
   lastMonthOfPeriod,
+  periodRange,
   VAT_FREQUENCIES,
   zeitraumZaehlt,
   type VatPeriod,
@@ -16,7 +17,7 @@ import {
 } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { companyIssues, kleinunternehmerForMonth, loadCompany } from "../modules/stammdaten/index.ts";
+import { companyIssueSentences, kleinunternehmerForMonth, loadCompany } from "../modules/stammdaten/index.ts";
 import { inputTaxForPeriod } from "../modules/belege/index.ts";
 import {
   computeVatFigures,
@@ -35,6 +36,8 @@ import {
   saveFrequency,
   submitDauerfrist,
   filingsFor,
+  freigabenVorDerVoranmeldung,
+  kuenftigeFreigaben,
   ungueltigeUstIdNrn,
   ustvaPosten,
   ustvaPostenForPeriod,
@@ -44,7 +47,7 @@ import {
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
 import { abgleichIssues, kleinunternehmerStand, vatAbgleich } from "../modules/auswertungen/index.ts";
-import { elsterClient, elsterMode } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
 import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
@@ -60,7 +63,6 @@ import {
   submissionsFor,
   submitReturn,
 } from "../modules/umsatzsteuer/index.ts";
-import { loadActiveCertificate } from "../modules/elster/index.ts";
 import { transitBalance } from "../modules/buchhaltung/index.ts";
 
 // Negativ möglich, etwa wenn Gutschriften im Monat überwiegen
@@ -74,6 +76,11 @@ export const getVatPeriod = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(filingPeriodSchema)
   .handler(async ({ data: period }) => {
+    // Fällige Umbuchungen geparkter Steuer zuerst, falls der stündliche Lauf ausfiel (#2201): sonst fehlte ihre Steuer
+    const freigaben = await freigabenVorDerVoranmeldung(today());
+    const { start, end } = periodRange(period);
+    // Künftiger Zeitraum: Umbuchungen an Tagen nach heute bucht erst der Lauf, ihre Steuer fehlt bis dahin
+    const kuenftig = await kuenftigeFreigaben(start, end, today());
     const [returns, company, certificate, recent, inputTax, figures, settings] = await Promise.all([
       returnsForPeriod(period),
       loadCompany(),
@@ -87,7 +94,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
     const filings = await filingsFor(returns.map((r) => r.id));
     const current = returns.find((r) => r.status === "draft") ?? returns[0] ?? null;
     const last = lastMonthOfPeriod(period);
-    const dauerfrist = await dauerfristOverview(period.year, settings);
+    const dauerfrist = await dauerfristOverview(period.year, settings, company);
     // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
     const kleinunternehmer = await kleinunternehmerForMonth(last.year, last.month);
     return {
@@ -120,7 +127,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       uebernommen: (await uebernommeneJahre()).has(period.year),
       recent,
       certificate: certificateSummary(certificate),
-      companyIssues: companyIssues(company),
+      companyIssues: companyIssueSentences(company),
       mode: elsterMode(),
       herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
       /** Vorsteuer aus gebuchten Belegen dieses Monats */
@@ -128,7 +135,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Aus den Buchungen berechnete Kennzahlen mit ihren Quellen */
       figures,
       // Offenes im Zeitraum und der Abgleich mit dem Journal
-      preflight: [...(await preflight(period, figures)), ...abgleichIssues(await vatAbgleich(period))],
+      preflight: [...freigaben, ...kuenftig, ...(await preflight(period, figures)), ...abgleichIssues(await vatAbgleich(period))],
     };
   });
 
@@ -198,7 +205,7 @@ export const getOverview = createServerFn({ method: "GET" })
       current,
       recent,
       certificate: certificateSummary(certificate),
-      companyIssues: companyIssues(company),
+      companyIssues: companyIssueSentences(company),
       companyName: company.name,
       mode: elsterMode(),
       /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103) */
@@ -237,6 +244,8 @@ export const saveVatDraft = createServerFn({ method: "POST" })
         // Im ERiC-Schema nie negativ (GanzzahlNichtNeg)
         kz50: inCents(z.number().int().min(0, "Kz 50 ist nie negativ.").max(KENNZAHL_GRENZE)).default(0),
         kz39: centsSchema.default(0),
+        // § 15a mit Vorzeichen: zurückzuzahlen negativ (Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44)
+        kz64: centsSchema.default(0),
         reason: z.string().trim().min(10, "Bitte begründen, warum von den berechneten Werten abgewichen wird (mindestens 10 Zeichen).").max(1000),
       }),
     ]),
@@ -264,19 +273,21 @@ export const submitVatReturn = createServerFn({ method: "POST" })
       pin: z.string().max(64).optional(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitReturn(context.user.id, data.id, elsterClient(), {
-      kind: data.kind,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-    });
-    return {
-      ok: result.ok,
-      code: result.code,
-      message: result.message,
-      transferTicket: result.transferTicket ?? null,
-    };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `ustva.${data.id}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitReturn(context.user.id, data.id, elsterClient(), {
+          kind: data.kind,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 /** Werte der gespeicherten Voranmeldung für die Erweiterung, die Mein ELSTER ausfüllt */
 export const getMeinElsterUstvaWerte = createServerFn({ method: "GET" })
@@ -312,10 +323,17 @@ export const submitVatDauerfrist = createServerFn({ method: "POST" })
       berichtigt: z.boolean(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitDauerfrist(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null, euerHinweis: result.euerHinweis };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `dauerfrist.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitDauerfrist(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null, euerHinweis: result.euerHinweis };
+      },
+    }),
+  );
 
 /** Stand der Dauerfristverlängerung von Hand: außerhalb von Haben beantragt oder beendet */
 export const saveVatDauerfrist = createServerFn({ method: "POST" })
@@ -343,7 +361,8 @@ export const fileVatReturnElsewhere = createServerFn({ method: "POST" })
     const file = data.get("protokoll");
     if (!(file instanceof File) || file.size === 0) throw new UserError("Bitte das Übermittlungsprotokoll (PDF) auswählen.");
     if (file.size > MAX_DOCUMENT_SIZE) throw new UserError("Das Protokoll ist größer als 20 MB.");
-    return { ...fields.data, file };
+    // Haken „In der alten Buchhaltung bezahlt“ (#2649): gesetzt als „1“, sonst fehlt das Feld
+    return { ...fields.data, file, paidInPreviousBooks: data.get("paidInPreviousBooks") === "1" };
   })
   .handler(async ({ data, context }) => {
     try {
@@ -353,6 +372,7 @@ export const fileVatReturnElsewhere = createServerFn({ method: "POST" })
         transferTicket: data.transferTicket,
         kz83: data.kz83,
         file: { bytes, filename: data.file.name },
+        paidInPreviousBooks: data.paidInPreviousBooks,
       });
       return { ok: true as const };
     } catch (error) {

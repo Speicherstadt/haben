@@ -207,7 +207,32 @@ describe("mapContact", () => {
       isCustomer: true,
       isVendor: false,
       archived: false,
+      lieferanschriften: [{ name: "Berliner Kindl GmbH", adresszusatz: "", strasse: "Lagerstr. 1", plz: "14089", ort: "Berlin", land: "DE", vorgabe: false }],
     });
+  });
+
+  it("Lieferadressen (#913): ohne Rechnungsadresse ist die erste die Anschrift; gleiche und unvollständige fallen weg", () => {
+    const lager = { street: "Lagerweg 7", zip: "80331", city: "München", countryCode: "AT" };
+    const nurLieferung = mapContact(
+      lexContactSchema.parse({
+        id: "x",
+        company: { name: "Bau AG" },
+        addresses: { shipping: [{ street: "Hauptstr. 1", zip: "10115", city: "Berlin" }, lager] },
+      }),
+    );
+    expect(nurLieferung.strasse).toBe("Hauptstr. 1");
+    expect(nurLieferung.lieferanschriften).toEqual([
+      { name: "Bau AG", adresszusatz: "", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "AT", vorgabe: false },
+    ]);
+    const billing = { street: "Hauptstr. 1", zip: "10115", city: "Berlin", countryCode: "DE" };
+    const doppelt = mapContact(
+      lexContactSchema.parse({
+        id: "y",
+        company: { name: "Bau AG" },
+        addresses: { billing: [billing], shipping: [billing, { street: "Ohne Ort 2", zip: "10115" }] },
+      }),
+    );
+    expect(doppelt.lieferanschriften).toEqual([]);
   });
 
   it("Person: Vor- und Nachname ohne Anrede, Kunde und Lieferant", () => {

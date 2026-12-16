@@ -1,8 +1,18 @@
 // Geldtransit zwischen eigenen Konten und Auszahlungen der Zahlungsdienstleister
+import { gbrPartnerForPosting, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { insertAllocation } from "./settlement-store.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 import { BankError } from "./bank-error.ts";
-import { providerMatcher, type ProviderMatcher, directPosting, directBookingText, findTransferCounterpart, payoutKey, aufKontoAngeboten } from "@haben/core";
+import {
+  providerMatcher,
+  type ProviderMatcher,
+  directPosting,
+  directBookingText,
+  findTransferCounterpart,
+  payoutKey,
+  aufKontoAngeboten,
+  privatKontoPosting,
+} from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -31,8 +41,10 @@ export async function transferCounterpart(
       counterpartyIban: schema.bankTransactions.counterpartyIban,
       purpose: schema.bankTransactions.purpose,
       open: openAmountSql.mapWith(Number),
+      kontoZweck: schema.bankAccounts.purpose,
     })
     .from(schema.bankTransactions)
+    .innerJoin(schema.bankAccounts, eq(schema.bankTransactions.bankAccountId, schema.bankAccounts.id))
     .where(
       and(
         inArray(schema.bankTransactions.bankAccountId, accountIds),
@@ -42,10 +54,18 @@ export async function transferCounterpart(
       ),
     );
   const match = findTransferCounterpart(tx, sourceIban, rows, fromProvider);
-  return match ? { id: match.id, bookingDate: match.bookingDate, amount: match.amount, counterpartyName: match.counterpartyName } : null;
+  return match
+    ? {
+        id: match.id,
+        bookingDate: match.bookingDate,
+        amount: match.amount,
+        counterpartyName: match.counterpartyName,
+        ...(match.kontoZweck === "privat" && { privat: true }),
+      }
+    : null;
 }
 
-export type TransferCounterpart = { id: string; bookingDate: string; amount: number; counterpartyName: string; payoutIds?: string[] };
+export type TransferCounterpart = { id: string; bookingDate: string; amount: number; counterpartyName: string; payoutIds?: string[]; privat?: boolean };
 
 /** Teile von Auszahlungen (Referenz „payout-…|“) in den Konten der Dienstleister, ± 10 Tage um den Eingang */
 export async function payoutCandidates(accountIds: string[], bookingDate: string) {
@@ -72,6 +92,7 @@ export async function payoutCandidates(accountIds: string[], bookingDate: string
 export const transferSchema = z.object({
   transactionId: z.uuid(),
   counterpartId: z.uuid(),
+  partnerNumber: gbrPartnerNumberSchema.optional(),
   /** Weitere Teile derselben Auszahlung im Konto des Dienstleisters (Shopify Payments: ein Teil je Transaktion) */
   payoutIds: z.array(z.uuid()).max(1000).optional(),
 });
@@ -103,6 +124,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         accountIban: schema.bankAccounts.iban,
         provider: schema.bankAccounts.provider,
         ledgerIndex: schema.bankAccounts.ledgerIndex,
+        bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
         purpose: schema.bankAccounts.purpose,
         open: openAmountSql.mapWith(Number),
       })
@@ -113,7 +135,6 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
       .for("update");
     if (rows.length !== ids.length) throw new BankError("Umsatz nicht gefunden.");
     if (rows.some((r) => r.open !== r.amount)) throw new BankError("Beide Umsätze müssen noch ganz offen sein.");
-    if (rows.some((r) => !aufKontoAngeboten("geldtransit", r.purpose))) throw new BankError(PRIVAT_NICHT_BUCHBAR);
     // Zwei Seiten: der gewählte Umsatz und die Gegenbuchung; mehrere Umsätze nur als Teile einer Auszahlung
     const sides = [...new Set(rows.map((r) => r.bankAccountId))].map((account) => rows.filter((r) => r.bankAccountId === account));
     if (sides.length !== 2) throw new BankError("Ein Geldtransit verbindet zwei verschiedene Konten.");
@@ -127,6 +148,11 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
     }
     const [first, second] = sides.map((side) => side[0]!);
     if (!first || !second) throw new BankError("Umsatz nicht gefunden.");
+    // Auf einem privaten Konto steht an der Stelle der Bank die Privatentnahme (§ 4 Abs. 1 Satz 2 EStG, #2461): Das gilt
+    // für die Auszahlung eines Zahlungsdienstleisters, die den Eingang dort ausgleicht. Ein Übertrag zwischen Geschäfts-
+    // und Privatkonto bleibt abgelehnt, dort bucht Haben „Privat“ auf dem Geschäftskonto (#873).
+    const privateSide = [first, second].find((r) => !aufKontoAngeboten("geldtransit", r.purpose));
+    if (privateSide && !(privateSide === first ? second : first).provider) throw new BankError(PRIVAT_NICHT_BUCHBAR);
     const provider = [first, second].find((r) => r.provider);
     if (provider) {
       // Zahlungsdienstleister ohne IBAN: die Bankseite muss ihn nennen (Auszahlung von PayPal), als Gegenpartei oder,
@@ -144,6 +170,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         throw new BankError("Die beiden Umsätze nennen nicht das jeweils andere Konto als Gegenkonto.");
       }
     }
+    const partner = await gbrPartnerForPosting(tx, company.rechtsform === "gbr" && !!privateSide, input.partnerNumber);
     for (const bank of rows) {
       const source = await reassignmentSource(tx, bank.id, bank.amount);
       const [allocation] = await insertAllocation(tx, {
@@ -153,12 +180,19 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         date: source?.date,
         reassignsId: source?.id,
       });
+      const lines = directPosting("geldtransit", bank.amount, company.kontenrahmen, company.rechtsform);
       await post(tx, company, {
         date: source?.date ?? bank.bookingDate,
         description: directBookingText("geldtransit", company.rechtsform, bank.counterpartyName),
         sourceType: "allocation",
         sourceId: allocation!.id,
-        lines: onLedger(directPosting("geldtransit", bank.amount, company.kontenrahmen, company.rechtsform), company.kontenrahmen, bank.ledgerIndex),
+        gbrPartnerNumber: bank.purpose === "privat" ? partner : null,
+        // Auf dem privaten Konto bucht die Gegenzeile gegen Entnahme bzw. Einlage statt gegen die Bank (#2461)
+        lines: onLedger(
+          bank.purpose === "privat" ? privatKontoPosting(lines, bank.amount, company.kontenrahmen, company.rechtsform) : lines,
+          company.kontenrahmen,
+          bank,
+        ),
       });
     }
   }

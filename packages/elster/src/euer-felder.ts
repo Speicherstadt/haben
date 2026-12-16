@@ -27,6 +27,11 @@ export interface EuerFigures {
   personal?: Cents;
   afaBeweglich?: Cents;
   sonderAfa?: Cents;
+  iabHerabsetzung?: Cents;
+  iabAbzug?: Cents;
+  iabHinzurechnungVorjahr?: Cents;
+  iabHinzurechnungVorZweiJahren?: Cents;
+  iabHinzurechnungVorDreiJahren?: Cents;
   gwg?: Cents;
   sammelposten?: Cents;
   restbuchwert?: Cents;
@@ -37,6 +42,7 @@ export interface EuerFigures {
   beitraegeVersicherungen?: Cents;
   edv?: Cents;
   arbeitsmittel?: Cents;
+  verpackungTransport?: Cents;
   werbung?: Cents;
   /** Schuldzinsen zur Finanzierung von Anschaffungs- und Herstellungskosten von Anlagevermögen bzw. übrige (Darlehen) */
   schuldzinsenAnlage?: Cents;
@@ -49,6 +55,8 @@ export interface EuerFigures {
   bewirtung?: Cents;
   /** Nicht abziehbare 30 % der Bewirtung; nur zur Information, nicht in den Betriebsausgaben */
   bewirtungNichtAbziehbar?: Cents;
+  /** Geschenke über 50 € je Empfänger und Jahr, brutto; nur zur Information, nicht in den Betriebsausgaben (#2474) */
+  geschenkeNichtAbziehbar?: Cents;
   /**
    * Gewerbesteuer und Nebenleistungen darauf, abzüglich Erstattungen, und Hinterziehungszinsen: keine Betriebsausgabe (§ 4
    * Abs. 5b, Abs. 5 Satz 1 Nr. 8a EStG); nach der
@@ -56,12 +64,16 @@ export interface EuerFigures {
    */
   gewerbesteuerNichtAbziehbar?: Cents;
   verpflegung?: Cents;
+  /** Aufwendungen für ein häusliches Arbeitszimmer, abziehbarer Anteil (E6003101) */
+  arbeitszimmer?: Cents;
   tagespauschale?: Cents;
   kfzLeasing?: Cents;
   kfzSteuerVersicherung?: Cents;
   kfzSonstige?: Cents;
   /** Zeile 39 (Kz 150) und Zeile 48 (Kz 225) */
   miete?: Cents;
+  /** Kz 222: Miete und Leasing beweglicher Wirtschaftsgüter ohne Kraftfahrzeuge */
+  mieteLeasing?: Cents;
   erhaltung?: Cents;
   /** Fahrten mit dem Privatfahrzeug (Kilometersatz), als Nutzungseinlage */
   fahrtNutzungseinlage?: Cents;
@@ -88,6 +100,7 @@ export const EUER_AUSGABEN = [
   "personal",
   "afaBeweglich",
   "sonderAfa",
+  "iabHerabsetzung",
   "gwg",
   "sammelposten",
   "restbuchwert",
@@ -96,10 +109,12 @@ export const EUER_AUSGABEN = [
   "reisekosten",
   "fortbildung",
   "beratung",
+  "mieteLeasing",
   "erhaltung",
   "beitraegeVersicherungen",
   "edv",
   "arbeitsmittel",
+  "verpackungTransport",
   "werbung",
   "schuldzinsenAnlage",
   "schuldzinsen",
@@ -109,6 +124,8 @@ export const EUER_AUSGABEN = [
   "geschenke",
   "bewirtung",
   "verpflegung",
+  // Im Vordruck steht das Arbeitszimmer vor der Tagespauschale
+  "arbeitszimmer",
   "tagespauschale",
   "kfzLeasing",
   "kfzSteuerVersicherung",
@@ -117,11 +134,20 @@ export const EUER_AUSGABEN = [
   "entfernungspauschale",
 ] as const;
 
+export const EUER_IAB_KORREKTUREN = ["iabHinzurechnungVorDreiJahren", "iabHinzurechnungVorZweiJahren", "iabHinzurechnungVorjahr", "iabAbzug"] as const;
+
 export type EuerFigureKey = (typeof EUER_EINNAHMEN)[number] | (typeof EUER_AUSGABEN)[number];
 
-/** Zeile der Anlage EÜR 2025 und amtlicher Text, für die Vorschau */
+/** Feldkennung für die Übermittlung und Bezeichnung für die Vorschau der Anlage EÜR */
 export const EUER_FIELDS: Record<
-  EuerFigureKey | "kleinunternehmerAbzuege" | "bewirtungNichtAbziehbar" | "gewerbesteuerNichtAbziehbar" | "entnahmen" | "einlagen",
+  | EuerFigureKey
+  | (typeof EUER_IAB_KORREKTUREN)[number]
+  | "kleinunternehmerAbzuege"
+  | "bewirtungNichtAbziehbar"
+  | "geschenkeNichtAbziehbar"
+  | "gewerbesteuerNichtAbziehbar"
+  | "entnahmen"
+  | "einlagen",
   { kz: string; label: string }
 > = {
   kleinunternehmer: { kz: "E6000101", label: "Betriebseinnahmen als umsatzsteuerlicher Kleinunternehmer" },
@@ -161,6 +187,9 @@ export const EUER_FIELDS: Record<
   beitraegeVersicherungen: { kz: "E6004402", label: "Beiträge, Gebühren, Abgaben und Versicherungen (ohne Kfz)" },
   edv: { kz: "E6004405", label: "Laufende EDV-Kosten" },
   arbeitsmittel: { kz: "E6004408", label: "Arbeitsmittel (z. B. Bürobedarf, Porto, Fachliteratur)" },
+  // ERiC 45.2.6.0, Jahresdokumentationen E77 2023 bis 2026: BAus/Sonst_unbeschraenkt/Verpackung_Transport/Sum/E6004414
+  // Kz 227, Zeile 51 (2023), 53 (2024 und 2025) bzw. 54 (2026).
+  verpackungTransport: { kz: "E6004414", label: "Kosten für Verpackung und Transport" },
   werbung: { kz: "E6004501", label: "Werbekosten" },
   // Schema E77-2023 bis E77-2026: /EUER/BAus/Sonst_unbeschraenkt/Schuldzins_AnlageVerm/Sum/E6004202 und …/Schuldzins_Uebrige/Sum/E6004303
   schuldzinsenAnlage: {
@@ -179,17 +208,24 @@ export const EUER_FIELDS: Record<
   // Schema E77-2023 bis E77-2025 im Dokumentationspaket von ERiC 44.3.6.0: /EUER/BAus/Raumkosten_u_sonst/Miete_Pacht/Sum/E6003201
   // (Zeile 39, Kz 150) und /EUER/BAus/Sonst_unbeschraenkt/Erhaltungsaufwand/Sum/E6004313 (Zeile 48, Kz 225)
   miete: { kz: "E6003201", label: "Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke" },
+  // Schema E77-2023 bis E77-2026 im Dokumentationspaket von ERiC 45.2.6.0: /EUER/BAus/Sonst_unbeschraenkt/Miete_Leasing_bewegl_WG/Sum/E6004304,
+  // Kz 222; Zeile 45 (2023), 47 (2024, 2025) und 48 (2026) laut Jahresdokumentation E77
+  mieteLeasing: { kz: "E6004304", label: "Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)" },
   erhaltung: { kz: "E6004313", label: "Erhaltungsaufwendungen (z. B. Instandhaltung, Wartung, Reparatur; ohne solche für Gebäude und Kfz)" },
   // Kennungen und Reihenfolge wie im EÜR-Formular 2025 von EasyCash&Tax, das ECTElster in dieser Reihenfolge übermittelt
   geschenke: { kz: "E6004002", label: "Geschenke (abziehbar)" },
   bewirtung: { kz: "E6004102", label: "Bewirtungsaufwendungen (abziehbar)" },
   bewirtungNichtAbziehbar: { kz: "E6004101", label: "Bewirtungsaufwendungen (nicht abziehbar)" },
+  // Schema E77-2023 bis E77-2026 im Dokumentationspaket von ERiC 45.2.6.0: /EUER/BAus/Beschr_abziehbar/Nicht_abziehbar/
+  // Geschenke/Sum/E6004001, Kz 164, Zeile 62, ohne Vorzeichen; Plausibilitätsregel 600614 zählt es nicht zur Summe (#2474)
+  geschenkeNichtAbziehbar: { kz: "E6004001", label: "Geschenke (nicht abziehbar)" },
   // Schema E77-2023 bis E77-2026: /EUER/BAus/Beschr_abziehbar/Nicht_abziehbar/Sonst/Sum/E6004301, darf negativ sein
   gewerbesteuerNichtAbziehbar: {
     kz: "E6004301",
     label: "Sonstige beschränkt abziehbare Betriebsausgaben (nicht abziehbar): Gewerbesteuer, Hinterziehungszinsen",
   },
   verpflegung: { kz: "E6005002", label: "Verpflegungsmehraufwendungen" },
+  arbeitszimmer: { kz: "E6003101", label: "Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)" },
   tagespauschale: { kz: "E6006405", label: "Tagespauschale für die Tätigkeit in der häuslichen Wohnung" },
   fahrtNutzungseinlage: { kz: "E6006103", label: "Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)" },
   // EUER/BAus/KFZ_u_Fahrtkosten/Entfernungspausch_Familienheimfahrt/Sum/E6003702 im Schema E77-2025.xsd und E77-2026.xsd
@@ -198,6 +234,11 @@ export const EUER_FIELDS: Record<
     kz: "E6003702",
     label: "Mindestens abziehbare Kraftfahrzeugkosten für Wege zwischen Wohnung und Betriebsstätte, Familienheimfahrten (Entfernungspauschale)",
   },
+  iabHerabsetzung: { kz: "E6003102", label: "Herabsetzungsbeträge nach § 7g Abs. 2 EStG" },
+  iabAbzug: { kz: "E6004804", label: "Investitionsabzugsbeträge nach § 7g Abs. 1 EStG" },
+  iabHinzurechnungVorjahr: { kz: "E6007502", label: "Hinzurechnung von IAB aus dem Vorjahr" },
+  iabHinzurechnungVorZweiJahren: { kz: "E6007402", label: "Hinzurechnung von IAB aus dem zweitvorangegangenen Jahr" },
+  iabHinzurechnungVorDreiJahren: { kz: "E6007302", label: "Hinzurechnung von IAB aus dem drittvorangegangenen Jahr" },
   entnahmen: { kz: "E6006601", label: "Entnahmen einschließlich Sach-, Leistungs- und Nutzungsentnahmen" },
   einlagen: { kz: "E6006701", label: "Einlagen einschließlich Sach-, Leistungs- und Nutzungseinlagen" },
 };

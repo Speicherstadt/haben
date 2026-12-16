@@ -57,6 +57,16 @@ describe.each(KONTENRAHMEN)("Kennzahlen aus dem Journal (%s)", (kr) => {
     expect(kennzahlen(kr, invoicePaymentPosting(t, t.gross, kr, "ist"), "ist")).toEqual({ kz81: 100_000, tax81: 19_000 });
   });
 
+  it("Ist: Rechnung auf einem Debitor aus dem Belegimport zählt wie auf dem Sammelkonto erst mit der Zahlung (#2777)", () => {
+    const t = totals({ rate: 1900, base: 100_000 });
+    const debitor = (lines: PostingLine[]) => lines.map((l) => (l.account === ACCOUNTS[kr].forderungen ? { ...l, account: "10001" } : l));
+    expect(kennzahlen(kr, debitor(invoicePosting(t, kr, "ist")), "ist")).toEqual({});
+    expect(kennzahlen(kr, debitor(invoicePaymentPosting(t, t.gross, kr, "ist")), "ist")).toEqual({ kz81: 100_000, tax81: 19_000 });
+    // Ein Kreditor ist wie die Verbindlichkeiten kein Verkauf auf Ziel
+    const kreditor = debitor(invoicePosting(t, kr, "soll")).map((l) => (l.account === "10001" ? { ...l, account: "70001" } : l));
+    expect(kennzahlen(kr, kreditor, "ist")).toEqual({ kz81: 100_000, tax81: 19_000 });
+  });
+
   // #542 Schritt 4: Bei Ist trägt die Zahlungsbuchung die Bemessungsgrundlage des bezahlten Anteils, wie bei DATEV der
   // Steuerschlüssel am Zahlungseingang (DATEV-Dok. 1080673)
   it("Ist: Zahlung meldet Bemessungsgrundlage und Steuer je Satz, auch als Teilzahlung", () => {
@@ -192,6 +202,18 @@ describe.each(KONTENRAHMEN)("Kennzahlen aus dem Journal (%s)", (kr) => {
     expect(kennzahlen(kr, drittland)).toEqual({ kz84: 10_000, kz85: 1_900, kz67: 1_900 });
   });
 
+  // #1934: Bauleistung eines Unternehmers im Inland (§ 13b Abs. 2 Nr. 4, Abs. 5 Satz 2 UStG) gehört wie die Drittland-Leistung
+  // in Zeile 32 (Kz 84/85) der Anleitung zur UStVA 2026, die Vorsteuer in Zeile 41 (Kz 67)
+  it("§ 13b für eine Bauleistung im Inland ergibt Kz 84/85 und die Vorsteuer Kz 67", () => {
+    const t = { ...totals({ rate: 1900, base: 50_000 }), gross: 50_000 };
+    for (const frame of ["SKR03", "SKR04"] as const) {
+      const bau = documentPosting(t, "fremdleistung", frame, "einzelunternehmen", "bank", true, undefined, 0, "bau");
+      expect(kennzahlen(frame, bau), frame).toEqual({ kz84: 50_000, kz85: 9_500, kz67: 9_500 });
+    }
+    const ohneAbzug = documentPosting(t, "fremdleistung", kr, "einzelunternehmen", "bank", false, undefined, 0, "bau");
+    expect(kennzahlen(kr, ohneAbzug)).toEqual({ kz84: 50_000, kz85: 9_500 });
+  });
+
   // #542 Schritt 4: Das Journal trägt die volle Bemessungsgrundlage auch ohne Vorsteuerabzug und mit Privatanteil,
   // wie computeVatFigures (Kz 46/84/89/93 voll, nur Kz 67/61 betrieblich)
   it("§ 13b ohne Vorsteuerabzug (Kleinunternehmer): Kz 46 ist das Netto, die Steuer zählt nur in Kz 47", () => {
@@ -232,6 +254,30 @@ describe.each(KONTENRAHMEN)("Kennzahlen aus dem Journal (%s)", (kr) => {
       { account: a.ustNichtFaellig[1900], debit: 0, credit: 1_900, taxCode: "USt19" },
     ])
       expect(kennzahlenDerZeile(kr, zeile)).toEqual([]);
+  });
+
+  // #2181: Die geparkte Steuer nach § 13b („Umsatzsteuer in Folgeperiode fällig“) zählt erst mit der Umbuchung; die
+  // Umbuchung trägt die Bemessungsgrundlage an der Zeile der Umsatzsteuer § 13b
+  it("§ 13b geparkt: das Konto „in Folgeperiode fällig“ hat keine Kennzahl, auch mit Steuerschlüssel", () => {
+    expect(kennzahlenDerZeile(kr, { account: ACCOUNTS[kr].ustRcNochNichtEntstanden, debit: 0, credit: 1_900, taxCode: "RC13bEU" })).toEqual([]);
+  });
+
+  it("Umsatzsteuer § 13b mit Bemessungsgrundlage: zusätzlich Kz 46 bzw. 84, eine Gegenbuchung mindert beide", () => {
+    const a = ACCOUNTS[kr];
+    expect(kennzahlenDerZeile(kr, { account: a.ustRc, debit: 0, credit: 1_900, taxCode: "RC13bEU", basis: 10_000 })).toEqual([
+      { feld: "kz47", betrag: 1_900 },
+      { feld: "kz46", betrag: 10_000 },
+    ]);
+    expect(kennzahlenDerZeile(kr, { account: a.ustRc, debit: 0, credit: 1_900, taxCode: "RC13bDrittland", basis: 10_000 })).toEqual([
+      { feld: "kz85", betrag: 1_900 },
+      { feld: "kz84", betrag: 10_000 },
+    ]);
+    expect(kennzahlenDerZeile(kr, { account: a.ustRc, debit: 1_900, credit: 0, taxCode: "RC13bEU", basis: -10_000 })).toEqual([
+      { feld: "kz47", betrag: -1_900 },
+      { feld: "kz46", betrag: -10_000 },
+    ]);
+    // Ohne Bemessungsgrundlage wie bisher: Kz 46 kommt von der Aufwandszeile
+    expect(kennzahlenDerZeile(kr, { account: a.ustRc, debit: 0, credit: 1_900, taxCode: "RC13bEU" })).toEqual([{ feld: "kz47", betrag: 1_900 }]);
   });
 });
 

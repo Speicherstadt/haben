@@ -1,7 +1,7 @@
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Aufteilung eines Eingangsbelegs auf mehrere Kontierungszeilen (#271). Beispiel aus dem Issue, je 19 %: 100 € Handelsware,
@@ -273,7 +273,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     await expect(documents.bookDocument(actor, mismatch)).rejects.toThrow("Aufteilung 19 %: Zeilen zusammen 150,00 € netto, Beleg 170,00 €");
     // § 13b mit Aufteilung geht seit #508 (splits-13b.test.ts), aber wie ohne Aufteilung nicht für Wareneinkäufe
     const rc = await draft({ reverseCharge: "eu" });
-    await expect(documents.bookDocument(actor, rc)).rejects.toThrow(/§ 13b gilt nicht für Wareneinkäufe/);
+    await expect(documents.bookDocument(actor, rc)).rejects.toThrow(/Bei Wareneinkäufen gilt § 13b nicht/);
     // Der Privatanteil steht nur noch als Zeile (#1975): Mit Aufteilung lehnt schon das Speichern ihn ab
     await expect(draft({ privateShare: 20 })).rejects.toThrow(/Privatanteil mit Aufteilung/);
     const usd = await draft({ currency: "USD" });
@@ -288,14 +288,15 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     expect(await sql`select count(*)::int as n from journal_entries`).toEqual([{ n: 0 }]);
   });
 
-  it("Netto einer Zeile über dem Höchstwert: Hinweis statt Datenbankfehler", async () => {
+  it("speichert ein Netto über 21,4 Mio. €, das die vormalige int4-Spalte nicht fasste (#2587)", async () => {
     await reset("SKR03", "soll");
-    // 30 Mio. € passen in die Eingabe, aber nicht in die int4-Spalte document_splits.net
-    const tooLarge = [
+    // Kaufpreis einer Immobilie: 30 Mio. € je Zeile, zusammen wieder der Beleg über 170,00 €
+    const grosseZeilen = [
       { category: "software" as const, taxRate: 1900 as const, net: 3_000_000_000 },
       { category: "buero" as const, taxRate: 1900 as const, net: -2_999_983_000 },
     ];
-    await expect(draft({ splits: tooLarge })).rejects.toThrow(/zu groß/);
+    const id = await draft({ splits: grosseZeilen });
+    expect(await sql`select net from document_splits where document_id = ${id} order by position`).toEqual([{ net: 3_000_000_000 }, { net: -2_999_983_000 }]);
   });
 
   it("ohne Aufteilung gilt die Kategorie für den ganzen Beleg, als eine Position je Satz (#1975)", async () => {
@@ -331,8 +332,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     await expect(
       sql`insert into document_splits (document_id, position, category, tax_rate, net, tax) values (${id}, 4, 'software', 1900, 1, 0)`,
     ).rejects.toThrow(/gebucht/);
-    const [seal] = await sql`select columns from seals where table_name = 'documents' and row_id = ${id}`;
-    expect(Object.keys(seal!.columns as object)).toContain("document_splits");
+    expect((await siegelDokument(sql, "documents", id))!.document_splits.length).toBeGreaterThan(0);
     // Siegel früherer Tests überdauern das Leeren der Tabellen; geprüft wird dieser Beleg
     const problems = async () => (await sql`select tabelle, zeile, befund from haben_integrity_problems(100)`).filter((p) => p.zeile === id);
     expect(await problems()).toEqual([]);
@@ -349,6 +349,6 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
       await tx`alter table document_splits enable trigger document_splits_locked`;
       await tx`alter table document_splits enable trigger document_splits_audit`;
     });
-    expect(await problems()).toEqual([{ tabelle: "documents", zeile: id, befund: "Inhalt passt nicht zum Siegel" }]);
+    expect(await problems()).toEqual([{ tabelle: "documents", zeile: id, befund: "Tabellen weichen vom Dokument ab" }]);
   });
 });

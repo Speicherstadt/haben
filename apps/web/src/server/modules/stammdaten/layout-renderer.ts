@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { createRenderClient, type Letterhead, type RenderJob } from "@haben/dokumente";
+import { createRenderClient, type Letterhead, type RenderFont, type RenderJob } from "@haben/dokumente";
 import { env } from "../../env.ts";
 
 /*
@@ -19,8 +19,14 @@ export async function layoutWorkspace(id: string): Promise<string> {
 
 export const MAIN_FILE = "vorlage.typ";
 
-/** Auftrag für ein eigenes Layout: Quelltext als Hauptdatei, Logo und Briefpapier unter den Namen aus den Daten */
-export async function customLayoutJob(layout: { id: string; source: string }, data: object, letterhead: Letterhead): Promise<RenderJob> {
+/** Auftrag für ein eigenes Layout: Quelltext als Hauptdatei, Logo und Briefpapier unter den Namen aus den Daten, die eigenen Schriften */
+export async function customLayoutJob(
+  layout: { id: string; source: string },
+  data: object,
+  letterhead: Letterhead,
+  /** Die eigenen Schriften aus fontsForRender (schriften.ts); die Prüfung vor dem Löschen einer Schrift lässt sie weg */
+  fonts: RenderFont[],
+): Promise<RenderJob> {
   const workspace = await layoutWorkspace(layout.id);
   const files = [
     { name: MAIN_FILE, base64: Buffer.from(layout.source, "utf8").toString("base64") },
@@ -29,7 +35,7 @@ export async function customLayoutJob(layout: { id: string; source: string }, da
       ? [{ name: `briefpapier.${letterhead.background.format}`, base64: Buffer.from(letterhead.background.data).toString("base64") }]
       : []),
   ];
-  return { workspace, main: join(workspace, MAIN_FILE), data, files };
+  return { workspace, main: join(workspace, MAIN_FILE), data, files, fonts };
 }
 
 /** Daten für die Version des Feldvertrags, für die ein Layout geschrieben ist; heute gibt es nur Version 1 */

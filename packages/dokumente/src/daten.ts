@@ -3,7 +3,7 @@ import { arbeitskostenHinweis } from "./arbeitskosten-hinweis.ts";
 import { unitCodeOf } from "./einheit-code.ts";
 import { isCreditNote, paidInvoicePayment, presentReferences } from "./format.ts";
 import { texts } from "./i18n.ts";
-import type { Allowance, DocumentAllowance, Invoice, InvoiceLine } from "@firsttris/erechnung/modell";
+import type { AdditionalDocumentReference, Allowance, DocumentAllowance, Invoice, InvoiceLine } from "@speicherstadt/einvoice/model";
 import { type EInvoiceLine, eInvoiceLines } from "./paketpositionen.ts";
 import type { InvoiceDocument } from "./types.ts";
 import { amount, categoryWithRate, netUnitPrice, percent, quantity, withoutInvalidXmlChars } from "./daten-werte.ts";
@@ -24,7 +24,7 @@ function invoiceLine(line: EInvoiceLine, sign: number, grossPrices: boolean, cur
   // Eine Pauschale (#2084) bringt ihre Beschreibung schon als reinen Text mit
   const description = line.plainDetail ?? (line.detail?.trim() ? plainFormattedText(line.detail.trim()) : "");
   return {
-    "cbc:ID": String(line.position),
+    "cbc:ID": line.lineId,
     "cbc:InvoicedQuantity": quantity(qty),
     "cbc:InvoicedQuantity@unitCode": unitCodeOf(line)!,
     "cbc:LineExtensionAmount": amount(net),
@@ -65,7 +65,7 @@ function documentAllowanceCharges(doc: InvoiceDocument, allowances: Allowances, 
 }
 
 /**
- * InvoiceDocument → Rechnungsmodell nach EN 16931 (modell.ts in @firsttris/erechnung), aus dem cii.ts und ubl.ts dort das
+ * InvoiceDocument → Rechnungsmodell nach EN 16931 (model.ts in @speicherstadt/einvoice), aus dem cii.ts und ubl.ts dort das
  * XML schreiben.
  * Storno und Korrektur werden als Gutschrift (381) mit umgekehrtem Vorzeichen abgebildet.
  */
@@ -78,12 +78,13 @@ export function toEInvoiceData(doc: InvoiceDocument): Invoice {
   const treatment = doc.taxTreatment ?? "regulaer";
   // BR-O-02: bei nicht steuerbaren Umsätzen keine USt-IdNr. von Verkäufer und Käufer
   const outOfScope = TAX_TREATMENTS[treatment].category === "O";
-  const exemption = treatment === "regulaer" ? null : TAX_TREATMENTS[treatment];
+  // Befreiungsgrund nur bei fester Kategorie der Behandlung; ohne Kategorie hat sie auch keinen Hinweis (treatment.test.ts)
+  const exemption = TAX_TREATMENTS[treatment].category === null ? null : TAX_TREATMENTS[treatment];
 
   const grossPrices = doc.priceMode === "brutto";
   const priceMode = grossPrices ? "brutto" : "netto";
   // Positionen mit ausgeblendetem Preis als Pauschale je Block und Satz (#2084); Summen und Abzüge aus den Positionen wie gespeichert
-  const lines = eInvoiceLines(doc.lines, texts(doc.language)).map((line) => invoiceLine(line, sign, grossPrices, currency, doc));
+  const lines = eInvoiceLines(doc.lines, texts(doc.language), doc.groupedNumbering).map((line) => invoiceLine(line, sign, grossPrices, currency, doc));
   // Gesamtrabatt je Steuersatz (BG-20), abgeleitet aus Zeilennetto und Steuerzeilen wie gespeichert
   const allowances = doc.discount ? documentAllowances(doc.lines, doc.totals, priceMode).filter((a) => a.net !== 0) : [];
   const allowanceTotal = allowances.reduce((s, a) => s + a.net, 0);
@@ -171,7 +172,25 @@ export function toEInvoiceData(doc: InvoiceDocument): Invoice {
 
   setPayment(invoice, doc, credit);
 
-  return withoutInvalidXmlChars(invoice);
+  // Die Datei steht als Base64 darin; die Prüfung auf ungültige Zeichen braucht nur Kennung, Beschreibung und Dateiname
+  const unterlagen = supportingDocumentReferences(doc);
+  return { ...withoutInvalidXmlChars(invoice), ...(unterlagen.length > 0 ? { "cac:AdditionalDocumentReference": unterlagen } : {}) };
+}
+
+/** Rechnungsbegründende Unterlagen (BG-24): Kennung (BT-122), Beschreibung (BT-123), Datei als Base64 (BT-125) */
+function supportingDocumentReferences(doc: InvoiceDocument): AdditionalDocumentReference[] {
+  return (doc.supportingDocuments ?? []).map((unterlage) => {
+    const { id, description, filename } = withoutInvalidXmlChars({ id: unterlage.id, description: unterlage.description, filename: unterlage.filename });
+    return {
+      "cbc:ID": id,
+      ...(description?.trim() ? { "cbc:DocumentDescription": description.trim() } : {}),
+      "cac:Attachment": {
+        "cbc:EmbeddedDocumentBinaryObject": Buffer.from(unterlage.content).toString("base64"),
+        "cbc:EmbeddedDocumentBinaryObject@mimeCode": unterlage.mimeCode,
+        "cbc:EmbeddedDocumentBinaryObject@filename": filename,
+      },
+    };
+  });
 }
 
 /**

@@ -65,7 +65,7 @@ export function serverRueckmeldungen(serverResponseXml: string): ServerRueckmeld
 const VERFAHRENSPRUEFUNG = 601015001;
 
 /**
- * Was beim Postfach dahintersteckt. Gehört nur zum Postfachweg: In der Voranmeldung und im Belegabruf nennt
+ * Was beim Postfach dahintersteckt. Gehört nur zum Postfachweg: In der Voranmeldung nennt
  * derselbe Code andere Gründe, dort wäre der Rat falsch (#1791).
  */
 const POSTFACH_HINWEIS =

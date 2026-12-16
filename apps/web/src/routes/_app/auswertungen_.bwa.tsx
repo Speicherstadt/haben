@@ -1,10 +1,9 @@
 import {
+  BWA_ERKLAERUNG,
   FORM01_ZEILEN,
   FORM43_ZEILEN,
-  bwaZeitraum,
-  currentYear,
+  bwaZeitraumText,
   formatEuro,
-  isKapitalgesellschaft,
   type Form01Zeile,
   type Form43Zeile,
   type Vergleich,
@@ -12,68 +11,49 @@ import {
 } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { z } from "zod/mini";
 import { BwaKonten, Form01Hinweis } from "../../components/BwaForm01.tsx";
 import { BwaKennzahlen } from "../../components/BwaKennzahlen.tsx";
-import { BwaTabelle, zeitraumText } from "../../components/BwaTabelle.tsx";
+import { BwaTabelle } from "../../components/BwaTabelle.tsx";
 import { BwaUnvollstaendig } from "../../components/BwaUnvollstaendig.tsx";
 import { BwaWarum } from "../../components/BwaWarum.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import { JOURNAL_SOURCE, ZEITRAEUME } from "../../components/Ledger.tsx";
+import { ZEITRAEUME } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
-import { artZuCode, codeZuArt, ERSTES_JAHR, LETZTES_JAHR, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { artZuCode, codeZuArt, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { auswahl, bwaExportAdresse, bwaSuche, type BwaSuche as Suche, type BwaWahl } from "../../lib/bwa-auswahl.ts";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/functions/bwa.ts";
-import type { BwaGruppe, BwaVorgang } from "../../server/modules/auswertungen/index.ts";
+import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
 import styles from "../../styles/auswertungen.css?url";
+import { BwaVorgangLink } from "./-bwa-vorgang.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /*
  * BWA (#1380): Einnahmen-Ausgaben-BWA (Form 43) nach Zufluss und Abfluss für Einzelunternehmen, Kurzfristige
  * Erfolgsrechnung (Form 01) periodengerecht für GmbH und UG. Zeitraum, Vergleich, „Leere Zeilen anzeigen“ (#1635) und die
  * aufgeklappte Zeile stehen in der Adresse, damit eine Auswertung als Link weitergegeben werden kann. Zeiträume wie im
- * Kontenblatt (jahr, q1–q4, m1–m12), dazu „frei“ mit von und bis.
+ * Kontenblatt (jahr, q1–q4, m1–m12), dazu „frei“ mit von und bis (lib/bwa-auswahl.ts, auch für den Export). Im Kopf lädt
+ * „CSV“ bzw. „PDF“ genau diese Ansicht herunter (#1635).
  */
 
-const datum = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
-const search = z.object({
-  jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
-  zeitraum: z.optional(z.string().check(z.regex(/^(jahr|q[1-4]|m([1-9]|1[0-2])|frei)$/))),
-  von: z.optional(datum),
-  bis: z.optional(datum),
-  vergleich: z.optional(z.enum(["vorjahr", "vorperiode", "keiner"])),
-  zeile: z.optional(z.enum([...new Set([...FORM43_ZEILEN, ...FORM01_ZEILEN])] as [string, ...string[]])),
-  leer: z.optional(z.literal(1)),
-});
-type Suche = z.infer<typeof search>;
-
-/** Ohne Angabe: der laufende Monat, verglichen mit dem Vorjahr */
-function auswahl(s: Suche): { jahr: number; art: string; zeitraum: Zeitraum; vergleich: Vergleich } {
-  const jahr = s.jahr ?? currentYear();
-  const art = s.zeitraum ?? `m${new Date().getMonth() + 1}`;
-  const vergleich = s.vergleich ?? "vorjahr";
-  if (art === "frei" && s.von && s.bis) return { jahr, art, zeitraum: { von: s.von, bis: s.bis }, vergleich };
-  if (art.startsWith("q")) return { jahr, art, zeitraum: bwaZeitraum("quartal", jahr, Number(art.slice(1))), vergleich };
-  if (art.startsWith("m")) return { jahr, art, zeitraum: bwaZeitraum("monat", jahr, Number(art.slice(1))), vergleich };
-  return { jahr, art: art === "frei" ? "jahr" : art, zeitraum: bwaZeitraum("jahr", jahr), vergleich };
-}
-
 export const Route = createFileRoute("/_app/auswertungen_/bwa")({
-  validateSearch: search,
+  validateSearch: bwaSuche,
   // „leer“ filtert nur die Anzeige: kein neuer Aufruf beim Umschalten
   loaderDeps: ({ search: { leer: _leer, ...deps } }) => deps,
-  loader: async ({ deps, context }) => {
+  loader: async ({ deps }) => {
     const { zeitraum, vergleich } = auswahl(deps);
     // GmbH und UG: Form 01, eine Zeile öffnet ihre Konten; sonst Form 43 mit Vorgängen und „Warum?“
-    const form01 = isKapitalgesellschaft(context.rechtsform);
+    const bericht = await getBwa({ data: { zeitraum, vergleich } });
+    const form01 = bericht.kapitalgesellschaft;
     const zeile43 = !form01 && (FORM43_ZEILEN as readonly string[]).includes(deps.zeile ?? "") ? (deps.zeile as Form43Zeile) : undefined;
     const zeile01 = form01 && (FORM01_ZEILEN as readonly string[]).includes(deps.zeile ?? "") ? (deps.zeile as Form01Zeile) : undefined;
-    const [bericht, details, warum, konten] = await Promise.all([
-      getBwa({ data: { zeitraum, vergleich } }),
+    const [details, warum, konten] = await Promise.all([
       zeile43 ? getBwaZeile({ data: { zeitraum, zeile: zeile43 } }) : null,
-      zeile43 && vergleich !== "keiner" ? getBwaWarum({ data: { zeitraum, vergleich, zeile: zeile43 } }) : null,
+      zeile43 && vergleich !== "keiner" && bericht.vergleich ? getBwaWarum({ data: { zeitraum, vergleich, zeile: zeile43 } }) : null,
       zeile01 ? getBwaKonten({ data: { zeitraum, zeile: zeile01 } }) : null,
     ]);
     return { bericht, details, warum, konten };
@@ -108,28 +88,32 @@ function BwaPage() {
             </Link>{" "}
             › {bericht.kapitalgesellschaft ? "Periodengerecht" : "Zufluss und Abfluss"}
           </div>
-          <h1>BWA {zeitraumText(zeitraum)}</h1>
+          <h1>BWA {bwaZeitraumText(zeitraum)}</h1>
         </div>
-        <ZeitraumImKopf jahr={jahr} art={art} zeitraum={zeitraum} vergleich={vergleich} neu={neu} leer={suche.leer} />
+        <ZeitraumImKopf
+          jahr={jahr}
+          art={art}
+          zeitraum={zeitraum}
+          vergleich={vergleich}
+          vergleichEntfaellt={Boolean(bericht.vergleichHinweis)}
+          neu={neu}
+          leer={suche.leer}
+        >
+          <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={suche.leer === 1} />
+        </ZeitraumImKopf>
       </div>
 
       {art === "frei" && (
         <FreierZeitraum zeitraum={zeitraum} onChange={(z) => neu({ von: z.von, bis: z.bis, jahr: Number(z.bis.slice(0, 4)), zeile: undefined })} />
       )}
 
-      <BwaUnvollstaendig hinweise={bericht.unvollstaendig.hinweise} zeitraum={bericht.zeitraum} rolle={user.role} />
-      {bericht.afaOffen.length > 0 && (
+      {bericht.vergleichHinweis && (
         <div className="banner banner-info" role="note">
-          <Icon name="info" />
-          <span>
-            Die Anlagen {bericht.afaOffen.join(", ")} sind im <Link to="/anlagen">Anlagenverzeichnis</Link> noch nicht gebucht. Bis dahin fehlen hier
-            Abschreibungen
-            {bericht.kapitalgesellschaft
-              ? " und Restbuchwerte, ebenso in der GuV."
-              : ", Restbuchwerte und die Privatnutzung von Fahrzeugen; die EÜR rechnet sie schon aus dem Anlagenverzeichnis, ihr Gewinn weicht deshalb ab."}
-          </span>
+          {bericht.vergleichHinweis}
         </div>
       )}
+      <BwaUnvollstaendig hinweise={bericht.unvollstaendig.hinweise} zeitraum={bericht.zeitraum} rolle={user.role} />
+      {bericht.afaAnteilig && <AfaHinweis rolle={user.role} />}
       <BwaKennzahlen bericht={bericht} />
       {bericht.kapitalgesellschaft ? (
         <>
@@ -143,7 +127,15 @@ function BwaPage() {
           >
             <Form01Hinweis />
           </BwaTabelle>
-          {offeneZeile && konten && <BwaKonten titel={`${offeneZeile.label} · ${zeitraumText(zeitraum)}`} zeitraum={zeitraum} konten={konten} />}
+          {offeneZeile && konten && (
+            <BwaKonten
+              titel={`${offeneZeile.label} · ${bwaZeitraumText(zeitraum)}`}
+              zeitraum={zeitraum}
+              konten={konten.konten}
+              anlagen={konten.anlagen}
+              rolle={user.role}
+            />
+          )}
         </>
       ) : (
         <>
@@ -155,26 +147,36 @@ function BwaPage() {
             titel="Einnahmen-Ausgaben-BWA"
             aufklappbar={FORM43_ZEILEN}
           >
-            <p className="small muted">
-              Eigene Auswertung von Haben nach dem Aufbau der DATEV-Form 43, keine Auswertung von DATEV. Nach Zahlungsdatum wie die EÜR (§ 4 Abs. 3, § 11 EStG),
-              Einnahmen mit Umsatzsteuer, Ausgaben mit Vorsteuer. Eine Zeile öffnet, was darin steht.
-            </p>
+            <p className="small muted">{BWA_ERKLAERUNG.form43} Eine Zeile öffnet, was darin steht.</p>
           </BwaTabelle>
           {offeneZeile && details && (
             <ZeileDetails
-              titel={`${offeneZeile.label} · ${zeitraumText(zeitraum)}`}
+              titel={`${offeneZeile.label} · ${bwaZeitraumText(zeitraum)}`}
               jahr={Number(zeitraum.von.slice(0, 4))}
               gruppen={details}
               rolle={user.role}
             >
               {warum && bericht.vergleich && (
-                <BwaWarum warum={warum} zeitraum={zeitraumText(zeitraum, true)} vergleich={zeitraumText(bericht.vergleich, true)} rolle={user.role} />
+                <BwaWarum warum={warum} zeitraum={bwaZeitraumText(zeitraum, true)} vergleich={bwaZeitraumText(bericht.vergleich, true)} rolle={user.role} />
               )}
             </ZeileDetails>
           )}
         </>
       )}
     </>
+  );
+}
+
+/** Hinweis zur AfA (#1635): Die BWA verteilt sie auf die Monate, gebucht wird sie erst zum Jahresende bzw. beim Abgang */
+function AfaHinweis({ rolle }: { rolle: string }) {
+  return (
+    <div className="banner banner-info" role="note">
+      <Icon name="info" />
+      <span>
+        Abschreibungen anteilig aus dem {siehtSeite(rolle, "/anlagen") ? <Link to="/anlagen">Anlagenverzeichnis</Link> : "Anlagenverzeichnis"}; gebucht wird zum
+        Jahresende.
+      </span>
+    </div>
   );
 }
 
@@ -190,15 +192,20 @@ function ZeitraumImKopf({
   art,
   zeitraum,
   vergleich,
+  vergleichEntfaellt,
   neu,
   leer,
+  children,
 }: {
   jahr: number;
   art: string;
   zeitraum: Zeitraum;
   vergleich: Vergleich;
+  vergleichEntfaellt: boolean;
   neu: (s: Partial<Suche>) => void;
   leer: Suche["leer"];
+  /** Knöpfe nach der Auswahl */
+  children: ReactNode;
 }) {
   const frei = art === "frei";
   const jetzt = { jahr, code: artZuCode(art) };
@@ -227,36 +234,52 @@ function ZeitraumImKopf({
         />
         <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} disabled={frei} onWahl={(j) => neu({ jahr: j, zeile: undefined })} />
       </Zeitraumwahl>
-      <Field label="Vergleich" hideLabel>
+      <Field label="Vergleich" hideLabel className="bwa-vergleich">
         {(control) => (
           <select {...control} value={vergleich} onChange={(e) => neu({ vergleich: e.target.value as Vergleich })}>
             {VERGLEICHE.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {vergleichEntfaellt && value === vergleich ? `${label} entfällt` : label}
               </option>
             ))}
           </select>
         )}
       </Field>
+      {children}
     </div>
+  );
+}
+
+/** Export (#1635): genau die gezeigte Ansicht als CSV oder PDF (A4 quer), ohne Dialog; beide sind Links zum Download */
+function Export({ wahl, leer }: { wahl: BwaWahl; leer: boolean }) {
+  return (
+    <>
+      <a className="btn" href={bwaExportAdresse("csv", wahl, leer)} download>
+        CSV
+      </a>
+      <a className="btn" href={bwaExportAdresse("pdf", wahl, leer)} download>
+        PDF
+      </a>
+    </>
   );
 }
 
 function FreierZeitraum({ zeitraum, onChange }: { zeitraum: Zeitraum; onChange: (z: Zeitraum) => void }) {
   return (
     <form
+      noValidate
       className="card form-row cols-3 align-end"
       aria-label="Freier Zeitraum"
-      onSubmit={(e) => {
+      onSubmit={nachPruefung((e) => {
         e.preventDefault();
         const daten = new FormData(e.currentTarget);
         const von = String(daten.get("von"));
         const bis = String(daten.get("bis"));
         if (von && bis && von <= bis) onChange({ von, bis });
-      }}
+      })}
     >
-      <Field label="Von">{(control) => <input {...control} type="date" name="von" defaultValue={zeitraum.von} required />}</Field>
-      <Field label="Bis">{(control) => <input {...control} type="date" name="bis" defaultValue={zeitraum.bis} required />}</Field>
+      <Field label="Von">{(control) => <DatumFeld {...control} name="von" defaultValue={zeitraum.von} required />}</Field>
+      <Field label="Bis">{(control) => <DatumFeld {...control} name="bis" defaultValue={zeitraum.bis} required />}</Field>
       <div>
         <button type="submit" className="btn">
           Anzeigen
@@ -266,36 +289,8 @@ function FreierZeitraum({ zeitraum, onChange }: { zeitraum: Zeitraum; onChange: 
   );
 }
 
-/**
- * Wohin ein Vorgang führt: zur Rechnung, zum Beleg, sonst (Lohn- und Umsatzsteuerzahlungen) zur Buchung im Kontenblatt, an
- * ihrem Tag und dort markiert (#1635). Ohne Konto oder ohne Recht auf das Kontenblatt nur die Herkunft.
- */
-function VorgangLink({ v, rolle }: { v: BwaVorgang; rolle: string }) {
-  if (v.rechnungId)
-    return (
-      <Link to="/rechnungen/$id" params={{ id: v.rechnungId }}>
-        Rechnung {v.text}
-      </Link>
-    );
-  if (v.belegId)
-    return (
-      <Link to="/belege/$id" params={{ id: v.belegId }}>
-        Beleg {v.text}
-      </Link>
-    );
-  const herkunft = JOURNAL_SOURCE[v.sourceType as keyof typeof JOURNAL_SOURCE] ?? v.sourceType;
-  if (!v.konto || !siehtSeite(rolle, `/konten/${v.konto}`)) return <>{herkunft}</>;
-  return (
-    <Link
-      to="/konten/$konto"
-      params={{ konto: v.konto }}
-      search={{ jahr: Number(v.buchungsdatum.slice(0, 4)), von: v.buchungsdatum, bis: v.buchungsdatum }}
-      hash={`buchung-${v.buchungId}`}
-    >
-      {`${herkunft} · Konto\u00a0${v.konto}`}
-    </Link>
-  );
-}
+/** Die Monate einer Anlage im Drilldown (#1635), „Feb–Dez 2025“: am Handy umbrechen nur vor dem Jahr, nicht am Strich */
+const monateText = (monate: Zeitraum) => bwaZeitraumText(monate, true).replace("–", "–\u2060");
 
 function ZeileDetails({ titel, jahr, gruppen, rolle, children }: { titel: string; jahr: number; gruppen: BwaGruppe[]; rolle: string; children?: ReactNode }) {
   return (
@@ -328,9 +323,9 @@ function ZeileDetails({ titel, jahr, gruppen, rolle, children }: { titel: string
           <tbody>
             {g.vorgaenge.map((v, i) => (
               <tr key={`${v.sourceId}-${i}`}>
-                <td>{formatDate(v.datum)}</td>
+                <td>{v.monate ? monateText(v.monate) : formatDate(v.datum)}</td>
                 <td>
-                  <VorgangLink v={v} rolle={rolle} />
+                  <BwaVorgangLink v={v} rolle={rolle} />
                 </td>
                 <td className="num">{formatEuro(v.betrag)}</td>
               </tr>

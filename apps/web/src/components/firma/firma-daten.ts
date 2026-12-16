@@ -28,13 +28,14 @@ export function firmaDaten({
 }): FirmaDaten {
   const text = (name: string) => String(form.get(name) ?? "");
   const gesellschaft = isKapitalgesellschaft(rechtsform);
+  const register = gesellschaft || rechtsform === "ek";
   return {
     name: text("name"),
     rechtsform,
     // Ohne Kapitalgesellschaft stehen die Felder nicht im Formular; gespeicherte Angaben bleiben
-    sitz: gesellschaft ? text("sitz") : company.sitz,
-    registergericht: gesellschaft ? text("registergericht") : company.registergericht,
-    registernummer: gesellschaft ? text("registernummer") : company.registernummer,
+    sitz: register ? text("sitz") : company.sitz,
+    registergericht: register ? text("registergericht") : company.registergericht,
+    registernummer: register ? text("registernummer") : company.registernummer,
     geschaeftsfuehrer: gesellschaft ? text("geschaeftsfuehrer") : company.geschaeftsfuehrer,
     aufsichtsratVorsitz: gesellschaft ? text("aufsichtsratVorsitz") : company.aufsichtsratVorsitz,
     strasse: text("strasse"),
@@ -47,6 +48,7 @@ export function firmaDaten({
     email: text("email"),
     steuernummer: text("steuernummer"),
     ustId: text("ustId").toUpperCase().replace(/\s/g, ""),
+    weeeNummer: text("weeeNummer"),
     finanzamt: text("finanzamt"),
     bundesland: (text("bundesland") || null) as Bundesland | null,
     versteuerung: text("versteuerung") === "soll" ? "soll" : "ist",
@@ -64,9 +66,10 @@ export function firmaDaten({
     schlusssatzAngebot: text("schlusssatzAngebot"),
     defaultFormat: (text("defaultFormat") || "zugferd") as "zugferd" | "xrechnung-cii" | "xrechnung-ubl",
     kleinunternehmer: form.get("kleinunternehmer") === "on",
+    // Nur, wo das Feld steht (useRegelbesteuerung); fehlt es, bleibt der gespeicherte Tag
+    regelbesteuerungAb: form.has("regelbesteuerungAb") ? text("regelbesteuerungAb") || null : undefined,
     foundedOn: text("foundedOn") || null,
     ohneVorsteuerabzug: form.get("ohneVorsteuerabzug") === "on",
-    tageskurs: form.get("tageskurs") === "on",
     einkunftsart: text("einkunftsart") === "gewerbe" ? "gewerbe" : text("einkunftsart") === "selbstaendig" ? "selbstaendig" : null,
     taetigkeit: text("taetigkeit"),
     dunning: {

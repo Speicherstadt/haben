@@ -1,0 +1,16 @@
+﻿Allgemeine Informationen
+Konto;Inhaber;Exportdatum
+123456789;Erika Mustermann;01.10.2026, 09:15:00
+
+Kontostand
+Saldo;Währung für Saldo;Datum;max. Verfügungsrahmen;Währung für max. Verfügungsrahmen
+3.428,60;EUR;01.10.2026;5.000,00;EUR
+Kontoumsätze
+Buchung ;Valuta;Sender / Empfänger;IBAN;BIC;Buchungstext;Verwendungszweck;Kategorie;Stichwörter;Umsatz geteilt;Betrag;Währung
+08.10.2026;vorgemerkt;Stadtwerke Musterstadt;DE02500105170137075030;INGDDEFFXXX;Lastschrift (Einzugsermächtigung);Abschlag Strom Oktober;Nebenkosten;n/a;n/a;-95,00;EUR
+01.10.2026;01.10.2026;Nordwerk Software GmbH;DE89370400440532013000;COBADEFFXXX;EURO-Überweisung;RE 2026-031   Leistungen September;Einnahmen;n/a;n/a;2.380,00;EUR
+29.09.2026;30.09.2026;Bürohaus Nord GmbH;DE02120300000000202051;BYLADEM1001;Dauerauftrag;Miete Büro Oktober 2026;Miete;n/a;n/a;-850,00;EUR
+25.09.2026;25.09.2026;Wolkenwerk Cloud;n/a;TESTDEFFXXX;VISA Kartenzahlung;VISA 12345678 WOLKENWERK 24.09;IT;n/a;n/a;-23,80;EUR
+22.09.2026;22.09.2026;Musterhandel GmbH;987654321;n/a;Lastschrift (Einzugsermächtigung);Einkauf Filiale 07;Bürobedarf;n/a;n/a;-42,10;EUR
+18.09.2026;18.09.2026;Fehlerhafte Bank AG;DE60123456780012345679;ABCDEFGH;EURO-Überweisung;Test ungültige Prüfziffer;n/a;n/a;n/a;-12,50;EUR
+15.09.2026;15.09.2026;Alpenblick Media AG;IE29AIBK93115212345678;AIBKIE2DXXX;Dauerauftragsgutschrift;Pauschale Wartung 09/2026;Einnahmen;n/a;n/a;476,00;EUR

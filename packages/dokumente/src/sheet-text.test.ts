@@ -30,6 +30,22 @@ describe("Text des gesetzten Blatts", () => {
     expect(lines("summen").join("\n")).toContain(d.totals!.gross.value);
   });
 
+  it("nennt unter einer optionalen oder alternativen Position, dass sie nicht zur Summe zählt (#358)", () => {
+    const d = data();
+    const angebot: SheetData = {
+      ...d,
+      labels: { notInTotal: "nicht in der Angebotssumme" },
+      lines: [
+        d.lines[0]!,
+        { ...d.lines[1]!, pos: "1a", kind: "alternative", tag: "Alternative zu Pos. 1, nicht in der Angebotssumme", kindLabel: "Alternative zu Pos. 1" },
+      ],
+    };
+    const text = lines("positionen", angebot);
+    expect(text.filter((l) => l === "nicht in der Angebotssumme")).toHaveLength(1);
+    expect(text.indexOf("nicht in der Angebotssumme")).toBe(text.indexOf("Alternative zu Pos. 1") + 1);
+    expect(text.indexOf("Alternative zu Pos. 1")).toBeGreaterThan(text.findIndex((l) => l.startsWith("1a ")));
+  });
+
   it("führt die Fußzeile und die Pflichtangaben auf", () => {
     const d = { ...data(), legal: "Sitz: Berlin" };
     expect(lines("fuss", d)).toContain("Sitz: Berlin");

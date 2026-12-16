@@ -1,0 +1,72 @@
+import {
+  bwaDateiname,
+  bwaToCsv,
+  form43Nachweis,
+  unvollstaendigText,
+  type BwaExport,
+  type BwaNachweisZeile,
+  type Form43Anteil,
+  type Vergleich,
+  type Zeitraum,
+} from "@haben/core";
+import { buildBwaPdf, fileSafe } from "@haben/dokumente";
+import { db, type Db, type Tx } from "../../db/index.ts";
+import { accountName } from "../buchhaltung/index.ts";
+import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { loadCompany, versteuerungForYear } from "../stammdaten/index.ts";
+import { bwaBerichtMitAnteilen } from "./bwa.ts";
+import { bwaForm01Nachweis } from "./bwa-form01.ts";
+
+/*
+ * Export der BWA (#1635) als CSV oder PDF: dieselbe Auswertung wie die Seite (bwaBericht) mit Kopf und Kontennachweis für den
+ * gewählten Zeitraum. Form 43 bildet den Nachweis aus den Anteilen mit den Konten ihrer Buchungszeilen, Form 01 aus den Salden.
+ */
+
+export interface BwaAuswahl {
+  zeitraum: Zeitraum;
+  vergleich: Vergleich;
+  /** „Leere Zeilen anzeigen“ */
+  leer: boolean;
+}
+
+/** Was in CSV und PDF steht */
+export async function bwaExport({ zeitraum, vergleich, leer }: BwaAuswahl, heute: string, q: Db | Tx = db): Promise<BwaExport> {
+  const { bericht, anteile } = await bwaBerichtMitAnteilen(zeitraum, vergleich, q, heute);
+  const company = await loadCompany(q);
+  const nachweis = anteile ? await form43Konten(anteile, zeitraum, q) : await bwaForm01Nachweis(zeitraum, q);
+  return {
+    form: bericht.kapitalgesellschaft ? "form01" : "form43",
+    firma: company.name,
+    kontenrahmen: company.kontenrahmen,
+    // Die Versteuerung des Jahres, in dem der Zeitraum endet: Gewechselt wird nur zum Jahreswechsel
+    versteuerung: await versteuerungForYear(Number(zeitraum.bis.slice(0, 4)), q),
+    zeitraum,
+    kumuliert: bericht.kumuliert,
+    vergleichArt: vergleich,
+    vergleich: bericht.vergleich,
+    vergleichKumuliert: bericht.vergleichKumuliert,
+    stand: heute,
+    zeilen: bericht.zeilen,
+    leer,
+    kennzahlen: { zeitraum: bericht.kennzahlen.zeitraum, vergleich: bericht.kennzahlen.vergleich },
+    unvollstaendig: bericht.unvollstaendig.hinweise.map((h) => unvollstaendigText(h, zeitraum)),
+    afaAnteilig: bericht.afaAnteilig,
+    nachweis,
+  };
+}
+
+/** Nachweis der Form 43 aus den Anteilen des Berichts mit den Namen der Konten, auch der eigenen */
+async function form43Konten(anteile: readonly Form43Anteil[], zeitraum: Zeitraum, q: Db | Tx): Promise<BwaNachweisZeile[]> {
+  await refreshOwnAccountNames(q);
+  return form43Nachweis(anteile, zeitraum, accountName);
+}
+
+export type BwaDatei = { format: "csv"; csv: string; filename: string } | { format: "pdf"; pdf: Uint8Array; filename: string };
+
+export async function bwaDatei(auswahl: BwaAuswahl, format: "csv" | "pdf", heute: string, q: Db | Tx = db): Promise<BwaDatei> {
+  const e = await bwaExport(auswahl, heute, q);
+  // Der Betrieb wie auf dem Beleg, mit Rechtsform, Umlaute bleiben (#2535)
+  const filename = bwaDateiname(auswahl.zeitraum, format, fileSafe(e.firma.trim()));
+  if (format === "csv") return { format, csv: bwaToCsv(e), filename };
+  return { format, pdf: buildBwaPdf(e), filename };
+}

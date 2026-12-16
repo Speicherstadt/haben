@@ -82,6 +82,13 @@ describe.skipIf(!testDatabaseUrl)("sevdesk-Auftragsarchiv ohne Buchungswirkung (
     expect(calls.some((p) => p.endsWith("/getPdf"))).toBe(false);
   });
 
+  it("zählt die Auftragsarten für die Filterleiste nur im gewählten Jahr", async () => {
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    const { orderKindCounts } = await import("./orders.ts");
+    expect(Object.fromEntries((await orderKindCounts(2026)).map((art) => [art.kind, art.count]))).toEqual({ AN: 2, AB: 1, LI: 1 });
+    expect(await orderKindCounts(2025)).toEqual([]);
+  });
+
   it("erzeugt beim erneuten Abruf keine doppelten Archivdokumente", async () => {
     await sevdesk.startSevdeskImport("test-user", { wait: true });
     expect(Number((await sql`select count(*) as n from legacy_order_documents`)[0]!.n)).toBe(4);

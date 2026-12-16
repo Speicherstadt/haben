@@ -14,6 +14,7 @@ import { getContact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult, type Issue } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
+import { deliveryAddressOf } from "./schemas.ts";
 import { quoteDraftCreateSchema, quoteDraftPatchSchema, quoteQuerySchema, type quoteSchema, type quoteSummarySchema } from "./quotes-schemas.ts";
 
 /*
@@ -24,7 +25,7 @@ import { quoteDraftCreateSchema, quoteDraftPatchSchema, quoteQuerySchema, type q
 type ListRow = Awaited<ReturnType<typeof listQuotes>>[number];
 type Detail = NonNullable<Awaited<ReturnType<typeof getQuote>>>;
 
-const QUOTE_NOT_FOUND = "Angebot nicht gefunden.";
+export const QUOTE_NOT_FOUND = "Angebot nicht gefunden.";
 const LOCKED = "Das Angebot ist festgeschrieben und kann über die API nicht geändert oder gelöscht werden.";
 
 function summaryOut(row: ListRow, baseUrl: string): z.output<typeof quoteSummarySchema> {
@@ -39,6 +40,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof quoteSummary
     validUntil: row.validUntil,
     net: row.net,
     gross: row.gross,
+    currency: row.currency,
     decision: row.decision,
     invoiceId: row.invoiceId,
     invoiceNumber: row.invoiceNumber,
@@ -58,7 +60,9 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, baseUrl: stri
     buyerOrderReference: quote.buyerOrderReference,
     sellerOrderReference: quote.sellerOrderReference,
     despatchAdviceReference: quote.despatchAdviceReference,
+    deliveryAddress: deliveryAddressOf(quote),
     language: quote.language,
+    currency: quote.currency,
     taxTreatment: quote.taxTreatment,
     exemptionReason: quote.exemptionReason,
     taxDetails: quote.taxDetails,

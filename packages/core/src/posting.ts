@@ -1,9 +1,11 @@
 import type { BasisPoints, Cents } from "./money.ts";
-import type { InvoiceTotals, TaxRate } from "./invoice.ts";
-import type { TaxTreatment } from "./treatment.ts";
+import { formatRate, type InvoiceTotals, type TaxRate } from "./invoice.ts";
+import { fixedRate, STEUERFREI_NACH_LEISTUNG, type TaxTreatment } from "./treatment.ts";
 import { anlagenverkaufKonto } from "./anlagenverkauf.ts";
+import type { ReverseChargeIn } from "./reverse-charge-in.ts";
 import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./kontenplan.ts";
 import { paidTaxShares, type TaxShare } from "./steueranteile.ts";
+import { CUSTOM_RATE_MAX, CUSTOM_RATE_MIN } from "./tax-rate.ts";
 
 export * from "./kontenplan.ts";
 export * from "./steueranteile.ts";
@@ -13,8 +15,10 @@ export * from "./eroeffnungsbuchung.ts";
 /**
  * Steuerschlüssel einer Buchungszeile, mit Kennzahl der Voranmeldung: USt19 (Kz 81), USt7 (86), frei,
  * RC (21), RC13bBau (60, Bauleistung im Inland als Leistender), Drittland (45), Steuerfrei (48), KU (Kleinunternehmer), VSt19/VSt7 (66), keineVSt,
- * RC13bEU (46/47), RC13bDrittland (84/85), VSt13b (67), IGL (41, innergemeinschaftliche Lieferung),
- * Ausfuhr (43), IGE19/IGE7 (89/93, innergemeinschaftlicher Erwerb), VStIGE (61), EUSt (62, Einfuhrumsatzsteuer)
+ * RC13bEU (46/47), RC13bDrittland (84/85), RC13bInland (84/85, Bauleistung im Inland als Empfänger), VSt13b (67), IGL (41, innergemeinschaftliche Lieferung),
+ * Ausfuhr (43), SteuerfreiVSt (43, § 4 Nr. 2 bis 7), IGE19/IGE7 (89/93, innergemeinschaftlicher Erwerb), VStIGE (61), EUSt (62, Einfuhrumsatzsteuer),
+ * VSt16/VSt5 (66, Vorsteuer 1.7.–31.12.2020, § 28 UStG), VStAndere (66, Vorsteuer zu einem eigenen Satz am Eingangsbeleg,
+ * #696; je Beleg höchstens ein solcher Satz)
  */
 export type TaxCode =
   | "USt19"
@@ -28,36 +32,32 @@ export type TaxCode =
   | "KU"
   | "VSt19"
   | "VSt7"
+  | "VSt16"
+  | "VSt5"
+  | "VStAndere"
   | "keineVSt"
   | "RC13bEU"
   | "RC13bDrittland"
+  | "RC13bInland"
   | "VSt13b"
   | "IGL"
   | "Ausfuhr"
+  | "SteuerfreiVSt"
   | "IGE19"
   | "IGE7"
   | "VStIGE"
   | "EUSt";
 
-/**
- * Steuerschuld als Leistungsempfänger (§ 13b UStG) für Belege: sonstige Leistungen eines Unternehmers
- * aus dem übrigen EU-Gebiet (Abs. 1, Kz 46/47) oder aus dem Drittland (Abs. 2 Nr. 1, Kz 84/85)
- */
-export type ReverseChargeIn = "eu" | "drittland";
-
-export const REVERSE_CHARGE_IN: Record<ReverseChargeIn, { label: string; code: "RC13bEU" | "RC13bDrittland"; kz: string; taxKz: string }> = {
-  eu: { label: "Leistung eines Unternehmers aus dem EU-Ausland (§ 13b Abs. 1 UStG)", code: "RC13bEU", kz: "46", taxKz: "47" },
-  drittland: { label: "Leistung eines Unternehmers aus dem Drittland (§ 13b Abs. 2 Nr. 1 UStG)", code: "RC13bDrittland", kz: "84", taxKz: "85" },
-};
+export { REVERSE_CHARGE_IN, type ReverseChargeIn } from "./reverse-charge-in.ts";
 
 /**
- * Steuer, die du am Eingangsbeleg selbst schuldest: § 13b (eu, drittland) oder innergemeinschaftlicher Erwerb (§ 1a UStG).
+ * Steuer, die du am Eingangsbeleg selbst schuldest: § 13b (eu, drittland, bau) oder innergemeinschaftlicher Erwerb (§ 1a UStG).
  * Beim Erwerb entsteht die Steuer mit Ausstellung der Rechnung, spätestens mit Ablauf des Folgemonats (§ 13 Abs. 1 Nr. 6
  * UStG), auch bei Ist-Versteuerung; Haben nimmt dafür das Belegdatum.
  */
 export type SelfAssessedTax = ReverseChargeIn | "ig_erwerb";
 
-export const SELF_ASSESSED_TAX_KEYS = ["eu", "drittland", "ig_erwerb"] as const satisfies readonly SelfAssessedTax[];
+export const SELF_ASSESSED_TAX_KEYS = ["eu", "drittland", "bau", "ig_erwerb"] as const satisfies readonly SelfAssessedTax[];
 
 export const IG_ERWERB = {
   label: "Innergemeinschaftlicher Erwerb (§ 1a UStG): Ware von einem Unternehmer aus dem EU-Ausland",
@@ -67,19 +67,23 @@ export const IG_ERWERB = {
 } as const;
 
 const TREATMENT_TAX_CODES = {
+  regulaer: null,
   reverse_charge: "RC",
   bauleistung_13b: "RC13bBau",
   drittland: "Drittland",
   eu_sonstige: "NichtSteuerbar",
   ig_lieferung: "IGL",
   ausfuhr: "Ausfuhr",
+  steuerfrei_vorsteuer: "SteuerfreiVSt",
   steuerfrei: "Steuerfrei",
   kleinunternehmer: "KU",
-} as const;
+  nicht_steuerbar: null,
+} satisfies Record<TaxTreatment, TaxCode | null>;
 
-export function revenueTaxCode(rate: BasisPoints, treatment: TaxTreatment = "regulaer"): TaxCode {
-  if (treatment !== "regulaer") {
-    if (rate !== 0) throw new RangeError(`${treatment}: Steuersatz muss 0 % sein`);
+export function revenueTaxCode(rate: BasisPoints, treatment: TaxTreatment = "regulaer"): TaxCode | null {
+  const fixed = fixedRate(treatment); // fester Satz: Schlüssel der Behandlung, sonst der des Satzes
+  if (fixed !== null) {
+    if (rate !== fixed) throw new RangeError(`${treatment}: Steuersatz muss ${formatRate(fixed)} sein`);
     return TREATMENT_TAX_CODES[treatment];
   }
   if (rate === 1900) return "USt19";
@@ -107,6 +111,9 @@ export interface PostingLine {
    * Umsatzsteuerzeile ohne Betrag (#542; DATEV: Steuerschlüssel am Zahlungseingang, Dok. 1080673)
    */
   basis?: Cents | null;
+  kost1?: string | null;
+  kost2?: string | null;
+  euerGruppierung?: number | null;
 }
 
 /** Buchungszeile: positiv auf die gewünschte Seite, negativ (Gutschrift, Storno) auf die andere */
@@ -115,11 +122,12 @@ export function side(account: string, amount: Cents, debitIfPositive: boolean, t
   return { account, debit: debit ? Math.abs(amount) : 0, credit: debit ? 0 : Math.abs(amount), taxCode };
 }
 
-/** Erlöskonto einer Ausgangsrechnung je Satz; bei „Verkauf aus dem Anlagevermögen“ das Verkaufskonto, wo es eins gibt (#2022) */
+/** Erlöskonto je Behandlung (eine neue bekommt ein eigenes, #2557) und Satz; bei „Verkauf aus dem Anlagevermögen“ das Verkaufskonto, wo es eins gibt (#2022) */
 function revenueAccount(kontenrahmen: Kontenrahmen, treatment: TaxTreatment, rate: BasisPoints, assetDisposal: boolean): string {
   const verkauf = assetDisposal ? anlagenverkaufKonto(kontenrahmen, treatment, rate) : null;
   if (verkauf) return verkauf;
   const accounts = ACCOUNTS[kontenrahmen];
+  if (treatment === "nicht_steuerbar") return accounts.schadenersatz;
   return treatment === "regulaer" ? accounts.erloese[rate === 0 ? 0 : vatRate(rate)] : accounts.erloeseSonder[treatment];
 }
 
@@ -151,22 +159,37 @@ export function invoicePosting(
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
 }
 
+/** Steuerschlüssel der Vorsteuer je Satz; ein eigener Satz am Eingangsbeleg (#696, 0,01 bis 25 %) trägt VStAndere */
 export function inputTaxCode(rate: BasisPoints): TaxCode {
   if (rate === 1900) return "VSt19";
   if (rate === 700) return "VSt7";
   if (rate === 0) return "keineVSt";
+  if (rate === 1600) return "VSt16";
+  if (rate === 500) return "VSt5";
+  if (Number.isInteger(rate) && rate >= CUSTOM_RATE_MIN && rate <= CUSTOM_RATE_MAX) return "VStAndere";
   throw new RangeError(`Steuersatz ${rate} wird nicht unterstützt`);
+}
+
+/**
+ * Vorsteuerkonto je Satz in der heutigen Ausgabe des Kontenrahmens: 19 % und 7 % haben ihr eigenes. 16 % und 5 %
+ * (2. Halbjahr 2020) und ein eigener Satz (#696) gehen auf „Abziehbare Vorsteuer“; für ein Buchungsjahr bis 2023 setzt
+ * das Journal 16 % und 5 % auf die damaligen Konten (input-tax-2020.ts).
+ */
+export function inputTaxAccount(kontenrahmen: Kontenrahmen, rate: BasisPoints): string {
+  const konten = ACCOUNTS[kontenrahmen].vorsteuer;
+  const code = inputTaxCode(rate);
+  return code === "VSt16" || code === "VSt5" || code === "VStAndere" ? konten.custom : konten[vatRate(rate)];
 }
 
 /** Wie ein Beleg bezahlt wird: offen über die Bank (Abgleich in Phase 4) oder privat ausgelegt. */
 export type DocumentPayment = "bank" | "privat" | "kasse";
 
-export { documentPosting, einfuhrumsatzsteuerIssues, hatPrivatteil, type Privatteil } from "./document-posting.ts";
+export { belegZahlungPosting, documentPosting, einfuhrumsatzsteuerIssues, hatPrivatteil, type Privatteil } from "./document-posting.ts";
 /** Zeilen ohne Betrag fallen weg, außer sie tragen eine Bemessungsgrundlage (Anteil ohne Steuer bei Ist) */
 const mitBetragOderBasis = (line: PostingLine) => line.debit !== 0 || line.credit !== 0 || (line.basis ?? 0) !== 0;
 
 /** Steuerbehandlungen, deren Bemessungsgrundlage bei Ist-Versteuerung mit der Zahlung gemeldet wird (DATEV-Dok. 1080673) */
-const IST_MIT_ZAHLUNG: readonly TaxTreatment[] = ["regulaer", "steuerfrei", "ausfuhr"];
+const IST_MIT_ZAHLUNG: readonly TaxTreatment[] = ["regulaer", ...STEUERFREI_NACH_LEISTUNG];
 
 /**
  * Bei Ist-Versteuerung der Teil einer Zahlung (oder Kursdifferenz) für die Voranmeldung: je Satz die Umbuchung von
@@ -321,7 +344,7 @@ export function vorsteuerAusgleichPosting(shares: readonly TaxShare[], kontenrah
     if (rate === 0 || tax === 0) continue;
     const code = inputTaxCode(rate);
     lines.push({ ...side(accounts.vorsteuerNochNichtAbziehbar, tax, true, code), basis: base });
-    lines.push(side(accounts.vorsteuer[vatRate(rate)], tax, false, code));
+    lines.push(side(inputTaxAccount(kontenrahmen, rate), tax, false, code));
   }
   return lines;
 }

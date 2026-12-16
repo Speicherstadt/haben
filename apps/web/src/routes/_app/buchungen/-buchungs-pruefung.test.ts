@@ -61,7 +61,7 @@ describe("Prüfung der manuellen Buchung je Feld", () => {
     const { fehler, buchung } = pruefen(rows, { kontenrahmen: "SKR03", rechtsform: "einzelunternehmen" });
     expect(Object.keys(fehler)).toEqual(["1.account", "2.credit"]);
     expect(buchung).toHaveLength(1);
-    expect(buchung[0]).toMatch(/^Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung/);
+    expect(buchung[0]).toMatch(/^Mit EÜR braucht der Bank-Anfangsbestand keine Buchung/);
   });
 
   it("nimmt bei einer Namenseingabe ohne Auswahl den Hinweis der Kontosuche statt „vier Ziffern“", () => {
@@ -76,7 +76,7 @@ describe("Folgemeldungen eines Kontos (Review #1950)", () => {
   const betrag = (text: string) => (text.trim() === "" ? 0 : (parseEuro(text) ?? Number.NaN));
   const buchungBei = (rows: Row[], data: Pick<Data, "kontenrahmen" | "rechtsform" | "kleinunternehmer">) => {
     const lines: ManualLine[] = rows.map((r) => ({ account: r.account, debit: betrag(r.debit), credit: betrag(r.credit), taxCode: null }));
-    return buchungsFehler(rows, buchungsMeldungen(rows, lines, data as Data, "umbuchung")).buchung;
+    return buchungsFehler(rows, buchungsMeldungen(rows, lines, data as Data, "umbuchung", "2026-01-01")).buchung;
   };
 
   it("GmbH: „Buchen“ auf das leere Formular meldet nichts unter der Tabelle, die Fehler stehen an den Feldern", () => {

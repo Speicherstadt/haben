@@ -1,8 +1,9 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, KI_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Warteschlange der KI-Auslesung (#1735) in eigener, leerer Datenbank (Projekt „ki-warteschlange“, e2e/durchlaeufe.ts):
@@ -94,7 +95,7 @@ const leiste = () => page.getByRole("region", { name: "KI-Auslesung" });
 const zeile = (text: string) => page.locator("a.table-row.document-cols").filter({ hasText: text });
 
 async function angehalten(an: boolean): Promise<void> {
-  const sql = postgres(databaseUrlFuer("ki-warteschlange"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("ki-warteschlange"), { max: 1, onnotice: () => {} });
   try {
     await sql`update company set extraction_paused = ${an}`;
   } finally {
@@ -172,6 +173,19 @@ test("Markierte neu auslesen in der Reihenfolge der Liste; Anhalten wartet den l
   await page.getByLabel("Lieferant 1 markieren").check();
   await page.getByLabel("Lieferant 3 markieren").check();
   await expect(leiste()).toContainText("2 ausgewählt");
+  // Das Kästchen steht an der Innenkante der Liste, der Spaltenkopf bündig mit dem Text der Zeilen (auch neben dem Vorschaubild)
+  const kanten = await page.getByLabel("Lieferant 1 markieren").evaluate((input) => {
+    const karte = input.closest(".card")!;
+    const stil = getComputedStyle(karte);
+    const innen = karte.getBoundingClientRect().left + Number.parseFloat(stil.borderLeftWidth) + Number.parseFloat(stil.paddingLeft);
+    const zelle = input.closest(".doc-wrap")!.querySelector(".table-row > *")!;
+    const kopf = karte.querySelector(".table-row.head > *")!;
+    return {
+      kaestchen: Math.round(input.getBoundingClientRect().left - innen),
+      kopf: Math.round(kopf.getBoundingClientRect().left - zelle.getBoundingClientRect().left),
+    };
+  });
+  expect(kanten).toEqual({ kaestchen: 0, kopf: 0 });
   festhalten = true;
   await leiste().getByRole("button", { name: "Neu auslesen" }).click();
   await expect(leiste()).toContainText("1 wartet · 1 wird ausgelesen");
@@ -192,4 +206,22 @@ test("Markierte neu auslesen in der Reihenfolge der Liste; Anhalten wartet den l
   await leiste().getByRole("button", { name: "Fortsetzen" }).click();
   await expect(zeile("Lieferant 1")).toContainText("Zu prüfen");
   expect(anfragen).toEqual([3, 2, 1, 2, 3, 1]);
+});
+
+test("Das offene Fenster zeigt nach der Auslesung auch den Steuersatz des neuen Stands (#2253)", async () => {
+  await gehe(page, "/belege");
+  festhalten = true;
+  await page.locator("input[type=file][multiple]").setInputFiles([foto(4)]);
+  await expect(zeile("beleg-4.jpg")).toContainText("Wird ausgelesen");
+  await page.getByRole("button", { name: "Vorschau von beleg-4.jpg, beleg-4.jpg" }).click();
+  const angaben = page.getByRole("dialog").getByRole("region", { name: "Belegdaten" });
+  const steuersatz = angaben.locator("dt:text-is('Steuersatz') + dd");
+  await expect(steuersatz).toHaveText("–");
+
+  festhalten = false;
+  for (const freigeben of festgehalten.splice(0)) freigeben();
+  // Die Liste frischt sich auf, solange gelesen wird; Brutto kommt aus ihrer Zeile
+  await expect(angaben).toContainText("11,90");
+  await expect(steuersatz).toHaveText("19 %");
+  await page.keyboard.press("Escape");
 });

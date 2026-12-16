@@ -7,6 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import type { LegacySource } from "../../db/schema.ts";
 import { fastbillPartlyCanceledByYear } from "./fastbill-abgleich.ts";
 import { fastbillWaitingByYear } from "./fastbill-belege.ts";
+import { mocoOverpaidByYear } from "./moco-abgleich.ts";
 import { abgleichJahr } from "./umzug-abgleich-jahr.ts";
 import { legacyTaxSetFields } from "./sevdesk-steuerarten.ts";
 import { latestImportFor } from "./umzug-lauf.ts";
@@ -41,8 +42,13 @@ async function reconciliationData() {
   // BuchhaltungsButler-Belege nur als Archiv (Suche, PDF): Einnahme, Ausgabe oder neutral ließe sich aus den Konten nur
   // schätzen. Summen und Steuer kommen für diese Jahre aus dem DATEV-Buchungsstapel desselben Exports. Ebenso die Belege aus
   // der Export-ZIP von sevDesk: Darlehen, Privates, Steuern und Zinsen stehen dort als Beleg ohne Kategorie (#1105).
-  const figures = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source));
+  // Storniertes Original einer Berichtigung (voided) zählt nicht doppelt. Es bleibt in `classified`: Dateistand und
+  // letzte Rechnungsnummer gelten weiterhin dafür; die Belegliste zeigt es ohnehin (#2705).
+  const figures = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source) && v.status !== "voided");
   const businessRows = figures.filter((v) => !v.neutral);
+  // Eine einmal vergebene Rechnungsnummer bleibt vergeben, auch wenn der Beleg storniert wurde; anders als `figures`
+  // nehmen die Nummernzeilen das stornierte Original daher weiter mit (#2705).
+  const numberRows = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source) && !v.neutral);
   const bookingRows = await datevBookingCounts(company.kontenrahmen);
   const files = await db.select({ kind: schema.archiveFiles.kind, year: schema.archiveFiles.year }).from(schema.archiveFiles);
   // Protokolle der aus sevDesk übernommenen Voranmeldungen zählen wie abgelegte ELSTER-Protokolle (#472)
@@ -63,6 +69,7 @@ async function reconciliationData() {
   // Ausgaben aus FastBill, die noch auf ihren Beleg warten, liegen nicht in lexoffice_vouchers: sonst sähe ein Jahr vollständig aus
   const fastbillWaiting = await fastbillWaitingByYear();
   const fastbillPartlyCanceled = await fastbillPartlyCanceledByYear();
+  const mocoOverpaid = await mocoOverpaidByYear();
   const years = new Set<number>(fastbillWaiting.keys());
   for (const v of voucherRows) years.add(Number(v.date.slice(0, 4)));
   for (const year of bookingRows.keys()) years.add(year);
@@ -78,6 +85,7 @@ async function reconciliationData() {
     classified,
     figures,
     businessRows,
+    numberRows,
     bookingRows,
     files,
     vatProtocols,
@@ -88,6 +96,7 @@ async function reconciliationData() {
     sevExportFileIds,
     fastbillWaiting,
     fastbillPartlyCanceled,
+    mocoOverpaid,
     versteuerungAbweichend,
     years,
   };

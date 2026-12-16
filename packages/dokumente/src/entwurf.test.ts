@@ -1,3 +1,4 @@
+import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildDunningDraftPdf, buildDunningPdf, type DunningDocument } from "./dunning.ts";
 import { TEXTS } from "./i18n.ts";
@@ -101,6 +102,8 @@ describe("buildQuoteDraftPdf", () => {
 describe("buildDunningDraftPdf", () => {
   it("Mahnung mit Vermerk, die festgehaltene ohne", async () => {
     const draft = buildDunningDraftPdf(dunning);
+    const pdf = await PDFDocument.load(draft.pdf, { updateMetadata: false });
+    expect(pdf.getTitle()).toBe("Entwurf – Zahlungserinnerung zur Rechnung 2026-034");
     expect(draft.filename).toBe("Zahlungserinnerung-Entwurf-2026-10-20.pdf");
     expect((await draftLayers(draft.pdf)).every((l) => l.marked && l.overContent)).toBe(true);
     expect((await draftLayers(buildDunningPdf(dunning))).some((l) => l.marked)).toBe(false);

@@ -1,1 +1,1 @@
-export { formatPruefwert, parsePruefwert } from "@firsttris/gobd-kern/pruefwert";
+export { formatPruefwert, parsePruefwert } from "@speicherstadt/gobd-kern/pruefwert";

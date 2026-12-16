@@ -1,4 +1,4 @@
-import { alternativeMain, formatEuro, type QuoteLineKind } from "@haben/core";
+import { alternativeMain, formatCurrency, type QuoteLineKind, quoteLineNumbers } from "@haben/core";
 
 interface ChoiceLine {
   position: number;
@@ -17,12 +17,18 @@ export function QuoteChoices({
   chosen,
   onChange,
   locked,
+  currency,
 }: {
   lines: ChoiceLine[];
   chosen: number[];
   onChange: (chosen: number[]) => void;
   locked: boolean;
+  /** Währung des Angebots; die Beträge der Positionen stehen darin (#2063) */
+  currency: string;
 }) {
+  // Nummern wie im Editor und auf dem Blatt: Alternativen 1a, 1b (#358)
+  const numbers = quoteLineNumbers(lines.map((l) => l.kind));
+  const nummer = (l: ChoiceLine) => numbers[lines.indexOf(l)]!;
   const optional = lines.filter((l) => l.kind === "optional");
   const mains = lines.filter((l) => l.kind === null && lines.some((a) => a.kind === "alternative" && alternativeMain(lines, a.position) === l.position));
   const alternativesOf = (main: number) => lines.filter((l) => l.kind === "alternative" && alternativeMain(lines, l.position) === main);
@@ -45,7 +51,7 @@ export function QuoteChoices({
         const current = alternatives.find((a) => chosen.includes(a.position))?.position ?? main.position;
         return (
           <fieldset key={main.position} className="choice-group">
-            <legend>Variante zu Position {main.position}</legend>
+            <legend>Variante zu Position {nummer(main)}</legend>
             {[main, ...alternatives].map((l) => (
               <label key={l.position} className="checkbox">
                 <input
@@ -56,7 +62,7 @@ export function QuoteChoices({
                   onChange={() => pick(main.position, l.position)}
                 />
                 <span>
-                  Pos. {l.position} {l.description} · <span className="amount">{formatEuro(l.net)}</span> netto
+                  Pos. {nummer(l)} {l.description} · <span className="amount">{formatCurrency(l.net, currency)}</span> netto
                 </span>
               </label>
             ))}
@@ -70,7 +76,7 @@ export function QuoteChoices({
             <label key={l.position} className="checkbox">
               <input type="checkbox" checked={chosen.includes(l.position)} disabled={locked} onChange={(e) => toggle(l.position, e.target.checked)} />
               <span>
-                Pos. {l.position} {l.description} · <span className="amount">{formatEuro(l.net)}</span> netto
+                Pos. {nummer(l)} {l.description} · <span className="amount">{formatCurrency(l.net, currency)}</span> netto
               </span>
             </label>
           ))}

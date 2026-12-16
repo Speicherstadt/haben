@@ -55,6 +55,22 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     return s!.id as string;
   }
 
+  async function auftragsbestaetigung() {
+    const [row] = await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, document, pdf)
+      values ('AB-2026-001', 2026, 1, '2026-01-10', '{}', ${pdf}) returning id`;
+    return row!.id as string;
+  }
+
+  /** Festgeschriebener Lieferschein zu einer Bestätigung (#2479), nur anhängbar wie sie */
+  async function lieferschein() {
+    nr += 1;
+    const [ab] = await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, document, pdf)
+      values (${`AB-2026-1${String(nr).padStart(2, "0")}`}, 2026, ${100 + nr}, '2026-01-10', '{}', ${pdf}) returning id`;
+    const [row] = await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, order_confirmation_id, document, pdf)
+      values (${`LS-2026-${String(nr).padStart(3, "0")}`}, 2026, ${nr}, '2026-01-12', ${ab!.id}, '{}', ${pdf}) returning id`;
+    return row!.id as string;
+  }
+
   async function eintrag(tabelle: string, id: string) {
     const [row] = await sql`select seq, new_value from audit_log where table_name = ${tabelle} and row_id = ${id} and action = 'INSERT'
       order by seq limit 1`;
@@ -103,6 +119,8 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     { tabelle: "vat_return_submissions", anlegen: () => uebermittlung(), spalte: "request_xml", neu: "<Elster>geändert</Elster>" },
     { tabelle: "vat_return_submissions", anlegen: () => uebermittlung(null), spalte: "protocol_pdf", neu: Buffer.from("%PDF-1.7 später") },
     { tabelle: "dunnings", anlegen: mahnung, spalte: "pdf", neu: Buffer.from("%PDF-1.7 andere Mahnung") },
+    { tabelle: "order_confirmations", anlegen: auftragsbestaetigung, spalte: "pdf", neu: Buffer.from("%PDF-1.7 andere Bestätigung") },
+    { tabelle: "delivery_notes", anlegen: lieferschein, spalte: "pdf", neu: Buffer.from("%PDF-1.7 anderer Lieferschein") },
     { tabelle: "sepa_transfers", anlegen: ueberweisung, spalte: "xml", neu: "<Document>andere IBAN</Document>" },
   ])("meldet $tabelle, Spalte $spalte, still geändert", async ({ tabelle, anlegen, spalte, neu }) => {
     const id = await anlegen();
@@ -129,6 +147,60 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     ]);
   });
 
+  // Seit #2835 liegt das PDF neuer Zeilen im Dokumentenspeicher: Die Zeile trägt pdf_sha256, die Spalte pdf bleibt leer.
+  // Der Eintrag im Audit-Log nennt beides; wer den Verweis umbiegt oder nachträglich ein PDF in die Spalte legt (das die
+  // Lesefunktion der Datei vorzöge), fällt im Abgleich auf.
+  describe("Zeilen mit dem PDF im Dokumentenspeicher (#2835)", () => {
+    const hash = sha256(Buffer.from("%PDF-1.7 im Speicher"));
+    async function mahnungImSpeicher() {
+      const alt = await mahnung();
+      const [m] = await sql`insert into dunnings (invoice_id, level, date, due_date, open, total, intro, closing, pdf_sha256)
+        select invoice_id, 2, '2026-03-01', '2026-03-15', open, total, intro, closing, ${hash} from dunnings where id = ${alt} returning id`;
+      return m!.id as string;
+    }
+    async function bestaetigungImSpeicher() {
+      nr += 1;
+      const [row] = await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, document, pdf_sha256)
+        values (${`AB-2026-5${String(nr).padStart(2, "0")}`}, 2026, ${500 + nr}, '2026-01-10', '{}', ${hash}) returning id`;
+      return row!.id as string;
+    }
+    async function lieferscheinImSpeicher() {
+      const ab = await bestaetigungImSpeicher();
+      const [row] = await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, order_confirmation_id, document, pdf_sha256)
+        values (${`LS-2026-5${String(nr).padStart(2, "0")}`}, 2026, ${500 + nr}, '2026-01-12', ${ab}, '{}', ${hash}) returning id`;
+      return row!.id as string;
+    }
+    const tabellen = [
+      { tabelle: "dunnings", anlegen: mahnungImSpeicher },
+      { tabelle: "order_confirmations", anlegen: bestaetigungImSpeicher },
+      { tabelle: "delivery_notes", anlegen: lieferscheinImSpeicher },
+    ];
+
+    it.each(tabellen)("$tabelle: der Eintrag nennt den SHA-256 und die leere Spalte, der Abgleich meldet nichts", async ({ tabelle, anlegen }) => {
+      const id = await anlegen();
+      expect((await eintrag(tabelle, id)).new_value).toMatchObject({ pdf_sha256: hash, omitted_sha256: { pdf: null } });
+      expect(await problems(sql)).toEqual([]);
+    });
+
+    it.each(tabellen)("$tabelle: meldet einen still umgebogenen Verweis auf eine andere Datei", async ({ tabelle, anlegen }) => {
+      const id = await anlegen();
+      const found = await rolledBack(sql, async (tx) => {
+        await tamper(tx, () => tx`update ${tx(tabelle)} set pdf_sha256 = ${sha256(Buffer.from("%PDF-1.7 Fälschung"))} where id = ${id}`);
+        return problems(tx);
+      });
+      expect(found).toEqual([{ art: "siegel", tabelle, zeile: id, seq: (await eintrag(tabelle, id)).seq, befund: "Zeile weicht vom Audit-Log ab" }]);
+    });
+
+    it.each(tabellen)("$tabelle: meldet ein nachträglich in die Spalte gelegtes PDF", async ({ tabelle, anlegen }) => {
+      const id = await anlegen();
+      const found = await rolledBack(sql, async (tx) => {
+        await tamper(tx, () => tx`update ${tx(tabelle)} set pdf = ${Buffer.from("%PDF-1.7 Fälschung")} where id = ${id}`);
+        return problems(tx);
+      });
+      expect(found).toEqual([{ art: "siegel", tabelle, zeile: id, seq: (await eintrag(tabelle, id)).seq, befund: "Spalte pdf weicht vom Audit-Log ab" }]);
+    });
+  });
+
   // Ab 0356 hat jede Zeile mit PDF oder XML, die im Audit-Log steht, auch einen Eintrag mit Hashes nach dem Stichtag: vom
   // Trigger oder aus dem Nachtrag (migrate-hash-weggelassene-spalten.test.ts). Fehlt er, ist das ein Befund, sonst bliebe
   // die Datei ungeprüft (Review zu #2072).
@@ -145,14 +217,27 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
   });
 
   // jsonb (#2133): Der Hash geht über den Text (->>), damit bleiben Objekt und JSON-String mit genau seinem Text gleich, ebenso
-  // SQL NULL und JSON null. Seit 0358 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type.
-  async function abruf(abholung: string | null) {
-    const [r] = await sql`insert into vast_requests (person, idnr, year, test, ok, code, message, request_xml, response_xml,
-        server_response_xml, abholung)
-      values ('a', '01234567890', 2026, true, true, 0, 'ok', '<Elster/>', '<Elster/>', '<Server/>', ${abholung}::jsonb)
-      returning id`;
-    return r!.id as string;
+  // SQL NULL und JSON null. Seit 0358 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type. Die einzige solche
+  // Spalte, vast_requests.abholung, gibt es seit 0451 nicht mehr (#2739); die Tabelle hier lebt nur in der zurückgerollten
+  // Transaktion, die Liste der nur anhängbaren Tabellen nennt sie dort zusätzlich.
+  async function mitAbrufen<T>(work: (tx: postgres.TransactionSql, abruf: (abholung: string | null) => Promise<string>) => Promise<T>): Promise<T> {
+    return rolledBack(sql, async (tx) => {
+      const [liste] = await tx<{ t: string[] }[]>`select haben_audited_append_only_tables() as t`;
+      await tx`create table test_abrufe (id uuid primary key default gen_random_uuid(), abholung jsonb)`;
+      await tx`create trigger test_abrufe_append_only before update or delete on test_abrufe for each row execute function haben_append_only()`;
+      await tx`create trigger test_abrufe_audit after insert on test_abrufe for each row execute function haben_audit()`;
+      const tabellen = [...liste!.t, "test_abrufe"].map((t) => `'${t}'`).join(", ");
+      await tx.unsafe(`create or replace function haben_audited_append_only_tables() returns text[] language sql immutable as $$ select array[${tabellen}] $$`);
+      return work(tx, async (abholung) => {
+        const [r] = await tx`insert into test_abrufe (abholung) values (${abholung}::jsonb) returning id`;
+        return r!.id as string;
+      });
+    });
   }
+  const eintragIn = async (tx: postgres.TransactionSql, id: string) => {
+    const [row] = await tx`select seq, new_value from audit_log where table_name = 'test_abrufe' and row_id = ${id} and action = 'INSERT'`;
+    return row as { seq: string; new_value: Record<string, unknown> };
+  };
   const objekt = '{"requestXml": "<A/>", "responseXml": "<B/>", "serverResponseXml": "<C/>"}';
 
   it.each([
@@ -160,23 +245,24 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     { fall: "SQL NULL gegen JSON null", vorher: null, nachher: "null" },
     { fall: "JSON null gegen SQL NULL", vorher: "null", nachher: null },
   ])("meldet bei jsonb einen anderen JSON-Typ mit gleichem Text: $fall", async ({ vorher, nachher }) => {
-    const id = await abruf(vorher);
-    const found = await rolledBack(sql, async (tx) => {
-      await tamper(tx, () => tx`update vast_requests set abholung = ${nachher}::jsonb where id = ${id}`);
-      return (await problems(tx)).filter((p) => p.art === "siegel");
+    const { found, seq, id } = await mitAbrufen(async (tx, abruf) => {
+      const id = await abruf(vorher);
+      await tamper(tx, () => tx`update test_abrufe set abholung = ${nachher}::jsonb where id = ${id}`);
+      return { found: (await problems(tx)).filter((p) => p.art === "siegel"), seq: (await eintragIn(tx, id)).seq, id };
     });
-    expect(found).toEqual([
-      { art: "siegel", tabelle: "vast_requests", zeile: id, seq: (await eintrag("vast_requests", id)).seq, befund: "Spalte abholung weicht vom Audit-Log ab" },
-    ]);
+    expect(found).toEqual([{ art: "siegel", tabelle: "test_abrufe", zeile: id, seq, befund: "Spalte abholung weicht vom Audit-Log ab" }]);
   });
 
   it("schreibt den JSON-Typ nur für jsonb-Spalten", async () => {
-    const leer = await abruf(null);
-    const voll = await abruf(objekt);
-    expect((await eintrag("vast_requests", leer)).new_value.omitted_jsonb_type).toEqual({ abholung: null });
-    expect((await eintrag("vast_requests", voll)).new_value.omitted_jsonb_type).toEqual({ abholung: "object" });
+    const { leer, voll, befunde } = await mitAbrufen(async (tx, abruf) => {
+      const leer = await eintragIn(tx, await abruf(null));
+      const voll = await eintragIn(tx, await abruf(objekt));
+      return { leer, voll, befunde: (await problems(tx)).filter((p) => p.tabelle === "test_abrufe") };
+    });
+    expect(leer.new_value.omitted_jsonb_type).toEqual({ abholung: null });
+    expect(voll.new_value.omitted_jsonb_type).toEqual({ abholung: "object" });
+    expect(befunde).toEqual([]);
     expect((await eintrag("sepa_transfers", await ueberweisung())).new_value).not.toHaveProperty("omitted_jsonb_type");
-    expect((await rolledBack(sql, problems)).filter((p) => p.tabelle === "vast_requests")).toEqual([]);
   });
 
   // Nur die nur anhängbaren Tabellen gleicht die Prüfung mit dem Audit-Log ab; Zugangsdaten, Logos und versiegelte Rechnungen
@@ -200,17 +286,16 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     expect(new Set(paare.map((p) => p.tabelle))).toEqual(
       new Set([
         "annual_submissions",
-        "brm_requests",
+        "delivery_notes",
         "dunnings",
         "elster_messages",
         "kapest_submissions",
         "lsta_submissions",
         "lstb_submissions",
+        "order_confirmations",
         "postfach_requests",
         "sepa_direct_debits",
         "sepa_transfers",
-        "vast_belege",
-        "vast_requests",
         "vat_extension_submissions",
         "vat_return_submissions",
         "zm_submissions",

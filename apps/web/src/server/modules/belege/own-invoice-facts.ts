@@ -40,8 +40,8 @@ function elsterForm(steuernummer: string, bundesland: string | null): string | n
 export function partiesOfEInvoice(invoice: IncomingInvoice): StatedParties {
   return {
     source: "xml",
-    seller: { name: invoice.seller.name, ustId: invoice.seller.ustId, steuernummer: invoice.seller.steuernummer, iban: invoice.iban ?? invoice.seller.iban },
-    buyer: invoice.buyer ? { name: invoice.buyer.name, ustId: invoice.buyer.ustId } : undefined,
+    seller: { name: invoice.seller.name, ustId: invoice.seller.vatId, steuernummer: invoice.seller.taxNumber, iban: invoice.iban ?? invoice.seller.iban },
+    buyer: invoice.buyer ? { name: invoice.buyer.name, ustId: invoice.buyer.vatId } : undefined,
   };
 }
 

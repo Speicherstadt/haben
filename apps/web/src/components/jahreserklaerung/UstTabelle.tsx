@@ -1,5 +1,6 @@
-import { formatDeduction, formatEuro, isKapitalgesellschaft } from "@haben/core";
+import { berichtigung15aSummen, formatDeduction, formatEuro, isKapitalgesellschaft } from "@haben/core";
 import { jahresergebnisFakt } from "../../lib/elster.ts";
+import { Berichtigung15aBlock } from "./Berichtigung15a.tsx";
 import { Block } from "./Block.tsx";
 import { Row } from "./Row.tsx";
 import type { Data } from "./typen.ts";
@@ -23,9 +24,10 @@ function UstSummen({ anzeige }: { anzeige: Data["ust"]["anzeige"] }) {
   );
 }
 
-/** Die Einzelzeilen der Umsatzsteuererklärung mit Kennzahl: Umsätze, ergänzende Angaben und Vorsteuer */
+/** Die Einzelzeilen der Umsatzsteuererklärung mit Kennzahl: Umsätze, ergänzende Angaben, Vorsteuer und die Summen nach § 15a */
 function UstZeilen({ ust }: { ust: Data["ust"] }) {
   const f = ust.figures;
+  const ber15a = berichtigung15aSummen(ust.berichtigung15a);
   return (
     <table className="report-table stack-table">
       <thead>
@@ -43,7 +45,12 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
         <Row label="Umsätze zu 19 %" extra={formatEuro(f.base19)} value={formatEuro(f.tax19)} />
         <Row label="Umsätze zu 7 %" extra={formatEuro(f.base7)} value={formatEuro(f.tax7)} />
         {(f.kz41 ?? 0) !== 0 && <Row label="Steuerfreie innergemeinschaftliche Lieferungen" kz="41" extra={formatEuro(f.kz41!)} value="–" />}
-        {(f.kz43 ?? 0) !== 0 && <Row label="Steuerfreie Ausfuhrlieferungen" kz="43" extra={formatEuro(f.kz43!)} value="–" />}
+        {(f.kz43 ?? 0) !== (f.kz43Nr2bis7 ?? 0) && (
+          <Row label="Ausfuhrlieferungen (§ 4 Nr. 1 Buchst. a UStG)" kz="43" extra={formatEuro((f.kz43 ?? 0) - (f.kz43Nr2bis7 ?? 0))} value="–" />
+        )}
+        {(f.kz43Nr2bis7 ?? 0) !== 0 && (
+          <Row label={`Umsätze nach § ${f.kz43Nr2bis7Vorschrift || "4 Nr. 2 bis 7"} UStG`} kz="43" extra={formatEuro(f.kz43Nr2bis7!)} value="–" />
+        )}
         {((f.kz89 ?? 0) !== 0 || (f.tax89 ?? 0) !== 0) && (
           <Row label="Innergemeinschaftliche Erwerbe zu 19 %" kz="89" extra={formatEuro(f.kz89 ?? 0)} value={formatEuro(f.tax89 ?? 0)} />
         )}
@@ -54,7 +61,12 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
           <Row label="§-13b-Leistungen aus dem EU-Ausland" kz="46/47" extra={formatEuro(f.kz46 ?? 0)} value={formatEuro(f.kz47 ?? 0)} />
         )}
         {((f.kz84 ?? 0) !== 0 || (f.kz85 ?? 0) !== 0) && (
-          <Row label="§-13b-Leistungen aus dem Drittland" kz="84/85" extra={formatEuro(f.kz84 ?? 0)} value={formatEuro(f.kz85 ?? 0)} />
+          <Row
+            label="§-13b-Leistungen aus dem Drittland und Bauleistungen im Inland"
+            kz="84/85"
+            extra={formatEuro(f.kz84 ?? 0)}
+            value={formatEuro(f.kz85 ?? 0)}
+          />
         )}
         {(f.kz60 ?? 0) !== 0 && (
           <Row label="Bauleistungen, für die der Kunde die Steuer schuldet (§ 13b Abs. 5 UStG)" kz="209" extra={formatEuro(f.kz60!)} value="–" />
@@ -92,6 +104,10 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
         {(f.kz61 ?? 0) !== 0 && <Row label="Vorsteuer aus innergemeinschaftlichem Erwerb" kz="61" extra="" value={formatDeduction(f.kz61!)} />}
         {(f.kz62 ?? 0) !== 0 && <Row label="Entstandene Einfuhrumsatzsteuer" kz="62" extra="" value={formatDeduction(f.kz62!)} />}
         {(f.kz67 ?? 0) !== 0 && <Row label="Vorsteuer aus §-13b-Leistungen" kz="67" extra="" value={formatDeduction(f.kz67!)} />}
+        {ber15a.abziehbar !== 0 && (
+          <Row label={"Nachträglich abziehbare Vorsteuer (§\u00a015a UStG)"} kz="357" extra="" value={formatDeduction(ber15a.abziehbar)} />
+        )}
+        {ber15a.zurueck !== 0 && <Row label={"Zurückzuzahlende Vorsteuer (§\u00a015a UStG)"} kz="359" extra="" value={formatEuro(ber15a.zurueck)} />}
       </tbody>
     </table>
   );
@@ -123,14 +139,16 @@ export function UstTabelle({ data }: { data: Data }) {
           </tbody>
         </table>
       </div>
-      <Block title="Zeilen anzeigen" summary="Umsätze und Vorsteuer, mit Kennzahl" open={false}>
+      <Block id="ust-zeilen" title="Zeilen mit Kennzahl" summary="Umsätze und Vorsteuer">
         <UstZeilen ust={ust} />
       </Block>
+      {/* Die Fußnote gehört zu den Zeilen, deshalb vor dem Formular nach § 15a */}
       <p className="small muted" style={{ margin: 0 }}>
         Bemessungsgrundlagen in vollen Euro, die Steuer daraus wie in der Voranmeldung. {data.versteuerung === "ist" ? "Ist-Versteuerung" : "Soll-Versteuerung"}
         .{/* Privatnutzung als unentgeltliche Wertabgabe bucht Haben nur im Einzelunternehmen (docs/anlagen.md) */}
-        {!isKapitalgesellschaft(data.rechtsform) && " Die private Kfz-Nutzung ist in den Umsätzen zu 19 % enthalten."}
+        {!isKapitalgesellschaft(data.rechtsform) && " Die Privatnutzung von Firmenwagen und Fahrrädern ist in den Umsätzen zu 19 % enthalten."}
       </p>
+      <Berichtigung15aBlock data={data} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { gehe } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /** Ein erfundenes Original aus einem anderen Programm, gerendert als PDF ohne eingebettete E-Rechnung */
 export async function fremdesPdf(page: Page, nummer: string): Promise<Buffer> {

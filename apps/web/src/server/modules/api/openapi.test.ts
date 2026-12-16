@@ -67,13 +67,14 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
       patch: {
         security: [{ token: ["artikel:schreiben"] }],
         requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/ArticlePatch" } } } },
-        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt" } },
+        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt oder der neue Einzelpreis liegt unter einem festen Kundenrabatt" } },
       },
     });
     expect(doc.components.schemas.ArticleCreate).toMatchObject({
       additionalProperties: false,
       required: ["description", "unit", "unitPrice", "taxRate"],
-      properties: { unitPrice: { type: "integer", maximum: 2_147_483_647 } },
+      // Bis 2^53 wie jede Cent-Spalte, nicht mehr 32 Bit (#2587)
+      properties: { unitPrice: { type: "integer", maximum: Number.MAX_SAFE_INTEGER } },
     });
     expect(doc.components.schemas.ArticlePatch).toMatchObject({ additionalProperties: false });
     expect(doc.components.schemas.ArticlePatch).not.toHaveProperty("required");
@@ -220,7 +221,7 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(get.security).toEqual([{ token: ["belege:lesen"] }]);
     expect(post).toMatchObject({ security: [{ token: ["belege:anlegen"] }] });
     const status = (doc.components.schemas.Document as { properties: Record<string, { enum?: string[]; description?: string }> }).properties.status!;
-    expect(status.enum).toEqual(["neu", "gebucht"]);
+    expect(status.enum).toEqual(["neu", "gebucht", "wartend"]);
     expect(status.description).toMatch(/Zu prüfen/);
   });
 
@@ -251,6 +252,20 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     // Der Beleg-Upload behält seine Formate
     const belege = paths["/belege"]!.post!.requestBody!.content["multipart/form-data"]!;
     expect(belege.encoding.datei!.contentType).toMatch(/image\/jpeg/);
+  });
+
+  it("beschreibt das PDF festgeschriebener Rechnungen und Angebote als Datei mit dem Lese-Recht (#2427)", () => {
+    type Op = { security: unknown; responses: Record<string, { content?: Record<string, unknown> }> };
+    const paths = doc.paths as Record<string, Record<string, Op>>;
+    for (const [path, scope] of [
+      ["/rechnungen/{id}/pdf", "rechnungen:lesen"],
+      ["/angebote/{id}/pdf", "angebote:lesen"],
+    ] as const) {
+      const get = paths[path]!.get!;
+      expect(get.security, path).toEqual([{ token: [scope] }]);
+      expect(get.responses["200"]!.content, path).toEqual({ "application/pdf": {} });
+      expect(Object.keys(get.responses), path).toEqual(expect.arrayContaining(["403", "404", "409"]));
+    }
   });
 
   it("jede Vorlage im Pfad ist als Pfadparameter beschrieben, auch {anhangId}", () => {

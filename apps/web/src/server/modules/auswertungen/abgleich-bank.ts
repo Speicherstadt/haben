@@ -1,12 +1,12 @@
-import { ACCOUNTS, type Cents, type Kontenrahmen } from "@haben/core";
+import { geldkonto, type Cents, type Kontenrahmen } from "@haben/core";
 import { and, asc, desc, eq, gte, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { bankOpenAmountSql } from "../../db/bank-open.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /*
- * Bank gegen Kontoauszug (#1116): je Bankkonto der Endsaldo des letzten Kontoauszugs gegen das Journal. Alle betrieblichen
- * Bankkonten buchen auf dasselbe Sachkonto (SKR03 1200, SKR04 1800); was zu einem Konto gehört, sagen die Zuordnungen der
- * Buchungen. Verglichen wird deshalb: Anfangssaldo des ersten Auszugs mit Salden plus die im Journal gebuchten Zahlungen
+ * Bank gegen Kontoauszug (#1116): je Bankkonto der Endsaldo des letzten Kontoauszugs gegen das Journal. Ein Bankkonto
+ * bucht auf die Bank (SKR03 1200, SKR04 1800) oder sein eigenes Bank-Sachkonto (#1853), mehrere Konten also oft auf
+ * dasselbe Sachkonto; was zu einem Konto gehört, sagen die Zuordnungen der Buchungen. Verglichen wird deshalb: Anfangssaldo des ersten Auszugs mit Salden plus die im Journal gebuchten Zahlungen
  * der Umsätze bis zum Ende des letzten Auszugs mit Salden plus deren noch offener Teil (nicht zugeordnet, also nicht
  * gebucht) gegen dessen Endsaldo. Umsätze, die erst nach diesem Auszug importiert wurden, zählen nicht mit.
  * Verrechnete Umsätze (#457) sind ohne Buchung erledigt und heben sich gegenseitig auf.
@@ -28,7 +28,7 @@ export async function bankZeilen(q: Db | Tx = db): Promise<BankZeile[]> {
   const t = schema.bankTransactions;
   // Nur Konten mit Salden im Auszug; ohne sie gibt es nichts zu vergleichen (ein Konto je Abfrage wäre bei vielen Konten zu langsam)
   const accounts = await q
-    .selectDistinct({ id: ba.id, name: ba.name })
+    .selectDistinct({ id: ba.id, name: ba.name, ledgerIndex: ba.ledgerIndex, bankLedgerIndex: ba.bankLedgerIndex })
     .from(ba)
     .innerJoin(bi, eq(bi.bankAccountId, ba.id))
     .where(and(isNull(ba.excludedAt), notInArray(ba.purpose, ["privat", "zahlungsdienstleister"]), isNotNull(bi.closingBalance)));
@@ -74,7 +74,7 @@ export async function bankZeilen(q: Db | Tx = db): Promise<BankZeile[]> {
       .innerJoin(t, eq(t.id, schema.allocations.transactionId))
       .where(imZeitraum)
       .groupBy(schema.journalEntries.kontenrahmen, schema.journalLines.account);
-    const bank = gebucht.filter((g) => g.account === ACCOUNTS[g.kontenrahmen as Kontenrahmen].bank).reduce((s, g) => s + Number(g.saldo), 0);
+    const bank = gebucht.filter((g) => g.account === geldkonto(g.kontenrahmen as Kontenrahmen, account)).reduce((s, g) => s + Number(g.saldo), 0);
     const journal = erster.openingBalance + bank + Number(offen!.betrag);
     if (journal !== letzter.closingBalance) {
       result.push({

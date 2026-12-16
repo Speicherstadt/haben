@@ -18,6 +18,8 @@ export interface Kontext {
   kleinunternehmer: (datum: string) => boolean;
   /** Nur steuerfreie Umsätze ohne Vorsteuerabzug (Firmendaten): Belege ohne eigene Angabe ziehen keine Vorsteuer ab */
   ohneVorsteuerabzug: boolean;
+  /** Gründungsdatum aus den Firmendaten: Beginn der Tätigkeit, für den Termin der Sondervorauszahlung im ersten Jahr */
+  foundedOn: string | null;
   /** Erster Bankumsatz der Konten im Bestand: Steuertermine vor heute zählen nur danach als überfällig; null ohne Umsätze */
   bankdatenAb: string | null;
   /** Mindestbestand aus den Firmendaten (#1381); null = keine Warnung */
@@ -42,6 +44,7 @@ export async function ladeKontext(heute: string, horizont: Horizont): Promise<Ko
     versteuerung: (datum) => versteuerung.get(Number(datum.slice(0, 4))) ?? versteuerung.get(Number(heute.slice(0, 4)))!,
     kleinunternehmer: ku,
     ohneVorsteuerabzug: company.ohneVorsteuerabzug,
+    foundedOn: company.foundedOn,
     bankdatenAb,
     mindestbestand: company.mindestbestand,
     liquiditaetLohn: company.liquiditaetLohn,

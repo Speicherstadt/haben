@@ -11,7 +11,9 @@ Haben setzt Belege mit Typst aus einer Vorlage. Neben den eingebauten Layouts ka
 
 ## Mit einem KI-Agenten
 
-Die Anleitung für Agenten gibt es als Skill, der ohne das Repository von Haben auskommt: alle Felder, Schriften, Pflichtangaben und Prüfungen stehen darin. Haben bietet ihn unter **Einstellungen › Beleggestaltung › Layouts** als „Anleitung für KI-Agenten“ zum Herunterladen an, dazu jedes [eingebaute Layout](beleggestaltung.md#layouts) als Grundlage, Beispieldaten und den Feldvertrag als JSON Schema. Im Repository liegt er unter `.claude/skills/belegvorlage/SKILL.md`.
+Die Anleitung für Agenten gibt es als Skill, der ohne das Repository von Haben auskommt: alle Felder, Schriften, Pflichtangaben und Prüfungen stehen darin. Haben bietet ihn unter **Einstellungen › Beleggestaltung › Layouts** als „Anleitung für KI-Agenten“ zum Herunterladen an, dazu jedes [eingebaute Layout](beleggestaltung.md#layouts) als Grundlage, Beispieldaten und den Feldvertrag als JSON Schema. Im Repository liegt er unter `.agents/skills/belegvorlage/SKILL.md`.
+
+Für lange Wörter in Positionszellen setzt du den Umbruch in der eigenen Vorlage. In einem heruntergeladenen eingebauten Layout kannst du etwa `zellentext(l.description)` für die Bezeichnung verwenden. Der Helfer misst die verfügbare Zellbreite.
 
 ## Hochladen und zuordnen
 
@@ -19,61 +21,46 @@ Die Anleitung für Agenten gibt es als Skill, der ohne das Repository von Haben 
 
 Unter **Einstellungen › Beleggestaltung › Layouts**:
 
-- **Hochladen:** Name, Art (Belege oder Mahnung) und die `.typ`-Datei, bis 256 KB. Zuerst sucht Haben im Quelltext jedes Pflichtfeld (Spalte „Pflicht im Layout“ in den [Feldern](#felder)), etwa `taxNote` für den Hinweis bei Reverse Charge, auch wenn kein Beispiel es füllt. Dann setzt das Layout mit jedem Beispiel seiner Art, darunter Entwurf, Bruttopreise mit 40 Positionen, ein Infoblock mit 15 Zeilen, Fremdwährung, Kleinunternehmer, Storno und Lieferschein, und liest das PDF. Fehlt eine Pflichtangabe (Absender mit vollständiger Anschrift, Empfänger, Bezeichnung des Belegs, bei Storno der Bezug auf die Rechnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Hinweis auf Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei GmbH und UG die Angaben nach § 35a GmbHG) oder auf einer Seite der Vermerk „ENTWURF“, oder braucht ein Lauf länger als 5 Sekunden, wird nichts gespeichert und die Meldung nennt den Grund.
-- **Grenzen des Betreibers:** Mit `LAYOUTS_MAX_COUNT` (Anzahl) und `LAYOUTS_MAX_MB` (Speicher samt Paketen) begrenzt der Betreiber die eigenen Layouts, ohne Angabe gilt keine Grenze ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)). Ist sie erreicht, lehnt Haben das Hochladen mit dem Grund ab.
+- **Hochladen:** Name, Art (Belege oder Mahnung) und die `.typ`-Datei, bis 256 KB. Haben prüft dann:
+    - ob der Quelltext jedes Pflichtfeld nennt (Spalte „Pflicht im Layout“ in den [Feldern](#felder)), etwa `taxNote` für den Hinweis bei Reverse Charge,
+    - ob jedes Beispiel seiner Art (darunter Entwurf, 40 Positionen, Fremdwährung, Kleinunternehmer, Storno, Lieferschein) ein PDF in höchstens 5 Sekunden ergibt,
+    - ob das PDF die Pflichtangaben zeigt: Absender mit Anschrift, Empfänger, Bezeichnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei Storno den Bezug auf die Rechnung, bei GmbH und UG die Angaben nach § 35a GmbHG, im Entwurf auf jeder Seite „ENTWURF“.
+
+    Fehlt etwas, wird nichts gespeichert, und die Meldung nennt den Grund. Der Betreiber kann Anzahl und Speicher eigener Layouts begrenzen ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)).
+
 - **Zuordnen:** wie unter [Layouts](beleggestaltung.md#layouts). Storno und Korrektur folgen der Rechnung, Mahnungen brauchen ein Layout der Art Mahnung. Das gilt für alles, was ab dann erzeugt wird, auch für Entwürfe und die Vorschau; festgeschriebene Belege behalten ihr PDF.
-- **Einstellungen, die das Layout nicht verwendet:** Unter Logo und Blatt, Briefpapier, Akzentfarbe und Fußzeile ist eine Einstellung aus, wenn kein Layout, das sie zeigen könnte, ihr Feld nennt, etwa der GiroCode, wenn die Layouts für Rechnung und Mahnung `qr` nicht verwenden. Der Hinweis darunter nennt Layout und Feld. Zeigt ein anderes Layout die Einstellung noch, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt. Welche Einstellung an welchem Feld hängt, steht unter [Einstellungen der Gestaltung](#einstellungen-der-gestaltung). Auch das ist nur ein Blick in den Quelltext, keine Gewähr.
+- **Einstellungen, die das Layout nicht verwendet:** Unter Logo und Blatt, Briefpapier, Akzentfarbe und Fußzeile ist eine Einstellung aus, wenn kein zugeordnetes Layout ihr Feld nennt, etwa der GiroCode ohne `qr`; der Hinweis darunter nennt Layout und Feld ([Einstellungen der Gestaltung](#einstellungen-der-gestaltung)).
 - **Ersetzen, umbenennen, löschen:** Ersetzen prüft wie das Hochladen. Nach dem Löschen gilt dort, wo das Layout zugeordnet war, das eingebaute Layout Klar; machte das die [Pflichtangaben einer GmbH](beleggestaltung.md#pflichtangaben-einer-gmbh-oder-ug) zur fünften Spalte, lehnt Haben das Löschen ab.
-- **Fehler beim Erzeugen:** Lässt sich ein zugeordnetes Layout nicht setzen, etwa nach einem Update von Typst, meldet Haben das mit dem Namen des Layouts. Es fällt nicht still auf ein eingebautes zurück; wähle dann ein anderes Layout.
+- **Fehler beim Erzeugen:** Lässt sich ein zugeordnetes Layout nicht setzen, etwa nach einem Update von Typst, meldet Haben das mit dem Namen des Layouts und fällt nicht still auf ein eingebautes zurück; wähle dann ein anderes Layout.
 
 ### Pakete
 
-Ein Layout darf Typst-Pakete aus `@preview` mit fester Version importieren, nur nach Freigabe:
+Ein Layout darf Typst-Pakete aus `@preview` mit fester Version importieren, nur nach deiner Freigabe:
 
-- Beim Hochladen lädt Haben die genannten Pakete aus Typst Universe (`packages.typst.org`) in den Speicher, sucht in ihren Importen die Abhängigkeiten und lädt auch diese. Dann nennt es alle Pakete mit Version, die Abhängigkeiten eingeschlossen, und fragt nach. Gespeichert wird erst nach der Bestätigung, in einen eigenen Ordner des Layouts (`DOCUMENTS_DIR/vorlagen/<id>/pakete`, im Backup). Ein Layout sieht die Pakete eines anderen nicht.
-- Gesetzt wird immer ohne Netz. Das Festschreiben hängt so nie an einem fremden Server.
-- Ändert sich der Quelltext, fragt Haben erneut, auch für eine neue Version eines Pakets.
-- Fehlen die Pakete, etwa nach einer Wiederherstellung der Datenbank ohne das Volume, zeigt die Liste das an. Nachgeladen wird nur, wenn du **Pakete neu laden** klickst; bis dahin lässt sich mit dem Layout nichts erzeugen.
+- Beim Hochladen lädt Haben die Pakete samt Abhängigkeiten aus Typst Universe (`packages.typst.org`), nennt sie mit Version und fragt nach. Gespeichert wird erst nach der Bestätigung, beim Layout und im Backup.
+- Gesetzt wird immer ohne Netz; das Festschreiben hängt nie an einem fremden Server.
+- Ändert sich der Quelltext, fragt Haben erneut.
+- Fehlen die Pakete, etwa nach einer Wiederherstellung der Datenbank ohne das Volume, zeigt die Liste das an. **Pakete neu laden** holt sie; bis dahin lässt sich mit dem Layout nichts erzeugen.
+- Haben begrenzt Größe und Zahl der Pakete (höchstens 20 je Layout, zusammen 50 MB entpackt) und nimmt nur Archive an, die genau das verlangte Paket enthalten. Ein Paketname, der erst beim Setzen zusammengesetzt wird, ist nie freigegeben.
 
-Den Download macht Haben selbst, nicht Typst, damit Grenzen gegen kaputte oder bösartige Archive gelten:
+### Eigene Schriften
 
-| Grenze | Wert |
-| --- | --- |
-| Archiv gepackt, je Paket | 5 MB (der Download bricht ab, sobald es mehr wird) |
-| Archiv entpackt, je Paket | 20 MB (geprüft beim Entpacken, bevor mehr im Speicher liegt) |
-| Dateien je Paket | 1000 |
-| Pakete je Layout, samt Abhängigkeiten | 20 |
-| alle Pakete eines Layouts entpackt | 50 MB |
-| Zeit je Paket | 30 Sekunden |
+Neben den eingebauten Schriften kann ein eigenes Layout eigene verwenden, etwa die Hausschrift. Unter **Einstellungen › Beleggestaltung › Layouts › Eigene Schriften**:
 
-Ein Archiv darf nur Dateien und Ordner enthalten, keine Links und keine Pfade außerhalb des Pakets, und muss das verlangte Paket sein (Name und Version in `typst.toml`). Nur der Namensraum `@preview` ist möglich. Ein Paketname, der erst beim Setzen zusammengesetzt wird, ist nie freigegeben: Ohne Netz findet Typst ihn nicht, und das Hochladen scheitert. Zur Speichergrenze des Betreibers (`LAYOUTS_MAX_MB`) zählen die entpackten Pakete mit.
+- **Hochladen:** je Schnitt eine OTF- oder TTF-Datei bis 5 MB, höchstens 20 Dateien und zusammen 50 MB; alle Schnitte einer Familie gehen auf einmal. WOFF und Schriftsammlungen (`.ttc`) gehen nicht. Die Liste zeigt die Familie so, wie Typst sie findet; im Layout nennst du genau diese, etwa `#set text(font: "Hausschrift")`. Sie gilt für alle eigenen Layouts.
+- **Lizenz:** Haben bettet die Schrift in jedes PDF ein, das sie verwendet (PDF/A verlangt das). Beim Hochladen bestätigst du, dass die Lizenz das erlaubt; die Verantwortung liegt bei dir. Freie Schriften (SIL Open Font License) erlauben es, gekaufte brauchen oft eine eigene Lizenz für Server oder Dokumente. Verbietet die Datei selbst das Einbetten ([OpenType-Spezifikation](https://learn.microsoft.com/typography/opentype/spec/os2#fstype)), lehnt Haben sie ab.
+- **Fehlende Schriften:** Nennt ein Layout eine Familie, die es nicht gibt, setzt Typst eine Ersatzschrift; Haben zeigt das nach dem Hochladen des Layouts und über der Vorschau an. Ein Layout lässt sich also vor seiner Schrift hochladen.
+- **Löschen:** einzeln oder mit **Alle … Schriften löschen**. Vorher nennt Haben die eigenen Layouts, die eine Familie dann nicht mehr fänden. Festgeschriebene Belege behalten ihr PDF.
+
+Die Schriften gehen mit [Einstellungen exportieren](einrichtung-echtbetrieb.md) in die neue Instanz.
 
 ## Sicherheit
 
-Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer Inhaber ist. Gesetzt wird in einem eigenen Prozess: ohne die Umgebung der App (keine Datenbank, keine Schlüssel), ohne Netz, mit einem eigenen, sonst leeren Ordner als Projektwurzel und nach 5 Sekunden hart beendet. Typst liest keine Datei außerhalb dieses Ordners. Bei jedem Update des Typst-Compilers prüft `render-client.test.ts` diese Grenzen erneut.
+Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer Inhaber ist. Gesetzt wird in einem eigenen Prozess ohne Zugriff auf Datenbank und Schlüssel, ohne Netz, in einem eigenen, sonst leeren Ordner und nach 5 Sekunden hart beendet. Typst liest keine Datei außerhalb dieses Ordners.
 
 ## Abwärtskompatibilität
 
-Ein eigenes Layout soll mit jeder neuen Version von Haben weiter funktionieren. Deshalb gilt für die Felder, die eine Vorlage bekommt (Feldvertrag):
-
-- **Version je Layout:** Ein Layout gehört zu einer Version des Feldvertrags (heute Version 1); Haben merkt sich die Version beim Hochladen.
-- **Nur Ergänzen:** Neue Felder kommen dazu. Ein Feld fällt nicht weg, wird nicht umbenannt, wechselt nicht den Typ und bleibt da, wenn es immer da war. Ein Test vergleicht dazu mit dem eingefrorenen Stand jeder Version.
-- **Alte Layouts als Testfälle:** Unter `packages/dokumente/templates/kompatibel/` liegen Vorlagen je Version. Sie müssen mit den heutigen Daten weiter ein PDF ergeben; das fängt auch Updates von Typst ab.
-- **Bruch nur mit neuer Version:** Lässt sich ein Bruch nicht vermeiden, gibt es eine neue Version, und Layouts der alten bekommen ihre Daten über einen Adapter weiter im alten Format.
-
-Für Beiträge: Jedes neue Feld bekommt im Feldvertrag (`packages/dokumente/src/layout-schema.ts`) eine Beschreibung, danach schreibt `bun scripts/feldvertrag/schreiben.ts` Skill und Feldtabellen neu (siehe [Entwicklung](entwicklung.md#konventionen)).
-
-## Zahlungsdaten auf Mahnungen
-
-Eigene Mahnlayouts können Zahlungsbetrag, neue Zahlungsfrist, Verwendungszweck und Bankverbindung aus `paymentDetails` einzeln anordnen. `claimDetails` enthält den ursprünglichen Rechnungsbetrag, den aktuellen offenen Betrag und die angesetzten Kosten aus Habens Mahnberechnung.
-
-`paymentHistory` enthält zugeordnete Bank- und Barzahlungen nach Datum. Aufgehobene Zahlungen bleiben mit `reversed: true` erhalten; ihre Forderungswirkung `effect` ist `null`. Verrechnungen, Korrekturen und Ausbuchungen stehen nicht in dieser Liste. Deshalb ist für die Restforderung `claimDetails.openAmount` maßgeblich; sie lässt sich nicht allein aus der Zahlungsliste herleiten. Mahnungen beziehen sich weiterhin auf eine einzelne Rechnung.
-
-Die drei Felder sind Ergänzungen zu Version 1. Für ältere Daten in Typst etwa `d.at("paymentHistory", default: ())` verwenden; `payment`, `rows` und `total` bleiben verfügbar.
-
-## Gliederung der Positionen
-
-Eine Position kann eine Überschrift davor, eine Zwischensumme danach und einen ausgeblendeten Preis haben ([Rechnungen](rechnungen.md#überschriften-zwischensummen-und-paketpreise)). Bei ausgeblendetem Preis sind `unitPrice` und `net` leer und `discount` null, wie auf dem Lieferschein; ein Layout, das leere Werte druckt, blendet also ohne Änderung aus. Überschrift und Zwischensumme stehen in `lines[].heading` und `lines[].subtotal` (Bezeichnung und Betrag), beide Ergänzungen zu Version 1. Ein Layout, das sie nicht liest, zeigt sie nicht; in Typst `l.at("heading", default: none)` und `l.at("subtotal", default: none)` lesen und je eine eigene Tabellenzeile setzen.
+Ein eigenes Layout soll mit jeder neuen Version von Haben weiter funktionieren. Jedes Layout gehört zu einer Version des Feldvertrags (heute Version 1). Neue Felder kommen nur dazu; ein Feld fällt nicht weg, wird nicht umbenannt und wechselt nicht den Typ. Lässt sich ein Bruch nicht vermeiden, gibt es eine neue Version, und Layouts der alten bekommen ihre Daten weiter im alten Format.
 
 ## Felder
 
@@ -148,11 +135,15 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `labels.columns.vat` | `string` | ja |  | Kopf der Spalte Steuersatz |
 | `labels.columns.net` | `string` | ja |  | Kopf der Spalte Betrag |
 | `labels.page` | `string[]` | ja |  | Teile von „Seite x von y“, z. B. ["Seite", "von"] |
+| `labels.notInTotal` | `string` | nein |  | Angebot: Hinweis unter dem Betrag optionaler und alternativer Positionen, z. B. „nicht in der Angebotssumme“; fehlt sonst |
+| `deliveryAddress` | `null \| object` | nein |  | Lieferanschrift, wenn sie von der des Empfängers abweicht, sonst null oder fehlt; steht auch als Zeile in meta (Gruppe „referenz“) |
+| `deliveryAddress.label` | `string` | ja |  | Beschriftung, z. B. „Lieferanschrift“ |
+| `deliveryAddress.lines` | `string[]` | ja |  | Name und Anschrift, je Zeile ein Eintrag |
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
-| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; fehlt ohne |
-| `lines[].pos` | `string` | ja |  | Positionsnummer |
+| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne |
+| `lines[].pos` | `string` | ja |  | Positionsnummer, gegliedert nummeriert z. B. „2.1“ |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |
 | `lines[].description` | `string` | ja | ja | Bezeichnung |
 | `lines[].detail` | `null \| string` | ja |  | Text zur Position ohne Auszeichnungszeichen; null ohne |
@@ -181,7 +172,9 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `lines[].rate` | `string` | ja | ja | Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein |
 | `lines[].net` | `string` | ja | ja | Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis |
 | `lines[].discount` | `null \| string` | nein |  | Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis |
-| `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“ |
+| `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung mit dem Hinweis, etwa „Optional, nicht in der Angebotssumme“ oder „Alternative zu Pos. 1, nicht in der Angebotssumme“ |
+| `lines[].kind` | `"optional" \| "alternative"` | nein |  | Angebot: Art der Position; fehlt bei einer regulären Position, die zur Summe zählt. Eine Alternative steht unter ihrer Hauptposition, `pos` trägt deren Nummer mit Buchstaben (1a) |
+| `lines[].kindLabel` | `string` | nein |  | Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position |
 | `lines[].subtotal` | `object` | nein |  | Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein |
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |

@@ -38,7 +38,7 @@ describe("Dauerbeleg, noch zu prüfen", () => {
     const html = render([vorschlag(false)]);
     expect(html).toContain('<a href="/belege/beleg-1">Beleg prüfen</a>');
     expect(html).toContain("Buchen und zuordnen");
-    expect(html).toContain("Bucht den Beleg wie „Bestätigen und buchen“");
+    expect(html).toContain("Bucht den Beleg wie „Buchen“ auf der Belegseite");
   });
 
   it("bietet mit selbst geschuldeter Steuer nur „Beleg prüfen“ an und sagt, wo gebucht wird", () => {

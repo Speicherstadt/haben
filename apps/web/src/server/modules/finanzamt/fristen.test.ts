@@ -45,11 +45,13 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
 
   beforeEach(async () => {
     sent.length = 0;
-    await leeren(sql)`truncate journal_lines, journal_entries, vat_return_submissions, vat_returns, annual_submissions, abschluss_vermerke, elster_certificates,
+    await leeren(
+      sql,
+    )`truncate journal_lines, journal_entries, vat_return_submissions, vat_returns, annual_submissions, year_closings, abschluss_vermerke, elster_certificates,
       mail_log, mail_settings, vat_frequencies, vat_extensions, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland) values (1, 'Testfirma', 'Musterstraße 1', '77815', 'Bühl', '35/123/45678', 'BW')`;
     await taxpayer.saveTaxpayer(actor, {
-      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "" },
+      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" },
     });
     // Erste Buchung im Juli 2026, festgeschrieben in derselben Transaktion
     await sql.begin(async (tx) => {
@@ -69,7 +71,9 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(byId.get("ustva-2026-08")).toMatchObject({ status: "offen", datum: "2026-09-10", link: "/umsatzsteuer/2026-08" });
     expect(byId.get("ustva-2026-09")).toMatchObject({ status: "offen", datum: "2026-10-12" }); // 10.10.2026 ist ein Samstag
     expect(byId.has("ustva-2026-06")).toBe(false); // vor der ersten Buchung
-    expect(byId.get("est-2026")).toMatchObject({ datum: "2027-08-02", art: "erklaerung", status: "offen" });
+    expect(byId.get("euer-2026")).toMatchObject({ datum: "2027-08-02", art: "erklaerung", status: "offen" });
+    // Die Einkommensteuererklärung gibt man in Mein ELSTER ab; ohne Vermerk wäre ihre Frist nie erledigt (#2739)
+    expect(byId.has("est-2026")).toBe(false);
     expect(byId.get("vz-2026-q4")).toMatchObject({ datum: "2026-12-10", status: "hinweis" });
     expect(byId.has("vz-2026-q3")).toBe(false); // vorbei
     expect(byId.get(`zertifikat-${list.find((f) => f.art === "zertifikat")!.id.slice(11)}`)).toMatchObject({
@@ -98,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(vorher.some((f) => f.art === "vorauszahlung")).toBe(true);
 
     await taxpayer.saveTaxpayer(actor, {
-      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "" },
+      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" },
       keineVorauszahlungen: true,
     });
     // Der Wert kommt aus dem Formular und wird wieder gelesen
@@ -113,7 +117,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
         .sort(),
     ).toEqual(andereArten);
     // Die Erklärung bleibt, nur die Zahlungshinweise fallen weg
-    expect(list.some((f) => f.id === "est-2026")).toBe(true);
+    expect(list.some((f) => f.id === "euer-2026")).toBe(true);
     // Und der Kalenderexport enthält keinen Vorauszahlungstermin
     // "Sondervorauszahlung" enthält das Wort auch; gemeint ist der Einkommensteuer-Hinweis
     expect(fristen.fristenToIcs(list, "https://haben.example")).not.toContain("Einkommensteuer-Vorauszahlung");
@@ -124,23 +128,22 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
   });
 
   it("speichert den Haken und lässt ihn beim Abwählen weg (#1240)", async () => {
-    const person = { idnr: "65929970489", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "" };
-    await taxpayer.saveTaxpayer(actor, { a: person, veranlagung: "einzel", keineVorauszahlungen: true });
+    const person = { idnr: "65929970489", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" };
+    await taxpayer.saveTaxpayer(actor, { a: person, keineVorauszahlungen: true });
     expect((await taxpayer.loadTaxpayer()).keineVorauszahlungen).toBe(true);
 
     // Abgewählt: der Schlüssel verschwindet, die übrigen Angaben bleiben
-    await taxpayer.saveTaxpayer(actor, { a: person, veranlagung: "einzel", keineVorauszahlungen: undefined });
+    await taxpayer.saveTaxpayer(actor, { a: person, keineVorauszahlungen: undefined });
     const danach = await taxpayer.loadTaxpayer();
     expect(danach).not.toHaveProperty("keineVorauszahlungen");
     expect(danach.a?.vorname).toBe("Max");
-    expect(danach.veranlagung).toBe("einzel");
   });
 
   /** Die Rechtsform ist ab der ersten Buchung fest; deshalb die Buchung aus beforeEach nach dem Umstellen neu anlegen */
-  async function alsKapitalgesellschaft(rechtsform: "gmbh" | "ug", kontenrahmen: "SKR03" | "SKR04" = "SKR03") {
+  async function alsKapitalgesellschaft(rechtsform: "gmbh" | "ug", kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
     const [entry] = await sql`select date, description, source_type, source_id from journal_entries`;
     await leeren(sql)`truncate journal_lines, journal_entries cascade`;
-    await sql`update company set rechtsform = ${rechtsform}, kontenrahmen = ${kontenrahmen}`;
+    await sql`update company set rechtsform = ${rechtsform}, kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
     const [forderung, erloes] = kontenrahmen === "SKR03" ? ["1400", "8400"] : ["1200", "4400"];
     await sql.begin(async (tx) => {
       const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
@@ -149,6 +152,32 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
   }
+
+  it.each([
+    ["gmbh", "SKR04", "soll"],
+    ["ug", "SKR03", "ist"],
+  ] as const)("%s, %s, %s: der Umsatzsteuervermerk nach dem Abschluss erledigt die Frist", async (rechtsform, kontenrahmen, versteuerung) => {
+    await alsKapitalgesellschaft(rechtsform, kontenrahmen, versteuerung);
+    await sql`insert into year_closings (year) values (2026)`;
+    const heute = "2027-08-10";
+    const frist = async () => (await fristen.listFristen(heute)).find((f) => f.id === "ust-2026")?.status;
+    expect(await frist()).toBe("offen");
+    const { vermerkeJahresabgabe } = await import("../jahreserklaerung/index.ts");
+    await vermerkeJahresabgabe(
+      actor,
+      "ust",
+      2026,
+      {
+        filedOn: "2027-07-20",
+        transferTicket: "UST123456789",
+        amount: 0,
+        note: "Über die Steuerberatung abgegeben.",
+        abweichungBestaetigt: true,
+      },
+      heute,
+    );
+    expect(await frist()).toBe("erledigt");
+  });
 
   it("GmbH: Voranmeldungen, Umsatz-, Körperschaft- und Gewerbesteuererklärung und E-Bilanz, keine EÜR, Einkommensteuer oder Vorauszahlungen dafür", async () => {
     await alsKapitalgesellschaft("gmbh");
@@ -370,7 +399,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     const [row] = await sql`select port, ciphertext from mail_settings`;
     expect(row!.port).toBe(2525);
     expect(new TextDecoder().decode(crypto.decrypt(row!.ciphertext))).toBe("geheim");
-    expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null });
+    expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null, sentFolderError: null });
     expect(sent.at(-1)).toMatchObject({ to: "b@example.com", subject: "Haben: Test-Mail" });
     expect(await erinnerung.runDueFristenMails("2026-10-05", new Date("2026-10-05T06:00:00Z"))).toBeNull(); // Erinnerungen aus
     expect((await mail.mailSettingsSummary()) as object).not.toHaveProperty("ciphertext");

@@ -104,6 +104,19 @@ describe.skipIf(!ericHome)("Erklärungen der GmbH mit ERiC", () => {
     "Körperschaftsteuer 2025: Gewinn, mit Verlustvortrag und Mindestbesteuerung, Verlustjahr, Gründung der UG",
     async () => {
       await pruefe(buildKstXml(kst(2025)));
+      await pruefe(buildKstXml(kst(2025, { iab: { iabAbzug: 2_000_000 } })));
+      await pruefe(
+        buildKstXml(
+          kst(2025, {
+            rechtsform: "ug",
+            iab: {
+              iabHinzurechnungVorjahr: 1_500_000,
+              iabHinzurechnungVorZweiJahren: 50_000,
+              iabHinzurechnungVorDreiJahren: 25_000,
+            },
+          }),
+        ),
+      );
       await pruefe(buildKstXml(kst(2025, { verlustvortrag: 1_000_000 })));
       await pruefe(buildKstXml(kst(2025, { jahresergebnis: 300_000_000, verlustvortrag: 500_000_000 })));
       await pruefe(

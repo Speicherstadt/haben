@@ -1,5 +1,5 @@
-import { CURRENCY_CODE, parseExchangeRate, totalsFromTaxes } from "@haben/core";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { CURRENCY_CODE, istTabellenkurs, parseExchangeRate, TABELLENKURS_QUELLEN, totalsFromTaxes } from "@haben/core";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { loadCompany, NO_RATE, resolveExchangeRate, type RateFields } from "../stammdaten/index.ts";
@@ -11,8 +11,8 @@ import type { Invoice } from "./invoices.ts";
 
 /* Währung und Umrechnungskurs von Rechnungsentwürfen */
 
-/** Höchstwert der int4-Spalten für Euro-Beträge: ein sehr kleiner Kurs darf sie nicht sprengen */
-export const MAX_EURO_CENTS = 2_147_483_647;
+/** Bis 2^53 sind Cent in JavaScript genau (#2587): ein sehr kleiner Kurs darf sie nicht sprengen */
+export const MAX_EURO_CENTS = Number.MAX_SAFE_INTEGER;
 
 /** Monat der Leistung für den Umrechnungskurs: Ende des Leistungszeitraums, sonst das Rechnungsdatum */
 export const serviceDate = (input: { issueDate: string; serviceFrom?: string | null; serviceTo?: string | null }) =>
@@ -67,14 +67,18 @@ export async function applyRateToDraft(tx: Tx, invoice: Invoice): Promise<boolea
   // Ohne Kurs oder mit übernommenem USt-Kurs: Ein eigener Kurs bleibt, ein geänderter Tabellenkurs (etwa der amtliche statt
   // eines vorab von Hand eingetragenen) gilt auch für den Entwurf
   if (invoice.status !== "draft" || invoice.currency === "EUR" || invoice.correctsId || invoice.replacesInvoiceId) return false;
-  if (invoice.exchangeRate && invoice.exchangeRateSource !== "ust") return false;
+  if (invoice.exchangeRate && !istTabellenkurs(invoice.exchangeRateSource)) return false;
   const rate = await resolveExchangeRate(
     tx,
     { currency: invoice.currency, date: serviceDate(invoice), exchangeRate: null, exchangeRateDate: null },
     null,
     false,
   );
-  if (!rate.exchangeRate || (invoice.exchangeRate && parseExchangeRate(invoice.exchangeRate) === rate.exchangeRate)) return false;
+  if (
+    !rate.exchangeRate ||
+    (invoice.exchangeRate && parseExchangeRate(invoice.exchangeRate) === rate.exchangeRate && invoice.exchangeRateSource === rate.exchangeRateSource)
+  )
+    return false;
   const rows = await tx.select().from(schema.invoiceTaxes).where(eq(schema.invoiceTaxes.invoiceId, invoice.id));
   const taxes = euroTaxes(
     rows.map((r) => ({ rate: r.rate, base: r.originalBase ?? 0, tax: r.originalTax ?? 0 })),
@@ -100,7 +104,7 @@ export async function applyPublishedRatesToDrafts(actor: string): Promise<number
       and(
         eq(schema.invoices.status, "draft"),
         ne(schema.invoices.currency, "EUR"),
-        sql`(${schema.invoices.exchangeRate} is null or ${schema.invoices.exchangeRateSource} = 'ust')`,
+        or(isNull(schema.invoices.exchangeRate), inArray(schema.invoices.exchangeRateSource, [...TABELLENKURS_QUELLEN])),
       ),
     );
   let count = 0;

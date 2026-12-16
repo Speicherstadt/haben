@@ -1,4 +1,3 @@
-import type { Rechtsform } from "@haben/core";
 import type { z } from "zod";
 import {
   belegKategorie,
@@ -12,7 +11,7 @@ import {
   type DocumentReference,
 } from "../belege/index.ts";
 import { type DocumentKind, sniff } from "../../storage.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { fail, fileProblemFailure, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { documentQuerySchema, documentUploadSchema, type documentSchema, type documentSummarySchema } from "./belege-schemas.ts";
 
@@ -22,15 +21,27 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
  * Haben, auf die Seite zeigt `url` in jeder Antwort.
  */
 
-type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount">;
+// „Kein Beleg“ (#2353) gibt die API nicht aus; ein einzelner Beleg kommt ohne die Spalte der Liste
+type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg" | "kursMonat">;
 /** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
-type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> & Awaited<ReturnType<typeof documentCancellation>> & { rechtsform: Rechtsform };
+type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
+  Awaited<ReturnType<typeof documentCancellation>> & { company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> };
 
 const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
 const location = (id: string) => `/api/v1/belege/${id}`;
 
-/** KI-Auslesung läuft nach der Antwort weiter, wie beim Upload in Haben; Fehler landen am Beleg */
-const inBackground = (work: Promise<void>) => void work.catch((error: unknown) => console.error("Belegauslesung", error));
+const backgroundWork = new Set<Promise<void>>();
+
+/** KI-Auslesung und Textebene laufen nach der Antwort weiter, wie beim Upload in Haben; Fehler landen am Beleg oder im Log */
+const inBackground = (work: Promise<void>) => {
+  const tracked = work.catch((error: unknown) => console.error("Belegauslesung", error)).finally(() => backgroundWork.delete(tracked));
+  backgroundWork.add(tracked);
+};
+
+/** Wartet auf offene Hintergrundarbeit der Beleg-API (Textebene, KI-Auslesung), bevor Tests die Tabellen leeren */
+export async function drainDocumentBackgroundForTests(): Promise<void> {
+  while (backgroundWork.size > 0) await Promise.all([...backgroundWork]);
+}
 
 function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSummarySchema> {
   return {
@@ -55,7 +66,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
   };
 }
 
-function documentOut({ document, amounts, positionen, cancellation, reentryId, rechtsform }: Loaded, request: ApiRequest): z.output<typeof documentSchema> {
+function documentOut({ document, amounts, positionen, cancellation, reentryId, company }: Loaded, request: ApiRequest): z.output<typeof documentSchema> {
   return {
     ...summaryOut({ ...document, category: belegKategorie(positionen), cancelledOn: cancellation?.date ?? null }, request.baseUrl),
     size: document.size,
@@ -71,7 +82,7 @@ function documentOut({ document, amounts, positionen, cancellation, reentryId, r
     vorsteuerAbzug: document.vorsteuerAbzug,
     amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
     lines: positionen.map(({ category, description, taxRate, net, tax }) => ({ category, description, taxRate, net, tax })),
-    issues: document.lockedAt ? [] : bookingIssues(document, amounts, request.today, positionen, rechtsform),
+    issues: document.lockedAt ? [] : bookingIssues(document, amounts, request.today, positionen, company),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
     updatedAt: document.updatedAt.toISOString(),
@@ -81,7 +92,7 @@ function documentOut({ document, amounts, positionen, cancellation, reentryId, r
 /** Beleg mit Beträgen und Storno */
 async function load(id: string): Promise<Loaded | null> {
   const loaded = await getDocument(id);
-  return loaded && { ...loaded, ...(await documentCancellation(id)), rechtsform: (await loadCompany()).rechtsform };
+  return loaded && { ...loaded, ...(await documentCancellation(id)), company: await loadCompany() };
 }
 
 async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {

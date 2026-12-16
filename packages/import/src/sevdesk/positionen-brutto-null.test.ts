@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { mapSevCreditNote, mapSevInvoice } from "./map.ts";
 import type { SevCreditNote, SevDocumentPos, SevInvoice } from "./types.ts";
 
-/* docs/sevdesk.md: Die Aufteilung nach Steuersatz kommt aus den Positionen. Heben sie sich brutto auf, zeigt die Steuer die Richtung. Beträge erfunden. */
+/*
+ * docs/sevdesk.md: Die Aufteilung nach Steuersatz kommt aus den Positionen. Heben sie sich brutto auf, zeigt die Steuer
+ * die Richtung. Beträge erfunden.
+ */
 
 const pos = (sumNet: string, sumTax: string, sumGross: string, taxRate: string) => ({ sumNet, sumTax, sumGross, taxRate }) as unknown as SevDocumentPos;
 

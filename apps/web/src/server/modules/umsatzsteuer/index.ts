@@ -35,12 +35,23 @@ export { loadZmProtocol, submitZm, zmOverview, zmQuartale, zmSubmissions, type Z
 export { VatError } from "./vat.ts";
 export { uebernommeneJahre } from "./uebernommen.ts";
 export { filingsFor, loadFilingProtocol, vermerkeAbgabe, type VatReturnFiling, type VermerkInput } from "./vermerk.ts";
+export { loadZmVermerkProtocol, vermerkeZmAbgabe, ZM_KENNUNG_MAX, zmVermerk, type ZmVermerk, type ZmVermerkInput } from "./zm-vermerk.ts";
 export { assertUstvaOffen, ustvaLabels, ustvaOpenItems, ustvaPosten, ustvaPostenForPeriod, type UstvaPostenUebersicht } from "./zahlung.ts";
+export { belegBuchungstag, belegBuchungstagIn, ohneKreditor, type BelegTagAngaben } from "./buchungstag-beleg.ts";
 export { gesendeteAbweichungen, gesendetText, type GesendetAbweichung } from "./gesendet-pruefen.ts";
 export { quartalVon, ZM_POSTEN, zmAbweichungen, zmAbweichungenImJahr, type ZmAbweichung } from "./zm-pruefen.ts";
 export { bestaetigeZmNummern, zuBestaetigendeNummern } from "./zm-bestaetigung.ts";
 export { runDueUstIdPruefung, ungueltigeUstIdNrn, type UngueltigeUstId } from "./ustid-pruefung.ts";
-export { anteilZumRechnungsdatum, ausfuehrungMitFreigabe, belegTotals, vorsteuerAnteile, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+export { anteilZumRechnungsdatum, ausfuehrungMitFreigabe, belegTotals, parkart, PARKKONTEN, vorsteuerAnteile, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+export {
+  ausstehendeFreigaben,
+  faelligeFreigabenNachholen,
+  freigabenVorDerVoranmeldung,
+  kuenftigeFreigaben,
+  runDueFreigaben,
+  wartendeVorsteuer,
+} from "./freigabe-faellig.ts";
+export { steuer13bAnteil } from "./steuer13b-anteil.ts";
 export { freigabeAmAusfuehrung, freigabeNachziehen, freigabeStornieren } from "./vorsteuer-freigabe.ts";
 export { belegAusAlterVersion } from "./alte-version.ts";
 export { belegeWieHeute } from "./beleg-alte-version.ts";

@@ -4,7 +4,8 @@ import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { MailError } from "./errors.ts";
 import { loadMailSettings } from "./settings.ts";
-import { transportFor } from "./transport.ts";
+import { ablegen, zusammensetzen } from "./ablage.ts";
+import { type MailSettingsRow, type OutgoingMail, transportFor } from "./transport.ts";
 
 export { MailError } from "./errors.ts";
 export {
@@ -13,12 +14,15 @@ export {
   mailCommonSchema,
   mailSettingsSchema,
   mailSettingsSummary,
+  mailTemplatesSchema,
   putMailTemplates,
   saveMailSettings,
+  saveMailTemplates,
   SMTP_PRESETS,
 } from "./settings.ts";
-export type { MailSettingsInput } from "./settings.ts";
+export type { MailSettingsInput, MailTemplatesInput } from "./settings.ts";
 export { setMailTransportForTests } from "./transport.ts";
+export { setSentFolderForTests } from "./ablage.ts";
 
 /**
  * E-Mail: Einstellungen und Versand mit Protokoll. Erinnerungen an Fristen (finanzamt/fristen-mail.ts) und die
@@ -33,6 +37,7 @@ export interface Message {
   kind: "test" | "fristen" | "rechnung" | "mahnung" | "angebot" | "pruefwert";
   /** ein oder mehrere Empfänger, durch Komma getrennt */
   to: string;
+  cc?: string;
   bcc?: string;
   subject: string;
   text: string;
@@ -49,27 +54,45 @@ export function senderName(fromName: string, companyName: string): string {
   return fromName.trim() || companyName.trim() || "Haben";
 }
 
-/** Sendet und protokolliert; Fehler des Servers kommen als Ergebnis zurück, nicht als Ausnahme */
-export async function send(actor: string, message: Message): Promise<{ ok: boolean; error: string | null }> {
+type Versand = { error: string | null; sentFolder: string | null; sentFolderError: string | null };
+
+/**
+ * Schickt die Mail über den eingestellten Weg. Mit Ordner für gesendete Mails (nur SMTP, #2326) gehen genau die Bytes
+ * hinaus, die Haben danach im Postfach ablegt; ohne Ordner baut nodemailer die Nachricht wie bisher selbst.
+ */
+async function versenden(settings: MailSettingsRow, mail: OutgoingMail): Promise<Versand> {
+  const ablage = settings.transport === "smtp" && settings.sentFolder !== "";
+  try {
+    if (!ablage) {
+      await transportFor(settings).sendMail(mail);
+      return { error: null, sentFolder: null, sentFolderError: null };
+    }
+    const { raw, envelope } = await zusammensetzen(mail);
+    await transportFor(settings).sendMail({ ...mail, raw, envelope });
+    const sentFolderError = await ablegen(settings, raw);
+    return { error: null, sentFolder: sentFolderError ? null : settings.sentFolder, sentFolderError };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e), sentFolder: null, sentFolderError: null };
+  }
+}
+
+/** Sendet und protokolliert; Fehler des Servers kommen als Ergebnis zurück, nicht als Ausnahme, ebenso eine gescheiterte Ablage */
+export async function send(actor: string, message: Message): Promise<{ ok: boolean; error: string | null; sentFolderError: string | null }> {
   const settings = await loadMailSettings();
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
   // Nur lesen: loadCompany legt die Zeile an und schriebe so beim Versand ins Änderungsprotokoll
   const [company] = await db.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, 1));
-  let error: string | null = null;
-  try {
-    await transportFor(settings).sendMail({
-      from: { name: senderName(settings.fromName, company?.name ?? ""), address: settings.fromAddress },
-      to: message.to,
-      ...(message.bcc ? { bcc: message.bcc } : {}),
-      ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
-      subject: message.subject,
-      text: message.text,
-      html: message.html,
-      ...(message.attachments ? { attachments: message.attachments } : {}),
-    });
-  } catch (e) {
-    error = e instanceof Error ? e.message : String(e);
-  }
+  const { error, sentFolder, sentFolderError } = await versenden(settings, {
+    from: { name: senderName(settings.fromName, company?.name ?? ""), address: settings.fromAddress },
+    to: message.to,
+    ...(message.cc ? { cc: message.cc } : {}),
+    ...(message.bcc ? { bcc: message.bcc } : {}),
+    ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    ...(message.attachments ? { attachments: message.attachments } : {}),
+  });
   await withActor(actor, (tx) =>
     tx.insert(schema.mailLog).values({
       kind: message.kind,
@@ -78,7 +101,10 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
       subject: message.subject,
       ok: error === null,
       error,
+      sentFolder,
+      sentFolderError,
       reminderKeys: error === null ? (message.reminderKeys ?? []) : [],
+      cc: message.cc ?? null,
       bcc: message.bcc ?? null,
       invoiceId: message.invoiceId ?? null,
       dunningId: message.dunningId ?? null,
@@ -86,7 +112,7 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
       attachments: (message.attachments ?? []).map((a) => a.filename),
     }),
   );
-  return { ok: error === null, error };
+  return { ok: error === null, error, sentFolderError };
 }
 
 export const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -112,6 +138,8 @@ export async function lastMails(limit = 5) {
       subject: schema.mailLog.subject,
       ok: schema.mailLog.ok,
       error: schema.mailLog.error,
+      sentFolder: schema.mailLog.sentFolder,
+      sentFolderError: schema.mailLog.sentFolderError,
       createdAt: schema.mailLog.createdAt,
     })
     .from(schema.mailLog)

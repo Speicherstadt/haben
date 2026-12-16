@@ -5,6 +5,9 @@
  * zurück, eine Vorlage nur mit eigenem Betreff behält also den Standardtext.
  */
 
+import { BELEG_PLATZHALTER } from "./beleg-platzhalter.ts";
+import type { PlaceholderCatalog } from "./placeholders.ts";
+
 export type MailLanguage = "de" | "en";
 
 export const MAIL_LANGUAGES: Record<MailLanguage, string> = { de: "Deutsch", en: "Englisch" };
@@ -25,6 +28,51 @@ export const MAIL_TEMPLATE_KINDS = {
 } as const satisfies Record<string, { label: string; group: "rechnung" | "angebot" | "mahnung"; general: string | null; languages: readonly MailLanguage[] }>;
 
 export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
+
+/**
+ * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues und dunningValues in
+ * apps/web, rechnungen/invoice-mail.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
+ * kennt kein {art}.
+ */
+const BELEG = "Beleg";
+const PARTEIEN = "Kunde und Firma";
+const ABSENDER = { label: "Name der versendenden Person", group: PARTEIEN, description: "leer bei automatischem Versand" } as const;
+const RECHNUNG_MAIL_PLACEHOLDERS = {
+  art: { label: "Art des Belegs", group: BELEG, description: "Rechnung, Abschlagsrechnung, Stornorechnung …" },
+  nummer: { label: "Nummer", group: BELEG },
+  datum: { label: "Rechnungsdatum", group: BELEG },
+  betrag: { label: "Gesamtbetrag", group: BELEG },
+  faellig: { label: "Fälligkeit", group: BELEG },
+  zahlbar: {
+    label: "Zahlungsfrist samt Skonto",
+    group: BELEG,
+    description: "nur bei Überweisung und einem Betrag, bei Lastschrift und „Bereits bezahlt“ leer",
+  },
+  kunde: BELEG_PLATZHALTER.kunde,
+  ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
+  firma: { label: "Dein Firmenname", group: PARTEIEN },
+  absender: ABSENDER,
+} as const satisfies PlaceholderCatalog;
+
+export const MAIL_PLACEHOLDERS = {
+  rechnung: RECHNUNG_MAIL_PLACEHOLDERS,
+  angebot: {
+    nummer: { label: "Nummer", group: BELEG },
+    datum: { label: "Angebotsdatum", group: BELEG },
+    gueltig: { label: "Gültig bis", group: BELEG },
+    betrag: { label: "Gesamtbetrag", group: BELEG },
+    kunde: BELEG_PLATZHALTER.kunde,
+    ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
+    firma: { label: "Dein Firmenname", group: PARTEIEN },
+    absender: ABSENDER,
+  },
+  mahnung: {
+    ...RECHNUNG_MAIL_PLACEHOLDERS,
+    betrag: { label: "Offener Gesamtbetrag", group: BELEG },
+    stufe: { label: "Mahnstufe", group: "Mahnung", description: "Zahlungserinnerung, 1. Mahnung oder Letzte Mahnung" },
+    frist: { label: "Neue Zahlungsfrist", group: "Mahnung" },
+  },
+} as const satisfies Record<(typeof MAIL_TEMPLATE_KINDS)[MailTemplateKind]["group"], PlaceholderCatalog>;
 
 export interface MailTemplate {
   subject: string;
@@ -101,6 +149,69 @@ Mit freundlichen Grüßen
     },
   },
 };
+
+/**
+ * Weitere Vorlage mit eigenem Namen (#2501), etwa je Leistung mit eigenen Hinweisen. Sie gilt für ihre Art und, wenn sie
+ * zur allgemeinen Vorlage gehört, auch für deren Arten (eine Vorlage zu „Rechnung“ auch für Abschlagsrechnungen). Leerer
+ * Betreff oder Text: der der Vorgabe (resolveMailTemplate).
+ */
+export interface MailNamedTemplate {
+  id: string;
+  name: string;
+  kind: MailTemplateKind;
+  language: MailLanguage;
+  subject: string;
+  body: string;
+}
+
+/** Vorlage zur Wahl im Versandformular; id null ist die Vorgabe */
+export interface MailTemplateChoice extends MailTemplate {
+  id: string | null;
+  name: string;
+}
+
+export const MAIL_DEFAULT_CHOICE_NAME = "Standard";
+
+/** Höchstzahl benannter Vorlagen; eine Liste für die Auswahl, kein Textarchiv */
+export const MAX_NAMED_MAIL_TEMPLATES = 50;
+
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
+
+/**
+ * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Mahnungen) und Sprache gibt
+ * es jeden Namen einmal, denn beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl; und
+ * keine heißt wie die Vorgabe.
+ */
+export function namedMailTemplateProblem(template: MailNamedTemplate, all: readonly MailNamedTemplate[]): string | null {
+  const name = template.name.trim();
+  if (!name) return "Gib der Vorlage einen Namen.";
+  if (name.length > 60) return "Name der Vorlage: höchstens 60 Zeichen.";
+  if (sameName(name, MAIL_DEFAULT_CHOICE_NAME)) return `„${MAIL_DEFAULT_CHOICE_NAME}“ heißt schon die Vorgabe; wähle einen anderen Namen.`;
+  const group = MAIL_TEMPLATE_KINDS[template.kind].group;
+  const taken = all.some(
+    (other) =>
+      other.id !== template.id && other.language === template.language && MAIL_TEMPLATE_KINDS[other.kind].group === group && sameName(other.name, name),
+  );
+  return taken ? `Eine Vorlage „${name}“ gibt es für diese Belege schon.` : null;
+}
+
+/** Die Vorgabe und die benannten Vorlagen für Art und Sprache des Belegs, nach Name */
+export function mailTemplateChoices(
+  templates: MailTemplates | null | undefined,
+  named: readonly MailNamedTemplate[] | null | undefined,
+  kind: MailTemplateKind,
+  language: MailLanguage,
+): MailTemplateChoice[] {
+  const entry = MAIL_TEMPLATE_KINDS[kind];
+  const lang: MailLanguage = (entry.languages as readonly MailLanguage[]).includes(language) ? language : "de";
+  const standard = resolveMailTemplate(templates, kind, lang);
+  const kinds: MailTemplateKind[] = entry.general ? [kind, entry.general] : [kind];
+  const own = (named ?? [])
+    .filter((t) => t.language === lang && kinds.includes(t.kind))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map((t) => ({ id: t.id, name: t.name, subject: t.subject.trim() || standard.subject, body: t.body.trim() || standard.body }));
+  return [{ id: null, name: MAIL_DEFAULT_CHOICE_NAME, ...standard }, ...own];
+}
 
 /** Woher ein Feld kommt, für den Hinweis in den Einstellungen */
 export type MailTemplateSource = { kind: MailTemplateKind } | "standard";

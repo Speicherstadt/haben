@@ -3,15 +3,17 @@ import { isCamt053, parseCamt053 } from "./camt.ts";
 import { parseCsv } from "./csv.ts";
 import { decodeText } from "./decode.ts";
 import { isCommerzbankHeader, parseCommerzbank } from "./commerzbank.ts";
+import { isConsorsbankHeader, parseConsorsbank } from "./consorsbank.ts";
 import { isDeutscheBankGroupAltHeader, isDeutscheBankGroupHeader, parseDeutscheBankGroup } from "./deutsche-bank-group.ts";
 import { isDkbAltHeader, isDkbHeader, parseDkb, parseDkbAlt } from "./dkb.ts";
-import { isAmazonSettlementHeader, parseAmazonSettlement } from "./amazon.ts";
+import { isAmazonSettlementHeader, type KursSuche, parseAmazonSettlement } from "./amazon.ts";
 import { isEbayHeader, parseEbay } from "./ebay.ts";
 import { StatementParseError } from "./errors.ts";
 import { isEtsyHeader, parseEtsy } from "./etsy.ts";
 import { isIngHeader, parseIng } from "./ing.ts";
 import { isBwBankHeader, parseBwBank } from "./bw-bank.ts";
 import { isN26Header, parseN26 } from "./n26.ts";
+import { isVolksbankHeader, parseVolksbank } from "./volksbank.ts";
 import { isSwanHeader, parseSwan } from "./swan.ts";
 import { isPayPalHeader, isShopifyHeader, isStripeHeader, parsePayPal, parseShopify, parseStripe } from "./psp.ts";
 import { findHeaderRow } from "./table.ts";
@@ -26,6 +28,7 @@ type Detected =
         | "camt053"
         | "enablebanking"
         | "fints"
+        | "vivid"
         | "googleplay-earnings"
         | "appstore-finance"
         | "store-payout"
@@ -71,6 +74,10 @@ function detect(text: string, label: string): Detected {
   if (deutscheBank >= 0) return { format: "deutsche-bank-group-csv", rows: parseCsv(text, ";"), headerRow: deutscheBank };
   const deutscheBankAlt = findHeaderRow(semicolon, isDeutscheBankGroupAltHeader);
   if (deutscheBankAlt >= 0) return { format: "deutsche-bank-group-csv", rows: parseCsv(text, ";"), headerRow: deutscheBankAlt };
+  const consorsbank = findHeaderRow(semicolon, isConsorsbankHeader);
+  if (consorsbank >= 0) return { format: "consorsbank-csv", rows: parseCsv(text, ";"), headerRow: consorsbank };
+  const volksbank = findHeaderRow(semicolon, isVolksbankHeader);
+  if (volksbank >= 0) return { format: "volksbank-csv", rows: parseCsv(text, ";"), headerRow: volksbank };
   const ebaySemicolon = findHeaderRow(semicolon, isEbayHeader);
   if (ebaySemicolon >= 0) return { format: "ebay-csv", rows: parseCsv(text, ";"), headerRow: ebaySemicolon };
 
@@ -96,7 +103,7 @@ function detect(text: string, label: string): Detected {
   if (etsy >= 0) return { format: "etsy-csv", rows: parseCsv(text, ","), headerRow: etsy };
 
   throw new StatementParseError(
-    `${label} wurde nicht erkannt. Unterstützt werden CSV-Exporte von DKB, Commerzbank, BW-Bank, Deutscher Bank, Norisbank, Postbank, ING, C24, N26 und Swan, CAMT.053 (XML) sowie die Exporte von PayPal, Stripe, Shopify Payments, der Transaktionsbericht von eBay, die Abrechnung von Amazon und die Monatsabrechnung von Etsy.`,
+    `${label} wurde nicht erkannt. Unterstützt werden CSV-Exporte von DKB, Commerzbank, BW-Bank, Deutscher Bank, Norisbank, Postbank, ING, C24, Consorsbank, Volks- und Raiffeisenbanken, N26 und Swan, CAMT.053 (XML) sowie die Exporte von PayPal, Stripe, Shopify Payments, der Transaktionsbericht von eBay, die Abrechnung von Amazon und die Monatsabrechnung von Etsy.`,
   );
 }
 
@@ -104,7 +111,7 @@ function detect(text: string, label: string): Detected {
  * Liest einen Kontoauszug. Bank und Format werden am Inhalt erkannt, nicht am Dateinamen;
  * der Dateiname dient nur der Fehlermeldung.
  */
-export function parseStatement(bytes: Uint8Array, filename?: string): ParsedStatement {
+export function parseStatement(bytes: Uint8Array, filename?: string, options: { rateFor?: KursSuche } = {}): ParsedStatement {
   const label = filename ? `„${filename}“` : "Die Datei";
   const text = decodeText(bytes).replace(/^\uFEFF/, "");
   if (text.trim() === "") throw new StatementParseError(`${label} ist leer.`);
@@ -132,6 +139,10 @@ export function parseStatement(bytes: Uint8Array, filename?: string): ParsedStat
       return parseC24(detected.rows, detected.headerRow);
     case "deutsche-bank-group-csv":
       return parseDeutscheBankGroup(detected.rows, detected.headerRow);
+    case "consorsbank-csv":
+      return parseConsorsbank(detected.rows, detected.headerRow);
+    case "volksbank-csv":
+      return parseVolksbank(detected.rows, detected.headerRow);
     case "paypal-csv":
       return parsePayPal(detected.rows, detected.headerRow);
     case "stripe-csv":
@@ -141,7 +152,7 @@ export function parseStatement(bytes: Uint8Array, filename?: string): ParsedStat
     case "ebay-csv":
       return parseEbay(detected.rows, detected.headerRow);
     case "amazon-settlement":
-      return parseAmazonSettlement(detected.rows, detected.headerRow);
+      return parseAmazonSettlement(detected.rows, detected.headerRow, options);
     case "etsy-csv":
       return parseEtsy(detected.rows, detected.headerRow);
     // Der Abruf der Transaction Search von PayPal kommt über die API (paypal/statement.ts), nicht als Datei
@@ -151,6 +162,7 @@ export function parseStatement(bytes: Uint8Array, filename?: string): ParsedStat
     case "etsy-ledger":
       throw new StatementParseError("Der Etsy-Zahlungsverlauf kommt über die API, nicht als Datei.");
     // Der Abruf der Balance Transactions von Stripe kommt über die API (stripe/statement.ts), nicht als Datei
+    case "ebay-api":
     case "stripe-api":
       throw new StatementParseError("Der Abruf von Stripe kommt über die API, nicht als Datei.");
   }

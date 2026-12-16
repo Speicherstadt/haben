@@ -298,7 +298,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export mit Personenkonten (Postgres, #3
     // Die Route /api/datev/$jahr gibt nur einen DatevExportError als Meldung (409) weiter, alles andere wird ein 500
     expect(fehler).toBeInstanceOf(datev.DatevExportError);
     expect((fehler as Error).message).toBe("Keine freie Kreditornummer mehr (70000 bis 99999).");
-  });
+  }, 30_000);
 
   it("lässt nach Storno und Neuerfassung eines gebuchten Belegs ohne Lieferanten den Export zu, wie die Doku es verspricht", async () => {
     // docs/auswertungen.md, Personenkonten: „Für einen gebuchten Beleg ohne Lieferanten hilft nur Storno und neu erfassen“

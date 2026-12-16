@@ -1,18 +1,23 @@
 import { PAYMENT_PROVIDERS } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { Combobox } from "../../components/Combobox.tsx";
+import { Field } from "../../components/Field.tsx";
 import { FINTS_ANLEITUNG, type FintsZustand, wartetAuf } from "../../components/FintsAbruf.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
+import { searchOptions } from "../../lib/combobox.ts";
 import { kontenText, verbundenText, zugangArt } from "../../lib/psp-einrichtung.ts";
 import { wegText, wegeVon } from "../../lib/psp-wege.ts";
 import type { Data } from "./-bank-daten.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
+import { NewTabLink } from "../../components/NewTabLink.tsx";
 
 /*
  * „Konto verbinden ▾“ im Kopf der Bankseite (#1951): ein Menü für Bank, Zahlungsdienstleister und ein Konto ohne Abruf.
- * „Bank hinzufügen“ fragt im Dialog, wie (Enable Banking, FinTS oder Datei), „Zahlungsdienstleister hinzufügen“ nach dem
- * Anbieter und führt dann zur Einrichtung in Schritten, für jeden Anbieter (#2008). Was auf dieser Installation nicht geht,
- * steht ausgegraut mit Grund.
+ * „Bank hinzufügen“ fragt im Dialog, wie (Enable Banking, FinTS, Datei oder Vivid), „Zahlungsdienstleister hinzufügen“ nach dem
+ * Anbieter in einer Combobox mit Suche und führt dann zur Einrichtung in Schritten, für jeden Anbieter (#2008). Was auf
+ * dieser Installation nicht geht, steht ausgegraut mit Grund.
  */
 
 export type BankWeg = "enablebanking" | "fints" | "datei";
@@ -21,14 +26,15 @@ export type VerbindenDialog = "bank" | "anbieter" | null;
 /** Eine Wahl im Dialog: Name, wann sie passt, und, wenn sie gerade nicht geht, warum (mit Link, wo es sich beheben lässt) */
 type Wahl<T extends string> = { wert: T; label: string; hint: string; gesperrt: ReactNode | null };
 
+/** Führt zur Karte „Automatischer Kontoabruf“, die der Anker aufklappt und hervorhebt (EinklappKarte.tsx) */
 const EINSTELLUNGEN_BANK = (
-  <Link to="/einstellungen" search={{ bereich: "bank" }}>
+  <Link to="/einstellungen" search={{ bereich: "bank" }} hash="enablebanking">
     Einstellungen › Bank
   </Link>
 );
 
-/** Die drei Wege zur Bank; FinTS wartet wie bisher auf einen offenen Schritt oder Abruf an einer Zeile (#1647, #1660) */
-export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<FintsZustand, "offen" | "busy">): Wahl<BankWeg>[] {
+/** Wege zur Bank; FinTS wartet wie bisher auf einen offenen Schritt oder Abruf an einer Zeile (#1647, #1660) */
+export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<FintsZustand, "offen" | "busy">): Wahl<BankWeg | "vivid">[] {
   const sobald = wartetAuf(data.fints.connections, fintsZustand);
   return [
     {
@@ -43,11 +49,7 @@ export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<
       hint: "Vor allem für Sparkassen, Volks- und Raiffeisenbanken: Haben meldet sich mit Anmeldename und PIN an.",
       gesperrt: !data.fints.configured ? (
         <>
-          Braucht die Produktnummer der Installation (FINTS_PRODUKT_ID);{" "}
-          <a href={FINTS_ANLEITUNG} target="_blank" rel="noreferrer">
-            Anleitung
-          </a>
-          .
+          Braucht das offizielle Image oder eine eigene Registrierungsnummer (FINTS_PRODUKT_ID); <NewTabLink href={FINTS_ANLEITUNG}>Anleitung</NewTabLink>.
         </>
       ) : sobald ? (
         `„Über FinTS verbinden“ geht wieder, sobald ${sobald}.`
@@ -59,14 +61,26 @@ export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<
       hint: "Geht immer: Du exportierst die Umsätze bei deiner Bank und importierst die Datei.",
       gesperrt: null,
     },
+    {
+      wert: "vivid",
+      label: "Vivid Business",
+      hint: "Haben holt die Umsätze deiner Vivid-Business-Konten direkt über die API. Du brauchst einen API-Schlüssel mit Leserechten.",
+      gesperrt: null,
+    },
   ];
 }
 
 /**
- * Alle Zahlungsdienstleister (#2008), die mit Abruf über die API zuerst; unter jedem sein Weg (API, Datei, unter
- * Verbindungen, nur Konto) und die Konten bzw. Verbindungen, die es schon gibt
+ * Ein Zahlungsdienstleister in der Combobox des Dialogs (#2008): Wert für die Einrichtung, Name und darunter ein Satz
+ * mit seinem Weg (API, Datei, unter Verbindungen, nur Konto) und den Konten bzw. Verbindungen, die es schon gibt
  */
-export function anbieterWahl(daten: Pick<Data["zahlungsdienstleister"], "anbieter" | "verbindungen" | "alleKonten">): Wahl<string>[] {
+export type AnbieterEintrag = { wert: string; label: string; hint: string };
+
+/** Die Suchfelder der Anbieterwahl: Name und Hinweis, damit auch der Weg oder ein bestehendes Konto findet. */
+export const anbieterSuchfelder = (w: AnbieterEintrag) => [w.label, w.hint];
+
+/** Alle Zahlungsdienstleister (#2008), die mit Abruf über die API zuerst */
+export function anbieterWahl(daten: Pick<Data["zahlungsdienstleister"], "anbieter" | "verbindungen" | "alleKonten">): AnbieterEintrag[] {
   const mitAdapter = (p: string) => daten.anbieter.some((a) => a.provider === p);
   const reihenfolge = [...daten.anbieter.map((a) => a.provider), ...Object.keys(PAYMENT_PROVIDERS).filter((p) => !mitAdapter(p))];
   return reihenfolge.map((provider) => {
@@ -80,7 +94,7 @@ export function anbieterWahl(daten: Pick<Data["zahlungsdienstleister"], "anbiete
     const bestehend = adapter
       ? [verbundenText(verbindungen.map((v) => v.name)), ...(konten.length > 0 ? [kontenText(konten)] : [])].join(" · ")
       : kontenText(konten);
-    return { wert: provider, label, hint: `${weg} · ${bestehend}`, gesperrt: null };
+    return { wert: provider, label, hint: `${weg} · ${bestehend}` };
   });
 }
 
@@ -148,7 +162,8 @@ function WahlDialog<T extends string>({
   }
   return (
     <FormDialog open title={titel} onClose={onClose}>
-      <form onSubmit={onSubmit}>
+      {/* Ein Link im Grund führt aus dem Dialog; neue Tabs (Anleitung) lassen ihn offen */}
+      <form noValidate onSubmit={nachPruefung(onSubmit)} onClick={(event) => (event.target as Element).closest("a[href]:not([target])") && onClose()}>
         <Auswahl legend={legend} wahlen={wahlen} wert={gewaehlt} setWert={setWert} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
@@ -163,6 +178,44 @@ function WahlDialog<T extends string>({
   );
 }
 
+/**
+ * Dialog „Zahlungsdienstleister hinzufügen“: die Anbieter in einer Combobox, in der sich suchen lässt, weil die Liste
+ * lang ist und wächst (#2008). Unter jedem Treffer steht sein Weg und was es schon gibt; die Wahl führt direkt zur
+ * Einrichtung, ein „Weiter“ dahinter hätte nichts mehr zu bestätigen. Enter mit getipptem Text ohne offene Liste
+ * schickt nichts ab (auch nicht das leere Formular), wer abbrechen will, drückt „Abbrechen“ oder Esc.
+ */
+function AnbieterDialog({ wahlen, onWeiter, onClose }: { wahlen: AnbieterEintrag[]; onWeiter: (anbieter: string) => void; onClose: () => void }) {
+  const [suche, setSuche] = useState("");
+  return (
+    <FormDialog open title="Zahlungsdienstleister hinzufügen" onClose={onClose}>
+      <form noValidate onSubmit={nachPruefung((event) => event.preventDefault())}>
+        <Field label="Anbieter">
+          {(control) => (
+            <Combobox
+              {...control}
+              value={suche}
+              onInput={setSuche}
+              search={() => searchOptions(wahlen, suche, anbieterSuchfelder)}
+              describe={(w) => ({ key: w.wert, label: w.label, description: w.hint })}
+              onPick={(w) => {
+                onClose();
+                onWeiter(w.wert);
+              }}
+              placeholder="Anbieter suchen"
+              noHits="Kein Zahlungsdienstleister passt."
+            />
+          )}
+        </Field>
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Abbrechen
+          </button>
+        </div>
+      </form>
+    </FormDialog>
+  );
+}
+
 /** Menüknopf „Konto verbinden“ mit den Dialogen „Wie verbinden?“ und „Anbieter wählen“ */
 export function KontoVerbinden({
   data,
@@ -170,6 +223,7 @@ export function KontoVerbinden({
   onBankWeg,
   onOhneAbruf,
   primary = false,
+  text = "Konto verbinden",
   dialog: gesteuert,
   setDialog: setGesteuert,
 }: {
@@ -178,6 +232,7 @@ export function KontoVerbinden({
   onBankWeg: (weg: BankWeg) => void;
   onOhneAbruf: () => void;
   primary?: boolean;
+  text?: string;
   /** Offener Dialog, wenn die Seite ihn auch von anderswo öffnet („Bank hinzufügen“ im Kopf einer Gruppe) */
   dialog?: VerbindenDialog;
   setDialog?: (d: VerbindenDialog) => void;
@@ -189,7 +244,7 @@ export function KontoVerbinden({
   return (
     <>
       <MoreActionsMenu
-        text="Konto verbinden"
+        text={text}
         primary={primary}
         items={[
           { key: "bank", label: "Bank hinzufügen", onSelect: () => setDialog("bank") },
@@ -198,12 +253,16 @@ export function KontoVerbinden({
         ]}
       />
       {dialog === "bank" && (
-        <WahlDialog titel="Wie verbinden?" legend="Weg zur Bank" wahlen={bankWege(data, fintsZustand)} onWeiter={onBankWeg} onClose={() => setDialog(null)} />
+        <WahlDialog
+          titel="Wie verbinden?"
+          legend="Weg zur Bank"
+          wahlen={bankWege(data, fintsZustand)}
+          onWeiter={(weg) => (weg === "vivid" ? void navigate({ to: "/einstellungen", search: { bereich: "bank" }, hash: "vivid" }) : onBankWeg(weg))}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "anbieter" && (
-        <WahlDialog
-          titel="Zahlungsdienstleister hinzufügen"
-          legend="Anbieter"
+        <AnbieterDialog
           wahlen={anbieterWahl(data.zahlungsdienstleister)}
           onWeiter={(anbieter) => void navigate({ to: "/bank/verbinden/$anbieter", params: { anbieter } })}
           onClose={() => setDialog(null)}

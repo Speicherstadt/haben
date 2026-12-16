@@ -15,7 +15,7 @@
   if qr == none and platzhalter == none { return none }
   box(width: 24mm, {
     if qr != none {
-      image(bytes(qr), format: "svg", width: 24mm)
+      image(bytes(qr), format: "svg", width: 24mm, alt: "GiroCode")
     } else {
       rect(
         width: 24mm,

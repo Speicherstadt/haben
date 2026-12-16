@@ -1,0 +1,2326 @@
+{
+  "Invoice": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "CONTACT_PERSON",
+            "value": "[%KONTAKTPERSON%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          },
+          {
+            "key": "PAYMENT_METHOD",
+            "value": "[%ZAHLUNGSART%]"
+          },
+          {
+            "key": "PAYMENT_DESCRIPTION",
+            "value": "[%ZAHLUNGSARTBESCHREIBUNG%]"
+          }
+        ]
+      },
+      {
+        "key": "INVOICE",
+        "value": [
+          {
+            "key": "TOTAL_AMOUNT",
+            "value": "[%BETRAG%]"
+          },
+          {
+            "key": "PAY_DATE",
+            "value": "[%ZAHLDATUM%]"
+          },
+          {
+            "key": "PAY_DAY",
+            "value": "[%ZAHLTAG%]"
+          },
+          {
+            "key": "DELIVERY_DATE_UNTIL",
+            "value": "[%LEISTUNGSZEITRAUM%]"
+          },
+          {
+            "key": "DELIVERY_DATE",
+            "value": "[%LIEFERDATUM%]"
+          },
+          {
+            "key": "DUNNING_DATE",
+            "value": "[%MAHNUNGSDATUM%]"
+          },
+          {
+            "key": "INVOICE_DATE",
+            "value": "[%RECHNUNGSDATUM%]"
+          },
+          {
+            "key": "INVOICE_NUMBER",
+            "value": "[%RECHNUNGSNUMMER%]"
+          },
+          {
+            "key": "CUSTOMER_INTERNAL_NOTE",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "PAYMENT_DEADLINE",
+            "value": "[%ZAHLUNGSZIEL%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DATE",
+            "value": "[%SKONTODATUM%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DAY",
+            "value": "[%SKONTOTAG%]"
+          },
+          {
+            "key": "SEPA_CREDITOR_ID",
+            "value": "[%GLÄUBIGER_ID%]"
+          },
+          {
+            "key": "SEPA_MANDATE_REF",
+            "value": "[%MANDATSREFERENZ%]"
+          },
+          {
+            "key": "ORIGINAL_INVOICE_DATE",
+            "value": "[%ORIGINALRECHNUNGSDATUM%]"
+          },
+          {
+            "key": "PREVIOUS_DUNNING_DATE",
+            "value": "[%VORHERIGESMAHNUNGSDATUM%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Email/Invoice": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "CONTACT_PERSON",
+            "value": "[%KONTAKTPERSON%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          },
+          {
+            "key": "PAYMENT_METHOD",
+            "value": "[%ZAHLUNGSART%]"
+          },
+          {
+            "key": "PAYMENT_DESCRIPTION",
+            "value": "[%ZAHLUNGSARTBESCHREIBUNG%]"
+          },
+          {
+            "key": "PAYPAL",
+            "value": "[%PAYPAL%]"
+          },
+          {
+            "key": "DOCUMENT_DATE",
+            "value": "[%DOKUMENTENDATUM%]"
+          },
+          {
+            "key": "DOCUMENT_NUMBER_PLACEHOLDER",
+            "value": "[%DOKUMENTENNUMMER%]"
+          },
+          {
+            "key": "REFERENCE_NUMBER_SHORT",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "AMOUNT",
+            "value": "[%BETRAG%]"
+          }
+        ]
+      },
+      {
+        "key": "INVOICE",
+        "value": [
+          {
+            "key": "TOTAL_AMOUNT",
+            "value": "[%BETRAG%]"
+          },
+          {
+            "key": "PAY_DATE",
+            "value": "[%ZAHLDATUM%]"
+          },
+          {
+            "key": "PAY_DAY",
+            "value": "[%ZAHLTAG%]"
+          },
+          {
+            "key": "DELIVERY_DATE_UNTIL",
+            "value": "[%LEISTUNGSZEITRAUM%]"
+          },
+          {
+            "key": "DELIVERY_DATE",
+            "value": "[%LIEFERDATUM%]"
+          },
+          {
+            "key": "DUNNING_DATE",
+            "value": "[%MAHNUNGSDATUM%]"
+          },
+          {
+            "key": "INVOICE_DATE",
+            "value": "[%RECHNUNGSDATUM%]"
+          },
+          {
+            "key": "INVOICE_NUMBER",
+            "value": "[%RECHNUNGSNUMMER%]"
+          },
+          {
+            "key": "CUSTOMER_INTERNAL_NOTE",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "PAYMENT_DEADLINE",
+            "value": "[%ZAHLUNGSZIEL%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DATE",
+            "value": "[%SKONTODATUM%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DAY",
+            "value": "[%SKONTOTAG%]"
+          },
+          {
+            "key": "SEPA_CREDITOR_ID",
+            "value": "[%GLÄUBIGER_ID%]"
+          },
+          {
+            "key": "SEPA_MANDATE_REF",
+            "value": "[%MANDATSREFERENZ%]"
+          },
+          {
+            "key": "ORIGINAL_INVOICE_DATE",
+            "value": "[%ORIGINALRECHNUNGSDATUM%]"
+          },
+          {
+            "key": "PREVIOUS_DUNNING_DATE",
+            "value": "[%VORHERIGESMAHNUNGSDATUM%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "CreditNote": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "CONTACT_PERSON",
+            "value": "[%KONTAKTPERSON%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          }
+        ]
+      },
+      {
+        "key": "CREDITNOTE",
+        "value": [
+          {
+            "key": "TOTAL_AMOUNT",
+            "value": "[%BETRAG%]"
+          },
+          {
+            "key": "PAY_DATE",
+            "value": "[%ZAHLDATUM%]"
+          },
+          {
+            "key": "PAY_DAY",
+            "value": "[%ZAHLTAG%]"
+          },
+          {
+            "key": "DELIVERY_DATE",
+            "value": "[%LIEFERDATUM%]"
+          },
+          {
+            "key": "DUNNING_DATE",
+            "value": "[%MAHNUNGSDATUM%]"
+          },
+          {
+            "key": "CREDITNOTE_DATE",
+            "value": "[%GUTSCHRIFTSDATUM%]"
+          },
+          {
+            "key": "CREDITNOTE_NUMBER",
+            "value": "[%GUTSCHRIFTSNUMMER%]"
+          },
+          {
+            "key": "CUSTOMER_INTERNAL_NOTE",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "PAYMENT_DEADLINE",
+            "value": "[%ZAHLUNGSZIEL%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DATE",
+            "value": "[%SKONTODATUM%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DAY",
+            "value": "[%SKONTOTAG%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Email/CreditNote": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "CONTACT_PERSON",
+            "value": "[%KONTAKTPERSON%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          },
+          {
+            "key": "PAYPAL",
+            "value": "[%PAYPAL%]"
+          },
+          {
+            "key": "DOCUMENT_DATE",
+            "value": "[%DOKUMENTENDATUM%]"
+          },
+          {
+            "key": "DOCUMENT_NUMBER_PLACEHOLDER",
+            "value": "[%DOKUMENTENNUMMER%]"
+          },
+          {
+            "key": "REFERENCE_NUMBER_SHORT",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "AMOUNT",
+            "value": "[%BETRAG%]"
+          }
+        ]
+      },
+      {
+        "key": "CREDITNOTE",
+        "value": [
+          {
+            "key": "TOTAL_AMOUNT",
+            "value": "[%BETRAG%]"
+          },
+          {
+            "key": "PAY_DATE",
+            "value": "[%ZAHLDATUM%]"
+          },
+          {
+            "key": "PAY_DAY",
+            "value": "[%ZAHLTAG%]"
+          },
+          {
+            "key": "DELIVERY_DATE",
+            "value": "[%LIEFERDATUM%]"
+          },
+          {
+            "key": "DUNNING_DATE",
+            "value": "[%MAHNUNGSDATUM%]"
+          },
+          {
+            "key": "CREDITNOTE_DATE",
+            "value": "[%GUTSCHRIFTSDATUM%]"
+          },
+          {
+            "key": "CREDITNOTE_NUMBER",
+            "value": "[%GUTSCHRIFTSNUMMER%]"
+          },
+          {
+            "key": "CUSTOMER_INTERNAL_NOTE",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "PAYMENT_DEADLINE",
+            "value": "[%ZAHLUNGSZIEL%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DATE",
+            "value": "[%SKONTODATUM%]"
+          },
+          {
+            "key": "CASH_DISCOUNT_DAY",
+            "value": "[%SKONTOTAG%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Order": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "CONTACT_PERSON",
+            "value": "[%KONTAKTPERSON%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          }
+        ]
+      },
+      {
+        "key": "ORDER",
+        "value": [
+          {
+            "key": "TOTAL_AMOUNT",
+            "value": "[%BETRAG%]"
+          },
+          {
+            "key": "ORDER_DATE",
+            "value": "[%ANGEBOTSDATUM%]"
+          },
+          {
+            "key": "ORDER_NUMBER",
+            "value": "[%ANGEBOTSNUMMER%]"
+          },
+          {
+            "key": "CUSTOMER_INTERNAL_NOTE",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "ORDER_LINK",
+            "value": "[%ANGEBOTSLINK%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Email/Order": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "CONTACT_PERSON",
+            "value": "[%KONTAKTPERSON%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          },
+          {
+            "key": "PAYPAL",
+            "value": "[%PAYPAL%]"
+          },
+          {
+            "key": "DOCUMENT_DATE",
+            "value": "[%DOKUMENTENDATUM%]"
+          },
+          {
+            "key": "DOCUMENT_NUMBER_PLACEHOLDER",
+            "value": "[%DOKUMENTENNUMMER%]"
+          },
+          {
+            "key": "REFERENCE_NUMBER_SHORT",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "AMOUNT",
+            "value": "[%BETRAG%]"
+          }
+        ]
+      },
+      {
+        "key": "ORDER",
+        "value": [
+          {
+            "key": "TOTAL_AMOUNT",
+            "value": "[%BETRAG%]"
+          },
+          {
+            "key": "ORDER_DATE",
+            "value": "[%ANGEBOTSDATUM%]"
+          },
+          {
+            "key": "ORDER_NUMBER",
+            "value": "[%ANGEBOTSNUMMER%]"
+          },
+          {
+            "key": "CUSTOMER_INTERNAL_NOTE",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "ORDER_LINK",
+            "value": "[%ANGEBOTSLINK%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Contact": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Email/Contact": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "PAYPAL",
+            "value": "[%PAYPAL%]"
+          },
+          {
+            "key": "DOCUMENT_DATE",
+            "value": "[%DOKUMENTENDATUM%]"
+          },
+          {
+            "key": "DOCUMENT_NUMBER_PLACEHOLDER",
+            "value": "[%DOKUMENTENNUMMER%]"
+          },
+          {
+            "key": "REFERENCE_NUMBER_SHORT",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "AMOUNT",
+            "value": "[%BETRAG%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Letter": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          }
+        ]
+      },
+      {
+        "key": "LETTER",
+        "value": [
+          {
+            "key": "SIGN",
+            "value": "[%ZEICHEN%]"
+          },
+          {
+            "key": "LETTER_DATE",
+            "value": "[%BRIEFDATUM%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  },
+  "Email/Letter": {
+    "objects": [
+      {
+        "key": "CONTACT",
+        "value": [
+          {
+            "key": "BANK_NUMBER",
+            "value": "[%BIC%]"
+          },
+          {
+            "key": "BANK_ACCOUNT",
+            "value": "[%IBAN%]"
+          },
+          {
+            "key": "CUSTOMER_NAME",
+            "value": "[%KUNDENNAME%]"
+          },
+          {
+            "key": "CUSTOMER_NAME2",
+            "value": "[%NAMENSZUSATZ%]"
+          },
+          {
+            "key": "CUSTOMER_NUMBER",
+            "value": "[%KUNDENNUMMER%]"
+          },
+          {
+            "key": "SURENAME",
+            "value": "[%NACHNAME%]"
+          },
+          {
+            "key": "TITLE",
+            "value": "[%TITEL%]"
+          },
+          {
+            "key": "FORENAME",
+            "value": "[%VORNAME%]"
+          },
+          {
+            "key": "ADDRESS",
+            "value": [
+              {
+                "key": "ADDRESS_WORK",
+                "value": "[%ADRESSE.ARBEIT%]"
+              },
+              {
+                "key": "ADDRESS_PRIVATE",
+                "value": "[%ADRESSE.PRIVAT%]"
+              },
+              {
+                "key": "ADDRESS_INVOICE",
+                "value": "[%ADRESSE.RECHNUNG%]"
+              },
+              {
+                "key": "ADDRESS_DELIVERY",
+                "value": "[%ADRESSE.LIEFERUNG%]"
+              },
+              {
+                "key": "ADDRESS_PICKUP",
+                "value": "[%ADRESSE.ABHOLUNG%]"
+              }
+            ]
+          },
+          {
+            "key": "PHONE",
+            "value": [
+              {
+                "key": "PHONE_WORK",
+                "value": "[%TELEFON.ARBEIT%]"
+              },
+              {
+                "key": "PHONE_PRIVATE",
+                "value": "[%TELEFON.PRIVAT%]"
+              },
+              {
+                "key": "PHONE_MOBILE",
+                "value": "[%TELEFON.MOBIL%]"
+              }
+            ]
+          },
+          {
+            "key": "CUSTOM_FIELDS",
+            "value": []
+          }
+        ]
+      },
+      {
+        "key": "MORE",
+        "value": [
+          {
+            "key": "SALUTATION",
+            "value": "[%ANREDE%]"
+          },
+          {
+            "key": "FULL_SALUTATION",
+            "value": "[%VOLLEANREDE%]"
+          },
+          {
+            "key": "PAGE_BREAK",
+            "value": "[%SEITENUMBRUCH%]"
+          },
+          {
+            "key": "PAYPAL",
+            "value": "[%PAYPAL%]"
+          },
+          {
+            "key": "DOCUMENT_DATE",
+            "value": "[%DOKUMENTENDATUM%]"
+          },
+          {
+            "key": "DOCUMENT_NUMBER_PLACEHOLDER",
+            "value": "[%DOKUMENTENNUMMER%]"
+          },
+          {
+            "key": "REFERENCE_NUMBER_SHORT",
+            "value": "[%REFNUMMER%]"
+          },
+          {
+            "key": "AMOUNT",
+            "value": "[%BETRAG%]"
+          }
+        ]
+      },
+      {
+        "key": "LETTER",
+        "value": [
+          {
+            "key": "SIGN",
+            "value": "[%ZEICHEN%]"
+          },
+          {
+            "key": "LETTER_DATE",
+            "value": "[%BRIEFDATUM%]"
+          }
+        ]
+      },
+      {
+        "key": "DATE_AND_TIME",
+        "value": [
+          {
+            "key": "MONTH",
+            "value": "[%MONAT%]"
+          },
+          {
+            "key": "MONTH_NUMBER",
+            "value": "[%MONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_SHORT",
+            "value": "[%MONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS",
+            "value": "[%VORMONAT%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_NUMBER",
+            "value": "[%VORMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_PREVIOUS_SHORT",
+            "value": "[%VORMONAT.KURZ%]"
+          },
+          {
+            "key": "MONTH_NEXT",
+            "value": "[%FOLGEMONAT%]"
+          },
+          {
+            "key": "MONTH_NEXT_NUMBER",
+            "value": "[%FOLGEMONAT.ZAHL%]"
+          },
+          {
+            "key": "MONTH_NEXT_SHORT",
+            "value": "[%FOLGEMONAT.KURZ%]"
+          },
+          {
+            "key": "DATE",
+            "value": "[%DATUM%]"
+          },
+          {
+            "key": "DATE_PREVIOUS",
+            "value": "[%DATUM.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY",
+            "value": "[%WOCHENTAG%]"
+          },
+          {
+            "key": "WEEKDAY_PREVIOUS",
+            "value": "[%WOCHENTAG.VORTAG%]"
+          },
+          {
+            "key": "WEEKDAY_NUMBER",
+            "value": "[%TAG%]"
+          },
+          {
+            "key": "CALENDER_WEEK",
+            "value": "[%KALENDERWOCHE%]"
+          },
+          {
+            "key": "NUMBER_OF_DAYS",
+            "value": "[%ANZAHL.TAGE.MONAT%]"
+          },
+          {
+            "key": "YEAR",
+            "value": "[%JAHR%]"
+          },
+          {
+            "key": "YEAR_SHORT",
+            "value": "[%JAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS",
+            "value": "[%VORJAHR%]"
+          },
+          {
+            "key": "YEAR_PREVIOUS_SHORT",
+            "value": "[%VORJAHR.KURZ%]"
+          },
+          {
+            "key": "YEAR_NEXT",
+            "value": "[%FOLGEJAHR%]"
+          },
+          {
+            "key": "YEAR_NEXT_SHORT",
+            "value": "[%FOLGEJAHR.KURZ%]"
+          },
+          {
+            "key": "QUARTER",
+            "value": "[%QUARTAL%]"
+          },
+          {
+            "key": "QUARTER_PREVIOUS",
+            "value": "[%VORQUARTAL%]"
+          },
+          {
+            "key": "QUARTER_NEXT",
+            "value": "[%FOLGEQUARTAL%]"
+          }
+        ]
+      }
+    ]
+  }
+}

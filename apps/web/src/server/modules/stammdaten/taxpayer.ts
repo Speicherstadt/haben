@@ -18,20 +18,13 @@ export const personSchema = z.object({
   vorname: z.string().trim().min(1, "Vorname fehlt").max(100),
   name: z.string().trim().min(1, "Name fehlt").max(100),
   geburtsdatum: isoDate,
-  religion: z.string().trim().max(2).default("11"),
-  beruf: z.string().trim().max(100).default(""),
 });
 
-export const taxpayerSchema = z
-  .object({
-    a: personSchema.optional(),
-    b: personSchema.optional(),
-    veranlagung: z.enum(["einzel", "zusammen"]).optional(),
-    verheiratetSeit: isoDate.optional(),
-    /** Keine Einkommensteuer-Vorauszahlungen festgesetzt (#1240) */
-    keineVorauszahlungen: z.boolean().optional(),
-  })
-  .refine((t) => t.veranlagung !== "zusammen" || t.b, { message: "Für die Zusammenveranlagung fehlen die Angaben zum Ehegatten", path: ["b"] });
+export const taxpayerSchema = z.object({
+  a: personSchema.optional(),
+  /** Keine Einkommensteuer-Vorauszahlungen festgesetzt (#1240) */
+  keineVorauszahlungen: z.boolean().optional(),
+});
 
 export type TaxpayerInput = z.input<typeof taxpayerSchema>;
 

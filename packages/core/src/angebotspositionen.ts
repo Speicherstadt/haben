@@ -10,6 +10,9 @@
  * Positionen entfallen, gewählte stehen dort als normale Positionen.
  */
 
+import type { LineLayout } from "./gliederung.ts";
+import { positionNumbers } from "./positionsgruppen.ts";
+
 export const QUOTE_LINE_KINDS = ["optional", "alternative"] as const;
 
 /** null = normale Position, die zur Summe zählt */
@@ -27,16 +30,117 @@ export function countsInTotal(line: { kind: QuoteLineKind | null }): boolean {
   return line.kind === null;
 }
 
-/** Hauptposition einer Alternative: die letzte normale Position davor, über weitere Alternativen hinweg; sonst null */
-export function alternativeMain<T extends KindLine>(lines: T[], position: number): number | null {
-  const index = lines.findIndex((l) => l.position === position);
-  if (index < 0 || lines[index]!.kind !== "alternative") return null;
+/** Index der Hauptposition einer Alternative: die letzte normale Position davor, über weitere Alternativen hinweg */
+function mainIndex(kinds: readonly (QuoteLineKind | null)[], index: number): number | null {
+  if (kinds[index] !== "alternative") return null;
   for (let i = index - 1; i >= 0; i--) {
-    const kind = lines[i]!.kind;
-    if (kind === null) return lines[i]!.position;
-    if (kind !== "alternative") return null;
+    if (kinds[i] === null) return i;
+    if (kinds[i] !== "alternative") return null;
   }
   return null;
+}
+
+/** Hauptposition einer Alternative: die letzte normale Position davor, über weitere Alternativen hinweg; sonst null */
+export function alternativeMain<T extends KindLine>(lines: T[], position: number): number | null {
+  const main = mainIndex(
+    lines.map((l) => l.kind),
+    lines.findIndex((l) => l.position === position),
+  );
+  return main === null ? null : lines[main]!.position;
+}
+
+/**
+ * Verschieben im Editor (#358): Eine Alternative hängt am Block ihrer Hauptposition und wandert mit ihr; eine ohne
+ * Hauptposition davor steht für sich. Für `listBlocks` aus reihenfolge.ts.
+ */
+export function continuesQuoteBlock(kinds: readonly (QuoteLineKind | null)[], index: number): boolean {
+  return mainIndex(kinds, index) !== null;
+}
+
+type Kinds = readonly (QuoteLineKind | null)[];
+
+/**
+ * Nummern wie auf dem Blatt: Alternativen tragen die Nummer ihrer Hauptposition mit Buchstaben (1a, 1b), die übrigen
+ * Positionen der Reihe nach `mainNumbers` (etwa „2.1“ in einer Gruppe, #2259), ohne Angabe fortlaufend 1, 2, 3
+ */
+export function quoteLineNumbers(kinds: Kinds, mainNumbers?: readonly string[]): string[] {
+  const numbers: string[] = [];
+  let next = 0;
+  let letters = 0;
+  kinds.forEach((_, i) => {
+    const main = mainIndex(kinds, i);
+    if (main === null) {
+      numbers.push(mainNumbers?.[next] ?? String(next + 1));
+      next++;
+      letters = 0;
+    } else numbers.push(`${numbers[main]}${String.fromCharCode(97 + letters++)}`);
+  });
+  return numbers;
+}
+
+/**
+ * Nummern im Angebot, auf Wunsch gegliedert (#2259): Die Hauptpositionen zählen nach Gruppen (2.1), ihre Alternativen
+ * hängen den Buchstaben an (2.1a). Eine Zwischensumme hinter der letzten Alternative schließt die Gruppe ihrer Hauptposition.
+ */
+export function groupedQuoteLineNumbers(
+  lines: readonly { kind?: QuoteLineKind | null; heading?: string | null; subtotalAfter?: boolean }[],
+  grouped: boolean,
+): string[] {
+  const kinds = lines.map((l) => l.kind ?? null);
+  if (!grouped) return quoteLineNumbers(kinds);
+  const mains: LineLayout[] = [];
+  lines.forEach((line, i) => {
+    if (mainIndex(kinds, i) === null) mains.push({ heading: line.heading ?? "", subtotalAfter: line.subtotalAfter ?? false });
+    else if (line.subtotalAfter) mains.at(-1)!.subtotalAfter = true;
+  });
+  return quoteLineNumbers(kinds, positionNumbers(mains, true));
+}
+
+/** Stelle für eine neue Alternative zur Position `index`: hinter deren letzter Alternative */
+export function alternativeInsertIndex(kinds: Kinds, index: number): number {
+  let end = index + 1;
+  while (end < kinds.length && mainIndex(kinds, end) === index) end++;
+  return end;
+}
+
+/** „Als optional anbieten“: nur an einer normalen Position, und nicht an der letzten, die zur Summe zählt */
+export function canOfferAsOptional(kinds: Kinds, index: number): boolean {
+  return kinds[index] === null && kinds.filter((k) => k === null).length > 1;
+}
+
+/** Art ändern; wird eine Hauptposition optional, werden ihre Alternativen es auch, jede für sich */
+export function withQuoteLineKind(kinds: Kinds, index: number, kind: QuoteLineKind | null): (QuoteLineKind | null)[] {
+  return kinds.map((k, i) => (i === index || (kind === "optional" && kinds[index] === null && mainIndex(kinds, i) === index) ? kind : k));
+}
+
+/** Arten nach dem Löschen der Position `index`; war sie Hauptposition, rückt ihre erste Alternative an ihre Stelle */
+export function withoutQuoteLine(kinds: Kinds, index: number): (QuoteLineKind | null)[] {
+  const promote = kinds[index] === null && mainIndex(kinds, index + 1) === index;
+  return kinds.filter((_, i) => i !== index).map((k, i) => (promote && i === index ? null : k));
+}
+
+/** Alternativen, die in der Gruppe ihrer Hauptposition nach der Alternative `index` stehen */
+export function followingAlternatives(kinds: Kinds, index: number): number[] {
+  const main = mainIndex(kinds, index);
+  if (main === null) return [];
+  const end = alternativeInsertIndex(kinds, main);
+  return Array.from({ length: end - index - 1 }, (_, i) => index + 1 + i);
+}
+
+/**
+ * Reihenfolge, wenn die Alternative `index` als eigene Position hinter die Gruppe ihrer Hauptposition wandert; die übrigen
+ * Alternativen bleiben bei der Hauptposition. Die Art der gewanderten Position setzt der Aufrufer auf null.
+ */
+export function alternativeOutOrder(kinds: Kinds, index: number): number[] {
+  const end = alternativeInsertIndex(kinds, mainIndex(kinds, index) ?? index);
+  const order = kinds.map((_, i) => i).filter((i) => i !== index);
+  order.splice(end - 1, 0, index);
+  return order;
+}
+
+/** Entfernen geht, solange danach noch eine Position zur Summe zählt (die erste Alternative rückt dafür nach) */
+export function canRemoveQuoteLine(kinds: Kinds, index: number): boolean {
+  return withoutQuoteLine(kinds, index).includes(null);
 }
 
 /** Aufbau prüfen: Alternativen direkt unter ihrer Hauptposition, mindestens eine Position zählt; null = in Ordnung */

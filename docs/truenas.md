@@ -30,24 +30,23 @@ Dienst `schluessel`, der beim ersten Start die Schlüssel erzeugt. Du änderst d
 
 Ist Port 3000 schon belegt, änderst du die linke Zahl in `3000:3000` und nimmst sie auch im Proxy.
 
-Für [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) legst du die App-Rolle vorher selbst an.
-Trage unter `app.environment` `DATABASE_URL` für den App-Zugang und `MIGRATION_DATABASE_URL` für den Eigentümerzugang zur
-selben Datenbank ein. Der bisherige Eigentümerzugang verwendet das erzeugte `db-passwort` aus dem Volume `schluessel`.
-Bleiben beide Werte leer, startet Haben unverändert mit diesem Zugang.
+Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; die Zugänge kommen unter `app.environment`, das Passwort des Eigentümers steht als `db-passwort` im Volume `schluessel`.
 
 ## Schlüssel sichern
 
 **Apps › haben › Workloads**: Das Log des Containers `haben-schluessel` zeigt `ENCRYPTION_KEY` und `RESTIC_PASSWORD`.
 Trag beide in deinen Passwortmanager ein, bevor du weitermachst.
 
+Sichere dort auch `BETTER_AUTH_SECRET`: In einer Shell des laufenden App-Containers liest du den Wert mit
+`cat /run/haben/auth-secret` aus.
+
 > [!IMPORTANT]
-> Ohne `ENCRYPTION_KEY` lassen sich ELSTER-Zertifikat und gespeicherte Zugangsdaten nach einer Wiederherstellung nicht mehr
-> öffnen, ohne `RESTIC_PASSWORD` ist das Backup wertlos. Beide liegen sonst nur auf dem Server selbst.
+> Ohne diese drei Werte sind Backup und gespeicherte Zugangsdaten nach dem Verlust des Servers verloren, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
 ## Reverse Proxy
 
 Im Proxy einen Eintrag für deine Domain anlegen, Ziel `IP-DES-SERVERS`, Port `3000`, mit einem Let's-Encrypt-Zertifikat.
-Er muss Uploads bis 250 MB annehmen und bis zu 300 Sekunden auf eine Antwort warten; die Einträge für Nginx Proxy Manager
+Er muss Uploads bis 50 MB annehmen; die Einträge für Nginx Proxy Manager
 und andere stehen unter [Eigener Reverse Proxy](installation.md#beispiele). Port 3000 gibst du im Router nicht frei.
 
 ## Konto anlegen
@@ -58,9 +57,8 @@ leg dein Konto an; weiter geht es in [Erste Schritte](einrichtung.md). ERiC für
 
 ## Backup
 
-Der Container `haben-backup` sichert Datenbank und Belege jeden Tag um 03:15 Uhr mit restic in das Volume `backups` auf
-demselben Server. Gegen den Verlust des Servers trägst du in der App (**Edit**) bei `RESTIC_REPOSITORY` ein zweites System
-ein, für S3 dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, siehe
+Der Container `haben-backup` sichert jeden Tag in das Volume `backups` auf demselben Server ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)). Gegen den Verlust des Servers trägst du in der App (**Edit**) bei `RESTIC_REPOSITORY` ein zweites System
+ein, für S3 dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY` (bei Cloudflare R2 auch `AWS_DEFAULT_REGION`), siehe
 [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system).
 
 Ein Backup von Hand, etwa vor einem Update: in der Shell des Containers `haben-backup` (**Workloads**) `backup.sh`

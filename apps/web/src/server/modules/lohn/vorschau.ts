@@ -1,14 +1,26 @@
-import { LOHN_KONTEN, monatsgrenzen, type Cents, type LohnAnteil, type LohnLauf, type LohnLuecke } from "@haben/core";
+import {
+  type Bundesland,
+  einzugsstelle,
+  LOHN_KONTEN,
+  monatsgrenzen,
+  type Cents,
+  type LohnAnteil,
+  type LohnLauf,
+  type LohnLuecke,
+  type LstaTurnus,
+} from "@haben/core";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { gebuchteAbrechnungen, lohnverbindlichkeitSaldo } from "./buchung.ts";
-import { hasEmployees } from "./employees.ts";
+import { turnusDesJahres } from "./anmeldung-turnus.ts";
+import { hasEmployees, payslipMitarbeiter } from "./employees.ts";
 import { berechne } from "./payroll.ts";
 
 /*
- * Lohn für die Liquiditätsvorschau (#1381): neutrale Daten ohne Namen, die `lohnPosten` in @haben/core zu Posten macht.
- * Bisher nur die Auszahlung an die Beschäftigten (Lohnverbindlichkeit); Lohnsteuer und Beiträge folgen als eigene Teile.
+ * Lohn für die Liquiditätsvorschau (#1381): neutrale Daten ohne Namen, die `lohnPosten` und `lohnAbgabenPosten` in
+ * @haben/core zu Posten machen: Auszahlung, Lohnsteuer und Beiträge je Abrechnung, die Salden der drei
+ * Verbindlichkeitskonten und der Anmeldungszeitraum der Lohnsteuer je Jahr.
  */
 
 /**
@@ -31,6 +43,12 @@ export async function lohnStand(): Promise<{ festgeschrieben: boolean; mitarbeit
 export interface LohnVorschau {
   /** Saldo der Lohnverbindlichkeit (SKR03 1740, SKR04 3720), Haben − Soll */
   saldo: Cents;
+  /** Saldo der Verbindlichkeiten aus Lohn- und Kirchensteuer (SKR03 1741, SKR04 3730) */
+  saldoLohnsteuer: Cents;
+  /** Saldo der Verbindlichkeiten im Rahmen der sozialen Sicherheit (SKR03 1742, SKR04 3740) */
+  saldoSozialversicherung: Cents;
+  /** Anmeldungszeitraum der Lohnsteuer je Jahr, wie ihn die Lohnsteuer-Anmeldung nimmt */
+  lstTurnus: Record<number, LstaTurnus>;
   laeufe: LohnLauf[];
   anteile: LohnAnteil[];
   luecken: LohnLuecke[];
@@ -47,32 +65,84 @@ function monate(heute: string, bis: string): { jahr: number; monat: number }[] {
 }
 
 /**
- * Was die Vorschau bis `bis` braucht: alle nicht stornierten Abrechnungen (gebuchte für die Zuordnung des Saldos), die Läufe
- * und für die Monate vom Vormonat bis zum Ende des Horizonts je Beschäftigtem ohne Abrechnung den Betrag aus den
- * Stammdaten. Lässt er sich nicht rechnen (etwa ohne Jahreswerte), gilt die letzte Abrechnung mit dem Monatsgehalt.
- * Welcher Monat in den Horizont fällt, entscheidet erst der Zahltag im Kern.
+ * Anmeldungszeitraum je Jahr, in das ein offener Zahltag fallen kann: vom Vorjahr von heute (Lohn im Dezember, Frist im
+ * Januar) bis zum Ende des Horizonts; ein späterer Zahltag hat seine Frist erst danach. Ältere Zeiträume sind längst
+ * fällig; für sie gilt monatlich.
+ */
+async function turnusJe(heute: string, bis: string): Promise<Record<number, LstaTurnus>> {
+  const turnus: Record<number, LstaTurnus> = {};
+  // Nacheinander: jede Abfrage stellt mehrere, gleichzeitig belegten sie den Pool
+  for (let jahr = Number(heute.slice(0, 4)) - 1; jahr <= Number(bis.slice(0, 4)); jahr++) turnus[jahr] = (await turnusDesJahres(jahr)).turnus;
+  return turnus;
+}
+
+/** Nicht stornierte Abrechnungen mit dem, was die Vorschau braucht; ohne Namen und PDF */
+function abrechnungenOhneStorno() {
+  const p = schema.payslips;
+  return db
+    .select({
+      id: p.id,
+      employeeId: p.employeeId,
+      jahr: p.year,
+      monat: p.month,
+      zahltag: p.zahltag,
+      auszahlung: p.auszahlung,
+      lohnsteuer: sql<number>`${p.lohnsteuer} + ${p.soli} + ${p.kirchensteuer}`.mapWith(Number),
+      sozialversicherung: sql<number>`${p.svArbeitnehmer} + ${p.svArbeitgeber}`.mapWith(Number),
+      mitarbeiter: p.mitarbeiter,
+      brutto: p.brutto,
+      monatsgehalt: sql<number>`(${p.mitarbeiter} -> 'lohn' ->> 'monatsgehalt')::bigint`.mapWith(Number),
+      festgeschrieben: sql<boolean>`${p.lockedAt} is not null`,
+    })
+    .from(p)
+    .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, p.id))
+    .where(isNull(schema.payslipCancellations.id));
+}
+
+type Abrechnung = Awaited<ReturnType<typeof abrechnungenOhneStorno>>[number];
+type Mitarbeiter = typeof schema.employees.$inferSelect;
+
+/**
+ * Ein ganzer Monat ohne Abrechnung: aus den Stammdaten gerechnet, sonst die letzte Abrechnung mit dem regulären
+ * Monatsgehalt fortgeschrieben (eine mit anderem Entgelt, etwa einer Einmalzahlung, nicht), sonst eine Lücke
+ */
+function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnungen: Abrechnung[], land: Bundesland | null): LohnAnteil | LohnLuecke {
+  const stelle = einzugsstelle(payslipMitarbeiter(e));
+  const r = land ? berechne(e, jahr, monat, land) : null;
+  if (r?.ok) {
+    const lohnsteuer = r.lohnsteuer + r.soli + r.kirchensteuer;
+    return {
+      jahr,
+      monat,
+      betrag: r.auszahlung,
+      herkunft: "gerechnet",
+      lohnsteuer,
+      sozialversicherung: r.sv.arbeitnehmer + r.sv.arbeitgeber,
+      einzugsstelle: stelle,
+    };
+  }
+  const letzte = abrechnungen
+    .filter((a) => a.employeeId === e.id && a.brutto === a.monatsgehalt && nummer(a.jahr, a.monat) < nummer(jahr, monat))
+    .sort((a, b) => nummer(b.jahr, b.monat) - nummer(a.jahr, a.monat))[0];
+  if (!letzte) return { jahr, monat, grund: "unbekannt", einzugsstelle: stelle };
+  const { auszahlung: betrag, lohnsteuer, sozialversicherung } = letzte;
+  return { jahr, monat, betrag, herkunft: "fortgeschrieben", lohnsteuer, sozialversicherung, einzugsstelle: stelle };
+}
+
+/**
+ * Was die Vorschau bis `bis` braucht: alle nicht stornierten Abrechnungen (gebuchte für die Zuordnung der Salden), die
+ * Läufe und für die Monate vom Vormonat bis zum Ende des Horizonts je Beschäftigtem ohne Abrechnung den Betrag aus den
+ * Stammdaten (`ohneAbrechnung`). Welcher Monat in den Horizont fällt, entscheiden erst Zahltag und Termine im Kern.
  */
 export async function lohnVorschau(heute: string, bis: string): Promise<LohnVorschau> {
   const company = await loadCompany();
-  const konto = LOHN_KONTEN[company.kontenrahmen].verbLohn;
-  const saldo = await lohnverbindlichkeitSaldo(db, konto, company.kontenrahmen);
+  const konten = LOHN_KONTEN[company.kontenrahmen];
+  const saldo = await lohnverbindlichkeitSaldo(db, konten.verbLohn, company.kontenrahmen);
+  const saldoLohnsteuer = await lohnverbindlichkeitSaldo(db, konten.verbLohnsteuer, company.kontenrahmen);
+  const saldoSozialversicherung = await lohnverbindlichkeitSaldo(db, konten.verbSv, company.kontenrahmen);
   const [laeufe, abrechnungen, employees] = await Promise.all([
     db.select({ jahr: schema.payrollRuns.year, monat: schema.payrollRuns.month, zahltag: schema.payrollRuns.zahltag }).from(schema.payrollRuns),
-    db
-      .select({
-        id: schema.payslips.id,
-        employeeId: schema.payslips.employeeId,
-        jahr: schema.payslips.year,
-        monat: schema.payslips.month,
-        zahltag: schema.payslips.zahltag,
-        auszahlung: schema.payslips.auszahlung,
-        brutto: schema.payslips.brutto,
-        monatsgehalt: sql<number>`(${schema.payslips.mitarbeiter} -> 'lohn' ->> 'monatsgehalt')::integer`.mapWith(Number),
-        festgeschrieben: sql<boolean>`${schema.payslips.lockedAt} is not null`,
-      })
-      .from(schema.payslips)
-      .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, schema.payslips.id))
-      .where(isNull(schema.payslipCancellations.id)),
+    abrechnungenOhneStorno(),
     db.select().from(schema.employees),
   ]);
   const gebucht = await gebuchteAbrechnungen(abrechnungen.filter((a) => a.festgeschrieben).map((a) => a.id));
@@ -83,6 +153,9 @@ export async function lohnVorschau(heute: string, bis: string): Promise<LohnVors
     betrag: a.auszahlung,
     herkunft: gebucht.has(a.id) ? "gebucht" : a.festgeschrieben ? "festgeschrieben" : "entwurf",
     zahltag: a.zahltag,
+    lohnsteuer: a.lohnsteuer,
+    sozialversicherung: a.sozialversicherung,
+    einzugsstelle: einzugsstelle(a.mitarbeiter),
   }));
   const luecken: LohnLuecke[] = [];
   for (const { jahr, monat } of monate(heute, bis)) {
@@ -91,20 +164,12 @@ export async function lohnVorschau(heute: string, bis: string): Promise<LohnVors
       if (e.eintritt > letzter || (e.austritt !== null && e.austritt < erster)) continue;
       if (abrechnungen.some((a) => a.employeeId === e.id && a.jahr === jahr && a.monat === monat)) continue;
       if (e.eintritt > erster || (e.austritt !== null && e.austritt < letzter)) {
-        luecken.push({ jahr, monat, grund: "teilmonat" });
+        luecken.push({ jahr, monat, grund: "teilmonat", einzugsstelle: einzugsstelle(payslipMitarbeiter(e)) });
         continue;
       }
-      const r = company.bundesland ? berechne(e, jahr, monat, company.bundesland) : null;
-      if (r?.ok) {
-        anteile.push({ jahr, monat, betrag: r.auszahlung, herkunft: "gerechnet" });
-        continue;
-      }
-      // Die letzte Abrechnung mit dem regulären Monatsgehalt; eine mit anderem Entgelt (etwa einer Einmalzahlung) nicht
-      const letzte = abrechnungen
-        .filter((a) => a.employeeId === e.id && a.brutto === a.monatsgehalt && nummer(a.jahr, a.monat) < nummer(jahr, monat))
-        .sort((a, b) => nummer(b.jahr, b.monat) - nummer(a.jahr, a.monat))[0];
-      if (letzte) anteile.push({ jahr, monat, betrag: letzte.auszahlung, herkunft: "fortgeschrieben" });
-      else luecken.push({ jahr, monat, grund: "unbekannt" });
+      const ergebnis = ohneAbrechnung(e, jahr, monat, abrechnungen, company.bundesland);
+      if ("grund" in ergebnis) luecken.push(ergebnis);
+      else anteile.push(ergebnis);
     }
   }
   // Eine Sonderzahlung (mehr als das Monatsgehalt) im selben Monat des Vorjahres kommt womöglich wieder; abgerechnet zählt sie schon
@@ -112,5 +177,5 @@ export async function lohnVorschau(heute: string, bis: string): Promise<LohnVors
   for (const { jahr, monat } of monate(heute, bis)) {
     if (sonder(jahr - 1, monat) && !sonder(jahr, monat)) luecken.push({ jahr, monat, grund: "sonderzahlung" });
   }
-  return { saldo, laeufe, anteile, luecken };
+  return { saldo, saldoLohnsteuer, saldoSozialversicherung, lstTurnus: await turnusJe(heute, bis), laeufe, anteile, luecken };
 }

@@ -4,6 +4,7 @@ import { kleinunternehmerHistory, loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { openAppealDeadlines } from "./postfach.ts";
 import { loadActiveCertificate } from "../elster/index.ts";
+import { zugangsFristen } from "./fristen-zugaenge.ts";
 import { ersterBuchungsmonat, loadDauerfrist, loadFrequencies } from "../umsatzsteuer/index.ts";
 import {
   type Kontext,
@@ -16,7 +17,7 @@ import {
   zmFristen,
 } from "./fristen-arten.ts";
 
-export type FristArt = "ustva" | "zm" | "kapest" | "lsta" | "lstb" | "erklaerung" | "vorauszahlung" | "einspruch" | "zertifikat" | "sv";
+export type FristArt = "ustva" | "zm" | "kapest" | "lsta" | "lstb" | "erklaerung" | "vorauszahlung" | "einspruch" | "zertifikat" | "sv" | "zugang";
 
 export interface Frist {
   /** stabil je Dokument (Bereitstellung), nicht je Steuerfall; dient auch als UID im Kalender */
@@ -101,6 +102,7 @@ export async function listFristen(today: string): Promise<Frist[]> {
     });
   }
 
+  fristen.push(...(await zugangsFristen(bis)));
   return fristen.sort((a, b) => a.datum.localeCompare(b.datum) || a.titel.localeCompare(b.titel));
 }
 
@@ -111,7 +113,11 @@ export async function listFristen(today: string): Promise<Frist[]> {
  */
 export async function ueberfaelligeFristen(today: string, zeitraum: VatPeriod): Promise<Frist[]> {
   return (await listFristen(today)).filter(
-    (f) => fristUeberfaellig(f, today) && f.id !== `ustva-${periodKey(zeitraum)}` && f.art !== "einspruch" && f.art !== "zertifikat",
+    (f) =>
+      (fristUeberfaellig(f, today) || (f.art === "zugang" && f.datum <= shift(today, 30))) &&
+      f.id !== `ustva-${periodKey(zeitraum)}` &&
+      f.art !== "einspruch" &&
+      f.art !== "zertifikat",
   );
 }
 

@@ -10,7 +10,7 @@ const OTHER_IBAN = "DE75512108001245126199";
 /** E-Rechnung (CII) mit Skonto nach XRechnung BR-DE-18: 2 % in 7 Tagen, 1 % in 14 Tagen; IBAN (BT-84) DE0212… */
 const einvoice = () =>
   new TextEncoder().encode(
-    readFileSync(new URL("../../../../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replace(
+    readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8").replace(
       "<a:SpecifiedTradePaymentTerms>",
       "<a:SpecifiedTradePaymentTerms><a:Description>#SKONTO#TAGE=7#PROZENT=2.00#\n#SKONTO#TAGE=14#PROZENT=1.00#\n</a:Description></a:SpecifiedTradePaymentTerms><a:SpecifiedTradePaymentTerms>",
     ),
@@ -109,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Überweisungen (Postgres)", () => {
     const { id } = await documents.uploadDocument(actor, { bytes: einvoice(), filename: "RE-2026-0815.xml" });
     await documents.updateDocument(actor, id, {
       supplierName: "Netzwerk Hosting GmbH",
-      supplierUstId: "DE987654321",
+      supplierUstId: "DE987654328",
       invoiceNumber: "RE-2026/0815",
       documentDate: "2026-09-15",
       dueDate: "2026-09-29",
@@ -133,8 +133,9 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Überweisungen (Postgres)", () => {
 
   it("Auswahl: IBAN aus Kontakt oder E-Rechnung, Skonto nur mit Angabe; fehlende und ungültige IBAN klar gemeldet", async () => {
     const mueller = await supplier("Büro Müller", OTHER_IBAN);
-    // Die Kontakte prüfen nur die Form der IBAN, nicht die Prüfziffer
-    const typo = await supplier("Tippfehler GmbH", "DE00370400440532013000");
+    // Stand von vor der IBAN-Prüfung: eine alte IBAN mit falscher Prüfziffer bleibt gespeichert
+    const typo = await supplier("Tippfehler GmbH", OTHER_IBAN);
+    await sql`update contacts set iban = 'DE00370400440532013000' where id = ${typo.id}`;
     const withContact = await bookedDocument({ supplierName: "Büro Müller", invoiceNumber: "BM-1", contactId: mueller.id, net: 10_000 });
     const withoutIban = await bookedDocument({ supplierName: "Ohne Konto KG", invoiceNumber: "OK-1", net: 5_000 });
     const invalid = await bookedDocument({ supplierName: "Tippfehler GmbH", invoiceNumber: "TF-1", contactId: typo.id, net: 2_000 });

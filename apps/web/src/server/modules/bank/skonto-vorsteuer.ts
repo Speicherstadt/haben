@@ -3,6 +3,7 @@ import {
   abziehbareSteuer,
   documentWriteOffPosting,
   gespeicherterAnteil,
+  inputTaxCode,
   paidTaxShares,
   type InvoiceTotals,
   type Kontenrahmen,
@@ -60,9 +61,9 @@ async function skontoVorsteuer(
   // Auch frühere Skonti vor einem Kontenrahmenwechsel bleiben in der kumulierten Berichtigung enthalten.
   const konten = [...new Set([...Object.values(ACCOUNTS).flatMap((a) => Object.values(a.vorsteuer)), ...ZWISCHENKONTEN])];
   const [stand] = await tx.execute<{ amount: number }>(sql`
-    select coalesce(sum(amount),0)::int as amount from write_offs where document_id=${doc.id} and kind='skontoErhalten'`);
+    select coalesce(sum(amount),0)::bigint as amount from write_offs where document_id=${doc.id} and kind='skontoErhalten'`);
   const bisher = await tx.execute<{ tax_code: string; tax: number }>(sql`
-    select l.tax_code, sum(l.credit-l.debit)::int as tax from journal_lines l join journal_entries e on e.id=l.entry_id
+    select l.tax_code, sum(l.credit-l.debit)::bigint as tax from journal_lines l join journal_entries e on e.id=l.entry_id
     join write_offs w on w.id=e.source_id where e.source_type='ausbuchung' and w.document_id=${doc.id}
     and w.kind='skontoErhalten' and l.account in (${sql.join(
       konten.map((konto) => sql`${konto}`),
@@ -70,7 +71,8 @@ async function skontoVorsteuer(
     )}) group by l.tax_code`);
   return paidTaxShares(totals, -(Number(stand?.amount ?? 0) + amount)).map((s) => {
     // § 17 Abs. 1 Satz 2 UStG: nur Sätze mit Vorsteuerschlüssel mit bereits gebuchter Vorsteuer verrechnen (#2033)
-    const code = s.rate === 1900 ? "VSt19" : s.rate === 700 ? "VSt7" : null;
+    // Je Beleg höchstens ein eigener Satz (#696): VStAndere steht dann eindeutig für ihn
+    const code = s.rate === 0 ? null : inputTaxCode(s.rate);
     if (code === null) return { ...s, tax: 0 };
     return {
       ...s,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertForeignAmounts, foreignToEuro, formatExchangeRate, parseBmfRates, parseExchangeRate } from "./currency.ts";
+import { convertForeignAmounts, foreignToEuro, formatExchangeRate, istTabellenkurs, kursUeberfaellig, parseBmfRates, parseExchangeRate } from "./currency.ts";
 
 describe("parseExchangeRate", () => {
   it.each([
@@ -160,7 +160,40 @@ describe("parseBmfRates", () => {
     ).toEqual([]);
   });
 
+  it("verdoppelte Anführungszeichen in einer Zelle stehen für eines, ein Trennzeichen dazwischen trennt nicht", () => {
+    const csv = ["Land;Währung;Januar", '"Kongo ""Kinshasa; DR""";1 Euro;2.900,5 CDF'].join("\n");
+    expect(parseBmfRates(csv, 2026)).toEqual([{ currency: "CDF", month: "2026-01", rate: "2900.5" }]);
+  });
+
+  it("Leerraum um eine Zelle fällt weg, auch in der Spalte mit dem Währungscode (TDD-Review #2966)", () => {
+    expect(parseBmfRates("Land;ISO-Code;Januar\nUSA; USD ;1,0812", 2026)).toEqual([{ currency: "USD", month: "2026-01", rate: "1.0812" }]);
+  });
+
   it("Eigenschaften von Object.prototype gelten nicht als Monat", () => {
     expect(parseBmfRates("Land;Währung;constructor\nUSA;USD;1,0812", 2026)).toEqual([]);
+  });
+});
+
+describe("kursUeberfaellig", () => {
+  it("warnt erst nach der Schwelle im Folgemonat, auch über den Jahreswechsel", () => {
+    expect(kursUeberfaellig("2026-11", "2026-11-30")).toBe(false);
+    expect(kursUeberfaellig("2026-11", "2026-12-07")).toBe(false);
+    expect(kursUeberfaellig("2026-11", "2026-12-08")).toBe(true);
+    expect(kursUeberfaellig("2026-10", "2026-12-01")).toBe(true);
+    expect(kursUeberfaellig("2026-12", "2027-01-07")).toBe(false);
+    expect(kursUeberfaellig("2026-12", "2027-01-08")).toBe(true);
+  });
+});
+
+describe("istTabellenkurs", () => {
+  it("nur BMF- und vorläufiger Tabellenkurs folgen der Tabelle, ein eigener oder Tageskurs bleibt", () => {
+    expect([null, undefined, "ust", "ust_vorlaeufig", "tageskurs", "manuell"].map((s) => istTabellenkurs(s as never))).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });

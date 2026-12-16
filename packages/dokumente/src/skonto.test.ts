@@ -1,6 +1,6 @@
+import { parseEInvoiceXml } from "@speicherstadt/einvoice/read";
 import { parseSkontoTerms } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { parseEInvoiceXml } from "./incoming.ts";
 import { pdfData, renderInvoicePdf } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
 import { buildEInvoice } from "./xml.ts";

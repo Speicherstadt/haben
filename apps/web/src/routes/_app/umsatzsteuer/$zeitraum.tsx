@@ -1,4 +1,15 @@
-import { computeUstva, formatDecimal, formatEuro, parseEuro, parsePeriodKey, periodKey, periodLabel, type VatPeriod } from "@haben/core";
+import {
+  computeUstva,
+  formatDecimal,
+  formatEuro,
+  gemeldeteKennzahlen,
+  kz83Rundung,
+  parseEuro,
+  parsePeriodKey,
+  periodKey,
+  periodLabel,
+  type VatPeriod,
+} from "@haben/core";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
@@ -47,6 +58,7 @@ const FIELDS: FieldKey[] = [
   "kz60",
   "kz61",
   "kz62",
+  "kz64",
   "kz66",
   "kz67",
   "kz84",
@@ -55,7 +67,7 @@ const FIELDS: FieldKey[] = [
   "kz93",
 ];
 
-type Figures = Pick<Record<FieldKey, number>, "kz81" | "kz86" | "kz66"> & Partial<Record<FieldKey, number>>;
+type Figures = Pick<Record<FieldKey, number>, "kz81" | "kz86" | "kz66"> & Partial<Record<FieldKey, number | null>>;
 
 /**
  * Kennzahlen für den Vergleich mit einer gesendeten Anmeldung: ohne Kz 50 wie der Abgleich in gesendet-pruefen.ts (#1267).
@@ -63,7 +75,7 @@ type Figures = Pick<Record<FieldKey, number>, "kz81" | "kz86" | "kz66"> & Partia
  */
 const GESENDET_VERGLEICHEN = FIELDS.filter((field) => field !== "kz50");
 
-/** Gleiche Kennzahlen? Fehlende Kz 21/45/48 (ältere Anmeldungen) zählen als 0 */
+/** Gleiche Kennzahlen? Fehlende Kz 21/45/48 und leere Kz 64 (ältere Anmeldungen) zählen als 0 */
 function sameFigures(a: Figures, b: Figures, fields: readonly FieldKey[] = FIELDS): boolean {
   return fields.every((field) => (a[field] ?? 0) === (b[field] ?? 0));
 }
@@ -171,6 +183,21 @@ function VatPeriodPage() {
   );
 }
 
+/** Beim Vermerk angenommene Rundung der Bemessungsgrundlagen (#2646); über ERiC gesendete Anmeldungen haben keine */
+function RundungHinweis({ data }: { data: PageData }) {
+  const current = data.current;
+  const vermerkt = data.filings.some((f) => f.vatReturnId === current?.id);
+  if (current?.status !== "sent" || current.source !== "berechnet" || !vermerkt) return null;
+  const rundung = kz83Rundung(current);
+  if (rundung === 0) return null;
+  return (
+    <p className="small muted" style={{ margin: 0 }}>
+      Kz 83 laut Übermittlungsprotokoll. Aus den Kennzahlen gerechnet wären es {formatEuro(current.kz83 - rundung)}; die Differenz von{" "}
+      {formatEuro(Math.abs(rundung))} gilt als Rundung der Bemessungsgrundlagen.
+    </p>
+  );
+}
+
 function VatReturnEditor({
   data,
   notice,
@@ -189,7 +216,9 @@ function VatReturnEditor({
   const computed = computeUstva({ ...data.figures, kz39: data.kz39 });
   const [mode, setMode] = useState<"berechnet" | "manuell">(current?.source === "manuell" ? "manuell" : "berechnet");
   const [values, setValues] = useState<Record<FieldKey, string>>(
-    () => Object.fromEntries(FIELDS.map((f) => [f, formatDecimal(current?.source === "manuell" ? current[f] : computed[f])])) as Record<FieldKey, string>,
+    // Kz 64 ist an Anmeldungen von vor #3144 leer
+    () =>
+      Object.fromEntries(FIELDS.map((f) => [f, formatDecimal(current?.source === "manuell" ? (current[f] ?? 0) : computed[f])])) as Record<FieldKey, string>,
   );
   const [reason, setReason] = useState(current?.overrideReason ?? "");
   const [openSources, setOpenSources] = useState<string | null>(null);
@@ -199,7 +228,7 @@ function VatReturnEditor({
   const parsed = Object.fromEntries(FIELDS.map((f) => [f, parseEuro(values[f])])) as Record<FieldKey, number | null>;
   const manualFigures = Object.fromEntries(FIELDS.map((f) => [f, parsed[f] ?? 0])) as Record<FieldKey, number>;
   const allowed = anmeldbar(data);
-  const shown = locked ? computeUstva(current!) : mode === "manuell" ? computeUstva(manualFigures) : computed;
+  const shown = locked ? gemeldeteKennzahlen(current!) : mode === "manuell" ? computeUstva(manualFigures) : computed;
   // Gespeicherter berechneter Entwurf, dessen Werte sich inzwischen geändert haben
   const stale = !locked && current?.source === "berechnet" && !sameFigures(current, computed);
 
@@ -296,6 +325,7 @@ function VatReturnEditor({
               Manuell überschrieben: {current.overrideReason}
             </p>
           )}
+          <RundungHinweis data={data} />
           <p id="kz-hint" className="small muted" style={{ margin: 0 }}>
             Bemessungsgrundlagen meldet ELSTER in vollen Euro; Cent werden abgeschnitten.{" "}
             {data.figures.versteuerung === "ist"

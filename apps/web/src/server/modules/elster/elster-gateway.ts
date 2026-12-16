@@ -18,7 +18,7 @@ import { recordElsterSubmission } from "../../metriken.ts";
  *   Server-Log, und der Nutzer erfährt, dass er nicht erneut senden soll.
  *
  * Die Bestätigung der Datenschutzhinweise prüft der Client selbst bei jedem Aufruf (elster.ts, mitDatenschutzPruefung).
- * Voranmeldung, Jahreserklärungen, Nachrichten, Bankverbindung, Postfach, Belegabruf und Berechtigungen nutzen das Gateway.
+ * Voranmeldung, Jahreserklärungen, Nachrichten, Bankverbindung und Postfach nutzen das Gateway.
  */
 
 /** Version, mit der sich Haben bei ELSTER meldet */
@@ -32,7 +32,7 @@ export type ElsterVorgang = "validate" | "test" | "send";
 /** Wie der Vorgang in Meldungen heißt, im Wortlaut der Oberfläche (ElsterSubmit.tsx) */
 export interface Bezeichnung {
   /** „Zum Senden fehlt die eigene Hersteller-ID“ */
-  zum: "Senden" | "Abrufen";
+  zum: "Senden" | "Abrufen" | "Prüfen";
   /** „Ohne ERiC ist keine Echtübermittlung möglich; …“ */
   ohneEric: string;
 }
@@ -45,6 +45,8 @@ export const ABRUF: Bezeichnung = {
   zum: "Abrufen",
   ohneEric: "Ohne ERiC ist kein echter Abruf möglich; der Testabruf läuft nur simuliert.",
 };
+/** Nur lokal prüfen, ohne Übermittlung („Formate mit ERiC prüfen“); ohneEric greift dabei nie (nur bei „send“) */
+export const PRUEFEN: Bezeichnung = { ...UEBERMITTLUNG, zum: "Prüfen" };
 export const SENDEN: Bezeichnung = {
   zum: "Senden",
   ohneEric: "Ohne ERiC ist kein echtes Senden möglich; Prüfen und Testübermittlung laufen nur simuliert.",
@@ -83,7 +85,7 @@ export const isSimulated = (client: ElsterClient) => "isFake" in client && Boole
 
 /**
  * Zertifikat und PIN zum Signieren. Ohne eingegebene PIN gilt die gespeicherte, wenn `gespeichertePin` erlaubt ist
- * (Postfach, Belegabruf, Berechtigungen; die Oberfläche zeigt das im PIN-Feld an).
+ * (Postfach; die Oberfläche zeigt das im PIN-Feld an).
  */
 export async function signatur(options: { pin?: string; gespeichertePin?: boolean }): Promise<{ pfx: Uint8Array; pin: string }> {
   if (!options.pin && !options.gespeichertePin) throw new ElsterGatewayError("Die Zertifikats-PIN fehlt.");
@@ -99,12 +101,24 @@ export async function signatur(options: { pin?: string; gespeichertePin?: boolea
  * und prüft den Status erst danach. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen:
  * Das Protokoll einer erfolgten Übermittlung darf nicht mit einem späteren Fehler zurückgerollt werden.
  */
-export function underSendLock<T>(key: string, vorgang: ElsterVorgang, work: () => Promise<T>): Promise<T> {
+export async function underSendLock<T>(key: string, vorgang: ElsterVorgang, work: () => Promise<T>): Promise<T> {
   if (vorgang !== "send") return work();
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
-    return work();
-  });
+  let arbeit: Promise<T> | undefined;
+  let sperrFehler: unknown;
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+      if (sperrFehler) throw sperrFehler;
+      arbeit = work();
+      return arbeit;
+    });
+  } catch (error) {
+    sperrFehler = error;
+    // Die Transaktion hält nur die Sperre. Ein Verbindungsfehler beendet bereits gestartetes ERiC nicht:
+    // Sein Ergebnis samt Protokoll muss abgewartet werden, bevor der Auftrag weitere Starts freigibt (#1300).
+    if (arbeit) return arbeit;
+    throw error;
+  }
 }
 
 /** Protokolliert einen Versuch. Scheitert das nach erfolgter Echtübermittlung, bleibt der Nachweis wenigstens im Server-Log. */
@@ -165,14 +179,4 @@ export function uebermitteln<T>(client: ElsterClient, u: Uebermittlung<T>): Prom
     await protocolSubmission(u.vorgang, result, xml, () => u.protokollieren(result, xml, daten, z));
     return result;
   });
-}
-
-/**
- * Vorbereitung für Abrufe und Anträge (Belegabruf, Berechtigungen): Zugang, Zertifikat und PIN. Ohne eingegebene PIN gilt
- * die gespeicherte: Sie wird beim Postfachabruf hinterlegt, aber auch hier genutzt; die Oberfläche zeigt das im PIN-Feld an.
- */
-export async function prepareAbruf(client: ElsterClient, options: { kind: "test" | "send"; pin?: string; herstellerId?: string }) {
-  const { test, herstellerId } = zugang(client, options.kind, options.herstellerId, ABRUF);
-  const { pfx, pin } = await signatur({ pin: options.pin, gespeichertePin: true });
-  return { test, herstellerId, pfx, pin };
 }

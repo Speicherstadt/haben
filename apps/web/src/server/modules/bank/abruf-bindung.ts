@@ -17,6 +17,7 @@ import { BankError } from "./bank-error.ts";
 const ANBINDUNGEN = {
   // Zugeordnete Konten jeder Zustimmung, auch ohne identification_hash und vor dem ersten Abruf (bank-sync.ts)
   enablebanking: sql`select (a->>'bankAccountId')::uuid from ${schema.bankConnections} c, jsonb_array_elements(c.accounts) a`,
+  vivid: sql`select (a->>'bankAccountId')::uuid from ${schema.vividConnections} c, jsonb_array_elements(c.accounts) a`,
   // Der Abruf schreibt in das älteste Konto des Dienstleisters (providerAccount in etsy/import.ts)
   etsy: pspKonto("etsy", sql`exists (select 1 from ${schema.etsyConnections} where ${schema.etsyConnections.shopId} <> '')`),
   // Amazon (#1947): alle Amazon-Konten, sobald der Zugang eingerichtet ist; der Abruf wählt das Konto nach dem Marktplatz der Abrechnung
@@ -55,20 +56,39 @@ export async function gebundeneKonten(tx: Tx | Db, { fuerDatei = false }: { fuer
   return rows.map((r) => r.id);
 }
 
-/** Fehler, wenn eines der Konten schon eine externe Quelle hat */
-export async function keineExterneQuelle(tx: Tx | Db, accountIds: string[]): Promise<void> {
-  if (accountIds.length === 0) return;
-  const [quelle] = await tx
-    .select({ provider: schema.importSources.provider, name: schema.bankAccounts.name })
+/**
+ * Konten, in die ein Store seine Berichte schreibt (#2900): je eingerichteter Store-Verbindung das älteste Konto des Stores
+ * (providerAccount in stores/). Sie bleiben neben dem Abruf für Dateien offen und stehen deshalb nicht in `gebundeneKonten`;
+ * Umsätze von Hand bekommen sie nicht (#2914), sonst stünde der Monat aus dem Bericht ein zweites Mal da.
+ */
+export async function storeKonten(tx: Tx | Db): Promise<{ id: string; provider: string }[]> {
+  const rows = await tx.execute<{ id: string; provider: string }>(sql`select distinct on (b.provider) b.id, b.provider from ${schema.bankAccounts} b
+    join ${schema.storeConnections} s on s.store = b.provider
+    where b.purpose = 'zahlungsdienstleister'
+    order by b.provider, b.created_at`);
+  return rows.map((r) => ({ id: r.id, provider: r.provider }));
+}
+
+/** Je Konto mit externer Quelle der Satz, warum es keinen Abruf in Haben bekommt */
+export async function externeQuellen(tx: Tx | Db, accountIds: string[]): Promise<Map<string, string>> {
+  if (accountIds.length === 0) return new Map();
+  const quellen = await tx
+    .select({ id: schema.bankAccounts.id, provider: schema.importSources.provider, name: schema.bankAccounts.name })
     .from(schema.importSources)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.importSources.bankAccountId))
-    .where(and(inArray(schema.importSources.bankAccountId, accountIds), notInArray(schema.importSources.provider, [...INTERNAL_PROVIDERS])))
-    .limit(1);
-  if (quelle) {
-    throw new BankError(
-      `Das Konto ${quelle.name} bekommt seine Umsätze schon über die Schnittstelle (${quelle.provider}); ein Konto bekommt Umsätze nur aus einer Quelle.`,
-    );
-  }
+    .where(and(inArray(schema.importSources.bankAccountId, accountIds), notInArray(schema.importSources.provider, [...INTERNAL_PROVIDERS])));
+  return new Map(
+    quellen.map((q) => [
+      q.id,
+      `Das Konto ${q.name} bekommt seine Umsätze schon über die Schnittstelle (${q.provider}); ein Konto bekommt Umsätze nur aus einer Quelle.`,
+    ]),
+  );
+}
+
+/** Fehler, wenn eines der Konten schon eine externe Quelle hat */
+export async function keineExterneQuelle(tx: Tx | Db, accountIds: string[]): Promise<void> {
+  const [grund] = (await externeQuellen(tx, accountIds)).values();
+  if (grund) throw new BankError(grund);
 }
 
 /** Dasselbe für das Konto, in das der Abruf eines Zahlungsdienstleisters schreiben würde, beim Speichern des Zugangs */

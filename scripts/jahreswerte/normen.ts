@@ -7,7 +7,7 @@
  */
 import { abrufen, begrenzt, befund, beschreibe, type Ergebnis, type Holen, LEER, SKILL_JAHRESWERTE, sha256, text, warnung, zusammen } from "./abruf.ts";
 
-const DOKU_NORMEN = `${SKILL_JAHRESWERTE}#normen`;
+export const DOKU_NORMEN = `${SKILL_JAHRESWERTE}#normen`;
 
 export interface Norm {
   /** Kennung im Issue, z. B. `ustg-18` */
@@ -24,6 +24,13 @@ export interface Norm {
 }
 
 const PARALLEL = 4;
+
+/**
+ * Sind so viele Normen am Anfang nicht abrufbar (Netzwerkfehler, Zeitüberschreitung, ein Status außer 200 und 404), ruft
+ * der Lauf die übrigen nicht mehr ab: juris verwirft die Verbindungen vieler GitHub-Runner schon beim Aufbau (#2329),
+ * und jede Norm wartete sonst zweimal 30 s.
+ */
+const PROBE = PARALLEL;
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -74,19 +81,32 @@ export interface NormStand {
   sha256: string | null;
 }
 
-/** Ruft jede Norm ab; das Ergebnis enthält die aktuellen Hashes, damit `--normen-schreiben` sie übernehmen kann */
-export async function pruefeNormen(normen: readonly Norm[], holen: Holen): Promise<{ ergebnis: Ergebnis; stand: NormStand[] }> {
-  const stand = await begrenzt(normen, PARALLEL, async (norm) => ({ norm, ...(await aktuell(norm, holen)) }));
-  return { ergebnis: zusammen(stand.map(bewerte)), stand: stand.map(({ norm, sha256 }) => ({ norm, sha256 })) };
+/**
+ * Ruft jede Norm ab; das Ergebnis enthält die aktuellen Hashes, damit `--normen-schreiben` sie übernehmen kann, und die
+ * Kennungen der Normen, deren Seite nicht geantwortet hat (unerreichbar.ts)
+ */
+export async function pruefeNormen(normen: readonly Norm[], holen: Holen): Promise<{ ergebnis: Ergebnis; stand: NormStand[]; nichtErreichbar: string[] }> {
+  const abruf = async (norm: Norm) => ({ norm, ...(await aktuell(norm, holen)) });
+  const erste = await begrenzt(normen.slice(0, PROBE), PARALLEL, abruf);
+  const keineAntwort = erste.every((s) => s.ausfall);
+  const uebrige = keineAntwort
+    ? normen.slice(PROBE).map((norm) => ({ norm, sha256: null, problem: `nicht abgerufen, die ersten ${PROBE} Normen waren nicht erreichbar`, ausfall: true }))
+    : await begrenzt(normen.slice(PROBE), PARALLEL, abruf);
+  const stand = [...erste, ...uebrige];
+  return {
+    ergebnis: zusammen(stand.map(bewerte)),
+    stand: stand.map(({ norm, sha256 }) => ({ norm, sha256 })),
+    nichtErreichbar: stand.filter((s) => s.ausfall).map((s) => s.norm.id),
+  };
 }
 
-type Aktuell = { sha256: string | null; problem: string | null; verschwunden?: boolean };
+type Aktuell = { sha256: string | null; problem: string | null; verschwunden?: boolean; ausfall?: boolean };
 
 async function aktuell(norm: Norm, holen: Holen): Promise<Aktuell> {
   const a = await abrufen(holen, norm.url);
   // 404 ist eine eindeutige Antwort (Norm aufgehoben, Gesetz unter neuer Adresse), kein Ausfall wie 503
   if (a.art === "antwort" && a.status === 404) return { sha256: null, problem: null, verschwunden: true };
-  if (a.art === "fehler" || a.status !== 200) return { sha256: null, problem: `nicht erreichbar (${beschreibe(a)})` };
+  if (a.art === "fehler" || a.status !== 200) return { sha256: null, problem: `nicht erreichbar (${beschreibe(a)})`, ausfall: true };
   const t = normText(text(a));
   if (!t) return { sha256: null, problem: "keine Einzelnorm erkannt" };
   return { sha256: await sha256(new TextEncoder().encode(t)), problem: null };

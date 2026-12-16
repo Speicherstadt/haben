@@ -155,7 +155,10 @@ async function post(config: OpenAiConfig, deps: OpenAiDeps, body: unknown, signa
   }
   try {
     // Keiner Umleitung folgen: Ein 307/308 schickte den Beleg sonst an einen anderen Host als den eingerichteten
-    return await deps.fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body), signal, redirect: "manual" });
+    // Bun bricht fetch sonst nach eigener Leerlauf-Frist (5 Minuten) ab, auch mit längerem signal (#2510).
+    // Die Wartezeit setzt allein das signal (EXTRACTION_TIMEOUT_SECONDS).
+    const init: RequestInit & { timeout: false } = { method: "POST", headers, body: JSON.stringify(body), signal, redirect: "manual", timeout: false };
+    return await deps.fetch(endpoint, init);
   } catch (error) {
     throw networkError(config, error);
   }

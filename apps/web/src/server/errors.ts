@@ -7,6 +7,7 @@ import {
   FastbillApiError,
   LexofficeApiError,
   LexwareWebExportError,
+  MocoApiError,
   SevdeskApiError,
   StatementParseError,
 } from "@haben/import";
@@ -39,6 +40,7 @@ const PACKAGE_USER_ERRORS = [
   LexwareWebExportError,
   SevdeskApiError,
   FastbillApiError,
+  MocoApiError,
   StatementParseError,
 ];
 

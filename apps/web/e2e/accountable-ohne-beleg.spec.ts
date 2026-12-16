@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { fragenUeberspringen, gehe } from "./einrichtung.ts";
+import { fragenUeberspringen } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Belege ohne Datei aus dem Accountable-Stapel (#1235, #1236): Eine Buchung ohne Beleg-GUID aus dem DATEV-Export lässt sich
@@ -101,8 +102,7 @@ test.beforeAll(async ({ browser }) => {
   });
   const { analyseAccountableUpload, startAccountableImport } = await import("../src/server/modules/archiv/index.ts");
   const bytes = exportZip();
-  analyseAccountableUpload(bytes, "Accountable_Test_skr03_10112026.zip");
-  await startAccountableImport("e2e-import", { wait: true });
+  await startAccountableImport("e2e-import", analyseAccountableUpload(bytes, "Accountable_Test_skr03_10112026.zip"), { wait: true });
 });
 
 test.afterAll(async () => {
@@ -138,8 +138,14 @@ test("Buchung ohne Beleg-GUID lässt sich in der Belegansicht bestätigen", asyn
   expect(zeile?.state).toBe("bestaetigt_ohne_datei");
   expect(zeile?.message).toContain("Arbeitszimmeranteil");
 
-  // #1317: Die Bestätigung lässt sich mit Grund zurücknehmen; der Beleg steht danach wieder offen, der Knopf ist zurück
-  await karte.getByLabel("Grund der Rücknahme").fill("Falsche Zeile geprüft");
+  // #1317: Die Bestätigung lässt sich mit Grund zurücknehmen; der Beleg steht danach wieder offen, der Knopf ist zurück.
+  // Ohne Grund meldet sich das Feld, der Knopf ist dafür nicht gesperrt (DESIGN.md, Gesperrte Knöpfe)
+  const grund = karte.getByLabel("Grund der Rücknahme");
+  await karte.getByRole("button", { name: "Bestätigung zurücknehmen" }).click();
+  await expect(grund).toBeFocused();
+  await expect(grund).toHaveAccessibleDescription(/Grund der Rücknahme fehlt\./);
+  await expect(page.getByRole("dialog", { name: "Bestätigung zurücknehmen?" })).toHaveCount(0);
+  await grund.fill("Falsche Zeile geprüft");
   await karte.getByRole("button", { name: "Bestätigung zurücknehmen" }).click();
   const ruecknahme = page.getByRole("dialog", { name: "Bestätigung zurücknehmen?" });
   // #1317: Im Stapel gilt der Beleg danach nur wieder als offen; der Abgleich zählt ihn weiter nicht als fehlende Datei (#1235)

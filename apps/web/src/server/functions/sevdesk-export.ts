@@ -2,8 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
+import { yearSchema } from "./schemas.ts";
 import {
   analyseSevdeskExport,
+  holeSevdeskDatevExport,
   cancelSevdeskExportImport as cancelRun,
   latestSevdeskExportImport,
   MAX_SEVDESK_EXPORT_SIZE,
@@ -28,9 +30,16 @@ export const uploadSevdeskExport = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => analyseSevdeskExport(new Uint8Array(await data.file.arrayBuffer()), data.file.name));
 
+/** Den DATEV-Export eines Jahres über die API aus sevDesk holen und wie einen Upload prüfen (#472) */
+export const fetchSevdeskDatevExport = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema }))
+  .handler(async ({ data }) => holeSevdeskDatevExport(data.year));
+
 export const startSevdeskExportImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }) => ({ id: await startRun(context.user.id) }));
+  .validator(z.object({ pruefsumme: z.string().length(64).optional() }))
+  .handler(async ({ data, context }) => ({ id: await startRun(context.user.id, { pruefsumme: data.pruefsumme }) }));
 
 export const cancelSevdeskExportImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

@@ -27,7 +27,7 @@ export function NewContactDialog({
   rolle: "kunde" | "lieferant";
   /** Getippter Name; null = geschlossen */
   name: string | null;
-  /** Was das Formular schon weiß (Name, USt-IdNr., bei einem Beleg auch Anschrift und E-Mail aus der E-Rechnung) */
+  /** Was das Formular schon weiß (Name, USt-IdNr., bei einem Beleg auch Anschrift und E-Mail aus der E-Rechnung oder der KI-Auslesung) */
   prefill?: Partial<ContactInput>;
   /** IBAN vom Beleg zum ausdrücklichen Übernehmen (#329) */
   ibanSuggestion?: IbanSuggestion | null;

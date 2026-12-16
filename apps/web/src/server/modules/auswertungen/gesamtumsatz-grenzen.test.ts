@@ -75,6 +75,15 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: weitere Quellen und Herkunftsgr
       expect(await read.gesamtumsatzForYear(2026, tx)).toMatchObject({ included: 1_000, complete: true });
     });
   });
+  // #1934: Eine importierte Eingangsleistung nach § 13b ist kein Umsatz, auch ohne Zeile VSt13b oder keineVSt
+  it.each(["RC13bDrittland", "RC13bInland"] as const)("eine importierte Eingangsleistung mit %s ist kein Umsatz", async (code) => {
+    await f.journal("import", crypto.randomUUID(), [
+      { account: "3100", debit: 50_000, credit: 0, taxCode: code },
+      { account: "1200", debit: 0, credit: 50_000, taxCode: null },
+    ]);
+    expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: true });
+  });
+
   it("zählt einen Kassenimportspiegel nicht ein zweites Mal als Nebenbucheinnahme", async () => {
     const entry = await f.journal("import", crypto.randomUUID(), [
       { account: "1000", debit: 1_000, credit: 0, taxCode: null },
@@ -85,5 +94,18 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: weitere Quellen und Herkunftsgr
     expect(result.items.filter((item) => item.source === "cash")).toHaveLength(0);
     expect(result.items.filter((item) => item.source === "journal")).toHaveLength(1);
     expect(result.complete).toBe(false);
+  });
+
+  it("zählt Bank-Sachkonten wie die Bank (#1853): Entgelt auf 1201, Umbuchung 1201 → 1200 ist kein Umsatz", async () => {
+    const zufluss = await f.journal("import", crypto.randomUUID(), [
+      { account: "1201", debit: 1_000, credit: 0, taxCode: null },
+      { account: "8195", debit: 0, credit: 1_000, taxCode: "KU" },
+    ]);
+    await f.journal("import", crypto.randomUUID(), [
+      { account: "1200", debit: 500, credit: 0, taxCode: null },
+      { account: "1201", debit: 0, credit: 500, taxCode: null },
+    ]);
+    const journal = (await read.gesamtumsatzForYear(2026)).items.filter((item) => item.source === "journal");
+    expect(journal).toEqual([expect.objectContaining({ sourceId: zufluss, gross: 1_000 })]);
   });
 });

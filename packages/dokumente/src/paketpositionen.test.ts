@@ -14,7 +14,8 @@ function zeile(position: number, description: string, net: number, extra: Partia
 describe("Paketpositionen der E-Rechnung", () => {
   it("lässt Positionen ohne ausgeblendeten Preis, wie sie sind", () => {
     const lines = [zeile(1, "Beratung", 10_000, { heading: "Leistungen", subtotalAfter: true }), zeile(2, "Material", 5_000)];
-    expect(eInvoiceLines(lines, de)).toEqual(lines);
+    // Dazu nur die Nummer für BT-126, ohne Gliederung die Positionsnummer
+    expect(eInvoiceLines(lines, de)).toEqual(lines.map((line) => ({ ...line, lineId: String(line.position) })));
   });
 
   it("fasst die Positionen ohne Preis eines Blocks zu einer Pauschale zusammen, benannt nach ihrer Überschrift", () => {
@@ -27,6 +28,7 @@ describe("Paketpositionen der E-Rechnung", () => {
     expect(eInvoiceLines(lines, de)).toEqual([
       {
         position: 1,
+        lineId: "1",
         description: "Paket Website",
         plainDetail: "2 Stk. Konzept\n2 Stk. Gestaltung\n2 Stk. Umsetzung",
         quantity: 1000,
@@ -35,7 +37,7 @@ describe("Paketpositionen der E-Rechnung", () => {
         taxRate: 1900,
         net: 288_000,
       },
-      lines[3],
+      { ...lines[3], lineId: "4" },
     ]);
   });
 
@@ -111,6 +113,6 @@ describe("Paketpositionen der E-Rechnung", () => {
     const abzug = zeile(2, "Abschlagsrechnung RE-2026-0001", -10_000, { hidePrice: true, deductionOf: "RE-2026-0001" });
     const result = eInvoiceLines([zeile(1, "Aufbau", 30_000, { hidePrice: true }), abzug], de);
     expect(result).toHaveLength(2);
-    expect(result[1]).toBe(abzug);
+    expect(result[1]).toEqual({ ...abzug, lineId: "2" });
   });
 });

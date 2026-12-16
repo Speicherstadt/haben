@@ -5,6 +5,7 @@ import { hashPassword } from "better-auth/crypto";
 import postgres from "postgres";
 import { APP_RUNNING_LOCK } from "./app-lock.ts";
 import { PASSWORT_MIN } from "../../lib/passwort.ts";
+import { secretsAusDateien } from "../secret-dateien.ts";
 
 export interface LocalOwnerRequest {
   userId: string;
@@ -35,6 +36,12 @@ export async function prepareLocalOwner(client: postgres.Sql, request: LocalOwne
     if (passwordHash && credential) await tx`update account set password=${passwordHash}, updated_at=now() where id=${credential.id}`;
     else if (passwordHash)
       await tx`insert into account(id,account_id,provider_id,user_id,password) values(${randomUUID()},${request.userId},'credential',${request.userId},${passwordHash})`;
+    // Notausgang für „Nur mit Passkey anmelden“ (#2280) und Authenticator (#2260), etwa nach verlorenen Geräten,
+    // verlorenen Wiederherstellungscodes oder einem Umzug ohne altes BETTER_AUTH_SECRET
+    if (passwordHash) {
+      await tx`update "user" set password_login_disabled_at=null, two_factor_enabled=false where id=${request.userId}`;
+      await tx`delete from two_factor where user_id=${request.userId}`;
+    }
     await tx`delete from session`;
     return { applied: true, passwordRequired: false };
   });
@@ -44,6 +51,7 @@ async function main() {
   const { values } = parseArgs({
     options: { konto: { type: "string" }, uebernehmen: { type: "boolean", default: false }, "passwort-stdin": { type: "boolean", default: false } },
   });
+  secretsAusDateien({ namen: ["DATABASE_URL"] });
   if (!process.env.DATABASE_URL || !values.konto)
     throw new Error("Aufruf: local-owner.ts --konto <ID> [--uebernehmen] [--passwort-stdin]; DATABASE_URL muss gesetzt sein.");
   // Nur Pipe/Dateideskriptor; kein Passwort als Argument, keine Ausgabe und kein Echo im Terminal.
@@ -55,7 +63,7 @@ async function main() {
     const result = await prepareLocalOwner(client, { userId: values.konto, apply: values.uebernehmen, password });
     console.log(
       result.applied
-        ? "Lokaler Inhaber vorbereitet. OIDC_ONLY=false setzen und Haben neu starten."
+        ? "Lokaler Inhaber vorbereitet. Im SSO-Modus OIDC_ONLY=false setzen, dann Haben starten."
         : `Prüfung bestanden, nichts geändert.${result.passwordRequired ? " Ein lokales Passwort ist erforderlich." : " Lokale Zugangsdaten sind vorhanden."}`,
     );
   } finally {

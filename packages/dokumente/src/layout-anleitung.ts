@@ -3,7 +3,7 @@ import { LAYOUT_GESTALTUNG, LAYOUT_PFLICHTFELDER, LAYOUT_SCHEMA_VERSION, layoutJ
 import { type FieldInfo, flattenSchema } from "./layout-schema-paths.ts";
 
 /*
- * Anleitung für eigene Belegvorlagen, aus dem Feldvertrag erzeugt: als Skill für KI-Agenten (.claude/skills/belegvorlage)
+ * Anleitung für eigene Belegvorlagen, aus dem Feldvertrag erzeugt: als Skill für KI-Agenten (.agents/skills/belegvorlage)
  * und zum Herunterladen aus Haben. Sie braucht kein Repository; alles, was ein Layout wissen muss, steht darin.
  * Ändert sich der Vertrag, schreibt `bun scripts/feldvertrag/schreiben.ts` Skill und Doku neu (layout-anleitung.test.ts).
  */
@@ -76,7 +76,7 @@ export const GERUEST = `\`\`\`typst
 
 #let ecke = (links: left, mitte: center, rechts: right).at(d.look.logoPosition)
 // „mitte“ meint die Mitte des Blatts: Bei 25 und 20 mm Rand liegt sie 2,5 mm links der Mitte des Satzspiegels
-#if d.at("logo", default: none) != none { place(top + ecke, dx: if ecke == center { -2.5mm } else { 0mm }, image(d.logo, height: d.look.logoHeight * 1mm)) }
+#if d.at("logo", default: none) != none { place(top + ecke, dx: if ecke == center { -2.5mm } else { 0mm }, image(d.logo, height: d.look.logoHeight * 1mm, alt: d.author)) }
 #text(7pt, d.senderLine) \\
 #d.recipient.join("\\n")
 
@@ -122,13 +122,15 @@ Es gibt zwei Arten mit eigenen Feldern: **Beleg** (Rechnung, Storno, Korrektur, 
 
 ## Schriften
 
-Nur diese Schriften sind eingebettet; andere fehlen auf dem Server, und PDF/A verlangt eingebettete Schriften. Die in der Gestaltung gewählte steht in \`d.font\`:
+Eingebaut sind diese Schriften; andere fehlen auf dem Server, außer eigenen (unten), und PDF/A verlangt eingebettete Schriften. Die in der Gestaltung gewählte steht in \`d.font\`:
 
 ${schriften()}
 
+Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung › Layouts › Eigene Schriften hochgeladen hat (OTF oder TTF je Schnitt). Nenne sie mit dem Familiennamen, den Haben in der Liste der Schriften zeigt (so findet Typst sie), etwa \`#set text(font: "Hausschrift")\`. Fehlt eine Familie, setzt Typst eine Ersatzschrift, und Haben nennt sie nach dem Hochladen oder Ersetzen des Layouts und über der Vorschau. Für alle Fälle eine eingebaute dahinter: \`font: ("Hausschrift", d.font.regular)\`.
+
 ## Dateien und Pakete
 
-- Logo und Briefpapier liegen beim Setzen neben der Vorlage, ihre Dateinamen stehen in \`d.logo\` und \`d.background\` (fehlen ohne). Lies sie mit \`image(d.logo)\`, nie mit festem Namen.
+- Logo und Briefpapier liegen beim Setzen neben der Vorlage, ihre Dateinamen stehen in \`d.logo\` und \`d.background\` (fehlen ohne). Lies sie mit \`image(d.logo, alt: d.author)\`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (\`#import "@preview/name:1.2.3"\`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
 - Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.

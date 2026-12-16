@@ -1,3 +1,4 @@
+import { gewinnermittlungImJahr, currentYear } from "@haben/core";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { BereichFragen, StartFrage, UnternehmenFragen } from "../../components/E
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { type Antworten, antwortenAus, erneutDurchgehen, mitBereich, rueckfrageAenderungen, steuerangabenNach } from "../../lib/einrichtung.ts";
 import { useAction } from "../../lib/use-action.ts";
+import { feldMitEigenemFehler } from "../../lib/use-submit-check.ts";
 import { getEinrichtung, saveEinrichtung } from "../../server/functions/einrichtung.ts";
 
 export const Route = createFileRoute("/_app/einrichtung")({
@@ -18,7 +20,7 @@ export const Route = createFileRoute("/_app/einrichtung")({
   component: EinrichtungPage,
 });
 
-const SCHRITTE = ["Dein Unternehmen", "Start in Haben", "Bereiche"] as const;
+const SCHRITTE = ["Dein Unternehmen", "Bereiche"] as const;
 
 function EinrichtungPage() {
   const { stand, locks } = Route.useLoaderData();
@@ -32,7 +34,7 @@ function EinrichtungPage() {
   const [gespeichert, setGespeichert] = useState(false);
   const [schritt, setSchritt] = useState(0);
   const [antworten, setAntworten] = useState<Antworten>(() => antwortenAus(stand));
-  // Steuerberatung und Umzug stehen nirgends gespeichert; sie öffnen nur weitere Angaben
+  // Steuerberatung und Umzug stehen nirgends gespeichert; sie öffnen nur weitere Angaben und Hinweise
   const [steuerberatung, setSteuerberatung] = useState<boolean | null>(erneut && stand.kontenrahmen === "SKR04" ? true : null);
   const [wechsel, setWechsel] = useState<boolean | null>(null);
   const [rueckfrage, setRueckfrage] = useState(false);
@@ -65,6 +67,9 @@ function EinrichtungPage() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Ein getippter Text, der kein Datum ist, meldet sich am Feld; Weiter nähme sonst den Wert davor mit
+    const eigenerFehler = feldMitEigenemFehler(event.currentTarget);
+    if (eigenerFehler) return eigenerFehler.focus();
     if (!letzter) return wechseln(schritt + 1);
     if (geaendert.length > 0) return setRueckfrage(true);
     speichern();
@@ -78,7 +83,7 @@ function EinrichtungPage() {
           <h1>{erneut ? "Fragen zur Einrichtung" : "Haben einrichten"}</h1>
         </div>
       </div>
-      <form className="card form-card form-narrow einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
+      <form className="card form-card einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
         <div className="form-card-head">
           <div className="small muted">
             Schritt {schritt + 1} von {SCHRITTE.length}
@@ -94,17 +99,19 @@ function EinrichtungPage() {
         </div>
         <section className="form-section einrichtung-fragen" aria-labelledby="einrichtung-schritt">
           {schritt === 0 && (
-            <UnternehmenFragen
-              antworten={antworten}
-              setzen={setzen}
-              stand={stand}
-              locks={locks}
-              steuerberatung={steuerberatung}
-              setSteuerberatung={setSteuerberatung}
-            />
+            <>
+              <UnternehmenFragen
+                antworten={antworten}
+                setzen={setzen}
+                stand={stand}
+                locks={locks}
+                steuerberatung={steuerberatung}
+                setSteuerberatung={setSteuerberatung}
+              />
+              <StartFrage wechsel={wechsel} setWechsel={setWechsel} euer={gewinnermittlungImJahr(nachher, currentYear()) === "euer"} />
+            </>
           )}
-          {schritt === 1 && <StartFrage wechsel={wechsel} setWechsel={setWechsel} einzelunternehmen={nachher.rechtsform === "einzelunternehmen"} />}
-          {schritt === 2 && <BereichFragen bereiche={antworten.bereiche} setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))} />}
+          {schritt === 1 && <BereichFragen bereiche={antworten.bereiche} setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))} />}
         </section>
         <NoticeBanner notice={notice} />
         {gespeichert ? (

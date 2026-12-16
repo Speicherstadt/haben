@@ -26,8 +26,8 @@ describe("art", () => {
     expect(art("v0.12.0-rc.1", ["apps/web/drizzle/0400_x.sql"]).vorschlag).toBe("prerelease oder patch");
   });
 
-  it("Migration, ELSTER oder GoBD-Kern: erst ein RC", () => {
-    for (const datei of ["apps/web/drizzle/0400_x.sql", "packages/elster/src/xml.ts", "packages/gobd-kern/src/kette.ts"]) {
+  it("Migration oder ELSTER: erst ein RC", () => {
+    for (const datei of ["apps/web/drizzle/0400_x.sql", "packages/elster/src/xml.ts"]) {
       expect(art("v0.12.0", [datei]).vorschlag).toBe("preminor oder prepatch");
     }
     expect(art("v0.12.0", ["apps/web/drizzle/meta/_journal.json"]).vorschlag).toBe("minor oder patch");

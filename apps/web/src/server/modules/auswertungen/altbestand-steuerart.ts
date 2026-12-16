@@ -24,15 +24,30 @@ export function fastbillTaxType(t: string): string {
 }
 
 /**
+ * MOCO kennt je Rechnung nur die Schalter vat.reverse_charge und vat.intra_eu
+ * (https://everii-group.github.io/mocoapp-api-docs/sections/invoices.html). Sie unterscheiden weder Lieferung von sonstiger
+ * Leistung noch EU von Drittland und bleiben deshalb unbekannt („moco:eu“). Ohne beide Schalter, aber mit 0 % ist es ebenso
+ * offen, ob die Leistung nicht steuerbar (§ 3a Abs. 2 UStG, etwa in die Schweiz) oder steuerfrei (§ 4 UStG) war („moco:0“);
+ * als regulär zählte sie sonst im Gesamtumsatz nach § 19 Abs. 3 UStG mit. Sonst gilt die Rechnung als regulär.
+ */
+function mocoTaxType(t: string): string {
+  return `case when coalesce(${t}.raw->'vat'->>'reverse_charge', 'false') = 'true' or coalesce(${t}.raw->'vat'->>'intra_eu', 'false') = 'true'
+        then 'moco:eu'
+        when coalesce(nullif(${t}.raw->'vat'->>'tax', ''), nullif(${t}.raw->>'tax', ''), '0')::numeric = 0 then 'moco:0'
+        else 'net' end`;
+}
+
+/**
  * Steuerart aus der gespeicherten API-Antwort, in den Werten von Lexoffice. Lexoffice: Rechnungsmodul unter taxConditions,
  * Buchhaltungsbelege direkt. sevDesk: Steuerregel (Update 2.0), sonst die ältere taxType. Die Kennzahlen nennt die
  * OpenAPI (https://api.sevdesk.de/openapi.yaml, „VAT rules“): 5 „Reverse Charge gem. §13b UStG (field 60)“ Kz 60,
  * 21 „Reverse Charge gem. §18b UStG (field 21)“ Kz 21, 17 „Nicht im Inland steuerbare Leistung“ (alt taxType noteu)
  * Kz 45, im DATEV-Export auf SKR03 8338 (#472), 18 bis 20 One-Stop-Shop außerhalb der Voranmeldung; eine eigene Steuerart (taxType custom) ordnet
- * sevdesk-steuerarten.ts über ihre Kennzahlen zu. FastBill: VAT_CASE.
+ * sevdesk-steuerarten.ts über ihre Kennzahlen zu. FastBill: VAT_CASE. MOCO: vat (mocoTaxType).
  */
 export function taxTypeOf(t: string) {
   return sql.raw(`case when ${t}.source = 'fastbill' then ${fastbillTaxType(t)}
+    when ${t}.source = 'moco' then ${mocoTaxType(t)}
     when ${t}.source = 'sevdesk' then
       case coalesce(${t}.raw->'taxRule'->>'id', '')
         when '1' then 'net' when '2' then 'thirdPartyCountryDelivery' when '3' then 'intraCommunitySupply'

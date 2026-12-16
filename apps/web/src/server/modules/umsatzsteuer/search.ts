@@ -1,5 +1,6 @@
 import { dueDate } from "@haben/core";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -89,7 +90,8 @@ export interface ZmSubmissionHit {
   id: string;
   year: number;
   month: number;
-  kind: (typeof schema.zmSubmissions.$inferSelect)["kind"];
+  /** „vermerk“: Abgabe außerhalb von Haben (zm-vermerk.ts), sonst der Vorgang der Übermittlung */
+  kind: (typeof schema.zmSubmissions.$inferSelect)["kind"] | "vermerk";
   ok: boolean;
   code: number;
   createdAt: Date;
@@ -97,18 +99,46 @@ export interface ZmSubmissionHit {
 
 /**
  * Zusammenfassende Meldungen für die Befehlspalette (#617): Zeitraum, je Zeitraum einmal (Entscheidung zu #1038) mit dem
- * maßgeblichen Stand: die letzte erfolgreiche Übermittlung, sonst der letzte Versuch.
+ * maßgeblichen Stand: die letzte erfolgreiche Übermittlung oder der Vermerk der Abgabe außerhalb von Haben (#2727), sonst
+ * der letzte Versuch.
  */
 function zmSubmissionsPart(period: Period, limit: number) {
   const zm = schema.zmSubmissions;
+  const f = schema.zmFilings;
+  const stand = unionAll(
+    db
+      .select({
+        id: zm.id,
+        year: zm.year,
+        month: zm.month,
+        kind: sql<ZmSubmissionHit["kind"]>`${zm.kind}`.as("kind"),
+        ok: zm.ok,
+        code: zm.code,
+        createdAt: zm.createdAt,
+        gilt: sql<boolean>`${zm.kind} = 'send' and ${zm.ok}`.as("gilt"),
+      })
+      .from(zm),
+    db
+      .select({
+        id: f.id,
+        year: f.year,
+        month: f.month,
+        kind: sql<ZmSubmissionHit["kind"]>`'vermerk'`.as("kind"),
+        ok: sql<boolean>`true`.as("ok"),
+        code: sql<number>`0`.as("code"),
+        createdAt: f.createdAt,
+        gilt: sql<boolean>`true`.as("gilt"),
+      })
+      .from(f),
+  ).as("zm_stand");
   return searchPart(
-    { id: zm.id, year: zm.year, month: zm.month, kind: zm.kind, ok: zm.ok, code: zm.code, createdAt: zm.createdAt },
+    { id: stand.id, year: stand.year, month: stand.month, kind: stand.kind, ok: stand.ok, code: stand.code, createdAt: stand.createdAt },
     (fields) =>
       db
-        .selectDistinctOn([zm.year, zm.month], fields)
-        .from(zm)
-        .where(period.month ? and(eq(zm.year, period.year), eq(zm.month, period.month)) : eq(zm.year, period.year))
-        .orderBy(desc(zm.year), desc(zm.month), sql`(${zm.kind} = 'send' and ${zm.ok}) desc`, desc(zm.createdAt))
+        .selectDistinctOn([stand.year, stand.month], fields)
+        .from(stand)
+        .where(period.month ? and(eq(stand.year, period.year), eq(stand.month, period.month)) : eq(stand.year, period.year))
+        .orderBy(desc(stand.year), desc(stand.month), desc(stand.gilt), desc(stand.createdAt))
         .limit(limit + 1),
     (rows): { hits: ZmSubmissionHit[]; more: boolean } => firstHits(rows, limit),
   );

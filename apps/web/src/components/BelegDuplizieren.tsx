@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import type { getDocumentDetail } from "../server/functions/documents.ts";
 import { duplicateDocumentFn } from "../server/functions/documents.ts";
 import { BELEG_DATEITYPEN } from "./DocumentUpload.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { UploadButton } from "./UploadButton.tsx";
 
 type Detail = Awaited<ReturnType<typeof getDocumentDetail>>;
 
@@ -15,7 +14,7 @@ type Detail = Awaited<ReturnType<typeof getDocumentDetail>>;
 export type DuplikatZiel = { dupliziert?: string; vorhanden?: boolean };
 
 /**
- * Beleg duplizieren (#1295): `knopf` wählt die neue Datei, der Server legt damit einen Entwurf mit den gespeicherten
+ * Beleg duplizieren (#1295): `waehlen` öffnet die Dateiauswahl hinter `input` (im Menü `⋯` des Seitenkopfs), um die neue Datei zu wählen; der Server legt damit einen Entwurf mit den gespeicherten
  * Feldern dieses Belegs an, `weiter` führt hin. Mit ungespeicherten Änderungen (`dirty`) entsteht nichts: Dupliziert würde
  * der gespeicherte Stand, und beim Wechsel gingen die Änderungen verloren. `hinweise` stehen unter dem Seitenkopf, nicht in
  * der Knopfzeile: ein Fehler, nur beim Beleg, an dem er entstand, und auf der Zielseite (`ziel`) der Hinweis zum Duplikat.
@@ -39,10 +38,24 @@ export function useBelegDuplizieren(data: Detail, ziel: DuplikatZiel, dirty: boo
       weiter(result.id, result.duplicate ? { vorhanden: true } : { dupliziert: id });
     });
   }
-  const knopf = (
-    <UploadButton accept={BELEG_DATEITYPEN} disabled={busy} inputLabel="Datei für das Duplikat" onFiles={onFiles}>
-      Beleg duplizieren
-    </UploadButton>
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Verborgen wie bei UploadButton; den Weg dorthin bietet ein Punkt im Menü `⋯`
+  const input = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept={BELEG_DATEITYPEN}
+      disabled={busy}
+      className="visually-hidden"
+      aria-label="Datei für das Duplikat"
+      aria-hidden="true"
+      tabIndex={-1}
+      onChange={(event) => {
+        const files = [...(event.currentTarget.files ?? [])];
+        event.currentTarget.value = "";
+        if (files.length > 0) onFiles(files);
+      }}
+    />
   );
   // Ein übernommener Vorsteueranteil weicht von den Firmendaten ab; nach deren Änderung passt er womöglich nicht mehr
   const anteil = data.document.vorsteuerAnteil !== null || data.amounts.some((a) => a.vorsteuerAnteil !== null);
@@ -52,7 +65,7 @@ export function useBelegDuplizieren(data: Detail, ziel: DuplikatZiel, dirty: boo
       <DuplikatHinweis ziel={ziel} entwurf={data.document.status === "neu"} anteil={anteil} />
     </>
   );
-  return { knopf, hinweise };
+  return { input, waehlen: () => inputRef.current?.click(), busy, hinweise };
 }
 
 /** Hinweis auf dem neuen Entwurf (solange er nicht gebucht ist) oder auf dem Beleg, dem die gewählte Datei schon gehört */

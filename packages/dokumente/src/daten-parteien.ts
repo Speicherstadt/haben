@@ -1,5 +1,6 @@
-import type { Invoice, PartyIdentification } from "@firsttris/erechnung/modell";
+import type { Invoice, PartyIdentification } from "@speicherstadt/einvoice/model";
 import { collectedByDirectDebit } from "./format.ts";
+import { TEXTS } from "./i18n.ts";
 import { legalLine } from "./pdf.ts";
 import type { InvoiceDocument } from "./types.ts";
 
@@ -9,10 +10,12 @@ import type { InvoiceDocument } from "./types.ts";
  * Verkäufer als juristische Person (BG-4): Name (BT-27), bei GmbH und UG die Handelsregisternummer als Kennung aus
  * einem amtlichen Register (BT-30, ohne Schema: ISO/IEC 6523 kennt das deutsche Handelsregister nicht) und die
  * Pflichtangaben nach § 35a GmbHG als „Seller additional legal information“ (BT-33, in CII ram:Description).
+ * Die WEEE-Reg.-Nr. (§ 6 ElektroG) hängt ebenfalls an BT-33, bei GmbH und UG nach „ · “, beim Einzelunternehmen allein.
  * Quelle: EN 16931-1, Semantisches Datenmodell, BG-4.
  */
 function sellerLegalEntity(seller: InvoiceDocument["seller"]) {
-  const legal = legalLine(seller.legalInfo);
+  const weee = seller.weeeNummer ? `${TEXTS.de.weee} ${seller.weeeNummer}` : null;
+  const legal = [legalLine(seller.legalInfo), weee].filter(Boolean).join(" · ") || null;
   return {
     "cbc:RegistrationName": seller.name,
     ...(seller.legalInfo?.registerNumber ? { "cbc:CompanyID": seller.legalInfo.registerNumber } : {}),
@@ -80,6 +83,8 @@ export function buyerParty(doc: InvoiceDocument, outOfScope: boolean): Invoice["
       ? { "cbc:EndpointID": buyer.leitwegId, "cbc:EndpointID@schemeID": "0204" as const }
       : {};
 
+  // Belege ohne kontaktEmail (vor #912) nehmen die BT-49-Adresse wie bisher
+  const kontaktEmail = buyer.kontaktEmail ?? buyer.email;
   return {
     "cac:Party": {
       ...buyerEndpoint,
@@ -93,12 +98,12 @@ export function buyerParty(doc: InvoiceDocument, outOfScope: boolean): Invoice["
       },
       ...(buyer.ustId && !outOfScope ? { "cac:PartyTaxScheme": { "cbc:CompanyID": buyer.ustId, "cac:TaxScheme": { "cbc:ID": "VAT" } } } : {}),
       "cac:PartyLegalEntity": { "cbc:RegistrationName": buyer.name },
-      // BT-56 Ansprechpartner des Käufers (#424), BT-58 die E-Mail des Kontakts wie bisher; Reihenfolge laut Schema: Name vor E-Mail
-      ...(buyer.email || buyer.ansprechpartner
+      // BT-56 Ansprechpartner des Käufers (#424), BT-58 die Kontakt-E-Mail (#912); Reihenfolge laut Schema: Name vor E-Mail
+      ...(kontaktEmail || buyer.ansprechpartner
         ? {
             "cac:Contact": {
               ...(buyer.ansprechpartner ? { "cbc:Name": buyer.ansprechpartner.name } : {}),
-              ...(buyer.email ? { "cbc:ElectronicMail": buyer.email } : {}),
+              ...(kontaktEmail ? { "cbc:ElectronicMail": kontaktEmail } : {}),
             },
           }
         : {}),

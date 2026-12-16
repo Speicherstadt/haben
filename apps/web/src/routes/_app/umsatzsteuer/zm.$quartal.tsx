@@ -2,16 +2,19 @@ import { formatEuro, parsePeriodKey, periodKey, periodLabel, type VatPeriod, ZM_
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
-import { OutcomeStatus } from "../../../components/Status.tsx";
+import { type HistoryEntry, HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { Tag } from "../../../components/Status.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { ELSTER_KIND_LABEL, elsterNotice, type ElsterKind } from "../../../lib/elster.ts";
-import { formatDate, formatDateTime, formatLongDate } from "../../../lib/format.ts";
+import { formatDate, formatLongDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getZm, submitZmMeldung } from "../../../server/functions/zm.ts";
+import { ZmVermerkAbschnitt } from "../../../components/umsatzsteuer/ZmAbgabeVermerken.tsx";
 import { ZmBestaetigung } from "../../../components/umsatzsteuer/ZmBestaetigung.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 export const Route = createFileRoute("/_app/umsatzsteuer/zm/$quartal")({
   loader: ({ params }) => {
@@ -101,10 +104,12 @@ function ZmPage() {
             <ZeilenTable zeilen={data.zeilen} caption={`Meldezeilen ${periodLabel(data.period)}`} />
           )}
           {data.quellen.length > 0 && (
-            <details>
-              <summary>Rechnungen dazu ({data.quellen.length})</summary>
-              <table>
-                <caption className="visually-hidden">Rechnungen der Meldung</caption>
+            // Offen, nicht eingeklappt (#355): Die Rechnungen braucht der Abgleich mit den Meldezeilen
+            <>
+              <h3 id="zm-rechnungen-heading" className="zm-rechnungen-titel">
+                Rechnungen dazu <span className="small muted">({data.quellen.length})</span>
+              </h3>
+              <table aria-labelledby="zm-rechnungen-heading">
                 <thead>
                   <tr>
                     <th>Datum</th>
@@ -129,7 +134,7 @@ function ZmPage() {
                   ))}
                 </tbody>
               </table>
-            </details>
+            </>
           )}
           {data.bestaetigung.moeglich && data.zeilen.length > 0 && <ZmBestaetigung period={data.period} offen={data.bestaetigung.offen} />}
         </section>
@@ -166,6 +171,7 @@ function ZeilenTable({ zeilen, caption }: { zeilen: readonly Zeile[]; caption: s
 function ZmSenden({ data }: { data: Data }) {
   const router = useRouter();
   const submit = useServerFn(submitZmMeldung);
+  const abwarten = useElsterAuftrag();
   const action = useAction();
   const { naechste } = data;
   const fehler = data.issues.some((i) => i.tone === "error");
@@ -173,7 +179,7 @@ function ZmSenden({ data }: { data: Data }) {
 
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await submit({ data: { period: data.period, kind, pin } });
+      const result = await abwarten(submit({ data: { period: data.period, kind, pin } }));
       await router.invalidate();
       action.setNotice(elsterNotice(kind, result, naechste.berichtigt ? "Berichtigung an das BZSt übermittelt." : "Meldung an das BZSt übermittelt."));
     });
@@ -182,11 +188,11 @@ function ZmSenden({ data }: { data: Data }) {
     <div className="stack">
       {data.sent && (
         <section className="card" aria-labelledby="zm-status-heading">
-          <h2 id="zm-status-heading">Übermittelt</h2>
+          <h2 id="zm-status-heading">{data.vermerk && data.submissions.every((s) => s.kind !== "send" || !s.ok) ? "Abgegeben" : "Übermittelt"}</h2>
           <p className="small" style={{ margin: 0 }}>
             {nichtsZuSenden
               ? "Die Meldung ist beim BZSt und stimmt mit den Rechnungen überein. Ändert sich etwas, sendest du hier eine Berichtigung."
-              : "Seit der Übermittlung haben sich Zeilen geändert. Berichtige die Meldung innerhalb eines Monats (§ 18a Abs. 10 UStG); gesendet werden nur diese Zeilen, eine entfallene mit 0 €."}
+              : `Seit der Abgabe haben sich Zeilen geändert. Berichtige die Meldung innerhalb eines Monats (§ 18a Abs. 10 UStG); gesendet werden nur diese Zeilen, eine entfallene mit 0 €.${data.vermerk ? " Hast du monatlich gemeldet, berichtige die Monatsmeldung dort, wo du sie abgegeben hast: Haben berichtigt nur das Quartal." : ""}`}
           </p>
           {!nichtsZuSenden && <ZeilenTable zeilen={naechste.zeilen} caption="Zeilen der Berichtigung" />}
         </section>
@@ -208,29 +214,44 @@ function ZmSenden({ data }: { data: Data }) {
           onSubmit={onSubmit}
         />
       )}
-      {data.submissions.length > 0 && (
+      {!data.sent && data.zeilen.length > 0 && (
+        <ZmVermerkAbschnitt period={data.period} zeilen={data.zeilen} gesperrt={fehler || !data.herstellerIdConfigured} />
+      )}
+      {(data.submissions.length > 0 || data.vermerk) && (
         <section className="card" aria-labelledby="zm-verlauf-heading">
           <h2 id="zm-verlauf-heading">Verlauf</h2>
-          <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
-            {data.submissions.map((entry) => (
-              <li key={entry.id}>
-                {ELSTER_KIND_LABEL[entry.kind]}
-                {entry.berichtigt ? " (Berichtigung)" : ""} <OutcomeStatus ok={entry.ok}>{entry.ok ? "OK" : `Fehler ${entry.code}`}</OutcomeStatus> ·{" "}
-                {formatDateTime(entry.createdAt)} · {entry.zeilen.length} {entry.zeilen.length === 1 ? "Zeile" : "Zeilen"}
-                {entry.transferTicket ? ` · Ticket ${entry.transferTicket}` : ""}
-                {entry.hasPdf && (
-                  <>
-                    {" · "}
-                    <a href={`/api/protokoll/${entry.id}`} target="_blank" rel="noreferrer">
-                      Protokoll
-                    </a>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+          <HistoryList entries={zmHistory(data)} />
         </section>
       )}
     </div>
   );
+}
+
+const zeilenZahl = (n: number) => `${n} ${n === 1 ? "Zeile" : "Zeilen"}`;
+
+/** Ein Vermerk der Abgabe außerhalb von Haben zuerst (wie in der Voranmeldung, bleibt beim Kürzen sichtbar), danach jeder Versuch über ERiC */
+function zmHistory(data: Data): HistoryEntry[] {
+  const submissions = data.submissions.map(
+    (entry): HistoryEntry => ({
+      id: entry.id,
+      title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
+      facts: [zeilenZahl(entry.zeilen.length), entry.transferTicket && `Ticket ${entry.transferTicket}`],
+      error: outcomeError(entry),
+      protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+      status: outcomeStatus(entry.ok, entry.createdAt),
+    }),
+  );
+  if (!data.vermerk) return submissions;
+  const vermerk: HistoryEntry = {
+    id: data.vermerk.id,
+    title: (
+      <>
+        Abgabe vermerkt <Tag>außerhalb von Haben</Tag>
+      </>
+    ),
+    facts: [zeilenZahl(data.vermerk.zeilen.length), `Kennung ${data.vermerk.kennung}`],
+    protocolHref: `/api/protokoll/${data.vermerk.id}`,
+    status: { label: "Abgegeben", tone: "ok", detail: formatDate(data.vermerk.filedOn) },
+  };
+  return [vermerk, ...submissions];
 }

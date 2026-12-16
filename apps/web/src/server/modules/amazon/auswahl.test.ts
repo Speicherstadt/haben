@@ -8,6 +8,17 @@ const wahl = (reports: ReturnType<typeof r>[], offen: [string, LetzterVersuch][]
 const ids = (reports: { reportId: string }[]) => reports.map((x) => x.reportId);
 
 describe("Auswahl der Amazon-Reports vor dem Download", () => {
+  it("arbeitet nach Beginn des Abrechnungszeitraums ab, nicht nach Erzeugung (Amazon erzeugt alte Abrechnungen neu)", () => {
+    const mit = (id: string, erzeugt: string, start: string) => ({ ...r(id, erzeugt), dataStartTime: start });
+    const a = wahl([
+      mit("NEU", "2026-11-19T21:00:00+00:00", "2026-11-15T21:09:32+00:00"),
+      mit("ALT", "2026-11-19T21:05:00+00:00", "2026-09-06T21:09:32+00:00"),
+      mit("MITTE", "2026-11-19T21:02:00+00:00", "2026-10-18T21:09:32+00:00"),
+      r("OHNE", "2026-11-30T00:00:00+00:00"),
+    ]);
+    expect(ids(a.zuLaden)).toEqual(["ALT", "MITTE", "NEU", "OHNE"]);
+  });
+
   it("lädt zuerst nie versuchte, dann Reports mit Fehler, je ältester zuerst", () => {
     const a = wahl(
       [r("A", "2026-11-01T00:00:00Z"), r("B", "2026-11-02T00:00:00Z"), r("C", "2026-11-03T00:00:00Z"), r("D", "2026-11-04T00:00:00Z")],

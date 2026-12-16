@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/routeTree.gen.ts", "!**/test-fixtures"]
+    "includes": ["**", "!**/routeTree.gen.ts", "!**/test-fixtures", "!.claude/skills"]
   },
   "formatter": {
     "enabled": true,
@@ -10,8 +10,8 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 160,
-    // CSS und Markdown bleiben wie geschrieben (kompakte Regeln, Tabellen der Doku); drizzle/meta erzeugt drizzle-kit
-    "includes": ["**/*.{js,mjs,cjs,ts,tsx,json,jsonc}", "!apps/web/drizzle/meta/**"]
+    // CSS und Markdown bleiben wie geschrieben (kompakte Regeln, Tabellen der Doku); drizzle/meta erzeugt drizzle-kit, .werkbank.json der Sync der Werkbank
+    "includes": ["**/*.{js,mjs,cjs,ts,tsx,json,jsonc}", "!apps/web/drizzle/meta/**", "!**/.werkbank.json"]
   },
   "javascript": {
     "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all", "arrowParentheses": "always" }
@@ -21,9 +21,12 @@
   "plugins": [
     "./scripts/felder/kein-label-field.grit",
     "./scripts/felder/keine-nackte-auswahl.grit",
+    "./scripts/felder/kein-form-ohne-novalidate.grit",
     "./scripts/tabellen/keine-nackte-tabelle.grit",
     "./scripts/einheiten/kein-as-einheit.grit",
-    "./scripts/warten/keine-feste-wartezeit.grit"
+    "./scripts/warten/keine-feste-wartezeit.grit",
+    "./scripts/karten/keine-eigene-breite.grit",
+    "./scripts/links/neuer-tab-nur-ueber-baustein.grit"
   ],
   "linter": {
     "enabled": true,

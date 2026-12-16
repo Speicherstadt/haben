@@ -2,7 +2,8 @@ import { lohnabrechnung, lohnkonto, type LohnStammdaten } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildLohnabrechnungPdf, type LohnabrechnungDocument, lohnabrechnungPdfData } from "./lohnabrechnung.ts";
 import { buildLohnkontoPdf, lohnkontoPdfData } from "./lohnkonto.ts";
-import { draftLayers } from "./test-pdf.ts";
+import { BEISPIEL_PNG } from "./layout-beispiele.ts";
+import { draftLayers, lesbar } from "./test-pdf.ts";
 
 const GGF: LohnStammdaten = {
   art: "ggf",
@@ -126,6 +127,12 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect((await draftLayers(buildLohnabrechnungPdf(dokument(GGF, { entwurf: true })))).every((l) => l.marked && l.overContent)).toBe(true);
     expect((await draftLayers(buildLohnabrechnungPdf(dokument(GGF, { entwurf: false })))).some((l) => l.marked)).toBe(false);
   });
+
+  it("Titel als Überschrift H1 und im Fenster, das Logo mit dem Namen des Arbeitgebers als Alternativtext (#2399, #2497)", async () => {
+    const d = { ...dokument(GGF), logo: { data: BEISPIEL_PNG, format: "png" as const } };
+    const data = lohnabrechnungPdfData(d);
+    expect(await lesbar(buildLohnabrechnungPdf(d))).toEqual({ h1: [data.title], bilder: [data.author], fenstertitel: true });
+  });
 });
 
 describe("Lohnkonto als PDF", () => {
@@ -174,5 +181,12 @@ describe("Lohnkonto als PDF", () => {
 
   it("erzeugt ein PDF/A-3b", () => {
     expect(Buffer.from(buildLohnkontoPdf(doc)).toString("latin1").slice(0, 5)).toBe("%PDF-");
+  });
+
+  it("Titel und Untertitel aus einer Zeile zusammen als Überschrift H1, der Titel im Fenster (#2399, #2497)", async () => {
+    const { title, untertitel } = lohnkontoPdfData(doc);
+    const { h1, fenstertitel } = await lesbar(buildLohnkontoPdf(doc));
+    expect(fenstertitel).toBe(true);
+    expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual([`${title} ${untertitel}`]);
   });
 });

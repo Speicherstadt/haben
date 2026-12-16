@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  FILE_PREVIEW,
   PIN_DEFAULT_WIDTH,
   PIN_MIN_WIDTH,
   PREVIEW_MODE_KEY,
@@ -34,6 +35,26 @@ describe("previewLayout", () => {
 
   it("zeigt vor der ersten Messung die Überblendung", () => {
     expect(previewLayout("angeheftet", null)).toEqual({ canPin: false, pinned: false });
+  });
+});
+
+describe("previewLayout für den Beleg", () => {
+  it("heftet im 1024 px breiten Fenster mit eingeklappter Leiste an, mit ausgeklappter nicht", () => {
+    // Arbeitsfläche: 1024 − 64 bzw. 232 px Leiste − 2 × 40 px Rand
+    expect(previewLayout(null, 880, FILE_PREVIEW)).toEqual({ canPin: true, pinned: true });
+    expect(previewLayout(null, 712, FILE_PREVIEW)).toEqual({ canPin: false, pinned: false });
+  });
+
+  it("folgt der eigenen Wahl, ausgeblendet bleibt ausgeblendet", () => {
+    expect(previewLayout("ueberblendung", 1128, FILE_PREVIEW).pinned).toBe(false);
+  });
+
+  it("merkt sich die Wahl getrennt von Rechnung und Angebot", () => {
+    const values = new Map<string, string>();
+    const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, v) };
+    writePreviewMode(storage, "ueberblendung", FILE_PREVIEW.key);
+    expect(readPreviewMode(storage)).toBeNull();
+    expect(readPreviewMode(storage, FILE_PREVIEW.key)).toBe("ueberblendung");
   });
 });
 
@@ -73,7 +94,7 @@ describe("gespeicherte Wahl", () => {
 describe("returnsFocusOnClose", () => {
   const body = { name: "body" };
   const inOverlay = { name: "Schließen" };
-  const formField = { name: "Beschreibung Position 1" };
+  const formField = { name: "Bezeichnung Position 1" };
   const overlayContains = (el: unknown) => el === inOverlay;
 
   it("holt den Fokus aus der Leiste oder von nirgends zurück auf den Auslöser", () => {

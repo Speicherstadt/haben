@@ -30,8 +30,7 @@ const outgoing = (date: string, to: string, iban: string, purpose: string, amoun
   "",
 ];
 
-const einvoice = () =>
-  new TextEncoder().encode(readFileSync(new URL("../../../../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8"));
+const einvoice = () => new TextEncoder().encode(readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8"));
 
 describe.skipIf(!testDatabaseUrl)("Abweichende IBAN der E-Rechnung am Beleg (Postgres, #410)", () => {
   let bank: typeof import("./index.ts");
@@ -81,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Abweichende IBAN der E-Rechnung am Beleg (Pos
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "RE-2026-0815.xml" });
     await documents.updateDocument(actor, id, {
       supplierName: "Netzwerk Hosting GmbH",
-      supplierUstId: "DE987654321",
+      supplierUstId: "DE987654328",
       supplierContactId: contactId,
       invoiceNumber: "RE-2026/0815",
       documentDate: "2026-09-15",

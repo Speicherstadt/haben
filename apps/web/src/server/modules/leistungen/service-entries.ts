@@ -1,5 +1,5 @@
 import { inCents } from "@haben/core";
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -150,6 +150,7 @@ export async function serviceSummaryOfContact(contactId: string): Promise<{ entr
 }
 
 export interface EntryCustomer {
+  eintraege: number;
   id: string;
   name: string;
   hourlyRateCents: number | null;
@@ -160,10 +161,13 @@ export interface EntryCustomer {
 /** Die Kunden der Seite: alle aktiven und die archivierten oder nicht mehr als Kunde geführten, bei denen noch Einträge liegen; nach Name */
 export async function listEntryCustomers(): Promise<EntryCustomer[]> {
   const c = schema.contacts;
+  const eintraege = count(schema.serviceEntries.id);
   const rows = await db
-    .select({ id: c.id, name: c.name, hourlyRateCents: c.hourlyRateCents, archivedAt: c.archivedAt, isCustomer: c.isCustomer })
+    .select({ eintraege, id: c.id, name: c.name, hourlyRateCents: c.hourlyRateCents, archivedAt: c.archivedAt, isCustomer: c.isCustomer })
     .from(c)
-    .where(or(and(eq(c.isCustomer, true), isNull(c.archivedAt)), sql`${c.id} in (select ${schema.serviceEntries.contactId} from ${schema.serviceEntries})`))
+    .leftJoin(schema.serviceEntries, eq(schema.serviceEntries.contactId, c.id))
+    .groupBy(c.id)
+    .having(or(and(eq(c.isCustomer, true), isNull(c.archivedAt)), sql`${eintraege} > 0`))
     .orderBy(asc(c.name));
   return rows.map(({ archivedAt, isCustomer, ...rest }) => ({ ...rest, inactive: archivedAt !== null || !isCustomer }));
 }

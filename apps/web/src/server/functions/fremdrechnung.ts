@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
-import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
-import { assertOutgoingOpen, markOutgoingAdopted } from "../modules/belege/index.ts";
+import { kleinunternehmerStand as kleinunternehmerAenderungen, listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
+import { assertOutgoingOpen, markOutgoingAdopted, outgoingEntry } from "../modules/belege/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import {
   adoptForeignCancellationFile,
@@ -24,17 +25,23 @@ function fileOf(data: unknown): File {
   return file;
 }
 
-/** Vorschlag aus der Datei (E-Rechnung, falls eingebettet) und die Kunden zur Auswahl; gespeichert wird nichts */
+/**
+ * Vorschlag aus der Datei (E-Rechnung, falls eingebettet) und die Kunden zur Auswahl; gespeichert wird nichts. Wartet die Datei
+ * unter „Zu übernehmen“ (Feld `postfach`), kommen die Angaben dazu, die ein Fremdsystem über die REST-API mitgeschickt hat.
+ */
 export const readForeignInvoice = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((data: unknown) => fileOf(data))
+  .validator((data: unknown) => ({ file: fileOf(data), postfach: postfachOf(data) }))
   .handler(async ({ data }) => {
-    const bytes = new Uint8Array(await data.arrayBuffer());
+    const bytes = new Uint8Array(await data.file.arrayBuffer());
+    const angaben = data.postfach ? ((await outgoingEntry(data.postfach))?.angaben ?? null) : null;
     return {
-      proposal: await foreignInvoiceProposal({ bytes, filename: data.name, mimeType: data.type }),
+      proposal: await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben),
       customers: await listContactChoices("kunde"),
       /** Bestimmt, welche Steuerbehandlungen das Formular anbietet */
       kleinunternehmer: (await loadCompany()).kleinunternehmer,
+      /** Nach dem Wechsel zur Regelbesteuerung: § 19 für eine Leistung aus der Kleinunternehmerzeit (#2014) */
+      kleinunternehmerStand: await kleinunternehmerAenderungen(),
     };
   });
 
@@ -51,9 +58,13 @@ function fileWithJson(data: unknown, feld: string): { file: File; parsed: unknow
 }
 
 /** Kommt die Datei aus dem Postfach, steht im Feld `postfach` der Eintrag, der danach als übernommen gilt */
+/** Der wartende Eintrag unter „Zu übernehmen“, aus dem die Datei kommt; ohne Eintrag null */
 function postfachOf(data: unknown): string | null {
   const postfach = (data as FormData).get("postfach");
-  return typeof postfach === "string" && postfach ? postfach : null;
+  if (postfach === null || postfach === "") return null;
+  const parsed = z.uuid().safeParse(postfach);
+  if (!parsed.success) throw new UserError("Unbekannter Eintrag unter „Zu übernehmen“.");
+  return parsed.data;
 }
 
 /** Der Eintrag im Postfach wird in derselben Transaktion erledigt, die bucht */

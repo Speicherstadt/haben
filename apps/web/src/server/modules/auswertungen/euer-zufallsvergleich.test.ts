@@ -117,7 +117,10 @@ const KONTROLLE_VOR_DEM_FIX: Record<number, [Record<string, number>, number]> = 
   10: [{ "ausgabe:sonstiges": -6_913 }, 0],
   11: [{ "ausgabe:geldverkehr": 20_231, "ausgabe:sonstiges": 2_070 }, 0],
   15: [{ "ausgabe:bewirtung": 11_367, "ausgabe:sonstiges": 1_164, vorsteuer: 624 }, 4_872],
-  16: [{ "ausgabe:bewirtung": -1_338, vorsteuer: -134 }, -574],
+  // Gutschrift Bewirtung 7 %, 25,50 € netto, 25 % privat: Seit dem Privatanteil vom Brutto (#1975, docs/adr/
+  // privatanteil-rundung.md) sind 6,82 € privat (6,37 € netto, 0,45 € Steuer) statt 6,38 € + 0,45 €, betrieblich also
+  // 19,13 € statt 19,12 € netto und 70 % davon 13,39 € statt 13,38 €; die Vorsteuer bleibt
+  16: [{ "ausgabe:bewirtung": -1_339, vorsteuer: -134 }, -574],
   18: [{ "ausgabe:geldverkehr": 6_984 }, 0],
 };
 

@@ -4,6 +4,8 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { BankError, recordRefusedBatch, storeBatch } from "../bank/index.ts";
 import type { Lieferung } from "./adapter.ts";
+import { erneuereZugang } from "./zugang-erneuern.ts";
+import { bereinigeOAuth } from "./oauth.ts";
 import { abrufFaellig, type Rhythmus } from "./regeln.ts";
 import { alleVerbindungen, kontoDerVerbindung, ladeVerbindung, type Verbindung, ZahlungsdienstleisterError } from "./verbindungen.ts";
 
@@ -60,7 +62,8 @@ async function abrufenEinmal(actor: string, id: string, now: Date): Promise<Abru
   const fenster = adapter.fenster(row.fetchFrom, now);
   let neuerStart = adapter.standNachFehler === "bisher" ? row.fetchFrom : fenster.dateFrom;
   try {
-    const lieferung = await adapter.holen(verbindung.zugang, verbindung.config, { ...fenster, accountId: row.accountId, now });
+    const zugang = adapter.zugangErneuern ? await erneuereZugang(actor, id, now) : verbindung.zugang;
+    const lieferung = await adapter.holen(zugang, verbindung.config, { ...fenster, accountId: row.accountId, now });
     result.entries = lieferung.eintraege;
     result.messages.push(...lieferung.hinweise);
     const konto = await kontoDerVerbindung(actor, row);
@@ -116,6 +119,7 @@ export interface Zeitplanergebnis {
 
 /** Automatischer Abruf aller Verbindungen: jede, deren letzter Anlauf lange genug her ist */
 export async function runDuePspSyncs(now = new Date()): Promise<Zeitplanergebnis> {
+  await bereinigeOAuth("system:pspabruf", now);
   const summary: Zeitplanergebnis = { synced: 0, added: 0, messages: [], errors: [] };
   for (const row of await alleVerbindungen()) {
     const letzter = row.lastSyncAt ? { zeit: row.lastSyncAt, fehlgeschlagen: row.lastError !== null } : null;

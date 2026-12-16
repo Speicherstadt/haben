@@ -9,6 +9,7 @@ import { envSchreiben, envSetzen, envWerte } from "./env-datei.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { caddyBlock, netzFuer, proxyDir, proxyEintragen, proxyStarten } from "./proxy.ts";
 import { type NeuAngaben, pruefeAngaben, pruefeTrennung } from "./pruefen.ts";
+import { imagesSetzen, neuesteVersion } from "./version.ts";
 import { wartenAufApp } from "./zustand.ts";
 
 function zufall(bytes: number): Uint8Array {
@@ -39,8 +40,15 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
     ["BACKUP_HOST", projekt],
   ];
   if (a.herstellerId !== undefined) werte.push(["ELSTER_HERSTELLER_ID", a.herstellerId]);
+  if (a.backupZeit !== undefined) werte.push(["BACKUP_TIME", a.backupZeit]);
+  if (a.fintsProduktId !== undefined) werte.push(["FINTS_PRODUKT_ID", a.fintsProduktId]);
   if (a.firmenname !== undefined) werte.push(["HABEN_FIRMENNAME", a.firmenname, true]);
   if (a.ericHome !== undefined) werte.push(["ERIC_HOME", a.ericHome]);
+  const b = a.betreiber;
+  if (b?.name !== undefined) werte.push(["HABEN_BETREIBER_NAME", b.name.trim(), true]);
+  if (b?.supportUrl !== undefined) werte.push(["HABEN_BETREIBER_SUPPORT_URL", b.supportUrl, true]);
+  if (b?.impressumUrl !== undefined) werte.push(["HABEN_BETREIBER_IMPRESSUM_URL", b.impressumUrl, true]);
+  if (b?.datenschutzUrl !== undefined) werte.push(["HABEN_BETREIBER_DATENSCHUTZ_URL", b.datenschutzUrl, true]);
   if (a.sso) {
     werte.push(
       ["OIDC_ONLY", "true"],
@@ -57,9 +65,25 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
   return werte.reduce((text, [key, wert, woertlich]) => envSetzen(text, key, wert, woertlich), vorlage);
 }
 
+/**
+ * Wohin das offizielle Image die Registrierungsnummer für FinTS legt (apps/web/src/server/modules/bank/fints-produkt.ts).
+ * Instanzen für andere blenden sie aus: Mit PIN und TAN der Kunden abzurufen ist ein Kontoinformationsdienst mit
+ * Registrierungspflicht bei der BaFin (docs/installation-anbindungen.md, Kontoabruf über FinTS).
+ */
+export const FINTS_PRODUKT_DATEI = "/app/fints-produkt-id";
+
+/** Mounts der App: gemeinsames ERiC, und ohne eigene Nummer /dev/null statt der Nummer im Image */
+function appVolumes(a: NeuAngaben): string[] {
+  const volumes = [
+    ...(a.ericHome ? [`${a.ericHome}:${a.ericHome}:ro`] : []),
+    ...(a.fintsProduktId === undefined ? [`/dev/null:${FINTS_PRODUKT_DATEI}:ro`] : []),
+  ];
+  return volumes.length > 0 ? ["    volumes:", ...volumes.map((v) => `      - ${v}`)] : [];
+}
+
 export function overrideFuer(a: NeuAngaben): string {
   const zeilen = [
-    `# Angelegt von haben-instanzen.ts: eigener Caddy aus, App im eigenen Netz ${netzFuer(a.name)} zum Proxy als haben-${a.name}:3000`,
+    `# Angelegt von haben-instanzen.ts: feste Version (update hebt sie an), eigener Caddy aus, App im eigenen Netz ${netzFuer(a.name)} zum Proxy als haben-${a.name}:3000`,
     "services:",
     "  caddy:",
     "    profiles: [eigener-proxy]",
@@ -68,7 +92,7 @@ export function overrideFuer(a: NeuAngaben): string {
     "      default:",
     "      proxy:",
     `        aliases: [haben-${a.name}]`,
-    ...(a.ericHome ? ["    volumes:", `      - ${a.ericHome}:${a.ericHome}:ro`] : []),
+    ...appVolumes(a),
     "networks:",
     "  proxy:",
     "    external: true",
@@ -77,14 +101,17 @@ export function overrideFuer(a: NeuAngaben): string {
   return `${zeilen.join("\n")}\n`;
 }
 
-/** Schreibt die drei Dateien der Instanz in ein verstecktes Verzeichnis und benennt es erst am Ende um */
-async function anlegen(k: Kontext, a: NeuAngaben, dir: string): Promise<void> {
+/**
+ * Schreibt die drei Dateien der Instanz in ein verstecktes Verzeichnis und benennt es erst am Ende um. compose.yml
+ * bleibt die Vorlage mit latest; die feste Version steht in compose.override.yml und gilt vor ihr.
+ */
+async function anlegen(k: Kontext, a: NeuAngaben, dir: string, version: string): Promise<void> {
   await mkdir(k.basis, { recursive: true });
   const neu = await mkdtemp(join(k.basis, `.neu-${a.name}-`));
   try {
     await copyFile(join(k.vorlagen, "compose.yml"), join(neu, "compose.yml"));
     await envSchreiben(join(neu, ".env"), envFuer(await readFile(join(k.vorlagen, "compose.env.example"), "utf8"), a));
-    await writeFile(join(neu, "compose.override.yml"), overrideFuer(a));
+    await writeFile(join(neu, "compose.override.yml"), imagesSetzen(overrideFuer(a), version));
     await rename(neu, dir);
   } catch (error) {
     await rm(neu, { recursive: true, force: true });
@@ -128,9 +155,14 @@ function zumErstenStart(a: NeuAngaben, dir: string): string {
   return `mit dem Passwort aus DATABASE_URL in ${dir}/.env für createuser${caddy}:`;
 }
 
-/** Proxy bzw. Netz, Datenbank und App-Rolle; bricht davon etwas ab, stehen die Schritte zum Nachholen in der Meldung */
-async function vorDerApp(k: Kontext, a: NeuAngaben, dir: string): Promise<void> {
+/**
+ * Images, Proxy bzw. Netz, Datenbank und App-Rolle; bricht davon etwas ab, stehen die Schritte zum Nachholen in der
+ * Meldung. `--policy missing`: Ein fester Tag ändert sich nicht, und ein lokal gebautes Image (CI) bleibt.
+ */
+async function vorDerApp(k: Kontext, a: NeuAngaben, dir: string, version: string): Promise<void> {
   try {
+    if ((await compose(k, dir, ["pull", "--policy", "missing"], true)).code !== 0)
+      abbrechen(`Die Images der Version ${version} von ${a.name} ließen sich nicht laden; es ist nichts gestartet.`);
     const netz = netzFuer(a.name);
     if (a.eigenerProxy) {
       if ((await docker(k, ["network", "inspect", netz])).code !== 0 && (await docker(k, ["network", "create", netz])).code !== 0)
@@ -143,8 +175,8 @@ async function vorDerApp(k: Kontext, a: NeuAngaben, dir: string): Promise<void> 
   }
 }
 
-async function starten(k: Kontext, a: NeuAngaben, dir: string): Promise<void> {
-  await vorDerApp(k, a, dir);
+async function starten(k: Kontext, a: NeuAngaben, dir: string, version: string): Promise<void> {
+  await vorDerApp(k, a, dir, version);
   if ((await compose(k, dir, ["up", "-d"], true)).code !== 0)
     abbrechen(`Die Instanz ${a.name} ließ sich nicht starten; siehe: cd ${dir} && docker compose logs`);
   if (!(await wartenAufApp(k, dir))) abbrechen(`Die App von ${a.name} ist nicht gesund geworden; siehe: cd ${dir} && docker compose logs app`);
@@ -162,7 +194,8 @@ export async function neu(k: Kontext, a: NeuAngaben): Promise<void> {
   pruefeAngaben(a);
   await pruefeTrennung(k, a.name, a.domain);
   const dir = join(k.basis, a.name);
-  await anlegen(k, a, dir);
+  const version = a.version ?? (await neuesteVersion(k));
+  await anlegen(k, a, dir, version);
   k.aus(`Angelegt: ${dir}`);
   k.aus(`ENCRYPTION_KEY und RESTIC_PASSWORD aus ${dir}/.env zusätzlich an einem zweiten Ort sichern (Passwortmanager).`);
 
@@ -188,7 +221,7 @@ export async function neu(k: Kontext, a: NeuAngaben): Promise<void> {
     zuFirmen(k);
     return;
   }
-  await starten(k, a, dir);
+  await starten(k, a, dir, version);
   k.aus("");
   if (a.sso) {
     k.aus(`Fertig. Einrichten: https://${a.domain}/setup, angemeldet als Mitglied von haben-${a.name}-inhaber.`);

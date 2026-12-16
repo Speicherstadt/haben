@@ -5,7 +5,7 @@ import { auswertungsKontierung, positionenJeBeleg } from "../belege/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { documentTotalsById } from "./euer-belege.ts";
-import { buchungenJe, offenerPosten } from "./euer-journal-buchungen.ts";
+import { buchungenJe, offenerPosten, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 
 /**
  * Teilabzüge und Belege mit Entnahmezeile über alle bisherigen Zahlungen fortschreiben, auch über den Jahreswechsel. Gelesen werden ausschließlich
@@ -26,7 +26,7 @@ export async function belegZahlungsWirkungen(q: Db | Tx, ids: string[]): Promise
   );
   if (partial.length === 0) return result;
   const d = schema.documents;
-  const docs = await q.select({ id: d.id, privateShare: d.privateShare }).from(d).where(inArray(d.id, partial));
+  const docs = await q.select({ id: d.id, privateShare: d.privateShare, abrechnung: d.abrechnung }).from(d).where(inArray(d.id, partial));
   // Mit Kontonummer der eigenen Sachkonten: Die EÜR rundet Bewirtung je Journalzeile wie die Buchung (#1975)
   const eigene = await loadOwnAccountNumbers(q);
   const positionen = await positionenJeBeleg(partial, q);
@@ -60,23 +60,23 @@ export async function belegZahlungsWirkungen(q: Db | Tx, ids: string[]): Promise
       totals: totals.get(doc.id)!,
       privateShare: doc.privateShare,
       category,
-      ...(lines ? { splits: lines } : {}),
+      // Die Beträge einer Abrechnung sind die Differenz; die Kostenpositionen sind nur die Aufstellung (#3005)
+      ...(doc.abrechnung === null && lines ? { splits: lines } : {}),
       ...(selbstGeschuldet.has(doc.id) ? { selbstGeschuldet: selbstGeschuldet.get(doc.id)! } : {}),
     };
-    const events = [...history].filter((h) => h.document_id === doc.id).map((h) => ({ id: h.id, paid: h.paid, reversesId: h.reverses_id }));
+    // `paid` ist bigint und kommt als Text; die EÜR rechnet mit Zahlen
+    const events = [...history].filter((h) => h.document_id === doc.id).map((h) => ({ id: h.id, paid: Number(h.paid), reversesId: h.reverses_id }));
     const nebenbuch = documentEuerEffects(payment, events);
     if (!mitEntnahme.has(doc.id)) {
       for (const [id, effect] of nebenbuch) result.set(id, effect);
       continue;
     }
-    // Gebuchte Zeilen ohne offenen Posten, das Zwischenkonto als Vorsteuer (wie euer-journal-wirkung)
+    // Gebuchte Zeilen ohne offenen Posten, die Zwischenkonten wie die entstandene Steuer (dieselbe Stelle wie euer-journal-wirkung)
     const buchungenDesBelegs = gebucht.get(doc.id) ?? [];
     const kontenrahmen = buchungenDesBelegs[0]?.kontenrahmen ?? "SKR03";
     const a = ACCOUNTS[kontenrahmen];
     const alle = buchungenDesBelegs.flatMap((b) => b.zeilen);
-    const zeilen = alle
-      .filter((z) => !offenerPosten(kontenrahmen, z))
-      .map((z) => (z.account === a.vorsteuerNochNichtAbziehbar ? { ...z, account: a.vorsteuer[1900] } : z));
+    const zeilen = zwischenkontoAlsVorsteuer(kontenrahmen, alle);
     const gesamt = alle.filter((z) => offenerPosten(kontenrahmen, z)).reduce((sum, z) => sum + z.debit - z.credit, 0);
     // Geparkte Vorsteuer zählt nur, soweit ein Ausgleich sie vom Zwischenkonto umbucht (vorsteuerAnteile / paidTaxShares)
     const geparkt = alle.some((z) => z.account === a.vorsteuerNochNichtAbziehbar)

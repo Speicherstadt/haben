@@ -151,7 +151,7 @@ export function sozialversicherung(jahr: number, eingabe: SvEingabe): SvErgebnis
   return { ok: true, ...rechne(eingabe, sv.werte) };
 }
 
-/** Jahre, deren Werte am Tag `heute` fehlen: das laufende Jahr und ab Dezember auch das folgende */
+/** Jahre, deren Werte am Tag `heute` fehlen: das laufende Jahr (siehe `fehlendeJahre`) */
 export function fehlendeSozialversicherungJahre(heute: Date): number[] {
   return fehlendeJahre(heute, SOZIALVERSICHERUNG_JAHRE);
 }

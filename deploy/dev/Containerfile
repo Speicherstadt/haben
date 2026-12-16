@@ -12,12 +12,10 @@ ARG GID=1000
 RUN apt-get update \
  && apt-get install -y --no-install-recommends poppler-utils zip unzip \
  && rm -rf /var/lib/apt/lists/*
-# Die Ziele der Volumes vorher anlegen: Ein neues Volume übernimmt Besitzer und Rechte des Ordners im Image
+# Die Ziele der Volumes vorher anlegen: Ein neues Volume übernimmt Besitzer und Rechte des Ordners im Image. Die
+# node_modules der Workspaces gibt start.sh dem Benutzer bun, so braucht ein neuer Workspace hier keine Zeile.
 RUN groupmod -o -g "$GID" bun && usermod -o -u "$UID" -g "$GID" bun \
- && mkdir -p /app/node_modules /app/apps/web/node_modules /app/apps/elster-helfer/node_modules /app/apps/firmenportal/node_modules \
-      /app/packages/core/node_modules /app/packages/dokumente/node_modules /app/packages/erechnung/node_modules \
-      /app/packages/elster/node_modules /app/packages/gobd-kern/node_modules /app/packages/import/node_modules \
-      /var/lib/haben /home/bun/.cache \
+ && mkdir -p /app/node_modules /var/lib/haben /home/bun/.cache \
  && chown -R bun:bun /app /var/lib/haben /home/bun
 COPY --chmod=755 start.sh /usr/local/bin/haben-dev
 # Kein USER bun: start.sh beginnt als root, richtet die Besitzer der Volumes und wechselt dann zu bun

@@ -1,6 +1,6 @@
 import { formatEuro, formatPercent, skontoPaymentTerms } from "@haben/core";
 import { accountHolder, collectedByDirectDebit, compactIban, formatDate, invoiceSkonto, paidInvoicePayment, paymentSentence, servicePeriod } from "./format.ts";
-import type { Invoice } from "@firsttris/erechnung/modell";
+import type { Invoice } from "@speicherstadt/einvoice/model";
 import type { InvoiceDocument } from "./types.ts";
 
 /* Lieferung, Zahlungsweg und Zahlungsbedingungen im Rechnungsmodell (daten.ts) */
@@ -22,25 +22,27 @@ function paymentTerms(doc: InvoiceDocument): string {
 
 /** Lieferdatum bzw. Leistungszeitraum (BG-13, BG-14) und die Lieferanschrift (BG-15) */
 export function setDelivery(invoice: Invoice, doc: InvoiceDocument): void {
-  const { buyer } = doc;
+  const own = doc.deliveryAddress;
+  const address = own ?? doc.buyer;
   const treatment = doc.taxTreatment ?? "regulaer";
   const period = servicePeriod(doc);
   // BR-IC-12 verlangt bei innergemeinschaftlicher Lieferung das Lieferland (BT-80). Bei Zeiträumen füllt die
   // Lieferanschrift außerdem den CII-Pflichtblock (Factur-X 1.08, BR-FX-EN-04), ohne ein Leistungsdatum zu erfinden.
-  // Zu BG-15 verlangt XRechnung auch Ort und Postleitzahl (BR-DE-10, BR-DE-11). Haben nimmt die Kundenanschrift
-  // als Bestimmungsort an; eine abweichende Lieferanschrift kennt es nicht (siehe docs/rechnungen.md).
+  // Zu BG-15 verlangt XRechnung auch Ort und Postleitzahl (BR-DE-10, BR-DE-11). Ohne abweichende Lieferanschrift am
+  // Beleg (#913) gilt die Kundenanschrift als Bestimmungsort; mit ihr stehen immer BT-70 und BG-15 in der Datei.
   const deliveryLocation =
-    treatment === "ig_lieferung" || period.from !== period.to
+    own || treatment === "ig_lieferung" || period.from !== period.to
       ? {
           "cac:DeliveryLocation": {
             "cac:Address": {
-              "cbc:StreetName": buyer.strasse,
-              ...(buyer.adresszusatz ? { "cbc:AdditionalStreetName": buyer.adresszusatz } : {}),
-              "cbc:CityName": buyer.ort,
-              "cbc:PostalZone": buyer.plz,
-              "cac:Country": { "cbc:IdentificationCode": buyer.land.toUpperCase() },
+              "cbc:StreetName": address.strasse,
+              ...(address.adresszusatz ? { "cbc:AdditionalStreetName": address.adresszusatz } : {}),
+              "cbc:CityName": address.ort,
+              "cbc:PostalZone": address.plz,
+              "cac:Country": { "cbc:IdentificationCode": address.land.toUpperCase() },
             },
           },
+          ...(own ? { "cac:DeliveryParty": { "cac:PartyName": { "cbc:Name": own.name } } } : {}),
         }
       : {};
   if (period.from === period.to) {

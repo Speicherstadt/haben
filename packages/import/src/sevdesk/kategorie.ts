@@ -13,9 +13,10 @@ import {
 import { RANGES, type Kontenrahmen } from "../datev.ts";
 
 /*
- * Kategorie einer Beleg-Position aus sevDesk (#472). Die Position nennt nur die ID ihres Buchungskontos, dessen Nummern
- * stehen im Kontostamm (GET /AccountingType/{id}): skr03 nach SKR03, skr04 nach SKR04, unabhängig vom Kontenrahmen in
- * Haben. Eingeordnet wird nach der Nummer, nicht nach dem Namen, den man in sevDesk frei vergeben kann. Nummern und Namen
+ * Kategorie einer Beleg-Position aus sevDesk (#472). In Buchhaltungsversion 1.0 nennt die Position nur die ID ihres
+ * Buchungskontos, dessen Nummern stehen im Kontostamm (GET /AccountingType/{id}): skr03 nach SKR03, skr04 nach SKR04. In 2.0
+ * steht das Konto ganz in der Position (`accountDatev`): number03 nach SKR03, number nach SKR04 (sevDatevNumbers). Beides
+ * unabhängig vom Kontenrahmen in Haben. Eingeordnet wird nach der Nummer, nicht nach dem Namen, den man in sevDesk frei vergeben kann. Nummern und Namen
  * nach DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175):
  *
  * - Aufwandskonto einer Ausgabenkategorie von Haben (EXPENSE_CATEGORIES, genau die Nummer): diese Kategorie. Weitere
@@ -43,6 +44,12 @@ export type SevAccountCategory =
 
 /** Felder des Kontostamms, die zählen */
 export type SevAccountNumbers = { skr03?: string | null; skr04?: string | null };
+
+/** Nummern eines Buchungskontos aus Buchhaltungsversion 2.0 (`accountDatev`) wie im Kontostamm von 1.0 */
+export function sevDatevNumbers(account: { number?: string | number | null; number03?: string | number | null }): SevAccountNumbers {
+  const text = (value: string | number | null | undefined) => (value == null ? null : String(value));
+  return { skr03: text(account.number03), skr04: text(account.number) };
+}
 
 /** Neutrale Konten: Name des DATEV-Kontos und Kontoart */
 const NEUTRAL_NAMES = {
@@ -139,7 +146,6 @@ const STANDARD_AUFWAND: Record<string, StandardAufwand> = {
   zinsenLang: { SKR03: "2120", SKR04: "7320", name: "Zinsaufwendungen für langfristige Verbindlichkeiten" },
   minijobLohn: { SKR03: "4195", SKR04: "6035", name: "Löhne für Minijobs" },
   minijobPauschal: { SKR03: "4194", SKR04: "6036", name: "Pauschale Steuer für Minijobber" },
-  ausgangsfrachten: { SKR03: "4730", SKR04: "6740", name: "Ausgangsfrachten" },
   abgaben: { SKR03: "4390", SKR04: "6430", name: "Sonstige Abgaben" },
 };
 

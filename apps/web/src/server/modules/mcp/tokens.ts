@@ -1,5 +1,5 @@
 import { currentTokenOwners, requireTokenOwner, takeoverProblem, tokenEvent } from "../../token-responsibility.ts";
-import { createHash, randomBytes } from "node:crypto";
+import { bearerToken, createApiToken, hashApiToken } from "@speicherstadt/auth-security/api-token";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -32,10 +32,15 @@ export const TOKEN_SCOPES = [
   "rechnungen:lesen",
   "rechnungen:entwuerfe",
   "rechnungen:festschreiben",
+  "rechnungen:extern",
   "rechnungen:vorlagen-anlegen",
   "rechnungen:vorlagen-bearbeiten",
   "angebote:lesen",
   "angebote:entwuerfe",
+  "auftragsbestaetigungen:lesen",
+  "auftragsbestaetigungen:anlegen",
+  "lieferscheine:lesen",
+  "lieferscheine:entwuerfe",
   "belege:lesen",
   "belege:anlegen",
   "artikel:lesen",
@@ -43,6 +48,7 @@ export const TOKEN_SCOPES = [
   "leistungen:lesen",
   "leistungen:schreiben",
   "bank:importieren",
+  "uebersicht:lesen",
 ] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
@@ -51,13 +57,18 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "haben:lesen": "KI-Assistent (MCP): Buchhaltung lesen",
   "kontakte:lesen": "API: Kontakte lesen",
   "kontakte:schreiben": "API: Kontakte lesen, anlegen und ändern",
-  "rechnungen:lesen": "API: Rechnungen und Entwürfe lesen",
+  "rechnungen:lesen": "API: Rechnungen, Entwürfe und Vorlagen für wiederkehrende Rechnungen lesen",
   "rechnungen:entwuerfe": "API: Rechnungen lesen, Entwürfe anlegen, ändern und löschen",
   "rechnungen:festschreiben": "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden; Storno und Korrektur bleiben in Haben",
+  "rechnungen:extern": "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern; übernommen und gebucht wird in Haben",
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
   "angebote:lesen": "API: Angebote und Entwürfe lesen",
   "angebote:entwuerfe": "API: Angebote lesen, Entwürfe anlegen, ändern und löschen",
+  "auftragsbestaetigungen:lesen": "API: Auftragsbestätigungen und ihre PDFs lesen",
+  "auftragsbestaetigungen:anlegen": "API: Auftragsbestätigungen festschreiben und lesen",
+  "lieferscheine:lesen": "API: Lieferscheine und Entwürfe lesen",
+  "lieferscheine:entwuerfe": "API: Lieferscheine lesen, Entwürfe anlegen, ändern und löschen",
   "belege:lesen": "API: Belege lesen",
   "belege:anlegen": "API: Belege lesen und hochladen (landen als „Zu prüfen“)",
   "artikel:lesen": "API: Katalogartikel lesen",
@@ -65,6 +76,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "leistungen:lesen": "API: Leistungseinträge lesen",
   "leistungen:schreiben": "API: Leistungseinträge lesen, anlegen und löschen (Zeiterfassung)",
   "bank:importieren": "API: Bankumsätze in freigegebene Quellen liefern; liest keine Umsätze und bucht nichts",
+  "uebersicht:lesen":
+    "API: Stand auf einen Blick und offene Posten lesen: Summen, Fristen und einzelne offene Rechnungen und Belege mit Kunde oder Lieferant; keine einzelnen Bankumsätze",
 };
 
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */
@@ -73,6 +86,8 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "rechnungen:entwuerfe": "rechnungen:lesen",
   "rechnungen:festschreiben": "rechnungen:lesen",
   "angebote:entwuerfe": "angebote:lesen",
+  "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
+  "lieferscheine:entwuerfe": "lieferscheine:lesen",
   "belege:anlegen": "belege:lesen",
   "artikel:schreiben": "artikel:lesen",
   "leistungen:schreiben": "leistungen:lesen",
@@ -119,8 +134,6 @@ export interface McpAccess {
   finalizeSource: string | null;
 }
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-
 export async function mcpEnabled(): Promise<boolean> {
   return (await loadCompany()).mcpEnabled;
 }
@@ -137,7 +150,7 @@ export async function createMcpToken(input: z.input<typeof mcpTokenInputSchema>,
   if (finalizeSource && !(await externalInvoiceSources()).includes(finalizeSource)) {
     throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen.`);
   }
-  const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
+  const { token, hash, display } = createApiToken(TOKEN_PREFIX);
   if (!actor) throw new McpError("Der verantwortliche Inhaber fehlt.");
   const row = await withActor(actor, async (tx) => {
     await requireTokenOwner(tx, actor);
@@ -147,8 +160,8 @@ export async function createMcpToken(input: z.input<typeof mcpTokenInputSchema>,
         name,
         createdBy: actor,
         responsibleId: actor,
-        tokenHash: hashToken(token),
-        prefix: token.slice(0, TOKEN_PREFIX.length + 4),
+        tokenHash: hash,
+        prefix: display,
         scopes,
         finalizeSource,
         createdAt: now,
@@ -230,10 +243,8 @@ export async function listMcpTokens(now = new Date(), actor?: string) {
  * unbekannt, abgelaufen, widerrufen oder deaktiviert ist oder keinen aktuell bestätigten Verantwortlichen hat.
  */
 export async function authenticateMcp(request: Request, now = new Date()): Promise<McpAccess | null> {
-  const header = request.headers.get("authorization") ?? "";
-  const match = /^Bearer\s+(\S+)$/i.exec(header);
-  const token = match?.[1] ?? "";
-  if (!token.startsWith(TOKEN_PREFIX) && !token.startsWith(OAUTH_ACCESS_PREFIX)) return null;
+  const token = bearerToken(request.headers, [TOKEN_PREFIX, OAUTH_ACCESS_PREFIX]);
+  if (!token) return null;
   if (!(await mcpEnabled())) return null;
   // Gesucht wird über den Hash; ein Vergleich in konstanter Zeit ist damit nicht nötig. Ein OAuth-Access-Token gilt
   // zusätzlich nur bis access_expires_at, ein selbst angelegtes Token hat dort nichts stehen.
@@ -248,7 +259,7 @@ export async function authenticateMcp(request: Request, now = new Date()): Promi
     .from(schema.mcpTokens)
     .where(
       and(
-        eq(schema.mcpTokens.tokenHash, hashToken(token)),
+        eq(schema.mcpTokens.tokenHash, hashApiToken(token)),
         isNull(schema.mcpTokens.revokedAt),
         isNull(schema.mcpTokens.disabledAt),
         gt(schema.mcpTokens.expiresAt, now),

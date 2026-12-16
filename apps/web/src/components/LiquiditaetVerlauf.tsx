@@ -95,12 +95,29 @@ function QuelleLink({ posten, rolle }: { posten: LiquiditaetsPosten; rolle: stri
         </Link>
       );
     }
+    case "lohnsteuer":
+      // Der Anmeldungszeitraum („2026-12“, „2026-Q4“, „2026“); ohne ihn das, was aus früheren Zeiträumen offen ist
+      if (!ziel("/lohn/anmeldung")) return text;
+      if (!id) return <Link to="/lohn/anmeldung">{text}</Link>;
+      return (
+        <Link to="/lohn/anmeldung/$zeitraum" params={{ zeitraum: id }}>
+          {text}
+        </Link>
+      );
+    case "sozialversicherung":
+      // Der Monat der Beiträge („2026-12“): die Ausfüllliste mit dem Beitragsnachweis je Einzugsstelle
+      if (!ziel("/sv-meldeportal")) return text;
+      if (!id) return <Link to="/sv-meldeportal">{text}</Link>;
+      return (
+        <Link to="/sv-meldeportal" search={{ jahr: Number(id.slice(0, 4)), monat: Number(id.slice(5, 7)) }}>
+          {text}
+        </Link>
+      );
     case "darlehen":
       // Die Rate kennt Haben nur aus dem Bankabgleich; die Seite der Darlehen zeigt Bestand und Konto
       return ziel("/darlehen") ? <Link to="/darlehen">{text}</Link> : text;
     case "vorauszahlung":
-      // Fortgeschrieben: die letzte Zahlung im Bankabgleich; geschätzt: die Prognose beim Finanzamt
-      if (/^\d{4}$/.test(id)) return ziel("/finanzamt") ? <Link to="/finanzamt">{text}</Link> : text;
+      // Fortgeschrieben aus der letzten Zahlung im Bankabgleich
       return ziel("/bank") ? (
         <Link to="/bank" search={{ umsatz: id, konto: "alle", filter: "alle" }}>
           {text}

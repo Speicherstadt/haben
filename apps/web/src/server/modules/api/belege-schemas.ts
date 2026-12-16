@@ -54,7 +54,11 @@ const documentSummaryShape = {
   id: z.uuid(),
   filename: z.string().describe("Anzeigename des Belegs, aus dem Upload oder dem Feld dateiname"),
   mimeType: z.string().describe("Erkannter Dateityp"),
-  status: z.enum(["neu", "gebucht"]).describe("neu = „Zu prüfen“ in Haben; gebucht = geprüft, gebucht und unveränderlich"),
+  status: z
+    .enum(["neu", "gebucht", "wartend"])
+    .describe(
+      "neu = „Zu prüfen“ in Haben; gebucht = geprüft, gebucht und unveränderlich; wartend = zum Buchen freigegeben, der USt-Umrechnungskurs des Monats fehlt: Haben versucht die Buchung bei Kursübernahme; wird sie abgelehnt, ist der Beleg erneut zu prüfen",
+    ),
   booked: z.boolean().describe("Ob der Beleg gebucht ist"),
   extractionStatus: z
     .enum(["keine", "wartet", "laeuft", "fertig", "fehler"])
@@ -120,7 +124,7 @@ export const documentSchema = z
 
 export const documentQuerySchema = z
   .object({
-    status: z.enum(["neu", "gebucht"]).optional().describe("neu = „Zu prüfen“, gebucht"),
+    status: z.enum(["neu", "gebucht", "wartend"]).optional().describe("neu = „Zu prüfen“, gebucht, wartend = wartet auf den Umrechnungskurs"),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Belege aus dieser Quelle"),
     externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: der Beleg zu diesem Dokument"),
     ...pageQuery,

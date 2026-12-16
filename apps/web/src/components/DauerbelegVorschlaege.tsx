@@ -61,7 +61,7 @@ export function DauerbelegVorschlaege({
       ))}
       {suggestions.some((s) => !s.selfAssessed) && (
         <p className="small muted" style={{ margin: 0 }}>
-          Bucht den Beleg wie „Bestätigen und buchen“ und danach Verbindlichkeiten an Bank.
+          Bucht den Beleg wie „Buchen“ auf der Belegseite und danach Verbindlichkeiten an Bank.
         </p>
       )}
     </div>

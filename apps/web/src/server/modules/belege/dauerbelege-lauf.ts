@@ -4,13 +4,15 @@
  * sperren, Beleg anlegen, nächsten Termin weiterrücken. Je Vorlage und Periode entsteht höchstens ein Beleg (eindeutiger
  * Index documents_recurring_period), auch nach einem Neustart oder bei zwei gleichzeitigen Läufen.
  */
-import { dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, documentOpen, folgeTermin, PRIVATENTNAHME } from "@haben/core";
+import { dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, dauerbelegText, documentOpen, folgeTermin } from "@haben/core";
 import { and, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { allocateIn } from "../bank/index.ts";
+import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
+import { betraegeJeSatz } from "./belegbetraege.ts";
 import { DauerbelegError, type Dauerbeleg } from "./dauerbelege.ts";
 import { bookDocumentIn } from "./documents.ts";
 import { schreibePositionen } from "./positionen.ts";
@@ -34,7 +36,7 @@ function contractOf(vorlage: Dauerbeleg) {
   return { sha256, filename, mimeType, size };
 }
 
-/** Notiz am Beleg: woher er stammt und welche Datei ihn belegt */
+/** Notiz am Beleg: woher er stammt und welche Datei ihn belegt; Platzhalter der Vorlage mit dem Termin (#2855) */
 function noteFor(vorlage: Dauerbeleg, termin: string): string {
   const { filename, sha256 } = contractOf(vorlage);
   const lines = [
@@ -44,7 +46,7 @@ function noteFor(vorlage: Dauerbeleg, termin: string): string {
       : vorlage.taxShown
         ? ""
         : "Das Dokument weist keine Umsatzsteuer aus; ohne Steuerausweis keine Vorsteuer.",
-    vorlage.note,
+    dauerbelegText(vorlage.note, termin),
   ];
   return lines.filter(Boolean).join("\n");
 }
@@ -59,7 +61,7 @@ async function insertBeleg(tx: Tx, vorlage: Dauerbeleg, termin: string): Promise
       supplierName: vorlage.supplierName,
       supplierUstId: vorlage.supplierUstId,
       supplierContactId: vorlage.supplierContactId,
-      invoiceNumber: vorlage.reference,
+      invoiceNumber: dauerbelegText(vorlage.reference, termin),
       documentDate: termin,
       dueDate: dauerbelegFaellig(termin, vorlage.dueDays),
       payment: vorlage.payment,
@@ -72,20 +74,16 @@ async function insertBeleg(tx: Tx, vorlage: Dauerbeleg, termin: string): Promise
     .returning({ id: schema.documents.id });
   if (!created) return false;
   const rows = vorlage.amounts.filter((a) => a.net !== 0 || a.tax !== 0);
-  // `document_amounts` trägt die Summe je Satz (eindeutiger Index); die Positionen teilen sie auf (#1975)
-  const jeSatz = new Map<number, { taxRate: number; net: number; tax: number }>();
-  for (const a of rows) {
-    const seen = jeSatz.get(a.taxRate);
-    jeSatz.set(a.taxRate, seen ? { ...seen, net: seen.net + a.net, tax: seen.tax + a.tax } : { taxRate: a.taxRate, net: a.net, tax: a.tax });
-  }
-  if (jeSatz.size > 0) await tx.insert(schema.documentAmounts).values([...jeSatz.values()].map((a) => ({ documentId: created.id, ...a })));
-  // Die Vorlage trägt ihre Positionen selbst (#1975); Vorlagen der Zeit davor teilt sie wie bisher auf, mit Prozentwert.
-  // Der Filter verschiebt keinen Verweis (parentId): Nur diese Aufteilung setzt Verweise, und sie legt keine leere Entnahme an.
-  const positionen = dauerbelegPositionen({ ...vorlage, amounts: rows }).filter((p) => p.category !== PRIVATENTNAHME || p.net !== 0 || p.tax !== 0);
+  // `document_amounts` trägt die Summe je Satz (eindeutiger Index); die Positionen teilen sie auf (#1975). Mit Fläche
+  // steht je Position eine Entnahme daneben, beide mit demselben Satz (#3080)
+  const jeSatz = betraegeJeSatz(rows);
+  if (jeSatz.length > 0) await tx.insert(schema.documentAmounts).values(jeSatz.map((a) => ({ documentId: created.id, ...a })));
+  // Die Vorlage trägt ihre Positionen selbst, auch den Privatanteil als Entnahme (#1975); Platzhalter je Termin (#2855)
+  const positionen = dauerbelegPositionen(vorlage);
   await schreibePositionen(
     tx,
     created.id,
-    positionen.map((p) => ({ ...p, ownAccountId: null, originalNet: null })),
+    positionen.map((p) => ({ ...p, description: dauerbelegText(p.description, termin), ownAccountId: null, originalNet: null })),
   );
   return true;
 }
@@ -145,7 +143,8 @@ export async function runDueDauerbelege(heute: string): Promise<DauerbelegLauf> 
   return result;
 }
 
-export const bookAndAllocateSchema = z.object({ documentId: z.uuid(), transactionId: z.uuid() });
+/** partnerNumber: Gesellschafter bei einem Umsatz auf dem Privatkonto einer GbR, wie bei jeder Zuordnung dort Pflicht (#2771) */
+export const bookAndAllocateSchema = z.object({ documentId: z.uuid(), transactionId: z.uuid(), partnerNumber: gbrPartnerNumberSchema.optional() });
 
 /**
  * Bankabgleich: einen Beleg aus einem Dauerbeleg auf Klick buchen und dem Umsatz zuordnen, in einer Transaktion.
@@ -171,7 +170,16 @@ export async function bookAndAllocateDauerbeleg(actor: string, input: z.infer<ty
       // Selbst geschuldete Steuer nur über die Rückfrage der Belegseite: Nur sie prüft bei § 13b EU und Erwerb die USt-IdNr. beim BZSt (#1568, #1595)
       if (doc.reverseCharge) throw new DauerbelegError("Belege mit § 13b oder innergemeinschaftlichem Erwerb buchst du auf der Belegseite.");
       await bookDocumentIn(tx, input.documentId);
+      // Fremdwährung ohne veröffentlichten Kurs: Der Beleg wartet nur und hätte noch keinen Betrag in Euro
+      const [stand] = await tx.select({ status: schema.documents.status }).from(schema.documents).where(eq(schema.documents.id, input.documentId));
+      if (stand?.status !== "gebucht") throw new DauerbelegError("Der Umrechnungskurs des Monats fehlt in Haben. Ordne den Beleg zu, sobald er gebucht ist.");
     }
-    await allocateIn(tx, { kind: "document", transactionId: input.transactionId, documentId: input.documentId, amount: documentOpen(doc.gross, 0) });
+    await allocateIn(tx, {
+      kind: "document",
+      transactionId: input.transactionId,
+      documentId: input.documentId,
+      amount: documentOpen(doc.gross, 0),
+      partnerNumber: input.partnerNumber,
+    });
   });
 }

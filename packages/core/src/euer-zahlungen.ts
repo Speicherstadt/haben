@@ -3,8 +3,16 @@ import type { Cents } from "./money.ts";
 import { addDocumentEffects, documentEuer } from "./euer-beleg.ts";
 import { steuerEuerWirkung } from "./steuerzahlung.ts";
 import { darlehenEuerZeile } from "./darlehen.ts";
-import { kategorieAnteil, kategorieArt, type DirektKategorie } from "./direkt-kategorie.ts";
-import { euerErgebnis, type EuerDepreciation, type EuerLineKey, type EuerPayment, type EuerResult, type EuerWithdrawals } from "./euer.ts";
+import { istNichtSteuerbareDirekteinnahme, kategorieAnteil, kategorieArt, type DirektKategorie } from "./direkt-kategorie.ts";
+import {
+  euerErgebnis,
+  type EuerDepreciation,
+  type EuerLineKey,
+  type EuerNichtAbziehbar,
+  type EuerPayment,
+  type EuerResult,
+  type EuerWithdrawals,
+} from "./euer.ts";
 
 /* Die EÜR aus normalisierten Zahlungen (computeEuer); Typen, Ergebnis und CSV in euer.ts */
 
@@ -47,20 +55,23 @@ function netGroups(payments: EuerPayment[]): Netted[] {
 }
 
 /**
- * Zeile einer direkt gebuchten Einnahme (Netto): nicht steuerbare Einnahme (#1131) ohne Umsatzsteuer in der Zeile der
+ * Zeile einer direkt gebuchten Einnahme (Netto): nicht steuerbare und nach § 4 UStG steuerfreie Einnahmen in der Zeile der
  * steuerfreien Einnahmen des Monats (16, als Kleinunternehmer 12) wie im Journal (journal-euer.ts), Erlöse mit 0 % als
  * Kleinunternehmer, sonst umsatzsteuerpflichtig
  */
 const direktEinnahmeZeile = (kategorie: DirektKategorie, steuersatz: number, steuerfrei: EuerLineKey): EuerLineKey =>
-  kategorie === "nichtSteuerbar" ? steuerfrei : steuersatz === 0 ? "einnahmenKleinunternehmer" : "einnahmenSteuerpflichtig";
+  istNichtSteuerbareDirekteinnahme(kategorie) || kategorie === "steuerfrei"
+    ? steuerfrei
+    : steuersatz === 0
+      ? "einnahmenKleinunternehmer"
+      : "einnahmenSteuerpflichtig";
 
 /** Summen je Zeile, Einnahmen und Ausgaben je Monat und die nicht abziehbaren Beträge, die computeEuer sammelt */
 interface Sammlung {
   sums: Map<EuerLineKey, Cents>;
   monthlyIn: Cents[];
   monthlyOut: Cents[];
-  bewirtungNichtAbziehbar: Cents;
-  gewerbesteuerNichtAbziehbar: Cents;
+  nichtAbziehbar: EuerNichtAbziehbar;
   add: (key: EuerLineKey, amount: Cents) => void;
 }
 
@@ -70,8 +81,7 @@ function sammlung(): Sammlung {
     sums,
     monthlyIn: Array.from({ length: 12 }, () => 0),
     monthlyOut: Array.from({ length: 12 }, () => 0),
-    bewirtungNichtAbziehbar: 0,
-    gewerbesteuerNichtAbziehbar: 0,
+    nichtAbziehbar: { bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0 },
     add: (key, amount) => sums.set(key, (sums.get(key) ?? 0) + amount),
   };
 }
@@ -85,7 +95,8 @@ function belegZahlung(s: Sammlung, p: Netted & { kind: "document" }, month: numb
   }
   s.add("vorsteuer", beleg.vorsteuer);
   s.add("vereinnahmteUst", beleg.privateUst);
-  s.bewirtungNichtAbziehbar += beleg.bewirtungNichtAbziehbar;
+  s.nichtAbziehbar.bewirtungNichtAbziehbar += beleg.bewirtungNichtAbziehbar;
+  s.nichtAbziehbar.geschenkeNichtAbziehbar += beleg.geschenkeNichtAbziehbar;
 }
 
 /** Steuerzahlung oder -erstattung nach ihrer Wirkung in der EÜR */
@@ -107,7 +118,7 @@ function steuerZahlung(s: Sammlung, p: Netted & { kind: "steuer" }, month: numbe
       s.monthlyOut[month]! -= p.sum;
       break;
     case "nichtAbziehbar":
-      s.gewerbesteuerNichtAbziehbar -= p.sum;
+      s.nichtAbziehbar.gewerbesteuerNichtAbziehbar -= p.sum;
       break;
     // Private Steuern sind Entnahmen bzw. Einlagen; die zählt die Anlage EÜR aus den Privatkonten
     case "privat":
@@ -206,6 +217,16 @@ export function computeEuer(
         s.add("ausgabe:geldverkehr", -p.sum);
         s.monthlyOut[month]! -= p.sum;
         break;
+      // Aufwand ohne Vorsteuer, kein Entgelt für eine Leistung; eine Erstattung (Eingang) mindert ihn. Gebühren: Sonstiger
+      // Aufwand, Verzugszinsen: übrige Schuldzinsen (§ 4 Abs. 4a EStG, Zeile 56 der Anleitung zur Anlage EÜR 2025)
+      case "mahngebuehrGezahlt":
+        s.add("ausgabe:sonstiges", -p.sum);
+        s.monthlyOut[month]! -= p.sum;
+        break;
+      case "verzugszinsGezahlt":
+        s.add("schuldzinsen", -p.sum);
+        s.monthlyOut[month]! -= p.sum;
+        break;
       case "pauschale":
         s.add(`pauschale:${p.art}`, p.sum);
         s.monthlyOut[month]! += p.sum;
@@ -213,13 +234,5 @@ export function computeEuer(
     }
   }
 
-  return euerErgebnis(
-    year,
-    s.sums,
-    { einnahmen: s.monthlyIn, ausgaben: s.monthlyOut },
-    s.bewirtungNichtAbziehbar,
-    s.gewerbesteuerNichtAbziehbar,
-    depreciation,
-    withdrawals,
-  );
+  return euerErgebnis(year, s.sums, { einnahmen: s.monthlyIn, ausgaben: s.monthlyOut }, s.nichtAbziehbar, depreciation, withdrawals);
 }

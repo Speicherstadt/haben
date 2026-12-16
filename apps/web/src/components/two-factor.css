@@ -1,0 +1,3 @@
+.two-factor-qr { background: white; max-width: 100%; height: auto; }
+.two-factor-secret { overflow-wrap: anywhere; }
+.two-factor-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding-left: 24px; }

@@ -1,6 +1,7 @@
-import { invoiceListStatus, invoiceOpen, type InvoiceListStatus } from "@haben/core";
+import { invoiceListStatus, invoiceOpen, legacyReferencedInvoiceId, type InvoiceListStatus } from "@haben/core";
 import { and, asc, desc, eq, lte, sql, type SQL } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import { paperCancellationIds } from "./advance-payment-group.ts";
 import { cancelledIds, cancelledIdsUpTo } from "./cancelled-invoices.ts";
 import { invoiceLastSettledOn, invoiceLosses, invoicePayments } from "./zahlungsstand.ts";
@@ -35,16 +36,48 @@ export async function getInvoice(id: string, q: Db | Tx = db) {
           number: schema.invoices.number,
           issueDate: schema.invoices.issueDate,
           buyer: schema.invoices.buyer,
+          variant: schema.invoices.variant,
         })
         .from(schema.invoices)
         .where(eq(schema.invoices.id, invoice.correctsId))
     : [];
+  const archivedReference = await archivedInvoiceOf(invoice, q);
   const correctedBy = await q
     .select({ id: schema.invoices.id, number: schema.invoices.number, kind: schema.invoices.kind, status: schema.invoices.status })
     .from(schema.invoices)
     .where(eq(schema.invoices.correctsId, id))
     .orderBy(asc(schema.invoices.createdAt));
-  return { invoice, lines, contact: contact ?? null, importSource: importSource ?? null, corrects: corrects ?? null, correctedBy };
+  // Der Editor vergleicht den Rest mit dem ursprünglichen Brutto in Belegwährung, unabhängig von Zahlungen.
+  const finalInvoiceGross =
+    invoice.status === "draft" && invoice.kind === "korrektur" && corrects?.variant === "schluss" ? (await invoiceDocumentTotals(corrects.id, q)).gross : null;
+  return {
+    invoice,
+    lines,
+    contact: contact ?? null,
+    importSource: importSource ?? null,
+    corrects: corrects ? { ...corrects, finalInvoiceGross } : null,
+    correctedBy,
+    archivedReference,
+  };
+}
+
+/**
+ * Gutschrift aus dem Altprogramm ohne Rechnung in Haben (#472): die archivierte Rechnung, auf die sie sich laut gespeicherter
+ * Antwort bezieht (legacyReferencedInvoiceId); sonst null
+ */
+async function archivedInvoiceOf(invoice: Invoice, q: Db | Tx): Promise<{ id: string; number: string } | null> {
+  if (invoice.kind !== "korrektur" || invoice.correctsId || !invoice.lexofficeVoucherId) return null;
+  const [note] = await q
+    .select({ source: schema.lexofficeVouchers.source, raw: schema.lexofficeVouchers.raw })
+    .from(schema.lexofficeVouchers)
+    .where(eq(schema.lexofficeVouchers.id, invoice.lexofficeVoucherId));
+  const ref = note ? legacyReferencedInvoiceId(note.source, note.raw) : null;
+  if (!note || !ref) return null;
+  const [archived] = await q
+    .select({ id: schema.lexofficeVouchers.id, number: schema.lexofficeVouchers.number })
+    .from(schema.lexofficeVouchers)
+    .where(and(eq(schema.lexofficeVouchers.source, note.source), eq(schema.lexofficeVouchers.lexofficeId, ref)));
+  return archived ?? null;
 }
 
 export type { InvoiceListStatus };
@@ -73,8 +106,11 @@ export const invoiceListFields = {
   contactId: schema.invoices.contactId,
   externalSource: schema.invoices.externalSource,
   externalId: schema.invoices.externalId,
+  recurringId: schema.invoices.recurringId,
+  recurringDate: schema.invoices.recurringDate,
   buyerOrderReference: schema.invoices.buyerOrderReference,
   sellerOrderReference: schema.invoices.sellerOrderReference,
+  paymentReference: schema.invoices.paymentReference,
   contactName: schema.contacts.name,
   buyerName: sql<string | null>`${schema.invoices.buyer} ->> 'name'`,
   cancelled: sql<boolean>`${schema.invoices.id} in (${cancelledIds})`,

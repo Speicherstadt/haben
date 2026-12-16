@@ -169,6 +169,30 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     expect((await register({ redirect_uris: [CLAUDE] }, from)).status).toBe(429);
   });
 
+  /** Registrierung, wie Nitro sie aus node:http baut: mit der Gegenstelle am Socket */
+  const registerVomNetz = async (gegenstelle: string, extra: Record<string, string> = {}) => {
+    const request = new Request("http://localhost:3000/api/oauth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...extra },
+      body: JSON.stringify({ redirect_uris: [CLAUDE] }),
+    });
+    return (await mcp.handleRegister(Object.assign(request, { runtime: { node: { req: { socket: { remoteAddress: gegenstelle } } } } }))).status;
+  };
+
+  it("Angriff: am Proxy vorbei beginnt ein neuer X-Forwarded-For kein neues Fenster", async () => {
+    const status: number[] = [];
+    for (let i = 1; i <= 11; i++) status.push(await registerVomNetz("198.51.100.9", { "x-forwarded-for": `203.0.113.${i}` }));
+    expect(status.at(-1)).toBe(429);
+  });
+
+  it("Angriff: IPv6-Adressen aus demselben /64 zählen wie bei Better Auth als ein Client", async () => {
+    const status: number[] = [];
+    for (let i = 1; i <= 11; i++) status.push(await registerVomNetz(`2001:db8:1:2::${i.toString(16)}`));
+    expect(status.at(-1)).toBe(429);
+    // Ein anderes /64 hat sein eigenes Fenster
+    expect(await registerVomNetz("2001:db8:1:3::1")).toBe(201);
+  });
+
   it("prüft die Autorisierungsanfrage: ohne gültigen Client keine Weiterleitung, sonst Fehler mit state zurück", async () => {
     const { body: client } = await register({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "none" });
     const base = {

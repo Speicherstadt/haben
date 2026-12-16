@@ -4,7 +4,7 @@ import { UNITS } from "./invoice.ts";
 /*
  * Eigene Mengeneinheiten (#748): Neben den festen Einheiten (UNITS) legt der Betrieb eigene an, etwa „UE“ für eine
  * Unterrichtseinheit oder „m²“. Jede hat einen Code nach UN/ECE Recommendation 20 mit Rec. 21 für die E-Rechnung (BT-130,
- * EN 16931 BR-CL-23); die Liste der erlaubten Codes steht in packages/erechnung/src/codelisten.ts.
+ * EN 16931 BR-CL-23); die Liste der erlaubten Codes steht in @speicherstadt/einvoice/code-lists.
  */
 
 /** Längste Bezeichnung: Sie steht in der Mengenspalte des Belegs */

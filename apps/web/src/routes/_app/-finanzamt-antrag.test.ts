@@ -27,26 +27,26 @@ describe("Antrag auf Anpassung der Vorauszahlungen", () => {
     profitForecast: 1_100_000,
     profitLastYear: 2_000_000,
     einkunftsart: "selbstaendig",
-    prognose: { einkommensteuer: 50_000, soli: 0, kirchensteuer: 0 },
-  } as unknown as Basis;
+  } as Basis;
   const ersterAbsatz = (text: string) => text.split("\n\n")[1];
 
   it("nennt Quartal, Fälligkeit und Jahr aus der Auswahl", () => {
-    const text = prepaymentLetter(data, basis, { quartal: "Q4", jahr: 2026 }, null, 250_000, "", false);
+    const text = prepaymentLetter(data, basis, { quartal: "Q4", jahr: 2026 }, null, 250_000, "");
     expect(ersterAbsatz(text)).toBe(
       "hiermit beantrage ich, die Vorauszahlungen zur Einkommensteuer für 2026 ab dem 4. Quartal (fällig 10.12.2026) auf 2.500,00\u00a0€ je Quartal herabzusetzen (§ 37 Abs. 3 EStG).",
     );
   });
 
   it("nennt das Jahr der Zahlen, auch wenn der Antrag ein anderes Jahr betrifft", () => {
-    const text = prepaymentLetter(data, basis, { quartal: "Q1", jahr: 2027 }, null, null, "", true);
+    const text = prepaymentLetter(data, basis, { quartal: "Q1", jahr: 2027 }, null, null, "");
     expect(text).toContain("Auf das Jahr 2026 hochgerechnet");
     expect(text).toContain("(2025: 20.000,00\u00a0€)");
-    expect(text).toContain("voraussichtliche Einkommensteuer 2026 von");
+    // Eine voraussichtliche Steuer rechnet Haben nicht mehr (#2739)
+    expect(text).not.toContain("voraussichtliche Einkommensteuer");
   });
 
   it("nachträgliche Vorauszahlung: ohne Betrag je Quartal", () => {
-    const text = prepaymentLetter(data, basis, { quartal: "nVz", jahr: 2025 }, null, 250_000, "", false);
+    const text = prepaymentLetter(data, basis, { quartal: "nVz", jahr: 2025 }, null, 250_000, "");
     expect(ersterAbsatz(text)).toBe("hiermit beantrage ich, die nachträgliche Vorauszahlung zur Einkommensteuer für 2025 herabzusetzen (§ 37 Abs. 3 EStG).");
   });
 });

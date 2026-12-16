@@ -95,6 +95,78 @@ describe("DATEV-Buchungsstapel", () => {
     expect(stack.bookings.at(-1)).toMatchObject({ voucherField1: "MF-0815/9", text: "Mobilfunk Funknetz, 20 % privat, Gerät" });
   });
 
+  it("behält bei der 60/40-Kontierung KOST1 und KOST2 in eigenen DATEV-Zeilen", () => {
+    const beleg: DatevExportEntry = {
+      ...entries[2]!,
+      lines: [
+        { account: "4530", debit: 6_000, credit: 0, kost1: "0001", kost2: "KFZ A" },
+        { account: "4530", debit: 4_000, credit: 0, kost1: "0002", kost2: "B".repeat(36) },
+        { account: "1576", debit: 1_900, credit: 0 },
+        { account: "70001", debit: 0, credit: 11_900 },
+      ],
+    };
+    const storno = { ...beleg, reversesId: "ursprung", lines: beleg.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })) };
+    const { bytes } = buildDatevBuchungsstapel(header, [beleg, storno]);
+    const stack = parseDatevBuchungsstapel(bytes);
+    expect(stack.bookings.map((b) => b.raw["Generalumkehr (GU)"] ?? "")).toEqual(["", "", "", "1", "1", "1"]);
+    expect(stack.bookings.map((b) => [b.amount, b.account, b.contraAccount, b.costCenter1, b.costCenter2])).toEqual([
+      [6_000, "4530", "70001", "0001", "KFZ A"],
+      [4_000, "4530", "70001", "0002", "B".repeat(36)],
+      [1_900, "1576", "70001", "", ""],
+      [6_000, "70001", "4530", "0001", "KFZ A"],
+      [4_000, "70001", "4530", "0002", "B".repeat(36)],
+      [1_900, "70001", "1576", "", ""],
+    ]);
+  });
+
+  it("lehnt nicht darstellbare Kostenstellenwerte ab", () => {
+    const lines = [
+      { account: "4530", debit: 6_000, credit: 0, kost1: "A" },
+      { account: "70001", debit: 0, credit: 6_000, kost1: "B" },
+    ];
+    const beleg = { ...entries[2]!, lines };
+    expect(() => buildDatevBuchungsstapel(header, [beleg])).toThrow(/KOST1/);
+    for (const kost2 of ["A".repeat(37), "KFZ;A"]) {
+      expect(() =>
+        buildDatevBuchungsstapel(header, [
+          {
+            ...beleg,
+            lines: [
+              { ...lines[0]!, kost2 },
+              { ...lines[1]!, kost1: "A" },
+            ],
+          },
+        ]),
+      ).toThrow(/KOST2/);
+    }
+  });
+
+  it("behält den BU-Schlüssel bei einem Erlös mit Kostenstelle und lässt die Zahlung ohne Kostenstellen", () => {
+    const [rechnung, zahlung] = entries;
+    const mitKostenstelle = { ...rechnung!, lines: rechnung!.lines.map((l) => (l.account === "8400" ? { ...l, kost1: "KFZ_A" } : l)) };
+    const { bytes } = buildDatevBuchungsstapel(header, [mitKostenstelle, zahlung!]);
+    expect(parseDatevBuchungsstapel(bytes).bookings.map((b) => [b.contraAccount, b.buKey, b.costCenter1])).toEqual([
+      ["8400", "40", "KFZ_A"],
+      ["1766", "", ""],
+      ["1400", "", ""],
+      ["1776", "", ""],
+    ]);
+  });
+
+  it("paart gleich hohe Beträge mit Kostenstellen unabhängig von der Lesereihenfolge (#313)", () => {
+    const [rechnung] = entries;
+    const lines = [
+      { account: "1400", debit: 100, credit: 0, kost1: "A" },
+      { account: "1401", debit: 100, credit: 0, kost1: "B" },
+      { account: "4530", debit: 0, credit: 100, kost1: "B" },
+      { account: "4530", debit: 0, credit: 100, kost1: "A" },
+    ];
+    const vorwaerts = splitEntry({ ...rechnung!, lines }, "SKR03");
+    const rueckwaerts = splitEntry({ ...rechnung!, lines: [...lines].reverse() }, "SKR03");
+    expect(vorwaerts).toEqual(rueckwaerts);
+    expect(vorwaerts.map(({ kost1 }) => kost1)).toEqual(["A", "B"]);
+  });
+
   it("schreibt Formatversion 13 mit 125 Spalten in Kopf, Überschrift und jeder Zeile", () => {
     // Version 13 ergänzt nach „Land“ (Spalte 120) Abrechnungsreferenz bis Abw. Skontokonto
     expect(DATEV_COLUMNS.length).toBe(125);

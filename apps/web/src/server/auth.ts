@@ -1,21 +1,29 @@
 import { passkey } from "@better-auth/passkey";
-import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, betterAuth, type BetterAuthOptions, type GenericEndpointContext } from "better-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import { withBaseline } from "@speicherstadt/auth-baseline";
 import { count } from "drizzle-orm";
-import { INVITATION_HEADER, accountState, claimInvitation, linkInvitation, loginMethod, openInvitation, recordLogin } from "./anmeldung.ts";
+import { INVITATION_HEADER, claimInvitation, linkInvitation, openInvitation } from "./anmeldung.ts";
 import { limitAuthBody } from "./body-limit.ts";
-import { atomicAuthCallback, authDatabase, authDatabaseProxy, authTransaction, passwordChangeTransaction } from "./auth-transaction.ts";
+import { CLIENT_IP_HEADER, mitClientIp } from "./client-ip.ts";
+import { atomicAuthCallback, authDatabase, authDatabaseProxy, passwordChangeTransaction } from "./auth-transaction.ts";
 import { changePasswordRequest } from "./change-password.ts";
+import { PASSWORD_LOGIN_PATH, passkeyMinimumResponse, passwordLoginRequest } from "./passwort-anmeldung.ts";
+import { passwordLinkRequest } from "./passwort-link.ts";
 import { schema } from "./db/index.ts";
 import { env } from "./env.ts";
-import { oidcProvider, withoutProviderTokens } from "./oidc.ts";
+import { oidcProvider } from "./oidc.ts";
 import { checkSetupCode } from "./setup-code.ts";
-import { confirmSsoSession, requireGrantedProof, revokeRejectedIdentity } from "./sso-callback.ts";
+import { requireGrantedProof, revokeRejectedIdentity } from "./sso-callback.ts";
 import { modeStartupProblem } from "./sso-mode.ts";
 import { enforceMode, LOCAL_AUTH_PATHS, ssoOnly } from "./sso-policy.ts";
-import { PASSWORT_MIN } from "../lib/passwort.ts";
+import { passkeyNameError } from "../lib/passkey-name.ts";
+import { PASSWORT_LINK_PFAD, PASSWORT_MAX, PASSWORT_MIN } from "../lib/passwort.ts";
+import { sessionHooks } from "./auth-session.ts";
+import { prepareTwoFactor, twoFactorAuthRequest } from "./two-factor-request.ts";
 
 const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
 
@@ -34,44 +42,102 @@ async function localUserRole(user: { email: string }, invitation: string | null 
 function createAuth() {
   const baseUrl = new URL(env().BETTER_AUTH_URL);
   const sso = ssoOnly();
-  return betterAuth({
-    baseURL: baseUrl.origin,
-    secret: env().BETTER_AUTH_SECRET,
-    database: drizzleAdapter(authDatabaseProxy, { provider: "pg", schema }),
-    // Standardmodus: Passwort für die Ersteinrichtung und als Rückfallebene, Anmeldung per Passkey. SSO-Modus: nichts Lokales.
-    emailAndPassword: { enabled: !sso, minPasswordLength: PASSWORT_MIN },
-    disabledPaths: sso ? LOCAL_AUTH_PATHS : [],
-    rateLimit: { enabled: true, window: 60, max: 20 },
-    // Haben läuft hinter Caddy; die Client-Adresse kommt aus X-Forwarded-For.
-    advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
-    account: {
-      // Keine Verknüpfung und keine Zusammenführung anhand gleicher E-Mail; bestehende Konten übernimmt nur der Betreiber
-      accountLinking: { enabled: false, disableImplicitLinking: true },
-      storeAccountCookie: false,
-      storeStateStrategy: "database",
-    },
-    session: {
-      additionalFields: {
-        oidcIssuer: { type: "string", input: false, required: false },
-        ssoRole: { type: "string", input: false, required: false },
-        ssoCheckedAt: { type: "date", input: false, required: false },
-        ssoExpiresAt: { type: "date", input: false, required: false },
+  // Mindestwerte aus bausteine: Rate-Limit 20 je Minute, Codes des zweiten Faktors 5 je Minute, Adresse nur aus
+  // CLIENT_IP_HEADER (handleAuth, client-ip.ts), /update-user und /change-email gesperrt, keine Tokens des Anbieters
+  const optionen = withBaseline(
+    {
+      baseURL: baseUrl.origin,
+      secret: env().BETTER_AUTH_SECRET,
+      database: drizzleAdapter(authDatabaseProxy, { provider: "pg", schema }),
+      // Standardmodus: Passwort für die Ersteinrichtung und als Rückfallebene, Anmeldung per Passkey. SSO-Modus: nichts Lokales.
+      emailAndPassword: { enabled: !sso, minPasswordLength: PASSWORT_MIN, maxPasswordLength: PASSWORT_MAX },
+      disabledPaths: sso ? LOCAL_AUTH_PATHS : [],
+      account: {
+        // Keine Verknüpfung und keine Zusammenführung anhand gleicher E-Mail; bestehende Konten übernimmt nur der Betreiber
+        accountLinking: { enabled: false },
+        storeStateStrategy: "database",
       },
-    },
-    // Nur die erste Zeile der festen Meldung: Argumente und Folgezeilen können SQL-Parameter und Sitzungstokens enthalten
-    logger: { level: "error", log: (_level, message) => console.error(`Better Auth: ${message.split("\n")[0]!.slice(0, 200)}`) },
-    // Better-Call würde ungefangene Adapterfehler trotz deaktiviertem Logger samt SQL-Parametern ausgeben.
-    onAPIError: { throw: true },
-    plugins: [...oidcProvider(), ...(sso ? [] : [passkey({ rpID: baseUrl.hostname, rpName: "Haben", origin: baseUrl.origin })]), tanstackStartCookies()],
-    user: {
-      // Rolle und Sperre setzt nur der Server (Hooks unten, Modul zugang), nie die Anfrage
-      additionalFields: {
-        role: { type: "string", input: false, required: false },
-        lockedAt: { type: "date", input: false, required: false },
+      session: {
+        additionalFields: {
+          oidcIssuer: { type: "string", input: false, required: false },
+          ssoRole: { type: "string", input: false, required: false },
+          ssoCheckedAt: { type: "date", input: false, required: false },
+          ssoExpiresAt: { type: "date", input: false, required: false },
+          loginMethod: { type: "string", input: false, required: false },
+          twoFactorVerified: { type: "boolean", input: false, required: false, defaultValue: false },
+        },
       },
+      // Nur die erste Zeile der festen Meldung: Argumente und Folgezeilen können SQL-Parameter und Sitzungstokens enthalten
+      logger: { level: "error", log: (_level, message) => console.error(`Better Auth: ${message.split("\n")[0]!.slice(0, 200)}`) },
+      // Better-Call würde ungefangene Adapterfehler trotz deaktiviertem Logger samt SQL-Parametern ausgeben.
+      onAPIError: { throw: true },
+      plugins: [
+        ...oidcProvider(),
+        ...(sso ? [] : [passkey({ rpID: baseUrl.hostname, rpName: "Haben", origin: baseUrl.origin }), twoFactor({ issuer: "Haben" })]),
+        tanstackStartCookies(),
+      ],
+      user: {
+        // Rolle und Sperre setzt nur der Server (Hooks unten, Modul zugang), nie die Anfrage
+        additionalFields: {
+          role: { type: "string", input: false, required: false },
+          lockedAt: { type: "date", input: false, required: false },
+          // Für die Oberfläche in der Sitzung; schalten nur über PASSWORD_LOGIN_PATH (passwort-anmeldung.ts) oder Zugänge
+          passwordLoginDisabledAt: { type: "date", input: false, required: false },
+        },
+      },
+      ...authHooks(sso),
     },
-    ...authHooks(sso),
-  });
+    { clientIpHeader: CLIENT_IP_HEADER },
+  );
+  return betterAuth(optionen);
+}
+
+/** Passwortwechsel nur mit Abmelden der anderen Sitzungen und nur mit einem anderen neuen Passwort */
+function checkPasswordChange(ctx: GenericEndpointContext) {
+  if (!passwordChangeTransaction() || ctx.body?.revokeOtherSessions !== true) {
+    throw forbidden("Beim Passwortwechsel müssen die anderen Sitzungen abgemeldet werden.");
+  }
+  const { currentPassword, newPassword } = ctx.body;
+  // Better Auth normalisiert beide Passwörter vor dem Hashen: https://github.com/better-auth/utils/blob/v0.5.1/src/password.node.ts
+  if (typeof currentPassword === "string" && typeof newPassword === "string" && currentPassword.normalize("NFKC") === newPassword.normalize("NFKC")) {
+    throw new APIError("BAD_REQUEST", { code: "PASSWORD_UNCHANGED", message: "Wähle ein anderes neues Passwort." });
+  }
+}
+
+/** Ein Konto legt nur an, wer den Einrichtungscode aus dem Server-Log (erstes Konto) oder eine gültige Einladung hat */
+async function checkSignUp(ctx: GenericEndpointContext) {
+  const invitation = ctx.headers?.get(INVITATION_HEADER);
+  if (invitation) {
+    if (!(await openInvitation(invitation))) throw forbidden("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
+  } else if (!checkSetupCode(ctx.headers?.get("x-haben-setup-code"))) {
+    throw forbidden("Der Einrichtungscode stimmt nicht.");
+  }
+}
+
+/**
+ * Name eines Passkeys (#2301) beim Umbenennen und beim Speichern eines neuen: Better Auth speichert den Namen aus dem Body
+ * von verify-registration und verlangt selbst nur beim Umbenennen einen nicht leeren, eine Höchstlänge kennt es nicht.
+ */
+const PASSKEY_NAME_PATHS = new Set(["/passkey/update-passkey", "/passkey/verify-registration"]);
+
+function checkPasskeyName(ctx: GenericEndpointContext) {
+  if (!PASSKEY_NAME_PATHS.has(ctx.path)) return;
+  const message = passkeyNameError(ctx.body?.name);
+  if (message) throw new APIError("BAD_REQUEST", { code: "PASSKEY_NAME", message });
+}
+
+/**
+ * Im Schlüsselbund des Systems (iCloud, Google Passwortmanager) steht beim Passkey die E-Mail des Zugangs, in Haben der
+ * gewählte Name (Entscheidung von Thomas, #2301). generate-register-options nähme sonst die Query `name`, die der Client
+ * von Better Auth mit dem Namen für Haben füllt, als WebAuthn-`userName` (@better-auth/passkey 1.7.20). Ohne Sitzung
+ * bleibt die Query, wie sie ist, und Better Auth lehnt ab.
+ */
+async function passkeyUserName(ctx: GenericEndpointContext) {
+  if (ctx.path !== "/passkey/generate-register-options") return;
+  const current = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
+  if (!current) return;
+  // hooks.before darf einen geänderten Kontext zurückgeben; Better Auth übernimmt ihn vor dem Endpunkt (api/dispatch)
+  return { context: { query: { ...ctx.query, name: current.user.email } } };
 }
 
 function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHooks"> {
@@ -79,27 +145,11 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         await enforceMode(ctx);
-        if (ctx.path === "/change-password") {
-          if (!passwordChangeTransaction() || ctx.body?.revokeOtherSessions !== true) {
-            throw forbidden("Beim Passwortwechsel müssen die anderen Sitzungen abgemeldet werden.");
-          }
-          const { currentPassword, newPassword } = ctx.body;
-          // Better Auth normalisiert beide Passwörter vor dem Hashen: https://github.com/better-auth/utils/blob/v0.5.1/src/password.node.ts
-          if (typeof currentPassword === "string" && typeof newPassword === "string" && currentPassword.normalize("NFKC") === newPassword.normalize("NFKC")) {
-            throw new APIError("BAD_REQUEST", { code: "PASSWORD_UNCHANGED", message: "Wähle ein anderes neues Passwort." });
-          }
-        }
-        // Name und Bild ändert Haben nicht über Better Auth: das schriebe ohne Audit-Akteur und an der Rollenprüfung
-        // vorbei, auch für die Steuerberatung, die nur lesen darf
-        if (ctx.path === "/update-user") throw forbidden("Das Konto lässt sich hier nicht ändern.");
-        // Ein Konto legt nur an, wer den Einrichtungscode aus dem Server-Log (erstes Konto) oder eine gültige Einladung hat
-        if (ctx.path !== "/sign-up/email") return;
-        const invitation = ctx.headers?.get(INVITATION_HEADER);
-        if (invitation) {
-          if (!(await openInvitation(invitation))) throw forbidden("Die Einladung ist ungültig, abgelaufen oder schon eingelöst.");
-        } else if (!checkSetupCode(ctx.headers?.get("x-haben-setup-code"))) {
-          throw forbidden("Der Einrichtungscode stimmt nicht.");
-        }
+        await prepareTwoFactor(ctx);
+        if (ctx.path === "/change-password") checkPasswordChange(ctx);
+        checkPasskeyName(ctx);
+        if (ctx.path === "/sign-up/email") await checkSignUp(ctx);
+        return passkeyUserName(ctx);
       }),
     },
     databaseHooks: {
@@ -107,10 +157,8 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
         create: {
           before: async (account) => {
             if (sso !== (account.providerId === "oidc")) throw forbidden("Diese Zuordnung passt nicht zur Betriebsart.");
-            return { data: withoutProviderTokens(account) };
           },
         },
-        update: { before: async (account) => ({ data: withoutProviderTokens(account) }) },
       },
       user: {
         create: {
@@ -129,26 +177,7 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
           },
         },
       },
-      session: {
-        create: {
-          before: async (session, ctx) => {
-            if (sso) {
-              if (!ctx?.path?.startsWith("/callback/")) throw forbidden("Eine Anmeldung ist nur über SSO möglich.");
-              return { data: { ...session, ...(await confirmSsoSession(session.userId)) } };
-            }
-            // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
-            const state = await accountState(session.userId, authDatabase());
-            if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
-            return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null } };
-          },
-          // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art
-          after: async (session, ctx) => {
-            if (ctx?.path === "/change-password") return;
-            const role = sso ? (session as { ssoRole?: string }).ssoRole : (await accountState(session.userId, authDatabase()))?.role;
-            if (role === "inhaber" || role === "steuerberatung") await recordLogin(session.userId, role, loginMethod(ctx?.path), authTransaction());
-          },
-        },
-      },
+      session: sessionHooks(sso),
     },
   };
 }
@@ -193,16 +222,21 @@ async function handleAuthRequest(request: Request): Promise<Response> {
   if (ssoOnly() && path === "/api/auth/callback/oidc") {
     return atomicAuthCallback(() => current.handler(request), { errorUrl: loginUrl, afterRejection: revokeRejectedIdentity });
   }
-  if (!ssoOnly() && request.method === "POST" && path.replace(/\/+$/, "") === "/api/auth/change-password") {
-    return changePasswordRequest(current, request);
-  }
+  const post = request.method === "POST" ? path.replace(/\/+$/, "") : null;
+  // Lehnt im SSO-Modus selbst ab, statt an Better Auth durchzufallen: ein Link aus dem Standardmodus gilt dort nicht
+  if (post === PASSWORT_LINK_PFAD) return passwordLinkRequest(request);
+  const localPost = ssoOnly() ? null : post;
+  if (localPost === "/api/auth/change-password") return changePasswordRequest(current, request);
+  if (localPost === PASSWORD_LOGIN_PATH) return passwordLoginRequest(current, request);
+  if (localPost === "/api/auth/passkey/delete-passkey") return passkeyMinimumResponse(() => current.handler(request));
+  if (localPost?.startsWith("/api/auth/two-factor/")) return twoFactorAuthRequest(current, request);
   return current.handler(request);
 }
 
 /** Keine SQL-Parameter, Codes oder Providerdetails aus unerwarteten Fehlern nach außen oder ins Log geben. */
 export async function handleAuth(original: Request): Promise<Response> {
   try {
-    const request = await limitAuthBody(original);
+    const request = await limitAuthBody(mitClientIp(original));
     if (!request) return new Response("Anfrage zu groß", { status: 413 });
     return await handleAuthRequest(request);
   } catch (error) {

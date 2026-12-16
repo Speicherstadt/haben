@@ -6,11 +6,32 @@ import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /* Auszahlung eines App-Stores: Bankeingang → Auszahlung im Konto des Stores, Geldtransit, bei Apple Kursdifferenz */
 
 const IBAN = "DE12500105170648489890";
+const PRIVAT_IBAN = "DE75512108001245126199";
 
-/** Konten je Kontenrahmen: Bank, Geldtransit, Verrechnungskonto Google (erstes) und Apple (zweites), Kursertrag und -aufwand */
+/** Konten je Kontenrahmen: Bank, Privatentnahme, Geldtransit, Verrechnungskonto Google (erstes) und Apple (zweites), Kursertrag und -aufwand */
 const CASES = [
-  { kontenrahmen: "SKR03", versteuerung: "ist", bank: "1200", transit: "1360", google: "1361", apple: "1362", ertrag: "2660", aufwand: "2150" },
-  { kontenrahmen: "SKR04", versteuerung: "soll", bank: "1800", transit: "1460", google: "1461", apple: "1462", ertrag: "4840", aufwand: "6880" },
+  {
+    kontenrahmen: "SKR03",
+    versteuerung: "ist",
+    bank: "1200",
+    privat: "1800",
+    transit: "1360",
+    google: "1361",
+    apple: "1362",
+    ertrag: "2660",
+    aufwand: "2150",
+  },
+  {
+    kontenrahmen: "SKR04",
+    versteuerung: "soll",
+    bank: "1800",
+    privat: "2100",
+    transit: "1460",
+    google: "1461",
+    apple: "1462",
+    ertrag: "4840",
+    aufwand: "6880",
+  },
 ] as const;
 
 describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($kontenrahmen, $versteuerung, Postgres)", (c) => {
@@ -19,7 +40,7 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
   let db: typeof import("../../db/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
-  const ids = { google: "", apple: "" };
+  const ids = { google: "", apple: "", privat: "" };
 
   /** Umsätze direkt in ein Konto, wie sie der Import anlegt */
   async function put(accountId: string, statement: Omit<ParsedStatement, "currency" | "warnings">) {
@@ -55,6 +76,7 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
     db = await import("../../db/index.ts");
     ids.google = (await bank.createProviderAccount(actor, { name: "Google Play", provider: "googleplay" })).id;
     ids.apple = (await bank.createProviderAccount(actor, { name: "App Store", provider: "appstore" })).id;
+    ids.privat = (await bank.createAccount(actor, { name: "Privatkonto", iban: PRIVAT_IBAN, purpose: "privat" })).id;
     await put(ids.google, {
       format: "googleplay-earnings",
       transactions: [
@@ -225,5 +247,59 @@ describe.skipIf(!testDatabaseUrl).each(CASES)("Auszahlung der App-Stores ($konte
         { account: c.transit, debit: 0, credit: 400 },
       ].sort((a, b) => a.account.localeCompare(b.account)),
     );
+  });
+
+  it("Privatkonto: bucht den Eingang als Privatentnahme und verknüpft die Monate (#2461)", async () => {
+    await put(ids.privat, {
+      format: "dkb-csv",
+      accountIban: PRIVAT_IBAN,
+      transactions: [tx("2026-12-28", 1200, "Google Payment Ireland Ltd", "bank-privat-google")],
+    });
+    const deposit = await idOf("bank-privat-google");
+    const view = await stores.storePayoutView(deposit);
+    expect(view).toMatchObject({ store: "googleplay", accountName: "Google Play", privat: true });
+    expect(view!.months.map((m) => [m.amount, m.suggested])).toEqual([[1200, true]]);
+    expect(await stores.takeOverStorePayout(actor, { transactionId: deposit, monthIds: [view!.months[0]!.id] })).toEqual({ difference: 0 });
+
+    // An der Stelle der Bank steht die Privatentnahme; im Konto des Stores bleibt es beim Geldtransit
+    expect(await ledger(deposit)).toEqual(
+      [
+        { account: c.privat, debit: 1200, credit: 0 },
+        { account: c.transit, debit: 0, credit: 1200 },
+      ].sort((a, b) => a.account.localeCompare(b.account)),
+    );
+    expect(await ledger(await idOf(`googleplay-payout-${deposit}`))).toEqual([
+      { account: c.transit, debit: 1200, credit: 0 },
+      { account: c.google, debit: 0, credit: 1200 },
+    ]);
+    const [payout] = await sql`select covered from store_payouts where bank_transaction_id = ${deposit}`;
+    expect(payout!.covered).toEqual(["googleplay-earnings-2026-09"]);
+  });
+
+  it("Privatkonto: Apple bucht die Kursdifferenz im Konto des Stores, die Einnahme steht einmal (#2461)", async () => {
+    await put(ids.apple, { format: "appstore-finance", transactions: [tx("2026-12-31", 500, "App Store", "appstore-finance-2026-12-EUR")] });
+    await put(ids.privat, {
+      format: "dkb-csv",
+      accountIban: PRIVAT_IBAN,
+      transactions: [tx("2026-12-29", 520, "Apple Distribution International Ltd", "bank-privat-apple")],
+    });
+    const deposit = await idOf("bank-privat-apple");
+    const view = await stores.storePayoutView(deposit);
+    expect(view!.months.map((m) => m.amount)).toEqual([500]);
+    expect(await stores.takeOverStorePayout(actor, { transactionId: deposit, monthIds: [view!.months[0]!.id] })).toEqual({ difference: 20 });
+
+    expect(await ledger(deposit)).toEqual(
+      [
+        { account: c.privat, debit: 520, credit: 0 },
+        { account: c.transit, debit: 0, credit: 520 },
+      ].sort((a, b) => a.account.localeCompare(b.account)),
+    );
+    expect(await ledger(await idOf(`appstore-kursdifferenz-${deposit}`))).toEqual([
+      { account: c.apple, debit: 20, credit: 0 },
+      { account: c.ertrag, debit: 0, credit: 20 },
+    ]);
+    // Das Konto des Stores steht für den Fiskalmonat auf null: die Auszahlung erfasst keine zweite Einnahme
+    const [balance] = await sql`select sum(amount)::int as s from bank_transactions where bank_account_id = ${ids.apple}`;
+    expect(balance!.s).toBe(0);
   });
 });

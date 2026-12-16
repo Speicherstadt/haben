@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { errorMessage } from "./format.ts";
+import { SsoErneuerungAusnahme } from "./sso-vorab.ts";
 
 export type Notice = { tone: "ok" | "danger" | "info"; text: string } | null;
 
@@ -19,7 +20,7 @@ export function useAction() {
       if (success) setNotice({ tone: "ok", text: success });
       return true;
     } catch (error) {
-      setNotice({ tone: "danger", text: errorMessage(error) });
+      if (!(error instanceof SsoErneuerungAusnahme)) setNotice({ tone: "danger", text: errorMessage(error) });
       return false;
     } finally {
       setBusy(false);

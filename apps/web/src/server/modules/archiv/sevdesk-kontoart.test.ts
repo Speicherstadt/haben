@@ -76,7 +76,8 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
 
   beforeEach(() => reset("SKR03", "soll"));
 
-  async function insert(accountingTypeId: string | null, extra: Record<string, unknown> = {}) {
+  /** Gutschrift wie gespeichert; mit `paid` (Standard) im April ausgezahlt */
+  async function insert(accountingTypeId: string | null, extra: Record<string, unknown> = {}, paid = true) {
     const raw = note(accountingTypeId, extra);
     const { voucher: v, payment } = mapSevCreditNote(raw, positions);
     const [row] =
@@ -85,7 +86,8 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       returning id`;
     const id = row!.id as string;
     // Auszahlung im April: bei Ist-Versteuerung der Monat der Steuer
-    await sql`insert into legacy_voucher_payments (voucher_id, import_id, source, external_id, transaction_id, account_id, account_name, date, amount, raw)
+    if (paid)
+      await sql`insert into legacy_voucher_payments (voucher_id, import_id, source, external_id, transaction_id, account_id, account_name, date, amount, raw)
       values (${id}, ${importId}, 'sevdesk', ${`log-${v.lexofficeId}`}, 'tx-1', '501', 'Basiskonto', '2025-04-02', -11900, '{}'::jsonb)`;
     return id;
   }
@@ -151,10 +153,12 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       expect(row).toContain("Ausgabe-Gutschrift");
     });
 
-    it("wird nicht als offener Posten angeboten", async () => {
+    it("steht als Verbindlichkeit in den offenen Posten, übernehmbar wie eine Eingangsrechnung; hier fehlt nur die Datei", async () => {
       await answer(dienstleister);
-      await insert("ID_66", { status: "200", payDate: null });
-      expect(await legacy.openLegacyItems("2025-12-31")).toEqual([]);
+      // Offen heißt auch: keine Auszahlung. Mit Auszahlung wäre der Stand am Stichtag unklar
+      await insert("ID_66", { status: "200", payDate: null }, false);
+      const items = await legacy.openLegacyItems("2025-12-31");
+      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["payable", "keine Datei aus sevDesk"]]);
     });
 
     it("ändert die gespeicherte Zeile nicht", async () => {
@@ -164,6 +168,13 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       const [row] = await sql`select direction, type, net, tax, gross from lexoffice_vouchers where id = ${id}`;
       expect(row).toEqual({ direction: "einnahme", type: "creditnote", net: -10_000, tax: -1_900, gross: -11_900 });
     });
+  });
+
+  it("sperrt eine offene Gutschrift, deren Buchungskonto Haben nicht erkennt, in den offenen Posten (#2307)", async () => {
+    // Ohne Antwort zum Konto ist die Richtung nicht sicher: als Kundengutschrift übernommen würde sie eine Rechnungskorrektur
+    await insert("ID_99", { status: "200", payDate: null }, false);
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.map((i) => i.blocker)).toEqual(["Gutschrift auf ein Buchungskonto, das Haben nicht erkennt – in der Belegansicht einordnen, dann übernehmen"]);
   });
 
   describe("Erlöskonto (8200/4200)", () => {

@@ -2,9 +2,12 @@ import { reportInternalError, isUniqueViolation, UserError, userMessage } from "
 import {
   fillPlaceholders,
   invoiceDueDate,
-  recurrenceDueDates,
   invoiceServicePeriod,
-  nextRecurrenceDate,
+  invoiceRecurrenceDueDate,
+  invoiceRecurrenceSchedule,
+  RECURRING_CALENDAR_ERROR,
+  RECURRING_DUE_DATE_ERROR,
+  RECURRENCE_KEYS,
   type Recurrence,
   recurrenceParts,
   type ServicePeriodMode,
@@ -15,6 +18,7 @@ import { and, asc, desc, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { planRecurringRun } from "./recurring-schedule.ts";
 import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } from "./recurring-schema.ts";
 import { defaultSkonto } from "./skonto.ts";
 import { contactRoleProblem, loadCompany, validMandateOn, type Company } from "../stammdaten/index.ts";
@@ -44,9 +48,24 @@ function checkDates(nextDate: string, endDate: string | null) {
   if (endDate && endDate < nextDate) throw new RecurringError("Das Enddatum liegt vor dem nächsten Termin.");
 }
 
+function checkCalendar({ nextDate, recurrence, servicePeriod }: Pick<RecurringInput, "nextDate" | "recurrence" | "servicePeriod">) {
+  if (!invoiceRecurrenceSchedule(nextDate, recurrence, servicePeriod)?.nextDate) {
+    throw new RecurringError(RECURRING_CALENDAR_ERROR, { felder: ["recurrence"] });
+  }
+}
+
+function checkDueDate({ nextDate, paymentTermDays }: Pick<RecurringInput, "nextDate" | "paymentTermDays">) {
+  // Am Jahresende gibt es keine landesspezifischen Feiertage, die über die Kalendergrenze verschieben.
+  if (!invoiceRecurrenceDueDate(nextDate, paymentTermDays, null)) {
+    throw new RecurringError(RECURRING_DUE_DATE_ERROR, { felder: ["paymentTermDays"] });
+  }
+}
+
 function values(raw: RecurringInput) {
   const input = recurringInputSchema.parse(raw);
   checkDates(input.nextDate, input.endDate);
+  checkCalendar(input);
+  checkDueDate(input);
   return {
     ...input,
     ...outgoingTaxColumns(input),
@@ -57,7 +76,8 @@ function values(raw: RecurringInput) {
   };
 }
 
-export async function listRecurring() {
+/** Vorlagen mit dem Namen des Kunden; mit `id` nur diese */
+export async function listRecurring(id?: string) {
   return db
     .select({
       recurring: schema.recurringInvoices,
@@ -65,6 +85,7 @@ export async function listRecurring() {
     })
     .from(schema.recurringInvoices)
     .innerJoin(schema.contacts, eq(schema.contacts.id, schema.recurringInvoices.contactId))
+    .where(id ? eq(schema.recurringInvoices.id, id) : undefined)
     .orderBy(desc(schema.recurringInvoices.active), asc(schema.recurringInvoices.nextDate));
 }
 
@@ -116,6 +137,8 @@ export function patchPausedRecurring(actor: string, id: string, input: z.output<
     }
     const taxChanged = input.taxTreatment !== undefined || input.taxDetails !== undefined || input.exemptionReason !== undefined;
     const patched = { ...previous, ...input };
+    if (input.nextDate !== undefined || input.recurrence !== undefined || input.servicePeriod !== undefined) checkCalendar(patched);
+    if (input.nextDate !== undefined || input.paymentTermDays !== undefined) checkDueDate(patched);
     return {
       ...input,
       ...(taxChanged ? outgoingTaxColumns(patched) : {}),
@@ -159,7 +182,7 @@ const importedSchema = recurringInputSchema
   .pick({ name: true, contactId: true, paymentTermDays: true, intro: true, note: true, taxTreatment: true, priceMode: true, lines: true })
   .extend({
     servicePeriod: recurringInputSchema.shape.servicePeriod,
-    recurrence: recurringInputSchema.shape.recurrence,
+    recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall nicht unterstützt." }),
     nextDate: isoDate,
     endDate: isoDate.nullable(),
   });
@@ -229,6 +252,7 @@ export function invoiceForDate(
     intro: fillPlaceholders(recurring.intro, reference),
     note: fillPlaceholders(recurring.note, reference),
     propertyRetention: recurring.propertyRetention,
+    groupedNumbering: recurring.groupedNumbering,
     taxTreatment: recurring.taxTreatment,
     exemptionReason: recurring.exemptionReason,
     taxDetails: recurring.taxDetails,
@@ -282,7 +306,6 @@ function describe(error: unknown): string {
 }
 
 async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: UmsatzStand, result: RunResult): Promise<void> {
-  const dates = recurrenceDueDates(recurring.nextDate, recurring.recurrence, recurring.anchorDay, today, recurring.endDate);
   let lastError: string | null = null;
   // Sprache und Skonto aus dem Kontakt, wie beim Anlegen im Editor
   const [contact] = await db
@@ -290,6 +313,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     .from(schema.contacts)
     .where(eq(schema.contacts.id, recurring.contactId));
   const company = await loadCompany();
+  const { dates, nextDate, active, calendarError } = planRecurringRun(recurring, today, company.bundesland);
   // Bei Lastschrift kein Skonto: eingezogen wird der volle Betrag
   const skonto = recurring.paymentMethod === "lastschrift" ? [] : defaultSkonto(company, contact, recurring.paymentTermDays);
   for (const date of dates) {
@@ -335,14 +359,12 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
       }
     }
   }
-  const last = dates.at(-1);
-  const nextDate = last ? nextRecurrenceDate(last, recurring.recurrence, recurring.anchorDay) : recurring.nextDate;
-  const ended = recurring.endDate !== null && nextDate > recurring.endDate;
+  if (calendarError) {
+    result.errors.push(`${recurring.name}: ${calendarError}`);
+    lastError = [lastError, calendarError].filter(Boolean).join(" ");
+  }
   await withActor(RECURRING_ACTOR, (tx) =>
-    tx
-      .update(schema.recurringInvoices)
-      .set({ nextDate, active: !ended, lastRunAt: new Date(), lastError })
-      .where(eq(schema.recurringInvoices.id, recurring.id)),
+    tx.update(schema.recurringInvoices).set({ nextDate, active, lastRunAt: new Date(), lastError }).where(eq(schema.recurringInvoices.id, recurring.id)),
   );
 }
 

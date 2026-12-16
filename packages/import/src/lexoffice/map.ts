@@ -1,5 +1,5 @@
 import type { BasisPoints, Cents } from "@haben/core";
-import type { LexContact, LexPayments, LexSalesDocument, LexSalesDocumentType, LexVoucher } from "./types.ts";
+import type { LexContact, LexContactAddress, LexPayments, LexSalesDocument, LexSalesDocumentType, LexVoucher } from "./types.ts";
 
 /*
  * Reine Abbildungen der Lexware-Office-Antworten auf Haben-Strukturen.
@@ -29,6 +29,12 @@ export interface ImportedContact {
   isCustomer: boolean;
   isVendor: boolean;
   archived: boolean;
+  /**
+   * Lieferadressen (`addresses.shipping`) als gespeicherte Lieferanschriften (#913), Empfänger ist der Kontakt. Ohne
+   * Rechnungsadresse ist die erste die Anschrift des Kontakts und fehlt hier; ebenso jede, die der Rechnungsadresse gleicht
+   * oder der Straße, PLZ oder Ort fehlt. Keine ist Vorgabe: Lexware Office kennt keine, das entscheidet die Person.
+   */
+  lieferanschriften: { name: string; adresszusatz: string; strasse: string; plz: string; ort: string; land: string; vorgabe: false }[];
 }
 
 export type LegacyVoucherType = "invoice" | "creditnote" | "downpaymentinvoice" | "salesinvoice" | "salescreditnote" | "purchaseinvoice" | "purchasecreditnote";
@@ -129,6 +135,20 @@ export function mapContact(c: LexContact): ImportedContact {
   const addr = c.addresses?.billing?.[0] ?? c.addresses?.shipping?.[0];
   const strasse = addr?.street?.trim() ?? "";
   const adresszusatz = addr?.supplement?.trim() ?? "";
+  const anschrift = (a: LexContactAddress) => ({
+    adresszusatz: a.supplement?.trim() ?? "",
+    strasse: a.street?.trim() ?? "",
+    plz: a.zip?.trim() ?? "",
+    ort: a.city?.trim() ?? "",
+    land: a.countryCode?.trim().toUpperCase() || "DE",
+  });
+  const gleich = (a: ReturnType<typeof anschrift>, b: ReturnType<typeof anschrift>) =>
+    a.adresszusatz === b.adresszusatz && a.strasse === b.strasse && a.plz === b.plz && a.ort === b.ort && a.land === b.land;
+  const rechnung = addr ? anschrift(addr) : null;
+  const lieferanschriften = (c.addresses?.shipping ?? [])
+    .map(anschrift)
+    .filter((a) => a.strasse && a.plz && a.ort && !(rechnung && gleich(a, rechnung)))
+    .map((a) => ({ name, ...a, vorgabe: false as const }));
 
   const mails = c.emailAddresses;
   const email =
@@ -155,6 +175,7 @@ export function mapContact(c: LexContact): ImportedContact {
     isCustomer: c.roles?.customer != null,
     isVendor: c.roles?.vendor != null,
     archived: c.archived ?? false,
+    lieferanschriften,
   };
 }
 

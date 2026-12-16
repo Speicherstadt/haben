@@ -30,9 +30,10 @@ const GEBUEHREN: Split[] = [
   { category: "sonstiges", taxRate: 1900, net: 2_000 },
   { category: "werbung", taxRate: 1900, net: 5_000 },
 ];
-const CODE = { eu: "RC13bEU", drittland: "RC13bDrittland" } as const;
+const CODE = { eu: "RC13bEU", drittland: "RC13bDrittland", bau: "RC13bInland" } as const;
 /** Kennzahlen der Voranmeldung je Fall: Bemessungsgrundlage und Steuer */
-const KZ = { eu: ["kz46", "kz47"], drittland: ["kz84", "kz85"] } as const;
+// Bauleistung im Inland (#1934): wie die Drittland-Leistung in Kz 84/85
+const KZ = { eu: ["kz46", "kz47"], drittland: ["kz84", "kz85"], bau: ["kz84", "kz85"] } as const;
 
 describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
   let documents: typeof import("./documents.ts");
@@ -75,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
     amounts?: { taxRate: 1900 | 700 | 0; net: number; tax: number }[];
     splits?: Split[];
     category?: Category;
-    reverseCharge?: "eu" | "drittland" | "ig_erwerb";
+    reverseCharge?: "eu" | "drittland" | "bau" | "ig_erwerb";
     privateShare?: number;
     currency?: string;
     documentDate?: string;
@@ -143,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
   }
 
   /** Bucht den Beleg (aufgeteilt oder mit einer Kategorie), bezahlt ihn und liefert, was Voranmeldung, EÜR und DATEV zeigen */
-  async function scenario(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", rc: "eu" | "drittland", split: boolean) {
+  async function scenario(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", rc: "eu" | "drittland" | "bau", split: boolean) {
     await reset(kontenrahmen, versteuerung);
     const id = await draft({ reverseCharge: rc, splits: split ? GEBUEHREN : [] });
     await documents.bookDocument(actor, id);
@@ -164,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     const k = KONTEN[kontenrahmen];
     for (const versteuerung of ["ist", "soll"] as const) {
-      for (const rc of ["eu", "drittland"] as const) {
+      for (const rc of ["eu", "drittland", "bau"] as const) {
         const code = CODE[rc];
 
         it(`${kontenrahmen}, ${versteuerung}, ${rc}: Aufwand je Kategorie mit ${code}, Steuer einmal je Satz, Summen wie ohne Aufteilung`, async () => {
@@ -246,7 +247,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
       }
     }
 
-    for (const rc of ["eu", "drittland"] as const) {
+    for (const rc of ["eu", "drittland", "bau"] as const) {
       it(`${kontenrahmen}, ${rc}: ohne Vorsteuerabzug Netto und Steueranteil je Zeile, keine Vorsteuer; Summen wie ohne Aufteilung`, async () => {
         const run = async (split: boolean) => {
           await reset(kontenrahmen, "ist", true);
@@ -339,7 +340,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
         { category: "werbung", taxRate: 1900, net: 5_000 },
       ],
     });
-    await expect(documents.bookDocument(actor, ware)).rejects.toThrow(/§ 13b gilt nicht für Wareneinkäufe/);
+    await expect(documents.bookDocument(actor, ware)).rejects.toThrow(/Bei Wareneinkäufen gilt § 13b nicht/);
     expect(await sql`select count(*)::int as n from journal_entries`).toEqual([{ n: 0 }]);
   });
 });

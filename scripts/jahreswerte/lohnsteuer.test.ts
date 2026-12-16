@@ -12,10 +12,9 @@ const fehlt303 = antwort(303, "", { location: "/error_path/404.html?al_req_id=ab
 const fehlt302 = antwort(302, "", { location: "https://www.bmf-steuerrechner.de/error/fehler.xhtml?allgemeinerFehler=extern.interface.pseudocode.notfound" });
 
 const NOV_2026 = new Date(2026, 10, 5);
-const stand = (papSha256: Record<number, string>, tarifJahre = [2024, 2025, 2026]) => ({
+const stand = (papSha256: Record<number, string>) => ({
   heute: NOV_2026,
   papSha256: (j: number) => papSha256[j] ?? null,
-  tarifJahre,
 });
 
 describe("Lohnsteuer-PAP", () => {
@@ -32,24 +31,17 @@ describe("Lohnsteuer-PAP", () => {
     expect(await pruefeLohnsteuer(stand({ 2026: sha(pap(2026)) }), holen)).toEqual({ befunde: [], warnungen: [] });
   });
 
-  it("meldet den PAP des nächsten Jahres und den fehlenden Tarif, sobald das XML da ist", async () => {
+  it("meldet den PAP des nächsten Jahres, sobald das XML da ist", async () => {
     const holen = nachgestellt({ [papUrl(2026)]: xml(pap(2026)), [papUrl(2027)]: xml(pap(2027, "2026-11-12 10:00")) });
     const e = await pruefeLohnsteuer(stand({ 2026: sha(pap(2026)) }), holen);
     expect(e.warnungen).toEqual([]);
-    expect(e.befunde.map((b) => b.schluessel)).toEqual(["pap-2027", "est-tarif-2027"]);
-    const [neu, tarif] = e.befunde;
+    expect(e.befunde.map((b) => b.schluessel)).toEqual(["pap-2027"]);
+    const [neu] = e.befunde;
     expect(neu?.titel).toBe("Lohnsteuer-PAP 2027 ist erschienen");
     expect(neu?.text).toContain(papUrl(2027));
     expect(neu?.text).toContain("Stand laut XML: 2026-11-12 10:00");
     expect(neu?.text).toContain(sha(pap(2027, "2026-11-12 10:00")));
     expect(neu?.text).toContain("skills/jahreswerte/SKILL.md#lohnsteuer-pap");
-    expect(tarif?.text).toContain("packages/core/src/income-tax.ts");
-  });
-
-  it("meldet keinen Tarif, wenn TARIFE das Jahr schon hat", async () => {
-    const holen = nachgestellt({ [papUrl(2026)]: xml(pap(2026)), [papUrl(2027)]: xml(pap(2027)) });
-    const e = await pruefeLohnsteuer(stand({ 2026: sha(pap(2026)) }, [2026, 2027]), holen);
-    expect(e.befunde.map((b) => b.schluessel)).toEqual(["pap-2027"]);
   });
 
   it("meldet einen geänderten PAP des laufenden Jahres mit altem und neuem Hash", async () => {
@@ -63,8 +55,22 @@ describe("Lohnsteuer-PAP", () => {
 
   it("prüft im Dezember ein schon hinterlegtes nächstes Jahr auf Änderungen", async () => {
     const holen = nachgestellt({ [papUrl(2026)]: xml(pap(2026)), [papUrl(2027)]: xml(pap(2027, "neu")) });
-    const e = await pruefeLohnsteuer({ ...stand({ 2026: sha(pap(2026)), 2027: sha(pap(2027)) }, [2026, 2027]), heute: new Date(2026, 11, 1) }, holen);
+    const e = await pruefeLohnsteuer({ ...stand({ 2026: sha(pap(2026)), 2027: sha(pap(2027)) }), heute: new Date(2026, 11, 1) }, holen);
     expect(e.befunde.map((b) => b.schluessel)).toEqual(["pap-2027-geaendert"]);
+  });
+
+  it("warnt, wenn der hinterlegte PAP beim BMF-Steuerrechner fehlt (Adresse geändert?)", async () => {
+    const holen = nachgestellt({ [papUrl(2026)]: fehlt303, [papUrl(2027)]: fehlt303 });
+    const e = await pruefeLohnsteuer(stand({ 2026: sha(pap(2026)) }), holen);
+    expect(e.befunde).toEqual([]);
+    expect(e.warnungen).toHaveLength(1);
+    expect(e.warnungen[0]).toContain("PAP 2026");
+    expect(e.warnungen[0]).toContain(papUrl(2026));
+    expect(e.warnungen[0]).toContain("Adresse");
+  });
+
+  it("nutzt die jakarta-Adresse des BMF-Steuerrechners", () => {
+    expect(papUrl(2026)).toBe("https://www.bmf-steuerrechner.de/jakarta.faces.resource/daten/xmls/Lohnsteuer2026.xml.xhtml");
   });
 
   it("macht aus einer Quelle, die nicht antwortet, eine Warnung", async () => {
@@ -92,7 +98,7 @@ describe("Lohnsteuer-PAP", () => {
       [papUrl(2026)]: { status: 200, bytes: new Uint8Array(datei), headers: { "content-type": "application/xml" } },
       [papUrl(2027)]: fehlt303,
     });
-    const e = await pruefeLohnsteuer({ heute: NOV_2026, papSha256: (j) => lohnsteuerPapQuelle(j)?.sha256 ?? null, tarifJahre: [2026] }, holen);
+    const e = await pruefeLohnsteuer({ heute: NOV_2026, papSha256: (j) => lohnsteuerPapQuelle(j)?.sha256 ?? null }, holen);
     expect(e).toEqual({ befunde: [], warnungen: [] });
   });
 });

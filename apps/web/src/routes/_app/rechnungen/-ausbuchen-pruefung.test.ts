@@ -18,4 +18,10 @@ describe("Prüfung beim Ausbuchen eines Rests", () => {
   it("verlangt das Datum", () => {
     expect(ausbuchenFehler({ betrag: "100", offen, datum: "" }).datum).toBe("Wähle den Tag der Ausbuchung.");
   });
+
+  it("nach offenen Korrekturen nennt die Meldung den Rest nach Korrekturen (#2136)", () => {
+    expect(ausbuchenFehler({ betrag: "595,01", offen, datum: "2026-11-23", nachKorrekturen: true }).betrag).toBe(
+      amountError("einen Betrag über 0 bis zum Rest nach Korrekturen", offen),
+    );
+  });
 });

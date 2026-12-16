@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cancellationProblem,
+  documentListStatus,
   documentOpen,
   invoiceEditProblem,
   invoiceListStatus,
@@ -89,6 +90,14 @@ describe("offener Betrag eines Belegs", () => {
     // Gutschrift des Lieferanten
     expect(documentOpen(-1_000, 0)).toBe(1_000);
     expect(documentOpen(-1_000, 1_000)).toBe(0);
+  });
+
+  it("Zahlungsstand in der Belegliste: bezahlt, teilbezahlt, offen (#2187)", () => {
+    expect(documentListStatus(23_800, -23_800)).toBe("bezahlt");
+    expect(documentListStatus(23_800, -10_000)).toBe("teilbezahlt");
+    expect(documentListStatus(23_800, 0)).toBe("offen");
+    // Gutschrift: Die Erstattung kommt herein
+    expect(documentListStatus(-5_950, 5_950)).toBe("bezahlt");
   });
 });
 

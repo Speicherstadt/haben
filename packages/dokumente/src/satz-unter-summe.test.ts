@@ -1,9 +1,9 @@
+import { parseEInvoiceXml } from "@speicherstadt/einvoice/read";
 import { describe, expect, it } from "vitest";
 import { pdfData } from "./pdf.ts";
 import { quotePdfData, type QuoteDocument } from "./quote.ts";
 import { sampleDocument } from "./samples.ts";
 import { buildEInvoice } from "./xml.ts";
-import { parseEInvoiceXml } from "./incoming.ts";
 
 /*
  * Eigener Satz unter der Summe (#1211): Der Zahlungssatz der Rechnung und der Schlusssatz des Angebots kommen aus den

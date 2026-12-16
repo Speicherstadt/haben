@@ -160,7 +160,10 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Journal und Ne
     await firma({ journalAb: 2026 });
     const id = await beleg({ datum: "2026-11-20", von: "2026-12-01", bis: "2026-12-31", amounts: [{ taxRate: 1900, net: 3_240, tax: 616 }] });
     const zuordnung = await zahlung(id, -3_856, "2026-12-05");
-    await cancellation.cancelDocument(actor, id, { reason: "falscher Beleg", allocationIds: [zuordnung] }, "2026-12-20");
+    // Der Dialog kündigt das Datum an, das der Storno dann bekommt: nicht das Belegdatum, sondern den Tag der Zahlung
+    expect(await cancellation.plannedCancellationDate(id, "2026-12-20")).toBe("2026-12-05");
+    const storno = await cancellation.cancelDocument(actor, id, { reason: "falscher Beleg", allocationIds: [zuordnung] }, "2026-12-20");
+    expect(storno.date).toBe("2026-12-05");
 
     const monate = [
       { year: 2026, month: 11 },

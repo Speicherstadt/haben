@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { APP_RUNNING_LOCK } from "./db/app-lock.ts";
 import { db, schema, type Db } from "./db/index.ts";
 import { env } from "./env.ts";
+import { keepAcrossReloads } from "./hot-reload.ts";
 import { ssoOnly } from "./sso-policy.ts";
 
 /*
@@ -61,8 +62,15 @@ export function modeStartupProblem(): Promise<string | null> {
   return startupCheck;
 }
 
-/** Hält den geteilten Sitzungslock auch nach einem Verbindungsabbruch bis zum Herunterfahren. */
-export async function holdAppRunningLock(): Promise<() => Promise<void>> {
+/**
+ * Hält den geteilten Sitzungslock auch nach einem Verbindungsabbruch bis zum Herunterfahren. Im Dev-Server einmal für
+ * alle Läufe des Plugins, die das Neuladen auslöst (#2291).
+ */
+export function holdAppRunningLock(): Promise<() => Promise<void>> {
+  return keepAcrossReloads(import.meta.hot, "appRunningLock", startAppRunningLock);
+}
+
+async function startAppRunningLock(): Promise<() => Promise<void>> {
   let stopped = false;
   let started = false;
   let reserved: Awaited<ReturnType<postgres.Sql["reserve"]>> | undefined;

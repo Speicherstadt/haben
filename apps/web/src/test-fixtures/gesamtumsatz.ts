@@ -13,7 +13,9 @@ export const taxDetails = (overrides: Partial<OutgoingTaxDetails> = {}): Outgoin
 });
 
 export async function turnoverFixtures(sql: postgres.Sql, mode: "ist" | "soll" = "ist", chart: "SKR03" | "SKR04" = "SKR03") {
-  await leeren(sql)`truncate allocations, cash_entries, bank_transactions, bank_imports, bank_accounts, invoice_taxes,
+  // Mit der Firma auch ihr Protokoll: Den Stand als Kleinunternehmer liest Haben aus audit_log (kleinunternehmerHistory),
+  // datiert auf heute. Bliebe es stehen, gälte für Monate vor heute der erste Stand eines früheren Tests.
+  await leeren(sql)`truncate audit_log, audit_chain, allocations, cash_entries, bank_transactions, bank_imports, bank_accounts, invoice_taxes,
     invoice_lines, invoices, legacy_voucher_payments, lexoffice_vouchers, lexoffice_imports,
     external_import_settlements, external_imports, journal_lines, journal_entries, asset_depreciations, assets, datev_bookings, archive_files,
     company cascade`;

@@ -26,7 +26,24 @@ export interface UstvaXmlInput {
     Partial<
       Pick<
         UstvaFigures,
-        "kz21" | "kz60" | "kz45" | "kz48" | "kz46" | "kz47" | "kz84" | "kz85" | "kz67" | "kz39" | "kz41" | "kz43" | "kz89" | "kz93" | "kz61" | "kz62" | "kz50"
+        | "kz21"
+        | "kz60"
+        | "kz45"
+        | "kz48"
+        | "kz46"
+        | "kz47"
+        | "kz84"
+        | "kz85"
+        | "kz67"
+        | "kz39"
+        | "kz41"
+        | "kz43"
+        | "kz89"
+        | "kz93"
+        | "kz61"
+        | "kz62"
+        | "kz64"
+        | "kz50"
       >
     >;
   datenlieferant: Datenlieferant;
@@ -53,9 +70,9 @@ export function datenartVersionFromXml(xml: string): string | undefined {
   if (lsta?.[1]) return `LStA_${lsta[1]}`;
   const ustva = /<Anmeldungssteuern\b[^>]*\bversion="(\d{4})"/.exec(xml);
   if (ustva?.[1]) return ustvaDatenartVersion(Number(ustva[1]));
-  const erklaerung = /<(E10|E20|E30|E50|E77)\b[^>]*\bversion="(\d{4})"/.exec(xml);
+  const erklaerung = /<(E20|E30|E50|E77)\b[^>]*\bversion="(\d{4})"/.exec(xml);
   if (erklaerung?.[1] && erklaerung[2]) {
-    return `${{ E10: "ESt", E20: "GewSt", E30: "KSt_30", E50: "USt", E77: "EUER" }[erklaerung[1]]}_${erklaerung[2]}`;
+    return `${{ E20: "GewSt", E30: "KSt_30", E50: "USt", E77: "EUER" }[erklaerung[1]]}_${erklaerung[2]}`;
   }
   const kapest = /<KapEStA\b[^>]*\bversion="(\d{4})"/.exec(xml);
   if (kapest?.[1]) return `KapEStA_${kapest[1]}`;
@@ -67,7 +84,6 @@ export function datenartVersionFromXml(xml: string): string | undefined {
   if (bank?.[1]) return `AenderungBankverbindung_${bank[1]}`;
   const abholung = /<DatenArt>(PostfachAnfrage|PostfachBestaetigung)<\/DatenArt>[\s\S]*<Datenabholung\b[^>]*\bversion="(\d+)"/.exec(xml);
   if (abholung?.[1] && abholung[2]) return `${abholung[1]}_${abholung[2]}`;
-  if (/<DatenArt>ElsterVaStDaten<\/DatenArt>/.test(xml)) return "ElsterVaStDaten_32";
   // E-Bilanz: Version der Taxonomie nach dem Datum im Namensraum (Beispiele zur Datenart Bilanz in der ERiC-Dokumentation)
   if (/<DatenArt>Bilanz<\/DatenArt>/.test(xml)) {
     const taxonomie = /xmlns:de-gcd="http:\/\/www\.xbrl\.de\/taxonomies\/de-gcd-(\d{4}-\d{2}-\d{2})"/.exec(xml)?.[1];
@@ -78,15 +94,12 @@ export function datenartVersionFromXml(xml: string): string | undefined {
   if (/<Verfahren>ElsterLohn<\/Verfahren>/.test(xml)) return "ElsterLohn";
   // Zusammenfassende Meldung: die Datenart ZMDO hat keine Jahresversion (ERiC-Plugin checkZMDO)
   if (/<DatenArt>ZMDO<\/DatenArt>/.test(xml)) return "ZMDO";
-  // Berechtigungsmanagement: Datenart = Datenart-Version
-  const brm = /<DatenArt>(SpezRecht(?:Antrag|Freischaltung|Storno|Liste))<\/DatenArt>/.exec(xml);
-  if (brm?.[1]) return brm[1];
   return undefined;
 }
 
 /**
  * Trägt das XML irgendeinen Testmerker? Haben setzt 700000004 (Anmeldungen, Erklärungen, Nachrichten),
- * 700000001 (Postfach) und 370000001 (Belegabruf, Berechtigungsmanagement); jeder andere Wert gilt ebenso als Test.
+ * und 700000001 (Postfach); jeder andere Wert gilt ebenso als Test.
  */
 export function hasTestmerker(xml: string): boolean {
   return /<Testmerker>\s*[^<\s][^<]*<\/Testmerker>/.test(xml);
@@ -211,38 +224,10 @@ export function ustvaNutzdaten(input: UstvaNutzdatenInput): string[] {
     throw new ElsterEingabeError(`Ungültiger Zeitraum: ${period.month}`);
   }
 
-  // Kennzahlen in aufsteigender Reihenfolge, wie im Schema
-  const kennzahlen: string[] = [];
-  const base = (kz: string, cents: Cents | undefined) => {
-    if (cents !== undefined && Math.trunc(cents / 100) !== 0) kennzahlen.push(element(`Kz${kz}`, wholeEuros(cents)));
-  };
-  if (input.berichtigt) kennzahlen.push(element("Kz10", "1"));
   // Steuerbeträge in der Voranmeldung mit Punkt ("17.35"), anders als in den Jahreserklärungen
-  const tax = (kz: string, cents: Cents | undefined) => {
-    if (cents !== undefined && cents !== 0) kennzahlen.push(element(`Kz${kz}`, elsterDecimal(cents).replace(",", ".")));
-  };
-  base("21", figures.kz21);
-  tax("39", figures.kz39);
-  base("41", figures.kz41);
-  base("43", figures.kz43);
-  base("45", figures.kz45);
-  base("46", figures.kz46);
-  tax("47", figures.kz47);
-  base("48", figures.kz48);
-  base("50", figures.kz50);
-  base("60", figures.kz60);
-  tax("61", figures.kz61);
-  tax("62", figures.kz62);
-  tax("66", figures.kz66);
-  tax("67", figures.kz67);
-  base("81", figures.kz81);
-  kennzahlen.push(element("Kz83", elsterDecimal(figures.kz83).replace(",", ".")));
-  base("84", figures.kz84);
-  tax("85", figures.kz85);
-  base("86", figures.kz86);
-  base("89", figures.kz89);
-  base("93", figures.kz93);
-
+  const kennzahlen = ustvaKennzahlen(figures).map(({ kz, cents, basis }) =>
+    element(`Kz${kz}`, basis ? wholeEuros(cents) : elsterDecimal(cents).replace(",", ".")),
+  );
   return anmeldungssteuern(period.year, dl, input.erstellungsdatum, [
     `<Umsatzsteuervoranmeldung>`,
     element("Jahr", String(period.year)),
@@ -250,9 +235,59 @@ export function ustvaNutzdaten(input: UstvaNutzdatenInput): string[] {
     element("Steuernummer", input.steuernummer13),
     // Pflichtfeld: Hersteller-ID der Software
     element("Kz09", input.herstellerId),
+    ...(input.berichtigt ? [element("Kz10", "1")] : []),
     ...kennzahlen,
     `</Umsatzsteuervoranmeldung>`,
   ]);
+}
+
+export interface UstvaKennzahl {
+  kz: number;
+  cents: Cents;
+  /** Bemessungsgrundlage in vollen Euro, sonst Steuerbetrag in Cent */
+  basis: boolean;
+}
+
+/**
+ * Die Kennzahlen, die die Voranmeldung meldet, in aufsteigender Reihenfolge wie im Schema: Bemessungsgrundlagen ab 1 €,
+ * Steuerbeträge ab 1 Cent, Kz 83 immer. Das XML und die Ausfüllliste für Mein ELSTER nehmen beide diese Liste.
+ */
+export function ustvaKennzahlen(figures: UstvaXmlInput["figures"]): UstvaKennzahl[] {
+  const liste: UstvaKennzahl[] = [];
+  const base = (kz: number, cents: Cents | undefined) => {
+    if (cents !== undefined && Math.trunc(cents / 100) !== 0) liste.push({ kz, cents, basis: true });
+  };
+  const tax = (kz: number, cents: Cents | undefined) => {
+    if (cents !== undefined && cents !== 0) liste.push({ kz, cents, basis: false });
+  };
+  // § 13b: Bemessungsgrundlage und Steuer nur gemeinsam, das fehlende Feld mit 0, etwa bei Netto unter 1 € und Steuer ab
+  // 1 Cent; sonst lehnt ERiC ab (Regeln UStVA_Kz46_47_Gemeinsam und UStVA_Kz84_85_Gemeinsam, #2456)
+  const paar = (kzBase: number, baseCents: Cents | undefined, kzTax: number, taxCents: Cents | undefined) => {
+    if (Math.trunc((baseCents ?? 0) / 100) === 0 && !taxCents) return;
+    liste.push({ kz: kzBase, cents: baseCents ?? 0, basis: true }, { kz: kzTax, cents: taxCents ?? 0, basis: false });
+  };
+  base(21, figures.kz21);
+  tax(39, figures.kz39);
+  base(41, figures.kz41);
+  base(43, figures.kz43);
+  base(45, figures.kz45);
+  paar(46, figures.kz46, 47, figures.kz47);
+  base(48, figures.kz48);
+  base(50, figures.kz50);
+  base(60, figures.kz60);
+  tax(61, figures.kz61);
+  tax(62, figures.kz62);
+  // Berichtigung nach § 15a UStG mit Vorzeichen, zurückzuzahlen negativ (UStVA-2026.xsd erlaubt das Minus, #3144)
+  tax(64, figures.kz64);
+  tax(66, figures.kz66);
+  tax(67, figures.kz67);
+  base(81, figures.kz81);
+  liste.push({ kz: 83, cents: figures.kz83, basis: false });
+  paar(84, figures.kz84, 85, figures.kz85);
+  base(86, figures.kz86);
+  base(89, figures.kz89);
+  base(93, figures.kz93);
+  return liste;
 }
 
 /**

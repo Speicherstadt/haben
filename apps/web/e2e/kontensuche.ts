@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { searchCombobox } from "./einrichtung.ts";
 
 /** Kontensuche prüfen, ohne eine Buchung festzuschreiben. Die zweite Zeile bleibt absichtlich leer. */
 export async function kontensuchePruefen(page: Page) {
@@ -38,14 +39,16 @@ export async function kontensuchePruefen(page: Page) {
   await konto.press("Escape");
   await expect(konto).toHaveValue("2900");
 
-  // Am Handy schneidet kein Scrollbereich der Tabelle die Trefferliste ab: Der Treffer steht ganz im Bild
+  // Am Handy steht die Trefferliste im Blatt von unten (OptionSheet), nicht in der Tabelle: Der Treffer steht ganz im Bild
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  await konto.fill("verbindlichkeiten");
   await konto.evaluate((feld) => feld.scrollIntoView({ block: "start" }));
-  const treffer = form.getByRole("option").first();
+  await searchCombobox(konto, "verbindlichkeiten");
+  const sheet = page.locator("dialog.option-sheet[open]");
+  const treffer = sheet.getByRole("option").first();
   await expect(treffer).toContainText(/^\d{4} · Verbindlichkeiten/);
   await expect(treffer).toBeInViewport({ ratio: 1 });
-  await konto.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
   if (viewport) await page.setViewportSize(viewport);
 }

@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DocumentStatus } from "./DocumentStatus.tsx";
 import { invoiceStatusDetail } from "./InvoiceStatus.tsx";
 import { quoteStatusDetail } from "./QuoteStatus.tsx";
 import { OutcomeStatus, Status, Tag } from "./Status.tsx";
@@ -50,6 +51,15 @@ describe("Status", () => {
 
   it("Merkmal ohne Punkt und Ton", () => {
     expect(html(el(Tag, {}, "Lieferant"))).toBe('<span class="tag">Lieferant</span>');
+  });
+});
+
+describe("Beleg wartet auf den Umrechnungskurs", () => {
+  it("blau mit „Wartend“, Monat als MM/JJ in Auskunft und Hinweis", () => {
+    const markup = html(createElement(DocumentStatus, { status: "wartend", extractionStatus: "keine", kursMonat: "2026-03" }));
+    expect(markup).toContain('class="status status-info"');
+    expect(markup).toContain('<span class="status-tip">Wird gebucht, sobald der Fremdwährungsumrechnungskurs für 03/26 bekannt ist.</span>');
+    expect(text(markup)).toBe("Wartend Kurs 03/26 Wird gebucht, sobald der Fremdwährungsumrechnungskurs für 03/26 bekannt ist.");
   });
 });
 

@@ -1,3 +1,4 @@
+import { addDays } from "./holidays.ts";
 import { taxOf, type BasisPoints, type Cents } from "./money.ts";
 
 /** ISO-4217-Code, z. B. USD */
@@ -63,6 +64,22 @@ export function convertForeignAmounts(rows: ForeignAmount[], rate: string, rever
 /** Monat (JJJJ-MM) eines Datums JJJJ-MM-TT */
 export function rateMonth(date: string): string {
   return date.slice(0, 7);
+}
+
+/**
+ * Ab wie vielen Tagen nach Monatsende Haben einen fehlenden USt-Umrechnungskurs als überfällig meldet. Produktentscheidung,
+ * keine gesetzliche Frist: Das BMF gibt die Kurse regelmäßig am ersten Werktag des Folgemonats bekannt; eine Woche Luft
+ * vermeidet falschen Alarm. Die Schwelle ändert nur, wie auffällig die Oberfläche warnt; gebucht wird danach
+ * nicht anders, ein Beleg wartet auch bei überfälligem Kurs.
+ */
+export const KURS_UEBERFAELLIG_NACH_TAGEN = 7;
+
+/** Ist der Kurs des Monats (JJJJ-MM) mehr als KURS_UEBERFAELLIG_NACH_TAGEN Tage nach Monatsende noch nicht da? Nur mit fehlendem Kurs aufrufen. */
+export function kursUeberfaellig(month: string, todayDate: string): boolean {
+  const year = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  const folgemonat = m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, "0")}`;
+  return todayDate > addDays(`${folgemonat}-01`, KURS_UEBERFAELLIG_NACH_TAGEN - 1);
 }
 
 /** "2026-09" → "09/2026" für Anzeige und Hinweise */
@@ -220,6 +237,7 @@ export function bmfRatesUrl(year: number): string {
 /** Herkunft des Kurses an Beleg oder Rechnung */
 export const EXCHANGE_RATE_SOURCES = {
   ust: "USt-Umrechnungskurs",
+  ust_vorlaeufig: "vorläufiger Tabellenkurs",
   tageskurs: "Tageskurs",
   manuell: "eigener Kurs",
 } as const;
@@ -227,13 +245,21 @@ export const EXCHANGE_RATE_SOURCES = {
 export type ExchangeRateSource = keyof typeof EXCHANGE_RATE_SOURCES;
 export const EXCHANGE_RATE_SOURCE_KEYS = Object.keys(EXCHANGE_RATE_SOURCES) as [ExchangeRateSource, ...ExchangeRateSource[]];
 
+/** Herkünfte eines Kurses aus der Kurstabelle (BMF oder vorläufig von Hand): Er folgt dem Monat und der Tabelle, ein eigener Kurs bleibt */
+export const TABELLENKURS_QUELLEN = ["ust", "ust_vorlaeufig"] as const satisfies readonly ExchangeRateSource[];
+
+/** Stammt der Kurs aus der Kurstabelle (TABELLENKURS_QUELLEN)? */
+export function istTabellenkurs(source: ExchangeRateSource | null | undefined): source is (typeof TABELLENKURS_QUELLEN)[number] {
+  return source === "ust" || source === "ust_vorlaeufig";
+}
+
 /**
  * Kurs mit Herkunft für die Anzeige, z. B. „1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)“ oder
  * „1 EUR = 1,0790 USD (Tageskurs vom 14.09.2026)“.
  */
 export function describeExchangeRate(currency: string, rate: string, source: ExchangeRateSource | null, date: string | null): string {
   const base = `1 EUR = ${formatExchangeRate(rate)} ${currency}`;
-  if (source === "ust" && date) return `${base} (${EXCHANGE_RATE_SOURCES.ust} ${formatRateMonth(rateMonth(date))})`;
+  if (istTabellenkurs(source) && date) return `${base} (${EXCHANGE_RATE_SOURCES[source]} ${formatRateMonth(rateMonth(date))})`;
   if (source === "tageskurs" && date) return `${base} (${EXCHANGE_RATE_SOURCES.tageskurs} vom ${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)})`;
   if (source) return `${base} (${EXCHANGE_RATE_SOURCES[source]})`;
   return base;

@@ -14,6 +14,7 @@ const pkw: AssetFormValues = {
   memoValue: false,
   openingDate: "",
   openingBookValue: 0,
+  kost1Id: "1ba4a840-cc02-49a4-90be-c13c2fb4c389",
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: null,
@@ -33,16 +34,28 @@ describe("readAsset", () => {
     expect(errors.name).toBe("Trag eine Bezeichnung ein.");
     expect(errors.years).toContain("Nutzungsdauer");
     expect(errors.cost).not.toBeNull();
-    expect(errors.openingDate).toBe("Wähle den Übernahmestichtag.");
+    expect(errors.openingDate).toBe("Wähle den ersten Tag in Haben.");
+  });
+
+  it("verlangt als ersten Tag in Haben einen Monatsersten oder den Anschaffungstag (#2714)", () => {
+    const uebernahme = { ...assetState({ ...pkw, acquisitionDate: "2025-10-01" }), openingDate: "2025-12-31", openingBookValue: "1.140,00" };
+    const falsch = readAsset(uebernahme, true);
+    expect(falsch.values).toBeNull();
+    expect(falsch.errors.openingDate).toBe(
+      "Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+    );
+    // Der Anschaffungstag gilt beim Wechsel unter dem Jahr; ein gesperrter Tag hält das Speichern nicht auf
+    expect(readAsset({ ...uebernahme, openingDate: "2025-10-01" }, true).values).not.toBeNull();
+    expect(readAsset(uebernahme, true, true).values).not.toBeNull();
   });
 
   it("nimmt bei der Privatnutzung den Vorschlag, bis der Satz von Hand gewählt ist", () => {
     const privat = { ...assetState(pkw), privateUsed: true, listPrice: "40.000,00", drive: "verbrenner" as const };
     const vorschlag = readAsset(privat, false);
     expect(vorschlag.effectiveRate).toBe(vorschlag.suggestion);
-    expect(vorschlag.values?.privateUse?.rate).toBe(vorschlag.suggestion);
+    expect(vorschlag.values?.privateUse).toMatchObject({ rate: vorschlag.suggestion });
     const vonHand = readAsset({ ...privat, rate: 50, rateTouched: true }, false);
-    expect(vonHand.values?.privateUse?.rate).toBe(50);
+    expect(vonHand.values?.privateUse).toMatchObject({ rate: 50 });
     expect(vonHand.monthly).not.toBeNull();
   });
 
@@ -50,6 +63,25 @@ describe("readAsset", () => {
     const { values, errors } = readAsset({ ...assetState(pkw), privateUsed: true, listPrice: "" }, false);
     expect(values).toBeNull();
     expect(errors.listPrice).not.toBeNull();
+  });
+
+  it("Fahrrad unter „Sonstige Transportmittel“ (#530): Preisempfehlung, Umsatzsteuer und Abschlag, keine Entnahme", () => {
+    const rad: AssetFormValues = {
+      ...pkw,
+      name: "E-Bike",
+      kind: "transport",
+      usefulLifeMonths: 84,
+      privateUse: { vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: false },
+    };
+    const gespeichert = readAsset(assetState(rad), false);
+    expect(gespeichert.values).toEqual(rad);
+    expect(gespeichert.monthly).toEqual({ withdrawal: 0, vatBase: 4_000, vat: 760 });
+    // Neu angehakt: mit Abschlag, wie die Vereinfachung es vorsieht
+    const neu = readAsset({ ...assetState({ ...rad, privateUse: null }), privateUsed: true, listPrice: "4.080,00" }, false);
+    expect(neu.values?.privateUse).toEqual({ vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true });
+    expect(readAsset({ ...assetState(rad), listPrice: "" }, false).errors.listPrice).toContain("Preisempfehlung");
+    // Andere Arten haben keine Privatnutzung; ein Häkchen aus einer vorigen Wahl geht nicht mit
+    expect(readAsset({ ...assetState(rad), kind: "sonstiges" }, false).values?.privateUse).toBeNull();
   });
 
   it("Entnahme (#1970): Entnahmewert und Vorsteuer beim Kauf gehen nur mit Abgangsdatum mit", () => {

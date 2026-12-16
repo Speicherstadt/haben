@@ -504,6 +504,29 @@ describe.skipIf(!testDatabaseUrl)("Bankabgleich (Postgres)", () => {
     expect((await invoices.invoiceSummary("2026-10-02")).openTotal).toBe(0);
   }, 30_000);
 
+  it("„Bezahlt am …“ nimmt aufgehobene Zuordnungen nicht mit: falscher Eingang zugeordnet und aufgehoben, dann der richtige (#2187)", async () => {
+    const { invoice } = await finalInvoice(100_000); // 1.190,00
+    await bank.importStatement(
+      actor,
+      {
+        bytes: dkbCsv([
+          incoming("05.10.26", "Nordwerk Software GmbH", "DE02100100100006820101", "Gutschrift Projekt X", "1.190,00"),
+          incoming("01.10.26", "Nordwerk Software GmbH", "DE02100100100006820101", `RE ${invoice.number}`, "1.190,00"),
+        ]),
+        filename: "a.csv",
+      },
+      null,
+    );
+    const [falsch] = await sql`select id from bank_transactions where booking_date = '2026-10-05'`;
+    const [richtig] = await sql`select id from bank_transactions where booking_date = '2026-10-01'`;
+    await bank.allocate(actor, { kind: "invoice", transactionId: falsch!.id, invoiceId: invoice.id, amount: 119_000 });
+    const [zuordnung] = await sql`select id from allocations where transaction_id = ${falsch!.id}`;
+    await bank.reverseAllocation(actor, zuordnung!.id as string, "2026-10-06");
+    await bank.allocate(actor, { kind: "invoice", transactionId: richtig!.id, invoiceId: invoice.id, amount: 119_000 });
+    const list = await invoices.listInvoices("2026-10-07");
+    expect(list.find((i) => i.id === invoice.id)).toMatchObject({ listStatus: "bezahlt", open: 0, settledOn: "2026-10-01" });
+  }, 30_000);
+
   it("Teilzahlung, Überzuordnung abgelehnt, Aufheben macht wieder offen", async () => {
     const { invoice } = await finalInvoice(400_000);
     await bank.importStatement(
@@ -563,7 +586,7 @@ describe.skipIf(!testDatabaseUrl)("Bankabgleich (Postgres)", () => {
           { kind: "gebuehren", amount: -16_000 },
         ],
       }),
-    ).rejects.toThrow(/nur noch über 4760 € offen/);
+    ).rejects.toThrow(/nur noch über 4\.760,00\s€ offen/);
     expect(Number((await sql`select count(*) as n from allocations`)[0]?.n)).toBe(0);
 
     await bank.allocateSplit(actor, { transactionId: tx!.id, parts });
@@ -676,7 +699,7 @@ describe.skipIf(!testDatabaseUrl)("Bankabgleich (Postgres)", () => {
     const { invoice } = await finalInvoice(400_000);
     await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: invoice.id, date: "2026-10-15", amount: 200_000 });
     await expect(bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: invoice.id, date: "2026-10-15", amount: 300_000 })).rejects.toThrow(
-      /nur noch über 2760 €/,
+      /nur noch über 2\.760,00\s€/,
     );
     expect((await invoices.listInvoices("2026-10-20")).find((i) => i.id === invoice.id)).toMatchObject({ listStatus: "ueberfaellig", open: 276_000 });
     await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: invoice.id, date: "2026-10-15" });
@@ -1454,7 +1477,7 @@ describe.skipIf(!testDatabaseUrl)("Bankabgleich (Postgres)", () => {
     await expect(bank.importStatement(actor, { bytes: n26, filename: "n26.csv" }, null)).rejects.toThrow(/keine IBAN/);
     // Eigene Fehlerart: Die Meldung auf der Bankseite fragt dann nach dem Konto (#1951)
     await expect(bank.importStatement(actor, { bytes: n26, filename: "n26.csv" }, null)).rejects.toBeInstanceOf(bank.KontoWaehlenError);
-    const account = await bank.createAccount(actor, { name: "N26 Business", iban: "DE55100110012620000000" });
+    const account = await bank.createAccount(actor, { name: "N26 Business", iban: "DE69100110012620000000" });
     const result = await bank.importStatement(actor, { bytes: n26, filename: "n26.csv" }, account.id);
     expect(result).toMatchObject({ added: 1, accountName: "N26 Business" });
   });

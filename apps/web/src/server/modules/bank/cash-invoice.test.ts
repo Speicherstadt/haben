@@ -2,7 +2,7 @@ import { ACCOUNTS } from "@haben/core";
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
@@ -187,8 +187,9 @@ describe.skipIf(!testDatabaseUrl)("Bareinnahme auf eine Rechnung (Postgres)", ()
         await expect(cash.reverseCashEntry(actor, first.id, today)).rejects.toThrow(/Kassenbestand würde am 06\.10\.2026 negativ/);
 
         // Die Zeile ist gesiegelt, samt Rechnung und Steueranteil, und lässt sich nicht ändern
-        const [seal] = await sql`select columns from seals where table_name = 'cash_entries' and row_id = ${first.id}`;
-        expect(seal?.columns.cash_entries).toEqual(expect.arrayContaining(["invoice_id", "tax_shares", "tax_shares_invoice_id"]));
+        expect(Object.keys((await siegelDokument(sql, "cash_entries", first.id))!)).toEqual(
+          expect.arrayContaining(["invoice_id", "tax_shares", "tax_shares_invoice_id"]),
+        );
         await expect(sql`update cash_entries set invoice_id = null where id = ${first.id}`).rejects.toThrow();
 
         const csv = await cash.cashBookCsv(2026);
@@ -360,5 +361,16 @@ describe.skipIf(!testDatabaseUrl)("Bareinnahme auf eine Rechnung (Postgres)", ()
     await expect(sql`insert into cash_entries (number, date, amount, kind, text) values (99, '2026-10-02', 100, 'rechnung', 'x')`).rejects.toThrow(
       /cash_entries_invoice_kind/,
     );
+  }, 60_000);
+
+  it("„Bezahlt am …“ ohne stornierte Bareinnahme (#2187): Bareinnahme storniert, Rest erneut bar kassiert: „Bezahlt am …“ ist der Tag der gültigen Barzahlung", async () => {
+    await company("SKR03", "ist");
+    const invoice = await finalInvoice();
+    await cash.createCashInvoiceEntry(actor, { invoiceId: invoice.id, date: "2026-09-28", amount: 100_000 }, today);
+    // Rest mit falschem Datum erfasst (02.10.) und am 06.10. storniert; richtig kassiert wurde er am 01.10.
+    const falsch = await cash.createCashInvoiceEntry(actor, { invoiceId: invoice.id, date: "2026-10-02", amount: 376_000 }, today);
+    await cash.reverseCashEntry(actor, falsch.id, today);
+    await cash.createCashInvoiceEntry(actor, { invoiceId: invoice.id, date: "2026-10-01", amount: 376_000 }, today);
+    expect(await listed(invoice.id)).toMatchObject({ listStatus: "bezahlt", open: 0, settledOn: "2026-10-01" });
   }, 60_000);
 });

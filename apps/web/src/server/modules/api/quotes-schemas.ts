@@ -46,12 +46,22 @@ const quoteDraftApiFields = {
   despatchAdviceReference: quoteFields.despatchAdviceReference
     .removeDefault()
     .describe("Lieferscheinnummer, geht in die Rechnung aus dem Angebot über; leer = keine"),
+  deliveryAddress: quoteFields.deliveryAddress
+    .removeDefault()
+    .describe(
+      "Abweichende Lieferanschrift wie bei der Rechnung (name, adresszusatz, strasse, plz, ort, land); geht in Auftragsbestätigung, Lieferschein und Rechnung aus dem Angebot über. null = wie die Anschrift des Kunden",
+    ),
   taxTreatment: quoteFields.taxTreatment.removeDefault().describe("Umsatzsteuer des Angebots, Vorgabe aus den Firmendaten"),
   exemptionReason: quoteFields.exemptionReason.removeDefault(),
   // Die Beschreibung hängt an der Vorgabe; removeDefault gibt das Schema darunter zurück
   taxDetails: quoteFields.taxDetails.removeDefault().describe(quoteFields.taxDetails.description!),
   priceMode: quoteFields.priceMode.removeDefault().describe("Einzelpreise netto oder brutto inkl. USt, Vorgabe netto"),
   language: quoteFields.language.removeDefault().describe("Sprache des PDFs, Vorgabe die des Kontakts"),
+  currency: quoteFields.currency
+    .removeDefault()
+    .describe(
+      "Währung des Angebots als ISO-4217-Code, z. B. CHF, Vorgabe EUR; Beträge und Zahlungsplan in dieser Währung. Das Angebot trägt keinen Kurs, die Rechnung daraus nimmt den USt-Umrechnungskurs des Leistungsmonats. In Fremdwährung nimmt es einen Zahlungsplan nur ohne deutsche Umsatzsteuer an",
+    ),
   lines: z.array(quoteLineInputSchema).min(1, "Mindestens eine Position").max(200),
 };
 
@@ -92,6 +102,7 @@ const quoteSummaryShape = {
   validUntil: isoDate.describe("Gültig bis einschließlich"),
   net: inCents(z.number().int()).describe(`Ohne optionale und alternative Positionen; ${CENTS}`),
   gross: inCents(z.number().int()).describe(`Ohne optionale und alternative Positionen; ${CENTS}`),
+  currency: z.string().describe("Währung des Angebots als ISO-4217-Code; net und gross stehen in dieser Währung"),
   decision: z.enum(["angenommen", "abgelehnt"]).nullable().describe("Antwort des Kunden, in Haben eingetragen; null = noch keine"),
   invoiceId: z
     .uuid()
@@ -120,6 +131,7 @@ export const quoteSchema = z
     buyerOrderReference: invoiceFields.buyerOrderReference,
     sellerOrderReference: invoiceFields.sellerOrderReference,
     despatchAdviceReference: invoiceFields.despatchAdviceReference,
+    deliveryAddress: invoiceFields.deliveryAddress,
     language: invoiceFields.language,
     taxTreatment: invoiceFields.taxTreatment,
     exemptionReason: invoiceFields.exemptionReason,

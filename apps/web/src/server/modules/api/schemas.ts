@@ -1,4 +1,5 @@
 import { INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
+import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
 import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 import { contactSchema as contactInputSchema } from "../stammdaten/index.ts";
@@ -115,6 +116,9 @@ export const contactSchema = z
     land: z.string(),
     email: z.string(),
     telefon: z.string(),
+    kommunikation: z
+      .array(z.object({ art: z.enum(["email", "telefon", "webseite"]), zweck: z.string(), wert: z.string() }))
+      .describe("Alle Kontaktwege mit Zweck (#912); email und telefon sind daraus abgeleitet"),
     ustId: z.string(),
     iban: z.string(),
     leitwegId: z.string(),
@@ -122,6 +126,19 @@ export const contactSchema = z
     hourlyRateCents: inCents(z.number().int()).nullable().describe("Stundensatz für Leistungseinträge in Cent; null: keiner hinterlegt"),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
     language: z.enum(["de", "en"]),
+    lieferanschriften: z
+      .array(
+        z.object({
+          name: z.string(),
+          adresszusatz: z.string(),
+          strasse: z.string(),
+          plz: z.string(),
+          ort: z.string(),
+          land: z.string(),
+          vorgabe: z.boolean().describe("Vorgabe für neue Rechnungen und Angebote im Editor; höchstens eine"),
+        }),
+      )
+      .describe("Gespeicherte Lieferanschriften (#913); der Beleg speichert eine Kopie in deliveryAddress"),
     version: z.number().int().describe("Steigt mit jeder Änderung; alte Stände bleiben in Haben erhalten"),
     archived: z.boolean(),
     url: z.url().describe("Seite des Kontakts in Haben"),
@@ -144,7 +161,8 @@ export const contactQuerySchema = z
 
 const draftFields = draftSchema.shape;
 // Rabatte bleiben der Oberfläche vorbehalten, wie Abschlags- und Schlussrechnung
-const { discount: _discount, ...lineFields } = draftFields.lines.element.shape;
+// Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828)
+const { discount: _discount, confirmationPosition: _confirmationPosition, ...lineFields } = draftFields.lines.element.shape;
 
 export const lineInputSchema = z
   .object({
@@ -171,8 +189,8 @@ export const lineInputSchema = z
   .register(requestSchemas, { id: "InvoiceLineInput" });
 
 /**
- * Felder eines Entwurfs, die die API annimmt. Abschlags- und Schlussrechnung, Bezug auf ein Angebot und abzuziehende
- * Abschläge bleiben der Oberfläche vorbehalten, ebenso Storno und Korrektur.
+ * Felder eines Entwurfs, die die API annimmt. Den Bezug auf ein Angebot setzt nur POST /angebote/{id}/rechnung (#2432);
+ * Abschlags- und Schlussrechnung, abzuziehende Abschläge, Storno und Korrektur bleiben der Oberfläche vorbehalten.
  */
 const draftApiFields = {
   contactId: draftFields.contactId.describe("Kontakt aus /kontakte; null = noch ohne Kunde"),
@@ -181,7 +199,12 @@ const draftApiFields = {
   serviceTo: draftFields.serviceTo,
   replacesInvoiceId: draftFields.replacesInvoiceId.describe("Rechnungsaustausch: UUID der bereits stornierten Rechnung; null entfernt den Bezug"),
   paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe aus den Firmendaten"),
-  paymentMethod: z.enum(["ueberweisung", "bereits_bezahlt"]).describe("Zahlungsart; bereits_bezahlt erfordert paidVia und paidOn"),
+  paymentMethod: z
+    .enum(INVOICE_PAYMENT_METHODS)
+    .describe("Zahlungsart; bereits_bezahlt erfordert paidVia und paidOn, lastschrift ein Mandat des Kunden und kein Skonto"),
+  sepaMandateId: draftFields.sepaMandateId.describe(
+    "Bei lastschrift: Mandat des Kunden; ohne Angabe das einzige am Fälligkeitstag gültige Mandat des Kunden, bei keinem oder mehreren 422",
+  ),
   paidVia: draftFields.paidVia.describe("Bei bereits_bezahlt: Zahlungsdienstleister (z. B. eBay) oder bar"),
   paidOn: draftFields.paidOn.describe("Bei bereits_bezahlt: Zahlungsdatum JJJJ-MM-TT, auch vor dem Rechnungsdatum"),
   skonto: draftFields.skonto.describe(
@@ -191,9 +214,17 @@ const draftApiFields = {
   intro: draftFields.intro.describe("Kopftext über den Positionen, Vorgabe: Standard-Kopftext für Rechnungen aus den Textbausteinen"),
   note: draftFields.note.describe("Fußtext unter den Summen, Vorgabe: Standard-Fußtext für Rechnungen aus den Textbausteinen"),
   propertyRetention: draftFields.propertyRetention.describe("Aufbewahrungshinweis für Grundstücksleistungen im PDF und in der E-Rechnung; Vorgabe false"),
+  attachmentsInEInvoice: draftFields.attachmentsInEInvoice.describe(
+    "Beim Festschreiben Anhänge samt Stundennachweis als rechnungsbegründende Unterlagen (BG-24) ins XML; höchstens 10 MB, sonst 422. Vorgabe false",
+  ),
   buyerOrderReference: draftFields.buyerOrderReference.describe("Bestellnummer des Kunden, in der E-Rechnung BT-13; leer = keine"),
   sellerOrderReference: draftFields.sellerOrderReference.describe("Eigene Auftragsnummer, in der E-Rechnung BT-14; leer = keine"),
   despatchAdviceReference: draftFields.despatchAdviceReference.describe("Lieferscheinnummer, in der E-Rechnung BT-16; leer = keine"),
+  deliveryAddress: draftFields.deliveryAddress
+    .removeDefault()
+    .describe(
+      "Abweichende Lieferanschrift: Empfänger (name), adresszusatz, strasse, plz, ort und land (ISO 3166-1, z. B. DE); im PDF im Kopfblock, in der E-Rechnung BT-70 und BG-15. null = wie die Anschrift des Kunden",
+    ),
   taxTreatment: draftFields.taxTreatment,
   exemptionReason: draftFields.exemptionReason,
   taxDetails: draftFields.taxDetails,
@@ -242,6 +273,17 @@ const lineSchema = z.object({
   hidePrice: z.boolean().describe("Preis ausgeblendet; im XML in einer Pauschale mit den Positionen ohne Preis bis zur Überschrift oder Zwischensumme"),
 });
 
+/** Abweichende Lieferanschrift (#913) in den Antworten von Rechnung und Angebot */
+export const deliveryAddressOut = z
+  .object({ name: z.string(), adresszusatz: z.string(), strasse: z.string(), plz: z.string(), ort: z.string(), land: z.string() })
+  .nullable()
+  .describe("Abweichende Lieferanschrift (BT-70, BG-15); null = wie die Anschrift des Kunden");
+
+/** Gespeicherte Lieferanschrift für die Antwort; ein fehlender Adresszusatz ist leer */
+export function deliveryAddressOf(row: { deliveryAddress: DeliveryAddress | null }): z.output<typeof deliveryAddressOut> {
+  return row.deliveryAddress ? { adresszusatz: "", ...row.deliveryAddress } : null;
+}
+
 const LIST_STATUS = ["entwurf", "offen", "teilbezahlt", "bezahlt", "ausgebucht", "ueberfaellig", "storniert", "storno", "korrektur"] as const;
 
 const invoiceSummaryShape = {
@@ -260,6 +302,13 @@ const invoiceSummaryShape = {
   open: inCents(z.number().int()).describe(`Noch offen; ${CENTS}`),
   externalSource: z.string().nullable(),
   externalId: z.string().nullable(),
+  paymentReference: z
+    .string()
+    .describe(
+      "Verwendungszweck einer Rechnung aus einem Fremdsystem (BT-83), mit dem der Bankabgleich die Zahlung findet; leer = keiner, bei eigenen Rechnungen immer",
+    ),
+  recurringId: z.uuid().nullable().describe("Vorlage aus /rechnungen/wiederkehrend, aus der die Rechnung entstand; null = keine"),
+  recurringDate: isoDate.nullable().describe("Termin der Vorlage, für den die Rechnung entstand; null = keine Vorlage"),
   url: z.url().describe("Seite der Rechnung in Haben, dort wird festgeschrieben und versendet"),
 };
 
@@ -271,10 +320,12 @@ export const invoiceSchema = z
     ...invoiceSummaryShape,
     correctsId: z.uuid().nullable().describe("Storno und Korrektur: die ursprüngliche Rechnung"),
     replacesInvoiceId: z.uuid().nullable().describe("Rechnungsaustausch: die ersetzte Rechnung"),
+    quoteId: z.uuid().nullable().describe("Angebot aus /angebote, aus dem die Rechnung entstand; null = keins"),
     serviceFrom: isoDate.nullable(),
     serviceTo: isoDate.nullable(),
     paymentTermDays: z.number().int(),
     paymentMethod: z.enum(INVOICE_PAYMENT_METHODS),
+    sepaMandateId: z.uuid().nullable().describe("Bei lastschrift: das Mandat, sonst null"),
     paidVia: z.string().nullable(),
     paidOn: isoDate.nullable(),
     skonto: z
@@ -284,9 +335,11 @@ export const invoiceSchema = z
     intro: z.string(),
     note: z.string(),
     propertyRetention: z.boolean(),
+    attachmentsInEInvoice: z.boolean().describe("Anhänge samt Stundennachweis im XML der E-Rechnung (BG-24)"),
     buyerOrderReference: z.string().describe("Bestellnummer des Kunden (BT-13); leer = keine"),
     sellerOrderReference: z.string().describe("Eigene Auftragsnummer (BT-14); leer = keine"),
     despatchAdviceReference: z.string().describe("Lieferscheinnummer (BT-16); leer = keine"),
+    deliveryAddress: deliveryAddressOut,
     language: z.enum(["de", "en"]),
     taxTreatment: z.enum(TAX_TREATMENT_KEYS),
     exemptionReason: z.string(),
@@ -309,6 +362,7 @@ export const invoiceQuerySchema = z
     contactId: z.uuid().optional(),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Rechnungen dieser Plattform"),
     externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: die Rechnung zu dieser Bestellung"),
+    recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage"),
     ...pageQuery,
   })
   .strict();

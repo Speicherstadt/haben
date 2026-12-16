@@ -1,4 +1,4 @@
-import { arbeitskostenAnteil } from "@haben/core";
+import { arbeitskostenAnteil, TAX_TREATMENTS } from "@haben/core";
 import type { Texts } from "./i18n.ts";
 import type { InvoiceDocument } from "./types.ts";
 
@@ -17,7 +17,7 @@ export function arbeitskostenHinweis(
 ): string | null {
   const amount = arbeitskostenAnteil(doc.lines, doc.priceMode ?? "netto", doc.discount ?? null);
   if (amount === null) return null;
-  const inclVat = (doc.taxTreatment ?? "regulaer") === "regulaer" && doc.lines.some((line) => line.arbeitskosten && line.taxRate > 0);
+  const inclVat = TAX_TREATMENTS[doc.taxTreatment ?? "regulaer"].showsVat && doc.lines.some((line) => line.arbeitskosten && line.taxRate > 0);
   const schluss = doc.lines.some((line) => line.deductionOf);
   const satz = t.arbeitskosten(t.money(amount), inclVat, schluss);
   const deducted = doc.deducted ?? [];

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION, USER } from "./daten.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Verfahrensdokumentation aus der Instanz (#860) unter Einstellungen › Prüfung und Betrieb, mit den Daten und der Sitzung aus
@@ -24,8 +25,7 @@ const ANGABEN: [string, string][] = [
 ];
 
 async function oeffnen(page: Page) {
-  await page.goto("/einstellungen?bereich=betrieb");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=betrieb");
   await page.getByRole("link", { name: "Verfahrensdokumentation öffnen" }).click();
   await expect(page).toHaveURL(/\/einstellungen\/verfahrensdokumentation$/);
   await expect(page.getByRole("heading", { level: 1, name: "Verfahrensdokumentation" })).toBeVisible();
@@ -47,7 +47,7 @@ test("Angaben zum Betrieb ergänzen macht das Dokument vollständig", async ({ p
 
   // Nach dem Neuladen stehen die Angaben wieder im Formular
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(form.getByLabel("Datensicherung")).toHaveValue("Täglich mit dem Backup-Container auf ein NAS.");
 });
 

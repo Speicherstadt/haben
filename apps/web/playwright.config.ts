@@ -7,20 +7,27 @@ import {
   DURCHLAEUFE,
   databaseUrlFuer,
   type Durchlauf,
+  EB_KONTENWAHL_PORT,
   ENABLE_BANKING_PORT,
   ETSY_PORT,
   EVATR_PORT,
   FINTS_PRODUKT_E2E,
+  HAUPTPROJEKTE,
   KI_PORT,
+  BETREIBER,
   habenFirmen,
   LAYOUT_PAKETE_PORT,
   PAYPAL_PORT,
+  EBAY_PORT,
   MIT_DATEN,
   type Projekt,
   portFuer,
+  projekteAusAufruf,
   projekteFuerTeil,
+  mitAbhaengigkeiten,
   SEVDESK_PORT,
   STRIPE_PORT,
+  VIVID_PORT,
 } from "./e2e/durchlaeufe.ts";
 
 /**
@@ -37,7 +44,9 @@ const imTeil = projekteFuerTeil();
 const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
 // Mit E2E_ABZUG=1 beginnen die Gruppen von „mit-daten“ (MIT_DATEN) mit dem Abzug eines früheren Laufs, ohne „ablauf“ (e2e/abzug.ts)
 const ausAbzug = Boolean(process.env.E2E_ABZUG);
-const hauptserver = gewaehlt("ablauf") || gewaehlt("ohne-daten");
+if (gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug) {
+  throw new Error(`E2E_TEIL=${process.env.E2E_TEIL} braucht E2E_ABZUG=1 (Abzug aus e2e-vorlauf oder lokalem Lauf ohne E2E_ABZUG).`);
+}
 
 const chromium = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 
@@ -63,20 +72,25 @@ function webServer(durchlauf?: Durchlauf) {
       DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}${suffix}`,
       ERIC_DIR: `test-results/e2e-eric${suffix}`,
       HABEN_SCHEDULER: "off",
+      HABEN_CSP: !durchlauf && process.env.E2E_SERVER_COMMAND ? "enforce" : "report-only",
       HABEN_UPDATE_CHECK: "off",
+      E2E_BMF_STUB: durchlauf === "belege-steuern-bank" ? "1" : "",
       // muss zu SETUP_CODE in e2e/app.spec.ts passen
       HABEN_SETUP_CODE: "e2e-einrichtungscode",
       // Vorlage und Schriften für das Rechnungs-PDF; der gebaute Server findet sie sonst nicht
       HABEN_EINVOICE_DIR: fileURLToPath(new URL("../../packages/dokumente", import.meta.url)),
       ERIC_HOME: "",
       ELSTER_HERSTELLER_ID: "",
+      // Langsames ERiC (#1300), muss zu ERIC_DAUER_MS in elster-hintergrund.spec.ts passen
+      ELSTER_SIMULIERT_DAUER_MS: durchlauf === "elster-hintergrund" ? "4000" : "",
       ANTHROPIC_API_KEY: "",
       EXTRACTION_PROVIDER: "",
       // KI-Auslesung (#1735) nur im Durchlauf „ki-warteschlange“ gegen den nachgebauten Dienst; sonst ist sie aus
       EXTRACTION_BASE_URL: durchlauf === "ki-warteschlange" ? `http://127.0.0.1:${KI_PORT}/v1` : "",
       EXTRACTION_MODEL: durchlauf === "ki-warteschlange" ? "e2e-modell" : "",
-      // Nachgebaute API in belege-steuern-einstellungen.spec.ts; ohne gespeicherten Zugang fragt kein Server dort an
-      ENABLE_BANKING_API_URL: `http://127.0.0.1:${ENABLE_BANKING_PORT}`,
+      // Nachgebaute API in belege-steuern-einstellungen.spec.ts, für „eb-kontenwahl“ die in eb-kontenwahl.spec.ts; ohne
+      // gespeicherten Zugang fragt kein Server dort an
+      ENABLE_BANKING_API_URL: `http://127.0.0.1:${durchlauf === "eb-kontenwahl" ? EB_KONTENWAHL_PORT : ENABLE_BANKING_PORT}`,
       ENABLE_BANKING_APP_ID: "",
       ENABLE_BANKING_KEY: "",
       ENABLE_BANKING_KEY_FILE: "",
@@ -102,69 +116,139 @@ function webServer(durchlauf?: Durchlauf) {
       // PayPal (#1512) nur im Durchlauf „paypal-abruf“ gegen die nachgebaute API; sonst die echten Hosts, die ohne
       // gespeicherten Zugang nie gefragt werden
       ...(durchlauf === "paypal-abruf" ? { PAYPAL_API_URL: `http://127.0.0.1:${PAYPAL_PORT}` } : {}),
+      ...(durchlauf === "ebay-abruf"
+        ? {
+            EBAY_API_URL: `http://127.0.0.1:${EBAY_PORT}`,
+            EBAY_TOKEN_URL: `http://127.0.0.1:${EBAY_PORT}/token`,
+            EBAY_AUTH_URL: `http://127.0.0.1:${EBAY_PORT}/authorize`,
+            EBAY_DELETION_URL: "https://meldungen.example/api/eingang/ebay-kontoloeschung",
+            EBAY_DELETION_TOKEN: `e2e-${"t".repeat(32)}`,
+          }
+        : {}),
       // Stripe (#1280) nur im Durchlauf „stripe-abruf“ gegen die nachgebaute API; sonst die echte, die ohne gespeicherten
       // Schlüssel nie gefragt wird
       ...(durchlauf === "stripe-abruf" ? { STRIPE_API_URL: `http://127.0.0.1:${STRIPE_PORT}` } : {}),
+      ...(durchlauf === "vivid-abruf" ? { VIVID_API_URL: `http://127.0.0.1:${VIVID_PORT}` } : {}),
       // Amazon (#1947) nur im Durchlauf „amazon-abruf“ gegen die nachgebaute SP-API; sonst die echten Adressen, die ohne gespeicherten Zugang nie gefragt werden
       ...(durchlauf === "amazon-abruf"
         ? { AMAZON_SP_API_URL: `http://127.0.0.1:${AMAZON_PORT}`, AMAZON_LWA_TOKEN_URL: `http://127.0.0.1:${AMAZON_PORT}/auth/o2/token` }
         : {}),
       // Firma wechseln (#504) nur im Durchlauf „firmen“: diese Instanz und zwei andere
       HABEN_FIRMEN: durchlauf === "firmen" ? habenFirmen(serverURL) : "",
+      // Betreiber-Angaben (#949) nur im Durchlauf „firmen“, dem einer gehosteten Instanz; sonst wie ohne die Variablen
+      HABEN_BETREIBER_NAME: durchlauf === "firmen" ? BETREIBER.name : "",
+      HABEN_BETREIBER_SUPPORT_URL: durchlauf === "firmen" ? BETREIBER.support : "",
+      HABEN_BETREIBER_IMPRESSUM_URL: durchlauf === "firmen" ? BETREIBER.impressum : "",
+      HABEN_BETREIBER_DATENSCHUTZ_URL: durchlauf === "firmen" ? BETREIBER.datenschutz : "",
     },
   };
 }
 
-// Der Teil von barrierefreiheit.spec.ts in „mit-daten-2“, der Rest in „mit-daten-3“; die Titel samt Datei entscheiden
-const TITEL_2 = "(Farbkontraste|Theme-Fläche|Handy|Tastaturfokus)";
-const BARRIEREFREIHEIT_2 = new RegExp(`barrierefreiheit\\.spec\\.ts .*${TITEL_2}`);
-
-/** Dateien je Gruppe von „mit-daten“, nach der Dauer in der CI verteilt */
-const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInvert?: RegExp }> = {
+/** Dateien je Gruppe von „mit-daten“, nach den gemessenen CI-Zeiten auf drei ausgeglichene Gruppen verteilt */
+const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
   "mit-daten": {
     testMatch: [
-      "anmelden.spec.ts",
-      "datumsfelder.spec.ts",
+      "anmeldestatus.spec.ts",
+      "auswahl-dialog.spec.ts",
+      "bankverbindungen.spec.ts",
+      "barrierefreiheit.spec.ts",
+      "formularhinweise.spec.ts",
+      "bestaetigung.spec.ts",
+      "csp.spec.ts",
+      "dateiauswahl.spec.ts",
       "einstellungen-export.spec.ts",
-      "firmenname.spec.ts",
-      "gestaltung.spec.ts",
-      "kopfzeile.spec.ts",
-      "seiten.spec.ts",
-      "seitenwechsel.spec.ts",
-      "vorschau.spec.ts",
+      "handy-felder.spec.ts",
+      "karten-handy.spec.ts",
+      "listen-zeitraum.spec.ts",
       "zz-doku-screenshots.spec.ts",
     ],
   },
   "mit-daten-2": {
     testMatch: [
-      "barrierefreiheit.spec.ts",
-      "bank-sortierung.spec.ts",
-      "bankverbindungen.spec.ts",
-      "basiszinssatz.spec.ts",
-      "bestaetigung.spec.ts",
-      "layouts.spec.ts",
+      "anmelden.spec.ts",
+      "befehlspalette.spec.ts",
+      "archiv-seitenansicht.spec.ts",
+      "belegvorschau.spec.ts",
+      "bwa.spec.ts",
+      "datumsfelder.spec.ts",
+      "firmenname.spec.ts",
+      "gestaltung.spec.ts",
+      "ankerziele.spec.ts",
+      "kopfzeile.spec.ts",
       "liquiditaet.spec.ts",
       "rechtsform.spec.ts",
+      "status-anordnung.spec.ts",
+      "vorschau.spec.ts",
+      "zahlungsziel-vorlagen.spec.ts",
     ],
-    // Alle Tests der anderen Dateien bleiben, von barrierefreiheit.spec.ts nur BARRIEREFREIHEIT_2
-    grepInvert: new RegExp(`barrierefreiheit\\.spec\\.ts (?!.*${TITEL_2})`),
   },
   "mit-daten-3": {
     testMatch: [
-      "barrierefreiheit.spec.ts",
-      "befehlspalette.spec.ts",
-      "bwa.spec.ts",
-      "dateiauswahl.spec.ts",
-      "handy-felder.spec.ts",
+      "auswahl-blatt.spec.ts",
+      "bank-sortierung.spec.ts",
+      "basiszinssatz.spec.ts",
+      "beleg-wort.spec.ts",
       "knopfreihenfolge.spec.ts",
+      "fundstellen.spec.ts",
+      "layouts.spec.ts",
       "nav-einfahrbar.spec.ts",
-      "status-anordnung.spec.ts",
+      "platzhalter.spec.ts",
+      "seiten.spec.ts",
+      "seitenansicht.spec.ts",
+      "seitenwechsel.spec.ts",
       "steuerberatung.spec.ts",
+      "theme-picker.spec.ts",
       "verfahrensdokumentation.spec.ts",
     ],
-    grepInvert: BARRIEREFREIHEIT_2,
   },
 };
+
+const projekte = [
+  // Der Betrieb in der leeren Datenbank, Schritt für Schritt (test.describe.configure serial in der Datei); legt
+  // an, was „mit-daten“ liest
+  ...(ausAbzug ? [] : [{ name: "ablauf", testMatch: "app.spec.ts", use: chromium }]),
+  // Sichert den Stand nach „ablauf“ und spielt ihn ein (e2e/abzug.ts); mit E2E_ABZUG=1 nur den eines früheren Laufs
+  { name: "abzug", testMatch: "abzug.setup.ts", dependencies: ausAbzug ? [] : ["ablauf"], use: chromium },
+  // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Drei Gruppen ähnlicher Dauer
+  // für drei CI-Teile (TEILE); Playwright startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser
+  // Dateien laufen soll
+  ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
+  // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
+  // läuft im Nacht- und Release-Workflow (ci-voll.yml) sowie im PR bei passenden Änderungen (e2e-webkit)
+  { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["abzug"], use: { ...devices["iPhone 13"] } },
+  // Durchläufe mit eigenem Server und eigener Datenbank, von Anfang an daneben: die GmbH, weil die Rechtsform ab der
+  // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt
+  ...durchlaeufe.map((durchlauf) => ({
+    name: durchlauf,
+    testMatch: durchlauf === "gmbh" ? [`${durchlauf}.spec.ts`, "csp.spec.ts"] : `${durchlauf}.spec.ts`,
+    // Ein Abschnitt beginnt mit dem Abzug seines Durchlaufs (e2e/abzug.ts)
+    dependencies: ABZUG_AUS[durchlauf] ? [ABZUG_AUS[durchlauf]] : [],
+    use: { ...chromium, baseURL: `http://localhost:${portFuer(durchlauf)}` },
+  })),
+  // Braucht keine Daten aus der App
+  {
+    name: "ohne-daten",
+    testMatch: [
+      "elster-helfer.spec.ts",
+      "elster-helfer-erweiterung.spec.ts",
+      "langsame-anfrage.spec.ts",
+      "beenden.spec.ts",
+      "doku-startseite.spec.ts",
+      "datenbankrolle.spec.ts",
+      "felder-fehler.spec.ts",
+      "knoepfe.spec.ts",
+      "navigation-kontrast.spec.ts",
+      "navigation-rollen.spec.ts",
+    ],
+    use: chromium,
+  },
+].filter((projekt) => gewaehlt(projekt.name as Projekt));
+
+// Server nur für die Projekte aus `--project` und ihre Abhängigkeiten; ohne `--project` für alle des Teils. Die Worker
+// laden die Konfiguration ohne `--project`, starten aber keine Server
+const ausAufruf = projekteAusAufruf();
+const mitAufruf = ausAufruf && mitAbhaengigkeiten(projekte, ausAufruf);
+const mitServer = (projekt: Projekt) => gewaehlt(projekt) && (!mitAufruf || mitAufruf.has(projekt));
 
 export default defineConfig({
   testDir: "e2e",
@@ -181,6 +265,10 @@ export default defineConfig({
     baseURL,
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
+    // Anfragen, die ein Service Worker abfängt, sieht page.route nicht (Playwright-Doku zu page.route); der Service Worker
+    // der App fängt in Chromium das Teilen-Ziel ab (src/share-worker.ts). Specs, die ihn selbst prüfen, erlauben ihn mit
+    // test.use({ serviceWorkers: "allow" })
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {
@@ -190,41 +278,6 @@ export default defineConfig({
       ...(process.env.DOKU_SCREENSHOTS ? { args: ["--lang=de-DE"] } : {}),
     },
   },
-  projects: [
-    // Der Betrieb in der leeren Datenbank, Schritt für Schritt (test.describe.configure serial in der Datei); legt
-    // an, was „mit-daten“ liest
-    ...(ausAbzug ? [] : [{ name: "ablauf", testMatch: "app.spec.ts", use: chromium }]),
-    // Sichert den Stand nach „ablauf“ und spielt ihn ein (e2e/abzug.ts); mit E2E_ABZUG=1 nur den eines früheren Laufs
-    { name: "abzug", testMatch: "abzug.setup.ts", dependencies: ausAbzug ? [] : ["ablauf"], use: chromium },
-    // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Drei Gruppen ähnlicher Dauer
-    // für drei CI-Teile (TEILE); barrierefreiheit.spec.ts ist allein länger als eine Gruppe und nach Titeln geteilt. Playwright
-    // startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser Dateien laufen soll
-    ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
-    // Durchläufe mit eigenem Server und eigener Datenbank, von Anfang an daneben: die GmbH, weil die Rechtsform ab der
-    // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt
-    ...durchlaeufe.map((durchlauf) => ({
-      name: durchlauf,
-      testMatch: `${durchlauf}.spec.ts`,
-      // Ein Abschnitt beginnt mit dem Abzug seines Durchlaufs (e2e/abzug.ts)
-      dependencies: ABZUG_AUS[durchlauf] ? [ABZUG_AUS[durchlauf]] : [],
-      use: { ...chromium, baseURL: `http://localhost:${portFuer(durchlauf)}` },
-    })),
-    // Braucht keine Daten aus der App
-    {
-      name: "ohne-daten",
-      testMatch: [
-        "elster-helfer.spec.ts",
-        "elster-helfer-erweiterung.spec.ts",
-        "langsame-anfrage.spec.ts",
-        "beenden.spec.ts",
-        "doku-startseite.spec.ts",
-        "datenbankrolle.spec.ts",
-        "knoepfe.spec.ts",
-        "navigation-kontrast.spec.ts",
-        "navigation-rollen.spec.ts",
-      ],
-      use: chromium,
-    },
-  ].filter((projekt) => gewaehlt(projekt.name as Projekt)),
-  webServer: [...(hauptserver ? [webServer()] : []), ...durchlaeufe.filter(gewaehlt).map(webServer)],
+  projects: projekte,
+  webServer: [...(HAUPTPROJEKTE.some(mitServer) ? [webServer()] : []), ...durchlaeufe.filter(mitServer).map(webServer)],
 });

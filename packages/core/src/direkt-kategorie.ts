@@ -1,5 +1,7 @@
+import { classifyTurnover, type Section4Provision } from "./gesamtumsatz.ts";
 import { kontoImBuchungsjahr } from "./kontenaenderungen.ts";
 import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
+import { outgoingTaxIssues } from "./outgoing-tax-policy.ts";
 import {
   ACCOUNT_NAMES,
   ACCOUNTS,
@@ -19,16 +21,19 @@ import {
  * oder Ausgabekategorie, nicht frei auf ein Konto mit Steuerschlüssel („Bewusst nicht“ in docs/roadmap.md). EÜR,
  * Voranmeldung und E-Bilanz hängen an den Kategorien und ihren Konten.
  *
- * - Einnahme (Erlöse): Die Umsatzsteuer entsteht mit der Leistung, nicht mit einer Rechnung (§ 13 Abs. 1 Nr. 1 UStG); an
- *   Privatkunden besteht keine Rechnungspflicht (§ 14 Abs. 2 Satz 1 Nr. 2 UStG). Haben bucht sie am Tag der Zahlung, bei
+ * - Einnahme (Erlöse): Die Umsatzsteuer entsteht bei Soll mit der Leistung (§ 13 Abs. 1 Nr. 1 Buchst. a UStG).
+ *   Rechnungspflicht an Privatkunden: § 14 Abs. 2 Satz 2 Nr. 3 UStG (steuerpflichtige Grundstücksleistungen). Haben bucht sie am Tag der Zahlung, bei
  *   Ist- wie bei Soll-Versteuerung: Ohne Rechnung kennt Haben keinen anderen Zeitpunkt, und eine vor der Leistung
  *   vereinnahmte Zahlung ist auch bei Soll im Monat der Zahlung zu versteuern (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG).
- *   Steuerfreie Umsätze, Reverse Charge, innergemeinschaftliche Lieferungen und Ausfuhren brauchen eine Rechnung mit
- *   Pflichtangaben bzw. die Zusammenfassende Meldung; die gibt es hier nicht. Kleinunternehmer buchen ohne Steuer (§ 19 UStG).
+ *   Reverse Charge, innergemeinschaftliche Lieferungen und Ausfuhren bleiben im Rechnungsweg. Kleinunternehmer buchen ohne Steuer (§ 19 UStG).
+ * - Für steuerfreie Umsätze nach § 4 Nr. 8–29 besteht die Rechnungspflicht nach § 14 Abs. 2 Satz 2 UStG nicht.
+ *   https://www.gesetze-im-internet.de/ustg_1980/__14.html
+ *   Bei der Direktbuchung nur inländische steuerfreie Umsätze ohne Vorsteuerabzug, dafür die Vorschrift ausdrücklich erfassen.
  * - Nicht steuerbare Einnahme (#1131): Echter Schadenersatz ist kein Entgelt, es fehlt am Leistungsaustausch (UStAE 1.3
  *   Abs. 1 Satz 1 bis 3), etwa die Erstattung einer Plattform für verlorene Ware. Ohne Umsatzsteuer und ohne Kennzahl; in
- *   der EÜR „nicht umsatzsteuerbare Betriebseinnahmen“ (Anleitung Anlage EÜR 2025, Zeile 16). Ob echter Schadenersatz
- *   vorliegt (Satz 4), entscheidet der Nutzer. Als Kleinunternehmer (Zeilen 12 und 13) noch nicht.
+ *   der EÜR „nicht umsatzsteuerbare Betriebseinnahmen“ und bei Kleinunternehmern Zeile 12 sowie nachrichtlich Zeile 13.
+ *   https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=4 (S. 15–16)
+ *   Ob eine Einnahme ohne Leistungsaustausch vorliegt, entscheidet der Nutzer anhand des Belegs.
  * - Ausgabe: brutto als Aufwand, ohne Vorsteuer. Den Vorsteuerabzug gibt es nur mit einer Rechnung nach §§ 14, 14a UStG
  *   (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 2 UStG); mit Rechnung gehört die Ausgabe als Beleg unter Belege.
  */
@@ -39,20 +44,53 @@ export const EINNAHME_KATEGORIEN = {
     label: "Nicht steuerbare Einnahme (z. B. Schadenersatz)",
     hint: "Echter Schadenersatz oder Entschädigung ohne Leistungsaustausch, z. B. Erstattung einer Plattform für verlorene Ware",
   },
+  kartenCashback: {
+    label: "Karten-Cashback",
+    hint: "Eigenständige Cashback-Gutschrift des Kartenanbieters ohne Leistungsaustausch",
+  },
+  steuerfrei: {
+    label: "Steuerfreie Erlöse (§ 4 Nr. 8–29 UStG)",
+    hint: "Inländische steuerfreie Umsätze ohne Vorsteuerabzug, z. B. Heilbehandlung oder Unterricht",
+  },
 } as const;
 
 export type EinnahmeKategorie = keyof typeof EINNAHME_KATEGORIEN;
+
+export const NICHT_STEUERBARE_DIREKTEINNAHMEN = ["nichtSteuerbar", "kartenCashback"] as const;
+
+export function istNichtSteuerbareDirekteinnahme(kategorie: string | null): boolean {
+  return kategorie !== null && NICHT_STEUERBARE_DIREKTEINNAHMEN.some((eintrag) => eintrag === kategorie);
+}
 
 /** Ausgabekategorien unter „Direkt buchen“: alle mit der Eigenschaft `direkt` im Steckbrief (kontenplan.ts) */
 export const DIREKT_AUSGABE_KATEGORIEN = kategorienMit("direkt");
 
 export type DirektKategorie = EinnahmeKategorie | ExpenseCategory;
 
-/** Kategorie und Steuersatz einer Direktbuchung; gespeichert an der Zuordnung (allocations.category, tax_rate) */
+/**
+ * Ein eigenes Aufwandskonto (#270), aufgelöst: Die ID ist die Heimat für den Vorschlagsweg (die Historie gruppiert
+ * darüber), Nummer, Elternkategorie und Name kommen mit, weil Anzeige und Prüfung sie brauchen — `ACCOUNT_NAMES` kennt
+ * eigene Konten nicht. Aufgelöst wird dort, wo Datenbankzugriff ist, nicht im Kern.
+ */
+export interface EigenesKonto {
+  id: string;
+  account: string;
+  parentCategory: string;
+  name: string;
+}
+
+/** Kategorie und Steuerangaben einer Direktbuchung */
 export interface KategorieAngabe {
   kategorie: DirektKategorie;
   /** Basispunkte; Erlöse 1900 oder 700, als Kleinunternehmer 0; nicht steuerbare Einnahme und Ausgaben immer 0 */
   steuersatz: BasisPoints;
+  exemption?: Section4Provision | null;
+  ancillary?: boolean | null;
+  /**
+   * Nur bei Ausgaben: das eigene Aufwandskonto, dessen Nummer die Aufwandszeile trägt (#270). Leer heißt Konto der
+   * Kategorie. Einnahmen und die Aufladung eines Guthabens tragen keines.
+   */
+  ownAccount?: EigenesKonto | null;
 }
 
 export const DIREKT_STEUERSAETZE = [1900, 700] as const;
@@ -77,10 +115,59 @@ export function direktKategorienFuer(): { value: DirektKategorie; label: string;
   ];
 }
 
+/** Die Buchstaben der geltenden Befreiungen in § 4 UStG. Nicht mehr anwendbare Tatbestände stehen hier nicht. */
+const DIREKTE_BEFREIUNGEN: Readonly<Record<string, string>> = {
+  "8": "abcdefghi",
+  "9": "ab",
+  "10": "ab",
+  "11": "",
+  "11b": "",
+  "12": "abc",
+  "13": "",
+  "14": "abcef",
+  "15": "ab",
+  "15a": "",
+  "15b": "abc",
+  "15c": "",
+  "16": "abcdefghijklmn",
+  "17": "ab",
+  "18": "",
+  "18a": "",
+  "19": "ab",
+  "20": "ab",
+  "21": "abc",
+  "22": "ab",
+  "23": "abc",
+  "24": "",
+  "25": "abcd",
+  "26": "ab",
+  "27": "ab",
+  "28": "",
+  "29": "",
+};
+
+function direkteBefreiungFehler({ exemption, ancillary, steuersatz }: KategorieAngabe, kleinunternehmer: boolean): string | null {
+  if (steuersatz !== 0) return "Steuerfreie Erlöse haben keine Umsatzsteuer.";
+  if (!exemption || !Object.hasOwn(DIREKTE_BEFREIUNGEN, exemption.number)) {
+    return "Bitte eine Befreiungsvorschrift nach § 4 Nr. 8–29 UStG wählen.";
+  }
+  const letter = exemption.letter;
+  if (letter && (letter.length !== 1 || !DIREKTE_BEFREIUNGEN[exemption.number]!.includes(letter))) {
+    return "Der Buchstabe gehört nicht zur gewählten Befreiungsvorschrift.";
+  }
+  const classification = { kind: "section4", provision: exemption, ancillary: ancillary ?? null } as const;
+  if (classifyTurnover({ ...classification, ancillary: false }).decision === "unknown") return "Bitte die Befreiungsvorschrift vollständig angeben.";
+  if (classifyTurnover(classification).decision === "unknown") return "Bitte angeben, ob ein Hilfsumsatz vorliegt.";
+  return outgoingTaxIssues("steuerfrei", { exemption, ancillary: ancillary ?? null, foreignPlace: null, assetDisposal: false }, kleinunternehmer)[0] ?? null;
+}
+
 /** Was eine Direktbuchung auf eine Kategorie verhindert; null = buchbar. kleinunternehmer: Stand am Tag der Zahlung */
 export function kategorieFehler(angabe: KategorieAngabe, kleinunternehmer: boolean): string | null {
   const art = kategorieArt(angabe.kategorie);
   if (art === null) return "Diese Kategorie gibt es nicht.";
+  if (angabe.ownAccount && art !== "ausgabe") return "Ein eigenes Aufwandskonto gibt es nur bei Ausgaben.";
+  if (angabe.kategorie === "steuerfrei") return direkteBefreiungFehler(angabe, kleinunternehmer);
+  if (angabe.exemption != null || angabe.ancillary != null) return "Eine Befreiungsvorschrift gehört nur zu steuerfreien Erlösen.";
   if (art === "ausgabe") {
     // Kontoführung und Gebühren hat unter „Direkt buchen“ einen eigenen Eintrag, alle anderen ohne `direkt` brauchen den Beleg
     if (angabe.kategorie === "geldverkehr") return "Bankgebühren bitte als „Kontoführung und Bankgebühren“ buchen.";
@@ -92,13 +179,12 @@ export function kategorieFehler(angabe: KategorieAngabe, kleinunternehmer: boole
     }
     return null;
   }
-  if (angabe.kategorie === "nichtSteuerbar") {
-    if (kleinunternehmer) return "Als Kleinunternehmer lässt sich eine nicht steuerbare Einnahme hier noch nicht buchen.";
+  if (istNichtSteuerbareDirekteinnahme(angabe.kategorie)) {
     return angabe.steuersatz === 0 ? null : "Eine nicht steuerbare Einnahme hat keine Umsatzsteuer.";
   }
   if (kleinunternehmer) return angabe.steuersatz === 0 ? null : "Als Kleinunternehmer weist du keine Umsatzsteuer aus (§ 19 UStG).";
   if (angabe.steuersatz === 0) {
-    return "Steuerfreie und nicht steuerbare Umsätze (auch Reverse Charge, Ausfuhr, innergemeinschaftliche Lieferung) bitte über eine Rechnung buchen.";
+    return "Bitte eine Kategorie für steuerfreie oder nicht steuerbare Erlöse wählen. Reverse Charge, Ausfuhr und innergemeinschaftliche Lieferung bitte über eine Rechnung buchen.";
   }
   if (!(DIREKT_STEUERSAETZE as readonly number[]).includes(angabe.steuersatz)) return "Der Steuersatz muss 19 % oder 7 % sein.";
   return null;
@@ -108,6 +194,11 @@ export function kategorieFehler(angabe: KategorieAngabe, kleinunternehmer: boole
 export function kategorieAnteil(angabe: KategorieAngabe, amount: Cents): { base: Cents; tax: Cents } {
   const tax = kategorieArt(angabe.kategorie) === "einnahme" ? taxIncluded(amount, angabe.steuersatz) : 0;
   return { base: amount - tax, tax };
+}
+
+/** Das Aufwandskonto einer Ausgabe: das eigene, wenn eines gewählt ist, sonst das Konto der Kategorie */
+export function aufwandskonto(angabe: KategorieAngabe, kontenrahmen: Kontenrahmen): string {
+  return angabe.ownAccount?.account ?? EXPENSE_CATEGORIES[angabe.kategorie as ExpenseCategory][kontenrahmen];
 }
 
 /**
@@ -123,9 +214,14 @@ export function kategoriePosting(angabe: KategorieAngabe, amount: Cents, kontenr
   if (fehler) throw new RangeError(fehler);
   const lines: PostingLine[] = [side(accounts.bank, amount, true, null)];
   if (!istEinnahme(angabe.kategorie)) {
-    lines.push(side(EXPENSE_CATEGORIES[angabe.kategorie][kontenrahmen], -amount, true, "keineVSt"));
+    // Das eigene Aufwandskonto ersetzt nur die Kontonummer; Betrag und fehlende Vorsteuer bleiben wie bei der Kategorie
+    lines.push(side(aufwandskonto(angabe, kontenrahmen), -amount, true, "keineVSt"));
   } else if (angabe.kategorie === "nichtSteuerbar") {
     lines.push(side(accounts.schadenersatz, amount, false, null));
+  } else if (angabe.kategorie === "kartenCashback") {
+    lines.push(side(accounts.kartenCashback, amount, false, null));
+  } else if (angabe.kategorie === "steuerfrei") {
+    lines.push(side(accounts.erloeseSonder.steuerfrei, amount, false, "Steuerfrei"));
   } else if (angabe.steuersatz === 0) {
     lines.push(side(accounts.erloeseSonder.kleinunternehmer, amount, false, "KU"));
   } else {
@@ -141,7 +237,12 @@ export function kategoriePosting(angabe: KategorieAngabe, amount: Cents, kontenr
 export function kategorieText(angabe: KategorieAngabe): string {
   if (!istEinnahme(angabe.kategorie)) return EXPENSE_CATEGORIES[angabe.kategorie]?.label ?? angabe.kategorie;
   if (angabe.kategorie === "nichtSteuerbar") return "Nicht steuerbare Einnahme";
+  if (angabe.kategorie === "steuerfrei") {
+    const vorschrift = angabe.exemption;
+    return vorschrift ? `Steuerfreie Erlöse (§ 4 Nr. ${vorschrift.number}${vorschrift.letter ? ` ${vorschrift.letter}` : ""})` : "Steuerfreie Erlöse";
+  }
   const label = EINNAHME_KATEGORIEN[angabe.kategorie].label;
+  if (angabe.kategorie === "kartenCashback") return label;
   return angabe.steuersatz === 0 ? `${label} (Kleinunternehmer)` : `${label} ${angabe.steuersatz / 100} %`;
 }
 
@@ -166,6 +267,7 @@ export const AUFLADUNG = {
 /** Was eine Aufladung verhindert; null = buchbar. Sie ist immer eine Ausgabe und trägt nie einen Steuersatz. */
 export function aufladungFehler(angabe: KategorieAngabe): string | null {
   if (kategorieArt(angabe.kategorie) !== "ausgabe") return "Eine Aufladung ist eine Ausgabe; bitte eine Ausgabekategorie wählen.";
+  if (angabe.ownAccount) return "Eine Aufladung bucht auf das Konto ihrer Kategorie; ein eigenes Aufwandskonto gibt es hier nicht.";
   if (angabe.steuersatz !== 0) {
     return "Eine Aufladung trägt keine Vorsteuer, weil sie selbst nicht der Umsatzsteuer unterliegt (§ 3 Abs. 15 UStG); sie entsteht erst mit der Rechnung über die Leistung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 2 UStG).";
   }
@@ -179,9 +281,11 @@ export function aufladungPosting(angabe: KategorieAngabe, amount: Cents, kontenr
   return kategoriePosting(angabe, amount, kontenrahmen);
 }
 
-/** Wie `kategorieText`, nur für die Oberfläche: Ausgaben mit der Nummer des Kontos („6805 · Telefon“, #1438); der Buchungstext bleibt bei `kategorieText` */
+/** Wie `kategorieText`, nur für die Oberfläche: Ausgaben mit der Nummer des Kontos („Telefon (6805)“, #1438); der Buchungstext bleibt bei `kategorieText` */
 export function kategorieAnzeige(angabe: KategorieAngabe, kontenrahmen: Kontenrahmen): string {
-  return istEinnahme(angabe.kategorie) ? kategorieText(angabe) : kategorieMitKonto(kontenrahmen, angabe.kategorie);
+  if (istEinnahme(angabe.kategorie)) return kategorieText(angabe);
+  // Ein eigenes Konto steht nicht im Kontenplan: Nummer und Name kommen aus der aufgelösten Angabe (#270)
+  return angabe.ownAccount ? `${angabe.ownAccount.name} (${angabe.ownAccount.account})` : kategorieMitKonto(kontenrahmen, angabe.kategorie);
 }
 
 /** Die Kategorien der Auswahl „Direkt buchen“ mit der Nummer des Kontos vor der Bezeichnung der Ausgaben (#1438); Einnahmen bleiben ohne */
@@ -208,15 +312,16 @@ const STEUER_ANZEIGE: Partial<Record<string, string>> = { USt19: "19 %", USt7: "
  */
 export function kategorieVorschlag(angabe: KategorieAngabe, amount: Cents, kontenrahmen: Kontenrahmen, jahr: number): VorschlagZeile[] {
   const bank = ACCOUNTS[kontenrahmen].bank;
-  const aufwandskonto = istEinnahme(angabe.kategorie) ? null : EXPENSE_CATEGORIES[angabe.kategorie as ExpenseCategory][kontenrahmen];
+  const aufwand = istEinnahme(angabe.kategorie) ? null : aufwandskonto(angabe, kontenrahmen);
   return kategoriePosting(angabe, amount, kontenrahmen)
     .filter((line) => line.account !== bank)
     .map((line) => {
       const konto = kontoImBuchungsjahr(kontenrahmen, line.account, jahr, "allocation");
       return {
         konto,
-        // Das Aufwandskonto einer Kategorie steht nicht in ACCOUNT_NAMES; dort gilt die Bezeichnung der Kategorie
-        kontoName: ACCOUNT_NAMES[kontenrahmen][konto] ?? (aufwandskonto === line.account ? kategorieText(angabe) : ""),
+        // Das Aufwandskonto einer Kategorie steht nicht in ACCOUNT_NAMES; dort gilt die Bezeichnung der Kategorie,
+        // bei einem eigenen Aufwandskonto sein Name (#270)
+        kontoName: ACCOUNT_NAMES[kontenrahmen][konto] ?? (aufwand === line.account ? (angabe.ownAccount?.name ?? kategorieText(angabe)) : ""),
         betrag: line.credit - line.debit,
         steuer: (line.taxCode && STEUER_ANZEIGE[line.taxCode]) || "ohne",
       };

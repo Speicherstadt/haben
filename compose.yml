@@ -52,15 +52,14 @@ services:
       - "127.0.0.1:${HABEN_DEV_PORT:-3000}:${HABEN_DEV_PORT:-3000}"
     volumes:
       - .:/app
+      # Je Workspace ein Volume; Workspaces, die Haben nicht hat (etwa in einem Fork), in compose.override.yml
       - node_modules:/app/node_modules
       - node_modules_web:/app/apps/web/node_modules
       - node_modules_elster_helfer:/app/apps/elster-helfer/node_modules
       - node_modules_firmenportal:/app/apps/firmenportal/node_modules
       - node_modules_core:/app/packages/core/node_modules
       - node_modules_dokumente:/app/packages/dokumente/node_modules
-      - node_modules_erechnung:/app/packages/erechnung/node_modules
       - node_modules_elster:/app/packages/elster/node_modules
-      - node_modules_gobd_kern:/app/packages/gobd-kern/node_modules
       - node_modules_import:/app/packages/import/node_modules
       # Cache von bun install, damit ein neuer Container nicht alles neu lädt
       - cache:/home/bun/.cache
@@ -75,9 +74,7 @@ volumes:
   node_modules_firmenportal:
   node_modules_core:
   node_modules_dokumente:
-  node_modules_erechnung:
   node_modules_elster:
-  node_modules_gobd_kern:
   node_modules_import:
   cache:
   daten:

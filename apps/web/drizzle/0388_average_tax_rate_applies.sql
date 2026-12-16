@@ -1,0 +1,1 @@
+ALTER TABLE "documents" ADD COLUMN "average_tax_rate_applies" boolean DEFAULT false NOT NULL;

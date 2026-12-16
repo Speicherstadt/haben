@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { BuchhaltungsButlerImport } from "./BuchhaltungsButlerImport.tsx";
 import { FastbillReceipts } from "./FastbillReceipts.tsx";
 import { FastbillArticles, fastbillUsageText } from "./FastbillTeile.tsx";
-import { FastbillZeiten } from "./FastbillZeiten.tsx";
 import { ImportCard } from "./MigrationImportCard.tsx";
 import { Connection } from "./MigrationVerbindung.tsx";
+import { OffeneZeiten } from "./OffeneZeiten.tsx";
+import { PapierkramExportImport } from "./PapierkramExportImport.tsx";
 import { SevdeskExportImport } from "./SevdeskExportImport.tsx";
 import { WebBackup } from "./WebBackup.tsx";
 import { WisoImport } from "./WisoImport.tsx";
@@ -19,6 +21,8 @@ export function MigrationCards({ source, data }: { source: Source; data: Migrati
       return <SevdeskCard data={data} />;
     case "fastbill":
       return <FastbillCard data={data} />;
+    case "moco":
+      return <MocoCard data={data} />;
     case "accountable":
       return <AccountableCard initial={data.accountableImport} />;
     case "buchhaltungsbutler":
@@ -31,6 +35,8 @@ export function MigrationCards({ source, data }: { source: Source; data: Migrati
           <WisoContacts />
         </>
       );
+    case "papierkram-export":
+      return <PapierkramExportImport initial={data.papierkramExportImport} />;
   }
 }
 
@@ -45,19 +51,32 @@ function LexofficeCard({ data }: { data: MigrationData }) {
   );
 }
 
+function MocoCard({ data }: { data: MigrationData }) {
+  const { mocoConnection, mocoImport } = data;
+  const [importing, setImporting] = useState(mocoImport?.status === "laeuft");
+  return (
+    <>
+      <Connection source="moco" connected={mocoConnection ? { name: `${mocoConnection.domain}.mocoapp.com`, since: mocoConnection.createdAt } : null} />
+      <ImportCard key={mocoImport?.id ?? "neu"} source="moco" connected={Boolean(mocoConnection)} initial={mocoImport} onRunning={setImporting} />
+      {mocoConnection && <OffeneZeiten source="moco" importing={importing} />}
+    </>
+  );
+}
+
 function SevdeskCard({ data }: { data: MigrationData }) {
   const { sevdeskConnection, sevdeskImport, sevdeskExportImport } = data;
   return (
     <>
       <Connection source="sevdesk" connected={sevdeskConnection ? { name: "sevDesk", since: sevdeskConnection.createdAt } : null} />
       <ImportCard key={sevdeskImport?.id ?? "neu"} source="sevdesk" connected={Boolean(sevdeskConnection)} initial={sevdeskImport} />
-      <SevdeskExportImport key={`sevdesk-export-${sevdeskExportImport?.id ?? "neu"}`} initial={sevdeskExportImport} />
+      <SevdeskExportImport key={`sevdesk-export-${sevdeskExportImport?.id ?? "neu"}`} initial={sevdeskExportImport} api={Boolean(sevdeskConnection)} />
     </>
   );
 }
 
 function FastbillCard({ data }: { data: MigrationData }) {
   const { fastbillConnection, fastbillPlans, fastbillUsage, fastbillImport, fastbillReceipts } = data;
+  const [importing, setImporting] = useState(fastbillImport?.status === "laeuft");
   return (
     <>
       <Connection
@@ -73,10 +92,16 @@ function FastbillCard({ data }: { data: MigrationData }) {
             : null
         }
       />
-      <ImportCard key={fastbillImport?.id ?? "neu"} source="fastbill" connected={Boolean(fastbillConnection)} initial={fastbillImport} />
+      <ImportCard
+        key={fastbillImport?.id ?? "neu"}
+        source="fastbill"
+        connected={Boolean(fastbillConnection)}
+        initial={fastbillImport}
+        onRunning={setImporting}
+      />
       <FastbillReceipts receipts={fastbillReceipts} running={fastbillImport?.status === "laeuft"} />
       {fastbillConnection && <FastbillArticles />}
-      {fastbillConnection && <FastbillZeiten />}
+      {fastbillConnection && <OffeneZeiten source="fastbill" importing={importing} />}
     </>
   );
 }

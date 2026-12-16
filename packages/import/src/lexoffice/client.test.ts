@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LexofficeApiError, LexofficeClient, LexofficeSchemaError, parseContentDispositionFilename } from "./client.ts";
+import { LexofficeClient } from "./client.ts";
+import { LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`../../test-fixtures/lexoffice/${name}`, import.meta.url), "utf8"));
 
@@ -304,16 +305,5 @@ describe("Dateien", () => {
     const f = await client.file("f1");
     expect(f).toEqual({ bytes: new Uint8Array([1, 2, 3]), mimeType: "image/heic", filename: "Quittung Büro€.heic" });
     expect(calls.map((c) => c.headers.accept)).toEqual(["application/pdf, image/*, application/xml, */*", "*/*"]);
-  });
-});
-
-describe("parseContentDispositionFilename", () => {
-  it("unterstützt die üblichen Formen", () => {
-    expect(parseContentDispositionFilename('attachment; filename="a b.pdf"')).toBe("a b.pdf");
-    expect(parseContentDispositionFilename("attachment; filename=plain.pdf")).toBe("plain.pdf");
-    expect(parseContentDispositionFilename("attachment; filename*=iso-8859-1'de'M%FCller.pdf")).toBe("Müller.pdf");
-    expect(parseContentDispositionFilename("attachment; filename*=UTF-8''%ZZ; filename=fallback.pdf")).toBe("fallback.pdf");
-    expect(parseContentDispositionFilename('attachment; filename="../../etc/passwd"')).toBe("passwd");
-    expect(parseContentDispositionFilename("inline")).toBeNull();
   });
 });

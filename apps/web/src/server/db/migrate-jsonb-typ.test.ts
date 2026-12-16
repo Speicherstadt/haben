@@ -12,17 +12,29 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 /*
  * Migration „JSON-Typ im Hash“ (#2133, 0358): Einträge von vorher nennen den JSON-Typ von vast_requests.abholung nicht.
  * Die Prüfung vergleicht ihn nur, wenn der maßgebliche Eintrag ihn nennt: kein Fehlalarm auf dem Bestand, und für Zeilen
- * von vor dem Update bleibt der Typ ungeprüft, wie in docs/buchhaltung.md unter „Nicht abgedeckt“.
+ * von vor dem Update bleibt der Typ ungeprüft, wie in docs/buchhaltung.md unter „Nicht abgedeckt“. Die Tabelle gab es bis
+ * 0451 (#2739); der Test migriert deshalb nur bis davor.
  */
 describe.skipIf(!testDatabaseUrl)("Migration: JSON-Typ weggelassener jsonb-Spalten (Postgres)", () => {
   let sql: postgres.Sql;
   const objekt = '{"requestXml": "<A/>", "responseXml": "<B/>", "serverResponseXml": "<C/>"}';
   const vorher: Record<string, string> = {};
 
-  async function migrieren(migrationsFolder: string) {
+  /** Migriert bis vor die Migration, deren Name auf `bisVor` endet */
+  async function migrieren(bisVor: string) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    await migrate(drizzle(sql), { migrationsFolder });
+    const previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
+    try {
+      cpSync(MIGRATIONS, previous, { recursive: true });
+      const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
+      const idx = full.entries.findIndex((e: { tag: string }) => e.tag.endsWith(bisVor));
+      expect(idx).toBeGreaterThan(0);
+      writeFileSync(join(previous, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
+      await migrate(drizzle(sql), { migrationsFolder: previous });
+    } finally {
+      rmSync(previous, { recursive: true, force: true });
+    }
   }
 
   /** Ein VaSt-Abruf, über die Trigger eingefügt */
@@ -43,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: JSON-Typ weggelassener jsonb-Spalt
       return (await problems(tx)).filter((p) => p.tabelle === "vast_requests").map((p) => p.befund);
     });
 
-  /** Frische Datenbank bis vor 0358, Abrufe mit Objekt, SQL NULL und JSON null, dann das Update */
+  /** Frische Datenbank bis vor 0358, Abrufe mit Objekt, SQL NULL und JSON null, dann das Update bis vor 0451 */
   beforeAll(async () => {
     const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
     const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
@@ -51,20 +63,11 @@ describe.skipIf(!testDatabaseUrl)("Migration: JSON-Typ weggelassener jsonb-Spalt
     await admin`create database ${admin(name)}`;
     await admin.end();
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
-    const previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
-    try {
-      cpSync(MIGRATIONS, previous, { recursive: true });
-      const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-      const idx = full.entries.findIndex((e: { tag: string }) => e.tag.endsWith("_jsonb_typ_im_hash"));
-      writeFileSync(join(previous, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
-      await migrieren(previous);
-    } finally {
-      rmSync(previous, { recursive: true, force: true });
-    }
+    await migrieren("_jsonb_typ_im_hash");
     vorher.objekt = await abruf(objekt);
     vorher.leer = await abruf(null);
     vorher.jsonNull = await abruf("null");
-    await migrieren(MIGRATIONS);
+    await migrieren("_einkommensteuer_ausbauen");
   }, 120_000);
 
   afterAll(async () => {

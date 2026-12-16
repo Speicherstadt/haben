@@ -39,7 +39,7 @@ const TOKEN_PATHS = ["/get-access-token", "/refresh-token", "/account-info"];
 export function pathAllowed(path: string | undefined, sso: boolean): boolean {
   if (!path) return true;
   if (TOKEN_PATHS.includes(path)) return false;
-  if (sso) return !LOCAL_AUTH_PATHS.includes(path) && !path.startsWith("/passkey/") && !path.startsWith("/sign-in/passkey");
+  if (sso) return !LOCAL_AUTH_PATHS.includes(path) && !path.startsWith("/passkey/") && !path.startsWith("/sign-in/passkey") && !path.startsWith("/two-factor/");
   return !OIDC_PATHS.includes(path) && !path.startsWith("/callback/");
 }
 
@@ -48,11 +48,13 @@ export interface SessionProof {
   oidcIssuer?: string | null;
   ssoRole?: string | null;
   ssoExpiresAt?: Date | string | null;
+  twoFactorVerified?: boolean;
 }
 
 interface AccountFields {
   role?: unknown;
   lockedAt?: unknown;
+  twoFactorEnabled?: unknown;
 }
 
 /**
@@ -63,6 +65,8 @@ interface AccountFields {
 export function effectiveRole(session: SessionProof | undefined, account: AccountFields, now = Date.now()): Rolle | null {
   if (!ssoOnly()) {
     if (session?.oidcIssuer != null || account.lockedAt) return null;
+    // Alte Passwort-Sitzungen dürfen den zweiten Schritt nicht umgehen; bestätigte Passkeys gelten bereits als Anmeldung.
+    if (account.twoFactorEnabled && session?.twoFactorVerified !== true) return null;
     return isRolle(account.role) ? account.role : null;
   }
   if (!session || session.oidcIssuer !== env().OIDC_ISSUER || !isRolle(session.ssoRole) || !session.ssoExpiresAt) return null;

@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildNachrichtXml } from "./nachricht.ts";
 import { buildPostfachAnfrageXml, buildPostfachBestaetigungXml } from "./postfach.ts";
 import { EricProcessClient, workerEnvironment } from "./process-client.ts";
@@ -24,7 +24,20 @@ const xml = (test = true) =>
     test,
   });
 
-const ericTempDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith("haben-eric-"));
+/**
+ * Eigener Temp-Ordner für einen Test, auf den `tmpdir()` bis zu dessen Ende zeigt. Alle Worker eines Vitest-Laufs teilen sich
+ * einen Temp-Ordner; eine Aufräumprüfung dort sähe auch die Ordner paralleler Tests (#2639). Das Präfix beginnt bewusst
+ * nicht mit `haben-eric-`, dem Präfix des Clients.
+ */
+function eigenerTempOrdner(): string {
+  const dir = mkdtempSync(join(tmpdir(), "haben-elster-test-"));
+  vi.stubEnv("TMPDIR", dir);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
 
 describe("workerEnvironment", () => {
   it("entfernt Schlüssel, Zugangsdaten und die Datenbankadresse, lässt den Rest unverändert", () => {
@@ -43,6 +56,11 @@ describe("workerEnvironment", () => {
       ENABLE_BANKING_KEY: "g",
       ENABLE_BANKING_KEY_FILE: "/run/secrets/enablebanking.pem",
       RESTIC_PASSWORD: "h",
+      // Pfade der Secrets als Dateien (<NAME>_FILE)
+      DATABASE_URL_FILE: "/run/secrets/database-url",
+      BETTER_AUTH_SECRET_FILE: "/run/secrets/auth-secret",
+      HABEN_ENCRYPTION_KEY_FILE: "/run/secrets/encryption-key",
+      HABEN_SETUP_CODE_FILE: "/run/secrets/setup-code",
     });
     expect(env).toEqual({ PATH: "/usr/bin", LANG: "de_DE.UTF-8", ERIC_HOME: "/opt/eric", ERIC_WORKER_COMMAND: "qemu-x86_64" });
   });
@@ -58,17 +76,15 @@ describe("workerEnvironment", () => {
   });
 
   it("der gestartete Worker erbt die Schlüssel der App nicht", async () => {
-    process.env.HABEN_ENCRYPTION_KEY = "nicht-an-den-worker";
-    process.env.DATABASE_URL = "postgres://haben:geheim@db/haben";
-    try {
-      const { envNames } = JSON.parse((await stub("answer").validate(xml())).responseXml) as { envNames: string[] };
-      expect(envNames).toContain("PATH");
-      expect(envNames).not.toContain("HABEN_ENCRYPTION_KEY");
-      expect(envNames).not.toContain("DATABASE_URL");
-    } finally {
-      delete process.env.HABEN_ENCRYPTION_KEY;
-      delete process.env.DATABASE_URL;
-    }
+    vi.stubEnv("HABEN_ENCRYPTION_KEY", "nicht-an-den-worker");
+    vi.stubEnv("DATABASE_URL", "postgres://haben:geheim@db/haben");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { envNames } = JSON.parse((await stub("answer").validate(xml())).responseXml) as { envNames: string[] };
+    expect(envNames).toContain("PATH");
+    expect(envNames).not.toContain("HABEN_ENCRYPTION_KEY");
+    expect(envNames).not.toContain("DATABASE_URL");
   });
 
   it("der Worker lädt die Schlüssel auch nicht aus einer .env neben sich", async () => {
@@ -99,32 +115,32 @@ describe("EricProcessClient mit Stub-Worker", () => {
   });
 
   it("legt die ERiC-Logs ohne ERIC_LOG_DIR ins Temp-Verzeichnis des Aufrufs, das danach gelöscht wird", async () => {
-    const before = ericTempDirs();
+    const dir = eigenerTempOrdner();
     const result = await stub("answer").validate(xml());
     const { logDir } = JSON.parse(result.responseXml).config as { logDir: string };
-    expect(logDir.startsWith(join(tmpdir(), "haben-eric-"))).toBe(true);
+    expect(logDir.startsWith(join(dir, "haben-eric-"))).toBe(true);
     expect(existsSync(logDir)).toBe(false);
-    expect(ericTempDirs()).toEqual(before);
+    expect(readdirSync(dir)).toEqual([]);
     const fest = new EricProcessClient({ ericHome: "/opt/eric", logDir: "/var/log/eric", workerPath: join(fixtures, "worker-answer.mjs") });
     expect(JSON.parse((await fest.validate(xml())).responseXml).config.logDir).toBe("/var/log/eric");
   });
 
   it("legt das Zertifikat mit 0600 ab, liest das PDF und räumt auf", async () => {
-    const before = ericTempDirs();
+    const dir = eigenerTempOrdner();
     const result = await stub("answer").send(xml(), new Uint8Array([1, 2, 3]), "1234", { test: true });
     expect(result.ok).toBe(true);
     expect(result.transferTicket).toBe("stub-ticket");
     expect(JSON.parse(result.responseXml)).toMatchObject({ op: "send", certMode: 0o600, pinOk: true });
     expect(Buffer.from(result.pdf!).toString()).toBe("%PDF-stub");
-    expect(ericTempDirs()).toEqual(before);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it("meldet Abstürze mit Signal", async () => {
-    const before = ericTempDirs();
+    const dir = eigenerTempOrdner();
     const result = await stub("crash").send(xml(), new Uint8Array([1]), "1234", { test: true });
     expect(result).toMatchObject({ ok: false, code: -1 });
     expect(result.message).toMatch(/^ERiC-Prozess abgestürzt \(Signal SIGSEGV\)/);
-    expect(ericTempDirs()).toEqual(before);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   // Ein abgestürzter Bun-Prozess hinterlässt einen Core-Dump von mehreren GB (reservierter Speicher). Wo ein
@@ -201,7 +217,6 @@ describe("EricProcessClient mit Stub-Worker", () => {
 });
 
 const bestaetigung = () => buildPostfachBestaetigungXml(["b-1"], { datenlieferant: "Test", herstellerId: "74931", produktVersion: "0.1.0", test: true });
-const belegabruf = { idnr: "02293417683", veranlagungsjahr: 2025, datenlieferant: "Test", herstellerId: "74931", test: true };
 
 /** Der echte Worker gegen eine nachgebaute libericapi.so der Hauptversion major (nur mit C-Compiler). */
 function compileMockEric(major: number): string | undefined {
@@ -285,25 +300,6 @@ describe.skipIf(!mockHome)("EricProcessClient mit Mock-ERiC 45 über koffi", () 
     expect(result.responseXml).toContain("<TH>keins</TH>");
   });
 
-  it("holt Belege: Liste, Abholung, Entschlüsselung je Beleg", async () => {
-    const result = await client().fetchBelege(belegabruf, new Uint8Array([1]), "geheim");
-    expect(result.ok).toBe(true);
-    expect(result.responseXml).toMatch(/<V>ElsterVaStDaten_32<\/V><F>6<\/F><D>0:-<\/D><C>3:42:geheim<\/C>/);
-    expect(result.responseXml).toContain("<TH>keins</TH>");
-    expect(result.requestXml).toContain("<Anfrage ");
-    expect(result.liste.map((b) => [b.id, b.belegart])).toEqual([
-      ["a-1", "VaSt_RBM"],
-      ["a-2", "VaSt_KRV"],
-      ["a-3", "VaSt_LStB"],
-    ]);
-    expect(result.abholung!.requestXml).toContain('<Abholung id="a-3"');
-    expect(result.abholung!.serverResponseXml).toContain("<TH>keins</TH><N>1</N>");
-    const [a1, a2, a3] = result.belege;
-    expect(a1!.xml).toContain("<Info>42:geheim:QUJDREVG</Info>");
-    expect(a2).toEqual({ id: "a-2", fehler: "Text zu 610301200 äö" });
-    expect(a3).toEqual({ id: "a-3", fehler: "Beleg nicht in der Antwort enthalten." });
-  });
-
   it("überlebt einen Segfault in der Bibliothek", async () => {
     const result = await client().validate(xml().replace("<Kz83>", "<Kz83>CRASH"));
     expect(result.ok).toBe(false);
@@ -321,11 +317,8 @@ describe.skipIf(!mockHome43)("EricProcessClient mit Mock-ERiC 43 über koffi", (
     expect(result.responseXml).toContain("<TH>(nil)</TH>");
   });
 
-  it("übergibt bei Postfach und Belegabruf ein Transferhandle", async () => {
+  it("übergibt beim Postfach ein Transferhandle", async () => {
     const postfach = await client().send(bestaetigung(), new Uint8Array([1]), "geheim", { test: true, print: false });
     expect(postfach.responseXml).toContain("<TH>handle</TH>");
-    const belege = await client().fetchBelege(belegabruf, new Uint8Array([1]), "geheim");
-    expect(belege.responseXml).toContain("<TH>handle</TH>");
-    expect(belege.abholung!.serverResponseXml).toContain("<TH>handle</TH><N>1</N>");
   });
 });

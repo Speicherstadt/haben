@@ -15,11 +15,19 @@ export interface NeuAngaben {
   name: string;
   domain: string;
   herstellerId?: string;
+  /** FINTS_PRODUKT_ID (#2555): Registrierungsnummer der Deutschen Kreditwirtschaft */
+  fintsProduktId?: string;
   /** Eintrag in der Liste von firmen (HABEN_FIRMENNAME); ohne gilt der Name */
   firmenname?: string;
   ericHome?: string;
+  /** HABEN_BETREIBER_* (#949): wer die Instanz betreibt; jede Angabe für sich */
+  betreiber?: { name?: string; supportUrl?: string; impressumUrl?: string; datenschutzUrl?: string };
+  /** BACKUP_TIME (#2603): Uhrzeit des täglichen Backups als HH:MM; ohne gilt 03:15 aus compose.yml */
+  backupZeit?: string;
   eigenerProxy: boolean;
   starten: boolean;
+  /** Feste Version der Images (#3206), geprüft; ohne gilt das neueste Release */
+  version?: string;
   sso?: { issuer: string; clientId: string; clientSecret: string; anzeigename: string };
 }
 
@@ -42,6 +50,15 @@ export function pruefeDomain(domain: string): void {
     abbrechen(`Domain ohne https:// und ohne Pfad, klein geschrieben, z. B. firma1.example.de: ${domain}`);
 }
 
+/**
+ * Die Uhrzeit des Backups, wie das Helm-Chart sie prüft (deploy/helm/templates/_helpers.tpl, backup.env.BACKUP_TIME):
+ * zwei Ziffern Stunde von 00 bis 23, Doppelpunkt, zwei Ziffern Minute. Das Backup-Image endet sonst beim Start, und
+ * mit ihm läuft kein Backup mehr.
+ */
+export function pruefeBackupZeit(zeit: string, herkunft: string): void {
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(zeit)) abbrechen(`${herkunft}: Die Uhrzeit braucht die Form HH:MM von 00:00 bis 23:59, etwa 02:40: „${zeit}“`);
+}
+
 /** Ein Wert, der in einfachen Anführungszeichen in die .env kommt */
 function pruefeWoertlich(wert: string, option: string): void {
   if (/['\r\n]/.test(wert)) abbrechen(`${option} darf weder ' noch einen Zeilenumbruch enthalten.`);
@@ -52,9 +69,38 @@ export function pruefeAngaben(a: NeuAngaben): void {
   pruefeDomain(a.domain);
   // Wie ELSTER_HERSTELLER_ID in apps/web/src/server/env.ts: die App startet sonst nicht
   if (a.herstellerId !== undefined && !/^\d{5}$/.test(a.herstellerId)) abbrechen("Die Hersteller-ID besteht aus fünf Ziffern.");
+  // Wie FINTS_PRODUKT_ID in apps/web/src/server/env.ts
+  if (a.fintsProduktId !== undefined && !/^[0-9A-Za-z]{1,25}$/.test(a.fintsProduktId))
+    abbrechen("--fints-produkt-id: die Registrierungsnummer der Deutschen Kreditwirtschaft, bis 25 Buchstaben und Ziffern.");
   if (a.firmenname !== undefined) pruefeFirmenname(a.firmenname, "--firmenname");
+  if (a.backupZeit !== undefined) pruefeBackupZeit(a.backupZeit, "--backup-zeit");
   if (a.ericHome !== undefined && !/^\/[A-Za-z0-9._/-]+$/.test(a.ericHome)) abbrechen("--eric-home braucht einen absoluten Pfad ohne Leerzeichen.");
+  if (a.betreiber) pruefeBetreiber(a.betreiber);
   if (a.sso) pruefeSso(a.sso);
+}
+
+/**
+ * Die Angaben des Betreibers, so streng wie die App beim Start (HABEN_BETREIBER_* in apps/web/src/server/env.ts), nur
+ * früher: Name 1 bis 80 Zeichen, Adressen nur mit https:// und ohne Zugangsdaten. Alles, was die .env nicht wörtlich
+ * aufnimmt, lehnt das Werkzeug ab, bevor es etwas anlegt.
+ */
+export function pruefeBetreiber(b: NonNullable<NeuAngaben["betreiber"]>): void {
+  if (b.name !== undefined) {
+    if (b.name.trim() === "" || b.name.trim().length > 80) abbrechen("--betreiber-name braucht 1 bis 80 Zeichen.");
+    pruefeWoertlich(b.name, "--betreiber-name");
+  }
+  const adressen: [string, string | undefined][] = [
+    ["--betreiber-support-url", b.supportUrl],
+    ["--betreiber-impressum-url", b.impressumUrl],
+    ["--betreiber-datenschutz-url", b.datenschutzUrl],
+  ];
+  for (const [option, adresse] of adressen) {
+    if (adresse === undefined) continue;
+    const url = URL.canParse(adresse) ? new URL(adresse) : undefined;
+    if (!adresse.startsWith("https://") || adresse.length > 2000 || !url || url.username || url.password || /\s/.test(adresse))
+      abbrechen(`${option} braucht eine https://-Adresse ohne Zugangsdaten und Leerzeichen, höchstens 2000 Zeichen: ${adresse.slice(0, 80)}`);
+    pruefeWoertlich(adresse, option);
+  }
 }
 
 /** Die Angaben zum Anmeldedienst, für neu und portal */

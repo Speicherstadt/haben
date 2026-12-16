@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { de } from "zod/locales";
+import { fileResponse } from "../../file-response.ts";
 import { MAX_DOCUMENT_SIZE, type FileProblem } from "../../grenzen.ts";
 import type { ErrorCode } from "./schemas.ts";
 
@@ -8,11 +9,15 @@ import type { ErrorCode } from "./schemas.ts";
  * haben immer dieselbe Form { error: { code, message, issues? } } mit deutscher Meldung (errorSchema).
  */
 
-export interface ApiResult {
-  status: number;
-  body?: unknown;
-  headers?: Record<string, string>;
-}
+export type ApiResult =
+  | Response
+  | {
+      status: number;
+      body?: unknown;
+      headers?: Record<string, string>;
+      /** Datei statt JSON, etwa das PDF einer festgeschriebenen Rechnung; geht immer als Download */
+      file?: { bytes: Uint8Array; mimeType: string; filename: string };
+    };
 
 export interface Issue {
   path: string;
@@ -29,6 +34,8 @@ export interface ApiRequest {
   query: Record<string, string>;
   /** Geparster JSON-Body bei POST und PATCH; bei multipart/form-data die Felder als Objekt, Dateien als File */
   body: unknown;
+  /** Name des Tokens, wie ihn der Inhaber vergeben hat; nennt in Haben die Quelle eingelieferter Dateien */
+  tokenName: string;
   /** Adresse von Haben ohne Schrägstrich am Ende, für Links in den Antworten */
   baseUrl: string;
   /** Heutiges Datum in Deutschland, JJJJ-MM-TT */
@@ -48,6 +55,8 @@ export const MAX_DOCUMENT_MB = MAX_DOCUMENT_SIZE / 1024 / 1024;
 export const ok = (body: unknown, status = 200, headers: Record<string, string> = {}): ApiResult => ({ status, body, headers });
 
 export const noContent = (): ApiResult => ({ status: 204 });
+
+export const fileResult = (bytes: Uint8Array, mimeType: string, filename: string): ApiResult => ({ status: 200, file: { bytes, mimeType, filename } });
 
 const STATUS: Record<ErrorCode, number> = {
   unauthorized: 401,
@@ -89,6 +98,8 @@ export function validate<T extends z.ZodType>(schema: T, value: unknown): { data
 }
 
 export function toResponse(result: ApiResult): Response {
+  if (result instanceof Response) return result;
+  if (result.file) return fileResponse(result.file.bytes, result.file, true);
   const headers = {
     "Cache-Control": "no-store",
     ...(result.body === undefined ? {} : { "Content-Type": "application/json; charset=utf-8" }),

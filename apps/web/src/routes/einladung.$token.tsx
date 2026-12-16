@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState, type FormEvent } from "react";
-import { AuthKarte } from "../components/AuthKarte.tsx";
-import { KontoFelder, kontoFehler, LEERES_KONTO, PasskeyAngebot } from "../components/KontoFelder.tsx";
+import { AuthKarte, ZurAnmeldung } from "../components/AuthKarte.tsx";
+import { addSuggestedPasskey, KontoFelder, kontoFehler, LEERES_KONTO, PasskeyAngebot } from "../components/KontoFelder.tsx";
 import { authClient } from "../lib/auth-client.ts";
 import { errorMessage, formatDateTime } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -53,8 +53,7 @@ function InvitationPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await authClient.passkey.addPasskey({ name: "Haben" });
-      if (result?.error) throw new Error(result.error.message);
+      await addSuggestedPasskey();
       await router.navigate({ to: "/steuerberatung" });
     } catch (e) {
       setError(errorMessage(e));
@@ -140,15 +139,5 @@ function InvitationPage() {
         Zugang anlegen
       </button>
     </form>,
-  );
-}
-
-function ZurAnmeldung() {
-  return (
-    <div className="actions">
-      <Link to="/login" className="btn btn-primary">
-        Zur Anmeldung
-      </Link>
-    </div>
   );
 }

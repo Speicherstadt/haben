@@ -275,9 +275,13 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in einer Aufteilung (Postgres)
     await reset("SKR03", "ist", "gmbh");
     const id = await draft();
     const saved = (await documents.getDocument(id))!;
-    expect(documents.bookingIssues(saved.document, saved.amounts, "2026-09-20", saved.positionen, "gmbh")).toContain(
-      "Einen Privatanteil gibt es nur im Einzelunternehmen",
-    );
+    expect(
+      documents.bookingIssues(saved.document, saved.amounts, "2026-09-20", saved.positionen, {
+        rechtsform: "gmbh",
+        kleinunternehmer: false,
+        ohneVorsteuerabzug: false,
+      }),
+    ).toContain("Einen Privatanteil gibt es nur im Einzelunternehmen");
     await expect(documents.bookDocument(actor, id)).rejects.toThrow(/nur im Einzelunternehmen/);
   });
 

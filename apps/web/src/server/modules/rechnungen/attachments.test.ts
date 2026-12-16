@@ -149,12 +149,14 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
     expect((await attachments.loadInvoiceAttachment(attachmentId))?.filename).toBe("stundenzettel.pdf");
 
     // Das Siegel der Rechnung schließt die Anhänge ein; die Integritätsprüfung findet nichts
-    const [seal] = await sql`select columns from seals where table_name = 'invoices' and row_id = ${id}`;
-    expect(seal!.columns).toHaveProperty("invoice_attachments");
+    const [seal] = await sql`select d.body::jsonb as dokument from seals s join seal_documents d on d.seal_id = s.id
+      where s.table_name = 'invoices' and s.row_id = ${id}`;
+    expect(seal!.dokument.invoice_attachments).toHaveLength(1);
     const problems = await sql`select * from haben_integrity_problems()`;
     expect(problems).toEqual([]);
   });
 
+  // haben_seal_digest bleibt für den Jahresabschluss (haben_year_digest); neue Siegel haben keine Spaltenliste mehr (#2780)
   it("ein Siegel ohne Anhänge in seinen Spalten (vor 0125) ergibt denselben Inhalt wie bisher", async () => {
     const { id } = await draft();
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
@@ -166,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
                                    from invoice_lines l where l.invoice_id = ${id}),
                'invoice_taxes', (select coalesce(jsonb_agg(haben_pick(to_jsonb(t), s.columns -> 'invoice_taxes') order by t.rate), '[]'::jsonb)
                                    from invoice_taxes t where t.invoice_id = ${id}))::text, 'UTF8')), 'hex') as bisher
-        from seals s where s.table_name = 'invoices' and s.row_id = ${id}`;
+        from (select haben_seal_columns('invoices') as columns) s`;
     expect(row!.ohne).toBe(row!.bisher);
   });
 
@@ -254,5 +256,44 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
     expect(csv).toContain(`${final.number};Stundenzettel September.pdf;${final.number}_Stundenzettel-September.pdf;`);
     expect(csv).toContain(storage.sha256Of(pdf("Stundenzettel")));
     expect(new TextDecoder().decode(zip["pruefsummen.sha256"]!)).toContain(path);
+  });
+
+  it("eine Rechnungskorrektur übernimmt die Anhänge der Rechnung in ihren Entwurf, Storno nicht (#2166)", async () => {
+    const { id } = await draft();
+    await attachments.addInvoiceAttachment(actor, id, { bytes: pdf("Stundenzettel"), filename: "stundenzettel.pdf" });
+    await attachments.addInvoiceAttachment(actor, id, { bytes: pdf("Leistungsnachweis"), filename: "nachweis.pdf" });
+    await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    const original = await attachments.listInvoiceAttachments(id);
+
+    const correction = await invoices.createCorrection(actor, id, "2026-09-15");
+    const copied = await attachments.listInvoiceAttachments(correction.id);
+    const key = (rows: typeof original) => rows.map((a) => [a.filename, a.sha256, a.size]);
+    expect(copied).toHaveLength(2);
+    expect(key(copied)).toEqual(key(original));
+    expect(copied.map((a) => a.id)).not.toEqual(original.map((a) => a.id));
+
+    // Im Entwurf entfernen und ergänzen; die Rechnung behält ihre Anhänge und die Datei bleibt ladbar
+    await attachments.removeInvoiceAttachment(actor, correction.id, copied[0]!.id);
+    await attachments.addInvoiceAttachment(actor, correction.id, { bytes: pdf("neu"), filename: "neu.pdf" });
+    expect(key(await attachments.listInvoiceAttachments(id))).toEqual(key(original));
+    expect(await attachments.loadInvoiceAttachment(original[0]!.id)).not.toBeNull();
+    expect((await attachments.listInvoiceAttachments(correction.id)).map((a) => a.filename).sort()).toEqual(["neu.pdf", copied[1]!.filename].sort());
+    expect(await sql`select * from haben_integrity_problems()`).toEqual([]);
+
+    // Storno wird sofort festgeschrieben und nimmt keine Anhänge mit
+    const other = await draft();
+    await attachments.addInvoiceAttachment(actor, other.id, { bytes: pdf("Stundenzettel"), filename: "stundenzettel.pdf" });
+    await invoices.finalizeInvoice(actor, other.id, kleinunternehmerStand);
+    const storno = await invoices.cancelInvoice(actor, other.id, "2026-09-16");
+    expect(await attachments.listInvoiceAttachments(storno.id)).toEqual([]);
+    expect(await attachments.listInvoiceAttachments(other.id)).toHaveLength(1);
+    expect(await sql`select * from haben_integrity_problems()`).toEqual([]);
+  });
+
+  it("eine Rechnungskorrektur ohne Anhänge an der Rechnung hat keine (#2166)", async () => {
+    const { id } = await draft();
+    await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    const correction = await invoices.createCorrection(actor, id, "2026-09-15");
+    expect(await attachments.listInvoiceAttachments(correction.id)).toEqual([]);
   });
 });

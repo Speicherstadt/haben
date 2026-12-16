@@ -1,8 +1,16 @@
-import { compactIban, documentOpen, invoiceOpen, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
-import { and, eq, inArray } from "drizzle-orm";
+import { compactIban, documentOpen, invoiceOpen, paidTaxShares, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
-import { invoicePayments, invoiceTotalsById, mixNachKorrekturen, paidByTarget, paperCancellationIds } from "../rechnungen/index.ts";
+import {
+  invoicePayments,
+  invoiceTotalsById,
+  mixNachKorrekturen,
+  paidByTarget,
+  paperCancellationIds,
+  verrechnetJeGegenrechnung,
+  verrechnungsZeilen,
+} from "../rechnungen/index.ts";
 import { listBankverbindungen, loadCompany } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { documentPayees, ibanDecisions, payeeIbans } from "./document-payees.ts";
@@ -34,11 +42,13 @@ async function finalInvoiceRows() {
       externalId: schema.invoices.externalId,
       buyerOrderReference: schema.invoices.buyerOrderReference,
       sellerOrderReference: schema.invoices.sellerOrderReference,
+      paymentReference: schema.invoices.paymentReference,
       seller: schema.invoices.seller,
     })
     .from(schema.invoices)
     .leftJoin(schema.contacts, eq(schema.contacts.id, schema.invoices.contactId))
-    .where(and(eq(schema.invoices.status, "final"), inArray(schema.invoices.kind, ["rechnung", "korrektur"])));
+    .where(and(eq(schema.invoices.status, "final"), inArray(schema.invoices.kind, ["rechnung", "korrektur"])))
+    .orderBy(asc(schema.invoices.number));
   const stornos = await db
     .select({
       id: schema.invoices.id,
@@ -53,7 +63,8 @@ async function finalInvoiceRows() {
     })
     .from(schema.invoices)
     .leftJoin(schema.contacts, eq(schema.contacts.id, schema.invoices.contactId))
-    .where(and(eq(schema.invoices.kind, "storno"), eq(schema.invoices.status, "final")));
+    .where(and(eq(schema.invoices.kind, "storno"), eq(schema.invoices.status, "final")))
+    .orderBy(asc(schema.invoices.number));
   return { invoices, stornos };
 }
 
@@ -94,29 +105,55 @@ function attachOpenCorrections(items: OpenItem[], invoices: { id: string; kind: 
 
 /**
  * Rechnungen, deren Rest nach den Korrekturen sich je Satz bestimmen lässt (mixNachKorrekturen): Nur dann verteilt sich ein
- * Skonto nach der Korrektur auf die verbleibenden Entgelte (#1586). Die eine Prüfung für Abgleich und Buchung; sie
- * schließt nur Korrekturen mit einem Satz aus, den die Rechnung nicht hat.
+ * Skonto nach der Korrektur (#1586) bzw. eine Ausbuchung nach offener Korrektur (#2136) auf die verbleibenden Entgelte. Die
+ * eine Prüfung für Abgleich und Buchung; sie schließt nur Korrekturen mit einem Satz aus, den die Rechnung nicht hat.
+ * Angerechnet wird je Korrektur ihr offener Teil (`open`): Den schon verrechneten Teil zieht invoiceTaxShares über die
+ * Verrechnung ab (mixeNachVerrechnungen); ganz angerechnet minderte er einen Satz doppelt (#2136, Befund der Prüfung).
  */
 export async function restMixeNachKorrekturen(
-  gruppen: ReadonlyMap<string, readonly string[]>,
+  gruppen: ReadonlyMap<string, readonly { id: string; open: number }[]>,
   q: Db | Tx = db,
 ): Promise<Map<string, { rechnung: InvoiceTotals; rest: InvoiceTotals }>> {
   const totals = await invoiceTotalsById(
-    [...gruppen].flatMap(([rechnung, korrekturen]) => [rechnung, ...korrekturen]),
+    [...gruppen].flatMap(([rechnung, korrekturen]) => [rechnung, ...korrekturen.map((k) => k.id)]),
     q,
   );
+  const zeilen = await verrechnungsZeilen([...gruppen.keys()], q);
   const mixe = new Map<string, { rechnung: InvoiceTotals; rest: InvoiceTotals }>();
   for (const [id, korrekturen] of gruppen) {
     const rechnung = totals.get(id);
+    const verrechnet = verrechnetJeGegenrechnung(zeilen.filter((z) => z.invoiceId === id));
     const rest =
       rechnung &&
       mixNachKorrekturen(
         rechnung,
-        korrekturen.map((k) => totals.get(k)).filter((t): t is InvoiceTotals => t !== undefined),
+        korrekturen.flatMap((k) => {
+          const t = totals.get(k.id);
+          return t ? [offenerTeil(t, k.open, verrechnet.get(k.id) ?? 0)] : [];
+        }),
       );
     if (rechnung && rest) mixe.set(id, { rechnung, rest });
   }
   return mixe;
+}
+
+/**
+ * Der offene Teil einer Korrektur je Satz: die Korrektur minus ihr erledigter Teil, wie eine Zahlung über ihren Mix verteilt
+ * (paidTaxShares); ganz offen: die Korrektur. Als Ergänzung gerechnet, nicht für sich gerundet, damit offener und erledigter
+ * Teil je Satz genau die Korrektur ergeben; sonst minderte die Ausbuchung einen Satz um einen Cent zu viel (#2136). Verrechnung
+ * gegen die Rechnung (`verrechnet`) und Erstattung zieht es getrennt ab, wie sie auch einzeln gerundet gebucht sind.
+ */
+function offenerTeil(korrektur: InvoiceTotals, open: number, verrechnet = 0): InvoiceTotals {
+  if (open === korrektur.gross) return korrektur;
+  const erstattet = korrektur.gross - open + verrechnet;
+  const erledigt = [...(verrechnet ? paidTaxShares(korrektur, -verrechnet) : []), ...(erstattet ? paidTaxShares(korrektur, erstattet) : [])];
+  const taxes = korrektur.taxes.map((t) => {
+    const weg = erledigt.filter((s) => s.rate === t.rate);
+    return { rate: t.rate, base: t.base - weg.reduce((a, w) => a + w.base, 0), tax: t.tax - weg.reduce((a, w) => a + w.tax, 0) };
+  });
+  const net = taxes.reduce((sum, t) => sum + t.base, 0);
+  const tax = taxes.reduce((sum, t) => sum + t.tax, 0);
+  return { net, tax, gross: net + tax, taxes };
 }
 
 /**
@@ -131,7 +168,7 @@ async function attachSkontoNachKorrektur(
 ): Promise<void> {
   const byId = new Map(invoices.map((inv) => [inv.id, inv]));
   const kandidaten = items.filter((item) => item.skonto && item.openCorrections);
-  const mixe = await restMixeNachKorrekturen(new Map(kandidaten.map((item) => [item.id, item.openCorrections!.map((k) => k.id)])));
+  const mixe = await restMixeNachKorrekturen(new Map(kandidaten.map((item) => [item.id, item.openCorrections!])));
   for (const item of kandidaten) {
     const inv = byId.get(item.id);
     if (!inv || !item.openCorrections || !mixe.has(item.id)) continue;
@@ -188,6 +225,8 @@ export async function openItems(): Promise<OpenItem[]> {
       partyIbans: inv.contactIban ? [inv.contactIban] : [],
       ...(directDebitRefs.has(inv.id) ? { references: directDebitRefs.get(inv.id) } : {}),
       ...orderReferencesOf(inv, externalIds.get(inv.id)),
+      // Verwendungszweck einer Rechnung aus dem Fremdsystem (#2554); ob er eindeutig ist, prüft der Abgleich über alle Posten
+      ...(inv.paymentReference ? { paymentReference: inv.paymentReference } : {}),
       currency: inv.currency,
       ...(skonto.length > 0 ? { skonto } : {}),
       ...(mitZielkonto && inv.seller?.iban ? { zielIban: inv.seller.iban } : {}),

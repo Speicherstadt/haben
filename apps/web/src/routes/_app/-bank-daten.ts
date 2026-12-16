@@ -1,6 +1,16 @@
-import { AUFLADUNG, type DirectBooking, type OffeneKorrektur, zahlungMitKorrektur, type ZahlungMitKorrektur } from "@haben/core";
+import {
+  AUFLADUNG,
+  UEBERZAHLUNG,
+  type DirectBooking,
+  ueberzahlungLabel,
+  type OffeneKorrektur,
+  zahlungMitKorrektur,
+  type ZahlungMitKorrektur,
+} from "@haben/core";
 import { aufladungWahl, type KategorieWahl } from "../../components/KategorieFelder.tsx";
-import { zaehlerText } from "../../components/ListenFilter.tsx";
+import { grenzeText, zaehlerText } from "../../components/ListenFilter.tsx";
+import { formatDate } from "../../lib/format.ts";
+import { type ListenZeitraum, zeitraumGesetzt } from "../../lib/listen-zeitraum.ts";
 import type { getBankOverview } from "../../server/functions/bank.ts";
 import { today as todayInGermany } from "../../server/today.ts";
 import type { AufzuhebendeZuordnung } from "../../components/ZuordnungAufheben.tsx";
@@ -21,6 +31,8 @@ export const KIND_LABEL = {
   sondervorauszahlung: "Sondervorauszahlung",
   gebuehren: "Bankgebühren",
   mahnerloes: "Mahngebühren und Zinsen",
+  mahngebuehrGezahlt: "Mahngebühren an Lieferanten",
+  verzugszinsGezahlt: "Verzugszinsen an Lieferanten",
   kursdifferenz: "Kursdifferenz",
   kapest: "Kapitalertragsteuer",
   lohn: "Lohn/Gehalt",
@@ -31,6 +43,7 @@ export const KIND_LABEL = {
   darlehen: "Darlehen",
   kategorie: "Direkt",
   aufladung: AUFLADUNG.text,
+  ueberzahlung: UEBERZAHLUNG.kurz,
 } as const;
 
 /**
@@ -42,13 +55,15 @@ export const DIRECT_HINT = "Bankumsatz einer Buchungsart zuordnen, ohne einen se
 /** Wie die Zuordnung in der Liste und in der Rückfrage heißt */
 export function zuordnungText(a: Allocation, gesellschaft: boolean): string {
   return [
-    a.kind === "privat" && gesellschaft ? "Gesellschafter" : KIND_LABEL[a.kind],
+    a.kind === "privat" && gesellschaft ? "Gesellschafter" : a.kind === "ueberzahlung" ? ueberzahlungLabel(a.overpaymentId) : KIND_LABEL[a.kind],
     a.invoiceNumber ? ` ${a.invoiceNumber}` : "",
     a.documentSupplier ? ` ${a.documentSupplier}${a.documentNumber ? ` (${a.documentNumber})` : ""}` : "",
     a.vatReturnLabel ? ` ${a.vatReturnLabel}` : "",
     a.steuerLabel ? `: ${a.steuerLabel}` : "",
     a.darlehenLabel ? `: ${a.darlehenLabel}` : "",
+    a.ueberzahlungVom ? ` vom ${formatDate(a.ueberzahlungVom)}` : "",
     a.kategorieLabel ? `: ${a.kategorieLabel}` : "",
+    a.gbrPartner ? ` · ${a.gbrPartner}` : "",
   ].join("");
 }
 
@@ -77,7 +92,7 @@ export function zuAufhebendeZuordnung(
 }
 
 /** „Direkt buchen“: Buchungsarten ohne Beleg, Kategorie mit Steuersatz, Steuerzahlung mit Steuerart, Bezugsjahr und Teil, Darlehen */
-export type DirectChoice = DirectBooking | "kategorie" | "aufladung" | "steuer" | "darlehen";
+export type DirectChoice = DirectBooking | "kategorie" | "aufladung" | "steuer" | "darlehen" | "ueberzahlung";
 
 /**
  * Nutzlast einer Direktbuchung auf eine Kategorie: Die Aufladung trägt dieselben Felder, aber nie einen Steuersatz
@@ -91,6 +106,12 @@ export function direktKategorie(kind: "kategorie" | "aufladung", transactionId: 
 
 export const KATEGORIE_OPTION = { value: "kategorie", label: "Einnahme oder Ausgabe (Kategorie, Steuersatz)" } as const;
 export const STEUER_OPTION = { value: "steuer", label: "Steuerzahlung oder Erstattung (Finanzamt, Gemeinde)" } as const;
+
+/**
+ * Hinweis unter „Buchen als“ bei der Umsatzsteuer-Voranmeldung (#3029): Die Option gilt für Zahlung und Erstattung, aber ohne
+ * Bezug auf eine abgegebene Voranmeldung; Umsatzsteuer aus Jahreserklärung oder Bescheid gehört unter „Steuerzahlung“.
+ */
+export const UST_VORANMELDUNG_HINT = `Eine abgegebene Voranmeldung ordnest du als offenen Posten zu. Umsatzsteuer aus Jahreserklärung oder Bescheid, auch eine Erstattung, buchst du als „${STEUER_OPTION.label}“.`;
 
 export const DARLEHEN_OPTION = { value: "darlehen", label: "Darlehen: Auszahlung, Tilgung, Zinsen oder Gebühren" } as const;
 
@@ -129,8 +150,11 @@ export function korrekturText(korrekturen: readonly Korrektur[]): string {
   return `${korrekturen.length === 1 ? "Korrektur" : "Korrekturen"} ${korrekturen.map((k) => k.number).join(", ")}`;
 }
 
-/** Was nach der Zuordnung an einen Posten übrig bliebe und wie es sich ausbuchen lässt */
-export function restAngebot(target: Posten | undefined, tx: Detail["transaction"]) {
+/**
+ * Was nach der Zuordnung an einen Posten übrig bliebe und wie es sich ausbuchen lässt; `konto.ueberzahlung` ist falsch, wenn das
+ * Konto keine Überzahlung anbietet (privates Konto, `aufKontoAngeboten`)
+ */
+export function restAngebot(target: Posten | undefined, tx: Detail["transaction"], konto: { ueberzahlung: boolean }) {
   // Gleichen offene Korrekturen den Rest aus, ist er weder Gebühr noch Skonto noch Forderungsausfall (#1398): Die
   // Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 UStG); eine Ausbuchung minderte Erlös und Umsatzsteuer doppelt.
   // Bleibt nach den Korrekturen genau ein Skonto, ist nur dieses Skonto (auf den geminderten Betrag) auszubuchen.
@@ -139,8 +163,10 @@ export function restAngebot(target: Posten | undefined, tx: Detail["transaction"
   const feeRest = target && !korrektur && target.type !== "ustva" && tx.amount > 0 && target.open > tx.open ? tx.open - target.open : 0;
   // Zahlung unter dem offenen Betrag: Rest ausbuchen (Skonto, Forderungsausfall) statt als Teilzahlung stehen lassen
   const rest = target && Math.sign(target.open) === Math.sign(tx.open) && Math.abs(target.open) > Math.abs(tx.open) ? target.open - tx.open : 0;
+  // Mit offener Korrektur, die den Rest nicht ausgleicht, auch kein Rest als Skonto oder Forderungsausfall: Ausbuchen lässt sich
+  // nur der Stand nach der Korrektur, den ganzen Rest weist der Server ab (#2136)
   const restKinds: RestArt[] =
-    rest === 0 || korrektur
+    rest === 0 || korrektur || (target?.type === "invoice" && (target.openCorrections?.length ?? 0) > 0)
       ? []
       : target?.type === "invoice" && tx.amount > 0
         ? ["skonto", "forderungsausfall"]
@@ -152,7 +178,19 @@ export function restAngebot(target: Posten | undefined, tx: Detail["transaction"
     !korrektur && target?.currency && target.currency !== "EUR" && Math.sign(target.open) === Math.sign(tx.open) && target.open !== tx.open
       ? tx.open - target.open
       : 0;
-  return { feeRest, rest, restKinds, exchangeDifference, korrektur };
+  // Eingang über dem offenen Betrag einer Rechnung in Euro ohne offene Korrektur: der Rest als Überzahlung des Kunden (#2333).
+  // Eine offene Korrektur, die den Rest nicht ausgleicht, verrechnest du zuerst an der Rechnung
+  const ueberzahlung =
+    konto.ueberzahlung &&
+    target?.type === "invoice" &&
+    (target.openCorrections?.length ?? 0) === 0 &&
+    exchangeDifference === 0 &&
+    tx.amount > 0 &&
+    target.open > 0 &&
+    tx.open > target.open
+      ? tx.open - target.open
+      : 0;
+  return { feeRest, rest, restKinds, exchangeDifference, korrektur, ueberzahlung };
 }
 
 /** Die Konten, deren Umsätze die Seite zeigt: alle („Alle Konten“) oder das gewählte */
@@ -166,6 +204,17 @@ export function bankStand(konten: readonly Pick<Data["accounts"][number], "openC
 }
 
 export const UMSATZ_WOERTER = ["Umsatz", "Umsätze", "Umsätzen"] as const;
+
+/**
+ * Satz unter der Liste an ihrer Grenze. Sind Partner von Zahlung und Gebühr nachgeladen (#2248), zeigt die Liste mehr als
+ * die ersten 500 Umsätze in weniger Zeilen: dann ohne „die ersten“ und mit dem Grund für die Zahl.
+ */
+export function umsatzGrenzeText(gezeigt: number, grenze: NonNullable<Data["grenze"]>): string {
+  if (!grenze.partner) return grenzeText(gezeigt, grenze.treffer, UMSATZ_WOERTER);
+  const zahl = (n: number) => n.toLocaleString("de-DE");
+  const anzahl = grenze.treffer === null ? `${zahl(gezeigt)} Umsätze` : `${zahl(gezeigt)} von ${zahl(grenze.treffer)} Umsätzen`;
+  return `Angezeigt sind ${anzahl}; Zahlung und Gebühr stehen in einer Zeile. Suche und Filter finden auch die übrigen.`;
+}
 
 /**
  * Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten. An der Grenze der Liste
@@ -190,9 +239,12 @@ export function umsatzZaehler(
   );
 }
 
-/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche)? Dann bietet die leere Liste „Filter zurücksetzen“ */
-export function filterGesetzt(filter: string | undefined, suche: string | undefined): boolean {
-  return (filter ?? "offen") !== "offen" || Boolean(suche);
+/** Weitere Filter der Adresse neben dem Zeitraum (#2589): nur Zugänge oder Abgänge, nur Duplikatsverdacht */
+export type WeitereFilter = ListenZeitraum & { bewegung?: string | undefined; dublette?: boolean | undefined };
+
+/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche, kein Zeitraum, keine Richtung, kein Duplikatsverdacht)? Dann bietet die leere Liste „Filter zurücksetzen“ */
+export function filterGesetzt(filter: string | undefined, suche: string | undefined, weitere: WeitereFilter = {}): boolean {
+  return (filter ?? "offen") !== "offen" || Boolean(suche) || zeitraumGesetzt(weitere) || weitere.bewegung !== undefined || weitere.dublette === true;
 }
 
 /** Zahl der offenen über der Liste (#1253), nicht im Filter „Offen“: Dort steht sie schon im Chip und im Zähler der Filterleiste */
@@ -216,13 +268,14 @@ export function nextOpenAfter(
 }
 
 /**
- * Wohin „Nächsten offenen“ führt: zum nächsten offenen Umsatz der Liste. Steht keiner in der Liste (Filter, Suche), zu allen
- * offenen ohne Suche, wo der erste gewählt wird; null, wenn die Liste schon alle offenen zeigt, der Knopf also nichts täte.
+ * Wohin „Nächsten offenen“ führt: zum nächsten offenen Umsatz der Liste. Steht keiner in der Liste (Filter, Suche, Zeitraum,
+ * Richtung, Duplikatsverdacht), zu allen offenen ohne Filter, wo der erste gewählt wird; null, wenn die Liste schon alle offenen
+ * zeigt, der Knopf also nichts täte.
  */
-export function naechstenOffenenZiel(naechsteId: string | undefined, filter: string | undefined, suche: string | undefined) {
+export function naechstenOffenenZiel(naechsteId: string | undefined, filter: string | undefined, suche: string | undefined, weitere: WeitereFilter = {}) {
   if (naechsteId) return { umsatz: naechsteId };
-  if ((filter ?? "offen") === "offen" && !suche) return null;
-  return { filter: "offen" as const, suche: undefined, umsatz: undefined };
+  if (!filterGesetzt(filter, suche, weitere)) return null;
+  return { filter: "offen" as const, suche: undefined, von: undefined, bis: undefined, bewegung: undefined, dublette: undefined, umsatz: undefined };
 }
 
 /** Zähler solange etwas offen ist; „Alles zugeordnet.“ mit nächsten Schritten nur, wenn es Umsätze gibt (sonst gibt es nichts zuzuordnen) */

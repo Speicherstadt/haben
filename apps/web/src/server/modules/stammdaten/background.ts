@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 
 /** Briefpapier hinter den Belegen: ein Bild, das jedes neu erzeugte PDF einbettet, deshalb enger begrenzt als ein Anhang */
@@ -18,9 +18,9 @@ const run = promisify(execFile);
 
 export const MAX_BACKGROUND_BYTES = 2 * 1024 * 1024;
 
-export async function loadBackground(): Promise<Logo | undefined> {
+export async function loadBackground(q: Db | Tx = db): Promise<Logo | undefined> {
   const table = schema.letterheadBackground;
-  const [row] = await db.select({ background: table.background, format: table.format }).from(table);
+  const [row] = await q.select({ background: table.background, format: table.format }).from(table);
   return row ? { data: new Uint8Array(row.background), format: row.format } : undefined;
 }
 

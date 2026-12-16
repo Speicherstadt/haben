@@ -141,7 +141,7 @@ export async function datevExport(
       description: e.description,
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
-      lines: (byEntry.get(e.id) ?? []).map((l) => ({ account: l.account, debit: l.debit, credit: l.credit })),
+      lines: (byEntry.get(e.id) ?? []).map(({ account, debit, credit, kost1, kost2 }) => ({ account, debit, credit, kost1, kost2 })),
       bezug: vorgang?.bezug ?? null,
       contactId: vorgang?.contactId ?? null,
     };

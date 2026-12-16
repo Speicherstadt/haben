@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gebuehrReferenzen, gruppiereGebuehren, vorauswahlUmsatz, zahlungsReferenz } from "./zahlung-gebuehr.ts";
+import { ganzOffen, gebuehrReferenzen, gruppiereGebuehren, mitGebuehrPartnern, vorauswahlUmsatz, zahlungsReferenz } from "./zahlung-gebuehr.ts";
 
 const u = (id: string, bankReference: string | null, amount = 100, bankAccountId = "k1", open = amount) => ({ id, bankAccountId, bankReference, amount, open });
 const zahlung = (id: string, ref: string) => u(id, ref, 5_600);
@@ -95,6 +95,50 @@ describe("gruppiereGebuehren", () => {
 
   it("kommt mit Umsätzen ohne Referenz zurecht", () => {
     expect(gruppiereGebuehren([u("a", null), u("b", null)]).map((g) => g.umsatz.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("ganzOffen", () => {
+  it("gilt nur für einen Umsatz ohne jede Zuordnung", () => {
+    expect(ganzOffen({ amount: 5_600, open: 5_600 })).toBe(true);
+    expect(ganzOffen({ amount: 5_600, open: 1_000 })).toBe(false);
+    expect(ganzOffen({ amount: -109, open: 0 })).toBe(false);
+  });
+});
+
+describe("mitGebuehrPartnern", () => {
+  const konten = new Set(["k1"]);
+  const ids = (list: readonly { id: string }[]) => list.map((t) => t.id);
+
+  it("hängt die nachgeladenen Partner in ihrer Reihenfolge an, die Zeile steht an der Stelle der Zahlung", () => {
+    const geladen = [gebuehr("fee1", "txn_1-gebuehr"), u("x", null), zahlung("pay2", "txn_2")];
+    const nachgeladen = [gebuehr("fee2", "txn_2-gebuehr"), zahlung("pay1", "txn_1")];
+    const liste = mitGebuehrPartnern(geladen, nachgeladen, konten);
+    expect(ids(liste)).toEqual(["fee1", "x", "pay2", "fee2", "pay1"]);
+    expect(gruppiereGebuehren(liste, konten).map((g) => [g.umsatz.id, g.gebuehr?.id ?? null])).toEqual([
+      ["x", null],
+      ["pay2", "fee2"],
+      ["pay1", "fee1"],
+    ]);
+  });
+
+  it("lässt nachgeladene Umsätze weg, die mit keinem geladenen eine Zeile werden", () => {
+    const geladen = [gebuehr("fee1", "txn_1-gebuehr"), gebuehr("fee3", "txn_3-gebuehr"), u("anderes", "txn_4", 100, "k2")];
+    const nachgeladen = [
+      // Schon teilweise zugeordnet: keine gemeinsame Zeile, die Zahlung gehört hinter die Grenze
+      u("pay1", "txn_1", 5_600, "k1", 1_000),
+      // Zwei Zahlungen mit derselben Referenz: nicht eindeutig
+      zahlung("pay3a", "txn_3"),
+      zahlung("pay3b", "txn_3"),
+      // Kein Konto eines Zahlungsdienstleisters
+      gebuehr("fee4", "txn_4-gebuehr"),
+    ];
+    expect(ids(mitGebuehrPartnern(geladen, nachgeladen, konten))).toEqual(["fee1", "fee3", "anderes"]);
+  });
+
+  it("gibt ohne nachgeladene die geladenen unverändert zurück", () => {
+    const geladen = [zahlung("pay", "txn_1"), gebuehr("fee", "txn_1-gebuehr")];
+    expect(ids(mitGebuehrPartnern(geladen, [], konten))).toEqual(["pay", "fee"]);
   });
 });
 

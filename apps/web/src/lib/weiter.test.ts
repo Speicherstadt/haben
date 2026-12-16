@@ -19,7 +19,16 @@ describe("weiterNachAnmeldung", () => {
   });
 
   it("kehrt nie zu Schnittstellen oder zur Anmeldung selbst zurück, auch nicht über Umwege im Pfad", () => {
-    for (const ziel of ["/api/auth/sign-out", "/login", "/login?anmelden=sso", "/setup", "/einladung/abc", "/belege/../login", "/./api/mcp"])
+    for (const ziel of [
+      "/api/auth/sign-out",
+      "/login",
+      "/login?anmelden=sso",
+      "/setup",
+      "/einladung/abc",
+      "/passwort-neu/abc",
+      "/belege/../login",
+      "/./api/mcp",
+    ])
       expect(weiterNachAnmeldung(`?weiter=${encodeURIComponent(ziel)}`)).toBeNull();
   });
 });

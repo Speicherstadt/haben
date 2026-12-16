@@ -1,7 +1,7 @@
-import { standText, type Verfahrensdoku } from "@firsttris/gobd-kern/verfahrensdoku";
+import { standText, type Verfahrensdoku } from "@speicherstadt/gobd-kern/verfahrensdoku";
 
 /**
- * Die Verfahrensdokumentation als Blatt zum Lesen und Drucken (#860): das Datenmodell aus @firsttris/gobd-kern,
+ * Die Verfahrensdokumentation als Blatt zum Lesen und Drucken (#860): das Datenmodell aus @speicherstadt/gobd-kern,
  * Abschnitte mit Absätzen, Listen und Lücken. Beim Drucken bleibt nur dieses Blatt (styles/verfahrensdoku.css).
  */
 export function ProcedureDocument({ document }: { document: Verfahrensdoku }) {

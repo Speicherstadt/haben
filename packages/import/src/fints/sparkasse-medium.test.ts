@@ -53,7 +53,7 @@ const OK: ClientResponse = { ...response([]), success: true };
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("Sparkasse KölnBonn: unbekanntes pushTAN-Medium", () => {
+describe("Sparkassen: unbekanntes pushTAN-Medium", () => {
   it("wiederholt die Synchronisierung einmal mit Alle Geräte", async () => {
     const c = client();
     const sync = vi
@@ -114,11 +114,22 @@ describe("Sparkasse KölnBonn: unbekanntes pushTAN-Medium", () => {
     expect(c.config.tanMediaName).toBeUndefined();
   });
 
+  // Alle Sparkassen laufen über die FI-Hosts banking-*.s-fints-pt-*.de, jede mit eigener BLZ (#1587, #1990).
+  it("wiederholt auch bei einer anderen Sparkasse über ihren FI-Host", async () => {
+    const c = client();
+    c.config.bankingInformation.bpd!.bankId = "70150000";
+    c.config.bankingInformation.bpd!.url = "https://banking-by2.s-fints-pt-by.de/fints30";
+    const sync = vi.spyOn(c, "synchronize").mockResolvedValueOnce(response()).mockResolvedValueOnce(OK);
+    expect((await fintsSynchronisieren(c)).art).toBe("ok");
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(c.config.tanMediaName).toBe("Alle Geräte");
+  });
+
   it.each([
     [
-      "andere BLZ",
+      "Host, der nur so aussieht",
       (c: FinTSClient) => {
-        c.config.bankingInformation.bpd!.bankId = "12030000";
+        c.config.bankingInformation.bpd!.url = "https://banking-by2.s-fints-pt-by.de.example.com/fints30";
       },
     ],
     [

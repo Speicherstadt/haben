@@ -1,17 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
 import {
   amazonLaufAbbrechen,
+  amazonLaufMeldungenSchliessen,
   amazonLaufStand,
   amazonLaufStarten,
   amazonZugangEntfernen,
   amazonSpEingerichtet,
   amazonSpSettingsSchema,
   amazonSpSummary,
+  amazonZeitplanSchema,
   saveAmazonSpConnection,
+  saveAmazonZeitplan,
 } from "../modules/amazon/index.ts";
 
-/** Selling Partner API von Amazon (#1947): Zugang unter Geld › Verbindungen, Datenabruf auf der Seite Bank */
+/** Selling Partner API von Amazon (#1947): Zugang unter Einstellungen › Bank, Datenabruf auf der Seite Bank */
 
 export const getAmazonSpSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -27,6 +31,14 @@ export const saveAmazonSpConnectionFn = createServerFn({ method: "POST" })
   .validator(amazonSpSettingsSchema)
   .handler(async ({ data, context }) => {
     await saveAmazonSpConnection(context.user.id, data);
+    return { ok: true };
+  });
+
+export const saveAmazonZeitplanFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(amazonZeitplanSchema)
+  .handler(async ({ data, context }) => {
+    await saveAmazonZeitplan(context.user.id, data);
     return { ok: true };
   });
 
@@ -50,4 +62,12 @@ export const amazonDatenabrufAbbrechenFn = createServerFn({ method: "POST" })
   .handler(async () => {
     amazonLaufAbbrechen();
     return amazonLaufStand();
+  });
+
+export const amazonDatenabrufMeldungenSchliessenFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ gestartet: z.iso.datetime() }))
+  .handler(async ({ data }) => {
+    amazonLaufMeldungenSchliessen(data.gestartet);
+    return { ok: true };
   });

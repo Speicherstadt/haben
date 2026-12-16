@@ -124,6 +124,8 @@ function useFlyoutSchliessen(
     const taste = (event: KeyboardEvent) => {
       zeiger = false;
       if (event.key !== "Escape") return;
+      // Eine aufgeklappte Liste im Flyout (Darstellung) schließt Esc zuerst, das Flyout bleibt
+      if (root.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
       // Vor den Tasten der Seite (Esc in der Belegansicht geht sonst zurück zur Liste)
       event.preventDefault();
       event.stopPropagation();
@@ -178,8 +180,9 @@ export function NavFlyout({ label, icon, active, open, onOpen, onClose, zusatz, 
   function zeigerRaus(event: PointerEvent) {
     if (event.pointerType !== "mouse") return;
     clearTimeout(timer.current);
-    // Nur was das Überfahren geöffnet hat, schließt das Verlassen; ein Klick heftet das Flyout an
-    if (open === "zeiger") timer.current = setTimeout(onClose, SCHLIESSEN_NACH);
+    // Nur was das Überfahren geöffnet hat, schließt das Verlassen; ein Klick heftet das Flyout an, ebenso eine
+    // aufgeklappte Liste darin
+    if (open === "zeiger" && !root.current?.querySelector('[role="combobox"][aria-expanded="true"]')) timer.current = setTimeout(onClose, SCHLIESSEN_NACH);
   }
   // → auf dem Symbol öffnet und legt den Fokus in die Links; im Flyout wandern ↑/↓ von Link zu Link, ← schließt
   // zurück auf das Symbol. stopPropagation: Die Seite bekommt die Pfeile nicht (die Beleg-Ansicht blättert mit ← →)
@@ -193,7 +196,8 @@ export function NavFlyout({ label, icon, active, open, onOpen, onClose, zusatz, 
     else panelRef.current?.querySelector<HTMLElement>(FOKUSSIERBAR)?.focus();
   }
   function tasteImFlyout(event: TastenEreignis) {
-    if ((event.target as HTMLElement).closest("input, select, textarea")) return;
+    // Felder brauchen die Pfeile selbst, auch eine Auswahl als Knopf (`role="combobox"`, Darstellung)
+    if ((event.target as HTMLElement).closest('input, select, textarea, [role="combobox"]')) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       event.stopPropagation();

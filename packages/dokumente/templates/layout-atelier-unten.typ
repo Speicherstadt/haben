@@ -42,13 +42,13 @@
   block(width: 100%, inset: (y: 2.6mm), stroke: (top: haar, bottom: haar), grid(columns: (1fr, 1fr), column-gutter: 10mm, spalte(info-rest.slice(0, haelfte)), spalte(info-rest.slice(haelfte))))
   v(5mm)
 }
-#text(font: serif, size: 36pt, d.title)
+#titel-h1(groesse: 36pt, text(font: serif, d.title))
 #if d.reference != none { v(-1mm); text(fill: muted, d.reference) }
 #v(7mm)
 #let kopf(body) = gesperrt(body)
 #let linien(x, y) = if y == 0 { (bottom: haar) } else { (bottom: 0.3pt + rule) }
 #einleitung()
-#positionen(kopf: kopf, stroke: linien, inset: (x: 1.8mm, y: 2.8mm), tag-farbe: accent)
+#positionen(kopf: kopf, stroke: linien, inset: (x: 1.8mm, y: 2.8mm))
 // Gesamtbetrag zwischen zwei Haarlinien, Betrag groß in der Serif
 #if d.totals != none { context {
   let breite = 88mm

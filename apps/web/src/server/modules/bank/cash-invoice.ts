@@ -103,7 +103,9 @@ export async function createCashInvoiceEntry(actor: string, input: CashInvoiceIn
       taxSharesInvoiceId: invoice.id,
       journalEntryId,
     });
-    if (parsed.skonto) await bookWriteOff(tx, books, { kind: "skonto", invoiceId: invoice.id, date: parsed.date, cashEntryId: id });
+    // Der ganze Rest, wie im Formular: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den möglichen Betrag (#2136)
+    if (parsed.skonto)
+      await bookWriteOff(tx, books, { kind: "skonto", invoiceId: invoice.id, date: parsed.date, cashEntryId: id, amount: open - parsed.amount });
     // Der Teil über dem Rechnungsbetrag ist eine eigene Zeile mit der nächsten Nummer, gebucht wie eine Bareinnahme ohne
     // Rechnung; scheitert sie (etwa am Kleinunternehmer-Stand), bucht die Transaktion auch den Rechnungsteil nicht
     if (parsed.extra) {
@@ -126,6 +128,8 @@ export interface CashInvoiceCandidate {
   open: Cents;
   /** Skonto je Stufe, nur solange die Rechnung noch ganz offen ist (wie im Bankabgleich) */
   skonto: SkontoZahlfrist[];
+  /** Eine offene Korrektur mindert den Rest: Skonto als ganzer Rest geht dann nicht (#2136) */
+  offeneKorrektur: boolean;
 }
 
 /** Offene Ausgangsrechnungen in Euro, die sich bar kassieren lassen: dieselben offenen Posten wie im Bankabgleich */
@@ -133,7 +137,15 @@ export async function cashInvoiceCandidates(): Promise<CashInvoiceCandidate[]> {
   const items = await openItems();
   return items
     .filter((i) => i.type === "invoice" && i.currency === "EUR" && i.open > 0)
-    .map((i) => ({ id: i.id, number: i.number, date: i.date, customer: i.partyName, open: i.open, skonto: i.skonto ?? [] }))
+    .map((i) => ({
+      id: i.id,
+      number: i.number,
+      date: i.date,
+      customer: i.partyName,
+      open: i.open,
+      skonto: i.skonto ?? [],
+      offeneKorrektur: (i.openCorrections?.length ?? 0) > 0,
+    }))
     .sort((a, b) => a.number.localeCompare(b.number));
 }
 

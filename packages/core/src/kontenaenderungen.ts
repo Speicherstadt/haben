@@ -1,3 +1,4 @@
+import { inputTax2020AccountInYear } from "./input-tax-2020.ts";
 import type { Kontenrahmen } from "./kontenplan.ts";
 
 /*
@@ -138,7 +139,9 @@ export function kontoImBuchungsjahr(kontenrahmen: Kontenrahmen, konto: string, j
 /** Die Zeilen einer neuen Buchung mit den Konten ihres Buchungsjahres */
 export function zeilenImBuchungsjahr<Z extends { account: string }>(kontenrahmen: Kontenrahmen, jahr: number, herkunft: string, zeilen: readonly Z[]): Z[] {
   return zeilen.map((zeile) => {
-    const account = kontoImBuchungsjahr(kontenrahmen, zeile.account, jahr, herkunft);
+    const imJahr = kontoImBuchungsjahr(kontenrahmen, zeile.account, jahr, herkunft);
+    // 16 % und 5 % (2020) nach Schlüssel: bis 2023 auf den damaligen Konten, danach auf „Abziehbare Vorsteuer“
+    const account = inputTax2020AccountInYear(kontenrahmen, { ...zeile, account: imJahr }, jahr);
     return account === zeile.account ? zeile : { ...zeile, account };
   });
 }

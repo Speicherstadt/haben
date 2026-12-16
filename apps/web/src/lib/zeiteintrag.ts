@@ -7,7 +7,7 @@ export function serviceEntryNote(entry: { project: string; nonBillable: boolean 
 
 // Quellen, aus denen ein Umzug Zeiteinträge übernimmt (#1522). Nur sie bekommen den Namen des Programms: Über die API
 // kann jeder Text als Quelle kommen, auch einer, der wie ein anderer Schlüssel aus dem Archiv heißt („import“).
-const MIGRATED_TIME_SOURCES: Record<string, string> = { fastbill: LEGACY_SOURCE.fastbill.name };
+const MIGRATED_TIME_SOURCES: Record<string, string> = { fastbill: LEGACY_SOURCE.fastbill.name, moco: LEGACY_SOURCE.moco.name };
 
 /** Herkunft eines Eintrags beim Bearbeiten: Umzug mit dem Namen des Programms („fastbill“ → FastBill), API wie übergeben */
 export function serviceEntrySource(source: string): string {

@@ -43,7 +43,7 @@ describe("BackupCard: Speicherort (#1331)", () => {
 
 /*
  * #1513, kleinere Stufe: die Seite erklärt die rclone-Konfiguration des Backup-Containers und sagt, ob das Ziel aus
- * dieser Datei kommt. Abschnitt und Wege selbst prüft backup-ziel.test.ts gegen deploy/backup/rclone-ziel.sh; hier
+ * dieser Datei kommt. Abschnitt und Wege selbst prüft backup-ziel.test.ts gegen deploy/backup/Containerfile; hier
  * steht, was in der Karte ankommt.
  */
 describe("BackupCard: rclone-Konfiguration (#1513)", () => {

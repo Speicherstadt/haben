@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Kontakte aus DATEV-Stammdaten (Po
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate datev_personenkonten, contacts, company cascade`;
+    await leeren(sql)`truncate datev_personenkonten, reserved_ledger_accounts, contacts, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, customer_number_format, customer_number_next)
       values (1, 'Testfirma', 'ist', 'SKR04', 'BY', 'K-{n}', 1)`;
   });
@@ -133,6 +133,18 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Kontakte aus DATEV-Stammdaten (Po
     expect(await csv.runCsvImport(actor, datei, options({ confirm: [3] }))).toMatchObject({ created: 1, assigned: 0, failed: 1 });
     const [nachher] = await sql`select debitor_nr, version from contacts where id = ${bestand!.id}`;
     expect({ ...nachher }).toEqual({ debitor_nr: 10005, version: 1 });
+  });
+
+  it("übernimmt keine Nummer, die Haben für einen gelöschten Kontakt freihält (Refs #2315)", async () => {
+    await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('debitor', 10001, 'sevdesk', 'Alte Firma KG')`;
+    const datei = gpStamm(firma("10001", "Alte Firma KG"), firma("10002", "Neu GmbH"));
+    const preview = await csv.previewCsvImport(datei, options());
+    expect(preview.rows.map((r) => [r.line, r.status, r.message])).toEqual([
+      [3, "fehler", "Debitor 10001 ist freigehalten: In sevDesk gehörte sie dem gelöschten Kontakt „Alte Firma KG“."],
+      [4, "neu", null],
+    ]);
+    expect(await csv.runCsvImport(actor, datei, options())).toMatchObject({ created: 1, failed: 1 });
+    expect(await sql`select debitor_nr from contacts`).toEqual([{ debitor_nr: 10002 }]);
   });
 
   it("vergibt die Nummer an einen vorhandenen Kontakt mit gleicher USt-IdNr. nur nach Bestätigung", async () => {

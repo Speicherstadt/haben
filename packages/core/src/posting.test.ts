@@ -115,8 +115,9 @@ describe("documentPosting", () => {
       expect(lines.some((l) => l.account === ACCOUNTS[kontenrahmen].vorsteuer[1900])).toBe(false);
       expect(balanced(lines)).toBe(true);
     }
-    // § 13b und Einfuhrumsatzsteuer haben ihren eigenen Zeitpunkt
-    expect(() => documentPosting(totals, "edv", "SKR03", "einzelunternehmen", "bank", true, undefined, 0, "eu", false, true)).toThrow(RangeError);
+    // § 13b aus dem Drittland, Erwerb und Einfuhrumsatzsteuer haben ihren eigenen Zeitpunkt; § 13b Abs. 1 parkt seit #2181
+    // auf eigenen Konten (document-13b-parken.test.ts)
+    expect(() => documentPosting(totals, "edv", "SKR03", "einzelunternehmen", "bank", true, undefined, 0, "drittland", false, true)).toThrow(RangeError);
   });
 
   it("§ 13b: Steuer selbst schulden und als Vorsteuer abziehen, gezahlt wird netto", () => {
@@ -136,6 +137,15 @@ describe("documentPosting", () => {
       ["1407", "VSt13b"],
       ["3837", "RC13bDrittland"],
       ["2180", null],
+    ]);
+    // Bauleistung im Inland (#1934): eigener Steuerschlüssel, gleiche Konten wie die übrigen Fälle des § 13b
+    expect(
+      documentPosting(totals, "fremdleistung", "SKR03", "einzelunternehmen", "bank", true, undefined, 0, "bau").map((l) => [l.account, l.taxCode]),
+    ).toEqual([
+      ["3100", "RC13bInland"],
+      ["1577", "VSt13b"],
+      ["1787", "RC13bInland"],
+      ["1600", null],
     ]);
     // Kleinunternehmer: Steuer schulden, nicht abziehen; sie ist Aufwand, als eigene Zeile neben dem Netto (#542)
     expect(documentPosting(totals, "software", "SKR03", "einzelunternehmen", "bank", false, undefined, 0, "eu")).toEqual([
@@ -332,6 +342,8 @@ describe("Zahlungen", () => {
       expect(directBookingsFor(rechtsform)).not.toContain("spende");
       expect(() => directPosting("spende", -100, "SKR03", rechtsform)).toThrow("gibt es nicht in GmbH und UG");
     }
+    expect(directBookingsFor("gbr")).not.toContain("spende");
+    expect(() => directPosting("spende", -100, "SKR03", "gbr")).toThrow("gibt es nur im Einzelunternehmen");
     expect(() => directPosting("kapest", -100, "SKR03", "einzelunternehmen")).toThrow("gibt es nur in GmbH und UG");
   });
 
@@ -642,9 +654,9 @@ describe("Einfuhrumsatzsteuer (Bescheid des Zolls, Kz 62)", () => {
 });
 
 describe("kategorieMitKonto (#1438)", () => {
-  it("setzt die Nummer des Kontenrahmens vor die Bezeichnung", () => {
-    expect(kategorieMitKonto("SKR04", "telefon")).toBe("6805 · Telefon");
-    expect(kategorieMitKonto("SKR03", "telefon")).toBe("4920 · Telefon");
+  it("setzt die Nummer des Kontenrahmens in Klammern hinter die Bezeichnung", () => {
+    expect(kategorieMitKonto("SKR04", "telefon")).toBe("Telefon (6805)");
+    expect(kategorieMitKonto("SKR03", "telefon")).toBe("Telefon (4920)");
   });
 
   it("zeigt das Anlagegut ohne Nummer, denn gebucht wird auf das Anlagekonto der Art", () => {
@@ -658,7 +670,24 @@ describe("kategorieMitKonto (#1438)", () => {
 
   it("hat für jede Kategorie außer dem Anlagegut in beiden Kontenrahmen eine Nummer", () => {
     for (const kr of ["SKR03", "SKR04"] as const) {
-      for (const key of EXPENSE_CATEGORY_KEYS.filter((k) => k !== "anlage")) expect(kategorieMitKonto(kr, key)).toMatch(/^\d{4} · .+/);
+      for (const key of EXPENSE_CATEGORY_KEYS.filter((k) => k !== "anlage")) expect(kategorieMitKonto(kr, key)).toMatch(/^.+ \(\d{4}\)$/);
     }
+  });
+});
+
+describe("Nicht steuerbarer Schadensersatz als Ausgangsrechnung", () => {
+  it.each([
+    ["SKR03", "ist", "2742"],
+    ["SKR03", "soll", "2742"],
+    ["SKR04", "ist", "4970"],
+    ["SKR04", "soll", "4970"],
+  ] as const)("bucht im %s ohne Umsatzsteuerkennzahl auf das Schadensersatzkonto", (kr, mode, account) => {
+    const totals = computeInvoiceTotals([{ quantity: 1000, unitPrice: 25_000, taxRate: 0 }]);
+    const lines = invoicePosting(totals, kr, mode, "nicht_steuerbar");
+    expect(lines).toEqual([
+      { account: kr === "SKR03" ? "1400" : "1200", debit: 25_000, credit: 0, taxCode: null },
+      { account, debit: 0, credit: 25_000, taxCode: null },
+    ]);
+    expect(Object.values(kennzahlenAusJournal(kr, mode, [lines])).every((value) => value === 0)).toBe(true);
   });
 });

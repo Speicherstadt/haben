@@ -2,6 +2,8 @@
 // (scripts/kosit-check.ts) und als festgehaltenes XML (e-rechnung-vergleich.test.ts)
 import type { Discount } from "@haben/core";
 import { KORREKTUREN_AUS_GESAMTSTAND, korrekturMitZuschlag } from "./beispielrechnungen-korrektur.ts";
+import { LIEFERANSCHRIFTEN } from "./beispielrechnungen-lieferanschrift.ts";
+import { NULLPOSITIONEN } from "./beispielrechnungen-nullposition.ts";
 import { PAKETPREISE } from "./beispielrechnungen-paketpreis.ts";
 import {
   discountLines,
@@ -17,6 +19,7 @@ import {
   zeroRateLines,
 } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
+import { UNTERLAGEN } from "./beispielrechnungen-unterlagen.ts";
 
 const sampleDirectDebit = {
   mandateReference: "KD-1042-01",
@@ -31,6 +34,7 @@ const orderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", 
 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
+  ...UNTERLAGEN,
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
   "rechnung-19-xr-cii": sampleDocument({ format: "xrechnung-cii" }),
   "rechnung-19-xr-ubl": sampleDocument({ format: "xrechnung-ubl" }),
@@ -345,6 +349,7 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
       [`referenzen-storno-${format}`, { ...sampleDocument({ kind: "storno", format }), references: orderReferences }],
     ]),
   ),
+  ...LIEFERANSCHRIFTEN,
   // Artikelnummer des Verkäufers (BT-155) an der ersten Position, die zweite ohne; auch als Storno
   ...Object.fromEntries(
     (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).flatMap((format) =>
@@ -356,6 +361,7 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
     ),
   ),
   ...PAKETPREISE,
+  ...NULLPOSITIONEN,
 };
 
 /**
@@ -364,23 +370,17 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
  */
 function schlussrechnung(format: InvoiceDocument["format"], priceMode: "netto" | "brutto" = "netto", discount?: Discount): InvoiceDocument {
   const gross = priceMode === "brutto";
+  const abzug = (description: string, unitPrice: number, taxRate: 1900 | 700) => ({
+    description,
+    quantity: 1000,
+    unit: "Psch." as const,
+    unitPrice,
+    taxRate,
+    deductionOf: "abschlag-2026-030",
+  });
   const deductions = [
-    {
-      description: "Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 1.000,00 €, USt 190,00 €)",
-      quantity: 1000,
-      unit: "Psch." as const,
-      unitPrice: gross ? -119000 : -100000,
-      taxRate: 1900 as const,
-      deductionOf: "abschlag-2026-030",
-    },
-    {
-      description: "Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 50,00 €, USt 3,50 €)",
-      quantity: 1000,
-      unit: "Psch." as const,
-      unitPrice: gross ? -5350 : -5000,
-      taxRate: 700 as const,
-      deductionOf: "abschlag-2026-030",
-    },
+    abzug("Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 1.000,00 €, USt 190,00 €)", gross ? -119000 : -100000, 1900),
+    abzug("Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 50,00 €, USt 3,50 €)", gross ? -5350 : -5000, 700),
   ];
   return {
     ...sampleDocument({

@@ -43,14 +43,12 @@ try {
   // Der Validator meldet Zurückweisungen auch über den Exit-Code; maßgeblich sind die Berichte.
 }
 
-let rejected = 0;
-for (const file of files) {
+const rejected = files.filter((file) => {
   const name = basename(file, ".xml");
   const reportFile = readdirSync(join(outDir, "reports")).find((f) => f === `${name}-report.xml`);
   if (!reportFile) {
     console.log(`FEHLT     ${name}: kein Prüfbericht`);
-    rejected++;
-    continue;
+    return true;
   }
   const report = readFileSync(join(outDir, "reports", reportFile), "utf8");
   const scenario = /<s:name>([^<]+)<\/s:name>/.exec(report)?.[1] ?? "kein Szenario";
@@ -60,8 +58,8 @@ for (const file of files) {
   const warnings = messages.filter((m) => m[1] === "warning");
   console.log(`${accepted ? "ANGENOMMEN" : "ABGELEHNT "} ${name} [${scenario}] ${errors.length} Fehler, ${warnings.length} Warnungen`);
   for (const [, level, code, text] of messages) console.log(`    ${level} ${code}: ${(text ?? "").trim()}`);
-  if (!accepted) rejected++;
-}
+  return !accepted;
+}).length;
 
 if (rejected > 0) {
   console.error(`${rejected} von ${files.length} Rechnungen abgelehnt`);

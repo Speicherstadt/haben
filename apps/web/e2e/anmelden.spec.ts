@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ANONYMOUS, USER } from "./daten.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Passkey-Autofill auf der Anmeldeseite. Es braucht ein Feld mit autocomplete="webauthn", sonst wirft
@@ -34,12 +35,18 @@ test.beforeEach(async ({ page }) => {
       return Promise.reject(new DOMException("Abgebrochen", "NotAllowedError"));
     };
   });
-  await page.goto("/login", { waitUntil: "networkidle" });
+  await gehe(page, "/login");
 });
 
 test("Beim Öffnen steht kein Fehler auf der Seite", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("Ohne HABEN_BETREIBER_* steht nichts vom Betreiber auf der Seite (#949)", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
+  await expect(page.getByText("Betrieben von")).toHaveCount(0);
+  await expect(page.locator(".betreiber-anmeldung")).toHaveCount(0);
 });
 
 test("Das Passwort-Formular bietet das Autofill an, ein Abbruch bleibt ohne Fehler", async ({ page }) => {
@@ -79,5 +86,5 @@ test("Wählt man im Autofill einen Passkey, den der Server ablehnt, zeigt die Se
   const verify = page.waitForResponse((r) => r.url().endsWith("/passkey/verify-authentication"));
   await page.getByRole("button", { name: "Passwort verwenden" }).click();
   expect((await verify).ok()).toBe(false);
-  await expect(page.getByRole("alert")).toHaveText("Passkey not found");
+  await expect(page.getByRole("alert")).toHaveText("Diesen Passkey kennt Haben nicht. Nimm einen anderen oder melde dich mit Passwort an.");
 });

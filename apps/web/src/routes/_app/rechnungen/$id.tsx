@@ -1,4 +1,4 @@
-import { describeExchangeRate, discountFromColumns, formatExchangeRate, type UnitLabel } from "@haben/core";
+import { describeExchangeRate, discountFromColumns, formatExchangeRate, istTabellenkurs, type UnitLabel } from "@haben/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { InvoiceEditor } from "../../../components/InvoiceEditor.tsx";
@@ -46,6 +46,7 @@ function InvoicePage() {
           replaces={data.replaces}
           bundesland={data.bundesland}
           kleinunternehmer={data.kleinunternehmer}
+          kleinunternehmerStand={data.kleinunternehmerStand}
           companySkonto={data.companySkonto}
           mandates={data.mandates}
           contactPersons={data.contactPersons}
@@ -60,8 +61,8 @@ function InvoicePage() {
           rateInfo={
             invoice.exchangeRate ? describeExchangeRate(invoice.currency, invoice.exchangeRate, invoice.exchangeRateSource, invoice.exchangeRateDate) : null
           }
-          attachments={<InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable />}
-          // Korrektur einer Schlussrechnung: Ihre Abzüge bleiben fest und außerhalb der Grundlage des Gesamtrabatts
+          attachments={(aufklappen) => <InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable aufklappen={aufklappen} />}
+          // Bei älteren Korrekturentwürfen bleiben übernommene Abzüge außerhalb der Grundlage des Gesamtrabatts
           keptDeductions={keptDeductions(data, invoice)}
           correctionBasis={data.correctionBasis}
         />
@@ -92,9 +93,12 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     intro: invoice.intro,
     note: invoice.note,
     propertyRetention: invoice.propertyRetention,
+    groupedNumbering: invoice.groupedNumbering,
+    attachmentsInEInvoice: invoice.attachmentsInEInvoice,
     buyerOrderReference: invoice.buyerOrderReference,
     sellerOrderReference: invoice.sellerOrderReference,
     despatchAdviceReference: invoice.despatchAdviceReference,
+    deliveryAddress: invoice.deliveryAddress,
     taxTreatment: invoice.taxTreatment,
     taxDetails: invoice.taxDetails,
     exemptionReason: invoice.exemptionReason,
@@ -104,8 +108,8 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     advanceType: invoice.advanceType,
     currency: invoice.currency,
     // Ein übernommener USt-Kurs bleibt im Feld leer: er folgt dem Leistungsmonat
-    exchangeRate: invoice.exchangeRate && invoice.exchangeRateSource !== "ust" ? formatExchangeRate(invoice.exchangeRate) : null,
-    exchangeRateDate: invoice.exchangeRateSource === "ust" ? null : invoice.exchangeRateDate,
+    exchangeRate: invoice.exchangeRate && !istTabellenkurs(invoice.exchangeRateSource) ? formatExchangeRate(invoice.exchangeRate) : null,
+    exchangeRateDate: istTabellenkurs(invoice.exchangeRateSource) ? null : invoice.exchangeRateDate,
     // Schlussrechnung zu einem Angebot: inzwischen festgeschriebene Abschläge dieses Angebots gleich mit vorschlagen
     deducts: [
       ...new Set([
@@ -135,11 +139,13 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
         heading: line.heading,
         subtotalAfter: line.subtotalAfter,
         hidePrice: line.hidePrice,
+        // Bezug zur Auftragsbestätigung (#2828): zeigt der Editor nicht, speichert ihn aber wieder mit
+        confirmationPosition: line.confirmationPosition,
       })),
   };
 }
 
-/** Feste Abzüge einer Korrektur einer Schlussrechnung; nur dort, sonst leer */
+/** Nur ältere Korrekturentwürfe einer Schlussrechnung haben feste Abzüge */
 function keptDeductions(data: Detail, invoice: Detail["invoice"]): InvoiceEditorProps["keptDeductions"] {
   return invoice.kind === "rechnung"
     ? []
@@ -159,7 +165,13 @@ function keptDeductions(data: Detail, invoice: Detail["invoice"]): InvoiceEditor
       );
 }
 
-/** Nachweis der Leistungen, aus denen die Rechnung entstanden ist (#417) */
+/** Nachweis der Leistungen, aus denen die Rechnung entstanden ist (#417); im Entwurf mit dem Stundennachweis zum Ansehen (#2397) */
 function Leistungsnachweis({ data }: { data: Detail }) {
-  return <InvoiceServiceEntries entries={data.serviceEntries} />;
+  const { invoice } = data;
+  return (
+    <InvoiceServiceEntries
+      entries={data.serviceEntries}
+      timesheetHref={invoice.status === "draft" ? `/api/entwurf/stundennachweis/${invoice.id}` : undefined}
+    />
+  );
 }

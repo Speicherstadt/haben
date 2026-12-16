@@ -1,0 +1,104 @@
+{
+  "objects": [
+    {
+      "id": "401",
+      "objectName": "AccountingContact",
+      "additionalInformation": null,
+      "create": "2022-07-04T18:16:32+02:00",
+      "update": "2022-07-04T18:16:32+02:00",
+      "contact": {
+        "id": "301",
+        "objectName": "Contact"
+      },
+      "contactName": null,
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "debitorNumber": "10001",
+      "creditorNumber": null
+    },
+    {
+      "id": "402",
+      "objectName": "AccountingContact",
+      "additionalInformation": null,
+      "create": "2022-07-04T18:17:39+02:00",
+      "update": "2022-07-04T18:17:39+02:00",
+      "contact": {
+        "id": "302",
+        "objectName": "Contact"
+      },
+      "contactName": null,
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "debitorNumber": "10002",
+      "creditorNumber": null
+    },
+    {
+      "id": "403",
+      "objectName": "AccountingContact",
+      "additionalInformation": null,
+      "create": "2022-07-04T18:59:42+02:00",
+      "update": "2022-07-04T18:59:42+02:00",
+      "contact": {
+        "id": "303",
+        "objectName": "Contact"
+      },
+      "contactName": null,
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "debitorNumber": null,
+      "creditorNumber": "70001"
+    },
+    {
+      "id": "404",
+      "objectName": "AccountingContact",
+      "additionalInformation": null,
+      "create": "2022-07-04T18:59:42+02:00",
+      "update": "2022-07-04T18:59:42+02:00",
+      "contact": {
+        "id": "304",
+        "objectName": "Contact"
+      },
+      "contactName": null,
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "debitorNumber": null,
+      "creditorNumber": "70002"
+    },
+    {
+      "id": "405",
+      "objectName": "AccountingContact",
+      "additionalInformation": null,
+      "create": "2024-09-03T17:54:46+02:00",
+      "update": "2024-09-03T17:54:46+02:00",
+      "contactName": "<anon>",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "debitorNumber": null,
+      "creditorNumber": "70003"
+    },
+    {
+      "id": "406",
+      "objectName": "AccountingContact",
+      "additionalInformation": null,
+      "create": "2024-09-03T17:54:46+02:00",
+      "update": "2024-09-03T17:54:46+02:00",
+      "contactName": "<anon>",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "debitorNumber": null,
+      "creditorNumber": "70004"
+    }
+  ]
+}

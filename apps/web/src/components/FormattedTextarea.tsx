@@ -1,12 +1,14 @@
 import { type ComponentProps, type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type TextEdit, type TextStyle, toggleTextStyle } from "@haben/core";
 import { caretPosition } from "../lib/textarea-caret.ts";
-import { ariaKuerzel, kuerzelSprache, kuerzelText, useApple } from "../lib/tastatur.ts";
+import { ariaKuerzel, kuerzelSprache, kuerzelText, type Taste, useApple } from "../lib/tastatur.ts";
+import { FETT_KUERZEL, KURSIV_KUERZEL, TEXTFELD_GRUPPE, UNTERSTRICHEN_KUERZEL } from "../lib/tastenkuerzel.ts";
+import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
 
-const BUTTONS: { style: TextStyle; label: string; glyph: React.ReactNode; key: string }[] = [
-  { style: "bold", label: "Fett", glyph: <strong>F</strong>, key: "B" },
-  { style: "italic", label: "Kursiv", glyph: <em>K</em>, key: "I" },
-  { style: "underline", label: "Unterstrichen", glyph: <u>U</u>, key: "U" },
+const BUTTONS: { style: TextStyle; label: string; glyph: React.ReactNode; keys: readonly Taste[] }[] = [
+  { style: "bold", label: "Fett", glyph: <strong>F</strong>, keys: FETT_KUERZEL },
+  { style: "italic", label: "Kursiv", glyph: <em>K</em>, keys: KURSIV_KUERZEL },
+  { style: "underline", label: "Unterstrichen", glyph: <u>U</u>, keys: UNTERSTRICHEN_KUERZEL },
 ];
 
 /** Ersetzt nur den geänderten Abschnitt; execCommand hält dabei Strg+Z und löst das Eingabeereignis aus. */
@@ -134,6 +136,9 @@ export function FormattedTextarea({
     }
   }
 
+  // Das Feld wertet Strg+B, I, U selbst aus (shortcut); angemeldet stehen sie in der Übersicht
+  useTastenkuerzel(TEXTFELD_GRUPPE, {});
+
   function shortcut(event: KeyboardEvent<HTMLTextAreaElement>) {
     onKeyDown?.(event);
     if (event.key === "Escape" && anchor) {
@@ -143,7 +148,7 @@ export function FormattedTextarea({
       return;
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    const button = BUTTONS.find((b) => b.key === event.key.toUpperCase());
+    const button = BUTTONS.find((b) => b.keys.at(-1) === event.key.toUpperCase());
     if (!button) return;
     event.preventDefault();
     toggle(button.style);
@@ -167,6 +172,9 @@ export function FormattedTextarea({
         onSelect={syncAnchor}
         onScroll={syncAnchor}
         onFocus={(event) => {
+          // Chrome rollt beim Fokus nur bis zur Schreibmarke; das ganze Feld soll über Aktionsleiste und unter dem Kopf
+          // stehen (scroll-padding an html), sonst bleibt sein unterer Teil verdeckt (kopfzeile.spec.ts)
+          event.currentTarget.scrollIntoView({ block: "nearest" });
           syncAnchor();
           onFocus?.(event);
         }}
@@ -200,8 +208,8 @@ export function FormattedTextarea({
               type="button"
               tabIndex={index === active ? 0 : -1}
               aria-label={button.label}
-              aria-keyshortcuts={ariaKuerzel(["mod", button.key])}
-              title={`${button.label} (${kuerzelText(["mod", button.key], apple)})`}
+              aria-keyshortcuts={ariaKuerzel(button.keys)}
+              title={`${button.label} (${kuerzelText(button.keys, apple)})`}
               onFocus={() => setActive(index)}
               onClick={() => toggle(button.style)}
             >

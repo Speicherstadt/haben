@@ -1,4 +1,6 @@
 import type { getExtractionSettings } from "../server/functions/documents.ts";
+import type { ReactNode } from "react";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 type Settings = Awaited<ReturnType<typeof getExtractionSettings>>;
 
@@ -23,20 +25,23 @@ export function pdfEingabe(input: NonNullable<Settings["input"]>, maxPages: numb
     : `Text der ersten ${maxPages} Seiten aus der Textschicht und die Seiten als Bilder`;
 }
 
-/** Einstellungen → KI-Assistenten und API: wer Belege ausliest. Eingestellt wird über Umgebungsvariablen, hier nur angezeigt. */
-export function ExtractionCard({ settings }: { settings: Settings }) {
-  const docs = (
-    <a href={EXTRACTION_DOCS} target="_blank" rel="noreferrer">
-      Belegauslesung einrichten
-    </a>
-  );
+/**
+ * Einstellungen → KI-Assistenten und API: wer Belege ausliest. Gibt die Umgebung keinen Anbieter vor, steht unter der
+ * Anzeige das Formular für den Anthropic-Schlüssel (`children`, ExtractionKeyForm); die Seite reicht es herein, damit die
+ * Karte ohne Serverfunktionen ladbar bleibt (ExtractionCard.test.ts).
+ */
+export function ExtractionCard({ settings, children }: { settings: Settings; children?: ReactNode }) {
+  const docs = <NewTabLink href={EXTRACTION_DOCS}>Belegauslesung einrichten</NewTabLink>;
   return (
     <section className="card" aria-labelledby="extraction-heading">
       <h2 id="extraction-heading">Belegauslesung</h2>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         E-Rechnungen liest Haben immer selbst. Andere PDFs und Fotos füllt auf Wunsch ein Modell vor: Claude über die Anthropic-API oder ein Vision-Modell über
         eine OpenAI-kompatible Schnittstelle, selbst betrieben mit Ollama, LM Studio oder vLLM oder als Dienst wie OpenRouter. Die Felder bleiben „Zu prüfen“,
-        bis du sie bestätigst. Eingestellt wird die Auslesung über Umgebungsvariablen auf dem Server.
+        bis du sie bestätigst.{" "}
+        {settings.keyEditable
+          ? "Claude richtest du hier mit einem eigenen Schlüssel der Anthropic-API ein, einen anderen Dienst über Umgebungsvariablen auf dem Server."
+          : "Eingestellt ist die Auslesung über Umgebungsvariablen auf dem Server."}
       </p>
       {settings.provider === null ? (
         <div className="banner banner-info">Die KI-Auslesung ist aus. Belege, die keine E-Rechnung sind, füllst du von Hand aus. {docs}</div>
@@ -45,6 +50,12 @@ export function ExtractionCard({ settings }: { settings: Settings }) {
           <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
             <dt className="muted">Anbieter</dt>
             <dd style={{ margin: 0 }}>{PROVIDER[settings.provider]}</dd>
+            {settings.provider === "anthropic" && (
+              <>
+                <dt className="muted">Schlüssel</dt>
+                <dd style={{ margin: 0 }}>{settings.source === "einstellungen" ? "hier hinterlegt" : "aus der Umgebung des Servers"}</dd>
+              </>
+            )}
             <dt className="muted">Modell</dt>
             <dd className="mono" style={{ margin: 0, overflowWrap: "anywhere" }}>
               {settings.model}
@@ -72,6 +83,7 @@ export function ExtractionCard({ settings }: { settings: Settings }) {
           </p>
         </>
       )}
+      {settings.keyEditable && children}
     </section>
   );
 }

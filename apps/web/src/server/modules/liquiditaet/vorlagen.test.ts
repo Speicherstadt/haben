@@ -37,15 +37,15 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
       payment?: string;
       taxShown?: boolean;
       kleinbetrag?: boolean;
-      privateShare?: number;
+      /** Kategorie jeder Position ohne eigene (#355: steht nur noch an der Position) */
       category?: string;
       amounts: object[];
     } & Record<string, unknown>,
   ) {
-    const [row] = await sql<{ id: string }[]>`insert into recurring_documents (name, status, supplier_name, category, payment, private_share,
+    const [row] = await sql<{ id: string }[]>`insert into recurring_documents (name, status, supplier_name, payment,
         amounts, tax_shown, kleinbetrag, recurrence, anchor_day, start_date, next_date, end_date, due_days, sha256, filename, mime_type, size)
-      values (${name}, ${felder.status ?? "aktiv"}, 'Vermieter', ${felder.category ?? "miete"}, ${felder.payment ?? "bank"}, ${felder.privateShare ?? 0},
-              ${JSON.stringify(felder.amounts)}::jsonb, ${felder.taxShown ?? false}, ${felder.kleinbetrag ?? false}, ${String(felder.recurrence ?? "P1M")}, ${Number(felder.anchor ?? 1)},
+      values (${name}, ${felder.status ?? "aktiv"}, 'Vermieter', ${felder.payment ?? "bank"},
+              ${JSON.stringify(felder.amounts.map((a) => ({ category: felder.category ?? "miete", ...a })))}::jsonb, ${felder.taxShown ?? false}, ${felder.kleinbetrag ?? false}, ${String(felder.recurrence ?? "P1M")}, ${Number(felder.anchor ?? 1)},
               '2026-01-01', ${String(felder.next ?? "2026-12-01")}, ${(felder.end as string | undefined) ?? null}, ${Number(felder.dueDays ?? 0)},
               ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)
       returning id`;
@@ -55,9 +55,11 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
   it("Dauerbelege mit Zahlung Bank je Termin; Vorsteuer nur ausgewiesen und ohne Privatanteil; privat, Kasse und pausiert fehlen", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const miete = await dauerbeleg("Miete", {
-      amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+      amounts: [
+        { taxRate: 1900, net: 80000, tax: 15200, category: "miete" },
+        { taxRate: 1900, net: 20000, tax: 3800, category: "privatentnahme" },
+      ],
       taxShown: true,
-      privateShare: 20,
       dueDays: 3,
       end: "2027-01-31",
     });
@@ -116,15 +118,15 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
     const einmal = { taxShown: true, next: "2026-12-01", end: "2026-12-31" };
     // Gebucht wird je Satz der private Teil gerundet, der betriebliche ist der Rest (splitPrivateShare in documentRatePosting):
     // 10 ct zu 25 % privat sind 3 ct privat und 7 ct abziehbar, nicht 7,5 ct auf 8 gerundet
-    const halb = await dauerbeleg("Halber Cent", { ...einmal, privateShare: 25, amounts: [{ taxRate: 1900, net: 53, tax: 10 }] });
+    const zu19 = [
+      { taxRate: 1900, net: 40, tax: 7, category: "miete" },
+      { taxRate: 1900, net: 13, tax: 3, category: "privatentnahme" },
+    ];
+    const halb = await dauerbeleg("Halber Cent", { ...einmal, amounts: zu19 });
     // Zwei Sätze zu je 10 ct: je Satz 7 ct, zusammen 14 ct, nicht 75 % der Summe von 20 ct
     const zwei = await dauerbeleg("Zwei Sätze", {
       ...einmal,
-      privateShare: 25,
-      amounts: [
-        { taxRate: 1900, net: 53, tax: 10 },
-        { taxRate: 700, net: 143, tax: 10 },
-      ],
+      amounts: [...zu19, { taxRate: 700, net: 108, tax: 7, category: "miete" }, { taxRate: 700, net: 35, tax: 3, category: "privatentnahme" }],
     });
     // Zollbescheid: der ganze Betrag ist Vorsteuer (Kz 62), auch ohne Steuerausweis (einfuhrumsatzsteuerPosting)
     const zoll = await dauerbeleg("Zoll", {
@@ -133,6 +135,16 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
       category: "einfuhrumsatzsteuer",
       amounts: [{ taxRate: 0, net: 38_000, tax: 0 }],
     });
+    // Ein Bescheid zusammen mit einer Miete (aus der Zeit der Kopfkategorie, #355): keine Zollgutschrift über das ganze
+    // Brutto, ohne Steuerausweis auch sonst keine Vorsteuer
+    const gemischt = await dauerbeleg("Zoll und Miete", {
+      next: "2026-12-01",
+      end: "2026-12-31",
+      amounts: [
+        { taxRate: 0, net: 1_000, tax: 0, category: "einfuhrumsatzsteuer" },
+        { taxRate: 0, net: 10_000, tax: 0, category: "miete" },
+      ],
+    });
     const vorsteuer = async () =>
       new Map((await dauerbelege.dauerbelegPosten(await kontext.ladeKontext("2026-11-20", "13w"))).map((p) => [p.quelle.id, p.steuer?.betrag ?? 0]));
     expect(await vorsteuer()).toEqual(
@@ -140,6 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
         [halb, -7],
         [zwei, -14],
         [zoll, -38_000],
+        [gemischt, 0],
       ]),
     );
 
@@ -150,6 +163,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
         [halb, 0],
         [zwei, 0],
         [zoll, 0],
+        [gemischt, 0],
       ]),
     );
   });
@@ -195,16 +209,21 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
     };
     const abrechnung = await vorlage("Abrechnung", "P1M", "vorher");
     const quartal = await vorlage("Quartal", "P3M", "laufend");
+    const vierMonate = await vorlage("Wartungsvertrag", "P4M", "laufend");
     const woche = await vorlage("Woche", "P2W", "laufend");
+    const bisQuartal = await vorlage("Bis Quartal", "P3M", "bis");
 
     const posten = await wiederkehrend.wiederkehrendPosten(await kontext.ladeKontext("2026-11-20", "13w"));
     // Wie der Lauf (invoiceForDate, invoice-finalize.ts): „vorher“ am 15.12. rechnet den November ab, ausgeführt am 30.11.;
     // vierteljährlich „laufend“ am 15.12. deckt Dezember bis Februar, ausgeführt am 28.02.2027
-    expect(posten.filter((p) => p.quelle.id !== woche).map((p) => [p.quelle.id, p.datum, p.steuer])).toEqual([
+    // „bis“ am 15.12. vierteljährlich deckt Oktober bis Dezember, ausgeführt am 31.12. (#2516)
+    expect(posten.filter((p) => p.quelle.id === bisQuartal).map((p) => [p.datum, p.steuer?.datum])).toEqual([["2026-12-29", "2026-12-31"]]);
+    expect(posten.filter((p) => p.quelle.id !== woche && p.quelle.id !== bisQuartal).map((p) => [p.quelle.id, p.datum, p.steuer])).toEqual([
       [abrechnung, "2026-12-29", { betrag: 19_000, datum: "2026-11-30" }],
       [abrechnung, "2027-01-29", { betrag: 19_000, datum: "2026-12-31" }],
       [abrechnung, "2027-03-01", { betrag: 19_000, datum: "2027-01-31" }],
       [quartal, "2026-12-29", { betrag: 19_000, datum: "2027-02-28" }],
+      [vierMonate, "2026-12-29", { betrag: 19_000, datum: "2027-03-31" }],
     ]);
     // Alle 2 Wochen (#1695): Termine im Abstand von 14 Tagen, „laufend“ deckt die 14 Tage ab dem Rechnungsdatum
     expect(posten.filter((p) => p.quelle.id === woche).map((p) => [p.datum, p.steuer?.datum])).toEqual([

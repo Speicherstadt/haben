@@ -8,13 +8,13 @@ import { FilePicker } from "../FilePicker.tsx";
 import {
   cancelAccountableImport,
   getAccountableStatus,
-  getImportStatus,
-  startAccountableImport,
+  importAccountableExport,
   startLexofficeImport,
   startSevdeskImport,
-  uploadAccountableExport,
 } from "../../server/functions/archive.ts";
 import { startFastbillImport } from "../../server/functions/fastbill.ts";
+import { startMocoImport } from "../../server/functions/moco.ts";
+import { getImportStatus } from "../../server/functions/umzug-status.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Icon } from "../Icon.tsx";
 import { SevdeskFileFacts } from "./Dateistand.tsx";
@@ -22,20 +22,33 @@ import { ImportWaitNotice } from "./FastbillTeile.tsx";
 import { Field } from "../Field.tsx";
 
 import { ausgelassenText } from "./ausgelassen-text.ts";
+import { fehlerPunkte, PunkteListe } from "./PunkteListe.tsx";
 import { type ConnectedSource, type ImportRow, SOURCES } from "./migration-quellen.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /* Abruf aus einer Quelle mit Fortschritt und Abbruch (Migration.tsx) */
 
 const PHASES = { kontakte: "Kontakte", liste: "Belegliste", belege: "Belege und Dateien", fertig: "Fertig" } as const;
 
-export function ImportCard({ source, connected, initial }: { source: ConnectedSource | "accountable"; connected: boolean; initial: ImportRow | null }) {
+export function ImportCard({
+  source,
+  connected,
+  initial,
+  onRunning,
+}: {
+  source: ConnectedSource | "accountable";
+  connected: boolean;
+  initial: ImportRow | null;
+  /** Meldet, ob gerade ein Abruf läuft, etwa damit die offenen Zeiten so lange warten */
+  onRunning?: (running: boolean) => void;
+}) {
   const router = useRouter();
   const config = SOURCES[source];
   const startLexoffice = useServerFn(startLexofficeImport);
   const startSevdesk = useServerFn(startSevdeskImport);
   const startFastbill = useServerFn(startFastbillImport);
-  const uploadAccountable = useServerFn(uploadAccountableExport);
-  const startAccountable = useServerFn(startAccountableImport);
+  const startMoco = useServerFn(startMocoImport);
+  const importAccountable = useServerFn(importAccountableExport);
   const cancelAccountable = useServerFn(cancelAccountableImport);
   const pollStatus = useServerFn(getImportStatus);
   const pollAccountable = useServerFn(getAccountableStatus);
@@ -45,6 +58,7 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
   const running = run?.status === "laeuft";
   // Die Frage gehört zu genau diesem Lauf: Endet er, darf sie beim nächsten nicht von selbst wiederkommen
   const [cancellingRun, setCancellingRun] = useState<string | null>(null);
+  useEffect(() => onRunning?.(running), [onRunning, running]);
 
   /** Der laufende Abruf je Quelle; Accountable hat eine eigene Statusabfrage (jeder Upload ist ein eigener Lauf) */
   const poll = (id = run?.id) => (source === "accountable" ? pollAccountable({ data: id ? { id } : {} }) : pollStatus({ data: { source } }));
@@ -64,16 +78,11 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
     };
   }, [running, pollAccountable, pollStatus, router, source, run?.id]);
 
-  const onStart = () =>
+  /** Nur für Quellen mit API; Accountable startet mit dem Upload (onUpload) */
+  const onStart = (api: ConnectedSource) =>
     action.run(async () => {
       const started =
-        source === "sevdesk"
-          ? await startSevdesk()
-          : source === "fastbill"
-            ? await startFastbill()
-            : source === "accountable"
-              ? await startAccountable()
-              : await startLexoffice();
+        api === "sevdesk" ? await startSevdesk() : api === "fastbill" ? await startFastbill() : api === "moco" ? await startMoco() : await startLexoffice();
       setRun(await poll(started.id));
     });
 
@@ -87,8 +96,7 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
         if (chosen.length > 1) action.setNotice({ tone: "info", text: `Datei ${index + 1} von ${chosen.length}: ${file.name}` });
         const form = new FormData();
         form.append("files", file);
-        await uploadAccountable({ data: form });
-        const { id } = await startAccountable();
+        const { id } = await importAccountable({ data: form });
         const next = await poll(id);
         setRun(next);
         if (next && next.status !== "laeuft") await router.invalidate();
@@ -112,7 +120,7 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
         {config.importHelp}
       </p>
       {accountable && !running && (
-        <form className="stack" onSubmit={onUpload} style={{ gap: 12 }}>
+        <form noValidate className="stack" onSubmit={nachPruefung(onUpload)} style={{ gap: 12 }}>
           <Field label="Exportdatei (ZIP)">{(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}</Field>
           <div className="actions">
             <button type="submit" className="btn btn-primary" disabled={action.busy}>
@@ -144,9 +152,9 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
           </button>
         </div>
       ) : (
-        !accountable && (
+        source !== "accountable" && (
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={onStart} disabled={!connected || action.busy}>
+            <button type="button" className="btn btn-primary" onClick={() => onStart(source)} disabled={!connected || action.busy}>
               {run ? "Erneut abrufen" : "Alles abrufen"}
             </button>
           </div>
@@ -257,18 +265,7 @@ function ImportProgress({
         </div>
       )}
       <OmittedVouchers progress={progress} />
-      {progress.failed.length > 0 && (
-        <details>
-          <summary className="small">{progress.failed.length} offene Punkte beim Abruf</summary>
-          <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
-            {progress.failed.slice(0, 50).map((f) => (
-              <li key={f.lexofficeId}>
-                {f.number || f.lexofficeId}: {f.message}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <PunkteListe titel={`${progress.failed.length} offene Punkte beim Abruf`} noun="Punkte" punkte={fehlerPunkte(progress.failed)} />
     </div>
   );
 }

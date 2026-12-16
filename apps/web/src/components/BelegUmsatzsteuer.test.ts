@@ -2,38 +2,34 @@ import type { SelfAssessedTax } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BelegUmsatzsteuer } from "./BelegUmsatzsteuer.tsx";
+import { BelegUmsatzsteuer, UMSATZSTEUER_OPTIONEN } from "./BelegUmsatzsteuer.tsx";
 
 const render = (value: SelfAssessedTax | null, looksLikeReverseCharge = false) =>
   renderToStaticMarkup(createElement(BelegUmsatzsteuer, { value, onChange: () => {}, looksLikeReverseCharge }));
 
 /** Der Text im Hinweis am Feld, ohne die eingeklappten Details */
-const hinweis = (html: string) => /class="field-hint">(.*?)<\/span>/.exec(html)?.[1] ?? "";
+const hinweis = (html: string) => /class="field-hint"[^>]*>(.*?)<\/span>/.exec(html)?.[1] ?? "";
 const details = (html: string) => /<details>(.*?)<\/details>/.exec(html)?.[1] ?? "";
 
-describe("Umsatzsteuer am Beleg als Frage", () => {
-  it("fragt in Alltagssprache und behält die Werte der Auswahl", () => {
+describe("Umsatzsteuer am Beleg als Auswahl (#1975)", () => {
+  it("heißt Umsatzsteuer, zeigt die Wahl und behält die Werte der Auswahl", () => {
     const html = render(null);
-    expect(html).toContain("Wer schuldet die Umsatzsteuer?");
-    expect(html).toContain("Der Lieferant (normaler Beleg)");
-    expect(hinweis(html)).toContain("Kleinunternehmern");
-    for (const value of ["", "eu", "drittland", "ig_erwerb"]) expect(html).toContain(`<option value="${value}"`);
+    expect(html).toContain("Umsatzsteuer");
+    expect(html).toContain("Vom Lieferanten ausgewiesen");
+    expect(UMSATZSTEUER_OPTIONEN.map((o) => o.value)).toEqual(["", "eu", "drittland", "bau", "ig_erwerb"]);
+    expect(hinweis(html)).toBe("");
     expect(details(html)).toBe("");
   });
 
   it("verspricht beim normalen Beleg Vorsteuer nur, soweit ein Abzug möglich ist (#1802)", () => {
-    for (const looksLikeReverseCharge of [false, true])
-      expect(hinweis(render(null, looksLikeReverseCharge))).toContain("Vorsteuer gibt es, soweit die Steuer ausgewiesen ist und du sie abziehen darfst.");
+    expect(String(UMSATZSTEUER_OPTIONEN[0]!.description)).toContain("Vorsteuer gibt es, soweit die Steuer ausgewiesen ist und du sie abziehen darfst.");
   });
 
-  it("nennt Kennzahlen nur in den Details, den Fachbegriff aber im Hinweis", () => {
-    for (const value of ["eu", "drittland", "ig_erwerb"] as const) {
-      const html = render(value);
-      expect(hinweis(html), value).not.toMatch(/Kz|Kennzahl/);
-      expect(details(html), value).toMatch(/Kz \d+/);
-    }
-    expect(hinweis(render("eu"))).toContain("Reverse Charge");
-    expect(hinweis(render("ig_erwerb"))).toContain("Erwerbsteuer");
+  it("nennt Kennzahlen nur in den Details, den Fachbegriff in Liste und Details", () => {
+    for (const option of UMSATZSTEUER_OPTIONEN) expect(String(option.description), option.value).not.toMatch(/Kz|Kennzahl/);
+    for (const value of ["eu", "drittland", "ig_erwerb"] as const) expect(details(render(value)), value).toMatch(/Kz \d+/);
+    expect(details(render("eu"))).toContain("Reverse Charge");
+    expect(details(render("ig_erwerb"))).toContain("Erwerbsteuer");
   });
 
   it("nennt die Kennzahlen je Wahl wie die Voranmeldung", () => {

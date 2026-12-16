@@ -148,8 +148,9 @@ describe("Kontennachweis (Technischer Leitfaden 6.10, Tz. B.12.1)", () => {
     expect(xml).toContain('<de-gcd:genInfo.report.id.reportElement.reportElements.KS contextRef="D-AKTJAHR" xsi:nil="true"/>');
     expect(xml).toContain(">NoKS</de-gcd:genInfo.report.id.reportElement.reportElements.transmissionNotYetPossible>");
     expect(xml).not.toContain("detailedInformation.accountBalances");
-    // 6.10 braucht keinen Nachweis für eine leere GuV, aber für die Bilanz
-    expect(buildEbilanzXml(input(2027, nurBilanz)).match(/<de-gaap-ci:detailedInformation\.accountBalances>/g)).toHaveLength(2);
+    // 6.10: Nachweis für die Bilanz und für den Jahresüberschuss, der ohne Buchung in der GuV mit 0 dasteht, als Eintrag
+    // ohne Konto; ohne ihn lehnt ERiC die leere GuV ab (#2523)
+    expect(buildEbilanzXml(input(2027, nurBilanz)).match(/<de-gaap-ci:detailedInformation\.accountBalances>/g)).toHaveLength(3);
   });
 
   it("Kontobezeichnung fehlt: die Kontonummer steht dafür, weil die Bezeichnung nicht leer sein darf", () => {

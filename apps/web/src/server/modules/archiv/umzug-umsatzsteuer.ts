@@ -14,7 +14,14 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { loadCompany } from "../stammdaten/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
-import { loadSevdeskAccountCategories, loadSevdeskAccountKinds, sevdeskAccountKinds, sevdeskCategories, sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
+import {
+  loadSevdeskAccountCategories,
+  loadSevdeskAccountKinds,
+  sevdeskAccountKinds,
+  sevdeskCategories,
+  sevdeskPositionAccounts,
+  type SevdeskPositionAccount,
+} from "./sevdesk-kategorie.ts";
 import { schema } from "../../db/index.ts";
 import type { LegacyCategoryRow, LegacyPayment, LegacySource, LegacyTaxRow } from "../../db/schema.ts";
 import { latestFileStateSql } from "./dateistand.ts";
@@ -43,9 +50,9 @@ export function neutralKindOf(
 }
 
 /** Art je Beleg, wenn er weder Einnahme noch Ausgabe ist, nach Rechtsform, Kategorie und Kontoart je Position (sevDesk) */
-async function withNeutralKind<T extends { privat: boolean; categories: LegacyCategoryRow[]; tax: number; position_accounts: (string | null)[] | null }>(
-  rows: T[],
-): Promise<(T & { neutral: LegacyNeutralKind | null })[]> {
+async function withNeutralKind<
+  T extends { privat: boolean; categories: LegacyCategoryRow[]; tax: number; position_accounts: (SevdeskPositionAccount | null)[] | null },
+>(rows: T[]): Promise<(T & { neutral: LegacyNeutralKind | null })[]> {
   const [{ rechtsform }, known, kinds] = await Promise.all([loadCompany(), loadSevdeskAccountCategories(), loadSevdeskAccountKinds()]);
   return rows.map((r) => ({
     ...r,
@@ -141,7 +148,7 @@ export async function legacyVouchersForPeriod(filter: {
       tax_sub_type: string | null;
       files: number;
       accounting_type: AccountingTypeKinds | null;
-      position_accounts: (string | null)[] | null;
+      position_accounts: (SevdeskPositionAccount | null)[] | null;
     }>(sql`
     select v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, v.currency, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
       ${effectiveTaxes("v")} as taxes, ${effectivePayment("v")} as payment, v.categories, coalesce((v.raw->>'privat')::boolean, false) as privat,

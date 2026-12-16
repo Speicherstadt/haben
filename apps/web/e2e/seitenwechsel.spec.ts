@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { SESSION } from "./daten.ts";
+import { SESSION, UEBERSICHT_TITEL } from "./daten.ts";
 import { HANDY } from "./kopfzeile.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe } from "./warten.ts";
 
 /*
  * Seitenwechsel bei langsamer Antwort: Solange die neue Seite lädt, zeigt der Inhalt die Ladeansicht statt der alten Seite,
@@ -27,8 +27,8 @@ async function anhalten(page: Page): Promise<() => Promise<void>> {
 
 test("Handy: nach dem Klick im Menü steht die Ladeansicht statt der alten Seite", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "Übersicht", level: 1 })).toBeVisible();
+  await gehe(page, "/");
+  await expect(page.getByRole("heading", { name: UEBERSICHT_TITEL, level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "Menü" }).click();
   const weiter = await anhalten(page);
@@ -36,7 +36,7 @@ test("Handy: nach dem Klick im Menü steht die Ladeansicht statt der alten Seite
   await link.click();
 
   await expect(page.locator("#inhalt").getByRole("status")).toContainText("Seite wird geladen");
-  await expect(page.getByRole("heading", { name: "Übersicht", level: 1 })).toBeHidden();
+  await expect(page.getByRole("heading", { name: UEBERSICHT_TITEL, level: 1 })).toBeHidden();
   // Die Navigation markiert das Ziel schon, während die Seite lädt; der Link ist erst im wieder geöffneten Menü sichtbar
   await page.getByRole("button", { name: "Menü" }).click();
   await expect(link).toHaveAttribute("aria-current", "page");
@@ -48,7 +48,7 @@ test("Handy: nach dem Klick im Menü steht die Ladeansicht statt der alten Seite
 });
 
 test("Filter auf derselben Seite lassen die Seite stehen", async ({ page }) => {
-  await page.goto("/belege", { waitUntil: "networkidle" });
+  await gehe(page, "/belege");
   const weiter = await anhalten(page);
   await page
     .getByRole("navigation", { name: "Filter" })
@@ -63,7 +63,7 @@ test("Filter auf derselben Seite lassen die Seite stehen", async ({ page }) => {
 });
 
 test("Zurück stellt die Rollposition der vorigen Seite wieder her", async ({ page }) => {
-  await page.goto("/einstellungen", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen");
   await expect(page.getByRole("heading", { name: "Einstellungen", level: 1 })).toBeVisible();
   // Erst nach dem scroll-Ereignis merkt sich der Router die Position
   const vorher = await page.evaluate(

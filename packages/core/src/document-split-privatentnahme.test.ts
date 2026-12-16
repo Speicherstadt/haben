@@ -66,14 +66,16 @@ describe("splitIssues mit Privatentnahme", () => {
     expect(splitIssues(allocateSplitTax(telefonLines, telefonAmounts), telefonAmounts)).toEqual([]);
   });
 
-  it("weist eine Aufteilung aus lauter Privatentnahmen ab", () => {
-    const lines: DocumentSplitLine[] = [
+  // Ein ganz privater Beleg (Review #2463): Der Belegeditor kennt keinen Privatanteil am Beleg mehr, nur Positionen
+  it("lässt lauter Privatentnahmen zu, auch eine einzige", () => {
+    const zwei: DocumentSplitLine[] = [
       { category: "privatentnahme", taxRate: 1900, net: 100 },
       { category: "privatentnahme", taxRate: 1900, net: 200 },
     ];
-    expect(splitIssues(allocateSplitTax(lines, [{ taxRate: 1900, net: 300, tax: 57 }]), [{ taxRate: 1900, net: 300, tax: 57 }])).toEqual([
-      "Eine Aufteilung aus lauter Privatentnahmen hat keinen Betriebsanteil; für einen ganz privaten Beleg gilt der Privatanteil am Beleg",
-    ]);
+    const betraege = [{ taxRate: 1900, net: 300, tax: 57 }];
+    expect(splitIssues(allocateSplitTax(zwei, betraege), betraege)).toEqual([]);
+    const eine: DocumentSplitLine[] = [{ category: "privatentnahme", taxRate: 1900, net: 300 }];
+    expect(splitIssues(allocateSplitTax(eine, betraege), betraege)).toEqual([]);
   });
 });
 
@@ -155,6 +157,26 @@ describe("documentSplitPosting mit Privatentnahme", () => {
     ).get("z")!;
     expect({ journal: euerAusZeilen("SKR03", aufgeteilt).zeilen.vereinnahmteUst ?? 0, zahlungen: effekt.privateUst }).toEqual({ journal: 38, zahlungen: 38 });
   });
+});
+
+describe("Ganz privater Beleg (Review #2463)", () => {
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    it(`${kontenrahmen}: brutto auf das Entnahmekonto, keine Vorsteuer, wie 100 % Privatanteil am Beleg`, () => {
+      const k = ARBEIT[kontenrahmen];
+      const betraege = [{ taxRate: 1900, net: 10_000, tax: 1_900 }];
+      const totals = totalsFromTaxes([{ rate: 1900, base: 10_000, tax: 1_900 }]);
+      const lines = allocateSplitTax([{ category: "privatentnahme", taxRate: 1900, net: 10_000 }], betraege);
+      const posting = documentSplitPosting(totals, lines, kontenrahmen, "einzelunternehmen", "bank");
+      const konten = (zeilen: typeof posting) => zeilen.map(({ account, debit, credit, taxCode }) => ({ account, debit, credit, taxCode }));
+      expect(konten(posting)).toEqual([
+        { account: k.entnahme, debit: 11_900, credit: 0, taxCode: null },
+        { account: k.verbindlichkeiten, debit: 0, credit: 11_900, taxCode: null },
+      ]);
+      const ganzerBeleg = documentPosting(totals, "telefon", kontenrahmen, "einzelunternehmen", "bank", true, undefined, 100);
+      expect(konten(posting)).toEqual(konten(ganzerBeleg));
+      expect(verprobeBuchung(kontenrahmen, "ist", posting)).toEqual([]);
+    });
+  }
 });
 
 describe("Entnahmezeile ohne Steuerschlüssel (#1975)", () => {

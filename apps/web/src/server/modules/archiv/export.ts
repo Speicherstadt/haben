@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { abgegebeneFeststellung, euerYear, gbrReport } from "../jahreserklaerung/index.ts";
 import { procedureMarkdown } from "../verfahrensdoku/index.ts";
 import { mitIndexXml } from "./beschreibung.ts";
 import { csv } from "./csv.ts";
@@ -11,8 +12,12 @@ import { bookingFiles } from "./export-bookings.ts";
 import { documentFiles } from "./export-documents.ts";
 import { invoiceFiles, quoteFiles } from "./export-invoices.ts";
 import { legacyFiles, orderFiles } from "./export-legacy.ts";
+import { sevdeskHistoryFiles } from "./export-legacy-verlauf.ts";
 import { masterDataFiles } from "./export-master-data.ts";
+import { orderConfirmationFiles } from "./export-order-confirmations.ts";
+import { deliveryNoteFiles } from "./export-delivery-notes.ts";
 import { HABEN_VERSION, readme } from "./export-readme.ts";
+import { gbrReportCsv } from "./gbr-csv.ts";
 import { vatFiles } from "./export-vat.ts";
 import { type ArchiveFile, zipArchive } from "./export-zip.ts";
 import { externalImportArchive } from "./external-import-archive.ts";
@@ -59,13 +64,18 @@ export function exportFilename(year: number, now = new Date()): string {
 export async function exportYears(now = new Date()): Promise<number[]> {
   const rows = await db.execute<{ y: number }>(sql`
     select extract(year from issue_date)::int as y from invoices where status = 'final'
+    union select number_year::int from order_confirmations
+    union select number_year::int from delivery_notes
     union select extract(year from coalesce(document_date, (uploaded_at at time zone 'Europe/Berlin')::date))::int from documents
     union select extract(year from date)::int from journal_entries
     union select extract(year from booking_date)::int from bank_transactions where bank_account_id not in (select id from bank_accounts where excluded_at is not null)
     union select year::int from vat_returns
+    union select year::int from gbr_shares
     union select extract(year from date)::int from lexoffice_vouchers
     union select extract(year from date)::int from legacy_order_documents
     union select extract(year from date)::int from datev_bookings
+    union select extract(year from date)::int from legacy_bank_transactions
+    union select extract(year from date)::int from legacy_feed_entries where date is not null
     union select year::int from legacy_vat_reports
     union select year::int from archive_files where year is not null`);
   const current = Number(today(now).slice(0, 4));
@@ -74,6 +84,8 @@ export async function exportYears(now = new Date()): Promise<number[]> {
 }
 
 async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> {
+  // Beginn des Exports nach der Uhr der Datenbank: Importe danach zählen für den Altbestand nicht (export-legacy-bank.ts)
+  const [start] = await db.execute<{ at: string }>(sql`select clock_timestamp() as at`);
   const [company] = await db.select().from(schema.company).where(eq(schema.company.id, 1));
   const problems: string[] = [];
   await refreshOwnAccountNames();
@@ -83,16 +95,25 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
 
   const invoiceNumbers = yield* invoiceFiles(year, problems);
   yield* quoteFiles(year, problems);
+  yield* orderConfirmationFiles(year, problems);
+  yield* deliveryNoteFiles(year, problems);
   const documentPaths = yield* documentFiles(year, company, problems, invoiceNumbers);
-  yield* bookingFiles(year);
+  yield* bookingFiles(year, company?.rechtsform === "gbr");
   const accounts = yield* bankFiles(year, invoiceNumbers, documentPaths);
   yield* vatFiles(year, problems);
+  // GbR: Gewinnanteile, Einlagen und Entnahmen je Gesellschafter für die Feststellung (#639), nach dem Vermerk der
+  // Anlage EÜR so, wie sie abgegeben wurde
+  if (company?.rechtsform === "gbr") {
+    const report = (await abgegebeneFeststellung(year))?.feststellung ?? (await gbrReport(year, (await euerYear(year)).gewinn));
+    if (report.gewichtSumme > 0) yield { path: "steuer/feststellung.csv", content: gbrReportCsv(report), compress: true };
+  }
 
   // Altbestand aus Lexoffice und sevDesk ----------------------------------------
-  yield* legacyFiles(year, problems);
+  yield* legacyFiles(year, problems, new Date(start!.at));
   yield* orderFiles(year, problems);
   yield* dunningFiles(year, problems);
   yield* await vatReportFiles(year, problems);
+  yield* sevdeskHistoryFiles(year);
 
   // Stammdaten ------------------------------------------------------------
   yield* masterDataFiles(year, company, accounts);

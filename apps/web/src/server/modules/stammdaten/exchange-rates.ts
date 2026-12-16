@@ -1,5 +1,15 @@
-import { bmfRatesUrl, CURRENCY_CODE, parseBmfRates, parseExchangeRate, rateMonth, type ExchangeRateSource, type PublishedRate } from "@haben/core";
-import { and, desc, eq, max, ne, sql } from "drizzle-orm";
+import {
+  bmfRatesUrl,
+  CURRENCY_CODE,
+  istTabellenkurs,
+  kursdatumBeleg,
+  parseBmfRates,
+  parseExchangeRate,
+  rateMonth,
+  type ExchangeRateSource,
+  type PublishedRate,
+} from "@haben/core";
+import { and, desc, eq, isNotNull, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -23,6 +33,13 @@ export async function rateForMonth(currency: string, month: string, q: Db | Tx =
   return row ?? null;
 }
 
+/** Alle gespeicherten Umsatzsteuer-Umrechnungskurse als synchrone Suche je Währung und Monat, wie die Parser sie brauchen */
+export async function exchangeRateLookup(q: Db | Tx = db): Promise<(currency: string, month: string) => string | null> {
+  const rows = await q.select().from(schema.exchangeRates);
+  const rates = new Map(rows.map((r) => [`${r.currency} ${r.month}`, r.rate]));
+  return (currency, month) => rates.get(`${currency} ${month}`) ?? null;
+}
+
 /** Kurs an einem Beleg oder einer Rechnung mit Herkunft */
 export interface RateFields {
   exchangeRate: string | null;
@@ -35,7 +52,7 @@ export const NO_RATE: RateFields = { exchangeRate: null, exchangeRateSource: nul
 /**
  * Kurs für einen Beleg oder eine Rechnung in Fremdwährung (§ 16 Abs. 6 UStG): ohne eigenen Kurs der USt-Umrechnungskurs
  * des Monats von `date` (Leistungsdatum der Rechnung, bei Belegen kursdatumBeleg), sobald er veröffentlicht ist. Ein von Hand eingetragener Kurs bleibt,
- * als Tageskurs (wenn in den Firmendaten gestattet) oder als eigener Kurs. Ein unverändert übernommener USt-Kurs folgt
+ * als Tageskurs (wenn unter Einstellungen › Fremdwährung gestattet) oder als eigener Kurs. Ein unverändert übernommener USt-Kurs folgt
  * dem Datum, wenn es sich ändert. exchangeRate in der Form von parseExchangeRate.
  */
 export async function resolveExchangeRate(
@@ -48,10 +65,14 @@ export async function resolveExchangeRate(
   const month = input.date ? rateMonth(input.date) : null;
   const published = month ? await rateForMonth(input.currency, month, q) : null;
   const ust: RateFields | null = published
-    ? { exchangeRate: parseExchangeRate(published.rate), exchangeRateSource: "ust", exchangeRateDate: `${month}-01` }
+    ? {
+        exchangeRate: parseExchangeRate(published.rate),
+        exchangeRateSource: published.source === "bmf" ? "ust" : "ust_vorlaeufig",
+        exchangeRateDate: `${month}-01`,
+      }
     : null;
   const unchangedUst =
-    previous?.exchangeRateSource === "ust" && previous.exchangeRate !== null && parseExchangeRate(previous.exchangeRate) === input.exchangeRate;
+    istTabellenkurs(previous?.exchangeRateSource) && previous.exchangeRate !== null && parseExchangeRate(previous.exchangeRate) === input.exchangeRate;
   if (!input.exchangeRate || unchangedUst) return ust ?? NO_RATE;
   if (ust && ust.exchangeRate === input.exchangeRate) return ust;
   return {
@@ -134,13 +155,30 @@ export async function fetchBmfRates(year: number, fetchImpl: typeof fetch = fetc
 }
 
 /**
+ * Jahre früher als `year`, auf deren Kurs ein zum Buchen freigegebener Beleg wartet (Status „wartend“, Monat nach
+ * kursdatumBeleg wie am Beleg): Beleg und Einstellungen raten bei fehlendem Kurs zum Abruf, der dann auch sie holen muss.
+ */
+async function wartendeKursjahre(year: number): Promise<number[]> {
+  const d = schema.documents;
+  const rows = await db
+    .select({ documentDate: d.documentDate, serviceFrom: d.serviceFrom, serviceTo: d.serviceTo, reverseCharge: d.reverseCharge })
+    .from(d)
+    .where(and(eq(d.status, "wartend"), isNotNull(d.documentDate)));
+  const jahre = rows.map((r) =>
+    Number(kursdatumBeleg({ belegdatum: r.documentDate!, leistungVon: r.serviceFrom, leistungBis: r.serviceTo, reverseCharge: r.reverseCharge }).slice(0, 4)),
+  );
+  return [...new Set(jahre)].filter((j) => j < year);
+}
+
+/**
  * Ruft die Kurse des laufenden Jahres ab, im Januar auch die des Vorjahres (der Dezemberkurs erscheint erst im Januar),
- * und speichert sie. Von Hand eingetragene Kurse für Monate, die das BMF inzwischen veröffentlicht hat, werden durch den
- * amtlichen Kurs ersetzt.
+ * dazu die früherer Jahre, auf die wartende Belege warten, und speichert sie. Von Hand eingetragene Kurse für Monate,
+ * die das BMF inzwischen veröffentlicht hat, werden durch den amtlichen Kurs ersetzt.
  */
 export async function refreshExchangeRates(actor: string, todayDate: string, fetchImpl: typeof fetch = fetch) {
   const year = Number(todayDate.slice(0, 4));
-  const years = todayDate.slice(5, 7) === "01" ? [year - 1, year] : [year];
+  const laufend = todayDate.slice(5, 7) === "01" ? [year - 1, year] : [year];
+  const years = [...new Set([...(await wartendeKursjahre(year)), ...laufend])].sort((a, b) => a - b);
   const rates: PublishedRate[] = [];
   for (const y of years) rates.push(...(await fetchBmfRates(y, fetchImpl)));
   const result = await storeExchangeRates(actor, rates, "bmf");

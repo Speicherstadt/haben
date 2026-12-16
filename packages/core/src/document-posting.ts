@@ -13,6 +13,7 @@ import {
   IG_ERWERB,
   side,
   vatRate,
+  inputTaxAccount,
   type DocumentPayment,
   type ExpenseCategory,
   type Kontenrahmen,
@@ -23,9 +24,10 @@ import {
 /**
  * Kommt die Vorsteuer des Belegs auf das Zwischenkonto (SKR03 1548, SKR04 1434)? Bei der Gutschrift, die bereits
  * Bezahltes erstattet (#786), und bei der Leistung, die beim Buchen noch nicht ausgeführt ist (#693): Nach § 15 Abs. 1
- * Satz 1 Nr. 1 UStG ist die Vorsteuer erst abziehbar, wenn die Leistung ausgeführt ist und die Rechnung vorliegt. Lehnt
- * ab, was dazu nicht passt; § 13b und Einfuhrumsatzsteuer haben ihren eigenen Zeitpunkt. Geparkt wird nur der abziehbare
- * Teil (§ 15 Abs. 4 UStG); der übrige ist sofort Aufwand.
+ * Satz 1 Nr. 1 UStG ist die Vorsteuer erst abziehbar, wenn die Leistung ausgeführt ist und die Rechnung vorliegt. Bei
+ * § 13b Abs. 1 (reverseCharge „eu“) wartet mit ihr die selbst geschuldete Steuer (#2181, steuerWartetAufAusfuehrung).
+ * Lehnt ab, was dazu nicht passt; § 13b aus dem Drittland, Erwerb und Einfuhrumsatzsteuer haben ihren eigenen Zeitpunkt.
+ * Geparkt wird nur der abziehbare Teil (§ 15 Abs. 4 UStG); der übrige ist sofort Aufwand.
  */
 function vorsteuerParken(
   totals: InvoiceTotals,
@@ -39,8 +41,10 @@ function vorsteuerParken(
     if (reverseCharge) throw new RangeError("„Erstattet bereits Bezahltes“ gibt es nicht bei § 13b oder innergemeinschaftlichem Erwerb");
     if (category === "einfuhrumsatzsteuer") throw new RangeError("„Erstattet bereits Bezahltes“ gibt es nicht beim Bescheid des Zolls");
   }
-  if (vorsteuerNochNichtAbziehbar && (reverseCharge || category === "einfuhrumsatzsteuer"))
-    throw new RangeError("Noch nicht abziehbare Vorsteuer gibt es nicht bei § 13b oder Einfuhrumsatzsteuer; beide haben ihren eigenen Zeitpunkt");
+  if (vorsteuerNochNichtAbziehbar && ((reverseCharge && reverseCharge !== "eu") || category === "einfuhrumsatzsteuer"))
+    throw new RangeError(
+      "Noch nicht abziehbare Vorsteuer gibt es nicht bei § 13b aus dem Drittland, beim Erwerb oder bei Einfuhrumsatzsteuer; sie haben ihren eigenen Zeitpunkt",
+    );
   return erstattetBezahltes || vorsteuerNochNichtAbziehbar;
 }
 
@@ -94,8 +98,10 @@ export function documentPosting(
    * Zwischenkonto. Nur an Gutschriften (negativer Beleg); ohne die Angabe bleibt alles wie bisher.
    */
   erstattetBezahltes = false,
-  /** Leistung beim Buchen noch nicht ausgeführt (#693): Vorsteuer auf das Zwischenkonto, siehe vorsteuerParken */
+  /** Leistung beim Buchen noch nicht ausgeführt (#693, bei § 13b Abs. 1 #2181): Steuer auf die Parkkonten, siehe vorsteuerParken */
   vorsteuerNochNichtAbziehbar = false,
+  /** Interne Kostenstellen der Aufwands- oder Anlagenzeile */
+  kostenstellen: Pick<PostingLine, "kost1" | "kost2"> = {},
 ): PostingLine[] {
   // Privat genutzt ist bei einer GmbH keine Entnahme, sondern Arbeitslohn oder verdeckte Gewinnausschüttung
   if (hatPrivatteil(privateShare) && !privatZulaessig(rechtsform)) throw new RangeError("Privatanteil gibt es nur im Einzelunternehmen");
@@ -112,18 +118,31 @@ export function documentPosting(
       reverseCharge,
     );
   const expense = account ?? EXPENSE_CATEGORIES[category][kontenrahmen];
-  const lines: PostingLine[] = [];
-  let privatePart = 0;
-  for (const row of totals.taxes) {
-    const result = documentRatePosting(row, { expense, kontenrahmen, vorsteuerAbzug, privateShare, reverseCharge, parken });
-    lines.push(...result.lines);
-    privatePart += result.privatePart;
-  }
+  const rates = totals.taxes.map((row) => documentRatePosting(row, { expense, kontenrahmen, vorsteuerAbzug, privateShare, reverseCharge, parken }));
+  const lines: PostingLine[] = rates.flatMap((result) => result.lines.map((line) => (line.account === expense ? { ...line, ...kostenstellen } : line)));
+  const privatePart = rates.reduce((sum, result) => sum + result.privatePart, 0);
   // Der private Teil ist eine Entnahme; privat bezahlt heben sich Einlage und Entnahme insoweit auf
   if (privatePart !== 0) lines.push(side(accounts.privatentnahmen, privatePart, true, null));
-  const counter = payment === "privat" ? ownerAccount(kontenrahmen, rechtsform, "einlage") : payment === "kasse" ? accounts.kasse : accounts.verbindlichkeiten;
+  const counter = gegenkonto(payment, kontenrahmen, rechtsform);
   lines.push(side(counter, totals.gross, false, null));
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
+}
+
+/** Gegenkonto eines Belegs: Verbindlichkeiten (über die Bank), Kasse oder Privateinlage bzw. Gesellschafter-Verrechnungskonto */
+export function gegenkonto(payment: DocumentPayment, kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): string {
+  if (payment === "privat") return ownerAccount(kontenrahmen, rechtsform, "einlage");
+  return payment === "kasse" ? ACCOUNTS[kontenrahmen].kasse : ACCOUNTS[kontenrahmen].verbindlichkeiten;
+}
+
+/**
+ * Zahlung eines bar oder privat bezahlten Belegs, der zum Tag der Steuerentstehung gegen Verbindlichkeiten gebucht ist
+ * (#2147): Verbindlichkeiten an Kasse bzw. Privateinlage, zum Belegdatum. Beide Buchungen zusammen ergeben die Buchung
+ * „an Kasse“ bzw. „an Privateinlage“ eines Tages.
+ */
+export function belegZahlungPosting(betrag: Cents, payment: "privat" | "kasse", kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): PostingLine[] {
+  return [side(ACCOUNTS[kontenrahmen].verbindlichkeiten, betrag, true, null), side(gegenkonto(payment, kontenrahmen, rechtsform), betrag, false, null)].filter(
+    (line) => line.debit !== 0 || line.credit !== 0,
+  );
 }
 
 /** Eine Satzzeile: Privatnutzung, wirtschaftlicher Abzug und selbst geschuldete Steuer bleiben getrennt. */
@@ -142,16 +161,18 @@ function documentRatePosting(
   const { expense, kontenrahmen, vorsteuerAbzug, privateShare, reverseCharge, parken } = options;
   const accounts = ACCOUNTS[kontenrahmen];
   const lines: PostingLine[] = [];
-  let privatePart = 0;
   const baseSplit = satzAnteile(row.base, privateShare, row.rate, "base");
   const taxSplit = satzAnteile(row.tax, privateShare, row.rate, "tax");
-  if (reverseCharge && row.rate !== 0) {
+  const selbstGeschuldet = reverseCharge && row.rate !== 0;
+  if (selbstGeschuldet) {
     // § 13b und Erwerb: Die Bemessungsgrundlage zählt in Kz 46/84 bzw. 89/93 voll, auch der private Teil. Er steht
     // deshalb mit dem Steuerschlüssel auf den Entnahmen, damit das Journal die ganze Bemessungsgrundlage trägt (#542).
+    // Geparkt (#2181) ohne: Die Bemessungsgrundlage trägt dann die Umbuchung (steuer13bUmbuchung).
     const code = reverseCharge === "ig_erwerb" ? IG_ERWERB.code[vatRate(row.rate)] : REVERSE_CHARGE_IN[reverseCharge].code;
-    if (baseSplit.private !== 0) lines.push(side(accounts.privatentnahmen, baseSplit.private, true, code));
-    privatePart += taxSplit.private;
-  } else privatePart += baseSplit.private + taxSplit.private;
+    if (baseSplit.private !== 0) lines.push(side(accounts.privatentnahmen, baseSplit.private, true, parken ? null : code));
+  }
+  // Was nicht mit dem Steuerschlüssel auf den Entnahmen steht, bucht documentPosting in einer Summe darauf
+  const privatePart = selbstGeschuldet ? taxSplit.private : baseSplit.private + taxSplit.private;
   const { rate } = row;
   const base = baseSplit.business;
   const tax = taxSplit.business;
@@ -159,13 +180,18 @@ function documentRatePosting(
   const deductible = abziehbareSteuer(tax, anteil);
   if (reverseCharge) {
     const ige = reverseCharge === "ig_erwerb";
-    if (rate === 0) throw new RangeError(`${ige ? "Innergemeinschaftlicher Erwerb" : "§ 13b"}: Steuersatz muss 19 % oder 7 % sein`);
+    // Auch kein eigener Satz (#696): Die selbst geschuldete Steuer kennt nur 19 % und 7 %
+    if (rate !== 1900 && rate !== 700) throw new RangeError(`${ige ? "Innergemeinschaftlicher Erwerb" : "§ 13b"}: Steuersatz muss 19 % oder 7 % sein`);
     const code = ige ? IG_ERWERB.code[vatRate(rate)] : REVERSE_CHARGE_IN[reverseCharge].code;
-    if (base !== 0) lines.push(side(expense, base, true, code));
+    // Geparkt bis zur Ausführung (§ 13b Abs. 1, #2181): Aufwand ohne Steuerschlüssel, sonst zählte Kz 46 schon jetzt; die
+    // Steuer auf „Umsatzsteuer in Folgeperiode fällig“, die Vorsteuer daraus auf dem Zwischenkonto mit VSt13b
+    if (base !== 0) lines.push(side(expense, base, true, parken ? null : code));
     if (tax - deductible !== 0) lines.push(side(expense, tax - deductible, true, "keineVSt"));
+    const vorsteuerRc = parken ? accounts.vorsteuerNochNichtAbziehbar : accounts.vorsteuerRc;
     if (deductible !== 0)
-      lines.push(ige ? side(accounts.vorsteuerIge[vatRate(rate)], deductible, true, "VStIGE") : side(accounts.vorsteuerRc, deductible, true, "VSt13b"));
-    if (row.tax !== 0) lines.push(side(ige ? accounts.ustIge[vatRate(rate)] : accounts.ustRc, row.tax, false, code));
+      lines.push(ige ? side(accounts.vorsteuerIge[vatRate(rate)], deductible, true, "VStIGE") : side(vorsteuerRc, deductible, true, "VSt13b"));
+    const ustRc = parken ? accounts.ustRcNochNichtEntstanden : accounts.ustRc;
+    if (row.tax !== 0) lines.push(side(ige ? accounts.ustIge[vatRate(rate)] : ustRc, row.tax, false, code));
     return { lines, privatePart };
   }
   if (anteil === 0) {
@@ -178,7 +204,7 @@ function documentRatePosting(
   if (deductible !== 0) {
     // Geparkt (vorsteuerParken) steht die Vorsteuer bzw. ihre Minderung auf dem Zwischenkonto, mit Steuerschlüssel und
     // Bemessungsgrundlage
-    const konto = parken ? accounts.vorsteuerNochNichtAbziehbar : accounts.vorsteuer[vatRate(rate)];
+    const konto = parken ? accounts.vorsteuerNochNichtAbziehbar : inputTaxAccount(kontenrahmen, rate);
     lines.push(side(konto, deductible, true, code));
   }
   return { lines, privatePart };
@@ -214,8 +240,7 @@ function einfuhrumsatzsteuerPosting(
 ): PostingLine[] {
   const issues = einfuhrumsatzsteuerIssues(totals, vorsteuerAbzug, privateShare, reverseCharge);
   if (issues.length > 0) throw new RangeError(issues.join(". "));
-  const accounts = ACCOUNTS[kontenrahmen];
-  const counter = payment === "privat" ? ownerAccount(kontenrahmen, rechtsform, "einlage") : payment === "kasse" ? accounts.kasse : accounts.verbindlichkeiten;
+  const counter = gegenkonto(payment, kontenrahmen, rechtsform);
   return [side(EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen], totals.gross, true, "EUSt"), side(counter, totals.gross, false, null)].filter(
     (line) => line.debit !== 0 || line.credit !== 0,
   );

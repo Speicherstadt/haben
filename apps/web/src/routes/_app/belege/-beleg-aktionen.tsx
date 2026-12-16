@@ -1,20 +1,15 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { isDialogOpen } from "../../../components/ConfirmDialog.tsx";
-import { Kuerzel } from "../../../components/Kuerzel.tsx";
-import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { type Taste, useKuerzelText } from "../../../lib/tastatur.ts";
+import { type Ref, useImperativeHandle, useState } from "react";
+import { BELEG_BUCHEN_GRUPPE } from "../../../lib/tastenkuerzel.ts";
+import { useTastenkuerzel } from "../../../lib/use-tastenkuerzel.ts";
 import { bookDocumentFn, deleteDocumentFn, reextractDocument } from "../../../server/functions/documents.ts";
-import { readContinuePreference, subscribeContinuePreference, writeContinuePreference } from "./-beleg-weiter.ts";
+import { belegVerlangtGesellschafter } from "./-beleg-gesellschafter.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import { eintragenWort, type WortZiel } from "./-beleg-wort.ts";
 
-// Buchen, Löschen und neu Auslesen eines Belegs: Abläufe, Tastenkürzel und die Knopfleiste des Belegformulars
-
-/** Bucht wie ein Klick auf „Bestätigen und buchen“, auch aus einem Eingabefeld */
-export const BUCHEN_KUERZEL: readonly Taste[] = ["mod", "Enter"];
+// Buchen, Löschen und neu Auslesen eines Belegs: Abläufe und Tastenkürzel; die Knöpfe stehen im Seitenkopf (-beleg-head.tsx)
 
 /** Rückfragen und Abläufe zu Buchen, Löschen und neu Auslesen */
 export function useBelegAktionen(f: DocumentFormState, data: Detail) {
@@ -27,25 +22,34 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   const reextract = useServerFn(reextractDocument);
   const [confirming, setConfirming] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // Nach dem Buchen zum nächsten offenen Beleg oder hierbleiben (etwa für den Bankabgleich); gemerkt im Browser
-  // Der Server kennt die Wahl nicht und rendert „an“; im Browser gilt der gemerkte Wert
-  const continueAfterBooking = useSyncExternalStore(subscribeContinuePreference, readContinuePreference, () => true);
-
-  const bookNow = () => {
+  // GbR (#2540): Privat bezahlt oder mit Privatanteil gehört die Einlage bzw. Entnahme einem Gesellschafter
+  const gesellschafterNoetig = belegVerlangtGesellschafter({
+    gbr: data.gbrPartners !== null,
+    payment: f.payment,
+    privatanteilAmBeleg: data.privatanteilAmBeleg,
+    positionen: f.positionen,
+    basis: f.reverseCharge ? "netto" : f.basis,
+  });
+  const [partnerNumber, setPartnerNumber] = useState<number | undefined>(undefined);
+  /**
+   * Buchen; `weiter`: danach zum nächsten offenen Beleg („Buchen und weiter“ im Dialog, #1975), sonst auf dem Beleg
+   * bleiben, etwa für den Bankabgleich
+   */
+  const bookNow = (weiter: boolean) => {
     void run(async () => {
       await mitFeldfehlern(async () => {
         if (dirty) await persist();
-        await book({ data: doc.id });
+        await book({ data: { id: doc.id, gbrPartnerNumber: gesellschafterNoetig ? partnerNumber : undefined } });
       });
       // Weiter zum nächsten Beleg „Zu prüfen“; der gebuchte rückt in der Liste zu den gebuchten nach hinten
-      if (continueAfterBooking && navigation.nextOpenId) {
+      if (weiter && navigation.nextOpenId) {
         await navigate({ to: "/belege/$id", params: { id: navigation.nextOpenId } });
         return;
       }
       // Bis zum Ende neu laden: Die Felder bleiben bis zum Neuaufbau als gebuchter Beleg gesperrt (#1824)
       await router.invalidate({ sync: true });
       // Keiner mehr offen: Meldung mit Link zur Liste
-      if (continueAfterBooking) await navigate({ to: "/belege/$id", params: { id: doc.id }, search: { geprueft: true }, replace: true });
+      if (weiter) await navigate({ to: "/belege/$id", params: { id: doc.id }, search: { geprueft: true }, replace: true });
     });
   };
 
@@ -58,19 +62,17 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     });
   };
 
-  // Strg+Enter (Mac: ⌘+Enter) wie ein Klick auf „Bestätigen und buchen“, auch aus einem Eingabefeld; gebucht wird
+  // Strg+Enter (Mac: ⌘+Enter) wie ein Klick auf „Buchen“, auch aus einem Eingabefeld; gebucht wird
   // erst im Dialog, nicht mit einem zweiten Strg+Enter, das den Hinweis überginge
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (readOnly || isDialogOpen()) return;
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
-        event.preventDefault();
+  useTastenkuerzel(
+    BELEG_BUCHEN_GRUPPE,
+    {
+      buchen: () => {
         if (!busy && !running && pruefen()) setConfirming(true);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+      },
+    },
+    { aktiv: !readOnly },
+  );
 
   const onReextract = () =>
     run(async () => {
@@ -79,39 +81,50 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
       await router.invalidate({ sync: true });
     });
 
-  return { confirming, setConfirming, confirmingDelete, setConfirmingDelete, continueAfterBooking, bookNow, deleteNow, onReextract };
+  const gesellschafter = gesellschafterNoetig
+    ? {
+        partners: data.gbrPartners ?? [],
+        value: partnerNumber,
+        onChange: setPartnerNumber,
+      }
+    : null;
+  return {
+    confirming,
+    setConfirming,
+    confirmingDelete,
+    setConfirmingDelete,
+    weiterMoeglich: navigation.nextOpenId !== null,
+    gesellschafter,
+    // Ohne gewählten Gesellschafter bleibt „Buchen“ im Dialog gesperrt
+    buchenGesperrt: gesellschafterNoetig && partnerNumber === undefined,
+    bookNow,
+    deleteNow,
+    onReextract,
+  };
 }
 
-/** Knopfleiste unter dem Formular: Löschen, Speichern, Buchen, KI und die Wahl, danach weiterzugehen */
-export function BelegAktionen({ f, data, aktionen }: { f: DocumentFormState; data: Detail; aktionen: ReturnType<typeof useBelegAktionen> }) {
-  const buchenText = useKuerzelText(BUCHEN_KUERZEL);
-  const { notice, busy, running, dirty, pruefen } = f;
-  const { document: doc, aiAvailable } = data;
-  const { setConfirming, setConfirmingDelete, continueAfterBooking, onReextract } = aktionen;
-  return (
-    <div className="actions doc-actions">
-      {/* In der stehenden Leiste: davor läge die Meldung beim Scrollen hinter ihr. Jede Aktion mit Meldung sitzt hier */}
-      <NoticeBanner notice={notice} />
-      <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(true)} disabled={busy || running}>
-        Löschen
-      </button>
-      <button type="submit" className="btn" disabled={busy || running || !dirty}>
-        Speichern
-      </button>
-      <button type="button" className="btn btn-primary" onClick={() => pruefen() && setConfirming(true)} disabled={busy || running} title={buchenText}>
-        Bestätigen und buchen
-      </button>
-      {aiAvailable && doc.mimeType !== "application/xml" && doc.mimeType !== "image/heic" && (
-        <MoreActionsMenu items={[{ key: "ki", label: "Mit KI neu auslesen", disabled: busy || running, onSelect: () => void onReextract() }]} />
-      )}
-      <label className="checkbox small" style={{ flexBasis: "100%" }}>
-        <input type="checkbox" checked={continueAfterBooking} onChange={(e) => writeContinuePreference(e.target.checked)} />
-        Nach dem Buchen zum nächsten offenen Beleg
-      </label>
-      <span className="small muted pointer-fine" style={{ flexBasis: "100%" }}>
-        Tastatur: <Kuerzel tasten={BUCHEN_KUERZEL} /> bucht, <Kuerzel tasten={["J"]} /> und <Kuerzel tasten={["K"]} /> wechseln den Beleg,{" "}
-        <Kuerzel tasten={["Esc"]} /> führt zurück zur Liste.
-      </span>
-    </div>
-  );
+/**
+ * Was der Seitenkopf am Formular auslöst. Das Formular baut sich nach dem Speichern mit `key` neu auf (#1824), der Kopf
+ * und der Beleg daneben nicht: Sonst lüde das PDF bei jedem Speichern neu. Speichern geht über `form="beleg-form"`.
+ */
+export type BelegFormApi = {
+  book: () => void;
+  delete: () => void;
+  reextract: () => void;
+  /** Ein angeklicktes Wort der Vorschau in das Feld; false, wenn es dort nicht hineinpasst (#2289) */
+  einfuegen: (ziel: WortZiel, wort: string) => boolean;
+};
+
+export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentFormState, aktionen: ReturnType<typeof useBelegAktionen>) {
+  const { pruefen } = f;
+  const { setConfirming, setConfirmingDelete, onReextract } = aktionen;
+  useImperativeHandle(api, () => ({
+    book: () => {
+      // Der Knopf bleibt aktiv; fehlt etwas, springt der Fokus zum ersten Problem (useSubmitCheck)
+      if (pruefen()) setConfirming(true);
+    },
+    delete: () => setConfirmingDelete(true),
+    reextract: () => void onReextract(),
+    einfuegen: (ziel, wort) => eintragenWort(f, ziel, wort),
+  }));
 }

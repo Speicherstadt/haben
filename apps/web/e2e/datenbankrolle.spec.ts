@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,7 +11,7 @@ import { databaseUrlFuer } from "./durchlaeufe.ts";
 test("der Server verbindet sich mit der eingeschränkten App-Anmeldung", async ({ request }) => {
   test.skip(!process.env.E2E_APP_DATABASE_URL, "braucht E2E_APP_DATABASE_URL für den eingeschränkten App-Modus");
   const appRole = decodeURIComponent(new URL(process.env.E2E_APP_DATABASE_URL!).username);
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   try {
     const response = await request.get("/login");
     expect(response.status()).toBeLessThan(500);

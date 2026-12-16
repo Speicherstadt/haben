@@ -1,4 +1,4 @@
-import { ANGABEN_FELDER } from "@firsttris/gobd-kern/verfahrensdoku";
+import { ANGABEN_FELDER } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import type { FormEvent } from "react";

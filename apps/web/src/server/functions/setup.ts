@@ -6,13 +6,15 @@ import { listCustomPages } from "../modules/eigene-seiten/index.ts";
 import { firmaInNavigation, navMark } from "../../lib/navigation.ts";
 import { hasEmployees } from "../modules/lohn/index.ts";
 import { type Company, loadCompany, loadEinrichtung, logoInfo } from "../modules/stammdaten/index.ts";
+import { ausblendungLesen } from "../../lib/bereiche.ts";
 import { fragenFehlen, type OffeneFrage } from "../../lib/einrichtung.ts";
-import { env } from "../env.ts";
+import { betreiberAngaben, env } from "../env.ts";
 import { andereFirmen } from "../../lib/firmen.ts";
 import { oidcPublicConfig } from "../oidc.ts";
 import { ssoInitialized } from "../sso-callback.ts";
 import { ssoOnly, ssoSitzungAbgelaufen } from "../sso-policy.ts";
 import { sessionUser } from "../rollen.ts";
+import { today } from "../today.ts";
 
 /** Eingerichtet heißt im Standardmodus: es gibt ein Konto. Im SSO-Modus: ein Inhaber hat sich für diesen Issuer angemeldet. */
 async function initialized(): Promise<boolean> {
@@ -31,7 +33,7 @@ function einrichtungFuerNavigation(
     firmendatenGespeichert: company.companySavedAt !== null,
     firmenname: company.name,
   });
-  return { ausgeblendet: einrichtung?.ausgeblendeteBereiche ?? [], einrichtung: { fehlt, offen: einrichtung?.offen ?? [] } };
+  return { ausgeblendet: ausblendungLesen(einrichtung?.ausgeblendeteBereiche ?? []), einrichtung: { fehlt, offen: einrichtung?.offen ?? [] } };
 }
 
 /** Öffentlich: Betriebsart, ob Haben schon eingerichtet ist und ob jemand angemeldet ist. */
@@ -50,12 +52,26 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
   const logo = company?.navLogo ? await logoInfo() : null;
   return {
     oidc: oidcPublicConfig(),
+    // Öffentlich, auch vor der Anmeldung: nur die vier Angaben des Betreibers (#949), `null` ohne HABEN_BETREIBER_*
+    betreiber: betreiberAngaben(),
     initialized: init,
-    user: user ? { name: user.name, email: user.email, role: user.role } : null,
+    user: user
+      ? {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          nurPasskey: user.nurPasskey,
+          mitPasskey: user.mitPasskey,
+          ssoExpiresAt: user.ssoExpiresAt,
+        }
+      : null,
     // Frist abgelaufen (#2048): die App führt dann zur Anmeldung, die von selbst startet und auf dieselbe Seite zurückkehrt
     sitzungAbgelaufen: ssoSitzungAbgelaufen(headers, user !== null),
     // Für die Navigation: eine GmbH oder UG hat keine Pauschalen; erst nach der Anmeldung
     rechtsform: company?.rechtsform ?? null,
+    bilanzAbJahr: company?.bilanzAbJahr ?? null,
+    bilanzEinstieg: company?.bilanzEinstieg ?? null,
     // Nummern der Konten vor den Kategorien (#1438)
     kontenrahmen: company?.kontenrahmen ?? null,
     // Mehrere Firmen (#504): in welcher Instanz man gerade arbeitet, für alle Rollen dieser Instanz
@@ -72,5 +88,7 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     firmen: user ? andereFirmen(env().HABEN_FIRMEN, env().BETTER_AUTH_URL, user.role) : [],
     // Mit Firmenportal (#504, Stufe 2) führt „Zum Firmenportal“ dorthin, ebenfalls nur für den Inhaber
     firmenportal: inhaber ? (env().HABEN_FIRMENPORTAL_URL ?? null) : null,
+    // Heutiger Tag in Deutschland, für Vorgaben und Grenzen von Datumsfeldern (`lib/heute.ts`); vom Server, damit Server und Browser denselben Tag rendern
+    heute: today(),
   };
 });

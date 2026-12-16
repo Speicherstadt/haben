@@ -34,6 +34,15 @@ describe("Wirksame Rolle je Betriebsart", () => {
     expect(effectiveRole({ oidcIssuer: ISSUER, ssoRole: "inhaber", ssoExpiresAt: soon() }, { role: "inhaber" })).toBeNull();
   });
 
+  it("verlangt bei aktivierter 2FA einen bestätigten Passkey oder den zweiten Schritt der Passwort-Anmeldung", async () => {
+    const { effectiveRole } = await policy(false);
+    for (const role of ["inhaber", "steuerberatung"]) {
+      expect(effectiveRole({}, { role, twoFactorEnabled: true })).toBeNull();
+      expect(effectiveRole({ twoFactorVerified: false }, { role, twoFactorEnabled: true })).toBeNull();
+      expect(effectiveRole({ twoFactorVerified: true }, { role, twoFactorEnabled: true })).toBe(role);
+    }
+  });
+
   it("nimmt im SSO-Modus nur die bestätigte externe Rolle dieses Issuers, nie die lokale", async () => {
     const { effectiveRole } = await policy(true);
     expect(effectiveRole({ oidcIssuer: ISSUER, ssoRole: "steuerberatung", ssoExpiresAt: soon() }, { role: "inhaber" })).toBe("steuerberatung");
@@ -69,6 +78,9 @@ describe("Endpunkte je Betriebsart", () => {
     "/passkey/generate-register-options",
     "/passkey/verify-authentication",
     "/sign-in/passkey",
+    "/two-factor/enable",
+    "/two-factor/verify-totp",
+    "/two-factor/verify-backup-code",
     "/link-social",
     "/unlink-account",
     "/get-access-token",

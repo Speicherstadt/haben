@@ -2,8 +2,9 @@ import { filePickerPruefen } from "./dateiauswahl.ts";
 import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
+import { MONTHS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
 import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer, ENABLE_BANKING_PORT } from "./durchlaeufe.ts";
 import {
@@ -13,19 +14,22 @@ import {
   faktenZeigen,
   kontoVerbinden,
   durchlaufSeite,
-  gehe,
   kontrasteInThemes,
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
   randImDialog,
+  searchCombobox,
+  trefferliste,
 } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
+import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { aufgeklappt, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * Einkommensteuer und Finanzamt, Einstellungen ohne eigene Daten (Cache-Header, Änderungsprotokoll, Versionen,
+ * Finanzamt, Einstellungen ohne eigene Daten (Cache-Header, Änderungsprotokoll, Versionen,
  * Postfach, Kontoabruf), Fristen, Pauschalen, Monatsauswahl und Jahreserklärung. Beginnt mit dem Abzug nach Einrichtung
  * und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
@@ -65,259 +69,6 @@ async function enableBankingAttrappe(): Promise<Server> {
   await new Promise<void>((resolve) => server.listen(ENABLE_BANKING_PORT, "127.0.0.1", resolve));
   return server;
 }
-
-test("Anlage N: Arbeitslohn des Ehegatten in der Einkommensteuer", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const n = form.getByRole("group", { name: "Anlage N · Erika" });
-  // Die Anlage N steht in zugeklappten est-Blöcken (#869): vor dem Ausfüllen aufklappen
-  const aufklappen = async () => {
-    await n.first().waitFor({ state: "attached" });
-    await page.evaluate(() => {
-      document.querySelectorAll("details").forEach((d) => {
-        d.open = true;
-      });
-    });
-  };
-  await aufklappen();
-  await n.getByLabel("Erika hatte Arbeitslohn aus einer Anstellung").check();
-  await aufklappen();
-  const lstb = n.getByRole("group", { name: "Lohnsteuerbescheinigung 1 · Erika" });
-  await lstb.getByLabel("Steuerklasse").selectOption("4");
-  await lstb.getByLabel("Nr. 3 Bruttoarbeitslohn", { exact: true }).fill("42.000,00");
-  await lstb.getByLabel("Nr. 4 Lohnsteuer", { exact: true }).fill("6.123,40");
-  await lstb.getByLabel("Nr. 23a Rentenversicherung Arbeitnehmer", { exact: true }).fill("3.906,00");
-  await lstb.getByLabel("Nr. 22a Rentenversicherung Arbeitgeber", { exact: true }).fill("3.906,00");
-  await lstb.getByLabel("Nr. 25 Krankenversicherung", { exact: true }).fill("3.412,00");
-  const wk = n.getByRole("group", { name: "Werbungskosten · Erika" });
-  await wk.getByLabel("Erste Tätigkeitsstätte (PLZ, Ort, Straße)").fill("77815 Bühl, Industriestraße 4");
-  await wk.getByLabel("Tage dort").fill("200");
-  await wk.getByLabel("Einfache Entfernung in km").fill("25");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await expect(form.getByText(/N \(Erika\)/)).toBeVisible();
-  await expect(form.getByText("Bereits einbehalten (Lohnsteuer, Soli, KiSt)")).toBeVisible();
-  await expect(form.getByText("6.123,40\u00a0€").first()).toBeVisible();
-});
-
-test("Anlage N: zugeklappte Werbungskosten nennen auch die Wege zur Arbeit", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const n = page.getByRole("form", { name: "Angaben zur Einkommensteuer" }).getByRole("group", { name: "Anlage N · Erika" });
-  await n.locator("summary").first().click();
-  // Gespeichert sind aus dem Test davor nur Tätigkeitsstätte, Tage und Entfernung
-  await expect(n.locator("summary").filter({ hasText: "Werbungskosten" })).not.toContainText("nichts eingetragen");
-});
-
-test("Anlage N: Pflichtfeld im zugeklappten Block wird beim Speichern sichtbar", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const n = form.getByRole("group", { name: "Anlage N · Erika" });
-  await n.locator("summary").first().click();
-  await n.getByRole("button", { name: "Weitere Lohnsteuerbescheinigung" }).click();
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  // Die neue Bescheinigung steht zugeklappt; ohne Aufklappen kann der Browser das leere Pflichtfeld nicht zeigen,
-  // und das Speichern bleibt ohne jede Rückmeldung stehen
-  const brutto = n.getByRole("group", { name: "Lohnsteuerbescheinigung 2 · Erika" }).getByLabel("Nr. 3 Bruttoarbeitslohn", { exact: true });
-  await expect(brutto).toBeFocused();
-  // Die Meldung steht am Feld (#1277)
-  await expect(brutto).toHaveAccessibleDescription("Trag den Bruttoarbeitslohn ein, etwa 42.000,00.");
-});
-
-test("Vorsorgeaufwand: Rürup, Wahlleistungen und Zuschüsse überstehen das Speichern (#943)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  // Über den Blocktitel, nicht über den Text: der Anlage-N-Block nennt die Vorsorgeaufwand-Zeilen ebenfalls.
-  const block = () => form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Vorsorgeaufwand$/ }) });
-  // Bei Zusammenveranlagung stehen die Felder beider Personen im Block; die der steuerpflichtigen Person trägt „a-“.
-  const feld = (name: string) => block().locator(`input[name="a-${name}"]`);
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("basisrente")).toHaveAccessibleName("Zertifizierte Basisrente (Rürup)");
-  await feld("basisrente").fill("3.000,00");
-  await feld("pkvWahlleistungen").fill("1.200,00");
-  await feld("agZuschussKv").fill("3.000,00");
-  await feld("agZuschussPv").fill("200,00");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await expect(block().locator("summary")).toContainText(/4\.200,00\s€/);
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  // Nach dem Neuladen trägt der Blocktitel die Summe; die Blöcke starten zugeklappt, also aufklappen.
-  await expect(block().locator("summary")).toContainText(/4\.200,00\s€/);
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("basisrente")).toHaveValue("3.000,00");
-  await expect(feld("pkvWahlleistungen")).toHaveValue("1.200,00");
-  await expect(feld("agZuschussKv")).toHaveValue("3.000,00");
-  await expect(feld("agZuschussPv")).toHaveValue("200,00");
-});
-
-test("Vorsorgeaufwand: Zuschüsse zur gesetzlichen KV (Nr. 24 a) und zur Pflegeversicherung (Nr. 24 c) speichern (#1009)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const block = () => form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Vorsorgeaufwand$/ }) });
-  const feld = (name: string) => block().locator(`input[name="a-${name}"]`);
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("agZuschussGkv")).toHaveAccessibleName("Arbeitgeberzuschuss zur gesetzlichen KV");
-  // Nr. 24 c gilt auch für freiwillig gesetzlich Versicherte (E2003907: „Gesetzliche Pflegeversicherung laut Nr. 24 c“)
-  await expect(feld("agZuschussPv")).toHaveAccessibleName("Arbeitgeberzuschuss zur Pflegeversicherung");
-  await feld("agZuschussGkv").fill("840,00");
-  await feld("agZuschussPv").fill("120,00");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("agZuschussGkv")).toHaveValue("840,00");
-  await expect(feld("agZuschussPv")).toHaveValue("120,00");
-});
-
-test("Einkommensersatzleistungen: eintragen, speichern, nach dem Neuladen wieder da (#941)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const block = () =>
-    form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Einkommensersatzleistungen \(Progressionsvorbehalt\)$/ }) });
-  // Bei Zusammenveranlagung stehen die Felder beider Personen im Block; die der steuerpflichtigen Person trägt „a-“.
-  const feld = (art: string) => block().locator(`input[name="erst-a-${art}"]`);
-  // Ohne gespeicherte Leistungen bleibt der Block zu; die Felder sind erst nach dem Aufklappen sichtbar.
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("Elterngeld")).toHaveAccessibleName("Elterngeld");
-  await feld("Elterngeld").fill("1.200,40");
-  await feld("Krankengeld").fill("480");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await expect(block().locator("summary")).toContainText(/1\.680,40\s€/);
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  // Nach dem Neuladen trägt der Blocktitel die Summe; der Block startet trotzdem zugeklappt wie die anderen (#1086)
-  await expect(block().locator("summary")).toContainText(/1\.680,40\s€/);
-  await expect(block()).not.toHaveAttribute("open");
-  await block().locator("summary").click();
-  await expect(feld("Elterngeld")).toHaveValue("1.200,40");
-  await expect(feld("Krankengeld")).toHaveValue("480,00");
-  await expect(feld("Arbeitslosengeld")).toHaveValue("");
-});
-
-test("Einkommensteuer: Kinder, Angaben des Ehegatten und ungültige Beträge beim Speichern", async () => {
-  // Spätere Tests öffnen dasselbe Jahr; damit sie es vorfinden wie ohne diesen Test, kommen die gespeicherten Angaben am Ende unverändert zurück
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const vorher = await sql`select * from income_tax_inputs where year = ${YEAR - 1}`;
-  try {
-    await go(`/jahreserklaerung/${YEAR - 1}`);
-    const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-    const feld = (name: string) => form.locator(`input[name="${name}"]`);
-    const kinder = form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Kinder$/ }) });
-    const kind = form.getByRole("group", { name: "Kind 1" });
-    const aufklappen = () =>
-      form.evaluate((f) => {
-        for (const block of f.querySelectorAll("details")) block.open = true;
-      });
-    const neuLaden = async () => {
-      await page.reload();
-      await page.waitForLoadState("networkidle");
-      await aufklappen();
-    };
-    await aufklappen();
-    await expect(kinder.locator("summary")).toContainText("keine");
-    await form.getByRole("button", { name: "+ Kind hinzufügen" }).click();
-    await kind.getByLabel("Vorname").fill("Lena");
-    await kind.getByLabel("Geburtsdatum").fill(`${YEAR - 10}-04-12`);
-    await kind.getByLabel("Familienkasse").fill("Familienkasse Baden-Württemberg West");
-    await kind.getByLabel("Kinderbetreuungskosten (€)").fill("viel");
-    // Bei Zusammenveranlagung tragen die Felder des Ehegatten „b-“
-    await feld("b-rv").fill("2.400,00");
-    await feld("erst-b-Elterngeld").fill("900");
-    await feld("kapMit").fill("350,00");
-    await form.getByLabel("Günstigerprüfung beantragen").check();
-    await feld("handwerker").fill("800");
-    await feld("spenden").fill("12€50");
-    // Zugeklappt: Ein Fehler darin klappt den Block beim Speichern wieder auf (#1277)
-    const sonderausgaben = form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Sonderausgaben und Belastungen$/ }) });
-    await sonderausgaben.locator("summary").click();
-    await expect(feld("spenden")).toBeHidden();
-    await form.getByRole("button", { name: "Angaben speichern" }).click();
-    // Je Feld die Meldung, der Fokus im ersten Feld mit Fehler, gespeichert ist nichts (#1277)
-    const meldung = "Trag den Betrag ein, etwa 1.234,56, oder lass das Feld leer.";
-    await expect(feld("spenden")).toBeFocused();
-    await expect(feld("spenden")).toHaveAccessibleDescription(`an steuerbegünstigte Empfänger im Inland ${meldung}`);
-    await expect(kind.getByLabel("Kinderbetreuungskosten (€)")).toHaveAccessibleDescription(meldung);
-    await expect(feld("handwerker")).not.toHaveAttribute("aria-invalid");
-    await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toHaveCount(0);
-    expect(await sql`select data from income_tax_inputs where year = ${YEAR - 1}`).toEqual(vorher.map(({ data }) => ({ data })));
-    await feld("spenden").fill("12,00");
-    await kind.getByLabel("Kinderbetreuungskosten (€)").fill("1.500,00");
-    await form.getByRole("button", { name: "Angaben speichern" }).click();
-    await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-
-    await neuLaden();
-    await expect(kinder.locator("summary")).toContainText("1 Kind");
-    await expect(kind.getByLabel("Vorname")).toHaveValue("Lena");
-    await expect(kind.getByLabel("Geburtsdatum")).toHaveValue(`${YEAR - 10}-04-12`);
-    await expect(kind.getByLabel("Familienkasse")).toHaveValue("Familienkasse Baden-Württemberg West");
-    await expect(kind.getByLabel("Kinderbetreuungskosten (€)")).toHaveValue("1.500,00");
-    await expect(feld("b-rv")).toHaveValue("2.400,00");
-    await expect(feld("erst-b-Elterngeld")).toHaveValue("900,00");
-    await expect(feld("kapMit")).toHaveValue("350,00");
-    await expect(form.getByLabel("Günstigerprüfung beantragen")).toBeChecked();
-    await expect(feld("handwerker")).toHaveValue("800,00");
-    await expect(feld("spenden")).toHaveValue("12,00");
-
-    await kind.getByRole("button", { name: "Kind entfernen" }).click();
-    await form.getByRole("button", { name: "Angaben speichern" }).click();
-    await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-    await neuLaden();
-    await expect(kinder.locator("summary")).toContainText("keine");
-    await expect(kind).toHaveCount(0);
-  } finally {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e-test', true)`;
-      await tx`delete from income_tax_inputs where year = ${YEAR - 1}`;
-      for (const row of vorher) {
-        await tx`insert into income_tax_inputs (year, data, updated_at) values (${row.year}, ${JSON.stringify(row.data)}::jsonb, ${row.updated_at})`;
-      }
-    });
-    await sql.end();
-  }
-});
-
-test("Finanzamt: Hinweis nur auf weggelassene Vorjahresleistungen (#1008)", async () => {
-  const jahr = currentYear();
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const vorher = await sql`select * from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
-  const hinweis = `Einkommensersatzleistungen aus ${jahr - 1} sind in dieser Schätzung für ${jahr} nicht enthalten.`;
-  const basis = page.getByRole("region", { name: `Einkommensteuer-Vorauszahlungen ${jahr}` });
-  const angaben = { vorsorge: { a: {} }, sonderausgaben: {}, haushaltsnah: {}, kinder: [] };
-  const speichern = async (year: number, ersatzleistungen: Record<string, { art: string; betrag: number }[]>) => {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e-test', true)`;
-      await tx`insert into income_tax_inputs (year, data) values (${year}, ${JSON.stringify({ ...angaben, ersatzleistungen })}::jsonb)
-        on conflict (year) do update set data = excluded.data`;
-    });
-    await go("/finanzamt");
-    await expect(basis).toBeVisible();
-  };
-  try {
-    await sql`delete from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
-    await speichern(jahr - 1, { b: [{ art: "Krankengeld", betrag: 600_000 }] });
-    await expect(basis).toContainText(hinweis);
-    await expect(basis.getByRole("link", { name: "Angaben bearbeiten" })).toHaveAttribute("href", `/jahreserklaerung/${jahr}`);
-    for (const leistungen of [{}, { a: [], b: [] }, { a: [{ art: "Elterngeld", betrag: 0 }] }]) {
-      await speichern(jahr - 1, leistungen);
-      await expect(basis).not.toContainText(hinweis);
-    }
-    await speichern(jahr - 1, { a: [{ art: "Elterngeld", betrag: 1_000_000 }] });
-    await expect(basis).toContainText(hinweis);
-    await speichern(jahr, { a: [{ art: "Elterngeld", betrag: 1_000_000 }] });
-    await expect(basis).not.toContainText(hinweis);
-  } finally {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e-test', true)`;
-      await tx`delete from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
-      for (const row of vorher) {
-        await tx`insert into income_tax_inputs (year, data, updated_at) values (${row.year}, ${JSON.stringify(row.data)}::jsonb, ${row.updated_at})`;
-      }
-    });
-    await sql.end();
-  }
-});
 
 test("Seiten nur von derselben Origin einbettbar", async () => {
   // Clickjacking-Schutz kommt von der App selbst, damit der Proxy SAMEORIGIN statt DENY setzen kann
@@ -429,7 +180,7 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
   await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Datenbankzugriff", exact: true });
   await expect(card).toBeVisible();
-  const sql = postgres(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
+  const sql = testClient(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
   try {
     const [connection] = await sql<{ role: string; login_role: string }[]>`select current_user as role, session_user as login_role`;
     await expect(card.locator("dt")).toHaveText(["Aktuelle Rolle", "Anmelderolle"]);
@@ -454,30 +205,36 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
 });
 
 test("Änderungsprotokoll: Kontenkollisionen getrennt von Manipulation melden (#787)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     // Bestand, dessen Nummern erst eine spätere Haben-Version reserviert hat; auch archivierte Konten wirken weiter.
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, archived_at, created_by)
       values ('SKR03', '4920', 'Eigene Software 03', 'software', null, 'test-user'),
-        ('SKR04', '6805', 'Eigene Software 04', 'software', now(), 'test-user')`;
+        ('SKR04', '6805', 'Eigene Software 04', 'software', now(), 'test-user'),
+        ('SKR03', '4571', 'Leasing Transporter', 'kfzBetrieb', null, 'test-user')`;
     await go("/einstellungen?bereich=betrieb");
     const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
     await card.getByRole("button", { name: "Kette prüfen" }).click();
-    await expect(card.getByRole("status")).toContainText("2 Kontenkollisionen");
+    await expect(card.getByRole("status")).toContainText("3 Kontenkollisionen");
     await expect(card.getByRole("status")).toHaveClass(/banner-info/);
     await expect(card.getByRole("alert")).toHaveCount(0);
     const collisions = card.getByRole("region", { name: "Kontenkollisionen" });
     await expect(collisions).toContainText("SKR03 · 4920 · Eigene Software 03");
     await expect(collisions).toContainText("SKR04 · 6805 · Eigene Software 04");
+    // Unterkonto von „Mietleasing Kfz“ unter einer Kategorie außerhalb der Gruppe (#1348)
+    await expect(collisions).toContainText("SKR03 · 4571 · Leasing Transporter");
+    await expect(collisions).toContainText(
+      "Elternkategorie Kfz: Laden, Tanken, Wartung (4530); die Gewerbesteuer rechnet die Nummer hinzu: Miete, Pacht und Leasing beweglicher Wirtschaftsgüter (§ 8 Nr. 1 d)",
+    );
     await expect(collisions).toContainText("Archivieren allein löst die Kollision nicht");
   } finally {
-    await sql`delete from own_accounts where created_by = 'test-user' and name in ('Eigene Software 03', 'Eigene Software 04')`;
+    await sql`delete from own_accounts where created_by = 'test-user' and name in ('Eigene Software 03', 'Eigene Software 04', 'Leasing Transporter')`;
     await sql.end();
   }
 });
 
 test("Änderungsprotokoll: Dateien prüfen meldet eine fehlende Belegdatei (#857)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const sha256 = "e2e0".repeat(16);
   const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
   try {
@@ -526,6 +283,22 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await expect(page.getByText("Belege per E-Mail: Server nicht erreichbar.")).toBeVisible();
 });
 
+test("Belege per E-Mail: Microsoft 365 braucht zuerst den Versand über Microsoft 365", async () => {
+  await go("/einstellungen?bereich=email");
+  const card = page.getByRole("form", { name: "Belege per E-Mail" });
+  await card.getByLabel("Zugang", { exact: true }).selectOption("graph");
+  // Statt Server und Passwort nur die Adresse des Postfachs
+  await expect(card.getByLabel("IMAP-Server")).toHaveCount(0);
+  await expect(card.getByRole("status")).toContainText("Richte zuerst unter E-Mail-Versand den Versand über Microsoft 365 ein.");
+  await card.getByLabel("Postfach", { exact: true }).fill("rechnungen@mustermann.example");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  // Der Fehler des letzten Abrufs aus dem Test davor steht ebenfalls als Meldung in der Karte
+  await expect(card.getByRole("alert").filter({ hasText: "Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand." })).toBeVisible();
+  // Zurück zu IMAP: die Felder für Server und Passwort sind wieder da
+  await card.getByLabel("Zugang", { exact: true }).selectOption("imap");
+  await expect(card.getByLabel("IMAP-Server")).toBeVisible();
+});
+
 test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel wird abgelehnt", async () => {
   await go("/bank");
   // Ohne Zugang zu Enable Banking steht der Weg im Dialog ausgegraut, mit Grund und Link zu den Einstellungen (#1951)
@@ -540,8 +313,22 @@ test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel w
   // Der Link im Grund führt zur Einrichtung
   await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
 
-  await page.waitForURL("**/einstellungen?bereich=bank");
+  await expect(wie).not.toBeVisible();
   const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  // Nach dem Verblassen funktioniert derselbe Weg erneut, auch wenn die Karte wieder eingeklappt wurde
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
+  await expect(card.getByLabel("Application ID")).not.toBeVisible();
+  await kontoVerbinden(page, "Bank hinzufügen");
+  await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
+  await expect(wie).not.toBeVisible();
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  // Die Redirect URL steht in der Erklärung hinter dem Fragezeichen
+  await card.getByRole("button", { name: "Was ist der automatische Kontoabruf?" }).click();
   await expect(card.getByText("/api/bank/callback")).toBeVisible();
   // Die Application ID kommt aus dem Dateinamen der .pem
   await card
@@ -557,6 +344,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
   try {
     await go("/einstellungen?bereich=bank");
     const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     await card.getByLabel("Privater Schlüssel (.pem)").setInputFiles({
       name: "0b7c3f1e-1234-4abc-9def-0123456789ab.pem",
@@ -618,6 +406,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
 
     // Zugang wieder entfernen, damit die folgenden Tests die Bankseite wie zuvor sehen
     await go("/einstellungen?bereich=bank");
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     await card.getByRole("button", { name: "Entfernen" }).click();
     await bestaetigen(page, "Entfernen");
     await expect(card.getByLabel("Privater Schlüssel (.pem)")).toBeVisible();
@@ -629,20 +418,26 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
 test("Farbe und Modus wechseln, bleiben nach dem Neuladen, Version unten in der Navigation", async () => {
   await go("/");
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
-  // Die eingeklappte Leiste steht verborgen daneben im DOM, mit eigener Auswahl von Farbe und Modus
-  const farbe = nav.getByLabel("Farbe").filter({ visible: true });
-  const modus = nav.getByLabel("Modus").filter({ visible: true });
+  // Die eingeklappte Leiste steht verborgen daneben im DOM, mit eigenem Feld „Darstellung“
+  const themeField = nav.getByRole("combobox", { name: "Darstellung" }).filter({ visible: true });
+  /** Farbe und Modus aus den beiden Spalten der Liste wählen (e2e/theme-picker.spec.ts prüft die Liste selbst) */
+  const pickTheme = async (color: string, mode: string) => {
+    await themeField.click();
+    await expect(themeField).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("listbox", { name: "Farbe" }).getByRole("option", { name: color }).click();
+    await page.getByRole("listbox", { name: "Modus" }).getByRole("option", { name: mode }).click();
+    await page.keyboard.press("Escape");
+    await expect(themeField).toHaveText(`${color} · ${mode}`);
+  };
   await expect(nav.getByRole("link", { name: /^Haben \d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/ })).toBeVisible();
   const html = page.locator("html");
-  await farbe.selectOption("pflaume");
-  await modus.selectOption("dunkel");
+  await pickTheme("Pflaume", "Dunkel");
   await expect(html).toHaveAttribute("data-theme", "pflaume");
   await expect(html).toHaveAttribute("data-mode", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "pflaume");
   await expect(html).toHaveAttribute("data-mode", "dark");
-  await expect(farbe).toHaveValue("pflaume");
-  await expect(modus).toHaveValue("dunkel");
+  await expect(themeField).toHaveText("Pflaume · Dunkel");
   // Die Browserleiste am Handy nimmt die Farbe der Navigation, auch nach einem Seitenwechsel
   const themeColor = page.locator('meta[name="theme-color"]');
   const navFarbe = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--nav").trim());
@@ -651,8 +446,9 @@ test("Farbe und Modus wechseln, bleiben nach dem Neuladen, Version unten in der 
   await nav.getByRole("link", { name: "Rechnungen", exact: true }).filter({ visible: true }).click();
   await page.waitForURL(/\/rechnungen$/);
   await expect(themeColor).toHaveAttribute("content", await navFarbe());
-  await farbe.selectOption("wald");
-  await modus.selectOption("hell");
+  // Nach dem Seitenwechsel legt die App den Fokus auf den Inhalt; käme das nach dem Öffnen, schlösse es die Liste
+  await expect(page.locator("#inhalt")).toBeFocused();
+  await pickTheme("Wald", "Hell");
   await expect(html).toHaveAttribute("data-theme", "wald");
   await expect(html).toHaveAttribute("data-mode", "light");
   await expect(themeColor).toHaveAttribute("content", "#16211c");
@@ -719,7 +515,6 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
   expect(vorher.vorauszahlungen).toBeGreaterThan(0);
   expect(vorher.voranmeldungen).toBeGreaterThan(0);
 
-  // Zusammenveranlagung aus „Steuerdaten hinterlegen“: ein Kästchen für beide, der Ehegatte bleibt
   await go("/einstellungen?bereich=persoenlich");
   const taxpayer = page.getByRole("form", { name: "Persönliche Angaben" });
   const kaestchen = taxpayer.getByRole("checkbox", { name: "Keine Einkommensteuer-Vorauszahlungen festgesetzt" });
@@ -731,8 +526,6 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
 
   await go("/einstellungen?bereich=persoenlich");
   await expect(kaestchen).toBeChecked();
-  await expect(taxpayer.getByLabel("Art")).toHaveValue("zusammen");
-  await expect(taxpayer.getByRole("group", { name: "Ehegatte (Person B)" }).getByLabel("Vorname")).toHaveValue("Erika");
   expect(await zaehlen()).toEqual({ vorauszahlungen: 0, voranmeldungen: vorher.voranmeldungen });
 
   // Abgewählt sind die Hinweise wieder da, für die folgenden Tests wie vorher
@@ -753,20 +546,20 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   await homeoffice.getByRole("button", { name: "72,00\u00a0€ buchen" }).click();
   await expect(neu.getByRole("status")).toHaveText("Homeoffice-Pauschale über 72,00\u00a0€ gebucht.");
 
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Anlass und Ziel", { exact: true }).fill("Workshop Nordwerk, Karlsruhe");
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("42,5");
   await fahrt.getByRole("button", { name: "25,50\u00a0€ buchen" }).click();
   await expect(neu.getByRole("status")).toHaveText("Fahrt über 25,50\u00a0€ gebucht.");
 
-  await neu.getByRole("radio", { name: "Verpflegung", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
-  await verpflegung.getByLabel("Frühstück", { exact: true }).check();
-  await verpflegung.getByRole("button", { name: "22,40\u00a0€ buchen" }).click();
-  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 22,40\u00a0€ gebucht.");
+  await expect(verpflegung.getByRole("checkbox")).toHaveCount(0);
+  await verpflegung.getByRole("button", { name: "28,00\u00a0€ buchen" }).click();
+  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 28,00\u00a0€ gebucht.");
 
   const liste = page.getByRole("region", { name: /^Eingetragen in/ });
   await expect(liste.getByRole("row")).toHaveCount(4);
@@ -779,7 +572,53 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   await expect(page.getByRole("dialog").locator("dd").first()).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
   await bestaetigen(page, "Stornieren");
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
-  await expect(page.getByText("94,40\u00a0€", { exact: true })).toBeVisible();
+  await expect(page.getByText("100,00\u00a0€", { exact: true })).toBeVisible();
+});
+
+// #676: Sätze aus dem BMF-Schreiben 2026 (5. Dezember 2025), deshalb fest im Jahr 2026 und nicht im laufenden
+test("Pauschalen: Verpflegung im Ausland mit dem Satz des Ortes aus dem BMF-Schreiben", async () => {
+  await go("/pauschalen?jahr=2025");
+  const alt = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(alt.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
+  const altesFormular = alt.getByRole("form", { name: "Verpflegungsmehraufwand" });
+  await searchCombobox(altesFormular.getByRole("combobox", { name: "Land", exact: true }), "Albanien");
+  await trefferliste(page)
+    .getByRole("option", { name: /^Albanien/ })
+    .click();
+  await expect(altesFormular.getByRole("button", { name: "18,00\u00a0€ buchen" })).toBeVisible();
+  // Die Liste gehört zum gewählten Jahr. Ein Datum aus 2026 dürfte nicht mit der Vorschau für 2025 gebucht werden.
+  await altesFormular.getByLabel("Datum", { exact: true }).fill("2026-01-01");
+  await altesFormular.getByLabel("Anlass und Ort", { exact: true }).fill("Jahresgrenze");
+  await altesFormular.getByRole("button", { name: /buchen$/ }).click();
+  await expect(altesFormular.getByLabel("Datum", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(altesFormular.getByText("Wähle einen Tag vom 01.01.2025 bis 31.12.2025.")).toBeVisible();
+
+  await go("/pauschalen?jahr=2026");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
+  const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
+  await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Workshop Alpenblick, Bern");
+  await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
+  // Ohne Wahl gilt das Inland; keine Mahlzeitenkürzung für Einzelunternehmen (BMF 23.12.2014, Rn. 12).
+  await expect(verpflegung.getByRole("button", { name: "28,00\u00a0€ buchen" })).toBeVisible();
+  const land = verpflegung.getByRole("combobox", { name: "Land", exact: true });
+  await searchCombobox(land, "bern");
+  await trefferliste(page)
+    .getByRole("option", { name: /^Schweiz – Bern/ })
+    .click();
+  await expect(land).toHaveValue("Schweiz – Bern");
+  await expect(land).toHaveAccessibleDescription(/^82,00\u00a0€ voller Tag, 55,00\u00a0€ An- und Abreisetag/);
+  await verpflegung.getByRole("button", { name: "82,00\u00a0€ buchen" }).click();
+  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 82,00\u00a0€ gebucht.");
+
+  const zeile = page
+    .getByRole("region", { name: /^Eingetragen in/ })
+    .getByRole("row")
+    .filter({ hasText: "Workshop Alpenblick" });
+  await expect(zeile).toContainText("Voller Tag (24 Stunden unterwegs) · Schweiz – Bern");
+  await zeile.getByRole("button", { name: "Stornieren" }).click();
+  await bestaetigen(page, "Stornieren");
+  await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
 });
 
 test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, gebucht wird nichts", async () => {
@@ -799,7 +638,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(tage).toHaveAccessibleDescription("Mindestens ein Tag.");
 
   // Mehrere Fehler: alle am Feld, der Fokus im ersten
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Datum", { exact: true }).fill(`${YEAR - 1}-12-31`);
   await fahrt.getByRole("button", { name: "Buchen" }).click();
@@ -807,17 +646,16 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveAccessibleDescription(/^Wähle einen Tag vom 01\.01\.\d{4} bis/);
   await expect(fahrt.getByLabel("Anlass und Ziel", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ziel ein.");
   await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Trag die Kilometer ein.");
+  // Der Knopf nennt den Betrag, den der Server bucht: 12,34 km zählen wie dort als 12,3 km, hin und zurück 24,6 km × 0,30 € (#2359)
+  await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("12,34");
+  await expect(fahrt.getByRole("button", { name: "7,38 € buchen" })).toBeVisible();
 
-  // Mahlzeiten ohne Field: Fehler unter den Kästchen, Fokus aufs erste
-  await neu.getByRole("radio", { name: "Verpflegung", exact: true }).check();
+  // Auch Verpflegung prüft fehlende Angaben am Feld, ohne eine Buchung anzulegen.
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
-  await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
-  for (const mahlzeit of ["Frühstück", "Mittagessen", "Abendessen"]) await verpflegung.getByLabel(mahlzeit, { exact: true }).check();
-  await verpflegung.getByRole("button", { name: "Buchen" }).click();
-  await expect(verpflegung.getByLabel("Frühstück", { exact: true })).toBeFocused();
-  await expect(verpflegung.getByLabel("Frühstück", { exact: true })).toHaveAccessibleDescription(
-    "Nach Abzug der gestellten Mahlzeiten bleibt keine Pauschale.",
-  );
+  await verpflegung.getByRole("button", { name: /buchen$/ }).click();
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toBeFocused();
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ort ein.");
 
   await expect(neu.getByRole("status")).toHaveCount(0);
   await expect(liste.getByRole("row")).toHaveCount(zeilen);
@@ -826,20 +664,20 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
 test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des neuen Jahres", async () => {
   await go("/pauschalen");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await page
     .getByRole("navigation", { name: "Jahr wählen" })
     .getByLabel("Jahr", { exact: true })
     .selectOption(String(YEAR - 1));
   await expect(page.getByRole("heading", { name: `Pauschalen ${YEAR - 1}`, level: 1 })).toBeVisible();
-  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`${YEAR - 1}-12-31`);
+  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`31.12.${YEAR - 1}`);
 });
 
 test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno (#895)", async () => {
   await go("/pauschalen");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-  await neu.getByRole("radio", { name: "Wege zur Betriebsstätte", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Wege zur Betriebsstätte");
   const wege = neu.getByRole("form", { name: "Wege zwischen Wohnung und Betriebsstätte" });
   await wege.getByLabel("Tage an der Betriebsstätte", { exact: true }).fill("15");
   // Mit Komma wie bei „Fahrt“: 12,5 km zählen als 12 volle Kilometer, nicht als 125
@@ -870,6 +708,122 @@ test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno 
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
 });
 
+// #2391: Die Jahrespauschale ermäßigt sich je vollem Monat ohne Mittelpunkt; welche das sind, steht erst am Jahresende
+// fest. Vor dem 31.12. des Jahres steht deshalb statt des Formulars der Grund. 2100 liegt immer davor, 2025 immer danach.
+test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", async () => {
+  await go("/pauschalen?jahr=2025");
+  const alt = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(alt.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  await expect(alt.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toBeVisible();
+
+  await go("/pauschalen?jahr=2100");
+  const spaet = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(spaet.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  await expect(
+    spaet.getByText(
+      "Die Jahrespauschale 2100 kannst du ab dem 31.12.2100 buchen. Erst dann steht fest, in welchen Monaten das Arbeitszimmer der Mittelpunkt deiner Arbeit war.",
+    ),
+  ).toBeVisible();
+  await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
+});
+
+// #3000: Der Feldname hing per `htmlFor` am ersten Kästchen, es hieß „Monate mit Mittelpunkt Januar“, und die Gruppe hatte
+// keinen Namen. Jetzt benennt die Gruppe sich selbst (FieldGroup), jedes Kästchen heißt nur wie sein Monat, und der Fehler
+// steht an der Gruppe; der Fokus geht aufs erste Kästchen, weil das fieldset selbst keinen nimmt.
+test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Namen (#3000)", async () => {
+  await go("/pauschalen?jahr=2025");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
+
+  const monate = formular.getByRole("group", { name: "Monate mit Mittelpunkt", exact: true });
+  await expect(monate).toBeVisible();
+  for (const name of MONTHS) await expect(monate.getByRole("checkbox", { name, exact: true })).toBeVisible();
+
+  await formular.getByRole("button", { name: "Buchen" }).click();
+  await expect(monate).toHaveAccessibleDescription("Wähl mindestens einen Monat mit Mittelpunkt.");
+  const januar = monate.getByRole("checkbox", { name: "Januar", exact: true });
+  await expect(januar).toBeFocused();
+  // Der Fokus kommt hier vom Mausklick auf „Buchen“, da greift `:focus-visible` der Feldregel nicht; das Kästchen trägt
+  // seinen Ring über `.monats-haken input:focus` (styles.css, DESIGN.md › Felder). Ohne die Regel steht `outlineStyle: none`.
+  const ring = await januar.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent)";
+    el.parentElement?.append(probe);
+    const akzent = getComputedStyle(probe).color;
+    probe.remove();
+    const stil = getComputedStyle(el);
+    return { art: stil.outlineStyle, breite: stil.outlineWidth, abstand: stil.outlineOffset, farbe: stil.outlineColor, akzent };
+  });
+  expect(ring, "Ring am fokussierten Kästchen").toMatchObject({ art: "solid", breite: "2px", abstand: "-1px" });
+  // Das Kästchen ist ein natives Kontrollkästchen: es malt mit `accent-color`, der Ring liegt als Kontur darüber
+  expect(ring.farbe, "Ring in der Akzentfarbe").toBe(ring.akzent);
+  // Der Ring gehört ums Kästchen, nicht um das Feld: `min-height: var(--control-h)` an `.field input` machte daraus einen
+  // 13 × 40 px hohen Kasten, und die Kontur zog sich um ihn. Gemessen wird deshalb die Kastengröße selbst (#3059)
+  const kasten = await januar.boundingBox();
+  expect(kasten, "Kästchen ist messbar").not.toBeNull();
+  expect({ breite: Math.round(kasten?.width ?? 0), hoehe: Math.round(kasten?.height ?? 0) }, "Größe des Kästchens in px").toEqual({ breite: 13, hoehe: 13 });
+  // Die Klickfläche trägt die Zeile: `.monats-haken-feld` steht auf `min-height: var(--control-h)` (40px, auf Touchgeräten
+  // 44px), damit ein Monat wie ein Eingabefeld zu treffen ist. Ohne die Zeile misst sie nur die 19px der Schrift (#3059)
+  for (const feld of await monate.locator("label").all()) {
+    await expect(feld).toHaveClass(/\bmonats-haken-feld\b/);
+    expect((await feld.boundingBox())?.height ?? 0, "Höhe der Klickzeile in px").toBeGreaterThanOrEqual(40);
+  }
+});
+
+// FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
+// eine Wahl; ohne sie und mit `required` steht die Gruppe für jede Pflichtgruppe von Optionsfeldern ohne Vorbelegung.
+test("Eine Gruppe von Optionsfeldern meldet required an der Gruppe, der Fokus geht aufs Optionsfeld", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.getByRole("radio").evaluateAll((radios) => {
+    for (const radio of radios as HTMLInputElement[]) {
+      radio.checked = false;
+      radio.required = true;
+    }
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  const erstes = was.getByRole("radio").first();
+  await expect(erstes).toBeFocused();
+  await expect(erstes).not.toHaveAttribute("aria-invalid");
+
+  await was.getByRole("radio", { name: "Alle eingebauten Layouts" }).check();
+  await expect(was).not.toHaveAttribute("aria-invalid");
+  await expect(was).toHaveAccessibleDescription("");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+// Aus dem Review von #3103: Beim Absenden meldet `ungueltigeFelder` jede gültige Eingabe mit FELD_GUELTIG. Eine gültige neben
+// den ungültigen Optionsfeldern derselben Gruppe darf deren Meldung nicht wegnehmen. Die zweite Eingabe gibt es in der App
+// heute in keiner Gruppe, der Test baut sie dazu.
+test("Eine gültige Eingabe neben ungültigen Optionsfeldern lässt die Meldung der Gruppe stehen", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.evaluate((fieldset) => {
+    for (const radio of fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
+      radio.checked = false;
+      radio.required = true;
+    }
+    const weitere = document.createElement("input");
+    weitere.required = true;
+    weitere.value = "ausgefüllt";
+    weitere.setAttribute("aria-label", "Weitere Angabe");
+    fieldset.querySelector("label.checkbox:last-of-type")?.after(weitere);
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {
   // barrierefreiheit.spec.ts prüft /pauschalen nur mit der ersten Art; die übrigen Formulare erscheinen erst nach der Wahl
   const vorher = page.viewportSize();
@@ -885,7 +839,7 @@ test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und 
         ["Verpflegung", "Verpflegungsmehraufwand"],
         ["Wege zur Betriebsstätte", "Wege zwischen Wohnung und Betriebsstätte"],
       ] as const) {
-        await neu.getByRole("radio", { name: art, exact: true }).check();
+        await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), art);
         await expect(neu.getByRole("form", { name: formular })).toBeVisible();
         const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
         expect(
@@ -957,7 +911,7 @@ test("Monatsauswahl: offenes Raster ohne axe-Verstöße, hell und dunkel, am Des
   if (vorher) await page.setViewportSize(vorher);
 });
 
-test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen anzeigen“, auch per Tastatur (#1253)", async () => {
+test("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum Aufklappen, auch per Tastatur (#1253, #355)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
   const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
@@ -968,14 +922,96 @@ test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen a
   // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
-  // Mit der Tastatur: Fokus auf „Zeilen anzeigen“, Enter klappt auf
-  const summary = ust.locator("summary").filter({ hasText: "Zeilen anzeigen" });
+  // Mit der Tastatur: Fokus auf „Zeilen mit Kennzahl“, Enter klappt auf
+  const summary = ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" });
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
-  await euer.locator("summary").filter({ hasText: "Zeilen anzeigen" }).click();
+  await euer.locator("summary").filter({ hasText: "Zeilen mit Feldkennung" }).click();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
+});
+
+test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsatzsteuer, und wieder entfernen (#3144)", async () => {
+  const jahr = YEAR - 1;
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await go(`/jahreserklaerung/${jahr}`);
+    const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
+    const steuer = ust.getByRole("row", { name: /^Umsatzsteuer|^Überschuss/ });
+    // Umsatzsteuer in Cent; der Überschuss steht ohne Vorzeichen
+    const steuerCent = async () => {
+      const text = (await steuer.textContent()) ?? "";
+      const [, euro = "", cent = ""] = text.match(/([\d.]+),(\d{2})/) ?? [];
+      return (text.startsWith("Überschuss") ? -1 : 1) * Number(`${euro}${cent}`.replaceAll(".", ""));
+    };
+    const vorher = await steuerCent();
+    const details = ust.locator("details", { has: page.locator("summary", { hasText: "Berichtigung nach § 15a" }) });
+    const block = details.locator("summary");
+    await expect(block).toContainText("Keine");
+    await block.click();
+    await aufgeklappt(details);
+    // axe sieht den Block erst aufgeklappt (barrierefreiheit.spec.ts prüft nur den geladenen Zustand)
+    expect(await axeVerstoesse(page)).toEqual([]);
+    const formular = ust.getByRole("form", { name: "Berichtigung nach § 15a" });
+    const speichern = formular.getByRole("button", { name: "Berichtigung speichern" });
+
+    // Leer: Meldungen am ersten Betrag, am Grund und an der Notiz, der Fokus auf dem ersten Betrag
+    await speichern.click();
+    await expect(formular.getByLabel("Nachträglich abziehbar, Grundstücke und Gebäude")).toBeFocused();
+    await expect(formular.getByText("Trag mindestens einen Betrag ein, bei der Art, für die die Steuerberatung gerechnet hat.")).toBeVisible();
+    await expect(formular.getByText("Wähle mindestens einen Grund.")).toBeVisible();
+    // Pflichtfelder sagen es vor der Eingabe (DESIGN.md: required bleibt an den Feldern, Mindestlänge im Hinweis)
+    await expect(formular.getByLabel("Notiz")).toHaveAttribute("required", "");
+    await expect(formular.getByLabel("Notiz")).toHaveAccessibleDescription(/Mindestens 10 Zeichen/);
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await formular.getByLabel("Zurückzuzahlen, Grundstücke und Gebäude").fill("22.250,00");
+    await formular.getByLabel("Nachträglich abziehbar, Andere Wirtschaftsgüter und sonstige Leistungen").fill("1.200,00");
+    await formular.getByLabel("Veräußerung").check();
+    await formular.getByLabel("Andere Nutzungsänderung").check();
+    await formular.getByLabel("Notiz").fill("Berechnung der Steuerberatung vom März");
+    // „Andere Nutzungsänderung“ verlangt die Begründung, die an ELSTER geht
+    await speichern.click();
+    const begruendung = formular.getByLabel("Begründung für das Finanzamt");
+    await expect(begruendung).toBeFocused();
+    await begruendung.fill("Teilweise steuerfreie Vermietung ab Juli");
+    await speichern.click();
+    await expect(page.getByText("Berichtigung gespeichert.")).toBeVisible();
+
+    // Zurückzuzahlen erhöht die Umsatzsteuer, nachträglich abziehbar mindert sie; beides steht in den Zeilen
+    await expect.poll(steuerCent).toBe(vorher + 22_250_00 - 1_200_00);
+    await expect(block).toContainText(/1\.200,00\s€ abziehbar, 22\.250,00\s€ zurückzuzahlen/);
+    await ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" }).click();
+    await expect(ust.getByRole("row", { name: /^Zurückzuzahlende Vorsteuer \(§.15a UStG\)/ })).toContainText("22.250,00");
+    await expect(ust.getByRole("row", { name: /^Nachträglich abziehbare Vorsteuer \(§.15a UStG\)/ })).toContainText("1.200,00");
+
+    // Nach dem Neuladen steht der Block wieder zu, die Eingabe ist geblieben
+    await page.reload();
+    await warteAufHydrierung(page);
+    await block.click();
+    await aufgeklappt(details);
+    await expect(formular.getByLabel("Zurückzuzahlen, Grundstücke und Gebäude")).toHaveValue("22.250,00");
+    await expect(formular.getByLabel("Veräußerung")).toBeChecked();
+    await expect(begruendung).toHaveValue("Teilweise steuerfreie Vermietung ab Juli");
+
+    await formular.getByRole("button", { name: "Entfernen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Berichtigung nach § 15a entfernen?" });
+    await expect(dialog).toContainText("22.250,00");
+    await dialog.getByRole("button", { name: "Entfernen" }).click();
+    await expect(page.getByText("Berichtigung entfernt.")).toBeVisible();
+    await expect(block).toContainText("Keine");
+    // Der Knopf „Entfernen“ ist weg; der Fokus geht auf „Berichtigung speichern“, nicht auf die Seite
+    await expect(speichern).toBeFocused();
+    await expect.poll(steuerCent).toBe(vorher);
+    await expect(formular.getByLabel("Zurückzuzahlen, Grundstücke und Gebäude")).toHaveValue("");
+    await expect(formular.getByRole("button", { name: "Entfernen" })).toHaveCount(0);
+  } finally {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-test', true)`;
+      await tx`delete from input_tax_adjustments where year = ${jahr}`;
+    });
+    await sql.end();
+  }
 });
 
 test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeilzeichen (#1253)", async () => {
@@ -983,7 +1019,7 @@ test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeil
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
-  expect(namen.some((n) => n.includes("Zeilen anzeigen"))).toBe(true);
+  expect(namen.some((n) => n.includes("Zeilen mit Kennzahl"))).toBe(true);
   expect(namen.filter((n) => n.includes("›"))).toEqual([]);
 });
 
@@ -991,18 +1027,19 @@ test("Jahreserklärung: die Erklärungen stehen in einer nummerierten Reihenfolg
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const reihenfolge = page.getByRole("region", { name: "Reihenfolge der Erklärungen" });
   const eintraege = reihenfolge.getByRole("listitem");
-  await expect(eintraege).toHaveCount(3);
+  // Die Einkommensteuererklärung gibt man in Mein ELSTER ab (#2739): sie steht nicht in der Reihenfolge
+  await expect(eintraege).toHaveCount(2);
   await expect(eintraege.nth(0)).toContainText("Umsatzsteuer");
   await expect(eintraege.nth(1)).toContainText("Anlage EÜR");
-  await expect(eintraege.nth(2)).toContainText("Einkommensteuer");
   // Die Sprungleiste ist darin aufgegangen: nur noch die Abschnitte darunter
   await expect(page.getByRole("navigation", { name: "Abschnitte der Jahreserklärung" })).toHaveCount(0);
+  await expect(reihenfolge.getByRole("link", { name: "Für die Einkommensteuer" })).toHaveAttribute("href", "#est");
   await expect(reihenfolge.getByRole("link", { name: "Verlauf" })).toBeVisible();
   // Der nächste Schritt ist die erste Erklärung ohne Übermittlung und ohne Vermerk und verlinkt auf ihren Abschnitt
   const schritt = reihenfolge.locator("p", { hasText: "Nächster Schritt:" });
   await expect(schritt).toBeVisible();
   const ziel = await schritt.getByRole("link").getAttribute("href");
-  expect(ziel).toMatch(/^#(ust|euer|est)$/);
+  expect(ziel).toMatch(/^#(ust|euer)$/);
   await schritt.getByRole("link").click();
   await expect(page.locator(ziel!)).toBeInViewport();
 });
@@ -1108,6 +1145,25 @@ test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag, die Karte sa
   await expect(karte.getByRole("button", { name: "Abgabe vermerken", exact: true })).toHaveCount(0);
 });
 
+test("Jahreserklärung: die gesperrte Karte „In Mein ELSTER eintragen“ zählt die Warnungen und springt per Tastatur zur ersten", async () => {
+  // Im laufenden Jahr sperrt mindestens das Jahresende die Einkommensteuer
+  const jahr = currentYear();
+  await go(`/jahreserklaerung/${jahr}`);
+  const est = page.locator("#est");
+  const karte = est.getByRole("region", { name: /in Mein ELSTER$/ });
+  await expect(karte.getByRole("button", { name: "Werte für Mein ELSTER kopieren" })).toHaveAccessibleDescription(
+    /^Gesperrt wegen (einer Warnung|\d+ Warnungen)\./,
+  );
+  const link = karte.getByRole("link", { name: /^Zu(r| den) Warnung/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  // Ziel ist die erste Warnung derselben Erklärung, nicht die einer anderen
+  const ziel = est.locator("#est-warnung");
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toBeInViewport();
+  await expect(ziel).toContainText("Warnung:");
+});
+
 test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine offene Karte, Senden über ERiC zugeklappt (#2114)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
@@ -1118,7 +1174,7 @@ test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine
     // Was ohne Hersteller-ID geht, steht zuerst; vermerkt steht dort die Karte des Vermerks
     await expect(spalte.locator(":scope > *").first(), art).toContainText(/In Mein ELSTER eintragen|Außerhalb von Haben abgegeben/);
   }
-  // In den Spalten der Erklärungen; „Belege von ELSTER“ darunter hat sein eigenes PIN-Feld
+  // In den Spalten der Erklärungen steht kein PIN-Feld
   const spalten = page.locator(".sticky-panel");
   await expect(spalten.getByLabel("Zertifikats-PIN").filter({ visible: true })).toHaveCount(0);
   await expect(spalten.getByRole("button", { name: "Nur prüfen" }).filter({ visible: true })).toHaveCount(0);
@@ -1171,14 +1227,9 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   // Neben der Vermerk-Karte steht kein ausgegrauter Kasten zum Übermitteln mehr (#1080)
   await expect(uebermitteln).toHaveCount(0);
   await expect(ust.getByRole("heading", { name: "Über ERiC senden" })).toHaveCount(0);
-  // Begründung und Protokoll stehen zugeklappt darunter: verdeckt heißt nicht sichtbar, also erst zugeklappt
-  // prüfen, dann aufklappen und Begründung wie Protokollverweis sichtbar nachsehen
-  const begruendung = karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.");
-  await expect(begruendung).toBeHidden();
-  await expect(karte.locator("details[open]")).toHaveCount(0);
-  await karte.locator("summary").click();
-  await expect(karte.locator("details[open]")).toHaveCount(1);
-  await expect(begruendung).toBeVisible();
+  // Begründung und Protokoll stehen offen darunter, nichts zum Aufklappen (#355)
+  await expect(karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.")).toBeVisible();
+  await expect(karte.locator("details, summary")).toHaveCount(0);
   const protokollLink = karte.getByRole("link", { name: /Übermittlungsprotokoll/ });
   await expect(protokollLink).toBeVisible();
   const protokoll = await page.request.get((await protokollLink.getAttribute("href"))!);
@@ -1206,94 +1257,6 @@ test("Jahreserklärung: Nach dem Vermerk mit abweichendem Betrag steht der Hinwe
   await expect(karte.getByRole("status").filter({ hasText: "weicht vom gerechneten Wert" })).toBeVisible();
 });
 
-test("Jahreserklärung: Einkommensteuererklärung außerhalb von Haben vermerken, ohne Betrag (#1073)", async () => {
-  const jahr = YEAR - 1;
-  await go(`/jahreserklaerung/${jahr}`);
-  const est = page.getByRole("region", { name: `Einkommensteuererklärung ${jahr}`, exact: true });
-  const karte = await vermerkKarte(page, "est", jahr);
-  await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-
-  // Das Übermittlungsprotokoll der Einkommensteuer nennt keinen Steuerbetrag: kein Feld dafür, auch keine Schätzung
-  const dialog = page.getByRole("dialog", { name: `Einkommensteuererklärung ${jahr} als abgegeben vermerken` });
-  await expect(dialog.getByLabel("Tag der Abgabe", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Betrag", { exact: true })).toHaveCount(0);
-  await dialog.getByLabel("Tag der Abgabe", { exact: true }).fill(`${jahr + 1}-09-29`);
-  await dialog.getByLabel("Transferticket", { exact: true }).fill("es7k2m9q4x1p");
-  await dialog.getByLabel("Begründung", { exact: true }).fill("Einkommensteuererklärung extern mit WISO abgegeben.");
-  await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
-
-  await expect(karte.locator("p", { hasText: `Abgegeben am 29.09.${jahr + 1}` })).toContainText("Betrag nicht vermerkt");
-  await expect(est).toContainText("Das Ergebnis steht erst mit dem Steuerbescheid fest");
-});
-
-test("Jahreserklärung: Speichern sperrt die Einkommensteuer-Maske wieder (#1098)", async () => {
-  const jahr = YEAR - 1;
-  await go(`/jahreserklaerung/${jahr}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-
-  // Vermerkt ist die Maske zu. Ohne Vermerk gäbe es nichts zu sperren, deshalb legt der Test ihn hier an.
-  const karte = await vermerkKarte(page, "est", jahr);
-  const vermerken = karte.getByRole("button", { name: "Abgabe vermerken" });
-  if (await vermerken.isVisible().catch(() => false)) {
-    await vermerken.click();
-    const dialog = page.getByRole("dialog", { name: `Einkommensteuererklärung ${jahr} als abgegeben vermerken` });
-    await dialog.getByLabel("Tag der Abgabe").fill(`${jahr + 1}-01-05`);
-    await dialog.getByLabel("Transferticket").fill("et9f3k2m7q1xb");
-    await dialog.getByLabel("Begründung").fill("Einkommensteuererklärung außerhalb von Haben mit WISO abgegeben.");
-    // Der ESt-Vermerk trägt keinen Betrag (#1073): den gibt es erst mit dem Bescheid, deshalb steht im Dialog kein Feld
-    await expect(dialog.getByLabel("Betrag")).toHaveCount(0);
-    const haken = dialog.getByLabel("Abweichung geprüft und bewusst übernommen");
-    if (await haken.count()) await haken.check();
-    await dialog.getByRole("button", { name: "Vermerken" }).click();
-  }
-
-  // Nur die Felder der Maske: die Aufstellung der erklärten Zeilen steht mit einem Vermerk davor und hat eigene,
-  // immer bedienbare Eingaben (#1149)
-  const feld = form.locator("fieldset input").first();
-  const bearbeiten = form.getByRole("button", { name: "Angaben bearbeiten" });
-  // Sperren kann die Maske nur, was vermerkt ist; den Vermerk legt der Test oben selbst an. Kein Selbst-Überspringen:
-  // Fehlt der Vermerk oder die Karte dazu, ist das ein echter Fehler und der Lauf gehört rot (#1098).
-  await expect(bearbeiten).toBeVisible();
-  await expect(feld).toBeDisabled();
-
-  // Mit Vermerk und noch keiner gespeicherten Zeile muss die Eingabe offen stehen, sonst ließen sich die Anlagen
-  // der Einkommensteuer nie erfassen (#1149)
-  await expect(form.getByText("Zeilenwerte aus dem Übermittlungsprotokoll")).toBeVisible();
-  await expect(form.getByText("noch nicht erfasst")).toBeVisible();
-
-  // Die Aufstellung bringt kein eigenes <form> mit. Ein <form> im <form> ist nach HTML ungültig: der Browser wirft
-  // das innere Start-Tag weg, sein </form> schließt das äußere, und fieldset, Hinweis und der Fuß mit „Angaben
-  // speichern" lägen außerhalb (#1084). Geprüft wird das ausgelieferte HTML, so wie der Browser es liest — nicht der
-  // nach der Hydration zusammengesetzte Baum, in dem ein verschachteltes Formular stehen bliebe.
-  const ausgeliefert = await (await page.request.get(page.url())).text();
-  const formular = await page.evaluate((html) => {
-    const geparst = new DOMParser().parseFromString(html, "text/html");
-    return { forms: geparst.querySelectorAll("form").length, verschachtelt: geparst.querySelectorAll("form form").length };
-  }, ausgeliefert);
-  expect(formular.forms).toBeGreaterThan(0);
-  expect(formular.verschachtelt).toBe(0);
-
-  // Aufgeschlossen wird nur gelesen, bis jemand speichert. Der Klick geht als Zeigerklick dorthin, wo der Mensch
-  // klickt: „Angaben bearbeiten“ steht rechts im Fuß, „Angaben speichern“ links. Stünden beide an derselben Stelle,
-  // träfe das Loslassen schon den Absende-Knopf, und die leere Maske speicherte und sperrte sich selbst (#1098, #1141).
-  await bearbeiten.scrollIntoViewIfNeeded();
-  const kasten = await bearbeiten.boundingBox();
-  if (!kasten) throw new Error("„Angaben bearbeiten“ hat keine Fläche");
-  await page.mouse.move(kasten.x + kasten.width / 2, kasten.y + kasten.height / 2);
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(form.getByRole("button", { name: "Angaben speichern" })).toBeVisible();
-  await expect(feld).toBeEnabled();
-  // Der Fehlklick speichert nichts: der Hinweis kommt erst mit dem Speichern weiter unten
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toHaveCount(0);
-
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  // Nach dem Speichern wieder zu: kein Dauerbearbeiten, der Knopf heißt wieder „Angaben bearbeiten"
-  await expect(bearbeiten).toBeVisible();
-  await expect(feld).toBeDisabled();
-});
-
 test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
 
@@ -1317,6 +1280,8 @@ test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997
     .last();
   await expect(erfassen).toBeVisible({ timeout: 15_000 });
   await erfassen.locator("summary").first().click();
+  // Der Knopf zum Speichern steht unten im Block, im Teil, den das Aufgleiten zuletzt freigibt (#3001)
+  await aufgeklappt(erfassen);
   await erfassen.getByLabel("Steuerpflichtiger Gewinn / Verlust (gewinn)").fill("1.234,56");
   // Ein nicht lesbarer Wert: Meldung am Feld, Fokus dort, nichts gespeichert, die Eingaben bleiben (#1270)
   const ausgaben = erfassen.getByLabel("Summe der Betriebsausgaben (ausgaben)");

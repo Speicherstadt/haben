@@ -1,17 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
 import { describe, expect, it } from "vitest";
 import { pdfToPageImages } from "./pdf-pages.ts";
-
-/** pdftoppm (poppler-utils) ist im Image installiert; auf Rechnern ohne läuft dieser Test nicht */
-const hasPdftoppm = (() => {
-  try {
-    execFileSync("pdftoppm", ["-v"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+import { hasPdftoppm } from "./test-text-pdf.ts";
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 

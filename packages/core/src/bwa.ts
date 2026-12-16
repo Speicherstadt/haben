@@ -1,7 +1,8 @@
+import type { AfaVerteilung } from "./bwa-afa.ts";
 import { kostenartOf, type Kostenart } from "./bwa-kostenart.ts";
 import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
 import { EUER_LABELS, type EuerLineKey } from "./euer.ts";
-import { euerZuordnung } from "./journal-euer.ts";
+import { euerZuordnung, type EuerKontoBetrag, type EuerKontoZeile } from "./journal-euer.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
 import { PAUSCHALE_KONTEN, PAUSCHALE_LABEL, type PauschaleArt } from "./pauschalen.ts";
@@ -141,6 +142,10 @@ const FESTE_ZEILEN: Partial<Record<EuerLineKey, Form43Zeile>> = {
   privateKfz: "sonstigeErloese",
   sachentnahmen: "sonstigeErloese",
   kursgewinne: "sonstigeErloese",
+  // GmbH und UG: Erfolgskonten ohne eigene Zeile (#2650). Form 43 gibt es nur ohne Kapitalgesellschaft (bwa-export.ts), dort
+  // kommen die Zeilen nicht vor; zugeordnet, damit eine Einnahme nie unter den Kosten landet.
+  sonstigeEinnahmen: "sonstigeErloese",
+  sonstigeAusgaben: "verschiedeneKosten",
   vereinnahmteUst: "umsatzsteuer",
   ustEntnahmen: "umsatzsteuer",
   erstatteteUst: "ustErstattung",
@@ -201,6 +206,12 @@ export interface BwaQuelle {
    * ein anderes Jahr zählt (USt-Vorauszahlung bis 10. Januar, euer-jahreswechsel.ts)
    */
   buchungsdatum: string;
+  /**
+   * Die Anlage, wenn der Betrag aus dem Anlagenverzeichnis kommt (#1635), mit `fahrzeug` ein gemietetes oder geleastes
+   * Fahrzeug (#3085); `ausPlan`, wenn ihn die BWA verteilt bzw. aus dem Plan nimmt und es keine Buchung dazu gibt
+   * (bwa-afa.ts); `verteilung` bei der regelmäßigen AfA
+   */
+  anlage?: { id: string; name: string; ausPlan: boolean; verteilung?: AfaVerteilung; fahrzeug?: true };
 }
 
 /**
@@ -209,7 +220,16 @@ export interface BwaQuelle {
  * Konto ohne Wirkung in der EÜR, meist das Geldkonto, und ohne beides null. Nie ein Kategorienkonto: Die EÜR rechnet ein
  * eigenes Konto auf seine Elternkategorie um (#270), deren Kontenblatt zeigt die Buchung dann nicht.
  */
-export function kontenblattKonto(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[]): string | null {
+export function kontenblattKonto(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[], herkunft?: string): string | null {
+  // Eine Pauschale steht im Kontenblatt ihres Aufwandskontos, nicht im Gegenkonto der Privateinlage: Seit #2391 hat das
+  // Arbeitszimmer eine eigene Kategorie, damit wirkt sein Konto in der EÜR und der Rückfall unten fände nur noch 1890
+  if (herkunft === "pauschale" || herkunft === "pauschaleArbeitszimmer") {
+    const aufwand = zeilen.find((z) => {
+      const zuordnung = euerZuordnung(kontenrahmen, z.account);
+      return zuordnung?.startsWith("pauschale:") || zuordnung?.startsWith("ausgabe:");
+    });
+    if (aufwand) return aufwand.account;
+  }
   const zahlung = zeilen.find((z) => {
     const zuordnung = euerZuordnung(kontenrahmen, z.account);
     return zuordnung === "personal" || zuordnung === "ustZahlung";
@@ -223,8 +243,11 @@ export interface BwaEuerPosten {
   kontenrahmen: Kontenrahmen;
   zeilen: Partial<Record<EuerLineKey, Cents>>;
   bewirtungNichtAbziehbar: Cents;
+  geschenkeNichtAbziehbar: Cents;
   gewerbesteuerNichtAbziehbar: Cents;
   quelle: BwaQuelle;
+  /** Woher die Beträge in `zeilen` kommen, je Konto der Buchungszeilen (#1635, EuerAusJournal.konten) */
+  konten?: readonly EuerKontoBetrag[];
 }
 
 /** Ein Betrag einer Zeile der Form 43: aus welcher Zeile der EÜR und welcher Buchung */
@@ -236,18 +259,24 @@ export interface Form43Anteil {
   datum: string;
   kontenrahmen: Kontenrahmen;
   quelle: BwaQuelle;
+  /** Die Konten, aus denen der Betrag kommt, soweit bekannt (#1635); der Rest hat kein Konto */
+  konten?: readonly EuerKontoBetrag[];
 }
 
 /** Die Anteile eines Postens an den Zeilen der Form 43 */
 export function form43Anteile(p: BwaEuerPosten): Form43Anteil[] {
   const anteile: Form43Anteil[] = [];
-  const add = (zeile: Form43Zeile, euerZeile: Form43Anteil["euerZeile"], betrag: Cents) => {
-    if (betrag !== 0) anteile.push({ zeile, euerZeile, betrag, datum: p.datum, kontenrahmen: p.kontenrahmen, quelle: p.quelle });
+  // kontenZeile: woher die Konten kommen; beim nicht abziehbaren Teil Bewirtung, Geschenke und Gewerbesteuer getrennt
+  const add = (zeile: Form43Zeile, euerZeile: Form43Anteil["euerZeile"], betrag: Cents, kontenZeile: EuerKontoZeile) => {
+    if (betrag === 0) return;
+    const konten = p.konten?.filter((k) => k.zeile === kontenZeile);
+    anteile.push({ zeile, euerZeile, betrag, datum: p.datum, kontenrahmen: p.kontenrahmen, quelle: p.quelle, ...(konten?.length ? { konten } : {}) });
   };
-  for (const [key, betrag] of Object.entries(p.zeilen) as [EuerLineKey, Cents][]) add(form43Zeile(p.kontenrahmen, key), key, betrag);
+  for (const [key, betrag] of Object.entries(p.zeilen) as [EuerLineKey, Cents][]) add(form43Zeile(p.kontenrahmen, key), key, betrag, key);
   // Nicht abziehbar: bei der Kostenart, zu der die Ausgabe gehört, und gleich hoch in der Überleitung
-  add(form43Zeile(p.kontenrahmen, "ausgabe:bewirtung"), "nichtAbziehbar", p.bewirtungNichtAbziehbar);
-  add("steuernVersicherungenBeitraege", "nichtAbziehbar", p.gewerbesteuerNichtAbziehbar);
+  add(form43Zeile(p.kontenrahmen, "ausgabe:bewirtung"), "nichtAbziehbar", p.bewirtungNichtAbziehbar, "bewirtungNichtAbziehbar");
+  add(form43Zeile(p.kontenrahmen, "ausgabe:geschenkeNichtAbziehbar"), "nichtAbziehbar", p.geschenkeNichtAbziehbar, "geschenkeNichtAbziehbar");
+  add("steuernVersicherungenBeitraege", "nichtAbziehbar", p.gewerbesteuerNichtAbziehbar, "gewerbesteuerNichtAbziehbar");
   return anteile;
 }
 

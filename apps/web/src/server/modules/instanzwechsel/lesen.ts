@@ -4,7 +4,7 @@ import { z } from "zod";
 import { geprueft } from "../../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "../rechnungen/index.ts";
-import { MAX_BACKGROUND_BYTES } from "../stammdaten/index.ts";
+import { MAX_BACKGROUND_BYTES, MAX_FONT_BYTES, MAX_FONTS } from "../stammdaten/index.ts";
 import { SETTINGS_EXPORT_FORMAT, SETTINGS_EXPORT_VERSION } from "./format.ts";
 import { checksumProblem, type FileRef, referenced } from "./integritaet.ts";
 import { SETTINGS_JSON, SettingsFileError, unzipSettings, type ZipLimits } from "./zip.ts";
@@ -15,11 +15,12 @@ import { SETTINGS_JSON, SettingsFileError, unzipSettings, type ZipLimits } from 
  * Module mit den Schemas ihrer Formulare.
  */
 
-/** Logo, Briefpapier und alle Standardanhänge an ihrer Grenze, dazu reichlich Platz für die Stammdaten */
-export const MAX_SETTINGS_FILE_BYTES = MAX_LOGO_BYTES + MAX_BACKGROUND_BYTES + MAX_INVOICE_ATTACHMENTS * MAX_DOCUMENT_SIZE + 50 * 1024 * 1024;
+/** Logo, Briefpapier, alle Standardanhänge und eigenen Schriften an ihrer Grenze, dazu reichlich Platz für die Stammdaten */
+export const MAX_SETTINGS_FILE_BYTES =
+  MAX_LOGO_BYTES + MAX_BACKGROUND_BYTES + MAX_INVOICE_ATTACHMENTS * MAX_DOCUMENT_SIZE + MAX_FONTS * MAX_FONT_BYTES + 50 * 1024 * 1024;
 
-/** Die JSON, Logo, Briefpapier und die Standardanhänge, dazu Ordner; doppelt, weil der Finder beim Packen je Eintrag einen unter __MACOSX/ anlegt */
-const ZIP_LIMITS: ZipLimits = { maxEntries: 2 * (3 + MAX_INVOICE_ATTACHMENTS + 5), maxUnpackedBytes: MAX_SETTINGS_FILE_BYTES };
+/** Die JSON, Logo, Briefpapier, Standardanhänge und Schriften, dazu Ordner; doppelt, weil der Finder beim Packen je Eintrag einen unter __MACOSX/ anlegt */
+const ZIP_LIMITS: ZipLimits = { maxEntries: 2 * (3 + MAX_INVOICE_ATTACHMENTS + MAX_FONTS + 6), maxUnpackedBytes: MAX_SETTINGS_FILE_BYTES };
 
 const objekt = z.record(z.string(), z.unknown());
 const zeilen = z.array(objekt);
@@ -35,6 +36,11 @@ const aufbauSchema = z.object({
   letterheadProfiles: zeilen,
   logo: bild.nullable(),
   background: bild.nullable(),
+  // Ab Version 12 (#1376); ältere Dateien haben keine
+  fonts: z
+    .array(verweis.extend({ filename: z.string().max(255) }))
+    .max(MAX_FONTS)
+    .default([]),
   layouts: zeilen,
   units: zeilen,
   articles: zeilen,
@@ -51,8 +57,9 @@ const aufbauSchema = z.object({
   vatFrequencies: zeilen,
 });
 
-export type SettingsFile = Omit<z.infer<typeof aufbauSchema>, "logo" | "background" | "quoteDefaultAttachments"> & {
+export type SettingsFile = Omit<z.infer<typeof aufbauSchema>, "logo" | "background" | "fonts" | "quoteDefaultAttachments"> & {
   logo: Uint8Array | null;
+  fonts: { filename: string; bytes: Uint8Array }[];
   background: Uint8Array | null;
   quoteDefaultAttachments: { filename: string; bytes: Uint8Array }[];
 };
@@ -86,6 +93,7 @@ export function readSettingsZip(archive: Uint8Array, limits: ZipLimits = ZIP_LIM
     ...aufbau,
     logo: aufbau.logo && datei("Logo", aufbau.logo),
     background: aufbau.background && datei("Briefpapier", aufbau.background),
+    fonts: aufbau.fonts.map((schrift) => ({ filename: schrift.filename, bytes: datei(`Schrift ${schrift.filename}`, schrift) })),
     quoteDefaultAttachments: aufbau.quoteDefaultAttachments.map((anhang) => ({
       filename: anhang.filename,
       bytes: datei(`Standardanhang ${anhang.filename}`, anhang),

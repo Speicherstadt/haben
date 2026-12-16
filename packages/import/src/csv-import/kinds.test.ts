@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ARTICLE_FIELDS, articleCandidates } from "./articles.ts";
 import { ASSET_FIELDS, assetCandidates } from "./assets.ts";
-import { CONTACT_FIELDS, contactCandidates } from "./contacts.ts";
+import { CONTACT_FIELDS, contactCandidates, ustIdImportProblem } from "./contacts.ts";
 import { type ImportField, suggestMapping } from "./mapping.ts";
 import { planCounts, planRows } from "./plan.ts";
 import { readCsvTable } from "./read.ts";
@@ -159,6 +159,11 @@ describe("Kontakte", () => {
     expect(rows[4]!.errors).toEqual([expect.stringMatching(/^Ort: beginnt mit „=“/)]);
   });
 
+  it("nennt bei einer deutschen USt-IdNr. mit 0 nach DE den Grund statt der Prüfziffer", () => {
+    // DE012345679 hätte nach MOD 11,10 eine passende Prüfziffer, die 0 vergibt das BZSt aber nicht
+    expect(ustIdImportProblem("DE012345679")).toBe("USt-IdNr.: „DE012345679“ hat nach DE eine 0, die vergibt das BZSt nicht");
+  });
+
   it("lehnt eine Zeile mit mehr Werten als Spalten ab: ein Trennzeichen ohne Anführungszeichen verschiebt die Werte", () => {
     const { t, mapping } = mapped("Firma;Ort\nMüller; Söhne GmbH;Köln\nA GmbH;Köln;\n", CONTACT_FIELDS);
     const rows = contactCandidates(t, mapping);
@@ -287,6 +292,9 @@ describe("Artikel", () => {
       number: "A-1",
       description: "Beratung",
       detail: "Vor Ort,\nmit Anfahrt",
+      // Ohne englische Spalten bleiben die englischen Texte leer (#2150)
+      descriptionEn: "",
+      detailEn: "",
       unit: "Std.",
       unitPrice: 9500,
       taxRate: 1900,
@@ -294,6 +302,19 @@ describe("Artikel", () => {
       note: "",
     });
     expect(rows[1]!.value).toMatchObject({ unit: "Stk.", unitPrice: 2990, taxRate: 700, priceIncludesTax: true });
+  });
+
+  it("übernimmt englische Bezeichnung und Beschreibung (#2150)", () => {
+    const { t, mapping } = mapped(
+      'Bezeichnung;Beschreibung;Bezeichnung englisch;Beschreibung (englisch);Nettopreis;Steuersatz\nBeratung;Vor Ort;Consulting;"On site,\nincl. travel";95,00;19\n',
+      ARTICLE_FIELDS,
+    );
+    expect(articleCandidates(t, mapping)[0]!.value).toMatchObject({
+      description: "Beratung",
+      detail: "Vor Ort",
+      descriptionEn: "Consulting",
+      detailEn: "On site,\nincl. travel",
+    });
   });
 
   it("liest die Steuerart der Mustervorlage von Lexware Office (USt 19%)", () => {
@@ -335,7 +356,7 @@ describe("Anlagen", () => {
   };
   const HEAD = "Bezeichnung;Art;Abschreibung;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer;Restbuchwert;bisherige AfA";
 
-  it("übernimmt eine Anlage mit Restbuchwert zum Stichtag, wie „Anlage übernehmen“", () => {
+  it("übernimmt eine Anlage mit Restbuchwert zum Vortag, wie „Anlage übernehmen“", () => {
     const [row] = assets(`${HEAD}\nPkw;Fahrzeug;linear;15.03.2024;36.000,00;6;25.000,00;\n`);
     expect(row!.errors).toEqual([]);
     expect(row!.value).toEqual({
@@ -420,9 +441,9 @@ describe("Anlagen", () => {
       ].join("\n"),
     );
     expect(rows.map((r) => r.errors)).toEqual([
-      ["Angeschafft am oder nach dem Stichtag: keine Übernahme, sondern als Beleg mit der Kategorie Anlagegut buchen"],
+      ["Angeschafft am oder nach dem ersten Tag in Haben: keine Übernahme, sondern als Beleg mit der Kategorie Anlagegut buchen"],
       ["Im Anschaffungsjahr voll abgeschrieben; der Restbuchwert muss 0 sein"],
-      ["Nutzungsdauer am Stichtag abgelaufen; der Restbuchwert muss 0 sein"],
+      ["Nutzungsdauer am ersten Tag in Haben abgelaufen; der Restbuchwert muss 0 sein"],
       ["Im Anschaffungsjahr voll abgeschrieben; der Restbuchwert muss 0 sein"],
       ["Sammelposten nach fünf Jahren aufgelöst; der Restbuchwert muss 0 sein"],
       ["Restbuchwert muss zwischen 0 und den Anschaffungskosten liegen"],

@@ -1,3 +1,4 @@
+import { INPUT_TAX_2020_ACCOUNTS } from "./input-tax-2020.ts";
 import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
 
 /*
@@ -22,12 +23,21 @@ export const ACCOUNTS = {
       eu_sonstige: "8339",
       ig_lieferung: "8125",
       ausfuhr: "8120",
+      steuerfrei_vorsteuer: "8150",
       steuerfrei: "8100",
       kleinunternehmer: "8192",
     },
     ust: { 1900: "1776", 700: "1771" },
     ustNichtFaellig: { 1900: "1766", 700: "1761" },
-    vorsteuer: { 1900: "1576", 700: "1571" },
+    /**
+     * Vorsteuer je Satz; `custom` für einen eigenen Satz am Eingangsbeleg (#696), etwa den Durchschnittssatz eines Land- oder
+     * Forstwirts (§ 24 UStG): DATEV-Kontenrahmen SKR03 2026, 1570 „Abziehbare Vorsteuer“, kein Automatikkonto, Kz 66.
+     * 16 % und 5 % (1.7.–31.12.2020, § 28 UStG) bis Buchungsjahr 2023 auf 1575 „Abziehbare Vorsteuer 16 %“ und 1568
+     * „Abziehbare Vorsteuer 5 %“, ab 2024 auf 1570: DATEV hat 1575/1568 zum Jahreswechsel 2023/2024 gelöscht bzw. reserviert
+     * (DATEV Dok.-Nr. 1029365, Kap. 4.1; input-tax-2020.ts). Die Schlüssel 9 und 8 arbeiteten in der Zeit mit 16 % und 5 %
+     * (DATEV-Serviceinformation Dok.-Nr. 1018040, Abschnitt 5).
+     */
+    vorsteuer: { 1900: "1576", 700: "1571", ...INPUT_TAX_2020_ACCOUNTS.SKR03 },
     /**
      * Zwischenkonto für die Vorsteuer einer Gutschrift, die bereits Bezahltes erstattet (#786): Die Berichtigung wird nach
      * § 17 Abs. 1 Satz 2 und 8 UStG erst gezogen, wenn das Geld zurückkommt oder verrechnet wird. DATEV-Kontenrahmen 2026,
@@ -38,6 +48,13 @@ export const ACCOUNTS = {
     /** § 13b: selbst geschuldete Umsatzsteuer und die Vorsteuer daraus */
     ustRc: "1787",
     vorsteuerRc: "1577",
+    /**
+     * § 13b Abs. 1 mit Leistung nach dem Belegmonat (#2181): die selbst geschuldete Steuer, die erst mit Ablauf des Monats
+     * der Leistung bzw. der Zahlung entsteht, bis zur Umbuchung auf ustRc. DATEV-Kontenrahmen 2026, SKR03 1725
+     * „Umsatzsteuer in Folgeperiode fällig (§§ 13 Abs. 1 Nr. 6 und 13b Abs. 2 UStG)“ (S. 10, sonstige Verbindlichkeiten,
+     * kein Automatikkonto, keine Kennzahl). Die Vorsteuer daraus wartet auf vorsteuerNochNichtAbziehbar mit VSt13b.
+     */
+    ustRcNochNichtEntstanden: "1725",
     /**
      * Innergemeinschaftlicher Erwerb (§ 1a UStG): Erwerbsteuer und Vorsteuer daraus, je Satz (DATEV-Kontenrahmen SKR03 2026;
      * 1772 und 1572 sind die Konten ohne Satz, Haben nimmt sie für 7 %). Kein Automatikkonto: Haben bucht die Steuer selbst.
@@ -69,6 +86,18 @@ export const ACCOUNTS = {
     saldenvortrag: "9000",
     /** Bezahlte Mahngebühren, Pauschalen und Verzugszinsen: kein Entgelt für eine Leistung, deshalb ohne Umsatzsteuer */
     mahnerloes: "2650",
+    /**
+     * Gezahlte Mahngebühren und Verzugskosten an Lieferanten (Aufwand, ohne Vorsteuer, kein Entgelt für eine Leistung):
+     * DATEV SKR03 4900 „Sonstige betriebliche Aufwendungen“, wie die Kategorie „sonstiges“ (EXPENSE_CATEGORIES); in der EÜR
+     * unter „Sonstiger Aufwand“, den übrigen Betriebsausgaben (Anleitung zur Anlage EÜR 2025)
+     */
+    mahngebuehrGezahlt: "4900",
+    /**
+     * Gezahlte Verzugszinsen an Lieferanten: DATEV SKR03 2110 „Zinsaufwendungen für kurzfristige Verbindlichkeiten“, wie
+     * die Zinsen eines kurzfristigen Darlehens (darlehen.ts); in der EÜR „Übrige Schuldzinsen“, Zeile 56 (§ 4 Abs. 4a EStG,
+     * Anleitung zur Anlage EÜR 2025)
+     */
+    verzugszinsGezahlt: "2110",
     /** Zinsen auf Guthaben eines betrieblichen Kontos (DATEV SKR03 2650 „Sonstige Zinsen und ähnliche Erträge“) */
     zinsertraege: "2650",
     /**
@@ -76,6 +105,8 @@ export const ACCOUNTS = {
      * Kontenrahmen 2026, SKR03 2742 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 17), kein Automatikkonto
      */
     schadenersatz: "2742",
+    /** DATEV SKR03 2026, Art.-Nr. 11174, S. 27: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
+    kartenCashback: "8603",
     /** Ausbuchungen (§ 17 UStG): gewährte und erhaltene Skonti, Forderungsverluste */
     skontiGewaehrt: "8730",
     skontiErhalten: "3730",
@@ -96,16 +127,23 @@ export const ACCOUNTS = {
       eu_sonstige: "4339",
       ig_lieferung: "4125",
       ausfuhr: "4120",
+      steuerfrei_vorsteuer: "4150",
       steuerfrei: "4100",
       kleinunternehmer: "4184",
     },
     ust: { 1900: "3806", 700: "3801" },
     ustNichtFaellig: { 1900: "3816", 700: "3811" },
-    vorsteuer: { 1900: "1406", 700: "1401" },
+    /**
+     * Wie SKR03; `custom`: DATEV-Kontenrahmen SKR04 2026, 1400 „Abziehbare Vorsteuer“ (#696). 16 % und 5 %: bis
+     * Buchungsjahr 2023 auf 1405 und 1403, ab 2024 auf 1400 (DATEV Dok.-Nr. 1029365, Kap. 4.1)
+     */
+    vorsteuer: { 1900: "1406", 700: "1401", ...INPUT_TAX_2020_ACCOUNTS.SKR04 },
     /** Zwischenkonto wie SKR03 1548; DATEV-Kontenrahmen 2026, SKR04 1434 „Vorsteuer in Folgeperiode/im Folgejahr abziehbar“ */
     vorsteuerNochNichtAbziehbar: "1434",
     ustRc: "3837",
     vorsteuerRc: "1407",
+    /** Wie SKR03 1725; DATEV-Kontenrahmen 2026, SKR04 3865 „Umsatzsteuer in Folgeperiode fällig (§§ 13 Abs. 1 Nr. 6 und 13b Abs. 2 UStG)“ (S. 14) */
+    ustRcNochNichtEntstanden: "3865",
     /** Innergemeinschaftlicher Erwerb (DATEV-Kontenrahmen SKR04 2026; 3802 und 1402 ohne Satz, für 7 %) */
     ustIge: { 1900: "3804", 700: "3802" },
     vorsteuerIge: { 1900: "1404", 700: "1402" },
@@ -128,9 +166,15 @@ export const ACCOUNTS = {
     nebenkostenGeldverkehr: "6855",
     saldenvortrag: "9000",
     mahnerloes: "7100",
+    /** Wie SKR03 4900; DATEV SKR04 6300 „Sonstige betriebliche Aufwendungen“ */
+    mahngebuehrGezahlt: "6300",
+    /** Wie SKR03 2110; DATEV SKR04 7310 „Zinsaufwendungen für kurzfristige Verbindlichkeiten“ */
+    verzugszinsGezahlt: "7310",
     zinsertraege: "7100",
     /** Wie SKR03 2742; DATEV-Kontenrahmen 2026, SKR04 4970 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 18) */
     schadenersatz: "4970",
+    /** DATEV SKR04 2026, Art.-Nr. 11175, S. 17: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
+    kartenCashback: "4830",
     skontiGewaehrt: "4730",
     skontiErhalten: "5730",
     forderungsverluste: "6930",
@@ -159,15 +203,16 @@ export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform,
  *   § 12 Nr. 1 EStG).
  * - `direkt`: unter „Direkt buchen“ ohne Beleg wählbar. Nicht, wo es den Beleg braucht: Anlagegut und geringwertiges
  *   Wirtschaftsgut für das Anlagenverzeichnis, Einfuhrumsatzsteuer für den Bescheid des Zolls, Bewirtung für den
- *   Bewirtungsbeleg (§ 4 Abs. 5 Satz 1 Nr. 2 Satz 2 EStG), Geschenke für die Empfänger (§ 4 Abs. 7 EStG); und nicht bei
- *   Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der Privatentnahme: Sie
- *   entsteht nur in einer Aufteilung.
+ *   Bewirtungsbeleg (§ 4 Abs. 5 Satz 1 Nr. 2 Satz 2 EStG), Geschenke beider Kategorien für die Empfänger (§ 4 Abs. 7
+ *   EStG); und nicht bei Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der
+ *   Privatentnahme: Sie entsteht nur in einer Aufteilung.
  * - `eigenesKonto`: Elternkategorie eines eigenen Sachkontos (#270). Nicht bei Kategorien ohne Aufwandsbuchung, mit eigener
  *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Fremdleistungen,
- *   Kfz-Steuer und Privatentnahme, für die niemand ein Sachkonto anlegt. Zusätzlich muss das Konto in der Aufwandsklasse
- *   liegen (ownAccountParents).
+ *   Kfz-Steuer, Privatentnahme und nicht abziehbare Geschenke, für die niemand ein Sachkonto anlegt. Zusätzlich muss
+ *   das Konto in der Aufwandsklasse liegen (ownAccountParents).
  * - `dauerbeleg`: Vorlage für wiederkehrende Belege. Nicht beim Anlagegut, das je Anschaffung eine eigene Anlage wird, und
- *   nicht bei der Privatentnahme: Eine wiederkehrende Entnahme ist keine Vorlage.
+ *   nicht bei der Privatentnahme: Eine wiederkehrende Entnahme ist keine Vorlage. Ebenso nicht bei nicht abziehbaren
+ *   Geschenken, die einzeln mit ihrem Empfänger aufzuzeichnen sind (§ 4 Abs. 7 EStG).
  */
 export type KategorieEigenschaft = "aufwand" | "direkt" | "eigenesKonto" | "dauerbeleg";
 
@@ -191,6 +236,16 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // Häusliches Arbeitszimmer nach § 4 Abs. 5 Satz 1 Nr. 6b EStG (#2391): 4288/6348 sind die DATEV-Konten dafür.
+  // Kein direkter Aufwand, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht; kein eigenes Konto, weil
+  // 4288 und 6348 die einzigen Konten für diesen Zweck sind (ADR arbeitszimmer-eine-kategorie)
+  arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] },
+  // Miete und Leasing beweglicher Wirtschaftsgüter ohne Fahrzeuge (#2363), getrennt wie im DATEV-Kontenrahmen 2026 (G K):
+  // „Mieten für Einrichtungen (bewegliche Wirtschaftsgüter)“ und „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und
+  // Geschäftsausstattung“. Die E-Bilanz trennt sie ebenso (leaseMoveable, leasingAll.moveable); Anlage EÜR und Hinzurechnung
+  // nach § 8 Nr. 1 d GewStG nicht (Kz 222, ein Fünftel, koerperschaft.ts)
+  geraeteMiete: { label: "Miete für Geräte und Ausstattung (ohne Kfz)", SKR03: "4960", SKR04: "6835", nicht: [] },
+  geraeteLeasing: { label: "Leasing für Geräte und Ausstattung (ohne Kfz)", SKR03: "4965", SKR04: "6840", nicht: [] },
   hardware: { label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
   telefon: { label: "Telefon", SKR03: "4920", SKR04: "6805", nicht: [] },
   internet: { label: "Internet", SKR03: "4925", SKR04: "6810", nicht: [] },
@@ -202,10 +257,24 @@ export const EXPENSE_CATEGORIES = {
   fahrtkosten: { label: "Reisekosten: Fahrten", SKR03: "4673", SKR04: "6673", nicht: [] },
   uebernachtung: { label: "Reisekosten: Übernachtung", SKR03: "4676", SKR04: "6680", nicht: [] },
   porto: { label: "Porto", SKR03: "4910", SKR04: "6800", nicht: [] },
+  // DATEV „Kosten der Warenabgabe“ (#2918): Verpackung für die Ware und der Versand der Ware an Kunden, nicht die Post der
+  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (Bezugsnebenkosten)
+  verpackung: { label: "Verpackungsmaterial", SKR03: "4710", SKR04: "6710", nicht: [] },
+  ausgangsfrachten: { label: "Ausgangsfrachten (Versand an Kunden)", SKR03: "4730", SKR04: "6740", nicht: [] },
   werbung: { label: "Werbung", SKR03: "4600", SKR04: "6600", nicht: [] },
   // Bewirtung: 70 % Betriebsausgabe, die Vorsteuer voll (§ 4 Abs. 5 Nr. 2 EStG); die Aufteilung macht die EÜR
   bewirtung: { label: "Bewirtung von Geschäftspartnern (70 % abziehbar)", SKR03: "4650", SKR04: "6640", nicht: ["direkt"] },
   geschenke: { label: "Geschenke an Geschäftspartner (bis 50 € je Empfänger und Jahr)", SKR03: "4630", SKR04: "6610", nicht: ["direkt"] },
+  // Über der Freigrenze von 50 € je Empfänger und Jahr: Betriebsausgabe, die den Gewinn nicht mindern darf (§ 4 Abs. 5
+  // Satz 1 Nr. 1 EStG), keine Entnahme (§ 4 Abs. 1 Satz 2 EStG). Die Vorsteuer ist nicht abziehbar (§ 15 Abs. 1a UStG),
+  // gebucht wird brutto (KEIN_VORSTEUERABZUG); in der Anlage EÜR steht der Betrag nur in Zeile 62 „nicht abziehbar“
+  // (#2474). DATEV „Geschenke nicht abzugsfähig ohne § 37b EStG“; die Pauschalsteuer nach § 37b EStG ist nicht abgebildet.
+  geschenkeNichtAbziehbar: {
+    label: "Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)",
+    SKR03: "4635",
+    SKR04: "6620",
+    nicht: ["direkt", "eigenesKonto", "dauerbeleg"],
+  },
   beratung: { label: "Rechts- und Beratungskosten", SKR03: "4950", SKR04: "6825", nicht: [] },
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
@@ -248,6 +317,13 @@ export const EXPENSE_CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [Expense
  */
 export const PRIVATENTNAHME = "privatentnahme" as const satisfies ExpenseCategory;
 
+/**
+ * Kategorien ohne Vorsteuerabzug, unabhängig von Firmendaten und Angabe am Beleg: Geschenke über der Freigrenze
+ * (§ 15 Abs. 1a UStG). Beim Buchen wird der Abzugsanteil ihres Steuersatzes 0 (belegbuchung.ts); so gilt er in Buchung,
+ * Voranmeldung und EÜR wie jeder gespeicherte Anteil.
+ */
+export const KEIN_VORSTEUERABZUG: ReadonlySet<ExpenseCategory> = new Set<ExpenseCategory>(["geschenkeNichtAbziehbar"]);
+
 /** Ob eine Kategorie die Privatentnahme ist; die eine Stelle, an der das entschieden wird */
 export function istPrivatentnahme(kategorie: string): boolean {
   return kategorie === PRIVATENTNAHME;
@@ -255,8 +331,9 @@ export function istPrivatentnahme(kategorie: string): boolean {
 
 /**
  * Kategorien, die ein Beleg tragen darf: Belegkategorie, Aufteilungszeile, KI-Auslesung, Vorgabe des Lieferanten,
- * Vorbelegung des Privatanteils. Die Privatentnahme fehlt: Ein Beleg nur mit Entnahme hat keinen Betriebsanteil und
- * keinen Vorsteuerabzug; sie entsteht erst beim Abspalten eines Privatanteils als eigene Zeile (#1975).
+ * Vorbelegung des Privatanteils. Die Privatentnahme fehlt: Sie ist keine Kategorie für Vorgaben, sondern eine Position,
+ * die der Belegeditor nur im Einzelunternehmen eigens anbietet (`entnahme` im Detail des Belegs) oder die beim Abspalten
+ * eines Privatanteils entsteht (#1975).
  *
  * Der Steckbrief kennt dafür keine Eigenschaft; die eine Ausnahme steht deshalb hier an dieser Stelle statt in jeder
  * Auswahl einzeln.
@@ -280,7 +357,7 @@ export type Aufwandskategorie = {
 }[ExpenseCategory];
 
 /**
- * Anzeige einer Ausgabekategorie mit der Nummer ihres Kontos im Kontenrahmen der Firma („6805 · Telefon“, #1438), nur für die
+ * Anzeige einer Ausgabekategorie mit der Nummer ihres Kontos im Kontenrahmen der Firma („Telefon (6805)“, #1438), nur für die
  * Oberfläche: Buchungstexte, Exporte und gespeicherte Werte bleiben bei der Bezeichnung. Unbekannte Werte (etwa aus einem Import)
  * erscheinen unverändert, das Anlagegut ohne Nummer.
  */
@@ -289,7 +366,8 @@ export function kategorieMitKonto(kontenrahmen: Kontenrahmen, kategorie: string)
   const eintrag = EXPENSE_CATEGORIES[kategorie as ExpenseCategory];
   // Beim Anlagegut steht das Konto erst mit der Art der Anlage fest (Pkw: SKR03 0320, SKR04 0520), nicht mit der Kategorie
   if (kategorie === "anlage") return eintrag.label;
-  return `${eintrag[kontenrahmen]} · ${eintrag.label}`;
+  // Name zuerst, die Nummer in Klammern dahinter: „Telefon (4920)“
+  return `${eintrag.label} (${eintrag[kontenrahmen]})`;
 }
 
 export { ACCOUNT_NAMES } from "./kontennamen.ts";

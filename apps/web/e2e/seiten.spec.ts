@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
-import { gehe } from "./einrichtung.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Lädt jede Seite (Desktop und Handy) mit den Daten aus app.spec.ts: Jede Seite muss laden, eine Überschrift
@@ -25,6 +25,9 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["rechnungen", "/rechnungen"],
     ["rechnung-neu", "/rechnungen/neu"],
     ["angebote", "/angebote"],
+    ["auftragsbestaetigungen", "/auftragsbestaetigungen"],
+    ["auftragsbestaetigung-neu", "/auftragsbestaetigungen/neu"],
+    ["lieferscheine", "/lieferscheine"],
     ["rechnung", details.rechnung],
     ["mahnwesen", "/rechnungen/mahnwesen"],
     ["wiederkehrend", "/rechnungen/wiederkehrend"],
@@ -43,9 +46,10 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["darlehen", "/darlehen"],
     ["bank", "/bank"],
     ["bank-verbinden", "/bank/verbinden/stripe"],
-    ["bank-verbindungen", "/bank/verbindungen"],
+    ["bank-verbindungen-weiterleitung", "/bank/verbindungen"],
     ["anlagen", "/anlagen"],
     ["anlage-neu", "/anlagen/neu"],
+    ["fahrzeug-neu", "/anlagen/fahrzeuge/neu"],
     ["csv-import", "/csv-import?art=kontakte"],
     ["buchungen", `/buchungen?jahr=${YEAR}&monat=${month}`],
     ["buchung-erfassen", "/buchungen/neu"],
@@ -67,12 +71,14 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["auswertungen", "/auswertungen"],
     ["bwa", `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`],
     ["liquiditaet", "/auswertungen/liquiditaet?horizont=12m"],
+    ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
     ["kontakte", "/kontakte"],
     ["kontakt", details.kontakt],
     ["archiv", "/archiv"],
     ["archiv-auftraege", "/archiv?ansicht=auftraege"],
     ["archiv-auftrag", "/archiv/auftrag/723bf34b-f8ab-48f0-b391-656af4b72a96"],
     ["einstellungen", "/einstellungen"],
+    ["gewinnermittlung", "/einstellungen/gewinnermittlung"],
     ["einstellungen-bereiche", "/einstellungen?bereich=bereiche"],
     ["einrichtung", "/einrichtung"],
     ["einstellungen-gestaltung", "/einstellungen?bereich=gestaltung"],
@@ -87,58 +93,60 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["einstellungen-seiten", "/einstellungen?bereich=seiten"],
     ["einstellungen-sicherheit", "/einstellungen?bereich=sicherheit"],
     ["steuerberatung", "/steuerberatung"],
+    ["passwort-neu", "/passwort-neu/ungueltig"],
+    ["sso-erneuern", "/sso/erneuern?v=123e4567-e89b-42d3-a456-426614174000"],
     ["eigene-seite", details.eigeneSeite],
   ];
 }
 
-/** Zwei Hälften je Gerät, damit sich die Seiten auf die Worker verteilen */
-const HALVES = [0, 1] as const;
+/** Vier Teile, damit sich alle Seiten gleichmäßig auf die 4 Worker verteilen; jede Route wird einmal geladen (Desktop → Handy) */
+const TEILE_COUNT = 4;
+const DESKTOP = { width: 1440, height: 900 };
+const MOBIL = { width: 390, height: 844 };
 
-for (const [device, viewport] of [
-  ["desktop", { width: 1440, height: 900 }],
-  ["mobil", { width: 390, height: 844 }],
-] as const) {
-  for (const half of HALVES) {
-    test(`Alle Seiten laden (${device}, Teil ${half + 1})`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await fakeEigeneSeite(page);
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      const all = await routes(page);
-      const middle = Math.ceil(all.length / 2);
-      for (const [index, [, path]] of all.entries()) {
-        if (!path || index < middle !== (half === 0)) continue;
-        const response = await page.goto(path);
-        expect(response?.status(), `${path} lädt`).toBeLessThan(400);
-        // Erst wenn das Netz ruht, ist die Seite hydriert; sonst entgingen späte Fehler im Browser (pageerror)
-        await page.waitForLoadState("networkidle");
-        await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift`).toBeVisible();
-        // Kein waagrechtes Scrollen der ganzen Seite und keine abgeschnittenen Kopf-Aktionen auf dem Handy (#1790)
-        if (device === "mobil") {
-          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-          expect.soft(overflow, `${path} ist nicht breiter als das Handy`).toBeLessThanOrEqual(1);
-          const kopfUeberlauf = await page.evaluate(() => {
-            const act = document.querySelector(".page-head .actions");
-            if (!act || getComputedStyle(act).display === "none") return 0;
-            return act.scrollWidth - act.clientWidth;
-          });
-          expect.soft(kopfUeberlauf, `${path}: Aktionen im Seitenkopf ragen nicht aus dem Bild`).toBeLessThanOrEqual(1);
-        }
-      }
-      if (device === "mobil" && half === 1) {
-        // Menü auf dem Handy: aufklappen, Seite wählen, schließt wieder
-        await page.goto("/");
-        await page.waitForLoadState("networkidle");
-        await page.getByRole("button", { name: "Menü" }).click();
-        await expect(page.getByRole("link", { name: "Konten" })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Dokumentation" })).toHaveAttribute("href", "https://haben.app/");
-        await page.getByRole("link", { name: "Konten" }).click();
-        await page.waitForURL(/\/konten/);
-        await expect(page.getByRole("link", { name: "Einstellungen" })).toBeHidden();
-      }
-      expect(errors, `Fehler im Browser (${device})`).toEqual([]);
-    });
-  }
+for (let teil = 0; teil < TEILE_COUNT; teil++) {
+  test(`Alle Seiten laden (Desktop und Handy, Teil ${teil + 1})`, async ({ page }) => {
+    await fakeEigeneSeite(page);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const all = await routes(page);
+    const slice = Math.ceil(all.length / TEILE_COUNT);
+    const start = teil * slice;
+    const ende = start + slice;
+    for (const [index, [, path]] of all.entries()) {
+      if (!path || index < start || index >= ende) continue;
+      await page.setViewportSize(DESKTOP);
+      const response = await page.goto(path);
+      expect(response?.status(), `${path} lädt`).toBeLessThan(400);
+      // Erst nach der Hydrierung läuft der Client-Code; sonst entgingen späte Fehler im Browser (pageerror)
+      await warteAufHydrierung(page);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Desktop)`).toBeVisible();
+      // Kein waagrechtes Scrollen der ganzen Seite und keine abgeschnittenen Kopf-Aktionen auf dem Handy (#1790)
+      await page.setViewportSize(MOBIL);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Handy)`).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect.soft(overflow, `${path} ist nicht breiter als das Handy`).toBeLessThanOrEqual(1);
+      const kopfUeberlauf = await page.evaluate(() => {
+        const act = document.querySelector(".page-head .actions");
+        if (!act || getComputedStyle(act).display === "none") return 0;
+        return act.scrollWidth - act.clientWidth;
+      });
+      expect.soft(kopfUeberlauf, `${path}: Aktionen im Seitenkopf ragen nicht aus dem Bild`).toBeLessThanOrEqual(1);
+    }
+    if (teil === TEILE_COUNT - 1) {
+      // Menü auf dem Handy: aufklappen, Seite wählen, schließt wieder
+      await page.setViewportSize(MOBIL);
+      await page.goto("/");
+      await warteAufHydrierung(page);
+      await page.getByRole("button", { name: "Menü" }).click();
+      await expect(page.getByRole("link", { name: "Konten" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Dokumentation" })).toHaveAttribute("href", "https://haben.app/");
+      await page.getByRole("link", { name: "Konten" }).click();
+      await page.waitForURL(/\/konten/);
+      await expect(page.getByRole("link", { name: "Einstellungen" })).toBeHidden();
+    }
+    expect(errors, `Fehler im Browser (Teil ${teil + 1})`).toEqual([]);
+  });
 }
 
 /** Gültige UUID, zu der es nichts gibt */
@@ -158,7 +166,15 @@ test("Unbekannter Datensatz oder kaputte Adresse: 404 mit deutscher Seite im Lay
     "/lohn/mitarbeiter",
     "/seiten",
   ];
-  for (const path of [...detailseiten.flatMap((seite) => [`${seite}/${UNBEKANNT}`, `${seite}/kaputt`]), "/rechnungen/mahnwesen/kaputt", "/abschluss/1999"]) {
+  const weitere = [
+    `/auftragsbestaetigungen/${UNBEKANNT}`,
+    "/auftragsbestaetigungen/kaputt",
+    `/lieferscheine/${UNBEKANNT}`,
+    "/lieferscheine/kaputt",
+    "/rechnungen/mahnwesen/kaputt",
+    "/abschluss/1999",
+  ];
+  for (const path of [...detailseiten.flatMap((seite) => [`${seite}/${UNBEKANNT}`, `${seite}/kaputt`]), ...weitere]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Seite nicht gefunden" }), path).toBeVisible();
@@ -383,7 +399,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
     await page.setViewportSize(viewport);
     for (const pfad of tabletSeiten) {
       await page.goto(pfad);
-      await page.waitForLoadState("networkidle");
+      await warteAufHydrierung(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect.soft(overflow, `${pfad} bei ${viewport.width}px ohne Seitenüberlauf`).toBeLessThanOrEqual(1);
     }
@@ -391,7 +407,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
   // Zahlungsplan-Vorlagen in Einstellungen › Rechnungen: Auswahl „%/€ netto“ überlappt kein Nachbarfeld
   await page.setViewportSize({ width: 861, height: 1100 });
   await page.goto("/einstellungen?bereich=rechnungen");
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   const planUeberlappungen = await page.evaluate(() => {
     const treffer: string[] = [];
     for (const row of document.querySelectorAll(".plan-row")) {
@@ -415,7 +431,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
   await page.setViewportSize({ width: 320, height: 640 });
   for (const pfad of ["/einstellungen?bereich=bank", "/archiv", `/jahreserklaerung/${YEAR - 1}`]) {
     await page.goto(pfad);
-    await page.waitForLoadState("networkidle");
+    await warteAufHydrierung(page);
     const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect.soft(overflow320, `${pfad} bei 320px ohne Seitenüberlauf`).toBeLessThanOrEqual(1);
   }
@@ -424,7 +440,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
 test("Kontosuche auf /buchungen/neu wird bei Tablet-Breite nicht abgeschnitten", async ({ page }) => {
   await page.setViewportSize({ width: 861, height: 1100 });
   await page.goto("/buchungen/neu");
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   const input = page.locator(".account-combobox input[role='combobox']").first();
   await input.click();
   const popup = page.locator(".account-combobox .combobox-popup").first();
@@ -450,7 +466,7 @@ test("Spalten in /rechnungen, /belege, /dauerbelege bei 861 px ohne Überlappung
   await page.setViewportSize({ width: 861, height: 1100 });
   for (const pfad of ["/rechnungen", "/belege", "/dauerbelege"]) {
     await page.goto(pfad);
-    await page.waitForLoadState("networkidle");
+    await warteAufHydrierung(page);
     const fehler = await page.evaluate(() => {
       const out: string[] = [];
       for (const row of document.querySelectorAll<HTMLElement>(".table-row")) {
@@ -467,6 +483,184 @@ test("Spalten in /rechnungen, /belege, /dauerbelege bei 861 px ohne Überlappung
   }
 });
 
+/* #2465: Lange Rechnungsnummern in „Letzte Rechnungen“ auf der Übersicht. Die Nummern werden nur im Browser eingesetzt
+   (nichts gespeichert): eine mit 16 Zeichen ohne Trennstelle und eine mit 36 Zeichen (MAX_DOCUMENT_NUMBER_LENGTH) */
+test("Übersicht: Lange Rechnungsnummern in „Letzte Rechnungen“ überdecken den Kunden nicht (#2465)", async ({ page }) => {
+  // breit: Bis 1100 px steht die Karte allein in der Zeile (.grid-main); bei 1440 px kann „Letzte Voranmeldungen“ daneben stehen
+  for (const [viewport, breit] of [
+    [{ width: 1440, height: 900 }, false],
+    [{ width: 1100, height: 900 }, true],
+    [{ width: 861, height: 1100 }, true],
+    [{ width: 375, height: 812 }, false],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await warteAufHydrierung(page);
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+    const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+      rows[0]!.children[0]!.textContent = "RE_202612_000006";
+      rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
+      const probleme: string[] = [];
+      for (const row of rows) {
+        const zellen = [...row.children] as HTMLElement[];
+        for (const z of zellen)
+          if (z.scrollWidth > z.clientWidth + 1 && getComputedStyle(z).overflowX === "visible")
+            probleme.push(`läuft über (${z.scrollWidth} > ${z.clientWidth}): ${z.textContent?.trim().slice(0, 40)}`);
+        const boxen = zellen.map((z) => z.getBoundingClientRect());
+        for (let i = 0; i < boxen.length; i++)
+          for (let j = i + 1; j < boxen.length; j++) {
+            const [a, b] = [boxen[i]!, boxen[j]!];
+            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+              probleme.push(`${zellen[i]!.textContent?.trim().slice(0, 40)} überdeckt ${zellen[j]!.textContent?.trim().slice(0, 40)}`);
+          }
+      }
+      const zeilenDerNummer = (row: HTMLElement) => {
+        const range = document.createRange();
+        range.selectNodeContents(row.children[0]!);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      };
+      return {
+        probleme,
+        kurzeNummerZeilen: zeilenDerNummer(rows[0]!),
+        kundeLinks: new Set(rows.map((row) => Math.round(row.children[1]!.getBoundingClientRect().left))).size,
+      };
+    });
+    expect(befund.probleme, `${viewport.width} px: keine Zelle läuft über oder überdeckt eine andere`).toEqual([]);
+    // Die Spalte richtet sich nach der Nummer: Bei voller Breite passen 16 Zeichen in eine Zeile; der Kunde steht bündig
+    if (breit) expect(befund.kurzeNummerZeilen, `${viewport.width} px: RE_202612_000006 in einer Zeile`).toBe(1);
+    if (viewport.width > 720) expect(befund.kundeLinks, `${viewport.width} px: Kunde in allen Zeilen an derselben Stelle`).toBe(1);
+  }
+});
+
+/* #2465: In der Rechnungsliste (feste Nummernspalte, wie Angebote) bricht eine lange Nummer ohne Trennstelle um, statt in die
+   nächste Spalte zu laufen. Die Nummer wird nur im Browser eingesetzt. Das Mahnwesen prüft app.spec.ts: Nach „ablauf“ ist
+   keine Rechnung mehr überfällig */
+test("Rechnungsliste: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", async ({ page }) => {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/rechnungen");
+    await warteAufHydrierung(page);
+    const nummer = page.locator(".table-row:not(.head) > .mono").first();
+    await expect(nummer, "eine Zeile mit Nummer").toBeVisible();
+    const ueberlauf = await nummer.evaluate((zelle: HTMLElement) => {
+      zelle.textContent = "RE2026120000000000000000000000000007";
+      return zelle.scrollWidth - zelle.clientWidth;
+    });
+    expect(ueberlauf, `/rechnungen bei ${viewport.width} px: Die Nummer läuft nicht aus ihrer Spalte`).toBeLessThanOrEqual(1);
+  }
+});
+
+/* #2465: Ab 1101 px steht „Letzte Rechnungen“ neben „Letzte Voranmeldungen“ (2fr von .grid-main, Seitenleiste offen); bei
+   1101 px ist die Liste schmaler als am Handy (267 gegen 301 px). Eine Nummer mit 16 Zeichen darf nicht in einzelne Zeichen zerfallen */
+test("Übersicht: Neben „Letzte Voranmeldungen“ bleibt eine Rechnungsnummer lesbar (#2465)", async ({ page }) => {
+  for (const width of [1101, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await warteAufHydrierung(page);
+    await expect(page.getByRole("heading", { name: "Letzte Voranmeldungen", exact: true }), "Karte daneben (Regelbesteuerung)").toBeVisible();
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+    const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+      rows[0]!.children[0]!.textContent = "RE_202612_000006";
+      rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
+      const range = document.createRange();
+      range.selectNodeContents(rows[0]!.children[0]!);
+      return {
+        zeilen: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+        breite: Math.round(rows[0]!.children[0]!.getBoundingClientRect().width),
+      };
+    });
+    expect(befund.zeilen, `${width} px: RE_202612_000006 in höchstens zwei Zeilen (Spalte ${befund.breite} px)`).toBeLessThanOrEqual(2);
+  }
+});
+
+/* #2465: In der zweizeiligen Ansicht (Handy, neben „Letzte Voranmeldungen“) steht der Status rechts unter dem Betrag. Eine lange
+   Auskunft endet dort mit „…“, statt Nummer und Kunde zusammenzudrücken. Nummer, Wort und Auskunft (wie in InvoiceStatus) werden
+   nur im Browser gesetzt */
+test("Übersicht: Eine lange Auskunft im Status drückt Nummer und Kunde nicht zusammen (#2465)", async ({ page }) => {
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1101, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await warteAufHydrierung(page);
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+    const probleme = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+      const faelle = [
+        ["status status-neutral", "Ausgebucht", "als Forderungsausfall"],
+        ["status status-warn status-urgent", "Überfällig", "seit 40 Tagen, 1.234,56 € offen"],
+      ] as const;
+      return faelle.flatMap(([klasse, wort, auskunft], i) => {
+        const row = rows[i]!;
+        row.children[0]!.textContent = "RE_202612_000006";
+        const status = row.querySelector<HTMLElement>(".status")!;
+        status.className = klasse;
+        status.querySelector(".status-text")!.textContent = wort;
+        let detail = status.querySelector(".status-detail");
+        if (!detail) {
+          detail = document.createElement("span");
+          detail.className = "status-detail";
+          status.append(detail);
+        }
+        detail.textContent = auskunft;
+        const range = document.createRange();
+        range.selectNodeContents(row.children[0]!);
+        const zeilenDerNummer = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        const kunde = row.children[1]!.getBoundingClientRect();
+        const box = status.getBoundingClientRect();
+        const out: string[] = [];
+        if (zeilenDerNummer > 2) out.push(`${wort}: RE_202612_000006 in ${zeilenDerNummer} Zeilen`);
+        if (kunde.width < 79) out.push(`${wort}: Kunde nur ${Math.round(kunde.width)} px breit`);
+        if (box.left < kunde.right - 1 && box.top < kunde.bottom - 1 && kunde.top < box.bottom - 1) out.push(`${wort}: Status überdeckt den Kunden`);
+        return out;
+      });
+    });
+    expect(probleme, `${viewport.width} px: Nummer in höchstens zwei Zeilen, Kunde mindestens 5rem, nichts überdeckt`).toEqual([]);
+  }
+});
+
+/* #2465: Die Nummernspalte in „Letzte Rechnungen“ ist so breit wie die längste Nummer (der Kunde bekommt den Rest),
+   höchstens 40 % der Liste. Die Nummern werden nur im Browser eingesetzt */
+test("Übersicht: Die Spalte der Rechnungsnummer ist so breit wie die längste Nummer, höchstens 40 % (#2465)", async ({ page }) => {
+  const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+  const breiten = (nummern: string[]) =>
+    zeilen.evaluateAll((rows: HTMLElement[], nummern: string[]) => {
+      rows.forEach((row, i) => {
+        row.children[0]!.textContent = nummern[i % nummern.length]!;
+      });
+      const text = (zelle: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(zelle);
+        return Math.max(...[...range.getClientRects()].map((r) => r.width));
+      };
+      return {
+        spalte: rows[0]!.children[0]!.getBoundingClientRect().width,
+        laengste: Math.max(...rows.map((row) => text(row.children[0]!))),
+        liste: rows[0]!.parentElement!.getBoundingClientRect().width,
+      };
+    }, nummern);
+
+  // Volle Kartenbreite, nur kurze Nummern: Die Spalte ist so breit wie die Nummer, nicht breiter
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("/");
+  await warteAufHydrierung(page);
+  const kurz = await breiten(["RE-2026-0001", "RE-2026-0002"]);
+  expect(Math.abs(kurz.spalte - kurz.laengste), `Spalte ${kurz.spalte} px, längste Nummer ${kurz.laengste} px`).toBeLessThanOrEqual(2);
+
+  // Vierspaltig neben der Seitenleiste (Liste ab 420 px): Eine Nummer mit 36 Zeichen nimmt höchstens 40 % der Liste
+  await page.setViewportSize({ width: 861, height: 1100 });
+  await page.goto("/");
+  await warteAufHydrierung(page);
+  const lang = await breiten(["RE2026120000000000000000000000000007"]);
+  expect(lang.spalte, `Spalte ${lang.spalte} px von ${lang.liste} px`).toBeLessThanOrEqual(lang.liste * 0.4 + 1);
+});
+
 test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus dem Bild", async ({ page }) => {
   const beleg = await firstLink(page, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
   for (const width of [320, 375]) {
@@ -481,7 +675,9 @@ test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus
     ]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `Beleg bei ${width}px ohne Seitenüberlauf`).toBeLessThanOrEqual(1);
-    expect(weiter!.x + weiter!.width, `„Nächster“ bei ${width}px im Bild`).toBeLessThanOrEqual(width - 16 + 1);
+    // Bis an den Seitenrand (`--main-pad-x`, am Handy 8 px), nicht darüber
+    const rand = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--main-pad-x")));
+    expect(weiter!.x + weiter!.width, `„Nächster“ bei ${width}px im Bild`).toBeLessThanOrEqual(width - rand + 1);
     // Eine Zeile: Zurück, Position und Weiter auf einer Höhe; die Position steht in der Mitte der Seite
     expect(Math.abs(vor!.y - weiter!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(position!.x + position!.width / 2 - width / 2), `Position bei ${width}px mittig`).toBeLessThanOrEqual(2);

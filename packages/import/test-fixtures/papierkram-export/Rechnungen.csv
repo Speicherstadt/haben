@@ -1,0 +1,5 @@
+Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen
+Entwurf;"";Beispiel Bau GmbH;Deutschland;"";10002;02.01.2026;16.01.2026;Entwurf;Rechnung;60,00;11,40;71,40;0,00;0,00;"";"";"";""
+1001;"";Muster Consulting;Deutschland;"";10001;05.01.2026;19.01.2026;Bezahlt;Rechnung;35,00;6,65;41,65;0,00;41,65;2026-01-07;"";"";""
+1002;"";Beispiel Bau GmbH;Deutschland;"";10002;16.04.2026;30.04.2026;Bezahlt;Rechnung;2.490,00;473,10;2.963,10;0,00;2.963,10;2026-04-29;"";"";""
+1003;"";Muster Consulting;Deutschland;"";10001;01.07.2026;15.07.2026;Bezahlt;Rechnung;35,00;6,65;41,65;0,00;41,65;2026-07-03;Rechnung basiert auf Rechnung 1001.;"";""

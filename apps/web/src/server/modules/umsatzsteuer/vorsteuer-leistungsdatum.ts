@@ -294,7 +294,7 @@ function zeilenDesBelegs(k: Kandidat, nb: Nebenbuecher): { zeilen: VorsteuerZeil
   const storno = nb.stornoAm.get(k.id);
   const zeilen = zeilenDerZahlungen({ ...k, datum: k.datum }, totals, zahlungen, storno, nb.entnahme.get(k.id) ?? []);
   // Ein Skonto vor der Ausführung, das erst nach ihr aufgehoben wird, gibt seine Steuer im Monat der Aufhebung frei; das
-  // zählt die gewöhnliche Skonto-Abfrage (vat-figures.ts). Ein späterer Storno nimmt auch das zurück.
+  // zählt die gewöhnliche Skonto-Abfrage (umsatz-quellen-rechnungen.ts). Ein späterer Storno nimmt auch das zurück.
   if (storno) zeilen.push(...stornoDerSkontoAufhebung(k, nb.betraege, erlass, nb.skontos, ausgefuehrt, storno));
   return { zeilen, erlass };
 }

@@ -29,7 +29,7 @@ export function paypalStatement(entries: PayPalEntry[]): ParsedStatement {
       e.bookingDate,
       counterpartyOf(e),
       e.typeText,
-      // S und V sind gebuchte Zeilen; was nicht gebucht ist, kommt gar nicht erst hierher (`classify`)
+      // `classify` übernimmt auch die ausstehende Bankgutschrift. Der Parser soll sie wie eine abgeschlossene Gutschrift lesen.
       "Completed",
       "EUR",
       euro(e.tx.amount),

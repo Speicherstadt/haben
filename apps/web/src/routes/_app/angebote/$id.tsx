@@ -41,11 +41,14 @@ function QuotePage() {
           buyerOrderReference: quote.buyerOrderReference,
           sellerOrderReference: quote.sellerOrderReference,
           despatchAdviceReference: quote.despatchAdviceReference,
+          deliveryAddress: quote.deliveryAddress,
           taxTreatment: quote.taxTreatment,
           taxDetails: quote.taxDetails,
           exemptionReason: quote.exemptionReason,
           priceMode: quote.priceMode,
+          groupedNumbering: quote.groupedNumbering,
           language: quote.language,
+          currency: quote.currency,
           discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
           paymentPlan: quote.paymentPlan,
           paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
@@ -84,7 +87,7 @@ function QuotePage() {
         articles={data.articles}
         units={data.units}
         textBlocks={data.textBlocks}
-        attachments={<InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable />}
+        attachments={(aufklappen) => <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable aufklappen={aufklappen} />}
       />
     );
   }

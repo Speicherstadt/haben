@@ -18,8 +18,8 @@
 /* Aufladung ohne Bezug: eigene Gruppe im Abgleich, kein offener Punkt (#1356) */
 .data-table tr.aufladung td { background: var(--accent-soft); }
 .data-table a { color: var(--accent-ink); }
-.archive-fingerprint { overflow-wrap: anywhere; }
-.archive-proof { white-space: pre-wrap; overflow-wrap: anywhere; }
+.archive-fingerprint, .archive-download { overflow-wrap: anywhere; }
+.archive-proof { margin: 0; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 /*
  * Die Raster der Archivlisten richten sich nach der Breite der Tabelle, nicht des Fensters: Ab 861 px steht die Seitenleiste
  * daneben, die Arbeitsfläche ist dann schmaler als am Handy. Mit dem Fenster als Maß hatte „Kontakt · Art“ zwischen 761 und
@@ -29,7 +29,7 @@
 /* Volle Liste ab 820 px Tabelle: feste Spalten 568 px, Abstände und Innenrand 84 px, bleiben für Kontakt und Art mindestens 160 px */
 .legacy-cols { grid-template-columns: 96px 140px minmax(160px, 1fr) 110px 110px 112px; }
 /* Markierung einer Zeile ab Kontakt und Art bis zum Ende (in Kontakt allein ist sie bei 160 px abgeschnitten), am Handy über die ganze Zeile: ab Kontakt wäre sie bei 320 px zu breit (LegacyVouchers.tsx) */
-.legacy-flag { grid-column: 3 / -1; margin-top: -8px; padding-bottom: 10px; }
+.legacy-flag { grid-column: 3 / -1; margin-top: -8px; padding-bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .archive-file-cols { grid-template-columns: 60px 170px minmax(160px, 1fr) 90px 150px; }
 /* Dazwischen ohne Nummer und Brutto, Netto und Dateien bleiben; ab 500 px Tabelle mit mindestens 120 px für Kontakt und Art */
 @container (max-width: 819px) {
@@ -49,6 +49,8 @@
 .archive-filter { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .year-block { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .year-block details { min-width: 0; }
+/* Geschäftsjahr für den DATEV-Export über die API (SevdeskExportImport.tsx): vier Ziffern brauchen keine volle Zeile */
+.export-api input { max-width: 12rem; }
 .upload-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: end; }
 @media (max-width: 760px) {
   .checks li { grid-template-columns: 22px minmax(0, 1fr); }
@@ -57,7 +59,17 @@
 }
 
 /* Kennzahlen einer archivierten Voranmeldung (LegacyVatReports.tsx) */
-.vat-report-values { display: grid; gap: 2px 16px; margin: 8px 0 0; }
+.vat-report-values { display: grid; gap: 4px 16px; margin: 0; }
 .vat-report-values > div { display: flex; justify-content: space-between; gap: 16px; }
 .vat-report-values dt { color: var(--muted); }
 .vat-report-values dd { margin: 0; }
+/* Hinweise und nicht Übernommenes eines Umzugslaufs (PunkteListe): offen unter einer kleinen Überschrift, je Punkt eine
+   Zeile; „n weitere“ und „Alle n …“ von TrimmedList stehen bündig mit dem Text */
+.punkte-liste { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.punkte-titel { margin: 0; font-size: 13px; font-weight: 500; }
+.punkte-zeile { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.punkte-liste > .trimmed-more, .punkte-liste > .trimmed-all { margin: 0; padding-inline: 0; }
+/* Ohne Innenabstand klebte die Fläche beim Überfahren an Pfeil und Text: unterstrichen statt hinterlegt, 32px hoch wie
+   eine Textzeile mit Luft (mindestens 24px Tippfläche) */
+.punkte-liste > .trimmed-more { min-height: 32px; }
+.punkte-liste > .trimmed-more:hover { background: none; text-decoration: underline; }

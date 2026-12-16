@@ -4,7 +4,7 @@ import {
   type FreierSteuerschluessel,
   freieBuchungIssues,
   freieBuchungPosting,
-  isKapitalgesellschaft,
+  gewinnermittlungImJahr,
   manualPosting,
   manualPostingIssues,
   MANUAL_MAX_LINES,
@@ -20,7 +20,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
-import { kleinunternehmerHistory } from "../stammdaten/index.ts";
+import { gbrPartnerNumberSchema, gbrPartnerWahl, gbrPrivatZeilen, kleinunternehmerHistory } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { activeOpenings, lockOpenings, openingDependents } from "./eroeffnung.ts";
 import { periodReported } from "./gemeldet.ts";
@@ -57,6 +57,8 @@ export const manualEntrySchema = z.object({
     )
     .min(2)
     .max(MANUAL_MAX_LINES),
+  /** GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540); ohne steht sie in der Feststellung unter „ohne Zuordnung“ */
+  partnerNumber: gbrPartnerNumberSchema.optional(),
 });
 
 export type ManualEntryInput = z.input<typeof manualEntrySchema>;
@@ -70,26 +72,31 @@ export async function createManualEntry(actor: string, input: ManualEntryInput, 
   if (parsed.date > today) throw new ManualEntryError("Das Datum liegt in der Zukunft.");
   return withActor(actor, async (tx) => {
     const books = await openBooks(tx);
-    const gmbh = isKapitalgesellschaft(books.rechtsform);
-    if (!gmbh && parsed.kind === "eroeffnung") {
-      throw new ManualEntryError("Eröffnungsbuchungen gibt es nur für GmbH und UG; im Einzelunternehmen rechnet die EÜR aus Rechnungen und Belegen.");
+    const gewinnermittlung = gewinnermittlungImJahr(books, Number(parsed.date.slice(0, 4)));
+    const bilanz = gewinnermittlung === "bilanz";
+    if (!bilanz && parsed.kind === "eroeffnung") {
+      throw new ManualEntryError("Eröffnungsbuchungen setzen Bilanzierung im Buchungsjahr voraus; bei der EÜR werden keine Bestände vorgetragen.");
     }
-    const issues = manualPostingIssues(parsed.lines, books.kontenrahmen, books.rechtsform, parsed.kind);
+    const issues = manualPostingIssues(parsed.lines, books.kontenrahmen, books.rechtsform, parsed.kind, gewinnermittlung);
     if (parsed.kind === "eroeffnung") issues.push(...(await openingIssues(tx, parsed.date)));
     const mitSchluessel = parsed.lines.some((l) => l.taxCode);
-    if (!gmbh || mitSchluessel) {
+    if (!bilanz || mitSchluessel) {
       const kleinunternehmer = (await kleinunternehmerHistory(tx))(parsed.date);
       const eigene = await loadOwnAccountParents(books.kontenrahmen, tx);
-      issues.push(...freieBuchungIssues(parsed.lines, { kontenrahmen: books.kontenrahmen, rechtsform: books.rechtsform, kleinunternehmer, eigene }));
+      issues.push(
+        ...freieBuchungIssues(parsed.lines, { kontenrahmen: books.kontenrahmen, rechtsform: books.rechtsform, gewinnermittlung, kleinunternehmer, eigene }),
+      );
       if (await periodReported(tx, parsed.date)) issues.push("Der Zeitraum des Datums ist schon gemeldet; die Buchung gehört in den laufenden Zeitraum");
     }
     if (issues.length > 0) throw new ManualEntryError(`${issues.join(". ")}.`);
+    const lines = mitSchluessel ? freieBuchungPosting(parsed.lines, books.kontenrahmen) : manualPosting(parsed.lines);
     return post(tx, books, {
       date: parsed.date,
       description: parsed.description,
       sourceType: parsed.kind === "eroeffnung" ? "eroeffnung" : "manuell",
       sourceId: crypto.randomUUID(),
-      lines: mitSchluessel ? freieBuchungPosting(parsed.lines, books.kontenrahmen) : manualPosting(parsed.lines),
+      gbrPartnerNumber: await gbrPartnerWahl(tx, gbrPrivatZeilen(books, lines), parsed.partnerNumber),
+      lines,
     });
   });
 }
@@ -133,6 +140,11 @@ export type CashReversalCheck = (tx: Tx, date: string, amount: number) => Promis
  */
 async function assertNoDependents(tx: Tx, entryId: string): Promise<void> {
   await lockOpenings(tx);
+  const [beginn] = await tx
+    .select({ id: schema.accountingTransitions.id })
+    .from(schema.accountingTransitions)
+    .where(eq(schema.accountingTransitions.openingEntryId, entryId));
+  if (beginn) throw new ManualEntryError("Die Eröffnung ist Teil der festgeschriebenen Gewinnermittlung und lässt sich nicht einzeln stornieren.");
   const { uebernahmen, anlagen } = await openingDependents(tx, entryId);
   const gruende = [
     ...(uebernahmen > 0
@@ -174,7 +186,7 @@ export async function reverseManualEntry(actor: string, entryId: string, checkCa
       await checkCash(tx, entry.date, -kasse);
     }
     if (entry.sourceType === "eroeffnung") await assertNoDependents(tx, entry.id);
-    const frei = entry.sourceType === "manuell" && (!isKapitalgesellschaft(books.rechtsform) || lines.some((l) => l.taxCode));
+    const frei = entry.sourceType === "manuell" && (gewinnermittlungImJahr(books, Number(entry.date.slice(0, 4))) === "euer" || lines.some((l) => l.taxCode));
     const laufend = frei && (entry.kontenrahmen !== books.kontenrahmen || (await periodReported(tx, entry.date)));
     const zeilen = laufend ? zeilenImKontenrahmen(entry.kontenrahmen, books.kontenrahmen, lines) : lines;
     if (!zeilen) {

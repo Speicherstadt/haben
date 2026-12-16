@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe } from "./einrichtung.ts";
+import { einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Update auf das Journal als einzige Quelle (#1116): ein Jahr, dessen Abweichung beim Update übernommen wurde
@@ -11,7 +13,7 @@ import { einrichten, gehe } from "./einrichtung.ts";
  */
 test.describe.configure({ mode: "serial" });
 let page: Page;
-let sql: ReturnType<typeof postgres>;
+let sql: postgres.Sql;
 const errors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
@@ -20,7 +22,7 @@ test.beforeAll(async ({ browser }) => {
   await einrichten(page);
   const url = databaseUrlFuer("umstellung");
   if (!new URL(url).pathname.endsWith("_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
-  sql = postgres(url, { max: 1, onnotice: () => {} });
+  sql = testClient(url, { max: 1, onnotice: () => {} });
   await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
   await sql`insert into vat_returns (year, month, kz81, kz83, status, source, computed, sent_at, locked_at, transfer_ticket)
     values (2026, 3, 100000, 19000, 'sent', 'berechnet', '{"kz81": 100000, "kz83": 19000}'::jsonb, '2026-04-10T10:00:00Z', '2026-04-10T10:00:00Z', 'ABC123456789')`;

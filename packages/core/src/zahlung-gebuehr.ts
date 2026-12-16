@@ -38,6 +38,11 @@ export interface GruppierterUmsatz<T> {
   gebuehr: T | null;
 }
 
+/** Noch gar nicht zugeordnet; nur dann werden Zahlung und Gebühr eine Zeile */
+export function ganzOffen(u: Pick<GebuehrUmsatz, "amount" | "open">): boolean {
+  return u.open === u.amount;
+}
+
 /**
  * Fasst eine Zahlung und ihre Gebühr zu einer Zeile zusammen, an der Stelle der Zahlung. Das gilt nur, solange beide ganz
  * offen sind, die Zahlung ein Eingang und die Gebühr ein Abzug ist und die Referenz je Konto genau eine Zahlung und eine
@@ -54,9 +59,10 @@ export function gruppiereGebuehren<T extends GebuehrUmsatz>(umsaetze: readonly T
     const zahlung = zahlungsReferenz(u.bankReference);
     const [map, ref] = zahlung ? ([gebuehren, zahlung] as const) : ([zahlungen, u.bankReference] as const);
     const k = key(u.bankAccountId, ref);
-    map.set(k, [...(map.get(k) ?? []), u]);
+    const liste = map.get(k);
+    if (liste) liste.push(u);
+    else map.set(k, [u]);
   }
-  const ganzOffen = (u: T) => u.open === u.amount;
   const gruppen = new Map<string, T>();
   const versteckt = new Set<string>();
   for (const [k, [zahlung, ...weitere]] of zahlungen) {
@@ -68,6 +74,23 @@ export function gruppiereGebuehren<T extends GebuehrUmsatz>(umsaetze: readonly T
     versteckt.add(gebuehr.id);
   }
   return umsaetze.filter((u) => !versteckt.has(u.id)).map((u) => ({ umsatz: u, gebuehr: gruppen.get(u.id) ?? null }));
+}
+
+/**
+ * Ergänzt eine an ihrer Grenze abgeschnittene Liste um die Partner, die dahinter liegen (#2248): Nach Betrag oder
+ * Gegenpartei sortiert stehen Zahlung und Gebühr weit auseinander. `nachgeladen` liegt in der Sortierung hinter allen
+ * `geladen` und kommt in seiner Reihenfolge ans Ende; `gruppiereGebuehren` stellt die Zeile dann wie unter der Grenze an
+ * die Stelle der Zahlung. Wer zusammengehört, entscheidet es über beide Listen. Ein nachgeladener Umsatz, der so mit
+ * keinem geladenen eine Zeile wird, bleibt draußen: Er gehört hinter die Grenze.
+ */
+export function mitGebuehrPartnern<T extends GebuehrUmsatz>(geladen: readonly T[], nachgeladen: readonly T[], konten?: ReadonlySet<string>): T[] {
+  if (nachgeladen.length === 0) return [...geladen];
+  const neu = new Set(nachgeladen.map((u) => u.id));
+  const partner = new Set<string>();
+  for (const { umsatz, gebuehr } of gruppiereGebuehren([...geladen, ...nachgeladen], konten)) {
+    if (gebuehr && neu.has(umsatz.id) !== neu.has(gebuehr.id)) partner.add(neu.has(umsatz.id) ? umsatz.id : gebuehr.id);
+  }
+  return [...geladen, ...nachgeladen.filter((u) => partner.has(u.id))];
 }
 
 /**

@@ -30,10 +30,27 @@ export const PAYMENT_PROVIDERS = {
 } as const;
 
 /**
- * Die EUR-Marktplätze von Amazon (die `marketplace-name`-Werte des Settlement Reports). Ein Amazon-Konto gehört zu genau
+ * Die Marktplätze von Amazon (die `marketplace-name`-Werte des Settlement Reports), in Euro und, ab #2565, in GBP, PLN und SEK. Ein Amazon-Konto gehört zu genau
  * einem Marktplatz; die Abrechnung eines anderen wird beim Import abgelehnt, damit kein Report ins falsche Verrechnungskonto läuft.
  */
-export const AMAZON_MARKETPLACES: readonly string[] = ["Amazon.de", "Amazon.fr", "Amazon.it", "Amazon.es", "Amazon.nl", "Amazon.com.be", "Amazon.ie"];
+export const AMAZON_MARKETPLACES: readonly string[] = [
+  "Amazon.de",
+  "Amazon.fr",
+  "Amazon.it",
+  "Amazon.es",
+  "Amazon.nl",
+  "Amazon.com.be",
+  "Amazon.ie",
+  "Amazon.co.uk",
+  "Amazon.pl",
+  "Amazon.se",
+];
+
+/** Marktplätze, die in einer anderen Währung als Euro abrechnen (#2565); Haben rechnet sie mit dem BMF-Monatskurs um */
+export const AMAZON_FREMDWAEHRUNGEN: Readonly<Record<string, string>> = { "Amazon.co.uk": "GBP", "Amazon.pl": "PLN", "Amazon.se": "SEK" };
+
+/** Währungen, in denen Haben eine Amazon-Abrechnung übernimmt (neben Euro) */
+export const AMAZON_ABRECHNUNGSWAEHRUNGEN: readonly string[] = Object.values(AMAZON_FREMDWAEHRUNGEN);
 
 export type PaymentProvider = keyof typeof PAYMENT_PROVIDERS;
 
@@ -50,7 +67,12 @@ export interface OwnAccount {
   iban: string | null;
   purpose: AccountPurpose;
   provider?: PaymentProvider | null;
+  /** Nur bei Amazon-Konten: der Marktplatz (`Amazon.de`) */
+  marketplace?: string | null;
 }
+
+/** „Ausgleich gegen Amazon.de“ im Zweck einer Amazon-Position (`Cross-Account Debt Adjustment`, #2565) */
+const AMAZON_AUSGLEICH = /Ausgleich gegen (Amazon\.[a-z.]+)/i;
 
 /** Auszahlung vom Guthaben des Dienstleisters auf ein Bankkonto, wie sie im Export steht */
 const PAYOUT_PURPOSE = /auszahlung|abbuchung|payout|withdrawal|transfer to bank|überweisung auf (dein|ihr) bank/i;
@@ -82,6 +104,8 @@ export interface DirectSuggestion {
     | "sondervorauszahlung"
     | "gebuehren"
     | "mahnerloes"
+    | "mahngebuehrGezahlt"
+    | "verzugszinsGezahlt"
     | "lohnsteuer"
     | "zinsertrag"
     | "kategorie"
@@ -109,6 +133,13 @@ export function suggestDirectBooking(tx: MatchTransaction, account: OwnAccount, 
     if (tx.amount < 0 && PAYOUT_PURPOSE.test(`${tx.purpose} ${tx.counterpartyName}`)) {
       return { kind: "geldtransit", reasons: [`Auszahlung von ${account.name} auf ein eigenes Bankkonto`] };
     }
+    // Amazon gleicht den Saldo eines Marktplatzes mit dem eines anderen aus (#2565): Geldtransit zwischen den beiden Amazon-Konten
+    const ausgleich = account.provider === "amazon" ? AMAZON_AUSGLEICH.exec(tx.purpose) : null;
+    const gegen =
+      ausgleich && ownAccounts.filter((a) => a.provider === "amazon" && a.id !== account.id && a.marketplace?.toLowerCase() === ausgleich[1]!.toLowerCase());
+    if (gegen?.length === 1) {
+      return { kind: "geldtransit", reasons: [`Ausgleich gegen ${gegen[0]!.name}`], counterAccountId: gegen[0]!.id };
+    }
     return null;
   }
   // Auf der Bank: Gegenpartei ist ein eigener Zahlungsdienstleister (Auszahlung von PayPal, Aufladung)
@@ -133,7 +164,7 @@ export function suggestDirectBooking(tx: MatchTransaction, account: OwnAccount, 
   if (account.purpose === "steuer" && TAX_OFFICE.test(tx.counterpartyName) && VAT_PURPOSE.test(tx.purpose) && !OTHER_TAX_PURPOSE.test(tx.purpose)) {
     // Die Sondervorauszahlung gehört auf ihr eigenes Konto (SKR03 1781, SKR04 3830), nicht auf die laufende Vorauszahlung
     if (SVZ_PURPOSE.test(tx.purpose)) {
-      return { kind: "sondervorauszahlung", reasons: ["Sondervorauszahlung (Dauerfristverlängerung) an das Finanzamt"] };
+      return { kind: "sondervorauszahlung", reasons: ["Der Verwendungszweck nennt die Sondervorauszahlung"] };
     }
     return {
       kind: "ustVorauszahlung",
@@ -234,7 +265,17 @@ export interface LearnedBooking {
  * wissen oder was eine Angabe braucht, die sich je Zahlung ändert (Steuerart und Jahr, Teil einer Darlehensrate, die
  * offene Lohnverbindlichkeit).
  */
-const LEARNED_KINDS = new Set(["privat", "spende", "gebuehren", "mahnerloes", "zinsertrag", "kategorie", "aufladung"]);
+const LEARNED_KINDS = new Set([
+  "privat",
+  "spende",
+  "gebuehren",
+  "mahnerloes",
+  "mahngebuehrGezahlt",
+  "verzugszinsGezahlt",
+  "zinsertrag",
+  "kategorie",
+  "aufladung",
+]);
 
 /** „2026-09-30“ → „30.09.2026“; `last` kann ein Zeitstempel sein, gezählt wird der Tag */
 const tagText = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");

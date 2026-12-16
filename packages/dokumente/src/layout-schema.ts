@@ -138,8 +138,10 @@ const common = {
 };
 
 const line = z.strictObject({
-  heading: text("Überschrift über der Position, als eigene Zeile davor; fehlt ohne").optional(),
-  pos: text("Positionsnummer"),
+  heading: text(
+    "Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne",
+  ).optional(),
+  pos: text("Positionsnummer, gegliedert nummeriert z. B. „2.1“"),
   itemNumber: text("Artikelnummer; leer ohne"),
   description: text("Bezeichnung"),
   detail: text("Text zur Position ohne Auszeichnungszeichen; null ohne").nullable(),
@@ -150,11 +152,29 @@ const line = z.strictObject({
   rate: text("Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein"),
   net: text("Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis"),
   discount: text("Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis").nullable().optional(),
-  tag: text("Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“").optional(),
+  tag: text(
+    "Angebot: Kennzeichen über der Bezeichnung mit dem Hinweis, etwa „Optional, nicht in der Angebotssumme“ oder „Alternative zu Pos. 1, nicht in der Angebotssumme“",
+  ).optional(),
+  kind: z
+    .enum(["optional", "alternative"])
+    .optional()
+    .describe(
+      "Angebot: Art der Position; fehlt bei einer regulären Position, die zur Summe zählt. Eine Alternative steht unter ihrer Hauptposition, `pos` trägt deren Nummer mit Buchstaben (1a)",
+    ),
+  kindLabel: text(
+    "Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position",
+  ).optional(),
   subtotal: row
     .optional()
     .describe("Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein"),
 });
+
+/** Abweichende Lieferanschrift (#913); steht außerdem als Zeile in meta, ein Layout braucht sie nur für einen eigenen Block */
+const lieferanschrift = z
+  .strictObject({ label: text("Beschriftung, z. B. „Lieferanschrift“"), lines: z.array(z.string()).describe("Name und Anschrift, je Zeile ein Eintrag") })
+  .nullable()
+  .optional()
+  .describe("Lieferanschrift, wenn sie von der des Empfängers abweicht, sonst null oder fehlt; steht auch als Zeile in meta (Gruppe „referenz“)");
 
 const totalsBlock = z
   .strictObject({
@@ -191,8 +211,12 @@ export const belegDatenSchema = z
           })
           .describe("Köpfe der Positionstabelle in der Sprache des Belegs"),
         page: z.array(z.string()).describe('Teile von „Seite x von y“, z. B. ["Seite", "von"]'),
+        notInTotal: text(
+          "Angebot: Hinweis unter dem Betrag optionaler und alternativer Positionen, z. B. „nicht in der Angebotssumme“; fehlt sonst",
+        ).optional(),
       })
       .describe("Beschriftungen in der Sprache des Belegs"),
+    deliveryAddress: lieferanschrift,
     itemNumbers: flag("Spalte Artikelnummer zeigen"),
     hideVatColumn: flag("Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein").optional(),
     lines: z.array(line).describe("Positionen"),

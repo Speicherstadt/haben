@@ -1,0 +1,39 @@
+---
+name: "schnellsuche-erweitern"
+description: "Die Schnellsuche (Befehlspalette, Strg+K) von Haben um eine Gruppe erweitern oder eine ändern, wenn ein neues Objekt oder Feld durchsuchbar werden soll, oder um eine Aktion wie „Neue Rechnung“."
+---
+
+# Schnellsuche erweitern
+
+Was die Schnellsuche findet und warum, steht in `docs/suche.md` und `docs/architektur.md` („Schnellsuche“); die Gestaltung in `DESIGN.md` („Befehlspalette“, „Status“). Hintergrund und entschiedene Punkte: #617.
+
+## Neue Gruppe
+
+1. **Suche im Modul:** in `server/modules/<modul>/search.ts` ein Teil `<objekt>Part(query, limit)` mit `searchPart(felder, (felder) => db.select(felder)….limit(limit + 1), (zeilen) => firstHits(zeilen, limit))` aus `server/db/search-parts.ts` und ein Treffertyp `<Objekt>Hit`. Der Teil kommt in die Suchfunktion des Moduls (etwa `searchBank`), die alle Teile des Moduls mit `runSearchParts(partsFor(groups, { … }))` in einer Abfrage ausführt; ein Modul ohne Suche bekommt eine. Export über das `index.ts` des Moduls, nie direkt aus der Datei.
+2. **Server:** In `server/functions/search-query.ts` das Feld in `CommandPaletteResult` und `emptyResult`, bei einem neuen Modul den Eintrag in `SUCHE`; in `server/functions/search-plan.ts` die Gruppe in `PALETTE_GROUPS`, beim Modul in `PALETTE_MODULES` und, wenn sie Betrag oder Datum vergleicht, in `MIT_BETRAG` bzw. `MIT_DATUM`.
+3. **Rechte:** Die Steuerberatung bekommt eine Gruppe nur, wenn sie die Seite dazu lesen darf (`STEUERBERATUNG` in `search-plan.ts`, `docs/steuerberatung.md`); Entwürfe nie. Personendaten der Mitarbeiter (Steuer-ID, SV-Nummer, IBAN, Geburtsdatum) und `ciphertext`-Spalten werden nie durchsucht; das IBAN-Ende von Kontakten und Bankumsätzen schon.
+4. **Text:** `unaccentIlike(spalte, likePattern(query))` aus `lib/search.ts`, Rangfolge mit `numberRank`, wo es eine Nummer gibt. Positionen und lange Freitexte nur mit dem Muster aus `volltextMuster(query)` (`server/db/volltext.ts`: ab drei Zeichen, kein Datum, kein Betrag mit Cent/€/EUR); passt nur so ein Text, zeigt der Treffer die Stelle (`fundstelleFeld` und `fundstelleSql` aus `server/db/volltext.ts`, Text mit `fundstelleText` aus `lib/volltext.ts`). Bedingungen über eine andere Tabelle (Kontakt, Positionen) nie ins `OR`, sondern als eigene Abfrage von Ids in `inEinerVon(spalte, [...])` aus `lib/search.ts` (Grund: `docs/architektur.md`, Schnellsuche).
+5. **Index:** Trifft ein Teil sehr viele Zeilen (wie ein Konto in fast jeder Buchung), begrenzt er sich selbst auf die neuesten `limit + 1` (`bookingEntriesSelect`). Mehrere Spalten in einem Index (Positionstext, Freitexte) mit den Ausdrücken aus `server/db/volltext.ts`, in Schema und Abfrage dieselben. Je durchsuchte Textspalte im Schema `index("<tabelle>_<spalte>_trgm_idx").using("gin", sql\`haben_unaccent(${t.spalte}) gin_trgm_ops\`)`, dann `bun run db:generate --name <name>`; nie eine bestehende Migration ändern, `drizzle/meta/` nicht von Hand. Für Betrag und Datum ein btree-Index, wenn die Tabelle groß werden kann. Langer ausgelesener Text von Dateien (Textebene der PDFs) steht in `file_texts`: Abfrage mit `textebeneAnfrage` und `textebeneTrifft`, Fundstelle mit `textebeneFund` (alle in `server/db/volltext.ts`; `tsvector`, Wortanfänge, keine Trigramme; Grund: `docs/adr/suche-pdf-text.md`). Eine neue Dateiquelle bekommt dort eine Spalte mit Fremdschlüssel und `on delete cascade`, kommt in den Check `file_texts_eine_quelle`, in `TextQuelle`, `QUELLSPALTE`, `QUELLWERT`, `offene` und `REIHENFOLGE` des Nachlaufs (`belege/textebene.ts`) und für die Suche in eine Abfrage wie `PDF_QUELLEN` (`archiv/search.ts`).
+6. **Betrag:** `parseEuroSearchRange` aus `@haben/core` und `amountIn` bzw. `amountInEitherSign` (Vorzeichen egal, etwa beim Bankumsatz). Welcher Betrag zählt, steht in `docs/suche.md` („Beträge“) und ist entschieden (#1038, `search-money.ts`); nicht ohne neue Entscheidung erweitern.
+7. **Datum:** `parseDateSearch` aus `@haben/core`, `eq(spalte, datum)`.
+8. **Treffer:** in `lib/befehlspalette-stufe2.ts` (Stufe-1-Gruppen in `lib/befehlspalette.ts`) mit Titel, Kontext in `meta` und Ziel. Bezeichnungen statt gespeicherter Schlüssel (`PAUSCHALE_LABEL`, `ELSTER_KIND_LABEL` …).
+9. **Zustand:** Hat das Objekt einen Zustand, kommt er aus der Status-Komponente, die auch seine Seite nutzt (`TransactionStatus`, `VatStatus`, `RecurringInvoiceStatus` …): als `status` am Treffer (`PaletteStatus` in `lib/befehlspalette.ts`) und gezeigt in `LinkStatus` in `components/PaletteListbox.tsx`. Zeigt die Seite den Zustand nur inline, ihn erst als eigene Komponente herausziehen und auf der Seite nutzen. Ohne Zustand kein Status. Am Handy steht das Statuswort **immer am Ende** (`DESIGN.md`, Status › Anordnung).
+10. **Alle anzeigen:** nur, wo die Liste `?suche=` kennt und dieselben Treffer zeigt; `to` und, wenn nötig, `moreSearch` an der Gruppe; eine neue Liste kommt in `MoreTarget` (`lib/befehlspalette.ts`).
+
+## Neue Aktion
+
+1. **Eintrag** in `AKTIONEN` (`lib/aktionen.ts`): `seite` ist der Menüpunkt aus `NAV_GROUPS`, dessen Sichtbarkeit (Rechtsform, Mitarbeiter, ausgeblendete Bereiche) die Aktion übernimmt; die Steuerberatung bekommt nie eine; `bereich` nur für einen Bereich ohne Menüpunkt wie `rechnungserstellung`. `woerter`: Objekt, Synonyme und Verben. Öffnet der Eintrag kein Formular, sondern einen Dialog, und hängt an keiner Seite, kommt er als Befehl in `BEFEHLE` (`lib/aktionen.ts`, Treffer `kind: "command"`, ausgeführt in `selectPaletteItem` in `components/CommandPalette.tsx`). Einen Befehl sieht jede Rolle.
+2. **Ziel:** die Route „neu“ der Seite. Hat sie keine, öffnet die Seite ihr Formular mit `?neu=1`: `neu: neuParam` in `validateSearch` und `useNeuAusAdresse` aus `lib/use-neu-aus-adresse.ts` mit derselben Funktion wie ihr Knopf „Neu …“. Bei einem Upload nur der Fokus auf den Knopf (`knopfRef` an `UploadButton`); den Dateidialog öffnet nur ein Klick.
+3. **Nie** etwas, das speichert, festschreibt, sendet, löscht, storniert oder mahnt (#1052).
+4. **Tests und Doku:** `lib/aktionen.test.ts` für Suchwörter und Sichtbarkeit, bei neuem `?neu=1` der Ablauf in `e2e/befehlspalette.spec.ts`; die Liste unter „Aktionen“ in `docs/suche.md`, ein Befehl als eigener Absatz nach der Liste.
+
+## Tests
+
+- **Postgres** in `server/functions/search.test.ts`: findet nach Text, Umlaut ohne Akzent, Betrag und Datum; nichts außerhalb des Bereichs; die Steuerberatung bekommt die Gruppe nicht (oder nur das Erlaubte); `EXPLAIN` mit vielen Zeilen zeigt den Index (`vacuum analyze` vorher), kein `Seq Scan` auf großen Tabellen, auch für die gemeinsame Abfrage des Moduls (`searchPartsQuery` über die Teile, dafür eine eigene Funktion wie `bankSearchParts`); die Zahl der Abfragen je Eingabe steigt nur mit einem neuen Modul.
+- **Messung:** `search-messung.test.ts` mit `HABEN_SUCHMESSUNG=1` (Befehl in `docs/entwicklung.md`, Tests); bleibt eine Eingabe nicht unter p95 100 ms, erst Index und Abfrage prüfen. Die neue Gruppe bekommt dort ihre Daten und, wenn sie eine neue Art Eingabe sucht, eine Eingabe.
+- **Vitest:** `search-plan.test.ts`, wenn sich die Auswahl der Gruppen ändert; `lib/befehlspalette.test.ts` für Kontext, Ziel und Status des Treffers.
+- **Playwright** in `e2e/befehlspalette.spec.ts`, wenn sich die Bedienung ändert.
+
+## Doku
+
+`docs/suche.md`: Zeile in der Tabelle (gesucht wird in), bei der Steuerberatung der Absatz dazu; neue Indizes nur, wenn sich `docs/architektur.md` dadurch ändert. Sichtbare Änderung: Screenshots nach Skill `pr-screenshots`.

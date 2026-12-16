@@ -38,9 +38,10 @@ function listItem(id: string, voucherType: string, voucherStatus: string, vouche
 }
 
 /** Nachgebaute Lexware-API mit einer Rechnung, einer Gutschrift, einem Ausgabebeleg und einem Entwurf */
-function fakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unknown>[] } = {}) {
+function fakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unknown>[]; hold?: Promise<void> } = {}) {
   const calls: string[] = [];
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (options.hold) await options.hold;
     const url = new URL(String(input));
     const accept = new Headers(init?.headers).get("accept") ?? "";
     const path = url.pathname.replace(/^\/v1/, "");
@@ -93,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Übernahme (Postgres)", () => {
   const actor = "test-user";
   const key = "schluessel-1234567890-abcdefghij";
 
-  function installFakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unknown>[] } = {}) {
+  function installFakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unknown>[]; hold?: Promise<void> } = {}) {
     const api = fakeApi(options);
     lexoffice.setLexofficeClientFactory(
       (o) => new importPkg.LexofficeClient({ ...o, fetch: api.fetchFn, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }),
@@ -166,8 +167,21 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Übernahme (Postgres)", () => {
   });
 
   it("startet nie zwei Abrufe gleichzeitig", async () => {
-    installFakeApi();
-    const results = await Promise.allSettled([lexoffice.startImport(actor, { wait: true }), lexoffice.startImport(actor, { wait: true })]);
+    // Hält den laufenden Fake-Abruf offen, bis der parallele Start sicher abgelehnt wurde
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    installFakeApi({ hold });
+    const first = lexoffice.startImport(actor, { wait: true });
+    const second = lexoffice.startImport(actor, { wait: true });
+    const settled = Promise.allSettled([first, second]);
+    try {
+      await Promise.race([first.catch(() => {}), second.catch(() => {})]);
+    } finally {
+      release();
+    }
+    const results = await settled;
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: expect.objectContaining({ message: "Ein Abruf läuft bereits." }) });
   });
@@ -327,5 +341,43 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Übernahme (Postgres)", () => {
     expect((await lexoffice.latestImport())!.progress).toMatchObject({ contactsLinked: 1 });
     const [contact] = await sql`select is_customer, is_supplier, lieferantennummer, lexoffice_id from contacts where name = 'Hetzner Online GmbH'`;
     expect(contact).toMatchObject({ is_customer: true, is_supplier: true, lieferantennummer: "70002", lexoffice_id: vendor.id });
+  });
+
+  it("übernimmt Lieferadressen als gespeicherte Lieferanschriften des Kontakts, ohne Vorgabe (#913)", async () => {
+    const kunde = {
+      id: "a1b2c3d4-0000-4000-8000-000000000913",
+      roles: { customer: { number: 10913 } },
+      company: { name: "Musterbau GmbH" },
+      addresses: {
+        billing: [{ street: "Hauptstr. 1", zip: "10115", city: "Berlin", countryCode: "DE" }],
+        shipping: [{ supplement: "Tor 3", street: "Lagerweg 7", zip: "80331", city: "München", countryCode: "DE" }],
+      },
+    };
+    installFakeApi({ contacts: [kunde] });
+    await lexoffice.startImport(actor, { wait: true });
+    const [contact] = await sql`select strasse, lieferanschriften from contacts where lexoffice_id = ${kunde.id}`;
+    expect(contact).toEqual({
+      strasse: "Hauptstr. 1",
+      lieferanschriften: [{ name: "Musterbau GmbH", adresszusatz: "Tor 3", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE", vorgabe: false }],
+    });
+  });
+
+  it("übernimmt nur Lieferadressen, die als Lieferanschrift gültig sind, und höchstens 50 (#913)", async () => {
+    // Lexware Office gibt keine Form der PLZ vor; eine ungültige ließe sonst jedes Speichern der Liste und die Übernahme scheitern
+    const lager = (i: number) => ({ street: `Lagerweg ${i}`, zip: "80331", city: "München", countryCode: "DE" });
+    const kunde = {
+      id: "a1b2c3d4-0000-4000-8000-000000000914",
+      roles: { customer: { number: 10914 } },
+      company: { name: "Baustoffe Süd GmbH" },
+      addresses: {
+        billing: [{ street: "Hauptstr. 1", zip: "10115", city: "Berlin", countryCode: "DE" }],
+        shipping: [{ street: "Kurzweg 1", zip: "8033", city: "München", countryCode: "DE" }, ...Array.from({ length: 51 }, (_, i) => lager(i + 1))],
+      },
+    };
+    installFakeApi({ contacts: [kunde] });
+    await lexoffice.startImport(actor, { wait: true });
+    const [contact] = await sql`select lieferanschriften from contacts where lexoffice_id = ${kunde.id}`;
+    const strassen = (contact!.lieferanschriften as { strasse: string }[]).map((a) => a.strasse);
+    expect(strassen).toEqual(Array.from({ length: 50 }, (_, i) => `Lagerweg ${i + 1}`));
   });
 });

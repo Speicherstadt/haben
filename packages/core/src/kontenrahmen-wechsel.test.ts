@@ -37,6 +37,8 @@ describe.each(RICHTUNGEN)("Konten von %s nach %s", (von, nach) => {
     }
     // Zwischenkonto der Gutschrift, die bereits Bezahltes erstattet (#786)
     expect(kontoImKontenrahmen(von, nach, ACCOUNTS[von].vorsteuerNochNichtAbziehbar)).toBe(ACCOUNTS[nach].vorsteuerNochNichtAbziehbar);
+    // Geparkte Umsatzsteuer nach § 13b (#2181): SKR03 1725 ↔ SKR04 3865
+    expect(kontoImKontenrahmen(von, nach, ACCOUNTS[von].ustRcNochNichtEntstanden)).toBe(ACCOUNTS[nach].ustRcNochNichtEntstanden);
     expect(kontoImKontenrahmen(von, nach, LOHN_KONTEN[von].verbLohn)).toBe(LOHN_KONTEN[nach].verbLohn);
   });
 

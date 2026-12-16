@@ -1,5 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteMailSettings, lastMails, mailSettingsSchema, mailSettingsSummary, saveMailSettings, sendTestMail, SMTP_PRESETS } from "../modules/mail/index.ts";
+import {
+  deleteMailSettings,
+  lastMails,
+  mailSettingsSchema,
+  mailSettingsSummary,
+  mailTemplatesSchema,
+  saveMailSettings,
+  saveMailTemplates,
+  sendTestMail,
+  SMTP_PRESETS,
+} from "../modules/mail/index.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 
@@ -12,6 +22,15 @@ export const getMailSettings = createServerFn({ method: "GET" })
     /** Vorgabe für den Absendernamen, solange keiner eingetragen ist */
     companyName: (await loadCompany()).name,
   }));
+
+/** Karte „E-Mail-Vorlagen“ (#2501): Vorlagen und benannte Vorlagen, ohne den Zugang */
+export const saveMailTemplatesFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(mailTemplatesSchema)
+  .handler(async ({ data, context }) => {
+    await saveMailTemplates(context.user.id, data);
+    return { ok: true };
+  });
 
 export const saveMail = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

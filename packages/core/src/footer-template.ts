@@ -1,5 +1,6 @@
 import type { LegalInfo } from "./geschaeftsbrief.ts";
-import { type FormattedTextRun, parseTextFormatting } from "./text-format.ts";
+import type { PlaceholderCatalog } from "./placeholders.ts";
+import { type FormattedTextRun, literalSpans, parseTextFormatting } from "./text-format.ts";
 
 /** Eigene Fußzeile der Belege (#113): Spalten als Text mit Platzhaltern und Auszeichnungen, gleich für PDF und Vorschau */
 
@@ -17,6 +18,7 @@ const CONTACT_PLACEHOLDERS = [
   "bic",
   "steuernummer",
   "ustid",
+  "weee",
 ] as const;
 
 /** Pflichtangaben einer GmbH oder UG nach § 35a Abs. 1 GmbHG, je Angabe ein Platzhalter (#1651); Regeln in footer-legal.ts */
@@ -26,6 +28,30 @@ export type LegalPlaceholder = (typeof LEGAL_PLACEHOLDERS)[number];
 export const FOOTER_PLACEHOLDERS = [...CONTACT_PLACEHOLDERS, ...LEGAL_PLACEHOLDERS] as const;
 export type FooterPlaceholder = (typeof FOOTER_PLACEHOLDERS)[number];
 export type FooterValues = Record<FooterPlaceholder, string>;
+
+/** Die Platzhalter am Feld jeder Spalte (PlaceholderField), die Registerangaben nur bei GmbH und UG */
+export const FOOTER_PLACEHOLDER_SPECS = {
+  firma: { label: "Firmenname", group: "Anschrift und Kontakt" },
+  adresszusatz: { label: "Adresszusatz", group: "Anschrift und Kontakt" },
+  strasse: { label: "Straße und Hausnummer", group: "Anschrift und Kontakt" },
+  plz: { label: "PLZ", group: "Anschrift und Kontakt" },
+  ort: { label: "Ort", group: "Anschrift und Kontakt" },
+  email: { label: "E-Mail", group: "Anschrift und Kontakt" },
+  telefon: { label: "Telefon", group: "Anschrift und Kontakt" },
+  bank: { label: "Name der Bank", group: "Bankverbindung" },
+  kontoinhaber: { label: "Kontoinhaber", group: "Bankverbindung", description: "ohne Angabe der Firmenname" },
+  iban: { label: "IBAN", group: "Bankverbindung" },
+  bic: { label: "BIC", group: "Bankverbindung" },
+  steuernummer: { label: "Steuernummer", group: "Steuer" },
+  ustid: { label: "USt-IdNr.", group: "Steuer" },
+  weee: { label: "WEEE-Reg.-Nr.", group: "Steuer" },
+  rechtsform: { label: "Rechtsform", group: "Registerangaben" },
+  sitz: { label: "Sitz", group: "Registerangaben" },
+  registergericht: { label: "Registergericht", group: "Registerangaben" },
+  registernummer: { label: "Registernummer", group: "Registerangaben" },
+  geschaeftsfuehrung: { label: "Geschäftsführung", group: "Registerangaben" },
+  aufsichtsratsvorsitz: { label: "Vorsitz des Aufsichtsrats", group: "Registerangaben" },
+} as const satisfies PlaceholderCatalog<FooterPlaceholder>;
 
 export const MIN_FOOTER_COLUMNS = 2;
 export const MAX_FOOTER_COLUMNS = 4;
@@ -54,6 +80,7 @@ interface FooterSeller {
   bic?: string;
   steuernummer?: string;
   ustId?: string;
+  weeeNummer?: string;
   /** Nur bei GmbH und UG */
   legalInfo?: LegalInfo;
 }
@@ -86,6 +113,7 @@ export function footerValues(seller: FooterSeller): FooterValues {
     bic: seller.bic ?? "",
     steuernummer: seller.steuernummer ?? "",
     ustid: seller.ustId ?? "",
+    weee: seller.weeeNummer ?? "",
     ...legalFooterValues(seller.legalInfo),
   };
 }
@@ -165,7 +193,9 @@ export function flattenFooterLine({ runs, label }: FooterLine): FormattedTextRun
 /** Erst lesen, dann in Zeilen teilen: Wie in den Belegtexten gilt eine Auszeichnung auch über mehrere Zeilen. */
 function columnLines(text: string, alignValues: boolean): FormattedTextRun[][] {
   const lines: FormattedTextRun[][] = [[]];
-  for (const run of alignValues ? parseTextFormatting(protectEscapedPipes(text), { separator: VALUE_SEPARATOR }) : parseTextFormatting(text)) {
+  for (const run of alignValues
+    ? parseTextFormatting(protectEscapedPipes(text), { separator: VALUE_SEPARATOR, literalSeparator: ESCAPED_PIPE })
+    : parseTextFormatting(text)) {
     run.text.split("\n").forEach((piece, index) => {
       if (index > 0) lines.push([]);
       lines[lines.length - 1]!.push({ ...run, text: piece });
@@ -185,11 +215,22 @@ function sliceRuns(line: readonly FormattedTextRun[], start: number, end = Infin
 
 /** Trennt Beschriftung und Wert, wenn die Werte bündig stehen */
 const VALUE_SEPARATOR = "|";
-/** Platzhalter für `\|` zwischen Lesen der Auszeichnung und Trennen; ein Zeichen aus dem privaten Bereich, das niemand tippt */
+/** Platzhalter für `\|` und für einen Strich in Backticks (#2102) zwischen Lesen der Auszeichnung und Trennen; ein Zeichen aus dem privaten Bereich, das niemand tippt */
 const ESCAPED_PIPE = "\uE000";
 
-/** `\|` ist der Strich als Text, wie `\*` der Stern; vor dem Lesen der Auszeichnung geschützt, die einen Rückstrich davor als Pfad behielte */
-const protectEscapedPipes = (text: string): string => text.replaceAll("\\|", ESCAPED_PIPE);
+/**
+ * `\|` ist der Strich als Text, wie `\*` der Stern; vor dem Lesen der Auszeichnung geschützt, die einen Rückstrich davor
+ * als Pfad behielte. In Backticks bleibt `\|` wörtlich (#2102), dort setzt parseTextFormatting den Strich selbst als Text.
+ */
+function protectEscapedPipes(text: string): string {
+  let protectedText = "";
+  let from = 0;
+  for (const [start, end] of literalSpans(text, { separator: VALUE_SEPARATOR })) {
+    protectedText += text.slice(from, start).replaceAll("\\|", ESCAPED_PIPE) + text.slice(start, end);
+    from = end;
+  }
+  return protectedText + text.slice(from).replaceAll("\\|", ESCAPED_PIPE);
+}
 
 const restorePipes = (runs: readonly FormattedTextRun[]): FormattedTextRun[] => runs.map((run) => ({ ...run, text: run.text.replaceAll(ESCAPED_PIPE, "|") }));
 
@@ -240,9 +281,15 @@ function missingTaxLine(filled: readonly string[], values: FooterValues, labels:
   return values.steuernummer && !shown(values.steuernummer) ? `${labels.taxNumber} ${values.steuernummer}` : null;
 }
 
+/** Die WEEE-Reg.-Nr. ist keine Pflichtangabe des Fußes, steht aber auf dem Blatt, sobald die Firma sie hat */
+function missingWeeeLine(filled: readonly string[], values: FooterValues, labels: FooterTaxLabels): string | null {
+  return values.weee && !filled.some((line) => line.includes(values.weee)) ? `${labels.weee} ${values.weee}` : null;
+}
+
 export interface FooterTaxLabels {
   taxNumber: string;
   vatId: string;
+  weee: string;
 }
 
 /** Spalten mit eingesetzten Werten. Fehlende Pflichtangaben kommen ans Ende der letzten Spalte. */
@@ -250,7 +297,7 @@ export function customFooterRows(
   columns: readonly string[],
   values: FooterValues,
   {
-    labels = { taxNumber: "Steuernummer", vatId: "USt-IdNr." },
+    labels = { taxNumber: "Steuernummer", vatId: "USt-IdNr.", weee: "WEEE-Reg.-Nr." },
     needsVatId = false,
     alignValues = false,
   }: {
@@ -262,15 +309,12 @@ export function customFooterRows(
   const filled = columns.map((column) => columnRows(column, values, alignValues));
   // Spalten ganz ohne Platzhalter dafür weist footerIssues schon beim Speichern ab
   if (!columns.some((column) => TAX_PLACEHOLDER.test(column))) return filled;
-  const line = missingTaxLine(
-    filled.flat().map((row) => plainLine(flattenFooterLine(row))),
-    values,
-    labels,
-    needsVatId,
-  );
-  if (!line) return filled;
-  const added: FooterLine = { runs: [plainRun(line)] };
-  return filled.map((column, index) => (index === filled.length - 1 ? [...column, added] : column));
+  const shown = filled.flat().map((row) => plainLine(flattenFooterLine(row)));
+  const added = [missingTaxLine(shown, values, labels, needsVatId), missingWeeeLine(shown, values, labels)]
+    .filter((line): line is string => line !== null)
+    .map((line): FooterLine => ({ runs: [plainRun(line)] }));
+  if (added.length === 0) return filled;
+  return filled.map((column, index) => (index === filled.length - 1 ? [...column, ...added] : column));
 }
 
 export function customFooterRuns(...args: Parameters<typeof customFooterRows>): FormattedTextRun[][][] {

@@ -2,7 +2,9 @@ import type { Abschluss } from "./hgb.ts";
 import { isPrivateAccount, type ManualLine } from "./manual.ts";
 import { formatEuro } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen } from "./posting.ts";
-import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
+import { isEinzelunternehmen, isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
+import { bilanziert, type Gewinnermittlungsart } from "./gewinnermittlung.ts";
+import { einzelunternehmerVortrag } from "./inhaberkapital.ts";
 import { carriesForward, carryForward, type KontoSaldo } from "./vortrag.ts";
 
 /*
@@ -28,7 +30,15 @@ export const DATEV_OPENING_MAX_LINES = 500;
  * (Kreditoren) vor, die Sachkonten über 9000; ausgeglichen ist der Vortrag, wenn die drei zusammen null ergeben, nicht
  * jedes für sich (DATEV-Kontenrahmen SKR03/SKR04, Kontenklasse 9 „Vortragskonten“).
  */
-const isSaldenvortrag = (account: string) => /^900\d$/.test(account);
+export const isSaldenvortrag = (account: string) => /^900\d$/.test(account);
+
+/** Offene Vortragskonten: die Saldenvortragskonten 9000 bis 9009 als Summe, andere Konten der Klasse 9 je für sich */
+export function offeneVortragskonten(report: Abschluss): { saldenvortrag: number; einzeln: Abschluss["offeneVortraege"] } {
+  return {
+    saldenvortrag: report.offeneVortraege.filter((k) => isSaldenvortrag(k.account)).reduce((sum, k) => sum + k.saldo, 0),
+    einzeln: report.offeneVortraege.filter((k) => !isSaldenvortrag(k.account)),
+  };
+}
 
 const isCents = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100_000_000_00;
 
@@ -44,10 +54,15 @@ function byAccount(kontenrahmen: Kontenrahmen) {
  * genau mit dem Saldo der Schlussbilanz da, und 9000 ist ausgeglichen: Die Eröffnung bucht dort das Gegenteil dessen,
  * was die Übernahmen gebucht haben.
  */
-export function datevOpeningLines(kontenrahmen: Kontenrahmen, schluss: readonly KontoSaldo[], gebucht: readonly KontoSaldo[]): ManualLine[] {
+export function datevOpeningLines(
+  kontenrahmen: Kontenrahmen,
+  schluss: readonly KontoSaldo[],
+  gebucht: readonly KontoSaldo[],
+  rechtsform: Rechtsform = "gmbh",
+): ManualLine[] {
   // 9000 bis 9009 gleichen sich in der Schlussbilanz gegenseitig aus (schlussbilanzIssues); in der Eröffnung von Haben
   // stehen sie nicht, das Gegenkonto ist 9000
-  const offen = carryForward(
+  const offen = (isEinzelunternehmen(rechtsform) ? einzelunternehmerVortrag : carryForward)(
     kontenrahmen,
     schluss.filter((s) => !isSaldenvortrag(s.account)),
   );
@@ -60,8 +75,13 @@ export function datevOpeningLines(kontenrahmen: Kontenrahmen, schluss: readonly 
 }
 
 /** Was der Eröffnung aus dem Stapel fehlt; leer = buchbar */
-export function datevOpeningIssues(lines: readonly ManualLine[], kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): string[] {
-  if (!isKapitalgesellschaft(rechtsform)) return ["Die Eröffnung aus dem DATEV-Stapel gibt es nur für GmbH und UG"];
+export function datevOpeningIssues(
+  lines: readonly ManualLine[],
+  kontenrahmen: Kontenrahmen,
+  rechtsform: Rechtsform,
+  gewinnermittlung: Gewinnermittlungsart = bilanziert(rechtsform) ? "bilanz" : "euer",
+): string[] {
+  if (gewinnermittlung !== "bilanz") return ["Die Eröffnung aus dem DATEV-Stapel setzt Bilanzierung voraus"];
   const issues: string[] = [];
   if (lines.length < 2) issues.push("Die Schlussbilanz hat keine Bestände, die zu eröffnen wären");
   if (lines.length > DATEV_OPENING_MAX_LINES) issues.push(`Höchstens ${DATEV_OPENING_MAX_LINES} Zeilen`);
@@ -72,7 +92,7 @@ export function datevOpeningIssues(lines: readonly ManualLine[], kontenrahmen: K
     else if (line.account.startsWith("9") && line.account !== saldenvortrag) issues.push(`${konto} ist ein Vortrags- oder statistisches Konto`);
     else if (line.account !== saldenvortrag && !carriesForward(kontenrahmen, line.account)) {
       issues.push(`${konto} ist ein Erfolgskonto; die Eröffnung übernimmt nur Bestände`);
-    } else if (isPrivateAccount(kontenrahmen, line.account)) {
+    } else if (isKapitalgesellschaft(rechtsform) && isPrivateAccount(kontenrahmen, line.account)) {
       issues.push(`${konto} ist ein Privatkonto; eine GmbH oder UG bucht auf das Gesellschafter-Verrechnungskonto`);
     }
     if (!isCents(line.debit) || !isCents(line.credit) || (line.debit === 0) === (line.credit === 0)) issues.push(`${konto}: Betrag ungültig`);
@@ -94,13 +114,11 @@ export function datevOpeningIssues(lines: readonly ManualLine[], kontenrahmen: K
  */
 export function schlussbilanzIssues(report: Abschluss, name: (account: string) => string = () => ""): string[] {
   const konto = (account: string) => `${account}${name(account) ? ` ${name(account)}` : ""}`;
-  const vortrag = report.offeneVortraege.filter((k) => isSaldenvortrag(k.account)).reduce((sum, k) => sum + k.saldo, 0);
+  const { saldenvortrag, einzeln } = offeneVortragskonten(report);
   return [
     ...report.nichtZugeordnet.map((k) => `Konto ${konto(k.account)} (${formatEuro(k.saldo)}) hat keinen Posten in der Bilanz`),
-    ...(vortrag === 0 ? [] : [`Die Saldenvortragskonten 9000 bis 9009 sind zusammen nicht ausgeglichen (${formatEuro(vortrag)})`]),
-    ...report.offeneVortraege
-      .filter((k) => !isSaldenvortrag(k.account))
-      .map((k) => `Konto ${konto(k.account)} ist nicht ausgeglichen (${formatEuro(k.saldo)})`),
+    ...(saldenvortrag === 0 ? [] : [`Die Saldenvortragskonten 9000 bis 9009 sind zusammen nicht ausgeglichen (${formatEuro(saldenvortrag)})`]),
+    ...einzeln.map((k) => `Konto ${konto(k.account)} ist nicht ausgeglichen (${formatEuro(k.saldo)})`),
     ...(report.aktiva === report.passiva
       ? []
       : [`Die Schlussbilanz geht nicht auf: Aktiva ${formatEuro(report.aktiva)}, Passiva ${formatEuro(report.passiva)}`]),

@@ -1,12 +1,4 @@
-import {
-  computeInvoiceTotals,
-  invoiceDueDate,
-  invoiceServicePeriod,
-  leistungsdatum,
-  nextRecurrenceDate,
-  type LiquiditaetsPosten,
-  type ServicePeriodMode,
-} from "@haben/core";
+import { computeInvoiceTotals, invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, leistungsdatum, type LiquiditaetsPosten } from "@haben/core";
 import { listRecurring } from "../rechnungen/index.ts";
 import type { Kontext } from "./kontext.ts";
 
@@ -26,10 +18,13 @@ export async function wiederkehrendPosten(k: Kontext): Promise<LiquiditaetsPoste
     if (!vorlage.active) continue;
     const { tax, gross } = computeInvoiceTotals(vorlage.lines, vorlage.priceMode);
     if (gross === 0) continue;
-    let termin = vorlage.nextDate;
-    for (let i = 0; i < HOECHSTENS_TERMINE && termin <= k.bis && (!vorlage.endDate || termin <= vorlage.endDate); i++) {
-      const datum = invoiceDueDate(termin, vorlage.paymentTermDays, k.bundesland);
-      const zeitraum = invoiceServicePeriod(termin, vorlage.recurrence, vorlage.servicePeriod as ServicePeriodMode);
+    let termin: string | null = vorlage.nextDate;
+    for (let i = 0; i < HOECHSTENS_TERMINE && termin !== null && termin <= k.bis && (!vorlage.endDate || termin <= vorlage.endDate); i++) {
+      const schedule = invoiceRecurrenceSchedule(termin, vorlage.recurrence, vorlage.servicePeriod, vorlage.anchorDay);
+      if (!schedule) break;
+      const datum = invoiceRecurrenceDueDate(termin, vorlage.paymentTermDays, k.bundesland);
+      if (!datum) break;
+      const { period: zeitraum, nextDate } = schedule;
       const steuerAm =
         k.versteuerung(termin) === "ist" ? datum : leistungsdatum({ belegdatum: termin, leistungVon: zeitraum?.from, leistungBis: zeitraum?.to });
       posten.push({
@@ -41,7 +36,7 @@ export async function wiederkehrendPosten(k: Kontext): Promise<LiquiditaetsPoste
         sicherheit: "erwartet",
         ...(tax !== 0 && !k.kleinunternehmer(termin) ? { steuer: { betrag: tax, datum: steuerAm } } : {}),
       });
-      termin = nextRecurrenceDate(termin, vorlage.recurrence, vorlage.anchorDay);
+      termin = nextDate;
     }
   }
   return posten;

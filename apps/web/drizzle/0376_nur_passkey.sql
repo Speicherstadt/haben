@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "password_login_disabled_at" timestamp with time zone;

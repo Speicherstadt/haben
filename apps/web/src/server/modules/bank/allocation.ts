@@ -1,10 +1,11 @@
+import { gbrPartnerForPosting, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 // Zuordnung eines Umsatzes: Arten, Schemata und Buchung eines Teils, auch als Aufteilung
 import { insertAllocation } from "./settlement-store.ts";
 import { randomUUID } from "node:crypto";
 import { BankError } from "./bank-error.ts";
 import {
   ACCOUNTS,
-  paymentProviderAccount,
+  geldkonto,
   type Kontenrahmen,
   type Cents,
   formatEuro,
@@ -30,19 +31,25 @@ import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { assertUstvaOffen } from "../umsatzsteuer/index.ts";
 import { steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
+import { ueberzahlungBuchung } from "./ueberzahlung.ts";
 import { aufladungBuchung, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
 import { documentBooking, invoiceBooking, type LockedTransaction, lockTransaction, returnBooking, type Zuordnungsziel } from "./payment-booking.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 /**
- * Buchungszeilen eines Umsatzes auf das richtige Geldkonto: Bank (1200/1800) bzw. beim Zahlungsdienstleister dessen
- * Verrechnungskonto (1361 … bzw. 1461 …). Die Buchungsfunktionen in @haben/core buchen immer auf die Bank.
+ * Buchungszeilen eines Umsatzes auf das Geldkonto seines Kontos (geldkonto): die Bank (1200/1800), ein eigenes
+ * Bank-Sachkonto (1201 … bzw. 1801 …, #1853) oder beim Zahlungsdienstleister dessen Verrechnungskonto (1361 … bzw.
+ * 1461 …). Die Buchungsfunktionen in @haben/core buchen immer auf die Bank.
  */
-export function onLedger(lines: PostingLine[], kontenrahmen: Kontenrahmen, ledgerIndex: number | null): PostingLine[] {
-  if (ledgerIndex === null) return lines;
+export function onLedger(
+  lines: PostingLine[],
+  kontenrahmen: Kontenrahmen,
+  konto: { ledgerIndex: number | null; bankLedgerIndex: number | null },
+): PostingLine[] {
   const bank = ACCOUNTS[kontenrahmen].bank;
-  const ledger = paymentProviderAccount(kontenrahmen, ledgerIndex);
-  return lines.map((l) => (l.account === bank ? { ...l, account: ledger } : l));
+  const ziel = geldkonto(kontenrahmen, konto);
+  if (ziel === bank) return lines;
+  return lines.map((l) => (l.account === bank ? { ...l, account: ziel } : l));
 }
 
 const DIRECT_KINDS = [
@@ -53,6 +60,8 @@ const DIRECT_KINDS = [
   "sondervorauszahlung",
   "gebuehren",
   "mahnerloes",
+  "mahngebuehrGezahlt",
+  "verzugszinsGezahlt",
   "kapest",
   "lohn",
   "lohnsteuer",
@@ -64,7 +73,7 @@ const DIRECT_KINDS = [
  * Aufladung eines Guthabens (#1356): eine direkte Zuordnungsart wie „kategorie“, aber mit Pflicht-Kostenkategorie und
  * ohne Steuersatz: Die Aufladung selbst trägt keine Umsatzsteuer (§ 3 Abs. 15 UStG), und Vorsteuer entsteht erst mit der
  * Rechnung über die Leistung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 2 UStG). Sie steht neben
- * den zwölf in DIRECT_KINDS und nicht darin: Die Zuordnungs-Schemata sind eine `discriminatedUnion`, und dort darf jeder
+ * den Arten in DIRECT_KINDS und nicht darin: Die Zuordnungs-Schemata sind eine `discriminatedUnion`, und dort darf jeder
  * Wert nur einmal vorkommen — die Aufladung trägt zusätzlich die Kategorie.
  */
 const AUFLADUNG_KIND = "aufladung" as const;
@@ -91,7 +100,7 @@ async function assertLohnOffen(tx: Tx, kind: LohnZahlung, amount: Cents, kontenr
   );
 }
 
-const reassignmentSchema = z.object({ reassignsId: z.uuid().nullish() });
+const reassignmentSchema = z.object({ reassignsId: z.uuid().nullish(), partnerNumber: gbrPartnerNumberSchema.optional() });
 
 const allocationTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("invoice"), transactionId: z.uuid(), invoiceId: z.uuid(), amount: inCents(z.number().int()) }),
@@ -111,6 +120,8 @@ const allocationTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("kategorie"), transactionId: z.uuid(), amount: inCents(z.number().int()), kategorie: kategorieAngabeSchema }),
   // Aufladung eines Guthabens: Ausgabe ohne Vorsteuer, Pflicht-Kostenkategorie, ohne Steuersatz (#1356)
   z.object({ kind: z.literal(AUFLADUNG_KIND), transactionId: z.uuid(), amount: inCents(z.number().int()), kategorie: kategorieAngabeSchema }),
+  // Überzahlung eines Kunden (Eingang) oder ihre Rückzahlung (Ausgang mit der Überzahlung, #2333)
+  z.object({ kind: z.literal("ueberzahlung"), transactionId: z.uuid(), amount: inCents(z.number().int()), overpaymentId: z.uuid().nullish() }),
 ]);
 
 export const allocationSchema = allocationTargetSchema.and(reassignmentSchema);
@@ -126,6 +137,7 @@ const splitPartSchema = z
     z.object({ kind: z.literal("steuer"), amount: inCents(z.number().int()), steuer: steuerangabeSchema }),
     z.object({ kind: z.literal("darlehen"), amount: inCents(z.number().int()), darlehen: loanPartSchema }),
     z.object({ kind: z.literal("kategorie"), amount: inCents(z.number().int()), kategorie: kategorieAngabeSchema }),
+    z.object({ kind: z.literal("ueberzahlung"), amount: inCents(z.number().int()), overpaymentId: z.uuid().nullish() }),
   ])
   .and(reassignmentSchema);
 
@@ -144,7 +156,7 @@ export type Part =
   | { kind: "document"; documentId: string; amount: number; sammel: true };
 
 export const PRIVAT_NICHT_BUCHBAR =
-  "Auf einem privaten Konto ergeben Kontoführung, Zinserträge, Privat und Geldtransit keinen Geschäftsvorfall; diese Buchung ist dort nicht möglich.";
+  "Auf einem privaten Konto ergeben Kontoführung, Zinserträge, Privat, Geldtransit und Überzahlung keinen Geschäftsvorfall; diese Buchung ist dort nicht möglich.";
 
 /** Eine Aufladung gibt es nur im Einzelunternehmen (#1356); in GmbH und UG ist die Zahlung eine Forderung, kein Aufwand */
 const AUFLADUNG_NICHT_BUCHBAR =
@@ -166,6 +178,8 @@ export async function bookPart(
   // Eine Aufladung gibt es nur im Einzelunternehmen (#1356): Eine Gesellschaft mit Bilanz weist den Betrag bis zur
   // Rechnung als Forderung aus (§ 246 Abs. 1 HGB), nicht als Aufwand; die Auswahl bietet sie dort auch nicht an
   if (!aufRechtsformAngeboten(part.kind, company.rechtsform)) throw new BankError(AUFLADUNG_NICHT_BUCHBAR);
+  const privat = company.rechtsform === "gbr" && (bank.purpose === "privat" || part.kind === "privat");
+  const gbrPartnerNumber = await gbrPartnerForPosting(tx, privat, part.partnerNumber);
   const source = await reassignmentSource(tx, bank.id, part.amount, part.reassignsId);
   const date = source?.date ?? bank.bookingDate;
   let lines: PostingLine[];
@@ -192,6 +206,8 @@ export async function bookPart(
     ({ lines, description, target } = await kategoriebuchung(tx, company.kontenrahmen, bank, part.kategorie, part.amount));
   } else if (part.kind === "aufladung") {
     ({ lines, description, target } = aufladungBuchung(bank, part.kategorie, part.amount, company.kontenrahmen));
+  } else if (part.kind === "ueberzahlung") {
+    ({ lines, description, target } = await ueberzahlungBuchung(tx, company.kontenrahmen, bank, part.overpaymentId, part.amount));
   } else if (part.kind === "kursdifferenz") {
     lines = exchangeDifferenceBankPosting(part.amount, company.kontenrahmen);
     description = `Kursdifferenz · ${bank.counterpartyName || "Bankumsatz"}`;
@@ -222,7 +238,8 @@ export async function bookPart(
     description,
     sourceType: "allocation",
     sourceId: allocation!.id,
-    lines: onLedger(lines, company.kontenrahmen, bank.ledgerIndex),
+    gbrPartnerNumber,
+    lines: onLedger(lines, company.kontenrahmen, bank),
   });
   // Zahlung vor der Ausführung (#693): Die vorausdatierte Freigabe zurücknehmen, den Rest wieder festschreiben —
   // nach der Buchung, damit der gezogene Anteil im Journal steht und der Saldo den Rest zeigt

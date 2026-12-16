@@ -5,6 +5,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und fachliche Einstellung (Postgres)", () => {
   let sql: postgres.Sql;
   let company: typeof import("./company.ts");
+  let verlauf: typeof import("./kleinunternehmer-verlauf.ts");
   let guard: typeof import("../auswertungen/settings-guard.ts");
   let fristen: typeof import("../finanzamt/fristen.ts");
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
@@ -16,6 +17,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
   beforeAll(async () => {
     sql = await setupTestDb();
     company = await import("./company.ts");
+    verlauf = await import("./kleinunternehmer-verlauf.ts");
     guard = await import("../auswertungen/settings-guard.ts");
     fristen = await import("../finanzamt/fristen.ts");
   }, 30_000);
@@ -46,11 +48,11 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       today,
     );
 
-    const stand = await company.kleinunternehmerHistory();
+    const stand = await verlauf.kleinunternehmerHistory();
     expect(stand(previous)).toBe(true);
     expect(stand(today)).toBe(true);
-    expect(await company.kleinunternehmerForMonth(Number(previous.slice(0, 4)), Number(previous.slice(5, 7)))).toBe(true);
-    expect(await company.kleinunternehmerForYear(year - 1)).toBe(true);
+    expect(await verlauf.kleinunternehmerForMonth(Number(previous.slice(0, 4)), Number(previous.slice(5, 7)))).toBe(true);
+    expect(await verlauf.kleinunternehmerForYear(year - 1)).toBe(true);
     const [record] = await sql`select count(*)::int as count from audit_log where table_name = 'company'`;
     expect(record!.count).toBe(2);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
@@ -68,7 +70,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       { action: "INSERT", actor },
       { action: "UPDATE", actor },
     ]);
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(true);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });
 
@@ -77,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
     const { withActor } = await import("../../db/actor.ts");
     const { schema } = await import("../../db/index.ts");
     await withActor("migration:anderes-programm", (tx) => tx.update(schema.company).set({ name: "Musterfirma", kleinunternehmer: true }));
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(true);
   });
 
   it("bewusst gespeicherte Regelbesteuerung bleibt vor einem echten Wechsel bestehen", async () => {
@@ -85,7 +87,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
     const regular = company.companySchema.parse({ ...initial, name: "Musterbetrieb", kleinunternehmer: false });
     await guard.saveCompany(actor, regular, today);
     await guard.saveCompany(actor, { ...regular, kleinunternehmer: true }, today);
-    const history = await company.kleinunternehmerHistory();
+    const history = await verlauf.kleinunternehmerHistory();
     expect(history(previous)).toBe(false);
     expect(history(today)).toBe(true);
   });
@@ -96,8 +98,8 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
     const { withActor } = await import("../../db/actor.ts");
     const { schema } = await import("../../db/index.ts");
     await withActor("system:setup", (tx) => tx.update(schema.company).set({ kleinunternehmer: true }));
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(false);
-    expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(false);
+    expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
   });
 
   it("technische Anlage ohne Transaktionsakteur bleibt ohne Akteur und bestätigt keine Regelbesteuerung", async () => {
@@ -111,13 +113,13 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       { action: "INSERT", actor: null },
       { action: "UPDATE", actor: null },
     ]);
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(true);
   });
 
   it("technischer Standard ohne fachlichen Eintrag bleibt lesbar und schreibt beim Auswerten nichts um", async () => {
     await company.loadCompany();
     const before = await sql`select seq, row_hash from audit_log where table_name = 'company' order by seq`;
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(false);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(false);
     expect(await sql`select seq, row_hash from audit_log where table_name = 'company' order by seq`).toEqual(before);
   });
 
@@ -144,8 +146,8 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       await tx`update journal_entries set locked_at = now() where id = ${entry!.id}`;
     });
     await guard.saveCompany(actor, company.companySchema.parse({ ...initial, name: "Musterfirma", kleinunternehmer: true }), today);
-    expect(await company.kleinunternehmerForYear(year - 1)).toBe(false);
-    expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+    expect(await verlauf.kleinunternehmerForYear(year - 1)).toBe(false);
+    expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
   });
 
   it.each(["Nummernformat", "ELSTER-Datenschutzhinweis"])("%s vor Firmendaten bestätigt keine Regelbesteuerung", async (setting) => {
@@ -161,7 +163,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
     const initial = await company.loadCompany();
     await guard.saveCompany(actor, company.companySchema.parse({ ...initial, name: "Musterfirma", kleinunternehmer: true }), today);
 
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(true);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });
 
@@ -169,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
     const initial = company.companySchema.parse(await company.loadCompany());
     await guard.saveCompany(actor, initial, today);
     await guard.saveCompany(actor, { ...initial, name: "Musterfirma", kleinunternehmer: true }, today);
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(false);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(false);
   });
 
   it("nach einer fachfremden Einstellung tatsächlich verwendete Vorgaben bleiben erhalten", async () => {
@@ -185,7 +187,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       await tx`update journal_entries set locked_at = now() where id = ${entry!.id}`;
     });
     await guard.saveCompany(actor, company.companySchema.parse({ ...initial, name: "Musterfirma", kleinunternehmer: true }), today);
-    expect(await company.kleinunternehmerForYear(previousYear)).toBe(false);
+    expect(await verlauf.kleinunternehmerForYear(previousYear)).toBe(false);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });
 
@@ -195,7 +197,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
     await saveNumberFormats(actor, { invoice: initial.invoiceNumberFormat, quote: initial.quoteNumberFormat });
     await guard.saveCompany(actor, company.companySchema.parse({ ...initial, name: "Synthetische Musterfirma", kleinunternehmer: true }), today);
 
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(true);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });
 
@@ -216,8 +218,8 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
         await saveDatevNumbers(actor, numbers);
       } else if (setting === "persönlicher Angaben") {
         const { saveTaxpayer } = await import("./taxpayer.ts");
-        await saveTaxpayer(actor, { veranlagung: "einzel" });
-        await saveTaxpayer(actor, { veranlagung: "einzel" });
+        await saveTaxpayer(actor, { keineVorauszahlungen: true });
+        await saveTaxpayer(actor, { keineVorauszahlungen: true });
       } else {
         const { setMcpEnabled } = await import("../mcp/tokens.ts");
         await setMcpEnabled(actor, true);
@@ -225,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       }
       await guard.saveCompany(actor, company.companySchema.parse({ ...initial, name: "Synthetische Musterfirma", kleinunternehmer: true }), today);
 
-      expect((await company.kleinunternehmerHistory())(previous)).toBe(true);
+      expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(true);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     },
   );
@@ -254,8 +256,8 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
       from audit_log where table_name = 'company' order by seq desc limit 1`;
     expect(admin!.confirmation).toBe(second!.confirmation);
     await guard.saveCompany(actor, { ...input, name: "Bestätigte Musterfirma", kleinunternehmer: true }, today);
-    expect((await company.kleinunternehmerHistory())(previous)).toBe(false);
-    expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+    expect((await verlauf.kleinunternehmerHistory())(previous)).toBe(false);
+    expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
     expect((await sql`select row_hash from audit_log where seq = ${first!.seq}`)[0]!.row_hash).toEqual(first!.row_hash);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   });

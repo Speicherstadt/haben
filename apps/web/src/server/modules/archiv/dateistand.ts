@@ -134,7 +134,7 @@ export function takeoverFileIssue(state: LegacyFileState | null, source: LegacyS
   return null;
 }
 
-type Finding = { state: LegacyFileState; role: "pdf" | "xml" | "anhang" | "vorlage" | null; sourceFileId: string | null; message: string };
+type Finding = { state: LegacyFileState; role: "pdf" | "xml" | "anhang" | "vorlage" | "datev-export" | null; sourceFileId: string | null; message: string };
 
 /** Hängt einen Stand an, wenn er sich vom jüngsten unterscheidet; true, wenn eine Zeile entstand */
 export async function recordFileState(tx: Tx, voucherId: string, finding: Finding, by: { actor: string; importId: string | null }): Promise<boolean> {

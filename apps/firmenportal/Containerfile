@@ -10,9 +10,7 @@ COPY apps/elster-helfer/package.json apps/elster-helfer/
 COPY apps/firmenportal/package.json apps/firmenportal/
 COPY packages/core/package.json packages/core/
 COPY packages/dokumente/package.json packages/dokumente/
-COPY packages/erechnung/package.json packages/erechnung/
 COPY packages/elster/package.json packages/elster/
-COPY packages/gobd-kern/package.json packages/gobd-kern/
 COPY packages/import/package.json packages/import/
 RUN bun install --frozen-lockfile
 COPY packages/core packages/core

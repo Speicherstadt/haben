@@ -1,6 +1,6 @@
 import type { BELEG_PLATZHALTER } from "@haben/core";
 import { gruppierteIban } from "@haben/core";
-import { type InvoiceDocument, type QuoteDocument, texts } from "@haben/dokumente";
+import { type Buyer, type InvoiceDocument, invoiceKindTitle, type NumberedConfirmationDocument, type QuoteDocument, texts } from "@haben/dokumente";
 import type { Company } from "../stammdaten/index.ts";
 
 /*
@@ -18,7 +18,12 @@ export function fillTemplate(template: string, values: Record<string, string>): 
 
 type Werte = Record<keyof typeof BELEG_PLATZHALTER, string>;
 
-function gemeinsameWerte(doc: InvoiceDocument | QuoteDocument, t: ReturnType<typeof texts>) {
+/** Namen aus dem Beleg, auch für den Versand. */
+export function kundenNamen(buyer: Buyer | null) {
+  return { kunde: buyer?.name ?? "", ansprechpartner: buyer?.ansprechpartner?.name ?? "" };
+}
+
+function gemeinsameWerte(doc: InvoiceDocument | NumberedConfirmationDocument, t: ReturnType<typeof texts>) {
   const { serviceFrom: von, serviceTo: bis } = doc;
   const leistungszeitraum = von && bis && von !== bis ? `${t.date(von)} – ${t.date(bis)}` : von || bis ? t.date((von ?? bis)!) : "";
   return {
@@ -26,7 +31,7 @@ function gemeinsameWerte(doc: InvoiceDocument | QuoteDocument, t: ReturnType<typ
     nummer: doc.number || t.draft.mark,
     datum: t.date(doc.issueDate),
     leistungszeitraum,
-    kunde: doc.buyer.name,
+    ...kundenNamen(doc.buyer),
     firma: doc.seller.name,
     iban: doc.seller.iban ? gruppierteIban(doc.seller.iban) : "",
     bic: doc.seller.bic ?? "",
@@ -38,25 +43,32 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
   const t = texts(doc.language, doc.currency);
   return {
     ...gemeinsameWerte(doc, t),
-    art: doc.kind === "rechnung" && doc.variant ? t.variants[doc.variant] : t.titles[doc.kind],
+    art: invoiceKindTitle(t, doc),
     betrag: t.money(doc.totals.gross),
-    faellig: t.date(doc.dueDate),
+    faellig: doc.dueDate ? t.date(doc.dueDate) : "",
     gueltig: "",
   };
 }
 
 export function angebotsWerte(doc: QuoteDocument): Werte {
-  const t = texts(doc.language);
+  // Betrag in der Währung des Angebots wie im PDF (#2063)
+  const t = texts(doc.language, doc.currency);
   return { ...gemeinsameWerte(doc, t), art: t.titles.angebot, betrag: t.money(doc.totals.gross), faellig: "", gueltig: t.date(doc.validUntil) };
 }
 
 /** Einleitung und Hinweis mit aufgelösten Platzhaltern; alles andere bleibt, wie es ist */
-export function mitPlatzhaltern<D extends InvoiceDocument | QuoteDocument>(doc: D, werte: Werte): D {
+export function mitPlatzhaltern<D extends InvoiceDocument | NumberedConfirmationDocument>(doc: D, werte: Werte): D {
   return {
     ...doc,
     ...(doc.intro ? { intro: fillTemplate(doc.intro, werte) } : {}),
     ...(doc.note ? { note: fillTemplate(doc.note, werte) } : {}),
   };
+}
+
+/** Festgeschriebene Auftragsbestätigung (#1572): Werte der bestätigten Auswahl und ihrer eigenen Nummer */
+export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument): NumberedConfirmationDocument {
+  const t = texts(doc.language, doc.currency);
+  return mitPlatzhaltern(doc, { ...gemeinsameWerte(doc, t), art: t.confirmation, betrag: t.money(doc.totals.gross), faellig: "", gueltig: "" });
 }
 
 /** Eigene Sätze unter der Summe aus den Firmendaten (#1211); leer = Vorgabe */

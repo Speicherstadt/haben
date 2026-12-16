@@ -61,13 +61,21 @@ describe.skipIf(!testDatabaseUrl)("Buchungstext ohne Beleg (Postgres)", () => {
           ["10.10.26", "Finanzamt Regensburg", "DE76750000000075001007", "USt 09/2026", "-412,30"],
           ["30.10.26", "Sparkasse", "", "Kontoführung", "-9,90"],
           ["31.10.26", "Mia Muster", "DE02100100100006820101", "Entnahme", "-500,00"],
+          ["01.11.26", "Codewerk GmbH", "", "Mahngebühr", "-3,00"],
+          ["02.11.26", "Codewerk GmbH", "", "Verzugszinsen", "-1,25"],
         ]),
         null,
       );
       const rows = await sql`select id, amount from bank_transactions order by booking_date`;
-      const arten = ["ustVorauszahlung", "gebuehren", "privat"] as const;
+      const arten = ["ustVorauszahlung", "gebuehren", "privat", "mahngebuehrGezahlt", "verzugszinsGezahlt"] as const;
       for (const [i, row] of rows.entries()) await bank.allocate(actor, { kind: arten[i]!, transactionId: row.id as string, amount: row.amount as number });
-      expect(await texte()).toEqual(["Finanzamt Regensburg · USt-Vorauszahlung", "Mia Muster · Privat", "Sparkasse · Bankgebühren"]);
+      expect(await texte()).toEqual([
+        "Codewerk GmbH · Mahngebühren (gezahlt)",
+        "Codewerk GmbH · Verzugszinsen (gezahlt)",
+        "Finanzamt Regensburg · USt-Vorauszahlung",
+        "Mia Muster · Privat",
+        "Sparkasse · Bankgebühren",
+      ]);
     },
     30_000,
   );

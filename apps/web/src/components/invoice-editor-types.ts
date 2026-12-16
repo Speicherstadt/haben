@@ -4,6 +4,7 @@ import type {
   PlanTemplate,
   FinalizedCircleRef,
   Bundesland,
+  KleinunternehmerStand,
   PriceMode,
   SkontoStufe,
   TaxTreatment,
@@ -15,10 +16,11 @@ import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
 import type { KIND_TITLE } from "../lib/invoice.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
-import type { MandateOption } from "../server/modules/stammdaten/index.ts";
+import type { Lieferanschrift, MandateOption } from "../server/modules/stammdaten/index.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
+import type { Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 
 // Typen des Editors für Rechnung und Angebot (InvoiceEditor.tsx)
@@ -40,8 +42,12 @@ export interface ContactOption {
   isCustomer: boolean;
   /** Für den Hinweis auf eine Dublette beim Anlegen im Dialog */
   ustId: string;
+  /** Gespeicherte Lieferanschriften (#913); die Vorgabe übernimmt der Entwurf beim Wählen des Kunden */
+  lieferanschriften?: Lieferanschrift[];
   /** Bankverbindung für Belege an diesen Kunden (#1887); null = Standard */
   bankverbindungId?: string | null;
+  /** Zuletzt an einer Rechnung oder einem Angebot (ISO-Zeitpunkt), für „Zuletzt verwendet“; null = nie */
+  lastUsed?: string | null;
 }
 
 /** Abschlagsrechnung, die eine Schlussrechnung abziehen kann */
@@ -55,6 +61,8 @@ export interface AbschlagOption {
   gross: number;
   rates: { rate: number; base: number; tax: number }[];
   taxTreatment: TaxTreatment;
+  /** Währung der Abschlagsrechnung; abziehen lässt sie sich nur in einer Schlussrechnung derselben Währung (#516) */
+  currency: string;
   taxDetails: OutgoingTaxDetails | null;
   exemptionReason: string;
   priceMode: PriceMode;
@@ -102,12 +110,14 @@ export type InvoiceEditorProps = {
   numberPerCustomer?: boolean;
   /** Zuletzt festgeschriebene Rechnung je Kreis (#713), Schlüssel wie bei numberCounters */
   lastFinalized?: Record<string, FinalizedCircleRef>;
-  corrects: { number: string | null; issueDate: string; buyer?: { kundennummer?: string } | null } | null;
+  corrects: { number: string | null; issueDate: string; finalInvoiceGross?: number | null; buyer?: { kundennummer?: string } | null } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
-  replaces?: { id: string; number: string | null } | null;
+  replaces?: { id: string; number: string | null; leistungstag?: string } | null;
   /** Für die Fälligkeit: Feiertage im Bundesland */
   bundesland: Bundesland | null;
   kleinunternehmer: boolean;
+  /** Verlauf der Kleinunternehmerregelung, damit eine Rechnung nach dem Wechsel § 19 für frühere Leistungen wählt (#2014) */
+  kleinunternehmerStand?: KleinunternehmerStand;
   /** Artikelkatalog zum Einfügen von Positionen */
   articles?: ArticleOption[];
   /** Kopf- und Fußtexte zum Einfügen */
@@ -124,8 +134,8 @@ export type InvoiceEditorProps = {
   rateInfo?: string | null;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
-  /** Abschnitt für zusätzliche Anhänge (#272); nur bei einem gespeicherten Rechnungsentwurf */
-  attachments?: ReactNode;
+  /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
+  attachments?: (aufklappen: Aufklappen) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */
@@ -136,7 +146,7 @@ export type InvoiceEditorProps = {
   bankverbindungen?: BankverbindungOption[];
   /** IBAN der Standard-Bankverbindung aus den Firmendaten, für die Auswahl */
   standardIban?: string;
-  /** Korrektur einer Schlussrechnung: die übernommenen Abzüge, fest; Haben behält sie beim Speichern */
+  /** Nur ältere Korrekturentwürfe einer Schlussrechnung behalten ihre übernommenen Abzüge */
   keptDeductions?: { description: string; quantity: number; unit: string; unitPrice: number; taxRate: 1900 | 700 | 0; deductionOf: string }[];
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */
   correctionBasis?: TaxBreakdown[] | null;

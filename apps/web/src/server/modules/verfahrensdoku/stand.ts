@@ -35,6 +35,7 @@ export interface InstanzStand {
     kleinunternehmer: boolean;
     invoiceNumberFormat: string;
     quoteNumberFormat: string;
+    deliveryNoteNumberFormat: string;
     invoiceCounterRunning: boolean;
     quoteCounterRunning: boolean;
     invoiceCounterPerCustomer: boolean;
@@ -51,6 +52,8 @@ export interface InstanzStand {
   backup: BackupOverview;
   versionen: AppVersionEntry[];
   pruefwert: { seq: number; hash: string } | null;
+  /** Umstellung vorhandener Siegel auf Dokumente (0480, #2780): Zeitpunkt und Anzahl aus dem Hinweis in der Kette; null bei neuer Installation */
+  siegelUmstellung: { am: Date; anzahl: number } | null;
   pruefwertMail: string | null;
   postfach: { username: string; host: string; folder: string; outboundFolder: string | null } | null;
   /** Ablage festgeschriebener Rechnungen im Archiv: nur der Ursprung der Adresse, Pfad und Anfrage können Kennungen tragen */
@@ -61,6 +64,8 @@ export interface InstanzStand {
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
   /** Kontoabruf über FinTS (#654) */
   fintsabruf: { bankName: string; status: string; lastSyncAt: Date | null }[];
+  /** Kontoabruf über die Vivid Business API (#1393) */
+  vividabruf: { status: string; lastSyncAt: Date | null }[];
 }
 
 async function company(): Promise<InstanzStand["company"]> {
@@ -77,6 +82,7 @@ async function company(): Promise<InstanzStand["company"]> {
       kleinunternehmer: c.kleinunternehmer,
       invoiceNumberFormat: c.invoiceNumberFormat,
       quoteNumberFormat: c.quoteNumberFormat,
+      deliveryNoteNumberFormat: c.deliveryNoteNumberFormat,
       invoiceCounterRunning: c.invoiceCounterRunning,
       quoteCounterRunning: c.quoteCounterRunning,
       invoiceCounterPerCustomer: c.invoiceCounterPerCustomer,
@@ -117,7 +123,8 @@ async function postfach() {
     .select({ username: i.username, host: i.host, folder: i.folder, outboundFolder: i.outboundFolder })
     .from(i)
     .where(and(eq(i.id, 1), eq(i.enabled, true)));
-  return row ?? null;
+  // Microsoft 365 hat keinen Server in den Einstellungen; der Text nennt dann den Dienst
+  return row ? { ...row, host: row.host ?? "Microsoft 365 (Graph)" } : null;
 }
 
 async function ablage() {
@@ -154,29 +161,49 @@ async function bankabruf() {
     .orderBy(c.createdAt);
 }
 
+async function vividabruf() {
+  const c = schema.vividConnections;
+  return db.select({ status: c.status, lastSyncAt: c.lastSyncAt }).from(c).orderBy(c.createdAt);
+}
+
 async function fintsabruf() {
   const c = schema.fintsConnections;
   return db.select({ bankName: c.bankName, status: c.status, lastSyncAt: c.lastSyncAt }).from(c).orderBy(c.createdAt);
 }
 
+async function siegelUmstellung(): Promise<InstanzStand["siegelUmstellung"]> {
+  const a = schema.auditLog;
+  const [row] = await db
+    .select({ at: a.at, newValue: a.newValue })
+    .from(a)
+    .where(and(eq(a.actor, "system:migration"), eq(a.tableName, "seal_documents")))
+    .orderBy(a.seq)
+    .limit(1);
+  const anzahl = Number((row?.newValue as { anzahl?: unknown } | null)?.anzahl);
+  return row && Number.isInteger(anzahl) ? { am: row.at, anzahl } : null;
+}
+
 export async function readInstanzStand(now = new Date()): Promise<InstanzStand> {
-  const [firma, accounts, apiTokens, datenbank, backup, versionen, head, mail, inbox, archiv, cert, gesendet, konten, abruf, fints] = await Promise.all([
-    company(),
-    zugaenge(),
-    tokens(now),
-    databaseAccessInfo(),
-    backupOverview(now),
-    listAppVersions(),
-    chainHead(),
-    loadMailSettings(),
-    postfach(),
-    ablage(),
-    elster(),
-    voranmeldungenGesendet(),
-    bankkonten(),
-    bankabruf(),
-    fintsabruf(),
-  ]);
+  const [firma, accounts, apiTokens, datenbank, backup, versionen, head, umstellung, mail, inbox, archiv, cert, gesendet, konten, abruf, fints, vivid] =
+    await Promise.all([
+      company(),
+      zugaenge(),
+      tokens(now),
+      databaseAccessInfo(),
+      backupOverview(now),
+      listAppVersions(),
+      chainHead(),
+      siegelUmstellung(),
+      loadMailSettings(),
+      postfach(),
+      ablage(),
+      elster(),
+      voranmeldungenGesendet(),
+      bankkonten(),
+      bankabruf(),
+      fintsabruf(),
+      vividabruf(),
+    ]);
   return {
     version: pkg.version,
     company: firma,
@@ -187,6 +214,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     backup,
     versionen,
     pruefwert: head && { seq: head.seq, hash: head.hash },
+    siegelUmstellung: umstellung,
     pruefwertMail: mail?.pruefwertMail ? mail.reminderTo : null,
     postfach: inbox,
     ablage: archiv,
@@ -195,5 +223,6 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     bankkonten: konten,
     bankabruf: abruf,
     fintsabruf: fints,
+    vividabruf: vivid,
   };
 }

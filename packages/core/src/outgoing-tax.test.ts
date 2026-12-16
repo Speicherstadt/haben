@@ -70,7 +70,7 @@ describe("outgoingTaxClassification", () => {
     expect(outgoingTaxClassification(treatment, null)).toEqual({ kind: "domestic" });
   });
 
-  it.each(["regulaer", "kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "ausfuhr", "ig_lieferung"] as const)(
+  it.each(["regulaer", "kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "ausfuhr", "ig_lieferung", "nicht_steuerbar"] as const)(
     "stellt bei %s die ausdrücklich erfasste Anlagenveräußerung voran",
     (treatment) => {
       const input = details({ exemption: { number: "14", letter: "a" }, foreignPlace: { country: "AT", noForeignVat: true }, assetDisposal: true });
@@ -132,5 +132,11 @@ describe("outgoingTaxClassification", () => {
     expect(outgoingTaxClassification("kleinunternehmer", input)).toEqual({ kind: "domestic" });
     expect(outgoingTaxClassification("drittland", input)).toEqual({ kind: "foreign", confirmed: true });
     expect(input).toEqual(original);
+  });
+});
+
+describe("nicht steuerbare Ausgangsleistung", () => {
+  it("zählt echten Schadensersatz nicht als Umsatz nach § 19", () => {
+    expect(outgoingTaxClassification("nicht_steuerbar", null)).toEqual({ kind: "not_turnover" });
   });
 });

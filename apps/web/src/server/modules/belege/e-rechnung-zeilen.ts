@@ -1,4 +1,4 @@
-import { formatEuro, type Cents } from "@haben/core";
+import { CUSTOM_RATE_MAX, formatEuro, formatTaxRate, type BasisPoints, type Cents } from "@haben/core";
 import type { IncomingLine } from "@haben/dokumente";
 
 /*
@@ -7,16 +7,16 @@ import type { IncomingLine } from "@haben/dokumente";
  * schreibePositionenAusZeilen).
  *
  * Übernommen wird nur, was Haben auch buchen kann; sonst bleibt es bei einer Position je Steuersatz wie bisher:
- * - Sätze außer 19, 7 und 0 % kennt document_amounts nicht (dieselbe Filterung wie bei den Beträgen je Satz).
+ * - Sätze über 25 % kennt document_amounts nicht (dieselbe Filterung wie bei den Beträgen je Satz, #696).
  * - Das Netto der Zeilen muss je Satz dem Netto laut Steuerübersicht entsprechen. Ein Gesamtrabatt (BG-20) oder Zuschlag
  *   (BG-21) steht nicht auf einer Zeile, und eine verlorene Zeile fiele erst beim Buchen auf (satzIssues).
  * - Ein Satz mit Plus- und Minuszeilen lässt sich nicht verteilen (satzIssues weist ihn ab).
  */
 
-/** Steuersätze, die Haben bucht (document_amounts) */
-const SAETZE = new Set([1900, 700, 0]);
+/** Steuersätze, die Haben bucht (document_amounts): die Vorgaben und ein eigener Satz bis 25 % (#696) */
+const supportedRate = (rate: number) => Number.isInteger(rate) && rate >= 0 && rate <= CUSTOM_RATE_MAX;
 
-export type Rechnungszeile = { description: string; taxRate: 1900 | 700 | 0; net: Cents };
+export type Rechnungszeile = { description: string; taxRate: BasisPoints; net: Cents };
 
 /** Netto je Satz; mehrere Steuerzeilen desselben Satzes (etwa 0 % „Z“ und „E“) zählen zusammen */
 function nettoJeSatz(amounts: readonly { taxRate: number; net: Cents }[]): Map<number, Cents> {
@@ -40,10 +40,10 @@ export function positionenAusRechnungszeilen(
   };
   const zeilen: Rechnungszeile[] = [];
   for (const line of lines) {
-    if (!SAETZE.has(line.taxRate)) return abweichend(`Steuersatz ${line.taxRate / 100} % wird nicht unterstützt`);
+    if (!supportedRate(line.taxRate)) return abweichend(`Steuersatz ${formatTaxRate(line.taxRate)} wird nicht unterstützt`);
     // Eine Zeile ohne Betrag trägt nichts bei und wäre beim Buchen ein Fehler (satzIssues verlangt Netto je Position)
     if (line.net === 0) continue;
-    zeilen.push({ description: line.description.trim().slice(0, 200), taxRate: line.taxRate as 1900 | 700 | 0, net: line.net });
+    zeilen.push({ description: line.description.trim().slice(0, 200), taxRate: line.taxRate, net: line.net });
   }
   if (zeilen.length === 0) return undefined;
   const betraege = nettoJeSatz(amounts);

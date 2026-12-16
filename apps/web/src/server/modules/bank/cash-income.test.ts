@@ -36,7 +36,8 @@ describe.skipIf(!testDatabaseUrl)("Bareinnahme ohne Rechnung (Postgres, #276)", 
   });
 
   async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer = false) {
-    await leeren(sql)`truncate write_offs, allocations, cash_entries, journal_lines, journal_entries, year_closings, company cascade`;
+    // audit_log mit: Der Stand als Kleinunternehmer kommt aus dem Protokoll, datiert auf heute (wie in turnoverFixtures)
+    await leeren(sql)`truncate audit_log, audit_chain, write_offs, allocations, cash_entries, journal_lines, journal_entries, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, kleinunternehmer,
                                    datev_berater_nr, datev_mandant_nr)
       values (1, 'Glühwein & Kerzen', 'Marktplatz 1', '93047', 'Regensburg', 'stand@example.com', '198/113/10010', 'BY',

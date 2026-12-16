@@ -1,0 +1,184 @@
+{
+  "objects": [
+    {
+      "id": "301",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2026-12-01T22:19:30+01:00",
+      "update": "2026-12-01T22:20:08+01:00",
+      "object": {
+        "id": "8001",
+        "objectName": "Contact"
+      },
+      "text": "<anon>",
+      "type": {
+        "id": "1",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "302",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2023-07-05T23:27:23+02:00",
+      "update": "2023-07-05T23:27:23+02:00",
+      "object": {
+        "id": "8001",
+        "objectName": "Contact"
+      },
+      "text": "null",
+      "type": {
+        "id": "2",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "303",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2025-03-14T09:12:01+01:00",
+      "update": "2025-03-14T09:12:01+01:00",
+      "object": {
+        "id": "9111",
+        "objectName": "Voucher"
+      },
+      "text": "<anon>",
+      "type": {
+        "id": "21",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "objectAction": {
+        "id": "7001",
+        "objectName": "VoucherLog"
+      }
+    },
+    {
+      "id": "304",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2025-03-14T09:12:05+01:00",
+      "update": "2025-03-14T09:12:05+01:00",
+      "object": {
+        "id": "9111",
+        "objectName": "Voucher"
+      },
+      "text": "<anon>",
+      "type": {
+        "id": "1102",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "305",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2025-03-20T10:00:00+01:00",
+      "update": "2025-03-20T10:00:00+01:00",
+      "object": {
+        "id": "9111",
+        "objectName": "Voucher"
+      },
+      "text": "<anon>",
+      "type": {
+        "id": "22",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      }
+    },
+    {
+      "id": "306",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2024-12-31T23:30:00+01:00",
+      "update": "2024-12-31T23:30:00+01:00",
+      "object": {
+        "id": "101",
+        "objectName": "Invoice"
+      },
+      "text": "",
+      "type": {
+        "id": "1100",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "objectAction": {
+        "id": "7101",
+        "objectName": "Email"
+      }
+    },
+    {
+      "id": "307",
+      "objectName": "Feed",
+      "additionalInformation": null,
+      "create": "2025-01-02T08:00:00+01:00",
+      "update": "2025-01-02T08:00:00+01:00",
+      "object": {
+        "id": "101",
+        "objectName": "Invoice"
+      },
+      "text": "<anon>",
+      "type": {
+        "id": "18",
+        "objectName": "FeedType"
+      },
+      "user": {
+        "id": "11",
+        "objectName": "SevUser"
+      },
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "objectAction": {
+        "id": "7102",
+        "objectName": "InvoiceLog"
+      }
+    }
+  ]
+}

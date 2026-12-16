@@ -1,33 +1,26 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
-import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
+import { ACTOR, dkbCsv, firma } from "./test-liquiditaet.ts";
 
 /*
  * Vorauszahlungen in der Liquiditätsvorschau (#1381) gegen Postgres: die letzte zugeordnete Zahlung je Steuerart
- * fortgeschrieben, Nachzahlungen für frühere Jahre und aufgehobene Zuordnungen zählen nicht; ohne Zahlung ein Viertel der
- * Prognose; ein nicht gezahlter Termin nach der letzten Zahlung bleibt überfällig stehen. Einzelunternehmen (ESt privat,
- * SKR03/Ist und SKR04/Soll) und GmbH (KSt, GewSt).
+ * fortgeschrieben, Nachzahlungen für frühere Jahre und aufgehobene Zuordnungen zählen nicht; ohne Zahlung zur Einkommensteuer
+ * ein Hinweis statt einer Schätzung (#2739); ein nicht gezahlter Termin nach der letzten Zahlung bleibt überfällig stehen. Einzelunternehmen (ESt privat,
+ * SKR03/Ist und SKR04/Soll), GbR (nur GewSt) und GmbH (KSt, GewSt).
  */
 
-const PERSON = { veranlagung: "einzel", a: { vorname: "Max", name: "Muster", religion: "11" } };
+const PERSON = { a: { vorname: "Max", name: "Muster" } };
 
 describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgres)", () => {
   let sql: postgres.Sql;
   let bank: typeof import("../bank/index.ts");
-  let invoices: typeof import("../rechnungen/index.ts");
-  let contacts: typeof import("../stammdaten/contacts.ts");
-  let finanzamt: typeof import("../finanzamt/index.ts");
   let vorauszahlungen: typeof import("./vorauszahlungen.ts");
   let kontext: typeof import("./kontext.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
     bank = await import("../bank/index.ts");
-    invoices = await import("../rechnungen/index.ts");
-    contacts = await import("../stammdaten/contacts.ts");
-    finanzamt = await import("../finanzamt/index.ts");
     vorauszahlungen = await import("./vorauszahlungen.ts");
     kontext = await import("./kontext.ts");
   }, 30_000);
@@ -49,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
     }
   }
 
-  const kurz = (posten: Awaited<ReturnType<typeof vorauszahlungen.vorauszahlungPosten>>) =>
+  const kurz = ({ posten }: Awaited<ReturnType<typeof vorauszahlungen.vorauszahlungPosten>>) =>
     posten.map((p) => [p.datum, p.betrag, p.sicherheit, p.privat ?? false, p.text]);
 
   it("Einzelunternehmen (SKR03, Ist): letzte Zahlung je Steuerart fortgeschrieben, ESt privat, GewSt nicht", async () => {
@@ -67,8 +60,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
     const [kist] = await sql<{ id: string }[]>`select id from allocations where tax_type = 'kist'`;
     await bank.reverseAllocation(ACTOR, kist!.id, "2026-11-06");
 
-    const posten = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
-    expect(kurz(posten)).toEqual([
+    const ergebnis = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
+    expect(ergebnis.hinweise).toEqual([]);
+    expect(kurz(ergebnis)).toEqual([
       ["2026-12-10", 120_000, "erwartet", true, "Einkommensteuer, wie zuletzt gezahlt"],
       ["2027-03-10", 120_000, "erwartet", true, "Einkommensteuer, wie zuletzt gezahlt"],
       // 15.11.2026 (Sonntag, also 16.11.) liegt vor heute, nach dem ersten Bankumsatz (10.06.) und ist nicht gezahlt: Er
@@ -82,42 +76,39 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
     const [est] = await sql<
       { transaction_id: string }[]
     >`select transaction_id from allocations where tax_type = 'est' and tax_year = 2026 order by created_at desc limit 1`;
-    expect(posten[0]?.quelle).toEqual({ art: "vorauszahlung", id: est!.transaction_id });
+    expect(ergebnis.posten[0]?.quelle).toEqual({ art: "vorauszahlung", id: est!.transaction_id });
   }, 30_000);
 
-  it("Einzelunternehmen ohne Zahlung (SKR04, Soll): ein Viertel der Prognose, geschätzt; ohne festgesetzte Vorauszahlungen keine", async () => {
+  it("Einzelunternehmen ohne Zahlung zur Einkommensteuer (SKR04, Soll): keine Schätzung, ein Hinweis; ohne festgesetzte Vorauszahlungen keiner", async () => {
     await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll", taxpayer: PERSON });
-    const contactId = await kunde(contacts);
-    const draft = await invoices.createDraft(ACTOR, {
-      contactId,
-      issueDate: "2026-07-01",
-      serviceFrom: null,
-      serviceTo: null,
-      paymentTermDays: 14,
-      format: "zugferd",
-      note: "",
-      lines: [{ description: "Projekt", quantity: 1000, unit: "Psch.", unitPrice: 6_000_000, taxRate: 1900 }],
-    });
-    const projekt = await invoices.finalizeInvoice(ACTOR, draft.id, kleinunternehmerStand);
-    // Die EÜR rechnet nach Zufluss: erst die Zahlung macht Gewinn
-    await bank.importStatement(ACTOR, dkbCsv([["15.07.26", "Nordwerk", "Projekt", "71.400,00"]]), null);
-    const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
-    await bank.allocate(ACTOR, { kind: "invoice", transactionId: tx!.id, invoiceId: projekt.id, amount: 7_140_000 });
-
-    const viertel = (await finanzamt.prepaymentBasis("2026-11-20")).prognose.jeQuartal;
-    expect(viertel).toBeGreaterThan(0);
-    const posten = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
-    expect(kurz(posten)).toEqual([
-      ["2026-12-10", viertel, "geschaetzt", true, "Einkommensteuer, ein Viertel der Prognose"],
-      ["2027-03-10", viertel, "geschaetzt", true, "Einkommensteuer, ein Viertel der Prognose"],
-    ]);
-    expect(posten[0]?.quelle).toEqual({ art: "vorauszahlung", id: "2026" });
+    await zahlungen([["17.08.26", 50_000, "gewst", 2026]]);
+    const ergebnis = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
+    expect(ergebnis.posten.every((p) => p.text.startsWith("Gewerbesteuer"))).toBe(true);
+    expect(ergebnis.hinweise).toEqual([vorauszahlungen.EST_VORAUSZAHLUNG_UNBEKANNT]);
 
     await sql`update company set taxpayer = ${JSON.stringify({ ...PERSON, keineVorauszahlungen: true })}::jsonb`;
-    expect(await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"))).toEqual([]);
+    expect((await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"))).hinweise).toEqual([]);
   }, 30_000);
 
-  it("GmbH (SKR04, Soll): Körperschaft- und Gewerbesteuer fortgeschrieben, nicht privat, ohne Prognose", async () => {
+  it("Einzelunternehmen (SKR03, Ist): eine Zahlung zum Soli genügt, der Hinweis entfällt", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: PERSON });
+    await zahlungen([["10.09.26", 6_600, "soli", 2026]]);
+    expect((await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"))).hinweise).toEqual([]);
+  }, 30_000);
+
+  it("GbR (SKR03, Ist): Gewerbesteuer fortgeschrieben, keine Einkommensteuer (#639)", async () => {
+    // Persönliche Angaben (bei der GbR einer Ansprechperson) ändern nichts: Den Gewinn der GbR stellt das Finanzamt fest
+    await firma(sql, { rechtsform: "gbr", kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: PERSON });
+    await zahlungen([["17.08.26", 50_000, "gewst", 2026]]);
+    const posten = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
+    expect(kurz(posten)).toEqual([
+      ["2026-11-16", 50_000, "erwartet", false, "Gewerbesteuer, wie zuletzt gezahlt"],
+      ["2027-02-15", 50_000, "erwartet", false, "Gewerbesteuer, wie zuletzt gezahlt"],
+      ["2027-05-18", 50_000, "erwartet", false, "Gewerbesteuer, wie zuletzt gezahlt"],
+    ]);
+  }, 30_000);
+
+  it("GmbH (SKR04, Soll): Körperschaft- und Gewerbesteuer fortgeschrieben, nicht privat", async () => {
     await firma(sql, { rechtsform: "gmbh", kontenrahmen: "SKR04", versteuerung: "soll" });
     await zahlungen([
       ["10.09.26", 200_000, "kst", 2026],

@@ -1,3 +1,4 @@
+import { addDays } from "@haben/core";
 import type { ElsterClient } from "@haben/elster";
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
@@ -140,7 +141,6 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
       validate: (xml) => fake.validate(xml),
       send: (...args) => fake.send(...args),
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
 
@@ -322,29 +322,34 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
     const draft = await vat.saveDraft(actor, oktober, { mode: "manuell", kz81: 100_000, kz86: 0, kz66: 0, reason: "Werte laut Steuerberatung" });
     const first = await vat.submitReturn(actor, draft.id, liveClient(), { kind: "send", pin: "1", herstellerId: "12345" });
     expect(first.ok).toBe(true);
-    // Über ERiC gesendet: ebenso ein Posten, fällig am 10.11. (oder am Tag der Übermittlung, wenn der später liegt)
+    // Über ERiC gesendet: ebenso ein Posten, fällig am 10.11. (oder am Tag der Übermittlung, wenn der später liegt). Gesendet
+    // wird mit der echten Uhr: Davor läge die Anmeldung vor dem Stichtag vat_items_since (Migration) und wäre Altbestand
     const sentDay = (await sql`select to_char(sent_at at time zone 'Europe/Berlin', 'YYYY-MM-DD') as d from vat_returns where id = ${draft.id}`)[0]!
       .d as string;
     const faellig = sentDay > "2026-11-10" ? sentDay : "2026-11-10";
     expect((await zahlung.ustvaPosten()).posten).toEqual([expect.objectContaining({ vatReturnId: draft.id, betrag: 19_000, faellig })]);
 
+    // Die Berichtigungen an den Tagen danach: So bleibt die Reihenfolge der Posten (nach Fälligkeit) gleich, an welchem Tag
+    // der Test auch läuft
+    const berichtigtAm = addDays(faellig, 1);
+    const zweiteAm = addDays(faellig, 2);
     const correction = await vat.createCorrection(actor, oktober);
     await vat.saveDraft(actor, oktober, { mode: "manuell", kz81: 150_000, kz86: 0, kz66: 0, reason: "Rechnung nachträglich gefunden" });
-    await vermerk.vermerkeAbgabe(actor, correction.id, abgabe(28_500, { filedOn: "2026-12-01", transferTicket: "etBERICHTIGUNG1" }), "2026-12-01");
+    await vermerk.vermerkeAbgabe(actor, correction.id, abgabe(28_500, { filedOn: berichtigtAm, transferTicket: "etBERICHTIGUNG1" }), berichtigtAm);
     const posten = (await zahlung.ustvaPosten()).posten;
     expect(posten.map((p) => [p.vatReturnId, p.betrag, p.berichtigt, p.faellig])).toEqual([
       [draft.id, 19_000, false, faellig],
-      [correction.id, 9_500, true, "2026-12-01"],
+      [correction.id, 9_500, true, berichtigtAm],
     ]);
     // Dasselbe Transferticket ein zweites Mal: abgelehnt
     const second = await vat.createCorrection(actor, oktober);
-    await expect(vermerk.vermerkeAbgabe(actor, second.id, abgabe(28_500, { transferTicket: "etBERICHTIGUNG1" }), "2026-12-02")).rejects.toThrow(
+    await expect(vermerk.vermerkeAbgabe(actor, second.id, abgabe(28_500, { filedOn: zweiteAm, transferTicket: "etBERICHTIGUNG1" }), zweiteAm)).rejects.toThrow(
       /schon bei der Voranmeldung 2026-10/,
     );
 
     // Zweite Berichtigung nach unten, bevor etwas gezahlt ist: offen bleibt nur der neue Betrag
     await vat.saveDraft(actor, oktober, { mode: "manuell", kz81: 50_000, kz86: 0, kz66: 0, reason: "Rechnung doch im November" });
-    await vermerk.vermerkeAbgabe(actor, second.id, abgabe(9_500, { filedOn: "2026-12-02", transferTicket: "etBERICHTIGUNG2" }), "2026-12-02");
+    await vermerk.vermerkeAbgabe(actor, second.id, abgabe(9_500, { filedOn: zweiteAm, transferTicket: "etBERICHTIGUNG2" }), zweiteAm);
     const stand = (await zahlung.ustvaPosten()).posten;
     expect(stand.reduce((s, p) => s + p.offen, 0)).toBe(9_500);
     expect(stand.find((p) => p.vatReturnId === second.id)).toMatchObject({ betrag: -19_000, offen: 0 });
@@ -402,7 +407,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
       await tx`update vat_return_filings set filed_on = '2026-11-25', sha256 = ${"0".repeat(64)} where vat_return_id = ${draft.id}`;
       await tx`alter table vat_return_filings enable trigger vat_return_filings_append_only`;
     });
-    expect(await problems()).toEqual([expect.objectContaining({ tabelle: "vat_returns", zeile: draft.id, befund: "Inhalt passt nicht zum Siegel" })]);
+    expect(await problems()).toEqual([expect.objectContaining({ tabelle: "vat_returns", zeile: draft.id, befund: "Tabellen weichen vom Dokument ab" })]);
   }, 60_000);
 
   it("Zahlung ohne Bezug gleicht genau passende Posten aus; Bezug nur auf abgegebene Voranmeldungen", async () => {

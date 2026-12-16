@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { artZuCode, codeZuArt, ERSTES_JAHR, jahrSchritt, KALENDERJAHR, LETZTES_JAHR, nachbarZeitraum, naheJahre, zeitraumSchritt } from "./jahre.ts";
+import {
+  artZuCode,
+  codeZuArt,
+  ERSTES_JAHR,
+  jahreAufzaehlung,
+  jahrSchritt,
+  KALENDERJAHR,
+  LETZTES_JAHR,
+  nachbarZeitraum,
+  naheJahre,
+  zeitraumSchritt,
+} from "./jahre.ts";
 
 describe("naheJahre", () => {
   it("nennt das laufende Jahr und die zwei davor, neuestes zuerst", () => {
@@ -58,5 +69,12 @@ describe("jahrSchritt", () => {
     expect(jahrSchritt(2026, 1)).toEqual({ jahr: 2027, label: "Folgejahr 2027" });
     expect(jahrSchritt(ERSTES_JAHR, -1)).toBeNull();
     expect(jahrSchritt(LETZTES_JAHR, 1)).toBeNull();
+  });
+});
+
+describe("jahreAufzaehlung", () => {
+  it("fasst drei und mehr aufeinanderfolgende Jahre zu einem Bereich zusammen", () => {
+    expect(jahreAufzaehlung([2015, 2012, 2013, 2014, 2018, 2020, 2021])).toBe("2012 bis 2015, 2018, 2020, 2021");
+    expect(jahreAufzaehlung([2026])).toBe("2026");
   });
 });

@@ -2,8 +2,11 @@ import { formatEuro, type Kontenrahmen } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
 import { type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
+import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
+import { belegBild } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import type { getDocuments } from "../../../server/functions/documents.ts";
+import { BelegFenster } from "./-beleg-fenster.tsx";
 import { type Auslesung, BelegMarkierung } from "./-belege-auslesung.tsx";
 
 type Beleg = Awaited<ReturnType<typeof getDocuments>>["documents"][number];
@@ -34,10 +37,25 @@ function SortierKopf({ feld, text, sort, dir, klasse = "sort-head" }: { feld: Be
 }
 
 /** Eine Zeile der Belegliste; mit KI davor das Kästchen zum Neu-Auslesen */
-function BelegZeile({ doc, kontenrahmen, auslesung }: { doc: Beleg; kontenrahmen: Kontenrahmen; auslesung: Auslesung | null }) {
+function BelegZeile({
+  doc,
+  kontenrahmen,
+  auslesung,
+  onVorschau,
+}: {
+  doc: Beleg;
+  kontenrahmen: Kontenrahmen;
+  auslesung: Auslesung | null;
+  onVorschau: (id: string, knopf: HTMLButtonElement) => void;
+}) {
   return (
     <div className="doc-wrap">
       {auslesung && <BelegMarkierung id={doc.id} a={auslesung} label={lieferantText(doc)} />}
+      <VorschauKnopf
+        bild={belegBild(doc.id, doc.mimeType)}
+        name={`${lieferantText(doc)}, ${doc.invoiceNumber || doc.filename}`}
+        onOeffnen={(knopf) => onVorschau(doc.id, knopf)}
+      />
       <Link to="/belege/$id" params={{ id: doc.id }} className="table-row document-cols">
         <div className="muted small">{doc.documentDate ? formatDate(doc.documentDate) : "–"}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
@@ -60,6 +78,9 @@ function BelegZeile({ doc, kontenrahmen, auslesung }: { doc: Beleg; kontenrahmen
             cancelledOn={doc.cancelledOn}
             lockedAt={doc.lockedAt}
             uploadedAt={doc.uploadedAt}
+            zahlung={doc.zahlung}
+            keinBeleg={doc.keinBeleg}
+            kursMonat={doc.kursMonat}
           />
         </div>
       </Link>
@@ -77,14 +98,17 @@ export function BelegTabelle({
   dir,
   kontenrahmen,
   auslesung,
+  rolle,
 }: {
   belege: Beleg[];
   sort?: BelegSpalte;
   dir: Richtung;
   kontenrahmen: Kontenrahmen;
   auslesung: Auslesung | null;
+  rolle: string;
 }) {
   const kopf = { sort, dir };
+  const fenster = useVorschauFenster(belege.map((b) => b.id));
   return (
     <div className="table">
       <div className="table-row head document-cols">
@@ -95,8 +119,9 @@ export function BelegTabelle({
         <SortierKopf feld="status" text="Status" {...kopf} />
       </div>
       {belege.map((doc) => (
-        <BelegZeile key={doc.id} doc={doc} kontenrahmen={kontenrahmen} auslesung={auslesung} />
+        <BelegZeile key={doc.id} doc={doc} kontenrahmen={kontenrahmen} auslesung={auslesung} onVorschau={fenster.oeffnen} />
       ))}
+      <BelegFenster belege={belege} fenster={fenster} kontenrahmen={kontenrahmen} rolle={rolle} />
     </div>
   );
 }

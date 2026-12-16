@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     await sql?.end();
   });
   beforeEach(async () => {
-    await leeren(sql)`truncate mcp_calls, mcp_tokens, mail_log, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
+    await leeren(sql)`truncate mcp_calls, mcp_tokens, mail_log, mail_settings, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
       invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, bank, kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
@@ -45,9 +45,10 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     ).id;
   }, 30_000);
 
-  async function draft(externalSource: string, externalId: string) {
+  async function draft(externalSource: string, externalId: string, language: "de" | "en" = "de") {
     const input = rechnungen.draftSchema.parse({
       contactId,
+      language,
       issueDate: "2026-09-01",
       serviceFrom: "2026-09-01",
       serviceTo: null,
@@ -112,6 +113,38 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
       new Request(`http://localhost:3000/api/v1/rechnungen/${ebay.id}`, { headers: { Authorization: `Bearer ${token}` } }),
     );
     expect(read.status).toBe(200);
+  });
+
+  it.each(["de", "en"] as const)("%s: mit senden bei bereits bezahlt keine Zahlungsaufforderung (#2635)", async (language) => {
+    const mail = await import("../mail/mail.ts");
+    const sent: { text: string; html: string }[] = [];
+    mail.setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        sent.push(message);
+        return {};
+      },
+    }));
+    await mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "test",
+      password: "testpasswort",
+      fromAddress: "rechnung@example.com",
+      reminderTo: "inhaber@example.com",
+      remindersEnabled: false,
+      reminderDays: [],
+    });
+    await sql`update contacts set email='kunde@example.com', kommunikation='[{"art":"email","zweck":"allgemein","wert":"kunde@example.com"}]' where id=${contactId}`;
+    const invoice = await draft("ebay", "2635", language);
+    const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
+    const response = await post(token, invoice.id, { senden: true });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "final", versand: { status: "gesendet" } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain(language === "de" ? "19,90" : "€19.90");
+    expect(sent[0]!.text).not.toMatch(/zahlbar bis zum|payable by/);
+    expect(sent[0]!.html).not.toMatch(/zahlbar bis zum|payable by/);
   });
 
   it("mit senden ohne E-Mail-Adresse 422, und der Entwurf bleibt Entwurf", async () => {

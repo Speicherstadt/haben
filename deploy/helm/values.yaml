@@ -81,6 +81,7 @@ backup:
     # RESTIC_REPOSITORY: "s3:s3.eu-central-1.amazonaws.com/bucket/haben"
     # rclone-Ziele (WebDAV, OneDrive, SMB ...): RESTIC_REPOSITORY: "rclone:<abschnitt>:<pfad>", dazu die rclone.conf
     # einhängen (extraVolumeMounts/extraVolumes unten); Vorgabepfad im Image ist /var/lib/haben-backup/rclone.conf
+    # AWS_DEFAULT_REGION: "auto"  # Region für S3, sonst weglassen; für Cloudflare R2 auto
     # BACKUP_TIME: "03:15"
     # BACKUP_HOST: "haben"
     # RESTORE_CHECK_DAYS: "7"

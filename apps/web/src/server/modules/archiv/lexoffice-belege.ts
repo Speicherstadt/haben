@@ -47,8 +47,8 @@ export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
     );
   const out = new Map<string, OffeneDatei[]>();
   for (const row of rows) {
-    // „vorlage“ gibt es nur bei sevDesk und nur als „nachgeladen“
-    if ((row.state !== "abruf_fehlgeschlagen" && row.state !== "anhang_fehlt") || !row.role || row.role === "vorlage") continue;
+    // Vorlagen- und DATEV-Dateien kommen aus sevDesk, nicht aus diesem API-Abruf.
+    if ((row.state !== "abruf_fehlgeschlagen" && row.state !== "anhang_fehlt") || !row.role || row.role === "vorlage" || row.role === "datev-export") continue;
     const liste = out.get(row.lexofficeId) ?? [];
     liste.push({ voucherId: row.voucherId, number: row.number, type: row.type, role: row.role, fileId: row.fileId });
     out.set(row.lexofficeId, liste);

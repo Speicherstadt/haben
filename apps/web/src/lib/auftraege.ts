@@ -1,6 +1,6 @@
 /*
  * Arten und Statustexte archivierter Auftragsdokumente (legacy_order_documents), für Server und Oberfläche an einer Stelle.
- * Status kommt unverändert aus der Quelle: sevDesk als Zahl oder Wort, FastBill (estimate.get) als Wort.
+ * Status kommt unverändert aus der Quelle: sevDesk als Zahl oder Wort, FastBill (estimate.get) und MOCO (offers) als Wort.
  */
 export const ORDER_KINDS = { AN: "Angebot", AB: "Auftragsbestätigung", LI: "Lieferschein" } as const;
 
@@ -22,10 +22,21 @@ export const ORDER_STATUSES: Record<string, string> = {
   sent: "Versendet",
   negotiation: "In Verhandlung",
   rejected: "Abgelehnt",
+  // MOCO; created, sent und accepted wie oben
+  partially_billed: "Teilweise berechnet",
+  billed: "Vollständig berechnet",
+  archived: "Archiviert",
+  // Papierkram-Jahres-Export (deutscher Status-Text)
+  Storniert: "Storniert",
+  Abgelehnt: "Abgelehnt",
+  Angenommen: "Angenommen",
+  Verschickt: "Verschickt",
+  Entwurf: "Entwurf",
 };
 
 /** Wer die Quelle eines Auftragsdokuments ist, für Überschriften wie „Angebot aus FastBill“ */
 export function orderSourceName(source: string, importName?: string): string {
   if (source === "import") return importName || "JSON-Import";
-  return source === "fastbill" ? "FastBill" : "sevDesk";
+  if (source === "papierkram-export") return "Papierkram";
+  return source === "fastbill" ? "FastBill" : source === "moco" ? "MOCO" : "sevDesk";
 }

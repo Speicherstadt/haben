@@ -5,7 +5,7 @@ import { geprueft } from "../../errors.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
 import { attachmentFileProblem, storeAttachmentFile, type AttachmentFile } from "./attachment-store.ts";
 import { putNumberFormats } from "./number-formats.ts";
-import { QuoteError } from "./quotes.ts";
+import { QuoteError } from "./quote-error.ts";
 
 /*
  * Nummernformate und Standardanhänge aus der Einstellungsdatei einer anderen Instanz (#488) in der Transaktion des
@@ -19,6 +19,8 @@ const formateSchema = z.object({
   quoteNumberFormat: z.string().max(100),
   invoiceCounterRunning: z.boolean(),
   quoteCounterRunning: z.boolean(),
+  // Ab Version 18 (#2479); eine ältere Datei hat keines, dann bleibt das gespeicherte
+  deliveryNoteNumberFormat: z.string().max(100).optional(),
 });
 
 export async function nummernformateUebernehmen(tx: Tx, company: unknown): Promise<void> {
@@ -42,6 +44,7 @@ export async function nummernformateUebernehmen(tx: Tx, company: unknown): Promi
       quote: formate.quoteNumberFormat,
       invoiceRunning: formate.invoiceCounterRunning,
       quoteRunning: formate.quoteCounterRunning,
+      deliveryNote: formate.deliveryNoteNumberFormat,
     },
     current ?? {
       invoiceNumberFormat: "",

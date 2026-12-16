@@ -1,9 +1,9 @@
 import { girocodePayload, type GirocodeInput } from "@haben/core";
 import { encode } from "uqr";
 
-/** QR-Code als SVG, Fehlerkorrektur M, ohne Rand; die Module als ein Pfad */
-export function qrSvg(text: string): string {
-  const { size, data } = encode(text, { ecc: "M", border: 0 });
+/** QR-Code als SVG, Fehlerkorrektur M; optional mit Ruhezone, die Module als ein Pfad */
+export function qrSvg(text: string, border = 0): string {
+  const { size, data } = encode(text, { ecc: "M", border });
   let path = "";
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) if (data[y]?.[x]) path += `M${x} ${y}h1v1h-1z`;

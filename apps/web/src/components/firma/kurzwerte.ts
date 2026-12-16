@@ -15,6 +15,3 @@ export function mahnwesenKurz(baseRate: string, fees: Mahngebuehren): string {
 /** „HRB 12345 HB · unvollständig“ */
 export const handelsregisterKurz = (registernummer: string, unvollstaendig: boolean) =>
   [registernummer.trim(), unvollstaendig && "unvollständig"].filter(Boolean).join(" · ");
-
-/** Ohne Gestattung rechnet Haben mit den monatlichen Kursen des BMF */
-export const fremdwaehrungKurz = (tageskurs: boolean) => (tageskurs ? "Tageskurs" : "Umrechnungskurse des BMF");

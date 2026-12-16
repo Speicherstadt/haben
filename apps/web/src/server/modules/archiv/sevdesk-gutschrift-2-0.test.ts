@@ -99,9 +99,13 @@ describe.skipIf(!testDatabaseUrl)("Gutschriften aus sevDesk 2.0 (Postgres)", () 
     expect(byCategory("ROYALTY_UNASSIGNED").creditNote.sumGross).toBe("0");
   });
 
-  it("bietet keine der offenen Gutschriften als offenen Posten an", async () => {
+  it("zeigt offene Gutschriften; übernehmbar sind nur Honorar und Provision", async () => {
     await reset("SKR03", "ist");
     await importAll();
-    expect(await legacy.openLegacyItems("2026-11-12")).toEqual([]);
+    const items = await legacy.openLegacyItems("2026-11-12");
+    // Gutschrift an den Kunden wie Honorar und Provision: Haben schuldet die Zahlung. Übernehmbar sind nur Honorar und Provision
+    // (Gutschriftverfahren, wie eine Eingangsrechnung); hier fehlt ihnen die Datei
+    expect(items.map((i) => i.claim)).toEqual(Array.from({ length: 2 }, () => "payable"));
+    for (const i of items) expect(i.blocker).toMatch(i.direction === "einnahme" ? /^Gutschrift an einen Kunden – / : /^keine Datei aus sevDesk$/);
   });
 });

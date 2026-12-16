@@ -1,0 +1,2 @@
+ALTER TABLE "recurring_invoices" DROP CONSTRAINT "recurring_recurrence";--> statement-breakpoint
+ALTER TABLE "recurring_invoices" ADD CONSTRAINT "recurring_recurrence" CHECK ("recurring_invoices"."recurrence" ~ '^P(?!(?:11998[89]|11999[0-9])M|9999Y)(?:[124]W|(?:[1-9][0-9]{0,4}|1[01][0-9]{4})M|[1-9][0-9]{0,3}Y)$');

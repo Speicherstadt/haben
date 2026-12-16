@@ -1,3 +1,4 @@
+import { CUSTOM_RATE_MAX, formatTaxRate, isCustomRate } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { positionenAusRechnungszeilen } from "./e-rechnung-zeilen.ts";
 import type { ExtractedFields } from "./extraction.ts";
@@ -8,22 +9,33 @@ import type { ExtractedFields } from "./extraction.ts";
  * passen (#1975).
  */
 
-/** Felder aus einer E-Rechnung; ein Steuersatz außer 19, 7 und 0 % wird zum Hinweis statt zu einem Betrag */
+/**
+ * Felder aus einer E-Rechnung. Ein eigener Satz bis 25 % (#696), etwa 7,8 % eines Land- oder Forstwirts, wird
+ * übernommen; die Bestätigung nach § 24 UStG gibt erst der Nutzer, ein Hinweis bittet darum. Ein Satz über 25 % wird zum
+ * Hinweis statt zu einem Betrag.
+ */
 export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
   const warnings: string[] = [];
   const amounts = invoice.taxes.flatMap((t) => {
-    if (t.rate !== 1900 && t.rate !== 700 && t.rate !== 0) {
-      warnings.push(`Steuersatz ${t.rate / 100} % wird nicht unterstützt`);
+    if (!Number.isInteger(t.rate) || t.rate < 0 || t.rate > CUSTOM_RATE_MAX) {
+      warnings.push(`Steuersatz ${formatTaxRate(t.rate)} wird nicht unterstützt`);
       return [];
     }
-    return [{ taxRate: t.rate as 1900 | 700 | 0, net: t.base, tax: t.tax }];
+    return [{ taxRate: t.rate, net: t.base, tax: t.tax }];
   });
+  // Eigen ist, was am Tag der Leistung keine Vorgabe war (§ 27 Abs. 1 UStG)
+  const date = invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate;
+  const customRates = [...new Set(amounts.map((a) => a.taxRate).filter((rate) => isCustomRate(rate, date)))];
+  if (customRates.length > 0)
+    warnings.push(
+      `${customRates.map(formatTaxRate).join(" und ")}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG). Prüf und bestätige ihn. Ausländische Umsatzsteuer, etwa 20 % aus Österreich, ist keine Vorsteuer. Wähle dort 0 %`,
+    );
   if (invoice.currency !== "EUR") warnings.push(`Währung ${invoice.currency}: bitte den Umrechnungskurs eintragen`);
   // Rechnungszeilen (BG-25) als Positionen (#1975), wenn sie zu den Beträgen je Satz passen; sonst eine je Steuersatz
   const positionen = positionenAusRechnungszeilen(invoice.lines, amounts, warnings);
   return {
     supplierName: invoice.seller.name,
-    supplierUstId: invoice.seller.ustId ?? "",
+    supplierUstId: invoice.seller.vatId ?? "",
     invoiceNumber: invoice.number,
     documentDate: invoice.issueDate,
     dueDate: invoice.dueDate ?? null,

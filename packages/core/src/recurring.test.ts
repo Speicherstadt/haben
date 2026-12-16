@@ -4,6 +4,8 @@ import {
   fillPlaceholders,
   recurrenceDueDates,
   invoiceServicePeriod,
+  invoiceRecurrenceDueDate,
+  invoiceRecurrenceSchedule,
   nextRecurrenceDate,
   nthRecurrenceDate,
   servicePeriodFor,
@@ -11,6 +13,45 @@ import {
 } from "./recurring.ts";
 
 describe("wiederkehrende Rechnungen", () => {
+  it("rechnet freie Monats- und Jahresintervalle mit dem ursprünglichen Ankertag", () => {
+    const dates = [0, 1, 2, 3].map((n) => nthRecurrenceDate("2027-01-31", "P4M", 31, n));
+    expect(dates).toEqual(["2027-01-31", "2027-05-31", "2027-09-30", "2028-01-31"]);
+    expect(invoiceServicePeriod("2027-05-31", "P4M", "laufend")).toEqual({ from: "2027-05-01", to: "2027-08-31" });
+    expect(invoiceServicePeriod("2027-05-31", "P4M", "vorher")).toEqual({ from: "2027-01-01", to: "2027-04-30" });
+    expect(invoiceServicePeriod("2027-05-31", "P4M", "bis")).toEqual({ from: "2027-02-01", to: "2027-05-31" });
+    expect(invoiceServicePeriod("2027-05-31", "P4M", "keiner")).toBeNull();
+    expect(nextRecurrenceDate("2028-02-29", "P3Y", 29)).toBe("2031-02-28");
+    expect(nthRecurrenceDate("2028-02-29", "P3Y", 29, 4)).toBe("2040-02-29");
+  });
+
+  it("berechnet die Fälligkeit mit Feiertagen auch an den Kalendergrenzen", () => {
+    expect(invoiceRecurrenceDueDate("0001-01-31", 30, null)).toBe("0001-03-02");
+    expect(invoiceRecurrenceDueDate("9999-12-31", 14, null)).toBeNull();
+    expect(invoiceRecurrenceDueDate("9999-12-30", 1, null)).toBe("9999-12-31");
+    expect(invoiceRecurrenceDueDate("9999-12-31", 0, null)).toBe("9999-12-31");
+  });
+
+  it("begrenzt Rechnungstermine und Leistungszeiträume auf vierstellige Kalenderjahre ohne Jahr null", () => {
+    expect(invoiceRecurrenceSchedule("2027-02-31", "P4M", "keiner")).toBeNull();
+    expect(invoiceRecurrenceSchedule("0000-12-31", "P4M", "keiner")).toBeNull();
+    expect(invoiceRecurrenceSchedule("0001-04-30", "P4M", "vorher")).toBeNull();
+    expect(invoiceRecurrenceSchedule("0001-04-30", "P4M", "bis")).toEqual({
+      nextDate: "0001-08-30",
+      period: { from: "0001-01-01", to: "0001-04-30" },
+    });
+    expect(invoiceRecurrenceSchedule("0001-05-31", "P4M", "vorher")).toEqual({
+      nextDate: "0001-09-30",
+      period: { from: "0001-01-01", to: "0001-04-30" },
+    });
+    expect(invoiceRecurrenceSchedule("2027-01-31", "P7972Y", "keiner")).toEqual({ nextDate: "9999-01-31", period: null });
+    expect(invoiceRecurrenceSchedule("9999-12-31", "P1M", "laufend")).toEqual({
+      nextDate: null,
+      period: { from: "9999-12-01", to: "9999-12-31" },
+    });
+    expect(invoiceRecurrenceSchedule("9999-12-31", "P2M", "laufend")).toBeNull();
+    expect(recurrenceDueDates("9999-08-31", "P4M", 31, "9999-12-31", null)).toEqual(["9999-08-31", "9999-12-31"]);
+  });
+
   it("Monatsende bleibt am Ankertag", () => {
     expect(addMonthsAnchored("2026-01-31", 1, 31)).toBe("2026-02-28");
     expect(addMonthsAnchored("2026-02-28", 1, 31)).toBe("2026-03-31");
@@ -29,6 +70,12 @@ describe("wiederkehrende Rechnungen", () => {
     expect(fillPlaceholders("Wartung {monat} {jahr} ({quartal})", { from: "2026-11-01", to: "2026-11-30" })).toBe("Wartung November 2026 (Q4)");
     expect(fillPlaceholders("Hosting {zeitraum}", { from: "2026-10-01", to: "2026-12-31" })).toBe("Hosting Oktober – Dezember 2026");
     expect(fillPlaceholders("{zeitraum}", { from: "2026-11-01", to: "2027-01-31" })).toBe("November 2026 – Januar 2027");
+  });
+
+  it("höchstens 120 fällige Termine (TDD-Review #2966)", () => {
+    const termine = recurrenceDueDates("2010-01-15", "P1M", 15, "2026-12-11", null);
+    expect(termine).toHaveLength(120);
+    expect(termine.at(-1)).toBe("2019-12-15");
   });
 });
 
@@ -72,7 +119,38 @@ describe("wiederkehrende Rechnungen mit Dauer nach ISO 8601 (#1691)", () => {
   });
 
   it("Bezeichnungen des Leistungszeitraums je nach Intervall", () => {
-    expect(servicePeriodModes("P1M").laufend).toBe("Laufender Zeitraum (ab dem Rechnungsmonat)");
-    expect(servicePeriodModes("P4W").laufend).toBe("Laufender Zeitraum (ab dem Rechnungsdatum)");
+    expect(servicePeriodModes("P1M").laufend).toEqual({ label: "Laufender Zeitraum", description: "Ab dem Rechnungsmonat, etwa bei Vorauszahlung." });
+    expect(servicePeriodModes("P4W").laufend).toEqual({ label: "Laufender Zeitraum", description: "Ab dem Rechnungsdatum, etwa bei Vorauszahlung." });
+  });
+});
+
+describe("Leistungszeitraum bis zum Rechnungsmonat (#2516)", () => {
+  it("endet mit dem Rechnungsmonat: vierteljährlich am 31.12. das abgelaufene Quartal", () => {
+    expect(invoiceServicePeriod("2026-12-31", "P3M", "bis")).toEqual({ from: "2026-10-01", to: "2026-12-31" });
+    expect(invoiceServicePeriod("2026-12-31", "P1M", "bis")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(invoiceServicePeriod("2026-12-31", "P1Y", "bis")).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+    expect(invoiceServicePeriod("2026-06-30", "P6M", "bis")).toEqual({ from: "2026-01-01", to: "2026-06-30" });
+    // Über den Jahreswechsel und mit einem Termin mitten im Monat: ganze Monate bis einschließlich Rechnungsmonat
+    expect(invoiceServicePeriod("2027-02-15", "P3M", "bis")).toEqual({ from: "2026-12-01", to: "2027-02-28" });
+    expect(invoiceServicePeriod("2027-01-31", "P2M", "bis")).toEqual({ from: "2026-12-01", to: "2027-01-31" });
+    expect(servicePeriodFor("2028-02-29", 1, "bis")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  });
+
+  it("bei Wochen die Tage bis einschließlich Rechnungsdatum", () => {
+    expect(invoiceServicePeriod("2027-01-03", "P1W", "bis")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+    expect(invoiceServicePeriod("2026-12-06", "P2W", "bis")).toEqual({ from: "2026-11-23", to: "2026-12-06" });
+    expect(invoiceServicePeriod("2026-12-13", "P4W", "bis")).toEqual({ from: "2026-11-16", to: "2026-12-13" });
+  });
+
+  it("Platzhalter nennen den abgelaufenen Zeitraum", () => {
+    const quartal = invoiceServicePeriod("2026-12-31", "P3M", "bis")!;
+    expect(fillPlaceholders("Wartung {quartal} {jahr}: {zeitraum}", quartal)).toBe("Wartung Q4 2026: Oktober – Dezember 2026");
+  });
+
+  it("steht in der Auswahl nach dem vergangenen Zeitraum, mit eigener Bezeichnung für Wochen", () => {
+    expect(Object.keys(servicePeriodModes("P3M"))).toEqual(["laufend", "vorher", "bis", "keiner"]);
+    expect(servicePeriodModes("P3M").bis).toEqual({ label: "Bis zum Rechnungsmonat", description: "Die Monate bis einschließlich Rechnungsmonat." });
+    expect(servicePeriodModes("P2W").bis).toEqual({ label: "Bis zum Rechnungsdatum", description: "Die Tage bis einschließlich Rechnungsdatum." });
+    expect(Object.keys(servicePeriodModes("P2W"))).toEqual(["laufend", "vorher", "bis", "keiner"]);
   });
 });

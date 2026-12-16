@@ -11,7 +11,7 @@ export const VERALTET_TAGE = 7;
 const DRINGEND_TAGE = 7;
 
 /**
- * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Stripe, PayPal. Heute aus den Tabellen je Weg zusammengestellt;
+ * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Stripe, PayPal, App Store, Google Play. Heute aus den Tabellen je Weg zusammengestellt;
  * eine gemeinsame Tabelle der Verbindungen (#1729) liefert später dieselben Felder.
  */
 export type KontoZugang = {
@@ -19,7 +19,7 @@ export type KontoZugang = {
   /** Art und ID der Verbindung, damit Karte und Seite Verbindungen sie abrufen oder bearbeiten können */
   art: ZugangArt;
   verbindungId: string;
-  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Stripe“, „PayPal“ */
+  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Stripe“, „PayPal“, „App Store“ */
   weg: string;
   /** Letzter erfolgreicher Abruf */
   lastSyncAt: string | Date | null;
@@ -33,14 +33,18 @@ export type KontoZugang = {
   laeuftAbAm?: string | Date | null;
 };
 
-export type ZugangArt = "enablebanking" | "fints" | "psp";
+/** `store`: App Store oder Google Play (#2900); `verbindungId` ist der Store, einen Abruf am Konto gibt es nicht, nur die Store-Verbindung */
+export type ZugangArt = "enablebanking" | "fints" | "psp" | "store";
 
 export type KontoEingabe = {
   id: string;
   name: string;
   purpose: string;
   openCount: number;
+  /** Anfangsbestand plus Umsätze: beim Dienstleister und beim Bankkonto ohne Salden im Auszug (#2503, #2735) */
   providerBalance: number | null;
+  /** Dienstleister ohne Anfangsbestand: Tag des ersten Umsatzes, ab dem der Saldo zählt (#2503) */
+  providerBalanceSince: string | null;
   lastImport: { format: string; createdAt: string | Date; closingBalance: number | null } | null;
 };
 
@@ -50,8 +54,10 @@ export type Kontokarte = {
   id: string;
   name: string;
   gruppe: "banken" | "zahlungsdienstleister";
-  /** Kontostand der letzten Datei bzw. beim Dienstleister die Summe der Umsätze; null, wenn keiner bekannt ist */
+  /** Kontostand der letzten Datei; beim Dienstleister und ohne Salden im Auszug Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
   saldo: number | null;
+  /** Beim Dienstleister ohne Anfangsbestand: Der Saldo ist nur die Summe der Umsätze seit diesem Tag */
+  saldoSeit: string | null;
   offen: number;
   /** Leise Zeile im Normalfall: Weg und Zeit, etwa „FinTS · heute 06:00“ */
   quelle: string;
@@ -72,15 +78,27 @@ export type Kontenkarten = {
 export function importWeg(format: string): string {
   if (format === "fints") return "FinTS";
   if (format === "enablebanking") return "Abruf";
+  if (format === "vivid") return "Vivid";
   if (format.startsWith("importvertrag")) return "REST-Import";
   const abruf: Record<string, string> = {
     "stripe-api": "Stripe",
     "paypal-api": "PayPal",
     "etsy-ledger": "Etsy",
     "store-payout": "Auszahlung",
+    hand: "Von Hand",
   };
   return abruf[format] ?? "Datei";
 }
+
+/**
+ * Kontostand eines Bankkontos für Karte, Liquidität und Übersicht: der Endsaldo des letzten Imports, ohne Salden im Auszug
+ * der Anfangsbestand plus die Umsätze danach (#2735); null, wenn keiner bekannt ist
+ */
+export const bankkontoStand = (konto: Pick<KontoEingabe, "providerBalance"> & { lastImport: { closingBalance: number | null } | null }): number | null =>
+  konto.lastImport?.closingBalance ?? konto.providerBalance;
+
+/** Was der Saldo eines Dienstleisters ohne Anfangsbestand ist, auf Karte, unter Verbindungen und in der Liquidität (#2503) */
+export const saldoSeitText = (seit: string) => `Summe seit ${formatDayMonth(seit)}`;
 
 /** „heute 06:00“ am selben Tag, sonst „13.11.“ */
 export function zeitText(zeit: string | Date, jetzt: Date): string {
@@ -125,11 +143,13 @@ export function kontenkarten(input: {
     const stand = spaeter(zugang?.lastSyncAt, account.lastImport?.createdAt);
     const weg = zugang?.weg ?? (account.lastImport ? importWeg(account.lastImport.format) : null);
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
+    const saldoSeit = zahlungsdienstleister ? account.providerBalanceSince : null;
     return {
       id: account.id,
       name: account.name,
       gruppe: zahlungsdienstleister ? "zahlungsdienstleister" : "banken",
-      saldo: zahlungsdienstleister ? account.providerBalance : (account.lastImport?.closingBalance ?? null),
+      saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
+      saldoSeit,
       offen: account.openCount,
       quelle: weg ? (stand ? `${weg} · ${zeitText(stand, input.jetzt)}` : weg) : "Noch kein Import",
       status: kartenStatus(zugang, konflikte, stand, input.jetzt),

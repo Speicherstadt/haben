@@ -1,5 +1,4 @@
 import {
-  alternativeMain,
   computeInvoice,
   correctionCalculation,
   DEFAULT_OPTIONS,
@@ -44,9 +43,11 @@ import {
   customLayoutFor,
   mitEingebautemLayout,
   customLayoutJob,
+  fontsForRender,
   dataForVersion,
   ansprechpartnerSnapshot,
   contactPersonProblem,
+  deliveryAddressSchema,
   getContact,
   layoutRenderer,
   loadCompany,
@@ -57,8 +58,9 @@ import {
 import { deductedRefs } from "./advance-deductions.ts";
 import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
 import { directDebitFor } from "./lastschrift.ts";
+import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
-import { quoteCalculation } from "./quotes.ts";
+import { quoteCalculation } from "./quote-calculation.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { angebotMitPlatzhaltern, rechnungMitPlatzhaltern } from "./beleg-platzhalter.ts";
 
@@ -81,7 +83,7 @@ export const documentPreviewSchema = z.object({
   validUntil: date.nullable(),
   serviceFrom: date.nullable(),
   serviceTo: date.nullable(),
-  // Beim Tippen steht hier auch „14 Tage“ oder „-“; dann zählt das Rechnungsdatum, wie im Editor
+  // Unfertige Feldtexte kommen als 0 an; ein leeres dueDate hält ihre Fälligkeit in der Vorschau leer
   paymentTermDays: z.number().int().min(0).max(1000).catch(0),
   contactId: z.uuid().nullable(),
   /** Ansprechpartner des Kunden (#424), für die Zeile „z. Hd.“ in der Vorschau */
@@ -89,6 +91,8 @@ export const documentPreviewSchema = z.object({
   /** Gewähltes Zahlungskonto (#1887); null = Standard aus den Firmendaten */
   bankverbindungId: z.uuid().nullable().default(null),
   ...referenceFieldsSchema,
+  // Unfertige Lieferanschrift beim Tippen: Die Vorschau zeigt sie erst, wenn sie vollständig ist
+  deliveryAddress: deliveryAddressSchema.nullable().catch(null).default(null),
   lines: z
     .array(
       z.object({
@@ -118,6 +122,7 @@ export const documentPreviewSchema = z.object({
   intro: z.string().max(4000),
   note: z.string().max(4000),
   propertyRetention: z.boolean().default(false),
+  groupedNumbering: z.boolean().default(false),
   taxTreatment: z.enum(TAX_TREATMENT_KEYS),
   exemptionReason: z.string().max(600),
   // Unfertige Ortsangaben beim Tippen blockieren die reine Vorschau nicht; gespeichert wird hier nichts.
@@ -192,7 +197,7 @@ function invoiceDocument(
     format: "zugferd",
     number: input.number,
     issueDate: input.issueDate,
-    dueDate: input.dueDate || input.issueDate,
+    dueDate: input.dueDate,
     paymentTermDays: input.paymentTermDays,
     ...(input.kind === "rechnung" && input.skonto.length > 0 ? { skonto: input.skonto } : {}),
     ...(input.serviceFrom ? { serviceFrom: input.serviceFrom } : {}),
@@ -221,6 +226,8 @@ function invoiceDocument(
     ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...(input.propertyRetention ? { propertyRetention: true } : {}),
+    ...(input.groupedNumbering ? { groupedNumbering: true } : {}),
+    // Die Standardbehandlung fehlt im Dokument (fehlt = regulär, InvoiceDocument.taxTreatment)
     ...(treatment !== "regulaer" ? { taxTreatment: treatment } : {}),
     ...(input.priceMode === "brutto" ? { priceMode: input.priceMode } : {}),
     ...(exemptionReason ? { exemptionReason } : {}),
@@ -228,6 +235,7 @@ function invoiceDocument(
     ...(input.variant ? { variant: input.variant } : {}),
     ...(deducted.length > 0 ? { deducted } : {}),
     ...documentReferences(referenceColumns(input)),
+    ...documentDeliveryAddress(input),
     ...(directDebit ? { directDebit } : {}),
     ...(input.kind === "rechnung" && input.paidPayment ? { paidPayment: input.paidPayment } : {}),
   };
@@ -259,7 +267,6 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
       net: calc.lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.kind ? { kind: line.kind } : {}),
-      ...(line.kind === "alternative" ? { alternativeTo: alternativeMain(lines, line.position) ?? 0 } : {}),
       ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
       ...lineLayoutOf(line),
     })),
@@ -269,10 +276,14 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
     ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...documentReferences(referenceColumns(input)),
+    ...documentDeliveryAddress(input),
+    // Die Standardbehandlung fehlt im Dokument (fehlt = regulär, InvoiceDocument.taxTreatment)
     ...(input.taxTreatment !== "regulaer" ? { taxTreatment: input.taxTreatment } : {}),
     ...(exemptionReason ? { exemptionReason } : {}),
     ...(input.priceMode === "brutto" ? { priceMode: input.priceMode } : {}),
+    ...(input.groupedNumbering ? { groupedNumbering: true } : {}),
     language: input.language,
+    currency: input.currency,
   };
 }
 
@@ -280,20 +291,21 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
 export async function documentPreview(input: Input): Promise<DocumentPreview> {
   const [company, stored, buyer] = await Promise.all([loadCompany(), loadLetterhead(), previewBuyer(input.contactId, input.contactPersonId)]);
   const letterhead = withDesign(stored, input.design);
-  const dueDate = input.dueDate || input.issueDate;
-  const directDebit = await directDebitFor(
-    {
-      kind: input.kind,
-      contactId: input.contactId,
-      currency: input.currency,
-      dueDate,
-      skonto: input.skonto,
-      paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
-      sepaMandateId: input.sepaMandateId,
-    },
-    company,
-    db,
-  );
+  const directDebit = input.dueDate
+    ? await directDebitFor(
+        {
+          kind: input.kind,
+          contactId: input.contactId,
+          currency: input.currency,
+          dueDate: input.dueDate,
+          skonto: input.skonto,
+          paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
+          sepaMandateId: input.sepaMandateId,
+        },
+        company,
+        db,
+      )
+    : undefined;
   const seller = await draftSeller(db, company, {
     bankverbindungId: input.bankverbindungId,
     paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
@@ -331,11 +343,13 @@ export async function renderPreview(
 ): Promise<DocumentPreview> {
   const layout = await customLayoutFor(type);
   const job = layout
-    ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, letterhead)), letterhead)
+    ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, letterhead)), letterhead, await fontsForRender())
     : renderJob(template === "mahnung.typ" ? "mahnung" : "beleg", sheet, await mitEingebautemLayout(type, letterhead, layoutOptions));
   try {
     const renderer = layout ? await rendererFor(layout) : layoutRenderer;
-    return { ...(await renderer.render(job)), text: text() };
+    const sheet = await renderer.render(job);
+    // Fehlende Schriften zählen nur bei eigenen Layouts (#1376); die eingebauten bringen ihre Schriften mit
+    return { ...sheet, missingFonts: layout ? sheet.missingFonts : [], text: text() };
   } catch (error) {
     if (layout) throw new DocumentPreviewError(`Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}`);
     throw new DocumentPreviewError(

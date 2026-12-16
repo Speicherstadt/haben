@@ -1,0 +1,1 @@
+ALTER TABLE "documents" ADD COLUMN "teilleistungen_13b" boolean DEFAULT false NOT NULL;

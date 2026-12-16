@@ -1,5 +1,5 @@
+import { bwaAnteilText, bwaZeitraumText } from "@haben/core";
 import type { BwaBericht } from "../server/modules/auswertungen/index.ts";
-import { anteilText, zeitraumText } from "./BwaTabelle.tsx";
 
 /*
  * Kennzahlen der BWA (#1635) über der Tabelle: Wert im Zeitraum, mit Vergleich darunter klein der Wert dort, dann in einer
@@ -16,10 +16,10 @@ export function BwaKennzahlen({ bericht }: { bericht: BwaBericht }) {
         return (
           <div className="card" key={k.key}>
             <div className="kpi-label">{k.label}</div>
-            <div className="kpi-value">{anteilText(k.wert)}</div>
+            <div className="kpi-value">{bwaAnteilText(k.wert)}</div>
             {bericht.vergleich && (
               <div className="small muted">
-                {zeitraumText(bericht.vergleich, true)}: {anteilText(vgl?.wert ?? null)}
+                {bwaZeitraumText(bericht.vergleich, true)}: {bwaAnteilText(vgl?.wert ?? null)}
               </div>
             )}
             <div className="small muted">{k.erklaerung}</div>

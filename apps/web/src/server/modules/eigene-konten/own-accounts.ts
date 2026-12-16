@@ -225,6 +225,11 @@ export async function deleteOwnAccount(actor: string, id: string): Promise<void>
     const [beleg] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.ownAccountId, id)).limit(1);
     const [zeile] = await tx.select({ id: schema.documentSplits.id }).from(schema.documentSplits).where(eq(schema.documentSplits.ownAccountId, id)).limit(1);
     if (beleg || zeile) throw new OwnAccountError(`Das Konto ${konto.account} wird in Belegen verwendet; es lässt sich nur archivieren.`);
+    // Eine Zuordnung im Bankabgleich (#270) steht auch dann noch auf dem Konto, wenn ihre Journalzeile aufgehoben ist
+    const [zuordnung] = await tx.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.ownAccountId, id)).limit(1);
+    if (zuordnung) {
+      throw new OwnAccountError(`Das Konto ${konto.account} ist einem Bankumsatz zugeordnet; es lässt sich nur archivieren.`);
+    }
     if (await imJournalGebucht(tx, konto.kontenrahmen, konto.account)) {
       throw new OwnAccountError(`Auf ${konto.account} ist im Journal schon gebucht; das Konto lässt sich nur archivieren.`);
     }

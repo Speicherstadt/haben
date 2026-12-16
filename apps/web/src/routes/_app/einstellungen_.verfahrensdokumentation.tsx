@@ -1,4 +1,4 @@
-import { alsMarkdown, type Verfahrensdoku } from "@firsttris/gobd-kern/verfahrensdoku";
+import { alsMarkdown, type Verfahrensdoku } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ProcedureDetailsForm } from "../../components/ProcedureDetailsForm.tsx";
 import { ProcedureDocument } from "../../components/ProcedureDocument.tsx";

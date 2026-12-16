@@ -1,5 +1,7 @@
-import { currentFilingPeriod, isKapitalgesellschaft } from "@haben/core";
-import { Link, redirect, createFileRoute } from "@tanstack/react-router";
+import { isEinzelunternehmen, isKapitalgesellschaft } from "@haben/core";
+import { currentFilingPeriod } from "@haben/core";
+import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { BackupCard } from "../../components/BackupCard.tsx";
 import { BankverbindungenCard } from "../../components/BankverbindungenCard.tsx";
 import { BereicheCard } from "../../components/BereicheCard.tsx";
@@ -20,6 +22,7 @@ import { AccentColorCard } from "../../components/AccentColorCard.tsx";
 import { LetterheadBackgroundCard, LetterheadOptionsCard } from "../../components/GestaltungCards.tsx";
 import { LayoutsCard } from "../../components/LayoutsCard.tsx";
 import { getLayouts } from "../../server/functions/layouts.ts";
+import { getFonts } from "../../server/functions/schriften.ts";
 import { FooterCard } from "../../components/FooterCard.tsx";
 import { CustomerNumberCard } from "../../components/CustomerNumberCard.tsx";
 import { NumberFormatCard } from "../../components/NumberFormatCard.tsx";
@@ -28,19 +31,23 @@ import { PlanTemplatesCard } from "../../components/PlanTemplatesCard.tsx";
 import { InvoiceAttachments } from "../../components/InvoiceAttachments.tsx";
 import { getQuoteDefaultAttachments } from "../../server/functions/invoice-attachments.ts";
 import { MailCard } from "../../components/MailCard.tsx";
+import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
 import { OwnAccountsCard } from "../../components/OwnAccountsCard.tsx";
+import { CostCentersCard } from "../../components/CostCentersCard.tsx";
 import { McpCard } from "../../components/McpCard.tsx";
 import { ExtractionCard } from "../../components/ExtractionCard.tsx";
+import { ExtractionKeyForm } from "../../components/ExtractionKeyForm.tsx";
 import { ExtractionLimitsCard } from "../../components/ExtractionLimitsCard.tsx";
 import { PasskeysCard } from "../../components/PasskeysCard.tsx";
+import { TageskursCard } from "../../components/TageskursCard.tsx";
+import { TwoFactorCard } from "../../components/TwoFactorCard.tsx";
 import { PasswordCard } from "../../components/PasswordCard.tsx";
 import { SsoZugaengeCard } from "../../components/SsoZugaengeCard.tsx";
 import { ZugaengeCard } from "../../components/ZugaengeCard.tsx";
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getEnableBankingSettings } from "../../server/functions/bank.ts";
-import { getPspSettings } from "../../server/functions/zahlungsdienstleister.ts";
-import { anbieterAufzaehlung } from "../../lib/zahlungsdienstleister-text.ts";
+import { COMPANY_FIELD_LABEL, type CompanyField } from "../../lib/company-fields.ts";
 import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/settings-areas.ts";
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
@@ -59,29 +66,32 @@ import { getVatPeriod } from "../../server/functions/vat.ts";
 import { CompanyForm } from "../../components/firma/FirmaForm.tsx";
 import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
+import { getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
 import { UnitsCard } from "../../components/UnitsCard.tsx";
 import { getUnits } from "../../server/functions/units.ts";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
+import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
 
-/** Anbindungen unter Bank: Zugang der Installation zu Enable Banking und FinTS; die Verbindungen selbst stehen unter Geld › Verbindungen */
-async function loadBankConnections() {
-  const [enableBanking, zahlungsdienstleister] = await Promise.all([getEnableBankingSettings(), getPspSettings()]);
-  return { enableBanking, zahlungsdienstleister };
+/** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
+async function loadBankConnections(bank: boolean) {
+  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen() : null]);
+  return { enableBanking, verbindungen };
 }
 
 /** Beleggestaltung: Logo, Briefpapier, Gestaltung, Layouts und Vorschau der Fußzeile */
 async function loadGestaltung() {
-  const [logo, background, design, overview, footerPreview] = await Promise.all([
+  const [logo, background, design, overview, fonts, footerPreview] = await Promise.all([
     getLogo(),
     getBackground(),
     getLetterheadDesign(),
     getLayouts(),
+    getFonts(),
     getFooterPreview(),
   ]);
-  return { logo, background, design, layouts: overview.layouts, layoutHints: overview.hints, footerPreview };
+  return { logo, background, design, layouts: overview.layouts, layoutHints: overview.hints, fonts, footerPreview };
 }
 
 export const Route = createFileRoute("/_app/einstellungen")({
@@ -89,7 +99,9 @@ export const Route = createFileRoute("/_app/einstellungen")({
     if (context.oidc.only && search.bereich === "sicherheit") throw redirect({ to: "/einstellungen", search: { bereich: "zugaenge" }, replace: true });
     if (!context.oidc.only && search.bereich === "zugaenge") throw redirect({ to: "/einstellungen", search: { bereich: "sicherheit" }, replace: true });
   },
-  loader: async () => {
+  // Nur Bank lädt mehr; ein Wechsel zwischen anderen Bereichen ändert nur die Suche und fragt nichts neu ab (#2250)
+  loaderDeps: ({ search }) => ({ bank: search.bereich === "bank" }),
+  loader: async ({ deps }) => {
     const [
       company,
       vat,
@@ -111,6 +123,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       extraction,
       quoteDefaultAttachments,
       ownAccounts,
+      costCenters,
       units,
       bankverbindungen,
     ] = await Promise.all([
@@ -128,12 +141,13 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getBackupStatus(),
       getMcpSettings(),
       getExchangeRates(),
-      loadBankConnections(),
+      loadBankConnections(deps.bank),
       getCustomPages(),
       getZugaenge(),
       getExtractionSettings(),
       getQuoteDefaultAttachments(),
       getOwnAccounts(),
+      getCostCenters(),
       getUnits(),
       getBankverbindungen(),
     ]);
@@ -159,17 +173,41 @@ export const Route = createFileRoute("/_app/einstellungen")({
       extraction,
       quoteDefaultAttachments,
       ownAccounts,
+      costCenters,
       units,
       bankverbindungen,
     };
   },
-  head: () => ({ meta: [{ title: "Einstellungen · Haben" }], links: [{ rel: "stylesheet", href: reportStyles }] }),
-  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea } =>
-    search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {},
+  head: () => ({
+    meta: [{ title: "Einstellungen · Haben" }],
+    links: [reportStyles, ...verbindungenStyles].map((href) => ({ rel: "stylesheet", href })),
+  }),
+  // feld: In dieses Feld der Firmendaten geht der Fokus beim Laden, etwa vom Hinweis „In den Firmendaten fehlen …“
+  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea; feld?: CompanyField } & VerbindungenSuche => ({
+    ...(search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {}),
+    ...(typeof search.feld === "string" && Object.hasOwn(COMPANY_FIELD_LABEL, search.feld) ? { feld: search.feld as CompanyField } : {}),
+    // Rückleitung der Bank in die Verbindungen (#2168)
+    ...(search.abruf === "ok" || search.abruf === "fehler" ? { abruf: search.abruf } : {}),
+    ...(typeof search.meldung === "string" ? { meldung: search.meldung.slice(0, 500) } : {}),
+    ...(typeof search.wahl === "string" && /^[0-9a-f-]{36}$/i.test(search.wahl) ? { wahl: search.wahl } : {}),
+  }),
   component: SettingsPage,
 });
 
+/**
+ * Der Abschnitt „Fremdwährung“ der Firmendaten (`#company-currency`) ist seit #2459 der Bereich Fremdwährung; ältere Links
+ * und Lesezeichen führen dorthin. Im Browser, weil der Anker nie zum Server gelangt.
+ */
+function useAlterFremdwaehrungsAnker() {
+  const hash = useLocation({ select: (location) => location.hash });
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (hash === "company-currency") void navigate({ to: "/einstellungen", search: { bereich: "waehrung" }, hash: undefined, replace: true });
+  }, [hash, navigate]);
+}
+
 function SettingsPage() {
+  useAlterFremdwaehrungsAnker();
   const { oidc, ausgeblendet } = Route.useRouteContext();
   const {
     company,
@@ -179,6 +217,7 @@ function SettingsPage() {
     design,
     layouts,
     layoutHints,
+    fonts,
     mail,
     inbox,
     exportYears,
@@ -190,12 +229,13 @@ function SettingsPage() {
     mcp,
     rates,
     enableBanking,
-    zahlungsdienstleister,
+    verbindungen,
     customPages,
     zugaenge,
     extraction,
     quoteDefaultAttachments,
     ownAccounts,
+    costCenters,
     units,
     bankverbindungen,
     footerPreview,
@@ -208,7 +248,7 @@ function SettingsPage() {
   const uebersicht = search.bereich === undefined;
   // Eine GmbH oder UG zahlt keine Einkommensteuer; die persönlichen Angaben braucht ELSTER dort für Nachrichten und Postfach
   const areas = settingsAreas(oidc.only).map((a) =>
-    a.id === "persoenlich" && isKapitalgesellschaft(company.rechtsform) ? { ...a, hint: "Für Nachrichten an das Finanzamt" } : a,
+    a.id === "persoenlich" && !isEinzelunternehmen(company.rechtsform) ? { ...a, hint: "Für Nachrichten an das Finanzamt" } : a,
   );
   const area = areas.find((a) => a.id === bereich)!;
   return (
@@ -216,7 +256,7 @@ function SettingsPage() {
       <SettingsHead area={area} uebersicht={uebersicht} />
       <div className="settings-layout" data-uebersicht={uebersicht || undefined}>
         <SettingsNav areas={areas} current={bereich} uebersicht={uebersicht} />
-        <div className="stack settings-content" aria-label={area.label}>
+        <div className="stack settings-content">
           {bereich === "firma" && (
             <>
               <CompanyForm />
@@ -242,6 +282,7 @@ function SettingsPage() {
                 quoteRunning={company.quoteCounterRunning}
                 invoicePerCustomer={company.invoiceCounterPerCustomer}
                 quotePerCustomer={company.quoteCounterPerCustomer}
+                deliveryNote={company.deliveryNoteNumberFormat}
                 date={numbering.invoice.date}
               />
               <UnitsCard units={units} />
@@ -256,7 +297,7 @@ function SettingsPage() {
               <LetterheadBackgroundCard design={design} background={background?.sha256 ?? null} hints={layoutHints} />
               <AccentColorCard color={design.accent} fromLayout={design.accentFromLayout} hint={layoutHints.accent} />
               <FooterCard design={design} seller={company} preview={footerPreview} hints={layoutHints} hidden={design.footerHidden && background !== null} />
-              <LayoutsCard design={design} layouts={layouts} />
+              <LayoutsCard design={design} layouts={layouts} fonts={fonts} logo={logo?.sha256 ?? null} background={background?.sha256 ?? null} />
             </>
           )}
           {bereich === "elster" && (
@@ -268,25 +309,21 @@ function SettingsPage() {
           {bereich === "email" && (
             <>
               <MailCard data={mail} />
+              <MailTemplatesCard data={mail} />
               <InboxCard data={inbox} />
             </>
           )}
           {bereich === "bank" && (
             <>
+              {verbindungen && <VerbindungenBereich data={verbindungen} search={search} />}
               <KontoabrufKarten data={enableBanking} />
-              <section className="card" aria-labelledby="psp-heading">
-                <h2 id="psp-heading">Zahlungsdienstleister und Stores</h2>
-                <p className="small muted" style={{ margin: 0 }}>
-                  {anbieterAufzaehlung(zahlungsdienstleister.anbieter.map((a) => a.name))}, Etsy Payments und die Berichte von Google Play und App Store
-                  verbindest du unter <Link to="/bank/verbindungen">Geld › Verbindungen</Link>.
-                </p>
-              </section>
             </>
           )}
           {bereich === "zugaenge" && zugaenge.mode === "sso" && <SsoZugaengeCard accounts={zugaenge.ssoAccounts} providerName={oidc.name} />}
           {bereich === "sicherheit" && zugaenge.mode === "lokal" && (
             <>
               <PasskeysCard />
+              <TwoFactorCard />
               <PasswordCard />
               <ZugaengeCard data={zugaenge} />
             </>
@@ -294,13 +331,25 @@ function SettingsPage() {
           {bereich === "ki" && (
             <>
               <McpCard data={mcp} />
-              <ExtractionCard settings={extraction} />
+              <ExtractionCard settings={extraction}>
+                <ExtractionKeyForm stored={extraction.source === "einstellungen"} />
+              </ExtractionCard>
               {extraction.provider !== null && <ExtractionLimitsCard limits={extraction.limits} />}
             </>
           )}
-          {bereich === "konten" && <OwnAccountsCard overview={ownAccounts} />}
+          {bereich === "konten" && (
+            <>
+              <OwnAccountsCard overview={ownAccounts} />
+              <CostCentersCard costCenters={costCenters} gesellschaft={isKapitalgesellschaft(company.rechtsform)} sphaeren={company.sphaeren} />
+            </>
+          )}
           {bereich === "seiten" && <EigeneSeitenCard pages={customPages} />}
-          {bereich === "waehrung" && <ExchangeRatesCard data={rates} />}
+          {bereich === "waehrung" && (
+            <>
+              <TageskursCard tageskurs={company.tageskurs} />
+              <ExchangeRatesCard data={rates} />
+            </>
+          )}
           {bereich === "export" && (
             <>
               <SettingsImportCard neueInstanz={neueInstanz} />

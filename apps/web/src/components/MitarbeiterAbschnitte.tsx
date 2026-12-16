@@ -1,6 +1,8 @@
 import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, type Beschaeftigungsart, type Konfession } from "@haben/core";
 import { type ReactNode, useId } from "react";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { ibanAnzeige, IbanInput } from "./IbanInput.tsx";
 import type { MitarbeiterFeld, MitarbeiterWerte, Texte } from "./mitarbeiter-pruefung.ts";
 
 /* Die Abschnitte des Mitarbeiterformulars (MitarbeiterForm); jedes Feld mit Meldung trägt seinen Schlüssel aus mitarbeiter-pruefung.ts */
@@ -20,8 +22,7 @@ type TextFeld =
   | "personengruppe"
   | "beitragsgruppen"
   | "taetigkeitsschluessel"
-  | "svNummer"
-  | "iban";
+  | "svNummer";
 
 export interface AbschnittProps {
   w: MitarbeiterWerte;
@@ -59,21 +60,33 @@ export function Person({ w, set, feld, error }: AbschnittProps) {
         <Field label="PLZ">{(control) => <input {...control} {...feld("plz")} inputMode="numeric" maxLength={10} autoComplete="off" />}</Field>
         <Field label="Ort">{(control) => <input {...control} {...feld("ort")} maxLength={100} autoComplete="off" />}</Field>
         <Field label="Geburtsdatum" error={error("geburtsdatum")}>
-          {(control) => <input {...control} type="date" value={w.geburtsdatum} onChange={(e) => set("geburtsdatum", e.target.value)} required />}
+          {(control) => <DatumFeld {...control} value={w.geburtsdatum} onChange={(wert) => set("geburtsdatum", wert)} required />}
         </Field>
       </div>
       <Field label="IBAN für die Auszahlung" error={error("iban")}>
-        {(control) => <input {...control} {...feld("iban")} className="mono" autoComplete="off" spellCheck={false} autoCapitalize="off" />}
+        {(control) => (
+          <IbanInput
+            {...control}
+            value={ibanAnzeige(w.iban)}
+            onChange={(v) => set("iban", v)}
+            className="mono"
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="off"
+          />
+        )}
       </Field>
     </Abschnitt>
   );
 }
 
 export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & { arten: readonly Beschaeftigungsart[] }) {
+  const hinweisId = useId();
+  const mitSozialversicherung = w.art === "beschaeftigt";
   return (
     <Abschnitt titel="Beschäftigung">
       <div className="form-row cols-2">
-        <Field label="Art der Beschäftigung">
+        <Field label="Art der Beschäftigung" describedBy={mitSozialversicherung ? hinweisId : undefined}>
           {(control) => (
             <select {...control} value={w.art} onChange={(e) => set("art", e.target.value as Beschaeftigungsart)}>
               {arten.map((key) => (
@@ -88,17 +101,16 @@ export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & 
           {(control) => <input {...control} {...text("monatsgehalt")} inputMode="decimal" placeholder="0,00" required />}
         </Field>
         <Field label="Eintritt" error={error("eintritt")}>
-          {(control) => <input {...control} type="date" value={w.eintritt} onChange={(e) => set("eintritt", e.target.value)} required />}
+          {(control) => <DatumFeld {...control} value={w.eintritt} onChange={(wert) => set("eintritt", wert)} required />}
         </Field>
         <Field label="Austritt (optional)" error={error("austritt")}>
-          {(control) => <input {...control} type="date" value={w.austritt ?? ""} onChange={(e) => set("austritt", e.target.value || null)} />}
+          {(control) => <DatumFeld {...control} value={w.austritt ?? ""} onChange={(wert) => set("austritt", wert || null)} />}
         </Field>
       </div>
-      {w.art === "beschaeftigt" && (
-        <p className="field-hint">
-          Abrechnungen mit Sozialversicherung sind ein Entwurf zum Gegenprüfen, bis ein echter Fall gegen ein Lohnprogramm gerechnet ist.
-        </p>
-      )}
+      <div id={hinweisId} className="field-hint" aria-live="polite">
+        {mitSozialversicherung &&
+          "Abrechnungen mit Sozialversicherung sind ein Entwurf zum Gegenprüfen, bis ein echter Fall gegen ein Lohnprogramm gerechnet ist."}
+      </div>
       {w.art === "ggf" && (
         <Field label="Statusfeststellung (§ 7a SGB IV)">
           {(control) => (

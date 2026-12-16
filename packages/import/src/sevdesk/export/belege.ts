@@ -138,7 +138,7 @@ const sameOf = <T>(values: T[]) => (values.length > 0 && values.every((v) => v =
 const INPUT_TAX_KEYS = new Set(["8", "9"]);
 
 /**
- * Gutschrift im Gutschriftverfahren (§ 14 Abs. 2 Satz 2 UStG): Wer die Leistung empfängt, stellt die Abrechnung aus,
+ * Gutschrift im Gutschriftverfahren (§ 14 Abs. 2 Satz 5 UStG): Wer die Leistung empfängt, stellt die Abrechnung aus,
  * etwa für Honorar oder Provision. sevDesk legt sie in den Rechnungsausgang, bucht sie aber im Soll eines Aufwandskontos
  * mit Vorsteuer (Testdaten 2.0: 4760 und 3100, BU 9; echte Exporte, #472). Maßgeblich ist die Buchung; der Ordner
  * widerspricht ihr dann nicht.

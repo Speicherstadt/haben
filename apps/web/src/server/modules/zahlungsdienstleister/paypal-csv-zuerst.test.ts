@@ -119,8 +119,9 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf nach dem CSV-Export (Postgres)",
   });
 
   it("behält einen anderssprachigen CSV-Umsatz und seinen API-Treffer zur Dublettenprüfung", async () => {
-    await paypal.savePayPalConnection(actor, { clientId: ID, clientSecret: SECRET, fetchFrom: "2026-10-01" });
+    // Vor der Verbindung anlegen: sonst legt sie ein eigenes Konto an, und der Import landete je nach Reihenfolge im falschen
     await sql`insert into bank_accounts (name, purpose, provider, ledger_index) values ('PayPal', 'zahlungsdienstleister', 'paypal', 3)`;
+    await paypal.savePayPalConnection(actor, { clientId: ID, clientSecret: SECRET, fetchFrom: "2026-10-01" });
     const konto = (await sql`select id from bank_accounts where provider = 'paypal'`)[0]!.id as string;
     const ersteZahlung = rows.filter((row) => row.transaction_info.transaction_id === "9XY12345AB678901C");
     const ersterImport = await bank.importStatement(actor, { bytes: csv(ersteZahlung), filename: "erster-tag.csv" }, konto);
@@ -144,7 +145,10 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf nach dem CSV-Export (Postgres)",
     expect(nochmal.added).toBe(0);
     await pruefstand();
     // Nach der Quellenbindung kommt ein weiterer Export, bevor der nächste Abruf diese Tage sieht.
-    const csvImport = await bank.importStatement(actor, { bytes: csv(), filename: "aktivitaeten.csv" }, konto);
+    const datei = { bytes: csv(), filename: "aktivitaeten.csv" };
+    const ausgelassen = await bank.importStatement(actor, datei, konto);
+    expect(ausgelassen).toMatchObject({ added: 0, abrufAusgelassen: { stichtag: "2026-10-06" } });
+    const csvImport = await bank.importStatement(actor, datei, konto, "trotzdem");
     expect(csvImport.added).toBe(10);
     const result = await paypal.syncPayPal(actor, HEUTE);
     expect(result.error).toBeNull();
@@ -171,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf nach dem CSV-Export (Postgres)",
     delete rueckzahlung.transaction_info.fee_amount;
     rows.push(zahlung, rueckzahlung);
     const [konto] = await sql`select id from bank_accounts where provider = 'paypal'`;
-    await bank.importStatement(actor, { bytes: csv([zahlung, rueckzahlung]), filename: "zahlung-und-rueckzahlung.csv" }, konto!.id);
+    await bank.importStatement(actor, { bytes: csv([zahlung, rueckzahlung]), filename: "zahlung-und-rueckzahlung.csv" }, konto!.id, "trotzdem");
     const abruf = await paypal.syncPayPal(actor, new Date("2026-11-08T12:00:00Z"));
     expect(abruf.error).toBeNull();
     const paare = await sql`select r.decision from bank_duplicate_reviews r
@@ -209,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf nach dem CSV-Export (Postgres)",
     expect(abruf.error).toBeNull();
     expect(abruf.added).toBe(2);
     const [konto] = await sql`select id from bank_accounts where provider = 'paypal'`;
-    const datei = await bank.importStatement(actor, { bytes: csv([zahlung, rueckzahlung]), filename: "nach-abruf.csv" }, konto!.id);
+    const datei = await bank.importStatement(actor, { bytes: csv([zahlung, rueckzahlung]), filename: "nach-abruf.csv" }, konto!.id, "trotzdem");
     expect(datei.added).toBe(2);
     const paare = await sql`select neu.amount as neu_amount, alt.bank_reference as alt_ref, alt.amount as alt_amount
       from bank_duplicate_reviews r

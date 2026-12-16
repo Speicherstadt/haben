@@ -7,8 +7,10 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { addBankverbindung, removeBankverbindung, saveBankverbindung } from "../server/functions/bankverbindungen.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
+import { IbanInput } from "./IbanInput.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
+import { AddButton } from "./AddButton.tsx";
 
 interface Row {
   id: string;
@@ -137,11 +139,9 @@ export function BankverbindungenCard({ bankverbindungen }: { bankverbindungen: R
         </ScrollTable>
       )}
       {offen === null ? (
-        <div className="actions">
-          <button type="button" className="btn btn-dashed" onClick={() => oeffnen(null)}>
-            + Zahlungskonto
-          </button>
-        </div>
+        <AddButton flush onClick={() => oeffnen(null)}>
+          Zahlungskonto hinzufügen
+        </AddButton>
       ) : (
         <form ref={form} onSubmit={onSubmit} className="stack" aria-label={offen === "neu" ? "Neues Zahlungskonto" : "Zahlungskonto bearbeiten"} noValidate>
           <div className="form-row cols-2">
@@ -150,14 +150,14 @@ export function BankverbindungenCard({ bankverbindungen }: { bankverbindungen: R
             </Field>
             <Field label="IBAN" error={error("iban")}>
               {(control) => (
-                <input
+                <IbanInput
                   {...control}
                   value={eingabe.iban}
                   className="mono"
                   spellCheck={false}
                   autoCapitalize="off"
                   placeholder="DE00 0000 0000 0000 0000 00"
-                  onChange={(e) => setze("iban")(e.target.value.toUpperCase())}
+                  onChange={setze("iban")}
                 />
               )}
             </Field>

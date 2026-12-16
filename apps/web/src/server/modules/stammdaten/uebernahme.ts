@@ -1,7 +1,7 @@
 import { ACCENT_PATTERN, DUNNING_LEVELS, inCents, MINDESTBESTAND_MAX, numberFormatError, PLAN_TEMPLATES_MAX, planTemplateSchema } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { BEREICH_IDS } from "../../../lib/bereiche.ts";
+import { AUSBLENDBAR, ausblendungLesen } from "../../../lib/bereiche.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { geprueft, mitBezeichnung, UserError } from "../../errors.ts";
 import { articleInputSchema, insertArticle } from "./articles.ts";
@@ -72,7 +72,8 @@ export async function firmaErgaenzen(tx: Tx, company: unknown): Promise<void> {
 }
 
 const einrichtungSchema = z.object({
-  ausgeblendeteBereiche: z.array(z.enum(BEREICH_IDS)).max(BEREICH_IDS.length),
+  // Ältere Dateien nennen Fragen statt Menüpunkte (lib/bereiche.ts); Unbekanntes aus anderen Versionen fällt weg
+  ausgeblendeteBereiche: z.array(z.string().max(100)).max(AUSBLENDBAR.length + 20),
   fragenAt: zeitpunkt,
   offen: z.array(z.enum(["rechtsform", "kleinunternehmer"])).max(2),
 });
@@ -80,7 +81,7 @@ const einrichtungSchema = z.object({
 export async function einrichtungUebernehmen(tx: Tx, einrichtung: unknown): Promise<void> {
   const werte = geprueft(einrichtungSchema, einrichtung, "Fragen zur Einrichtung");
   await setEinrichtung(tx, {
-    ausgeblendeteBereiche: [...new Set(werte.ausgeblendeteBereiche)].sort(),
+    ausgeblendeteBereiche: ausblendungLesen(werte.ausgeblendeteBereiche),
     fragenAt: seitDerUebernahme(werte.fragenAt),
     offen: [...new Set(werte.offen)],
   });
@@ -132,6 +133,8 @@ const kontaktZusatzSchema = z.object({
   lexofficeId: z.string().max(100).nullable(),
   sevdeskId: z.string().max(100).nullable(),
   fastbillId: z.string().max(100).nullable(),
+  // Erst seit dem Umzug aus MOCO in der Datei; ältere Sicherungen haben das Feld nicht
+  mocoId: z.string().max(100).nullish(),
   archivedAt: zeitpunkt,
 });
 
@@ -147,10 +150,11 @@ export async function kontakteUebernehmen(tx: Tx, actor: string, contacts: reado
     );
     await mitBezeichnung(bezeichnung, () => insertContact(tx, input, { id: zusatz.id, vergeben: false }));
     const { lexofficeId, sevdeskId, fastbillId, archivedAt } = zusatz;
-    if (lexofficeId || sevdeskId || fastbillId || archivedAt) {
+    const mocoId = zusatz.mocoId ?? null;
+    if (lexofficeId || sevdeskId || fastbillId || mocoId || archivedAt) {
       await tx
         .update(schema.contacts)
-        .set({ lexofficeId, sevdeskId, fastbillId, archivedAt: seitDerUebernahme(archivedAt) })
+        .set({ lexofficeId, sevdeskId, fastbillId, mocoId, archivedAt: seitDerUebernahme(archivedAt) })
         .where(eq(schema.contacts.id, zusatz.id));
     }
   }

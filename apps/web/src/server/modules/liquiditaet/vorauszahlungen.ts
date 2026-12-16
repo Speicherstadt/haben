@@ -1,6 +1,6 @@
+import { isEinzelunternehmen } from "@haben/core";
 import {
   addDays,
-  isKapitalgesellschaft,
   STEUERARTEN,
   steuerartenFor,
   steuerGruppe,
@@ -12,14 +12,12 @@ import {
 } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/index.ts";
-import { prepaymentBasis } from "../finanzamt/index.ts";
 import type { Kontext } from "./kontext.ts";
 
 /*
  * Ertragsteuer-Vorauszahlungen (#1381). Haben speichert keine Bescheidbeträge; Vorschlag bis zu einer Eingabe laut Bescheid:
- * die letzte im Bankabgleich zugeordnete Zahlung je Steuerart fortschreiben (erwartet), ohne Zahlung ein Viertel der
- * Prognose der Einkommensteuer (geschätzt). Für Körperschaft- und Gewerbesteuer gibt es keine Prognose des laufenden Jahres;
- * ohne Zahlung fehlen sie. Im Einzelunternehmen sind Einkommensteuer, Soli und Kirchensteuer privat (§ 12 Nr. 3 EStG):
+ * die letzte im Bankabgleich zugeordnete Zahlung je Steuerart fortschreiben (erwartet). Ohne Zahlung fehlt die Steuerart;
+ * eine Steuer schätzt Haben nicht (#2739), für die Einkommensteuer sagt das ein Hinweis auf der Seite. Im Einzelunternehmen sind Einkommensteuer, Soli und Kirchensteuer privat (§ 12 Nr. 3 EStG):
  * Sie stehen trotzdem als Abfluss, weil sie meist vom Geschäftskonto gehen, und tragen „privat“. Ein Termin nach der
  * letzten Zahlung, der vor heute lag und nicht gezahlt ist, bleibt als überfällig stehen (liquiditaet-steuern.ts).
  */
@@ -56,17 +54,15 @@ async function letzteZahlungen(heute: string): Promise<Zahlung[]> {
   return [...rows].map((r) => ({ art: r.art, betrag: Number(r.betrag), datum: r.datum, transactionId: r.transaction_id }));
 }
 
-/** Ein Viertel der Prognose für das laufende Jahr, mit Soli und Kirchensteuer; 0 ohne Angaben zur Person oder bei Erstattung */
-async function viertelDerPrognose(heute: string): Promise<Cents> {
-  const basis = await prepaymentBasis(heute);
-  return Math.max(0, basis.prognose.jeQuartal);
-}
+/** Hinweis, solange keine Zahlung zur Einkommensteuer zugeordnet ist: Die Vorschau zeigt dann keine Vorauszahlung */
+export const EST_VORAUSZAHLUNG_UNBEKANNT =
+  "Einkommensteuer-Vorauszahlungen fehlen in der Vorschau, weil im Bankabgleich noch keine Zahlung dazu zugeordnet ist. Ab der ersten zugeordneten Zahlung schreibt Haben sie fort.";
 
-export async function vorauszahlungPosten(k: Kontext): Promise<LiquiditaetsPosten[]> {
-  const kapg = isKapitalgesellschaft(k.rechtsform);
+export async function vorauszahlungPosten(k: Kontext): Promise<{ posten: LiquiditaetsPosten[]; hinweise: string[] }> {
+  const einzelunternehmen = isEinzelunternehmen(k.rechtsform);
   // Keine Einkommensteuer-Vorauszahlungen festgesetzt (#1240): auch keine für Soli und Kirchensteuer. Die GmbH hat keine
   // Einkommensteuer (steuerartenFor), zahlt den Soli aber auf die Körperschaftsteuer
-  const ohneEst = !kapg && k.taxpayer.keineVorauszahlungen === true;
+  const ohneEst = einzelunternehmen && k.taxpayer.keineVorauszahlungen === true;
   const arten = steuerartenFor(k.rechtsform).filter(
     (art): art is VorauszahlungsArt => (VORAUSZAHLUNGS_ARTEN as readonly string[]).includes(art) && !(ohneEst && ["est", "soli", "kist"].includes(art)),
   );
@@ -78,27 +74,11 @@ export async function vorauszahlungPosten(k: Kontext): Promise<LiquiditaetsPoste
       art: z.art,
       betrag: z.betrag,
       letzteZahlung: z.datum,
-      sicherheit: "erwartet",
       text: `${STEUERARTEN[z.art]}, wie zuletzt gezahlt`,
       quelleId: z.transactionId,
       privat: steuerGruppe(z.art, k.rechtsform) === "privat",
     }),
   );
-  // Ohne jede Zahlung zur Einkommensteuer: ein Viertel der Prognose; sie rechnet Soli und Kirchensteuer mit
   const estGezahlt = zahlungen.some((z) => ["est", "soli", "kist"].includes(z.art));
-  if (!kapg && !ohneEst && !estGezahlt && k.taxpayer.a) {
-    posten.push(
-      ...vorauszahlungsPosten({
-        ...gemeinsam,
-        art: "est",
-        betrag: await viertelDerPrognose(k.heute),
-        letzteZahlung: null,
-        sicherheit: "geschaetzt",
-        text: "Einkommensteuer, ein Viertel der Prognose",
-        quelleId: k.heute.slice(0, 4),
-        privat: true,
-      }),
-    );
-  }
-  return posten;
+  return { posten, hinweise: einzelunternehmen && !ohneEst && !estGezahlt ? [EST_VORAUSZAHLUNG_UNBEKANNT] : [] };
 }

@@ -18,8 +18,14 @@ describe("Einrichtung mit Datei: Konto in Haben (#2008)", () => {
   });
 
   it("ein gewähltes Konto bringt seinen Namen mit, „Neues Konto“ den Vorschlag", () => {
-    const start = { name: "Stripe", marketplace: "", kontoId: null };
-    expect(kontoWaehlen(start, vorhandeneKonten(daten, "stripe"), "k2", "Stripe")).toEqual({ name: "Stripe CSV", marketplace: "", kontoId: "k2" });
-    expect(kontoWaehlen({ name: "Stripe CSV", marketplace: "", kontoId: "k2" }, [], "", "Stripe")).toEqual({ name: "Stripe", marketplace: "", kontoId: null });
+    const start = { name: "Stripe", marketplace: "", kontoId: null, bankLedgerIndex: null };
+    expect(kontoWaehlen(start, vorhandeneKonten(daten, "stripe"), "k2", "Stripe")).toEqual({ ...start, name: "Stripe CSV", kontoId: "k2" });
+    expect(kontoWaehlen({ ...start, name: "Stripe CSV", kontoId: "k2" }, [], "", "Stripe")).toEqual(start);
+  });
+
+  it("das gewählte Sachkonto eines neuen Kontos bleibt beim Hin und Her (#1852)", () => {
+    const neu = { name: "Stripe", marketplace: "", kontoId: null, bankLedgerIndex: 4 };
+    const bestehend = kontoWaehlen(neu, vorhandeneKonten(daten, "stripe"), "k2", "Stripe");
+    expect(kontoWaehlen(bestehend, [], "", "Stripe")).toEqual(neu);
   });
 });

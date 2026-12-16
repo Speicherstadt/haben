@@ -1,9 +1,14 @@
 // Ausbuchungen: Skonto, Forderungsausfall, erhaltenes Skonto und Kursdifferenz samt Aufhebung
 import { insertWriteOff } from "./settlement-store.ts";
+import { ausbuchbarerRest } from "./ausbuchbarer-rest.ts";
+import { restMixeNachKorrekturen } from "./offene-posten.ts";
 import { BankError } from "./bank-error.ts";
 import {
   type Kontenrahmen,
+  advanceReportingPosting,
   documentOpen,
+  formatEuro,
+  type InvoiceTotals,
   exchangeDifferencePosting,
   invoiceWriteOffPosting,
   WRITE_OFF_KINDS,
@@ -18,7 +23,14 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { invoicePaymentPostingMode, invoiceTotalsById, invoicePostingMode, lockInvoice, unbilledAdvanceRequest } from "../rechnungen/index.ts";
+import {
+  igMinderungVorLieferung,
+  invoicePaymentPostingMode,
+  invoiceTotalsById,
+  invoicePostingMode,
+  lockInvoice,
+  unbilledAdvanceRequest,
+} from "../rechnungen/index.ts";
 import { belegTotals, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { belegSkontoPosting } from "./skonto-vorsteuer.ts";
 import { hatEntnahmezeile, skontoMoeglich } from "./skonto-moeglich.ts";
@@ -39,6 +51,7 @@ type ExchangeDifferenceInput = { kind: "kursdifferenz"; date: string; transactio
 /** Was eine Ausbuchung bucht: Betrag, Zeilen, Text und das Ziel in write_offs */
 interface Ausbuchung {
   amount: number;
+  meldung?: { date: string; lines: PostingLine[] };
   lines: PostingLine[];
   description: string;
   target: { invoiceId: string | null; documentId: string | null; taxShares?: TaxShare[]; taxSharesInvoiceId?: string };
@@ -156,16 +169,21 @@ async function rechnungAusbuchen(
       "Diese Anzahlungsanforderung ist noch nicht bilanziert. Bitte storniere die Anforderung. Ein Preisnachlass gehört in die Schlussrechnung.",
     );
   }
-  const open = invoiceOpen({ ...invoice, paid: await settledOn(tx, "invoice_id", invoice.id), cancelled: false });
-  const amount = input.amount ?? open;
-  if (open === 0 || Math.sign(open) !== Math.sign(amount) || Math.abs(amount) > Math.abs(open)) {
-    throw new BankError(`Rechnung ${invoice.number} ist nur noch über ${open / 100} € offen.`);
+  // Höchstens bis auf den Stand nach den offenen Korrekturen (#2136), gelesen unter der Sperre der Rechnung
+  const { offen: open, korrekturen, rest } = await ausbuchbarerRest(invoice.id, tx);
+  const amount = input.amount ?? rest;
+  if (rest === 0 || Math.sign(rest) !== Math.sign(amount) || Math.abs(amount) > Math.abs(rest)) {
+    throw new BankError(
+      korrekturen.length > 0
+        ? `Rechnung ${invoice.number} ist nach den offenen Korrekturen nur noch über ${formatEuro(rest)} offen; mehr lässt sich nicht ausbuchen.`
+        : `Rechnung ${invoice.number} ist nur noch über ${formatEuro(open)} offen.`,
+    );
   }
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   if (vorgegebeneAnteile && vorgegebeneAnteile.reduce((sum, s) => sum + s.base + s.tax, 0) !== amount) {
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
-  const taxShares = vorgegebeneAnteile ?? (await invoiceTaxShares(tx, invoice.id, totals, amount));
+  const taxShares = vorgegebeneAnteile ?? (await invoiceTaxShares(tx, invoice.id, await restNachKorrekturen(tx, invoice.id, totals, korrekturen), amount));
   const lines = invoiceWriteOffPosting(
     input.kind,
     totals,
@@ -175,12 +193,29 @@ async function rechnungAusbuchen(
     invoice.taxTreatment,
     taxShares,
   );
+  const meldetag = igMinderungVorLieferung(invoice, input.date);
   return {
     amount,
     lines,
+    meldung: meldetag ? { date: meldetag, lines: advanceReportingPosting(negatedShares(taxShares)!, company.kontenrahmen, "ig_lieferung") } : undefined,
     description: `${WRITE_OFF_KINDS[input.kind]} · Rechnung ${invoice.number}`,
     target: { invoiceId: invoice.id, documentId: null, taxShares, taxSharesInvoiceId: invoice.id },
   };
+}
+
+/**
+ * Entgelte je Satz, auf die sich eine Ausbuchung verteilt: mit offenen Korrekturen der Rest nach ihnen, wie beim Skonto nach
+ * Korrektur (#1586), sonst minderte bei zwei Sätzen der korrigierte Satz ein zweites Mal (#2136). Ohne Korrektur die Rechnung.
+ */
+async function restNachKorrekturen(tx: Tx, invoiceId: string, totals: InvoiceTotals, korrekturen: { id: string; open: number }[]): Promise<InvoiceTotals> {
+  if (korrekturen.length === 0) return totals;
+  const mix = (await restMixeNachKorrekturen(new Map([[invoiceId, korrekturen]]), tx)).get(invoiceId);
+  if (!mix) {
+    throw new BankError(
+      "Ausbuchen nach einer Korrektur geht nur, wenn die Korrekturen keinen Steuersatz haben, den die Rechnung nicht hat. Verrechne die Korrektur zuerst oder buche den Rest von Hand.",
+    );
+  }
+  return mix.rest;
 }
 
 /**
@@ -210,7 +245,14 @@ export async function bookWriteOff(
     transactionId: input.transactionId ?? null,
     cashEntryId: "cashEntryId" in input ? (input.cashEntryId ?? null) : null,
   });
-  await post(tx, company, { date: input.date, description, sourceType: "ausbuchung", sourceId: row!.id, lines });
+  const quelle = { description, sourceType: "ausbuchung" as const, sourceId: row!.id };
+  if (ausbuchung.meldung) {
+    // Geldbewegung und offene Forderung am Ausbuchungstag, Kz 41 erst mit der zugehörigen Lieferung.
+    await post(tx, company, { ...quelle, date: input.date, lines: lines.map((l) => ({ ...l, taxCode: null })) });
+    await post(tx, company, { ...quelle, ...ausbuchung.meldung });
+  } else {
+    await post(tx, company, { ...quelle, date: input.date, lines });
+  }
   // Skonto oder Kursdifferenz vor der Ausführung (#693): Die Freigabe zum Ausführungsdatum deckt nur noch, was wartet
   if (target.documentId) await freigabeNachziehen(tx, target.documentId, company, input.date);
   return amount;
@@ -259,11 +301,10 @@ export async function reverseWriteOffRow(tx: Tx, row: typeof schema.writeOffs.$i
   if (row.invoiceId) await lockInvoice(tx, row.invoiceId);
   const [already] = await tx.select({ id: schema.writeOffs.id }).from(schema.writeOffs).where(eq(schema.writeOffs.reversesId, row.id));
   if (already) return;
-  const [entry] = await tx
+  const entries = await tx
     .select()
     .from(schema.journalEntries)
     .where(and(eq(schema.journalEntries.sourceType, "ausbuchung"), eq(schema.journalEntries.sourceId, row.id), isNull(schema.journalEntries.reversesId)));
-  const lines = entry ? await tx.select().from(schema.journalLines).where(eq(schema.journalLines.entryId, entry.id)) : [];
   const [reversal] = await insertWriteOff(tx, {
     kind: row.kind,
     invoiceId: row.invoiceId,
@@ -276,10 +317,13 @@ export async function reverseWriteOffRow(tx: Tx, row: typeof schema.writeOffs.$i
     taxShares: negatedShares(row.taxShares),
     taxSharesInvoiceId: row.taxSharesInvoiceId,
   });
-  if (entry) {
-    const books = await openBooks(tx);
+  if (!entries.length) return;
+  const books = await openBooks(tx);
+  for (const entry of entries) {
+    const lines = await tx.select().from(schema.journalLines).where(eq(schema.journalLines.entryId, entry.id));
     await post(tx, books, {
-      date,
+      // Eine vorausgebuchte Kz-41-Minderung frühestens am Tag ihrer eigenen Meldezeile zurücknehmen.
+      date: entries.length > 1 && entry.date > date ? entry.date : date,
       description: `Storno: ${entry.description}`,
       sourceType: "ausbuchung",
       sourceId: reversal!.id,
@@ -290,7 +334,7 @@ export async function reverseWriteOffRow(tx: Tx, row: typeof schema.writeOffs.$i
       ),
       reversesId: entry.id,
     });
-    // Aufgehobene Ausbuchung auf einen Beleg (#693): wie bei der Zuordnung die Freigabe zum Leistungsdatum nachziehen
-    if (row.documentId) await freigabeNachziehen(tx, row.documentId, books, date);
   }
+  // Aufgehobene Ausbuchung auf einen Beleg (#693): wie bei der Zuordnung die Freigabe zum Leistungsdatum nachziehen
+  if (row.documentId) await freigabeNachziehen(tx, row.documentId, books, date);
 }

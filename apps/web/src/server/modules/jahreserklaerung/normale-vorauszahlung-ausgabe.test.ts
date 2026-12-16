@@ -25,6 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Normale Vorauszahlung: Ausgaben und vorhanden
   let vat: typeof import("../umsatzsteuer/index.ts");
   let reports: typeof import("../auswertungen/index.ts");
   let accounting: typeof import("../jahresabschluss/index.ts");
+  let ledger: typeof import("../buchhaltung/ledger.ts");
   let ebilanz: typeof import("./ebilanz.ts");
   let contactId: string;
   const actor = "normale-vorauszahlung-ausgabe-test";
@@ -41,6 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Normale Vorauszahlung: Ausgaben und vorhanden
     vat = await import("../umsatzsteuer/index.ts");
     reports = await import("../auswertungen/index.ts");
     accounting = await import("../jahresabschluss/index.ts");
+    ledger = await import("../buchhaltung/ledger.ts");
     ebilanz = await import("./ebilanz.ts");
   });
   afterAll(async () => {
@@ -85,6 +87,30 @@ describe.skipIf(!testDatabaseUrl)("Normale Vorauszahlung: Ausgaben und vorhanden
     return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
   }
   const pay = (id: string) => bank.createCashInvoiceEntry(actor, { invoiceId: id, date: "2025-12-13", amount: 83_300 }, "2026-02-10");
+  // Gezeichnetes Kapital (DATEV-Kontenrahmen SKR03 0800, SKR04 2900)
+  const STAMMKAPITAL = { SKR03: "0800", SKR04: "2900" } as const;
+  // Was jede Gesellschaft im Jahr hat: eingezahltes Stammkapital und eine Kontoführungsgebühr. Ohne beides wären BVV und
+  // GuV 2025 leer, und ERiC lehnte die E-Bilanz ab (#2523)
+  // Direkt ins Hauptbuch wie in ebilanz.test.ts: Die Bank führt ein Nebenbuch, manuelle Buchungen darauf lehnt Haben ab
+  async function gruendung(frame: "SKR03" | "SKR04") {
+    const { bank: konto, nebenkostenGeldverkehr } = ACCOUNTS[frame];
+    const { withActor } = await import("../../db/actor.ts");
+    const buche = (date: string, description: string, soll: string, haben: string, betrag: number) =>
+      withActor(actor, async (tx) =>
+        ledger.post(tx, await ledger.openBooks(tx), {
+          date,
+          description,
+          sourceType: "document",
+          sourceId: globalThis.crypto.randomUUID(),
+          lines: [
+            { account: soll, debit: betrag, credit: 0, taxCode: null },
+            { account: haben, debit: 0, credit: betrag, taxCode: null },
+          ],
+        }),
+      );
+    await buche("2025-12-01", "Stammkapital eingezahlt", konto, STAMMKAPITAL[frame], 2_500_000);
+    await buche("2025-12-31", "Kontoführungsgebühr Dezember", nebenkostenGeldverkehr, konto, 500);
+  }
 
   for (const [frame, mode, form] of [
     ["SKR03", "soll", "gmbh"],
@@ -92,6 +118,7 @@ describe.skipIf(!testDatabaseUrl)("Normale Vorauszahlung: Ausgaben und vorhanden
   ] as const) {
     it(`${frame}/${mode}: Dezemberanzahlung und USt getrennt in E-Bilanz/XML; Januarerlös mit DATEV-Automatikaufhebung`, async () => {
       await sql`update company set kontenrahmen = ${frame}, versteuerung = ${mode}, rechtsform = ${form}`;
+      await gruendung(frame);
       const original = await invoice();
       await pay(original.id);
       const accounts = ACCOUNTS[frame];
@@ -140,14 +167,22 @@ describe.skipIf(!testDatabaseUrl)("Normale Vorauszahlung: Ausgaben und vorhanden
         const salden = Object.fromEntries(datevSalden(stack.bookings, frame).map(({ account, saldo }) => [account, saldo]));
         expect(salden).toEqual(
           year === 2025
-            ? { [accounts.kasse]: 83_300, [accounts.erhalteneAnzahlungen]: -70_000, [accounts.ust[1900]]: -13_300 }
+            ? {
+                [accounts.kasse]: 83_300,
+                [accounts.erhalteneAnzahlungen]: -70_000,
+                [accounts.ust[1900]]: -13_300,
+                [accounts.bank]: 2_499_500,
+                [STAMMKAPITAL[frame]]: -2_500_000,
+                [accounts.nebenkostenGeldverkehr]: 500,
+              }
             : { [accounts.erhalteneAnzahlungen]: 70_000, [accounts.erloese[1900]]: -70_000 },
         );
       }
       expect((await vat.computeVatFigures(december)).tax81).toBe(13_300);
       expect((await vat.computeVatFigures({ year: 2026, month: 1 })).tax81).toBe(0);
       expect((await reports.checkIntegrity("2027-02-10")).abgleich.abweichungen).toEqual([]);
-    }, 15_000);
+      // Mit installiertem ERiC prüft es beide E-Bilanzen, je einige Sekunden; Frist wie in eric-ebilanz.test.ts
+    }, 60_000);
   }
 
   it("nachträgliche Dezemberzahlung erhält abgegebene Nullmeldung, Protokolldatei und Siegel; Berichtigung bleibt ein neuer Datensatz", async () => {

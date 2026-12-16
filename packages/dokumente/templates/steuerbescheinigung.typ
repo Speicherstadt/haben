@@ -2,6 +2,7 @@
 // wie die Mahnung (DIN 5008 Form B). Alle Texte und Beträge kommen fertig formatiert als JSON über sys.inputs.data.
 
 #let d = json(bytes(sys.inputs.data))
+#import "barrierefreiheit.typ": logo-bild, titel-h1
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG) unter den Spalten des Fußes; ohne sie bleibt der Fuß wie bisher
 #let legal = d.at("legal", default: none)
 
@@ -64,10 +65,7 @@
 }
 
 #if d.at("logo", default: none) != none {
-  place(top + right, context {
-    let hoch = image(d.logo, height: 18mm)
-    if measure(hoch).width > 60mm { image(d.logo, width: 60mm) } else { hoch }
-  })
+  place(top + right, logo-bild(d.logo, d.author, 18mm, 60mm))
 }
 
 // Anschriftfeld mit dem Gläubiger der Kapitalerträge
@@ -91,7 +89,7 @@
 #v(98.46mm - 20mm)
 
 // Aufbau nach Muster II: Titel, Art der Bescheinigung, Satz mit Gläubiger, Beschluss und Zahlungstag, dann die Zeilen
-#semibold(text(size: 16pt, d.title))
+#titel-h1(groesse: 16pt, semibold(d.title))
 #v(-1mm)
 #text(fill: muted, d.subtitle)
 

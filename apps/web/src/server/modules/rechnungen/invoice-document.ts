@@ -3,7 +3,8 @@ import {
   describeExchangeRate,
   discountFromColumns,
   effectiveCustomerNumber,
-  firstEmail,
+  einvoiceAdressen,
+  kontaktwege,
   legalInfo,
   UNITS,
   usesCustomerNumber,
@@ -16,6 +17,7 @@ import { loadBankverbindung, type Company, type Contact } from "../stammdaten/in
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import { paidPaymentOf } from "./lastschrift.ts";
 import { documentReferences } from "./order-references.ts";
+import { documentDeliveryAddress } from "./delivery-address.ts";
 
 /* Beleg einer Rechnung für PDF und XML: Titel, Verkäufer, Käufer samt Kundennummer, Positionen und Rabatte */
 
@@ -53,6 +55,7 @@ export function sellerFrom(company: Company, bank: SellerBank | null = null): Se
     ...(company.telefon ? { telefon: company.telefon } : {}),
     ...(company.steuernummer ? { steuernummer: company.steuernummer } : {}),
     ...(company.ustId ? { ustId: company.ustId } : {}),
+    ...(company.weeeNummer ? { weeeNummer: company.weeeNummer } : {}),
     ...(iban ? { iban } : {}),
     ...(bic ? { bic } : {}),
     ...(bankName ? { bank: bankName } : {}),
@@ -78,15 +81,22 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
 
 /**
  * Absender eines festgeschriebenen Belegs in einem neuen Brief (Mahnung, Auftragsbestätigung, Lieferschein): Name,
- * Anschrift und Pflichtangaben von heute, denn ein neuer Brief braucht sie auch dann, wenn der Beleg älter ist als die
+ * Anschrift, Pflichtangaben und WEEE-Reg.-Nr. von heute, denn ein neuer Brief braucht sie auch dann, wenn der Beleg älter ist als die
  * Angaben. Bankverbindung und Steuernummer bleiben wie auf dem Beleg.
  */
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
-  const { legalInfo: _snapshot, adresszusatz: _damals, ...rest } = seller;
+  const { legalInfo: _snapshot, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
-  return { ...rest, name: company.name, ...postanschrift(company), ...kontoinhaber, ...sellerLegalInfo(company) };
+  return {
+    ...rest,
+    name: company.name,
+    ...postanschrift(company),
+    ...kontoinhaber,
+    ...sellerLegalInfo(company),
+    ...(company.weeeNummer ? { weeeNummer: company.weeeNummer } : {}),
+  };
 }
 
 /**
@@ -104,6 +114,7 @@ export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: stri
 
 /** Käufer eines Belegs aus dem Kontakt; mit Ansprechpartner (Stand der Person beim Festschreiben, #424) */
 export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpartner"]): Buyer {
+  const adressen = einvoiceAdressen(kontaktwege(contact));
   return {
     name: contact.name,
     ...(contact.adresszusatz ? { adresszusatz: contact.adresszusatz } : {}),
@@ -111,8 +122,9 @@ export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpar
     plz: contact.plz,
     ort: contact.ort,
     land: contact.land,
-    // Die E-Rechnung kennt nur eine Adresse des Käufers (BT-49); weitere Empfänger nimmt der Versand aus dem Kontakt
-    ...(firstEmail(contact.email) ? { email: firstEmail(contact.email) } : {}),
+    // BT-49 (E-Rechnungs-Postfach oder erste Adresse) und BT-58 (Buchhaltung oder Allgemein); der Versand nimmt alle aus dem Kontakt
+    ...(adressen.bt49 ? { email: adressen.bt49 } : {}),
+    ...(adressen.bt58 ? { kontaktEmail: adressen.bt58 } : {}),
     ...(contact.ustId ? { ustId: contact.ustId } : {}),
     ...(contact.leitwegId ? { leitwegId: contact.leitwegId } : {}),
     ...(contact.kundennummer ? { kundennummer: contact.kundennummer } : {}),
@@ -182,7 +194,10 @@ export function documentFor(
     ...(invoice.intro ? { intro: invoice.intro } : {}),
     ...(invoice.note ? { note: invoice.note } : {}),
     ...(invoice.propertyRetention ? { propertyRetention: true } : {}),
+    ...(invoice.groupedNumbering ? { groupedNumbering: true } : {}),
     ...documentReferences(invoice),
+    ...documentDeliveryAddress(invoice),
+    // Die Standardbehandlung fehlt im Dokument (fehlt = regulär, InvoiceDocument.taxTreatment)
     ...(invoice.taxTreatment !== "regulaer" ? { taxTreatment: invoice.taxTreatment } : {}),
     ...(invoice.taxDetails?.foreignPlace ? { foreignPlace: invoice.taxDetails.foreignPlace } : {}),
     ...(invoice.exemptionReason ? { exemptionReason: invoice.exemptionReason } : {}),

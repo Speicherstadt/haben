@@ -1,7 +1,8 @@
-import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { syncThemeColor, THEME_SCRIPT } from "../lib/theme.ts";
 import { NAV_SCRIPT } from "../lib/nav-rail.ts";
+import pdfViewerStyles from "@speicherstadt/pdf/viewer.css?url";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -11,12 +12,16 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       // Navigation von Wald hell; im Browser setzt syncThemeColor die Farbe der gewählten Navigation
       { name: "theme-color", content: "#16211C" },
+      // Eine Instanz gehört nicht in Suchmaschinen (zusammen mit X-Robots-Tag, security-headers.ts)
+      { name: "robots", content: "noindex" },
       { title: "Haben" },
     ],
     links: [
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      // Der Viewer der Belegansicht (#2155) vor den eigenen Regeln: styles.css färbt ihn ein
+      { rel: "stylesheet", href: pdfViewerStyles },
       { rel: "stylesheet", href: styles },
     ],
   }),
@@ -28,8 +33,10 @@ export const Route = createRootRoute({
 });
 
 function Document({ children }: { children: ReactNode }) {
-  // Service Worker nur fürs Installieren als App (Kamera, Teilen-Menü)
+  const nonce = useRouter().options.ssr?.nonce;
+  // Service Worker fürs Installieren und für Teil-Uploads aus dem Teilen-Menü; data-bereit zeigt den E2E-Tests die Hydrierung
   useEffect(() => {
+    document.documentElement.dataset.bereit = "1";
     if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
   useEffect(syncThemeColor, []);
@@ -39,7 +46,7 @@ function Document({ children }: { children: ReactNode }) {
       <head>
         {/* Theme und Seitenleisten-Breite vor dem ersten Zeichnen setzen, sonst blitzt oder springt die Oberfläche */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: feste Skripte aus dem Quelltext, keine Eingaben */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + NAV_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + NAV_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { BEISPIEL_PNG, fehlendeAngaben, layoutBeispiele, type Letterhead, type RenderClient, ungenutztePflichtfelder } from "@haben/dokumente";
+import { BEISPIEL_PNG, fehlendeAngaben, layoutBeispiele, type Letterhead, type RenderClient, type RenderFont, ungenutztePflichtfelder } from "@haben/dokumente";
 import { UserError } from "../../errors.ts";
 import { customLayoutJob, layoutRenderer } from "./layout-renderer.ts";
 
@@ -108,8 +108,25 @@ async function pdfSeiten(pdf: Uint8Array): Promise<string[]> {
 
 const probeLetterhead: Letterhead = { logo: { data: BEISPIEL_PNG, format: "png" }, background: { data: BEISPIEL_PNG, format: "png" } };
 
-/** Setzt das Layout mit allen Beispielen seiner Art; wirft LayoutError mit allem, was fehlt oder scheitert */
-export async function checkLayout(layout: { id: string; source: string; art: "beleg" | "mahnung" }, renderer: RenderClient = layoutRenderer): Promise<void> {
+/**
+ * Schriftfamilien, die das Layout nennt, die Haben aber nicht hat (#1376), aus den Warnungen von Typst beim ersten Beispiel
+ * seiner Art. Das erfasst nur Code, den dieses Beispiel ausführt; eine Schrift nur für Gutschriften fällt erst dort auf.
+ */
+export async function fehlendeSchriften(
+  layout: { id: string; source: string; art: "beleg" | "mahnung" },
+  renderer: RenderClient,
+  fonts: RenderFont[],
+): Promise<string[]> {
+  const [beispiel] = layoutBeispiele().filter((b) => b.art === layout.art);
+  return (await renderer.render(await customLayoutJob(layout, beispiel!.data, probeLetterhead, fonts))).missingFonts;
+}
+
+/** Setzt das Layout mit allen Beispielen seiner Art; wirft LayoutError mit allem, was fehlt oder scheitert, und nennt fehlende Schriften */
+export async function checkLayout(
+  layout: { id: string; source: string; art: "beleg" | "mahnung" },
+  fonts: RenderFont[],
+  renderer: RenderClient = layoutRenderer,
+): Promise<string[]> {
   // Vor dem Setzen: Ein Pflichtfeld, das der Quelltext nicht nennt, kann auf keinem Blatt stehen
   const ungenutzt = ungenutztePflichtfelder(layout.source, layout.art);
   if (ungenutzt.length > 0) {
@@ -119,7 +136,7 @@ export async function checkLayout(layout: { id: string; source: string; art: "be
   for (const beispiel of layoutBeispiele().filter((b) => b.art === layout.art)) {
     let pdf: Uint8Array;
     try {
-      pdf = await renderer.renderPdf(await customLayoutJob(layout, beispiel.data, probeLetterhead), "2026-10-02");
+      pdf = await renderer.renderPdf(await customLayoutJob(layout, beispiel.data, probeLetterhead, fonts), "2026-10-02");
     } catch (error) {
       // Ohne das Paket scheitert jedes Beispiel gleich; der Aufrufer muss es unterscheiden können (insertImportedLayout)
       const fehlend = fehlendePakete(error);
@@ -133,4 +150,5 @@ export async function checkLayout(layout: { id: string; source: string; art: "be
     if (fehlt.length > 0) probleme.push(`${beispiel.name}: Es fehlt ${fehlt.slice(0, 5).join(", ")}${fehlt.length > 5 ? " und mehr" : ""}`);
   }
   if (probleme.length > 0) throw new LayoutError(`Das Layout lässt sich so nicht verwenden. ${probleme.join(" · ")}`);
+  return fehlendeSchriften(layout, renderer, fonts);
 }

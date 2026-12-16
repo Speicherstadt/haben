@@ -1,8 +1,11 @@
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 import anlagen from "../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/asset-mit-kontoart.json" with { type: "json" };
+import { USER } from "./daten.ts";
 import { SEVDESK_PORT } from "./durchlaeufe.ts";
-import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, einrichten, faktenZeigen, kontoVerbinden } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
+import { pickOption } from "./pick-option.ts";
 
 /*
  * Anlagen aus sevDesk (#472) in eigener, leerer Datenbank (Projekt „sevdesk-anlagen“, e2e/durchlaeufe.ts): Token speichern,
@@ -11,6 +14,36 @@ import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
  */
 
 const NAMEN = ["Motorrad", "Tacker", "Regalsystem Lager", "Anhänger", "Laserdrucker"];
+
+/*
+ * Anfangsbestand (#472): ein Bankkonto in sevDesk mit derselben IBAN wie in Haben, zwei Umsätze über 1.500 €, aber einem
+ * Kontostand der Bank von 2.000 €: sevDesk kennt frühe Umsätze nicht, der Stand ist unsicher.
+ */
+const IBAN = "DE45120300001234567890";
+const KONTO = {
+  id: "601",
+  objectName: "CheckAccount",
+  name: "Geschäftskonto",
+  type: "online",
+  bankServer: "FINAPI",
+  currency: "EUR",
+  iban: IBAN,
+  balance: "2000",
+};
+const umsatz = (id: string, tag: string, betrag: string) => ({
+  id,
+  objectName: "CheckAccountTransaction",
+  valueDate: `${tag}T00:00:00+02:00`,
+  entryDate: `${tag}T00:00:00+02:00`,
+  amount: betrag,
+  checkAccount: { id: KONTO.id, objectName: "CheckAccount" },
+  status: "400",
+  paymtPurpose: "Testumsatz",
+});
+const UMSAETZE = [umsatz("7001", "2025-06-02", "2000"), umsatz("7002", "2025-07-01", "-500")];
+// Der zweite Test baut auf dem ersten auf (Konto, Token)
+test.describe.configure({ mode: "serial" });
+
 let sevdesk: Server;
 test.beforeAll(async () => {
   sevdesk = createServer((request, response) => {
@@ -24,7 +57,16 @@ test.beforeAll(async () => {
           ? { objects: { version: "1.0" } }
           : path === "/Asset"
             ? { objects: first ? anlagen.objects.map((a, i) => ({ ...a, name: NAMEN[i] })) : [] }
-            : null;
+            : path === "/CheckAccount"
+              ? { objects: first ? [KONTO] : [] }
+              : path === "/CheckAccountTransaction"
+                ? { objects: first ? UMSAETZE : [] }
+                : path === `/CheckAccount/${KONTO.id}/getBalanceAtDate`
+                  ? { objects: "1500" }
+                  : // Alle übrigen Listen und Positionen des Abrufs sind leer
+                    /^\/[A-Za-z]+$/.test(path) || /\/getPositions$/.test(path)
+                    ? { objects: [] }
+                    : null;
     response.writeHead(body ? 200 : 404, { "content-type": "application/json" });
     response.end(JSON.stringify(body ?? { error: { message: "nicht nachgebaut" } }));
   });
@@ -36,7 +78,7 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
   const { page, pageErrors } = await durchlaufSeite(browser);
   await einrichten(page);
   await gehe(page, "/archiv");
-  await page.getByRole("radio", { name: "sevDesk", exact: true }).check();
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
   await page.getByLabel("API-Token").fill("0123456789abcdef0123456789abcdef");
   await page.getByRole("button", { name: "Prüfen und speichern" }).click();
 
@@ -46,14 +88,14 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
   const karte = page.getByRole("region", { name: "Anlagen übernehmen" });
   const tabelle = karte.getByRole("table", { name: "Anlagen aus sevDesk" });
   // Ein anderer Stichtag verwirft den Vorschlag: die Restbuchwerte gälten sonst für ein anderes Jahr
-  await karte.getByLabel("Übernahmestichtag").fill("2026-01-01");
+  await karte.getByLabel("Erster Tag in Haben").fill("2026-01-01");
   await karte.getByRole("button", { name: "Anlagen abrufen" }).click();
   await expect(tabelle).toBeVisible();
-  await karte.getByLabel("Übernahmestichtag").fill("2027-01-01");
+  await karte.getByLabel("Erster Tag in Haben").fill("2027-01-01");
   await expect(tabelle).toHaveCount(0);
   await expect(karte.getByRole("button", { name: /Anlagen? übernehmen/ })).toHaveCount(0);
 
-  await karte.getByLabel("Übernahmestichtag").fill("2026-01-01");
+  await karte.getByLabel("Erster Tag in Haben").fill("2026-01-01");
   await karte.getByRole("button", { name: "Anlagen abrufen" }).click();
   const zeile = (name: string) => tabelle.getByRole("row").filter({ hasText: name });
   await expect(zeile("Motorrad")).toContainText("9.142,86 €");
@@ -75,5 +117,51 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
 
   await karte.getByRole("link", { name: "Zum Anlagenverzeichnis" }).click();
   await expect(page.getByText("Laserdrucker")).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test("sevDesk: Anfangsbestand eines Bankkontos prüfen, festlegen und bestätigen", async ({ browser }) => {
+  const { page, pageErrors } = await durchlaufSeite(browser);
+  // Dieselbe Instanz wie der Test der Anlagen: Konto und Token stehen schon, also nur anmelden
+  await gehe(page, "/login");
+  await page.getByRole("button", { name: "Passwort verwenden" }).click();
+  await page.getByLabel("E-Mail").fill(USER.email);
+  await page.getByLabel("Passwort").fill(USER.password);
+  await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await gehe(page, "/bank");
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  const konto = page.locator("form").filter({ has: page.getByRole("button", { name: "Konto anlegen" }) });
+  await konto.getByRole("textbox", { name: "Name" }).fill("Geschäftskonto");
+  await konto.getByRole("textbox", { name: "IBAN" }).fill("DE45 1203 0000 1234 5678 90");
+  await konto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Geschäftskonto/ })).toBeVisible();
+
+  await gehe(page, "/archiv");
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+  await page.getByRole("button", { name: /^(Alles abrufen|Erneut abrufen)$/ }).click();
+  await expect(page.getByText(/^Fertig am /)).toBeVisible({ timeout: 60_000 });
+  await gehe(page, "/archiv");
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+
+  const karte = page.getByRole("region", { name: "Anfangsbestand der Bankkonten" });
+  await expect(karte).toContainText("Geschäftskonto: 1.500,00 €, unsicher, bitte prüfen");
+  await expect(karte).toContainText("Der Kontostand der Bank weicht von der Summe der Umsätze ab");
+  await expect(karte).toContainText("In Haben gibt es für das Konto noch keinen Kontoauszug");
+
+  // Ein überzogenes Konto: Minus muss sich eintragen lassen
+  await karte.getByRole("button", { name: "Betrag festlegen: Geschäftskonto" }).click();
+  const dialog = page.getByRole("dialog", { name: "Anfangsbestand von Geschäftskonto" });
+  await dialog.getByLabel("Stand am Stichtag").fill("-50,00");
+  await dialog.getByRole("button", { name: "Festlegen" }).click();
+  await expect(karte).toContainText(/Geschäftskonto: 1\.500,00\s€, festgelegt auf [−-]50,00\s€/);
+
+  // Bestätigen ersetzt das Festlegen; danach fehlt der Knopf, der Fokus steht auf der Zeile des Kontos
+  await karte.getByRole("button", { name: "Bestätigen: Geschäftskonto" }).click();
+  await faktenZeigen(page, "Stichtag", "Stand in sevDesk", "Stand in Haben");
+  await bestaetigen(page, "Bestätigen");
+  await expect(karte).toContainText(/Geschäftskonto: 1\.500,00\s€, bestätigt am/);
+  await expect(karte.getByRole("button", { name: "Bestätigen: Geschäftskonto" })).toHaveCount(0);
+  await expect(karte.locator("[id^='anfangsbestand-'][tabindex='-1']")).toBeFocused();
   expect(pageErrors).toEqual([]);
 });

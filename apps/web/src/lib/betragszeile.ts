@@ -1,6 +1,8 @@
-import { formatDecimal, parseEuro, taxIncluded, taxOf, type Cents } from "@haben/core";
+import { formatDecimal, parseEuro, taxIncluded, taxOf, type Allocation, type BasisPoints, type Cents } from "@haben/core";
+import { flaecheAusAllocation, type FlaecheText } from "./flaeche.ts";
 
-export type BetragsSatz = 1900 | 700 | 0;
+/** 19, 7 oder 0 %, am Eingangsbeleg auch ein eigener Satz (#696) */
+export type BetragsSatz = BasisPoints;
 
 /** Eine Zeile unter „Beträge je Steuersatz“ am Beleg; die Beträge als Text, wie eingetippt */
 export interface Betragszeile {
@@ -18,6 +20,14 @@ export interface Betragszeile {
   category?: string | null;
   /** Nur am Dauerbeleg: Beschreibung der Position (#1975) */
   description?: string;
+  /** Nur am Dauerbeleg: gespeicherter Schlüssel der Zeile (`key` in `amounts`), nicht der Schlüssel für React */
+  zeilenKey?: string;
+  /** Nur am Dauerbeleg: an einer Entnahme der Schlüssel der Zeile, zu der sie gehört (#1975) */
+  parentKey?: string | null;
+  /** Nur am Dauerbeleg: gespeicherte Beträge beim Laden, damit ein unverändertes Brutto seine Teilung behält (kleinbetraegeAus) */
+  gespeichert?: { taxRate: BetragsSatz; gross: string; net: Cents; tax: Cents };
+  /** Nur am Dauerbeleg an einer Entnahme: die Fläche, aus der ihr Betrag entsteht (#2812); beim Speichern `allocation` */
+  flaeche?: FlaecheText;
 }
 
 /**
@@ -106,19 +116,60 @@ export function betragszeileGespeichert(key: number, taxRate: BetragsSatz, net: 
  */
 export function betragszeileAusVorlage(
   key: number,
-  a: { taxRate: BetragsSatz; net: Cents; tax: Cents; category?: string | null; description?: string },
+  a: {
+    taxRate: BetragsSatz;
+    net: Cents;
+    tax: Cents;
+    category?: string | null;
+    description?: string;
+    key?: string;
+    parentKey?: string | null;
+    allocation?: Allocation | null;
+  },
   steuerAusgewiesen: boolean,
+  /** Eine Zeile ohne Betrag mit 0,00 zeigen statt leer, etwa die betriebliche Zeile neben einer Entnahme bei 100 % privat */
+  nullZeigen = false,
 ): Betragszeile {
-  const leer = a.net === 0 && a.tax === 0;
+  const leer = !nullZeigen && a.net === 0 && a.tax === 0;
   const zeile = !steuerAusgewiesen
     ? betragszeileAus(key, a.taxRate, a.net, taxOf(a.net, a.taxRate), leer, false)
     : betragszeileGespeichert(key, a.taxRate, a.net, a.tax, leer);
-  // Kategorie und Beschreibung gehören zur Position und müssen ein Speichern überstehen (#1975)
+  // Kategorie, Beschreibung, Schlüssel und Verweis gehören zur Position und müssen ein Speichern überstehen (#1975)
+  const flaeche = flaecheAusAllocation(a.allocation);
   return {
     ...zeile,
     ...(a.category === undefined ? {} : { category: a.category }),
     ...(a.description === undefined ? {} : { description: a.description }),
+    ...(a.key === undefined ? {} : { zeilenKey: a.key }),
+    ...(a.parentKey === undefined || a.parentKey === null ? {} : { parentKey: a.parentKey }),
+    ...(flaeche === null ? {} : { flaeche }),
+    gespeichert: { taxRate: a.taxRate, gross: zeile.gross, net: a.net, tax: a.tax },
   };
+}
+
+/**
+ * Netto und Steuer der Zeilen einer Kleinbetragsrechnung aus dem Endbetrag (§ 35 Abs. 1 UStDV, `bruttoZerlegen`), in der
+ * Reihenfolge der Zeilen; null bei ungültigem Betrag. Sind alle Zeilen eines Satzes unverändert geladen und stimmt ihre
+ * summierte gespeicherte Steuer mit `taxIncluded` des Satz-Endbetrags überein, bleibt ihre gespeicherte Teilung: Eine
+ * umgestellte Entnahme und ihre Zeile teilen sich die Aufteilung des Satzes, je Zeile neu aufgeteilt wiche die Steuer um
+ * einen Cent ab (#1975). Sonst (Zeile geändert/entfernt, Satz gewechselt oder aus Steuerausweis umgestellt) wird jede
+ * Zeile des Satzes für sich aufgeteilt, wie der Server es ebenso annimmt.
+ */
+export function kleinbetraegeAus(rows: readonly Pick<Betragszeile, "taxRate" | "gross" | "gespeichert">[]): ({ net: Cents; tax: Cents } | null)[] {
+  const unveraendert = (a: (typeof rows)[number]) => a.gespeichert?.taxRate === a.taxRate && a.gespeichert.gross === a.gross;
+  const behalten = new Set(
+    [...new Set(rows.map((a) => a.taxRate))].filter((rate) => {
+      const satz = rows.filter((a) => a.taxRate === rate);
+      if (!satz.every(unveraendert)) return false;
+      const summe = satz.reduce((s, a) => ({ net: s.net + a.gespeichert!.net, tax: s.tax + a.gespeichert!.tax }), { net: 0, tax: 0 });
+      return summe.tax === taxIncluded(summe.net + summe.tax, rate);
+    }),
+  );
+  return rows.map((a) => {
+    if (a.gespeichert && behalten.has(a.taxRate)) return { net: a.gespeichert.net, tax: a.gespeichert.tax };
+    const gross = parseEuro(a.gross);
+    return gross === null || gross < 0 ? null : bruttoZerlegen(gross, a.taxRate);
+  });
 }
 
 /**

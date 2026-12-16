@@ -103,7 +103,7 @@ function taxRate(row: BuchhaltungsbutlerJoinedRow, account: string, skr: Kontenr
     return rate;
   }
   // BU_RATES und AUTOMATIC nennen den Satz in Prozent, Steuersätze sind Basispunkte; ohne BU-Schlüssel rechnet DATEV auf
-  // Automatikkonten die Steuer selbst (wie datevYearSums)
+  // Automatikkonten die Steuer selbst (die kurze Liste aus datev-konten.ts, nicht die vollständige aus datev-automatikkonten.ts)
   const bu = row.datev.buKey.trim().replace(/^0+/, "");
   const percent = bu === "" ? AUTOMATIC[skr][shortAccount(account)] : BU_RATES[bu];
   return (percent ?? 0) * 100;

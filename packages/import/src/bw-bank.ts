@@ -1,5 +1,4 @@
-import { isValidIban } from "@haben/core";
-import { accountIbanOf, finish, indexed, optional, optionalReference, pendingWarning, requireAmount, type Tx } from "./common.ts";
+import { accountIbanOf, counterpartyIbanOf, finish, indexed, optional, optionalReference, pendingWarning, requireAmount, type Tx } from "./common.ts";
 import { isBlankRow } from "./csv.ts";
 import { StatementParseError } from "./errors.ts";
 import { Columns } from "./table.ts";
@@ -42,11 +41,6 @@ function requireCamtV8(c: Columns): void {
   }
 }
 
-function counterpartyIban(value: string, own: string | undefined): string | undefined {
-  const iban = normalizeIban(value);
-  return iban && iban !== own && isValidIban(iban) ? iban : undefined;
-}
-
 export function parseBwBank(rows: string[][], headerRow: number): ParsedStatement {
   const c = new Columns(rows[headerRow]!);
   requireCamtV8(c);
@@ -78,7 +72,7 @@ export function parseBwBank(rows: string[][], headerRow: number): ParsedStatemen
       amount: cents,
       currency: currency(row) || "EUR",
       counterpartyName: normalizeText(name(row)),
-      counterpartyIban: counterpartyIban(iban(row), accountIban),
+      counterpartyIban: counterpartyIbanOf(iban(row), accountIban),
       purpose: normalizeText(purpose(row)),
       type: optional(normalizeText(kind(row))),
       endToEndId: optionalReference(endToEnd(row)),

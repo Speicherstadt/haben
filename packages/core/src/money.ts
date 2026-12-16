@@ -6,7 +6,7 @@ export type Cents = Einheit<"Cents">;
 /** Steuersätze in Basispunkten: 1900 = 19 %. */
 export type BasisPoints = Einheit<"BasisPoints">;
 
-/** Ganze Prozent: 100 = 100 %, etwa der Privatanteil eines Belegs oder der Hebesatz. Bei Basispunkten ist 100 = 1 %. */
+/** Prozent, ganz oder mit Nachkommastellen (#2623): 100 = 100 %, etwa der Privatanteil eines Belegs. Bei Basispunkten ist 100 = 1 %. */
 export type Prozent = Einheit<"Prozent">;
 
 /** Kaufmännisch runden, symmetrisch zur Null: 2,5 → 3, −2,5 → −3 (Math.round ergäbe −2). So heben sich Beleg und Storno exakt auf. */
@@ -34,7 +34,15 @@ export function formatEuro(cents: Cents): string {
   return `${formatDecimal(cents)}\u00a0€`;
 }
 
-/** 123456 → "1.234,56" */
+/**
+ * 123456 in der Währung eines Belegs → „1.234,56 €“ oder „1.234,56 CHF“, mit geschütztem Leerzeichen.
+ * Für Beträge, die in einer Fremdwährung stehen können (Rechnung und Angebot, #355, #2063); Euro-Beträge nimmt formatEuro.
+ */
+export function formatCurrency(cents: Cents, currency: string): string {
+  return currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)}\u00a0${currency}`;
+}
+
+/** 123456 → "1.234,56", ohne Einheit */
 export function formatDecimal(cents: Cents): string {
   return formatHundredths(cents);
 }
@@ -43,6 +51,14 @@ export function formatDecimal(cents: Cents): string {
 export function formatHundredths(value: Cents | BasisPoints): string {
   // + 0 macht aus −0 (etwa Steuer einer Storno-Zeile zu 0 %) eine 0, sonst steht dort „-0,00“
   return formatter.format(value / 100 + 0);
+}
+
+/**
+ * Prozent für die Anzeige (#2623): ganze Zahl als sie selbst, sonst mit zwei Nachkommastellen und Komma, also „81,63“
+ * statt String(81.63) = „81.63“. Gerundet wird kaufmännisch wie bei jedem Betrag.
+ */
+export function prozentText(wert: Prozent): string {
+  return Number.isInteger(wert) ? String(wert) : formatHundredths(roundHalfAwayFromZero(wert * 100));
 }
 
 /**
@@ -55,8 +71,8 @@ export function formatDeduction(cents: Cents): string {
   return formatEuro(-cents);
 }
 
-/** Für CSV-Dateien: Dezimalkomma ohne Tausenderpunkt, 123456 → "1234,56", -5 → "-0,05" */
-export function csvDecimal(cents: Cents): string {
+/** Für CSV-Dateien: Dezimalkomma ohne Tausenderpunkt, 123456 → "1234,56", -5 → "-0,05"; Basispunkte als Prozent wie formatHundredths */
+export function csvDecimal(cents: Cents | BasisPoints): string {
   const abs = Math.abs(cents);
   return `${cents < 0 ? "-" : ""}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, "0")}`;
 }
@@ -67,8 +83,11 @@ function csvText(value: string): string {
   return /[;"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-/** CSV für Excel/LibreOffice: Semikolon, CRLF, UTF-8 mit BOM. Zahlen sind Centbeträge und werden mit Dezimalkomma geschrieben. */
-export function toCsv(rows: (string | Cents)[][]): string {
+/**
+ * CSV für Excel/LibreOffice: Semikolon, CRLF, UTF-8 mit BOM. Zahlen sind Centbeträge oder Basispunkte und werden mit zwei
+ * Nachkommastellen und Dezimalkomma geschrieben.
+ */
+export function toCsv(rows: (string | Cents | BasisPoints)[][]): string {
   return `\ufeff${rows.map((r) => r.map((v) => (typeof v === "number" ? csvDecimal(v) : csvText(v))).join(";")).join("\r\n")}\r\n`;
 }
 
@@ -117,8 +136,16 @@ export function amountError(subject = "den Betrag", example: Cents = AMOUNT_EXAM
   return `Trag ${subject} ein, etwa ${formatDecimal(example)}${optional ? ", oder lass das Feld leer" : ""}.`;
 }
 
+/**
+ * Anteil eines Betrags in Prozent, kaufmännisch auf Cent gerundet (#2623): gerechnet in ganzen Basispunkten, weil ein Satz
+ * mit Nachkommastellen als Gleitkommazahl einen halben Cent verfehlt (1000 × 16,15 / 100 ergäbe 161,4999… statt 161,5).
+ */
+export function anteilInCent(amount: Cents, percent: Prozent): Cents {
+  return roundHalfAwayFromZero((amount * Math.round(percent * 100)) / 10_000);
+}
+
 /** Aufteilung eines Betrags nach Privatanteil in Prozent: privat wird gerundet, betrieblich ist der Rest */
 export function splitPrivateShare(amount: Cents, percent: Prozent): { business: Cents; private: Cents } {
-  const privatePart = roundHalfAwayFromZero((amount * percent) / 100);
+  const privatePart = anteilInCent(amount, percent);
   return { business: amount - privatePart, private: privatePart };
 }

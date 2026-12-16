@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { kostenartOf } from "./bwa-kostenart.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
 import { euerZuordnung } from "./journal-euer.ts";
-import { GEWST_HINZURECHNUNG_KONTEN } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./koerperschaft.ts";
 import { ledgerManagedAccounts } from "./manual.ts";
 import {
   ownAccountNameProblem,
   ownAccountNumberProblem,
+  ownAccountNumberReserved,
   ownAccountParents,
   ownAccountProblem,
   reservedAccountNumbers,
@@ -45,6 +47,16 @@ describe.each(KR)("Prüfung beim Anlegen (%s)", (kr) => {
     expect(ownAccountProblem(ok)).toBeNull();
   });
 
+  it("nimmt Verpackungsmaterial und Ausgangsfrachten als Elternkategorie, nicht aber deren eigene Nummer (#2918)", () => {
+    expect(ownAccountParents(kr)).toEqual(expect.arrayContaining(["verpackung", "ausgangsfrachten"]));
+    // Unterkonten neben dem Konto der Kategorie: SKR03 4711/4731, SKR04 6711/6741
+    const neben = { SKR03: ["4711", "4731"], SKR04: ["6711", "6741"] }[kr];
+    expect(ownAccountProblem({ ...ok, account: neben[0]!, name: "Versandkartons", parentCategory: "verpackung" })).toBeNull();
+    expect(ownAccountProblem({ ...ok, account: neben[1]!, name: "Paketdienst", parentCategory: "ausgangsfrachten" })).toBeNull();
+    const eigene = EXPENSE_CATEGORIES.ausgangsfrachten[kr];
+    expect(ownAccountProblem({ ...ok, account: eigene, name: "Paketdienst", parentCategory: "ausgangsfrachten" })).toMatch(/belegt/);
+  });
+
   it("verlangt genau vier Ziffern", () => {
     for (const account of ["", "499", "49999", "49a9", " 4999", "4,99"]) expect(ownAccountProblem({ ...ok, account }), account).toMatch(/vier Ziffern/);
   });
@@ -56,7 +68,8 @@ describe.each(KR)("Prüfung beim Anlegen (%s)", (kr) => {
 
   it("lehnt die Nummer eines Systemkontos ab, auch die der Kategorien selbst", () => {
     for (const nummer of reservedAccountNumbers(kr)) {
-      if (nummer[0] === (kr === "SKR03" ? "4" : "6")) expect(ownAccountProblem({ ...ok, account: nummer }), nummer).toMatch(/belegt/);
+      // Unterkonten der Hinzurechnung (#1348) lehnt die Prüfung mit dem Grund ab, dass die Elternkategorie nicht zur Gruppe zählt
+      if (nummer[0] === (kr === "SKR03" ? "4" : "6")) expect(ownAccountProblem({ ...ok, account: nummer }), nummer).toMatch(/belegt|Hinzurechnung/);
     }
     expect(ownAccountProblem({ ...ok, account: EXPENSE_CATEGORIES.software[kr] })).toMatch(/belegt/);
   });
@@ -117,14 +130,78 @@ describe("Auflösung", () => {
 });
 
 describe.each(KR)("Systemkonten, ausdrücklich aufgezählt (%s, #270)", (kr) => {
-  it("sperrt die Konten der Gewerbesteuer-Hinzurechnung: ein eigenes Konto dort nähme ihnen die Hinzurechnung", () => {
-    const konten = Object.values(GEWST_HINZURECHNUNG_KONTEN[kr]).flat();
+  it("sperrt die Standardkonten der Gewerbesteuer-Hinzurechnung: ein eigenes Konto dort nähme ihnen die Hinzurechnung", () => {
+    const konten = Object.values(GEWST_HINZURECHNUNG_STANDARDKONTEN[kr]).flat();
     expect(konten.length).toBeGreaterThan(8);
     for (const nummer of konten) expect(reservedAccountNumbers(kr).has(nummer), nummer).toBe(true);
   });
 
   it("sperrt jedes Konto, das das Hauptbuch selbst bebucht (Bank, Kasse, Forderungen, Verbindlichkeiten, Steuer, Anlagen)", () => {
     for (const nummer of ledgerManagedAccounts(kr).keys()) expect(reservedAccountNumbers(kr).has(nummer), nummer).toBe(true);
+  });
+});
+
+describe("Gesperrte Nummer wie das Konto der Elternkategorie (#2363)", () => {
+  const anlegen = (kontenrahmen: Kontenrahmen, account: string, parentCategory: ExpenseCategory) =>
+    ownAccountProblem({ kontenrahmen, account, name: "Leasing Maschinen", parentCategory });
+
+  it.each([
+    ["SKR03", "4810"],
+    ["SKR04", "6498"],
+  ] as const)("%s: Mietleasing für technische Anlagen und Maschinen (%s) geht unter Leasing für Geräte", (kr, nummer) => {
+    expect(reservedAccountNumbers(kr).has(nummer)).toBe(true);
+    expect(anlegen(kr, nummer, "geraeteLeasing")).toBeNull();
+    // Hinzurechnung und E-Bilanz bleiben nach der Auflösung auf das Konto der Kategorie gleich
+    const aufgeloest = resolveOwnAccount(kr, nummer, new Map([[nummer, "geraeteLeasing"]]));
+    expect(aufgeloest).toBe(EXPENSE_CATEGORIES.geraeteLeasing[kr]);
+    expect(ebilanzPosition(kr, aufgeloest, 1)).toBe(ebilanzPosition(kr, nummer, 1));
+    expect(GEWST_HINZURECHNUNG_KONTEN[kr].beweglich).toEqual(expect.arrayContaining([nummer, aufgeloest]));
+  });
+
+  it.each([
+    ["SKR03", "4960"],
+    ["SKR04", "6835"],
+  ] as const)("%s: Miete beweglicher Wirtschaftsgüter (%s) geht nicht unter Leasing für Geräte, die E-Bilanz führt sie unter Miete", (kr, nummer) => {
+    expect(ebilanzPosition(kr, nummer, 1)).not.toBe(ebilanzPosition(kr, EXPENSE_CATEGORIES.geraeteLeasing[kr], 1));
+    expect(anlegen(kr, nummer, "geraeteLeasing")).toMatch(/belegt/);
+  });
+
+  it.each(KR)("%s: unter einer anderen Elternkategorie, ohne Elternkategorie und als Konto der Kategorie selbst bleibt sie gesperrt", (kr) => {
+    const nummer = kr === "SKR03" ? "4810" : "6498";
+    expect(anlegen(kr, nummer, "sonstiges")).toMatch(/zählt im DATEV-Kontenrahmen zur Hinzurechnung/);
+    // Gruppe und E-Bilanz wie Kfz-Leasing, in der BWA aber nicht bei den Fahrzeugkosten
+    expect(anlegen(kr, nummer, "kfzLeasing")).toMatch(/belegt/);
+    expect(ownAccountNumberProblem({ kontenrahmen: kr, account: nummer, parentCategory: null })).toMatch(/belegt/);
+    expect(anlegen(kr, EXPENSE_CATEGORIES.geraeteLeasing[kr], "geraeteLeasing")).toMatch(/belegt/);
+    expect(ownAccountNumberReserved(kr, nummer, "gibtsnicht" as ExpenseCategory)).toBe(true);
+  });
+
+  it.each([
+    ["SKR03", "4550"],
+    ["SKR04", "6550"],
+  ] as const)("%s: Garagenmiete (%s) zählt in der BWA bei den Fahrzeugkosten und geht nicht unter Miete für Geschäftsräume", (kr, nummer) => {
+    expect(GEWST_HINZURECHNUNG_KONTEN[kr].unbeweglich).toEqual(expect.arrayContaining([nummer, EXPENSE_CATEGORIES.miete[kr]]));
+    expect(anlegen(kr, nummer, "miete")).toMatch(/belegt/);
+  });
+
+  it.each(KR)("%s: frei wird nur eine Nummer, die Haben weder bebucht noch im Hauptbuch führt, in Gruppe, Position und Kostenart wie die Kategorie", (kr) => {
+    const klasse = kr === "SKR03" ? "4" : "6";
+    for (const parent of ownAccountParents(kr)) {
+      const konto = EXPENSE_CATEGORIES[parent][kr];
+      for (const nummer of reservedAccountNumbers(kr)) {
+        if (!nummer.startsWith(klasse) || ownAccountNumberReserved(kr, nummer, parent)) continue;
+        expect(ledgerManagedAccounts(kr).has(nummer), nummer).toBe(false);
+        expect(
+          Object.values(EXPENSE_CATEGORIES).some((k) => k[kr] === nummer),
+          nummer,
+        ).toBe(false);
+        const gruppe = Object.entries(GEWST_HINZURECHNUNG_KONTEN[kr]).find(([, konten]) => konten.includes(nummer))?.[0];
+        expect(gruppe, `${parent} ${nummer}`).toBeDefined();
+        expect(GEWST_HINZURECHNUNG_KONTEN[kr][gruppe!], `${parent} ${nummer}`).toContain(konto);
+        expect(ebilanzPosition(kr, nummer, 1), `${parent} ${nummer}`).toBe(ebilanzPosition(kr, konto, 1));
+        expect(kostenartOf(kr, nummer), `${parent} ${nummer}`).toBe(kostenartOf(kr, konto));
+      }
+    }
   });
 });
 
@@ -173,5 +250,49 @@ describe.each(KR)("Bereich der Elternkategorie (%s, #270)", (kr) => {
     expect(ownAccountProblem({ kontenrahmen: kr, account: personal!, name: "Software", parentCategory: "software" })).toMatch(/Bereich/);
     // und umgekehrt: Berufsgenossenschaft gehört in den Personalaufwand
     expect(ownAccountProblem({ kontenrahmen: kr, account: personal!, name: "BG", parentCategory: "berufsgenossenschaft" })).toBeNull();
+  });
+});
+
+describe("Unterkonten der Gewerbesteuer-Hinzurechnung (#1348)", () => {
+  const anlegen = (kontenrahmen: Kontenrahmen, account: string, parentCategory: ExpenseCategory) =>
+    ownAccountProblem({ kontenrahmen, account, name: "Leasing Transporter", parentCategory });
+
+  it.each([
+    ["SKR03", "4571"],
+    ["SKR04", "6561"],
+  ] as const)("%s: %s unter „Kfz: Laden, Tanken, Wartung“ abgelehnt, mit Gruppe und Elternkategorie im Grund", (kr, nummer) => {
+    expect(hinzurechnungArt(kr, nummer)).toBe("beweglich");
+    expect(anlegen(kr, nummer, "kfzBetrieb")).toBe(
+      `Das Konto ${nummer} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (Miete, Pacht und Leasing beweglicher Wirtschaftsgüter (§ 8 Nr. 1 d)), die Elternkategorie ${EXPENSE_CATEGORIES.kfzBetrieb.label} (${EXPENSE_CATEGORIES.kfzBetrieb[kr]}) nicht dorthin. Wähle eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`,
+    );
+  });
+
+  it.each([
+    ["SKR03", "4571"],
+    ["SKR04", "6561"],
+  ] as const)("%s: %s unter „Kfz: Leasing“ geht, etwa ein Konto je Fahrzeug, und zählt wie das Standardkonto", (kr, nummer) => {
+    expect(anlegen(kr, nummer, "kfzLeasing")).toBeNull();
+    const aufgeloest = resolveOwnAccount(kr, nummer, new Map([[nummer, "kfzLeasing"]]));
+    expect(hinzurechnungArt(kr, aufgeloest)).toBe(hinzurechnungArt(kr, nummer));
+    expect(ebilanzPosition(kr, aufgeloest, 1)).toBe(ebilanzPosition(kr, nummer, 1));
+  });
+
+  // Tristan im Issue: nur ablehnen, wenn die Elternkategorie nicht zur selben Gruppe gehört; E-Bilanz und Kostenart prüft die
+  // Regel aus #2363 nur für die Standardkonten, die Haben kennt
+  it.each([
+    ["SKR03", "4216"],
+    ["SKR03", "4551"],
+    ["SKR04", "6551"],
+  ] as const)("%s: %s unter „Miete“ geht, dieselbe Gruppe der Hinzurechnung", (kr, nummer) => {
+    expect(anlegen(kr, nummer, "miete")).toBeNull();
+    expect(ownAccountNumberProblem({ kontenrahmen: kr, account: nummer, parentCategory: null })).toBeNull();
+  });
+
+  it.each([
+    ["SKR03", "4575", "4580"],
+    ["SKR04", "6565", "6570"],
+  ] as const)("%s: das nächste Standardkonto beendet den Bereich", (kr, elektro, danach) => {
+    expect(hinzurechnungArt(kr, elektro)).toBe("elektro");
+    expect(hinzurechnungArt(kr, danach)).toBeUndefined();
   });
 });

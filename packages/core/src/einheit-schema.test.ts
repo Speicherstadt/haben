@@ -98,7 +98,7 @@ describe("Privatanteil in Prozent und die übrigen Felder in core", () => {
     expectTypeOf<DiscountableLine["quantity"]>().toEqualTypeOf<Millis>();
     expectTypeOf<KapgSteuerAngaben["hebesatz"]>().toEqualTypeOf<Prozent>();
     expectTypeOf<PrivateUseRate>().toEqualTypeOf<BasisPoints & (100 | 50 | 25)>();
-    expectTypeOf<NonNullable<VerprobungsAbweichung["satz"]>>().toEqualTypeOf<BasisPoints & (1900 | 700)>();
+    expectTypeOf<NonNullable<VerprobungsAbweichung["satz"]>>().toEqualTypeOf<BasisPoints & (1900 | 1600 | 700 | 500)>();
   });
 
   it("Kirchensteuersatz der Ausschüttung in ganzen Prozent, nicht in Basispunkten wie beim Lohn", () => {

@@ -1,5 +1,6 @@
 import { billableMinutes, formatDuration } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 export interface ProofEntry {
   id: string;
@@ -11,8 +12,12 @@ export interface ProofEntry {
   project: string;
 }
 
-/** Nachweis auf der Rechnung (#417): die Leistungen, aus denen sie entstanden ist, mit Tag, abrechenbarer Dauer und Tätigkeit */
-export function InvoiceServiceEntries({ entries }: { entries: ProofEntry[] }) {
+/**
+ * Nachweis auf der Rechnung (#417): die Leistungen, aus denen sie entstanden ist, mit Tag, abrechenbarer Dauer und Tätigkeit.
+ * Im Entwurf mit `timesheetHref` darunter der Stundennachweis als PDF zum Ansehen in einem eigenen Tab (#2397); an der
+ * festgeschriebenen Rechnung hängt er unter den Anhängen.
+ */
+export function InvoiceServiceEntries({ entries, timesheetHref }: { entries: ProofEntry[]; timesheetHref?: string }) {
   if (entries.length === 0) return null;
   const total = entries.reduce((sum, e) => sum + billableMinutes(e), 0);
   return (
@@ -39,6 +44,13 @@ export function InvoiceServiceEntries({ entries }: { entries: ProofEntry[] }) {
           </div>
         ))}
       </div>
+      {timesheetHref && (
+        <div className="actions">
+          <NewTabLink className="btn" href={timesheetHref}>
+            Stundennachweis ansehen
+          </NewTabLink>
+        </div>
+      )}
     </section>
   );
 }

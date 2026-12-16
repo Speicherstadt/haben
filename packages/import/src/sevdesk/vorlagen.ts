@@ -1,4 +1,14 @@
-import { type Cents, type Millis, parseRecurrence, type Recurrence, recurrenceParts, type ServicePeriodMode, TAX_RATES, type TaxTreatment } from "@haben/core";
+import {
+  type Cents,
+  invoiceServicePeriod,
+  type Millis,
+  parseRecurrence,
+  type Recurrence,
+  recurrenceParts,
+  type ServicePeriodMode,
+  TAX_RATES,
+  type TaxTreatment,
+} from "@haben/core";
 import { lexDate, lexToBasisPoints, lexToCents } from "../lexoffice/map.ts";
 import { sevNumber } from "./map.ts";
 import type { SevDocumentPos, SevInvoice } from "./types.ts";
@@ -79,8 +89,7 @@ export function sevBilling(templateId: string, invoices: Iterable<SevInvoice>): 
   let before = 0;
   let other = 0;
   for (const invoice of invoices) {
-    if (invoice.origin?.id == null || String(invoice.origin.id) !== templateId) continue;
-    if ((invoice.invoiceType ?? "").toUpperCase() === "WKR") continue;
+    if (!fromTemplate(invoice, templateId)) continue;
     const date = lexDate(invoice.invoiceDate);
     const from = lexDate(invoice.deliveryDate);
     const to = lexDate(invoice.deliveryDateUntil);
@@ -92,6 +101,24 @@ export function sevBilling(templateId: string, invoices: Iterable<SevInvoice>): 
   if (after > 0 && before === 0 && other === 0) return { billing: "nachfaellig", evidence: after };
   if (before > 0 && after === 0 && other === 0) return { billing: "vorschuessig", evidence: before };
   return { billing: "unklar", evidence: 0 };
+}
+
+/** Rechnung, die sevDesk aus der Vorlage erzeugt hat (origin.id), ohne Vorlagen selbst */
+const fromTemplate = (invoice: SevInvoice, templateId: string) =>
+  invoice.origin?.id != null && String(invoice.origin.id) === templateId && (invoice.invoiceType ?? "").toUpperCase() !== "WKR";
+
+/**
+ * Ob jede erzeugte Rechnung der Vorlage genau den Leistungszeitraum hat, den Haben mit „bis“ rechnen würde (#2516).
+ * sevBilling belegt bei nachfällig nur das Ende am Rechnungsdatum; hier zählt auch der Beginn.
+ */
+function periodsLikeBis(templateId: string, invoices: SevInvoice[], recurrence: Recurrence): boolean {
+  return invoices
+    .filter((invoice) => fromTemplate(invoice, templateId))
+    .every((invoice) => {
+      const date = lexDate(invoice.invoiceDate);
+      const period = date ? invoiceServicePeriod(date, recurrence, "bis") : null;
+      return period !== null && period.from === lexDate(invoice.deliveryDate) && period.to === lexDate(invoice.deliveryDateUntil);
+    });
 }
 
 const BLOCK_TAGS = /<\s*(?:br\s*\/?|\/p|\/div|\/li)\s*>/gi;
@@ -185,7 +212,8 @@ function vorlagenPositionen(positions: SevDocumentPos[], priceMode: "brutto" | "
  * Vorlage von sevDesk → Felder einer wiederkehrenden Rechnung von Haben. invoices sind alle Rechnungen aus GET /Invoice;
  * daraus stammt, ob nachfällig abgerechnet wird. ok: false nennt den Grund, warum Haben die Vorlage nicht abbilden kann.
  */
-export function mapSevRecurringInvoice(raw: SevInvoice, positions: SevDocumentPos[], invoices: Iterable<SevInvoice>): SevRecurringMapped {
+export function mapSevRecurringInvoice(raw: SevInvoice, positions: SevDocumentPos[], allInvoices: Iterable<SevInvoice>): SevRecurringMapped {
+  const invoices = [...allInvoices];
   const hints: string[] = [];
   const currency = (raw.currency ?? "EUR").toUpperCase();
   if (currency !== "EUR")
@@ -230,11 +258,21 @@ export function mapSevRecurringInvoice(raw: SevInvoice, positions: SevDocumentPo
     // Rechnung am Ende des Monats, für diesen Monat; der Termin bleibt am Monatsende
     servicePeriod = "laufend";
     if (lastDayOfMonth(nextDate)) anchorDay = 31;
-  } else if (billing === "nachfaellig" && recurrenceParts(recurrence).weeks !== null)
-    // sevDesk endet den Zeitraum am Rechnungsdatum, Haben mit „vorher“ am Vortag
-    hints.push("Nachfällig in Wochen kann Haben nicht genau abbilden: Leistungszeitraum ist „Keiner“. Bitte selbst setzen.");
-  else if (billing === "nachfaellig")
-    hints.push("Nachfällig über mehrere Monate kann Haben nicht abbilden: Leistungszeitraum ist „Keiner“. Bitte selbst setzen.");
+  } else if (billing === "nachfaellig" && recurrenceParts(recurrence).weeks !== null) {
+    // Wie „bis“, wenn die erzeugten Rechnungen die Tage bis einschließlich Rechnungsdatum abrechnen (#2516)
+    if (periodsLikeBis(String(raw.id), invoices, recurrence)) servicePeriod = "bis";
+    else
+      hints.push(
+        "Nachfällig in Wochen: Die Zeiträume der erzeugten Rechnungen passen nicht zu „Bis zum Rechnungsdatum“. Leistungszeitraum ist „Keiner“. Bitte selbst setzen.",
+      );
+  } else if (billing === "nachfaellig" && lastDayOfMonth(nextDate) && periodsLikeBis(String(raw.id), invoices, recurrence)) {
+    // Ganze Monate bis einschließlich Rechnungsmonat, am Monatsende wie die erzeugten Rechnungen; Termine bleiben am Monatsende
+    servicePeriod = "bis";
+    anchorDay = 31;
+  } else if (billing === "nachfaellig")
+    hints.push(
+      "Nachfällig über mehrere Monate: Nächster Termin oder Zeiträume der erzeugten Rechnungen passen nicht zu „Bis zum Rechnungsmonat“. Leistungszeitraum ist „Keiner“. Bitte selbst setzen.",
+    );
   else
     hints.push("Ob sevDesk nachfällig oder vorschüssig abrechnet, ist ohne erzeugte Rechnung unklar. In sevDesk nachsehen und den Leistungszeitraum setzen.");
 

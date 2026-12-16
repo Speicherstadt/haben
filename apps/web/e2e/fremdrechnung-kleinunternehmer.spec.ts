@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day } from "./daten.ts";
-import { CUSTOMERS, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { CUSTOMERS, dkb, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
+import { waehleKategorie } from "./kategorie.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #660 mit einer Kleinunternehmer-Firma (der Wechsel geht nur ohne Buchungen im Jahr, deshalb nicht
@@ -32,7 +34,8 @@ test("Kleinunternehmer: § 19 oder Auslandsleistung mit Pflicht-Leistungsort; ü
   await formularOeffnen(page);
   await datei(page, "FS-2001.pdf", await fremdesPdf(page, "FS-2001"));
   const behandlung = page.getByLabel("Steuerbehandlung");
-  await expect(behandlung.locator("option")).toHaveCount(4);
+  await expect(behandlung.locator("option")).toHaveCount(5);
+  await expect(behandlung.locator("option[value=nicht_steuerbar]")).toHaveCount(1);
   await expect(behandlung.locator("option[value=regulaer]")).toHaveCount(0);
   await expect(behandlung.locator("option[value=steuerfrei]")).toHaveCount(0);
   await expect(behandlung).toHaveValue("kleinunternehmer");
@@ -44,7 +47,7 @@ test("Kleinunternehmer: § 19 oder Auslandsleistung mit Pflicht-Leistungsort; ü
   // Für eine Auslandsleistung sind Land und Bestätigung Pflicht (§ 19 Abs. 2 UStG zählt nur steuerbare Umsätze)
   await behandlung.selectOption("drittland");
   await expect(page.getByLabel("Land des tatsächlichen Leistungsorts")).toHaveJSProperty("required", true);
-  await expect(page.getByLabel("Ausländische Umsatzsteuer")).toHaveJSProperty("required", true);
+  await expect(page.getByLabel("Ausländische Umsatzsteuer")).toHaveAttribute("aria-required", "true");
   await behandlung.selectOption("kleinunternehmer");
   await expect(page.getByLabel("Land des tatsächlichen Leistungsorts")).toHaveCount(0);
 
@@ -69,6 +72,34 @@ test("Kleinunternehmer: § 19 oder Auslandsleistung mit Pflicht-Leistungsort; ü
   await frage.getByRole("button", { name: "Trotzdem übernehmen", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Rechnung FS-2001" })).toBeVisible();
+});
+
+test("Kleinunternehmer: Karten-Cashback im Bankabgleich buchen (#2374)", async () => {
+  const tag = dkb(day(0));
+  const csv =
+    "\ufeff" +
+    `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
+    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+    `"${tag}";"${tag}";"Gebucht";"Musterbank";"Max Mustermann";"Cashback Gutschrift 2374";"Eingang";"";"0,25";"";"";""\n`;
+  await gehe(page, "/bank");
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([{ name: "cashback.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+  const umsatz = page.getByRole("region", { name: "Umsätze", exact: true }).getByRole("link", { name: /Cashback Gutschrift 2374/ });
+  await umsatz.click();
+  await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
+  await gehe(page, page.url());
+
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "kartenCashback");
+  await expect(panel.getByRole("combobox", { name: "Steuersatz" })).toHaveCount(0);
+  const vorschlag = panel.getByRole("table", { name: "Buchungsvorschlag" });
+  await expect(vorschlag).toContainText(/8603|4830/);
+  await expect(vorschlag).toContainText("0,25");
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(panel.getByText("Direkt: Karten-Cashback")).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

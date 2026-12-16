@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { reverseWriteOffFn, writeOffRest } from "../../../server/functions/bank.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { useHeute } from "../../../lib/heute.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
@@ -13,13 +14,29 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 
 const appRoute = getRouteApi("/_app");
 
 export type PaymentRow = Awaited<ReturnType<typeof getInvoiceDetail>>["payments"][number];
 
-/** Zahlungen auf die Rechnung: über die Bank zugeordnet oder bar im Kassenbuch, dazu der Weg zur Bareinnahme */
-export function Payments({ invoiceId, payments, open, cashable }: { invoiceId: string; payments: PaymentRow[]; open: number; cashable: boolean }) {
+/**
+ * Zahlungen auf die Rechnung: über die Bank zugeordnet oder bar im Kassenbuch, dazu der Weg zur Bareinnahme und, mit einem
+ * Konto für Umsätze von Hand, zur Zahlung von Hand (#1867)
+ */
+export function Payments({
+  invoiceId,
+  payments,
+  open,
+  cashable,
+  zahlungVonHand,
+}: {
+  invoiceId: string;
+  payments: PaymentRow[];
+  open: number;
+  cashable: boolean;
+  zahlungVonHand: boolean;
+}) {
   // Die Steuerberatung sieht die Rechnung, aber nicht die Bank
   const rolle = appRoute.useRouteContext().user.role;
   return (
@@ -27,11 +44,18 @@ export function Payments({ invoiceId, payments, open, cashable }: { invoiceId: s
       <h2 id="payments-heading">Zahlungen</h2>
       {payments.length === 0 && <KeineZahlung rolle={rolle} />}
       <ZahlungZeilen zahlungen={payments} rolle={rolle} />
-      {open > 0 && cashable && (
+      {open > 0 && (cashable || zahlungVonHand) && (
         <div className="actions">
-          <Link className="btn" to="/kasse" search={{ rechnung: invoiceId }}>
-            Barzahlung in der Kasse erfassen
-          </Link>
+          {cashable && (
+            <Link className="btn" to="/kasse" search={{ rechnung: invoiceId }}>
+              Barzahlung in der Kasse erfassen
+            </Link>
+          )}
+          {zahlungVonHand && (
+            <Link className="btn" to="/bank" search={{ rechnung: invoiceId }}>
+              Zahlung von Hand eintragen
+            </Link>
+          )}
         </div>
       )}
     </section>
@@ -45,7 +69,18 @@ export type WriteOffRow = Awaited<ReturnType<typeof getInvoiceDetail>>["writeOff
  * Mindert Erlöse und Umsatzsteuer; mit einer Zahlung zusammen geht es im Bankabgleich („Rest als Skonto“). Selten, deshalb
  * eingeklappt mit dem offenen Betrag in der Überschrift (DESIGN.md, Felder; #2113); die Ausbuchungen stehen offen darüber.
  */
-export function WriteOffs({ invoiceId, open, writeOffs, today }: { invoiceId: string; open: number; writeOffs: WriteOffRow[]; today: string }) {
+export function WriteOffs({
+  invoiceId,
+  open,
+  ausbuchbar,
+  writeOffs,
+}: {
+  invoiceId: string;
+  open: number;
+  /** Offen, gemindert um offene Korrekturen (#2136): so viel lässt sich höchstens ausbuchen */
+  ausbuchbar: number;
+  writeOffs: WriteOffRow[];
+}) {
   // Getrennt: Eine Meldung zum Aufheben gehört in die Karte, die zum Ausbuchen ins Formular, solange es noch steht
   const zeilen = useAction();
   const formular = useAction();
@@ -64,10 +99,11 @@ export function WriteOffs({ invoiceId, open, writeOffs, today }: { invoiceId: st
             }}
           />
           <NoticeBanner notice={zeilen.notice} />
-          {open <= 0 && <NoticeBanner notice={formular.notice} />}
+          {/* Ohne Formular steht „Ausgebucht.“ hier, auch wenn eine offene Korrektur die Rechnung noch offen hält (#2136) */}
+          {ausbuchbar <= 0 && <NoticeBanner notice={formular.notice} />}
         </section>
       )}
-      {open > 0 && <RestAusbuchen invoiceId={invoiceId} open={open} today={today} action={formular} />}
+      {ausbuchbar > 0 && <RestAusbuchen invoiceId={invoiceId} open={ausbuchbar} gemindert={ausbuchbar < open} action={formular} />}
     </>
   );
 }
@@ -132,15 +168,27 @@ function WriteOffRows({ writeOffs, busy, run }: { writeOffs: WriteOffRow[]; busy
  * Formular zum Ausbuchen, zugeklappt. Abgeschickt wird es nur aufgeklappt, denn der Knopf steht darin; ein Fehler am Feld
  * erscheint also nie im zugeklappten Abschnitt
  */
-function RestAusbuchen({ invoiceId, open, today, action }: { invoiceId: string; open: number; today: string; action: ReturnType<typeof useAction> }) {
+function RestAusbuchen({
+  invoiceId,
+  open,
+  gemindert,
+  action,
+}: {
+  invoiceId: string;
+  /** Höchstens ausbuchbar; mit offener Korrektur weniger als offen (`gemindert`) */
+  open: number;
+  gemindert: boolean;
+  action: ReturnType<typeof useAction>;
+}) {
   const router = useRouter();
   const writeOffFn = useServerFn(writeOffRest);
   const [offen, setOffen] = useState(false);
   const [kind, setKind] = useState<"skonto" | "forderungsausfall">("forderungsausfall");
   const [amount, setAmount] = useState(formatDecimal(open));
+  const today = useHeute();
   const [date, setDate] = useState(today);
   const parsed = parseEuro(amount);
-  const pruefung = useSubmitCheck(ausbuchenFehler({ betrag: amount, offen: open, datum: date }));
+  const pruefung = useSubmitCheck(ausbuchenFehler({ betrag: amount, offen: open, datum: date, nachKorrekturen: gemindert }));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -152,12 +200,23 @@ function RestAusbuchen({ invoiceId, open, today, action }: { invoiceId: string; 
   }
 
   return (
-    <EinklappAbschnitt id="writeoff-heading" titel="Rest ausbuchen" kurz={`Offen: ${formatEuro(open)}`} offen={offen} onOffen={setOffen}>
+    <EinklappAbschnitt
+      id="writeoff-heading"
+      titel="Rest ausbuchen"
+      kurz={`${gemindert ? "Nach Korrekturen" : "Offen"}: ${formatEuro(open)}`}
+      offen={offen}
+      onOffen={setOffen}
+    >
       <form ref={pruefung.form} noValidate className="stack" style={{ gap: 10 }} onSubmit={onSubmit}>
         <p className="small muted" style={{ margin: 0 }}>
           Ausbuchen mindert Erlöse und Umsatzsteuer anteilig je Steuersatz (§ 17 UStG), bei Soll-Versteuerung in der Voranmeldung des Monats der Ausbuchung. Hat
           der Kunde Skonto abgezogen, geht es mit der Zahlung zusammen im Bankabgleich oder bei einer Barzahlung im Kassenbuch.
         </p>
+        {gemindert && (
+          <p className="small muted" style={{ margin: 0 }}>
+            Eine offene Korrektur hat das Entgelt schon gemindert. Ausbuchen lässt sich deshalb höchstens {formatEuro(open)}.
+          </p>
+        )}
         <div className="form-grid">
           <Field label="Art">
             {(control) => (
@@ -168,7 +227,7 @@ function RestAusbuchen({ invoiceId, open, today, action }: { invoiceId: string; 
             )}
           </Field>
           <Field label="Datum" error={pruefung.error("datum")}>
-            {(control) => <input {...control} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={date} onChange={(wert) => setDate(wert)} required />}
           </Field>
           <Field label="Betrag" error={pruefung.error("betrag")}>
             {(control) => <input {...control} className="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}

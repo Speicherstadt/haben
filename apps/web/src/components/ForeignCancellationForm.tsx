@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { Icon } from "./Icon.tsx";
 import { adoptForeignCancellationFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Proposal = Awaited<ReturnType<typeof readForeignInvoice>>["proposal"];
 
@@ -22,9 +23,9 @@ export function ForeignCancellationForm({
   file: File;
   proposal: Proposal;
   cancels: NonNullable<Proposal["cancels"]>;
-  /** Eintrag aus dem Postfach, aus dem die Datei kommt */
+  /** Eintrag unter „Zu übernehmen“ (Postfach oder REST-API), aus dem die Datei kommt */
   postfach?: string;
-  /** Statt zum Storno zu springen: etwa zur nächsten wartenden Datei aus dem Postfach */
+  /** Statt zum Storno zu springen: etwa zur nächsten wartenden Datei unter „Zu übernehmen“ */
   onAdopted?: () => void;
   onClose: () => void;
 }) {
@@ -55,7 +56,12 @@ export function ForeignCancellationForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} aria-label="Storno aus dem Fremdsystem" style={{ display: "flex", flexDirection: "column" }}>
+    <form
+      noValidate
+      onSubmit={nachPruefung((e) => void submit(e))}
+      aria-label="Storno aus dem Fremdsystem"
+      style={{ display: "flex", flexDirection: "column" }}
+    >
       <div className="form-section">
         {[...proposal.warnings, ...(cancels.problem ? [cancels.problem] : [])].map((w) => (
           <div key={w} className="banner banner-warn" role="status">

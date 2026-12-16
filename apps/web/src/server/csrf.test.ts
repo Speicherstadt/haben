@@ -35,6 +35,10 @@ describe("Schutz vor Anfragen fremder Seiten", () => {
   it("prüft keine lesenden Anfragen und keine Pfade mit eigener Prüfung", async () => {
     expect(await allowed("GET", serverFn, { "sec-fetch-site": "cross-site" })).toBe(true);
     expect(await allowed("POST", "/api/mcp", { "sec-fetch-site": "cross-site" })).toBe(true);
+    // Eingehende Webhooks prüfen stattdessen die Anbietersignatur; ähnliche Präfixe behalten den CSRF-Schutz.
+    expect(await allowed("POST", "/api/eingang/ebay-kontoloeschung", { "sec-fetch-site": "cross-site" })).toBe(true);
+    expect(await allowed("POST", "/api/eingang/anderes", { "sec-fetch-site": "cross-site" })).toBe(true);
+    expect(await allowed("POST", "/api/eingang-anders", { "sec-fetch-site": "cross-site" })).toBe(false);
     expect(await allowed("POST", "/api/belege/teilen", { "sec-fetch-site": "none" })).toBe(true);
     // REST-API: nur Bearer-Token, kein Cookie; ein Werkzeug im Browser einer anderen Seite darf sie aufrufen
     expect(await allowed("POST", "/api/v1/rechnungen", { origin: "https://automation.example.de" })).toBe(true);

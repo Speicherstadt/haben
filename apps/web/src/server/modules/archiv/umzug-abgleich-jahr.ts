@@ -2,8 +2,9 @@ import { legacyNeutralSums, legacyVatByMonth } from "@haben/core";
 import { datevYearSums } from "@haben/import";
 import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
-import { bookingsCheckDetail } from "./datev-abgleich.ts";
+import { bookingsCheckDetail, type DatevBookingCounts } from "./datev-abgleich.ts";
 import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-abgleich.ts";
+import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
 import { legacyPayments } from "./umzug-umsatzsteuer.ts";
 import { SEVDESK_EXPORT_IST_CHECK, sevdeskExportIstIssue, sevdeskExportYear, voucherSourceChecks, withoutExportImage } from "./sevdesk-export-abgleich.ts";
@@ -31,6 +32,8 @@ const vatIssueOf = (year: number, d: ReconciliationData) =>
 /** Ein Geschäftsjahr im Abgleich: Summen, Umsatzsteuer je Monat, Dateistand und was bis zur Kündigung fehlt */
 export function abgleichJahr(year: number, d: ReconciliationData) {
   const vouchers = d.businessRows.filter((v) => v.date.startsWith(`${year}-`));
+  // Für die Rechnungsnummer zählen auch stornierte Belege des Jahres (#2705)
+  const numberRows = d.numberRows.filter((v) => v.date.startsWith(`${year}-`));
   // Alle Belege des Jahres, auch neutrale: Auch ein Körperschaftsteuerbescheid braucht seine Datei
   const yearRows = d.classified.filter((v) => v.date.startsWith(`${year}-`));
   const summen = jahresSummen(year, d, vouchers, yearRows);
@@ -46,6 +49,7 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
   const checks = jahresPruefungen(year, d, { vouchers, yearRows, fileStatuses, sevdeskExport });
   return {
     year,
+    belegzahl: yearRows.length,
     einnahmen: summen.einnahmen,
     ausgaben: summen.ausgaben,
     /** Weder Einnahme noch Ausgabe, je Art: zum Vergleich sichtbar statt still weggelassen */
@@ -65,7 +69,7 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
     /** Zeiträume des Jahres, die sevDesk anders versteuert hat als Haben; null, wenn alles passt */
     versteuerungHinweis: d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null,
     taxTypes: steuerartenDerEinnahmen(vouchers),
-    lastInvoiceNumber: letzteRechnungsnummer(vouchers, yearRows),
+    lastInvoiceNumber: letzteRechnungsnummer(numberRows, yearRows),
     checks,
     ready: checks.every((c) => c.ok),
   };
@@ -156,6 +160,22 @@ function letzteRechnungsnummer(vouchers: Beleg[], yearRows: Beleg[]) {
   return invoices.at(-1)?.number ?? null;
 }
 
+/**
+ * Buchungen aus einem Nebenstapel (sevDesk-Export eines anderen Jahres) sind nicht der Stapel des Jahres: Er fehlt,
+ * solange nur sie da sind, etwa eine Zahlungsdifferenz vom 2. Januar aus dem Export des Vorjahres.
+ */
+function stackCheck(bookings: DatevBookingCounts | undefined): ReconciliationCheck {
+  const own = bookings ? bookings.total - bookings.fromOtherExport : 0;
+  const other = bookings?.fromOtherExport ?? 0;
+  const otherText = `${other} ${other === 1 ? "Buchung" : "Buchungen"} aus dem Export eines anderen Jahres`;
+  return {
+    ok: own > 0,
+    label: "DATEV-Buchungsstapel übernommen",
+    detail:
+      own > 0 ? `${own} ${own === 1 ? "Buchung" : "Buchungen"}${other > 0 ? `, dazu ${otherText}` : ""}` : other > 0 ? `fehlt, nur ${otherText}` : "fehlt",
+  };
+}
+
 /** Was für das Jahr vor der Kündigung des alten Programms vorliegen muss */
 function jahresPruefungen(
   year: number,
@@ -180,19 +200,17 @@ function jahresPruefungen(
     ...accountingTypeChecks(unclearAccountsIn(year, d)),
     ...fastbillWaitingChecks(d.fastbillWaiting.get(year)),
     ...fastbillPartlyCanceledChecks(d.fastbillPartlyCanceled.get(year)),
+    ...mocoOverpaidChecks(d.mocoOverpaid.get(year)),
     ...voucherSourceChecks({ sevdeskExport, apiVouchers: vouchers.length, yearRows, withoutReceipt }),
     fileCheck(fileStatuses),
+    stackCheck(bookings),
     {
-      ok: Boolean(bookings && bookings.total > 0),
-      label: "DATEV-Buchungsstapel übernommen",
-      detail: bookings ? `${bookings.total} Buchungen` : "fehlt",
-    },
-    {
-      ok: Boolean(bookings) && bookings!.unmatched === 0,
+      // Nur Buchungen aus dem Export eines anderen Jahres: Der Stapel fehlt, geprüft ist nichts
+      ok: Boolean(bookings) && bookings!.total > bookings!.fromOtherExport && bookings!.unmatched === 0,
       // Buchungen ohne Belegnummer (Umbuchungen, Privates) brauchen nicht immer einen Beleg; sie stehen nur im Hinweis.
       // Ein Belegfeld ohne Ziffer ist keine Nummer, sondern etwa der Name eines Zahlungsdienstleisters (#1355).
       label: "Jede Buchung mit Belegnummer findet ihren Beleg",
-      detail: bookings ? bookingsCheckDetail(bookings) : "–",
+      detail: bookings && bookings.total > bookings.fromOtherExport ? bookingsCheckDetail(bookings) : "–",
     },
     ...(nurAccountable ? [] : [{ ok: kinds("idea") > 0, label: "IDEA-Export archiviert", detail: kinds("idea") > 0 ? "liegt vor" : "fehlt" }]),
     {

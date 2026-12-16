@@ -404,6 +404,6 @@ describe("Aufruf von entfernen", () => {
     expect(HILFE).toMatch(/entfernen <name>/);
     expect(HILFE).toContain("--eigener-proxy");
     const r = await t.lauf("loeschen");
-    expect(r.stderr).toContain("Unbekannter Befehl: loeschen (neu, update, status, liste, firmen, portal, entfernen)");
+    expect(r.stderr).toContain("Unbekannter Befehl: loeschen (neu, update, status, liste, firmen, portal, entfernen, backup-zeit)");
   });
 });

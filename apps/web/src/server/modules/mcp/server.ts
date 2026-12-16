@@ -1,9 +1,13 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpEndpoint, type McpEndpoint, runTool, toolError } from "@speicherstadt/mcp";
+import { z } from "zod";
+import { runReadOnly } from "../../db/actor.ts";
+import { env } from "../../env.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { withLogComponent } from "../../log-kontext.ts";
-import { authenticateMcp, hasScope, recordMcpCall, type McpAccess } from "./tokens.ts";
-import { MCP_TOOLS, todayContext } from "./tools.ts";
 import { OAUTH_SCOPE, protectedResourceMetadataUrl } from "./oauth.ts";
-import { jsonFehler, type McpServer, mcpAntwort } from "./protokoll.ts";
+import { authenticateMcp, hasScope, type McpAccess, recordMcpCall } from "./tokens.ts";
+import { MCP_TOOLS, todayContext } from "./tools.ts";
 
 const INSTRUCTIONS = [
   "Haben ist die Buchhaltung und Steuer eines Selbständigen in Deutschland (EÜR, Umsatzsteuer-Voranmeldung, Rechnungen, Belege, Bank, ELSTER).",
@@ -42,32 +46,62 @@ async function messageCount(request: Request): Promise<number> {
 }
 
 const jsonError = (status: number, message: string, headers: Record<string, string> = {}): Response =>
-  jsonFehler(status, -32000, message, { "Cache-Control": "no-store", ...headers });
+  new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
+  });
 
 /** Die Werkzeuge, die der Zugang sehen darf; jeder Aufruf wird ohne Inhalte protokolliert */
 function createServer(access: McpAccess): McpServer {
-  const werkzeuge = MCP_TOOLS.filter((t) => hasScope(access.scopes, t.scope)).map((tool) => ({
-    name: tool.name,
-    title: tool.title,
-    description: tool.description,
-    input: tool.input,
-    annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    run: async (args: Record<string, unknown>) => {
-      const started = performance.now();
-      let ok = false;
-      try {
-        const result = await tool.run(args as never, todayContext());
-        ok = true;
-        return { text: JSON.stringify(result) };
-      } catch (error) {
-        const text = userMessage(error) ?? reportInternalError("Unerwarteter Fehler in einem MCP-Werkzeug", error);
-        return { text, isError: true };
-      } finally {
-        await recordMcpCall(access, tool.name, ok, performance.now() - started).catch((error: unknown) => console.error(error));
-      }
+  const server = new McpServer({ name: "haben", title: "Haben", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  for (const tool of MCP_TOOLS) {
+    if (!hasScope(access.scopes, tool.scope)) continue;
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: z.object(tool.input),
+        annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      (args) =>
+        runTool(async () => {
+          const started = performance.now();
+          let ok = false;
+          try {
+            // Die Werkzeuge lesen nur; auch Aufräumarbeit beim Lesen (etwa getDocument) bleibt aus
+            const result = await runReadOnly(() => tool.run(args as never, todayContext()));
+            ok = true;
+            return result;
+          } catch (error) {
+            throw toolError(userMessage(error) ?? reportInternalError("Unerwarteter Fehler in einem MCP-Werkzeug", error));
+          } finally {
+            await recordMcpCall(access, tool.name, ok, performance.now() - started).catch((error: unknown) => console.error(error));
+          }
+        }),
+    );
+  }
+  return server;
+}
+
+/** Endpunkt je Origin (`BETTER_AUTH_URL`), damit Tests die URL wechseln können und jeder Request den Zugang über `authInfo` mitgibt */
+let cachedEndpoint: { origin: string; handle: McpEndpoint } | undefined;
+
+function mcpEndpoint(origin: string): McpEndpoint {
+  if (cachedEndpoint?.origin === origin) return cachedEndpoint.handle;
+  const handle = createMcpEndpoint({
+    allowedOrigins: [origin],
+    server: ({ authInfo }) => {
+      const access = authInfo?.extra?.access as McpAccess | undefined;
+      if (!access) throw new Error("MCP-Zugang fehlt in authInfo");
+      return createServer(access);
     },
-  }));
-  return { info: { name: "haben", title: "Haben", version: "1.0.0" }, instructions: INSTRUCTIONS, werkzeuge };
+    onError: (error) => {
+      reportInternalError("Unerwarteter Fehler im MCP-Endpunkt", error);
+    },
+  });
+  cachedEndpoint = { origin, handle };
+  return handle;
 }
 
 /**
@@ -96,5 +130,7 @@ async function beantworten(request: Request): Promise<Response> {
   if (rateLimited(access.tokenId, Date.now(), await messageCount(request)))
     return jsonError(429, "Zu viele Anfragen, bitte kurz warten.", { "Retry-After": "60" });
 
-  return mcpAntwort(request, createServer(access));
+  return mcpEndpoint(env().BETTER_AUTH_URL)(request, {
+    authInfo: { token: "", clientId: access.tokenId, scopes: [...access.scopes], extra: { access } },
+  });
 }

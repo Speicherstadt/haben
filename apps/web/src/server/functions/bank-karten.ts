@@ -1,4 +1,5 @@
-import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, paymentProviderAccount } from "@haben/core";
+import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, geldkonto } from "@haben/core";
+import { storeZugaenge } from "../../lib/kontenkarten-store.ts";
 import { anbieterZugaenge } from "../../lib/kontenkarten-zugaenge.ts";
 import { type KontoEingabe, type KontoZugang, kontenkarten } from "../../lib/kontenkarten.ts";
 import {
@@ -10,13 +11,15 @@ import {
   listFintsConnections,
   openConflicts,
   RENEW_WARNING_DAYS,
+  sachkontoAuswahl,
 } from "../modules/bank/index.ts";
-import { loadCompany } from "../modules/stammdaten/index.ts";
+import { storeConnectionsSummary } from "../modules/stores/index.ts";
 import { verbindungenUebersicht } from "../modules/zahlungsdienstleister/index.ts";
 
 /*
  * Zugänge der Kartenleiste auf der Bankseite (#1951) aus den Tabellen je Weg: Enable Banking, FinTS und die
- * Zahlungsdienstleister mit Adapter (psp_connections, #1729), deren Verbindung ihr Konto selbst nennt.
+ * Zahlungsdienstleister mit Adapter (psp_connections, #1729), deren Verbindung ihr Konto selbst nennt, und App Store und Google
+ * Play (store_connections, #2900), deren Konto über den Anbieter des Kontos gefunden wird.
  */
 
 type Konto = KontoEingabe & { provider: string | null; createdAt: Date | string };
@@ -52,14 +55,19 @@ function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, 
 
 /** Stand des Kontoabrufs für die Bankseite und daraus die Karten aller Konten */
 export async function abrufUndKarten(accounts: readonly Konto[]) {
-  const [connections, fintsConnections, konflikte, zahlungsdienstleister] = await Promise.all([
+  const [connections, fintsConnections, konflikte, zahlungsdienstleister, stores] = await Promise.all([
     listConnections(),
     listFintsConnections(),
     openConflicts(),
     verbindungenUebersicht(),
+    storeConnectionsSummary(),
   ]);
   const jetzt = new Date();
-  const zugaenge = [...bankZugaenge(connections, fintsConnections), ...anbieterZugaenge(zahlungsdienstleister, jetzt, RENEW_WARNING_DAYS)];
+  const zugaenge = [
+    ...bankZugaenge(connections, fintsConnections),
+    ...anbieterZugaenge(zahlungsdienstleister, jetzt, RENEW_WARNING_DAYS),
+    ...storeZugaenge(stores, accounts),
+  ];
   return {
     sync: {
       configured: await enableBankingConfigured(),
@@ -76,14 +84,16 @@ export async function abrufUndKarten(accounts: readonly Konto[]) {
   };
 }
 
-/** Zwecke und Arten für „Name und Zweck“ und „Konto hinzufügen“, dazu das Sachkonto je Zahlungsdienstleister zur Anzeige */
-export async function kontenAngaben(accounts: readonly { id: string; ledgerIndex: number | null }[]) {
-  const { kontenrahmen } = await loadCompany();
+/**
+ * Zwecke und Arten für „Name und Zweck“ und „Konto hinzufügen“, dazu das Sachkonto je Konto zur Anzeige und die schon
+ * vergebenen Bank-Sachkonten für die Auswahl (#1853)
+ */
+export async function kontenAngaben(accounts: readonly { id: string; ledgerIndex: number | null; bankLedgerIndex: number | null }[]) {
+  const auswahl = await sachkontoAuswahl();
   return {
     purposes: Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => ({ value, label })),
     providers: Object.entries(PAYMENT_PROVIDERS).map(([value, p]) => ({ value, label: p.label })),
-    ledgers: Object.fromEntries(
-      accounts.filter((a) => a.ledgerIndex !== null).map((a) => [a.id, paymentProviderAccount(kontenrahmen, a.ledgerIndex!)] as const),
-    ),
+    ...auswahl,
+    ledgers: Object.fromEntries(accounts.map((a) => [a.id, geldkonto(auswahl.kontenrahmen, a)] as const)),
   };
 }

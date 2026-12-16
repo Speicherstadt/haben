@@ -4,12 +4,12 @@ import { searchOptions } from "../lib/combobox.ts";
 import { kategorieSuchfelder } from "./CategoryCombobox.tsx";
 import { gruppeVon, kategorieRang } from "./KategorieGruppen.ts";
 
-/* Suche in der Kategorieauswahl mit der Nummer des Kontos vor der Bezeichnung (#1438) */
+/* Suche in der Kategorieauswahl mit der Nummer des Kontos hinter der Bezeichnung (#1438) */
 
 const eintraege = (kr: "SKR03" | "SKR04") =>
   [...EXPENSE_CATEGORY_KEYS].sort((a, b) => kategorieRang(a) - kategorieRang(b)).map((value) => ({ value, label: kategorieMitKonto(kr, value) }));
 const suche = (kr: "SKR03" | "SKR04", text: string) =>
-  searchOptions(eintraege(kr), text, (e) => kategorieSuchfelder(e.label, gruppeVon(e.value))).hits.map((e) => e.value);
+  searchOptions(eintraege(kr), text, (e) => kategorieSuchfelder(e.label, gruppeVon(e.value), e.value)).hits.map((e) => e.value);
 
 describe("Suche nach Nummer, Bezeichnung und Gruppe", () => {
   it("findet nach der Nummer, in SKR04 und SKR03 je die richtige", () => {
@@ -23,8 +23,8 @@ describe("Suche nach Nummer, Bezeichnung und Gruppe", () => {
     expect(suche("SKR04", "tanken")).toEqual(["kfzBetrieb"]);
   });
 
-  it("findet die angezeigte Zeile „Nummer · Bezeichnung“ und nach Gruppe", () => {
-    expect(suche("SKR04", "6805 · Telefon")).toEqual(["telefon"]);
+  it("findet die angezeigte Zeile „Bezeichnung (Nummer)“ und nach Gruppe", () => {
+    expect(suche("SKR04", "Telefon (6805)")).toEqual(["telefon"]);
     expect(suche("SKR04", "Fahrzeug")).toContain("kfzBetrieb");
   });
 
@@ -36,8 +36,18 @@ describe("Suche nach Nummer, Bezeichnung und Gruppe", () => {
     expect(suche("SKR04", "Fremdleistung")[0]).toBe("fremdleistung");
   });
 
-  it("lässt ein Label ohne Nummer, wie es ist (Einnahmen)", () => {
+  it("findet über ein Stichwort, das nicht im Namen steht, nach den Treffern im Namen (#2918)", () => {
+    expect(suche("SKR04", "Karton")).toEqual(["verpackung"]);
+    expect(suche("SKR03", "karton")).toEqual(["verpackung"]);
+    expect(kategorieSuchfelder("Verpackungsmaterial (6710)", "Waren und Fremdleistungen", "verpackung")).toEqual([
+      "Verpackungsmaterial (6710)",
+      "Waren und Fremdleistungen",
+      "Karton",
+    ]);
+  });
+
+  it("sucht in der Bezeichnung mit Nummer und in der Gruppe, ein Label ohne Nummer bleibt, wie es ist", () => {
     expect(kategorieSuchfelder("Erlöse", "Einnahmen")).toEqual(["Erlöse", "Einnahmen"]);
-    expect(kategorieSuchfelder("6805 · Telefon", "Büro und IT")).toEqual(["Telefon", "6805", "Büro und IT"]);
+    expect(kategorieSuchfelder("Telefon (6805)", "Büro und IT")).toEqual(["Telefon (6805)", "Büro und IT"]);
   });
 });

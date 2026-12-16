@@ -166,16 +166,16 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
     expect((await abgleich.vatAbgleich({ year: 2026, month: 10 })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
   });
 
-  it("bar oder privat bezahlt: Buchung und Steuer beim Belegdatum, damit die Zahlung nicht mitwandert", async () => {
+  it("bar oder privat bezahlt: Steuer im Monat der Leistung, die Zahlung bleibt beim Belegdatum (#2147)", async () => {
     await firma();
     const cash = await import("../bank/cash.ts");
     await cash.createCashEntry(actor, { kind: "einlage", date: "2026-10-01", amount: 200_000 }, "2026-10-01");
     const bar = await beleg({ datum: "2026-11-03", rc: "eu", payment: "kasse" });
     const privat = await beleg({ datum: "2026-11-03", rc: "eu", payment: "privat" });
-    expect([await buchungstag(bar), await buchungstag(privat)]).toEqual(["2026-11-03", "2026-11-03"]);
+    expect([await buchungstag(bar), await buchungstag(privat)]).toEqual(["2026-10-31", "2026-10-31"]);
     expect((await sql`select date::text as date from cash_entries where document_id = ${bar}`)[0]?.date).toBe("2026-11-03");
-    expect(await monat(2026, 11)).toMatchObject({ kz46: 200_000, kz47: 38_000 });
-    expect(await monat(2026, 10)).toEqual(leer);
+    expect(await monat(2026, 10)).toMatchObject({ kz46: 200_000, kz47: 38_000 });
+    expect(await monat(2026, 11)).toEqual(leer);
   });
 
   it("Gutschrift: beim Belegdatum, sie berichtigt im Zeitraum der Änderung (§ 17 Abs. 1 UStG)", async () => {

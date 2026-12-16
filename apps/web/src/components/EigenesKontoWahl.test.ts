@@ -1,11 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { parseSplitRows, splitRow } from "./DocumentSplits.tsx";
 import { EigenesKontoWahl, type OwnAccountChoice, passendesKonto } from "./EigenesKontoWahl.tsx";
 
 /*
- * Auswahl eines eigenen Sachkontos (#270) am Beleg und in der Aufteilung: nur Konten der gewählten Kategorie, ein archiviertes
+ * Auswahl eines eigenen Sachkontos (#270) je Position eines Belegs: nur Konten der gewählten Kategorie, ein archiviertes
  * nur, wenn es schon gewählt ist, und ein Konto fällt beim Wechsel der Kategorie weg. Alle Daten sind erfunden.
  */
 
@@ -68,15 +67,5 @@ describe("passendesKonto", () => {
 
   it("behält auch ein archiviertes Konto, das der Beleg schon hat", () => {
     expect(passendesKonto(KONTEN, "software", "b")).toBe("b");
-  });
-});
-
-describe("Zeilen der Aufteilung mit eigenem Konto", () => {
-  it("gibt das Konto je Zeile weiter, leer als null", () => {
-    const rows = [splitRow("software", 1900, "60,00", "a"), splitRow("buero", 1900, "40,00")];
-    expect(parseSplitRows(rows)).toEqual([
-      { category: "software", taxRate: 1900, net: 6000, ownAccountId: "a", description: "" },
-      { category: "buero", taxRate: 1900, net: 4000, ownAccountId: null, description: "" },
-    ]);
   });
 });

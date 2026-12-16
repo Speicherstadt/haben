@@ -31,7 +31,7 @@ function gespeichert(): FintsGespeichert {
 }
 
 it.each<[string, (daten: FintsGespeichert) => void]>([
-  ["andere Bankleitzahl", (d) => (d.bankingInformation.bpd!.bankId = "12030000")],
+  ["Host, der nur so aussieht", (d) => (d.bankingInformation.bpd!.url = "https://banking-by2.s-fints-pt-by.de.example.com/fints30")],
   ["anderer Host", (d) => (d.bankingInformation.bpd!.url = "https://andere-bank.example/fints")],
   ["HTTP", (d) => (d.bankingInformation.bpd!.url = ZUGANG.url.replace("https:", "http:"))],
   ["anderes Medium", (d) => (d.tanMedium = "Mein Handy")],
@@ -49,6 +49,14 @@ it.each<[string, (daten: FintsGespeichert) => void]>([
   const daten = gespeichert();
   aendern(daten);
   expect(() => fintsClient(PRODUKT, ZUGANG, daten)).toThrow(/not found in the active TAN media list/);
+});
+
+it("lädt das gespeicherte Medium auch für eine andere Sparkasse über ihren FI-Host", () => {
+  const zugang = { ...ZUGANG, url: "https://banking-by2.s-fints-pt-by.de/fints30", blz: "70150000" };
+  const daten = gespeichert();
+  daten.bankingInformation.bpd!.url = zugang.url;
+  daten.bankingInformation.bpd!.bankId = zugang.blz;
+  expect(fintsClient(PRODUKT, zugang, daten).config.tanMediaName).toBe("Alle Geräte");
 });
 
 it("erhält die Bankliste beim erneuten Laden ohne doppelte Einträge", () => {

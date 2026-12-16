@@ -48,9 +48,11 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       quoteId: replacement ? invoice.quoteId : null,
       advanceType: null,
       replacesInvoiceId: replacement ? invoice.id : null,
+      attachmentsInEInvoice: false,
       deducts: [],
     });
-    const draft = await insertDraft(tx, input);
+    // Die Ersatzrechnung berechnet dieselben Positionen der Auftragsbestätigung (#2828), sonst rechnete die Bestätigung doppelt
+    const draft = await insertDraft(tx, input, replacement ? { orderConfirmationId: invoice.orderConfirmationId } : {});
     if (replacement) {
       const problem = await replacementProblem(draft, invoice, tx);
       if (problem) throw new InvoiceError(`${problem}.`);

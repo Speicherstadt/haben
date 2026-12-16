@@ -11,6 +11,7 @@ import {
   ericPlatformSupported,
   installEric,
   isEricVersion,
+  vorgeschlageneEricVersion,
   type ElsterClient,
   type InstallProgress,
 } from "@haben/elster";
@@ -96,13 +97,16 @@ export async function ericStatus() {
   const e = env();
   const fromEnv = Boolean(e.ERIC_HOME?.trim());
   const home = ericHome() ?? null;
+  const version = home ? await installedEricVersion(home) : null;
   return {
     mode: elsterMode(),
     /** env: von Hand eingebunden (ERIC_HOME), download: im Download-Verzeichnis */
     source: fromEnv ? ("env" as const) : home ? ("download" as const) : null,
     home,
-    version: home ? await installedEricVersion(home) : null,
+    version,
     defaultVersion: DEFAULT_ERIC_VERSION,
+    /** Vorbelegung des Felds zum Herunterladen: die Vorgabe, außer die eingerichtete Version ist gleich oder neuer */
+    vorschlag: vorgeschlageneEricVersion(version),
     platformSupported: ericPlatformSupported(e.ERIC_WORKER_COMMAND),
     install: installState,
     /** Wann die Datenschutzhinweise der Finanzverwaltung bestätigt wurden; null = noch nicht */

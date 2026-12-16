@@ -19,7 +19,7 @@
   stack(spacing: 4.5mm, ..spalten, ..if legal != none { (text(size: 6.6pt, legal.split(" · ").map(z => einpassen(z, spalte-breite)).join(linebreak())),) })
 }
 
-#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm, ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, zusammen(m.value))))))
+#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm, ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, context umbrechbar(zusammen(m.value), spalte-breite))))))
 
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -51,10 +51,7 @@
   if logo-stelle == "links" { place(top + left, dy: 2mm, box(width: spalte-x + spalte-breite - links, align(right, text(font: serif, size: 21pt, tracking: 0.02em, d.author)))) }
 } else {
   if d.at("logo", default: none) != none {
-    place(top + left, dx: spalte-x - links, box(width: spalte-breite, context {
-      let hoch = image(d.logo, height: look.logoHeight * 1mm)
-      if measure(hoch).width > spalte-breite { image(d.logo, width: spalte-breite) } else { hoch }
-    }))
+    place(top + left, dx: spalte-x - links, box(width: spalte-breite, logo-bild(d.logo, d.author, look.logoHeight * 1mm, spalte-breite)))
   }
   place(top + left, dy: 2mm, text(font: serif, size: 21pt, tracking: 0.02em, d.author))
 }
@@ -62,7 +59,7 @@
 // Angaben zum Beleg in der Randspalte, ab Höhe der Anschrift, jede Länge
 #place(top + left, dx: spalte-x - links, dy: 45mm - oben + 17.7mm - 3.9mm, randdaten)
 #bis-betreff()
-#text(font: serif, size: 36pt, d.title)
+#titel-h1(groesse: 36pt, text(font: serif, d.title))
 #if d.reference != none { v(-1mm); text(fill: muted, d.reference) }
 #v(7mm)
 #let kopf(body) = gesperrt(body)
@@ -80,17 +77,17 @@
     table.header(..(if noPrices { (cols.description, cols.quantity) } else if hideVat { (cols.description, cols.quantity, cols.unitPrice, cols.net) } else { (cols.description, cols.quantity, cols.unitPrice, cols.vat, cols.net) }).map(kopf)),
     ..d.lines.map(l => {
       let parts = ()
-      let tag = l.at("tag", default: none)
+      let tag = l.at("kindLabel", default: none)
       let item = l.at("itemNumber", default: "")
-      if tag != none { parts.push(gesperrt(tag, farbe: accent)) }
-      if itemNumbers and item != "" { parts.push(gesperrt(cols.at("itemNumber", default: "Art.-Nr.") + " " + item)) }
-      parts.push(l.description)
+      if tag != none { parts.push(gesperrt(zellentext(tag), farbe: muted)) }
+      if itemNumbers and item != "" { parts.push(gesperrt(zellentext(cols.at("itemNumber", default: "Art.-Nr.") + " " + item))) }
+      parts.push(zellentext(l.description))
       let detail = l.at("detail", default: none)
-      if detail != none { parts.push(text(size: 8pt, fill: muted, textbloecke(l.detailBlocks, formatted))) }
+      if detail != none { parts.push(text(size: 8pt, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
       let discount = l.at("discount", default: none)
-      if discount != none { parts.push(text(size: 8pt, fill: muted, discount)) }
+      if discount != none { parts.push(text(size: 8pt, fill: muted, zellentext(discount))) }
       let desc = stack(spacing: 1.2mm, ..parts)
-      let zeile = if noPrices { (desc, l.quantity) } else if hideVat { (desc, l.quantity, l.unitPrice, l.net) } else { (desc, l.quantity, l.unitPrice, l.rate, l.net) }
+      let zeile = angebots-zeile(l, if noPrices { (desc, l.quantity) } else if hideVat { (desc, l.quantity, l.unitPrice, l.net) } else { (desc, l.quantity, l.unitPrice, l.rate, l.net) }, muted, d.labels.at("notInTotal", default: none), beschreibung: 0, betrag: if noPrices { none } else { auto })
       gegliedert(l, zeile, n, ueber: body => medium(text(fill: accent, body)), summe: medium)
     }).flatten()
   )

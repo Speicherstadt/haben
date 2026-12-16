@@ -7,7 +7,15 @@ import { type AccountHit, type AssetHit, type BookingHit, type PauschaleHit, sea
 import { type PostfachDocumentHit, searchPostfachDocuments } from "../modules/finanzamt/index.ts";
 import { type ServiceEntryHit, searchServiceEntries } from "../modules/leistungen/index.ts";
 import { type EmployeeHit, searchEmployees } from "../modules/lohn/index.ts";
-import { type InvoiceHit, type QuoteHit, type RecurringInvoiceHit, searchInvoices, searchQuotes, searchRechnungen } from "../modules/rechnungen/index.ts";
+import {
+  type DeliveryNoteHit,
+  type InvoiceHit,
+  type QuoteHit,
+  type RecurringInvoiceHit,
+  searchInvoices,
+  searchQuotes,
+  searchRechnungen,
+} from "../modules/rechnungen/index.ts";
 import { type ArticleHit, type ContactHit, type TextBlockHit, searchContacts, searchStammdaten } from "../modules/stammdaten/index.ts";
 import { type VatReturnHit, type ZmSubmissionHit, searchUmsatzsteuer } from "../modules/umsatzsteuer/index.ts";
 
@@ -22,6 +30,7 @@ export interface CommandPaletteResult {
   contacts: SearchGroup<ContactHit>;
   invoices: SearchGroup<InvoiceHit>;
   quotes: SearchGroup<QuoteHit>;
+  deliveryNotes: SearchGroup<DeliveryNoteHit>;
   documents: SearchGroup<DocumentHit>;
   bankTransactions: SearchGroup<BankTransactionHit>;
   bookings: SearchGroup<BookingHit>;
@@ -49,6 +58,7 @@ function emptyResult(): CommandPaletteResult {
     contacts: emptyGroup(),
     invoices: emptyGroup(),
     quotes: emptyGroup(),
+    deliveryNotes: emptyGroup(),
     documents: emptyGroup(),
     bankTransactions: emptyGroup(),
     bookings: emptyGroup(),

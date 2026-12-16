@@ -1,4 +1,4 @@
-import { latestImportFor, refreshImportRuns, importControllersFor } from "./umzug-lauf.ts";
+import { finish, importControllersFor, latestImportFor, progressSaver, refreshImportRuns, type Save } from "./umzug-lauf.ts";
 import {
   FastbillApiError,
   fbForArchive,
@@ -24,7 +24,6 @@ import { importAfterVouchers } from "./fastbill-nachlauf.ts";
 import { FastbillError, fastbillCredentials, forgetOtherFastbillCalls, newFastbillClient, otherFastbillCalls } from "./fastbill-zugang.ts";
 import { storeLegacyVoucher } from "./legacy-store.ts";
 import { fallbackName, progressMessage } from "./umzug-gemeinsam.ts";
-import { finish } from "./umzug-lauf.ts";
 
 /*
  * Umzug aus FastBill. Gleicher Ablauf und dieselben Archivtabellen wie beim sevDesk-Import (Spalte source = "fastbill"),
@@ -157,17 +156,11 @@ function stopsRun(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (error instanceof Error && error.name === "AbortError");
 }
 
-type Save = (force?: boolean) => Promise<void>;
-
 async function runImport(actor: string, importId: string, client: FastbillClient, progress: LexofficeImportProgress, signal: AbortSignal) {
-  let lastSave = 0;
-  const save: Save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
+  const save = progressSaver(db, importId, progress, () => {
     progress.fastbillCalls = client.recentCalls();
     if (progress.waitingUntil && Date.parse(progress.waitingUntil) <= Date.now()) progress.waitingUntil = null;
-    await db.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+  });
 
   await importFastbillCustomers(actor, client, progress, save);
   checkAborted(signal);

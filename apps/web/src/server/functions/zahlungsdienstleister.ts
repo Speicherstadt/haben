@@ -8,6 +8,8 @@ import {
   verbindungenUebersicht,
   verbindungSchema,
   zugangPruefen,
+  starteOAuth,
+  oauthStand,
 } from "../modules/zahlungsdienstleister/index.ts";
 
 /** Verbindungen zu Zahlungsdienstleistern über ihre API (#1729), eingerichtet auf der Bankseite (#1951) */
@@ -40,4 +42,14 @@ export const syncPspNow = createServerFn({ method: "POST" })
 export const checkPspAccessFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(verbindungSchema.pick({ provider: true, eingabe: true, config: true }))
-  .handler(async ({ data }) => zugangPruefen(data.provider, data.eingabe, data.config));
+  .handler(async ({ data, context }) => zugangPruefen(data.provider, data.eingabe, data.config, context.user.id));
+
+export const startPspOAuthFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(verbindungSchema.pick({ id: true, provider: true, eingabe: true, config: true }))
+  .handler(async ({ data, context }) => starteOAuth(context.user.id, data.provider, data.eingabe, data.config, new Date(), data.id));
+
+export const getPspOAuthFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ ticket: z.string().regex(/^[a-f0-9]{64}$/) }))
+  .handler(async ({ data, context }) => oauthStand(context.user.id, data.ticket));

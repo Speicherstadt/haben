@@ -1,6 +1,7 @@
 import { createServiceEntry, deleteServiceEntry, getServiceEntry, listServiceEntries, upsertExternalServiceEntry } from "../leistungen/index.ts";
 import { noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { serviceEntryCreateSchema, serviceEntryQuerySchema } from "./leistungen-schemas.ts";
+import type { ApiRoute } from "./routes.ts";
 
 /* Leistungseinträge über die REST-API (#417): auflisten, lesen, anlegen (mit Quelle und Kennung idempotent), löschen. */
 
@@ -34,3 +35,52 @@ export async function deleteServiceEntryHandler(request: ApiRequest): Promise<Ap
   await deleteServiceEntry(request.actor, id);
   return noContent();
 }
+
+export const SERVICE_ENTRY_ROUTES: ApiRoute[] = [
+  {
+    method: "GET",
+    path: "/leistungen",
+    scope: "leistungen:lesen",
+    tag: "Leistungen",
+    summary: "Leistungseinträge auflisten",
+    description: "Die neuesten Arbeitstage zuerst; mit contactId, from und to eingrenzen.",
+    query: serviceEntryQuerySchema,
+    responses: { 200: { schema: "ServiceEntryList", description: "Eine Seite Einträge" } },
+    handler: listServiceEntriesHandler,
+  },
+  {
+    method: "POST",
+    path: "/leistungen",
+    scope: "leistungen:schreiben",
+    tag: "Leistungen",
+    summary: "Leistungseintrag anlegen",
+    description:
+      "Legt einen Zeiteintrag für einen Kunden an. Der Stundensatz kommt vom Kunden, wenn der Aufruf keinen mitbringt, und bleibt als Kopie am Eintrag. " +
+      "Mit source und externalId (z. B. kimai und die Nummer der Zeile) idempotent: Gibt es die Kennung schon, wird der Eintrag aktualisiert und mit 200 zurückgegeben, statt zu verdoppeln.",
+    requestBody: "ServiceEntryCreate",
+    responses: {
+      201: { schema: "ServiceEntry", description: "Angelegt; Location zeigt auf den Eintrag" },
+      200: { schema: "ServiceEntry", description: "Diese Kennung gab es schon; der Eintrag ist aktualisiert" },
+    },
+    errors: { 422: "Den Kontakt gibt es nicht, er ist kein Kunde oder er ist archiviert" },
+    handler: createServiceEntryHandler,
+  },
+  {
+    method: "GET",
+    path: "/leistungen/{id}",
+    scope: "leistungen:lesen",
+    tag: "Leistungen",
+    summary: "Leistungseintrag lesen",
+    responses: { 200: { schema: "ServiceEntry", description: "Der Eintrag" } },
+    handler: getServiceEntryHandler,
+  },
+  {
+    method: "DELETE",
+    path: "/leistungen/{id}",
+    scope: "leistungen:schreiben",
+    tag: "Leistungen",
+    summary: "Leistungseintrag löschen",
+    responses: { 204: { schema: null, description: "Gelöscht" } },
+    handler: deleteServiceEntryHandler,
+  },
+];

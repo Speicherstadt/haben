@@ -24,16 +24,17 @@ export interface PageImages {
   truncated: boolean;
 }
 
-export type PdfToImages = (pdf: Uint8Array, maxPages: number) => Promise<PageImages>;
+/** `scaleTo`: längere Seite in Pixeln, ohne Angabe die Größe für die Auslesung */
+export type PdfToImages = (pdf: Uint8Array, maxPages: number, scaleTo?: number) => Promise<PageImages>;
 
-export const pdfToPageImages: PdfToImages = async (pdf, maxPages) => {
+export const pdfToPageImages: PdfToImages = async (pdf, maxPages, scaleTo = SCALE_TO) => {
   // Eigenes Verzeichnis (0700), danach wieder gelöscht: die Seiten sind Beleginhalt
   const dir = await mkdtemp(join(tmpdir(), "haben-seiten-"));
   try {
     const input = join(dir, "beleg.pdf");
     await writeFile(input, pdf);
     // Eine Seite mehr als nötig, um zu erkennen, dass das PDF länger ist
-    await run("pdftoppm", ["-png", "-scale-to", String(SCALE_TO), "-f", "1", "-l", String(maxPages + 1), input, join(dir, "seite")], {
+    await run("pdftoppm", ["-png", "-scale-to", String(scaleTo), "-f", "1", "-l", String(maxPages + 1), input, join(dir, "seite")], {
       timeout: TIMEOUT_MS,
     }).catch((error: unknown) => {
       throw conversionError(error);

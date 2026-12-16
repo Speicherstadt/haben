@@ -16,6 +16,9 @@ import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
  * nicht ein; an einem echten Konto nannte jeder Report alle EU-Marktplätze. Den Marktplatz liest der Aufrufer aus der
  * Datei. getReportDocument liefert eine vorsignierte URL, die fünf Minuten gilt, bei compressionAlgorithm GZIP
  * komprimiert. Grenzen laut Doku: getReports 0,0222/s (Burst 10), getReportDocument 0,0167/s (Burst 15).
+ *
+ * Jede Anfrage endet mit dem Signal des Aufrufers (Abbruch, Zeitgrenze des Abrufs) und nach ANFRAGE_ZEIT_MS ohne
+ * Antwort mit der Art „zeitgrenze“ (#2207); beides wiederholt der Client nicht.
  */
 
 export const AMAZON_SP_HOST_EU = "https://sellingpartnerapi-eu.amazon.com";
@@ -24,8 +27,11 @@ export const AMAZON_SETTLEMENT_REPORT_TYPE = "GET_V2_SETTLEMENT_REPORT_DATA_FLAT
 /** Wie beim Dateiimport (functions/bank.ts) */
 export const AMAZON_MAX_REPORT_BYTES = 20 * 1024 * 1024;
 
-/** zugang: Anmeldung abgelehnt; rolle: Rolle fehlt; drosselung: 429; sonstig: alles andere */
-export type AmazonSpFehlerArt = "zugang" | "rolle" | "drosselung" | "sonstig";
+/** Längste Zeit, die eine einzelne Anfrage (samt Datei) dauern darf */
+export const ANFRAGE_ZEIT_MS = 120_000;
+
+/** zugang: Anmeldung abgelehnt; rolle: Rolle fehlt; drosselung: 429; zeitgrenze: keine Antwort; sonstig: alles andere */
+export type AmazonSpFehlerArt = "zugang" | "rolle" | "drosselung" | "zeitgrenze" | "sonstig";
 
 export class AmazonSpApiError extends Error {
   readonly art: AmazonSpFehlerArt;
@@ -54,7 +60,10 @@ export interface AmazonSpClientOptions {
   tokenUrl?: string;
   fetch?: typeof fetch;
   now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
+  /** Endet vorzeitig, wenn `signal` ausgelöst wird (Standard: setTimeout) */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Für Tests kürzer; Standard ANFRAGE_ZEIT_MS */
+  anfrageZeitMs?: number;
   /** Für Tests kleiner; Standard AMAZON_MAX_REPORT_BYTES */
   maxBytes?: number;
 }
@@ -62,14 +71,17 @@ export interface AmazonSpClientOptions {
 export interface AmazonSettlementReportInfo {
   reportId: string;
   reportDocumentId: string;
-  /** ISO-Zeitpunkt der Erzeugung; nach ihm arbeitet der Abruf die Reports ab, älteste zuerst */
+  /** ISO-Zeitpunkt der Erzeugung; Amazon erzeugt alte Abrechnungen neu, er sagt nichts über den Zeitraum */
   createdTime: string;
+  /** ISO-Zeitpunkt des Beginns des Abrechnungszeitraums (`dataStartTime`); nach ihm arbeitet der Abruf die Reports ab, älteste zuerst */
+  dataStartTime?: string;
 }
 
 const reportSchema = z.looseObject({
   reportId: z.string().min(1),
   reportDocumentId: z.string().min(1).nullish(),
   createdTime: z.string(),
+  dataStartTime: z.string().nullish(),
   processingStatus: z.string(),
 });
 const listSchema = z.looseObject({ reports: z.array(reportSchema), nextToken: z.string().nullish() });
@@ -90,7 +102,8 @@ export class AmazonSpClient {
   readonly #tokenUrl: string;
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
-  readonly #sleep: (ms: number) => Promise<void>;
+  readonly #sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  readonly #anfrageZeitMs: number;
   readonly #maxBytes: number;
   #token: { value: string; expiresAt: number } | null = null;
 
@@ -105,7 +118,8 @@ export class AmazonSpClient {
     this.#tokenUrl = options.tokenUrl ?? AMAZON_LWA_TOKEN_URL;
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#now = options.now ?? Date.now;
-    this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.#sleep = options.sleep ?? schlafen;
+    this.#anfrageZeitMs = options.anfrageZeitMs ?? ANFRAGE_ZEIT_MS;
     this.#maxBytes = options.maxBytes ?? AMAZON_MAX_REPORT_BYTES;
   }
 
@@ -115,15 +129,20 @@ export class AmazonSpClient {
   }
 
   /** Alle fertigen Settlement Reports, die Amazon noch bereithält, über alle Seiten */
-  async settlementReports(): Promise<AmazonSettlementReportInfo[]> {
+  async settlementReports(signal?: AbortSignal): Promise<AmazonSettlementReportInfo[]> {
     const all: AmazonSettlementReportInfo[] = [];
     let query = new URLSearchParams({ reportTypes: AMAZON_SETTLEMENT_REPORT_TYPE, processingStatuses: "DONE", pageSize: "100" });
     for (let page = 0; ; page++) {
       if (page >= MAX_PAGES) throw new AmazonSpApiError("Zu viele Seiten in der Liste der Reports", "sonstig", 0, REPORTS_PATH);
-      const result = await this.#json(`${REPORTS_PATH}?${query}`, listSchema);
+      const result = await this.#json(`${REPORTS_PATH}?${query}`, listSchema, signal);
       for (const r of result.reports) {
         if (r.processingStatus === "DONE" && r.reportDocumentId)
-          all.push({ reportId: r.reportId, reportDocumentId: r.reportDocumentId, createdTime: r.createdTime });
+          all.push({
+            reportId: r.reportId,
+            reportDocumentId: r.reportDocumentId,
+            createdTime: r.createdTime,
+            ...(r.dataStartTime ? { dataStartTime: r.dataStartTime } : {}),
+          });
       }
       if (!result.nextToken) return all;
       // Folgeseiten nur mit nextToken; jeder weitere Parameter lässt die Anfrage scheitern (getReports)
@@ -132,15 +151,23 @@ export class AmazonSpClient {
   }
 
   /** Die Datei eines Reports, entpackt; eine abgelaufene URL holt der Client einmal neu */
-  async download(reportDocumentId: string): Promise<Uint8Array> {
+  async download(reportDocumentId: string, signal?: AbortSignal): Promise<Uint8Array> {
     const path = `/reports/2021-06-30/documents/${encodeURIComponent(reportDocumentId)}`;
     for (let versuch = 0; ; versuch++) {
-      const doc = await this.#json(path, documentSchema);
+      const doc = await this.#json(path, documentSchema, signal);
+      const dateiSignal = this.#anfrageSignal(signal);
+      const nichtErreichbar = (cause: unknown) =>
+        this.#abbruch(
+          cause,
+          signal,
+          "report-datei",
+          () => new AmazonSpApiError(`Report-Datei nicht erreichbar: ${networkErrorText(cause)}`, "sonstig", 0, "report-datei", { cause }),
+        );
       let response: Response;
       try {
-        response = await this.#fetch(doc.url);
+        response = await this.#fetch(doc.url, { signal: dateiSignal });
       } catch (cause) {
-        throw new AmazonSpApiError(`Report-Datei nicht erreichbar: ${networkErrorText(cause)}`, "sonstig", 0, "report-datei", { cause });
+        throw nichtErreichbar(cause);
       }
       // S3 antwortet auf eine abgelaufene vorsignierte URL mit 403 (bzw. 400)
       if ((response.status === 403 || response.status === 400) && versuch === 0) {
@@ -149,7 +176,13 @@ export class AmazonSpClient {
       }
       if (!response.ok) throw new AmazonSpApiError(`Report-Datei nicht ladbar (HTTP ${response.status})`, "sonstig", response.status, "report-datei");
       if (Number(response.headers.get("content-length") ?? 0) > this.#maxBytes) throw this.#zuGross();
-      let bytes: Uint8Array = new Uint8Array(await response.arrayBuffer());
+      let buffer: ArrayBuffer;
+      try {
+        buffer = await response.arrayBuffer();
+      } catch (cause) {
+        throw nichtErreichbar(cause);
+      }
+      let bytes: Uint8Array = new Uint8Array(buffer);
       if (bytes.length > this.#maxBytes) throw this.#zuGross();
       if (doc.compressionAlgorithm === "GZIP") bytes = gunzipSync(bytes);
       if (bytes.length > this.#maxBytes) throw this.#zuGross();
@@ -161,7 +194,7 @@ export class AmazonSpClient {
     return new AmazonSpApiError("Die Report-Datei ist größer als 20 MB.", "sonstig", 0, "report-datei");
   }
 
-  async #accessToken(): Promise<string> {
+  async #accessToken(signal?: AbortSignal): Promise<string> {
     if (this.#token && this.#now() < this.#token.expiresAt) return this.#token.value;
     const body = new URLSearchParams({
       grant_type: "refresh_token",
@@ -169,11 +202,16 @@ export class AmazonSpClient {
       client_id: this.#clientId,
       client_secret: this.#clientSecret,
     });
-    const response = await this.#send(this.#tokenUrl, "lwa", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8", accept: "application/json" },
-      body: body.toString(),
-    });
+    const response = await this.#send(
+      this.#tokenUrl,
+      "lwa",
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8", accept: "application/json" },
+        body: body.toString(),
+      },
+      signal,
+    );
     const token = tokenSchema.safeParse(await response.json().catch(() => null));
     if (!token.success) throw new AmazonSpApiError("Unerwartete Antwort von Amazon beim Anmelden", "sonstig", response.status, "lwa");
     // Eine Minute Reserve, damit ein Token nicht mitten im Abruf abläuft
@@ -181,12 +219,13 @@ export class AmazonSpClient {
     return token.data.access_token;
   }
 
-  async #json<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  async #json<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
     const request = async () =>
       this.#send(
         `${this.#baseUrl}${path}`,
         path,
-        { method: "GET", headers: { "x-amz-access-token": await this.#accessToken(), accept: "application/json" } },
+        { method: "GET", headers: { "x-amz-access-token": await this.#accessToken(signal), accept: "application/json" } },
+        signal,
         true,
       );
     let response = await request();
@@ -202,7 +241,7 @@ export class AmazonSpClient {
     try {
       json = await response.json();
     } catch (cause) {
-      throw new AmazonSpApiError("Antwort von Amazon ist kein JSON", "sonstig", response.status, path, { cause });
+      throw this.#abbruch(cause, signal, path, () => new AmazonSpApiError("Antwort von Amazon ist kein JSON", "sonstig", response.status, path, { cause }));
     }
     const parsed = schema.safeParse(json);
     if (!parsed.success)
@@ -210,25 +249,51 @@ export class AmazonSpClient {
     return parsed.data;
   }
 
+  /** Signal des Aufrufers (Abbruch, Zeitgrenze des Abrufs) zusammen mit der Zeitgrenze dieser einen Anfrage */
+  #anfrageSignal(signal?: AbortSignal): AbortSignal {
+    const zeit = AbortSignal.timeout(this.#anfrageZeitMs);
+    return signal ? AbortSignal.any([signal, zeit]) : zeit;
+  }
+
+  /**
+   * Was ein fehlgeschlagener Aufruf wirft: bei Abbruch von außen das Signal selbst, bei Zeitgrenze der Anfrage die Art
+   * „zeitgrenze“, sonst `sonst()`. Beides ist kein Netzwerkfehler und wird nicht wiederholt.
+   */
+  #abbruch(cause: unknown, signal: AbortSignal | undefined, path: string, sonst: () => AmazonSpApiError): unknown {
+    if (signal?.aborted) return signal.reason;
+    if (cause instanceof DOMException && cause.name === "TimeoutError")
+      return new AmazonSpApiError(`Amazon antwortet nicht (nach ${Math.round(this.#anfrageZeitMs / 1000)} Sekunden)`, "zeitgrenze", 0, path, { cause });
+    return sonst();
+  }
+
   /** Eine Anfrage mit Wiederholung; `allow403` gibt ein 403 zurück, damit der Aufrufer das Token erneuern kann */
-  async #send(url: string, path: string, init: RequestInit, allow403 = false): Promise<Response> {
+  async #send(url: string, path: string, init: RequestInit, signal?: AbortSignal, allow403 = false): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(url, init);
+        response = await this.#fetch(url, { ...init, signal: this.#anfrageSignal(signal) });
       } catch (cause) {
+        const fehler = this.#abbruch(
+          cause,
+          signal,
+          path,
+          () => new AmazonSpApiError(`Amazon nicht erreichbar: ${networkErrorText(cause)}`, "sonstig", 0, path, { cause }),
+        );
+        if (!(fehler instanceof AmazonSpApiError && fehler.art === "sonstig")) throw fehler;
         if (attempt < MAX_RETRIES) {
-          await this.#sleep(backoff(attempt));
+          await this.#sleep(backoff(attempt), signal);
+          signal?.throwIfAborted();
           continue;
         }
-        throw new AmazonSpApiError(`Amazon nicht erreichbar: ${networkErrorText(cause)}`, "sonstig", 0, path, { cause });
+        throw fehler;
       }
       if (response.ok || (allow403 && response.status === 403)) return response;
       const body = await response.text().catch(() => "");
       // 429 wiederholt der Client nicht: Die Wartezeit steuert der Aufrufer (der Abruf wartet und zeigt es an); kurze
       // Wiederholungen helfen bei etwa einem Aufruf je Minute nicht.
       if (response.status !== 429 && RETRY_STATUSES.has(response.status) && attempt < MAX_RETRIES) {
-        await this.#sleep(parseRetryAfter(response.headers.get("retry-after"), this.#now()) ?? backoff(attempt));
+        await this.#sleep(parseRetryAfter(response.headers.get("retry-after"), this.#now()) ?? backoff(attempt), signal);
+        signal?.throwIfAborted();
         continue;
       }
       const art: AmazonSpFehlerArt =
@@ -252,11 +317,26 @@ export class AmazonSpClient {
   }
 }
 
+/** Wartet `ms`; endet sofort, wenn `signal` ausgelöst wird (der Aufrufer prüft es danach) */
+function schlafen(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(fertig, ms);
+    function fertig() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", fertig);
+      resolve();
+    }
+    signal?.addEventListener("abort", fertig, { once: true });
+  });
+}
+
 const PREFIX: Record<AmazonSpFehlerArt, string> = {
   zugang:
     "Amazon nimmt den Zugang nicht an: Client-ID, Client-Secret oder Refresh-Token stimmen nicht, oder die Autorisierung ist abgelaufen (im Solution Provider Portal neu autorisieren)",
   rolle: "Amazon verweigert den Zugriff auf die Settlement Reports: Der App fehlt die Rolle „Finance and Accounting“",
   drosselung: "Amazon drosselt die Abrufe (zu viele Anfragen)",
+  zeitgrenze: "Amazon antwortet nicht",
   sonstig: "",
 };
 

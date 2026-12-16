@@ -14,14 +14,33 @@ export function mixeNachVerrechnungen(
   zeilen: readonly { counterInvoiceId: string; amount: number }[],
   gegen: Map<string, InvoiceTotals>,
 ): InvoiceTotals[] {
-  const netto = new Map<string, number>();
-  const staende: InvoiceTotals[] = [];
-  for (const z of zeilen) {
-    netto.set(z.counterInvoiceId, (netto.get(z.counterInvoiceId) ?? 0) + z.amount);
-    const weg = [...netto].filter(([, betrag]) => betrag > 0).flatMap(([id, betrag]) => paidTaxShares(gegen.get(id) ?? totals, betrag));
-    staende.push(weg.length > 0 ? ohneSteueranteile(totals, weg) : totals);
-  }
+  const staende = zeilen.map((_, i) => {
+    const weg = [...verrechnetJeGegenrechnung(zeilen.slice(0, i + 1))].flatMap(([id, betrag]) => paidTaxShares(gegen.get(id) ?? totals, betrag));
+    return weg.length > 0 ? ohneSteueranteile(totals, weg) : totals;
+  });
   return staende.length > 0 ? [staende.at(-1)!, ...staende.slice(0, -1)] : [totals];
+}
+
+/**
+ * Was je Gegenrechnung verrechnet bleibt: die Zeilen zusammengezählt, die Gegenzeile einer Aufhebung abgezogen, nur über 0.
+ * Die eine Regel für den Mix nach Verrechnungen (mixeNachVerrechnungen) und den offenen Teil einer Korrektur (offene-posten.ts):
+ * Beide müssen gleich runden, sonst verschiebt eine Ausbuchung einen Cent zwischen den Sätzen (#2136).
+ */
+export function verrechnetJeGegenrechnung(zeilen: readonly { counterInvoiceId: string; amount: number }[]): Map<string, number> {
+  const netto = new Map<string, number>();
+  for (const z of zeilen) netto.set(z.counterInvoiceId, (netto.get(z.counterInvoiceId) ?? 0) + z.amount);
+  return new Map([...netto].filter(([, betrag]) => betrag > 0));
+}
+
+/** Verrechnungszeilen der Rechnungen in der Reihenfolge, in der sie entstanden sind (die Gegenzeile einer Aufhebung danach) */
+export async function verrechnungsZeilen(ids: readonly string[], q: Db | Tx): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number }[]> {
+  if (ids.length === 0) return [];
+  const s = schema.invoiceSettlements;
+  return q
+    .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount })
+    .from(s)
+    .where(inArray(s.invoiceId, [...ids]))
+    .orderBy(asc(s.createdAt), asc(s.id));
 }
 
 /**
@@ -46,13 +65,7 @@ export function mixNachKorrekturen(totals: InvoiceTotals, korrekturen: readonly 
  */
 export async function mixNachVerrechnungen(totals: Map<string, InvoiceTotals>, q: Db | Tx): Promise<Map<string, InvoiceTotals[]>> {
   const ids = [...totals.keys()];
-  if (ids.length === 0) return new Map();
-  const s = schema.invoiceSettlements;
-  const rows = await q
-    .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount })
-    .from(s)
-    .where(inArray(s.invoiceId, ids))
-    .orderBy(asc(s.createdAt), asc(s.id));
+  const rows = await verrechnungsZeilen(ids, q);
   if (rows.length === 0) return new Map();
   const gegen = await invoiceTotalsById([...new Set(rows.map((r) => r.counterInvoiceId))], q);
   const out = new Map<string, InvoiceTotals[]>();

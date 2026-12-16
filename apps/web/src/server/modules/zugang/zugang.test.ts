@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-start/server", () => ({
   setResponseStatus: (status: number) => {
     request.status = status;
   },
+  setResponseHeader: () => {},
 }));
 
 describe.skipIf(!testDatabaseUrl)("Zugang der Steuerberatung (Postgres)", () => {
@@ -222,18 +223,21 @@ describe.skipIf(!testDatabaseUrl)("Zugang der Steuerberatung (Postgres)", () => 
     await expect(zugang.removeAccount(ownerId, ownerId)).rejects.toThrow(/Inhabers/);
   });
 
-  it("über Better Auth ändert niemand sein Konto (update-user): das schriebe ohne Akteur und an der Rollenprüfung vorbei", async () => {
+  it("über Better Auth ändert niemand sein Konto (update-user, change-email): das schriebe ohne Akteur und an der Rollenprüfung vorbei", async () => {
     const { token } = await invite();
     const stb = await signUp("profil@example.de", { "x-haben-einladung": token });
-    for (const cookie of [stb.cookie, ownerCookie]) {
-      const response = await auth().handler(
-        new Request("http://localhost:3000/api/auth/update-user", {
+    const post = (pfad: string, cookie: string, body: object) =>
+      auth().handler(
+        new Request(`http://localhost:3000/api/auth/${pfad}`, {
           method: "POST",
           headers: { cookie, origin: "http://localhost:3000", "content-type": "application/json" },
-          body: JSON.stringify({ name: "Anders", image: "https://example.de/bild.png" }),
+          body: JSON.stringify(body),
         }),
       );
-      expect(response.status).toBe(403);
+    for (const cookie of [stb.cookie, ownerCookie]) {
+      // Gesperrt vor dem Endpunkt (disabledPaths aus @speicherstadt/auth-baseline)
+      expect((await post("update-user", cookie, { name: "Anders", image: "https://example.de/bild.png" })).status).toBe(404);
+      expect((await post("change-email", cookie, { newEmail: "anders@example.de" })).status).toBe(404);
     }
     expect(await sql`select name, image from "user" where id in (${stb.id}, ${ownerId}) order by role`).toEqual([
       { name: "inhaber", image: null },

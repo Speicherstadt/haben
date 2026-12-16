@@ -3,9 +3,11 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 type Sent = {
   to: string;
+  cc?: string;
   bcc?: string;
   replyTo?: string;
   subject: string;
@@ -19,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
   let mail: typeof import("../mail/mail.ts");
   let invoices: typeof import("./index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let contactPersons: typeof import("../stammdaten/contact-persons.ts");
   let dunning: typeof import("./dunning.ts");
   let recurring: typeof import("./recurring.ts");
   let sql: postgres.Sql;
@@ -34,6 +37,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     mail = await import("../mail/mail.ts");
     invoices = await import("./index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    contactPersons = await import("../stammdaten/contact-persons.ts");
     dunning = await import("./dunning.ts");
     recurring = await import("./recurring.ts");
     mail.setMailTransportForTests(() => {
@@ -125,7 +129,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
       body: draft.body,
       copyToMe: true,
     });
-    expect(result).toEqual({ ok: true, error: null });
+    expect(result).toEqual({ ok: true, error: null, sentFolderError: null });
     expect(sent[0]).toMatchObject({
       to: "buchhaltung@nordwerk.example, chef@nordwerk.example",
       bcc: "rechnung@testfirma.example",
@@ -140,6 +144,94 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(await invoiceMail.invoicesSentByMail()).toEqual(new Set([invoiceId]));
     const [log] = await sql`select attachments from mail_log`;
     expect(log!.attachments).toEqual(["Rechnung-2026-001.pdf"]);
+  });
+
+  it("hält Kontakte aus einem Umzug, die nur email und telefon tragen, versendbar (#912)", async () => {
+    // Vor #912 schrieben die Umzüge aus sevDesk, Lexware Office, FastBill und MOCO nur diese Texte
+    await sql`update contacts set kommunikation = '[]' where id = ${contactId}`;
+    const xr = await finalInvoice("xrechnung-cii");
+    const [row] = await sql`select buyer from invoices where id = ${xr}`;
+    expect(row!.buyer).toMatchObject({ email: "buchhaltung@nordwerk.example", kontaktEmail: "buchhaltung@nordwerk.example" });
+    expect((await invoiceMail.invoiceMailDraft(xr)).to).toBe("buchhaltung@nordwerk.example");
+  });
+
+  it.each([
+    { language: "de", name: "Mara Beispiel" },
+    { language: "de", name: "" },
+    { language: "en", name: "Mara Beispiel" },
+  ] as const)("setzt {ansprechpartner} aus dem Beleg ein, auch in der Mahnung: $language „$name“", async ({ language, name }) => {
+    const quotes = await import("./quotes.ts");
+    const person = await contactPersons.createContactPerson(actor, contactId, { name: "Mara Beispiel", email: "", telefon: "", funktion: "" });
+    const data = {
+      contactId,
+      contactPersonId: name ? person : null,
+      language,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: null,
+      intro: "Hallo {ansprechpartner}!",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 as const }],
+    };
+    const vorlage = { subject: "Für {ansprechpartner}", body: data.intro };
+    await mail.saveMailSettings(actor, {
+      ...settings,
+      templates: { [`rechnung:${language}`]: vorlage, [`angebot:${language}`]: vorlage, "mahnung:de": vorlage },
+    });
+    const draft = await invoices.createDraft(actor, { ...data, paymentTermDays: 14, format: "zugferd" });
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const angebot = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, { ...data, validUntil: "2026-09-30" })).id);
+    await contactPersons.updateContactPerson(actor, person, { name: "Mara Neuername" });
+    expect((await dunning.dunningDraft(rechnung.id, "2026-10-15"))?.invoice.ansprechpartner).toBe(name);
+    const eingabe = {
+      invoiceId: rechnung.id,
+      level: 1 as const,
+      dueDate: "2026-10-25",
+      fee: 0,
+      flatFee: false,
+      interest: null,
+      intro: data.intro,
+      closing: "An {ansprechpartner}.",
+    };
+    if (!name) {
+      const leer = { ...eingabe, intro: "{ansprechpartner}" };
+      await expect(dunning.createDunning(actor, leer, "2026-10-15")).rejects.toThrow(/Einleitung/);
+      await expect(dunning.dunningDraftPdf(leer, "2026-10-15")).rejects.toThrow(/Einleitung/);
+    }
+    const mahnung = await dunning.createDunning(actor, eingabe, "2026-10-15");
+    const body = `Hallo ${name}!`;
+    for (const brief of [rechnung, angebot, mahnung]) expect(brief.intro).toBe(body);
+    expect(mahnung.closing).toBe(`An ${name}.`);
+    const erwartet = { subject: `Für ${name}`, body };
+    expect(await invoiceMail.invoiceMailDraft(rechnung.id)).toMatchObject(erwartet);
+    expect(await invoiceMail.quoteMailDraft(angebot.id)).toMatchObject(erwartet);
+    expect(await invoiceMail.dunningMailDraft(mahnung.id)).toMatchObject(erwartet);
+  });
+
+  it("schickt die Kopie an den Ansprechpartner nur mit Haken (#912)", async () => {
+    const person = await contactPersons.createContactPerson(actor, contactId, {
+      name: "Mara Beispiel",
+      email: "mara@nordwerk.example",
+      telefon: "",
+      funktion: "Einkauf",
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId,
+      contactPersonId: person,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
+    });
+    const id = (await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).id;
+    await mail.saveMailSettings(actor, settings);
+    await invoiceMail.sendInvoiceMail(actor, id, { to: "buchhaltung@nordwerk.example", subject: "x", body: "y" });
+    expect(sent[0]!.cc).toBeUndefined();
+    await invoiceMail.sendInvoiceMail(actor, id, { to: "buchhaltung@nordwerk.example", subject: "x", body: "y", ansprechpartnerCopy: true });
+    expect(sent[1]!.cc).toBe("mara@nordwerk.example");
   });
 
   it("schlägt alle Adressen des Kontakts vor, auf der Rechnung steht nur die erste", async () => {
@@ -177,6 +269,52 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(contacts.contactSchema.parse({ ...base, email: " a@x.de ;b@x.de " }).email).toBe("a@x.de, b@x.de");
   });
 
+  it("setzt {absender} bei jedem Öffnen neu ein und lässt die bearbeitete Grußformel beim Versand stehen", async () => {
+    const vorlage = { subject: "Von {absender}", body: "Viele Grüße\n{absender}\n{firma}" };
+    await mail.saveMailSettings(actor, { ...settings, fromName: "Buchhaltung", templates: { "rechnung:de": vorlage, "mahnung:de": vorlage } });
+    const eins = await invoiceMail.invoiceMailDraft(invoiceId, " Mara Beispiel ");
+    expect(eins).toMatchObject({ subject: "Von Mara Beispiel", body: "Viele Grüße\nMara Beispiel\nTestfirma" });
+    expect((await invoiceMail.invoiceMailDraft(invoiceId, "Jan Muster")).subject).toBe("Von Jan Muster");
+    for (const name of ["", "  ", "konto@example.org"]) {
+      expect((await invoiceMail.invoiceMailDraft(invoiceId, name)).body).toBe("Viele Grüße\n\nTestfirma");
+    }
+    const mahnung = await dunning.createDunning(
+      actor,
+      { invoiceId, level: 1, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
+      "2026-10-15",
+    );
+    expect(await invoiceMail.dunningMailDraft(mahnung.id, "Jan Muster")).toMatchObject({
+      subject: "Von Jan Muster",
+      body: "Viele Grüße\nJan Muster\nTestfirma",
+    });
+    await invoiceMail.sendInvoiceMail(actor, invoiceId, { to: eins.to, subject: eins.subject, body: "Viele Grüße\nMara" });
+    expect(sent[0]).toMatchObject({ to: eins.to, subject: eins.subject, text: "Viele Grüße\nMara" });
+  });
+
+  it("setzt mehrzeilige Profilnamen in Betreff und Grußformel einzeilig ein", async () => {
+    await mail.saveMailSettings(actor, { ...settings, templates: { "rechnung:de": { subject: "Von {absender}", body: "Viele Grüße\n{absender}" } } });
+    expect(await invoiceMail.invoiceMailDraft(invoiceId, "Mara\r\n van  Hoven")).toMatchObject({
+      subject: "Von Mara van Hoven",
+      body: "Viele Grüße\nMara van Hoven",
+    });
+  });
+
+  it("bietet benannte Vorlagen mit eingesetzten Platzhaltern zur Wahl, die Vorgabe zuerst (#2501)", async () => {
+    await mail.saveMailSettings(actor, settings);
+    await mail.saveMailTemplates(actor, {
+      templates: {},
+      namedTemplates: [
+        { id: "w", name: "Wartung", kind: "rechnung", language: "de", subject: "Wartung {nummer}", body: "Die Wartung für {kunde} ist erledigt." },
+        { id: "e", name: "Maintenance", kind: "rechnung", language: "en", subject: "Maintenance", body: "Done" },
+      ],
+    });
+    const draft = await invoiceMail.invoiceMailDraft(invoiceId);
+    expect(draft.templates).toEqual([
+      { id: null, name: "Standard", subject: draft.subject, body: draft.body },
+      { id: "w", name: "Wartung", subject: `Wartung ${draft.subject.match(/\d{4}-\d{3}/)![0]}`, body: "Die Wartung für Nordwerk Software GmbH ist erledigt." },
+    ]);
+  });
+
   it("hängt bei XRechnung das XML an, nutzt eigene Vorlagen und lehnt Entwürfe und falsche Adressen ab", async () => {
     await mail.saveMailSettings(actor, {
       ...settings,
@@ -203,7 +341,11 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
 
     // Fehler des Servers landen im Protokoll, nicht als Ausnahme
     fail = true;
-    expect(await invoiceMail.sendInvoiceMail(actor, xr, { to: "a@example.com", subject: "s", body: "b" })).toEqual({ ok: false, error: "Postfach voll" });
+    expect(await invoiceMail.sendInvoiceMail(actor, xr, { to: "a@example.com", subject: "s", body: "b" })).toEqual({
+      ok: false,
+      error: "Postfach voll",
+      sentFolderError: null,
+    });
     expect((await invoiceMail.mailsForInvoice(xr))[0]).toMatchObject({ ok: false, error: "Postfach voll" });
     expect(await invoiceMail.invoicesSentByMail()).toEqual(new Set());
 
@@ -215,7 +357,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
 
   it("schickt Angebote mit PDF und eigenem Protokoll", async () => {
     const quotes = await import("./quotes.ts");
-    const draft = await quotes.createQuoteDraft(actor, {
+    const draft = await invoices.createQuoteDraft(actor, {
       contactId,
       issueDate: "2026-09-01",
       validUntil: "2026-09-30",
@@ -237,6 +379,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(await invoiceMail.sendQuoteMail(actor, quote.id, { to: prepared.to, subject: prepared.subject, body: prepared.body })).toEqual({
       ok: true,
       error: null,
+      sentFolderError: null,
     });
     expect(sent[0]!.attachments!.map((a) => a.filename)).toEqual(["Angebot-AN-2026-001.pdf"]);
     expect(sent[0]!.replyTo).toBe("antworten@testfirma.example");
@@ -266,14 +409,14 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
       ...settings,
       templates: {
         "rechnung:de": { subject: "{art} {nummer} für {kunde}", body: "Hallo {kunde}" },
-        "angebot:en": { subject: "Our quote {nummer}", body: "" },
-        "storno:en": { subject: "Cancelled: {nummer}", body: "Dear {kunde}, please disregard invoice {nummer}." },
+        "angebot:en": { subject: "Our quote {nummer} from {absender}", body: "" },
+        "storno:en": { subject: "Cancelled: {nummer}", body: "Dear {kunde}, please disregard invoice {nummer}.\n{absender}" },
       },
     });
     const quote = await quotes.finalizeQuote(
       actor,
       (
-        await quotes.createQuoteDraft(actor, {
+        await invoices.createQuoteDraft(actor, {
           contactId: english.id,
           issueDate: "2026-09-01",
           validUntil: "2026-09-30",
@@ -286,10 +429,10 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
         })
       ).id,
     );
-    expect(quote.pdf?.subarray(0, 5).toString()).toBe("%PDF-");
-    const quoteMail = await invoiceMail.quoteMailDraft(quote.id);
+    expect((await pdfOf(quote)).subarray(0, 5).toString()).toBe("%PDF-");
+    const quoteMail = await invoiceMail.quoteMailDraft(quote.id, "Mara Beispiel");
     // Eigener Betreff auf Englisch, der Text bleibt beim Standard
-    expect(quoteMail.subject).toBe("Our quote AN-2026-001");
+    expect(quoteMail.subject).toBe("Our quote AN-2026-001 from Mara Beispiel");
     expect(quoteMail.body).toContain("our quote AN-2026-001 dated 1 Sept 2026 for €1,000.00. It is valid until 30 Sept 2026.");
 
     const draft = await quotes.quoteToInvoice(actor, quote.id, "2026-09-10");
@@ -299,13 +442,40 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     // Die deutsche Vorlage gilt nicht für englische Rechnungen; ohne englische Rechnungsvorlage der Standardtext
     expect(invoiceDraft.subject).toBe("Invoice 2026-002 from Testfirma");
     expect(invoiceDraft.body).toContain("please find attached Invoice 2026-002 dated 10 Sept 2026 for €1,000.00, payable by 24 Sept 2026.");
+    // Der Anhang heißt in der Sprache der Rechnung (#2400)
+    expect(invoiceDraft.attachments).toEqual(["Invoice-2026-002.pdf"]);
 
     const storno = await invoices.cancelInvoice(actor, invoice.id, "2026-09-11");
     expect(storno.language).toBe("en");
     // Eigene englische Vorlage für Stornos
-    expect(await invoiceMail.invoiceMailDraft(storno.id)).toMatchObject({
+    expect(await invoiceMail.invoiceMailDraft(storno.id, "Jan Muster")).toMatchObject({
       subject: "Cancelled: 2026-003",
-      body: "Dear Harbour Labs Ltd, please disregard invoice 2026-003.",
+      body: "Dear Harbour Labs Ltd, please disregard invoice 2026-003.\nJan Muster",
+      attachments: ["Cancellation-invoice-2026-003.pdf"],
+    });
+    // Abschlagsrechnung auf Englisch: Belegart in Betreff und Anhang aus der Variante, nicht „Invoice“ (#2400)
+    const partial = await invoices.finalizeInvoice(
+      actor,
+      (
+        await invoices.createDraft(actor, {
+          contactId: english.id,
+          issueDate: "2026-09-12",
+          serviceFrom: null,
+          serviceTo: null,
+          paymentTermDays: 14,
+          format: "zugferd",
+          note: "",
+          taxTreatment: "drittland",
+          language: "en",
+          variant: "abschlag",
+          lines: [{ description: "1st instalment", quantity: 1000, unit: "Psch.", unitPrice: 30_000, taxRate: 0 }],
+        })
+      ).id,
+      kleinunternehmerStand,
+    );
+    expect(await invoiceMail.invoiceMailDraft(partial.id)).toMatchObject({
+      subject: `Partial invoice ${partial.number} from Testfirma`,
+      attachments: [`Partial-invoice-${partial.number}.pdf`],
     });
     // Deutsche Rechnungen nutzen weiter die eigene Vorlage
     expect((await invoiceMail.invoiceMailDraft(invoiceId)).subject).toBe("Rechnung 2026-001 für Nordwerk Software GmbH");
@@ -423,9 +593,10 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(run).toMatchObject({ created: 1, finalized: 1, mailed: 0 });
     expect(run.errors[0]).toMatch(/festgeschrieben, E-Mail nicht gesendet: Es ist kein E-Mail-Zugang/);
 
-    await mail.saveMailSettings(actor, settings);
+    await mail.saveMailSettings(actor, { ...settings, templates: { "rechnung:de": { subject: "", body: "Viele Grüße\n{absender}\n{firma}" } } });
     run = await recurring.runDueRecurring("2026-11-01", kleinunternehmerStand);
     expect(run).toMatchObject({ created: 1, finalized: 1, mailed: 1, errors: [] });
+    expect(sent[0]!.text).toBe("Viele Grüße\n\nTestfirma");
     expect(sent[0]).toMatchObject({ to: "buchhaltung@nordwerk.example", subject: "Rechnung 2026-003 von Testfirma" });
     const [row] = await sql`select last_error from recurring_invoices where id = ${vorlage.id}`;
     expect(row!.last_error).toBeNull();

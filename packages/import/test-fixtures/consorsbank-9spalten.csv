@@ -1,0 +1,10 @@
+Konto;Inhaber;Exportdatum
+987654321;Max Mustermann;01.02.2026, 00:00:00
+
+Saldo;Währung für Saldo;Datum;max. Verfügungsrahmen;Währung für max. Verfügungsrahmen
+2.150,00;EUR;31.01.2026;3.000,00;EUR
+Buchung ;Valuta;Sender / Empfänger;IBAN;BIC;Buchungstext;Verwendungszweck;Betrag;Währung
+31.01.2026;31.01.2026;Musterfirma GmbH;DE89370400440532013000;COBADEFFXXX;Lastschrift (Einzugsermächtigung);Beitrag 01/2026;-49,00;EUR
+31.01.2026;02.02.2026;Vermieter Beispiel;DE02120300000000202051;BYLADEM1001;Dauerauftrag;Miete 01/2026;-800,00;EUR
+30.01.2026;30.01.2026;;;; Gebühren;Kontoführungsentgelt;-3,90;EUR
+28.01.2026;28.01.2026;Kunde Nord AG;DE02500105170137075030;INGDDEFFXXX;EURO-Überweisung;Rechnung 2026-001;1.500,00;EUR

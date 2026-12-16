@@ -32,7 +32,7 @@ export function hinweise(commits: Commit[]): string {
 }
 
 /** Wofür es erst einen Release Candidate braucht (Skill `release`, Schritt 2) */
-export const NUR_MIT_RC = [/^apps\/web\/drizzle\/[^/]+\.sql$/, /^packages\/(elster|gobd-kern)\//];
+export const NUR_MIT_RC = [/^apps\/web\/drizzle\/[^/]+\.sql$/, /^packages\/elster\//];
 
 export type Art = { vorschlag: string; grund: string };
 

@@ -16,9 +16,11 @@ import { env } from "../../env.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
+import { MAX_LIEFERANSCHRIFTEN } from "../../../lib/invoice.ts";
+import { deliveryAddressSchema } from "../stammdaten/index.ts";
 import { importVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
 import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
-import { finish, latestImportFor, importControllersFor, refreshImportRuns } from "./umzug-lauf.ts";
+import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 
 export { LexofficeError } from "./umzug-gemeinsam.ts";
 
@@ -98,7 +100,7 @@ async function launchImport(
 
   // Diese beiden Meldungen gehörten schon zur Lexware-Office-Verbindung.
 
-  for (const source of ["sevdesk", "fastbill"] as const) {
+  for (const source of ["sevdesk", "fastbill", "moco"] as const) {
     if ((await latestImportFor(source))?.status === "laeuft") throw new LexofficeError(`Ein Abruf aus ${LEGACY_SOURCE[source].product} läuft bereits.`);
   }
 
@@ -153,7 +155,7 @@ export function cancelImport(id: string): boolean {
 async function sammleBelegliste(
   client: LexofficeSource,
   progress: LexofficeImportProgress,
-  save: (force?: boolean) => Promise<void>,
+  save: Save,
 ): Promise<{ id: string; type: string; number: string }[]> {
   const listed: { id: string; type: string; number: string }[] = [];
   let drafts = 0;
@@ -172,12 +174,7 @@ async function sammleBelegliste(
 }
 
 async function runImport(actor: string, importId: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal) {
-  let lastSave = 0;
-  const save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
-    await db.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+  const save = progressSaver(db, importId, progress);
 
   // 1. Kontakte: vorhandene über die Lexoffice-ID überspringen, gleichnamige ohne ID verknüpfen
   await importContacts(actor, client, progress, signal, save);
@@ -270,6 +267,10 @@ async function importContacts(actor: string, client: LexofficeSource, progress: 
         land: contact.land,
         email: contact.email,
         ustId: contact.ustId,
+        // Lieferadressen aus Lexware Office als gespeicherte Lieferanschriften, ohne Vorgabe (#913). Lexware Office gibt keine
+        // Form der PLZ und keine Längen vor; nur gültige und höchstens so viele, wie die Liste fasst, sonst scheitert jedes
+        // spätere Speichern der Liste und die Übernahme in eine andere Instanz
+        lieferanschriften: contact.lieferanschriften.filter((a) => deliveryAddressSchema.safeParse(a).success).slice(0, MAX_LIEFERANSCHRIFTEN),
         archivedAt: contact.archived ? new Date() : null,
       });
       progress.contacts += 1;

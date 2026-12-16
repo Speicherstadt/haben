@@ -96,7 +96,7 @@ function veraltet(alle: Instanz[], gewaehlt: Instanz[], urls: string[]): [string
  * Schreibt erst jede neue .env in eine Datei daneben und ersetzt dann alle mit rename: Scheitert das Schreiben bei
  * einer Instanz, bleibt jede .env, wie sie war
  */
-async function ersetzen(dateien: { dir: string; text: string }[]): Promise<void> {
+export async function ersetzen(dateien: { dir: string; text: string }[]): Promise<void> {
   const neu = (dir: string) => join(dir, ".env.firmen-neu");
   try {
     for (const { dir, text } of dateien) await envSchreiben(neu(dir), text);

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
+import { siegelFormate } from "./test-siegel-formate.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
@@ -52,7 +53,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         company: await sql`select to_jsonb(company) - 'invoice_intro' - 'quote_intro' as value from company`,
         audit: await sql`select * from audit_log order by seq`,
         entries: await sql`select * from journal_entries order by id`,
-        lines: await sql`select * from journal_lines order by id`,
+        lines: await sql`select to_jsonb(l) as value from journal_lines l order by id`,
       };
       const original = before.audit.find((row) => row.table_name === "company" && row.action === "INSERT")!;
       expect(original.actor).toBe("system:setup");
@@ -62,9 +63,10 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       expect(await sql`select firmendaten_gespeichert_at from company`).toEqual([{ firmendaten_gespeichert_at: null }]);
       // Spätere Migrationen ergänzen Spalten für Navigation (#504), Vorsteuerabzug (#852), Archivsuche (#617),
       // Gründungsdatum (#717), den Zähler je Kunde (#1426), den Mindestbestand (#1381), die abweichende Postanschrift (#923),
-      // den eigenen Satz unter der Summe (#1211) und den Lohn in der Liquiditätsvorschau (#1381); sonst bleibt alles gleich.
+      // den eigenen Satz unter der Summe (#1211), den Lohn in der Liquiditätsvorschau (#1381), die WEEE-Reg.-Nr. (#1986), das Nummernformat der Lieferscheine (#2479), „Regelbesteuerung ab“ (#2772), die Sphären (#497) und den Beginn des Wirtschaftsjahres (#2880);
+      // sonst bleibt alles gleich.
       expect(
-        await sql`select nav_color, nav_logo, ohne_vorsteuerabzug, archive_search, founded_on, mindestbestand, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn from company`,
+        await sql`select nav_color, nav_logo, ohne_vorsteuerabzug, archive_search, founded_on, mindestbestand, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn, weee_nummer, delivery_note_number_format, regelbesteuerung_ab, wirtschaftsjahr_beginn, sphaeren from company`,
       ).toEqual([
         {
           nav_color: null,
@@ -80,6 +82,11 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           zahlungssatz: "",
           schlusssatz_angebot: "",
           liquiditaet_lohn: null,
+          weee_nummer: "",
+          delivery_note_number_format: "LS-{JJJJ}-{NNN}",
+          regelbesteuerung_ab: null,
+          sphaeren: false,
+          wirtschaftsjahr_beginn: 1,
         },
       ]);
       expect(
@@ -87,13 +94,17 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           - 'archive_search' - 'founded_on' - 'invoice_counter_per_customer' - 'quote_counter_per_customer'
           - 'extraction_paused' - 'extraction_max_tokens_per_request' - 'extraction_requests_per_minute' - 'extraction_tokens_per_minute' - 'extraction_max_parallel'
           - 'mindestbestand' - 'postanschrift_adresszusatz' - 'postanschrift_strasse' - 'postanschrift_plz' - 'postanschrift_ort'
-          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' as value from company`,
+          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' - 'regelbesteuerung_ab' - 'bilanz_ab_jahr' - 'bilanz_einstieg' - 'wirtschaftsjahr_beginn' - 'sphaeren' as value from company`,
       ).toEqual(before.company);
+      expect(await sql`select bilanz_ab_jahr,bilanz_einstieg from company`).toEqual([{ bilanz_ab_jahr: null, bilanz_einstieg: null }]);
       // Bisherige Einträge unverändert; neu sind nur die Zeile der Prüfung beim Update (Migration 0275, #1116) und das
       // Briefkopf-Profil mit dem bisherigen Layout für die eingerichtete Firma (Migration 0312, #113)
       // Dazu der Nachtrag von vat_items_since, das 0138 vor seinem Audit-Trigger anlegt, mit Hinweis (Migration 0339, #861)
-      // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038)
+      // und der Stichtag der Hashes von PDF und XML (Migration 0356, #2038); dann die Formate der Siegel und, wenn es
+      // schon Siegel gab, der Hinweis auf ihre Umstellung (Migration 0480, #2780)
       const audit = await sql`select * from audit_log order by seq`;
+      const { formate, spaeter } = await siegelFormate(sql);
+      const [{ bestand }] = (await sql`select count(*)::int as bestand from seals where format = 0`) as unknown as [{ bestand: number }];
       expect(audit.slice(0, before.audit.length)).toEqual(before.audit);
       expect(audit.slice(before.audit.length).map((a) => [a.table_name, a.action])).toEqual([
         ["journal_umstellung", "INSERT"],
@@ -101,18 +112,24 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ["vat_items_since", "INSERT"],
         ["audit_chain", "INSERT"],
         ["audit_hash_since", "INSERT"],
+        ...Array.from({ length: formate }, () => ["seal_formats", "INSERT"]),
+        ...(bestand > 0 ? [["seal_documents", "INSERT"]] : []),
+        // Spätere Formate und Arten legt je eine eigene Migration an (siegelFormate)
+        ...Array.from({ length: spaeter }, () => ["seal_formats", "INSERT"]),
       ]);
-      expect(await sql`select * from journal_entries order by id`).toEqual(before.entries);
-      expect(await sql`select * from journal_lines order by id`).toEqual(before.lines);
+      expect(await sql`select * from journal_entries order by id`).toEqual(before.entries.map((entry) => ({ ...entry, gbr_partner_number: null })));
+      expect(await sql`select to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung' as value from journal_lines l order by id`).toEqual(before.lines);
+      expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines`).toEqual([{ kost1: null, kost2: null, euer_gruppierung: null }]);
 
       const company = await import("../modules/stammdaten/company.ts");
+      const verlauf = await import("../modules/stammdaten/kleinunternehmer-verlauf.ts");
       const guard = await import("../modules/auswertungen/settings-guard.ts");
-      expect(await company.kleinunternehmerForYear(previousYear)).toBe(false);
-      expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+      expect(await verlauf.kleinunternehmerForYear(previousYear)).toBe(false);
+      expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
       const input = company.companySchema.parse(await company.loadCompany());
       await guard.saveCompany("neuer:inhaber", input, today);
-      expect(await company.kleinunternehmerForYear(previousYear)).toBe(false);
-      expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+      expect(await verlauf.kleinunternehmerForYear(previousYear)).toBe(false);
+      expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
       expect(await sql`select * from audit_log where seq <= ${before.audit.at(-1)!.seq} order by seq`).toEqual(before.audit);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     } finally {

@@ -1,6 +1,7 @@
 import { formatEuro } from "@haben/core";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { zaehlerText } from "../ListenFilter.tsx";
+import { ArchivFilter, ArchivFilterZuruecksetzen } from "./ArchivFilter.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { Icon } from "../Icon.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
@@ -11,52 +12,53 @@ import { YearSwitch } from "./YearSwitch.tsx";
 
 type Data = Awaited<ReturnType<typeof getDatevBookings>>;
 
-export function DatevBookings({ year, years, data, search }: { year: number; years: number[]; data: Data; search: ArchiveSearch }) {
-  const navigate = useNavigate();
-  const [term, setTerm] = useState(search.suche ?? "");
+export function DatevBookings({ year, years, gesamt, data, search }: { year: number; years: number[]; gesamt: number; data: Data; search: ArchiveSearch }) {
   const page = search.seite ?? 0;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
 
-  function onSearch(event: FormEvent) {
-    event.preventDefault();
-    void navigate({ to: "/archiv", search: { ...search, suche: term || undefined, seite: undefined } });
-  }
-
   return (
     <div className="stack">
+      <YearSwitch year={year} years={years} search={search} />
+      {gesamt > 0 && (
+        <ArchivFilter
+          search={search}
+          label="DATEV-Buchungen filtern"
+          suchfeld="Text, Belegnummer, Konto"
+          zaehler={zaehlerText(data.total, gesamt, ["Buchung", "Buchungen", "Buchungen"])}
+        >
+          <div className="chip-row" role="group" aria-label="Belegbezug">
+            <Link
+              to="/archiv"
+              activeProps={{}}
+              activeOptions={{ explicitUndefined: true }}
+              search={{ ...search, ohneBeleg: search.ohneBeleg ? undefined : true, aufladung: undefined, seite: undefined }}
+              className={search.ohneBeleg ? "chip active" : "chip"}
+              aria-current={search.ohneBeleg ? "page" : undefined}
+            >
+              Nur ohne passenden Beleg
+            </Link>
+            {(data.hatAufladung || search.aufladung) && (
+              <Link
+                to="/archiv"
+                activeProps={{}}
+                activeOptions={{ explicitUndefined: true }}
+                search={{ ...search, aufladung: search.aufladung ? undefined : true, ohneBeleg: undefined, seite: undefined }}
+                className={search.aufladung ? "chip active" : "chip"}
+                aria-current={search.aufladung ? "page" : undefined}
+              >
+                Aufladung ohne Bezug
+              </Link>
+            )}
+          </div>
+        </ArchivFilter>
+      )}
       <section className="card stack" aria-label={`DATEV-Buchungen ${year}`}>
-        <YearSwitch year={year} years={years} search={search} />
-        <div className="archive-filter" style={{ justifyContent: "space-between" }}>
-          <Link
-            to="/archiv"
-            activeProps={{}}
-            search={{ ...search, ohneBeleg: search.ohneBeleg ? undefined : true, aufladung: undefined, seite: undefined }}
-            className={search.ohneBeleg ? "chip active" : "chip"}
-            aria-current={search.ohneBeleg ? "page" : undefined}
-          >
-            Nur ohne passenden Beleg
-          </Link>
-          <Link
-            to="/archiv"
-            activeProps={{}}
-            search={{ ...search, aufladung: search.aufladung ? undefined : true, ohneBeleg: undefined, seite: undefined }}
-            className={search.aufladung ? "chip active" : "chip"}
-            aria-current={search.aufladung ? "page" : undefined}
-          >
-            Aufladung ohne Bezug
-          </Link>
-          <form onSubmit={onSearch} role="search">
-            <label className="search-box">
-              <span className="visually-hidden">Suchen</span>
-              <input value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Text, Belegnummer, Konto" />
-            </label>
-          </form>
-        </div>
         {data.rows.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            {data.total === 0 && !search.suche && !search.ohneBeleg
+            {!search.suche && !search.ohneBeleg && !search.aufladung && !page
               ? "Hier stehen die Buchungen eines DATEV-Stapels; übernimm ihn im Tab „Umzug“."
-              : "Keine Buchungen für diese Auswahl."}
+              : "Keine Buchungen für diese Auswahl."}{" "}
+            {(search.suche || search.ohneBeleg || search.aufladung || Boolean(page)) && <ArchivFilterZuruecksetzen search={search} />}
           </p>
         ) : (
           <ScrollBox label={`Buchungen des DATEV-Stapels ${year}`}>

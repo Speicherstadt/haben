@@ -36,6 +36,15 @@ describe("qrSvg", () => {
     expect(lesen(qrSvg(text)).text).toBe(text);
   });
 
+  it("kodiert einen Authenticator-Schlüssel mit vier Modulen Ruhezone", () => {
+    const text = "otpauth://totp/Haben:test%40example.de?secret=JBSWY3DPEHPK3PXP&issuer=Haben&digits=6&period=30";
+    const svg = qrSvg(text, 4);
+    const { version } = lesen(svg);
+    expect(lesen(svg).text).toBe(text);
+    expect(svg).toContain(`viewBox="0 0 ${4 * version + 25} ${4 * version + 25}"`);
+    expect(svg).toContain('d="M4 4h1v1h-1z');
+  });
+
   it("zeichnet ohne Rand, die Größe passt zur Version", () => {
     const svg = qrSvg("Rechnung 4711");
     const { version } = lesen(svg);

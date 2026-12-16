@@ -1,12 +1,17 @@
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer, EVATR_PORT } from "./durchlaeufe.ts";
-import { bestaetigen, gehe, kontrasteInThemes, kundeWaehlen, landWaehlen, lieferantWaehlen, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { bestaetigen, kontrasteInThemes, kundeWaehlen, landWaehlen, lieferantWaehlen, ohneAxeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { serverAufrufe } from "./warten.ts";
+import { gehe, mitServerAufrufen, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { TAX_TREATMENTS } from "@haben/core";
+import { pickOption } from "./pick-option.ts";
+import { nettoEintragen, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
+import { bezeichnungFeld } from "./positionen.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 
 /*
  * Bestätigung der USt-IdNr. beim BZSt am Kontakt (#1385), gegen einen nachgebauten eVatR-Dienst auf EVATR_PORT; nur die
@@ -55,9 +60,8 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await gehe(page, "/einstellungen");
       const firma = page.getByRole("form", { name: "Firmendaten" });
       await firma.getByLabel("USt-IdNr.").fill("DE136695976");
-      await firma.getByRole("button", { name: "Speichern" }).click();
+      await mitServerAufrufen(page, () => firma.getByRole("button", { name: "Speichern" }).click());
       await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-      await page.waitForLoadState("networkidle");
 
       // Anlegen: Die Kontaktseite fragt gleich, erst einfach, dann mit Name und Anschrift
       await gehe(page, "/kontakte/neu");
@@ -80,7 +84,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await expect(karte.getByText("Alle Abfragen (2)")).toBeVisible();
 
       // Die letzte Antwort als PDF (#1491)
-      const pdfLink = karte.getByRole("link", { name: /^PDF der Abfrage vom .*, mit Name und Anschrift$/ });
+      const pdfLink = karte.getByRole("link", { name: /^PDF der Abfrage vom .*, mit Name und Anschrift \(öffnet in neuem Tab\)$/ });
       const pdf = await page.request.get((await pdfLink.getAttribute("href")) ?? "");
       expect(pdf.headers()["content-type"]).toBe("application/pdf");
 
@@ -97,15 +101,15 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await page.getByRole("button", { name: "Speichern", exact: true }).click();
       await expect(karte.getByText("Alle Abfragen (4)")).toBeVisible();
       expect(dienst.anfragen.at(-1)).toMatchObject({ strasse: "Hauptplatz 2" });
-      await page.getByRole("button", { name: "Speichern", exact: true }).click();
+      await mitServerAufrufen(page, () => page.getByRole("button", { name: "Speichern", exact: true }).click());
       // Die Karte zeigt daneben noch ihre eigene Meldung; gemeint ist die des Formulars
       await expect(page.getByRole("form", { name: "Kontakt" }).getByRole("status")).toContainText("Gespeichert.");
-      await page.waitForLoadState("networkidle");
       expect(dienst.anfragen).toHaveLength(5);
 
-      // Die Karte ohne axe-Verstöße, am Desktop und am Handy, in allen Themes
+      // Die Karte ohne axe-Verstöße, am Desktop und am Handy, in allen Themes. Ganz unten gerollt: Sonst stellt der Router
+      // nach dem Neuladen die alte Lage her, und ein Feld halb unter dem Seitenkopf zählt als zu kleines Ziel
       const pfad = new URL(page.url()).pathname;
-      await ohneAxeVerstoesse(page, [pfad]);
+      await ohneAxeVerstoesse(page, [pfad], { unten: true });
       await kontrasteInThemes(page, [pfad]);
 
       // Nicht in den Zahlen der folgenden Tests
@@ -120,7 +124,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
   test("Kontakt: Wechsel zu einem anderen Kontakt und Verlassen der Seite lösen nichts aus (#1385)", async () => {
     const page = getPage();
     const dienst = await evatrAttrappe();
-    const sql = postgres(databaseUrlFuer(durchlauf), { max: 1 });
+    const sql = testClient(databaseUrlFuer(durchlauf), { max: 1 });
     const namen = ["Talblick GmbH", "Inland Werkstatt GmbH", "Seeblick GmbH"];
     try {
       // Nie bestätigt, wie aus einem Import: ohne Kontaktseite angelegt
@@ -144,7 +148,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1, name: "Talblick GmbH" })).toBeVisible();
       await expect(page.getByRole("region", { name: "Bestätigung beim BZSt" })).toContainText("Noch nicht bestätigt.");
-      await page.waitForLoadState("networkidle");
+      await warteAufSeite(page);
       expect(dienst.anfragen).toHaveLength(0);
 
       // Anlegen und gleich zu „Rechnung schreiben“, während das BZSt langsam antwortet: die neue Rechnung bleibt offen
@@ -178,7 +182,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
   test("Festschreiben: Hinweis bei ungültiger USt-IdNr., keiner nach gültiger Antwort, und frisch keine Abfrage (#1385)", async () => {
     const page = getPage();
     const dienst = await evatrAttrappe();
-    const sql = postgres(databaseUrlFuer(durchlauf), { max: 1 });
+    const sql = testClient(databaseUrlFuer(durchlauf), { max: 1 });
     try {
       await sql.begin(async (tx) => {
         await tx`select set_config('haben.actor', 'e2e', true)`;
@@ -186,12 +190,13 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       });
       await gehe(page, "/rechnungen/neu");
       await kundeWaehlen(page, "Bergsee GmbH · Innsbruck");
-      await page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }).selectOption("reverse_charge");
-      await page.getByLabel("Beschreibung Position 1").fill("Beratung");
-      await page.getByLabel(/Einzelpreis Position 1/).fill("500,00");
-      await page.getByRole("button", { name: "Entwurf speichern" }).click();
+      await editorAbschnittOeffnen(page, "Steuer und Währung");
+      await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
+      await bezeichnungFeld(page, 1).fill("Beratung");
+      await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500,00");
+      await page.getByRole("button", { name: "Speichern", exact: true }).click();
       await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-      await page.waitForLoadState("networkidle");
+      await warteAufSeite(page);
       const dialog = page.getByRole("dialog", { name: "Rechnung festschreiben?" });
 
       // Laut BZSt nicht vergeben: Hinweis in der Rückfrage, Festschreiben bliebe möglich
@@ -211,9 +216,8 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await dialog.getByRole("button", { name: "Abbrechen" }).click();
 
       // Eine gültige Antwort von eben reicht: keine weitere Abfrage
-      await page.getByRole("button", { name: "Festschreiben", exact: true }).first().click();
+      await mitServerAufrufen(page, () => page.getByRole("button", { name: "Festschreiben", exact: true }).first().click());
       await expect(dialog.getByText("Frage beim BZSt")).toHaveCount(0);
-      await page.waitForLoadState("networkidle");
       expect(dienst.anfragen).toHaveLength(3);
       await dialog.getByRole("button", { name: "Abbrechen" }).click();
 
@@ -224,7 +228,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
         await tx`update contacts set ust_id = 'ATU1234' where name = 'Bergsee GmbH'`;
       });
       await page.reload();
-      await page.waitForLoadState("networkidle");
+      await warteAufHydrierung(page);
       await page.getByRole("button", { name: "Festschreiben", exact: true }).first().click();
       await expect(dialog.getByRole("status")).toContainText("Festschreiben geht erst, wenn die USt-IdNr. am Kontakt stimmt");
       await expect(dialog.getByRole("button", { name: "Festschreiben", exact: true })).toBeDisabled();
@@ -249,7 +253,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
   test("Beleg: USt-IdNr. des Lieferanten vor dem Buchen bestätigen, bei § 1a und § 13b EU, nicht aus dem Drittland (#1490)", async ({ browser }) => {
     const page = getPage();
     const dienst = await evatrAttrappe();
-    const sql = postgres(databaseUrlFuer(durchlauf), { max: 1 });
+    const sql = testClient(databaseUrlFuer(durchlauf), { max: 1 });
     try {
       await sql.begin(async (tx) => {
         await tx`select set_config('haben.actor', 'e2e', true)`;
@@ -266,29 +270,27 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
         .first()
         .click();
       await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-      await page.waitForLoadState("networkidle");
+      await warteAufSeite(page);
       await lieferantWaehlen(page, "Hardware Handel B.V.");
       await page.getByLabel("Rechnungsnummer").fill("NL-2026-17");
       await page.getByLabel("Belegdatum").fill(day(-3));
       await waehleKategorie(page.getByLabel("Kategorie"), "buero");
-      await page.getByLabel("Netto", { exact: true }).fill("500,00");
-      const steuerschuldner = page.getByRole("combobox", { name: /^Wer schuldet die Umsatzsteuer/ });
+      await nettoEintragen(page, "500,00");
       const dialog = page.getByRole("dialog", { name: "Beleg buchen?" });
       const oeffnen = async () => {
-        await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+        await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
         await expect(dialog).toBeVisible();
       };
 
       // Normaler Beleg und § 13b aus dem Drittland: Haben fragt nicht, obwohl die Nummer noch nie bestätigt ist
-      for (const wahl of ["", "drittland"]) {
-        await steuerschuldner.selectOption(wahl);
-        await oeffnen();
-        await page.waitForLoadState("networkidle");
+      for (const wahl of ["", "drittland"] as const) {
+        await umsatzsteuerWaehlen(page, wahl);
+        await mitServerAufrufen(page, oeffnen, { keinerNoetig: true });
         await expect(dialog.getByText("Frage beim BZSt")).toHaveCount(0);
         await bestaetigen(page, "Abbrechen");
       }
       expect(dienst.anfragen).toHaveLength(0);
-      await steuerschuldner.selectOption("ig_erwerb");
+      await umsatzsteuerWaehlen(page, "ig_erwerb");
 
       // Laut BZSt nicht vergeben: einfach gefragt, Hinweis in der Rückfrage, Buchen bliebe möglich
       dienst.status = "evatr-2001";
@@ -304,17 +306,15 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await expect.poll(() => dienst.anfragen.length).toBe(2);
       await expect(dialog).not.toContainText("Laut BZSt");
       await bestaetigen(page, "Abbrechen");
-      await steuerschuldner.selectOption("eu");
-      await oeffnen();
-      await page.waitForLoadState("networkidle");
+      await umsatzsteuerWaehlen(page, "eu");
+      await mitServerAufrufen(page, oeffnen, { keinerNoetig: true });
       await expect(dialog.getByText("Frage beim BZSt")).toHaveCount(0);
       expect(dienst.anfragen).toHaveLength(2);
       await bestaetigen(page, "Abbrechen");
 
       // Nicht buchen: Beleg löschen, damit die folgenden Tests unverändert rechnen
-      await page.getByRole("button", { name: "Löschen", exact: true }).click();
-      await bestaetigen(page, "Beleg löschen");
-      await page.waitForURL(/\/belege$/);
+      await belegLoeschen(page);
+      await page.waitForURL(/\/belege(\?.*)?$/);
     } finally {
       await sql.begin(async (tx) => {
         await tx`select set_config('haben.actor', 'e2e', true)`;

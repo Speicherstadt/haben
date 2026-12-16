@@ -14,6 +14,8 @@ export interface OutgoingMail {
   from: { name: string; address: string };
   /** eine oder mehrere Adressen, durch Komma getrennt */
   to: string;
+  /** Kopie, etwa an den Ansprechpartner des Kunden (#912) */
+  cc?: string;
   bcc?: string;
   /** Antwortadresse (Reply-To) aus den Einstellungen; fehlt sie, gehen Antworten an `from` (RFC 5322, 3.6.2) */
   replyTo?: string;
@@ -21,6 +23,9 @@ export interface OutgoingMail {
   text: string;
   html: string;
   attachments?: { filename: string; content: Buffer | string; contentType: string }[];
+  /** Nur SMTP mit Ablage (#2326): die fertige Nachricht, die nodemailer unverändert schickt, und ihr Umschlag */
+  raw?: Buffer;
+  envelope?: { from: string; to: string[] };
 }
 
 export interface MailTransport {

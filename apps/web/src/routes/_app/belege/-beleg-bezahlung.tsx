@@ -1,4 +1,6 @@
 import { isKapitalgesellschaft, ownerLabels } from "@haben/core";
+import { Field } from "../../../components/Field.tsx";
+import { Select, type SelectOption } from "../../../components/Select.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -10,32 +12,35 @@ function paymentHintText(payment: "bank" | "privat" | "kasse", gesellschaft: boo
   return gesellschaft ? "vom Gesellschafter ausgelegt" : "privat bezahlt";
 }
 
-/** Karte „Bezahlung“: Geschäftskonto, privat oder Kasse, dazu Gutschrift und Hinweis aus früheren Belegen */
+/**
+ * Feld „Bezahlung“ in den Belegdaten (#1975): Geschäftskonto, privat oder Kasse als Auswahl, darunter der Hinweis aus
+ * früheren Belegen und an einer Gutschrift über die Bank das Häkchen „Erstattet bereits Bezahltes“
+ */
 export function Bezahlung({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const { fieldsDisabled, payment, setPayment, erstattetBezahltes, setErstattetBezahltes, gross, touch } = f;
+  const { payment, setPayment, erstattetBezahltes, setErstattetBezahltes, gross, touch } = f;
+  const optionen: SelectOption[] = [
+    { value: "bank", label: "Über das Geschäftskonto", description: "Die Zahlung ordnest du im Bankabgleich zu." },
+    { value: "privat", label: ownerLabels(data.rechtsform).documentPaid },
+    { value: "kasse", label: "Bar aus der Kasse", description: "Haben legt eine Zeile im Kassenbuch an." },
+  ];
   return (
-    <fieldset className="card" disabled={fieldsDisabled} style={{ margin: 0 }}>
-      <legend style={{ fontWeight: 600, fontSize: 16, padding: 0, marginBottom: 4 }}>Bezahlung</legend>
-      <label className="checkbox">
-        <input type="radio" name="payment" checked={payment === "bank"} onChange={() => touch(setPayment)("bank")} />
-        Über das Geschäftskonto (Zuordnung beim Bankabgleich)
-      </label>
-      <label className="checkbox">
-        <input type="radio" name="payment" checked={payment === "privat"} onChange={() => touch(setPayment)("privat")} />
-        {ownerLabels(data.rechtsform).documentPaid}
-      </label>
-      <label className="checkbox">
-        <input type="radio" name="payment" checked={payment === "kasse"} onChange={() => touch(setPayment)("kasse")} />
-        Bar aus der Kasse (Zeile im Kassenbuch)
-      </label>
+    <div className="beleg-bezahlung">
+      <Field label="Bezahlung" hint={data.paymentHint ? <BezahlungHinweis f={f} data={data} /> : undefined}>
+        {(control) => <Select {...control} value={payment} options={optionen} onChange={(next) => touch(setPayment)(next as typeof payment)} />}
+      </Field>
       {/* Nur an einer Gutschrift über die Bank: sie mindert ein schon bezahltes Entgelt, die Vorsteuer wartet auf den Ausgleich */}
       {gross !== null && gross < 0 && payment === "bank" && (
-        <div>
+        <div className="checkbox-hinted">
           <label className="checkbox">
-            <input type="checkbox" checked={erstattetBezahltes} onChange={(e) => touch(setErstattetBezahltes)(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={erstattetBezahltes}
+              aria-describedby="erstattet-hinweis"
+              onChange={(e) => touch(setErstattetBezahltes)(e.target.checked)}
+            />
             Erstattet bereits Bezahltes (Guthaben aus einer Jahresabrechnung, Bonus)
           </label>
-          <span className="small muted">
+          <span id="erstattet-hinweis" className="field-hint">
             Dann mindert die Gutschrift die Vorsteuer erst, wenn das Geld zurückkommt oder verrechnet wird. Ohne Haken mindert sie die Vorsteuer im Belegmonat.
           </span>
           <details>
@@ -46,21 +51,25 @@ export function Bezahlung({ f, data }: { f: DocumentFormState; data: Detail }) {
           </details>
         </div>
       )}
-      {data.paymentHint && (
-        <span className="small">
-          Bisher{" "}
-          {data.paymentHint.count === data.paymentHint.total ? `${data.paymentHint.count}×` : `${data.paymentHint.count} von ${data.paymentHint.total} Belegen`}{" "}
-          {paymentHintText(data.paymentHint.payment, isKapitalgesellschaft(data.rechtsform))}, zuletzt am {formatDate(data.paymentHint.last)}
-          {payment !== data.paymentHint.payment && (
-            <>
-              {" · "}
-              <button type="button" className="link-button" onClick={() => touch(setPayment)(data.paymentHint!.payment)}>
-                übernehmen
-              </button>
-            </>
-          )}
-        </span>
+    </div>
+  );
+}
+
+/** Wie Belege des Lieferanten bisher bezahlt wurden (#295), mit „übernehmen“, solange etwas anderes gewählt ist */
+function BezahlungHinweis({ f, data }: { f: DocumentFormState; data: Detail }) {
+  const hint = data.paymentHint!;
+  return (
+    <>
+      Bisher {hint.count === hint.total ? `${hint.count}×` : `${hint.count} von ${hint.total} Belegen`}{" "}
+      {paymentHintText(hint.payment, isKapitalgesellschaft(data.rechtsform))}, zuletzt am {formatDate(hint.last)}
+      {f.payment !== hint.payment && (
+        <>
+          {", "}
+          <button type="button" className="link-button" onClick={() => f.touch(f.setPayment)(hint.payment)}>
+            übernehmen
+          </button>
+        </>
       )}
-    </fieldset>
+    </>
   );
 }

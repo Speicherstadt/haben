@@ -21,6 +21,33 @@ export const PIN_MIN_WIDTH = FORM_MIN_WIDTH + PREVIEW_MIN_WIDTH + PREVIEW_GAP;
  */
 export const PIN_DEFAULT_WIDTH = 1400;
 
+/**
+ * Grenzen und Speicherplatz einer Vorschau: Rechnung, Angebot und Mahnung teilen sich eine Wahl, der Beleg hat seine
+ * eigene. Beim Prüfen eines Belegs steht er ab Werk links neben dem Formular (#1975), schmaler als das Blatt einer Rechnung.
+ */
+export type PreviewConfig = {
+  key: string;
+  formMinWidth: number;
+  previewMinWidth: number;
+  gap: number;
+  /** Ohne gespeicherte Wahl angeheftet ab dieser Breite des Editors */
+  pinDefaultWidth: number;
+};
+
+export const INVOICE_PREVIEW: PreviewConfig = {
+  key: PREVIEW_MODE_KEY,
+  formMinWidth: FORM_MIN_WIDTH,
+  previewMinWidth: PREVIEW_MIN_WIDTH,
+  gap: PREVIEW_GAP,
+  pinDefaultWidth: PIN_DEFAULT_WIDTH,
+};
+
+/**
+ * Originaldatei, also der Beleg beim Prüfen: 300 px Beleg neben 540 px Formular, so passt beides mit eingeklappter Leiste ins 1024 px breite Fenster
+ * (880 px Arbeitsfläche); mit ausgeklappter Leiste bleibt dort nur die Überblendung. Angeheftet ist er, wo es geht.
+ */
+export const FILE_PREVIEW: PreviewConfig = { key: "haben-belegvorschau", formMinWidth: 540, previewMinWidth: 300, gap: PREVIEW_GAP, pinDefaultWidth: 0 };
+
 export function parsePreviewMode(value: string | null | undefined): PreviewMode | null {
   return value === "ueberblendung" || value === "angeheftet" ? value : null;
 }
@@ -30,24 +57,24 @@ export function parsePreviewMode(value: string | null | undefined): PreviewMode 
  * (Handy, schmales Fenster) nur die Überblendung, auch wenn das Gerät sonst angeheftet ist. Breite unbekannt (Server,
  * vor der ersten Messung): Überblendung, damit das Formular nicht erst schmal und dann breit gezeichnet wird.
  */
-export function previewLayout(stored: PreviewMode | null, width: number | null): { canPin: boolean; pinned: boolean } {
-  if (width === null || width < PIN_MIN_WIDTH) return { canPin: false, pinned: false };
-  const mode = stored ?? (width >= PIN_DEFAULT_WIDTH ? "angeheftet" : "ueberblendung");
+export function previewLayout(stored: PreviewMode | null, width: number | null, config: PreviewConfig = INVOICE_PREVIEW): { canPin: boolean; pinned: boolean } {
+  if (width === null || width < config.formMinWidth + config.previewMinWidth + config.gap) return { canPin: false, pinned: false };
+  const mode = stored ?? (width >= config.pinDefaultWidth ? "angeheftet" : "ueberblendung");
   return { canPin: true, pinned: mode === "angeheftet" };
 }
 
 /** Lesen und Schreiben scheitern still, etwa im privaten Fenster: Dann gilt die Vorgabe nach Breite */
-export function readPreviewMode(storage: Pick<Storage, "getItem"> | undefined): PreviewMode | null {
+export function readPreviewMode(storage: Pick<Storage, "getItem"> | undefined, key = PREVIEW_MODE_KEY): PreviewMode | null {
   try {
-    return parsePreviewMode(storage?.getItem(PREVIEW_MODE_KEY));
+    return parsePreviewMode(storage?.getItem(key));
   } catch {
     return null;
   }
 }
 
-export function writePreviewMode(storage: Pick<Storage, "setItem"> | undefined, mode: PreviewMode): void {
+export function writePreviewMode(storage: Pick<Storage, "setItem"> | undefined, mode: PreviewMode, key = PREVIEW_MODE_KEY): void {
   try {
-    storage?.setItem(PREVIEW_MODE_KEY, mode);
+    storage?.setItem(key, mode);
   } catch {
     // Nur für dieses Mal: die Wahl gilt bis zum Neuladen
   }

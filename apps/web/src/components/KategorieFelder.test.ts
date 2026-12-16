@@ -4,11 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { aufladungWahl, KategorieFelder, kategorieAngebot, type KategorieWahl } from "./KategorieFelder.tsx";
 
-/*
- * Kategorie und Steuersatz unter „Direkt buchen“ (#1131): Kleinunternehmer bekommen die nicht steuerbare Einnahme nicht
- * angeboten; ist sie schon gewählt (gelernter Vorschlag aus einem Monat mit Regelbesteuerung), steht sie trotzdem in der
- * Auswahl, sonst zeigte das Feld „Erlöse“, gebucht würde aber ohne Umsatzsteuer. Alle Daten sind erfunden.
- */
+/** Kategorie und Steuersatz unter „Direkt buchen“. Alle Daten sind erfunden. */
 
 const render = (kleinunternehmer: boolean, value: KategorieWahl) =>
   renderToStaticMarkup(
@@ -18,24 +14,17 @@ const render = (kleinunternehmer: boolean, value: KategorieWahl) =>
   );
 
 describe("KategorieFelder", () => {
-  it("bietet die nicht steuerbare Einnahme bei Regelbesteuerung an, ohne Feld für den Steuersatz", () => {
-    const html = render(false, { kategorie: "nichtSteuerbar", steuersatz: 0 });
-    expect(html).toContain('value="Nicht steuerbare Einnahme (z. B. Schadenersatz)"');
+  it.each([
+    [false, "nichtSteuerbar", "Nicht steuerbare Einnahme (z. B. Schadenersatz)"],
+    [true, "nichtSteuerbar", "Nicht steuerbare Einnahme (z. B. Schadenersatz)"],
+    [false, "kartenCashback", "Karten-Cashback"],
+    [true, "kartenCashback", "Karten-Cashback"],
+  ] as const)("bietet %s ohne Steuersatz an (Kleinunternehmer: %s)", (kleinunternehmer, kategorie, label) => {
+    expect(kategorieAngebot({ kategorien: direktKategorienFuer(), kleinunternehmer }).map((e) => e.value)).toContain(kategorie);
+    const html = render(kleinunternehmer, { kategorie, steuersatz: 0 });
+    expect(html).toContain(`value="${label}"`);
     expect(html).not.toContain("Steuersatz");
-    expect(html).toContain("Ob echter Schadenersatz vorliegt");
-  });
-
-  it("bietet sie Kleinunternehmern nicht an", () => {
-    const optionen = { kategorien: direktKategorienFuer(), kleinunternehmer: true };
-    expect(kategorieAngebot(optionen, "erloese").map((e) => e.value)).not.toContain("nichtSteuerbar");
-    expect(kategorieAngebot({ ...optionen, kleinunternehmer: false }, "erloese").map((e) => e.value)).toContain("nichtSteuerbar");
-  });
-
-  it("zeigt eine schon gewählte nicht steuerbare Einnahme auch heute als Kleinunternehmer als gewählt", () => {
-    const html = render(true, { kategorie: "nichtSteuerbar", steuersatz: 0 });
-    expect(html).toContain('value="Nicht steuerbare Einnahme (z. B. Schadenersatz)"');
-    expect(kategorieAngebot({ kategorien: direktKategorienFuer(), kleinunternehmer: true }, "nichtSteuerbar").map((e) => e.value)).toContain("nichtSteuerbar");
-    expect(html).toContain("Ob echter Schadenersatz vorliegt");
+    expect(html).toContain("Gutschrift ohne Leistungsaustausch");
   });
 });
 

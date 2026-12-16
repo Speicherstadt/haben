@@ -67,7 +67,6 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung (Postgres)", () => {
       validate: (xml) => fake.validate(xml),
       send: (...args) => fake.send(...args),
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
 
@@ -133,11 +132,36 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung (Postgres)", () => {
       },
       send: (...args) => new EricGeprueftClient().send(...args),
       fetchPostfach: (...args) => new EricGeprueftClient().fetchPostfach(...args),
-      fetchBelege: (...args) => new EricGeprueftClient().fetchBelege(...args),
     };
     await vat.submitReturn(actor, correction.id, spy, { kind: "validate", herstellerId: "12345" });
     expect(xml).toContain("<Kz10>1</Kz10>");
     expect(xml).toContain("<Steuernummer>9198011310010</Steuernummer>");
+  });
+
+  // #3144: Die Berichtigung nach § 15a rechnet Haben nicht; von Hand eingetragen zählt sie wie Vorsteuer, zurückzuzahlen mit Minus
+  it("Kz 64 von Hand: rechnet Kz 83, geht mit Vorzeichen ins XML und in die berichtigte Anmeldung", async () => {
+    const draft = await vat.saveDraft(actor, period, { kz81: 100_000, kz86: 0, kz66: 0, kz64: -22_250_00, reason: "§ 15a laut Steuerberatung" });
+    expect(draft).toMatchObject({ kz64: -22_250_00, kz83: 19_000 + 22_250_00, source: "manuell" });
+    // Berechnet bleibt Kz 64 bei 0
+    expect(draft.computed).toMatchObject({ kz64: 0 });
+
+    let xml = "";
+    const live = liveClient();
+    const spy: ElsterClient = {
+      ...live,
+      send: (body, ...rest) => {
+        xml = body;
+        return live.send(body, ...rest);
+      },
+    };
+    await vat.submitReturn(actor, draft.id, spy, { kind: "send", pin: "1", herstellerId: "12345" });
+    expect(xml).toContain("<Kz64>-22250.00</Kz64>");
+    // Die Rechnung aus den Buchungen hat keine Kz 64; das ist keine Abweichung von der gesendeten
+    const { gesendeteAbweichungen } = await import("./gesendet-pruefen.ts");
+    expect((await gesendeteAbweichungen([2026])).filter((a) => a.feld === "Kz 64")).toEqual([]);
+
+    const correction = await vat.createCorrection(actor, period);
+    expect(correction).toMatchObject({ kz64: -22_250_00, kz83: 19_000 + 22_250_00 });
   });
 
   it("fehlgeschlagene Übermittlung wird protokolliert, Anmeldung bleibt Entwurf", async () => {
@@ -146,16 +170,6 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung (Postgres)", () => {
       validate: async () => ({ ok: false, code: 610301202, message: "Fehler", responseXml: "", serverResponseXml: "" }),
       send: async () => ({ ok: false, code: 610301202, message: "Fehler", responseXml: "", serverResponseXml: "" }),
       fetchPostfach: async () => ({ ok: false, code: 610301202, message: "Fehler", responseXml: "", serverResponseXml: "", bereitstellungen: [], dateien: [] }),
-      fetchBelege: async () => ({
-        ok: false,
-        code: 610301202,
-        message: "Fehler",
-        responseXml: "",
-        serverResponseXml: "",
-        requestXml: "",
-        liste: [],
-        belege: [],
-      }),
     };
     const result = await vat.submitReturn(actor, draft.id, failing, { kind: "send", pin: "1", herstellerId: "12345" });
     expect(result.ok).toBe(false);
@@ -167,6 +181,6 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung (Postgres)", () => {
   it("verlangt vollständige Firmendaten", async () => {
     await sql`update company set steuernummer = ''`;
     const draft = await vat.saveDraft(actor, period, { kz81: 100_000, kz86: 0, kz66: 0 });
-    await expect(vat.submitReturn(actor, draft.id, new EricGeprueftClient(), { kind: "validate" })).rejects.toThrow(/Steuernummer fehlt/);
+    await expect(vat.submitReturn(actor, draft.id, new EricGeprueftClient(), { kind: "validate" })).rejects.toThrow("In den Firmendaten fehlt Steuernummer.");
   });
 });

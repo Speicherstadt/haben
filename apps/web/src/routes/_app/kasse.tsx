@@ -22,13 +22,17 @@ import { CashInvoiceFields } from "../../components/CashInvoiceFields.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import type { Notice } from "../../lib/use-action.ts";
 import { kindHint, type Mode } from "./-kasse-hinweis.ts";
+import { KassenzeileText } from "./-kasse-zeile.tsx";
 import { createCashEntryFn, createCashIncomeFn, createCashInvoiceEntryFn, getCashBook, reverseCashEntryFn } from "../../server/functions/cash.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Field } from "../../components/Field.tsx";
-import { Optionsfelder } from "../../components/Optionsfelder.tsx";
+import { Select } from "../../components/Select.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/kasse")({
   validateSearch: z.object({
@@ -138,7 +142,7 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
       return `Nr. ${result.number} gebucht: Bareinnahme über ${formatEuro(amount)}, ${bareinnahmeText(steuer)}.`;
     }
     if (kind !== "rechnung") {
-      const result = await create({ data: { kind, date, amount, text } });
+      const result = await create({ data: { kind, date, amount, text, partnerNumber: Number(values.get("partnerNumber")) || undefined } });
       return `Nr. ${result.number} gebucht: ${cashBookingLabel(kind, data.rechtsform)} über ${formatEuro(amount)}.`;
     }
     const invoiceId = String(values.get("invoiceId") ?? "");
@@ -185,18 +189,21 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} aria-label="Kassenbuchung eintragen">
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-label="Kassenbuchung eintragen">
       <h2 style={{ margin: 0, fontSize: 16 }}>Eintragen</h2>
-      <Optionsfelder label="Art" options={kindOptions} value={kind} onChange={setKind} describedBy={hintId} />
       <div className="form-grid">
+        <Field label="Art" describedBy={hintId}>
+          {(control) => <Select {...control} value={kind} options={kindOptions} onChange={(k) => setKind(k as Mode)} />}
+        </Field>
         <Field label="Datum">
-          {(control) => <input {...control} type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} max={data.today} required />}
+          {(control) => <DatumFeld {...control} name="date" value={date} onChange={(wert) => setDate(wert)} max={data.today} required />}
         </Field>
         {kind === "rechnung" ? (
           <CashInvoiceFields key={round} invoices={data.openInvoices} preselected={rechnung} date={date} kleinunternehmer={kleinunternehmer} />
         ) : (
           <Field label="Betrag (€)">{(control) => <input {...control} name="amount" inputMode="decimal" placeholder="0,00" required />}</Field>
         )}
+        {data.gbrPartners && (kind === "einlage" || kind === "entnahme") && <GbrPartnerSelect partners={data.gbrPartners} />}
         {kind === "einnahme" && <BareinnahmeFelder kleinunternehmer={kleinunternehmer} value={steuer} onChange={setSteuer} />}
         {/* key: Pflicht oder nicht wechselt mit der Art; ohne Rechnung ist die Notiz der Nachweis */}
         <Field label={kind === "einnahme" ? "Notiz" : "Text (optional)"} key={kind === "einnahme" ? "notiz" : "text"} style={{ gridColumn: "1 / -1" }}>
@@ -230,6 +237,7 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
 }
 
 function CashList({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
+  const rolle = Route.useRouteContext().user.role;
   const router = useRouter();
   const reverse = useServerFn(reverseCashEntryFn);
   const [confirming, setConfirming] = useState<(typeof data.entries)[number] | null>(null);
@@ -284,19 +292,10 @@ function CashList({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
               <div className="mono small muted">{e.number}</div>
               <div className="small muted">{formatDate(e.date)}</div>
               <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                {e.documentId ? (
-                  <Link to="/belege/$id" params={{ id: e.documentId }}>
-                    {e.text}
-                  </Link>
-                ) : e.invoiceId ? (
-                  <Link to="/rechnungen/$id" params={{ id: e.invoiceId }}>
-                    {e.text}
-                  </Link>
-                ) : (
-                  e.text
-                )}
+                <KassenzeileText zeile={e} rolle={rolle} />
                 <span className="small muted" style={{ display: "block" }}>
                   {cashEntryLabel(e.kind, data.rechtsform)}
+                  {e.partnerName && ` · ${e.partnerNumber} ${e.partnerName}`}
                   {e.invoiceNumber && ` ${e.invoiceNumber}`}
                   {e.taxTreatment && e.taxRate !== null && ` · ${bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: e.taxRate })}`}
                   {e.reversed && " · storniert"}

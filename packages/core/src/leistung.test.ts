@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { billableAmount, billableMinutes, billingPreview, formatDuration, type OffeneLeistung, parseDuration, serviceAmount } from "./leistung.ts";
+import {
+  billableAmount,
+  billableMinutes,
+  billingPreview,
+  formatDuration,
+  minutesToMillis,
+  type OffeneLeistung,
+  parseDuration,
+  serviceAmount,
+  timesheetMismatches,
+} from "./leistung.ts";
 
 describe("Dauer von Leistungseinträgen (#417)", () => {
   it("liest Stunden und Minuten in den üblichen Schreibweisen", () => {
@@ -113,5 +123,40 @@ describe("Positionen beim Abrechnen (#417)", () => {
 
   it("ohne Einträge keine Position und kein Zeitraum", () => {
     expect(billingPreview([])).toEqual({ entries: 0, minutes: 0, net: 0, withoutRate: 0, lines: [], from: null, to: null });
+  });
+});
+
+describe("Stundennachweis gegen Rechnung (#417)", () => {
+  const entries = [
+    { minutes: 50, hourlyRateCents: 9500 },
+    { minutes: 50, hourlyRateCents: 9500 },
+    { minutes: 60, hourlyRateCents: 12_000 },
+  ];
+  const std = (unitPrice: number, quantity: number) => ({ unit: "Std.", unitPrice, quantity });
+
+  it("Minuten als Tausendstel Stunden, einmal gerundet", () => {
+    expect(minutesToMillis(100)).toBe(1667);
+    expect(minutesToMillis(90)).toBe(1500);
+  });
+
+  it("passt, wenn je Satz die Positionen in Std. die gerundete Menge haben; weitere Positionen stören nicht", () => {
+    expect(timesheetMismatches(entries, [std(9500, 1667), std(12_000, 1000), { unit: "km", unitPrice: 30, quantity: 120_000 }])).toEqual([]);
+    // Zwei Positionen zum selben Satz zählen zusammen
+    expect(timesheetMismatches(entries, [std(9500, 1000), std(9500, 667), std(12_000, 1000)])).toEqual([]);
+  });
+
+  it("meldet je Satz geänderte Stunden, einen geänderten Satz und eine fehlende Position", () => {
+    expect(timesheetMismatches(entries, [std(9500, 1500), std(11_000, 500)])).toEqual([
+      { rateCents: 9500, entries: 1667, invoiced: 1500 },
+      { rateCents: 12_000, entries: 1000, invoiced: 0 },
+    ]);
+    // Eine Position in Tagen zum selben Preis ist keine Stundenposition
+    expect(timesheetMismatches([{ minutes: 60, hourlyRateCents: 9500 }], [{ unit: "Tag", unitPrice: 9500, quantity: 1000 }])).toEqual([
+      { rateCents: 9500, entries: 1000, invoiced: 0 },
+    ]);
+  });
+
+  it("Einträge ohne Satz zählen nicht", () => {
+    expect(timesheetMismatches([{ minutes: 60, hourlyRateCents: null }], [])).toEqual([]);
   });
 });

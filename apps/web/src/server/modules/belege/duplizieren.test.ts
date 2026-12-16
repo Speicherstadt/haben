@@ -1,4 +1,4 @@
-import type postgres from "postgres";
+import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
@@ -41,26 +41,31 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
   let extraction: typeof import("./extraction.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
   let konten: typeof import("../eigene-konten/index.ts");
+  let kostenstellen: typeof import("../kostenstellen/index.ts");
   let sql: postgres.Sql;
+  let andere: postgres.Sql;
   const actor = "test-user";
   let fileSeq = 0;
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    andere = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     documents = await import("./documents.ts");
     eingabe = await import("./beleg-eingabe.ts");
     duplizieren = await import("./duplizieren.ts");
     extraction = await import("./extraction.ts");
     stammdaten = await import("../stammdaten/index.ts");
     konten = await import("../eigene-konten/index.ts");
+    kostenstellen = await import("../kostenstellen/index.ts");
   }, 30_000);
 
   afterAll(async () => {
+    await andere?.end();
     await sql?.end();
   });
 
   async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    await leeren(sql)`truncate journal_lines, journal_entries, document_splits, document_amounts, documents, own_accounts, exchange_rates,
+    await leeren(sql)`truncate journal_lines, journal_entries, document_splits, document_amounts, documents, own_accounts, cost_centers, exchange_rates,
       contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen) values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen})`;
   }
@@ -93,6 +98,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
   it("übernimmt Lieferant, Kategorie, Bezahlung und Beträge eines gebuchten Belegs, mit neuer Datei und Datum heute", async () => {
     await reset("SKR03", "ist");
     const kontakt = await stammdaten.createContact(actor, lieferant);
+    const fahrzeug = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "KFZ_A", name: "Fahrzeug A" });
+    const auftrag = await kostenstellen.createCostCenter(actor, { dimension: "kost2", code: "AUFTRAG_A", name: "Auftrag A" });
     const datei = jpeg();
     const { id } = await documents.uploadDocument(actor, datei);
     await documents.updateDocument(actor, id, {
@@ -105,6 +112,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
       serviceFrom: "2026-10-01",
       serviceTo: "2026-10-31",
       category: "buero",
+      kost1Id: fahrzeug,
+      kost2Id: auftrag,
       payment: "privat",
       note: "Kopierpapier und Toner",
       amounts: [
@@ -133,6 +142,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
       serviceFrom: null,
       serviceTo: null,
       category: "buero",
+      kost1Id: fahrzeug,
+      kost2Id: auftrag,
       payment: "privat",
       note: "",
       vorsteuerAnteil: null,
@@ -158,16 +169,19 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     // Bereit zum Buchen; privat bezahlt an Privateinlage
     expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).toEqual([]);
     await documents.bookDocument(actor, result.id);
-    const lines = await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+    const lines = await sql`select l.account, l.debit, l.credit, l.kost1, l.kost2 from journal_lines l join journal_entries e on e.id = l.entry_id
       where e.source_id = ${result.id} and e.date = ${today()}`;
     expect(lines.reduce((s, l) => s + l.debit, 0)).toBe(6_068);
     expect(lines.filter((l) => l.credit > 0).map((l) => [l.account, l.credit])).toEqual([[KONTEN.SKR03.privat, 6_068]]);
+    expect(lines.filter((l) => l.kost1 === "KFZ_A" && l.kost2 === "AUFTRAG_A").reduce((sum, l) => sum + l.debit, 0)).toBe(5_200);
   });
 
   it("übernimmt Aufteilung und Teilabzug; was heute nicht mehr wählbar ist, fällt weg", async () => {
     await reset("SKR04", "soll");
     const kontakt = await stammdaten.createContact(actor, lieferant);
     const eigenes = await konten.createOwnAccount(actor, { account: "6999", name: "Software: Entwicklung", parentCategory: "software" });
+    const aktiv = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "KFZ_A", name: "Fahrzeug A" });
+    const archiviert = await kostenstellen.createCostCenter(actor, { dimension: "kost2", code: "AUFTRAG_A", name: "Auftrag A" });
     const { id } = await documents.uploadDocument(actor, jpeg());
     await documents.updateDocument(actor, id, {
       supplierName: "Bürohaus Lindner GmbH",
@@ -182,12 +196,13 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
       vorsteuerAnteil: 5_000,
       amounts: [{ taxRate: 1900, net: 7_000, tax: 1_330 }],
       splits: [
-        { category: "software", ownAccountId: eigenes, taxRate: 1900, net: 5_000 },
-        { category: "buero", taxRate: 1900, net: 2_000 },
+        { category: "software", ownAccountId: eigenes, kost1Id: aktiv, kost2Id: archiviert, taxRate: 1900, net: 5_000 },
+        { category: "buero", kost2Id: archiviert, taxRate: 1900, net: 2_000 },
       ],
     });
     // Danach archiviert bzw. nur noch Kunde: an einem neuen Beleg ließe sich beides nicht mehr wählen
     await konten.setOwnAccountArchived(actor, eigenes, true);
+    await kostenstellen.setCostCenterArchived(actor, archiviert, true);
     await stammdaten.updateContact(actor, kontakt.id, { ...lieferant, isCustomer: true, isSupplier: false });
 
     const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
@@ -200,9 +215,19 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
       vorsteuerAnteil: 5_000,
       documentDate: today(),
     });
-    expect(copy.positionen.map(({ category, ownAccountId, taxRate, net, tax }) => ({ category, ownAccountId, taxRate, net, tax }))).toEqual([
-      { category: "software", ownAccountId: null, taxRate: 1900, net: 5_000, tax: 950 },
-      { category: "buero", ownAccountId: null, taxRate: 1900, net: 2_000, tax: 380 },
+    expect(
+      copy.positionen.map(({ category, ownAccountId, kost1Id, kost2Id, taxRate, net, tax }) => ({
+        category,
+        ownAccountId,
+        kost1Id,
+        kost2Id,
+        taxRate,
+        net,
+        tax,
+      })),
+    ).toEqual([
+      { category: "software", ownAccountId: null, kost1Id: aktiv, kost2Id: null, taxRate: 1900, net: 5_000, tax: 950 },
+      { category: "buero", ownAccountId: null, kost1Id: null, kost2Id: null, taxRate: 1900, net: 2_000, tax: 380 },
     ]);
     expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).toEqual([]);
     await documents.bookDocument(actor, copyId);
@@ -252,6 +277,129 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     await sql`update documents set extraction_status = 'laeuft' where id = ${copyId}`;
     await expect(duplizieren.duplicateDocument(actor, copyId, jpeg())).rejects.toThrow(/gerade ausgelesen/);
     await expect(duplizieren.duplicateDocument(actor, "00000000-0000-4000-8000-000000000000", jpeg())).rejects.toThrow(/nicht gefunden/);
+  });
+
+  it("sperrt die Kostenstelle vor dem Audit-Eintrag, wenn sie gleichzeitig umbenannt wird", async () => {
+    await reset("SKR03", "ist");
+    const fahrzeug = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "KFZ_A", name: "Fahrzeug A" });
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Werkstatt",
+      supplierUstId: "",
+      invoiceNumber: "W-2026-001",
+      documentDate: today(),
+      dueDate: null,
+      category: "kfzReparatur",
+      kost1Id: fahrzeug,
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    });
+
+    let sperreSteht!: () => void;
+    const gesperrt = new Promise<void>((resolve) => {
+      sperreSteht = resolve;
+    });
+    const umbenannt = andere.begin(async (tx) => {
+      const [sperrend] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      await tx`select id from cost_centers where id = ${fahrzeug} for update`;
+      sperreSteht();
+      await vi.waitFor(
+        async () => {
+          const [lauf] = await sql`select exists (
+            select from pg_stat_activity where ${sperrend!.pid} = any(pg_blocking_pids(pid))
+          ) as wartet`;
+          expect(lauf?.wartet).toBe(true);
+        },
+        { timeout: 5000 },
+      );
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`update cost_centers set name = 'Transporter A' where id = ${fahrzeug}`;
+    });
+    await gesperrt;
+    const [{ id: copyId }] = await Promise.all([duplizieren.duplicateDocument(actor, id, jpeg()), umbenannt]);
+    const copy = (await documents.getDocument(copyId))!;
+    expect(copy.positionen[0]?.kost1Id).toBe(fahrzeug);
+    expect(await kostenstellen.listCostCenters()).toMatchObject([{ id: fahrzeug, name: "Transporter A" }]);
+  }, 30_000);
+
+  it("übernimmt eine Abrechnung mit Merker und Kostenpositionen, statt sie zu zerlegen (#3212)", async () => {
+    await reset("SKR03", "ist");
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: "AW-2026-77",
+      documentDate: "2026-11-04",
+      dueDate: null,
+      category: null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: [
+        { category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, tax: null, description: "", parentId: null },
+        { category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, tax: null, description: "", parentId: null },
+        { category: "miete", ownAccountId: null, taxRate: 700, net: 10_000, tax: null, description: "", parentId: null },
+      ],
+      amounts: [],
+      statedGross: null,
+      abrechnung: { aufwand: 34_500, zahlungen: [30_000], saldo: 4_500, kostensumme: 34_500, betrag: 4_500 },
+    });
+    const original = (await documents.getDocument(id))!;
+    expect(original.document.abrechnung).toEqual({ aufwand: 34_500, zahlungen: [30_000], saldo: 4_500, kostensumme: 34_500, betrag: 4_500 });
+
+    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+    const copy = (await documents.getDocument(copyId))!;
+    // Der Merker bleibt, sonst mischen sich die Kostenpositionen mit den Differenz-Steuern (#3212)
+    expect(copy.document.abrechnung).toEqual(original.document.abrechnung);
+    expect(copy.document.gross).toBe(original.document.gross);
+    expect(copy.amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual(original.amounts.map((a) => [a.taxRate, a.net, a.tax]));
+    expect(copy.positionen.map((p) => [p.category, p.taxRate, p.net])).toEqual(original.positionen.map((p) => [p.category, p.taxRate, p.net]));
+    expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).toEqual([]);
+    await documents.bookDocument(actor, copyId);
+    const [gebucht] = await sql<{ sollen: number; netto: number }[]>`select
+      sum(l.debit)::int as sollen,
+      sum(case when l.account = '4210' then l.debit - l.credit else 0 end)::int as netto
+      from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_id = ${copyId}`;
+    // Gebucht ist die Differenz von 45,00 € brutto, der Nettoaufwand 39,23 € auf 4210
+    expect(gebucht).toEqual({ sollen: 4_500, netto: 3_923 });
+  });
+
+  it("behält auch bei einer Abrechnung mit einer Kostenposition die Position statt sie in eine Kategorie zu falten (#3212)", async () => {
+    await reset("SKR03", "ist");
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: "AW-2026-78",
+      documentDate: "2026-11-04",
+      dueDate: null,
+      category: null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: [{ category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, tax: null, description: "", parentId: null }],
+      amounts: [],
+      statedGross: null,
+      abrechnung: { aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 },
+    });
+
+    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+    const copy = (await documents.getDocument(copyId))!;
+    expect(copy.document.abrechnung).toEqual({ aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 });
+    expect(copy.document.category).toBeNull();
+    expect(copy.positionen.map((p) => [p.category, p.taxRate, p.net])).toEqual([["miete", 1900, 10_000]]);
+    expect(copy.amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([[1900, 1_597, 303]]);
+    expect(documents.bookingIssues(copy.document, copy.amounts, today(), copy.positionen)).toEqual([]);
   });
 
   it("übernimmt eine Aufteilung in Fremdwährung aus dem bisherigen Formular mit den Beträgen laut Beleg", async () => {

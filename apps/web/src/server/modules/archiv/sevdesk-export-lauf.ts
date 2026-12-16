@@ -1,11 +1,15 @@
 import { archiveVoucherOf, type SevExportStack, type SevExportVoucher } from "@haben/import";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { progressSaver } from "./umzug-lauf.ts";
 import { UserError } from "../../errors.ts";
 import type { LexofficeImportProgress, SevdeskExportProgress } from "../../db/schema.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { storeDatevBookings } from "./accountable-import.ts";
+import { datevStackOverlap } from "./datev-abgleich.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
+import { recordFileState } from "./dateistand.ts";
+import { sevdeskApiYears, sevdeskExportErgaenzung, sevdeskExportHinweise } from "./sevdesk-export-ergaenzung.ts";
 import { sevdeskExportNeedsFile } from "./sevdesk-export-abgleich.ts";
 import type { StagedSevdeskExport } from "./sevdesk-export.ts";
 
@@ -20,43 +24,51 @@ import type { StagedSevdeskExport } from "./sevdesk-export.ts";
  *    Datum, Personenkonto und Kontoart; dazu die Datei in lexoffice_voucher_files. Ein zweiter Lauf überspringt
  *    Bekanntes und hängt höchstens eine fehlende Datei an.
  * 3. Jahre, die schon Belege aus der API haben, bekommen keine Belege aus dem Export: Die API kennt Positionen und
- *    Zahlungen, der Export nicht, und beide zusammen zählten jeden Beleg doppelt.
+ *    Zahlungen, der Export nicht, und beide zusammen zählten jeden Beleg doppelt. Fehlende eindeutige Bilder werden angehängt.
  *
  * Offene Posten legt der Lauf nicht an: Der Export kennt keinen Zahlungsstand je Beleg (legacy-open.ts lässt die Quelle aus).
  */
 
 export async function runSevdeskExportImport(
   tx: Tx,
+  actor: string,
   importId: string,
   upload: StagedSevdeskExport,
   progress: LexofficeImportProgress,
   cancelled: () => boolean,
 ) {
-  let lastSave = 0;
-  const save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
-    await tx.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+  const save = progressSaver(tx, importId, progress);
   const result = progress.sevdeskExport!;
   const year = result.years[0] ?? (Number(upload.export.stacks[0]?.stack.header.dateFrom?.slice(0, 4)) || null);
 
   // 1. Originale
   result.archivedFileId = await storeZip(tx, importId, upload, year);
   result.stackFileIds = [];
-  for (const stack of upload.export.stacks) {
-    const id = await storeStack(tx, importId, stack);
+  // Erst die Stapel des Zeitraums: Liegt einer davon schon im Archiv, kam der Nebenstapel mit ihm oder einem Export
+  // desselben Zeitraums; er käme sonst doppelt
+  let alleNeu = true;
+  for (const stack of upload.export.stacks.filter((s) => s.nebenstapelVon === undefined)) {
+    const stored = await storeStack(tx, importId, stack, true);
+    alleNeu &&= stored.neu;
+    if (stored.id) result.stackFileIds.push(stored.id);
+  }
+  for (const stack of upload.export.stacks.filter((s) => s.nebenstapelVon !== undefined)) {
+    const { id } = await storeStack(tx, importId, stack, alleNeu);
     if (id) result.stackFileIds.push(id);
   }
   await save(true);
 
   // 2. Belege
-  const apiYears = new Set(result.apiYears);
   const exp = upload.export;
+  result.apiYears = await sevdeskApiYears(tx);
+  const apiYears = new Set(result.apiYears);
+  result.inApiYears = exp.vouchers.filter((x) => apiYears.has(Number(x.date.slice(0, 4)))).length;
+  if (!result.nurStapel) await ergaenzeApiDateien(tx, actor, importId, upload, progress, cancelled);
   for (const voucher of exp.vouchers) {
     if (cancelled()) throw new Error("Abgebrochen.");
     const archive = archiveVoucherOf(exp, voucher);
-    if (apiYears.has(Number(voucher.date.slice(0, 4)))) {
+    // Über die API geholt (ohne Belegbilder): Belege kommen aus Schritt 2, hier nur ZIP und Stapel
+    if (result.nurStapel || apiYears.has(Number(voucher.date.slice(0, 4)))) {
       progress.skipped += 1;
       continue;
     }
@@ -79,6 +91,34 @@ export async function runSevdeskExportImport(
   }
   result.note = noteFor(result);
   await save(true);
+}
+
+/** Ein Datei- und ein Dateistand-Eintrag, zusammen im selben Importlauf; die Archivkopie des API-Belegs bleibt erhalten. */
+async function ergaenzeApiDateien(
+  tx: Tx,
+  actor: string,
+  importId: string,
+  upload: StagedSevdeskExport,
+  progress: LexofficeImportProgress,
+  cancelled: () => boolean,
+) {
+  const result = progress.sevdeskExport!;
+  const exp = upload.export;
+  const { bilder, hinweise } = await sevdeskExportErgaenzung(tx, exp, result.apiYears);
+  Object.assign(result, sevdeskExportHinweise(exp.hints, hinweise), { ergaenzteApiDateien: 0 });
+  for (const { voucherId, verweis, file } of bilder) {
+    if (cancelled()) throw new Error("Abgebrochen.");
+    const sha256 = await storeFile(file.bytes);
+    if (!(await appendBelegbild(tx, voucherId, file, sha256, "datev-export"))) continue;
+    await recordFileState(
+      tx,
+      voucherId,
+      { state: "nachgeladen", role: "datev-export", sourceFileId: verweis.guid, message: "Belegbild aus dem DATEV-Export von sevDesk." },
+      { actor, importId },
+    );
+    result.ergaenzteApiDateien! += 1;
+    progress.files += 1;
+  }
 }
 
 /** Sätze für die Oberfläche: was schon da war und was nicht angelegt wurde */
@@ -123,30 +163,29 @@ async function storeZip(tx: Tx, importId: string, upload: StagedSevdeskExport, y
 }
 
 /**
- * Ein Stapel als DATEV-Buchungsstapel mit seinen Zeilen. Gleiche Datei: die vorhandene. Anderer Stapel im selben Zeitraum:
- * null, nichts angelegt (wie addArchiveFile, nur ohne Abbruch des Laufs).
+ * Ein Stapel als DATEV-Buchungsstapel mit seinen Zeilen. Gleiche Datei: die vorhandene. Anderer Stapel im selben Zeitraum
+ * oder `erlaubt` falsch: keine, nichts angelegt (wie addArchiveFile, nur ohne Abbruch des Laufs). `neu`: jetzt angelegt.
  */
-async function storeStack(tx: Tx, importId: string, { name, bytes, stack }: SevExportStack): Promise<string | null> {
+async function storeStack(
+  tx: Tx,
+  importId: string,
+  { name, bytes, stack, nebenstapelVon }: SevExportStack,
+  erlaubt: boolean,
+): Promise<{ id: string | null; neu: boolean }> {
   const sha256 = sha256Of(bytes);
   const known = await existingFile(sha256);
-  if (known) return known;
+  if (known) return { id: known, neu: false };
   const dates = stack.bookings.map((b) => b.date).sort();
   const from = dates[0];
   const to = dates.at(-1);
-  if (!from || !to) return null;
+  if (!from || !to || !erlaubt) return { id: null, neu: false };
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.archive.datev'))`);
   const [overlap] = await tx
     .select({ id: schema.archiveFiles.id })
     .from(schema.archiveFiles)
-    .where(
-      and(
-        eq(schema.archiveFiles.kind, "datev"),
-        sql`${schema.archiveFiles.meta} ->> 'dateFrom' <= ${to}`,
-        sql`${schema.archiveFiles.meta} ->> 'dateTo' >= ${from}`,
-      ),
-    )
+    .where(datevStackOverlap(from, to, nebenstapelVon))
     .limit(1);
-  if (overlap) return null;
+  if (overlap) return { id: null, neu: false };
   await storeFile(bytes);
   const [row] = await tx
     .insert(schema.archiveFiles)
@@ -158,11 +197,18 @@ async function storeStack(tx: Tx, importId: string, { name, bytes, stack }: SevE
       mimeType: "text/csv",
       size: bytes.byteLength,
       note: `Aus dem sevDesk-Export, Lauf ${importId.slice(0, 8)}`,
-      meta: { header: stack.header, dateFrom: from, dateTo: to, bookings: stack.bookings.length, warnings: stack.warnings },
+      meta: {
+        header: stack.header,
+        dateFrom: from,
+        dateTo: to,
+        bookings: stack.bookings.length,
+        warnings: stack.warnings,
+        ...(nebenstapelVon === undefined ? {} : { nebenstapelVon }),
+      },
     })
     .returning({ id: schema.archiveFiles.id });
   await storeDatevBookings(tx, row!.id, stack.bookings);
-  return row!.id;
+  return { id: row!.id, neu: true };
 }
 
 type Archive = ReturnType<typeof archiveVoucherOf>;
@@ -245,11 +291,21 @@ async function storeVoucher(
       .returning({ id: schema.lexofficeVouchers.id });
   }
   if (!file || !sha256) return { created, fileAdded: false };
+  return { created, fileAdded: await appendBelegbild(tx, row!.id, file, sha256, "pdf") };
+}
+
+async function appendBelegbild(
+  tx: Tx,
+  voucherId: string,
+  file: { fileName: string; bytes: Uint8Array },
+  sha256: string,
+  role: "pdf" | "datev-export",
+): Promise<boolean> {
   const added = await tx
     .insert(schema.lexofficeVoucherFiles)
     .values({
-      voucherId: row!.id,
-      role: "pdf",
+      voucherId,
+      role,
       lexofficeFileId: null,
       filename: file.fileName.slice(0, 200),
       mimeType: sniff(file.bytes)?.mimeType ?? "application/octet-stream",
@@ -258,5 +314,5 @@ async function storeVoucher(
     })
     .onConflictDoNothing({ target: [schema.lexofficeVoucherFiles.voucherId, schema.lexofficeVoucherFiles.sha256] })
     .returning({ id: schema.lexofficeVoucherFiles.id });
-  return { created, fileAdded: added.length > 0 };
+  return added.length > 0;
 }

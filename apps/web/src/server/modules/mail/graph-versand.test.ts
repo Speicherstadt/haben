@@ -57,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Versand über Microsoft Graph aus den gespeic
     const fetchMock = vi.fn(async () => new Response(null, { status: 202 }));
     vi.stubGlobal("fetch", fetchMock);
     await mail.saveMailSettings(actor, settings);
-    expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null });
+    expect(await mail.sendTestMail(actor)).toEqual({ ok: true, error: null, sentFolderError: null });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://graph.microsoft.com/v1.0/users/shared%40testfirma.example/sendMail");

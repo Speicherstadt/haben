@@ -5,6 +5,7 @@ import { type Fundstelle, fundstelleText } from "../../../lib/volltext.ts";
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { fundstelleFeld, fundstelleSql, textebeneAnfrage, textebeneFund, textebeneTrifft, volltextMuster } from "../../db/volltext.ts";
+import { keinBelegSql } from "./kein-beleg.ts";
 import { recurringDocumentsPart } from "./search-recurring.ts";
 
 export type { RecurringDocumentHit } from "./search-recurring.ts";
@@ -23,6 +24,8 @@ export interface DocumentHit {
   lockedAt: Date | null;
   uploadedAt: Date;
   extractionStatus: typeof schema.documents.$inferSelect.extractionStatus;
+  /** Laut KI gar kein Beleg, wie in der Liste „Kein Beleg?“ (#2353) */
+  keinBeleg?: boolean;
   /** Wo der Treffer passt, wenn nur über Positionsbeschreibung, Notiz oder PDF, etwa „Position: Farbe für Objekt Nord“ */
   fundstelle: string | null;
 }
@@ -113,6 +116,8 @@ function documentsPart(query: string | { id: string }, limit: number) {
       status: d.status,
       cancelled: isNotNull(schema.documentCancellations.documentId).mapWith(Boolean),
       extractionStatus: d.extractionStatus,
+      /** Wie in der Liste „Kein Beleg?“ (#2353) */
+      keinBeleg: keinBelegSql(d),
       cancelledOn: schema.documentCancellations.date,
       lockedAt: d.lockedAt,
       uploadedAt: d.uploadedAt,

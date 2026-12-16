@@ -10,7 +10,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   let vat: typeof import("./vat.ts");
   let zeitraum: typeof import("./zeitraum.ts");
   let fristen: typeof import("../finanzamt/fristen.ts");
-  let annual: typeof import("../jahreserklaerung/annual.ts");
+  let ustErklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let bank: typeof import("../bank/index.ts");
   let crypto: typeof import("../../crypto.ts");
@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     vat = await import("./vat.ts");
     zeitraum = await import("./zeitraum.ts");
     fristen = await import("../finanzamt/fristen.ts");
-    annual = await import("../jahreserklaerung/annual.ts");
+    ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
     reports = await import("../auswertungen/reports.ts");
     bank = await import("../bank/index.ts");
     crypto = await import("../../crypto.ts");
@@ -50,17 +50,17 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
       validate: (xml) => fake.validate(xml),
       send: (...args) => fake.send(...args),
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
 
-  /** Erste Buchung: Beginn der Tätigkeit */
-  async function startAt(date: string) {
+  /** Erste Buchung: Beginn der Tätigkeit, eine Einlage auf die Bank */
+  async function startAt(date: string, kontenrahmen: "SKR03" | "SKR04" = "SKR03") {
+    const [bank, einlage] = kontenrahmen === "SKR03" ? ["1200", "1890"] : ["1800", "2180"];
     // Festgeschrieben in derselben Transaktion, wie über das Hauptbuch
     await sql.begin(async (tx) => {
       const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
-        values (${date}, 'Start', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '1200', 100, 0), (${e!.id}, '1890', 0, 100)`;
+        values (${date}, 'Start', 'manuell', gen_random_uuid(), ${kontenrahmen}) returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, ${bank}, 100, 0), (${e!.id}, ${einlage}, 0, 100)`;
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
   }
@@ -153,7 +153,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
 
     // Vorauszahlungssoll der Jahreserklärung: gesendete Kz 83 plus Sondervorauszahlung
     await sql`update vat_returns set status = 'sent', sent_at = now(), locked_at = now() where id = ${december.id}`;
-    expect((await annual.ustYear(2026)).figures.vorauszahlungen).toBe(-400_000 + 400_000);
+    expect((await ustErklaerung.ustYear(2026)).figures.vorauszahlungen).toBe(-400_000 + 400_000);
   }, 30_000);
 
   it("vierteljährlich: Antrag ohne Sondervorauszahlung, gilt auch in den Folgejahren", async () => {
@@ -181,6 +181,97 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     expect(list.some((f) => f.id.startsWith("svz-"))).toBe(false);
     // Kein Abzug in Kz 39
     expect((await vat.computedValues({ year: 2026, month: 44 })).kz39).toBe(0);
+  }, 30_000);
+
+  // § 47 Abs. 1 UStDV: Sondervorauszahlung, sobald im Jahr monatlich abzugeben ist; Termin nach § 48 Abs. 1 Satz 1 UStDV
+  // der des ersten monatlichen Zeitraums, angerechnet im letzten Zeitraum des Jahres (§ 48 Abs. 4 UStDV)
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`vierteljährlich, ab April monatlich: Sondervorauszahlung anmelden, Frist zum April, Kz 39 im Dezember (${kontenrahmen}, ${versteuerung}, #2648)`, async () => {
+      await setCompany(kontenrahmen, versteuerung);
+      await startAt("2025-01-02", kontenrahmen);
+      // Verlängerung seit 2025 bei vierteljährlicher Abgabe; 2026 legt das Finanzamt ab April die monatliche fest
+      await dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: null });
+      await zeitraum.saveFrequency(actor, { year: 2025, fromMonth: 1, frequency: "vierteljaehrlich" });
+      await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 4, frequency: "monatlich" });
+
+      const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: null });
+      // Der 10.05.2026 ist ein Sonntag
+      expect(overview).toMatchObject({ frequency: "monatlich", termin: { zeitraum: { year: 2026, month: 4 }, datum: "2026-05-11" } });
+      const offen = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
+      expect(offen).toMatchObject({ datum: "2026-05-11", status: "offen", link: "/umsatzsteuer/2026-04" });
+      expect(offen?.detail).toContain("April 2026");
+
+      const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
+        kind: "send",
+        year: 2026,
+        sondervorauszahlung: 120_000,
+        berichtigt: false,
+        pin: "1234",
+        herstellerId: "12345",
+      });
+      expect(sent.ok, sent.message).toBe(true);
+      expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2026)).toEqual({ year: 2026, active: true, sondervorauszahlung: 120_000 });
+      expect((await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026")?.status).toBe("erledigt");
+
+      expect((await vat.computedValues({ year: 2026, month: 11 })).kz39).toBe(0);
+      expect(await vat.saveDraft(actor, { year: 2026, month: 12 }, { mode: "berechnet" })).toMatchObject({ kz39: 120_000, kz83: -120_000 });
+    }, 30_000);
+  }
+
+  // Review #2648: Im ersten Jahr der Verlängerung ist die Sondervorauszahlung mit dem Antrag anzumelden und zu entrichten,
+  // also bis zum gesetzlichen Termin der ersten Voranmeldung, für die die Verlängerung gelten soll (§ 48 Abs. 1 Satz 1,
+  // 4 und 5 UStDV). Bei Beginn der Tätigkeit im Juni ist das die für Juni, fällig am 10.07.2026 (ein Freitag); eine
+  // Voranmeldung für Januar gibt es nicht. Den Beginn nennt das Gründungsdatum der Firmendaten.
+  it("Beginn im Juni, monatlich: Termin der Sondervorauszahlung zur Voranmeldung für Juni, nicht zum 10. Februar (Review #2648)", async () => {
+    await startAt("2026-06-01");
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" });
+    expect(overview.frequency).toBe("monatlich");
+    expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+  }, 30_000);
+
+  // Wer im Lauf des Jahres zu Haben wechselt, bucht erst ab dann; die Sondervorauszahlung war trotzdem im Februar fällig
+  it("erste Buchung im Juni ohne Gründungsdatum im Jahr: Termin bleibt der 10. Februar (#2648)", async () => {
+    await startAt("2026-06-01");
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2019-03-15" });
+    expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 1 }, datum: "2026-02-10" });
+  }, 30_000);
+
+  // Review #2648, Runde 2: Seite Fristen und Bereich Dauerfristverlängerung nennen denselben Termin. Gründung im Juni 2026,
+  // eine Ausgabe zur Vorbereitung schon im Dezember 2025 gebucht: Nach docs/umsatzsteuer.md („Gründungsjahr: …
+  // bei Beginn im Juni am 10. Juli“) und § 48 Abs. 1 Satz 1, 4 und 5 UStDV ist die Sondervorauszahlung 2026 am 10.07.2026
+  // (ein Freitag) fällig, nicht am 10. Februar, vier Monate vor der Gründung.
+  it("Gründung im Juni, erste Buchung im Vorjahr: Frist der Sondervorauszahlung zum Termin aus dem Gründungsdatum (Review #2648, Runde 2)", async () => {
+    await sql`update company set founded_on = '2026-06-01'`;
+    await startAt("2025-12-15");
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" });
+    expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+    const frist = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
+    expect(frist).toMatchObject({ datum: "2026-07-10", status: "offen", link: "/umsatzsteuer/2026-06" });
+  }, 30_000);
+
+  // Selbstprüfung #2715: Karte und Antrag entscheiden gleich, ob das Jahr monatlich ist. Gründung am 03.08.2026, für 2026
+  // nur „ab Juli vierteljährlich“ eingestellt: Januar bis Juni gälten ohne Einstellung als monatlich, liegen aber vor der
+  // Gründung. Ab der Gründung gibt es nur Quartale, also keine Sondervorauszahlung (§ 47 Abs. 1 UStDV); der Antrag geht
+  // ohne Betrag, wie ihn die Karte sendet.
+  it("Gründung im August, ab Juli vierteljährlich: Karte und Antrag ohne Sondervorauszahlung (Selbstprüfung #2648)", async () => {
+    await sql`update company set founded_on = '2026-08-03'`;
+    await startAt("2026-08-03");
+    await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 7, frequency: "vierteljaehrlich" });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-08-03" });
+    expect(overview).toMatchObject({ frequency: "vierteljaehrlich", termin: null });
+    const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
+      kind: "send",
+      year: 2026,
+      sondervorauszahlung: null,
+      berichtigt: false,
+      pin: "1234",
+      herstellerId: "12345",
+    });
+    expect(sent.ok, sent.message).toBe(true);
   }, 30_000);
 
   it("befreit: kein Antrag", async () => {

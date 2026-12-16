@@ -3,8 +3,8 @@ import { belegArt } from "./ContactHistoryArt.ts";
 
 describe("Spalte „Art“ der Kontakthistorie bei einem Beleg (#1438)", () => {
   it("nennt die Nummer des Kontos im Kontenrahmen der Firma", () => {
-    expect(belegArt({ category: "telefon", splitCount: 0 }, "SKR03")).toBe("4920 · Telefon");
-    expect(belegArt({ category: "telefon", splitCount: 0 }, "SKR04")).toBe("6805 · Telefon");
+    expect(belegArt({ category: "telefon", splitCount: 0 }, "SKR03")).toBe("Telefon (4920)");
+    expect(belegArt({ category: "telefon", splitCount: 0 }, "SKR04")).toBe("Telefon (6805)");
   });
 
   it("lässt das Anlagegut und unbekannte Werte aus einem Import ohne Nummer", () => {

@@ -1,6 +1,11 @@
 import { type FormEvent, useState } from "react";
+import { formatDate } from "../lib/format.ts";
 import { BankCsvZuordnung, type ImportedCsv, type ZuordnungKonto } from "./BankCsvZuordnung.tsx";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+
+type AbrufAusgelassen = NonNullable<ImportedCsv["abrufAusgelassen"]>;
+export type AbrufAusnahme = { file: File; accountId: string; zuordnungBestaetigung?: string };
 
 /**
  * Meldung nach einem Import. `datei` ist eine Datei, deren Spalten sich zuordnen lassen (#1275): eine unbekannte Bank
@@ -12,9 +17,37 @@ export type ImportMessage = {
   datei?: { file: File; aktion: "Spalten zuordnen" | "Zuordnung ändern" };
   /** Die Datei nennt kein Konto, das Haben findet (#1951): die Meldung fragt danach und importiert noch einmal */
   kontoWaehlen?: File;
+  abrufAusnahme?: AbrufAusnahme;
 };
 
 type Importiert = Omit<ImportedCsv, "mitZuordnung" | "zuordnungGespeichert"> & Partial<Pick<ImportedCsv, "mitZuordnung" | "zuordnungGespeichert">>;
+
+function datumsspanne({ von, bis }: Pick<AbrufAusgelassen, "von" | "bis">): string {
+  return von === bis ? formatDate(von) : `${formatDate(von)} bis ${formatDate(bis)}`;
+}
+
+const umsatzAnzahl = (anzahl: number) => (anzahl === 1 ? "1 Umsatz" : `${anzahl} Umsätze`);
+
+/** Zeilen der Datei bis zum letzten Umsatz von Hand übernimmt Haben nicht (#1867) */
+function vonHandMeldungen(r: Importiert): ImportMessage[] {
+  const hand = r.vonHandAusgelassen;
+  if (!hand) return [];
+  const text = `${r.filename}: ${umsatzAnzahl(hand.anzahl)} vom ${datumsspanne(hand)} für ${r.accountName} nicht importiert. Bis ${formatDate(hand.letzterEintrag)} hast du die Umsätze von Hand eingetragen.`;
+  return [{ tone: "info", text }];
+}
+
+function abrufMeldungen(r: Importiert, file: File | undefined): ImportMessage[] {
+  const abruf = r.abrufAusgelassen;
+  if (!abruf) return [];
+  const umsaetze = umsatzAnzahl(abruf.anzahl);
+  return [
+    {
+      tone: "info",
+      text: `${r.filename}: ${umsaetze} vom ${datumsspanne(abruf)} für ${r.accountName} nicht importiert. Ab ${formatDate(abruf.stichtag)} liefert der Abruf die Umsätze.`,
+      abrufAusnahme: file ? { file, accountId: r.accountId, zuordnungBestaetigung: abruf.zuordnungBestaetigung } : undefined,
+    },
+  ];
+}
 
 export function importMessages(r: Importiert, file?: File): ImportMessage[] {
   const gespeichert = r.zuordnungGespeichert ? ` Spaltenzuordnung für ${r.accountName} gespeichert.` : "";
@@ -24,6 +57,8 @@ export function importMessages(r: Importiert, file?: File): ImportMessage[] {
       text: `${r.filename}: ${r.added} neue Umsätze für ${r.accountName}${r.skipped ? `, ${r.skipped} schon vorhanden` : ""}.${gespeichert}`,
       datei: r.mitZuordnung && file ? { file, aktion: "Zuordnung ändern" } : undefined,
     },
+    ...abrufMeldungen(r, file),
+    ...vonHandMeldungen(r),
     ...(r.gap ? [{ tone: "danger" as const, text: r.gap }] : []),
     ...(r.quelle ? [{ tone: "danger" as const, text: r.quelle }] : []),
     ...r.warnings.map((w) => ({ tone: "info" as const, text: `${r.filename}: ${w}` })),
@@ -38,6 +73,8 @@ export function ImportMeldungen({
   onImported,
   alleKonten = [],
   onKontoGewaehlt,
+  onTrotzAbruf,
+  busy = false,
   onClose,
 }: {
   messages: ImportMessage[];
@@ -47,6 +84,8 @@ export function ImportMeldungen({
   /** Alle Konten, auch die der Zahlungsdienstleister, für die Nachfrage nach dem Konto */
   alleKonten?: { id: string; name: string }[];
   onKontoGewaehlt?: (file: File, accountId: string) => void;
+  onTrotzAbruf?: (ausnahme: AbrufAusnahme) => void;
+  busy?: boolean;
   /** Schließt die Meldungen von Hand; ohne Angabe bleiben sie stehen */
   onClose?: () => void;
 }) {
@@ -56,9 +95,9 @@ export function ImportMeldungen({
       {messages.length > 0 && (
         <div role="status">
           <ul className="upload-messages" style={{ maxWidth: 560 }}>
-            {messages.map((m, i) => (
-              <li key={i} className={`banner banner-${m.tone}`}>
-                {m.text}
+            {messages.map(({ abrufAusnahme, ...m }, i) => (
+              <li key={i} className={`banner banner-${m.tone}${abrufAusnahme && onTrotzAbruf ? " bank-abruf-ausnahme" : ""}`}>
+                {abrufAusnahme && onTrotzAbruf ? <span>{m.text} Wenn du diese Umsätze trotzdem importierst, können sie doppelt im Konto stehen.</span> : m.text}
                 {m.datei && (
                   <>
                     {" "}
@@ -67,7 +106,20 @@ export function ImportMeldungen({
                     </button>
                   </>
                 )}
-                {m.kontoWaehlen && onKontoGewaehlt && <KontoNachfrage file={m.kontoWaehlen} konten={alleKonten} onWahl={onKontoGewaehlt} />}
+                {m.kontoWaehlen && onKontoGewaehlt && (
+                  <KontoNachfrage
+                    key={`${m.kontoWaehlen.name}:${m.kontoWaehlen.lastModified}:${m.kontoWaehlen.size}`}
+                    file={m.kontoWaehlen}
+                    konten={alleKonten}
+                    onWahl={onKontoGewaehlt}
+                    busy={busy}
+                  />
+                )}
+                {abrufAusnahme && onTrotzAbruf && (
+                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onTrotzAbruf(abrufAusnahme)}>
+                    Trotzdem übernehmen
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -97,14 +149,24 @@ export function ImportMeldungen({
 }
 
 /** Nachfrage in der Meldung: Konto wählen und dieselbe Datei noch einmal importieren */
-function KontoNachfrage({ file, konten, onWahl }: { file: File; konten: { id: string; name: string }[]; onWahl: (file: File, accountId: string) => void }) {
+function KontoNachfrage({
+  file,
+  konten,
+  onWahl,
+  busy,
+}: {
+  file: File;
+  konten: { id: string; name: string }[];
+  onWahl: (file: File, accountId: string) => void;
+  busy: boolean;
+}) {
   const [konto, setKonto] = useState(konten[0]?.id ?? "");
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (konto) onWahl(file, konto);
+    if (konto && !busy) onWahl(file, konto);
   }
   return (
-    <form onSubmit={onSubmit} className="konto-nachfrage" aria-label={`Konto für ${file.name}`}>
+    <form noValidate onSubmit={nachPruefung(onSubmit)} className="konto-nachfrage" aria-label={`Konto für ${file.name}`}>
       <Field label="Konto">
         {(control) => (
           <select {...control} value={konto} onChange={(e) => setKonto(e.target.value)} required>
@@ -116,7 +178,7 @@ function KontoNachfrage({ file, konten, onWahl }: { file: File; konten: { id: st
           </select>
         )}
       </Field>
-      <button type="submit" className="btn btn-sm" disabled={!konto}>
+      <button type="submit" className="btn btn-sm" disabled={!konto || busy}>
         Importieren
       </button>
     </form>

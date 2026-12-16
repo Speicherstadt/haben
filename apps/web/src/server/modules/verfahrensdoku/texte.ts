@@ -1,5 +1,5 @@
 import { RECHTSFORMEN } from "@haben/core";
-import { abschnitt, angabenAbsaetze, fehlendeAngaben, type VerfahrensdokuAbschnitt } from "@firsttris/gobd-kern/verfahrensdoku";
+import { abschnitt, angabenAbsaetze, fehlendeAngaben, type VerfahrensdokuAbschnitt } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { ROLLEN_LABEL, isRolle } from "../../../lib/rollen.ts";
 import type { ProcedureDetails } from "./angaben.ts";
 import type { InstanzStand } from "./stand.ts";
@@ -53,8 +53,8 @@ function nummernkreis(name: string, format: string, laufend: boolean, jeKunde: b
 function bank(s: InstanzStand): string[] {
   if (s.bankkonten.length === 0) return ["Es ist kein Bankkonto angelegt."];
   return [
-    "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking oder FinTS und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
-    s.bankabruf.length || s.fintsabruf.length ? "" : "Ein Kontoabruf über Enable Banking oder FinTS ist nicht eingerichtet.",
+    "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking, FinTS oder die Vivid Business API und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
+    s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
   ];
 }
 
@@ -91,6 +91,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
         ? [
             nummernkreis("Rechnungsnummern", c.invoiceNumberFormat, c.invoiceCounterRunning, c.invoiceCounterPerCustomer),
             nummernkreis("Angebotsnummern", c.quoteNumberFormat, c.quoteCounterRunning, c.quoteCounterPerCustomer),
+            nummernkreis("Lieferscheinnummern", c.deliveryNoteNumberFormat, false, false),
             c.customerNumberFormat ? `Kundennummern: Format „${c.customerNumberFormat}“, fortlaufend ohne Jahr` : "Kundennummern: von Hand",
           ]
         : []),
@@ -103,6 +104,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
         (b) =>
           `Kontoabruf über FinTS bei ${b.bankName}: ${b.status === "tan" ? "wartet auf TAN" : b.status}${b.lastSyncAt ? `, zuletzt abgerufen ${zeit(b.lastSyncAt)}` : ""}`,
       ),
+      ...s.vividabruf.map((b) => `Kontoabruf über die Vivid Business API: ${b.status}${b.lastSyncAt ? `, zuletzt abgerufen ${zeit(b.lastSyncAt)}` : ""}`),
     ],
     luecken: papier.luecken,
   });

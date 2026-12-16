@@ -1,4 +1,4 @@
-import { asc, desc, eq, isNotNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { requireLocalManagement, ZugangError } from "./einladungen.ts";
@@ -25,6 +25,7 @@ export async function listAccounts() {
       email: schema.user.email,
       role: schema.user.role,
       lockedAt: schema.user.lockedAt,
+      passwordLoginDisabledAt: schema.user.passwordLoginDisabledAt,
       createdAt: schema.user.createdAt,
       lastLoginAt: lastLogin.at,
     })
@@ -56,20 +57,28 @@ export async function listSsoAccounts(issuer: string) {
     .orderBy(sql`${schema.ssoRoles.role} is distinct from 'inhaber'`, asc(schema.user.name));
 }
 
-/** Sperrt die Zeile eines Kontos der Steuerberatung für die Änderung; den Inhaber nie */
-async function lockSteuerberatung(tx: Tx, userId: string) {
+/** Sperrt die Zeile eines Kontos der Steuerberatung für die Änderung und gibt seine Sperre zurück; den Inhaber nie */
+export async function lockSteuerberatung(tx: Tx, userId: string, inhaber = "Den Zugang des Inhabers kann man nicht sperren oder entfernen.") {
   requireLocalManagement();
-  const [row] = await tx.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).for("update");
+  const [row] = await tx.select({ role: schema.user.role, lockedAt: schema.user.lockedAt }).from(schema.user).where(eq(schema.user.id, userId)).for("update");
   if (!row) throw new ZugangError("Diesen Zugang gibt es nicht.");
-  if (row.role !== "steuerberatung") throw new ZugangError("Den Zugang des Inhabers kann man nicht sperren oder entfernen.");
+  if (row.role !== "steuerberatung") throw new ZugangError(inhaber);
+  return { locked: row.lockedAt !== null };
 }
 
-/** Sperrt einen Zugang: keine neue Anmeldung, laufende Sitzungen enden sofort */
+/**
+ * Sperrt einen Zugang: keine neue Anmeldung, laufende Sitzungen enden sofort, und ein offener Link für ein neues Passwort
+ * ist zurückgezogen (Thomas, #2300): Wer sperrt, weil der Link in falsche Hände geraten ist, muss nicht daran denken.
+ */
 export async function lockAccount(actor: string, userId: string): Promise<void> {
   await withActor(actor, async (tx) => {
     await lockSteuerberatung(tx, userId);
     await tx.update(schema.user).set({ lockedAt: new Date() }).where(eq(schema.user.id, userId));
     await tx.delete(schema.session).where(eq(schema.session.userId, userId));
+    await tx
+      .update(schema.passwordResetLinks)
+      .set({ revokedAt: sql`now()` })
+      .where(and(eq(schema.passwordResetLinks.userId, userId), isNull(schema.passwordResetLinks.redeemedAt), isNull(schema.passwordResetLinks.revokedAt)));
   });
 }
 
@@ -77,6 +86,17 @@ export async function unlockAccount(actor: string, userId: string): Promise<void
   await withActor(actor, async (tx) => {
     await lockSteuerberatung(tx, userId);
     await tx.update(schema.user).set({ lockedAt: null }).where(eq(schema.user.id, userId));
+  });
+}
+
+/**
+ * Notausgang für die Steuerberatung (#2280): Der Inhaber lässt die Anmeldung mit Passwort wieder zu, etwa nach einem
+ * verlorenen Gerät oder einem Umzug auf eine andere Domain. Seinen eigenen Schalter setzt nur local-owner.ts zurück.
+ */
+export async function allowPasswordLogin(actor: string, userId: string): Promise<void> {
+  await withActor(actor, async (tx) => {
+    await lockSteuerberatung(tx, userId, "Den Schalter des Inhabers setzt nur der Betreiber mit local-owner.ts zurück.");
+    await tx.update(schema.user).set({ passwordLoginDisabledAt: null }).where(eq(schema.user.id, userId));
   });
 }
 

@@ -24,6 +24,11 @@ export interface StatusProps {
   edge?: boolean;
   /** Der Punkt pulsiert: Gerade passiert etwas, etwa „Wird ausgelesen“ (DESIGN.md › Status) */
   pulse?: boolean;
+  /**
+   * Hinweis beim Überfahren und mit Tastaturfokus auf der Zeile, etwa worauf ein Beleg „Wartend“ wartet. Kein `title`:
+   * Er ist nicht zu gestalten und nicht per Tastatur zu erreichen (DESIGN.md › Status); Screenreader lesen ihn mit
+   */
+  hinweis?: string;
   children: ReactNode;
 }
 
@@ -31,7 +36,7 @@ export interface StatusProps {
 export type StatusLook = { text: string } & Pick<StatusProps, "tone" | "emphasis" | "draft" | "pulse">;
 
 /** Zustand eines Objekts: Punkt, Wort und eine Auskunft darunter */
-export function Status({ tone = "neutral", emphasis, draft = false, detail, inline = false, edge = false, pulse = false, children }: StatusProps) {
+export function Status({ tone = "neutral", emphasis, draft = false, detail, inline = false, edge = false, pulse = false, hinweis, children }: StatusProps) {
   const className = [
     "status",
     `status-${tone}`,
@@ -52,6 +57,12 @@ export function Status({ tone = "neutral", emphasis, draft = false, detail, inli
       {detail != null && detail !== "" && (
         <>
           {/* Leerzeichen für Screenreader und Kopieren; im Flex-Container unsichtbar */} <span className="status-detail">{detail}</span>
+        </>
+      )}
+      {hinweis && (
+        <>
+          {" "}
+          <span className="status-tip">{hinweis}</span>
         </>
       )}
     </span>

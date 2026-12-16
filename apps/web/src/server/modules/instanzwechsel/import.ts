@@ -84,7 +84,13 @@ async function uebernehmen(tx: Tx, actor: string, datei: SettingsFile, today: st
   if (datei.einrichtung) await einrichtungUebernehmen(tx, datei.einrichtung);
   // In der Reihenfolge der Datei (Jahr, Monat): saveFrequencyIn ersetzt im selben Jahr alles ab dem Monat
   for (const raw of datei.vatFrequencies) await saveFrequencyIn(tx, geprueft(frequencySchema, raw, "Voranmeldungszeitraum"));
-  await gestaltungUebernehmen(tx, { profiles: datei.letterheadProfiles, logo: datei.logo, background: datei.background, layouts: datei.layouts });
+  await gestaltungUebernehmen(tx, {
+    profiles: datei.letterheadProfiles,
+    logo: datei.logo,
+    background: datei.background,
+    fonts: datei.fonts,
+    layouts: datei.layouts,
+  });
   // Einheiten vor den Artikeln, Kontakte vor ihren Ansprechpartnern und Textbausteinen
   await einheitenUebernehmen(tx, datei.units);
   await artikelUebernehmen(tx, datei.articles);

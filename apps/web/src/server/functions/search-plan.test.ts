@@ -20,7 +20,18 @@ describe("paletteGroups (#617)", () => {
   });
 
   it("fragt für ein Datum nur Gruppen mit Datum", () => {
-    const mitDatum = ["invoices", "quotes", "documents", "bankTransactions", "bookings", "serviceEntries", "cashEntries", "pauschalen", "archive"];
+    const mitDatum = [
+      "invoices",
+      "quotes",
+      "documents",
+      "bankTransactions",
+      "bookings",
+      "deliveryNotes",
+      "serviceEntries",
+      "cashEntries",
+      "pauschalen",
+      "archive",
+    ];
     expect(paletteGroups("14.11.2026", "inhaber")).toEqual(mitDatum);
     expect(paletteGroups("2026-11-14", "inhaber")).toEqual(mitDatum);
   });

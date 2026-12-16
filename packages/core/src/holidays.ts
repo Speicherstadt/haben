@@ -4,8 +4,12 @@ import type { Bundesland } from "./steuernummer.ts";
 export function addDays(isoDate: string, days: number): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+  return date.toISOString().split("T", 1)[0]!;
 }
+
+/** Die ISO-Darstellung von Date füllt kurze Jahre auf und kennzeichnet erweiterte Jahre mit Vorzeichen. */
+const isoYear = (year: number) =>
+  year >= 0 && year <= 9999 ? String(year).padStart(4, "0") : `${year < 0 ? "-" : "+"}${String(Math.abs(year)).padStart(6, "0")}`;
 
 /** Ostersonntag nach der Gaußschen Osterformel (Anonymer Gregorianischer Algorithmus) */
 export function easterSunday(year: number): string {
@@ -23,7 +27,7 @@ export function easterSunday(year: number): string {
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
   const month = Math.floor((h + l - 7 * m + 114) / 31);
   const day = ((h + l - 7 * m + 114) % 31) + 1;
-  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return `${isoYear(year)}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 /**
@@ -33,7 +37,7 @@ export function easterSunday(year: number): string {
  */
 export function publicHolidays(year: number, bundesland: Bundesland | null): Map<string, string> {
   const easter = easterSunday(year);
-  const fixed = (mmdd: string) => `${year}-${mmdd}`;
+  const fixed = (mmdd: string) => `${isoYear(year)}-${mmdd}`;
   const days = new Map<string, string>([
     [fixed("01-01"), "Neujahr"],
     [addDays(easter, -2), "Karfreitag"],
@@ -59,7 +63,7 @@ export function publicHolidays(year: number, bundesland: Bundesland | null): Map
   add(["BB", "HB", "HH", "MV", "NI", "SN", "ST", "SH", "TH"], fixed("10-31"), "Reformationstag");
   add(["BW", "BY", "NW", "RP", "SL"], fixed("11-01"), "Allerheiligen");
   // Buß- und Bettag: Mittwoch vor dem 23. November
-  const nov23 = new Date(Date.UTC(year, 10, 23));
+  const nov23 = new Date(`${fixed("11-23")}T00:00:00Z`);
   const back = (nov23.getUTCDay() - 3 + 7) % 7 || 7;
   add(["SN"], addDays(fixed("11-23"), -back), "Buß- und Bettag");
   return days;
@@ -67,16 +71,28 @@ export function publicHolidays(year: number, bundesland: Bundesland | null): Map
 
 /** Samstag, Sonntag oder Feiertag im Bundesland */
 export function isNonWorkingDay(isoDate: string, bundesland: Bundesland | null): boolean {
-  const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  const weekday = date.getUTCDay();
   if (weekday === 0 || weekday === 6) return true;
-  return publicHolidays(Number(isoDate.slice(0, 4)), bundesland).has(isoDate);
+  return publicHolidays(date.getUTCFullYear(), bundesland).has(isoDate);
 }
 
 /** Das Datum selbst oder, wenn es auf Samstag, Sonntag oder einen Feiertag fällt, der nächste Werktag (§ 193 BGB, § 108 Abs. 3 AO) */
 export function naechsterWerktag(isoDate: string, bundesland: Bundesland | null): string {
-  let date = isoDate;
-  while (isNonWorkingDay(date, bundesland)) date = addDays(date, 1);
-  return date;
+  // Die Rekursion bleibt flach: Wochenende und Feiertage ergeben höchstens vier freie Tage in Folge (Karfreitag bis Ostermontag)
+  return isNonWorkingDay(isoDate, bundesland) ? naechsterWerktag(addDays(isoDate, 1), bundesland) : isoDate;
+}
+
+/** Das Datum selbst oder, wenn es auf Samstag, Sonntag oder einen Feiertag fällt, der Werktag davor */
+export function vorigerWerktag(isoDate: string, bundesland: Bundesland | null): string {
+  // Flach wie bei naechsterWerktag
+  return isNonWorkingDay(isoDate, bundesland) ? vorigerWerktag(addDays(isoDate, -1), bundesland) : isoDate;
+}
+
+/** Die arbeitsfreien Tage direkt nach (`richtung` 1) oder vor (−1) dem Datum, vom Datum weg; höchstens vier in Folge */
+export function freieTageInFolge(isoDate: string, bundesland: Bundesland | null, richtung: 1 | -1): string[] {
+  const tag = addDays(isoDate, richtung);
+  return isNonWorkingDay(tag, bundesland) ? [tag, ...freieTageInFolge(tag, bundesland, richtung)] : [];
 }
 
 /**

@@ -33,6 +33,8 @@ check_health
 sh deploy/tests/rollen-pruefen.sh "$app"
 docker exec -i "$app" sh -c 'cat > /tmp/externe-module.ts && bun /tmp/externe-module.ts' < scripts/container/externe-module.ts
 docker exec -i "$app" sh < scripts/container/pdf-werkzeuge.sh
+# Angriff: Im laufenden Image legt Bun unter /tmp keinen übersetzten Code ab, den der Server beim nächsten Start lüde
+docker exec "$app" sh -c 'test ! -e /tmp/.cache/bun'
 # Bestehende .env ohne zweite Adresse: unveränderter Start über den bisherigen Eigentümerzugang.
 unset DATABASE_URL MIGRATION_DATABASE_URL
 "${compose[@]}" up -d --wait --wait-timeout 180 --force-recreate app

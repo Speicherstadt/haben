@@ -5,7 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { ericDownloadUrl, ericHomeIn, ericPlatformSupported, installedEricVersion, installEric, type InstallProgress } from "./install.ts";
+import {
+  DEFAULT_ERIC_VERSION,
+  ericDownloadUrl,
+  ericHomeIn,
+  ericPlatformSupported,
+  installedEricVersion,
+  installEric,
+  type InstallProgress,
+  vorgeschlageneEricVersion,
+} from "./install.ts";
 
 const big = randomBytes(3 * 1024 * 1024);
 
@@ -36,6 +45,25 @@ function fakeFetch(body: Uint8Array | null, status = 200, finalUrl?: string) {
 async function tempDir() {
   return mkdtemp(join(tmpdir(), "eric-test-"));
 }
+
+describe("vorgeschlagene ERiC-Version", () => {
+  it("schlägt bei einer älteren eingerichteten Version die Vorgabe vor, nicht die eingerichtete", () => {
+    expect(vorgeschlageneEricVersion("44.3.6.0", "45.2.6.0")).toBe("45.2.6.0");
+    // Ziffernweise, nicht als Text: 9 ist älter als 10
+    expect(vorgeschlageneEricVersion("45.9.6.0", "45.10.1.0")).toBe("45.10.1.0");
+  });
+
+  it("behält eine gleiche oder neuere eingerichtete Version", () => {
+    expect(vorgeschlageneEricVersion("45.2.6.0", "45.2.6.0")).toBe("45.2.6.0");
+    expect(vorgeschlageneEricVersion("46.1.5.0", "45.2.6.0")).toBe("46.1.5.0");
+    expect(vorgeschlageneEricVersion("45.10.1.0", "45.9.6.0")).toBe("45.10.1.0");
+  });
+
+  it("ohne eingerichtete oder mit unlesbarer Version die Vorgabe", () => {
+    expect(vorgeschlageneEricVersion(null)).toBe(DEFAULT_ERIC_VERSION);
+    expect(vorgeschlageneEricVersion("unbekannt")).toBe(DEFAULT_ERIC_VERSION);
+  });
+});
 
 describe("ERiC installieren", () => {
   it("lässt ERiC nur auf Linux x86_64 zu, auf anderen Rechnern nur mit ERIC_WORKER_COMMAND", () => {

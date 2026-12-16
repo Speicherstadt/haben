@@ -1,0 +1,524 @@
+{
+  "objects": [
+    {
+      "id": "8101",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-07-02T08:54:48+02:00",
+      "checkAccountTransaction": {
+        "id": "7105",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-07-02T08:54:48+02:00",
+        "update": "2025-07-02T08:54:48+02:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-07-01T00:00:00+02:00",
+        "entryDate": "2025-07-01T00:00:00+02:00",
+        "amount": "-1200",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": "Verwendungszweck 1",
+        "payeePayerBankCode": "XXXXDEXX",
+        "payeePayerAcctNo": "DE00000000000000000000",
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "601",
+          "objectName": "CheckAccount"
+        },
+        "status": "350",
+        "score": null,
+        "compareHash": "00000000000000000000000000000005",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "5",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -1200,
+      "bookingDate": "2025-07-01T00:00:00+02:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9101",
+        "objectName": "Voucher"
+      }
+    },
+    {
+      "id": "8102",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-11-10T22:33:34+01:00",
+      "checkAccountTransaction": {
+        "id": "7106",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-11-02T08:24:09+01:00",
+        "update": "2025-11-10T22:33:34+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-11-02T00:00:00+01:00",
+        "entryDate": "2025-11-02T00:00:00+01:00",
+        "amount": "-15.5",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": null,
+        "payeePayerBankCode": null,
+        "payeePayerAcctNo": null,
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "601",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000006",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "6",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -15.5,
+      "bookingDate": "2025-11-02T00:00:00+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9102",
+        "objectName": "Voucher"
+      }
+    },
+    {
+      "id": "8103",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-11-10T22:29:01+01:00",
+      "checkAccountTransaction": {
+        "id": "7107",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-11-01T08:21:31+01:00",
+        "update": "2025-11-10T22:29:01+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-10-31T00:00:00+01:00",
+        "entryDate": "2025-10-31T00:00:00+01:00",
+        "amount": "-238",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": "Verwendungszweck 2",
+        "payeePayerBankCode": "XXXXDEXX",
+        "payeePayerAcctNo": "DE00000000000000000000",
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "601",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000007",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "7",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -238,
+      "bookingDate": "2025-10-31T00:00:00+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9103",
+        "objectName": "Voucher"
+      }
+    },
+    {
+      "id": "8104",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-01-02T09:56:01+01:00",
+      "checkAccountTransaction": {
+        "id": "7108",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2024-12-31T08:20:40+01:00",
+        "update": "2025-01-02T09:56:01+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2024-12-30T00:00:00+01:00",
+        "entryDate": "2024-12-30T00:00:00+01:00",
+        "amount": "100",
+        "feeAmount": null,
+        "gvCode": "166",
+        "entryText": "<anon>",
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": "Verwendungszweck 3",
+        "payeePayerBankCode": "XXXXDEXX",
+        "payeePayerAcctNo": "DE00000000000000000000",
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "605",
+          "objectName": "CheckAccount"
+        },
+        "status": "200",
+        "score": null,
+        "compareHash": "00000000000000000000000000000008",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "8",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "200",
+      "amountPaid": 100,
+      "bookingDate": "2024-12-30T00:00:00+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9104",
+        "objectName": "Invoice"
+      }
+    },
+    {
+      "id": "8105",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-09-21T15:05:47+02:00",
+      "checkAccountTransaction": {
+        "id": "7109",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-09-09T08:21:50+02:00",
+        "update": "2025-09-21T15:06:09+02:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-09-08T00:00:00+02:00",
+        "entryDate": "2025-09-08T00:00:00+02:00",
+        "amount": "60.5",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": "Verwendungszweck 4",
+        "payeePayerBankCode": "XXXXDEXX",
+        "payeePayerAcctNo": "DE00000000000000000000",
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "606",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000009",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "9",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "200",
+      "amountPaid": 30.25,
+      "bookingDate": "2025-09-08T00:00:00+02:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9105",
+        "objectName": "Invoice"
+      }
+    },
+    {
+      "id": "8106",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-09-21T15:06:09+02:00",
+      "checkAccountTransaction": {
+        "id": "7109",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-09-09T08:21:50+02:00",
+        "update": "2025-09-21T15:06:09+02:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-09-08T00:00:00+02:00",
+        "entryDate": "2025-09-08T00:00:00+02:00",
+        "amount": "60.5",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": "Verwendungszweck 4",
+        "payeePayerBankCode": "XXXXDEXX",
+        "payeePayerAcctNo": "DE00000000000000000000",
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "606",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000009",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "9",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": 30.25,
+      "bookingDate": "2025-09-08T00:00:00+02:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9106",
+        "objectName": "Invoice"
+      }
+    },
+    {
+      "id": "8107",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-11-10T21:51:49+01:00",
+      "checkAccountTransaction": {
+        "id": "7111",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-11-02T21:50:37+01:00",
+        "update": "2025-11-10T21:51:49+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-11-02T14:21:33+01:00",
+        "entryDate": "2025-11-02T14:21:33+01:00",
+        "amount": "-300",
+        "feeAmount": "-1",
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": null,
+        "paymtPurpose": "Verwendungszweck 6",
+        "payeePayerBankCode": null,
+        "payeePayerAcctNo": null,
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "602",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000011",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": null,
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -300,
+      "bookingDate": "2025-11-02T14:21:33+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9107",
+        "objectName": "Voucher"
+      }
+    },
+    {
+      "id": "8108",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-11-12T21:34:41+01:00",
+      "checkAccountTransaction": {
+        "id": "7112",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-11-12T21:34:41+01:00",
+        "update": "2025-11-12T21:34:41+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-11-12T00:00:00+01:00",
+        "entryDate": "2025-11-12T00:00:00+01:00",
+        "amount": "-1000",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": null,
+        "paymtPurpose": "Verwendungszweck 7",
+        "payeePayerBankCode": null,
+        "payeePayerAcctNo": null,
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "603",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": null,
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": null,
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -1000,
+      "bookingDate": "2025-11-12T00:00:00+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9108",
+        "objectName": "CreditNote"
+      }
+    },
+    {
+      "id": "8109",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-07-10T15:52:32+02:00",
+      "checkAccountTransaction": {
+        "id": "7117",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-05-13T08:19:21+02:00",
+        "update": "2025-07-10T15:52:32+02:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-05-13T00:00:00+02:00",
+        "entryDate": "2025-05-13T00:00:00+02:00",
+        "amount": "-119",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": null,
+        "payeePayerBankCode": null,
+        "payeePayerAcctNo": null,
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "601",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000015",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "12",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -119,
+      "bookingDate": "2025-05-13T00:00:00+02:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9109",
+        "objectName": "Voucher"
+      }
+    },
+    {
+      "id": "8110",
+      "objectName": "CheckAccountTransactionLog",
+      "additionalInformation": null,
+      "create": "2025-07-10T15:53:23+02:00",
+      "checkAccountTransaction": {
+        "id": "7118",
+        "objectName": "CheckAccountTransaction",
+        "additionalInformation": null,
+        "create": "2025-05-13T08:19:21+02:00",
+        "update": "2025-07-10T15:53:23+02:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "valueDate": "2025-05-13T00:00:00+02:00",
+        "entryDate": "2025-05-13T00:00:00+02:00",
+        "amount": "-119",
+        "feeAmount": null,
+        "gvCode": null,
+        "entryText": null,
+        "primaNotaNo": "<anon>",
+        "paymtPurpose": null,
+        "payeePayerBankCode": null,
+        "payeePayerAcctNo": null,
+        "payeePayerName": "Kunde GmbH",
+        "checkAccount": {
+          "id": "601",
+          "objectName": "CheckAccount"
+        },
+        "status": "400",
+        "score": null,
+        "compareHash": "00000000000000000000000000000015",
+        "enshrined": null,
+        "obonoReceiptUuid": null,
+        "externalId": "13",
+        "deletedAt": null,
+        "restoredAt": null
+      },
+      "fromStatus": "100",
+      "toStatus": "400",
+      "amountPaid": -119,
+      "bookingDate": "2025-05-13T00:00:00+02:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "object": {
+        "id": "9110",
+        "objectName": "Voucher"
+      }
+    }
+  ]
+}

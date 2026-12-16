@@ -15,7 +15,8 @@ const API_PREFIX = "/api/v1/";
  * Ohne alle drei Header (kein Browser) entscheidet allein die Anmeldung.
  */
 export const csrfOptions: CsrfOptions = {
-  filter: ({ request, pathname }) => !SAFE_METHODS.has(request.method) && !OWN_CHECK.has(pathname) && !pathname.startsWith(API_PREFIX),
+  filter: ({ request, pathname }) =>
+    !SAFE_METHODS.has(request.method) && !OWN_CHECK.has(pathname) && !pathname.startsWith(API_PREFIX) && !pathname.startsWith("/api/eingang/"),
   origin: (origin) => origin === new URL(env().BETTER_AUTH_URL).origin,
   allowRequestsWithoutOriginCheck: true,
   failureResponse: () => new Response("Anfrage von fremder Seite abgelehnt", { status: 403 }),

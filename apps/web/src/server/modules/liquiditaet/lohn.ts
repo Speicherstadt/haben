@@ -1,4 +1,4 @@
-import { lohnPosten, type LiquiditaetsPosten } from "@haben/core";
+import { lohnAbgabenPosten, lohnPosten, type LiquiditaetsPosten } from "@haben/core";
 import { lohnStand, lohnVorschau } from "../lohn/index.ts";
 import type { Kontext } from "./kontext.ts";
 
@@ -22,6 +22,8 @@ export async function lohnPostenLaden(k: Kontext): Promise<{ posten: Liquiditaet
   const stand = await lohnStand();
   const schalter = { einstellung: k.liquiditaetLohn, automatisch: stand.festgeschrieben, mitarbeiter: stand.mitarbeiter };
   if (!(k.liquiditaetLohn ?? stand.festgeschrieben)) return { posten: [], hinweise: [], schalter };
-  const daten = await lohnVorschau(k.heute, k.bis);
-  return { ...lohnPosten({ heute: k.heute, bis: k.bis, bundesland: k.bundesland, bankdatenAb: k.bankdatenAb, ...daten }), schalter };
+  const eingabe = { heute: k.heute, bis: k.bis, bundesland: k.bundesland, bankdatenAb: k.bankdatenAb, ...(await lohnVorschau(k.heute, k.bis)) };
+  const lohn = lohnPosten(eingabe);
+  const abgaben = lohnAbgabenPosten(eingabe);
+  return { posten: [...lohn.posten, ...abgaben.posten], hinweise: [...new Set([...lohn.hinweise, ...abgaben.hinweise])], schalter };
 }

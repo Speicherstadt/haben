@@ -1,33 +1,31 @@
-import { normalizeUstId, ustIdAufbauProblem, ustIdProblem } from "@haben/core";
+import { mehrereTeilleistungsmonate, normalizeUstId, ustIdAufbauProblem, ustIdProblem } from "@haben/core";
 import type { ReactNode } from "react";
-import { formatDate } from "../lib/format.ts";
 import type { BookingIssue } from "../server/modules/belege/index.ts";
 
 export interface WeitereAngabenWerte {
   currency: string;
   ustId: string;
-  dueDate: string;
-  serviceFrom: string;
-  serviceTo: string;
-  note: string;
+  /** Häkchen „Teilleistungen je Monat“ (#2182), nur wenn es gilt */
+  teilleistungen?: boolean;
 }
 
 /**
- * Die Felder in „Weitere Angaben“, benannt wie am Beleg (`documentInputSchema`). Meldet die Prüfung im Browser oder der Server
- * einen Fehler an einem davon, klappt die Seite den Bereich auf.
+ * Die Felder in „Steuer und Währung“ am Beleg (#355), benannt wie dort (`documentInputSchema`). Meldet die Prüfung im Browser
+ * oder der Server einen Fehler an einem davon, klappt die Seite den Abschnitt auf. Fälligkeit und Leistung stehen in den
+ * Belegdaten, die Notiz in einem eigenen Abschnitt.
  */
-const WEITERE_ANGABEN_FELDER = [
+const STEUER_UND_WAEHRUNG_FELDER = [
   "supplierUstId",
-  "dueDate",
-  "serviceFrom",
-  "serviceTo",
+  "teilleistungen13b",
   "currency",
   "exchangeRate",
   "exchangeRateDate",
-  "note",
+  "vorsteuerAnteil",
 ] as const satisfies readonly NonNullable<BookingIssue["feld"]>[];
-type WeitereAngabenFeld = (typeof WEITERE_ANGABEN_FELDER)[number];
-export const inWeitereAngaben = (feld: string | undefined): feld is WeitereAngabenFeld => (WEITERE_ANGABEN_FELDER as readonly string[]).includes(feld ?? "");
+/** Der Vorsteueranteil des Belegs und je Satz, wie die Prüfung im Browser sie nennt (`documentFieldErrors`) */
+const VORSTEUER_FELD = /^vorsteuer(-\d+)?$/;
+export const inSteuerUndWaehrung = (feld: string | undefined): boolean =>
+  (STEUER_UND_WAEHRUNG_FELDER as readonly string[]).includes(feld ?? "") || VORSTEUER_FELD.test(feld ?? "");
 
 /**
  * USt-IdNr. aus einem anderen EU-Land, wie der Server sie beim Erwerb annimmt (`ustIdProblem`, Aufbau je Mitgliedstaat);
@@ -42,29 +40,24 @@ export const isEuVatId = (text: string) => {
 export const leistungsendeFehler = (serviceFrom: string, serviceTo: string) =>
   serviceFrom && serviceTo && serviceFrom > serviceTo ? "Das Ende der Leistung liegt vor dem Beginn." : null;
 
-/** Was in „Weitere Angaben“ gesetzt ist, für die Überschrift des zugeklappten Bereichs: „EUR · fällig 30.11.2026“ */
+/**
+ * Das Häkchen „Teilleistungen je Monat“ (#2182) steht nur dort, wo es etwas ändert und gebucht werden kann: § 13b mit
+ * EU-Leistung, in Euro, keine Gutschrift (Brutto nicht negativ) und ein Leistungszeitraum, dessen Teilleistungen in mehr
+ * als einem Monat enden; sonst schickt das Formular „nein“. Fremdwährung und Gutschrift lehnt sonst erst die Prüfung vor
+ * dem Buchen ab, nicht am Feld.
+ */
+export const teilleistungenWaehlbar = (reverseCharge: string | null, serviceFrom: string, serviceTo: string, foreign = false, gross: number | null = null) =>
+  reverseCharge === "eu" && !foreign && !(gross !== null && gross < 0) && mehrereTeilleistungsmonate(serviceFrom, serviceTo);
+
+/** Was in „Steuer und Währung“ am Beleg gesetzt ist, für die Überschrift des zugeklappten Abschnitts: „USD, Teilleistungen je Monat“ */
 export function weitereAngabenKurz(werte: WeitereAngabenWerte): string {
-  const leistung =
-    werte.serviceFrom && werte.serviceTo
-      ? `Leistung ${formatDate(werte.serviceFrom)} bis ${formatDate(werte.serviceTo)}`
-      : werte.serviceFrom
-        ? `Leistung ab ${formatDate(werte.serviceFrom)}`
-        : werte.serviceTo
-          ? `Leistung bis ${formatDate(werte.serviceTo)}`
-          : "";
-  return [
-    werte.currency.trim().toUpperCase(),
-    werte.ustId.trim() && `USt-IdNr. ${werte.ustId.trim()}`,
-    werte.dueDate && `fällig ${formatDate(werte.dueDate)}`,
-    leistung,
-    werte.note.trim() && "Notiz",
-  ]
+  return [werte.currency.trim().toUpperCase(), werte.ustId.trim() && `USt-IdNr. ${werte.ustId.trim()}`, werte.teilleistungen && "Teilleistungen je Monat"]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 /**
- * Aufklappbarer Bereich für Seltenes am Beleg (#1253). `offen` und `onOffen` hält die Seite selbst, damit sie den Bereich
+ * Aufklappbarer Bereich für Seltenes am Kontakt (#1253). `offen` und `onOffen` hält die Seite selbst, damit sie den Bereich
  * aufklappen kann, wenn ein Feld darin einen Fehler hat oder gebraucht wird: Ein Fehler im zugeklappten Bereich fände
  * weder Fokus noch Auge. Die gesetzten Werte stehen in der Überschrift, nichts fällt weg.
  */

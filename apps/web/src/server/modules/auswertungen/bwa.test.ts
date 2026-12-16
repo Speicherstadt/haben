@@ -239,44 +239,6 @@ describe.skipIf(!testDatabaseUrl)("BWA nach Zufluss und Abfluss (Postgres, #1380
     expect(zeile(bericht, "verschiedeneKosten").betrag).toBe(5_000);
   }, 60_000);
 
-  it("nennt die Jahre, deren AfA im Anlagenverzeichnis noch nicht gebucht ist", async () => {
-    await reset("ist", "SKR03");
-    const anlagen = await import("../buchhaltung/index.ts");
-    await anlagen.createAsset(actor, {
-      name: "Schreibtisch",
-      kind: "buero",
-      method: "linear",
-      acquisitionDate: "2026-03-01",
-      cost: 240_000,
-      usefulLifeMonths: 156,
-      openingDate: "2026-03-01",
-      openingBookValue: 240_000,
-      disposalDate: null,
-      note: "",
-    });
-    expect((await bwa.bwaBericht(bwaZeitraum("monat", 2026, 3), "keiner")).afaOffen).toEqual([2026]);
-    // Kumuliert reicht nur bis zum Ende des Zeitraums: Dezember 2025 berührt 2026 nicht
-    expect((await bwa.bwaBericht(bwaZeitraum("monat", 2025, 12), "keiner")).afaOffen).toEqual([]);
-  }, 60_000);
-
-  it("nennt bei einem freien Zeitraum über den Jahreswechsel jedes Jahr darin, dessen AfA noch nicht gebucht ist", async () => {
-    await reset("ist", "SKR03");
-    const anlagen = await import("../buchhaltung/index.ts");
-    await anlagen.createAsset(actor, {
-      name: "Schreibtisch",
-      kind: "buero",
-      method: "linear",
-      acquisitionDate: "2025-03-01",
-      cost: 240_000,
-      usefulLifeMonths: 156,
-      openingDate: "2025-03-01",
-      openingBookValue: 240_000,
-      disposalDate: null,
-      note: "",
-    });
-    expect((await bwa.bwaBericht({ von: "2025-07-01", bis: "2026-06-30" }, "keiner")).afaOffen).toEqual([2025, 2026]);
-  }, 60_000);
-
   it("weist auf Unvollständiges im Zeitraum hin: offene Umsätze, ungebuchte Belege, Konto nur bis, auch vor dem Zeitraum; ohne Entwürfe (#1635)", async () => {
     await reset("ist", "SKR03");
     await bankumsaetze([umsatz("02.03.26", "Hosting", "-29,00"), umsatz("16.03.26", "Kunde", "500,00"), umsatz("20.03.26", "Kunde", "100,00")]);

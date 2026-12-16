@@ -7,6 +7,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
   const seiten = sichtbareNavSeiten({
     inhaber: true,
     gesellschaft: false,
+    bilanz: false,
     hatMitarbeiter: true,
     eigeneSeiten: [],
   });
@@ -46,6 +47,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           number: "AN-2026-002",
           customer: "Bergblick Software GmbH",
           gross: 9500,
+          currency: "EUR",
           listStatus: "offen" as const,
           issueDate: "2026-10-05",
           validUntil: "2026-10-31",
@@ -80,6 +82,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     bookings: { hits: [], more: false },
     accounts: { hits: [], more: false },
     recurringInvoices: { hits: [], more: false },
+    deliveryNotes: { hits: [], more: false },
     recurringDocuments: { hits: [], more: false },
     articles: { hits: [], more: false },
     textBlocks: { hits: [], more: false },
@@ -120,6 +123,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     ["eric", "elster"],
     ["mcp", "ki"],
     ["bmf", "waehrung"],
+    ["tageskurs", "waehrung"],
     ["datev", "export"],
     ["ablage", "export"],
     ["steuerberatung", "export"],
@@ -152,6 +156,30 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     for (const [bereich, text] of Object.entries(alt))
       for (const wort of text.split(/[\s,]+/).filter((w) => !["und", "des"].includes(w)))
         expect(buildPageSection(bereiche, wort)?.items.map((item) => item.id) ?? [], wort).toContain(`page-einstellungen-${bereich}`);
+  });
+
+  it("findet den Tageskurs nur unter Fremdwährung, nicht mehr unter Firma (#2459)", () => {
+    const bereiche = seiten.filter((s) => s.settingsArea);
+    expect(buildPageSection(bereiche, "tageskurs")?.items.map((item) => item.id)).toEqual(["page-einstellungen-waehrung"]);
+  });
+
+  it("führt jeden Bereich der Einstellungen als Seite der Schnellsuche, auch die erweiterten (#2459)", () => {
+    const gefunden = seiten.filter((s) => s.settingsArea).map((s) => s.settingsArea);
+    expect(gefunden).toEqual(SETTINGS_AREAS.map((area) => area.id));
+  });
+
+  it("stellt die Bereiche je Gruppe zusammen: erst die häufigen, dann „Erweitert“", () => {
+    const gruppen = SETTINGS_AREAS.map((area) => area.gruppe);
+    expect(gruppen).toEqual([...gruppen].sort((a, b) => Number(a === "erweitert") - Number(b === "erweitert")));
+    expect(SETTINGS_AREAS.filter((area) => area.gruppe === "erweitert").map((area) => area.id)).toEqual([
+      "bereiche",
+      "konten",
+      "waehrung",
+      "ki",
+      "seiten",
+      "export",
+      "betrieb",
+    ]);
   });
 
   it("hält die Untertexte der Bereiche in Klartext: eine Zeile, ohne Klammern", () => {
@@ -202,6 +230,29 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     const sections = buildRemoteSections({ ...sampleResult, bankTransactions: { hits: [umsatz], more: false } }, true);
     const item = sections.find((s) => s.id === "bank")?.items[0];
     expect(item).toMatchObject({ to: "/bank", search: { konto: umsatz.bankAccountId, umsatz: umsatz.id, filter: "alle" } });
+  });
+
+  it("zeigt Lieferscheine mit Kunde, Datum und Auftragsbestätigung und öffnet ihre Seite, nur für den Inhaber (#2479)", () => {
+    const hit = { id: "d1", number: "LS-2026-004", issueDate: "2026-10-06", customer: "Nordwerk Software GmbH", confirmationNumber: "AB-2026-002" };
+    const result = { ...sampleResult, deliveryNotes: { hits: [hit], more: false } };
+    const item = buildRemoteSections(result, true)
+      .find((s) => s.label === "Lieferscheine")
+      ?.items.at(0);
+    expect(item).toMatchObject({
+      title: "Lieferschein LS-2026-004",
+      meta: "Nordwerk Software GmbH · 06.10.2026 · zu AB-2026-002",
+      to: "/lieferscheine/$id",
+      params: { id: "d1" },
+    });
+    expect(buildRemoteSections(result, false).map((s) => s.label)).not.toContain("Lieferscheine");
+  });
+
+  it("zeigt einen freien Lieferschein ohne Auftragsbestätigung ohne „zu …“ (#390)", () => {
+    const hit = { id: "d2", number: "LS-2026-005", issueDate: "2026-10-06", customer: "Messebau Nord GmbH", confirmationNumber: null };
+    const item = buildRemoteSections({ ...sampleResult, deliveryNotes: { hits: [hit], more: false } }, true)
+      .find((s) => s.label === "Lieferscheine")
+      ?.items.at(0);
+    expect(item?.meta).toBe("Messebau Nord GmbH · 06.10.2026");
   });
 
   it("zeigt Art, Geber und Übermittlung mit ihren Bezeichnungen statt der gespeicherten Schlüssel", () => {

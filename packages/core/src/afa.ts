@@ -1,6 +1,7 @@
 import { AssetError, linearSpecialSchedule, specialDepreciationIssues, type SpecialDepreciationAmount } from "./afa-sonder.ts";
 import { DEGRESSIVE_PERIODS_TEXT, formatDegressiveRate, isElektroDate, MEMO_VALUE, maxDegressiveRate } from "./afa-methoden.ts";
 import { monthIndex, planEnds, stepSchedule } from "./afa-stufenplan.ts";
+import { addDays } from "./holidays.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
@@ -63,6 +64,9 @@ export const ASSET_ACCOUNTS = {
     afaKfz: "4832",
     sonderAfa: "4851",
     sonderAfaKfz: "4852",
+    // DATEV-Dokument 1000182: AHK-Kuerzung nach § 7g Abs. 2, getrennt nach Kfz.
+    iabHerabsetzung: "4853",
+    iabHerabsetzungKfz: "4854",
     afaGwg: "4855",
     afaSammelposten: "4862",
     // DATEV 2026: Anlagenabgänge Sachanlagen, Restbuchwert bei Buchverlust (2310) bzw. Buchgewinn (2315); ohne Erlös
@@ -85,6 +89,8 @@ export const ASSET_ACCOUNTS = {
     afaKfz: "6222",
     sonderAfa: "6241",
     sonderAfaKfz: "6242",
+    iabHerabsetzung: "6243",
+    iabHerabsetzungKfz: "6244",
     afaGwg: "6260",
     afaSammelposten: "6264",
     restbuchwert: "6895",
@@ -109,6 +115,8 @@ export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> =
     "4832": "Abschreibungen auf Kfz",
     "4851": "Sonderabschreibungen nach § 7g EStG",
     "4852": "Sonderabschreibungen auf Kfz nach § 7g EStG",
+    "4853": "Herabsetzung der Anschaffungskosten nach § 7g EStG",
+    "4854": "Herabsetzung der Anschaffungskosten nach § 7g EStG für Kfz",
     "4855": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
     "4862": "Abschreibungen auf den Sammelposten",
     "8800": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchverlust)",
@@ -136,6 +144,8 @@ export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> =
     "6222": "Abschreibungen auf Kfz",
     "6241": "Sonderabschreibungen nach § 7g EStG",
     "6242": "Sonderabschreibungen auf Kfz nach § 7g EStG",
+    "6243": "Herabsetzung der Anschaffungskosten nach § 7g EStG",
+    "6244": "Herabsetzung der Anschaffungskosten nach § 7g EStG für Kfz",
     "6260": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
     "6264": "Abschreibungen auf den Sammelposten",
     "6884": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchverlust)",
@@ -181,7 +191,7 @@ export interface ScheduleAsset {
   linearFromYear?: number | null;
   /** Erinnerungswert von 1 € bis zum Abgang */
   memoValue?: boolean;
-  /** Aus der Vorgänger-Buchhaltung übernommen: Buchwert zum Stichtag, ab dann schreibt Haben ab */
+  /** Aus der Vorgänger-Buchhaltung übernommen: erster Tag in Haben und Buchwert zum Vortag, ab dem Monat schreibt Haben ab */
   opening?: { date: string; bookValue: Cents } | null;
   /** Ausgeschieden (Verkauf, Entnahme, Verschrottung); im Monat des Abgangs wird noch abgeschrieben */
   disposalDate?: string | null;
@@ -190,7 +200,7 @@ export interface ScheduleAsset {
 
 export interface ScheduleYear {
   year: number;
-  /** Buchwert am Jahresanfang (bzw. zum Übernahmestichtag) */
+  /** Buchwert am Jahresanfang (bzw. zum ersten Tag in Haben) */
   opening: Cents;
   /** Zugang im Jahr der Anschaffung */
   addition: Cents;
@@ -204,6 +214,26 @@ export interface ScheduleYear {
 
 export { AssetError } from "./afa-sonder.ts";
 
+const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
+
+/**
+ * Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag: Haben schreibt ab seinem Monat ab, und der
+ * Restbuchwert gilt zum Vortag (§ 7 Abs. 1 Satz 4 EStG; R 7.4 Abs. 8 EStR). Ein anderer Tag zählte den Monat doppelt,
+ * beim 31.12. den Dezember im Altjahr (#2714). Ohne Anschaffungstag, etwa für eine ganze Datei, nur ein Monatserster.
+ * Leer = in Ordnung.
+ */
+export function openingDateIssue(openingDate: string, acquisitionDate?: string | null): string | null {
+  if (openingDate.endsWith("-01") || openingDate === acquisitionDate) return null;
+  const next = addDays(openingDate, 1);
+  if (next.endsWith("-01")) {
+    const last = openingDate.endsWith("-12-31") ? "der letzte Tag des Jahres" : "der letzte Tag des Monats";
+    return `Der ${dayOf(openingDate)} ist ${last}: Nimm den ${dayOf(next)} als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.`;
+  }
+  return acquisitionDate
+    ? "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag."
+    : "Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.";
+}
+
 /** Prüft die Eingaben; leer = in Ordnung */
 export function assetIssues(asset: ScheduleAsset): string[] {
   const issues: string[] = [];
@@ -215,7 +245,7 @@ export function assetIssues(asset: ScheduleAsset): string[] {
     issues.push("Sammelposten nur von 250,01 € bis 1.000 € netto");
   }
   if (asset.opening) {
-    if (asset.opening.date < asset.acquisitionDate) issues.push("Übernahmestichtag liegt vor der Anschaffung");
+    if (asset.opening.date < asset.acquisitionDate) issues.push("Der erste Tag in Haben liegt vor der Anschaffung");
     if (asset.opening.bookValue < 0 || asset.opening.bookValue > asset.cost) issues.push("Restbuchwert muss zwischen 0 und den Anschaffungskosten liegen");
   }
   if (asset.disposalDate) {
@@ -298,9 +328,11 @@ function takeoverIssues(asset: ScheduleAsset): string[] {
 export function depreciationSchedule(asset: ScheduleAsset, untilYear?: number): ScheduleYear[] {
   const issues = assetIssues(asset);
   if (issues.length > 0) throw new AssetError(issues.join(", "));
-  if (asset.opening && asset.specialDepreciation?.some(({ amount }) => amount > 0)) {
+  if (asset.opening) {
     const transferYear = Number(asset.opening.date.slice(0, 4));
-    return depreciationSchedule({ ...asset, opening: null }, untilYear).filter(({ year }) => year >= transferYear);
+    if (asset.specialDepreciation?.some(({ year, amount }) => year < transferYear && amount > 0)) {
+      return depreciationSchedule({ ...asset, opening: null }, untilYear).filter(({ year }) => year >= transferYear);
+    }
   }
   if (asset.method === "linear" && asset.specialDepreciation?.some(({ amount }) => amount > 0))
     return linearSpecialSchedule(asset, untilYear, depreciationSchedule);
@@ -308,45 +340,47 @@ export function depreciationSchedule(asset: ScheduleAsset, untilYear?: number): 
   const memo = asset.memoValue ? MEMO_VALUE : 0;
 
   const start = asset.opening?.date ?? asset.acquisitionDate;
-  const base = asset.opening ? asset.opening.bookValue : asset.cost;
   const firstYear = Number(start.slice(0, 4));
   const disposalYear = asset.disposalDate ? Number(asset.disposalDate.slice(0, 4)) : null;
+  const cumulativeUntilYearEnd = cumulativeDepreciation(asset, start, memo);
 
-  // Kumulierte Abschreibung nach Monaten bzw. Jahren seit Beginn
-  let cumulativeUntilYearEnd: (year: number) => Cents;
+  const yearRow = (year: number, opening: Cents): ScheduleYear => {
+    const addition = !asset.opening && year === firstYear ? asset.cost : 0;
+    const depreciation = cumulativeUntilYearEnd(year) - cumulativeUntilYearEnd(year - 1);
+    const remaining = opening + addition - depreciation;
+    const isDisposal = disposalYear === year && asset.method !== "sammelposten";
+    return { year, opening, addition, depreciation, disposal: isDisposal ? remaining : 0, closing: isDisposal ? 0 : remaining };
+  };
+  const rows: ScheduleYear[] = [];
+  // Jedes Jahr beginnt beim Buchwert am Ende des Vorjahres
+  let bookValue = asset.opening ? asset.opening.bookValue : 0;
+  for (let year = firstYear; ; year++) {
+    const row = yearRow(year, bookValue);
+    rows.push(row);
+    if (planEnds(row.closing, memo, year, disposalYear, untilYear)) return rows;
+    bookValue = row.closing;
+  }
+}
+
+/** Kumulierte Abschreibung bis zum Ende eines Jahres, nach Monaten bzw. Jahren seit `start` (Anschaffung bzw. Übernahme) */
+function cumulativeDepreciation(asset: ScheduleAsset, start: string, memo: Cents): (year: number) => Cents {
+  const base = asset.opening ? asset.opening.bookValue : asset.cost;
+  const firstYear = Number(start.slice(0, 4));
   if (asset.method === "linear") {
     const startMonth = monthIndex(start);
     const used = asset.opening ? monthIndex(asset.opening.date) - monthIndex(asset.acquisitionDate) : 0;
     const remaining = Math.max(1, asset.usefulLifeMonths! - used);
     const lastMonth = asset.disposalDate ? monthIndex(asset.disposalDate) : Infinity;
-    cumulativeUntilYearEnd = (year) => {
+    return (year) => {
       const months = Math.min(year * 12 + 11, lastMonth) - startMonth + 1;
       return Math.min(Math.round((base * Math.min(Math.max(months, 0), remaining)) / remaining), base - memo);
     };
-  } else if (asset.method === "sammelposten") {
+  }
+  if (asset.method === "sammelposten") {
     // Abgänge ändern den Sammelposten nicht (§ 6 Abs. 2a Satz 3 EStG)
     const usedYears = asset.opening ? firstYear - Number(asset.acquisitionDate.slice(0, 4)) : 0;
     const remaining = Math.max(1, 5 - usedYears);
-    cumulativeUntilYearEnd = (year) => Math.round((base * Math.min(Math.max(year - firstYear + 1, 0), remaining)) / remaining);
-  } else {
-    cumulativeUntilYearEnd = (year) => (year >= firstYear ? base : 0);
+    return (year) => Math.round((base * Math.min(Math.max(year - firstYear + 1, 0), remaining)) / remaining);
   }
-
-  const rows: ScheduleYear[] = [];
-  let bookValue = asset.opening ? asset.opening.bookValue : 0;
-  for (let year = firstYear; ; year++) {
-    const addition = !asset.opening && year === firstYear ? asset.cost : 0;
-    const opening = bookValue;
-    const depreciation = cumulativeUntilYearEnd(year) - cumulativeUntilYearEnd(year - 1);
-    let closing = opening + addition - depreciation;
-    let disposal = 0;
-    if (disposalYear === year && asset.method !== "sammelposten") {
-      disposal = closing;
-      closing = 0;
-    }
-    rows.push({ year, opening, addition, depreciation, disposal, closing });
-    bookValue = closing;
-    if (planEnds(closing, memo, year, disposalYear, untilYear)) break;
-  }
-  return rows;
+  return (year) => (year >= firstYear ? base : 0);
 }

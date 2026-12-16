@@ -30,7 +30,7 @@ import { zmBestaetigung, zuBestaetigendeNummern } from "./zm-bestaetigung.ts";
  * Zusammenfassende Meldung (§ 18a UStG) an das BZSt. Haben meldet die sonstigen Leistungen an Unternehmer im übrigen
  * Gemeinschaftsgebiet (§ 3a Abs. 2 UStG, Rechnungen mit Reverse Charge, Umsatzart S) und die innergemeinschaftlichen
  * Lieferungen (§ 18a Abs. 6 Nr. 1 UStG, Umsatzart L) je Kalendervierteljahr (§ 18a Abs. 1 und 2 UStG), aus denselben
- * Umsätzen wie Kz 21 und 41 der Voranmeldung: nach Rechnungsdatum, auch bei Ist-Versteuerung; Stornos, Gutschriften,
+ * Umsätzen und Zeiträumen wie Kz 21 und 41 der Voranmeldung (§ 18a Abs. 8 UStG). Stornos, Gutschriften,
  * Skonto und Forderungsausfall mindern im Zeitraum, in dem sie anfallen (§ 18a Abs. 7 Satz 2 mit § 17 UStG).
  * Dreiecksgeschäfte (Umsatzart D) und Monatsmeldungen bei Lieferungen über 50.000 € im Quartal unterstützt Haben nicht.
  */
@@ -80,20 +80,31 @@ export interface ZmIssue {
   text: string;
 }
 
-/** Echt übermittelte Meldungen eines Zeitraums in der Reihenfolge des Sendens */
+/**
+ * Gemeldete Stände eines Zeitraums in der Reihenfolge der Abgabe: ein Vermerk über die Abgabe außerhalb von Haben
+ * (zm-vermerk.ts) wie eine Erstmeldung, dann die echt übermittelten Meldungen. Der Vermerk steht immer vorn: Nach einer
+ * Echtübermittlung lehnt Haben ihn ab.
+ */
 export async function sentMeldungen(period: VatPeriod, q: Db | Tx) {
-  return q
-    .select({ berichtigt: schema.zmSubmissions.berichtigt, zeilen: schema.zmSubmissions.zeilen })
-    .from(schema.zmSubmissions)
-    .where(
-      and(
-        eq(schema.zmSubmissions.year, period.year),
-        eq(schema.zmSubmissions.month, period.month),
-        eq(schema.zmSubmissions.kind, "send"),
-        eq(schema.zmSubmissions.ok, true),
-      ),
-    )
-    .orderBy(asc(schema.zmSubmissions.createdAt));
+  const [vermerkt, gesendet] = await Promise.all([
+    q
+      .select({ zeilen: schema.zmFilings.zeilen })
+      .from(schema.zmFilings)
+      .where(and(eq(schema.zmFilings.year, period.year), eq(schema.zmFilings.month, period.month))),
+    q
+      .select({ berichtigt: schema.zmSubmissions.berichtigt, zeilen: schema.zmSubmissions.zeilen })
+      .from(schema.zmSubmissions)
+      .where(
+        and(
+          eq(schema.zmSubmissions.year, period.year),
+          eq(schema.zmSubmissions.month, period.month),
+          eq(schema.zmSubmissions.kind, "send"),
+          eq(schema.zmSubmissions.ok, true),
+        ),
+      )
+      .orderBy(asc(schema.zmSubmissions.createdAt)),
+  ]);
+  return [...vermerkt.map((v) => ({ berichtigt: false, zeilen: v.zeilen })), ...gesendet];
 }
 
 /**
@@ -235,7 +246,7 @@ export async function zmOverview(period: VatPeriod, q: Db | Tx = db) {
     /** Aktuelle Zeilen aus den Rechnungen */
     zeilen,
     sent,
-    /** Stand beim BZSt nach allen echt übermittelten Meldungen */
+    /** Stand beim BZSt nach dem Vermerk und allen echt übermittelten Meldungen */
     gemeldet,
     /** Was als Nächstes gesendet würde: die Erstmeldung oder die geänderten Zeilen als Berichtigung */
     naechste: { berichtigt: sent, zeilen: naechsteZeilen },
@@ -252,14 +263,19 @@ export type ZmOverview = Awaited<ReturnType<typeof zmOverview>>;
 /**
  * Quartale mit Umsätzen für die Meldung: Rechnungen mit Reverse Charge oder innergemeinschaftlicher Lieferung oder Ausbuchungen dazu (ohne aus Lexoffice
  * übernommene, deren Steuer dort gemeldet ist), sofern sie eine Meldezeile ergeben, dazu jedes Quartal, für das schon eine
- * Meldung übermittelt ist.
+ * Meldung übermittelt oder die Abgabe außerhalb von Haben vermerkt ist.
  */
 export async function zmQuartale(q: Db | Tx = db): Promise<(VatPeriod & { sent: boolean })[]> {
   const rc = and(inArray(schema.invoices.taxTreatment, ["reverse_charge", "ig_lieferung"]), isNull(schema.invoices.lexofficeVoucherId));
   const quarter = (date: string) => ({ year: Number(date.slice(0, 4)), month: 40 + Math.ceil(Number(date.slice(5, 7)) / 3) });
-  const [issued, writeOffs, sent] = await Promise.all([
+  const [issued, writeOffs, sent, vermerkt] = await Promise.all([
     q
-      .selectDistinct({ date: schema.invoices.issueDate, serviceFrom: schema.invoices.serviceFrom, serviceTo: schema.invoices.serviceTo })
+      .selectDistinct({
+        date: schema.invoices.issueDate,
+        serviceFrom: schema.invoices.serviceFrom,
+        serviceTo: schema.invoices.serviceTo,
+        igDeliveryReportDate: schema.invoices.igDeliveryReportDate,
+      })
       .from(schema.invoices)
       .where(and(rc, eq(schema.invoices.status, "final"))),
     q
@@ -271,17 +287,17 @@ export async function zmQuartale(q: Db | Tx = db): Promise<(VatPeriod & { sent: 
       .selectDistinct({ year: schema.zmSubmissions.year, month: schema.zmSubmissions.month })
       .from(schema.zmSubmissions)
       .where(and(eq(schema.zmSubmissions.kind, "send"), eq(schema.zmSubmissions.ok, true))),
+    q.select({ year: schema.zmFilings.year, month: schema.zmFilings.month }).from(schema.zmFilings),
   ]);
   const quartale = new Map<string, VatPeriod & { sent: boolean }>();
-  // Neue EU-Teilleistungen können nach § 18b Satz 3 UStG vor dem Rechnungsquartal liegen. Die Quellenprüfung unten
-  // entscheidet, welches Kandidatenquartal tatsächlich meldepflichtige Umsätze enthält, auch bei Bestandsbelegen.
-  for (const date of [...issued.flatMap((i) => [i.date, i.serviceFrom, i.serviceTo]), ...writeOffs.map((r) => r.date)]) {
+  // Die Folgemonatsfrist einer Lieferung kann in ein drittes Quartal zwischen Leistung und Rechnung fallen.
+  for (const date of [...issued.flatMap((i) => [i.date, i.serviceFrom, i.serviceTo, i.igDeliveryReportDate]), ...writeOffs.map((r) => r.date)]) {
     if (date) quartale.set(periodKey(quarter(date)), { ...quarter(date), sent: false });
   }
   // Heben sich die Umsätze eines Quartals auf, ist keine Meldung abzugeben (keine Nullmeldung, § 18a Abs. 1 UStG)
   const context = vatFiguresContext(q);
   for (const [k, quartal] of quartale) if (zmZeilen(await zmQuellen(quartal, q, context)).length === 0) quartale.delete(k);
-  for (const s of sent) quartale.set(periodKey(s), { ...s, sent: true });
+  for (const s of [...sent, ...vermerkt]) quartale.set(periodKey(s), { ...s, sent: true });
   return [...quartale.values()].sort((a, b) => a.year - b.year || a.month - b.month);
 }
 

@@ -22,6 +22,27 @@ const TK_2026: [monat: number, nachweisVorliegen: string, faelligkeit: string][]
   [12, "2026-12-22", "2026-12-28"],
 ];
 
+/*
+ * Fälligkeit 2027: AOK, „Fälligkeit der Sozialversicherungsbeiträge 2027“ (Stand 15.10.2026),
+ * https://www.aok.de/fk/tools/weitere-inhalte/beitraege-und-rechengroessen-der-sozialversicherung/faelligkeit-der-sozialversicherungsbeitraege/werte-2027/.
+ * Im Mai nennt die AOK den 26.05. für Länder mit Fronleichnam (27.05.), sonst den 27.05.; Haben nimmt den früheren.
+ * Dazwischen Karfreitag und Ostermontag (März), Reformationstag am Sonntag (Oktober), 24. und 31.12. (Dezember).
+ */
+const AOK_2027: [monat: number, faelligkeit: string][] = [
+  [1, "2027-01-27"],
+  [2, "2027-02-24"],
+  [3, "2027-03-25"],
+  [4, "2027-04-28"],
+  [5, "2027-05-26"],
+  [6, "2027-06-28"],
+  [7, "2027-07-28"],
+  [8, "2027-08-27"],
+  [9, "2027-09-28"],
+  [10, "2027-10-27"],
+  [11, "2027-11-26"],
+  [12, "2027-12-28"],
+];
+
 describe("Bankarbeitstage", () => {
   it("kennt Wochenende, Feiertage, Heiligabend und Silvester", () => {
     expect(istBankarbeitstag("2026-11-27")).toBe(true);
@@ -43,6 +64,10 @@ describe("Beitragsnachweis und Fälligkeit (§ 23 Abs. 1, § 28f Abs. 3 SGB IV)"
     const t = beitragstermine(2026, monat);
     expect(t.nachweisVorliegen).toBe(vorliegen);
     expect(t.faelligkeit).toBe(faellig);
+  });
+
+  it.each(AOK_2027)("2027, Monat %i: Beiträge fällig am %s wie in der Tabelle der AOK", (monat, faellig) => {
+    expect(beitragstermine(2027, monat).faelligkeit).toBe(faellig);
   });
 
   it("verlangt die Übermittlung am Vortag, weil der Nachweis um 0 Uhr vorliegen muss", () => {

@@ -106,15 +106,13 @@ describe("mitTan", () => {
 describe("Ablehnungen der Bank", () => {
   it("erklärt, wenn die Bank die Registrierungsnummer nicht kennt (9952)", () => {
     const text = fintsAblehnung({ meldung: "Das Kundenprodukt wird nicht unterstützt. (9952)", codes: [9050, 9952] });
-    expect(text).toMatch(
-      /^Das Kundenprodukt wird nicht unterstützt\. \(9952\) Die Bank kennt die Registrierungsnummer aus FINTS_PRODUKT_ID nicht oder noch nicht\./,
-    );
+    expect(text).toMatch(/^Das Kundenprodukt wird nicht unterstützt\. \(9952\) Die Bank kennt die Registrierungsnummer von Haben nicht oder noch nicht\./);
     expect(text).toContain("Tage bis Wochen");
   });
 
   it("erklärt auch den Code der DK für ein nicht registriertes Produkt (9078)", () => {
     const text = fintsAblehnung({ meldung: "Dialog abgebrochen – FinTS-Produkt ist nicht registriert. (9078)", codes: [9800, 9078] });
-    expect(text).toMatch(/\(9078\) Die Bank kennt die Registrierungsnummer aus FINTS_PRODUKT_ID nicht oder noch nicht\./);
+    expect(text).toMatch(/\(9078\) Die Bank kennt die Registrierungsnummer von Haben nicht oder noch nicht\./);
   });
 
   it("lässt andere Ablehnungen, wie die Bank sie schreibt", () => {

@@ -7,9 +7,11 @@ import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { type getAnnualReturns, saveKapgErklaerung } from "../server/functions/annual.ts";
 import { KapgAnteilseigner, type Person } from "./KapgAnteilseigner.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { type AngabenFormular, HOECHSTZAHL, kapgAngabenFehler, type Vertrag } from "./kapg-angaben-pruefung.ts";
+import { AddButton } from "./AddButton.tsx";
 
 /*
  * Angaben, die nur die Körperschaft- und Gewerbesteuererklärung brauchen (Gründung, Einlagekonto, Anteilseigner,
@@ -110,7 +112,7 @@ function VertragFelder({ v, i, set, remove, fehler }: VertragZeile) {
           }
           error={fehler("datum")}
         >
-          {(control) => <input {...control} type="date" value={v.datum} onChange={(e) => set({ datum: e.target.value })} required />}
+          {(control) => <DatumFeld {...control} value={v.datum} onChange={(wert) => set({ datum: wert })} required />}
         </Field>
         <Field
           label={
@@ -167,11 +169,9 @@ function KapgVertraege({
       ))}
       {/* Mehr nimmt der Server nicht an (kapgErklaerungSchema) */}
       {vertraege.length < HOECHSTZAHL ? (
-        <div>
-          <button type="button" className="btn btn-dashed" onClick={() => setVertraege([...vertraege, { art: "", datum: "", partner: "", verguetung: "" }])}>
-            Vertrag hinzufügen
-          </button>
-        </div>
+        <AddButton flush onClick={() => setVertraege([...vertraege, { art: "", datum: "", partner: "", verguetung: "" }])}>
+          Vertrag hinzufügen
+        </AddButton>
       ) : (
         <p className="small muted">Höchstens {HOECHSTZAHL} Verträge.</p>
       )}
@@ -219,16 +219,7 @@ export function KapgAngaben({ data }: { data: Data }) {
       >
         <div className="form-row cols-3">
           <Field label="Gegründet am (nur im Gründungsjahr)" error={pruefung.error("gruendung")}>
-            {(control) => (
-              <input
-                {...control}
-                type="date"
-                min={`${data.year}-01-01`}
-                max={`${data.year}-12-31`}
-                value={gruendung}
-                onChange={(e) => setGruendung(e.target.value)}
-              />
-            )}
+            {(control) => <DatumFeld {...control} min={`${data.year}-01-01`} max={`${data.year}-12-31`} value={gruendung} onChange={setGruendung} />}
           </Field>
           <Field label={<>Steuerliches Einlagekonto zum 31.12.{data.year - 1}</>} error={pruefung.error("einlagekonto")}>
             {(control) => <input {...control} inputMode="decimal" value={einlagekonto} onChange={(e) => setEinlagekonto(e.target.value)} />}

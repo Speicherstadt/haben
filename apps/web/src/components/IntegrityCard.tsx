@@ -9,6 +9,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { comparePruefwert, runFileAndIntegrityCheck, runIntegrityCheck, type getChainHead } from "../server/functions/integrity.ts";
 import type { IntegrityReport } from "../server/modules/auswertungen/index.ts";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Head = Awaited<ReturnType<typeof getChainHead>>;
 
@@ -33,6 +34,7 @@ const TABELLEN: Record<string, string> = {
   asset_depreciations: "AfA",
   quotes: "Angebot",
   assets: "Anlage",
+  seal_formats: "Format der Siegel",
 };
 
 /** Prüfsumme der Sperren (#1683), zum Vergleich mit der Prüfsumme in den Versionshinweisen auf GitHub */
@@ -142,7 +144,7 @@ export function IntegrityCard({ head }: { head: Head }) {
             <li key={i} style={{ overflowWrap: "anywhere" }}>
               <strong>{TABELLEN[p.tabelle] ?? p.tabelle}</strong>
               {p.seq !== null && ` Nr. ${p.seq}`}
-              {p.art === "siegel" && p.zeile && <span className="mono muted"> {p.zeile}</span>}: {p.befund}
+              {(p.art === "siegel" || p.art === "abgleich") && p.zeile && <span className="mono muted"> {p.zeile}</span>}: {p.befund}
             </li>
           ))}
         </ul>
@@ -192,12 +194,23 @@ export function IntegrityCard({ head }: { head: Head }) {
             {report.accountCollisions.map((account) => (
               <li key={`${account.kontenrahmen}:${account.account}`} style={{ overflowWrap: "anywhere" }}>
                 {account.kontenrahmen} · {account.account} · {account.name}
+                {account.hinzurechnung && (
+                  <>
+                    <br />
+                    Elternkategorie {account.hinzurechnung.kategorie}; die Gewerbesteuer rechnet die Nummer hinzu: {account.hinzurechnung.gruppe}
+                  </>
+                )}
               </li>
             ))}
           </ul>
         </section>
       )}
-      <form className="actions" style={{ alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }} onSubmit={onCompare}>
+      <form
+        noValidate
+        className="actions"
+        style={{ alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }}
+        onSubmit={nachPruefung(onCompare)}
+      >
         <Field label="Prüfwert aus Mail oder Jahresarchiv" style={{ flex: 1, minWidth: 0 }}>
           {(control) => (
             <input

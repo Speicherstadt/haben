@@ -18,3 +18,14 @@ describe("EU-Leistung mit bestätigtem ausländischem Leistungsort", () => {
     expect(xml).toContain("VATEX-EU-O");
   });
 });
+
+describe("Nicht steuerbarer Schadensersatz", () => {
+  it.each(["xrechnung-ubl", "xrechnung-cii"] as const)("schreibt Kategorie O ohne VAT-Kennungen in %s", async (format) => {
+    const doc = sampleDocument({ format, lines: zeroRateLines, taxTreatment: "nicht_steuerbar" });
+    const { xml } = await buildEInvoice(doc);
+    expect(xml).toContain("VATEX-EU-O");
+    expect(xml).toContain("Kein Leistungsaustausch");
+    expect(xml).not.toContain('schemeID="VA"');
+    expect(xml).not.toContain("<cbc:CompanyID>DE123456789</cbc:CompanyID>");
+  });
+});

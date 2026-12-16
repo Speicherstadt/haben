@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_DESIGN,
   eingebautesLayout,
@@ -15,28 +15,39 @@ import {
   type LogoPosition,
   type LogoSize,
 } from "@haben/core";
+import { fontFamilyOf, fontGroups, fontOfItem, isLetterheadFontChoice } from "../lib/letterhead-font.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useLoadedState } from "../lib/use-loaded-state.ts";
 import { saveLetterheadDesign } from "../server/functions/logo.ts";
 import { AccentField } from "./AccentField.tsx";
+import { Select } from "./Select.tsx";
 import { Field } from "./Field.tsx";
 import { layoutHint, LayoutHintText, layoutHintId, type LayoutHints } from "./LayoutHint.tsx";
 import { LogoUpload } from "./LogoUpload.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { LayoutOptionFields } from "./LayoutOptionFields.tsx";
+import { FieldGroup } from "./FieldGroup.tsx";
 
 /** Ungespeicherte Änderungen an der Gestaltung: Die Vorschau zeigt sie sofort, gespeichert wird erst auf Zuruf */
 export function useDesignDraft(initial: LetterheadDesign = DEFAULT_DESIGN) {
   const [saved, setSaved] = useLoadedState(initial);
   const [changes, setChanges] = useState<LetterheadDesignInput>({});
+  const [preview, setPreview] = useState<LetterheadDesignInput | null>(null);
   const design = { ...saved, ...changes };
   return {
     design,
     changes,
+    /** Was das Blatt zeigt: die Änderungen und darüber die Probe; gespeichert werden nur die Änderungen */
+    sheetInput: preview ? { ...changes, ...preview } : changes,
+    preview,
+    setPreview,
     dirty: (Object.keys(changes) as (keyof LetterheadDesignInput)[]).some((key) => changes[key] !== saved[key]),
     set: (input: LetterheadDesignInput) => setChanges((current) => ({ ...current, ...input })),
-    discard: () => setChanges({}),
+    discard: () => {
+      setChanges({});
+      setPreview(null);
+    },
     /** Nach dem Speichern: Der Editor lädt nicht neu, damit getippte Eingaben im Formular bleiben. Was sich seit dem Klick geändert hat, bleibt ungespeichert stehen */
     commit: (sent: LetterheadDesignInput) => {
       setSaved((current) => ({ ...current, ...sent }));
@@ -49,6 +60,24 @@ export function useDesignDraft(initial: LetterheadDesign = DEFAULT_DESIGN) {
 }
 
 export type DesignDraft = ReturnType<typeof useDesignDraft>;
+
+/**
+ * Revision des Blatts: das Logo und die Gestaltung samt Probe. Nach dem Speichern sind die Änderungen leer wie vor der
+ * ersten, das Blatt muss trotzdem neu gesetzt werden und darf kein gemerktes von vorher zeigen. Wird die geprobte Schrift
+ * gewählt, bleibt der Stand derselbe, und das Blatt der Probe gilt weiter
+ */
+export const sheetRevision = (logo: string | null, draft: DesignDraft): string => JSON.stringify([logo, { ...draft.design, ...draft.preview }]);
+
+/** Über dem Blatt, solange es eine Schrift nur zur Probe zeigt: Das Feld nennt weiter die gewählte, am Handy ist es verdeckt */
+export function FontPreviewNote({ draft }: { draft: DesignDraft }) {
+  const font = draft.preview?.font;
+  if (!font || font === draft.design.font) return null;
+  return (
+    <p className="sheet-preview-note" role="status">
+      Probe: {font === "layout" ? "Schrift des Layouts" : LETTERHEAD_FONTS[font].name}. Klick oder Enter übernimmt, Esc nimmt zurück.
+    </p>
+  );
+}
 
 const LOGO_SIZE_OPTIONS: { value: LogoSize; label: string; name: string }[] = [
   { value: "s", label: "S", name: "Klein" },
@@ -70,6 +99,21 @@ const SWITCHES = [
   { key: "vatColumn", label: "Spalte USt je Position", positions: true },
 ] as const;
 
+/** Ziffern und Eurozeichen, wie sie auf dem Beleg stehen; nur zum Ansehen, kein Teil des Namens */
+const FONT_SAMPLE = "Rechnung 1.234,56 €";
+
+/** Eintrag der Liste „Schrift“: Name und Probezeile in der Schrift; die Probezeile gehört nicht zum Namen */
+function FontItem({ label, font }: { label: string; font: LetterheadFont }) {
+  return (
+    <span className="letterhead-font" style={{ fontFamily: fontFamilyOf(font) }}>
+      <span className="letterhead-font-name">{label}</span>
+      <span className="letterhead-font-sample" aria-hidden="true">
+        {FONT_SAMPLE}
+      </span>
+    </span>
+  );
+}
+
 /** Logo und Schalter; gleich im Panel der Vorschau und in den Einstellungen */
 export function DesignOptionFields({
   design,
@@ -80,9 +124,12 @@ export function DesignOptionFields({
   hints,
   vorgaben,
   logoStellen,
+  onPreview,
 }: {
   design: LetterheadDesign;
   onChange: (input: LetterheadDesignInput) => void;
+  /** Probe aus der Liste „Schrift“ (Maus oder Pfeiltasten), null = wieder das Gewählte; nur wo ein Blatt daneben steht */
+  onPreview?: ((input: LetterheadDesignInput | null) => void) | undefined;
   /** Steuersätze des geöffneten Belegs; in den Einstellungen gibt es keinen */
   vatRates?: number;
   /** Ohne Positionen (Mahnung) fehlen die Schalter, die nur auf Positionen wirken */
@@ -97,6 +144,10 @@ export function DesignOptionFields({
   logoStellen?: readonly LogoPosition[] | undefined;
 }) {
   const hint = (option: string) => layoutHint(hints, option);
+  // Hängt die Liste mit einer Probe aus, ohne zuzuklappen (Layout gewechselt, Spalte geschlossen), gilt wieder das Gewählte
+  const onPreviewRef = useRef(onPreview);
+  onPreviewRef.current = onPreview;
+  useEffect(() => () => onPreviewRef.current?.(null), []);
   const stellenAus = LOGO_POSITION_OPTIONS.map((option) => option.value).filter(
     (stelle) => (stelle === "mitte" && hint("logoMitte")?.aus) || (logoStellen && !logoStellen.includes(stelle)),
   );
@@ -106,19 +157,21 @@ export function DesignOptionFields({
         <h3>Schrift</h3>
         <Field label="Schrift" hideLabel hint={hint("font")?.text}>
           {(control) => (
-            <select
+            <Select
               {...control}
               value={design.font}
               disabled={hint("font")?.aus}
-              onChange={(event) => onChange({ font: event.target.value as LetterheadFont | "layout" })}
-            >
-              <option value="layout">{vorgaben ? `Wie im Layout (${LETTERHEAD_FONTS[vorgaben.font].name})` : "Wie im Layout"}</option>
-              {(Object.keys(LETTERHEAD_FONTS) as LetterheadFont[]).map((font) => (
-                <option key={font} value={font}>
-                  {LETTERHEAD_FONTS[font].name}
-                </option>
-              ))}
-            </select>
+              groups={fontGroups(vorgaben?.font)}
+              renderLabel={(item) => {
+                // „Wie im Layout“ und das geschlossene Feld bleiben in der Schrift der Oberfläche
+                const font = fontOfItem(item.key);
+                return font ? FontItem({ label: item.label, font }) : undefined;
+              }}
+              // Offen zum Vergleichen nur neben dem Blatt; in den Einstellungen steht keine Vorschau daneben
+              keepOpen={onPreview !== undefined}
+              onPreview={onPreview && ((value) => onPreview(value !== null && isLetterheadFontChoice(value) ? { font: value } : null))}
+              onChange={(value) => isLetterheadFontChoice(value) && onChange({ font: value })}
+            />
           )}
         </Field>
       </section>
@@ -127,8 +180,7 @@ export function DesignOptionFields({
         {logoUpload}
         <LayoutHintText option="logo" hint={hint("logo")} />
         <div className="design-logo-row">
-          <fieldset className="field">
-            <legend>Größe</legend>
+          <FieldGroup label="Größe">
             <Segmented
               label="Größe des Logos"
               options={LOGO_SIZE_OPTIONS}
@@ -137,9 +189,8 @@ export function DesignOptionFields({
               disabled={hint("logoSize")?.aus}
               describedBy={layoutHintId("logoSize", hint("logoSize"))}
             />
-          </fieldset>
-          <fieldset className="field">
-            <legend>Stelle</legend>
+          </FieldGroup>
+          <FieldGroup label="Stelle">
             <Segmented
               label="Stelle des Logos"
               options={LOGO_POSITION_OPTIONS}
@@ -151,7 +202,7 @@ export function DesignOptionFields({
                 [layoutHintId("logoPosition", hint("logoPosition")), layoutHintId("logoMitte", hint("logoMitte"))].filter(Boolean).join(" ") || undefined
               }
             />
-          </fieldset>
+          </FieldGroup>
         </div>
         <LayoutHintText option="logoSize" hint={hint("logoSize")} />
         <LayoutHintText option="logoPosition" hint={hint("logoPosition")} />
@@ -245,6 +296,7 @@ export function DesignPanel({
           logoStellen={layout ? layoutLogo(layout, optionen) : undefined}
           design={draft.design}
           onChange={draft.set}
+          onPreview={draft.setPreview}
           vatRates={vatRates}
           positions={positions}
           logoUpload={<LogoUpload sha256={logo} onChanged={onLogoChanged} />}

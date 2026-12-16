@@ -1,8 +1,10 @@
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
+import type { MessageStructureObject } from "imapflow";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mayCarryReceipt } from "./inbox-imap.ts";
 
 type Mail = Parameters<ReturnType<typeof nodemailer.createTransport>["sendMail"]>[0];
 
@@ -43,7 +45,27 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
     if (failFolder === folder) throw new Error("Mailbox doesn't exist");
     const box = folder === "Ausgang" ? outBox : memoryOf();
     return {
-      sender: async (uid) => (await simpleParser(box.get(uid)!.source)).from?.value[0]?.address ?? "",
+      envelopes: async function* (uids) {
+        for (const uid of uids) {
+          const mail = await simpleParser(box.get(uid)!.source);
+          // Die Struktur, die der Server meldete, nachgebaut aus den Teilen, die mailparser erkennt; eingebettete unter multipart/related
+          const part = (a: (typeof mail.attachments)[number]): MessageStructureObject => ({
+            type: a.contentType,
+            disposition: a.contentDisposition,
+            id: a.cid,
+            dispositionParameters: a.filename ? { filename: a.filename } : undefined,
+          });
+          const structure: MessageStructureObject = {
+            type: "multipart/mixed",
+            childNodes: [
+              { type: "text/plain" },
+              ...mail.attachments.filter((a) => !a.related).map(part),
+              { type: "multipart/related", childNodes: mail.attachments.filter((a) => a.related).map(part) },
+            ],
+          };
+          yield { uid, sender: mail.from?.value[0]?.address ?? "", receiptAttachment: mayCarryReceipt(structure) };
+        }
+      },
       unseen: async () => [...box].filter(([, m]) => !m.seen).map(([uid]) => uid),
       source: async (uid) => {
         const { source, tooLarge = false } = box.get(uid)!;
@@ -126,9 +148,10 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
     );
 
     const result = await inbox.fetchInbox(actor);
-    expect(result).toEqual({ messages: 3, documents: 1, duplicates: 1, skipped: 2, rejected: 0 });
+    expect(result).toEqual({ messages: 2, documents: 1, duplicates: 1, skipped: 1, rejected: 0, withoutReceipt: 1 });
     expect(lastPassword).toBe("geheim");
-    expect([...box.values()].every((m) => m.seen)).toBe(true);
+    // Der Newsletter ohne Anhang bleibt ungelesen
+    expect([...box.values()].map((m) => m.seen)).toEqual([true, false, true]);
 
     const docs = await sql`select filename, note from documents`;
     expect(docs.map((d) => ({ ...d }))).toEqual([
@@ -138,16 +161,15 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
     expect(log.map((r) => [r.message_id, r.docs, r.duplicates, r.skipped])).toEqual(
       expect.arrayContaining([
         ["<mf-0815@funknetz.example>", 1, 0, ["AGB.docx: Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML."]],
-        ["<news@funknetz.example>", 0, 0, ["keine Anhänge"]],
         ["<fwd@mustermann.example>", 0, 1, []],
       ]),
     );
 
     // Wieder ungelesen markiert: schon verarbeitet, kein zweiter Eintrag
     box.get(1)!.seen = false;
-    expect(await inbox.fetchInbox(actor)).toEqual({ messages: 0, documents: 0, duplicates: 0, skipped: 0, rejected: 0 });
+    expect(await inbox.fetchInbox(actor)).toEqual({ messages: 0, documents: 0, duplicates: 0, skipped: 0, rejected: 0, withoutReceipt: 1 });
     expect(box.get(1)!.seen).toBe(true);
-    expect(await sql`select 1 from inbox_messages`).toHaveLength(3);
+    expect(await sql`select 1 from inbox_messages`).toHaveLength(2);
     const summary = await inbox.inboxSummary();
     expect(summary.settings).toMatchObject({ folder: "Belege", lastError: null });
     expect(summary.settings).not.toHaveProperty("ciphertext");
@@ -184,12 +206,12 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
       );
       box.get(3)!.tooLarge = true;
       await kaputtAblehnen(() => inbox.fetchInbox(actor));
-      // Übrig: kaputt, gemischt, riesig und der Newsletter ohne Anhang, jeweils als gelesen markiert; nur gut ist weg
+      // Übrig: kaputt, gemischt und riesig, als gelesen markiert, der Newsletter ohne Anhang ungelesen; nur gut ist weg
       expect([...box.entries()].map(([uid, m]) => [uid, m.seen])).toEqual([
         [1, true],
         [2, true],
         [3, true],
-        [5, true],
+        [5, false],
       ]);
       expect(Object.keys(moved)).toEqual([]);
     });
@@ -489,12 +511,63 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
     expect((await inbox.inboxSummary()).settings).toMatchObject({ lastRejected: 2 });
   });
 
+  it("holt je Lauf höchstens 50 Mails mit möglichem Beleg; die übrigen bleiben ungelesen für den nächsten Lauf", { timeout: 30_000 }, async () => {
+    await inbox.saveInboxSettings(actor, settings);
+    await deliver(
+      ...Array.from({ length: 51 }, (_, i) => ({
+        subject: `RE-${i}`,
+        messageId: `<re${i}@funknetz.example>`,
+        attachments: [{ filename: `re${i}.pdf`, content: pdf(`re${i}`) }],
+      })),
+    );
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 50, documents: 50 });
+    expect([...box.values()].filter((m) => !m.seen)).toHaveLength(1);
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 1, documents: 1 });
+  });
+
   it("zählt Mails nicht freigegebener Absender nicht gegen die Obergrenze je Abruf", async () => {
     await inbox.saveInboxSettings(actor, { ...settings, allowedSenders: ["funknetz.example"] });
     const fremd = Array.from({ length: 60 }, (_, i) => ({ from: "x@fremd.example", subject: `Fremd ${i}`, messageId: `<f${i}@fremd.example>`, text: "Hallo" }));
     await deliver(...fremd, { subject: "Echt", messageId: "<echt@funknetz.example>", attachments: [{ filename: "echt.pdf", content: pdf("echt") }] });
     const result = await inbox.fetchInbox(actor);
     expect(result).toMatchObject({ messages: 1, documents: 1, rejected: 60 });
+  });
+
+  it("lässt Mails ohne möglichen Beleg ungelesen liegen, auch ohne Absenderliste, und zählt sie nicht gegen die Obergrenze", async () => {
+    await inbox.saveInboxSettings(actor, { ...settings, afterFetch: "move", archiveFolder: "Abgeholt", outboundFolder: "Ausgang" });
+    const anfragen = Array.from({ length: 60 }, (_, i) => ({
+      from: `kunde${i}@fremd.example`,
+      subject: `Anfrage ${i}`,
+      messageId: `<a${i}@fremd.example>`,
+      text: "Hallo",
+    }));
+    await deliver(
+      ...anfragen,
+      {
+        subject: "Nur Logo",
+        messageId: "<logo@fremd.example>",
+        html: '<img src="cid:logo">',
+        attachments: [{ filename: "logo.png", content: Buffer.from([0x89, 0x50]), cid: "logo" }],
+      },
+      { subject: "Nur Word", messageId: "<word@fremd.example>", attachments: [{ filename: "Protokoll.docx", content: Buffer.from("PK") }] },
+      { subject: "Echt", messageId: "<echt@funknetz.example>", attachments: [{ filename: "echt.pdf", content: pdf("echt") }] },
+      // Ein Kundenportal mit unpassendem Typ und ohne Dateiendung: Haben erkennt das PDF am Inhalt
+      {
+        subject: "Portal",
+        messageId: "<portal@funknetz.example>",
+        attachments: [{ filename: "Rechnung_4711", content: pdf("portal"), contentType: "application/download" }],
+      },
+    );
+    await deliverOut({ subject: "Bestellbestätigung", messageId: "<shop@fremd.example>", text: "Danke" });
+    expect(await inbox.fetchInbox(actor)).toEqual({ messages: 2, documents: 2, duplicates: 0, skipped: 0, rejected: 0, withoutReceipt: 63 });
+    expect(moved).toEqual({ "<echt@funknetz.example>": "Abgeholt", "<portal@funknetz.example>": "Abgeholt" });
+    expect([...box.values()].every((m) => !m.seen)).toBe(true);
+    expect([...outBox.values()].map((m) => m.seen)).toEqual([false]);
+    // Von ihnen bleibt nichts im Protokoll
+    expect((await sql`select message_id from inbox_messages order by message_id`).map((r) => r.message_id)).toEqual([
+      "<echt@funknetz.example>",
+      "<portal@funknetz.example>",
+    ]);
   });
 
   it("lässt eine leere Absenderliste jeden Absender zu und prüft die Einträge", async () => {
@@ -541,6 +614,15 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
       const log = await sql`select direction from inbox_messages`;
       expect(log.map((r) => r.direction)).toEqual(["ausgang"]);
       expect((await ausgang.listOutgoing()).map((r) => r.filename)).toEqual(["RE-1.pdf"]);
+    });
+
+    it("eine Ausgangsrechnung aus dem Postfach steht mit Herkunft email da, nicht als REST-API (#297)", async () => {
+      await inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Ausgang" });
+      await deliverOut(rechnung("RE-H"));
+      await inbox.fetchInbox(actor);
+      expect((await ausgang.listOutgoing()).map((r) => ({ filename: r.filename, herkunft: r.herkunft, angaben: r.angaben }))).toEqual([
+        { filename: "RE-H.pdf", herkunft: "email", angaben: null },
+      ]);
     });
 
     it("ohne Ausgangsordner wird nur der Eingangsordner gelesen", async () => {

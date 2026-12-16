@@ -1,5 +1,4 @@
 import { formatWithOptions } from "node:util";
-import { ohneBankdaten } from "@haben/import";
 import { LOG_FORMATS, LOG_LEVELS, type LogFormat, type LogLevel } from "../lib/log-werte.ts";
 import { logComponent } from "./log-kontext.ts";
 
@@ -168,11 +167,10 @@ export function routeConsoleThroughLogger({ component = "console" }: { component
   const originals = Object.fromEntries(Object.keys(CONSOLE_LEVELS).map((method) => [method, target[method]]));
   for (const [method, level] of Object.entries(CONSOLE_LEVELS)) {
     target[method] = (...args: unknown[]) => {
-      const filtered = ohneBankdaten(args);
-      const last = filtered.at(-1);
-      const withFields = filtered.length > 1 && isFields(last);
+      const last = args.at(-1);
+      const withFields = args.length > 1 && isFields(last);
       const fields: Fields = withFields ? { ...last } : {};
-      let rest = withFields ? filtered.slice(0, -1) : filtered;
+      let rest = withFields ? args.slice(0, -1) : args;
       const error = rest.find((a): a is Error => a instanceof Error);
       if (error) {
         rest = rest.filter((a) => a !== error);

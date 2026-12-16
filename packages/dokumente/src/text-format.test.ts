@@ -55,6 +55,19 @@ describe("Formatierung von PDF und E-Rechnung", () => {
     }
   });
 
+  it.skipIf(!hasPoppler)("druckt Text in Backticks wörtlich, ohne die Backticks, im PDF und in der E-Rechnung (#2102)", () => {
+    const doc = sampleDocument({ intro: "Feld `*nicht fett*` und `C:\\Daten\\_alt\\`", note: "Hinweis `__x__`" });
+    doc.lines = doc.lines.map((line, i) => (i === 0 ? { ...line, detail: "Gerät `Typ_A*`" } : line));
+    const result = spawnSync("pdftotext", ["-raw", "-", "-"], { input: renderInvoicePdf(doc), encoding: "utf8" });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Feld *nicht fett* und C:\\Daten\\_alt\\");
+    expect(result.stdout).toContain("Hinweis __x__");
+    expect(result.stdout).not.toContain("`");
+    expect(toEInvoiceData(doc)["cbc:Note"]).toEqual(["Feld *nicht fett* und C:\\Daten\\_alt\\", "Hinweis __x__"]);
+    // BT-154, die Beschreibung der Position
+    expect(toEInvoiceData(doc)["cac:InvoiceLine"][0]!["cac:Item"]["cbc:Description"]).toBe("Gerät Typ_A*");
+  });
+
   it("übergibt nur Klartext als BT-22 und BT-154", () => {
     const invoice = toEInvoiceData(formattedDocument());
     expect(invoice["cbc:Note"]).toEqual(["Leistungsumfang", "Abnahme und Freigabe"]);

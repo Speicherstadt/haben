@@ -56,3 +56,18 @@ describe("sevDesk-Einzelzahlungen aus CheckAccountTransactionLog", () => {
     expect(calls[0]!.searchParams.get("embed")).toBe("checkAccountTransaction");
   });
 });
+
+describe("Eingebetteter Umsatz mit unvollständigen Verweisen (#472)", () => {
+  it("liest einen Log, dessen Umbuchungsverweis keine Kennung hat", async () => {
+    const { listSchema, sevCheckAccountTransactionLogSchema } = await import("./types.ts");
+    const log = {
+      id: "1",
+      objectName: "CheckAccountTransactionLog",
+      checkAccountTransaction: { id: "2", valueDate: "2025-01-01T00:00:00+01:00", sourceTransaction: { id: null, objectName: null }, externalId: null },
+      amountPaid: "10",
+      bookingDate: "2025-01-01T00:00:00+01:00",
+      object: { id: "3", objectName: "Invoice" },
+    };
+    expect(listSchema(sevCheckAccountTransactionLogSchema).safeParse({ objects: [log] }).success).toBe(true);
+  });
+});

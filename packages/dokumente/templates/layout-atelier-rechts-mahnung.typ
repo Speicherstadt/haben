@@ -19,7 +19,7 @@
   stack(spacing: 4.5mm, ..spalten, ..if legal != none { (text(size: 6.6pt, legal.split(" · ").map(z => einpassen(z, spalte-breite)).join(linebreak())),) })
 }
 
-#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm, ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, zusammen(m.value))))))
+#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm, ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, context umbrechbar(zusammen(m.value), spalte-breite))))))
 
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -51,10 +51,7 @@
   if logo-stelle == "links" { place(top + left, dy: 2mm, box(width: spalte-x + spalte-breite - links, align(right, text(font: serif, size: 21pt, tracking: 0.02em, d.author)))) }
 } else {
   if d.at("logo", default: none) != none {
-    place(top + left, dx: spalte-x - links, box(width: spalte-breite, context {
-      let hoch = image(d.logo, height: look.logoHeight * 1mm)
-      if measure(hoch).width > spalte-breite { image(d.logo, width: spalte-breite) } else { hoch }
-    }))
+    place(top + left, dx: spalte-x - links, box(width: spalte-breite, logo-bild(d.logo, d.author, look.logoHeight * 1mm, spalte-breite)))
   }
   place(top + left, dy: 2mm, text(font: serif, size: 21pt, tracking: 0.02em, d.author))
 }
@@ -62,8 +59,8 @@
 // Angaben zum Beleg in der Randspalte, ab Höhe der Anschrift, jede Länge
 #place(top + left, dx: spalte-x - links, dy: 45mm - oben + 17.7mm - 3.9mm, randdaten)
 #bis-betreff()
-#text(font: serif, size: 36pt, d.title)
-#if d.reference != none { v(-1mm); text(fill: muted, d.reference) }
+#titel-h1(groesse: 36pt, text(font: serif, d.title))
+#if d.reference != none { v(-1mm); text(fill: muted, zellentext(d.reference)) }
 #v(7mm)
 #let kopf(body) = gesperrt(body)
 #let linien(x, y) = if y == 0 { (bottom: haar) } else { (bottom: 0.3pt + rule) }

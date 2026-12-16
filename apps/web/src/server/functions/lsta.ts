@@ -1,7 +1,7 @@
 import { lstaKey, lstaZeitraumAm } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { elsterClient, elsterMode, loadActiveCertificate } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import {
   lstaAusfuelllisteFuer,
   lstaOverview,
@@ -48,10 +48,17 @@ export const getLsta = createServerFn({ method: "GET" })
 export const submitLstaFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ zeitraum: lstaZeitraumSchema, kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional() }))
-  .handler(async ({ data, context }) => {
-    const result = await submitLsta(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID, today: today() });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `lsta.${JSON.stringify(data.zeitraum)}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitLsta(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID, today: today() });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 /** Anmeldungszeitraum eines Jahres festlegen oder dem Vorschlag überlassen (null) */
 export const saveLstaTurnusFn = createServerFn({ method: "POST" })

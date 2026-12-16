@@ -52,12 +52,20 @@ export function parseDocumentXml(bytes: Uint8Array, archive: string): DocumentXm
   for (const node of asArray(content.document)) {
     const element = record(node);
     const guid = text(element.guid);
-    const fileName = text(record(asArray(element.extension)[0]).name);
+    const dateinamen = asArray(element.extension).map((extension) => text(record(extension).name));
+    const [fileName] = dateinamen;
     if (!guid || !fileName) {
       hints.push(`${archive}: Eintrag in document.xml ohne GUID oder Dateiname übersprungen.`);
       continue;
     }
-    documents.push({ guid, direction: directionOf(text(element.type), archive), fileName, archive, element });
+    documents.push({
+      guid,
+      direction: directionOf(text(element.type), archive),
+      fileName,
+      archive,
+      element,
+      ...(new Set(dateinamen.filter(Boolean)).size > 1 ? { ambiguousFile: true as const } : {}),
+    });
   }
   return { ok: true, documents, hints };
 }

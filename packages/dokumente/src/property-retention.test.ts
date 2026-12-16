@@ -3,7 +3,7 @@ import { pdfData } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
 import { type SheetData, sheetText } from "./sheet-text.ts";
 import { buildEInvoice } from "./xml.ts";
-import { extractFacturXXml } from "@firsttris/erechnung/zugferd";
+import { extractFacturXXml } from "@speicherstadt/einvoice/zugferd";
 
 const notice =
   "Bei steuerpflichtigen Grundstücksleistungen für den privaten Bereich sind diese Rechnung, ein Zahlungsbeleg oder eine andere beweiskräftige Unterlage zwei Jahre aufzubewahren (§ 14b Abs. 1 Satz 5 UStG). Die Frist beginnt mit dem Schluss des Kalenderjahres der Rechnungsausstellung.";

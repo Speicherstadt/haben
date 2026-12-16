@@ -3,11 +3,12 @@
 Haben: self-hosted bookkeeping for freelancers (invoices with ZUGFeRD/XRechnung, receipts, bank
 reconciliation, EÜR, VAT returns to ELSTER). TanStack Start app in `apps/web`, logic without a
 database in `packages/core`, ELSTER in `packages/elster`, bank and DATEV import in `packages/import`,
-documents (invoice PDF with Typst, mapping to the EN 16931 model, reading incoming e-invoices) in
-`packages/dokumente`, the e-invoice format alone (CII, UBL, ZUGFeRD embedding) in `packages/erechnung`.
+documents (invoice PDF with Typst, mapping to the EN 16931 model) in `packages/dokumente`. Shared with other
+apps in `Speicherstadt/bausteine`, installed as release tarballs: the e-invoice format (`@speicherstadt/einvoice`),
+`@speicherstadt/gobd-kern`, auth, mail and MCP building blocks (`entwicklung.md`: Pakete aus bausteine).
 
-The rules live once, in `docs/entwicklung.md` (building), `docs/mitwirken.md` (contributing) and, for the UI, `DESIGN.md` (German, also for people); the skills in `.claude/skills/`
-have the steps. This file says where to look and what must never happen. Read the sections that touch
+The rules live once, in `docs/entwicklung.md` (building), `docs/mitwirken.md` (contributing) and, for the UI, `DESIGN.md` (German, also for people); the skills in `.agents/skills/`
+have the steps (synced skills from [Werkbank](https://github.com/Speicherstadt/werkbank) are listed in `.agents/skills/.werkbank.json`, project additions live in `projekt.md` next to `SKILL.md`). This file says where to look and what must never happen. Read the sections that touch
 the change before starting.
 
 ## Where to look
@@ -22,7 +23,7 @@ the change before starting.
 | Screenshots of a change to the look | `mitwirken.md` | `pr-screenshots` |
 | Audit of the interface or review of a UI pull request (design critique, accessibility, Web Interface Guidelines) | `DESIGN.md`, `barrierefreiheit.md` | `design-pruefen` |
 | Judge a contribution (do we want it, built from the sources and correct, simplest solution, rules): own pull request as self-check, someone else's as maintainer | `mitwirken.md`: Beiträge annehmen | `beitrag-pruefen` |
-| Review and merge | `mitwirken.md`: Review | `tdd-review` for code, `doku-pruefen` for Markdown, both in parallel if a PR has both |
+| Review and merge | `mitwirken.md`: Review | `tdd-review` for code, `doku-pruefen` for Markdown, `sicherheit-pruefen` for security-relevant changes, in parallel |
 | Work through all open pull requests, ranked from easiest to merge | `mitwirken.md`: Beiträge annehmen, Review | `prs-abarbeiten` |
 | Pushing to someone else's fork (fixes, additions), above all from a cloud session | `mitwirken.md`: Review | `fork-pushen` |
 | Issues and labels | `mitwirken.md`: Issues schreiben | `issue-schreiben` |
@@ -31,6 +32,7 @@ the change before starting.
 | Yearly official values (PAP, social insurance, ERiC, taxonomy, laws) | `entwicklung.md`: Jahreswerte | `jahreswerte` |
 | New bank or payment provider (API adapter, file format) | `entwicklung.md`: Neues Bankformat, Neuer Zahlungsdienstleister | `anbindung-hinzufuegen` |
 | Quick search (command palette): new group, field or action | `architektur.md`: Schnellsuche, `suche.md` | `schnellsuche-erweitern` |
+| New or changed keyboard shortcut | `DESIGN.md`: Tastenkürzel, `barrierefreiheit.md` | `tastenkuerzel-hinzufuegen` |
 | Bug whose cause is unclear: a check that fails on it first, then hypotheses, then the fix | | `fehler-eingrenzen` |
 | Question the person about a plan or larger issue before building | | `vorhaben-klaeren` |
 | Writing or changing a skill (description, `references/`) | `entwicklung.md`: Befehle, „Skills“ | |
@@ -65,15 +67,15 @@ Modules, the audit hash chain and seals: `docs/architektur.md`, tables: `docs/ar
 - A change to the look: take the "before" screenshots before touching the UI (`pr-screenshots`).
 - A design rule changes: `DESIGN.md` changes in the same pull request.
 - New data for the document templates: describe each field in the field contract (`packages/dokumente/src/layout-schema.ts`), then `bun scripts/feldvertrag/schreiben.ts` rewrites the `belegvorlage` skill and `docs/belegvorlagen.md`. Never remove, rename or retype a field of a released contract version; custom layouts depend on it (`docs/belegvorlagen.md`).
-- Checks green before every push, skipped tests reported (`checks`); then check CI. In a review, targeted checks are enough; CI runs the full suite (`tdd-review`).
+- Checks green before every push, skipped tests reported (`checks`); then check CI. Full Vitest suite once before the first push of a pull request, after that (fixes, review, rebase) only what the new commits touch; all E2E tests only in CI, locally just new and touched specs; fixes of a round go out in one push, also from a review (`mitwirken.md`).
 - Before a push: is the branch's pull request still open? If merged, start again from `origin/main`.
 - The pull request description becomes the squash commit message on `main`: update it with every push that changes what the PR does or how it was checked, also after review fixes and rebases.
-- An independent review by a separate subagent before the merge: `tdd-review` for code, `doku-pruefen` for Markdown by another one in parallel (`mitwirken.md`: Review).
+- An independent review by a separate subagent before the merge: `tdd-review` for code, `doku-pruefen` for Markdown, and `sicherheit-pruefen` for security-relevant changes, in parallel (`mitwirken.md`: Review).
 
 ## Working style
 
-- German for code comments, docs, commit messages, pull requests and everything the user sees;
-  identifiers stay English.
+- German for code comments, docs, commit messages, pull requests and everything the user sees. Language of
+  names: a new name follows its neighbours (`entwicklung.md`: Konventionen, "Namen").
 - Functional, no classes (except the `UserError` subclasses); a file past ~400 lines and a function past ~80
   get split (`entwicklung.md`: Konventionen).
 - Writes go through `withActor`; a new table gets an audit trigger (nothing checks this automatically).
@@ -83,4 +85,4 @@ Modules, the audit hash chain and seals: `docs/architektur.md`, tables: `docs/ar
   `server/modules/`; another module only through its `index.ts`.
 - Name the source (EN 16931, ERiC docs, DATEV format and SKR03/SKR04 charts; law over DATEV) where it settles a detail; clone GitHub sources
   shallowly into the scratchpad.
-- Use other ports for tests (E2E takes 3100 and the ports above it listed in `apps/web/e2e/durchlaeufe.ts`; SSO 3216 to 3218 in `playwright.sso-only.config.ts` (Haben behind TLS on 3219 in the production run), 3217 is the Firmenportal (behind TLS on 3221 in the production run), 3220 the Firmenportal in `sso-firmenportal-abmelden.spec.ts`); an own compose project per worktree (`checks`).
+- Use other ports for tests (E2E takes 3100 and the ports above it listed in `apps/web/e2e/durchlaeufe.ts`; SSO 3216 to 3218 in `playwright.sso-only.config.ts` (Haben behind TLS on 3219 in the production run), 3217 is the Firmenportal (behind TLS on 3221 in the production run), 3220 the Firmenportal in `sso-firmenportal-abmelden.spec.ts`); agents run E2E on `E2E_PORT` 4100, 4200, …; tests share one test Postgres with own database names per agent, a dev server gets an own compose project (`checks`).

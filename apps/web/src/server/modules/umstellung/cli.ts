@@ -42,7 +42,7 @@ try {
         `HABEN_ABWEICHUNG_UEBERNEHMEN=${jahre} setzen und neu starten. Gesendete Voranmeldungen bleiben dann, wie sie gesendet`,
         "sind; alles Offene rechnet aus dem Journal.",
         BERICHTIGUNG,
-        "Siehe https://haben.app/einrichtung.html#update-auf-das-journal",
+        "Siehe https://haben.app/installation-backup.html#update-auf-das-journal",
       ].join("\n"),
     );
     code = 1;

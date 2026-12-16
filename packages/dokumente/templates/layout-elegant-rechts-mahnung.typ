@@ -13,7 +13,7 @@
 #let angabe(label, wert) = {
   text(size: 7pt, fill: accent, label)
   linebreak()
-  medium(text(size: 8pt, fill: ink, wert))
+  medium(text(size: 8pt, fill: ink, context umbrechbar(wert, spalte-breite)))
 }
 #let fuss-spalte(gestapelt) = {
   set text(size: 7.5pt, fill: muted)
@@ -52,10 +52,7 @@
 
 // Logo rechts bündig mit der Randspalte (bis 200 mm), links bündig mit dem Brief
 #if d.at("logo", default: none) != none {
-  place(top + if look.logoLeft { left } else { right }, dx: if look.logoLeft { 0mm } else { 200mm - (210mm - rechts-rand) }, context {
-    let hoch = image(d.logo, height: look.logoHeight * 1mm)
-    if measure(hoch).width > look.logoWidth * 1mm { image(d.logo, width: look.logoWidth * 1mm) } else { hoch }
-  })
+  place(top + if look.logoLeft { left } else { right }, dx: if look.logoLeft { 0mm } else { 200mm - (210mm - rechts-rand) }, logo-bild(d.logo, d.author, look.logoHeight * 1mm, look.logoWidth * 1mm))
 }
 #place(top + left, dx: 0mm, dy: 45mm - oben, box(width: 80mm, height: 45mm, {
   set block(spacing: 0pt)
@@ -71,9 +68,9 @@
 #grid(
   columns: (1fr, auto),
   align: (left + bottom, right + bottom),
-  semibold(text(size: 11pt, d.title + if d.meta.len() > 0 { " " + d.meta.at(0).value })),
-  if d.meta.len() > 1 { d.meta.at(1).value },
+  titel-h1(groesse: 11pt, semibold(d.title + if d.meta.len() > 0 { " " + d.meta.at(0).value })),
+  if d.meta.len() > 1 { nummernfeld(d.meta.at(1).value, 35mm) },
 )
-#if d.reference != none { v(0mm); text(fill: muted, d.reference) }
+#if d.reference != none { v(0mm); text(fill: muted, zellentext(d.reference)) }
 #v(8mm)
 #mahnung-inhalt(kopf: body => semibold(text(size: 9.5pt, fill: ink, body)), stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) })

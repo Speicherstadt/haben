@@ -51,7 +51,8 @@ describe.skipIf(!testDatabaseUrl)("Zugang zur SP-API von Amazon (Postgres)", () 
   it("speichert geprüft und verschlüsselt und zeigt nur die letzten Zeichen der Client-ID", async () => {
     await amazon.saveAmazonSpConnection(actor, { clientId: ID, clientSecret: SECRET, refreshToken: TOKEN });
     expect(await zeilen()).toEqual([{ key_hint: "AB12", secret: 0, token: 0 }]);
-    expect(await amazon.amazonSpSummary()).toMatchObject({ configured: true, keyHint: "AB12" });
+    // Der Zeitplan ist nach dem Speichern des Zugangs zunächst aus
+    expect(await amazon.amazonSpSummary()).toMatchObject({ configured: true, keyHint: "AB12", aktiv: false });
     expect(await amazon.amazonSpEingerichtet()).toBe(true);
     expect((await amazon.loadAmazonSpConnection())?.credentials).toEqual({ clientId: ID, clientSecret: SECRET, refreshToken: TOKEN });
   });

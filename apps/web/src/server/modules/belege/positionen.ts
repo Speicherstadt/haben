@@ -1,6 +1,7 @@
 import {
   allocateSplitTax,
   belegAnteile,
+  bruttoAnteileGruppe,
   belegPrivat,
   distribute,
   einzigeKontierung,
@@ -12,6 +13,7 @@ import {
   type Privatteil,
   type Prozent,
   verweisIssues,
+  flaecheIssues,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -37,11 +39,24 @@ export type DocumentSplit = typeof schema.documentSplits.$inferSelect;
  * erwartet; gespeichert ist der Verweis als Kennung der Zeile, die beim Neuschreiben wechselt.
  */
 export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet"> & {
+  kost1Id?: string | null;
+  kost2Id?: string | null;
   parentId?: number | null;
+  /** Nur an einem Privatanteil (#2721): wie sein Betrag entstand, heute die Fläche */
+  allocation?: DocumentSplit["allocation"];
 };
 
-type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId">;
-type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null };
+type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId"> & Pick<Belegposition, "kost1Id" | "kost2Id">;
+type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null; originalTax?: Cents | null };
+
+/**
+ * 100 % privat ist eine Privatentnahme: Positionen mit dieser Kategorie statt einer betrieblichen zu 0,00 € mit allem als
+ * Anteil darunter. Ohne eigenes Konto und Kostenstelle, die gibt es an einer Entnahme nicht.
+ */
+function ganzPrivatWieEntnahme<B extends Altbeleg & { privateShare: Prozent }>(beleg: B): B {
+  if (beleg.privateShare !== 100) return beleg;
+  return { ...beleg, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, privateShare: 0 };
+}
 
 const absteigend = <T extends { taxRate: number }>(amounts: readonly T[]) => [...amounts].sort((a, b) => b.taxRate - a.taxRate);
 
@@ -49,13 +64,16 @@ const absteigend = <T extends { taxRate: number }>(amounts: readonly T[]) => [..
  * Positionen aus der früheren Form: Kategorie und eigenes Konto am Beleg, ein Privatanteil wird eine Entnahme je Satz.
  * Bei Fremdwährung (`fremd`) teilt sie auch das Netto laut Beleg (originalNet der Beträge).
  */
-export function positionenAusBeleg(beleg: Altbeleg & { privateShare: Prozent; fremd: boolean }, amounts: readonly Satzbetrag[]): Belegposition[] {
+export function positionenAusBeleg(belegAlt: Altbeleg & { privateShare: Prozent; fremd: boolean }, amounts: readonly Satzbetrag[]): Belegposition[] {
+  const beleg = ganzPrivatWieEntnahme(belegAlt);
   const saetze = absteigend(amounts).map((a) => ({ ...a, originalNet: beleg.fremd ? (a.originalNet ?? 0) : null }));
   return positionenAusSaetzen(beleg.category as ExpenseCategory | null, beleg.privateShare, saetze).map((zeile, i) => ({
     ...zeile,
     originalNet: beleg.fremd ? (zeile.originalNet ?? 0) : null,
     position: i + 1,
     ownAccountId: zeile.category === PRIVATENTNAHME ? null : beleg.ownAccountId,
+    ...(zeile.category !== PRIVATENTNAHME && beleg.kost1Id != null ? { kost1Id: beleg.kost1Id } : {}),
+    ...(zeile.category !== PRIVATENTNAHME && beleg.kost2Id != null ? { kost2Id: beleg.kost2Id } : {}),
     description: "",
   }));
 }
@@ -137,6 +155,12 @@ export function belegKategorie(positionen: readonly Pick<Belegposition, "categor
 export const istEntnahme = (p: Pick<Belegposition, "category">) => p.category === PRIVATENTNAHME;
 
 /**
+ * Ob der Beleg ganz privat ist: nur Entnahmen. Er bucht wie früher 100 % Privatanteil am Beleg (documentPosting), nicht
+ * wie eine Aufteilung, also auch beim Erwerb und in Fremdwährung (Review #2463).
+ */
+export const ganzPrivat = (positionen: readonly Pick<Belegposition, "category">[]) => positionen.length > 0 && positionen.every(istEntnahme);
+
+/**
  * Der private Teil des Belegs für Buchung und Prüfung: Netto und Steuer seiner Entnahmen je Satz, beim Altbestand der
  * Prozentsatz am Beleg. Ein Beleg mit Positionen hat dort immer 0.
  */
@@ -148,8 +172,13 @@ export function privatteil(beleg: { privateShare: Prozent }, positionen: readonl
   ).entnahme;
 }
 
-/** Höchstwert der int4-Spalten net und tax */
-const MAX_SPLIT_CENTS = 2_147_483_647;
+/** Bis 2^53 sind Cent in JavaScript genau (#2587) */
+const MAX_SPLIT_CENTS = Number.MAX_SAFE_INTEGER;
+
+/** Ob Netto oder Steuer einer Position nicht in die int4-Spalten von document_splits passen */
+function positionenZuGross(positionen: readonly { net: number; tax: number }[]): boolean {
+  return positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS);
+}
 
 /** Eine Position zum Speichern, mit ihrem Anteil an der Steuer des Satzes */
 export type NeuePosition = Omit<Belegposition, "position">;
@@ -164,21 +193,31 @@ export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccou
   if (konten.length > 0) await tx.select({ id: schema.ownAccounts.id }).from(schema.ownAccounts).where(inArray(schema.ownAccounts.id, konten)).for("key share");
 }
 
+/** Die verwendeten Kostenstellen vor dem ersten Audit-Eintrag in derselben Reihenfolge sperren wie ihre Stammdaten. */
+export async function sperreKostenstellen(tx: Tx, positionen: readonly Pick<Belegposition, "kost1Id" | "kost2Id">[]): Promise<void> {
+  const ids = [...new Set(positionen.flatMap(({ kost1Id, kost2Id }) => [kost1Id, kost2Id].filter((id): id is string => id != null)))];
+  if (ids.length > 0) {
+    const k = schema.costCenters;
+    await tx.select({ id: k.id }).from(k).where(inArray(k.id, ids)).orderBy(asc(k.id)).for("share");
+  }
+}
+
 /**
  * Ersetzt die Positionen eines offenen Belegs; die Steuer je Position steht schon fest. Hat die Transaktion schon ins
- * Audit-Log geschrieben, ruft sie vorher sperreEigeneKonten auf. `parentId` nennt den Platz (ab 1) der
+ * Audit-Log geschrieben, sperrt sie eigene Konten und Kostenstellen vorher. `parentId` nennt den Platz (ab 1) der
  * Ausgangsposition in `positionen`; gespeichert wird er als Kennung der neuen Zeile.
  */
 export async function schreibePositionen(tx: Tx, documentId: string, positionen: readonly NeuePosition[]): Promise<void> {
   // Vor dem Löschen, das ins Audit-Log schreibt
-  const [verweisProblem] = verweisIssues(positionen);
+  const [verweisProblem] = [...verweisIssues(positionen), ...flaecheIssues(positionen)];
   if (verweisProblem) throw new UserError(verweisProblem);
   // Das Löschen der alten Positionen schreibt ins Audit-Log
   await sperreEigeneKonten(tx, positionen);
+  await sperreKostenstellen(tx, positionen);
   await tx.delete(schema.documentSplits).where(eq(schema.documentSplits.documentId, documentId));
   if (positionen.length === 0) return;
   // Netto und Steuer stehen in int4-Spalten; die Eingabe erlaubt wie bei den Beträgen mehr
-  if (positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS)) {
+  if (positionenZuGross(positionen)) {
     throw new UserError("Ein Betrag der Positionen ist zu groß. Stimmen die Nettobeträge?");
   }
   // Kennungen vorab, damit ein Anteil in derselben Anweisung auf seine Ausgangsposition verweisen kann
@@ -234,34 +273,46 @@ function euroNetto(zeilen: readonly { taxRate: BasisPoints; net: Cents }[], amou
   return result;
 }
 
-/** Zieht von jedem Betrag seinen Anteil an `abzug` ab (distribute nach dem Betrag selbst) */
-function abziehen(betraege: Cents[], indizes: readonly number[], abzug: Cents): void {
-  const teile = distribute(
-    abzug,
-    indizes.map((i) => betraege[i]!),
-  );
-  indizes.forEach((i, k) => {
-    betraege[i] = betraege[i]! - teile[k]!;
-  });
+/**
+ * Der private Anteil je Zeile (#3035): Die Zeilen eines Steuersatzes tragen hier denselben privaten Anteil (den des Belegs)
+ * und sind damit eine Rundungsgruppe, der Anteil wird einmal aus ihrer Summe gerundet und nach dem größten Rest verteilt
+ * (bruttoAnteileGruppe). Je Zeile gerundet hinge die Summe der Entnahmen davon ab, in wie viele Zeilen der Beleg geschnitten
+ * ist: 13 Zeilen à 77,00 € zu 81,25 % ergeben zusammen 813,31 € statt 813,28 € aus 13 einzeln gerundeten Entnahmen.
+ */
+function anteileJeZeile(
+  zeilen: readonly { taxRate: BasisPoints }[],
+  netto: readonly Cents[],
+  steuer: readonly Cents[],
+  privateShare: Prozent,
+): { net: Cents; tax: Cents }[] {
+  const anteile = zeilen.map((): { net: Cents; tax: Cents } => ({ net: 0, tax: 0 }));
+  for (const [, indizes] of indizesJeSatz(zeilen)) {
+    const geteilt = bruttoAnteileGruppe(indizes.map((i) => ({ betrag: { net: netto[i]!, tax: steuer[i]! }, anteil: { prozent: privateShare } })));
+    indizes.forEach((i, k) => {
+      anteile[i] = geteilt[k]!.private;
+    });
+  }
+  return anteile;
 }
 
 /**
  * Positionen aus erkannten Belegzeilen (#1975): Jede Zeile wird eine betriebliche Position mit ihrer Beschreibung. Die
  * Steuer des Satzes verteilt allocateSplitTax nach Netto auf die Zeilen, damit sie zusammen genau die Steuer des Belegs
  * ergibt. Bei Fremdwährung tragen die Zeilen das Netto laut Beleg (originalNet), das Euro-Netto des Satzes wird danach
- * verteilt. Ein Privatanteil aus den Firmendaten wird je Satz aus der Summe gerechnet, wie am Beleg selbst
- * (belegAnteile: privat gerundet, betrieblich der Rest), nach Netto bzw. Steuer von den Zeilen abgezogen und je Satz zu
- * einer Entnahmezeile zusammengefasst, bei Fremdwährung auch das Netto laut Beleg. So bleiben bei einer Zeile je Satz
- * genau die Beträge von positionenAusBeleg; die Entnahmen stehen hier aber am Ende statt hinter ihrer Position. Die
- * Summe bleibt die des Belegs, und je Satz steht höchstens eine Entnahme, wie es die Gegenrichtung
- * (privatanteilDerPositionen) erwartet. Hat der Satz nur eine Zeile, gehört die Entnahme zu ihr (`parentId`).
+ * verteilt. Ein Privatanteil aus den Firmendaten wird je Steuersatz vom Brutto gerechnet (bruttoAnteileGruppe, #2303,
+ * #3035): privat der kaufmännisch gerundete Anteil am Brutto der Gruppe, seine Steuer der gerundete Anteil an ihrer Steuer,
+ * nach dem größten Rest auf die Zeilen verteilt, betrieblich der Rest; bei Fremdwährung auch das Netto laut Beleg. Jede Zeile bekommt ihre eigene Entnahmezeile mit Verweis (`parentId`),
+ * damit „je Zeile sichtbar und änderbar“ auch für den Auslesepfad gilt: Beim Öffnen rechnet das Formular den Prozentsatz
+ * je Position über `privatanteilInProzent` zurück; eine Entnahme ohne Verweis bleibt eine eigenständige Position
+ * Privatentnahme. Die Summe bleibt die des Belegs.
  */
 export function positionenAusZeilen(
   zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],
-  beleg: Altbeleg & { privateShare: Prozent; fremd: boolean },
+  belegAlt: Altbeleg & { privateShare: Prozent; fremd: boolean },
   amounts: readonly Satzbetrag[],
 ): NeuePosition[] {
   if (zeilen.length === 0) return [];
+  const beleg = ganzPrivatWieEntnahme(belegAlt);
   const category = (beleg.category ?? "sonstiges") as ExpenseCategory;
   const netto = euroNetto(zeilen, amounts, beleg.fremd);
   const steuer = allocateSplitTax(
@@ -269,25 +320,26 @@ export function positionenAusZeilen(
     [...amounts],
   ).map((line) => line.tax);
   const original = zeilen.map((zeile) => zeile.net);
+  const anteile = anteileJeZeile(zeilen, netto, steuer, beleg.privateShare);
   const entnahmen: NeuePosition[] = [];
-  for (const [taxRate, indizes] of indizesJeSatz(zeilen)) {
-    const summe = (betraege: readonly Cents[]) => indizes.reduce((s, i) => s + betraege[i]!, 0);
+  zeilen.forEach((zeile, i) => {
     const privat = {
-      net: belegAnteile(summe(netto), beleg.privateShare).private,
-      tax: belegAnteile(summe(steuer), beleg.privateShare).private,
-      originalNet: beleg.fremd ? belegAnteile(summe(original), beleg.privateShare).private : null,
+      ...anteile[i]!,
+      originalNet: beleg.fremd ? belegAnteile(original[i]!, beleg.privateShare).private : null,
     };
-    if (privat.net === 0 && privat.tax === 0 && (privat.originalNet ?? 0) === 0) continue;
-    abziehen(netto, indizes, privat.net);
-    abziehen(steuer, indizes, privat.tax);
-    if (privat.originalNet !== null) abziehen(original, indizes, privat.originalNet);
-    // Mit genau einer Zeile im Satz gehört die Entnahme zu ihr; mehrere Zeilen teilen sich eine Entnahme ohne Verweis
-    const parentId = indizes.length === 1 && beleg.category !== PRIVATENTNAHME ? { parentId: indizes[0]! + 1 } : {};
-    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate, ...privat, description: "", ...parentId });
-  }
+    if (privat.net === 0 && privat.tax === 0 && (privat.originalNet ?? 0) === 0) return;
+    netto[i] = netto[i]! - privat.net;
+    steuer[i] = steuer[i]! - privat.tax;
+    if (privat.originalNet !== null) original[i] = original[i]! - privat.originalNet;
+    // Die Entnahme gehört zu ihrer Zeile; nur eine Zeile privatentnahme am ganzen Beleg trägt keinen Verweis
+    const parentId = beleg.category === PRIVATENTNAHME ? {} : { parentId: i + 1 };
+    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate: zeile.taxRate, ...privat, description: "", ...parentId });
+  });
   const betrieb = zeilen.map((zeile, i) => ({
     category: beleg.category,
     ownAccountId: beleg.ownAccountId,
+    ...(beleg.category !== PRIVATENTNAHME && beleg.kost1Id != null ? { kost1Id: beleg.kost1Id } : {}),
+    ...(beleg.category !== PRIVATENTNAHME && beleg.kost2Id != null ? { kost2Id: beleg.kost2Id } : {}),
     taxRate: zeile.taxRate,
     net: netto[i]!,
     tax: steuer[i]!,

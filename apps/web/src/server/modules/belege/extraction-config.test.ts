@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatCompletionsUrl, extractionConfig, extractionSettings } from "./extraction-config.ts";
+import { chatCompletionsUrl, extractionConfig, extractionSettings, storedKeyApplies } from "./extraction-config.ts";
 
 const base = { EXTRACTION_TIMEOUT_SECONDS: 300, EXTRACTION_MAX_PAGES: 4, EXTRACTION_INPUT: "text-und-bild" as const };
 
@@ -84,6 +84,8 @@ describe("Anbieterwahl der Belegauslesung", () => {
     const settings = extractionSettings(config);
     expect(settings).toEqual({
       provider: "openai-compatible",
+      source: "umgebung",
+      keyEditable: false,
       model: "qwen2.5vl:7b",
       endpoint: "https://ki.example.de/v1/chat/completions",
       keySet: true,
@@ -93,5 +95,31 @@ describe("Anbieterwahl der Belegauslesung", () => {
     });
     expect(extractionSettings(extractionConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-x" }))).toMatchObject({ provider: "anthropic", keySet: true });
     expect(JSON.stringify(extractionSettings(extractionConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-x" })))).not.toContain("sk-ant");
+  });
+});
+
+describe("Schlüssel aus den Einstellungen", () => {
+  it("gilt ohne Anbieter in der Umgebung", () => {
+    expect(storedKeyApplies(base)).toBe(true);
+    expect(extractionConfig(base, "sk-ant-gespeichert")).toEqual({ provider: "anthropic", model: "claude-opus-5-5", apiKey: "sk-ant-gespeichert" });
+  });
+
+  it("Umgebung gewinnt: ANTHROPIC_API_KEY, eigener Dienst oder ausdrücklicher Anbieter sperren ihn", () => {
+    const local = { EXTRACTION_BASE_URL: "http://ollama:11434/v1", EXTRACTION_MODEL: "qwen2.5vl:7b" };
+    expect(storedKeyApplies({ ...base, ANTHROPIC_API_KEY: "sk-ant-env" })).toBe(false);
+    expect(storedKeyApplies({ ...base, ...local })).toBe(false);
+    expect(storedKeyApplies({ ...base, EXTRACTION_PROVIDER: "anthropic" })).toBe(false);
+    expect(extractionConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-env" }, "sk-ant-gespeichert")).toMatchObject({ apiKey: "sk-ant-env" });
+    // Belege bleiben beim eigenen Dienst, auch wenn in der Datenbank noch ein Schlüssel liegt
+    expect(extractionConfig({ ...base, ...local }, "sk-ant-gespeichert")?.provider).toBe("openai-compatible");
+    expect(extractionConfig({ ...base, EXTRACTION_PROVIDER: "anthropic" }, "sk-ant-gespeichert")).toBeNull();
+  });
+
+  it("Einstellungen sagen, woher die Auslesung kommt und ob der Schlüssel hier änderbar ist, nie den Schlüssel", () => {
+    const gespeichert = extractionSettings(extractionConfig(base, "sk-ant-gespeichert"), true);
+    expect(gespeichert).toMatchObject({ provider: "anthropic", source: "einstellungen", keyEditable: true, keySet: true });
+    expect(JSON.stringify(gespeichert)).not.toContain("sk-ant");
+    expect(extractionSettings(extractionConfig(base), true)).toMatchObject({ provider: null, source: null, keyEditable: true });
+    expect(extractionSettings(extractionConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-env" }), false)).toMatchObject({ source: "umgebung", keyEditable: false });
   });
 });

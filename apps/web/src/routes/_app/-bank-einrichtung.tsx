@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { KonfliktKlaeren } from "../../components/ImportKonflikt.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Status } from "../../components/Status.tsx";
+import { ZahlungsdienstleisterOAuth } from "../../components/ZahlungsdienstleisterOAuth.tsx";
 import {
   AnbieterHinweis,
   type Config,
@@ -126,6 +127,7 @@ export function ZugangSchritt({
   pruefung,
   onGeprueft,
   onWeiter,
+  oauthTicket,
 }: {
   anbieter: PspAnbieter;
   von: number;
@@ -136,15 +138,17 @@ export function ZugangSchritt({
   pruefung: Pruefung | null;
   onGeprueft: (p: Pruefung | null, eingabe: Record<string, string>) => void;
   onWeiter: () => void;
+  oauthTicket?: string;
 }) {
   const pruefen = useServerFn(checkPspAccessFn);
   const { busy, notice, setNotice, run } = useAction();
   const zugangFehler = useZugangFehler(anbieter, busy);
   const weiter = pruefung !== null && !pruefung.schonVerbunden;
+  const wartetAufOAuth = anbieter.oauth && !oauthTicket;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const eingabe = geheimeEingabe(anbieter, event.currentTarget);
+    const eingabe = oauthTicket ? { _oauthTicket: oauthTicket } : geheimeEingabe(anbieter, event.currentTarget);
     void run(() => zugangFehler.abfangen(async () => onGeprueft(await pruefen({ data: { provider: anbieter.provider, eingabe, config } }), eingabe)));
   }
 
@@ -165,14 +169,29 @@ export function ZugangSchritt({
         aria-label="Zugang"
         noValidate
       >
-        <ZugangFelder anbieter={anbieter} gespeichert={false} config={config} setConfig={setConfig} fehler={zugangFehler.fehler} />
+        {oauthTicket ? (
+          <p role="status">Die Anmeldung bei {anbieter.name} ist abgeschlossen. Prüfe jetzt den Zugang.</p>
+        ) : (
+          <ZugangFelder anbieter={anbieter} gespeichert={false} config={config} setConfig={setConfig} fehler={zugangFehler.fehler} />
+        )}
+        {anbieter.oauth && !oauthTicket && <ZahlungsdienstleisterOAuth anbieter={anbieter} config={config} form={zugangFehler.form} />}
         {pruefung && <PruefErgebnis anbieter={anbieter} pruefung={pruefung} />}
         <NoticeBanner notice={notice} />
+        {wartetAufOAuth && (
+          <p id="oauth-pruefen-hinweis" className="field-hint">
+            Gib den Zugang zuerst bei {anbieter.name} frei. Danach kannst du ihn hier prüfen.
+          </p>
+        )}
         <div className="actions">
           <Link to="/bank" className="btn">
             Abbrechen
           </Link>
-          <button type="submit" className={weiter ? "btn" : "btn btn-primary"} disabled={busy}>
+          <button
+            type="submit"
+            className={weiter || wartetAufOAuth ? "btn" : "btn btn-primary"}
+            disabled={busy || wartetAufOAuth}
+            aria-describedby={wartetAufOAuth ? "oauth-pruefen-hinweis" : undefined}
+          >
             {busy ? "Prüfe …" : "Zugang prüfen"}
           </button>
           {weiter && (
@@ -196,6 +215,7 @@ export function EinstellungenSchritt({
   speichern,
   onZurueck,
   onGespeichert,
+  bisher,
 }: {
   anbieter: PspAnbieter;
   daten: PspDaten;
@@ -206,8 +226,9 @@ export function EinstellungenSchritt({
   speichern: (werte: Einstellungen) => Promise<string>;
   onZurueck: () => void;
   onGespeichert: (id: string, werte: Einstellungen) => void;
+  bisher?: Einstellungen;
 }) {
-  const [werte, setWerte] = useState<Einstellungen>({ name: anbieter.name, bankAccountId: "", fetchFrom: daten.heute, rhythmus: "taeglich" });
+  const [werte, setWerte] = useState<Einstellungen>(bisher ?? { name: anbieter.name, bankAccountId: "", fetchFrom: daten.heute, rhythmus: "taeglich" });
   const { busy, notice, run } = useAction();
   const check = useSubmitCheck(einstellungFehler(werte, daten.heute));
   // An den Abruf gebunden: nur dieses Konto; sonst die freien Konten des Anbieters
@@ -340,10 +361,12 @@ export function AbrufSchritt({
 }
 
 /** Speichert die neue Verbindung aus Prüfung und Einstellungen; gibt ihre Kennung zurück */
-export function useSpeichern(anbieter: PspAnbieter, eingabe: Record<string, string>, config: Config) {
+export function useSpeichern(anbieter: PspAnbieter, eingabe: Record<string, string>, config: Config, verbindungId?: string) {
   const save = useServerFn(savePspConnectionFn);
   return async (werte: Einstellungen) => {
-    const { id } = await save({ data: { provider: anbieter.provider, ...werte, bankAccountId: werte.bankAccountId || null, eingabe, config } });
+    const { id } = await save({
+      data: { id: verbindungId, provider: anbieter.provider, ...werte, bankAccountId: werte.bankAccountId || null, eingabe, config },
+    });
     return id;
   };
 }

@@ -16,6 +16,7 @@ const BELEGT: readonly [string, PgTable][] = [
   ["Textbausteine", schema.textBlocks],
   ["eigene Konten", schema.ownAccounts],
   ["eigene Layouts", schema.belegLayouts],
+  ["eigene Schriften", schema.customFonts],
   ["eigene Seiten", schema.customPages],
   ["Standardanhänge", schema.quoteDefaultAttachments],
   ["Rechnungen", schema.invoices],

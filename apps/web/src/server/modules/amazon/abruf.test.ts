@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { amazonReport } from "../bank/test-amazon-report.ts";
 import { amazonApi } from "./test-amazon-api.ts";
@@ -43,13 +43,16 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
     api.stand.downloads = [];
     api.stand.drossel = Infinity;
     api.stand.retryAfter = null;
+    api.stand.drosselListe = 0;
+    api.stand.haengt = null;
+    api.stand.anfrageZeitMs = undefined;
   });
 
-  it("legt jeden Report im Konto seines Marktplatzes ab; GBP, fehlendes Konto und kaputte Datei werden gemeldet", async () => {
+  it("legt jeden Report im Konto seines Marktplatzes ab; USD, fehlendes Konto und kaputte Datei werden gemeldet", async () => {
     api.stand.reports = [
       report("R-DE", { settlementId: "S-DE", marketplace: "Amazon.de" }),
       report("R-FR", { settlementId: "S-FR", marketplace: "Amazon.fr", order: "403-1" }),
-      report("R-UK", { settlementId: "S-UK", marketplace: "Amazon.co.uk", currency: "GBP" }),
+      report("R-UK", { settlementId: "S-UK", marketplace: "Amazon.com", currency: "USD" }),
       report("R-NL", { settlementId: "S-NL", marketplace: "Amazon.nl" }),
       { reportId: "R-KAPUTT", bytes: new TextEncoder().encode("kein Report"), createdTime: "2026-11-02T00:00:00Z" },
     ];
@@ -58,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
       ["Amazon.de", 3],
       ["Amazon.fr", 3],
     ]);
-    expect(e.fremdwaehrung).toEqual([{ marketplace: "Amazon.co.uk", currency: "GBP" }]);
+    expect(e.fremdwaehrung).toEqual([{ marketplace: "Amazon.com", currency: "USD" }]);
     expect(e.ohneKonto).toEqual(["Amazon.nl"]);
     expect(e.fehler).toEqual([expect.stringMatching(/^Report R-KAPUTT: /)]);
     expect(await umsaetze(konten["Amazon.de"]!)).toBe(3);
@@ -234,6 +237,82 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
     api.stand.drossel = Infinity;
   });
 
+  const protokolliert = (ids: string[]) => sql`select report_id from amazon_settlement_reports where report_id in ${sql(ids)}`.then((rows) => rows.length);
+
+  describe("hängende Anfragen (#2207)", () => {
+    const zwei = (a: string, b: string) => [
+      report(a, { settlementId: `S-${a}`, marketplace: "Amazon.de", order: `302-${a}` }),
+      report(b, { settlementId: `S-${b}`, marketplace: "Amazon.de", order: `302-${b}` }),
+    ];
+
+    it("Abbrechen beendet einen hängenden Download sofort; die Reports gelten als nicht geprüft, nicht als Fehler", async () => {
+      api.stand.reports = zwei("R-H1", "R-H2");
+      api.stand.haengt = "download";
+      const abbruch = new AbortController();
+      const lauf = amazon.amazonDatenabruf(actor, { signal: abbruch.signal });
+      await vi.waitFor(() => expect(api.stand.haengende).toBe(1));
+      abbruch.abort();
+      const e = await lauf;
+      expect(e).toMatchObject({ abbruch: "abgebrochen", nichtGeprueft: 2, fehler: [], uebernommen: [] });
+      expect(await protokolliert(["R-H1", "R-H2"])).toBe(0);
+      api.stand.haengt = null;
+      expect((await amazon.amazonDatenabruf(actor)).uebernommen.map((u) => u.settlementId)).toEqual(["S-R-H1", "S-R-H2"]);
+    });
+
+    it("eine Anfrage ohne Antwort endet nach der Zeitgrenze; die Reports gelten als nicht geprüft", async () => {
+      api.stand.reports = zwei("R-H3", "R-H4");
+      api.stand.haengt = "download";
+      api.stand.anfrageZeitMs = 30;
+      const e = await amazon.amazonDatenabruf(actor);
+      expect(e).toMatchObject({ abbruch: null, nichtGeprueft: 2, uebernommen: [], fehler: [expect.stringMatching(/Amazon antwortet nicht/)] });
+      expect(await protokolliert(["R-H3", "R-H4"])).toBe(0);
+    });
+
+    it("Abbrechen beendet auch eine hängende Liste", async () => {
+      api.stand.reports = zwei("R-H5", "R-H6");
+      api.stand.haengt = "liste";
+      const abbruch = new AbortController();
+      const lauf = amazon.amazonDatenabruf(actor, { signal: abbruch.signal });
+      await vi.waitFor(() => expect(api.stand.haengende).toBe(1));
+      abbruch.abort();
+      expect(await lauf).toMatchObject({ abbruch: "abgebrochen", nichtGeprueft: 0, uebernommen: [], fehler: [] });
+    });
+
+    it("die 30 Minuten zählen ab dem Start, die Liste eingeschlossen", async () => {
+      api.stand.reports = zwei("R-H7", "R-H8");
+      let t = Date.parse("2026-11-26T20:00:00Z");
+      const e = await amazon.amazonDatenabruf(actor, {
+        jetzt: () => t,
+        fortschritt: (f) => {
+          if (f.phase === "liste") t += 31 * 60_000;
+        },
+      });
+      expect(e).toMatchObject({ abbruch: "zeitlimit", nichtGeprueft: 2, uebernommen: [] });
+      expect(api.stand.downloads).toEqual([]);
+    });
+
+    it("bei 429 auf der Liste wartet der Abruf wie beim Download und macht dann weiter", async () => {
+      api.stand.reports = zwei("R-H9", "R-H10");
+      api.stand.drosselListe = 1;
+      const u = uhr();
+      const fortschritt: string[] = [];
+      const e = await amazon.amazonDatenabruf(actor, { jetzt: u.jetzt, warten: u.warten, fortschritt: (f) => fortschritt.push(f.phase) });
+      expect(u.gewartet).toEqual([60_000]);
+      expect(fortschritt).toEqual(["liste", "warten", "liste", "laden", "laden"]);
+      expect(e).toMatchObject({ abbruch: null, nichtGeprueft: 0, fehler: [] });
+      expect(e.uebernommen).toHaveLength(2);
+    });
+
+    it("bei dauerhafter Drosselung der Liste endet der Abruf nach 30 Minuten ohne Fehler", async () => {
+      api.stand.reports = zwei("R-H11", "R-H12");
+      api.stand.drosselListe = Infinity;
+      const u = uhr();
+      const e = await amazon.amazonDatenabruf(actor, { jetzt: u.jetzt, warten: u.warten });
+      expect(e).toMatchObject({ abbruch: "zeitlimit", nichtGeprueft: 0, uebernommen: [], fehler: [] });
+      expect(u.gewartet.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(30 * 60_000);
+    });
+  });
+
   it("offene Reports ohne Konto verdrängen unter der Drosselung keine neue Abrechnung", async () => {
     api.stand.reports = [
       report("R-V1", { settlementId: "S-V1", marketplace: "Amazon.es", order: "501-1" }),
@@ -274,7 +353,7 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
   });
 
   it("zwei gleichzeitige Abrufe schließen auch eine Abrechnung in Fremdwährung nur einmal ab", async () => {
-    api.stand.reports = [report("R-GBP-P", { settlementId: "S-GBP-P", marketplace: "Amazon.co.uk", currency: "GBP" })];
+    api.stand.reports = [report("R-GBP-P", { settlementId: "S-GBP-P", marketplace: "Amazon.com", currency: "USD" })];
     await expect(Promise.all([amazon.amazonDatenabruf(actor), amazon.amazonDatenabruf(actor)])).resolves.toHaveLength(2);
     const [r] = await sql`select count(*)::int as n from amazon_settlement_reports where report_id = 'R-GBP-P'`;
     expect(r).toEqual({ n: 1 });

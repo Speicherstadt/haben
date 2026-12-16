@@ -3,12 +3,13 @@ import { eq } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import type { Company, Contact } from "../stammdaten/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { exemptRule } from "./invoice-tax.ts";
+import { exemptRule, igDeliveryReportDate } from "./invoice-tax.ts";
 import { storeInvoiceTaxes } from "./invoice-taxes.ts";
 import { buyerFrom, sellerFrom } from "./invoice-document.ts";
 import { sha256 } from "./invoice-finalize.ts";
 import type { Invoice } from "./invoices.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
+import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 /** Eine Rechnung, die woanders geschrieben wurde und in Haben festgeschrieben vorliegen soll (Fremdsystem, Umzug) */
 export interface TakenOverInvoice extends RebuiltInvoice {
@@ -30,17 +31,25 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   note: string;
   /** Das Original: wird nicht neu erzeugt */
   pdf: Uint8Array;
-  pdfSha256: string;
   /** Eingebettete oder mitgelieferte E-Rechnung des Originals */
   xml: string | null;
   /** Wo die Rechnung herkommt: ein Fremdsystem (externe Referenz) oder der Beleg des Quellprogramms beim Umzug */
   origin: { externalSource: string; externalId: string } | { lexofficeVoucherId: string };
+  /** Bestellnummer, Auftragsnummer und Verwendungszweck (BT-13, BT-14, BT-83) aus dem Fremdsystem (#2554); ohne Angabe leer */
+  referenzen?: { buyerOrderReference: string; sellerOrderReference: string; paymentReference: string };
   /**
    * Storno aus dem Fremdsystem (#1900): hebt die Rechnung `correctsId` auf und trägt deren Käufer, wie ein Storno in Haben
    * (buyerForFinalization); sonst eine Rechnung mit dem Käufer von heute
    */
-  storno?: { correctsId: string; buyer: Invoice["buyer"] };
+  storno?: Pick<Invoice, "id" | "buyer" | "issueDate" | "igDeliveryReportDate">;
+  /**
+   * Gutschrift an einen Kunden aus dem Altprogramm (#472): Korrektur mit negativen Summen. `correctsId` ist die in Haben
+   * übernommene Rechnung, auf die sie sich bezieht; null, wenn diese in den alten Büchern liegt (nur mit `lexofficeVoucherId`)
+   */
+  korrektur?: { correctsId: string | null };
 }
+
+const kindOf = (p: Pick<TakenOverInvoice, "storno" | "korrektur">) => (p.storno ? "storno" : p.korrektur ? "korrektur" : "rechnung");
 
 /**
  * Legt die Rechnung festgeschrieben an (Rechnung, Positionen, Steuerzeilen, Verkäufer und Käufer von heute, Original, `lockedAt`),
@@ -55,11 +64,16 @@ export async function createTakenOverInvoice(
 ): Promise<Invoice> {
   const [clash] = await tx.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.number, p.number));
   if (clash) throw numberTaken(p.number);
+  // Das Original liegt im Dokumentenspeicher (beim Umzug schon als Archivdatei), bevor etwas geschrieben wird; die Zeile
+  // trägt nur seinen SHA-256 (#2835)
+  const pdfSha256 = await storeGeneratedPdf(tx, p.pdf);
   const [draft] = await tx
     .insert(schema.invoices)
     .values({
-      kind: p.storno ? "storno" : "rechnung",
-      correctsId: p.storno?.correctsId ?? null,
+      kind: kindOf(p),
+      correctsId: p.storno?.id ?? p.korrektur?.correctsId ?? null,
+      // Eine Korrektur ohne Original braucht die Herkunft schon beim Anlegen (invoices_corrects_original)
+      ...(p.korrektur && "lexofficeVoucherId" in p.origin ? { lexofficeVoucherId: p.origin.lexofficeVoucherId } : {}),
       contactId: p.contact.id,
       issueDate: p.issueDate,
       serviceFrom: p.serviceFrom,
@@ -71,6 +85,7 @@ export async function createTakenOverInvoice(
       taxTreatment: p.taxTreatment,
       exemptionReason: p.exemptionReason ?? "",
       taxDetails: p.taxDetails ?? null,
+      ...p.referenzen,
       net: p.totals.net,
       tax: p.totals.tax,
       gross: p.totals.gross,
@@ -90,18 +105,19 @@ export async function createTakenOverInvoice(
       seller: sellerFrom(p.company),
       buyer: p.storno ? p.storno.buyer : buyerFrom(p.contact),
       ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
-      pdf: Buffer.from(p.pdf),
-      pdfSha256: p.pdfSha256,
+      igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: kindOf(p) }, p.storno) : null,
+      pdfSha256,
       xml: p.xml,
       xmlSha256: p.xml ? sha256(p.xml) : null,
       // Fremdrechnungen zählen wie eigene nach der Leistung; aus Lexoffice übernommene meldet die Voranmeldung nicht (#1312)
       exemptRule: exemptRule({
-        kind: p.storno ? "storno" : "rechnung",
+        kind: kindOf(p),
         taxTreatment: p.taxTreatment,
         lexofficeVoucherId: "lexofficeVoucherId" in p.origin ? p.origin.lexofficeVoucherId : null,
       }),
-      // Ein Storno mindert schon Vereinnahmtes erst mit der Rückzahlung, wie beim Festschreiben (procedureColumns, #853)
-      ...(p.storno ? { reductionRule: "rueckgewaehr" as const } : {}),
+      // Storno und Korrektur mindern schon Vereinnahmtes erst mit der Rückzahlung, wie beim Festschreiben (procedureColumns, #853);
+      // eine übernommene Korrektur rechnet der Plan der Rückgewähr nicht (advance-vat-plan.ts, ausAltprogramm)
+      ...(p.storno || p.korrektur ? { reductionRule: "rueckgewaehr" as const } : {}),
       lockedAt: now,
       updatedAt: now,
     })

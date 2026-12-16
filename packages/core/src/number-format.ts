@@ -14,6 +14,8 @@
 
 export const DEFAULT_INVOICE_NUMBER_FORMAT = "{JJJJ}-{NNN}";
 export const DEFAULT_QUOTE_NUMBER_FORMAT = "AN-{JJJJ}-{NNN}";
+/** Lieferscheine (#2479): Zähler je Jahr, das Jahr gehört deshalb ins Format */
+export const DEFAULT_DELIVERY_NOTE_NUMBER_FORMAT = "LS-{JJJJ}-{NNN}";
 /** Vorschlag für Kundennummern; deren Zähler läuft durch, ohne Jahr */
 export const DEFAULT_CUSTOMER_NUMBER_FORMAT = "K-{NNNN}";
 
@@ -51,6 +53,49 @@ export function formatDocumentNumber(format: string, date: string, counter: numb
     if (name === CUSTOMER) return customerNumber ?? `{${CUSTOMER}}`;
     return String(counter).padStart(name.length, "0");
   });
+}
+
+/** Was in einer Nummer steckt, die das Format ergibt: laufende Nummer, Jahr (null ohne Jahr im Format) und Kundennummer */
+export type ParsedDocumentNumber = { counter: number; year: number | null; customerNumber: string | null };
+
+const PARSE_PART: Record<string, string> = { JJJJ: "(\\d{4})", JJ: "(\\d{2})", MM: "(\\d{2})", [CUSTOMER]: "([A-Za-z0-9._-]+)" };
+
+/**
+ * Umkehrung von formatDocumentNumber für Nummern aus einem Fremdsystem (#2569): Was das Format mit irgendeinem Datum,
+ * Zähler und Kundennummer genau so ergäbe, liegt im eigenen Nummernkreis; sonst null. Erst die Probe mit
+ * formatDocumentNumber entscheidet, damit z. B. `RE-2026-0050` bei `{NNN}` nicht als 50 gilt: Diese Nummer vergibt das
+ * eigene Format nie. {JJ} bekommt das Jahrhundert des Belegdatums.
+ */
+export function parseDocumentNumber(format: string, number: string, date: string): ParsedDocumentNumber | null {
+  const names: string[] = [];
+  let pattern = "";
+  let rest = 0;
+  for (const m of format.matchAll(PLACEHOLDER)) {
+    pattern += escapeRegExp(format.slice(rest, m.index)) + (PARSE_PART[m[1]!] ?? "(\\d+)");
+    names.push(m[1]!);
+    rest = m.index + m[0].length;
+  }
+  pattern += escapeRegExp(format.slice(rest));
+  const match = new RegExp(`^${pattern}$`).exec(number);
+  if (!match) return null;
+  const part = (name: string) => (names.includes(name) ? match[names.indexOf(name) + 1] : undefined);
+  const century = Number(date.slice(0, 4)) - (Number(date.slice(0, 4)) % 100);
+  const full = part("JJJJ");
+  const short = part("JJ");
+  const year = full !== undefined ? Number(full) : short !== undefined ? century + Number(short) : null;
+  const counterName = names.find((name) => COUNTER.test(name));
+  const counter = counterName === undefined ? NaN : Number(part(counterName));
+  if (!Number.isSafeInteger(counter) || counter < 1) return null;
+  const month = part("MM") ?? "01";
+  const customerNumber = part(CUSTOMER) ?? null;
+  const probe = `${String(year ?? Number(date.slice(0, 4))).padStart(4, "0")}-${month}-01`;
+  if (formatDocumentNumber(format, probe, counter, customerNumber ?? undefined) !== number) return null;
+  if (Number(month) < 1 || Number(month) > 12) return null;
+  return { counter, year, customerNumber };
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** Ob das Format die Kundennummer des Käufers enthält */
@@ -140,18 +185,26 @@ export function issueDateBeforeLastFinalized(
   contactId: string | null = null,
 ): FinalizedCircleRef | null {
   if (!issueDate) return null;
-  const circle = counterCircle(running, issueDate);
-  let last = byCircle[circleKey(circle, contactId)];
-  if (!last && running) {
-    const suffix = contactId === null ? null : `:${contactId}`;
-    const years = Object.keys(byCircle)
-      .filter((key) => (suffix === null ? !key.includes(":") : key.endsWith(suffix)))
-      .map((key) => Number(key.split(":")[0]))
-      .filter((y) => y > 0);
-    if (years.length > 0) last = byCircle[circleKey(Math.max(...years), contactId)];
-  }
+  const last = lastFinalized(byCircle, running, counterCircle(running, issueDate), contactId);
   if (!last || issueDate >= last.issueDate) return null;
   return last;
+}
+
+/** Zuletzt festgeschriebene Rechnung im Kreis; beim durchlaufenden Zähler vor dessen erster die des jüngsten Jahres */
+function lastFinalized(
+  byCircle: Record<string, FinalizedCircleRef>,
+  running: boolean,
+  circle: number,
+  contactId: string | null,
+): FinalizedCircleRef | undefined {
+  const last = byCircle[circleKey(circle, contactId)];
+  if (last || !running) return last;
+  const suffix = contactId === null ? null : `:${contactId}`;
+  const years = Object.keys(byCircle)
+    .filter((key) => (suffix === null ? !key.includes(":") : key.endsWith(suffix)))
+    .map((key) => Number(key.split(":")[0]))
+    .filter((y) => y > 0);
+  return years.length > 0 ? byCircle[circleKey(Math.max(...years), contactId)] : last;
 }
 
 /**

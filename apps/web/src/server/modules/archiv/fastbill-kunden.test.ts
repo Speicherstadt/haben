@@ -125,4 +125,15 @@ describe.skipIf(!testDatabaseUrl)("Kunden aus FastBill mit Telefon, Leitweg-ID, 
     // Sonst würde die Liste der fehlgeschlagenen Belege nie leer
     expect((await fastbill.latestFastbillImport())!.progress.failed).toEqual([]);
   });
+
+  it("übernimmt keinen Debitor, den Haben für einen gelöschten Kontakt freihält (Refs #2315)", async () => {
+    await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('debitor', 10750, 'sevdesk', 'Alte Firma KG')`;
+    CUSTOMERS.push({ CUSTOMER_ID: "705", CUSTOMER_NUMBER: "1705", ORGANIZATION: "Neukunde AG", COUNTRY_CODE: "DE", CUSTOMER_ACCOUNT: "10750" });
+    await fastbill.startFastbillImport(actor, { wait: true });
+    CUSTOMERS.pop();
+    expect((await contacts()).find((c) => c.name === "Neukunde AG")).toMatchObject({ debitor_nr: null });
+    expect((await fastbill.latestFastbillImport())!.progress.failed.map((f) => f.message)).toEqual([
+      expect.stringContaining("DATEV-Debitor 10750 gehört in Haben schon zu dem gelöschten Kontakt „Alte Firma KG“ aus sevDesk (freigehalten)"),
+    ]);
+  });
 });

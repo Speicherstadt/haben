@@ -19,7 +19,7 @@ body:
       label: Schritte zum Nachstellen
       description: Wo hast du geklickt, was hast du eingegeben? Ein Beispiel mit erfundenen Beträgen reicht.
       placeholder: |
-        Beispiel: Belege › Hochladen › PDF auswählen › Bestätigen und buchen
+        Beispiel: Belege › Hochladen › PDF auswählen › Buchen
   - type: textarea
     id: erwartet
     attributes:

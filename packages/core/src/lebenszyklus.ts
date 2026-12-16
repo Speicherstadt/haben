@@ -88,6 +88,17 @@ export function documentOpen(gross: Cents, paid: Cents): Cents {
   return 0 - gross - paid;
 }
 
+export type DocumentListStatus = "bezahlt" | "teilbezahlt" | "offen";
+
+/**
+ * Zahlungsstand eines gebuchten Belegs über das Geschäftskonto in der Belegliste (#2187), mit derselben Regel wie der
+ * Bankabgleich: `paid` wie bei documentOpen, also Zuordnungen, Ausbuchungen und Verrechnungen mit dem Vorzeichen des Kontos
+ */
+export function documentListStatus(gross: Cents, paid: Cents): DocumentListStatus {
+  if (documentOpen(gross, paid) === 0) return "bezahlt";
+  return paid === 0 ? "offen" : "teilbezahlt";
+}
+
 // Angebote -----------------------------------------------------------------------------------------------------
 
 export type QuoteStatus = "draft" | "final";
@@ -126,6 +137,11 @@ export function quoteInvoiceProblem(q: Pick<QuoteFacts, "status" | "invoiceId" |
   if (q.invoiceId) return "Aus dem Angebot ist bereits eine Rechnung entstanden.";
   if (q.decision === "abgelehnt") return "Das Angebot ist als abgelehnt markiert.";
   return null;
+}
+
+/** Festgeschriebene, nicht stornierte Abschläge eines Angebots: Gibt es sie, rechnet nur noch die Schlussrechnung ab */
+export function finalAbschlaege<T extends { variant: string | null; status: string; cancelled: boolean }>(billing: T[]): T[] {
+  return billing.filter((b) => b.variant === "abschlag" && b.status === "final" && !b.cancelled);
 }
 
 // Voranmeldungen -----------------------------------------------------------------------------------------------

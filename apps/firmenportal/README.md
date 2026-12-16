@@ -6,6 +6,6 @@ Firmenportal für [Haben](https://github.com/Speicherstadt/haben), die selbst ge
 - Kein Proxy: Die Instanz meldet beim selben Anmeldedienst selbst an.
 - Die Gruppen der Steuerberatung zählen nicht.
 
-Einrichtung: [Installation › Firmenportal](https://haben.app/installation.html#firmenportal), Vorlagen in [`deploy/firmenportal`](https://github.com/Speicherstadt/haben/tree/main/deploy/firmenportal).
+Einrichtung: [Installation › Firmenportal](https://haben.app/installation-instanzen.html#firmenportal), Vorlagen in [`deploy/firmenportal`](https://github.com/Speicherstadt/haben/tree/main/deploy/firmenportal).
 
 Die Tags folgen Haben (`:latest`, `:0.2`, `:0.2.0`, `:next`).

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client.ts";
+import { meldeSsoErneuerung, merkeSsoPopup, ssoPopupVermerk, vergissSsoPopup } from "../lib/sso-erneuerung.ts";
 import { weiterNachAnmeldung } from "../lib/weiter.ts";
 
 /** Hinweise zu ?sso=… nach einem abgewiesenen Callback; der Grund kommt vom Server, nie mit Details zur Identität */
@@ -54,7 +55,23 @@ function startetVonSelbst(search: string): boolean {
  * geht es danach zu ?weiter=… (eigene Seite, etwa die Zustimmungsseite eines KI-Assistenten), sonst zur Startseite. Mit
  * `autoStart` (Login-Seite) startet sie bei ?anmelden=sso oder ?anmelden=erneut von selbst (siehe `ssoAutoStart`).
  */
-export function SsoSignIn({ name, label, weiter = false, autoStart = false }: { name: string; label?: string; weiter?: boolean; autoStart?: boolean }) {
+export function SsoSignIn({
+  name,
+  label,
+  weiter = false,
+  autoStart = false,
+  callbackURL,
+  erneuerung,
+}: {
+  name: string;
+  label?: string;
+  weiter?: boolean;
+  autoStart?: boolean;
+  /** Festes eigenes Ziel für das Erneuerungsfenster; die übrigen Anmeldungen behalten ihr bisheriges Ziel */
+  callbackURL?: string;
+  /** Vorgangs-ID des separaten Fensters; ohne ID bleibt dies die normale Anmeldeseite */
+  erneuerung?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
@@ -62,6 +79,14 @@ export function SsoSignIn({ name, label, weiter = false, autoStart = false }: { 
   // biome-ignore lint/correctness/useExhaustiveDependencies: start nur einmal beim Öffnen, nicht bei jedem Rendern
   useEffect(() => {
     setReason(ssoReasonMessage(window.location.search, name));
+    const grund = new URLSearchParams(window.location.search).get("sso");
+    const popup = ssoPopupVermerk();
+    if (grund && popup) {
+      meldeSsoErneuerung(popup, "fehler", grund);
+      vergissSsoPopup();
+      window.close();
+      return;
+    }
     if (autoStart && startetVonSelbst(window.location.search)) void start();
   }, [name, autoStart]);
 
@@ -69,12 +94,29 @@ export function SsoSignIn({ name, label, weiter = false, autoStart = false }: { 
     setBusy(true);
     setError(null);
     try {
-      const result = await authClient.signIn.social({ provider: "oidc", callbackURL: (weiter && weiterNachAnmeldung(window.location.search)) || "/" });
+      if (erneuerung) merkeSsoPopup(erneuerung);
+      const result = await authClient.signIn.social({
+        provider: "oidc",
+        callbackURL: callbackURL ?? ((weiter && weiterNachAnmeldung(window.location.search)) || "/"),
+      });
       // Better Auth begrenzt Anmeldeversuche je Adresse (3 in 10 Sekunden)
-      if (result.error)
-        setError(result.error.status === 429 ? "Zu viele Anmeldeversuche. Bitte einen Moment warten und erneut versuchen." : ssoReasons(name).fehler!);
+      if (result.error) {
+        const gedrosselt = result.error.status === 429;
+        const grund = gedrosselt ? "429" : result.error.status >= 500 ? "anbieter" : "fehler";
+        setError(gedrosselt ? "Zu viele Anmeldeversuche. Bitte einen Moment warten und erneut versuchen." : ssoReasons(name).fehler!);
+        if (erneuerung) {
+          meldeSsoErneuerung(erneuerung, "fehler", grund);
+          vergissSsoPopup();
+          window.close();
+        }
+      }
     } catch {
       setError(ssoReasons(name).fehler!);
+      if (erneuerung) {
+        meldeSsoErneuerung(erneuerung, "fehler", "anbieter");
+        vergissSsoPopup();
+        window.close();
+      }
     } finally {
       setBusy(false);
     }

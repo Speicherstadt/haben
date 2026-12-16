@@ -3,20 +3,23 @@
 import { randomUUID } from "node:crypto";
 import { BankError } from "./bank-error.ts";
 import { documentOpen, invoiceOpen, paidTaxShares } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { bookPart, type Part } from "./allocation.ts";
 import { type LockedTransaction, lockTransaction } from "./payment-booking.ts";
 import { settledOn } from "./settled-amounts.ts";
 import { bookWriteOff } from "./write-offs.ts";
 import { restMixeNachKorrekturen } from "./offene-posten.ts";
+import { ausbuchbarerRest, offeneKorrekturen } from "./ausbuchbarer-rest.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 export const restSchema = z.object({
   transactionId: z.uuid(),
+  partnerNumber: gbrPartnerNumberSchema.optional(),
   target: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("invoice"), invoiceId: z.uuid() }),
     z.object({ kind: z.literal("document"), documentId: z.uuid() }),
@@ -40,12 +43,12 @@ export async function allocateWithRest(actor: string, input: z.infer<typeof rest
     const bank = await lockTransaction(tx, input.transactionId);
     if (bank.open === 0) throw new BankError("Der Umsatz ist schon ganz zugeordnet.");
     if (input.rest === "kursdifferenz") {
-      await allocateWithExchangeDifference(tx, company, bank, input.target, input.reassignsId, input.restReassignsId);
+      await allocateWithExchangeDifference(tx, company, bank, input.target, input.reassignsId, input.restReassignsId, input.partnerNumber);
       return;
     }
     if (input.korrekturen) {
       if (input.target.kind !== "invoice" || input.rest !== "skonto") throw new BankError("Korrekturen gehen nur mit Skonto auf eine Rechnung.");
-      await allocateWithCorrectionsAndSkonto(tx, company, bank, input.target.invoiceId, input.korrekturen, input.reassignsId);
+      await allocateWithCorrectionsAndSkonto(tx, company, bank, input.target.invoiceId, input.korrekturen, input.reassignsId, input.partnerNumber);
       return;
     }
     const isInvoice = input.target.kind === "invoice";
@@ -54,13 +57,20 @@ export async function allocateWithRest(actor: string, input: z.infer<typeof rest
       input.target.kind === "invoice"
         ? { kind: "invoice", invoiceId: input.target.invoiceId, amount: bank.open }
         : { kind: "document", documentId: input.target.documentId, amount: bank.open };
-    const date = await bookPart(tx, company, bank, { ...part, reassignsId: input.reassignsId }, null);
+    const date = await bookPart(tx, company, bank, { ...part, reassignsId: input.reassignsId, partnerNumber: input.partnerNumber }, null);
     const base = { date, transactionId: bank.id };
+    // Der ganze Rest nach der Zahlung, wie angeboten: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den
+    // möglichen Betrag (#2136), statt still weniger auszubuchen und Rechnung und Korrektur offen zu lassen
     await bookWriteOff(
       tx,
       company,
       input.target.kind === "invoice"
-        ? { ...base, kind: input.rest as "skonto" | "forderungsausfall", invoiceId: input.target.invoiceId }
+        ? {
+            ...base,
+            kind: input.rest as "skonto" | "forderungsausfall",
+            invoiceId: input.target.invoiceId,
+            amount: (await ausbuchbarerRest(input.target.invoiceId, tx)).offen,
+          }
         : { ...base, kind: "skontoErhalten", documentId: input.target.documentId },
     );
   });
@@ -78,6 +88,7 @@ async function allocateWithCorrectionsAndSkonto(
   invoiceId: string,
   korrekturen: readonly string[],
   reassignsId?: string | null,
+  partnerNumber?: number,
 ) {
   if (bank.amount <= 0) throw new BankError("Korrekturen und Skonto gibt es nur bei einem Zahlungseingang.");
   const [invoice] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
@@ -87,20 +98,14 @@ async function allocateWithCorrectionsAndSkonto(
     throw new BankError(`Rechnung ${invoice.number} ist schon teilweise bezahlt; Skonto gibt es nur auf den ganzen Betrag.`);
   // Alle offenen Korrekturen der Rechnung, nicht eine Auswahl: Eine übergangene bliebe offen, und ihre spätere Erstattung
   // minderte das Entgelt neben dem Skonto ein zweites Mal
-  const rows = await tx
-    .select()
-    .from(schema.invoices)
-    .where(and(eq(schema.invoices.correctsId, invoice.id), eq(schema.invoices.kind, "korrektur"), eq(schema.invoices.status, "final")));
-  const parts: Part[] = [];
-  for (const row of rows) {
-    const open = invoiceOpen({ ...row, paid: await settledOn(tx, "invoice_id", row.id), cancelled: false });
-    if (open < 0) parts.push({ kind: "invoice", invoiceId: row.id, amount: open });
-  }
+  const parts: Part[] = (await offeneKorrekturen(invoice.id, tx)).map((k) => ({ kind: "invoice", invoiceId: k.id, amount: k.open }));
   const gewaehlt = new Set(korrekturen);
   if (parts.length !== gewaehlt.size || parts.some((p) => p.kind === "invoice" && !gewaehlt.has(p.invoiceId))) {
     throw new BankError("Die gewählten Korrekturen passen nicht zu den offenen Korrekturen der Rechnung. Bitte die Ansicht neu laden.");
   }
-  const mix = (await restMixeNachKorrekturen(new Map([[invoice.id, [...gewaehlt]]]), tx)).get(invoice.id);
+  const mix = (
+    await restMixeNachKorrekturen(new Map([[invoice.id, parts.flatMap((p) => (p.kind === "invoice" ? [{ id: p.invoiceId, open: p.amount }] : []))]]), tx)
+  ).get(invoice.id);
   if (!mix) {
     throw new BankError(
       "Skonto nach einer Korrektur geht nur, wenn die Korrekturen keinen Steuersatz haben, den die Rechnung nicht hat. Teile den Umsatz auf und buche den Rest einzeln.",
@@ -118,8 +123,8 @@ async function allocateWithCorrectionsAndSkonto(
   const date = source?.date ?? bank.bookingDate;
   await bookWriteOff(tx, company, { kind: "skonto", invoiceId, date, transactionId: bank.id, amount: skonto }, { taxShares });
   const splitId = randomUUID();
-  await bookPart(tx, company, bank, { kind: "invoice", invoiceId, amount: invoiceAmount, reassignsId }, splitId);
-  for (const part of parts) await bookPart(tx, company, bank, part, splitId);
+  await bookPart(tx, company, bank, { kind: "invoice", invoiceId, amount: invoiceAmount, reassignsId, partnerNumber }, splitId);
+  for (const part of parts) await bookPart(tx, company, bank, { ...part, partnerNumber }, splitId);
 }
 
 /**
@@ -134,6 +139,7 @@ async function allocateWithExchangeDifference(
   target: z.infer<typeof restSchema>["target"],
   reassignsId?: string | null,
   restReassignsId?: string | null,
+  partnerNumber?: number,
 ) {
   let open: number;
   if (target.kind === "invoice") {
@@ -151,7 +157,7 @@ async function allocateWithExchangeDifference(
   const toTarget = (amount: number): Part =>
     target.kind === "invoice" ? { kind: "invoice", invoiceId: target.invoiceId, amount } : { kind: "document", documentId: target.documentId, amount };
   if (Math.abs(bank.open) <= Math.abs(open)) {
-    const date = await bookPart(tx, company, bank, { ...toTarget(bank.open), reassignsId }, null);
+    const date = await bookPart(tx, company, bank, { ...toTarget(bank.open), reassignsId, partnerNumber }, null);
     if (bank.open !== open) {
       await bookWriteOff(tx, company, {
         kind: "kursdifferenz",
@@ -163,7 +169,7 @@ async function allocateWithExchangeDifference(
   } else {
     // Wird die Aufteilung aufgehoben, dann ganz (reverseAllocation)
     const splitId = randomUUID();
-    await bookPart(tx, company, bank, { ...toTarget(open), reassignsId }, splitId);
-    await bookPart(tx, company, bank, { kind: "kursdifferenz", amount: bank.open - open, reassignsId: restReassignsId }, splitId);
+    await bookPart(tx, company, bank, { ...toTarget(open), reassignsId, partnerNumber }, splitId);
+    await bookPart(tx, company, bank, { kind: "kursdifferenz", amount: bank.open - open, reassignsId: restReassignsId, partnerNumber }, splitId);
   }
 }

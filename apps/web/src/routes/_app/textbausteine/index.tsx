@@ -1,5 +1,5 @@
-import { DUNNING_LEVELS } from "@haben/core";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { BELEG_PLATZHALTER, DUNNING_LEVELS } from "@haben/core";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { errorMessage } from "../../../lib/format.ts";
@@ -11,13 +11,18 @@ import { archiveTextBlock, getTextBlocks, removeTextBlock, saveTextBlock } from 
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ContactCombobox, type ContactChoice } from "../../../components/ContactCombobox.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { PlaceholderField } from "../../../components/PlaceholderField.tsx";
+import { SERIE_ZEITRAUM } from "../../../components/beleg-platzhalter-werte.ts";
+import { placeholderGroups } from "../../../lib/placeholders.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
+import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { z } from "zod/mini";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/textbausteine/")({
   // neu=1: „Neuer Textbaustein“ aus der Schnellsuche (#1052)
-  validateSearch: z.object({ neu: neuParam }),
+  validateSearch: z.object({ neu: neuParam, archiv: z.optional(z.boolean()), suche: z.optional(textInAdresse(z.string())) }),
   loader: () => getTextBlocks(),
   head: () => ({ meta: [{ title: "Textbausteine · Haben" }] }),
   component: TextBlocksPage,
@@ -27,6 +32,9 @@ type Data = Awaited<ReturnType<typeof getTextBlocks>>;
 type Block = Data["blocks"][number];
 
 const KIND_LABEL = { kopf: "Kopftext", fuss: "Fußtext" } as const;
+
+/** Ein Baustein kann in jeden Beleg: alle Platzhalter von Rechnung und Angebot, dazu die wiederkehrender Rechnungen */
+const PLACEHOLDERS = [...placeholderGroups(BELEG_PLATZHALTER), SERIE_ZEITRAUM];
 /** Belegarten für „Standard für“ (#1494), die Mahnung je Stufe (#1678), wie text_blocks.standard_fuer */
 const STANDARD_LABEL = {
   rechnung: "Rechnungen",
@@ -77,7 +85,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
 
   const title = block ? "Textbaustein bearbeiten" : "Neuer Textbaustein";
   return (
-    <form className="card" style={{ maxWidth: 720 }} onSubmit={onSubmit} aria-label={title}>
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-label={title}>
       <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
       <div className="form-grid">
         <Field label="Bezeichnung" hint="Nur für die Auswahl, erscheint nicht auf dem Beleg.">
@@ -101,18 +109,14 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
             </select>
           )}
         </Field>
-        <Field
+        <PlaceholderField
           label="Text"
-          hint={
-            <>
-              In Rechnung und Angebot gelten Platzhalter wie {"{nummer}"}, {"{betrag}"}, {"{faellig}"} oder {"{iban}"}, eingesetzt in der Vorschau und beim
-              Festschreiben (Liste im Editor unter den Positionen); in wiederkehrenden Rechnungen auch {"{monat}"} oder {"{zeitraum}"}.
-            </>
-          }
+          placeholders={PLACEHOLDERS}
+          hint="In Rechnung und Angebot siehst du die Werte in der Vorschau. In Mahnungen gilt nur {ansprechpartner}, in wiederkehrenden Rechnungen gibt es zusätzliche Platzhalter."
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => <FormattedTextarea {...control} name="text" rows={5} defaultValue={block?.text ?? ""} maxLength={2000} required />}
-        </Field>
+        </PlaceholderField>
         <Field label="Kunde (optional)" hint="Bei Belegen an diesen Kunden steht der Baustein in der Auswahl oben." style={{ gridColumn: "1 / -1" }}>
           {(control) => (
             <ContactCombobox {...control} rolle="kunde" contacts={contacts} contactId={contactId} placeholder="Für alle Kunden" onChoose={setContactId} />
@@ -120,7 +124,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
         </Field>
         <Field
           label="Standard für"
-          hint="Füllt neue Belege dieser Art vor: ein Kopftext die Einleitung, ein Fußtext den Hinweis (bei der Mahnung den Schlusstext, je Stufe eigens; beim Lieferschein nur ein Fußtext). Ein neuer Standard löst den bisherigen derselben Art ab; ein Standard gilt für alle Kunden. Platzhalter wie {nummer} setzt Haben nur in Rechnung und Angebot ein, in Mahnung und Lieferschein stehen sie wörtlich."
+          hint="Füllt neue Belege dieser Art vor: ein Kopftext die Einleitung, ein Fußtext den Hinweis (bei der Mahnung den Schlusstext, je Stufe eigens; beim Lieferschein nur ein Fußtext). Ein neuer Standard löst den bisherigen derselben Art ab; ein Standard gilt für alle Kunden."
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => (
@@ -152,6 +156,25 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
   );
 }
 
+function Archivwahl({ showArchived, query }: { showArchived: boolean; query: string }) {
+  return (
+    <nav className="chip-row" aria-label="Archivstatus">
+      {[false, true].map((archiv) => (
+        <Link
+          key={String(archiv)}
+          to="/textbausteine"
+          search={{ archiv: archiv || undefined, suche: query || undefined }}
+          activeOptions={{ explicitUndefined: true }}
+          className={archiv === showArchived ? "chip active" : "chip"}
+          aria-current={archiv === showArchived ? "page" : undefined}
+        >
+          {archiv ? "Archiviert" : "Aktiv"}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function TextBlocksPage() {
   const { blocks, contacts } = Route.useLoaderData();
   const router = useRouter();
@@ -160,11 +183,15 @@ function TextBlocksPage() {
   const [editing, setEditing] = useState<Block | null>(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const { archiv: showArchived = false, suche } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: (prev) => ({ ...prev, suche }), replace: true, resetScroll: false }));
   const [deleting, setDeleting] = useState<Block | null>(null);
-  const active = blocks.filter((b) => !b.archivedAt);
-  const archived = blocks.filter((b) => b.archivedAt);
-  const shown = showArchived ? archived : active;
+  const needle = query.trim().toLowerCase();
+  const shown = blocks.filter(
+    (a) => Boolean(a.archivedAt) === showArchived && (!needle || [a.name, a.text].some((text) => text?.toLowerCase().includes(needle))),
+  );
+
   const contactName = (id: string | null) => (id ? (contacts.find((c) => c.id === id)?.name ?? "Archivierter Kontakt") : "Alle Kunden");
 
   async function toggleArchive(block: Block) {
@@ -230,21 +257,36 @@ function TextBlocksPage() {
           />
         )}
         <NoticeBanner notice={notice} />
+        {blocks.length > 0 && (
+          <FilterLeiste label="Textbausteine filtern" zaehler={zaehlerText(shown.length, blocks.length, ["Textbaustein", "Textbausteine", "Textbausteinen"])}>
+            <FilterSuche label="Textbausteine durchsuchen" placeholder="Suchen: Bezeichnung oder Text" value={query} onChange={setQuery} />
+            <Archivwahl showArchived={showArchived} query={query} />
+          </FilterLeiste>
+        )}
         <section className="card" aria-label="Textbausteine">
-          <div className="chip-row" role="group" aria-label="Filter">
-            <button type="button" className={`chip${showArchived ? "" : " active"}`} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>
-              Aktiv ({active.length})
-            </button>
-            <button type="button" className={`chip${showArchived ? " active" : ""}`} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>
-              Archiviert ({archived.length})
-            </button>
-          </div>
           {shown.length === 0 ? (
             <>
               <p className="muted" style={{ margin: 0 }}>
-                {showArchived ? "Keine archivierten Textbausteine." : "Hier stehen deine Kopf- und Fußtexte für Rechnungen und andere Belege."}
+                {needle
+                  ? "Keine passenden Textbausteine."
+                  : showArchived
+                    ? "Keine archivierten Textbausteine."
+                    : "Hier stehen deine Kopf- und Fußtexte für Rechnungen und andere Belege."}
+                {(needle || showArchived) && (
+                  <>
+                    {" "}
+                    <Link
+                      to="/textbausteine"
+                      onClick={(event) => {
+                        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+                      }}
+                    >
+                      Filter zurücksetzen
+                    </Link>
+                  </>
+                )}
               </p>
-              {!showArchived && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
+              {!needle && !showArchived && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
             </>
           ) : (
             <div className="table">

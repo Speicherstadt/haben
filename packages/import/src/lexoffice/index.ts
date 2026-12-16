@@ -1,11 +1,6 @@
-export {
-  LexofficeClient,
-  LexofficeApiError,
-  LexofficeSchemaError,
-  LEXOFFICE_DEFAULT_BASE_URL,
-  parseContentDispositionFilename,
-  type LexofficeClientOptions,
-} from "./client.ts";
+export { LexofficeClient, LEXOFFICE_DEFAULT_BASE_URL, type LexofficeClientOptions } from "./client.ts";
+export { LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
+export { parseContentDispositionFilename } from "../dateiname.ts";
 export {
   LEX_VOUCHER_LIST_TYPES,
   LEX_SALES_DOCUMENT_TYPES,

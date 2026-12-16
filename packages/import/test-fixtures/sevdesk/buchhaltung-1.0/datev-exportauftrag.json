@@ -1,0 +1,89 @@
+{
+  "getStattPost": {
+    "methode": "GET",
+    "status": 500,
+    "body": {
+      "error": {
+        "exceptionUUID": "00000000-0000-0000-0000-000000000000",
+        "message": "Function createDatevCsvZipExportJob was called with wrong HTTP Type",
+        "errorCode": 0,
+        "code": null,
+        "data": [],
+        "responseCode": 500
+      },
+      "objects": null
+    }
+  },
+  "auftrag": {
+    "methode": "POST",
+    "query": {
+      "startDate": "1759269600",
+      "endDate": "1761951599",
+      "scope": "EXTCD",
+      "exportByPaydate": "false",
+      "includeEnshrined": "true",
+      "enshrineDocuments": "false",
+      "includeDocumentImages": "true"
+    },
+    "status": 201,
+    "body": {
+      "objects": "00000000-0000-0000-0000-000000000001"
+    }
+  },
+  "generateDownloadHash": {
+    "status": 200,
+    "body": {
+      "objects": {
+        "progressHash": "0000000000000000000000000000000000000000_00000000-0000-0000-0000-000000000001"
+      }
+    }
+  },
+  "getProgress": {
+    "status": 200,
+    "body": {
+      "objects": {
+        "percent": 100,
+        "current": 100,
+        "errors": [],
+        "total": 100,
+        "failure": false
+      }
+    }
+  },
+  "getProgressMitUnbekanntemHash": {
+    "status": 200,
+    "body": {
+      "objects": false
+    }
+  },
+  "jobDownloadInfo": {
+    "status": 200,
+    "body": {
+      "objects": {
+        "jobId": "00000000-0000-0000-0000-000000000001",
+        "linkExpireDate": "2026-12-07T23:32:40+01:00",
+        "link": "https://<anon>.s3.eu-central-1.amazonaws.com/<anon>",
+        "filename": "BITTE-ENTPACKEN_Buchungsstapel_und_Belegbilder_11111_1111_20251001_bis_20251031.zip"
+      }
+    }
+  },
+  "zip": {
+    "dateien": [
+      "DATEV_Rechnungsausgang_20251001_bis_20251031.zip",
+      "DATEV_Rechnungseingang_20251001_bis_20251031.zip",
+      "EXTF_Buchungsstapel_20251001_bis_20251031.csv",
+      "EXTF_GP_Stamm_11111111.csv"
+    ],
+    "rechnungsausgang": [
+      "2024-01-15_Einnahmebeleg_<anon>_00000000000000000000000000000000.pdf",
+      "2024-01-15_Rechnung_<anon>_00000000000000000000000000000000.pdf",
+      "document.xml"
+    ],
+    "rechnungseingang": [
+      "2024-01-15_Ausgabebeleg_<anon>_00000000000000000000000000000000.pdf",
+      "document.xml"
+    ],
+    "kopfBuchungsstapel": "\"EXTF\";700;21;\"Buchungsstapel\";13;;;\"\";\"\";\"\";1;1;1;4;1;1;\"\";\"\";;;0;\"EUR\";;\"\";;;\"\";;;\"\";",
+    "kopfGpStamm": "\"EXTF\";700;16;\"Debitoren/Kreditoren\";5;;;\"\";\"\";\"\";1;1;1;4;;;\"\";\"\";;;;\"\";;\"\";;;\"\";;;\"\";\"\""
+  }
+}

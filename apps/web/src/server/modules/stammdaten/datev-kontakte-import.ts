@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { type Db, schema, type Tx } from "../../db/index.ts";
 import { ContactError, contactSchema } from "./contacts.ts";
 import { insertImportedContacts, validated } from "./csv-import.ts";
+import { assertNotReserved, lockLedgerAccounts, markReserved } from "./reserved-ledger-accounts.ts";
 
 /*
  * Kontakte aus DATEV-Stammdaten „Debitoren/Kreditoren“ (docs/csv-import.md, „Kontakte aus DATEV“): Planen und Zusammenführen
@@ -37,7 +38,7 @@ export async function planDatevContactImport(q: Db | Tx, rows: readonly DatevGpR
   const candidates = datevContactCandidates(rows).map((row) =>
     validated(row, (c) => contactSchema.safeParse({ ...c, defaultFormat: null, language: "de" }), CONTACT_FIELDS),
   );
-  return planDatevContacts(candidates, await stock(q));
+  return planDatevContacts(await markReserved(q, candidates), await stock(q));
 }
 
 /**
@@ -51,6 +52,8 @@ export async function applyDatevContactImport(
   confirmed: ReadonlySet<number>,
   createNew: ReadonlySet<number> = new Set(),
 ): Promise<{ created: number; assigned: number }> {
+  // Vor dem ersten Schreiben: Neuanlage und Zuordnung prüfen freigehaltene Nummern unter derselben Sperre wie die Vergabe
+  await lockLedgerAccounts(tx);
   const created = await insertImportedContacts(
     tx,
     plan.flatMap((p) => (p.status === "neu" ? [p.value] : p.status === "zuordnen" && p.orNew && createNew.has(p.line) ? [p.orNew] : [])),
@@ -59,6 +62,8 @@ export async function applyDatevContactImport(
   for (const p of plan) {
     if (p.status !== "zuordnen" || !confirmed.has(p.line)) continue;
     const { contactId, debitorNr, kreditorNr } = p.assign;
+    // Die Vorschau zeigt freigehaltene Nummern schon als Fehler; hier nur, falls ein Umzug sie seither freigehalten hat
+    await assertNotReserved(tx, p.assign, (message) => new ContactError(`Zeile ${p.line}: ${message} Lade die Vorschau neu.`));
     const updated = await tx
       .update(schema.contacts)
       .set({ ...(debitorNr === null ? {} : { debitorNr, isCustomer: true }), ...(kreditorNr === null ? {} : { kreditorNr, isSupplier: true }) })

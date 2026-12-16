@@ -1,4 +1,4 @@
-import { MANDAT_SCHEMA_LABEL, type MandatStatus } from "@haben/core";
+import { compactIban, gruppierteIban, MANDAT_SCHEMA_LABEL, type MandatStatus } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
@@ -8,9 +8,13 @@ import { revokeMandateFn, saveMandate, uploadMandateFile } from "../server/funct
 import type { Mandate } from "../server/modules/stammdaten/index.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { IbanInput } from "./IbanInput.tsx";
 import { UploadButton } from "./UploadButton.tsx";
 import { Status } from "./Status.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /** Mandate eines Kunden für SEPA-Lastschriften (#445): anlegen, PDF hinterlegen, widerrufen; nichts wird überschrieben */
 
@@ -62,6 +66,8 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
   const [adding, setAdding] = useState(false);
   const [migrated, setMigrated] = useState(false);
   const [revoking, setRevoking] = useState<Mandate | null>(null);
+  // Vorausgefüllt mit der IBAN des Kontakts, formatiert wie im Feld
+  const [debtorIban, setDebtorIban] = useState(gruppierteIban(contactIban));
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,7 +84,7 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
             firstSequence: migrated ? "RCUR" : "FRST",
             lastCollectionBefore: migrated && text("lastCollectionBefore") ? text("lastCollectionBefore") : null,
             debtorName: text("debtorName"),
-            debtorIban: text("debtorIban"),
+            debtorIban: compactIban(debtorIban),
             debtorBic: text("debtorBic"),
           },
         },
@@ -148,12 +154,12 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
         </div>
       )}
       {adding && (
-        <form className="stack" onSubmit={onSubmit} aria-label="Neues Mandat">
+        <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)} aria-label="Neues Mandat">
           <Field label="Mandatsreferenz" hint={<>Steht auf dem Mandat; bis 35 Zeichen, nur A–Z, a–z, 0–9, Leerzeichen und + ? / - : ( ) . , &apos;</>}>
             {(control) => <input {...control} name="reference" required maxLength={35} className="mono" />}
           </Field>
           <div className="form-row cols-2">
-            <Field label="Unterschrieben am">{(control) => <input {...control} name="signedOn" type="date" required max={today} defaultValue={today} />}</Field>
+            <Field label="Unterschrieben am">{(control) => <DatumFeld {...control} name="signedOn" required max={today} defaultValue={today} />}</Field>
             <Field label="Verfahren">
               {(control) => (
                 <select {...control} name="scheme" defaultValue="CORE">
@@ -167,7 +173,16 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
           <div className="form-row cols-2">
             <Field label="IBAN">
               {(control) => (
-                <input {...control} name="debtorIban" required defaultValue={contactIban} className="mono" spellCheck={false} autoCapitalize="off" />
+                <IbanInput
+                  {...control}
+                  name="debtorIban"
+                  required
+                  value={debtorIban}
+                  onChange={setDebtorIban}
+                  className="mono"
+                  spellCheck={false}
+                  autoCapitalize="off"
+                />
               )}
             </Field>
             <Field label="BIC (optional)">
@@ -180,7 +195,7 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
           </label>
           {migrated && (
             <Field label="Letzter Einzug" hint="Ab diesem Tag zählen die 36 Monate bis zum Verfall. Leer, wenn unbekannt; dann zählt die Unterschrift.">
-              {(control) => <input {...control} name="lastCollectionBefore" type="date" max={today} />}
+              {(control) => <DatumFeld {...control} name="lastCollectionBefore" max={today} />}
             </Field>
           )}
           <div className="actions">
@@ -215,9 +230,9 @@ function MandateRow({ mandate: m, busy, onFile, onRevoke }: RowProps) {
       <span className="small muted mono">{m.debtorIban}</span>
       <div className="actions" style={{ alignItems: "center", marginTop: 4 }}>
         {m.file ? (
-          <a className="small" href={`/api/mandat/${m.id}`} target="_blank" rel="noreferrer">
+          <NewTabLink className="small" href={`/api/mandat/${m.id}`}>
             Mandat als PDF
-          </a>
+          </NewTabLink>
         ) : (
           <span className="small muted">Noch kein PDF</span>
         )}

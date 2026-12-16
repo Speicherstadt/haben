@@ -4,7 +4,6 @@ import { buildBankverbindungXml, isValidIdnr } from "./bankverbindung.ts";
 import { buildEuerXml, type AveuerAnlage } from "./euer-erklaerung.ts";
 import { buildUstErklaerungXml } from "./ust-erklaerung.ts";
 import type { EuerFigures } from "./euer-felder.ts";
-import { buildEstXml, type EstAngaben, type EstArbeitnehmer, type EstXmlInput } from "./est.ts";
 import { checkFormats, ericMeldungen } from "./formatprobe.ts";
 import { ericHomeIn } from "./install.ts";
 import { buildNachrichtXml } from "./nachricht.ts";
@@ -37,8 +36,6 @@ function idnr(first10: string): string {
 }
 const idA = idnr("8609574271");
 const idB = idnr("6592997048");
-const idKind1 = idnr("5728640371");
-const idKind2 = idnr("4113750816");
 
 const stnr = "2893081508152";
 const absender = { name: "Tris Software", strasse: "Hauptstraße 12a", plz: "70173", ort: "Stuttgart" };
@@ -188,8 +185,10 @@ const anlagen = (year: number): AveuerAnlage[] => [
 /** Alle Felder der EÜR, die Haben füllt; AfA, Sammelposten und Restbuchwert passend zu den Anlagen oben */
 const alleEuerFelder: EuerFigures = {
   sonderAfa: 20_000,
-  // Zeilen 39 und 48 (#312)
+  // Miete und Erhaltungsaufwendungen (#312)
   miete: 1_200_000,
+  // Kz 222 (#2363): Pfad und Reihenfolge von E6004304 prüft hier ERiC gegen das Schema E77
+  mieteLeasing: 18_000,
   erhaltung: 30_000,
   steuerpflichtig: 8_000_000,
   steuerfrei: 1_000_000,
@@ -212,6 +211,7 @@ const alleEuerFelder: EuerFigures = {
   beitraegeVersicherungen: 45_000,
   edv: 60_000,
   arbeitsmittel: 25_000,
+  verpackungTransport: 12_345,
   werbung: 35_000,
   // Schuldzinsen aus Darlehen: zur Finanzierung von Anlagevermögen und übrige
   schuldzinsenAnlage: 48_000,
@@ -222,6 +222,7 @@ const alleEuerFelder: EuerFigures = {
   geschenke: 12_000,
   bewirtung: 21_000,
   bewirtungNichtAbziehbar: 9_000,
+  geschenkeNichtAbziehbar: 11_900,
   // Gewerbesteuer samt Nebenleistungen, Spalte „nicht abziehbar“ (§ 4 Abs. 5b EStG)
   gewerbesteuerNichtAbziehbar: 154_300,
   verpflegung: 4_200,
@@ -237,99 +238,7 @@ const alleEuerFelder: EuerFigures = {
   einlagen: 56_840,
 };
 
-// ---------------------------------------------------------------------------
-// Einkommensteuer
-
-const personA = { idnr: idA, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "IT-Berater" };
-const personB = { idnr: idB, vorname: "Erika", name: "Muster-Schmidt", geburtsdatum: "1987-09-01", religion: "02", beruf: "Ärztin" };
-const arbeitnehmer = (steuerklasse: 1 | 3 | 4): EstArbeitnehmer => ({
-  bescheinigungen: [
-    {
-      steuerklasse,
-      brutto: 4_200_050,
-      lohnsteuer: 612_340,
-      soli: 0,
-      kirchensteuer: 48_987,
-      rvArbeitgeber: 390_605,
-      rvArbeitnehmer: 390_605,
-      kvArbeitnehmer: 341_204,
-      pvArbeitnehmer: 75_601,
-      avArbeitnehmer: 54_601,
-    },
-    { steuerklasse: 6, brutto: 600_000, lohnsteuer: 80_000 },
-  ],
-  werbungskosten: {
-    wege: { tage: 180, km: 23.6, adresse: "77815 Bühl, Industriestraße 4", arbeitstageJeWoche: 5, urlaubstage: 30 },
-    homeofficeTage: 40,
-    arbeitsmittel: 34_900,
-    fortbildung: 45_000,
-    berufsverbaende: 12_000,
-    gewerkschaft: 24_000,
-    sonstige: 1_600,
-    arbeitszimmer: 119_800,
-  },
-});
-/** Alle Angaben, die Haben kennt */
-const alleAngaben = (year: number): EstAngaben => ({
-  vorsorge: {
-    a: {
-      rentenversicherung: 300_000,
-      pkv: 600_000,
-      ppv: 40_049,
-      pkvErstattung: 50_000,
-      basisrente: 200_000,
-      pkvWahlleistungen: 60_000,
-      agZuschussKv: 120_000,
-      agZuschussPv: 12_000,
-    },
-    // Person B ist gesetzlich versichert. Nr. 24 a gehört hierher, nicht zu Person A (privat), und
-    // ERiC-Regel 100240078 verlangt den Zuschuss zur Pflegeversicherung (24 c) dazu. 24 b und 24 c
-    // für Person A stehen oben.
-    b: { gkv: 300_000, gpv: 60_000, gkvZusatz: 20_000, basisrente: 100_000, agZuschussGkv: 84_000, agZuschussPv: 12_000 },
-    sonstige: 25_000,
-  },
-  ersatzleistungen: {
-    a: [
-      { art: "Arbeitslosengeld", betrag: 66_400 },
-      { art: "Krankengeld", betrag: 12_000 },
-    ],
-  },
-  sonderausgaben: { kirchensteuerGezahlt: 12_000, kirchensteuerErstattet: 3_000, spenden: 10_000 },
-  krankheitskosten: 150_000,
-  haushaltsnah: { minijobs: 60_000, dienstleistungen: 90_000, handwerker: 80_000 },
-  kinder: [
-    { idnr: idKind1, vorname: "Lena", geburtsdatum: `${year}-03-05`, familienkasse: "Familienkasse BW", kinderbetreuung: 200_000 },
-    { idnr: idKind2, vorname: "Tom", name: "Schmidt", geburtsdatum: "2018-07-14", familienkasse: "Familienkasse BW" },
-  ],
-  kap: {
-    ertraegeMitSteuerabzug: 120_000,
-    sparerPauschbetrag: 100_000,
-    ertraegeOhneSteuerabzugInland: 30_000,
-    ertraegeAusland: 20_000,
-    kapitalertragsteuer: 5_000,
-    soli: 275,
-    kirchensteuer: 400,
-  },
-  arbeitnehmer: { b: arbeitnehmer(4) },
-});
-const leereAngaben: EstAngaben = { vorsorge: { a: {} }, sonderausgaben: {}, haushaltsnah: {}, kinder: [] };
-const est =
-  (year: number, overrides: Partial<EstXmlInput> = {}) =>
-  (): string =>
-    buildEstXml({
-      ...envelope(year),
-      personA,
-      personB,
-      verheiratetSeit: "2015-06-20",
-      anschrift: { strasse: "Hauptstraße 12a", plz: "77815", ort: "Bühl" },
-      telefon: "07223 12345",
-      iban: "DE89 3704 0044 0532 0130 00",
-      gewinn: { einkunftsart: "selbstaendig", taetigkeit: "IT-Beratung", betrag: 8_543_250 },
-      angaben: alleAngaben(year),
-      ...overrides,
-    });
-
-// 2026: EUER_2026 und ESt_2026 ab ERiC 45; USt_2026 schon in ERiC 43
+// 2026: EUER_2026 ab ERiC 45; USt_2026 schon in ERiC 43
 const jahre = [2023, 2024, 2025, 2026];
 // ---------------------------------------------------------------------------
 // Zusammenfassende Meldung an das BZSt (Datenart ZMDO). ERiC weist Meldezeiträume in der Zukunft ab, deshalb das Vorjahr.
@@ -355,6 +264,23 @@ const zm =
     });
 
 const faelle: [string, () => string][] = [
+  ...jahre.map((year): [string, () => string] => [
+    `Anlage EÜR ${year} IAB-Abzug, Hinzurechnungen und Herabsetzung`,
+    () =>
+      buildEuerXml({
+        ...envelope(year),
+        allgemein,
+        figures: {
+          kleinunternehmer: 10_000_000,
+          iabAbzug: 2_000_000,
+          iabHinzurechnungVorjahr: 1_500_000,
+          iabHinzurechnungVorZweiJahren: 20_000,
+          iabHinzurechnungVorDreiJahren: 30_000,
+          iabHerabsetzung: 500_000,
+        },
+        anlagen: [],
+      }),
+  ]),
   // Voranmeldung
   ["UStVA 2027 einfach (ERiC 45)", ustva(2027, { kz81: 100_000, kz86: 50_000, kz66: 1_745 })],
   ["UStVA 2027 alle Kennzahlen", ustva(2027, alleKennzahlen)],
@@ -370,7 +296,16 @@ const faelle: [string, () => string][] = [
   ["UStVA 2025 einfach", ustva(2025, { kz81: 100_000, kz86: 50_000, kz66: 1_745 })],
   ["UStVA 2026 alle Kennzahlen", ustva(2026, alleKennzahlen)],
   ["UStVA 2025 alle Kennzahlen", ustva(2025, alleKennzahlen)],
+  // Berichtigung nach § 15a (#3144): nachträglich abziehbar positiv, zurückzuzahlen negativ
+  ["UStVA 2026 Kz 64 abziehbar", ustva(2026, { kz81: 100_000, kz86: 0, kz66: 1_745, kz64: 30_000 })],
+  ["UStVA 2026 Kz 64 zurückzuzahlen", ustva(2026, { kz81: 100_000, kz86: 0, kz66: 1_745, kz64: -2_225_000 })],
+  ["UStVA 2027 Kz 64 zurückzuzahlen", ustva(2027, { kz81: 100_000, kz86: 0, kz66: 1_745, kz64: -2_225_000 })],
   ["UStVA § 13b als Leistungsempfänger", ustva(2026, { kz81: 0, kz86: 0, kz66: 0, kz46: 12_345, kz47: 2_345, kz84: 5_000, kz85: 950, kz67: 3_295 })],
+  ["UStVA § 13b unter 1 € mit Steuer (#2456)", ustva(2026, { kz81: 0, kz86: 0, kz66: 0, kz46: 50, kz47: 10, kz84: 99, kz85: 19, kz67: 29 })],
+  ["UStVA 2027 § 13b unter 1 € mit Steuer (#2456)", ustva(2027, { kz81: 0, kz86: 0, kz66: 0, kz46: 50, kz47: 10, kz84: 99, kz85: 19, kz67: 29 })],
+  ["UStVA 2025 § 13b unter 1 € mit Steuer (#2456)", ustva(2025, { kz81: 0, kz86: 0, kz66: 0, kz46: 50, kz47: 10, kz84: 99, kz85: 19, kz67: 29 })],
+  ["UStVA § 13b Gutschrift unter 1 € (#2456)", ustva(2026, { kz81: 0, kz86: 0, kz66: 0, kz46: -50, kz47: -10, kz67: -10 })],
+  ["UStVA § 13b ohne Steuer (#2456)", ustva(2026, { kz81: 0, kz86: 0, kz66: 0, kz46: 12_300, kz47: 0, kz84: 5_000, kz85: 0 })],
   [
     "UStVA innergemeinschaftliche Lieferung, Ausfuhr und Erwerb",
     ustva(2026, { kz81: 100_000, kz86: 0, kz66: 0, kz41: 300_000, kz43: 120_000, kz89: 50_000, kz93: 10_000, kz61: 10_200 }),
@@ -439,6 +374,24 @@ const faelle: [string, () => string][] = [
         }),
     ],
     [
+      `USt-Erklärung ${year} § 13b unter 1 € mit Steuer (#2456)`,
+      () =>
+        buildUstErklaerungXml({
+          ...envelope(year),
+          versteuerung: "ist",
+          figures: { base19: 0, tax19: 0, base7: 0, tax7: 0, vorsteuer: 29, vorauszahlungen: 0, kz46: 0, kz47: 10, kz84: 0, kz85: 19, kz67: 29 },
+        }),
+    ],
+    [
+      `USt-Erklärung ${year} § 13b ohne Steuer (#2456)`,
+      () =>
+        buildUstErklaerungXml({
+          ...envelope(year),
+          versteuerung: "ist",
+          figures: { base19: 0, tax19: 0, base7: 0, tax7: 0, vorsteuer: 0, vorauszahlungen: 0, kz46: 12_300, kz47: 0, kz84: 5_000, kz85: 0 },
+        }),
+    ],
+    [
       // Forderungsausfall bei Soll (#1809): Kz 650 zusätzlich zu den geminderten Umsätzen; und Rechnung und Ausfall im selben Jahr
       `USt-Erklärung ${year} Forderungsausfall (Kz 650)`,
       () =>
@@ -474,6 +427,59 @@ const faelle: [string, () => string][] = [
             kz47: 9_500,
             kz46: 50_000,
             vorauszahlungen: 9_500,
+          },
+        }),
+    ],
+    [
+      // Berichtigung nach § 15a (#3144): alle drei Arten, beide Seiten, Gründe samt Nutzungsänderung mit Begründung
+      `USt-Erklärung ${year} Berichtigung nach § 15a`,
+      () =>
+        buildUstErklaerungXml({
+          ...envelope(year),
+          versteuerung: "ist",
+          figures: {
+            base19: 1_000_000,
+            tax19: 190_000,
+            base7: 0,
+            tax7: 0,
+            vorsteuer: 40_000,
+            vorauszahlungen: 120_000,
+            ber15a: {
+              grundstueckeAbziehbar: 0,
+              grundstueckeZurueck: 2_225_000,
+              andereAbziehbar: 30_000,
+              andereZurueck: 0,
+              einmaligAbziehbar: 12_345,
+              einmaligZurueck: 5_000,
+              gruende: ["veraeusserung", "besteuerungsform", "vermietung", "andere"],
+              begruendung: "Teil des Büros seit Juli steuerfrei vermietet",
+            },
+          },
+        }),
+    ],
+    [
+      // Nur § 15a zurückzuzahlen, sonst nichts: Ergebnis E3010601 ohne verbleibenden Betrag (USt_30909, USt_30634)
+      `USt-Erklärung ${year} nur § 15a zurückzuzahlen`,
+      () =>
+        buildUstErklaerungXml({
+          ...envelope(year),
+          versteuerung: "soll",
+          figures: {
+            base19: 0,
+            tax19: 0,
+            base7: 0,
+            tax7: 0,
+            vorsteuer: 0,
+            vorauszahlungen: 0,
+            ber15a: {
+              grundstueckeAbziehbar: 0,
+              grundstueckeZurueck: 0,
+              andereAbziehbar: 0,
+              andereZurueck: 80_000,
+              einmaligAbziehbar: 0,
+              einmaligZurueck: 0,
+              gruende: ["kleinunternehmer"],
+            },
           },
         }),
     ],
@@ -592,70 +598,6 @@ const faelle: [string, () => string][] = [
         }),
     ],
   ]),
-  // Einkommensteuer
-  ...jahre.flatMap((year): [string, () => string][] => [
-    [`ESt ${year} Zusammenveranlagung, alle Angaben`, est(year)],
-    [
-      `ESt ${year} Einzelveranlagung`,
-      est(year, {
-        personB: undefined,
-        verheiratetSeit: undefined,
-        angaben: { ...alleAngaben(year), vorsorge: { a: alleAngaben(year).vorsorge.a, sonstige: 25_000 }, kinder: [], arbeitnehmer: { a: arbeitnehmer(1) } },
-      }),
-    ],
-    [`ESt ${year} Gewerbe mit Verlust`, est(year, { gewinn: { einkunftsart: "gewerbe", taetigkeit: "Handel", betrag: -100_050 } })],
-    [`ESt ${year} Gewerbe mit Gewinn`, est(year, { gewinn: { einkunftsart: "gewerbe", taetigkeit: "Handel", betrag: 4_000_000 } })],
-  ]),
-  ["ESt 2025 Anlage N für beide", est(2025, { angaben: { ...alleAngaben(2025), arbeitnehmer: { a: arbeitnehmer(3), b: arbeitnehmer(4) } } })],
-  [
-    "ESt 2025 Homeoffice ohne anderen Arbeitsplatz",
-    est(2025, {
-      angaben: { ...alleAngaben(2025), arbeitnehmer: { b: { ...arbeitnehmer(4), werbungskosten: { homeofficeTage: 210, keinAndererArbeitsplatz: true } } } },
-    }),
-  ],
-  [
-    "ESt 2025 Günstigerprüfung",
-    est(2025, {
-      angaben: {
-        ...leereAngaben,
-        kap: { guenstigerpruefung: true, ertraegeMitSteuerabzug: 120_000, sparerPauschbetrag: 100_000, kapitalertragsteuer: 5_000, soli: 275 },
-      },
-    }),
-  ],
-  [
-    "ESt 2025 nur Kapitalerträge ohne Steuerabzug",
-    est(2025, { angaben: { ...leereAngaben, kap: { ertraegeOhneSteuerabzugInland: 30_000, ertraegeAusland: 20_000 } } }),
-  ],
-  [
-    // Regel 100240078: Haben schreibt 0 zum fehlenden Zuschuss, bei Person A (privat, nur 24 c) in 24 b, bei Person B
-    // (gesetzlich, nur 24 a) in 24 c
-    "ESt 2025 Arbeitgeberzuschuss nur zur Pflege- bzw. nur zur Krankenversicherung",
-    est(2025, {
-      angaben: {
-        ...alleAngaben(2025),
-        vorsorge: {
-          a: { pkv: 600_000, ppv: 40_049, agZuschussPv: 12_000 },
-          b: { gkv: 300_000, gpv: 60_000, agZuschussGkv: 84_000 },
-          sonstige: 25_000,
-        },
-      },
-    }),
-  ],
-  ["ESt 2025 ohne weitere Angaben", est(2025, { angaben: leereAngaben, telefon: undefined })],
-  [
-    "ESt 2025 Einkommensersatzleistungen mit Cent (Summe der gerundeten Einzelbeträge)",
-    est(2025, {
-      angaben: {
-        ...leereAngaben,
-        ersatzleistungen: {
-          a: [
-            { art: "Krankengeld", betrag: 123_440 },
-            { art: "Arbeitslosengeld", betrag: 200_040 },
-          ],
-        },
-      },
-    }),
-  ],
   // Zusammenfassende Meldung
   [`ZM ${zmJahr} 3. Quartal, sonstige Leistungen mit Gutschrift`, zm()],
   [
@@ -814,17 +756,23 @@ describe.skipIf(!ericHome)("Echtes ERiC: Nachrichten lokal prüfen", () => {
     ericTestTimeout(60_000),
   );
 
-  it.each([2024, 2025])(
-    "Belegabruf, Abrufberechtigung und Postfach (%i)",
-    async (veranlagungsjahr) => {
-      const results = await checkFormats(client, {
-        idnr: idA,
-        geburtsdatum: "1985-04-12",
-        datenlieferant: "Haben Formatprüfung",
-        herstellerId,
-        veranlagungsjahr,
-        produktVersion: "0.1.0",
-      });
+  it(
+    "beanstandet die EÜR 2025, wenn eine IAB-Hinzurechnung im korrigierten Gewinn fehlt",
+    async () => {
+      const fall = faelle.find(([name]) => name.startsWith("Anlage EÜR 2025 IAB-Abzug"))!;
+      if (!vorhanden(fall[1])) return;
+      const xml = fall[1]().replace("<E6006801>90500,00</E6006801>", "<E6006801>75500,00</E6006801>");
+      const result = await client.validate(xml);
+      expect(result.ok).toBe(false);
+      expect(ericMeldungen(result.responseXml).join(" ")).toMatch(/korrigierte.*Gewinn/i);
+    },
+    ericTestTimeout(60_000),
+  );
+
+  it(
+    "Postfach",
+    async () => {
+      const results = await checkFormats(client, { datenlieferant: "Haben Formatprüfung", herstellerId, produktVersion: "0.1.0" });
       expect(results.filter((r) => !r.ok).map((r) => `${r.name}: ${r.code} ${r.message}`)).toEqual([]);
     },
     ericTestTimeout(120_000),

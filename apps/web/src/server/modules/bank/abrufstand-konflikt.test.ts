@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { verbindenMitAllen } from "./test-eb-wahl.ts";
 import { today } from "../../today.ts";
 
 const IBAN_A = "DE12500105170648489890";
@@ -27,6 +28,8 @@ const buchung = (ref: string, date: string, amount: string, status = "BOOK") => 
 
 describe.skipIf(!testDatabaseUrl)("Konflikt im Abruf, #306 (Postgres)", () => {
   let sync: typeof import("./bank-sync.ts");
+  let zugang: typeof import("./eb-zugang.ts");
+  let verbindungen: typeof import("./eb-verbindungen.ts");
   let sql: postgres.Sql;
   const t0 = today();
   const umsaetze: Record<string, ReturnType<typeof buchung>[]> = { "uid-a": [buchung("a1", tag(t0, -5), "10.00")], "uid-b": [] };
@@ -40,6 +43,8 @@ describe.skipIf(!testDatabaseUrl)("Konflikt im Abruf, #306 (Postgres)", () => {
     });
     Object.assign(process.env, { ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: privateKey.replace(/\n/g, "\\n") });
     sync = await import("./bank-sync.ts");
+    zugang = await import("./eb-zugang.ts");
+    verbindungen = await import("./eb-verbindungen.ts");
     const { EnableBankingClient } = await import("@haben/import");
     const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -67,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("Konflikt im Abruf, #306 (Postgres)", () => {
       }
       return json({ message: "unbekannt" }, 404);
     }) as typeof fetch;
-    sync.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: fetchFn }));
+    zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: fetchFn }));
   }, 60_000);
 
   afterAll(async () => {
@@ -78,8 +83,9 @@ describe.skipIf(!testDatabaseUrl)("Konflikt im Abruf, #306 (Postgres)", () => {
   it("ein Konflikt in einem Konto hält auch nach Monaten die anderen Konten der Verbindung nicht an", async () => {
     await sync.startConnection("test", { aspspName: "Testbank", country: "DE", psuType: "business", fetchFrom: tag(t0, -20) });
     const [pending] = await sql`select state from bank_connections where status = 'wartet'`;
-    expect((await sync.completeConnection("test", { state: pending!.state, code: "c" })).ok).toBe(true);
-    const [connection] = await sync.listConnections();
+    // Zwei Konten: nach der Rückleitung beide wählen (#2168)
+    expect((await verbindenMitAllen("test", await sync.completeConnection("test", { state: pending!.state, code: "c" }))).ok).toBe(true);
+    const [connection] = await verbindungen.listConnections();
 
     // Die Bank ändert den Betrag eines schon übernommenen Umsatzes: Konto A bleibt stehen, Konto B läuft weiter
     umsaetze["uid-a"] = [buchung("a1", tag(t0, -5), "11.00")];

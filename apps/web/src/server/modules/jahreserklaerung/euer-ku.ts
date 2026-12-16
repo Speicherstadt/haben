@@ -1,4 +1,5 @@
-import { gesamtumsatzForYear } from "../auswertungen/index.ts";
+import { gesamtumsatzForYear, nativeTurnoverItems } from "../auswertungen/index.ts";
+import { db } from "../../db/index.ts";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 
 /**
@@ -7,15 +8,19 @@ import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
  * Dieselben belegten Zahlungsbeträge wie für den Gesamtumsatz; keine Einlagen, Darlehen, Privatnutzung oder ungeklärten Beträge.
  */
 export async function kleinunternehmerAbzuege(year: number): Promise<number | undefined> {
-  // Der Gesamtumsatz unterstützt die seit 2025 geltende Fassung. Ältere Jahre werden nicht nach neuem Recht umgedeutet.
-  if (year < 2025) return undefined;
   const ku = await Promise.all(Array.from({ length: 12 }, (_, i) => kleinunternehmerForMonth(year, i + 1)));
   if (!ku.some(Boolean)) return undefined;
-  const umsatz = await gesamtumsatzForYear(year);
+  // Für Altjahre nur belegte nicht steuerbare Zahlungen aus den Nebenbüchern übernehmen.
+  // Die ab 2025 geltenden Abzüge vom §-19-Gesamtumsatz gelten hier nicht.
+  // https://www.elster.de/elsterweb/helpGlobal?themaGlobal=help_euer_ufa_77_2024 (Zeile 13)
+  const items =
+    year < 2025
+      ? (await nativeTurnoverItems(year, db)).filter((item) => item.classification?.kind === "not_turnover" && item.nonTaxableIncome)
+      : (await gesamtumsatzForYear(year)).items.filter((item) => item.decision === "excluded");
   let summe = 0;
-  for (const item of umsatz.items) {
+  for (const item of items) {
     if (!item.occurredOn?.startsWith(`${year}-`) || !ku[Number(item.occurredOn.slice(5, 7)) - 1]) continue;
-    if (item.net === null || item.basisSource === "unknown" || item.decision !== "excluded") continue;
+    if (item.net === null || item.basisSource === "unknown") continue;
     // Vor dem KU-Wechsel mit Umsatzsteuer ausgeführte Leistungen bleiben in Zeilen 15/17 (Anleitung, Zeile 12).
     if (item.gross !== null && item.gross !== item.net) continue;
     // Nur ausdrücklich belegte nicht steuerbare Betriebseinnahmen; not_turnover allein umfasst auch Einlagen/Darlehen. Der

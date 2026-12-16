@@ -1,0 +1,126 @@
+import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { withdrawalForYear } from "./asset-entnahme.ts";
+import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
+import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
+import { iabHerabsetzungen } from "./iab.ts";
+import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
+
+/** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
+export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
+  const assets = await q.select().from(schema.assets);
+  const tax = !nutztHandelsplan((await loadCompany(q)).rechtsform);
+  const minderungen = tax
+    ? await iabHerabsetzungen(
+        assets.map((asset) => asset.id),
+        q,
+      )
+    : new Map<string, number>();
+  const result: EuerDepreciation = {
+    afa: 0,
+    gwg: 0,
+    sammelposten: 0,
+    restbuchwert: 0,
+  };
+  for (const asset of assets) {
+    const row = scheduleOf(asset, year, tax, minderungen.get(asset.id)).find((r) => r.year === year);
+    if (!row) continue;
+    if (asset.method === "gwg") result.gwg += row.depreciation;
+    else if (asset.method === "sammelposten") result.sammelposten += row.depreciation;
+    else result.afa += row.depreciation;
+    if (row.specialDepreciation) result.sonderAfa = (result.sonderAfa ?? 0) + row.specialDepreciation;
+    result.restbuchwert += row.disposal;
+  }
+  return result;
+}
+
+/**
+ * Privatnutzung (beim Fahrrad nur Umsatzsteuer) und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer
+ * darauf; die Privatnutzung schon gebuchter Anlagen wie gebucht, damit EÜR und Abgleich zum Journal passen
+ */
+export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
+  const assets = await q.select().from(schema.assets);
+  // Gemietete und geleaste Fahrzeuge (#3085) zählen wie ein Firmenwagen im Anlagenverzeichnis
+  const fahrzeuge = await vehicleWithdrawalsForEuer(year, q);
+  const result: EuerWithdrawals = { privateKfz: fahrzeuge.privateKfz, anlagenabgang: 0, ustEntnahmen: fahrzeuge.ustEntnahmen };
+  const kleinunternehmer = await kleinunternehmerInYear(year, q);
+  const gebucht = await bookedPrivateUse(year, q);
+  for (const asset of assets) {
+    const use = privateUseAsBooked(privateUseForYear(asset, year, kleinunternehmer), gebucht.get(asset.id));
+    const withdrawal = withdrawalForYear(asset, year, kleinunternehmer);
+    result.privateKfz += use?.withdrawal ?? 0;
+    result.anlagenabgang += withdrawal?.value ?? 0;
+    result.ustEntnahmen += (use?.vat ?? 0) + (withdrawal?.umsatz.vat ?? 0);
+  }
+  return result;
+}
+
+/** Privatnutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug oder Fahrrad */
+export async function privateUseForMonth(year: number, month: number, q: Db | Tx = db) {
+  const assets = await q.select().from(schema.assets);
+  const kleinunternehmer = await kleinunternehmerInYear(year, q);
+  return assets.flatMap((asset) => {
+    const use = privateUseForYear(asset, year, kleinunternehmer);
+    const index = use?.months.indexOf(month) ?? -1;
+    const used = index >= 0 ? use!.byMonth[index]! : null;
+    if (!used || used.vatBase === 0) return [];
+    return [
+      {
+        assetId: asset.id,
+        name: asset.name,
+        base: used.vatBase,
+        tax: used.vat,
+      },
+    ];
+  });
+}
+
+/** Jahre mit noch nicht gebuchter AfA, die sich schon buchen lassen (Vorjahr, im Dezember auch das laufende) */
+export async function pendingDepreciation(today: string): Promise<{ year: number; count: number; vehicles: number }[]> {
+  const current = Number(today.slice(0, 4));
+  const result: { year: number; count: number; vehicles: number }[] = [];
+  for (const year of [current - 1, current]) {
+    if (!canBookYear(year, today)) continue;
+    const { anlagen, fahrzeuge } = await offeneAfa(year);
+    if (anlagen + fahrzeuge > 0) result.push({ year, count: anlagen, vehicles: fahrzeuge });
+  }
+  return result;
+}
+
+/** Was „AfA … buchen“ im Jahr noch bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085) */
+export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlagen: number; fahrzeuge: number }> {
+  return { anlagen: (await listAssets(year, q)).filter((a) => a.pending).length, fahrzeuge: await pendingLeasedVehicles(year, q) };
+}
+
+/** Betroffene Anlagen mit Handelsplan, Steuerplan und der Abweichung im Wirtschaftsjahr. */
+export async function iabAnlagenUeberleitungen(year: number, q: Db | Tx = db) {
+  const assets = await q.select().from(schema.assets);
+  const minderungen = await iabHerabsetzungen(
+    assets.map(({ id }) => id),
+    q,
+  );
+  return assets.flatMap((asset) => {
+    const minderung = minderungen.get(asset.id) ?? 0;
+    if (!minderung && !asset.specialDepreciation.some(({ amount }) => amount > 0)) return [];
+    const handelsplan = scheduleOf(asset, year);
+    const steuerplan = scheduleOf(asset, year, true, minderung);
+    const handel = handelsplan.find((row) => row.year === year);
+    const steuer = steuerplan.find((row) => row.year === year);
+    if (!handel && !steuer) return [];
+    const leer = { year, opening: 0, addition: 0, depreciation: 0, disposal: 0, closing: 0 };
+    return [
+      {
+        asset,
+        steuerplan,
+        sonderAfa: steuer?.specialDepreciation ?? 0,
+        steuerlicheAnschaffungskosten: asset.cost - minderung,
+        differenz: iabAnlagenueberleitung(handel ?? leer, steuer ?? leer),
+      },
+    ];
+  });
+}
+
+export async function iabAnlagenGewinn(year: number, q: Db | Tx = db): Promise<number> {
+  return (await iabAnlagenUeberleitungen(year, q)).reduce((sum, { differenz }) => sum + differenz.gewinn, 0);
+}

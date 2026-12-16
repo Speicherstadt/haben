@@ -1,8 +1,8 @@
-import { dateispeicher } from "@firsttris/gobd-kern/dateispeicher";
+import { dateispeicher } from "@speicherstadt/gobd-kern/dateispeicher";
 import { env } from "./env.ts";
 
-export { sha256Of } from "@firsttris/gobd-kern/dateispeicher";
-export { type DocumentKind, sniff } from "@firsttris/gobd-kern/dateityp";
+export { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
+export { type DocumentKind, sniff } from "@speicherstadt/gobd-kern/dateityp";
 
 /** Belegdateien liegen unveränderlich unter ihrem SHA-256: <DOCUMENTS_DIR>/ab/abcdef… */
 const speicher = dateispeicher({ verzeichnis: () => env().DOCUMENTS_DIR, bezeichnung: "Belegdatei" });

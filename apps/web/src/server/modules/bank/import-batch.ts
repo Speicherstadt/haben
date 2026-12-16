@@ -297,7 +297,7 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
     tx,
     binding,
     account.id,
-    () => cutoverFor(tx, account.id, windowFrom, input.fetchFrom),
+    () => cutoverFor(tx, account.id, windowFrom, input.fetchFrom, statement.format === "vivid" ? "vivid" : "enablebanking"),
     async () => {
       // Beim ersten Vertragsabruf wird die Quellenbindung selbst auditiert. Mögliche alte Umsätze vorher sperren.
       const days = [...new Set(statement.transactions.map((row) => row.bookingDate).filter((day) => parseDate(day) === day))];

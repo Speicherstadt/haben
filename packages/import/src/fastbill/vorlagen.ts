@@ -156,6 +156,7 @@ export function mapFbRecurring(raw: FbRecurring, units: readonly string[] = [], 
   if (fbDate(text(raw.SERVICE_PERIOD_START)) || fbDate(text(raw.SERVICE_PERIOD_END)) || text(raw.DELIVERY_DATE))
     hints.push("FastBill nennt einen Leistungszeitraum oder ein Lieferdatum; Haben rechnet ihn je Lauf. Bitte den Leistungszeitraum setzen.");
   if (text(raw.NOTE)) hints.push("Die Notiz aus FastBill ist nicht übernommen.");
+  // Nur eine vom Standard abweichende Behandlung ist zu prüfen
   if (taxTreatment !== "regulaer") hints.push(`Umsatzsteuer aus FastBill „${vatCase}“ übernommen. Prüfen.`);
   // UNIT_PRICE bei IS_GROSS 1 war am echten Konto nur bei Angeboten zu sehen (brutto), nicht bei Vorlagen
   if (text(raw.IS_GROSS) === "1") hints.push("In FastBill mit Bruttopreisen angelegt. Preise mit FastBill vergleichen.");

@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
+import { NodeCompiler, type NodeTypstDocument } from "@myriaddreamin/typst-ts-node-compiler";
+import { withDisplayDocTitle } from "./fenstertitel.ts";
 import type { Logo } from "./types.ts";
 
 // Paketverzeichnis mit templates/ und fonts/; im gebündelten Server per HABEN_EINVOICE_DIR gesetzt.
@@ -19,9 +20,12 @@ const FONTS = FONT_FILES.map((file) => join(PACKAGE_DIR, "fonts", file));
 
 let compiler: NodeCompiler | undefined;
 
-/** Compiler mit den Schriften der Belege; Typst liest nur Dateien unter workspace */
-export function createCompiler(workspace: string): NodeCompiler {
-  return NodeCompiler.create({ workspace, fontArgs: [{ fontBlobs: FONTS.map((path) => readFileSync(path)) }] });
+/** Compiler mit den Schriften der Belege und eigenen (#1376); Typst liest nur Dateien unter workspace */
+export function createCompiler(workspace: string, eigene: readonly Uint8Array[] = []): NodeCompiler {
+  return NodeCompiler.create({
+    workspace,
+    fontArgs: [{ fontBlobs: [...FONTS.map((path) => readFileSync(path)), ...eigene.map((bytes) => Buffer.from(bytes))] }],
+  });
 }
 
 export function getCompiler(): NodeCompiler {
@@ -53,7 +57,16 @@ export function compileWith(typst: NodeCompiler, template: string, data: unknown
     const diagnostics = error ? typst.fetchDiagnostics(error) : [];
     throw new Error(`${label} konnte nicht erzeugt werden: ${JSON.stringify(diagnostics)}`);
   }
-  const pdf = typst.pdf(document, { pdfStandard: "a-3b", creationTimestamp: Math.floor(Date.parse(`${date}T12:00:00Z`) / 1000) });
+  const pdf = exportPdf(typst, document, date);
   typst.evictCache(10);
-  return new Uint8Array(pdf.buffer, pdf.byteOffset, pdf.byteLength);
+  return pdf;
+}
+
+/**
+ * Das PDF/A-3b eines übersetzten Dokuments, für compileWith und den Render-Prozess: Zeitstempel aus dem Datum des Belegs,
+ * damit dieselben Eingaben dasselbe PDF ergeben, und mit Titel im Fenster des PDF-Programms (fenstertitel.ts)
+ */
+export function exportPdf(typst: NodeCompiler, document: NodeTypstDocument, date: string): Uint8Array {
+  const pdf = typst.pdf(document, { pdfStandard: "a-3b", creationTimestamp: Math.floor(Date.parse(`${date}T12:00:00Z`) / 1000) });
+  return withDisplayDocTitle(new Uint8Array(pdf.buffer, pdf.byteOffset, pdf.byteLength));
 }

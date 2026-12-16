@@ -85,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanz zur Hinterlegung beim Unternehmensregi
       ]);
       await restlaufzeiten.saveRestlaufzeiten(actor, 2026, { jahr: [{ account: k.ust, ueber1Jahr: 0 }], vorjahr: [] });
       const stand = await hinterlegung.hinterlegungStand(2026, today);
-      expect(stand).toEqual({ frist: "2027-12-31", fristAbgelaufen: false, maengel: [], vorjahr: true, hinterlegt: null });
+      expect(stand).toEqual({ frist: "2027-12-31", fristAbgelaufen: false, maengel: [], vorjahr: true, hinterlegt: null, festgestelltAm: null });
 
       const bilanz = await hinterlegung.hinterlegungBilanzFuer(2026, KEINE, today);
       expect(bilanz.firma).toEqual({ name: "Nordlicht GmbH", sitz: "Bremen", registergericht: "Amtsgericht Bremen", registernummer: "HRB 12345 HB" });
@@ -166,6 +166,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanz zur Hinterlegung beim Unternehmensregi
 
   it("nur GmbH und UG, nur vergangene Jahre, Feststellung nach dem Stichtag", async () => {
     await setup("gmbh", "SKR04", "ist");
+    await expect(hinterlegung.hinterlegungPdf(2026, { haftungsverhaeltnisse: "", organkredite: "" }, today)).rejects.toThrow("Tag der Feststellung fehlt");
     expect(await hinterlegung.hinterlegungStand(2027, today)).toBeNull();
     await expect(hinterlegung.hinterlegungPdf(2027, { ...KEINE, festgestelltAm: "2027-02-01" }, today)).rejects.toThrow("Das Jahr 2027 ist noch nicht vorbei.");
     await expect(hinterlegung.hinterlegungPdf(2026, { ...KEINE, festgestelltAm: "2026-12-31" }, today)).rejects.toThrow("nach dem Bilanzstichtag");

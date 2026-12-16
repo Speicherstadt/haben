@@ -43,7 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanzfehler eines bereits abgeschlossenen Ja
       expect(stand.kapitalgesellschaft && stand.status?.intact).toBe(true);
       expect(stand.kapitalgesellschaft && stand.issues).toContainEqual({ tone: "fehler", text: expect.stringMatching(/9000.*nicht ausgeglichen/) });
 
-      const client: ElsterClient = { validate: vi.fn(), send: vi.fn(), fetchPostfach: vi.fn(), fetchBelege: vi.fn() };
+      const client: ElsterClient = { validate: vi.fn(), send: vi.fn(), fetchPostfach: vi.fn() };
       const { submitEbilanz } = await import("../jahreserklaerung/ebilanz.ts");
       const { kapgErklaerungen, submitKapg } = await import("../jahreserklaerung/kapg-erklaerung.ts");
       for (const kind of ["validate", "test", "send"] as const) {

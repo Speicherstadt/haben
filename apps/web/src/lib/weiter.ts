@@ -1,5 +1,5 @@
 /** Wohin die Anmeldung nie zurückkehrt: Schnittstellen und die Seiten der Anmeldung selbst */
-const NIE = ["/api", "/login", "/setup", "/einladung"];
+const NIE = ["/api", "/login", "/setup", "/einladung", "/passwort-neu"];
 
 const BASIS = "http://haben.invalid";
 

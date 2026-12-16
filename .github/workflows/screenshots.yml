@@ -9,7 +9,7 @@ on:
 
 jobs:
   screenshots:
-    uses: firsttris/workflows/.github/workflows/screenshots.yml@e3bd4641b5a30e09cf9551d6bdf49f4521252718 # main
+    uses: firsttris/workflows/.github/workflows/screenshots.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       lockfile: bun.lock
       bun: true
@@ -17,13 +17,14 @@ jobs:
       bun-version: 1.4.5
       install: bun install --frozen-lockfile
       postgres: postgres:19
-      # Die Tests leeren nur eine Datenbank, deren Name auf „e2e“ endet. E2E_TEIL=ablauf startet nur die Server
-      # dieses Teils (zz-doku-screenshots liegt in „mit-daten“); alle Durchläufe zusammen sprengen
-      # max_connections=100 des Postgres-Dienstes („too many clients already“)
+      # Die Tests leeren nur eine Datenbank, deren Name auf „e2e“ endet. E2E_TEIL=barrierefreiheit-voll startet nur
+      # den Hauptserver mit „ablauf“, „abzug“ und „mit-daten“, wo zz-doku-screenshots liegt (derselbe Teil wie im
+      # Nachtlauf, e2e/durchlaeufe.ts); alle Durchläufe zusammen sprengen max_connections=100 des
+      # Postgres-Dienstes („too many clients already“)
       postgres-db: haben_e2e
       command: >-
         bun run build &&
-        E2E_TEIL=ablauf E2E_DATABASE_URL="$POSTGRES_URL" E2E_SERVER_COMMAND="bun .output/server/index.mjs" bun run docs:screenshots
+        E2E_TEIL=barrierefreiheit-voll E2E_DATABASE_URL="$POSTGRES_URL" E2E_SERVER_COMMAND="bun .output/server/index.mjs" bun run docs:screenshots
       paths: |
         docs/screenshot-*.png
         docs/social-preview.png
@@ -32,6 +33,6 @@ jobs:
     # Wie in bump.yml: das Ruleset auf main lehnt Pushes mit dem GITHUB_TOKEN ab, der Deploy Key
     # steht auf seiner Bypass-Liste. Der Commit mit den Bildern startet dann die CI auf main.
     secrets:
-      deploy-key: ${{ secrets.BUMP_DEPLOY_KEY }}
+      BUMP_DEPLOY_KEY: ${{ secrets.BUMP_DEPLOY_KEY }}
     permissions:
       contents: write

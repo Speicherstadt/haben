@@ -1,5 +1,5 @@
+import { parseEInvoiceXml } from "@speicherstadt/einvoice/read";
 import { describe, expect, it } from "vitest";
-import { parseEInvoiceXml } from "./incoming.ts";
 import { pdfData } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
 import type { InvoiceFormat } from "./types.ts";

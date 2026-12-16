@@ -1,6 +1,6 @@
 import { formatDate } from "../lib/format.ts";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
-import { absenderOf, nummerOf } from "./postfach-ausgang-helfer.ts";
+import { nummerOf, quelleOf } from "./postfach-ausgang-helfer.ts";
 import type { Eintrag } from "./use-postfach-ausgang.ts";
 
 type Props = {
@@ -15,8 +15,8 @@ type Props = {
 };
 
 /**
- * Eine Zeile je wartende Ausgangsrechnung: Nummer, Absender, Eingang, Übernehmen und das Menü „⋯“. Am Desktop eine
- * Tabelle mit festen Spalten; am Handy stehen Absender und Eingang unter der Nummer (Regeln `.postfach-*` in styles.css).
+ * Eine Zeile je wartende Ausgangsrechnung: Nummer, Quelle (Absender der Mail oder REST-API mit dem Namen des Tokens), Eingang,
+ * Übernehmen und das Menü „⋯“. Am Desktop eine Tabelle mit festen Spalten; am Handy stehen Quelle und Eingang unter der Nummer (Regeln `.postfach-*` in styles.css).
  */
 export function PostfachAusgangTabelle({ liste, gewaehlt, busy, onAlle, onUmschalten, onUebernehmen, onAnsehen, onVerwerfen }: Props) {
   return (
@@ -24,7 +24,7 @@ export function PostfachAusgangTabelle({ liste, gewaehlt, busy, onAlle, onUmscha
       <div className="table-row head postfach-zeile postfach-kopf">
         <input type="checkbox" aria-label="Alle auswählen" checked={liste.length > 0 && gewaehlt.size === liste.length} onChange={onAlle} />
         <div>Rechnung</div>
-        <div>Absender</div>
+        <div>Quelle</div>
         <div>Eingang</div>
         <div />
       </div>
@@ -41,7 +41,7 @@ export function PostfachAusgangTabelle({ liste, gewaehlt, busy, onAlle, onUmscha
               {nummerOf(eintrag.filename)}
             </div>
             <div className="small muted postfach-kurz" title={eintrag.sender}>
-              {absenderOf(eintrag.sender)}
+              {quelleOf(eintrag)}
             </div>
             <div className="small muted postfach-eingang">{eintrag.receivedAt ? formatDate(eintrag.receivedAt) : "–"}</div>
           </div>

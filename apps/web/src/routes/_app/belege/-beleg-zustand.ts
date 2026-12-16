@@ -1,25 +1,25 @@
-import type { ExpenseCategory, SelfAssessedTax } from "@haben/core";
+import { parseEuro, type BasisPoints, type SelfAssessedTax } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { ContactChoice } from "../../../components/ContactCombobox.tsx";
-import { splitRow } from "../../../components/DocumentSplits.tsx";
-import { inWeitereAngaben, isEuVatId } from "../../../components/WeitereAngaben.tsx";
-import { aendereBetragszeile } from "../../../lib/betragszeile.ts";
+import { vorsteuerAnteilWeichtAb } from "../../../components/VorsteuerAnteil.tsx";
+import { isEuVatId } from "../../../components/WeitereAngaben.tsx";
 import { fehlerFelder } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { saveDocument } from "../../../server/functions/documents.ts";
-import { type DocumentFields, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
-import { documentFieldErrors, documentFigures, documentInput } from "./-beleg-pruefung.ts";
+import { abschnittVon, type DocumentFields, type DocumentRows, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
+import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN, saetzeOhnePosition } from "./-beleg-pruefung.ts";
+import { aenderePositionen, type Basis, beruehrteSaetze, ohneNullProzent, type PositionState, wechsleBasis } from "./-beleg-positionen.ts";
+import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
-import type { AmountState } from "./-beleg-zeile.ts";
 
 /** Zustand, Prüfung und Speichern des Belegformulars; Buchen, Löschen und die Knöpfe stehen in DocumentForm */
 export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail; inhaber: boolean; onDirtyChange: (dirty: boolean) => void }) {
-  const { document: doc, ownAccounts, issues } = data;
+  const { document: doc, issues } = data;
   const router = useRouter();
   const save = useServerFn(saveDocument);
   const locked = doc.status === "gebucht";
@@ -27,12 +27,16 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
   const readOnly = locked || !inhaber;
   // Wartet der Beleg auf die KI-Auslesung (#1735), füllen sich die Felder wie beim Auslesen gleich von selbst
   const running = doc.extractionStatus === "laeuft" || doc.extractionStatus === "wartet";
-  // Alte Entwürfe können noch manuell eingegebene Steuer enthalten; festgeschriebene Beträge bleiben unverändert.
+  const fields = useDocumentFields(
+    doc,
+    issues,
+    data.amounts.map((a) => a.taxRate),
+    vorsteuerAnteilWeichtAb(data.ohneVorsteuerabzug, [doc.vorsteuerAnteil, ...data.amounts.map((a) => a.vorsteuerAnteil)]),
+  );
+  // Alte Entwürfe können noch manuell eingegebene Steuer § 13b enthalten; festgeschriebene Beträge bleiben unverändert
   const calculateInitialTax = !readOnly && !running && Boolean(doc.reverseCharge);
-
-  const fields = useDocumentFields(doc, issues);
   const rowState = useDocumentRows(data, calculateInitialTax);
-  const { rows, splitRows, splitting, dirty, setDirty } = rowState;
+  const { dirty, setDirty } = rowState;
   const { busy, notice, run } = useAction();
   // Gesperrt auch, solange gespeichert, gebucht oder neu ausgelesen wird: Danach baut die Seite das Formular mit dem neuen
   // `updatedAt` im `key` neu auf, und was man bis dahin tippt, ginge verloren (#1824). Nach einem Fehler steht der Fokus
@@ -42,18 +46,20 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
-  const figures = documentFigures(fields, rows, splitRows, data, locked);
-  const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(documentFieldErrors(fields, rows, splitRows, figures), fields.setWeitereOffen);
+  const figures = documentFigures(fields, rowState, data, locked);
+  const nurBeimBuchen = NUR_BEIM_BUCHEN(rowState.positionen, gelesenUnveraendert(data, rowState, Boolean(fields.reverseCharge)));
+  const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(documentFieldErrors(fields, rowState, figures), fields.aufklappen);
   const actions = documentActions(fields, rowState, data.suppliers);
 
   async function persist() {
-    await save({ data: { id: doc.id, document: documentInput(fields, figures, splitting, ownAccounts) } });
+    await save({ data: { id: doc.id, document: documentInput(fields, rowState, figures) } });
     setDirty(false);
   }
 
   const onSave = (event: FormEvent) => {
     event.preventDefault();
-    if (!pruefen()) return;
+    // Ein Entwurf speichert auch ohne Kategorie und mit Rest; erst das Buchen hält dafür an
+    if (!pruefen(nurBeimBuchen)) return;
     void run(() =>
       mitFeldfehlern(async () => {
         await persist();
@@ -85,21 +91,32 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
 
 export type DocumentFormState = ReturnType<typeof useDocumentForm>;
 
-/** Prüfung vor dem Absenden; ein Fehler in „Weitere Angaben“ klappt den Bereich auf */
-function useFieldCheck(fehler: Record<string, string | null>, setWeitereOffen: (open: boolean) => void) {
+/** Sätze ohne Position, in denen noch die gelesene Steuer steht: Sie bleiben mit der Auslesung, Speichern geht */
+function gelesenUnveraendert(data: Detail, rowState: DocumentRows, reverseCharge: boolean): BasisPoints[] {
+  return saetzeOhnePosition(rowState, reverseCharge).filter((satz) => {
+    const gelesen = data.lautBeleg?.steuer[satz];
+    return gelesen !== undefined && parseEuro(rowState.steuerLautBeleg[satz] ?? "") === gelesen;
+  });
+}
+
+/** Prüfung vor dem Absenden; ein Fehler in einem Abschnitt unter den Positionen klappt ihn auf (abschnittVon) */
+function useFieldCheck(fehler: Record<string, string | null>, aufklappen: (felder: readonly (string | undefined)[]) => void) {
   const { form, error, check } = useSubmitCheck(fehler);
-  // Fehler in „Weitere Angaben“ klappen den Bereich auf, bevor der Fokus das Feld sucht: Im zugeklappten
-  // Bereich fände er es nicht, und die Meldung bliebe unsichtbar
-  const pruefen = () => {
-    if (Object.entries(fehler).some(([feld, text]) => text && inWeitereAngaben(feld))) flushSync(() => setWeitereOffen(true));
-    return check();
+  // Fehler in einem zugeklappten Abschnitt klappen ihn auf, bevor der Fokus das Feld sucht: Zugeklappt fände er es nicht,
+  // und die Meldung bliebe unsichtbar
+  const pruefen = (ohne: readonly string[] = []) => {
+    const felder = Object.entries(fehler)
+      .filter(([feld, text]) => text && !ohne.includes(feld))
+      .map(([feld]) => feld);
+    if (felder.some((feld) => abschnittVon(feld) !== null)) flushSync(() => aufklappen(felder));
+    return check(ohne);
   };
   // Ebenso, wenn der Server beim Speichern oder Buchen einen Fehler an einem Feld darin meldet
   const mitFeldfehlern = async (work: () => Promise<void>) => {
     try {
       await work();
     } catch (error) {
-      if (fehlerFelder(error).some(inWeitereAngaben)) setWeitereOffen(true);
+      aufklappen(fehlerFelder(error));
       throw error;
     }
   };
@@ -107,9 +124,9 @@ function useFieldCheck(fehler: Record<string, string | null>, setWeitereOffen: (
 }
 
 /** Änderungen am Formular, die mehrere Felder betreffen oder es als geändert markieren */
-function documentActions(fields: DocumentFields, rowState: ReturnType<typeof useDocumentRows>, suppliers: Detail["suppliers"]) {
-  const { supplierUstId, supplierContactId, setSupplierContactId, setSupplierName, setWeitereOffen, reverseCharge } = fields;
-  const { rows, setRows, setDirty } = rowState;
+function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"]) {
+  const { supplierUstId, supplierContactId, setSupplierContactId, setSupplierName, setSteuerOffen } = fields;
+  const { basis, setBasis, setPositionen, setDirty } = rowState;
 
   function touch<T>(setter: (value: T) => void) {
     return (value: T) => {
@@ -121,32 +138,47 @@ function documentActions(fields: DocumentFields, rowState: ReturnType<typeof use
   function chooseReverseCharge(value: SelfAssessedTax | null) {
     touch(fields.setReverseCharge)(value);
     // Der Erwerb braucht die USt-IdNr. des Lieferanten aus der EU: dann liegt das Feld offen
-    if (value === "ig_erwerb" && !isEuVatId(supplierUstId)) setWeitereOffen(true);
-    // Die Steuer steht nicht auf der Rechnung; Haben rechnet sie aus dem Netto, 0 % gibt es bei § 13b und beim Erwerb nicht
-    // Gezahlt wird das Netto; ein vorher eingegebenes Brutto ist keine Grundlage mehr
+    if (value === "ig_erwerb" && !isEuVatId(supplierUstId)) setSteuerOffen(true);
+    // Die Steuer steht nicht auf der Rechnung; Haben rechnet sie aus dem Netto, 0 % gibt es bei § 13b und beim Erwerb
+    // nicht. Gezahlt wird das Netto: Die Beträge stehen netto
     if (value) {
-      setRows((prev) =>
-        prev.map((row) => ({
-          ...aendereBetragszeile(row, { taxRate: row.taxRate === 0 ? 1900 : row.taxRate, taxTouched: false, basis: "net" }, true),
-          vorsteuerAnteil: row.vorsteuerAnteil,
-        })),
-      );
+      setPositionen((prev) => wechsleBasis(ohneNullProzent(prev), "netto"));
+      setBasis("netto");
     }
   }
 
-  /** Aufteilen: je Betragszeile eine Zeile mit der bisherigen Kategorie, dazu eine leere zum Verteilen */
-  function startSplitting() {
-    const first = fields.category === "anlage" ? "" : (fields.category as ExpenseCategory | "");
-    const fromAmounts = rows.map((row, i) => splitRow(i === 0 ? first : "", row.taxRate, row.net, i === 0 ? fields.ownAccountId : ""));
-    touch(rowState.setSplitRows)([...fromAmounts, splitRow("", rows[0]?.taxRate ?? 1900, "")]);
+  /** Brutto ↔ netto: Das Netto bleibt; wo sich die Steuer eines Satzes um Cents änderte, hält Haben sie fest */
+  function chooseBasis(next: Basis) {
+    if (next === basis) return;
+    const { positionen, halten } = basisWechseln(rowState.positionen, rowState.steuerLautBeleg, basis, next);
+    const saetze = Object.keys(halten).map(Number);
+    if (saetze.length > 0) rowState.setSteuerLautBeleg((prev) => ({ ...prev, ...halten }));
+    for (const satz of saetze) rowState.steuerGehalten.current.add(satz);
+    setPositionen(positionen);
+    setBasis(next);
   }
 
-  function updateRow(key: number, patch: Partial<Omit<AmountState, "key">>) {
-    setRows((prev) =>
-      prev.map((row) =>
-        row.key === key ? { ...aendereBetragszeile(row, patch, Boolean(reverseCharge)), vorsteuerAnteil: patch.vorsteuerAnteil ?? row.vorsteuerAnteil } : row,
+  /** Eine festgehaltene Steuer folgt wieder den Beträgen, sobald sich einer ihres Satzes ändert oder wegfällt */
+  function steuerFreigeben(saetze: readonly BasisPoints[]) {
+    const frei = saetze.filter((satz) => rowState.steuerGehalten.current.delete(satz));
+    if (frei.length > 0) rowState.setSteuerLautBeleg((prev) => ohneSaetze(prev, frei));
+  }
+
+  function updatePosition(key: number, patch: Partial<Omit<PositionState, "key">>) {
+    setPositionen((prev) => aenderePositionen(prev, key, patch, basis, rowState.steuerLautBeleg));
+    steuerFreigeben(
+      beruehrteSaetze(
+        rowState.positionen.find((p) => p.key === key),
+        patch,
       ),
     );
+    setDirty(true);
+  }
+
+  /** Entfernt die Positionen, auf die `weg` zutrifft (mit Privatanteil); ihre Sätze rechnen wieder */
+  function removePositionen(weg: (p: PositionState) => boolean) {
+    setPositionen((prev) => prev.filter((p) => !weg(p)));
+    steuerFreigeben(saetzeDerEntfernten(rowState.positionen.filter(weg)));
     setDirty(true);
   }
 
@@ -164,5 +196,5 @@ function documentActions(fields: DocumentFields, rowState: ReturnType<typeof use
     if (supplierContactId && suppliers.find((s) => s.id === supplierContactId)?.name !== name) setSupplierContactId(null);
   }
 
-  return { touch, chooseReverseCharge, startSplitting, updateRow, pickSupplier, typeSupplierName };
+  return { touch, chooseReverseCharge, chooseBasis, updatePosition, removePositionen, pickSupplier, typeSupplierName };
 }

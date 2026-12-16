@@ -9,7 +9,8 @@ import { counterpartyOf, purposeOf, type PayPalClassified, type PayPalEntry } fr
  * Art nach dem T-Code (`eintraege.ts`). Eine Rückerstattung, Rückbuchung oder Korrektur nennt mit `paypal_reference_id`
  * (Typ `TXN`) die Transaktion, auf die sie sich bezieht: `relatedEventId`. Eine Zahlung mit Status `V` (nachträglich
  * zurückgebucht) bleibt gebucht; ihre Rückbuchung ist eine eigene Zeile mit eigener Kennung, die der Abruf ohnehin liefert.
- * Ausstehend (`P`) und abgelehnt (`D`), Fremdwährung und nicht eingeordnete T-Codes stehen unter `unsupported`.
+ * Ausstehende Ereignisse außer der Bankgutschrift, abgelehnte Ereignisse, Einbehaltungen, Fremdwährung und nicht
+ * eingeordnete T-Codes stehen unter `unsupported`.
  */
 
 export interface PayPalBatchInput {

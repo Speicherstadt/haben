@@ -38,7 +38,8 @@ export function FooterAlignValuesField({
         Werte bündig
       </label>
       <span id="footer-value-hint" className="field-hint">
-        Trenne Beschriftung und Wert mit einem senkrechten Strich, etwa <code>{"E-Mail: | {email}"}</code>. Als Text schreibst du ihn <code>{"\\|"}</code>.
+        Trenne Beschriftung und Wert mit einem senkrechten Strich, etwa <code>{"E-Mail: | {email}"}</code>. Als Text schreibst du ihn <code>{"\\|"}</code> oder
+        setzt ihn in Backticks.
       </span>
       <LayoutHintText option="footerAlignValues" hint={hint} />
     </div>

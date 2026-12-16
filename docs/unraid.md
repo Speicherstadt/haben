@@ -41,9 +41,8 @@ echo "Backup-Passwort:    $(openssl rand -base64 32)"
 - Das Netzwerk `haben` brauchen die Container, um sich beim Namen zu finden; im Standardnetz `bridge` geht das nicht.
 - Die App läuft als Nutzer 1000, nicht als `nobody` (99) wie viele Unraid-Container. Ohne `chown` kann sie keine Belege
   speichern.
-- Die vier Werte am Ende brauchst du gleich in den Vorlagen. **`ENCRYPTION_KEY` und das Backup-Passwort gehören
-  zusätzlich in deinen Passwortmanager:** Ohne sie sind ELSTER-Zertifikat und gespeicherte Zugangsdaten nach einer
-  Wiederherstellung verloren und das Backup wertlos.
+- Die vier Werte am Ende brauchst du gleich in den Vorlagen. **`AUTH_SECRET`, `ENCRYPTION_KEY` und das Backup-Passwort
+  gehören zusätzlich in deinen Passwortmanager**, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
 ## Container anlegen
 
@@ -57,15 +56,12 @@ Unter **Docker › Add Container** die Vorlagen in dieser Reihenfolge wählen, a
 
 Weitere Einstellungen wie ERiC oder die KI-Auslesung stehen in `haben` unter **Show more settings**.
 
-Für [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) legst du die App-Rolle vorher selbst an und
-setzt in `haben` `DATABASE_URL` auf den App-Zugang. Unter **Show more settings** trägst du bei „Migrationsdatenbank“
-(`MIGRATION_DATABASE_URL`) den Eigentümerzugang zur selben Datenbank ein. Wer den bisherigen Datenbankzugang beibehält,
-lässt dieses zusätzliche Feld leer.
+Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; den Eigentümerzugang trägst du dann unter **Show more settings** bei „Migrationsdatenbank“ ein.
 
 ## Reverse Proxy
 
 Der Proxy leitet deine Domain an `haben` weiter: an `haben:3000`, wenn er im Netzwerk `haben` hängt, sonst an
-`IP-DES-SERVERS:3000`. Er muss Uploads bis 250 MB annehmen und bis zu 300 Sekunden auf eine Antwort warten; die Einträge
+`IP-DES-SERVERS:3000`. Er muss Uploads bis 50 MB annehmen; die Einträge
 für Nginx Proxy Manager, Traefik und andere stehen unter [Eigener Reverse Proxy](installation.md#beispiele). Port 3000
 gibst du im Router nicht frei.
 
@@ -76,8 +72,7 @@ dein Konto an; weiter geht es in [Erste Schritte](einrichtung.md).
 
 ## Backup
 
-`haben-backup` sichert Datenbank und Belege jeden Tag um 03:15 Uhr mit restic nach `/mnt/user/appdata/haben/backups`, also
-auf denselben Server. Gegen den Verlust des Servers trägst du unter **Show more settings** bei `RESTIC_REPOSITORY` ein
+`haben-backup` sichert jeden Tag nach `/mnt/user/appdata/haben/backups`, also auf denselben Server ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)). Gegen den Verlust des Servers trägst du unter **Show more settings** bei `RESTIC_REPOSITORY` ein
 zweites System ein, siehe [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system).
 Das Plugin Appdata Backup ersetzt das nicht: Es stoppt die Container und kopiert ihre Ordner, ohne Test-Restore.
 

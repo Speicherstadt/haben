@@ -87,9 +87,17 @@ describe("ebilanzPosition", () => {
     ["SKR03", "1548", -1_900, "bs.eqLiab.liab.other.theroffTax.vat"],
     ["SKR04", "1434", 1_900, "bs.ass.currAss.receiv.other.vat"],
     ["SKR04", "1434", -1_900, "bs.eqLiab.liab.other.theroffTax.vat"],
+    // Geparkte Umsatzsteuer nach § 13b (#2181, „Umsatzsteuer in Folgeperiode fällig“): Verbindlichkeit aus Umsatzsteuer
+    ["SKR03", "1725", -1_900, "bs.eqLiab.liab.other.theroffTax.vat"],
+    ["SKR04", "3865", -1_900, "bs.eqLiab.liab.other.theroffTax.vat"],
     // Bauleistung, für die der Kunde die Steuer schuldet (#1934): eigene Position der Taxonomie
     ["SKR03", "8337", -1_000, "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.UStG13b"],
     ["SKR04", "4337", -1_000, "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.UStG13b"],
+    // An Lieferanten gezahlte Mahngebühren und Verzugszinsen (#610): Sonstiger Aufwand bzw. regelmäßige Zinsaufwendungen
+    ["SKR03", "4900", 300, "is.netIncome.regular.operatingTC.otherCost.miscellaneous"],
+    ["SKR04", "6300", 300, "is.netIncome.regular.operatingTC.otherCost.miscellaneous"],
+    ["SKR03", "2110", 1_875, "is.netIncome.regular.fin.netInterest.expenses.regularInterest.other"],
+    ["SKR04", "7310", 1_875, "is.netIncome.regular.fin.netInterest.expenses.regularInterest.other"],
     // Anlagevermögen ohne Anlagenspiegel und Steuern ohne Art: keine
     ["SKR04", "0010", 1, null],
     ["SKR04", "7640", 1, null],
@@ -98,6 +106,12 @@ describe("ebilanzPosition", () => {
     ["SKR03", "2742", -1_250, "is.netIncome.regular.operatingTC.otherOpRevenue.insuranceRefunds"],
     ["SKR04", "4970", -1_250, "is.netIncome.regular.operatingTC.otherOpRevenue.insuranceRefunds"],
     ["SKR04", "4970", 420, "is.netIncome.regular.operatingTC.otherOpRevenue.insuranceRefunds"],
+    // Karten-Cashback (#2374): DATEV „Sonstige betriebliche Erträge“ (SKR03 8603, SKR04 4830) auf „übrige sonstige
+    // betriebliche Erträge“, nicht auf der Auffangposition „nicht zuordenbar“ (BMF-Schreiben vom 28.09.2011, Rz. 19)
+    ["SKR03", "8603", -25, "is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous"],
+    ["SKR03", "8603", 25, "is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous"],
+    ["SKR04", "4830", -25, "is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous"],
+    ["SKR04", "4830", 25, "is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous"],
     // Gesetzliche Rücklage der UG (§ 5a Abs. 3 GmbHG, § 266 Abs. 3 A. III. 1. HGB; DATEV-Kontenrahmen 2026: SKR03 S. 3,
     // SKR04 S. 10, unter „Gewinnrücklagen“): eigene Position, keine Auffangposition im Eigenkapital
     ["SKR03", "0846", -25_000, "bs.eqLiab.equity.revenueRes.legal"],
@@ -116,6 +130,26 @@ describe("ebilanzPosition", () => {
  * Auffangposition. Kfz-Leasing ist Leasing beweglicher Wirtschaftsgüter, nicht Fuhrpark (label-guidance-de: Fuhrpark
  * „ohne Abschreibungen, Zinsen und Leasingkosten“, Leasing beweglich „Inkl. Aufwendungen für Kfz-Leasing“).
  */
+describe("ebilanzPosition: häusliches Arbeitszimmer (#2391)", () => {
+  const OC = "is.netIncome.regular.operatingTC.otherCost";
+
+  // Die Jahrespauschale hat keinen Vermieter, und bei Eigentum sind die ersetzten Aufwendungen AfA und Schuldzinsen.
+  // leaseFix.other behauptete "Miete an Dritte"; DATEV ordnet 4287 und 4280 otherOrdinary zu.
+  it.each([
+    ["SKR03", "4288"],
+    ["SKR04", "6348"],
+  ] as const)("%s: das Konto der Kategorie liegt bei otherOrdinary, nicht bei der Miete", (kontenrahmen, konto) => {
+    expect(ebilanzPosition(kontenrahmen, konto, -126_000)).toBe(`${OC}.otherOrdinary`);
+  });
+
+  it("die Position ist ein Blatt im Teilbaum der sonstigen Aufwendungen", () => {
+    const position = ebilanzPosition("SKR03", "4288", -126_000)!;
+    expect(position.startsWith(`${OC}.`)).toBe(true);
+    expect(position).not.toContain("leaseFix");
+    expect(position).not.toContain("misc");
+  });
+});
+
 describe("ebilanzPosition: Miete, Pacht, Leasing und Zinsen", () => {
   const OC = "is.netIncome.regular.operatingTC.otherCost";
   const LEASING_BEWEGLICH = `${OC}.leasingAll.moveable.other`;
@@ -170,6 +204,16 @@ describe("ebilanzPosition: Miete, Pacht, Leasing und Zinsen", () => {
     expect(position(beweglich)).toBe(`${OC}.leaseMoveable.shareholders`);
   });
 
+  it.each([
+    ["SKR03", "4571", "4570"],
+    ["SKR03", "2135", "2129"],
+    ["SKR04", "6561", "6560"],
+    ["SKR04", "6843", "6840"],
+  ] as const)("%s: das Unterkonto %s der Hinzurechnung steht wie sein Standardkonto %s (#1348)", (kontenrahmen, unterkonto, standardkonto) => {
+    expect(ebilanzPosition(kontenrahmen, unterkonto, 100_00)).toBe(ebilanzPosition(kontenrahmen, standardkonto, 100_00));
+  });
+
+  // Mit den Unterkonten bis zum nächsten Standardkonto (#1348)
   it.each(["SKR03", "SKR04"] as const)("%s: kein Konto der Hinzurechnung auf einer Auffangposition", (kontenrahmen) => {
     const auffang = new Set(Object.values(EBILANZ_AUFFANG));
     const konten = Object.values(GEWST_HINZURECHNUNG_KONTEN[kontenrahmen]).flat();

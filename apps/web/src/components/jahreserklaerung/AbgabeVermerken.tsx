@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { formatDate } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { fileAnnualElsewhere } from "../../server/functions/annual.ts";
@@ -12,6 +13,8 @@ import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { NewTabLink } from "../NewTabLink.tsx";
 
 /** Ein Vermerk, wie ihn annualOverview je Formular liefert */
 export interface JahresvermerkStand {
@@ -26,12 +29,11 @@ export interface JahresvermerkStand {
 const LABEL = {
   ust: "Umsatzsteuererklärung",
   euer: "Anlage EÜR",
-  est: "Einkommensteuererklärung",
   kst: "Körperschaftsteuererklärung",
   gewst: "Gewerbesteuererklärung",
 } as const;
 
-export type VermerkArt = keyof typeof LABEL;
+type VermerkArt = keyof typeof LABEL;
 
 /**
  * Abgabe außerhalb von Haben vermerken: Tag, Transferticket, Betrag, Begründung und optional das Protokoll. Ist die
@@ -43,7 +45,6 @@ export type VermerkArt = keyof typeof LABEL;
 export function AbgabeVermerken({
   art,
   year,
-  today,
   berechnet,
   vermerkt,
   abweichung,
@@ -52,7 +53,6 @@ export function AbgabeVermerken({
 }: {
   art: VermerkArt;
   year: number;
-  today: string;
   /** Betrag aus den Buchungen; dient als Vorschlag und zum Vergleich, bei Einkommen-, Körperschaft- und Gewerbesteuer ungenutzt */
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
@@ -65,6 +65,7 @@ export function AbgabeVermerken({
   /** Warum sich gerade nichts vermerken lässt (Körperschaft- und Gewerbesteuer vor dem Abschluss), sonst leer */
   gesperrt?: string | null;
 }) {
+  const today = useHeute();
   const router = useRouter();
   const vermerken = useServerFn(fileAnnualElsewhere);
   const { busy, notice, run } = useAction();
@@ -131,7 +132,7 @@ export function AbgabeVermerken({
       <FormDialog open={open} title={`${LABEL[art]} ${year} als abgegeben vermerken`} onClose={() => !busy && setOpen(false)}>
         <form ref={form} onSubmit={absenden} noValidate>
           <Field label="Tag der Abgabe" error={error("filedOn")}>
-            {(control) => <input {...control} type="date" value={filedOn} max={today} onChange={(event) => setFiledOn(event.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
           </Field>
           <Field label="Transferticket" hint="Steht im Übermittlungsprotokoll; mindestens 10 Zeichen." error={error("ticket")}>
             {(control) => (
@@ -220,14 +221,12 @@ export function AbgabeVermerken({
 export function VermerkAbschnitt({
   art,
   year,
-  today,
   berechnet,
   vermerkt,
   gesperrt,
 }: {
   art: VermerkArt;
   year: number;
-  today: string;
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
   gesperrt?: string | null;
@@ -236,16 +235,7 @@ export function VermerkAbschnitt({
   // Hier statt in der Karte: Mit dem Vermerk verlässt sie den Abschnitt, entsteht neu und verlöre den Hinweis des Servers
   const [abweichung, setAbweichung] = useState<string | null>(null);
   const karte = (
-    <AbgabeVermerken
-      art={art}
-      year={year}
-      today={today}
-      berechnet={berechnet}
-      vermerkt={vermerkt}
-      abweichung={abweichung}
-      onAbweichung={setAbweichung}
-      gesperrt={gesperrt}
-    />
+    <AbgabeVermerken art={art} year={year} berechnet={berechnet} vermerkt={vermerkt} abweichung={abweichung} onAbweichung={setAbweichung} gesperrt={gesperrt} />
   );
   if (vermerkt) return karte;
   return (
@@ -294,34 +284,24 @@ function VermerktKarte({ art, year, vermerkt, abweichung }: { art: VermerkArt; y
           {abweichung}
         </p>
       )}
-      <details className="est-block">
-        <summary>
-          <span className="est-block-title">Begründung und Protokoll</span>
-          <span className="small muted">aufklappen</span>
-        </summary>
-        <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
-          {/* Tabelle wie in #876: Die Begründung ist ein Satz, kein Wert, und bricht hier in ihrer
-              Spalte um. Tag, Ticket und Betrag stehen schon im Kopf, deshalb nur die zwei Zeilen. */}
-          <table className="report-table stack-table">
-            <tbody>
-              <tr>
-                <th scope="row">Begründung</th>
-                <td>{vermerkt.note ?? "–"}</td>
-              </tr>
-              {vermerkt.hasPdf && (
-                <tr>
-                  <th scope="row">Protokoll</th>
-                  <td>
-                    <a href={`/api/protokoll/${vermerkt.id}`} target="_blank" rel="noreferrer">
-                      Übermittlungsprotokoll (PDF)
-                    </a>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      {/* Offen, nicht eingeklappt (#355): zwei kurze Zeilen. Tabelle wie in #876: Die Begründung ist ein Satz, kein Wert, und
+          bricht hier in ihrer Spalte um. Tag, Ticket und Betrag stehen schon im Kopf, deshalb nur die zwei Zeilen. */}
+      <table className="report-table stack-table">
+        <tbody>
+          <tr>
+            <th scope="row">Begründung</th>
+            <td>{vermerkt.note ?? "–"}</td>
+          </tr>
+          {vermerkt.hasPdf && (
+            <tr>
+              <th scope="row">Protokoll</th>
+              <td>
+                <NewTabLink href={`/api/protokoll/${vermerkt.id}`}>Übermittlungsprotokoll (PDF)</NewTabLink>
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </section>
   );
 }

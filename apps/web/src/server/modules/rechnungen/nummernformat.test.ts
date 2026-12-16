@@ -25,7 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Nummernformat (Postgres)", () => {
       lines: [{ description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }],
     });
   const quoteDraft = (contact = contactId) =>
-    quotes.createQuoteDraft(actor, {
+    invoices.createQuoteDraft(actor, {
       contactId: contact,
       issueDate: "2026-03-02",
       validUntil: "2026-03-31",
@@ -111,6 +111,17 @@ describe.skipIf(!testDatabaseUrl)("Nummernformat (Postgres)", () => {
     expect(await invoices.numbering("2026-03-02")).toMatchObject({ last: 1, next: "RE-2026-0002" });
     const [company] = await sql`select invoice_number_format from company`;
     expect(company!.invoice_number_format).toBe("RE-{JJJJ}-{NNNN}");
+  });
+
+  // Lieferscheine (#2479): eigenes Format, Zähler je Jahr; ohne Angabe bleibt das gespeicherte
+  it("speichert das Format der Lieferscheine; ohne Jahr lehnt es ab", async () => {
+    await formats.saveNumberFormats(actor, { invoice: "{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}", deliveryNote: " LI-{JJ}-{NNNN} " });
+    await formats.saveNumberFormats(actor, { invoice: "{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}" });
+    await expect(formats.saveNumberFormats(actor, { invoice: "{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}", deliveryNote: "LS-{NNN}" })).rejects.toThrow(
+      /Lieferscheine: .*Jahr/,
+    );
+    const [company] = await sql`select delivery_note_number_format from company`;
+    expect(company!.delivery_note_number_format).toBe("LI-{JJ}-{NNNN}");
   });
 
   it("lehnt ungültige Formate ab und lässt das gespeicherte stehen", async () => {

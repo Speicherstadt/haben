@@ -4,6 +4,7 @@ import {
   isKapitalgesellschaft,
   kapgSteuern,
   mindestHebesatz,
+  resolveOwnAccount,
   STEUER_KONTEN,
   steuerKonten,
   type KapgSteuerAngaben,
@@ -18,9 +19,10 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { createManualEntry, ledgerRange, saldenliste } from "../buchhaltung/index.ts";
+import { createManualEntry, iabAnlagenGewinn, iabEuerWerte, ledgerRange, saldenliste } from "../buchhaltung/index.ts";
+import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 /*
@@ -103,8 +105,8 @@ export type KapgErklaerungInput = z.input<typeof kapgErklaerungSchema>;
  * Gespeichert je Jahr als ein JSON: die Steuerangaben (Hebesatz, Vorträge) oben, die Angaben zur Erklärung unter
  * „erklaerung“. Beide Formulare speichern ihren Teil, der andere bleibt.
  */
-async function storedRow(year: number): Promise<Record<string, unknown> | null> {
-  const [row] = await db.select({ data: schema.corporateTaxInputs.data }).from(schema.corporateTaxInputs).where(eq(schema.corporateTaxInputs.year, year));
+async function storedRow(year: number, q: Db | Tx = db): Promise<Record<string, unknown> | null> {
+  const [row] = await q.select({ data: schema.corporateTaxInputs.data }).from(schema.corporateTaxInputs).where(eq(schema.corporateTaxInputs.year, year));
   return row?.data ?? null;
 }
 
@@ -116,9 +118,9 @@ export async function storedAngaben(year: number): Promise<KapgSteuerAngaben | n
 }
 
 /** Angaben zur Erklärung des Jahres; ohne gespeicherte die des Vorjahres (Anteilseigner und Verträge bleiben meist gleich) */
-export async function kapgErklaerungAngaben(year: number): Promise<{ angaben: KapgErklaerungAngaben; gespeichert: boolean }> {
+export async function kapgErklaerungAngaben(year: number, q: Db | Tx = db): Promise<{ angaben: KapgErklaerungAngaben; gespeichert: boolean }> {
   const read = async (y: number) => {
-    const raw = (await storedRow(y))?.erklaerung;
+    const raw = (await storedRow(y, q))?.erklaerung;
     const parsed = raw ? kapgErklaerungSchema.safeParse(raw) : null;
     return parsed?.success ? parsed.data : null;
   };
@@ -234,9 +236,12 @@ export async function saveKapgErklaerungAngaben(actor: string, year: number, inp
 async function berechne(year: number, angaben: KapgSteuerAngaben): Promise<KapgSteuern | null> {
   const company = await loadCompany();
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
-  const rows = (await saldenliste(ledgerRange(year), { aufgeloest: true })).filter((r) => r.kontenrahmen === company.kontenrahmen);
-  const salden = rows.map((r) => ({ account: r.account, saldo: r.saldo }));
-  return kapgSteuern(company.kontenrahmen, year, salden, abschluss(company.kontenrahmen, salden).jahresergebnis, angaben);
+  // Eigene Sachkonten auf das Konto der Elternkategorie aufgelöst, mit der gebuchten Nummer für die Hinzurechnung (kapgSteuern)
+  const rows = (await saldenliste(ledgerRange(year))).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  const eigene = await loadOwnAccountParents(company.kontenrahmen);
+  const salden = rows.map((r) => ({ account: resolveOwnAccount(company.kontenrahmen, r.account, eigene), konto: r.account, saldo: r.saldo }));
+  const [iab, anlagenkorrektur] = await Promise.all([iabEuerWerte(year), iabAnlagenGewinn(year)]);
+  return kapgSteuern(company.kontenrahmen, year, salden, abschluss(company.kontenrahmen, salden).jahresergebnis, angaben, iab.figures, anlagenkorrektur);
 }
 
 /**

@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
     useLoaderData: () => state.data,
-    useRouteContext: () => ({ einrichtung: null }),
+    useRouteContext: () => ({ einrichtung: null, user: { name: "Max Mustermann", role: "inhaber" } }),
   }),
   // Die Seite nutzt den Router nur zum Neuladen nach dem Abhaken eines Bescheids
   useRouter: () => ({ invalidate: async () => undefined }),
@@ -139,7 +139,7 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
     data.appeals = [{ id: "b1", veranlagungszeitraum: 2025, datenart: "DivaBescheidESt", fristende: inTagen(30) }];
     data.afaPending = [{ year: 2025, count: 1 }];
     data.invoices.drafts = 1;
-    data.companyIssues = ["Steuernummer fehlt"];
+    data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
     data.certificate = null;
     data.backup = {
       failed: [
@@ -174,6 +174,15 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
     data.exempt = true;
     expect(titel(render())).toEqual([]);
     expect(render()).toContain("Alles erledigt.");
+  });
+
+  it("der Satz unter dem Gruß sagt „Alles erledigt“ nur ohne offene Aufgabe", () => {
+    data.exempt = true;
+    expect(render()).toContain("Alles erledigt. Genieß den Moment!");
+    data.invoices.drafts = 2;
+    const html = render();
+    expect(titel(html)).toEqual(["2 Rechnungsentwürfe"]);
+    expect(html).not.toContain("Genieß den Moment");
   });
 });
 
@@ -408,7 +417,7 @@ describe("Übersicht: Aufgaben zur Bank", () => {
 
 describe("Übersicht: Aufgaben zu den Einstellungen", () => {
   it("Firmendaten, Zertifikat und Backup führen in ihren Bereich", () => {
-    data.companyIssues = ["Steuernummer fehlt", "Anschrift fehlt"];
+    data.companyIssues = ["In den Firmendaten fehlt Anschrift.", "Steuernummer in den Firmendaten: Sie hat zu wenige Ziffern."];
     data.certificate = null;
     data.backup = {
       failed: [{ kind: "backup", run: { at: "2026-11-20T03:00:00Z", message: "Repository nicht erreichbar" } }],
@@ -417,7 +426,10 @@ describe("Übersicht: Aufgaben zu den Einstellungen", () => {
       lastBackup: null,
     };
     const html = render();
-    expect(aufgabe(html, "Firmendaten vervollständigen")).toEqual({ href: "/einstellungen?bereich=firma", detail: "Steuernummer fehlt · Anschrift fehlt" });
+    expect(aufgabe(html, "Firmendaten vervollständigen")).toEqual({
+      href: "/einstellungen?bereich=firma",
+      detail: "In den Firmendaten fehlt Anschrift. Steuernummer in den Firmendaten: Sie hat zu wenige Ziffern.",
+    });
     expect(aufgabe(html, "ELSTER-Zertifikat hinterlegen")).toEqual({
       href: "/einstellungen?bereich=elster",
       detail: "Die .pfx-Datei aus Mein ELSTER wird zum Senden gebraucht",
@@ -445,7 +457,7 @@ describe("Übersicht: Aufgaben zu den Einstellungen", () => {
 
   it("Kleinunternehmer: kein Hinweis auf Firmendaten und Zertifikat", () => {
     data.kleinunternehmer = true;
-    data.companyIssues = ["Steuernummer fehlt"];
+    data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
     data.certificate = null;
     expect(titel(render())).toEqual([]);
   });

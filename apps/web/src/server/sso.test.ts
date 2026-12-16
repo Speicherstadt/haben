@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "./test-db.ts";
@@ -338,6 +339,8 @@ describe.skipIf(!testDatabaseUrl)("SSO-Modus mit Gruppen (Postgres)", () => {
       "/passkey/verify-authentication",
       "/get-access-token",
       "/refresh-token",
+      "/password-login",
+      "/password-link",
     ])("sperrt %s auch mit gültiger SSO-Sitzung", async (path) => {
       const cookie = cookieOf((await login(inhaber("inhaberin-a"))).headers);
       const response = await request(path, { email: "inhaberin-a@example.de", password: "ein-langes-passwort", provider: "oidc", providerId: "oidc" }, cookie);
@@ -345,7 +348,7 @@ describe.skipIf(!testDatabaseUrl)("SSO-Modus mit Gruppen (Postgres)", () => {
       expect(response.headers.get("set-cookie") ?? "").not.toContain("session_token=");
     });
 
-    it("sperrt Einladen, Sperren, Freigeben und Entfernen serverseitig", async () => {
+    it("sperrt Einladen, Sperren, Freigeben, Entfernen und Passwort zulassen serverseitig", async () => {
       const zugang = await import("./modules/zugang/index.ts");
       const owner = (await userOf("inhaberin-a"))!;
       const staff = (await userOf("kanzlei-1"))!;
@@ -353,8 +356,37 @@ describe.skipIf(!testDatabaseUrl)("SSO-Modus mit Gruppen (Postgres)", () => {
       await expect(zugang.lockAccount(owner.id, staff.id)).rejects.toThrow(/OIDC-Anbieter/);
       await expect(zugang.unlockAccount(owner.id, staff.id)).rejects.toThrow(/OIDC-Anbieter/);
       await expect(zugang.removeAccount(owner.id, staff.id)).rejects.toThrow(/OIDC-Anbieter/);
+      await expect(zugang.allowPasswordLogin(owner.id, staff.id)).rejects.toThrow(/OIDC-Anbieter/);
       await expect(zugang.revokeInvitation(owner.id, "00000000-0000-4000-8000-000000000000")).rejects.toThrow(/OIDC-Anbieter/);
+      await expect(zugang.createPasswordLink(owner.id, staff.id)).rejects.toThrow(/OIDC-Anbieter/);
+      await expect(zugang.revokePasswordLink(owner.id, staff.id)).rejects.toThrow(/OIDC-Anbieter/);
       expect(await userOf("kanzlei-1")).toBeTruthy();
+    });
+
+    it("löst einen Link für ein neues Passwort aus dem Standardmodus nicht ein (#2300)", async () => {
+      const staff = (await userOf("kanzlei-1"))!;
+      const token = "link-aus-dem-standardmodus";
+      const hash = createHash("sha256").update(token).digest("hex");
+      await database`insert into password_reset_links(token_hash, user_id, created_by, expires_at) values (${hash}, ${staff.id}, 'inhaber', now() + interval '1 hour')`;
+      const response = await request("/password-link", { token, password: "ein-langes-neues-passwort" });
+      expect(response.status).toBe(403);
+      const { redeemPasswordLink } = await import("./passwort-link.ts");
+      expect(await redeemPasswordLink(token, "ein-langes-neues-passwort")).toBe(false);
+      expect(await database`select redeemed_at from password_reset_links where token_hash = ${hash}`).toEqual([{ redeemed_at: null }]);
+      expect(await database`select id from account where user_id = ${staff.id} and provider_id = 'credential'`).toEqual([]);
+    });
+
+    it("löst auch für einen lokalen, ungesperrten Zugang der Steuerberatung keinen Link ein, selbst am Server (#2300)", async () => {
+      // Lokale Konten und ihre Passwörter bleiben beim Wechsel in den SSO-Modus erhalten (architektur-anmeldung.md)
+      await database`insert into "user"(id, name, email, role) values ('stb-lokal', 'Kanzlei lokal', 'kanzlei-lokal@example.de', 'steuerberatung')`;
+      await database`insert into account(id, account_id, provider_id, user_id, password) values ('stb-lokal-pw', 'stb-lokal', 'credential', 'stb-lokal', 'alter-hash')`;
+      const token = "link-fuer-lokalen-zugang";
+      const hash = createHash("sha256").update(token).digest("hex");
+      await database`insert into password_reset_links(token_hash, user_id, created_by, expires_at) values (${hash}, 'stb-lokal', 'inhaber', now() + interval '1 hour')`;
+      const { redeemPasswordLink } = await import("./passwort-link.ts");
+      expect(await redeemPasswordLink(token, "ein-langes-neues-passwort")).toBe(false);
+      expect(await database`select redeemed_at from password_reset_links where token_hash = ${hash}`).toEqual([{ redeemed_at: null }]);
+      expect(await database`select password from account where id = 'stb-lokal-pw'`).toEqual([{ password: "alter-hash" }]);
     });
 
     it("zeigt in der Zugangsübersicht nur per SSO angemeldete Konten mit zuletzt bestätigter Rolle", async () => {

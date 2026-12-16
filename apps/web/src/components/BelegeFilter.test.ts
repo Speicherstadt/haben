@@ -7,6 +7,10 @@ describe("leerSatz", () => {
     expect(leerSatz("gebucht", true)).toContain("Noch kein Beleg gebucht");
   });
 
+  it("sagt unter „Kein Beleg“ nichts über die Auslesung, die ohne KI nicht stattfindet (#2353)", () => {
+    expect(leerSatz("kein-beleg", true)).toBe("Kein Dokument ist als „Kein Beleg?“ markiert.");
+  });
+
   it("lässt Nutzer ohne Hochladen nur den kurzen Satz sehen", () => {
     expect(leerSatz(undefined, false)).toBe("Noch keine Belege.");
   });

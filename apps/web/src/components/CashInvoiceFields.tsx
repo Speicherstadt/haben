@@ -11,6 +11,7 @@ export interface CashInvoiceOption {
   customer: string;
   open: Cents;
   skonto: SkontoZahlfrist[];
+  offeneKorrektur: boolean;
 }
 
 /**
@@ -51,7 +52,7 @@ export function CashInvoiceFields({
   const parsed = parseEuro(amount);
   const rest = parsed === null ? 0 : invoice.open - parsed;
   const taken = parsed === null ? undefined : skontoGezogen(invoice.skonto, date, parsed);
-  const skonto = rest > 0 && (skontoChoice ?? taken !== undefined);
+  const skonto = rest > 0 && !invoice.offeneKorrektur && (skontoChoice ?? taken !== undefined);
   const running = invoice.skonto.filter((s) => date <= s.paidBy);
 
   function choose(id: string) {
@@ -76,16 +77,7 @@ export function CashInvoiceFields({
       </Field>
       <Field label="Betrag (€)" describedBy="cash-invoice-open">
         {(control) => (
-          <input
-            {...control}
-            name="amount"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            aria-invalid={parsed === null || parsed <= 0}
-            required
-          />
+          <input {...control} name="amount" inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
         )}
       </Field>
       <p id="cash-invoice-open" className="small muted" style={{ margin: 0, alignSelf: "end" }}>
@@ -123,7 +115,13 @@ export function CashInvoiceFields({
           <Field label="Notiz zur weiteren Einnahme">{(control) => <input {...control} name="extraText" maxLength={250} placeholder="Trinkgeld" />}</Field>
         </fieldset>
       )}
-      {rest > 0 && parsed !== null && parsed > 0 && (
+      {rest > 0 && parsed !== null && parsed > 0 && invoice.offeneKorrektur && (
+        <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er hier nicht. Verrechne an der Rechnung die Korrektur und buche dort aus, was
+          danach noch offen ist.
+        </p>
+      )}
+      {rest > 0 && parsed !== null && parsed > 0 && !invoice.offeneKorrektur && (
         <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
           <input type="checkbox" name="skonto" checked={skonto} onChange={(e) => setSkontoChoice(e.target.checked)} />
           <span>Rest von {formatEuro(rest)} als Skonto ausbuchen</span>

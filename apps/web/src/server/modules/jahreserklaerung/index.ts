@@ -1,16 +1,17 @@
 /*
- * Jahreserklärungen: Umsatzsteuererklärung, Anlage EÜR und Einkommensteuer, mit den Angaben zur Einkommensteuer; für
+ * Jahreserklärungen: Umsatzsteuererklärung, Anlage EÜR und der Gewinn für die Einkommensteuer (Anlage S bzw. G); für
  * GmbH und UG Körperschaft- und Gewerbesteuererklärung, E-Bilanz, Restlaufzeiten und Bilanz zur Hinterlegung.
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { abschlussVermerkSchema, nimmAbschlussVermerkZurueck, vermerkeAbschluss } from "./abschluss-vermerke.ts";
-export { AnnualError, annualOverview, loadAnnualProtocol, submitAnnual } from "./annual.ts";
+export { AnnualError, annualOverview, checkAnnual, euerYear, loadAnnualProtocol, submitAnnual } from "./annual.ts";
+export { berichtigung15aSchema, loescheBerichtigung15a, speichereBerichtigung15a } from "./berichtigung-15a.ts";
+export { euerZeilen, euerZeilenFuerListe, type EuerZeile, type EuerZeilenListe } from "./euer-zeilen.ts";
 export { erklaerteAbweichungen, erklaerteAbweichungsZeilen, erklaertZeile, type ErklaertAbweichung } from "./erklaert-pruefen.ts";
 export { ebilanzOverview, submitEbilanz } from "./ebilanz.ts";
 export { kapgErklaerungen, submitKapg, type KapgForm } from "./kapg-erklaerung.ts";
-export { estAngabenSchema, latestEstAngaben, prognose, saveEstAngaben } from "./income-tax.ts";
 export { meinElsterWerte } from "./mein-elster.ts";
 export { vermerkBetrag, vermerkFelder, vermerkPruefung, vermerkeJahresabgabe } from "./vermerk.ts";
 export { erklaerteZeilen, speichereErklaerteZeilen, zeilenwerteSchema } from "./zeilenwerte.ts";
@@ -25,3 +26,17 @@ export {
   type RestlaufzeitBlock,
   type RestlaufzeitenAnsicht,
 } from "./restlaufzeiten.ts";
+export {
+  BeschlussError,
+  beschlussInputSchema,
+  beschlussUploadSchema,
+  beschlussStand,
+  erstelleBeschluss,
+  beschlussUnterschrift,
+  beschlussDatei,
+} from "./gesellschafterbeschluss.ts";
+export { abgegebeneFeststellung, gbrFeststellung, gbrReport, type GbrReport } from "./gbr.ts";
+export { assignGbrPartner, gbrAssignmentSchema, gbrOhneZuordnung, type GbrOhneZuordnung } from "./gbr-zuordnung.ts";
+export { gbrCapitalOpeningsSchema, gbrKapitalkonten, saveGbrCapitalOpenings, type GbrKapitalkonten, type Kapitalkonto } from "./gbr-kapital.ts";
+
+export { einzelBilanzgewinn } from "./bilanzgewinn.ts";

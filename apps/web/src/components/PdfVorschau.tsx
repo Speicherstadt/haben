@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 const nieAendern = () => () => {};
 
@@ -16,22 +17,14 @@ function usePdfAnzeige(): boolean | null {
 }
 
 /**
- * Gespeichertes PDF auf der Seite von Rechnung, Angebot und Beleg (#2113). Darunter „PDF öffnen“ in einem eigenen Tab, für
+ * Gespeichertes PDF auf der Seite von Rechnung, Angebot und Lieferschein (#2113); ein Beleg steht in der Seitenansicht. Darunter „PDF öffnen“ in einem eigenen Tab, für
  * Browser, die eingebettet nur die erste Seite zeigen (Safari auf dem iPad); am Handy steht nur der Knopf. Ohne PDF-Anzeige
  * im Browser bliebe der Rahmen leer: dann eine Karte mit „PDF öffnen“ und kein Rahmen, der das PDF lädt. Herunterladen
- * steht im Seitenkopf aller drei Seiten. Bis der Browser das sagt, steht ein leerer Rahmen in derselben Größe da, damit nichts
- * springt.
+ * steht im Seitenkopf dieser Seiten, nicht in der Vorschau unter „Zugeordnet“ auf der Bankseite (#2187): Dort führt
+ * der Text der Zuordnung auf die Seite der Rechnung. Bis der Browser das sagt, steht ein leerer Rahmen in
+ * derselben Größe da, damit nichts springt.
  */
-export function PdfVorschau({
-  src,
-  title,
-  rahmen = "pdf-frame",
-}: {
-  src: string;
-  title: string;
-  /** Klasse des Rahmens; `doc-preview` für den Beleg, dessen Seite ihn an die Höhe des Fensters hängt */
-  rahmen?: "pdf-frame" | "doc-preview";
-}) {
+export function PdfVorschau({ src, title }: { src: string; title: string }) {
   const anzeige = usePdfAnzeige();
   if (anzeige === false) {
     return (
@@ -40,19 +33,19 @@ export function PdfVorschau({
           Dein Browser zeigt das PDF hier nicht an.
         </p>
         <div className="actions">
-          <a className="btn" href={src} target="_blank" rel="noreferrer">
+          <NewTabLink className="btn" href={src}>
             PDF öffnen
-          </a>
+          </NewTabLink>
         </div>
       </section>
     );
   }
   return (
     <section className="pdf-vorschau" aria-label="PDF">
-      {anzeige === null ? <div className={rahmen} /> : <iframe className={rahmen} src={`${src}#view=Fit`} title={title} />}
-      <a className="btn pdf-open" href={src} target="_blank" rel="noreferrer">
+      {anzeige === null ? <div className="pdf-frame" /> : <iframe className="pdf-frame" src={`${src}#view=Fit`} title={title} />}
+      <NewTabLink className="btn pdf-open" href={src}>
         PDF öffnen
-      </a>
+      </NewTabLink>
     </section>
   );
 }

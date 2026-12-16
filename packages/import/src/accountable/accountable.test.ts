@@ -1,6 +1,7 @@
 import { EXPENSE_CATEGORIES } from "@haben/core";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { maxUnpackedBytes } from "../entpack-grenze.ts";
 import { categoryForCode, mapAccountableExport, taxFromGross } from "./map.ts";
 import { readAccountableExport, type AccountableExport } from "./source.ts";
 import { accountableStatements } from "./statement.ts";
@@ -252,6 +253,20 @@ describe("Accountable-Export lesen", () => {
     });
     expect(exp.warnings).toEqual([]);
   });
+
+  it("entpackt Daten.xlsx nur einmal: ein Export, dessen Daten.xlsx über einem Drittel des Budgets liegt, wird gelesen", () => {
+    const dateien = {
+      ...unzipSync(xlsx([AUSGABEN_KOPF, ...AUSGABEN])),
+      "xl/media/fuellung.bin": new Uint8Array(28 * 1024 ** 2),
+    };
+    const archiv = export_(XML, zipSync(dateien));
+    const entpackt = Object.values(dateien).reduce((summe, bytes) => summe + bytes.length, 0);
+    const budget = maxUnpackedBytes(archiv.length);
+    // Vorbedingung: dreimal entpackt wäre es zu viel, einmal nicht
+    expect(entpackt).toBeGreaterThan(budget / 3);
+    expect(entpackt).toBeLessThan(budget);
+    expect(readAccountableExport(archiv).expenses).toHaveLength(4);
+  });
 });
 
 describe("Kontobewegungen als Kontoauszug", () => {
@@ -311,7 +326,7 @@ describe("Daten.xlsx lesen", () => {
 
   it("liest geteilte und eingebettete Zeichenketten, Spalten über den Kopf", () => {
     for (const mode of ["shared", "inline"] as const) {
-      const sheet = readXlsxSheet(xlsx(rows, mode), "Ausgaben");
+      const sheet = readXlsxSheet(unzipSync(xlsx(rows, mode)), "Ausgaben");
       expect(sheet).toHaveLength(4);
       expect(sheet[0]?.["Name Des Lieferanten"]).toBe("Serverprofis Hosting GmbH");
       // führende Null bleibt: der Code ist Text, keine Zahl
@@ -321,12 +336,12 @@ describe("Daten.xlsx lesen", () => {
   });
 
   it("wählt das Sheet über seinen Namen und liefert für ein unbekanntes Sheet nichts", () => {
-    expect(readXlsxSheet(xlsx(rows), "Rechnungen")).toEqual([{ Rechnungsnummer: "2025-001" }]);
-    expect(readXlsxSheet(xlsx(rows), "Gibt es nicht")).toEqual([]);
+    expect(readXlsxSheet(unzipSync(xlsx(rows)), "Rechnungen")).toEqual([{ Rechnungsnummer: "2025-001" }]);
+    expect(readXlsxSheet(unzipSync(xlsx(rows)), "Gibt es nicht")).toEqual([]);
   });
 
   it("überspringt leere Zeilen und füllt fehlende Zellen leer", () => {
-    const sheet = readXlsxSheet(xlsx([AUSGABEN_KOPF, AUSGABEN[3]!, []]), "Ausgaben");
+    const sheet = readXlsxSheet(unzipSync(xlsx([AUSGABEN_KOPF, AUSGABEN[3]!, []])), "Ausgaben");
     expect(sheet).toHaveLength(1);
     expect(sheet[0]?.["Betrag Ohne USt."]).toBe("");
     expect(sheet[0]?.["Dokument Vorhanden"]).toBe("Nein");
@@ -380,11 +395,12 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
       });
 
       it("lässt die Beträge aus dem Stapel, wenn die Zeile keine USt. nennt", () => {
-        const miete = mapping.vouchers[3]!;
-        expect(miete.category).toBe("miete");
-        expect(miete.gross).toBe(165000);
-        expect(miete.net).toBe(165000);
-        expect(miete.tax).toBe(0);
+        // 4288 ist das häusliche Arbeitszimmer und hat eine eigene EÜR-Zeile, nicht die Miete (#2391)
+        const arbeitszimmer = mapping.vouchers[3]!;
+        expect(arbeitszimmer.category).toBe("arbeitszimmer");
+        expect(arbeitszimmer.gross).toBe(165000);
+        expect(arbeitszimmer.net).toBe(165000);
+        expect(arbeitszimmer.tax).toBe(0);
       });
     });
   }
@@ -421,7 +437,27 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
   });
 
   it("bildet jeden Buchungscode auf eine Kategorie ab, die Haben kennt", () => {
-    const codes = ["0420", "4280", "4288", "4670", "4806", "4909", "4910", "4920", "4925", "4930", "4964", "4970", "0480", "0490"];
+    const codes = [
+      "0420",
+      "4280",
+      "4288",
+      "4670",
+      "4806",
+      "4909",
+      "4910",
+      "4920",
+      "4925",
+      "4930",
+      "4964",
+      "4970",
+      "4635",
+      "4710",
+      "4730",
+      "6710",
+      "6740",
+      "0480",
+      "0490",
+    ];
     for (const code of codes) {
       const category = categoryForCode(code, 1000);
       expect(category, code).not.toBeNull();
@@ -430,7 +466,27 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
     expect(categoryForCode("0420", 1000)).toBe("buero");
     expect(categoryForCode("4910", 1000)).toBe("porto");
     expect(categoryForCode("4970", 1000)).toBe("geldverkehr");
+    expect(categoryForCode("4710", 1000)).toBe("verpackung");
+    expect(categoryForCode("6740", 1000)).toBe("ausgangsfrachten");
     expect(categoryForCode("9999", 1000)).toBeNull();
+  });
+
+  it("bildet den Buchungscode 4635 auf nicht abziehbare Geschenke ab, nicht auf „sonstiges“ (#2474)", () => {
+    expect(categoryForCode("4635", 1000)).toBe("geschenkeNichtAbziehbar");
+    const geschenk = ausgabe({
+      datum: "12.03.2025",
+      lieferant: "Feinkost Müller",
+      brutto: "119.00",
+      netto: "100.00",
+      steuer: "19.00",
+      satz: "0.19",
+      code: "4635",
+      name: "Geschenke über 50 €",
+    });
+    const bookings = [zeile("119,00", "H", "4635", "9", "1203", "12032025_11900", "12032025", "ER Feinkost Müller")];
+    const mapping = mapAccountableExport(readAccountableExport(export_(XML, xlsx([AUSGABEN_KOPF, geschenk]), bookings)));
+    expect(mapping.vouchers[0]?.category).toBe("geschenkeNichtAbziehbar");
+    expect(mapping.warnings).toEqual([]);
   });
 
   it("entscheidet bei 0490 über den Netto-Betrag: GWG oder Anlagegut", () => {

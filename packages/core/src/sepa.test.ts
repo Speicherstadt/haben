@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { validateXML } from "xmllint-wasm";
 import { pain001, sepaAmount, sepaTransferProblems, type SepaTransferOrder } from "./sepa.ts";
-import { isEwrIban, isValidBic, isValidIban, sepaText } from "./sepa-text.ts";
+import { ibanProblem, isEwrIban, isValidBic, isValidIban, sepaText } from "./sepa-text.ts";
 
 /*
  * Schemas für die Prüfung:
@@ -90,6 +90,13 @@ describe("IBAN und BIC", () => {
     expect(isValidIban("DE88370400440532013000")).toBe(false);
     expect(isValidIban("DE8937040044")).toBe(false);
     expect(isValidIban("")).toBe(false);
+  });
+
+  it("meldet eine ungültige IBAN als Satz, leer bleibt erlaubt", () => {
+    expect(ibanProblem("DE89 3704 0044 0532 0130 00")).toBeNull();
+    expect(ibanProblem("  ")).toBeNull();
+    expect(ibanProblem("DE88370400440532013000")).toBe("Die IBAN stimmt nicht (Prüfziffer oder Länge).");
+    expect(ibanProblem("DE8937040044")).toBe("Die IBAN stimmt nicht (Prüfziffer oder Länge).");
   });
 
   // Haben erzeugt SEPA-Dateien nur für Empfänger im EWR (EU, Island, Liechtenstein, Norwegen): Außerhalb von SEPA lehnt die

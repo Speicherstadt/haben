@@ -3,6 +3,7 @@
 // fertig formatiert als JSON über sys.inputs.data; hier wird nichts berechnet. Schlicht ohne Logo wie die Bilanz zur Hinterlegung.
 
 #let d = json(bytes(sys.inputs.data))
+#import "barrierefreiheit.typ": titel-h1
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -23,7 +24,7 @@
   },
 )
 
-#semibold(text(size: 15pt, d.title))
+#titel-h1(groesse: 15pt, semibold(d.title))
 #v(-1mm)
 #text(fill: muted, d.untertitel)
 

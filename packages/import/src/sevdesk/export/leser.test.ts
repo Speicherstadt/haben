@@ -174,3 +174,89 @@ describe("Gutschriften aus Version 2.0 (Honorar und Provision)", () => {
     expect(ohne.hints).toContainEqual(expect.stringContaining("Rechnungsausgang, gebucht auf Aufwandskonto 3100; Richtung prüfen"));
   });
 });
+
+describe("Nebenstapel abweichender Wirtschaftsjahre", () => {
+  const [kopf, spalten, rechnung] = new TextDecoder().decode(fixture("buchhaltung-2.0/extf-buchungsstapel-auszug.csv")).split("\n") as string[];
+  const stapel = (von: string, bis: string) =>
+    strToU8([kopf!.replace(";20240101;4;20240101;20241231;", `;${von.slice(0, 4)}0101;4;${von};${bis};`), spalten, rechnung].join("\n"));
+  const nebenstapel = "abweichende Wirtschaftsjahre/2025/EXTF_Buchungsstapel_20250101_bis_20251231.csv";
+  const ordner = {
+    [`DATEV_Rechnungsausgang_${ZEITRAUM}.zip`]: innerZip(fixture("buchhaltung-2.0/document-rechnungsausgang.xml")),
+    [`DATEV_Rechnungseingang_${ZEITRAUM}.zip`]: innerZip(fixture("buchhaltung-2.0/document-rechnungseingang.xml")),
+    [`EXTF_GP_Stamm_${ZEITRAUM}.csv`]: fixture("buchhaltung-2.0/extf-gp-stamm.csv"),
+  };
+
+  it("bekommt den exportierten Zeitraum; der Stapel des Zeitraums bleibt ohne Markierung", () => {
+    const data = read({ ...ordner, [`EXTF_Buchungsstapel_${ZEITRAUM}.csv`]: stapel("20240101", "20241231"), [nebenstapel]: stapel("20250101", "20251231") });
+    expect(data.stacks.map((s) => [s.name, s.nebenstapelVon])).toEqual([
+      [`EXTF_Buchungsstapel_${ZEITRAUM}.csv`, undefined],
+      [nebenstapel, "2024-01-01 bis 2024-12-31"],
+    ]);
+  });
+
+  it("nennt bei mehreren Zeiträumen alle", () => {
+    const data = read({
+      ...ordner,
+      "EXTF_Buchungsstapel_20240701_20241231.csv": stapel("20240701", "20241231"),
+      "EXTF_Buchungsstapel_20240101_20240630.csv": stapel("20240101", "20240630"),
+      [nebenstapel]: stapel("20250101", "20251231"),
+    });
+    expect(data.stacks.find((s) => s.name === nebenstapel)?.nebenstapelVon).toBe("2024-01-01 bis 2024-06-30, 2024-07-01 bis 2024-12-31");
+  });
+
+  it("bleibt ohne Stapel des Zeitraums ein Nebenstapel, mit unklarer Herkunft und Hinweis", () => {
+    const data = read({ ...ordner, [`EXTF_Buchungsstapel_${ZEITRAUM}.csv`]: stapel("20240101", "20241231"), [nebenstapel]: stapel("20250101", "20251231") });
+    expect(data.stacks.find((s) => s.name === nebenstapel)?.nebenstapelVon).toBe("2024-01-01 bis 2024-12-31");
+    const ohne = read({ ...ordner, [nebenstapel]: stapel("20250101", "20251231") });
+    expect(ohne.stacks[0]?.nebenstapelVon).toBe("unklar");
+    expect(ohne.hints).toContainEqual(expect.stringContaining("ohne den Stapel des exportierten Zeitraums"));
+  });
+});
+
+describe("Mehrdeutige Dateireferenzen im Export", () => {
+  const stack = fixture("buchhaltung-2.0/extf-buchungsstapel-auszug.csv");
+  const baseXml = new TextDecoder().decode(fixture("buchhaltung-2.0/document-rechnungsausgang.xml"));
+  const rechnungDatei = "2024-01-15_Rechnung_XX-1111111111_00000000000000000000000000000000.pdf";
+
+  it("markiert einen Eintrag mit mehreren Dateinamen in document.xml als mehrdeutig", () => {
+    const mitZweiDateien = baseXml.replace(
+      `<extension name="${rechnungDatei}" xsi:type="File"/>`,
+      `<extension name="${rechnungDatei}" xsi:type="File"/><extension name="zweites.pdf" xsi:type="File"/>`,
+    );
+    expect(mitZweiDateien).not.toBe(baseXml);
+    const data = read({
+      [`EXTF_Buchungsstapel_${ZEITRAUM}.csv`]: stack,
+      [`DATEV_Rechnungsausgang_${ZEITRAUM}.zip`]: zip({
+        "document.xml": strToU8(mitZweiDateien),
+        [rechnungDatei]: pdfBytes(rechnungDatei),
+        "zweites.pdf": pdfBytes("zweites.pdf"),
+      }),
+    });
+    expect(data.ambiguousFiles?.has(guid(1))).toBe(true);
+    expect(data.ambiguousFiles?.has(guid(3))).toBe(false);
+  });
+
+  it("markiert doppelte Dateinamen in Unterordnern einer inneren ZIP als mehrdeutig", () => {
+    const data = read({
+      [`EXTF_Buchungsstapel_${ZEITRAUM}.csv`]: stack,
+      [`DATEV_Rechnungsausgang_${ZEITRAUM}.zip`]: zip({
+        "document.xml": strToU8(baseXml),
+        [`a/${rechnungDatei}`]: pdfBytes("a"),
+        [`b/${rechnungDatei}`]: pdfBytes("b"),
+      }),
+    });
+    expect(data.ambiguousFiles?.has(guid(1))).toBe(true);
+  });
+
+  it("markiert Einträge bei mehr als einer document.xml in der inneren ZIP als mehrdeutig", () => {
+    const data = read({
+      [`EXTF_Buchungsstapel_${ZEITRAUM}.csv`]: stack,
+      [`DATEV_Rechnungsausgang_${ZEITRAUM}.zip`]: zip({
+        "a/document.xml": strToU8(baseXml),
+        "b/document.xml": strToU8(baseXml),
+        [rechnungDatei]: pdfBytes(rechnungDatei),
+      }),
+    });
+    expect(data.ambiguousFiles?.has(guid(1))).toBe(true);
+  });
+});

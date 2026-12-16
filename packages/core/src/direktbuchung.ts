@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "./rechtsform.ts";
 import type { Cents } from "./money.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import { isKapitalgesellschaft, ownerLabels, type Rechtsform } from "./rechtsform.ts";
@@ -12,16 +13,20 @@ export const DIRECT_BOOKINGS = {
   // Entnahme auf ein eigenes Privatkonto, damit die Summe für die Sonderausgaben (§ 10b EStG) im Journal steht
   spende: "Spende (privat, Sonderausgabe)",
   geldtransit: "Geldtransit (eigenes Konto)",
-  ustVorauszahlung: "Umsatzsteuer an das Finanzamt",
-  sondervorauszahlung: "Sondervorauszahlung (Dauerfristverlängerung)",
+  ustVorauszahlung: "Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)",
+  sondervorauszahlung: "Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)",
   gebuehren: "Kontoführung und Bankgebühren",
   mahnerloes: "Mahngebühren und Verzugszinsen (vom Kunden)",
+  // Gezahlt an einen Lieferanten: Aufwand ohne Vorsteuer, getrennt von den Erlösen „vom Kunden“; die Zinsen eigens, weil sie
+  // in der EÜR unter den Schuldzinsen stehen und die Gebühren unter den übrigen Betriebsausgaben
+  mahngebuehrGezahlt: "Mahngebühren an Lieferanten (gezahlt)",
+  verzugszinsGezahlt: "Verzugszinsen an Lieferanten (gezahlt)",
   // Bruttozins; einbehaltene Kapitalertragsteuer als eigener Teil einer Aufteilung (Steuerzahlung, steuerzahlung.ts)
   zinsertrag: "Zinserträge (Guthabenzinsen auf ein betriebliches Konto)",
   kapest: "Kapitalertragsteuer an das Finanzamt (Ausschüttung)",
   // Zahlungen aus der Lohnabrechnung, gegen die Verbindlichkeiten ihrer Buchung (lohn-buchung.ts)
   lohn: "Lohn/Gehalt an Mitarbeiter",
-  lohnsteuer: "Lohnsteuer an das Finanzamt",
+  lohnsteuer: "Lohnsteuer-Anmeldung (Zahlung oder Erstattung)",
   sozialversicherung: "SV-Beiträge an Krankenkasse oder Minijob-Zentrale",
 } as const;
 
@@ -57,6 +62,8 @@ export const DIRECT_BOOKING_TEXT = {
   sondervorauszahlung: "USt-Sondervorauszahlung",
   gebuehren: "Bankgebühren",
   mahnerloes: "Mahngebühren und Zinsen",
+  mahngebuehrGezahlt: "Mahngebühren (gezahlt)",
+  verzugszinsGezahlt: "Verzugszinsen (gezahlt)",
   zinsertrag: "Zinserträge",
   kapest: "Kapitalertragsteuer",
   lohn: "Lohn/Gehalt",
@@ -76,33 +83,38 @@ export function directBookingText(kind: DirectBooking, rechtsform: Rechtsform, c
  */
 export function directBookingsFor(rechtsform: Rechtsform): DirectBooking[] {
   const gmbh = isKapitalgesellschaft(rechtsform);
-  return (Object.keys(DIRECT_BOOKINGS) as DirectBooking[]).filter((kind) => (kind === "kapest" ? gmbh : kind === "spende" ? !gmbh : true));
+  return (Object.keys(DIRECT_BOOKINGS) as DirectBooking[]).filter((kind) =>
+    kind === "kapest" ? gmbh : kind === "spende" ? isEinzelunternehmen(rechtsform) : true,
+  );
 }
+
+/** Schlüssel in ACCOUNTS, hinter dem genau eine Kontonummer steht (nicht je Steuersatz oder Behandlung) */
+type EinKonto = { [K in keyof (typeof ACCOUNTS)["SKR03"]]: (typeof ACCOUNTS)["SKR03"][K] extends string ? K : never }[keyof (typeof ACCOUNTS)["SKR03"]];
+
+/** Gegenkonto der Buchungen mit einem festen Konto; Kontoführung („gebuehren“) bucht auf die Nebenkosten des Geldverkehrs */
+const GEGENKONTO: Partial<Record<DirectBooking, EinKonto>> = {
+  kapest: "kapestEinbehalt",
+  spende: "spenden",
+  geldtransit: "geldtransit",
+  ustVorauszahlung: "ustVorauszahlung",
+  sondervorauszahlung: "sondervorauszahlung",
+  mahnerloes: "mahnerloes",
+  mahngebuehrGezahlt: "mahngebuehrGezahlt",
+  verzugszinsGezahlt: "verzugszinsGezahlt",
+  zinsertrag: "zinsertraege",
+};
 
 export function directPosting(kind: DirectBooking, amount: Cents, kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   if (!directBookingsFor(rechtsform).includes(kind)) {
+    if (kind === "spende" && rechtsform === "gbr") throw new Error("Die Buchungsart „Spende“ gibt es nur im Einzelunternehmen.");
     throw new Error(`${DIRECT_BOOKINGS[kind]} gibt es ${kind === "spende" ? "nicht in GmbH und UG" : "nur in GmbH und UG"}`);
   }
   const counter = isLohnZahlung(kind)
     ? lohnZahlungKonto(kind, kontenrahmen)
-    : kind === "kapest"
-      ? accounts.kapestEinbehalt
-      : kind === "privat"
-        ? ownerAccount(kontenrahmen, rechtsform, amount < 0 ? "entnahme" : "einlage")
-        : kind === "spende"
-          ? accounts.spenden
-          : kind === "geldtransit"
-            ? accounts.geldtransit
-            : kind === "ustVorauszahlung"
-              ? accounts.ustVorauszahlung
-              : kind === "sondervorauszahlung"
-                ? accounts.sondervorauszahlung
-                : kind === "mahnerloes"
-                  ? accounts.mahnerloes
-                  : kind === "zinsertrag"
-                    ? accounts.zinsertraege
-                    : accounts.nebenkostenGeldverkehr;
+    : kind === "privat"
+      ? ownerAccount(kontenrahmen, rechtsform, amount < 0 ? "entnahme" : "einlage")
+      : accounts[GEGENKONTO[kind] ?? "nebenkostenGeldverkehr"];
   return [side(accounts.bank, amount, true, null), side(counter, amount, false, null)].filter((line) => line.debit !== 0 || line.credit !== 0);
 }
 

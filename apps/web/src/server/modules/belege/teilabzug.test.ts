@@ -221,6 +221,7 @@ describe.skipIf(!testDatabaseUrl)("Teilabzug der Vorsteuer (Postgres, #433)", ()
     const schema = await import("../api/belege-schemas.ts");
     const response = await api.getDocumentHandler({
       actor,
+      tokenName: "Test",
       params: { id },
       query: {},
       body: null,

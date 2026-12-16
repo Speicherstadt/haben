@@ -15,7 +15,7 @@ export function normalizeIban(value: string | undefined): string | undefined {
 export function normalizeHeader(value: string): string {
   return value
     .toLowerCase()
-    .replace(/\(.*?\)/g, "")
+    .replace(/\([^()\r\n]*\)/g, "")
     .replace(/[^a-z0-9äöüß]/g, "");
 }
 

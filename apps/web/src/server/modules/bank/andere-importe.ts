@@ -1,6 +1,7 @@
 import { addDays } from "@haben/core";
 import { and, eq, gte, inArray, isNotNull, max, ne, notInArray, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { letzterEintragVonHand } from "./datei-von-hand.ts";
 
 /*
  * Andere Importe eines Kontos (Datei, FinTS, Abruf vor der Bindung) aus Sicht einer Lieferung des Importvertrags (#306):
@@ -8,7 +9,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
  */
 
 /** Letzter Buchungstag aus einem Dateiimport oder einem anderen Abrufweg als `format` */
-export async function lastOtherBooking(q: Pick<Tx, "select">, accountId: string, format: "enablebanking" | "fints"): Promise<string | null> {
+export async function lastOtherBooking(q: Pick<Tx, "select">, accountId: string, format: "enablebanking" | "fints" | "vivid"): Promise<string | null> {
   const [row] = await q
     .select({ date: max(schema.bankTransactions.bookingDate) })
     .from(schema.bankTransactions)
@@ -22,15 +23,26 @@ export async function lastOtherBooking(q: Pick<Tx, "select">, accountId: string,
  * Umsatz aus Datei oder FinTS, nicht vor „Umsätze abrufen ab“ und nicht nach dem Beginn dieses Fensters; ohne beides das
  * Fenster selbst. Umsätze aus Enable Banking vor der Bindung zählen nicht: Die Überlappung mit ihnen deckt der Alias ab,
  * und ein Stichtag nach ihrem letzten Tag ließe einen später am selben Tag gebuchten Umsatz fallen.
+ * Umsätze von Hand haben keine Kennung, die der Abruf wiedererkennt: Der Stichtag liegt immer nach dem letzten Eintrag,
+ * auch nach dem Beginn des Fensters, das ein Adapter selbst wählt (#2914). Bewegungen davor lässt der Vertrag aus.
  */
-export async function cutoverFor(tx: Tx, accountId: string, windowFrom: string, fetchFrom: string | undefined): Promise<string> {
-  const last = await lastOtherBooking(tx, accountId, "enablebanking");
+export async function cutoverFor(
+  tx: Tx,
+  accountId: string,
+  windowFrom: string,
+  fetchFrom: string | undefined,
+  format: "enablebanking" | "vivid" = "enablebanking",
+): Promise<string> {
+  const last = await lastOtherBooking(tx, accountId, format);
   const afterOther = last ? addDays(last, 1) : undefined;
   const floor = [fetchFrom, afterOther]
     .filter((d): d is string => d !== undefined)
     .sort()
     .at(-1);
-  return floor && floor < windowFrom ? floor : windowFrom;
+  const stichtag = floor && floor < windowFrom ? floor : windowFrom;
+  const letzterEintrag = await letzterEintragVonHand(tx, accountId);
+  const nachHand = letzterEintrag ? addDays(letzterEintrag, 1) : null;
+  return nachHand && nachHand > stichtag ? nachHand : stichtag;
 }
 
 /**

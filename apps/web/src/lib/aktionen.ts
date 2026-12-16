@@ -1,4 +1,4 @@
-import type { BereichId } from "./bereiche.ts";
+import type { FunktionId } from "./bereiche.ts";
 import { NAV_GROUPS, type NavKontext, navLinkSichtbar } from "./navigation.ts";
 
 /**
@@ -11,7 +11,7 @@ export interface Aktion {
   /** Menüpunkt der Navigation, zu dem das Formular gehört: Ist er nicht sichtbar, fehlt auch die Aktion */
   seite: string;
   /** Bereich ohne eigenen Menüpunkt, der die Aktion zusätzlich ausblendet (`lib/bereiche.ts`) */
-  bereich?: Extract<BereichId, "rechnungserstellung">;
+  bereich?: Extract<FunktionId, "rechnungserstellung">;
   /** Die Route „neu“ der Seite, sonst die Seite selbst mit `neu`, das dort das Formular öffnet bzw. den Knopf fokussiert */
   to: string;
   search?: { neu: 1 };
@@ -63,6 +63,26 @@ export const AKTIONEN: readonly Aktion[] = [
   },
   { key: "buchung", label: "Buchung erfassen", seite: "/buchungen", to: "/buchungen/neu", woerter: `buchungssatz umbuchung ${NEU}` },
   { key: "mitarbeiter", label: "Mitarbeiter anlegen", seite: "/lohn", to: "/lohn/mitarbeiter/neu", woerter: `mitarbeiter minijob personal ${NEU}` },
+];
+
+/**
+ * Befehle der Schnellsuche unter „Aktionen“ (#2453): Sie öffnen eine Übersicht statt eines Formulars und hängen an keiner
+ * Seite; deshalb findet sie jede Rolle, auch die Steuerberatung.
+ */
+export interface Befehl {
+  key: "tastenkuerzel";
+  label: string;
+  meta: string;
+  woerter: string;
+}
+
+export const BEFEHLE: readonly Befehl[] = [
+  {
+    key: "tastenkuerzel",
+    label: "Tastenkürzel anzeigen",
+    meta: "Kürzel dieser Seite und globale",
+    woerter: "tastenkuerzel tastatur kürzel kuerzel shortcut hilfe tasten",
+  },
 ];
 
 const NAV_LINKS = new Map(NAV_GROUPS.flatMap((group) => group.links.map((link) => [link.to, link] as const)));

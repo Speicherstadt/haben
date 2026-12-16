@@ -26,7 +26,6 @@ function liveClient(log: string[] = [], options: { delay?: number; answer?: Part
       return { ...(await fake.send(xml, certificate, pin, sendOptions)), ...options.answer };
     },
     fetchPostfach: (...args) => fake.fetchPostfach(...args),
-    fetchBelege: (...args) => fake.fetchBelege(...args),
   };
 }
 
@@ -54,8 +53,6 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
   let gateway: typeof import("./elster-gateway.ts");
   let crypto: typeof import("../../crypto.ts");
   let finanzamt: typeof import("../finanzamt/finanzamt.ts");
-  let brm: typeof import("../finanzamt/berechtigung.ts");
-  let taxpayer: typeof import("../stammdaten/taxpayer.ts");
   const actor = "test-user";
 
   beforeAll(async () => {
@@ -63,8 +60,6 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
     gateway = await import("./elster-gateway.ts");
     crypto = await import("../../crypto.ts");
     finanzamt = await import("../finanzamt/finanzamt.ts");
-    brm = await import("../finanzamt/berechtigung.ts");
-    taxpayer = await import("../stammdaten/taxpayer.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -72,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate elster_certificates, elster_messages, brm_requests, company cascade`;
+    await leeren(sql)`truncate elster_certificates, elster_messages, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland, email) values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', '198/113/10010', 'BY', 'max@example.com')`;
   });
 
@@ -87,6 +82,8 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
       expect(() => gateway.zugang(client, vorgang, undefined, gateway.SENDEN)).toThrow(senden);
       expect(() => gateway.zugang(client, vorgang, undefined, gateway.ABRUF)).toThrow(abrufen);
     }
+    // „Formate mit ERiC prüfen“ sendet nichts; die Meldung spricht vom Prüfen
+    expect(() => gateway.zugang(client, "validate", undefined, gateway.PRUEFEN)).toThrow("Zum Prüfen fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID).");
     expect(() => gateway.zugang(client, "test", undefined)).toThrow(gateway.ElsterGatewayError);
   });
 
@@ -252,62 +249,5 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
     const rows = await sql`select kind, ok from elster_messages`;
     expect(rows).toHaveLength(2);
     expect(log).toEqual(["send 1", "send 1"]);
-  });
-
-  it("Berechtigungen: echte Anträge unter der Sendesperre, das Protokoll abgesichert", async () => {
-    const person = (idnr: string, vorname: string) => ({
-      idnr,
-      anrede: "Herrn" as const,
-      vorname,
-      name: "Muster",
-      geburtsdatum: "1987-03-01",
-      religion: "11",
-      beruf: "",
-    });
-    await taxpayer.saveTaxpayer(actor, { a: person("65929970489", "Max"), b: person("86095742719", "Erika"), veranlagung: "zusammen" });
-    await certificate("1234");
-    const client = liveClient([], { delay: 100 });
-    const started = Date.now();
-    await Promise.all([
-      brm.requestBerechtigung(actor, client, { kind: "send", herstellerId: "12345", gueltigBis: "2028-12-31" }),
-      brm.requestBerechtigung(actor, client, { kind: "send", herstellerId: "12345", gueltigBis: "2028-12-31" }),
-    ]);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(200);
-    expect(await sql`select art from brm_requests`).toHaveLength(2);
-  });
-
-  it("scheitert das Protokoll nach einer echten Freischaltung, steht der Freischaltcode nicht im Server-Log", async () => {
-    const person = (idnr: string, vorname: string) => ({
-      idnr,
-      anrede: "Herrn" as const,
-      vorname,
-      name: "Muster",
-      geburtsdatum: "1987-03-01",
-      religion: "11",
-      beruf: "",
-    });
-    await taxpayer.saveTaxpayer(actor, { a: person("65929970489", "Max"), b: person("86095742719", "Erika"), veranlagung: "zusammen" });
-    await certificate("1234");
-    const client = liveClient();
-    await brm.requestBerechtigung(actor, client, { kind: "send", herstellerId: "12345", gueltigBis: "2028-12-31" });
-    // Speichern der Freischaltung scheitert nach dem Senden
-    await sql`create function haben_test_fail() returns trigger language plpgsql as $$ begin raise exception 'DB weg'; end $$`;
-    await sql`create trigger haben_test_fail before insert on brm_requests for each row when (new.art = 'freischaltung') execute function haben_test_fail()`;
-    const logged: unknown[][] = [];
-    const original = console.error;
-    console.error = (...args: unknown[]) => void logged.push(args);
-    try {
-      await expect(brm.activateBerechtigung(actor, client, { kind: "send", herstellerId: "12345", freischaltcode: "abcd efgh 1234" })).rejects.toThrow(
-        /nicht erneut senden/,
-      );
-    } finally {
-      console.error = original;
-      await sql`drop trigger haben_test_fail on brm_requests`;
-      await sql`drop function haben_test_fail()`;
-    }
-    expect(logged).toHaveLength(1);
-    const text = JSON.stringify(logged[0]);
-    expect(text).toContain("<Freischaltcode>XXXX-XXXX-XXXX</Freischaltcode>");
-    expect(text).not.toContain("ABCD-EFGH-1234");
   });
 });

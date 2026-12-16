@@ -1,7 +1,10 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { privatanteilKurz } from "../PrivatanteilVorgaben.tsx";
 import { abschnittAusAnker } from "./EinklappAbschnitt.tsx";
-import { fremdwaehrungKurz, handelsregisterKurz, mahnwesenKurz } from "./kurzwerte.ts";
+import { ElsterLuecken } from "./ElsterLuecken.tsx";
+import { handelsregisterKurz, mahnwesenKurz } from "./kurzwerte.ts";
 
 describe("Kurzwerte der einklappbaren Abschnitte der Firmendaten (#1253)", () => {
   it("Mahnwesen nennt Zinssatz und Gebühren, sonst was fehlt", () => {
@@ -20,14 +23,20 @@ describe("Kurzwerte der einklappbaren Abschnitte der Firmendaten (#1253)", () =>
     expect(handelsregisterKurz("HRB 1", true)).toBe("HRB 1 · unvollständig");
   });
 
-  it("Fremdwährung nennt, womit umgerechnet wird", () => {
-    expect(fremdwaehrungKurz(true)).toBe("Tageskurs");
-    expect(fremdwaehrungKurz(false)).toBe("Umrechnungskurse des BMF");
-  });
-
   it("der Anker einer Adresse klappt nur einen bekannten Abschnitt auf", () => {
     expect(abschnittAusAnker("company-dunning")).toBe("company-dunning");
     expect(abschnittAusAnker("company-bank")).toBeNull();
     expect(abschnittAusAnker("")).toBeNull();
+  });
+});
+
+describe("ElsterLuecken", () => {
+  it("rendert den Hinweis als statischen Banner ohne role=status, damit NoticeBanner im Formular eindeutig bleibt", () => {
+    expect(renderToStaticMarkup(createElement(ElsterLuecken, { missingFields: [], taxNumberIssue: null }))).toBe("");
+    const html = renderToStaticMarkup(createElement(ElsterLuecken, { missingFields: ["einkunftsart", "taetigkeit"], taxNumberIssue: null }));
+    expect(html).toContain("Für ELSTER fehlen noch ");
+    expect(html).toContain("Einkunftsart");
+    expect(html).toContain("Art des Betriebs");
+    expect(html).not.toContain('role="status"');
   });
 });

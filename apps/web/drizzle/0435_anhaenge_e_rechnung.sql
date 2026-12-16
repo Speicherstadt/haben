@@ -1,0 +1,1 @@
+ALTER TABLE "invoices" ADD COLUMN "attachments_in_einvoice" boolean DEFAULT false NOT NULL;

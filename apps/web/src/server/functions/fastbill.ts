@@ -16,7 +16,7 @@ import {
   uploadFastbillReceipts as uploadFastbillReceiptsZip,
 } from "../modules/archiv/index.ts";
 
-/* Umzug aus FastBill: Zugang, Abruf, Artikel für den CSV-Import und die Belege, die FastBill nur im Browser herausgibt. Status und Übersicht liefern getMigration und getImportStatus in archive.ts. */
+/* Umzug aus FastBill: Zugang, Abruf, Artikel für den CSV-Import und die Belege, die FastBill nur im Browser herausgibt. Status und Übersicht liefern getMigration in archive.ts und getImportStatus in umzug-status.ts. */
 
 export const saveFastbillLogin = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

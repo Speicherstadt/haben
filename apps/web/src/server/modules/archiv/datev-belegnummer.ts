@@ -6,7 +6,29 @@ const BELEGFELD_LENGTH = 36;
 
 const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
-const normalized = (text: string) => `lower(regexp_replace(${text}, '\\s+', '', 'g'))`;
+/**
+ * Ohne führende Nullen: Die DATEV einer Kanzlei schreibt die Nummer 04711 als 4711 ins Belegfeld 1. Eine Nummer nur aus
+ * Nullen behält eine, sonst träfe sie jedes leere Feld.
+ */
+const ohneFuehrendeNullen = (nummer: SQL) => sql<string>`regexp_replace(${nummer}, '^0+(?=.)', '')`;
+
+/**
+ * Die Belegnummer ohne Leerraum und führende Nullen, unabhängig von Groß- und Kleinschreibung. Der Index
+ * lexoffice_vouchers_number_normalized (schema.ts) hat genau diesen Ausdruck.
+ */
+export const datevNormalisierteNummer = (feld: string | SQL) =>
+  ohneFuehrendeNullen(sql`lower(regexp_replace(${typeof feld === "string" ? sql.raw(feld) : feld}, '\\s+', '', 'g'))`);
+
+function sevdeskNummern(alias: string) {
+  const number = sql.raw(`${alias}.number`);
+  const laenge = sql.raw(String(BELEGFELD_LENGTH));
+  return {
+    erlaubteZeichen: ohneFuehrendeNullen(sql`lower(right(regexp_replace(${number}, '[^0-9A-Za-z$&%*+/-]', '', 'g'), ${laenge}))`),
+    hintereZeichen: ohneFuehrendeNullen(sql`lower(regexp_replace(right(${number}, ${laenge}), '\\s+', '', 'g'))`),
+    hintereZeichenOhneLeerraum: ohneFuehrendeNullen(sql`lower(right(regexp_replace(${number}, '\\s+', '', 'g'), ${laenge}))`),
+    lang: sql<boolean>`length(${number}) > ${laenge}`,
+  };
+}
 
 /**
  * sevDesk entfernt alle Zeichen außerhalb des Zeichensatzes von Belegfeld 1, belegt für Punkt und Umlaute (#472), dann
@@ -18,19 +40,37 @@ const normalized = (text: string) => `lower(regexp_replace(${text}, '\\s+', '', 
  */
 export function truncatedNumberMatches(alias: string, value: SQL): SQL<boolean> {
   const table = sql.raw(alias);
-  const length = sql.raw(String(BELEGFELD_LENGTH));
-  const wanted = sql`lower(regexp_replace(${value}, '\\s+', '', 'g'))`;
+  const wanted = datevNormalisierteNummer(value);
+  const nummer = sevdeskNummern(alias);
   return sql<boolean>`(${table}.source = 'sevdesk' and (
-    lower(right(regexp_replace(${table}.number, '[^0-9A-Za-z$&%*+/-]', '', 'g'), ${length})) = ${wanted}
-    or (length(${table}.number) > ${length} and (
-      lower(regexp_replace(right(${table}.number, ${length}), '\\s+', '', 'g')) = ${wanted}
-      or lower(right(regexp_replace(${table}.number, '\\s+', '', 'g'), ${length})) = ${wanted}))))`;
+    ${nummer.erlaubteZeichen} = ${wanted} or (${nummer.lang} and (
+      ${nummer.hintereZeichen} = ${wanted} or ${nummer.hintereZeichenOhneLeerraum} = ${wanted}))))`;
 }
 
-/** Gibt es zur Belegnummer der Buchung einen Beleg? Ohne Leerzeichen, Groß-/Kleinschreibung egal. */
+/** Alle Nummernschlüssel für den Jahresabgleich. Ein Schlüssel steht auch bei mehreren passenden Belegen nur einmal darin. */
+export function datevBelegnummern() {
+  const nummer = sevdeskNummern("v");
+  return sql`select distinct schluessel from lexoffice_vouchers v
+    cross join lateral unnest(array[
+      ${datevNormalisierteNummer("v.number")},
+      case when v.source = 'sevdesk' then ${nummer.erlaubteZeichen} end,
+      case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichen} end,
+      case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichenOhneLeerraum} end
+    ]) as nummern(schluessel)
+    where v.number <> '' and schluessel is not null`;
+}
+
+/** Derselbe Nummernvergleich für den DATEV-Abgleich und den Nachtrag eines sevDesk-Belegbildes. */
+export function datevVoucherNumberMatches(alias: string, value: SQL): SQL<boolean> {
+  const table = sql.raw(alias);
+  return sql<boolean>`(${table}.number <> '' and (
+    ${datevNormalisierteNummer(sql`${table}.number`)} = ${datevNormalisierteNummer(value)}
+    or ${truncatedNumberMatches(alias, value)}))`;
+}
+
+/** Gibt es zur Belegnummer der Buchung einen Beleg? Ohne Leerzeichen und führende Nullen, Groß-/Kleinschreibung egal. */
 export function datevVoucherFound(field: string): SQL<boolean> {
-  const exact = sql.raw(`${normalized("v.number")} = ${normalized(field)}`);
-  return sql<boolean>`exists (select 1 from lexoffice_vouchers v where v.number <> '' and (${exact} or ${truncatedNumberMatches("v", sql.raw(field))}))`;
+  return sql<boolean>`exists (select 1 from lexoffice_vouchers v where ${datevVoucherNumberMatches("v", sql.raw(field))})`;
 }
 
 /** Die GUID aus einem Beleglink `BEDI "<guid>"`, sonst null */
@@ -70,9 +110,12 @@ function sevdeskExportLinked(linkField: string, fileField: string, dateField: st
  * Findet die Buchung ihren Beleg? Über die Belegnummer oder die GUID im Beleglink; Buchungen mit Beleglink aus der
  * Export-ZIP von sevDesk nur über die GUID. Zahlungen ohne Beleglink finden ihren Beleg weiter über die Nummer.
  */
-export function datevBookingFound(fields: { number: string; link: string; file: string; date: string }): SQL<boolean> {
+export function datevBookingFound(
+  fields: { number: string; link: string; file: string; date: string },
+  nummerGefunden = datevVoucherFound(fields.number),
+): SQL<boolean> {
   return sql<boolean>`(case when ${sevdeskExportLinked(fields.link, fields.file, fields.date)} then ${datevGuidFound(fields.link)}
-    else ${datevVoucherFound(fields.number)} or ${datevGuidFound(fields.link)} end)`;
+    else ${nummerGefunden} or ${datevGuidFound(fields.link)} end)`;
 }
 
 /**
@@ -96,9 +139,9 @@ export function datevWithoutReceipt(kontenrahmen: "SKR03" | "SKR04", contraField
  * sevDesk schreibt in Zahlungsbuchungen eine interne UUID ins Belegfeld (#472): keine Belegnummer, außer ein Beleg trägt
  * sie wirklich als Nummer.
  */
-export function datevInternalId(field: string): SQL<boolean> {
+export function datevInternalId(field: string, nummerGefunden = datevVoucherFound(field)): SQL<boolean> {
   const uuid = sql.raw(`${field} ~* '${UUID_PATTERN}' and exists (select 1 from lexoffice_vouchers s where s.source = 'sevdesk')`);
-  return sql<boolean>`(${uuid} and not ${datevVoucherFound(field)})`;
+  return sql<boolean>`(${uuid} and not ${nummerGefunden})`;
 }
 
 /**
@@ -140,8 +183,8 @@ export interface DatevBookingFields {
  * Kennung und kein Konto ohne Belegpflicht. Liste und Abgleich teilen diese eine Definition, damit sie ein Belegfeld
  * ohne Nummer gleich einordnen (#1355).
  */
-export function datevOpenBooking(fields: DatevBookingFields, kontenrahmen: "SKR03" | "SKR04"): SQL<boolean> {
-  return sql<boolean>`(not ${datevBookingFound(fields)} and not ${datevInternalId(fields.number)}
+export function datevOpenBooking(fields: DatevBookingFields, kontenrahmen: "SKR03" | "SKR04", nummerGefunden = datevVoucherFound(fields.number)): SQL<boolean> {
+  return sql<boolean>`(not ${datevBookingFound(fields, nummerGefunden)} and not ${datevInternalId(fields.number, nummerGefunden)}
     and not ${datevWithoutReceipt(kontenrahmen, fields.contra, fields.file)})`;
 }
 

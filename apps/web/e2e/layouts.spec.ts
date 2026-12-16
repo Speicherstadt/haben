@@ -1,10 +1,13 @@
+import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { TESTSCHRIFT_FAMILIE, testschrift } from "@haben/dokumente/testschrift";
 import { paketArchiv } from "../src/server/modules/stammdaten/test-paket.ts";
 import { SESSION } from "./daten.ts";
 import { LAYOUT_PAKETE_PORT } from "./durchlaeufe.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Eigene Belegvorlagen (#113): hochladen mit Prüfung, Rückfrage bei Paketen, zuordnen, in der Vorschau sehen, löschen.
@@ -31,8 +34,8 @@ test.afterAll(() => new Promise<void>((resolve) => paketquelle.close(() => resol
 
 async function einstellungen(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 }, storageState: SESSION })).newPage();
-  await page.goto("/einstellungen?bereich=gestaltung");
-  await page.waitForLoadState("networkidle");
+  await vorschauBilderMerken(page);
+  await gehe(page, "/einstellungen?bereich=gestaltung");
   return page;
 }
 
@@ -46,6 +49,10 @@ async function layoutFuer(p: Page, art: string) {
 const hochladen = (p: Page) => karte(p).getByRole("form", { name: "Layout hochladen" });
 /** Meldung nach dem Hochladen; der Hinweis „Keine Gewähr“ steht immer darüber */
 const meldung = (p: Page) => hochladen(p).locator(".banner:not(.banner-warn)");
+/** Meldung nach dem Speichern; die Muster, die noch gesetzt werden, sind auch Statusbereiche */
+const gespeichert = (p: Page) => karte(p).getByRole("status").filter({ hasText: "Gespeichert" }).first();
+/** Die Kachel eines Layouts im Muster, am Namen erkannt */
+const kachel = (p: Page, name: string) => karte(p).locator(".layout-kachel").filter({ hasText: name });
 
 async function datei(page: Page, name: string, inhalt: string) {
   await hochladen(page).getByLabel("Name").fill(name);
@@ -61,14 +68,28 @@ const ROT = `#place(top + left, dx: 5mm, dy: 5mm, text(14pt, fill: rgb("#d40000"
 // Hier statt in gestaltung.spec.ts: Die Tests dieser Datei ändern die Zuordnung und liefen dort parallel daneben
 test("Die Einstellungen nennen je Belegart das eingebaute Layout", async ({ browser }) => {
   const page = await einstellungen(browser);
-  // Oben ein Layout für alle; die Tabelle je Belegart steht eingeklappt, solange alle dasselbe haben
-  await expect(karte(page).getByLabel("Layout", { exact: true })).toHaveValue("eingebaut:klar");
+  // Die Kachel, die gilt, trägt „Aktuell“; die Tabelle je Belegart steht eingeklappt, solange alle dasselbe haben
+  await expect(karte(page).locator(".layout-kachel:has(.layout-kachel-aktuell)")).toContainText("Klar");
+  await expect(karte(page).locator(".layout-kachel-aktuell")).toHaveText("Aktuell: alle Belegarten");
   await karte(page).getByText("Je Belegart abweichend wählen").click();
   await expect(karte(page).getByRole("row")).toHaveCount(6);
   // Ohne eigene Zuordnung steht je Belegart das eingebaute Layout in der Auswahl
   const mahnung = karte(page).getByLabel("Layout für Mahnung");
   await expect(mahnung).toHaveValue("eingebaut:klar");
   await expect(mahnung.locator("option:checked")).toHaveText("Klar (eingebaut)");
+  await page.context().close();
+});
+
+test("Jedes Layout zeigt sein Muster; ein Klick vergrößert es, Escape schließt", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  await expect(karte(page).locator(".layout-kachel").filter({ hasText: "Eingebaut" })).toHaveCount(5);
+  await expect(karte(page).locator(".layout-kachel-seite img")).toHaveCount(5, { timeout: 60_000 });
+  await karte(page).getByRole("button", { name: "Muster Atelier vergrößern" }).click();
+  const dialog = page.getByRole("dialog", { name: "Atelier" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await page.context().close();
 });
 
@@ -114,17 +135,15 @@ test("Hochladen, dem Angebot zuordnen, in der Vorschau sehen und löschen", asyn
   const auswahl = await layoutFuer(page, "Angebot");
   try {
     await auswahl.selectOption({ label: "Rotes Angebot" });
-    await expect(karte(page).getByRole("status").first()).toContainText("Gespeichert");
+    await expect(gespeichert(page)).toContainText("Gespeichert");
 
-    await page.goto("/angebote/neu");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/angebote/neu");
     await page.locator(".main > .page-head").getByRole("button", { name: "Vorschau", exact: true }).click();
     const bild = page.getByRole("dialog", { name: "Vorschau" }).locator(".sheet-page img").first();
     await expect(bild).toBeVisible();
-    await expect.poll(() => bild.evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).text())).toContain('fill="#d40000"');
+    await expect.poll(() => vorschauSvg(bild)).toContain('fill="#d40000"');
   } finally {
-    await page.goto("/einstellungen?bereich=gestaltung");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/einstellungen?bereich=gestaltung");
     const zeile = karte(page).getByRole("listitem").filter({ hasText: "Rotes Angebot" });
     await zeile.getByRole("button", { name: "Löschen" }).click();
     await page
@@ -137,6 +156,86 @@ test("Hochladen, dem Angebot zuordnen, in der Vorschau sehen und löschen", asyn
   await page.context().close();
 });
 
+test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Lizenz hochladen, vor dem Löschen das Layout nennen", async ({ browser }) => {
+  const page = await einstellungen(browser);
+  await datei(page, "Hausschrift", `${await startvorlage(page)}\n#set text(font: "${TESTSCHRIFT_FAMILIE}")\n`);
+  await expect(meldung(page)).toContainText("„testschrift a“, die nicht hochgeladen ist");
+  const auswahl = await layoutFuer(page, "Angebot");
+  const vorschau = async () => {
+    await gehe(page, "/angebote/neu");
+    await page.locator(".main > .page-head").getByRole("button", { name: "Vorschau", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Vorschau" });
+    await expect(dialog.locator(".sheet-page img").first()).toBeVisible();
+    return dialog;
+  };
+  const schriften = () => karte(page).getByRole("region", { name: "Eigene Schriften" });
+  try {
+    await auswahl.selectOption({ label: "Hausschrift" });
+    await expect(gespeichert(page)).toContainText("Gespeichert");
+    await expect((await vorschau()).locator(".banner-warn")).toContainText("„testschrift a“");
+
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    await schriften()
+      .getByLabel("Schriftdateien")
+      .setInputFiles([
+        { name: "Testschrift-Regular.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift()) },
+        { name: "Testschrift-Italic.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "Italic" })) },
+        { name: "Testschrift-SemiBold.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "SemiBold" })) },
+        { name: "kaputt.ttf", mimeType: "font/ttf", buffer: Buffer.from("keine Schrift") },
+      ]);
+    const zeile = schriften().locator(".checkbox-hinted").filter({ hasText: "Lizenz der Schriften" });
+    const lizenz = zeile.getByRole("checkbox");
+    // Pflicht schon vor dem Absenden: `required` sagt es dem Screenreader (DESIGN.md › Gesperrte Knöpfe)
+    await expect(lizenz).toHaveJSProperty("required", true);
+    await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
+    // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
+    await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
+    await expect(schriften().getByText("Bestätige die Lizenz")).toBeVisible();
+    // Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen, sobald der Fokus auf dem Kästchen liegt (#3158)
+    await expect(lizenz).toBeFocused();
+    await expect(lizenz).toHaveAccessibleDescription(/^Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch\. Ob die Lizenz das Einbetten erlaubt/);
+    expect((await zeile.locator(".field-error").boundingBox())!.y).toBeLessThan((await zeile.locator(".field-hint").boundingBox())!.y);
+    await lizenz.check();
+    await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
+    await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
+    // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf
+    const nachHochladen = schriften().locator(".banner").last();
+    await expect(nachHochladen).toContainText("Hochgeladen: Testschrift A Regular, Testschrift A Italic, Testschrift A SmBld SemiBold");
+    await expect(nachHochladen).toContainText("Nicht hochgeladen: kaputt.ttf");
+    await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" })).toBeVisible();
+    // Ohne Italic findet das Layout die Familie weiter; die Rückfrage beim Löschen von Regular nennt es deshalb erst danach
+    await schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" }).getByRole("button", { name: "Löschen" }).click();
+    await page
+      .getByRole("dialog", { name: /Schrift „Testschrift A Italic“ löschen\?/ })
+      .getByRole("button", { name: "Schrift löschen" })
+      .click();
+    await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" })).toHaveCount(0);
+
+    const dialog = await vorschau();
+    await expect(dialog.locator(".sheet-page img").first()).toBeVisible();
+    await expect(dialog.locator(".banner-warn")).toHaveCount(0);
+
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    // Zum Schluss alle auf einmal; die Rückfrage nennt das Layout, das die Familie dann nicht mehr fände
+    await schriften()
+      .getByRole("button", { name: /^Alle \d+ Schriften löschen$/ })
+      .click();
+    const rueckfrage = page.getByRole("dialog", { name: /^Alle \d+ Schriften löschen\?$/ });
+    await expect(rueckfrage).toContainText("„Hausschrift“");
+    await rueckfrage.getByRole("button", { name: "Alle Schriften löschen" }).click();
+    await expect(schriften().getByText("Noch keine eigenen Schriften.")).toBeVisible();
+  } finally {
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    await karte(page).getByRole("listitem").filter({ hasText: "Hausschrift" }).getByRole("button", { name: "Löschen" }).click();
+    await page
+      .getByRole("dialog", { name: /Layout „Hausschrift“ löschen\?/ })
+      .getByRole("button", { name: "Layout löschen" })
+      .click();
+    await expect(karte(page).getByText("Hausschrift", { exact: true })).toHaveCount(0);
+  }
+  await page.context().close();
+});
+
 test("Ein Layout, das nur look.logoLeft kennt: Hinweis zu „Mitte“, der Knopf bleibt an, solange andere Belege mittig setzen", async ({ browser }) => {
   const page = await einstellungen(browser);
   // Wie ein Layout von vor look.logoPosition: die Stelle nur aus logoLeft
@@ -145,9 +244,9 @@ test("Ein Layout, das nur look.logoLeft kennt: Hinweis zu „Mitte“, der Knopf
   await expect(meldung(page)).toContainText("Geprüft und gespeichert");
   try {
     await (await layoutFuer(page, "Angebot")).selectOption({ label: "Altes Angebot" });
-    await expect(karte(page).getByRole("status").first()).toContainText("Gespeichert");
+    await expect(gespeichert(page)).toContainText("Gespeichert");
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await warteAufHydrierung(page);
     const blatt = page.getByRole("region", { name: "Logo und Blatt" });
     await expect(blatt).toContainText("Wirkt nicht auf Angebote: Das Layout „Altes Angebot“ verwendet look.logoPosition nicht. „Mitte“ steht dort rechts.");
     await expect(blatt.getByRole("group", { name: "Stelle des Logos" }).getByRole("button", { name: "Mitte", exact: true })).toBeEnabled();
@@ -163,11 +262,10 @@ test("Ein Layout, das nur look.logoLeft kennt: Hinweis zu „Mitte“, der Knopf
   await page.context().close();
 });
 
-test("Eingebautes Layout mit Optionen: zuordnen, gesperrte Werte ausgegraut, Wahl bleibt gespeichert", async ({ browser }) => {
+test("Eingebautes Layout mit Optionen: wählen, gesperrte Werte ausgegraut, Wahl bleibt gespeichert", async ({ browser }) => {
   const page = await einstellungen(browser);
   try {
-    await (await layoutFuer(page, "Angebot")).selectOption({ label: "Atelier (eingebaut)" });
-    await expect(karte(page).getByRole("status").first()).toContainText("Gespeichert");
+    await kachel(page, "Atelier").getByRole("button", { name: "Verwenden" }).click();
     const fuss = karte(page).getByRole("group", { name: "Fuß (Atelier)" });
     const kerndaten = karte(page).getByRole("group", { name: "Kerndaten (Atelier)" });
     await expect(kerndaten.getByRole("button", { name: "Zweispaltig" })).toBeEnabled();
@@ -175,37 +273,43 @@ test("Eingebautes Layout mit Optionen: zuordnen, gesperrte Werte ausgegraut, Wah
     await expect(fuss.getByRole("button", { name: "In der Randspalte" })).toHaveAttribute("aria-pressed", "true");
     // Zweispaltig geht nur mit dem Fuß unten
     await expect(kerndaten.getByRole("button", { name: "Zweispaltig" })).toBeDisabled();
+    await karte(page).getByRole("button", { name: "Übernehmen" }).click();
+    await expect(gespeichert(page)).toContainText("Gespeichert");
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await warteAufHydrierung(page);
     await expect(karte(page).getByRole("group", { name: "Fuß (Atelier)" }).getByRole("button", { name: "In der Randspalte" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   } finally {
-    await (await layoutFuer(page, "Angebot")).selectOption({ label: "Klar (eingebaut)" });
+    await kachel(page, "Klar").getByRole("button", { name: "Verwenden" }).click();
+    await karte(page).getByRole("button", { name: "Übernehmen" }).click();
     await expect(karte(page).getByRole("group", { name: "Fuß (Atelier)" })).toHaveCount(0);
   }
   await page.context().close();
 });
 
-test("Ein Layout für alle Belegarten: oben wählen, die Tabelle bleibt zu; weicht eine ab, steht sie offen", async ({ browser }) => {
+test("Ein Layout für alle Belegarten: wählen und übernehmen; weicht eine Belegart ab, zeigt es die Kachel", async ({ browser }) => {
   const page = await einstellungen(browser);
-  const alle = karte(page).getByLabel("Layout", { exact: true });
+  const aktuell = (name: string) => kachel(page, name).locator(".layout-kachel-aktuell");
   try {
-    await alle.selectOption({ label: "Modern (eingebaut)" });
-    await expect(karte(page).getByRole("status").first()).toContainText("Gespeichert");
+    await kachel(page, "Modern").getByRole("button", { name: "Verwenden" }).click();
+    await karte(page).getByRole("button", { name: "Übernehmen" }).click();
+    await expect(gespeichert(page)).toContainText("Gespeichert");
     await page.reload();
-    await page.waitForLoadState("networkidle");
-    await expect(alle).toHaveValue("eingebaut:modern");
+    await warteAufHydrierung(page);
+    await expect(aktuell("Modern")).toHaveText("Aktuell: alle Belegarten");
     await expect(karte(page).locator("details.layouts-je-beleg")).not.toHaveAttribute("open");
     await (await layoutFuer(page, "Mahnung")).selectOption({ label: "Klar (eingebaut)" });
+    await expect(gespeichert(page)).toContainText("Gespeichert");
     await page.reload();
-    await page.waitForLoadState("networkidle");
-    await expect(alle.locator("option:checked")).toHaveText("Je Belegart verschieden");
-    await expect(karte(page).locator("details.layouts-je-beleg")).toHaveAttribute("open");
+    await warteAufHydrierung(page);
+    await expect(aktuell("Modern")).toHaveText("Aktuell: Rechnung, Angebot, Bestätigung, Lieferschein");
+    await expect(aktuell("Klar")).toHaveText("Aktuell: Mahnung");
   } finally {
-    await alle.selectOption({ label: "Klar (eingebaut)" });
-    await expect(alle).toHaveValue("eingebaut:klar");
+    await kachel(page, "Klar").getByRole("button", { name: "Verwenden" }).click();
+    await karte(page).getByRole("button", { name: "Übernehmen" }).click();
+    await expect(aktuell("Klar")).toHaveText("Aktuell: alle Belegarten");
   }
   await page.context().close();
 });

@@ -1,18 +1,21 @@
-import { Link, createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { z } from "zod/mini";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { DocumentUpload } from "../../../components/DocumentUpload.tsx";
 import { BelegFilterChips, BelegeLeer, belegZaehler, filterName } from "../../../components/BelegeFilter.tsx";
-import { FilterLeiste, FilterSuche, grenzeText, textInAdresse } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, grenzeText, textInAdresse, useTextInAdresse } from "../../../components/ListenFilter.tsx";
+import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
+import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { BELEG_FILTER, BELEG_SPALTEN, BELEG_SUCHE_HOECHSTENS, RICHTUNGEN, sucheBelege } from "../../../lib/belegliste.ts";
-import { offenerEntwurf, suchziel } from "../../../lib/suchziel.ts";
 import { formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
+import { getBelegStandardfilter } from "../../../server/functions/beleg-standardfilter.ts";
 import { getDocumentTextHits, getDocuments } from "../../../server/functions/documents.ts";
+import styles from "../../../styles/dokument-vorschau.css?url";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
 import { AuslesungLeiste, useAuslesung } from "./-belege-auslesung.tsx";
 import { BelegTabelle } from "./-belege-tabelle.tsx";
@@ -21,28 +24,39 @@ import { BelegTabelle } from "./-belege-tabelle.tsx";
 const adresse = z.object({
   /** Text, auch wenn der Router eine von Hand geschriebene Zahl (`?suche=2026`) als Zahl liest */
   suche: z.optional(textInAdresse(z.string())),
-  /** „Zu prüfen“ oder „Gebucht“; ohne Angabe alle Belege, wie „Alle“ in der Bank */
+  /** Filter der Liste; ohne Angabe leitet `beforeLoad` auf „Zu prüfen“ oder „Alle“ um (#2872) */
   status: z.optional(z.enum(BELEG_FILTER)),
   /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
   sort: z.optional(z.enum(BELEG_SPALTEN)),
   dir: z.optional(z.enum(RICHTUNGEN)),
+  /** Zeitraum nach Belegdatum (#2330) */
+  von: z.optional(isoDatum),
+  bis: z.optional(isoDatum),
   /** „Beleg hochladen“ aus der Schnellsuche (#1052): Fokus auf „Dateien auswählen“ */
   neu: neuParam,
 });
 
 export const Route = createFileRoute("/_app/belege/")({
   validateSearch: adresse,
+  // Ohne Filter in der Adresse öffnet die Liste mit „Zu prüfen“, solange Belege warten, sonst mit „Alle“ (#2872). Das gilt für
+  // jeden Link auf /belege; `replace`, damit „Zurück“ nicht in die Umleitung führt. Suche und Sortierung bleiben. Mit Suche
+  // (Link „Alle Treffer“ der Schnellsuche) gilt „Alle“, sonst fehlten gebuchte Treffer
+  beforeLoad: async ({ search }) => {
+    if (search.status) return;
+    const status = search.suche ? "alle" : await getBelegStandardfilter();
+    throw redirect({ to: "/belege", search: { ...search, status }, replace: true });
+  },
   // Filter, Suche und Sortierung wendet der Server an und schickt höchstens die Grenze an Zeilen (#2118). Die Suche fehlt
   // in den Deps, damit sie allein nicht neu lädt: Passen alle Belege des Filters unter die Grenze, schickt der Server sie
   // ohne Suche, und der Browser sucht darin. Sonst lädt `useBelegSuche` neu, und der Server sucht (#2243)
-  loaderDeps: ({ search: { status, sort, dir } }) => ({ status, sort, dir }),
+  loaderDeps: ({ search: { status, sort, dir, von, bis } }) => ({ status, sort, dir, von, bis }),
   loader: {
     handler: ({ deps, location }) => getDocuments({ data: { ...deps, suche: adresse.parse(location.search).suche } }),
     // Über der Grenze kann der Eintrag im Cache die Treffer einer anderen Suche halten: Beim Betreten wartet die Seite auf
     // die neue Liste, statt ihn bis dahin zu zeigen
     staleReloadMode: "blocking",
   },
-  head: () => ({ meta: [{ title: "Belege · Haben" }] }),
+  head: () => ({ meta: [{ title: "Belege · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),
   component: DocumentsPage,
 });
 
@@ -61,24 +75,12 @@ function useBelegSuche(suche: string | undefined, geladen: string | null) {
   useEffect(() => {
     if (fuerServer !== null && fuerServer !== geladen) void router.invalidate({ filter: (match) => match.routeId === Route.id });
   }, [fuerServer, geladen, router]);
-  // Die Suche der Adresse, zu der der Router gerade geht: Das eigene Senden steht dort sofort, auch solange der Server sucht.
-  // Gekürzt wie am Server, sonst lehnt er eine überlange Suche aus der Adresse bei den Texttreffern ab
-  const ziel = useRouterState({ select: (state) => suchziel(state, suche ?? "").slice(0, BELEG_SUCHE_HOECHSTENS) });
-  const [entwurf, setEntwurf] = useState<string | null>(null);
-  // Ändert sich die Adresse, gilt sie: Nach dem eigenen Senden steht dort ohnehin der Entwurf, sonst kam sie etwa aus der Schnellsuche
-  const [bisherigesZiel, setBisherigesZiel] = useState(ziel);
-  if (ziel !== bisherigesZiel) {
-    setBisherigesZiel(ziel);
-    setEntwurf(null);
-  }
-  const senden = offenerEntwurf(entwurf, ziel);
-  useEffect(() => {
-    if (senden === null) return;
-    // Ohne `resetScroll` spränge die Seite nach jeder Pause nach oben, weg vom Feld
-    const timer = setTimeout(() => void navigate({ search: (prev) => ({ ...prev, suche: senden || undefined }), replace: true, resetScroll: false }), 300);
-    return () => clearTimeout(timer);
-  }, [senden, navigate]);
-  return [entwurf ?? ziel, setEntwurf] as const;
+  return useTextInAdresse(
+    suche,
+    (wert) => void navigate({ search: (prev) => ({ ...prev, suche: wert }), replace: true, resetScroll: false }),
+    "suche",
+    BELEG_SUCHE_HOECHSTENS,
+  );
 }
 
 /** Solange die KI liest oder Belege warten, die Liste regelmäßig auffrischen */
@@ -131,7 +133,10 @@ function DocumentsPage() {
   const { documents, anzahl, suche: geladeneSuche, aiAvailable, inbox, queue } = Route.useLoaderData();
   const { user, kontenrahmen } = Route.useRouteContext();
   const inhaber = user.role === "inhaber";
-  const { suche, status: filter, sort, dir } = Route.useSearch();
+  const { suche, status, sort, dir, von, bis } = Route.useSearch();
+  // „Alle“ ist kein Filter: Die Sätze der Liste nennen nur einen gewählten
+  const filter = status === "alle" ? undefined : status;
+  const navigate = Route.useNavigate();
   const hochladen = useRef<HTMLButtonElement>(null);
   useNeuAusAdresse(() => hochladen.current?.focus());
   // Alle Treffer des Filters sind da: Die Suche filtert sie sofort im Browser, mit derselben Funktion wie der Server
@@ -146,7 +151,7 @@ function DocumentsPage() {
   useAuffrischen(auslesungAktiv(queue, documents));
   // Sortierung ist kein Filter und bleibt; was im Feld steht und noch nicht in der Adresse, leert der Klick
   const zuruecksetzen = (
-    <Link to="/belege" search={{ sort, dir }} onClick={() => setQuery("")}>
+    <Link to="/belege" search={{ status: "alle", sort, dir }} onClick={() => setQuery("")}>
       Filter zurücksetzen
     </Link>
   );
@@ -178,13 +183,21 @@ function DocumentsPage() {
             onChange={setQuery}
             maxLength={BELEG_SUCHE_HOECHSTENS}
           />
-          <BelegFilterChips openCount={anzahl.offen} />
+          <ZeitraumPicker
+            zeitraum={{ von, bis }}
+            onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
+          />
+          <BelegFilterChips openCount={anzahl.offen} keinBelegCount={anzahl.keinBeleg} filter={status} />
         </FilterLeiste>
       )}
       {markieren && <AuslesungLeiste queue={queue} a={auslesung} />}
       <section className="card" aria-label="Belegliste">
         {anzahl.alle === 0 ? (
           <BelegeLeer filter={undefined} inhaber={inhaber} hatPostfach={Boolean(inbox)} />
+        ) : anzahl.gefiltert === 0 && zeitraumGesetzt({ von, bis }) ? (
+          <p className="muted" style={{ margin: 0 }}>
+            Kein Beleg in diesem Zeitraum{filter ? ` unter „${filterName(filter)}“` : ""}. {zuruecksetzen}
+          </p>
         ) : anzahl.gefiltert === 0 ? (
           <BelegeLeer filter={filter} inhaber={inhaber} hatPostfach={Boolean(inbox)} zuruecksetzen={zuruecksetzen} />
         ) : shown.length === 0 ? (
@@ -192,7 +205,7 @@ function DocumentsPage() {
             Kein Beleg passt zu „{imBrowser ? query : geladeneSuche}“{filter ? ` unter „${filterName(filter)}“` : ""}. {zuruecksetzen}
           </p>
         ) : (
-          <BelegTabelle belege={shown} sort={sort} dir={dir ?? "ab"} kontenrahmen={kontenrahmen} auslesung={markieren ? auslesung : null} />
+          <BelegTabelle belege={shown} sort={sort} dir={dir ?? "ab"} kontenrahmen={kontenrahmen} auslesung={markieren ? auslesung : null} rolle={user.role} />
         )}
         {shown.length > 0 && documents.length < anzahl.treffer && (
           <p className="muted small" style={{ margin: "12px 0 0" }}>

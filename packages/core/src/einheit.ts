@@ -4,4 +4,4 @@
  * Pflichtmarke hätte jede Summe und jede Zahl in Tests zu einem Fehler gemacht (Entscheidung in #1132). `as Cents`
  * meldet deshalb `bun run lint` (scripts/einheiten/).
  */
-export type Einheit<E extends string> = number & { readonly __einheit?: E };
+export type Einheit<E extends string> = number & { readonly __unit?: E };

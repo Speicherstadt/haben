@@ -130,7 +130,7 @@ export function lohnsteuer(jahr: number, eingabe: LohnsteuerEingabe): Lohnsteuer
   return { ok: true, ...papLaufenderArbeitslohn(e, pap) };
 }
 
-/** Jahre, deren PAP am Tag `heute` fehlt: das laufende Jahr und ab Dezember auch das folgende (siehe `fehlendeJahre`) */
+/** Jahre, deren PAP am Tag `heute` fehlt: das laufende Jahr (siehe `fehlendeJahre`) */
 export function fehlendeLohnsteuerJahre(heute: Date): number[] {
   return fehlendeJahre(heute, LOHNSTEUER_JAHRE);
 }

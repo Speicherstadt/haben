@@ -9,6 +9,7 @@ import {
   restLautBeleg,
   verweisIssues,
   belegPrivat,
+  roundHalfAwayFromZero,
   type InvoiceTotals,
   type PostingLine,
 } from "./index.ts";
@@ -42,16 +43,18 @@ describe("positionenAusSaetzen (#1975)", () => {
     ]);
   });
 
-  it("spaltet den Privatanteil je Satz nach der Regel des Belegs ab, auch die Steuer", () => {
-    // 25 % von 10,01 € netto und 1,90 € Steuer: privat 2,50 € und 0,48 € (0,475 aufgerundet), betrieblich der Rest
+  it("spaltet den Privatanteil je Satz vom Brutto ab, auch die Steuer", () => {
+    // 25 % von 11,91 € brutto: privat 2,98 € (2,9775 gerundet), davon 2,50 € netto und 0,48 € Steuer, betrieblich der Rest
     const positionen = positionenAusSaetzen("telefon", 25, [{ taxRate: 1900, net: 1001, tax: 190 }]);
     expect(positionen).toEqual([
       { category: "telefon", taxRate: 1900, net: 751, tax: 142 },
       { category: "privatentnahme", taxRate: 1900, net: 250, tax: 48, parentId: 1 },
     ]);
-    // Nach Netto verteilt bekäme die Entnahme 0,47 €: Deshalb trägt die Position die Steuer der bisherigen Rechnung
+    // Nach Netto verteilt bekäme die Entnahme 0,47 €: Mit ihrer Steuer behält sie in allocateSplitTax die 0,48 €
     const zeilen = positionen.map((p) => ({ ...p, category: p.category ?? "sonstiges" }));
-    expect(allocateSplitTax(zeilen, [{ taxRate: 1900, net: 1001, tax: 190 }])[1]!.tax).toBe(47);
+    expect(allocateSplitTax(zeilen, [{ taxRate: 1900, net: 1001, tax: 190 }])[1]!.tax).toBe(48);
+    const ohneSteuer = zeilen.map(({ tax: _tax, ...zeile }) => zeile);
+    expect(allocateSplitTax(ohneSteuer, [{ taxRate: 1900, net: 1001, tax: 190 }])[1]!.tax).toBe(47);
   });
 
   it("behält bei 100 % die betriebliche Position mit 0, damit die Kategorie bleibt", () => {
@@ -66,6 +69,12 @@ describe("positionenAusSaetzen (#1975)", () => {
       { category: "software", taxRate: 0, net: 0, tax: 0, originalNet: 1000 },
       { category: "privatentnahme", taxRate: 0, net: 0, tax: 0, originalNet: 1001, parentId: 1 },
     ]);
+  });
+
+  it("bewahrt den nach B2 abgespaltenen Privatanteil laut Beleg bis zum Kurs (#2470)", () => {
+    const positionen = positionenAusSaetzen("telefon", 40, [{ taxRate: 1900, net: 0, tax: 0, originalNet: 58, originalTax: 11 }]);
+    // 40 % von 69 Cent brutto sind 28 Cent, von 11 Cent Steuer 4 Cent. Privat bleiben 24 Cent netto.
+    expect(positionen.map((p) => p.originalNet)).toEqual([34, 24]);
   });
 
   it("lässt jede Entnahme auf die Position ihres Satzes verweisen, auch wenn ein Satz keine hat (Dauerbelege, #1975)", () => {
@@ -242,6 +251,16 @@ describe("restLautBeleg (#1975)", () => {
   });
 });
 
+/**
+ * Die Regel der Steuerberatung, hier ohne bruttoAnteile nachgerechnet: der Anteil vom Brutto kaufmännisch gerundet, die
+ * Steuer als gerundeter Anteil an der Steuer, das Netto der Rest
+ */
+const vomBrutto = (r: { rate: number; base: number; tax: number }, prozent: number) => {
+  const brutto = roundHalfAwayFromZero(((r.base + r.tax) * prozent) / 100);
+  const tax = roundHalfAwayFromZero((r.tax * prozent) / 100);
+  return { rate: r.rate, base: brutto - tax, tax };
+};
+
 describe("documentPosting mit Entnahmezeilen statt Prozent (#1975)", () => {
   const faelle: { name: string; rows: { rate: number; base: number; tax: number; vorsteuerAnteil?: number }[]; rc?: "eu" | "drittland" | "ig_erwerb" }[] = [
     { name: "ein Satz", rows: [{ rate: 1900, base: 1001, tax: 190 }] },
@@ -260,15 +279,25 @@ describe("documentPosting mit Entnahmezeilen statt Prozent (#1975)", () => {
   for (const fall of faelle) {
     for (const vorsteuerAbzug of [true, false]) {
       for (const prozent of [1, 25, 40, 99]) {
-        it(`${fall.name}, ${prozent} %, ${vorsteuerAbzug ? "mit" : "ohne"} Vorsteuerabzug: dieselben Salden wie der Prozentsatz`, () => {
+        it(`${fall.name}, ${prozent} %, ${vorsteuerAbzug ? "mit" : "ohne"} Vorsteuerabzug: dieselben Salden wie die Entnahme vom Brutto`, () => {
           const t = totals(fall.rows, Boolean(fall.rc));
           const amounts = fall.rows.map((r) => ({ taxRate: r.rate, net: r.base, tax: r.tax }));
           const zeilen = positionenAusSaetzen("telefon", prozent, amounts).map((p) => ({ ...p, category: p.category ?? "" }));
           const entnahme = belegPrivat(0, zeilen).entnahme;
           for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
-            const prozentual = documentPosting(t, "telefon", kontenrahmen, "einzelunternehmen", "bank", vorsteuerAbzug, undefined, prozent, fall.rc ?? null);
+            const erwartet = documentPosting(
+              t,
+              "telefon",
+              kontenrahmen,
+              "einzelunternehmen",
+              "bank",
+              vorsteuerAbzug,
+              undefined,
+              fall.rows.map((r) => vomBrutto(r, prozent)),
+              fall.rc ?? null,
+            );
             const zeilen = documentPosting(t, "telefon", kontenrahmen, "einzelunternehmen", "bank", vorsteuerAbzug, undefined, entnahme, fall.rc ?? null);
-            expect(salden(zeilen)).toEqual(salden(prozentual));
+            expect(salden(zeilen)).toEqual(salden(erwartet));
           }
         });
       }

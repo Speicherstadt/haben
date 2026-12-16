@@ -111,6 +111,29 @@ describe("buildUstvaXml", () => {
     expect(order).toEqual([9, 46, 47, 67, 83, 84, 85]);
   });
 
+  it("schreibt Kz 46 und 84 mit 0, wenn die Bemessungsgrundlage unter 1 € liegt, Kz 47 bzw. 85 aber Steuer hat (#2456)", () => {
+    const xml = buildUstvaXml({ ...base, figures: { kz81: 0, kz86: 0, kz66: 0, kz46: 0, kz47: 10, kz84: 0, kz85: -19, kz67: 0, kz83: -9 } });
+    expect(tag(xml, "Kz46")).toBe("0");
+    expect(tag(xml, "Kz47")).toBe("0.10");
+    expect(tag(xml, "Kz84")).toBe("0");
+    expect(tag(xml, "Kz85")).toBe("-0.19");
+    const order = [...xml.matchAll(/<Kz(\d+)>/g)].map((m) => Number(m[1]));
+    expect(order).toEqual([9, 46, 47, 83, 84, 85]);
+  });
+
+  it("schreibt Kz 47 und 85 mit 0.00, wenn nur die Bemessungsgrundlage da ist (#2456)", () => {
+    const xml = buildUstvaXml({ ...base, figures: { kz81: 0, kz86: 0, kz66: 0, kz46: 12_300, kz47: 0, kz84: 5_000, kz83: 0 } });
+    expect(tag(xml, "Kz46")).toBe("123");
+    expect(tag(xml, "Kz47")).toBe("0.00");
+    expect(tag(xml, "Kz84")).toBe("50");
+    expect(tag(xml, "Kz85")).toBe("0.00");
+  });
+
+  it("lässt Kz 46 und 84 weg, wenn weder Bemessungsgrundlage noch Steuer da ist", () => {
+    const xml = buildUstvaXml({ ...base, figures: { kz81: 0, kz86: 0, kz66: 0, kz46: 0, kz47: 0, kz84: 0, kz85: 0, kz83: 0 } });
+    expect(xml).not.toMatch(/<Kz(46|47|84|85)>/);
+  });
+
   it("schreibt innergemeinschaftliche Lieferungen (41), Ausfuhr (43), Erwerbe (89/93 in Euro) und Erwerbsvorsteuer (61 in Cent)", () => {
     const xml = buildUstvaXml({
       ...base,
@@ -130,6 +153,16 @@ describe("buildUstvaXml", () => {
     expect(tag(xml, "Kz62")).toBe("380.00");
     const order = [...xml.matchAll(/<Kz(\d+)>/g)].map((m) => Number(m[1]));
     expect(order).toEqual([9, 61, 62, 66, 83]);
+  });
+
+  it("schreibt die Berichtigung nach § 15a (64 in Cent, zurückzuzahlen mit Minus) nach Kz 62 und vor Kz 66 (#3144)", () => {
+    const xml = buildUstvaXml({ ...base, figures: { kz81: 100_000, kz86: 0, kz66: 1_900, kz62: 500, kz64: -2_225_000, kz83: 2_241_600 } });
+    expect(tag(xml, "Kz64")).toBe("-22250.00");
+    expect(xml.indexOf("<Kz62>")).toBeLessThan(xml.indexOf("<Kz64>"));
+    expect(xml.indexOf("<Kz64>")).toBeLessThan(xml.indexOf("<Kz66>"));
+    expect(tag(buildUstvaXml({ ...base, figures: { kz81: 0, kz86: 0, kz66: 0, kz64: 30_000, kz83: -30_000 } }), "Kz64")).toBe("300.00");
+    // Kz 64 = 0 ohne Kz 10 gäbe einen Hinweis (UStVA_Kz64_Nullwertangabe_Hinweis): wie jede leere Kennzahl weggelassen
+    expect(buildUstvaXml({ ...base, figures: { kz81: 0, kz86: 0, kz66: 100, kz64: 0, kz83: -100 } })).not.toContain("Kz64");
   });
 
   it("schreibt die Minderung bei Uneinbringlichkeit (50 in Euro) nach Kz 48 und vor Kz 61 (#1267)", () => {

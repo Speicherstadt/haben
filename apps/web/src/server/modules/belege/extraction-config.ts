@@ -38,10 +38,21 @@ type ExtractionEnv = Pick<
 >;
 
 /**
- * Genau ein Anbieter oder keiner. Ist ein selbst betriebener Dienst eingerichtet, gilt nur er, auch wenn zusätzlich
- * ANTHROPIC_API_KEY gesetzt ist: Belege sollen dann den eigenen Server nie Richtung Cloud verlassen.
+ * Der Anthropic-Schlüssel aus den Einstellungen gilt nur, wenn die Umgebung keinen Anbieter vorgibt. Wer per Umgebung
+ * einen eigenen Dienst einrichtet, verlässt sich darauf, dass kein Beleg in die Cloud geht, auch wenn in der Datenbank
+ * noch ein Schlüssel liegt.
  */
-export function extractionConfig(env: ExtractionEnv): ExtractionConfig | null {
+export function storedKeyApplies(env: ExtractionEnv): boolean {
+  return !env.ANTHROPIC_API_KEY && !env.EXTRACTION_BASE_URL && !env.EXTRACTION_PROVIDER;
+}
+
+/**
+ * Genau ein Anbieter oder keiner. Ist ein selbst betriebener Dienst eingerichtet, gilt nur er, auch wenn zusätzlich
+ * ANTHROPIC_API_KEY gesetzt ist: Belege sollen dann den eigenen Server nie Richtung Cloud verlassen. `storedKey` ist der
+ * Schlüssel aus den Einstellungen; er zählt nur nach storedKeyApplies.
+ */
+export function extractionConfig(env: ExtractionEnv, storedKey: string | null = null): ExtractionConfig | null {
+  if (storedKeyApplies(env)) return storedKey ? { provider: "anthropic", model: ANTHROPIC_MODEL, apiKey: storedKey } : null;
   const provider = env.EXTRACTION_PROVIDER ?? (env.EXTRACTION_BASE_URL ? "openai-compatible" : "anthropic");
   if (provider === "anthropic") {
     return env.ANTHROPIC_API_KEY ? { provider, model: ANTHROPIC_MODEL, apiKey: env.ANTHROPIC_API_KEY } : null;
@@ -89,6 +100,10 @@ export function publicEndpoint(endpoint: string): string {
 /** Was Einstellungen › KI-Assistenten und API über die Auslesung zeigt; nie den Schlüssel selbst */
 export interface ExtractionSettings {
   provider: ExtractionConfig["provider"] | null;
+  /** Woher die Auslesung kommt: Umgebungsvariablen oder der Schlüssel aus den Einstellungen */
+  source: "umgebung" | "einstellungen" | null;
+  /** Der Anthropic-Schlüssel lässt sich in der Oberfläche eintragen, weil die Umgebung keinen Anbieter vorgibt */
+  keyEditable: boolean;
   model: string | null;
   endpoint: string | null;
   keySet: boolean;
@@ -98,13 +113,15 @@ export interface ExtractionSettings {
   input?: ExtractionInput;
 }
 
-export function extractionSettings(config: ExtractionConfig | null): ExtractionSettings {
-  if (!config) return { provider: null, model: null, endpoint: null, keySet: false, maxPages: null, timeoutSeconds: null };
+export function extractionSettings(config: ExtractionConfig | null, keyEditable = false): ExtractionSettings {
+  const herkunft = { source: config ? (keyEditable ? "einstellungen" : "umgebung") : null, keyEditable } as const;
+  if (!config) return { provider: null, ...herkunft, model: null, endpoint: null, keySet: false, maxPages: null, timeoutSeconds: null };
   if (config.provider === "anthropic") {
-    return { provider: config.provider, model: config.model, endpoint: null, keySet: true, maxPages: null, timeoutSeconds: null };
+    return { provider: config.provider, ...herkunft, model: config.model, endpoint: null, keySet: true, maxPages: null, timeoutSeconds: null };
   }
   return {
     provider: config.provider,
+    ...herkunft,
     model: config.model,
     endpoint: publicEndpoint(config.endpoint),
     keySet: config.apiKey !== null,

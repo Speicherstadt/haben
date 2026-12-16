@@ -5,6 +5,18 @@ const line = (account: string, debit: number, credit: number) => ({ account, deb
 
 describe("manuelle Buchung", () => {
   it.each([
+    ["SKR03", "1200", "1800"],
+    ["SKR04", "1800", "2100"],
+  ] as const)("%s: EÜR-Hinweis folgt dem Buchungsjahr, Privatkonten bleiben erlaubt", (kr, bank, privat) => {
+    const lines = [line(bank, 10_000, 0), line(privat, 0, 10_000)];
+    const euer = manualPostingIssues(lines, kr, "einzelunternehmen", "umbuchung", "euer");
+    const bilanz = manualPostingIssues(lines, kr, "einzelunternehmen", "umbuchung", "bilanz");
+    expect(euer.some((s) => s.startsWith("Mit EÜR"))).toBe(true);
+    expect(bilanz.some((s) => s.startsWith("Mit EÜR"))).toBe(false);
+    expect(bilanz.some((s) => s.includes("Privatkonto"))).toBe(false);
+    expect(manualPostingIssues(lines, kr, "gmbh", "umbuchung", "bilanz").some((s) => s.includes("Privatkonto"))).toBe(true);
+  });
+  it.each([
     ["SKR03", "0730", "0800"],
     ["SKR04", "3510", "2900"],
   ] as const)("%s: Gesellschafter an Gezeichnetes Kapital ist buchbar", (kr, gesellschafter, kapital) => {
@@ -70,6 +82,9 @@ describe("manuelle Buchung", () => {
     // eine Sachbuchung daran vorbei bräche den Ausgleich und den Abgleich
     ["SKR03", "1548", "Umsatzsteuer"],
     ["SKR04", "1434", "Umsatzsteuer"],
+    // Geparkte Umsatzsteuer nach § 13b (#2181): Der Saldo muss der geparkten Steuer folgen
+    ["SKR03", "1725", "Umsatzsteuer"],
+    ["SKR04", "3865", "Umsatzsteuer"],
   ] as const)("%s: Konto %s führt das Nebenbuch %s", (kr, account, ledger) => {
     expect(ledgerManagedAccounts(kr).get(account)).toBe(ledger);
     expect(manualPostingIssues([line(account, 100, 0), line("4900", 0, 100)], kr, "gmbh")).toContain(`Zeile 1: Konto ${account} führt das Nebenbuch ${ledger}`);
@@ -84,12 +99,13 @@ describe("manuelle Buchung", () => {
   it.each([
     ["SKR03", "1200"],
     ["SKR04", "1800"],
-  ] as const)("%s: erklärt im Einzelunternehmen den Bank-Anfangsbestand", (kr, bank) => {
+  ] as const)("%s: erklärt mit EÜR den Bank-Anfangsbestand", (kr, bank) => {
     const lines = [line("9000", 100, 0), line(bank, 0, 100)];
     const bisher = [`Zeile 1: Konto 9000 ist ein Vortrags- oder statistisches Konto`, `Zeile 2: Konto ${bank} führt das Nebenbuch Bank`];
     const hinweis =
-      "Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung. Die EÜR erfasst Betriebseinnahmen und Betriebsausgaben. Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter Bank";
+      "Mit EÜR braucht der Bank-Anfangsbestand keine Buchung. Die EÜR erfasst Betriebseinnahmen und Betriebsausgaben. Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter Bank";
     expect(manualPostingIssues(lines, kr, "einzelunternehmen")).toEqual([...bisher, hinweis]);
+    expect(manualPostingIssues(lines, kr, "gbr")).toEqual([...bisher, hinweis]);
     expect(manualPostingIssues(lines, kr, "gmbh")).toEqual(bisher);
     expect(manualPostingIssues(lines, kr, "ug")).toEqual(bisher);
     expect(manualPostingIssues([line("9009", 100, 0), line("4900", 0, 100)], kr, "einzelunternehmen")).toContain(hinweis);

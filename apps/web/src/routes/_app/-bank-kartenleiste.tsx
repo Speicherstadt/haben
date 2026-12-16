@@ -5,7 +5,8 @@ import { amazonMenuePunkt } from "../../components/AmazonAbruf.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
 import { Status } from "../../components/Status.tsx";
-import type { Kontokarte } from "../../lib/kontenkarten.ts";
+import { type Kontokarte, saldoSeitText } from "../../lib/kontenkarten.ts";
+import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import type { KontoAbruf } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
 
@@ -176,7 +177,8 @@ function KartenLeiste({ data, filter, aktionen }: Props) {
               {inGruppe.map((k) => (
                 <Rahmen key={k.id} name={k.name} aktionen={aktionen(k)}>
                   <Link to="/bank" search={{ konto: k.id, filter }} aria-current={k.id === gewaehlt ? "page" : undefined} className="konto-karte">
-                    <Karte name={k.name} saldo={k.saldo} offen={k.offen} status={k.status} leise={k.quelle} />
+                    {/* Ohne Anfangsbestand sagt die leise Zeile, was der Saldo ist; Weg und Zeit stehen über der Liste (#2503) */}
+                    <Karte name={k.name} saldo={k.saldo} offen={k.offen} status={k.status} leise={k.saldoSeit ? saldoSeitText(k.saldoSeit) : k.quelle} />
                   </Link>
                 </Rahmen>
               ))}
@@ -251,6 +253,9 @@ export function Kartenleiste(props: Props) {
   );
 }
 
+/** Konten, an denen sich Umsätze von Hand eintragen lassen, und das Öffnen des Dialogs (#1867) */
+export type VonHandAktion = { konten: Set<string>; eintragen: (id: string) => void };
+
 /** Punkte im Menü `⋯` einer Karte (#1951): Abruf oder Datei, Name und Zweck, die Verbindung, zuletzt alle Verbindungen */
 export function kartenAktionen(
   karte: Kontokarte | "alle",
@@ -258,14 +263,19 @@ export function kartenAktionen(
     abruf,
     dateiFuer,
     nameUndZweck,
+    vonHand,
     zuVerbindungen,
+    zuStore,
     hatVerbindungen,
     amazon,
   }: {
     abruf: KontoAbruf;
     dateiFuer: (id: string) => void;
     nameUndZweck: (id: string) => void;
+    vonHand: VonHandAktion;
     zuVerbindungen: () => void;
+    /** Zur Verbindung von App Store oder Google Play (#2900) */
+    zuStore: () => void;
     hatVerbindungen: boolean;
     /** „Amazon Datenabruf“ an den Amazon-Karten, sobald der Zugang eingerichtet ist (#1947) */
     amazon: { konten: Set<string>; starten: (wo: "abschnitt" | "seite") => void; laeuft: boolean } | null;
@@ -277,15 +287,19 @@ export function kartenAktionen(
       ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
       { ...alle, trenner: hatVerbindungen },
     ];
-  const z = karte.zugang;
+  // Ein Store ruft seine Berichte selbst ab: am Konto nur Dateien, die Verbindung steht in den Einstellungen
+  const z = abrufZugang(karte.zugang);
+  const store = karte.zugang?.art === "store";
   const amazonKarte = amazon?.konten.has(karte.id) ?? false;
   return [
     ...(amazonKarte && amazon ? [amazonMenuePunkt(amazon)] : []),
     z
       ? { key: "abrufen", label: "Jetzt abrufen", disabled: !abruf.abrufbar(z).geht, onSelect: () => void abruf.abrufen(z) }
       : { key: "datei", label: "Datei importieren", onSelect: () => dateiFuer(karte.id) },
+    ...(vonHand.konten.has(karte.id) ? [{ key: "von-hand", label: "Umsatz eintragen …", onSelect: () => vonHand.eintragen(karte.id) }] : []),
     { key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(karte.id) },
     ...(z ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)) }] : []),
+    ...(store ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: zuStore }] : []),
     alle,
   ];
 }

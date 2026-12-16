@@ -1,6 +1,7 @@
 import { currentYear } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
+import { textInAdresse } from "../../../components/ListenFilter.tsx";
 import { ArchiveFiles } from "../../../components/archiv/ArchiveFiles.tsx";
 import { DatevBookings } from "../../../components/archiv/DatevBookings.tsx";
 import { LegacyVatReports } from "../../../components/archiv/LegacyVatReports.tsx";
@@ -17,7 +18,7 @@ const searchSchema = z.object({
   dokumentart: z.optional(z.enum(["AN", "AB", "LI"])),
   jahr: z.optional(z.int().check(z.minimum(2000), z.maximum(2100))),
   richtung: z.optional(z.enum(["alle", "einnahme", "ausgabe"])),
-  suche: z.optional(z.string().check(z.maxLength(100))),
+  suche: z.optional(textInAdresse(z.string().check(z.maxLength(100)))),
   ohneDatei: z.optional(z.boolean()),
   ohneBeleg: z.optional(z.boolean()),
   /** Eigene Gruppe „Aufladung ohne Bezug“ neben den Buchungen ohne passenden Beleg (#1356) */
@@ -104,10 +105,26 @@ function ArchivePage() {
         Der Altbestand aus deinem früheren Programm, unveränderlich archiviert.
       </p>
       {data.view === "umzug" && <Migration data={data.migration} />}
-      {data.view === "belege" && <LegacyVouchers year={data.year} years={data.years} rows={data.vouchers} search={search} />}
-      {data.view === "auftraege" && <OrderDocuments year={data.year} years={data.years} rows={data.orders} search={search} />}
+      {data.view === "belege" && (
+        <LegacyVouchers
+          year={data.year}
+          years={data.years}
+          gesamt={data.migration.years.find((j) => j.year === data.year)?.belegzahl ?? 0}
+          rows={data.vouchers}
+          search={search}
+        />
+      )}
+      {data.view === "auftraege" && <OrderDocuments year={data.year} years={data.years} arten={data.orders.arten} rows={data.orders.rows} search={search} />}
       {data.view === "voranmeldungen" && <LegacyVatReports year={data.year} years={data.vatReports.years} rows={data.vatReports.rows} search={search} />}
-      {data.view === "buchungen" && <DatevBookings year={data.year} years={data.years} data={data.bookings} search={search} />}
+      {data.view === "buchungen" && (
+        <DatevBookings
+          year={data.year}
+          years={data.years}
+          gesamt={data.migration.years.find((j) => j.year === data.year)?.bookings?.total ?? 0}
+          data={data.bookings}
+          search={search}
+        />
+      )}
       {data.view === "dateien" && <ArchiveFiles files={data.migration.files} kinds={data.migration.kinds} />}
     </>
   );

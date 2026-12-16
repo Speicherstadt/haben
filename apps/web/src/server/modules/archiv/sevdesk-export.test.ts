@@ -1,7 +1,7 @@
 import { strToU8 } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { beleglinkZip20, fixture, innerZip, zip } from "../../../../../../packages/import/src/sevdesk/export/testzip.ts";
+import { beleglinkZip20, fileNamesOf, fixture, innerZip, zip } from "../../../../../../packages/import/src/sevdesk/export/testzip.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
@@ -33,9 +33,9 @@ function stapel(kontenrahmen: Kontenrahmen): Uint8Array {
 }
 
 /** `ohne`: Belegdateien, die in der inneren ZIP fehlen */
-function exportZip(kontenrahmen: Kontenrahmen, ohne: string[] = []): Uint8Array {
+function exportZip(kontenrahmen: Kontenrahmen, ohne: string[] = [], stapelBytes = stapel(kontenrahmen)): Uint8Array {
   return zip({
-    [STAPEL]: stapel(kontenrahmen),
+    [STAPEL]: stapelBytes,
     "EXTF_GP_Stamm_20240101_20241231.csv": fixture("buchhaltung-2.0/extf-gp-stamm.csv"),
     "DATEV_Rechnungsausgang_20240101_20241231.zip": innerZip(fixture("buchhaltung-2.0/document-rechnungsausgang.xml"), ohne),
     "DATEV_Rechnungseingang_20240101_20241231.zip": innerZip(fixture("buchhaltung-2.0/document-rechnungseingang.xml")),
@@ -243,6 +243,261 @@ describe.skipIf(!testDatabaseUrl)("sevDesk ohne API: Export-ZIP übernehmen (Pos
     // Die Summen bleiben die der API-Belege; der Stapel des Exports kommt nicht noch einmal dazu
     const year = (await lex.reconciliation()).years.find((y) => y.year === 2024)!;
     expect(year.einnahmen).toMatchObject({ net: 100, tax: 19 });
+  });
+
+  async function apiBeleg(external: string, number: string, date: string, direction: "einnahme" | "ausgabe" = "einnahme", status = "paid") {
+    const [imp] = await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{"phase":"fertig"}'::jsonb, 'sevdesk') returning id`;
+    const [row] = await sql<{ id: string }[]>`
+      insert into lexoffice_vouchers (lexoffice_id, import_id, source, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      values (${external}, ${imp!.id}, 'sevdesk', 'invoice', ${direction}, ${number}, ${date}, ${status}, 'Musterkunde', 8403, 1597, 10000, '[]', '[]',
+              '{"document":null}'::jsonb) returning id`;
+    return row!.id;
+  }
+
+  it("hängt ein DATEV-Bild nur zum passenden Datum an, korrigiert den Dateistand und wiederholt die Zuordnung nicht (#1107)", async () => {
+    const number = "XX-1111111111";
+    const id = await apiBeleg("Invoice/01", number, "2024-01-15");
+    const anderesDatum = await apiBeleg("Invoice/02", number, "2024-02-15");
+    await sql`insert into legacy_file_states (voucher_id, state, role, message, created_by)
+      values (${id}, 'abruf_fehlgeschlagen', 'pdf', 'Test: Datei erwartet', ${actor})`;
+    const before = await sql`select * from lexoffice_vouchers order by lexoffice_id`;
+    const bytes = exportZip("SKR03");
+    expect(await sev.analyseSevdeskExport(bytes, NAME)).toMatchObject({ ergaenzteApiDateien: 1 });
+    expect(await counts()).toMatchObject({ files: 0 });
+    const first = await run(bytes);
+    expect(first.progress).toMatchObject({ imported: 0, skipped: 3, files: 1, failed: [] });
+    expect(first.sevdeskExport).toMatchObject({ ergaenzteApiDateien: 1 });
+    expect(await sql`select voucher_id, role from lexoffice_voucher_files`).toEqual([{ voucher_id: id, role: "datev-export" }]);
+    expect(await sql`select * from lexoffice_vouchers order by lexoffice_id`).toEqual(before);
+    expect(await lex.legacyVoucherDetail(id)).toMatchObject({ fileState: { status: "vollstaendig" } });
+    expect(await lex.legacyVoucherDetail(anderesDatum)).toMatchObject({ files: [] });
+    expect((await run(bytes)).progress).toMatchObject({ imported: 0, skipped: 3, files: 0 });
+    expect(await counts()).toMatchObject({ vouchers: 0, files: 1, archived: 2, bookings: 3 });
+  });
+
+  it("meldet zwei API-Belege mit derselben Nummer und demselben Datum als mehrdeutig (#1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await apiBeleg("Invoice/02", "XX-1111111111", "2024-01-15");
+    const result = await run(exportZip("SKR03"));
+    expect(result.sevdeskExport?.hints).toContainEqual(expect.stringMatching(/XX-1111111111.*mehrdeutig/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 0 });
+  });
+
+  it("verwendet bei wiederkehrenden DATEV-Belegzeilen jede Monatsbuchung derselben Datei (#1107)", async () => {
+    const number = "XX-1111111111";
+    const januar = await apiBeleg("Invoice/01", number, "2024-01-15");
+    const februar = await apiBeleg("Invoice/02", number, "2024-02-15");
+    const folgemonat = rechnung!.replace(";1501;", ";1502;");
+    expect(folgemonat).not.toBe(rechnung);
+    const bytes = exportZip("SKR03", [], strToU8([kopf, spalten, rechnung, folgemonat].join("\n")));
+    const result = await run(bytes);
+    expect(result.progress).toMatchObject({ imported: 0, files: 2 });
+    const files = await sql<{ voucher_id: string; sha256: string }[]>`select voucher_id, sha256 from lexoffice_voucher_files`;
+    expect(files.map((file) => file.voucher_id).sort()).toEqual([januar, februar].sort());
+    expect(new Set(files.map((file) => file.sha256)).size).toBe(1);
+  });
+
+  it("wendet den DATEV-Nummernvergleich an und ersetzt keine vorhandene Datei (#1107)", async () => {
+    const kurz = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const id = await apiBeleg("Invoice/01", `Älteste Vorgangsnummer. ${kurz}`, "2024-01-15");
+    const mitDatei = await apiBeleg("Voucher/02", "1111111111111111112", "2024-01-15", "ausgabe");
+    await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
+      values (${mitDatei}, 'pdf', 'vorhanden.pdf', 'application/pdf', ${"a".repeat(64)}, 10)`;
+    const bytes = exportZip("SKR03", [], strToU8([kopf, spalten, rechnung!.replace("XX-1111111111", kurz), ausgabe].join("\n")));
+    expect((await run(bytes)).progress).toMatchObject({ imported: 0, files: 1 });
+    expect(await sql`select voucher_id, role from lexoffice_voucher_files`).toEqual(
+      expect.arrayContaining([
+        { voucher_id: id, role: "datev-export" },
+        { voucher_id: mitDatei, role: "pdf" },
+      ]),
+    );
+    expect(await counts()).toMatchObject({ vouchers: 0, files: 2 });
+  });
+
+  it("lässt bei zwei Bildreferenzen für dieselbe Nummer und dasselbe Datum den API-Beleg offen (#1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    const konkurrierend = ausgabe!.replace(";1111111111111111112;", ";XX-1111111111;");
+    expect(konkurrierend).not.toBe(ausgabe);
+    const bytes = exportZip("SKR03", [], strToU8([kopf, spalten, rechnung, konkurrierend].join("\n")));
+    const result = await run(bytes);
+    expect(result.sevdeskExport?.hints).toContainEqual(expect.stringMatching(/XX-1111111111.*mehrdeutig/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 0 });
+  });
+
+  it("meldet ein Bild mit verschiedenen Nummern am selben Datum als mehrdeutig (#1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await apiBeleg("Invoice/02", "XX-1111111112", "2024-01-15");
+    const zweiteNummer = rechnung!.replace("XX-1111111111", "XX-1111111112");
+    const bytes = exportZip("SKR03", [], strToU8([kopf, spalten, rechnung, zweiteNummer].join("\n")));
+    const result = await run(bytes);
+    expect(result.sevdeskExport?.hints).toContainEqual(expect.stringMatching(/XX-1111111111.*mehrdeutig/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 0 });
+  });
+
+  it("hängt Bilder einer doppelt vergebenen GUID im Export nicht an API-Belege (#1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    const xml = fixture("buchhaltung-2.0/document-rechnungsausgang.xml");
+    const bytes = zip({
+      [STAPEL]: strToU8([kopf, spalten, rechnung].join("\n")),
+      "DATEV_Rechnungsausgang_1.zip": innerZip(xml),
+      "DATEV_Rechnungsausgang_2.zip": innerZip(xml),
+    });
+    const result = await run(bytes);
+    expect(result.sevdeskExport?.hints).toContainEqual(expect.stringMatching(/XX-1111111111.*mehrdeutig/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 0 });
+  });
+
+  it("lässt ein Eingangsbild bei einer einzigen passenden Ausgangsrechnung offen (#1107)", async () => {
+    await apiBeleg("Invoice/01", "1111111111111111112", "2024-01-15");
+    const result = await run(exportZip("SKR03"));
+    expect(result.sevdeskExport?.hints).toContainEqual(expect.stringMatching(/1111111111111111112.*Richtung/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 0 });
+  });
+
+  it("ergänzt ein DATEV-Bild an der Provisionsgutschrift aus sevDesk 2.0 (Review #1107)", async () => {
+    const number = "XX-1111111117";
+    // Die Testdaten spiegeln die erfasste 2.0-Provisionsgutschrift. Die API speichert alle Gutschriften
+    // als negative Einnahme; im Archiv erscheint die Provisionsgutschrift als Ausgabe.
+    const [imp] = await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{"phase":"fertig"}'::jsonb, 'sevdesk') returning id`;
+    const [row] = await sql<{ id: string }[]>`
+      insert into lexoffice_vouchers (lexoffice_id, import_id, source, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      values ('creditnote/ID_1', ${imp!.id}, 'sevdesk', 'creditnote', 'einnahme', ${number}, '2026-11-12', 'open', 'Musterkunde', -100, -19, -119, '[]', '[]',
+              '{"bookingCategory":"PROVISION"}'::jsonb) returning id`;
+    expect(await lex.legacyVoucherDetail(row!.id)).toMatchObject({ voucher: { direction: "ausgabe" } });
+
+    const bytes = zip({
+      "EXTF_Buchungsstapel_20261001_20261130.csv": fixture("buchhaltung-2.0/extf-buchungsstapel-gutschriften.csv"),
+      "DATEV_Rechnungsausgang_20261001_20261130.zip": innerZip(fixture("buchhaltung-2.0/document-rechnungsausgang-gutschriften.xml")),
+    });
+    const result = await run(bytes);
+    expect(result.sevdeskExport?.hints).not.toContainEqual(expect.stringMatching(/XX-1111111117.*Richtung/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 1 });
+    expect(await sql`select voucher_id, role from lexoffice_voucher_files`).toEqual([{ voucher_id: row!.id, role: "datev-export" }]);
+  });
+
+  it.each([
+    { moment: "vor dem ersten Dateianhang", lock: 72439, accepted: true },
+    { moment: "während der letzten Fortschrittsmeldung", lock: 72440, accepted: true },
+    { moment: "während der Fertigmeldung in der Transaktion", lock: 72441, accepted: true },
+    { moment: "während PostgreSQL den Commit ausführt", lock: 72442, accepted: false },
+  ])("ordnet den Abbruch $moment korrekt ein (Nachprüfung #1107)", async ({ lock, accepted }) => {
+    const voucherId = await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await sev.analyseSevdeskExport(exportZip("SKR03"), NAME);
+    await sql`create function test_1107_warte_auf_abbruch() returns trigger language plpgsql as $$
+      begin
+        if new.status = 'laeuft' and not (new.progress->'sevdeskExport' ? 'note') then
+          perform pg_advisory_xact_lock(72439);
+        elsif new.status = 'laeuft' and new.progress->'sevdeskExport' ? 'note' then
+          perform pg_advisory_xact_lock(72440);
+        elsif new.status = 'fertig' then
+          perform pg_advisory_xact_lock(72441);
+        end if;
+        return new;
+      end
+    $$`;
+    await sql`create trigger test_1107_warte_auf_abbruch before update on lexoffice_imports
+      for each row execute function test_1107_warte_auf_abbruch()`;
+    await sql`create function test_1107_warte_beim_commit() returns trigger language plpgsql as $$
+      begin
+        perform pg_advisory_xact_lock(72442);
+        return new;
+      end
+    $$`;
+    await sql`create constraint trigger test_1107_warte_beim_commit
+      after update on lexoffice_imports deferrable initially deferred for each row
+      when (new.status = 'fertig') execute function test_1107_warte_beim_commit()`;
+    try {
+      const probe = await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(${lock})`;
+        const id = await sev.startSevdeskExportImport(actor);
+        for (let i = 0; i < 100; i += 1) {
+          const [row] = await tx`select exists(select 1 from pg_locks where locktype = 'advisory' and objid = ${lock} and not granted) as wartet`;
+          if (row!.wartet) break;
+          if (i === 99) throw new Error("Der Lauf erreichte den getesteten Zeitpunkt nicht.");
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect((await sev.sevdeskExportImportStatus(id))?.status).toBe("laeuft");
+        return { id, cancelled: sev.cancelSevdeskExportImport(id) };
+      });
+      const { id, cancelled } = probe;
+      await expect.poll(async () => (await sev.sevdeskExportImportStatus(id))?.status).not.toBe("laeuft");
+      expect(cancelled).toBe(accepted);
+      const files = accepted ? 0 : 1;
+      expect(await sev.sevdeskExportImportStatus(id)).toMatchObject({
+        status: accepted ? "abgebrochen" : "fertig",
+        progress: { files },
+        sevdeskExport: { ergaenzteApiDateien: files },
+      });
+      expect(await counts()).toMatchObject({ vouchers: 0, files, archived: accepted ? 0 : 2, bookings: accepted ? 0 : 3 });
+      expect(await sql`select role, state from legacy_file_states where voucher_id = ${voucherId}`).toEqual(
+        accepted ? [] : [{ role: "datev-export", state: "nachgeladen" }],
+      );
+      expect(sev.cancelSevdeskExportImport(id)).toBe(false);
+    } finally {
+      await sql`drop trigger test_1107_warte_beim_commit on lexoffice_imports`;
+      await sql`drop function test_1107_warte_beim_commit()`;
+      await sql`drop trigger test_1107_warte_auf_abbruch on lexoffice_imports`;
+      await sql`drop function test_1107_warte_auf_abbruch()`;
+    }
+  });
+
+  it("rollt bei einem Fehler am Abschluss auch angehängte Dateien zurück (Review #1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await sql`alter table lexoffice_imports add constraint test_1107_abschlussmeldung
+      check (source <> 'sevdesk-export' or status <> 'fertig')`;
+    try {
+      const result = await run(exportZip("SKR03"));
+      const actual = await counts();
+      expect(result).toMatchObject({ status: "fehler", progress: { files: 0 } });
+      expect(actual).toMatchObject({ vouchers: 0, files: 0, archived: 0, bookings: 0 });
+      expect(result.sevdeskExport?.ergaenzteApiDateien).toBe(0);
+    } finally {
+      await sql`alter table lexoffice_imports drop constraint test_1107_abschlussmeldung`;
+    }
+  });
+
+  function exportMitEinemBild(bytes: Uint8Array) {
+    const xml = fixture("buchhaltung-2.0/document-rechnungsausgang.xml");
+    const name = fileNamesOf(xml).find((s) => s.includes("_Rechnung_XX-1111111111_"))!;
+    return zip({
+      [STAPEL]: strToU8([kopf, spalten, rechnung].join("\n")),
+      "DATEV_Rechnungsausgang_20240101_20241231.zip": zip({ "document.xml": xml, [name]: bytes }),
+    });
+  }
+
+  it("meldet ein leeres Belegbild und übernimmt später die reparierte Datei (#1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    const leer = await run(exportMitEinemBild(new Uint8Array()));
+    expect(leer.progress.files).toBe(0);
+    expect(leer.sevdeskExport?.hints).toContainEqual(expect.stringMatching(/XX-1111111111.*leer/i));
+    const repariert = await run(exportZip("SKR03"));
+    expect(repariert.progress.files).toBe(1);
+    expect(await counts()).toMatchObject({ vouchers: 0, files: 1 });
+  });
+
+  it("archiviert ein DATEV-Bild, lässt die PDF-Übernahme einer offenen Ausgangsrechnung aber gesperrt (#1107)", async () => {
+    const id = await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15", "einnahme", "open");
+    const ergebnis = await run(exportMitEinemBild(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 37])));
+    expect(ergebnis.progress.files).toBe(1);
+    expect(await lex.legacyVoucherDetail(id)).toMatchObject({ files: [{ role: "datev-export", mimeType: "image/jpeg" }] });
+    const post = (await open.openLegacyItems("2024-12-31")).find((item) => item.id === id);
+    expect(post).toMatchObject({ blocker: expect.stringMatching(/keine Datei|PDF/) });
+  });
+
+  it("meldet nach einem zurückgerollten Import keine angehängten Bilder (#1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await apiBeleg("Voucher/02", "1111111111111111112", "2024-01-15", "ausgabe");
+    // Simuliert eine Schreibstörung am zweiten Bild nach dem ersten Anhang.
+    await sql`alter table lexoffice_voucher_files add constraint test_1107_zweites_bild check (filename not like '%Ausgabebeleg%')`;
+    const bytes = exportZip("SKR03");
+    try {
+      const fehlgeschlagen = await run(bytes);
+      expect(fehlgeschlagen).toMatchObject({ status: "fehler", progress: { files: 0 }, sevdeskExport: { ergaenzteApiDateien: 0 } });
+      expect(await counts()).toMatchObject({ vouchers: 0, files: 0, archived: 0, bookings: 0 });
+    } finally {
+      await sql`alter table lexoffice_voucher_files drop constraint test_1107_zweites_bild`;
+    }
+    expect((await run(bytes)).progress.files).toBe(2);
   });
 
   it.each(["SKR03", "SKR04"] as const)(

@@ -1,4 +1,6 @@
-import { heikleDateien } from "../pr-regeln/regel.ts";
+import werkbank from "../../.github/werkbank.json" with { type: "json" };
+
+const heiklePfade = werkbank.heikel.map((muster) => new RegExp(muster));
 
 /*
  * Vorschlag für die Rangliste der offenen Pull Requests (Skill `prs-abarbeiten`, Schritt 2) aus dem, was sich ohne
@@ -89,7 +91,7 @@ export function selbstpruefungAktuell(kommentare: Kommentar[], head: string): bo
 export function lage(pr: PullRequest, maintainer: string[]): Lage {
   const { ci: stand, rot } = ci(pr.statusCheckRollup);
   const dateien = pr.files.map((f) => f.path);
-  const heikel = heikleDateien(dateien).length > 0;
+  const heikel = dateien.some((datei) => !datei.endsWith(".md") && heiklePfade.some((pfad) => pfad.test(datei)));
   const neu = migrationen(pr.files);
   const letzterCommit =
     pr.commits

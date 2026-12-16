@@ -1,14 +1,12 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
-import { listContacts } from "../modules/stammdaten/index.ts";
+import { contactsLastUsed, listContacts, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   createRecurring,
   deleteRecurring,
   getRecurring,
-  invoiceForDate,
   listRecurring,
   recurringInputSchema,
   runDueRecurring,
@@ -20,12 +18,18 @@ import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
 async function formContext() {
-  const [company, textBlocks, units] = await Promise.all([loadCompany(), listTextBlocks(), listUnits()]);
+  const [company, textBlocks, units, contacts, lastUsed] = await Promise.all([
+    loadCompany(),
+    listTextBlocks(),
+    listUnits(),
+    listContacts(),
+    contactsLastUsed("kunde"),
+  ]);
   return {
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
     /** Eigene Einheiten (#748), ohne archivierte */
     units: units.filter((unit) => !unit.archivedAt).map((unit) => unit.label),
-    contacts: (await listContacts()).map((c) => ({
+    contacts: contacts.map((c) => ({
       id: c.id,
       name: c.name,
       ort: c.ort,
@@ -35,6 +39,7 @@ async function formContext() {
       ustId: c.ustId,
       isCustomer: c.isCustomer,
       isSupplier: c.isSupplier,
+      lastUsed: lastUsed.get(c.id) ?? null,
     })),
     defaults: { paymentTermDays: company.paymentTermDays, format: company.defaultFormat, kleinunternehmer: company.kleinunternehmer },
     today: today(),
@@ -55,10 +60,8 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getRecurring(data);
     if (!result) throw notFound();
-    // Vorschau der nächsten Rechnung mit ersetzten Platzhaltern
     return {
       ...result,
-      preview: invoiceForDate(result.recurring, result.recurring.nextDate),
       sevdesk: await sevdeskRecurringOrigin(result.recurring.id),
       fastbill: await fastbillRecurringOrigin(result.recurring.id),
       ...(await formContext()),

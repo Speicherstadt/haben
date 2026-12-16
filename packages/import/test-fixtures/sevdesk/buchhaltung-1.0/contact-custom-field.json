@@ -1,0 +1,93 @@
+{
+  "ContactCustomField": {
+    "objects": [
+      {
+        "id": "401",
+        "objectName": "ContactCustomField",
+        "create": "2024-02-01T10:00:00+01:00",
+        "update": "2024-02-01T10:00:00+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "contact": {
+          "id": "8001",
+          "objectName": "Contact"
+        },
+        "contactCustomFieldSetting": {
+          "id": "451",
+          "objectName": "ContactCustomFieldSetting"
+        },
+        "value": "<anon>"
+      },
+      {
+        "id": "402",
+        "objectName": "ContactCustomField",
+        "create": "2024-02-01T10:00:00+01:00",
+        "update": "2024-02-01T10:00:00+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "contact": {
+          "id": "8001",
+          "objectName": "Contact"
+        },
+        "contactCustomFieldSetting": {
+          "id": "452",
+          "objectName": "ContactCustomFieldSetting"
+        },
+        "value": ""
+      },
+      {
+        "id": "403",
+        "objectName": "ContactCustomField",
+        "create": "2024-02-01T10:00:00+01:00",
+        "update": "2024-02-01T10:00:00+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "contact": {
+          "id": "8002",
+          "objectName": "Contact"
+        },
+        "contactCustomFieldSetting": {
+          "id": "459",
+          "objectName": "ContactCustomFieldSetting"
+        },
+        "value": "<anon>"
+      }
+    ]
+  },
+  "ContactCustomFieldSetting": {
+    "objects": [
+      {
+        "id": "451",
+        "objectName": "ContactCustomFieldSetting",
+        "create": "2024-01-15T10:00:00+01:00",
+        "update": "2024-01-15T10:00:00+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "name": "<anon>",
+        "identifier": "<anon>",
+        "description": "<anon>"
+      },
+      {
+        "id": "452",
+        "objectName": "ContactCustomFieldSetting",
+        "create": "2024-01-15T10:00:00+01:00",
+        "update": "2024-01-15T10:00:00+01:00",
+        "sevClient": {
+          "id": "1",
+          "objectName": "SevClient"
+        },
+        "name": "<anon>",
+        "identifier": "<anon>",
+        "description": null
+      }
+    ]
+  }
+}

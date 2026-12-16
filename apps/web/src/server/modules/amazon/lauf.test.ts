@@ -91,4 +91,17 @@ describe.skipIf(!testDatabaseUrl)("Amazon Lauf im Hintergrund (Postgres)", () =>
     expect(stand.laeuft).toBe(false);
     expect(stand.meldungen).toEqual([{ tone: "danger", text: expect.stringMatching(/nicht eingerichtet/) }]);
   });
+
+  it("die Meldungen eines beendeten Laufs bleiben bis „Meldungen schließen“ für genau diesen Lauf (#2209)", async () => {
+    const { gestartet } = amazon.amazonLaufStarten(actor);
+    await amazon.amazonLaufBeendet();
+    // Jede Abfrage bekommt sie, nicht nur die erste
+    expect(amazon.amazonLaufStand()?.meldungen).toHaveLength(1);
+    expect(amazon.amazonLaufStand()?.meldungen).toHaveLength(1);
+    // Das Schließen der Meldungen eines anderen, älteren Laufs lässt sie stehen
+    amazon.amazonLaufMeldungenSchliessen("2000-01-01T00:00:00.000Z");
+    expect(amazon.amazonLaufStand()?.meldungen).toHaveLength(1);
+    amazon.amazonLaufMeldungenSchliessen(gestartet);
+    expect(amazon.amazonLaufStand()).toMatchObject({ laeuft: false, meldungen: [] });
+  });
 });

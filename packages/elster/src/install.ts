@@ -15,10 +15,10 @@ import { ericLibraryPath, ericPluginPath } from "./eric.ts";
 
 /**
  * Neueste für Echtfälle freigegebene ERiC-Version; neuere stehen im Entwicklerbereich von ELSTER. Haben arbeitet mit
- * ERiC 43 bis 45. 45.1.5.0 ist ein BETA-Release: Senden geht damit nur mit Testmerker (ERiC-Entwicklerhandbuch,
- * Kap. 5.4.3); auf 45 hebt man mit dem Hauptrelease 45.2 (Kap. 2.3).
+ * ERiC 43 bis 45. Ein Release „.1“ im Herbst ist BETA (Senden nur mit Testmerker, ERiC-Entwicklerhandbuch, Kap. 5.4.3);
+ * gehoben wird auf das Hauptrelease nach einer Testübermittlung (#2271: 45.2.6.0).
  */
-export const DEFAULT_ERIC_VERSION = "44.3.6.0";
+export const DEFAULT_ERIC_VERSION = "45.2.6.0";
 export const ERIC_DOWNLOAD_BASE = "https://download.elster.de/download/eric";
 /** Infoseite mit der aktuellen Version und den Nutzungsbedingungen */
 export const ERIC_INFO_URL = "https://www.elster.de/elsterweb/entwickler/infoseite/eric";
@@ -45,6 +45,19 @@ export function ericPlatformSupported(workerCommand?: string, platform: string =
 
 export function isEricVersion(version: string): boolean {
   return /^\d{2,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version);
+}
+
+/**
+ * Version, die das Feld zum Herunterladen vorschlägt: die Vorgabe, außer die eingerichtete ist gleich oder neuer (etwa
+ * von Hand eine Version aus dem Entwicklerbereich). Eine ältere eingerichtete Version schlüge sonst sich selbst vor, und
+ * „Neu herunterladen“ lüde sie noch einmal statt der Vorgabe.
+ */
+export function vorgeschlageneEricVersion(installiert: string | null, vorgabe: string = DEFAULT_ERIC_VERSION): string {
+  if (!installiert || !isEricVersion(installiert)) return vorgabe;
+  const teile = (v: string) => v.split(".").map(Number);
+  const [a, b] = [teile(installiert), teile(vorgabe)];
+  const unterschied = a.findIndex((n, i) => n !== b[i]);
+  return unterschied >= 0 && a[unterschied]! < b[unterschied]! ? vorgabe : installiert;
 }
 
 export function ericDownloadUrl(version: string, base = ERIC_DOWNLOAD_BASE): string {

@@ -46,7 +46,9 @@ describe("Konflikt beim Abruf eines Zahlungsdienstleisters", () => {
       ],
     } as unknown as Parameters<typeof anbieterZugaenge>[0];
     const { karten } = kontenkarten({
-      accounts: [{ id: "k1", name: "Stripe", purpose: "zahlungsdienstleister", openCount: 0, providerBalance: 0, lastImport: null }],
+      accounts: [
+        { id: "k1", name: "Stripe", purpose: "zahlungsdienstleister", openCount: 0, providerBalance: 0, providerBalanceSince: null, lastImport: null },
+      ],
       zugaenge: anbieterZugaenge(mitKonflikt, JETZT, 14),
       konflikte: [konflikt],
       jetzt: JETZT,

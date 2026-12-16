@@ -1,11 +1,11 @@
-import { leistungNichtAusgefuehrt, leistungsdatum, vorsteuerAusgleichPosting, type TaxCode, type TaxShare } from "@haben/core";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { leistungNichtAusgefuehrt, leistungsdatum, vorsteuerAusgleichPosting, type TaxShare } from "@haben/core";
+import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
-import { anteilZumRechnungsdatum, belegTotals, hatFreigabe, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+import { anteilZumRechnungsdatum, belegTotals, customRateOf, fuehrtFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { post } from "../buchhaltung/index.ts";
-
-/** Buchhaltungsrahmen, wie `post` ihn erwartet (Kontenrahmen und Rechtsform der Firma) */
-type Books = Parameters<typeof post>[1];
+import { type Books, freigabeUmkehren, type Gesperrt, jahrGeschlossen, offeneFreigaben, spaeteresJahr } from "./freigabe-journal.ts";
+import type { Beleg13b } from "./steuer13b-anteil.ts";
+import { ausstehend13b, bezahltAmGetrennt, freigabe13bAmAusfuehrung, freigabe13bNachziehen, nachholen13b } from "./steuer13b-freigabe.ts";
 
 /*
  * Vorsteuer aus einem Leistungszeitraum, der beim Buchen noch nicht ausgeführt war (#693): Sie liegt auf dem
@@ -27,38 +27,15 @@ type Books = Parameters<typeof post>[1];
  * Voranmeldung, und das Zwischenkonto endet bei null.
  *
  * Nicht hierher gehören Gutschriften, die bereits Bezahltes erstatten (#786, § 17 Abs. 1 UStG): Ihre Minderung hängt am
- * Ausgleich, nicht an der Ausführung. § 13b, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer haben ihren eigenen
- * Zeitpunkt; vorsteuerWartetAufAusfuehrung (@haben/core) lässt sie deshalb schon nicht auf das Zwischenkonto.
+ * Ausgleich, nicht an der Ausführung. § 13b aus dem Drittland, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer
+ * haben ihren eigenen Zeitpunkt; vorsteuerWartetAufAusfuehrung (@haben/core) lässt sie deshalb schon nicht auf das
+ * Zwischenkonto. § 13b Abs. 1 mit Leistung nach dem Belegmonat parkt Steuer und Vorsteuer zusammen (#2181); dessen
+ * Freigabe steht in steuer13b-freigabe.ts, die öffentlichen Funktionen hier geben dorthin ab.
+ *
+ * Liegt der Tag der Ausführung in einem späteren Jahr als heute, bucht keiner dieser Wege die Freigabe (#2201,
+ * spaeteresJahr); der stündliche Lauf bucht sie an ihrem Tag (freigabe-faellig.ts). Ein Ereignis danach, bevor der Lauf
+ * sie gebucht hat, holt sie zuerst zu ihrem Tag nach.
  */
-
-/** Trägt der Beleg schon eine wirksame Freigabe (ein Storno zählt nicht)? */
-async function schonFreigegeben(tx: Tx, documentId: string): Promise<boolean> {
-  const [schon] = await tx
-    .select({ id: schema.journalEntries.id })
-    .from(schema.journalEntries)
-    .where(and(eq(schema.journalEntries.sourceType, "freigabe"), eq(schema.journalEntries.sourceId, documentId), isNull(schema.journalEntries.reversesId)));
-  return schon !== undefined;
-}
-
-/** Freigaben des Belegs, die noch stehen: nicht storniert und ohne Gegenbuchung */
-async function offeneFreigaben(tx: Tx, documentId: string) {
-  return await tx
-    .select({
-      id: schema.journalEntries.id,
-      date: schema.journalEntries.date,
-      description: schema.journalEntries.description,
-      kontenrahmen: schema.journalEntries.kontenrahmen,
-    })
-    .from(schema.journalEntries)
-    .where(
-      and(
-        eq(schema.journalEntries.sourceType, "freigabe"),
-        eq(schema.journalEntries.sourceId, documentId),
-        isNull(schema.journalEntries.reversesId),
-        sql`not exists (select 1 from journal_entries r where r.reverses_id = ${schema.journalEntries.id})`,
-      ),
-    );
-}
 
 /**
  * Was zu diesem Beleg noch auf dem Zwischenkonto steht, je Steuersatz, mit dem Vorzeichen der Buchung: bei einer
@@ -70,12 +47,15 @@ async function offeneFreigaben(tx: Tx, documentId: string) {
  * alle Freigaben mit, die Bemessungsgrundlage trägt das Vorzeichen von Soll und Haben, und Sätze ohne Steuer fallen weg.
  * Das ergibt, was noch freizugeben ist; dort, was die Ausgleiche schon gezogen haben. Ein Parameter für beides hätte
  * drei Schalter und eine andere Rechnung der Grundlage, deshalb sind es zwei Abfragen.
+ *
+ * Mit `bis` nur die Buchungen bis zu diesem Tag: der Stand am Tag der Ausführung, ohne das, was ein späteres Ereignis
+ * (etwa eine Aufhebung) wieder auf das Zwischenkonto gelegt hat; das gibt freigabeNachziehen an dessen eigenem Tag frei.
  */
-async function zwischenkontoSaldo(tx: Tx, documentId: string): Promise<TaxShare[]> {
+async function zwischenkontoSaldo(tx: Tx, documentId: string, bis: string | null = null): Promise<TaxShare[]> {
   const rows = await tx.execute<{ tax_code: string | null; bewegt: number; basis: number }>(sql`
     select l.tax_code,
-           sum(l.debit - l.credit)::int as bewegt,
-           sum(case when l.debit <> 0 then coalesce(l.basis, 0) else -coalesce(l.basis, 0) end)::int as basis
+           sum(l.debit - l.credit)::bigint as bewegt,
+           sum(case when l.debit <> 0 then coalesce(l.basis, 0) else -coalesce(l.basis, 0) end)::bigint as basis
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
      where (l.account = ${ZWISCHENKONTEN[0]!} or l.account = ${ZWISCHENKONTEN[1]!})
@@ -85,9 +65,11 @@ async function zwischenkontoSaldo(tx: Tx, documentId: string): Promise<TaxShare[
          or (e.source_type = 'verrechnung' and e.source_id in (select id from document_settlements where document_id = ${documentId}))
          -- Auch Skonto: Es schreibt seinen Anteil vom Zwischenkonto ab, und die Freigabe darf ihn nicht noch einmal ziehen
          or (e.source_type = 'ausbuchung' and e.source_id in (select id from write_offs where document_id = ${documentId})))
+       and (${bis}::date is null or e.date <= ${bis}::date)
      group by l.tax_code`);
+  const customRate = await customRateOf(tx, documentId);
   return [...rows].flatMap((r) => {
-    const rate = satzZumSchluessel(r.tax_code);
+    const rate = satzZumSchluessel(r.tax_code, customRate);
     const tax = Number(r.bewegt);
     return rate === null || tax === 0 ? [] : [{ rate, base: Number(r.basis), tax }];
   });
@@ -102,7 +84,9 @@ interface FreigabeBeleg {
 
 /**
  * Bucht eine Freigabe vom Zwischenkonto auf die Vorsteuer. `anteile` mit dem Vorzeichen des Ausgleichs: negativ heißt
- * frei, die Buchung geht dann Haben Zwischenkonto, Soll Vorsteuer.
+ * frei, die Buchung geht dann Haben Zwischenkonto, Soll Vorsteuer. Ob ihr Tag schon gebucht werden darf, prüft der
+ * Aufrufer: Eine Freigabe zur Ausführung in einem späteren Jahr wartet (#2201), eine am Tag eines Ereignisses nicht, denn
+ * das Ereignis selbst steht schon in seinem Jahr.
  */
 async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: string, anteile: TaxShare[], zumRechnungsdatum = false) {
   return await post(tx, books, {
@@ -117,89 +101,55 @@ async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: st
 /** Der Stand des Zwischenkontos als Freigabe: umgekehrte Richtung des Parkens */
 const alsFreigabe = (stand: TaxShare[]): TaxShare[] => stand.map((a) => ({ rate: a.rate, base: -a.base, tax: -a.tax }));
 
-/** Dreht eine einzelne Freigabe mit ihren Zeilen um, am übergebenen Tag */
-async function freigabeUmkehren(
-  tx: Tx,
-  books: Books,
-  documentId: string,
-  freigabe: { id: string; description: string | null; date: string },
-  am: string,
-): Promise<void> {
-  const zeilen = await tx
-    .select({
-      account: schema.journalLines.account,
-      debit: schema.journalLines.debit,
-      credit: schema.journalLines.credit,
-      taxCode: schema.journalLines.taxCode,
-      basis: schema.journalLines.basis,
-    })
-    .from(schema.journalLines)
-    .where(eq(schema.journalLines.entryId, freigabe.id));
-  await post(tx, books, {
-    date: am,
-    description: `Storno: ${freigabe.description ?? "Vorsteuer aus Leistungszeitraum"}`,
-    sourceType: "freigabe",
-    sourceId: documentId,
-    reversesId: freigabe.id,
-    lines: zeilen.map((l) => ({ account: l.account, debit: l.credit, credit: l.debit, taxCode: l.taxCode as TaxCode | null, basis: l.basis })),
-  });
+/**
+ * Was zur Ausführung noch freizugeben ist, wenn ihr Tag bis `bis` liegt: der Stand des Zwischenkontos an diesem Tag. Null
+ * ohne Leistung nach dem Belegdatum, an einem gesperrten Tag (abgeschlossenes Jahr: dann bleibt es beim Ausgleich mit der
+ * Zahlung) und wenn nichts mehr wartet. Nach der Freigabe zum Ausführungsdatum ist der Stand dort null, und daran ändert
+ * sich nachträglich nichts (Aufhebungen wirken an ihrem Tag, #782); übrig bleibt also nur eine Freigabe, die auf ihr Jahr
+ * wartet (#2201). Bucht nichts; die Gutschrift „erstattet bereits Bezahltes“ (#786) schließt der Aufrufer aus.
+ */
+export async function vorsteuerAusstehend(tx: Tx, doc: Beleg13b, bis: string | null, gesperrt: Gesperrt): Promise<{ tag: string; anteile: TaxShare[] } | null> {
+  if (!doc.documentDate) return null;
+  const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
+  if (!leistungNichtAusgefuehrt(angabe)) return null;
+  const am = leistungsdatum(angabe);
+  if ((bis !== null && am > bis) || (await gesperrt(am))) return null;
+  const stand = await zwischenkontoSaldo(tx, doc.id, am);
+  return stand.length === 0 ? null : { tag: am, anteile: alsFreigabe(stand) };
 }
 
-/**
- * Ist das Jahr des Tages abgeschlossen? Dann bucht Haben dort nichts mehr; die Steuer bleibt lieber beim Ausgleich mit
- * der Zahlung, statt die Buchung des Belegs scheitern zu lassen.
- */
-async function jahrGeschlossen(tx: Tx, tag: string): Promise<boolean> {
-  const [geschlossen] = await tx
-    .select({ year: schema.yearClosings.year })
-    .from(schema.yearClosings)
-    .where(eq(schema.yearClosings.year, Number(tag.slice(0, 4))));
-  return geschlossen !== undefined;
+/** Bucht die ausstehende Freigabe zur Ausführung (vorsteuerAusstehend); ein Tag in einem späteren Jahr wartet */
+export async function vorsteuerNachholen(tx: Tx, doc: Beleg13b, books: Books, bis: string | null, gesperrt: Gesperrt): Promise<string | null> {
+  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt);
+  return offen && !spaeteresJahr(offen.tag) ? await freigabeBuchen(tx, books, doc, offen.tag, offen.anteile) : null;
 }
 
 /**
  * Gibt die beim Buchen geparkte Vorsteuer im Monat der Ausführung frei. Liefert die ID der Buchung oder null, wenn es
  * nichts freizugeben gibt: keine Leistung nach dem Belegdatum, keine Steuer auf dem Zwischenkonto, schon freigegeben,
- * oder das Jahr der Ausführung ist abgeschlossen (dann bleibt es beim Ausgleich mit der Zahlung).
+ * das Jahr der Ausführung ist abgeschlossen (dann bleibt es beim Ausgleich mit der Zahlung) oder ihr Tag liegt in einem
+ * späteren Jahr (dann bucht sie der stündliche Lauf, #2201). Die geparkte Steuer nach § 13b gibt steuer13b-freigabe.ts
+ * frei, auch mit Teilleistungen je Monat bei einer Rechnung nach der Leistung (#2182); `bezahltAm` gilt nur dort (bar oder
+ * privat getrennt bezahlt).
  */
-export async function freigabeAmAusfuehrung(
-  tx: Tx,
-  doc: {
-    id: string;
-    documentDate: string | null;
-    serviceFrom: string | null;
-    serviceTo: string | null;
-    invoiceNumber: string | null;
-    supplierName: string | null;
-  },
-  books: Books,
-): Promise<string | null> {
+export async function freigabeAmAusfuehrung(tx: Tx, doc: Beleg13b, books: Books, bezahltAm: string | null = null): Promise<string | null> {
   if (!doc.documentDate) return null;
-  const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
-  // Nur ein Zeitraum nach dem Belegdatum parkt überhaupt; sonst gilt der Belegmonat
-  if (!leistungNichtAusgefuehrt(angabe)) return null;
-  const am = leistungsdatum(angabe);
-
-  const anteile = await zwischenkontoSaldo(tx, doc.id);
-  if (anteile.length === 0) return null;
-
-  // Je Beleg eine Freigabe; ein Storno der Freigabe zählt nicht als Freigabe
-  if (await schonFreigegeben(tx, doc.id)) return null;
-
+  // Zuerst die Buchung selbst: Mit Teilleistungen je Monat parkt § 13b auch bei einer Rechnung nach der Leistung
+  if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bAmAusfuehrung(tx, doc, books, bezahltAm);
   // Abgeschlossenes Jahr: Dann bleibt es beim Ausgleich mit der Zahlung, statt die Buchung des Belegs scheitern zu
   // lassen. Nur dieser eine Fall wird vorher geprüft; ein LedgerError kann auch vom Wechsel des Kontenrahmens oder von
   // geänderten Firmendaten kommen, und der darf nicht stillschweigend eine Buchung verschlucken.
-  if (await jahrGeschlossen(tx, am)) return null;
-
-  return await freigabeBuchen(tx, books, doc, am, alsFreigabe(anteile));
+  return await vorsteuerNachholen(tx, doc, books, null, (tag) => jahrGeschlossen(tx, tag));
 }
 
 /**
  * Dreht die Freigaben beim Storno eines Belegs zurück. Am Tag des Stornos, aber nie vor der Freigabe selbst: Eine
  * Freigabe, die erst mit der Ausführung fällig wäre, wird in ihrem eigenen Monat aufgehoben, damit dort keine Minderung
- * ohne Gegenstück entsteht.
+ * ohne Gegenstück entsteht. Wartet eine Freigabe bis zum Tag des Stornos noch auf den stündlichen Lauf (#2201), wird sie
+ * vorher zu ihrem Tag gebucht: Bis zum Storno stand der Beleg, und seine Vorsteuer gehörte in den Monat der Ausführung.
  */
 export async function freigabeStornieren(tx: Tx, books: Books, documentId: string, stornoAm: string): Promise<number> {
+  await freigabenNachholen(tx, documentId, books, stornoAm, (tag) => jahrGeschlossen(tx, tag));
   let anzahl = 0;
   for (const freigabe of await offeneFreigaben(tx, documentId)) {
     await freigabeUmkehren(tx, books, documentId, freigabe, freigabe.date > stornoAm ? freigabe.date : stornoAm);
@@ -211,8 +161,9 @@ export async function freigabeStornieren(tx: Tx, books: Books, documentId: strin
 /**
  * Zieht die Freigabe nach einer Zahlung oder deren Aufhebung nach: Eine Zahlung vor
  * der Ausführung nimmt die vorausdatierte Freigabe zurück, gibt ihren Anteil an ihrem eigenen Tag frei (das bucht
- * vorsteuer-ausgleich.ts in der Zeile der Zuordnung) und schreibt den Rest wieder zum Ausführungsdatum fest. Kein Lauf im
- * Scheduler: die Voranmeldung soll nicht davon abhängen, wann er gelaufen ist.
+ * vorsteuer-ausgleich.ts in der Zeile der Zuordnung) und schreibt den Rest wieder zum Ausführungsdatum fest. Das hängt
+ * nicht am stündlichen Lauf (freigabe-faellig.ts): Der bucht nur, was auf sein Jahr wartet (#2201), datiert auf dessen
+ * Tag, damit die Voranmeldung nicht davon abhängt, wann er gelaufen ist.
  *
  * Hat sich am Stand nichts geändert — etwa eine Zahlung nach der Ausführung —, bleibt die Freigabe stehen und es
  * entstehen keine Buchungen. Ohne Freigabe (Gutschrift „erstattet bereits Bezahltes“, abgeschlossenes Jahr) passiert
@@ -226,18 +177,19 @@ export async function freigabeStornieren(tx: Tx, books: Books, documentId: strin
 export async function freigabeNachziehen(tx: Tx, documentId: string, books: Books, datum: string): Promise<boolean> {
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate) return false;
+  if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bNachziehen(tx, doc, books, datum);
   const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
   if (!leistungNichtAusgefuehrt(angabe)) return false;
   const am = leistungsdatum(angabe);
-  // Nur Belege mit Freigabe zum Leistungsdatum; die Gutschrift nach § 17 Abs. 1 UStG hat keine
-  if (!(await hatFreigabe(tx, doc.id))) return false;
+  // Nur Belege mit Freigabe zum Leistungsdatum, auch einer wartenden; die Gutschrift nach § 17 Abs. 1 UStG hat keine
+  if (!(await fuehrtFreigabe(tx, doc.id))) return false;
 
-  // Was gerade noch auf dem Zwischenkonto steht.
-  const stand = await zwischenkontoSaldo(tx, doc.id);
-
-  // Nach der Ausführung: den zurückgelegten Stand am Tag des Ereignisses freigeben, nichts rückwirkend. Ist er null,
-  // deckt die Freigabe zum Ausführungsdatum den Rest schon genau — es entstehen keine Buchungen ohne Anlass.
+  // Nach der Ausführung: zuerst eine Freigabe, die noch auf den stündlichen Lauf wartet (#2201), zu ihrem Tag; dann den
+  // zurückgelegten Stand am Tag des Ereignisses freigeben, nichts rückwirkend. Ist er null, deckt die Freigabe zum
+  // Ausführungsdatum den Rest schon genau — es entstehen keine Buchungen ohne Anlass.
   if (datum >= am) {
+    await vorsteuerNachholen(tx, doc, books, datum, (tag) => jahrGeschlossen(tx, tag));
+    const stand = await zwischenkontoSaldo(tx, doc.id);
     if (stand.length === 0) return true;
     await freigabeBuchen(tx, books, doc, datum, alsFreigabe(stand));
     return true;
@@ -245,9 +197,11 @@ export async function freigabeNachziehen(tx: Tx, documentId: string, books: Book
 
   // 1. Die Freigaben zum Ausführungsdatum zurücknehmen, in ihrem eigenen Monat: Sie deckten den Stand von vor diesem
   //    Ereignis. Rückwirkend gemindert wird dabei nichts — Aufhebung und neue Freigabe stehen am selben Tag. Die Freigaben
-  //    zum Rechnungsdatum (früher datiert) bleiben stehen; ihr Monat kann schon gemeldet sein.
+  //    zum Rechnungsdatum (früher datiert) bleiben stehen; ihr Monat kann schon gemeldet sein. Ebenso eine Freigabe nach
+  //    der Ausführung: Ein Ereignis nach ihr (etwa eine Aufhebung) hat sie an seinem Tag gebucht, sie gleicht dessen
+  //    Umbuchung im selben Monat aus und bleibt dort (#2202, wie bei § 13b in steuer13b-freigabe.ts)
   for (const freigabe of await offeneFreigaben(tx, doc.id)) {
-    if (freigabe.date >= am) await freigabeUmkehren(tx, books, doc.id, freigabe, freigabe.date);
+    if (freigabe.date === am) await freigabeUmkehren(tx, books, doc.id, freigabe, freigabe.date);
   }
 
   // 2. Vorkasse vor dem Rechnungsdatum: Der Ausgleich hat nichts gezogen, weil die Rechnung noch nicht vorlag
@@ -264,11 +218,33 @@ export async function freigabeNachziehen(tx: Tx, documentId: string, books: Book
     }
   }
 
-  // 3. Was jetzt wartet, wieder zum Ausführungsdatum freigeben
+  // 3. Was jetzt wartet, wieder zum Ausführungsdatum freigeben (liegt es in einem späteren Jahr, später im Lauf)
   const rest = await zwischenkontoSaldo(tx, doc.id);
-  if (rest.length === 0) return true;
+  if (rest.length === 0 || spaeteresJahr(am)) return true;
   if (await jahrGeschlossen(tx, am)) return true;
 
   await freigabeBuchen(tx, books, doc, am, alsFreigabe(rest));
   return true;
+}
+
+/**
+ * Bucht die Freigaben dieses Belegs, deren Tag bis `bis` liegt und die noch ausstehen: vor allem die, die auf ihr Jahr
+ * gewartet haben (#2201). Für die Vorsteuer aus #693 und die Steuer nach § 13b (#2181, #2182); nichts bei Belegen, die
+ * ihre Steuer nicht über Freigaben führen (fuehrtFreigabe). Ein Tag in einem späteren Jahr als heute wartet weiter.
+ * Liefert die Zahl der Buchungen.
+ */
+export async function freigabenNachholen(tx: Tx, documentId: string, books: Books, bis: string, gesperrt: Gesperrt): Promise<number> {
+  const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
+  if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return 0;
+  if ((await parkart(tx, doc.id)) === "13b") return (await nachholen13b(tx, doc, books, bis, gesperrt, bezahltAmGetrennt(doc))).length;
+  return (await vorsteuerNachholen(tx, doc, books, bis, gesperrt)) ? 1 : 0;
+}
+
+/** Würde freigabenNachholen für diesen Beleg bis `bis` jetzt etwas buchen? Bucht nichts, sperrt nichts */
+export async function freigabenAusstehend(tx: Tx, documentId: string, bis: string, gesperrt: Gesperrt): Promise<boolean> {
+  const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
+  if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return false;
+  if ((await parkart(tx, doc.id)) === "13b") return (await ausstehend13b(tx, doc, bis, gesperrt, bezahltAmGetrennt(doc))).some((o) => !spaeteresJahr(o.tag));
+  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt);
+  return offen !== null && !spaeteresJahr(offen.tag);
 }

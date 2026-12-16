@@ -102,4 +102,19 @@ describe.skipIf(!testDatabaseUrl)("Vorgang gegen Buchung, Randfälle (Postgres)"
       expect(await vorgang.vorgangZeilen(2026)).toEqual([]);
       expect(await vorgang.vorgangZeilen(2027)).toEqual([]);
     }, 30_000);
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "%s: Zahlung über ein Bankkonto mit eigenem Sachkonto (#1853) ohne Abweichung",
+    async (kontenrahmen) => {
+      await reset(kontenrahmen);
+      await sql`insert into bank_accounts (name, iban, bank_ledger_index) values ('Girokonto', 'DE12120300001234567890', 5)`;
+      const r = await rechnung("2026-11-10");
+      await zahlung(r.id, r.number!, 119_000, "2026-11-20");
+      const [zeile] = await sql`select l.account from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'allocation' and l.debit = 119000`;
+      expect(zeile!.account).toBe(kontenrahmen === "SKR03" ? "1205" : "1805");
+      expect(await vorgang.vorgangZeilen(2026)).toEqual([]);
+    },
+    30_000,
+  );
 });

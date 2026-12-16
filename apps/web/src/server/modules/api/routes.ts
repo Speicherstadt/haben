@@ -8,11 +8,17 @@ import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from 
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
-import { createServiceEntryHandler, deleteServiceEntryHandler, getServiceEntryHandler, listServiceEntriesHandler } from "./leistungen.ts";
-import { serviceEntryQuerySchema } from "./leistungen-schemas.ts";
+import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
+import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
+import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
+import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
+import { DELIVERY_NOTE_ROUTES } from "./delivery-notes.ts";
+import { SERVICE_ENTRY_ROUTES } from "./leistungen.ts";
 import { createQuoteHandler, deleteQuoteHandler, getQuoteHandler, listQuotesHandler, updateQuoteHandler } from "./quotes.ts";
 import { quoteQuerySchema } from "./quotes-schemas.ts";
+import { QUOTE_INVOICE_ROUTES } from "./quote-invoice.ts";
 import { RECURRING_INVOICE_ROUTES } from "./recurring-invoices.ts";
+import { OVERVIEW_ROUTES } from "./uebersicht.ts";
 import { DOCUMENT_MEDIA_TYPES, documentQuerySchema } from "./belege-schemas.ts";
 import { contactQuerySchema, invoiceQuerySchema } from "./schemas.ts";
 
@@ -25,14 +31,10 @@ export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /** Datei-Upload: Grenze des Bodys und was der Endpunkt annimmt; Router und OpenAPI-Beschreibung lesen dasselbe */
 export interface Multipart {
-  /** Höchstens so viele Bytes */
-  limit: number;
-  /** Felder, in denen die Datei kommen darf (eine Datei je Anfrage) */
-  fields: readonly string[];
-  /** Medientypen der Datei für die OpenAPI-Beschreibung; Haben erkennt den Typ am Inhalt */
-  mediaTypes: readonly string[];
-  /** Die Formate in Worten, etwa „PDF, Bild oder E-Rechnungs-XML“ */
-  formats: string;
+  limit: number /** Höchstens so viele Bytes */;
+  fields: readonly string[] /** Felder, in denen die Datei kommen darf (eine Datei je Anfrage) */;
+  mediaTypes: readonly string[] /** Medientypen der Datei für die OpenAPI-Beschreibung; Haben erkennt den Typ am Inhalt */;
+  formats: string /** Die Formate in Worten, etwa „PDF, Bild oder E-Rechnungs-XML“ */;
 }
 
 export interface ApiRoute {
@@ -42,14 +44,14 @@ export interface ApiRoute {
   scope: TokenScope;
   summary: string;
   description?: string;
-  tag: "Kontakte" | "Rechnungen" | "Angebote" | "Belege" | "Artikel" | "Leistungen" | "Bank";
+  tag: "Kontakte" | "Rechnungen" | "Angebote" | "Auftragsbestätigungen" | "Lieferscheine" | "Belege" | "Artikel" | "Leistungen" | "Bank" | "Übersicht";
   query?: z.ZodObject;
   /** Name in requestSchemas */
   requestBody?: string;
   /** Body als multipart/form-data statt JSON */
   multipart?: Multipart;
-  /** Status → Name in responseSchemas (null: ohne Inhalt) und Beschreibung */
-  responses: Record<number, { schema: string | null; description: string }>;
+  /** Status → Name in responseSchemas (null: ohne Inhalt oder eine Datei vom Typ mediaType) und Beschreibung */
+  responses: Record<number, { schema: string | null; mediaType?: string; description: string }>;
   /** Fehler, die nur dieser Endpunkt kennt: Status → Beschreibung */
   errors?: Record<number, string>;
   handler: Handler;
@@ -126,8 +128,14 @@ export const API_ROUTES: ApiRoute[] = [
     handler: createInvoiceHandler,
   },
   ...RECURRING_INVOICE_ROUTES,
+  ...QUOTE_INVOICE_ROUTES,
   ...INVOICE_FINALIZE_ROUTES,
+  ...EXTERNAL_INVOICE_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
+  ...INVOICE_PDF_ROUTES,
+  ...ORDER_CONFIRMATION_ROUTES,
+  ...CONFIRMATION_INVOICE_ROUTES,
+  ...DELIVERY_NOTE_ROUTES,
   {
     method: "GET",
     path: "/rechnungen/{id}",
@@ -190,6 +198,7 @@ export const API_ROUTES: ApiRoute[] = [
     errors: { 422: "Den Kontakt gibt es nicht, oder er ist kein Kunde" },
     handler: createQuoteHandler,
   },
+  ...QUOTE_PDF_ROUTES,
   {
     method: "GET",
     path: "/angebote/{id}",
@@ -311,55 +320,10 @@ export const API_ROUTES: ApiRoute[] = [
     description: "Nur die genannten Felder ändern sich. Ein leeres Objekt gibt den Artikel zurück.",
     requestBody: "ArticlePatch",
     responses: { 200: { schema: "Article", description: "Der Artikel nach der Änderung" } },
-    errors: { 422: "Die Einheit ist in Haben nicht bekannt" },
+    errors: { 422: "Die Einheit ist in Haben nicht bekannt oder der neue Einzelpreis liegt unter einem festen Kundenrabatt" },
     handler: updateArticleHandler,
   },
-  {
-    method: "GET",
-    path: "/leistungen",
-    scope: "leistungen:lesen",
-    tag: "Leistungen",
-    summary: "Leistungseinträge auflisten",
-    description: "Die neuesten Arbeitstage zuerst; mit contactId, from und to eingrenzen.",
-    query: serviceEntryQuerySchema,
-    responses: { 200: { schema: "ServiceEntryList", description: "Eine Seite Einträge" } },
-    handler: listServiceEntriesHandler,
-  },
-  {
-    method: "POST",
-    path: "/leistungen",
-    scope: "leistungen:schreiben",
-    tag: "Leistungen",
-    summary: "Leistungseintrag anlegen",
-    description:
-      "Legt einen Zeiteintrag für einen Kunden an. Der Stundensatz kommt vom Kunden, wenn der Aufruf keinen mitbringt, und bleibt als Kopie am Eintrag. " +
-      "Mit source und externalId (z. B. kimai und die Nummer der Zeile) idempotent: Gibt es die Kennung schon, wird der Eintrag aktualisiert und mit 200 zurückgegeben, statt zu verdoppeln.",
-    requestBody: "ServiceEntryCreate",
-    responses: {
-      201: { schema: "ServiceEntry", description: "Angelegt; Location zeigt auf den Eintrag" },
-      200: { schema: "ServiceEntry", description: "Diese Kennung gab es schon; der Eintrag ist aktualisiert" },
-    },
-    errors: { 422: "Den Kontakt gibt es nicht, er ist kein Kunde oder er ist archiviert" },
-    handler: createServiceEntryHandler,
-  },
-  {
-    method: "GET",
-    path: "/leistungen/{id}",
-    scope: "leistungen:lesen",
-    tag: "Leistungen",
-    summary: "Leistungseintrag lesen",
-    responses: { 200: { schema: "ServiceEntry", description: "Der Eintrag" } },
-    handler: getServiceEntryHandler,
-  },
-  {
-    method: "DELETE",
-    path: "/leistungen/{id}",
-    scope: "leistungen:schreiben",
-    tag: "Leistungen",
-    summary: "Leistungseintrag löschen",
-    responses: { 204: { schema: null, description: "Gelöscht" } },
-    handler: deleteServiceEntryHandler,
-  },
+  ...SERVICE_ENTRY_ROUTES,
   {
     method: "GET",
     path: "/bankquellen",
@@ -390,4 +354,5 @@ export const API_ROUTES: ApiRoute[] = [
     },
     handler: createBankImportHandler,
   },
+  ...OVERVIEW_ROUTES,
 ];

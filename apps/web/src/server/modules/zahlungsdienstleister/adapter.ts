@@ -72,6 +72,13 @@ export interface Fenster {
  * Adapter mit seinen Schemas, auch beim Lesen.
  */
 export interface PspAdapter<Zugang = unknown, Config = unknown> {
+  /** Anmeldung mit Weiterleitung, gemeinsam für alle Anbieter. Geheimnisse bleiben serverseitig. */
+  oauth?: {
+    adresse(eingabe: Record<string, string>, config: Config, state: string): string;
+    abschliessen(eingabe: Record<string, string>, config: Config, code: string, now: Date): Promise<Zugang>;
+  };
+  /** Erneuert ablaufende Token und Signaturschlüssel vor dem Abruf. Die Anbindung speichert das Ergebnis verschlüsselt. */
+  zugangErneuern?(zugang: Zugang, config: Config, now: Date): Promise<{ zugang: Zugang; gueltigBis: Date }>;
   provider: string;
   /** Name für Meldungen und Oberfläche */
   name: string;

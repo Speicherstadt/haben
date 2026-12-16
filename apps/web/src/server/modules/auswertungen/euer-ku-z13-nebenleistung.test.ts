@@ -60,6 +60,20 @@ describe.skipIf(!testDatabaseUrl)("Belegte USt-Erstattungszinsen nachrichtlich i
     expect(await figures(2026)).toEqual({ z12: 1_200, z13: 1_200, z16: 0, z18: 5_000, gewinn: 6_200, gesamtumsatz: 0 });
   });
 
+  it("ordnet Zahlungen für nicht steuerbaren Schadensersatz der KU-Zeile 13 zu", async () => {
+    const f = await fixture();
+    const invoice = await f.invoice("nicht_steuerbar", 25_000, 0);
+    const transactionId = await f.transaction(25_000);
+    const kind = "invoice";
+    const [allocation] =
+      await sql`insert into allocations (transaction_id, invoice_id, kind, amount) values (${transactionId}, ${invoice}, ${kind}, 25000) returning id`;
+    await f.journal("allocation", allocation!.id as string, [
+      { account: "1200", debit: 25_000, credit: 0, taxCode: null },
+      { account: "2742", debit: 0, credit: 25_000, taxCode: null },
+    ]);
+    expect(await figures(2026)).toEqual({ z12: 25_000, z13: 25_000, z16: 0, z18: 0, gewinn: 25_000, gesamtumsatz: 0 });
+  });
+
   it("eine Aufhebung im Folgejahr verändert das vorher gespeicherte Vorjahresergebnis nicht", async () => {
     const f = await fixture();
     await interest(await f.transaction(1_200, "2026-12-30"));
@@ -73,6 +87,44 @@ describe.skipIf(!testDatabaseUrl)("Belegte USt-Erstattungszinsen nachrichtlich i
       after: { z12: 1_200, z13: 1_200, z16: 0, z18: 0, gewinn: 1_200, gesamtumsatz: 0 },
       next: { z12: -1_200, z13: -1_200, z16: 0, z18: 0, gewinn: -1_200, gesamtumsatz: 0 },
     });
+  });
+
+  it("Cashback als direkte nicht steuerbare Einnahme zählt in Zeilen 12 und 13 und mindert beide am Aufhebungstag (#2374)", async () => {
+    const f = await fixture("SKR04", "soll");
+    const transactionId = await f.transaction(25, "2026-12-30");
+    await bank.allocate("ku-z13-test", { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "kartenCashback", steuersatz: 0 } });
+    expect((await turnover.gesamtumsatzForYear(2026)).items).toContainEqual(
+      expect.objectContaining({ transactionId, occurredOn: "2026-12-30", net: 25, decision: "excluded", nonTaxableIncome: true }),
+    );
+    const before = await figures(2026);
+    const [allocation] = await sql`select id from allocations where transaction_id = ${transactionId}`;
+    await bank.reverseAllocation("ku-z13-test", allocation!.id, "2027-01-05");
+    expect(before).toEqual({ z12: 25, z13: 25, z16: 0, z18: 0, gewinn: 25, gesamtumsatz: 0 });
+    expect(await figures(2026)).toEqual(before);
+    expect(await figures(2027)).toEqual({ z12: -25, z13: -25, z16: 0, z18: 0, gewinn: -25, gesamtumsatz: 0 });
+  });
+
+  it("weist belegten Schadenersatz auch in der Kleinunternehmer-EÜR 2024 nachrichtlich aus", async () => {
+    const f = await fixture();
+    await sql`update company set journal_ab=2024`;
+    const transactionId = await f.transaction(25, "2024-12-30");
+    await bank.allocate("ku-z13-test", { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 } });
+    const euer = await annual.euerYear(2024);
+    expect(euer.figures.kleinunternehmer).toBe(25);
+    expect(euer.figures.kleinunternehmerAbzuege).toBe(25);
+    expect(euer.gewinn).toBe(25);
+  });
+
+  it("berücksichtigt die Aufhebung vor einem Bankbuchungstag im Folgejahr auch in Zeile 13", async () => {
+    const { today } = await import("../../today.ts");
+    const reversalDate = today();
+    const year = Number(reversalDate.slice(0, 4));
+    const f = await fixture("SKR04", "soll");
+    const transactionId = await f.transaction(25, `${year + 1}-01-03`);
+    await bank.allocate("ku-z13-test", { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 } });
+    const [allocation] = await sql`select id from allocations where transaction_id = ${transactionId}`;
+    await bank.reverseAllocation("ku-z13-test", allocation!.id, reversalDate);
+    expect(await figures(year)).toEqual({ z12: -25, z13: -25, z16: 0, z18: 0, gewinn: -25, gesamtumsatz: 0 });
   });
 
   it("negative Gegenzeile wirkt an ihrem eigenen Folgemonat statt am Banktag", async () => {

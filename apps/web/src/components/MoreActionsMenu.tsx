@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEventHandler, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./Icon.tsx";
 
 export type ActionMenuItem = {
@@ -6,11 +6,17 @@ export type ActionMenuItem = {
   label: string;
   icon?: IconName;
   disabled?: boolean;
-  /** Linie davor, etwa vor „Alle Verbindungen“ am Ende des Menüs einer Karte */
+  /** Linie davor, etwa vor „Alle Verbindungen“ am Ende des Menüs einer Karte; am ersten Punkt keine */
   trenner?: boolean;
+  /** Gefahr, etwa Löschen: roter Text */
+  danger?: boolean;
   /** ID eines Satzes, der den Punkt beschreibt, etwa warum er gerade gesperrt ist */
   beschreibung?: string;
-  onSelect: () => void;
+  /** Kurzer Satz klein unter dem Punkt, etwa warum er gesperrt ist („Steht schon als Zeile darunter“) */
+  hinweis?: string;
+  /** Ein Link statt einer Aktion, etwa „Original herunterladen“: Der Browser lädt die Datei, onSelect entfällt */
+  href?: string;
+  onSelect?: () => void;
 };
 
 function enabledMenuItems(menu: HTMLElement | null): HTMLElement[] {
@@ -20,11 +26,18 @@ function enabledMenuItems(menu: HTMLElement | null): HTMLElement[] {
 
 /**
  * Lage eines schwebenden Menüs: fest über der Seite, bündig mit der rechten Kante des Auslösers, unter ihm oder, wenn
- * unten der Platz fehlt, über ihm, mit 8px Abstand zum Fenster. Beim Rollen und bei einer Größenänderung rückt es mit;
- * schlösse es dabei, ginge es schon zu, wenn der Browser beim Öffnen den ersten Punkt in den Blick rollt.
+ * unten der Platz fehlt, über ihm, mit 8px Abstand zum Fenster. Passt es auf keiner Seite, rückt es so weit hoch, dass
+ * es unten im Fenster endet. Beim Rollen und bei einer Größenänderung rückt es mit; schlösse es dabei, ginge es schon
+ * zu, wenn der Browser beim Öffnen den ersten Punkt in den Blick rollt. Ändert sich der Inhalt (`stand`), misst es neu.
  */
-function useSchwebendeLage(aktiv: boolean, ausloeser: RefObject<HTMLButtonElement | null>, menu: RefObject<HTMLDivElement | null>): CSSProperties | undefined {
+export function useSchwebendeLage(
+  aktiv: boolean,
+  ausloeser: RefObject<HTMLButtonElement | null>,
+  menu: RefObject<HTMLDivElement | null>,
+  stand?: unknown,
+): CSSProperties | undefined {
   const [lage, setLage] = useState<CSSProperties | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `stand` löst nur das neue Messen aus, gelesen wird er nicht
   useLayoutEffect(() => {
     if (!aktiv) return setLage(undefined);
     const ausrichten = () => {
@@ -32,10 +45,11 @@ function useSchwebendeLage(aktiv: boolean, ausloeser: RefObject<HTMLButtonElemen
       if (!knopf) return;
       const breite = menu.current?.offsetWidth ?? 0;
       const hoehe = menu.current?.offsetHeight ?? 0;
-      const unten = knopf.bottom + 4 + hoehe <= window.innerHeight - 8 || knopf.top - 4 - hoehe < 8;
+      const unten = knopf.bottom + 4 + hoehe <= window.innerHeight - 8;
+      const oben = knopf.top - 4 - hoehe >= 8;
       setLage({
         position: "fixed",
-        top: unten ? knopf.bottom + 4 : knopf.top - 4 - hoehe,
+        top: unten ? knopf.bottom + 4 : oben ? knopf.top - 4 - hoehe : Math.max(8, window.innerHeight - 8 - hoehe),
         left: Math.max(8, Math.min(knopf.right - breite, window.innerWidth - breite - 8)),
         right: "auto",
       });
@@ -47,7 +61,7 @@ function useSchwebendeLage(aktiv: boolean, ausloeser: RefObject<HTMLButtonElemen
       window.removeEventListener("scroll", ausrichten, { capture: true });
       window.removeEventListener("resize", ausrichten);
     };
-  }, [aktiv, ausloeser, menu]);
+  }, [aktiv, ausloeser, menu, stand]);
   return lage;
 }
 
@@ -60,16 +74,22 @@ function useSchwebendeLage(aktiv: boolean, ausloeser: RefObject<HTMLButtonElemen
 export function MoreActionsMenu({
   label = "Weitere Aktionen",
   text,
+  icon = "more",
   items,
   triggerRef,
+  griff,
   primary = false,
   ghost = false,
   schwebend = false,
 }: {
   label?: string;
   text?: string;
+  /** Symbol des Auslösers ohne Text, ab Werk `⋯` */
+  icon?: IconName;
   items: ActionMenuItem[];
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  /** Der Auslöser ist zugleich Griff zum Ziehen (SortableBlock): Ziehen verschiebt, ein Klick öffnet das Menü */
+  griff?: { ref: (node: HTMLElement | null) => void; onPointerDown?: PointerEventHandler };
   /** Auslöser mit Text als Hauptaktion des Kopfs („Konto verbinden ▾“, #1951) */
   primary?: boolean;
   /** Auslöser ohne Rahmen, etwa `⋯` auf einer Karte oder am Ende einer Zeile */
@@ -91,6 +111,7 @@ export function MoreActionsMenu({
   const setTriggerRef = (node: HTMLButtonElement | null) => {
     ownTrigger.current = node;
     if (triggerRef) triggerRef.current = node;
+    griff?.ref(node);
   };
 
   const closeMenu = (focusTrigger: boolean) => {
@@ -140,7 +161,11 @@ export function MoreActionsMenu({
     else if (e.key === "ArrowUp") move(at - 1);
     else if (e.key === "Home") move(0);
     else if (e.key === "End") move(all.length - 1);
-    else if (e.key === "Escape") {
+    else if (e.key === " " && document.activeElement instanceof HTMLAnchorElement) {
+      // Ein Link löst nur mit Enter aus; im Menü gilt die Leertaste wie bei den Knöpfen daneben (WAI-ARIA APG), und die Seite rollt nicht
+      e.preventDefault();
+      document.activeElement.click();
+    } else if (e.key === "Escape") {
       e.preventDefault();
       closeMenu(true);
     } else if (e.key === "Tab") setOpen(false);
@@ -151,7 +176,7 @@ export function MoreActionsMenu({
       <button
         ref={setTriggerRef}
         type="button"
-        className={`btn${text ? "" : " btn-icon"}${primary ? " btn-primary" : ""}${ghost ? " btn-ghost" : ""}`}
+        className={`btn${text ? "" : " btn-icon"}${primary ? " btn-primary" : ""}${ghost ? " btn-ghost" : ""}${griff ? " griff" : ""}`}
         aria-label={text ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -161,6 +186,7 @@ export function MoreActionsMenu({
           setOpen((was) => !was);
         }}
         onKeyDown={onTriggerKey}
+        onPointerDown={griff?.onPointerDown}
       >
         {text ? (
           <>
@@ -168,31 +194,51 @@ export function MoreActionsMenu({
             <Icon name="chevron-down" size={16} />
           </>
         ) : (
-          <Icon name="more" size={16} />
+          <Icon name={icon} size={16} />
         )}
       </button>
       {open && (
         <div ref={menu} id={menuId} role="menu" aria-label={text ?? label} className="split-menu" style={lage} onKeyDown={onMenuKey}>
-          {items.map((item) => [
-            item.trenner && <hr key={`${item.key}-trenner`} className="split-menu-trenner" />,
-            <button
-              key={item.key}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              disabled={item.disabled}
-              aria-describedby={item.beschreibung}
-              onClick={() => {
-                closeMenu(true);
-                item.onSelect();
-              }}
-            >
-              {item.icon && <Icon name={item.icon} size={16} />}
-              <span>{item.label}</span>
-            </button>,
-          ])}
+          <MenuPunkte items={items} schliessen={() => closeMenu(true)} />
         </div>
       )}
     </div>
   );
+}
+
+/** Die Punkte des Menüs; ein Klick schließt es (Fokus zurück auf den Auslöser) und führt den Punkt aus */
+function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen: () => void }) {
+  return items.map((item, index) => [
+    item.trenner && index > 0 && <hr key={`${item.key}-trenner`} className="split-menu-trenner" />,
+    item.href ? (
+      <a key={item.key} href={item.href} role="menuitem" tabIndex={-1} aria-describedby={item.beschreibung} onClick={schliessen}>
+        {item.icon && <Icon name={item.icon} size={16} />}
+        <span>{item.label}</span>
+      </a>
+    ) : (
+      <button
+        key={item.key}
+        type="button"
+        role="menuitem"
+        className={item.danger ? "danger" : undefined}
+        tabIndex={-1}
+        disabled={item.disabled}
+        aria-describedby={item.beschreibung}
+        onClick={() => {
+          schliessen();
+          item.onSelect?.();
+        }}
+      >
+        {item.icon && <Icon name={item.icon} size={16} />}
+        {item.hinweis ? (
+          <span className="split-menu-text">
+            <span>{item.label}</span>
+            <span className="small muted">{item.hinweis}</span>
+          </span>
+        ) : (
+          <span>{item.label}</span>
+        )}
+      </button>
+    ),
+  ]);
 }

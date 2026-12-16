@@ -1,5 +1,5 @@
 import { expect, type Locator, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -8,13 +8,13 @@ import {
   dkb,
   durchlaufSeite,
   faktenZeigen,
-  gehe,
   kontaktAnlegen,
   rechnungFestschreiben,
   SETUP_CODE,
   zahlungsdienstleisterKonto,
   zahlungsdienstleisterKontoSchritt,
 } from "./einrichtung.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Rückfragen vor Aktionen, die früher mit einem Klick auslösten (#404), in eigener, leerer Datenbank (Projekt
@@ -30,7 +30,7 @@ const KUNDE_AUSWAHL = "Hanse Logistik GmbH · Hamburg";
 
 let page: Page;
 let pageErrors: string[] = [];
-const sql = postgres(databaseUrlFuer("rueckfragen"), { max: 1, onnotice: () => {} });
+const sql = testClient(databaseUrlFuer("rueckfragen"), { max: 1, onnotice: () => {} });
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser));
@@ -93,7 +93,7 @@ test("Einrichtung als GmbH, eine Rechnung im Vorjahr und zwei im laufenden", asy
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("PLZ").fill("28217");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Ort").fill("Bremen");
   await firma.getByLabel("Bundesland").selectOption("HB");
-  await firma.getByLabel(/^Steuernummer/).fill("60/145/12345");
+  await firma.getByLabel(/^Steuernummer/).fill("60/145/12347");
   await firma.getByLabel("IBAN").fill("DE89370400440532013000");
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
   await firma.getByLabel(/^Kontenrahmen/).selectOption("SKR04");
@@ -149,7 +149,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
     .getByRole("link", { name: /Hanse Logistik GmbH/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   // Nach dem Zuordnen springt der Abgleich zum nächsten offenen Umsatz, also zurück zu diesem
   const ersterUmsatz = page.url();
@@ -178,7 +178,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
     .getByRole("link", { name: /Stadtkasse Bremen/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await panel.getByRole("button", { name: "Aufteilen" }).click();
   const form = panel.getByRole("form", { name: "Umsatz aufteilen" });
   const rows = form.locator(".split-row");
@@ -227,7 +227,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
 
   await go("/bank");
   await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await panel.getByRole("button", { name: "Mit Gegenumsatz verrechnen" }).click();
   const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });
@@ -235,7 +235,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   // Ohne Notiz verrechnet der Knopf nicht, sondern sagt am Feld, was fehlt (DESIGN.md, Gesperrte Knöpfe)
   await form.getByRole("button", { name: "Verrechnen" }).click();
   await expect(form.getByLabel("Notiz")).toBeFocused();
-  await expect(form.getByLabel("Notiz")).toHaveAccessibleDescription(/^Steht mit der Verrechnung im Änderungsprotokoll\. Trag eine Notiz ein/);
+  await expect(form.getByLabel("Notiz")).toHaveAccessibleDescription(/^Trag eine Notiz ein, .* Steht mit der Verrechnung im Änderungsprotokoll\.$/);
   await form.getByLabel("Notiz").fill("PayPal-Autorisierung mit automatischer Rückbuchung");
   await form.getByRole("button", { name: "Verrechnen" }).click();
   await expect(panel.getByText("ohne Buchung · PayPal-Autorisierung mit automatischer Rückbuchung")).toBeVisible();
@@ -246,7 +246,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   expect(await sql`select count(*)::int as n from journal_entries e where e.description like '%PAYPAL%'`).toEqual([{ n: 0 }]);
 
   await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const aufheben = panel.getByRole("button", { name: "Aufheben", exact: true });
   await aufheben.click();
   await faktenZeigen(page, "Gegenumsatz", "Notiz");
@@ -268,7 +268,7 @@ test("Ausbuchung aufheben fragt mit Art und Betrag nach", async () => {
     .first()
     .click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   // Selten gebraucht: zugeklappt, der offene Betrag steht in der Überschrift (#2113)
   const abschnitt = page.getByRole("region", { name: "Rest ausbuchen" });
   await expect(abschnitt).toContainText("Offen: 595,00");
@@ -323,7 +323,7 @@ test("Bankabgleich: ein fremdes Konto ausschließen fragt nach, blendet es aus u
   await expect(page.getByText(/zweitfirma.csv: 1 neue/)).toBeVisible({ timeout: 30_000 });
 
   // Ausgeschlossen wird an der Zeile des Kontos auf der Seite Verbindungen (#1951)
-  await go("/bank/verbindungen");
+  await go("/einstellungen?bereich=bank");
   const konten = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr");
   await expect(konten).toHaveCount(2);
   const ausschliessen = async (iban: string) => {
@@ -361,7 +361,7 @@ test("Bankabgleich: ein fremdes Konto ausschließen fragt nach, blendet es aus u
   await expect(page.getByText(/ausgeschlossen/).first()).toBeVisible({ timeout: 30_000 });
 
   // Wieder aufnehmen: das Konto und sein Umsatz sind da
-  await go("/bank/verbindungen");
+  await go("/einstellungen?bereich=bank");
   await expect(konten).toHaveCount(1);
   await liste.getByRole("button", { name: /wieder aufnehmen/ }).click();
   await expect(konten).toHaveCount(2);
@@ -378,7 +378,7 @@ test("Schnellsuche: „Alle anzeigen“ bei Bankumsätzen öffnet die Umsätze a
   await expect(dialog.getByRole("group", { name: "Bankumsätze" }).getByRole("option", { name: /Kunde der Zweitfirma/ })).toBeVisible();
   await dialog.getByRole("link", { name: "Alle anzeigen: Bankumsätze" }).click();
   await page.waitForURL(/\/bank\?.*konto=alle/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
 
   const reiter = page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /Alle Konten/ });
   await expect(reiter).toHaveAttribute("aria-current", "page");
@@ -471,7 +471,7 @@ test("Bankabgleich: Formular Verrechnen hat die Hauptaktion zuletzt (#394)", asy
   await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
   await go("/bank");
   await page.getByRole("link", { name: /Rueckbuchung Zweitpruefung/ }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await panel.getByRole("button", { name: "Mit Gegenumsatz verrechnen" }).click();
   const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });
@@ -836,20 +836,16 @@ test("Bank: Beim Laden mit einem Konto, dessen Karte ganz zu sehen ist, rollt di
   await expect(gewaehlt).toBeInViewport({ ratio: 1 });
 });
 
-test("Navigation: auf den Verbindungen ist nur „Verbindungen“ markiert, nicht auch „Bank“", async () => {
+test("Navigation: die Verbindungen stehen unter Einstellungen › Bank, alte Links führen dorthin (#2910)", async () => {
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   const bank = nav.getByRole("link", { name: "Bank", exact: true });
-  const verbindungen = nav.getByRole("link", { name: "Verbindungen", exact: true });
-  await go("/bank?konto=alle");
-  await expect(bank).toHaveAttribute("aria-current", "page");
-  await expect(verbindungen).not.toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Verbindungen", exact: true })).toHaveCount(0);
   await go("/bank/verbindungen");
-  await expect(verbindungen).toHaveAttribute("aria-current", "page");
-  await expect(bank).not.toHaveAttribute("aria-current", "page");
-  // Die geführte Einrichtung gehört zu den Verbindungen
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  await expect(page.getByRole("heading", { name: "Verbindungen", exact: true })).toBeVisible();
+  // Die geführte Einrichtung zählt zur Bank
   await go("/bank/verbinden/stripe");
-  await expect(verbindungen).toHaveAttribute("aria-current", "page");
-  await expect(bank).not.toHaveAttribute("aria-current", "page");
+  await expect(bank).toHaveAttribute("aria-current", "page");
 });
 
 test("Abgeschlossenes Jahr mit gebuchter Steuerrückstellung: Angaben gesperrt, ohne Knopf, ein Satz nennt den Grund (#2119)", async () => {

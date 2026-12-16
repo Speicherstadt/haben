@@ -1,8 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import {
   deleteInboxSettings,
   discardOutgoing,
+  eindeutigePruefen,
+  eindeutigeUebernehmen,
   fetchInbox,
   inboxSettingsSchema,
   inboxSummary,
@@ -36,12 +39,20 @@ export const fetchInboxNow = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => fetchInbox(context.user.id, (work) => void work.catch(() => {})));
 
-/** Ausgangsrechnungen aus dem Postfach, die auf „Übernehmen“ warten */
+/** Ausgangsrechnungen aus dem Postfach oder der REST-API, die auf „Übernehmen“ warten; bei der API ist sender der Name des Tokens */
 export const getInboxOutgoing = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const rows = await listOutgoing();
-    return rows.map((r) => ({ id: r.id, filename: r.filename, sender: r.sender, subject: r.subject, receivedAt: r.receivedAt, size: r.size }));
+    return rows.map((r) => ({
+      id: r.id,
+      filename: r.filename,
+      herkunft: r.herkunft,
+      sender: r.sender,
+      subject: r.subject,
+      receivedAt: r.receivedAt,
+      size: r.size,
+    }));
   });
 
 /** Das PDF einer wartenden Ausgangsrechnung, base64, für das Formular zum Übernehmen */
@@ -60,3 +71,18 @@ export const discardInboxOutgoing = createServerFn({ method: "POST" })
     await discardOutgoing(context.user.id, data.id);
     return { ok: true };
   });
+
+/** Höchstens so viele Einträge je Aufruf; jeder liest sein PDF und bucht in einer eigenen Transaktion */
+const EINDEUTIGE = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
+
+/** „Alle eindeutigen übernehmen“ (#2628), erster Schritt: welche Einträge ohne Formular gingen, für die Rückfrage; bucht nichts */
+export const checkInboxOutgoingUnambiguous = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(EINDEUTIGE)
+  .handler(({ data }) => eindeutigePruefen(data.ids));
+
+/** Nach der Bestätigung: übernimmt die Einträge, die noch eindeutig sind, und nennt für die übrigen den Grund */
+export const adoptInboxOutgoingUnambiguous = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(EINDEUTIGE)
+  .handler(({ data, context }) => eindeutigeUebernehmen(context.user.id, data.ids, kleinunternehmerStand));

@@ -1,23 +1,15 @@
-import {
-  bareinnahmeAnteil,
-  kategorieAnteil,
-  kategorieArt,
-  lastMonthOfPeriod,
-  periodRange,
-  recordedTaxShares,
-  type Cents,
-  type TaxTreatment,
-  type VatPeriod,
-} from "@haben/core";
-import { and, eq, gte, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { lastMonthOfPeriod, periodRange, type Cents, type ReverseChargeIn, type Section4Provision, type TaxTreatment, type VatPeriod } from "@haben/core";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
-import { ausbuchungsQuelle } from "./ausbuchung-quelle.ts";
 import { entnahmeQuellen } from "./entnahme-quellen.ts";
 import { vorsteuerAusBelegen } from "./vorsteuer-belege.ts";
 import { kennzahlenDerVoranmeldung } from "./umsaetze-nach-leistung.ts";
-import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { ausbuchungsQuellen, rechnungsQuellen } from "./umsatz-quellen-rechnungen.ts";
+import { bareinnahmeQuellen, direktKategorieQuellen } from "./umsatz-quellen-ohne-rechnung.ts";
+import { anzahlungsQuellen, zahlungsQuellenBeiIst } from "./umsatz-quellen-zahlungen.ts";
+import { db, type Db, type Tx } from "../../db/index.ts";
 import { offeneVorgaenge } from "../vollstaendigkeit/index.ts";
-import { advanceVatPlans, invoiceTaxReader, invoiceTotalsById, mixNachVerrechnungen } from "../rechnungen/index.ts";
+import { wartendeBelegeText } from "./wartende-belege.ts";
+import { advanceVatPlans, invoiceTaxReader } from "../rechnungen/index.ts";
 
 export interface RevenueSource {
   /**
@@ -28,6 +20,8 @@ export interface RevenueSource {
   type: "payment" | "invoice" | "entnahme" | "ausbuchung" | "direkt" | "kasse";
   /** Bei Entnahmen: das Fahrzeug bzw. die entnommene Anlage */
   assetId?: string;
+  /** Bei der Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085): das Fahrzeug */
+  vehicleId?: string;
   /** Bei Ausbuchungen: Skonto gewährt oder Forderungsausfall (dieser zählt bei 19 % und 7 % zusätzlich in Kz 50) */
   writeOffKind?: "skonto" | "forderungsausfall";
   /** Bei Direktbuchungen: der Bankumsatz */
@@ -41,6 +35,8 @@ export interface RevenueSource {
   treatment: TaxTreatment;
   /** Befreiungsgrund der Rechnung, bei „steuerfrei“ die Quelle der Nummer in § 4 UStG für die Zeilen 46/47 der Erklärung */
   exemptionReason?: string;
+  /** Strukturierte Vorschrift bei direkt gebuchten steuerfreien Erlösen */
+  exemptionProvision?: Section4Provision;
   rate: number;
   base: Cents;
   tax: Cents;
@@ -58,7 +54,7 @@ export interface InputTaxSource {
 
 /** Beleg, bei dem du die Steuer als Leistungsempfänger schuldest (§ 13b UStG) */
 export interface ReverseChargeSource extends InputTaxSource {
-  reverseCharge: "eu" | "drittland";
+  reverseCharge: ReverseChargeIn;
   /** Davon als Vorsteuer abziehbar (Kz 67): betrieblicher Teil, bei Kleinunternehmern 0 */
   deductible: Cents;
 }
@@ -68,19 +64,6 @@ export interface IgErwerbSource extends InputTaxSource {
   /** Davon als Vorsteuer abziehbar (Kz 61): betrieblicher Teil */
   deductible: Cents;
 }
-
-/**
- * Steuerfälle der Ausgangsrechnung, die auch bei Ist-Versteuerung nach Rechnungsdatum gemeldet werden: Reverse Charge
- * (Kz 21) und innergemeinschaftliche Lieferungen (Kz 41) im Voranmeldungszeitraum, in dem die Rechnung ausgestellt ist,
- * spätestens im Folgemonat der Leistung (§ 18b Satz 1 und 2 UStG); Haben nimmt das Rechnungsdatum. Ebenso nicht steuerbare
- * Leistungen ins Drittland (Kz 45): DATEV weist bei Ist-Versteuerung nur steuerpflichtige und steuerfreie inländische
- * Umsätze mit der Zahlung aus, nicht steuerbare Umsätze im Drittland schon mit der Rechnung (DATEV-Dok. 1080673).
- * Bauleistungen nach § 13b Abs. 5 UStG (Kz 60): Beim Kunden entsteht die Steuer mit der Rechnung, spätestens mit Ablauf
- * des Monats nach der Leistung (§ 13b Abs. 2 UStG); den Tag setzt invoiceTaxReader().date. Auch bei Ist-Versteuerung
- * erfolgt der Ausweis in Kz 60 bereits mit der Rechnung, nicht erst bei Zahlung (DATEV-Dok. 1007335, Abschn. 3.1 zu
- * SKR03 8337 / SKR04 4337; #1934).
- */
-export const NACH_RECHNUNGSDATUM = ["reverse_charge", "bauleistung_13b", "ig_lieferung", "drittland", "eu_sonstige"] as const satisfies readonly TaxTreatment[];
 
 /**
  * Kennzahlen der Voranmeldung aus dem Journal (#542, #1116, docs/adr/journal-als-quelle.md). Die Listen (revenue,
@@ -109,7 +92,7 @@ export interface VatFigures {
   kz84: Cents;
   kz85: Cents;
   kz67: Cents;
-  /** Steuerfreie Lieferungen mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr (43) */
+  /** Steuerfreie Umsätze mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr und § 4 Nr. 2 bis 7 (43) */
   kz41: Cents;
   kz43: Cents;
   /** Innergemeinschaftlicher Erwerb: Bemessungsgrundlagen 19 % (89) und 7 % (93) mit der Erwerbsteuer laut Beleg, Vorsteuer (61) */
@@ -163,308 +146,17 @@ export function vatFiguresContext(q: Db | Tx = db) {
 export async function computeVatFigures(period: VatPeriod, q: Db | Tx = db, context = vatFiguresContext(q)): Promise<VatFigures> {
   const { start, end } = periodRange(period);
   const versteuerung = await context.taxes.modeForYear(period.year);
-  const invoiceMode = (invoice: Parameters<typeof context.taxes.companyMode>[0] & { invoiceId?: string }) =>
-    context.taxes.companyMode({ ...invoice, id: invoice.id ?? invoice.invoiceId });
-  const revenue: RevenueSource[] = [];
   const advances = await context.advancePlans(period.year);
   const advanceIds = new Set(advances.flatMap((p) => [...p.invoiceIds]));
-  for (const { original, changes } of advances)
-    for (const change of changes) {
-      if (change.date < start || change.date >= end) continue;
-      for (const share of change.shares)
-        revenue.push({
-          type: "invoice",
-          date: change.date,
-          invoiceId: original.id,
-          number: original.number ?? "",
-          customer: original.buyer?.name ?? "",
-          treatment: original.taxTreatment,
-          exemptionReason: original.exemptionReason,
-          ...share,
-        });
-    }
-
-  {
-    // Tag der Zuordnung: die Gegenzeile einer Aufhebung wirkt an ihrem eigenen Tag (#782), sonst am Buchungsdatum
-    const zuordnungstag = sql<string>`coalesce(${schema.allocations.date}, ${schema.bankTransactions.bookingDate})`;
-    const payments = await q
-      .select({
-        date: zuordnungstag,
-        amount: schema.allocations.amount,
-        taxShares: schema.allocations.taxShares,
-        taxSharesInvoiceId: schema.allocations.taxSharesInvoiceId,
-        invoiceId: schema.invoices.id,
-        issueDate: schema.invoices.issueDate,
-        correctsId: schema.invoices.correctsId,
-        advanceType: schema.invoices.advanceType,
-        variant: schema.invoices.variant,
-        serviceFrom: schema.invoices.serviceFrom,
-        serviceTo: schema.invoices.serviceTo,
-        number: schema.invoices.number,
-        buyer: schema.invoices.buyer,
-        treatment: schema.invoices.taxTreatment,
-        exemptionReason: schema.invoices.exemptionReason,
-      })
-      .from(schema.allocations)
-      .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.allocations.transactionId))
-      .innerJoin(schema.invoices, eq(schema.invoices.id, schema.allocations.invoiceId))
-      .where(
-        and(
-          eq(schema.allocations.kind, "invoice"),
-          gte(zuordnungstag, start),
-          lt(zuordnungstag, end),
-          // Reverse Charge, innergemeinschaftliche Lieferung und Drittland zählen im Monat der Rechnung, auch bei Ist (siehe oben)
-          notInArray(schema.invoices.taxTreatment, [...NACH_RECHNUNGSDATUM]),
-        ),
-      );
-    // Mit der Zahlung als Kursdifferenz ausgebuchter Rest: die Steuer darauf wird mit der Zahlung fällig, in voller Höhe
-    // der Rechnung (umgerechnet mit deren Kurs), wie im Journal (exchangeDifferencePosting)
-    const differences = await q
-      .select({
-        date: schema.writeOffs.date,
-        amount: schema.writeOffs.amount,
-        taxShares: schema.writeOffs.taxShares,
-        taxSharesInvoiceId: schema.writeOffs.taxSharesInvoiceId,
-        invoiceId: schema.invoices.id,
-        issueDate: schema.invoices.issueDate,
-        correctsId: schema.invoices.correctsId,
-        advanceType: schema.invoices.advanceType,
-        variant: schema.invoices.variant,
-        serviceFrom: schema.invoices.serviceFrom,
-        serviceTo: schema.invoices.serviceTo,
-        number: schema.invoices.number,
-        buyer: schema.invoices.buyer,
-        treatment: schema.invoices.taxTreatment,
-        exemptionReason: schema.invoices.exemptionReason,
-      })
-      .from(schema.writeOffs)
-      .innerJoin(schema.invoices, eq(schema.invoices.id, schema.writeOffs.invoiceId))
-      .where(
-        and(
-          eq(schema.writeOffs.kind, "kursdifferenz"),
-          gte(schema.writeOffs.date, start),
-          lt(schema.writeOffs.date, end),
-          notInArray(schema.invoices.taxTreatment, [...NACH_RECHNUNGSDATUM]),
-        ),
-      );
-    // Bareinnahmen auf Rechnungen im Kassenbuch (samt Storno): wie eine Zahlung über die Bank, am Tag der Bareinnahme
-    const cash = await q
-      .select({
-        date: schema.cashEntries.date,
-        amount: schema.cashEntries.amount,
-        taxShares: schema.cashEntries.taxShares,
-        taxSharesInvoiceId: schema.cashEntries.taxSharesInvoiceId,
-        invoiceId: schema.invoices.id,
-        issueDate: schema.invoices.issueDate,
-        correctsId: schema.invoices.correctsId,
-        advanceType: schema.invoices.advanceType,
-        variant: schema.invoices.variant,
-        serviceFrom: schema.invoices.serviceFrom,
-        serviceTo: schema.invoices.serviceTo,
-        number: schema.invoices.number,
-        buyer: schema.invoices.buyer,
-        treatment: schema.invoices.taxTreatment,
-        exemptionReason: schema.invoices.exemptionReason,
-      })
-      .from(schema.cashEntries)
-      .innerJoin(schema.invoices, eq(schema.invoices.id, schema.cashEntries.invoiceId))
-      .where(and(gte(schema.cashEntries.date, start), lt(schema.cashEntries.date, end), notInArray(schema.invoices.taxTreatment, [...NACH_RECHNUNGSDATUM])));
-    payments.push(...differences, ...cash);
-    const totals = await invoiceTotalsById([...new Set(payments.map((p) => p.invoiceId))], q);
-    // Nach einer Verrechnung trägt die Zahlung nur noch die Sätze, die die Rechnung nach der Korrektur hat (#877, Befund 2).
-    // Sonst rechnet die Voranmeldung aus den Nebenbüchern den zurückgenommenen Satz wieder mit.
-    const mix = await mixNachVerrechnungen(totals, q);
-    for (const p of payments) {
-      if (advanceIds.has(p.invoiceId)) continue;
-      if ((await invoiceMode(p)) !== "ist") continue;
-      // Wie gebucht (settled-amounts.ts, settlementTaxShares); ältere Zahlungen ohne gespeicherten Anteil aus dem Betrag
-      const stored = p.taxSharesInvoiceId === p.invoiceId ? p.taxShares : null;
-      const voll = totals.get(p.invoiceId)!;
-      for (const share of recordedTaxShares(voll, p.amount, stored, mix.get(p.invoiceId) ?? [voll])) {
-        revenue.push({
-          type: "payment",
-          date: p.date,
-          invoiceId: p.invoiceId,
-          number: p.number ?? "",
-          customer: p.buyer?.name ?? "",
-          treatment: p.treatment,
-          exemptionReason: p.exemptionReason,
-          rate: share.rate,
-          base: share.base,
-          tax: share.tax,
-        });
-      }
-    }
-  }
-
-  // Soll: alle Rechnungen nach Rechnungsdatum. Ist: nur Reverse Charge, Bauleistungen (§ 13b), innergemeinschaftliche
-  // Lieferungen und Leistungen ins Drittland, die Meldung richtet sich nach der Rechnung, nicht nach der Zahlung (NACH_RECHNUNGSDATUM).
-  {
-    const startYear = Number(start.slice(0, 4));
-    const startMonth = Number(start.slice(5, 7));
-    const bauleistungStart = startMonth === 1 ? `${startYear - 1}-12-01` : `${startYear}-${String(startMonth - 1).padStart(2, "0")}-01`;
-    const issued = await q
-      .select()
-      .from(schema.invoices)
-      .where(
-        and(
-          eq(schema.invoices.status, "final"),
-          or(
-            and(gte(schema.invoices.issueDate, start), lt(schema.invoices.issueDate, end)),
-            and(gte(schema.invoices.serviceFrom, start), lt(schema.invoices.serviceFrom, end)),
-            and(gte(schema.invoices.serviceTo, start), lt(schema.invoices.serviceTo, end)),
-            // Bauleistungen (§ 13b Abs. 2 UStG): spätestens im Folgemonat nach Leistung gemeldet, auch bei späterer Rechnung
-            and(
-              eq(schema.invoices.taxTreatment, "bauleistung_13b"),
-              or(
-                and(gte(schema.invoices.serviceFrom, bauleistungStart), lt(schema.invoices.serviceFrom, start)),
-                and(gte(schema.invoices.serviceTo, bauleistungStart), lt(schema.invoices.serviceTo, start)),
-              ),
-            ),
-          ),
-          // aus Lexoffice übernommen: die Steuer ist dort schon angemeldet
-          isNull(schema.invoices.lexofficeVoucherId),
-        ),
-      );
-    const totals = await invoiceTotalsById(
-      issued.map((i) => i.id),
-      q,
-    );
-    for (const inv of issued) {
-      if (advanceIds.has(inv.id)) continue;
-      if (!(await context.taxes.invoicePostingAllowed(inv))) continue;
-      const date = await context.taxes.date(inv);
-      if (date < start || date >= end) continue;
-      if ((await invoiceMode(inv)) === "ist" && !NACH_RECHNUNGSDATUM.some((t) => t === inv.taxTreatment)) continue;
-      for (const t of totals.get(inv.id)?.taxes ?? []) {
-        revenue.push({
-          type: "invoice",
-          date,
-          invoiceId: inv.id,
-          number: inv.number ?? "",
-          customer: inv.buyer?.name ?? "",
-          treatment: inv.taxTreatment,
-          exemptionReason: inv.exemptionReason,
-          rate: t.rate,
-          base: t.base,
-          tax: t.tax,
-        });
-      }
-    }
-  }
-
-  // Ausbuchungen (§ 17 UStG): Skonto und Forderungsausfall mindern die Bemessungsgrundlage im Monat der Ausbuchung.
-  // Bei Ist zählt ohnehin nur, was bezahlt wird; ausgenommen, was auch bei Ist nach Rechnung zählt (NACH_RECHNUNGSDATUM).
-  {
-    const rows = await q
-      .select({
-        date: schema.writeOffs.date,
-        // Nicht „kind“: das hieße für invoiceMode etwas anderes (TaxMetadata)
-        writeOffKind: schema.writeOffs.kind,
-        amount: schema.writeOffs.amount,
-        taxShares: schema.writeOffs.taxShares,
-        taxSharesInvoiceId: schema.writeOffs.taxSharesInvoiceId,
-        invoiceId: schema.invoices.id,
-        issueDate: schema.invoices.issueDate,
-        correctsId: schema.invoices.correctsId,
-        advanceType: schema.invoices.advanceType,
-        variant: schema.invoices.variant,
-        serviceFrom: schema.invoices.serviceFrom,
-        serviceTo: schema.invoices.serviceTo,
-        number: schema.invoices.number,
-        buyer: schema.invoices.buyer,
-        treatment: schema.invoices.taxTreatment,
-        exemptionReason: schema.invoices.exemptionReason,
-      })
-      .from(schema.writeOffs)
-      .innerJoin(schema.invoices, eq(schema.invoices.id, schema.writeOffs.invoiceId))
-      .where(
-        and(
-          gte(schema.writeOffs.date, start),
-          lt(schema.writeOffs.date, end),
-          // Kursdifferenzen ändern die Bemessungsgrundlage nicht, sie bleibt beim Kurs der Rechnung
-          ne(schema.writeOffs.kind, "kursdifferenz"),
-        ),
-      );
-    const totals = await invoiceTotalsById([...new Set(rows.map((r) => r.invoiceId))], q);
-    // Nach einer Verrechnung trägt die Ausbuchung nur noch die Sätze, die die Rechnung nach der Korrektur hat (#877, Befund 2).
-    const mix = await mixNachVerrechnungen(totals, q);
-    for (const r of rows) {
-      if (advanceIds.has(r.invoiceId)) continue;
-      if ((await invoiceMode(r)) === "ist" && !NACH_RECHNUNGSDATUM.some((t) => t === r.treatment)) continue;
-      const stored = r.taxSharesInvoiceId === r.invoiceId ? r.taxShares?.map((t) => ({ rate: t.rate, base: -t.base, tax: -t.tax })) : null;
-      const voll = totals.get(r.invoiceId)!;
-      const shares = recordedTaxShares(voll, -r.amount, stored, mix.get(r.invoiceId) ?? [voll]);
-      for (const share of shares) revenue.push(ausbuchungsQuelle(r, share));
-    }
-  }
-
-  // Direkt auf eine Einnahmekategorie gebuchte Bankumsätze (#324): ohne Rechnung am Tag der Zahlung, bei Ist wie bei Soll
-  // (packages/core/src/direkt-kategorie.ts); die Gegenzeile einer aufgehobenen Zuordnung mit umgekehrtem Vorzeichen
-  {
-    const direktTag = sql<string>`coalesce(${schema.allocations.date}, ${schema.bankTransactions.bookingDate})`;
-    const rows = await q
-      .select({
-        date: direktTag,
-        transactionId: schema.allocations.transactionId,
-        amount: schema.allocations.amount,
-        category: schema.allocations.category,
-        taxRate: schema.allocations.taxRate,
-        counterparty: schema.bankTransactions.counterpartyName,
-      })
-      .from(schema.allocations)
-      .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.allocations.transactionId))
-      .where(and(eq(schema.allocations.kind, "kategorie"), gte(direktTag, start), lt(direktTag, end)));
-    for (const r of rows) {
-      // Nicht steuerbare Einnahme (#1131): kein Umsatz, keine Kennzahl (UStAE 1.3 Abs. 1)
-      if (!r.category || r.taxRate === null || kategorieArt(r.category) !== "einnahme" || r.category === "nichtSteuerbar") continue;
-      const { base, tax } = kategorieAnteil({ kategorie: r.category, steuersatz: r.taxRate }, r.amount);
-      revenue.push({
-        type: "direkt",
-        date: r.date,
-        invoiceId: "",
-        transactionId: r.transactionId,
-        number: "Direkt gebucht",
-        customer: r.counterparty,
-        treatment: r.taxRate === 0 ? "kleinunternehmer" : "regulaer",
-        rate: r.taxRate,
-        base,
-        tax,
-      });
-    }
-  }
-
-  // Bareinnahmen ohne Rechnung im Kassenbuch (#276): am Tag der Bareinnahme, bei Ist wie bei Soll
-  // (packages/core/src/bareinnahme.ts); der Storno mit umgekehrtem Vorzeichen an seinem Tag
-  {
-    const rows = await q
-      .select({
-        id: schema.cashEntries.id,
-        date: schema.cashEntries.date,
-        amount: schema.cashEntries.amount,
-        text: schema.cashEntries.text,
-        treatment: schema.cashEntries.taxTreatment,
-        rate: schema.cashEntries.taxRate,
-      })
-      .from(schema.cashEntries)
-      .where(and(eq(schema.cashEntries.kind, "einnahme"), gte(schema.cashEntries.date, start), lt(schema.cashEntries.date, end)));
-    for (const r of rows) {
-      if (!r.treatment || r.rate === null) continue;
-      const { base, tax } = bareinnahmeAnteil({ behandlung: r.treatment, steuersatz: r.rate }, r.amount);
-      revenue.push({
-        type: "kasse",
-        date: r.date,
-        invoiceId: "",
-        cashEntryId: r.id,
-        number: "Bareinnahme",
-        customer: r.text,
-        treatment: r.treatment,
-        rate: r.rate,
-        base,
-        tax,
-      });
-    }
-  }
+  // Die Reihenfolge der Quellen wirkt auf die Kennzahlen und die Anzeige; jede Abfrage läuft nach der vorigen
+  const revenue: RevenueSource[] = [
+    ...anzahlungsQuellen(advances, start, end),
+    ...(await zahlungsQuellenBeiIst(q, context, start, end, advanceIds)),
+    ...(await rechnungsQuellen(q, context, start, end, advanceIds)),
+    ...(await ausbuchungsQuellen(q, context, start, end, advanceIds)),
+    ...(await direktKategorieQuellen(q, start, end)),
+    ...(await bareinnahmeQuellen(q, start, end)),
+  ];
 
   // Private Kfz-Nutzung und entnommene Anlagen: unentgeltliche Wertabgaben im Monat der Leistung, auch bei Ist-Versteuerung
   revenue.push(...(await entnahmeQuellen(period, q)));
@@ -490,6 +182,8 @@ export interface PreflightIssue {
   tone: "warn" | "info";
   text: string;
   link: "/bank" | "/belege" | "/rechnungen" | "/konten";
+  /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
+  belegFilter?: "gebucht";
 }
 
 /** Vorprüfung vor dem Senden: was im Zeitraum noch offen ist und die Zahlen verfälschen könnte */
@@ -514,6 +208,8 @@ export async function preflight(period: VatPeriod, figures: VatFigures): Promise
   if (offen.belege > 0) {
     issues.push({ tone: "warn", text: `${offen.belege} ${offen.belege === 1 ? "Beleg ist" : "Belege sind"} noch nicht gebucht.`, link: "/belege" });
   }
+  const wartend = await wartendeBelegeText(period);
+  if (wartend) issues.push({ tone: "warn", text: `${wartend} Gesendet wird erst danach.`, link: "/belege", belegFilter: "gebucht" });
   if (offen.rechnungsentwuerfe > 0) {
     const n = offen.rechnungsentwuerfe;
     issues.push({ tone: "info", text: `${n} ${n === 1 ? "Rechnungsentwurf" : "Rechnungsentwürfe"} mit Datum im Zeitraum.`, link: "/rechnungen" });

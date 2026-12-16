@@ -8,6 +8,8 @@ describe.skipIf(!testDatabaseUrl)("Anfragen an FastBill in der letzten Stunde (P
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    const { forgetOtherFastbillCalls } = await import("./fastbill-zugang.ts");
+    forgetOtherFastbillCalls();
     anfragen = await import("./fastbill-anfragen.ts");
   }, 30_000);
 

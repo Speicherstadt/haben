@@ -1,3 +1,4 @@
+import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
 import {
   CURRENCY_CODE,
   discountSchema,
@@ -8,6 +9,7 @@ import {
   PRICE_MODES,
   skontoProblem,
   TAX_TREATMENT_KEYS,
+  TAX_TREATMENTS,
   type PriceMode,
   type TaxTreatment,
 } from "@haben/core";
@@ -15,12 +17,23 @@ import { z } from "zod";
 import { today } from "../../today.ts";
 import { invoiceDraftLineSchema } from "./draft-line.ts";
 import { referenceFieldsSchema } from "./order-references.ts";
+import { deliveryAddressField } from "./delivery-address.ts";
 import { draftSkontoSchema } from "./skonto.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 
 /* Eingabeschema eines Rechnungsentwurfs, wie es Editor, Server Functions und API prüfen */
 
 const isoDate = z.iso.date();
+
+/** Währung eines Belegs; Preise und Summen stehen in dieser Währung */
+export const currencyFieldSchema = z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD").default("EUR");
+
+/** Die Auswahl nennt nur Zeilen der Originalrechnung. Beträge und Rabatte ermittelt der Server. */
+export const correctionSelectionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("positionen"), lineIds: z.array(z.uuid()).min(1).max(200) }),
+  z.object({ kind: z.literal("rest") }),
+]);
+export type CorrectionSelection = z.infer<typeof correctionSelectionSchema>;
 
 export const draftSchema = z
   .object({
@@ -36,8 +49,14 @@ export const draftSchema = z
     intro: z.string().max(2000).default(""),
     note: z.string().max(2000),
     propertyRetention: z.boolean().default(false),
+    /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften */
+    groupedNumbering: z.boolean().default(false),
+    /** Anhänge samt Stundennachweis als rechnungsbegründende Unterlagen (BG-24) ins XML der E-Rechnung (#1279) */
+    attachmentsInEInvoice: z.boolean().default(false),
     /** Bestellnummer des Kunden, eigene Auftragsnummer und Lieferschein (BT-13, BT-14, BT-16); leer = keine */
     ...referenceFieldsSchema,
+    /** Abweichende Lieferanschrift (#913); null = wie die Anschrift des Kunden */
+    ...deliveryAddressField,
     taxTreatment: z.enum(TAX_TREATMENT_KEYS).default("regulaer"),
     exemptionReason: z.string().trim().max(300).default(""),
     taxDetails: outgoingTaxDetailsSchema,
@@ -55,7 +74,7 @@ export const draftSchema = z
     /** Angebot, zu dem die Rechnung gehört (Abschlags- und Schlussrechnung, Rechnung aus dem Angebot) */
     quoteId: z.uuid().nullable().default(null),
     /** Währung der Rechnung; Preise und Summen in dieser Währung, gebucht wird in Euro mit dem Kurs */
-    currency: z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD").default("EUR"),
+    currency: currencyFieldSchema,
     /** 1 EUR = Kurs; leer = USt-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht */
     exchangeRate: z
       .string()
@@ -68,7 +87,14 @@ export const draftSchema = z
         return rate;
       }),
     exchangeRateDate: isoDate.nullable().default(null),
-    lines: z.array(invoiceDraftLineSchema).max(200),
+    lines: z
+      .array(
+        invoiceDraftLineSchema.extend({
+          /** Position der Auftragsbestätigung, die diese Zeile berechnet (#2828); nur an einer Rechnung zur Bestätigung, der Editor führt sie mit */
+          confirmationPosition: z.int().min(1).max(10_000).nullable().default(null),
+        }),
+      )
+      .max(BELEG_POSITIONEN_MAX),
     /** Gesamtrabatt in Prozent oder als fester Betrag im Preismodus; null = keiner */
     discount: z.nullable(discountSchema).default(null),
     paymentMethod: z.enum(INVOICE_PAYMENT_METHODS).default("ueberweisung"),
@@ -111,5 +137,5 @@ export type LineInput = DraftInput["lines"][number] & { deductionOf?: string };
 
 /** Ohne Steuerausweis gibt es keine Bruttopreise: dort sind netto und brutto gleich */
 export function effectivePriceMode(input: { priceMode?: PriceMode | undefined; taxTreatment?: TaxTreatment | undefined }): PriceMode {
-  return (input.taxTreatment ?? "regulaer") === "regulaer" ? (input.priceMode ?? "netto") : "netto";
+  return TAX_TREATMENTS[input.taxTreatment ?? "regulaer"].showsVat ? (input.priceMode ?? "netto") : "netto";
 }

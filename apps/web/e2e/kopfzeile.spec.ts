@@ -1,7 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { firstLink, SESSION, YEAR } from "./daten.ts";
-import { kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
+import { kopfAktion } from "./dauerbeleg.ts";
+import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
+import { bezeichnungFeld } from "./positionen.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Fester Seitenkopf (#356): Titel, Status und Hauptaktionen bleiben beim Scrollen stehen, in den Einstellungen am
@@ -17,7 +20,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Rechnungsentwurf am ${geraet}: Titel, Status und Aktionen bleiben beim Scrollen sichtbar`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu");
+    await gehe(page, "/rechnungen/neu");
     const head = page.locator(".main > .page-head");
     const bar = page.locator(".main > .action-bar");
     await expect(head.getByRole("heading", { level: 1 })).toBeVisible();
@@ -30,7 +33,7 @@ for (const [geraet, viewport] of [
       await expect(head.locator(".actions")).toBeHidden();
       const weitere = bar.getByRole("button", { name: "Weitere Aktionen" });
       const vorschau = bar.getByRole("button", { name: "Vorschau", exact: true });
-      const speichern = bar.getByRole("button", { name: "Entwurf speichern" });
+      const speichern = bar.getByRole("button", { name: "Speichern", exact: true });
       const festschreiben = bar.getByRole("button", { name: "Festschreiben" });
       await sichtbar(weitere);
       await sichtbar(vorschau);
@@ -46,8 +49,8 @@ for (const [geraet, viewport] of [
     } else {
       await expect(bar).toBeHidden();
       await sichtbar(head.getByRole("button", { name: "Vorschau", exact: true }));
-      await sichtbar(head.getByRole("button", { name: "Speichern und als PDF" }));
-      const speichern = head.getByRole("button", { name: "Entwurf speichern" });
+      await sichtbar(head.getByRole("button", { name: "Weitere Aktionen", exact: true }));
+      const speichern = head.getByRole("button", { name: "Speichern", exact: true });
       const festschreiben = head.getByRole("button", { name: "Festschreiben" });
       await sichtbar(speichern);
       await sichtbar(festschreiben);
@@ -58,7 +61,7 @@ for (const [geraet, viewport] of [
   // Am Handy steht im Bereich dessen Name im Kopf, darüber „‹ Einstellungen“; die Liste der Bereiche ist eine eigene Seite
   test(`Einstellungen am ${geraet}: der Kopf bleibt stehen, nur der Inhalt scrollt`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/einstellungen?bereich=firma");
+    await gehe(page, "/einstellungen?bereich=firma");
     const titel = geraet === "Handy" ? "Firma" : "Einstellungen";
     await expect(page.getByRole("heading", { level: 1, name: titel })).toBeVisible();
     await zumEnde(page);
@@ -76,7 +79,7 @@ for (const [geraet, viewport] of [
 
 test("Einstellungen am Handy: erst die Liste der Bereiche, Zurück geht im Verlauf zurück", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/einstellungen", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen");
   const bereiche = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
   await expect(bereiche).toBeVisible();
   await expect(bereiche.getByRole("link", { name: /^Rechnungen/ })).toContainText("Nummern, Zahlungspläne, Anhänge");
@@ -97,7 +100,7 @@ test("Einstellungen am Handy: erst die Liste der Bereiche, Zurück geht im Verla
   await expect(page).toHaveURL(/bereich=rechnungen/);
 
   // Direkt in einen Bereich gekommen: Zurück öffnet die Liste
-  await page.goto("/einstellungen?bereich=elster", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen?bereich=elster");
   await page.locator(".main > .page-head").getByRole("link", { name: "Einstellungen" }).click();
   await expect(page).toHaveURL(/\/einstellungen$/);
   await expect(bereiche).toBeVisible();
@@ -106,7 +109,7 @@ test("Einstellungen am Handy: erst die Liste der Bereiche, Zurück geht im Verla
 // Links zu Angaben der Firma (hier Mahngebühr und Basiszinssatz) öffnen am Handy die Firma, nicht die Liste der Bereiche
 test("Einstellungen am Handy: der Link aus dem Mahnwesen öffnet die Firma", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/mahnwesen", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/mahnwesen");
   await page.locator(".main").getByRole("link", { name: "Einstellungen", exact: true }).click();
   await expect(page).toHaveURL(/bereich=firma/);
   await expect(page.getByRole("heading", { level: 1, name: "Firma" })).toBeVisible();
@@ -130,7 +133,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Tab vorwärts und rückwärts durch den Rechnungsentwurf am ${geraet}: kein Feld mit Fokus liegt unter Kopf oder Leiste`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu");
+    await gehe(page, "/rechnungen/neu");
     const felder = page.locator("#invoice-form").locator("select, input:not([type=hidden]), textarea");
     await felder.first().focus();
     for (let i = 0; i < 60; i++) {
@@ -166,14 +169,14 @@ for (const [geraet, viewport] of [
 
 test("Rechnungsentwurf am Handy: Weitere Aktionen in der Aktionsleiste per Tastatur bedienbar (Enter, Esc)", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const bar = page.locator(".main > .action-bar");
   const weitere = bar.getByRole("button", { name: "Weitere Aktionen" });
   await weitere.focus();
   await page.keyboard.press("Enter");
   await expect(weitere).toHaveAttribute("aria-expanded", "true");
   const menu = page.getByRole("menu");
-  const pdf = page.getByRole("menuitem", { name: "Speichern und als PDF" });
+  const pdf = page.getByRole("menuitem", { name: "Speichern und PDF herunterladen" });
   await expect(pdf).toBeFocused();
   const menuBox = await menu.boundingBox();
   const weitereBox = await weitere.boundingBox();
@@ -186,7 +189,7 @@ test("Rechnungsentwurf am Handy: Weitere Aktionen in der Aktionsleiste per Tasta
 
 test("Saldenliste: der Tabellenkopf steht unter dem Seitenkopf, nicht dahinter", async ({ page }) => {
   await page.setViewportSize({ width: LAPTOP.width, height: 500 });
-  await page.goto(`/konten?jahr=${YEAR}`);
+  await gehe(page, `/konten?jahr=${YEAR}`);
   const th = page.locator(".sticky-head thead th").first();
   await expect(th).toBeVisible();
   // In die Mitte der Tabelle: dort muss ihr Kopf stehen bleiben; am Seitenende wäre die Tabelle schon vorbei
@@ -203,11 +206,11 @@ test("Saldenliste: der Tabellenkopf steht unter dem Seitenkopf, nicht dahinter",
 
 test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im Fenster, auch weit unten auf der Seite", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   await zumEnde(page);
   // Der Klick fragt nur nach, geschrieben wird nichts
   await page.locator(".main > .action-bar").getByRole("button", { name: "Festschreiben" }).click();
@@ -216,7 +219,7 @@ test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im F
 
 test("Einstellungen am Handy, rückwärts tabben: kein Feld mit Fokus liegt unter dem Kopf", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/einstellungen?bereich=firma");
+  await gehe(page, "/einstellungen?bereich=firma");
   // Felder in zugeklappten Abschnitten erreicht der Fokus nicht (#1253)
   for (const abschnitt of await page.locator(".settings-content details > summary").all()) await abschnitt.click();
   const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea");
@@ -243,7 +246,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Kontaktdialog am ${geraet}: Titel und Knöpfe bleiben stehen, nur das Formular scrollt`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     // Öffnen und Abbrechen: geschrieben wird nichts
     await neuenKontaktOeffnen(page);
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
@@ -282,7 +285,7 @@ for (const [geraet, viewport] of [
   test(`Kontaktdialog am ${geraet}: Fehlermeldung nach Klick auf den stehenden Knopf ist sichtbar`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Erst nach der Hydration klicken, sonst öffnet der Knopf den Dialog nicht
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     await neuenKontaktOeffnen(page);
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
     await dialog.getByLabel("Name").first().fill("Prüfkunde");
@@ -305,7 +308,7 @@ for (const [geraet, viewport] of [
   test(`Kontaktdialog am ${geraet}, rückwärts tabben: der Fokusrahmen wird oben nicht abgeschnitten`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Erst nach der Hydration klicken, sonst öffnet der Knopf den Dialog nicht
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     await neuenKontaktOeffnen(page);
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
     await expect(dialog).toBeVisible();
@@ -315,7 +318,7 @@ for (const [geraet, viewport] of [
       await page.keyboard.press("Shift+Tab");
       const fokus = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
-        const form = el.closest<HTMLElement>(".form-dialog > .contact-form");
+        const form = el.closest<HTMLElement>(".form-dialog > form");
         if (!form || el.closest(".form-footer")) return null;
         // Fokusrahmen: 2 px Linie mit 2 px Abstand (styles.css, :focus-visible)
         const oben = el.getBoundingClientRect().top - 4 - (form.getBoundingClientRect().top + form.clientTop);
@@ -329,11 +332,11 @@ for (const [geraet, viewport] of [
 }
 
 async function entwurfAusfuellen(page: Page): Promise<void> {
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
 }
 
 /** Der Server antwortet nicht: geschrieben wird nichts, die Aktion endet mit einer Fehlermeldung */
@@ -343,19 +346,23 @@ for (const [geraet, viewport] of [
   ["Laptop", LAPTOP],
   ["Handy", HANDY],
 ] as const) {
-  for (const knopf of ["Entwurf speichern", "Speichern und als PDF"]) {
+  for (const knopf of ["Speichern", "Speichern und PDF herunterladen"]) {
     test(`Entwurf am ${geraet}: Fehler nach „${knopf}“ erscheint im Fenster`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await entwurfAusfuellen(page);
       await zumEnde(page);
       await serverAntwortetNicht(page);
-      if (geraet === "Handy" && knopf === "Entwurf speichern") {
-        await page.locator(".main > .action-bar").getByRole("button", { name: knopf }).click();
-      } else if (geraet === "Handy") {
-        await page.locator(".main > .action-bar").getByRole("button", { name: "Weitere Aktionen" }).click();
-        await page.getByRole("menuitem", { name: knopf }).click();
+      if (knopf === "Speichern") {
+        await page
+          .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
+          .getByRole("button", { name: knopf, exact: true })
+          .click();
       } else {
-        await page.locator(".main > .page-head").getByRole("button", { name: knopf }).click();
+        await page
+          .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
+          .getByRole("button", { name: "Weitere Aktionen" })
+          .click();
+        await page.getByRole("menuitem", { name: knopf }).click();
       }
       // Am Laptop ist die Vorschau angeheftet; setzt sie ihr Blatt nach dem Abfangen neu, scheitert das ebenso und sie
       // meldet es in ihrer Spalte. Geprüft wird die Meldung zum Speichern außerhalb der Vorschau
@@ -368,7 +375,7 @@ test("Kontakt am Handy: Fehler nach „Archivieren“ im stehenden Kopf erschein
   const pfad = await firstLink(page, "/kontakte", /^\/kontakte\/[0-9a-f-]{36}$/);
   expect(pfad).not.toBeNull();
   await page.setViewportSize(HANDY);
-  await page.goto(pfad as string, { waitUntil: "networkidle" });
+  await gehe(page, pfad as string);
   await zumEnde(page);
   await serverAntwortetNicht(page);
   await page.locator(".main > .page-head").getByRole("button", { name: "Archivieren" }).click();
@@ -383,11 +390,11 @@ for (const [geraet, viewport] of [
     const pfad = await firstLink(page, "/dauerbelege", /^\/dauerbelege\/[0-9a-f-]{36}$/);
     expect(pfad).not.toBeNull();
     await page.setViewportSize(viewport);
-    await page.goto(pfad as string, { waitUntil: "networkidle" });
+    await gehe(page, pfad as string);
     await zumEnde(page);
-    // Der Klick fragt nur nach, geschrieben wird nichts
-    await page.locator(".main > .page-head").getByRole("button", { name: "Beenden" }).click();
-    await expect(page.getByRole("dialog").getByRole("button", { name: "Beenden" })).toBeVisible();
+    // „Beenden“ steht im ⋯ (im Kopf, am Handy in der Leiste unten); der Klick fragt nur nach, geschrieben wird nichts
+    await kopfAktion(page, "Beenden");
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Beenden", exact: true })).toBeVisible();
     await sichtbar(page.getByRole("dialog").getByText("Beenden ist endgültig"));
   });
 }
@@ -400,7 +407,7 @@ for (const viewport of [
 ]) {
   test(`Entwurf bei 400 % Zoom (${viewport.width}×${viewport.height}): der Kopf verdeckt kein Feld mit Fokus`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     await page.locator("#invoice-form").locator("select, input").first().focus();
     const verdeckt: string[] = [];
     let geprueft = 0;
@@ -444,7 +451,7 @@ const kopfInnen = (head: Locator) =>
 test("Aktionen unter dem Titel stehen rechtsbündig, wenn der Kopf umbricht", async ({ page }) => {
   // Mit Seitenleiste (ab 861 px), aber zu schmal für Titel und Aktionen in einer Zeile
   await page.setViewportSize({ width: 861, height: 800 });
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const head = page.locator(".main > .page-head");
   const titel = head.getByRole("heading", { level: 1 });
   const aktionen = head.locator("> .actions");
@@ -459,27 +466,19 @@ test("Aktionen unter dem Titel stehen rechtsbündig, wenn der Kopf umbricht", as
   expect(Math.abs(ende - rechts)).toBeLessThanOrEqual(1);
 });
 
-// Bis #1951 brach der Kopf der Bankseite mit der Kontowahl bei 900 px um; ohne sie passen Titel und Knöpfe in eine Zeile.
-// Die Knöpfe stehen weiter rechtsbündig an der Innenkante des Kopfs
-test("Bank: Knöpfe im Kopf stehen rechtsbündig, „Konto verbinden“ zuletzt", async ({ page }) => {
+test("Bank: keine Konto- oder Importaktion im Kopf", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
-  await page.goto("/bank");
+  await gehe(page, "/bank");
   const head = page.locator(".main > .page-head");
-  const verbinden = head.getByRole("button", { name: "Konto verbinden" });
-  const importieren = head.getByRole("button", { name: "Datei importieren" });
-  await expect(verbinden).toBeVisible();
-  const knopfBox = await verbinden.boundingBox();
-  const davor = await importieren.boundingBox();
-  expect((davor?.x ?? 0) + (davor?.width ?? 0)).toBeLessThanOrEqual(knopfBox?.x ?? 0);
-  const { rechts } = await kopfInnen(head);
-  expect(Math.abs((knopfBox?.x ?? 0) + (knopfBox?.width ?? 0) - rechts)).toBeLessThanOrEqual(1);
+  await expect(head.getByRole("heading", { name: "Bank", exact: true })).toBeVisible();
+  await expect(head.getByRole("button")).toHaveCount(0);
 });
 
 // Am Handy stehen die Aktionen des Rechnungsentwurfs in der Leiste (#396, #355 Variante E); dass die Aktionen im Kopf des
 // Mahnungseditors die Breite füllen, prüft app.spec.ts, weil es nur dort eine überfällige Rechnung gibt
 test("Aktionen am Handy füllen weiter die volle Breite des Kopfes", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const bar = page.locator(".main > .action-bar");
   const aktionen = bar.locator("> .actions");
   await expect(aktionen).toBeVisible();

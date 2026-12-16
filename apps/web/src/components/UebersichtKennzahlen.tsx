@@ -115,7 +115,13 @@ export function UebersichtKennzahlen({
           <div className="card" key={a.id}>
             <div className="kpi-label">Kontostand {a.name}</div>
             <div className="kpi-value">{formatEuro(a.balance!)}</div>
-            <div className="small muted">{a.balanceDate ? `Stand letzter Import ${formatDate(a.balanceDate)}` : "Stand letzter Import"}</div>
+            <div className="small muted">
+              {a.balanceFromOpening
+                ? "Anfangsbestand plus Umsätze"
+                : a.balanceDate
+                  ? `Stand letzter Import ${formatDate(a.balanceDate)}`
+                  : "Stand letzter Import"}
+            </div>
           </div>
         ))}
     </div>

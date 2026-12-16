@@ -150,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     const draft = await ebayDraft();
     expect(await run(draft.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/kein E-Mail-Zugang/) });
     await mailSettings();
-    await sql`update contacts set email = '' where id = ${contactId}`;
+    await sql`update contacts set email = '', kommunikation = '[]' where id = ${contactId}`;
     expect(await run(draft.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/keine E-Mail-Adresse/) });
     expect(await status(draft.id)).toBe("draft");
   });

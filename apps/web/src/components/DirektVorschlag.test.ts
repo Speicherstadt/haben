@@ -13,12 +13,12 @@ describe("Titel der Vorschlagskarte im Zuordnungsdialog", () => {
   });
 
   it("nennt bei einer Kategorie weiter die Kategorie mit ihrer Richtung", () => {
-    expect(vorschlagTitel({ kind: "kategorie", kategorie: { kategorie: "telefon", steuersatz: 0 } }, "SKR03")).toBe("Ausgabe: 4920 · Telefon");
+    expect(vorschlagTitel({ kind: "kategorie", kategorie: { kategorie: "telefon", steuersatz: 0 } }, "SKR03")).toBe("Ausgabe: Telefon (4920)");
     expect(vorschlagTitel({ kind: "kategorie", kategorie: { kategorie: "erloese", steuersatz: 1900 } }, "SKR03")).toBe("Einnahme: Erlöse 19 %");
   });
 
   it("nennt bei Ausgaben die Nummer des Kontos im Kontenrahmen der Firma (#1438)", () => {
-    expect(vorschlagTitel({ kind: "kategorie", kategorie: { kategorie: "telefon", steuersatz: 0 } }, "SKR04")).toBe("Ausgabe: 6805 · Telefon");
+    expect(vorschlagTitel({ kind: "kategorie", kategorie: { kategorie: "telefon", steuersatz: 0 } }, "SKR04")).toBe("Ausgabe: Telefon (6805)");
   });
 
   it("lässt jede andere Art ihren Namen aus der Liste tragen", () => {

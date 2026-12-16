@@ -14,6 +14,7 @@ import {
   type Kontenrahmen,
 } from "@haben/core";
 import { hatJahresPlugin } from "../eric-plugins.ts";
+import { parseWorkerCommand } from "../factory.ts";
 import type { EbilanzTaxonomie } from "./taxonomie.ts";
 import { buildEbilanzXml, ebilanzKontensalden, ebilanzWerte, type EbilanzInput } from "./xbrl.ts";
 
@@ -52,13 +53,14 @@ const TAXONOMIEN: [EbilanzTaxonomie, number][] = [
 describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)", (taxonomie, year) => {
   // Ohne ERiC oder ohne dessen Plugin für die Taxonomie (ERiC 44 kennt 6.10 nicht) übersprungen
   const fall = ericHome && hatJahresPlugin(ericHome, `Bilanz_${taxonomie}`) ? it : it.skip;
-  const client = ericHome ? new EricProcessClient({ ericHome }) : null;
-  const pruefe = async (input: Omit<EbilanzInput, "year" | "taxonomie" | "konten"> & { konten?: EbilanzInput["konten"] }) => {
+  // Mit ERIC_WORKER_COMMAND auch unter QEMU (docs/entwicklung.md, „Tests mit echtem ERiC“)
+  const client = ericHome ? new EricProcessClient({ ericHome, workerCommand: parseWorkerCommand(process.env.ERIC_WORKER_COMMAND) }) : null;
+  const pruefe = async (input: Omit<EbilanzInput, "year" | "taxonomie" | "konten"> & { konten?: EbilanzInput["konten"] }, mitKontennachweis = true) => {
     const xml = buildEbilanzXml({ year, taxonomie, konten: kontenAus(input.werte as Record<string, number>), ...input });
     const result = await client!.validate(xml);
     expect(ericMeldungen(result.responseXml), result.message).toEqual([]);
     expect(result.code).toBe(0);
-    expect(xml).toContain("detailedInformation.accountBalances");
+    expect(xml.includes("detailedInformation.accountBalances")).toBe(mitKontennachweis);
   };
 
   fall(
@@ -78,6 +80,24 @@ describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)"
         bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 2_500_000 },
         anlagen: [],
       });
+    },
+    60_000,
+  );
+
+  // Etwa gegründet und noch nichts gebucht (#2523). Ohne Kontensaldo in der GuV bleibt der Kontennachweis in 6.9 weg, mit
+  // Begründung (Technischer Leitfaden 6.9, Tz. B.12); 6.10 belegt den Jahresüberschuss mit dem Eintrag ohne Konto
+  fall(
+    "Jahr ohne Buchung in der GuV: nur Stammkapital eingezahlt",
+    async () => {
+      await pruefe(
+        {
+          ...basis,
+          werte: { "bs.ass.currAss.cashEquiv.bank": 2_500_000, "bs.eqLiab.equity.subscribed.corp": 2_500_000 },
+          bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 2_500_000 },
+          anlagen: [],
+        },
+        taxonomie !== "6.9",
+      );
     },
     60_000,
   );

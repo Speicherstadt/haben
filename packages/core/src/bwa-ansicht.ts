@@ -1,8 +1,8 @@
 import type { BwaZeileDefinition } from "./bwa.ts";
-import type { Cents } from "./money.ts";
+import type { BasisPoints, Cents } from "./money.ts";
 
 /*
- * Was die BWA (#1380) zeigt, gemeinsam für die Seite und später den Export (#1635): ohne Schalter fehlen Zeilen, die in allen Spalten 0
+ * Was die BWA (#1380) zeigt, gemeinsam für die Seite und den Export (#1635): ohne Schalter fehlen Zeilen, die in allen Spalten 0
  * sind, mit „Leere Zeilen anzeigen“ steht jede Zeile der Form, damit die BWA Zeile für Zeile neben die der Steuerberatung
  * passt. Summen und Ergebnis stehen immer.
  */
@@ -24,3 +24,11 @@ export const bwaZeileLeer = (z: BwaZeileBetraege): boolean =>
 export function sichtbareZeilen<Z extends BwaZeileBetraege>(zeilen: readonly Z[], alle: boolean): Z[] {
   return alle ? [...zeilen] : zeilen.filter((z) => !bwaZeileLeer(z));
 }
+
+/** Anteil und Kennzahl: eine Nachkommastelle, ohne Plus; „–“ ohne Wert */
+const anteilFormat = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const bwaAnteilText = (wert: BasisPoints | null): string => (wert === null ? "–" : `${anteilFormat.format(wert / 100)}\u00a0%`);
+
+/** Abweichung in Prozent mit einer Nachkommastelle und Vorzeichen, damit die Spalte bündig steht; „–“ ohne Wert */
+const abweichungFormat = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+export const bwaAbweichungText = (wert: BasisPoints | null): string => (wert === null ? "–" : `${abweichungFormat.format(wert / 100)}\u00a0%`);

@@ -73,7 +73,8 @@ const ACCOUNT_KIND: Record<"einzelunternehmen" | "kapg", Record<LegacyAccountKin
     sondervorauszahlung: "umsatzsteuer",
     kapital: null,
     gesellschafter: null,
-    // Gewerbesteuer ist Betriebsausgabe, nur außerhalb der EÜR hinzugerechnet (§ 4 Abs. 5b EStG)
+    // Gewerbesteuer steht in der EÜR unter den Ausgaben und wird wieder hinzugerechnet (§ 4 Abs. 5b EStG: keine
+    // Betriebsausgabe); für den Abgleich mit den alten Büchern zählt sie deshalb als Ausgabe
     ertragsteuern: null,
   },
   kapg: {
@@ -88,12 +89,16 @@ const ACCOUNT_KIND: Record<"einzelunternehmen" | "kapg", Record<LegacyAccountKin
   },
 };
 
+/** Art einer Position nach ihrer Kontoart und der Rechtsform; null = Einnahme bzw. Ausgabe */
+export function legacyAccountNeutralKind(kind: LegacyAccountKind | null, rechtsform: Rechtsform): LegacyNeutralKind | null {
+  return kind ? ACCOUNT_KIND[isKapitalgesellschaft(rechtsform) ? "kapg" : "einzelunternehmen"][kind] : null;
+}
+
 /** Art aus den Kontoarten aller Positionen; null, wenn eine Position keine Ausnahme ist oder der Beleg Umsatzsteuer trägt */
 function accountNeutralKind(voucher: LegacyNeutralInput, rechtsform: Rechtsform): LegacyNeutralKind | null {
   const accountKinds = voucher.accountKinds;
   if (!accountKinds || accountKinds.length === 0 || voucher.tax !== 0) return null;
-  const map = ACCOUNT_KIND[isKapitalgesellschaft(rechtsform) ? "kapg" : "einzelunternehmen"];
-  const kinds = accountKinds.map((k) => (k ? map[k] : null));
+  const kinds = accountKinds.map((k) => legacyAccountNeutralKind(k, rechtsform));
   return kinds.some((k) => k === null) ? null : kinds[0]!;
 }
 

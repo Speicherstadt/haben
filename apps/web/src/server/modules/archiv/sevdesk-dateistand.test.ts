@@ -203,7 +203,7 @@ describe.skipIf(!testDatabaseUrl).each([
     for await (const chunk of exporter.exportYear(2024, new Date("2026-11-15T10:00:00Z"))) chunks.push(chunk);
     const files = unzipSync(Buffer.concat(chunks));
     const belege = new TextDecoder().decode(files["lexoffice/belege.csv"]);
-    expect(belege.split("\n")[0]).toMatch(/;Dateistand\r?$/);
+    expect(belege.split("\n")[0]).toMatch(/;Dateistand;Tags\r?$/);
     expect(belege).toContain("ohne Datei, bestätigt");
     const verlauf = new TextDecoder().decode(files["lexoffice/dateistand.csv"]);
     expect(verlauf).toContain("ohne Datei bestätigt");

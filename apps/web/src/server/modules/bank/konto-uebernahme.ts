@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { decrypt } from "../../crypto.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import type { BankConnectionAccount } from "../../db/schema.ts";
 import { keineExterneQuelle } from "./abruf-bindung.ts";
 
 /**
- * Ein Konto, ein Abruf (#654): Verbindet Enable Banking oder FinTS ein Konto, fällt es aus jeder anderen Verbindung,
- * über welchen Weg auch immer. Beide Wege schreiben den Verwendungszweck verschieden, der Dubletten-Hash erkennte
- * dieselbe Zahlung sonst nicht. Ein Konto mit externer Quelle verbindet keiner der beiden Wege (Fehler).
+ * Ein Konto, ein Abruf (#654): Verbindet Enable Banking, FinTS oder Vivid ein Konto, fällt es aus jeder anderen Verbindung.
+ * Die Wege schreiben den Verwendungszweck verschieden, der Dubletten-Hash erkennte dieselbe Zahlung sonst nicht.
+ * Ein Konto mit externer Quelle lässt sich über keinen dieser Wege verbinden.
  *
  * Eine Zustimmung bei Enable Banking ohne Konten wird gelöscht; ihre Sitzungen gibt die Funktion zurück, damit der
  * Aufrufer sie nach der Transaktion auch bei Enable Banking beendet. Eine FinTS-Verbindung ohne Konten bleibt stehen,
@@ -18,17 +19,33 @@ import { keineExterneQuelle } from "./abruf-bindung.ts";
 export async function kontenUebernehmen(tx: Tx, bankAccountIds: Set<string>, ausser?: string): Promise<string[]> {
   if (bankAccountIds.size === 0) return [];
   await keineExterneQuelle(tx, [...bankAccountIds]);
-  const sitzungen: string[] = [];
   const fints = await tx.select({ id: schema.fintsConnections.id, accounts: schema.fintsConnections.accounts }).from(schema.fintsConnections);
   for (const v of fints) {
     const bleiben = v.accounts.filter((a) => !bankAccountIds.has(a.bankAccountId));
     if (bleiben.length < v.accounts.length) await tx.update(schema.fintsConnections).set({ accounts: bleiben }).where(eq(schema.fintsConnections.id, v.id));
   }
+  const vivid = await tx.select({ id: schema.vividConnections.id, accounts: schema.vividConnections.accounts }).from(schema.vividConnections);
+  for (const v of vivid) {
+    const bleiben = v.accounts.filter((a) => !bankAccountIds.has(a.bankAccountId));
+    if (bleiben.length === v.accounts.length) continue;
+    if (bleiben.length > 0) await tx.update(schema.vividConnections).set({ accounts: bleiben }).where(eq(schema.vividConnections.id, v.id));
+    else await tx.delete(schema.vividConnections).where(eq(schema.vividConnections.id, v.id));
+  }
+  return ausZustimmungenNehmen(tx, bankAccountIds, { ausser });
+}
+
+/**
+ * Nimmt die Konten aus Zustimmungen bei Enable Banking, ohne `nur` aus allen. Eine Zustimmung ohne Konten wird gelöscht;
+ * ihre Sitzungen gibt die Funktion zurück, damit der Aufrufer sie nach der Transaktion auch bei Enable Banking beendet.
+ */
+export async function ausZustimmungenNehmen(tx: Tx, bankAccountIds: Set<string>, { ausser, nur }: { ausser?: string; nur?: string[] } = {}): Promise<string[]> {
+  if (bankAccountIds.size === 0) return [];
+  const sitzungen: string[] = [];
   const eb = await tx
     .select({ id: schema.bankConnections.id, accounts: schema.bankConnections.accounts, ciphertext: schema.bankConnections.ciphertext })
     .from(schema.bankConnections);
   for (const c of eb) {
-    if (c.id === ausser) continue;
+    if (c.id === ausser || (nur && !nur.includes(c.id))) continue;
     const bleiben = c.accounts.filter((a) => !bankAccountIds.has(a.bankAccountId));
     if (bleiben.length === c.accounts.length) continue;
     if (bleiben.length > 0) {
@@ -41,9 +58,26 @@ export async function kontenUebernehmen(tx: Tx, bankAccountIds: Set<string>, aus
   return sitzungen;
 }
 
+/**
+ * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden: Ein schon abgerufenes Konto behält seinen bisherigen Tag, sonst
+ * ginge der Folgeabruf nach dem Erneuern der Zustimmung wieder davor zurück (siehe followUpStart in abruf-beginn.ts). Der
+ * neu gewählte Tag gilt für alle anderen Konten, auch für ein abgewähltes und wieder angehaktes.
+ */
+export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): { fetchFrom?: string } {
+  if (previous?.syncedTo) return previous.fetchFrom ? { fetchFrom: previous.fetchFrom } : {};
+  return chosen ? { fetchFrom: chosen } : {};
+}
+
 /** Hinweis nach dem Verbinden auf Konten, die Haben dabei angelegt hat */
 export function neuAngelegt(namen: string[]): string | null {
   return namen.length > 0 ? `Neu angelegt: ${namen.join(", ")}. Name und Zweck (z. B. Steuerkonto) legst du unter Bank mit „Name und Zweck“ fest.` : null;
+}
+
+/** Hinweis nach dem Verbinden auf Konten, die bisher abgerufen wurden und abgewählt sind */
+export function nichtMehrAbgerufen(namen: string[]): string | null {
+  return namen.length > 0
+    ? `Nicht mehr abgerufen: ${namen.join(", ")}. Die Umsätze bleiben; gehört ein Konto nicht zu dieser Firma, schließt du es unter Bank mit „Gehört nicht zu dieser Firma“ aus.`
+    : null;
 }
 
 /** Hinweis auf Konten in Fremdwährung, die Haben nicht abruft */

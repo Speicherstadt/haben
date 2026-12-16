@@ -86,7 +86,15 @@ describe.skipIf(!testDatabaseUrl)("Leistungen abrechnen (Postgres, #417)", () =>
     expect(invoice).toMatchObject({ status: "draft", contact_id: kunde, issue_date: heute, service_from: "2026-03-02", service_to: "2026-03-20" });
     // 3 Std. zu 95,00 € = 285,00 € netto, 19 % USt
     expect(await zeilen(invoiceId)).toEqual([
-      { description: "Leistungen", detail: "Projekt: Relaunch Shop", quantity: 3000, unit: "Std.", unit_price: 9500, tax_rate: 1900, net: 28_500 },
+      {
+        description: "Leistungen",
+        detail: "Projekt: Relaunch Shop\nEinzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)",
+        quantity: 3000,
+        unit: "Std.",
+        unit_price: 9500,
+        tax_rate: 1900,
+        net: 28_500,
+      },
     ]);
     expect(invoice).toMatchObject({ net: 28_500, tax: 5_415, gross: 33_915 });
 
@@ -309,6 +317,49 @@ describe.skipIf(!testDatabaseUrl)("Leistungen abrechnen (Postgres, #417)", () =>
     const [invoice] = await sql`select format, language, skonto from invoices where id = ${invoiceId}`;
     expect(invoice).toMatchObject({ format: "xrechnung-cii", language: "en", skonto: [{ days: 7, percent: 200 }] });
   });
+
+  it("der Entwurf übernimmt die Vorgabe der Lieferanschriften als Kopie, ohne Vorgabe keine (#913)", async () => {
+    const lager = { name: "Nordwerk Lager", adresszusatz: "Tor 3", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
+    await sql`update contacts set lieferanschriften = ${JSON.stringify([{ ...lager, vorgabe: false }])}::jsonb where id = ${kunde}`;
+    await eintrag();
+    const ohne = (await abrechnen_()).invoiceId;
+    expect((await sql`select delivery_address from invoices where id = ${ohne}`)[0]?.delivery_address).toBeNull();
+
+    await sql`update contacts set lieferanschriften = ${JSON.stringify([{ ...lager, vorgabe: true }])}::jsonb where id = ${kunde}`;
+    await eintrag({ workedOn: "2026-03-03" });
+    const mit = (await abrechnen_()).invoiceId;
+    expect((await sql`select delivery_address from invoices where id = ${mit}`)[0]?.delivery_address).toEqual(lager);
+  });
+
+  // Der Nachweis hängt erst beim Festschreiben an, die Position nennt ihn schon im Entwurf (§ 31 Abs. 1 UStDV, #2398)
+  it.each([
+    {
+      language: "de",
+      description: "Leistungen",
+      mitProjekt: "Projekt: Relaunch Shop, Wartung\nEinzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)",
+      ohneProjekt: "Einzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)",
+    },
+    {
+      language: "en",
+      description: "Services",
+      mitProjekt: "Project: Relaunch Shop, Wartung\nItemised in the timesheet attached to this invoice",
+      ohneProjekt: "Itemised in the timesheet attached to this invoice",
+    },
+  ])(
+    "die Position nennt den Stundennachweis als Anlage, in der Sprache des Entwurfs ($language), mit und ohne Projekt (#2398)",
+    async ({ language, description, mitProjekt, ohneProjekt }) => {
+      await sql`update contacts set language = ${language} where id = ${kunde}`;
+      await eintrag({ project: "Relaunch Shop" });
+      await eintrag({ project: "Wartung", workedOn: "2026-03-03" });
+      // anderer Satz, kein Projekt: eigene Position nur mit dem Verweis
+      await eintrag({ workedOn: "2026-03-04", hourlyRateCents: 12_000 });
+      const { invoiceId } = await abrechnen_();
+      expect((await zeilen(invoiceId)).map(({ description, detail }) => ({ description, detail }))).toEqual([
+        { description, detail: mitProjekt },
+        { description, detail: ohneProjekt },
+      ]);
+    },
+  );
 
   it("der Entwurf wählt den einzigen aktiven Ansprechpartner, bei zweien keinen (#1335)", async () => {
     const { createContactPerson, setContactPersonActive } = await import("../stammdaten/contact-persons.ts");

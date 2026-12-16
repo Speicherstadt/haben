@@ -1,6 +1,10 @@
-import { documentStatusText, type ExtractionStatus } from "../lib/belegliste.ts";
+import { type BelegZahlung, belegZahlungAuskunft, documentStatusText, type ExtractionStatus, kursMonatKurz, wartendHinweis } from "../lib/belegliste.ts";
 import { formatDayMonth } from "../lib/format.ts";
-import { Status } from "./Status.tsx";
+import type { DocumentListStatus } from "@haben/core";
+import { Status, type StatusLook } from "./Status.tsx";
+
+/** Zahlungsstand in der Belegliste wie in der Rechnungsliste (InvoiceStatus): Bezahlt grün, Teilbezahlt als Auskunft, Offen ruhig */
+const ZAHLUNG_LOOK: Record<DocumentListStatus, Omit<StatusLook, "text">> = { bezahlt: { tone: "ok" }, teilbezahlt: { tone: "info" }, offen: {} };
 
 export function DocumentStatus({
   status,
@@ -9,8 +13,11 @@ export function DocumentStatus({
   cancelledOn,
   lockedAt,
   uploadedAt,
+  zahlung = null,
+  keinBeleg = false,
+  kursMonat = null,
 }: {
-  status: "neu" | "gebucht";
+  status: "neu" | "gebucht" | "wartend";
   extractionStatus: ExtractionStatus;
   /** Gebucht und per Gegenbuchung storniert (#237) */
   cancelled?: boolean;
@@ -18,14 +25,35 @@ export function DocumentStatus({
   cancelledOn?: string | null;
   lockedAt?: string | Date | null;
   uploadedAt?: string | Date | null;
+  /** Nur die Belegliste: Zahlungsstand gebuchter Belege über das Geschäftskonto (#2187) */
+  zahlung?: BelegZahlung | null;
+  /** Laut KI gar kein Beleg (#2353) */
+  keinBeleg?: boolean;
+  /** Status „wartend“: Monat (JJJJ-MM), auf dessen USt-Umrechnungskurs der Beleg wartet */
+  kursMonat?: string | null;
 }) {
-  const text = documentStatusText({ status, extractionStatus, cancelled });
+  const text = documentStatusText({ status, extractionStatus, cancelled, zahlung, keinBeleg });
   if (status === "gebucht" && cancelled)
     return (
       <Status tone="danger" detail={cancelledOn ? `am ${formatDayMonth(cancelledOn)}` : null}>
         {text}
       </Status>
     );
+  if (status === "gebucht" && !cancelled && zahlung)
+    return (
+      <Status {...ZAHLUNG_LOOK[zahlung.stand]} detail={belegZahlungAuskunft(zahlung)}>
+        {text}
+      </Status>
+    );
+  // Gebucht, sobald der Kurs bekannt ist: ruhig und blau, denn zu tun ist nichts (DESIGN.md › Status, Stufe)
+  if (status === "wartend") {
+    const hinweis = wartendHinweis(kursMonat);
+    return (
+      <Status tone="info" hinweis={hinweis} detail={kursMonat ? `Kurs ${kursMonatKurz(kursMonat)}` : null}>
+        {text}
+      </Status>
+    );
+  }
   if (status === "gebucht")
     return (
       <Status tone="ok" detail={lockedAt ? `am ${formatDayMonth(lockedAt)}` : null}>
@@ -47,6 +75,8 @@ export function DocumentStatus({
         {text}
       </Status>
     );
+  // Laut KI gar kein Beleg (#2353): ruhig statt „wartet auf dich“; ob er gelöscht wird, entscheidet man am Beleg
+  if (keinBeleg) return <Status detail="laut KI">{text}</Status>;
   // Der Eingang wartet auf dich, wie „3 zu prüfen“ im Seitenkopf
   return (
     <Status tone="warn" emphasis="notice" detail={uploadedAt ? `hochgeladen ${formatDayMonth(uploadedAt)}` : null}>

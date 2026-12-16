@@ -1,10 +1,13 @@
+import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
+import { betragFeld, kopfAktion, nachweisWaehlen, summen } from "./dauerbeleg.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { pruefsumme, type Sollbestand } from "@firsttris/gobd-kern/sperren";
+import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { readFileSync } from "node:fs";
-import postgres from "postgres";
+import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, currentYear, day, EIGENE_SEITE, fakeEigeneSeite, SESSION, YEAR } from "./daten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import sollbestand from "../src/server/db/trigger-inventory.json" with { type: "json" };
@@ -14,8 +17,8 @@ import {
   CUSTOMERS,
   dkb,
   durchlaufSeite,
+  editorMenue,
   einrichten,
-  gehe,
   INVOICES,
   kontaktAnlegen,
   kontoVerbinden,
@@ -24,6 +27,9 @@ import {
   lieferantWaehlen,
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
+import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
  * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank: Konto einrichten, Kunden anlegen,
@@ -41,6 +47,7 @@ let pageErrors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser));
+  await vorschauBilderMerken(page);
 });
 
 test.afterAll(async () => {
@@ -55,16 +62,14 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
 
   // Kontoinhaber bleibt gespeichert und lässt sich wieder leeren (dann gilt der Firmenname)
   await firma.getByLabel("Kontoinhaber").fill("Max Mustermann");
-  await firma.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   // Die Meldung steht noch vom ersten Speichern da; erst wenn die Anfrage durch ist, neu laden
-  await page.waitForLoadState("networkidle");
+  await mitServerAufrufen(page, () => firma.getByRole("button", { name: "Speichern" }).click());
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   await page.reload();
   await expect(firma.getByLabel("Kontoinhaber")).toHaveValue("Max Mustermann");
   await firma.getByLabel("Kontoinhaber").fill("");
-  await firma.getByRole("button", { name: "Speichern" }).click();
+  await mitServerAufrufen(page, () => firma.getByRole("button", { name: "Speichern" }).click());
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  await page.waitForLoadState("networkidle");
 
   // Rechtsform (#213): Eine GmbH hat keine EÜR, keine Privatanteile und keine Pauschalen; vor der ersten Buchung frei wählbar
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
@@ -75,7 +80,7 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
   await go("/kasse");
-  await expect(page.getByRole("radio", { name: "Vom Gesellschafter" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Art" })).toHaveText("Vom Gesellschafter");
   await go("/einstellungen");
   await firma.getByLabel("Rechtsform").selectOption("einzelunternehmen");
   await expect(firma.getByLabel("Einkunftsart", { exact: true })).toBeVisible();
@@ -125,11 +130,7 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   // Die Vorschau im Editor übernimmt Akzentfarbe und Grautöne (#222): Text #191F27 statt des grünlichen #16211C
   await go("/rechnungen/neu");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
-  const blatt = () =>
-    vorschau
-      .locator(".sheet-page img")
-      .first()
-      .evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).text());
+  const blatt = () => vorschauSvg(vorschau.locator(".sheet-page img").first());
   await expect.poll(blatt).toContain('fill="#191f27"');
   await go("/einstellungen?bereich=gestaltung");
   await akzent.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
@@ -200,6 +201,55 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await expect(logoZeichen).toHaveCount(0);
 });
 
+test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", async () => {
+  await go("/bank");
+  await expect(page.locator(".page-head").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Datei importieren", exact: true })).toHaveCount(0);
+  await go("/einstellungen?bereich=bank");
+  await expect(page.getByText("Noch keine Verbindungen.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Banken", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Zahlungsdienstleister", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Stores und Marktplätze" })).toHaveCount(0);
+  const sync = page.getByRole("button", { name: "Alle abrufen", exact: true });
+  await expect(sync).toHaveText("");
+  await expect(sync).toHaveAttribute("title", "Alle abrufen");
+
+  await kontoVerbinden(page, "Zahlungsdienstleister hinzufügen");
+  const anbieter = page.getByRole("dialog", { name: "Zahlungsdienstleister hinzufügen" }).getByRole("combobox", { name: "Anbieter" });
+  await anbieter.click();
+  for (const name of ["Google Play", "App Store", "Etsy Payments", "Amazon"]) {
+    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("option", { name: "Vivid Business", exact: true })).toHaveCount(0);
+  await anbieter.fill("Etsy");
+  await anbieter.press("Enter");
+  await page.getByRole("radio", { name: "Unter Verbindungen", exact: true }).check();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Etsy Payments", exact: true }).getByLabel("App-Schlüssel (keystring)")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Amazon-Abrechnungen" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Vivid Business" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Google Play und App Store" })).toHaveCount(0);
+  // Eine Wahl ohne gespeicherten Zugang legt noch keine Verbindung an.
+  await go("/einstellungen?bereich=bank");
+  await expect(page.getByRole("region", { name: "Stores und Marktplätze" })).toHaveCount(0);
+  await kontoVerbinden(page, "Bank hinzufügen");
+  await expect(page.getByRole("dialog", { name: "Wie verbinden?" })).toBeVisible();
+  await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
+});
+
+test("Review 2908: Hover-Hilfe lässt sich ohne Fokuswechsel mit Escape schließen", async () => {
+  await go("/einstellungen?bereich=bank");
+  const sync = page.getByRole("button", { name: "Alle abrufen", exact: true });
+  const hilfe = page.getByRole("button", { name: "Was ist der automatische Kontoabruf?" });
+  await sync.focus();
+  await hilfe.hover();
+  await expect(hilfe).toHaveAttribute("aria-expanded", "true");
+  await expect(sync).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(hilfe).toHaveAttribute("aria-expanded", "false");
+  await expect(sync).toBeFocused();
+});
+
 test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
@@ -207,10 +257,10 @@ test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await expect(form.getByRole("link", { name: "Bank", exact: true })).toHaveAttribute("href", "/bank");
 });
 
-test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „+ Zeile“ (#2233)", async () => {
+test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „Zeile hinzufügen“ (#2233)", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
-  const zeile = form.getByRole("button", { name: "+ Zeile" });
+  const zeile = form.getByRole("button", { name: "Zeile hinzufügen" });
   const grund = form.getByText("Höchstens 20 Zeilen je Buchung.");
   await expect(grund).toHaveCount(0);
   for (let n = 2; n < 20; n++) await zeile.click();
@@ -286,7 +336,7 @@ test("Lastschriftmandat am Kunden: Gläubiger-ID, Mandat mit PDF anlegen und wid
     .getByRole("region", { name: "Kontaktliste" })
     .getByRole("link", { name: /Rheinpixel GmbH/ })
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const karte = page.getByRole("region", { name: "SEPA-Lastschriftmandate" });
   await expect(karte).toContainText("Noch kein Mandat.");
   await karte.getByRole("button", { name: "Mandat anlegen" }).click();
@@ -299,8 +349,7 @@ test("Lastschriftmandat am Kunden: Gläubiger-ID, Mandat mit PDF anlegen und wid
   const axePage = await context.newPage();
   for (const width of [1440, 320]) {
     await axePage.setViewportSize({ width, height: 900 });
-    await axePage.goto(page.url());
-    await axePage.waitForLoadState("networkidle");
+    await gehe(axePage, page.url());
     await axePage.getByRole("button", { name: "Mandat anlegen" }).click();
     const { violations } = await new AxeBuilder({ page: axePage })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -342,16 +391,16 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   // Der Entwurf trägt seinen Status neben dem Titel wie die festgeschriebene Rechnung (DESIGN.md, Seitenkopf)
   await expect(page.locator(".main > .page-head .title-with-status .status-draft")).toHaveText("Entwurf");
   // Ohne Kunden gibt es noch kein Dokument: der Knopf sagt es am Feld Kunde (DESIGN.md, Gesperrte Knöpfe)
-  await page.getByRole("button", { name: "Speichern und als PDF" }).click();
+  await editorMenue(page, "Speichern und PDF herunterladen");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  await page.getByLabel("Beschreibung Position 1").fill("Konzept zur Prüfung");
+  await bezeichnungFeld(page, 1).fill("Konzept zur Prüfung");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("300");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Speichern und als PDF" }).click();
+  await editorMenue(page, "Speichern und PDF herunterladen");
   let file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(
@@ -360,13 +409,15 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
       .toString(),
   ).toBe("%PDF-");
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
 
   // Gespeichert: der Knopf lädt direkt; nach einer Änderung speichert er wieder zuerst
-  await expect(page.getByRole("button", { name: "Entwurf als PDF" })).toBeEnabled();
+  await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF herunterladen", exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
   await page.getByLabel("Menge Position 1").fill("3");
   download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Speichern und als PDF" }).click();
+  await editorMenue(page, "Speichern und PDF herunterladen");
   file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-/);
   await expect(page.getByText("Entwurf gespeichert, das PDF ist heruntergeladen.")).toBeVisible();
@@ -374,7 +425,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading!);
   await expect(page.getByRole("button", { name: "Festschreiben" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/rechnungen$/);
 });
@@ -387,7 +438,7 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first()).toHaveClass("btn btn-sm");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   // Ohne Einleitung kein Entwurf: der Fehler steht am Feld, der Fokus dort (DESIGN.md, Gesperrte Knöpfe)
   const einleitung = page.getByLabel("Einleitung", { exact: true });
   const text = await einleitung.inputValue();
@@ -414,7 +465,7 @@ test("Mahnung: Die Vorschau zeigt das Blatt, während das Formular sich ändert"
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   // Angeheftet wie in jedem Durchlauf (vorschauAnheften): neben dem Formular, ohne Klick
   const blatt = page.getByLabel("Vorschau der Mahnung");
   await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
@@ -432,7 +483,7 @@ test("Mahnung: Entwurf als PDF vor der Hauptaktion im Seitenkopf (DESIGN.md, Rei
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const kopf = page.locator(".page-head .actions");
   const knoepfe = kopf.locator(":scope > .btn");
   await expect(knoepfe).toHaveText(["Entwurf als PDF", "Zahlungserinnerung erstellen"]);
@@ -441,6 +492,30 @@ test("Mahnung: Entwurf als PDF vor der Hauptaktion im Seitenkopf (DESIGN.md, Rei
   await knoepfe.first().focus();
   await page.keyboard.press("Tab");
   await expect(knoepfe.last()).toBeFocused();
+});
+
+// #2465: Eine Nummer mit 36 Zeichen bricht in der Spalte des Mahnwesens um. Hier statt in seiten.spec.ts: Nach „ablauf“
+// ist keine Rechnung mehr überfällig. Die Nummer wird nur im Browser eingesetzt
+test("Mahnwesen: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", async () => {
+  const vorher = page.viewportSize();
+  try {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await go("/rechnungen/mahnwesen");
+      const nummer = page.locator(".table-row:not(.head) > .mono").first();
+      await expect(nummer, "eine überfällige Rechnung").toBeVisible();
+      const ueberlauf = await nummer.evaluate((zelle: HTMLElement) => {
+        (zelle.querySelector("a") ?? zelle).textContent = "RE2026120000000000000000000000000007";
+        return zelle.scrollWidth - zelle.clientWidth;
+      });
+      expect(ueberlauf, `Mahnwesen bei ${viewport.width} px: Die Nummer läuft nicht aus ihrer Spalte`).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
 });
 
 // Die Aktionsleiste gibt es nur im Rechnungs- und Angebotseditor (#396); der Mahnungseditor hat keine und behält seine
@@ -452,7 +527,7 @@ test("Mahnung am Handy: ohne Aktionsleiste bleiben die Aktionen im Kopf", async 
     await go("/rechnungen/mahnwesen");
     await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
     await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     const kopf = page.locator(".main > .page-head");
     await expect(page.locator(".main > .action-bar")).toHaveCount(0);
     await expect(kopf.getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
@@ -476,7 +551,7 @@ test("Mahnung: Eine Gebühr über der Grenze steht am Feld und zählt weder in F
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const blatt = page.getByLabel("Vorschau der Mahnung");
   await page.getByLabel("Mahngebühr (€)").fill("1.500,00");
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
@@ -491,7 +566,7 @@ test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByLabel("Mahngebühr (€)").fill("5€00");
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
   await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
@@ -503,7 +578,7 @@ test("Mahnung: Das Zahnrad zeigt nur Schalter, die auf das Blatt wirken", async 
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Gestaltung" }).first().click();
   const gestaltung = page.getByRole("complementary", { name: "Gestaltung" });
   for (const schalter of ["Falz- und Lochmarken", "GiroCode", "Kundennummer"]) await expect(gestaltung.getByRole("checkbox", { name: schalter })).toBeVisible();
@@ -517,7 +592,7 @@ test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const fett = page.getByRole("button", { name: "Fett", exact: true });
   const kursiv = page.getByRole("button", { name: "Kursiv", exact: true });
   const unterstrichen = page.getByRole("button", { name: "Unterstrichen", exact: true });
@@ -560,7 +635,7 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   const mahnseite = new URL(page.url()).pathname;
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   const rechnungsseite = new URL(page.url()).pathname;
@@ -571,10 +646,9 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   const schalter = (name: string) => page.getByRole("checkbox", { name, exact: true });
   const aendern = async (sichtbar: boolean) => {
     await go(bereiche);
-    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) {
-      await schalter(name).setChecked(sichtbar);
-      await expect(schalter(name)).toBeEnabled();
-    }
+    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) await schalter(name).setChecked(sichtbar);
+    // Gespeichert wird nacheinander; die Meldung des letzten Klicks kommt erst, wenn beides gespeichert ist
+    await expect(page.getByText(`Rechnungen schreiben ist ${sichtbar ? "wieder sichtbar" : "ausgeblendet"}.`)).toBeVisible();
   };
   await aendern(false);
   try {
@@ -618,14 +692,14 @@ test("Beleg hochladen und buchen", async ({ browser }) => {
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await lieferantWaehlen(page, "Funknetz Mobil GmbH");
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Funknetz Mobil GmbH");
   await page.getByLabel("Rechnungsnummer").fill("MF-0815");
   await page.getByLabel("Belegdatum").fill(day(-9));
   await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
-  await page.getByLabel("Netto", { exact: true }).fill("38,57");
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await nettoEintragen(page, "38,57");
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await faktenZeigen(page, "Betrag");
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -654,6 +728,16 @@ test("Überweisung als SEPA-Datei: offenen Beleg wählen, Datei herunterladen, V
   await accountForm.getByRole("button", { name: "Konto anlegen" }).click();
   // Das neue Konto ist gewählt: seine Karte steht in der Leiste (#1951)
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Girokonto/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".page-head").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Umsätze" }).getByRole("button", { name: "Datei importieren", exact: true })).toBeVisible();
+
+  await go("/einstellungen?bereich=bank");
+  const giro = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Girokonto", exact: true }) });
+  await expect(giro.getByRole("button", { name: /importieren/ })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Saldo", exact: true })).toHaveCount(0);
+  await giro.getByRole("button", { name: "Weitere Aktionen für Girokonto" }).click();
+  await expect(page.getByRole("menuitem", { name: "Datei importieren …" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await go("/ueberweisungen");
   const form = page.getByRole("form", { name: "SEPA-Überweisung erzeugen" });
@@ -667,8 +751,7 @@ test("Überweisung als SEPA-Datei: offenen Beleg wählen, Datei herunterladen, V
   const axePage = await context.newPage();
   for (const width of [1440, 390]) {
     await axePage.setViewportSize({ width, height: 900 });
-    await axePage.goto(new URL("/ueberweisungen", page.url()).toString());
-    await axePage.waitForLoadState("networkidle");
+    await gehe(axePage, new URL("/ueberweisungen", page.url()).toString());
     await expect(axePage.getByRole("checkbox", { name: "Funknetz Mobil GmbH MF-0815 überweisen" })).toBeVisible();
     const { violations } = await new AxeBuilder({ page: axePage })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -741,17 +824,16 @@ test("Kontoauszug importieren und zuordnen", async () => {
       .getByRole("link", { name: new RegExp(party) })
       .first()
       .click();
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     // Erst zuordnen, wenn rechts der angeklickte Umsatz steht
     await expect(page.getByRole("heading", { name: party })).toBeVisible();
     await expect(page.getByText("Bester Treffer")).toBeVisible();
     // Die Abbuchung der Überweisung aus Haben erkennt der Abgleich an ihrer Referenz
     if (party === "Funknetz Mobil GmbH") await expect(page.getByText(`Überweisung aus Haben (${endToEndId})`)).toBeVisible();
-    await page.getByRole("button", { name: "Zuordnen" }).click();
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Zuordnen" }).click());
     // Erst weiter, wenn die Zuordnung dieses Umsatzes gespeichert ist: danach springt die Auswahl zum nächsten offenen
     // Umsatz. Ein vorzeitiges Weiterklicken bricht die laufende Anfrage ab.
     await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByRole("heading", { name: party })).toBeHidden();
-    await page.waitForLoadState("networkidle");
   }
 });
 
@@ -852,11 +934,13 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
-test("Rechtsform ist nach der ersten Buchung fest", async () => {
+test("Nach der ersten Buchung bleibt nur der Statuswechsel Einzelunternehmen und e.K. möglich", async () => {
   await go("/einstellungen");
   const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
-  await expect(rechtsform).toBeDisabled();
-  await expect(rechtsform).toHaveAccessibleDescription(/nur vor der ersten Buchung festlegen/);
+  await expect(rechtsform).toBeEnabled();
+  await expect(rechtsform.locator('option[value="ek"]')).toBeEnabled();
+  for (const form of ["gbr", "gmbh", "ug"]) await expect(rechtsform.locator(`option[value="${form}"]`)).toBeDisabled();
+  await expect(rechtsform).toHaveAccessibleDescription(/Nur dieser Statuswechsel/);
 });
 
 test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () => {
@@ -947,10 +1031,16 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
   // Die überfällige Ausgabe steht als offener Posten bereit
   const offen = page.getByRole("region", { name: "Offene Posten übernehmen" });
   await expect(offen).toContainText("2025-4711");
-  // Stichtag: letzter Tag der alten Buchhaltung; im Einzelunternehmen wählbar, gebucht wird am Tag danach
-  await offen.getByLabel("Stichtag (letzter Tag der alten Buchhaltung)").fill(`${YEAR - 1}-12-30`);
-  await offen.getByRole("button", { name: "Stichtag ändern" }).click();
-  await expect(offen).toContainText(`Stichtag 30.12.${YEAR - 1}`);
+  // Stichtag: letzter Tag der alten Buchhaltung; im Einzelunternehmen wählbar, gebucht wird am Tag danach.
+  // Der Vorschlag hängt vom letzten übernommenen Beleg ab: Kommt das Neuladen nach dem Abruf erst nach dem Tippen an,
+  // baut es das Formular mit neuem Vorschlag neu auf, und der getippte Stichtag ist weg.
+  await expect(async () => {
+    if ((await offen.getByText(`Stichtag 30.12.${YEAR - 1}`).count()) === 0) {
+      await offen.getByLabel("Stichtag (letzter Tag der alten Buchhaltung)").fill(`${YEAR - 1}-12-30`, { timeout: 2_000 });
+      await offen.getByRole("button", { name: "Stichtag ändern" }).click({ timeout: 2_000 });
+    }
+    await expect(offen).toContainText(`Stichtag 30.12.${YEAR - 1}`, { timeout: 5_000 });
+  }).toPass();
   await expect(offen).toContainText(`Gebucht wird zum 31.12.${YEAR - 1}`);
   await expect(offen).toContainText("2025-4711");
   // Nach der ersten Übernahme steht der Stichtag fest: kein „Stichtag ändern“ mehr, der Grund steht im Text
@@ -968,7 +1058,7 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
 });
 
 test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunterladen", async ({ browser }) => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   const id = "723bf34b-f8ab-48f0-b391-656af4b72a96";
   try {
     await sql.begin(async (tx) => {
@@ -986,15 +1076,19 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
   }
   await go(`/archiv?ansicht=auftraege&jahr=${YEAR}`);
   await page.getByLabel("Nummer oder Kontakt").fill("AN-ARCHIV-1");
-  await page.getByRole("button", { name: "Suchen", exact: true }).click();
+  await expect(page).toHaveURL(/suche=AN-ARCHIV-1/);
   await page.getByRole("link", { name: "AN-ARCHIV-1", exact: true }).click();
   await expect(page.getByRole("heading", { name: "AN-ARCHIV-1" })).toBeVisible();
   await expect(page.getByText("Archivleistung")).toBeVisible();
   await expect(page.getByText("Abgelehnt", { exact: true })).toBeVisible();
   const attempts = page.getByRole("region", { name: "PDF-Abrufprotokoll" });
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
-  await expect(attempts.locator("pre")).toContainText('"status": "300"');
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
+  // Je Versuch eine Zeile, der Rohzustand im Dialog (#355)
+  await expect(attempts).toContainText("Buchhaltungsversion 1.0");
+  await attempts.getByRole("button", { name: /^PDF-Abruf vom / }).click();
+  const versuch = page.getByRole("dialog", { name: /^PDF-Abruf vom / });
+  await expect(versuch.locator("pre")).toContainText('"status": "300"');
+  await versuch.getByRole("button", { name: "Schließen" }).click();
+  await expect(versuch).toBeHidden();
   const preview = await browser.newPage();
   await preview.setContent("<h1>Beispielangebot AN-ARCHIV-1</h1><p>Archivkunde GmbH</p><p>Archivleistung: 2 Stück, 100,00 EUR netto, 119,00 EUR brutto</p>");
   const pdf = await preview.pdf({ format: "A4" });
@@ -1099,8 +1193,7 @@ test("Lohn: Minijob anlegen und den laufenden Monat abrechnen", async ({ browser
   // Den Hinweis ohne Mitarbeiter sieht barrierefreiheit.spec.ts nicht mehr. AxeBuilder braucht einen eigenen Kontext, mit derselben Sitzung
   const context = await browser.newContext({ storageState: await page.context().storageState() });
   const axePage = await context.newPage();
-  await axePage.goto(new URL("/sv-meldeportal", page.url()).toString());
-  await axePage.waitForLoadState("networkidle");
+  await gehe(axePage, new URL("/sv-meldeportal", page.url()).toString());
   await expect(axePage.getByRole("heading", { level: 1 })).toHaveText("SV-Meldeportal");
   const { violations } = await new AxeBuilder({ page: axePage }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(
@@ -1110,10 +1203,10 @@ test("Lohn: Minijob anlegen und den laufenden Monat abrechnen", async ({ browser
   await context.close();
   await page.getByRole("main").getByRole("link", { name: "Lohn", exact: true }).click();
   await page.waitForURL(/\/lohn$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("link", { name: "Mitarbeiter anlegen" }).click();
   await page.waitForURL("**/lohn/mitarbeiter/neu");
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const form = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" });
   await form.getByLabel("Vorname").fill("Jonas");
   await form.getByLabel("Nachname").fill("Aushilfe");
@@ -1154,32 +1247,57 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await go("/dauerbelege");
   await page.locator(".page-head").getByRole("link", { name: "Neuer Dauerbeleg" }).click();
   await page.waitForURL(/\/dauerbelege\/neu$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByLabel("Bezeichnung").fill("Büromiete Hafenstraße");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await page.getByLabel("Vertrags- oder Kundennummer (optional)").fill("MV-2026-17");
+  // Kategorie vor der Vertragsnummer: Die Liste der Lieferanten schließt mit dem nächsten Feld
   // Eigene Kategorie für Miete (#312): DATEV 4210 bzw. 6310
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
   await page.getByLabel("Erster Beleg am").fill(termin);
   await page.getByLabel("Fällig Tage nach dem Termin").fill("3");
+  // Die Seitenspalte nennt die folgenden Termine; ein vertipptes Ende lässt sie weg, statt nach dem vorigen Ende zu rechnen
+  const danach = page.getByText(/^Danach am /);
+  await expect(danach).toBeVisible();
+  const ende = page.getByLabel("Endet nach dem (optional)");
+  await ende.fill("31.02.2099");
+  await ende.blur();
+  await expect(danach).toBeHidden();
+  await ende.fill("");
+  await ende.blur();
+  await expect(danach).toBeVisible();
   await page
     .locator("input[type=file]")
-    .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Mietvertrag Hafenstraße 5\n%%EOF\n") }]);
+    .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Mietvertrag Hafenstrasse 5"])) }]);
   // Ohne Steuerausweis gibt es keine Vorsteuer; der Vertrag weist sie hier aus (Option nach § 9 UStG)
-  await expect(page.getByText(/Vorsteuer nur mit einem Dokument/)).toBeVisible();
-  await page.getByLabel("Steuersatz 1").selectOption("1900");
-  await page.getByLabel(/^Weist die Umsatzsteuer gesondert aus/).check();
-  await page.getByLabel("Netto 1").fill("500,00");
-  await expect(page.getByLabel("Umsatzsteuer 1")).toHaveValue("95,00");
-  await expect(page.getByText("Je Termin: 500,00 € netto + 95,00 € Umsatzsteuer = 595,00 €")).toBeVisible();
+  await expect(page.getByText(/Ohne Steuerausweis ziehst du keine Vorsteuer ab/)).toBeVisible();
+  // Der Steuerausweis setzt den Satz auf 19 %; ohne ihn steht er fest auf 0 %
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await expect(page.getByRole("combobox", { name: "Steuersatz Position 1", exact: true })).toHaveText("19 %");
+  await betragFeld(page, "Netto", 1).fill("500,00");
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("95,00");
+  await expect(summen(page)).toContainText(/Gesamt je Beleg\s*595,00\s€/);
+  // Die Vertragsnummer steht offen in den Vorlagedaten, sie ist bei der Miete der Normalfall (#355)
+  await page.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Büromiete Hafenstraße" })).toBeVisible();
   await expect(page.getByRole("link", { name: "mietvertrag.pdf" })).toBeVisible();
 
-  // Der Termin liegt zurück: der Lauf legt den Beleg „Zu prüfen“ an, gebucht wird nichts
+  // Der Termin liegt zurück: der Knopf öffnet die Rückfrage (#3094), Abbrechen legt nichts an, erst die Aktion startet den Lauf
   await go("/dauerbelege");
-  await page.getByRole("button", { name: "1 fällige jetzt anlegen" }).click();
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "1 fälligen Beleg jetzt anlegen?" });
+  await expect(rueckfrage).toBeVisible();
+  await expect(rueckfrage).toContainText("Betroffene Vorlagen");
+  await expect(rueckfrage).toContainText("Erster Termin");
+  await expect(rueckfrage).toContainText("Letzter Termin");
+  await expect(rueckfrage).toContainText("„Abbrechen“ legt nichts an.");
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toBeHidden();
+  await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeHidden();
+  await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("0 Belege");
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  await page.getByRole("dialog", { name: "1 fälligen Beleg jetzt anlegen?" }).getByRole("button", { name: "Beleg anlegen" }).click();
   await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("1 zu prüfen");
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("Miete für Geschäftsräume");
@@ -1218,28 +1336,27 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
     .getByRole("link", { name: /Hafen Immobilien GmbH/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(panel.getByText("Dauerbeleg, noch zu prüfen")).toBeVisible();
-  await panel.getByRole("button", { name: "Buchen und zuordnen" }).click();
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen und zuordnen" }).click());
   await expect(panel.getByRole("heading", { name: "Hafen Immobilien GmbH" })).toBeHidden();
-  await page.waitForLoadState("networkidle");
 
   // Der Beleg ist gebucht, verweist auf den Dauerbeleg und hat den Vertrag als Datei
   await go("/belege");
   await page.getByRole("link", { name: /Hafen Immobilien GmbH/ }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Büromiete Hafenstraße" })).toBeVisible();
 
   // Pausieren und fortsetzen auf der Seite der Vorlage
   await page.getByRole("link", { name: "Büromiete Hafenstraße" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Pausieren" }).click();
+  await warteAufSeite(page);
+  await kopfAktion(page, "Pausieren");
   await expect(page.getByText(/Pausiert: Bis zum Fortsetzen/)).toBeVisible();
-  await page.getByRole("button", { name: "Fortsetzen" }).click();
+  await kopfAktion(page, "Fortsetzen");
   await expect(page.getByText(/Aktiv: Haben legt zu jedem Termin/)).toBeVisible();
 });
 
@@ -1275,7 +1392,7 @@ test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#163
       .join(";") +
     "\n";
   await bank.importStatement("e2e-ablauf", { bytes: new TextEncoder().encode(csv), filename: "finanzamt.csv" }, null);
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   const [umsatz] = await sql<{ id: string }[]>`select id from bank_transactions where purpose = 'USt-Vorauszahlung'`;
   await sql.end();
   await bank.allocate("e2e-ablauf", { kind: "ustVorauszahlung", transactionId: umsatz!.id, amount: -234_00 });
@@ -1295,7 +1412,7 @@ test("Kette prüfen zeigt die Prüfsumme der Sperren, gleich der in den Versions
 });
 
 test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehlenden Sperren", async () => {
-  const sql = postgres(databaseUrlFuer(), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer(), { max: 1, onnotice: () => {} });
   const [original] = await sql`select pg_get_triggerdef(oid) as definition from pg_trigger
     where tgrelid = 'public.contacts'::regclass and tgname = 'contacts_no_delete'`;
   try {
@@ -1332,7 +1449,7 @@ test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehle
 // #472: Gutschrift auf ein Buchungskonto aus sevDesk folgt dem Kontostamm; ohne erkannte Kontoart markiert Haben sie. Die Daten
 // stehen in 2019 und werden danach wieder entfernt, damit spätere Tests und Bilder das Archiv wie vorher sehen.
 test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchungskonto nicht erkannt“ und Kontoart von Hand", async ({ browser }) => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   const note = (id: string, accountingTypeId: string) => ({
     id,
     bookingCategory: "ACCOUNTING_TYPE",
@@ -1350,10 +1467,10 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
       for (const [id, number, accountingTypeId] of [
         ["901", "GS-E2E-1", "E2E-1"],
         ["902", "GS-E2E-2", "E2E-2"],
-      ])
+      ] as const)
         await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
           values (${`creditnote/${id}`}, 'sevdesk', ${runId}, 'creditnote', 'einnahme', ${number}, '2019-03-10', 'open', 'Erfundene Agentur', -10000, -1900, -11900,
-          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id!, accountingTypeId!))})`;
+          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id, accountingTypeId))})`;
     });
     await go("/archiv?ansicht=belege&jahr=2019");
     await expect(page.getByRole("link", { name: /GS-E2E-1/ })).toContainText("Ausgabe-Gutschrift");
@@ -1369,8 +1486,7 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
     for (const url of ["/archiv?ansicht=belege&jahr=2019", page.url()])
       for (const width of [1440, 1000, 900, 800, 390, 320]) {
         await axePage.setViewportSize({ width, height: 900 });
-        await axePage.goto(new URL(url, page.url()).toString());
-        await axePage.waitForLoadState("networkidle");
+        await gehe(axePage, new URL(url, page.url()).toString());
         // Das Raster richtet sich nach der Tabelle, nicht dem Fenster: Neben der Seitenleiste hatte „Kontakt · Art“ 0 px
         // und die letzte Spalte ragte aus der Karte
         if (url.startsWith("/archiv?") && width >= 800) {
@@ -1451,7 +1567,7 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
 // Archiv › Dateien: Das Raster richtet sich nach der Tabelle wie bei den Belegen; neben der Seitenleiste hatte „Datei“ nur
 // wenige Pixel. Die Datei wird danach an den Triggern vorbei entfernt wie die Daten der sevDesk-Tests.
 test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug", async () => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   const sha256 = "e2".repeat(32);
   try {
     await sql.begin(async (tx) => {
@@ -1487,7 +1603,7 @@ test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug"
 // #888: Widerspricht ein später abgerufener Kontostamm der Entscheidung von Hand, klärt nur noch die Art des Kontostamms;
 // die Rückfrage nennt nur Kennzahlen, die für die Gutschrift stimmen (hier 7 %: Kz 86, nicht Kz 81). Daten in 2018, danach entfernt.
 test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nur dessen Art an, Rückfrage bei 7 %", async () => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   let runId = "";
   try {
     await sql.begin(async (tx) => {
@@ -1525,6 +1641,25 @@ test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nu
         await tx`delete from lexoffice_imports where id = ${runId}`;
       });
     await sql.end();
+  }
+});
+
+test("Suchmaschinen: Seiten und API tragen noindex im Antwortkopf, die Seite auch im Seitenkopf (#2559)", async ({ browser, baseURL }) => {
+  // Ein Kontext ohne Anmeldung: so sieht ein Crawler die Instanz
+  const anonym = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    for (const pfad of ["/login", "/setup", "/api/health", "/gibt-es-nicht", "/favicon.svg", "/manifest.webmanifest"]) {
+      const antwort = await anonym.request.get(pfad, { maxRedirects: 0 });
+      expect(antwort.headers()["x-robots-tag"], pfad).toBe("noindex, nofollow");
+    }
+    const seite = await anonym.newPage();
+    const login = await seite.goto("/login");
+    await expect(seite.locator('head meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    // Die Caches der Antworten bleiben, wie sie sind
+    expect(login?.headers()["cache-control"]).toBe("private, no-store");
+    expect((await anonym.request.get("/favicon.svg")).headers()["cache-control"]).toBe("no-cache");
+  } finally {
+    await anonym.close();
   }
 });
 

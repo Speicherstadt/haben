@@ -47,6 +47,23 @@ describe("customerDraft (#1557)", () => {
     expect(customerDraft(draft, [kunde], "k1", firmenSkonto)?.bankverbindungId).toBeNull();
   });
 
+  it("übernimmt die gespeicherte Lieferanschrift, die Vorgabe ist, als Kopie (#913)", () => {
+    const lager = { name: "Lager Süd", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
+    const baustelle = { name: "Baustelle", strasse: "Kaiserkai 1", plz: "20457", ort: "Hamburg", land: "DE" };
+    const mit = (vorgabe: boolean) => [
+      {
+        ...kunde,
+        lieferanschriften: [
+          { ...baustelle, vorgabe: false },
+          { ...lager, vorgabe },
+        ],
+      },
+    ];
+    expect(customerDraft(draft, mit(true), "k1", firmenSkonto)?.deliveryAddress).toEqual(lager);
+    expect(customerDraft(draft, mit(false), "k1", firmenSkonto)?.deliveryAddress).toBeNull();
+    expect(customerDraft(draft, [kunde], "k1", firmenSkonto)?.deliveryAddress).toBeNull();
+  });
+
   it("ein reiner Lieferant oder ein unbekannter Kontakt wird nicht vorausgewählt", () => {
     expect(customerDraft(draft, [{ ...kunde, isCustomer: false }], "k1", firmenSkonto)).toBeNull();
     expect(customerDraft(draft, [kunde], "k2", firmenSkonto)).toBeNull();

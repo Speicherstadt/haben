@@ -151,4 +151,97 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit eigener Spaltenzuordnung (Postgr
     );
     await expect(zuordnung.importStatementFile(actor, { bytes: kaputt, filename: "kaputt.csv" }, konto.id)).rejects.toThrow(bank.UnbekannteCsvError);
   });
+
+  it("bestätigt bei gleicher Kopfzeile nur den zuvor gewählten CSV-Ausschnitt", async () => {
+    const konto = await account();
+    await bank.addExternalSource(actor, { accountId: konto.id, provider: "test-provider", externalAccountId: "bank", cutoverDate: "2026-10-01" });
+    const csv = {
+      filename: "luecke.csv",
+      bytes: new TextEncoder().encode("TagX;TextX;BetragX\n2026-10-02;Nicht ausgewählt;-99,00\nTagX;TextX;BetragX\n2026-10-03;Ausgewählt;-10,00\n"),
+    };
+    const mapping: BankCsvMapping = {
+      header: ["TagX", "TextX", "BetragX"],
+      columns: { bookingDate: 0, purpose: 1, amount: 2 },
+      amountFormat: "de",
+    };
+    const vorher = await zuordnung.importCsvZuordnung(actor, csv, { accountId: konto.id, headerRow: 2, mapping });
+    expect(vorher).toMatchObject({ added: 0, abrufAusgelassen: { anzahl: 1, von: "2026-10-03", bis: "2026-10-03" } });
+    const freigabe = vorher.abrufAusgelassen?.zuordnungBestaetigung;
+    const geaendert = { ...csv, bytes: new TextEncoder().encode(new TextDecoder().decode(csv.bytes).replace("-10,00", "-11,00")) };
+    await expect(zuordnung.importStatementFile(actor, geaendert, konto.id, "trotzdem", freigabe)).rejects.toThrow("Datei stimmt nicht überein");
+    const bestaetigt = await zuordnung.importStatementFile(actor, csv, konto.id, "trotzdem", freigabe);
+    expect(bestaetigt.added).toBe(1);
+    expect(await sql`select amount from bank_transactions where bank_account_id = ${konto.id}`).toEqual([{ amount: -1000 }]);
+  });
+
+  it("bestätigt eine Stichtagsausnahme nur mit der beim ersten Import verwendeten Zuordnung", async () => {
+    const konto = await account();
+    await bank.addExternalSource(actor, { accountId: konto.id, provider: "test-provider", externalAccountId: "bank", cutoverDate: "2026-10-01" });
+    const auszug = { filename: "luecke.csv", bytes: new TextEncoder().encode("TagX;TextX;BetragA;BetragB\n2026-10-02;Telekom;-10,00;-99,00\n") };
+    const mapping = (amount: number): BankCsvMapping => ({
+      header: ["TagX", "TextX", "BetragA", "BetragB"],
+      columns: { bookingDate: 0, purpose: 1, amount },
+      amountFormat: "de",
+    });
+    const speichern = (amount: number) => zuordnung.importCsvZuordnung(actor, auszug, { accountId: konto.id, headerRow: 0, mapping: mapping(amount) });
+    const vorher = await speichern(2);
+    const checksum = vorher.abrufAusgelassen?.zuordnungBestaetigung;
+    expect(vorher).toMatchObject({ added: 0, abrufAusgelassen: { anzahl: 1, zuordnungBestaetigung: expect.stringMatching(/^0:[a-f0-9]{64}$/) } });
+    await speichern(3);
+    await expect(zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", checksum)).rejects.toThrow("Spaltenzuordnung hat sich geändert");
+    expect(await sql`select id from bank_transactions where bank_account_id=${konto.id}`).toEqual([]);
+    await speichern(2);
+    const results = await Promise.all([0, 1].map(() => zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", checksum)));
+    expect(results.map((result) => result.added).sort()).toEqual([0, 1]);
+    expect(await sql`select amount from bank_transactions where bank_account_id=${konto.id}`).toEqual([{ amount: -1000 }]);
+  });
+  it("speichert die Vorlage für ING Business mit den Zweck-Spalten und liest den nächsten Export ohne Dialog (#2442)", async () => {
+    const konto = await account();
+    const datev = {
+      bytes: new Uint8Array(readFileSync(new URL("../../../../../../packages/import/test-fixtures/ing-business/datev.csv", import.meta.url))),
+      filename: "datev.csv",
+    };
+    await expect(zuordnung.importStatementFile(actor, datev, konto.id)).rejects.toThrow(bank.UnbekannteCsvError);
+    const csv = readBankCsv(datev.bytes);
+    if ("error" in csv) throw new Error(csv.error);
+    const start = initialMapping(csv.records, null);
+    const mapping = zuordnung.bankCsvMappingSchema.parse(start.mapping);
+    expect(mapping.extraPurposeColumns).toHaveLength(13);
+    expect(await zuordnung.importCsvZuordnung(actor, datev, { accountId: konto.id, headerRow: start.headerRow, mapping })).toMatchObject({ added: 1 });
+    expect(((await sql`select csv_mapping from bank_accounts where id = ${konto.id}`)[0]!.csv_mapping as BankCsvMapping).extraPurposeColumns).toEqual(
+      mapping.extraPurposeColumns,
+    );
+    expect(await zuordnung.importStatementFile(actor, { ...datev, filename: "datev-2.csv" }, konto.id)).toMatchObject({
+      added: 0,
+      skipped: 1,
+      mitZuordnung: true,
+    });
+    expect((await sql`select purpose from bank_transactions`)[0]!.purpose).toMatch(/KAUFUMSATZ 27\.11\. Wuerzburg DEEUR 67,16 ARN7483/);
+  });
+
+  it("nimmt eine vor #2442 gespeicherte Zuordnung ohne die neuen Felder an und liest mit ihr wie vorher", async () => {
+    const konto = await account();
+    const { extraPurposeColumns: _, ...neu } = vorschlag().mapping;
+    const alt = neu;
+    expect(zuordnung.bankCsvMappingSchema.parse(alt).extraPurposeColumns).toBeUndefined();
+    expect(zuordnung.bankCsvMappingSchema.safeParse({ ...alt, extraPurposeColumns: [3, 3] }).success).toBe(false);
+    expect(zuordnung.bankCsvMappingSchema.safeParse({ ...alt, extraPurposeColumns: [1.5] }).success).toBe(false);
+    await sql`update bank_accounts set csv_mapping = ${JSON.stringify(alt)}::jsonb where id = ${konto.id}`;
+    expect(await zuordnung.importStatementFile(actor, file, konto.id)).toMatchObject({ added: 4, mitZuordnung: true, zuordnungGespeichert: false });
+  });
+  it("bestätigt eine Stichtagsausnahme nur mit denselben weiteren Zweck-Spalten (#2442)", async () => {
+    const konto = await account();
+    await bank.addExternalSource(actor, { accountId: konto.id, provider: "test-provider", externalAccountId: "bank", cutoverDate: "2026-10-01" });
+    const auszug = { filename: "luecke.csv", bytes: new TextEncoder().encode("TagX;TextX;BetragX;Z2;Z3\n2026-10-02;Telekom;-10,00;eins;zwei\n") };
+    const mapping = (extraPurposeColumns: number[]): BankCsvMapping => ({
+      header: ["TagX", "TextX", "BetragX", "Z2", "Z3"],
+      columns: { bookingDate: 0, purpose: 1, amount: 2 },
+      amountFormat: "de",
+      extraPurposeColumns,
+    });
+    const speichern = (extra: number[]) => zuordnung.importCsvZuordnung(actor, auszug, { accountId: konto.id, headerRow: 0, mapping: mapping(extra) });
+    const checksum = (await speichern([3])).abrufAusgelassen?.zuordnungBestaetigung;
+    await speichern([3, 4]);
+    await expect(zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", checksum)).rejects.toThrow("Spaltenzuordnung hat sich geändert");
+  });
 });

@@ -1,4 +1,4 @@
-import { lineAmount, type Millis } from "./invoice.ts";
+import { lineAmount, type Millis, type UnitLabel } from "./invoice.ts";
 import { roundHalfAwayFromZero, type Cents } from "./money.ts";
 
 /*
@@ -13,23 +13,33 @@ const MAX_MINUTES = 24 * 60;
  * Dauer ist, null Minuten oder mehr als 24 Stunden herauskommen.
  */
 export function parseDuration(input: string): number | null {
-  const text = input.trim().toLowerCase();
-  let minutes: number | null = null;
-  const clock = /^(\d{1,2}):([0-5]\d)$/.exec(text);
-  const decimal = /^(\d{1,2})(?:[.,](\d{1,2}))?\s*(?:h|std\.?)?$/.exec(text);
-  const split = /^(?:(\d{1,2})\s*(?:h|std\.?))?\s*(?:(\d{1,4})\s*(?:min\.?|m))?$/.exec(text);
-  if (clock) minutes = Number(clock[1]) * 60 + Number(clock[2]);
-  else if (decimal) minutes = Math.round(Number(`${decimal[1]}.${decimal[2] ?? "0"}`) * 60);
-  else if (split && (split[1] !== undefined || split[2] !== undefined)) {
-    // neben Stunden nur Minuten unter 60; "90 min" allein ist erlaubt
-    if (split[1] === undefined || Number(split[2] ?? 0) <= 59) minutes = Number(split[1] ?? 0) * 60 + Number(split[2] ?? 0);
-  }
+  const minutes = minutesOf(input.trim().toLowerCase());
   return minutes !== null && minutes >= 1 && minutes <= MAX_MINUTES ? minutes : null;
+}
+
+/** Minuten in einer der Schreibweisen von parseDuration, noch ohne Grenzen; null, wenn keine passt */
+function minutesOf(text: string): number | null {
+  const clock = /^(\d{1,2}):([0-5]\d)$/.exec(text);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const decimal = /^(\d{1,2})(?:[.,](\d{1,2}))?\s*(?:h|std\.?)?$/.exec(text);
+  if (decimal) return Math.round(Number(`${decimal[1]}.${decimal[2] ?? "0"}`) * 60);
+  const split = /^(?:(\d{1,2})\s*(?:h|std\.?))?\s*(?:(\d{1,4})\s*(?:min\.?|m))?$/.exec(text);
+  if (!split || (split[1] === undefined && split[2] === undefined)) return null;
+  // neben Stunden nur Minuten unter 60; "90 min" allein ist erlaubt
+  return split[1] === undefined || Number(split[2] ?? 0) <= 59 ? Number(split[1] ?? 0) * 60 + Number(split[2] ?? 0) : null;
 }
 
 /** Stunden und Minuten, z. B. 90 → "1:30" */
 export function formatDuration(minutes: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** Einheit der Positionen aus „Abrechnen“; der Abgleich mit dem Stundennachweis zählt nur Positionen in ihr */
+export const SERVICE_UNIT: UnitLabel = "Std.";
+
+/** Minuten als Menge in Tausendstel Stunden, wie die Position „Leistungen“ sie hat: 100 → 1667 */
+export function minutesToMillis(minutes: number): Millis {
+  return roundHalfAwayFromZero((minutes * 1000) / 60);
 }
 
 /** Minuten mal Stundensatz (Cent je Stunde) auf ganze Cent; ein halber Cent rundet weg von null */
@@ -98,7 +108,7 @@ export function billingPreview(entries: OffeneLeistung[]): BillingPreview {
     .sort(([a], [b]) => a - b)
     .map(([rateCents, group]): BillingLine => {
       const minutes = group.reduce((sum, e) => sum + billableMinutes(e), 0);
-      const quantity = roundHalfAwayFromZero((minutes * 1000) / 60);
+      const quantity = minutesToMillis(minutes);
       return {
         rateCents,
         minutes,
@@ -117,4 +127,40 @@ export function billingPreview(entries: OffeneLeistung[]): BillingPreview {
     from: entries[0]?.workedOn ?? null,
     to: entries.at(-1)?.workedOn ?? null,
   };
+}
+
+/** Position einer Rechnung, soweit der Abgleich mit dem Stundennachweis sie braucht */
+export interface InvoicedHours {
+  unit: string;
+  unitPrice: Cents;
+  quantity: Millis;
+}
+
+/** Je Stundensatz: Menge aus den Einträgen und Menge der Positionen in Std. zu diesem Einzelpreis */
+export interface TimesheetMismatch {
+  rateCents: Cents;
+  entries: Millis;
+  invoiced: Millis;
+}
+
+/**
+ * Passt der Stundennachweis zur Rechnung? Einträge auf einem Entwurf lassen sich nicht ändern, die Positionen schon: Wer
+ * Stunden oder Satz in der Position ändert, bekäme einen Nachweis, der der Rechnung widerspricht. Je Stundensatz der
+ * Einträge (abrechenbare Minuten) wird die Menge wie in billingPreview einmal gerundet und mit der Summe der Positionen
+ * in Std. zu diesem Einzelpreis verglichen. Weitere Positionen, etwa Reisekosten, stören nicht.
+ */
+export function timesheetMismatches(
+  entries: readonly { minutes: number; hourlyRateCents: Cents | null }[],
+  lines: readonly InvoicedHours[],
+): TimesheetMismatch[] {
+  const byRate = new Map<Cents, number>();
+  for (const e of entries) if (e.hourlyRateCents !== null) byRate.set(e.hourlyRateCents, (byRate.get(e.hourlyRateCents) ?? 0) + e.minutes);
+  return [...byRate.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rateCents, minutes]) => ({
+      rateCents,
+      entries: minutesToMillis(minutes),
+      invoiced: lines.filter((l) => l.unit === SERVICE_UNIT && l.unitPrice === rateCents).reduce((sum, l) => sum + l.quantity, 0),
+    }))
+    .filter((m) => m.entries !== m.invoiced);
 }

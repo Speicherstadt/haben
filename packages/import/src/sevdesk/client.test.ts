@@ -94,6 +94,28 @@ describe("SevdeskClient", () => {
     expect(calls[0]!.headers.authorization).toBe("token");
   });
 
+  it("holt Tags, Zuordnungen ohne embed, eigene Kontaktfelder und den Verlauf über alle Seiten", async () => {
+    const { client, calls } = setup((url) => {
+      const offset = Number(url.searchParams.get("offset"));
+      const page = url.pathname.endsWith("/Feed") && offset === 0 ? 100 : 1;
+      return json({ objects: Array.from({ length: page }, (_, i) => ({ id: String(offset + i), objectName: "X" })) });
+    });
+    expect(await collect(client.tags())).toHaveLength(1);
+    expect(await collect(client.tagRelations())).toHaveLength(1);
+    expect(await collect(client.contactCustomFields())).toHaveLength(1);
+    expect(await collect(client.contactCustomFieldSettings())).toHaveLength(1);
+    expect(await collect(client.feed())).toHaveLength(101);
+    expect(calls.map((c) => c.url.pathname.replace("/api/v1", ""))).toEqual([
+      "/Tag",
+      "/TagRelation",
+      "/ContactCustomField",
+      "/ContactCustomFieldSetting",
+      "/Feed",
+      "/Feed",
+    ]);
+    expect(calls[1]!.url.searchParams.has("embed")).toBe(false);
+  });
+
   it("filtert Positionen nach Beleg", async () => {
     const { client, calls } = setup(() => json({ objects: [{ id: 1, taxRate: "19", sumNet: "10" }] }));
     await client.voucherPositions("301");

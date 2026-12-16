@@ -5,6 +5,7 @@ import { errorMessage } from "../../lib/format.ts";
 import { uploadArchiveFiles } from "../../server/functions/archive.ts";
 import { FilePicker } from "../FilePicker.tsx";
 import { Field } from "../Field.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Message = { tone: "ok" | "warn" | "danger"; text: string };
 type Kind = { value: "datev" | "idea" | "elster" | "kontoauszug" | "storebericht" | "sonstiges"; label: string };
@@ -34,13 +35,17 @@ export function ArchiveUpload({ kinds }: { kinds: Kind[] }) {
         results.flatMap((r): Message[] =>
           r.error
             ? [{ tone: "danger", text: r.error }]
-            : [
-                {
-                  tone: "ok",
-                  text: r.bookings ? `${r.filename}: archiviert, ${r.bookings} Buchungen übernommen.` : `${r.filename}: archiviert.`,
-                },
-                ...(r.warnings ?? []).slice(0, 5).map((w) => ({ tone: "warn" as const, text: `${r.filename}: ${w}` })),
-              ],
+            : r.notice
+              ? [{ tone: "warn", text: r.notice }]
+              : [
+                  {
+                    tone: "ok",
+                    text: r.bookings
+                      ? `${r.filename}: archiviert, ${r.bookings} ${r.bookings === 1 ? "Buchung" : "Buchungen"} übernommen.`
+                      : `${r.filename}: archiviert.`,
+                  },
+                  ...(r.warnings ?? []).slice(0, 5).map((w) => ({ tone: "warn" as const, text: `${r.filename}: ${w}` })),
+                ],
         ),
       );
       if (fileInput.current) fileInput.current.value = "";
@@ -53,7 +58,7 @@ export function ArchiveUpload({ kinds }: { kinds: Kind[] }) {
   }
 
   return (
-    <form className="stack" onSubmit={onSubmit} style={{ gap: 12 }}>
+    <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)} style={{ gap: 12 }}>
       <div className="upload-row">
         <Field label="Art">
           {(control) => (

@@ -1,4 +1,4 @@
-import { angabenZumBetrieb } from "@firsttris/gobd-kern/verfahrensdoku";
+import { angabenZumBetrieb } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -6,7 +6,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 
 /**
  * Angaben zum Betrieb, die Haben nicht aus eigenen Daten kennt (#860). Firma, Rechtsform und Anschrift stehen in den
- * Firmendaten und kommen von dort; das Schema der übrigen Felder ist das gemeinsame aus @firsttris/gobd-kern.
+ * Firmendaten und kommen von dort; das Schema der übrigen Felder ist das gemeinsame aus @speicherstadt/gobd-kern.
  */
 export const procedureDetailsSchema = angabenZumBetrieb.pick({
   verantwortlich: true,

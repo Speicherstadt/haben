@@ -12,8 +12,8 @@ Network=haben.network
 Environment=PGHOST=haben-db
 Secret=haben-db-password,type=env,target=PGPASSWORD
 Secret=haben-restic-password,type=env,target=RESTIC_PASSWORD
-# Optional RESTIC_REPOSITORY (sftp:…, s3:…, rest:…, rclone:ABSCHNITT:…) und Zugangsdaten; ohne liegt das Backup
-# im Volume haben-backups. Für rclone-Ziele die rclone.conf ins Heimverzeichnis legen und diese Zeile
+# Optional RESTIC_REPOSITORY (sftp:…, s3:…, rest:…, rclone:ABSCHNITT:…) und Zugangsdaten (bei S3 auch AWS_DEFAULT_REGION, bei Cloudflare R2 auto);
+# ohne liegt das Backup im Volume haben-backups. Für rclone-Ziele die rclone.conf ins Heimverzeichnis legen und diese Zeile
 # einkommentieren; der Pfad im Container ist im Image als RCLONE_CONFIG hinterlegt
 # Volume=%h/haben/rclone.conf:/var/lib/haben-backup/rclone.conf:ro
 # Ziele mit Anmeldung (OneDrive, Google Drive, Box) brauchen ein schreibbares Verzeichnis statt der einzelnen Datei,
@@ -23,6 +23,9 @@ Secret=haben-restic-password,type=env,target=RESTIC_PASSWORD
 EnvironmentFile=%h/.config/haben/backup.env
 Volume=haben-belege.volume:/belege:ro
 Volume=haben-backups.volume:/backups
+# Zustand des Backups (Statusdatei mit dem letzten Test-Restore, Sperre): Jeder Lauf ist ein neuer Container; ohne
+# Volume liefe der Test-Restore bei jedem Lauf statt alle RESTORE_CHECK_DAYS Tage. Podman legt es beim ersten Lauf an
+Volume=haben-backup-zustand:/var/lib/haben-backup
 # Repository über sftp: SSH-Schlüssel einhängen, Zeile einkommentieren
 # Volume=%h/.ssh:/root/.ssh:ro
 

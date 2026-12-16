@@ -28,7 +28,7 @@ function WisoAssetResult({ preview }: { preview: Preview }) {
   return (
     <div className="stack">
       <p role="status">
-        {preview.assets.length} {preview.assets.length === 1 ? "Anlage" : "Anlagen"} für {preview.year} erkannt. Übernahmestichtag für diese Werte: 01.01.
+        {preview.assets.length} {preview.assets.length === 1 ? "Anlage" : "Anlagen"} für {preview.year} erkannt. Erster Tag in Haben für diese Werte: 01.01.
         {preview.year + 1}.
       </p>
       <WisoWarnings warnings={preview.warnings} />

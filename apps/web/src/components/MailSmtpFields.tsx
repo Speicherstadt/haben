@@ -81,6 +81,17 @@ export function MailSmtpFields({
           )}
         </Field>
       </div>
+      <div className="form-row cols-2">
+        <Field
+          label="Gesendete Mails ablegen in Ordner"
+          hint="Leer lassen: keine Ablage. Sonst liegt jede gesendete Mail als gelesen in diesem Ordner deines Postfachs."
+        >
+          {(control) => <input {...control} name="sentFolder" defaultValue={stored?.sentFolder ?? ""} placeholder="Gesendet" />}
+        </Field>
+        <Field label="IMAP-Server" hint="Leer lassen: SMTP-Server mit „imap.“ statt „smtp.“, Port 993">
+          {(control) => <input {...control} name="imapHost" defaultValue={stored?.imapHost ?? ""} />}
+        </Field>
+      </div>
     </>
   );
 }

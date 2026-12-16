@@ -1,6 +1,8 @@
 import { ausschuettungAnteil, steuerbescheinigung, type Steuerbescheinigung } from "@haben/core";
 import { describe, expect, it } from "vitest";
+import { BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { buildSteuerbescheinigungPdf, steuerbescheinigungPdfData } from "./steuerbescheinigung.ts";
+import { lesbar } from "./test-pdf.ts";
 
 function bescheinigung(kirchensteuer: 0 | 9, geschaeftsjahr: number | null = 2025): Steuerbescheinigung {
   const anteil = ausschuettungAnteil({ brutto: 1_000_000, ausEinlagekonto: 200_000, kirchensteuer });
@@ -58,5 +60,10 @@ describe("Steuerbescheinigung als PDF (Muster II)", () => {
     const text = Buffer.from(pdf).toString("latin1");
     expect(text.slice(0, 5)).toBe("%PDF-");
     expect(text).toContain("<pdfaid:part>3</pdfaid:part>");
+  });
+
+  it("Titel als Überschrift H1 und im Fenster, das Logo mit dem Namen des Ausstellers als Alternativtext (#2399, #2497)", async () => {
+    const pdf = buildSteuerbescheinigungPdf({ bescheinigung: bescheinigung(0), logo: { data: BEISPIEL_PNG, format: "png" } });
+    expect(await lesbar(pdf)).toEqual({ h1: ["Steuerbescheinigung"], bilder: ["Nordlicht Software GmbH"], fenstertitel: true });
   });
 });

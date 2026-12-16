@@ -11,6 +11,22 @@ describe("validateForFormat", () => {
     ).toEqual([]);
   });
 
+  it("rechnungsbegründende Unterlagen (#1279): Kennung, eindeutiger Dateiname (BR-DE-22), nicht leer", () => {
+    const content = new TextEncoder().encode("%PDF-1.4\n");
+    const unterlage = { id: "Anlage 1", filename: "nachweis.pdf", mimeCode: "application/pdf" as const, content };
+    expect(validateForFormat({ ...sampleDocument(), supportingDocuments: [unterlage] })).toEqual([]);
+    expect(
+      validateForFormat({
+        ...sampleDocument(),
+        supportingDocuments: [unterlage, { ...unterlage, id: " " }, { ...unterlage, id: "Anlage 3", filename: "leer.pdf", content: new Uint8Array(0) }],
+      }),
+    ).toEqual([
+      "Kennung einer rechnungsbegründenden Unterlage fehlt (BR-52)",
+      "Dateiname „nachweis.pdf“ steht zweimal in der E-Rechnung (BR-DE-22)",
+      "Unterlage „leer.pdf“ ist leer",
+    ]);
+  });
+
   it("akzeptiert vollständige Rechnungen in allen Formaten", () => {
     for (const format of ["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const) {
       expect(validateForFormat(sampleDocument({ format }))).toEqual([]);

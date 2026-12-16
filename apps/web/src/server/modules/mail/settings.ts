@@ -1,4 +1,14 @@
-import { MAIL_TEMPLATE_KEYS, type MailTemplates } from "@haben/core";
+import {
+  MAIL_LANGUAGES,
+  MAIL_TEMPLATE_KEYS,
+  MAIL_TEMPLATE_KINDS,
+  MAX_NAMED_MAIL_TEMPLATES,
+  namedMailTemplateProblem,
+  type MailLanguage,
+  type MailNamedTemplate,
+  type MailTemplateKind,
+  type MailTemplates,
+} from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { encrypt } from "../../crypto.ts";
@@ -17,9 +27,52 @@ export const SMTP_PRESETS = {
 } as const;
 
 const email = z.string().trim().email("Keine gültige E-Mail-Adresse");
+const serverName = (beispiel: string) =>
+  z
+    .string()
+    .trim()
+    .max(253)
+    .regex(/^[A-Za-z0-9.-]*$/, `Nur der Servername, z. B. ${beispiel}`);
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Was beide Versandwege teilen: Absender, Erinnerungen, Vorlagen */
+/** Vorlagen je Art und Sprache („abschlag:en“); leere werden nicht gespeichert, dann gilt die allgemeine bzw. der Standardtext */
+const templatesSchema = z
+  .record(
+    z.string().refine((key) => MAIL_TEMPLATE_KEYS.includes(key), "Unbekannte Vorlage"),
+    z.object({ subject: z.string().trim().max(300).default(""), body: z.string().trim().max(5000).default("") }),
+  )
+  .transform((templates): MailTemplates => Object.fromEntries(Object.entries(templates).filter(([, t]) => t.subject || t.body)));
+
+const namedTemplateSchema = z
+  .object({
+    id: z.string().trim().min(1).max(40),
+    name: z.string().trim().min(1, "Name der Vorlage fehlt").max(60, "Name der Vorlage: höchstens 60 Zeichen"),
+    kind: z.enum(Object.keys(MAIL_TEMPLATE_KINDS) as [MailTemplateKind, ...MailTemplateKind[]]),
+    language: z.enum(Object.keys(MAIL_LANGUAGES) as [MailLanguage, ...MailLanguage[]]),
+    subject: z.string().trim().max(300).default(""),
+    body: z.string().trim().max(5000).default(""),
+  })
+  .refine((t) => (MAIL_TEMPLATE_KINDS[t.kind].languages as readonly MailLanguage[]).includes(t.language), {
+    message: "Vorlagen für Mahnungen nur auf Deutsch",
+    path: ["language"],
+  });
+
+/** Benannte Vorlagen (#2501); Namen wie in der Karte geprüft (namedMailTemplateProblem in @haben/core) */
+const namedTemplatesSchema = z
+  .array(namedTemplateSchema)
+  .max(MAX_NAMED_MAIL_TEMPLATES, `Höchstens ${MAX_NAMED_MAIL_TEMPLATES} benannte Vorlagen`)
+  .superRefine((list, ctx) => {
+    const problem = list.map((t) => namedMailTemplateProblem(t, list)).find(Boolean);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+    if (new Set(list.map((t) => t.id)).size !== list.length) ctx.addIssue({ code: "custom", message: "Doppelte Kennung einer Vorlage" });
+  })
+  .transform((list): MailNamedTemplate[] => list);
+
+/** Die Karte „E-Mail-Vorlagen“ (#2501) speichert für sich, ohne den Zugang */
+export const mailTemplatesSchema = z.object({ templates: templatesSchema, namedTemplates: namedTemplatesSchema });
+export type MailTemplatesInput = z.input<typeof mailTemplatesSchema>;
+
 const common = {
   fromAddress: email,
   /** leer: der Firmenname */
@@ -34,14 +87,10 @@ const common = {
   reminderTo: email,
   remindersEnabled: z.boolean(),
   reminderDays: z.array(z.number().int().min(0).max(60)).max(5),
-  /** Vorlagen je Art und Sprache („abschlag:en“); leere werden nicht gespeichert, dann gilt die allgemeine bzw. der Standardtext */
-  templates: z
-    .record(
-      z.string().refine((key) => MAIL_TEMPLATE_KEYS.includes(key), "Unbekannte Vorlage"),
-      z.object({ subject: z.string().trim().max(300).default(""), body: z.string().trim().max(5000).default("") }),
-    )
-    .default({})
-    .transform((templates): MailTemplates => Object.fromEntries(Object.entries(templates).filter(([, t]) => t.subject || t.body))),
+  /** Vorlagen je Art und Sprache; fehlt das Feld, bleiben die gespeicherten (die Vorlagen haben eine eigene Karte, #2501) */
+  templates: z.optional(templatesSchema),
+  /** Benannte Vorlagen (#2501); fehlt das Feld, bleiben die gespeicherten, etwa bei einer Übernahme aus einer älteren Datei */
+  namedTemplates: z.optional(namedTemplatesSchema),
   pruefwertMail: z.boolean().default(true),
 };
 
@@ -50,17 +99,21 @@ export const mailCommonSchema = z.object(common);
 
 const smtpSchema = z.object({
   transport: z.literal("smtp"),
-  host: z
-    .string()
-    .trim()
-    .min(1, "Server fehlt")
-    .max(253)
-    .regex(/^[A-Za-z0-9.-]+$/, "Nur der Servername, z. B. smtp.gmail.com"),
+  host: serverName("smtp.gmail.com").min(1, "Server fehlt"),
   port: z.number().int().min(1).max(65535),
   secure: z.boolean(),
   username: z.string().trim().min(1, "Benutzername fehlt").max(320),
   /** leer: das gespeicherte Passwort behalten */
   password: z.string().max(500).optional(),
+  /** Ordner im eigenen Postfach für gesendete Mails (#2326); leer: keine Ablage. Steuerzeichen und „"“ verträgt IMAP nicht im Namen */
+  sentFolder: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[^\p{Cc}"\\]*$/u, "Der Ordnername darf keine Anführungszeichen, Backslashes oder Steuerzeichen enthalten")
+    .default(""),
+  /** leer: aus dem SMTP-Server abgeleitet (imapHostFor in ablage.ts) */
+  imapHost: serverName("imap.gmail.com").default(""),
   ...common,
 });
 
@@ -104,7 +157,7 @@ export async function mailSettingsSummary() {
   return { ...rest, hasSecret: ciphertext !== null, reminderDays: [...rest.reminderDays].sort((a, b) => b - a) };
 }
 
-const NO_SMTP = { host: null, port: null, secure: null, username: null } as const;
+const NO_SMTP = { host: null, port: null, secure: null, username: null, sentFolder: "", imapHost: "" } as const;
 const NO_GRAPH = { graphTenantId: null, graphClientId: null, graphAuth: null, graphThumbprint: null, graphMailbox: null } as const;
 
 /** Die Spalten des gewählten Versandwegs samt Geheimnis; ein leeres Geheimnis behält das gespeicherte, wenn es zum selben Weg gehört */
@@ -119,6 +172,8 @@ function credentials(data: z.output<typeof mailSettingsSchema>, existing: Awaite
       port: data.port,
       secure: data.secure,
       username: data.username,
+      sentFolder: data.sentFolder,
+      imapHost: data.imapHost,
       ciphertext: data.password ? encrypt(new TextEncoder().encode(data.password)) : keep,
     };
   }
@@ -159,7 +214,8 @@ export async function saveMailSettings(actor: string, input: MailSettingsInput):
     reminderTo: data.reminderTo,
     remindersEnabled: data.remindersEnabled,
     reminderDays: [...new Set(data.reminderDays)].sort((a, b) => b - a),
-    templates: data.templates,
+    ...(data.templates ? { templates: data.templates } : {}),
+    ...(data.namedTemplates ? { namedTemplates: data.namedTemplates } : {}),
     pruefwertMail: data.pruefwertMail,
     ...credentials(data, existing),
     updatedAt: new Date(),
@@ -192,6 +248,19 @@ export async function putMailTemplates(tx: Tx, input: z.input<typeof mailCommonS
     .set({ ...data, fromAddress, reminderDays: [...new Set(data.reminderDays)].sort((a, b) => b - a), updatedAt: new Date() })
     .where(eq(m.id, 1));
   return true;
+}
+
+/** Vorlagen und benannte Vorlagen; nur bei eingerichtetem Zugang, denn ohne ihn gibt es keinen Versand */
+export async function saveMailTemplates(actor: string, input: MailTemplatesInput): Promise<void> {
+  const data = mailTemplatesSchema.parse(input);
+  const updated = await withActor(actor, (tx) =>
+    tx
+      .update(schema.mailSettings)
+      .set({ templates: data.templates, namedTemplates: data.namedTemplates, updatedAt: new Date() })
+      .where(eq(schema.mailSettings.id, 1))
+      .returning({ id: schema.mailSettings.id }),
+  );
+  if (updated.length === 0) throw new MailError("Richte zuerst den E-Mail-Zugang ein, dann lassen sich Vorlagen speichern.");
 }
 
 export async function deleteMailSettings(actor: string): Promise<void> {

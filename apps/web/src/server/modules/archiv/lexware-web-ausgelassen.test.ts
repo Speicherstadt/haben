@@ -36,7 +36,10 @@ async function backup(active: Item[], archived: Item[], largePdfId?: string) {
     throw new Error(`Unerwarteter Pfad: ${url.pathname}`);
   };
   const location = { hostname: "app.lexware.de", origin: "https://app.lexware.de" };
-  await runInConsole(`return ${script.slice(script.indexOf("(async () =>"))}`, { ...browser.globals, location, fetch, console: { log: () => {} } });
+  // Das Skript wartet nicht auf seinen Ablauf; zurückgegeben wird er, damit der Test ihn abwarten kann
+  const source = script.replace("(async () =>", "return (async () =>");
+  expect(source).not.toBe(script);
+  await runInConsole(source, { ...browser.globals, location, fetch, console: { log: () => {} } });
   const parts = (await browser.downloads()).map(({ bytes }) => {
     const entries = unzipSync(bytes, { filter: ({ name }) => name === "manifest.json" || name.startsWith("belege/") });
     return {

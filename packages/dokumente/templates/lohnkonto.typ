@@ -2,6 +2,7 @@
 // fertig formatiert als JSON über sys.inputs.data, hier wird nichts berechnet.
 
 #let d = json(bytes(sys.inputs.data))
+#import "barrierefreiheit.typ": titel-h1
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -26,9 +27,10 @@
   },
 )
 
-#semibold(text(size: 14pt, d.title))
+// Titel und Untertitel stehen in einer Zeile und sind zusammen die Überschrift
+#titel-h1[#semibold(text(size: 14pt, d.title))
 #h(3mm)
-#text(fill: muted, d.untertitel)
+#text(fill: muted, d.untertitel)]
 #v(-1mm)
 #d.arbeitgeber
 

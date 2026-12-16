@@ -1,0 +1,4 @@
+DROP INDEX "bank_duplicate_reviews_pair";--> statement-breakpoint
+ALTER TABLE "bank_duplicate_reviews" ADD COLUMN "manual" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "bank_duplicate_reviews_manual_pair" ON "bank_duplicate_reviews" USING btree ("transaction_id","original_transaction_id") WHERE "bank_duplicate_reviews"."manual";--> statement-breakpoint
+CREATE UNIQUE INDEX "bank_duplicate_reviews_pair" ON "bank_duplicate_reviews" USING btree (least("transaction_id", "original_transaction_id"),greatest("transaction_id", "original_transaction_id")) WHERE not "bank_duplicate_reviews"."manual";

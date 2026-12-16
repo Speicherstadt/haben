@@ -31,3 +31,29 @@ for (const [scheme, sichtbar, versteckt] of [
     expect(await anzeige(sichtbar), `#${sichtbar} sichtbar`).toEqual(FLAECHEN.map(() => "block"));
   });
 }
+
+/**
+ * Am Handy zeigt die Startseite die Aufnahmen vom Handy (390 px breit) höchstens 16rem breit, die Karten mindestens
+ * 14rem. Das Theme setzt 1rem auf 20 px (html: font-size 125 %), mit größerer Schrift im Browser auf mehr: Bild und
+ * Karten wurden breiter als die Spalte, und die Seite ließ sich seitwärts schieben.
+ */
+test("Startseite der Doku: Handy-Aufnahmen und Karten bleiben in der Spalte, auch mit großer Schrift", async ({ page }) => {
+  const css = await readFile(new URL("../../../docs/assets/stylesheets/startseite.css", import.meta.url), "utf8");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setContent(
+    `<style>html{font-size:150%}body{margin:0}.md-typeset{padding:0 16px}</style><style>${css}</style>` +
+      `<body data-md-color-scheme="default"><article class="md-typeset">` +
+      `<div class="showcase-shot"><img class="showcase-schmal" src="data:," width="390" height="844" alt=""></div>` +
+      `<div class="showcase-cards"><div>Karte</div><div>Karte</div></div>` +
+      `</article></body>`,
+  );
+  const breiten = await page.evaluate(() => ({
+    bild: document.querySelector("img")?.getBoundingClientRect().width ?? 0,
+    karte: document.querySelector(".showcase-cards > div")?.getBoundingClientRect().width ?? 0,
+    spalte: document.querySelector(".showcase-shot")?.getBoundingClientRect().width ?? 0,
+    seite: document.documentElement.scrollWidth,
+  }));
+  expect(breiten.bild, "Bild nicht breiter als die Spalte").toBeLessThanOrEqual(breiten.spalte);
+  expect(breiten.karte, "Karte nicht breiter als die Spalte").toBeLessThanOrEqual(breiten.spalte);
+  expect(breiten.seite, "nichts zum seitwärts Schieben").toBeLessThanOrEqual(360);
+});

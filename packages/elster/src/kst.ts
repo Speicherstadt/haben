@@ -1,4 +1,4 @@
-import type { Cents } from "@haben/core";
+import { iabGewinnkorrektur, type Cents, type IabGewinnbetraege } from "@haben/core";
 import { germanDate } from "./bankverbindung.ts";
 import { checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode } from "./erklaerung.ts";
 import { kst1fNode, type Kst1fInput } from "./kst1f.ts";
@@ -51,6 +51,7 @@ export interface KstXmlInput extends Omit<Envelope, "datenArt">, Omit<Kst1fInput
   gruendung?: string;
   anteilseigner: readonly KstAnteilseigner[];
   jahresergebnis: Cents;
+  iab?: IabGewinnbetraege;
   /** Nicht abziehbare Aufwendungen je Zeile der Anlage GK */
   hinzurechnungen: { kst: Cents; soli: Cents; kapest: Cents; gewst: Cents; sonstige: Cents };
   /** Verbleibender Verlustvortrag zum Schluss des Vorjahres */
@@ -73,9 +74,18 @@ export interface KstBerechnung {
 
 const euro = (cents: Cents) => Math.trunc(cents / 100);
 
-export function kstBerechnung(input: Pick<KstXmlInput, "year" | "jahresergebnis" | "hinzurechnungen" | "verlustvortrag" | "verlustruecktrag">): KstBerechnung {
+export function kstBerechnung(
+  input: Pick<KstXmlInput, "year" | "jahresergebnis" | "hinzurechnungen" | "verlustvortrag" | "verlustruecktrag" | "iab">,
+): KstBerechnung {
   const h = input.hinzurechnungen;
-  const einkuenfte = euro(input.jahresergebnis) + euro(h.kst) + euro(h.soli) + euro(h.kapest) + euro(h.gewst) + euro(h.sonstige);
+  const iab = input.iab;
+  const korrektur = iabGewinnkorrektur({
+    iabAbzug: euro(iab?.iabAbzug ?? 0),
+    iabHinzurechnungVorjahr: euro(iab?.iabHinzurechnungVorjahr ?? 0),
+    iabHinzurechnungVorZweiJahren: euro(iab?.iabHinzurechnungVorZweiJahren ?? 0),
+    iabHinzurechnungVorDreiJahren: euro(iab?.iabHinzurechnungVorDreiJahren ?? 0),
+  });
+  const einkuenfte = korrektur + euro(input.jahresergebnis) + euro(h.kst) + euro(h.soli) + euro(h.kapest) + euro(h.gewst) + euro(h.sonstige);
   const anfang = euro(input.verlustvortrag);
   const laufend = Math.max(0, -einkuenfte);
   const ruecktrag = Math.min(euro(input.verlustruecktrag), laufend, SOCKEL);
@@ -216,6 +226,16 @@ function gewinnermittlungGk(input: KstXmlInput, von: string, bis: string, b: Kst
       [
         "ABil",
         [
+          // ERiC 45.1.5.0, E30-2025.xsd: GK/ABil/SiebenG vor Weiteres2.
+          [
+            "SiebenG",
+            [
+              ["E8002602", n(euro(input.iab?.iabAbzug ?? 0))],
+              ["E8002603", n(euro(input.iab?.iabHinzurechnungVorDreiJahren ?? 0))],
+              ["E8002604", n(euro(input.iab?.iabHinzurechnungVorZweiJahren ?? 0))],
+              ["E8002605", n(euro(input.iab?.iabHinzurechnungVorjahr ?? 0))],
+            ],
+          ],
           [
             "Weiteres2",
             [

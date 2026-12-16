@@ -8,6 +8,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { csv, csvField, money } from "./csv.ts";
 import { safeName } from "./export-paths.ts";
 import { zipArchive } from "./export-zip.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 // Keine KI-Auslesung im Test
 vi.mock("../belege/extraction.ts", async (importOriginal) => ({
@@ -82,6 +83,26 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     };
     invoice = await finalize("2026-09-05", "Leistungen August");
     await finalize("2025-12-15", "Leistungen Dezember");
+    const confirmation = JSON.stringify({ buyer: { name: "Nordwerk Software GmbH" }, totals: { net: 5000, tax: 950, gross: 5950 } });
+    await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, contact_id, document, pdf) values
+      ('AB-2026-001', 2026, 1, '2026-09-05', ${contact.id}, ${confirmation}::jsonb, ${Buffer.from("%PDF-Archivtest")}),
+      ('AB-2022-001', 2022, 1, '2022-09-05', ${contact.id}, ${confirmation}::jsonb, ${Buffer.from("%PDF-Anderes Jahr")})`;
+    // Lieferschein zur Bestätigung (#2479); einer aus 2027 gehört nicht ins Archiv 2026
+    const [ab] = await sql`select id from order_confirmations where number = 'AB-2026-001'`;
+    const lieferschein = JSON.stringify({
+      buyer: { name: "Nordwerk Software GmbH" },
+      reference: { kind: "auftragsbestaetigung", number: "AB-2026-001" },
+      deliveryDate: "2026-09-10",
+    });
+    await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, contact_id, order_confirmation_id, document, pdf) values
+      ('LS-2026-001', 2026, 1, '2026-09-10', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Lieferschein")}),
+      ('LS-2027-001', 2027, 1, '2027-01-04', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Folgejahr")})`;
+    // Ersatz und Storno (#2711): Beide bleiben im Archiv, die Übersicht nennt Ersatz und Tag
+    await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, contact_id, order_confirmation_id, replaces_id, document, pdf)
+      values ('LS-2026-002', 2026, 2, '2026-09-11', ${contact.id}, ${ab!.id},
+        (select id from delivery_notes where number = 'LS-2026-001'), ${lieferschein}::jsonb, ${Buffer.from("%PDF-Ersatz")})`;
+    await sql`insert into delivery_note_cancellations (delivery_note_id, date)
+      select id, '2026-09-13' from delivery_notes where number = 'LS-2026-002'`;
 
     const upload = async (bytes: Uint8Array, supplierName: string, documentDate: string) => {
       const { id } = await documents.uploadDocument(actor, { bytes, filename: "quittung foto.jpg" });
@@ -194,12 +215,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     expect(safeName("x".repeat(100)).length).toBe(40);
   });
 
+  it("nimmt die gespeicherten Auftragsbestätigungen des gewählten Jahres auf", () => {
+    const pdf = files["auftragsbestaetigungen/AB-2026-001.pdf"];
+    expect(text(pdf)).toBe("%PDF-Archivtest");
+    expect(files["auftragsbestaetigungen/AB-2022-001.pdf"]).toBeUndefined();
+    expect(text(files["auftragsbestaetigungen/auftragsbestaetigungen.csv"])).toContain(
+      `AB-2026-001;2026-09-05;Nordwerk Software GmbH;;50,00;9,50;59,50;EUR;${sha256(pdf!)};AB-2026-001.pdf;`,
+    );
+  });
+
+  it("nimmt die festgeschriebenen Lieferscheine des gewählten Jahres auf (#2479)", () => {
+    const pdf = files["lieferscheine/LS-2026-001.pdf"];
+    const ersatz = files["lieferscheine/LS-2026-002.pdf"];
+    expect(text(pdf)).toBe("%PDF-Lieferschein");
+    expect(text(ersatz)).toBe("%PDF-Ersatz");
+    expect(files["lieferscheine/LS-2027-001.pdf"]).toBeUndefined();
+    const csv = text(files["lieferscheine/lieferscheine.csv"]);
+    expect(csv).toContain(`LS-2026-001;2026-09-10;2026-09-10;Nordwerk Software GmbH;AB-2026-001;;;LS-2026-002;${sha256(pdf!)};LS-2026-001.pdf;`);
+    expect(csv).toContain(`LS-2026-002;2026-09-11;2026-09-10;Nordwerk Software GmbH;AB-2026-001;;2026-09-13;;${sha256(ersatz!)};LS-2026-002.pdf;`);
+  });
+
   it("enthält die erwartete Dateistruktur", () => {
     const names = Object.keys(files).sort();
     expect(names).toEqual(
       [
         "LIESMICH.txt",
         "index.xml",
+        "auftragsbestaetigungen/AB-2026-001.pdf",
+        "auftragsbestaetigungen/auftragsbestaetigungen.csv",
+        "lieferscheine/LS-2026-001.pdf",
+        "lieferscheine/LS-2026-002.pdf",
+        "lieferscheine/lieferscheine.csv",
         `rechnungen/${invoice.number}.pdf`,
         `rechnungen/${invoice.number}.xml`,
         "rechnungen/rechnungen.csv",
@@ -231,10 +277,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     expect(text(files["LIESMICH.txt"])).toContain("sha256sum -c pruefsummen.sha256");
   });
 
-  it("legt Originale unverändert ab", () => {
+  it("legt Originale unverändert ab", async () => {
     expect(files[`belege/2026-09-29_Mueller-Buero-GmbH-Filiale_${documentId.slice(0, 8)}.jpg`]).toEqual(JPEG);
     const pdf = files[`rechnungen/${invoice.number}.pdf`]!;
-    expect(Buffer.from(pdf).equals(invoice.pdf!)).toBe(true);
+    expect(Buffer.from(pdf).equals(await pdfOf(invoice))).toBe(true);
     expect(sha256(pdf)).toBe(invoice.pdfSha256);
     expect(sha256(files[`rechnungen/${invoice.number}.xml`]!)).toBe(invoice.xmlSha256);
   });
@@ -435,7 +481,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
   });
 
   it("listet Jahre mit Daten", async () => {
-    expect(await exporter.exportYears(new Date("2026-10-02T10:00:00Z"))).toEqual([2026, 2025]);
+    expect(await exporter.exportYears(new Date("2026-10-02T10:00:00Z"))).toEqual([2027, 2026, 2025, 2022]);
     expect(exporter.exportFilename(2025, new Date("2026-10-02T10:00:00Z"))).toBe("Haben-2025-2026-10-02.zip");
   });
 });

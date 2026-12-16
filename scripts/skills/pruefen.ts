@@ -3,10 +3,10 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pruefeAgentsMd, pruefeAnweisung, pruefeSkill } from "./regel.ts";
 
-/* Prüft die Skills in .claude/skills/, CLAUDE.md und AGENTS.md nach regel.ts. Läuft mit `bun run lint`. */
+/* Prüft die Skills in .agents/skills/, CLAUDE.md und AGENTS.md nach regel.ts. Läuft mit `bun run lint`. */
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
-const wurzel = join(repo, ".claude/skills");
+const wurzel = join(repo, ".agents/skills");
 
 function alleDateien(ordner: string): string[] {
   return readdirSync(ordner, { withFileTypes: true }).flatMap((eintrag) => {
@@ -35,7 +35,7 @@ const anweisungen = [
       .map((e) => e.name),
   ),
 ];
-for (const { skill, message } of skills) console.error(`.claude/skills/${skill}: ${message}`);
+for (const { skill, message } of skills) console.error(`.agents/skills/${skill}: ${message}`);
 for (const { skill, message } of anweisungen) console.error(`${skill}: ${message}`);
 const befunde = [...skills, ...anweisungen];
 if (befunde.length > 0) process.exit(1);

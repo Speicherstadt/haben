@@ -384,7 +384,7 @@ describe.skipIf(!testDatabaseUrl)("Umzug aus FastBill (Postgres)", () => {
     const year = check.years.find((y: { year: number }) => y.year === 2024) as { taxTypes: { taxType: string; count: number }[] } | undefined;
     expect(year?.taxTypes).toEqual(
       expect.arrayContaining([
-        { taxType: "net", count: 3 },
+        { taxType: "net", count: 1 },
         { taxType: "fastbill:eu", count: 1 },
       ]),
     );

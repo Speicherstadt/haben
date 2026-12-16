@@ -17,17 +17,22 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { loadCompany, sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { sha256 } from "./invoice-finalize.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
+import { TREATMENTS_OF_CATEGORY, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
+import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { cancellationProposal } from "./fremdstorno.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
+import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
+import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
+import { passtZumKaeufer } from "./passt-zum-kaeufer.ts";
 
 /*
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): Die Rechnung ist dort geschrieben und verschickt worden und
@@ -44,7 +49,7 @@ import { isCancellation } from "./fremdstorno-pruefung.ts";
  */
 
 /** Nur Rechnungen: Gutschriften sind in Haben keine Rechnung, negative Beträge also ausgeschlossen */
-const cents = z.number().int().min(0).max(2_147_483_647);
+const cents = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 export const foreignInvoiceSchema = z.object({
   /** Nummer aus dem Fremdsystem; sie bleibt unverändert */
@@ -64,6 +69,8 @@ export const foreignInvoiceSchema = z.object({
     .array(z.strictObject({ rate: z.number().int().min(0).max(10_000), net: cents, tax: cents }))
     .min(1)
     .max(20),
+  /** Bestellnummer, Auftragsnummer und Verwendungszweck für den Bankabgleich (#2554) */
+  ...fremdReferenzFelder,
   /** Bestätigung der Umsatzgrenze wie beim Festschreiben: gilt nur für die Werte, die Haben zuvor gemeldet hat */
   bestaetigt: z.strictObject({ umsatz: cents, rechnung: cents, grenze: cents, vorjahresumsatz: cents.optional() }).optional(),
 });
@@ -109,7 +116,17 @@ async function assertAdoptable(
   const issues = [
     ...sellerIssues(company, true).map((issue) => `Firmendaten: ${issue}`),
     ...(await versteuerungIssues(company, input.issueDate, tx)),
-    ...outgoingTaxIssues(input.taxTreatment, input.taxDetails, company.kleinunternehmer),
+    ...outgoingTaxIssues(
+      input.taxTreatment,
+      input.taxDetails,
+      company.kleinunternehmer,
+      await kleinunternehmerAmLeistungstag(
+        company,
+        input.taxTreatment,
+        leistungsdatum({ belegdatum: input.issueDate, leistungVon: input.serviceFrom, leistungBis: input.serviceTo }),
+        tx,
+      ),
+    ),
     ...treatmentIssues(input.taxTreatment, {
       rates: totals.taxes.map((t) => t.rate),
       sellerUstId: company.ustId,
@@ -123,9 +140,9 @@ async function assertAdoptable(
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
   await pruefeUmsatzgrenze(
     tx,
-    { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment },
+    { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment, taxDetails: input.taxDetails },
     totals.net,
-    company.foundedOn,
+    company,
     umsatzStand,
     input.bestaetigt,
   );
@@ -162,6 +179,8 @@ export async function adoptForeignInvoice(
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
       if (!contact) throw new InvoiceError("Der Kunde fehlt.");
       await assertAdoptable(tx, company, contact, input, totals, umsatzStand);
+      // Vor dem ersten Schreiben: erst der Nummernkreis, dann die Hash-Kette (#2569)
+      const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);
 
       const invoice = await createTakenOverInvoice(tx, {
         company,
@@ -181,10 +200,15 @@ export async function adoptForeignInvoice(
         totals,
         lines,
         pdf,
-        pdfSha256: sha256(pdf),
         xml,
         origin: { externalSource: FREMDSYSTEM, externalId: input.number },
+        referenzen: {
+          buyerOrderReference: input.buyerOrderReference,
+          sellerOrderReference: input.sellerOrderReference,
+          paymentReference: input.paymentReference,
+        },
       });
+      await assertForeignNumberingCurrent(tx, numbering);
       const id = invoice.id;
 
       await post(tx, company, {
@@ -217,10 +241,7 @@ export async function adoptForeignInvoice(
 const PREPAYMENT = "386";
 const PREPAYMENT_TEXT = "Das ist eine Anzahlungsrechnung; Haben übernimmt hier nur Rechnungen über erbrachte Leistungen.";
 
-/** Steuerkategorie der E-Rechnung (UNCL 5305) und die Behandlung, die Haben dafür vorschlägt; der Nutzer bestätigt sie */
-const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charge", K: "ig_lieferung", G: "ausfuhr", E: "steuerfrei", O: "drittland" };
-
-export interface ForeignInvoiceProposal {
+export interface ForeignInvoiceProposal extends FremdReferenzen {
   /** Woher die Werte stammen: eingebettetes ZUGFeRD, XRechnung oder gar nicht (dann tippt der Nutzer sie ein) */
   from: "zugferd" | "xrechnung" | null;
   number: string;
@@ -230,6 +251,8 @@ export interface ForeignInvoiceProposal {
   serviceTo: string | null;
   taxTreatment: TaxTreatment;
   taxes: { rate: number; net: number; tax: number }[];
+  /** Verkauf aus dem Anlagevermögen (#2873); eine E-Rechnung kennt das Kennzeichen nicht, nur die Angaben der REST-API */
+  assetDisposal: boolean;
   /** Kunde in Haben, wenn USt-IdNr. oder Name der Rechnung zu genau einem Kontakt passen */
   contactId: string | null;
   buyerName: string | null;
@@ -242,8 +265,31 @@ export interface ForeignInvoiceProposal {
   cancels: Awaited<ReturnType<typeof cancellationProposal>>;
 }
 
-/** Liest, was die Datei selbst über die Rechnung sagt; ohne E-Rechnung bleibt der Vorschlag leer */
-export async function foreignInvoiceProposal(file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignInvoiceProposal> {
+/**
+ * Liest, was die Datei selbst über die Rechnung sagt; ohne E-Rechnung bleibt der Vorschlag leer. `angaben` hat ein Fremdsystem
+ * über die REST-API mitgeschickt (#297): Sie füllen ohne E-Rechnung den Vorschlag, mit E-Rechnung gilt die Datei.
+ */
+export async function foreignInvoiceProposal(
+  file: { bytes: Uint8Array; filename: string; mimeType: string },
+  angaben: Record<string, unknown> | null = null,
+): Promise<ForeignInvoiceProposal> {
+  return proposalOfRead(await readForeignFile(file), angaben);
+}
+
+/** Die E-Rechnung in der Datei: null ohne, „unlesbar“, wenn sie sich nicht lesen lässt */
+export type ForeignRead = Awaited<ReturnType<typeof readEInvoice>> | "unlesbar";
+
+export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignRead> =>
+  readEInvoice(file).catch(() => "unlesbar" as const);
+
+/** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
+export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null): Promise<ForeignInvoiceProposal> {
+  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
+  const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
+  return mitAngaben(await proposalOfFile(read), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
+}
+
+async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
     number: "",
@@ -253,22 +299,19 @@ export async function foreignInvoiceProposal(file: { bytes: Uint8Array; filename
     serviceTo: null,
     taxTreatment: "regulaer",
     taxes: [],
+    assetDisposal: false,
     contactId: null,
     buyerName: null,
     warnings: [],
     cancels: null,
+    ...KEINE_REFERENZEN,
   };
-  let read: Awaited<ReturnType<typeof readEInvoice>> = null;
-  try {
-    read = await readEInvoice(file);
-  } catch {
-    return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
-  }
+  if (read === "unlesbar") return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
   if (!read) return { ...empty, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben bitte von Hand eintragen."] };
   const { invoice, source } = read;
   const warnings: string[] = [];
   const company = await loadCompany();
-  const sellerUst = invoice.seller.ustId?.replace(/\s/g, "").toUpperCase();
+  const sellerUst = invoice.seller.vatId?.replace(/\s/g, "").toUpperCase();
   if (sellerUst && company.ustId && sellerUst !== company.ustId.replace(/\s/g, "").toUpperCase())
     warnings.push(`Die Rechnung nennt die USt-IdNr. ${sellerUst}, in den Firmendaten steht eine andere. Ist es wirklich deine Rechnung?`);
   const cancelled = isCancellation(invoice) ? await cancellationProposal(invoice) : null;
@@ -281,15 +324,14 @@ export async function foreignInvoiceProposal(file: { bytes: Uint8Array; filename
   if (invoice.currency !== "EUR") warnings.push(`Die Rechnung lautet auf ${invoice.currency}; Haben übernimmt hier nur Rechnungen in Euro.`);
   if (invoice.typeCode === PREPAYMENT) warnings.push(PREPAYMENT_TEXT);
   const taxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
-  const buyerUst = invoice.buyer?.ustId?.replace(/\s/g, "").toUpperCase();
-  const category = invoice.taxes.map((t) => TREATMENT_OF_CATEGORY[t.category]).find((t) => t !== undefined);
-  // AE mit deutscher USt-IdNr. des Kunden: Bauleistung im Inland (§ 13b Abs. 5 UStG), nicht EU-Reverse-Charge (#1934)
-  const special = category === "reverse_charge" && buyerUst?.startsWith("DE") ? "bauleistung_13b" : category;
+  if (invoice.taxes.some((tax) => tax.category === "O") && invoice.taxes.some((tax) => tax.category !== "O")) {
+    warnings.push(
+      "Kategorie O darf nach EN 16931 nicht mit anderen Steuerkategorien kombiniert werden (BR-O-11 bis BR-O-14). Lass dir dafür eine eigene Rechnung ausstellen.",
+    );
+  }
   const buyerName = invoice.buyer?.name?.trim() ?? null;
   const contacts = await db.select({ id: schema.contacts.id, name: schema.contacts.name, ustId: schema.contacts.ustId }).from(schema.contacts);
-  const matches = contacts.filter((c) =>
-    buyerUst ? c.ustId.replace(/\s/g, "").toUpperCase() === buyerUst : buyerName ? c.name.trim().toLowerCase() === buyerName.toLowerCase() : false,
-  );
+  const matches = contacts.filter((c) => passtZumKaeufer(invoice, c));
   return {
     from: source,
     number: invoice.number,
@@ -297,13 +339,14 @@ export async function foreignInvoiceProposal(file: { bytes: Uint8Array; filename
     dueDate: invoice.dueDate ?? addDays(invoice.issueDate, 14),
     serviceFrom: invoice.serviceFrom ?? null,
     serviceTo: invoice.serviceTo ?? null,
-    // Beim Kleinunternehmer § 19 UStG: eine Auslandsleistung wählt er selbst, weil der Leistungsort ausdrücklich zu bestätigen ist
-    taxTreatment: company.kleinunternehmer ? "kleinunternehmer" : (special ?? "regulaer"),
+    taxTreatment: await proposedTreatment(invoice, company.kleinunternehmer),
     taxes,
+    assetDisposal: false,
     contactId: matches.length === 1 ? matches[0]!.id : null,
     buyerName,
     warnings,
     cancels: cancelled,
+    ...referenzenDerDatei(invoice),
   };
 }
 
@@ -332,27 +375,13 @@ export async function adoptForeignInvoiceFile(
 function xmlMismatch(invoice: IncomingInvoice, input: AdoptInput): string | null {
   if (invoice.number !== input.number) return `Nummer ${invoice.number} statt ${input.number}`;
   if (invoice.issueDate !== input.issueDate) return `Rechnungsdatum ${invoice.issueDate} statt ${input.issueDate}`;
+  if (invoice.taxes.some((tax) => tax.category === "O") && invoice.taxes.some((tax) => tax.category !== "O"))
+    return "Kategorie O darf nach EN 16931 nicht mit anderen Steuerkategorien kombiniert werden (BR-O-11 bis BR-O-14); lass dir dafür eine eigene Rechnung ausstellen";
   const given = groupByRate(input.taxes);
   const same = (x: { rate: number; net: number; tax: number }) => given.some((t) => t.rate === x.rate && t.net === x.net && t.tax === x.tax);
   const xmlTaxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
   if (xmlTaxes.length !== given.length || !xmlTaxes.every(same)) return "Netto oder Steuer je Steuersatz weichen ab";
   const category = invoice.taxes.map((t) => t.category).find((c) => !TREATMENTS_OF_CATEGORY[c]?.includes(input.taxTreatment));
-  if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].label}`;
+  if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].kurz}`;
   return null;
 }
-
-/**
- * Welche Behandlungen zur Steuerkategorie einer Zeile passen (EN 16931, UNCL 5305): S und Z sind regulär, E steuerfrei
- * oder § 19 UStG. Eine Rechnung mit S und E zugleich passt so zu keiner Behandlung; regulär zu 0 % gebucht stünde der
- * steuerfreie Teil in keiner Kennzahl statt in Kz 48 (§ 4 Nr. 8 bis 29 UStG). Andere Kategorien (L, M, B) bildet Haben nicht ab.
- * § 19 UStG: EN 16931 (UNCL 5305) sieht E vor, manche Erzeuger schreiben O; beides gilt als Kleinunternehmer.
- */
-const TREATMENTS_OF_CATEGORY: Record<string, readonly TaxTreatment[]> = {
-  S: ["regulaer"],
-  Z: ["regulaer"],
-  E: ["steuerfrei", "kleinunternehmer"],
-  AE: ["reverse_charge", "bauleistung_13b"],
-  K: ["ig_lieferung"],
-  G: ["ausfuhr"],
-  O: ["drittland", "eu_sonstige", "kleinunternehmer"],
-};

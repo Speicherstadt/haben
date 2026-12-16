@@ -1,11 +1,11 @@
 import { DEFAULT_OPTIONS, dunningAmounts, type LetterheadOptions, orderRateAmounts, planSchedule } from "@haben/core";
-import { dunningPdfData } from "./dunning.ts";
+import { dunningDraftPdfData, dunningPdfData, type DunningDocument } from "./dunning.ts";
 import { TEXTS } from "./i18n.ts";
 import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
 import { asDraft, pdfData, templateInputs } from "./pdf.ts";
 import { quotePdfData } from "./quote.ts";
 import { gmbhSeller, publicBuyer, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
-import type { Letterhead } from "./types.ts";
+import type { InvoiceDocument, Letterhead } from "./types.ts";
 
 /*
  * Beispieldaten für Belegvorlagen: decken jedes Feld des Feldvertrags ab (layout-schema.test.ts), dienen beim Hochladen
@@ -69,19 +69,48 @@ function paketMitGliederung() {
   };
 }
 
-export function layoutBeispiele(): LayoutBeispiel[] {
-  const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
-  const rechnung = {
+/**
+ * Die Beispielrechnung als Muster für die Layoutauswahl (#2057): Briefkopf und Verkäufer liefert der Aufrufer
+ * (Gestaltung und Firma des Nutzers), Käufer und Positionen bleiben Beispieldaten.
+ */
+export function musterRechnung(lh: Letterhead, seller: InvoiceDocument["seller"]): InvoiceDocument {
+  return {
     ...sampleDocument({ intro: "Vielen *Dank* für Ihren Auftrag.", note: "Bitte _pünktlich_ zahlen.\n- Verwendungszweck: Rechnungsnummer" }),
-    seller: gmbhSeller,
+    seller,
     skonto: [{ days: 7, percent: 200 }],
     lines: sampleDocument({}).lines.map((line, i) =>
       i === 0
         ? { ...line, itemNumber: "ET-1042", detail: "Konzeption und *Umsetzung*:\n- Entwurf\n- Abnahme" }
         : { ...line, discount: { kind: "prozent" as const, value: 1000 } },
     ),
-    ...kopf,
+    ...lh,
   };
+}
+
+/** Die Beispielmahnung als Muster für die Layoutauswahl (#2057): Briefkopf und Verkäufer liefert der Aufrufer. */
+export function musterMahnung(lh: Letterhead, seller: DunningDocument["seller"]): DunningDocument {
+  return {
+    level: 2 as const,
+    date: "2026-10-16",
+    dueDate: "2026-10-26",
+    seller,
+    buyer: sampleBuyer,
+    invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16", gross: 1_800_958 },
+    payments: [
+      { date: "2026-09-10", amount: 50_000, via: "bank" as const, text: "Teilzahlung", reversed: false },
+      { date: "2026-09-11", amount: 10_000, via: "bar" as const, text: "Bareinnahme", reversed: false },
+      { date: "2026-09-12", amount: 20_000, via: "bank" as const, text: "Aufgehobene Zuordnung", reversed: true },
+    ],
+    amounts: dunningAmounts({ open: 1_740_958, dueDate: "2026-09-16", date: "2026-10-16", fee: 5_000, flatFee: true, interestRate: 1_027 }),
+    intro: "leider haben wir *keinen* Zahlungseingang erhalten für:\n1. Wartung\n2. Material",
+    closing: "Sollten Sie bereits gezahlt haben, ist dieses Schreiben gegenstandslos.\n- Fragen beantworten wir gern.",
+    ...lh,
+  };
+}
+
+export function layoutBeispiele(): LayoutBeispiel[] {
+  const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
+  const rechnung = musterRechnung(kopf, gmbhSeller);
   const brutto = { ...sampleDocument({ priceMode: "brutto", discount: { kind: "prozent", value: 1000 }, lines: viele }), ...briefkopf() };
   const fremd = {
     ...sampleDocument({}),
@@ -89,12 +118,14 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     euroTax: { tax: 1757, taxes: [{ rate: 1900, tax: 1757 }], rate: "1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)" },
   };
   const klein = sampleDocument({ taxTreatment: "kleinunternehmer" });
-  // Alle Angaben im Infoblock: Leistungszeitraum, Kundennummer, die Referenzen von heute, Leitweg-ID und USt-IdNr. des Kunden
+  // Alle Angaben im Infoblock: Leistungszeitraum, Kundennummer, die Referenzen von heute, Leitweg-ID, USt-IdNr. des Kunden
+  // und eine abweichende Lieferanschrift (#913)
   const referenzen = {
     ...sampleDocument({ buyer: { ...publicBuyer, kundennummer: "K-2041", ustId: "DE987654321" } }),
     serviceFrom: "2026-09-01",
     serviceTo: "2026-09-30",
     references: { buyerOrder: "4500012345", sellerOrder: "A-2026-117", despatchAdvice: "LS-2026-089" },
+    deliveryAddress: { name: "Stadtwerke Musterstadt, Bauhof", strasse: "Werkstraße 12", plz: "12345", ort: "Musterstadt", land: "DE" },
   };
   const storno = sampleDocument({ kind: "storno" });
   // Platzhalter der Pflichtangaben in der eigenen Fußzeile: legal ist null (#1651); leere Zeilen am Anfang und in der Mitte (#2046)
@@ -125,23 +156,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     note: "Ware *geprüft*",
     ...briefkopf(),
   };
-  const mahnung = {
-    level: 2 as const,
-    date: "2026-10-16",
-    dueDate: "2026-10-26",
-    seller: gmbhSeller,
-    buyer: sampleBuyer,
-    invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16", gross: 1_800_958 },
-    payments: [
-      { date: "2026-09-10", amount: 50_000, via: "bank" as const, text: "Teilzahlung", reversed: false },
-      { date: "2026-09-11", amount: 10_000, via: "bar" as const, text: "Bareinnahme", reversed: false },
-      { date: "2026-09-12", amount: 20_000, via: "bank" as const, text: "Aufgehobene Zuordnung", reversed: true },
-    ],
-    amounts: dunningAmounts({ open: 1_740_958, dueDate: "2026-09-16", date: "2026-10-16", fee: 5_000, flatFee: true, interestRate: 1_027 }),
-    intro: "leider haben wir *keinen* Zahlungseingang erhalten für:\n1. Wartung\n2. Material",
-    closing: "Sollten Sie bereits gezahlt haben, ist dieses Schreiben gegenstandslos.\n- Fragen beantworten wir gern.",
-    ...briefkopf(),
-  };
+  const mahnung = musterMahnung(briefkopf(), gmbhSeller);
   const beleg = (name: string, data: object, lh: Letterhead = {}): LayoutBeispiel => ({ name, art: "beleg", data: templateInputs(data, lh) });
   const steuer = { steuer: [sampleSeller.steuernummer, sampleSeller.ustId].filter((x): x is string => Boolean(x)) };
   const rechnungBeleg = (name: string, data: object, lh: Letterhead = {}): LayoutBeispiel => ({ ...beleg(name, data, lh), ...steuer });
@@ -163,6 +178,6 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     beleg("Auftragsbestätigung", confirmationPdfData(angebot, "2026-10-05"), kopf),
     beleg("Lieferschein", deliveryNotePdfData(lieferschein), briefkopf()),
     { name: "Mahnung", art: "mahnung", data: templateInputs(dunningPdfData(mahnung), briefkopf()) },
-    { name: "Mahnung als Entwurf", art: "mahnung", data: templateInputs(asDraft(dunningPdfData(mahnung), TEXTS.de), briefkopf()) },
+    { name: "Mahnung als Entwurf", art: "mahnung", data: templateInputs(dunningDraftPdfData(mahnung), briefkopf()) },
   ];
 }

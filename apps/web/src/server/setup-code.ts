@@ -1,10 +1,7 @@
+import { checkSetupCode as verifySetupCode, createSetupCode } from "@speicherstadt/auth-security/setup-code";
 import { count } from "drizzle-orm";
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { db, schema } from "./db/index.ts";
 import { env } from "./env.ts";
-
-/** Ohne Doppeldeutiges wie 0/O und 1/I */
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** Prozessweit statt je Modul: im Build bringen Nitro-Plugin und SSR-Bundle je eine eigene Kopie dieser Datei mit */
 const GENERATED = Symbol.for("haben.setupCode");
@@ -18,15 +15,12 @@ const store = globalThis as { [GENERATED]?: string };
 export function setupCode(): string {
   const configured = env().HABEN_SETUP_CODE;
   if (configured) return configured;
-  store[GENERATED] ??= Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")).join("-");
+  store[GENERATED] ??= createSetupCode();
   return store[GENERATED];
 }
 
-const normalize = (code: string) => code.replace(/[\s-]/g, "").toUpperCase();
-const digest = (code: string) => createHash("sha256").update(normalize(code)).digest();
-
 export function checkSetupCode(given: string | null | undefined): boolean {
-  return !!given && timingSafeEqual(digest(given), digest(setupCode()));
+  return verifySetupCode(given, setupCode());
 }
 
 /** Schreibt den Code ins Log, solange es noch kein Konto gibt */

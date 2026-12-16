@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Eingebaute, eingebauteBefunde } from "@firsttris/gobd-kern/sperren";
+import { type Eingebaute, eingebauteBefunde } from "@speicherstadt/gobd-kern/sperren";
 import { hinweisText, problem } from "./trigger-inventory.ts";
 
 /** Befunde des Kerns mit den Texten von Haben */

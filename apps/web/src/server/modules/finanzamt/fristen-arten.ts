@@ -1,8 +1,9 @@
+import { isEinzelunternehmen } from "@haben/core";
 import {
   abgabefrist,
   dauerfristActive,
   dueDate,
-  frequencyAt,
+  gewinnermittlungImJahr,
   isKapitalgesellschaft,
   kapestFrist,
   lstaFrist,
@@ -11,6 +12,7 @@ import {
   parsePeriodKey,
   periodKey,
   periodLabel,
+  sondervorauszahlungTermin,
   zaehlendeZeitraeume,
   vorauszahlungstermine,
   zmFrist,
@@ -28,7 +30,6 @@ import type { Frist } from "./fristen.ts";
 const FORM_LABEL = {
   ust: "Umsatzsteuererklärung",
   euer: "Anlage EÜR",
-  est: "Einkommensteuererklärung",
   kst: "Körperschaftsteuererklärung",
   gewst: "Gewerbesteuererklärung",
   ebilanz: "E-Bilanz",
@@ -83,11 +84,13 @@ export function ustvaFristen(c: Kontext, sentReturns: { year: number; month: num
 /** Sondervorauszahlungen bei Dauerfristverlängerung */
 export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies, dauerfrist: Dauerfrist): Frist[] {
   const fristen: Frist[] = [];
-  // Sondervorauszahlung: Bei monatlicher Abgabe mit Dauerfristverlängerung jedes Jahr neu, bis zum gesetzlichen Termin der
-  // ersten Voranmeldung, also dem 10. Februar (§ 48 Abs. 2 UStDV). Erledigt, sobald sie für das Jahr eingetragen ist.
+  // Sondervorauszahlung: Bei monatlicher Abgabe mit Dauerfristverlängerung jedes Jahr neu, zum Termin aus
+  // `sondervorauszahlungTermin` (§ 48 UStDV, #2648), im Gründungsjahr wie im Bereich Dauerfristverlängerung ab dem
+  // Gründungsdatum. Erledigt, sobald sie für das Jahr eingetragen ist.
   for (let year = Number(c.start.slice(0, 4)) + 1; year <= Number(c.bis.slice(0, 4)); year++) {
-    if (frequencyAt(frequencies, { year, month: 1 }) !== "monatlich" || !dauerfristActive(dauerfrist, year)) continue;
-    const datum = dueDate({ year, month: 1 }, c.bundesland);
+    const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland, c.company.foundedOn);
+    if (!termin || !dauerfristActive(dauerfrist, year)) continue;
+    const datum = termin.datum;
     const erledigt = dauerfrist.some((d) => d.year === year && d.active && d.sondervorauszahlung !== null);
     if (!c.relevant(datum, !erledigt)) continue;
     fristen.push({
@@ -95,9 +98,9 @@ export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies,
       art: "ustva",
       datum,
       titel: `Sondervorauszahlung ${year} (Dauerfristverlängerung)`,
-      detail: "Anmeldung und Zahlung, ein Elftel der Vorauszahlungen des Vorjahres",
+      detail: `Anmeldung und Zahlung zum Termin der Voranmeldung ${periodLabel(termin.zeitraum)}, ein Elftel der Vorauszahlungen des Vorjahres`,
       status: erledigt ? "erledigt" : "offen",
-      link: `/umsatzsteuer/${year}-01`,
+      link: `/umsatzsteuer/${periodKey(termin.zeitraum)}`,
     });
   }
   return fristen;
@@ -107,7 +110,7 @@ export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies,
 export async function zmFristen(c: Kontext): Promise<Frist[]> {
   const fristen: Frist[] = [];
   // Zusammenfassende Meldung je Quartal mit sonstigen Leistungen ins EU-Ausland, bis zum 25. nach Quartalsende (§ 18a Abs. 2
-  // UStG); nur Quartale mit solchen Umsätzen, erledigt mit der ersten Echtübermittlung
+  // UStG); nur Quartale mit solchen Umsätzen, erledigt mit der ersten Echtübermittlung oder dem Vermerk der Abgabe außerhalb
   for (const quartal of await zmQuartale()) {
     const datum = zmFrist(quartal.year, quartal.month - 40);
     if (!c.relevant(datum, !quartal.sent)) continue;
@@ -133,13 +136,14 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
     const datum = abgabefrist(year, c.bundesland);
     // Kleinunternehmer geben erst ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG); Stand im Jahr selbst
     const ust = !c.kleinunternehmerAm(`${year}-12-31`) || year < 2024;
-    // GmbH und UG: keine EÜR und keine Einkommensteuer, dafür Körperschaft- und Gewerbesteuer und die E-Bilanz mit der
-    // Frist der Steuererklärung (§ 5b EStG, § 149 Abs. 2 AO)
-    const person = !isKapitalgesellschaft(c.company.rechtsform);
+    // GmbH und UG: keine EÜR, dafür Körperschaft- und Gewerbesteuer und die E-Bilanz mit der Frist der Steuererklärung
+    // (§ 5b EStG, § 149 Abs. 2 AO). Die Einkommensteuererklärung gibt man in Mein ELSTER ab; Haben führt ihre Frist nicht (#2739)
+    const kapitalgesellschaft = isKapitalgesellschaft(c.company.rechtsform);
+    const bilanz = gewinnermittlungImJahr(c.company, year) === "bilanz";
     const forms = [
       ...(ust ? (["ust"] as const) : []),
-      ...(person ? (["euer"] as const) : (["kst", "gewst", "ebilanz"] as const)),
-      ...(person && c.company.taxpayer.a ? (["est"] as const) : []),
+      ...(kapitalgesellschaft ? (["kst", "gewst"] as const) : []),
+      ...(bilanz ? (["ebilanz"] as const) : (["euer"] as const)),
     ];
     for (const form of forms) {
       const erledigt = sentForms.has(`${form}-${year}`);
@@ -163,7 +167,7 @@ export function vorauszahlungFristen(c: Kontext): Frist[] {
   const fristen: Frist[] = [];
   // Einkommensteuer-Vorauszahlungen; ob welche festgesetzt sind, steht im Bescheid. Wer keine zahlt, schaltet die
   // Hinweise in den Einstellungen ab (#1240) und bekommt dann auch keinen Kalendereintrag
-  if (c.company.taxpayer.a && !isKapitalgesellschaft(c.company.rechtsform) && !c.company.taxpayer.keineVorauszahlungen) {
+  if (c.company.taxpayer.a && isEinzelunternehmen(c.company.rechtsform) && !c.company.taxpayer.keineVorauszahlungen) {
     for (const year of [Number(c.today.slice(0, 4)), Number(c.today.slice(0, 4)) + 1]) {
       for (const [index, datum] of vorauszahlungstermine(year, c.bundesland).entries()) {
         if (datum < c.today || datum > c.bis) continue;

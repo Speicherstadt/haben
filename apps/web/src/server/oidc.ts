@@ -6,6 +6,7 @@ import { beginCallbackWrites, rejectCallback, setCallbackProof } from "./auth-tr
 import { env } from "./env.ts";
 import { decideRole, SSO_PROOF_MS } from "./sso-groups.ts";
 import { ssoOnly } from "./sso-policy.ts";
+import { SSO_ERNEUERN_PATH } from "../lib/sso-vorab.ts";
 
 /*
  * OpenID-Connect-Anbieter für den SSO-Modus, anbieterneutral (Referenzintegration: Authelia). Haben nutzt OIDC nur zur Anmeldung: keine gespeicherten
@@ -238,14 +239,11 @@ async function oidcBefore(ctx: GenericEndpointContext): Promise<void> {
   if (ctx.body?.provider !== "oidc" || ctx.body?.idToken || ctx.body?.additionalParams || ctx.body?.additionalData || ctx.body?.loginHint) throw denied();
   // Zurück nur auf einen geprüften eigenen Pfad (#2048), Fehler- und Neuanlage-URLs fest: keine offenen Redirects. Ob ein
   // Konto entsteht, entscheidet der Callback.
-  ctx.body.callbackURL = eigenesZiel(ctx.body.callbackURL) ?? "/";
-  ctx.body.newUserCallbackURL = "/";
+  const callbackURL = eigenesZiel(ctx.body.callbackURL) ?? "/";
+  ctx.body.callbackURL = callbackURL;
+  // Ein etwaig anderes, neu angelegtes Konto muss im Erneuerungsfenster ebenfalls sein Ergebnis melden können.
+  ctx.body.newUserCallbackURL = callbackURL.startsWith(`${SSO_ERNEUERN_PATH}?`) ? callbackURL : "/";
   ctx.body.errorCallbackURL = "/login?sso=fehler";
   ctx.body.requestSignUp = true;
   await addOAuthServerContext({ ssoIssuer: env().OIDC_ISSUER });
-}
-
-/** Keine langlebigen Provider-Zugangsdaten: gilt beim Anlegen UND Aktualisieren jedes Accounts */
-export function withoutProviderTokens<T extends Record<string, unknown>>(account: T): T {
-  return { ...account, accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
 }

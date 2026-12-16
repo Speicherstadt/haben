@@ -1,3 +1,4 @@
+import { sevObjectKeyOfVoucher } from "@haben/import";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import type { LegacyFileState, LegacySource } from "../../db/schema.ts";
@@ -14,13 +15,15 @@ import {
   paymentHistoryIssue,
   visiblePayment,
 } from "../auswertungen/index.ts";
-import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState, OPEN_FILE_STATUSES } from "./dateistand.ts";
-import { truncatedNumberMatches } from "./datev-belegnummer.ts";
+import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState } from "./dateistand.ts";
+import { datevNormalisierteNummer, truncatedNumberMatches } from "./datev-belegnummer.ts";
+import { belegterLeistungszeitraum } from "./legacy-leistung.ts";
 import { legacyDunningsFor } from "./mahnungen-archiv.ts";
 import { archivPdfIds } from "./search.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import { loadSevdeskAccountCategories, sevdeskCategories, sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { accountingTypeDecidable, accountingTypeIssue } from "./sevdesk-kontoart.ts";
+import { legacyTagsOf } from "./sevdesk-zusatzdaten.ts";
 
 /** Buchung ohne Beleg aus der Sicherung der Web-Oberfläche: hat keine Datei und braucht keine */
 export const WITHOUT_RECEIPT = sql<boolean>`coalesce((lexoffice_vouchers.raw->>'ohneBeleg')::boolean, false)`;
@@ -31,6 +34,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
   const anfrage = textebeneAnfrage(filter.search);
   const hatDatei = sql`exists (select 1 from lexoffice_voucher_files f where f.voucher_id = v.id)`;
   const rows = await db.execute<{
+    treffer: number;
     id: string;
     source: LegacySource;
     type: string;
@@ -47,7 +51,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
     ohne_beleg: boolean;
     accounting_type_unclear: boolean;
   }>(sql`
-    select v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
+    select count(*) over()::int as treffer, v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
       (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files, ${latestFileStateSql("v")} as file_state,
       coalesce((v.raw->>'ohneBeleg')::boolean, false) as ohne_beleg, ${accountingTypeUnclear("v")} as accounting_type_unclear
     from lexoffice_vouchers v
@@ -55,36 +59,33 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term}${anfrage === null ? sql`` : sql` or v.id in (${archivPdfIds("beleg", anfrage)})`})` : sql``}
       ${
-        // Vorauswahl vor dem Limit; welcher Stand offen ist, entscheidet legacyFileStatus unten
+        // Bestätigte Belege schon vor Zähler und Zeilengrenze ausschließen.
         filter.ohneDatei
           ? sql`and not coalesce((v.raw->>'ohneBeleg')::boolean, false) and (
-              (not ${hatDatei} and not ${ohneSevdeskExportBelegbildSql("v")})
+              (not ${hatDatei} and ${latestFileStateSql("v")} is distinct from 'bestaetigt_ohne_datei' and not ${ohneSevdeskExportBelegbildSql("v")})
               or (${hatDatei} and ${latestFileStateSql("v")} in ('abruf_fehlgeschlagen', 'anhang_fehlt'))
             )`
           : sql``
       }
     order by v.date, v.number
     limit 1000`);
-  // Ohne Datei: alles, was noch Arbeit braucht (#345), nicht die bestätigt dateilosen und nicht Buchungen ohne Beleg
-  const status = (r: (typeof rows)[number]) => legacyFileStatus(r.file_state, Number(r.files), r.ohne_beleg);
-  return [...rows]
-    .filter((r) => !filter.ohneDatei || OPEN_FILE_STATUSES.has(status(r)))
-    .map((r) => ({
-      id: r.id,
-      source: r.source,
-      type: r.type,
-      direction: r.direction,
-      number: r.number,
-      date: r.date,
-      status: r.status,
-      contactName: r.contact_name,
-      net: Number(r.net),
-      tax: Number(r.tax),
-      gross: Number(r.gross),
-      files: Number(r.files),
-      fileStatus: status(r),
-      accountingTypeUnclear: r.accounting_type_unclear,
-    }));
+  return rows.map((r) => ({
+    treffer: r.treffer,
+    id: r.id,
+    source: r.source,
+    type: r.type,
+    direction: r.direction,
+    number: r.number,
+    date: r.date,
+    status: r.status,
+    contactName: r.contact_name,
+    net: Number(r.net),
+    tax: Number(r.tax),
+    gross: Number(r.gross),
+    files: Number(r.files),
+    fileStatus: legacyFileStatus(r.file_state, Number(r.files), r.ohne_beleg),
+    accountingTypeUnclear: r.accounting_type_unclear,
+  }));
 }
 
 export async function legacyVoucherDetail(id: string) {
@@ -140,21 +141,22 @@ export async function legacyVoucherDetail(id: string) {
     .orderBy(schema.lexofficeVoucherFiles.createdAt, schema.lexofficeVoucherFiles.id);
   // Mahnstufen der Rechnung aus der Quelle; nur Archiv, ohne Wirkung auf Betrag und Zahlungsstand
   const dunnings = voucher.direction === "einnahme" ? await legacyDunningsFor([voucher.lexofficeId]) : [];
+  // Tags aus sevDesk, nur zum Lesen (#2377)
+  const tagKey = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
+  const tags = tagKey ? await legacyTagsOf(tagKey.slice(0, tagKey.indexOf("/")), tagKey.slice(tagKey.indexOf("/") + 1)) : [];
   const { positionAccounts, rawQuelle, ...shown } = voucher;
   const fileState = await legacyVoucherFileState(shown, files.length, rawQuelle);
   const categories = positionAccounts ? sevdeskCategories(voucher.categories, positionAccounts, await loadSevdeskAccountCategories()) : voucher.categories;
-  // Frühere WISO-Importe setzten das Zahlungsdatum als Leistung, obwohl die Quelle sie nicht belegt (#565).
-  // Nur lesend korrigieren; die unveränderliche Archivzeile bleibt erhalten. Quelle: https://github.com/Speicherstadt/haben/issues/565
   return {
     voucher: {
       ...shown,
       categories,
-      serviceFrom: voucher.source === "wiso" ? null : voucher.serviceFrom,
-      serviceTo: voucher.source === "wiso" ? null : voucher.serviceTo,
+      ...belegterLeistungszeitraum(voucher),
       payment: visiblePayment(voucher),
       paymentHistoryIssue: paymentHistoryIssue(voucher),
       accountingTypeIssue: accountingTypeIssue(voucher.accountingType),
       accountingTypeDecidable: accountingTypeDecidable(voucher.accountingType),
+      tags,
     },
     // Von einem späteren Abruf angehängt: Zeitpunkt des Stands „nachgeladen“ zu Rolle und Quell-ID der Datei
     files: files.map((f) => ({
@@ -176,7 +178,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Ein Beleg mit der gespeicherten API-Antwort, gesucht nach ID in Haben, ID in Lexoffice bzw. sevDesk oder Belegnummer
- * (Leerzeichen und Groß-/Kleinschreibung egal). Bei einer Nummer können es mehrere sein.
+ * (Leerzeichen, führende Nullen und Groß-/Kleinschreibung egal). Bei einer Nummer können es mehrere sein.
  */
 export async function findLegacyVouchers(ref: string) {
   const value = ref.trim();
@@ -187,7 +189,7 @@ export async function findLegacyVouchers(ref: string) {
     .where(
       // Auch eine Belegnummer kann wie eine UUID aussehen; sevDesk-Kennungen wie "invoice/101" sind keine
       sql`${schema.lexofficeVouchers.lexofficeId} = ${value}
-        or lower(regexp_replace(${schema.lexofficeVouchers.number}, '\\s+', '', 'g')) = lower(regexp_replace(${value}, '\\s+', '', 'g'))
+        or ${datevNormalisierteNummer(sql`${schema.lexofficeVouchers.number}`)} = ${datevNormalisierteNummer(sql`${value}`)}
         or ${truncatedNumberMatches("lexoffice_vouchers", sql`${value}`)}
         ${UUID.test(value) ? sql`or ${schema.lexofficeVouchers.id} = ${value}::uuid` : sql``}`,
     )

@@ -21,6 +21,30 @@ const base: Extraction = {
 };
 
 describe("KI-Auslesung umwandeln", () => {
+  it("nennt bei „kein Beleg“ zuerst den Grund und lässt die Felder für die weitere Prüfung stehen (#2353)", () => {
+    const agb = toFields({ ...base, keinBeleg: true, hinweis: " Nur AGB, keine Rechnung. " });
+    expect(agb.keinBeleg).toBe(true);
+    expect(agb.warnings[0]).toBe("Laut KI kein Beleg: Nur AGB, keine Rechnung.");
+    // Die Erkennung eigener Ausgangsrechnungen braucht Nummer und Betrag; was gespeichert wird, entscheidet applyFields
+    expect(agb).toMatchObject({ invoiceNumber: "R0018834512", statedGross: 3856 });
+    expect(agb.amounts).toHaveLength(1);
+    expect(toFields({ ...base, keinBeleg: true }).warnings).toEqual(["Laut KI kein Beleg"]);
+    expect(toFields({ ...base, hinweis: "Datum unleserlich." })).toMatchObject({ keinBeleg: false, warnings: ["Datum unleserlich."] });
+    expect(EXTRACTION_INSTRUCTIONS).toContain("setze keinBeleg auf true");
+  });
+
+  it("gibt bei „kein Beleg“ nur den Grund zurück, keine Hinweise zu Beträgen, Währung oder Zeilen (#2353)", () => {
+    const katalog = toFields({
+      ...base,
+      keinBeleg: true,
+      hinweis: "Katalog.",
+      waehrung: "usd",
+      brutto: "99.00",
+      positionen: [{ beschreibung: "Artikel", steuersatz: "19", netto: "10.00" }],
+    });
+    expect(katalog.warnings).toEqual(["Laut KI kein Beleg: Katalog."]);
+  });
+
   it("rundet Beträge ab vier Nachkommastellen, statt sie zu verwerfen (#1906)", () => {
     expect(decimalToCentsGerundet("42.13")).toEqual({ cents: 4213, gerundet: false });
     expect(decimalToCentsGerundet("42.1336")).toEqual({ cents: 4213, gerundet: true });
@@ -183,9 +207,8 @@ describe("KI-Auslesung umwandeln", () => {
     expect(felder.reverseCharge).toBeNull();
   });
 
-  it("schlägt § 13b nicht vor, wenn der Rechnungssteller eine deutsche USt-IdNr. hat", () => {
-    // Haben kennt § 13b nur für Leistungen aus dem EU-Ausland (Abs. 1, Kz 46/47) und dem Drittland (Abs. 2 Nr. 1);
-    // ein Hinweis auf einer Rechnung aus Deutschland (etwa Bauleistung, Abs. 2 Nr. 4) gehört in keins von beiden
+  it("schlägt § 13b EU oder Drittland nicht vor, wenn der Rechnungssteller eine deutsche USt-IdNr. hat", () => {
+    // Eine Rechnung aus Deutschland ist weder eine Leistung aus dem EU-Ausland (Abs. 1) noch aus dem Drittland (Abs. 2 Nr. 1)
     const felder = toFields({
       ...base,
       betraege: [{ steuersatz: "0", netto: "1000.00", steuer: "0.00" }],
@@ -193,6 +216,22 @@ describe("KI-Auslesung umwandeln", () => {
       reverseCharge: "eu",
     });
     expect(felder.reverseCharge).toBeNull();
+  });
+
+  // #1934: Die Bauleistung im Inland (§ 13b Abs. 2 Nr. 4 UStG) kommt gerade von einem Rechnungssteller aus Deutschland
+  it("schlägt die Bauleistung im Inland auch bei deutscher USt-IdNr. vor, nicht bei einer ausländischen", () => {
+    const bau: Parameters<typeof toFields>[0] = {
+      ...base,
+      lieferant: "Beispiel Montagebau GmbH",
+      lieferantUstId: "DE123456788",
+      betraege: [{ steuersatz: "0", netto: "500.00", steuer: "0.00" }],
+      brutto: "500.00",
+      kategorie: "fremdleistung",
+      reverseCharge: "bau",
+    };
+    expect(toFields(bau).reverseCharge).toBe("bau");
+    expect(toFields({ ...bau, lieferantUstId: "" }).reverseCharge).toBe("bau");
+    expect(toFields({ ...bau, lieferantUstId: "ATU12345678" }).reverseCharge).toBeNull();
   });
 
   it("gibt Datenbankfehler nicht roh an den Beleg weiter", () => {
@@ -320,6 +359,16 @@ describe("Anweisung an das Modell (#1975)", () => {
     expect(EXTRACTION_INSTRUCTIONS).toMatch(/Steuersatz/);
     // Der Rückfall muss genannt sein, sonst erfindet das Modell Zeilen, um eine Summe zu treffen
     expect(EXTRACTION_INSTRUCTIONS).toMatch(/auf null/);
+  });
+
+  it("verlangt Anschrift und E-Mail des Rechnungsstellers und hält sie vom Empfänger fern (#330)", () => {
+    // Wie bei den Zeilen: Solange die Anweisung die Felder nicht nennt, liefert das Modell sie nicht,
+    // und der Vorschlag für den neuen Kontakt bliebe ohne Anschrift und E-Mail. Die Adresse des
+    // Empfängers ist die des Nutzers, deshalb muss die Anweisung sie ausdrücklich ausschließen.
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Die Anschrift des Rechnungsstellers");
+    expect(EXTRACTION_INSTRUCTIONS).toMatch(/E-Mail-Adresse/);
+    expect(EXTRACTION_INSTRUCTIONS).toMatch(/nicht die des Empfängers/);
+    expect(EXTRACTION_INSTRUCTIONS).toMatch(/setze null/);
   });
 });
 

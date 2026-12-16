@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 import type { BelegFilter } from "../lib/belegliste.ts";
 import { zaehlerText } from "./ListenFilter.tsx";
 
-const FILTER: { filter: BelegFilter | undefined; label: string }[] = [
-  { filter: undefined, label: "Alle" },
+const FILTER: { filter: BelegFilter; label: string }[] = [
+  { filter: "alle", label: "Alle" },
   { filter: "pruefen", label: "Zu prüfen" },
+  { filter: "kein-beleg", label: "Kein Beleg" },
   { filter: "gebucht", label: "Gebucht" },
 ];
 
@@ -21,20 +22,24 @@ export function belegZaehler(gezeigt: number, gesamt: number, sortiert: boolean)
   return sortiert ? zahl : `${zahl}, zuletzt hochgeladen zuerst`;
 }
 
-/** Chips in der Filterleiste; Suche und Sortierung bleiben beim Wechsel in der Adresse */
-export function BelegFilterChips({ openCount }: { openCount: number }) {
+/**
+ * Chips in der Filterleiste; Suche und Sortierung bleiben beim Wechsel in der Adresse. „Kein Beleg“ nur, solange es
+ * solche gibt oder der Filter gewählt ist (#2353)
+ */
+export function BelegFilterChips({ openCount, keinBelegCount, filter }: { openCount: number; keinBelegCount: number; filter: BelegFilter | undefined }) {
+  const zahl: Partial<Record<BelegFilter, number>> = { pruefen: openCount, "kein-beleg": keinBelegCount };
+  const sichtbar = FILTER.filter((f) => f.filter !== "kein-beleg" || keinBelegCount > 0 || filter === "kein-beleg");
   return (
     <nav aria-label="Filter" className="chip-row">
-      {FILTER.map((f) => (
+      {sichtbar.map((f) => (
         <Link
           key={f.label}
           to="/belege"
           search={(prev: Record<string, unknown>) => ({ ...prev, status: f.filter }) as { status?: BelegFilter }}
-          // exact: Sonst gälte „Alle“ (Adresse ohne Filter) auch bei „Zu prüfen“ als aktuell, mit Klasse „active“ und aria-current
           activeOptions={{ exact: true }}
           className="chip"
         >
-          {f.filter === "pruefen" ? `${f.label} · ${openCount}` : f.label}
+          {zahl[f.filter] !== undefined ? `${f.label} · ${zahl[f.filter]}` : f.label}
         </Link>
       ))}
     </nav>
@@ -44,6 +49,7 @@ export function BelegFilterChips({ openCount }: { openCount: number }) {
 /** Der Satz der leeren Liste; ohne Aussage über die Auslesung, die hängt davon ab, ob eine KI eingerichtet ist */
 export function leerSatz(filter: BelegFilter | undefined, inhaber: boolean): string {
   if (filter === "pruefen") return "Alles geprüft. Kein Beleg wartet auf dich.";
+  if (filter === "kein-beleg") return "Kein Dokument ist als „Kein Beleg?“ markiert.";
   if (filter === "gebucht") return "Noch kein Beleg gebucht. Gebucht wird, sobald du einen Beleg prüfst und bestätigst.";
   if (!inhaber) return "Noch keine Belege.";
   return "Noch keine Belege. Lege den ersten oben ab, zum Beispiel die PDF einer Stromrechnung oder ein Foto vom Tankbeleg. Danach prüfst du die Angaben und buchst den Beleg.";

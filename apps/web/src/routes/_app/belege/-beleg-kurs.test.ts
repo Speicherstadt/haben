@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DocumentFields } from "./-beleg-felder.ts";
+import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { type DocumentFigures, documentInput, kursFuerSpeichern } from "./-beleg-pruefung.ts";
 
 // Ein Formular mit übernommenem USt-Kurs schickt ihn nicht zurück, solange er unverändert im Feld steht (#2138): Stellt
@@ -27,10 +27,11 @@ describe("documentInput: Kurs eines Fremdwährungsbelegs (#2138)", () => {
       ...{ ownAccountId: "", payment: "bank", vorsteuerAnteil: "", erstattetBezahltes: false, reverseCharge: true },
       ...{ exchangeRate, exchangeRateGeladen, exchangeRateDate: "", assetMethod: "linear" },
     }) as unknown as DocumentFields;
-  const zahlen = { parsed: [], foreign: true, gross: null, currencyCode: "USD", privateShareValue: 0, parsedSplits: [] } as unknown as DocumentFigures;
+  const zahlen = { parsed: [], foreign: true, gross: null, currencyCode: "USD", category: "fremdleistung" } as unknown as DocumentFigures;
+  const zeilen = { positionen: [], steuerLautBeleg: {}, zusatzSaetze: [], verworfeneSaetze: [], gesamt: "" } as unknown as DocumentRows;
 
   it("unveränderter übernommener USt-Kurs geht nicht mit, ein geänderter schon", () => {
-    expect(documentInput(felder("1,15", "1.150000"), zahlen, false, []).exchangeRate).toBeNull();
-    expect(documentInput(felder("1,1202", "1.150000"), zahlen, false, []).exchangeRate).toBe("1,1202");
+    expect(documentInput(felder("1,15", "1.150000"), zeilen, zahlen).exchangeRate).toBeNull();
+    expect(documentInput(felder("1,1202", "1.150000"), zeilen, zahlen).exchangeRate).toBe("1,1202");
   });
 });

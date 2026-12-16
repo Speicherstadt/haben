@@ -1,0 +1,187 @@
+import { formatDecimal } from "@haben/core";
+import { describe, expect, it, vi } from "vitest";
+import { betraegeDerEingabe, positionenDerEingabe } from "../../../server/modules/belege/beleg-eingabe.ts";
+import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
+import { aenderePositionen, positionenFuerSpeichern } from "./-beleg-positionen.ts";
+import { abweichendeSteuer, positionenAusDetail } from "./-beleg-laden.ts";
+import { neuerAnteil } from "./-beleg-privatanteil.ts";
+import { documentFieldErrors, documentFigures, documentInput } from "./-beleg-pruefung.ts";
+import { betrieblichJeSatz, privatanteilDerVorschau } from "./-beleg-summen.tsx";
+import type { Detail } from "./-beleg-vorschau.tsx";
+
+// beleg-eingabe.ts rechnet ohne Datenbank, holt aber über positionen.ts den Client; ohne DATABASE_URL (Testteil der CI)
+// schlüge schon der Import fehl
+vi.mock("../../../server/db/index.ts", () => ({ db: {}, schema: {} }));
+
+// Privatanteil „davon privat“ über Speichern und Neuöffnen (#1975, Befunde aus dem Review von #2467)
+
+const felder = (currency = "EUR") =>
+  ({
+    ...{ supplierName: "Funknetz Mobil GmbH", supplierUstId: "", supplierContactId: null, invoiceNumber: "MF-0815", note: "" },
+    ...{ documentDate: "2026-11-04", dueDate: "", serviceFrom: "", serviceTo: "", currency, reverseCharge: null },
+    ...{ payment: "bank", vorsteuerAnteil: "", erstattetBezahltes: false, teilleistungen13b: false, confirmedRate: null },
+    ...{ exchangeRate: currency === "EUR" ? "" : "1,0812", exchangeRateGeladen: null, exchangeRateDate: "", assetMethod: "linear" },
+  }) as unknown as DocumentFields;
+const data = {
+  document: { vorsteuerAbzug: true },
+  amounts: [],
+  privatanteilAmBeleg: false,
+  kleinunternehmer: false,
+  ohneVorsteuerabzug: false,
+} as unknown as Detail;
+const zeilen = (positionen: unknown[], steuerLautBeleg: Record<number, string> = {}) =>
+  ({ positionen, steuerLautBeleg, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {}, gesamt: "", basis: "brutto" }) as unknown as DocumentRows;
+const gespeichert = (category: string, taxRate: number, net: number, tax: number, parentId: number | null = null) => ({
+  category,
+  ownAccountId: null,
+  description: "",
+  taxRate,
+  net,
+  tax,
+  originalNet: null,
+  parentId,
+});
+
+/** Eine Position brutto mit Privatanteil eingeben und so speichern wie saveDocument */
+function speichern(brutto: string, prozent: string | null) {
+  const [leer] = positionenAusDetail([gespeichert("telefon", 1900, 0, 0)], [], false, "brutto");
+  const [position] = aenderePositionen([leer!], leer!.key, { betrag: brutto }, "brutto");
+  const positionen = prozent === null ? [position!] : [position!, neuerAnteil(position!.key, 999, prozent, 1900)];
+  const z = zeilen(positionen);
+  const input = documentInput(felder(), z, documentFigures(felder(), z, data, false));
+  const eingabe = { ...input, currency: "EUR", splits: [], privateShare: 0 } as never;
+  const amounts = betraegeDerEingabe(eingabe);
+  return { gespeichert: positionenDerEingabe(eingabe, amounts).map((p) => ({ ...p, originalNet: null })), amounts };
+}
+
+describe("Privatanteil über Speichern und Neuöffnen (#1975)", () => {
+  it("5,10 € brutto mit 40 % privat: keine Steuer laut Beleg, die niemand eingetippt hat", () => {
+    const { gespeichert: positionen, amounts } = speichern("5,10", "40");
+    expect(positionen.map((p) => [p.category, p.net, p.tax])).toEqual([
+      ["telefon", 257, 49],
+      ["privatentnahme", 172, 32],
+    ]);
+    expect(abweichendeSteuer(positionen, amounts, false, false)).toEqual([]);
+    // Neu geöffnet und auf 10,00 € geändert, folgt die Steuer dem neuen Betrag
+    const geladen = positionenAusDetail(positionen, amounts, false, "brutto");
+    const steuer = Object.fromEntries(abweichendeSteuer(positionen, amounts, false, false).map((a) => [a.taxRate, formatDecimal(a.tax)]));
+    const geaendert = zeilen(aenderePositionen(geladen, geladen[0]!.key, { betrag: "10,00" }, "brutto"), steuer);
+    expect(documentInput(felder(), geaendert, documentFigures(felder(), geaendert, data, false)).amounts).toMatchObject([
+      { taxRate: 1900, net: 840, tax: 160 },
+    ]);
+  });
+
+  it("Fremdwährung: 5,01 USD brutto mit 40 % privat kommt mit 40 zurück", () => {
+    const usd = { ...data, document: { vorsteuerAbzug: true, currency: "USD" } } as unknown as Detail;
+    const [leer] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 0, 0), originalNet: 0 }], [], true, "brutto");
+    const [position] = aenderePositionen([leer!], leer!.key, { betrag: "5,01" }, "brutto");
+    const z = zeilen([position!, neuerAnteil(position!.key, 999, "40", 1900)]);
+    const input = documentInput(felder("USD"), z, documentFigures(felder("USD"), z, usd, false));
+    const amounts = betraegeDerEingabe({ ...input, currency: "USD", splits: [], privateShare: 0 } as never);
+    const positionen = input.positions.map((p) => ({ ...p, originalNet: p.net, net: 0, tax: 0 }));
+    const geladen = positionenAusDetail(positionen, amounts as never, true, "brutto");
+    expect(geladen.map((p) => [p.category, p.betrag, p.prozent])).toEqual([
+      ["telefon", "5,01", ""],
+      ["privatentnahme", "", "40"],
+    ]);
+  });
+
+  it("eine Entnahme ohne Verweis, deren Satz keine Position hat, geht beim Speichern nicht verloren", () => {
+    const positionen = [
+      { ...gespeichert("buero", 1900, 6_000, 1_140), description: "Papier" },
+      gespeichert("privatentnahme", 1900, 4_000, 760),
+      gespeichert("privatentnahme", 700, 400, 28),
+    ];
+    const geladen = positionenAusDetail(positionen, [], false, "brutto");
+    expect(positionenFuerSpeichern(geladen, "brutto").map((x) => [x.category, x.taxRate, x.net])).toEqual([
+      ["buero", 1900, 6_000],
+      ["privatentnahme", 1900, 4_000],
+      ["privatentnahme", 700, 400],
+    ]);
+    expect(positionenAusDetail([gespeichert("privatentnahme", 1900, 10_000, 1_900)], [], false, "brutto").map((x) => x.betrag)).toEqual(["119,00"]);
+  });
+});
+
+describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
+  const [telefon] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 2_940, 559), description: "Tarif" }], [], false, "brutto");
+
+  it("eine Entnahme ohne Verweis zählt nicht als betrieblich", () => {
+    // Altbestand: 17,64 € + 3,35 € betrieblich, 11,76 € + 2,24 € Entnahme, keine ganze Prozentzahl erkennbar
+    const geladen = positionenAusDetail([gespeichert("telefon", 1900, 1_764, 336), gespeichert("privatentnahme", 1900, 1_176, 223)], [], false, "brutto");
+    const zahlen = documentFigures(felder(), zeilen(geladen), data, false);
+    expect(betrieblichJeSatz(zahlen)).toEqual([{ net: 1_764, tax: 336 }]);
+  });
+
+  it("ein ungültiger Prozentsatz und ein Anteil an einer Anlage lassen keine Vorschau zu, Speichern hält an", () => {
+    const z = zeilen([telefon!, neuerAnteil(telefon!.key, 999, "150", 1900)]);
+    const zahlen = documentFigures(felder(), z, data, false);
+    expect(privatanteilDerVorschau(zahlen)).toBeNull();
+    expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/0,01 bis 99,99/);
+    const anlage = zeilen([{ ...telefon!, category: "anlage" }, neuerAnteil(telefon!.key, 998, "40", 1900)]);
+    expect(privatanteilDerVorschau(documentFigures(felder(), anlage, data, false))).toBeNull();
+  });
+
+  it("Fremdwährung: die Euro-Beträge ohne die Entnahme, nach dem Netto laut Beleg geteilt", () => {
+    const f = {
+      parsed: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      foreign: true,
+      euroRows: [{ taxRate: 1900, net: 9_249, tax: 1_757 }],
+      entnahmen: new Map([[1900, { net: 4_000, tax: 760 }]]),
+    } as never;
+    // 40 % von 92,49 € sind 37,00 €, von 17,57 € Steuer 7,03 €
+    expect(betrieblichJeSatz(f)).toEqual([{ net: 5_549, tax: 1_054 }]);
+  });
+
+  it("festgeschriebener Altbestand rechnet mit dem Prozentsatz am Beleg", () => {
+    expect(privatanteilDerVorschau({ entnahmen: new Map(), vorsteuerBeleg: { prozentAmBeleg: true }, privateShareAmBeleg: 25 } as never)).toBe(25);
+    expect(privatanteilDerVorschau({ entnahmen: new Map(), vorsteuerBeleg: { prozentAmBeleg: false }, privateShareAmBeleg: 0 } as never)).toBe(0);
+  });
+
+  it("Review #2467: ganz privater Beleg mit abweichender Steuer laut Beleg zeigt 0,00 € Vorsteuer statt ±0,01 €", () => {
+    const geladen = positionenAusDetail([gespeichert("privatentnahme", 1900, 10_000, 1_900)], [], false, "brutto");
+    // Neu eingegebene Privatentnahme (ohne eigene gespeicherte tax) mit Steuer laut Beleg 18,99 € oder 19,01 €
+    const neu = [{ ...geladen[0]!, tax: null }];
+    const weniger = documentFigures(felder(), { ...zeilen(neu), steuerLautBeleg: { 1900: "18,99" } }, data, false);
+    expect(betrieblichJeSatz(weniger)).toEqual([{ net: 0, tax: 0 }]);
+    const mehr = documentFigures(felder(), { ...zeilen(neu), steuerLautBeleg: { 1900: "19,01" } }, data, false);
+    expect(betrieblichJeSatz(mehr)).toEqual([{ net: 0, tax: 0 }]);
+  });
+
+  it("Review #2467: Entwurf mit 0,00-€-Position und „davon privat“ bleibt beim Speichern und Neuöffnen seine Kategorie", () => {
+    const [pos] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 0, 0), description: "Handy" }], [], false, "brutto");
+    const entwurf = [pos!, neuerAnteil(pos!.key, 997, "40", 1900)];
+    const gespeichertZeilen = positionenFuerSpeichern(entwurf, "brutto");
+    // Keine leere 0/0-Privatentnahme erzeugen
+    expect(gespeichertZeilen).toHaveLength(1);
+    const geladen = positionenAusDetail(
+      gespeichertZeilen.map((p) => ({
+        category: p.category,
+        ownAccountId: p.ownAccountId,
+        kost1Id: p.kost1Id,
+        kost2Id: p.kost2Id,
+        description: p.description,
+        taxRate: p.taxRate,
+        net: p.net,
+        tax: p.tax ?? 0,
+        originalNet: null,
+        parentId: p.parentId,
+      })),
+      [],
+      false,
+      "brutto",
+    );
+    expect(geladen[0]!.category).toBe("telefon");
+    expect(geladen[0]!.description).toBe("Handy");
+    // Auch ein Altbestand mit 0/0-Entnahme mit Verweis wird nicht zu einer Privatentnahme
+    const altNull = positionenAusDetail(
+      [
+        { ...gespeichert("telefon", 1900, 0, 0), description: "Handy" },
+        { ...gespeichert("privatentnahme", 1900, 0, 0), parentId: 1 },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    expect(altNull[0]!.category).toBe("telefon");
+  });
+});

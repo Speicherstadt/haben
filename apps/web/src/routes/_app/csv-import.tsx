@@ -4,18 +4,28 @@ import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod/mini";
 import { FilePicker } from "../../components/FilePicker.tsx";
+import { csvImportNotice } from "../../components/CsvImportNotice.ts";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { useAction } from "../../lib/use-action.ts";
 import { previewCsvImportFn, runCsvImportFn } from "../../server/functions/csv-import.ts";
 import { getFastbillArticlesCsv } from "../../server/functions/fastbill.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { Field } from "../../components/Field.tsx";
+import { CsvExistingArticleMode, type ExistingArticleMode } from "../../components/CsvExistingArticleMode.tsx";
 import { type Choice, type Choices, NameChoice } from "../../components/CsvNameChoice.tsx";
 import { Status, type StatusLook } from "../../components/Status.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Kind = "kontakte" | "artikel" | "anlagen";
 type Preview = Awaited<ReturnType<typeof previewCsvImportFn>>;
-type Settings = { encoding: "auto" | "utf-8" | "windows-1252"; delimiter: "auto" | ";" | "," | "\t"; stichtag: string };
+type ImportResult = Awaited<ReturnType<typeof runCsvImportFn>>;
+type Settings = {
+  encoding: "auto" | "utf-8" | "windows-1252";
+  delimiter: "auto" | ";" | "," | "\t";
+  stichtag: string;
+  existingArticles: ExistingArticleMode;
+};
 
 export const Route = createFileRoute("/_app/csv-import")({
   // quelle=fastbill: Artikel aus dem Umzug aus FastBill statt aus einer Datei (docs/fastbill.md#artikel)
@@ -39,13 +49,15 @@ const INTRO: Record<Kind, string> = {
     "Kunden und Lieferanten aus einer Liste übernehmen, etwa aus dem Kontakt-Export von Lexware Office oder aus Excel, auch Debitoren und Kreditoren aus einem DATEV-Export (EXTF_GP_Stamm). Ohne Kundennummer vergibt Haben die nächste, wenn in den Einstellungen ein Format steht.",
   artikel: "Artikel und Leistungen mit Preis, Einheit und Steuersatz übernehmen, etwa aus „Produkte und Services“ von Lexware Office.",
   anlagen:
-    "Anlagen aus der bisherigen Buchhaltung mit dem Restbuchwert zum Stichtag übernehmen, wie unter „Anlage übernehmen“. Der Import bucht nichts; die Eröffnung bucht Haben mit der ersten AfA.",
+    "Anlagen aus der bisherigen Buchhaltung mit dem Restbuchwert zum Vortag übernehmen, wie unter „Anlage übernehmen“. Der Import bucht nichts; die Eröffnung bucht Haben mit der ersten AfA.",
 };
 
 const STATUS: Record<Preview["rows"][number]["status"], StatusLook> = {
   neu: { text: "Neu", tone: "ok" },
   zuordnen: { text: "Vorschlag", tone: "info", emphasis: "notice" },
   dublette: { text: "Dublette", tone: "info" },
+  geaendert: { text: "Geändert", tone: "warn", emphasis: "notice" },
+  unveraendert: { text: "Unverändert", tone: "info" },
   fehler: { text: "Fehler", tone: "danger", emphasis: "urgent" },
 };
 
@@ -98,7 +110,12 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
   const fastbillFn = useServerFn(getFastbillArticlesCsv);
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [settings, setSettings] = useState<Settings>({ encoding: "auto", delimiter: "auto", stichtag: initialCutoff ?? `${currentYear()}-01-01` });
+  const [settings, setSettings] = useState<Settings>({
+    encoding: "auto",
+    delimiter: "auto",
+    stichtag: initialCutoff ?? `${currentYear()}-01-01`,
+    existingArticles: "ueberspringen",
+  });
   const [preview, setPreview] = useState<Preview | null>(null);
   // DATEV-Stammdaten: je Vorschlag (erste Zeile) die Wahl; fehlt die Zeile, wird sie übersprungen
   const [choices, setChoices] = useState<Choices>(new Map());
@@ -120,6 +137,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
       stichtag: kind === "anlagen" ? settings.stichtag : null,
       confirm: [...choices].flatMap(([line, choice]) => (choice === "zuordnen" ? [line] : [])),
       createNew: [...choices].flatMap(([line, choice]) => (choice === "neu" ? [line] : [])),
+      existingArticles: settings.existingArticles,
     };
     form.set("options", JSON.stringify(options));
     return fn({ data: form });
@@ -156,26 +174,18 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
   const onImport = () => {
     if (!file || !preview) return;
     void run(async () => {
-      const result = (await send(importFn, file, preview.mapping)) as Awaited<ReturnType<typeof runCsvImportFn>>;
+      const result = (await send(importFn, file, preview.mapping)) as ImportResult;
       setPreview(null);
-      const assigned = result.assigned ? `, ${result.assigned} ${result.assigned === 1 ? "Personenkonto" : "Personenkonten"} zugeordnet` : "";
-      const skipped = [
-        result.unconfirmed && `${result.unconfirmed} nicht ${result.unconfirmed === 1 ? "bestätigter Vorschlag" : "bestätigte Vorschläge"}`,
-        result.duplicates > 0 && `${result.duplicates} ${result.duplicates === 1 ? "Dublette" : "Dubletten"}`,
-        result.failed > 0 && `${result.failed} fehlerhafte ${result.failed === 1 ? "Zeile" : "Zeilen"}`,
-      ]
-        .filter(Boolean)
-        .join(" und ");
       setNotice({
         tone: "ok",
-        text: `${result.created} ${result.created === 1 ? meta.singular : meta.plural} übernommen${assigned}${skipped ? `, ${skipped} übersprungen` : ""}.`,
+        text: csvImportNotice(result, meta),
       });
     });
   };
 
   return (
     <div className="stack">
-      <form className="card stack" onSubmit={onSubmit} aria-labelledby="csv-file-heading">
+      <form noValidate className="card stack" onSubmit={nachPruefung(onSubmit)} aria-labelledby="csv-file-heading">
         <h2 id="csv-file-heading">Datei</h2>
         <div className="form-grid">
           <Field label="CSV-Datei" hint="Bis 5 MB und 5.000 Zeilen, erste Zeile mit den Spaltennamen." style={{ gridColumn: "1 / -1" }}>
@@ -201,11 +211,12 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
             )}
           </Field>
           {kind === "anlagen" && (
-            <Field label="Übernahmestichtag" hint="In der Regel der 01.01. des ersten Jahres in Haben; Restbuchwert zum Vortag.">
-              {(control) => (
-                <input {...control} type="date" value={settings.stichtag} required onChange={(e) => changeSettings({ stichtag: e.target.value })} />
-              )}
+            <Field label="Erster Tag in Haben" hint="Ein Monatserster, in der Regel der 01.01. des ersten Jahres in Haben; Restbuchwert zum Vortag.">
+              {(control) => <DatumFeld {...control} value={settings.stichtag} required onChange={(wert) => changeSettings({ stichtag: wert })} />}
             </Field>
+          )}
+          {kind === "artikel" && (
+            <CsvExistingArticleMode value={settings.existingArticles} onChange={(existingArticles) => changeSettings({ existingArticles })} />
           )}
         </div>
         {fastbill && (
@@ -285,14 +296,16 @@ function PreviewCard({
 }) {
   const { counts } = preview;
   const proposals = counts.zuordnen ?? 0;
-  const taken = counts.neu + choices.size;
+  const changed = counts.geaendert ?? 0;
+  const unchanged = counts.unveraendert ?? 0;
+  const taken = counts.neu + changed + choices.size;
   const choose = (line: number, choice: Choice | null) => {
     const next = new Map(choices);
     if (choice) next.set(line, choice);
     else next.delete(line);
     onChoose(next);
   };
-  const order = { fehler: 0, zuordnen: 1, dublette: 2, neu: 3 } as const;
+  const order = { fehler: 0, zuordnen: 1, dublette: 2, geaendert: 3, unveraendert: 4, neu: 5 } as const;
   const rows = [...preview.rows].sort((a, b) => order[a.status] - order[b.status] || a.line - b.line);
   // Vorschläge stehen alle in der Liste, sonst ließe sich einer jenseits der Grenze nicht bestätigen; die Grenze gilt für den Rest
   const limited = new Set(rows.filter((r) => r.status !== "zuordnen").slice(0, SHOWN_ROWS));
@@ -307,8 +320,11 @@ function PreviewCard({
         </p>
       )}
       <p style={{ margin: 0 }} role="status">
-        {counts.neu} neu, {proposals > 0 && `${proposals} ${proposals === 1 ? "Vorschlag" : "Vorschläge"} zum Bestätigen, `}
+        {counts.neu} neu, {changed > 0 && `${changed} ${changed === 1 ? "geändert" : "geändert"}, `}
+        {unchanged > 0 && `${unchanged} unverändert, `}
+        {proposals > 0 && `${proposals} ${proposals === 1 ? "Vorschlag" : "Vorschläge"} zum Bestätigen, `}
         {counts.dublette} {counts.dublette === 1 ? "Dublette" : "Dubletten"}, {counts.fehler} mit Fehlern. Übernommen werden die neuen
+        {changed > 0 && " und die geänderten Artikel"}
         {proposals > 0 && " und die bestätigten Vorschläge"}; Dubletten und fehlerhafte Zeilen überspringt Haben.
       </p>
       {preview.problem && (

@@ -1,16 +1,19 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { KeyboardEvent, ReactNode } from "react";
-import { EINKLAPP_KUERZEL } from "../lib/nav-rail.ts";
+import type { Betreiber } from "../lib/betreiber.ts";
+import { EINKLAPP_KUERZEL } from "../lib/tastenkuerzel.ts";
 import { ariaKuerzel } from "../lib/tastatur.ts";
 import type { Firma } from "../lib/firmen.ts";
 import { aktiverNavLink, type EigeneSeiteNav as EigeneSeite, type NavGroup, type NavLink } from "../lib/navigation.ts";
 import { releaseNotesUrl } from "../lib/release-notes.ts";
 import { STEUERBERATUNG_START } from "../lib/rollen.ts";
+import { BetreiberAngaben } from "./BetreiberAngaben.tsx";
 import { FirmaListe, FirmaWechsler, ZumFirmenportal } from "./FirmaWechsler.tsx";
 import { Icon } from "./Icon.tsx";
 import { Kuerzel } from "./Kuerzel.tsx";
 import { type FlyoutWeg, NavFlyout, weiter } from "./NavFlyout.tsx";
 import { ThemePicker } from "./ThemePicker.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /** Name eines Symbols der eingeklappten Leiste, beim Überfahren und mit Fokus (styles.css, .nav-tip); der Name für
  * Hilfstechnik steht im aria-label des Elements */
@@ -63,6 +66,8 @@ interface NavBodyProps extends CollapseButtonProps {
   firmenportal: string | null;
   sichtbareGruppen: readonly NavGroup[];
   eigeneSeiten: readonly EigeneSeite[];
+  /** HABEN_BETREIBER_* (#949): „Betrieben von …“ und die Links unten in der Navigation; `null`, solange nichts gesetzt ist */
+  betreiber: Betreiber | null;
   userName: string;
   userInitial: string;
   userMeta: string;
@@ -79,7 +84,7 @@ function routeAktiv(pathname: string, to: string): boolean {
 
 /**
  * Link der Navigation; aktiv ist nur der eine, der am genauesten zur Adresse passt (aktiverNavLink). Der Router markiert
- * selbst nur den genauen Pfad, sonst stünde auf /bank/verbindungen auch „Bank“ als aktiv. Wie beim Router zählt die
+ * selbst nur den genauen Pfad, sonst stünde auf /lieferscheine/… kein Link als aktiv. Wie beim Router zählt die
  * Adresse, zu der es geht, damit nie zwei Links zugleich markiert sind.
  */
 function NavEintrag({ link, gruppen }: { link: NavLink; gruppen: readonly NavGroup[] }) {
@@ -102,11 +107,10 @@ function EigeneSeitenLinks({ seiten }: { seiten: readonly EigeneSeite[] }) {
   return seiten.map((seite) =>
     // Seiten, die das Einbetten verbieten, öffnen in einem neuen Tab (#636); noreferrer wie der Rahmen
     seite.openInNewTab ? (
-      <a key={seite.id} href={seite.url} target="_blank" rel="noreferrer" className="nav-link">
+      <NewTabLink key={seite.id} href={seite.url} className="nav-link">
         <Icon name="external" />
         {seite.name}
-        <span className="visually-hidden"> (öffnet in neuem Tab)</span>
-      </a>
+      </NewTabLink>
     ) : (
       <Link key={seite.id} to="/seiten/$id" params={{ id: seite.id }} className="nav-link">
         <Icon name="embed" />
@@ -116,13 +120,13 @@ function EigeneSeitenLinks({ seiten }: { seiten: readonly EigeneSeite[] }) {
   );
 }
 
-function NavAccountActions({ onSignOut }: { onSignOut: () => void }) {
+function NavAccountActions({ onSignOut, betreiber }: { onSignOut: () => void; betreiber: Betreiber | null }) {
   return (
     <>
-      <a href="https://haben.app/" target="_blank" rel="noreferrer" className="nav-link nav-foot-link">
+      <NewTabLink href="https://haben.app/" className="nav-link nav-foot-link">
         <Icon name="docs" />
         Dokumentation
-      </a>
+      </NewTabLink>
       {/* AGPL § 13: Nutzer im Netz bekommen den Quellcode */}
       <a href="https://github.com/Speicherstadt/haben" className="nav-link nav-foot-link">
         <Icon name="code" />
@@ -133,6 +137,7 @@ function NavAccountActions({ onSignOut }: { onSignOut: () => void }) {
         Abmelden
       </button>
       <ThemePicker />
+      <BetreiberAngaben betreiber={betreiber} ort="navigation" />
       <a className="nav-version" href={releaseNotesUrl(__HABEN_VERSION__)} title="Versionshinweise auf GitHub">
         Haben {__HABEN_VERSION__}
       </a>
@@ -140,7 +145,7 @@ function NavAccountActions({ onSignOut }: { onSignOut: () => void }) {
   );
 }
 
-export function NavRailBody({
+function NavRailBody({
   collapsed,
   onToggleCollapse,
   inhaber,
@@ -149,6 +154,7 @@ export function NavRailBody({
   firmenportal,
   sichtbareGruppen,
   eigeneSeiten,
+  betreiber,
   userName,
   userInitial,
   userMeta,
@@ -228,7 +234,7 @@ export function NavRailBody({
               <span className="nav-user-meta">{userMeta}</span>
             </span>
           </div>
-          <NavAccountActions onSignOut={onSignOut} />
+          <NavAccountActions onSignOut={onSignOut} betreiber={betreiber} />
         </NavFlyout>
       </div>
       {/* Ganz unten, an derselben Stelle wie ausgeklappt */}
@@ -237,7 +243,7 @@ export function NavRailBody({
   );
 }
 
-export function NavExpandedBody({
+function NavExpandedBody({
   collapsed,
   onToggleCollapse,
   inhaber,
@@ -245,6 +251,7 @@ export function NavExpandedBody({
   firmenportal,
   sichtbareGruppen,
   eigeneSeiten,
+  betreiber,
   userName,
   userInitial,
   userMeta,
@@ -294,7 +301,7 @@ export function NavExpandedBody({
             Einstellungen
           </Link>
         )}
-        <NavAccountActions onSignOut={onSignOut} />
+        <NavAccountActions onSignOut={onSignOut} betreiber={betreiber} />
       </div>
       {/* Ganz unten, wie eingeklappt; am Handy verborgen */}
       <CollapseSidebarButton collapsed={collapsed} onToggleCollapse={onToggleCollapse} />

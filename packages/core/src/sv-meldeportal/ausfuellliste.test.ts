@@ -116,6 +116,10 @@ describe("Beitragsnachweis", () => {
     expect(bn.formular).toBe("Beitragsnachweis › Beitragsnachweis geringfügig Beschäftigte");
     expect(wert(felder, "Betriebsnummer der Einzugsstelle")).toBe("98000006");
     expect(wert(felder, "Steuernummer des Arbeitgebers")).toBe("35/123/45678");
+    // Klartext zuerst, die Norm danach (#1253)
+    expect(felder.find((f) => f.name === "Steuernummer des Arbeitgebers")?.hinweis).toBe(
+      "Gehört bei der Pauschsteuer für Minijobs in den Nachweis (§ 28f Abs. 3 Satz 4 SGB IV)",
+    );
     // 520 € × 18,6 % = 96,72 € voll; befreit nur 15 % = 78,00 €
     expect(wert(felder, "Beiträge zur Rentenversicherung, voller Beitrag")).toBe("96,72");
     expect(wert(felder, "Pauschalbeiträge zur Rentenversicherung für geringfügig Beschäftigte")).toBe("78,00");

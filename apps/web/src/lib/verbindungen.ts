@@ -1,4 +1,5 @@
-import type { Kontokarte } from "./kontenkarten.ts";
+import { PAYMENT_PROVIDERS } from "@haben/core";
+import type { KartenStatus, Kontokarte } from "./kontenkarten.ts";
 
 /*
  * Was zu einem Status eines Kontos zu tun ist (#1951): ein Knopf, der ihn löst, und der Satz im Hinweis unter der
@@ -7,43 +8,81 @@ import type { Kontokarte } from "./kontenkarten.ts";
 
 type Karte = Pick<Kontokarte, "name" | "status" | "zugang" | "fehler">;
 
-/** Was der Knopf zum Status tut: Konflikt klären, Zustimmung erneuern, Zugang ändern, abrufen oder eine Datei importieren */
-export type Loesung = { art: "klaeren" | "erneuern" | "zugang" | "abrufen" | "datei"; label: string };
+/**
+ * Was der Knopf zum Status tut: Konflikt klären, Zustimmung erneuern, Zugang ändern, abrufen, eine Datei importieren, die
+ * Konten einer Zustimmung wählen (#2168) oder zur Verbindung eines Stores gehen (#2900)
+ */
+export type Loesung = { art: "klaeren" | "erneuern" | "zugang" | "abrufen" | "datei" | "waehlen" | "store"; label: string };
 
 const ERNEUERN: Loesung = { art: "erneuern", label: "Neu anmelden" };
 const ZUGANG: Loesung = { art: "zugang", label: "Zugang ändern" };
 const ABRUFEN: Loesung = { art: "abrufen", label: "Jetzt abrufen" };
 const DATEI: Loesung = { art: "datei", label: "Datei importieren" };
+const WAEHLEN: Loesung = { art: "waehlen", label: "Konten wählen" };
+/** App Store und Google Play rufen ihre Berichte selbst ab; am Konto gibt es nichts zu tun, die Verbindung steht unter Einstellungen › Bank */
+const STORE: Loesung = { art: "store", label: "Zur Store-Verbindung" };
+
+/** Status einer Zustimmung bei Enable Banking, deren Konten noch nicht gewählt sind (#2168) */
+export const WAHL_OFFEN = "Wahl offen";
+
+/**
+ * Status der Zeile einer Zustimmung bei Enable Banking ohne Konto in Haben, wie bei den Karten; null zeigt „Aktiv“. Abgelaufen
+ * ist auch eine offene Wahl nach dem Ablauf der Zustimmung (#2168)
+ */
+export function statusOhneKonto(status: string): KartenStatus | null {
+  if (status === "wahl") return { text: WAHL_OFFEN, tone: "warn", emphasis: "notice", detail: null };
+  if (status === "abgelaufen") return { text: "Abgelaufen", tone: "warn", emphasis: "urgent", detail: null };
+  if (status === "fehler") return { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null };
+  return null;
+}
 
 /**
  * Knopf zum Status, null ohne Status. Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei
- * FinTS und den Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert
+ * FinTS und den Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store (#2900) führt der
+ * Knopf zu dessen Verbindung, einen Abruf am Konto gibt es nicht
  */
 export function loesungFuer(karte: Pick<Karte, "status" | "zugang">): Loesung | null {
   const { status, zugang } = karte;
   if (!status) return null;
   const bank = zugang?.art === "enablebanking";
+  const store = zugang?.art === "store";
   switch (status.text) {
     case "Konflikt":
       return { art: "klaeren", label: "Klären" };
     case "Freigabe nötig":
       return ABRUFEN;
+    case WAHL_OFFEN:
+      return WAEHLEN;
     case "Veraltet":
-      return zugang ? ABRUFEN : DATEI;
+      return store ? STORE : zugang ? ABRUFEN : DATEI;
     default:
       // Fehlgeschlagen, Abgelaufen, Läuft ab
-      return bank ? ERNEUERN : ZUGANG;
+      return store ? STORE : bank ? ERNEUERN : ZUGANG;
   }
 }
+
+/** Name des Stores eines Store-Zugangs („App Store“, „Google Play“); `verbindungId` ist der Anbieter des Kontos */
+const storeName = (verbindungId: string): string => PAYMENT_PROVIDERS[verbindungId as keyof typeof PAYMENT_PROVIDERS]?.label ?? verbindungId;
+
+/** Der Store im Satz, außer das Konto heißt schon so („Google Play: Der letzte Abruf …“); mit führendem Leerzeichen */
+const mitStore = (karte: Pick<Karte, "name">, store: string, praeposition: "bei" | "von") => (karte.name.includes(store) ? "" : ` ${praeposition} ${store}`);
+
+/** Hängt einen Punkt an, wenn der Satz keinen Schlusspunkt hat */
+const mitPunkt = (satz: string) => (/[.!?]$/.test(satz) ? satz : `${satz}.`);
 
 /** Satz im Hinweis zum gewählten Konto, ohne den Namen des Kontos davor */
 export function hinweisText(karte: Karte): string {
   const { status, zugang } = karte;
   if (!status) return "";
   const wer = zugang?.art === "enablebanking" ? "Die Zustimmung bei der Bank" : "Der Zugang";
+  const store = zugang?.art === "store" ? storeName(zugang.verbindungId) : null;
   switch (status.text) {
     case "Fehlgeschlagen":
-      // FinTS und die Zahlungsdienstleister schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
+      // FinTS, die Zahlungsdienstleister und die Stores schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
+      if (store) {
+        const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
+        return `Der letzte Abruf${mitStore(karte, store, "bei")} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."} Prüfe die Store-Verbindung.`;
+      }
       return karte.fehler
         ? `Der letzte Abruf ist fehlgeschlagen: ${karte.fehler.replace(/^Abruf fehlgeschlagen:\s*/, "")}`
         : "Der letzte Abruf ist fehlgeschlagen.";
@@ -53,10 +92,14 @@ export function hinweisText(karte: Karte): string {
       return `${wer} läuft ${status.detail ?? "bald"} ab. Danach ruft Haben nichts mehr ab.`;
     case "Freigabe nötig":
       return "Die Bank wartet auf eine Freigabe, etwa eine TAN.";
+    case WAHL_OFFEN:
+      return "Die Bank hat die Konten freigegeben. Haben ruft ab, sobald du gewählt hast, welche es übernimmt.";
     case "Konflikt":
       return `Der Abruf liefert ${status.detail ?? "Umsätze"} anders als beim ersten Mal. Bis du entscheidest, übernimmt Haben davon nichts.`;
     case "Veraltet":
       // Das Datum endet mit einem Punkt („13.11.“), der zugleich den Satz beendet
+      if (store)
+        return `Der letzte Stand ist vom ${status.detail} Haben hat seitdem nichts${mitStore(karte, store, "von")} abgerufen. Prüfe die Store-Verbindung.`;
       return zugang
         ? `Der letzte Stand ist vom ${status.detail} Ruf das Konto neu ab.`
         : `Der letzte Stand ist vom ${status.detail} Importiere eine neuere Datei oder verbinde das Konto.`;

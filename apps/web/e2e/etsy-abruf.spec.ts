@@ -1,8 +1,10 @@
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
+import { currentDay } from "./daten.ts";
 import { databaseUrlFuer, ETSY_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { aufgeklappt, gehe } from "./warten.ts";
 
 /**
  * Etsy Payments (#1133) in eigener, leerer Datenbank (Projekt „etsy-abruf“, e2e/durchlaeufe.ts): Zugang speichern,
@@ -109,7 +111,7 @@ const karte = () => page.getByRole("region", { name: "Etsy Payments" });
 async function aufklappen() {
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Etsy Payments" }) });
   if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").click();
-  await expect(abschnitt).toHaveAttribute("open", "");
+  await aufgeklappt(abschnitt);
 }
 
 test("Einrichtung", async () => {
@@ -117,7 +119,9 @@ test("Einrichtung", async () => {
 });
 
 test("Zugangsdaten speichern: Schlüssel gespeichert, Freigabe fehlt noch", async () => {
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
+  await expect(karte()).toHaveCount(0);
+  await gehe(page, "/einstellungen?bereich=bank#etsy");
   await expect(page.getByRole("heading", { name: "Etsy Payments" }).locator("..")).toContainText("nicht verbunden");
   await aufklappen();
   await expect(karte().getByText("Nicht eingerichtet.")).toBeVisible();
@@ -125,13 +129,18 @@ test("Zugangsdaten speichern: Schlüssel gespeichert, Freigabe fehlt noch", asyn
 
   await karte().getByLabel("App-Schlüssel (keystring)").fill("e2eschluessel");
   await karte().getByLabel("Gemeinsames Geheimnis").fill("e2e-geheimnis");
+  // Ab dem Vormonat: Das Fenster des Abrufs beginnt um Mitternacht UTC am Ersten, der Monat zählt nach deutscher Zeit. In der
+  // ersten Stunde eines Monats läge der Beginn sonst noch in der Zukunft, und der Verkauf von eben fiele heraus.
+  const [year, month] = currentDay().split("-").map(Number) as [number, number];
+  const previousMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+  await karte().getByLabel("Abruf ab Monat").fill(previousMonth);
   await karte().getByRole("button", { name: "Speichern" }).click();
 
   await expect(karte().getByText("Zugang gespeichert. Jetzt verbinden, damit Etsy die Freigabe zeigt.")).toBeVisible();
   await expect(karte().getByText("Nicht verbunden. Schlüssel gespeichert, die Freigabe bei Etsy fehlt noch.")).toBeVisible();
   // Das Geheimnis steht nicht im Feld und nicht im Klartext in der Datenbank
   await expect(karte().getByLabel("Gemeinsames Geheimnis (leer lassen zum Behalten)")).toHaveValue("");
-  const sql = postgres(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
     const [zeile] = await sql`select keystring, position('e2e-geheimnis' in encode(ciphertext, 'escape')) as klartext from etsy_connections`;
     expect(zeile).toEqual({ keystring: "e2eschluessel", klartext: 0 });
@@ -143,7 +152,7 @@ test("Zugangsdaten speichern: Schlüssel gespeichert, Freigabe fehlt noch", asyn
 test("Verbinden: Etsy gibt frei, die Karte nennt den Shop", async () => {
   await karte().getByRole("button", { name: "Verbinden" }).click();
   // Die Rückleitung springt den Abschnitt an und klappt ihn auf
-  await page.waitForURL("**/bank/verbindungen#etsy");
+  await page.waitForURL("**/einstellungen?bereich=bank#etsy");
   await expect(page.locator("details", { has: page.getByRole("heading", { name: "Etsy Payments" }) })).toHaveAttribute("open", "");
   await expect(karte().getByText(`Verbunden mit Werkstatt Nord (${SHOP}).`)).toBeVisible();
 
@@ -156,13 +165,13 @@ test("Verbinden: Etsy gibt frei, die Karte nennt den Shop", async () => {
 });
 
 test("Jetzt abrufen: der Verkauf kommt mit dem Betrag ohne Sales Tax ins Konto des Zahlungsdienstleisters", async () => {
-  const sql = postgres(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
     // Das Konto hat das Verbinden angelegt (#1951)
     expect(await sql`select name, purpose, provider from bank_accounts where purpose = 'zahlungsdienstleister'`).toEqual([
       { name: "Etsy", purpose: "zahlungsdienstleister", provider: "etsy" },
     ]);
-    await gehe(page, "/bank/verbindungen");
+    await gehe(page, "/einstellungen?bereich=bank");
     await aufklappen();
     await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
     await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
@@ -193,7 +202,7 @@ test("Konflikt klären an der Karte: Etsy liefert den Verkauf anders, nach „Bi
   await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
   await expect(karte().getByRole("button", { name: /Konflikt/ })).toHaveCount(0);
   await expect(karte().getByText("Geklärt; der nächste Abruf übernimmt das Konto wieder.")).toHaveCount(0);
-  const sql = postgres(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
     expect(await sql`select decision from import_resolutions`).toEqual([{ decision: "keep" }]);
     expect(await sql`select count(*)::int as n from bank_transactions`).toEqual([{ n: 1 }]);
@@ -211,7 +220,8 @@ test("Trennen behält den Schlüssel, Zugang entfernen löscht ihn", async () =>
   await karte().getByRole("button", { name: "Zugang entfernen" }).click();
   const dialog = page.getByRole("dialog", { name: "Etsy-Zugang entfernen?" });
   await dialog.getByRole("button", { name: "Entfernen" }).click();
-  await expect(karte().getByText("Zugang entfernt. Übernommene Umsätze bleiben im Konto stehen.")).toBeVisible();
+  await expect(karte()).toHaveCount(0);
+  await gehe(page, "/einstellungen?bereich=bank#etsy");
   await expect(karte().getByText("Nicht eingerichtet.")).toBeVisible();
   await expect(karte().getByLabel("App-Schlüssel (keystring)")).toHaveValue("");
 });

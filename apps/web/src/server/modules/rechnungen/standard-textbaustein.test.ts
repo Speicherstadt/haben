@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
   const actor = "test-user";
 
   beforeAll(async () => {
-    sql = await setupTestDb();
+    sql = await setupTestDb({ echtePdf: true });
     invoices = await import("./index.ts");
     quotes = await import("./quotes.ts");
     dunning = await import("./dunning.ts");
@@ -79,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
   it("ohne Standard beginnen Rechnung und Angebot ohne Einleitung und Hinweis", async () => {
     await baustein("kopf", "Nur zum Einfügen", null);
     expect(await invoices.newDraftDefaults("2026-11-04")).toMatchObject({ intro: "", note: "" });
-    expect(await quotes.newQuoteDefaults("2026-11-04")).toMatchObject({ intro: "", note: "" });
+    expect(await invoices.newQuoteDefaults("2026-11-04")).toMatchObject({ intro: "", note: "" });
   });
 
   it("füllt neue Rechnungen und Angebote mit Kopf- und Fußtext ihres Standards vor, Platzhalter bleiben stehen", async () => {
@@ -90,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
       intro: "Für die Leistungen {leistungszeitraum} berechne ich Ihnen:",
       note: "Bitte {betrag} bis {faellig} überweisen.",
     });
-    expect(await quotes.newQuoteDefaults("2026-11-04")).toMatchObject({ intro: "Gerne biete ich Ihnen an:", note: "" });
+    expect(await invoices.newQuoteDefaults("2026-11-04")).toMatchObject({ intro: "Gerne biete ich Ihnen an:", note: "" });
   });
 
   it("ein neuer Standard löst den alten derselben Belegart und Art ab; archiviert ist keiner mehr Standard", async () => {
@@ -193,9 +194,9 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
 
   it("Auftragsbestätigung nimmt ihren Standard nur ohne eigenen Text des Angebots, der Lieferschein beim Erzeugen", async () => {
     const angenommen = async (intro: string) => {
-      const draft = await quotes.createQuoteDraft(actor, { ...(await quotes.newQuoteDefaults("2026-11-02")), contactId, intro, lines });
+      const draft = await invoices.createQuoteDraft(actor, { ...(await invoices.newQuoteDefaults("2026-11-02")), contactId, intro, lines });
       const angebot = await quotes.finalizeQuote(actor, draft.id);
-      await quotes.setQuoteDecision(actor, angebot.id, "angenommen");
+      await invoices.setQuoteDecision(actor, angebot.id, "angenommen");
       return angebot;
     };
     const mitText = await angenommen("Einleitung des Angebots");
@@ -204,7 +205,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     await baustein("fuss", "Ware vollständig erhalten:", "lieferschein");
     const eigene = pdfText((await docs.confirmationPdf(mitText.id)).pdf);
     const standard = pdfText((await docs.confirmationPdf(ohneText.id)).pdf);
-    const lieferschein = pdfText((await docs.deliveryNotePdf("angebot", mitText.id)).pdf);
+    const lieferschein = pdfText((await lieferscheinZumAngebot(mitText.id)).pdf);
     if (eigene === null || standard === null || lieferschein === null) return; // ohne pdftotext nur die Erzeugung geprüft
     // Entscheidung des Maintainers in #1576: Der eigene Text des Angebots geht vor
     expect(eigene).toContain("Einleitung des Angebots");
@@ -217,7 +218,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     await baustein("kopf", "Schon da", "angebot");
     await withActor(actor, (tx) => stammdaten.alteStandardEinleitungen(tx, { invoiceIntro: "Aus der alten Datei", quoteIntro: "Auch alt", name: "x" }));
     expect(await invoices.newDraftDefaults("2026-11-04")).toMatchObject({ intro: "Aus der alten Datei" });
-    expect(await quotes.newQuoteDefaults("2026-11-04")).toMatchObject({ intro: "Schon da" });
+    expect(await invoices.newQuoteDefaults("2026-11-04")).toMatchObject({ intro: "Schon da" });
     // Eine neue Datei ohne die Felder ändert nichts
     await withActor(actor, (tx) => stammdaten.alteStandardEinleitungen(tx, { name: "x" }));
     expect(await sql`select id from text_blocks`).toHaveLength(2);

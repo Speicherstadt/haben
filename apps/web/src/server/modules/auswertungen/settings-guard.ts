@@ -1,11 +1,13 @@
-import { isKapitalgesellschaft } from "@haben/core";
-import { and, count, eq, gte, lt, sql } from "drizzle-orm";
-import { listAssets } from "../buchhaltung/index.ts";
+import { compactIban, ibanProblem, gewinnermittlungImJahr, rechtsformBuchungsgleich, regelbesteuerungAbNach } from "@haben/core";
+import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
+import { offeneAfa } from "../buchhaltung/index.ts";
 import { listInvoices } from "../rechnungen/index.ts";
 import { bankverbindungNachIban, loadBankverbindung, loadCompany, offeneFragenErledigt, type Company, type CompanyInput } from "../stammdaten/index.ts";
+import { wartendeVorsteuer } from "../umsatzsteuer/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
 
 /** Warum sich Kontenrahmen, Versteuerung, Kleinunternehmer oder Rechtsform gerade nicht ändern lassen; null = frei */
 export interface SettingsLocks {
@@ -22,18 +24,19 @@ async function openInvoiceCount(today: string, q: Db | Tx): Promise<number> {
   return (await listInvoices(today, undefined, q)).filter((i) => i.status === "final" && i.open !== 0).length;
 }
 
-/** Was im Vorjahr noch zu buchen ist: AfA bzw. Privatnutzung der Anlagen und Belege mit Datum im Vorjahr */
+/** Was im Vorjahr noch zu buchen ist: AfA bzw. Privatnutzung der Anlagen und Fahrzeuge und Belege mit Datum im Vorjahr */
 async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
-  const pendingAssets = (await listAssets(year - 1, q)).filter((a) => a.pending).length;
+  const { anlagen: pendingAssets, fahrzeuge } = await offeneAfa(year - 1, q);
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
     .where(
-      and(eq(schema.documents.status, "neu"), gte(schema.documents.documentDate, `${year - 1}-01-01`), lt(schema.documents.documentDate, `${year}-01-01`)),
+      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, `${year - 1}-01-01`), lt(schema.documents.documentDate, `${year}-01-01`)),
     );
   const unbooked = documents?.n ?? 0;
   return [
     pendingAssets > 0 && `AfA für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}`,
+    fahrzeuge > 0 && `Privatnutzung für ${fahrzeuge === 1 ? "ein Fahrzeug" : `${fahrzeuge} Fahrzeuge`}`,
     unbooked > 0 && `${unbooked === 1 ? "ein Beleg" : `${unbooked} Belege`}`,
   ].filter((text): text is string => Boolean(text));
 }
@@ -43,7 +46,9 @@ async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
  * Gibt es im laufenden Jahr schon Buchungen, passen alte und neue Buchungen nicht mehr zusammen.
  * Dasselbe gilt, solange im Vorjahr noch etwas zu buchen ist (AfA zum 31.12., Dezember-Belege).
  * Beim Wechsel der Versteuerung würden offene Rechnungen zusätzlich doppelt oder gar nicht
- * angemeldet (Ist: bei Zahlung, Soll: bei Rechnung).
+ * angemeldet (Ist: bei Zahlung, Soll: bei Rechnung). Kleinunternehmer sperrt außerdem, solange Vorsteuer auf ihre
+ * Umbuchung in dieses Jahr oder ein späteres wartet (#2201): Sie wird erst dann abziehbar, als Kleinunternehmer entfiele
+ * der Abzug.
  */
 export async function settingsLocks(today: string, q: Db | Tx = db): Promise<SettingsLocks> {
   const year = Number(today.slice(0, 4));
@@ -58,7 +63,10 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
     .from(schema.invoices)
     .where(and(eq(schema.invoices.status, "final"), eq(schema.invoices.advanceAccounting, "deferred")))
     .limit(1);
-  const [firma] = await q.select({ rechtsform: schema.company.rechtsform }).from(schema.company).where(eq(schema.company.id, 1));
+  const [firma] = await q
+    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .from(schema.company)
+    .where(eq(schema.company.id, 1));
   const previousOpen = booked ? [] : await previousYearOpen(year, q);
   const openInvoices = await openInvoiceCount(today, q);
   const yearLock = booked
@@ -68,8 +76,8 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
       : null;
   // GmbH und UG tragen Bestandskonten vor; im neuen Kontenrahmen kämen die Vorträge nicht an (drizzle/0101)
   const kapgLock =
-    anyEntry && firma && isKapitalgesellschaft(firma.rechtsform)
-      ? "Bei GmbH und UG ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
+    anyEntry && firma && gewinnermittlungImJahr(firma, year) === "bilanz"
+      ? "Bei Bilanzierung ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
       : null;
   return {
     kontenrahmen: kapgLock ?? yearLock,
@@ -78,7 +86,7 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
       (openInvoices > 0
         ? `${openInvoices} ${openInvoices === 1 ? "Rechnung ist" : "Rechnungen sind"} noch offen. Nach einem Wechsel würde ihre Umsatzsteuer doppelt oder gar nicht angemeldet; erst ausgleichen, dann umstellen.`
         : null),
-    kleinunternehmer: yearLock,
+    kleinunternehmer: yearLock ?? (await vorsteuerWartetLock(year, q)),
     // Das neue Bilanzverfahren ist schon vor der ersten Zahlung festgeschrieben; es darf nicht zur EÜR wechseln (#750).
     rechtsform: anyEntry
       ? "Es gibt schon Buchungen. Die Rechtsform lässt sich nur vor der ersten Buchung festlegen."
@@ -86,6 +94,18 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
         ? "Es gibt eine festgeschriebene Anzahlungsanforderung. Die Rechtsform ist damit festgelegt."
         : null,
   };
+}
+
+/**
+ * Vorsteuer, die erst mit einer Freigabe im Jahr `year` oder später abziehbar wird (Leistung im neuen Jahr, #693, § 13b),
+ * steht noch auf dem Zwischenkonto; der stündliche Lauf bucht sie an ihrem Tag (#2201). Als Kleinunternehmer gibt es
+ * keinen Vorsteuerabzug (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG, UStAE 15.1 Abs. 6 Satz 1), die Freigabe wäre dann
+ * falsch. Der Ausweg in der Meldung: stornieren und ohne abziehbare Vorsteuer neu erfassen, dann wartet nichts mehr.
+ */
+async function vorsteuerWartetLock(year: number, q: Db | Tx): Promise<string | null> {
+  const belege = await q.transaction((tx) => wartendeVorsteuer(tx, `${year}-01-01`));
+  if (belege.length === 0) return null;
+  return `Vorsteuer aus ${belege.length === 1 ? "dem Beleg" : `${belege.length} Belegen`} ${belege.join(", ")} wird erst im Jahr ${year} oder später abziehbar, mit der Leistung. Als Kleinunternehmer entfiele der Abzug (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG, UStAE 15.1 Abs. 6); einschalten lässt es sich erst für ein Jahr, in das keine Vorsteuer mehr wartet. Wirst du zum 1. Januar Kleinunternehmer, storniere diese Belege und erfasse sie neu mit „Abziehbare Vorsteuer“ 0 %, solange der Zeitraum ihrer Buchung nicht gemeldet ist; sonst stünde der Storno im neuen Jahr.`;
 }
 
 /** Fehlermeldung, wenn die Eingabe eine gesperrte Einstellung ändert */
@@ -97,7 +117,7 @@ export function lockedChange(
   if (next.kontenrahmen !== current.kontenrahmen && locks.kontenrahmen) return `Kontenrahmen: ${locks.kontenrahmen}`;
   if (next.versteuerung !== current.versteuerung && locks.versteuerung) return `Versteuerung: ${locks.versteuerung}`;
   if (next.kleinunternehmer && !current.kleinunternehmer && locks.kleinunternehmer) return `Kleinunternehmer: ${locks.kleinunternehmer}`;
-  if (next.rechtsform !== current.rechtsform && locks.rechtsform) return `Rechtsform: ${locks.rechtsform}`;
+  if (!rechtsformBuchungsgleich(current.rechtsform, next.rechtsform) && locks.rechtsform) return `Rechtsform: ${locks.rechtsform}`;
   return null;
 }
 
@@ -127,7 +147,12 @@ export async function saveCompany(actor: string, input: CompanyInput, today: str
  * `bewusst: false` nur dort, wo die Firmendaten in der alten Instanz nie bewusst gespeichert waren: Dann bleiben
  * Zeitpunkt und offene Fragen, wie sie sind, und Haben trägt keine Bestätigung ein, die niemand gegeben hat.
  */
-export async function saveCompanyIn(tx: Tx, input: CompanyInput, today: string, { bewusst = true }: { bewusst?: boolean } = {}): Promise<void> {
+export async function saveCompanyIn(
+  tx: Tx,
+  input: CompanyInput,
+  today: string,
+  { bewusst = true, altbestand = false }: { bewusst?: boolean; altbestand?: boolean } = {},
+): Promise<void> {
   if (input.foundedOn && input.foundedOn > today) {
     throw new UserError("Das Gründungsdatum darf nicht in der Zukunft liegen.");
   }
@@ -138,12 +163,24 @@ export async function saveCompanyIn(tx: Tx, input: CompanyInput, today: string, 
     throw new UserError(`Diese IBAN steht schon als weiteres Zahlungskonto „${weiteres.bezeichnung}“; lösche es dort zuerst.`, { felder: ["iban"] });
   }
   const [current] = await tx.select().from(schema.company).where(eq(schema.company.id, 1)).for("update");
+  // IBAN wie beim Zahlungskonto prüfen (ISO 13616, Prüfziffer): Eine alte ungültige blockt nur, wenn jemand sie neu
+  // eintippt (wie die PLZ am Kontakt, #914). `altbestand` steht bei der Übernahme (#488): Alte Instanzen haben die
+  // Prüfziffer nie geprüft, und gegen den Stand der neuen Instanz ist der Wert immer „neu“ — dort prüft companySchema
+  // nur die Form, so wie es alte Instanzen immer schon getan hat.
+  if (!altbestand && compactIban(current!.iban) !== compactIban(input.iban)) {
+    const problem = ibanProblem(input.iban);
+    if (problem) throw new UserError(problem, { felder: ["iban"] });
+  }
   const locked = lockedChange(current!, input, await settingsLocks(today, tx));
   if (locked) throw new UserError(locked);
+  const regelbesteuerungAb = regelbesteuerungAbNach(current!, input);
+  const problem = await regelbesteuerungAbProblem(tx, current!, regelbesteuerungAb, today);
+  if (problem) throw new UserError(problem, { felder: ["regelbesteuerungAb"] });
   await tx
     .update(schema.company)
     .set({
       ...input,
+      regelbesteuerungAb,
       dunning: keptBaseRateState(current!, input),
       ...(bewusst ? { companySavedAt: sql`clock_timestamp()` } : {}),
       updatedAt: new Date(),

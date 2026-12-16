@@ -36,6 +36,7 @@ function NewInvoicePage() {
           exemptionReason: abschlag.exemptionReason,
           priceMode: abschlag.priceMode,
           propertyRetention: abschlag.propertyRetention,
+          groupedNumbering: abschlag.groupedNumbering,
           variant: "schluss" as const,
           quoteId: abschlag.quoteId,
           deducts: data.abschlaege
@@ -62,6 +63,7 @@ function NewInvoicePage() {
       corrects={null}
       bundesland={data.bundesland}
       kleinunternehmer={data.kleinunternehmer}
+      kleinunternehmerStand={data.kleinunternehmerStand}
       companySkonto={data.companySkonto}
       articles={data.articles}
       units={data.units}

@@ -40,6 +40,9 @@ describe("Angebot im Bankabgleich je Kontozweck", () => {
       expect(privat).toEqual(geschaeft.filter((kind) => !(AUCH_NUR_GESCHAEFT as readonly string[]).includes(kind)));
       expect(privat).toContain("ustVorauszahlung");
       expect(privat).toContain("mahnerloes");
+      // Eine Mahngebühr an einen Lieferanten, mit privatem Geld bezahlt, bleibt betrieblicher Aufwand (#610)
+      expect(privat).toContain("mahngebuehrGezahlt");
+      expect(privat).toContain("verzugszinsGezahlt");
       if (rechtsform === "gmbh") expect(privat).toContain("kapest");
       // Die Spende fällt wie die vier weg: sie bucht auf einem privaten Konto privat gegen privat (#873)
       expect(privat).not.toContain("spende");

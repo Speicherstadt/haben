@@ -21,13 +21,17 @@ const euro = (cents: number) => `${cents < 0 ? "-" : ""}${Math.floor(Math.abs(ce
 type Fall = {
   kontenrahmen: "SKR03" | "SKR04";
   versteuerung: "ist" | "soll";
-  rc: "eu" | null;
+  rc: "eu" | "ig_erwerb" | null;
   anteil: number | null;
   gutschrift: boolean;
   erstattet?: boolean;
   spaeter?: boolean;
   /** Kleinunternehmer: kein Vorsteuerabzug, § 13b schuldet er trotzdem */
   klein?: boolean;
+  /** Ganz privat: nur eine Position Privatentnahme statt 100 % Privatanteil am Beleg (Review #2463) */
+  ganz?: boolean;
+  /** Fremdwährung mit Kurs aus der Tabelle (nur ohne Aufteilung oder ganz privat buchbar) */
+  waehrung?: "USD";
 };
 
 describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgres)", () => {
@@ -55,9 +59,10 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
 
   async function reset(f: Fall) {
     await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
-      asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents, year_closings, company cascade`;
+      asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents, exchange_rates, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer, rechtsform)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${f.versteuerung}, ${f.kontenrahmen}, ${f.klein ?? false}, 'einzelunternehmen')`;
+    if (f.waehrung) await sql`insert into exchange_rates (currency, month, rate, source) values (${f.waehrung}, '2026-09', 1.0812, 'bmf')`;
   }
 
   async function beleg(f: Fall, mitAufteilung: boolean) {
@@ -70,27 +75,35 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
     });
     await documents.updateDocument(actor, id, {
       supplierName: "Telekom Deutschland GmbH",
-      supplierUstId: "",
+      supplierUstId: f.rc === "ig_erwerb" ? "ATU66123456" : "",
       invoiceNumber: `K-${fileSeq}`,
       documentDate: "2026-09-15",
       dueDate: null,
       ...(f.spaeter ? { serviceFrom: "2026-10-01", serviceTo: "2026-10-31" } : {}),
-      category: mitAufteilung ? "sonstiges" : "telefon",
+      category: mitAufteilung ? (f.waehrung ? null : "sonstiges") : "telefon",
       payment: "bank",
       note: "",
-      privateShare: mitAufteilung ? 0 : 25,
+      privateShare: mitAufteilung ? 0 : f.ganz ? 100 : 25,
       reverseCharge: f.rc,
-      currency: "EUR",
+      currency: f.waehrung ?? "EUR",
       exchangeRate: null,
       erstattetBezahltes: f.erstattet ?? false,
       vorsteuerAnteil: f.anteil,
-      amounts: [{ taxRate: 1900, net: s * 10_000, tax: s * 1_900 }],
-      splits: mitAufteilung
-        ? [
-            { category: "telefon", taxRate: 1900, net: s * 7_500 },
-            { category: "privatentnahme", taxRate: 1900, net: s * 2_500 },
-          ]
-        : [],
+      // In Fremdwährung die Beträge laut Beleg; die Euro-Beträge rechnet Haben mit dem Kurs der Tabelle um
+      amounts: [
+        f.waehrung ? { taxRate: 1900, net: 0, tax: 0, originalNet: s * 10_000, originalTax: s * 1_900 } : { taxRate: 1900, net: s * 10_000, tax: s * 1_900 },
+      ],
+      // Positionen in Belegwährung, wie sie der Belegeditor sendet; die Aufteilung kennt keine Fremdwährung
+      ...(f.waehrung && mitAufteilung ? { positions: [{ category: "privatentnahme", taxRate: 1900, net: s * 10_000 }] } : {}),
+      splits:
+        !mitAufteilung || f.waehrung
+          ? []
+          : f.ganz
+            ? [{ category: "privatentnahme", taxRate: 1900, net: s * 10_000 }]
+            : [
+                { category: "telefon", taxRate: 1900, net: s * 7_500 },
+                { category: "privatentnahme", taxRate: 1900, net: s * 2_500 },
+              ],
     } as Parameters<typeof documents.updateDocument>[2]);
     return id;
   }
@@ -168,7 +181,8 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
     expect(documents.bookingIssues(saved.document, saved.amounts, "2026-09-20", saved.positionen)).toEqual([]);
     await documents.bookDocument(actor, id);
     const s = f.gutschrift ? 1 : -1;
-    const gross = f.rc ? 10_000 : 11_900;
+    // In Euro, wie gebucht; in Fremdwährung umgerechnet
+    const gross = Math.abs(saved.amounts.reduce((summe, a) => summe + a.net + (f.rc ? 0 : a.tax), 0));
     const gebucht = await stand();
     await zahlung(id, "20.09.26", s * 4_000);
     const teilweise = await stand();
@@ -226,6 +240,10 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
     spaeter: true,
   });
 
+  // Jeder Fall bucht zwei ganze Durchläufe (mit und ohne Aufteilung); in der CI liegen die schwersten schon auf main bei
+  // 4,4 s und reißen unter Last die 5 s aus der Grundeinstellung
+  const ZWEI_DURCHLAEUFE = 20_000;
+
   it.each(faelle)(
     "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift erstattet=$erstattet spaeter=$spaeter klein=$klein: Aufteilung mit Entnahme wie 25 % Privatanteil am Beleg",
     async (f) => {
@@ -243,6 +261,38 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
         bezahlt: privatanteil.bezahlt,
       });
     },
+    ZWEI_DURCHLAEUFE,
+  );
+
+  // Ganz privat (Review #2463): Eine Position Privatentnahme bucht wie 100 % Privatanteil am Beleg, den der Belegeditor
+  // nicht mehr anbietet; brutto auf das Entnahmekonto, keine Vorsteuer, bei § 13b die geschuldete Steuer
+  const ganz: Fall[] = [
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: null, anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR04", versteuerung: "soll", rc: null, anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "soll", rc: "eu", anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR04", versteuerung: "ist", rc: "eu", anteil: 5_000, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: null, anteil: null, gutschrift: true, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: null, anteil: null, gutschrift: false, klein: true, ganz: true },
+    // Erwerb und Fremdwährung lehnt Haben mit Aufteilung ab; ganz privat buchen sie wie ohne Positionen
+    { kontenrahmen: "SKR04", versteuerung: "soll", rc: "ig_erwerb", anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: "ig_erwerb", anteil: 5_000, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "soll", rc: null, anteil: null, gutschrift: false, ganz: true, waehrung: "USD" },
+    { kontenrahmen: "SKR04", versteuerung: "ist", rc: "eu", anteil: null, gutschrift: false, ganz: true, waehrung: "USD" },
+  ];
+  it.each(ganz)(
+    "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift klein=$klein waehrung=$waehrung: nur eine Entnahme wie 100 % Privatanteil am Beleg",
+    async (f) => {
+      const privatanteil = await durchlauf(f, false);
+      const entnahme = await durchlauf(f, true);
+      expect(entnahme.diff, "Abgleich Journal ↔ Quelle").toEqual({ vat: [], euer: [] });
+      expect(entnahme.teilDiff, "Abgleich nach Teilzahlung").toEqual({ vat: [], euer: [] });
+      expect({ gebucht: entnahme.gebucht, teilweise: entnahme.teilweise, bezahlt: entnahme.bezahlt }).toEqual({
+        gebucht: privatanteil.gebucht,
+        teilweise: privatanteil.teilweise,
+        bezahlt: privatanteil.bezahlt,
+      });
+    },
+    ZWEI_DURCHLAEUFE,
   );
 
   it("Ist, voller Abzug, drei Raten: die EÜR rundet kumuliert wie beim Privatanteil am Beleg", async () => {

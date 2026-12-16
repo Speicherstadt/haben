@@ -7,17 +7,23 @@ import { gruppeVon, kategorieRang } from "./KategorieGruppen.ts";
 export interface CategoryChoice {
   value: string;
   label: string;
+  /** Eingerückt unter dem Eintrag davor, etwa ein eigenes Konto unter seiner Kategorie (#270) */
+  eingerueckt?: boolean;
 }
 
 /**
- * Felder der Suche (#1438): erst die Bezeichnung, damit ein genauer Name vor Treffern über die Gruppe steht („Bewirtung“
- * vor „Werbung“, deren Gruppe „Werbung und Bewirtung“ heißt), dann die Nummer des Kontos aus dem Label „6805 · Telefon“, dann
- * die Gruppe. Ein Label ohne Nummer („Erlöse“) bleibt, wie es ist.
+ * Felder der Suche (#1438): erst die Bezeichnung mit der Nummer des Kontos dahinter („Telefon (6805)“), so steht ein genauer
+ * Name vor Treffern über die Gruppe („Bewirtung“ vor „Werbung“, deren Gruppe „Werbung und Bewirtung“ heißt) und der
+ * angezeigte Text findet seinen Eintrag wieder; dann die Gruppe, zuletzt Stichworte, die nicht im Namen stehen
  */
-export function kategorieSuchfelder(label: string, gruppe: string): string[] {
-  const i = label.indexOf(" · ");
-  return i < 0 ? [label, gruppe] : [label.slice(i + 3), label.slice(0, i), gruppe];
+export function kategorieSuchfelder(label: string, gruppe: string, value?: string): string[] {
+  return [label, gruppe, ...((value && STICHWORTE[value]) || [])];
 }
+
+/** Wörter, unter denen man eine Kategorie sucht, die aber nicht in ihrem Namen stehen */
+const STICHWORTE: Partial<Record<string, readonly string[]>> = {
+  verpackung: ["Karton"], // #2918
+};
 
 /**
  * Kategorie suchen und wählen, statt in einer langen Liste zu blättern. Wer die Eingabe stehen lässt, ohne zu wählen,
@@ -34,6 +40,8 @@ export function CategoryCombobox({
   sortieren = true,
   ...control
 }: FieldControlProps & {
+  /** Zugänglicher Name ohne Feldnamen darüber, etwa in einer Zeile der Positionen */
+  label?: string;
   categories: CategoryChoice[];
   value: string;
   onChoose: (value: string) => void;
@@ -60,8 +68,14 @@ export function CategoryCombobox({
       commitOnTab
       value={query ?? chosen?.label ?? ""}
       onInput={setQuery}
-      search={() => searchOptions(sorted, query ?? "", (c) => kategorieSuchfelder(c.label, gruppe(c.value)))}
-      describe={(c) => ({ key: c.value, label: c.label, meta: gruppe(c.value), selected: c.value === value })}
+      search={() => searchOptions(sorted, query ?? "", (c) => kategorieSuchfelder(c.label, gruppe(c.value), c.value))}
+      describe={(c) => ({
+        key: c.value,
+        label: c.label,
+        meta: gruppe(c.value),
+        selected: c.value === value,
+        ...(c.eingerueckt ? { className: "combobox-option-einzug" } : {}),
+      })}
       onPick={(c) => {
         setQuery(null);
         // Dieselbe Kategorie noch einmal: nichts ändern, sonst setzte der Beleg Konto und Privatanteil zurück

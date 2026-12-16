@@ -1,14 +1,17 @@
-import { amountError, formatDecimal, formatEuro, parseEuro } from "@haben/core";
+import { amountError, formatDecimal, formatEuro, parseEuro, periodLabel } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { elsterNotice, ELSTER_KIND_LABEL, type ElsterKind } from "../../lib/elster.ts";
-import { formatDateTime } from "../../lib/format.ts";
+import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { ElsterSubmit, type ElsterSetup } from "../ElsterSubmit.tsx";
+import { HistoryList, outcomeError, outcomeStatus } from "../HistoryList.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatDauerfrist, submitVatDauerfrist, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Overview = Awaited<ReturnType<typeof getVatPeriod>>["dauerfrist"];
 
@@ -21,16 +24,19 @@ function wholeEuros(value: string): number | null {
 /**
  * Dauerfristverlängerung eines Jahres (§ 46–48 UStDV): Stand, Antrag über ELSTER (USt 1 H) und bei monatlicher Abgabe die
  * Sondervorauszahlung mit dem Vorschlag aus den Vorauszahlungen des Vorjahres; dazu der Eintrag von Hand, wenn der Antrag
- * außerhalb von Haben gestellt wurde oder die Verlängerung endet.
+ * außerhalb von Haben gestellt wurde oder die Verlängerung endet. Monatlich ist ein Jahr, sobald einer seiner Zeiträume
+ * ab der Gründung monatlich ist (`dauerfristFrequency`, #2648); genau dann gibt es einen Termin für die
+ * Sondervorauszahlung, und so prüft auch der Antrag.
  */
 export function DauerfristCard({ overview, setup }: { overview: Overview; setup: ElsterSetup & { companyIssues: string[] } }) {
   const router = useRouter();
   const submit = useServerFn(submitVatDauerfrist);
+  const abwarten = useElsterAuftrag();
   const save = useServerFn(saveVatDauerfrist);
   const action = useAction();
   const manual = useAction();
-  const { year, frequency, vorschlag } = overview;
-  const monthly = frequency === "monatlich";
+  const { year, frequency, termin, vorschlag } = overview;
+  const monthly = termin !== null;
   const [amount, setAmount] = useState(formatDecimal(overview.own?.sondervorauszahlung ?? vorschlag?.betrag ?? 0));
   const [berichtigt, setBerichtigt] = useState(overview.sent);
   const [manualActive, setManualActive] = useState(overview.own?.active ?? true);
@@ -53,7 +59,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
 
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await submit({ data: { year, kind, pin, sondervorauszahlung: monthly ? parsed : null, berichtigt: monthly && berichtigt } });
+      const result = await abwarten(submit({ data: { year, kind, pin, sondervorauszahlung: monthly ? parsed : null, berichtigt: monthly && berichtigt } }));
       await router.invalidate();
       const notice = elsterNotice(
         kind,
@@ -83,8 +89,8 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         <>
           <p className="small muted" style={{ margin: 0 }}>
             Einen Monat mehr Zeit, dafür zahlst du einmal im Jahr vorab ein Elftel der Vorauszahlungen des Vorjahres: die Sondervorauszahlung (§ 47, 48 UStDV).
-            Melde und zahle sie bis zum gesetzlichen Termin der ersten Voranmeldung, also ohne die Verlängerung (meist der 10. Februar); in der Voranmeldung für
-            Dezember wird sie abgezogen (Kz 39).
+            Melde und zahle sie bis zum {formatDate(termin.datum)}, dem Termin der Voranmeldung für {periodLabel(termin.zeitraum)} ohne die Verlängerung; in der
+            letzten Voranmeldung des Jahres wird sie abgezogen (Kz 39).
           </p>
           <Field
             label="Sondervorauszahlung (Kz 38, volle Euro)"
@@ -125,11 +131,11 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
           { label: "Zeitraum", value: String(year) },
           ...(monthly && parsed !== null ? [{ label: "Betrag", value: formatEuro(parsed), strong: true }] : []),
         ]}
-        confirmText={`Der Antrag geht an das Finanzamt${monthly ? " und meldet die Sondervorauszahlung an; zahle sie zum gesetzlichen Termin der ersten Voranmeldung, also ohne die Verlängerung (meist der 10. Februar)" : ""}.`}
+        confirmText={`Der Antrag geht an das Finanzamt${monthly ? ` und meldet die Sondervorauszahlung an; zahle sie bis zum ${formatDate(termin.datum)}` : ""}.`}
         footer="Antrag auf Dauerfristverlängerung (USt 1 H) über ERiC. Das Übertragungsprotokoll wird als PDF abgelegt."
         onSubmit={onSubmit}
       />
-      <form className="stack" onSubmit={onManual} aria-labelledby="dauerfrist-manual-heading">
+      <form noValidate className="stack" onSubmit={nachPruefung(onManual)} aria-labelledby="dauerfrist-manual-heading">
         <h3 id="dauerfrist-manual-heading">Außerhalb von Haben</h3>
         <label className="checkbox">
           <input type="checkbox" checked={manualActive} onChange={(e) => setManualActive(e.target.checked)} />
@@ -143,24 +149,17 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         <NoticeBanner notice={manual.notice} />
       </form>
       {overview.submissions.length > 0 && (
-        <ul className="small" style={{ margin: 0, paddingLeft: 20 }} aria-label={`Verlauf Dauerfristverlängerung ${year}`}>
-          {overview.submissions.map((entry) => (
-            <li key={entry.id}>
-              {ELSTER_KIND_LABEL[entry.kind]} {entry.ok ? "OK" : `Fehler ${entry.code}`} · {formatDateTime(entry.createdAt)}
-              {entry.kz38 !== null ? ` · ${formatEuro(entry.kz38)}` : ""}
-              {entry.berichtigt ? " · berichtigt" : ""}
-              {entry.transferTicket ? ` · Ticket ${entry.transferTicket}` : ""}
-              {entry.hasPdf && (
-                <>
-                  {" · "}
-                  <a href={`/api/protokoll/${entry.id}`} target="_blank" rel="noreferrer">
-                    Protokoll
-                  </a>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+        <HistoryList
+          label={`Verlauf Dauerfristverlängerung ${year}`}
+          entries={overview.submissions.map((entry) => ({
+            id: entry.id,
+            title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
+            facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+            error: outcomeError(entry),
+            protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+            status: outcomeStatus(entry.ok, entry.createdAt),
+          }))}
+        />
       )}
     </section>
   );

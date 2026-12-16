@@ -23,6 +23,11 @@ const STEUERBERATUNG_LIEST = [
   "documents.ts:getDocuments",
   "documents.ts:getDocumentSettlements",
   "documents.ts:getDocumentTextHits",
+  "beleg-standardfilter.ts:getBelegStandardfilter",
+  "belegseiten.ts:getBelegFundstellen",
+  "belegseiten.ts:getBelegSeiten",
+  "belegseiten.ts:getBelegSeitentext",
+  "belegseiten.ts:sucheImBeleg",
   "eigene-konten.ts:getOwnAccounts",
   "export.ts:getExportYears",
   "invoices.ts:getInvoiceDetail",
@@ -30,17 +35,21 @@ const STEUERBERATUNG_LIEST = [
   "invoices.ts:getInvoiceTextHits",
   "invoices.ts:getInvoices",
   "journal.ts:getJournal",
+  "kostenstellen.ts:getCostCenters",
   "ledger.ts:getKontenblatt",
   "ledger.ts:getSaldenliste",
   "liquiditaet.ts:getLiquiditaet",
   "reports.ts:getReports",
+  "reports.ts:getKostenstellenBericht",
+  "reports.ts:getSphaerenBericht",
+  "reports.ts:getKundenBericht",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",
   "zugang.ts:getSteuerberatungStart",
 ];
 
-/** Ohne Anmeldung: Zustand für Anmelde- und Einrichtungsseite, Prüfung eines Einladungslinks, ob es die OAuth-Zustimmung gibt. Alle lesen nur. */
-const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zugang.ts:checkInvitation"];
+/** Ohne Anmeldung: Zustand für Anmelde- und Einrichtungsseite, Prüfung eines Einladungslinks oder Links für ein neues Passwort, ob es die OAuth-Zustimmung gibt. Alle lesen nur. */
+const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zugang.ts:checkInvitation", "zugang.ts:checkPasswordLink"];
 
 /**
  * API-Routen mit Sitzung, die auch die Steuerberatung abrufen darf (nur GET, Dateien und Exporte). Ihr Handler steht in
@@ -48,7 +57,9 @@ const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zug
  */
 const STEUERBERATUNG_LAEDT = [
   "auswertungen/$jahr.ts",
+  "auswertungen/bwa.$format.ts",
   "beleg/$id.ts",
+  "belegseite/$id.$nr.ts",
   "datev/$jahr.ts",
   "export/$jahr.ts",
   "kennzeichen.ts",
@@ -56,10 +67,21 @@ const STEUERBERATUNG_LAEDT = [
   "mahnung/$id.ts",
   "rechnung/$id.$datei.ts",
   "rechnungsanhang/$id.ts",
+  "vorschaubild/$art.$id.ts",
 ];
 
-/** API-Routen ohne Sitzung: eigene Anmeldung (Better Auth), API-Token (MCP, REST), OAuth-Client (Registrierung, Token), geheimer Link (Kalender), eigenes Token (Metriken) oder öffentlicher Healthcheck */
-const OHNE_SITZUNG = ["auth/$.ts", "fristen/kalender.ts", "health.ts", "mcp.ts", "metrics.ts", "oauth/register.ts", "oauth/token.ts", "v1/$.ts"];
+/** API-Routen ohne Sitzung: eigene Anmeldung, API-/OAuth-Token, geheimer Link, Healthcheck oder signierter eBay-Empfang. */
+const OHNE_SITZUNG = [
+  "auth/$.ts",
+  "eingang/ebay-kontoloeschung.ts",
+  "fristen/kalender.ts",
+  "health.ts",
+  "mcp.ts",
+  "metrics.ts",
+  "oauth/register.ts",
+  "oauth/token.ts",
+  "v1/$.ts",
+];
 
 interface ServerFn {
   id: string;
@@ -88,7 +110,7 @@ const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
 
 function apiRoutes(): { id: string; code: string }[] {
-  return walk(routesApi).map((path) => ({ id: relative(routesApi, path), code: readFileSync(path, "utf8") }));
+  return walk(routesApi).map((path) => ({ id: relative(routesApi, path).replaceAll("\\", "/"), code: readFileSync(path, "utf8") }));
 }
 
 describe("Rechte der Rollen", () => {
@@ -217,7 +239,7 @@ describe("Wo Server-Code steht", () => {
   const src = fileURLToPath(new URL("..", import.meta.url));
   const files = walk(src)
     .filter((path) => !/\.test\.tsx?$/.test(path) && !path.endsWith("routeTree.gen.ts"))
-    .map((path) => ({ id: relative(src, path), code: readFileSync(path, "utf8") }));
+    .map((path) => ({ id: relative(src, path).replaceAll("\\", "/"), code: readFileSync(path, "utf8") }));
 
   // Nur dort lesen die Tests oben jede Server Function und jede Route; anderswo fiele eine ohne Rollenprüfung nicht auf
   it("Server Functions stehen nur direkt in server/functions", () => {

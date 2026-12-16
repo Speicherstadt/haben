@@ -69,7 +69,7 @@ describe("Grenzfälle", () => {
     expect(() => mapSevAsset(pkw, "2026-03-01")).toThrow();
   });
 
-  it("am oder nach dem Stichtag angeschafft: kein Vorschlag", () => {
+  it("am oder nach dem ersten Tag in Haben angeschafft: kein Vorschlag", () => {
     expect(variante({ acquisitionDate: "2026-01-01T00:00:00+01:00" })).toMatchObject({ stand: "ausgeschlossen" });
   });
 
@@ -102,10 +102,47 @@ describe("Grenzfälle", () => {
     expect(einJahr.hinweise[0]).toMatch(/^Nutzungsdauer 1 Jahr/);
   });
 
-  it("Buchhaltung 2.0: Konto nur als accountDatev, Art bleibt offen", () => {
-    const v2 = mapSevAsset(sevAssetSchema.parse({ ...assetsV2.objects[0], usefulLife: "5", status: "100" }), STICHTAG);
-    expect(v2.kind).toBeNull();
-    expect(v2.hinweise[0]).toBe("Art wählen: Das Konto aus sevDesk (Buchhaltung 2.0) liest Haben nicht aus");
+  describe("Buchhaltung 2.0: Konto als accountDatev", () => {
+    const v2 = (accountDatev: Record<string, unknown> = {}) =>
+      mapSevAsset(
+        sevAssetSchema.parse({
+          ...assetsV2.objects[0],
+          usefulLife: "5",
+          status: "100",
+          accountDatev: { ...assetsV2.objects[0]!.accountDatev, ...accountDatev },
+        }),
+        STICHTAG,
+      );
+
+    it("nur als Verweis ohne Nummer, wie GET /Asset es liefert: Art bleibt offen", () => {
+      const anlage = v2();
+      expect(anlage).toMatchObject({ kind: null, sevKonto: null, kategorie: null });
+      expect(anlage.hinweise[0]).toBe("Art wählen: sevDesk nennt das Buchungskonto ohne Nummer");
+    });
+
+    it.each([
+      ["SKR03 und SKR04", { number03: "0320", number: "0520" }, { SKR03: "0320", SKR04: "0520" }],
+      ["nur SKR03", { number03: "320" }, { SKR03: "0320", SKR04: null }],
+      ["nur SKR04", { number: "0520" }, { SKR03: null, SKR04: "0520" }],
+    ])("Pkw nach der Nummer, %s", (_, numbers, sevKonto) => {
+      const anlage = v2({ ...numbers, name: "Pkw" });
+      expect(anlage).toMatchObject({ kind: "kfz", kategorie: "Pkw", sevKonto, hinweise: [] });
+    });
+
+    it("sonstige Transportmittel nach der Nummer; EDV und Büro teilen sich ein Konto, die Art bleibt offen", () => {
+      expect(v2({ number03: "0380", number: "0560" }).kind).toBe("transport");
+      const bga = v2({ number03: "0420", number: "0650", name: "Büroeinrichtung" });
+      expect(bga.kind).toBeNull();
+      expect(bga.hinweise[0]).toBe("Art wählen: Das Konto „Büroeinrichtung“ in sevDesk legt sie nicht fest");
+    });
+
+    it("nur SKR04: der Hinweis auf ein anderes Anlagekonto bleibt", () => {
+      expect(sevKontoHinweis(v2({ number: "0520" }), "sonstiges", "SKR04")).toBe("sevDesk führte die Anlage auf 0520, Haben bucht sie auf 0690");
+    });
+
+    it("widersprechen sich SKR03 und SKR04, bleibt die Art offen", () => {
+      expect(v2({ number03: "0320", number: "0560" }).kind).toBeNull();
+    });
   });
 
   it("Notiz und Schlüssel passen zusammen", () => {

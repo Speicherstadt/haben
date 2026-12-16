@@ -1,16 +1,19 @@
 import { formatEuro, lastMonthOfPeriod, periodKey, periodLabel } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { daysUntil, formatDate, formatDateTime, formatLongDate, relativeDays } from "../../lib/format.ts";
-import { InvoiceStatus } from "../../components/InvoiceStatus.tsx";
 import { EricHinweis } from "../../components/EricHinweis.tsx";
 import { KleinunternehmerHinweise } from "../../components/KleinunternehmerHinweise.tsx";
-import { UebersichtAufgaben, ZUERST, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
+import { shownAtFirst } from "../../components/TrimmedList.tsx";
+import { UebersichtAufgaben, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
+import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
 import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../../components/UebersichtKennzahlen.tsx";
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
 import { getOverview } from "../../server/functions/vat.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
+import { offeneAfaText } from "../../lib/offene-afa.ts";
+import { ermutigung, gruss } from "../../lib/begruessung.ts";
 import { useBereichAktiv } from "../../lib/use-bereich.ts";
 
 export const Route = createFileRoute("/_app/")({
@@ -164,7 +167,7 @@ function einstellungsAufgaben(data: UebersichtDaten, backup: Awaited<ReturnType<
   const todos: Todo[] = [];
   const certificateDays = data.certificate?.validUntil ? daysUntil(data.certificate.validUntil) : null;
   if (data.companyIssues.length > 0 && !data.kleinunternehmer) {
-    const detail = data.companyIssues.join(" · ");
+    const detail = data.companyIssues.join(" ");
     todos.push({ title: "Firmendaten vervollständigen", detail, action: "Ergänzen", tone: "warn", to: "/einstellungen", bereich: "firma" });
   }
   if (!data.certificate) {
@@ -223,6 +226,8 @@ function einstellungsAufgaben(data: UebersichtDaten, backup: Awaited<ReturnType<
 
 function OverviewPage() {
   const data = Route.useLoaderData();
+  const { user } = Route.useRouteContext();
+  const jetzt = new Date();
   const key = periodKey(data.period);
   const { sent, vatRequired, vorStart, ueberfaellig, zahllast, periodOpen, showVatPeriod, zahllastOffen, taxAccount, taxShortfall } = voranmeldungStand(data);
 
@@ -260,8 +265,8 @@ function OverviewPage() {
   for (const afa of data.afaPending) {
     todos.push({
       id: `afa-${afa.year}`,
-      title: `Abschreibung (AfA) ${afa.year} buchen`,
-      detail: `Für ${afa.count} ${afa.count === 1 ? "Anlage" : "Anlagen"} im Anlagenverzeichnis ist sie noch nicht gebucht`,
+      title: afa.count > 0 ? `${afa.vehicles > 0 ? "AfA und Privatnutzung" : "Abschreibung (AfA)"} ${afa.year} buchen` : `Privatnutzung ${afa.year} buchen`,
+      detail: `Noch nicht gebucht für ${offeneAfaText({ anlagen: afa.count, fahrzeuge: afa.vehicles })}`,
       action: "Öffnen",
       tone: "info",
       to: "/anlagen",
@@ -279,15 +284,18 @@ function OverviewPage() {
   todos.push(...einstellungsAufgaben(data, data.backup));
 
   const geordnet = ordneAufgaben(todos);
-  // Steht die Voranmeldung nicht unter den offenen Aufgaben (gesendet, keine Pflicht oder unter „Weitere“), bleibt der Weg hier
-  const voranmeldungOffen = geordnet.slice(0, ZUERST).some((todo) => todo.to === "/umsatzsteuer/$zeitraum");
+  const satz = ermutigung(jetzt, geordnet.length === 0);
+  // Steht die Voranmeldung nicht unter den sichtbaren Aufgaben (gesendet, keine Pflicht oder hinter „n weitere“), bleibt der Weg hier
+  const voranmeldungOffen = geordnet.slice(0, shownAtFirst(geordnet.length)).some((todo) => todo.to === "/umsatzsteuer/$zeitraum");
 
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">{formatLongDate(new Date())}</div>
-          <h1>Übersicht</h1>
+          <div className="eyebrow">{formatLongDate(jetzt)}</div>
+          <h1>{gruss(user.name, jetzt)}</h1>
+          {/* Am Handy steht der Satz im Kopf über den Knöpfen, sonst darunter im Fluss (DESIGN.md, Seitenkopf) */}
+          <p className="begruessung begruessung-kopf">{satz}</p>
         </div>
         <div className="actions">
           {showVatPeriod && !voranmeldungOffen && (
@@ -303,6 +311,8 @@ function OverviewPage() {
           )}
         </div>
       </div>
+
+      <p className="begruessung begruessung-fluss">{satz}</p>
 
       {data.mode === "simuliert" && vatRequired && <EricHinweis />}
 
@@ -355,45 +365,5 @@ function OverviewPage() {
         <LetzteRechnungen recent={data.invoices.recent} schreiben={schreiben} />
       </div>
     </>
-  );
-}
-
-type Rechnungen = Awaited<ReturnType<typeof getInvoiceSummary>>["recent"];
-
-function LetzteRechnungen({ recent, schreiben }: { recent: Rechnungen; schreiben: boolean }) {
-  return (
-    <section className="card" aria-labelledby="invoices-heading">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 id="invoices-heading">Letzte Rechnungen</h2>
-        <Link to="/rechnungen" className="small">
-          Alle anzeigen
-        </Link>
-      </div>
-      {recent.length === 0 ? (
-        <>
-          <p className="muted" style={{ margin: 0 }}>
-            Noch keine festgeschriebene Rechnung.
-          </p>
-          {schreiben && (
-            <Link to="/rechnungen/neu" className="btn" style={{ alignSelf: "flex-start" }}>
-              Erste Rechnung schreiben
-            </Link>
-          )}
-        </>
-      ) : (
-        <div className="table">
-          {recent.map((invoice) => (
-            <Link key={invoice.id} to="/rechnungen/$id" params={{ id: invoice.id }} className="table-row invoice-cols-compact">
-              <div className="mono small">{invoice.number}</div>
-              <div title={invoice.customer}>{invoice.customer}</div>
-              <div className="num">{formatEuro(invoice.gross)}</div>
-              <div>
-                <InvoiceStatus invoice={invoice} />
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }

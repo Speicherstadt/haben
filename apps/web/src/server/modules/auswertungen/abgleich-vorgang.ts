@@ -4,7 +4,7 @@ import {
   heutigesKonto,
   IST_NACH_ZAHLUNG,
   kennzahlenAusJournal,
-  paymentProviderAccount,
+  geldkonto,
   type Cents,
   type Kontenrahmen,
   type PostingLine,
@@ -95,6 +95,23 @@ async function belege(year: number, q: Db | Tx, rechtsform: Rechtsform): Promise
       ),
     );
   const eigene = await loadOwnAccountNumbers(q);
+  // Bar oder privat bezahlt mit getrennt gebuchter Zahlung (#2147): Die Belegbuchung steht gegen Verbindlichkeiten
+  const getrennt = new Set(
+    (
+      await q
+        .select({ id: e.sourceId })
+        .from(e)
+        .where(
+          and(
+            eq(e.sourceType, "belegzahlung"),
+            inArray(
+              e.sourceId,
+              rows.map((r) => r.doc.id),
+            ),
+          ),
+        )
+    ).map((r) => r.id),
+  );
   const positionen = await positionenJeBeleg(
     rows.map((r) => r.doc.id),
     q,
@@ -111,7 +128,7 @@ async function belege(year: number, q: Db | Tx, rechtsform: Rechtsform): Promise
     try {
       const zeilenFuer = (doc: typeof r.doc) =>
         belegZeilen(
-          doc,
+          getrennt.has(doc.id) ? { ...doc, payment: "bank" } : doc,
           amounts.filter((a) => a.documentId === r.doc.id),
           positionen.get(r.doc.id) ?? [],
           { kontenrahmen: r.kontenrahmen as Kontenrahmen, rechtsform },
@@ -152,7 +169,15 @@ async function zuordnungen(year: number, q: Db | Tx): Promise<VorgangZeile[]> {
   const t = schema.bankTransactions;
   const ba = schema.bankAccounts;
   const rows = await q
-    .select({ entryId: e.id, date: e.date, kontenrahmen: e.kontenrahmen, amount: a.amount, ledgerIndex: ba.ledgerIndex, name: t.counterpartyName })
+    .select({
+      entryId: e.id,
+      date: e.date,
+      kontenrahmen: e.kontenrahmen,
+      amount: a.amount,
+      ledgerIndex: ba.ledgerIndex,
+      bankLedgerIndex: ba.bankLedgerIndex,
+      name: t.counterpartyName,
+    })
     .from(e)
     .innerJoin(a, and(eq(e.sourceType, "allocation"), eq(a.id, e.sourceId)))
     .innerJoin(t, eq(t.id, a.transactionId))
@@ -164,7 +189,7 @@ async function zuordnungen(year: number, q: Db | Tx): Promise<VorgangZeile[]> {
   );
   return rows.flatMap((r) => {
     const kr = r.kontenrahmen as Kontenrahmen;
-    const konto = r.ledgerIndex === null ? ACCOUNTS[kr].bank : paymentProviderAccount(kr, r.ledgerIndex);
+    const konto = geldkonto(kr, r);
     const j = saldo(zeilen.get(r.entryId) ?? [], new Set([konto]));
     return j === r.amount
       ? []

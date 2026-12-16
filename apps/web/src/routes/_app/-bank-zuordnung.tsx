@@ -1,15 +1,19 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { formatDecimal } from "@haben/core";
+import { useCallback } from "react";
 import { BankDuplicateNotice } from "../../components/BankDuplicateNotice.tsx";
 import { GebuehrWahl, zuordnenText } from "../../components/BankGebuehr.tsx";
 import { BuchungsVorschlag } from "../../components/BuchungsVorschlag.tsx";
 import { DarlehenFelder } from "../../components/DarlehenFelder.tsx";
+import { UeberzahlungFelder } from "../../components/UeberzahlungFelder.tsx";
 import { DauerbelegVorschlaege } from "../../components/DauerbelegVorschlaege.tsx";
 import { Field } from "../../components/Field.tsx";
+import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { KlaerungHinweis } from "../../components/ImportKonflikt.tsx";
-import { DirektKategorieFelder } from "../../components/KategorieFelder.tsx";
+import { DirektKategorieFelder, kategorieAngabe } from "../../components/KategorieFelder.tsx";
 import { Kuerzel } from "../../components/Kuerzel.tsx";
 import { LastschriftVorschlag } from "../../components/LastschriftVorschlag.tsx";
+import { ManuelleBankDublette } from "../../components/ManuelleBankDublette.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { PrivatKennzeichnen, PrivatUmsatz } from "../../components/BankPrivat.tsx";
 import { SteuerFelder } from "../../components/SteuerFelder.tsx";
@@ -20,9 +24,10 @@ import { DIRECT_HINT, type Detail, korrekturText, zuAufhebendeZuordnung } from "
 import { SplitForm } from "./-bank-aufteilen.tsx";
 import { RestAktionen } from "./-bank-zuordnung-rest.tsx";
 import { BuchungsartWahl, KandidatWahl } from "./-bank-zuordnung-wahl.tsx";
+import { istStorno, VonHandAngaben } from "./-bank-von-hand.tsx";
 import { buchungstag, ReassignmentField } from "./-bank-wiederzuordnung.tsx";
 import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } from "./-bank-zuordnung-teile.tsx";
-import { type Gebuehr, type Optionen, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
+import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 
 const bankRoute = getRouteApi("/_app/bank");
 
@@ -38,7 +43,8 @@ export function AllocationPanel({ detail, nextOpenId, gebuehr, ...optionen }: Op
   if (detail.privat)
     return (
       <aside ref={z.panel} className="card" aria-label="Umsatz" style={{ gap: 16 }}>
-        <PrivatUmsatz tx={tx} busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
+        <UmsatzKopf tx={tx} />
+        <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
         {duplicateNotice}
       </aside>
     );
@@ -74,12 +80,25 @@ function Stand({ z }: { z: Zuordnung }) {
         onAufheben={(a) => z.setReversing(zuAufhebendeZuordnung(a, allocations, gesellschaft, tx.bookingDate, z.gemeldeteMonate))}
       />
       {detail.storePayout && tx.open === tx.amount && (
-        <StorePayoutBox key={tx.id} view={detail.storePayout} amount={tx.amount} transactionId={tx.id} busy={busy} run={(work) => void run(work)} />
+        <StorePayoutBox
+          key={tx.id}
+          view={detail.storePayout}
+          partners={detail.storePayout.privat ? z.gbrPartners : null}
+          amount={tx.amount}
+          transactionId={tx.id}
+          busy={busy}
+          run={(work) => void run(work)}
+        />
       )}
       {detail.privatKonto && tx.open !== 0 && (
         <PrivatKennzeichnen busy={busy} onKennzeichnen={() => void run(() => aufrufe.markPrivatFn({ data: { transactionId: tx.id } }))} />
       )}
-      <VerrechnungAnzeige daten={detail.neutralization} busy={busy} onReverse={(id) => void run(() => aufrufe.reverseNeutralizationFn({ data: id }))} />
+      <VerrechnungAnzeige
+        daten={detail.neutralization}
+        busy={busy}
+        onReverse={istStorno(detail) ? undefined : (id) => void run(() => aufrufe.reverseNeutralizationFn({ data: id }))}
+      />
+      <VonHandAngaben detail={detail} />
       <KlaerungHinweis klaerung={detail.klaerung} />
       <NoticeBanner notice={z.notice} />
       <ZuordnungAufheben
@@ -102,6 +121,7 @@ function Aufteilen({ z }: { z: Zuordnung }) {
       splitCandidates={z.detail.splitCandidates}
       reassignmentDetail={z.detail}
       gesellschaft={z.gesellschaft}
+      gbrPartners={z.gbrPartners}
       {...z.optionen}
       busy={z.busy}
       onCancel={() => wahl.setMode(wahl.best ? "best" : z.detail.candidates.length ? "other" : "direct")}
@@ -119,14 +139,22 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
       <LastschriftVorschlag
         match={lastschrift}
         busy={busy}
-        onAllocate={() => runAndAdvance(() => (lastschrift?.kind === "sammler" ? aufrufe.batchFn : aufrufe.returnFn)({ data: { transactionId: tx.id } }), true)}
+        onAllocate={() =>
+          runAndAdvance(
+            () =>
+              (lastschrift?.kind === "sammler" ? aufrufe.batchFn : aufrufe.returnFn)({
+                data: { transactionId: tx.id, partnerNumber: z.detail.privatKonto ? wahl.partnerNumber : undefined },
+              }),
+            true,
+          )
+        }
       />
       <DauerbelegVorschlaege
         suggestions={dauerbelege}
         busy={busy}
         onBook={(documentId) =>
           runAndAdvance(
-            () => aufrufe.dauerbelegFn({ data: { documentId, transactionId: tx.id } }),
+            () => aufrufe.dauerbelegFn({ data: { documentId, transactionId: tx.id, partnerNumber: z.detail.privatKonto ? wahl.partnerNumber : undefined } }),
             dauerbelege.find((d) => d.item.id === documentId)?.amount === tx.open,
           )
         }
@@ -137,8 +165,11 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
           direct={direct}
           directKinds={z.optionen.directKinds}
           busy={busy}
-          onTransit={(counterpart) =>
-            void z.run(() => aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds } }))
+          partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}
+          onTransit={(counterpart, partnerNumber) =>
+            void z.run(() =>
+              aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
+            )
           }
         />
       )}
@@ -168,10 +199,14 @@ function Auswahl({ z }: { z: Zuordnung }) {
         <BuchungsartWahl
           directKinds={optionen.directKinds}
           gesellschaft={z.gesellschaft}
+          ueberzahlung={optionen.ueberzahlungOptionen.angeboten}
           ausgabe={tx.amount < 0}
           value={directKind}
           onChange={wahl.setDirectKind}
         />
+      )}
+      {z.partnerWahl && (
+        <GbrPartnerSelect partners={z.partnerWahl} value={wahl.partnerNumber} onChange={wahl.setPartnerNumber} error={error("partnerNumber")} />
       )}
       {mode === "direct" && directKind === "steuer" && (
         <SteuerFelder options={optionen.steuerOptionen} value={wahl.steuer} onChange={wahl.setSteuer} jahrFehler={error("jahr")} />
@@ -179,18 +214,31 @@ function Auswahl({ z }: { z: Zuordnung }) {
       {mode === "direct" && directKind === "darlehen" && (
         <DarlehenFelder options={optionen.darlehenOptionen} value={wahl.darlehen} onChange={wahl.setDarlehen} />
       )}
+      {mode === "direct" && directKind === "ueberzahlung" && (
+        <UeberzahlungFelder
+          ausgabe={tx.amount < 0}
+          ueberzahlungen={optionen.ueberzahlungOptionen.offen}
+          value={wahl.overpaymentId}
+          onChange={wahl.setOverpaymentId}
+        />
+      )}
       {mode === "direct" && (directKind === "kategorie" || directKind === "aufladung") && (
         <DirektKategorieFelder
           kind={directKind}
           options={optionen.kategorieOptionen}
           value={wahl.kategorie}
           amount={wahl.signedAmount}
+          buchungstag={tx.bookingDate}
+          befreiungFehler={error("befreiung")}
+          leistungsdatumFehler={error("leistungstag")}
+          hilfsumsatzFehler={error("hilfsumsatz")}
+          vollzahlungFehler={error("vollzahlung")}
           onChange={wahl.setKategorie}
         />
       )}
       {mode === "direct" && directKind === "kategorie" && (
         <BuchungsVorschlag
-          wahl={wahl.kategorie}
+          wahl={kategorieAngabe(wahl.kategorie, optionen.kategorieOptionen.ownAccounts ?? [])}
           amount={wahl.signedAmount}
           kontenrahmen={kontenrahmen}
           jahr={Number(buchungstag(z.detail.reassignment, wahl.signedAmount, z.reassignment, tx.bookingDate).slice(0, 4))}
@@ -204,6 +252,7 @@ function Auswahl({ z }: { z: Zuordnung }) {
 function Knoepfe({ z }: { z: Zuordnung }) {
   const { wahl, busy, skontoRest } = z;
   const { mode } = wahl;
+  useEnterOrdnetZu(z.primaryButton);
   return (
     <>
       <Field label="Betrag" error={z.error("amount")}>
@@ -243,8 +292,12 @@ function Knoepfe({ z }: { z: Zuordnung }) {
           type="button"
           className="btn btn-primary"
           style={{ flexGrow: 1 }}
-          // Ohne Darlehen steht „Noch kein Darlehen angelegt“ mit Link darüber (DESIGN.md, Gesperrte Knöpfe)
-          disabled={busy || (mode === "direct" && wahl.directKind === "darlehen" && !wahl.darlehen.loanId)}
+          // Ohne Darlehen bzw. offene Überzahlung steht der Grund darüber (DESIGN.md, Gesperrte Knöpfe)
+          disabled={
+            busy ||
+            (mode === "direct" && wahl.directKind === "darlehen" && !wahl.darlehen.loanId) ||
+            (mode === "direct" && wahl.directKind === "ueberzahlung" && z.tx.amount < 0 && !wahl.overpaymentId)
+          }
           onClick={() => void z.submitAllocation()}
         >
           {zuordnenText({
@@ -263,6 +316,11 @@ function Knoepfe({ z }: { z: Zuordnung }) {
 function WeitereWege({ z }: { z: Zuordnung }) {
   const { tx, busy, run, aufrufe, wahl, rest } = z;
   const { sammelrechnung } = z.detail;
+  const { sucheDublettenOriginaleFn } = aufrufe;
+  const sucheOriginal = useCallback(
+    (suche: string) => sucheDublettenOriginaleFn({ data: { transactionId: tx.id, suche } }),
+    [sucheDublettenOriginaleFn, tx.id],
+  );
   return (
     <>
       {rest.quellen.rest.amount !== 0 && z.detail.reassignment.length > 0 && (
@@ -270,7 +328,7 @@ function WeitereWege({ z }: { z: Zuordnung }) {
           <ReassignmentField detail={z.detail} label="Aufgehobene Zuordnung für den Posten" gesellschaft={z.gesellschaft} {...rest.quellen.payment} />
           <ReassignmentField
             detail={z.detail}
-            label={rest.angebot.feeRest ? "Aufgehobene Zuordnung für die Gebühr" : "Aufgehobene Zuordnung für die Kursdifferenz"}
+            label={`Aufgehobene Zuordnung für ${rest.angebot.feeRest ? "die Gebühr" : rest.angebot.ueberzahlung ? "die Überzahlung" : "die Kursdifferenz"}`}
             gesellschaft={z.gesellschaft}
             {...rest.quellen.rest}
           />
@@ -283,7 +341,8 @@ function WeitereWege({ z }: { z: Zuordnung }) {
         mitSammel={wahl.mode === "other" || rest.target?.id === sammelrechnung?.documentId}
         angebot={rest.angebot}
         busy={busy}
-        onFeeRest={() => void rest.bookRestAsFee()}
+        onFeeRest={() => void rest.bookRestAs("gebuehren")}
+        onUeberzahlung={() => void rest.bookRestAs("ueberzahlung")}
         onSammel={(documentId) => void run(() => aufrufe.feesFn({ data: { transactionId: tx.id, documentId } }))}
         onRest={(kind) => void rest.bookRest(kind)}
         onKorrektur={() => {
@@ -316,6 +375,15 @@ function WeitereWege({ z }: { z: Zuordnung }) {
         // Bleibt beim Umsatz: Er zeigt danach die Verrechnung; der nächste offene könnte gerade der Gegenumsatz sein
         onSubmit={(input) => void run(() => aufrufe.neutralizeFn({ data: { transactionId: tx.id, ...input } }))}
       />
+      {tx.open === tx.amount && (
+        <ManuelleBankDublette
+          key={tx.id}
+          umsatz={tx}
+          busy={busy}
+          suchen={sucheOriginal}
+          onMarkieren={(input) => void run(() => aufrufe.markiereDubletteFn({ data: { transactionId: tx.id, ...input } }))}
+        />
+      )}
       <div className="small muted pointer-fine">
         Tastatur: <Kuerzel tasten={["Enter"]} /> ordnet zu, <Kuerzel tasten={["J"]} /> und <Kuerzel tasten={["K"]} /> wechseln den Umsatz.
       </div>

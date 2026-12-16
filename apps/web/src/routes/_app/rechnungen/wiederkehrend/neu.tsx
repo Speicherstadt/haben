@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { RecurringForm } from "../../../../components/RecurringForm.tsx";
+import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/RecurringForm.tsx";
 import { getRecurringForm, saveRecurring } from "../../../../server/functions/recurring.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../../lib/use-action.ts";
@@ -32,6 +32,11 @@ function NewRecurringPage() {
           </div>
           <h1>Neue Vorlage</h1>
         </div>
+        <div className="actions editor-actions">
+          <button type="submit" form={RECURRING_FORM_ID} className="btn btn-primary" disabled={busy}>
+            Vorlage anlegen
+          </button>
+        </div>
       </div>
       <NoticeBanner notice={notice} />
       <RecurringForm
@@ -44,6 +49,7 @@ function NewRecurringPage() {
           intro: "",
           note: "",
           propertyRetention: false,
+          groupedNumbering: false,
           taxTreatment: defaults.kleinunternehmer ? "kleinunternehmer" : "regulaer",
           taxDetails: null,
           exemptionReason: "",
@@ -62,13 +68,11 @@ function NewRecurringPage() {
         units={units}
         kleinunternehmer={defaults.kleinunternehmer}
         busy={busy}
-        submitLabel="Vorlage anlegen"
-        onSubmit={(values) =>
-          void run(async () => {
-            const result = await save({ data: { id: null, recurring: values } });
-            await navigate({ to: "/rechnungen/wiederkehrend/$id", params: { id: result.id } });
-          })
-        }
+        run={run}
+        onSubmit={async (values) => {
+          const result = await save({ data: { id: null, recurring: values } });
+          await navigate({ to: "/rechnungen/wiederkehrend/$id", params: { id: result.id } });
+        }}
       />
     </>
   );

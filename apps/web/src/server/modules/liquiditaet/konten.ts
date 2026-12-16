@@ -1,5 +1,6 @@
 import { addDays, type Cents } from "@haben/core";
 import { sql } from "drizzle-orm";
+import { bankkontoStand } from "../../../lib/kontenkarten.ts";
 import { db } from "../../db/index.ts";
 import { listAccounts } from "../bank/index.ts";
 
@@ -7,7 +8,8 @@ import { listAccounts } from "../bank/index.ts";
  * Kontostände zu Beginn der Vorschau. Vorschlag in #1381, bis der Maintainer entscheidet: Geschäfts-, Steuer- und
  * Zahlungsdienstleisterkonten bilden den Bestand, Rücklagekonten stehen daneben, private Konten zählen nicht; ausgeschlossene
  * Konten liefert `listAccounts` gar nicht erst. Der Stand ist der Schlusssaldo des letzten Imports (bei Zahlungsdienstleistern
- * die Summe der Umsätze); ist er älter als drei Tage, zeigt die Seite einen Hinweis mit Datum.
+ * Anfangsbestand plus Umsätze, ohne Anfangsbestand nur die Summe der Umsätze, #2503; bei einem Bankkonto ohne Salden im
+ * Auszug sein Anfangsbestand plus Umsätze, #2735); ist er älter als drei Tage, zeigt die Seite einen Hinweis mit Datum.
  */
 
 /** Ab so vielen Tagen gilt ein Kontostand als alt */
@@ -23,6 +25,8 @@ export interface Kontostand {
   datum: string | null;
   /** Älter als drei Tage */
   alt: boolean;
+  /** Dienstleister ohne Anfangsbestand: Der Stand ist nur die Summe der Umsätze seit diesem Tag */
+  seit: string | null;
   /** Umsätze, die noch keiner Rechnung oder keinem Beleg zugeordnet sind: deren Posten stehen noch offen in der Vorschau */
   offeneUmsaetze: number;
 }
@@ -41,7 +45,7 @@ export async function kontostaende(heute: string): Promise<Kontostaende> {
   const accounts = (await listAccounts()).filter((a) => a.purpose !== "privat");
   const konten = accounts.map((a): Kontostand => {
     const datum = a.lastImport?.periodTo ?? null;
-    const stand = a.purpose === "zahlungsdienstleister" ? a.providerBalance : (a.lastImport?.closingBalance ?? null);
+    const stand = a.purpose === "zahlungsdienstleister" ? a.providerBalance : bankkontoStand(a);
     return {
       id: a.id,
       name: a.name,
@@ -49,6 +53,7 @@ export async function kontostaende(heute: string): Promise<Kontostaende> {
       stand,
       datum,
       alt: datum !== null && datum < addDays(heute, -ALTER_KONTOSTAND_TAGE),
+      seit: a.providerBalanceSince,
       offeneUmsaetze: a.openCount,
     };
   });
@@ -58,8 +63,11 @@ export async function kontostaende(heute: string): Promise<Kontostaende> {
     konten,
     bestand: summe(imBestand),
     ruecklage: summe(konten.filter((k) => k.zweck === "ruecklage")),
-    // Ein Zahlungsdienstleister ohne Umsätze steht mit 0 € da, kennt aber so wenig einen Stand wie eine Datei ohne Saldo
-    bekannt: accounts.some((a, i) => a.purpose !== "ruecklage" && konten[i]!.stand !== null && (a.purpose !== "zahlungsdienstleister" || a.hasTransactions)),
+    // Ein Zahlungsdienstleister ohne Umsätze und Anfangsbestand steht mit 0 € da, kennt aber so wenig einen Stand wie eine Datei ohne Saldo
+    bekannt: accounts.some(
+      (a, i) =>
+        a.purpose !== "ruecklage" && konten[i]!.stand !== null && (a.purpose !== "zahlungsdienstleister" || a.hasTransactions || a.providerOpening !== null),
+    ),
   };
 }
 

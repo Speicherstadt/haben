@@ -105,6 +105,21 @@ describe.skipIf(!testDatabaseUrl)("Umsatzliste sortieren (Postgres, #681)", () =
     expect(ohne).toEqual(["2026-10-12", "2026-10-11", "2026-10-10", "2024-01-02"]);
   });
 
+  it("Zeitraum nach Buchungsdatum mit beiden Tagen eingeschlossen, auch mit Suche und an der Grenze gezählt (#2330)", async () => {
+    const id = await kontoId();
+    const daten = async (suche: Parameters<typeof bank.listTransactions>[2]) => (await bank.listTransactions(id, "alle", suche)).map((t) => t.bookingDate);
+    expect(await daten({ text: "", von: "2026-10-10", bis: "2026-10-11" })).toEqual(["2026-10-11", "2026-10-10"]);
+    expect(await daten({ text: "", bis: "2025-12-31" })).toEqual(["2024-01-02"]);
+    expect(await daten({ text: "", von: "2026-10-12" })).toEqual(["2026-10-12"]);
+    expect(await daten({ text: "Zeta", von: "2026-10-01", bis: "2026-10-31" })).toEqual(["2026-10-11"]);
+    expect(await daten({ text: "Zeta", von: "2026-11-01" })).toEqual([]);
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, '2026-10-20', 100, 'Masse', 'Verkauf', 'masse-' || g
+      from bank_transactions, generate_series(1, 500) g where amount = 999900`;
+    expect(await bank.listenGrenze([id], "alle", { text: "", von: "2026-10-01" }, 500)).toEqual({ treffer: 503, partner: false });
+    expect(await bank.listenGrenze([id], "alle", { text: "", von: "2026-10-20" }, 500)).toBeNull();
+  });
+
   it("nach Datum in beide Richtungen", async () => {
     expect(await liste("datum", "auf")).toEqual([
       "2024-01-02 Altkunde GmbH 999900",

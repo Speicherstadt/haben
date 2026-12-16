@@ -6,11 +6,19 @@ import { completion, startTestService, type TestService } from "./test-ki-dienst
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3]);
 
-const answer = (iban: string | null, fundstelle: string | null) => ({
+/** Angaben des Rechnungsstellers, wie extraction-schema.ts sie aus der KI-Auslesung liest */
+type Anschrift = { strasse: string | null; plz: string | null; ort: string | null; land: string | null; email: string | null };
+
+const answer = (iban: string | null, fundstelle: string | null, anschrift: Partial<Anschrift> = {}) => ({
   lieferant: "Telekom Deutschland GmbH",
   lieferantUstId: "DE123475223",
   lieferantIban: iban,
   lieferantIbanFundstelle: fundstelle,
+  lieferantStrasse: anschrift.strasse ?? null,
+  lieferantPlz: anschrift.plz ?? null,
+  lieferantOrt: anschrift.ort ?? null,
+  lieferantLand: anschrift.land ?? null,
+  lieferantEmail: anschrift.email ?? null,
   empfaenger: null,
   empfaengerUstId: null,
   rechnungsnummer: "MF-2026-09",
@@ -24,8 +32,7 @@ const answer = (iban: string | null, fundstelle: string | null) => ({
   hinweis: null,
 });
 
-const einvoice = () =>
-  new TextEncoder().encode(readFileSync(new URL("../../../../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8"));
+const einvoice = () => new TextEncoder().encode(readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8"));
 
 describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (Postgres, #329)", () => {
   let documents: typeof import("./documents.ts");
@@ -55,8 +62,8 @@ describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (
     await sql`insert into company (id, name, kontenrahmen, versteuerung) values (1, 'Testfirma', 'SKR03', 'ist')`;
   });
 
-  async function photo(iban: string | null, fundstelle: string | null) {
-    service.reply(() => ({ body: completion(JSON.stringify(answer(iban, fundstelle))) }));
+  async function photo(iban: string | null, fundstelle: string | null, anschrift: Partial<Anschrift> = {}) {
+    service.reply(() => ({ body: completion(JSON.stringify(answer(iban, fundstelle, anschrift))) }));
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++counter]), filename: `telekom-${counter}.jpg` });
     return id;
   }
@@ -76,6 +83,85 @@ describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (
     await sql`update documents set status = 'gebucht', payment = 'bank', supplier_name = 'Telekom Deutschland GmbH', gross = 4590 where id = ${id}`;
     const candidate = (await bank.transferCandidates()).find((c) => c.documentId === id);
     expect(candidate).toMatchObject({ iban: null, problem: "IBAN fehlt: im Kontakt des Lieferanten eintragen" });
+  });
+
+  it("Anschrift und E-Mail aus der KI-Auslesung schlägt der Dialog für den neuen Kontakt vor, Land und Adressen vereinheitlicht", async () => {
+    const id = await photo(null, null, {
+      strasse: " Friedrich-Ebert-Allee 140 ",
+      plz: "53113",
+      ort: "Bonn",
+      land: "de",
+      // Mehrere Adressen nebeneinander, mit Semikolon getrennt wie auf manchen Belegen
+      email: "rechnung@telekom.example; mahnung@telekom.example",
+    });
+    expect(await suggestion.supplierSuggestion(id)).toEqual({
+      contact: {
+        name: "Telekom Deutschland GmbH",
+        ustId: "DE123475223",
+        strasse: "Friedrich-Ebert-Allee 140",
+        plz: "53113",
+        ort: "Bonn",
+        land: "DE",
+        email: "rechnung@telekom.example, mahnung@telekom.example",
+      },
+      iban: null,
+    });
+  });
+
+  it("was das Kontaktformular nicht speichern kann, bleibt aus dem Vorschlag weg", async () => {
+    const id = await photo(null, null, { land: "Deutschland", email: "E-Mail auf Anfrage" });
+    expect(await suggestion.supplierSuggestion(id)).toEqual({
+      contact: { name: "Telekom Deutschland GmbH", ustId: "DE123475223" },
+      iban: null,
+    });
+  });
+
+  it("eine E-Mail, die erst durch das Zusammenfügen über die 1000 Zeichen des Formulars wächst, bleibt aus dem Vorschlag weg", async () => {
+    // Fünf gültige Adressen à 199 Zeichen: roh 999, mit „, “ zusammengefügt 1003 — das Formular speichert höchstens 1000
+    const teil = `${"a".repeat(188)}@example.de`;
+    const id = await photo(null, null, { email: Array(5).fill(teil).join(",") });
+    expect(await suggestion.supplierSuggestion(id)).toEqual({
+      contact: { name: "Telekom Deutschland GmbH", ustId: "DE123475223" },
+      iban: null,
+    });
+  });
+
+  it("mehr als fünf E-Mail-Adressen aus der KI-Auslesung bleiben aus dem Vorschlag weg", async () => {
+    const id = await photo(null, null, { email: Array.from({ length: 6 }, (_, i) => `a${i}@example.de`).join(", ") });
+    expect((await suggestion.supplierSuggestion(id)).contact.email).toBeUndefined();
+  });
+
+  it("überlange Straße, Postleitzahl und Ort aus der KI-Auslesung kürzt der Vorschlag auf die Längen des Kontaktformulars", async () => {
+    const id = await photo(null, null, { strasse: "S".repeat(500), plz: "1".repeat(50), ort: "O".repeat(500) });
+    const { contact } = await suggestion.supplierSuggestion(id);
+    expect(contact).toEqual({
+      name: "Telekom Deutschland GmbH",
+      ustId: "DE123475223",
+      strasse: "S".repeat(200),
+      plz: "1".repeat(10),
+      ort: "O".repeat(100),
+    });
+  });
+
+  it("Leerzeichen um Land, Postleitzahl und Ort aus der KI-Auslesung entfernt der Vorschlag", async () => {
+    const id = await photo(null, null, { land: " fr ", plz: " 53113 ", ort: " Bonn " });
+    expect((await suggestion.supplierSuggestion(id)).contact).toEqual({
+      name: "Telekom Deutschland GmbH",
+      ustId: "DE123475223",
+      plz: "53113",
+      ort: "Bonn",
+      land: "FR",
+    });
+  });
+
+  it("eine überlange einzelne E-Mail wird nicht gekürzt vorgeschlagen", async () => {
+    const id = await photo(null, null, { email: `a@x.de${"e".repeat(1000)}` });
+    expect((await suggestion.supplierSuggestion(id)).contact.email).toBeUndefined();
+  });
+
+  it("ein Land aus Zeichen außerhalb von A bis Z bleibt aus dem Vorschlag weg, auch wenn Großschreibung es zu zwei Buchstaben macht", async () => {
+    const id = await photo(null, null, { land: "ß" });
+    expect((await suggestion.supplierSuggestion(id)).contact.land).toBeUndefined();
   });
 
   it("falsche Prüfziffer bleibt sichtbar; ohne IBAN kein Vorschlag", async () => {
@@ -100,11 +186,42 @@ describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (
 
   it("E-Rechnung als Gutschrift: BT-84 ist das Konto des Käufers, kein IBAN-Vorschlag für den Lieferanten", async () => {
     // EN 16931 BT-84: Konto, auf das gezahlt wird; bei einer Gutschrift (381) zahlt der Verkäufer an den Käufer
-    const xml = readFileSync(new URL("../../../../../../packages/dokumente/test-fixtures/incoming/ubl-creditnote-cbc-default.xml", import.meta.url));
+    const xml = readFileSync(new URL("../../../test-fixtures/erechnung/ubl-creditnote-cbc-default.xml", import.meta.url));
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array(xml), filename: "GS-2026-12.xml" });
     const result = await suggestion.supplierSuggestion(id);
     expect(result.contact.name).toBeTruthy();
     expect(result.iban).toBeNull();
+  });
+
+  it("ältere E-Rechnung in documents.extraction mit deutschen Feldnamen liefert weiter den Kontaktvorschlag", async () => {
+    const { id } = await documents.uploadDocument(actor, { bytes: einvoice(), filename: "RE-2026-alt.xml" });
+    const legacy = {
+      isCreditNote: false,
+      iban: "DE02120300000000202051",
+      seller: { name: "Altlieferant GmbH", ustId: " de123456789 ", strasse: "Alte Str. 1", plz: "20457", ort: "Hamburg", land: "de", email: "alt@example.de" },
+    };
+    await sql`update documents set extraction = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
+    expect(await suggestion.supplierSuggestion(id)).toEqual({
+      contact: {
+        name: "Altlieferant GmbH",
+        ustId: "DE123456789",
+        strasse: "Alte Str. 1",
+        plz: "20457",
+        ort: "Hamburg",
+        land: "DE",
+        email: "alt@example.de",
+      },
+      iban: { iban: "DE02120300000000202051", source: "e-rechnung", fundstelle: null, valid: true },
+    });
+  });
+
+  it.each([
+    { quelle: "ki", daten: { ...answer(null, null), lieferant: 17 } },
+    { quelle: "xrechnung", daten: { isCreditNote: false, seller: { name: "Lieferant", vatId: [] } } },
+  ])("liefert bei beschädigter Auslesung ($quelle) keinen Vorschlag", async ({ quelle, daten }) => {
+    const id = await photo(null, null);
+    await sql`update documents set extracted_by = ${quelle}, extraction = ${JSON.stringify(daten)}::jsonb where id = ${id}`;
+    expect(await suggestion.supplierSuggestion(id)).toEqual({ contact: {}, iban: null });
   });
 
   it("ein von Hand angelegter Beleg hat keinen Vorschlag", async () => {

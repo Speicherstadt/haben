@@ -9,7 +9,7 @@ import {
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { loadAdvanceVatPlan, refundOnly } from "./advance-vat-plan.ts";
+import { loadAdvanceVatPlan, ausAltprogramm, refundOnly } from "./advance-vat-plan.ts";
 import { invoiceTaxReader } from "./invoice-tax.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -34,7 +34,11 @@ async function affectedAdvances(tx: Tx, invoiceId: string) {
   // Korrektur ändern, wie viel Steuer bis zur Rückzahlung gehalten wird (advance-vat-plan.ts, „refund“). Abgezogene
   // Anzahlungen einer Schlussrechnung bleiben daneben betroffen.
   const refund =
-    original.id && original.status === "final" && refundOnly(original as Invoice) && (invoice.kind !== "rechnung" || (await flaggedChain(tx, original.id)))
+    original.id &&
+    original.status === "final" &&
+    !ausAltprogramm(original as Invoice) &&
+    refundOnly(original as Invoice) &&
+    (invoice.kind !== "rechnung" || (await flaggedChain(tx, original.id)))
       ? [{ id: original.id }]
       : [];
   return [...referenced.map(({ invoice }) => invoice), ...refund];
@@ -87,7 +91,9 @@ export async function withAdvanceVatChange<T>(tx: Tx, invoiceId: string | null, 
   for (const [i, original] of originals.entries()) {
     const after = await loadAdvanceVatPlan(original, tx);
     const changes = advanceVatDifference(before[i]!.postingChanges, after.postingChanges);
-    const balanceChanges = advanceBalanceDifference(before[i]!.balanceChanges, after.balanceChanges);
+    const balanceChanges = advanceBalanceDifference(before[i]!.balanceChanges, after.balanceChanges).filter(
+      (change) => !after.transitionYear || change.date >= `${after.transitionYear}-01-01`,
+    );
     if (!changes.length && !balanceChanges.length) continue;
     const books = await openBooks(tx);
     for (const { date, shares } of changes) {

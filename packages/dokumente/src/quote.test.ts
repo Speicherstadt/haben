@@ -33,6 +33,20 @@ describe("Angebot", () => {
     expect(data.labels.columns.net).toBe("Brutto");
   });
 
+  it("druckt die Beträge in der Währung des Angebots (#2063)", () => {
+    const { lines, totals } = sampleDocument();
+    const data = quotePdfData(sampleQuote({ currency: "CHF", lines, totals }));
+    expect(data.totals.gross.value).toBe("17.409,58\u00a0CHF");
+    expect(data.lines[0]?.net).toBe("14.440,00\u00a0CHF");
+    expect(data.totals.rows[0]?.value).toBe("14.629,90\u00a0CHF");
+  });
+
+  it("druckt auch die Auftragsbestätigung in der Währung des Angebots (#2063)", () => {
+    const { lines, totals } = sampleDocument();
+    const data = confirmationPdfData(sampleQuote({ currency: "CHF", lines, totals }), "2026-10-05");
+    expect(data.totals.gross.value).toBe("17.409,58\u00a0CHF");
+  });
+
   it("zeigt bei Kleinunternehmern den Hinweis statt der Steuer", () => {
     const data = quotePdfData(sampleQuote({ taxTreatment: "kleinunternehmer" }));
     expect(data.totals.rows).toHaveLength(1);
@@ -55,15 +69,18 @@ describe("Angebot", () => {
     const { lines, totals } = sampleDocument();
     const data = quotePdfData(
       sampleQuote({
-        lines: [lines[0]!, { ...lines[1]!, position: 2, kind: "alternative", alternativeTo: 1 }, { ...lines[1]!, position: 3, kind: "optional" }],
+        lines: [lines[0]!, { ...lines[1]!, position: 2, kind: "alternative" }, { ...lines[1]!, position: 3, kind: "optional" }],
         totals: computeInvoice([lines[0]!], "netto").totals,
       }),
     );
-    expect(data.lines.map((l) => ("tag" in l ? l.tag : null))).toEqual([
-      null,
-      "Alternative zu Pos. 1, nicht in der Angebotssumme",
-      "Optional, nicht in der Angebotssumme",
+    // Die Alternative trägt die Nummer ihrer Hauptposition mit Buchstaben, der Hinweis steht unter dem Betrag (#358)
+    // tag mit dem ganzen Satz für eigene Layouts nach v1, kindLabel kurz für die eingebauten (#358)
+    expect(data.lines.map((l) => [l.pos, "kind" in l ? l.kind : null, "tag" in l ? l.tag : null, "kindLabel" in l ? l.kindLabel : null])).toEqual([
+      ["1", null, null, null],
+      ["1a", "alternative", "Alternative zu Pos. 1, nicht in der Angebotssumme", "Alternative zu Pos. 1"],
+      ["2", "optional", "Optional, nicht in der Angebotssumme", "Optional"],
     ]);
+    expect(data.labels.notInTotal).toBe("nicht in der Angebotssumme");
     expect(data.totals.rows[0]).toEqual({ label: "Summe netto", value: "14.440,00\u00a0€" });
     expect(totals.net).not.toBe(1_444_000);
   });
@@ -126,5 +143,30 @@ describe("Angebot", () => {
       }),
     );
     expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
+  });
+});
+
+// #2557: planPdfData nimmt `taxed` jetzt aus `showsVat`
+describe("Zahlungsplan ohne Steuerausweis", () => {
+  it("Kleinunternehmer: Betrag je Rate nur einmal, ohne „netto (… brutto)“", () => {
+    const { seller, buyer, lines, totals } = sampleDocument({
+      lines: [{ description: "Beratung", quantity: 10000, unit: "Std.", unitPrice: 9500, taxRate: 0 }],
+      taxTreatment: "kleinunternehmer",
+    });
+    const paymentPlan = planSchedule([{ label: "Schlussrechnung", share: { kind: "rest" }, due: "Abnahme" }], orderRateAmounts(totals, "netto"), "netto");
+    const quote: QuoteDocument = {
+      number: "AN-2026-007",
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-31",
+      seller,
+      buyer,
+      lines,
+      totals,
+      taxTreatment: "kleinunternehmer",
+      paymentPlan,
+    };
+    const amount = quotePdfData(quote).plan?.rows[0]?.amount;
+    expect(amount).not.toMatch(/netto/);
+    expect(amount).toMatch(/€$/);
   });
 });

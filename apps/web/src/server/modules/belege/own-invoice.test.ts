@@ -8,7 +8,7 @@ import { hasPdftotext } from "./test-text-pdf.ts";
 // Die KI wird nicht aufgerufen; je Test liefert die Auslesung feste Werte oder ist gar nicht eingerichtet.
 vi.mock("./extraction.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("./extraction.ts")>();
-  return { ...original, extractionAvailable: vi.fn(() => true), extractDocument: vi.fn() };
+  return { ...original, extractionAvailable: vi.fn(async () => true), extractDocument: vi.fn() };
 });
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3]);
@@ -62,7 +62,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   });
 
   beforeEach(async () => {
-    vi.mocked(extraction.extractionAvailable).mockReturnValue(true);
+    vi.mocked(extraction.extractionAvailable).mockResolvedValue(true);
     vi.mocked(extraction.extractDocument).mockReset();
     await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, exchange_rates, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, kontenrahmen, ust_id, steuernummer, bundesland, iban, plz)
@@ -131,7 +131,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   });
 
   it.skipIf(!hasPdftotext)("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {
-    vi.mocked(extraction.extractionAvailable).mockReturnValue(false);
+    vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
     const pdf = dokumente.renderInvoicePdf(invoiceDocument("eigene"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "shop-rechnung.pdf" });
     const { document } = (await documents.getDocument(id))!;
@@ -141,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   });
 
   it.skipIf(!hasPdftotext)("ohne KI-Auslesung: PDF eines Lieferanten bleibt unberührt", async () => {
-    vi.mocked(extraction.extractionAvailable).mockReturnValue(false);
+    vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
     const pdf = dokumente.renderInvoicePdf(invoiceDocument("eingang"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "lieferant.pdf" });
     expect((await documents.getDocument(id))!.document).toMatchObject({ extractionStatus: "keine", extractionError: null, extraction: null });

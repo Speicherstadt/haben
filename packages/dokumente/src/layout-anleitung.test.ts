@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { BEISPIEL_PNG, layoutBeispiele } from "./layout-beispiele.ts";
 import { GERUEST, layoutAnleitung, TYPST_VERSION } from "./layout-anleitung.ts";
 import { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
+import { lesbar } from "./test-pdf.ts";
 import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 
 const hinweis = "Feldvertrag geändert? `bun scripts/feldvertrag/schreiben.ts` schreibt Skill und Doku neu.";
@@ -42,7 +43,7 @@ describe("Anleitung für eigene Belegvorlagen", () => {
     layoutBeispiele()
       .filter((b) => b.art === "beleg")
       .map((b) => [b.name, b] as const),
-  )("das Grundgerüst setzt „%s“", (_name, beispiel) => {
+  )("das Grundgerüst setzt „%s“, das Logo mit dem Firmennamen als Alternativtext (#2399)", async (_name, beispiel) => {
     const ordner = mkdtempSync(join(tmpdir(), "haben-geruest-"));
     try {
       const vorlage = join(ordner, "vorlage.typ");
@@ -50,6 +51,8 @@ describe("Anleitung für eigene Belegvorlagen", () => {
       for (const datei of ["logo.png", "briefpapier.png"]) writeFileSync(join(ordner, datei), BEISPIEL_PNG);
       const pdf = compileWith(createCompiler(ordner), vorlage, beispiel.data, "2026-10-02", "Das Grundgerüst");
       expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-");
+      const { logo, author } = beispiel.data as { logo?: string; author: string };
+      if (logo) expect((await lesbar(pdf)).bilder).toContain(author);
     } finally {
       rmSync(ordner, { recursive: true, force: true });
     }

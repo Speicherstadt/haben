@@ -19,6 +19,19 @@ export const ARTICLE_FIELDS = [
     aliases: ["Bezeichnung", "Titel", "Artikelbezeichnung", "Artikelname", "Produktname", "Leistung", "Name", "title"],
   },
   { key: "detail", label: "Beschreibung", hint: "Text unter der Bezeichnung", aliases: ["Beschreibung", "Langtext", "Positionstext", "description"] },
+  // Texte für Belege auf Englisch (#2150); eine Datei ohne diese Spalten lässt sie leer
+  {
+    key: "descriptionEn",
+    label: "Bezeichnung englisch",
+    hint: "Für Belege auf Englisch",
+    aliases: ["Bezeichnung englisch", "Bezeichnung (englisch)", "Bezeichnung EN", "Englische Bezeichnung", "title_en", "titleEn"],
+  },
+  {
+    key: "detailEn",
+    label: "Beschreibung englisch",
+    hint: "Für Belege auf Englisch",
+    aliases: ["Beschreibung englisch", "Beschreibung (englisch)", "Beschreibung EN", "Englische Beschreibung", "description_en", "descriptionEn"],
+  },
   { key: "unit", label: "Einheit", hint: "Std., Tag, Monat, Stk., Psch. oder km; leer = Stk.", aliases: ["Einheit", "Mengeneinheit", "unitName"] },
   {
     key: "netPrice",
@@ -57,6 +70,8 @@ export interface ArticleRow {
   number: string;
   description: string;
   detail: string;
+  descriptionEn: string;
+  detailEn: string;
   unit: string;
   unitPrice: Cents;
   taxRate: 0 | 700 | 1900;
@@ -94,6 +109,8 @@ export function articleCandidates(table: CsvTable, mapping: ColumnMapping, units
     const number = read.text("number");
     const description = read.text("description");
     const detail = read.text("detail");
+    const descriptionEn = read.text("descriptionEn");
+    const detailEn = read.text("detailEn");
     const note = read.text("note");
     if (!description) errors.push("Bezeichnung fehlt");
     const unit = parseImportUnit(read.raw("unit"), units);
@@ -108,7 +125,7 @@ export function articleCandidates(table: CsvTable, mapping: ColumnMapping, units
     const value: ArticleRow | null =
       errors.length > 0 || !unit.ok || !rate?.ok || typeof prices === "string"
         ? null
-        : { number, description, detail, unit: unit.value, taxRate: rate.value, ...prices, note };
+        : { number, description, detail, descriptionEn, detailEn, unit: unit.value, taxRate: rate.value, ...prices, note };
     return {
       line: row.line,
       title: [number, description].filter(Boolean).join(" · ") || "(ohne Bezeichnung)",

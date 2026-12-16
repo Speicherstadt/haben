@@ -1,10 +1,13 @@
 import { isNotFound, isRedirect } from "@tanstack/react-router";
 import { createMiddleware } from "@tanstack/react-start";
-import { getRequestHeaders, setResponseStatus } from "@tanstack/react-start/server";
+import { getRequestHeaders, setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
+import { SSO_VORAB_HEADER, SSO_VORAB_VALUE } from "../lib/sso-vorab.ts";
 import { ReadOnlyError, runReadOnly } from "./db/actor.ts";
 import { clientError, reportInternalError, userClientError } from "./errors.ts";
 import { withLogComponent } from "./log-kontext.ts";
+import { NICHT_ANGEMELDET } from "../lib/anmeldestatus.ts";
 import { darf, sessionUser, type Zugriff } from "./rollen.ts";
+import { ssoSitzungAbgelaufen } from "./sso-policy.ts";
 
 class UnauthorizedError extends Error {}
 class ForbiddenError extends Error {}
@@ -17,7 +20,7 @@ function toClientError(error: unknown): unknown {
   if (isRedirect(error) || isNotFound(error)) return error;
   if (error instanceof UnauthorizedError) {
     setResponseStatus(401);
-    return clientError("Nicht angemeldet. Bitte neu anmelden.");
+    return clientError(NICHT_ANGEMELDET);
   }
   if (error instanceof ForbiddenError || error instanceof ReadOnlyError) {
     setResponseStatus(403);
@@ -37,8 +40,12 @@ function withAccess(zugriff: Zugriff) {
     // Jede Logzeile der Server Function trägt den Bereich server (log-kontext.ts), auch die eines unerwarteten Fehlers
     withLogComponent("server", async () => {
       try {
-        const user = await sessionUser(getRequestHeaders());
-        if (!user) throw new UnauthorizedError();
+        const headers = getRequestHeaders();
+        const user = await sessionUser(headers);
+        if (!user) {
+          if (ssoSitzungAbgelaufen(headers, false)) setResponseHeader(SSO_VORAB_HEADER, SSO_VORAB_VALUE);
+          throw new UnauthorizedError();
+        }
         if (!darf(user.role, zugriff)) throw new ForbiddenError();
         const run = () => next({ context: { user } });
         return await (user.role === "inhaber" ? run() : runReadOnly(run));

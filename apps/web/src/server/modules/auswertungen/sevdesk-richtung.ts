@@ -30,7 +30,8 @@ export function expenseCreditNote(alias: string): string {
 
 /** Netto, Steuer oder Brutto mit dem Vorzeichen, das zur effektiven Richtung gehört. */
 export function effectiveAmount(alias: string, column: "net" | "tax" | "gross"): SQL<number> {
-  return sql.raw(`case when ${expenseCreditNote(alias)} then -${alias}.${column} else ${alias}.${column} end`) as SQL<number>;
+  // bigint kommt als Text aus dem Treiber; die App rechnet mit Zahlen (bis 2^53, #2587)
+  return sql.raw(`case when ${expenseCreditNote(alias)} then -${alias}.${column} else ${alias}.${column} end`).mapWith(Number) as SQL<number>;
 }
 
 export function effectiveDirection(alias: string): SQL<"einnahme" | "ausgabe"> {
@@ -70,6 +71,6 @@ export function effectiveTaxes(alias: string): SQL<LegacyTaxRow[]> {
   const withoutPositions = `${alias}.source = 'sevdesk' and ${alias}.tax <> 0 and (${alias}.raw->'positions' is null or ${alias}.raw->'positions' = '[]'::jsonb)
     and jsonb_array_length(${alias}.taxes) = 1 and (${alias}.taxes->0->>'rate')::int = 0`;
   const taxes = `case when ${withoutPositions} then coalesce(${fromHead}, ${alias}.taxes) else ${alias}.taxes end`;
-  const mirrored = `(select coalesce(jsonb_agg(jsonb_build_object('rate', (row->>'rate')::int, 'net', -(row->>'net')::int, 'tax', -(row->>'tax')::int)), '[]'::jsonb) from jsonb_array_elements(${taxes}) as row)`;
+  const mirrored = `(select coalesce(jsonb_agg(jsonb_build_object('rate', (row->>'rate')::int, 'net', -(row->>'net')::bigint, 'tax', -(row->>'tax')::bigint)), '[]'::jsonb) from jsonb_array_elements(${taxes}) as row)`;
   return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} else ${taxes} end`) as SQL<LegacyTaxRow[]>;
 }

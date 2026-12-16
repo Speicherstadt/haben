@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
   beforeEach(async () => {
     await leeren(
       sql,
-    )`truncate mail_log, quote_lines, quotes, quote_number_counters, document_amounts, documents, journal_lines, journal_entries, invoice_lines, invoices,
+    )`truncate delivery_notes, order_confirmations, mail_log, quote_lines, quotes, quote_number_counters, document_amounts, documents, journal_lines, journal_entries, invoice_lines, invoices,
       invoice_number_counters, contact_versions, contacts, allocations, bank_transactions, bank_imports, bank_accounts, loans, vat_returns, zm_submissions, pauschalen, cash_entries, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     });
     await invoices.finalizeInvoice(actor, finalDraft.id, kleinunternehmerStand);
 
-    const quoteDraft = await quotes.createQuoteDraft(actor, {
+    const quoteDraft = await invoices.createQuoteDraft(actor, {
       contactId: kunde.id,
       issueDate: "2026-10-01",
       validUntil: "2026-10-31",
@@ -280,72 +280,6 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(audit!.new_value).toMatchObject({ archive_search: false });
   });
 
-  it("liest bei einer Betragssuche in 20.000 Buchungen nicht alle Buchungszeilen", async () => {
-    await sql.begin(async (tx) => {
-      await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
-        select md5('jb' || i)::uuid, date '2020-01-01' + (i % 2000), 'Buchung ' || md5(i::text), 'manuell', gen_random_uuid(), 'SKR03'
-        from generate_series(1, 20000) i`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit)
-        select md5('jb' || i)::uuid, a.account, case when a.debit > 0 then a.debit + i else 0 end, case when a.credit > 0 then a.credit + i else 0 end
-        from generate_series(1, 20000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
-      await tx`update journal_entries set locked_at = now() where locked_at is null`;
-    });
-    await sql`vacuum analyze journal_entries`;
-    await sql`vacuum analyze journal_lines`;
-    const { bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts");
-    // Mit Cent genau, mit ganzem Euro als Bereich (between): beide über die Indizes auf Soll und Haben
-    for (const betrag of ["123,45", "1190"]) {
-      const { select } = await bookingEntriesQuery(betrag, 5);
-      const query = select.toSQL();
-      const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
-      type Knoten = { "Node Type": string; "Relation Name"?: string; Plans?: Knoten[] };
-      const knoten = (k: Knoten): Knoten[] => [k, ...(k.Plans ?? []).flatMap(knoten)];
-      const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
-      expect({ betrag, seqScans: alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"]) }).toEqual({ betrag, seqScans: [] });
-    }
-  }, 60_000);
-
-  it("nutzt bei 100.000 Bankumsätzen die Trigramm-Indizes", async () => {
-    const [ba] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;
-    const [bi] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
-      values (${ba!.id}, 'massen.csv', 'sha-massen', 'csv', 100000, 0) returning id`;
-    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
-      select ${ba!.id}, ${bi!.id}, date '2020-01-01' + (i % 2000), i - 50000, 'Gegenseite ' || (i % 5000),
-        'DE' || lpad(i::text, 20, '0'), 'Verwendung ' || md5(i::text), 'massen-' || i
-      from generate_series(1, 100000) i`;
-    await sql`vacuum analyze bank_transactions`;
-    const plan = await sql`explain (format json) select id from bank_transactions
-      where haben_unaccent(counterparty_name) ilike haben_unaccent('%Hosting%')
-         or haben_unaccent(purpose) ilike haben_unaccent('%Hosting%')
-         or haben_unaccent(counterparty_iban) ilike haben_unaccent('%Hosting%')
-      order by booking_date desc, created_at desc limit 6`;
-    expect(JSON.stringify(plan)).toContain("bank_transactions_counterparty_name_trgm_idx");
-    expect(JSON.stringify(plan)).toContain("bank_transactions_purpose_trgm_idx");
-  }, 60_000);
-
-  it("nutzt bei 20.000 Buchungen den Trigramm-Index des Buchungstexts statt alle Buchungszeilen zu lesen", async () => {
-    await sql.begin(async (tx) => {
-      await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
-        select md5('je' || i)::uuid, date '2020-01-01' + (i % 2000), 'Buchung ' || md5(i::text), 'manuell', gen_random_uuid(), 'SKR03'
-        from generate_series(1, 20000) i`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit)
-        select md5('je' || i)::uuid, a.account, a.debit, a.credit
-        from generate_series(1, 20000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
-      await tx`update journal_entries set locked_at = now() where locked_at is null`;
-    });
-    await sql`vacuum analyze journal_entries`;
-    await sql`vacuum analyze journal_lines`;
-    const { bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts");
-    const { select } = await bookingEntriesQuery("Hosting", 5);
-    const query = select.toSQL();
-    const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
-    type Knoten = { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; Plans?: Knoten[] };
-    const knoten = (k: Knoten): Knoten[] => [k, ...(k.Plans ?? []).flatMap(knoten)];
-    const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
-    expect(alle.map((k) => k["Index Name"])).toContain("journal_entries_description_trgm_idx");
-    expect(alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"])).toEqual([]);
-  }, 60_000);
-
   it("findet mit dem Betrag 0,00 keine Buchung über die leere Seite ihrer Zeilen", async () => {
     await sql.begin(async (tx) => {
       const [je] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
@@ -419,20 +353,6 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(await zwecke("-1190")).toEqual(["minus", "plus"]);
   });
 
-  it("nutzt für einen Betragsbereich bei 100.000 Bankumsätzen den Index auf dem Betrag", async () => {
-    const [ba] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;
-    const [bi] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
-      values (${ba!.id}, 'r.csv', 'sha-bereich', 'csv', 100000, 0) returning id`;
-    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
-      select ${ba!.id}, ${bi!.id}, date '2020-01-01' + (i % 2000), i * 37 - 1850000, 'Gegenseite ' || i, 'Zweck ' || md5(i::text), 'bereich-' || i
-      from generate_series(1, 100000) i`;
-    await sql`vacuum analyze bank_transactions`;
-    const plan = JSON.stringify(
-      await sql`explain (format json) select id from bank_transactions where amount between 119000 and 119099 or amount between -119099 and -119000`,
-    );
-    expect(plan).toContain("bank_transactions_amount_search_idx");
-  }, 60_000);
-
   it("zeigt Bankumsätze mit dem Hinweis der Bankseite und lässt ausgeschlossene Konten weg", async () => {
     const [ba, aus] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft'),
       ('Fremdkonto', 'DE02120300000000202051', 'geschaeft') returning id`;
@@ -449,6 +369,25 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     await sql`update bank_accounts set excluded_at = now() where id = ${aus!.id}`;
     const treffer = await search.runCommandPaletteSearch("Hinweisbank", "inhaber");
     expect(Object.fromEntries(treffer.bankTransactions.hits.map((t) => [t.purpose, t.hint]))).toEqual({ "Ausgabe 1": "belegFehlt", "Eingang 1": "offen" });
+  });
+
+  it("findet festgeschriebene Lieferscheine nach Nummer, Kunde, Auftragsbestätigung und Datum, nicht für die Steuerberatung (#2479)", async () => {
+    const lieferschein = JSON.stringify({ buyer: { name: "Müller Maschinenbau" }, reference: { number: "AB-2026-007" } });
+    await sql.begin(async (t) => {
+      await t`set local session_replication_role = replica`;
+      const [ab] = await t`insert into order_confirmations (number, number_year, number_counter, issue_date, document, pdf)
+        values ('AB-2026-007', 2026, 7, '2026-10-01', '{}', ${Buffer.from("%PDF")}) returning id`;
+      await t`insert into delivery_notes (number, number_year, number_counter, issue_date, order_confirmation_id, document, pdf)
+        values ('LS-2026-004', 2026, 4, '2026-10-06', ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF")})`;
+    });
+    for (const query of ["LS-2026-004", "Muller", "AB-2026-007", "06.10.2026"]) {
+      const found = await search.runCommandPaletteSearch(query, "inhaber");
+      expect(found.deliveryNotes.hits, query).toEqual([
+        expect.objectContaining({ number: "LS-2026-004", customer: "Müller Maschinenbau", confirmationNumber: "AB-2026-007", issueDate: "2026-10-06" }),
+      ]);
+    }
+    expect((await search.runCommandPaletteSearch("Muller", "steuerberatung")).deliveryNotes.hits).toEqual([]);
+    expect((await search.runCommandPaletteSearch("LS-2027", "inhaber")).deliveryNotes.hits).toEqual([]);
   });
 
   it("zeigt Voranmeldung und ZM je Zeitraum einmal, mit dem maßgeblichen Stand", async () => {
@@ -580,23 +519,100 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(await abfragenFuer("4931", "inhaber")).toBeLessThanOrEqual(12);
     expect(await abfragenFuer("Zzyzx", "steuerberatung")).toBeLessThanOrEqual(5);
   });
+});
 
-  it("nutzt in der gemeinsamen Abfrage der Bank bei 100.000 Bankumsätzen weiter die Trigramm-Indizes", async () => {
+describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche: Indexpläne bei großen Beständen (Postgres)", () => {
+  type Knoten = { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; "Total Cost"?: number; Plans?: Knoten[] };
+  const knoten = (k: Knoten): Knoten[] => [k, ...(k.Plans ?? []).flatMap(knoten)];
+  let search: typeof import("./search-query.ts");
+  let bookingEntriesQuery: typeof import("../modules/buchhaltung/search.ts").bookingEntriesQuery;
+  let sql: postgres.Sql;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    search = await import("./search-query.ts");
+    ({ bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts"));
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 21)`;
+    await sql.begin(async (tx) => {
+      await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
+        select md5('jb' || i)::uuid, date '2020-01-01' + (i % 2000), 'Buchung ' || md5(i::text), 'manuell', gen_random_uuid(), 'SKR03'
+        from generate_series(1, 20000) i`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit)
+        select md5('jb' || i)::uuid, a.account, case when a.debit > 0 then a.debit + i else 0 end, case when a.credit > 0 then a.credit + i else 0 end
+        from generate_series(1, 20000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
+      await tx`update journal_entries set locked_at = now() where locked_at is null`;
+    });
     const [ba] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;
     const [bi] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
-      values (${ba!.id}, 'gemeinsam.csv', 'sha-gemeinsam', 'csv', 100000, 0) returning id`;
+      values (${ba!.id}, 'massen.csv', 'sha-massen', 'csv', 100000, 0) returning id`;
     await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
-      select ${ba!.id}, ${bi!.id}, date '2020-01-01' + (i % 2000), i - 50000, 'Gegenseite ' || (i % 5000),
-        'DE' || lpad(i::text, 20, '0'), 'Verwendung ' || md5(i::text), 'gemeinsam-' || i
+      select ${ba!.id}, ${bi!.id}, date '2020-01-01' + (i % 2000), i * 37 - 1850000, 'Gegenseite ' || (i % 5000),
+        'DE' || lpad(i::text, 20, '0'), 'Verwendung ' || md5(i::text), 'massen-' || i
       from generate_series(1, 100000) i`;
+    await sql`vacuum analyze journal_entries`;
+    await sql`vacuum analyze journal_lines`;
     await sql`vacuum analyze bank_transactions`;
+  }, 120_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  it("liest bei einer Betragssuche in 20.000 Buchungen nicht alle Buchungszeilen", async () => {
+    // Mit Cent genau, mit ganzem Euro als Bereich (between): beide über die Indizes auf Soll und Haben
+    for (const betrag of ["123,45", "1190"]) {
+      const { select } = await bookingEntriesQuery(betrag, 5);
+      const query = select.toSQL();
+      const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
+      const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
+      expect({ betrag, seqScans: alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"]) }).toEqual({ betrag, seqScans: [] });
+    }
+  });
+
+  it("nutzt bei 20.000 Buchungen den Trigramm-Index des Buchungstexts statt alle Buchungszeilen zu lesen", async () => {
+    const { select } = await bookingEntriesQuery("Hosting", 5);
+    const query = select.toSQL();
+    const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
+    const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
+    expect(alle.map((k) => k["Index Name"])).toContain("journal_entries_description_trgm_idx");
+    expect(alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"])).toEqual([]);
+  });
+
+  it("bleibt bei einer Kontonummer mit 20.000 Buchungszeilen unter der Grenze für JIT (#617)", async () => {
+    // „4930“ ist Konto und ganzer Euro zugleich; das Übersetzen mit JIT kostete hier rund 100 ms, die Abfrage selbst 10 ms
+    const { select } = await bookingEntriesQuery("4930", 5);
+    const query = select.toSQL();
+    const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
+    const [grenze] = await sql`select current_setting('jit_above_cost')::float as jit_above_cost`;
+    const kosten = (row as unknown as { "QUERY PLAN": { Plan: { "Total Cost": number } }[] })["QUERY PLAN"][0]!.Plan["Total Cost"];
+    expect(kosten).toBeLessThan(grenze!.jit_above_cost);
+  });
+
+  it("nutzt bei 100.000 Bankumsätzen die Trigramm-Indizes", async () => {
+    const plan = await sql`explain (format json) select id from bank_transactions
+      where haben_unaccent(counterparty_name) ilike haben_unaccent('%Hosting%')
+         or haben_unaccent(purpose) ilike haben_unaccent('%Hosting%')
+         or haben_unaccent(counterparty_iban) ilike haben_unaccent('%Hosting%')
+      order by booking_date desc, created_at desc limit 6`;
+    expect(JSON.stringify(plan)).toContain("bank_transactions_counterparty_name_trgm_idx");
+    expect(JSON.stringify(plan)).toContain("bank_transactions_purpose_trgm_idx");
+  });
+
+  it("nutzt für einen Betragsbereich bei 100.000 Bankumsätzen den Index auf dem Betrag", async () => {
+    const plan = JSON.stringify(
+      await sql`explain (format json) select id from bank_transactions where amount between 119000 and 119099 or amount between -119099 and -119000`,
+    );
+    expect(plan).toContain("bank_transactions_amount_search_idx");
+  });
+
+  it("nutzt in der gemeinsamen Abfrage der Bank bei 100.000 Bankumsätzen weiter die Trigramm-Indizes", async () => {
     const { bankSearchParts } = await import("../modules/bank/search.ts");
     const { searchPartsQuery } = await import("../db/search-parts.ts");
     const { PgDialect } = await import("drizzle-orm/pg-core");
     const query = new PgDialect().sqlToQuery(searchPartsQuery(bankSearchParts("Hosting", ["bankTransactions", "loans", "cashEntries"], 5)));
     const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
-    type Knoten = { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; Plans?: Knoten[] };
-    const knoten = (k: Knoten): Knoten[] => [k, ...(k.Plans ?? []).flatMap(knoten)];
     const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
     expect(alle.map((k) => k["Index Name"])).toEqual(
       expect.arrayContaining(["bank_transactions_counterparty_name_trgm_idx", "bank_transactions_purpose_trgm_idx"]),
@@ -605,27 +621,5 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     const treffer = await search.runCommandPaletteSearch("Gegenseite 4711", "inhaber");
     expect(treffer.bankTransactions.hits.length).toBe(5);
     expect(treffer.bankTransactions.more).toBe(true);
-  }, 60_000);
-
-  it("bleibt bei einer Kontonummer mit 20.000 Buchungszeilen unter der Grenze für JIT (#617)", async () => {
-    await sql.begin(async (tx) => {
-      await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
-        select md5('jit' || i)::uuid, date '2020-01-01' + (i % 2000), 'Buchung ' || md5(i::text), 'manuell', gen_random_uuid(), 'SKR03'
-        from generate_series(1, 20000) i`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit)
-        select md5('jit' || i)::uuid, a.account, case when a.debit > 0 then a.debit + i else 0 end, case when a.credit > 0 then a.credit + i else 0 end
-        from generate_series(1, 20000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
-      await tx`update journal_entries set locked_at = now() where locked_at is null`;
-    });
-    await sql`vacuum analyze journal_entries`;
-    await sql`vacuum analyze journal_lines`;
-    const { bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts");
-    // „4930“ ist Konto und ganzer Euro zugleich; das Übersetzen mit JIT kostete hier rund 100 ms, die Abfrage selbst 10 ms
-    const { select } = await bookingEntriesQuery("4930", 5);
-    const query = select.toSQL();
-    const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
-    const [grenze] = await sql`select current_setting('jit_above_cost')::float as jit_above_cost`;
-    const kosten = (row as unknown as { "QUERY PLAN": { Plan: { "Total Cost": number } }[] })["QUERY PLAN"][0]!.Plan["Total Cost"];
-    expect(kosten).toBeLessThan(grenze!.jit_above_cost);
-  }, 60_000);
+  });
 });

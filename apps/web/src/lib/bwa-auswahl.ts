@@ -1,0 +1,66 @@
+import { FORM01_ZEILEN, FORM43_ZEILEN, bwaZeitraum, currentYear, type Vergleich, type Zeitraum } from "@haben/core";
+import { z } from "zod/mini";
+import { ERSTES_JAHR, LETZTES_JAHR } from "./jahre.ts";
+
+/*
+ * Auswahl der BWA (#1380, #1635) in der Adresse, für die Seite und den Export (/api/auswertungen/bwa/<format>) gleich: Jahr,
+ * Zeitraum (jahr, q1–q4, m1–m12 wie im Kontenblatt oder „frei“ mit von und bis), Vergleich, die aufgeklappte Zeile und
+ * „Leere Zeilen anzeigen“. So rechnen Seite und Datei denselben Zeitraum.
+ */
+
+const datum = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
+
+export const bwaSuche = z.object({
+  jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
+  zeitraum: z.optional(z.string().check(z.regex(/^(jahr|q[1-4]|m([1-9]|1[0-2])|frei)$/))),
+  von: z.optional(datum),
+  bis: z.optional(datum),
+  vergleich: z.optional(z.enum(["vorjahr", "vorperiode", "keiner"])),
+  zeile: z.optional(z.enum([...new Set([...FORM43_ZEILEN, ...FORM01_ZEILEN])] as [string, ...string[]])),
+  leer: z.optional(z.literal(1)),
+});
+
+export type BwaSuche = z.infer<typeof bwaSuche>;
+
+export interface BwaWahl {
+  jahr: number;
+  art: string;
+  zeitraum: Zeitraum;
+  vergleich: Vergleich;
+}
+
+/** Ohne Angabe: der laufende Monat, verglichen mit dem Vorjahr */
+export function auswahl(s: BwaSuche): BwaWahl {
+  const jahr = s.jahr ?? currentYear();
+  const art = s.zeitraum ?? `m${new Date().getMonth() + 1}`;
+  const vergleich = s.vergleich ?? "vorjahr";
+  if (art === "frei" && s.von && s.bis) return { jahr, art, zeitraum: { von: s.von, bis: s.bis }, vergleich };
+  if (art.startsWith("q")) return { jahr, art, zeitraum: bwaZeitraum("quartal", jahr, Number(art.slice(1))), vergleich };
+  if (art.startsWith("m")) return { jahr, art, zeitraum: bwaZeitraum("monat", jahr, Number(art.slice(1))), vergleich };
+  return { jahr, art: art === "frei" ? "jahr" : art, zeitraum: bwaZeitraum("jahr", jahr), vergleich };
+}
+
+/**
+ * Adresse des Exports für genau die gezeigte Auswahl, ohne aufgeklappte Zeile; Jahr und Zeitraum stehen immer darin, damit die
+ * Datei auch nach Mitternacht am Monatsende den gezeigten Monat enthält.
+ */
+export function bwaExportAdresse(format: "csv" | "pdf", { jahr, art, zeitraum, vergleich }: BwaWahl, leer: boolean): string {
+  const params = new URLSearchParams({ jahr: String(jahr), zeitraum: art, vergleich });
+  if (art === "frei") {
+    params.set("von", zeitraum.von);
+    params.set("bis", zeitraum.bis);
+  }
+  if (leer) params.set("leer", "1");
+  return `/api/auswertungen/bwa/${format}?${params}`;
+}
+
+/**
+ * Die Auswahl aus der Abfrage einer Adresse von `bwaExportAdresse`; null, wenn sie nicht passt. Zahlen kommen hier als Text,
+ * anders als in der Adresse der Seite, die der Router schon umwandelt.
+ */
+export function bwaSucheAusAbfrage(abfrage: URLSearchParams): BwaSuche | null {
+  const roh: Record<string, unknown> = Object.fromEntries([...abfrage].filter(([key]) => key !== "zeile"));
+  for (const key of ["jahr", "leer"]) if (typeof roh[key] === "string" && /^\d+$/.test(roh[key])) roh[key] = Number(roh[key]);
+  const s = bwaSuche.safeParse(roh);
+  return s.success ? s.data : null;
+}

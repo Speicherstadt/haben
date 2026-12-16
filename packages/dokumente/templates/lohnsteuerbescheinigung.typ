@@ -4,6 +4,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "entwurf.typ": entwurf-vermerk
+#import "barrierefreiheit.typ": titel-h1
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -25,9 +26,10 @@
   },
 )
 
-#semibold(text(size: 11pt, d.title))
+// Titel, Untertitel und Entwurfsvermerk sind ein Absatz und zusammen die Überschrift
+#titel-h1[#semibold(text(size: 11pt, d.title))
 #if d.untertitel != none { linebreak(); d.untertitel }
-#if d.entwurf != none { linebreak(); semibold(d.entwurf) }
+#if d.entwurf != none { linebreak(); semibold(d.entwurf) }]
 
 #v(2mm)
 #let kasten(titel, body) = block(width: 100%, stroke: 0.4pt + rule, inset: 2mm, radius: 1mm, {

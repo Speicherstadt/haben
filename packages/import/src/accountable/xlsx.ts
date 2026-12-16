@@ -1,16 +1,18 @@
 import { XMLParser } from "fast-xml-parser";
-import { type EntpackBudget, unzipBegrenzt } from "../entpack-grenze.ts";
 
 /**
  * Minimaler Leser für die Tabellen im Accountable-Export.
  *
- * Gebraucht wird nur `Daten.xlsx` mit dem Sheet „Ausgaben“: dort stehen Kategorie, Lieferant und
- * Zahlungsdatum, die im DATEV-Stapel fehlen. Ein vollständiger xlsx-Leser (Formeln, Formate,
+ * Gebraucht wird nur `Daten.xlsx` mit den Sheets „Ausgaben“, „Kontobewegungen“ und „Rechnungen“: dort stehen
+ * Kategorie, Lieferant, Zahlungsdatum und Bankumsatz, die im DATEV-Stapel fehlen. Ein vollständiger xlsx-Leser (Formeln, Formate,
  * verbundene Zellen) wäre dafür zu viel. Gelesen werden Zellwerte, geteilte Zeichenketten
  * (`sharedStrings.xml`) und eingebettete Zeichenketten (`inlineStr`); die echte Datei schreibt Text
  * als `t="str"` und Zahlen als Zahl. Alles kommt als Text heraus, damit „0490“ seine führende Null
  * behält — Zahlen wandelt erst der Aufrufer, der ihre Bedeutung kennt.
  */
+
+/** Die entpackten Dateien einer xlsx-Datei: Pfad im Archiv → Bytes */
+export type XlsxFiles = Record<string, Uint8Array>;
 
 /** Eine Zeile als Objekt: Spaltenkopf der ersten Zeile → Wert der Zelle (leer, wenn nichts dasteht) */
 export type XlsxRow = Record<string, string>;
@@ -36,10 +38,10 @@ const parser = new XMLParser({
  * Liest ein Sheet als Liste von Zeilen, Schlüssel sind die Spaltenköpfe der ersten Zeile.
  * Gesucht wird das Sheet über seinen Namen in `xl/workbook.xml`. Fehlt es, ist das Ergebnis leer:
  * der Import läuft dann ohne die Zusatzangaben weiter, statt den Export abzulehnen.
+ * `files`: die Datei, einmal mit `unzipBegrenzt` und dem Budget des Exports entpackt (entpack-grenze.ts),
+ * damit mehrere Sheets sie nicht mehrfach vom Budget abziehen.
  */
-/** `budget`: das des Exports, in dem die Datei liegt (entpack-grenze.ts) */
-export function readXlsxSheet(bytes: Uint8Array, sheetName: string, budget?: EntpackBudget): XlsxRow[] {
-  const files = unzipBegrenzt(bytes, budget);
+export function readXlsxSheet(files: XlsxFiles, sheetName: string): XlsxRow[] {
   const path = sheetPathOf(files, sheetName);
   const sheetFile = path ? files[path] : undefined;
   if (!sheetFile) return [];

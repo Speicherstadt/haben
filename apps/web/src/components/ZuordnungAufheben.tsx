@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 /** Was die Rückfrage über die Zuordnung wissen muss */
 export type AufzuhebendeZuordnung = {
@@ -87,15 +88,14 @@ function AufhebenDialog({ ziel, onConfirm, onClose }: { ziel: AufzuhebendeZuordn
       {ziel.mitBeleg && <p>Ein mit dieser Zahlung ausgebuchter Rest wie Skonto wird mit aufgehoben.</p>}
       <Field label="Tag der Aufhebung" hint="die Aufhebung wirkt an diesem Tag, nicht rückwirkend" error={fehler} announceError>
         {(control) => (
-          <input
+          <DatumFeld
             {...control}
-            type="date"
             // Nur eine Hilfe für den Datumswähler; geprüft wird oben, weil die Attribute ohne <form> nicht greifen
             min={ziel.tag}
             max={heute}
             value={datum}
-            onChange={(event) => {
-              setDatum(event.target.value);
+            onChange={(wert) => {
+              setDatum(wert);
               setFehler(null);
             }}
           />

@@ -1,3 +1,4 @@
+import { sevObjectKey, sevObjectKeyOfVoucher } from "@haben/import";
 import { asc, between, eq, getTableColumns, inArray } from "drizzle-orm";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { db, schema } from "../../db/index.ts";
@@ -6,10 +7,12 @@ import { loadFile } from "../../storage.ts";
 import { effectiveAmount, effectiveContactName, effectiveDirection, effectivePayment, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 import { csv, type CsvValue, json, money } from "./csv.ts";
 import { FILE_STATE_LABELS, FILE_STATUS_LABELS, fileStatesForYear, latestFileStates, legacyFileStatus } from "./dateistand.ts";
+import { legacyBankFile } from "./export-legacy-bank.ts";
 import { EXTENSIONS, safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
+import { legacyTagsByObject } from "./sevdesk-zusatzdaten.ts";
 
 // Altbestand im Jahresarchiv: übernommene Belege, Zahlungen, DATEV-Buchungen, Originalexporte und Auftragskopien
 
@@ -25,9 +28,9 @@ const LEGACY_TYPE_LABELS: Record<string, string> = {
   purchasecreditnote: "Ausgabe-Gutschrift",
 };
 
-/** Ordner der Auftragsdokumente im Export: FastBill eigen, sevDesk und lokale Pakete wie bisher unter sevdesk/ */
-const orderFolder = (source: string) => (source === "fastbill" ? "fastbill" : "sevdesk");
-const orderLabel = (source: string) => (source === "fastbill" ? "FastBill-Angebot" : "sevdesk-Auftragsdokument");
+/** Ordner der Auftragsdokumente im Export: FastBill und MOCO eigen, sevDesk und lokale Pakete wie bisher unter sevdesk/ */
+const orderFolder = (source: string) => (source === "fastbill" || source === "moco" ? source : "sevdesk");
+const orderLabel = (source: string) => (source === "fastbill" ? "FastBill-Angebot" : source === "moco" ? "MOCO-Angebot" : "sevdesk-Auftragsdokument");
 
 /** Auftragskopien bleiben im Export von steuerwirksamen Altbelegen getrennt. */
 export async function* orderFiles(year: number, problems: string[]): AsyncGenerator<ArchiveFile> {
@@ -48,6 +51,7 @@ export async function* orderFiles(year: number, problems: string[]): AsyncGenera
     )
     .orderBy(asc(schema.legacyOrderFiles.createdAt), asc(schema.legacyOrderFiles.id));
   const byDocument = groupBy(files, (f) => f.orderId);
+  const tags = documents.some((d) => d.source === "sevdesk") ? await legacyTagsByObject() : new Map<string, string[]>();
   const rows = new Map<string, CsvValue[][]>();
   for (const document of documents) {
     const folder = orderFolder(document.source);
@@ -86,22 +90,26 @@ export async function* orderFiles(year: number, problems: string[]): AsyncGenera
         document.externalId,
         attached.map((f) => f.sha256).join(" | "),
         attached.map((f) => `${f.origin}: ${f.filename}`).join(" | "),
+        document.source === "sevdesk" ? (tags.get(sevObjectKey("Order", document.externalId)) ?? []).join(" | ") : "",
       ]);
   }
   for (const [folder, folderRows] of rows) {
     yield {
       path: `${folder}/auftraege.csv`,
-      content: csv(["Datum", "Art", "Nummer", "Kontakt", "Quellstatus", "Währung", "Netto", "Steuer", "Brutto", "Quell-ID", "SHA-256", "Dateien"], folderRows),
+      content: csv(
+        ["Datum", "Art", "Nummer", "Kontakt", "Quellstatus", "Währung", "Netto", "Steuer", "Brutto", "Quell-ID", "SHA-256", "Dateien", "Tags"],
+        folderRows,
+      ),
       compress: true,
     };
   }
 }
 
-/** Übernommene Belege aus Lexoffice, sevDesk und den anderen Quellen samt Dateistand, Zahlungen, DATEV-Stapel und Originalen */
-export async function* legacyFiles(year: number, problems: string[]): AsyncGenerator<ArchiveFile> {
+/** Übernommene Belege aus Lexoffice, sevDesk und den anderen Quellen samt Dateistand, Zahlungen, Bankumsätzen, DATEV-Stapel und Originalen */
+export async function* legacyFiles(year: number, problems: string[], importsUntil?: Date): AsyncGenerator<ArchiveFile> {
   const usedPaths = new Set<string>();
   yield* voucherArchiveFiles(year, problems, usedPaths);
-  for (const file of [fileStatesFile, paymentsFile, datevBookingsFile]) {
+  for (const file of [fileStatesFile, paymentsFile, (y: number) => legacyBankFile(y, importsUntil), datevBookingsFile]) {
     const content = await file(year);
     if (content) yield content;
   }
@@ -146,6 +154,8 @@ async function* voucherArchiveFiles(year: number, problems: string[], usedPaths:
     : [];
   const filesByVoucher = groupBy(files, (f) => f.voucherId);
   const fileStates = await latestFileStates(vouchers.map((v) => v.id));
+  // Tags aus sevDesk (#2377), nur Archiv; Haben hat noch keine eigenen
+  const tags = vouchers.some((v) => v.source === "sevdesk") ? await legacyTagsByObject() : new Map<string, string[]>();
   const rows: CsvValue[][] = [];
   for (const voucher of vouchers) {
     const paths: string[] = [];
@@ -164,7 +174,11 @@ async function* voucherArchiveFiles(year: number, problems: string[], usedPaths:
         );
       }
     }
-    rows.push(voucherRow(voucher, paths, filesByVoucher.get(voucher.id) ?? [], fileStates.get(voucher.id) ?? null));
+    const key = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
+    rows.push([
+      ...voucherRow(voucher, paths, filesByVoucher.get(voucher.id) ?? [], fileStates.get(voucher.id) ?? null),
+      (key ? (tags.get(key) ?? []) : []).join(" | "),
+    ]);
   }
   if (vouchers.length > 0) {
     yield {
@@ -191,6 +205,7 @@ async function* voucherArchiveFiles(year: number, problems: string[], usedPaths:
           "Lexoffice-ID",
           "Quelle",
           "Dateistand",
+          "Tags",
         ],
         rows,
       ),

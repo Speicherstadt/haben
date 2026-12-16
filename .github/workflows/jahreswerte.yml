@@ -1,19 +1,27 @@
 name: Jahreswerte prüfen
 
-# Wie Renovate, aber für amtliche Werte: beobachtet BMF-Steuerrechner (Lohnsteuer-PAP, Einkommensteuertarif),
+# Wie Renovate, aber für amtliche Werte: beobachtet BMF-Steuerrechner (Lohnsteuer-PAP),
 # gesetze-im-internet.de (Sozialversicherungsrechengrößen, Normen in scripts/jahreswerte/normen.json), download.elster.de
-# (ERiC) und den DATEV-Shop (SKR03/SKR04) und öffnet je Befund ein Issue mit dem Label „jahreswerte“. Ein offenes Issue
-# mit derselben Kennung bekommt kein zweites, bei geändertem Befund einen Kommentar. Eine Quelle, die nicht antwortet,
-# ist nur eine Warnung. Was dann zu tun ist: docs/entwicklung.md, „Jahreswerte“, die Schritte im Skill jahreswerte.
+# (ERiC, Finanzamtsliste) und den DATEV-Shop (SKR03/SKR04) und öffnet je Befund ein Issue mit dem Label „jahreswerte“. Ein offenes Issue
+# mit derselben Kennung bekommt kein zweites, bei geändertem Befund einen Kommentar. Eine Quelle, die nicht antwortet oder
+# sich nicht lesen lässt, ist nur eine Warnung; eine Norm, die auch im vorigen Lauf nicht antwortete, ein Befund (Artefakt jahreswerte-stand).
+# Was dann zu tun ist: docs/entwicklung.md, „Jahreswerte“, die Schritte im Skill jahreswerte.
+# gesetze-im-internet.de lässt GitHub-Runner nicht durch (#2329): Die Seiten von dort kommen aus dem Spiegel
+# Speicherstadt/haben-normen, den ein Job außerhalb von GitHub täglich schreibt; gelesen mit scripts/jahreswerte/spiegel.ts
+# (#2338, docs/entwicklung.md, „Jahreswerte“).
 on:
   schedule:
     # Montags früh (UTC); der BMF veröffentlicht den PAP meist im November, die SV-Werte erscheinen im November
     - cron: "23 4 * * 1"
+    # Am 1. Dezember: ab dann meldet der Lauf fehlende Werte des nächsten Jahres (scripts/jahreswerte/jahresbeginn.ts)
+    - cron: "23 6 1 12 *"
   workflow_dispatch:
 
 permissions:
   contents: read
   issues: write
+  # Artefakt jahreswerte-stand des vorigen Laufs herunterladen
+  actions: read
 
 concurrency:
   group: jahreswerte
@@ -29,6 +37,34 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun scripts/jahreswerte/pruefen.ts
+      # Fehlt der Spiegel, zählen die Seiten von gesetze-im-internet.de als unerreichbar; der Lauf prüft den Rest
+      - uses: actions/checkout@v7
+        continue-on-error: true
+        with:
+          repository: Speicherstadt/haben-normen
+          path: normen-spiegel
+          persist-credentials: false
+      # Welche Normen der letzte Lauf desselben Branches mit Stand nicht erreicht hat; ohne Artefakt oder wenn die API
+      # nicht antwortet, gilt: keine
+      - name: Stand des vorigen Laufs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lauf=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jahreswerte-stand&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == env.GITHUB_REF_NAME)][0].workflow_run.id // empty') || lauf=""
+          if [ -n "$lauf" ]; then
+            gh run download "$lauf" --repo "$GITHUB_REPOSITORY" --name jahreswerte-stand --dir "$RUNNER_TEMP/jahreswerte-vorher" || echo "Lauf $lauf hat keinen Stand"
+          fi
+      - run: bun scripts/jahreswerte/pruefen.ts --stand-vorher "$RUNNER_TEMP/jahreswerte-vorher/stand.json" --stand "$RUNNER_TEMP/jahreswerte-stand/stand.json" --spiegel normen-spiegel
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Auch wenn das Anlegen der Issues scheitert: Das Skript schreibt den Stand vorher
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jahreswerte-stand
+          path: ${{ runner.temp }}/jahreswerte-stand/stand.json
+          retention-days: 30
+          if-no-files-found: ignore
+          # Beim Wiederholen eines Laufs gibt es das Artefakt schon
+          overwrite: true

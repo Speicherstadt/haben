@@ -1,7 +1,4 @@
 import {
-  BASE_RATE_LIMITS,
-  kleinunternehmerAm,
-  type KleinunternehmerStand,
   BUNDESLAENDER,
   BELEGKATEGORIEN,
   eigenerSatz,
@@ -11,22 +8,33 @@ import {
   RECHTSFORM_KEYS,
   privatZulaessig,
   legalInfoGaps,
-  MAX_DUNNING_FEE,
   skontoProblem,
   skontoStufenSchema,
   toElsterSteuernummer,
   SteuernummerError,
   type Versteuerung,
-  inBasisPoints,
-  inCents,
-  inProzent,
+  isKapitalgesellschaft,
   type Cents,
 } from "@haben/core";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
+import { mahnwesenEingabe } from "../../db/jsonb.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { today } from "../../today.ts";
+import { UserError } from "../../errors.ts";
+import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
+
+/**
+ * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
+ * Zusage aus docs/einrichtung.md gilt auch für die API. 81,639 wird abgelehnt, nicht zu 81,64.
+ */
+const prozentZweiStellen = z
+  .number()
+  .min(0)
+  .max(100)
+  .refine((wert) => Math.abs(wert * 100 - Math.round(wert * 100)) < 1e-9, {
+    message: "Höchstens zwei Nachkommastellen; Haben rundet eine Vorgabe nicht selbst.",
+  });
 
 export const companySchema = z
   .object({
@@ -58,6 +66,8 @@ export const companySchema = z
         .trim()
         .regex(/^DE\d{9}$/, "USt-IdNr. hat die Form DE123456789"),
     ]),
+    /** WEEE-Reg.-Nr. (§ 6 ElektroG); leer = keine, fehlt = unverändert */
+    weeeNummer: z.string().trim().max(40).optional(),
     finanzamt: z.string().trim().max(200),
     bundesland: z.enum(Object.keys(BUNDESLAENDER) as [keyof typeof BUNDESLAENDER, ...(keyof typeof BUNDESLAENDER)[]]).nullable(),
     versteuerung: z.enum(["ist", "soll"]),
@@ -114,6 +124,12 @@ export const companySchema = z
       .optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),
+    /** Regelbesteuerung ab (#2772), nur ohne Kleinunternehmer; fehlt = unverändert, null = ab dem Tag der Umstellung */
+    regelbesteuerungAb: z.iso
+      .date()
+      .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
+      .nullable()
+      .optional(),
     foundedOn: z.iso
       .date()
       .refine((date) => date >= "0001-01-01", "Das Gründungsdatum ist ungültig.")
@@ -124,23 +140,11 @@ export const companySchema = z
     /** Anlage EÜR: Gewerbebetrieb oder selbständige (freiberufliche) Arbeit und Art des Betriebs */
     einkunftsart: z.enum(["gewerbe", "selbstaendig"]).nullable().default(null),
     taetigkeit: z.string().trim().max(100).default(""),
+    /** Tageskurs statt der monatlichen USt-Umrechnungskurse, wenn das Finanzamt es gestattet hat; fehlt = unverändert (die Firmendaten schicken ihn nicht, er steht unter Fremdwährung, setTageskurs) */
+    tageskurs: z.boolean().optional(),
     /** Vorgabe für den Privatanteil je Belegkategorie in Prozent */
-    /** Tageskurs statt der monatlichen USt-Umrechnungskurse, wenn das Finanzamt es gestattet hat */
-    tageskurs: z.boolean().default(false),
-    privateShares: z.partialRecord(z.enum(BELEGKATEGORIEN), inProzent(z.number().int().min(0).max(100))).default({}),
-    dunning: z
-      .object({
-        baseRate: inBasisPoints(z.number().int().min(BASE_RATE_LIMITS.min).max(BASE_RATE_LIMITS.max)).nullable(),
-        fees: z.object({
-          "1": inCents(z.number().int().min(0).max(MAX_DUNNING_FEE)),
-          "2": inCents(z.number().int().min(0).max(MAX_DUNNING_FEE)),
-          "3": inCents(z.number().int().min(0).max(MAX_DUNNING_FEE)),
-        }),
-        deadlineDays: z.number().int().min(1).max(60),
-        /** Basiszinssatz zum 1. Januar und 1. Juli bei der Bundesbank abrufen (opt-in); fehlt = unverändert */
-        autoBaseRate: z.boolean().optional(),
-      })
-      .default({ baseRate: null, fees: { "1": 0, "2": 0, "3": 0 }, deadlineDays: 10 }),
+    privateShares: z.partialRecord(z.enum(BELEGKATEGORIEN), prozentZweiStellen).default({}),
+    dunning: mahnwesenEingabe.default({ baseRate: null, fees: { "1": 0, "2": 0, "3": 0 }, deadlineDays: 10 }),
   })
   // Eine Kapitalgesellschaft hat kein Privat: privat Genutztes ist dort Arbeitslohn oder verdeckte Gewinnausschüttung
   .refine((c) => privatZulaessig(c.rechtsform) || Object.values(c.privateShares).every((share) => !share), {
@@ -195,117 +199,82 @@ export async function versteuerungForYear(year: number, q: Db | Tx = db): Promis
   return (await loadCompany(q)).versteuerung;
 }
 
-/**
- * Kleinunternehmer (§ 19 UStG) an einem Tag, nach dem Änderungsprotokoll der Firmendaten. Liefert eine Funktion
- * Datum (JJJJ-MM-TT, deutsche Zeit) → Status am Ende dieses Tages; vor dem ersten Eintrag gilt der erste bekannte
- * fachlich gespeicherte Stand. Unbenutzte technische Vorgaben zählen nicht als Regelbesteuerung. Einschalten geht nur,
- * solange im Jahr nichts gebucht ist (auswertungen/settings-guard.ts), ausschalten jederzeit.
- *
- * Für alles, was frühere Zeiträume betrifft: Wer zum Jahreswechsel auf Kleinunternehmer umstellt, schuldet die
- * Voranmeldung für Dezember und die Umsatzsteuererklärung des Vorjahres trotzdem.
- */
-export async function kleinunternehmerHistory(q: Db | Tx = db): Promise<(date: string) => boolean> {
-  const stand = await kleinunternehmerStand(q);
-  return (date) => kleinunternehmerAm(stand, date);
-}
-
-/** Die Änderungen aus dem Protokoll als Daten, etwa für Formulare, die den Stand an einem gewählten Tag brauchen */
-export async function kleinunternehmerStand(q: Db | Tx = db): Promise<KleinunternehmerStand> {
-  const rows = await q
-    .select({
-      seq: schema.auditLog.seq,
-      at: schema.auditLog.at,
-      actor: schema.auditLog.actor,
-      action: schema.auditLog.action,
-      oldValue: schema.auditLog.oldValue,
-      newValue: schema.auditLog.newValue,
-    })
-    .from(schema.auditLog)
-    .where(eq(schema.auditLog.tableName, "company"))
-    .orderBy(schema.auditLog.seq);
-  // Alte Snapshots ohne Kennzeichnung bleiben konservativ erhalten. Neue Verwaltungsupdates bestätigen
-  // keine Besteuerungsart; tatsächliche Statusänderungen (auch Übernahmen) bleiben fachlich wirksam.
-  const settings = rows.filter((r) => {
-    const after = r.newValue as Record<string, unknown> | null;
-    const before = r.oldValue as Record<string, unknown> | null;
-    if (typeof after?.kleinunternehmer !== "boolean") return false;
-    if (!Object.hasOwn(after, "firmendaten_gespeichert_at")) return true;
-    return (
-      r.action === "INSERT" ||
-      after.kleinunternehmer !== before?.kleinunternehmer ||
-      (after.firmendaten_gespeichert_at !== null && after.firmendaten_gespeichert_at !== before?.firmendaten_gespeichert_at)
-    );
-  });
-  const firstSetting = settings.find(
-    (r) => !defaultCompanyAudit(r) && typeof (r.newValue as { kleinunternehmer?: unknown } | null)?.kleinunternehmer === "boolean",
-  );
-  // Wer bereits vor der Firmeneinrichtung gebucht oder übermittelt hat, hat die Vorgaben fachlich verwendet.
-  // Nach Kettenposition vergleichen: Mehrere Schritte in einer Transaktion haben denselben Zeitstempel.
-  const [used] =
-    firstSetting && rows.some(defaultCompanyAudit)
-      ? await q
-          .select({ seq: schema.auditLog.seq })
-          .from(schema.auditLog)
-          .where(
-            and(
-              lt(schema.auditLog.seq, firstSetting.seq),
-              sql`(${schema.auditLog.tableName} in ('journal_entries', 'cash_entries')
-        or (${schema.auditLog.tableName} = 'invoices' and ${schema.auditLog.newValue}->>'status' = 'final')
-        or (${schema.auditLog.tableName} = 'documents' and ${schema.auditLog.newValue}->>'status' = 'gebucht')
-        or (${schema.auditLog.tableName} = 'vat_returns' and ${schema.auditLog.newValue}->>'status' = 'sent'))`,
-            ),
-          )
-          .limit(1)
-      : [];
-  const aenderungen = settings.flatMap((r) => {
-    const snapshot = r.newValue as { kleinunternehmer?: unknown; name?: unknown } | null;
-    const value = snapshot?.kleinunternehmer;
-    // Nur die unbestätigte Erstanlage auslassen, keine bestätigte Einstellung und keinen späteren Wechsel.
-    if (!used && defaultCompanyAudit(r)) return [];
-    return typeof value === "boolean" ? [{ date: today(r.at), value }] : [];
-  });
-  return { aenderungen, aktuell: (await loadCompany(q)).kleinunternehmer };
-}
-
-function defaultCompanyAudit(row: { actor: string | null; action: string; newValue: unknown }): boolean {
-  const snapshot = row.newValue as Record<string, unknown> | null;
-  if (row.action !== "INSERT" || snapshot?.kleinunternehmer !== false) return false;
-  if (Object.hasOwn(snapshot, "firmendaten_gespeichert_at")) return snapshot.firmendaten_gespeichert_at === null;
-  return row.actor === "system:setup" && snapshot.name === "";
-}
-
 /** Letzter Tag eines Monats, JJJJ-MM-TT */
 export function lastDayOfMonth(year: number, month: number): string {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
-/** Kleinunternehmer in einem Voranmeldungszeitraum: Stand am Monatsende */
-export async function kleinunternehmerForMonth(year: number, month: number, q: Db | Tx = db): Promise<boolean> {
-  return (await kleinunternehmerHistory(q))(lastDayOfMonth(year, month));
+export { COMPANY_FIELD_LABEL, type CompanyField };
+
+/** Leere Felder, ohne die keine Voranmeldung und keine Erklärung an das Finanzamt geht */
+export function missingCompanyFields(company: Company): Exclude<CompanyField, "einkunftsart" | "taetigkeit">[] {
+  const felder: Exclude<CompanyField, "einkunftsart" | "taetigkeit">[] = [];
+  if (!company.name) felder.push("name");
+  if (!company.strasse || !company.plz || !company.ort) felder.push("anschrift");
+  if (!company.bundesland) felder.push("bundesland");
+  if (!company.steuernummer) felder.push("steuernummer");
+  return felder;
 }
 
-/** Kleinunternehmer am Ende eines Jahres: dann für das ganze Jahr (einschalten geht nur vor der ersten Buchung) */
-export async function kleinunternehmerForYear(year: number): Promise<boolean> {
-  return (await kleinunternehmerHistory())(`${year}-12-31`);
+/**
+ * Leere Felder, die erst die Jahreserklärung braucht: Einkunftsart für die Anlage EÜR (nicht bei GmbH und UG) und Art
+ * des Betriebs, bei GmbH und UG der Gegenstand des Unternehmens für die Gewerbesteuererklärung.
+ */
+export function missingAnnualFields(company: Company): CompanyField[] {
+  return [
+    ...(company.einkunftsart || isKapitalgesellschaft(company.rechtsform) ? [] : ["einkunftsart" as const]),
+    ...(company.taetigkeit.trim() ? [] : ["taetigkeit" as const]),
+  ];
 }
 
-/** Was fehlt, bevor eine Voranmeldung gesendet werden kann. */
-export function companyIssues(company: Company): string[] {
-  const issues: string[] = [];
-  if (!company.name) issues.push("Name fehlt");
-  if (!company.strasse || !company.plz || !company.ort) issues.push("Anschrift unvollständig");
-  if (!company.bundesland) issues.push("Bundesland fehlt");
-  if (!company.steuernummer) {
-    issues.push("Steuernummer fehlt");
-  } else if (company.bundesland) {
-    try {
-      toElsterSteuernummer(company.steuernummer, company.bundesland);
-    } catch (error) {
-      if (error instanceof SteuernummerError) issues.push(error.message);
-      else throw error;
-    }
+/** Was an einer eingetragenen Steuernummer nicht stimmt; null, solange sie fehlt oder das Bundesland fehlt */
+export function taxNumberIssue(company: Company): string | null {
+  if (!company.steuernummer || !company.bundesland) return null;
+  try {
+    toElsterSteuernummer(company.steuernummer, company.bundesland);
+    return null;
+  } catch (error) {
+    if (error instanceof SteuernummerError) return error.message;
+    throw error;
   }
-  return issues;
+}
+
+/**
+ * Was in den Firmendaten fehlt, als ganze Sätze: einer für alle leeren Felder, einer für eine Steuernummer, die nicht
+ * passt. Eine Seite zeigt so einen Hinweis mit einem Link statt einer Zeile je Feld. `weitere` sind leere Felder,
+ * die nur die jeweilige Erklärung braucht, etwa Einkunftsart und Art des Betriebs für die Anlage EÜR. `ohne` lässt
+ * Felder weg, die ein Vorgang nicht braucht (die Anschrift beim Ändern der Bankverbindung), `zusaetzlich` nennt leere
+ * Angaben ohne eigenen Sprung ins Feld mit ihrer Beschriftung, etwa das Finanzamt für die Lohnsteuerbescheinigung.
+ */
+export function companyIssueSentences(
+  company: Company,
+  weitere: CompanyField[] = [],
+  optionen: { ohne?: CompanyField[]; zusaetzlich?: string[] } = {},
+): string[] {
+  return companyIssuesWithField(company, weitere, optionen).map(({ text }) => text);
+}
+
+/**
+ * Wie `companyIssueSentences`, dazu je Satz das Feld, in das ein Link springt: das erste leere, bei der Steuernummer
+ * sie selbst. Nennt der Satz nur Angaben aus `zusaetzlich`, gibt es kein Feld.
+ */
+export function companyIssuesWithField(
+  company: Company,
+  weitere: CompanyField[] = [],
+  { ohne = [], zusaetzlich = [] }: { ohne?: CompanyField[]; zusaetzlich?: string[] } = {},
+): { text: string; feld?: CompanyField }[] {
+  const felder = [...missingCompanyFields(company), ...weitere].filter((feld) => !ohne.includes(feld));
+  const namen = [...felder.map((feld) => COMPANY_FIELD_LABEL[feld]), ...zusaetzlich];
+  const fehler = taxNumberIssue(company);
+  return [
+    ...(namen.length > 0 ? [{ text: missingSentence(namen), ...(felder[0] && { feld: felder[0] }) }] : []),
+    ...(fehler ? [{ text: `Steuernummer in den Firmendaten: ${fehler}`, feld: "steuernummer" as const }] : []),
+  ];
+}
+
+/** „In den Firmendaten fehlen Firmenname, Anschrift und Steuernummer.“ */
+function missingSentence(felder: string[]): string {
+  return `In den Firmendaten ${felder.length === 1 ? "fehlt" : "fehlen"} ${joinWithAnd(felder)}.`;
 }
 
 /** Was auf einer Rechnung als Absender fehlt (§ 14 UStG und Zahlungsangaben). */
@@ -341,6 +310,27 @@ export async function setMindestbestand(actor: string, mindestbestand: Cents | n
   await withActor(actor, (tx) => tx.update(schema.company).set({ mindestbestand, updatedAt: new Date() }).where(eq(schema.company.id, 1)));
 }
 
+/**
+ * Tageskurs statt der monatlichen USt-Umrechnungskurse (§ 16 Abs. 6 UStG, nur mit Gestattung des Finanzamts), Einstellungen › Fremdwährung (#2459).
+ * Gesperrt wird er nie: `settings-guard.ts` kennt ihn nicht.
+ */
+export async function setTageskurs(actor: string, tageskurs: boolean): Promise<void> {
+  await loadCompany();
+  await withActor(actor, (tx) => tx.update(schema.company).set({ tageskurs, updatedAt: new Date() }).where(eq(schema.company.id, 1)));
+}
+
+/**
+ * Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen (#497), vorerst nur in GmbH und UG. Ausschalten blendet
+ * sie nur aus: Die Sphären der Kostenstellen bleiben fest, damit gebuchte Zeilen in ihrer Sphäre bleiben.
+ */
+export async function setSphaeren(actor: string, sphaeren: boolean): Promise<void> {
+  await withActor(actor, async (tx) => {
+    const company = await loadCompany(tx);
+    if (sphaeren && !isKapitalgesellschaft(company.rechtsform)) throw new UserError("Sphären gibt es vorerst nur für eine GmbH oder UG.");
+    await tx.update(schema.company).set({ sphaeren, updatedAt: new Date() }).where(eq(schema.company.id, 1));
+  });
+}
+
 /** Lohn in der Liquiditätsvorschau (#1381): null = automatisch, true bzw. false ausdrücklich */
 export async function setLiquiditaetLohn(actor: string, liquiditaetLohn: boolean | null): Promise<void> {
   await loadCompany();
@@ -370,8 +360,8 @@ export async function offeneFragenErledigt(tx: Tx): Promise<void> {
 }
 
 /**
- * Bereiche ohne Menüpunkt (#266). Nur die Navigation: Daten, Buchungen und Links bleiben, deshalb ohne Sperre. Die
- * gültigen Namen prüft der Aufrufer (lib/bereiche.ts); gespeichert wird sortiert und ohne Doppelte.
+ * Ausgeblendete Menüpunkte und Funktionen (#266). Nur die Navigation: Daten, Buchungen und Links bleiben, deshalb ohne
+ * Sperre. Die gültigen Namen prüft der Aufrufer (lib/bereiche.ts); gespeichert wird sortiert und ohne Doppelte.
  */
 export async function saveBereiche(actor: string, ausgeblendet: readonly string[]): Promise<void> {
   await withActor(actor, (tx) => setEinrichtung(tx, { ausgeblendeteBereiche: [...new Set(ausgeblendet)].sort() }));

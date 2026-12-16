@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
   });
 
   async function setup(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, corporate_tax_inputs,
+    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, iab_abzuege, corporate_tax_inputs,
       elster_certificates, company cascade`;
     await sql.begin(async (tx) => {
       for (const table of ["year_closings", "annual_submissions"]) {
@@ -67,6 +67,71 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
     anteil: 10_000,
     geaendert: false,
   };
+
+  it.each(["gmbh", "ug"] as const)(
+    "uebernimmt den IAB bei %s in KSt und GewSt",
+    async (rechtsform) => {
+      await setup("SKR03", "soll");
+      await sql`update company set rechtsform = ${rechtsform}`;
+      await book("2025-03-01", [
+        ["1200", 4_000_000, 0],
+        ["8400", 0, 4_000_000],
+      ]);
+      const { iabErfassen, iabRestZuruecknehmen } = await import("../buchhaltung/iab.ts");
+      const abzug = await iabErfassen(actor, {
+        art: "neu",
+        jahr: 2025,
+        betrag: 500_000,
+        kosten: 1_000_000,
+        gewinn: 4_000_000,
+        bestandVollstaendig: true,
+      });
+      await kst.saveKapgAngaben(actor, 2025, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+      await kst.saveKapgErklaerungAngaben(actor, 2025, { anteilseigner: [anteilseigner] });
+      for (const form of ["kst", "gewst"] as const) {
+        const result = await erklaerung.submitKapg(actor, form, 2025, new EricGeprueftClient(), { kind: "validate", today });
+        expect(result.ok).toBe(true);
+      }
+      const protokoll = await sql`select form, request_xml from annual_submissions`;
+      expect(protokoll.find((row) => row.form === "kst")?.request_xml).toContain("<E8002602>5000</E8002602>");
+      expect(protokoll.find((row) => row.form === "gewst")?.request_xml).toContain("<E4001703>35000</E4001703>");
+      await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+        select form, year, 'send', ok, code, message, figures, request_xml, response_xml, server_response_xml
+        from annual_submissions where kind = 'validate'`;
+      const options = { kind: "validate" as const, today, berichtigung: true };
+      await expect(erklaerung.submitKapg(actor, "kst", 2025, new EricGeprueftClient(), options)).rejects.toThrow(/keine Änderung durch IAB oder Sonder-AfA/);
+      await iabRestZuruecknehmen(actor, abzug.id);
+      for (const form of ["kst", "gewst"] as const) {
+        expect((await erklaerung.submitKapg(actor, form, 2025, new EricGeprueftClient(), options)).ok).toBe(true);
+      }
+      const berichtigungen = await sql`select form, request_xml from annual_submissions where corrects_id is not null`;
+      expect(berichtigungen.find((row) => row.form === "kst")?.request_xml).not.toContain("<E8002602>");
+      expect(berichtigungen.find((row) => row.form === "gewst")?.request_xml).toContain("<E4001703>40000</E4001703>");
+    },
+    30_000,
+  );
+
+  it("übernimmt Sonder-AfA in die Steuerberechnung und in beide Erklärungen", async () => {
+    await setup("SKR03", "soll");
+    await book("2025-03-01", [
+      ["1200", 4_000_000, 0],
+      ["8400", 0, 4_000_000],
+    ]);
+    const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
+      values ('Maschine', 'sonstiges', 'linear', '0490', '2025-01-01', 1000000, 120) returning id`;
+    const { updateAsset, bookDepreciation } = await import("../buchhaltung/assets.ts");
+    await updateAsset(actor, anlage!.id, { name: "Maschine", specialDepreciation: [{ year: 2025, amount: 200_000 }] });
+    await bookDepreciation(actor, 2025, today);
+    await kst.saveKapgAngaben(actor, 2025, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+    await kst.saveKapgErklaerungAngaben(actor, 2025, { anteilseigner: [anteilseigner] });
+    expect((await kst.kapgSteuernJahr(2025))?.steuern).toMatchObject({ zvE: 3_700_000, gewerbeertrag: 3_700_000 });
+    for (const form of ["kst", "gewst"] as const) {
+      expect((await erklaerung.submitKapg(actor, form, 2025, new EricGeprueftClient(), { kind: "validate", today })).ok).toBe(true);
+    }
+    const protokoll = await sql`select form, request_xml from annual_submissions`;
+    expect(protokoll.find((row) => row.form === "kst")?.request_xml).toContain("<E8002001>37000</E8002001>");
+    expect(protokoll.find((row) => row.form === "gewst")?.request_xml).toContain("<E4001703>37000</E4001703>");
+  });
 
   describe.each([
     [
@@ -239,7 +304,6 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
           validate: client.validate.bind(client),
           send: client.send.bind(client),
           fetchPostfach: client.fetchPostfach.bind(client),
-          fetchBelege: client.fetchBelege.bind(client),
         };
         const send = () => erklaerung.submitKapg(actor, "kst", 2025, realClient, { kind: "send", pin: "1234", herstellerId: "12345", today });
         await expect(send()).rejects.toThrow("Das Jahr 2025 ist noch nicht abgeschlossen.");
@@ -251,7 +315,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
           values ('gewst', 2025, 'send', false, 610301202, 'abgelehnt', '{}', '', '', '', '2026-01-05T09:00:00Z')`;
         const [gesendet] = await sql`select to_json(created_at) #>> '{}' as zeit from annual_submissions where form = 'kst' and kind = 'send' and ok`;
         const nachSendung = await erklaerung.kapgErklaerungen(2025, today);
-        expect(nachSendung?.kst.sent).toEqual({ createdAt: new Date(gesendet!.zeit) });
+        expect(nachSendung?.kst.sent).toMatchObject({ createdAt: new Date(gesendet!.zeit) });
         expect(nachSendung?.gewst.sent).toBeNull();
 
         // Die Gewerbesteuer gab die Steuerberatung ab (#2174): vermerkt, steht im Stand, und Senden aus Haben ist danach abgelehnt
@@ -274,6 +338,17 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
       },
       60_000,
     );
+  });
+
+  it("fehlende Firmendaten in einem Satz, die Gewerbesteuer mit dem Gegenstand des Unternehmens", async () => {
+    await setup("SKR04", "ist");
+    await sql`update company set steuernummer = '', taetigkeit = ''`;
+    const stand = await erklaerung.kapgErklaerungen(2025, today);
+    const firma = (issues: { bereich?: string; text: string }[] = []) => issues.filter((i) => i.bereich === "firma").map((i) => i.text);
+    expect(firma(stand?.kst.issues)).toEqual(["In den Firmendaten fehlt Steuernummer."]);
+    expect(firma(stand?.gewst.issues)).toEqual(["In den Firmendaten fehlen Steuernummer und Art des Betriebs."]);
+    // „Zu den Firmendaten“ springt ins erste leere Feld
+    expect(stand?.gewst.issues.find((i) => i.bereich === "firma")?.feld).toBe("steuernummer");
   });
 
   it("Einzelunternehmen haben diese Erklärungen nicht", async () => {

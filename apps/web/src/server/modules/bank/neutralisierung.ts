@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { bankDuplicateProposalEligibleSql, bankNeutralizedSql, bankNotPrivateMarkedSql, bankOpenAmountSql, bankPrivateMarkedSql } from "../../db/bank-open.ts";
@@ -76,6 +76,14 @@ export async function reverseNeutralization(actor: string, id: string): Promise<
       .from(schema.bankNeutralizations)
       .where(eq(schema.bankNeutralizations.reversesId, id));
     if (already) throw new NeutralizationError("Die Verrechnung ist bereits aufgehoben.");
+    // Storno eines Umsatzes von Hand (#1867): aufgehoben stünde der Fehler wieder offen da; der Trigger lehnt es ebenso ab
+    const [storno] = await tx
+      .select({ id: schema.bankManualEntries.id })
+      .from(schema.bankManualEntries)
+      .where(
+        and(inArray(schema.bankManualEntries.transactionId, [row.transactionId, row.counterTransactionId]), isNotNull(schema.bankManualEntries.reversesId)),
+      );
+    if (storno) throw new NeutralizationError("Ein Storno lässt sich nicht aufheben; trag den Umsatz neu ein.");
     await tx.insert(schema.bankNeutralizations).values({
       transactionId: row.transactionId,
       counterTransactionId: row.counterTransactionId,

@@ -52,8 +52,9 @@ describe.skipIf(!testDatabaseUrl)("Stripe-Abruf nach dem CSV-Export (Postgres)",
   });
 
   it("verbindet einen früheren CSV-Import mit der Kennung, statt die Umsätze neu anzulegen", async () => {
-    await stripe.saveStripeConnection(actor, { apiKey: "rk_live_abcdefghijklmnop", fetchFrom: "2019-01-01" });
+    // Vor der Verbindung anlegen: sonst legt sie ein eigenes Konto an, und der Import landete je nach Reihenfolge im falschen
     await sql`insert into bank_accounts (name, purpose, provider, ledger_index) values ('Stripe', 'zahlungsdienstleister', 'stripe', 3)`;
+    await stripe.saveStripeConnection(actor, { apiKey: "rk_live_abcdefghijklmnop", fetchFrom: "2019-01-01" });
     const konto = (await sql`select id from bank_accounts where provider = 'stripe'`)[0]!.id as string;
     const csvImport = await bank.importStatement(actor, { bytes: csv(), filename: "balance-history.csv" }, konto);
     expect(csvImport.added).toBe(10);

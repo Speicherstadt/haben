@@ -48,7 +48,7 @@ function cents(value: string | number | null | undefined): Cents {
   return lexToCents(sevNumber(value));
 }
 
-function refId(ref: { id: string | number } | null | undefined): string | null {
+export function refId(ref: { id?: string | number | null } | null | undefined): string | null {
   return ref?.id == null || ref.id === "" ? null : String(ref.id);
 }
 

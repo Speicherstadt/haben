@@ -1,7 +1,7 @@
 import type { LstbWerte } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildLstbAusdruckPdf, lstbAusdruckPdfData, type LstbAusdruckDocument } from "./lohnsteuerbescheinigung.ts";
-import { draftLayers } from "./test-pdf.ts";
+import { draftLayers, lesbar } from "./test-pdf.ts";
 
 /** Ausdruck nach dem amtlichen Muster 2026 (BMF-Schreiben vom 29.8.2025): Zeilen, Kopf, Merkmale, Entwurf */
 
@@ -124,5 +124,14 @@ describe("lstbAusdruckPdfData", () => {
   it("der Entwurf trägt den Vermerk über dem Inhalt, der übermittelte Ausdruck keinen", async () => {
     expect((await draftLayers(buildLstbAusdruckPdf({ ...doc, uebermittlung: null }))).every((l) => l.marked && l.overContent)).toBe(true);
     expect((await draftLayers(buildLstbAusdruckPdf(doc))).some((l) => l.marked)).toBe(false);
+  });
+
+  it("Titel mit Untertitel oder Entwurfsvermerk als Überschrift H1, der Titel im Fenster (#2399, #2497)", async () => {
+    for (const d of [doc, { ...doc, uebermittlung: null }]) {
+      const { h1, fenstertitel } = await lesbar(buildLstbAusdruckPdf(d));
+      expect(fenstertitel).toBe(true);
+      expect(h1).toHaveLength(1);
+      expect(h1[0]).toContain(lstbAusdruckPdfData(d).title);
+    }
   });
 });

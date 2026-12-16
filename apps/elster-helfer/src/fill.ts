@@ -17,8 +17,8 @@
  * Umsatzsteuervoranmeldung/Kz81". Gesperrte Felder, die Mein ELSTER selbst rechnet (Steuer zu Kz 81, Kz 83), vergleicht
  * die Erweiterung nur mit Haben.
  *
- * Die Einkommensteuer führt Anlagen je Person (Anlage S, N, Vorsorgeaufwand); Werte einer Person trägt die
- * Erweiterung nur auf deren Anlage ein. Vorbefüllte Werte (etwa aus dem Vorjahr) überschreibt sie nur, wenn der Nutzer
+ * Die Einkommensteuer führt Anlagen je Person (Anlage S und G); Haben liefert nur den Gewinn der steuerpflichtigen
+ * Person, und die Erweiterung trägt ihn nur auf deren Anlage ein, bei Zusammenveranlagung nicht auf die des Ehegatten. Vorbefüllte Werte (etwa aus dem Vorjahr) überschreibt sie nur, wenn der Nutzer
  * es in der Leiste ausdrücklich anstößt.
  *
  * Die Erweiterung klickt nie: Seiten wechseln, prüfen und absenden macht der Nutzer.

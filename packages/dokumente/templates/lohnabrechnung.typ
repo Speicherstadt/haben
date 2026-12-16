@@ -3,6 +3,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "entwurf.typ": entwurf-vermerk
+#import "barrierefreiheit.typ": logo-bild, titel-h1
 #let legal = d.at("legal", default: none)
 
 #let ink = rgb(d.palette.ink)
@@ -51,10 +52,7 @@
 )
 
 #if d.at("logo", default: none) != none {
-  place(top + right, context {
-    let hoch = image(d.logo, height: 18mm)
-    if measure(hoch).width > 60mm { image(d.logo, width: 60mm) } else { hoch }
-  })
+  place(top + right, logo-bild(d.logo, d.author, 18mm, 60mm))
 }
 
 // Anschriftfeld mit dem Beschäftigten
@@ -78,7 +76,7 @@
 
 #v(98.46mm - 20mm)
 
-#semibold(text(size: 15pt, d.title))
+#titel-h1(groesse: 15pt, semibold(d.title))
 #v(-1mm)
 #text(fill: muted, d.kennzeichnung)
 #if d.entwurf != none {

@@ -1,8 +1,19 @@
 import { currentYear, LSTA_KALENDERJAHR, periodLabel } from "@haben/core";
+import { z } from "zod";
 
 /** Haben rechnet mit diesen Jahren; Adressen und Server Functions nehmen keine anderen an */
 export const ERSTES_JAHR = 2000;
 export const LETZTES_JAHR = 2100;
+/** Erster und letzter Tag dieser Jahre, für `min` und `max` der Datumsfelder */
+export const ERSTES_DATUM = `${ERSTES_JAHR}-01-01`;
+export const LETZTES_DATUM = `${LETZTES_JAHR}-12-31`;
+
+/** Datum als JJJJ-MM-TT in diesen Jahren; `feld` beginnt die Meldung, etwa „Das Belegdatum“ */
+export const datumImBereich = (feld = "Das Datum") =>
+  z.iso.date().refine((datum) => {
+    const jahr = Number(datum.slice(0, 4));
+    return jahr >= ERSTES_JAHR && jahr <= LETZTES_JAHR;
+  }, `${feld} muss zwischen ${ERSTES_JAHR} und ${LETZTES_JAHR} liegen.`);
 
 /**
  * Jahre der Auswahl im Seitenkopf, wo die Seite keine Jahre mit Daten kennt: das laufende, die zwei davor und das
@@ -63,4 +74,15 @@ export function codeZuArt(code: number): string {
 export function jahrSchritt(jahr: number, schritt: 1 | -1): { jahr: number; label: string } | null {
   const s = zeitraumSchritt({ jahr, code: KALENDERJAHR }, schritt);
   return s && { jahr: s.ziel.jahr, label: s.label };
+}
+
+/** „2012 bis 2015, 2018, 2020, 2021“: drei und mehr aufeinanderfolgende Jahre als Bereich */
+export function jahreAufzaehlung(jahre: number[]): string {
+  const bereiche: [number, number][] = [];
+  for (const jahr of [...jahre].sort((a, b) => a - b)) {
+    const letzter = bereiche.at(-1);
+    if (letzter && jahr === letzter[1] + 1) letzter[1] = jahr;
+    else bereiche.push([jahr, jahr]);
+  }
+  return bereiche.map(([von, bis]) => (von === bis ? String(von) : bis === von + 1 ? `${von}, ${bis}` : `${von} bis ${bis}`)).join(", ");
 }

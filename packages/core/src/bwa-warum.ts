@@ -10,15 +10,19 @@ import { roundHalfAwayFromZero, type Cents } from "./money.ts";
  *
  * Posten desselben Lieferanten bzw. Kunden zählen zusammen, mit und ohne Kontakt (lieferantGruppen: Kontakt, USt-IdNr.,
  * Name, #1514); die Gruppe trägt den Kontakt und seinen Namen. Ohne Kontakt, USt-IdNr. und Namen zählt ein Posten als
- * „Ohne Kontakt“ (Pauschalen, Lohn, Zahlungen an das Finanzamt).
+ * „Ohne Kontakt“ (Pauschalen, Lohn, Zahlungen an das Finanzamt). Beträge aus dem Anlagenverzeichnis stehen je Anlage (#1635).
  */
 
 /** Ein Betrag einer Zeile der BWA mit Datum und Kontakt */
 export interface WarumPosten {
   datum: string;
   betrag: Cents;
-  /** Der Name zeigt die Gruppe; weitere Namen (etwa am Beleg neben dem des Kontakts) und USt-IdNr. verbinden nur */
-  kontakt: { id: string | null; name: string; namen?: readonly string[]; ustIds?: readonly string[] };
+  /**
+   * Der Name zeigt die Gruppe; weitere Namen (etwa am Beleg neben dem des Kontakts) und USt-IdNr. verbinden nur. Mit
+   * `anlageId` ist es eine Anlage, mit `fahrzeugId` ein gemietetes oder geleastes Fahrzeug (#3085): Ihre Beträge bilden eine
+   * eigene Gruppe mit ihrem Namen
+   */
+  kontakt: { id: string | null; name: string; namen?: readonly string[]; ustIds?: readonly string[]; anlageId?: string; fahrzeugId?: string };
 }
 
 export type WarumArt = "neu" | "gestiegen" | "gesunken" | "weggefallen";
@@ -27,6 +31,10 @@ export interface WarumTeil {
   /** Eindeutig je Teil, auch bei zwei Teilen gleichen Namens ohne Kontakt (Schlüssel der Gruppe aus lieferantGruppen) */
   schluessel: string;
   kontaktId: string | null;
+  /** Die Anlage, wenn der Teil aus dem Anlagenverzeichnis kommt */
+  anlageId: string | null;
+  /** Das gemietete oder geleaste Fahrzeug, wenn der Teil seine Privatnutzung ist (#3085) */
+  fahrzeugId: string | null;
   name: string;
   art: WarumArt;
   betrag: Cents;
@@ -49,6 +57,8 @@ export interface Warum {
   unveraendert: number;
   /** Was über `hoechstens` hinausgeht, zusammengefasst; null, wenn alles in `teile` steht */
   uebrige: { anzahlKontakte: number; differenz: Cents } | null;
+  /** Unter den Gruppen ist eine Anlage (#1635) oder ein gemietetes oder geleastes Fahrzeug (#3085): Die Seite nennt dann Kontakte oder Anlagen */
+  mitAnlagen: boolean;
 }
 
 export const OHNE_KONTAKT = "Ohne Kontakt";
@@ -70,8 +80,21 @@ export function zerlegeAbweichung(posten: readonly WarumPosten[], zeitraum: Zeit
   );
   const je = new Map<string, Omit<WarumTeil, "art" | "differenz" | "jeVorgang" | "jeVorgangVergleich"> & { datum: string }>();
   zaehlen.forEach((p, i) => {
-    const key = gruppen[i] ?? "ohne";
-    const k = je.get(key) ?? { schluessel: key, kontaktId: null, name: OHNE_KONTAKT, datum: "", betrag: 0, vergleich: 0, anzahl: 0, anzahlVergleich: 0 };
+    const anlageId = p.kontakt.anlageId ?? null;
+    const fahrzeugId = p.kontakt.fahrzeugId ?? null;
+    const key = anlageId ? `anlage:${anlageId}` : fahrzeugId ? `fahrzeug:${fahrzeugId}` : (gruppen[i] ?? "ohne");
+    const k = je.get(key) ?? {
+      schluessel: key,
+      kontaktId: null,
+      anlageId,
+      fahrzeugId,
+      name: OHNE_KONTAKT,
+      datum: "",
+      betrag: 0,
+      vergleich: 0,
+      anzahl: 0,
+      anzahlVergleich: 0,
+    };
     // Der Kontakt gibt der Gruppe Link und Namen; der Name des jüngsten Postens gilt, falls er sich geändert hat
     const name = p.kontakt.name.trim();
     if (p.kontakt.id ? !k.kontaktId || p.datum >= k.datum : !k.kontaktId && p.datum >= k.datum && name)
@@ -108,5 +131,6 @@ export function zerlegeAbweichung(posten: readonly WarumPosten[], zeitraum: Zeit
     teile: geaendert.slice(0, hoechstens),
     unveraendert: alle.length - geaendert.length,
     uebrige: rest.length === 0 ? null : { anzahlKontakte: rest.length, differenz: rest.reduce((s, t) => s + t.differenz, 0) },
+    mitAnlagen: alle.some((t) => t.anlageId !== null || t.fahrzeugId !== null),
   };
 }

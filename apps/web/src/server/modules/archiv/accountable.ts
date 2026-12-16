@@ -8,7 +8,7 @@ import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { finish } from "./umzug-lauf.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 import { runAccountableImport } from "./accountable-import.ts";
-import { AccountableError, type AccountableAnalysis, cancelled, MAX_ACCOUNTABLE_SIZE, running, stageExport, stagedExport } from "./accountable-state.ts";
+import { type AccountableAnalysis, AccountableError, type AccountableUpload, cancelled, MAX_ACCOUNTABLE_SIZE, running } from "./accountable-state.ts";
 
 /*
  * Umzug aus Accountable nach dem Muster des sevDesk-Imports.
@@ -27,7 +27,7 @@ import { AccountableError, type AccountableAnalysis, cancelled, MAX_ACCOUNTABLE_
  * Gegenkonto und der Beleg als bezahlt, weil der Stapel zahlungsbasiert über 1200 bucht.
  */
 
-export { AccountableError, type AccountableAnalysis, MAX_ACCOUNTABLE_SIZE } from "./accountable-state.ts";
+export { AccountableError, type AccountableAnalysis, type AccountableUpload, MAX_ACCOUNTABLE_SIZE } from "./accountable-state.ts";
 
 /** Was die Analyse ermittelt; so steht es am Lauf, ohne dass die Oberfläche neu entpacken muss. */
 function analysisOf(bytes: Uint8Array, filename: string, exp: AccountableExport, mapping: AccountableMapping): AccountableAnalysis {
@@ -64,10 +64,10 @@ function looksAccountable(exp: AccountableExport): boolean {
 }
 
 /**
- * Prüft den Upload und legt ihn zum Starten in den Speicher. Liest nur (entpackt im RAM); die Datenbank rührt erst der
- * Lauf an. Wirft AccountableError mit der Ursache.
+ * Prüft den Upload für startAccountableImport. Liest nur (entpackt im RAM); die Datenbank rührt erst der Lauf an. Wirft
+ * AccountableError mit der Ursache.
  */
-export function analyseAccountableUpload(bytes: Uint8Array, filename: string): AccountableAnalysis {
+export function analyseAccountableUpload(bytes: Uint8Array, filename: string): AccountableUpload {
   if (bytes.byteLength === 0) throw new AccountableError("Die Datei ist leer.");
   if (bytes.byteLength > MAX_ACCOUNTABLE_SIZE) throw new AccountableError("Die Datei ist größer als 100 MB.");
   const exp = readExport(bytes);
@@ -78,9 +78,7 @@ export function analyseAccountableUpload(bytes: Uint8Array, filename: string): A
     );
   }
   const mapping = mapAccountableExport(exp);
-  const analysis = analysisOf(bytes, filename, exp, mapping);
-  stageExport({ filename, bytes, export: exp, mapping, analysis });
-  return analysis;
+  return { filename, bytes, export: exp, mapping, analysis: analysisOf(bytes, filename, exp, mapping) };
 }
 
 export type AccountableImportRun = typeof schema.lexofficeImports.$inferSelect & { accountable: AccountableAnalysis | null };
@@ -105,12 +103,10 @@ export async function accountableImportStatus(id: string): Promise<AccountableIm
 }
 
 /**
- * Startet den Lauf für den hochgeladenen Export im Hintergrund. Ein neuer Lauf überspringt, was schon liegt (je GUID), und
+ * Startet den Lauf für einen geprüften Export im Hintergrund. Ein neuer Lauf überspringt, was schon liegt (je GUID), und
  * setzt nach einem Abbruch fort. Gibt die ID des Laufs zurück; den Fortschritt liefert accountableImportStatus.
  */
-export async function startAccountableImport(actor: string, options: { wait?: boolean } = {}): Promise<string> {
-  const upload = stagedExport();
-  if (!upload) throw new AccountableError("Zuerst den Export hochladen.");
+export async function startAccountableImport(actor: string, upload: AccountableUpload, options: { wait?: boolean } = {}): Promise<string> {
   await refreshImportRuns();
   const progress: LexofficeImportProgress = {
     phase: "belege",

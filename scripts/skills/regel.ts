@@ -1,5 +1,5 @@
 /*
- * Regeln für die Skills in .claude/skills/ (docs/entwicklung.md, Befehle, Punkt „Skills“): Die Beschreibung entscheidet, wann ein
+ * Regeln für die Skills in .agents/skills/ (docs/entwicklung.md, Befehle, Punkt „Skills“): Die Beschreibung entscheidet, wann ein
  * Agent den Skill lädt, und steht in jeder Session im Kontext; sie bleibt deshalb kurz. Der Hauptteil wird bei jedem
  * Aufruf ganz gelesen; was nur ein Teil der Aufrufe braucht, liegt unter references/ und wird bei Bedarf geladen.
  */
@@ -18,7 +18,7 @@ export function frontMatter(inhalt: string): { name?: string; description?: stri
   const treffer = /^---\n([\s\S]*?)\n---\n?/.exec(inhalt);
   if (!treffer) return { rumpf: inhalt };
   const feld = (name: string) => {
-    const zeile = new RegExp(`^${name}:\\s*(.*)$`, "m").exec(treffer[1])?.[1].trim();
+    const zeile = new RegExp(`^${name}:\\s*(.*)$`, "m").exec(treffer[1]!)?.[1]?.trim();
     return zeile?.replace(/^"(.*)"$/, "$1");
   };
   return { name: feld("name"), description: feld("description"), rumpf: inhalt.slice(treffer[0].length) };

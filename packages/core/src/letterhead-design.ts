@@ -48,19 +48,20 @@ export type LogoPosition = "links" | "mitte" | "rechts";
 /**
  * Schriften der Belege (SIL OFL 1.1, Dateien in packages/dokumente/fonts). PDF/A verlangt eingebettete Schriften, deshalb
  * eine feste Auswahl statt beliebiger Dateien. Familien wie Typst sie nennt: Es kürzt „Medium“ und „Semibold“ im Namen weg,
- * die Plex-Kürzel „Medm“ und „SmBld“ nicht. Der Browser nimmt die Familie name mit font-weight.
+ * die Plex-Kürzel „Medm“ und „SmBld“ nicht. Der Browser nimmt die Familie name mit font-weight. `serif` ordnet die
+ * Auswahl der Gestaltung in Schriften mit und ohne Serifen.
  */
 export const LETTERHEAD_FONTS = {
-  "plex-sans": { name: "IBM Plex Sans", regular: "IBM Plex Sans", medium: "IBM Plex Sans Medm", semibold: "IBM Plex Sans SmBld" },
-  "plex-serif": { name: "IBM Plex Serif", regular: "IBM Plex Serif", medium: "IBM Plex Serif Medm", semibold: "IBM Plex Serif SmBld" },
-  "source-sans": { name: "Source Sans 3", regular: "Source Sans 3", medium: "Source Sans 3", semibold: "Source Sans 3" },
-  "fira-sans": { name: "Fira Sans", regular: "Fira Sans", medium: "Fira Sans", semibold: "Fira Sans" },
-  figtree: { name: "Figtree", regular: "Figtree", medium: "Figtree", semibold: "Figtree" },
-  inter: { name: "Inter", regular: "Inter", medium: "Inter", semibold: "Inter" },
-  "libre-franklin": { name: "Libre Franklin", regular: "Libre Franklin", medium: "Libre Franklin", semibold: "Libre Franklin" },
-  literata: { name: "Literata", regular: "Literata", medium: "Literata", semibold: "Literata" },
-  lora: { name: "Lora", regular: "Lora", medium: "Lora", semibold: "Lora" },
-  "nunito-sans": { name: "Nunito Sans", regular: "Nunito Sans", medium: "Nunito Sans", semibold: "Nunito Sans" },
+  "plex-sans": { name: "IBM Plex Sans", regular: "IBM Plex Sans", medium: "IBM Plex Sans Medm", semibold: "IBM Plex Sans SmBld", serif: false },
+  "plex-serif": { name: "IBM Plex Serif", regular: "IBM Plex Serif", medium: "IBM Plex Serif Medm", semibold: "IBM Plex Serif SmBld", serif: true },
+  "source-sans": { name: "Source Sans 3", regular: "Source Sans 3", medium: "Source Sans 3", semibold: "Source Sans 3", serif: false },
+  "fira-sans": { name: "Fira Sans", regular: "Fira Sans", medium: "Fira Sans", semibold: "Fira Sans", serif: false },
+  figtree: { name: "Figtree", regular: "Figtree", medium: "Figtree", semibold: "Figtree", serif: false },
+  inter: { name: "Inter", regular: "Inter", medium: "Inter", semibold: "Inter", serif: false },
+  "libre-franklin": { name: "Libre Franklin", regular: "Libre Franklin", medium: "Libre Franklin", semibold: "Libre Franklin", serif: false },
+  literata: { name: "Literata", regular: "Literata", medium: "Literata", semibold: "Literata", serif: true },
+  lora: { name: "Lora", regular: "Lora", medium: "Lora", semibold: "Lora", serif: true },
+  "nunito-sans": { name: "Nunito Sans", regular: "Nunito Sans", medium: "Nunito Sans", semibold: "Nunito Sans", serif: false },
 } as const;
 export type LetterheadFont = keyof typeof LETTERHEAD_FONTS;
 

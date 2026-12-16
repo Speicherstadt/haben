@@ -26,6 +26,8 @@ x-backup: &backup
     # Zugangsdaten für ein Repository auf S3, sonst leer
     - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
     - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    # Region für S3, sonst leer; für Cloudflare R2 auto
+    - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-}
     # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup.md)
     - RCLONE_CONFIG=${RCLONE_CONFIG:-/var/lib/haben-backup/rclone.conf}
 
@@ -80,6 +82,8 @@ services:
       - OIDC_GROUP_STEUERBERATUNG=${OIDC_GROUP_STEUERBERATUNG:-}
       # Nur mit SSO und mehreren Firmen: Adresse des Firmenportals für „Zum Firmenportal“ (statt HABEN_FIRMEN)
       - HABEN_FIRMENPORTAL_URL=${HABEN_FIRMENPORTAL_URL:-}
+      # Fester Einrichtungscode; leer: Haben erzeugt bei jedem Start einen neuen und schreibt ihn ins Log
+      - HABEN_SETUP_CODE=${HABEN_SETUP_CODE:-}
       # ERiC beim Start laden (ja = Zustimmung zu den Nutzungsbedingungen), nur auf x86_64
       - ERIC_AUTO_INSTALL=${ERIC_AUTO_INSTALL:-}
       - ERIC_SHA256=${ERIC_SHA256:-}
@@ -97,8 +101,14 @@ services:
       - LAYOUTS_MAX_COUNT=${LAYOUTS_MAX_COUNT:-}
       - LAYOUTS_MAX_MB=${LAYOUTS_MAX_MB:-}
       - LAYOUTS_PACKAGES_URL=${LAYOUTS_PACKAGES_URL:-}
+      - HABEN_CSP=${HABEN_CSP:-report-only}
       # Mehrere Firmen: die Instanzen zum Wechseln in der Navigation, „Name|https://adresse“ getrennt durch „;“
       - HABEN_FIRMEN=${HABEN_FIRMEN:-}
+      # Wer die Instanz für andere betreibt: „Betrieben von …“ und Links unten in der Navigation und auf der Anmeldeseite; nur https
+      - HABEN_BETREIBER_NAME=${HABEN_BETREIBER_NAME:-}
+      - HABEN_BETREIBER_SUPPORT_URL=${HABEN_BETREIBER_SUPPORT_URL:-}
+      - HABEN_BETREIBER_IMPRESSUM_URL=${HABEN_BETREIBER_IMPRESSUM_URL:-}
+      - HABEN_BETREIBER_DATENSCHUTZ_URL=${HABEN_BETREIBER_DATENSCHUTZ_URL:-}
     volumes:
       # Belegdateien: gehören ins Backup; Aufbewahrung: Bücher und Aufzeichnungen 10 Jahre, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO)
       - belege:/var/lib/haben/belege
@@ -113,7 +123,7 @@ services:
       - backups:/backups
     healthcheck:
       # Ungesund, wenn der letzte Lauf fehlschlug oder seit zwei Tagen keiner durchlief; vor dem ersten Lauf gesund
-      test: ["CMD-SHELL", "s=/var/lib/haben-backup/status; [ ! -f $$s ] || { grep -q '^ok' $$s && [ -n \"$$(find $$s -mmin -2880)\" ]; }"]
+      test: ["CMD", "backup-gesund"]
       interval: 5m
 
   # Wiederherstellen per SSH im Ordner des Dienstes (docs/coolify.md), startet nicht mit dem Stack

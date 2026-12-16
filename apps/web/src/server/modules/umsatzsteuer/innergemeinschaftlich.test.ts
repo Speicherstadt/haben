@@ -376,10 +376,11 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb, Lieferung und
         lines: [{ description: "Hardware", quantity: 1000, unit: "Stk." as const, unitPrice: 100_000, taxRate: 0 }],
       });
       const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
-      // Stand aus der Zeit vor dem Update: Kunde und festgeschriebene Rechnung mit ATU1234, das damals durchging
-      await contacts.updateContact(actor, contact.id, { ...kunde, ustId: "ATU1234" });
+      // Stand aus der Zeit vor der Prüfung der USt-IdNr. am Kontakt: ATU1234 ging damals durch, updateContact lehnt es
+      // jetzt ab; direkt in der Datenbank steht er trotzdem, wie die festgeschriebene Rechnung mit derselben Nummer
       await sql.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
+        await tx`update contacts set ust_id = 'ATU1234' where id = ${contact.id}`;
         await tx`update invoices set buyer = jsonb_set(buyer, '{ustId}', '"ATU1234"') where id = ${rechnung.id}`;
       });
       expect((await zm.zmOverview({ year: 2026, month: 43 })).zeilen).toEqual([{ ustId: "ATU1234", art: "L", betrag: 100_000 }]);

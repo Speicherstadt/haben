@@ -27,11 +27,13 @@ function paketpreis(options: Parameters<typeof sampleDocument>[0]): InvoiceDocum
   return { ...doc, lines: doc.lines.map((line, i) => ({ ...line, ...gliederung[i] })) };
 }
 
-/** In allen drei Formaten: netto, brutto mit Gesamtrabatt und als Storno */
+/** In allen drei Formaten: netto, brutto mit Gesamtrabatt, als Storno und gegliedert nummeriert */
 export const PAKETPREISE: Record<string, InvoiceDocument> = Object.fromEntries(
   (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).flatMap((format) => [
     [`paketpreis-${format}`, paketpreis({ format })],
     [`paketpreis-brutto-gesamtrabatt-${format}`, paketpreis({ format, priceMode: "brutto", discount: { kind: "prozent", value: 500 } })],
     [`paketpreis-storno-${format}`, paketpreis({ kind: "storno", format })],
+    // Gegliedert nummeriert (#2259): Positionsnummern 1.1, 1.2 als BT-126, die Pauschale mit der Nummer ihrer ersten Position
+    [`paketpreis-gegliedert-${format}`, { ...paketpreis({ format }), groupedNumbering: true }],
   ]),
 );

@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { beleglinkZip20, fixture, innerZip, unmaskedStack10, zip } from "../../../packages/import/src/sevdesk/export/testzip.ts";
-import { bestaetigen, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { beleglinkZip20, fileNamesOf, fixture, innerZip, unmaskedStack10, zip } from "../../../packages/import/src/sevdesk/export/testzip.ts";
+import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
+import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
+import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
+import { pickOption } from "./pick-option.ts";
 
 /**
  * Umzug aus sevDesk ohne API (#1105): Export-ZIP hochladen, Vorschau, übernehmen, Abgleich je Jahr (#1106), Beleg mit
@@ -9,12 +13,75 @@ import { bestaetigen, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts"
  */
 function exportZip(): Buffer {
   const zeitraum = "20240101_20241231";
+  const ausgang = fixture("buchhaltung-1.0/document-rechnungsausgang.xml");
+  const belege = Object.fromEntries(fileNamesOf(ausgang).map((name) => [name, textPdf([`sevDesk Testbeleg\n${name}`])]));
   return Buffer.from(
     zip({
       [`EXTF_Buchungsstapel_${zeitraum}.csv`]: unmaskedStack10(),
       [`EXTF_GP_Stamm_${zeitraum}.csv`]: fixture("buchhaltung-1.0/extf-gp-stamm.csv"),
-      [`DATEV_Rechnungsausgang_${zeitraum}.zip`]: innerZip(fixture("buchhaltung-1.0/document-rechnungsausgang.xml")),
+      [`DATEV_Rechnungsausgang_${zeitraum}.zip`]: zip({ "document.xml": ausgang, ...belege }),
       [`DATEV_Rechnungseingang_${zeitraum}.zip`]: innerZip(fixture("buchhaltung-1.0/document-rechnungseingang.xml")),
+    }),
+  );
+}
+
+async function vorhandenenApiBelegAnlegen() {
+  const lauf = "sevdesk-export";
+  const url = databaseUrlFuer(lauf);
+  if (!new URL(url).pathname.endsWith("sevdesk_export_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
+  Object.assign(process.env, {
+    DATABASE_URL: url,
+    BETTER_AUTH_URL: `http://localhost:${portFuer(lauf)}`,
+    BETTER_AUTH_SECRET: "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
+    HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  });
+  const { closeDatabase, schema } = await import("../src/server/db/index.ts");
+  const { withActor } = await import("../src/server/db/actor.ts");
+  const { storeLegacyVoucher } = await import("../src/server/modules/archiv/index.ts");
+  try {
+    return await withActor("system:sevdesk-export-e2e", async (tx) => {
+      const [run] = await tx
+        .insert(schema.lexofficeImports)
+        .values({
+          source: "sevdesk",
+          status: "fertig",
+          progress: { phase: "fertig", contacts: 0, contactsLinked: 0, listed: 1, imported: 1, skipped: 0, files: 0, failed: [] },
+        })
+        .returning();
+      const row = await storeLegacyVoucher(
+        tx,
+        {
+          source: "sevdesk",
+          importId: run!.id,
+          lexofficeId: "invoice/1107",
+          type: "invoice",
+          direction: "einnahme",
+          number: "XX-1111111122",
+          date: "2026-01-01",
+          status: "paid",
+          contactName: "Beispielkunde GmbH",
+          net: 8403,
+          tax: 1597,
+          gross: 10000,
+          taxes: [],
+          categories: [],
+          raw: {},
+        },
+        [],
+      );
+      return row!.id;
+    });
+  } finally {
+    await closeDatabase();
+  }
+}
+
+function einBild2026(): Buffer {
+  const first = Buffer.from(fixture("buchhaltung-2.0/extf-buchungsstapel-beleglink.csv")).toString("latin1").split("\n").slice(0, 3).join("\n");
+  return Buffer.from(
+    zip({
+      "EXTF_Buchungsstapel_2026.csv": Buffer.from(first, "latin1"),
+      "DATEV_Rechnungsausgang_2026.zip": innerZip(fixture("buchhaltung-2.0/document-rechnungsausgang-beleglink.xml")),
     }),
   );
 }
@@ -23,8 +90,8 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   const { page, pageErrors } = await durchlaufSeite(browser);
   await einrichten(page);
   await gehe(page, "/archiv");
-  await page.getByRole("radio", { name: "sevDesk", exact: true }).check();
-  const card = page.getByRole("region", { name: "Ohne API: Export hochladen" });
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+  const card = page.getByRole("region", { name: "DATEV-Export übernehmen" });
 
   // Eine fremde ZIP wird mit Grund abgelehnt
   await card
@@ -55,7 +122,7 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
 
   // Abgleich je Jahr mit den Belegen aus dem Export (#1106)
   await gehe(page, "/archiv");
-  await page.getByRole("radio", { name: "sevDesk", exact: true }).check();
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
   const jahr = page.getByRole("region", { name: "Geschäftsjahr 2024" });
   await expect(jahr.getByRole("listitem").filter({ hasText: "Belege aus dem sevDesk-Export übernommen" })).toContainText("4 Belege, 4 mit Datei");
   await expect(jahr.getByRole("listitem").filter({ hasText: "Jeder Beleg hat eine Datei" })).toContainText("alle mit Datei");
@@ -64,6 +131,37 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   await page.getByRole("navigation", { name: "Bereich wählen" }).getByRole("link", { name: "Belege", exact: true }).click();
   await page.getByRole("link", { name: /XX-1111-11-1111/ }).click();
   await expect(page.getByRole("heading", { name: "XX-1111-11-1111" })).toBeVisible();
-  await expect(page.getByTitle(/Datei 2024-01-15_Rechnung_XX-1111-11-1111/)).toBeVisible();
+  const seitenansicht = page.getByRole("region", { name: "Seitenansicht" });
+  const seitenbild = seitenansicht.getByRole("img", { name: "Seite 1" });
+  await expect.poll(() => seitenbild.evaluate((bild: HTMLImageElement) => bild.naturalWidth)).toBeGreaterThan(0);
+  await expect(seitenansicht.getByText("Testbeleg", { exact: true })).toBeVisible();
+  const dateiname = "2024-01-15_Rechnung_XX-1111-11-1111_00000000000000000000000000000000.pdf";
+  await expect(seitenansicht.getByText(dateiname, { exact: true })).toBeVisible();
+  const download = page.locator(".page-head").getByRole("link", { name: `${dateiname} herunterladen`, exact: true });
+  await expect(download).toBeVisible();
+  // Auch auf einem schmalen Handy passt der lange Dateiname in den Downloadlink.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 812 });
+  await expect.poll(() => download.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize(desktop);
+  const apiBeleg = await vorhandenenApiBelegAnlegen();
+  await gehe(page, `/archiv/beleg/${apiBeleg}`);
+  await expect(page.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
+
+  await gehe(page, "/archiv");
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+  await card.getByLabel("Export-ZIP").setInputFiles({ name: "DATEV-Belegbild-2026.zip", mimeType: "application/zip", buffer: einBild2026() });
+  await card.getByRole("button", { name: "Hochladen und prüfen" }).click();
+  await expect(card.getByText("Ein Belegbild aus dem DATEV-Export wird an einen vorhandenen API-Beleg angehängt.")).toBeVisible();
+  await card.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await bestaetigen(page, "Übernehmen");
+  await expect(card.getByText("Ein Belegbild aus dem DATEV-Export wurde an einen vorhandenen API-Beleg angehängt.")).toBeVisible({ timeout: 60_000 });
+  await gehe(page, `/archiv/beleg/${apiBeleg}`);
+  await expect(page.getByText("Belegbild aus dem DATEV-Export von sevDesk.", { exact: true })).toBeVisible();
+  // Den Download bietet der Seitenkopf; kann die Belegansicht das PDF nicht zeigen, nennt ihre Meldung dieselbe Datei
+  const link = page.locator(".page-head").getByRole("link", { name: /herunterladen/ });
+  const datei = await page.request.get((await link.getAttribute("href"))!);
+  expect(datei.ok()).toBe(true);
+  expect((await datei.body()).subarray(0, 5).toString()).toBe("%PDF-");
   expect(pageErrors).toEqual([]);
 });

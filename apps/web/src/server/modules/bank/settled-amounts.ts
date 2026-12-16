@@ -3,10 +3,10 @@
 import { recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
-import { invoiceTotalsById, mixeNachVerrechnungen, invoicePaymentGroup, paidByTarget } from "../rechnungen/index.ts";
+import { invoiceTotalsById, mixeNachVerrechnungen, invoicePaymentGroup, paidByTarget, verrechnungsZeilen } from "../rechnungen/index.ts";
 
 /** Erledigter Betrag einer Rechnung bzw. eines Belegs innerhalb einer Transaktion (nach dem Sperren) */
-export async function settledOn(tx: Tx, column: "invoice_id" | "document_id", id: string): Promise<number> {
+export async function settledOn(tx: Db | Tx, column: "invoice_id" | "document_id", id: string): Promise<number> {
   const ids = column === "invoice_id" ? await invoicePaymentGroup(id, tx) : [id];
   const paid = await paidByTarget(column, ids, tx);
   return ids.reduce((sum, target) => sum + (paid.get(target) ?? 0), 0);
@@ -27,12 +27,8 @@ export async function invoiceTaxShares(tx: Tx, invoiceId: string, totals: Invoic
   const settled = [...rows].reduce((sum, r) => sum + Number(r.amount), 0);
   // Verrechnungen mindern das Entgelt um den Anteil der Gegenrechnung. Die Zahlungen verteilen sich danach über den Rest,
   // nicht über den vollen Mix: Bei zwei Steuersätzen trüge sonst der zurückgenommene Satz die Steuer mit (#877, Befund 2).
-  const verrechnet = [
-    ...(await tx.execute<{ counter_invoice_id: string; amount: number }>(
-      // In der Reihenfolge, in der sie entstanden sind: Die Gegenzeile einer Aufhebung gibt das Entgelt wieder zurück
-      sql`select counter_invoice_id, amount from invoice_settlements where invoice_id in ${ids} order by created_at, id`,
-    )),
-  ].map((r) => ({ counterInvoiceId: r.counter_invoice_id, amount: Number(r.amount) }));
+  // In der Reihenfolge, in der sie entstanden sind: Die Gegenzeile einer Aufhebung gibt das Entgelt wieder zurück
+  const verrechnet = await verrechnungsZeilen(ids, tx);
   const gegen = verrechnet.length > 0 ? await invoiceTotalsById([...new Set(verrechnet.map((r) => r.counterInvoiceId))], tx) : new Map<string, InvoiceTotals>();
   const mixe = mixeNachVerrechnungen(totals, verrechnet, gegen);
   const rest = mixe[0]!;

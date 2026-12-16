@@ -1,9 +1,11 @@
 import { waehleKategorie } from "./kategorie.ts";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, gehe, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Verrechnung zweier Eingangsbelege ohne Zahlung (#274), eigener Durchlauf mit leerer Datenbank (e2e/durchlaeufe.ts,
@@ -60,15 +62,15 @@ async function belegAnlegen(browser: Browser, beleg: { nummer: string; datum: st
     .first()
     .click();
   await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const id = page.url().match(/\/belege\/([0-9a-f-]{36})/)![1]!;
 
   await page.getByLabel("Lieferant", { exact: true }).fill(LIEFERANT);
   await page.getByLabel("Rechnungsnummer").fill(beleg.nummer);
   await page.getByLabel("Belegdatum").fill(beleg.datum);
   await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
-  await page.getByLabel("Netto", { exact: true }).fill(beleg.netto);
-  await page.locator(".doc-actions").getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await nettoEintragen(page, beleg.netto);
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.locator(".page-head").getByText("Gebucht", { exact: true })).toBeVisible();
   return id;
@@ -100,7 +102,7 @@ test("Verrechnen: Gegenbeleg wählen, Teilbetrag und Grund eintragen, Datum steh
   await expect(karte().getByLabel("Betrag")).toHaveValue("35,70");
   await karte().getByLabel("Betrag").fill("20,00");
   // Pflichtfeld, vorbelegt mit heute: unangetastet absenden
-  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(currentDay());
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(currentDay().split("-").reverse().join("."));
   await karte().getByLabel("Grund", { exact: true }).fill(GRUND);
   await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
 
@@ -143,7 +145,7 @@ test("Aufheben: der offene Rest ist wieder der volle Betrag", async () => {
   await zeile.getByRole("button", { name: "aufheben" }).click();
   const formular = zeile.locator("form");
   // Pflichtfeld, vorbelegt mit heute: unangetastet absenden, dazu ein optionaler Grund
-  await expect(formular.getByLabel("Tag der Aufhebung")).toHaveValue(currentDay());
+  await expect(formular.getByLabel("Tag der Aufhebung")).toHaveValue(currentDay().split("-").reverse().join("."));
   await formular.getByLabel("Grund (optional)").fill("versehentlich verrechnet");
   await formular.getByRole("button", { name: "Aufheben", exact: true }).click();
 
@@ -166,7 +168,7 @@ const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.s
  */
 test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an beiden Umsätzen (#306)", async () => {
   const iban = "DE02120300000000202051";
-  const sql = postgres(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let bisher: string;
   let kontoId: string;
   try {
@@ -201,7 +203,7 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
   }
 
   // Die Seite Verbindungen nennt den Stichtag an der Zeile des Kontos (#1951)
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   await expect(page.getByRole("row").filter({ hasText: "Geschäftskonto" })).toContainText(`Bankabruf seit ${deutsch(day(-10))}`);
   // Auf der Bankseite steht der Konflikt im Hinweis unter der Leiste, „Klären“ rechts daneben
   await gehe(page, `/bank?konto=${kontoId!}`);
@@ -232,18 +234,19 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
  * klärt der Knopf daneben, mit den Texten für einen Dienst.
  */
 test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (#306)", async () => {
-  const sql = postgres(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let konto: string;
   try {
-    [{ id: konto }] = await sql<
+    const [eintrag] = await sql<
       { id: string }[]
     >`insert into bank_accounts (name, purpose, provider) values ('eBay', 'zahlungsdienstleister', 'ebay') returning id`;
+    konto = eintrag!.id;
   } finally {
     await sql.end();
   }
 
   // Freigegeben wird an der Zeile des Kontos auf der Seite Verbindungen (#1951)
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   const zeile = page.getByRole("row").filter({ hasText: "eBay" });
   await zeile.getByRole("button", { name: "Weitere Aktionen für eBay" }).click();
   await page.getByRole("menuitem", { name: "Externe Quelle hinzufügen …" }).click();
@@ -260,7 +263,7 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   await expect(page.getByRole("menuitem", { name: "Externe Quelle hinzufügen …" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  const db = postgres(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  const db = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   try {
     const [quelle] = await db<{ id: string }[]>`select id from import_sources where provider = 'haben-ebay'`;
     const [lieferung] = await db<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
@@ -291,7 +294,7 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
     await db.end();
   }
 
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   await expect(zeile).toContainText(/haben-ebay · verkaeufer-beispiel · .* geliefert bis/);
   await gehe(page, `/bank?konto=${konto}`);
   // Der offene Konflikt steht als Status auf der Karte des Kontos statt Weg und Zeit, „Klären“ im Hinweis darunter (#1951)

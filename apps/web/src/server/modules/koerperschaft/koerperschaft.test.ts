@@ -402,6 +402,32 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
     }
   });
 
+  it.each([
+    ["SKR03", "4571", "4580", "1200"],
+    ["SKR04", "6561", "6570", "1800"],
+  ] as const)(
+    "%s: ein eigenes Konto zählt in der Hinzurechnung nach seiner Nummer, sonst nach der Elternkategorie (#1348)",
+    async (kontenrahmen, unterkonto, ohneGruppe, bank) => {
+      // Bestand von vor #1348: das Unterkonto von „Mietleasing Kfz“ unter „Kfz: Laden, Tanken, Wartung“, wie es die Steuerberatung
+      // im DATEV-Export liest; die Nummer ohne Gruppe unter „Kfz: Leasing“ zählt wie bisher über die Kategorie
+      await setup(kontenrahmen, "soll");
+      await leeren(sql)`truncate own_accounts cascade`;
+      await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
+      values (${kontenrahmen}, ${unterkonto}, 'Leasing Transporter', 'kfzBetrieb', ${actor}), (${kontenrahmen}, ${ohneGruppe}, 'Leasing Pkw', 'kfzLeasing', ${actor})`;
+      await kst.saveKapgAngaben(actor, 2026, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+      await book("2026-03-31", [
+        [unterkonto, 960_000, 0],
+        [ohneGruppe, 40_000, 0],
+        [bank, 0, 1_000_000],
+      ]);
+
+      const jahr = await kst.kapgSteuernJahr(2026);
+      expect(jahr!.steuern!.gewstHinzurechnungen).toEqual([expect.objectContaining({ art: "beweglich", brutto: 1_000_000, betrag: 200_000 })]);
+      expect(jahr!.steuern!.jahresergebnis).toBe(-1_000_000);
+      await leeren(sql)`truncate own_accounts cascade`;
+    },
+  );
+
   it("Einzelunternehmen haben keine Körperschaftsteuer", async () => {
     await setup("SKR04", "ist");
     await sql`update company set rechtsform = 'einzelunternehmen'`;

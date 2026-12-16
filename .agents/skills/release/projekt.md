@@ -1,0 +1,13 @@
+# Haben-Ergänzungen zu `release`
+
+- **Vorschau-Skript (Schritt 1, 3):** `bun scripts/release/vorschau.ts` nennt den letzten App-Tag (`v…`, nicht Paket-Tags wie `gobd-kern-v…`), Commits, Art-Vorschlag, geschlossene Issues und Release-Hinweise (`hinweis` in `scripts/release/regel.ts`). Nach dem Tag zeigt `bun scripts/board/release.ts vX.Y.Z --probe` die geschlossenen Issues.
+- **PLZ-Liste (Schritt 3):** vor dem Auslösen `bun scripts/plz-orte/erzeugen.ts` (mit Netz), die geänderten Dateien per Pull Request auf `main`, dann erst taggen (`docs/entwicklung.md`, Veröffentlichen). Nennt das Skript entfallene PLZ, dem Maintainer melden, bevor der Pull Request gemergt wird.
+- **Wann ein RC nötig ist (Schritt 2):** neue Migrationen (`apps/web/drizzle/*.sql`), Änderungen an Festschreibung, Audit-Log, Siegeln, ELSTER (`packages/elster`, ERiC, Übermittlung) oder eine neue Version von `@speicherstadt/gobd-kern` in `apps/web/package.json` (erkennt das Skript nicht selbst; `docs/entwicklung.md`, Pakete aus bausteine).
+- **Auslösen (Schritt 5):** Actions → **Bump version** (`.github/workflows/bump.yml`) mit Input `bump` auf `main` → erhöht `package.json`, committet „Release vX.Y.Z“, taggt und startet `.github/workflows/release.yml`. Patch für die fertige Version, wenn auf `main` schon neue Funktionen sind: über `release/x.y` (`docs/entwicklung.md`, „Fix für die fertige Version“).
+- **Danach kontrollieren (Schritt 6):**
+  - `release.yml` auf dem Tag grün (`checks` übersprungen, wenn `main` schon geprüft war).
+  - Docker Hub und GHCR: `:x.y.z` und `:x.y`, `:latest` nur bei fertiger Version; beim RC `:x.y.z-rc.n` und `:next`.
+  - GitHub-Release: Erweiterung „Haben für Mein ELSTER“ als ZIP, `haben-sollbestand-X.Y.Z.json` (beim RC `-rc.n.json`) und Zeile „Prüfsumme der Sperren“ (Job `sollbestand`; bei Netz-Fehler wiederholbar, schreibt nicht doppelt).
+  - Discord-Ankündigung (`.github/workflows/discord-release.yml`) geht ohne manuelle Hinweise raus; betrifft ein Hinweis Daten, den Maintainer fragen, ob er *Discord-Release* mit dem Tag erneut starten will.
+  - Fertige Version: Job `issues-schliessen` grün, Karten in Project Nr. 3 in „Erledigt“.
+- **RC-Testauftrag (Schritt 7):** Image-Tag `:X.Y.Z-rc.N` (`:next`); Backup von Datenbank und Dateien; nichts an ELSTER senden außer mit Testmerker, keine Mails an echte Kunden, Testdaten stornieren; typische Prüfpunkte: Abgleich Journal/USt/EÜR, freie Buchung + Storno, ELSTER-Test mit Testmerker, Entwurf-PDF, Bankabruf, Backup-Job; Logs ohne Zugangsdaten, Steuernummern oder IBANs.

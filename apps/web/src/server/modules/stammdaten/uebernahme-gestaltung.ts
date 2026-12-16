@@ -16,10 +16,11 @@ import { putBackground } from "./background.ts";
 import { insertImportedLayout } from "./layout-uebernahme.ts";
 import { artFor, type LayoutArt } from "./layouts.ts";
 import { putLogo } from "./logo.ts";
+import { putFont } from "./schriften.ts";
 import { genannt, UebernahmeError } from "./uebernahme.ts";
 
 /*
- * Beleggestaltung aus der Einstellungsdatei einer anderen Instanz (#488): Logo und Briefpapier mit den Prüfungen des
+ * Beleggestaltung aus der Einstellungsdatei einer anderen Instanz (#488): Logo, Briefpapier und Schriften mit den Prüfungen des
  * Hochladens, eigene Layouts mit ihrer ID und das Standardprofil mit seinen Zuordnungen. Logo und Briefpapier kommen als
  * Bytes, deren SHA-256 modules/instanzwechsel schon geprüft hat.
  */
@@ -48,6 +49,7 @@ export interface Gestaltung {
   profiles: readonly unknown[];
   logo: Uint8Array | null;
   background: Uint8Array | null;
+  fonts: readonly { filename: string; bytes: Uint8Array }[];
   layouts: readonly unknown[];
 }
 
@@ -55,6 +57,8 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
   const { logo, background } = gestaltung;
   if (logo) await mitBezeichnung("Logo", () => putLogo(tx, logo));
   if (background) await mitBezeichnung("Briefpapier", () => putBackground(tx, background));
+  // Die Lizenz hat bestätigt, wer die Schrift in der anderen Instanz hochgeladen hat
+  for (const { filename, bytes } of gestaltung.fonts) await mitBezeichnung(`Schrift ${filename}`, () => putFont(tx, { filename, data: bytes }));
   const arten = new Map<string, LayoutArt>();
   for (const raw of gestaltung.layouts) {
     const bezeichnung = `Layout ${genannt(raw, "name")}`;

@@ -14,9 +14,10 @@ type PaymentSource = {
 };
 
 /**
- * Stornierte sevDesk-Rechnungen und ihre Stornorechnungen, je ID das Datum des Stornos. sevDesk führt beide als „bezahlt“
+ * Stornierte sevDesk- und MOCO-Rechnungen und ihre Stornorechnungen, je ID das Datum des Stornos. sevDesk führt beide als „bezahlt“
  * ohne Zahlung; erkennbar ist das Paar nur an invoiceType SR und origin (#472). Nur der volle Betrag, nur ohne Zahlung und
- * nur bei genau einer Stornorechnung zur Rechnung: Sonst erklärt der Storno den Zahlungsstand nicht. Unverbunden, damit Postgres sie je Abfrage einmal berechnet.
+ * nur bei genau einer Stornorechnung zur Rechnung: Sonst erklärt der Storno den Zahlungsstand nicht. Dazu zählen auch SR,
+ * die selbst kein gültiges Paar bilden. Die Ursprünge werden vor dem Join gruppiert, damit kein Scan je Kandidat nötig ist (#2050).
  */
 const unpaid = (alias: string) => `coalesce(${alias}.raw->>'paidAmount', '') ~ '^0*([.,]0*)?$' and coalesce(${alias}.raw->>'payDate', '') = ''`;
 /**
@@ -25,16 +26,30 @@ const unpaid = (alias: string) => `coalesce(${alias}.raw->>'paidAmount', '') ~ '
  * teils einen Eintrag in CheckAccountTransactionLog mit amountPaid 0 an; eine Zuordnung über 0 € ist keine Zahlung.
  */
 const stornoUnpaid = (alias: string) => `(${unpaid(alias)} or ${alias}.raw->>'paidAmount' ~ '^0+([.,]0*)?$')`;
-const STORNO_PAIRS = sql.raw(`(select coalesce(jsonb_object_agg(member.id, storno.date), '{}'::jsonb)
+const STORNO_PAIRS = sql.raw(`(select coalesce(jsonb_object_agg(member.id, member.date), '{}'::jsonb) from (
+  select member.id, storno.date
   from lexoffice_vouchers storno
+  join (
+    select raw->'origin'->>'id' as origin_id
+    from lexoffice_vouchers
+    where source = 'sevdesk' and upper(raw->>'invoiceType') = 'SR'
+    group by raw->'origin'->>'id'
+    having count(*) = 1
+  ) eindeutige on eindeutige.origin_id = storno.raw->'origin'->>'id'
   join lexoffice_vouchers original on original.lexoffice_id = 'invoice/' || (storno.raw->'origin'->>'id') and original.source = 'sevdesk'
   cross join lateral (values (storno.id::text), (original.id::text)) as member(id)
   where storno.type = 'creditnote' and storno.source = 'sevdesk' and upper(storno.raw->>'invoiceType') = 'SR'
     and storno.raw->'origin'->>'objectName' = 'Invoice' and storno.gross = -original.gross
     and ${stornoUnpaid("storno")} and ${unpaid("original")}
-    and not exists (select 1 from lexoffice_vouchers other where other.id <> storno.id and other.source = 'sevdesk'
-      and upper(other.raw->>'invoiceType') = 'SR' and other.raw->'origin'->>'id' = storno.raw->'origin'->>'id')
-    and not exists (select 1 from legacy_voucher_payments paid where paid.voucher_id in (storno.id, original.id) and paid.amount <> 0))`);
+    and not exists (select 1 from legacy_voucher_payments paid where paid.voucher_id in (storno.id, original.id) and paid.amount <> 0)
+  union all
+  -- MOCO: Storno (reversal) mit reversed_invoice_id; nur ohne Zahlung an beiden, sonst bleiben die Zahlungen als „storniert“ sichtbar
+  select member.id, storno.date
+  from lexoffice_vouchers storno
+  join lexoffice_vouchers original on original.source = 'moco' and original.lexoffice_id = 'moco/invoice/' || (storno.raw->>'reversed_invoice_id')
+  cross join lateral (values (storno.id::text), (original.id::text)) as member(id)
+  where storno.source = 'moco' and storno.raw->>'reversal' = 'true' and storno.gross = -original.gross
+    and jsonb_array_length(coalesce(storno.payment->'items', '[]')) = 0 and jsonb_array_length(coalesce(original.payment->'items', '[]')) = 0) as member(id, date))`);
 
 /**
  * Zahlungsstand mit den belegten Einzelzahlungen aus legacy_voucher_payments statt der gespeicherten Verdichtung.
@@ -77,18 +92,23 @@ function historyIssue(gross: number, payment: LegacyPayment): string | null {
     : `sevDesk-Zahlungshistorie unvollständig: Belegte Einzelzahlungen ergeben ${formatEuro(sum)} von ${formatEuro(paid)} Zahlungsstand; Monatswerte und Stand am Stichtag müssen geklärt werden`;
 }
 
+/** Ein storniertes Original ist weder offen noch bezahlt; es bleibt im Archiv, wird aber kein offener Posten. */
+const VOIDED_ISSUE = "Original storniert; keine offene Forderung oder Verbindlichkeit, nicht als offener Posten übernehmen.";
+
 /** Ohne belegte Einzelzahlungen enthalten auch Altimporte nur den Gesamtbetrag am letzten Zahldatum. */
 export function paymentHistoryIssue(voucher: PaymentSource): string | null {
   if (voucher.source === "import") {
     const payment = voucher.payment;
-    // Ein storniertes Original ist weder offen noch bezahlt; es bleibt im Archiv, wird aber kein offener Posten.
-    if (voucher.status === "voided") return "Original storniert; keine offene Forderung oder Verbindlichkeit, nicht als offener Posten übernehmen.";
+    if (voucher.status === "voided") return VOIDED_ISSUE;
     if (voucher.status === "unknown") return "Übernommener Zahlungsstand ungeklärt; Stand am Stichtag und Zahlungszeitpunkte müssen geprüft werden.";
     if (payment?.history === "import") return historyIssue(voucher.gross, payment)?.replaceAll("sevDesk", "Import") ?? null;
     return (payment && Math.abs(payment.openAmount) !== Math.abs(voucher.gross)) || voucher.status === "paid" || voucher.status === "partlyPaid"
       ? "Übernommene Zahlungsdaten ungeklärt: Der Bezahlt-Status ist kein Nachweis von Betrag und Zahlungszeitpunkt."
       : null;
   }
+  // Papierkram nennt zum stornierten oder gelöschten Beleg Zahlung und Stornozeile; ihre Lage zum Stichtag sagt nichts über
+  // einen offenen Betrag (#3020). Der gespeicherte Status entscheidet, auch für Belege, die 0.18.0 als offen importiert hat.
+  if (voucher.source === "papierkram-export") return voucher.status === "voided" ? VOIDED_ISSUE : null;
   if (voucher.source !== "sevdesk") return null;
   const payment = voucher.payment;
   if (payment?.history === "storno") return null;
@@ -126,7 +146,12 @@ export function unclearFrom(voucher: PaymentSource, from: string): boolean {
   return settled === null || settled.slice(0, from.length) >= from;
 }
 
-/** Keine Verdichtung aus einem Altimport als echte Zahlung ausgeben; gespeicherte Originaldaten bleiben unberührt. */
+/**
+ * Keine Verdichtung aus einem Altimport als echte Zahlung ausgeben; gespeicherte Originaldaten bleiben unberührt.
+ * Die Zeilen eines stornierten Papierkram-Belegs sind keine Verdichtung, sondern Zahlung und Stornozeile des Exports: Sie
+ * bleiben sichtbar (#3020).
+ */
 export function visiblePayment(voucher: PaymentSource): LegacyPayment | null {
+  if (voucher.source === "papierkram-export") return voucher.payment;
   return voucher.payment && paymentHistoryIssue(voucher) ? { ...voucher.payment, paidDate: settledOn(voucher), items: [] } : voucher.payment;
 }

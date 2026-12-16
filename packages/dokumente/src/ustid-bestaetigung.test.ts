@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lesbar } from "./test-pdf.ts";
 import { buildUstidBestaetigungPdf, type UstidBestaetigungDocument, ustidBestaetigungPdfData } from "./ustid-bestaetigung.ts";
 
 /*
@@ -94,5 +95,13 @@ describe("Antwort des BZSt als PDF", () => {
       const pdf = buildUstidBestaetigungPdf(doc);
       expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
     }
+  });
+
+  it("Titel als Überschrift H1 und im Fenster (#2399, #2497)", async () => {
+    expect(await lesbar(buildUstidBestaetigungPdf(qualifiziert))).toEqual({
+      h1: [ustidBestaetigungPdfData(qualifiziert).title],
+      bilder: [],
+      fenstertitel: true,
+    });
   });
 });

@@ -7,6 +7,8 @@ import { getSevdeskAssets, takeOverSevdeskAssetList } from "../../server/functio
 import { Field } from "../Field.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { Status, type StatusProps } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Preview = Awaited<ReturnType<typeof getSevdeskAssets>>;
 type Row = Preview["rows"][number];
@@ -70,7 +72,7 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
     }
   }
 
-  // Die Restbuchwerte gelten nur für den Stichtag, zu dem sie abgerufen sind: ein anderer verlangt einen neuen Abruf
+  // Die Restbuchwerte gelten nur für den ersten Tag in Haben, zu dem sie abgerufen sind: ein anderer verlangt einen neuen Abruf
   function changeStichtag(value: string) {
     setStichtag(value);
     setPreview(null);
@@ -101,13 +103,13 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
         </h2>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Haben liest das Anlagenverzeichnis aus sevDesk und schlägt jede Anlage mit Restbuchwert zum Stichtag vor. sevDesk liefert keine bisherige AfA; Haben
+        Haben liest das Anlagenverzeichnis aus sevDesk und schlägt jede Anlage mit Restbuchwert zum Vortag vor. sevDesk liefert keine bisherige AfA; Haben
         rechnet sie linear und monatsgenau aus Anschaffung, Kaufpreis und Nutzungsdauer nach. Vergleiche die Restbuchwerte mit dem Anlagenverzeichnis in
         sevDesk. Gebucht wird erst mit der AfA des Jahres.
       </p>
-      <form onSubmit={fetchPreview} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
-        <Field label="Übernahmestichtag" hint="Ein 1. Januar, in der Regel der erste Tag in Haben">
-          {(control) => <input {...control} type="date" value={stichtag} onChange={(e) => changeStichtag(e.target.value)} required disabled={busy !== null} />}
+      <form noValidate onSubmit={nachPruefung(fetchPreview)} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+        <Field label="Erster Tag in Haben" hint="Ein 1. Januar; der Restbuchwert gilt zum Vortag">
+          {(control) => <DatumFeld {...control} value={stichtag} onChange={(wert) => changeStichtag(wert)} required disabled={busy !== null} />}
         </Field>
         <button type="submit" className="btn" disabled={busy !== null}>
           {busy === "abrufen" ? "Rufe ab …" : "Anlagen abrufen"}

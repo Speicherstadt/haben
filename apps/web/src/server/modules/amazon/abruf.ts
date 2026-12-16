@@ -1,8 +1,17 @@
-import { AmazonSpApiError, type AmazonSettlementReportInfo, parseStatement, readAmazonSettlementHead, StatementParseError } from "@haben/import";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { AMAZON_ABRECHNUNGSWAEHRUNGEN } from "@haben/core";
+import {
+  AmazonSpApiError,
+  KursFehltError,
+  type AmazonSettlementReportInfo,
+  parseStatement,
+  readAmazonSettlementHead,
+  StatementParseError,
+} from "@haben/import";
+import { sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
+import { exchangeRateLookup } from "../stammdaten/index.ts";
 import {
   abgeschlosseneAmazonReports,
   amazonReportAbgeschlossen,
@@ -15,21 +24,25 @@ import {
   type AmazonVersuch,
 } from "../bank/index.ts";
 import { waehleReports } from "./auswahl.ts";
-import { amazonFehlertext, amazonSpClientFor, AmazonSpError, loadAmazonSpConnection } from "./connections.ts";
+import { amazonFehlertext, amazonKontoBedingung, amazonSpClientFor, AmazonSpError, loadAmazonSpConnection } from "./connections.ts";
 
 /*
  * Amazon Datenabruf (#1947): holt die Settlement Reports, die Amazon noch bereithält und die nicht abgeschlossen sind,
- * zuerst nie versuchte, ältester zuerst (Auswahl in auswahl.ts; Reports ohne Konto oder mit zwei Konten bleiben liegen,
+ * zuerst nie versuchte, ältester Zeitraum zuerst (Auswahl in auswahl.ts; Reports ohne Konto oder mit zwei Konten bleiben liegen,
  * bis sich daran etwas ändert), und übernimmt jeden über storeStatement in das eine Amazon-Konto seines Marktplatzes. Den Marktplatz
  * nennt nur die Datei. Jeder Report ist eine eigene Transaktion: Bricht der Abruf ab (Abbruch, Zeitlimit, Fehler),
  * bleibt Übernommenes, und der nächste Abruf macht weiter. Bei Drosselung (nach etwa 15 Downloads) wartet der Abruf und
- * lädt denselben Report erneut, höchstens 30 Minuten lang. Eine feste Advisory-Sperre reiht parallele
+ * lädt denselben Report erneut, das gilt auch für die Liste; höchstens 30 Minuten lang, ab dem Start und die Liste
+ * eingeschlossen. Abbruch und Höchstdauer beenden auch eine Anfrage, die nicht antwortet (#2207); ein Report, den das
+ * trifft, gilt als nicht geprüft und kommt nicht ins Protokoll. Eine feste Advisory-Sperre reiht parallele
  * Abrufe hintereinander; danach prüft jeder erneut, ob der Report schon abgeschlossen ist.
  */
 
 export interface AmazonAbrufErgebnis {
   uebernommen: { marketplace: string; accountName: string; settlementId: string; added: number; warnings: string[] }[];
   fremdwaehrung: { marketplace: string; currency: string }[];
+  /** Abrechnungen in GBP, PLN oder SEK, für die der Umsatzsteuer-Umrechnungskurs ihres Monats fehlt (JJJJ-MM) */
+  keinKurs: { marketplace: string; currency: string; month: string }[];
   ohneKonto: string[];
   mehrdeutig: string[];
   /** „Report <id>: <Grund>“ */
@@ -83,7 +96,7 @@ async function amazonKonten(): Promise<Map<string, Konto[]>> {
   const rows = await db
     .select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name, marketplace: schema.bankAccounts.marketplace })
     .from(schema.bankAccounts)
-    .where(and(eq(schema.bankAccounts.provider, "amazon"), isNull(schema.bankAccounts.excludedAt), eq(schema.bankAccounts.purpose, "zahlungsdienstleister")));
+    .where(amazonKontoBedingung);
   const konten = new Map<string, Konto[]>();
   for (const r of rows) {
     if (!r.marketplace) continue;
@@ -112,75 +125,89 @@ async function abschliessen(actor: string, v: AmazonVersuch): Promise<boolean> {
   });
 }
 
-export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = {}): Promise<AmazonAbrufErgebnis> {
-  const connection = await loadAmazonSpConnection();
-  if (!connection) throw new AmazonSpError("Der Amazon-Zugang ist nicht eingerichtet (Geld › Verbindungen).");
-  const client = amazonSpClientFor(connection.credentials);
-  let reports: AmazonSettlementReportInfo[];
-  optionen.fortschritt?.({ phase: "liste" });
-  try {
-    reports = await client.settlementReports();
-  } catch (error) {
-    throw new AmazonSpError(amazonFehlertext(error));
+/** Uhr, Wartezeit und Abbruch eines Abrufs; `stopp` endet mit dem Abbruch von außen oder nach der Höchstdauer */
+interface Zeitrahmen {
+  optionen: AbrufOptionen;
+  jetzt: () => number;
+  warten: (ms: number, signal?: AbortSignal) => Promise<void>;
+  start: number;
+  maxDauer: number;
+  stopp: AbortSignal;
+}
+
+/** Warum der Abruf aufhören muss, oder null */
+function endeGrund(z: Zeitrahmen): AmazonAbrufErgebnis["abbruch"] {
+  if (z.optionen.signal?.aborted) return "abgebrochen";
+  return z.stopp.aborted || z.jetzt() - z.start > z.maxDauer ? "zeitlimit" : null;
+}
+
+/** Wartet nach einer Drosselung (Abruf der Liste wie eines Downloads); false, wenn die Wartezeit die Höchstdauer sprengt */
+async function warteNachDrosselung(z: Zeitrahmen, error: AmazonSpApiError, nummer: number, gesamt: number): Promise<boolean> {
+  const ms = Math.min(Math.max(error.wartenMs ?? STANDARD_WARTEN_MS, MIN_WARTEN_MS), MAX_WARTEN_MS);
+  if (z.jetzt() + ms - z.start > z.maxDauer) return false;
+  z.optionen.fortschritt?.({ phase: "warten", bis: z.jetzt() + ms, nummer, gesamt });
+  await z.warten(ms, z.stopp);
+  return true;
+}
+
+/** Die Liste der Reports; null, wenn der Abruf vorher endet (Abbruch, Höchstdauer; `ergebnis.abbruch` ist dann gesetzt) */
+async function ladeListe(
+  client: ReturnType<typeof amazonSpClientFor>,
+  z: Zeitrahmen,
+  ergebnis: AmazonAbrufErgebnis,
+): Promise<AmazonSettlementReportInfo[] | null> {
+  for (;;) {
+    ergebnis.abbruch = endeGrund(z);
+    if (ergebnis.abbruch) return null;
+    z.optionen.fortschritt?.({ phase: "liste" });
+    try {
+      return await client.settlementReports(z.stopp);
+    } catch (error) {
+      ergebnis.abbruch = endeGrund(z);
+      if (ergebnis.abbruch) return null;
+      if (!(error instanceof AmazonSpApiError && error.art === "drosselung")) throw new AmazonSpError(amazonFehlertext(error));
+      if (!(await warteNachDrosselung(z, error, 0, 0))) {
+        ergebnis.abbruch = "zeitlimit";
+        return null;
+      }
+    }
   }
-  const ergebnis: AmazonAbrufErgebnis = {
-    uebernommen: [],
-    fremdwaehrung: [],
-    ohneKonto: [],
-    mehrdeutig: [],
-    fehler: [],
-    schonAbgerufen: 0,
-    nichtGeprueft: 0,
-    abbruch: null,
-  };
-  const konten = await amazonKonten();
-  const auswahl = waehleReports(
-    reports,
-    await abgeschlosseneAmazonReports(db),
-    await offeneAmazonVersuche(db),
-    await uebernommeneAmazonSettlements(db),
-    (marketplace) => konten.get(marketplace.toLowerCase())?.length ?? 0,
-  );
-  const offen = auswahl.zuLaden;
-  ergebnis.schonAbgerufen = auswahl.schonAbgerufen;
-  ergebnis.ohneKonto.push(...auswahl.ohneKonto);
-  ergebnis.mehrdeutig.push(...auswahl.mehrdeutig);
-  const jetzt = optionen.jetzt ?? Date.now;
-  const warten = optionen.warten ?? warteBisOderAbbruch;
-  const maxDauer = optionen.maxDauerMs ?? MAX_DAUER_MS;
-  const start = jetzt();
+}
+
+/** Lädt und übernimmt die Reports der Reihe nach, bis der Abruf endet; `ergebnis` sammelt, was geschah */
+async function ladeReports(
+  actor: string,
+  client: ReturnType<typeof amazonSpClientFor>,
+  z: Zeitrahmen,
+  offen: AmazonSettlementReportInfo[],
+  konten: Map<string, Konto[]>,
+  ergebnis: AmazonAbrufErgebnis,
+): Promise<void> {
   const gesamt = offen.length;
   let zuletzt: string | null = null;
-  for (let i = 0; i < gesamt; ) {
-    if (optionen.signal?.aborted) {
-      ergebnis.abbruch = "abgebrochen";
-      ergebnis.nichtGeprueft = gesamt - i;
-      break;
-    }
-    if (jetzt() - start > maxDauer) {
-      ergebnis.abbruch = "zeitlimit";
-      ergebnis.nichtGeprueft = gesamt - i;
-      break;
-    }
+  let i = 0;
+  const ende = (): boolean => {
+    ergebnis.abbruch = endeGrund(z);
+    if (ergebnis.abbruch) ergebnis.nichtGeprueft = gesamt - i;
+    return ergebnis.abbruch !== null;
+  };
+  while (i < gesamt) {
+    if (ende()) break;
     const report = offen[i]!;
-    optionen.fortschritt?.({ phase: "laden", nummer: i + 1, gesamt, zuletzt });
+    z.optionen.fortschritt?.({ phase: "laden", nummer: i + 1, gesamt, zuletzt });
     let bytes: Uint8Array;
     try {
-      bytes = await client.download(report.reportDocumentId);
+      bytes = await client.download(report.reportDocumentId, z.stopp);
     } catch (error) {
+      if (ende()) break;
       if (error instanceof AmazonSpApiError && error.art === "drosselung") {
-        const ms = Math.min(Math.max(error.wartenMs ?? STANDARD_WARTEN_MS, MIN_WARTEN_MS), MAX_WARTEN_MS);
-        if (jetzt() + ms - start > maxDauer) {
-          ergebnis.abbruch = "zeitlimit";
-          ergebnis.nichtGeprueft = gesamt - i;
-          break;
-        }
-        optionen.fortschritt?.({ phase: "warten", bis: jetzt() + ms, nummer: i + 1, gesamt });
-        await warten(ms, optionen.signal);
-        continue;
+        if (await warteNachDrosselung(z, error, i + 1, gesamt)) continue;
+        ergebnis.abbruch = "zeitlimit";
+        ergebnis.nichtGeprueft = gesamt - i;
+        break;
       }
       if (error instanceof AmazonSpApiError && error.art !== "sonstig") {
-        // Zugang oder Rolle: die übrigen Reports scheitern genauso
+        // Zugang, Rolle oder keine Antwort: die übrigen Reports scheitern genauso; nichts davon kommt ins Protokoll
         ergebnis.nichtGeprueft = gesamt - i;
         ergebnis.fehler.push(error.message);
         break;
@@ -195,6 +222,50 @@ export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = 
     zuletzt = await verarbeite(actor, report, bytes, konten, ergebnis);
     i++;
   }
+}
+
+export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = {}): Promise<AmazonAbrufErgebnis> {
+  const connection = await loadAmazonSpConnection();
+  if (!connection) throw new AmazonSpError("Der Amazon-Zugang ist nicht eingerichtet (Einstellungen › Bank).");
+  const client = amazonSpClientFor(connection.credentials);
+  const jetzt = optionen.jetzt ?? Date.now;
+  const maxDauer = optionen.maxDauerMs ?? MAX_DAUER_MS;
+  // Die Höchstdauer zählt ab hier, die Liste eingeschlossen; ein hängender Aufruf endet auch mit ihr
+  const zeit = AbortSignal.timeout(maxDauer);
+  const z: Zeitrahmen = {
+    optionen,
+    jetzt,
+    warten: optionen.warten ?? warteBisOderAbbruch,
+    start: jetzt(),
+    maxDauer,
+    stopp: optionen.signal ? AbortSignal.any([optionen.signal, zeit]) : zeit,
+  };
+  const ergebnis: AmazonAbrufErgebnis = {
+    uebernommen: [],
+    fremdwaehrung: [],
+    keinKurs: [],
+    ohneKonto: [],
+    mehrdeutig: [],
+    fehler: [],
+    schonAbgerufen: 0,
+    nichtGeprueft: 0,
+    abbruch: null,
+  };
+  const reports = await ladeListe(client, z, ergebnis);
+  if (!reports) return ergebnis;
+  const konten = await amazonKonten();
+  const auswahl = waehleReports(
+    reports,
+    await abgeschlosseneAmazonReports(db),
+    await offeneAmazonVersuche(db),
+    await uebernommeneAmazonSettlements(db),
+    (marketplace) => konten.get(marketplace.toLowerCase())?.length ?? 0,
+  );
+  const offen = auswahl.zuLaden;
+  ergebnis.schonAbgerufen = auswahl.schonAbgerufen;
+  ergebnis.ohneKonto.push(...auswahl.ohneKonto);
+  ergebnis.mehrdeutig.push(...auswahl.mehrdeutig);
+  await ladeReports(actor, client, z, offen, konten, ergebnis);
   return ergebnis;
 }
 
@@ -218,7 +289,7 @@ async function verarbeite(
   }
   if (!head) return fehler("Die Datei ist keine Amazon-Abrechnung (Settlement Report V2).");
   const kopf = { settlementId: head.settlementId, currency: head.currency, periodFrom: head.periodFrom, periodTo: head.periodTo };
-  if (head.currency !== "EUR") {
+  if (head.currency !== "EUR" && !AMAZON_ABRECHNUNGSWAEHRUNGEN.includes(head.currency)) {
     const marketplace = head.marketplaces.join(", ") || "unbekannter Marktplatz";
     if (!(await abschliessen(actor, { ...kopf, reportId: report.reportId, ergebnis: "fremdwaehrung", marketplace }))) {
       ergebnis.schonAbgerufen++;
@@ -251,13 +322,14 @@ async function verarbeite(
   }
   const konto = passend[0]!;
   const filename = `amazon-settlement-${head.settlementId}.txt`;
+  const rateFor = await exchangeRateLookup();
   try {
     const result = await withActor(actor, async (tx) => {
       await sperre(tx);
       if (await amazonReportAbgeschlossen(tx, report.reportId)) return null;
       // Ein Konto, eine Quelle (#306): liefert schon ein Dienst über die REST-API in dieses Konto, kein Abruf
       await keineExterneQuelle(tx, [konto.id]);
-      return storeStatement(tx, parseStatement(bytes, filename), { filename, sha256: sha256Of(bytes), amazonReportId: report.reportId }, konto.id);
+      return storeStatement(tx, parseStatement(bytes, filename, { rateFor }), { filename, sha256: sha256Of(bytes), amazonReportId: report.reportId }, konto.id);
     });
     if (!result) {
       ergebnis.schonAbgerufen++;
@@ -272,6 +344,12 @@ async function verarbeite(
     });
     return `${result.accountName}: Abrechnung ${head.settlementId} übernommen (${result.added} neue Umsätze)`;
   } catch (error) {
+    if (error instanceof KursFehltError) {
+      // Nichts übernommen und nicht abgeschlossen: der nächste Abruf versucht es erneut, sobald der Kurs unter Einstellungen › Fremdwährung steht
+      await versuch(actor, { ...kopf, reportId: report.reportId, ergebnis: "kein_kurs", marketplace, meldung: error.message });
+      ergebnis.keinKurs.push({ marketplace, currency: error.currency, month: error.month });
+      return `${marketplace}: Kurs ${error.currency} ${error.month} fehlt`;
+    }
     if (!(error instanceof BankError || error instanceof StatementParseError)) throw error;
     return fehler(error.message, { ...kopf, marketplace });
   }

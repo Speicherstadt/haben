@@ -1,6 +1,6 @@
 /*
  * Nachgebauter Browser für die Skripte aus apps/web/public, die in der Konsole von Lexware Office oder FastBill laufen
- * (lexware-web.test.ts, fastbill-belege-skript.test.ts): Downloads über <a download> und URL.createObjectURL, Pausen über
+ * (lexware-web.test.ts, fastbill-belege-skript.test.ts, fastbill-datev-skript.test.ts): Downloads über <a download> und URL.createObjectURL, Pausen über
  * setTimeout ohne echtes Warten.
  */
 
@@ -9,8 +9,17 @@ export interface Download {
   bytes: Uint8Array;
 }
 
-/** `globals` mit document, URL und setTimeout für runInConsole; `waits` sammelt die Wartezeiten, `downloads` die gespeicherten Dateien */
-export function fakeBrowser() {
+interface FakeEvent {
+  stopPropagation(): void;
+  preventDefault(): void;
+}
+
+/**
+ * `globals` mit document, URL und setTimeout für runInConsole; `waits` sammelt die Wartezeiten, `downloads` die gespeicherten Dateien.
+ * `modalDialog` stellt einen offenen modalen Dialog aus jQuery UI nach (FastBill, „DATEV Export anfordern“): Er verwirft am
+ * Dokument jeden Klick, der von außerhalb des Dialogs dort ankommt.
+ */
+export function fakeBrowser({ modalDialog = false } = {}) {
   const blobs = new Map<string, Blob>();
   const reads: Promise<void>[] = [];
   const saved: Download[] = [];
@@ -20,8 +29,19 @@ export function fakeBrowser() {
     createElement: () => ({
       href: "",
       download: "",
+      listeners: [] as ((event: FakeEvent) => void)[],
+      addEventListener(type: string, listener: (event: FakeEvent) => void) {
+        if (type === "click") this.listeners.push(listener);
+      },
       remove: () => {},
       click() {
+        // Erst die Handler am Link, dann, wenn niemand das Hochblubbern stoppt, der am Dokument
+        let stopped = false;
+        let prevented = false;
+        const event = { stopPropagation: () => (stopped = true), preventDefault: () => (prevented = true) };
+        for (const listener of this.listeners) listener(event);
+        if (!stopped && modalDialog) prevented = true;
+        if (prevented) return;
         const download: Download = { name: this.download, bytes: new Uint8Array() };
         saved.push(download);
         reads.push(

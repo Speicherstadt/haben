@@ -49,6 +49,14 @@ describe("suggestDirectBooking", () => {
     }
   });
 
+  it("Sondervorauszahlung: der Grund nennt keine Richtung, denn auch eine Erstattung ist möglich (#3029)", () => {
+    for (const amount of [-400_000, 400_000]) {
+      expect(suggestDirectBooking(tx({ amount, counterpartyName: "Finanzamt Regensburg", purpose: "USt-SVZ 2026" }), tax, all)?.reasons).toEqual([
+        "Der Verwendungszweck nennt die Sondervorauszahlung",
+      ]);
+    }
+  });
+
   it("Einkommensteuer oder unklarer Zweck auf dem Steuerkonto: kein Umsatzsteuer-Vorschlag", () => {
     expect(
       suggestDirectBooking(tx({ counterpartyName: "Finanzamt Regensburg", purpose: "ESt-Vorauszahlung III/2026 StNr 244/123/45678" }), tax, all),
@@ -111,6 +119,30 @@ describe("Zahlungsdienstleister", () => {
   it("Auszahlung im Export des Dienstleisters ist Geldtransit, eine Zahlung an einen Händler nicht", () => {
     expect(suggestDirectBooking(tx({ counterpartyName: "DKB", purpose: "Allgemeine Abbuchung · 4WD" }), paypal, accounts)?.kind).toBe("geldtransit");
     expect(suggestDirectBooking(tx({ counterpartyName: "Händler GmbH", purpose: "Express-Zahlung gesendet · 5XY" }), paypal, accounts)).toBeNull();
+  });
+
+  it("Amazon: Ausgleich gegen einen anderen Marktplatz ist Geldtransit zum Konto dieses Marktplatzes (#2565)", () => {
+    const de: OwnAccount = { id: "az-de", name: "Amazon DE", iban: null, purpose: "zahlungsdienstleister", provider: "amazon", marketplace: "Amazon.de" };
+    const fr: OwnAccount = { id: "az-fr", name: "Amazon FR", iban: null, purpose: "zahlungsdienstleister", provider: "amazon", marketplace: "Amazon.fr" };
+    expect(
+      suggestDirectBooking(tx({ amount: 119, counterpartyName: "Amazon", purpose: "Ausgleich gegen Amazon.de · Cross-Account Debt Adjustment for DE" }), fr, [
+        ...all,
+        de,
+        fr,
+      ]),
+    ).toEqual({
+      kind: "geldtransit",
+      reasons: ["Ausgleich gegen Amazon DE"],
+      counterAccountId: "az-de",
+    });
+    // Ohne Konto für diesen Marktplatz bleibt es offen
+    expect(
+      suggestDirectBooking(tx({ amount: 119, counterpartyName: "Amazon", purpose: "Ausgleich gegen Amazon.se · Cross-Account Debt Adjustment for SE" }), fr, [
+        ...all,
+        de,
+        fr,
+      ]),
+    ).toBeNull();
   });
 
   it("auf der Bank: Gegenpartei PayPal ist Geldtransit nur mit Gegenbuchung", () => {

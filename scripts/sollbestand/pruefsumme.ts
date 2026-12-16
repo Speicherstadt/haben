@@ -5,8 +5,9 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Sollbestand } from "../../packages/gobd-kern/src/sperren/bestand.ts";
-import { pruefsumme } from "../../packages/gobd-kern/src/sperren/pruefsumme.ts";
+// Das Paket liegt nur bei der App (bunfig.toml: linker isolated), der Hauptordner sieht es nicht
+import type { Sollbestand } from "../../apps/web/node_modules/@speicherstadt/gobd-kern/src/sperren/bestand.ts";
+import { pruefsumme } from "../../apps/web/node_modules/@speicherstadt/gobd-kern/src/sperren/pruefsumme.ts";
 
 const datei = process.argv[2] ?? fileURLToPath(new URL("../../apps/web/src/server/db/trigger-inventory.json", import.meta.url));
 console.log(pruefsumme(JSON.parse(readFileSync(datei, "utf8")) as Sollbestand));

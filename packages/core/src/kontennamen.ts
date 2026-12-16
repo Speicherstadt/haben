@@ -3,6 +3,7 @@ import type { Kontenrahmen } from "./kontenplan.ts";
 
 export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
   SKR03: {
+    "0881": "Kapital (variabler Anteil, nur Einzelunternehmen)",
     // Frühere Konten mit ihrem letzten Namen (kontenaenderungen.ts)
     ...fruehereKontoNamen("SKR03"),
     // Kapitalgesellschaft: Gesellschafter und Eigenkapital (DATEV-Kontenrahmen SKR03 2026, Art.-Nr. 11174)
@@ -19,6 +20,9 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "2200": "Körperschaftsteuer",
     "2208": "Solidaritätszuschlag",
     "4320": "Gewerbesteuer",
+    // Kosten der Warenabgabe (#2918)
+    "4710": "Verpackungsmaterial",
+    "4730": "Ausgangsfrachten",
     "0860": "Gewinnvortrag vor Verwendung",
     "0868": "Verlustvortrag vor Verwendung",
     "1000": "Kasse",
@@ -30,6 +34,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "1771": "Umsatzsteuer 7 %",
     "1776": "Umsatzsteuer 19 %",
     "1787": "Umsatzsteuer nach § 13b UStG",
+    "1725": "Umsatzsteuer in Folgeperiode fällig (§§ 13 Abs. 1 Nr. 6 und 13b Abs. 2 UStG)",
     "1548": "Vorsteuer in Folgeperiode/im Folgejahr abziehbar",
     "1590": "Verrechnungskonto (durchlaufende Posten)",
     "1572": "Abziehbare Vorsteuer aus innergemeinschaftlichem Erwerb",
@@ -37,6 +42,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "1772": "Umsatzsteuer aus innergemeinschaftlichem Erwerb",
     "1774": "Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 %",
     "8120": "Steuerfreie Umsätze § 4 Nr. 1a UStG",
+    "8150": "Sonstige steuerfreie Umsätze (z. B. § 4 Nr. 2 bis 7 UStG)",
     "8125": "Steuerfreie innergemeinschaftliche Lieferungen § 4 Nr. 1b UStG",
     "2150": "Aufwendungen aus der Währungsumrechnung",
     "2400": "Forderungsverluste (übliche Höhe)",
@@ -54,11 +60,16 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "8338": "Erlöse aus im Drittland steuerbaren Leistungen",
     "8339": "Erlöse aus im anderen EU-Land steuerbaren Leistungen, im Inland nicht steuerbare Umsätze",
     "8400": "Erlöse 19 % USt",
+    "8603": "Sonstige betriebliche Erträge",
     "9000": "Saldenvorträge Sachkonten",
   },
   SKR04: {
+    "2011": "Kapital (variabler Anteil, nur Einzelunternehmen)",
     // Frühere Konten mit ihrem letzten Namen (kontenaenderungen.ts)
     ...fruehereKontoNamen("SKR04"),
+    // Kosten der Warenabgabe (#2918)
+    "6710": "Verpackungsmaterial",
+    "6740": "Ausgangsfrachten",
     "1200": "Forderungen aus Lieferungen und Leistungen",
     "1600": "Kasse",
     "1800": "Bank",
@@ -81,6 +92,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "3801": "Umsatzsteuer 7 %",
     "3806": "Umsatzsteuer 19 %",
     "3837": "Umsatzsteuer nach § 13b UStG",
+    "3865": "Umsatzsteuer in Folgeperiode fällig (§§ 13 Abs. 1 Nr. 6 und 13b Abs. 2 UStG)",
     "1434": "Vorsteuer in Folgeperiode/im Folgejahr abziehbar",
     "1370": "Verrechnungskonto (durchlaufende Posten)",
     "1402": "Abziehbare Vorsteuer aus innergemeinschaftlichem Erwerb",
@@ -88,6 +100,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "3802": "Umsatzsteuer aus innergemeinschaftlichem Erwerb",
     "3804": "Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 %",
     "4120": "Steuerfreie Umsätze § 4 Nr. 1a UStG",
+    "4150": "Sonstige steuerfreie Umsätze (z. B. § 4 Nr. 2 bis 7 UStG)",
     "4125": "Steuerfreie innergemeinschaftliche Lieferungen § 4 Nr. 1b UStG",
     "3811": "Umsatzsteuer nicht fällig 7 %",
     "3816": "Umsatzsteuer nicht fällig 19 %",
@@ -101,6 +114,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "4339": "Erlöse aus im anderen EU-Land steuerbaren Leistungen, im Inland nicht steuerbare Umsätze",
     "4400": "Erlöse 19 % USt",
     "4730": "Gewährte Skonti",
+    "4830": "Sonstige betriebliche Erträge",
     "4840": "Erträge aus der Währungsumrechnung",
     "4970": "Versicherungsentschädigungen und Schadenersatzleistungen",
     "5730": "Erhaltene Skonti",

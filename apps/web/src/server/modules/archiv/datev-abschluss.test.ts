@@ -93,6 +93,24 @@ describe.skipIf(!testDatabaseUrl)("Abschluss aus dem DATEV-Stapel (Postgres)", (
       expect(jahr!.issues).toEqual([]);
     });
 
+    it("zählt Buchungen auf Unterkonten zur Hinzurechnung ihres Standardkontos (#1348)", async () => {
+      // Leasing zweier Fahrzeuge auf den Unterkonten von „Mietleasing Kfz“ (SKR03 4570, SKR04 6560), zusammen 9.600 €
+      const [erstes, zweites] = kontenrahmen === "SKR03" ? ["4571", "4572"] : ["6561", "6562"];
+      await setup("gmbh", kontenrahmen);
+      await upload(
+        2025,
+        stack(2025, kontenrahmen, [
+          [10_000_000, "S", k.bank, k.erloes, "", "1006"],
+          [480_000, "S", erstes, k.bank, "", "3101"],
+          [480_000, "S", zweites, k.bank, "", "3101"],
+        ]),
+      );
+      await kst.saveKapgAngaben(actor, 2025, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.steuern!.gewstHinzurechnungen).toEqual([expect.objectContaining({ art: "beweglich", brutto: 960_000, betrag: 192_000 })]);
+    });
+
     it("nimmt die Eröffnungsbuchungen aus dem Stapel statt der Vorjahre", async () => {
       await setup("gmbh", kontenrahmen);
       await upload(2024, stack(2024, kontenrahmen, [[999_900, "S", k.bank, k.kapital, "", "1001"]]));
@@ -107,6 +125,55 @@ describe.skipIf(!testDatabaseUrl)("Abschluss aus dem DATEV-Stapel (Postgres)", (
       expect(jahr!.vortrag).toBe("stapel");
       expect(jahr!.report.aktiva).toBe(1_000_000);
       expect(jahr!.report.offeneVortraege).toEqual([]);
+    });
+
+    it("gleicht eine im Vorjahr offene Rechnung im Jahr aus, statt sie als Gegensaldo auszuweisen (#2595)", async () => {
+      await setup("gmbh", kontenrahmen);
+      await upload(2024, stack(2024, kontenrahmen, [[11_900, "S", "10001", k.erloes, "", "1512"]]));
+      await upload(2025, stack(2025, kontenrahmen, [[11_900, "S", k.bank, "10001", "", "1501"]]));
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.vortrag).toBe("vorjahre");
+      // Bank 119, Umsatzsteuer 19 aus 2024; weder Forderung noch sonstige Verbindlichkeit
+      expect(jahr!.report.bilanz["aktiva.B"]).toBe(11_900);
+      expect(jahr!.report.bilanz["passiva.C"]).toBe(1_900);
+      expect(jahr!.report.passiva).toBe(jahr!.report.aktiva);
+    });
+
+    it("meldet 9000 bis 9009 nicht, wenn sie sich zusammen ausgleichen (#2595)", async () => {
+      await setup("gmbh", kontenrahmen);
+      // Sachkonten über 9000, Debitor über 9008: einzeln offen, zusammen null
+      await upload(
+        2025,
+        stack(2025, kontenrahmen, [
+          [100_000, "S", k.bank, "9000", "", "0101"],
+          [50_000, "S", "10001", "9008", "", "0101"],
+          [150_000, "S", "9000", k.kapital, "", "0101"],
+        ]),
+      );
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.report.offeneVortraege).toHaveLength(2);
+      expect(jahr!.issues.filter((i) => i.text.includes("ausgeglichen"))).toEqual([]);
+    });
+
+    it("meldet 9000 bis 9009 einmal zusammen, wenn sie sich nicht ausgleichen (#2595)", async () => {
+      await setup("gmbh", kontenrahmen);
+      await upload(
+        2025,
+        stack(2025, kontenrahmen, [
+          [100_000, "S", k.bank, "9000", "", "0101"],
+          [50_000, "S", "10001", "9008", "", "0101"],
+          [120_000, "S", "9009", "70001", "", "0101"],
+        ]),
+      );
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.issues.filter((i) => i.text.includes("ausgeglichen"))).toEqual([{ tone: "hinweis", text: expect.stringContaining("9000 bis 9009") }]);
+    });
+
+    it("meldet einen Steuerschlüssel, den Haben nicht kennt (#2594)", async () => {
+      await setup("gmbh", kontenrahmen);
+      await upload(2025, stack(2025, kontenrahmen, [[1_190, "S", k.aufwand, k.bank, "77", "0302"]]));
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.issues).toContainEqual({ tone: "hinweis", text: expect.stringContaining("Steuerschlüssel 77") });
     });
 
     it("trägt nur ab dem letzten Vorjahresstapel mit Eröffnungsbuchungen vor", async () => {

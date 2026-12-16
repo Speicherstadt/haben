@@ -1,4 +1,4 @@
-import type { Cents } from "@haben/core";
+import type { Cents, PaymentProvider } from "@haben/core";
 
 export type StatementFormat =
   | "dkb-csv"
@@ -16,12 +16,18 @@ export type StatementFormat =
   | "c24-csv"
   /** Umsätze aus dem Online-Banking der Deutschen Bank, Norisbank und Postbank (Semikolon-CSV mit Kopfblock) */
   | "deutsche-bank-group-csv"
+  /** Umsatzübersicht der Consorsbank (Semikolon-CSV mit Kopfblock, ohne eigene IBAN) */
+  | "consorsbank-csv"
+  /** Umsätze aus dem Online-Banking der Volks- und Raiffeisenbanken (Semikolon-CSV, eigene IBAN und Saldo je Zeile, #2496) */
+  | "volksbank-csv"
   /** Unbekannte Bank-CSV, Spalten von Hand zugeordnet (#1275) */
   | "csv-zuordnung"
   | "camt053"
   | "enablebanking"
   /** Abruf über FinTS (HKKAZ mit MT940 oder HKCAZ mit CAMT.052), #654 */
   | "fints"
+  /** Abruf über die Vivid Business API, #1393 */
+  | "vivid"
   /** Kontobewegungen aus dem Accountable-Export (Daten.xlsx, Sheet „Kontobewegungen“) */
   | "accountable-xlsx"
   | "paypal-csv"
@@ -32,6 +38,7 @@ export type StatementFormat =
   | "stripe-api"
   | "shopify-payments-csv"
   | "ebay-csv"
+  | "ebay-api"
   /** Abrechnung (Settlement Report) eines Amazon-Marktplatzes, Tab-getrennt (Seller Central › Berichte › Zahlungen) */
   | "amazon-settlement"
   | "etsy-csv"
@@ -52,6 +59,7 @@ export const PSP_FORMATS: StatementFormat[] = [
   "stripe-api",
   "shopify-payments-csv",
   "ebay-csv",
+  "ebay-api",
   "amazon-settlement",
   "etsy-csv",
   "etsy-ledger",
@@ -60,6 +68,25 @@ export const PSP_FORMATS: StatementFormat[] = [
   "store-payout",
   "importvertrag-psp",
 ];
+
+/**
+ * Anbieter (Schlüssel wie `bank_accounts.provider`), von dem ein Export oder Abruf stammt: Er passt nur in ein Konto dieses
+ * Anbieters. Ohne Eintrag prüft der Import nicht gegen den Anbieter: die Auszahlung eines App-Stores, die Haben selbst
+ * anlegt, die Lieferung über den REST-Import (die Quelle ist am Konto gebunden) und die Amazon-Abrechnung, die ihren
+ * Marktplatz selbst prüft.
+ */
+export const PSP_FORMAT_PROVIDER: Partial<Record<StatementFormat, PaymentProvider>> = {
+  "paypal-csv": "paypal",
+  "paypal-api": "paypal",
+  "stripe-csv": "stripe",
+  "stripe-api": "stripe",
+  "shopify-payments-csv": "shopify",
+  "ebay-csv": "ebay",
+  "etsy-csv": "etsy",
+  "etsy-ledger": "etsy",
+  "googleplay-earnings": "googleplay",
+  "appstore-finance": "appstore",
+};
 
 /** Ein Umsatz, wie er in der Datei steht. Eingänge positiv, Ausgänge negativ. */
 export interface ParsedTransaction {
@@ -76,6 +103,11 @@ export interface ParsedTransaction {
    * der Zahlung, erkennt dieselbe Zeile des CSV-Exports aber an dessen Zweck wieder (`stripeStatement`). Fehlt er, gilt `purpose`.
    */
   hashPurpose?: string;
+  /**
+   * Betrag, aus dem der Dubletten-Hash gebildet wird, wenn er vom gebuchten abweicht: Bei einer umgerechneten Abrechnung (Amazon in
+   * GBP, PLN, SEK) ist es der Betrag der Fremdwährung, damit ein später geänderter Kurs keine Dublette ergibt. Fehlt er, gilt `amount`.
+   */
+  hashAmount?: Cents;
   /** Buchungsart der Bank, z. B. "Überweisung", "Lastschrift" */
   type?: string;
   /** Referenz der Bank, falls vorhanden (CAMT AcctSvcrRef, EndToEndId) */

@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { parseEInvoiceXml } from "@speicherstadt/einvoice/read";
 import { EINGEBAUTE_LAYOUTS, type InvoiceLineInput, layoutVorlagen, wertErlaubt } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { texts } from "./i18n.ts";
@@ -12,8 +13,8 @@ import { type QuoteDocument, quotePdfData } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 import { type SheetData, sheetText } from "./sheet-text.ts";
+import { templateInputs } from "./vorlage-eingaben.ts";
 import type { InvoiceDocument, InvoiceFormat } from "./types.ts";
-import { parseEInvoiceXml } from "./incoming.ts";
 import { buildEInvoice } from "./xml.ts";
 
 // Überschrift, Zwischensumme und ausgeblendeter Preis je Position (#2084). Einzelpreise sind keine Pflichtangabe:
@@ -114,9 +115,7 @@ describe("Zwischensumme", () => {
       validUntil: "2026-10-01",
       seller: sampleSeller,
       buyer: sampleBuyer,
-      lines: doc.lines.map((line, i) =>
-        i === 1 ? { ...line, kind: "optional" as const } : i === 2 ? { ...line, kind: "alternative" as const, alternativeTo: 1 } : line,
-      ),
+      lines: doc.lines.map((line, i) => (i === 1 ? { ...line, kind: "optional" as const } : i === 2 ? { ...line, kind: "alternative" as const } : line)),
       totals: doc.totals,
     };
     // Nur die erste Position zählt: 800,00
@@ -252,5 +251,14 @@ describe.skipIf(!hasPoppler)("Eigenes Layout nach Feldvertrag v1", () => {
     } finally {
       for (const datei of dateien) typst.unmapShadow(datei);
     }
+  });
+  it("zeigt gegliederte Nummern ohne Änderung an der Vorlage (#2259)", () => {
+    // Paket Website: 1.1 bis 1.3 mit Zwischensumme, Zusätzlich: 2.1; die eingefrorene Vorlage druckt keine Überschriften
+    const data = templateInputs(pdfData({ ...gegliedert(rechnung()), groupedNumbering: true }), {});
+    const vorlage = join(PACKAGE_DIR, "templates", "kompatibel", "v1", "rechnung.typ");
+    const text = pdfText(compileWith(createCompiler(dirname(vorlage)), vorlage, data, "2026-10-02", "Probe"));
+    expect(text).toMatch(/1\.1\s+Konzept/);
+    expect(text).toMatch(/1\.3\s+Umsetzung/);
+    expect(text).toMatch(/2\.1\s+Schulung/);
   });
 });

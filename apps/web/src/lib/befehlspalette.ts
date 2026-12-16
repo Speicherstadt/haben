@@ -1,6 +1,6 @@
-import { DUNNING_LEVELS, type DunningLevel, formatEuro } from "@haben/core";
+import { DUNNING_LEVELS, type DunningLevel, formatCurrency, formatEuro } from "@haben/core";
 import type { IconName } from "../components/Icon.tsx";
-import { type Aktion, seiteDerAktion } from "./aktionen.ts";
+import { type Aktion, BEFEHLE, type Befehl, seiteDerAktion } from "./aktionen.ts";
 import { buildStufe2Sections } from "./befehlspalette-stufe2.ts";
 import { searchOptions } from "./combobox.ts";
 import { formatDate } from "./format.ts";
@@ -56,6 +56,14 @@ export type PaletteItem =
       search?: Record<string, unknown>;
       amount?: string;
       status?: PaletteStatus;
+    }
+  | {
+      id: string;
+      kind: "command";
+      command: Befehl["key"];
+      title: string;
+      meta: string;
+      icon: IconName;
     };
 
 export interface PaletteSection {
@@ -90,20 +98,25 @@ export function buildPageSection(pages: readonly SichtbareSeite[], query: string
  */
 export function buildActionSection(aktionen: readonly Aktion[], query: string): PaletteSection | null {
   if (query.trim().length < DATEN_AB_ZEICHEN) return null;
-  const { hits } = searchOptions(aktionen, query, (a) => [a.label, a.woerter], 3);
+  const { hits } = searchOptions<Aktion | Befehl>([...aktionen, ...BEFEHLE], query, (a) => [a.label, a.woerter], 3);
   if (hits.length === 0) return null;
   return {
     id: "aktionen",
     label: "Aktionen",
-    items: hits.map((aktion) => ({
-      id: `aktion-${aktion.key}`,
-      kind: "link",
-      title: aktion.label,
-      meta: seiteDerAktion(aktion),
-      icon: "plus",
-      to: aktion.to,
-      search: aktion.search,
-    })),
+    items: hits.map(
+      (eintrag): PaletteItem =>
+        "to" in eintrag
+          ? {
+              id: `aktion-${eintrag.key}`,
+              kind: "link",
+              title: eintrag.label,
+              meta: seiteDerAktion(eintrag),
+              icon: "plus",
+              to: eintrag.to,
+              search: eintrag.search,
+            }
+          : { id: `befehl-${eintrag.key}`, kind: "command", command: eintrag.key, title: eintrag.label, meta: eintrag.meta, icon: "info" },
+    ),
   };
 }
 
@@ -153,7 +166,7 @@ export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boole
       kind: "quote",
       title: q.number ?? "Angebotsentwurf",
       meta: [q.customer, formatDate(q.issueDate), q.fundstelle].filter(Boolean).join(" · "),
-      amount: formatEuro(q.gross),
+      amount: formatCurrency(q.gross, q.currency),
       quote: q,
       icon: "quote",
       to: "/angebote/$id",

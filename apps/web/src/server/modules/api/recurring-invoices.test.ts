@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
-describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)", () => {
+describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899, #2431)", () => {
   let api: typeof import("./index.ts");
   type Scope = import("../mcp/index.ts").TokenScope;
   let mcp: typeof import("../mcp/index.ts");
@@ -11,6 +11,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)
   let sql: postgres.Sql;
   let createToken: string;
   let editToken: string;
+  let readToken: string;
   let contactId: string;
   const actor = "test-user";
   const collection = "/rechnungen/wiederkehrend";
@@ -27,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)
     const token = async (scopes: Scope[]) => (await mcp.createMcpToken({ name: "Test", days: 30, scopes }, new Date(), actor)).token;
     createToken = await token(["kontakte:schreiben", "rechnungen:vorlagen-anlegen"]);
     editToken = await token(["rechnungen:vorlagen-bearbeiten"]);
+    readToken = await token(["rechnungen:entwuerfe"]);
     const contact = await call(createToken, "POST", "/kontakte", { name: "Testkunde" });
     expect(contact.status).toBe(201);
     contactId = (await contact.json()).id;
@@ -46,8 +48,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)
     );
   }
 
-  async function create() {
-    const response = await call(createToken, "POST", collection, {
+  function newTemplate(overrides: object = {}) {
+    return {
       name: "Service",
       contactId,
       nextDate: "2026-01-31",
@@ -56,10 +58,55 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)
       priceMode: "brutto",
       intro: "Alter Kopftext",
       lines: [{ description: "Service", quantity: 1000, unit: "Stk.", unitPrice: 5000, taxRate: 1900 }],
-    });
+      ...overrides,
+    };
+  }
+
+  async function create(overrides: object = {}) {
+    const response = await call(createToken, "POST", collection, newTemplate(overrides));
     expect(response.status).toBe(201);
     return (await response.json()).id as string;
   }
+
+  it("schreibt, ändert und liest freie Intervalle als ISO-8601-Text", async () => {
+    const id = await create({ recurrence: "P4M", nextDate: "2027-01-31" });
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ recurrence: "P4M" });
+    const updated = await call(editToken, "PATCH", path(id), { recurrence: "P3Y", nextDate: "2028-02-29", servicePeriod: "bis" });
+    expect(updated.status).toBe(200);
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({
+      recurrence: "P3Y",
+      nextDate: "2028-02-29",
+      servicePeriod: "bis",
+    });
+    const list = await (await call(readToken, "GET", `${collection}?status=pausiert&limit=200`)).json();
+    expect(list.data).toEqual(expect.arrayContaining([expect.objectContaining({ id, recurrence: "P3Y" })]));
+  });
+
+  it("weist ungültige Intervalle und Kalenderüberläufe ab und prüft beim PATCH die ganze Vorlage", async () => {
+    const id = await create({ recurrence: "P4M", nextDate: "2027-01-31" });
+    for (const recurrence of ["P0M", "P-1Y", "P1.5M", "P3W", "P1Y1M", "P119988M"]) {
+      expect((await call(createToken, "POST", collection, newTemplate({ recurrence }))).status).toBe(400);
+      expect((await call(editToken, "PATCH", path(id), { recurrence })).status).toBe(400);
+    }
+    expect((await call(createToken, "POST", collection, newTemplate({ recurrence: "P3Y", nextDate: "9998-02-28" }))).status).toBe(422);
+    expect((await call(editToken, "PATCH", path(id), { nextDate: "9999-09-01" })).status).toBe(422);
+    expect((await call(createToken, "POST", collection, newTemplate({ recurrence: "P1W", nextDate: "9999-12-24", paymentTermDays: 30 }))).status).toBe(422);
+    const nearLimit = await create({ recurrence: "P1W", nextDate: "9999-12-24", paymentTermDays: 0 });
+    expect((await call(editToken, "PATCH", path(nearLimit), { paymentTermDays: 30 })).status).toBe(422);
+    expect((await call(editToken, "PATCH", path(id), { nextDate: "0001-04-30", servicePeriod: "vorher" })).status).toBe(422);
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ recurrence: "P4M", nextDate: "2027-01-31" });
+  });
+
+  it("beschreibt dieselben Intervalle in OpenAPI für POST, PATCH und GET", () => {
+    const { schemas } = api.openApiDocument().components;
+    for (const name of ["RecurringInvoiceCreate", "RecurringInvoicePatch", "RecurringInvoice"]) {
+      const { recurrence: field } = schemas[name]!.properties as Record<string, { pattern: string }>;
+      expect(field).toMatchObject({ type: "string", pattern: expect.any(String) });
+      const pattern = new RegExp(field!.pattern);
+      for (const value of ["P4M", "P3Y", "P2W"]) expect(pattern.test(value)).toBe(true);
+      for (const value of ["P0M", "P3W", "P9999Y"]) expect(pattern.test(value)).toBe(false);
+    }
+  });
 
   it("ändert nur genannte Felder und erhält die in Haben gewählten Einstellungen", async () => {
     const id = await create();
@@ -82,6 +129,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)
     const lines = [{ description: "Neue Position", quantity: 1000, unit: "Stk.", unitPrice: 6000, taxRate: 1900 }];
     expect((await call(editToken, "PATCH", path(id), { endDate: null, lines })).status).toBe(200);
     expect((await rechnungen.getRecurring(id))?.recurring).toMatchObject({ endDate: null, note: "Erledigt", lines });
+  });
+
+  it("nimmt den Leistungszeitraum bis zum Rechnungsmonat an und liest ihn zurück (#2516)", async () => {
+    const id = await create();
+    expect((await call(editToken, "PATCH", path(id), { servicePeriod: "bis" })).status).toBe(200);
+    expect((await rechnungen.getRecurring(id))?.recurring.servicePeriod).toBe("bis");
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ id, servicePeriod: "bis" });
+    expect((await call(editToken, "PATCH", path(id), { servicePeriod: "danach" })).status).toBe(400);
   });
 
   it("setzt beim Wechsel von Wochen auf Monate den Ankertag des bestehenden nächsten Termins", async () => {
@@ -117,5 +172,107 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899)
     expect(run).toMatchObject({ created: 1, errors: [] });
     expect((await call(editToken, "DELETE", path(id))).status).toBe(409);
     expect((await rechnungen.getRecurring(id))?.invoices).toHaveLength(1);
+  });
+
+  it("liest Vorlagen mit Status aktiv, pausiert und beendet", async () => {
+    const paused = await create();
+    const active = await create();
+    const ended = await create();
+    await sql`update recurring_invoices set active = true where id = ${active}`;
+    await sql`update recurring_invoices set next_date = '2026-03-31', end_date = '2026-02-28', last_run_at = '2026-02-28T05:00:00Z' where id = ${ended}`;
+
+    const response = await call(readToken, "GET", path(active));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: active,
+      name: "Service",
+      status: "aktiv",
+      contactId,
+      customer: "Testkunde",
+      recurrence: "P1M",
+      nextDate: "2026-01-31",
+      endDate: null,
+      lastRunAt: null,
+      priceMode: "brutto",
+      intro: "Alter Kopftext",
+      lines: [{ description: "Service", detail: "", itemNumber: "", quantity: 1000, unit: "Stk.", unitPrice: 5000, taxRate: 1900, hidePrice: false }],
+      url: `http://localhost:3000${path(active)}`,
+    });
+    const statusOf = async (id: string) => (await (await call(readToken, "GET", path(id))).json()).status;
+    expect(await statusOf(paused)).toBe("pausiert");
+    expect(await statusOf(ended)).toBe("beendet");
+    expect(await (await call(readToken, "GET", path(ended))).json()).toMatchObject({ lastRunAt: "2026-02-28T05:00:00.000Z" });
+
+    const list = await (await call(readToken, "GET", `${collection}?contactId=${contactId}&status=beendet`)).json();
+    expect(list).toMatchObject({ total: 1, data: [{ id: ended, status: "beendet" }] });
+    const all = await (await call(readToken, "GET", `${collection}?contactId=${contactId}&limit=200`)).json();
+    expect(all.data.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining([paused, active, ended]));
+    expect((await call(readToken, "GET", path("00000000-0000-4000-8000-000000000000"))).status).toBe(404);
+  });
+
+  it("nennt eine pausierte Vorlage mit Enddatum nach dem nächsten Termin pausiert, nicht beendet", async () => {
+    const id = await create();
+    await sql`update recurring_invoices set end_date = '2026-06-30' where id = ${id}`;
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ status: "pausiert", endDate: "2026-06-30" });
+  });
+
+  it("liest Positionen älterer Vorlagen ohne die später eingeführten Felder", async () => {
+    const id = await create();
+    const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];
+    await sql`update recurring_invoices set lines = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
+    const response = await (await call(readToken, "GET", path(id))).json();
+    expect(response.lines).toEqual([{ ...legacy[0], detail: "", itemNumber: "", arbeitskosten: false, heading: "", subtotalAfter: false, hidePrice: false }]);
+  });
+
+  it("filtert auch mit UUIDs in Großbuchstaben", async () => {
+    const id = await create();
+    await sql`update recurring_invoices set active = true where id = ${id}`;
+    expect(await rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand)).toMatchObject({ errors: [] });
+    const [generated] = (await rechnungen.getRecurring(id))!.invoices;
+
+    const vorlagen = await (await call(readToken, "GET", `${collection}?contactId=${contactId.toUpperCase()}&status=aktiv`)).json();
+    expect(vorlagen.data.map((r: { id: string }) => r.id)).toContain(id);
+    const invoices = await (await call(readToken, "GET", `/rechnungen?contactId=${contactId.toUpperCase()}&recurringId=${id.toUpperCase()}`)).json();
+    expect(invoices).toMatchObject({ total: 1, data: [{ id: generated!.id }] });
+  });
+
+  it("verlangt zum Lesen das Recht rechnungen:lesen", async () => {
+    const id = await create();
+    expect((await call(editToken, "GET", path(id))).status).toBe(403);
+    expect((await call(createToken, "GET", collection)).status).toBe(403);
+  });
+
+  it("nennt an der Rechnung die Vorlage und den Termin", async () => {
+    const id = await create();
+    await sql`update recurring_invoices set active = true where id = ${id}`;
+    // Aktive Vorlagen aus den Tests davor laufen mit; gezählt wird nur die eigene
+    expect(await rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand)).toMatchObject({ errors: [] });
+    const [generated] = (await rechnungen.getRecurring(id))!.invoices;
+
+    expect(await (await call(readToken, "GET", `/rechnungen/${generated!.id}`)).json()).toMatchObject({ recurringId: id, recurringDate: "2026-01-31" });
+    const list = await (await call(readToken, "GET", `/rechnungen?recurringId=${id}`)).json();
+    expect(list).toMatchObject({ total: 1, data: [{ id: generated!.id, recurringId: id, recurringDate: "2026-01-31" }] });
+
+    const manual = await call(readToken, "POST", "/rechnungen", {
+      contactId,
+      lines: [{ description: "Einzeln", quantity: 1000, unit: "Stk.", unitPrice: 1000, taxRate: 1900 }],
+    });
+    expect(await manual.json()).toMatchObject({ recurringId: null, recurringDate: null });
+  });
+  it("beendet eine Vorlage regulär, wenn mit ihrem Enddatum der Kalender endet", async () => {
+    // Der Lauf bis 9999 soll nur die beiden Vorlagen dieses Falls bearbeiten.
+    await sql`update recurring_invoices set active = false where active`;
+    const id = await create({ recurrence: "P4M", nextDate: "9999-08-31", endDate: "9999-12-31", servicePeriod: "keiner", paymentTermDays: 0 });
+    await sql`update recurring_invoices set active = true where id = ${id}`;
+    const paused = await create({ recurrence: "P4M", nextDate: "9999-08-31", endDate: "9999-12-31", servicePeriod: "keiner", paymentTermDays: 30 });
+    await sql`update recurring_invoices set active = true where id = ${paused}`;
+    const result = await rechnungen.runDueRecurring("9999-12-31", kleinunternehmerStand);
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ status: "beendet", nextDate: "9999-12-31", lastError: null });
+    expect(await (await call(readToken, "GET", path(paused))).json()).toMatchObject({
+      status: "pausiert",
+      nextDate: "9999-12-31",
+      lastError: expect.stringContaining("Fälligkeit außerhalb des darstellbaren Kalenders"),
+    });
+    expect(result).toMatchObject({ created: 3, errors: [expect.stringContaining("Fälligkeit außerhalb des darstellbaren Kalenders")] });
   });
 });

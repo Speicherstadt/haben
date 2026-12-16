@@ -1,5 +1,5 @@
-import { type Cents, isValidIban } from "@haben/core";
-import { finish, indexed, optional, optionalReference, requireAmount, type Tx } from "./common.ts";
+import type { Cents } from "@haben/core";
+import { counterpartyIbanOf, finish, indexed, optional, optionalReference, requireAmount, type Tx } from "./common.ts";
 import { isBlankRow } from "./csv.ts";
 import { StatementParseError } from "./errors.ts";
 import { Columns } from "./table.ts";
@@ -99,12 +99,6 @@ function amountOf(
   const one = get.soll(row) || get.haben(row);
   if (one === "") throw new StatementParseError(`Der Betrag fehlt (${where}).`);
   return requireAmount(parseGermanAmount(one), one, where);
-}
-
-/** Gegen-IBAN nur mit gültiger Prüfziffer und nie die eigene (Umbuchung auf ein eigenes Konto). */
-function counterpartyIbanOf(value: string, own: string | undefined): string | undefined {
-  const iban = normalizeIban(value);
-  return iban && iban !== own && isValidIban(iban) ? iban : undefined;
 }
 
 /**

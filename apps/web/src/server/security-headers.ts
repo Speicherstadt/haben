@@ -9,23 +9,37 @@ export const FRAME_ANCESTORS = "frame-ancestors 'self'";
 const NEVER_FRAMED = ["/oauth/autorisieren"];
 
 /**
- * Kopfzeilen dieser Seiten. Die Route setzt sie zusätzlich selbst (`headers`), denn der Router findet sie auch unter anderer
- * Groß- und Kleinschreibung der Adresse; eine Antwort mit eigener CSP lässt withFrameAncestors unverändert.
+ * Kopfzeilen dieser Seiten. Die Route setzt sie zusätzlich selbst (`headers`); withContentSecurityPolicy ergänzt sie
+ * auf diesen Pfaden um die übrige App-CSP, lässt aber andere eigene CSPs unverändert.
  */
 export const NEVER_FRAMED_HEADERS = { "Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY" };
 
-/**
- * Ergänzt HTML-Antworten um `Content-Security-Policy: frame-ancestors 'self'`, auf den Seiten aus NEVER_FRAMED um
- * `frame-ancestors 'none'` und `X-Frame-Options: DENY`. Antworten mit eigener CSP (Dateien aus file-response.ts) und alles
- * außer HTML bleiben unverändert.
- */
-export function withFrameAncestors(response: Response, pathname = ""): Response {
+/** In der Einführungsphase meldet der Browser Verstöße, der Einbettungsschutz gilt sofort. */
+export function withContentSecurityPolicy(response: Response, pathname: string, nonce: string, erzwingen: boolean): Response {
   const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.startsWith("text/html") || response.headers.has("content-security-policy")) return response;
-  // Header einer fremden Response können unveränderlich sein; die Kopie ist es nicht
+  if (!contentType.startsWith("text/html")) return response;
+  const existingCsp = response.headers.get("content-security-policy");
+  const neverFramed = existingCsp === NEVER_FRAMED_HEADERS["Content-Security-Policy"] || NEVER_FRAMED.includes(pathname.replace(/\/+$/, "").toLowerCase());
+  if (existingCsp && existingCsp !== NEVER_FRAMED_HEADERS["Content-Security-Policy"]) return response;
   const copy = new Response(response.body, response);
-  if (NEVER_FRAMED.includes(pathname)) for (const [name, value] of Object.entries(NEVER_FRAMED_HEADERS)) copy.headers.set(name, value);
-  else copy.headers.set("Content-Security-Policy", FRAME_ANCESTORS);
+  if (neverFramed) copy.headers.set("X-Frame-Options", NEVER_FRAMED_HEADERS["X-Frame-Options"]);
+  const frameAncestors = neverFramed ? NEVER_FRAMED_HEADERS["Content-Security-Policy"] : FRAME_ANCESTORS;
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    frameAncestors,
+    "connect-src 'self'",
+    "img-src 'self' data: blob:",
+    "style-src 'self'",
+    "style-src-attr 'unsafe-inline'",
+    // Eigene Seiten dürfen konfigurierbare http(s)-Adressen in einem isolierten Rahmen einbetten.
+    "frame-src 'self' https: http:",
+  ].join("; ");
+  copy.headers.set("Content-Security-Policy", erzwingen ? policy : frameAncestors);
+  if (!erzwingen) copy.headers.set("Content-Security-Policy-Report-Only", policy);
   return copy;
 }
 
@@ -59,5 +73,18 @@ export function withPermissionsPolicy(response: Response): Response {
   if (!contentType.startsWith("text/html") || response.headers.has("permissions-policy")) return response;
   const copy = new Response(response.body, response);
   copy.headers.set("Permissions-Policy", PERMISSIONS_POLICY);
+  return copy;
+}
+
+/**
+ * Hält die Instanz aus Suchmaschinen heraus (#2559). Bewusst keine robots.txt mit Disallow: Eine gesperrte Adresse ruft
+ * der Crawler nicht ab, sieht das noindex nie und kann sie trotzdem aufnehmen.
+ */
+export const ROBOTS_TAG = "noindex, nofollow";
+
+/** Setzt X-Robots-Tag auf jede Antwort, auch auf Weiterleitungen, JSON und Dateien; ein vorhandener Wert wird ersetzt. */
+export function withRobotsTag(response: Response): Response {
+  const copy = new Response(response.body, response);
+  copy.headers.set("X-Robots-Tag", ROBOTS_TAG);
   return copy;
 }

@@ -146,6 +146,7 @@ export const envBlocks = (cfg) => [
       ["RESTIC_REPOSITORY", cfg.backupMode === "local" ? "" : cfg.resticRepository || PLATZHALTER],
       ["AWS_ACCESS_KEY_ID", cfg.backupMode === "s3" ? PLATZHALTER : ""],
       ["AWS_SECRET_ACCESS_KEY", cfg.backupMode === "s3" ? PLATZHALTER : ""],
+      ["AWS_DEFAULT_REGION", ""],
       ["BACKUP_TIME", cfg.backupTime],
       ["RESTORE_CHECK_DAYS", cfg.restoreCheckDays],
       ["RCLONE_CONFIG", ""],
@@ -170,7 +171,17 @@ export const envBlocks = (cfg) => [
       ["HABEN_FIRMEN", ""],
     ],
   },
+  {
+    titel: "Betreiber für andere (Name und https://-Links; leer heißt nicht angezeigt)",
+    variablen: [
+      ["HABEN_BETREIBER_NAME", ""],
+      ["HABEN_BETREIBER_SUPPORT_URL", ""],
+      ["HABEN_BETREIBER_IMPRESSUM_URL", ""],
+      ["HABEN_BETREIBER_DATENSCHUTZ_URL", ""],
+    ],
+  },
   { titel: "Single Sign-on", variablen: oidcVariables(cfg) },
+  { titel: "Einrichtungscode (leer heißt: Haben erzeugt bei jedem Start einen neuen)", variablen: [["HABEN_SETUP_CODE", ""]] },
 ];
 
 /** @param {Config} cfg */

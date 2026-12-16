@@ -1,14 +1,15 @@
-import { ASSET_KINDS, ASSET_METHODS, formatDegressiveRate, PAUSCHALE_LABEL } from "@haben/core";
-import { and, asc, between, gte, inArray, lte } from "drizzle-orm";
+import { ASSET_KINDS, ASSET_METHODS, CAR_DRIVES, formatDegressiveRate, PAUSCHALE_LABEL } from "@haben/core";
+import { and, asc, between, getTableColumns, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { cashBookCsv } from "../bank/index.ts";
-import { accountName, listAssets, openingCash } from "../buchhaltung/index.ts";
+import { accountName, listAssets, listLeasedVehicles, openingCash } from "../buchhaltung/index.ts";
+import { gbrPartnerDerBuchung } from "../stammdaten/index.ts";
 import { csv, type CsvValue, iso, money } from "./csv.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
 
-// Journal, Anlagenverzeichnis, Pauschalen und Kassenbuch des Jahresarchivs
+// Journal, Anlagenverzeichnis, gemietete und geleaste Fahrzeuge, Pauschalen und Kassenbuch des Jahresarchivs
 
 const encoder = new TextEncoder();
 
@@ -17,11 +18,15 @@ type JournalSource = (typeof schema.journalEntries.$inferInsert)["sourceType"];
 const SOURCE_LABELS: Record<JournalSource, string> = {
   // Eigene Buchung neben dem Beleg, wenn dessen Leistung beim Buchen noch nicht ausgeführt war (#693)
   freigabe: "Vorsteuerfreigabe",
+  // Zahlung eines bar oder privat bezahlten Belegs, der früher gebucht ist (#2147)
+  belegzahlung: "Zahlung zum Beleg",
   invoice: "Rechnung",
   document: "Beleg",
   allocation: "Zahlung",
   asset: "Anlage",
+  fahrzeug: "Fahrzeug",
   pauschale: "Pauschale",
+  pauschaleArbeitszimmer: "Arbeitszimmer",
   kasse: "Kasse",
   ausbuchung: "Ausbuchung",
   manuell: "Manuell",
@@ -40,10 +45,12 @@ export function sourceLabel(sourceType: string): string {
   return SOURCE_LABELS[sourceType as JournalSource] ?? sourceType;
 }
 
-/** Buchungen, Anlagen, Pauschalen (Eigenbelege) und Kassenbuch des Jahres */
-export async function* bookingFiles(year: number): AsyncGenerator<ArchiveFile> {
-  yield await journalFile(year);
+/** Buchungen, Anlagen, Fahrzeuge, Pauschalen (Eigenbelege) und Kassenbuch des Jahres */
+export async function* bookingFiles(year: number, gbr: boolean): AsyncGenerator<ArchiveFile> {
+  yield await journalFile(year, gbr);
   yield await assetsFile(year);
+  const fahrzeuge = await vehiclesFile(year);
+  if (fahrzeuge) yield fahrzeuge;
   const pauschalen = await pauschalenFile(year);
   if (pauschalen) yield pauschalen;
   // Kassenbuch: mit Anfangsbestand und Bestand nach jeder Zeile; auch wenn nur die Eröffnung einen Bestand bringt
@@ -52,10 +59,13 @@ export async function* bookingFiles(year: number): AsyncGenerator<ArchiveFile> {
   }
 }
 
-/** buchungen/journal.csv: je Zeile einer Buchung des Jahres eine Zeile */
-async function journalFile(year: number): Promise<ArchiveFile> {
+/**
+ * buchungen/journal.csv: je Zeile einer Buchung des Jahres eine Zeile. Die Beteiligtennummer der GbR ist die der Buchung
+ * oder ihrer nachträglichen Zuordnung (#2540), wie in der Feststellung.
+ */
+async function journalFile(year: number, gbr: boolean): Promise<ArchiveFile> {
   const entries = await db
-    .select()
+    .select({ ...getTableColumns(schema.journalEntries), gbrPartnerNumber: gbrPartnerDerBuchung() })
     .from(schema.journalEntries)
     .where(and(gte(schema.journalEntries.date, yearStart(year)), lte(schema.journalEntries.date, yearEnd(year))))
     .orderBy(asc(schema.journalEntries.date), asc(schema.journalEntries.createdAt), asc(schema.journalEntries.id));
@@ -89,6 +99,7 @@ async function journalFile(year: number): Promise<ArchiveFile> {
       entry.reversesId,
       iso(entry.lockedAt),
       iso(entry.createdAt),
+      ...(gbr ? [entry.gbrPartnerNumber] : []),
     ]),
   );
   return {
@@ -110,6 +121,7 @@ async function journalFile(year: number): Promise<ArchiveFile> {
         "Gegenbuchung zu",
         "Festgeschrieben",
         "Erfasst",
+        ...(gbr ? ["Beteiligtennummer"] : []),
       ],
       journalRows,
     ),
@@ -143,7 +155,8 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
       money(a.year?.disposal ?? 0),
       money(a.year?.closing ?? 0),
       a.disposalDate,
-      a.privateUse ? `${a.privateUse.rate / 100} %`.replace(".", ",") : "",
+      // Beim Fahrrad keine Entnahme (#530), der Satz für die Einkommensteuer ist 0 %
+      a.privateUse ? `${a.privateUse.vehicle === "fahrrad" ? 0 : a.privateUse.rate / 100} %`.replace(".", ",") : "",
       a.privateUse ? money(a.privateUse.listPrice) : "",
       a.privateUseYear ? money(a.privateUseYear.withdrawal) : "",
       a.privateUseYear ? money(a.privateUseYear.vat) : "",
@@ -183,6 +196,48 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
         "ID",
       ],
       assetRows,
+    ),
+    compress: true,
+  };
+}
+
+/** anlagen/fahrzeuge.csv: Privatnutzung gemieteter und geleaster Fahrzeuge (#3085); null ohne Nutzung im Jahr */
+async function vehiclesFile(year: number): Promise<ArchiveFile | null> {
+  const vehicles = (await listLeasedVehicles(year)).filter((v) => v.privateUseYear.months.length > 0 || v.bookedYears.includes(year));
+  if (vehicles.length === 0) return null;
+  return {
+    path: "anlagen/fahrzeuge.csv",
+    content: csv(
+      [
+        "Bezeichnung",
+        "Antrieb",
+        "Satz",
+        "Bruttolistenpreis",
+        "Umsatzsteuer",
+        "Leasing ab",
+        "In Haben ab",
+        "Leasing bis",
+        "Monate",
+        "Entnahme",
+        "Umsatzsteuer im Jahr",
+        "Gebucht",
+        "ID",
+      ],
+      vehicles.map((v) => [
+        v.name,
+        CAR_DRIVES[v.drive],
+        `${v.rate / 100} %`.replace(".", ","),
+        money(v.listPrice),
+        v.vat,
+        v.leaseStart,
+        v.openingDate,
+        v.leaseEnd,
+        v.privateUseYear.months.length,
+        money(v.privateUseYear.withdrawal),
+        money(v.privateUseYear.vat),
+        v.bookedYears.includes(year),
+        v.id,
+      ]),
     ),
     compress: true,
   };

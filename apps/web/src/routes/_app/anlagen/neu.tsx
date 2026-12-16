@@ -3,16 +3,19 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AssetForm } from "../../../components/AssetForm.tsx";
 import { createAssetFn } from "../../../server/functions/assets.ts";
+import { getCostCenters } from "../../../server/functions/kostenstellen.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 
 export const Route = createFileRoute("/_app/anlagen/neu")({
+  loader: () => getCostCenters(),
   head: () => ({ meta: [{ title: "Anlage übernehmen · Haben" }] }),
   component: NewAssetPage,
 });
 
 function NewAssetPage() {
   const { rechtsform } = Route.useRouteContext();
+  const costCenters = Route.useLoaderData();
   const navigate = useNavigate();
   const create = useServerFn(createAssetFn);
   const { busy, notice, run } = useAction();
@@ -44,6 +47,7 @@ function NewAssetPage() {
               memoValue: false,
               openingDate: `${year}-01-01`,
               openingBookValue: 0,
+              kost1Id: null,
               disposalDate: null,
               disposalWithdrawal: null,
               privateUse: null,
@@ -56,6 +60,7 @@ function NewAssetPage() {
             lifeEditable
             switchEditable
             showOpening
+            costCenters={costCenters}
             submitLabel="Anlage übernehmen"
             busy={busy}
             onSubmit={(values) =>
@@ -71,12 +76,12 @@ function NewAssetPage() {
           <h2>Aus Lexoffice übernehmen</h2>
           <p className="small" style={{ margin: 0 }}>
             Die Lexoffice-Schnittstelle liefert kein Anlagenverzeichnis. Öffne in Lexoffice das Anlagenverzeichnis und übertrage je Anlage Bezeichnung,
-            Anschaffungsdatum, Anschaffungskosten, Nutzungsdauer und den Buchwert zum 31.12. des letzten Jahres, das Lexoffice abgeschlossen hat. Als Stichtag
-            nimmst du den 01.01. des Folgejahres.
+            Anschaffungsdatum, Anschaffungskosten, Nutzungsdauer und den Buchwert zum 31.12. des letzten Jahres, das Lexoffice abgeschlossen hat. Als ersten Tag
+            in Haben nimmst du den 01.01. des Folgejahres.
           </p>
           <p className="small muted" style={{ margin: 0 }}>
             Neue Anschaffungen legst du nicht hier an: Buche den Beleg mit der Kategorie „Anlagegut“, dann entsteht die Anlage mit dem Beleg. Geringwertige
-            Wirtschaftsgüter aus Vorjahren sind schon voll abgeschrieben und müssen nicht übernommen werden.
+            Wirtschaftsgüter aus Vorjahren sind schon voll abgeschrieben und müssen nicht übernommen werden, außer einem Fahrrad, das du weiter privat nutzt.
           </p>
         </aside>
       </div>

@@ -1,8 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import type { EmployeeInput } from "../lohn/employees.ts";
-import { ACTOR, dkbCsv, firma } from "./test-liquiditaet.ts";
+import { ACTOR, ANGESTELLT, dkbCsv, firma, GGF, MINIJOB } from "./test-liquiditaet.ts";
 
 /*
  * Lohnauszahlung in der Liquiditätsvorschau (#1381) gegen Postgres: Abrechnungen, Läufe und Saldo der Lohnverbindlichkeit
@@ -11,62 +10,6 @@ import { ACTOR, dkbCsv, firma } from "./test-liquiditaet.ts";
  */
 
 const HEUTE = "2026-11-29";
-
-const GGF: EmployeeInput = {
-  vorname: "Erika",
-  nachname: "Muster",
-  strasse: "Lindenweg 1",
-  plz: "93047",
-  ort: "Regensburg",
-  geburtsdatum: "1980-04-12",
-  steuerId: "86095742719",
-  steuerklasse: 1,
-  konfession: "ev",
-  art: "ggf",
-  monatsgehalt: 6000_00,
-  krankenversicherung: "gesetzlich",
-  zusatzbeitrag: 290,
-  kinderlosenzuschlag: true,
-  statusfeststellung: "versicherungsfrei",
-  eintritt: "2024-01-01",
-  iban: "DE89 3704 0044 0532 0130 00",
-};
-
-const ANGESTELLT: EmployeeInput = {
-  ...GGF,
-  vorname: "Max",
-  nachname: "Beispiel",
-  steuerId: "47291830467",
-  konfession: null,
-  art: "beschaeftigt",
-  monatsgehalt: 4000_00,
-  zusatzbeitrag: 310,
-  krankenkasse: "Techniker Krankenkasse",
-  krankenkasseBetriebsnummer: "15027365",
-  kinderlosenzuschlag: false,
-  kinderUnter25: 4,
-  u1Satz: 160,
-  u2Satz: 44,
-  personengruppe: "101",
-  beitragsgruppen: "1111",
-  taetigkeitsschluessel: "431143111",
-  svNummer: "12120480m123",
-  statusfeststellung: "",
-};
-
-const MINIJOB: EmployeeInput = {
-  ...ANGESTELLT,
-  vorname: "Mia",
-  nachname: "Aushilfe",
-  steuerId: "57549285017",
-  art: "minijob",
-  monatsgehalt: 603_00,
-  personengruppe: "109",
-  beitragsgruppen: "6500",
-  u1Satz: 80,
-  u2Satz: 22,
-  kinderUnter25: 0,
-};
 
 describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () => {
   let sql: postgres.Sql;
@@ -113,7 +56,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
   }
 
   const laden = async (heute = HEUTE) => adapter.lohnPostenLaden(await kontext.ladeKontext(heute, "13w"));
-  const kurz = (r: Awaited<ReturnType<typeof adapter.lohnPostenLaden>>) => r.posten.map((p) => [p.datum, p.betrag, p.sicherheit, p.text, p.quelle.id]);
+  // Nur die Auszahlung; Lohnsteuer und Beiträge prüft lohnabgaben.test.ts
+  const kurz = (r: Awaited<ReturnType<typeof adapter.lohnPostenLaden>>) =>
+    r.posten.filter((p) => p.quelle.art === "lohn").map((p) => [p.datum, p.betrag, p.sicherheit, p.text, p.quelle.id]);
   const saldo = async (konto: string) =>
     Number((await sql`select coalesce(sum(credit - debit), 0)::int as s from journal_lines where account = ${konto}`)[0]!.s);
 
@@ -151,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
       ["2027-02-26", ggf + max, "geschaetzt", "Löhne Februar 2027", "2027-02"],
     ]);
     // Gegenprobe: Was offen und gebucht ist, ist der Saldo von 3720
-    expect(r.posten.filter((p) => p.datum < "2026-12-01").reduce((s, p) => s + p.betrag, 0)).toBe(await saldo("3720"));
+    expect(r.posten.filter((p) => p.quelle.art === "lohn" && p.datum < "2026-12-01").reduce((s, p) => s + p.betrag, 0)).toBe(await saldo("3720"));
     expect(r.posten.some((p) => /Muster|Beispiel/.test(p.text))).toBe(false);
 
     // Storno von Max im November: Der neue Entwurf zählt erwartet, der Saldo ohne ihn deckt Erikas November und Max’ Oktober
@@ -244,8 +189,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
     await neu("einzelunternehmen", "SKR03", "ist");
     await stammdaten.setLiquiditaetLohn(ACTOR, true);
     await lohn.saveEmployee(ACTOR, null, { ...MINIJOB, austritt: "2026-12-31" });
-    // Ohne Lauf kennt Haben keinen Zahltag
-    expect((await laden()).posten).toEqual([]);
+    // Ohne Lauf kennt Haben keinen Zahltag; die Beiträge sind trotzdem fällig
+    expect(kurz(await laden())).toEqual([]);
 
     await lohn.abrechnen(ACTOR, { year: 2026, month: 11, zahltag: "2026-11-30" });
     await lohn.saveEmployee(ACTOR, null, { ...MINIJOB, vorname: "Tom", steuerId: "86095742719", svNummer: "12150702H456", eintritt: "2026-12-15" });
@@ -256,11 +201,13 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
       // Mia ist ausgetreten; Tom ab Januar 2027 ohne Jahreswerte und ohne eigene Abrechnung
     ]);
     expect(r.hinweise).toEqual([
-      "Eintritt oder Austritt im Dezember 2026: Den Lohn dieses Teilmonats kennt die Vorschau erst mit der Abrechnung.",
-      "Für Januar 2027 lässt sich ein Lohn weder aus den Stammdaten rechnen noch aus einer früheren Abrechnung fortschreiben; er fehlt.",
-      "Für Februar 2027 lässt sich ein Lohn weder aus den Stammdaten rechnen noch aus einer früheren Abrechnung fortschreiben; er fehlt.",
+      "Eintritt oder Austritt im Dezember 2026: Lohn, Lohnsteuer und Beiträge dieses Teilmonats kennt die Vorschau erst mit der Abrechnung.",
+      "Für Januar 2027 lässt sich ein Lohn weder aus den Stammdaten rechnen noch aus einer früheren Abrechnung fortschreiben; er fehlt mit Lohnsteuer und Beiträgen.",
+      "Für Februar 2027 lässt sich ein Lohn weder aus den Stammdaten rechnen noch aus einer früheren Abrechnung fortschreiben; er fehlt mit Lohnsteuer und Beiträgen.",
     ]);
-    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise).toEqual(r.hinweise);
+    // Die Vorschau stellt den Hinweis zu den Einkommensteuer-Vorauszahlungen voran (#2739)
+    const { EST_VORAUSZAHLUNG_UNBEKANNT } = await import("./vorauszahlungen.ts");
+    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise).toEqual([EST_VORAUSZAHLUNG_UNBEKANNT, ...r.hinweise]);
   });
 
   it("Einzelunternehmen, SKR03: Ein Austritt im Lauf des Monats ist ein Hinweis, nicht fortgeschrieben", async () => {
@@ -270,7 +217,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
     await lohn.abrechnen(ACTOR, { year: 2026, month: 11, zahltag: "2026-11-30" });
     const r = await laden();
     expect(kurz(r)).toEqual([["2026-11-30", 581_29, "erwartet", "Löhne November 2026", "2026-11"]]);
-    expect(r.hinweise).toEqual(["Eintritt oder Austritt im Dezember 2026: Den Lohn dieses Teilmonats kennt die Vorschau erst mit der Abrechnung."]);
+    expect(r.hinweise).toEqual([
+      "Eintritt oder Austritt im Dezember 2026: Lohn, Lohnsteuer und Beiträge dieses Teilmonats kennt die Vorschau erst mit der Abrechnung.",
+    ]);
   });
 
   it("GmbH, SKR04: Fortgeschrieben wird die letzte Abrechnung mit dem Monatsgehalt, nicht eine mit anderem Entgelt", async () => {
@@ -356,6 +305,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
         from payslips where month = 11 and year = 2026`;
     }
     // Dezember 2026 hat seine Sonderzahlung schon in der Abrechnung
-    expect((await laden()).hinweise).toEqual(["Im November des Vorjahres gab es eine Sonderzahlung; sie ist hier nicht eingerechnet."]);
+    expect((await laden()).hinweise).toEqual([
+      "Im November des Vorjahres gab es eine Sonderzahlung; sie ist mit Lohnsteuer und Beiträgen hier nicht eingerechnet.",
+    ]);
   });
 });

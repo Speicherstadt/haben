@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe } from "./einrichtung.ts";
+import { einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Vorschläge der Bankliste gemeinsam bestätigen (#1440): Markieren mit Klick und Leertaste, Bestätigen bucht alle
@@ -70,9 +71,34 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
   await expect(offenChip(3)).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(/noch offen$/)).toHaveCount(0);
   await expect(page.locator(".tx-row.selected")).toContainText("Etwas anderes");
+  // J und K wechseln den Umsatz und nehmen den Fokus mit; die Übersicht nennt Enter, solange „Zuordnen“ dasteht (#2453)
+  await page.locator(".tx-row.selected").focus();
+  await page.keyboard.press("j");
+  await expect(page.locator(".tx-row.selected")).not.toContainText("Etwas anderes");
+  await expect(page.locator(".tx-row.selected")).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(page.locator(".tx-row.selected")).toContainText("Etwas anderes");
+  await page.keyboard.press("?");
+  const kuerzel = page.getByRole("dialog", { name: "Tastenkürzel" });
+  await expect(kuerzel.getByText("Umsatz zuordnen")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(kuerzel).toBeHidden();
   await page.getByRole("link", { name: "Nächsten offenen" }).click();
   await expect(page.locator(".tx-row.selected")).toContainText("Reparatur vier");
   await expect(page.locator(".tx-row.selected")).toBeFocused();
+
+  // Noch bevor die Tipp-Pause endet, wechselt der Link den Filter. Die Suche war schon vorher leer (#2242).
+  await gehe(page, "/bank?filter=zugeordnet");
+  const jetzt = Date.now();
+  await page.clock.install({ time: jetzt });
+  await page.clock.pauseAt(jetzt + 1000);
+  await page.getByLabel("Umsätze durchsuchen").fill("Rheinpixel");
+  await page.getByRole("link", { name: "Nächsten offenen" }).click();
+  await page.clock.runFor(350);
+  await page.clock.resume();
+  await expect(offenChip(3)).toHaveAttribute("aria-current", "page");
+  await expect(page.getByLabel("Umsätze durchsuchen")).toHaveValue("");
+  await expect(page).not.toHaveURL(/suche=/);
 
   // Suche mit nur einem Treffer im Filter „Offen“: Der Zähler gilt für alle, also führt der Knopf zurück zu allen offenen
   await gehe(page, "/bank?suche=Unbekannt");
@@ -136,4 +162,21 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
   await expect(page.getByRole("link", { name: "Nächsten offenen" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Belege prüfen" })).toHaveAttribute("href", "/belege?status=pruefen");
   await expect(page.getByRole("link", { name: "Voranmeldung prüfen" })).toHaveAttribute("href", "/umsatzsteuer");
+
+  await test.step("Im Journal beide Suchfelder kurz nacheinander ausfüllen", async () => {
+    await gehe(page, "/buchungen?jahr=2026&monat=10");
+    const text = page.getByLabel("Buchungen durchsuchen");
+    const konto = page.getByLabel("Kontonummer");
+    await expect(text).toBeVisible();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await text.fill("Reparatur");
+    await page.clock.runFor(150);
+    await konto.fill("1200");
+    await page.clock.runFor(170);
+    await expect(page).toHaveURL(/suche=Reparatur/);
+    await page.clock.resume();
+    await expect(page).toHaveURL(/konto=(%22)?1200/);
+    await expect(konto).toHaveValue("1200");
+    await expect(text).toHaveValue("Reparatur");
+  });
 });

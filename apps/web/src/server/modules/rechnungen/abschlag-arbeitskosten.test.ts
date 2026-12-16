@@ -39,7 +39,7 @@ describe.skipIf(!testDatabaseUrl)("§ 35a EStG auf Abschlägen aus dem Zahlungsp
   let contactId: string;
 
   beforeAll(async () => {
-    sql = await setupTestDb();
+    sql = await setupTestDb({ echtePdf: true });
     quotes = await import("./quotes.ts");
     plan = await import("./quote-plan.ts");
     invoices = await import("./index.ts");
@@ -89,7 +89,7 @@ describe.skipIf(!testDatabaseUrl)("§ 35a EStG auf Abschlägen aus dem Zahlungsp
     quotes.finalizeQuote(
       actor,
       (
-        await quotes.createQuoteDraft(actor, {
+        await invoices.createQuoteDraft(actor, {
           contactId,
           issueDate: "2026-10-01",
           validUntil: "2026-10-31",

@@ -6,12 +6,21 @@ import { currentMonth } from "./period.ts";
  */
 
 /**
- * Jahre, deren Werte am Tag `heute` fehlen: das laufende Jahr und ab Dezember auch das folgende. Die Werte für das
- * nächste Jahr erscheinen meist im Oktober oder November; ab Dezember soll die CI deshalb fehlschlagen, bis sie
- * hinterlegt sind.
+ * Jahre, deren Werte am Tag `heute` fehlen: das laufende Jahr nach deutscher Zeit. Ohne seine Werte rechnet Haben die
+ * Lohnabrechnung nicht; dann soll die CI fehlschlagen, also frühestens am 1. Januar.
  */
 export function fehlendeJahre(heute: Date, hinterlegt: readonly number[]): number[] {
-  const { year: jahr, month } = currentMonth(heute);
-  const noetig = month === 12 ? [jahr, jahr + 1] : [jahr];
-  return noetig.filter((j) => !hinterlegt.includes(j));
+  const { year } = currentMonth(heute);
+  return hinterlegt.includes(year) ? [] : [year];
+}
+
+/**
+ * Das folgende Jahr, wenn im Dezember seine Werte fehlen. Der Workflow „Jahreswerte prüfen“ meldet es als Issue, statt
+ * Pull Requests zu blockieren: Am 1. Dezember sind die Werte amtlich meist noch nicht vollständig (der Faktor F des
+ * Übergangsbereichs 2026 erschien im Bundesanzeiger vom 18.12.2025, BAnz AT 18.12.2025 B5; vom PAP 2027 gab es am
+ * 1.12.2026 nur den Entwurf vom 8.10.2026).
+ */
+export function upcomingMissingYears(today: Date, stored: readonly number[]): number[] {
+  const { year, month } = currentMonth(today);
+  return month === 12 && !stored.includes(year + 1) ? [year + 1] : [];
 }

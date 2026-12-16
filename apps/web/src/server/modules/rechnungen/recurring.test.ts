@@ -1,4 +1,3 @@
-import type { Recurrence } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -53,7 +52,7 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     taxTreatment: "regulaer" as const,
     exemptionReason: "",
     lines: [{ description: "Wartung {monat} {jahr}", quantity: 1000, unit: "Psch." as const, unitPrice: 50_000, taxRate: 1900 as const }],
-    recurrence: "P1M" as Recurrence,
+    recurrence: "P1M",
     nextDate: "2026-08-31",
     endDate: null,
     servicePeriod: "laufend" as const,
@@ -80,6 +79,13 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(rows.map((row) => row.property_retention)).toEqual([true, false]);
   });
 
+  it("übernimmt gegliederte Positionsnummern aus der Vorlage in die Rechnung (#2259)", async () => {
+    const created = await recurring.createRecurring(actor, template({ groupedNumbering: true, nextDate: "2026-09-30", endDate: "2026-09-30" }));
+    expect(created).toMatchObject({ groupedNumbering: true });
+    expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).created).toBe(1);
+    expect((await sql`select grouped_numbering from invoices`).map((row) => row.grouped_numbering)).toEqual([true]);
+  });
+
   it("übernimmt den Text zur Position mit Platzhaltern in die Rechnung", async () => {
     const lines = [{ ...template().lines[0]!, detail: "Leistungszeitraum {zeitraum}\nlaut Wartungsvertrag" }];
     await recurring.createRecurring(actor, template({ lines, nextDate: "2026-09-30", endDate: "2026-09-30" }));
@@ -94,6 +100,76 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand);
     const [line] = await sql`select detail from invoice_lines`;
     expect(line?.detail).toBe("");
+  });
+
+  it("speichert vier Monate und holt Termine am Monatsende mit dem laufenden Leistungszeitraum nach", async () => {
+    const { id } = await recurring.createRecurring(actor, template({ recurrence: "P4M", nextDate: "2027-01-31", endDate: "2028-01-31" }));
+    expect(await recurring.runDueRecurring("2027-09-30", kleinunternehmerStand)).toMatchObject({ created: 3, errors: [] });
+    const rows = await sql`select issue_date::text, service_from::text, service_to::text
+      from invoices where recurring_id = ${id} order by issue_date`;
+    expect(rows).toEqual([
+      { issue_date: "2027-01-31", service_from: "2027-01-01", service_to: "2027-04-30" },
+      { issue_date: "2027-05-31", service_from: "2027-05-01", service_to: "2027-08-31" },
+      { issue_date: "2027-09-30", service_from: "2027-09-01", service_to: "2027-12-31" },
+    ]);
+    expect((await recurring.getRecurring(id))?.recurring).toMatchObject({ recurrence: "P4M", nextDate: "2028-01-31", anchorDay: 31, active: true });
+    expect(await recurring.runDueRecurring("2027-09-30", kleinunternehmerStand)).toMatchObject({ created: 0, errors: [] });
+    expect(await recurring.runDueRecurring("2028-01-31", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    expect((await recurring.getRecurring(id))?.recurring).toMatchObject({ nextDate: "2028-05-31", active: false });
+  });
+
+  it("erzeugt für eine GmbH nach drei Jahren wieder einen Entwurf ohne Leistungszeitraum", async () => {
+    await sql`update company set rechtsform = 'gmbh', kontenrahmen = 'SKR04', versteuerung = 'soll'`;
+    const { id } = await recurring.createRecurring(actor, template({ recurrence: "P3Y", nextDate: "2028-02-29", servicePeriod: "keiner" }));
+    expect(await recurring.runDueRecurring("2028-02-29", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    expect((await recurring.getRecurring(id))?.recurring).toMatchObject({ nextDate: "2031-02-28", anchorDay: 29 });
+    expect(await recurring.runDueRecurring("2031-02-28", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    expect(await sql`select issue_date::text, service_from, service_to from invoices where recurring_id = ${id} order by issue_date`).toEqual([
+      { issue_date: "2028-02-29", service_from: null, service_to: null },
+      { issue_date: "2031-02-28", service_from: null, service_to: null },
+    ]);
+  });
+
+  it("legt gültige Nachholtermine an und pausiert vor einem nicht darstellbaren Leistungszeitraum", async () => {
+    const { id } = await recurring.createRecurring(actor, template({ recurrence: "P4M", nextDate: "9999-04-30", paymentTermDays: 0 }));
+    const result = await recurring.runDueRecurring("9999-12-31", kleinunternehmerStand);
+    expect(result.created).toBe(2);
+    expect(result.errors).toEqual([expect.stringContaining("außerhalb des darstellbaren Kalenders")]);
+    expect((await recurring.getRecurring(id))?.recurring).toMatchObject({ nextDate: "9999-12-30", active: false });
+    expect(await recurring.runDueRecurring("9999-12-31", kleinunternehmerStand)).toMatchObject({ created: 0, errors: [] });
+  });
+
+  it("berücksichtigt die Fälligkeit eines gültigen Termins im ersten Kalenderjahr", async () => {
+    const { id } = await recurring.createRecurring(
+      actor,
+      template({
+        recurrence: "P9998Y",
+        nextDate: "0001-01-31",
+        paymentTermDays: 30,
+        servicePeriod: "keiner",
+      }),
+    );
+    expect(await recurring.runDueRecurring("0001-01-31", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    expect(await sql`select due_date::text from invoices where recurring_id = ${id}`).toEqual([{ due_date: "0001-03-02" }]);
+    expect((await recurring.getRecurring(id))?.recurring.nextDate).toBe("9999-01-31");
+  });
+
+  it("pausiert vor einer Fälligkeit außerhalb des Kalenders und erhält die vorherige Rechnung", async () => {
+    const { id } = await recurring.createRecurring(
+      actor,
+      template({
+        recurrence: "P4M",
+        nextDate: "9999-08-31",
+        paymentTermDays: 30,
+        servicePeriod: "keiner",
+      }),
+    );
+    expect(await recurring.runDueRecurring("9999-12-31", kleinunternehmerStand)).toMatchObject({
+      created: 1,
+      errors: [expect.stringContaining("Fälligkeit außerhalb des darstellbaren Kalenders")],
+    });
+    expect(await sql`select due_date::text from invoices where recurring_id = ${id}`).toEqual([{ due_date: "9999-09-30" }]);
+    expect((await recurring.getRecurring(id))?.recurring).toMatchObject({ nextDate: "9999-12-31", active: false });
   });
 
   it("holt verpasste Termine als Entwürfe nach, mit Platzhaltern und Leistungszeitraum", async () => {
@@ -150,8 +226,20 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     ]);
     const monthly = await recurring.updateRecurring(actor, created.id, { ...input, recurrence: "P1M", nextDate: "2026-12-21" });
     expect(monthly).toMatchObject({ recurrence: "P1M" });
-    await expect(recurring.updateRecurring(actor, created.id, { ...input, recurrence: "P3W" as Recurrence })).rejects.toThrow("Intervall nicht unterstützt.");
-    await expect(recurring.createRecurring(actor, template({ recurrence: "P12M" as Recurrence }))).rejects.toThrow("Intervall nicht unterstützt.");
+    await expect(recurring.updateRecurring(actor, created.id, { ...input, recurrence: "P3W" })).rejects.toThrow("Intervall nicht unterstützt.");
+    await expect(recurring.createRecurring(actor, template({ recurrence: "P1Y1M" }))).rejects.toThrow("Intervall nicht unterstützt.");
+  });
+
+  it("vierteljährlich am Quartalsende rechnet das abgelaufene Quartal ab (#2516)", async () => {
+    const input = template({ recurrence: "P3M", nextDate: "2026-12-31", servicePeriod: "bis", note: "Wartung {quartal}: {zeitraum}" });
+    const created = await recurring.createRecurring(actor, input);
+    expect(created).toMatchObject({ servicePeriod: "bis", anchorDay: 31 });
+    expect((await recurring.runDueRecurring("2027-03-31", kleinunternehmerStand)).created).toBe(2);
+    const rows = await sql`select issue_date, service_from, service_to, note from invoices order by issue_date`;
+    expect(rows.map((r) => [r.issue_date, r.service_from, r.service_to, r.note])).toEqual([
+      ["2026-12-31", "2026-10-01", "2026-12-31", "Wartung Q4: Oktober – Dezember 2026"],
+      ["2027-03-31", "2027-01-01", "2027-03-31", "Wartung Q1: Januar – März 2027"],
+    ]);
   });
 
   it("Wechsel von Wochen auf Monate nimmt den Ankertag vom nächsten Termin, auch wenn er unverändert bleibt", async () => {
@@ -173,6 +261,16 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(after?.active).toBe(false);
   });
 
+  it("schreibt die Rechnung aus einer Vorlage mit einer Position zu 0,00 € fest, die Position bleibt (#2430)", async () => {
+    const lines = [...template().lines, { description: "Anfahrt", quantity: 1000, unit: "Psch." as const, unitPrice: 0, taxRate: 1900 as const }];
+    await recurring.createRecurring(actor, template({ mode: "festschreiben", nextDate: "2026-10-01", lines }));
+    expect(await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand)).toEqual({ created: 1, finalized: 1, mailed: 0, errors: [] });
+    const [row] = await sql`select status, net from invoices`;
+    expect(row).toMatchObject({ status: "final", net: 50_000 });
+    const zeilen = await sql`select description, quantity, unit_price from invoice_lines order by position`;
+    expect(zeilen.at(-1)).toMatchObject({ description: "Anfahrt", quantity: 1000, unit_price: 0 });
+  });
+
   it("lässt den Entwurf stehen, wenn das Festschreiben scheitert", async () => {
     await sql`update company set iban = ''`;
     const created = await recurring.createRecurring(actor, template({ mode: "festschreiben", nextDate: "2026-10-01" }));
@@ -188,8 +286,8 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
 
   it("ein unerwarteter Fehler einer Vorlage hält die übrigen nicht auf", async () => {
     const broken = await recurring.createRecurring(actor, template({ name: "Kaputt", nextDate: "2026-10-01" }));
-    // Betrag jenseits von int4: das Anlegen scheitert in Postgres
-    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000') where id = ${broken.id}`;
+    // Betrag jenseits von bigint (2^63): das Anlegen scheitert in Postgres
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000000000000') where id = ${broken.id}`;
     await recurring.createRecurring(actor, template({ name: "Heil", nextDate: "2026-10-01" }));
     const result = await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand);
     expect(result.created).toBe(1);

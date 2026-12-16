@@ -17,7 +17,12 @@
  *                            Buchung ohne Beleg (direkt auf einen Bankumsatz gebucht) mit den Bankumsätzen dazu
  *   dateien/<id>/<name>      Original-PDF bzw. E-Rechnungs-XML
  */
-(async () => {
+{
+  // Ein Block statt einer Funktion um alles: Die Hilfen bleiben lokal, auch wenn man das Skript zweimal einfügt, und keine
+  // Funktion wird länger als 80 Zeilen (#770). Der Kommentar oben muss vor der Klammer bleiben: Safari setzt eine Eingabe,
+  // die mit { beginnt und mit } endet, ungeprüft in runde Klammern (WebKit, RuntimeManager.wrapLiteralExpression)
+  // Die Hilfen sind const-Ausdrücke, keine function-Deklarationen: In der Konsole läuft das Skript im lockeren Modus, und dort
+  // würden Deklarationen in einem Block als Globale auf der Seite landen und gleichnamige der Seite überschreiben
   const FORMAT = "haben-lexware-web";
   const VERSION = 2;
   const PART_LIMIT = 50 * 1024 * 1024;
@@ -29,10 +34,6 @@
   const BOOKKEEPING_TYPES = ["SalesInvoice", "SalesCreditNote", "PurchaseInvoice", "PurchaseCreditNote"];
   const NO_FILE = [204, 400, 404, 406];
 
-  if (!/^app\.lex(ware|office)\.de$/.test(location.hostname)) {
-    throw new Error("Bitte in app.lexware.de ausführen, angemeldet, in der Konsole der Entwicklerwerkzeuge.");
-  }
-
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const log = (...args) => console.log("[Haben-Sicherung]", ...args);
   const encoder = new TextEncoder();
@@ -40,7 +41,7 @@
   // ------------------------------------------------------------------ HTTP
 
   /** Ein Request mit Pause davor; bei 429, 502–504 und Netzwerkfehlern mit wachsender Wartezeit wiederholt. */
-  async function request(path, init = {}) {
+  const request = async (path, init = {}) => {
     for (let attempt = 0; ; attempt++) {
       await sleep(PAUSE_MS);
       let response;
@@ -59,17 +60,17 @@
       if (response.status === 401) throw new Error("Nicht mehr angemeldet. Bitte neu anmelden und das Skript erneut starten.");
       return response;
     }
-  }
+  };
 
   /** JSON; `accepted` sind die Status, deren Antwort gilt (papyrus liefert abgeschlossene Rechnungen mit 423). */
-  async function json(path, init = {}, accepted = [200]) {
+  const json = async (path, init = {}, accepted = [200]) => {
     const response = await request(path, { ...init, headers: { accept: "application/json", ...(init.headers ?? {}) } });
     if (!accepted.includes(response.status)) throw new Error(`HTTP ${response.status} bei ${path}`);
     return response.json();
-  }
+  };
 
   /** Datei oder null, wenn es keine gibt */
-  async function file(path) {
+  const file = async (path) => {
     const response = await request(path);
     if (NO_FILE.includes(response.status)) return null;
     if (response.status !== 200) throw new Error(`HTTP ${response.status} bei ${path}`);
@@ -78,9 +79,9 @@
       mimeType: (response.headers.get("content-type") ?? "application/octet-stream").split(";")[0].trim().toLowerCase(),
       filename: filenameFrom(response.headers.get("content-disposition")),
     };
-  }
+  };
 
-  function filenameFrom(disposition) {
+  const filenameFrom = (disposition) => {
     const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition ?? "");
     if (!match) return null;
     let name = match[1];
@@ -90,11 +91,11 @@
       // nicht kodiert
     }
     return name.replace(/[/\\]/g, "_").trim() || null;
-  }
+  };
 
   // ------------------------------------------------------------------ Daten
 
-  async function contacts() {
+  const contacts = async () => {
     const byId = new Map();
     for (const archived of [false, true]) {
       for (let firstRow = 0; ; firstRow += 100) {
@@ -120,9 +121,9 @@
       }
     }
     return [...byId.values()];
-  }
+  };
 
-  function omittedKind(item) {
+  const omittedKind = (item) => {
     if (item.billingStatus === "draft") return "drafts";
     if (
       (item.entityType === "salesvoucher" && SALES_TYPES.includes(item.entitySubType)) ||
@@ -139,10 +140,10 @@
       default:
         return "other";
     }
-  }
+  };
 
   /** Zählt Vorgänge erst nach beiden Listen, damit auch überlappende Seiten sie nur einmal beitragen. */
-  async function voucherList() {
+  const voucherList = async () => {
     const byId = new Map();
     for (const archived of ["", "&archived=true"]) {
       for (let firstRow = 0; ; firstRow += 500) {
@@ -161,13 +162,13 @@
       else omitted[kind] += 1;
     }
     return { items, omitted };
-  }
+  };
 
   /** Bankumsätze, die einem Beleg aus der Belegliste zugeordnet sind, mit der Zahl der Zuordnungen */
   const assigned = new Map();
 
   /** Antworten und Dateien eines Belegs */
-  async function voucher(item) {
+  const voucher = async (item) => {
     const id = encodeURIComponent(item.entityId);
     const type = encodeURIComponent(item.entitySubType);
     const details = await json(`/grld-rest/voucherservice/1/v100/voucherDetails/${type}/${id}`);
@@ -192,10 +193,10 @@
       if (xml) files.push({ role: "xml", ...xml });
     }
     return { entry: { list: item, details, capsa }, files };
-  }
+  };
 
   /** Alle Bankumsätze außer den ignorierten */
-  async function transactions() {
+  const transactions = async () => {
     const all = [];
     for (let page = 0; ; page++) {
       const result = await json(`/fis/finance-rest/financialtransactionservice/v3/financialTransactions?pageNumber=${page}&pageSize=500&ignored=false`);
@@ -203,16 +204,16 @@
       if (page + 1 >= (result.totalPages ?? 0)) break;
     }
     return all;
-  }
+  };
 
   /** Arbeitet `items` mit PARALLEL gleichzeitigen Abfragen ab */
-  async function parallel(items, worker) {
+  const parallel = async (items, worker) => {
     let next = 0;
     const lane = async () => {
       while (next < items.length) await worker(items[next++]);
     };
     await Promise.all(Array.from({ length: PARALLEL }, lane));
-  }
+  };
 
   /**
    * Buchungen ohne Beleg: In Lexware Office lässt sich ein Bankumsatz direkt einer Kategorie zuordnen, ohne
@@ -220,7 +221,7 @@
    * Voranmeldung. Gefunden werden sie über die Bankumsätze, die mehr Zuordnungen haben als Belege aus der
    * Liste; je Umsatz nennt voucherPayments die Buchung. Liefert je Buchung den Eintrag wie bei einem Beleg.
    */
-  async function financialVouchers(failed) {
+  const financialVouchers = async (failed) => {
     const open = (await transactions()).filter((t) => (t.numberOfVouchers ?? 0) > (assigned.get(t.financialTransactionId) ?? 0));
     log(`${open.length} Bankumsätze ohne Beleg aus der Liste, suche die Buchungen dazu …`);
     const byVoucher = new Map();
@@ -265,7 +266,7 @@
       }
     });
     return entries;
-  }
+  };
 
   // ------------------------------------------------------------------ ZIP (ohne Kompression)
 
@@ -279,14 +280,14 @@
     return table;
   })();
 
-  function crc32(bytes) {
+  const crc32 = (bytes) => {
     let c = 0xffffffff;
     for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
-  }
+  };
 
   /** Sammelt Einträge und baut daraus eine ZIP-Datei (Methode „stored“, Dateinamen in UTF-8) */
-  function zipWriter() {
+  const zipWriter = () => {
     const chunks = [];
     const central = [];
     let offset = 0;
@@ -336,9 +337,9 @@
         return new Blob([...chunks, ...central, end.buffer], { type: "application/zip" });
       },
     };
-  }
+  };
 
-  function download(blob, name) {
+  const download = (blob, name) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -347,80 +348,106 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
+  };
 
   // ------------------------------------------------------------------ Ablauf
 
-  const createdAt = new Date().toISOString();
-  const stamp = createdAt.slice(0, 10);
-  log("Kontakte …");
-  const allContacts = await contacts();
-  log(`${allContacts.length} Kontakte. Belegliste …`);
-  const { items, omitted } = await voucherList();
-  log(`${items.length} Belege. Lade Details und Dateien; das dauert etwa ${Math.ceil((items.length * 4 * (PAUSE_MS + 150)) / 60000)} Minuten.`);
+  /** Schreibt die ZIP-Teile; der Zustand des laufenden Teils steht in `state`, damit `failed` für alle Aufrufer dasselbe Feld bleibt */
+  const partWriter = (contactsJson, createdAt, stamp, omitted) => {
+    const state = { part: 0, zip: null, failed: [], inPart: 0 };
+    return {
+      state,
+      startPart() {
+        state.part += 1;
+        state.zip = zipWriter();
+        state.failed = [];
+        state.inPart = 0;
+        state.zip.add("kontakte.json", contactsJson);
+      },
+      finishPart() {
+        const { part, zip, failed, inPart } = state;
+        const manifest = { format: FORMAT, version: VERSION, part, createdAt, origin: location.origin, vouchers: inPart, failed, omitted };
+        zip.add("manifest.json", encoder.encode(JSON.stringify(manifest, null, 2)));
+        const name = `lexware-sicherung-${stamp}-teil-${String(part).padStart(2, "0")}.zip`;
+        download(zip.finish(), name);
+        log(`${name} heruntergeladen (${inPart} Belege).`);
+      },
+    };
+  };
 
-  const contactsJson = encoder.encode(JSON.stringify(allContacts));
-  let part = 0;
-  let zip = null;
-  let failed = [];
-  let inPart = 0;
-
-  function startPart() {
-    part += 1;
-    zip = zipWriter();
-    failed = [];
-    inPart = 0;
-    zip.add("kontakte.json", contactsJson);
-  }
-
-  function finishPart() {
-    const manifest = { format: FORMAT, version: VERSION, part, createdAt, origin: location.origin, vouchers: inPart, failed, omitted };
-    zip.add("manifest.json", encoder.encode(JSON.stringify(manifest, null, 2)));
-    const name = `lexware-sicherung-${stamp}-teil-${String(part).padStart(2, "0")}.zip`;
-    download(zip.finish(), name);
-    log(`${name} heruntergeladen (${inPart} Belege).`);
-  }
-
-  startPart();
-  for (const [index, item] of items.entries()) {
-    let result;
-    try {
-      result = await voucher(item);
-    } catch (error) {
-      // Ein Fehler hält den Lauf nicht auf; Haben zeigt den Beleg in der Liste der fehlgeschlagenen an
-      failed.push({ id: item.entityId, type: item.entitySubType, number: item.identificationNumber ?? "", message: String(error?.message ?? error) });
-      log(`Fehler bei ${item.identificationNumber || item.entityId}:`, error);
-      continue;
-    }
-    const size = result.files.reduce((sum, f) => sum + f.bytes.length, 0);
-    if (inPart > 0 && zip.size + size > PART_LIMIT) {
-      finishPart();
-      startPart();
-    }
+  /** Legt einen Beleg mit seinen Dateien im aktuellen Teil ab */
+  const addVoucher = (state, item, result) => {
     const fileList = [];
     for (const [n, f] of result.files.entries()) {
       const fallback = `${(item.identificationNumber || item.entityId).replace(/[^\w.-]+/g, "_")}-${n + 1}.${f.role === "xml" ? "xml" : "pdf"}`;
       const path = `dateien/${item.entityId}/${n + 1}-${f.filename ?? fallback}`;
-      zip.add(path, f.bytes);
+      state.zip.add(path, f.bytes);
       fileList.push({ path, role: f.role, mimeType: f.mimeType, filename: f.filename });
     }
-    zip.add(`belege/${item.entityId}.json`, encoder.encode(JSON.stringify({ ...result.entry, files: fileList })));
-    inPart += 1;
-    if ((index + 1) % 25 === 0) log(`${index + 1} von ${items.length} Belegen`);
-  }
+    state.zip.add(`belege/${item.entityId}.json`, encoder.encode(JSON.stringify({ ...result.entry, files: fileList })));
+    state.inPart += 1;
+  };
 
-  let withoutReceipt = [];
-  try {
-    withoutReceipt = await financialVouchers(failed);
-  } catch (error) {
-    // Ohne Bankumsätze fehlen nur die Buchungen ohne Beleg; Haben zeigt das in der Liste der fehlgeschlagenen
-    failed.push({ id: "bankumsaetze", type: "FinancialTransaction", number: "Bankumsätze", message: String(error?.message ?? error) });
-    log("Fehler bei den Bankumsätzen:", error);
-  }
-  for (const entry of withoutReceipt) {
-    zip.add(`belege/${entry.list.entityId}.json`, encoder.encode(JSON.stringify({ ...entry, files: [] })));
-    inPart += 1;
-  }
-  finishPart();
-  log(`Fertig: ${items.length} Belege und ${withoutReceipt.length} Buchungen ohne Beleg in ${part} Datei(en). Jetzt in Haben unter Archiv › Umzug hochladen.`);
-})();
+  /** Lädt jeden Beleg und teilt bei PART_LIMIT in neue Teile */
+  const saveVouchers = async (items, writer) => {
+    const { state } = writer;
+    for (const [index, item] of items.entries()) {
+      let result;
+      try {
+        result = await voucher(item);
+      } catch (error) {
+        // Ein Fehler hält den Lauf nicht auf; Haben zeigt den Beleg in der Liste der fehlgeschlagenen an
+        state.failed.push({ id: item.entityId, type: item.entitySubType, number: item.identificationNumber ?? "", message: String(error?.message ?? error) });
+        log(`Fehler bei ${item.identificationNumber || item.entityId}:`, error);
+        continue;
+      }
+      const size = result.files.reduce((sum, f) => sum + f.bytes.length, 0);
+      if (state.inPart > 0 && state.zip.size + size > PART_LIMIT) {
+        writer.finishPart();
+        writer.startPart();
+      }
+      addVoucher(state, item, result);
+      if ((index + 1) % 25 === 0) log(`${index + 1} von ${items.length} Belegen`);
+    }
+  };
+
+  /** Buchungen ohne Beleg (direkt auf einen Bankumsatz gebucht) kommen in den letzten Teil; gibt ihre Anzahl zurück */
+  const saveWithoutReceipt = async (state) => {
+    let withoutReceipt = [];
+    try {
+      withoutReceipt = await financialVouchers(state.failed);
+    } catch (error) {
+      // Ohne Bankumsätze fehlen nur die Buchungen ohne Beleg; Haben zeigt das in der Liste der fehlgeschlagenen
+      state.failed.push({ id: "bankumsaetze", type: "FinancialTransaction", number: "Bankumsätze", message: String(error?.message ?? error) });
+      log("Fehler bei den Bankumsätzen:", error);
+    }
+    for (const entry of withoutReceipt) {
+      state.zip.add(`belege/${entry.list.entityId}.json`, encoder.encode(JSON.stringify({ ...entry, files: [] })));
+      state.inPart += 1;
+    }
+    return withoutReceipt.length;
+  };
+
+  // Die Prüfung des Hostnamens steht in der async-Funktion: Sie lehnt die Promise ab, statt beim Einfügen zu werfen
+  (async () => {
+    if (!/^app\.lex(ware|office)\.de$/.test(location.hostname)) {
+      throw new Error("Bitte in app.lexware.de ausführen, angemeldet, in der Konsole der Entwicklerwerkzeuge.");
+    }
+    const createdAt = new Date().toISOString();
+    const stamp = createdAt.slice(0, 10);
+    log("Kontakte …");
+    const allContacts = await contacts();
+    log(`${allContacts.length} Kontakte. Belegliste …`);
+    const { items, omitted } = await voucherList();
+    log(`${items.length} Belege. Lade Details und Dateien; das dauert etwa ${Math.ceil((items.length * 4 * (PAUSE_MS + 150)) / 60000)} Minuten.`);
+
+    const writer = partWriter(encoder.encode(JSON.stringify(allContacts)), createdAt, stamp, omitted);
+    writer.startPart();
+    await saveVouchers(items, writer);
+    const withoutReceipt = await saveWithoutReceipt(writer.state);
+    writer.finishPart();
+    log(
+      `Fertig: ${items.length} Belege und ${withoutReceipt} Buchungen ohne Beleg in ${writer.state.part} Datei(en). Jetzt in Haben unter Archiv › Umzug hochladen.`,
+    );
+  })();
+}

@@ -12,6 +12,9 @@ import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { KonsolenWarnung } from "./KonsolenWarnung.tsx";
+import { PunkteListe } from "./PunkteListe.tsx";
+import { ScriptCopy } from "./ScriptCopy.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Receipt = Awaited<ReturnType<typeof getMigration>>["fastbillReceipts"][number];
 
@@ -21,6 +24,7 @@ type Receipt = Awaited<ReturnType<typeof getMigration>>["fastbillReceipts"][numb
  */
 export function FastbillReceipts({ receipts, running }: { receipts: Receipt[]; running: boolean }) {
   const id = useId();
+  const scriptList = useServerFn(getFastbillReceiptScriptList);
   const waiting = receipts.filter((r) => r.status === "wartet");
   if (receipts.length === 0) return null;
   return (
@@ -64,63 +68,12 @@ export function FastbillReceipts({ receipts, running }: { receipts: Receipt[]; r
             <li>Die heruntergeladenen ZIP-Dateien hier hochladen, danach in Schritt 2 „Erneut abrufen“.</li>
           </ol>
           <KonsolenWarnung />
-          <ScriptCopy />
+          <ScriptCopy url={SCRIPT_URL} marker={LIST_MARKER} data={() => scriptList()} manualLabel="Skript mit der Liste deiner Belege" />
           <ReceiptUpload waitingCount={waiting.length} running={running} />
           <WaitingList waiting={waiting} />
         </>
       )}
     </section>
-  );
-}
-
-/** Skript mit eingesetzter Liste der wartenden Ausgaben und Einnahmen; ohne Zwischenablage zum Markieren von Hand */
-function ScriptCopy() {
-  const scriptList = useServerFn(getFastbillReceiptScriptList);
-  const action = useAction();
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState<string | null>(null);
-
-  const copyScript = () =>
-    action.run(async () => {
-      const [script, list] = await Promise.all([fetch(SCRIPT_URL).then((r) => r.text()), scriptList()]);
-      if (!LIST_MARKER.test(script)) throw new Error("Das Skript hat keine Stelle für die Liste.");
-      const text = script.replace(LIST_MARKER, JSON.stringify(list));
-      if (await copyText(text)) {
-        setManual(null);
-        setCopied(true);
-      } else {
-        setManual(text);
-        action.setNotice({ tone: "info", text: "Der Browser lässt nicht in die Zwischenablage schreiben. Markiere das Skript unten und kopiere es von Hand." });
-      }
-    });
-
-  return (
-    <>
-      <div className="actions">
-        <button type="button" className="btn" onClick={() => void copyScript()} disabled={action.busy}>
-          {copied ? "Kopiert" : "Skript kopieren"}
-        </button>
-        <a className="btn" href={SCRIPT_URL} target="_blank" rel="noreferrer">
-          Skript ansehen
-        </a>
-      </div>
-      {manual && (
-        <Field label="Skript mit der Liste deiner Belege">
-          {(control) => (
-            <textarea
-              {...control}
-              readOnly
-              rows={6}
-              spellCheck={false}
-              value={manual}
-              onFocus={(event) => event.currentTarget.select()}
-              style={{ fontFamily: "monospace", fontSize: 12 }}
-            />
-          )}
-        </Field>
-      )}
-      <NoticeBanner notice={action.notice} />
-    </>
   );
 }
 
@@ -159,7 +112,7 @@ function ReceiptUpload({ waitingCount, running }: { waitingCount: number; runnin
 
   return (
     <>
-      <form className="stack" onSubmit={onUpload} style={{ gap: 12 }}>
+      <form noValidate className="stack" onSubmit={nachPruefung(onUpload)} style={{ gap: 12 }}>
         <Field label="Belege aus dem Skript (ZIP)">
           {(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}
         </Field>
@@ -192,48 +145,13 @@ function ReceiptUpload({ waitingCount, running }: { waitingCount: number; runnin
 
 function WaitingList({ waiting }: { waiting: Receipt[] }) {
   return (
-    <details>
-      <summary className="small">
-        {waiting.length} {waiting.length === 1 ? "Eintrag" : "Einträge"} ohne Beleg
-      </summary>
-      <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
-        {waiting.slice(0, 200).map((r) => (
-          <li key={r.expenseId}>
-            {r.kind === "einnahme" ? "Einnahme" : "Ausgabe"} · {r.date ? formatDate(r.date) : "ohne Datum"} · {r.number || `ID ${r.expenseId}`} ·{" "}
-            {r.supplier || "ohne Name"} · {formatEuro(r.gross)}
-          </li>
-        ))}
-      </ul>
-    </details>
+    <PunkteListe
+      titel={`${waiting.length} ${waiting.length === 1 ? "Eintrag" : "Einträge"} ohne Beleg`}
+      noun="Einträge"
+      punkte={waiting.map((r) => ({
+        key: r.expenseId,
+        text: `${r.kind === "einnahme" ? "Einnahme" : "Ausgabe"} · ${r.date ? formatDate(r.date) : "ohne Datum"} · ${r.number || `ID ${r.expenseId}`} · ${r.supplier || "ohne Name"} · ${formatEuro(r.gross)}`,
+      }))}
+    />
   );
-}
-
-/**
- * Text in die Zwischenablage. navigator.clipboard gibt es nur in einem sicheren Kontext (HTTPS oder localhost); eine
- * Instanz im Heimnetz über http://<IP> hat es nicht. Dann der ältere Weg über ein markiertes Textfeld; geht auch der
- * nicht, false, und die Seite zeigt das Skript zum Kopieren von Hand.
- */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // weiter mit dem älteren Weg
-  }
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "");
-  area.style.position = "fixed";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    area.remove();
-  }
 }

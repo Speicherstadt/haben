@@ -124,4 +124,12 @@ describe.skipIf(!testDatabaseUrl)("Abweichende Postanschrift im Absender (#923)"
     expect(ohne).toMatchObject({ strasse: "Bergstraße 9", plz: "10969", ort: "Berlin" });
     expect(ohne).not.toHaveProperty("adresszusatz");
   });
+
+  it("trägt die WEEE-Reg.-Nr. in den Absender, im neuen Brief die heutige", () => {
+    expect(doc.sellerFrom(firma())).not.toHaveProperty("weeeNummer");
+    const damals = doc.sellerFrom(firma({ weeeNummer: "DE 11111111" }));
+    expect(damals.weeeNummer).toBe("DE 11111111");
+    expect(doc.withCurrentSeller(damals, firma({ weeeNummer: "DE 12345678" })).weeeNummer).toBe("DE 12345678");
+    expect(doc.withCurrentSeller(damals, firma())).not.toHaveProperty("weeeNummer");
+  });
 });

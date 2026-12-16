@@ -1,0 +1,195 @@
+{
+  "601@2023-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "601@2024-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "-42"
+    }
+  },
+  "601@2025-06-30": {
+    "status": 200,
+    "body": {
+      "objects": "-280"
+    }
+  },
+  "601@2025-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "-2676.29"
+    }
+  },
+  "602@2023-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "602@2024-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "602@2025-06-30": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "602@2025-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "-57.9"
+    }
+  },
+  "603@2023-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "603@2024-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "42"
+    }
+  },
+  "603@2025-06-30": {
+    "status": 200,
+    "body": {
+      "objects": "42"
+    }
+  },
+  "603@2025-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "-958"
+    }
+  },
+  "604@2023-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "604@2024-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "604@2025-06-30": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "604@2025-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "605@2023-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "605@2024-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "100"
+    }
+  },
+  "605@2025-06-30": {
+    "status": 200,
+    "body": {
+      "objects": "100"
+    }
+  },
+  "605@2025-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "100"
+    }
+  },
+  "606@2023-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "606@2024-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "606@2025-06-30": {
+    "status": 200,
+    "body": {
+      "objects": "0"
+    }
+  },
+  "606@2025-12-31": {
+    "status": 200,
+    "body": {
+      "objects": "60.5"
+    }
+  },
+  "601@2025-02-30": {
+    "status": 200,
+    "body": {
+      "objects": "-42"
+    },
+    "hinweis": "sevDesk rechnet den 30.02. als 02.03."
+  },
+  "601@kein-datum": {
+    "status": 500,
+    "body": {
+      "error": {
+        "exceptionUUID": "00000000-0000-0000-0000-000000000000",
+        "message": "No date part in 'kein-datum' found.",
+        "errorCode": 0,
+        "code": null,
+        "data": null,
+        "responseCode": 500
+      },
+      "objects": null
+    }
+  },
+  "601@ohne": {
+    "status": 500,
+    "body": {
+      "error": {
+        "exceptionUUID": "00000000-0000-0000-0000-000000000000",
+        "message": "Too few arguments to function Model_CheckAccount::getBalanceAtDate(), 0 passed in /var/www/html/sevDesk/library/App/Rest/Controller/Action/Helper/Caller.php on line 86 and exactly 1 expected",
+        "errorCode": 0,
+        "code": null,
+        "data": null,
+        "responseCode": 500
+      },
+      "objects": null
+    }
+  },
+  "1@2025-12-31": {
+    "status": 404,
+    "body": {
+      "error": {
+        "exceptionUUID": "00000000-0000-0000-0000-000000000000",
+        "message": "No Model_CheckAccount with the id 1 was found",
+        "errorCode": 0,
+        "code": 151,
+        "data": [],
+        "responseCode": 404
+      },
+      "objects": null
+    }
+  }
+}

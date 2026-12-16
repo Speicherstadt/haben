@@ -1,0 +1,1 @@
+ALTER TABLE "mail_settings" ADD COLUMN "named_templates" jsonb DEFAULT '[]'::jsonb NOT NULL;

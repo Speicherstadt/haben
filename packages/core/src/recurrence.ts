@@ -1,8 +1,4 @@
-/**
- * Intervall wiederkehrender Rechnungen als Dauer nach ISO 8601 (Spalte recurring_invoices.recurrence, #1691): Wochen oder
- * Monate, Jahre als P1Y. Nur diese Schreibweisen speichert Haben; fremde wie „P0Y0M1W“ von sevDesk bringt
- * parseRecurrence darauf.
- */
+/** Standardintervalle in Haben, auch für Dauerbelege und die Normalisierung von Importen. */
 export const RECURRENCES = {
   P1W: "wöchentlich",
   P2W: "alle 2 Wochen",
@@ -22,8 +18,19 @@ export function isRecurrence(value: string): value is Recurrence {
   return Object.hasOwn(RECURRENCES, value);
 }
 
-/** Wochen oder Monate eines Intervalls; P1Y sind 12 Monate */
-export function recurrenceParts(recurrence: Recurrence): { weeks: number; months: null } | { weeks: null; months: number } {
+/**
+ * Rechnungsvorlagen erlauben zusätzlich freie Monats- und Jahresintervalle. Zwischen 0001-01 und
+ * 9999-12 liegen höchstens 119987 Monate bzw. 9998 ganze Jahre. Das konkrete Startdatum begrenzt sie weiter.
+ * Derselbe Ausdruck gilt in Postgres und OpenAPI.
+ */
+export const INVOICE_RECURRENCE_PATTERN = /^P(?!(?:11998[89]|11999[0-9])M|9999Y)(?:[124]W|(?:[1-9][0-9]{0,4}|1[01][0-9]{4})M|[1-9][0-9]{0,3}Y)$/;
+
+export function isInvoiceRecurrence(value: string): boolean {
+  return INVOICE_RECURRENCE_PATTERN.test(value);
+}
+
+/** Wochen oder Monate eines gültigen Intervalls; ein Jahr sind 12 Monate */
+export function recurrenceParts(recurrence: string): { weeks: number; months: null } | { weeks: null; months: number } {
   const count = Number(recurrence.slice(1, -1));
   const unit = recurrence.at(-1);
   if (unit === "W") return { weeks: count, months: null };
@@ -32,7 +39,9 @@ export function recurrenceParts(recurrence: Recurrence): { weeks: number; months
 
 /** „wöchentlich“, „alle 2 Monate“ …; unbekannt: Strich */
 export function recurrenceLabel(value: string): string {
-  return isRecurrence(value) ? RECURRENCES[value] : "–";
+  if (isRecurrence(value)) return RECURRENCES[value];
+  if (!isInvoiceRecurrence(value)) return "–";
+  return `alle ${value.slice(1, -1)} ${value.endsWith("Y") ? "Jahre" : "Monate"}`;
 }
 
 /**

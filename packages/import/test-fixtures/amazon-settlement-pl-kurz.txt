@@ -1,0 +1,8 @@
+settlement-id	settlement-start-date	settlement-end-date	deposit-date	total-amount	currency	transaction-type	order-id	merchant-order-id	adjustment-id	shipment-id	marketplace-name	amount-type	amount-description	amount	fulfillment-id	posted-date	posted-date-time	order-item-code	merchant-order-item-id	merchant-adjustment-item-id	sku	quantity-purchased	promotion-id
+10000000032	03.09.2025 11:54:58 UTC	01.10.2025 11:54:58 UTC	03.10.2025 11:54:58 UTC	15.53	PLN																		
+10000000032						Order	999-0000001-0000001	999-0000001-0000001		SHIP0001	Amazon.pl	ItemPrice	Principal	10.95	AFN	26.09.2025	26.09.2025 09:40:58 UTC	70000000000001			BEISPIEL-SKU-1	1	
+10000000032						Order	999-0000001-0000001	999-0000001-0000001		SHIP0001	Amazon.pl	ItemFees	FBAPerUnitFulfillmentFee	-1.88	AFN	26.09.2025	26.09.2025 09:40:58 UTC	70000000000001			BEISPIEL-SKU-1	1	
+10000000032						Order	999-0000001-0000001	999-0000001-0000001		SHIP0001	Amazon.pl	ItemFees	Commission	-1.31	AFN	26.09.2025	26.09.2025 09:40:58 UTC	70000000000001			BEISPIEL-SKU-1	1	
+10000000032						Order	999-0000002-0000002	999-0000002-0000002		SHIP0002	Amazon.pl	ItemPrice	Principal	10.96	AFN	27.09.2025	27.09.2025 21:55:30 UTC	70000000000001			BEISPIEL-SKU-2	1	
+10000000032						Order	999-0000002-0000002	999-0000002-0000002		SHIP0002	Amazon.pl	ItemFees	FBAPerUnitFulfillmentFee	-1.88	AFN	27.09.2025	27.09.2025 21:55:30 UTC	70000000000001			BEISPIEL-SKU-2	1	
+10000000032						Order	999-0000002-0000002	999-0000002-0000002		SHIP0002	Amazon.pl	ItemFees	Commission	-1.31	AFN	27.09.2025	27.09.2025 21:55:30 UTC	70000000000001			BEISPIEL-SKU-2	1	

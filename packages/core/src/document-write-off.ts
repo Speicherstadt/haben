@@ -1,7 +1,7 @@
 import type { InvoiceTotals } from "./invoice.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { abziehbareSteuer, buchungsAnteil } from "./vorsteuerabzug.ts";
-import { ACCOUNTS, inputTaxCode, paidTaxShares, side, vatRate, type Kontenrahmen, type PostingLine, type TaxShare } from "./posting.ts";
+import { ACCOUNTS, inputTaxCode, paidTaxShares, side, inputTaxAccount, type Kontenrahmen, type PostingLine, type TaxShare } from "./posting.ts";
 
 /**
  * Erhaltenes Skonto auf einen Beleg, amount mit dem Vorzeichen einer Zahlung (Ausgang negativ):
@@ -40,7 +40,7 @@ export function documentWriteOffPosting(
     if (base !== 0) lines.push(side(accounts.skontiErhalten, base, false, code));
     if (tax - deductible !== 0) lines.push(side(accounts.skontiErhalten, tax - deductible, false, "keineVSt"));
     if (deductible !== 0) {
-      if (!zwischenkontoAnteile) lines.push(side(accounts.vorsteuer[vatRate(rate)], deductible, false, code));
+      if (!zwischenkontoAnteile) lines.push(side(inputTaxAccount(kontenrahmen, rate), deductible, false, code));
       // Auf dem Zwischenkonto mit der Bemessungsgrundlage, wie die Umbuchung beim Ausgleich (#786)
       else
         lines.push({

@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
-import { JOURNAL_SOURCE, shortDate, VorgangLink, vorgangZurHerkunft } from "../../../components/Ledger.tsx";
+import { istPauschale, JOURNAL_SOURCE, shortDate, VorgangLink, vorgangZurHerkunft } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { useAction } from "../../../lib/use-action.ts";
 import { useZielzeile, zielzeile } from "../../../lib/use-zielzeile.ts";
@@ -13,7 +13,7 @@ import { type getJournal, reverseManualEntryFn } from "../../../server/functions
 
 export type Entry = Awaited<ReturnType<typeof getJournal>>[number];
 
-/** Herkunft als Link auf Rechnung, Beleg (auch Vorsteuerfreigabe), Anlage oder Bankumsatz; ein Verweis, kein Status (DESIGN.md › Status) */
+/** Herkunft als Link auf Rechnung, Beleg (auch Vorsteuerfreigabe), Anlage, Bankumsatz oder Archivbeleg; ein Verweis, kein Status (DESIGN.md › Status) */
 function SourceLink({ entry, rolle }: { entry: Entry; rolle: string }) {
   const label = entry.reversal ? "Gegenbuchung" : JOURNAL_SOURCE[entry.sourceType];
   const vorgang = vorgangZurHerkunft(entry);
@@ -23,13 +23,13 @@ function SourceLink({ entry, rolle }: { entry: Entry; rolle: string }) {
         {label}
       </VorgangLink>
     );
-  if (entry.sourceType === "pauschale")
+  if (istPauschale(entry.sourceType))
     return (
       <Link to="/pauschalen" search={{ jahr: Number(entry.date.slice(0, 4)) }} className="journal-source">
         {label}
       </Link>
     );
-  // Manuelle Buchungen haben keinen Vorgang außerhalb des Journals
+  // Manuelle Buchungen und übernommene ohne Verweis auf einen Beleg haben keinen Vorgang außerhalb des Journals
   if (entry.sourceType === "manuell" || entry.sourceType === "eroeffnung" || entry.sourceType === "import")
     return <span className="journal-source">{label}</span>;
   if (entry.sourceType === "lohn")
@@ -246,6 +246,8 @@ function BuchungsZeile({ line: l, period }: { line: Entry["lines"][number]; peri
           {l.account}
         </Link>{" "}
         {l.name}
+        {l.kost1 && <span className="small muted"> · KOST1 {l.kost1}</span>}
+        {l.kost2 && <span className="small muted"> · KOST2 {l.kost2}</span>}
       </td>
       <td className="num" data-label="Soll">
         {l.debit ? formatEuro(l.debit) : ""}

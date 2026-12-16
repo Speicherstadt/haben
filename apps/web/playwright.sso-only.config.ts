@@ -1,10 +1,10 @@
-import { ssoTestTls } from "./e2e/sso-tls.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { testLogos } from "../firmenportal/src/test-logos.ts";
 import { appDatabaseUrlFuer } from "./e2e/durchlaeufe.ts";
+import { ssoTestTls } from "./e2e/sso-tls.ts";
 
 /**
  * Erfundene Logos verschiedener Größen für das Firmenportal (#1036). Nicht in test-results/: Das leert Playwright erst
@@ -21,7 +21,7 @@ const production = !!process.env.E2E_SERVER_COMMAND;
 const tls = production ? ssoTestTls() : undefined;
 const baseURL = `${production ? "https" : "http"}://localhost:3218`;
 const issuer = `${production ? "https" : "http"}://127.0.0.1:3216`;
-const tlsEnv = tls ? { SSO_E2E_TLS_CERT: tls.cert, SSO_E2E_TLS_KEY: tls.key, NODE_EXTRA_CA_CERTS: tls.cert } : {};
+const tlsEnv: Record<string, string> = tls ? { SSO_E2E_TLS_CERT: tls.cert, SSO_E2E_TLS_KEY: tls.key, NODE_EXTRA_CA_CERTS: tls.cert } : {};
 /**
  * Firmenportal (#504, Stufe 2) für e2e/sso-firmenportal.spec.ts. Im Produktionslauf wie Haben hinter TLS
  * (e2e/sso-firmenportal-server.ts); über HTTP speichert nur Chromium die Secure-Cookies auf localhost, Safari und WebKit nicht
@@ -31,16 +31,21 @@ export default defineConfig({
   testDir: "e2e",
   workers: 1,
   // sso-only zuerst, es braucht eine frische Instanz. Playwright ordnet Dateien sonst nach dem Namen, und
-  // „sso-firmenportal“ stünde vor „sso-only“; die Abhängigkeit hält die Reihenfolge unabhängig davon
+  // „sso-firmenportal“ stünde vor „sso-only“; die Abhängigkeiten halten die Reihenfolge unabhängig davon.
+  // Die Formularprojekte setzen die Anbietersteuerung zurück, bevor firmenportal denselben Prozess verwendet.
   projects: [
     { name: "sso-only", testMatch: "sso-only.spec.ts" },
-    { name: "firmenportal", testMatch: ["sso-firmenportal.spec.ts", "sso-firmenportal-abmelden.spec.ts"], dependencies: ["sso-only"] },
+    { name: "sso-formular", testMatch: ["sso-formular.spec.ts", "sso-status.spec.ts"], dependencies: ["sso-only"] },
+    { name: "firmenportal", testMatch: ["sso-firmenportal.spec.ts", "sso-firmenportal-abmelden.spec.ts"], dependencies: ["sso-formular"] },
   ],
   timeout: 60_000,
   use: {
     baseURL,
     locale: "de-DE",
+    // Wie in playwright.config.ts: page.route sieht keine Anfragen, die der Service Worker der App abfängt
+    serviceWorkers: "block",
     screenshot: "only-on-failure",
+    ignoreHTTPSErrors: production,
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, ...(tls ? { args: [`--ignore-certificate-errors-spki-list=${tls.spki}`] } : {}) }
       : tls
@@ -53,7 +58,7 @@ export default defineConfig({
       url: `${issuer}/.well-known/openid-configuration`,
       reuseExistingServer: false,
       ignoreHTTPSErrors: production,
-      env: { ...process.env, ...tlsEnv },
+      env: { ...(process.env as Record<string, string>), ...tlsEnv },
     },
     {
       // Produktionslauf: TLS-Reverse-Proxy und lokaler TLS-Testanbieter; kein HTTP-Schalter im Betriebscode.

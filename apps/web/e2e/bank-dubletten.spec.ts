@@ -2,7 +2,8 @@ import { type EbTransaction, enableBankingStatement } from "@haben/import";
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe } from "./einrichtung.ts";
+import { einrichten, searchCombobox } from "./einrichtung.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 const DURCHLAUF = "bank-dubletten";
 const URSPRUENGLICH = "TEST K UNDENREFERENZ X0";
@@ -53,15 +54,31 @@ async function seedBankTransactions() {
       const result = await withActor("system:bankabruf-e2e", (tx) => storeBatch(tx, input, accountId));
       accountId = result.accountId;
     }
-    return accountId;
+    return { accountId, paypalId: await seedPayPalDatei() };
   } finally {
     await closeDatabase();
   }
 }
 
+/** Altbestand aus einem PayPal-Export ohne die Spalte „Auswirkung auf Guthaben“ (#2025). */
+async function seedPayPalDatei() {
+  const bank = await import("../src/server/modules/bank/index.ts");
+  const actor = "e2e-dubletten";
+  const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+  const bytes = new TextEncoder().encode(
+    [
+      "Date,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID",
+      "2026-10-06,Musterfirma,General Authorization,Completed,EUR,-42.00,0.00,-42.00,MEMO-42",
+      "2026-10-06,Musterfirma,Express Checkout Payment,Completed,EUR,-42.00,0.00,-42.00,ZAHLUNG-42",
+    ].join("\n"),
+  );
+  await bank.importStatement(actor, { bytes, filename: "paypal-alt.csv" }, konto.id);
+  return konto.id;
+}
+
 test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ page }) => {
   await einrichten(page);
-  const accountId = await seedBankTransactions();
+  const { accountId, paypalId } = await seedBankTransactions();
   await gehe(page, `/bank?konto=${accountId}&filter=alle`);
 
   const umsaetze = page.getByRole("region", { name: "Umsätze", exact: true });
@@ -99,4 +116,95 @@ test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ pa
   await expect(heading("Mögliche Dublette")).toBeVisible();
   await expect(offene(2)).toBeVisible();
   await expect(page).toHaveURL(auswahl);
+
+  const vorher = { viewport: page.viewportSize(), modus: await page.evaluate(() => localStorage.getItem("haben-modus")) };
+  try {
+    for (const [geraet, viewport] of [
+      ["Desktop", { width: 1280, height: 900 }],
+      ["Handy", { width: 375, height: 812 }],
+    ] as const) {
+      for (const modus of ["hell", "dunkel"] as const) {
+        await test.step(`Manuelle Auswahl auf ${geraet}, ${modus}: prüfen und ohne Speichern abbrechen`, async () => {
+          await page.setViewportSize(viewport);
+          await page.evaluate((wert) => localStorage.setItem("haben-modus", wert), modus);
+          await gehe(page, `/bank?konto=${paypalId}&filter=alle`);
+          await expect(page.locator("html")).toHaveAttribute("data-mode", modus === "hell" ? "light" : "dark");
+          await umsaetze.getByRole("link").filter({ hasText: "General Authorization" }).click();
+          await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
+          const manuelleAuswahl = page.url();
+          await gehe(page, manuelleAuswahl);
+          const einstieg = page.getByRole("button", { name: "Ist eine Dublette von …", exact: true });
+          await einstieg.focus();
+          await einstieg.press("Enter");
+
+          const suche = page.getByRole("combobox", { name: "Originalumsatz", exact: true });
+          const auswahlPruefen = page.getByRole("button", { name: "Auswahl prüfen", exact: true });
+          await expect(auswahlPruefen).toBeEnabled();
+          await auswahlPruefen.click();
+          await expect(suche).toBeFocused();
+          await expect(suche).toHaveAttribute("aria-invalid", "true");
+          await expect(page.getByText("Wähle den Originalumsatz aus der Liste.", { exact: true })).toBeVisible();
+          await searchCombobox(suche, "ZAHLUNG-42");
+          const original = page.getByRole("listbox").getByRole("option");
+          await expect(original).toHaveCount(1);
+          await expect(original).toContainText("Express Checkout Payment");
+          if (geraet === "Handy") {
+            await expect(page.locator("dialog.option-sheet[open]")).toBeVisible();
+            await original.click();
+            await expect(page.locator("dialog.option-sheet[open]")).toHaveCount(0);
+          } else {
+            await suche.press("ArrowDown");
+            await suche.press("Enter");
+          }
+          await expect(offene(2)).toBeVisible();
+          await auswahlPruefen.click();
+          const bestaetigung = page.getByRole("dialog", { name: "Umsatz als Dublette markieren?", exact: true });
+          await expect(bestaetigung).toContainText("General Authorization");
+          await expect(bestaetigung).toContainText("Express Checkout Payment");
+          const abbrechen = bestaetigung.getByRole("button", { name: "Abbrechen", exact: true });
+          await expect(abbrechen).toBeFocused();
+          if (geraet === "Handy") await abbrechen.click();
+          else await page.keyboard.press("Escape");
+          await expect(bestaetigung).toHaveCount(0);
+
+          await page.reload();
+          await expect(einstieg).toBeVisible();
+          await expect(pruefung).toHaveCount(0);
+          await expect(offene(2)).toBeVisible();
+          await expect(page).toHaveURL(manuelleAuswahl);
+        });
+      }
+    }
+  } finally {
+    if (vorher.viewport) await page.setViewportSize(vorher.viewport);
+    await page.evaluate((modus) => {
+      if (modus === null) localStorage.removeItem("haben-modus");
+      else localStorage.setItem("haben-modus", modus);
+    }, vorher.modus);
+  }
+
+  await test.step("Dateidublette ohne automatischen Verdacht auswählen und zurücknehmen", async () => {
+    await gehe(page, `/bank?konto=${paypalId}&filter=alle`);
+    const memo = umsaetze.getByRole("link").filter({ hasText: "General Authorization" });
+    await memo.click();
+    await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
+    await warteAufSeite(page);
+    await expect(page.getByRole("complementary", { name: "Zuordnung" })).toContainText("General Authorization");
+    await expect(offene(2)).toBeVisible();
+    await page.getByRole("button", { name: "Ist eine Dublette von …", exact: true }).click();
+    const suche = page.getByRole("combobox", { name: "Originalumsatz" });
+    await page.getByRole("button", { name: "Auswahl prüfen" }).click();
+    await expect(suche).toBeFocused();
+    await expect(page.getByText("Wähle den Originalumsatz aus der Liste.")).toBeVisible();
+    await suche.fill("Express");
+    await page.getByRole("option", { name: /Express Checkout Payment/ }).click();
+    await expect(offene(2)).toBeVisible();
+    await page.getByRole("button", { name: "Auswahl prüfen" }).click();
+    await page.getByRole("dialog", { name: "Umsatz als Dublette markieren?" }).getByRole("button", { name: "Als Dublette markieren" }).click();
+    await expect(heading("Bestätigte Dublette")).toBeVisible();
+    await expect(offene(1)).toBeVisible();
+    await button("Entscheidung zurücknehmen").click();
+    await expect(pruefung).toHaveCount(0);
+    await expect(offene(2)).toBeVisible();
+  });
 });

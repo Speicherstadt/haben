@@ -18,6 +18,10 @@ interface SheetLine {
   itemNumber?: string;
   /** Angebot: „Optional“ oder „Alternative zu Pos. 1“ */
   tag?: string | null;
+  /** Angebot: kurze Kennzeile ohne den Hinweis, der dann unter dem Betrag steht */
+  kindLabel?: string;
+  /** Angebot: optionale oder alternative Position, zählt nicht zur Summe (#358) */
+  kind?: string;
   description: string;
   detailFormatted?: FormattedTextRun[] | null;
   discount?: string | null;
@@ -37,6 +41,8 @@ export interface SheetData {
   meta: Row[];
   introFormatted?: FormattedTextRun[] | null;
   lines: SheetLine[];
+  /** Angebot: Hinweis unter dem Betrag optionaler und alternativer Positionen */
+  labels?: { notInTotal?: string };
   itemNumbers?: boolean;
   /** Die Spalte USt entfällt, wenn nur ein Satz vorkommt und sie abgewählt ist */
   hideVatColumn?: boolean;
@@ -69,7 +75,7 @@ export function sheetText(data: SheetData): SheetTextPart[] {
           data.hideVatColumn ? null : line.rate,
           line.net,
         ]).join(" "),
-        ...filled([line.tag, plain(line.detailFormatted), line.discount]),
+        ...filled([line.kindLabel ?? line.tag, line.kind ? data.labels?.notInTotal : null, plain(line.detailFormatted), line.discount]),
         ...(line.subtotal ? [row(line.subtotal)] : []),
       ]),
     },

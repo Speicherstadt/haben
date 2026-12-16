@@ -77,6 +77,34 @@ describe.skipIf(!testDatabaseUrl)("storeBatch (Postgres)", () => {
 
   const speichere = (input: ReturnType<typeof abruf>) => db.db.transaction((t) => importBatch.storeBatch(t, input, null));
 
+  it("übernimmt nach der Quellenbindung aus einer Datei nur die Umsätze vor dem Stichtag, der Folgeabruf dupliziert nichts", async () => {
+    const konto = neuesKonto();
+    const start = await speichere(abruf(konto, []));
+    const { importStatementFile } = await import("./csv-zuordnung.ts");
+    const header =
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"';
+    const zeilen = ["30.09.26", "01.10.26", "02.11.26"].map(
+      (datum) => `"${datum}";"${datum}";"Gebucht";"Musterfirma";"Telekom";"Aus Datei";"Ausgang";"";"-10,00";"";"";""`,
+    );
+    const auszug = (filename: string, rows: string[]) => ({
+      filename,
+      bytes: new TextEncoder().encode([`"Girokonto";"${konto.iban}"`, '""', '"Kontostand vom 02.11.2026:";"70,00 €"', '""', header, ...rows].join("\n")),
+    });
+    const datei = await importStatementFile("test", auszug("auszug.csv", zeilen), start.accountId);
+    await speichere(abruf(konto, [tx("NOV-2", "2026-11-02", "10.00")], { from: "2026-11-01", to: "2026-11-30" }));
+    expect(await umsaetze(konto.iban)).toHaveLength(2);
+    expect(datei).toMatchObject({ added: 1, skipped: 0, abrufAusgelassen: { anzahl: 2, von: "2026-10-01", bis: "2026-11-02", stichtag: "2026-10-01" } });
+    expect(await sql`select period_to, closing_balance from bank_imports where bank_account_id=${start.accountId} and filename='auszug.csv'`).toEqual([
+      { period_to: "2026-09-30", closing_balance: null },
+    ]);
+
+    const luecke = auszug("luecke.csv", [zeilen[1]!]);
+    expect(await importStatementFile("test", luecke, start.accountId)).toMatchObject({ added: 0, abrufAusgelassen: { anzahl: 1 } });
+    expect(await sql`select id from bank_imports where bank_account_id=${start.accountId} and filename='luecke.csv'`).toEqual([]);
+    expect(await importStatementFile("test", luecke, start.accountId, "trotzdem")).toMatchObject({ added: 1, skipped: 0 });
+    expect(await importStatementFile("test", luecke, start.accountId, "trotzdem")).toMatchObject({ added: 0, skipped: 1 });
+  });
+
   async function umsaetze(iban: string) {
     return sql<{ amount: number; bank_reference: string | null }[]>`
       select t.amount, t.bank_reference from bank_transactions t join bank_accounts a on a.id = t.bank_account_id

@@ -1,23 +1,21 @@
-import { formatDecimal } from "@haben/core";
+import { formatEuro } from "@haben/core";
 import { naechsterTermin, vorauszahlungJahre, type VorauszahlungQuartal } from "@haben/elster/vorauszahlung-zeitraum";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { KIRCHENSTEUER_FORTSCHREIBUNG } from "../../lib/kirchensteuer.ts";
 import { finanzamtFakten } from "../../lib/elster.ts";
+import { formatZeitraumAbJahresanfang } from "../../lib/format.ts";
+import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { sendFinanzamtMessage } from "../../server/functions/finanzamt.ts";
 import { Field } from "../../components/Field.tsx";
 import { vorauszahlungBetrag } from "./-finanzamt-betrag.ts";
 import { type Basis, type Data, prepaymentLetter, QUARTAL_LABEL, TOPIC_LABEL } from "./-finanzamt-daten.ts";
 import { AnFinanzamt, SendPanel } from "./-finanzamt-nachrichten.tsx";
-import { Schaetzung } from "./-finanzamt-schaetzung.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis }) {
   const [current, setCurrent] = useState("");
-  const p = b.prognose;
-  const [wanted, setWanted] = useState(p.jeQuartal > 0 ? formatDecimal(p.jeQuartal) : "");
+  const [wanted, setWanted] = useState("");
   const [reason, setReason] = useState("");
-  const [usePrognose, setUsePrognose] = useState(true);
   const vorschlag = naechsterTermin(b.until);
   const [quartal, setQuartal] = useState<VorauszahlungQuartal>(vorschlag.quartal);
   const [jahr, setJahr] = useState(vorschlag.jahr);
@@ -25,7 +23,7 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
   const gewuenscht = vorauszahlungBetrag(wanted);
   const currentCents = bisher.cents;
   const wantedCents = gewuenscht.cents;
-  const letter = prepaymentLetter(data, b, { quartal, jahr }, currentCents, wantedCents, reason, usePrognose);
+  const letter = prepaymentLetter(data, b, { quartal, jahr }, currentCents, wantedCents, reason);
 
   return (
     <div className="stack" style={{ gap: 16 }}>
@@ -33,35 +31,25 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
         <h2 id="basis-heading">Einkommensteuer-Vorauszahlungen {b.year}</h2>
         <p className="small muted" style={{ margin: 0 }}>
           Das Finanzamt setzt die Vorauszahlungen (fällig 10.3., 10.6., 10.9. und 10.12.) nach dem letzten Bescheid fest. Verdienst du weniger, kannst du eine
-          Herabsetzung beantragen. Haben schreibt die Begründung mit den Zahlen aus deiner EÜR; du prüfst den Text und schickst den Antrag über ELSTER an dein
-          Finanzamt.
+          Herabsetzung beantragen. Haben schreibt die Begründung mit den Zahlen aus deiner Gewinnermittlung; du prüfst den Text und schickst den Antrag über
+          ELSTER an dein Finanzamt.
         </p>
-        <Schaetzung basis={b} />
-        {/* Die Prognose übernimmt die Angaben des Vorjahres; ohne den Hinweis bleibt eine fehlende
-            Lohnkirchensteuer dort unbemerkt (#1451). Lohnkirchensteuer gibt es nur mit Arbeitslohn,
-            für Freiberufler ohne Lohn wäre der Satz nur Rauschen */}
-        {p.einkuenfteArbeit !== 0 && b.angabenAus !== null && b.angabenAus < b.year && (
-          <p className="small muted" style={{ margin: 0 }}>
-            {KIRCHENSTEUER_FORTSCHREIBUNG}
-          </p>
-        )}
-        <p className="small muted" style={{ margin: 0 }}>
-          {b.angabenAus === null
-            ? "Ohne gespeicherte Angaben zur Einkommensteuer (Vorsorge, Kinder …) rechnet Haben nur mit dem Sonderausgaben-Pauschbetrag. "
-            : b.angabenAus < b.year
-              ? `Abzüge aus deinen Angaben zur Einkommensteuer ${b.angabenAus}. `
-              : ""}
-          {b.priorBenefitsOmitted && `Einkommensersatzleistungen aus ${b.angabenAus} sind in dieser Schätzung für ${b.year} nicht enthalten. `}
-          Grundlage sind der Gewinn aus der Buchhaltung und der Arbeitslohn aus deinen Angaben; Vermietung und Kapitalerträge fehlen. Eine Schätzung, keine
-          Steuerberechnung.{" "}
-          <Link to="/jahreserklaerung/$jahr" params={{ jahr: String(b.year) }}>
-            Angaben bearbeiten
-          </Link>
-        </p>
-        <label className="checkbox">
-          <input type="checkbox" checked={usePrognose} onChange={(e) => setUsePrognose(e.target.checked)} />
-          Voraussichtliche Steuer im Antrag nennen
-        </label>
+        <ScrollTable className="report-table">
+          <tbody>
+            <tr>
+              <th scope="row">Gewinn {formatZeitraumAbJahresanfang(b.until)} (laufend)</th>
+              <td className="num">{formatEuro(b.profitSoFar)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Hochgerechnet auf {b.year}</th>
+              <td className="num">{formatEuro(b.profitForecast)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Gewinn {b.year - 1}</th>
+              <td className="num">{formatEuro(b.profitLastYear)}</td>
+            </tr>
+          </tbody>
+        </ScrollTable>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <Field label="Bisherige Vorauszahlung je Quartal (€)" style={{ flex: "1 1 200px" }} error={bisher.fehler ?? undefined}>
             {(control) => (
@@ -78,8 +66,8 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
           )}
         </Field>
         <p className="small muted" style={{ margin: 0 }}>
-          Die Hochrechnung nimmt den bisherigen Gewinn taggenau aufs Jahr. Die gewünschte Vorauszahlung ist mit einem Viertel der voraussichtlichen Steuer
-          vorbelegt, du kannst sie ändern.
+          Die Hochrechnung legt den laufenden Gewinn taggenau auf das Jahr um. Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung trägst du
+          selbst ein, etwa aus einem Steuerprogramm oder nach Rücksprache mit deiner Steuerberatung.
         </p>
       </section>
       <AntragForm
@@ -115,6 +103,7 @@ function AntragForm({
   figures: Record<string, unknown>;
 }) {
   const send = useServerFn(sendFinanzamtMessage);
+  const abwarten = useElsterAuftrag();
   const [ownText, setText] = useState<string | null>(null);
   const text = ownText ?? initial;
   const { quartal, jahr } = zeitraum;
@@ -132,7 +121,7 @@ function AntragForm({
         { label: quartal === "nVz" ? "Für" : "Ab", value: quartal === "nVz" ? `${QUARTAL_LABEL.nVz} ${jahr}` : `${quartal.slice(1)}. Quartal ${jahr}` },
       ]}
       footer="Die Antwort des Finanzamts kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach. Die PIN wird nicht gespeichert."
-      send={(kind, pin) => send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } })}
+      send={(kind, pin) => abwarten(send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } }))}
     >
       <section className="card" aria-label={TOPIC_LABEL.vorauszahlung}>
         <h2>Antrag</h2>
@@ -149,7 +138,7 @@ function AntragForm({
               </select>
             )}
           </Field>
-          <Field label="Jahr" hint={jahr !== zahlenJahr ? `Die Zahlen in der Begründung sind die von ${zahlenJahr}; passe sie an.` : undefined}>
+          <Field label="Jahr" hint={jahr !== zahlenJahr ? `Die Zahlen in der Begründung sind die von ${zahlenJahr}; passe sie an.` : undefined} announceHint>
             {(control) => (
               <select {...control} value={jahr} onChange={(e) => zeitraum.setJahr(Number(e.target.value))}>
                 {jahre.map((j) => (

@@ -10,7 +10,9 @@ import type { Data } from "./typen.ts";
  */
 export function EuerTabelle({ data }: { data: Data }) {
   const { euer, euerRows } = data;
-  const zeile = (r: (typeof euerRows.einnahmen)[number]) => <Row key={r.key} label={r.label} kz={r.kz} value={formatEuro(r.amount)} />;
+  const zeile = (r: (typeof euerRows.einnahmen | typeof euerRows.korrekturen)[number]) => (
+    <Row key={r.key} label={r.label} kz={r.kz} value={formatEuro(r.key === "iabAbzug" ? -r.amount : r.amount)} />
+  );
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div>
@@ -29,11 +31,12 @@ export function EuerTabelle({ data }: { data: Data }) {
           <tbody>
             <Row label="Summe Betriebseinnahmen" value={formatEuro(euer.einnahmen)} total />
             <Row label="Summe Betriebsausgaben" value={formatEuro(euer.ausgaben)} total />
+            {euerRows.korrekturen.map(zeile)}
             <Row label={euer.gewinn >= 0 ? "Gewinn" : "Verlust"} value={formatEuro(euer.gewinn)} total />
           </tbody>
         </ScrollTable>
       </div>
-      <Block title="Zeilen anzeigen" summary="Einnahmen, Ausgaben, Entnahmen und Einlagen, mit Feldkennung" open={false}>
+      <Block id="euer-zeilen" title="Zeilen mit Feldkennung" summary="Einnahmen, Ausgaben, Entnahmen und Einlagen">
         <ScrollTable className="report-table">
           <thead>
             <tr>

@@ -1,9 +1,9 @@
 import type { BasisPoints, Cents } from "@haben/core";
 import { XMLParser } from "fast-xml-parser";
-import { type EntpackBudget, entpackBudget, unzipBegrenzt } from "../entpack-grenze.ts";
+import { entpackBudget, unzipBegrenzt } from "../entpack-grenze.ts";
 import { parseDatevBuchungsstapel, type DatevStack } from "../datev.ts";
 import type { AccountableBankMovement, AccountableExpenseRow, AccountableReceipt, AccountableRevenue } from "./types.ts";
-import { readXlsxSheet } from "./xlsx.ts";
+import { readXlsxSheet, type XlsxFiles } from "./xlsx.ts";
 
 /**
  * Liest einen Accountable-DATEV-Export (`Accountable_<Name>_skr03_<Datum>_…zip`) aus dem Speicher.
@@ -111,9 +111,11 @@ export function readAccountableExport(archive: Uint8Array): AccountableExport {
   }
 
   const expenseFile = Object.keys(outer).find((name) => base(name).toLowerCase() === "daten.xlsx");
-  const expenses = expenseFile ? expensesOf(outer[expenseFile]!, budget) : [];
-  const bankMovements = expenseFile ? bankMovementsOf(outer[expenseFile]!, budget) : [];
-  const revenues = expenseFile ? revenuesOf(outer[expenseFile]!, budget) : [];
+  // Daten.xlsx einmal entpacken: die drei Sheets lesen aus denselben Dateien und belasten das Budget einmal
+  const sheets = expenseFile ? unzipBegrenzt(outer[expenseFile]!, budget) : null;
+  const expenses = sheets ? expensesOf(sheets) : [];
+  const bankMovements = sheets ? bankMovementsOf(sheets) : [];
+  const revenues = sheets ? revenuesOf(sheets) : [];
 
   const receiptByGuid = new Map(receipts.map((receipt) => [receipt.guid, receipt]));
 
@@ -125,8 +127,8 @@ export function readAccountableExport(archive: Uint8Array): AccountableExport {
 }
 
 /** Die Zeilen des Sheets „Ausgaben“ in die Form, mit der `map.ts` arbeitet */
-function expensesOf(xlsx: Uint8Array, budget: EntpackBudget): AccountableExpenseRow[] {
-  return readXlsxSheet(xlsx, "Ausgaben", budget).map((row, index) => ({
+function expensesOf(xlsx: XlsxFiles): AccountableExpenseRow[] {
+  return readXlsxSheet(xlsx, "Ausgaben").map((row, index) => ({
     bookingDate: isoDate(row[COLUMNS.bookingDate]),
     supplierName: textOrNull(row[COLUMNS.supplierName]),
     gross: euros(row[COLUMNS.gross]),
@@ -158,8 +160,8 @@ const MOVEMENT_COLUMNS = {
 } as const;
 
 /** Die Zeilen des Sheets „Kontobewegungen“: die Umsätze des Bankkontos, mit Vorzeichen */
-function bankMovementsOf(xlsx: Uint8Array, budget: EntpackBudget): AccountableBankMovement[] {
-  return readXlsxSheet(xlsx, "Kontobewegungen", budget).map((row, index) => ({
+function bankMovementsOf(xlsx: XlsxFiles): AccountableBankMovement[] {
+  return readXlsxSheet(xlsx, "Kontobewegungen").map((row, index) => ({
     date: isoDate(row[MOVEMENT_COLUMNS.date]),
     account: (row[MOVEMENT_COLUMNS.account] ?? "").trim(),
     purpose: (row[MOVEMENT_COLUMNS.purpose] ?? "").trim(),
@@ -188,8 +190,8 @@ const REVENUE_COLUMNS = {
 } as const;
 
 /** Die Zeilen des Sheets „Rechnungen“: Ausgangsrechnungen und sonstige Einnahmen */
-function revenuesOf(xlsx: Uint8Array, budget: EntpackBudget): AccountableRevenue[] {
-  return readXlsxSheet(xlsx, "Rechnungen", budget).map((row, index) => ({
+function revenuesOf(xlsx: XlsxFiles): AccountableRevenue[] {
+  return readXlsxSheet(xlsx, "Rechnungen").map((row, index) => ({
     number: (row[REVENUE_COLUMNS.number] ?? "").trim(),
     kind: (row[REVENUE_COLUMNS.kind] ?? "").trim(),
     status: (row[REVENUE_COLUMNS.status] ?? "").trim(),

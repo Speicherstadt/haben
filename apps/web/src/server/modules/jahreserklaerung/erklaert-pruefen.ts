@@ -1,3 +1,4 @@
+import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import type { Cents } from "@haben/core";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -116,10 +117,10 @@ export async function erklaerteAbweichungen(years: readonly number[]): Promise<E
   if (years.length === 0) return [];
   const a = schema.annualSubmissions;
   const rows = await db
-    .select({ year: a.year, form: a.form, kind: a.kind, figures: a.figures, createdAt: a.createdAt })
+    .selectDistinctOn([a.year, a.form, a.kind], { year: a.year, form: a.form, kind: a.kind, figures: a.figures, createdAt: a.createdAt })
     .from(a)
-    .where(and(inArray(a.year, [...years]), inArray(a.form, ["ust", "euer"]), inArray(a.kind, ["send", "vermerk"]), eq(a.ok, true)))
-    .orderBy(a.year, a.form, desc(a.createdAt));
+    .where(and(inArray(a.year, [...years]), inArray(a.form, ["ust", "euer"]), inArray(a.kind, ["send", "vermerk"]), eq(a.ok, true), abgabeNichtErsetzt))
+    .orderBy(a.year, a.form, a.kind, desc(a.createdAt), desc(a.id));
   const result: ErklaertAbweichung[] = [];
   for (const row of rows) {
     const form = row.form as "ust" | "euer";

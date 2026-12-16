@@ -1,4 +1,4 @@
-import { reservedAccountNumbers, type Kontenrahmen } from "@haben/core";
+import { ownAccountHinzurechnungKonflikt, ownAccountNumberReserved, type ExpenseCategory, type Kontenrahmen } from "@haben/core";
 import { count, eq, sql } from "drizzle-orm";
 import { abgleichAll, abweichungen, ohneUebernommeneZeilen, type AbgleichZeile } from "./abgleich.ts";
 import { lastFileCheck, type FileCheck } from "./file-integrity.ts";
@@ -12,8 +12,9 @@ import { PRUEFUNG_ABGEBROCHEN } from "../../../lib/pruefbericht.ts";
 export { formatPruefwert, parsePruefwert } from "../../../lib/pruefwert.ts";
 
 /**
- * Manipulationserkennung (GoBD): Das Audit-Log ist eine Hash-Kette, festgeschriebene Datensätze tragen ein Siegel.
- * Berechnet und geprüft wird beides in der Datenbank (drizzle/0063_hash_kette_trigger.sql). Wer die Datenbank
+ * Manipulationserkennung (GoBD): Das Audit-Log ist eine Hash-Kette, festgeschriebene Datensätze tragen ein Siegel über
+ * ihr Dokument. Berechnet und geprüft wird beides in der Datenbank (drizzle/0063_hash_kette_trigger.sql,
+ * 0480_siegel_dokumente.sql). Wer die Datenbank
  * ändern kann, kann auch die Kette neu berechnen; aufgedeckt wird das erst mit einem Prüfwert von außerhalb des
  * Servers (Jahresarchiv, wöchentliche Mail), siehe checkPruefwert.
  */
@@ -28,10 +29,11 @@ export interface ChainHead {
 
 export interface IntegrityProblem {
   /**
-   * kette: Audit-Log; kopf: Kettenkopf; siegel: festgeschriebener Datensatz oder Zeile einer nur anhängbaren Tabelle
-   * (Abgleich mit dem Audit-Log); sperre: Trigger, Funktion oder Standardwert einer Spalte
+   * kette: Audit-Log; kopf: Kettenkopf; siegel: Siegel gegen sein Dokument, festgeschriebener Datensatz oder Zeile einer
+   * nur anhängbaren Tabelle (Abgleich mit dem Audit-Log); abgleich: Tabellen eines festgeschriebenen Datensatzes weichen
+   * vom versiegelten Dokument ab, das Siegel selbst passt (0480); sperre: Trigger, Funktion oder Standardwert einer Spalte
    */
-  art: "kette" | "kopf" | "siegel" | "sperre";
+  art: "kette" | "kopf" | "siegel" | "abgleich" | "sperre";
   tabelle: string;
   zeile: string | null;
   seq: number | null;
@@ -52,7 +54,8 @@ export interface IntegrityReport {
    */
   abgleich: { abweichungen: AbgleichZeile[]; hinweise: string[] };
   /** Eigene Nummern, die eine spätere Version von Haben selbst nutzt; kein Beweis einer Manipulation. */
-  accountCollisions: { kontenrahmen: Kontenrahmen; account: string; name: string }[];
+  /** `hinzurechnung`: Die Nummer zählt im Kontenrahmen zu einer Gruppe der Gewerbesteuer-Hinzurechnung, die Elternkategorie nicht (#1348) */
+  accountCollisions: { kontenrahmen: Kontenrahmen; account: string; name: string; hinzurechnung: { gruppe: string; kategorie: string } | null }[];
   /** Zusätzliche Betreibertrigger sind Hinweise, keine Korruptionsbefunde; auf audit_log und audit_chain stehen sie unter den Befunden. */
   triggerHints: string[];
   /** Prüfsumme der Sperren: eigener Bestand und ausgelieferter Sollbestand (#1683) */
@@ -124,10 +127,23 @@ function readSnapshot(now: string) {
       // #787: Auch archivierte Konten und frühere Kontenrahmen bestimmen weiterhin die Bedeutung alter Buchungen.
       // https://github.com/Speicherstadt/haben/issues/787#issuecomment-6840030954
       const ownAccounts = await tx
-        .select({ kontenrahmen: schema.ownAccounts.kontenrahmen, account: schema.ownAccounts.account, name: schema.ownAccounts.name })
+        .select({
+          kontenrahmen: schema.ownAccounts.kontenrahmen,
+          account: schema.ownAccounts.account,
+          name: schema.ownAccounts.name,
+          parentCategory: schema.ownAccounts.parentCategory,
+        })
         .from(schema.ownAccounts)
         .orderBy(schema.ownAccounts.kontenrahmen, schema.ownAccounts.account);
-      const accountCollisions = ownAccounts.filter((account) => reservedAccountNumbers(account.kontenrahmen).has(account.account));
+      // Dieselbe Regel wie beim Anlegen: Eine gesperrte Nummer, die wie das Konto der Elternkategorie zählt, ist keine Kollision (#2363)
+      const accountCollisions = ownAccounts
+        .filter((a) => ownAccountNumberReserved(a.kontenrahmen, a.account, a.parentCategory as ExpenseCategory))
+        .map(({ kontenrahmen, account, name, parentCategory }) => ({
+          kontenrahmen,
+          account,
+          name,
+          hinzurechnung: ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory as ExpenseCategory),
+        }));
       return {
         rows: [...rows, ...triggers.problems],
         triggerHints: triggers.hints,

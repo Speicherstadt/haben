@@ -8,7 +8,7 @@ import { AUSNAHMEN, SCHICHTEN } from "./schichten.ts";
  *
  * - Aus einem anderen Modul nur über dessen index.ts, nie direkt in eine Datei dahinter.
  * - Gemeinsame Infrastruktur (server/*.ts, server/db/) importiert gar kein Modul, sonst hängt sie an der Fachlogik.
- *   Ausgenommen sind die Stellen, die Module zusammensetzen: functions/, plugins/ und scheduler.ts.
+ *   Ausgenommen sind die Stellen, die Module zusammensetzen: functions/, plugins/, testdaten/ und scheduler.ts.
  * - Module importieren weder Server Functions noch Oberfläche (routes/, components/) noch scheduler.ts; src/lib/ ist
  *   erlaubt. Die Abhängigkeit läuft nur von außen nach innen.
  * - Ein Modul importiert nur Module, die in schichten.ts vor ihm stehen. Damit hängen keine Module im Ring aneinander:
@@ -30,11 +30,12 @@ export interface Verstoss {
 
 const MODULES = `${sep}src${sep}server${sep}modules${sep}`;
 const SERVER = `${sep}src${sep}server${sep}`;
-const COMPOSITION = [`${SERVER}functions${sep}`, `${SERVER}plugins${sep}`];
+const COMPOSITION = [`${SERVER}functions${sep}`, `${SERVER}plugins${sep}`, `${SERVER}testdaten${sep}`];
 /** Was über allen Modulen steht; scheduler.ts setzt Module zusammen und gehört dazu */
 const OUTSIDE = [
   `${SERVER}functions${sep}`,
   `${SERVER}plugins${sep}`,
+  `${SERVER}testdaten${sep}`,
   `${SERVER}scheduler.ts`,
   `${sep}src${sep}routes${sep}`,
   `${sep}src${sep}components${sep}`,
@@ -64,36 +65,26 @@ function isInfrastructure(file: string): boolean {
 }
 
 /**
- * Das Paket, in dessen src/ die Datei liegt: Name, Paketordner und Wurzel des Repositorys; sonst null. Erst
+ * Das Paket, in dessen src/ die Datei liegt: Paketordner und Wurzel des Repositorys; sonst null. Erst
  * packages/<name>/src/ zählt, damit ein Ordner namens packages oberhalb des Repositorys nichts ändert.
  */
-function packageOf(file: string): { name: string; dir: string; root: string } | null {
+function packageOf(file: string): { dir: string; root: string } | null {
   const parts = file.split(sep);
   for (let i = parts.length - 3; i >= 0; i--) {
     if (parts[i] === "packages" && parts[i + 2] === "src") {
       const root = parts.slice(0, i).join(sep);
-      return { name: parts[i + 1] ?? "", dir: [root, "packages", parts[i + 1]].join(sep), root };
+      return { dir: [root, "packages", parts[i + 1]].join(sep), root };
     }
   }
   return null;
 }
 
-/** Pakete, die auch andere Apps nutzen, mit ihrem Namen für die Meldung */
-const EIGENSTAENDIG = new Map([
-  ["gobd-kern", "Der GoBD-Kern"],
-  ["erechnung", "Das Paket erechnung"],
-]);
-
-/** Pakete hängen nicht an der App; die eigenständigen auch nicht an anderen Paketen von Haben */
-function checkPackageImport(pkg: { name: string; dir: string; root: string }, file: string, specifier: string): string | null {
+/** Pakete hängen nicht an der App */
+function checkPackageImport(pkg: { dir: string; root: string }, file: string, specifier: string): string | null {
   const path = specifier.startsWith(".") ? resolve(dirname(file), specifier) : null;
   const leaves = path !== null && !path.startsWith(`${pkg.dir}${sep}`);
   if ((leaves && path.startsWith(`${pkg.root}${sep}apps${sep}`)) || specifier === "@haben/web" || specifier.startsWith("@haben/web/")) {
     return `Ein Paket importiert nichts aus apps/ („${specifier}“). Was beide brauchen, gehört in das Paket.`;
-  }
-  const eigenstaendig = EIGENSTAENDIG.get(pkg.name);
-  if (eigenstaendig && (leaves || specifier.startsWith("@haben/"))) {
-    return `${eigenstaendig} kennt keine App und keine Pakete von Haben („${specifier}“).`;
   }
   return null;
 }

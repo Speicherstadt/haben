@@ -1,0 +1,4 @@
+Status;Zahlungswert;Zahlungswährung;Storniert;Kunden-Referenz;Instref;GV-Code;Kategorie;Verwendungszweck;Primanota;SEPA?;Absender-IBAN;Absender-BIC;Absender-Kontonummer;Absender-BLZ;Absender-Währung;Absender-Name;Saldo-Wert;Saldo-Währung;Saldo-Zeitpunkt;Bankverbindung-ID;Valuta;Buchungsdatum;Importierungsdatum
+imported;-14,07;EUR;nein;"";PK-REF-1;"";Direct Debit;KD 10001 RE 20230001;"";ja;DE89370400440532013000;"";"";"";EUR;Beispiel Hosting AG;0.93;EUR;08.09.2023;14;"";08.09.2023;11.03.2026
+imported;120,00;EUR;nein;"";"";"";Transfer In;Rechnung 1001;"";ja;"";"";"";"";EUR;Muster Consulting;120.0;EUR;07.01.2026;11;07.01.2026;07.01.2026;11.03.2026
+discarded;5,00;EUR;nein;"";"";"";Top-Up;Top-up;"";ja;"";"";"";"";EUR;Google Pay;5.0;EUR;06.03.2026;11;"";06.03.2026;10.03.2026

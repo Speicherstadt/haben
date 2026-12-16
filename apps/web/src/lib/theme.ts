@@ -9,10 +9,11 @@ export const THEMES = [
   { id: "graphit", label: "Graphit" },
 ] as const;
 
+/** In der Reihenfolge der Auswahl: „System“ zuerst, weil es der Standard ist */
 export const MODES = [
+  { id: "system", label: "System" },
   { id: "hell", label: "Hell" },
   { id: "dunkel", label: "Dunkel" },
-  { id: "system", label: "System" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
@@ -21,7 +22,8 @@ export type ModeId = (typeof MODES)[number]["id"];
 export const THEME_KEY = "haben-theme";
 export const MODE_KEY = "haben-modus";
 export const DEFAULT_THEME: ThemeId = "wald";
-export const DEFAULT_MODE: ModeId = "hell";
+/** Ohne gespeicherten Modus folgt Haben dem Gerät; ein gespeicherter Modus, auch „Hell“, bleibt */
+export const DEFAULT_MODE: ModeId = "system";
 
 /** Frühere Werte von THEME_KEY, als Farbe und Modus; gilt, solange kein Modus gespeichert ist */
 const LEGACY: Record<string, [ThemeId, ModeId]> = {
@@ -56,13 +58,22 @@ function legacy(): [ThemeId, ModeId] | null {
   return value !== null && Object.hasOwn(LEGACY, value) ? LEGACY[value]! : null;
 }
 
+/** Eine Wahl, die sich nicht speichern ließ (Speicher gesperrt oder voll): Sie gilt bis zum Neuladen */
+let unsaved: { theme: ThemeId; mode: ModeId } | null = null;
+
+/** Was die Auswahl gerade zur Probe zeigt (previewTheme): nur die geprobte Spalte, die andere bleibt bei der Wahl */
+type Preview = { theme?: ThemeId | null; mode?: ModeId | null };
+let preview: Preview | null = null;
+
 export function readTheme(): ThemeId {
+  if (unsaved) return unsaved.theme;
   const value = stored(THEME_KEY);
   if (THEMES.some((t) => t.id === value)) return value as ThemeId;
   return legacy()?.[0] ?? DEFAULT_THEME;
 }
 
 export function readMode(): ModeId {
+  if (unsaved) return unsaved.mode;
   const value = stored(MODE_KEY);
   if (MODES.some((m) => m.id === value)) return value as ModeId;
   return legacy()?.[1] ?? DEFAULT_MODE;
@@ -70,10 +81,73 @@ export function readMode(): ModeId {
 
 const listeners = new Set<() => void>();
 
-/** Für useSyncExternalStore: meldet Änderungen aus saveTheme und saveMode */
+/** Ein anderer Tab hat Farbe oder Modus gespeichert: einmal zeigen, dann alle Felder melden */
+function fromOtherTab(event: StorageEvent) {
+  if (event.key !== THEME_KEY && event.key !== MODE_KEY) return;
+  applyChoice();
+  for (const listener of listeners) listener();
+}
+
+/**
+ * Für useSyncExternalStore: meldet Änderungen aus saveTheme und saveMode und aus einem anderen Tab (Ereignis `storage`);
+ * dann zeigt auch dieser Tab die neue Wahl. Ein Listener auf `storage` für alle Felder, sonst zeigte jedes Feld die Wahl
+ * für sich und in wechselnder Reihenfolge mit der Probe
+ */
 export function subscribeTheme(listener: () => void) {
+  if (listeners.size === 0) window.addEventListener("storage", fromOtherTab);
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("storage", fromOtherTab);
+  };
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** Stellt das Gerät gerade dunkel dar? Ohne matchMedia (Server, Tests) hell */
+export function deviceIsDark(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(DARK_QUERY).matches;
+}
+
+/** Für useSyncExternalStore: meldet, wenn das Gerät zwischen hell und dunkel wechselt */
+export function subscribeDevice(listener: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(DARK_QUERY);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+
+/** Setzt data-theme und data-mode an <html>, ohne etwas zu speichern */
+function paint(theme: ThemeId, mode: ModeId) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.mode = mode === "dunkel" || (mode === "system" && deviceIsDark()) ? "dark" : "light";
+}
+
+/**
+ * Zeigt die Wahl: die gespeicherte über das Skript im <head>, damit „System“ dem Gerät weiter folgt, darüber eine
+ * flüchtige Wahl oder eine laufende Probe, die das Skript nicht kennt
+ */
+function applyChoice() {
+  const apply = (window as { __habenTheme?: () => void }).__habenTheme;
+  // readTheme und readMode liefern die flüchtige Wahl schon selbst
+  if (apply && !preview && !unsaved) apply();
+  else paint(preview?.theme ?? readTheme(), preview?.mode ?? readMode());
+}
+
+let watchingDevice = false;
+
+/**
+ * Wechselt das Gerät zwischen hell und dunkel, zeigt das Skript im <head> die gespeicherte Wahl; danach kommen flüchtige
+ * Wahl und Probe wieder darüber. Angemeldet erst, wenn es eine von beiden gibt, also nach dem Skript
+ */
+function watchDevice() {
+  if (watchingDevice || typeof window.matchMedia !== "function") return;
+  const media = window.matchMedia(DARK_QUERY);
+  if (typeof media.addEventListener !== "function") return;
+  watchingDevice = true;
+  media.addEventListener("change", () => {
+    if (preview || unsaved) applyChoice();
+  });
 }
 
 function save(theme: ThemeId, mode: ModeId) {
@@ -81,16 +155,24 @@ function save(theme: ThemeId, mode: ModeId) {
     // Beide Schlüssel, damit ein früheres „nacht“ nicht mehr als Modus mitzählt
     localStorage.setItem(THEME_KEY, theme);
     localStorage.setItem(MODE_KEY, mode);
+    unsaved = null;
   } catch {
-    // Privater Modus o. Ä.: gilt dann nur bis zum Neuladen
+    // Speicher gesperrt oder voll: Die Wahl gilt bis zum Neuladen, auch im Feld, nach einer Probe und beim Gerätewechsel
+    unsaved = { theme, mode };
+    watchDevice();
   }
-  const apply = (window as { __habenTheme?: () => void }).__habenTheme;
-  if (apply) apply();
-  else {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.mode = mode === "dunkel" ? "dark" : "light";
-  }
+  applyChoice();
   for (const listener of listeners) listener();
+}
+
+/**
+ * Zeigt Farbe und Modus zur Probe, solange man in der Auswahl darüberfährt, ohne zu speichern; null zeigt wieder die
+ * gespeicherte Wahl
+ */
+export function previewTheme(next: Preview | null) {
+  preview = next && (next.theme || next.mode) ? next : null;
+  if (preview) watchDevice();
+  applyChoice();
 }
 
 export function saveTheme(theme: ThemeId) {

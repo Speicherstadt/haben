@@ -45,34 +45,6 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
     );
   }
 
-  it("nimmt Zeilen der Einkommensteuer an einem Vermerk ohne Betrag auf (#1149)", async () => {
-    // Das Übermittlungsprotokoll der Einkommensteuer nennt keinen Betrag (#1073); der Vermerk bleibt ohne, die
-    // Zeilen der Anlagen hängen trotzdem an ihm
-    await jahresvermerk.vermerkeJahresabgabe(
-      actor,
-      "est",
-      2025,
-      { filedOn: "2026-05-20", transferTicket: "EST123456789", note: "Außerhalb von Haben mit WISO abgegeben." },
-      TODAY,
-    );
-
-    const anzahl = await zeilen.speichereErklaerteZeilen(actor, "est", 2025, [
-      { field: "werbungskostenArbeitsmittel", amount: 11_300 },
-      { field: "werbungskostenArbeitszimmer", amount: 119_800 },
-      { field: "werbungskostenUebrige", amount: 1_900 },
-      { field: "werbungskosten", amount: 133_000 },
-    ]);
-    expect(anzahl).toBe(4);
-
-    const uebersicht = await annual.annualOverview(2025, TODAY);
-    expect(uebersicht.est.erklaert).toEqual({
-      werbungskostenArbeitsmittel: 11_300,
-      werbungskostenArbeitszimmer: 119_800,
-      werbungskostenUebrige: 1_900,
-      werbungskosten: 133_000,
-    });
-  });
-
   it("speichert Zeilen zu einem Vermerk und liest sie in der Jahreserklärung wieder", async () => {
     await vermerken("ust", "ABC123456789");
 
@@ -85,42 +57,6 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
 
     const uebersicht = await annual.annualOverview(2025, TODAY);
     expect(uebersicht.ust.erklaert).toEqual({ base19: 70_000, vorsteuer: 95_546, abschluss: -50_368 });
-  });
-
-  it.each([
-    ["SKR03", "ist"],
-    ["SKR04", "soll"],
-  ])("ergänzt Anlage G neben gespeicherter Anlage S unverändert (%s, %s; #1214)", async (kontenrahmen, versteuerung) => {
-    await sql`update company set einkunftsart = 'gewerbe', kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung} where id = 1`;
-    await jahresvermerk.vermerkeJahresabgabe(
-      actor,
-      "est",
-      2025,
-      { filedOn: "2026-05-20", transferTicket: "GEWERBE12345", note: "Außerhalb von Haben mit WISO abgegeben." },
-      TODAY,
-    );
-    await zeilen.speichereErklaerteZeilen(actor, "est", 2025, [{ field: "einkuenfteSelbstaendig", amount: 123_456 }]);
-    const gewerbe = {
-      einkuenfteGewerbeLaufend: 6_000_000,
-      einkuenfteGewerbe: 6_000_000,
-      gewerbesteuerMessbetrag: 124_250,
-      gewerbesteuerTatsaechlich: 496_999,
-      // Der erklärte Wert kann zusätzlich durch den Ermäßigungshöchstbetrag begrenzt sein (§ 35 Abs. 1 EStG).
-      // Er stammt aus dem Steuerprogramm; Haben darf ihn nicht aus Messbetrag und Gewerbesteuer neu berechnen.
-      steuerermaessigungGewerbesteuer: 400_000,
-    };
-    expect(
-      await zeilen.speichereErklaerteZeilen(
-        actor,
-        "est",
-        2025,
-        Object.entries(gewerbe).map(([field, amount]) => ({ field, amount })),
-      ),
-    ).toBe(5);
-    expect((await annual.annualOverview(2025, TODAY)).est.erklaert).toEqual({ einkuenfteSelbstaendig: 123_456, ...gewerbe });
-    await expect(zeilen.speichereErklaerteZeilen(actor, "est", 2025, [{ field: "gewerbesteuerMessbetrag", amount: 0 }])).rejects.toThrow(
-      "Diese Zeile ist schon gespeichert und lässt sich nicht ändern: gewerbesteuerMessbetrag",
-    );
   });
 
   it("zeigt in den Schlusszeilen die erklärten Beträge und kennzeichnet nur sie als laut Vermerk (#1076)", async () => {
@@ -142,24 +78,6 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
       abschluss: -50_368,
       ausVermerk: { vorauszahlungen: true, abschluss: true },
     });
-  });
-
-  it("behält das Vorzeichen der Erstattung in der Einkommensteuer (#1083)", async () => {
-    // Gespeichert und angezeigt wird der Betrag so, wie er eingetragen ist, samt Vorzeichen — keine Umkehrung
-    await jahresvermerk.vermerkeJahresabgabe(
-      actor,
-      "est",
-      2025,
-      { filedOn: "2026-05-20", transferTicket: "EST987654321", note: "Außerhalb von Haben mit WISO abgegeben." },
-      TODAY,
-    );
-    await zeilen.speichereErklaerteZeilen(actor, "est", 2025, [
-      { field: "festgesetzteSteuer", amount: 2_012_700 },
-      { field: "erstattung", amount: -29_149 },
-    ]);
-
-    const uebersicht = await annual.annualOverview(2025, TODAY);
-    expect(uebersicht.est.erklaert.erstattung).toBe(-29_149);
   });
 
   it("lehnt eine Feldkennung ab, die nicht zu dieser Erklärung gehört", async () => {
@@ -215,13 +133,19 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
     await expect(zeilen.speichereErklaerteZeilen(actor, "ust", 2025, [{ field: "base19", amount: 100 }])).rejects.toThrow(/keinen Vermerk/);
   });
 
-  it("lehnt Zeilen zu einem abgeschlossenen Jahr ab", async () => {
-    await vermerken("ust", "ABC123456789");
-    // Ein abgeschlossenes Jahr bleibt unverändert; es nimmt auch keinen Vermerk mehr auf (vermerk.ts)
+  it("ergänzt erklärte Zeilen der Umsatzsteuer auch nach dem Jahresabschluss", async () => {
+    await sql`update company set rechtsform = 'ug' where id = 1`;
+    const vermerk = await vermerken("ust", "ABC123456789");
     await sql`insert into year_closings (year) values (2025)`;
-    await expect(zeilen.speichereErklaerteZeilen(actor, "ust", 2025, [{ field: "base19", amount: 70_000 }])).rejects.toThrow(/abgeschlossen/);
-    const [zaehlung] = await sql<{ anzahl: number }[]>`select count(*)::int as anzahl from annual_submission_figures`;
-    expect(zaehlung?.anzahl).toBe(0);
+    await zeilen.speichereErklaerteZeilen(actor, "ust", 2025, [{ field: "base19", amount: 70_000 }]);
+    expect(await zeilen.erklaerteZeilen(vermerk.id)).toEqual({ base19: 70_000 });
+  });
+
+  it("lehnt erklärte EÜR-Zeilen nach dem Jahresabschluss ab", async () => {
+    const vermerk = await vermerken("euer", "ABC123456789");
+    await sql`insert into year_closings (year) values (2025)`;
+    await expect(zeilen.speichereErklaerteZeilen(actor, "euer", 2025, [{ field: "gewinn", amount: 70_000 }])).rejects.toThrow(/abgeschlossen/);
+    expect(await zeilen.erklaerteZeilen(vermerk.id)).toEqual({});
   });
 
   it("hält die erklärten Zeilen eines Vermerks wie den Vermerk selbst: im Audit-Log, nur anhängbar, nicht leerbar", async () => {

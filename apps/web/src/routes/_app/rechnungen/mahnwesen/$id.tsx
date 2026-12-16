@@ -1,6 +1,8 @@
 import {
   DEFAULT_INTEREST_MARKUP,
   DUNNING_LEVELS,
+  MAHNUNG_PLATZHALTER,
+  mahnText,
   dunningAmounts,
   formatDecimal,
   formatEuro,
@@ -16,14 +18,17 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDate } from "../../../../lib/format.ts";
 import { DesignPanel, useDesignDraft } from "../../../../components/DesignPanel.tsx";
+import { DunningSheet } from "../../../../components/DunningSheet.tsx";
 import { PreviewButton, PreviewLayout, useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
+import { DatumFeld } from "../../../../components/DatumFeld.tsx";
 import { FormattedTextarea } from "../../../../components/FormattedTextarea.tsx";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
-import { RenderedSheet } from "../../../../components/RenderedSheet.tsx";
 import { useAction } from "../../../../lib/use-action.ts";
 import { useLoadedState } from "../../../../lib/use-loaded-state.ts";
 import { saveBase64File } from "../../../../lib/download.ts";
-import { createDunningFn, dunningDraftPdfFn, getDunningDraft, renderDunningPreview } from "../../../../server/functions/dunning.ts";
+import { createDunningFn, dunningDraftPdfFn, getDunningDraft } from "../../../../server/functions/dunning.ts";
+import { PlaceholderField } from "../../../../components/PlaceholderField.tsx";
+import { placeholderGroups } from "../../../../lib/placeholders.ts";
 import { Field } from "../../../../components/Field.tsx";
 import { useSubmitCheck } from "../../../../lib/use-submit-check.ts";
 
@@ -36,18 +41,33 @@ export const Route = createFileRoute("/_app/rechnungen/mahnwesen/$id")({
 /** Basispunkte als Prozent: 127 → „1,27 %“ */
 const percent = (basisPoints: BasisPoints) => `${formatHundredths(basisPoints)} %`;
 
+function useDunningTexts(draft: ReturnType<typeof Route.useLoaderData>) {
+  const [level, setLevel] = useState<DunningLevel>(draft.level);
+  const [intro, setIntro] = useState(draft.texts[draft.level].intro);
+  const [closing, setClosing] = useState(draft.texts[draft.level].closing);
+  const { ansprechpartner } = draft.invoice;
+  const placeholders = placeholderGroups(MAHNUNG_PLATZHALTER, { ansprechpartner });
+  const introLeer = !mahnText(intro, ansprechpartner).trim();
+
+  function chooseLevel(next: DunningLevel) {
+    setLevel(next);
+    setIntro(draft.texts[next].intro);
+    setClosing(draft.texts[next].closing);
+  }
+
+  return { level, chooseLevel, intro, setIntro, closing, setClosing, placeholders, introLeer };
+}
+
 function NewDunningPage() {
   const draft = Route.useLoaderData();
   const navigate = useNavigate();
   const create = useServerFn(createDunningFn);
   const draftPdf = useServerFn(dunningDraftPdfFn);
-  const [level, setLevel] = useState<DunningLevel>(draft.level);
+  const { level, chooseLevel, intro, setIntro, closing, setClosing, placeholders, introLeer } = useDunningTexts(draft);
   const [dueDate, setDueDate] = useState(draft.dueDate);
   const [fee, setFee] = useState(draft.fee ? formatDecimal(draft.fee) : "");
   const [flatFee, setFlatFee] = useState(false);
   const [interest, setInterest] = useState<CustomerType | "">("");
-  const [intro, setIntro] = useState(draft.texts[draft.level].intro);
-  const [closing, setClosing] = useState(draft.texts[draft.level].closing);
   const { busy, notice, run } = useAction();
   const preview = useDocumentPreview();
   const designDraft = useDesignDraft(draft.design);
@@ -66,18 +86,12 @@ function NewDunningPage() {
     flatFee,
     interestRate,
   });
-  const valid = feeError === null && dueDate > draft.date && intro.trim() !== "";
+  const valid = feeError === null && dueDate > draft.date && !introLeer;
   const { form, error, check } = useSubmitCheck({
     dueDate: dueDate > draft.date ? null : `Wähle einen Tag nach dem ${formatDate(draft.date)}.`,
     fee: feeError,
-    intro: intro.trim() === "" ? "Trag eine Einleitung ein." : null,
+    intro: introLeer ? "Trag eine Einleitung ein." : null,
   });
-
-  function chooseLevel(next: DunningLevel) {
-    setLevel(next);
-    setIntro(draft.texts[next].intro);
-    setClosing(draft.texts[next].closing);
-  }
 
   const input = () => ({ invoiceId: draft.invoice.id, level, dueDate, fee: validFee, flatFee, interest: interest || null, intro, closing });
 
@@ -125,7 +139,7 @@ function NewDunningPage() {
         }}
         label="Vorschau"
         caption="PDF"
-        sheet={<RenderedSheet label="Vorschau der Mahnung" render={renderDunningPreview} revision={logo} input={{ ...input(), design: designDraft.changes }} />}
+        sheet={<DunningSheet input={input()} logo={logo} draft={designDraft} />}
       >
         <form ref={form} id="dunning-form" className="stack" onSubmit={onSubmit} noValidate>
           <section className="card stack" aria-label="Mahnung">
@@ -148,7 +162,7 @@ function NewDunningPage() {
                 )}
               </Field>
               <Field label="Neue Zahlungsfrist" error={error("dueDate")}>
-                {(control) => <input {...control} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}
+                {(control) => <DatumFeld {...control} value={dueDate} onChange={setDueDate} />}
               </Field>
               <Field label="Mahngebühr (€)" error={error("fee")}>
                 {(control) => <input {...control} inputMode="decimal" value={fee} placeholder="0,00" onChange={(e) => setFee(e.target.value)} />}
@@ -181,12 +195,12 @@ function NewDunningPage() {
                 <input type="checkbox" checked={flatFee} onChange={(e) => setFlatFee(e.target.checked)} />
                 Verzugspauschale 40 € (nur bei Geschäftskunden, § 288 Abs. 5 BGB)
               </label>
-              <Field label="Einleitung" error={error("intro")} style={{ gridColumn: "1 / -1" }}>
+              <PlaceholderField label="Einleitung" placeholders={placeholders} value={intro} error={error("intro")} style={{ gridColumn: "1 / -1" }}>
                 {(control) => <FormattedTextarea {...control} value={intro} onChange={(e) => setIntro(e.target.value)} maxLength={2000} rows={4} />}
-              </Field>
-              <Field label="Schluss" style={{ gridColumn: "1 / -1" }}>
+              </PlaceholderField>
+              <PlaceholderField label="Schluss" placeholders={placeholders} value={closing} style={{ gridColumn: "1 / -1" }}>
                 {(control) => <FormattedTextarea {...control} value={closing} onChange={(e) => setClosing(e.target.value)} maxLength={2000} rows={3} />}
-              </Field>
+              </PlaceholderField>
             </div>
           </section>
           <section className="card stack" aria-label="Forderung">

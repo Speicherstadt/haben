@@ -7,14 +7,17 @@ import { isKapitalgesellschaft, RECHTSFORMEN, type Rechtsform } from "./rechtsfo
  * Vornamen. Rechnungen und E-Mails an einen bestimmten Empfänger sind Geschäftsbriefe in diesem Sinn.
  * Angaben zum Kapital sind nicht Pflicht (§ 35a Abs. 1 Satz 2 GmbHG: nur wenn überhaupt welche gemacht werden);
  * Haben macht keine. Fehlende Angaben setzt das Registergericht mit Zwangsgeld durch (§ 79 Abs. 1 GmbHG).
- * Quelle: https://www.gesetze-im-internet.de/gmbhg/__35a.html
+ * Einzelkaufleute nennen Firma mit Zusatz nach § 19 HGB, Ort der Handelsniederlassung und Handelsregister (§ 37a HGB).
+ * Quellen: https://www.gesetze-im-internet.de/gmbhg/__35a.html und https://www.gesetze-im-internet.de/hgb/__37a.html
  */
 
 /** Pflichtangaben für den Fuß von Rechnung, Angebot, Mahnung und anderen Briefen sowie für E-Mails */
 export interface LegalInfo {
+  /** Einzelkaufleute: Handelsniederlassung und Register nach § 37a HGB, keine Geschäftsführung. */
+  soleTrader?: boolean;
   /** Nur gesetzt, wenn der Firmenname die Rechtsform nicht schon nennt */
   legalForm?: string;
-  /** Sitz laut Gesellschaftsvertrag */
+  /** Sitz laut Gesellschaftsvertrag bzw. Ort der Handelsniederlassung beim e.K. */
   seat: string;
   registerCourt: string;
   registerNumber: string;
@@ -49,6 +52,7 @@ export function managingDirectorList(text: string): string[] {
  * (§ 5a Abs. 1 GmbHG).
  */
 export function nameShowsLegalForm(name: string, rechtsform: Rechtsform): boolean {
+  if (rechtsform === "ek") return /(?:^|\s)(?:e\s*\.\s*k(?:fm|fr)?\s*\.|eingetragener\s+kaufmann|eingetragene\s+kauffrau)(?:\s|$)/i.test(name);
   if (rechtsform === "gmbh") return /gmbh|gesellschaft mit beschränkter haftung/i.test(name);
   if (rechtsform === "ug") return /(ug|unternehmergesellschaft)\s*\(haftungsbeschränkt\)/i.test(name);
   return true;
@@ -63,18 +67,20 @@ export function hasWrittenOutFirstName(name: string): boolean {
   return words.slice(0, -1).some((word) => !word.endsWith(".") && /\p{L}{2,}/u.test(word));
 }
 
-/** Pflichtangaben aus den Firmendaten; ohne GmbH oder UG keine */
+/** Pflichtangaben aus den Firmendaten für e.K., GmbH und UG. */
 export function legalInfo(source: LegalInfoSource): LegalInfo | undefined {
-  if (!isKapitalgesellschaft(source.rechtsform)) return undefined;
+  const ek = source.rechtsform === "ek";
+  if (!isKapitalgesellschaft(source.rechtsform) && !ek) return undefined;
   const chair = source.aufsichtsratVorsitz.trim();
   return {
-    ...(nameShowsLegalForm(source.name, source.rechtsform) ? {} : { legalForm: RECHTSFORMEN[source.rechtsform] }),
+    ...(ek ? { soleTrader: true } : {}),
+    ...(nameShowsLegalForm(source.name, source.rechtsform) ? {} : { legalForm: ek ? "e.K." : RECHTSFORMEN[source.rechtsform] }),
     // Leerer Sitz heißt in den Firmendaten: Ort der Anschrift
     seat: source.sitz.trim() || source.ort.trim(),
     registerCourt: source.registergericht.trim(),
     registerNumber: source.registernummer.trim(),
-    managingDirectors: managingDirectorList(source.geschaeftsfuehrer),
-    ...(chair ? { supervisoryBoardChair: chair } : {}),
+    managingDirectors: ek ? [] : managingDirectorList(source.geschaeftsfuehrer),
+    ...(!ek && chair ? { supervisoryBoardChair: chair } : {}),
   };
 }
 
@@ -83,10 +89,11 @@ export function legalInfoGaps(source: LegalInfoSource): string[] {
   const info = legalInfo(source);
   if (!info) return [];
   const gaps: string[] = [];
-  if (!info.seat) gaps.push("Sitz fehlt");
+  if (!info.seat) gaps.push(info.soleTrader ? "Ort der Handelsniederlassung fehlt" : "Sitz fehlt");
+  if (info.soleTrader && !nameShowsLegalForm(source.name, source.rechtsform)) gaps.push("Rechtsformzusatz in der Firma fehlt (e.K., e.Kfm. oder e.Kfr.)");
   if (!info.registerCourt) gaps.push("Registergericht fehlt");
   if (!info.registerNumber) gaps.push("Registernummer fehlt");
-  if (info.managingDirectors.length === 0) gaps.push("Geschäftsführer fehlt");
+  if (!info.soleTrader && info.managingDirectors.length === 0) gaps.push("Geschäftsführer fehlt");
   for (const name of [...info.managingDirectors, ...(info.supervisoryBoardChair ? [info.supervisoryBoardChair] : [])]) {
     if (!hasWrittenOutFirstName(name)) gaps.push(`„${name}“: Familienname und ausgeschriebener Vorname`);
   }

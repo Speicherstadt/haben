@@ -121,6 +121,7 @@ async function authorized(route: ApiRoute, access: McpAccess, params: Record<str
   if ("failure" in body) return body.failure;
   return runHandler(route, {
     actor: apiActor(access),
+    tokenName: access.clientName,
     params,
     query: firstValues(url.searchParams),
     body: body.body,

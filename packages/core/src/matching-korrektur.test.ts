@@ -88,6 +88,22 @@ describe("suggestMatches mit offener Korrektur (#1398)", () => {
     expect(suggestMatches(zahlung(9330, "Rechnung 2026-001", "2026-11-20"), [item])[0]?.corrections).toBeUndefined();
   });
 
+  it("kein Skonto auf den Betrag der Rechnung, solange eine Korrektur offen steht (#2136)", () => {
+    // 116,62 € = 119,00 € minus 2 % Skonto der Rechnung, die Korrektur über −23,80 € übersehen: Rest als Skonto wiese der
+    // Server ab, weil sich nur der Stand nach der Korrektur ausbuchen lässt; der Umsatz bleibt ein Teilbetrag
+    const stufen = [{ days: 10, percent: 200 }];
+    const item = rechnung([korrektur], {
+      skonto: skontoZahlfristen(stufen, "2026-11-02", 11_900, "BY"),
+      skontoNachKorrektur: skontoZahlfristen(stufen, "2026-11-02", 9520, "BY"),
+    });
+    const [best] = suggestMatches(zahlung(11_662), [item]);
+    expect(best?.skonto).toBeUndefined();
+    expect(best?.corrections).toBeUndefined();
+    expect(best?.reasons).toContain("Teilbetrag des offenen Betrags");
+    // Ohne Korrektur bleibt es Skonto
+    expect(suggestMatches(zahlung(11_662), [{ ...item, openCorrections: undefined }])[0]?.skonto).toBe(238);
+  });
+
   it("bleibt beim exakten Betrag und ohne Korrektur wie bisher", () => {
     expect(suggestMatches(zahlung(11_900), [rechnung([korrektur])])[0]?.corrections).toBeUndefined();
     expect(suggestMatches(zahlung(9520), [rechnung(undefined)])[0]?.corrections).toBeUndefined();

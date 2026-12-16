@@ -10,6 +10,15 @@ import {
   deleteAsset,
   getAsset,
   listAssets,
+  listLeasedVehicles,
+  iabBestand,
+  iabErfassen,
+  iabErfassungSchema,
+  iabRestZuruecknehmen,
+  iabZuordnen,
+  iabZuordnungSchema,
+  iabZuordnungen,
+  iabZuordnungZuruecknehmen,
   updateAsset,
 } from "../modules/buchhaltung/index.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -20,9 +29,11 @@ export const getAssets = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(yearSchema)
   .handler(async ({ data: year }) => {
-    const assets = await listAssets(year);
+    const [assets, vehicles] = await Promise.all([listAssets(year), listLeasedVehicles(year)]);
     const pending = assets.filter((a) => a.pending).length;
-    return { year, assets, pending, canBook: canBookYear(year, today()) };
+    // Gemietete und geleaste Fahrzeuge (#3085), gebucht im selben Lauf
+    const pendingVehicles = vehicles.filter((v) => v.pending).length;
+    return { year, assets, pending, vehicles, pendingVehicles, canBook: canBookYear(year, today()) };
   });
 
 export const getAssetDetail = createServerFn({ method: "GET" })
@@ -62,3 +73,30 @@ export const bookDepreciationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(yearSchema)
   .handler(async ({ data, context }) => bookDepreciation(context.user.id, data, today()));
+
+export const getIabFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    const [bestand, zuordnungen] = await Promise.all([iabBestand(), iabZuordnungen()]);
+    return { bestand, zuordnungen };
+  });
+
+export const saveIabFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ eingabe: iabErfassungSchema, entwurfId: z.uuid().optional() }))
+  .handler(async ({ data, context }) => iabErfassen(context.user.id, data.eingabe, data.entwurfId));
+
+export const assignIabFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ assetId: z.uuid(), zuordnung: iabZuordnungSchema }))
+  .handler(async ({ data, context }) => iabZuordnen(context.user.id, data.assetId, data.zuordnung));
+
+export const undoIabFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ assetId: z.uuid(), iabId: z.uuid() }))
+  .handler(async ({ data, context }) => iabZuordnungZuruecknehmen(context.user.id, data.assetId, data.iabId));
+
+export const correctIabFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data, context }) => iabRestZuruecknehmen(context.user.id, data));

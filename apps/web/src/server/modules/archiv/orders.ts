@@ -1,5 +1,5 @@
-import { lexDate, lexToCents, type SevdeskClient, type SevOrder } from "@haben/import";
-import { and, between, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { lexDate, lexToCents, type SevDocumentPos, type SevdeskClient, type SevOrder } from "@haben/import";
+import { and, between, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { ORDER_KINDS, orderSourceName } from "../../../lib/auftraege.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -16,8 +16,17 @@ export function isImportableOrder(order: SevOrder): order is SevOrder & { orderT
   return Object.hasOwn(ORDER_KINDS, order.orderType ?? "") && [100, 200, 300, 500, 750, 1000].includes(Number(order.status));
 }
 
-/** Nur Metadaten-Endpunkte: getPdf kann laut OpenAPI den Quellvorgang verändern. */
-export async function importOrder(actor: string, importId: string, client: SevdeskClient, order: SevOrder): Promise<boolean> {
+/**
+ * Nur Metadaten-Endpunkte: getPdf kann laut OpenAPI den Quellvorgang verändern. `loadPositions` liefert die Positionen, im
+ * Umzug aus dem Massenabruf; ohne sie je Auftrag über die API.
+ */
+export async function importOrder(
+  actor: string,
+  importId: string,
+  client: SevdeskClient,
+  order: SevOrder,
+  loadPositions: (orderId: string) => Promise<SevDocumentPos[]> = (id) => client.orderPositions(id),
+): Promise<boolean> {
   if (!isImportableOrder(order)) return false;
   const externalId = String(order.id);
   const [existing] = await db
@@ -31,7 +40,7 @@ export async function importOrder(actor: string, importId: string, client: Sevde
   // sevDesk Model_OrderResponse: sum*ForeignCurrency sind die Summen in Fremdwährung;
   // fehlende Fremdwährungswerte niemals als EUR-Basisbeträge mit anderem Währungscode anzeigen.
   const foreign = currency !== "EUR";
-  const positions = await client.orderPositions(externalId);
+  const positions = await loadPositions(externalId);
   const relatedObjects = await client.orderRelatedObjects(externalId);
   return withActor(actor, async (tx) => {
     const [contact] = order.contact
@@ -83,6 +92,16 @@ export async function orderArchiveOverview() {
     })
     .from(schema.legacyOrderDocuments);
   return { count: row?.count ?? 0, withoutPdf: row?.withoutPdf ?? 0, years: await orderArchiveYears() };
+}
+
+/** Dokumentarten mit Treffern im gewählten Jahr für Auswahl und Zähler im Archiv. */
+export function orderKindCounts(year: number) {
+  const o = schema.legacyOrderDocuments;
+  return db
+    .select({ kind: o.kind, count: count() })
+    .from(o)
+    .where(between(o.date, `${year}-01-01`, `${year}-12-31`))
+    .groupBy(o.kind);
 }
 
 export async function listOrderDocuments(filter: { year: number; search: string; kind?: keyof typeof ORDER_KINDS }) {
