@@ -261,6 +261,8 @@ Ein Abschlagsplan mit Entgelt und ausgewiesener Steuer kann dagegen die Rechnung
 
 Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein Beleg; am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“. Denselben Hinweis trägt der Abschlagsplan mit ausgewiesener Steuer und ebenso das Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt: Der Hinweis sagt, dass darin keine Leistung abgerechnet ist, und ändert an der Einordnung nichts.
 
+Ein solches Schreiben ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](dauerbelege.md) mit derselben Datei besteht: Dann gilt es als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen; gebucht wird über den Dauerbeleg. Alternativ legst du es unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+
 Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Beleg, oder, wenn die KI sich irrt, trägst du die Beträge ein und speicherst ihn; danach gilt er als Beleg.
 
 ## Kategorien
@@ -594,7 +596,7 @@ Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
-- **Filter:** **Alle**, **Zu prüfen** (alle ungebuchten außer den auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner) und **Gebucht** (alle gebuchten, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche (etwa aus der Schnellsuche), zeigt sie **Alle**.
+- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
@@ -606,6 +608,8 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Wird ausgelesen | Die KI liest den Beleg gerade. Das Formular ist solange gesperrt. |
 | Zu prüfen | Bereit zur Prüfung, noch nicht gebucht. |
 | Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
+| In Vorlage übernommen | Angekündigter Abschlag an einem Dauerbeleg mit derselben Datei; nicht buchbar, „Abschlag laut Schreiben“ statt Positionen. |
+| Abgelegt | Als kein Buchungsbeleg abgelegt; nicht buchbar, rückgängig zu machen. |
 | Prüfen | Die Auslesung ist fehlgeschlagen; der Grund steht am Beleg. |
 | Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). Im Kopf der Belegseite, in der Schnellsuche und am Kontakt heißt jeder gebuchte, nicht stornierte Beleg so. |
 | Wartend | Zum Buchen freigegeben, wartet auf den USt-Umrechnungskurs des Monats. Haben versucht die Buchung, sobald der Kurs da ist ([Fremdwährung](belege-ausland.md#fremdwährung)). |

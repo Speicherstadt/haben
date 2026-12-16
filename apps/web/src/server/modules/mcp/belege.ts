@@ -7,6 +7,7 @@ import {
   countDocuments,
   documentCancellation,
   getDocument,
+  inVorlageLautKi,
   listDocuments,
   privatteil,
   wirksameVorsteuer,
@@ -29,9 +30,11 @@ const prozent = (basisPoints: number) => basisPoints / 100;
 /** Leere Texte am Beleg sind „nicht angegeben“, nicht der leere Wert */
 const text = (value: string) => value || null;
 
-/** Ein stornierter Beleg ist gebucht und per Gegenbuchung aufgehoben */
-function statusText(status: "neu" | "gebucht" | "wartend", storniert: boolean) {
-  return status === "neu" ? "zu prüfen" : status === "wartend" ? "wartet auf Kurs" : storniert ? "storniert" : "gebucht";
+/** Ein stornierter Beleg ist gebucht und per Gegenbuchung aufgehoben; Vorlagegrundlagen (#3298) bleiben ungebucht */
+function statusText(zustand: "neu" | "gebucht" | "wartend" | "abgelegt" | "in_vorlage", storniert: boolean) {
+  if (zustand === "abgelegt") return "abgelegt";
+  if (zustand === "in_vorlage") return "in Vorlage übernommen";
+  return zustand === "neu" ? "zu prüfen" : zustand === "wartend" ? "wartet auf Kurs" : storniert ? "storniert" : "gebucht";
 }
 
 export const belegeInput = { status: z.enum(["zu_pruefen", "gebucht", "alle"]).default("zu_pruefen"), limit: limitSchema, offset: offsetSchema };
@@ -46,7 +49,7 @@ export async function belege({ status, limit, offset }: { status: "zu_pruefen" |
     offset,
     belege: rows.map((d) => ({
       id: d.id,
-      status: statusText(d.status, d.cancelledOn !== null),
+      status: statusText(d.abgelegtAm ? "abgelegt" : d.inVorlage ? "in_vorlage" : d.status, d.cancelledOn !== null),
       storniertAm: d.cancelledOn,
       lieferant: d.supplierName,
       rechnungsnummer: d.invoiceNumber,
@@ -67,7 +70,12 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   const loaded = await getDocument(id);
   if (!loaded) throw new McpError("Beleg nicht gefunden.");
   const { document: d, amounts, positionen } = loaded;
-  const [{ cancellation, reentryId }, company, eigeneKonten] = await Promise.all([documentCancellation(id), loadCompany(), loadOwnAccountNumbers()]);
+  const [inVorlage, { cancellation, reentryId }, company, eigeneKonten] = await Promise.all([
+    inVorlageLautKi(id),
+    documentCancellation(id),
+    loadCompany(),
+    loadOwnAccountNumbers(),
+  ]);
   const abrechnung = d.abrechnung ? abrechnungPrivatteil(amounts, positionen) : null;
   const privat = abrechnung ? (abrechnung.verschieden ? 0 : abrechnung.privatteil) : privatteil(d, positionen);
   // Ohne Kurs stehen die Euro-Beträge eines Belegs in fremder Währung noch nicht fest (sie sind dann 0); nur die in seiner Währung
@@ -78,7 +86,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   const anteilBeleg = d.lockedAt ? gespeicherterAnteil(d) : wirksam.vorsteuerAnteil;
   return {
     id: d.id,
-    status: statusText(d.status, cancellation !== null),
+    status: statusText(d.abgelegtAm ? "abgelegt" : inVorlage ? "in_vorlage" : d.status, cancellation !== null),
     storniertAm: cancellation?.date ?? null,
     ersetztDurch: reentryId,
     ersetzt: d.replacesDocumentId,
@@ -117,7 +125,7 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
       ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
     })),
     privatanteil: privatanteil(privat, inEuro),
-    offenePunkte: d.lockedAt ? [] : bookingIssues(d, amounts, today, positionen, company),
+    offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, company),
     link: link(`/belege/${id}`),
   };
 }

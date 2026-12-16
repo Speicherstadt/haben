@@ -482,5 +482,42 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       // Kein Löschen und Ändern über die API
       expect((await send(t, "DELETE", `/belege/${a.id}`)).status).toBe(405);
     });
+
+    it("Vorlagegrundlagen: API zeigt Zustand und schließt sie unter status=neu aus; MCP zu_pruefen ebenso (#3298)", async () => {
+      const t = await token(["belege:anlegen", "belege:lesen"]);
+      const vorlageId = (await upload(t, jpeg(50))).json!.id as string;
+      const abgelegtId = (await upload(t, jpeg(51))).json!.id as string;
+      const offenId = (await upload(t, jpeg(52))).json!.id as string;
+      const shaA = (await sql`select sha256 from documents where id = ${vorlageId}`)[0]!.sha256 as string;
+      // Vorlage zur Datei von A (gleicher sha256); A trägt den Hinweis „angekündigter Abschlag“
+      await sql`insert into recurring_documents (name, supplier_name, amounts, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+        values ('Wasser', 'Nordlicht', '[]'::jsonb, 'P1M', 1, date '2026-01-01', date '2026-02-01', ${shaA}, 'vertrag.pdf', 'application/pdf', 100)`;
+      const hinweis = { rechnungsnummer: "R-1", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: true, keinBeleg: false };
+      await sql`update documents set extracted_by = 'ki', extraction_status = 'fertig', extraction = ${JSON.stringify(hinweis)}::jsonb where id = ${vorlageId}`;
+      await sql`update documents set abgelegt_am = now(), abgelegt_grund = 'kein_buchungsbeleg' where id = ${abgelegtId}`;
+
+      const neu = schemas.documentListSchema.parse((await send(t, "GET", "/belege?status=neu")).json);
+      expect(neu.data.map((d) => d.id)).toEqual([offenId]);
+      expect(neu.total).toBe(1);
+      const alle = schemas.documentListSchema.parse((await send(t, "GET", "/belege")).json);
+      expect(alle.total).toBe(3);
+
+      const inVorlage = schemas.documentSchema.parse((await send(t, "GET", `/belege/${vorlageId}`)).json);
+      expect(inVorlage).toMatchObject({ status: "neu", inVorlage: true, abgelegtAm: null, abgelegtGrund: null });
+      expect(inVorlage.issues).toContain("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
+      const abgelegt = schemas.documentSchema.parse((await send(t, "GET", `/belege/${abgelegtId}`)).json);
+      expect(abgelegt).toMatchObject({ status: "neu", inVorlage: false, abgelegtGrund: "kein_buchungsbeleg" });
+      expect(abgelegt.abgelegtAm).not.toBeNull();
+      expect(abgelegt.issues).toContain("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
+
+      // MCP bekommt keine neuen Filter, zählt „zu_pruefen“ aber im wirksamen Zustand
+      const mcpBelege = await import("../mcp/belege.ts");
+      const liste = await mcpBelege.belege({ status: "zu_pruefen", limit: 100, offset: 0 }, (path) => `https://haben.example${path}`);
+      expect(liste.belege.map((b) => b.id)).toEqual([offenId]);
+      expect(liste.anzahl).toBe(1);
+      const alleMcp = await mcpBelege.belege({ status: "alle", limit: 100, offset: 0 }, (path) => `https://haben.example${path}`);
+      expect(alleMcp.belege.find((b) => b.id === vorlageId)!.status).toBe("in Vorlage übernommen");
+      expect(alleMcp.belege.find((b) => b.id === abgelegtId)!.status).toBe("abgelegt");
+    });
   });
 });

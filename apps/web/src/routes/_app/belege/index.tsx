@@ -188,7 +188,13 @@ function DocumentsPage() {
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
           />
-          <BelegFilterChips openCount={anzahl.offen} keinBelegCount={anzahl.keinBeleg} filter={status} />
+          <BelegFilterChips
+            openCount={anzahl.offen}
+            keinBelegCount={anzahl.keinBeleg}
+            inVorlageCount={anzahl.inVorlage}
+            abgelegtCount={anzahl.abgelegt}
+            filter={status}
+          />
         </FilterLeiste>
       )}
       {markieren && <AuslesungLeiste queue={queue} a={auslesung} />}
