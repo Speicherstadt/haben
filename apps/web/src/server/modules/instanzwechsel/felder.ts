@@ -104,6 +104,7 @@ export const FELDER = {
       bilanzAbJahr: "Gehört zu den Büchern und ihrer geprüften Eröffnung, nicht zu übertragbaren Einstellungen",
       bilanzEinstieg: "Gehört zum festgeschriebenen Bilanzbeginn dieser Buchhaltung",
       journalAb: "Gelesen wird es nicht mehr (#1116), es entfällt mit modules/umstellung",
+      wirtschaftsjahrBeginn: "Noch nicht einstellbar, überall 1; kommt mit der Einstellung in den Firmendaten in den Export (#2881)",
       calendarTokenHash: "Kalender-Abo der Fristen ist ein Zugang, in der neuen Instanz neu anlegen",
       calendarTokenCreatedBy: "Gehört zum Kalender-Abo",
       calendarTokenResponsibleId: "Gehört zum Kalender-Abo",
@@ -118,6 +119,9 @@ export const FELDER = {
       invoiceCounterPerCustomer: "Zähler je Kunde bleibt eine Einstellung der Instanz; die Kreise hängen an den Kontakten und zählen dort neu (#1426)",
       quoteCounterPerCustomer: "Zähler je Kunde bleibt eine Einstellung der Instanz; die Kreise hängen an den Kontakten und zählen dort neu (#1426)",
       elsterDatenschutzAt: "Bestätigung der Datenschutzhinweise gilt für die Instanz, in der sie gegeben wurde (ERiC-Lizenz § 5)",
+      mehrereBetriebe:
+        "Gehört zu den Betrieben (#484) und den Kostenstellen mit ihnen, die der Export nicht mitnimmt; in der neuen Instanz mit ihnen einschalten",
+      sphaeren: "Gehört zu den Kostenstellen mit ihren Sphären (#497), die der Export nicht mitnimmt; in der neuen Instanz mit ihnen einschalten",
       updatedAt: GEAENDERT,
     },
   ),
@@ -242,7 +246,7 @@ export const FELDER = {
     size: "Ergibt sich aus der Datei",
     createdAt: ANGELEGT,
   }),
-  customPages: felder(schema.customPages, ["name", "url", "openInNewTab"], { id: "Nichts verweist darauf", createdAt: ANGELEGT, updatedAt: GEAENDERT }),
+  customPages: felder(schema.customPages, ["name", "url", "position", "openMode"], { id: "Nichts verweist darauf", createdAt: ANGELEGT, updatedAt: GEAENDERT }),
   // Fragt die Einrichtung ab; ohne ihn stünde die neue Instanz ohne Rückfrage auf „monatlich“
   vatFrequencies: felder(schema.vatFrequencies, ["year", "fromMonth", "frequency"], { updatedAt: GEAENDERT }),
   procedureDetails: felder(

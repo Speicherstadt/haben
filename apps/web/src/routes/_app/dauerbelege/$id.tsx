@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { formatEuro } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,7 +15,7 @@ import { HistorieAngaben } from "./-historie.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/$id")({
   loader: ({ params }) => getDauerbelegDetail({ data: params.id }),
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.vorlage.name ?? "Dauerbeleg"} · Haben` }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.vorlage.name ?? "Dauerbeleg") }] }),
   component: DauerbelegDetailPage,
 });
 
@@ -130,15 +131,8 @@ function DauerbelegDetailPage() {
           // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
           key={vorlage.updatedAt.toISOString()}
           initial={initial}
-          suppliers={suppliers}
-          categories={categories}
-          kleinunternehmer={kleinunternehmer}
-          rechtsform={rechtsform}
-          isNew={false}
-          withoutFile={!vorlage.sha256}
-          vertrag={vertrag}
-          laeuft={vorlage.status === "aktiv"}
-          anchorDay={vorlage.anchorDay}
+          stammdaten={{ suppliers, categories, kleinunternehmer, rechtsform }}
+          vorlage={{ isNew: false, withoutFile: !vorlage.sha256, vertrag, laeuft: vorlage.status === "aktiv", anchorDay: vorlage.anchorDay }}
           busy={busy}
           run={run}
           erfolg="Gespeichert. Die Änderung gilt für künftige Belege."

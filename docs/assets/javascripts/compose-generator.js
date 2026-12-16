@@ -148,6 +148,7 @@ export const envBlocks = (cfg) => [
       ["AWS_SECRET_ACCESS_KEY", cfg.backupMode === "s3" ? PLATZHALTER : ""],
       ["AWS_DEFAULT_REGION", ""],
       ["BACKUP_TIME", cfg.backupTime],
+      ["FILE_CHECK_TIME", ""],
       ["RESTORE_CHECK_DAYS", cfg.restoreCheckDays],
       ["RCLONE_CONFIG", ""],
     ],
@@ -174,6 +175,7 @@ export const envBlocks = (cfg) => [
   {
     titel: "Betreiber für andere (Name und https://-Links; leer heißt nicht angezeigt)",
     variablen: [
+      ["HABEN_BETREIBER_DIR", ""],
       ["HABEN_BETREIBER_NAME", ""],
       ["HABEN_BETREIBER_SUPPORT_URL", ""],
       ["HABEN_BETREIBER_IMPRESSUM_URL", ""],
@@ -181,6 +183,7 @@ export const envBlocks = (cfg) => [
     ],
   },
   { titel: "Single Sign-on", variablen: oidcVariables(cfg) },
+  { titel: "Einrichtungscode (leer heißt: Haben erzeugt bei jedem Start einen neuen)", variablen: [["HABEN_SETUP_CODE", ""]] },
 ];
 
 /** @param {Config} cfg */
