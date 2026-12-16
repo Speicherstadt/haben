@@ -11,14 +11,13 @@ export {
   inVorlageRaw,
   inVorlageSql,
   inVorlageText,
-  vorlagegrundlageRaw,
   vorlagegrundlageSql,
   vorlagegrundlageText,
 } from "../../db/vorlagegrundlage.ts";
 
 export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS };
 
-/** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi) */
+/** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi); auch ein Vertrag („Kein Beleg?“)](#3298) */
 export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
   const [row] = await q
     .select({ inVorlage: inVorlageSql(schema.documents) })
@@ -40,6 +39,22 @@ export async function vorlageHinweiseLautKi(id: string, q: Db | Tx = db): Promis
 export function zustandVon(doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm?: Date | string | null }, inVorlage: boolean): BelegZustand {
   const abgelegtAm = doc.abgelegtAm ? (doc.abgelegtAm instanceof Date ? doc.abgelegtAm.toISOString() : doc.abgelegtAm) : null;
   return belegZustand({ status: doc.status, abgelegtAm, inVorlage });
+}
+
+/** Wirksamer Zustand, Hinweis, Dauerbelege und Abschlagzeilen für die Beleg-Detailseite (#3298) */
+export async function detailVorlage(
+  id: string,
+  doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm: Date | null },
+  extraction: Record<string, unknown> | null,
+) {
+  const { inVorlage, angekuendigterAbschlag } = await vorlageHinweiseLautKi(id);
+  return {
+    inVorlage,
+    angekuendigterAbschlag,
+    zustand: zustandVon(doc, inVorlage),
+    vorlagen: await vorlagenZumBeleg(id),
+    abschlag: abschlagZeilenAus(extraction),
+  };
 }
 
 /** Dauerbelege, deren Datei dieselbe ist wie die dieses Belegs; mehrere möglich (#3298) */

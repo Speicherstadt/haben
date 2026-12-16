@@ -61,7 +61,11 @@ const documentSummaryShape = {
     ),
   abgelegtAm: timestamp.nullable().describe("Als „kein Buchungsbeleg“ abgelegt am (#3298); status bleibt neu; null, solange nicht abgelegt"),
   abgelegtGrund: z.string().nullable().describe("Grund der Ablage, fester Wert kein_buchungsbeleg mit optionalem Freitext; null ohne Ablage"),
-  inVorlage: z.boolean().describe("In eine Vorlage übernommen (#3298): angekündigter Abschlag an einem Dauerbeleg mit derselben Datei; dann nicht buchbar"),
+  inVorlage: z
+    .boolean()
+    .describe(
+      "In eine Vorlage übernommen (#3298): angekündigter Abschlag oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei; dann nicht buchbar",
+    ),
   booked: z.boolean().describe("Ob der Beleg gebucht ist"),
   extractionStatus: z
     .enum(["keine", "wartet", "laeuft", "fertig", "fehler"])

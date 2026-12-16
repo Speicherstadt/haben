@@ -151,6 +151,79 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect(await vorlage.inVorlageLautKi(eigene.id)).toBe(false);
   });
 
+  it("inVorlageSql trifft dieselbe Entscheidung wie belegEinordnung (Fixture-Matrix mit Dauerbeleg)", async () => {
+    const faelle: Record<string, unknown>[] = [
+      { rechnungsnummer: "R-1", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: true, keinBeleg: false },
+      { rechnungsnummer: "R-1", vertragsnummer: [], kuenftigeForderung: true, abschlagszahlung: false, keinBeleg: false },
+      { rechnungsnummer: "R-1", vertragsnummer: ["R-1"], kuenftigeForderung: true, abschlagszahlung: true, keinBeleg: false },
+      { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: true, abschlagszahlung: true, keinBeleg: false },
+      // Mietvertrag: laut KI kein Beleg, kein Abschlagshinweis
+      { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true },
+      // Betriebs-/Heizkostenabrechnung und Wasser-Jahresabrechnung: echte Rechnungen ohne Hinweis
+      { rechnungsnummer: "R-2", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: false },
+    ];
+    const erwartet = new Map<string, boolean>();
+    let nr = 0;
+    for (const fall of faelle) {
+      // applyFields speichert die Entscheidung `keinBeleg` zusammen mit der rohen Antwort (documents.ts)
+      const e = einordnung.belegEinordnung(fall as Parameters<typeof einordnung.belegEinordnung>[0]);
+      // Je Datei nur ein Original (unique documents_sha256); der Dauerbeleg trägt dieselbe Datei
+      const sha = `fixture-datei-${++nr}`;
+      await vorlageAnlegen(sha);
+      const { id } = await beleg({ sha, extraction: { ...fall, keinBeleg: e.keinBeleg } });
+      erwartet.set(id, e.angekuendigterAbschlag || e.keinBeleg);
+    }
+    const { schema } = dbMod;
+    const rows = await dbMod.db.select({ id: schema.documents.id, wert: vorlage.inVorlageSql(schema.documents) }).from(schema.documents);
+    expect(rows).toHaveLength(faelle.length);
+    for (const row of rows) expect(row.wert, `Beleg ${row.id}`).toBe(erwartet.get(row.id));
+  });
+
+  it("Mietvertrag (Kein Beleg?) an einem Dauerbeleg ist in Vorlage, echte Rechnungen mit geteilter Datei bleiben Zu prüfen", async () => {
+    const MIETVERTRAG = { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true };
+    const shaVertrag = "mietvertrag-datei";
+    const vorlageMiete = await vorlageAnlegen(shaVertrag, "Miete Musterstraße 1");
+    const mietvertrag = await beleg({ sha: shaVertrag, extraction: MIETVERTRAG, gross: 0, documentDate: "2022-07-06" });
+    expect(await vorlage.inVorlageLautKi(mietvertrag.id)).toBe(true);
+    expect(await vorlage.vorlagenZumBeleg(mietvertrag.id)).toEqual([{ id: vorlageMiete, name: "Miete Musterstraße 1" }]);
+    // derselbe Vertrag ohne Dauerbeleg gleicher Datei bleibt „Kein Beleg?“ und offen
+    const vertragOhneVorlage = await beleg({ sha: "vertrag-ohne-dauerbeleg", extraction: MIETVERTRAG, gross: 0 });
+    expect(await vorlage.inVorlageLautKi(vertragOhneVorlage.id)).toBe(false);
+    // Echte Rechnungen, deren Datei auch an einem Dauerbeleg hängt (Vorauszahlungen, Wasser), bleiben Zu prüfen
+    const shaBk = "bk-abrechnung-datei";
+    await vorlageAnlegen(shaBk, "Vorauszahlungen");
+    const rechnungOhneHinweis = { ...HINWEIS, abschlagszahlung: false };
+    const bk = await beleg({ sha: shaBk, extraction: rechnungOhneHinweis });
+    const shaWasser = "wasser-jahresabrechnung-datei";
+    await vorlageAnlegen(shaWasser, "Wasser");
+    const wasser = await beleg({ sha: shaWasser, extraction: rechnungOhneHinweis });
+    expect(await vorlage.inVorlageLautKi(bk.id)).toBe(false);
+    expect(await vorlage.inVorlageLautKi(wasser.id)).toBe(false);
+    // Das Abschlags-Schreiben an derselben Datei bleibt in Vorlage
+    const shaAbschlag = "abschlag-datei";
+    await vorlageAnlegen(shaAbschlag, "Abschlag");
+    const abschlag = await beleg({ sha: shaAbschlag });
+    expect(await vorlage.inVorlageLautKi(abschlag.id)).toBe(true);
+
+    const offen = (await liste.listDocuments({ status: "neu" })).map((d) => d.id);
+    expect(offen).toContain(bk.id);
+    expect(offen).toContain(wasser.id);
+    expect(offen).not.toContain(mietvertrag.id);
+    const angaben = await liste.belegliste({}, "SKR03");
+    expect(angaben.anzahl).toMatchObject({ offen: 3, keinBeleg: 1, inVorlage: 2 });
+    expect((await liste.belegliste({ status: "in-vorlage" }, "SKR03")).documents.map((d) => d.id).sort()).toEqual([mietvertrag.id, abschlag.id].sort());
+    const alle = await liste.listDocuments();
+    expect(alle.find((d) => d.id === mietvertrag.id)).toMatchObject({ inVorlage: true, keinBeleg: true });
+    expect(alle.find((d) => d.id === bk.id)).toMatchObject({ inVorlage: false, keinBeleg: false });
+    const detail = await vorlage.detailVorlage(mietvertrag.id, { status: "neu", abgelegtAm: null }, MIETVERTRAG);
+    expect(detail).toMatchObject({
+      inVorlage: true,
+      zustand: "in_vorlage",
+      vorlagen: [{ id: vorlageMiete, name: "Miete Musterstraße 1" }],
+      abschlag: [],
+    });
+  });
+
   it("abschlagZeilenAus liest die Belegzeilen der Rohantwort fuer Abschlag laut Schreiben", () => {
     expect(vorlage.abschlagZeilenAus(null)).toEqual([]);
     expect(vorlage.abschlagZeilenAus({ positionen: "kaputt" })).toEqual([]);
@@ -353,5 +426,19 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     const konto = await eigeneKonten.createOwnAccount(actor, { account: "4999", name: "Cloud-Dienste", parentCategory: "software" });
     await sql`update document_splits set own_account_id = ${konto} where document_id = ${inVorlage.id}`;
     await expect(eigeneKonten.deleteOwnAccount(actor, konto)).rejects.toThrow(/Vorlagegrundlage/);
+  });
+
+  it("Schnellsuche mit Text findet verborgene Positionen nicht und nennt die sichtbare Fundstelle (Regression Such-Alias)", async () => {
+    const sha = "such-alias";
+    await vorlageAnlegen(sha);
+    const inVorlage = await beleg({ sha });
+    const normal = await beleg();
+    await splits(inVorlage.id, null, "Geheimes Objekt Nordflügel");
+    await splits(normal.id, null, "Sichtbares Objekt Nordflügel");
+
+    const verborgen = await search.searchBelege("geheimes objekt", ["documents"]);
+    expect(verborgen.documents?.hits.map((hit) => hit.id)).toEqual([]);
+    const sichtbar = await search.searchBelege("sichtbares objekt", ["documents"]);
+    expect(sichtbar.documents?.hits.map((hit) => [hit.id, hit.fundstelle])).toEqual([[normal.id, "Position: Sichtbares Objekt Nordflügel"]]);
   });
 });

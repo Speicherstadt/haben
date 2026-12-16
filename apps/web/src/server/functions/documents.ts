@@ -1,6 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import { BELEGKATEGORIEN, kategorieMitKonto, kursUeberfaellig, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
-import { abschlagZeilenAus, belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
+import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -17,6 +17,7 @@ import {
   documentInputSchema,
   documentNavigation,
   dauerbelegName,
+  detailVorlage,
   extractedAt,
   duplicateDocument,
   getDocument,
@@ -79,7 +80,6 @@ import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
 import { beleglisteSchema } from "../../lib/belegliste.ts";
-import { detailVorlage } from "./beleg-vorlage.ts";
 
 /** KI-Auslesung läuft nach der Antwort weiter; Fehler landen am Beleg. */
 const inBackground = (work: Promise<void>) => void work.catch((error) => console.error("Belegauslesung", error));
@@ -113,9 +113,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const result = await getDocument(data);
     if (!result) throw notFound();
     const company = await loadCompany();
-    const vorlage = await detailVorlage(data, result.document);
-    const mitVorlage = { ...result.document, inVorlage: vorlage.inVorlage };
     const { extraction, ...document } = result.document;
+    const vorlage = await detailVorlage(data, result.document, extraction);
     const [asset] = await db.select({ id: schema.assets.id }).from(schema.assets).where(eq(schema.assets.documentId, data));
     const { cancellation, reentryId } = await documentCancellation(data);
     const kursMonat = result.document.status === "wartend" ? belegKursMonat(result.document) : null;
@@ -130,7 +129,6 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       extractedAt: extractedAt(extraction),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
       lautBeleg: lautBelegGelesen(extraction),
-      abschlag: abschlagZeilenAus(extraction),
       cancellation,
       reentryId,
       // Buchung des Belegs, Freigabe der Vorsteuer (#693) und Storno im Journal (#1855)
@@ -166,7 +164,9 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // eine je Satz mit Kategorie und Konto des Belegs (positionenJeBeleg), sein Privatanteil steht dann am Beleg
       positionen: result.positionen,
       // Je Hinweis das Feld, an dem er liegt: Die Seite klappt dessen Abschnitt dafür auf (abschnittVon)
-      issues: result.document.lockedAt ? [] : pageBookingIssues(mitVorlage, result.amounts, today(), result.positionen, company),
+      issues: result.document.lockedAt
+        ? []
+        : pageBookingIssues({ ...result.document, inVorlage: vorlage.inVorlage }, result.amounts, today(), result.positionen, company),
       // Wartend: Monat, auf dessen USt-Umrechnungskurs der Beleg wartet
       kursMonat,
       // Buchen jetzt hieße warten: Monat des noch nicht veröffentlichten Kurses, für die Rückfrage beim Buchen
