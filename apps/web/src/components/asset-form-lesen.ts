@@ -36,6 +36,7 @@ export type AssetState = {
   kind: AssetKind;
   method: AssetMethod;
   acquisitionDate: string;
+  privateUseDate: string | null;
   cost: string;
   years: string;
   rateText: string;
@@ -67,7 +68,7 @@ export type AssetState = {
 };
 
 /** `inputVatDefault`: Vorbelegung „Beim Kauf Vorsteuer gezogen“ für eine neue Entnahme, aus dem Anschaffungsbeleg */
-export function assetState(initial: AssetFormValues, inputVatDefault = false): AssetState {
+export function assetState(initial: AssetFormValues, inputVatDefault = false, privateUseDate: string | null = null): AssetState {
   const car = initial.privateUse && initial.privateUse.vehicle !== "fahrrad" ? initial.privateUse : null;
   const battery = car?.battery;
   return {
@@ -75,6 +76,7 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
     kind: initial.kind,
     method: initial.method,
     acquisitionDate: initial.acquisitionDate,
+    privateUseDate,
     cost: initial.cost ? formatDecimal(initial.cost) : "",
     years: initial.usefulLifeMonths ? String(initial.usefulLifeMonths / 12) : "",
     rateText: ratePercentText(initial.degressiveRate),
@@ -97,7 +99,7 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
     batteryCapacity: battery ? formatQuantity(battery.capacity) : "",
     firstRegistration: battery ? String(battery.firstRegistrationYear) : "",
     // Gleich dem Jahr der Anschaffung (Neuwagen): folgt ihm weiter, wenn die Anschaffung vor der ersten Buchung berichtigt wird
-    firstRegistrationTouched: battery !== undefined && battery.firstRegistrationYear !== kalenderjahr(initial.acquisitionDate),
+    firstRegistrationTouched: battery !== undefined && battery.firstRegistrationYear !== kalenderjahr(privateUseDate ?? initial.acquisitionDate),
     withCostDeduction: initial.privateUse?.vehicle === "fahrrad" ? initial.privateUse.withCostDeduction : true,
   };
 }
@@ -122,22 +124,31 @@ export type AssetErrorKey =
  * von Hand geändert ist.
  */
 function batteryOf(v: AssetState, offered: boolean) {
-  const acquisitionYear = v.acquisitionDate ? String(kalenderjahr(v.acquisitionDate)) : "";
+  const date = v.privateUseDate ?? v.acquisitionDate;
+  const acquisitionYear = date ? String(kalenderjahr(date)) : "";
   const yearText = v.firstRegistrationTouched ? v.firstRegistration.trim() : acquisitionYear;
   const none = { battery: undefined, yearText, errors: { batteryCapacity: null, firstRegistration: null } };
   if (!offered || v.batteryCapacity.trim() === "") return none;
   const capacity = parseQuantity(v.batteryCapacity);
   const year = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
   const errors = {
-    batteryCapacity: capacity ? null : "Trag die Batteriekapazität in kWh ein, etwa 25,4, oder lass das Feld leer.",
+    batteryCapacity:
+      !capacity || capacity < 0
+        ? "Trag die Batteriekapazität in kWh ein, etwa 25,4, oder lass das Feld leer."
+        : capacity > 1_000_000
+          ? "Trag höchstens 1.000 kWh ein."
+          : null,
     firstRegistration:
       year === null
         ? "Trag das Jahr vierstellig ein, etwa 2016."
-        : year > Number(acquisitionYear)
-          ? `Trag ein Jahr bis ${acquisitionYear} ein; die Erstzulassung liegt nicht nach der Anschaffung.`
-          : null,
+        : year < 1900
+          ? "Trag ein Jahr ab 1900 ein."
+          : year > Number(acquisitionYear)
+            ? `Trag ein Jahr bis ${acquisitionYear} ein; die Erstzulassung liegt nicht nach der Anschaffung.`
+            : null,
   };
-  const battery: CarBattery | undefined = capacity && year !== null && !errors.firstRegistration ? { capacity, firstRegistrationYear: year } : undefined;
+  const battery: CarBattery | undefined =
+    capacity && !errors.batteryCapacity && year !== null && !errors.firstRegistration ? { capacity, firstRegistrationYear: year } : undefined;
   return { battery, yearText, errors };
 }
 
@@ -145,10 +156,11 @@ function batteryOf(v: AssetState, offered: boolean) {
 function privateUseOf(v: AssetState) {
   const parsedListPrice = parseEuro(v.listPrice);
   // Satz folgt Antrieb, Listenpreis und Anschaffungsdatum, bis er von Hand gewählt wurde (ohne Datum: 1 %)
-  const suggestion = suggestedPrivateUseRate(v.drive, parsedListPrice ?? 0, v.acquisitionDate);
+  const date = v.privateUseDate ?? v.acquisitionDate;
+  const suggestion = suggestedPrivateUseRate(v.drive, parsedListPrice ?? 0, date);
   const effectiveRate = v.rateTouched ? v.rate : suggestion;
   const used = (v.kind === "kfz" || v.kind === "transport") && v.privateUsed;
-  const offered = v.kind === "kfz" && v.privateUsed && batteryOffered(v.drive, effectiveRate, v.acquisitionDate);
+  const offered = v.kind === "kfz" && v.privateUsed && batteryOffered(v.drive, effectiveRate, date);
   const { battery, yearText, errors } = batteryOf(v, offered);
   const price = used && parsedListPrice ? parsedListPrice : null;
   const privateUse: PrivateUse | null =

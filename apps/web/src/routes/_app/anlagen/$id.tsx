@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_app/anlagen/$id")({
 });
 
 function AssetPage() {
-  const { asset, bookedYears, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
+  const { asset, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
@@ -95,7 +95,7 @@ function AssetPage() {
             />
           )}
           <AssetForm
-            key={JSON.stringify([asset.id, initial, formVersion])}
+            key={JSON.stringify([asset.id, initial, privateUseDate, formVersion])}
             initial={initial}
             locked={booked || fromDocument}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
@@ -103,6 +103,7 @@ function AssetPage() {
             privateUseLocked={booked}
             kleinunternehmer={kleinunternehmer}
             disposalLocked={disposalLocked}
+            privateUseDate={privateUseDate}
             inputVatDefault={documentInputVat ?? false}
             lifeEditable={!booked}
             switchEditable={switchEditable}
