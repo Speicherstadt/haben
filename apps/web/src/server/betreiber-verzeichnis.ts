@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { z } from "zod";
+import { de } from "zod/locales";
 import { checkPageUrl, seitenFelder } from "./seiten-url.ts";
 import type { EigeneSeiteNav } from "../lib/navigation.ts";
 
@@ -21,7 +22,7 @@ const konfiguration = z.strictObject({
 
 function leseToml(datei: Buffer, habenUrl?: string) {
   const daten = Bun.TOML.parse(new TextDecoder("utf-8", { fatal: true }).decode(datei));
-  const result = konfiguration.safeParse(daten);
+  const result = konfiguration.safeParse(daten, { error: de().localeError });
   if (result.success) {
     const links = result.data.links.map(({ name, url, position, oeffnen }, index): EigeneSeiteNav => {
       if (!habenUrl) throw new Error("BETTER_AUTH_URL fehlt für die Prüfung der Links.");
