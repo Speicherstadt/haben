@@ -34,6 +34,14 @@ describe("Kalenderjahr als Wirtschaftsjahr: wie bisher in Haben", () => {
   });
 });
 
+describe("Jahre unter 1000: vierstellig wie ein ISO-Datum", () => {
+  it("0002-01-02, ein Zwischenstand beim Tippen ins Datumsfeld, ist das Wirtschaftsjahr 2", () => {
+    expect(wirtschaftsjahrZu("0002-01-02", { beginnMonat: 1 })).toMatchObject({ von: "0002-01-01", bis: "0002-12-31", jahr: 2 });
+    expect(wirtschaftsjahrZu("0099-10-01", { beginnMonat: 10 })).toMatchObject({ von: "0099-10-01", bis: "0100-09-30", jahr: 100 });
+    expect(kalenderjahrZeitraum(2)).toEqual({ von: "0002-01-01", bis: "0002-12-31" });
+  });
+});
+
 describe("Beginn Oktober", () => {
   it("01.10.2026 bis 30.09.2027 ist „2027“, gezeigt als 2026/27", () => {
     const wj = { von: "2026-10-01", bis: "2027-09-30", jahr: 2027, bezeichnung: "2026/27", rumpf: false };

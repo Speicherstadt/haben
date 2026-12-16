@@ -37,7 +37,8 @@ export interface Wirtschaftsjahr extends Zeitraum {
 export const WIRTSCHAFTSJAHR_KALENDERJAHR: WirtschaftsjahrEinstellung = { beginnMonat: 1 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (jahr: number, monat: number, tag: number) => `${jahr}-${pad(monat)}-${pad(tag)}`;
+// Jahr vierstellig wie in einem ISO-Datum: Das Datumsfeld meldet beim Tippen Zwischenstände wie 0002-01-02
+const iso = (jahr: number, monat: number, tag: number) => `${String(jahr).padStart(4, "0")}-${pad(monat)}-${pad(tag)}`;
 const teile = (datum: string) => datum.split("-").map(Number) as [number, number, number];
 
 /** Kalenderjahr eines ISO-Datums */
