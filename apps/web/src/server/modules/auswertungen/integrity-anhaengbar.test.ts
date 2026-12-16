@@ -203,15 +203,52 @@ describe.skipIf(!testDatabaseUrl)("Nur anhängbare Tabellen gegen das Audit-Log 
     expect(found).toEqual({ ohne: [], still: [] });
   });
 
-  it("meldet einen Wert, der sich nicht mehr in den Spaltentyp wandeln lässt, statt abzubrechen", async () => {
+  it("meldet einen unlesbaren Eintrag mit seiner Nummer und prüft andere Zeilen derselben Tabelle weiter (#2135)", async () => {
+    const erste = await settlement();
+    const zweite = await settlement();
+    const seq = await eintrag("invoice_settlements", zweite);
+    await rolledBack(async (tx) => {
+      const [defekt] = await tx`insert into audit_log (actor, table_name, row_id, action, new_value)
+        values ('test', 'invoice_settlements', ${erste}, 'INSERT', ${JSON.stringify({ id: erste, created_at: "kaputt" })}::jsonb) returning seq`;
+      await tx`set constraints all immediate`;
+      await tamper(tx, () => tx`update invoice_settlements set amount = 1 where id = ${zweite}`);
+      const abweichung = { art: "siegel", tabelle: "invoice_settlements", zeile: zweite, seq, befund: "Zeile weicht vom Audit-Log ab" };
+      expect(await problems(tx)).toEqual([
+        abweichung,
+        { art: "siegel", tabelle: "invoice_settlements", zeile: null, seq: defekt!.seq, befund: "Eintrag im Audit-Log nicht lesbar" },
+      ]);
+      expect(await tx`select * from haben_append_only_problems(1)`).toEqual([abweichung]);
+    });
+  });
+
+  // Auch jsonb_populate_record_valid bricht ab, wenn das Array mehr Dimensionen hat, als Postgres zulässt.
+  it("prüft trotz eines zu tief verschachtelten Arrays die übrigen Nachrichten weiter (#2135)", async () => {
+    await rolledBack(async (tx) => {
+      const [erste, zweite] = await tx`insert into inbox_messages (message_id, sender, subject)
+        values ('1', 'a', 'alt'), ('2', 'b', 'alt') returning id`;
+      const [original] = await tx`select seq from audit_log where table_name = 'inbox_messages' and row_id = ${zweite!.id}`;
+      const [defekt] = await tx`insert into audit_log (actor, table_name, row_id, action, new_value)
+        values ('test', 'inbox_messages', ${erste!.id}, 'INSERT',
+                jsonb_build_object('id', ${erste!.id}::uuid, 'skipped', '[[[[[[["x"]]]]]]]'::jsonb)) returning seq`;
+      await tx`set constraints all immediate`;
+      await tamper(tx, () => tx`update inbox_messages set subject = 'neu' where id = ${zweite!.id}`);
+      expect(await problems(tx)).toEqual([
+        { art: "siegel", tabelle: "inbox_messages", zeile: zweite!.id, seq: original!.seq, befund: "Zeile weicht vom Audit-Log ab" },
+        { art: "siegel", tabelle: "inbox_messages", zeile: null, seq: defekt!.seq, befund: "Eintrag im Audit-Log nicht lesbar" },
+      ]);
+    });
+  });
+
+  it("meldet bei einem unvereinbaren Spaltentyp jeden betroffenen Eintrag genau einmal", async () => {
     await settlement();
+    const eintraege = await sql`select seq from audit_log where table_name = 'invoice_settlements' and action = 'INSERT' order by seq`;
     const found = await rolledBack(async (tx) => {
       await tx`alter table invoice_settlements alter column created_by type integer using 0`;
       return problems(tx);
     });
-    expect(found).toEqual([
-      { art: "siegel", tabelle: "invoice_settlements", zeile: null, seq: null, befund: expect.stringMatching(/^Abgleich mit dem Audit-Log nicht möglich: /) },
-    ]);
+    expect(found).toEqual(
+      eintraege.map(({ seq }) => ({ art: "siegel", tabelle: "invoice_settlements", zeile: null, seq, befund: "Eintrag im Audit-Log nicht lesbar" })),
+    );
   });
 
   // Vollständigkeit (#861): Jede nur anhängbare Tabelle hat ein Siegel oder wird mit dem Audit-Log abgeglichen. Eine neue
