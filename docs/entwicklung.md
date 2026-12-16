@@ -435,7 +435,7 @@ Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format 
 
 | Änderung | Was die Migration dazu tut |
 | --- | --- |
-| Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
+| Tabelle oder Spalte umbenennen | Die Dokumentfunktionen folgen dem Umbenennen. Die Feldnamen im Dokument bleiben gleich. Ausdrücke mit alten Namen anpassen, etwa in PL/pgSQL-Triggern oder Aufrufen von `haben_seal_builder_sql` |
 | Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
 | Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt. Die `teile` des vorigen Formats bleiben |
 | Standardwert ändern oder entfernen | nur die Klammer und ein neuer Sollbestand; die Prüfung vergleicht mit dem Wert beim Anlegen des Formats |
@@ -452,7 +452,7 @@ SELECT haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', haben_seal_path
 SELECT haben_migration_check();
 ```
 
-Eine Spalte, deren Werte in Dokumenten stehen, bleibt: Der Abgleich braucht sie ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Ein Siegel gilt für immer in seinem Format: Ein älteres Format und seine Dokumentfunktion bleiben, solange es Siegel damit gibt. Den Prüfwert des Jahresabschlusses rechnet `haben_year_digest` weiter über die Zeilen der Buchungen (`haben_seal_digest`); eine Spalte von `journal_entries` oder `journal_lines` umzubenennen ändert ihn, und jedes abgeschlossene Jahr gilt dann als verändert (`closingStatus` in `jahresabschluss/abschluss.ts`).
+Der Abgleich braucht jede Spalte, deren Werte in Dokumenten stehen ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Solange es Siegel eines Formats gibt, bleiben das Format und seine Dokumentfunktion erhalten.
 
 ## Jahreswerte
 

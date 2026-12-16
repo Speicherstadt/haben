@@ -3508,6 +3508,13 @@
       "when": 1797411945991,
       "tag": "0500_verwaiste_dateien",
       "breakpoints": true
+    },
+    {
+      "idx": 501,
+      "version": "7",
+      "when": 1797412063746,
+      "tag": "0501_jahresabschluss_dokumente",
+      "breakpoints": true
     }
   ]
 }

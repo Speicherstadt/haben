@@ -2,6 +2,7 @@ import { addDays, wirtschaftsjahr, wirtschaftsjahrZu } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { pruefwertV1 } from "./test-pruefwert.ts";
 
 /*
  * Jahresgrenze der Datenbank (Refs #701). Vier Funktionen rechnen mit dem Jahr eines Datums: die Sperre abgeschlossener
@@ -59,43 +60,19 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
 
   const jetzt = async (year: number) => (await sql<{ entries: number; digest: string }[]>`select entries, digest from haben_year_digest(${year})`)[0]!;
 
-  /*
-   * Der Prüfwert so, wie ihn 0098 rechnet, eingefroren als Vergleich, aber über feste Tage von (einschließlich) bis
-   * (ausschließlich): je ID und Siegelinhalt, in der Reihenfolge Datum, ID. Die Funktion liegt in pg_temp der Verbindung.
-   * Sie ruft das heutige haben_seal_digest auf;
-   * dass gespeicherte Prüfwerte nach einer neuen Fassung weiter passen, prüft erst ein Migrationstest (wie
-   * migrate-siegel-angebote-anlagen.test.ts) mit der Migration selbst.
-   */
-  async function pruefwert0098(von: string, bis: string) {
-    return sql.begin(async (tx) => {
-      await tx.unsafe(`CREATE OR REPLACE FUNCTION pg_temp.year_digest_0098(von date, bis date, OUT entries integer, OUT digest text)
-        LANGUAGE sql STABLE AS $$
-          SELECT count(*)::integer,
-                 encode(sha256(convert_to(coalesce(string_agg(
-                   e.id::text || ':' || haben_seal_digest('journal_entries', e.id, coalesce(s.columns, haben_seal_columns('journal_entries'))),
-                   ',' ORDER BY e.date, e.id), ''), 'UTF8')), 'hex')
-            FROM journal_entries e
-            LEFT JOIN seals s ON s.table_name = 'journal_entries' AND s.row_id = e.id
-           WHERE e.date >= von AND e.date < bis
-        $$`);
-      const [row] = await tx<{ entries: number; digest: string }[]>`select entries, digest from pg_temp.year_digest_0098(${von}, ${bis})`;
-      return row!;
-    });
-  }
-
   describe.each([
     ["SKR03", "ist", "gmbh", 1],
     ["SKR04", "soll", "gmbh", 2],
     ["SKR03", "soll", "einzelunternehmen", 3],
   ] as const)("%s, %s, %s", (kontenrahmen, versteuerung, rechtsform, fall) => {
-    it("schließt mit 2026 genau die Buchungen vom 01.01. bis 31.12.2026 ein, mit dem Prüfwert aus 0098", async () => {
+    it("schließt mit 2026 genau die Buchungen vom 01.01. bis 31.12.2026 ein, mit dem Prüfwert der Siegeldokumente", async () => {
       await firma(kontenrahmen, versteuerung, rechtsform);
       // Zwei Buchungen am selben Tag, die ID mit „f“ zuerst angelegt: Die Reihenfolge Datum, ID ist so sicher geprüft.
       // Je Fall eigene IDs, weil leeren die Siegel der Fälle davor stehen lässt
       await buchung(kontenrahmen, "2026-06-15", `ffffffff-0000-4000-8000-00000000000${fall}`);
       await buchung(kontenrahmen, "2026-06-15", `00000000-0000-4000-8000-00000000000${fall}`);
       for (const date of ["2025-12-31", "2026-01-01", "2026-12-31", "2027-01-01"]) await buchung(kontenrahmen, date);
-      const vorher = await pruefwert0098("2026-01-01", "2027-01-01");
+      const vorher = await pruefwertV1(sql, "2026-01-01", "2027-01-01");
       await abschliessen(2026);
       expect(vorher.entries).toBe(4);
       expect(await abschluss(2026)).toEqual(vorher);
@@ -216,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
       await buchung(kontenrahmen, "2026-06-15", `ffffffff-0000-4000-8000-00000000000${fall}`);
       await buchung(kontenrahmen, "2026-06-15", `00000000-0000-4000-8000-00000000000${fall}`);
       for (const date of ["2025-09-30", "2025-10-01", "2026-09-30", "2026-10-01"]) await buchung(kontenrahmen, date);
-      const vorher = await pruefwert0098("2025-10-01", "2026-10-01");
+      const vorher = await pruefwertV1(sql, "2025-10-01", "2026-10-01");
       await abschliessen(2026);
       expect(vorher.entries).toBe(4);
       expect(await abschluss(2026)).toEqual(vorher);

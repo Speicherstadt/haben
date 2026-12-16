@@ -4688,16 +4688,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "baf0f164572ac0df3141419cbf9d4f12b666251e6bee9cd31d0ac2b8f7b7232d",
-      "definitionHash": "3823c978bc661d6f964f7be01155619eb506ac8294d7238560cb928af2ea58ca"
-    },
-    {
-      "name": "public.haben_columns(tbl regclass)",
-      "config": [],
-      "language": "sql",
-      "securityDefiner": false,
-      "sourceHash": "f545fca5d52e382b7a4c30b19567223f70cbc927b4a0a5c55a10adab14dc893d",
-      "definitionHash": "7848d54c581c226839ca9ab093654e4f9942d88f82f6611cf3daf2690db7e460"
+      "sourceHash": "3dd2e7ab10adac7859efd6c1b867e8289b91fdf99413ef423e8b99798823a2b1",
+      "definitionHash": "a310e1009be2bd41ea4913d7335f649fe3bbcbc8de6006b8190bd3768003cde0"
     },
     {
       "name": "public.haben_contact_personenkonto_fest()",
@@ -5292,22 +5284,6 @@
       "definitionHash": "3d4fced848042168a71de3f943f2e666e7be5ec8d33d1356adf68bc266f6aedc"
     },
     {
-      "name": "public.haben_seal_columns(tbl text)",
-      "config": [],
-      "language": "sql",
-      "securityDefiner": false,
-      "sourceHash": "b78039a63140adde0f8aa4a3ba7fa44d349d58209e42ca43cdfe4453f1f485ed",
-      "definitionHash": "6acadbd2a65e27734bc04d792eeccb7c926a59fcbd9992b3f8c789b3f5a42d7f"
-    },
-    {
-      "name": "public.haben_seal_digest(tbl text, rid uuid, cols jsonb)",
-      "config": ["IntervalStyle=postgres", "TimeZone=UTC", "bytea_output=hex", "extra_float_digits=1"],
-      "language": "plpgsql",
-      "securityDefiner": false,
-      "sourceHash": "64ca58987127c4faba817f845fe67dac2dc4e547ad109466e931576c52c4b9df",
-      "definitionHash": "19e93f860b9193e15d288da27c063d0cc9861bed70dd21e5ccda40dfdb337055"
-    },
-    {
       "name": "public.haben_seal_fields(rel regclass, alias text, spec jsonb)",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
@@ -5493,11 +5469,19 @@
     },
     {
       "name": "public.haben_year_digest(y integer, OUT entries integer, OUT digest text)",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "dd7652d77650fca7b976da5364f49d362b2e9d24fb82796766c22732e32772f4",
-      "definitionHash": "c28920fe9896615024cd1be9170ccc97ba2835e474c86b64507f7d124ea3e659"
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "73d360a8a4fb2a9beba38e582fadff1191f55258a30f410d3eea75ce4c9d8675"
+    },
+    {
+      "name": "public.haben_year_document_digest(y integer, OUT entries integer, OUT digest text)",
+      "config": ["search_path=public, pg_temp"],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "4d485b4b2454baad9ce158ec94a2a8f691220f2666035d97b45b3d67de81a31e"
     }
   ],
   "sealedTables": [
