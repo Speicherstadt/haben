@@ -250,3 +250,19 @@ it.each([
     expect(betrieblichJeSatz(zahlen)).toEqual([{ net: restNetto, tax: restSteuer }]);
   },
 );
+
+it("prüft einen ungültigen Satzanteil nur, solange sein Feld nicht gesperrt ist (#2078)", () => {
+  const [p] = positionenAusDetail([gespeichert("hardware", 1900, 10_000, 1_900)], [], false, "brutto");
+  const z = { ...zeilen([p!, neuerAnteil(p!.key, 999, "95", 1900)]), vorsteuerAnteile: { 1900: "110" } };
+  const f = felder();
+  const zahlen = documentFigures(f, z, data, false);
+  expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual([1900]);
+  expect(documentFieldErrors(f, z, zahlen)["vorsteuer-1900"]).toBeFalsy();
+  expect(zahlen.gross).toBe(11_900);
+  expect(documentInputSchema.parse(documentInput(f, z, zahlen)).amounts[0]!.vorsteuerAnteil).toBeNull();
+
+  const offen = { ...z, positionen: aenderePositionen(z.positionen, 999, { prozent: "90" }, "brutto") };
+  const neu = documentFigures(f, offen, data, false);
+  expect(neu.gross).toBeNull();
+  expect(documentFieldErrors(f, offen, neu)["vorsteuer-1900"]).toMatch(/0 bis 100/);
+});
