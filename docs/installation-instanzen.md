@@ -305,7 +305,8 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Fehler | `--danger-ink`, `--danger-soft` |
 | Ausgelesene Werte | `--ausgelesen-line`, `--ausgelesen-soft` |
 | Fundstellen im Beleg | `--fund`, `--fund-ink`, `--fund-soft` |
-| Rundungen | `--sheet-radius` |
+| Blatt am Handy | `--sheet-radius` |
+| Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 
 
 ## Für andere betreiben
