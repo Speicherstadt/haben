@@ -185,6 +185,33 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     await expect(sql`update payslips set employee_id=${employeeId}, month=10 where employee_id=${zuC} and month=2`).rejects.toThrow(/schon eine Abrechnung/);
   });
 
+  it("nennt die festgeschriebene C-Abrechnung in einer späteren Minijob-Abmeldung nicht als fehlend", async () => {
+    const person = (await lohn.getEmployee(zumMinijob))!;
+    await lohn.saveEmployee("test", zumMinijob, {
+      ...person,
+      strasse: "Lindenweg 1",
+      plz: "28195",
+      ort: "Bremen",
+      steuerId: "86095742719",
+      personengruppe: "109",
+      beitragsgruppen: "6100",
+      svNummer: "12120480m131",
+    });
+    await lohn.abrechnen("test", { year: 2026, month: 2, zahltag: "2026-02-27" });
+    const [entwurf] = await sql`select id from payslips where employee_id=${zumMinijob} and month=2 and stufe='B'`;
+    await lohn.entwurfNeuBerechnen("test", { id: entwurf!.id });
+    await lohn.festschreiben("test", { id: entwurf!.id }, heute);
+    const liste = await sv.ausfuellliste(2026, 2, heute);
+    const abmeldung = liste.meldungen.find((m) => m.employeeId === zumMinijob && m.art === "abmeldung")!;
+    expect(abmeldung.hinweise.join(" ")).not.toContain("Ohne festgeschriebene Abrechnung");
+    expect(abmeldung.hinweise.join(" ")).toContain("Andere Beschäftigungsart in 01/2026");
+    const felder = abmeldung.abschnitte.flatMap((a) => a.felder);
+    for (const name of ["Beschäftigungszeit von", "Beitragspflichtiges Bruttoarbeitsentgelt in Euro"]) {
+      expect(felder.find((f) => f.name === name)).toMatchObject({ wert: "", fehlt: true });
+    }
+    expect(felder.find((f) => f.name === "Beschäftigungszeit bis")?.wert).toBe("28.02.2026");
+  });
+
   it("weist neue C-Daten, Umwidmen und Festschreiben auch mit früherer Bestätigung ab", async () => {
     await expect(sql`insert into employees (personalnummer,vorname,nachname,geburtsdatum,art,monatsgehalt,eintritt)
       values (8,'Eva','Muster','1980-01-01','beschaeftigt',400000,'2026-10-01')`).rejects.toThrow(/Stufe C/);

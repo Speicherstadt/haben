@@ -114,7 +114,7 @@ function MeldungKarte({ m, heute }: { m: Meldung; heute: string }) {
       </div>
       <p className="small muted" style={{ margin: 0 }}>
         Im Portal: {m.formular}.{m.frist ? ` Frist: ${datumText(m.frist)}.` : ""}
-        {!m.vollstaendig && " Es fehlen Pflichtangaben; erst in den Stammdaten ergänzen."}
+        {!m.vollstaendig && " Es fehlen Pflichtangaben. Bitte prüfe die Hinweise und die leeren Felder."}
       </p>
       <Hinweise hinweise={m.hinweise} />
       <Formular abschnitte={m.abschnitte} />

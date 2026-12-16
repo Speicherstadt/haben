@@ -265,6 +265,7 @@ Die Liste zeigt für jeden Minijob die DEÜV-Meldungen im Monat ihres Anlasses.
 
 - **An-, Ab- und Jahresmeldung** zeigen Einzugsstelle, Versicherungsnummer, Name, Anschrift, Zeitraum, Personengruppe, Beitragsgruppe und Tätigkeitsschlüssel aus den Stammdaten.
 - **Ab- und Jahresmeldung** zeigen das in der Rentenversicherung beitragspflichtige Entgelt des Kalenderjahres in vollen Euro (§ 5 Abs. 4 DEÜV), die Steuer-ID, die Steuernummer der Firma und die Art der Besteuerung. Das Entgelt bleibt leer, wenn eine Abrechnung fehlt oder der Lohn in einem Monat unter der Mindestbemessungsgrundlage für die Rentenversicherung lag und Haben deshalb mit dem Mindestbeitrag gerechnet hat.
+- Enthält der Meldezeitraum eine Festschreibung für eine andere Beschäftigungsart, lässt Haben den Beginn und das Entgelt offen. Kläre beides mit der Minijob-Zentrale.
 - Bei der **Anmeldung** wählst du die Staatsangehörigkeit im Portal.
 
 Den Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht meldet Haben nicht.
