@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { ANDERE_FIRMEN, appDatabaseUrlFuer, FIRMEN_VIELE_PORT, habenFirmen } from "./durchlaeufe.ts";
 import { serverEnvironment } from "./server-env.ts";
 
+export const PRODUKTNAME = "Studio Nord Buchhaltung und Jahresabschluss";
+
 /** Zweiter Server im Durchlauf „firmen“ mit Suchfeld und eigener Marke. */
 export function firmenServer() {
   const command = process.env.E2E_SERVER_COMMAND;
@@ -18,7 +20,7 @@ export function firmenServer() {
 
   test.beforeAll(async () => {
     ordner = mkdtempSync(join(tmpdir(), "haben-marke-"));
-    writeFileSync(join(ordner, "betreiber.toml"), '[marke]\nproduktname = "Studio Nord"');
+    writeFileSync(join(ordner, "betreiber.toml"), `[marke]\nproduktname = "${PRODUKTNAME}"`);
     for (const name of ["symbol", "zeichen-auf-hell", "zeichen-auf-dunkel"]) {
       writeFileSync(
         join(ordner, `${name}.svg`),
