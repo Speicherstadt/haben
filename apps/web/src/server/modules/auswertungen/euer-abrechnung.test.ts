@@ -144,6 +144,54 @@ describe.skipIf(!testDatabaseUrl)("EÜR einer Abrechnung: die Differenz, nicht d
     return id;
   }
 
+  /**
+   * Guthaben aus einer Abrechnung mit Privatanteil (#3005): dieselbe Aufstellung wie oben, aber die Vorauszahlungen
+   * übersteigen den Aufwand um 110,00 €; die Erstattung wird nach § 17 Abs. 1 Satz 2 UStG erst mit dem Rückfluss
+   * gezogen (`erstattetBezahltes`), die Vorsteuer steht bis dahin auf dem Zwischenkonto. Differenz 19 %: −92,44 € netto
+   * und −17,56 € Steuer, 20 % privat sind −18,49 € netto und −3,51 € Steuer; betrieblich bleiben −73,95 € und −14,05 €.
+   */
+  async function abrechnungGuthabenMitPrivat(): Promise<string> {
+    seq++;
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, seq % 256, Math.floor(seq / 256), 51]),
+      filename: `euer-abrechnung-guthaben-${seq}.jpg`,
+    });
+    type Eingabe = Parameters<typeof documents.updateDocument>[2];
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Hausverwaltung",
+      supplierUstId: "",
+      invoiceNumber: `AG-2026-${seq}`,
+      documentDate: "2026-09-15",
+      dueDate: null,
+      category: null,
+      ownAccountId: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      erstattetBezahltes: true,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      positions: [
+        { category: "miete", ownAccountId: null, taxRate: 1900, net: 80_000, tax: null, description: "", parentId: null },
+        {
+          category: "privatentnahme",
+          ownAccountId: null,
+          taxRate: 1900,
+          net: 20_000,
+          tax: null,
+          description: "",
+          parentId: 1,
+          allocation: { kind: "area", business: 4, total: 5 },
+        },
+      ],
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, vorsteuerAnteil: 10_000 }],
+      statedGross: null,
+      abrechnung: { aufwand: 119_000, zahlungen: [130_000], saldo: -11_000, kostensumme: 119_000, betrag: -11_000 },
+    } as Eingabe);
+    return id;
+  }
+
   async function transaction(date: string, amount: string) {
     await bank.importStatement(actor, { bytes: dkbCsv(date, amount), filename: `zahlung-${seq}-${date}-${amount}.csv` }, null);
     const [row] = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions order by created_at desc limit 1`;
@@ -208,5 +256,17 @@ describe.skipIf(!testDatabaseUrl)("EÜR einer Abrechnung: die Differenz, nicht d
     const zahlung = await transaction("20.10.26", "-357,00");
     await bank.allocate(actor, { kind: "document", documentId: id, transactionId: zahlung.id, amount: zahlung.amount });
     await erwartet(24_000, 4_560, "ausgabe:miete");
+  });
+
+  it("Guthaben mit Privatanteil und geparkter Vorsteuer: die Erstattung kürzt die Vorsteuer um den privaten Anteil", async () => {
+    await reset();
+    const id = await abrechnungGuthabenMitPrivat();
+    await documents.bookDocument(actor, id);
+    // Vor dem Rückfluss steht die Vorsteuer auf dem Zwischenkonto und wirkt nicht in der EÜR
+    await erwartet(0, 0, "ausgabe:miete");
+    const erstattung = await transaction("20.10.26", "110,00");
+    await bank.allocate(actor, { kind: "document", documentId: id, transactionId: erstattung.id, amount: erstattung.amount });
+    // Betrieblich bleiben 80 % der Differenz: 73,95 € Aufwand und 14,05 € Vorsteuer
+    await erwartet(-7_395, -1_405, "ausgabe:miete");
   });
 });

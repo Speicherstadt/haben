@@ -1,8 +1,8 @@
 ---
 title: "Entscheidung: Privatanteil einer Abrechnung gilt für die Differenz"
 description: >-
-  Entscheidung zu #3005: Der Betrag einer Abrechnung bleibt der Saldo, die Entnahme ist der Anteil je Position mal der
-  Differenz dieser Position (verteilt nach Netto), und die Vorsteuer trägt nur der betriebliche Teil. Weg C (Anteil von
+  Entscheidung zu #3005: Der Betrag einer Abrechnung bleibt der Saldo, die Entnahme ist der gemeinsame Anteil an der
+  Differenz, je Steuersatz einmal gerundet (#3035), und die Vorsteuer trägt nur der betriebliche Teil. Weg C (Anteil von
   der Kostensumme) ist verworfen.
 ---
 
@@ -14,10 +14,10 @@ description: >-
 
 **Anlass:** Die Aufstellung einer Abrechnung über einen Zeitraum kann einen Privatanteil tragen, nach Prozent oder nach Fläche. Gebucht wird nach [Abrechnung über einen Zeitraum bucht die Differenz](abrechnung-zeitraum.md) die Differenz aus Aufwand und Zahlungen, der Betrag ist der Saldo. Blieb der Privatanteil dort stehen, zählte der private Teil der Kosten als Betriebsausgabe und zog Vorsteuer; ihn von der Differenz abzuziehen buchte einen Betrag, den der Beleg nicht ausweist und der nicht vom Konto kommt. Bis dahin hielt das Buchen mit einem Sperrgrund an.
 
-**Entscheidung:** **Die Differenz wird unverändert gebucht — der Betrag des Belegs bleibt der Saldo —, die Entnahme ist der Anteil je Position mal der Differenz dieser Position (verteilt nach Netto), und die Vorsteuer trägt nur der betriebliche Teil.** Bei einem Guthaben wird die Entnahme negativ.
+**Entscheidung:** **Die Differenz wird unverändert gebucht — der Betrag des Belegs bleibt der Saldo —, die Entnahme ist der gemeinsame Anteil an der Differenz, je Steuersatz einmal gerundet, und die Vorsteuer trägt nur der betriebliche Teil.** Bei einem Guthaben wird die Entnahme negativ.
 
 - **Der Betrag bleibt der Saldo.** Ein Guthaben bucht negativ, eine Nachzahlung positiv; um den Privatanteil wird er nicht gekürzt. Eine Abrechnung ist eine Rechnung aus mehreren Dokumenten ([§ 31 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__31.html), UStAE 14.1 Abs. 1 Satz 1 i. V. m. § 31 Abs. 1 UStDV), und der Saldo ist ihr Entgelt. Die Buchung bleibt nachvollziehbar ([§ 145 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__145.html), [§ 239 Abs. 2 HGB](https://www.gesetze-im-internet.de/hgb/__239.html)); das Konto bewegt den Saldo.
-- **Die Entnahme gilt für die Differenz, nicht für die Kostensumme.** Die Differenz wird nach Netto auf die Kostenpositionen verteilt; jede Position trägt ihren Anteil an ihrer Differenz als Entnahme bei. Die Vorauszahlungen tragen ihren privaten Teil schon auf ihren eigenen Belegen, bei Miete und Nebenkosten über den Dauerbeleg mit Fläche ([#2875](https://github.com/Speicherstadt/haben/issues/2875)); ihn noch einmal von der Kostensumme zu nehmen zöge ihn ein zweites Mal ab. Gebucht wird die Entnahme über `abrechnungPrivatteil(amounts, positionen)` in `packages/core/src/abrechnung-privatanteil.ts`.
+- **Die Entnahme gilt für die Differenz, nicht für die Kostensumme.** Der gemeinsame Anteil der Positionen — nach Prozent oder Fläche — wird einmal auf die ganze Differenz angewandt, je Steuersatz gerundet wie in [Rundung des Privatanteils](privatanteil-rundung.md) (#3035). Die Vorauszahlungen tragen ihren privaten Teil schon auf ihren eigenen Belegen, bei Miete und Nebenkosten über den Dauerbeleg mit Fläche ([#2875](https://github.com/Speicherstadt/haben/issues/2875)); ihn noch einmal von der Kostensumme zu nehmen zöge ihn ein zweites Mal ab. Gebucht wird die Entnahme über `abrechnungPrivatteil(amounts, positionen)` in `packages/core/src/abrechnung-privatanteil.ts`.
 - **Vorsteuer nur auf den betrieblichen Teil.** Abziehbar ist die Vorsteuer für Leistungen für das Unternehmen ([§ 15 Abs. 1 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)); für die Aufteilung gilt [§ 15 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) mit sachgerechter Schätzung nach UStAE 15.2c Abs. 2 und 8, sinngemäß wie UStAE 15.16 Abs. 4. Der private Teil der Steuer geht in die Entnahme.
 - **Je Steuersatz.** Die Entnahme steht als eine Zeile auf den Privatentnahmen; die Beträge je Satz mindern Aufwand und Vorsteuer nach demselben Verhältnis. Die Regel der Entnahme (Brutto gerundet, Steuer der Entnahme aus der Steuer der Position, Netto als Rest) bleibt [Rundung des Privatanteils](privatanteil-rundung.md); die Fläche bleibt [Fläche an der Entnahme](positionen-allocation.md).
 - **Ein Guthaben dreht die Entnahme mit.** Die Entnahme wird negativ und steht dann im Haben der Privatentnahmen; Aufwand und Vorsteuer kehren sich wie beim Beleg.

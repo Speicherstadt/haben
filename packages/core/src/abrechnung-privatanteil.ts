@@ -1,14 +1,13 @@
-import { bruttoAnteile } from "./beleg-anteile.ts";
+import { bruttoAnteile, bruttoAnteileNachBetrag } from "./beleg-anteile.ts";
 import { PRIVATENTNAHME } from "./kontenplan.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 import { flaechenSatz, type Allocation } from "./privatanteil-flaeche.ts";
 import { privatanteilInProzent } from "./privatanteile.ts";
-import { distribute } from "./rabatt.ts";
 import type { TaxShare } from "./steueranteile.ts";
 
 /*
  * Privatanteil einer Abrechnung über einen Zeitraum (#3005, docs/adr/abrechnung-privatanteil.md): Der Betrag des Belegs
- * bleibt der Saldo, und die Entnahme ist der Anteil je Position mal der Differenz dieser Position, verteilt nach Netto.
+ * bleibt der Saldo, und die Entnahme ist der gemeinsame Anteil an der Differenz, je Steuersatz einmal gerundet (#3035).
  * Die Vorauszahlungen tragen ihren privaten Teil schon auf ihren eigenen Belegen (#2875); die Entnahme von der
  * Kostensumme zu nehmen zöge ihn ein zweites Mal ab. Tragen die Positionen verschiedene Anteile, hält Buchen an.
  */
@@ -44,6 +43,9 @@ interface Anteileinheit {
   /** Der private Teil der Position (ihre Entnahme; eine ganz private Position ist mit sich selbst privat) */
   privat: NettoSteuer;
   prozent: Prozent | null;
+  /** Brutto der Position und ihres privaten Teils, wenn kein Prozentsatz passt (B2 über das Verhältnis) */
+  gesamtBrutto: Cents;
+  privatBrutto: Cents;
   zaehler: bigint;
   nenner: bigint;
 }
@@ -99,7 +101,7 @@ function abrechnungEinheiten(positionen: readonly Abrechnungsposition[]): Anteil
     const gesamtBrutto = gesamt.net + gesamt.tax;
     const privatBrutto = privat.net + privat.tax;
     const anteil = prozent !== null ? bruch(BigInt(Math.round(prozent * 100)), 10_000n) : bruch(BigInt(Math.abs(privatBrutto)), BigInt(Math.abs(gesamtBrutto)));
-    einheiten.push({ taxRate, gesamt, privat, prozent, ...anteil });
+    einheiten.push({ taxRate, gesamt, privat, prozent, gesamtBrutto, privatBrutto, ...anteil });
   };
   positionen.forEach((p, i) => {
     if (kindVon.has(i)) return;
@@ -119,28 +121,17 @@ function abrechnungEinheiten(positionen: readonly Abrechnungsposition[]): Anteil
 
 function anteilMal(teil: NettoSteuer, einheit: Anteileinheit): NettoSteuer {
   if (einheit.prozent !== null) return bruttoAnteile(teil, einheit.prozent).private;
-  const q = Number(einheit.zaehler) / Number(einheit.nenner);
-  return { net: roundHalfAwayFromZero(teil.net * q), tax: roundHalfAwayFromZero(teil.tax * q) };
+  return bruttoAnteileNachBetrag(teil, einheit.privatBrutto, einheit.gesamtBrutto).private;
 }
 
 export type AbrechnungPrivat = { verschieden: true } | { verschieden: false; privatteil: TaxShare[] };
 
-/** Die Differenz eines Satzes fällt nach Netto auf die Kostenpositionen dieses Satzes, je Position mal ihrem Anteil */
-function verteiltAufSatz(zeile: NettoSteuer, imSatz: readonly Anteileinheit[]): NettoSteuer[] {
-  const nettoGewichte = imSatz.map((e) => Math.abs(e.gesamt.net));
-  const bruttoGewichte = imSatz.map((e) => Math.abs(e.gesamt.net + e.gesamt.tax));
-  const gewichte = nettoGewichte.some((w) => w > 0) ? nettoGewichte : bruttoGewichte.some((w) => w > 0) ? bruttoGewichte : imSatz.map(() => 1);
-  const netTeile = distribute(zeile.net, gewichte);
-  const taxTeile = distribute(zeile.tax, gewichte);
-  return imSatz.map((e, i) => anteilMal({ net: netTeile[i]!, tax: taxTeile[i]! }, e));
-}
-
 /**
- * Der Privatanteil einer Abrechnung über einen Zeitraum (#3005): Die Entnahme ist der Anteil je Position mal der Differenz
- * dieser Position, verteilt nach Netto. Die Vorauszahlungen tragen ihren privaten Teil schon auf ihren eigenen Belegen;
- * die Entnahme von der Kostensumme zu nehmen zöge ihn ein zweites Mal ab. Bei einem Guthaben wird die Entnahme negativ.
- * Haben die Positionen verschiedene Anteile, hält Buchen an (`verschieden: true`); die Entnahme ließe sich dann nicht in
- * eine Zeile je Satz fassen.
+ * Der Privatanteil einer Abrechnung über einen Zeitraum (#3005): Die Entnahme ist der gemeinsame Anteil an der Differenz,
+ * je Steuersatz einmal aus der Summe gerundet und nicht je Position verteilt (#3035, docs/adr/privatanteil-rundung.md).
+ * Die Vorauszahlungen tragen ihren privaten Teil schon auf ihren eigenen Belegen; die Entnahme von der Kostensumme zu
+ * nehmen zöge ihn ein zweites Mal ab. Bei einem Guthaben wird die Entnahme negativ. Haben die Positionen verschiedene
+ * Anteile, hält Buchen an (`verschieden: true`); die Entnahme ließe sich dann nicht in eine Zeile je Satz fassen.
  */
 export function abrechnungPrivatteil(
   amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
@@ -152,11 +143,8 @@ export function abrechnungPrivatteil(
   if (einheiten.some((e) => e.zaehler !== erste.zaehler || e.nenner !== erste.nenner)) return { verschieden: true };
   const privat = new Map<BasisPoints, NettoSteuer>();
   for (const zeile of amounts) {
-    const imSatz = einheiten.filter((e) => e.taxRate === zeile.taxRate);
-    const teile = imSatz.length === 0 ? [anteilMal({ net: zeile.net, tax: zeile.tax }, erste)] : verteiltAufSatz(zeile, imSatz);
-    const net = teile.reduce((summe, t) => summe + t.net, 0);
-    const tax = teile.reduce((summe, t) => summe + t.tax, 0);
-    if (net !== 0 || tax !== 0) privat.set(zeile.taxRate, { net, tax });
+    const anteil = anteilMal({ net: zeile.net, tax: zeile.tax }, erste);
+    if (anteil.net !== 0 || anteil.tax !== 0) privat.set(zeile.taxRate, anteil);
   }
   const privatteil: TaxShare[] = [...privat.entries()].sort(([a], [b]) => b - a).map(([rate, t]) => ({ rate, base: t.net, tax: t.tax }));
   return { verschieden: false, privatteil };
