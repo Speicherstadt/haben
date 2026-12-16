@@ -106,6 +106,15 @@ it("veröffentlicht nur Marke und Dateien aus der Liste und bindet die Schrift m
   });
 });
 
+it("erkennt den SVG-Namensraum auch mit Präfix am Wurzelelement", () => {
+  const pfad = ordner();
+  const symbol = join(pfad, "symbol.svg");
+  writeFileSync(symbol, '<bild:svg xmlns:bild="http://www.w3.org/2000/svg"/>');
+  expect(ladeBetreiberVerzeichnis(pfad).marke.symbol).toBeDefined();
+  writeFileSync(symbol, '<bild:svg xmlns:bild="urn:andere" xmlns="http://www.w3.org/2000/svg"/>');
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/symbol.svg.*SVG/);
+});
+
 const portal = `[[links]]
 name = "  Portal "
 url = "https://portal.example"

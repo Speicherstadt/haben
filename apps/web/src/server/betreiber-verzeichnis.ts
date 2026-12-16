@@ -69,13 +69,19 @@ function pruefeFormat(typ: string, daten: Buffer) {
     case SVG: {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(daten);
       try {
-        const bild = z.object({ svg: z.object({ "@xmlns": z.literal("http://www.w3.org/2000/svg") }) });
-        if (!bild.safeParse(Bun.XML.parse(text)).success) throw new Error("Wurzelelement svg mit SVG-Namensraum fehlt");
+        // SVG 2 § 5.1.2 https://www.w3.org/TR/SVG2/struct.html#Namespace
+        const xml = Bun.XML.parse(text) as Record<string, unknown>;
+        const wurzel = Object.keys(xml)[0] ?? "";
+        const svg = /^(?:([^:]+):)?svg$/.exec(wurzel);
+        const attribut = svg?.[1] ? `@xmlns:${svg[1]}` : "@xmlns";
+        const bild = z.object({ [attribut]: z.literal("http://www.w3.org/2000/svg") });
+        if (!svg || !bild.safeParse(xml[wurzel]).success) throw new Error("Wurzelelement svg mit SVG-Namensraum fehlt");
       } catch (error) {
         throw new Error(`SVG erwartet: ${error instanceof Error ? error.message : String(error)}`);
       }
       break;
     }
+    // IHDR und IEND nach https://www.w3.org/TR/png-3/#11Critical-chunks
     case "image/png":
       if (
         daten.length < 45 ||
@@ -86,6 +92,7 @@ function pruefeFormat(typ: string, daten: Buffer) {
       )
         throw new Error("PNG mit 512 × 512 Pixeln erwartet");
       break;
+    // Dateikopf nach https://www.w3.org/TR/WOFF2/#woff20Header
     case "font/woff2":
       if (daten.length < 48 || daten.toString("ascii", 0, 4) !== "wOF2" || daten.readUInt32BE(8) !== daten.length || !daten.readUInt16BE(12))
         throw new Error("WOFF2 erwartet");
