@@ -1,17 +1,6 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import type { Line, PageText } from "@speicherstadt/pdf";
+import { mitPdf } from "./pdf-dienst.ts";
 
-/*
- * Text der Seiten eines PDFs für die KI-Auslesung (#329): Hat das PDF eine Textschicht, liest Haben sie lokal mit
- * pdftotext (poppler-utils) und gibt sie dem Modell mit, auf Wunsch statt der
- * Seitenbilder für ein reines Textmodell. „-layout“ hält Spalten und Tabellen in ihrer Lage; Seiten trennt ein
- * Seitenvorschub. Fehlt das Werkzeug oder ist das PDF kaputt, gibt es keinen Text, nie einen Fehler.
- */
-
-const run = promisify(execFile);
 const TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 20 * 1024 * 1024;
 
@@ -21,31 +10,69 @@ export const MAX_TEXT_CHARS = 40_000;
 /** Unter so vielen Buchstaben und Ziffern ist eine Seite ohne brauchbaren Text: Stempel, Wasserzeichen, Seitenzahl */
 const MIN_CHARS_PER_PAGE = 40;
 
-export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean } | null>;
+export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
-/** Text je Seite, höchstens maxPages Seiten; truncated, wenn das PDF mehr hat */
+/** Die Position der ersten Wortmitte in Leserichtung, auch bei gedrehten Belegen. */
+function tableCell({ words, rotation }: Line) {
+  const word = words[0]!;
+  const x = word.x + word.width / 2;
+  const y = word.y + word.height / 2;
+  const vertical = rotation === 90 || rotation === 270;
+  const direction = rotation === 180 || rotation === 270 ? -1 : 1;
+  return {
+    rotation,
+    row: direction * (vertical ? -x : y),
+    column: direction * (vertical ? y : x),
+    height: vertical ? word.width : word.height,
+    text: words.map((w) => w.text).join(" "),
+  };
+}
+
+/** MuPDF liefert Tabellenzellen als eigene Zeilen, teils spaltenweise. Kleine Höhenunterschiede innerhalb einer Zeile ausgleichen. */
+function textFromPage(page: PageText): string {
+  const cells = page.lines.map(tableCell).sort((a, b) => a.rotation - b.rotation || a.row - b.row);
+  const rows: (typeof cells)[] = [];
+  for (const cell of cells) {
+    const last = rows.at(-1);
+    const first = last?.[0];
+    if (last && first && first.rotation === cell.rotation && cell.row - first.row <= Math.min(first.height, cell.height) / 3) {
+      last.push(cell);
+    } else rows.push([cell]);
+  }
+  return rows
+    .map((row) =>
+      row
+        .sort((a, b) => a.column - b.column)
+        .map((part) => part.text)
+        .join("  "),
+    )
+    .join("\n");
+}
+
+/** Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. */
 export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
-  let dir: string | null = null;
   try {
-    // Eigenes Verzeichnis (0700), danach gelöscht: der Text ist Beleginhalt
-    dir = await mkdtemp(join(tmpdir(), "haben-seitentext-"));
-    const input = join(dir, "beleg.pdf");
-    await writeFile(input, pdf);
-    // Eine Seite mehr lesen als erlaubt: so zeigt sich, ob das PDF länger ist
-    const { stdout } = await run("pdftotext", ["-layout", "-enc", "UTF-8", "-f", "1", "-l", String(maxPages + 1), input, "-"], {
-      timeout: TIMEOUT_MS,
-      maxBuffer: MAX_OUTPUT,
-      encoding: "utf8",
+    return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
+      const info = await reader.info(source);
+      const pages: string[] = [];
+      // let: Größe beim Lesen begrenzen, ohne alle Wörter und Koordinaten im Speicher zu halten.
+      let bytes = 0;
+      // let: Die Wortgrenze des Lesers gilt je Seite, der Hinweis für das ganze Dokument.
+      let cut = false;
+      while (pages.length < Math.min(info.pages, maxPages)) {
+        signal.throwIfAborted();
+        const page = await reader.pageText(source, pages.length + 1);
+        const text = textFromPage(page);
+        bytes += Buffer.byteLength(text);
+        if (bytes > MAX_OUTPUT) return null;
+        cut ||= page.truncated;
+        pages.push(text);
+      }
+      return { pages, truncated: info.pages > maxPages, cut };
     });
-    // pdftotext schließt jede Seite mit einem Seitenvorschub ab
-    const pages = stdout.split("\f");
-    if (pages.at(-1)?.trim() === "") pages.pop();
-    return { pages: pages.slice(0, maxPages), truncated: pages.length > maxPages };
   } catch {
-    // Ohne pdftotext, bei beschädigten oder geschützten PDFs; die Ausgabe bleibt draußen, sie enthält Beleginhalt
+    // Ohne lesbare Textschicht kann ein Bildmodell den Beleg weiterhin auslesen.
     return null;
-  } finally {
-    if (dir) await rm(dir, { recursive: true, force: true });
   }
 };
 
@@ -56,8 +83,12 @@ const usable = (page: string) => (page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 
  * kennt. missingPages nennt die Seiten ohne, cut eine Kürzung; beides kommt als Hinweis an den Beleg.
  */
 export function textForModel(pages: string[]): { text: string | null; missingPages: number[]; cut: boolean } {
-  const missingPages = pages.flatMap((page, i) => (usable(page) ? [] : [i + 1]));
-  const parts = pages.flatMap((page, i) => (usable(page) ? [`--- Seite ${i + 1} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`] : []));
+  const missingPages: number[] = [];
+  const parts: string[] = [];
+  for (const [i, page] of pages.entries()) {
+    if (usable(page)) parts.push(`--- Seite ${i + 1} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`);
+    else missingPages.push(i + 1);
+  }
   if (parts.length === 0) return { text: null, missingPages, cut: false };
   const text = parts.join("\n\n");
   return text.length > MAX_TEXT_CHARS ? { text: `${text.slice(0, MAX_TEXT_CHARS)}\n[… gekürzt]`, missingPages, cut: true } : { text, missingPages, cut: false };

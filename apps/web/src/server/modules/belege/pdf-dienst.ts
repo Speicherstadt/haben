@@ -1,4 +1,5 @@
-import { createPdfReader, type PdfReader } from "@speicherstadt/pdf";
+import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
+import { createPdfReader, PdfError, type PdfReader, type PdfSource } from "@speicherstadt/pdf";
 import { SEITEN_HOECHSTENS } from "../../../lib/belegseiten.ts";
 import { env } from "../../env.ts";
 import { belegseiten } from "./belegseiten-merker.ts";
@@ -40,4 +41,16 @@ export function schliesseBelegseiten(): void {
   prozessweit[LESER]?.ende.abort();
   prozessweit[LESER]?.leser.close();
   delete prozessweit[LESER];
+}
+
+/** Bild und Text eines Belegs nutzen denselben Schlüssel. Das Zeitlimit zählt auch beim Warten auf den Leser. */
+export async function mitPdf<T>(pdf: Uint8Array, dauer: number, lesen: (leser: PdfReader, quelle: PdfSource, signal: AbortSignal) => Promise<T>): Promise<T> {
+  const { leser, ende } = pdfDienst();
+  const quelle = { key: sha256Of(pdf), load: () => pdf };
+  const zeitlimit = AbortSignal.timeout(dauer);
+  const signal = AbortSignal.any([ende.signal, zeitlimit]);
+  const abbruch = new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(new PdfError(zeitlimit.aborted ? "timeout" : "closed")), { once: true });
+  });
+  return Promise.race([lesen(leser, quelle, signal), abbruch]);
 }
