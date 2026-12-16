@@ -1,5 +1,6 @@
 export * from "./beleg-positionssteuer.ts";
 export * from "./money.ts";
+export * from "./abrechnung-privatanteil.ts";
 export * from "./beleg-anteile.ts";
 export * from "./beleg-positionen.ts";
 export * from "./positionen-in-euro.ts";
@@ -120,6 +121,7 @@ export * from "./einspruch.ts";
 export * from "./ledger.ts";
 export * from "./fristen.ts";
 export * from "./pauschalen.ts";
+export * from "./arbeitszimmer-aufstellung.ts";
 export * from "./auslandspauschalen.ts";
 export * from "./kilometergeld.ts";
 export * from "./laenderpaket.ts";

@@ -278,8 +278,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
         "pruefsummen.sha256",
       ].sort(),
     );
-    expect(text(files["LIESMICH.txt"])).toContain("Jahresarchiv 2026");
-    expect(text(files["LIESMICH.txt"])).toContain("sha256sum -c pruefsummen.sha256");
+    const liesmich = text(files["LIESMICH.txt"]);
+    expect(liesmich).toContain("Jahresarchiv 2026");
+    expect(liesmich).toContain("bank/belege/<Zuordnungs-ID>/");
+    expect(liesmich).toContain("sha256sum -c pruefsummen.sha256");
   });
 
   it("legt Originale unverändert ab", async () => {

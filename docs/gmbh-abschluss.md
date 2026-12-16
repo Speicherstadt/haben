@@ -104,10 +104,11 @@ Unter **Offene Punkte** stehen:
 
 Bilanzfehler sperren auch das Senden der E-Bilanz und, solange das Jahr offen ist, der Körperschaft- und Gewerbesteuererklärung; in einem abgeschlossenen Jahr stehen sie bei den Erklärungen als Hinweis.
 
-Nach dem Abschluss:
+Haben gleicht jede Buchung samt Zeilen mit ihrem versiegelten Dokument ab. Stimmt etwas nicht, bleibt das Jahr offen. Prüft dann das [Änderungsprotokoll](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel).
 
-- nimmt das Jahr keine Buchung mehr an, auch keine Gegenbuchung; das sperrt auch die Datenbank selbst. Rückgängig machen lässt sich der Abschluss nicht.
-- hält Haben Zahl und Prüfwert der Buchungen des Jahres fest; die Seite rechnet ihn bei jedem Aufruf nach und zeigt, ob die Buchungen seitdem unverändert sind. Der Abschluss steht mit Prüfwert im Änderungsprotokoll.
+Der Abschluss ist endgültig. Die Datenbank lehnt danach jede Buchung für dieses Jahr ab, auch eine Gegenbuchung. Im Änderungsprotokoll stehen die Anzahl der Buchungen und ein Prüfwert über ihre Dokumente. Beim Öffnen der Seite wiederholt Haben den Abgleich, prüft Anzahl und Prüfwert und zeigt, ob es den Abschluss bestätigen kann.
+
+Bei älteren Abschlüssen prüft Haben den bisherigen Wert einmal beim Update und protokolliert die Umstellung. Der ursprüngliche Prüfwert bleibt erhalten. Stimmt er nicht mit den Buchungen überein, kann Haben den Abschluss nicht bestätigen.
 
 Fehler im abgeschlossenen Jahr korrigiert ihr im laufenden Jahr, wie es das Handelsrecht vorsieht.
 
@@ -115,7 +116,7 @@ Fehler im abgeschlossenen Jahr korrigiert ihr im laufenden Jahr, wie es das Hand
 
 Unter **Jahresabschluss › Gesellschafterprotokoll** erstellt Haben eine PDF-Vorlage zur Feststellung des Jahresabschlusses und zum Vortrag des Gewinns oder Verlusts auf neue Rechnung. Die Feststellung und Ergebnisverwendung beschließt der Gesellschafter ([§ 46 Nr. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__46.html)); bei einer Einpersonen-GmbH ist der Beschluss unverzüglich niederzuschreiben und zu unterschreiben ([§ 48 Abs. 3 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__48.html)).
 
-1. Prüfe den vollständigen Jahresabschluss und ob der Gesellschaftsvertrag den vollständigen Ergebnisvortrag erlaubt ([§ 29 Abs. 2 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__29.html)). Schließe dann das Jahr in Haben ab. Bei verändertem Abschlussstand oder Bilanzfehlern ist die Erstellung gesperrt.
+1. Prüfe den vollständigen Jahresabschluss und ob der Gesellschaftsvertrag den vollständigen Ergebnisvortrag erlaubt ([§ 29 Abs. 2 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__29.html)). Schließe dann das Jahr in Haben ab. Kann Haben den Abschluss nicht bestätigen oder gibt es Bilanzfehler, ist die Erstellung gesperrt.
 2. Wähle **Beschlussvorlage erstellen**. Trage Alleingesellschafter, Ort und Beschlusstag sowie Bezeichnung und Datum der vollständigen Abschlussfassung ein. Firma, Sitz und Registerangaben kommen aus den Firmendaten. Sind Beteiligungen in den Angaben zur Körperschaftsteuer hinterlegt, müssen sie genau diesen Gesellschafter mit 100 % ausweisen.
 3. Prüfe die Beträge und bestätige alleinige Beteiligung sowie Prüfung des Abschlusses. Die Vorlage enthält die Bilanzsumme, das handelsrechtliche Jahresergebnis und den bisherigen Gewinn-/Verlustvortrag. Grundlage sind die [Vortragskonten](#saldenvortrag-und-eröffnung-gmbh-und-ug), nicht steuerliche Verlustbescheide ([§ 29 Abs. 1 und 2 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__29.html)).
 4. Öffne **Vorlage als PDF öffnen**, prüfe sie und unterschreibe sie. **Unterschriebenes Protokoll ablegen** nimmt ein PDF bis 20 MB an. Bestätige, dass die Datei unterschrieben ist und zu dieser Vorlage einschließlich Beschlusstag gehört. Haben erkennt oder prüft die Unterschrift nicht.

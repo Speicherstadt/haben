@@ -58,6 +58,14 @@ describe("Vorsteueranteil im Beleg", () => {
     expect(html).toMatch(/<input[^>]*value="0"[^>]*disabled/);
     expect(html).toContain("Nicht abziehbare Geschenke: ohne Vorsteuer (§ 15 Abs. 1a UStG).");
   });
+  it("zeigt trotz früherer Fehleingabe die wirksame Sperre unterhalb der Mindestnutzung (#2078)", () => {
+    const rows = [{ key: 1, taxRate: 1900, net: 500, tax: 95, vorsteuerAnteil: "110" }];
+    const html = render({ rows, saetzeOhneAbzug: [1900], unterGrenze: [1900] });
+    expect(html).toMatch(/Abziehbare Vorsteuer <strong class="amount">0,00\s€/);
+    expect(html).toMatch(/Aufwand <span class="amount">5,95\s€/);
+    expect(html).toContain("Weniger als 10 % betriebliche Nutzung");
+    expect(render({ rows })).toContain("Vorschau nach gültiger Eingabe");
+  });
   it("liest den Anteil eines Satzes mit Geschenken ungebucht als 0, gebucht wie gespeichert", () => {
     const beleg = { value: "", company: { kleinunternehmer: false, ohneVorsteuerabzug: false }, booked: false, storedDeduction: true, saetzeOhneAbzug: [1900] };
     expect(zeilenAnteil(beleg, "", 1900)).toBe(0);

@@ -1795,6 +1795,8 @@ export const invoices = pgTable(
     serviceDate: date("service_date", { mode: "string" }),
     /** Meldezeitpunkt für Kz 41 und ZM, beim Festschreiben bestimmt. Bestandsrechnungen zählen weiterhin nach Rechnungsdatum. */
     igDeliveryReportDate: date("ig_delivery_report_date", { mode: "string" }),
+    /** EU-Anforderung des Einzelunternehmens: die Meldung folgt erst der Schlusslieferung (#2862). */
+    igAdvanceOnDelivery: boolean("ig_advance_on_delivery"),
     paymentTermDays: smallint("payment_term_days").notNull().default(14),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     /**
@@ -2834,8 +2836,8 @@ export const gbrAssignments = pgTable(
 );
 
 /**
- * Abgeschlossene Geschäftsjahre (GmbH, UG). Nur anhängen; ein Trigger lehnt danach jede Buchung mit Datum im Jahr ab und
- * hält beim Abschluss Zahl und Prüfwert der Buchungen fest (SHA-256 über ihren Inhalt, gerechnet wie ihre Siegel, drizzle/0098).
+ * Abgeschlossene Geschäftsjahre (GmbH, UG). Nur anhängen. Ein Trigger sperrt weitere Buchungen im Jahr (0098).
+ * Der Abschluss hält Anzahl und Prüfwert der Buchungen fest. Seit 0501 geht der Prüfwert über ihre Siegeldokumente.
  */
 export const yearClosings = pgTable("year_closings", {
   year: integer("year").primaryKey(),
@@ -4167,6 +4169,22 @@ export const allocations = pgTable(
     foreignKey({ name: "allocations_reassigns_fk", columns: [t.reassignsId], foreignColumns: [t.id] }),
     foreignKey({ name: "allocations_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
   ],
+);
+
+/** Externe Abrechnungen einer steuerfreien Direktbuchung. Nur anhängen, auch nach Aufhebung bleibt der Bezug zum Original. */
+export const allocationFiles = pgTable(
+  "allocation_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    allocationId: uuid("allocation_id")
+      .notNull()
+      .references(() => allocations.id),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("allocation_files_unique").on(t.allocationId, t.sha256), index("allocation_files_sha256").on(t.sha256)],
 );
 
 /**

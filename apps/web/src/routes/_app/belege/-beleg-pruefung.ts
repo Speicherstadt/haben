@@ -8,13 +8,12 @@ import {
   parseEuro,
   parseExchangeRate,
   PRIVATENTNAHME,
-  saetzeOhneVorsteuerabzug,
   teilleistungenProblem,
   usesUsefulLife,
   type BasisPoints,
   type Cents,
 } from "@haben/core";
-import { parseVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
+import { parseVorsteuerAnteil, satzGesperrt } from "../../../components/VorsteuerAnteil.tsx";
 import { isEuVatId, leistungsendeFehler, teilleistungenWaehlbar } from "../../../components/WeitereAngaben.tsx";
 import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
@@ -30,8 +29,9 @@ import {
   saetzeDerPositionen,
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
-import { anteilFehler, entnahmenJeSatz, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
+import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
+import { RUNDUNG_MINDESTNUTZUNG, vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
@@ -67,33 +67,26 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     ausBeleg: !reverseCharge && Boolean(steuerLautBeleg[s.taxRate]?.trim()) && !(rowState.steuerGehalten?.current?.has(s.taxRate) ?? false),
     vorsteuerAnteil: parseVorsteuerAnteil(vorsteuerAnteile[s.taxRate] ?? ""),
   }));
-  // Entnahmen je Satz für die Vorschau der Vorsteuer; null, solange ein Privatanteil ungültig ist (#1221)
-  const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
-  const entnahmen = entnahmenJeSatz(positionen, f.reverseCharge ? "netto" : rowState.basis, (p) => zaehlen.has(p.key));
-  const vorsteuerBeleg = {
-    value: f.vorsteuerAnteil,
-    company: data,
-    booked: locked,
-    storedDeduction: data.document.vorsteuerAbzug,
-    prozentAmBeleg: data.privatanteilAmBeleg,
-    // Wie beim Buchen nur aus Positionen mit Betrag (positionenFuerSpeichern)
-    saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(gefuellt(positionen))],
-  };
-  // Privatanteil in Prozent am festgeschriebenen Altbestand (vor den Positionen); neue Belege tragen ihn als Entnahme
-  const privateShareAmBeleg = data.privatanteilAmBeleg ? data.document.privateShare : 0;
   const currencyCode = f.currency.trim().toUpperCase();
   const foreign = currencyCode !== "EUR";
   const rate = exchangeRate.trim() ? parseExchangeRate(exchangeRate) : null;
   const currencyValid = CURRENCY_CODE.test(currencyCode) && (!foreign || !exchangeRate.trim() || rate !== null);
   const steuerLesbar = Object.values(steuer).every((text) => !text.trim() || parseEuro(text) !== null);
-  const valid =
-    saetze !== null &&
-    steuerLesbar &&
-    gesamtLautBeleg(gesamtText) !== undefined &&
-    [f.vorsteuerAnteil, ...Object.values(nurSaetzeDerPositionen(positionen, vorsteuerAnteile))].every(
-      (text) => text.trim() === "" || parseVorsteuerAnteil(text) !== null,
-    ) &&
-    currencyValid;
+  const gesamtBeleg = gesamtLautBeleg(gesamtText);
+  const lesbar = saetze !== null && steuerLesbar && gesamtBeleg !== undefined && currencyValid;
+  // Fremdwährung: dieselbe Umrechnung wie beim Speichern, damit die Vorschau mit dem Gebuchten übereinstimmt
+  const euro =
+    lesbar && foreign && rate
+      ? convertForeignAmounts(
+          parsed.map((p) => ({ taxRate: p.taxRate, originalNet: p.net, originalTax: p.tax })),
+          rate,
+          Boolean(reverseCharge),
+        )
+      : null;
+  const vorschau = vorsteuerVorschau(f, rowState, data, locked, foreign, belegt, parsed, euro);
+  const offen = offeneAnteile(positionen, vorsteuerAnteile, vorschau.vorsteuerBeleg);
+  const valid = lesbar && [f.vorsteuerAnteil, ...offen.map(([, text]) => text)].every((text) => text.trim() === "" || parseVorsteuerAnteil(text) !== null);
+  const euroRows = valid ? euro : null;
   // § 13b: gezahlt wird netto, die Steuer geht ans Finanzamt
   const gross = valid ? parsed.reduce((s, p) => s + p.net + (reverseCharge ? 0 : p.tax), 0) : null;
   // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten und stehen gegen die
@@ -101,7 +94,6 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   // ersetzt nicht die andere, und der Betrag muss nicht auf die Kostensumme gesetzt werden.
   const abrechnung = data.document.abrechnung ?? null;
   const restKosten = abrechnung && gross !== null ? Math.abs(gross) - abrechnung.kostensumme : null;
-  const gesamtBeleg = gesamtLautBeleg(gesamtText);
   // Der erwartete Betrag trägt das Vorzeichen der Abrechnung: Ein Guthaben ist negativ, und ein eingetragener Betrag mit
   // dem falschen Vorzeichen weicht ab, statt als derselbe Betrag durchzugehen (#3212). Die Richtung kommt aus dem Saldo
   // im Merker, nicht aus `abrechnung.betrag`: Den Betrag überschreibt die Maske beim Speichern mit dem Eingabewert
@@ -109,25 +101,14 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   const saldoSoll = abrechnung ? abrechnung.saldo : null;
   const restBetrag = saldoSoll !== null && typeof gesamtBeleg === "number" ? gesamtBeleg - saldoSoll : null;
   const rest = abrechnung ? restKosten : valid ? restZumBeleg(parsed, gesamtText, Boolean(reverseCharge)) : null;
-  // Fremdwährung: dieselbe Umrechnung wie beim Speichern, damit die Vorschau mit dem Gebuchten übereinstimmt
-  const euroRows =
-    valid && foreign && rate
-      ? convertForeignAmounts(
-          parsed.map((p) => ({ taxRate: p.taxRate, originalNet: p.net, originalTax: p.tax })),
-          rate,
-          Boolean(reverseCharge),
-        )
-      : null;
   const euroGross = euroRows ? euroRows.reduce((s, e) => s + e.net + (reverseCharge ? 0 : e.tax), 0) : null;
   // Lieferant mit USt-IdNr. aus einem anderen EU-Land und keine Steuer auf dem Beleg: vermutlich § 13b
   const looksLikeReverseCharge = !reverseCharge && isEuVatId(f.supplierUstId) && parsed.every((p) => p.tax === 0) && parsed.some((p) => p.net);
   return {
     category,
     saetze,
-    entnahmen,
-    privateShareAmBeleg,
+    ...vorschau,
     parsed,
-    vorsteuerBeleg,
     currencyCode,
     foreign,
     rate,
@@ -151,6 +132,12 @@ export type DocumentFigures = ReturnType<typeof documentFigures>;
 function nurSaetzeDerPositionen<T>(positionen: readonly PositionState[], jeSatz: Record<number, T>): Record<number, T> {
   const saetze = new Set(gefuellt(positionen).map((p) => p.taxRate));
   return Object.fromEntries(Object.entries(jeSatz).filter(([satz]) => saetze.has(Number(satz))));
+}
+
+/** Eine frühere Eingabe in einem jetzt gesperrten Feld hält das Speichern nicht auf. */
+function offeneAnteile(positionen: readonly PositionState[], anteile: Record<number, string>, beleg: Parameters<typeof satzGesperrt>[0]) {
+  const saetze = nurSaetzeDerPositionen(positionen, anteile);
+  return Object.entries(saetze).filter(([satz]) => !satzGesperrt(beleg, Number(satz)));
 }
 
 /** Sätze laut Beleg ohne Position (-beleg-satz-vom-beleg.ts); bei § 13b und Erwerb gibt es keine Steuer laut Beleg */
@@ -213,7 +200,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
               [
                 `position-privat-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? anteilFehler(positionVon(positionen, p), p, basis)
+                  ? (anteilFehler(positionVon(positionen, p), p, basis) ?? (figures.rundungsfehler?.has(p.key) ? RUNDUNG_MINDESTNUTZUNG : null))
                   : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
                     p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
                     ? "Trag zuerst den Betrag der Position darüber ein."
@@ -238,7 +225,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
       ]),
     ),
     ...Object.fromEntries(
-      Object.entries(nurSaetzeDerPositionen(positionen, vorsteuerAnteile)).map(([satz, text]) => [
+      offeneAnteile(positionen, vorsteuerAnteile, figures.vorsteuerBeleg).map(([satz, text]) => [
         `vorsteuer-${satz}`,
         text.trim() === "" || parseVorsteuerAnteil(text) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
       ]),

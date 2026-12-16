@@ -286,7 +286,7 @@ function Umsatzsteuer({ company, locks, regel, error }: { company: Firma; locks:
             hint={
               company.kleinunternehmer
                 ? "Bis zum Vortag bleibt es beim Kleinunternehmer. Lag der Umsatz im Vorjahr über 25.000 €, gilt die Regelbesteuerung ab 1. Januar (§ 19 Abs. 1 UStG). Leer: ab heute."
-                : `Bis zum Vortag galt der Kleinunternehmer. Verschieben geht, solange ab dem früheren Tag nichts gebucht, festgeschrieben oder gemeldet ist; spätestens ${formatDate(regel.heute)}.`
+                : `Spätestens ${formatDate(regel.heute)}. Beim Verschieben zählt der frühere Wechseltag. Liegen Original und Storno samt Leistung ab diesem Tag, sperren sie ihn nicht. Gesendete Voranmeldungen sperren ihn weiterhin.`
             }
             error={error("regelbesteuerungAb")}
           >

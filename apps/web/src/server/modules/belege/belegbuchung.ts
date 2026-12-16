@@ -19,6 +19,7 @@ import { type openBooks, post } from "../buchhaltung/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
+import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { belegBuchungstag, belegBuchungstagIn } from "../umsatzsteuer/index.ts";
 import { zahlungGetrennt } from "./belegzahlung.ts";
@@ -134,8 +135,11 @@ export function belegZeilen(
   const totals = belegSummen(doc, amounts);
   // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten des Zeitraums und werden nicht
   // gebucht; der Beleg trägt die Differenz aus Aufwand und Zahlungen, und die steht je Steuersatz in den Beträgen. Gebucht
-  // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt.
+  // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt. Ein Privatanteil der Aufstellung ist
+  // der Anteil an der Differenz dieser Position (abrechnungPrivatteil); ein Guthaben trägt ihn negativ.
   if (doc.abrechnung) {
+    const privat = abrechnungPrivatteil(amounts, positionen);
+    if (privat.verschieden) throw new UserError(ABRECHNUNG_VERSCHIEDENE_ANTEILE);
     const spaeterAbrechnung = leistungNochNichtAusgefuehrt(doc, positionen);
     // Eigenes Konto und Kostenstellen gehen wie im regulären Pfad mit; mehrere Kontierungen hält buchungsreife.ts an
     const eineAbrechnung = einzigeKontierung(positionen, (p) => {
@@ -151,9 +155,7 @@ export function belegZeilen(
       doc.payment,
       vorsteuerAbzug,
       eigenesAbrechnungskonto,
-      // Der Privatanteil der Kostenpositionen gilt für die Aufstellung; seine Wirkung auf die Differenz ist in #3005
-      // entschieden und noch nicht umgesetzt — ein solcher Beleg hält beim Buchen an (buchungsreife.ts)
-      0,
+      privat.privatteil,
       doc.reverseCharge,
       doc.erstattetBezahltes,
       spaeterAbrechnung,
@@ -213,13 +215,13 @@ type Firma = Awaited<ReturnType<typeof openBooks>>;
 
 /**
  * Abziehbarer Anteil der Vorsteuer: Kleinunternehmer nie, sonst die Angabe am Beleg bzw. je Satz vor der Firmenvorgabe (#852);
- * ein Satz mit nicht abziehbaren Geschenken nie (§ 15 Abs. 1a UStG, #2474)
+ * ausgenommen Sätze ohne Abzug nach § 15 Abs. 1 Satz 2 oder Abs. 1a UStG
  */
 export function wirksameVorsteuer<A extends Amount>(
   firma: Firma,
   doc: Pick<Document, "vorsteuerAnteil">,
   amounts: readonly A[],
-  positionen: readonly Pick<Belegposition, "category" | "taxRate">[],
+  positionen: Parameters<typeof saetzeOhneVorsteuerabzug>[0],
 ) {
   const vorsteuerAnteil = abziehbarerAnteil(firma, doc.vorsteuerAnteil);
   const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);

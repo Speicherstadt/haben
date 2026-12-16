@@ -81,7 +81,8 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | `buchungen/journal.csv` | Journal, eine Zeile je Buchungszeile mit Konto, Kontoname, Soll, Haben, Steuerschlüssel und, bei Ist-Versteuerung an der Zahlung, der Bemessungsgrundlage; Gegenbuchungen verweisen auf die Ursprungsbuchung; bei einer GbR mit der Beteiligtennummer der Buchung oder ihrer [nachträglichen Zuordnung](gbr-kapitalkonten.md#nachträglich-zuordnen) |
 | `steuer/feststellung.csv` | Nur bei einer GbR mit gespeichertem Verteilungsschlüssel: Gewinn- oder Verlustanteil, Einlagen und Entnahmen je Gesellschafter, nach dem Vermerk der Anlage EÜR im abgegebenen Stand ([Feststellung](gbr-kapitalkonten.md#feststellung-für-die-gbr)) |
 | `bank/<IBAN>/umsaetze.csv` | Importierte Umsätze je Konto mit Originalbetrag, zugeordnetem und offenem Betrag sowie den Kennzeichnungen `Verrechnet` und `Dublette`. Bestätigte Dubletten haben einen offenen Betrag von 0 € |
-| `bank/zuordnungen.csv` | Zuordnungen zu Rechnungen, Belegen und Buchungen ohne Beleg; aufgehobene als Gegenzeile |
+| `bank/zuordnungen.csv` | Zuordnungen zu Rechnungen, Belegen und Direktbuchungen, aufgehobene als Gegenzeile |
+| `bank/belege/<Zuordnungs-ID>/` | Externe PDFs zu steuerfreien Direktbuchungen im Zahlungsjahr. Die ID steht in `bank/zuordnungen.csv`. |
 | `bank/verrechnungen.csv` | Nur wenn vorhanden: miteinander verrechnete gegenläufige Umsätze mit Notiz, ohne Buchung ([Bank](bank.md#gegenläufige-umsätze-verrechnen)); aufgehobene als Gegenzeile |
 | `bank/ausbuchungen.csv` | Nur wenn vorhanden: ausgebuchte Reste (Skonto gewährt und erhalten, Forderungsausfall); aufgehobene als Gegenzeile; bei Skonto zu einer Bareinnahme die Nummer im Kassenbuch |
 | `bank/importe.csv` | Importierte Auszugsdateien und Kontoabrufe mit SHA-256, Zeitraum, Salden und Hinweisen (die Dateien selbst speichert der Bankimport nicht) |

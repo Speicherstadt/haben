@@ -302,10 +302,12 @@ export const privatanteilDerVorschau = (f: Pick<DocumentFormState, "entnahmen" |
   f.entnahmen === null ? null : f.vorsteuerBeleg.prozentAmBeleg ? f.privateShareAmBeleg : 0;
 
 /**
- * Netto und Steuer je Satz ohne die Entnahmen, in Euro. Bei Fremdwährung teilt Haben die Euro-Beträge des Satzes nach dem
- * Netto laut Beleg wie der Server (inEuro, allocateSplitTax); ohne Kurs gibt es keine Vorschau
+ * Netto und Steuer je Satz ohne die Entnahmen, in Euro. Bei Fremdwährung wird nur für Sätze ohne verknüpfte
+ * Entnahmen nach dem Netto laut Beleg geteilt. Ohne Kurs gibt es keine Vorschau.
  */
-export function betrieblichJeSatz(f: Pick<DocumentFormState, "parsed" | "foreign" | "euroRows" | "entnahmen">): ({ net: Cents; tax: Cents } | null)[] {
+export function betrieblichJeSatz(
+  f: Pick<DocumentFormState, "parsed" | "foreign" | "euroRows" | "entnahmen" | "entnahmenInEuro">,
+): ({ net: Cents; tax: Cents } | null)[] {
   const { parsed, foreign, euroRows, entnahmen } = f;
   return parsed.map((p, index) => {
     const privat = entnahmen?.get(p.taxRate) ?? { net: 0, tax: 0 };
@@ -316,6 +318,8 @@ export function betrieblichJeSatz(f: Pick<DocumentFormState, "parsed" | "foreign
     }
     const euro = euroRows?.[index];
     if (!euro) return null;
+    const inEuro = f.entnahmenInEuro?.get(p.taxRate);
+    if (inEuro) return { net: euro.net - inEuro.net, tax: euro.tax - inEuro.tax };
     if (privat.net === 0 || p.net === 0) return { net: euro.net, tax: euro.tax };
     const [, privatNetto] = distribute(euro.net, [p.net - privat.net, privat.net]);
     const [, privatSteuer] = distribute(euro.tax, [euro.net - privatNetto!, privatNetto!]);

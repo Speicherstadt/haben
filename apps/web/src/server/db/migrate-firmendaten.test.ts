@@ -105,6 +105,8 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       const audit = await sql`select * from audit_log order by seq`;
       const { formate, spaeter } = await siegelFormate(sql);
       const [{ bestand }] = (await sql`select count(*)::int as bestand from seals where format = 0`) as unknown as [{ bestand: number }];
+      // Vor dem Verlauf der Regelbesteuerung (0499) kommen sechs Formate (0483, 0488, zweimal 0491, 0495 und 0497).
+      const formateVorVerlauf = 6;
       expect(audit.slice(0, before.audit.length)).toEqual(before.audit);
       expect(audit.slice(before.audit.length).map((a) => [a.table_name, a.action])).toEqual([
         ["journal_umstellung", "INSERT"],
@@ -114,10 +116,11 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ["audit_hash_since", "INSERT"],
         ...Array.from({ length: formate }, () => ["seal_formats", "INSERT"]),
         ...(bestand > 0 ? [["seal_documents", "INSERT"]] : []),
-        // Spätere Formate und Arten legt je eine eigene Migration an (siegelFormate)
-        ...Array.from({ length: spaeter }, () => ["seal_formats", "INSERT"]),
+        ...Array.from({ length: formateVorVerlauf }, () => ["seal_formats", "INSERT"]),
         ["kleinunternehmer_changes", "INSERT"],
         ["kleinunternehmer_changes", "INSERT"],
+        // Das nächste Format ist das der EU-Anzahlungen (0505).
+        ...Array.from({ length: spaeter - formateVorVerlauf }, () => ["seal_formats", "INSERT"]),
       ]);
       expect(await sql`select * from journal_entries order by id`).toEqual(before.entries.map((entry) => ({ ...entry, gbr_partner_number: null })));
       expect(await sql`select to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung' as value from journal_lines l order by id`).toEqual(before.lines);

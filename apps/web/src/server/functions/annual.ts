@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   AnnualError,
   annualOverview,
+  arbeitszimmerAufstellungVorhanden,
   berichtigung15aSchema,
   loescheBerichtigung15a,
   speichereBerichtigung15a,
@@ -55,6 +56,9 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       gbrKapital: gbr ? await gbrKapitalkonten(year, overview.euer.gewinn) : null,
       // Einlagen und Entnahmen ohne Gesellschafter an der Buchung, nachträglich zuzuordnen (#2540)
       gbrZuordnung: gbr ? await gbrOhneZuordnung(year) : null,
+      // Der Abruf der Jahresaufstellung hängt an der Datenlage, nicht an der Zahl der Anlage EÜR (#2934): ein Beleg auf
+      // Ziel steht im Journal und damit auf dem Blatt, in figures.arbeitszimmer erst mit der Zahlung (§ 11 EStG)
+      arbeitszimmerAufstellung: await arbeitszimmerAufstellungVorhanden(year),
       // Zeilen der Anlage EÜR aus derselben Fassung, die übermittelt wird: Der Ausschluss der Tagespauschale fällt
       // aus der Zeile und nicht nur aus der Summe (#3151)
       euerRows: euerZeilenFuerListe(overview.euer),
