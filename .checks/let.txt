@@ -350,7 +350,6 @@
 1 apps/web/src/server/modules/belege/extraction-openai.ts let text
 1 apps/web/src/server/modules/belege/extraction-queue.ts let count
 1 apps/web/src/server/modules/belege/extraction-schema.ts let ohneVorzeichen
-1 apps/web/src/server/modules/belege/extraction-schema.ts let zeilenBrauchbar
 1 apps/web/src/server/modules/belege/extraction.ts let result
 1 apps/web/src/server/modules/belege/inbox-imap.ts let lock
 1 apps/web/src/server/modules/belege/inbox-imap.ts let start

@@ -168,7 +168,7 @@ export const nullPosition = (line: { valid: boolean; quantity: number; unitPrice
 
 export function toLineState(line: EditorLine): LineState {
   return {
-    key: nextKey++,
+    key: newLineKey(),
     description: line.description,
     detail: line.detail ?? "",
     itemNumber: line.itemNumber ?? "",
@@ -188,7 +188,7 @@ export function toLineState(line: EditorLine): LineState {
 
 /** Leere Zeile mit Einheit und Satz der letzten */
 export const emptyLine = (unit: string, taxRate: 1900 | 700 | 0): LineState => ({
-  key: nextKey++,
+  key: newLineKey(),
   description: "",
   detail: "",
   itemNumber: "",

@@ -96,7 +96,19 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     currencyValid;
   // § 13b: gezahlt wird netto, die Steuer geht ans Finanzamt
   const gross = valid ? parsed.reduce((s, p) => s + p.net + (reverseCharge ? 0 : p.tax), 0) : null;
-  const rest = valid ? restZumBeleg(parsed, gesamtText, Boolean(reverseCharge)) : null;
+  // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten und stehen gegen die
+  // Kostensumme, der Betrag des Belegs gegen den Saldo. Zwei Proben, jede gegen ihre eigene Bezugsgröße — die eine
+  // ersetzt nicht die andere, und der Betrag muss nicht auf die Kostensumme gesetzt werden.
+  const abrechnung = data.document.abrechnung ?? null;
+  const restKosten = abrechnung && gross !== null ? Math.abs(gross) - abrechnung.kostensumme : null;
+  const gesamtBeleg = gesamtLautBeleg(gesamtText);
+  // Der erwartete Betrag trägt das Vorzeichen der Abrechnung: Ein Guthaben ist negativ, und ein eingetragener Betrag mit
+  // dem falschen Vorzeichen weicht ab, statt als derselbe Betrag durchzugehen (#3212). Die Richtung kommt aus dem Saldo
+  // im Merker, nicht aus `abrechnung.betrag`: Den Betrag überschreibt die Maske beim Speichern mit dem Eingabewert
+  // (`documentInput`), der Saldo bleibt stehen — so steht die Probe nach dem Neuladen wieder da.
+  const saldoSoll = abrechnung ? abrechnung.saldo : null;
+  const restBetrag = saldoSoll !== null && typeof gesamtBeleg === "number" ? gesamtBeleg - saldoSoll : null;
+  const rest = abrechnung ? restKosten : valid ? restZumBeleg(parsed, gesamtText, Boolean(reverseCharge)) : null;
   // Fremdwährung: dieselbe Umrechnung wie beim Speichern, damit die Vorschau mit dem Gebuchten übereinstimmt
   const euroRows =
     valid && foreign && rate
@@ -121,6 +133,12 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     rate,
     gross,
     rest,
+    abrechnung,
+    saldoSoll,
+    restBetrag,
+    // Der Betrag, den der Beleg trägt: bei einer Abrechnung die Differenz (auch die im Feld eingetragene), sonst die Summe
+    // der Positionen
+    belegBetrag: abrechnung ? (typeof gesamtBeleg === "number" ? gesamtBeleg : abrechnung.betrag) : gross,
     euroRows,
     euroGross,
     looksLikeReverseCharge,
@@ -160,6 +178,8 @@ function customRateError(rate: number, reverseCharge: string | null, foreign: bo
 /** Fehler, die nur das Buchen anhalten; ein Entwurf speichert ohne Kategorie und mit Rest */
 export const NUR_BEIM_BUCHEN = (positionen: readonly { key: number }[], gelesenOhnePosition: readonly BasisPoints[] = []) => [
   "rest",
+  // Abrechnung über einen Zeitraum (#3005): der Betrag gegen den Saldo laut Beleg
+  "abrechnung",
   ...positionen.map((p) => `position-kategorie-${p.key}`),
   // Ein gelesener Satz ohne Position bleibt mit der Auslesung gespeichert; ein getippter ginge beim Speichern verloren
   ...gelesenOhnePosition.map(ohnePositionSchluessel),
@@ -227,7 +247,14 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
       saetzeOhnePosition(rowState, Boolean(f.reverseCharge)).map((satz) => [ohnePositionSchluessel(satz), ohnePositionFehler(satz, steuerLautBeleg[satz])]),
     ),
     gesamt: gesamtLautBeleg(gesamt) === undefined ? BETRAG_FEHLER : null,
-    rest: restFehler(rest, gesamtLautBeleg(gesamt) ?? 0, figures.foreign ? figures.currencyCode : null),
+    rest: figures.abrechnung
+      ? kostenFehler(rest, figures.abrechnung.kostensumme, figures.foreign ? figures.currencyCode : null)
+      : restFehler(rest, gesamtLautBeleg(gesamt) ?? 0, figures.foreign ? figures.currencyCode : null),
+    // Zweite Probe einer Abrechnung: Der Betrag des Belegs ist der Saldo, den der Beleg nennt (#3005)
+    abrechnung:
+      figures.abrechnung && figures.saldoSoll !== null
+        ? betragFehler(figures.restBetrag, figures.saldoSoll, figures.foreign ? figures.currencyCode : null)
+        : null,
     vorsteuer: f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
   };
 }
@@ -248,6 +275,31 @@ function restFehler(rest: Cents | null, gesamt: Cents, waehrung: string | null):
 }
 
 /**
+ * Die Probe der Positionen gegen die Kosten des Zeitraums (#3005): Bei einer Abrechnung sind die Positionen die Aufstellung
+ * der Kosten, nicht die Buchungsgrundlage, und die Kostensumme nennt der Beleg. Die Meldung nennt deshalb die Kosten und
+ * nicht das Gesamt laut Beleg — „zu viel verteilt" allein ließe offen, wogegen es geprüft wurde.
+ */
+function kostenFehler(rest: Cents | null, kostensumme: Cents, waehrung: string | null): string | null {
+  if (rest === null || rest === 0) return null;
+  const zeige = (cents: Cents) => (waehrung ? `${formatDecimal(cents)} ${waehrung}` : formatEuro(cents));
+  const betrag = zeige(Math.abs(rest));
+  const positionen = zeige(kostensumme + rest);
+  return rest < 0
+    ? `${betrag} sind noch nicht verteilt: die Positionen ergeben ${positionen}, die Kosten des Zeitraums ${zeige(kostensumme)}. Trag eine Position dafür ein.`
+    : `${betrag} zu viel verteilt: die Positionen ergeben ${positionen}, die Kosten des Zeitraums ${zeige(kostensumme)}. Korrigiere die Positionen.`;
+}
+
+/**
+ * Die Probe des Betrags gegen den Saldo (#3005): Der Beleg trägt die Differenz aus Aufwand und Zahlungen, also den Saldo,
+ * den er selbst nennt. Weicht der eingetragene Betrag ab, hält das Buchen an; die Positionen bleiben davon unberührt.
+ */
+function betragFehler(rest: Cents | null, saldoSoll: Cents, waehrung: string | null): string | null {
+  if (rest === null || rest === 0) return null;
+  const zeige = (cents: Cents) => (waehrung ? `${formatDecimal(cents)} ${waehrung}` : formatEuro(cents));
+  return `Der Betrag ist ${zeige(saldoSoll + rest)}, der Saldo laut Abrechnung ${zeige(saldoSoll)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
+}
+
+/**
  * Kurs, den das Formular speichert: keinen, solange der beim Öffnen übernommene USt-Kurs unverändert im Feld steht. Der
  * Server ermittelt ihn dann neu; hat Haben den Beleg inzwischen auf einen anderen Kurs umgestellt (neuer Kurs, Monat der
  * Leistung), würde der alte sonst als eigener Kurs gespeichert (#2138). Wie der Rechnungseditor, der einen USt-Kurs gar
@@ -261,8 +313,9 @@ export function kursFuerSpeichern(f: Pick<DocumentFields, "exchangeRate" | "exch
 /** Was saveDocument als Beleg bekommt */
 export function documentInput(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures) {
   const { exchangeRate, assetMethod } = f;
-  const { parsed, foreign, gross, category } = figures;
+  const { parsed, foreign, gross, belegBetrag, abrechnung, category } = figures;
   const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis);
+  const gesamt = gesamtLautBeleg(rowState.gesamt);
   return {
     supplierName: f.supplierName,
     supplierUstId: f.supplierUstId,
@@ -280,7 +333,7 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
     note: f.note,
     vorsteuerAnteil: parseVorsteuerAnteil(f.vorsteuerAnteil),
     // Nur an einer Gutschrift über die Bank sinnvoll; sonst schickt der Editor immer „nein“ (#786)
-    erstattetBezahltes: gross !== null && gross < 0 && f.payment === "bank" ? f.erstattetBezahltes : false,
+    erstattetBezahltes: belegBetrag !== null && belegBetrag < 0 && f.payment === "bank" ? f.erstattetBezahltes : false,
     // Nur für den Satz, dem der Haken gilt (#696); ohne eigenen Satz oder mit einem anderen schickt der Editor „nein“
     averageTaxRateApplies: averageRateConfirmed(
       f.confirmedRate,
@@ -314,11 +367,17 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
         ...saetzeOhnePosition(rowState, Boolean(f.reverseCharge)).filter((satz) => !rowState.steuerLautBeleg[satz]?.trim()),
       ]),
     ].filter((satz) => !parsed.some((p) => p.taxRate === satz)),
+    // Abrechnung über einen Zeitraum (#3005): Der Merker geht mit, die Beträge rechnet der Server aus der Differenz im
+    // Verhältnis der Kostenpositionen — die Positionen sind die Aufstellung, nicht die Buchungsgrundlage. Der im Feld
+    // geänderte Betrag ist der Betrag des Merkers; sonst buchte der Server den alten (#3212).
+    abrechnung: abrechnung && typeof gesamt === "number" ? { ...abrechnung, betrag: gesamt } : abrechnung,
     // Je Satz die Steuer wie gerechnet bzw. laut Beleg; bei § 13b rechnet Haben sie aus dem Netto
-    amounts: parsed.map((p) =>
-      foreign
-        ? { taxRate: p.taxRate, net: 0, tax: 0, originalNet: p.net, originalTax: f.reverseCharge ? null : p.tax, vorsteuerAnteil: p.vorsteuerAnteil }
-        : { taxRate: p.taxRate, net: p.net, tax: p.tax, vorsteuerAnteil: p.vorsteuerAnteil },
-    ),
+    amounts: abrechnung
+      ? []
+      : parsed.map((p) =>
+          foreign
+            ? { taxRate: p.taxRate, net: 0, tax: 0, originalNet: p.net, originalTax: f.reverseCharge ? null : p.tax, vorsteuerAnteil: p.vorsteuerAnteil }
+            : { taxRate: p.taxRate, net: p.net, tax: p.tax, vorsteuerAnteil: p.vorsteuerAnteil },
+        ),
   };
 }

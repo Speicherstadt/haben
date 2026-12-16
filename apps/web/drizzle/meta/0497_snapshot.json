@@ -1,5 +1,5 @@
 {
-  "id": "c91be244-07c1-4f7b-a0b6-a152af9c96ed",
+  "id": "0959d9de-84d2-4558-ab6a-6a6c056ae17d",
   "prevId": "0503eeba-4bce-4c2b-8c89-2c1d4533457b",
   "version": "7",
   "dialect": "postgresql",
@@ -8117,6 +8117,12 @@
         "stated_gross": {
           "name": "stated_gross",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "abrechnung": {
+          "name": "abrechnung",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

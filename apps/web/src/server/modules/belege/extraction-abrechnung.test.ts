@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { formatEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { EXTRACTION_INSTRUCTIONS, toFields, type Extraction } from "./extraction-schema.ts";
+import { abrechnungBetraege } from "./extraction-abrechnung.ts";
+import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
  * Abrechnung über einen Zeitraum (#3005): In Haben sind Vorauszahlungen und Abschläge schon beim Bezahlen Aufwand
@@ -256,7 +257,21 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
   it("die Anweisung lässt das Modell die drei Zeilen vortragen statt zwischen ihnen zu entscheiden", () => {
     expect(EXTRACTION_INSTRUCTIONS).toContain("trage die Zeilen in abrechnung ein");
     expect(EXTRACTION_INSTRUCTIONS).toContain("Als betraege und als brutto nimm bei einer solchen Abrechnung den Saldo, nicht die Kosten");
-    expect(EXTRACTION_INSTRUCTIONS).toContain("Die Kosten stehen nur in abrechnung, sonst zählen die Abschläge doppelt");
+  });
+
+  it("die Anweisung lässt die Kostenzeilen in positionen stehen (#3005)", () => {
+    // Befund t_916da06b: Die Anweisung verlangte „setze positionen auf null“. Das Modell befolgte sie, die Abrechnung
+    // stand ohne Aufstellung da, und die Kostenprobe sperrte das Buchen. Die Kostenzeilen gehören nach positionen;
+    // null bleibt nur für den Beleg, der keine Kostenart einzeln nennt. Die Zeilen sind die Aufstellung, der Saldo
+    // bleibt der Betrag des Belegs (#3005, extraction-positionen.ts).
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Die Kostenzeilen trägst du trotzdem in positionen ein");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Netto plus Steuer der Zeilen muss den Aufwand ergeben");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Nennt der Beleg nur eine Kostensumme ohne einzelne Kostenarten, setze positionen auf null");
+    expect(EXTRACTION_INSTRUCTIONS).not.toContain("und setze positionen auf null: Die Kosten stehen nur in abrechnung");
+    // Anweisung und Feldbeschreibung gehen beide ans Modell; sie müssen dasselbe sagen
+    const beschreibung = extractionSchema.shape.positionen.description ?? "";
+    expect(beschreibung).toContain("bei einer Abrechnung");
+    expect(beschreibung).toContain("Kostenzeilen des Zeitraums");
   });
 
   it("die Anweisung nimmt bei einer Abrechnung den Haken aus dem Spiel und nennt den Storno", () => {
@@ -404,6 +419,34 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     });
     expect(betrag(felder)).toBe("11,11\u00a0€");
     expect(felder.amounts.map((a) => a.taxRate)).toEqual([1900, 700, 0]);
+  });
+
+  it("rundet die Vorsteuer je Satz einmal, nicht je Kostenposition", () => {
+    // Zehn Betragszeilen zu 19 % sind die Kosten des Zeitraums (Aufwand 1.190,00 €), die Differenz beträgt 100,00 €: Je
+    // Zeile gerundet ergäben sich 10 × 0,16 € = 16,00 € Vorsteuer, auf der Summe des Satzes sind es 15,97 € (#3212). Eine
+    // einzige Zeile trägt den Fall nicht: Dann rechnet Haben Netto und Steuer aus dem Betrag selbst und berührt die
+    // Gruppierung in `alsBetraege` gar nicht (#3212, Gegenprobe des Prüfers).
+    const felder = toFields({
+      ...base,
+      betraege: Array.from({ length: 10 }, () => ({ steuersatz: "19" as const, netto: "100.00", steuer: "19.00" })),
+      brutto: "100.00",
+      abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
+    });
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
+    expect(betrag(felder)).toBe("100,00\u00a0€");
+  });
+
+  it("abrechnungBetraege teilt dieselben zehn Positionen und rundet je Satz einmal", () => {
+    // Weg von beleg-eingabe.ts: Die Kostenpositionen zu 19 % stehen gegen den Merker mit der Differenz von 100,00 €; die
+    // Betragszeilen selbst sind hier je Position 100,00 € netto plus 19,00 € Steuer (dieselben zehn Zeilen wie oben).
+    const felder = toFields({
+      ...base,
+      betraege: Array.from({ length: 10 }, () => ({ steuersatz: "19" as const, netto: "100.00", steuer: "19.00" })),
+      brutto: "100.00",
+      abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
+    });
+    const kosten = Array.from({ length: 10 }, () => ({ taxRate: 1900, net: 10_000, tax: 1_900 }));
+    expect(abrechnungBetraege(kosten, felder.abrechnung!)).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
   });
 
   it("sind die Zeilen weder Betrag noch Aufwand, bleibt die Auslesung stehen", () => {

@@ -39,12 +39,14 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     vorgabe,
   );
   const ansicht = formularansicht(original, positionen);
-  const alsPositionen = ansicht.splits.length > 0;
+  // Eine Abrechnung behält ihre Kostenpositionen auch dann als Positionen, wenn sich daraus eine einzige Kategorie ergäbe:
+  // mit dem Merker daneben wären es sonst keine Kostenpositionen mehr (#3005)
+  const alsPositionen = ansicht.splits.length > 0 || original.abrechnung !== null;
   const fremd = original.currency !== "EUR";
   // Eine Aufteilung des bisherigen Formulars in Fremdwährung hat kein Netto laut Beleg; als Positionen ergäbe sie 0, als
   // Aufteilung bleibt sie wie gespeichert neben den Beträgen je Satz
   const alsAufteilung = fremd && ansicht.splits.some((p) => p.originalNet === null);
-  const zeilen = ansicht.splits.map((p) => ({
+  const zeilen = (original.abrechnung !== null ? positionen : ansicht.splits).map((p) => ({
     category: p.category as ExpenseCategory,
     ownAccountId: p.ownAccountId,
     kost1Id: p.kost1Id,
@@ -83,6 +85,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     })),
     splits: alsAufteilung ? zeilen : [],
     positions: alsAufteilung ? [] : zeilen,
+    abrechnung: original.abrechnung,
   };
 }
 
