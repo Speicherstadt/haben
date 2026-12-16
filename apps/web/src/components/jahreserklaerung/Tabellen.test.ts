@@ -142,6 +142,21 @@ describe("UstTabelle: Berichtigung nach § 15a (#3144)", () => {
     expect(zurueck).toMatch(/mono">\s*359</);
   });
 
+  it("zeigt Haupt- und Hilfsumsatz neben der Berichtigung nach § 15a", () => {
+    const figures = { ...data.ust.figures, kz48Zeile47: 150_00, kz48Zeile47Nummern: "8 a", kz48Zeile49: 100_00, kz48Zeile49Vorschrift: "4 Nr. 9 a" };
+    const mitUmsaetzen = { ...data, ust: { ...data.ust, figures, berichtigung15a } } as Data;
+    const { gruppe } = teile(renderToStaticMarkup(createElement(UstTabelle, { data: mitUmsaetzen })));
+    const haupt = zeile(gruppe, "Steuerfreie Umsätze im Gesamtumsatz");
+    expect(haupt).toContain("§ 4 Nr. 9 a");
+    expect(haupt).toMatch(/mono">\s*240</);
+    expect(haupt).toContain("100,00");
+    const hilfs = zeile(gruppe, "Steuerfreie Umsätze ohne Vorsteuerabzug");
+    expect(hilfs).toContain("§ 4 Nr. 8 a");
+    expect(hilfs).toMatch(/mono">\s*287</);
+    expect(hilfs).toContain("150,00");
+    expect(zeile(gruppe, "Zurückzuzahlende Vorsteuer")).toContain("22.250,00");
+  });
+
   it("nennt im Kopf des Blocks, was eingetragen ist", () => {
     expect(mit()).toMatch(/1\.200,00\s€ abziehbar, 22\.250,00\s€ zurückzuzahlen/);
   });
