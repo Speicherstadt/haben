@@ -29,12 +29,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
       ["Abholung", "http://192.168.1.20:5678/abholung"],
       ["Bestellungen", "https://n8n.example.de/webhook/bestellungen"],
     ]);
-    expect(await pages.getCustomPage(bestellungen.id)).toMatchObject({ name: "Bestellungen", openInNewTab: false });
+    expect(await pages.getCustomPage(bestellungen.id)).toMatchObject({ name: "Bestellungen", position: "dahinter", openMode: "haben" });
 
     // #636: je Seite einstellbar, ob der Menüeintrag einen neuen Tab öffnet
-    const paperless = await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url, openInNewTab: true });
-    expect(paperless.openInNewTab).toBe(true);
-    expect((await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url })).openInNewTab).toBe(false);
+    const paperless = await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url, openMode: "tab" });
+    expect(paperless.openMode).toBe("tab");
+    expect((await pages.updateCustomPage(actor, bestellungen.id, { name: "Bestellungen", url: bestellungen.url })).openMode).toBe("haben");
 
     await pages.deleteCustomPage(actor, bestellungen.id);
     expect(await pages.getCustomPage(bestellungen.id)).toBeNull();
@@ -42,6 +42,16 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
     const log = await sql<{ action: string; actor: string }[]>`select action, actor from audit_log where table_name = 'custom_pages' order by seq`;
     expect(log.map((row) => row.action)).toEqual(["INSERT", "INSERT", "UPDATE", "UPDATE", "UPDATE", "DELETE"]);
     expect(log.every((row) => row.actor === actor)).toBe(true);
+  });
+
+  it("speichert die Position und das Öffnen im selben Tab auch beim Bearbeiten", async () => {
+    const input = { name: "Portal", url: "https://portal.example/" };
+    const portal = await pages.createCustomPage(actor, { ...input, openMode: "hier", position: "davor" });
+    expect(await pages.getCustomPage(portal.id)).toMatchObject({ openMode: "hier", position: "davor" });
+    await pages.updateCustomPage(actor, portal.id, { ...input, openMode: "hier", position: "dahinter" });
+    expect(await pages.listCustomPages()).toMatchObject([{ ...input, openMode: "hier", position: "dahinter" }]);
+    expect(pages.customPageInputSchema.safeParse({ ...input, position: "oben" }).success).toBe(false);
+    expect(pages.customPageInputSchema.safeParse({ ...input, openMode: "neu" }).success).toBe(false);
   });
 
   it("weist ungültige Eingaben mit deutscher Meldung ab", async () => {

@@ -79,7 +79,7 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     // Zeichen der Firma (#504), getrennt von der Beleggestaltung; das Logo nur auf ausdrückliche Wahl
     zeichen: company ? navMark({ color: company.navColor, logo: company.navLogo }, logo?.sha256 ?? null) : null,
     // Eigene Seiten (#199) als Menüeinträge des Inhabers, ebenfalls erst nach der Anmeldung
-    eigeneSeiten: eigeneSeiten.map(({ id, name, url, openInNewTab }) => ({ id, name, url, openInNewTab })),
+    eigeneSeiten: eigeneSeiten.map(({ id, name, url, position, openMode }) => ({ id, name, url, position, openMode })),
     // Menüpunkt SV-Meldeportal erst mit dem ersten Mitarbeiter; die Steuerberatung hat ihre eigene Navigation
     hatMitarbeiter,
     // Bereiche ohne Menüpunkt und Erinnerung an die Fragen zur Einrichtung (#266); die Steuerberatung hat ihre eigene Navigation

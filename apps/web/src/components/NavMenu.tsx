@@ -8,6 +8,7 @@ import { aktiverNavLink, type EigeneSeiteNav as EigeneSeite, type NavGroup, type
 import { releaseNotesUrl } from "../lib/release-notes.ts";
 import { STEUERBERATUNG_START } from "../lib/rollen.ts";
 import { BetreiberAngaben } from "./BetreiberAngaben.tsx";
+import { EigeneSeiteLink } from "./EigeneSeiteLink.tsx";
 import { FirmaListe, FirmaWechsler, ZumFirmenportal } from "./FirmaWechsler.tsx";
 import { Icon } from "./Icon.tsx";
 import { Kuerzel } from "./Kuerzel.tsx";
@@ -103,20 +104,36 @@ function NavEintrag({ link, gruppen }: { link: NavLink; gruppen: readonly NavGro
   );
 }
 
-function EigeneSeitenLinks({ seiten }: { seiten: readonly EigeneSeite[] }) {
-  return seiten.map((seite) =>
-    // Seiten, die das Einbetten verbieten, öffnen in einem neuen Tab (#636); noreferrer wie der Rahmen
-    seite.openInNewTab ? (
-      <NewTabLink key={seite.id} href={seite.url} className="nav-link">
-        <Icon name="external" />
-        {seite.name}
-      </NewTabLink>
-    ) : (
-      <Link key={seite.id} to="/seiten/$id" params={{ id: seite.id }} className="nav-link">
-        <Icon name="embed" />
-        {seite.name}
-      </Link>
-    ),
+interface EigeneSeitenProps {
+  seiten: readonly EigeneSeite[];
+  position: EigeneSeite["position"];
+  leiste?: { pathname: string; open: FlyoutWeg | null; onOpen: (weg: FlyoutWeg) => void; onClose: () => void };
+}
+
+function EigeneSeiten({ seiten, position, leiste }: EigeneSeitenProps) {
+  const gruppe = seiten.filter((seite) => seite.position === position);
+  if (!gruppe.length) return null;
+  const davor = position === "davor";
+  const label = davor ? "Eigene Seiten vor der Navigation" : "Eigene Seiten";
+  const links = gruppe.map((seite) => <EigeneSeiteLink key={seite.id} seite={seite} imMenue />);
+  if (leiste) {
+    const { pathname, ...flyout } = leiste;
+    const aktiv = gruppe.some((seite) => pathname === `/seiten/${seite.id}`);
+    return (
+      <NavFlyout label={label} icon={davor ? "link" : "embed"} active={aktiv} {...flyout}>
+        {links}
+      </NavFlyout>
+    );
+  }
+  return (
+    <div className="nav-group" role="group" aria-label={label}>
+      {!davor && (
+        <div className="nav-group-label" aria-hidden="true">
+          Eigene Seiten
+        </div>
+      )}
+      {links}
+    </div>
   );
 }
 
@@ -184,6 +201,7 @@ function NavRailBody({
           </NavFlyout>
         )
       )}
+      <EigeneSeiten seiten={eigeneSeiten} position="davor" leiste={{ pathname, ...flyout("eigene-seiten-davor") }} />
       <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link nav-rail-link nav-tip-anker" aria-label="Übersicht" activeOptions={{ exact: true }}>
         <Icon name="overview" />
         <NavTip>Übersicht</NavTip>
@@ -202,11 +220,7 @@ function NavRailBody({
           ))}
         </NavFlyout>
       ))}
-      {eigeneSeiten.length > 0 && (
-        <NavFlyout label="Eigene Seiten" icon="embed" active={pathname.startsWith("/seiten/")} {...flyout("eigene-seiten")}>
-          <EigeneSeitenLinks seiten={eigeneSeiten} />
-        </NavFlyout>
-      )}
+      <EigeneSeiten seiten={eigeneSeiten} position="dahinter" leiste={{ pathname, ...flyout("eigene-seiten") }} />
       <div className="nav-spacer" />
       <div className="nav-foot nav-foot-rail">
         {inhaber && (
@@ -261,6 +275,7 @@ function NavExpandedBody({
     <>
       {/* Firma wechseln (#504), mit HABEN_FIRMENPORTAL_URL stattdessen der Link „Zum Firmenportal“; sonst nur mit anderen Firmen. Als Erstes im rollenden Menü */}
       {firmenportal ? <ZumFirmenportal url={firmenportal} /> : firmen.length > 0 && <FirmaWechsler andere={firmen} />}
+      <EigeneSeiten seiten={eigeneSeiten} position="davor" />
       <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link" activeOptions={{ exact: true }}>
         <Icon name="overview" />
         <span className="nav-collapse-label">Übersicht</span>
@@ -275,15 +290,7 @@ function NavExpandedBody({
           ))}
         </div>
       ))}
-      {/* Eigene Seiten (#199): Seiten außerhalb von Haben, unter Einstellungen angelegt */}
-      {eigeneSeiten.length > 0 && (
-        <div className="nav-group" role="group" aria-label="Eigene Seiten">
-          <div className="nav-group-label" aria-hidden="true">
-            Eigene Seiten
-          </div>
-          <EigeneSeitenLinks seiten={eigeneSeiten} />
-        </div>
-      )}
+      <EigeneSeiten seiten={eigeneSeiten} position="dahinter" />
       <div className="nav-spacer" />
       <div className="nav-foot">
         <div className="nav-user">
