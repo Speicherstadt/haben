@@ -36,12 +36,10 @@ const pflicht = (name: string, compose?: string) => ({
     issue.input === undefined ? `fehlt: ${compose ? `${compose} in .env` : name} oder ${name}_FILE (docs/installation-konfiguration.md)` : undefined,
 });
 
+const apiAdresseOderLeer = z.union([z.literal(""), z.string().url()]).optional();
 // Andere Anbieteradressen für nachgebaute Dienste in Tests.
 const testAdresse = z.string().url().optional().meta({ intern: true });
-const testAdresseOderLeer = z
-  .union([z.literal(""), z.string().url()])
-  .optional()
-  .meta({ intern: true });
+const testAdresseOderLeer = apiAdresseOderLeer.meta({ intern: true });
 const schalter = z
   .enum(["true", "false"])
   .default("false")
@@ -182,8 +180,8 @@ export const envSchema = z
       ebene: "instanz",
       description: "Zusätzliche Felder als JSON-Objekt für den OpenAI-kompatiblen Dienst. Haben setzt model, messages und stream selbst.",
     }),
-    LEXOFFICE_API_URL: testAdresseOderLeer,
-    SEVDESK_API_URL: testAdresseOderLeer,
+    LEXOFFICE_API_URL: apiAdresseOderLeer.meta({ ebene: "betreiber", description: "Andere Basis-URL der Lexware-Office-API." }),
+    SEVDESK_API_URL: apiAdresseOderLeer.meta({ ebene: "betreiber", description: "Andere Basis-URL der sevDesk-API." }),
     FASTBILL_API_URL: testAdresseOderLeer,
     MOCO_API_URL: testAdresseOderLeer,
     ENABLE_BANKING_APP_ID: z.string().optional().meta({ ebene: "betreiber", description: "Application ID für den Abruf über Enable Banking." }),

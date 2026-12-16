@@ -216,6 +216,16 @@
         "description": "Zusätzliche Felder als JSON-Objekt für den OpenAI-kompatiblen Dienst. Haben setzt model, messages und stream selbst.",
         "type": "string"
       },
+      "LEXOFFICE_API_URL": {
+        "ebene": "betreiber",
+        "description": "Andere Basis-URL der Lexware-Office-API.",
+        "anyOf": [{ "type": "string", "const": "" }, { "type": "string", "format": "uri" }]
+      },
+      "SEVDESK_API_URL": {
+        "ebene": "betreiber",
+        "description": "Andere Basis-URL der sevDesk-API.",
+        "anyOf": [{ "type": "string", "const": "" }, { "type": "string", "format": "uri" }]
+      },
       "ENABLE_BANKING_APP_ID": { "ebene": "betreiber", "description": "Application ID für den Abruf über Enable Banking.", "type": "string" },
       "ENABLE_BANKING_KEY": { "ebene": "betreiber", "geheim": true, "description": "Privater PEM-Schlüssel für Enable Banking.", "type": "string" },
       "ENABLE_BANKING_KEY_FILE": { "ebene": "betreiber", "description": "Pfad zur PEM-Datei anstelle von ENABLE_BANKING_KEY.", "type": "string" },

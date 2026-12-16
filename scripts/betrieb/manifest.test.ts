@@ -23,9 +23,19 @@ test("jeder öffentliche Eintrag hat eine Ebene und einen Hinweis, interne Varia
       });
     }
   }
-  expect(Object.keys(env.properties).filter((name) => /_API_URL$|_TOKEN_URL$/.test(name))).toEqual([]);
+  expect(Object.keys(env.properties).filter((name) => /_TOKEN_URL$/.test(name))).toEqual([]);
   for (const name of ["ERIC_DOWNLOAD_URL", "ELSTER_SIMULIERT_DAUER_MS", "HABEN_COMMIT", "PDF_WORKER_PATH", "ERIC_WORKER_PATH"]) {
     expect(env.properties).not.toHaveProperty(name);
+  }
+});
+
+test("die dokumentierten API-Adressen für Betreiber bleiben von Testadressen getrennt", () => {
+  const { properties } = manifest().env;
+  for (const name of ["LEXOFFICE_API_URL", "SEVDESK_API_URL"]) {
+    expect(properties[name], name).toMatchObject({ ebene: "betreiber", anyOf: [{ const: "" }, { type: "string", format: "uri" }] });
+  }
+  for (const name of ["FASTBILL_API_URL", "MOCO_API_URL", "VIVID_API_URL", "ENABLE_BANKING_API_URL", "STRIPE_API_URL", "PAYPAL_API_URL", "EBAY_API_URL"]) {
+    expect(properties).not.toHaveProperty(name);
   }
 });
 
