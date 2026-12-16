@@ -229,3 +229,24 @@ it("meldet, wenn eine korrigierte Belegsteuer die 90-%-Grenze verschieben würde
   expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual([]);
   expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/Rundung/);
 });
+
+it.each([
+  // 165,09 € brutto × 95 % = 156,84 € privat. 26,36 € Steuer × 95 % = 25,04 €. Betrieblich bleiben 8,25 € ohne Vorsteuer.
+  [15_000, 2_850, "95", 693, 132, [1900]],
+  // 220,13 € brutto × 90 % = 198,12 € privat. 35,15 € Steuer × 90 % = 31,64 €. An der Grenze sind 3,51 € abziehbar.
+  [20_000, 3_800, "90", 1_850, 351, []],
+] as const)(
+  "zeigt bei Hardware zu %i Cent netto in USD die betrieblichen Eurobeträge wie beim Buchen (#2078)",
+  (net, tax, prozent, restNetto, restSteuer, aus) => {
+    const f = felder("USD");
+    const [p] = positionenAusDetail([{ ...gespeichert("hardware", 1900, net, tax), originalNet: net }], [], true, "brutto");
+    const z = zeilen([p!, neuerAnteil(p!.key, 999, prozent, 1900)]);
+    const zahlen = documentFigures(f, z, data, false);
+    const input = documentInputSchema.parse(documentInput(f, z, zahlen));
+    const euro = betraegeDerEingabe(input).map((a, i) => ({ ...a, ...zahlen.euroRows![i]! }));
+    const [betrieb] = positionenDerEingabe(input, euro);
+    expect(betrieb).toMatchObject({ net: restNetto, tax: restSteuer });
+    expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual(aus);
+    expect(betrieblichJeSatz(zahlen)).toEqual([{ net: restNetto, tax: restSteuer }]);
+  },
+);
