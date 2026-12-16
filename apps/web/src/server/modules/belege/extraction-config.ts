@@ -106,6 +106,8 @@ function storedConfig(env: ExtractionEnv, stored: StoredExtractionConfig): Extra
   if (stored.provider === "anthropic") {
     return stored.apiKey ? { provider: "anthropic", model: ANTHROPIC_MODEL, apiKey: stored.apiKey } : null;
   }
+  // OpenAI und OpenRouter verlangen einen Schlüssel; ohne ihn ist der Zugang unvollständig und die Auslesung aus
+  if ((stored.provider === "openai" || stored.provider === "openrouter") && !stored.apiKey) return null;
   const vorgabe = STORED_PROVIDER_ENDPOINTS[stored.provider];
   // OpenAI und OpenRouter haben eine feste Adresse; nur Ollama und ein eigener Dienst nehmen eine eigene
   const endpoint = stored.provider === "openai" || stored.provider === "openrouter" ? vorgabe : (stored.endpoint ?? vorgabe);

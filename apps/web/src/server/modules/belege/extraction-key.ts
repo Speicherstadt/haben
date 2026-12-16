@@ -49,18 +49,25 @@ const modelSchema = z
   .max(200, "Ein Modellname hat höchstens 200 Zeichen.")
   .refine((value) => !/\s/.test(value), "Ein Modellname enthält keine Leerzeichen.");
 
+/** Nur http(s) ohne Zugangsdaten, Query oder Fragment: solche Adressen landen im Klartext im Audit-Log */
+function httpUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 const endpointSchema = z
   .string()
   .trim()
   .max(KEY_MAX, `Eine Adresse hat höchstens ${KEY_MAX} Zeichen.`)
+  .refine((value) => httpUrl(value) !== null, "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.")
   .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "http:" || url.protocol === "https:";
-    } catch {
-      return false;
-    }
-  }, "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.");
+    const url = httpUrl(value);
+    return !url || (!url.username && !url.password && !url.search && !url.hash);
+  }, "Die Adresse enthält keine Zugangsdaten, keine Query und kein Fragment; den Schlüssel trägst du im Schlüsselfeld ein.");
 
 const inputSchema = z.object({
   provider: z.enum(STORED_PROVIDERS),
@@ -129,10 +136,12 @@ function decryptKey(ciphertext: Uint8Array): string | null {
 function normalize(value: z.output<typeof storedExtractionSchema>): StoredExtractionConfig {
   const key = value.apiKey?.trim() || null;
   if (value.provider === "anthropic") return { provider: value.provider, model: null, endpoint: null, apiKey: key };
+  // OpenAI und OpenRouter haben eine feste Adresse; eine mitgeschickte gilt nicht und darf nicht ins Protokoll
+  const fest = value.provider === "openai" || value.provider === "openrouter";
   return {
     provider: value.provider,
     model: value.model?.trim() || null,
-    endpoint: value.endpoint?.trim() || null,
+    endpoint: fest ? null : value.endpoint?.trim() || null,
     apiKey: key,
   };
 }

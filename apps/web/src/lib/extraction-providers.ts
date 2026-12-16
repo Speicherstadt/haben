@@ -111,7 +111,16 @@ export function extractionModelError(provider: ExtractionProvider, model: string
 export function extractionEndpointError(provider: ExtractionProvider, endpoint: string): string | null {
   const value = endpoint.trim();
   if (provider === "openai-compatible" && !value) return "Bitte die Adresse des Dienstes eintragen.";
-  if (value && !/^https?:\/\/\S+$/.test(value)) return "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.";
+  if (!value) return null;
+  if (!/^https?:\/\/\S+$/.test(value)) return "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.";
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || url.search || url.hash) {
+      return "Die Adresse enthält keine Zugangsdaten, keine Query und kein Fragment; den Schlüssel trägst du im Schlüsselfeld ein.";
+    }
+  } catch {
+    return "Bitte eine vollständige Adresse mit http:// oder https:// eintragen.";
+  }
   return null;
 }
 

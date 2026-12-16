@@ -327,6 +327,8 @@ describe("OpenAI-kompatibler Dienst", () => {
   it("HTTP-Fehler werden verständlich gemeldet", async () => {
     service.reply(() => ({ status: 401, body: { error: { message: "invalid api key" } } }));
     await expect(extract({ apiKey: "falsch" })).rejects.toThrow(/Schlüssel abgelehnt/);
+    // Zugang aus den Einstellungen: die Meldung führt nicht zu Umgebungsvariablen, die der Inhaber nicht setzen kann
+    await expect(extract({ kind: "openai", apiKey: "falsch" })).rejects.toThrow(/Einstellungen › KI-Assistenten und API/);
     service.reply(() => ({ status: 404, body: { error: { message: 'model "qwen" not found' } } }));
     await expect(extract()).rejects.toThrow(/kennt das Modell „qwen2.5vl:7b“/);
     service.reply(() => ({ status: 400, body: { error: { message: "this model does not support images" } } }));

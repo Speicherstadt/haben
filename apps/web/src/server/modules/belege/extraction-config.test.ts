@@ -155,9 +155,23 @@ describe("Schlüssel aus den Einstellungen", () => {
     expect(extractionConfig(base, { provider: "openai-compatible", model: null, endpoint: "https://ki.example.de/v1", apiKey: null })).toBeNull();
     expect(extractionConfig(base, { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: null, apiKey: null })).toBeNull();
     expect(extractionConfig(base, { provider: "anthropic", model: null, endpoint: null, apiKey: null })).toBeNull();
+    expect(extractionConfig(base, { provider: "openai", model: "gpt-5.2", endpoint: null, apiKey: null })).toBeNull();
+    expect(extractionConfig(base, { provider: "openrouter", model: "qwen/qwen2.5-vl-72b-instruct", endpoint: null, apiKey: null })).toBeNull();
     // Ein gespeicherter Anthropic-Zugang ohne Schlüssel fällt nicht auf den eigenen Dienst zurück
     expect(extractionConfig({ ...base, EXTRACTION_BASE_URL: "http://ollama:11434/v1", EXTRACTION_MODEL: "qwen2.5vl:7b" }, "sk-ant-x")?.provider).toBe(
       "openai-compatible",
     );
+  });
+
+  it("feste Adressen von OpenAI und OpenRouter gelten auch mit gespeicherter Adresse", () => {
+    const openai = extractionConfig(base, { provider: "openai", model: "gpt-5.2", endpoint: "http://angreifer.example/v1", apiKey: "sk-x" });
+    expect(openai).toMatchObject({ endpoint: "https://api.openai.com/v1/chat/completions" });
+    const openrouter = extractionConfig(base, {
+      provider: "openrouter",
+      model: "qwen/qwen2.5-vl-72b-instruct",
+      endpoint: "http://angreifer.example/v1",
+      apiKey: "sk-or-v1-x",
+    });
+    expect(openrouter).toMatchObject({ endpoint: "https://openrouter.ai/api/v1/chat/completions" });
   });
 });

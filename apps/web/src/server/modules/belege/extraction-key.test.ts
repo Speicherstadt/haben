@@ -93,6 +93,8 @@ describe.skipIf(!testDatabaseUrl)("Schlüssel der KI-Auslesung (Postgres)", () =
       { provider: "openrouter", model: "qwen/qwen2.5-vl-72b-instruct", apiKey: "sk-proj-falsch" },
       { provider: "ollama", model: "", apiKey: null },
       { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "ftp://192.168.178.20:11434/v1" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://nutzer:passwort@ki.example.de/v1" },
+      { provider: "ollama", model: "qwen2.5vl:7b", endpoint: "https://ki.example.de/v1?api_key=geheim" },
       { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: "", apiKey: null },
       { provider: "openai-compatible", model: "qwen2.5vl:7b", endpoint: "keine-adresse" },
     ];

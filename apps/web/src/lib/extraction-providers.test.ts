@@ -21,6 +21,8 @@ describe("Anbieter der KI-Auslesung im Formular", () => {
     expect(extractionEndpointError("ollama", "keine-adresse")).toContain("http://");
     expect(extractionEndpointError("openai-compatible", "")).toContain("Adresse");
     expect(extractionEndpointError("openai-compatible", "https://ki.example.de/v1")).toBeNull();
+    expect(extractionEndpointError("ollama", "https://nutzer:passwort@ki.example.de/v1")).toContain("Zugangsdaten");
+    expect(extractionEndpointError("ollama", "https://ki.example.de/v1?api_key=geheim")).toContain("Query");
   });
 
   it("kürzt die gespeicherte Adresse auf die Basisadresse für das Feld", () => {
