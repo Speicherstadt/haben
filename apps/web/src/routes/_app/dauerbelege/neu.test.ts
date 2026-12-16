@@ -88,6 +88,18 @@ describe("Dauerbeleg-Formular aus einem Beleg vorbelegen (#3298)", () => {
     expect(optionen.validateSearch.parse({ beleg: 123 })).toEqual({ beleg: "123" });
   });
 
+  it("weist eine Kennung über 200 Zeichen nicht mit Suchfehler ab, sondern gibt sie leer durch", async () => {
+    // Eine zu lange Kennung ist so ungültig wie „quatsch“: die Suche scheitert nicht, der Loader bekommt sie, der Server
+    // erkennt keine UUID und liefert keine Vorbelegung — das leere Formular (#3298)
+    const lang = "a".repeat(201);
+    expect(optionen.validateSearch.parse({ beleg: lang })).toEqual({ beleg: lang });
+    expect(optionen.loaderDeps({ search: { beleg: lang } })).toEqual({ beleg: lang });
+    await optionen.loader({ deps: { beleg: lang } });
+    expect(state.aufrufe).toEqual([{ data: { beleg: lang } }]);
+    state.data = angaben(null);
+    expect(rendern()).toContain('name="name" value=""');
+  });
+
   it("reicht beleg an die Server Function und gibt ihn ohne Adresse als null weiter", async () => {
     expect(optionen.loaderDeps({ search: { beleg: belegId } })).toEqual({ beleg: belegId });
     expect(optionen.loaderDeps({ search: {} })).toEqual({ beleg: null });

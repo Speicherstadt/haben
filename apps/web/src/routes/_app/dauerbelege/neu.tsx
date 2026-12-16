@@ -11,9 +11,12 @@ import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegForm, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 
 export const Route = createFileRoute("/_app/dauerbelege/neu")({
-  /** beleg: Dauerbeleg aus diesem Beleg vorbelegen (#3298); ungültige oder unpassende id → leeres Formular */
+  /**
+   * beleg: Dauerbeleg aus diesem Beleg vorbelegen (#3298); ungültige oder unpassende id → leeres Formular. Kein Längenrand:
+   * Eine zu lange Kennung scheitert nicht an der Suche, sondern an derselben Prüfung wie jeder Unsinn
+   */
   validateSearch: z.object({
-    beleg: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
+    beleg: z.union([z.string(), z.number()]).transform(String).optional(),
   }),
   loaderDeps: ({ search }) => ({ beleg: search.beleg ?? null }),
   loader: ({ deps }) => getDauerbelegForm({ data: { beleg: deps.beleg } }),

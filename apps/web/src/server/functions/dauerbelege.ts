@@ -45,11 +45,12 @@ export const getDauerbelegList = createServerFn({ method: "GET" })
   .handler(async () => ({ items: await listDauerbelege(), categories: categoryOptions((await loadCompany()).kontenrahmen), today: today() }));
 
 /**
- * Angaben fürs Formular; mit `beleg` die Vorbelegung aus einem Beleg (#3298), ungültige oder unpassende id → keine
+ * Angaben fürs Formular; mit `beleg` die Vorbelegung aus einem Beleg (#3298), ungültige oder unpassende id → keine.
+ * Kein Längenrand: Vorlagegrundlage ist nur eine UUID (`vorlageAusBeleg`), alles andere ergibt das leere Formular
  */
 export const getDauerbelegForm = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ beleg: z.string().max(200).nullable().optional() }).optional())
+  .validator(z.object({ beleg: z.string().nullable().optional() }).optional())
   .handler(async ({ data }) => ({
     ...(await formContext()),
     vorlage: data?.beleg ? await vorlageAusBeleg(data.beleg, today()) : null,
