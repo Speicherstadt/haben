@@ -3445,6 +3445,48 @@
       "when": 1797321217369,
       "tag": "0491_wirtschaftsjahr_funktionen",
       "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1797325879011,
+      "tag": "0492_von_hand_dienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1797349212619,
+      "tag": "0493_sphaeren",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1797349219147,
+      "tag": "0494_sphaeren_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1797369404341,
+      "tag": "0495_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1797369407539,
+      "tag": "0496_berichtigung_15a_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 497,
+      "version": "7",
+      "when": 1797370523765,
+      "tag": "0497_abrechnung",
+      "breakpoints": true
     }
   ]
 }

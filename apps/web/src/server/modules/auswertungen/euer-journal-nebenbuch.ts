@@ -55,6 +55,7 @@ export async function belegNebenbuecher(q: Db | Tx, ids: string[]): Promise<Map<
         vorsteuerAnteil: d.vorsteuerAnteil,
         privateShare: d.privateShare,
         reverseCharge: d.reverseCharge,
+        abrechnung: d.abrechnung,
       })
       .from(d)
       .where(inArray(d.id, block));
@@ -92,7 +93,8 @@ export async function belegNebenbuecher(q: Db | Tx, ids: string[]): Promise<Map<
         category,
         vorsteuerAbzug: doc.vorsteuerAbzug,
         privateShare: doc.privateShare,
-        ...(splits ? { splits } : {}),
+        // Die Beträge einer Abrechnung sind die Differenz; die Kostenpositionen sind nur die Aufstellung (#3005)
+        ...(doc.abrechnung === null && splits ? { splits } : {}),
         ...(doc.reverseCharge ? { selbstGeschuldet: (amounts.get(doc.id) ?? []).map((a) => a.tax) } : {}),
         ...(effects.size > 0 ? { effects } : {}),
       });

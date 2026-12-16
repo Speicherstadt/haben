@@ -65,7 +65,7 @@ function InvoicePage() {
           attachments={(aufklappen, stand) => (
             <InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable aufklappen={aufklappen} stand={stand} />
           )}
-          // Korrektur einer Schlussrechnung: Ihre Abzüge bleiben fest und außerhalb der Grundlage des Gesamtrabatts
+          // Bei älteren Korrekturentwürfen bleiben übernommene Abzüge außerhalb der Grundlage des Gesamtrabatts
           keptDeductions={keptDeductions(data, invoice)}
           correctionBasis={data.correctionBasis}
         />
@@ -148,7 +148,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
   };
 }
 
-/** Feste Abzüge einer Korrektur einer Schlussrechnung; nur dort, sonst leer */
+/** Nur ältere Korrekturentwürfe einer Schlussrechnung haben feste Abzüge */
 function keptDeductions(data: Detail, invoice: Detail["invoice"]): InvoiceEditorProps["keptDeductions"] {
   return invoice.kind === "rechnung"
     ? []

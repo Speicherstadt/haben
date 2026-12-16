@@ -26,7 +26,7 @@ export async function belegZahlungsWirkungen(q: Db | Tx, ids: string[]): Promise
   );
   if (partial.length === 0) return result;
   const d = schema.documents;
-  const docs = await q.select({ id: d.id, privateShare: d.privateShare }).from(d).where(inArray(d.id, partial));
+  const docs = await q.select({ id: d.id, privateShare: d.privateShare, abrechnung: d.abrechnung }).from(d).where(inArray(d.id, partial));
   // Mit Kontonummer der eigenen Sachkonten: Die EÜR rundet Bewirtung je Journalzeile wie die Buchung (#1975)
   const eigene = await loadOwnAccountNumbers(q);
   const positionen = await positionenJeBeleg(partial, q);
@@ -60,7 +60,8 @@ export async function belegZahlungsWirkungen(q: Db | Tx, ids: string[]): Promise
       totals: totals.get(doc.id)!,
       privateShare: doc.privateShare,
       category,
-      ...(lines ? { splits: lines } : {}),
+      // Die Beträge einer Abrechnung sind die Differenz; die Kostenpositionen sind nur die Aufstellung (#3005)
+      ...(doc.abrechnung === null && lines ? { splits: lines } : {}),
       ...(selbstGeschuldet.has(doc.id) ? { selbstGeschuldet: selbstGeschuldet.get(doc.id)! } : {}),
     };
     // `paid` ist bigint und kommt als Text; die EÜR rechnet mit Zahlen

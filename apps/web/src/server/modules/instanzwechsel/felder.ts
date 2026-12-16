@@ -119,6 +119,7 @@ export const FELDER = {
       invoiceCounterPerCustomer: "Zähler je Kunde bleibt eine Einstellung der Instanz; die Kreise hängen an den Kontakten und zählen dort neu (#1426)",
       quoteCounterPerCustomer: "Zähler je Kunde bleibt eine Einstellung der Instanz; die Kreise hängen an den Kontakten und zählen dort neu (#1426)",
       elsterDatenschutzAt: "Bestätigung der Datenschutzhinweise gilt für die Instanz, in der sie gegeben wurde (ERiC-Lizenz § 5)",
+      sphaeren: "Gehört zu den Kostenstellen mit ihren Sphären (#497), die der Export nicht mitnimmt; in der neuen Instanz mit ihnen einschalten",
       updatedAt: GEAENDERT,
     },
   ),
