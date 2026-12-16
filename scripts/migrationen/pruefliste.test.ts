@@ -122,3 +122,26 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
   },
   30000,
 );
+
+it.skipIf(!process.env.TEST_DATABASE_URL)(
+  "verlangt eine vollständige Sperre und ein Audit für jede eingefügte Zeile",
+  async () => {
+    await frischeDatenbank(async (sql) => {
+      await sql.unsafe(start);
+      await sql`create table bisher(id int, betrag int)`;
+      await sql`create function haben_append_only() returns trigger language plpgsql as $$ begin raise exception 'gesperrt'; end $$`;
+      await sql`create function haben_audit() returns trigger language plpgsql as $$ begin return new; end $$`;
+      await sql`create trigger protokoll after insert on bisher for each row execute function haben_audit()`;
+      await sql`create trigger sperre before update of id or delete on bisher for each row execute function haben_append_only()`;
+      await sql`insert into bisher values (1, 50)`;
+      await sql`update bisher set betrag = 100`;
+      await expect.soft(pruefeListe(sql, [])).rejects.toThrow("Append-only");
+      await sql`create or replace trigger sperre before update or delete on bisher for each row when (old.betrag > 0) execute function haben_append_only()`;
+      await expect.soft(pruefeListe(sql, [])).rejects.toThrow("Append-only");
+      await sql`create or replace trigger sperre before update or delete on bisher for each row execute function haben_append_only()`;
+      await sql`create or replace trigger protokoll after insert on bisher for each row when (new.betrag > 0) execute function haben_audit()`;
+      await expect(pruefeListe(sql, [])).rejects.toThrow("Audit-Trigger");
+    });
+  },
+  30000,
+);
