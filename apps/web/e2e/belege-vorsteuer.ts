@@ -114,6 +114,18 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
       await privat.fill("90");
       await expect(preview).toContainText("Abziehbare Vorsteuer 1,90");
       await expect(ganz).toHaveCount(0);
+
+      // 90,01 % und 90 % ergeben beide 31,49 €. Auch „So wird gebucht“ darf aus den Cent keinen Abzug ableiten.
+      await nettoEintragen(page, "29,40");
+      await privat.fill("90,01");
+      const buchung = page.getByRole("region", { name: "So wird gebucht" });
+      await buchung.locator("summary").click();
+      await expect(buchung.getByRole("status")).toContainText("Rundung auf Cent");
+      await expect(buchung.locator(".so-wird-gebucht-inhalt")).toContainText("Rundung auf Cent");
+      await expect(buchung.getByRole("row")).toHaveCount(0);
+      await privat.fill("90");
+      await expect(buchung.getByRole("row").filter({ hasText: /Vorsteuer/ })).toContainText("0,56");
+      await nettoEintragen(page, "100,00");
       await privat.fill("95");
       await expect(preview).toContainText("Abziehbare Vorsteuer 0,00");
       await expect(preview).toContainText("Aufwand 5,95");
