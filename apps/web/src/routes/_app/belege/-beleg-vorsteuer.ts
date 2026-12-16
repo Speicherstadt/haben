@@ -1,5 +1,7 @@
 import {
   istGegenstand,
+  positionenInEuro,
+  PRIVATENTNAHME,
   privatSatz,
   saetzeOhneVorsteuerabzug,
   steuerDerBelegpositionen,
@@ -9,7 +11,7 @@ import {
   type NettoSteuer,
 } from "@haben/core";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
-import { speicherzeilen, type Basis, type PositionState } from "./-beleg-positionen.ts";
+import { speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
 import { entnahmenJeSatz, entnahmenVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -25,16 +27,20 @@ export function vorsteuerVorschau(
   foreign: boolean,
   belegt: PositionState[],
   parsed: readonly DocumentRateAmount[],
+  euroRows: readonly DocumentRateAmount[] | null,
 ) {
   const { positionen } = rowState;
   const basis = f.reverseCharge ? "netto" : rowState.basis;
   const schluessel = new Set(belegt.map((p) => p.key));
   const zaehlt = (p: PositionState) => schluessel.has(p.key);
   const teile = entnahmenVon(positionen, basis, zaehlt);
-  const { unterGrenze, rundungsfehler } = mindestnutzungImFormular(positionen, teile, basis, foreign, parsed);
+  const zeilen = teile.size && (euroRows || belegt.some((p) => istGegenstand(p.category))) ? speicherzeilen(positionen, basis, teile) : [];
+  const { unterGrenze, rundungsfehler } = mindestnutzungImFormular(positionen, zeilen, foreign, parsed);
+  const euro = euroRows?.map((row, i) => ({ ...row, originalTax: f.reverseCharge ? 0 : parsed[i]!.tax }));
   const saetze = [...new Set(unterGrenze.values())];
   return {
     entnahmen: entnahmenJeSatz(positionen, basis, zaehlt, teile),
+    entnahmenInEuro: euro && zeilen.length ? verknuepfteEntnahmen(zeilen, locked ? data.positionen : positionenInEuro(zeilen, euro)) : null,
     unterGrenze,
     rundungsfehler,
     privateShareAmBeleg: data.privatanteilAmBeleg ? data.document.privateShare : 0,
@@ -50,6 +56,18 @@ export function vorsteuerVorschau(
   };
 }
 
+/** Wie beim Buchen wird die verknüpfte Entnahme vom Euro-Brutto abgespalten. Gebucht zählen die gespeicherten Eurobeträge. */
+function verknuepfteEntnahmen(zeilen: ReturnType<typeof speicherzeilen>, euro: readonly (NettoSteuer & { category: string | null; taxRate: BasisPoints })[]) {
+  const saetze = new Set(zeilen.filter((p) => p.parentId).map((p) => p.taxRate));
+  const entnahmen = new Map<BasisPoints, NettoSteuer>();
+  for (const p of euro) {
+    if (p.category !== PRIVATENTNAHME || !saetze.has(p.taxRate)) continue;
+    const bisher = entnahmen.get(p.taxRate) ?? { net: 0, tax: 0 };
+    entnahmen.set(p.taxRate, { net: bisher.net + p.net, tax: bisher.tax + p.tax });
+  }
+  return entnahmen;
+}
+
 /**
  * Die eingegebene Nutzung entscheidet. Ergäben die gespeicherten Cent nach dem Öffnen die andere Seite der Grenze,
  * hält Speichern an. Bei 34,99 € etwa runden 90 % und 90,01 % auf dieselben 31,49 €. Auch die Steuer laut Beleg kann
@@ -57,15 +75,13 @@ export function vorsteuerVorschau(
  */
 function mindestnutzungImFormular(
   positionen: readonly PositionState[],
-  teile: ReadonlyMap<number, NettoSteuer | null>,
-  basis: Basis,
+  zeilen: ReturnType<typeof speicherzeilen>,
   fremd: boolean,
   saetze: readonly DocumentRateAmount[],
 ) {
   const unterGrenze = new Map<number, BasisPoints>();
   const rundungsfehler = new Set<number>();
-  if (!teile.size || !positionen.some((p) => istGegenstand(p.category))) return { unterGrenze, rundungsfehler };
-  const zeilen = speicherzeilen(positionen, basis, teile);
+  if (!zeilen.length) return { unterGrenze, rundungsfehler };
   const steuern = fremd ? [] : steuerDerBelegpositionen(zeilen, saetze);
   const betrag = (i: number) => zeilen[i]!.net + (steuern[i] ?? 0);
   for (const [i, zeile] of zeilen.entries()) {

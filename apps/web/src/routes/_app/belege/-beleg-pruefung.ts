@@ -69,7 +69,6 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   }));
   const currencyCode = f.currency.trim().toUpperCase();
   const foreign = currencyCode !== "EUR";
-  const vorschau = vorsteuerVorschau(f, rowState, data, locked, foreign, belegt, parsed);
   const rate = exchangeRate.trim() ? parseExchangeRate(exchangeRate) : null;
   const currencyValid = CURRENCY_CODE.test(currencyCode) && (!foreign || !exchangeRate.trim() || rate !== null);
   const steuerLesbar = Object.values(steuer).every((text) => !text.trim() || parseEuro(text) !== null);
@@ -111,7 +110,7 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   return {
     category,
     saetze,
-    ...vorschau,
+    ...vorsteuerVorschau(f, rowState, data, locked, foreign, belegt, parsed, euroRows),
     parsed,
     currencyCode,
     foreign,
