@@ -79,8 +79,8 @@ function BetriebeListe({ betriebe, busy, run, setNotice }: { betriebe: Betrieb[]
 
 /**
  * Ein doppelter Name steht am Feld statt als Meldung oben in der Karte (DESIGN.md, Felder): `versuche` nimmt den Fehler des
- * Servers, der das Feld „name“ nennt, und gibt jeden anderen weiter. Ist die Aktion durch, bekommt das Feld den Fokus; gesperrt
- * nähme es ihn nicht an. `zuruecksetzen` bei jeder Eingabe.
+ * Servers, der das Feld „name“ nennt, und gibt jeden anderen weiter. Erst wenn die Aktion durch ist, bekommt das Feld den
+ * Fokus, weil `useFokusNachSperre` beim Entsperren sonst den Knopf fokussieren könnte. `zuruecksetzen` bei jeder Eingabe.
  */
 function useNameFehler(busy: boolean) {
   const feld = useRef<HTMLInputElement | null>(null);

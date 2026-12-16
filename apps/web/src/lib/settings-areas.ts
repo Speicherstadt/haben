@@ -24,7 +24,7 @@ export const SETTINGS_AREAS = [
     gruppe: "erweitert",
     label: "Eigene Konten",
     hint: "Eigene Sachkonten, Kostenstellen und Betriebe",
-    keywords: "Betriebe Betrieb Einkunftsart",
+    keywords: "Betrieb",
   },
   { id: "waehrung", gruppe: "erweitert", label: "Fremdwährung", hint: "Umrechnungskurse zur Umsatzsteuer", keywords: "USt-Umrechnungskurse BMF Tageskurs" },
   {
