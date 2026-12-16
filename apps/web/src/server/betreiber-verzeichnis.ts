@@ -3,7 +3,7 @@ import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { z } from "zod";
 import { de } from "zod/locales";
-import { checkPageUrl, seitenFelder } from "./seiten-url.ts";
+import { checkPageUrl, seitenFelder } from "../lib/seiten-url.ts";
 import type { EigeneSeiteNav } from "../lib/navigation.ts";
 
 // Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.

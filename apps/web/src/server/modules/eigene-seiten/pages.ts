@@ -5,7 +5,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { checkEmbedding, type EmbeddingResult } from "./embedding.ts";
-import { checkPageUrl, seitenFelder } from "../../seiten-url.ts";
+import { checkPageUrl, seitenFelder } from "../../../lib/seiten-url.ts";
 
 export type CustomPage = typeof schema.customPages.$inferSelect;
 
