@@ -61,7 +61,7 @@ function anteil(git: Git, schritt: Schritte, main: string, aktuell: NonNullable<
   const objekte = geaendert(alt, kopf);
   const aufMain = geaendert(vorher, aktuell);
   const gemeinsam = [...objekte].filter((name) => aufMain.has(name));
-  return { ...schritt, basis, gemeinsamMitMain, merge, objekte, hinweise: [...schritt.hinweise, ...befund("main", merge, gemeinsam)] };
+  return { ...schritt, basis, gemeinsamMitMain, merge, objekte, alt, kopf, hinweise: [...schritt.hinweise, ...befund("main", merge, gemeinsam)] };
 }
 type Anteil = NonNullable<ReturnType<typeof anteil>>;
 
@@ -88,11 +88,17 @@ function paar(git: Git, a: Anteil, b: Anteil) {
   return eigeneKonflikte(git, links, a.merge.baum, b);
 }
 
+// Ist der Zielbranch weitergelaufen, zählen gegenüber seinem Kind nur Änderungen seit dessen Abzweig.
+function aenderungen(a: Anteil, b: Anteil) {
+  return b.pr.baseRef?.target.oid === a.pr.headRefOid ? geaendert(b.alt, a.kopf) : a.objekte;
+}
+
 function paare(git: Git, teile: Anteil[]) {
   for (const [i, a] of teile.entries())
     for (const b of teile.slice(i + 1)) {
       if (a.basis === b.pr.headRefOid || b.basis === a.pr.headRefOid || a.eltern.has(b.pr.number) || b.eltern.has(a.pr.number)) continue;
-      const gemeinsam = [...a.objekte].filter((name) => b.objekte.has(name));
+      const rechts = aenderungen(b, a);
+      const gemeinsam = [...aenderungen(a, b)].filter((name) => rechts.has(name));
       const merge = paar(git, a, b);
       if (merge.meta.length || merge.weitere.length || gemeinsam.length) {
         a.hinweise.push(...befund(`#${b.pr.number}`, merge, gemeinsam));
