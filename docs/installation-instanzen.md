@@ -307,6 +307,11 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Fundstellen im Beleg | `--finding`, `--finding-ink`, `--finding-soft` auf weißem Papier in beiden Modi |
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
+| Höhe von Feldern und Knöpfen | `--control-h`, ab Werk 40 px, mit Touch 44 px |
+| Seite | `--ground-image` als Bild über der Farbe des Grunds, etwa ein Verlauf. Wie in `background` mit Lage, Größe und `fixed` je Ebene, ohne Farbe |
+| Karten | `--card-shadow` als Schatten. `--surface-blur` als `backdrop-filter` für Karten, Menüs, Auswahllisten und Dialoge, sichtbar nur mit durchscheinender Fläche |
+| Fokus | `--focus` für Fokusring und aktiven Reiter, ab Werk der Akzent |
+| Textauswahl | `--selection` als Hintergrund, ohne Angabe die Farbe des Browsers |
 
 ## Links des Betreibers
 
