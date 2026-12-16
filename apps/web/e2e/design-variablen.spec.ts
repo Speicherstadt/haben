@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { THEMES } from "../src/lib/theme.ts";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { THEMES, type ThemeId } from "../src/lib/theme.ts";
 import { testStylesheet } from "./test-stylesheet.ts";
 import { gehe } from "./warten.ts";
 
@@ -17,12 +17,25 @@ const regel = (selektor: string, werte: Record<string, string>) =>
     .map(([name, wert]) => `${name}: ${wert};`)
     .join(" ")} }`;
 
+/** Die Anmeldeseite in Farbe und Modus; gibt das Wurzelelement zurück */
+async function seiteIn(page: Page, theme: ThemeId, mode: "light" | "dark"): Promise<Locator> {
+  await gehe(page, "/login");
+  const html = page.locator("html");
+  await html.evaluate((el, wahl) => Object.assign(el.dataset, wahl), { theme, mode });
+  return html;
+}
+
 for (const { id, label } of THEMES)
-  for (const mode of ["light", "dark"] as const)
-    test(`${label} ${mode === "dark" ? "dunkel" : "hell"}: eigenes CSS ohne Ebene setzt --accent und --ground`, async ({ page }) => {
-      await gehe(page, "/login");
-      const html = page.locator("html");
-      await html.evaluate((el, wahl) => Object.assign(el.dataset, wahl), { theme: id, mode });
+  for (const mode of ["light", "dark"] as const) {
+    const modus = mode === "dark" ? "dunkel" : "hell";
+
+    // Stünde `color-scheme: light` neben der Ebene, zeichnete der Browser Datumswähler und Listen auch im dunklen Modus hell
+    test(`${label} ${modus}: color-scheme folgt dem Modus`, async ({ page }) => {
+      await expect(await seiteIn(page, id, mode)).toHaveCSS("color-scheme", mode);
+    });
+
+    test(`${label} ${modus}: eigenes CSS ohne Ebene setzt --accent und --ground`, async ({ page }) => {
+      const html = await seiteIn(page, id, mode);
       const werte = () =>
         html.evaluate((el, namen) => Object.fromEntries(namen.map((name) => [name, getComputedStyle(el).getPropertyValue(name)])), Object.keys(EIGENE[mode]));
       const abWerk = await werte();
@@ -32,3 +45,4 @@ for (const { id, label } of THEMES)
 
       expect(await werte()).toEqual(EIGENE[mode]);
     });
+  }
