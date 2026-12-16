@@ -154,5 +154,25 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(bwa.nachweis.find((z) => z.key === "erloese")?.posten).toMatchObject([{ konto: a.erloeseSonder.eu_sonstige, betrag: 5_000 }]);
       expect(bwa.nachweis.find((z) => z.key === "umsatzsteuer")?.posten).toMatchObject([{ konto: eu, betrag: 1_000 }]);
     });
+
+    it(`${kr}/ist: Teilzahlung über Geldtransit zählt die Umsatzsteuer trotz Umbuchung nur einmal`, async () => {
+      await reset(kr, "ist");
+      // DATEV EÜR 2026, SKR03 S. 8 und SKR04 S. 11: vom Sammelkonto „nicht fällig“ auf „Umsatzsteuer 19 %“.
+      const nichtFaellig = kr === "SKR03" ? "1760" : "3810";
+      await importieren(kr, [
+        buchung("rechnung", "2026-10-01", [
+          { account: a.forderungen, debit: 11_900, credit: 0 },
+          { account: a.erloese[1900], debit: 0, credit: 10_000 },
+          { account: nichtFaellig, debit: 0, credit: 1_900 },
+        ]),
+        buchung("teilzahlung", "2026-11-02", [...satz(a.geldtransit, a.forderungen, 5_950), ...satz(nichtFaellig, a.ust[1900], 950)], "rechnung"),
+        buchung("auszahlung", "2026-11-03", satz(a.bank, a.geldtransit, 5_950)),
+      ]);
+      const { zeilen } = await reports.euerAbgleich(2026);
+      expect(zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ journal: 5_950, quelle: 5_950 });
+      const euer = await reports.euerForYear(2026);
+      expect(euer.einnahmen.find((z) => z.key === "vereinnahmteUst")?.amount).toBe(950);
+      expect(euer.monthly.einnahmen[10]).toBe(5_000);
+    });
   }
 });
