@@ -69,6 +69,16 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     ]);
   });
 
+  it("sortiert den Fallback zuerst, dann nach der Anlage, und ändert die Reihenfolge beim Umbenennen nicht", async () => {
+    await m.setBetriebe(actor, true);
+    const zzz = await m.createBetrieb(actor, { name: "Zzz", einkunftsart: "gewerbe" });
+    await m.createBetrieb(actor, { name: "Mmm", einkunftsart: "gewerbe" });
+    await m.createBetrieb(actor, { name: "Bbb", einkunftsart: "gewerbe" });
+    expect((await m.listBetriebe()).map((b) => b.name)).toEqual(["Photovoltaik", "Zzz", "Mmm", "Bbb"]);
+    await m.updateBetrieb(actor, zzz, { name: "Aaa", einkunftsart: "gewerbe" });
+    expect((await m.listBetriebe()).map((b) => b.name)).toEqual(["Photovoltaik", "Aaa", "Mmm", "Bbb"]);
+  });
+
   it("ändert nur die Einkunftsart oder nur die Schreibweise des eigenen Namens, ohne den Betrieb für einen anderen gleichen Namens zu halten", async () => {
     await m.setBetriebe(actor, true);
     const lehre = await m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" });

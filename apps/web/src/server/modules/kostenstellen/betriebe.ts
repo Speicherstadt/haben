@@ -24,12 +24,9 @@ export interface Betrieb {
 const t = schema.betriebe;
 const columns = { id: t.id, name: t.name, einkunftsart: t.einkunftsart, isFallback: t.isFallback };
 
-/** Fallback zuerst, dann nach Name */
+/** Fallback zuerst, dann in der Reihenfolge der Anlage; stabil, damit ein umbenannter Betrieb nicht in der Liste wandert */
 export function listBetriebe(q: Db | Tx = db): Promise<Betrieb[]> {
-  return q
-    .select(columns)
-    .from(t)
-    .orderBy(desc(t.isFallback), asc(sql`lower(${t.name})`));
+  return q.select(columns).from(t).orderBy(desc(t.isFallback), asc(t.createdAt), asc(t.id));
 }
 
 function betriebName(value: string): string {

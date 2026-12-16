@@ -91,6 +91,22 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(bearbeiten).toBeFocused();
   await expect(betriebe.getByRole("group", { name: "Betriebe der Firma" })).toContainText("Hauptbetrieb");
 
+  // Die Liste bleibt in der Reihenfolge der Anlage: Ein umbenannter Betrieb wandert nicht, der Fokus bleibt auf seinem „Bearbeiten“
+  await neuerBetrieb.getByLabel("Name des Betriebs").fill("Zzz Beratung");
+  await pickOption(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" }), "Gewerbebetrieb");
+  await neuerBetrieb.getByRole("button", { name: "Betrieb anlegen" }).click();
+  await expect(betriebe.getByText("Betrieb „Zzz Beratung“ angelegt.")).toBeVisible();
+  await betriebe.getByRole("button", { name: "Betrieb Zzz Beratung bearbeiten" }).click();
+  await betriebe.getByLabel("Name von Zzz Beratung").fill("Aaa Beratung");
+  await betriebe.getByRole("button", { name: "Speichern" }).click();
+  await expect(betriebe.getByText("Betrieb geändert.")).toBeVisible();
+  await expect(betriebe.getByRole("button", { name: "Betrieb Aaa Beratung bearbeiten" })).toBeFocused();
+  const namen = await betriebe
+    .getByRole("group", { name: "Betriebe der Firma" })
+    .getByRole("button")
+    .evaluateAll((knoepfe) => knoepfe.map((k) => k.getAttribute("aria-label")));
+  expect(namen).toEqual(["Betrieb Hauptbetrieb bearbeiten", "Betrieb Lehrtätigkeit bearbeiten", "Betrieb Aaa Beratung bearbeiten"]);
+
   // Eine KOST1 braucht den gewählten Betrieb, vorgewählt ist keiner; KOST2 hat keinen
   const betriebFeld = neueKost.getByRole("combobox", { name: "Betrieb" });
   await expect(betriebFeld).toBeVisible();
