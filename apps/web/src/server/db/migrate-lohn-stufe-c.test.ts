@@ -13,6 +13,8 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)", () => {
   let sql: postgres.Sql;
   let lohn: typeof import("../modules/lohn/index.ts");
+  let sv: typeof import("../modules/sv-meldungen/index.ts");
+  let abschlussModul: typeof import("../modules/jahresabschluss/index.ts");
   let vorher: Awaited<ReturnType<typeof stand>>;
   let employeeId: string;
   let fest: string;
@@ -71,6 +73,8 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     await lohn.nachbuchen("test", fest);
     vorher = await stand();
     await migrieren(MIGRATIONS);
+    sv = await import("../modules/sv-meldungen/index.ts");
+    abschlussModul = await import("../modules/jahresabschluss/index.ts");
   }, 180_000);
 
   afterAll(async () => {
@@ -114,11 +118,21 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     expect((await lohn.lstaOverview({ year: 2026, zeitraum: 10 }, heute)).kennzahlen?.kz42.lfdJahr).toBe(53066);
     const november = await lohn.lstaOverview({ year: 2026, zeitraum: 11 }, heute);
     expect(november.issues.some((i) => i.text.includes("Entwurf"))).toBe(false);
-    const sv = await import("../modules/sv-meldungen/index.ts");
     expect(await sv.ausfuellliste(2026, 10, heute)).toMatchObject({ meldungen: [], beitragsnachweise: [], ohneSv: [] });
-    const { jahresabschluss } = await import("../modules/jahresabschluss/index.ts");
-    const abschluss = await jahresabschluss(2026, "2027-01-10");
+    const abschluss = await abschlussModul.jahresabschluss(2026, "2027-01-10");
     expect(abschluss.issues?.filter((i) => i.tone === "fehler" && i.text.includes("Lohn"))).toEqual([]);
+  });
+
+  it("wertet die Festschreibung aus, ohne den Entwurf anzumahnen oder das Gehalt fortzuschreiben", async () => {
+    const bescheinigungen = await lohn.lstbUebersicht(2026, "2027-01-10");
+    expect(bescheinigungen.mitarbeiter[0]?.ergebnis).toMatchObject({
+      status: "offen",
+      meldung: expect.stringContaining("Für November, Dezember fehlt eine festgeschriebene Abrechnung"),
+    });
+    const vorschau = await lohn.lohnVorschau(heute, "2027-01-31");
+    expect(vorschau.anteile).toMatchObject([
+      { jahr: 2026, monat: 10, herkunft: "gebucht", betrag: 261934, einzugsstelle: { name: "Testkasse", betriebsnummer: "12345678" } },
+    ]);
   });
 
   it("weist neue C-Daten, Umwidmen und Festschreiben auch mit früherer Bestätigung ab", async () => {
