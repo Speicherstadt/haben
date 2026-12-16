@@ -385,7 +385,7 @@ MIGRATIONSFOLGE=3163,3210,3212 MIGRATIONSPAUSE=3210 bun scripts/prs/migrationen.
 
 Starte im sauberen Arbeitsverzeichnis mit installierten Paketen, Git mit `merge-tree --write-tree` und einer Testdatenbank auf PostgreSQL 19. Verwende den Befehl nur für vertrauten Code. Er führt Schema und Migrationen aus beiden Branches aus.
 
-**Ältere PR-Branches** können noch `origin/main` abrufen und so in einem Fork neue Migrationen übersehen. Verwendet `scripts/migrationen/abgleichen.ts` noch `origin/main` oder fehlt es, bleibe auf dem PR-Branch. Ersetze im folgenden Aufruf `bun run db:reconcile` durch das Skript aus einem aktuellen Checkout von `Speicherstadt/haben` auf `main`, etwa `bun ../haben-main/scripts/migrationen/abgleichen.ts`.
+**Ältere PR-Branches** können über `origin/main` in einem Fork neue Migrationen übersehen oder die Option `--pruefliste` ignorieren. Ruft `scripts/migrationen/abgleichen.ts` noch `origin/main` ab, fehlt es oder kennt es die benötigte Option nicht, nutze einen aktuellen Checkout von `Speicherstadt/haben` auf `main` mit installierten Paketen. Bleibe im Stammverzeichnis deines PR-Branches und ersetze `bun run db:reconcile` durch `bun ../haben-main/scripts/migrationen/abgleichen.ts`. Fehlt `db:pruefliste`, verwende entsprechend `bun ../haben-main/scripts/migrationen/pruefliste.ts`.
 
 ```sh
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run db:reconcile
@@ -399,7 +399,7 @@ Sonst probiert das Skript den Merge in einem temporären Verzeichnis. Drizzle er
 
 Fügt ein anderer PR vor dir Tabellen hinzu, gib beim lokalen Abgleich deine eigenen Namen nochmals an, etwa `bun run db:reconcile --pruefliste=allocation_files`. Voraussetzung ist eine konstante Liste wie in `0482_bilanzbeginn_schutz.sql`.
 
-Nur diese Funktion wird aus der Liste auf `main` und den angemeldeten Namen sortiert neu erzeugt. PostgreSQL prüft die Definitionen, der Abgleich vergleicht den Sollbestand und die tatsächlichen Trigger. Bei Löschungen, Duplikaten, unangemeldeten Ergänzungen oder anderen Funktionskonflikten bricht er ab. Prüfe den Diff vor der Freigabe. Der Workflow der Warteschlange führt den Generator nie aus.
+Nur diese Funktion wird aus der Liste auf `main` und den angemeldeten Namen sortiert neu erzeugt. PostgreSQL prüft die Definitionen, der Abgleich vergleicht den Sollbestand und die tatsächlichen Trigger. Bei Löschungen, Duplikaten, unangemeldeten Ergänzungen oder anderen Funktionskonflikten bricht er ab. Der Workflow der Warteschlange führt den Generator nie aus.
 
 - Bei abweichendem SQL, mehreren Schema-Schritten, Änderungen derselben Triggerfunktion oder Konflikten im Quellcode führst du die Änderungen von Hand zusammen. Das gilt auch für Schema-Migrationen mit ergänztem SQL, etwa bei [versiegelten Tabellen](#versiegelte-tabellen-ändern). Erzeuge Journal und Snapshots immer mit Drizzle.
 - Gelingt die Probe, steht der Merge ohne Commit bereit. Bei neuer Nummer nennt `db:reconcile` die `.ts`- und `.md`-Dateien mit dem vollständigen alten Migrationsnamen. Prüfe reine Nummernverweise selbst. Kontrolliere die Änderungen mit `git diff --cached MERGE_HEAD`, passe Verweise an und führe die betroffenen Tests aus. Mit `git merge --abort` verwirfst du den vorbereiteten Merge.
