@@ -166,3 +166,7 @@ it.each([
       .join("\n");
   expect(() => mitLinks(toml)).toThrow(new RegExp(`betreiber.toml.*links\\[2\\].${feld}.*${grund}`));
 });
+
+it("erklärt auch ein fehlendes Feld am Link auf Deutsch (#3242)", () => {
+  expect(() => mitLinks('[[links]]\nname = "Archiv"')).toThrow(/betreiber.toml.*links\[1\].url.*erwartet/i);
+});
