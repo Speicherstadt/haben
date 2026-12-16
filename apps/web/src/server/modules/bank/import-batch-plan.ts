@@ -71,6 +71,7 @@ export async function planRows(
   rows: Row[],
   fresh: Map<string, ImportMovement>,
   eventOf: (t: ParsedTransaction) => string | undefined,
+  windowFrom: string | undefined,
   fallback?: { events: ReadonlySet<string>; accepted: ReadonlySet<string>; stableIds: string[] },
 ) {
   const known = await knownHashes(
@@ -84,6 +85,10 @@ export async function planRows(
     source,
     rows.filter((r) => fresh.has(eventOf(r) ?? "")).map((r) => r.dedupHash),
   );
+  // Bankabrufe gleichen auch Tage im Fenster mit Dateiumsätzen ab (#2413); Zahlungsdienstleister nur Tage davor, ihre
+  // Dubletten klärt der Nutzer als Verdachtspaar
+  const bankAbruf = source.provider === "enablebanking" || source.provider === "vivid";
+  const abgleichbar = (m: ImportMovement) => bankAbruf || (windowFrom !== undefined && m.bookingDate < windowFrom);
   const paypal =
     source.provider === "paypal"
       ? await paypalDateiabgleich(
@@ -96,7 +101,7 @@ export async function planRows(
   const inFiles = await otherImports(
     tx,
     accountId,
-    [...fresh.values()].map((m) => m.bookingDate),
+    [...fresh.values()].filter(abgleichbar).map((m) => m.bookingDate),
     [...aliases.values(), ...[...paypal.values()].flat()],
     // Mit Stichtag nur Dateien nach der Bindung; eine Bindung ohne Stichtag (vor 3b) gleicht wie bisher mit allen ab
     source.cutoverDate ? source.createdAt : undefined,
@@ -148,9 +153,9 @@ export async function planRows(
     const originals = paypal.get(row);
     const alias = originals ? undefined : aliases.get(row.dedupHash);
     const inFile = `${movement.bookingDate}|${movement.amount}`;
-    // An Tag und Betrag schon aus Datei oder FinTS, vor dem Fenster oder an einem Tag, den die Datei im Fenster schon hat
-    // (#2413): mit dieser Zeile verbunden, damit sie verbraucht ist
-    const fromFile = alias ? undefined : inFiles.get(inFile)?.shift();
+    // An Tag und Betrag schon aus Datei oder FinTS, vor dem Fenster oder (Bankabruf) im Fenster: mit dieser Zeile verbunden,
+    // damit sie verbraucht ist
+    const fromFile = !alias && abgleichbar(movement) ? inFiles.get(inFile)?.shift() : undefined;
     if (alias) linked.push({ movement, transactionId: alias });
     else if (fromFile) {
       linked.push({ movement, transactionId: fromFile });
