@@ -3448,6 +3448,8 @@ test("Dauerbeleg: Kostenstellen je Position bleiben nach dem Speichern erhalten 
     await expect(kost2).toBeHidden();
     await expect(ausklappen).toBeFocused();
     await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Weitere Aktionen", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Gespeichert. Die Änderung gilt für künftige Belege.")).toBeVisible();
