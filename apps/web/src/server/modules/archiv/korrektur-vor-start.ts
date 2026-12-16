@@ -6,6 +6,7 @@ import { formatDate } from "../../../lib/format.ts";
 import { startInHaben } from "../auswertungen/index.ts";
 import { discardOutgoing } from "../belege/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { voranmeldungDesTags } from "../umsatzsteuer/index.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import {
   behandlungDerKorrektur,
@@ -52,13 +53,19 @@ export async function archiveKorrekturVorStart(
     // Nur bei Soll und nur mit ausgewiesener Steuer: eine Rechnung nach § 19 hat keine Umsatzsteuer zu mindern
     const steuer = behandlungDerKorrektur(xml) === "regulaer" && xml.taxes.some((t) => t.tax !== 0);
     const soll = steuer && (await loadCompany(tx)).versteuerung === "soll";
+    const voranmeldung = soll ? await voranmeldungDesTags(input.issueDate, tx) : null;
+    const minderung = !soll
+      ? ""
+      : voranmeldung
+        ? ` Die Minderung der Umsatzsteuer gehört in die Voranmeldung ${voranmeldung} (Werte von Hand ändern) und in die Umsatzsteuererklärung ${kalenderjahr(input.issueDate)}.`
+        : ` Die Minderung der Umsatzsteuer gehört in die Umsatzsteuererklärung ${kalenderjahr(input.issueDate)}.`;
     const archiveFileId = await archiveFetchedFile(tx, {
       bytes: file.bytes,
       sha256,
       filename: file.filename,
       kind: "sonstiges",
       year: kalenderjahr(input.issueDate),
-      note: `${input.number} vom ${formatDate(input.issueDate)}: Storno oder Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, dort nicht bezahlt; in Haben nicht gebucht.${soll ? ` Die Minderung der Umsatzsteuer gehört in die Voranmeldung ${input.issueDate.slice(5, 7)}/${kalenderjahr(input.issueDate)} (Werte von Hand ändern).` : ""}`,
+      note: `${input.number} vom ${formatDate(input.issueDate)}: Storno oder Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, dort nicht bezahlt; in Haben nicht gebucht.${minderung}`,
     });
     return { archiveFileId };
   });

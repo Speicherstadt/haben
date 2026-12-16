@@ -31,6 +31,7 @@ export function CustomerSection({
   proposal,
   customers,
   contactId,
+  error,
   onContactId,
   onNewContact,
   onContactSaved,
@@ -38,6 +39,8 @@ export function CustomerSection({
   proposal: Read["proposal"];
   customers: Read["customers"];
   contactId: string;
+  /** Fehler am Feld nach dem Prüfen beim Absenden (useSubmitCheck) */
+  error?: string | undefined;
   onContactId: (id: string) => void;
   /** Öffnet den Dialog mit diesem Namen als Vorgabe */
   onNewContact: (name: string) => void;
@@ -48,6 +51,7 @@ export function CustomerSection({
       <h2 id="fremdrechnung-kunde">Kunde</h2>
       <Field
         label="Kunde"
+        error={error}
         hint={proposal.buyerName && !proposal.contactId ? `Auf der Rechnung: ${proposal.buyerName}. Dazu gibt es keinen eindeutigen Kontakt.` : undefined}
       >
         {(control) => (

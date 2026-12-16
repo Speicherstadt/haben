@@ -36,6 +36,8 @@ export function ForeignInvoiceImport({
 }) {
   const [read, setRead] = useState<{ file: File; data: Read } | null>(vorgabe ?? null);
   const [error, setError] = useState<string | null>(null);
+  // Nach dem Ablegen im Archiv gibt es nichts mehr zu wählen
+  const [abgelegt, setAbgelegt] = useState(false);
 
   async function choose(file: File | null) {
     setRead(null);
@@ -59,22 +61,24 @@ export function ForeignInvoiceImport({
           Rechnung wird wie eine eigene gebucht und läuft danach durch Bankabgleich und Mahnwesen.
         </p>
       </div>
-      <div className="form-section">
-        {error && (
-          <div className="banner banner-danger" role="alert">
-            {error}
-          </div>
-        )}
-        {vorgabe ? (
-          <p className="muted" style={{ margin: 0 }}>
-            {vorgabe.quelle}: <span className="mono small">{vorgabe.file.name}</span>
-          </p>
-        ) : (
-          <Field label="Original der Rechnung oder des Stornos (PDF, auch ZUGFeRD)">
-            {(control) => <FilePicker {...control} accept="application/pdf,.pdf" onChange={(e) => void choose(e.target.files?.[0] ?? null)} />}
-          </Field>
-        )}
-      </div>
+      {!abgelegt && (
+        <div className="form-section">
+          {error && (
+            <div className="banner banner-danger" role="alert">
+              {error}
+            </div>
+          )}
+          {vorgabe ? (
+            <p className="muted" style={{ margin: 0 }}>
+              {vorgabe.quelle}: <span className="mono small">{vorgabe.file.name}</span>
+            </p>
+          ) : (
+            <Field label="Original der Rechnung oder des Stornos (PDF, auch ZUGFeRD)">
+              {(control) => <FilePicker {...control} accept="application/pdf,.pdf" onChange={(e) => void choose(e.target.files?.[0] ?? null)} />}
+            </Field>
+          )}
+        </div>
+      )}
       {read?.data.proposal.cancels ? (
         <ForeignCancellationForm
           key={read.file.name + read.file.size + read.file.lastModified}
@@ -93,6 +97,7 @@ export function ForeignInvoiceImport({
           vorStart={read.data.proposal.vorStart}
           postfach={vorgabe?.postfach}
           onAdopted={onAdopted}
+          onArchiviert={() => setAbgelegt(true)}
           onClose={onClose}
         />
       ) : read ? (

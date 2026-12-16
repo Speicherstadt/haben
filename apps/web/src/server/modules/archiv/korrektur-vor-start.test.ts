@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start im 
         year,
         filename: "SHOP-S-1042.pdf",
         note: expect.stringMatching(
-          /SHOP-S-1042 vom 08\.01\..*Rechnung SHOP-1042 vom 18\.12\..*dort nicht bezahlt; in Haben nicht gebucht\. Die Minderung der Umsatzsteuer gehört in die Voranmeldung 01\/\d{4}/,
+          /SHOP-S-1042 vom 08\.01\..*Rechnung SHOP-1042 vom 18\.12\..*dort nicht bezahlt; in Haben nicht gebucht\. Die Minderung der Umsatzsteuer gehört in die Voranmeldung Januar \d{4} \(Werte von Hand ändern\) und in die Umsatzsteuererklärung \d{4}\.$/,
         ),
       },
     ]);
@@ -48,6 +48,25 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start im 
       ),
     ).rejects.toThrow(/übernimm zuerst die Rechnung/);
     await integrity();
+  }, 60_000);
+
+  it("Soll, vierteljährliche Voranmeldung: die Notiz nennt das Quartal, ohne Voranmeldung nur die Erklärung", async () => {
+    await firma({ kontenrahmen: "SKR04", versteuerung: "soll" });
+    // Je Lauf eine andere Datei: Das Archiv hält jede Datei nur einmal
+    const notiz = async (unitPrice: number) => {
+      await m.archiv.archiveKorrekturVorStart(
+        actor,
+        { number: "SHOP-S-1042", issueDate: korrekturdatum },
+        await datei({ lines: [{ ...webdesign, unitPrice }] }),
+        null,
+      );
+      const [neu] = await m.sql`select note from archive_files order by uploaded_at desc limit 1`;
+      return neu!.note as string;
+    };
+    await m.vat.saveFrequency(actor, { year, fromMonth: 1, frequency: "vierteljaehrlich" });
+    expect(await notiz(29_90)).toMatch(/in die Voranmeldung 1\. Quartal \d{4} \(Werte von Hand ändern\)/);
+    await m.vat.saveFrequency(actor, { year, fromMonth: 1, frequency: "keine" });
+    expect(await notiz(19_90)).toMatch(/gehört in die Umsatzsteuererklärung \d{4}\.$/);
   }, 60_000);
 
   it("Soll, Rechnung nach § 19: die Notiz verlangt keine Minderung der Umsatzsteuer", async () => {

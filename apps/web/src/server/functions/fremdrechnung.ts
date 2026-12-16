@@ -6,6 +6,7 @@ import { kleinunternehmerStand as kleinunternehmerAenderungen, listContactChoice
 import { assertOutgoingOpen, markOutgoingAdopted, outgoingEntry } from "../modules/belege/index.ts";
 import { kleinunternehmerStand, startInHaben } from "../modules/auswertungen/index.ts";
 import { archiveKorrekturVorStart } from "../modules/archiv/index.ts";
+import { voranmeldungDesTags } from "../modules/umsatzsteuer/index.ts";
 import {
   adoptForeignCancellationFile,
   adoptForeignInvoiceFile,
@@ -37,8 +38,11 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const bytes = new Uint8Array(await data.file.arrayBuffer());
     const angaben = data.postfach ? ((await outgoingEntry(data.postfach))?.angaben ?? null) : null;
+    const proposal = await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben, startInHaben);
     return {
-      proposal: await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben, startInHaben),
+      proposal,
+      /** Bei einer Korrektur vor dem Start die Voranmeldung ihres Datums, für den Hinweis bei Soll (#2911) */
+      voranmeldung: proposal.vorStart ? await voranmeldungDesTags(proposal.issueDate) : null,
       customers: await listContactChoices("kunde"),
       /** Bestimmt, welche Steuerbehandlungen das Formular anbietet */
       kleinunternehmer: (await loadCompany()).kleinunternehmer,
