@@ -2144,24 +2144,29 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 
-  // Wechselt die Seite dahinter das Konto (Zurück im Browser), bleibt das Konto, mit dem der Dialog geöffnet wurde
+  // Wechselt die Seite dahinter das Konto (Zurück im Browser), bleibt das Konto, mit dem der Dialog geöffnet wurde.
+  // Die Leiste markiert das Ziel schon vor den Daten, deshalb warten die Schritte auf die Umsatzliste
   const konten = page.getByRole("navigation", { name: "Konten" });
-  const anderes = konten.getByRole("link").filter({ hasNotText: /Konto ohne Format|Alle Konten/ }).first();
-  await anderes.click();
-  await expect(anderes).toHaveAttribute("aria-current", "page");
+  const umsatzOhneFormat = page.locator(".tx-row", { hasText: "Miete Büro Oktober" });
+  await konten
+    .getByRole("link")
+    .filter({ hasNotText: /Konto ohne Format|Alle Konten/ })
+    .first()
+    .click();
+  await expect(umsatzOhneFormat).toHaveCount(0);
   await konten.getByRole("link", { name: /^Konto ohne Format/ }).click();
-  await expect(konten.locator('[aria-current="page"]')).toContainText("Konto ohne Format");
+  await expect(umsatzOhneFormat).toBeVisible();
   await page.getByRole("button", { name: "Zuordnung ändern" }).click();
   const kontoFeld = dialog.getByLabel("Konto", { exact: true });
   await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
   await page.goBack();
-  await expect(anderes).toHaveAttribute("aria-current", "page");
+  await expect(umsatzOhneFormat).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
   // Wer das Feld selbst leert, bekommt auch beim nächsten Wechsel kein Konto nachgewählt
   await kontoFeld.selectOption("");
   await page.goForward();
-  await expect(konten.locator('[aria-current="page"]')).toContainText("Konto ohne Format");
+  await expect(umsatzOhneFormat).toHaveCount(1);
   await expect(kontoFeld).toHaveValue("");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
