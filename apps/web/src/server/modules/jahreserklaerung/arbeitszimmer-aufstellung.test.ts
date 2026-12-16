@@ -362,6 +362,19 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2024)).toBe(false);
   });
 
+  it("nimmt eine Buchung am 31.12. ins Jahr und eine am 01.01. des Folgejahres nicht", async () => {
+    // Die obere Jahresgrenze ist der 31.12. einschließlich: Silvester gehört noch in dieses Jahr, Neujahr schon ins nächste
+    await arbeitszimmerBeleg("2025-12-31", 33_340, "privat", "Miete Silvester");
+    await arbeitszimmerBeleg("2026-01-01", 12_500, "privat", "Miete Neujahr");
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.zeitraeume[0]!.zeilen).toHaveLength(1);
+    expect(a.zeitraeume[0]!.zeilen[0]).toMatchObject({ beleg: "AZ-1", datum: "2025-12-31", betrieblich: 33_340 });
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(33_340);
+    const b = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
+    expect(b.zeitraeume[0]!.zeilen).toHaveLength(1);
+    expect(b.zeitraeume[0]!.zeilen[0]).toMatchObject({ beleg: "AZ-2", datum: "2026-01-01", betrieblich: 12_500 });
+  });
+
   it("nennt die Differenz zur Anlage EÜR, wenn ein Beleg erst mit der Zahlung zählt", async () => {
     // payment „bank“ ohne Bankzuordnung: gebucht auf Verbindlichkeiten, in der EÜR erst mit der Zahlung (§ 11 EStG)
     await arbeitszimmerBeleg("2025-02-10", 33_340, "bank");
