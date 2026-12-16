@@ -53,12 +53,14 @@ describe("Stellschrauben für Betreiber", () => {
     expect(block("body").background).toBe("var(--ground-image) var(--ground)");
   });
 
-  it("geben Karten Schatten und Glas, schwebenden Flächen das Glas", () => {
+  // Glas nur über der Seite: Eine Karte mit backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte
+  // dann Menüs, die über ihren Rand ragen (Monatsauswahl, Split-Menü, Erklärung)
+  it("geben Karten den Schatten, schwebenden Flächen das Glas", () => {
     expect(block(".card")["box-shadow"]).toBe("var(--card-shadow)");
     const glas = regeln(css).filter((regel) => regel.deklarationen.includes("backdrop-filter"));
     expect(glas.map((regel) => regel.deklarationen.trim())).toEqual(["backdrop-filter: var(--surface-blur);"]);
     expect(glas[0]!.selektor).toBe(
-      ":is(.card, .combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog)",
+      ":is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog)",
     );
   });
 

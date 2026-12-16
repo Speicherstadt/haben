@@ -66,20 +66,24 @@ async function gezeichnet(page: Page) {
   return page.evaluate(() => {
     const karte = getComputedStyle(document.querySelector(".auth-card")!);
     const knopf = getComputedStyle(document.activeElement!);
+    const menue = document.createElement("div");
+    menue.className = "split-menu";
     const vergleich = document.createElement("div");
     vergleich.style.color = "var(--accent)";
     vergleich.style.boxShadow = "var(--shadow-xs)";
-    document.body.append(vergleich);
+    document.body.append(menue, vergleich);
     const ab = getComputedStyle(vergleich);
     const werte = {
       grund: `${getComputedStyle(document.body).backgroundImage} ${getComputedStyle(document.body).backgroundAttachment}`,
       schatten: karte.boxShadow,
-      glas: karte.backdropFilter,
+      glas: getComputedStyle(menue).backdropFilter,
+      karteGlas: karte.backdropFilter,
       fokus: knopf.outlineColor,
       auswahl: getComputedStyle(document.querySelector("h1")!, "::selection").backgroundColor,
       akzent: ab.color,
       klein: ab.boxShadow,
     };
+    menue.remove();
     vergleich.remove();
     return werte;
   });
@@ -89,7 +93,14 @@ for (const mode of ["light", "dark"] as const)
   test(`${mode === "dark" ? "Dunkel" : "Hell"}: Stellschrauben ab Werk wie zuvor, mit eigenem CSS greifen sie`, async ({ page }) => {
     await seiteIn(page, "wald", mode);
     const abWerk = await gezeichnet(page);
-    expect(abWerk).toMatchObject({ grund: "none scroll", schatten: abWerk.klein, glas: "none", fokus: abWerk.akzent, auswahl: "rgba(0, 0, 0, 0)" });
+    expect(abWerk).toMatchObject({
+      grund: "none scroll",
+      schatten: abWerk.klein,
+      glas: "none",
+      karteGlas: "none",
+      fokus: abWerk.akzent,
+      auswahl: "rgba(0, 0, 0, 0)",
+    });
 
     await testStylesheet(page, regel(":root", STELLSCHRAUBEN));
 
@@ -97,6 +108,8 @@ for (const mode of ["light", "dark"] as const)
       grund: STELLSCHRAUBEN["--ground-image"],
       schatten: STELLSCHRAUBEN["--card-shadow"],
       glas: STELLSCHRAUBEN["--surface-blur"],
+      // Karten bleiben ohne Glas, sonst verdeckte die nächste Karte ihre Menüs (stellschrauben.test.ts)
+      karteGlas: "none",
       fokus: STELLSCHRAUBEN["--focus"],
       auswahl: STELLSCHRAUBEN["--selection"],
     });

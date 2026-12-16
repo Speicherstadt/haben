@@ -116,7 +116,7 @@
     /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
     /* Für Betreiber (#3241, docs/installation-instanzen.md): Bild über dem Grund (Ebenen der Kurzschrift background ohne
-       Farbe, auch mit fixed), Schatten der Karten, Glas der Karten und schwebenden Flächen, Fokusring und aktiver Reiter.
+       Farbe, auch mit fixed), Schatten der Karten, Glas schwebender Flächen, Fokusring und aktiver Reiter.
        Ohne eigenes CSS wie bisher. --selection fehlt mit Absicht: ohne sie zeichnet der Browser die Auswahl (::selection) */
     --ground-image: none;
     --card-shadow: var(--shadow-xs);
@@ -549,8 +549,9 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 dialog .form-footer, .form-dialog > form > .actions:last-child { justify-content: flex-end; }
 /* Ein Hauch Schatten hebt die Karte vom Grund ab; auf Dunkel trägt ihn kaum etwas, dort hält die Linie die Kante */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: var(--card-pad); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); min-width: 0; }
-/* Glas für Betreiber, die --surface durchscheinen lassen: Karten und was über der Seite schwebt (--surface-blur) */
-:is(.card, .combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog) { backdrop-filter: var(--surface-blur); }
+/* Glas für Betreiber, die --surface durchscheinen lassen, nur was über der Seite schwebt (--surface-blur). Eine Karte mit
+   backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte dann Menüs, die über ihren Rand ragen */
+:is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog) { backdrop-filter: var(--surface-blur); }
 code { overflow-wrap: anywhere; }
 /* Kachel als Link (Übersicht): sieht aus wie eine Karte, der Rahmen zeigt beim Überfahren, dass sie klickbar ist */
 .card-link { color: inherit; text-decoration: none; }
