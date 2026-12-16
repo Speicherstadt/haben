@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
 import { type BrowserContext, expect, type Locator, test, type Page } from "@playwright/test";
-import { firmenServer } from "./firmen-server.ts";
+import { firmenServer, PRODUKTNAME } from "./firmen-server.ts";
 import { ANONYMOUS } from "./daten.ts";
 import { ANDERE_FIRMEN, BETREIBER } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
@@ -355,15 +355,15 @@ test.describe("mit 20 anderen Firmen", () => {
       const login = await anonym.newPage();
       const antwort = await login.goto(`${adresse}/login`);
       const html = await antwort!.text();
-      expect(html).toContain("<title>Anmelden · Studio Nord</title>");
+      expect(html).toContain(`<title>Anmelden · ${PRODUKTNAME}</title>`);
       expect(html).not.toContain("portal.example");
-      await expect(login).toHaveTitle("Anmelden · Studio Nord");
+      await expect(login).toHaveTitle(`Anmelden · ${PRODUKTNAME}`);
       await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-hell.svg\?v=/);
       await login.emulateMedia({ colorScheme: "dark" });
       await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
       await expect(login.locator('link[rel="icon"]')).toHaveAttribute("href", /symbol.svg\?v=/);
       const manifest = await anonym.request.get(`${adresse}/manifest.webmanifest`);
-      expect(await manifest.json()).toMatchObject({ short_name: "Studio Nord" });
+      expect(await manifest.json()).toMatchObject({ short_name: PRODUKTNAME });
       expect((await anonym.request.get(`${adresse}/api/betreiber/betreiber.toml`)).status()).toBe(404);
     } finally {
       await anonym.close();
@@ -372,13 +372,17 @@ test.describe("mit 20 anderen Firmen", () => {
     await expect(nav().locator(".nav-schriftzug")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
     await expect(nav().locator(".brand-firma")).toHaveText(FIRMA);
     await nav().getByRole("link", { name: "Belege", exact: true }).click();
-    await expect(page).toHaveTitle("Belege · Studio Nord");
+    await expect(page).toHaveTitle(`Belege · ${PRODUKTNAME}`);
     await nav().getByRole("button", { name: "Seitenleiste einklappen" }).click();
     await expect(nav().locator(".produkt-symbol")).toBeVisible();
+    await nav().locator(".brand").hover();
+    const hinweis = nav().locator(".brand-text");
+    await expect(hinweis).toHaveCSS("position", "fixed");
+    expect(await hinweis.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(nav().locator(".produkt-symbol")).toBeVisible();
-    await expect(nav().locator(".produktname")).toHaveText("Studio Nord");
+    await expect(nav().locator(".produktname")).toHaveText(PRODUKTNAME);
     await page.setViewportSize(DESKTOP);
   });
 

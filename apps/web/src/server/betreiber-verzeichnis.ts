@@ -65,6 +65,29 @@ const TYPEN = {
 } as const;
 type Name = keyof typeof TYPEN;
 
+// Bun.XML behält Präfixe als Teil des Namens. Sie gelten ab dem deklarierenden Element auch für seine Kinder.
+// https://www.w3.org/TR/xml-names/#nsc-NSDeclared
+function pruefePraefixe(name: string, wert: unknown, eltern: ReadonlySet<string>) {
+  if (Array.isArray(wert)) {
+    for (const kind of wert) pruefePraefixe(name, kind, eltern);
+    return;
+  }
+  const eintraege = wert && typeof wert === "object" ? Object.entries(wert) : [];
+  const hier = new Set(eltern);
+  for (const [attribut, uri] of eintraege) {
+    if (attribut.startsWith("@xmlns:") && uri) hier.add(attribut.slice(7));
+  }
+  function pruefe(n: string) {
+    const praefix = /^@?([^:]+):/.exec(n)?.[1];
+    if (praefix && !hier.has(praefix)) throw new Error(`Namensraum für ${praefix} fehlt`);
+  }
+  pruefe(name);
+  for (const [schluessel, kind] of eintraege) {
+    if (schluessel.startsWith("@")) pruefe(schluessel);
+    else pruefePraefixe(schluessel, kind, hier);
+  }
+}
+
 function pruefeFormat(typ: string, daten: Buffer) {
   switch (typ) {
     case SVG: {
@@ -77,6 +100,7 @@ function pruefeFormat(typ: string, daten: Buffer) {
         const attribut = svg?.[1] ? `@xmlns:${svg[1]}` : "@xmlns";
         const bild = z.object({ [attribut]: z.literal("http://www.w3.org/2000/svg") });
         if (!svg || !bild.safeParse(xml[wurzel]).success) throw new Error("Wurzelelement svg mit SVG-Namensraum fehlt");
+        pruefePraefixe(wurzel, xml[wurzel], new Set(["xml", "xmlns"]));
       } catch (error) {
         throw new Error(`SVG erwartet: ${error instanceof Error ? error.message : String(error)}`);
       }
