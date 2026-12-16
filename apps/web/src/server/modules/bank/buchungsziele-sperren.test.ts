@@ -30,24 +30,6 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     expect(await gleichzeitig(protokoll, () => vonHand(konto, vorzeichen * 100_00, ziel), await weitereZahlung(ziel, vorzeichen * 19_00))).toEqual([]);
   });
 
-  it("sperrt den Kontakt vor dem Eintrag von Hand, wenn zwei Zahlungen seine IBAN ergänzen", async () => {
-    const { rechnung, anzahlung } = await rechnungenMitAnzahlung();
-    const { konto } = await kontoMit("hand", []);
-    const zahlung = (invoiceId?: string) =>
-      bank.umsatzEintragen(ACTOR, {
-        id: crypto.randomUUID(),
-        bankAccountId: konto,
-        bookingDate: tag,
-        amount: 10_00,
-        counterpartyName: "Nordwerk GmbH",
-        counterpartyIban: "DE02120300000000202051",
-        ziel: invoiceId ? { kind: "invoice", invoiceId } : undefined,
-      });
-    const { transactionId } = await zahlung();
-    const zuordnen = () => bank.allocate(ACTOR, { transactionId, kind: "invoice", invoiceId: anzahlung, amount: 10_00 });
-    expect(await gleichzeitig(protokoll, () => zahlung(rechnung), zuordnen)).toEqual([]);
-  });
-
   it("behält die Sperrfolge zweier Rechnungen bei, wenn während des Wartens eine Korrektur hinzukommt", async () => {
     const [klein, gross] = [await festeRechnung(100_00), await festeRechnung(100_00)].sort();
     const { ids } = await kontoMit("fints", [zeile(tag, "Erste Zahlung", 20_00), zeile(tag, "Zweite Zahlung", 20_00)]);
@@ -62,6 +44,53 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
       await teilen(ids[1]!);
     };
     expect(await gleichzeitig(halten, () => teilen(ids[0]!), danach)).toEqual([]);
+  });
+
+  it.each(["Eintrag von Hand", "Aufteilung", "Skonto", "Bestätigung"])("sperrt den Kontakt vor der ersten Buchung bei %s mit IBAN", async (weg) => {
+    const { rechnung, anzahlung } = await rechnungenMitAnzahlung();
+    const { konto } = await kontoMit("hand", []);
+    const iban = "DE02120300000000202051";
+    const eintragen = async (invoiceId: string, amount: number, ziel?: ZahlungsZiel) => {
+      const { purpose, counterpartyName } = await zahlung(invoiceId, amount);
+      const { transactionId } = await bank.umsatzEintragen(ACTOR, {
+        id: crypto.randomUUID(),
+        bankAccountId: konto,
+        bookingDate: tag,
+        amount,
+        purpose,
+        counterpartyName,
+        counterpartyIban: iban,
+        ziel,
+      });
+      return transactionId;
+    };
+    const direkt = await eintragen(anzahlung, 10_00);
+    const zuordnen = () => bank.allocate(ACTOR, { transactionId: direkt, kind: "invoice", invoiceId: anzahlung, amount: 10_00 });
+    const target = { kind: "invoice" as const, invoiceId: rechnung };
+    const vorbereiten = async () => {
+      if (weg === "Eintrag von Hand") return () => eintragen(rechnung, 10_00, target);
+      if (weg === "Bestätigung") {
+        const erste = await eintragen(await festeRechnung(100_00), 119_00);
+        const zweite = await eintragen(rechnung, 59_50);
+        return () => bank.bestaetigeVorschlaege(ACTOR, [erste, zweite]);
+      }
+      if (weg === "Skonto") {
+        const korrektur = await festeRechnung(-10_00, rechnung);
+        const transactionId = await eintragen(rechnung, 47_00);
+        return () => bank.allocateWithRest(ACTOR, { transactionId, target, rest: "skonto", korrekturen: [korrektur] });
+      }
+      const transactionId = await eintragen(rechnung, 58_50);
+      return () =>
+        bank.allocateSplit(ACTOR, {
+          transactionId,
+          parts: [
+            { kind: "gebuehren", amount: -1_00 },
+            { ...target, amount: 59_50 },
+          ],
+        });
+    };
+    expect(await gleichzeitig(protokoll, await vorbereiten(), zuordnen)).toEqual([]);
+    expect(await sql`select c.iban from contacts c join invoices i on c.id = i.contact_id where i.id = ${rechnung}`).toEqual([{ iban }]);
   });
 
   const zahlung = async (id: string, amount: number) => {
