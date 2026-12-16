@@ -1,5 +1,4 @@
 import {
-  BASE_RATE_LIMITS,
   BUNDESLAENDER,
   BELEGKATEGORIEN,
   eigenerSatz,
@@ -9,21 +8,20 @@ import {
   RECHTSFORM_KEYS,
   privatZulaessig,
   legalInfoGaps,
-  MAX_DUNNING_FEE,
   skontoProblem,
   skontoStufenSchema,
   toElsterSteuernummer,
   SteuernummerError,
   type Versteuerung,
-  inBasisPoints,
-  inCents,
   isKapitalgesellschaft,
   type Cents,
 } from "@haben/core";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
+import { mahnwesenEingabe } from "../../db/jsonb.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { UserError } from "../../errors.ts";
 import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
 
 /**
@@ -146,19 +144,7 @@ export const companySchema = z
     tageskurs: z.boolean().optional(),
     /** Vorgabe für den Privatanteil je Belegkategorie in Prozent */
     privateShares: z.partialRecord(z.enum(BELEGKATEGORIEN), prozentZweiStellen).default({}),
-    dunning: z
-      .object({
-        baseRate: inBasisPoints(z.number().int().min(BASE_RATE_LIMITS.min).max(BASE_RATE_LIMITS.max)).nullable(),
-        fees: z.object({
-          "1": inCents(z.number().int().min(0).max(MAX_DUNNING_FEE)),
-          "2": inCents(z.number().int().min(0).max(MAX_DUNNING_FEE)),
-          "3": inCents(z.number().int().min(0).max(MAX_DUNNING_FEE)),
-        }),
-        deadlineDays: z.number().int().min(1).max(60),
-        /** Basiszinssatz zum 1. Januar und 1. Juli bei der Bundesbank abrufen (opt-in); fehlt = unverändert */
-        autoBaseRate: z.boolean().optional(),
-      })
-      .default({ baseRate: null, fees: { "1": 0, "2": 0, "3": 0 }, deadlineDays: 10 }),
+    dunning: mahnwesenEingabe.default({ baseRate: null, fees: { "1": 0, "2": 0, "3": 0 }, deadlineDays: 10 }),
   })
   // Eine Kapitalgesellschaft hat kein Privat: privat Genutztes ist dort Arbeitslohn oder verdeckte Gewinnausschüttung
   .refine((c) => privatZulaessig(c.rechtsform) || Object.values(c.privateShares).every((share) => !share), {
@@ -331,6 +317,18 @@ export async function setMindestbestand(actor: string, mindestbestand: Cents | n
 export async function setTageskurs(actor: string, tageskurs: boolean): Promise<void> {
   await loadCompany();
   await withActor(actor, (tx) => tx.update(schema.company).set({ tageskurs, updatedAt: new Date() }).where(eq(schema.company.id, 1)));
+}
+
+/**
+ * Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen (#497), vorerst nur in GmbH und UG. Ausschalten blendet
+ * sie nur aus: Die Sphären der Kostenstellen bleiben fest, damit gebuchte Zeilen in ihrer Sphäre bleiben.
+ */
+export async function setSphaeren(actor: string, sphaeren: boolean): Promise<void> {
+  await withActor(actor, async (tx) => {
+    const company = await loadCompany(tx);
+    if (sphaeren && !isKapitalgesellschaft(company.rechtsform)) throw new UserError("Sphären gibt es vorerst nur für eine GmbH oder UG.");
+    await tx.update(schema.company).set({ sphaeren, updatedAt: new Date() }).where(eq(schema.company.id, 1));
+  });
 }
 
 /** Lohn in der Liquiditätsvorschau (#1381): null = automatisch, true bzw. false ausdrücklich */

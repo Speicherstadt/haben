@@ -1,7 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 
+import { TAX_TREATMENTS } from "@haben/core";
 import { abzugSichern } from "./abzug.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { hinweisErscheint, hinweisPlatz, leerOhneAbstand } from "./hinweis-ansage.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { optionList, pickOption } from "./pick-option.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
@@ -34,6 +37,50 @@ test("Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung", async (
   await rechnungFestschreiben(page, INVOICES[0]!);
 });
 
+test("Rechnungen nach Zeitraum, Status und Suche eingrenzen und alle Filter zurücksetzen", async () => {
+  await _go("/rechnungen");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const datum = INVOICES[0]!.date;
+  const dialog = page.getByRole("dialog", { name: "Zeitraum wählen" });
+  await filter.getByRole("button", { name: "Zeitraum wählen" }).click();
+  await dialog.getByLabel("Von").fill(datum);
+  await dialog.getByLabel("Bis").fill(datum);
+  await dialog.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page).toHaveURL(new RegExp(`von=${datum}&bis=${datum}`));
+  await filter.getByRole("link", { name: "Überfällig · 1" }).click();
+  await filter.getByRole("searchbox").fill("Nordwerk");
+  await expect(page).toHaveURL(/suche=Nordwerk/);
+  await page.reload();
+  await expect(filter.getByRole("searchbox")).toHaveValue("Nordwerk");
+  await expect(filter.getByRole("link", { name: "Überfällig · 1" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Rechnungsliste" })).toContainText("Nordwerk");
+  await filter.getByRole("link", { name: "Erledigt" }).click();
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
+  await expect(page.getByText(/Keine Rechnung.*Nordwerk.*Zeitraum.*Erledigt/)).toBeVisible();
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).toHaveURL(/\/rechnungen$/);
+  await expect(filter.getByRole("status")).toHaveText("1 Rechnung");
+  await page.goBack();
+  await expect(filter.getByRole("link", { name: "Erledigt" })).toHaveAttribute("aria-current", "page");
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
+});
+
+test("Beim Statuswechsel zählt die Suche aus der Adresse, auch während der Eingabe", async () => {
+  await _go("/rechnungen?suche=Nordwerk");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const jetzt = Date.now();
+  await page.clock.install({ time: jetzt });
+  await page.clock.pauseAt(jetzt + 1000);
+  try {
+    await filter.getByRole("searchbox").fill("Noch nicht übernommen");
+    await expect(filter.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
+    await filter.getByRole("link", { name: "Offen", exact: true }).click();
+    await expect(filter.getByRole("searchbox")).toHaveValue("Nordwerk");
+  } finally {
+    await page.clock.resume();
+  }
+});
+
 test("Der Rücksetzlink der Rechnungssuche leert nur den gewählten Tab", async () => {
   await _go("/rechnungen?suche=UnbekannterKunde");
   const suche = page.getByLabel("Rechnungen durchsuchen");
@@ -57,6 +104,22 @@ test("Der Rücksetzlink der Rechnungssuche leert nur den gewählten Tab", async 
   await page.goBack();
   await expect(suche).toHaveValue("UnbekannterKunde");
   await expect(zaehler).toHaveText("0 von 1 Rechnung");
+});
+
+test("Mahnung bietet in Einleitung und Schluss nur den Ansprechpartner an", async () => {
+  await _go("/rechnungen/mahnwesen");
+  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).click();
+  for (const feld of ["Einleitung", "Schluss"]) {
+    const text = page.getByRole("textbox", { name: feld, exact: true });
+    await text.fill("Hallo ");
+    await page.getByRole("button", { name: `Platzhalter für ${feld}` }).click();
+    const eintrag = page.getByRole("menuitem");
+    await expect(eintrag).toHaveCount(1);
+    await expect(eintrag).toContainText("{ansprechpartner}");
+    await expect(eintrag).toContainText("Ansprechpartner beim Kunden");
+    await eintrag.click();
+    await expect(text).toHaveValue("Hallo {ansprechpartner}");
+  }
 });
 
 test("Keine Fehler im Browser", async () => {
@@ -163,5 +226,53 @@ test("Solange die Vorlage speichert, lässt sie sich nicht löschen", async () =
   freigeben();
   await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
   await page.unroute(/\/_serverFn\//);
+  expect(pageErrors).toEqual([]);
+});
+
+test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne Abstand schon da war (#3156)", async () => {
+  // Rechnung: „Regulär“ hat keinen Hinweis, Reverse Charge nennt die Bedingungen
+  await _go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  const steuer = page.getByLabel("Umsatzsteuer", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(steuer));
+  await hinweisErscheint(hinweisPlatz(steuer), () => pickOption(steuer, TAX_TREATMENTS.reverse_charge.label), /^Nur für Dienstleistungen und Nutzungsrechte/, [
+    steuer,
+  ]);
+  // Der Hinweis zur Lastschrift steht im Rechnungseditor unter Zahlungsart und Mandat, als eigener Absatz außerhalb von Field
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsartRechnung = page.getByLabel("Zahlungsart", { exact: true });
+  const lastschrift = page.locator("#invoice-payment-hint");
+  await leerOhneAbstand(lastschrift);
+  await hinweisErscheint(
+    lastschrift,
+    () => pickOption(zahlungsartRechnung, "SEPA-Lastschrift"),
+    /Für diesen Kunden gibt es kein gültiges Mandat|Die Rechnung kündigt den Einzug am Fälligkeitstag an/,
+    [zahlungsartRechnung],
+  );
+
+  // Vorlage: Mit der SEPA-Lastschrift erscheint an der Zahlungsart, was ohne gültiges Mandat geschieht
+  await _go("/rechnungen/wiederkehrend/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(zahlungsart));
+  await hinweisErscheint(hinweisPlatz(zahlungsart), () => pickOption(zahlungsart, "SEPA-Lastschrift"), /^Jede Rechnung nimmt das jüngste Mandat/, [
+    zahlungsart,
+  ]);
+  // „Festschreiben und per E-Mail senden“ nennt, woher die E-Mail kommt
+  await editorAbschnittOeffnen(page, "Am Termin");
+  const neueRechnung = page.getByLabel("Neue Rechnung", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(neueRechnung));
+  await hinweisErscheint(hinweisPlatz(neueRechnung), () => pickOption(neueRechnung, "Festschreiben und per E-Mail senden"), /^Die E-Mail nimmt die Vorlage/, [
+    neueRechnung,
+  ]);
+
+  // Firmendaten: Mit Buchungen bleibt nur der Wechsel zum e.K.; was dann gilt, steht unter der Zeile, außerhalb von Field
+  await _go("/einstellungen");
+  const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
+  await expect(rechtsform).toHaveValue("einzelunternehmen");
+  const ek = page.locator("#rechtsform-ek-hint");
+  await leerOhneAbstand(ek);
+  await hinweisErscheint(ek, () => rechtsform.selectOption("ek").then(() => undefined), /^Privatkonten bleiben auch bei Bilanzierung erhalten/, [rechtsform]);
   expect(pageErrors).toEqual([]);
 });

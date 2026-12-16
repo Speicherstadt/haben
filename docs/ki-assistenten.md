@@ -85,9 +85,11 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten |
 | `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
-| `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde oder Auftragsbestätigung |
-| `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
+| `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
+| `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf zu einer Auftragsbestätigung mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
 | `belege` | Belege zu prüfen, gebucht oder alle |
+| `beleg` | ein Beleg mit Positionen, Beträgen je Steuersatz, Privatanteil, Vorsteueranteil und den offenen Punkten vor dem Buchen |
+| `konten` | der Kontenrahmen mit den Konten, die Haben kennt, den [Belegkategorien](buchhaltung.md#aufwandskonten-der-belegkategorien) mit ihrem Konto und den [eigenen Konten](buchhaltung.md#eigene-konten) |
 | `bankumsaetze_ohne_zuordnung` | Bankumsätze ohne Zuordnung je Konto |
 | `umsatzsteuer_voranmeldung` | Kennzahlen eines Monats oder Quartals mit Vorprüfung und Abgleich mit dem Journal |
 | `ustva_ausfuellliste` | Werte der Voranmeldung zum Eintragen in Mein ELSTER, in der Reihenfolge des Formulars, siehe [Mein ELSTER mit KI-Assistent](elster-mit-assistent.md) |

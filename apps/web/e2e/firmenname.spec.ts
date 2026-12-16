@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { DEFAULT_THEME } from "../src/lib/theme.ts";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Mehrere Firmen (#504): Unter „Haben“ steht der Name aus den Firmendaten, damit man sieht, in welcher Instanz man
@@ -20,6 +20,7 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Hauptnavigatio
 
 /** Firmenname in der Seite ersetzen; die Firmendaten bleiben, wie app.spec.ts sie angelegt hat. Das Aufklappen liest den Text beim Überfahren aus der Seite */
 async function nameSetzen(page: Page, name: string): Promise<void> {
+  await warteAufHydrierung(page);
   await nav(page)
     .locator(".brand-firma")
     .evaluate((el, text) => {
@@ -203,7 +204,7 @@ test("das Zeichen ist fest quadratisch, am Desktop 40 und am Handy 36 Pixel, auc
   let symbolLinks = 0;
   for (const breite of [1280, 375, 320]) {
     await page.setViewportSize({ width: breite, height: 812 });
-    await page.goto("/");
+    await gehe(page, "/");
     await expect(nav(page).getByText(FIRMA)).toBeVisible();
     const h = await zeichenGemessen(page);
     if (breite === 1280) {
@@ -397,7 +398,8 @@ test("am Handy klappt nichts auf, auch bei einem langen Namen", async ({ page })
 // Escape gehört zuerst dem aufgeklappten Namen: In der Belegansicht führt Escape sonst zurück zur Liste, und wer nur den
 // Namen schließen wollte, verlässt den Beleg. Ist der Name nicht offen, bleibt Escape bei der Seite
 async function ersterBeleg(page: Page): Promise<string> {
-  await page.goto("/belege");
+  // Ein gebuchter Beleg aus der Einrichtung bleibt bestehen, während andere Tests ihre Entwürfe aufräumen.
+  await gehe(page, "/belege?status=gebucht");
   const zeile = page.locator('a.table-row[href^="/belege/"]').first();
   await expect(zeile).toBeVisible();
   await zeile.click();
@@ -435,6 +437,6 @@ test("Escape bei geschlossenem Namen führt in der Belegansicht weiter zur Liste
   // Die Seite reagiert erst nach dem Hydrieren auf Escape; bis dahin wiederholen, es geht nur ums Ergebnis
   await expect(async () => {
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/\/belege$/, { timeout: 1_000 });
+    await expect(page).toHaveURL(/\/belege(\?.*)?$/, { timeout: 1_000 });
   }).toPass();
 });

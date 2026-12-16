@@ -130,6 +130,7 @@ nav:
       - Lohn und Gehalt: lohn.md
       - Plan und offene Punkte: lohn-plan.md
   - Rechtsformen:
+      - Bilanzierung im Einzelunternehmen: einzelunternehmen-bilanz.md
       - "GbR: Feststellung und Kapitalkonten": gbr-kapitalkonten.md
       - GmbH und UG:
           - Ablauf eines Jahres: gmbh.md
@@ -141,6 +142,7 @@ nav:
   - Schnittstellen:
       - KI-Assistenten (MCP): ki-assistenten.md
       - REST-API: api.md
+      - REST-API, Übersicht: api-uebersicht.md
       - Dokumentenarchiv: dokumentenarchiv.md
       - Eigene Seiten: eigene-seiten.md
   - Betrieb:

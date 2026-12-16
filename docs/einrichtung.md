@@ -121,7 +121,7 @@ Unter **Einstellungen › Bereiche** öffnet „Fragen erneut durchgehen“ die 
 
 Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen wie in der Navigation, darunter die Funktionen ohne Menüpunkt. Mit einem Haken blendest du jeden einzeln ein oder aus, mit dem Haken der Gruppe alle auf einmal; ist nur ein Teil ausgeblendet, steht er halb. Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „Ja“ zeigt sie, „Weiß ich noch nicht“ lässt sie, wie sie sind.
 
-- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Lieferscheinen der Knopf „Lieferschein anlegen“ an der Auftragsbestätigung und, solange es noch keinen Lieferschein gibt, die Karte „Lieferscheine“ an Auftragsbestätigung und Angebot, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
+- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Lieferscheinen der Knopf „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung und, solange es noch keinen Lieferschein gibt, die Karte „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
 - **Rechnungen schreiben:** Die Knöpfe zum Schreiben, Abrechnen und Kopieren entfallen. Wiederkehrende Rechnungen, Storno, Korrektur, Ersatzrechnung und das Hochladen von Ausgangsrechnungen bleiben verfügbar.
 - **Mahnwesen:** Haben blendet den Reiter und die Einstiege zum Mahnen aus. Überfällige Rechnungen führen von der Übersicht zur Rechnungsliste.
 
@@ -189,7 +189,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Bank, IBAN, BIC | Zahlungsangaben auf der Rechnung. Die IBAN ist Pflicht zum Festschreiben; deutsche IBANen stehen beim Tippen gleich in Vierergruppen, das Feld nimmt nach dem Ländercode nur Ziffern und höchstens die zweiundzwanzig Zeichen einer deutschen IBAN an, und Haben prüft Form und Prüfziffer (ISO 13616) beim Speichern. Weitere Konten für einzelne Rechnungen oder Kunden: [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) |
 | Kontoinhaber | Nur nötig, wenn das Konto nicht auf den Firmennamen läuft. Steht im GiroCode, in der Fußzeile und in der E-Rechnung (BT-85); leer = Firmenname. Höchstens 70 Zeichen, siehe [GiroCode](rechnungen-zahlung.md#girocode) |
 | Gläubiger-ID | Nur für [SEPA-Lastschriften](kontakte.md#sepa-lastschriftmandate) nötig. Die Bundesbank vergibt sie auf Antrag; 18 Stellen wie `DE98ZZZ09999999999` |
-| Rechtsform | Einzelunternehmen, e.K. oder GbR (mit EÜR), GmbH oder UG (haftungsbeschränkt), siehe [unten](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
+| Rechtsform | Einzelunternehmen, e.K., GbR (mit EÜR), GmbH oder UG (haftungsbeschränkt), siehe [unten](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
 | Einkunftsart | Im Einzelunternehmen und in der GbR: selbständige Arbeit oder Gewerbebetrieb; bei e.K. Gewerbebetrieb. Für die Anlage EÜR, siehe [Jahreserklärungen](jahreserklaerung.md) |
 | Sitz bzw. Handelsniederlassung, Registergericht, Registernummer | Bei e.K. siehe [eingetragene Kaufleute](#eingetragene-kaufleute-ek). Bei GmbH und UG im Abschnitt **Handelsregister und Geschäftsführung**: wie im Registerauszug, etwa „Amtsgericht Bremen“ und „HRB 12345 HB“. Sie gehören in den Jahresabschluss (§ 264 Abs. 1a HGB), stehen auf der [Bilanz zur Hinterlegung](gmbh-abschluss.md#hinterlegung-beim-unternehmensregister-gmbh-und-ug) und auf jedem Geschäftsbrief (siehe [Pflichtangaben einer GmbH oder UG](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)). Sitz laut Gesellschaftsvertrag; leer = Ort der Anschrift |
 | Geschäftsführer | Nur GmbH und UG: alle Geschäftsführer, einer je Zeile, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen, etwa „Erika Mustermann“ (§ 35a Abs. 1 GmbHG). Stehen im Fuß von Rechnung, Angebot, Mahnung und Lieferschein und unter E-Mails an Kunden |
@@ -220,7 +220,7 @@ Unter **Einstellungen › Firma**, eingeklappt unter der Anschrift, trägst du e
 - **Wo sie steht:** in Absenderzeile und Fußzeile der Belege und in der E-Rechnung, der Zusatz dort als zweite Zeile der Anschrift (BT-36). ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift oben.
 - **Nur vollständig:** Straße, PLZ und Ort gehen nur zusammen; bleiben sie leer, steht die Anschrift oben auf den Belegen, ein Zusatz trotzdem.
 
-Festgeschriebene Rechnungen, [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) und [Lieferscheine](angebote.md#lieferscheine) behalten die Anschrift vom Festschreiben; Mahnung, Lieferschein zur Rechnung und die Auftragsbestätigung auf Abruf am Angebot nehmen die aktuelle ([Festgeschriebene Rechnungen bleiben, wie sie sind](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)).
+Festgeschriebene Rechnungen, [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) und [Lieferscheine](angebote.md#lieferscheine) behalten die Anschrift vom Festschreiben; Mahnung und die Auftragsbestätigung auf Abruf am Angebot nehmen die aktuelle ([Festgeschriebene Rechnungen bleiben, wie sie sind](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)).
 
 ### Zeichen in der Navigation
 
@@ -241,25 +241,25 @@ Gebraucht werden sie für Nachrichten, Postfach und [Bankverbindung ändern](fin
 
 Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wird und welche Erklärungen Haben anbietet.
 
-| | Einzelunternehmen und e.K. (mit EÜR) | GbR (mit EÜR) | GmbH, UG (haftungsbeschränkt) |
+| | Einzelunternehmen und e.K. | GbR (mit EÜR) | GmbH, UG (haftungsbeschränkt) |
 | --- | --- | --- | --- |
 | Geld vom und an den Inhaber | Privateinlage und Privatentnahme | Privateinlage und Privatentnahme mit dem Gesellschafter | Gesellschafter-Verrechnungskonto: SKR03 0730, SKR04 3510 „Verbindlichkeiten gegenüber Gesellschaftern“, für beide Richtungen |
 | Beleg aus eigenem Geld bezahlt | „Privat bezahlt (Privateinlage)“ | „Privat bezahlt (Privateinlage)“, mit Gesellschafter | „Vom Gesellschafter ausgelegt (Verrechnungskonto)“ |
 | Bank ohne Rechnung oder Beleg | „Privat (Entnahme oder Einlage)“ | „Privat (Entnahme oder Einlage)“ mit Gesellschafter | „Gesellschafter (Verrechnungskonto)“ |
 | Kasse | „Einlage“ und „Entnahme“ | „Einlage“ und „Entnahme“ mit Gesellschafter | „Vom Gesellschafter“ und „An den Gesellschafter“ |
-| Privatanteile, Kfz-Privatnutzung | ja | ja | nein |
+| Privatanteile, Privatnutzung von Firmenwagen und Fahrrädern | ja | ja | nein |
 | [Pauschalen](pauschalen.md), Spende | ja | nein | nein |
-| Anlage EÜR | ja | ja, Abgabe in Mein ELSTER | nein |
+| Anlage EÜR | bis zum Bilanzbeginn | ja, Abgabe in Mein ELSTER | nein |
 | [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr): Gewinnanteile je Gesellschafter | nein | ja | nein |
 | [Gewinn für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen) | ja | nein | nein |
 | [Gesellschafter-Geschäftsführer](lohn.md#was-haben-abrechnet) im Lohn | nein | nein | ja |
 | Voranmeldung, Umsatzsteuererklärung, DATEV-Export | ja | ja | ja |
 | [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja | ja |
-| [Saldenvortrag, Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) | nein, jedes Jahr beginnt bei null | nein | ja |
-| [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug): Bilanz und GuV (Entwurf), Jahr abschließen | nein | nein | ja |
+| Saldenvortrag, Eröffnungsbuchung | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#kapital-und-saldenvortrag), vorher ohne Vortrag | nein | [ja](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) |
+| Jahresabschluss: Bilanz und GuV (Entwurf), Jahr abschließen | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#jahresabschluss) | nein | [ja](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) |
 | [Körperschaft- und Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
 | [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
-| [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
+| E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) |
 | [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 
 > [!WARNING]
@@ -268,6 +268,10 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 > Freiberufler und nicht eingetragene Gewerbetreibende rechnen ohnehin im Kalenderjahr (§ 4a Abs. 1 Satz 1 und Satz 2 Nr. 3 EStG), die Umsatzsteuer immer (§ 16 Abs. 1 Satz 2 UStG).
 
 Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann-sich-die-einstellungen-ändern-lassen)), ausgenommen der Wechsel Einzelunternehmen ↔ e.K.: Ein Wechsel des Rechtsträgers braucht eine eigene Buchhaltung.
+
+### Gewinnermittlung: EÜR oder Bilanz
+
+Einzelunternehmen und e.K. beginnen mit EÜR. Unter **Einstellungen › Firma › Gewinnermittlung › Bilanzbeginn vorbereiten** kannst du zum 1. Januar eines Jahres auf Bilanz umstellen oder mit geprüften Anfangssalden einsteigen. Die Anleitung [Bilanzierung im Einzelunternehmen](einzelunternehmen-bilanz.md) beschreibt Eröffnungsentwurf, Übergangsrechnung, Saldenvortrag, Jahresabschluss und E-Bilanz.
 
 ### Eingetragene Kaufleute (e.K.)
 
@@ -279,7 +283,7 @@ Außerdem gilt für e.K.:
 
 - **Auf Belegen:** Die Angaben erscheinen automatisch auf neuen Rechnungen, Angeboten, Auftragsbestätigungen, Lieferscheinen und Mahnungen sowie in Geschäfts-E-Mails ([§ 37a HGB](https://www.gesetze-im-internet.de/hgb/__37a.html)). Es gibt keine Geschäftsführungs- oder Aufsichtsratsangaben. Bereits erzeugte Belege und ihre PDFs bleiben unverändert; neue Briefe zu älteren Belegen verwenden die heutigen Firmendaten.
 - **Umstellen:** Ein bestehendes Einzelunternehmen lässt sich auch nach der ersten Buchung auf e.K. umstellen und nach Löschung der Eintragung zurückstellen: Es bleibt derselbe Rechtsträger mit denselben Privatkonten und Buchungen. Andere Rechtsformwechsel und die Sperren für Kontenrahmen und Versteuerung bleiben bestehen.
-- **Nur mit EÜR:** Haben unterstützt e.K. hier mit EÜR, soweit die Voraussetzungen nach [§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html) vorliegen. Handelsrechtliche Befreiung und steuerliche Buchführungspflicht sind getrennt zu prüfen ([§ 241a HGB](https://www.gesetze-im-internet.de/hgb/__241a.html), [§ 141 AO](https://www.gesetze-im-internet.de/ao_1977/__141.html)). Ein bilanzierendes Einzelunternehmen unterstützt Haben nicht.
+- **Gewinnermittlung:** EÜR nur bei erfüllten Voraussetzungen nach [§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html); andernfalls den [Bilanzbeginn](#gewinnermittlung-eür-oder-bilanz) vorbereiten. Handelsrechtliche Befreiung und steuerliche Buchführungspflicht sind getrennt zu prüfen ([§ 241a HGB](https://www.gesetze-im-internet.de/hgb/__241a.html), [§ 141 AO](https://www.gesetze-im-internet.de/ao_1977/__141.html)).
 
 ### GbR, GmbH und UG
 
@@ -350,9 +354,9 @@ Trage in den **Firmendaten** unter **Unternehmen** das **Gründungsdatum** ein. 
 | danach, wenn der Gesamtumsatz im Vorjahr höchstens 25.000 € betrug | 100.000 € im laufenden Jahr | 80.000 € (80 %) |
 | ohne Gründungsdatum | Haben rechnet mit 100.000 € für das laufende Jahr | 80.000 € (80 %) |
 
-Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er nennt den nächsten Schritt und verlinkt die Firmendaten: den Haken herausnehmen und bei **Regelbesteuerung ab** den 1. Januar eintragen. Das geht nur, solange ab dem 1. Januar nichts gebucht, festgeschrieben oder gemeldet ist ([Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung)).
+Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er verlinkt die Firmendaten für den [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung).
 
-Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg). Anlagenverkäufe, die du als normale Rechnung erfasst hast, erkennt Haben nicht; prüfe den Betrag dann selbst.
+Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg). Einen Anlagenverkauf lässt Haben nur weg, wenn die Rechnung **Verkauf aus dem Anlagevermögen: Ja** trägt, auch bei der Rückfrage zur Grenze; bei einer normalen Rechnung prüfe den Betrag selbst.
 
 - **Grenze überschritten:** Überschreitest du die laufende Grenze, unterliegt bereits der Umsatz, der sie überschreitet, in voller Höhe der Regelbesteuerung. Lag dein Gesamtumsatz im Vorjahr über 25.000 €, entfällt die Befreiung ab dem 1. Januar des laufenden Jahres ([BMF-Schreiben, Abschnitte 19.1 und 19.7](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
@@ -360,16 +364,30 @@ Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet
 
 Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Eine Leistung aus einem Jahr vor dem Wechsel rechnest du auch danach nach § 19 UStG ohne Umsatzsteuer ab, ohne Rückfrage zur Umsatzgrenze ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
 
-Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
+Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)). Bei offenen Belegen, die du beim Umzug übernimmst, setzt Haben den Anteil selbst nach dem Stand am Tag der Leistung ([Wie gebucht wird](umzug.md#wie-gebucht-wird)).
 
-Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es danach, etwa einen Firmenwagen, kann dir ab dem Wechsel ein Teil der Vorsteuer darauf zustehen ([§ 15a Abs. 1 und 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html), UStAE 15.1 Abs. 5 Satz 4 und 15.3 Abs. 2 Satz 2):
+
+- nur, wenn sie 1.000 € übersteigt ([§ 44 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html)),
+- für den Rest von fünf Jahren ab der ersten Nutzung, bei Grundstücken und Gebäuden zehn, bei kürzerer Nutzungsdauer entsprechend weniger.
+
+Haben rechnet das nicht. Lass es von der Steuerberatung rechnen und trag die Beträge in der [Umsatzsteuererklärung](jahreserklaerung.md#berichtigung-nach--15a) ein, bei größeren Beträgen auch in der [Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) (Kz 64); nicht als **Abziehbare Vorsteuer in %** am Beleg.
+
+Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
 
 - er in der Zukunft liegt,
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
 - ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
 - du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
 
-Festgehalten heißt: eine Buchung, eine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum im Zeitraum oder eine gesendete Voranmeldung für einen Zeitraum, der hineinreicht. Die Meldung nennt, was dort festgehalten ist, und wo möglich den frühesten Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
+Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn möglich, den frühesten Tag.
+
+**Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
+
+1. Hast du einer Rechnung schon eine Bankzahlung zugeordnet, [hebe die Zuordnung auf](bank.md#zuordnung-aufheben). Die Zahlung ist eine eigene Buchung.
+2. Storniere die betroffenen [Belege](belege.md#stornieren-und-neu-erfassen), [freien Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) und [Rechnungen](rechnungen.md#stornieren-und-korrigieren). Für Rechnungen brauchst du ein festgeschriebenes Storno. Eine Teilkorrektur reicht nicht.
+3. Nimm unter **Einstellungen › Firma** den Haken **Kleinunternehmer nach § 19 UStG** heraus, trage bei **Regelbesteuerung ab** den 1. Januar ein und speichere.
+4. Erfasse die Vorgänge neu und ordne die Zahlungen wieder zu. **Neu erfassen** übernimmt am Beleg auch den bisherigen Vorsteueranteil. Prüfe **Abziehbare Vorsteuer in %** vor dem Buchen. Kläre bei Rechnungen mit deiner Steuerberatung, ob du die Umsatzsteuer zusätzlich berechnest oder aus dem vereinbarten Betrag herausrechnest.
 
 ## Steuerfreie Umsätze nach § 4 UStG
 
@@ -420,7 +438,7 @@ Hat dir das Finanzamt erlaubt, mit dem Tageskurs umzurechnen (§ 16 Abs. 6 Satz 
 
 ## Wann sich die Einstellungen ändern lassen
 
-Kontenrahmen, Versteuerung und Kleinunternehmerstatus gelten für ein ganzes Geschäftsjahr. Haben sperrt deshalb die Umstellung, sobald es im laufenden Kalenderjahr eine Buchung gibt. Das Auswahlfeld ist dann ausgegraut, und darunter steht der Grund. Das gilt für jeden Zugang, auch über die API.
+Haben sperrt den Wechsel von Kontenrahmen und Versteuerung sowie das Einschalten der Kleinunternehmerregelung, sobald es im laufenden Kalenderjahr eine Buchung gibt. Unter dem ausgegrauten Feld steht der Grund. Die Sperre gilt auch über die API.
 
 | Einstellung | Gesperrt, wenn |
 | --- | --- |
@@ -430,11 +448,11 @@ Kontenrahmen, Versteuerung und Kleinunternehmerstatus gelten für ein ganzes Ges
 | Kleinunternehmer ausschalten | nie; zum Tag der Regelbesteuerung siehe [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung) |
 | Rechtsform (außer Einzelunternehmen ↔ e.K.) | überhaupt schon gebucht wurde oder eine neue Anzahlungsanforderung im Bilanzverfahren festgeschrieben ist |
 
-Umstellen kannst du also nur zum Jahreswechsel, bevor im neuen Jahr die erste Buchung entsteht. Das Vorjahr rechnet danach weiter nach der alten Einstellung, auch Umsatzsteuererklärung und Voranmeldung für Dezember; maßgeblich ist der Stand im jeweiligen Monat bzw. Jahr laut Änderungsprotokoll, beim Wechsel vom Kleinunternehmer ab dem Tag der Regelbesteuerung.
+Für das Vorjahr gelten die bisherigen Einstellungen weiter, auch für die Umsatzsteuererklärung und die Voranmeldung für Dezember. Beim Wechsel vom Kleinunternehmer zählt der gespeicherte Tag der Regelbesteuerung.
 
 - **Umbuchungen in ein späteres Jahr** (Vorsteuer und § 13b einer Leistung im neuen Jahr, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)) bucht Haben erst an ihrem Tag. Wer im Dezember die Rechnung einer Jahreslizenz für das Folgejahr bucht, kann im Januar Kontenrahmen und Versteuerung noch umstellen.
 - **Kleinunternehmer einschalten** geht erst für ein Jahr, in das keine Vorsteuer mehr wartet, denn als Kleinunternehmer entfiele ihr Abzug ([§ 15 Abs. 2 Satz 1 Nr. 1](https://www.gesetze-im-internet.de/ustg_1980/__15.html) mit [§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), UStAE 15.1 Abs. 6); die Meldung nennt die Belege. Storniere sie und erfasse sie neu mit **Abziehbare Vorsteuer in %** 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)), solange der Zeitraum ihrer Buchung nicht gemeldet ist.
-- **Schon abgezogene Vorsteuer** ist beim Übergang zum Kleinunternehmer nach § 15a UStG zu berichtigen, soweit die Bagatellgrenzen des § 44 UStDV überschritten sind (UStAE 15.3 Abs. 2 Satz 3). Das rechnet Haben nicht; kläre es mit der Steuerberatung.
+- **Schon abgezogene Vorsteuer** ist beim Übergang zum Kleinunternehmer nach § 15a UStG zu berichtigen, soweit die Bagatellgrenzen des § 44 UStDV überschritten sind (UStAE 15.1 Abs. 6 Satz 2). Das rechnet Haben nicht, und für ein Jahr als Kleinunternehmer übermittelt Haben keine Umsatzsteuererklärung ([Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung)); kläre mit der Steuerberatung, wie die Berichtigung zum Finanzamt kommt.
 
 Ins Vorjahr buchen geht nach einem Wechsel nur noch, wo es nicht von der Einstellung abhängt:
 
@@ -558,7 +576,7 @@ Bankkonten musst du meist nicht von Hand anlegen.
 
 - **Automatischer Abruf** über Enable Banking oder FinTS: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank.md#automatischer-abruf)).
 - **DKB-CSV oder CAMT.053:** Beim ersten Import legt Haben das Konto über die IBAN aus der Datei an.
-- **Dateien ohne eigene IBAN** wie N26-CSV: Lege das Konto vorher unter **Bank** mit **Konto verbinden › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
+- **Dateien ohne eigene IBAN** wie N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
 
 Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** auf der Karte des Kontos, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
 

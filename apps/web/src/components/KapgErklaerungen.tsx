@@ -128,7 +128,6 @@ function Senden({ form, data, blocked, sent }: { form: "kst" | "gewst"; data: Da
         <VermerkAbschnitt
           art={form}
           year={data.year}
-          today={data.today}
           berechnet={0}
           vermerkt={vermerkt}
           gesperrt={kapg.closed ? null : `Vermerken geht erst, wenn ${data.year} abgeschlossen ist.`}

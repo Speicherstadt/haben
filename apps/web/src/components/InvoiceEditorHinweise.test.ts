@@ -23,7 +23,9 @@ describe("Hinweise im Rechnungseditor (#1253)", () => {
     expect(html).toContain(`id="${serviceHintIds("rechnung").von}"`);
     expect(html).toContain("Leer gilt das Rechnungsdatum (11.12.2026).");
     // advanceProcedure: Erst ein eingetragener Tag macht eine frühere Zahlung zur Vorauszahlung; das Wort führt in die Doku
-    expect(html).toContain(`Erst mit Leistungstag erkennt Haben eine <a href="${ADVANCE_DOCS}" target="_blank" rel="noreferrer">Vorauszahlung</a>.`);
+    expect(html).toContain(
+      `Erst mit Leistungstag erkennt Haben eine <a href="${ADVANCE_DOCS}" target="_blank" rel="noopener noreferrer">Vorauszahlung<span class="visually-hidden"> (öffnet in neuem Tab)</span></a>.`,
+    );
     expect(serviceHintText("normal", { ...leer, serviceFrom: "2026-12-18" }).von).toBe(
       "Leistungsdatum 18.12.2026. Zahlungen vor dem 18.12.2026 gelten als Vorauszahlung.",
     );
@@ -49,7 +51,7 @@ describe("Hinweise im Rechnungseditor (#1253)", () => {
     expect(html).toContain("Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht.");
     expect(html).toContain("Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung.");
     expect(html).toContain(`href="${FOREIGN_CURRENCY_DOCS}"`);
-    expect(html).toContain(">Rechnungen in Fremdwährung</a>");
+    expect(html).toContain('>Rechnungen in Fremdwährung<span class="visually-hidden"> (öffnet in neuem Tab)</span></a>');
     // Ohne den Link und die Kursangabe höchstens drei Viertel des früheren Texts (334 Zeichen); Einzelheiten stehen in der Doku
     const nurText = renderToStaticMarkup(createElement(ForeignCurrencyHint, { currencyCode: "USD", rateInfo: null }))
       .replace(/<a .*<\/a>/, "")
@@ -70,7 +72,7 @@ describe("Hinweise im Rechnungseditor (#1253)", () => {
  * Server gelesen: Nur eine Abschlagsrechnung mit erbrachter Teilleistung verlangt „Leistung von“ (`finalizeIssues` in `invoice-finalize.ts`, „Leistungsdatum
  * der erbrachten Teilleistung fehlt“), „Leistung bis“ ist nie Pflicht. Die Schlussrechnung nimmt ohne Angabe ihr Rechnungsdatum (`leistungsdatum`),
  * ebenso Storno und Korrektur, die das Leistungsdatum des Originals übernehmen (`stornoOf` in `invoice-cancellation.ts`, auch für die Korrektur); das Angebot speichert
- * `null` (`quotes.ts`, `serviceFrom` nullable) und zeigt dann keine Zeile. Nur an einer normalen Rechnung (kein Abschlag, EUR, regulär) löst ein eingetragener Tag das
+ * `null` (`quote-draft-schema.ts`, `serviceFrom` nullable) und zeigt dann keine Zeile. Nur an einer normalen Rechnung (kein Abschlag, EUR, regulär) löst ein eingetragener Tag das
  * Vorauszahlungsverfahren aus (`advanceProcedure` in `advance-procedure.ts`): Nur dort nennt der Hinweis die Steuerfolge der Zahlung vor der Leistung.
  */
 const EUR = { currency: "EUR", taxTreatment: "regulaer" };

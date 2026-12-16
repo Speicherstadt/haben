@@ -1,7 +1,7 @@
 import { leistungsdatum, type Leistungsangabe } from "./leistungsdatum.ts";
 
 /*
- * Kleinunternehmer (§ 19 UStG) an einem Tag, aus den Änderungen im Protokoll der Firmendaten. Als Daten, damit Server
+ * Kleinunternehmer (§ 19 UStG) an einem Tag, aus den gespeicherten Wechseln. Als Daten, damit Server
  * und Formulare denselben Stand lesen: Der Server prüft eine Bareinnahme gegen den Stand am Ende ihres Monats
  * (kleinunternehmerForMonth), das Formular bietet dafür die passende Steuerbehandlung an (#276).
  *
@@ -18,9 +18,9 @@ export interface KleinunternehmerAenderung {
 }
 
 export interface KleinunternehmerStand {
-  /** Änderungen in der Reihenfolge des Protokolls */
+  /** Änderungen in der Reihenfolge des Speicherns */
   aenderungen: KleinunternehmerAenderung[];
-  /** Stand der Firmendaten heute; gilt, wenn das Protokoll nichts enthält */
+  /** Stand der Firmendaten heute; gilt, wenn noch kein Wechsel gespeichert ist */
   aktuell: boolean;
 }
 
@@ -51,19 +51,16 @@ function ab(abschnitte: readonly KleinunternehmerAbschnitt[], von: string | null
  * demselben Stand begann, auf den anderen: So verschiebt eine Berichtigung den Wechsel nach vorn wie nach hinten.
  */
 export function kleinunternehmerVerlauf(stand: KleinunternehmerStand): KleinunternehmerAbschnitt[] {
-  let abschnitte: KleinunternehmerAbschnitt[] = [];
-  for (const { date, value, ab: angegeben } of stand.aenderungen) {
-    if (abschnitte.length === 0) {
-      abschnitte = angegeben ? ab([{ von: null, value: !value }], date, value) : [{ von: null, value }];
-      continue;
-    }
-    if (angegeben) {
-      const vorher = standIn(abschnitte, vortag(date));
-      if (vorher.value === value) abschnitte = ab(abschnitte, vorher.von, !value);
-    }
-    abschnitte = ab(abschnitte, date, value);
-  }
+  const abschnitte = stand.aenderungen.reduce<KleinunternehmerAbschnitt[]>(mitAenderung, []);
   return abschnitte.length > 0 ? abschnitte : [{ von: null, value: stand.aktuell }];
+}
+
+/** Die Abschnitte nach einer weiteren Änderung */
+function mitAenderung(abschnitte: KleinunternehmerAbschnitt[], { date, value, ab: angegeben }: KleinunternehmerAenderung): KleinunternehmerAbschnitt[] {
+  if (abschnitte.length === 0) return angegeben ? ab([{ von: null, value: !value }], date, value) : [{ von: null, value }];
+  const vorher = angegeben ? standIn(abschnitte, vortag(date)) : undefined;
+  const berichtigt = vorher && vorher.value === value ? ab(abschnitte, vorher.von, !value) : abschnitte;
+  return ab(berichtigt, date, value);
 }
 
 /** Status am Ende des Tages */
@@ -88,6 +85,17 @@ export function kleinunternehmerFuerLeistungstag(stand: KleinunternehmerStand, l
 /** `kleinunternehmerFuerLeistungstag` für den Tag, an dem die Leistung einer Rechnung ausgeführt wurde (`leistungsdatum`) */
 export function kleinunternehmerBeiLeistung(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
   return kleinunternehmerFuerLeistungstag(stand, leistungsdatum(leistung));
+}
+
+/**
+ * Kleinunternehmer beim Bezug einer Eingangsleistung (#3124): Den Vorsteuerabzug entscheidet der Stand an dem Tag, an dem die
+ * Leistung ausgeführt wurde, nicht der Eingang der Rechnung (Abschn. 15.1 Abs. 5 Satz 2 und 6, Abs. 6 Satz 1 UStAE), also
+ * `leistungsdatum`, ohne Angabe das Belegdatum. Eine Leistung über einen Zeitraum ist mit seinem Ende ausgeführt, auch wenn er
+ * über einen Wechsel reicht (Abschn. 13.1 Abs. 3 Satz 2 UStAE), wie bei Rechnungen (#2014); vereinbarte Teilleistungen
+ * (Abschn. 15.2 Abs. 2 Satz 11 UStAE) kennt Haben nicht.
+ */
+export function kleinunternehmerBeimBezug(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
+  return kleinunternehmerAm(stand, leistungsdatum(leistung));
 }
 
 /**

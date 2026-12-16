@@ -195,6 +195,21 @@ export function literalSpans(text: string, { separator }: Pick<ParseOptions, "se
   return scanText(text, { separator }).spans;
 }
 
+/**
+ * Wo ein wörtlicher Pfad endet: Äußere Auszeichnungen dürfen den ganzen Pfad umschließen. Ihre Schlusszeichen gehören
+ * zum Parser, Zeichen im Pfad bleiben wörtlich.
+ */
+function literalPathEnd(text: string, at: number, end: number, frames: readonly Frame[]): number {
+  const beforePunctuation = punctuationStart(text, at, end);
+  // Von außen nach innen: Das Schlusszeichen der äußersten Auszeichnung steht am weitesten hinten. Nur Schlusszeichen
+  // im Pfad zählen: Vor ihm stehen schon gelesene, die Stelle liefe zurück
+  const boundary = frames.slice(1).reduce((limit, open) => {
+    const closer = limit - open.marker.length;
+    return closer > at && text.startsWith(open.marker, closer) && canClose(text, closer, open.marker.length) ? closer : limit;
+  }, beforePunctuation);
+  return boundary < beforePunctuation ? boundary : end;
+}
+
 function scanText(text: string, { separator, literalSeparator }: ParseOptions): { runs: FormattedTextRun[]; spans: [number, number][] } {
   // Ein Trenner (die Fußzeile mit bündigen Werten trennt an `|`) beendet ein Wort wie ein Leerzeichen: `Web:|*https://…*` ist fett
   // Der Ersatz für `\|` (Fußzeile) beendet ein Wort wie der Trenner, sonst läse der Parser Bereiche anders als literalSpans
@@ -203,6 +218,8 @@ function scanText(text: string, { separator, literalSeparator }: ParseOptions): 
   const wordStart = (before: string) => /\s/.test(before) || (stops !== undefined && before !== "" && stops.includes(before));
   const frames: Frame[] = [{ marker: "", styles: [], runs: [] }];
   const spans: [number, number][] = [];
+  // `let` mit Absicht (#2906): die Stelle des Parsers, die je Schritt um ein Zeichen, ein Paar, einen Pfad oder einen Bereich
+  // vorrückt. Als Rekursion wäre sie so tief, wie der Text lang ist; die Schleife hält den viel genutzten Parser flach.
   let at = 0;
   while (at < text.length) {
     const frame = frames.at(-1)!;
@@ -232,18 +249,9 @@ function scanText(text: string, { separator, literalSeparator }: ParseOptions): 
         at += lead;
         continue;
       }
-      let end = pathEnd(at, lead);
-      if (end > at) {
-        // Äußere Auszeichnungen dürfen den ganzen Pfad umschließen. Ihre
-        // Schlusszeichen gehören zum Parser, Zeichen im Pfad bleiben wörtlich.
-        // Nur Schlusszeichen im Pfad zählen: Vor ihm stehen schon gelesene, die Stelle liefe zurück.
-        const beforePunctuation = punctuationStart(text, at, end);
-        let boundary = beforePunctuation;
-        for (const open of frames.slice(1)) {
-          const closer = boundary - open.marker.length;
-          if (closer > at && text.startsWith(open.marker, closer) && canClose(text, closer, open.marker.length)) boundary = closer;
-        }
-        if (boundary < beforePunctuation) end = boundary;
+      const pathLimit = pathEnd(at, lead);
+      if (pathLimit > at) {
+        const end = literalPathEnd(text, at, pathLimit, frames);
         literal(frame, text.slice(at, end));
         at = end;
         continue;
@@ -269,13 +277,11 @@ function scanText(text: string, { separator, literalSeparator }: ParseOptions): 
       }
       continue;
     }
-    let count = 1;
-    while (text[at + count] === char) count++;
-    const marker = char.repeat(count);
-    if (TEXT_MARKERS[marker] && canOpen(text, at, count) && !frames.some((f) => f.marker === marker)) {
+    const marker = /^(?:\*+|_+)/.exec(text.slice(at))![0];
+    if (TEXT_MARKERS[marker] && canOpen(text, at, marker.length) && !frames.some((f) => f.marker === marker)) {
       frames.push({ marker, styles: [...TEXT_MARKERS[marker]], runs: [] });
     } else literal(frame, marker);
-    at += count;
+    at += marker.length;
   }
   while (frames.length > 1) dissolve(frames);
   return { runs: frames[0]!.runs, spans };

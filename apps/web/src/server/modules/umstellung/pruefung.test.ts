@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Prüfung beim Update auf das Journal als einzige Quelle (#1116): In Jahren vor dem früheren Stichjahr muss das Journal zu
@@ -40,6 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
   let vat: typeof import("../umsatzsteuer/index.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let annual: typeof import("../jahreserklaerung/annual.ts");
+  let ustErklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   const actor = "test-user";
   const today = "2026-10-04";
   let docSeq = 0;
@@ -54,6 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
     vat = await import("../umsatzsteuer/index.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
     annual = await import("../jahreserklaerung/annual.ts");
+    ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
   }, 30_000);
   afterAll(async () => {
     await sql?.end();
@@ -107,19 +110,23 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
   async function beleg(date: string, payment: "privat" | "bank" = "privat") {
     docSeq++;
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq, 7, 9]), filename: `b${docSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Lieferant",
-      supplierUstId: "",
-      invoiceNumber: `R${docSeq}`,
-      documentDate: date,
-      dueDate: null,
-      category: "edv",
-      payment,
-      note: "",
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-      privateShare: 0,
-      reverseCharge: null,
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Lieferant",
+        supplierUstId: "",
+        invoiceNumber: `R${docSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category: "edv",
+        payment,
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+        privateShare: 0,
+        reverseCharge: null,
+      }),
+    );
     await documents.bookDocument(actor, id);
   }
   /** Gesendete Voranmeldung mit den Werten, die Haben heute rechnet, und `delta` auf Kz 81 */
@@ -286,7 +293,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
         await pay(frei.id, "21.04.2026", "100,00");
         // So meldete 0.9 aus dem Nebenbuch: gesendet bzw. vermerkt, bevor die Zahlungen wie vor v0.7.0 aussehen
         await gesendet(4);
-        const ust = await annual.ustYear(2026);
+        const ust = await ustErklaerung.ustYear(2026);
         await erklaert("ust", "vermerk", { amount: ust.abschluss, berechnet: ust.abschluss, abweichung: 0, abweichungBestaetigt: false, steuer: ust.steuer });
         const april = await vat.computedValues({ year: 2026, month: 4 });
         // Bei Ist meldet erst die Zahlung Kz 81 und 48 (steuerfrei), über die Bemessungsgrundlage an Umsatzsteuer- bzw.
@@ -294,7 +301,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
         // meldet die Rechnung, die Zahlung trägt keine Bemessungsgrundlage.
         if (v === "ist") await alteBuchung(kr, v);
         expect(await vat.computedValues({ year: 2026, month: 4 })).toEqual(april);
-        expect((await annual.ustYear(2026)).steuer).toBe(ust.steuer);
+        expect((await ustErklaerung.ustYear(2026)).steuer).toBe(ust.steuer);
         expect(await umstellung.umstellungBefunde(2027, today)).toEqual([]);
         expect((await umstellung.umstellungPruefen(today)).status).toBe("gespeichert");
         expect((await stand())!.ergebnis).toBe("bestanden");
@@ -366,7 +373,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
         await pay(inv.id, "20.04.2026", "119,00");
         await beleg("2026-04-02");
         const euer = await annual.euerYear(2026);
-        const ust = await annual.ustYear(2026);
+        const ust = await ustErklaerung.ustYear(2026);
         await erklaert("euer", "send", { ...euer.figures, gewinn: euer.gewinn, anlagen: [] });
         await erklaert("ust", "send", { ...ust.figures, steuer: ust.steuer, abschluss: ust.abschluss });
         expect(await umstellung.umstellungBefunde(2027, today)).toEqual([]);
@@ -473,7 +480,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
   it("vermerkte Umsatzsteuererklärung, danach die Voranmeldungen des Jahres vermerkt: Journal unverändert, kein Befund", async () => {
     await reset("SKR03", "soll");
     await invoice("2026-03-10");
-    const vorher = await annual.ustYear(2026);
+    const vorher = await ustErklaerung.ustYear(2026);
     // Erklärung außerhalb von Haben abgegeben, bevor die Voranmeldungen in Haben standen: Haben rechnete die volle Steuer als
     // Abschlusszahlung, die Abweichung zum Protokoll (Steuer abzüglich Vorauszahlung) wurde bestätigt
     const kz83 = (await vat.computedValues({ year: 2026, month: 3 })).kz83;
@@ -485,7 +492,7 @@ describe.skipIf(!testDatabaseUrl)("Prüfung beim Update auf das Journal (Postgre
     });
     // Die Voranmeldung März wird nachgetragen; an den Buchungen ändert sich nichts, Haben rechnet jetzt den Betrag laut Protokoll
     await gesendet(3);
-    expect((await annual.ustYear(2026)).abschluss).toBe(vorher.steuer - kz83);
+    expect((await ustErklaerung.ustYear(2026)).abschluss).toBe(vorher.steuer - kz83);
     expect(await umstellung.umstellungBefunde(2027, today)).toEqual([]);
   }, 60_000);
 

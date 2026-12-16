@@ -5,6 +5,7 @@ import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { PageData } from "./-zeitraum-quellen.tsx";
 import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 const ELSTER_ABGABE_DOCS = "https://haben.app/elster-abgabe.html";
 
@@ -21,7 +22,14 @@ export function ZeitraumHinweise({ data }: { data: PageData }) {
   const vorpruefung = offen ? data.preflight : [];
   const mitLink = (issue: PageData["preflight"][number]) => (
     <>
-      {issue.text} <Link to={issue.link}>{ZIEL[issue.link]}</Link>
+      {issue.text}{" "}
+      {issue.link === "/belege" ? (
+        <Link to="/belege" search={{ status: issue.belegFilter ?? "pruefen" }}>
+          {ZIEL[issue.link]}
+        </Link>
+      ) : (
+        <Link to={issue.link}>{ZIEL[issue.link]}</Link>
+      )}
     </>
   );
   const ruhig: { key: string; inhalt: ReactNode }[] = vorpruefung
@@ -54,10 +62,7 @@ export function ZeitraumHinweise({ data }: { data: PageData }) {
           <Icon name="info" />
           <span>
             Ohne eigene Hersteller-ID gibst du in Mein ELSTER ab: Entwurf speichern, „XML für Mein ELSTER“ herunterladen und dort im Formular
-            Umsatzsteuer-Voranmeldung unter Datenübernahme › XML-Import hochladen.{" "}
-            <a href={ELSTER_ABGABE_DOCS} target="_blank" rel="noreferrer">
-              Abgabe in Mein ELSTER
-            </a>
+            Umsatzsteuer-Voranmeldung unter Datenübernahme › XML-Import hochladen. <NewTabLink href={ELSTER_ABGABE_DOCS}>Abgabe in Mein ELSTER</NewTabLink>
           </span>
         </div>
       )}

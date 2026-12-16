@@ -1,6 +1,7 @@
 import { addDays } from "./holidays.ts";
 import type { Cents } from "./money.ts";
-import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
+import type { Rechtsform } from "./rechtsform.ts";
+import { gewinnermittlungImJahr, type Gewinnermittlungsbeginn } from "./gewinnermittlung.ts";
 
 /*
  * Übernahme offener Posten aus Lexoffice oder sevDesk zum Stichtag: dem letzten Tag der alten Buchhaltung. Gebucht wird
@@ -51,22 +52,26 @@ export function legacyOpenAt(voucher: LegacyOpenVoucher, cutoff: string): Legacy
   if (!voucher.payment) return { open: OPEN_STATUS.has(voucher.status) ? gross : 0, paidAfter: 0, issue: null };
   const openNow = Math.abs(voucher.payment.openAmount);
   const later = voucher.payment.items.filter((i) => !i.date || i.date > cutoff);
-  const sum = (items: typeof later) => items.reduce((s, i) => s + Math.abs(i.amount), 0);
-  const paidAfter = sum(later.filter((i) => LEGACY_PAYMENT_TYPES.has(i.type)));
-  const open = openNow + sum(later);
+  // Richtung aus der Gesamtsumme (oder vor Stichtag bei Ausgleich auf 0): unabhängig von der Sortierung am selben Tag
+  const total = voucher.payment.items.reduce((s, i) => s + i.amount, 0);
+  const beforeSum = voucher.payment.items.filter((i) => i.date && i.date <= cutoff).reduce((s, i) => s + i.amount, 0);
+  const sign = (total !== 0 ? total : beforeSum) < 0 ? -1 : 1;
+  const sum = (items: typeof later) => items.reduce((s, i) => s + sign * i.amount, 0);
+  const paidAfter = Math.max(0, sum(later.filter((i) => LEGACY_PAYMENT_TYPES.has(i.type))));
+  const rawOpen = openNow + sum(later);
+  const open = Math.max(0, rawOpen);
   const unknown = later.find((i) => i.date && !LEGACY_PAYMENT_TYPES.has(i.type) && !SETTLING_TYPES.has(i.type));
   const issue = later.some((i) => !i.date)
     ? "Zahlung ohne Datum"
     : unknown
       ? `nach dem Stichtag ausgeglichen mit „${unknown.type}“`
-      : open > gross
+      : rawOpen < 0 || rawOpen > gross
         ? "Zahlungen passen nicht zum Betrag"
         : null;
   return { open, paidAfter, issue };
 }
 
-export interface TakeoverCutoffInput {
-  rechtsform: Rechtsform;
+export interface TakeoverCutoffInput extends Gewinnermittlungsbeginn {
   /** Erste Eröffnung im Journal, die nicht storniert ist: Dort beginnen die Bücher in Haben */
   openingDate: string | null;
   /** Letztes Jahr im archivierten DATEV-Stapel */
@@ -103,7 +108,7 @@ function at(date: string, fixed: string | null): TakeoverCutoff {
  * Eröffnung bzw. den DATEV-Stapel fest.
  */
 function cutoffOfFirstTakeover(input: TakeoverCutoffInput): TakeoverCutoff | null {
-  if (!input.firstTakeoverDate || isKapitalgesellschaft(input.rechtsform)) return null;
+  if (!input.firstTakeoverDate || gewinnermittlungImJahr(input, Number(input.firstTakeoverDate.slice(0, 4))) === "bilanz") return null;
   return at(
     addDays(input.firstTakeoverDate, -1),
     `Die ersten offenen Posten sind zum ${dayOf(input.firstTakeoverDate)} übernommen; alle weiteren kommen zum selben Stichtag, sonst bliebe ein dazwischen bezahlter Posten in Haben offen.`,
@@ -121,7 +126,7 @@ export function takeoverCutoff(input: TakeoverCutoffInput): TakeoverCutoff {
   if (input.openingDate) return at(addDays(input.openingDate, -1), `Die Bücher in Haben beginnen mit der Eröffnung am ${dayOf(input.openingDate)}.`);
   const takenOver = cutoffOfFirstTakeover(input);
   if (takenOver) return takenOver;
-  const kapg = isKapitalgesellschaft(input.rechtsform);
+  const kapg = gewinnermittlungImJahr(input, input.stapelYear !== null ? input.stapelYear + 1 : Number(input.today.slice(0, 4))) === "bilanz";
   if (kapg && input.stapelYear !== null)
     return at(yearEnd(input.stapelYear), `Die Eröffnung aus dem DATEV-Stapel ${input.stapelYear} steht am 1.1.${input.stapelYear + 1}.`);
   if (input.requested) return at(input.requested, null);
@@ -133,11 +138,11 @@ export function takeoverCutoff(input: TakeoverCutoffInput): TakeoverCutoff {
 }
 
 /** Prüft einen gewählten Stichtag; null = in Ordnung */
-export function takeoverCutoffIssue(date: string, rechtsform: Rechtsform, today: string): string | null {
+export function takeoverCutoffIssue(date: string, rechtsform: Rechtsform, today: string, firma: Gewinnermittlungsbeginn = { rechtsform }): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || addDays(date, 0) !== date) return "Der Stichtag ist kein gültiges Datum.";
   if (date >= today) return "Der Stichtag liegt vor heute: Er ist der letzte Tag der alten Buchhaltung.";
-  if (isKapitalgesellschaft(rechtsform) && !date.endsWith("-12-31"))
-    return "Bei GmbH und UG ist der Stichtag ein 31. Dezember: Die Eröffnung in Haben steht immer am 1. Januar.";
+  if (gewinnermittlungImJahr(firma, Number(addDays(date, 1).slice(0, 4))) === "bilanz" && !date.endsWith("-12-31"))
+    return "Bei Bilanzierung ist der Stichtag ein 31. Dezember: Die Eröffnung in Haben steht immer am 1. Januar.";
   return null;
 }
 

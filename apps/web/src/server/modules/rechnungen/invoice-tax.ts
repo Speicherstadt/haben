@@ -1,4 +1,12 @@
-import { advanceUsesPayments, isKapitalgesellschaft, meldetagIgLieferung, STEUERFREI_NACH_LEISTUNG, type Versteuerung } from "@haben/core";
+import {
+  advanceUsesPayments,
+  gewinnermittlungImJahr,
+  isEinzelunternehmen,
+  meldetagIgLieferung,
+  STEUERFREI_NACH_LEISTUNG,
+  type Rechtsform,
+  type Versteuerung,
+} from "@haben/core";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
@@ -39,6 +47,16 @@ export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoic
  */
 export const exemptRule = (r: Pick<Invoice, "kind" | "taxTreatment"> & Partial<Pick<Invoice, "lexofficeVoucherId">>) =>
   r.kind === "rechnung" && STEUERFREI_NACH_LEISTUNG.includes(r.taxTreatment) && !r.lexofficeVoucherId ? ("leistung" as const) : null;
+
+/** Neue EU-Anforderungen eines Einzelunternehmens melden erst die Lieferung. Korrekturen folgen dem Original. */
+export function igAdvanceOnDelivery(
+  invoice: Pick<Invoice, "taxTreatment" | "advanceType">,
+  rechtsform: Rechtsform,
+  corrects?: Pick<Invoice, "igAdvanceOnDelivery">,
+) {
+  if (corrects) return corrects.igAdvanceOnDelivery;
+  return (isEinzelunternehmen(rechtsform) && invoice.taxTreatment === "ig_lieferung" && invoice.advanceType === "anzahlung") || null;
+}
 
 /** Beim Festschreiben gelten Leistungsdatum und Folgemonatsfrist auch für übernommene Fremdrechnungen. */
 export function igDeliveryReportDate(
@@ -229,6 +247,14 @@ export const managedAdvance = (invoice: Reference, q: Db | Tx = db) => invoiceTa
 
 /** Verfahren einer Rechnung für advancePaymentDateProblem: Versteuerung ihres Steuerjahres und Rechtsform der Firma. */
 export async function paymentProcedure(invoice: Reference, q: Db | Tx = db): Promise<{ versteuerung: Versteuerung; kapitalgesellschaft: boolean }> {
-  const [company] = await q.select({ rechtsform: schema.company.rechtsform }).from(schema.company).where(eq(schema.company.id, 1));
-  return { versteuerung: await invoiceTaxReader(q).companyMode(invoice), kapitalgesellschaft: isKapitalgesellschaft(company!.rechtsform) };
+  const [company] = await q
+    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .from(schema.company)
+    .where(eq(schema.company.id, 1));
+  const reader = invoiceTaxReader(q);
+  const original = await reader.original(invoice);
+  return {
+    versteuerung: await reader.companyMode(invoice),
+    kapitalgesellschaft: gewinnermittlungImJahr(company!, Number(original.issueDate.slice(0, 4))) === "bilanz",
+  };
 }

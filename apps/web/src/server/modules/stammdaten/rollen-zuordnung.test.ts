@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Ein Kontakt lässt sich nur dort zuordnen, wo seine Rolle passt: Kunden bei Rechnung, Angebot, wiederkehrender Rechnung
@@ -29,7 +30,6 @@ describe.skipIf(!testDatabaseUrl)("Rollen bei der Zuordnung von Kontakten (Postg
   let contacts: typeof import("./contacts.ts");
   let blocks: typeof import("./text-blocks.ts");
   let invoices: typeof import("../rechnungen/index.ts");
-  let quotes: typeof import("../rechnungen/quotes.ts");
   let recurring: typeof import("../rechnungen/recurring.ts");
   let documents: typeof import("../belege/documents.ts");
   let dauer: typeof import("../belege/dauerbelege.ts");
@@ -41,7 +41,6 @@ describe.skipIf(!testDatabaseUrl)("Rollen bei der Zuordnung von Kontakten (Postg
     contacts = await import("./contacts.ts");
     blocks = await import("./text-blocks.ts");
     invoices = await import("../rechnungen/index.ts");
-    quotes = await import("../rechnungen/quotes.ts");
     recurring = await import("../rechnungen/recurring.ts");
     documents = await import("../belege/documents.ts");
     dauer = await import("../belege/dauerbelege.ts");
@@ -110,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("Rollen bei der Zuordnung von Kontakten (Postg
       meldung: /ist kein Kunde/,
       speichern: async (contactId, id) => {
         const input = { contactId, issueDate: "2026-10-01", validUntil: "2026-10-31", serviceFrom: null, serviceTo: null, note: "", lines: [zeile] };
-        return id ? (await quotes.updateQuoteDraft(actor, id, input)).id : (await quotes.createQuoteDraft(actor, input)).id;
+        return id ? (await invoices.updateQuoteDraft(actor, id, input)).id : (await invoices.createQuoteDraft(actor, input)).id;
       },
     },
     {
@@ -152,18 +151,22 @@ describe.skipIf(!testDatabaseUrl)("Rollen bei der Zuordnung von Kontakten (Postg
       meldung: /ist kein Lieferant/,
       speichern: async (contactId, id) => {
         const belegId = id ?? (await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 40 + zaehler]), filename: "beleg.jpg" })).id;
-        await documents.updateDocument(actor, belegId, {
-          supplierName: "Hetzner Online GmbH",
-          supplierUstId: "",
-          supplierContactId: contactId,
-          invoiceNumber: "R1",
-          documentDate: "2026-09-15",
-          dueDate: null,
-          category: "software",
-          payment: "bank",
-          note: id ? "geändert" : "",
-          amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
-        });
+        await documents.updateDocument(
+          actor,
+          belegId,
+          mitKontierung({
+            supplierName: "Hetzner Online GmbH",
+            supplierUstId: "",
+            supplierContactId: contactId,
+            invoiceNumber: "R1",
+            documentDate: "2026-09-15",
+            dueDate: null,
+            category: "software",
+            payment: "bank",
+            note: id ? "geändert" : "",
+            amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
+          }),
+        );
         return belegId;
       },
     },
@@ -178,9 +181,8 @@ describe.skipIf(!testDatabaseUrl)("Rollen bei der Zuordnung von Kontakten (Postg
           supplierUstId: "DE811907980",
           supplierContactId: contactId,
           reference: "MV-1",
-          category: "sonstiges" as const,
           payment: "bank" as const,
-          amounts: [{ taxRate: 1900 as const, net: 100_000, tax: 19_000 }],
+          amounts: [{ taxRate: 1900 as const, net: 100_000, tax: 19_000, category: "sonstiges" as const }],
           taxShown: true,
           note: id ? "geändert" : "",
           recurrence: "P1M" as const,

@@ -14,6 +14,7 @@ import { oidcPublicConfig } from "../oidc.ts";
 import { ssoInitialized } from "../sso-callback.ts";
 import { ssoOnly, ssoSitzungAbgelaufen } from "../sso-policy.ts";
 import { sessionUser } from "../rollen.ts";
+import { today } from "../today.ts";
 
 /** Eingerichtet heißt im Standardmodus: es gibt ein Konto. Im SSO-Modus: ein Inhaber hat sich für diesen Issuer angemeldet. */
 async function initialized(): Promise<boolean> {
@@ -69,6 +70,8 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     sitzungAbgelaufen: ssoSitzungAbgelaufen(headers, user !== null),
     // Für die Navigation: eine GmbH oder UG hat keine Pauschalen; erst nach der Anmeldung
     rechtsform: company?.rechtsform ?? null,
+    bilanzAbJahr: company?.bilanzAbJahr ?? null,
+    bilanzEinstieg: company?.bilanzEinstieg ?? null,
     // Nummern der Konten vor den Kategorien (#1438)
     kontenrahmen: company?.kontenrahmen ?? null,
     // Mehrere Firmen (#504): in welcher Instanz man gerade arbeitet, für alle Rollen dieser Instanz
@@ -85,5 +88,7 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     firmen: user ? andereFirmen(env().HABEN_FIRMEN, env().BETTER_AUTH_URL, user.role) : [],
     // Mit Firmenportal (#504, Stufe 2) führt „Zum Firmenportal“ dorthin, ebenfalls nur für den Inhaber
     firmenportal: inhaber ? (env().HABEN_FIRMENPORTAL_URL ?? null) : null,
+    // Heutiger Tag in Deutschland, für Vorgaben und Grenzen von Datumsfeldern (`lib/heute.ts`); vom Server, damit Server und Browser denselben Tag rendern
+    heute: today(),
   };
 });

@@ -35,11 +35,12 @@ test("Ersteinrichtung leer abgeschickt: Fehler an jedem Feld statt der Blase des
   await expect(page.getByLabel("Passwort", { exact: true })).toHaveAccessibleDescription("Mindestens 12 Zeichen");
   await page.getByRole("button", { name: "Konto anlegen" }).click();
   await expect(page.getByLabel("Einrichtungscode")).toBeFocused();
+  // Vorgelesen wird der Fehler vor dem Hinweis, wie er zu sehen ist (#3147)
   for (const [feld, fehler] of [
-    ["Einrichtungscode", /Gib den Einrichtungscode ein\.$/],
+    ["Einrichtungscode", /^Gib den Einrichtungscode ein\. Den Code hat, wer Haben installiert hat\./],
     ["Name", /^Gib deinen Namen ein\.$/],
     ["E-Mail", /^Gib deine E-Mail-Adresse ein\.$/],
-    ["Passwort", /^Mindestens 12 Zeichen Gib ein Passwort ein\.$/],
+    ["Passwort", /^Gib ein Passwort ein\. Mindestens 12 Zeichen$/],
   ] as const) {
     await expect(page.getByLabel(feld, { exact: true }), feld).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByLabel(feld, { exact: true }), feld).toHaveAccessibleDescription(fehler);
@@ -53,7 +54,7 @@ test("Ersteinrichtung leer abgeschickt: Fehler an jedem Feld statt der Blase des
   await page.getByRole("button", { name: "Konto anlegen" }).click();
   await expect(page.getByLabel("E-Mail")).toBeFocused();
   await expect(page.getByLabel("E-Mail")).toHaveAccessibleDescription(/gültige E-Mail-Adresse/);
-  await expect(page.getByLabel("Passwort")).toHaveAccessibleDescription(/Das Passwort braucht mindestens 12 Zeichen\.$/);
+  await expect(page.getByLabel("Passwort")).toHaveAccessibleDescription(/^Das Passwort braucht mindestens 12 Zeichen\. Mindestens 12 Zeichen$/);
   await expect(page).toHaveURL(/\/setup$/);
 });
 
@@ -552,7 +553,7 @@ test("Belegliste: hat der gewählte Chip keine Belege, setzt „Filter zurückse
     await expect(liste).toContainText("Noch kein Beleg gebucht.");
     await expect(page.getByRole("search", { name: "Belege filtern" }).getByRole("status")).toHaveText("0 von 1 Beleg");
     await liste.getByRole("link", { name: "Filter zurücksetzen" }).click();
-    await expect(page).not.toHaveURL(/status=/);
+    await expect(page).toHaveURL(/status=alle/);
     await expect(page).toHaveURL(/sort=lieferant&dir=auf/);
     await expect(liste.locator("a.table-row.document-cols")).toHaveText([/Chipwerk Leer/]);
   } finally {

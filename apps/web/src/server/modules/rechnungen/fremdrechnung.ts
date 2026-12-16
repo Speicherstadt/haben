@@ -17,7 +17,6 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { loadCompany, sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { sha256 } from "./invoice-finalize.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -141,7 +140,7 @@ async function assertAdoptable(
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
   await pruefeUmsatzgrenze(
     tx,
-    { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment },
+    { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment, taxDetails: input.taxDetails },
     totals.net,
     company,
     umsatzStand,
@@ -201,7 +200,6 @@ export async function adoptForeignInvoice(
         totals,
         lines,
         pdf,
-        pdfSha256: sha256(pdf),
         xml,
         origin: { externalSource: FREMDSYSTEM, externalId: input.number },
         referenzen: {
@@ -253,6 +251,8 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
   serviceTo: string | null;
   taxTreatment: TaxTreatment;
   taxes: { rate: number; net: number; tax: number }[];
+  /** Verkauf aus dem Anlagevermögen (#2873); eine E-Rechnung kennt das Kennzeichen nicht, nur die Angaben der REST-API */
+  assetDisposal: boolean;
   /** Kunde in Haben, wenn USt-IdNr. oder Name der Rechnung zu genau einem Kontakt passen */
   contactId: string | null;
   buyerName: string | null;
@@ -299,6 +299,7 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     serviceTo: null,
     taxTreatment: "regulaer",
     taxes: [],
+    assetDisposal: false,
     contactId: null,
     buyerName: null,
     warnings: [],
@@ -340,6 +341,7 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     serviceTo: invoice.serviceTo ?? null,
     taxTreatment: await proposedTreatment(invoice, company.kleinunternehmer),
     taxes,
+    assetDisposal: false,
     contactId: matches.length === 1 ? matches[0]!.id : null,
     buyerName,
     warnings,

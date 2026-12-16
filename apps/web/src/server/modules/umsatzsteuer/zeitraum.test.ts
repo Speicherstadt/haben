@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 function dkbCsv(rows: string[][]) {
   const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
@@ -30,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
   let vat: typeof import("./vat.ts");
   let zeitraum: typeof import("./zeitraum.ts");
   let fristen: typeof import("../finanzamt/fristen.ts");
-  let annual: typeof import("../jahreserklaerung/annual.ts");
+  let ustErklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   let bank: typeof import("../bank/index.ts");
   let invoices: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
@@ -46,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
     vat = await import("./vat.ts");
     zeitraum = await import("./zeitraum.ts");
     fristen = await import("../finanzamt/fristen.ts");
-    annual = await import("../jahreserklaerung/annual.ts");
+    ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
     bank = await import("../bank/index.ts");
     invoices = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -99,17 +100,21 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
   async function bookedDocument(date: string, net: number, tax: number) {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, net % 256, tax % 256, 2]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "b.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Hetzner Online GmbH",
-      supplierUstId: "",
-      invoiceNumber: `R${net}`,
-      documentDate: date,
-      dueDate: null,
-      category: "edv",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net, tax }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Hetzner Online GmbH",
+        supplierUstId: "",
+        invoiceNumber: `R${net}`,
+        documentDate: date,
+        dueDate: null,
+        category: "edv",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net, tax }],
+      }),
+    );
     await documents.bookDocument(actor, id);
   }
 
@@ -188,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
     await expect(vat.saveDraft(actor, { year: 2026, month: 2 }, { mode: "berechnet" })).rejects.toThrow("keine Voranmeldung eingestellt");
     const list = await fristen.listFristen("2026-11-04");
     expect(list.filter((f) => f.art === "ustva")).toEqual([]);
-    expect((await annual.ustYear(2026)).missingMonths).toEqual([]);
+    expect((await ustErklaerung.ustYear(2026)).missingMonths).toEqual([]);
   }, 30_000);
 
   it("Fristen: Quartale am 10. nach Quartalsende, im Jahr davor die Monate", async () => {

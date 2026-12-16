@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kuerzeKorrektur } from "./test-korrektur.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 /** Wird während des Renderns von PDF und XML aufgerufen; der Test misst dort, ob die Hash-Kette gesperrt ist */
 const rendering = vi.hoisted(() => ({ hook: null as null | (() => Promise<void>) }));
@@ -183,6 +184,27 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
     });
   }, 30_000);
 
+  // § 19 Abs. 2 Satz 2 UStG: Der Verkauf aus dem Anlagevermögen zählt nicht zum Gesamtumsatz (#3185)
+  it("schreibt einen Verkauf aus dem Anlagevermögen über der Umsatzgrenze ohne Rückfrage fest, dieselbe Rechnung ohne Kennzeichen nicht", async () => {
+    const { createCashIncome } = await import("../bank/index.ts");
+    const { today } = await import("../../today.ts");
+    const heute = today();
+    await sql`update company set kleinunternehmer = true, founded_on = ${`${year}-01-01`} where id = 1`;
+    await createCashIncome(actor, { date: heute, amount: 2_400_000, text: "Barumsatz", steuer: { behandlung: "kleinunternehmer", steuersatz: 0 } }, heute);
+    const entwurf = (assetDisposal: boolean) =>
+      invoices.createDraft(actor, {
+        ...draft(),
+        issueDate: heute,
+        taxTreatment: "kleinunternehmer",
+        taxDetails: { exemption: null, ancillary: null, foreignPlace: null, assetDisposal },
+        lines: [{ ...draft().lines[0]!, unitPrice: 200_000, taxRate: 0 }],
+      });
+    const ohne = await entwurf(false);
+    await expect(invoices.finalizeInvoice(actor, ohne.id, kleinunternehmerStand)).rejects.toMatchObject({ rechnung: 200_000 });
+    const verkauf = await entwurf(true);
+    expect(await invoices.finalizeInvoice(actor, verkauf.id, kleinunternehmerStand)).toMatchObject({ status: "final" });
+  }, 30_000);
+
   it("andere Schreibvorgänge laufen, während eine Rechnung gerendert wird", async () => {
     const created = await invoices.createDraft(actor, draft());
     let writtenMeanwhile = false;
@@ -310,7 +332,7 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
 
   it("Angebote: Nummer erst nach dem PDF geschrieben, lückenlos auch gleichzeitig", async () => {
     const make = () =>
-      quotes.createQuoteDraft(actor, {
+      invoices.createQuoteDraft(actor, {
         contactId,
         issueDate: `${year}-03-02`,
         validUntil: `${year}-04-30`,
@@ -322,7 +344,7 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
     const drafts = await Promise.all([make(), make(), make()]);
     const finals = await Promise.all(drafts.map((d) => quotes.finalizeQuote(actor, d.id)));
     expect(finals.map((f) => f.numberCounter).sort()).toEqual([1, 2, 3]);
-    expect(finals.every((f) => f.pdf && f.pdf.subarray(0, 5).toString() === "%PDF-")).toBe(true);
+    for (const f of finals) expect((await pdfOf(f)).subarray(0, 5).toString()).toBe("%PDF-");
     const [counter] = await sql`select last from quote_number_counters where year = ${year}`;
     expect(counter!.last).toBe(3);
   }, 60_000);

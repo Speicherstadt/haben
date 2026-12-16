@@ -95,6 +95,11 @@ export const DURCHLAEUFE = {
   "kleinunternehmer-wechsel": 69,
   // Überzahlung eines Kunden und ihre Rückzahlung (#2333)
   ueberzahlung: 70,
+  // Geprüfter Bilanzbeginn für Einzelunternehmen (#418), ohne Daten der übrigen Durchläufe.
+  gewinnermittlung: 71,
+  // Konto eines verbundenen App Stores oder von Google Play (#2900): Status, Hinweis und Knopf zur Store-Verbindung
+  "bank-store": 72,
+  "rechnungen-positionen": 73,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -115,6 +120,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-kasse": "rechnungen",
   "rechnungen-angebote": "rechnungen",
   "rechnungen-verlassen": "rechnungen",
+  "rechnungen-positionen": "rechnungen",
 };
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
@@ -153,6 +159,7 @@ export const TEILE = {
     "elster-hintergrund",
     "kleinunternehmer-wechsel",
     "ueberzahlung",
+    "bank-store",
   ],
   "mit-daten": ["abzug", "mit-daten"],
   "mit-daten-2": ["abzug", "mit-daten-2"],
@@ -166,7 +173,15 @@ export const TEILE = {
     "belege-steuern-steuersatz",
     "belege-steuern-handy",
   ],
-  rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote", "rechnungen-verlassen"],
+  rechnungen: [
+    "rechnungen",
+    "rechnungen-kontakte",
+    "rechnungen-artikel",
+    "rechnungen-kasse",
+    "rechnungen-angebote",
+    "rechnungen-verlassen",
+    "rechnungen-positionen",
+  ],
   gmbh: [
     "gmbh",
     "rueckfragen",
@@ -181,6 +196,7 @@ export const TEILE = {
     "moco-import",
     "gbr",
     "ek",
+    "gewinnermittlung",
   ],
   importe: [
     "abschlusskontrollen",
@@ -219,6 +235,48 @@ export function projekteFuerTeil(teil = process.env.E2E_TEIL): readonly Projekt[
   if (teil in TEILE) return TEILE[teil as Teil];
   if (teil in NACHTLAUF_TEILE) return NACHTLAUF_TEILE[teil as NachtlaufTeil];
   throw new Error(`E2E_TEIL „${teil}“ unbekannt, erlaubt: ${[...Object.keys(TEILE), ...Object.keys(NACHTLAUF_TEILE)].join(", ")}`);
+}
+
+/**
+ * Die Werte von `--project` im Aufruf von Playwright, wie Playwright sie liest (`--project=a`, `--project a b`, mehrfach);
+ * ohne `--project` undefined. Damit startet playwright.config.ts nur die Server der gewählten Projekte, nicht alle Durchläufe.
+ * Im UI-Modus (`--ui`, `--ui-host`, `--ui-port`) ist `--project` nur die erste Auswahl, dort lassen sich alle Projekte starten:
+ * dann ebenfalls undefined.
+ */
+export function projekteAusAufruf(argv: readonly string[] = process.argv): string[] | undefined {
+  if (argv.some((arg) => /^--ui(?:-host|-port)?(?:=|$)/.test(arg))) return undefined;
+  const namen = argv.flatMap((arg, i) => {
+    if (arg.startsWith("--project=")) return [arg.slice("--project=".length)];
+    if (arg !== "--project") return [];
+    const naechsteOption = argv.findIndex((weiter, j) => j > i && weiter.startsWith("-"));
+    return argv.slice(i + 1, naechsteOption === -1 ? undefined : naechsteOption);
+  });
+  return namen.length > 0 ? namen : undefined;
+}
+
+/**
+ * Die Projekte, deren Name auf eines der `muster` passt, samt ihren Abhängigkeiten. Wie Playwright (filterProjects in
+ * playwright/lib/runner): ohne Groß- und Kleinschreibung, `*` als Platzhalter.
+ */
+export function mitAbhaengigkeiten(projekte: readonly { name: string; dependencies?: readonly string[] }[], muster: readonly string[]): Set<string> {
+  const ausdruecke = muster.map(
+    (wert) =>
+      new RegExp(
+        `^${wert
+          .toLocaleLowerCase()
+          .split("*")
+          .map((teil) => teil.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+          .join(".*")}$`,
+      ),
+  );
+  const gewaehlt = new Set<string>();
+  const hinzu = (name: string) => {
+    if (gewaehlt.has(name)) return;
+    gewaehlt.add(name);
+    for (const abhaengig of projekte.find((projekt) => projekt.name === name)?.dependencies ?? []) hinzu(abhaengig);
+  };
+  for (const { name } of projekte) if (ausdruecke.some((ausdruck) => ausdruck.test(name.toLocaleLowerCase()))) hinzu(name);
+  return gewaehlt;
 }
 
 /** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts; + 7 und + 8 belegen langsame-anfrage und beenden */

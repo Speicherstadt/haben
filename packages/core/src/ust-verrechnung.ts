@@ -14,10 +14,26 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
 /** „Umsatzsteuer laufendes Jahr“ im Abschluss einer Kanzlei. */
 const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
 
+const FORDERUNGEN_VORJAHRE = { SKR03: ["1546"], SKR04: ["1422", "1425"] } as const;
 const DATEV_FORDERUNGEN_VERBINDLICHKEITEN = {
-  SKR03: ["1545", "1546", "1797"],
-  SKR04: ["1420", "1422", "1425", "3860"],
+  SKR03: ["1545", ...FORDERUNGEN_VORJAHRE.SKR03, "1797"],
+  SKR04: ["1420", ...FORDERUNGEN_VORJAHRE.SKR04, "3860"],
 } as const;
+
+/**
+ * Rechnet das Finanzamt eine Erstattung mit einer Zahlung auf, zählt beides in der EÜR (Anleitung 2025, Zeilen 18 und 58).
+ * Erkennbar am Ausgleich zwischen Vorauszahlung und Vorjahren. Die Anrechnung der Sondervorauszahlung und der Abschluss
+ * über „Umsatzsteuer laufendes Jahr“ bleiben außen vor (#2948).
+ */
+export function istUstAufrechnung(kr: Kontenrahmen, zeilen: readonly { account: string }[]): boolean {
+  const vorauszahlung = ACCOUNTS[kr].ustVorauszahlung;
+  const vorjahre: readonly string[] = [STEUER_KONTEN[kr].ustVorjahr, STEUER_KONTEN[kr].ustFruehereJahre, ...FORDERUNGEN_VORJAHRE[kr]];
+  return (
+    zeilen.some((z) => z.account === vorauszahlung) &&
+    zeilen.some((z) => vorjahre.includes(z.account)) &&
+    zeilen.every((z) => z.account === vorauszahlung || vorjahre.includes(z.account))
+  );
+}
 
 /** Vorauszahlungen und Sondervorauszahlung, Jahresabrechnung, Umsatzsteuerforderungen und -verbindlichkeiten. */
 export function ustVerrechnungskonten(kontenrahmen: Kontenrahmen): readonly string[] {
@@ -52,6 +68,37 @@ export const DATEV_UST_AUS_UMSAETZEN: Record<Kontenrahmen, ReadonlySet<string>> 
   SKR03: new Set(["1760", "1762", "1764", "1770", "1777", "1778", "1798"]),
   SKR04: new Set(["3800", "3807", "3808", "3810", "3812", "3814", "3831"]),
 };
+
+/**
+ * DATEV EÜR 2026, SKR03 Art. 11079 S. 5, 8–9 und SKR04 Art. 11080 S. 4, 10–11. Das Konto nennt weder Anlass noch
+ * Zahlungspartner (#3262). 1729/3799 sind eigene Konten für die Abführung, 1798/3831 betreffen inländische Umsätze.
+ */
+const STEUER_MIT_PRUEFBEDARF: Record<Kontenrahmen, { nachsteuer: string; eu: readonly string[]; berichtigung: readonly string[] }> = {
+  SKR03: { nachsteuer: "1782", eu: ["1728", "1767", "1768"], berichtigung: ["1528", "1529", "1556", "1557", "1558", "1559"] },
+  SKR04: { nachsteuer: "3832", eu: ["3798", "3817", "3818"], berichtigung: ["1376", "1377", "1396", "1397", "1398", "1399"] },
+};
+
+/** Auf diesen Konten steht die im anderen EU-Land geschuldete Umsatzsteuer. */
+export const istEuUstKonto = (kr: Kontenrahmen, konto: string) => STEUER_MIT_PRUEFBEDARF[kr].eu.includes(konto);
+
+/** Annahmen für Zahlungen aus übernommenen Journalen, jeweils mit dem Hinweis für die Prüfung am Beleg. */
+export function importSteuer(kr: Kontenrahmen, konto: string, kleinunternehmer: boolean) {
+  const konten = STEUER_MIT_PRUEFBEDARF[kr];
+  // Anleitung zur Anlage EÜR 2026, Zeilen 15–17: Nachsteuer auf einen steuerpflichtigen Umsatz (UStVA Kz 65).
+  if (konto === konten.nachsteuer)
+    return { zuordnung: "vereinnahmteUst", hinweis: "Nachsteuer als vereinnahmte Umsatzsteuer. Prüfe, ob die Zahlung einen Kundenumsatz korrigiert." } as const;
+  // Im anderen EU-Land steuerpflichtig: im Inland nicht steuerbar (Anleitung, Zeilen 12, 13 und 16).
+  if (istEuUstKonto(kr, konto))
+    return {
+      zuordnung: kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei",
+      euUst: true,
+      hinweis: `Ausländische Umsatzsteuer als Teil der ${kleinunternehmer ? "Kleinunternehmerumsätze" : "im Inland nicht steuerbaren Einnahmen"}. Prüfe, ob die Zahlung einen Kundenumsatz betrifft.`,
+    } as const;
+  // § 9b Abs. 2 EStG: Mehrbetrag als Einnahme, Minderbetrag als Ausgabe. Bei Zahlung über das Finanzamt gelten Zeilen 18 und 59.
+  if (konten.berichtigung.includes(konto))
+    return { zuordnung: "ustZahlung", hinweis: "Vorsteuerberichtigung nach § 15a UStG. Prüfe den Zahlungspartner am Beleg." } as const;
+  return null;
+}
 
 /** Kontenbereiche „von-bis“ oder einzelne Konten, durch Leerzeichen getrennt */
 function bereiche(text: string): [number, number][] {
