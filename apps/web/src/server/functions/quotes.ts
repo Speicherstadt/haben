@@ -46,7 +46,7 @@ export const getQuoteTextHits = createServerFn({ method: "GET" })
 
 export const getNewQuote = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({ draft: await newQuoteDefaults(today()), ...(await editorContext("angebot", "draft")) }));
+  .handler(async () => ({ draft: await newQuoteDefaults(today()), kontext: await editorContext("angebot", "draft") }));
 
 export const getQuoteDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -69,7 +69,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       // Rechnungen zu einer Auftragsbestätigung des Angebots: dann rechnet das Angebot nicht mehr selbst ab (#2828)
       confirmationInvoice: draft ? null : await confirmationInvoiceOfQuote(data),
       attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
-      ...(await editorContext("angebot", quote.status)),
+      kontext: await editorContext("angebot", quote.status),
     };
   });
 
