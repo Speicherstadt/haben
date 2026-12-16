@@ -116,38 +116,38 @@ function Summen<G extends string>({ data, texte, gruppe, link }: { data: Kost1Be
         <thead>
           <tr>
             <th scope="col">{texte.gruppe}</th>
-            <th scope="col" className="amount">
+            <th scope="col" className="num">
               Ertrag
             </th>
-            <th scope="col" className="amount">
+            <th scope="col" className="num">
               Aufwand
             </th>
-            <th scope="col" className="amount">
+            <th scope="col" className="num">
               Ergebnis
             </th>
           </tr>
         </thead>
         <tbody>
           {data.gruppen.map((g) => (
-            <tr key={g.gruppe}>
-              <td>
+            <tr key={g.gruppe} aria-current={g.gruppe === gruppe ? "true" : undefined}>
+              <td style={g.gruppe === gruppe ? { fontWeight: 600 } : undefined}>
                 <Link to="/auswertungen" search={link(g.gruppe as G)} aria-current={g.gruppe === gruppe ? "true" : undefined}>
                   {g.name}
                 </Link>
                 {g.hinweis && <div className="small muted">{g.hinweis}</div>}
               </td>
-              <td className="amount">{formatEuro(g.ertrag)}</td>
-              <td className="amount">{formatEuro(g.aufwand)}</td>
-              <td className="amount">{formatEuro(g.ergebnis)}</td>
+              <td className="num">{formatEuro(g.ertrag)}</td>
+              <td className="num">{formatEuro(g.aufwand)}</td>
+              <td className="num">{formatEuro(g.ergebnis)}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
             <th scope="row">{texte.gesamt}</th>
-            <td className="amount">{formatEuro(data.gesamt.ertrag)}</td>
-            <td className="amount">{formatEuro(data.gesamt.aufwand)}</td>
-            <td className="amount">{formatEuro(data.gesamt.ergebnis)}</td>
+            <td className="num">{formatEuro(data.gesamt.ertrag)}</td>
+            <td className="num">{formatEuro(data.gesamt.aufwand)}</td>
+            <td className="num">{formatEuro(data.gesamt.ergebnis)}</td>
           </tr>
         </tfoot>
       </ScrollTable>
@@ -181,10 +181,10 @@ function Buchungen({
               <th scope="col">Buchung</th>
               <th scope="col">Konto</th>
               <th scope="col">KOST1</th>
-              <th scope="col" className="amount">
+              <th scope="col" className="num">
                 Ertrag
               </th>
-              <th scope="col" className="amount">
+              <th scope="col" className="num">
                 Aufwand
               </th>
             </tr>
@@ -200,8 +200,8 @@ function Buchungen({
                 </td>
                 <td>{b.konto}</td>
                 <td className="mono">{b.kost1 ?? ""}</td>
-                <td className="amount">{b.art === "ertrag" ? formatEuro(b.betrag) : ""}</td>
-                <td className="amount">{b.art === "aufwand" ? formatEuro(b.betrag) : ""}</td>
+                <td className="num">{b.art === "ertrag" ? formatEuro(b.betrag) : ""}</td>
+                <td className="num">{b.art === "aufwand" ? formatEuro(b.betrag) : ""}</td>
               </tr>
             ))}
           </tbody>
