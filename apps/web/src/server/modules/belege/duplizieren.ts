@@ -47,7 +47,9 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     vorgabe,
   );
   const fremd = original.currency !== "EUR";
-  const { netto, rest } = nettoJePosition(positionen, amounts, fremd);
+  // Die Positionen einer Abrechnung über einen Zeitraum (#3005) sind ihre Kosten, die Beträge je Satz die Differenz: Beide
+  // gehen unverändert mit dem Merker mit, ein Rest je Satz ergäbe hier keinen Sinn
+  const { netto, rest } = original.abrechnung ? { netto: positionen.map((p) => p.net), rest: [] } : nettoJePosition(positionen, amounts, fremd);
   return {
     supplierName: original.supplierName,
     supplierUstId: original.supplierUstId,
@@ -84,6 +86,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
       })),
       ...rest.map(({ taxRate, net }) => ({ category: null, taxRate: taxRate as Satz, net })),
     ],
+    abrechnung: original.abrechnung,
   };
 }
 

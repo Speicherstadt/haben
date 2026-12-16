@@ -2,7 +2,7 @@ import { flaecheMoeglich, formatEuro, PRIVATENTNAHME } from "@haben/core";
 import type { CSSProperties } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
 import { satzVergeben } from "../lib/dauerbeleg.ts";
-import { entnahmeAusFlaeche, flaecheAendern, LEERE_FLAECHE } from "../lib/flaeche.ts";
+import { entnahmenAusFlaeche, flaechenzeilenDerVorlage, flaecheAendern } from "../lib/flaeche.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import type { SteuerNachweis } from "./DauerbelegDokument.tsx";
@@ -112,6 +112,8 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
   const nurBrutto = nachweis === "kleinbetrag";
   const eigene = a.category ?? "";
   const anteile = amounts.filter((x) => unterzeile(x) && a.zeilenKey !== undefined && x.parentKey === a.zeilenKey);
+  /** Die Entnahmen aus den Flächen, je Steuersatz und privatem Anteil eine Rundungsgruppe (#3035): was beim Speichern entsteht */
+  const entnahmen = entnahmenAusFlaeche(flaechenzeilenDerVorlage(amounts, parsed));
   // Eine Entnahme unter der Position, auch eine nach Prozent aus #1975: Sie wird zur Zeile nach Fläche, nicht verdoppelt
   const entnahmeDa = amounts.some((x) => a.zeilenKey !== undefined && x.category === PRIVATENTNAHME && x.parentKey === a.zeilenKey);
   // Der Fehler zur Summe steht am letzten Betragsfeld, das man sieht
@@ -188,8 +190,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
           flaeche={anteil.flaeche!}
           nummer={nummer}
           kategorie={eigene}
-          // Die Entnahme aus dem ganzen Betrag der Position (flaechenTeile, B2)
-          entnahme={entnahmeAusFlaeche(parsed[amounts.indexOf(a)], anteil.flaeche ?? LEERE_FLAECHE)}
+          entnahme={entnahmen[amounts.indexOf(anteil)] ?? null}
           basis={nurBrutto ? "brutto" : ohneSteuer ? null : "netto"}
           fehler={error(`flaeche-${anteil.key}`)}
           entfernen={() => removeAmount(anteil.key)}
