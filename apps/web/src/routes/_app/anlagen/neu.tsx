@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { currentYear, elektroAvailable, isKapitalgesellschaft } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,7 +10,7 @@ import { useAction } from "../../../lib/use-action.ts";
 
 export const Route = createFileRoute("/_app/anlagen/neu")({
   loader: () => getCostCenters(),
-  head: () => ({ meta: [{ title: "Anlage übernehmen · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Anlage übernehmen") }] }),
   component: NewAssetPage,
 });
 
@@ -53,12 +54,9 @@ function NewAssetPage() {
               privateUse: null,
               note: "",
             }}
-            locked={false}
+            sperren={{ locked: false, privateUseLocked: false, lifeEditable: true, switchEditable: true }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
-            privateUseLocked={false}
-            lifeEditable
-            switchEditable
             showOpening
             costCenters={costCenters}
             submitLabel="Anlage übernehmen"
@@ -81,7 +79,7 @@ function NewAssetPage() {
           </p>
           <p className="small muted" style={{ margin: 0 }}>
             Neue Anschaffungen legst du nicht hier an: Buche den Beleg mit der Kategorie „Anlagegut“, dann entsteht die Anlage mit dem Beleg. Geringwertige
-            Wirtschaftsgüter aus Vorjahren sind schon voll abgeschrieben und müssen nicht übernommen werden.
+            Wirtschaftsgüter aus Vorjahren sind schon voll abgeschrieben und müssen nicht übernommen werden, außer einem Fahrrad, das du weiter privat nutzt.
           </p>
         </aside>
       </div>
