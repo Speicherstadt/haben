@@ -1,5 +1,5 @@
 /**
- * Der Betreiber kann die Farbe festlegen und den Modus vorgeben. die Wahl liegt nur im Browser (localStorage), nicht auf dem Server.
+ * Der Betreiber kann die Farbe festlegen und den Modus vorgeben. Die persönliche Wahl liegt im Browser (localStorage).
  * Jede Farbe gibt es hell und dunkel; `<html>` trägt die Farbe in data-theme und den Modus in data-mode (light, dark).
  */
 export const THEMES = [
@@ -60,7 +60,7 @@ function legacy(): [ThemeId, ModeId] | null {
 }
 
 /** Eine Wahl, die sich nicht speichern ließ (Speicher gesperrt oder voll): Sie gilt bis zum Neuladen */
-let unsaved: { theme: ThemeId; mode: ModeId } | null = null;
+let unsaved: { theme: ThemeId; mode: ModeId | undefined } | null = null;
 
 /** Was die Auswahl gerade zur Probe zeigt (previewTheme): nur die geprobte Spalte, die andere bleibt bei der Wahl */
 type Preview = { theme?: ThemeId | null; mode?: ModeId | null };
@@ -79,12 +79,19 @@ export function readTheme(): ThemeId {
   return legacy()?.[0] ?? DEFAULT_THEME;
 }
 
-export function readMode(): ModeId {
-  if (unsaved) return unsaved.mode;
+function chosenMode(): ModeId | undefined {
+  if (unsaved?.mode) return unsaved.mode;
   const value = stored(MODE_KEY);
   if (MODES.some((m) => m.id === value)) return value as ModeId;
-  const vorgabe = typeof document === "undefined" ? undefined : (document.documentElement.dataset.vorgabe as ModeId | undefined);
-  return legacy()?.[1] ?? vorgabe ?? DEFAULT_MODE;
+  return legacy()?.[1];
+}
+
+function modePreset(): ModeId | undefined {
+  return typeof document === "undefined" ? undefined : (document.documentElement.dataset.vorgabe as ModeId | undefined);
+}
+
+export function readMode(): ModeId {
+  return chosenMode() ?? modePreset() ?? DEFAULT_MODE;
 }
 
 const listeners = new Set<() => void>();
@@ -158,11 +165,11 @@ function watchDevice() {
   });
 }
 
-function save(theme: ThemeId, mode: ModeId) {
+function save(theme: ThemeId, mode: ModeId | undefined) {
   try {
     // Bei fester Basis bleibt die frühere Farbwahl erhalten, falls der Betreiber die Vorgabe wieder entfernt.
     if (!basis()) localStorage.setItem(THEME_KEY, theme);
-    localStorage.setItem(MODE_KEY, mode);
+    if (mode) localStorage.setItem(MODE_KEY, mode);
     unsaved = null;
   } catch {
     // Speicher gesperrt oder voll: Die Wahl gilt bis zum Neuladen, auch im Feld, nach einer Probe und beim Gerätewechsel
@@ -184,7 +191,8 @@ export function previewTheme(next: Preview | null) {
 }
 
 export function saveTheme(theme: ThemeId) {
-  save(theme, readMode());
+  // Beim Überschreiben von „nacht“ und „tiefsee“ den früher gewählten Modus mitnehmen. Eine Vorgabe bleibt veränderlich.
+  save(theme, modePreset() ? chosenMode() : readMode());
 }
 
 export function saveMode(mode: ModeId) {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { z } from "zod";
+import { de } from "zod/locales";
 import { MODES, THEMES, type ModeId, type ThemeId } from "../lib/theme.ts";
 
 // Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.
@@ -19,7 +20,7 @@ const konfiguration = z.strictObject({
 
 function leseToml(datei: Buffer) {
   const daten = Bun.TOML.parse(new TextDecoder("utf-8", { fatal: true }).decode(datei));
-  const result = konfiguration.safeParse(daten);
+  const result = konfiguration.safeParse(daten, { error: de().localeError });
   if (result.success) return result.data;
   throw new Error(
     result.error.issues
