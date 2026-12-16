@@ -12,7 +12,12 @@ const vorher = "SELECT 1;\n--> statement-breakpoint\n-- Liste ergänzen\n";
 const nachher = "\n--> statement-breakpoint\nSELECT 2;\n";
 
 it("erzeugt die anfängliche Liste ausschließlich aus den angemeldeten Namen", () => {
-  expect(anmelden(start, anmeldungen("zweite,erste"))).toBe(definition(["erste", "zweite", "bisher"]));
+  expect(anmelden(start, anmeldungen("zweite,erste"))).toBe(`CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT ARRAY['bisher',
+    'erste',
+    'zweite']
+$$;`);
   expect(() => anmelden(start, ["bisher"])).toThrow("Duplikate");
 });
 
@@ -20,7 +25,12 @@ it("ergibt in beiden Reihenfolgen dieselbe Liste und bewahrt das SQL davor und d
   const ab = ergaenzen(start, a, vorher + b + nachher, ["kleinunternehmer_changes"]);
   const ba = ergaenzen(start, b, vorher + a + nachher, ["allocation_files"]);
   expect(ab).toBe(ba);
-  expect(ab).toBe(vorher + definition(["allocation_files", "bisher", "kleinunternehmer_changes"]) + nachher);
+  expect(ab).toBe(`${vorher}CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT ARRAY['allocation_files',
+    'bisher',
+    'kleinunternehmer_changes']
+$$;${nachher}`);
 });
 
 it("stoppt bei doppelter, fehlender, entfernter oder nicht angemeldeter Tabelle", () => {
@@ -94,6 +104,13 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
       await expect(pruefeListe(sql, [])).rejects.toThrow("Audit-Trigger");
       await sql`create trigger protokoll after insert on bisher for each row execute function haben_audit()`;
       expect(await pruefeListe(sql, [])).toEqual(["bisher"]);
+      await sql`create table weitere(id int)`;
+      await sql`create trigger sperre before update or delete on weitere for each row execute function haben_append_only()`;
+      await sql`alter table weitere disable trigger sperre`;
+      await expect(pruefeListe(sql, [])).rejects.toThrow("Append-only");
+      await sql`alter table weitere enable replica trigger sperre`;
+      await expect(pruefeListe(sql, [])).rejects.toThrow("Append-only");
+      await sql`drop table weitere`;
       await sql`alter table bisher disable trigger protokoll`;
       await expect(pruefeListe(sql, [])).rejects.toThrow("Audit-Trigger");
     });
