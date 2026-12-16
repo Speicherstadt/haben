@@ -35,3 +35,28 @@ FOR EACH ROW EXECUTE FUNCTION haben_lohn_stufe_c_bestand();
 --> statement-breakpoint
 CREATE TRIGGER payslip_cancellations_stufe_c BEFORE INSERT ON payslip_cancellations
 FOR EACH ROW EXECUTE FUNCTION haben_lohn_stufe_c_bestand();
+--> statement-breakpoint
+-- Wie 0127, aber nach einem Wechsel von C zu A oder B vor dem Update darf ein archivierter
+-- Entwurf den Lohnlauf nicht blockieren. Jede Festschreibung zählt weiterhin.
+CREATE OR REPLACE FUNCTION haben_check_payslip() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM payslips p
+     WHERE p.employee_id = NEW.employee_id AND p.year = NEW.year AND p.month = NEW.month AND p.id <> NEW.id
+       AND (p.stufe <> 'C' OR p.locked_at IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM payslip_cancellations c WHERE c.payslip_id = p.id)
+  ) THEN
+    RAISE EXCEPTION 'Für Mitarbeiter % gibt es im Monat %/% schon eine Abrechnung', NEW.employee_id, NEW.month, NEW.year
+      USING ERRCODE = 'unique_violation';
+  END IF;
+  IF NEW.replaces_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM payslips p JOIN payslip_cancellations c ON c.payslip_id = p.id
+     WHERE p.id = NEW.replaces_id AND p.employee_id = NEW.employee_id AND p.year = NEW.year AND p.month = NEW.month
+  ) THEN
+    RAISE EXCEPTION 'Abrechnung % ist keine stornierte Abrechnung desselben Mitarbeiters und Monats', NEW.replaces_id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;

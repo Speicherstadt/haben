@@ -234,6 +234,8 @@ Den Menüpunkt gibt es erst, wenn unter **Personal › Lohn** ein Mitarbeiter an
 > [!TIP]
 > Mit aktiviertem Online-Speicher legst du Firma und Mitarbeiter einmal im Portal an. Der Stammdaten-Assistent übernimmt dann Name, Anschrift und Versicherungsnummer ins Formular, und du tippst je Monat nur die Beträge. Die Betriebsnummer deiner Firma nimmt das Portal aus deinen Firmen-Basisdaten; in Haben steht sie deshalb nicht.
 
+Unter **Weitere Abgaben** findest du im Monat der Abgabe auch frühere Vermerke und ihre Protokolle, etwa zu sozialversicherungspflichtig Beschäftigten. Sie bleiben lesbar, wenn es dazu keine Ausfüllliste mehr gibt.
+
 ### Beitragsnachweis
 
 Der Beitragsnachweis für die Minijob-Zentrale (Betriebsnummer 98000006, Formular „Beitragsnachweis geringfügig Beschäftigte“) summiert die festgeschriebenen, nicht stornierten Minijob-Abrechnungen des Monats.

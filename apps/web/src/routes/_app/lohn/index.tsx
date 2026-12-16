@@ -61,7 +61,7 @@ function Abrechnen({ data }: { data: Data }) {
   const { year, month } = data.monat;
   const [zahltag, setZahltag] = useState(data.monat.zahltag ?? monatsgrenzen(year, month).letzter);
   const intern = data.monat.zeilen.filter((z) => z.employee.art !== "beschaeftigt");
-  const offen = intern.filter((z) => !z.payslips.some((p) => !p.storno)).length;
+  const offen = intern.filter((z) => !z.hatAktiveAbrechnung).length;
 
   if (!intern.length && data.monat.zeilen.length) return null;
 
@@ -105,7 +105,7 @@ function Abrechnen({ data }: { data: Data }) {
       </form>
       <p className="small muted" style={{ margin: 0 }}>
         {offen > 0 ? `${offen} von ${intern.length} ohne Abrechnung. ` : ""}
-        Legt die fehlenden Entwürfe für die interne Abrechnung an. Prüfe ihn, sieh dir das PDF an und schreib ihn fest.
+        Legt die fehlenden Entwürfe für die interne Abrechnung an. Prüfe jeden Entwurf, sieh dir das PDF an und schreib ihn fest.
       </p>
       <NoticeBanner notice={notice} />
     </section>

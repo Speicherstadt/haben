@@ -28,6 +28,20 @@ export async function ausfuellliste(jahr: number, monat: number, heute: string) 
     stand: vermerkStand(vermerke, b.gegenstand, werteVon(b)),
   }));
   const alle = alleMeldungen(d, Math.max(jahr, Number(heute.slice(0, 4)))).map((m) => ({ ...m, stand: vermerkStand(vermerke, m.gegenstand, werteVon(m)) }));
+  const meldungen = alle.filter((m) => m.anlass.slice(0, 7) === monatKey);
+  // Die Datei muss auch ohne heutige Ausfüllliste über den Abgabemonat erreichbar bleiben.
+  const angezeigt = new Set([...beitragsnachweise, ...meldungen].flatMap((m) => m.stand.vermerke.map((v) => v.id)));
+  const ruecknahmen = new Map(vermerke.filter((v) => v.revokesId).map((v) => [v.revokesId, v.datum]));
+  const fruehereVermerke = vermerke
+    .filter((v) => !v.revokesId && v.datum.startsWith(monatKey) && !angezeigt.has(v.id))
+    .map(({ id, titel, datum, notiz, protokollDateiname }) => ({
+      id,
+      titel,
+      datum,
+      notiz,
+      protokollDateiname,
+      zurueckgenommenAm: ruecknahmen.get(id) ?? null,
+    }));
   const start = startMonat(d, heute);
   const offenAnderswo = alle
     .filter((m) => m.frist && !m.stand.abgegeben && m.anlass.slice(0, 7) !== monatKey && m.anlass.slice(0, 7) >= start && m.anlass <= heute)
@@ -37,7 +51,8 @@ export async function ausfuellliste(jahr: number, monat: number, heute: string) 
     monat,
     name: monatsname(jahr, monat),
     beitragsnachweise,
-    meldungen: alle.filter((m) => m.anlass.slice(0, 7) === monatKey),
+    meldungen,
+    fruehereVermerke,
     offenAnderswo,
     ohneSv: ohneSozialversicherung(d),
     start,

@@ -164,6 +164,32 @@ function OhneMitarbeiter() {
   );
 }
 
+function FruehereVermerke({ data }: { data: Data }) {
+  if (!data.fruehereVermerke.length) return null;
+  return (
+    <section className="stack" aria-labelledby="fruehere-vermerke">
+      <h2 id="fruehere-vermerke" style={{ margin: 0 }}>
+        Weitere Abgaben im {data.name}
+      </h2>
+      <ul style={{ margin: 0, paddingLeft: 20 }}>
+        {data.fruehereVermerke.map((v) => (
+          <li key={v.id}>
+            {datumText(v.datum)} · {v.titel}
+            {v.zurueckgenommenAm && ` · Vermerk zurückgenommen am ${datumText(v.zurueckgenommenAm)}`}
+            {v.notiz && ` · ${v.notiz}`}
+            {v.protokollDateiname && (
+              <>
+                {" "}
+                · <NewTabLink href={`/api/sv-protokoll/${v.id}`}>Protokoll {v.protokollDateiname}</NewTabLink>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function SvMeldeportalPage() {
   const { hatMitarbeiter } = Route.useRouteContext();
   const data = Route.useLoaderData();
@@ -221,6 +247,7 @@ function SvMeldeportalPage() {
             data.meldungen.map((m) => <MeldungKarte key={m.gegenstand} m={m} heute={data.heute} />)
           )}
         </section>
+        <FruehereVermerke data={data} />
       </div>
     </>
   );

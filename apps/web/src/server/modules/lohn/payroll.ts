@@ -118,7 +118,7 @@ export type PayslipMitStorno = Awaited<ReturnType<typeof payslipsImMonat>>[numbe
 
 /** Die nicht stornierte Abrechnung des Mitarbeiters im Monat und die zuletzt stornierte ohne neue Abrechnung */
 function stand(payslips: PayslipMitStorno[]) {
-  const aktiv = payslips.find((p) => !p.storno) ?? null;
+  const aktiv = payslips.find((p) => !p.storno && (p.stufe !== "C" || p.lockedAt)) ?? null;
   const ersetzt = new Set(payslips.map((p) => p.replacesId).filter(Boolean));
   const offenStorniert = payslips.filter((p) => p.storno && !ersetzt.has(p.id)).at(-1) ?? null;
   return { aktiv, offenStorniert };
@@ -156,6 +156,7 @@ export async function monatsuebersicht(year: number, month: number) {
       const vorschau = aktiv || e.art === "beschaeftigt" ? null : company.bundesland ? berechne(e, year, month, company.bundesland) : null;
       return {
         employee: { id: e.id, personalnummer: e.personalnummer, name: `${e.vorname} ${e.nachname}`, art: e.art },
+        hatAktiveAbrechnung: Boolean(aktiv),
         payslips: eigene.map((p) => ({
           ...p,
           pdf: undefined,
@@ -227,6 +228,11 @@ export async function abrechnen(actor: string, input: z.input<typeof abrechnenSc
           eq(schema.payslips.month, month),
           isNull(schema.payslips.lockedAt),
           ne(schema.payslips.stufe, "C"),
+          // Nach einem früheren Wechsel zu C bleibt auch der alte Minijob-Entwurf beim damaligen Zahltag.
+          inArray(
+            schema.payslips.employeeId,
+            employees.map((e) => e.id),
+          ),
           sql`${schema.payslips.zahltag} <> ${zahltag}`,
         ),
       );
