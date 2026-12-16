@@ -3501,6 +3501,13 @@
       "when": 1797411846872,
       "tag": "0499_kleinunternehmer_changes_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 500,
+      "version": "7",
+      "when": 1797411945991,
+      "tag": "0500_verwaiste_dateien",
+      "breakpoints": true
     }
   ]
 }
