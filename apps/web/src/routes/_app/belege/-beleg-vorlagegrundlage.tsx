@@ -75,9 +75,6 @@ export function OhnePositionen({ zustand, doc, zeilen }: { zustand: Detail["zust
   return (
     <section className="card stack" aria-label="Abgelegt">
       <p className="small muted" style={{ margin: 0 }}>
-        Abgelegt als kein Buchungsbeleg
-      </p>
-      <p className="small muted" style={{ margin: 0 }}>
         Keine Buchungspositionen: Der Beleg wird nicht gebucht.
       </p>
     </section>
