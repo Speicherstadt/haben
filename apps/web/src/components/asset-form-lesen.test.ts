@@ -98,6 +98,25 @@ describe("readAsset", () => {
       }
     });
 
+    it("nimmt für die Batterie die Lieferung und behält für die Anlage den Buchungstag", () => {
+      const auto = { ...zoe, acquisitionDate: "2019-01-02", privateUseDate: "2018-12-31", batteryCapacity: "25,4" };
+      const gelesen = readAsset(auto, false);
+      expect(gelesen.suggestion).toBe(100);
+      expect(gelesen.firstRegistrationText).toBe("2018");
+      expect(gelesen.values?.acquisitionDate).toBe("2019-01-02");
+      expect(gelesen.values?.privateUse).toHaveProperty("battery", { capacity: 25_400, firstRegistrationYear: 2018 });
+      expect(readAsset({ ...auto, firstRegistration: "2019", firstRegistrationTouched: true }, false).values).toBeNull();
+    });
+
+    it("prüft die Grenzen für Kapazität und Erstzulassung wie der Server", () => {
+      const auto = { ...zoe, batteryCapacity: "1.000,001", firstRegistration: "1899", firstRegistrationTouched: true };
+      const gelesen = readAsset(auto, false);
+      expect(gelesen.errors.batteryCapacity).toBeTruthy();
+      expect(gelesen.errors.firstRegistration).toBeTruthy();
+      expect(gelesen.values).toBeNull();
+      expect(readAsset({ ...auto, batteryCapacity: "1.000", firstRegistration: "1900" }, false).values).not.toBeNull();
+    });
+
     it("beim Wechsel zum Fahrrad zählen weder die Kapazität des Autos noch Fehler daran (#530)", () => {
       for (const batteryCapacity of ["25,4", "viel"]) {
         const rad = readAsset({ ...zoe, kind: "transport", listPrice: "4.080,00", batteryCapacity }, false);

@@ -63,3 +63,8 @@ it("verknüpft den Umsatzsteuerhinweis auch bei Batterieabschlag genau einmal mi
   });
   expect(html.match(/Ohne Vorsteuerabzug beim Kauf/g)).toHaveLength(1);
 });
+
+it("zeigt bei ausgeschalteter Umsatzsteuer keine einzelne Null vor dem Buchungshinweis", () => {
+  const html = zeichne({ ...wagen, privateUse: { drive: "verbrenner", rate: 100, listPrice: 4_800_000, vat: false } });
+  expect(html.replace(/<[^>]+>/g, "")).toContain("Entnahme. Gebucht wird");
+});
