@@ -252,6 +252,21 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
     expect([anfang.kz48, ende.kz48]).toEqual([0, 0]);
   });
 
+  it("bei einem auf Mitte Januar verschobenen Wechsel zählt die Leistung vom 1. Januar wieder in Kz 48", async () => {
+    const wechseln = await firma("SKR04", "soll");
+    const { cancelInvoice } = await import("../rechnungen/index.ts");
+    const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
+    const original = await rechnung(januar);
+    await cancelInvoice(actor, original.id, februar);
+    await wechseln(januar);
+    await wechseln(`${jahr}-01-15`);
+
+    // Nach der Berichtigung war die Leistung vor dem Wechsel, ihr Monat aber schon mit Voranmeldung (#2851).
+    const anfang = await computeVatFigures({ year: jahr, month: 1 });
+    const ende = await computeVatFigures({ year: jahr, month: 2 });
+    expect([anfang.kz48, ende.kz48]).toEqual([20_000, -20_000]);
+  });
+
   it("eine Leistung vor dem Wechsel und eine gesendete Voranmeldung bleiben geschützt", async () => {
     const wechseln = await firma();
     const { cancelInvoice } = await import("../rechnungen/index.ts");
