@@ -3540,8 +3540,15 @@
     {
       "idx": 505,
       "version": "7",
-      "when": 1797417948575,
-      "tag": "0505_regelbesteuerung_stornopaare",
+      "when": 1797412458725,
+      "tag": "0505_eu_anzahlung_meldung",
+      "breakpoints": true
+    },
+    {
+      "idx": 506,
+      "version": "7",
+      "when": 1797418789195,
+      "tag": "0506_regelbesteuerung_stornopaare",
       "breakpoints": true
     }
   ]
