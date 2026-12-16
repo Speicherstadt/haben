@@ -52,40 +52,46 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
           values (${provider}, 'zahlungsdienstleister', ${provider}, ${++sachkonten}) returning id`
       : await sql<{ id: string }[]>`insert into bank_accounts (name, iban) values ('Bank', ${`DE${String(++nummer).padStart(20, "0")}`}) returning id`;
     const kontoId = konto[0]!.id;
-    const [bestand] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
-      values (${kontoId}, 'Bestand', ${`bestand-${nummer}`}, ${format}, ${zeilen.length}, 0) returning id`;
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${kontoId}, 'Bestand', ${`bestand-${nummer}`}, ${format}, ${zeilen.length}, 0)`;
     const ids: string[] = [];
-    for (const z of zeilen) {
-      const id = `00000000-0000-4000-8000-${String(++nummer).padStart(12, "0")}`;
-      await sql`insert into bank_transactions (id, bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, bank_reference, dedup_hash, created_at)
-        values (${id}, ${kontoId}, ${bestand!.id}, ${z.bookingDate}, ${z.amount}, ${z.counterpartyName}, ${z.purpose}, ${z.bankReference!}, ${transactionHash(z, 0)}, now() - interval '1 day')`;
-      ids.push(id);
-    }
+    for (const z of zeilen) ids.push(await umsatzIn(kontoId, z));
     return { konto: kontoId, ids };
   }
 
-  async function warteAuf(anzahl: number, ausser: number) {
-    for (let versuch = 0; versuch < 500; versuch++) {
-      const wartend = await sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> ${ausser}`;
-      if (wartend.length >= anzahl) return;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error(`Es warten keine ${anzahl} Vorgänge auf eine Sperre.`);
+  async function umsatzIn(konto: string, z: ParsedTransaction) {
+    const id = `00000000-0000-4000-8000-${String(++nummer).padStart(12, "0")}`;
+    await sql`insert into bank_transactions (id, bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, bank_reference, dedup_hash, created_at)
+      select ${id}, ${konto}, i.id, ${z.bookingDate}, ${z.amount}, ${z.counterpartyName}, ${z.purpose}, ${z.bankReference!}, ${transactionHash(z, 0)}, now() - interval '1 day'
+        from bank_imports i where i.bank_account_id = ${konto}`;
+    return id;
   }
 
-  /** Hält eine Sperre, startet die Vorgänge nacheinander, bis jeder wartet, und gibt dann frei. Liefert je gescheitertem Vorgang Code oder Meldung. */
+  /** Bis jeder gestartete Vorgang auf eine Sperre wartet oder fertig ist; mindestens einer muss warten, sonst prüft der Fall nichts */
+  async function warteAuf(gestartet: unknown[], fertig: unknown[], ausser: number) {
+    for (let versuch = 0; versuch < 500; versuch++) {
+      const wartend = await sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> ${ausser}`;
+      if (wartend.length > 0 && wartend.length + fertig.length >= gestartet.length) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`Von ${gestartet.length} Vorgängen wartet keiner auf eine Sperre, oder einer läuft noch.`);
+  }
+
+  /** Hält eine Sperre, startet die Vorgänge nacheinander, bis jeder wartet oder fertig ist, und gibt dann frei. Liefert je gescheitertem Vorgang Code oder Meldung. */
   async function gleichzeitig(halten: (halter: postgres.TransactionSql) => Promise<unknown>, ...vorgaenge: Vorgang[]) {
     const verbindung = (await import("postgres")).default(testDatabaseUrl!, { max: 1 });
     const laufend: Promise<unknown>[] = [];
+    const fertig: Vorgang[] = [];
     try {
       await verbindung.begin(async (halter) => {
         const [session] = await halter<{ pid: number }[]>`select pg_backend_pid() as pid`;
         await halten(halter);
         for (const vorgang of vorgaenge) {
           const ergebnis = vorgang();
-          void ergebnis.catch(() => {});
+          const merken = () => fertig.push(vorgang);
+          void ergebnis.then(merken, merken);
           laufend.push(ergebnis);
-          await warteAuf(laufend.length, session!.pid);
+          await warteAuf(laufend, fertig, session!.pid);
         }
       });
     } finally {
@@ -96,6 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
   }
 
   const protokoll = (halter: postgres.TransactionSql) => halter`select pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
+  const kontosperre = (id: string) => (halter: postgres.TransactionSql) => halter`select id from bank_accounts where id = ${id} for update`;
   const umsatz = (id: string) => (halter: postgres.TransactionSql) => halter`select id from bank_transactions where id = ${id} for update`;
 
   const speichern = (format: "enablebanking" | "paypal-csv", konto: string, transactions: ParsedTransaction[]) => () =>
@@ -290,6 +297,50 @@ describe.skipIf(!testDatabaseUrl)("Umsätze vor Beleg und Änderungsprotokoll sp
       };
       expect(await gleichzeitig(halten, aufheben, await stornieren(documentId))).toEqual([geaendert]);
     });
+  });
+
+  describe("Konto vor seinen Umsätzen", () => {
+    const eingang = (ref: string, amount: number) => ({ ...zeile("2026-10-20", ref, amount), counterpartyName: "Stripe Payments Europe" });
+
+    it("Storno eines Umsatzes von Hand gegen den ersten Abruf des Kontos", async () => {
+      const { konto } = await kontoMit("hand", [], "stripe");
+      const { transactionId } = await bank.umsatzEintragen(ACTOR, {
+        id: crypto.randomUUID(),
+        bankAccountId: konto,
+        bookingDate: "2026-10-19",
+        amount: 25_00,
+        counterpartyName: "Muster GmbH",
+        purpose: "Von Hand",
+      });
+      const abrufen = abruf("stripe", konto, [bewegung("txn_h1", "2026-10-19"), bewegung("txn_h2", "2026-10-21")]);
+      expect(await gleichzeitig(kontosperre(konto), abrufen, () => bank.umsatzStornieren(ACTOR, transactionId))).toEqual([]);
+    });
+
+    it("Geldtransit gegen den ersten Abruf des Kontos", async () => {
+      const { konto, ids } = await kontoMit("stripe-csv", [zeile("2026-10-19", "po_1", -50_00)], "stripe");
+      const { ids: eingaenge } = await kontoMit("fints", [eingang("E1", 50_00)]);
+      const verbinden = () => bank.allocateTransfer(ACTOR, { transactionId: eingaenge[0]!, counterpartId: ids[0]! });
+      expect(await gleichzeitig(kontosperre(konto), abruf("stripe", konto, [bewegung("txn_g1", "2026-10-19")]), verbinden)).toEqual([]);
+    });
+
+    it("zwei Geldtransite zwischen denselben Konten", async () => {
+      // Kennungen: Auszahlung 1 < Eingang 1 und Eingang 2 < Auszahlung 2, jeder Geldtransit beginnt also bei einem anderen Konto
+      const { konto, ids: auszahlungen } = await kontoMit("stripe-csv", [zeile("2026-10-19", "po_2", -10_00)], "stripe");
+      const { ids: eingaenge } = await kontoMit("fints", [eingang("E2", 10_00), eingang("E3", 20_00)]);
+      auszahlungen.push(await umsatzIn(konto, zeile("2026-10-19", "po_3", -20_00)));
+      const verbinden = (i: number) => () => bank.allocateTransfer(ACTOR, { transactionId: eingaenge[i]!, counterpartId: auszahlungen[i]! });
+      expect(await gleichzeitig(umsatz(eingaenge[0]!), verbinden(0), verbinden(1))).toEqual([]);
+    });
+  });
+
+  it("ein Stripe-Abruf sperrt bekannte Umsätze nur und hält sie nicht als wieder geliefert fest", async () => {
+    const bekannt = bewegung("txn_u1", "2026-10-19");
+    const { konto } = await kontoMit("stripe-csv", [zeileVon(bekannt)], "stripe");
+    await abruf("stripe", konto, [bekannt])();
+    await abruf("stripe", konto, [bekannt, bewegung("txn_u2", "2026-10-20")])();
+    const anzahl = async (tabelle: string) =>
+      (await sql`select 1 from ${sql(tabelle)} x join bank_transactions t on t.id = x.transaction_id where t.bank_account_id = ${konto}`).length;
+    expect({ verbunden: await anzahl("import_movements"), geliefert: await anzahl("bank_import_transactions") }).toEqual({ verbunden: 2, geliefert: 0 });
   });
 
   /** Je Importweg: ein gespeicherter Umsatz und der Abruf oder die Datei, die ihn wiedererkennt */

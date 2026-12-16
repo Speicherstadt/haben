@@ -8,7 +8,10 @@ type Observation = {
   alsoLock?: readonly string[];
 };
 
-/** Vor dem Audit die Prüf- und Beobachtungszeilen gemeinsam nach ID sperren, wie bei einer Verrechnung. */
+/**
+ * Vor dem Audit alle Umsätze, auf die der Import verweist, gemeinsam nach ID sperren, wie bei einer Verrechnung. Liefert nur
+ * die wieder gelieferten (`ids`, `hashes`).
+ */
 export async function lockImportObservations(
   tx: Tx,
   accountId: string,
