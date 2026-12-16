@@ -30,6 +30,40 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     expect(await gleichzeitig(protokoll, () => vonHand(konto, vorzeichen * 100_00, ziel), await weitereZahlung(ziel, vorzeichen * 19_00))).toEqual([]);
   });
 
+  it("sperrt den Kontakt vor dem Eintrag von Hand, wenn zwei Zahlungen seine IBAN ergänzen", async () => {
+    const { rechnung, anzahlung } = await rechnungenMitAnzahlung();
+    const { konto } = await kontoMit("hand", []);
+    const zahlung = (invoiceId?: string) =>
+      bank.umsatzEintragen(ACTOR, {
+        id: crypto.randomUUID(),
+        bankAccountId: konto,
+        bookingDate: tag,
+        amount: 10_00,
+        counterpartyName: "Nordwerk GmbH",
+        counterpartyIban: "DE02120300000000202051",
+        ziel: invoiceId ? { kind: "invoice", invoiceId } : undefined,
+      });
+    const { transactionId } = await zahlung();
+    const zuordnen = () => bank.allocate(ACTOR, { transactionId, kind: "invoice", invoiceId: anzahlung, amount: 10_00 });
+    expect(await gleichzeitig(protokoll, () => zahlung(rechnung), zuordnen)).toEqual([]);
+  });
+
+  it("behält die Sperrfolge zweier Rechnungen bei, wenn während des Wartens eine Korrektur hinzukommt", async () => {
+    const [klein, gross] = [await festeRechnung(100_00), await festeRechnung(100_00)].sort();
+    const { ids } = await kontoMit("fints", [zeile(tag, "Erste Zahlung", 20_00), zeile(tag, "Zweite Zahlung", 20_00)]);
+    const teilen = (transactionId: string) =>
+      bank.allocateSplit(ACTOR, {
+        transactionId,
+        parts: [klein!, gross!].map((invoiceId) => ({ kind: "invoice" as const, invoiceId, amount: 10_00 })),
+      });
+    const halten = (halter: postgres.TransactionSql) => halter`select id from invoices where id = ${klein!} for update`;
+    const danach = async () => {
+      await festeRechnung(-20_00, gross!);
+      await teilen(ids[1]!);
+    };
+    expect(await gleichzeitig(halten, () => teilen(ids[0]!), danach)).toEqual([]);
+  });
+
   const zahlung = async (id: string, amount: number) => {
     const [r] = await sql<{ number: string }[]>`select number from invoices where id = ${id}`;
     return { ...zeile(tag, id, amount), counterpartyName: "Nordwerk GmbH", purpose: `Rechnung ${r!.number}` };
