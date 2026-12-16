@@ -136,7 +136,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
       await belege.cancelDocument(actor, id, {}, februar);
       await reverseManualEntry(actor, await entnahme(kr, januar));
       const original = await rechnung(januar);
-      await cancelInvoice(actor, original.id, `${jahr}-01-31`);
+      await cancelInvoice(actor, original.id, februar);
 
       await wechseln();
       const neu = await belege.reenterDocument(actor, id);
@@ -147,6 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
       expect(await aeltesterOffenerZeitraum(heute)).toMatchObject({ year: jahr, month: 1 });
       expect((await listFristen(februar)).map((f) => f.id)).toContain(`ustva-${jahr}-01`);
       expect(await computeVatFigures({ year: jahr, month: 1 })).toMatchObject({ kz81: 10_000, tax81: 1_900, kz66: 950, kz48: 0 });
+      expect(await computeVatFigures({ year: jahr, month: 2 })).toMatchObject({ kz48: 0 });
       const euer = await euerForYear(jahr);
       const zeile = (key: string) => [...euer.einnahmen, ...euer.ausgaben].find((z) => z.key === key)?.amount ?? 0;
       expect(zeile("einnahmenKleinunternehmer")).toBe(0);
@@ -244,11 +245,11 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung nach Storno und Neuerfassung
     await cancelInvoice(actor, original.id, februar);
     await expect(ohneApp(februar)).rejects.toThrow("schon gebucht");
     await ohneApp();
-    // Bei verschiedenen Monaten bleibt das Storno in seinem Monat (#2851).
+    // Nach dem rückwirkenden Wechsel war die Januarleistung kein steuerfreier Umsatz (§ 19 Abs. 1 UStG).
     const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
     const anfang = await computeVatFigures({ year: jahr, month: 1 });
     const ende = await computeVatFigures({ year: jahr, month: 2 });
-    expect([anfang.kz48, ende.kz48]).toEqual([20_000, -20_000]);
+    expect([anfang.kz48, ende.kz48]).toEqual([0, 0]);
   });
 
   it("eine Leistung vor dem Wechsel und eine gesendete Voranmeldung bleiben geschützt", async () => {
