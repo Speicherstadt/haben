@@ -276,11 +276,11 @@ Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf au
 :root {
   --sheet-radius: 14px;
 }
-[data-mode="light"] {
+:root[data-mode="light"] {
   --accent: #0b6e99;
   --accent-fg: #ffffff;
 }
-[data-mode="dark"] {
+:root[data-mode="dark"] {
   --accent: #5cc8f2;
   --accent-fg: #0c0d10;
 }
@@ -304,10 +304,9 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Hinweis | `--info-ink`, `--info-line`, `--info-soft` |
 | Fehler | `--danger-ink`, `--danger-soft` |
 | Ausgelesene Werte | `--ausgelesen-line`, `--ausgelesen-soft` |
-| Fundstellen im Beleg | `--fund`, `--fund-ink`, `--fund-soft` |
+| Fundstellen im Beleg | `--fund`, `--fund-ink`, `--fund-soft` auf weißem Papier in beiden Modi |
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
-
 
 ## Für andere betreiben
 
