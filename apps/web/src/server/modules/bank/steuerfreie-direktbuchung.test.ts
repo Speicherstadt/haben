@@ -103,6 +103,18 @@ describe.skipIf(!testDatabaseUrl)("Steuerfreie Direktbuchungen (#3053)", () => {
     expect(await sql`select id from journal_entries`).toEqual([]);
   });
 
+  it("wendet bei Oktoberbeginn die Abschlusssperre bis 30. September an und lässt den 1. Oktober zu", async () => {
+    await sql`update company set wirtschaftsjahr_beginn = 10, rechtsform = 'gmbh'`;
+    await sql`insert into year_closings (year) values (2025)`;
+    const transactionId = await umsatz();
+    const zahlung = teil(250_00, false);
+    const buchen = (serviceDate: string) => bank.allocate(actor, { transactionId, ...zahlung, kategorie: { ...zahlung.kategorie, serviceDate } });
+    await expect(buchen("2024-12-19")).rejects.toThrow(/2025.*abgeschlossen/);
+    await expect(buchen("2025-09-30")).rejects.toThrow(/2025.*abgeschlossen/);
+    await buchen("2025-10-01");
+    expect(await sql`select id from allocations`).toHaveLength(1);
+  });
+
   it("zählt eine extern vermerkte Jahres-USt, aber weder eine EÜR noch eine fehlgeschlagene Übermittlung", async () => {
     await sql`insert into annual_submissions (year, form, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
       values (2025, 'ust', 'vermerk', true, 0, 'Extern abgegeben', '{"amount":12345}', '', '', ''),
