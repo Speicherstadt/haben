@@ -95,13 +95,23 @@ export function lineWithArticle(
   };
 }
 
-/** In der einzigen leeren Position bleibt die Gliederung stehen. Bei eigenen Eingaben kommt der Artikel dahinter. */
+/** In der einzigen leeren Position bleiben Gliederung und Kostenstellen erhalten. Bei eigenen Eingaben kommt der Artikel dahinter. */
 export function insertCatalogLine(lines: LineState[], line: LineState): LineState[] {
   const first = lines[0];
   if (lines.length !== 1 || !first) return [...lines, line];
   const hasText = [first.description, first.detail, first.itemNumber, first.unitPrice, first.discount].some((value) => value.trim());
   if (hasText || first.quantity !== "1" || first.arbeitskosten || first.kind) return [...lines, line];
-  return [{ ...line, heading: first.heading, subtotalAfter: first.subtotalAfter, hidePrice: first.hidePrice }];
+  const { heading, subtotalAfter, hidePrice, kost1Id, kost2Id } = first;
+  return [
+    {
+      ...line,
+      heading,
+      subtotalAfter,
+      hidePrice,
+      ...(kost1Id === undefined ? {} : { kost1Id }),
+      ...(kost2Id === undefined ? {} : { kost2Id }),
+    },
+  ];
 }
 
 export function updateEditorLine(line: LineState, patch: Partial<LineState>): LineState {

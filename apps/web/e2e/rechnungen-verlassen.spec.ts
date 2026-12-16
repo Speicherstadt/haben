@@ -289,15 +289,14 @@ test("Rechnungspositionen übernehmen die Vorbelegung und behalten eine Abweichu
         values ('kost1', 'PROJEKT', 'Standardprojekt', 'e2e-rechnung-kost'),
           ('kost1', 'ABWEICHEND', 'Sonderleistung', 'e2e-rechnung-kost'),
           ('kost2', 'NORD', 'Standort Nord', 'e2e-rechnung-kost')`;
+      await tx`insert into articles (description, unit, unit_price, tax_rate)
+        values ('Beratung vom Katalog', 'Std.', 6000, 1900)`;
     });
   } finally {
     await sql.end();
   }
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
-  await bezeichnungFeld(page, 1).fill("Beratung");
-  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("60,00");
-
   const abschnitt = page.getByRole("heading", { name: "Kostenstellen", exact: true });
   const kost1 = (i: number) => page.getByLabel(`KOST1 Position ${i}`, { exact: true });
   const kost2 = (i: number) => page.getByLabel(`KOST2 Position ${i}`, { exact: true });
@@ -318,6 +317,15 @@ test("Rechnungspositionen übernehmen die Vorbelegung und behalten eine Abweichu
   await pickOption(page.getByLabel("KOST1 für neue Positionen", { exact: true }), "PROJEKT Standardprojekt");
   await pickOption(page.getByLabel("KOST2 für neue Positionen", { exact: true }), "NORD Standort Nord");
   await page.getByRole("button", { name: "Positionen ohne Zuordnung vorbelegen", exact: true }).click();
+  await pickOption(kost1(1), "ABWEICHEND Sonderleistung");
+  await pickOption(kost2(1), "Ohne Kostenstelle");
+  await page.getByLabel("Aus dem Artikelkatalog einfügen").fill("Beratung vom Katalog");
+  await page.getByRole("option", { name: /Beratung vom Katalog/ }).click();
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Beratung vom Katalog");
+  await expect(kost1(1)).toHaveText("ABWEICHEND Sonderleistung");
+  await expect(kost2(1)).toHaveText("Ohne Kostenstelle");
+  await pickOption(kost1(1), "PROJEKT Standardprojekt");
+  await pickOption(kost2(1), "NORD Standort Nord");
 
   await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Einrichtung");
