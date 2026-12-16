@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_app/anlagen/$id")({
 });
 
 function AssetPage() {
-  const { asset, bookedYears, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
+  const { asset, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
@@ -96,20 +96,23 @@ function AssetPage() {
             />
           )}
           <AssetForm
-            key={JSON.stringify([asset.id, initial, formVersion])}
+            key={JSON.stringify([asset.id, initial, privateUseDate, formVersion])}
             initial={initial}
-            locked={booked || fromDocument}
+            sperren={{
+              locked: booked || fromDocument,
+              privateUseLocked: booked,
+              disposalLocked,
+              lifeEditable: !booked,
+              switchEditable,
+              costCenterLocked: booked,
+            }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
-            privateUseLocked={booked}
             kleinunternehmer={kleinunternehmer}
-            disposalLocked={disposalLocked}
+            privateUseDate={privateUseDate}
             inputVatDefault={documentInputVat ?? false}
-            lifeEditable={!booked}
-            switchEditable={switchEditable}
             showOpening={!fromDocument}
             costCenters={costCenters}
-            costCenterLocked={booked}
             submitLabel="Speichern"
             busy={busy}
             onSubmit={(values) =>

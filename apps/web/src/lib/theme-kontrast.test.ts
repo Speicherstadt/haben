@@ -8,17 +8,22 @@ import { THEMES } from "./theme.ts";
  * (e2e/barrierefreiheit.spec.ts); die übrigen Farben unterscheiden sich nur in diesen Tokens.
  */
 
-const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8")
-  .replace(/\/\*[\s\S]*?\*\//g, "")
-  .replace(/^[ \t]+/gm, "");
+const ohneKommentare = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const ohneEinzug = (text: string) => text.replace(/^[ \t]+/gm, "");
+const css = ohneEinzug(ohneKommentare);
+/**
+ * Nur der Inhalt von `@layer tokens`: Alle Design-Variablen stehen dort (DESIGN.md › Farben und Themes). Ein Block daneben
+ * gewänne gegen die Ebene, auch gegen den dunklen Modus, und die Reihenfolge in `tokens` stimmte nicht mehr
+ */
+const ebene = ohneEinzug([...ohneKommentare.matchAll(/^@layer tokens \{(\n[\s\S]*?\n)\}/gm)].map((m) => m[1]).join(""));
 const FARBEN = THEMES.map((theme) => theme.id);
 
 /** Die Deklarationen des ersten Blocks mit genau diesem Selektor am Zeilenanfang, Farb-Tokens wie Eigenschaften */
-function block(selektor: string): Record<string, string> {
-  const start = css.indexOf(`\n${selektor} {`);
-  if (start < 0) throw new Error(`${selektor} fehlt in styles.css`);
-  const offen = css.indexOf("{", start) + 1;
-  const text = css.slice(offen, css.indexOf("}", offen));
+function block(selektor: string, quelle = css): Record<string, string> {
+  const start = quelle.indexOf(`\n${selektor} {`);
+  if (start < 0) throw new Error(`${selektor} fehlt in ${quelle === ebene ? "@layer tokens von " : ""}styles.css`);
+  const offen = quelle.indexOf("{", start) + 1;
+  const text = quelle.slice(offen, quelle.indexOf("}", offen));
   return Object.fromEntries([...text.matchAll(/([\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
 }
 
@@ -37,10 +42,10 @@ const FELDER_MIT_FOKUS =
 /** Tokens einer Farbe in einem Modus, in der Reihenfolge der Kaskade, var() aufgelöst */
 function tokens(farbe: (typeof FARBEN)[number], dunkel: boolean): Record<string, string> {
   const t: Record<string, string> = {
-    ...block(":root"),
-    ...(farbe === "wald" ? {} : block(`[data-theme="${farbe}"]`)),
-    ...(dunkel ? block('[data-mode="dark"]') : {}),
-    ...(dunkel && farbe !== "wald" ? block(`[data-theme="${farbe}"][data-mode="dark"]`) : {}),
+    ...block(":root", ebene),
+    ...(farbe === "wald" ? {} : block(`[data-theme="${farbe}"]`, ebene)),
+    ...(dunkel ? block('[data-mode="dark"]', ebene) : {}),
+    ...(dunkel && farbe !== "wald" ? block(`[data-theme="${farbe}"][data-mode="dark"]`, ebene) : {}),
   };
   const aufloesen = (wert: string, tiefe = 0): string => {
     const ref = wert.match(/^var\((--[\w-]+)\)$/);
