@@ -209,6 +209,7 @@ function rateHintText(drive: CarDrive, listPrice: Cents | null, asset: RateAsset
   if (drive === "hybrid" && suggestion === 50) return hybridRateHint(acquisitionDate, rate);
   if (rate === suggestion) return undefined;
   if (drive === "verbrenner") return "Für einen Verbrenner gilt 1 %.";
+  if (acquisitionDate >= "2031-01-01") return "Haben schlägt 1 % vor. Die Begünstigung gilt für Anschaffungen bis Ende 2030.";
   if (suggestion === 100) {
     // Vor 2019 kein Bruchteil (Nr. 2 bis 5), dafür mit 1 % der Batterieabschlag (Nr. 1)
     const [car, fractions] = drive === "elektro" ? ["ein Elektroauto", "0,5 % und 0,25 % gibt"] : ["einen Plug-in-Hybrid", "0,5 % gibt"];

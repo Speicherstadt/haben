@@ -38,10 +38,13 @@ export const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([va
  */
 export function rateOptions(suggestion: PrivateUseRate | null, acquisitionDate: string, leasing = false): SelectOption[] {
   const limit = acquisitionDate ? `${euro(electricPriceLimit(acquisitionDate))} Listenpreis` : null;
-  const ab = leasing ? "Leasing ab 2019" : "Ab 2019 angeschafft";
+  const spaeter = acquisitionDate >= "2031-01-01";
+  const ab = spaeter ? (leasing ? "Leasing 2019 bis 2030" : "2019 bis 2030 angeschafft") : leasing ? "Leasing ab 2019" : "Ab 2019 angeschafft";
   const in2019 = acquisitionDate >= "2019-01-01" && acquisitionDate < "2020-01-01";
   const descriptions: Record<100 | 50 | 25, string> = {
-    100: `Verbrenner, Hybride ohne Begünstigung und jedes Auto, ${leasing ? "dessen Leasing vor 2019 begann" : "das vor 2019 angeschafft wurde"}`,
+    100: spaeter
+      ? "Ab 2031 endet die Begünstigung für neu angeschaffte oder geleaste Fahrzeuge"
+      : `Verbrenner, Hybride ohne Begünstigung und jedes Auto, ${leasing ? "dessen Leasing vor 2019 begann" : "das vor 2019 angeschafft wurde"}`,
     50: in2019
       ? `Begünstigter Plug-in-Hybrid oder Elektroauto (2019 alle, ab 2020 über ${limit})`
       : `${ab}: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
