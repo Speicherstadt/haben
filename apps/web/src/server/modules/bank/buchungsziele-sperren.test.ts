@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { ACTOR, sperrtest, type Vorgang } from "../../testdaten/test-banksperren.ts";
+import { ACTOR, rechnungenMitAnzahlung, sperrtest, type Vorgang } from "../../testdaten/test-banksperren.ts";
 import type { ZahlungsZiel } from "./von-hand-zahlung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (Postgres)", { timeout: 30_000 }, () => {
@@ -82,6 +82,18 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
     const vor = () => bank.allocateSplit(ACTOR, { transactionId: ids[0]!, parts: [teil(klein!), teil(gross!)] });
     const zurueck = () => bank.allocateSplit(ACTOR, { transactionId: ids[1]!, parts: [teil(gross!), teil(klein!)] });
     expect(await gleichzeitig(sperre, vor, zurueck)).toEqual([]);
+  });
+
+  it("sperrt die Anzahlung einer Schlussrechnung vor der übrigen Rechnung beider Aufteilungen", async () => {
+    const { anzahlung, rechnung, schluss } = await rechnungenMitAnzahlung();
+    const { ids } = await kontoMit("fints", [zeile(tag, "A", 20_00), zeile(tag, "B", 20_00)]);
+    const teilen = (transactionId: string, ziel: string) => () =>
+      bank.allocateSplit(ACTOR, {
+        transactionId,
+        parts: [ziel, rechnung].map((invoiceId) => ({ kind: "invoice" as const, invoiceId, amount: 10_00 })),
+      });
+    const halten = (halter: postgres.TransactionSql) => halter`select id from invoices where id = ${rechnung} for update`;
+    expect(await gleichzeitig(halten, teilen(ids[0]!, schluss), teilen(ids[1]!, anzahlung))).toEqual([]);
   });
 
   // Während der erste Schreibzugriff auf das Protokoll wartet, darf eine andere Verbindung keines der Ziele mehr sperren können.

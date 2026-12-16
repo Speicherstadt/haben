@@ -1,4 +1,5 @@
 import { type ParsedTransaction, transactionHash } from "@haben/import";
+import type { DraftInput } from "../modules/rechnungen/index.ts";
 import type postgres from "postgres";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
@@ -118,10 +119,10 @@ export function sperrtest() {
 }
 
 const protokoll = (halter: postgres.TransactionSql) => halter`select pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
-async function festeRechnung(unitPrice: number, correctsId?: string) {
-  const { kleinunternehmerStand } = await import("../modules/auswertungen/index.ts");
+
+async function rechnungsdaten(unitPrice: number, correctsId?: string): Promise<DraftInput> {
   const { createContact } = await import("../modules/stammdaten/index.ts");
-  const { createDraft, finalizeInvoice, getInvoice } = await import("../modules/rechnungen/index.ts");
+  const { getInvoice } = await import("../modules/rechnungen/index.ts");
   const contact = correctsId
     ? (await getInvoice(correctsId))!.contact!
     : await createContact(ACTOR, {
@@ -137,19 +138,42 @@ async function festeRechnung(unitPrice: number, correctsId?: string) {
         leitwegId: "",
         defaultFormat: null,
       });
-  const draft = await createDraft(
-    ACTOR,
-    {
-      contactId: contact.id,
-      issueDate: "2026-10-05",
-      serviceFrom: null,
-      serviceTo: null,
-      paymentTermDays: 14,
-      format: "zugferd",
-      note: "",
-      lines: [{ description: "Leistung", quantity: 1000, unit: "Psch.", unitPrice, taxRate: 1900 }],
-    },
-    correctsId ? { kind: "korrektur", correctsId } : undefined,
-  );
+  return {
+    contactId: contact.id,
+    issueDate: "2026-10-05",
+    serviceFrom: null,
+    serviceTo: null,
+    paymentTermDays: 14,
+    format: "zugferd",
+    note: "",
+    lines: [{ description: "Leistung", quantity: 1000, unit: "Psch.", unitPrice, taxRate: 1900 }],
+  };
+}
+
+async function festeRechnung(unitPrice: number, correctsId?: string) {
+  const { kleinunternehmerStand } = await import("../modules/auswertungen/index.ts");
+  const { createDraft, finalizeInvoice } = await import("../modules/rechnungen/index.ts");
+  const draft = await createDraft(ACTOR, await rechnungsdaten(unitPrice, correctsId), correctsId ? { kind: "korrektur", correctsId } : undefined);
   return (await finalizeInvoice(ACTOR, draft.id, kleinunternehmerStand)).id;
+}
+
+/** Die ID der normalen Rechnung liegt sicher zwischen Anzahlung und Schlussrechnung, unabhängig von den zufälligen UUIDs. */
+export async function rechnungenMitAnzahlung() {
+  const { kleinunternehmerStand } = await import("../modules/auswertungen/index.ts");
+  const { createDraft, updateDraft, finalizeInvoice } = await import("../modules/rechnungen/index.ts");
+  const daten = await rechnungsdaten(50_00);
+  const neu = async () => (await createDraft(ACTOR, daten)).id;
+  const [anzahlung, rechnung, schluss] = [await neu(), await neu(), await neu()].sort();
+  await updateDraft(ACTOR, anzahlung!, { ...daten, variant: "abschlag", advanceType: "anzahlung" });
+  await finalizeInvoice(ACTOR, anzahlung!, kleinunternehmerStand);
+  await finalizeInvoice(ACTOR, rechnung!, kleinunternehmerStand);
+  await updateDraft(ACTOR, schluss!, {
+    ...daten,
+    variant: "schluss",
+    serviceFrom: daten.issueDate,
+    deducts: [anzahlung!],
+    lines: daten.lines.map((line) => ({ ...line, unitPrice: 100_00 })),
+  });
+  await finalizeInvoice(ACTOR, schluss!, kleinunternehmerStand);
+  return { anzahlung: anzahlung!, rechnung: rechnung!, schluss: schluss! };
 }
