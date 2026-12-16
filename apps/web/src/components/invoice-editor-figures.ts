@@ -25,11 +25,12 @@ import {
   usesCustomerNumber,
   befreiungFehlt,
 } from "@haben/core";
+import { land } from "../lib/land.ts";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
 import { parseEditorDiscount, parseLine, positionenFehler } from "../lib/editor-lines.ts";
 import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
-import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
+import type { ContactOption } from "./invoice-editor-types.ts";
 import { parsePlanRows } from "./PaymentPlanFields.tsx";
 import { parseSkontoRows } from "./SkontoFields.tsx";
 import { previewCustomerNumber, previewNumber } from "./invoice-editor-number.ts";
@@ -96,7 +97,7 @@ export function editorLines(state: InvoiceEditorState) {
 }
 
 /** Zahlungsziel, Fälligkeit, nächste Nummer und was an Datum und Nummer nicht stimmt */
-export function editorNumber(state: InvoiceEditorState, contact: InvoiceEditorProps["contacts"][number] | null) {
+export function editorNumber(state: InvoiceEditorState, contact: ContactOption | null) {
   const {
     bundesland,
     corrects,
@@ -204,7 +205,7 @@ export function editorPayment(
     kind === "rechnung" && kleinunternehmerStand
       ? kleinunternehmerNachWechsel(kleinunternehmerStand, { belegdatum, leistungVon: serviceFrom || null, leistungBis: serviceTo || null })
       : undefined;
-  const taxIssues = editable ? outgoingTaxIssues(taxTreatment, taxDetails, kleinunternehmer, kleinunternehmerAmLeistungstag) : [];
+  const taxIssues = editable ? outgoingTaxIssues(taxTreatment, taxDetails, kleinunternehmer, land.inland, kleinunternehmerAmLeistungstag) : [];
   return {
     lastschrift,
     alreadyPaid,

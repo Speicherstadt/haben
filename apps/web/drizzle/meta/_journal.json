@@ -3557,6 +3557,41 @@
       "when": 1797421025772,
       "tag": "0507_lohn_stufe_c_bestand",
       "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797421991317,
+      "tag": "0508_mahnung_anrede_in_einleitung",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797427141976,
+      "tag": "0509_betriebe",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797427147316,
+      "tag": "0510_betriebe_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1797437777111,
+      "tag": "0511_eigene_seiten",
+      "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1797440796741,
+      "tag": "0512_dauerbeleg_vertragsbeginn",
+      "breakpoints": true
     }
   ]
 }

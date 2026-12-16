@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import {
   ASSET_KINDS,
   ASSET_METHODS,
@@ -30,12 +31,12 @@ export const Route = createFileRoute("/_app/anlagen/$id")({
     const [detail, centers] = await Promise.all([getAssetDetail({ data: params.id }), getCostCenters()]);
     return { ...detail, costCenters: centers };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.asset.name ?? "Anlage"} · Haben` }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.asset.name ?? "Anlage") }] }),
   component: AssetPage,
 });
 
 function AssetPage() {
-  const { asset, bookedYears, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
+  const { asset, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
@@ -95,20 +96,23 @@ function AssetPage() {
             />
           )}
           <AssetForm
-            key={JSON.stringify([asset.id, initial, formVersion])}
+            key={JSON.stringify([asset.id, initial, privateUseDate, formVersion])}
             initial={initial}
-            locked={booked || fromDocument}
+            sperren={{
+              locked: booked || fromDocument,
+              privateUseLocked: booked,
+              disposalLocked,
+              lifeEditable: !booked,
+              switchEditable,
+              costCenterLocked: booked,
+            }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
-            privateUseLocked={booked}
             kleinunternehmer={kleinunternehmer}
-            disposalLocked={disposalLocked}
+            privateUseDate={privateUseDate}
             inputVatDefault={documentInputVat ?? false}
-            lifeEditable={!booked}
-            switchEditable={switchEditable}
             showOpening={!fromDocument}
             costCenters={costCenters}
-            costCenterLocked={booked}
             submitLabel="Speichern"
             busy={busy}
             onSubmit={(values) =>

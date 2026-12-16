@@ -12,7 +12,7 @@ import {
 } from "@haben/core";
 import { euerTotals, euerUstUmgliedern, type AveuerAnlage, type ElsterClient, type ElsterResult, type EuerFigureKey, type EuerFigures } from "@haben/elster";
 import { and, desc, eq } from "drizzle-orm";
-import { iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
+import { afaBuchenStand, iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import { kleinunternehmerForYear, missingAnnualFields, loadCompany, versteuerungForYear, type CompanyField } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -68,6 +68,9 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   porto: "arbeitsmittel",
   // Anlage EÜR 2025, Zeile 60 „Übrige unbeschränkt abziehbare Betriebsausgaben“
   betriebsbedarf: "uebrige",
+  // Anlage EÜR 2026, Zeile 61 „Übrige unbeschränkt abziehbare Betriebsausgaben“ (E6004901, Zeile laut #2965): keine eigene
+  // Zeile für Abfallbeseitigung (#3301)
+  entsorgung: "uebrige",
   // Anlage EÜR 2026, Zeile 54 (Kz 227). Porto der Verwaltung bleibt bei den Arbeitsmitteln (Zeile 52).
   verpackung: "verpackungTransport",
   ausgangsfrachten: "verpackungTransport",
@@ -288,6 +291,8 @@ export async function annualOverview(year: number, today: string) {
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
       sent: euerAbgabe,
+      // Für den Knopf am Fehler zur fehlenden AfA (#2884)
+      afaBuchen: euer.pendingAssets + euer.pendingVehicles > 0 ? await afaBuchenStand(year, today) : null,
       iabBerichtigung,
       submitted: euerVermerk,
       erklaert: euerZeilen,

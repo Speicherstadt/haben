@@ -78,7 +78,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 | Belegart | Kopftext | Fußtext |
 | --- | --- | --- |
 | Rechnung, Angebot | Kopftext des neuen Entwurfs | Fußtext des neuen Entwurfs |
-| Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe | Schluss der Stufe |
+| Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe, mit Anrede | Schluss der Stufe |
 | Auftragsbestätigung | Kopftext im Formular; aus einem Angebot, wenn es keinen hat | Fußtext im Formular; aus einem Angebot, wenn es keinen hat |
 | Lieferschein | – | Fußtext des neuen Entwurfs |
 
