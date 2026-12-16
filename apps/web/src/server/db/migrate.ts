@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { fileURLToPath } from "node:url";
 import { recordAppVersion } from "./app-version.ts";
+import { MIGRATION_LOCK } from "./app-lock.ts";
 import { checkApplicationConnection, grantApplicationAccess } from "./roles.ts";
 import { routeConsoleThroughLogger } from "../log.ts";
 import { secretsAusDateien } from "../secret-dateien.ts";
@@ -22,16 +23,15 @@ const onnotice = ({ message, severity, code }: postgres.Notice) => console[sever
 const client = postgres(migrationUrl, { max: 1, onnotice });
 const application = process.env.MIGRATION_DATABASE_URL ? postgres(applicationUrl, { max: 1, onnotice }) : null;
 // Zwei gleichzeitig startende Container migrieren nacheinander statt gegeneinander.
-const LOCK = 0x686162656e; // "haben"
 try {
-  await client`select pg_advisory_lock(${LOCK})`;
-  const app = application ? await checkApplicationConnection(client, application, LOCK) : null;
+  await client`select pg_advisory_lock(${MIGRATION_LOCK})`;
+  const app = application ? await checkApplicationConnection(client, application, MIGRATION_LOCK) : null;
   await migrate(drizzle(client), {
     migrationsFolder: fileURLToPath(new URL("../../../drizzle", import.meta.url)),
   });
   if (app) await grantApplicationAccess(client, app);
   await recordAppVersion(client);
-  await client`select pg_advisory_unlock(${LOCK})`;
+  await client`select pg_advisory_unlock(${MIGRATION_LOCK})`;
 } finally {
   await Promise.all([client.end(), application?.end()]);
 }

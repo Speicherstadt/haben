@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Ein von Hand eingetragener Umsatz (#1867) bezahlt Rechnung und Beleg wie ein importierter: Zuordnung, Buchung gegen das
@@ -82,17 +83,21 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand zuordnen (Postgres, #1867)"
 
   async function beleg() {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9]), filename: "software.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Werkzeugkiste GmbH",
-      supplierUstId: "",
-      invoiceNumber: "WK-17",
-      documentDate: "2026-09-27",
-      dueDate: null,
-      category: "buero",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Werkzeugkiste GmbH",
+        supplierUstId: "",
+        invoiceNumber: "WK-17",
+        documentDate: "2026-09-27",
+        dueDate: null,
+        category: "buero",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }

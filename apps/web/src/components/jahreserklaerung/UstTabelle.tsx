@@ -24,6 +24,32 @@ function UstSummen({ anzeige }: { anzeige: Data["ust"]["anzeige"] }) {
   );
 }
 
+/** Die Kennzahlen der Jahreserklärung bleiben bei wechselnden Zeilennummern gleich (USt 2 A 2025/2026). */
+function SteuerfreieZeilen({ ust }: { ust: Data["ust"] }) {
+  const f = ust.figures;
+  return (
+    <>
+      {(f.kz48Zeile46 ?? 0) !== 0 && (
+        <Row label="Steuerfreie Umsätze ohne Vorsteuerabzug (Vermietung, § 4 Nr. 12)" kz="286" extra={formatEuro(f.kz48Zeile46!)} value="–" />
+      )}
+      {(f.kz48Zeile47 ?? 0) !== 0 && (
+        <Row label={`Steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 Nr. ${f.kz48Zeile47Nummern ?? "?"})`} kz="287" extra={formatEuro(f.kz48Zeile47!)} value="–" />
+      )}
+      {(f.kz48Zeile49 ?? 0) !== 0 && (
+        <Row label={`Steuerfreie Umsätze im Gesamtumsatz (§ ${f.kz48Zeile49Vorschrift ?? "?"})`} kz="240" extra={formatEuro(f.kz48Zeile49!)} value="–" />
+      )}
+      {ust.kz48Gesperrt.length > 0 && (
+        <Row
+          label="Steuerfreie Umsätze ohne Vorsteuerabzug, nicht zuordenbar"
+          kz="48"
+          extra={formatEuro(ust.kz48Gesperrt.reduce((s, e) => s + e.betrag, 0))}
+          value="–"
+        />
+      )}
+    </>
+  );
+}
+
 /** Die Einzelzeilen der Umsatzsteuererklärung mit Kennzahl: Umsätze, ergänzende Angaben, Vorsteuer und die Summen nach § 15a */
 function UstZeilen({ ust }: { ust: Data["ust"] }) {
   const f = ust.figures;
@@ -81,25 +107,7 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
             value="–"
           />
         )}
-        {(f.kz48Zeile46 ?? 0) !== 0 && (
-          <Row label="Steuerfreie Umsätze ohne Vorsteuerabzug (Vermietung, § 4 Nr. 12)" kz="46" extra={formatEuro(f.kz48Zeile46!)} value="–" />
-        )}
-        {(f.kz48Zeile47 ?? 0) !== 0 && (
-          <Row
-            label={`Steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 Nr. ${f.kz48Zeile47Nummern ?? "?"})`}
-            kz="48"
-            extra={formatEuro(f.kz48Zeile47!)}
-            value="–"
-          />
-        )}
-        {ust.kz48Gesperrt.length > 0 && (
-          <Row
-            label="Steuerfreie Umsätze ohne Vorsteuerabzug, nicht zuordenbar"
-            kz="48"
-            extra={formatEuro(ust.kz48Gesperrt.reduce((s, e) => s + e.betrag, 0))}
-            value="–"
-          />
-        )}
+        <SteuerfreieZeilen ust={ust} />
         <Row label="Abziehbare Vorsteuer aus Rechnungen" kz="66" extra="" value={formatDeduction(f.vorsteuer)} />
         {(f.kz61 ?? 0) !== 0 && <Row label="Vorsteuer aus innergemeinschaftlichem Erwerb" kz="61" extra="" value={formatDeduction(f.kz61!)} />}
         {(f.kz62 ?? 0) !== 0 && <Row label="Entstandene Einfuhrumsatzsteuer" kz="62" extra="" value={formatDeduction(f.kz62!)} />}

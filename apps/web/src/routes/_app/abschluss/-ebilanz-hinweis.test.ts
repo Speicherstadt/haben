@@ -74,6 +74,16 @@ const seite = (daten: Daten) => {
 };
 const mit = (daten: Kapitalgesellschaft, ueberschreiben: Partial<Kapitalgesellschaft> = {}): Daten => ({ ...daten, ...ueberschreiben });
 
+it("verweist bei nicht bestätigtem Abschluss auf das Änderungsprotokoll, auch wenn nur ein Siegeldokument fehlt", () => {
+  const html = seite(
+    mit(gmbh(2025, "gmbh", { ...abgeschlossen, intact: false }), {
+      beschluss: { vorlagen: [], gesellschafter: "", ort: "Hamburg", hinweis: null },
+    }),
+  );
+  expect(html.match(/Haben kann den Jahresabschluss nicht bestätigen\./g)).toHaveLength(2);
+  expect(html).toContain("Prüfe das Änderungsprotokoll");
+});
+
 describe("Jahresabschluss: Hinweis bei fehlendem ERiC", () => {
   it("zeigt ohne ERiC, dass die E-Bilanz nichts ans Finanzamt schickt", () => {
     expect(seite(gmbh(2025, "gmbh", null))).toContain(HINWEIS);

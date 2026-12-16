@@ -1,5 +1,5 @@
 {
-  "id": "6362ff86-f78c-4524-9e21-57e199e96c0d",
+  "id": "3cde21fd-e8e5-4c40-9e23-c55e960d8f65",
   "prevId": "0959d9de-84d2-4558-ab6a-6a6c056ae17d",
   "version": "7",
   "dialect": "postgresql",
@@ -13943,7 +13943,7 @@
         },
         "invoices_corrects_original": {
           "name": "invoices_corrects_original",
-          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and (\"invoices\".\"lexoffice_voucher_id\" is not null or \"invoices\".\"external_source\" is not null))"
+          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and \"invoices\".\"lexoffice_voucher_id\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -14457,6 +14457,77 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kleinunternehmer_changes": {
+      "name": "kleinunternehmer_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "effective_date": {
+          "name": "effective_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kleinunternehmer": {
+          "name": "kleinunternehmer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "explicit_date": {
+          "name": "explicit_date",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'setting'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "kleinunternehmer_changes_id_audit_log_seq_fk": {
+          "name": "kleinunternehmer_changes_id_audit_log_seq_fk",
+          "tableFrom": "kleinunternehmer_changes",
+          "tableTo": "audit_log",
+          "columnsFrom": [
+            "id"
+          ],
+          "columnsTo": [
+            "seq"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "kleinunternehmer_changes_date": {
+          "name": "kleinunternehmer_changes_date",
+          "value": "isfinite(\"kleinunternehmer_changes\".\"effective_date\") and \"kleinunternehmer_changes\".\"effective_date\" >= '0001-01-01'"
+        },
+        "kleinunternehmer_changes_source": {
+          "name": "kleinunternehmer_changes_source",
+          "value": "\"kleinunternehmer_changes\".\"source\" = 'setting' or (\"kleinunternehmer_changes\".\"source\" in ('used_default', 'reset') and not \"kleinunternehmer_changes\".\"kleinunternehmer\" and not \"kleinunternehmer_changes\".\"explicit_date\")"
+        },
+        "kleinunternehmer_changes_explicit": {
+          "name": "kleinunternehmer_changes_explicit",
+          "value": "not \"kleinunternehmer_changes\".\"kleinunternehmer\" or not \"kleinunternehmer_changes\".\"explicit_date\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.leased_vehicle_years": {

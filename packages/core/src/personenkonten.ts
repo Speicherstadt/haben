@@ -70,8 +70,9 @@ export function personenkontenBetroffen(alt: number | null, neu: number | null, 
 
 /**
  * Nummer für einen Kontakt ohne Personenkonto: nach der höchsten je vergebenen Nummer der Rolle, am Ende des Bereichs
- * die erste nie vergebene; null = Bereich voll. `vergeben` enthält alle Nummern, die je an einem Kontakt standen oder
- * exportiert wurden, damit keine wiederverwendet wird.
+ * die erste nie vergebene; null = Bereich voll. `vergeben` enthält alle Nummern, die je an einem Kontakt standen, exportiert
+ * wurden, für einen gelöschten Kontakt aus einem Umzug freigehalten sind oder im Journal stehen, damit keine wiederverwendet
+ * wird.
  */
 export function naechstesPersonenkonto(rolle: PersonenkontoRolle, vergeben: Iterable<number>): number | null {
   const { von, bis } = PERSONENKONTO_BEREICH[rolle];
