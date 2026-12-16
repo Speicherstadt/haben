@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Icon } from "../../../components/Icon.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { ELSTER_KIND_LABEL } from "../../../lib/elster.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
@@ -121,9 +122,7 @@ export function ArbeitszimmerAufstellungLink({ year, vorhanden }: { year: number
   if (!vorhanden) return null;
   return (
     <p className="small" style={{ margin: 0 }}>
-      <a href={`/api/jahreserklaerung/arbeitszimmer/${year}`} target="_blank" rel="noreferrer">
-        Jahresaufstellung des Arbeitszimmers (PDF)
-      </a>{" "}
+      <NewTabLink href={`/api/jahreserklaerung/arbeitszimmer/${year}`}>Jahresaufstellung des Arbeitszimmers (PDF)</NewTabLink>{" "}
       <span className="muted">Flächenanteil, Zeiträume und die Jahrespauschale getrennt; das Blatt addiert die beiden Wege nicht.</span>
     </p>
   );
