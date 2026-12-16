@@ -54,7 +54,8 @@ function returnFocus(trigger: HTMLElement) {
     if (document.activeElement === document.body) trigger.focus();
   });
   // Ein Feld, aus dem Enter den Dialog geöffnet hat, sperrt sein Fieldset; am Feld selbst ändert sich dabei nichts
-  observer.observe(trigger.closest("fieldset[disabled]") ?? trigger, { attributes: true, attributeFilter: ["disabled"] });
+  const fieldset = trigger.closest("fieldset[disabled]");
+  for (const element of fieldset ? [trigger, fieldset] : [trigger]) observer.observe(element, { attributes: true, attributeFilter: ["disabled"] });
 }
 
 /** Wie die Breite in styles.css, ab der der Dialog ein Blatt von unten ist */
