@@ -61,18 +61,23 @@ type Match = (invoice: InvoicedQuantity, delivery: Delivery) => boolean;
 const inPeriod = ({ from, to }: InvoicedQuantity, date: string) => from <= date && date <= to;
 const inMonths = ({ from, to }: InvoicedQuantity, date: string) => from.slice(0, 7) <= date.slice(0, 7) && date.slice(0, 7) <= to.slice(0, 7);
 
-/** Passt das Lieferdatum, das beim Anlegen der Rechnung festgeschrieben war? Eine spätere Korrektur kannte sie nicht */
+/** Fassung, die beim Anlegen der Rechnung festgeschrieben war; eine spätere Korrektur kannte sie nicht */
+const knownVersion = ({ createdAt }: InvoicedQuantity, { versions }: Delivery) => versions.findLast(({ recordedAt }) => recordedAt <= createdAt);
+
 const known =
   (near: typeof inPeriod): Match =>
-  (invoice, { versions }) => {
-    const version = versions.findLast(({ recordedAt }) => recordedAt <= invoice.createdAt);
+  (invoice, delivery) => {
+    const version = knownVersion(invoice, delivery);
     return version !== undefined && near(invoice, version.date);
   };
-/** Passt das heutige Lieferdatum? Eine Integration berechnet oft beim Versand, festgeschrieben wird der Lieferschein danach */
-const current =
+/**
+ * Auch Lieferungen, die erst danach festgeschrieben wurden (eine Integration berechnet oft beim Versand), mit ihrer ersten
+ * Fassung, und jede mit dem heutigen Lieferdatum
+ */
+const any =
   (near: typeof inPeriod): Match =>
   (invoice, delivery) =>
-    near(invoice, deliveryDate(delivery));
+    near(invoice, (knownVersion(invoice, delivery) ?? delivery.versions[0]!).date) || near(invoice, deliveryDate(delivery));
 
 /**
  * Welche Lieferungen zu einer Rechnung gehören, das Nächste zuerst: die in ihrem Zeitraum, die in seinen Kalendermonaten (auf
@@ -81,11 +86,11 @@ const current =
  */
 const ROUNDS: Match[] = [
   known(inPeriod),
-  current(inPeriod),
+  any(inPeriod),
   known(inMonths),
-  current((invoice, date) => inMonths(invoice, date) && date <= invoice.to),
+  any((invoice, date) => inMonths(invoice, date) && date <= invoice.to),
   known(() => true),
-  current(inMonths),
+  any(inMonths),
   () => true,
 ];
 

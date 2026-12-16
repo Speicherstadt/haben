@@ -186,4 +186,10 @@ describe("Zeitraum der Lieferungen, die eine Rechnung berechnet", () => {
     const rechnung = { position: 1, quantity: 1_000, from: "2026-09-05", to: "2026-09-05", createdAt: 2 };
     expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 1_000]]))).toEqual({ from: "2026-09-05", to: "2026-09-05" });
   });
+
+  it("ein erst nach der Rechnung festgeschriebener und dann korrigierter Lieferschein bleibt berechnet", () => {
+    const lieferungen = [geliefert("2026-08-10", 1), geliefert("2026-10-05", 4, { vorher: [{ date: "2026-09-05", recordedAt: 3 }] })];
+    const rechnung = { position: 1, quantity: 1_000, from: "2026-09-05", to: "2026-09-05", createdAt: 2 };
+    expect(deliveredPeriod(lieferungen, [rechnung], new Map([[1, 1_000]]))).toEqual({ from: "2026-08-10", to: "2026-08-10" });
+  });
 });
