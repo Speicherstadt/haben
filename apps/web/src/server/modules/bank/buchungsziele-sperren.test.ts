@@ -86,13 +86,15 @@ describe.skipIf(!testDatabaseUrl)("Bankbuchungen mit konkurrierenden Zahlungen (
 
   it("sperrt die Anzahlung einer Schlussrechnung vor der übrigen Rechnung beider Aufteilungen", async () => {
     const { anzahlung, rechnung, schluss } = await rechnungenMitAnzahlung();
-    const { ids } = await kontoMit("fints", [zeile(tag, "A", 20_00), zeile(tag, "B", 20_00)]);
+    const { ids } = await kontoMit("fints", [zeile(tag, "A", 20_00), zeile(tag, "B", 20_00), zeile(tag, "C", 20_00)]);
     const teilen = (transactionId: string, ziel: string) => () =>
       bank.allocateSplit(ACTOR, {
         transactionId,
         parts: [ziel, rechnung].map((invoiceId) => ({ kind: "invoice" as const, invoiceId, amount: 10_00 })),
       });
     const halten = (halter: postgres.TransactionSql) => halter`select id from invoices where id = ${rechnung} for update`;
+    // Auch ganz ohne Anzahlungssperre gäbe es hier keinen Deadlock. Deshalb die indirekte Sperre selbst prüfen.
+    await gesperrt(teilen(ids[2]!, schluss), [anzahlung]);
     expect(await gleichzeitig(halten, teilen(ids[0]!, schluss), teilen(ids[1]!, anzahlung))).toEqual([]);
   });
 
