@@ -1,4 +1,3 @@
-import { produktname } from "../lib/produktname.ts";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -7,7 +6,7 @@ import { navMark } from "../lib/navigation.ts";
 import { useAction } from "../lib/use-action.ts";
 import { saveNavMarkSetting } from "../server/functions/company.ts";
 import { Field } from "./Field.tsx";
-import { NavMarkSymbol } from "./NavMarkSymbol.tsx";
+import { eigeneNavMarke, NavSchriftzug, NavZeichen } from "./Schriftzug.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 
@@ -69,7 +68,7 @@ export function NavMarkCard({ color, logo, logoSha256 }: { color: string | null;
           <legend className="small muted" style={{ marginBottom: 4 }}>
             Zeichen
           </legend>
-          {option("standard", "„H“ in der Farbe des Themes")}
+          {option("standard", eigeneNavMarke() ? "Marke der Instanz" : "„H“ in der Farbe des Themes")}
           {option("farbe", "„H“ in eigener Farbe")}
           {art === "farbe" && (
             <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap", marginLeft: 35 }}>
@@ -104,14 +103,14 @@ export function NavMarkCard({ color, logo, logoSha256 }: { color: string | null;
             {option("logo", "Logo aus der Beleggestaltung", { disabled: !logoSha256, describedBy: "nav-mark-logo-hint" })}
             <span id="nav-mark-logo-hint" className="field-hint">
               {logoSha256
-                ? "Steht in einem Quadrat: Am besten wirkt ein quadratisches Bildzeichen, breite Schriftzüge werden klein. Ändert sich mit dem Logo der Belege, fehlt es später, gilt wieder das „H“."
+                ? "Steht in einem Quadrat: Am besten wirkt ein quadratisches Bildzeichen, breite Schriftzüge werden klein. Ändert sich mit dem Logo der Belege, fehlt es später, gilt wieder der Standard."
                 : "Erst möglich, wenn unter Beleggestaltung ein Logo hochgeladen ist."}
             </span>
           </div>
         </fieldset>
         <div className="nav-mark-preview" aria-hidden="true">
-          <NavMarkSymbol mark={vorschau} />
-          {produktname()}
+          <NavZeichen firma={vorschau} />
+          <NavSchriftzug />
         </div>
       </div>
       <div className="actions">
