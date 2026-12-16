@@ -11,7 +11,7 @@ type Props = { draft: DunningDraft; form: DunningForm; changed: boolean; onConfi
 
 /**
  * Rückfrage vor dem Erstellen: Eine Mahnung lässt sich danach weder ändern noch löschen. Die Seite setzt sie erst nach der
- * Prüfung der Felder ein, vorher kann die Frist leer sein. `changed`: Die zuvor bestätigte Summe galt nicht mehr
+ * Prüfung der Felder ein, vorher kann die Frist leer sein. `changed`: Was zuvor bestätigt war, galt nicht mehr
  */
 export function CreateDunningDialog({ draft, form, changed, onConfirm, onClose }: Props) {
   const { label } = DUNNING_LEVELS[form.level];
@@ -29,7 +29,7 @@ export function CreateDunningDialog({ draft, form, changed, onConfirm, onClose }
       onConfirm={onConfirm}
       onClose={onClose}
     >
-      {changed && <p>Die Forderung hat sich inzwischen geändert, erstellt ist noch nichts. Prüfe den neuen Betrag.</p>}
+      {changed && <p>Die Angaben haben sich inzwischen geändert, erstellt ist noch nichts. Prüfe Kunde und Betrag.</p>}
       <p>Haben speichert die Mahnung als PDF und öffnet es. Verschickt wird sie damit noch nicht.</p>
       <p>Danach lässt sie sich nicht mehr ändern.</p>
     </ConfirmDialog>

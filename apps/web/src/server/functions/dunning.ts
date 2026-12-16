@@ -8,7 +8,7 @@ import {
   dunningInputSchema,
   dunningPreview,
   dunningPreviewSchema,
-  DunningTotalChangedError,
+  DunningChangedError,
   fetchBaseRate,
   overdueInvoices,
 } from "../modules/rechnungen/index.ts";
@@ -29,15 +29,15 @@ export const getDunningDraft = createServerFn({ method: "GET" })
     return draft;
   });
 
-/** `id: null`, wenn die Summe nicht mehr die bestätigte ist: Gespeichert ist dann nichts, die Seite lädt neu und fragt erneut nach */
+/** `id: null`, wenn Summe oder Kunde nicht mehr die bestätigten sind: Gespeichert ist dann nichts, die Seite lädt neu und fragt erneut nach */
 export const createDunningFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(dunningInputSchema.extend({ confirmedTotal: z.number().int() }))
-  .handler(async ({ data: { confirmedTotal, ...input }, context }) => {
+  .validator(dunningInputSchema.extend({ confirmed: z.object({ total: z.number().int(), customer: z.string() }) }))
+  .handler(async ({ data: { confirmed, ...input }, context }) => {
     try {
-      return { id: (await createDunning(context.user.id, input, today(), confirmedTotal)).id };
+      return { id: (await createDunning(context.user.id, input, today(), confirmed)).id };
     } catch (error) {
-      if (error instanceof DunningTotalChangedError) return { id: null };
+      if (error instanceof DunningChangedError) return { id: null };
       throw error;
     }
   });

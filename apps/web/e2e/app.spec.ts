@@ -721,7 +721,7 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     const rueckfrage = page.getByRole("dialog", { name: "Zahlungserinnerung erstellen?" });
     await erstellen.click();
     const vorher = (await rueckfrage.locator("dd").last().textContent()) ?? "";
-    await expect(rueckfrage).not.toContainText("hat sich inzwischen geändert");
+    await expect(rueckfrage).not.toContainText("haben sich inzwischen geändert");
     await basiszins(327);
     // Auch wenn der neue Stand langsam lädt, fragt Haben erst mit ihm, nie noch einmal mit dem alten Betrag
     const langsam = async (route: Route) => {
@@ -730,7 +730,11 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     };
     await page.route("**/_serverFn/**", langsam);
     await rueckfrage.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
-    await expect(rueckfrage).toContainText("Die Forderung hat sich inzwischen geändert");
+    // Bis dahin sind die Felder gesperrt: Eine Eingabe käme sonst an der Prüfung vorbei in die zweite Rückfrage
+    const gebuehr = page.getByLabel("Mahngebühr (€)");
+    await expect(gebuehr).toBeDisabled();
+    await expect(page.getByLabel("Neue Zahlungsfrist", { exact: true })).toBeDisabled();
+    await expect(rueckfrage).toContainText("Die Angaben haben sich inzwischen geändert");
     expect(await rueckfrage.locator("dd").last().textContent()).not.toBe(vorher);
     await page.unroute("**/_serverFn/**", langsam);
     await page.keyboard.press("Escape");
@@ -740,6 +744,15 @@ test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Bla
     await expect(schluss).toHaveValue("Eigener Schluss.");
     await expect(forderung.getByRole("row", { name: /^Zinsen 12,27 % für/ })).toBeVisible();
     await expect(summen).toContainText(/Verzugszinsen 12,27\s%/);
+
+    // Mit Enter aus einem Feld ebenso: Nach „Abbrechen“ liegt der Fokus wieder dort
+    await basiszins(427);
+    await gebuehr.press("Enter");
+    await rueckfrage.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+    await expect(rueckfrage).toContainText("Die Angaben haben sich inzwischen geändert");
+    await page.keyboard.press("Escape");
+    await expect(rueckfrage).toHaveCount(0);
+    await expect(gebuehr).toBeFocused();
   } finally {
     await basiszins(null);
   }

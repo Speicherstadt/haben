@@ -10,6 +10,7 @@ import { type ActionMenuItem, MoreActionsMenu } from "../../../../components/Mor
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { saveBase64File } from "../../../../lib/download.ts";
 import { useAction } from "../../../../lib/use-action.ts";
+import { useFokusNachSperre } from "../../../../lib/use-fokus-nach-sperre.ts";
 import { useLoadedState } from "../../../../lib/use-loaded-state.ts";
 import { createDunningFn, dunningDraftPdfFn, getDunningDraft } from "../../../../server/functions/dunning.ts";
 import { ClaimCard, DunningDataCard } from "./-dunning-cards.tsx";
@@ -27,7 +28,7 @@ const FORM_ID = "dunning-form";
 function NewDunningPage() {
   const draft = Route.useLoaderData();
   const form = useDunningForm(draft);
-  const { busy, notice, confirm, onSubmit, onDraftPdf } = useDunningActions(draft.invoice.id, form);
+  const { busy, notice, confirm, onSubmit, onDraftPdf } = useDunningActions(draft.invoice, form);
   const preview = useDocumentPreview();
   const designDraft = useDesignDraft(draft.design);
   const [logo, setLogo] = useLoadedState(draft.logo);
@@ -68,11 +69,16 @@ function NewDunningPage() {
         }}
         label="Vorschau"
         caption="PDF"
-        sheet={<DunningSheet input={form.input} logo={logo} draft={designDraft} claim={[draft.invoice.open, draft.baseRate, draft.date]} />}
+        sheet={
+          <DunningSheet input={form.input} logo={logo} draft={designDraft} claim={[draft.invoice.open, draft.invoice.customer, draft.baseRate, draft.date]} />
+        }
       >
         <form ref={form.form} id={FORM_ID} className="stack" aria-label="Mahnung" onSubmit={onSubmit} noValidate>
-          <DunningDataCard draft={draft} form={form} />
-          <ClaimCard draft={draft} form={form} />
+          {/* Gesperrt bis zum neuen Stand: Sonst käme eine Eingabe ungeprüft in die erneute Rückfrage */}
+          <fieldset className="stack fieldset-plain" disabled={busy}>
+            <DunningDataCard draft={draft} form={form} />
+            <ClaimCard draft={draft} form={form} />
+          </fieldset>
         </form>
       </PreviewLayout>
       {/* Am Handy: ⋯ links wie am Beleg, die Hauptaktion rechts */}
@@ -87,12 +93,13 @@ function NewDunningPage() {
 }
 
 /** Entwurf als PDF und Erstellen, beide erst nach der Prüfung der Felder; Erstellen fragt danach nach */
-function useDunningActions(invoiceId: string, { amounts, check, input }: ReturnType<typeof useDunningForm>) {
+function useDunningActions({ id: invoiceId, customer }: { id: string; customer: string }, { amounts, check, input }: ReturnType<typeof useDunningForm>) {
   const navigate = useNavigate();
   const router = useRouter();
   const create = useServerFn(createDunningFn);
   const draftPdf = useServerFn(dunningDraftPdfFn);
   const { busy, notice, run } = useAction();
+  useFokusNachSperre(busy);
   const [confirming, setConfirming] = useState(false);
   const [changed, setChanged] = useState(false);
 
@@ -119,9 +126,9 @@ function useDunningActions(invoiceId: string, { amounts, check, input }: ReturnT
 
   function onConfirm() {
     void run(async () => {
-      const result = await create({ data: { ...input, confirmedTotal: amounts.total } });
+      const result = await create({ data: { ...input, confirmed: { total: amounts.total, customer } } });
       if (!result.id) {
-        // Inzwischen kam etwa eine Teilzahlung: neuen Stand laden, die eigenen Texte bleiben, und mit ihm erneut fragen
+        // Inzwischen kam etwa eine Teilzahlung, oder der Kunde heißt anders: neuen Stand laden, die eigenen Texte bleiben, und mit ihm erneut fragen
         await router.invalidate({ sync: true });
         setChanged(true);
         return;

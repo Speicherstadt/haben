@@ -235,9 +235,24 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     const bank = await import("../bank/index.ts");
     const input = { invoiceId, level: 1 as const, dueDate: "2026-10-25", fee: 500, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
     await bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-03", amount: 5000, text: "Barteilzahlung" }, "2026-10-15");
-    await expect(dunning.createDunning(actor, input, "2026-10-15", 119_500)).rejects.toThrow(dunning.DunningTotalChangedError);
+    await expect(dunning.createDunning(actor, input, "2026-10-15", { total: 119_500, customer: "Nordwerk Software GmbH" })).rejects.toThrow(
+      dunning.DunningChangedError,
+    );
     expect(await sql`select id from dunnings`).toHaveLength(0);
-    expect(await dunning.createDunning(actor, input, "2026-10-15", 114_500)).toMatchObject({ open: 114_000, fee: 500, total: 114_500 });
+    expect(await dunning.createDunning(actor, input, "2026-10-15", { total: 114_500, customer: "Nordwerk Software GmbH" })).toMatchObject({
+      open: 114_000,
+      fee: 500,
+      total: 114_500,
+    });
+  });
+
+  it("speichert nichts, wenn der Kunde seit der Rückfrage anders heißt", async () => {
+    const input = { invoiceId, level: 1 as const, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
+    await ändern();
+    const bestätigt = (customer: string) => dunning.createDunning(actor, input, "2026-10-15", { total: 119_000, customer });
+    await expect(bestätigt("Nordwerk Software GmbH")).rejects.toThrow(dunning.DunningChangedError);
+    expect(await sql`select id from dunnings`).toHaveLength(0);
+    expect(await bestätigt("Nordwerk Software AG")).toMatchObject({ level: 1, total: 119_000 });
   });
 
   it("rechnet mit einer Teilzahlung, die bucht, während die Mahnung auf die Rechnung wartet", async () => {
@@ -253,7 +268,7 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
       await tx`select id from invoices where id = ${invoiceId} for update`;
       const zahlung = bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-03", amount: 5000, text: "Barteilzahlung" }, "2026-10-15");
       await wartend(1);
-      const mahnung = dunning.createDunning(actor, input, "2026-10-15", 119_000).then(
+      const mahnung = dunning.createDunning(actor, input, "2026-10-15", { total: 119_000, customer: "Nordwerk Software GmbH" }).then(
         () => null,
         (error: unknown) => error,
       );
@@ -262,7 +277,7 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
       return { zahlung: [zahlung], mahnung: [mahnung] };
     });
     await zahlung[0];
-    expect(await mahnung[0]).toBeInstanceOf(dunning.DunningTotalChangedError);
+    expect(await mahnung[0]).toBeInstanceOf(dunning.DunningChangedError);
     expect(await sql`select id from dunnings`).toHaveLength(0);
   });
 
