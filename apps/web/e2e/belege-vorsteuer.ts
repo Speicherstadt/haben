@@ -126,10 +126,22 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
       await privat.fill("90");
       await expect(buchung.getByRole("row").filter({ hasText: /Vorsteuer/ })).toContainText("0,56");
       await nettoEintragen(page, "100,00");
+
+      // Ein Fehler am Satz darf die Vorschau nicht weiter sperren, wenn dort zwingend 0 % gelten.
+      await page.getByText("Abweichend je Steuersatz", { exact: true }).click();
+      const satz = page.getByLabel("Vorsteueranteil bei 19 % in %", { exact: true });
+      await satz.fill("110");
+      await expect(satz).toHaveAttribute("aria-invalid", "true");
       await privat.fill("95");
+      await expect(satz).toBeDisabled();
+      await expect(satz).toHaveValue("0");
       await expect(preview).toContainText("Abziehbare Vorsteuer 0,00");
       await expect(preview).toContainText("Aufwand 5,95");
       await expect(karte).toContainText("weniger als 10 %");
+      await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Musterbedarf GmbH", level: 1 })).toBeVisible();
+      await weitereAngabenOeffnen(page);
+      await expect(preview).toContainText("Abziehbare Vorsteuer 0,00");
       await ganz.click();
       await expect(privat).toHaveCount(0);
       await expect(karte.getByLabel("Kategorie Position 1", { exact: true })).toHaveValue(/^Privatentnahme/);
