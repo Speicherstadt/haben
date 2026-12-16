@@ -93,3 +93,12 @@ test("SSO, Firmenportal und KI-Auslesung haben bedingte Pflichtfelder", () => {
   });
   expect(ki?.then.required).toEqual(["EXTRACTION_BASE_URL", "EXTRACTION_MODEL"]);
 });
+
+test("der Release-Workflow lädt das Betriebs-Manifest zum Tag hoch", () => {
+  const datei = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
+  const workflow = Bun.YAML.parse(datei) as { jobs: { sollbestand: { steps: { run?: string }[] } } };
+  const upload = workflow.jobs.sollbestand.steps
+    .flatMap(({ run }) => run?.split("\n") ?? [])
+    .find((zeile) => zeile.trimStart().startsWith("gh release upload "));
+  expect(upload).toMatch(/\s"?deploy\/manifest\.json"?(?:\s|$)/);
+});
