@@ -201,7 +201,6 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   const kr = b.kontenrahmen;
   const kleinunternehmer = l.kuMonate[Number(b.date.slice(5, 7)) - 1];
   const ziel = l.zielVon.get(b.sourceId);
-  const herkunft = herkunftVon(b, ziel, l.anlageDarlehen, l.anlagen);
   const ausgeglichen = offen(b);
   const hatOffenenPosten = b.zeilen.some((z) => offenerPosten(kr, z));
   const importAnteil = l.importiert.get(b.id);
@@ -216,6 +215,8 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   // Umbuchung der Steuersalden auf die Verrechnungskonten, etwa im Abschluss der Kanzlei (#2647): Es fließt kein Geld
   // (§ 11 EStG). Hier und nicht in euerAusZeilen: Der Anteil einer Zahlung an einer Verbindlichkeit auf 1780 sähe genauso aus.
   if (istUstVerrechnung(kr, b.zeilen) && !istUstAufrechnung(kr, b.zeilen)) return summe;
+  // Der bestätigte Zahlungsbezug gilt auch über Geldtransit oder ein Privatkonto für beide Seiten der Steuerumbuchung.
+  const herkunft = importAnteil ? "importZahlung" : herkunftVon(b, ziel, l.anlageDarlehen, l.anlagen);
   // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
   const eigene = zwischenkontoAlsVorsteuer(kr, ohneVorgetrageneUst(b));
   const umkehr = b.sourceType === "allocation" && b.reversesId !== null;
@@ -239,8 +240,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
     umkehr ? -1 : 1,
   );
   if (importAnteil) {
-    // Der bestätigte Zahlungsbezug belegt den Zufluss oder Abfluss auch über Geldtransit oder ein Privatkonto.
-    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "importZahlung", summe, kleinunternehmer, l.nachKontoart);
+    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), herkunft, summe, kleinunternehmer, l.nachKontoart);
     return summe;
   }
   if (!hatOffenenPosten || ausgeglichen === 0) return summe;
