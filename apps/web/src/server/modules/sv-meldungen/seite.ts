@@ -93,7 +93,7 @@ function beitragsnachweisFristen(d: ListenDaten, vermerke: Vermerk[], start: str
  */
 export async function svFristen(heute: string, bis = addDays(heute, 365)): Promise<SvFrist[]> {
   const [d, vermerke] = await Promise.all([listenDaten(), listVermerke()]);
-  if (d.mitarbeiter.length === 0) return [];
+  if (d.mitarbeiter.length === 0 && d.abrechnungen.length === 0) return [];
   const start = startMonat(d, heute);
   const meldungen = alleMeldungen(d, Number(bis.slice(0, 4)))
     .filter((m) => m.frist && m.anlass.slice(0, 7) >= start)

@@ -1,12 +1,7 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import postgres from "postgres";
+import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
-
-const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
+import { migrieren, migrationsDb } from "./test-migrationen.ts";
 
 // #2833: Der aktuelle Rechenkern kann Stufe C nicht mehr erzeugen. Deshalb vor dem Update die damaligen
 // Monatswerte einspielen, über die echten Trigger festschreiben und über das Journal buchen.
@@ -37,32 +32,11 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     };
   }
 
-  async function migrieren(migrationsFolder: string) {
-    const { drizzle } = await import("drizzle-orm/postgres-js");
-    const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    await migrate(drizzle(sql), { migrationsFolder });
-  }
-
   /** Frische Datenbank bis vor der Sperre, der Bestand über die Trigger, dann das Update */
   beforeAll(async () => {
     await (await setupTestDb()).end();
-    const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
-    const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
-    await admin`drop database if exists ${admin(name)} with (force)`;
-    await admin`create database ${admin(name)}`;
-    await admin.end();
-    sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
-    const previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
-    try {
-      cpSync(MIGRATIONS, previous, { recursive: true });
-      const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-      const idx = full.entries.findIndex((e: { tag: string }) => e.tag.endsWith("_lohn_stufe_c_bestand"));
-      expect(idx).toBeGreaterThan(0);
-      writeFileSync(join(previous, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
-      await migrieren(previous);
-    } finally {
-      rmSync(previous, { recursive: true, force: true });
-    }
+    sql = await migrationsDb();
+    await migrieren(sql, "0504_lohn_stufe_c_bestand");
     lohn = await import("../modules/lohn/index.ts");
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
        values (1, 'Nordlicht', 'Testweg 3', '28217', 'Bremen', 'test@example.com', '60/145/12345', 'HB', 'SKR04', 'soll', 'gmbh')`;
@@ -80,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     await sql`insert into sv_portal_filings (gegenstand, art, titel, datum, werte, protokoll_sha256, protokoll_dateiname, protokoll_mime_type, protokoll_groesse)
       values ('beitragsnachweis:2026-10:12345678', 'beitragsnachweis', 'Oktober · Testkasse', '2026-10-22', '[]', ${hash}, 'Abgabe.pdf', 'application/pdf', ${pdf.length})`;
     vorher = await stand();
-    await migrieren(MIGRATIONS);
+    await migrieren(sql);
     sv = await import("../modules/sv-meldungen/index.ts");
     abschlussModul = await import("../modules/jahresabschluss/index.ts");
   }, 180_000);
@@ -104,8 +78,10 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     await lohn.abrechnen("test", { year: 2026, month: 2, zahltag: "2026-02-26" });
     await sql`update employees set art='beschaeftigt' where id=${zuC}`;
     const [e] = await sql`insert into employees (personalnummer,vorname,nachname,geburtsdatum,art,monatsgehalt,eintritt,austritt)
-      values (3,'Jan','Test','1990-01-01','beschaeftigt',400000,'2026-02-01','2026-02-28') returning id`;
+      values (3,'Jan','Test','1990-01-01','beschaeftigt',400000,'2026-01-01','2026-02-28') returning id`;
     zumMinijob = e!.id;
+    const januar = await abrechnung(1, zumMinijob);
+    await sql`update payslips set locked_at = now(), gegengeprueft = true, pdf = ${pdf}, sha256 = ${"a".repeat(64)} where id = ${januar}`;
     await abrechnung(2, zumMinijob);
     await sql`update employees set art='minijob', monatsgehalt=52000 where id=${zumMinijob}`;
   }
@@ -169,6 +145,26 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     const liste = await sv.ausfuellliste(2026, 10, heute);
     expect(liste.fruehereVermerke).toMatchObject([{ titel: "Oktober · Testkasse", protokollDateiname: "Abgabe.pdf" }]);
     expect((await sv.loadProtokoll(liste.fruehereVermerke[0]!.id))?.bytes).toEqual(pdf);
+  });
+
+  it("schreibt beim Wechsel zum Minijob das frühere Gehalt aus C auch ohne berechenbaren Folgemonat nicht fort", async () => {
+    await sql`update company set bundesland = null where id = 1`;
+    try {
+      const vorschau = await lohn.lohnVorschau("2026-02-01", "2026-02-28");
+      expect(vorschau.anteile.filter((a) => a.monat === 2 && a.herkunft === "fortgeschrieben")).toEqual([]);
+      expect(vorschau.luecken).toContainEqual(expect.objectContaining({ monat: 2, grund: "unbekannt" }));
+    } finally {
+      await sql`update company set bundesland = 'HB' where id = 1`;
+    }
+  });
+
+  it("erzeugt nach Wechsel zum Minijob keine Meldungen und keinen Nachweis für den früheren C-Monat", async () => {
+    const januar = await sv.ausfuellliste(2026, 1, heute);
+    expect(januar.beitragsnachweise).toEqual([]);
+    expect(januar.meldungen.map((m) => m.art)).toEqual([]);
+    const fristen = (await sv.svFristen(heute, heute)).map((f) => f.id);
+    expect(fristen).not.toContain("svbn-2026-01-98000006");
+    expect(fristen).toContain("svbn-2026-02-98000006");
   });
 
   it("behandelt einen früheren C-Entwurf nach Wechsel zum Minijob nicht als aktive Abrechnung", async () => {

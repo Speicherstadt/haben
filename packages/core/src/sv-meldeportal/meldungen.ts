@@ -10,8 +10,8 @@ import { type Abschnitt, datumText, type Feld, type SvAbrechnung, type SvPerson 
  * (Benutzerhandbuch SV-Meldeportal, Stand 01.12.2025, Kap. 4.1): Anmeldung mit Meldegrund 10, Abmeldung 30,
  * Jahresmeldung 50 und Sofortmeldung 20. Inhalt nach § 28a Abs. 3 und 4 SGB IV
  * (https://www.gesetze-im-internet.de/sgb_4/__28a.html) und § 5 DEÜV (https://www.gesetze-im-internet.de/de_v/__5.html).
- * Was Haben nicht kennt (Staatsangehörigkeit, Geburtsort), steht als leeres Feld mit Hinweis da;
- * Haben rät nichts. Den Gesellschafter-Geschäftsführer ohne SV-Pflicht meldet Haben nicht: Er ist nicht beschäftigt im
+ * Die Staatsangehörigkeit bleibt bei der Anmeldung leer. Fehlt die Versicherungsnummer, nennt ein Hinweis
+ * weitere nötige Angaben wie den Geburtsort. Den Gesellschafter-Geschäftsführer ohne SV-Pflicht meldet Haben nicht: Er ist nicht beschäftigt im
  * Sinne von § 7 Abs. 1 SGB IV.
  */
 
@@ -279,5 +279,9 @@ export function meldungen(e: MeldungenEingabe, bisJahr: number): DeuevMeldung[] 
   const jahre = Array.from({ length: bisJahr - erstes + 1 }, (_, i) => erstes + i);
   const abgemeldet = jahre.findIndex((jahr) => lohn.austritt !== null && lohn.austritt <= `${jahr}-12-31`);
   const gemeldet = abgemeldet === -1 ? jahre : jahre.slice(0, abgemeldet);
-  return [...liste, ...gemeldet.map((jahr) => jahresmeldung(e, jahr)), ...(ab ? [ab] : [])];
+  // Ein späterer Wechsel zum Minijob macht einen bereits anders abgerechneten Monat nicht meldepflichtig für die Minijob-Zentrale.
+  return [...liste, ...gemeldet.map((jahr) => jahresmeldung(e, jahr)), ...(ab ? [ab] : [])].filter((m) => {
+    const { year, month } = monthOfDate(m.anlass);
+    return !e.abrechnungen.some((a) => a.jahr === year && a.monat === month && a.person.lohn.art !== "minijob");
+  });
 }

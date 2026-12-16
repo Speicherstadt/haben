@@ -28,8 +28,10 @@ const nameVon = (p: SvPerson) => `${p.vorname} ${p.nachname}`;
 
 /** Ein Nachweis für die Minijob-Zentrale, auch wenn noch Abrechnungen fehlen. */
 export function beitragsnachweiseImMonat(d: ListenDaten, jahr: number, monat: number): Beitragsnachweis[] {
-  const abrechnungen = d.abrechnungen.filter((a) => a.jahr === jahr && a.monat === monat && a.person.lohn.art === "minijob");
-  const abgerechnet = new Set(abrechnungen.map((a) => a.employeeId));
+  // Bei einem Wechsel der Beschäftigungsart zählt im abgerechneten Monat allein der damalige Stand.
+  const imLauf = d.abrechnungen.filter((a) => a.jahr === jahr && a.monat === monat);
+  const abgerechnet = new Set(imLauf.map((a) => a.employeeId));
+  const abrechnungen = imLauf.filter((a) => a.person.lohn.art === "minijob");
   const ohneAbrechnung = d.mitarbeiter
     .filter((m) => m.person.lohn.art === "minijob" && imMonat(m.person, jahr, monat) && !abgerechnet.has(m.id))
     .map((m) => nameVon(m.person));

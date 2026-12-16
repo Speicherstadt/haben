@@ -37,7 +37,7 @@ export async function svLohnDaten(q: Db | Tx = db): Promise<SvLohnDaten> {
       })
       .from(schema.payslips)
       .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, schema.payslips.id))
-      .where(and(eq(schema.payslips.stufe, "B"), isNotNull(schema.payslips.lockedAt), isNull(schema.payslipCancellations.id)))
+      .where(and(isNotNull(schema.payslips.lockedAt), isNull(schema.payslipCancellations.id)))
       .orderBy(asc(schema.payslips.year), asc(schema.payslips.month)),
     q.select({ zahltag: schema.payrollRuns.zahltag, year: schema.payrollRuns.year, month: schema.payrollRuns.month }).from(schema.payrollRuns),
   ]);
