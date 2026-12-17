@@ -343,6 +343,44 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect(await vorlage.offeneOriginaleZurSha("sichtcheck-original")).toEqual([]);
   });
 
+  it("Neu auslesen: Vorlagegrundlagen kommen nicht in die Warteschlange, der direkte Aufruf nennt den Grund aus dem Menü", async () => {
+    const sha = "neuauslesen-vertrag";
+    await vorlageAnlegen(sha);
+    const inVorlage = await beleg({
+      sha,
+      extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true },
+    });
+    const abgelegt = await beleg({ sha: "neuauslesen-abgelegt", abgelegt: true });
+    const offen = await beleg({ sha: "neuauslesen-offen" });
+    await sql`update company set extraction_paused = true where id = 1`;
+
+    expect(await vorlage.vorlagegrundlageLautKi(inVorlage.id)).toBe(true);
+    expect(await vorlage.vorlagegrundlageLautKi(abgelegt.id)).toBe(true);
+    expect(await vorlage.vorlagegrundlageLautKi(offen.id)).toBe(false);
+
+    for (const id of [inVorlage.id, abgelegt.id]) {
+      await expect(documents.reextractQueued(actor, id)).rejects.toThrow("Eine Vorlagegrundlage wird nicht neu ausgelesen.");
+      const [row] = await sql<{ extraction_status: string; extraction_queue_position: string | null }[]>`
+        select extraction_status::text, extraction_queue_position from documents where id = ${id}`;
+      expect(row).toMatchObject({ extraction_status: "fertig", extraction_queue_position: null });
+    }
+    // Auch der Weg über die Liste (enqueue) lässt beide liegen; ein offenes Original mit demselben Hinweis kommt dran
+    expect((await documents.queueExtraction(actor, [inVorlage.id, abgelegt.id])).queued).toBe(0);
+    expect((await documents.queueExtraction(actor, [offen.id])).queued).toBe(1);
+    const [wartend] = await sql<{ extraction_status: string }[]>`select extraction_status::text from documents where id = ${offen.id}`;
+    expect(wartend).toMatchObject({ extraction_status: "wartet" });
+
+    // Inzwischen abgelegt (also Vorlagegrundlage): Der Arbeiter liest den wartenden Beleg nicht aus, Auslesung und Hinweis bleiben
+    await ablegen.ablegenDocument(actor, offen.id);
+    const [vorher] = await sql<{ extraction: Record<string, unknown> }[]>`select extraction from documents where id = ${offen.id}`;
+    await sql`update company set extraction_paused = false where id = 1`;
+    await documents.resumeExtractionQueue();
+    const [nachher] = await sql<{ extraction: Record<string, unknown>; extraction_status: string; extraction_queue_position: string | null }[]>`
+      select extraction, extraction_status::text, extraction_queue_position from documents where id = ${offen.id}`;
+    expect(nachher).toMatchObject({ extraction_status: "fertig", extraction_queue_position: null });
+    expect(nachher!.extraction).toEqual(vorher!.extraction);
+  });
+
   it("N2: Datum ändern an einer Vorlagegrundlage mit „Kein Beleg“ lässt sie in Vorlage; Beträge entfernen den Hinweis", async () => {
     const sha = "n2-vertrag";
     await vorlageAnlegen(sha);

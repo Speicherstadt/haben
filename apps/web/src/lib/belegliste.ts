@@ -100,6 +100,9 @@ export const VORLAGE_HINWEIS = "Vorlagegrundlage — wird über den Dauerbeleg g
 /** Meldung der Buchungsreife für eine Vorlagegrundlage (#3298, Entscheidung 4) */
 export const VORLAGE_BUCHEN_TEXT = "Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.";
 
+/** Meldung am gesperrten Menüpunkt und im Server: eine Vorlagegrundlage wird nicht neu ausgelesen (#3386) */
+export const VORLAGE_NEU_AUSLESEN_TEXT = "Eine Vorlagegrundlage wird nicht neu ausgelesen.";
+
 /** Fester Wert in `documents.abgelegt_grund`; ein Freitext des Nutzers wird mit „: “ angehängt (#3298) */
 export const ABLEGEN_GRUND = "kein_buchungsbeleg";
 

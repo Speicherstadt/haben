@@ -6,7 +6,7 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { alsVorlageAnlegenMoeglich, istVorlagegrundlage } from "../../../lib/belegliste.ts";
+import { alsVorlageAnlegenMoeglich, istVorlagegrundlage, VORLAGE_NEU_AUSLESEN_TEXT } from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
@@ -168,7 +168,7 @@ export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlag
             key: "ki",
             label: "Mit KI neu auslesen",
             disabled: gesperrt || vorlage,
-            hinweis: vorlage ? "Eine Vorlagegrundlage wird nicht neu ausgelesen." : undefined,
+            hinweis: vorlage ? VORLAGE_NEU_AUSLESEN_TEXT : undefined,
             onSelect: () => headState.api.current?.reextract(),
           },
         ]

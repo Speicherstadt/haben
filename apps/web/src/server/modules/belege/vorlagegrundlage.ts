@@ -2,7 +2,7 @@ import type { Cents } from "@haben/core";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { angekuendigterAbschlagSql, inVorlageSql, keinBelegSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
-import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
+import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, VORLAGE_NEU_AUSLESEN_TEXT, type BelegZustand } from "../../../lib/belegliste.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { hatGespeichertePositionen } from "./positionen.ts";
 
@@ -18,7 +18,7 @@ export {
   vorlagegrundlageText,
 } from "../../db/vorlagegrundlage.ts";
 
-export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS };
+export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, VORLAGE_NEU_AUSLESEN_TEXT };
 
 /** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi); auch ein Vertrag („Kein Beleg?“)](#3298) */
 export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
@@ -103,6 +103,15 @@ export async function offeneOriginaleZurSha(sha256: string, q: Db | Tx = db): Pr
 /** Prüft im Transaktionskontext, ob der Beleg abgelegt oder in Vorlage übernommen ist */
 export async function vorlagegrundlageInTx(tx: Tx, id: string): Promise<boolean> {
   const [row] = await tx
+    .select({ treffer: vorlagegrundlageSql(schema.documents) })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  return row?.treffer ?? false;
+}
+
+/** Vorlagegrundlage (abgelegt oder in Vorlage übernommen) für einen Beleg, für den Wächter vor dem Neuauslesen (#3386) */
+export async function vorlagegrundlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
+  const [row] = await q
     .select({ treffer: vorlagegrundlageSql(schema.documents) })
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
