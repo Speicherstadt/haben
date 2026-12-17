@@ -44,7 +44,8 @@ zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz
 ## Mit einem IT-Partner
 
 IT-Dienstleister und Hoster richten Haben für ihre Kunden ein und betreuen es, auf eigenen Servern oder bei
-Haben Cloud. Sie werden Partner über das
+Haben Cloud, auf Wunsch unter eigenem Namen ([Eigene Marke](installation-instanzen.md#eigene-marke)). Partner verdienen
+mit Haben und geben einen Teil davon an das Projekt zurück, je nach Geschäft; wie, steht im
 [Partnerprogramm der Speicherstadt](https://speicherstadt.org/partner/). Was sie beim Hosting bekommen, steht auf
 [haben.cloud](https://haben.cloud/#partner). Für Steuerberatungen und ihre Mandanten gibt es dort
 [eigene Konditionen](https://haben.cloud/#steuerberatung).
