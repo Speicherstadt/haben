@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
-import { firstLink } from "./daten.ts";
+import { day, firstLink } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { statusBleibtSichtbar } from "./kopfzeile.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, neuenKontaktOeffnen, ohneAxeVerstoesse } from "./einrichtung.ts";
