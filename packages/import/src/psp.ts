@@ -65,7 +65,7 @@ const PAYPAL_HOLD =
  */
 function isBankFunding(type: string, impact: string): boolean {
   const gutschrift = /^(haben|credit)$/i.test(impact) && /^(bankgutschrift auf paypal-konto|bank deposit to pp account)/i.test(type);
-  const rueckueberweisung = /^(soll|debit)$/i.test(impact) && /^(allgemeine abbuchung|general withdrawal)( from paypal account)?$/i.test(type);
+  const rueckueberweisung = /^(soll|debit)$/i.test(impact) && /^(allgemeine abbuchung|general withdrawal( from paypal account| - bank account)?)$/i.test(type);
   return gutschrift || rueckueberweisung;
 }
 

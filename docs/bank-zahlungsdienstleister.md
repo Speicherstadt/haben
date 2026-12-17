@@ -187,7 +187,7 @@ Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst ab
 > [!WARNING]
 > Eine ausstehende Zahlung holt Haben höchstens 45 Tage zurück nach. Bleibt sie länger offen, fehlt sie im Konto, ohne dass der Abruf es meldet. Für sie bleibt der Aktivitätenexport.
 
-**Was im Konto ankommt:** Zahlungen brutto und ihre Gebühr als eigene Zeile, Erstattungen und Rückbuchungen mit Bezug auf die Zahlung, Abbuchungen auf das Bankkonto als Geldtransit. Eine später zurückgebuchte Zahlung bleibt gebucht; die Rückbuchung ist ein eigener Umsatz. Ausstehende und abgelehnte Zahlungen sind keine Umsätze, die Meldung des Abrufs nennt sie. Reservierungen im Guthaben lässt Haben aus; die Bankgutschrift zu einer Lastschrift übernimmt es auch, wenn PayPal sie noch als ausstehend meldet.
+**Was im Konto ankommt:** Zahlungen brutto und ihre Gebühr als eigene Zeile, Erstattungen und Rückbuchungen mit Bezug auf die Zahlung, Abbuchungen auf das Bankkonto als Geldtransit. Eine später zurückgebuchte Zahlung bleibt gebucht; die Rückbuchung ist ein eigener Umsatz. Ausstehende und abgelehnte Zahlungen sind keine Umsätze, die Meldung des Abrufs nennt sie; die Bankgutschrift zu einer Lastschrift und die Allgemeine Abbuchung zu einer Erstattung übernimmt Haben auch, wenn PayPal sie noch als ausstehend meldet. Reservierungen im Guthaben lässt Haben aus.
 
 **Zeitzone:** Haben bildet den Buchungstag in der Zeitzone, die du beim Verbinden einstellst (Standard `Europe/Berlin`); sie sollte der Spalte „Zeitzone“ deines Exports entsprechen. Ändere sie nicht nachträglich: Derselbe Umsatz mit anderem Tag wäre ein Konflikt, der den Abruf anhält.
 
