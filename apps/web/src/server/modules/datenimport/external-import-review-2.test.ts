@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Belegimport: zweite unabhängige Reviewrunde 
       { version: 2, source: "erfundener-kassenexport", kontenrahmen: "SKR03", entries: [entry] },
       async () => new Uint8Array(),
     );
-    expect(await cash.cashBookCsv(2026)).toContain(';"";;"1776 und 8400"\r\n');
+    expect(await cash.cashBookCsv(2026)).toContain(';"";;"1776 und 8400";');
   });
 
   for (const chart of ["SKR03", "SKR04"] as const)

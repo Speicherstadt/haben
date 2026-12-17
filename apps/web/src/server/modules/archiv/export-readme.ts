@@ -69,7 +69,8 @@ pauschalen/pauschalen.csv
 kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufender
                          Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
                          Bareinnahmen auf Rechnungen die Rechnungsnummer, dazu die im
-                         Betrag enthaltene Umsatzsteuer und das Gegenkonto.
+                         Betrag enthaltene Umsatzsteuer, das Gegenkonto und der
+                         Tag der Erfassung.
 kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbestand.
 bank/<IBAN>/umsaetze.csv Importierte Kontoumsätze je Konto (Zahlungsdienstleister unter ihrem Namen).
                          Bestätigte Dubletten behalten ihren Betrag und ihre Importdatei,

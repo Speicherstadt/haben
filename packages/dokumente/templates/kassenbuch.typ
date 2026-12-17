@@ -49,8 +49,8 @@
 #v(3mm)
 #table(
   // Beleg und Steuer mit fester Breite: Eine lange Belegnummer nähme sonst dem Text den Platz
-  columns: (auto, auto, auto, 1fr, 32mm, auto, 30mm, auto, auto, auto),
-  align: (x, y) => if x == 0 or x >= 7 { right + top } else { left + top },
+  columns: (auto, auto, auto, auto, 1fr, 32mm, auto, 30mm, auto, auto, auto),
+  align: (x, y) => if x == 0 or x >= 8 { right + top } else { left + top },
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else if y == d.rows.len() + 2 { (top: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
   inset: (x: 0.6em, y: 0.5em),
   table.header(..d.columns.map(c => text(fill: muted, c))),
@@ -58,6 +58,7 @@
   ..d.rows.map(r => (
     text(fill: muted, r.number),
     r.date,
+    r.recordedOn,
     r.label,
     lines(r.text),
     zellentext(r.reference),

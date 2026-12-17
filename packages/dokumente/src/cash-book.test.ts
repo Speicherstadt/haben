@@ -10,6 +10,7 @@ import { lesbar } from "./test-pdf.ts";
 const entry = (e: Partial<CashBookReportEntry>): CashBookReportEntry => ({
   number: 1,
   date: "2026-03-02",
+  recordedOn: "2026-03-02",
   label: "Beleg",
   text: "Briefmarken",
   reference: "",
@@ -43,6 +44,7 @@ const report: CashBookReport = {
     }),
     entry({
       number: 5,
+      recordedOn: "2026-04-01",
       reference: "B-17",
       amount: -4_500,
       balance: 139_500,
@@ -77,7 +79,14 @@ describe("Kassenbuch als PDF (#3363)", () => {
       expense: "",
       balance: "1.440,00",
     });
-    expect(rows[1]).toMatchObject({ text: ["Briefmarken", "storniert"], taxes: ["19 %: -3,80", "5,5 %: -0,70"], income: "", expense: "45,00" });
+    expect(rows[1]).toMatchObject({
+      date: "02.03.2026",
+      recordedOn: "01.04.2026",
+      text: ["Briefmarken", "storniert"],
+      taxes: ["19 %: -3,80", "5,5 %: -0,70"],
+      income: "",
+      expense: "45,00",
+    });
   });
 
   it("nennt das Konto der Kasse nach dem Kontenrahmen", () => {

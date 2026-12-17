@@ -329,6 +329,7 @@ function CashList({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
                   {e.partnerName && ` · ${e.partnerNumber} ${e.partnerName}`}
                   {e.invoiceNumber && ` ${e.invoiceNumber}`}
                   {e.taxTreatment && e.taxRate !== null && ` · ${bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: e.taxRate })}`}
+                  {e.recordedOn !== e.date && ` · erfasst am ${formatDate(e.recordedOn)}`}
                   {e.reversed && " · storniert"}
                 </span>
               </div>

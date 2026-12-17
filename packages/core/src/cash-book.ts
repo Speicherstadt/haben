@@ -20,6 +20,8 @@ export interface CashBookTax {
 export interface CashBookReportEntry {
   number: number;
   date: string;
+  /** Tag der Erfassung; die Zeile ist seitdem festgeschrieben (GoBD, BMF vom 28.11.2019, Rz. 85: Erfassungsdatum) */
+  recordedOn: string;
   /** Art der Zeile (cashEntryLabel) */
   label: string;
   text: string;

@@ -26,7 +26,7 @@ const taxLines = (e: CashBookReportEntry): string[] => {
 };
 
 const NOTES = [
-  "Sortiert nach Datum. Die Nummer folgt der Reihenfolge, in der die Zeilen erfasst wurden.",
+  "Sortiert nach Datum. Die Nummer folgt der Reihenfolge, in der die Zeilen erfasst wurden. Mit dem Erfassen ist eine Zeile festgeschrieben.",
   "Einnahmen und Ausgaben sind alle Bewegungen von Bargeld, auch Einlagen, Entnahmen und Geld von oder zur Bank. Ein Storno steht als Gegenzeile auf der anderen Seite.",
   "Umsatzsteuer ist die im Betrag enthaltene Steuer. Ob sie bei einer Ausgabe als Vorsteuer abziehbar ist, steht am Beleg.",
 ];
@@ -50,11 +50,12 @@ export function cashBookPdfData(report: CashBookReport) {
     ],
     // Vor dem Ende des Zeitraums kann noch etwas dazukommen
     preliminary: report.stand <= report.zeitraum.bis ? `Vorläufig, Stand ${formatDate(report.stand)}: Der Zeitraum ist noch nicht zu Ende.` : null,
-    columns: ["Nr.", "Datum", "Art", "Text", "Beleg oder Rechnung", "Gegenkonto", "Umsatzsteuer", "Einnahme", "Ausgabe", "Bestand"],
-    opening: ["", formatDate(report.zeitraum.von), "Anfangsbestand", "", "", "", "", "", "", amountText(report.opening)],
+    columns: ["Nr.", "Datum", "Erfasst am", "Art", "Text", "Beleg oder Rechnung", "Gegenkonto", "Umsatzsteuer", "Einnahme", "Ausgabe", "Bestand"],
+    opening: ["", formatDate(report.zeitraum.von), "", "Anfangsbestand", "", "", "", "", "", "", amountText(report.opening)],
     rows: report.entries.map((e) => ({
       number: String(e.number),
       date: formatDate(e.date),
+      recordedOn: formatDate(e.recordedOn),
       label: e.label,
       text: [printableText(e.text), ...(e.partner ? [printableText(e.partner)] : []), ...(e.reversed ? ["storniert"] : [])],
       reference: printableText(e.reference),
@@ -65,7 +66,19 @@ export function cashBookPdfData(report: CashBookReport) {
       balance: amountText(e.balance),
     })),
     empty: report.entries.length === 0 ? "Keine Bewegungen im Zeitraum." : null,
-    total: ["", formatDate(report.zeitraum.bis), "Summen und Endbestand", "", "", "", "", amountText(income), amountText(expense), amountText(report.closing)],
+    total: [
+      "",
+      formatDate(report.zeitraum.bis),
+      "",
+      "Summen und Endbestand",
+      "",
+      "",
+      "",
+      "",
+      amountText(income),
+      amountText(expense),
+      amountText(report.closing),
+    ],
     byLabel: cashBookTotalsByLabel(report.entries).map((t) => [t.label, amountText(t.income), amountText(t.expense)]),
     notes: NOTES,
     created: `Erstellt am ${formatDate(report.stand)}`,

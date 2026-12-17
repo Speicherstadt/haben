@@ -83,6 +83,8 @@ test("Kassenbuch: Einlage, Entnahme über Bestand abgelehnt, Storno", async () =
   await bestaetigen(page, "Stornieren");
   await expect(page.getByRole("status").filter({ hasText: "Storniert mit Nr. 2" })).toBeVisible();
   await expect(liste).toContainText("Storno Nr. 1: Wechselgeld");
+  // Nur ein nachgetragener Eintrag nennt den Tag der Erfassung (#3363); diese beiden sind von heute
+  await expect(liste).not.toContainText("erfasst am");
 });
 
 test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als PDF und CSV (#3363)", async () => {
@@ -421,6 +423,11 @@ test("Kasse: Bareinnahme ohne Rechnung aus einem Monat, in dem noch § 19 galt, 
   await form.getByLabel("Notiz").fill("Flohmarkt, Tagessumme");
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "gebucht: Bareinnahme über 25,00 €, Kleinunternehmer (§ 19 UStG)." })).toBeVisible();
+  // Nachgetragen: Die Zeile nennt den Tag der Erfassung (#3363)
+  await go(`/kasse?jahr=${datum.slice(0, 4)}`);
+  await expect(
+    page.getByRole("region", { name: "Kassenbuch" }).getByText(/^Bareinnahme · Kleinunternehmer .* · erfasst am \d{2}\.\d{2}\.\d{4}$/),
+  ).toBeVisible();
 });
 
 test("Rechnung per SEPA-Lastschrift: Mandat wählen, festschreiben, Vorabankündigung und Zahlungsart 59 in der E-Rechnung (#445)", async () => {

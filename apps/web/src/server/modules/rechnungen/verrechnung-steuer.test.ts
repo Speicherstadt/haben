@@ -185,6 +185,6 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung und Steueranteile der Zahlungen (
       note: "Verrechnung mit der Korrektur",
     });
     await bank.createCashInvoiceEntry(actor, { invoiceId: rechnungId, date: "2026-11-05", amount: 119_00 }, "2026-11-05");
-    expect(await bank.cashBookCsv(2026)).toMatch(/;"19 %";"";19,00;"1400"\r\n/);
+    expect(await bank.cashBookCsv(2026)).toMatch(/;"19 %";"";19,00;"1400";/);
   }, 60_000);
 });

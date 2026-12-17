@@ -6,6 +6,7 @@ import {
   cashBookFilename,
   cashBookRateText,
   cashEntryLabel,
+  germanDay,
   kalenderjahr,
   recordedTaxShares,
   type CashBookReportEntry,
@@ -39,9 +40,9 @@ export async function cashBook(periode: number | Zeitraum) {
   let balance = opening;
   const entries = rows
     .filter((r) => r.date >= zeitraum.von && r.date <= zeitraum.bis)
-    .map((r) => {
+    .map(({ createdAt, ...r }) => {
       balance += r.amount;
-      return { ...r, balance, reversed: reversed.has(r.id) };
+      return { ...r, recordedOn: germanDay(createdAt), balance, reversed: reversed.has(r.id) };
     });
   const { rechtsform, kontenrahmen: companyKontenrahmen } = await loadCompany();
   const kontenrahmen = (await kontenrahmenOfYear(kalenderjahr(zeitraum.von))) ?? companyKontenrahmen;
@@ -82,6 +83,7 @@ async function cashRows() {
       taxTreatment: schema.cashEntries.taxTreatment,
       taxRate: schema.cashEntries.taxRate,
       reversesId: schema.cashEntries.reversesId,
+      createdAt: schema.cashEntries.createdAt,
       journalEntryId: schema.cashEntries.journalEntryId,
     })
     .from(schema.cashEntries)
@@ -103,6 +105,7 @@ async function reportEntries(book: CashBook): Promise<CashBookReportEntry[]> {
   return book.entries.map((e) => ({
     number: e.number,
     date: e.date,
+    recordedOn: e.recordedOn,
     label: cashEntryLabel(e.kind, book.rechtsform),
     text: e.text,
     reference: e.invoiceNumber ?? e.documentNumber ?? "",
@@ -206,6 +209,7 @@ const CSV_COLUMNS = [
   "Belegnummer",
   "Umsatzsteuer",
   "Gegenkonto",
+  "Erfasst",
 ];
 
 /** Ein Stand des Kassenbuchs, aus dem CSV und PDF entstehen */
@@ -227,7 +231,7 @@ function reportCsv({ book, entries }: LoadedReport): string {
     [
       ...[empty, csvText(book.zeitraum.von), csvText("Anfangsbestand"), empty],
       ...["", "", csvAmount(book.opening)],
-      ...[empty, empty, empty, empty, empty, "", empty, ...(gbr ? [empty, empty] : [])],
+      ...[empty, empty, empty, empty, empty, "", empty, empty, ...(gbr ? [empty, empty] : [])],
     ],
     ...book.entries.map((e, i) => {
       const { label, taxes, taxNote, contraAccounts } = entries[i]!;
@@ -246,6 +250,7 @@ function reportCsv({ book, entries }: LoadedReport): string {
         csvText(e.documentNumber ?? ""),
         taxes.length > 0 ? csvAmount(taxes.reduce((sum, t) => sum + t.tax, 0)) : "",
         csvText(contraAccounts.join(" und ")),
+        csvText(e.recordedOn),
         ...(gbr ? [e.partnerNumber ?? "", csvText(e.partnerName ?? "")] : []),
       ];
     }),
