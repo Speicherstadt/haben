@@ -72,6 +72,8 @@ export function useSichtcheckSpeichern({
     bestaetigen: () => {
       if (!rueckfrage) return;
       const { werte, file } = rueckfrage;
+      // Die Rückfrage schließt sich mit dem Klick; der Hook leert sie selbst, statt sich auf den Dialog zu verlassen (#3386)
+      setRueckfrage(null);
       void run(() => onSubmit(werte, file), erfolg);
     },
     /** „Abbrechen“: nichts gespeichert, die Datei bleibt im Formular */

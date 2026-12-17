@@ -95,4 +95,16 @@ describe("Sichtcheck vor dem Speichern (#3386)", () => {
     expect(stand.rueckfrage).toBeNull();
     await act(async () => root.unmount());
   });
+
+  it("„Trotzdem speichern“ leert die Rückfrage selbst, nicht erst der Dialog", async () => {
+    const sichtcheck = vi.fn(async () => treffer);
+    const { root, onSubmit } = await aufbauen({ sichtcheck });
+    await act(async () => stand.speichern(werte, datei));
+    expect(stand.rueckfrage).toEqual({ werte, file: datei, treffer });
+    await act(async () => stand.bestaetigen());
+    expect(stand.rueckfrage).toBeNull();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith(werte, datei);
+    await act(async () => root.unmount());
+  });
 });
