@@ -45,9 +45,20 @@ describe("TEILE", () => {
 
   it("ordnet jedes Kernprojekt genau einem Teil zu, „ablauf“ einmal im Vorlauf, „abzug“ im Vorlauf und jedem mit-daten-Teil", () => {
     const alle = [...HAUPTPROJEKTE, ...Object.keys(DURCHLAEUFE)];
+    const quellen = new Set<string>(Object.values(ABZUG_AUS));
     const kern = alle.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && projekt !== "handy-webkit");
-    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug");
-    expect([...einmal].sort()).toEqual(kern.sort());
+    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && !quellen.has(projekt));
+    expect([...einmal].sort()).toEqual(kern.filter((projekt) => !quellen.has(projekt)).sort());
+    // Eine Quelle von Abschnitten läuft dort mit, wo ihre Abschnitte liegen, und in keinem Teil ohne einen davon
+    for (const quelle of quellen) {
+      const teile = (Object.values(TEILE) as readonly (readonly string[])[]).filter((projekte) => projekte.includes(quelle));
+      expect(teile.length, quelle).toBeGreaterThan(0);
+      for (const projekte of teile)
+        expect(
+          projekte.some((projekt) => ABZUG_AUS[projekt as keyof typeof ABZUG_AUS] === quelle),
+          quelle,
+        ).toBe(true);
+    }
     expect(zugeordnet.filter((projekt) => projekt === "ablauf")).toHaveLength(1);
     expect(zugeordnet.filter((projekt) => projekt === "abzug")).toHaveLength(1 + MIT_DATEN.length);
     expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["ablauf", "abzug", "handy-webkit"]);
@@ -71,6 +82,18 @@ describe("TEILE", () => {
 
   it("legt „ohne-daten“ nie zu „abzug“, das die Datenbank des gemeinsamen Hauptservers ersetzt", () => {
     for (const projekte of Object.values(TEILE) as readonly (readonly string[])[]) if (projekte.includes("ohne-daten")) expect(projekte).not.toContain("abzug");
+  });
+
+  it("startet in jedem Teil die Quellen von Abschnitten vor allen anderen Projekten", () => {
+    const quellen = new Set<string>(Object.values(ABZUG_AUS));
+    for (const [teil, projekte] of Object.entries(TEILE) as [string, readonly string[]][]) {
+      const ersteAndere = projekte.findIndex((projekt) => !quellen.has(projekt));
+      const nachQuellen = ersteAndere === -1 ? [] : projekte.slice(ersteAndere);
+      expect(
+        nachQuellen.filter((projekt) => quellen.has(projekt)),
+        teil,
+      ).toEqual([]);
+    }
   });
 
   it("legt jeden Abschnitt in den Teil des Durchlaufs, aus dessen Abzug er beginnt", () => {
@@ -135,16 +158,7 @@ describe("TEILE", () => {
 
   it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {
     expect(projekteFuerTeil("")).toBeUndefined();
-    expect(projekteFuerTeil("rechnungen")).toEqual([
-      "rechnungen",
-      "rechnungen-kontakte",
-      "rechnungen-artikel",
-      "rechnungen-kasse",
-      "rechnungen-angebote",
-      "rechnungen-verlassen",
-      "rechnungen-positionen",
-      "rechnungen-abrechnung",
-    ]);
+    expect(projekteFuerTeil("rechnungen")).toBe(TEILE.rechnungen);
     expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
@@ -216,5 +230,13 @@ describe("Webserver aus playwright.config.ts", () => {
 
   it("nur der Hauptserver für mit-daten", async () => {
     expect(await ports("--project", "mit-daten")).toEqual([portFuer()]);
+  });
+
+  it("im CI-Teil die Projekte in der Reihenfolge aus TEILE, damit Playwright das längste zuerst startet", async () => {
+    vi.stubEnv("E2E_TEIL", "gmbh");
+    process.argv = ["bun", "playwright", "test"];
+    vi.resetModules();
+    const { default: config } = await import("../../playwright.config.ts");
+    expect(config.projects?.map((projekt) => projekt.name)).toEqual(TEILE.gmbh);
   });
 });

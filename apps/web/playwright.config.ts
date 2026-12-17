@@ -149,57 +149,57 @@ function webServer(durchlauf?: Durchlauf) {
 const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
   "mit-daten": {
     testMatch: [
+      "anmelden.spec.ts",
       "anmeldestatus.spec.ts",
       "auswahl-dialog.spec.ts",
       "bankverbindungen.spec.ts",
       "barrierefreiheit.spec.ts",
-      "formularhinweise.spec.ts",
+      "befehlspalette.spec.ts",
       "bestaetigung.spec.ts",
+      "bwa.spec.ts",
       "csp.spec.ts",
       "dateiauswahl.spec.ts",
+      "datumsfelder.spec.ts",
       "einstellungen-export.spec.ts",
+      "firmenname.spec.ts",
+      "formularhinweise.spec.ts",
       "handy-felder.spec.ts",
-      "karten-handy.spec.ts",
       "listen-zeitraum.spec.ts",
+      "seitenansicht.spec.ts",
       "zz-doku-screenshots.spec.ts",
     ],
   },
   "mit-daten-2": {
     testMatch: [
-      "anmelden.spec.ts",
-      "befehlspalette.spec.ts",
       "archiv-seitenansicht.spec.ts",
-      "belegvorschau.spec.ts",
-      "bwa.spec.ts",
-      "datumsfelder.spec.ts",
-      "firmenname.spec.ts",
       "gestaltung.spec.ts",
-      "ankerziele.spec.ts",
+      "karten-handy.spec.ts",
       "kopfzeile.spec.ts",
       "liquiditaet.spec.ts",
       "rechtsform.spec.ts",
+      "seiten.spec.ts",
       "status-anordnung.spec.ts",
+      "verfahrensdokumentation.spec.ts",
       "vorschau.spec.ts",
       "zahlungsziel-vorlagen.spec.ts",
     ],
   },
   "mit-daten-3": {
     testMatch: [
+      "ankerziele.spec.ts",
       "auswahl-blatt.spec.ts",
       "bank-sortierung.spec.ts",
       "basiszinssatz.spec.ts",
       "beleg-wort.spec.ts",
-      "knopfreihenfolge.spec.ts",
+      "belegvorschau.spec.ts",
       "fundstellen.spec.ts",
+      "knopfreihenfolge.spec.ts",
       "layouts.spec.ts",
       "nav-einfahrbar.spec.ts",
       "platzhalter.spec.ts",
-      "seiten.spec.ts",
-      "seitenansicht.spec.ts",
       "seitenwechsel.spec.ts",
       "steuerberatung.spec.ts",
       "theme-picker.spec.ts",
-      "verfahrensdokumentation.spec.ts",
     ],
   },
 };
@@ -245,7 +245,11 @@ const projekte = [
     ],
     use: chromium,
   },
-].filter((projekt) => gewaehlt(projekt.name as Projekt));
+]
+  .filter((projekt) => gewaehlt(projekt.name as Projekt))
+  // Playwright verteilt die Projekte einer Phase in der Reihenfolge dieser Liste auf freie Worker: im CI-Teil die
+  // Reihenfolge aus TEILE, längstes Projekt zuerst
+  .sort((a, b) => (imTeil ? imTeil.indexOf(a.name as Projekt) - imTeil.indexOf(b.name as Projekt) : 0));
 
 // Server nur für die Projekte aus `--project` und ihre Abhängigkeiten; ohne `--project` für alle des Teils. Die Worker
 // laden die Konfiguration ohne `--project`, starten aber keine Server
