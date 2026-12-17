@@ -1,7 +1,13 @@
+import { writeFile } from "node:fs/promises";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { hasPdftotext, textPdf } from "../belege/test-text-pdf.ts";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...fs, writeFile: vi.fn(fs.writeFile) };
+});
 
 /** Textebene der PDFs in `file_texts` (#2160, #3384): beim Hochladen und im Nachlauf, neben anderen Herkünften */
 describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
@@ -56,6 +62,34 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     expect(await invoiceIdsByText("Dateispeicher", { includeDrafts: true })).toEqual([datei!.id]);
     expect(await sql`select distinct actor from audit_log where table_name = 'file_texts'`).toEqual([{ actor: "system:textebene" }]);
     expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false });
+  });
+
+  it("bricht den Nachlauf bei fehlendem Schreibzugriff auf das Temp-Verzeichnis ab", async () => {
+    await beleg(textPdf([text("Erster")]));
+    await beleg(textPdf([text("Zweiter")]));
+    vi.mocked(writeFile).mockRejectedValueOnce(Object.assign(new Error("Zugriff verweigert"), { code: "EACCES" }));
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: true });
+    expect(await eintraege()).toEqual([]);
+  });
+
+  it.skipIf(!hasPdftotext).each(["ENOSPC", "EDQUOT", "EFBIG"])("%s: liest eine kleinere Rechnung trotz Platzmangels für das neueste PDF", async (code) => {
+    const { invoiceIdsByText } = await import("../rechnungen/index.ts");
+    const klein = await storage.storeFile(textPdf([text("Kleinbeleg")]));
+    const gross = await storage.storeFile(textPdf([text("Grossbeleg"), text("Zweite Seite")]));
+    const [alt, neu] = await sql`insert into invoices (issue_date, due_date, pdf_sha256, created_at)
+      values ('2026-01-10', '2026-01-24', ${klein}, '2026-01-10'),
+             ('2026-01-11', '2026-01-25', ${gross}, '2026-01-11') returning id`;
+    await sql`update invoices set status = 'final', number = id::text, locked_at = now(), external_source = 'fremdsystem', external_id = id::text`;
+
+    // Auch ein fehlgeschlagener Schreibversuch zählt zum Stapel. Das Archiv bleibt für den zweiten Lauf.
+    await umzug([{ pdf: textPdf([text("Archiv")]), ziel: "beleg" }]);
+    vi.mocked(writeFile).mockRejectedValueOnce(Object.assign(new Error("Kein Speicherplatz"), { code }));
+    const lauf = await textebene.runDueTextebene(undefined, { jeLauf: 2, dauerMs: 60_000 });
+    expect(await invoiceIdsByText("Kleinbeleg", { includeDrafts: false })).toEqual([alt!.id]);
+    expect(lauf).toEqual({ ausgelesen: 1, ohneDatei: 0, ohnePlatz: 1, ohneWerkzeug: false });
+    expect(await sql`select invoice_id from file_texts`).toEqual([{ invoice_id: alt!.id }]);
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await invoiceIdsByText("Grossbeleg", { includeDrafts: false })).toEqual([neu!.id]);
   });
 
   it("holt ein vorübergehend fehlendes Original nach und liest andere Fremdrechnungen sofort", async () => {
