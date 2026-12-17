@@ -454,7 +454,14 @@ Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in d
 
 Die Steuer folgt der Rechnung: Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung.
 
-Haben lehnt ab und nennt den Grund statt der Frage, wenn die Nummer in Haben schon vergeben ist, in Haben noch nichts gebucht ist, die E-Rechnung mehr als eine Rechnung nennt, den Betrag erhöht (eine Nachberechnung ist eine neue Rechnung), nicht auf Euro lautet oder andere Sätze als 0, 7 und 19 % bzw. andere Steuerkategorien als S, Z und E trägt, wenn Kategorie und Satz nicht zusammenpassen (S mit Steuersatz, Z und E mit 0 %) oder die Beträge je Satz nicht den Gesamtbetrag ergeben, und wenn Firmendaten oder Steuer dagegen sprechen, etwa § 19 für eine Leistung nach dem Wechsel zur Regelbesteuerung. Liegt die Rechnung schon in Haben, etwa als [offener Posten aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen), erstellst du die [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) dort.
+Haben lehnt ab und nennt den Grund statt der Frage, wenn
+
+- die Nummer in Haben schon vergeben ist oder in Haben noch nichts gebucht ist,
+- die E-Rechnung mehr als eine Rechnung nennt, den Betrag erhöht (eine Nachberechnung ist eine neue Rechnung) oder nicht auf Euro lautet,
+- sie andere Sätze als 0, 7 und 19 % bzw. andere Steuerkategorien als S, Z und E trägt, Kategorie und Satz nicht zusammenpassen (S mit Steuersatz, Z und E mit 0 %) oder die Beträge je Satz nicht den Gesamtbetrag ergeben,
+- Firmendaten oder Steuer dagegen sprechen, etwa § 19 für eine Leistung nach dem Wechsel zur Regelbesteuerung.
+
+Liegt die Rechnung schon in Haben, etwa als [offener Posten aus dem Umzug](umzug.md#schritt-3-offene-posten-übernehmen), erstellst du die [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) dort.
 
 ## Übernommene Rechnungen
 
