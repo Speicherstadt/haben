@@ -1,10 +1,11 @@
-import { betriebeAktiv, bwaZeitraum, gewinnermittlungImJahr, SPHAEREN_GRUPPEN, sphaerenAktiv, wirtschaftsjahrZu } from "@haben/core";
+import { betriebeAktiv, bwaZeitraum, filingPeriodSchema, gewinnermittlungImJahr, SPHAEREN_GRUPPEN, sphaerenAktiv, wirtschaftsjahrZu } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { versteuerungForYear, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../modules/stammdaten/index.ts";
 import { readMiddleware } from "../middleware.ts";
 import {
   betriebeBericht,
+  betriebeUmsatzsteuer,
   euerForYear,
   gesamtumsatzForYear,
   kostenstellenBericht,
@@ -111,6 +112,12 @@ export const getBetriebeBericht = createServerFn({ method: "GET" })
     const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat, einstellung) : bwaZeitraum("jahr", data.year, undefined, einstellung);
     return betriebeBericht({ ...zeitraum, gruppe: data.gruppe, seite: data.seite });
   });
+
+/** Umsatzsteuer je Betrieb (#484): Kennzahlen und Zahllast eines Monats oder Quartals wie die Voranmeldung, nach der KOST1 der Buchungen */
+export const getBetriebeUmsatzsteuer = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .validator(filingPeriodSchema)
+  .handler(({ data }) => betriebeUmsatzsteuer(data));
 
 /** Rangliste, Abhängigkeit und Zahlungsdauer je Kunde für „Auswertungen › Kunden“ */
 export const getKundenBericht = createServerFn({ method: "GET" })

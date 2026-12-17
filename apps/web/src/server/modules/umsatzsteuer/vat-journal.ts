@@ -3,6 +3,7 @@ import {
   IST_NACH_LEISTUNG,
   JOURNAL_KENNZAHLEN,
   kennzahlenAusJournal,
+  kennzahlenAusJournalJeGruppe,
   leereJournalKennzahlen,
   periodRange,
   STEUERFREI_NACH_LEISTUNG,
@@ -56,6 +57,21 @@ export async function kennzahlenAusDemJournal(
   versteuerung: Versteuerung,
   q: Db | Tx,
 ): Promise<{ kennzahlen: JournalKennzahlen; zahlungsanteil: SteuerfreiTeil; anzahlungsanteil: SteuerfreiTeil; nullsatzOhneKennzahl: Set<string> }> {
+  const buchungen = await buchungenImZeitraum(period, versteuerung, q);
+  const { kennzahlenJeGruppe, ...rest } = summeDerBuchungen(buchungen, () => 0);
+  return { kennzahlen: kennzahlenJeGruppe.get(0) ?? leereJournalKennzahlen(), ...rest, nullsatzOhneKennzahl: nullsatzOhneKennzahl(buchungen) };
+}
+
+/**
+ * Die Kennzahlen aus dem Journal je KOST1 der Zeile (#484), `null` für Zeilen ohne KOST1: dieselben Buchungen und dieselbe
+ * Schleife wie `kennzahlenAusDemJournal`, deshalb ergibt die Summe über die Gruppen je Kennzahl genau deren Kennzahlen.
+ */
+export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, JournalKennzahlen>> {
+  return summeDerBuchungen(await buchungenImZeitraum(period, versteuerung, q), (z) => z.kost1 ?? null).kennzahlenJeGruppe;
+}
+
+/** Die Buchungen des Zeitraums mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage wie heute */
+async function buchungenImZeitraum(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Buchung[]> {
   const { start, end } = periodRange(period);
   const rows = await buchungszeilenImZeitraum(q, start, end);
   const buchungen = new Map<string, Buchung>();
@@ -95,12 +111,11 @@ export async function kennzahlenAusDemJournal(
       };
       buchungen.set(r.id, b);
     }
-    b.zeilen.push({ account: r.account, debit: r.debit, credit: r.credit, taxCode: r.taxCode as JournalZeile["taxCode"], basis: r.basis });
+    b.zeilen.push({ account: r.account, debit: r.debit, credit: r.credit, taxCode: r.taxCode as JournalZeile["taxCode"], basis: r.basis, kost1: r.kost1 });
   }
   // Belege mit § 13b oder Erwerb von vor #551 (#1396) und Zahlungen bei Ist von vor #552 (#1502) mit der
   // Bemessungsgrundlage wie heute
-  const wieHeute = await belegeWieHeute(await zahlungenWieHeute([...buchungen.values()], q), q);
-  return { ...summeDerBuchungen(wieHeute), nullsatzOhneKennzahl: nullsatzOhneKennzahl(wieHeute) };
+  return belegeWieHeute(await zahlungenWieHeute([...buchungen.values()], q), q);
 }
 
 /**
@@ -137,6 +152,7 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
         credit: l.credit,
         taxCode: l.taxCode,
         basis: l.basis,
+        kost1: l.kost1,
         invoiceDate: schema.invoices.issueDate,
         correctsId: schema.invoices.correctsId,
         advanceType: schema.invoices.advanceType,
@@ -162,25 +178,26 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
   return journal.unionAll(direkt).orderBy(sql`journal_entry_id`);
 }
 
-/** Kennzahlen und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
-function summeDerBuchungen(buchungen: readonly Buchung[]) {
+/** Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
+function summeDerBuchungen<K>(buchungen: readonly Buchung[], gruppe: (zeile: JournalZeile) => K) {
   const imZeitraum = new Set(buchungen.map((b) => b.id));
-  const kennzahlen = leereJournalKennzahlen();
+  const kennzahlenJeGruppe = new Map<K, JournalKennzahlen>();
   const zahlungsanteil = { kz43: 0, kz48: 0 };
   const anzahlungsanteil = { kz43: 0, kz48: 0 };
+  const je = (g: K) => kennzahlenJeGruppe.get(g) ?? kennzahlenJeGruppe.set(g, leereJournalKennzahlen()).get(g)!;
   // Ein Jahr hat einen Kontenrahmen; je Kontenrahmen gerechnet, falls ein Zeitraum doch beide sieht
   for (const kr of ["SKR03", "SKR04"] as const)
     for (const mode of ["ist", "soll"] as const) {
       const eigene = buchungen.filter((b) => b.kontenrahmen === kr && b.versteuerung === mode);
       if (eigene.length === 0) continue;
       const zeilen = eigene.map((b) => b.zeilen);
-      const k = kennzahlenAusJournal(kr, mode, zeilen);
+      for (const [g, k] of kennzahlenAusJournalJeGruppe(kr, mode, zeilen, gruppe)) for (const feld of JOURNAL_KENNZAHLEN) je(g)[feld] += k[feld];
       // Kz 50 nennt nur Minderungen nach § 17 Abs. 2 Nr. 1 Satz 1 UStG (Anleitung zur UStVA 2026, Kz 50). Die Gegenbuchung
       // einer Buchung aus einem früheren Zeitraum, etwa der Wiedereingang nach einem Forderungsausfall (Satz 2), erhöht
-      // Kz 81/86, mindert Kz 50 aber nicht; im selben Zeitraum heben sich beide auf.
+      // Kz 81/86, mindert Kz 50 aber nicht; im selben Zeitraum heben sich beide auf. Je Gruppe, weil die Gegenbuchung die
+      // KOST1 der Ursprungszeile trägt.
       const frueher = eigene.filter((b) => b.reversesId !== null && !imZeitraum.has(b.reversesId)).map((b) => b.zeilen);
-      if (frueher.length > 0) k.kz50 -= kennzahlenAusJournal(kr, mode, frueher).kz50;
-      for (const feld of JOURNAL_KENNZAHLEN) kennzahlen[feld] += k[feld];
+      for (const [g, k] of kennzahlenAusJournalJeGruppe(kr, mode, frueher, gruppe)) je(g).kz50 -= k.kz50;
       const nachLeistung = eigene.filter((b) => b.nachLeistung);
       const z = bemessungAnZahlungen(
         kr,
@@ -196,7 +213,7 @@ function summeDerBuchungen(buchungen: readonly Buchung[]) {
         anzahlungsanteil[feld] += a[feld];
       }
     }
-  return { kennzahlen, zahlungsanteil, anzahlungsanteil };
+  return { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil };
 }
 
 /** Anfang der Kette einer Rechnung, an der eine Zahlung hängt, je Leser einmal geladen */
