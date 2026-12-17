@@ -97,7 +97,7 @@ Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `
 
 ### Zeiteinträge {#zeiteintraege}
 
-Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
+Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Haben zwei Zeilen einer Datei dieselbe Kennung (etwa gleiche Zeit mit anderer `Aufgabe` oder `Dienstleistung`), bekommt die zweite und jede weitere Zeile eine laufende Nummer angehängt (`…-2`, `…-3`), und der Testlauf nennt ihre Zahl; ein zweiter Import trifft dieselben Einträge wieder. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
 
 ### Artikel {#artikel}
 

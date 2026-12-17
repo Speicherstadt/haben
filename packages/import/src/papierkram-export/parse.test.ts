@@ -154,7 +154,8 @@ describe("Papierkram-Export CSV", () => {
     expect(minutesOfHhMm("0:00")).toBe(0);
     const rows = readZeiteintraegeCsv(fixture("Zeiteintraege.csv"));
     expect(rows).toHaveLength(2);
-    const mapped = mapPapierkramTimes(rows);
+    const { times: mapped, numbered } = mapPapierkramTimes(rows);
+    expect(numbered).toBe(0);
     expect(mapped[0]).toMatchObject({
       ok: true,
       time: {
@@ -172,8 +173,26 @@ describe("Papierkram-Export CSV", () => {
       time: { minutes: 60, nonBillable: true, billableMinutes: null },
     });
     expect(mapped[0]?.ok && mapped[0].time.timeId).toHaveLength(64);
-    const again = mapPapierkramTimes(rows);
+    const again = mapPapierkramTimes(rows).times;
     expect(again[0]?.ok && again[0].time.timeId).toBe(mapped[0]?.ok && mapped[0].time.timeId);
+  });
+
+  it("nummeriert Zeiteinträge mit gleicher Kennung in einer Datei laufend durch (#3231)", () => {
+    const [first] = readZeiteintraegeCsv(fixture("Zeiteintraege.csv"));
+    const rows = [
+      { ...first!, task: "Konzeption", service: "Beratung" },
+      { ...first!, task: "Umsetzung", service: "Entwicklung" },
+      { ...first!, task: "Abnahme", service: "Beratung" },
+    ];
+    const { times, numbered } = mapPapierkramTimes(rows);
+    expect(numbered).toBe(2);
+    expect(times.map((t) => (t.ok ? t.time.timeId : null))).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+      expect.stringMatching(/^[a-f0-9]{64}-2$/),
+      expect.stringMatching(/^[a-f0-9]{64}-3$/),
+    ]);
+    const base = times[0]!.ok ? times[0]!.time.timeId : "";
+    expect(times[1]!.ok && times[1]!.time.timeId.startsWith(`${base}-`)).toBe(true);
   });
 
   it("liest Waren und mappt Einheit sowie Steuersatz", () => {
@@ -327,6 +346,20 @@ describe("Papierkram-Export ZIP", () => {
     expect(preview.dunnings[0]).toMatchObject({ number: "R-1002-M1", total: 25_840 });
     expect(preview.warnings.some((w) => /SEPA|mandat/i.test(w))).toBe(false);
     expect(preview.warnings.some((w) => /Angebot_/i.test(w))).toBe(false);
+  });
+
+  it("meldet nummerierte Zeiteinträge mit gleicher Kennung im Testlauf (#3231)", () => {
+    const original = readFileSync(join(fixtureDir, "Zeiteintraege.csv"), "utf8").trimEnd().split(/\r?\n/);
+    const [head, first] = original;
+    const doppelt = first!.split(";");
+    doppelt[9] = "Umsetzung";
+    doppelt[10] = "Entwicklung";
+    const zeiten = strToU8(`${head}\n${first}\n${doppelt.join(";")}\n`);
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Zeiteintraege.csv": zeiten }));
+    const ok = preview.times.flatMap((t) => (t.ok ? [t.time.timeId] : []));
+    expect(ok).toHaveLength(2);
+    expect(new Set(ok).size).toBe(2);
+    expect(preview.warnings).toContain("1 Zeiteintrag mit gleicher Kennung bekommt eine laufende Nummer.");
   });
 
   it("warnt bei fehlendem PDF und lehnt ZIP ohne CSVs ab", () => {
