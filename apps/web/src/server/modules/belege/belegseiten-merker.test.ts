@@ -13,6 +13,11 @@ const laden = async () => new Uint8Array([1]);
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 const JPEG = [0xff, 0xd8, 0xff];
 
+// Wie im Server kommen die Fehler des Lesers aus einer zweiten Kopie des PDF-Bausteins.
+beforeAll(() => {
+  vi.resetModules();
+});
+
 /** Ein PdfError, wie ihn der Baustein wirft, ohne dessen Prozess */
 async function pdfFehler(code: string): Promise<never> {
   const { PdfError } = await import("@speicherstadt/pdf");
@@ -279,8 +284,6 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
 
   it("nimmt einen Leser, bei dem schon zu viele Aufträge warten, als Störung: Der nächste Versuch kann gelingen", async () => {
     const zeilen = vi.spyOn(console, "warn").mockImplementation(() => {});
-    // Wie im Server kann der Leser aus einer zweiten Kopie des PDF-Bausteins stammen.
-    vi.resetModules();
     const { aufrufe, seiten, scheitern } = zaehlend({ voll: "busy" });
     expect(await seiten.angaben("voll", laden)).toEqual({ ok: false, grund: "ausgelastet" });
     expect(await seiten.bild("voll", laden, 1, 600)).toBe("ausgelastet");
