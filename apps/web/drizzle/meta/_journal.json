@@ -3666,8 +3666,15 @@
     {
       "idx": 523,
       "version": "7",
-      "when": 1797503695332,
-      "tag": "0523_bank_kostenstellen_vorgabe",
+      "when": 1797503788770,
+      "tag": "0523_ki_zugaenge",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797504651502,
+      "tag": "0524_bank_kostenstellen_vorgabe",
       "breakpoints": true
     }
   ]
