@@ -80,7 +80,9 @@ export type Kost1JeSatz = ReadonlyMap<BasisPoints, readonly Kost1Teil[]>;
 export function kost1Teile(kost1: Kost1JeSatz | undefined, anteil: Pick<TaxShare, "rate" | "base" | "tax">): Kost1Teil[] {
   const teile = kost1?.get(anteil.rate);
   const geht = teile?.reduce((s, t) => s + t.base, 0) === anteil.base && teile.reduce((s, t) => s + t.tax, 0) === anteil.tax;
-  if (!teile || !geht || !teile.some((t) => t.kost1)) return [{ kost1: null, base: anteil.base, tax: anteil.tax }];
+  // Ein Teil mit Gegenvorzeichen (Rundung des kumulierten Stands) würde Soll und Haben je Konto verändern
+  const gegenlaeufig = teile?.some((t) => t.base * anteil.base < 0 || t.tax * anteil.tax < 0);
+  if (!teile || !geht || gegenlaeufig || !teile.some((t) => t.kost1)) return [{ kost1: null, base: anteil.base, tax: anteil.tax }];
   return [...teile];
 }
 

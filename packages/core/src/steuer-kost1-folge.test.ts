@@ -11,7 +11,7 @@ import {
   type PostingLine,
 } from "./posting.ts";
 import { paidTaxShares, settlementTaxShares, type TaxShare } from "./steueranteile.ts";
-import { folgeKost1, kost1Negiert, type Kost1Betrag } from "./steuer-kost1.ts";
+import { folgeKost1, kost1Negiert, kost1Teile, type Kost1Betrag } from "./steuer-kost1.ts";
 import { advanceReportingPosting } from "./anzahlung-bilanz.ts";
 import { istSteuerkonto } from "./steuerkonten.ts";
 
@@ -215,5 +215,89 @@ describe("ohne KOST1 bytegleich", () => {
     expect(invoicePaymentPosting(totals, 5_000_00, "SKR04", "ist", anteile, "regulaer", falsch)).toEqual(
       invoicePaymentPosting(totals, 5_000_00, "SKR04", "ist", anteile),
     );
+  });
+});
+
+/** mulberry32: kleiner deterministischer Zufallsgenerator */
+function zufall(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe.each(["SKR03", "SKR04"] as const)("erzeugte Zahlungsfolgen (%s)", (kr) => {
+  it("Summe je Konto und Schlüssel wie ohne KOST1, Umsatzsteuer nicht fällig je KOST1 nach voller Zahlung 0", () => {
+    const next = zufall(kr === "SKR03" ? 71 : 72);
+    const ganz = (von: number, bis: number) => von + Math.floor(next() * (bis - von + 1));
+    for (let i = 0; i < 300; i++) {
+      const saetze = [1900, 700, 0].filter(() => next() < 0.7);
+      if (saetze.length === 0) saetze.push(1900);
+      const gruppen = ["A", "B", "C", null].filter(() => next() < 0.6);
+      if (gruppen.length === 0) gruppen.push("A");
+      const rows = saetze.map((rate) => {
+        const base = ganz(1, 3) === 1 ? ganz(1, 100) : ganz(100, 5_000_000);
+        return { rate, base, tax: Math.round((base * rate) / 10_000) };
+      });
+      const t = totalsFromTaxes(rows);
+      const gew = new Map<number, Kost1Betrag[]>(
+        rows.map((r) => {
+          // Erlöse je KOST1 summieren sich auf die Bemessungsgrundlage des Satzes
+          let rest = r.base;
+          const teile = gruppen.map((kost1, n) => {
+            const betrag = n === gruppen.length - 1 ? rest : Math.floor(rest * next());
+            rest -= betrag;
+            return { kost1, betrag };
+          });
+          return [r.rate, teile];
+        }),
+      );
+      // Zahlungen in zufällige Teile, die zusammen das Brutto ergeben
+      const betraege: number[] = [];
+      let offen = t.gross;
+      while (offen > 0) {
+        const b = ganz(0, 2) === 0 ? offen : Math.max(1, Math.floor(offen * next()));
+        betraege.push(b);
+        offen -= b;
+      }
+      const fall = `${kr} #${i} ${JSON.stringify({ rows, betraege })}`;
+      const rechnung = invoicePosting(
+        t,
+        kr,
+        "ist",
+        "regulaer",
+        false,
+        rows.flatMap((r) => (gew.get(r.rate) ?? []).map((g) => ({ taxRate: r.rate, net: g.betrag, kost1: g.kost1 }))),
+      );
+      const stand: TaxShare[] = [];
+      let erledigt = 0;
+      let zurueckgefallen = false; // Rundung des kumulierten Stands: Teil mit Gegenvorzeichen, dann ohne KOST1
+      const mit: PostingLine[] = [];
+      const ohne: PostingLine[] = [];
+      for (const b of betraege) {
+        const anteile = settlementTaxShares(t, erledigt, stand, b);
+        ohne.push(...invoicePaymentPosting(t, b, kr, "ist", anteile, "regulaer"));
+        const kost1 = folgeKost1(gew, stand, anteile);
+        for (const a of anteile) {
+          const roh = kost1.get(a.rate);
+          if (roh && kost1Teile(kost1, a).length !== roh.length) zurueckgefallen = true;
+        }
+        mit.push(...invoicePaymentPosting(t, b, kr, "ist", anteile, "regulaer", kost1));
+        stand.push(...anteile);
+        erledigt += b;
+      }
+      expect(aggregiere(mit), fall).toEqual(aggregiere(ohne));
+      if (zurueckgefallen) continue;
+      const unf = new Set<string>(Object.values(ACCOUNTS[kr].ustNichtFaellig));
+      const saldo = new Map<string, number>();
+      for (const l of [...rechnung, ...mit].filter((z) => unf.has(z.account))) {
+        const k = `${l.account}|${l.kost1 ?? ""}`;
+        saldo.set(k, (saldo.get(k) ?? 0) + l.debit - l.credit);
+      }
+      for (const [k, s] of saldo) expect(s, `${fall} ${k}`).toBe(0);
+    }
   });
 });

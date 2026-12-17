@@ -346,7 +346,9 @@ Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) stehen ebenfalls KO
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
-Beim Buchen von Rechnung, Beleg und [Direktbuchung](bank.md#direkt-buchen) tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Zahlungen mit Ist-Versteuerung und bei Buchungen erhaltener [Anzahlungen vor Leistung](#anzahlungen-vor-leistung) bei Bilanzierung bleibt die Steuer ohne Kostenstelle. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
+Beim Buchen von Rechnung, Beleg und [Direktbuchung](bank.md#direkt-buchen) tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Buchungen erhaltener [Anzahlungen vor Leistung](#anzahlungen-vor-leistung) bei Bilanzierung bleibt die Steuer ohne Kostenstelle. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
+
+Zahlungen, Teilzahlungen, Skonto, Forderungsausfall, Kursdifferenzen und Stornos einer Rechnung teilen die Steuer nach denselben Erlösen. So steht „Umsatzsteuer nicht fällig“ je KOST1 nach der vollen Zahlung auf 0. Bei Belegen teilen Vorsteuer-Freigabe, Skonto und die Steuer nach § 13b im Verhältnis des noch geparkten Betrags je KOST1. Bei Rechnungen, die vor dieser Änderung gebucht wurden, bleibt ein Rest ohne KOST1 stehen.
 
 Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Jahr oder Monat. Wähle **KOST1** oder **KOST2** und öffne über die Kostenstelle die zugehörigen Buchungen. Nicht zugeordnete Beträge stehen unter **Ohne Kostenstelle**.
 

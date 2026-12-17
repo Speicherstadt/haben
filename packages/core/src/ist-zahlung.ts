@@ -21,7 +21,7 @@ export function istZahlungsanteil(lines: PostingLine[], shares: TaxShare[], kont
   const accounts = ACCOUNTS[kontenrahmen];
   const meldet = IST_MIT_ZAHLUNG.includes(treatment);
   for (const [index, share] of shares.entries()) {
-    const { rate, base, tax } = share;
+    const { rate, base } = share;
     const teile = kost1Teile(kost1, share);
     if (rate === 0) {
       const forderung = lines.find((l) => l.account === accounts.forderungen);

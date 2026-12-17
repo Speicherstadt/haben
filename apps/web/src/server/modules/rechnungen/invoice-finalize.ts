@@ -276,8 +276,6 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   await assertNumberingCurrent(tx, "rechnung", used, invoice.contactId!);
   // Vor dem Statuswechsel: danach sperrt die Datenbank die Anhänge (invoice_attachments_locked)
   await attachTimesheet(tx, id, nachweis);
-  // Die Buchung der Rechnung folgt erst danach; die Steuer, die der Plan beim Festschreiben umbucht, trägt die KOST1 ihrer Erlöse (#484)
-  const erloese = positionen?.some(({ kost1 }) => kost1) ? erloeseJeKost1(positionen, totals.taxes, waehrung) : undefined;
   const [finalized] = await withAdvanceVatChange(
     tx,
     id,
@@ -312,7 +310,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         })
         .where(eq(schema.invoices.id, id))
         .returning(),
-    erloese,
+    erloeseJeKost1(positionen, totals.taxes, waehrung),
   );
 
   await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);

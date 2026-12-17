@@ -58,12 +58,16 @@ export async function rechnungKost1(
   return gewichte.size === 0 ? undefined : folgeKost1(gewichte, vorher, anteile);
 }
 
-/** Die Erlöse je Satz und KOST1 aus den Positionen, wie die Buchung der Rechnung sie trägt: für die Zeit, bevor sie im Journal steht */
+/**
+ * Die Erlöse je Satz und KOST1 aus den Positionen, wie die Buchung der Rechnung sie trägt: für die Zeit, bevor sie im
+ * Journal steht (beim Festschreiben bucht die Anzahlungs-Umbuchung vor der Rechnung). Ohne KOST1 an den Positionen undefined.
+ */
 export function erloeseJeKost1(
-  positionen: readonly InvoiceRevenuePosition[],
+  positionen: readonly InvoiceRevenuePosition[] | undefined,
   taxes: InvoiceTotals["taxes"],
   waehrung?: Erloeswaehrung,
-): Map<BasisPoints, Kost1Betrag[]> {
+): Map<BasisPoints, Kost1Betrag[]> | undefined {
+  if (!positionen?.some(({ kost1 }) => kost1)) return undefined;
   return new Map(
     [...invoiceRevenueShares(positionen, taxes, waehrung)].map(([rate, teile]) => [rate, teile.map((t) => ({ kost1: t.kost1 ?? null, betrag: t.betrag }))]),
   );

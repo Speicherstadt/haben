@@ -259,4 +259,37 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen auf Rechnungen (Postg
       [null, 0],
     ]);
   }, 60_000);
+
+  it("DATEV-Stapel wie ohne KOST1 an der Steuer: Zahlungen, Skonto, Ausfall und 0-%-Anteil (SKR04 Ist, SKR03 Soll)", async () => {
+    const auswertungen = await import("../auswertungen/index.ts");
+    const { parseDatevBuchungsstapel } = await import("@haben/import");
+    const stapel = async () => {
+      await sql`update company set datev_berater_nr = '29098', datev_mandant_nr = '55003'`;
+      const buchungen = parseDatevBuchungsstapel((await auswertungen.datevExport(2026)).bytes).bookings;
+      // Erlös- und Aufwandskonten werden je KOST1 geteilt (2a-1); verglichen wird die Summe je Konto, Gegenkonto, Schlüssel und Datum
+      const summen = new Map<string, number>();
+      for (const b of buchungen) {
+        const k = `${b.account}|${b.contraAccount}|${b.buKey}|${b.date}`;
+        summen.set(k, (summen.get(k) ?? 0) + b.amount);
+      }
+      return [...summen].map(([k, v]) => `${k}|${v}`).sort();
+    };
+    for (const p of [
+      { kr: "SKR04", versteuerung: "ist" },
+      { kr: "SKR03", versteuerung: "soll" },
+    ] as const) {
+      const szenario = async (mitKost: boolean) => {
+        await firma(p);
+        const r = await rechnung(mitKost);
+        await zahlen(r.id, [3_333, 4_444]);
+        await bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-05", amount: 1_000 });
+        await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-10-06" });
+        return stapel();
+      };
+      const ohne = await szenario(false);
+      const mit = await szenario(true);
+      expect(mit).toEqual(ohne);
+      expect(mit.length).toBeGreaterThan(6);
+    }
+  }, 60_000);
 });
