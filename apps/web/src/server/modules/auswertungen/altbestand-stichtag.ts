@@ -44,6 +44,18 @@ async function firstTakeoverDate(q: Db | Tx): Promise<string | null> {
 }
 
 /**
+ * Erster Tag in Haben (#2911): nach einem festen Stichtag des Umzugs der Tag danach, sonst der Tag der ersten Buchung im
+ * Journal (Entscheidung des Maintainers im Issue); null, solange nichts gebucht ist. Was davor liegt, steht in den alten
+ * Büchern.
+ */
+export async function startInHaben(q: Db | Tx = db): Promise<string | null> {
+  const cutoff = await legacyTakeoverCutoff(null, q);
+  if (cutoff.fixed) return cutoff.bookingDate;
+  const [row] = await q.select({ first: sql<string | null>`min(${schema.journalEntries.date})::text` }).from(schema.journalEntries);
+  return row?.first ?? null;
+}
+
+/**
  * Stichtag der Übernahme aus Firmendaten, Journal und Archiv (takeoverCutoff in @haben/core). Ein gewählter Stichtag
  * gilt nur, wenn weder eine Eröffnung noch die erste Übernahme noch bei GmbH und UG der DATEV-Stapel ihn festlegt; weicht
  * er von dem der ersten Übernahme ab, lehnt Haben ihn ab.

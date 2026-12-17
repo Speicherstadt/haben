@@ -143,6 +143,7 @@ describe("TEILE", () => {
       "rechnungen-angebote",
       "rechnungen-verlassen",
       "rechnungen-positionen",
+      "rechnungen-abrechnung",
     ]);
     expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);
@@ -211,6 +212,19 @@ describe("Webserver aus playwright.config.ts", () => {
 
   it("nur die Server des Durchlaufs und seiner Abhängigkeit", async () => {
     expect(await ports("--project=rechnungen-kontakte")).toEqual([portFuer("rechnungen"), portFuer("rechnungen-kontakte")]);
+  });
+
+  it("der erste Server bereitet die Datenbanken aller vor, die übrigen starten nur", async () => {
+    process.argv = ["bun", "playwright", "test", "--project=rechnungen-kontakte"];
+    vi.resetModules();
+    const { default: config } = await import("../../playwright.config.ts");
+    const [erster, ...weitere] = [config.webServer ?? []].flat();
+    expect(erster?.command).toBe("bun e2e/vorbereiten.ts && bun e2e/start-server.ts");
+    const datenbanken = JSON.parse(erster?.env?.E2E_VORBEREITEN ?? "[]") as { DATABASE_URL: string }[];
+    expect(datenbanken.map(({ DATABASE_URL }) => DATABASE_URL)).toEqual([erster, ...weitere].map((server) => server?.env?.DATABASE_URL));
+    for (const server of weitere) expect(server.command).toBe("bun e2e/start-server.ts");
+    // Das Zeitlimit des ersten deckt auch das Vorbereiten aller Datenbanken
+    expect(erster?.timeout).toBe(180_000 + datenbanken.length * 5_000);
   });
 
   it("nur der Hauptserver für mit-daten", async () => {

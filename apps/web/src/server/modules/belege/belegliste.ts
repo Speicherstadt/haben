@@ -6,6 +6,7 @@ import { belegeImZeitraum, filterBelege, sortiere, sucheBelege, type BelegAuswah
 import { keinBelegSql } from "./kein-beleg.ts";
 import { belegKursMonat } from "./kurs.ts";
 import { documentIdsByText } from "./search.ts";
+import { inVorlageSql } from "./vorlagegrundlage.ts";
 import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
 
 /** Höchstens so viele Zeilen schickt die Belegliste an den Browser, wie die Umsatzliste der Bank (#2118) */
@@ -20,7 +21,13 @@ export interface DocumentListFilter {
 
 const listFilter = ({ status, externalSource, externalId }: DocumentListFilter) =>
   and(
-    status ? eq(schema.documents.status, status) : undefined,
+    // Unter `neu` („Zu prüfen“) stehen keine Vorlagegrundlagen: abgelegt oder in Vorlage übernommen (#3298)
+    status
+      ? and(
+          eq(schema.documents.status, status),
+          status === "neu" ? sql`${schema.documents.abgelegtAm} is null and not ${inVorlageSql(schema.documents)}` : undefined,
+        )
+      : undefined,
     externalSource ? eq(schema.documents.externalSource, externalSource) : undefined,
     externalId ? eq(schema.documents.externalId, externalId) : undefined,
   );
@@ -33,6 +40,10 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       filename: schema.documents.filename,
       mimeType: schema.documents.mimeType,
       status: schema.documents.status,
+      /** Vorlagegrundlage (#3298): abgelegt gespeichert, in Vorlage übernommen abgeleitet */
+      abgelegtAm: schema.documents.abgelegtAm,
+      abgelegtGrund: schema.documents.abgelegtGrund,
+      inVorlage: inVorlageSql(schema.documents),
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
       keinBeleg: keinBelegSql(schema.documents),
@@ -107,6 +118,9 @@ export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahm
       offen: filterBelege(alle, "pruefen").length,
       /** Davon laut KI kein Beleg (#2353), für den Chip „Kein Beleg“ */
       keinBeleg: filterBelege(alle, "kein-beleg").length,
+      /** Vorlagegrundlagen (#3298): Chips „In Vorlage“ und „Abgelegt“ nur mit Treffern */
+      inVorlage: filterBelege(alle, "in-vorlage").length,
+      abgelegt: filterBelege(alle, "abgelegt").length,
       /** Nach dem Filter, vor der Suche: Ist das 0, sagt die Liste etwas zum Filter statt zur Suche */
       gefiltert: gefiltert.length,
       treffer: treffer.length,
