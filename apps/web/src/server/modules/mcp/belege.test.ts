@@ -102,9 +102,9 @@ describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
         link: `https://haben.example/belege/${id}`,
       });
       expect(beleg.positionen).toEqual([
-        { kategorie: "software", eigenesKonto: eigenes, beschreibung: "Cloud-Speicher", satz: 19, netto: 80, steuer: 15.2 },
-        { kategorie: "privatentnahme", eigenesKonto: null, beschreibung: null, satz: 19, netto: 20, steuer: 3.8 },
-        { kategorie: "sonstiges", eigenesKonto: null, beschreibung: null, satz: 7, netto: 50, steuer: 3.5 },
+        { kategorie: "software", eigenesKonto: eigenes, beschreibung: "Cloud-Speicher", satz: 19, vorsteueranteil: 50, netto: 80, steuer: 15.2 },
+        { kategorie: "privatentnahme", eigenesKonto: null, beschreibung: null, satz: 19, vorsteueranteil: null, netto: 20, steuer: 3.8 },
+        { kategorie: "sonstiges", eigenesKonto: null, beschreibung: null, satz: 7, vorsteueranteil: 100, netto: 50, steuer: 3.5 },
       ]);
       expect(beleg.offenePunkte).toEqual([]);
     });
