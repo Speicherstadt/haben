@@ -208,7 +208,7 @@ export function ladeBetreiberVerzeichnis(pfad?: string, habenUrl?: string): { li
     : stil;
   if (css) dateien.set("betreiber.css", datei("betreiber.css", css));
   const { theme_color, background_color } = config?.appearance ?? {};
-  if ((theme_color || background_color) && !dateien.has("betreiber.css")) {
+  if ((theme_color || background_color) && !stil) {
     const felder = [theme_color ? "appearance.theme_color" : null, background_color ? "appearance.background_color" : null].filter(Boolean).join(" und ");
     throw new Error(`betreiber.toml: ${felder} erfordert betreiber.css`);
   }
