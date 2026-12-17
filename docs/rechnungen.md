@@ -439,20 +439,18 @@ Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im
 
 ### Storno und Korrektur aus dem Fremdsystem
 
-Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25, BT-26). Haben erkennt am Betrag, was die Datei ist, und bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem.
+Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen). Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur. Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem.
 
-- **Storno übernehmen**: Die Datei hebt die ganze Rechnung auf. Ist die Rechnung schon storniert, korrigiert, teilweise ausgebucht oder verrechnet, lehnt Haben ab.
-- **Korrektur übernehmen**: Die Datei mindert die Rechnung, auch nach einer früheren Korrektur. Haben zeigt Netto und Steuer je Satz und den Betrag der Rechnung vorher und danach. Die Steuer rechnet Haben aus dem Gesamtstand der Rechnung wie bei einer eigenen Korrektur; weicht die Steuer in der Datei davon ab, lehnt Haben ab.
+- **Storno übernehmen**: Ist die Rechnung schon storniert, korrigiert, teilweise ausgebucht oder verrechnet, lehnt Haben ab; nach einer Korrektur stornierst du sie in Haben.
+- **Korrektur übernehmen**: Die Datei mindert die Rechnung, auch nach einer früheren Korrektur. Haben zeigt Netto und Steuer je Satz und den Betrag der Rechnung vorher und danach. Netto und Steuer je Satz rechnet Haben aus dem Gesamtstand der Rechnung wie bei einer eigenen Korrektur; weicht die Datei davon ab, lehnt Haben ab.
 
-Die Korrektur folgt der Steuerbehandlung der Rechnung, auch nach einem [Wechsel](einrichtung.md#wechsel-zur-regelbesteuerung) in die eine oder andere Richtung ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Haben lehnt eine Korrektur ab, wenn
+Die Korrektur ändert das Entgelt der Rechnung und folgt deshalb ihrer Steuerbehandlung, auch wenn du seither zur Regelbesteuerung oder zum Kleinunternehmer gewechselt hast ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Haben lehnt eine Korrektur ab, wenn
 
 - ihre Steuerkategorie nicht zur Behandlung der Rechnung passt oder sie einen Satz mindert, den die Rechnung nicht hat,
 - sie einen Betrag erhöht (eine Nachberechnung ist eine neue Rechnung) oder älter als die Rechnung ist,
 - sie die Rechnung unter 0 oder unter einen als Forderungsausfall ausgebuchten Teil mindert,
-- sie zusammen mit früheren Korrekturen eine unbezahlte Rechnung ganz aufhebt: Das ist ein Storno, lass es im Fremdsystem so schreiben,
+- sie zusammen mit früheren Korrekturen eine unbezahlte Rechnung ganz aufhebt: Das ist ein Storno; storniere die Rechnung in Haben,
 - die Rechnung storniert ist.
-
-Ein Storno aus dem Fremdsystem nach einer übernommenen Korrektur übernimmt Haben nicht; storniere die Rechnung dann in Haben. Korrekturen übernimmt **Alle eindeutigen übernehmen** nicht, jede prüfst du einzeln.
 
 ### Storno oder Korrektur zu einer Rechnung vor dem Start
 
@@ -492,4 +490,4 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
 - Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
 - Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an; das Versandprotokoll zeigt dann die Meldung des Servers. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; Mahnungen gehen ohne die Anhänge der Rechnung.
-- Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer übernommenen Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.
+- Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.

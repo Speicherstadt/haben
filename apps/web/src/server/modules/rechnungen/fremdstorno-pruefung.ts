@@ -43,7 +43,7 @@ export function cancellationMismatch(
     return `sie nennt die Rechnung ${original.number} vom ${ref.issueDate} statt vom ${original.issueDate} (BT-26)`;
   if (!hebtGanzAuf(xml.taxes, original.taxes)) {
     const gross = (taxes: Rate[]) => formatEuro(taxes.reduce((n, t) => n + t.base + t.tax, 0));
-    return `Netto oder Steuer je Satz heben die Rechnung nicht genau auf (Storno ${gross(xml.taxes)}, Rechnung ${gross(original.taxes)}); Haben übernimmt nur das volle Storno`;
+    return `Netto oder Steuer je Satz heben die Rechnung nicht genau auf (Storno ${gross(xml.taxes)}, Rechnung ${gross(original.taxes)}); eine Minderung übernimmst du als Korrektur`;
   }
   return null;
 }

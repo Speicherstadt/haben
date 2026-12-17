@@ -7,7 +7,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
-import { originalProblem, reductionProblem } from "./correction-checks.ts";
+import { aufgehobenProblem, originalProblem, reductionProblem } from "./correction-checks.ts";
 import { korrekturMismatch, korrekturZeilen, type KorrigierteRechnung } from "./fremdkorrektur-uebernommen-pruefung.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { cancelledForeignInvoice, taxesOf } from "./fremdstorno.ts";
@@ -65,9 +65,9 @@ async function dateiProblem(q: Db | Tx, xml: IncomingInvoice, invoice: Invoice, 
 
 /**
  * Vorschlag beim Einlesen: die übernommene Rechnung, die die Datei teilweise mindert, ihr Stand vorher und danach und was
- * schon jetzt gegen die Übernahme spricht. Ob die Rechnung storniert oder ausgebucht ist und ob die Korrekturen zusammen
- * eine unbezahlte Rechnung aufheben, prüft erst die Übernahme unter Sperre. null, wenn es keine solche Rechnung gibt oder
- * die Datei sie ganz aufhebt (dann ein Storno).
+ * schon jetzt gegen die Übernahme spricht, auch dass die Korrekturen zusammen eine unbezahlte Rechnung aufheben (dieselbe
+ * Meldung wie beim Festschreiben). Ob die Rechnung storniert oder ausgebucht ist, prüft erst die Übernahme unter Sperre.
+ * null, wenn es keine solche Rechnung gibt oder die Datei sie ganz aufhebt (dann ein Storno).
  */
 export async function correctionProposal(xml: IncomingInvoice, q: Db | Tx = db) {
   const invoice = await cancelledForeignInvoice(xml.precedingInvoices, q);
@@ -84,12 +84,15 @@ export async function correctionProposal(xml: IncomingInvoice, q: Db | Tx = db) 
     /** Brutto der Rechnung mit ihren festgeschriebenen Korrekturen, vor und nach dieser */
     vorher,
     danach,
-    problem: problem
-      ? `Die E-Rechnung passt nicht: ${problem}.`
-      : danach < 0
-        ? `Die Korrektur mindert die Rechnung unter 0 (Rest ${formatEuro(vorher)}).`
-        : null,
+    problem: problem ? `Die E-Rechnung passt nicht: ${problem}.` : await standProblem(q, invoice, vorher, danach),
   };
+}
+
+/** Was der Stand der Rechnung vor dem Übernehmen schon gegen die Korrektur sagt: unter 0 oder ganz aufgehoben */
+async function standProblem(q: Db | Tx, invoice: Invoice, vorher: number, danach: number): Promise<string | null> {
+  if (danach < 0) return `Die Korrektur mindert die Rechnung unter 0 (Rest ${formatEuro(vorher)}).`;
+  const aufgehoben = danach === 0 ? await aufgehobenProblem(invoice, q) : null;
+  return aufgehoben ? `${aufgehoben}.` : null;
 }
 
 /** Die übernommene Rechnung, gesperrt, wenn sie sich korrigieren lässt; sonst der Grund als InvoiceError */

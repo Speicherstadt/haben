@@ -175,7 +175,12 @@ describe.skipIf(!testDatabaseUrl)("Korrektur aus dem Fremdsystem übernehmen (Po
 
     // Der Rest der unbezahlten Rechnung: zusammen ein Storno, das Haben als Korrektur ablehnt (#877, #2037)
     const rest = await gutschrift("SHOP-G-0078", "2026-10-12", [artikel("Artikel A", 5_000)]);
-    expect((await foreign.foreignInvoiceProposal(datei(rest, "rest.pdf"))).korrigiert).toMatchObject({ vorher: 5_950, danach: 0, problem: null });
+    // Das Formular sagt es schon vor dem Übernehmen, mit derselben Meldung wie das Festschreiben
+    expect((await foreign.foreignInvoiceProposal(datei(rest, "rest.pdf"))).korrigiert).toMatchObject({
+      vorher: 5_950,
+      danach: 0,
+      problem: expect.stringMatching(/hebt die ganze Rechnung auf. Das ist ein Storno/),
+    });
     await expect(uebernehmen(rest)).rejects.toThrow(/hebt die ganze Rechnung auf. Das ist ein Storno/);
 
     // Eine zweite Teilkorrektur: Steuer aus dem Gesamtstand
