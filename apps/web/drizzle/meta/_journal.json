@@ -3708,8 +3708,22 @@
     {
       "idx": 529,
       "version": "7",
-      "when": 1797508018849,
-      "tag": "0529_rechnungsposition_kostenstelle",
+      "when": 1797509220929,
+      "tag": "0529_invoice_post_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797509223596,
+      "tag": "0530_invoice_post_attachments_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 531,
+      "version": "7",
+      "when": 1797510283511,
+      "tag": "0531_rechnungsposition_kostenstelle",
       "breakpoints": true
     }
   ]
