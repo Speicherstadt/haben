@@ -54,22 +54,25 @@ type PaymentTarget = {
   invoiceId?: string | null;
   documentId?: string | null;
   counterpartyIban?: string | null;
+  vatReturnId?: string | null;
   loanId?: string | null;
   overpaymentId?: string | null;
 };
+
+type TargetTable = typeof schema.documents | typeof schema.vatReturns | typeof schema.loans | typeof schema.allocations;
+
+async function lockTargetRows(tx: Tx, table: TargetTable, ids: string[]): Promise<void> {
+  if (ids.length) await tx.select({ id: table.id }).from(table).where(inArray(table.id, ids)).orderBy(asc(table.id)).for("update");
+}
 
 /**
  * Nach den Umsätzen, vor dem ersten Schreiben: Auch die letzte Teilzahlung darf mit gesperrtem Protokoll
  * auf kein neues Ziel mehr warten. Die Sperrfolge hängt nicht von der Reihenfolge der Buchungen ab.
  */
 export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget[]): Promise<void> {
-  const documents = targets.flatMap((t) => (t.documentId ? [t.documentId] : []));
-  if (documents.length) {
-    const d = schema.documents;
-    await tx.select({ id: d.id }).from(d).where(inArray(d.id, documents)).orderBy(asc(d.id)).for("update");
-  }
-  const invoices = targets.flatMap((t) => (t.invoiceId ? [t.invoiceId] : []));
-  await lockInvoices(tx, invoices);
+  const ids = (key: "documentId" | "invoiceId" | "vatReturnId" | "loanId" | "overpaymentId") => targets.flatMap((t) => (t[key] ? [t[key]] : []));
+  await lockTargetRows(tx, schema.documents, ids("documentId"));
+  await lockInvoices(tx, ids("invoiceId"));
   // invoiceBooking ergänzt am Kontakt eine fehlende IBAN. Ob sie fehlt, kann sich bis zum UPDATE ändern.
   // Deshalb bei Umsätzen mit IBAN die Kontakte der Rechnungen in fester Reihenfolge vor dem Protokoll sperren.
   const mitIban = targets.flatMap((t) => (t.kind === "invoice" && t.invoiceId && t.counterpartyIban ? [t.invoiceId] : []));
@@ -79,16 +82,9 @@ export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget
     const contacts = tx.select({ id: i.contactId }).from(i).where(inArray(i.id, mitIban));
     await tx.select({ id: c.id }).from(c).where(inArray(c.id, contacts)).orderBy(asc(c.id)).for("no key update");
   }
-  const loans = targets.flatMap((t) => (t.loanId ? [t.loanId] : []));
-  if (loans.length) {
-    const l = schema.loans;
-    await tx.select({ id: l.id }).from(l).where(inArray(l.id, loans)).orderBy(asc(l.id)).for("update");
-  }
-  const overpayments = targets.flatMap((t) => (t.overpaymentId ? [t.overpaymentId] : []));
-  if (overpayments.length) {
-    const a = schema.allocations;
-    await tx.select({ id: a.id }).from(a).where(inArray(a.id, overpayments)).orderBy(asc(a.id)).for("update");
-  }
+  await lockTargetRows(tx, schema.vatReturns, ids("vatReturnId"));
+  await lockTargetRows(tx, schema.loans, ids("loanId"));
+  await lockTargetRows(tx, schema.allocations, ids("overpaymentId"));
 }
 
 /**

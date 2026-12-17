@@ -57,6 +57,7 @@ export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[])
       kind: a.kind,
       invoiceId: a.invoiceId,
       documentId: a.documentId,
+      vatReturnId: a.vatReturnId,
       loanId: a.loanId,
       overpaymentId: a.overpaymentId,
     })
