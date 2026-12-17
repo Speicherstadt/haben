@@ -85,6 +85,27 @@ test("Kassenbuch: Einlage, Entnahme über Bestand abgelehnt, Storno", async () =
   await expect(liste).toContainText("Storno Nr. 1: Wechselgeld");
 });
 
+test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als PDF und CSV (#3363)", async () => {
+  await go("/kasse?jahr=2025&zeitraum=m12");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kassenbuch Dezember 2025");
+  await expect(page.getByText("Keine Einträge in Dezember 2025")).toBeVisible();
+  const datum = page.getByRole("form", { name: "Kassenbuchung eintragen" }).getByLabel("Datum");
+  await expect(datum).toHaveValue("2025-12-31");
+  const zeitraum = page.getByRole("navigation", { name: "Zeitraum wählen" });
+  await zeitraum.getByRole("link", { name: "Vormonat November 2025" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kassenbuch November 2025");
+  await expect(datum).toHaveValue("2025-11-30");
+  await zeitraum.getByRole("combobox", { name: "Zeitraum" }).selectOption("q4");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kassenbuch 4. Quartal 2025");
+  for (const [name, datei] of [
+    ["PDF", /^Kassenbuch-2025-Q4.*\.pdf$/],
+    ["CSV", /^Kassenbuch-2025-Q4.*\.csv$/],
+  ] as const) {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name, exact: true }).click()]);
+    expect(download.suggestedFilename()).toMatch(datei);
+  }
+});
+
 test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung aus, Storno der Bareinnahme", async ({ browser }) => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");

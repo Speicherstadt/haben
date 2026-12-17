@@ -75,7 +75,12 @@ Zähle die Kasse regelmäßig und vergleiche mit **Bestand heute**. Weicht etwas
 ## Auswertungen
 
 - In der [Anlage EÜR](jahreserklaerung.md) zählt ein bar bezahlter Beleg am Belegdatum, eine bar bezahlte Rechnung und eine Bareinnahme ohne Rechnung am Tag der Bareinnahme. Einlagen, Entnahmen und Geldtransit sind keine Einnahmen oder Ausgaben.
-- **CSV herunterladen** liefert das Kassenbuch des gewählten Jahres mit Anfangsbestand, bei Bareinnahmen mit der Rechnungsnummer in der Spalte „Rechnung“. Im [Jahresarchiv](auswertungen.md) liegt es unter `kasse/kassenbuch.csv`. Im DATEV-Export trägt die Buchung einer Bareinnahme die Rechnungsnummer als Belegfeld.
+- **Zeitraum:** Oben auf der Seite wählst du das ganze Jahr, ein Quartal oder einen Monat. Liste, Summen und Downloads gelten für diesen Zeitraum. Der Endbestand eines Monats ist der Anfangsbestand des nächsten.
+- **PDF** ist der Bericht zum Ablegen oder für die Steuerberatung: Anfangsbestand, Summe der Einnahmen und Ausgaben, Endbestand, alle Zeilen und die Summen je Art. Vor dem Ende des Zeitraums trägt er den Vermerk „Vorläufig“.
+- **CSV** enthält dieselben Zeilen für eine Tabelle.
+- **Umsatzsteuer** steht in beiden Dateien so, wie sie im Betrag der Zeile enthalten ist, im PDF je Steuersatz. Bei einem Beleg sagt sie nicht, ob du sie als Vorsteuer abziehen kannst. Steuer nach § 13b UStG oder aus einem Erwerb ist nicht enthalten, weil du sie nicht an den Lieferanten zahlst.
+- Im [Jahresarchiv](auswertungen.md) liegen `kasse/kassenbuch.csv` und `kasse/kassenbuch.pdf`.
+- Im DATEV-Export trägt die Buchung einer Bareinnahme die Rechnungsnummer als Belegfeld.
 
 ## Grenzen
 

@@ -14,13 +14,13 @@ import {
 import { kleinunternehmerStand, listGbrPartners } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
-import { yearSchema } from "./schemas.ts";
+import { zeitraumSchema } from "./schemas.ts";
 
 export const getCashBook = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(yearSchema)
-  .handler(async ({ data: year }) => {
-    const book = await cashBook(year);
+  .validator(zeitraumSchema)
+  .handler(async ({ data: zeitraum }) => {
+    const book = await cashBook(zeitraum);
     return {
       ...book,
       gbrPartners: book.rechtsform === "gbr" ? await listGbrPartners() : null,
