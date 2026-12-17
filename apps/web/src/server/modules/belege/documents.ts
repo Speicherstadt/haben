@@ -17,7 +17,15 @@ import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./ex
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
-import { detectOwnInvoiceFor, ownInvoiceHint, ownInvoiceRecord, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
+import {
+  creditNoteHint,
+  detectCreditNoteFor,
+  detectOwnInvoiceFor,
+  erkennungRecord,
+  ownInvoiceHint,
+  partiesOfEInvoice,
+  partiesOfExtraction,
+} from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
 import { supplierCategory, supplierPayment } from "./vorschlaege.ts";
@@ -29,7 +37,7 @@ import { resolveRate } from "./kurs.ts";
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
 import { DocumentError } from "./document-error.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
-import { applyOwnInvoiceHint } from "./own-invoice-hint.ts";
+import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadResult } from "./beleg-anlegen.ts";
 import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
@@ -70,11 +78,14 @@ async function applyFields(
   raw: Record<string, unknown>,
   categoryKnown: boolean,
   ownInvoice: OwnInvoiceVerdict | null = null,
+  creditNote: OwnInvoiceVerdict | null = null,
 ) {
-  // Eigene Ausgangsrechnung: keine Ausgabe vorschlagen, also keine Kategorie, auch nicht die des Lieferanten (= wir selbst)
-  const hint = ownInvoice && ownInvoiceHint(ownInvoice);
-  // Laut KI gar kein Beleg (#2353), außer es ist die eigene Ausgangsrechnung: deren Hinweis geht vor. Keine Ausgabe
-  // vorschlagen und keine Belegdaten speichern; den Grund nennen schon die Hinweise aus toFields
+  // Erhaltene Gutschrift: keine Ausgabe vorschlagen (der Kunde hat sie ausgestellt, für uns ist sie der Erlös); sie geht
+  // vor, denn auch sie trägt die eigenen Steuerdaten und würde sonst als eigene Rechnung gelesen
+  const gutschrift = creditNote && creditNoteHint(creditNote);
+  const hint = gutschrift ?? (ownInvoice && ownInvoiceHint(ownInvoice));
+  // Laut KI gar kein Beleg (#2353), außer es ist die eigene Ausgangsrechnung oder eine erhaltene Gutschrift: deren Hinweis
+  // geht vor. Keine Ausgabe vorschlagen und keine Belegdaten speichern; den Grund nennen schon die Hinweise aus toFields
   const keinBeleg = ausgelesen.keinBeleg === true && !hint;
   const fields = keinBeleg ? ohneBelegdaten(ausgelesen) : ausgelesen;
   const keineAusgabe = Boolean(hint) || keinBeleg;
@@ -169,9 +180,13 @@ async function applyFields(
         // Wann ausgelesen wurde, zeigt die Belegansicht neben den Belegdaten; updatedAt ändert sich mit jedem Speichern
         extraction: {
           ...raw,
-          // Die getroffene Entscheidung steht gespeichert, Liste, Suche und Detailseite lesen sie (#2353, #3007)
+          // Die getroffene Entscheidung steht gespeichert, Liste, Suche und Detailseite lesen sie (#2353, #3007; #2584)
           keinBeleg,
-          ...(hint ? { eigeneRechnung: ownInvoiceRecord(ownInvoice) } : {}),
+          ...(gutschrift && creditNote
+            ? { gutschrift: erkennungRecord(creditNote) }
+            : hint && ownInvoice
+              ? { eigeneRechnung: erkennungRecord(ownInvoice) }
+              : {}),
           // Werte „laut Beleg“ für die Markierung im Formular, nicht bei einer Beilage ohne Belegdaten
           ...(keinBeleg ? {} : { [LAUT_BELEG]: lautBelegAus(fields) }),
           [EXTRACTED_AT]: new Date().toISOString(),
@@ -252,7 +267,10 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
       gross,
       currency: fields.currency,
     });
-    await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice);
+    // Das Vorzeichen der KI-Beträge kommt aus `istGutschrift` und sagt nichts über die Richtung des Belegs; die Erkennung
+    // braucht den gedruckten Betrag
+    const creditNote = await detectCreditNoteFor({ lines, gross: Math.abs(gross), issuerName: fields.supplierName });
+    await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
     // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
     if (isPaused(error)) await setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
@@ -309,7 +327,16 @@ export async function uploadDocument(
           gross: invoice.gross,
           currency: invoice.currency,
         });
-        await applyFields(actor, id, fieldsFromEInvoice(invoice), einvoice.source, { ...invoice }, false, ownInvoice);
+        // Bei einer E-Rechnung ist der Aussteller der Käufer: Er stellt die Gutschrift aus (Typ 389, § 14 Abs. 2 Satz 5 UStG)
+        const creditNote = await detectCreditNoteFor({
+          lines,
+          typeCode: invoice.typeCode,
+          isCreditNote: invoice.isCreditNote,
+          correctsInvoice: (invoice.precedingInvoices?.length ?? 0) > 0,
+          gross: invoice.gross,
+          issuerName: invoice.buyer?.name,
+        });
+        await applyFields(actor, id, fieldsFromEInvoice(invoice), einvoice.source, { ...invoice }, false, ownInvoice, creditNote);
         return { id, duplicate: false };
       }
     } catch (error) {
@@ -323,9 +350,10 @@ export async function uploadDocument(
 
   const ai = await extractionAvailable();
   if (!ai && type.kind === "pdf") {
-    // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung lässt sich trotzdem an der Textebene erkennen
+    // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung oder erhaltene Gutschrift lässt sich trotzdem an der
+    // Textebene erkennen
     const lines = await pdfTextLines(file.bytes);
-    if (lines) await applyOwnInvoiceHint(actor, id, await detectOwnInvoiceFor({ lines }));
+    if (lines) await applyBelegHinweis(actor, id, await detectOwnInvoiceFor({ lines }), await detectCreditNoteFor({ lines }));
     return { id, duplicate: false };
   }
 

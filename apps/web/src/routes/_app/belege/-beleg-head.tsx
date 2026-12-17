@@ -6,7 +6,13 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { alsVorlageAnlegenMoeglich, istVorlagegrundlage, VORLAGE_NEU_AUSLESEN_TEXT } from "../../../lib/belegliste.ts";
+import {
+  alsVorlageAnlegenMoeglich,
+  buchenHinweis,
+  GUTSCHRIFT_GRUND,
+  istVorlagegrundlage,
+  VORLAGE_NEU_AUSLESEN_TEXT,
+} from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";
@@ -58,6 +64,7 @@ export function BelegHead({
             cancelled={data.cancellation !== null}
             keinBeleg={data.keinBeleg}
             abgelegtAm={doc.abgelegtAm}
+            abgelegtGrund={doc.abgelegtGrund}
             inVorlage={data.inVorlage}
             kursMonat={data.kursMonat}
           />
@@ -166,10 +173,14 @@ export function belegMenuItems(
     alsVorlageAnlegenMoeglich(doc, { angekuendigterAbschlag: data.angekuendigterAbschlag, keinBeleg: data.keinBeleg }, data.vorlagen)
       ? [{ key: "vorlage", label: "Als Vorlage anlegen", disabled: gesperrt, onSelect: () => zurVorlage(doc.id) }]
       : []),
+    // Erhaltene Gutschrift (#2584): Der Kunde hat sie ausgestellt; die Datei wird als Ausgangsrechnung übernommen
+    ...(headState.inhaber && data.gutschrift && original && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf"
+      ? [{ key: "gutschrift", label: "Als Gutschrift übernehmen", disabled: gesperrt, onSelect: () => headState.api.current?.gutschrift() }]
+      : []),
     ...(headState.inhaber && original && !doc.abgelegtAm && !data.inVorlage
       ? [{ key: "ablegen", label: "Ablegen — kein Buchungsbeleg", disabled: gesperrt, onSelect: () => headState.api.current?.ablegen() }]
       : []),
-    ...(headState.inhaber && data.zustand === "abgelegt"
+    ...(headState.inhaber && data.zustand === "abgelegt" && doc.abgelegtGrund !== GUTSCHRIFT_GRUND
       ? [{ key: "zuruecknehmen", label: "Ablegen rückgängig", disabled: gesperrt, onSelect: () => headState.api.current?.ablegenZuruecknehmen() }]
       : []),
     ...(offen && auslesbar

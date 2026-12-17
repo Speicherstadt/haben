@@ -29,6 +29,8 @@ export const Route = createFileRoute("/_app/rechnungen/")({
     status: z.optional(z.enum(RECHNUNGSFILTER)),
     von: z.optional(isoDatum),
     bis: z.optional(isoDatum),
+    /** Aus einem Beleg eingelieferte Gutschrift (#2584): Das Formular „Zu übernehmen“ öffnet diesen Eintrag */
+    uebernehmen: z.optional(z.uuid()),
   }),
   loader: () => getInvoices(),
   head: () => ({ meta: [{ title: tabTitel("Rechnungen") }], links: [{ rel: "stylesheet", href: styles }] }),
@@ -41,7 +43,7 @@ function InvoicesPage() {
   const invoices = Route.useLoaderData();
   const rolle = Route.useRouteContext().user.role;
   const inhaber = rolle === "inhaber";
-  const { suche, status, von, bis } = Route.useSearch();
+  const { suche, status, von, bis, uebernehmen } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche, status, von, bis }, replace: true, resetScroll: false }));
   const [importing, setImporting] = useState(false);
@@ -85,7 +87,7 @@ function InvoicesPage() {
       {/* Wiederkehrend und Mahnwesen sind Arbeit des Inhabers */}
       {inhaber && <InvoiceTabs />}
       {inhaber && importing && <ForeignInvoiceImport onClose={() => setImporting(false)} />}
-      {inhaber && <PostfachAusgang />}
+      {inhaber && <PostfachAusgang eingehend={uebernehmen} />}
       {invoices.length > 0 && (
         <FilterLeiste label="Rechnungen filtern" zaehler={zaehlerText(shown.length, invoices.length, ["Rechnung", "Rechnungen", "Rechnungen"])}>
           <FilterSuche label="Rechnungen durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />

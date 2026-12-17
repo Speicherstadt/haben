@@ -4,6 +4,7 @@ import { type Ref, useImperativeHandle, useState } from "react";
 import { istVorlagegrundlage } from "../../../lib/belegliste.ts";
 import { BELEG_BUCHEN_GRUPPE } from "../../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../../lib/use-tastenkuerzel.ts";
+import { alsGutschriftUebernehmenFn } from "../../../server/functions/beleg-gutschrift.ts";
 import { ablegenDocumentFn, ablegenZuruecknehmenFn } from "../../../server/functions/beleg-vorlage.ts";
 import { bookDocumentFn, deleteDocumentFn, reextractDocument } from "../../../server/functions/documents.ts";
 import { belegVerlangtGesellschafter } from "./-beleg-gesellschafter.ts";
@@ -89,6 +90,12 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     });
   };
 
+  /**
+   * „Als Gutschrift übernehmen“ (#2584): Die Datei geht als wartende Ausgangsrechnung nach Rechnungen, das Formular öffnet
+   * dort mit den Angaben aus dem Beleg. War dieselbe Datei schon übernommen, springt die Seite zur vorhandenen Rechnung.
+   */
+  const gutschriftNow = useGutschriftUebernehmen(doc.id, run);
+
   // Strg+Enter (Mac: ⌘+Enter) wie ein Klick auf „Buchen“, auch aus einem Eingabefeld; gebucht wird
   // erst im Dialog, nicht mit einem zweiten Strg+Enter, das den Hinweis überginge
   useTastenkuerzel(
@@ -124,6 +131,7 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     setAblegenOffen,
     ablegenNow,
     zuruecknehmenNow,
+    gutschriftNow,
     weiterMoeglich: navigation.nextOpenId !== null,
     gesellschafter,
     // Ohne gewählten Gesellschafter bleibt „Buchen“ im Dialog gesperrt
@@ -131,6 +139,25 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     bookNow,
     deleteNow,
     onReextract,
+  };
+}
+
+/** Ablauf zu „Als Gutschrift übernehmen“ (#2584); eigener Hook, damit useBelegAktionen nicht weiter wächst */
+function useGutschriftUebernehmen(id: string, run: (work: () => Promise<unknown>) => Promise<boolean>): () => void {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const einliefern = useServerFn(alsGutschriftUebernehmenFn);
+  return () => {
+    void run(async () => {
+      const result = await einliefern({ data: { id } });
+      if ("schonUebernommen" in result) {
+        await router.invalidate({ sync: true });
+        if (result.invoiceId) await navigate({ to: "/rechnungen/$id", params: { id: result.invoiceId }, ignoreBlocker: true });
+        else await navigate({ to: "/rechnungen", ignoreBlocker: true });
+        return;
+      }
+      await navigate({ to: "/rechnungen", search: { uebernehmen: result.postfach } });
+    });
   };
 }
 
@@ -144,13 +171,15 @@ export type BelegFormApi = {
   reextract: () => void;
   ablegen: () => void;
   ablegenZuruecknehmen: () => void;
+  /** Erhaltene Gutschrift als Ausgangsrechnung übernehmen (#2584) */
+  gutschrift: () => void;
   /** Ein angeklicktes Wort der Vorschau in das Feld; false, wenn es dort nicht hineinpasst (#2289) */
   einfuegen: (ziel: WortZiel, wort: string) => boolean;
 };
 
 export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentFormState, aktionen: ReturnType<typeof useBelegAktionen>) {
   const { pruefen } = f;
-  const { setConfirming, setConfirmingDelete, onReextract, setAblegenOffen, zuruecknehmenNow } = aktionen;
+  const { setConfirming, setConfirmingDelete, onReextract, setAblegenOffen, zuruecknehmenNow, gutschriftNow } = aktionen;
   useImperativeHandle(api, () => ({
     book: () => {
       // Der Knopf bleibt aktiv; fehlt etwas, springt der Fokus zum ersten Problem (useSubmitCheck). Im GbR-Dialog
@@ -161,6 +190,7 @@ export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentF
     reextract: () => void onReextract(),
     ablegen: () => setAblegenOffen(true),
     ablegenZuruecknehmen: () => void zuruecknehmenNow(),
+    gutschrift: () => void gutschriftNow(),
     einfuegen: (ziel, wort) => eintragenWort(f, ziel, wort),
   }));
 }

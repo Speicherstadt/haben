@@ -59,7 +59,7 @@ export function DocumentForm({
     <form ref={form} id="beleg-form" className="stack" onSubmit={onSave} noValidate>
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
-      <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      <BelegHinweise data={data} locked={f.locked} running={f.running} busy={f.busy} onGutschrift={aktionen.gutschriftNow} />
       {/* Vorlagegrundlage (#3298): Kette zur Vorlage oder Ablage samt Rückgängig */}
       <VorlageHinweise data={data} inhaber={inhaber} busy={f.busy} onRueckgaengig={() => aktionen.zuruecknehmenNow()} />
       {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
@@ -187,8 +187,22 @@ export function DocumentForm({
 }
 
 /** Hinweise über dem Formular: KI liest aus, Fehler beim Auslesen, Herkunft, Dauerbeleg, gebucht */
-function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolean; running: boolean }) {
+function BelegHinweise({
+  data,
+  locked,
+  running,
+  busy,
+  onGutschrift,
+}: {
+  data: Detail;
+  locked: boolean;
+  running: boolean;
+  busy: boolean;
+  onGutschrift: () => void;
+}) {
   const doc = data.document;
+  // Erhaltene Gutschrift (#2584): Der Hinweis bietet die Übernahme als Ausgangsrechnung direkt an
+  const gutschrift = data.gutschrift && doc.status === "neu" && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf";
   return (
     <>
       {running && (
@@ -202,9 +216,14 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
         </div>
       )}
       {doc.extractionError && !locked && (
-        <div className={`banner ${doc.extractionStatus === "fehler" ? "banner-danger" : ""}`} role="status">
+        <div className={`banner${doc.extractionStatus === "fehler" ? " banner-danger" : ""}${gutschrift ? " banner-aktion" : ""}`} role="status">
           <Icon name="alert" />
           <span>{doc.extractionError}</span>
+          {gutschrift && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={onGutschrift}>
+              Als Gutschrift übernehmen
+            </button>
+          )}
         </div>
       )}
       {data.dauerbeleg && (

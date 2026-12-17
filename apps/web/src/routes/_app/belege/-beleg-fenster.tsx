@@ -68,6 +68,7 @@ function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: 
           ausDauerbeleg={doc.recurringDocumentId !== null}
           zahlung={doc.zahlung}
           abgelegtAm={doc.abgelegtAm}
+          abgelegtGrund={doc.abgelegtGrund}
           inVorlage={doc.inVorlage}
           kursMonat={doc.kursMonat}
         />

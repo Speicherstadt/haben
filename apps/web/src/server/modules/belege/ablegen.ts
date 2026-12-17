@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { DocumentError } from "./document-error.ts";
 import type { Document } from "./documents.ts";
 import { lockOpen } from "./beleg-speichern.ts";
-import { ABLEGEN_GRUND, inVorlageLautKi, vorlagenZumSha } from "./vorlagegrundlage.ts";
+import { ABLEGEN_GRUND, GUTSCHRIFT_GRUND, inVorlageLautKi, vorlagenZumSha } from "./vorlagegrundlage.ts";
 
 /*
  * Vorlagegrundlagen am Beleg (#3298): Löschsperre für Originale mit hängender Vorlage und „Ablegen — kein Buchungsbeleg“
@@ -43,6 +43,18 @@ export async function ablegenZuruecknehmen(actor: string, id: string): Promise<v
     if (!doc.abgelegtAm) throw new DocumentError("Der Beleg ist nicht abgelegt.");
     await tx.update(schema.documents).set({ abgelegtAm: null, abgelegtGrund: null, updatedAt: new Date() }).where(eq(schema.documents.id, id));
   });
+}
+
+/**
+ * Eine erhaltene Gutschrift ist als Ausgangsrechnung übernommen (#2584): Der Beleg bleibt als Original erhalten, gilt aber
+ * nicht mehr als Buchungsbeleg. Gilt für alle offenen Belege mit derselben Datei; ein schon gebuchter bleibt, wie er ist.
+ */
+export async function gutschriftUebernommen(tx: Tx, sha256: string): Promise<void> {
+  await tx
+    .update(schema.documents)
+    // Der Hinweis „Übernimm sie als Ausgangsrechnung“ ist mit der Übernahme erledigt; die Erkennung bleibt in `extraction`
+    .set({ abgelegtAm: new Date(), abgelegtGrund: GUTSCHRIFT_GRUND, extractionError: null, updatedAt: new Date() })
+    .where(and(eq(schema.documents.sha256, sha256), eq(schema.documents.status, "neu"), isNull(schema.documents.abgelegtAm)));
 }
 
 /** Gemeinsame Sperren: nur ungebuchte Originale, die noch `neu` sind (Termin-Belege sind Buchungskandidaten) */

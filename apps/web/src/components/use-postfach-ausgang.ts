@@ -14,8 +14,8 @@ type Offen = { file: File; data: Read; postfach: string; quelle: string };
 const meldung = (e: unknown, sonst: string) => (e instanceof Error ? e.message : sonst);
 
 /**
- * Zustand und Aktionen der Karte „Zu übernehmen“ (Postfach und REST-API): Liste laden, Auswahl, Formular zum Übernehmen (einzeln oder als
- * Reihe), PDF ansehen, Verwerfen; „Alle eindeutigen übernehmen“ aus useEindeutigeUebernahme.
+ * Zustand und Aktionen der Karte „Zu übernehmen“ (Postfach, REST-API, Beleg-Gutschrift): Liste laden, Auswahl, Formular zum Übernehmen
+ * (einzeln oder als Reihe), PDF ansehen, Verwerfen; „Alle eindeutigen übernehmen“ aus useEindeutigeUebernahme.
  */
 export function usePostfachAusgang() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export function usePostfachAusgang() {
       // Mit dem Eintrag liest der Server auch die Angaben, die ein Fremdsystem über die REST-API mitgeschickt hat
       form.set("postfach", id);
       const eintrag = liste.find((e) => e.id === id);
-      setOffen({ file, data: await readForeignInvoice({ data: form }), postfach: id, quelle: eintrag ? eingeliefertOf(eintrag) : "Eingeliefert" });
+      setOffen({ file, data: await readForeignInvoice({ data: form }), postfach: id, quelle: eintrag ? eingeliefertOf(eintrag) : "Aus deinem Beleg" });
       setDanach(ids.length > 1 ? rest : null);
     } catch (e) {
       setError(meldung(e, "Die Datei lässt sich nicht lesen."));
