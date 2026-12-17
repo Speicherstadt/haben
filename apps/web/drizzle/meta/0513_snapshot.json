@@ -1,5 +1,5 @@
 {
-  "id": "5773d815-8f4f-4cc0-965b-0669b99ce744",
+  "id": "1b142ada-c773-41b9-8f14-02a7997ddc2e",
   "prevId": "86fed703-560f-4b65-b245-7b82fbc490ce",
   "version": "7",
   "dialect": "postgresql",
@@ -2893,12 +2893,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "closed_on": {
-          "name": "closed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "csv_mapping": {
           "name": "csv_mapping",
           "type": "jsonb",
@@ -5518,6 +5512,13 @@
         },
         "funktion": {
           "name": "funktion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "anrede": {
+          "name": "anrede",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

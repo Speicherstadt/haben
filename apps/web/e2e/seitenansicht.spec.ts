@@ -495,6 +495,46 @@ const ueberstand = (von: Page | Locator) =>
     return Math.max(0, ...teile.map((teil) => Math.ceil(teil.getBoundingClientRect().right - rahmen.right)), el.scrollWidth - el.clientWidth);
   });
 
+for (const touch of [false, true]) {
+  test.describe(touch ? "Mit Touch" : "Ohne Touch", () => {
+    test.use({ hasTouch: touch });
+
+    test("Die schmale Leiste bleibt einzeilig, wenn nach dem Speichern die erste Fundstelle hinzukommt", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const datei = await oeffnen(page, RECHNUNG);
+      await stand(page, 1, 2);
+      const auge = leiste(page).getByRole("button", { name: "Fundstellen zeigen" });
+      const mehr = leiste(page).getByRole("button", { name: "Mehr", exact: true });
+      await expect(auge).toBeHidden();
+      await expect(mehr).toBeHidden();
+      const breite = (await groesse(leiste(page))).width;
+      expect(breite).toBeLessThanOrEqual(300);
+      try {
+        await nummer(page, "4711");
+        await expect(auge).toBeVisible();
+        expect((await groesse(leiste(page))).width).toBe(breite);
+        await expect.poll(() => ueberstand(page)).toBe(0);
+        expect(await zeilen(page)).toBe(1);
+        const link = leiste(page).getByRole("link", { name: "Öffnen" });
+        if (touch) {
+          await expect(mehr).toBeVisible();
+          await expect(link).toBeHidden();
+          await mehr.click();
+        } else {
+          await expect(mehr).toBeHidden();
+        }
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute("href", datei);
+      } finally {
+        await nummer(page, "");
+      }
+      await expect(auge).toBeHidden();
+      await expect(mehr).toBeHidden();
+      await expect.poll(() => ueberstand(page)).toBe(0);
+    });
+  });
+}
+
 test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste passt in jede Breite der Spalte (#3008)", async ({ page }) => {
   try {
     await page.setViewportSize({ width: 1920, height: 900 });
