@@ -26,7 +26,7 @@ export interface PdfVolltext {
 }
 
 /** Ohne pdftotext oder beschreibbares Temp-Verzeichnis bleibt das PDF für den nächsten Lauf offen. */
-export type PdfZuVolltext = (pdf: Uint8Array) => Promise<PdfVolltext | "werkzeug-fehlt">;
+export type PdfZuVolltext = (pdf: Uint8Array) => Promise<PdfVolltext | "werkzeug-fehlt" | "kein-platz">;
 
 export const pdfVolltext: PdfZuVolltext = async (pdf) => {
   // Eigenes Verzeichnis (0700), danach gelöscht: der Text ist Beleginhalt
@@ -36,8 +36,10 @@ export const pdfVolltext: PdfZuVolltext = async (pdf) => {
     const input = join(dir, "beleg.pdf");
     try {
       await writeFile(input, pdf);
-    } catch {
-      return "werkzeug-fehlt";
+    } catch (error) {
+      // Eine kleinere Datei kann noch passen, sobald die angefangene Kopie gelöscht ist.
+      const code = (error as NodeJS.ErrnoException).code;
+      return code === "ENOSPC" || code === "EDQUOT" || code === "EFBIG" ? "kein-platz" : "werkzeug-fehlt";
     }
     // Eine Seite mehr lesen als erlaubt: so zeigt sich, ob das PDF länger ist
     const { stdout } = await run("pdftotext", ["-enc", "UTF-8", "-f", "1", "-l", String(MAX_SEITEN + 1), input, "-"], {

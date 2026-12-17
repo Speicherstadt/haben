@@ -57,18 +57,18 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     await sql`update invoices set status = 'final', number = id::text, locked_at = now(), external_source = 'fremdsystem',
       external_id = case when id = ${eigene!.id} then 'BEST-123' else id::text end`;
 
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
     expect(await invoiceIdsByText("nord altbes", { includeDrafts: false })).toEqual([bestand!.id]);
     expect(await invoiceIdsByText("Dateispeicher", { includeDrafts: true })).toEqual([datei!.id]);
     expect(await sql`select distinct actor from audit_log where table_name = 'file_texts'`).toEqual([{ actor: "system:textebene" }]);
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
   });
 
   it("bricht den Nachlauf bei fehlendem Schreibzugriff auf das Temp-Verzeichnis ab", async () => {
     await beleg(textPdf([text("Erster")]));
     await beleg(textPdf([text("Zweiter")]));
     vi.mocked(writeFile).mockRejectedValueOnce(Object.assign(new Error("Zugriff verweigert"), { code: "EACCES" }));
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: true });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: true });
     expect(await eintraege()).toEqual([]);
   });
 
@@ -88,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     expect(await invoiceIdsByText("Kleinbeleg", { includeDrafts: false })).toEqual([alt!.id]);
     expect(lauf).toEqual({ ausgelesen: 1, ohneDatei: 0, ohnePlatz: 1, ohneWerkzeug: false });
     expect(await sql`select invoice_id from file_texts`).toEqual([{ invoice_id: alt!.id }]);
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
     expect(await invoiceIdsByText("Grossbeleg", { includeDrafts: false })).toEqual([neu!.id]);
   });
 
@@ -101,9 +101,9 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
              ('2026-01-11', '2026-01-25', ${sha}, '2026-01-11')`;
     await sql`update invoices set status = 'final', number = id::text, locked_at = now(), external_source = 'fremdsystem', external_id = id::text`;
 
-    expect(await textebene.runDueTextebene(gelesen(text("Vorhanden")))).toEqual({ ausgelesen: 1, ohneDatei: 1, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene(gelesen(text("Vorhanden")))).toEqual({ ausgelesen: 1, ohneDatei: 1, ohnePlatz: 0, ohneWerkzeug: false });
     await storage.storeFile(original);
-    expect(await textebene.runDueTextebene(gelesen(text("Fehlendes Original")))).toEqual({ ausgelesen: 1, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene(gelesen(text("Fehlendes Original")))).toEqual({ ausgelesen: 1, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
   });
 
   it("durchsucht direkt zugeordneten PDF-Text nur bei festgeschriebenen Fremdrechnungen", async () => {
@@ -145,14 +145,14 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     const scan = await beleg(textPdf(["", ""]));
     await beleg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), "image/jpeg");
 
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
     expect(await eintraege()).toEqual([
       { document_id: mitText, source: "pdf-textebene", text: text("Erster"), truncated: false },
       { document_id: scan, source: "pdf-textebene", text: null, truncated: false },
     ]);
 
     // Wiederholbar: Was einen Eintrag hat, auch ohne Text, kommt nicht wieder dran
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
     expect(await eintraege()).toHaveLength(2);
   });
 
@@ -182,9 +182,9 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
 
   it("lässt ohne pdftotext alles offen und einen Beleg ohne Datei für den nächsten Lauf", async () => {
     await beleg(textPdf([text("Offen")]));
-    expect(await textebene.runDueTextebene(async () => "werkzeug-fehlt")).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: true });
+    expect(await textebene.runDueTextebene(async () => "werkzeug-fehlt")).toEqual({ ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: true });
     await sql`insert into documents (supplier_name, filename, mime_type, size, sha256) values ('', 'weg.pdf', 'application/pdf', 1, ${"0".repeat(64)})`;
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 1, ohneDatei: 1, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 1, ohneDatei: 1, ohnePlatz: 0, ohneWerkzeug: false });
     expect(await eintraege()).toHaveLength(1);
   });
 
@@ -259,9 +259,14 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     ]);
 
     // Ein Stapel von zwei: der Beleg zuerst, dann eine Datei des Archivs
-    expect(await textebene.runDueTextebene(undefined, { jeLauf: 2, dauerMs: 60_000 })).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene(undefined, { jeLauf: 2, dauerMs: 60_000 })).toEqual({
+      ausgelesen: 2,
+      ohneDatei: 0,
+      ohnePlatz: 0,
+      ohneWerkzeug: false,
+    });
     expect((await eintraege()).map((eintrag) => eintrag.document_id)).toContain(belegId);
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
     expect(await archivEintraege()).toEqual(
       expect.arrayContaining([
         { lexoffice_voucher_file_id: archivPdf, legacy_order_file_id: null, text: text("Archivbeleg") },
@@ -270,7 +275,7 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
       ]),
     );
     expect(await archivEintraege()).toHaveLength(3);
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false });
   });
 
   it("Text aus der Textebene geht auch bei Archivdateien einer anderen Herkunft vor", async () => {

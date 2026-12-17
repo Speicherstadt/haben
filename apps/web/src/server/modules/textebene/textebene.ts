@@ -72,11 +72,11 @@ async function eintragen({ quelle, id, actor = AKTEUR }: TextZiel, { text, gekue
 }
 
 /** Liest und speichert die Textebene. Ohne pdftotext oder beschreibbares Temp-Verzeichnis bleibt die Datei offen. */
-export async function textebeneAuslesen(ziel: TextZiel, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext): Promise<boolean> {
+export async function textebeneAuslesen(ziel: TextZiel, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext) {
   const ergebnis = await lesen(pdf);
-  if (ergebnis === "werkzeug-fehlt") return false;
+  if (typeof ergebnis === "string") return ergebnis;
   await textebeneSpeichern(ziel, ergebnis);
-  return true;
+  return "gespeichert" as const;
 }
 
 /** Bei der Übernahme einer Fremdrechnung steht der Inhaber im Audit-Log, beim Beleg und im Nachlauf der Systemakteur. */
@@ -135,6 +135,8 @@ export interface TextebeneLauf {
   ausgelesen: number;
   /** Datei fehlt; das meldet die Vollprüfung der Dateien, sie bleibt für den nächsten Lauf offen */
   ohneDatei: number;
+  /** Die temporäre Kopie passte nicht. Kleinere Dateien können noch folgen. */
+  ohnePlatz: number;
   /** Die Auslesung konnte ohne pdftotext oder beschreibbares Temp-Verzeichnis nicht fortfahren. */
   ohneWerkzeug: boolean;
 }
@@ -151,9 +153,9 @@ async function ladePdf(datei: OffeneDatei) {
  */
 export async function runDueTextebene(lesen: PdfZuVolltext = pdfVolltext, grenzen = { jeLauf: JE_LAUF, dauerMs: DAUER_MS }): Promise<TextebeneLauf> {
   const ende = Date.now() + grenzen.dauerMs;
-  const lauf: TextebeneLauf = { ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false };
+  const lauf: TextebeneLauf = { ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false };
   for (const quelle of REIHENFOLGE) {
-    const rest = grenzen.jeLauf - lauf.ausgelesen - lauf.ohneDatei;
+    const rest = grenzen.jeLauf - lauf.ausgelesen - lauf.ohneDatei - lauf.ohnePlatz;
     if (rest <= 0 || Date.now() > ende) break;
     // Einmal die Liste holen: Eine Datei, die im Speicher fehlt, bleibt offen und käme sonst in derselben Runde wieder
     for (const datei of await offene(quelle, rest)) {
@@ -163,11 +165,13 @@ export async function runDueTextebene(lesen: PdfZuVolltext = pdfVolltext, grenze
         lauf.ohneDatei++;
         continue;
       }
-      if (!(await textebeneAuslesen({ quelle, id: datei.id }, pdf, lesen))) {
+      const ergebnis = await textebeneAuslesen({ quelle, id: datei.id }, pdf, lesen);
+      if (ergebnis === "werkzeug-fehlt") {
         lauf.ohneWerkzeug = true;
         return lauf;
       }
-      lauf.ausgelesen++;
+      if (ergebnis === "kein-platz") lauf.ohnePlatz++;
+      else lauf.ausgelesen++;
     }
   }
   return lauf;
