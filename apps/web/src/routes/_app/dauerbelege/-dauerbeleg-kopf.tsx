@@ -36,7 +36,7 @@ export function kopfMenue(status: Vorlage["status"], ohneBelege: boolean): Menue
 
 /** Rückfrage vor dem Beenden (#3111): Beenden stoppt die Vorlage, fortsetzen lässt sie sich danach wieder */
 export const BEENDEN_HINWEIS =
-  "Beenden: Es entstehen keine Belege mehr; die Vorlage lässt sich fortsetzen, ändern erst danach. Vorübergehend anhalten geht mit Pausieren.";
+  "Beenden: Es entstehen keine Belege mehr; die Vorlage lässt sich fortsetzen. Bei beendet lassen sich Ende und Datei ändern; alles andere erst nach dem Fortsetzen. Vorübergehend anhalten geht mit Pausieren.";
 
 const STATUS_AKTION = {
   pausieren: { done: "Pausiert.", verlust: "Beim Pausieren" },

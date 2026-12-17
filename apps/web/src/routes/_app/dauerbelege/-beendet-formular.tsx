@@ -67,7 +67,8 @@ export function BeendetFormular({
     <form className="card stack" aria-label="Ende verschieben oder Datei hochladen" onSubmit={submit} noValidate>
       <h2 style={{ margin: 0 }}>Ende verschieben</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Die Vorlage bleibt beendet. „Fortsetzen“ im Menü ⋯ nimmt sie danach beim ersten Termin ab heute wieder auf; ändern lässt sie sich erst dann.
+        Die Vorlage bleibt beendet. Hier lassen sich Ende und Datei ändern; alles andere erst nach dem Fortsetzen. „Fortsetzen“ im Menü ⋯ nimmt sie danach beim
+        ersten Termin ab heute wieder auf.
       </p>
       <Field label="Endet nach dem (optional)" className="ek-halb" error={pruefung.error("ende")}>
         {(control) => <DatumFeld {...control} name="ende" value={ende} onChange={setEnde} />}

@@ -167,6 +167,7 @@ describe("Beendete Vorlage ändern und fortsetzen (#3111)", () => {
   it("Block zeigt Ende-Feld, Datei-Feld und Speichern; keinen Fortsetzen-Knopf und kein großes Formular", () => {
     const html = renderDetail();
     expect(html).toContain("Ende verschieben");
+    expect(html).toContain("Ende und Datei ändern; alles andere erst nach dem Fortsetzen");
     expect(html).toContain("Endet nach dem (optional)");
     expect(html).toContain("Vertrag oder Dauerrechnung");
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Speichern<\/button>/);
@@ -183,6 +184,7 @@ describe("Beendete Vorlage ändern und fortsetzen (#3111)", () => {
   it("Beenden-Dialog verweist auf das Fortsetzen statt auf ein Ende", () => {
     expect(BEENDEN_HINWEIS).toContain("Beenden: Es entstehen keine Belege mehr");
     expect(BEENDEN_HINWEIS).toContain("lässt sich fortsetzen");
+    expect(BEENDEN_HINWEIS).toContain("Ende und Datei ändern; alles andere erst nach dem Fortsetzen");
     expect(BEENDEN_HINWEIS).not.toContain("endgültig");
     expect(BEENDEN_HINWEIS).not.toContain("nicht mehr ändern");
   });
