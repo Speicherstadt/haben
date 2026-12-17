@@ -35,8 +35,8 @@ zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz
 - **Bankabruf:** Umsätze holst du über [Enable Banking](installation-anbindungen.md#kontoabruf-enable-banking) mit
   eigenem Zugang, Redirect URL `https://<name>.haben.cloud/api/bank/callback`, oder importierst sie als Datei. Den Abruf
   über FinTS gibt es nur auf dem [eigenen Server](installation-anbindungen.md#kontoabruf-über-fints).
-- **KI-Auslesung:** Optional, mit Claude. Deinen Anthropic-Schlüssel trägst du in den
-  [Einstellungen](einrichtung.md#ki-auslesung-von-belegen) ein.
+- **KI-Auslesung:** Optional, mit Claude oder einem OpenAI-kompatiblen Modell. Deinen Zugang trägst du in den
+  [Einstellungen](einrichtung.md#ki-auslesung-von-belegen) ein; Adressen eigener Dienste müssen öffentlich erreichbar sein.
 - **Alles andere**, von den [ersten Schritten](einrichtung.md) bis zur E-Bilanz, gilt wie beschrieben.
 
 <a id="partnerprogramm"></a>

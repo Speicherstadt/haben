@@ -6,6 +6,7 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
+import { alsVorlageAnlegenMoeglich, buchenHinweis, istVorlagegrundlage } from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
@@ -38,6 +39,7 @@ export function BelegHead({
 }) {
   const { document: doc, navigation } = data;
   const offen = istOffen(data, headState.inhaber);
+  const vorlage = istVorlagegrundlage(data.zustand);
   const bookTitle = useKuerzelText(BUCHEN_KUERZEL);
   const gesperrt = headState.busy || laeuft(doc);
   return (
@@ -54,6 +56,8 @@ export function BelegHead({
             extractionStatus={doc.extractionStatus}
             cancelled={data.cancellation !== null}
             keinBeleg={data.keinBeleg}
+            abgelegtAm={doc.abgelegtAm}
+            inVorlage={data.inVorlage}
             kursMonat={data.kursMonat}
           />
         </div>
@@ -66,7 +70,13 @@ export function BelegHead({
             <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
               Speichern
             </button>
-            <button type="button" className="btn btn-primary" disabled={gesperrt} title={bookTitle} onClick={() => headState.api.current?.book()}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={gesperrt || vorlage}
+              title={buchenHinweis(data.zustand) ?? bookTitle}
+              onClick={() => headState.api.current?.book()}
+            >
               Buchen
             </button>
           </>
@@ -82,6 +92,7 @@ export function BelegHead({
 export function BelegActionBar({ data, headState, preview }: { data: Detail; headState: BelegHeadState; preview: DocumentPreview }) {
   const barPreviewBtn = useRef<HTMLButtonElement>(null);
   const gesperrt = headState.busy || laeuft(data.document);
+  const vorlage = istVorlagegrundlage(data.zustand);
   return (
     <ActionBar>
       <BelegMenu data={data} headState={headState} />
@@ -102,7 +113,13 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
           <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
             Speichern
           </button>
-          <button type="button" className="btn btn-primary" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={gesperrt || vorlage}
+            title={buchenHinweis(data.zustand) ?? undefined}
+            onClick={() => headState.api.current?.book()}
+          >
             Buchen
           </button>
         </>
@@ -114,14 +131,25 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
 /** `⋯` mit allem Seltenen: Anlage, Original, Duplizieren, neu Auslesen und Löschen */
 function BelegMenu({ data, headState }: { data: Detail; headState: BelegHeadState }) {
   const navigate = useNavigate();
-  return <MoreActionsMenu items={belegMenuItems(data, headState, (id) => void navigate({ to: "/anlagen/$id", params: { id } }))} />;
+  return (
+    <MoreActionsMenu
+      items={belegMenuItems(
+        data,
+        headState,
+        (id) => void navigate({ to: "/anlagen/$id", params: { id } }),
+        (id) => void navigate({ to: "/dauerbelege/neu", search: { beleg: id } }),
+      )}
+    />
+  );
 }
 
-export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlage: (id: string) => void): ActionMenuItem[] {
+export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlage: (id: string) => void, zurVorlage: (id: string) => void): ActionMenuItem[] {
   const { document: doc, assetId, aiAvailable } = data;
   const offen = istOffen(data, headState.inhaber);
   const gesperrt = headState.busy || laeuft(doc);
+  const vorlage = istVorlagegrundlage(data.zustand);
   const auslesbar = aiAvailable && doc.mimeType !== "application/xml" && doc.mimeType !== "image/heic";
+  const original = doc.status === "neu" && doc.recurringDocumentId === null;
   return [
     ...(assetId ? [{ key: "anlage", label: "Zur Anlage", onSelect: () => zurAnlage(assetId) }] : []),
     {
@@ -132,8 +160,28 @@ export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlag
     ...(headState.inhaber && !laeuft(doc)
       ? [{ key: "duplizieren", label: "Beleg duplizieren", disabled: headState.duplizieren.busy, onSelect: headState.duplizieren.waehlen }]
       : []),
+    ...(headState.inhaber && alsVorlageAnlegenMoeglich(doc, { angekuendigterAbschlag: data.angekuendigterAbschlag, keinBeleg: data.keinBeleg }, data.vorlagen)
+      ? [{ key: "vorlage", label: "Als Vorlage anlegen", disabled: gesperrt, onSelect: () => zurVorlage(doc.id) }]
+      : []),
+    ...(headState.inhaber && original && !doc.abgelegtAm && !data.inVorlage
+      ? [{ key: "ablegen", label: "Ablegen — kein Buchungsbeleg", disabled: gesperrt, onSelect: () => headState.api.current?.ablegen() }]
+      : []),
+    ...(headState.inhaber && data.zustand === "abgelegt"
+      ? [{ key: "zuruecknehmen", label: "Ablegen rückgängig", disabled: gesperrt, onSelect: () => headState.api.current?.ablegenZuruecknehmen() }]
+      : []),
     ...(offen && auslesbar ? [{ key: "ki", label: "Mit KI neu auslesen", disabled: gesperrt, onSelect: () => headState.api.current?.reextract() }] : []),
-    ...(offen ? [{ key: "loeschen", label: "Löschen", danger: true, trenner: true, disabled: gesperrt, onSelect: () => headState.api.current?.delete() }] : []),
+    ...(offen
+      ? [
+          {
+            key: "loeschen",
+            label: "Löschen",
+            danger: true,
+            trenner: true,
+            disabled: gesperrt || vorlage,
+            onSelect: () => headState.api.current?.delete(),
+          },
+        ]
+      : []),
   ];
 }
 

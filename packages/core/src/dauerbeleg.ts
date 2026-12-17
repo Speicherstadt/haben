@@ -10,7 +10,10 @@ import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
 import { fillPlaceholders, recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
 
-/** aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = endgültig (Enddatum erreicht oder von Hand) */
+/**
+ * aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = gestoppt (Enddatum erreicht oder von Hand). Eine
+ * beendete Vorlage lässt sich fortsetzen und dabei neu starten; ihr Ende und ihre Datei bleiben änderbar (#3111).
+ */
 export const DAUERBELEG_STATUS = {
   aktiv: "aktiv",
   pausiert: "pausiert",
@@ -184,6 +187,17 @@ export function dauerbelegFaellig(termin: string, tage: number): string {
 /** Was gegen die Vorlage spricht; leere Liste = in Ordnung */
 export const EINFUHR_NICHT_AUFTEILEN = "Die Einfuhrumsatzsteuer lässt sich nicht mit anderen Kategorien aufteilen.";
 
+/**
+ * Die Regeln zum Ende (#3111): Ein Ende vor dem nächsten Termin fängt keinen Termin mehr ab, und der Vertragsbeginn darf
+ * nicht nach dem Ende liegen. Für sich prüfbar, weil eine beendete Vorlage ihr Ende ändert, ohne die übrige Vorlage anzufassen.
+ */
+export function dauerbelegEndeProbleme(vorlage: { nextDate: string; startDate?: string | null; endDate: string | null }): string[] {
+  const probleme: string[] = [];
+  if (vorlage.endDate && vorlage.endDate < vorlage.nextDate) probleme.push("Das Ende liegt vor dem nächsten Termin.");
+  if (vorlage.startDate && vorlage.endDate && vorlage.startDate > vorlage.endDate) probleme.push("Der Vertragsbeginn liegt nach dem Ende.");
+  return probleme;
+}
+
 export function dauerbelegProbleme(vorlage: {
   nextDate: string;
   /** Vertragsbeginn (gilt ab), optional; steuert den Lauf nicht (#3274) */
@@ -195,9 +209,7 @@ export function dauerbelegProbleme(vorlage: {
   /** Das Dokument nennt nur Endbetrag und Steuersatz, höchstens 250 € je Termin: Kleinbetragsrechnung (#1101) */
   kleinbetrag: boolean;
 }): string[] {
-  const probleme: string[] = [];
-  if (vorlage.endDate && vorlage.endDate < vorlage.nextDate) probleme.push("Das Ende liegt vor dem nächsten Termin.");
-  if (vorlage.startDate && vorlage.endDate && vorlage.startDate > vorlage.endDate) probleme.push("Der Vertragsbeginn liegt nach dem Ende.");
+  const probleme = dauerbelegEndeProbleme(vorlage);
   // Welche Kategorie kein Dauerbeleg sein kann, sagt der Steckbrief (kontenplan.ts); heute nur das Anlagegut
   if (vorlage.amounts.some((a) => a.category === "anlage")) probleme.push("Anlagegüter werden nicht als Dauerbeleg erfasst, sondern einzeln mit Abschreibung.");
   else if (

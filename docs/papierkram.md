@@ -1,15 +1,17 @@
 ---
-title: Umzug aus Papierkram über den Jahres-Export
-description: >-
-  Jahres-ZIP aus Papierkram: Kontakte, Rechnungen, Belege, Zahlungen, Angebote, Lieferscheine,
-  Mahnungen, Zeiteinträge, Artikel, Kontoumsätze (Archiv) und PDFs; Testlauf, Mehrjahres-Import und Grenzen.
+title: Umzug aus Papierkram
+description: Kontakte, Belege und Bankumsätze aus Papierkram per Jahres-ZIP oder API sichern und abgleichen.
 ---
 
 # Umzug aus Papierkram
 
-Diese Seite beschreibt nur den **Jahres-ZIP** (CSV + PDFs) — ohne API-Schlüssel. Der Umzug über die Papierkram-API ist eine **eigene Funktion** (eigenes Issue), nicht Teil dieses Exports. Den allgemeinen Ablauf (Stichtag, offene Posten, Exporte, Abgleich) beschreibt [Umzug nach Haben](umzug.md). Hier: Format, Erkennung und Abbildung.
+Wähle unter **Archiv › Umzug** den [Jahres-Export](#jahres-export) oder den [Abruf per API](#abruf-per-api). Importiere die Belege eines Jahres über einen der beiden Wege. Haben führt API und ZIP unter eigener Herkunft. Ein gemischter Import kann dieselben Belege zweimal zählen. Der **Abgleich je Jahr** bleibt dann offen. Vergleiche die Summen mit den Originalunterlagen und nutze die ZIP nach einem API-Abruf zum Nachtragen fehlender Originale.
 
-Unter **Archiv › Umzug** → **Bisherige Buchhaltung** → **Papierkram-Export**.
+Den Stichtag, offene Posten und ergänzende Exporte behandelt [Umzug nach Haben](umzug.md).
+
+## Jahres-Export
+
+Wähle unter **Bisherige Buchhaltung** die Quelle **Papierkram-Export**. Du brauchst dafür keinen API-Schlüssel.
 
 Export in Papierkram: **Einstellungen › Export** (eine ZIP je Geschäftsjahr). [Datenexport aus Papierkram](https://www.papierkram.de/hilfe/datenexport/)
 
@@ -93,11 +95,11 @@ Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferant
 
 ### Kontoumsätze
 
-Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
+Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
 
 ### Zeiteinträge {#zeiteintraege}
 
-Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
+Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Haben zwei Zeilen einer Datei dieselbe Kennung (etwa gleiche Zeit mit anderer `Aufgabe` oder `Dienstleistung`), bekommt die zweite und jede weitere Zeile eine laufende Nummer angehängt (`…-2`, `…-3`), und der Testlauf nennt ihre Zahl; ein zweiter Import trifft dieselben Einträge wieder. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
 
 ### Artikel {#artikel}
 
@@ -151,11 +153,37 @@ Nur Posten ohne Blocker übernehmen. Zeiteinträge unter Leistungen prüfen (CSV
 | --- | --- |
 | SEPA-Mandate | manuell / später |
 | Live-Bankabgleich (Abruf, CAMT/CSV) | [Bank](bank.md); Kontoumsätze aus dem ZIP sind nur Archiv |
-| Auftragsbestätigungen | nicht im Jahres-ZIP; ggf. später über API |
-| Positionszeilen zu Rechnungen/Belegen | nur Summen im CSV; Original-PDF |
+| Auftragsbestätigungen | außerhalb dieses Umzugs sichern |
+| Positionszeilen zu Rechnungen/Belegen | Original-PDF, beim API-Abruf auch vorhandene Quellpositionen |
 | DATEV-/GoBD-Stapel, ELSTER, Kontoauszüge | [Exporte ablegen](umzug.md#schritt-4-exporte-ablegen) |
-| Abruf über die Papierkram-API | eigene Funktion, nicht dieser ZIP-Umzug |
 
-Die Quelle ist **kein** reines Archiv wie der sevDesk-Export: offene Beträge aus Zahlungsstand gehen in Schritt 3.
+Beim Jahres-Export kommen offene Beträge aus dem Zahlungsstand in Schritt 3 zur Prüfung.
 
 Vor der Kündigung: [Checkliste](umzug.md#vor-der-kündigung).
+
+## Abruf per API
+
+1. Öffne in Haben **Archiv › Umzug** und wähle **Papierkram (API)**.
+2. Gib die Subdomain und den API-Schlüssel deines Papierkram-Kontos ein. Bei `firma.papierkram.de` ist die Subdomain `firma`. Prüfe und speichere den Zugang. Haben liest die Daten aus Papierkram. [API-Hilfe von Papierkram](https://www.papierkram.de/hilfe/api/)
+3. Starte den Abruf. Der Fortschritt zeigt die Zahl der archivierten Angebote und Bankumsätze sowie offene Punkte. Ist das API-Monatskontingent ausgeschöpft, starte den Abruf erneut, sobald wieder Kontingent verfügbar ist. Haben erkennt bereits archivierte Einträge wieder.
+4. Ergänze die Buchungs- und Steuerexporte sowie die Kontoauszüge und vergleiche die Daten je Jahr mit Papierkram.
+
+Kontakte findest du unter **Kontakte**, Ausgangsrechnungen und Eingangsbelege im **Archiv**, Angebote unter **Auftragsdokumente**. Die Bankumsätze des Altbestands liegen im Jahresarchiv unter `lexoffice/bankumsaetze.csv`. Tage, für die Haben das Konto bereits selbst führt, stehen im Bankteil des Jahresarchivs.
+
+Öffne unter **Archiv › Belege** einen Papierkram-Ausgabebeleg. Unter **Positionen aus Papierkram** siehst du die Bezeichnung, die Quellkategorie, den Steuersatz und den Bruttobetrag je Position, soweit sie vorliegen.
+
+### Originaldateien und Zahlungen prüfen
+
+Lade in Papierkram unter **Einstellungen › Export** die Jahres-ZIP herunter und prüfe fehlende Originaldateien und Anhänge daran. Haben übernimmt aus dem API-Abruf keine laufenden offenen Posten. Wenn du sie übernimmst, braucht jede Zahlung einen Nachweis mit Datum, Betrag und Bezug zum Beleg. Prüfe dafür die Zahlungsbuchungen im Bank- oder Kassenkontenblatt. Fasst das Kontenblatt mehrere Zahlungen zusammen, prüfe die einzelnen Zahlungen anhand der Originalunterlagen. [Datenexport aus Papierkram](https://www.papierkram.de/hilfe/datenexport/) · [Kontenblätter aus Papierkram exportieren](https://www.papierkram.de/hilfe/summen-und-saldenliste/#kontenblatter-exportieren)
+
+Wenn ein Abruf fehlgeschlagen ist oder Originalanhänge zu prüfen sind, öffne den Papierkram-Beleg unter **Archiv › Belege**. Entpacke die Jahres-ZIP und wähle unter **Dateistand** die passende **Originaldatei**. Mit **Dateistand speichern** ergänzt du jeweils eine Datei bis 20 MB. Der automatische PDF-Abruf hat dieselbe Grenze. Sichere größere Originaldateien aus der Jahres-ZIP in deinem eigenen Archiv.
+
+Für den Abschluss braucht eine Ausgangsrechnung ihr Original-PDF. Bei einem Eingangsbeleg genügt als Original auch ein Bild oder eine lesbare E-Rechnungs-XML. Markiere **Alle Originaldateien mit Papierkram abgeglichen** nach der Sichtprüfung und speichere den Dateistand. Bereits vorhandene Dateien musst du dabei nicht erneut hochladen. Der Dateiverlauf hält die Bestätigung mit Namen und Zeitpunkt fest.
+
+### Laufender Bankabgleich
+
+Im **Abgleich je Jahr** siehst du die archivierten Bewegungen pro Quellkonto und Währung. Vergleiche Anzahl, Zuflüsse und Abflüsse mit deinen Unterlagen. Die Summen sind Bewegungen im Archiv und kein Kontostand oder Vollständigkeitsnachweis.
+
+Für den laufenden Abgleich wählst du in Haben unter **Bank** das entsprechende Konto und importierst einen Originalauszug der Bank, möglichst CAMT.053. Prüfe, dass der Zeitraum zusammenhängend ist und sich mit bereits importierten Auszügen nicht überschneidet. Vor dem ersten automatischen Abruf wählst du unter **Umsätze abrufen ab** den Tag nach dem letzten Tag, den der importierte Auszug abdeckt. [Bankimport in Haben](bank.md#so-gehst-du-vor) · [Beginn des Bankabrufs](bank.md#welche-umsätze-abgerufen-werden)
+
+Stelle Papierkram erst ab, wenn du die Originale, den Bankbestand und die weitere Bearbeitung der offenen Posten geprüft hast.
