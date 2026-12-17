@@ -28,7 +28,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
  *
  * Es gelten die Grenzen der eigenen Korrektur (reductionProblem): nicht unter 0, eine unbezahlte Rechnung nicht ganz
  * aufheben, höchstens bis auf einen ausgebuchten Teil. Die Steuerbehandlung ist die der Rechnung, nicht die am Tag der
- * Korrektur (Abschn. 19.7 Abs. 3 UStAE), die Steuer je Satz die aus dem Gesamtstand (#2079).
+ * Korrektur (§ 17 Abs. 1 Satz 1, § 19 Abs. 1 UStG, Abschn. 19.7 Abs. 3 UStAE), die Steuer je Satz die aus dem Gesamtstand (#2079).
  *
  * Quellen: Änderung der Bemessungsgrundlage nach § 17 Abs. 1 UStG (im Zeitraum der Änderung, bei schon vereinnahmtem
  * Entgelt mit der Rückzahlung), vorausgegangene Rechnung BG-3 nach EN 16931, Aufbewahrung in der ausgestellten Form nach
