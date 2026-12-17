@@ -61,6 +61,8 @@ export interface JournalZeile {
   taxCode: string | null;
   /** Bemessungsgrundlage, wenn sie nicht der Betrag der Zeile ist (Ist-Versteuerung an der Zahlung), mit Vorzeichen: positiv erhöht die Kennzahl */
   basis?: Cents | null;
+  /** KOST1 der Zeile (#484): Die Auswertung je Betrieb gruppiert danach, die Kennzahlen insgesamt ändert sie nicht */
+  kost1?: string | null;
 }
 
 /** Welche Seite eine Kennzahl erhöht: Umsätze und geschuldete Steuer im Haben, Vorsteuer und Bezüge im Soll */
@@ -211,27 +213,45 @@ export function bemessungAnZahlungen(
 }
 
 /**
- * Summe der Kennzahlen über die Buchungen eines Zeitraums, je Buchung ihre Zeilen. Bei Ist-Versteuerung zählt wie bei
+ * Summe der Kennzahlen über die Buchungen eines Zeitraums, je Buchung ihre Zeilen, nach `gruppe` der Zeile getrennt (#484:
+ * die KOST1 einer Zeile bestimmt ihren Betrieb). Bei Ist-Versteuerung zählt wie bei
  * DATEV ein Verkauf auf Ziel (Buchung mit dem Forderungskonto oder einem Debitor aus einem Belegimport, #2777, also
  * Rechnung, Storno, Skonto, Forderungsausfall) mit seiner Bemessungsgrundlage noch nicht; erst die Zahlung meldet sie mit
  * der Bemessungsgrundlage an ihren Zeilen (`basis`, seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe
  * direkt über Bank oder Kasse zählen sofort. Eine Umbuchung der Steuersalden auf die Verrechnungskonten, etwa auf
- * „Umsatzsteuer laufendes Jahr“ im Abschluss, meldet nichts (istUstVerrechnung, #2647).
+ * „Umsatzsteuer laufendes Jahr“ im Abschluss, meldet nichts (istUstVerrechnung, #2647). Ob eine Buchung auf Ziel läuft oder
+ * eine Verrechnung ist, gilt je Buchung, nie je Gruppe; so ist die Summe über alle Gruppen genau `kennzahlenAusJournal`.
+ * Eine Gruppe erscheint nur, wenn eine ihrer Zeilen in eine Kennzahl zählt.
  */
-export function kennzahlenAusJournal(
+export function kennzahlenAusJournalJeGruppe<K>(
   kontenrahmen: Kontenrahmen,
   versteuerung: Versteuerung,
   buchungen: readonly (readonly JournalZeile[])[],
-): JournalKennzahlen {
-  const summe = leereJournalKennzahlen();
+  gruppe: (zeile: JournalZeile) => K,
+): Map<K, JournalKennzahlen> {
+  const summen = new Map<K, JournalKennzahlen>();
   for (const zeilen of buchungen) {
     if (istUstVerrechnung(kontenrahmen, zeilen)) continue;
     const aufZiel = versteuerung === "ist" && zeilen.some((z) => istForderungskonto(kontenrahmen, z.account));
     for (const zeile of zeilen) {
       // Eine ausdrückliche Bemessungsgrundlage (an der Zahlung) zählt immer
-      for (const { feld, betrag } of kennzahlenDerZeile(kontenrahmen, zeile))
-        if (zeile.basis != null || !(aufZiel && IST_NACH_ZAHLUNG.has(feld))) summe[feld] += betrag;
+      for (const { feld, betrag } of kennzahlenDerZeile(kontenrahmen, zeile)) {
+        if (zeile.basis == null && aufZiel && IST_NACH_ZAHLUNG.has(feld)) continue;
+        const g = gruppe(zeile);
+        let summe = summen.get(g);
+        if (!summe) summen.set(g, (summe = leereJournalKennzahlen()));
+        summe[feld] += betrag;
+      }
     }
   }
-  return summe;
+  return summen;
+}
+
+/** Summe der Kennzahlen über die Buchungen eines Zeitraums (kennzahlenAusJournalJeGruppe mit einer einzigen Gruppe) */
+export function kennzahlenAusJournal(
+  kontenrahmen: Kontenrahmen,
+  versteuerung: Versteuerung,
+  buchungen: readonly (readonly JournalZeile[])[],
+): JournalKennzahlen {
+  return kennzahlenAusJournalJeGruppe(kontenrahmen, versteuerung, buchungen, () => 0).get(0) ?? leereJournalKennzahlen();
 }
