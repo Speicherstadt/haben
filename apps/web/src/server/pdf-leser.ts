@@ -33,8 +33,9 @@ export function pdfLeser() {
  * laufende und wartende Auftrag hielte ihn sonst am Leben, bis zur Zeitgrenze des Lesers je Auftrag.
  */
 export function schliessePdfLeser(): void {
-  prozessweit[LESER]?.ende.abort();
+  // Ein einzelner Abbruch würde den nächsten Dateiabruf starten. Deshalb zuerst die Warteschlange leeren.
   prozessweit[LESER]?.leser.close();
+  prozessweit[LESER]?.ende.abort();
   delete prozessweit[LESER];
 }
 
