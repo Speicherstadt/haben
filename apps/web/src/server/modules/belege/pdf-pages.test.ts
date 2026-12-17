@@ -1,4 +1,3 @@
-import { PdfError } from "@speicherstadt/pdf";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
 import { pdfToPageImages } from "./pdf-pages.ts";
@@ -10,6 +9,13 @@ afterAll(schliesseBelegseiten);
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+/** Im Produktivbetrieb können Leser und KI-Auslesung aus verschiedenen Server-Bundles kommen. */
+async function leserFehler(code: "timeout" | "busy") {
+  vi.resetModules();
+  const { PdfError } = await import("@speicherstadt/pdf");
+  return new PdfError(code);
+}
 
 function pruefePng(bild: Uint8Array, breite: number, hoehe: number) {
   const png = Buffer.from(bild);
@@ -74,12 +80,12 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
   });
 
   it("meldet auch das eigene Zeitlimit des Lesers beim Rendern einer Seite", async () => {
-    vi.spyOn(pdfDienst().leser, "pageImage").mockRejectedValueOnce(new PdfError("timeout"));
+    vi.spyOn(pdfDienst().leser, "pageImage").mockRejectedValueOnce(await leserFehler("timeout"));
     await expect(pdfToPageImages(textPdf(["Test"]), 1)).rejects.toMatchObject({ reason: "pdf-zeitueberschreitung" });
   });
 
   it("bittet bei voller Warteschlange um einen späteren Versuch", async () => {
-    vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(new PdfError("busy"));
+    vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(await leserFehler("busy"));
     await expect(pdfToPageImages(textPdf(["Rechnung"]), 1)).rejects.toMatchObject({
       reason: "pdf-ausgelastet",
       message: expect.stringMatching(/später erneut/),
