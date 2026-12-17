@@ -3592,6 +3592,20 @@
       "when": 1797440796741,
       "tag": "0512_dauerbeleg_vertragsbeginn",
       "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1797470634268,
+      "tag": "0513_invoice_post_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1797470636866,
+      "tag": "0514_invoice_post_attachments_trigger",
+      "breakpoints": true
     }
   ]
 }
