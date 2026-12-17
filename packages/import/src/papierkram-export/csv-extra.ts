@@ -226,10 +226,10 @@ export function readMahnungenCsv(bytes: Uint8Array): MahnungCsvRow[] {
 }
 
 /**
- * Liest Kontoumsätze.csv (auch ohne Umlaut im Dateinamen). Zeilen ohne Datum (Papierkram exportiert so von Hand
- * zugeordnete Zahlungen auf dem Konto „Standard“, #3231) werden ausgelassen und gezählt.
+ * Liest Kontoumsätze.csv (auch ohne Umlaut im Dateinamen). Ohne Buchungsdatum gilt die Valuta; fehlt auch die, wird
+ * die Zeile ausgelassen und gezählt (Papierkram exportiert so von Hand zugeordnete Zahlungen, #3231).
  */
-export function readKontoumsaetzeCsv(bytes: Uint8Array): { rows: PapierkramExportBankRow[]; ohneDatum: number } {
+export function readKontoumsaetzeCsv(bytes: Uint8Array): { rows: PapierkramExportBankRow[]; skippedWithoutDate: number } {
   const { header, rows } = rowsOf(bytes, "Kontoumsätze.csv");
   const status = requireColumn(header, ["Status"], "Kontoumsätze.csv");
   const amount = requireColumn(header, ["Zahlungswert"], "Kontoumsätze.csv");
@@ -240,14 +240,14 @@ export function readKontoumsaetzeCsv(bytes: Uint8Array): { rows: PapierkramExpor
   const counterpartyName = indexOf(header, ["Absender-Name"]);
   const counterpartyIban = indexOf(header, ["Absender-IBAN"]);
   const accountId = requireColumn(header, ["Bankverbindung-ID", "Bankverbindung ID"], "Kontoumsätze.csv");
-  const datumSpalte = requireColumn(header, ["Buchungsdatum"], "Kontoumsätze.csv");
+  const bookingDateColumn = requireColumn(header, ["Buchungsdatum"], "Kontoumsätze.csv");
   const valueDate = indexOf(header, ["Valuta"]);
   const balanceAt = indexOf(header, ["Saldo-Zeitpunkt"]);
   const importedAt = indexOf(header, ["Importierungsdatum"]);
   const parsed = rows.flatMap((row, i): PapierkramExportBankRow[] => {
     const where = `Kontoumsätze.csv Zeile ${i + 2}`;
-    const datum = dateOf(cell(row, datumSpalte), where, false);
-    if (!datum) return [];
+    const bookingDate = dateOf(cell(row, bookingDateColumn), where, false) ?? (valueDate >= 0 ? dateOf(cell(row, valueDate), where, false) : null);
+    if (!bookingDate) return [];
     return [
       {
         status: cell(row, status),
@@ -259,7 +259,7 @@ export function readKontoumsaetzeCsv(bytes: Uint8Array): { rows: PapierkramExpor
         counterpartyName: counterpartyName >= 0 ? cell(row, counterpartyName) : "",
         counterpartyIban: counterpartyIban >= 0 ? cell(row, counterpartyIban) : "",
         accountId: cell(row, accountId),
-        date: datum,
+        date: bookingDate,
         valueDate: valueDate >= 0 ? dateOf(cell(row, valueDate), where, false) : null,
         balanceAt: balanceAt >= 0 ? cell(row, balanceAt) : "",
         importedAt: importedAt >= 0 ? cell(row, importedAt) : "",
@@ -267,5 +267,5 @@ export function readKontoumsaetzeCsv(bytes: Uint8Array): { rows: PapierkramExpor
       },
     ];
   });
-  return { rows: parsed, ohneDatum: rows.length - parsed.length };
+  return { rows: parsed, skippedWithoutDate: rows.length - parsed.length };
 }

@@ -93,7 +93,7 @@ Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferant
 
 ### Kontoumsätze
 
-Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
+Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
 
 ### Zeiteinträge {#zeiteintraege}
 

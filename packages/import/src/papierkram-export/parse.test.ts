@@ -91,8 +91,8 @@ describe("Papierkram-Export CSV", () => {
     const accounts = readBankverbindungenCsv(fixture("Bankverbindungen.csv"));
     expect(accounts).toHaveLength(2);
     expect(accounts[0]).toMatchObject({ id: "11", name: "Musterbank Geschäft", iban: "DE89370400440532013000" });
-    const { rows, ohneDatum } = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
-    expect(ohneDatum).toBe(0);
+    const { rows, skippedWithoutDate } = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    expect(skippedWithoutDate).toBe(0);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ accountId: "14", amount: -1407, date: "2023-09-08", instref: "PK-REF-1" });
     const mapped = mapPapierkramBankTransactions(rows, accounts);
@@ -106,19 +106,34 @@ describe("Papierkram-Export CSV", () => {
     expect(mapped.find((t) => t.accountId === "11" && t.amount === 12_000)?.accountIban).toBe("DE89370400440532013000");
   });
 
-  it("lässt Kontoumsätze ohne Datum aus und zählt sie (#3231)", () => {
+  it("nimmt ohne Buchungsdatum die Valuta und lässt Zeilen ohne beides aus (#3231)", () => {
     const csv = strToU8(
       [
-        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum",
-        "partially_cleared;123,45;EUR;2;",
-        "cleared;10,00;EUR;2;01.03.2026",
-        "cleared;5,00;EUR;2;",
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Valuta",
+        "partially_cleared;123,45;EUR;2;;",
+        "cleared;10,00;EUR;2;;01.03.2026",
+        "cleared;5,00;EUR;2;02.03.2026;",
       ].join("\n"),
     );
-    const { rows, ohneDatum } = readKontoumsaetzeCsv(csv);
-    expect(ohneDatum).toBe(2);
-    expect(rows).toHaveLength(1);
+    const { rows, skippedWithoutDate } = readKontoumsaetzeCsv(csv);
+    expect(skippedWithoutDate).toBe(1);
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ accountId: "2", amount: 1000, date: "2026-03-01" });
+    expect(rows[1]).toMatchObject({ accountId: "2", amount: 500, date: "2026-03-02" });
+  });
+
+  it("meldet die Zahl der Kontoumsätze ohne Datum im Testlauf (#3231)", () => {
+    const umsaetze = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Valuta",
+        "cleared;10,00;EUR;2;01.03.2026;",
+        "cleared;5,00;EUR;2;02.03.2026;",
+        "cleared;3,00;EUR;2;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Kontoumsaetze.csv": umsaetze }));
+    expect(preview.bankTransactions).toHaveLength(2);
+    expect(preview.warnings).toContain("1 Kontoumsatz/Kontoumsätze ohne Datum ausgelassen.");
   });
 
   it("liest Zahlungseingänge mit ISO-Datum und Belegbezug", () => {
