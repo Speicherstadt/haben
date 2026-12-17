@@ -14,6 +14,7 @@ vi.mock("../../../server/functions/dauerbelege.ts", () => ({
   getDauerbelegForm: vi.fn(),
   saveDauerbeleg: vi.fn(),
   changeDauerbelegStatus: vi.fn(),
+  changeBeendetenDauerbeleg: vi.fn(),
   removeDauerbeleg: vi.fn(),
   runDauerbelegeNow: vi.fn(),
 }));
@@ -34,7 +35,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import type { getDauerbelegDetail } from "../../../server/functions/dauerbelege.ts";
-import { useDauerbelegKopf } from "./-dauerbeleg-kopf.tsx";
+import { BEENDEN_HINWEIS, kopfMenue, useDauerbelegKopf } from "./-dauerbeleg-kopf.tsx";
 import { Route as DetailRoute } from "./$id.tsx";
 import { Route as ListRoute } from "./index.tsx";
 
@@ -148,5 +149,43 @@ describe("Vertragszeitraum im Seitenkopf und in der Liste (#3274)", () => {
     const html = renderListe();
     expect(html).toContain("Testvorlage Miete");
     expect(html).toContain("gilt ab 01.03.2026 bis 31.12.2026");
+  });
+});
+
+describe("Beendete Vorlage ändern und fortsetzen (#3111)", () => {
+  beforeEach(() => {
+    state.data = { ...detail(vorlage()), sevdesk: { id: "4711", hinweise: [] } };
+  });
+
+  it("Menü bei beendet zeigt Fortsetzen und Löschen, nicht Pausieren oder Beenden", () => {
+    expect(kopfMenue("beendet", true)).toEqual(["fortsetzen", "loeschen"]);
+    expect(kopfMenue("beendet", false)).toEqual(["fortsetzen"]);
+    expect(kopfMenue("aktiv", true)).toEqual(["pausieren", "beenden", "loeschen"]);
+    expect(kopfMenue("pausiert", true)).toEqual(["fortsetzen", "beenden", "loeschen"]);
+  });
+
+  it("Block zeigt Ende-Feld, Datei-Feld und Speichern; keinen Fortsetzen-Knopf und kein großes Formular", () => {
+    const html = renderDetail();
+    expect(html).toContain("Ende verschieben");
+    expect(html).toContain("Ende und Datei ändern; alles andere erst nach dem Fortsetzen");
+    expect(html).toContain("Endet nach dem (optional)");
+    expect(html).toContain("Vertrag oder Dauerrechnung");
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Speichern<\/button>/);
+    expect(html).not.toContain(">Fortsetzen</button>");
+    expect(html).not.toContain('id="dauerbeleg-form"');
+  });
+
+  it("Statustext nennt das Fortsetzen, und der Hinweis vor dem Fortsetzen steht auch bei beendet da", () => {
+    const html = renderDetail();
+    expect(html).toContain("Fortsetzen nimmt die Vorlage wieder auf.");
+    expect(html).toContain("Prüfe die Angaben, bevor du fortsetzt.");
+  });
+
+  it("Beenden-Dialog verweist auf das Fortsetzen statt auf ein Ende", () => {
+    expect(BEENDEN_HINWEIS).toContain("Beenden: Es entstehen keine Belege mehr");
+    expect(BEENDEN_HINWEIS).toContain("lässt sich fortsetzen");
+    expect(BEENDEN_HINWEIS).toContain("Ende und Datei ändern; alles andere erst nach dem Fortsetzen");
+    expect(BEENDEN_HINWEIS).not.toContain("endgültig");
+    expect(BEENDEN_HINWEIS).not.toContain("nicht mehr ändern");
   });
 });

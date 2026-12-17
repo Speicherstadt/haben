@@ -25,6 +25,7 @@ function dkbCsv(rows: string[][]) {
 
 describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
   let dauer: typeof import("./dauerbelege.ts");
+  let ende: typeof import("./dauerbeleg-beendet.ts");
   let lauf: typeof import("./dauerbelege-lauf.ts");
   let documents: typeof import("./documents.ts");
   let bank: typeof import("../bank/index.ts");
@@ -35,6 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     dauer = await import("./dauerbelege.ts");
+    ende = await import("./dauerbeleg-beendet.ts");
     lauf = await import("./dauerbelege-lauf.ts");
     documents = await import("./documents.ts");
     bank = await import("../bank/index.ts");
@@ -384,9 +386,16 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
 
     await dauer.setDauerbelegStatus(actor, vorlage.id, "beenden", "2026-10-02");
     expect(await lauf.runDueDauerbelege("2026-12-15")).toEqual({ created: 0, errors: [] });
-    // Beenden ist endgültig (#308): kein Ändern, kein Fortsetzen
+    // Beenden ist nicht endgültig (#3111): Ändern bleibt gesperrt, Fortsetzen nimmt die Vorlage wieder auf, und Termine
+    // zwischen Beenden und Fortsetzen entstehen nicht
     await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete(), null)).rejects.toThrow("beendet");
-    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-15")).rejects.toThrow("beendet");
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "pausieren", "2026-12-15")).rejects.toThrow("beendet");
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "beenden", "2026-12-15")).rejects.toThrow("beendet");
+    const wieder = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-15");
+    expect({ status: wieder.status, nextDate: wieder.nextDate }).toEqual({ status: "aktiv", nextDate: "2027-01-01" });
+    expect(await lauf.runDueDauerbelege("2026-12-31")).toEqual({ created: 0, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-06-01", "2026-10-01"]);
+    expect((await dauer.updateDauerbeleg(actor, vorlage.id, miete({ name: "Büromiete neu", nextDate: "2027-01-01" }), null)).name).toBe("Büromiete neu");
 
     // Mit Enddatum: der letzte Termin am Ende, danach beendet
     const befristet = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
@@ -405,6 +414,80 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     await dauer.updateDauerbeleg(actor, pausiert.id, miete({ name: "Lager", nextDate: "2026-09-01", endDate: "2026-12-31" }), null);
     const weiter = await dauer.setDauerbelegStatus(actor, pausiert.id, "fortsetzen", "2026-09-02");
     expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-10-01" });
+  });
+
+  it("Fortsetzen einer über „Endet nach dem“ beendeten Vorlage: Ende zuerst verschieben, Termine dazwischen entstehen nicht (#3111)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
+    expect(await lauf.runDueDauerbelege("2026-12-01")).toEqual({ created: 2, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-09-15", "2026-10-15"]);
+    const [stand] = await sql`select status, next_date::text, end_date::text from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...stand }).toEqual({ status: "beendet", next_date: "2026-11-15", end_date: "2026-10-15" });
+    // Ohne verschobenes Ende bliebe der nächste Termin hinter dem Ende: Fortsetzen meldet es, die Vorlage bleibt beendet
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01")).rejects.toThrow("Endet nach dem");
+    const [noch] = await sql`select status, next_date::text from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...noch }).toEqual({ status: "beendet", next_date: "2026-11-15" });
+    // Ende verschieben, dann fortsetzen: nächster Termin ist der erste ab heute, die Termine dazwischen (11-15) entstehen nicht
+    await ende.beendetAendern(actor, vorlage.id, { endDate: "2027-03-31" });
+    const weiter = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01");
+    expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-12-15" });
+    expect(await lauf.runDueDauerbelege("2026-12-15")).toEqual({ created: 1, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-09-15", "2026-10-15", "2026-12-15"]);
+  });
+
+  it("beendetAendern: bei beendet lassen sich nur Ende und Datei ändern; eine Datei allein scheitert nicht am Ende (#3111)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
+    await lauf.runDueDauerbelege("2026-12-01");
+    // Bei aktiv ist die Funktion gesperrt, ebenso das volle Ändern einer beendeten Vorlage
+    const offen = await dauer.createDauerbeleg(actor, miete({ name: "Offen", nextDate: "2026-12-15" }), vertrag("Offen"));
+    await expect(ende.beendetAendern(actor, offen.id, { endDate: "2027-01-31" })).rejects.toThrow("Nur ein beendeter Dauerbeleg lässt sich so ändern.");
+    await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete({ name: "Leasing" }), null)).rejects.toThrow("beendet");
+
+    // Ende vor dem nächsten Termin und Vertragsbeginn nach dem Ende werden abgewiesen
+    await expect(ende.beendetAendern(actor, vorlage.id, { endDate: "2026-10-01" })).rejects.toThrow("Das Ende liegt vor dem nächsten Termin.");
+    const [unveraendert] = await sql`select status, end_date::text from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...unveraendert }).toEqual({ status: "beendet", end_date: "2026-10-15" });
+
+    // Datei allein (ohne endDate) bei der über „Endet nach dem“ beendeten Vorlage, deren nextDate hinter dem Ende steht
+    const ohneDatei =
+      await sql`update recurring_documents set sha256 = null, filename = null, mime_type = null, size = null where id = ${vorlage.id} returning id`;
+    expect(ohneDatei).toHaveLength(1);
+    const mitDatei = await ende.beendetAendern(actor, vorlage.id, { file: vertrag("Nachtrag Leasing") });
+    expect(mitDatei.sha256).toEqual(expect.any(String));
+    expect(mitDatei.endDate).toBe("2026-10-15");
+    // Dasselbe Ende noch einmal mitgegeben und dazu eine neue Datei: unverändertes Ende wird nicht gegen nextDate geprüft
+    const nachtrag = await ende.beendetAendern(actor, vorlage.id, { endDate: "2026-10-15", file: vertrag("Zweiter Nachtrag") });
+    expect(nachtrag.sha256).not.toBe(mitDatei.sha256);
+
+    // Vertragsbeginn nach dem Ende: abgewiesen, auch wenn das Ende hinter dem nächsten Termin liegt
+    const frueh = await dauer.createDauerbeleg(actor, miete({ name: "Beginn", nextDate: "2026-09-15", startDate: "2026-12-01" }), vertrag("Beginn"));
+    await dauer.setDauerbelegStatus(actor, frueh.id, "beenden", "2026-09-01");
+    await expect(ende.beendetAendern(actor, frueh.id, { endDate: "2026-11-01" })).rejects.toThrow("Der Vertragsbeginn liegt nach dem Ende.");
+
+    // Ende setzen und leeren (unbefristet) ist erlaubt; ohne neues Ende und ohne Datei gibt es nichts zu tun
+    expect((await ende.beendetAendern(actor, frueh.id, { endDate: "2026-12-01" })).endDate).toBe("2026-12-01");
+    expect((await ende.beendetAendern(actor, frueh.id, { endDate: null })).endDate).toBeNull();
+    await expect(ende.beendetAendern(actor, frueh.id, { endDate: null })).rejects.toThrow("Verschiebe das Ende oder lade eine Datei hoch.");
+    await expect(ende.beendetAendern(actor, frueh.id, {})).rejects.toThrow("Verschiebe das Ende oder lade eine Datei hoch.");
+  });
+
+  it("Fortsetzen einer beendeten Vorlage ohne Datei braucht erst die Datei; Upload im beendet-Block macht sie fortsetzbar (#3111)", async () => {
+    await reset();
+    // Aus sevDesk übernommen und beendet: keine Datei, nextDate steht auf dem Termin nach dem Ende
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ name: "Ohne Datei", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Erst"));
+    await lauf.runDueDauerbelege("2026-12-01");
+    await sql`update recurring_documents set sha256 = null, filename = null, mime_type = null, size = null where id = ${vorlage.id}`;
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01")).rejects.toThrow(
+      "Lade zuerst den Vertrag oder die Dauerrechnung hoch.",
+    );
+    // Datei allein im Block hochladen, dann Ende verschieben und fortsetzen
+    const mitDatei = await ende.beendetAendern(actor, vorlage.id, { file: vertrag("Nachtrag ohne Datei") });
+    expect(mitDatei.sha256).toEqual(expect.any(String));
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01")).rejects.toThrow("Endet nach dem");
+    await ende.beendetAendern(actor, vorlage.id, { endDate: "2027-01-31" });
+    const weiter = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01");
+    expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-12-15" });
   });
 
   it("Vorsteuer nur mit Dokument mit Steuerausweis, sonst 0 %", async () => {
