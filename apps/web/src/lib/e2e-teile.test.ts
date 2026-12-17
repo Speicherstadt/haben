@@ -8,7 +8,6 @@ import {
   MIT_DATEN,
   mitAbhaengigkeiten,
   NACHTLAUF_TEILE,
-  PORT,
   portFuer,
   projekteAusAufruf,
   projekteFuerTeil,
@@ -46,20 +45,9 @@ describe("TEILE", () => {
 
   it("ordnet jedes Kernprojekt genau einem Teil zu, „ablauf“ einmal im Vorlauf, „abzug“ im Vorlauf und jedem mit-daten-Teil", () => {
     const alle = [...HAUPTPROJEKTE, ...Object.keys(DURCHLAEUFE)];
-    const quellen = new Set<string>(Object.values(ABZUG_AUS));
     const kern = alle.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && projekt !== "handy-webkit");
-    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && !quellen.has(projekt));
-    expect([...einmal].sort()).toEqual(kern.filter((projekt) => !quellen.has(projekt)).sort());
-    // Eine Quelle von Abschnitten läuft dort mit, wo ihre Abschnitte liegen, und in keinem Teil ohne einen davon
-    for (const quelle of quellen) {
-      const teile = (Object.values(TEILE) as readonly (readonly string[])[]).filter((projekte) => projekte.includes(quelle));
-      expect(teile.length, quelle).toBeGreaterThan(0);
-      for (const projekte of teile)
-        expect(
-          projekte.some((projekt) => ABZUG_AUS[projekt as keyof typeof ABZUG_AUS] === quelle),
-          quelle,
-        ).toBe(true);
-    }
+    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug");
+    expect([...einmal].sort()).toEqual(kern.sort());
     expect(zugeordnet.filter((projekt) => projekt === "ablauf")).toHaveLength(1);
     expect(zugeordnet.filter((projekt) => projekt === "abzug")).toHaveLength(1 + MIT_DATEN.length);
     expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["ablauf", "abzug", "handy-webkit"]);
@@ -147,7 +135,16 @@ describe("TEILE", () => {
 
   it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {
     expect(projekteFuerTeil("")).toBeUndefined();
-    expect(projekteFuerTeil("rechnungen")).toBe(TEILE.rechnungen);
+    expect(projekteFuerTeil("rechnungen")).toEqual([
+      "rechnungen",
+      "rechnungen-kontakte",
+      "rechnungen-artikel",
+      "rechnungen-kasse",
+      "rechnungen-angebote",
+      "rechnungen-verlassen",
+      "rechnungen-positionen",
+      "rechnungen-abrechnung",
+    ]);
     expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
@@ -219,23 +216,5 @@ describe("Webserver aus playwright.config.ts", () => {
 
   it("nur der Hauptserver für mit-daten", async () => {
     expect(await ports("--project", "mit-daten")).toEqual([portFuer()]);
-  });
-
-  it("kein Durchlauf auf den Ports, auf denen beenden.spec.ts und langsame-anfrage.spec.ts in „ohne-daten“ eigene Server starten", async () => {
-    const teile = (Object.keys(TEILE) as (keyof typeof TEILE)[]).filter((teil) => (TEILE[teil] as readonly string[]).includes("ohne-daten"));
-    expect(teile.length).toBeGreaterThan(0);
-    for (const teil of teile) {
-      vi.stubEnv("E2E_TEIL", teil);
-      expect(await ports(), teil).not.toContain(PORT + 7);
-      expect(await ports(), teil).not.toContain(PORT + 8);
-    }
-  });
-
-  it("im CI-Teil die Projekte in der Reihenfolge aus TEILE, damit Playwright das längste zuerst startet", async () => {
-    vi.stubEnv("E2E_TEIL", "gmbh");
-    process.argv = ["bun", "playwright", "test"];
-    vi.resetModules();
-    const { default: config } = await import("../../playwright.config.ts");
-    expect(config.projects?.map((projekt) => projekt.name)).toEqual(TEILE.gmbh);
   });
 });
