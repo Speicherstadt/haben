@@ -1,6 +1,6 @@
 import { embedsInPdf, logoFormat, type Logo } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
-import { PdfError } from "@speicherstadt/pdf";
+import { isPdfError } from "@speicherstadt/pdf";
 import { createHash } from "node:crypto";
 import { mitPdf } from "../../pdf-leser.ts";
 import { withActor } from "../../db/actor.ts";
@@ -35,9 +35,9 @@ async function firstPageImage(pdf: Uint8Array): Promise<Uint8Array> {
     const image = await mitPdf(pdf, 30_000, (reader, source, signal) => reader.pageImage(source, 1, { dpi: BACKGROUND_DPI, format: "png", signal }));
     return image.bytes;
   } catch (error) {
-    if (error instanceof PdfError && error.code === "too-large")
+    if (isPdfError(error) && error.code === "too-large")
       throw new BackgroundError(`Die PDF-Seite ist für ${BACKGROUND_DPI} dpi zu groß. Bitte ein kleineres Seitenformat wählen.`);
-    if (error instanceof PdfError && error.code === "busy") throw new BackgroundError("Der PDF-Leser ist ausgelastet. Bitte später erneut versuchen.");
+    if (isPdfError(error) && error.code === "busy") throw new BackgroundError("Der PDF-Leser ist ausgelastet. Bitte später erneut versuchen.");
     throw new BackgroundError("Das PDF lässt sich nicht lesen. Bitte als PNG oder JPEG hochladen.");
   }
 }

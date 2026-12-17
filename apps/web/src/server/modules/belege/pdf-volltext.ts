@@ -1,4 +1,4 @@
-import { PdfError, type PageText } from "@speicherstadt/pdf";
+import { isPdfError, type PageText } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 const TIMEOUT_MS = 60_000;
@@ -56,10 +56,11 @@ export const pdfVolltext: PdfZuVolltext = async (pdf) => {
       return { text, gekuerzt };
     });
   } catch (fehler) {
+    if (!isPdfError(fehler)) return "leser-nicht-verfuegbar";
     // Nur dauerhafte Dateifehler abschließen. Keine Fehlermeldung mit Beleginhalt weitergeben.
-    if (fehler instanceof PdfError && ["unreadable", "password", "page", "too-large"].includes(fehler.code)) return { text: null, gekuerzt: false };
+    if (["unreadable", "password", "page", "too-large"].includes(fehler.code)) return { text: null, gekuerzt: false };
     // Nach dem Abbruch eines einzelnen Auftrags startet der Leser für die nächste Datei neu.
-    if (fehler instanceof PdfError && ["timeout", "memory", "crashed"].includes(fehler.code)) return "datei-offen";
+    if (["timeout", "memory", "crashed"].includes(fehler.code)) return "datei-offen";
     return "leser-nicht-verfuegbar";
   }
 };
