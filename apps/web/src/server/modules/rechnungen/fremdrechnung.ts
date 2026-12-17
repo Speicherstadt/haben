@@ -25,7 +25,7 @@ import { TREATMENTS_OF_CATEGORY, proposedTreatment } from "./fremdrechnung-steue
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { bucheFremdrechnung, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { minderungVorschlag, type MinderungVorschlag } from "./fremdminderung-vorschlag.ts";
@@ -180,7 +180,7 @@ export async function adoptForeignInvoice(
   if (totals.gross <= 0) throw new InvoiceError("Der Gesamtbetrag muss größer als 0 sein.");
 
   try {
-    return await bucheFremdrechnung(actor, pdf, async (tx) => {
+    return await postForeignInvoice(actor, pdf, async (tx) => {
       const company = await openBooks(tx);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
       if (!contact) throw new InvoiceError("Der Kunde fehlt.");

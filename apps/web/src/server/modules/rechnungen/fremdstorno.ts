@@ -14,7 +14,7 @@ import { postInvoice } from "./invoice-replacement-posting.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { bucheFremdrechnung, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -128,7 +128,7 @@ export async function adoptForeignCancellationFile(
   const read = await readEInvoice(file).catch(() => null);
   if (!read) throw new InvoiceError("Ein Storno aus dem Fremdsystem übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF.");
   try {
-    return await bucheFremdrechnung(actor, file.bytes, async (tx) => {
+    return await postForeignInvoice(actor, file.bytes, async (tx) => {
       const company = await openBooks(tx);
       const { original, lines, taxes } = await cancellableOriginal(tx, input.invoiceId, input.issueDate);
       const problem = cancellationMismatch(read.invoice, { number: original.number!, issueDate: original.issueDate, taxes }, input);

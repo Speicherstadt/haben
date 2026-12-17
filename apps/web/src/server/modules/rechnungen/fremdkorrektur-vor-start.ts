@@ -17,7 +17,7 @@ import { InvoiceError } from "./invoice-error.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
-import { bucheFremdrechnung, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -123,7 +123,7 @@ export async function adoptKorrekturVorStartFile(
     throw new InvoiceError("Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF.");
   const xml = read.invoice;
   try {
-    return await bucheFremdrechnung(actor, file.bytes, async (tx) => {
+    return await postForeignInvoice(actor, file.bytes, async (tx) => {
       const company = await openBooks(tx);
       const problem = korrekturVorStartProblem(xml, await startInHaben(tx), input);
       if (problem) throw new InvoiceError(problem);
