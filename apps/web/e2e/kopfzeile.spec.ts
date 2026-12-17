@@ -395,7 +395,7 @@ for (const [geraet, viewport] of [
     // „Beenden“ steht im ⋯ (im Kopf, am Handy in der Leiste unten); der Klick fragt nur nach, geschrieben wird nichts
     await kopfAktion(page, "Beenden");
     await expect(page.getByRole("dialog").getByRole("button", { name: "Beenden", exact: true })).toBeVisible();
-    await sichtbar(page.getByRole("dialog").getByText("Beenden ist endgültig"));
+    await sichtbar(page.getByRole("dialog").getByText("Beenden: Es entstehen keine Belege mehr"));
   });
 }
 

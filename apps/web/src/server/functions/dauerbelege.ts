@@ -5,6 +5,7 @@ import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
+  beendetAendern,
   bookAndAllocateDauerbeleg,
   bookAndAllocateSchema,
   createDauerbeleg,
@@ -18,6 +19,7 @@ import {
   setDauerbelegStatus,
   updateDauerbeleg,
 } from "../modules/belege/index.ts";
+import { listCostCenters } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
@@ -27,9 +29,10 @@ const categoryOptions = (kontenrahmen: Kontenrahmen) =>
   kategorienMit("dauerbeleg").map((value): { value: string; label: string } => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
 
 async function formContext() {
-  const company = await loadCompany();
+  const [company, suppliers, kostenstellen] = await Promise.all([loadCompany(), listContactChoices("lieferant"), listCostCenters()]);
   return {
-    suppliers: await listContactChoices("lieferant"),
+    suppliers,
+    kostenstellen,
     categories: categoryOptions(company.kontenrahmen),
     kleinunternehmer: company.kleinunternehmer,
     today: today(),
@@ -83,6 +86,27 @@ export const changeDauerbelegStatus = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid(), aktion: z.enum(DAUERBELEG_AKTIONEN) }))
   .handler(async ({ data, context }) => {
     await setDauerbelegStatus(context.user.id, data.id, data.aktion, today());
+    return { ok: true };
+  });
+
+/** Beendete Vorlage: Ende verschieben und/oder Datei hochladen, bevor sie fortgesetzt wird (#3111) */
+export const changeBeendetenDauerbeleg = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new UserError("FormData erwartet");
+    const id = z.uuid().parse(data.get("id"));
+    // „ende“ trägt der Block immer; ein leerer Wert heißt unbefristet. Die Ende-Regeln prüft der Server nur, wenn das Ende neu ist
+    const ende = data.get("ende");
+    const endDate = ende === null ? undefined : ende === "" ? null : z.iso.date().parse(String(ende));
+    const file = data.get("datei");
+    const datei = file instanceof File && file.size > 0 ? file : null;
+    if (!datei && endDate === undefined) throw new UserError("Verschiebe das Ende oder lade eine Datei hoch.");
+    if (datei && datei.size > MAX_DOCUMENT_SIZE) throw new UserError(`${datei.name}: größer als 20 MB.`);
+    return { id, endDate, datei };
+  })
+  .handler(async ({ data, context }) => {
+    const file = data.datei ? { bytes: new Uint8Array(await data.datei.arrayBuffer()), filename: data.datei.name } : null;
+    await beendetAendern(context.user.id, data.id, { endDate: data.endDate, file });
     return { ok: true };
   });
 

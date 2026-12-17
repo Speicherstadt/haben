@@ -250,6 +250,12 @@ function ImportProgress({
           )}
         </p>
       )}
+      {source === "moco" && (progress.mocoRecurring?.imported ?? 0) > 0 && (
+        <p className="small" style={{ margin: 0 }}>
+          {progress.mocoRecurring?.imported} Vorlagen aus wiederkehrenden Zusatzleistungen für{" "}
+          <Link to="/rechnungen/wiederkehrend">wiederkehrende Rechnungen</Link> pausiert übernommen; prüfe und aktiviere sie dort.
+        </p>
+      )}
       {source === "sevdesk" && (progress.vatReports ?? 0) > 0 && (
         <p className="small" style={{ margin: 0 }}>
           {progress.vatReports} übermittelte Voranmeldungen archiviert, zu finden unter{" "}

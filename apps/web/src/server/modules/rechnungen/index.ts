@@ -85,12 +85,14 @@ export {
   invoiceVatDate,
   igMinderungVorLieferung,
   invoicePostingMode,
+  korrekturVorStart,
   leistungstag,
+  leistungstagDerKette,
   paymentProcedure,
 } from "./invoice-tax.ts";
 export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leistungsmonat.ts";
 export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
-export { lockInvoice, withAdvanceVatChange } from "./advance-vat.ts";
+export { lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advanceVatPlans } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
@@ -201,6 +203,16 @@ export {
   type ForeignInvoiceProposal,
 } from "./fremdrechnung.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
+export {
+  adoptKorrekturVorStartFile,
+  korrekturVorStartSchema,
+  type KorrekturVorStartInput,
+  type StartInHaben,
+  versteuerungDerRechnung,
+} from "./fremdkorrektur-vor-start.ts";
+export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
+export { looksLikePdf } from "./fremdsystem.ts";
+export { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";
 export { layoutMuster, type LayoutMuster } from "./layout-muster.ts";

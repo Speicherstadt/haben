@@ -115,13 +115,15 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 
 1. **Neuer Dauerbeleg** öffnen.
 2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
-3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
+3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), optional **Vertragsbeginn (gilt ab)**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
-5. **Dauerbeleg anlegen**.
+5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
+6. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
 | --- | --- |
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. Die folgenden Termine liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen). |
+| Vertragsbeginn (gilt ab) | optional, mit dem ersten Termin vorbelegt. Hält den Vertragszeitraum fest und steuert den Lauf nicht: Ein Termin davor entsteht trotzdem. Liste und Detail zeigen daraus „gilt ab …“ (mit Ende „… bis …“, ohne Vertragsbeginn nur „bis …“; ohne beide Grenzen leer). |
 | Endet nach dem | optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
 | Fällig Tage nach dem Termin | Trag ganze Tage von 0 bis 120 ein. Für Fälligkeit am Termin trägst du 0 ein. Ein leeres Feld verhindert das Speichern. |
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
@@ -169,9 +171,9 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei. Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch. Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
 - **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
-- **⋯ › Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben. Die Vorlage lässt sich danach nicht mehr ändern oder fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
+- **⋯ › Beenden** stoppt die Vorlage: Es entstehen keine Belege mehr, die angelegten bleiben. Bei **Beendet** stehen nur **Endet nach dem** (Ende verschieben) und die Datei zum Speichern; wer verlängert, verschiebt zuerst das Ende und setzt dann mit **⋯ › Fortsetzen** fort. Termine zwischen Beenden und Fortsetzen entstehen nicht. Alles andere änderst du erst nach dem Fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
 - **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
-- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast.
+- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast (bei beendet im Block **Ende verschieben**).
 
 ## Beleg duplizieren
 
@@ -213,7 +215,7 @@ Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der B
 
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
-Die KI bucht nie selbst. Jeder ausgelesene Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt.
+Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt.
 
 ### Warteschlange und Grenzen
 
@@ -253,7 +255,7 @@ Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen 
 
 ## Anhänge, die kein Beleg sind
 
-Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, wenn die KI einen nennt, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie zusammen. Übernommen wird nur der Absender.
+Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, wenn die KI einen nennt, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie, solange sie in keiner Vorlage stehen. Ein [Dauerbeleg](#dauerbelege) mit derselben Datei macht sie „In Vorlage übernommen“. Übernommen wird nur der Absender.
 
 Das gilt auch für ein Anschreiben, das nur eine künftige Zahlung ankündigt — eine Vertragsbestätigung, ein Willkommensschreiben, ein Abschlagsplan mit Abschlag, Rate oder Vorschreibung ohne Entgelt und ohne ausgewiesene Steuer: Trägt es keine eigene Rechnungsnummer, ist der genannte Betrag keine Ausgabe, und die Vertrags- oder Kundennummer steht dann nicht als Rechnungsnummer am Beleg, wenn die KI sie auch als Vertrags-, Kunden- oder Zählernummer meldet.
 
@@ -261,7 +263,11 @@ Ein Abschlagsplan mit Entgelt und ausgewiesener Steuer kann dagegen die Rechnung
 
 Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein Beleg; am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“. Denselben Hinweis trägt der Abschlagsplan mit ausgewiesener Steuer und ebenso das Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt: Der Hinweis sagt, dass darin keine Leistung abgerechnet ist, und ändert an der Einordnung nichts.
 
-Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Beleg, oder, wenn die KI sich irrt, trägst du die Beträge ein und speicherst ihn; danach gilt er als Beleg.
+Ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ **oder** „Laut KI kein Beleg“ (etwa ein Vertrag, ein AGB-Heft oder ein Anschreiben) ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](#dauerbelege) mit derselben Datei besteht: Dann gilt er als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen, sofern ein Betrag gelesen wurde; gebucht wird über den Dauerbeleg.
+
+Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+
+Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Beleg oder legst ihn ab. Trägst du bei „Laut KI kein Beleg“ Beträge ein und speicherst, fällt nur dieser Hinweis weg; danach gilt er als Beleg, solange die KI keine künftige Forderung und keinen Abschlag gemeldet hat. Sonst bleiben Hinweis und Einordnung stehen; an einem Dauerbeleg mit derselben Datei bleibt er „In Vorlage übernommen“ und wird über den Dauerbeleg gebucht.
 
 ## Kategorien
 
@@ -303,6 +309,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
+| Entsorgung | 4969 | 6859 |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | 4805 | 6470 |
 | Beiträge zur Berufsgenossenschaft | 4138 | 6120 |
 | Versorgungskassen (Altersversorgung der Arbeitnehmer) | 4160 | 6150 |
@@ -316,6 +323,8 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand, siehe [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer) | 1588 | 1433 |
 
 **Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung. Eingangsfrachten für Handelsware buchst du beim **Wareneinkauf**.
+
+**Entsorgung** ist die Abholung von Müll, Bauschutt oder Altgeräten, etwa ein Container oder eine Rechnung des Wertstoffhofs (DATEV „Aufwendungen für Abraum- und Abfallbeseitigung“). Hast du schon ein [eigenes Konto](buchhaltung.md#eigene-konten) auf 4969 bzw. 6859 angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Solange es besteht, auch archiviert, zählt Haben alles auf dieser Nummer wie seine Elternkategorie, auch Belege mit **Entsorgung**. Zeigt noch kein Beleg, keine Bankzuordnung und keine Buchung darauf, lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
 
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 
@@ -486,7 +495,7 @@ Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskon
 
 Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR03 1890, SKR04 2180) im Haben. Vorsteuer zu 7 % geht auf 1571 bzw. 1401. Bei Gutschriften tauschen Soll und Haben die Seiten. Die Zahlung selbst buchst du im [Bankabgleich](bank.md): Verbindlichkeiten an Bank.
 
-Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin.
+Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin; abgelegte und in eine Vorlage übernommene Belege (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 
 **So wird gebucht:** Unter den Positionen klappst du **So wird gebucht** auf und siehst die Zeilen, mit denen Haben den Beleg buchen würde: Konto, Bezeichnung, Soll und Haben. Sie folgen dem Stand des Formulars, ohne zu speichern, und ändern sich mit jeder Eingabe. Der Abschnitt bleibt offen, auch nach dem Speichern, solange du auf dem Beleg bleibst. Bucht Haben die Zahlung getrennt (bar oder privat bezahlt mit § 13b), steht sie als zweite Buchung mit ihrem Tag darunter. Lässt sich so nicht buchen, steht dort der Grund, etwa ein abgeschlossenes Jahr oder eine leere Kasse.
 
@@ -544,7 +553,7 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Damit du sie ohn
 
 - **Nach dem Buchen:** Im Dialog springt **Buchen und weiter** zum nächsten Beleg „Zu prüfen“. **Buchen** bleibt beim gebuchten Beleg, etwa um ihn danach im Bankabgleich zuzuordnen. Ist keiner mehr offen, steht über dem Beleg „Alle Belege geprüft“.
 - **Nach dem Löschen** geht es zum nächsten offenen Beleg, sonst zurück zur Liste.
-- **Ungespeicherte Änderungen:** Beim Wechsel fragt Haben nach; **Ohne Speichern wechseln** verwirft sie.
+- **Ungespeicherte Änderungen:** Beim Wechsel zu einem anderen Beleg oder zurück zur Liste fragt Haben nach; **Ohne Speichern wechseln** verwirft sie. Über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche fragt es wie sonst [bei ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen); dort heißt der Knopf **Ohne Speichern verlassen**. Nach dem Speichern, Buchen oder Löschen fragt es nicht.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -594,7 +603,7 @@ Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
-- **Filter:** **Alle**, **Zu prüfen** (alle ungebuchten außer den auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner) und **Gebucht** (alle gebuchten, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche (etwa aus der Schnellsuche), zeigt sie **Alle**.
+- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
@@ -605,7 +614,9 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Wartet auf Auslesung | Der Beleg steht in der [Warteschlange](#warteschlange-und-grenzen) der KI-Auslesung. Das Formular ist solange gesperrt. |
 | Wird ausgelesen | Die KI liest den Beleg gerade. Das Formular ist solange gesperrt. |
 | Zu prüfen | Bereit zur Prüfung, noch nicht gebucht. |
-| Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
+| Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht, weder abgelegt noch in einer Vorlage. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
+| In Vorlage übernommen | Angekündigter Abschlag oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei; nicht buchbar, „Abschlag laut Schreiben“ statt Positionen, wenn ein Betrag gelesen wurde. |
+| Abgelegt | Als kein Buchungsbeleg abgelegt; nicht buchbar, rückgängig zu machen. |
 | Prüfen | Die Auslesung ist fehlgeschlagen; der Grund steht am Beleg. |
 | Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). Im Kopf der Belegseite, in der Schnellsuche und am Kontakt heißt jeder gebuchte, nicht stornierte Beleg so. |
 | Wartend | Zum Buchen freigegeben, wartet auf den USt-Umrechnungskurs des Monats. Haben versucht die Buchung, sobald der Kurs da ist ([Fremdwährung](belege-ausland.md#fremdwährung)). |

@@ -348,7 +348,8 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     // das ist nicht der Wechsel, den dieser Test prüft (die Combobox prüft ihn auch in WebKit), offener Punkt im Pull Request
     test.skip(browserName === "webkit", "Popover am Desktop rollt in WebKit nach „Ende“ nicht mit (#2380)");
     // Niedrig, damit die Liste rollt: Ende ist erst nach Rollen zu sehen, in beiden Darstellungen
-    await page.setViewportSize({ width: 1024, height: 500 });
+    const desktop = { width: 1024, height: 500 };
+    await page.setViewportSize(desktop);
     await load(page, "hell");
     const field = await umsatzsteuerFeld(page);
     await field.click();
@@ -359,7 +360,10 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await page.setViewportSize({ width: HANDY.width, height: 500 });
     await sheetOf(field);
     await expect(active).toBeInViewport({ ratio: 1 });
-    await page.setViewportSize({ width: 1024, height: 500 });
+    // Zurück ins Popover nach Mausbewegung, damit die Tastatur den Eintrag nicht von sich aus ins Bild rollt.
+    await active.hover();
+    await expect(page.locator(".combobox-popup")).not.toHaveClass(/option-list-keyboard/);
+    await page.setViewportSize(desktop);
     await expect(page.locator("dialog.option-sheet[open]")).toHaveCount(0);
     await expect(active).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");

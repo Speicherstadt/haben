@@ -3568,8 +3568,106 @@
     {
       "idx": 509,
       "version": "7",
-      "when": 1797425428239,
-      "tag": "0509_bank_kostenstellen_vorgabe",
+      "when": 1797427141976,
+      "tag": "0509_betriebe",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797427147316,
+      "tag": "0510_betriebe_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1797437777111,
+      "tag": "0511_eigene_seiten",
+      "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1797440796741,
+      "tag": "0512_dauerbeleg_vertragsbeginn",
+      "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1797485414918,
+      "tag": "0513_ansprechpartner_anrede",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1797497111105,
+      "tag": "0514_abruf_laeufe",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1797497122580,
+      "tag": "0515_abruf_laeufe_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1797498728738,
+      "tag": "0516_bank_konto_stilllegen",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1797498732861,
+      "tag": "0517_bank_konto_stilllegen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797499815151,
+      "tag": "0518_manuelles_umsatzsteuer_sondergebiet",
+      "breakpoints": true
+    },
+    {
+      "idx": 519,
+      "version": "7",
+      "when": 1797500818608,
+      "tag": "0519_beleg_abgelegt",
+      "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1797501846980,
+      "tag": "0520_korrektur_vor_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1797502720958,
+      "tag": "0521_moco_vorlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1797502726224,
+      "tag": "0522_moco_vorlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797503695332,
+      "tag": "0523_bank_kostenstellen_vorgabe",
       "breakpoints": true
     }
   ]

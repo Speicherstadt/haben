@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { formatEuro } from "@haben/core";
 import {
   BELEG_SUCHE_HOECHSTENS,
+  belegZustand,
   belegeImZeitraum,
   belegZahlungAuskunft,
   beleglisteSchema,
   documentStatusText,
   filterBelege,
+  istVorlagegrundlage,
   standardFilter,
   sortiere,
   sucheBelege,
@@ -61,6 +63,55 @@ describe("documentStatusText bei „kein Beleg“ (#2353)", () => {
     expect(documentStatusText({ status: "gebucht", extractionStatus: "fertig", keinBeleg: true })).toBe("Gebucht");
     expect(documentStatusText({ status: "neu", extractionStatus: "wartet", keinBeleg: true })).toBe("Wartet auf Auslesung");
     expect(documentStatusText({ status: "neu", extractionStatus: "fehler", keinBeleg: true })).toBe("Prüfen");
+  });
+});
+
+describe("Vorlagegrundlagen (#3298)", () => {
+  const belege = [
+    { id: "offen", status: "neu" as const, abgelegtAm: null, inVorlage: false },
+    { id: "vorlage", status: "neu" as const, abgelegtAm: null, inVorlage: true },
+    { id: "abgelegt", status: "neu" as const, abgelegtAm: "2026-12-16T10:00:00.000Z", inVorlage: false },
+    { id: "beides", status: "neu" as const, abgelegtAm: "2026-12-16T10:00:00.000Z", inVorlage: true },
+    { id: "gebucht", status: "gebucht" as const, abgelegtAm: null, inVorlage: false },
+    { id: "wartend", status: "wartend" as const, abgelegtAm: null, inVorlage: false },
+  ];
+
+  it("belegZustand: abgelegt geht vor in_vorlage, Gebucht und Wartend bleiben unberührt", () => {
+    expect(belegZustand(belege[0]!)).toBe("neu");
+    expect(belegZustand(belege[1]!)).toBe("in_vorlage");
+    expect(belegZustand(belege[2]!)).toBe("abgelegt");
+    expect(belegZustand(belege[3]!)).toBe("abgelegt");
+    expect(belegZustand(belege[4]!)).toBe("gebucht");
+    expect(belegZustand(belege[5]!)).toBe("wartend");
+    expect(istVorlagegrundlage("in_vorlage")).toBe(true);
+    expect(istVorlagegrundlage("abgelegt")).toBe(true);
+    expect(istVorlagegrundlage("neu")).toBe(false);
+  });
+
+  it("documentStatusText nennt die zwei Zustände, abgelegt zuerst", () => {
+    expect(documentStatusText({ status: "neu", extractionStatus: "fertig", inVorlage: true })).toBe("In Vorlage übernommen");
+    // Mietvertrag: laut KI kein Beleg, aber an einem Dauerbeleg -> der Zustandstext ist die Übernahme
+    expect(documentStatusText({ status: "neu", extractionStatus: "fertig", keinBeleg: true, inVorlage: true })).toBe("In Vorlage übernommen");
+    expect(documentStatusText({ status: "neu", extractionStatus: "fertig", abgelegtAm: "2026-12-16" })).toBe("Abgelegt");
+    expect(documentStatusText({ status: "neu", extractionStatus: "fertig", abgelegtAm: "2026-12-16", inVorlage: true })).toBe("Abgelegt");
+    expect(documentStatusText({ status: "neu", extractionStatus: "fertig" })).toBe("Zu prüfen");
+  });
+
+  it("filterBelege: Zu prüfen ohne Vorlagegrundlagen, Gebucht nur gebucht|wartend", () => {
+    expect(filterBelege(belege, "pruefen").map((d) => d.id)).toEqual(["offen"]);
+    expect(filterBelege(belege, "in-vorlage").map((d) => d.id)).toEqual(["vorlage"]);
+    expect(filterBelege(belege, "abgelegt").map((d) => d.id)).toEqual(["abgelegt", "beides"]);
+    expect(filterBelege(belege, "gebucht").map((d) => d.id)).toEqual(["gebucht", "wartend"]);
+  });
+
+  it("Kein Beleg zählt nicht, was abgelegt oder in Vorlage ist", () => {
+    const mitBeilage = [
+      { id: "agb", status: "neu" as const, keinBeleg: true },
+      { id: "agb-vorlage", status: "neu" as const, keinBeleg: true, inVorlage: true },
+      { id: "agb-abgelegt", status: "neu" as const, keinBeleg: true, abgelegtAm: "2026-12-16" },
+    ];
+    expect(filterBelege(mitBeilage, "kein-beleg").map((d) => d.id)).toEqual(["agb"]);
+    expect(filterBelege(mitBeilage, "pruefen").map((d) => d.id)).toEqual(["agb"]);
   });
 });
 

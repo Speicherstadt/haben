@@ -13,6 +13,7 @@ import { pruefeBuchungsreife } from "./buchungsreife.ts";
 import { documentInputSchema, type DocumentInput } from "./documents.ts";
 import { resolveRate } from "./kurs.ts";
 import { belegKategorie } from "./positionen.ts";
+import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
 /*
  * „So wird gebucht“ (#1975): die Buchungen, mit denen Haben den Beleg buchen würde, aus dem Stand des Formulars, ohne zu
@@ -55,6 +56,8 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
       async (tx) => {
         const [previous] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id));
         if (!previous) return { problem: "Beleg nicht gefunden." };
+        // Vorlagegrundlage (#3298): keine Buchung, kein Betrag, keine Ausgabe
+        if (await vorlagegrundlageInTx(tx, id)) return { problem: VORLAGE_BUCHEN_TEXT };
         const {
           amounts: _amounts,
           positions: _positions,
