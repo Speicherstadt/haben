@@ -392,6 +392,10 @@ Schaltest du die Betriebe aus, verschwinden die Betriebe in den Einstellungen un
 
 Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betrieb nach Buchungsdatum für ein Jahr oder einen Monat; das ist nicht der Gewinn der EÜR nach Zufluss. Getrennt davon stehen KOST1-Kennungen ohne Betrieb, wenn auf sie gebucht ist, und Buchungen ohne KOST1; diese gehören zum ersten Betrieb. Zusammen ergeben alle Zeilen das Gesamtergebnis. Von jeder Zeile gelangst du zu den Buchungen.
 
+Der Schalter **Umsatzsteuer** neben **Ergebnis** zeigt für einen Monat oder ein Quartal wie in der [Voranmeldung](umsatzsteuer.md) Umsatzsteuer, Vorsteuer und Zahllast je Betrieb; ein Klick auf **Kennzahlen** klappt Bemessung und Steuer je Kennzahl auf. Die Steuer folgt der KOST1 der Erlös- und Aufwandszeilen, bei Ist-Versteuerung der Zahlung. Alle Gruppen zusammen ergeben die Kennzahlen der Voranmeldung, wie gebucht; darunter stehen Kz 83 der Voranmeldung und die Rundung auf volle Euro.
+
+Unter „Ohne KOST1“ steht, was keine KOST1 trägt: Steuerzeilen älterer Buchungen, Bareinnahmen ohne Rechnung, Privatnutzung und Entnahmen, freie Buchungen und Fremdrechnungen ohne Positionen. Dazu kommt, was nicht aus Buchungen stammt, etwa die private Nutzung von Fahrzeugen. Die Voranmeldung bleibt gemeinsam.
+
 Umsatzsteuer und Vorsteuer bleiben gemeinsam: Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)). Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben erstellt Anlage EÜR und Anlagenverzeichnis noch gemeinsam aus den Firmendaten; die Aufteilung klärst du mit der Steuerberatung. Die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1 sind noch nicht möglich.
 
 ## Buchungssätze
