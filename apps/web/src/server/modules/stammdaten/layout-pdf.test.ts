@@ -27,15 +27,29 @@ it("ordnet schräge Vermerke ihrer Seite zu und unterscheidet sie vom Wort Entwu
 Entwurf einer Zeichnung
 #pagebreak()
 ENTWURF`);
-  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf, "ENTWURF"))).toEqual(["Vermerk „ENTWURF“ auf Seite 2"]);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(["Vermerk „ENTWURF“ auf Seite 2"]);
+});
+
+it("wertet schrägen Fließtext in gemischter Schreibweise nicht als Entwurfsvermerk", async () => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Entwurf", data: { author: "Firma", recipient: [], draft: "ENTWURF" } };
+  const pdf = setzen(`Firma
+#place(center + horizon, rotate(-45deg, text(18pt)[Entwurf einer Zeichnung]))`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(["Vermerk „ENTWURF“ auf Seite 1"]);
+});
+
+it.each([15, 45])("erkennt den um %i Grad geneigten Absender", async (winkel) => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Absender", data: { author: "Musterfirma", recipient: [] } };
+  const pdf = setzen(`Mahnung
+#place(center + horizon, rotate(-${winkel}deg, text(18pt)[Musterfirma]))`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
 });
 
 it("bricht bei einer gekürzten Textebene die Prüfung ab", async () => {
-  vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce({ width: 595, height: 842, lines: [], truncated: true });
+  vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce({ width: 595, height: 842, lines: [], diagonalLines: [], truncated: true });
   await expect(layoutSeiten(setzen("Probe"))).rejects.toThrow("Unvollständige Textebene");
 });
 
-it("wertet eine abgebrochene Suche nicht als fehlenden Vermerk", async () => {
-  vi.spyOn(pdfLeser().leser, "search").mockResolvedValueOnce({ hits: [], truncated: true });
-  await expect(layoutSeiten(setzen("Probe"), "ENTWURF")).rejects.toThrow("Unvollständige Suche");
+it("bricht ab, wenn der Worker die angeforderten schrägen Zeilen nicht liefert", async () => {
+  vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce({ width: 595, height: 842, lines: [], truncated: false });
+  await expect(layoutSeiten(setzen("Probe"))).rejects.toThrow("Unvollständige Textebene");
 });
