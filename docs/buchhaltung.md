@@ -340,12 +340,15 @@ Bei einer Rechnung über 119 € mit 19 % Vorsteuer ergeben 60 € und 40 € ne
 Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenbuchung übernimmt die Kennungen ihrer ursprünglichen Buchung.
 
 Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
+Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) stehen ebenfalls KOST1 und KOST2 zur Wahl.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
-Unter **Auswertungen › Kostenstellen** siehst du gebuchte Aufwendungen je Jahr oder Monat und gelangst von der
-Kostenstelle zur Journalbuchung. Die Ansicht umfasst auch Abschreibungen und weist „Ohne Kostenstelle“ getrennt aus.
-Die Summen folgen dem Buchungsdatum. Die EÜR berechnet ihre Werte weiterhin nach Zu- und Abfluss. Kostenstellen an Rechnungspositionen und an Bankbuchungen ohne Beleg gibt es noch nicht ([#2521](https://github.com/Speicherstadt/haben/issues/2521)).
+Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Jahr oder Monat. Wähle **KOST1** oder **KOST2** und öffne über die Kostenstelle die zugehörigen Buchungen. Nicht zugeordnete Beträge stehen unter **Ohne Kostenstelle**.
+
+Mit **EÜR-Datum** siehst du Einnahmen und Ausgaben nach dem in der EÜR wirksamen Datum. Teilzahlungen übernehmen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs. Jahreswerte ohne Zahlungsdatum erscheinen nur im Gesamtjahr. Die Summe aller Kostenstellen einschließlich **Ohne Kostenstelle** entspricht im Gesamtjahr der EÜR. Für Bilanzjahre steht die Auswertung nach Buchungsdatum zur Verfügung.
+
+Das **Ergebnis** ist die Differenz zwischen Ertrag und Aufwand beziehungsweise zwischen Einnahmen und Ausgaben. Zahlungen der Umsatzsteuer an das Finanzamt, auch für Leistungen nach § 13b UStG, stehen in der EÜR unter **Ohne Kostenstelle**. Eine Kostenstelle an der Gebühr oder am Beleg ordnet nur den zugehörigen Aufwand zu.
 
 ### Sphären
 

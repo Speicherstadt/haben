@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 /*
@@ -261,6 +262,31 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
     const euer = await reports.euerForYear(2026);
     expect(euer.ausgaben.find((l) => l.key === "personal")?.amount).toBe(790_95);
     expect(euer.totalAusgaben).toBe(790_95);
+  });
+
+  async function lohnGegenEinzelzahlung(kind: "lohn" | "lohnsteuer" | "sozialversicherung", amount: number) {
+    const { zeile, kontoMit, gleichzeitig, protokoll } = sperrtest(sql);
+    const { ids } = await kontoMit("fints", [zeile(oktober.zahltag, "Mit Gebühr", amount - 1_00), zeile(oktober.zahltag, "Einzeln", amount)]);
+    const teil = { kind, amount };
+    const teilen = () => bank.allocateSplit(actor, { transactionId: ids[0]!, parts: [{ kind: "gebuehren", amount: -1_00 }, teil] });
+    const einzeln = () => bank.allocate(actor, { transactionId: ids[1]!, ...teil });
+    return { fehler: await gleichzeitig(protokoll, teilen, einzeln), einzelId: ids[1]! };
+  }
+
+  it.each(["lohn", "lohnsteuer", "sozialversicherung"] as const)("sperrt bei einer Aufteilung %s vor der Gebühr", async (kind) => {
+    await firma("gmbh", "SKR04", "soll");
+    await festgeschrieben(kind === "lohnsteuer" ? GGF : MINIJOB);
+    const { fehler } = await lohnGegenEinzelzahlung(kind, -100_00);
+    expect(fehler).toEqual([]);
+  });
+
+  it("prüft die wartende Einzelzahlung gegen den nach der Aufteilung offenen Lohn", async () => {
+    await firma("einzelunternehmen", "SKR03", "ist");
+    await festgeschrieben(MINIJOB);
+    // 581,29 € netto abzüglich 300 € aus der Aufteilung lassen nur noch 281,29 € für die Einzelzahlung.
+    const { fehler, einzelId } = await lohnGegenEinzelzahlung("lohn", -300_00);
+    expect(fehler).toEqual([expect.stringMatching(/nur noch 281,29\s€ offen/)]);
+    expect(await sql`select id from allocations where transaction_id = ${einzelId}`).toHaveLength(0);
   });
 
   it("Einzelunternehmen, SKR03, Ist: Lohnzahlung nur bis zur offenen Verbindlichkeit, sonst wäre eine Entnahme Personalausgabe", async () => {

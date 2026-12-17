@@ -33,6 +33,7 @@ import { applyOwnInvoiceHint } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadResult } from "./beleg-anlegen.ts";
 import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
+import { pruefeLoeschbar } from "./ablegen.ts";
 
 /** Schlüssel in `documents.extraction` für den Zeitpunkt der Auslesung (ISO 8601); ältere Auslesungen haben ihn nicht */
 export const EXTRACTED_AT = "extractedAt";
@@ -354,10 +355,11 @@ export async function bookDocument(actor: string, id: string, optionen: BelegBuc
   await withActor(actor, (tx) => bookDocumentIn(tx, id, optionen));
 }
 
-/** Nur ungebuchte Belege lassen sich löschen; die Datei geht mit, solange sie sonst niemand nutzt. */
+/** Nur ungebuchte Belege lassen sich löschen; ein Original gehört zur Vorlage (#3298) und bleibt dann bestehen. */
 export async function deleteDocument(actor: string, id: string): Promise<void> {
   const { sha256, shared } = await withActor(actor, async (tx) => {
     const doc = await lockOpen(tx, id);
+    await pruefeLoeschbar(tx, doc);
     await tx.delete(schema.documents).where(eq(schema.documents.id, id));
     return { sha256: doc.sha256, shared: await fileInUse(tx, doc.sha256) };
   });

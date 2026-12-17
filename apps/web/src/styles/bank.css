@@ -189,3 +189,48 @@
 /* Nachfrage nach dem Konto in der Meldung eines Imports: Feld und Knopf in einer Zeile */
 .konto-nachfrage { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
 .konto-nachfrage > .field { min-width: 200px; }
+
+/* Abrufprotokoll (#2874): je Lauf eine aufklappbare Zeile; breit fünf Spalten, unter 880px untereinander.
+   Die Liste ist höhenbegrenzt und scrollt selbst; „Mehr anzeigen“ lädt ältere Läufe nach. */
+.abrufprotokoll-liste {
+  margin-top: 16px;
+  max-height: min(60vh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.abrufprotokoll-zeile { border-top: 1px solid var(--line); }
+/* Zeile aufklappen über einen Knopf mit aria-expanded (DESIGN.md › Aufklappen); der Pfeil › dreht sich beim Öffnen */
+.abrufprotokoll-knopf {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.abrufprotokoll-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--small-radius); }
+.abrufprotokoll-pfeil { flex: none; width: 12px; color: var(--muted); transition: transform var(--fade); }
+.abrufprotokoll-pfeil.offen { transform: rotate(90deg); }
+.abrufprotokoll-kopf {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(180px, 1.6fr) minmax(90px, 0.7fr) minmax(110px, 0.8fr) minmax(120px, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+  flex: 1;
+  min-width: 0;
+}
+/* Lange Verbindungsnamen brechen um, statt die Spalte über die Karte hinaus zu schieben */
+.abrufprotokoll-kopf > * { min-width: 0; overflow-wrap: anywhere; }
+.abrufprotokoll-zeit { font-variant-numeric: tabular-nums; }
+.abrufprotokoll-meldung { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.abrufprotokoll-bezug { margin: 8px 0 12px; padding-left: 20px; }
+.abrufprotokoll-bezug li { margin: 4px 0; overflow-wrap: anywhere; }
+@media (max-width: 880px) {
+  .abrufprotokoll-kopf { grid-template-columns: 1fr; gap: 4px; }
+}

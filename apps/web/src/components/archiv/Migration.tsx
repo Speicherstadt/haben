@@ -13,7 +13,10 @@ import { OpenItems } from "./OpenItems.tsx";
 import { SevdeskAssets } from "./SevdeskAssets.tsx";
 import { ALL_SOURCES, type MigrationData, type Source } from "./migration-quellen.ts";
 
-const SOURCE_OPTIONS = (Object.keys(ALL_SOURCES) as Source[]).map((s) => ({ value: s, label: ALL_SOURCES[s].product }));
+const SOURCE_OPTIONS = (Object.keys(ALL_SOURCES) as Source[]).map((s) => ({
+  value: s,
+  label: s === "papierkram" ? "Papierkram (API)" : ALL_SOURCES[s].product,
+}));
 
 /** Die zuletzt genutzte Quelle, sonst Lexware Office */
 function startSource(data: MigrationData): Source {
@@ -21,6 +24,7 @@ function startSource(data: MigrationData): Source {
   if (data.sevdeskConnection || data.sevdeskImport || data.sevdeskExportImport) return "sevdesk";
   if (data.fastbillConnection || data.fastbillImport) return "fastbill";
   if (data.mocoConnection || data.mocoImport) return "moco";
+  if (data.papierkramConnection || data.papierkramImport) return "papierkram";
   if (data.accountableImport) return "accountable";
   if (data.bbImport) return "buchhaltungsbutler";
   if (data.wisoImport) return "wiso";
@@ -51,13 +55,17 @@ export function Migration({ data }: { data: MigrationData }) {
         </p>
       )}
       <div className="banner banner-info" role="note">
-        Haben übernimmt alle Jahre aus {config.product}, damit du nach der Kündigung jede Frage des Finanzamts aus Haben beantworten kannst. Kündige erst, wenn
-        der Abgleich unten für jedes Jahr aufgeht. Alles, was hier landet, ist danach unveränderlich.
+        {source === "papierkram"
+          ? "Sichere deine Daten aus Papierkram und prüfe sie anhand der Originalunterlagen. Bankumsätze landen im Archiv. Offene Posten und fehlende Dateien prüfst du vor dem Umstieg."
+          : `Haben übernimmt alle Jahre aus ${config.product}, damit du nach der Kündigung jede Frage des Finanzamts aus Haben beantworten kannst. Kündige erst, wenn der Abgleich unten für jedes Jahr aufgeht. Alles, was hier landet, ist danach unveränderlich.`}
       </div>
       {/* Auswahl statt Optionsfeldern: Die Quellen sind viele und werden mehr (DESIGN.md › Felder) */}
       <Field label="Bisherige Buchhaltung" style={{ maxWidth: 280 }}>
         {(control) => <Select {...control} value={source} options={SOURCE_OPTIONS} onChange={(s) => setSource(s as Source)} />}
       </Field>
+      {(source === "papierkram" || source === "papierkram-export") && (
+        <p className="small muted">Wähle je Geschäftsjahr einen Papierkram-Importweg. Belege aus beiden Wegen können doppelt in den Summen stehen.</p>
+      )}
       <MigrationCards source={source} data={data} />
       <OpenItems
         items={data.openItems}
@@ -69,6 +77,7 @@ export function Migration({ data }: { data: MigrationData }) {
             data.sevdeskExportImport ||
             data.fastbillImport ||
             data.mocoImport ||
+            data.papierkramImport ||
             data.accountableImport ||
             data.bbImport ||
             data.wisoImport ||
@@ -105,10 +114,12 @@ export function Migration({ data }: { data: MigrationData }) {
               Noch nichts übernommen. Der Abgleich erscheint, sobald die ersten Daten aus Schritt 2 oder {assets ? 5 : 4} da sind.
             </p>
           ) : (
-            <div className={ready ? "banner banner-ok" : "banner banner-info"} role="status">
-              {ready
-                ? `Alle Prüfungen sind erfüllt. Vergleiche noch die Summen und die Umsatzsteuer je Monat mit ${config.product}, dann kannst du kündigen.`
-                : "Noch nicht alles beisammen. Offene Punkte stehen bei den Jahren unten."}
+            <div className={ready && source !== "papierkram" ? "banner banner-ok" : "banner banner-info"} role="status">
+              {source === "papierkram"
+                ? "Vergleiche Anzahl, Beträge und Umsatzsteuer mit den Originalunterlagen. Prüfe auch fehlende Anhänge und Zahlungsstände."
+                : ready
+                  ? `Alle Prüfungen sind erfüllt. Vergleiche noch die Summen und die Umsatzsteuer je Monat mit ${config.product}, dann kannst du kündigen.`
+                  : "Noch nicht alles beisammen. Offene Punkte stehen bei den Jahren unten."}
             </div>
           )}
           {data.versteuerungHinweis && (

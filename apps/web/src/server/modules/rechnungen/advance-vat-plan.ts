@@ -16,7 +16,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
-import { invoiceTaxReader } from "./invoice-tax.ts";
+import { invoiceTaxReader, korrekturVorStart } from "./invoice-tax.ts";
 import { UserError } from "../../errors.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -63,7 +63,7 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
 export function correctionEvents(original: Invoice, invoices: Invoice[], totals: Map<string, { taxes: TaxShare[] }>): AdvanceVatEvent[] {
   const byId = new Map(invoices.map((i) => [i.id, i]));
   return invoices
-    .filter((invoice) => invoice.kind !== "rechnung" && !ausAltprogramm(invoice))
+    .filter((invoice) => invoice.kind !== "rechnung" && !ausAltenBuechern(invoice))
     .map((invoice) => {
       const taxes = totals.get(invoice.id)!.taxes;
       const target = invoice.correctsId === original.id ? undefined : byId.get(invoice.correctsId!);
@@ -145,11 +145,13 @@ export interface ManagedAdvancePlan {
 }
 
 /**
- * Aus dem Altprogramm übernommene Gutschrift an einen Kunden (#472), mit oder ohne Rechnung in Haben: Sie gehört in keinen
- * Plan der Rückgewähr. Bei Soll hat das Altprogramm die Minderung schon gemeldet; bei Ist bucht die Rückzahlung die Steuer
- * (istZahlungsanteil), wie bei jeder Zahlung.
+ * Korrektur aus den alten Büchern, die in keinen Plan der Rückgewähr gehört: eine aus dem Altprogramm übernommene Gutschrift
+ * an einen Kunden (#472), mit oder ohne Rechnung in Haben, oder ein Storno bzw. eine Korrektur aus dem Fremdsystem zu einer
+ * Rechnung vor dem Start in Haben (#2911, ohne Original). Bei Soll hat das Altprogramm die Minderung einer Gutschrift schon
+ * gemeldet; sonst bucht die Rückzahlung die Steuer (istZahlungsanteil, korrekturVorStart in invoice-tax.ts).
  */
-export const ausAltprogramm = (invoice: Pick<Invoice, "kind" | "lexofficeVoucherId">) => invoice.kind !== "rechnung" && invoice.lexofficeVoucherId !== null;
+export const ausAltenBuechern = (invoice: Pick<Invoice, "kind" | "lexofficeVoucherId" | "correctsId">) =>
+  invoice.kind !== "rechnung" && (invoice.lexofficeVoucherId !== null || invoice.correctsId === null);
 
 /**
  * Rechnung mit normalen Buchungen, auch ein Teilleistungs-Abschlag: Erstattungsregel nur als Ergänzung
@@ -158,9 +160,15 @@ export const ausAltprogramm = (invoice: Pick<Invoice, "kind" | "lexofficeVoucher
 export const refundOnly = (original: Pick<Invoice, "advanceType" | "advanceAccounting" | "variant">) =>
   original.advanceType !== "anzahlung" && (original.advanceAccounting === null || original.variant === "schluss");
 
-/** Bis zur Rückzahlung gehaltener Teil der Minderungen (advanceVatSchedule, „held“) */
+/**
+ * Bis zur Rückzahlung gehaltener Teil der Minderungen (advanceVatSchedule, „held“). Eine Korrektur zu einer Rechnung vor
+ * dem Start (#2911) ist selbst der Anfang ihrer Kette: Die Rechnung ist im alten Programm bezahlt, ihr Betrag hebt sich im
+ * Plan auf. Es bleibt die Minderung mit Kennzeichen, die bis zur Rückzahlung hält.
+ */
 export const heldUntilRefund = (original: Invoice, invoices: Invoice[], totals: Map<string, { taxes: TaxShare[] }>, events: AdvanceBalanceEvent[]) =>
-  advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
+  korrekturVorStart(original)
+    ? advanceVatSchedule([], [...events, { date: original.issueDate, correction: totals.get(original.id)!.taxes, untilRefund: true }], "held")
+    : advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
 
 // Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
 const sonderumsatzNachLeistung = (original: Invoice) =>
@@ -220,7 +228,7 @@ export async function loadAdvanceVatPlan(
   // Die Festschreibung kann den Verfahrensmarker gerade erst gesetzt haben; der Vorher-Lader hält noch den Entwurf.
   const [original] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, reference.id));
   if (!original) throw new UserError("Die ursprüngliche Anzahlungsrechnung fehlt.");
-  if (ausAltprogramm(original)) return { original, kind: "refund", invoiceIds: new Set(), changes: [], postingChanges: [], balanceChanges: [] };
+  if (ausAltenBuechern(original)) return { original, kind: "refund", invoiceIds: new Set(), changes: [], postingChanges: [], balanceChanges: [] };
   const invoices = await family(original.id, q);
   const replaced = new Set(invoices.flatMap((invoice) => (invoice.variant === null && invoice.replacesInvoiceId ? [invoice.replacesInvoiceId] : [])));
   const corrections = invoices.filter((invoice) => !(invoice.kind === "storno" && invoice.correctsId && replaced.has(invoice.correctsId)));

@@ -96,6 +96,20 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     expect(await sql`select date::text from journal_entries where source_id = ${id}`).toEqual([{ date: "2026-06-30" }]);
   });
 
+  it("Lieferschein zur übernommenen Rechnung: ohne Leistungszeitraum gibt es nichts abzugleichen, das Original kann ein anderes Datum nennen", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer();
+    const { createInvoiceDeliveryNoteDraft } = await import("./delivery-notes-free.ts");
+    const { getDeliveryNote } = await import("./delivery-notes-read.ts");
+    const service = async (over: Record<string, unknown>) => {
+      const { id } = await foreign.adoptForeignInvoice(actor, input(contactId, over), pdf, kleinunternehmerStand);
+      const note = await getDeliveryNote((await createInvoiceDeliveryNoteDraft(actor, id, today)).id);
+      return note?.status === "draft" ? note.invoice?.service : undefined;
+    };
+    expect(await service({ serviceFrom: null, serviceTo: null })).toBeNull();
+    expect(await service({ number: "RE-2026-0043", serviceFrom: "2026-08-01", serviceTo: "2026-08-31" })).toMatchObject({ leistungBis: "2026-08-31" });
+  });
+
   // #2587: Die Cent-Spalten der Rechnung sind bigint; der Übernahmeweg kürzte den Betrag noch auf int4
   it("übernimmt eine Fremdrechnung über 25 Mio. €", async () => {
     await company("SKR03", "ist");
