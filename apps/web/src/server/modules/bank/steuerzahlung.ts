@@ -28,6 +28,17 @@ export const steuerangabeSchema = z.object({
   posten: z.enum(STEUER_POSTEN_KEYS),
 });
 
+export async function sperreSteuerrueckstellung(tx: Tx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.steuerrueckstellung'))`);
+}
+
+type Firma = { kontenrahmen: Kontenrahmen; rechtsform: Rechtsform };
+type Umsatz = { bookingDate: string; counterpartyName: string; purpose: string | null };
+
+export function kontierungSteuerzahlung(company: Firma, bank: Umsatz, angabe: Steuerangabe, amount: Cents) {
+  return steuerKontierung(angabe, amount, bank.bookingDate, company.kontenrahmen, company.rechtsform, bank.purpose === "privat");
+}
+
 /**
  * Was von der Rückstellung für das Bezugsjahr noch offen ist: zum 31.12. des Jahres gebildet (Haben − Soll auf dem
  * Rückstellungskonto in Buchungen dieses Tages außer Zahlungen, so bucht der Jahresabschluss die Rückstellung) abzüglich
@@ -35,8 +46,7 @@ export const steuerangabeSchema = z.object({
  * (etwa nach einer Auflösung von Hand).
  */
 async function offeneRueckstellung(tx: Tx, konto: string, jahr: number, datum: string, kontenrahmen: Kontenrahmen): Promise<Cents> {
-  // Zwei gleichzeitige Zahlungen sähen sonst dieselbe Rückstellung
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.steuerrueckstellung'))`);
+  await sperreSteuerrueckstellung(tx);
   const l = schema.journalLines;
   const e = schema.journalEntries;
   const haben = sql<number>`coalesce(sum(${l.credit} - ${l.debit}), 0)`.mapWith(Number);
@@ -68,15 +78,8 @@ export interface Steuerbuchung {
 }
 
 /** Buchung eines Teils eines Umsatzes als Steuerzahlung; lehnt ab, was Haben nicht sicher richtig buchen kann */
-export async function steuerbuchung(
-  tx: Tx,
-  company: { kontenrahmen: Kontenrahmen; rechtsform: Rechtsform },
-  bank: { bookingDate: string; counterpartyName: string; purpose: string | null },
-  angabe: Steuerangabe,
-  amount: Cents,
-): Promise<Steuerbuchung> {
-  const privatesKonto = bank.purpose === "privat";
-  const kontierung = steuerKontierung(angabe, amount, bank.bookingDate, company.kontenrahmen, company.rechtsform, privatesKonto);
+export async function steuerbuchung(tx: Tx, company: Firma, bank: Umsatz, angabe: Steuerangabe, amount: Cents): Promise<Steuerbuchung> {
+  const kontierung = kontierungSteuerzahlung(company, bank, angabe, amount);
   if (!kontierung.ok) throw new SteuerzahlungError(kontierung.fehler);
   const ausRueckstellung = kontierung.rueckstellung
     ? Math.min(-amount, await offeneRueckstellung(tx, kontierung.rueckstellung, angabe.jahr, bank.bookingDate, company.kontenrahmen))

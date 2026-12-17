@@ -263,7 +263,8 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // Der Wächter über die Dauer je Projekt prüft nur mit E2E_DAUER_PRUEFEN=1 (e2e/dauern.ts)
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }], ["./e2e/dauer-reporter.ts"]] : "list",
   use: {
     baseURL,
     locale: "de-DE",

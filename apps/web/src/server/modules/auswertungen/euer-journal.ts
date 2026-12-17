@@ -3,17 +3,10 @@ import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type K
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
-import {
-  ausgleichsBuchungenJe,
-  bloecke,
-  buchungen,
-  type EuerBeitraege,
-  buchungenJe,
-  melden,
-  meldenVerrechnung,
-  verrechnungenJeRechnung,
-} from "./euer-journal-buchungen.ts";
+import { ausgleichsBuchungenJe, verrechnungenJeRechnung } from "./euer-journal-ausgleiche.ts";
+import { bloecke, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
 import { belegNebenbuecher } from "./euer-journal-nebenbuch.ts";
+import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
 import { importAnteile } from "./euer-import.ts";
 import { dazu, type EuerLauf, type Verrechnung, wirkung, wirkungVerrechnung, type Ziel } from "./euer-journal-wirkung.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
@@ -108,13 +101,19 @@ function imZeitraum(year: number, ohneManuelle: boolean) {
  * Die EÜR eines Jahres aus dem Journal: Zeilen wie computeEuer, ohne AfA und Privatnutzung, die noch nicht gebucht sind.
  * `ohneManuelle`: ohne manuelle Buchungen (GmbH und UG, dort Abschlussbuchungen, reports.ts); `beitraege` bekommt die Wirkung je Buchung.
  */
-export async function euerAusJournal(year: number, q: Db | Tx = db, ohneManuelle = false, beitraege?: EuerBeitraege): Promise<EuerJournal> {
+export async function euerAusJournal(
+  year: number,
+  q: Db | Tx = db,
+  ohneManuelle = false,
+  beitraege?: EuerBeitraege,
+  mitKostenstellen = false,
+): Promise<EuerJournal> {
   const kuMonate = await Promise.all(Array.from({ length: 12 }, (_, i) => kleinunternehmerForMonth(year, i + 1, q)));
   const { kontenrahmen: belegKontenrahmen, rechtsform } = await firma(q);
-  const buchungenImJahr = await buchungen(q, imZeitraum(year, ohneManuelle));
+  const buchungenImJahr = await buchungen(q, imZeitraum(year, ohneManuelle), mitKostenstellen);
   // Vorauszahlung für Dezember bzw. das vierte Quartal vom 1. bis 10. Januar im Vorjahr (euer-jahreswechsel.ts)
-  const jahr = await imEuerJahr(year, buchungenImJahr, q);
-  const importiert = await importAnteile(q, jahr);
+  const jahr = await imEuerJahr(year, buchungenImJahr, q, mitKostenstellen);
+  const importiert = await importAnteile(q, jahr, mitKostenstellen);
   const zielVon = await ziele(
     q,
     jahr.filter((b) => b.sourceType === "allocation" || b.sourceType === "ausbuchung" || b.sourceType === "kasse").map((b) => b.sourceId),
@@ -142,12 +141,19 @@ export async function euerAusJournal(year: number, q: Db | Tx = db, ohneManuelle
   // Spätere Bilanzumbuchungen einer Altanzahlung verändern nicht deren bereits abgeschlossene EÜR-Zahlungsgrundlage.
   const beginn = await loadCompany(q);
   const vorBilanz = beginn.bilanzEinstieg === "wechsel" && beginn.bilanzAbJahr && year < beginn.bilanzAbJahr ? `${beginn.bilanzAbJahr}-01-01` : undefined;
-  const gebuchtVon = { invoice: await buchungenJe(q, "invoice", rechnungIds, vorBilanz), document: await buchungenJe(q, "document", belegIds, vorBilanz) };
+  const gebuchtVon = {
+    invoice: await buchungenJe(q, "invoice", rechnungIds, { vorDatum: vorBilanz, mitKostenstellen }),
+    document: await buchungenJe(q, "document", belegIds, { vorDatum: vorBilanz, mitKostenstellen }),
+  };
   const ausgleicheVon = await ausgleichsBuchungenJe(q, rechnungIds);
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der
   // Reihenfolge der Buchungen — sonst teilt die EÜR eine Zahlung über die volle Rechnung (#877, Befund 3)
-  const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds);
+  const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
   const nebenbuchVon = await belegNebenbuecher(q, belegIds);
+  const belegeMitKosten = [...gebuchtVon.document]
+    .filter(([, posten]) => posten.some((buchung) => buchung.zeilen.some((z) => z.kostenanteile)))
+    .map(([id]) => id);
+  const belegHistorie = mitKostenstellen && belegeMitKosten.length > 0 ? await belegZahlungsHistorie(q, belegeMitKosten) : undefined;
   const anlagen = new Set<string>();
   // Belege der Kategorie Anlage: ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
   const anlageKandidaten = [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])];
@@ -174,6 +180,9 @@ export async function euerAusJournal(year: number, q: Db | Tx = db, ohneManuelle
     nachKontoart: rechtsform !== null && isKapitalgesellschaft(rechtsform),
     ursprung: new Map(),
     mitKonten: beitraege !== undefined,
+    mitKostenstellen,
+    belegHistorie,
+    kuHistorie: new Map(),
   };
   const summe = leereEuerAusJournal();
   const monate = Array.from({ length: 12 }, () => leereEuerAusJournal());

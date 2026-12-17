@@ -107,13 +107,11 @@ export async function storeStatement(
   const vortag = statement.format === "fints" ? await vortagspaare(tx, account.id, transactions, fresh) : [];
   const fromEnableBanking = statement.format === "enablebanking";
   const scanDays = fromEnableBanking ? [...new Set(fresh.map((row) => row.bookingDate))] : [];
-  const observed =
-    fromEnableBanking || statement.format === "paypal-csv"
-      ? await lockImportObservations(tx, account.id, scanDays, {
-          ids: planned.observedIds,
-          hashes: fromEnableBanking ? transactions.filter((row) => known.has(row.dedupHash)) : [],
-        })
-      : [];
+  const observed = await lockImportObservations(tx, account.id, scanDays, {
+    ids: planned.observedIds,
+    hashes: fromEnableBanking ? transactions.filter((row) => known.has(row.dedupHash)) : [],
+    alsoLock: [...planned.paypalMatches.values()].flat(),
+  });
   const { importId, transactionIds } = await insertStatement(tx, account.id, statement, source, fresh, transactions.length - fresh.length);
   for (const [hash, originals] of planned.paypalMatches) {
     const id = transactionIds.get(hash);
