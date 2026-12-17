@@ -39,14 +39,19 @@ it("richtet auch abgesetzte Kontakte an der Telefonspalte des gemeinsamen Tabell
   expect(zweite!.indexOf("0987654")).toBe(kopf!.indexOf("Telefon"));
 });
 
-it.each([2, 4, 6])("trennt Telefonnummer und Umsatz auch bei leeren Zellen und %i pt Einzug im Kopf", async (einzug) => {
+it.each([
+  [2, "0123456"],
+  [4, "0123456"],
+  [6, "0123456"],
+  [6, "0 30 123456"],
+] as const)("trennt bei %i pt Einzug im Kopf die Telefonnummer %s und den Umsatz vom Namen", async (einzug, telefon) => {
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#set page(width: 350mm)
 Kunden / Interessenten
 
 #grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
 [Name, Anschrift], [#h(${einzug}pt)Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen],
-[0001, Muster], [0123456], [], [], [], [],
+[0001, Muster], [${telefon}], [], [], [], [],
 [Musterweg 1], [], [], [], [120,00], [],
 [10969 Berlin], [], [], [], [], [],
 [2. Anschrift], [], [], [], [], [])`,
