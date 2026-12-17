@@ -1,4 +1,4 @@
-import { tabellenText } from "../../pdf-tabellen.ts";
+import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
 
 /** So viel Text geht höchstens an das Modell; ein Beleg braucht weit weniger, ein lokales Modell hat wenig Kontext */
 export const MAX_TEXT_CHARS = 40_000;
@@ -9,7 +9,7 @@ const MIN_CHARS_PER_PAGE = 40;
 export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
 export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) =>
-  tabellenText(pdf, maxPages, (rows) => rows.map((row) => row.map((cell) => cell.text).join("  ")).join("\n"));
+  tabellenText(pdf, maxPages, (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"));
 
 const usable = (page: string) => (page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= MIN_CHARS_PER_PAGE;
 

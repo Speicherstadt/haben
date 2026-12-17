@@ -78,10 +78,14 @@ it("bricht ab, wenn der Worker die angeforderten schrägen Zeilen nicht liefert"
   await expect(layoutSeiten(setzen("Probe"))).rejects.toThrow("Unvollständige Textebene");
 });
 
-it("liest den Ort in der letzten Adresszeile über einer einzelnen Rechnungsposition", async () => {
+it.each([
+  { positionen: 1, abstand: "", zweite: "" },
+  { positionen: 2, abstand: "#set par(spacing: 0.3em)", zweite: ", [2], [Rechnung RE-2026-002], [40,00]" },
+])("liest den Ort in der letzten Adresszeile über einer Rechnungstabelle mit $positionen Zeilen", async ({ abstand, zweite }) => {
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
-  const pdf = setzen(`#grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung], [20457], [Datum: 02.10.2026], [Hamburg], [])
+  const pdf = setzen(`${abstand}
+#grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung], [20457], [Datum: 02.10.2026], [Hamburg], [])
 
-#grid(columns: (8mm, 60mm, 25mm), [1], [Rechnung RE-2026-001], [120,00])`);
+#grid(columns: (8mm, 60mm, 25mm), [1], [Rechnung RE-2026-001], [120,00]${zweite})`);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
 });

@@ -1,15 +1,15 @@
-import { type PageText, tableRows } from "@speicherstadt/pdf";
+import { type TableCell, type TableRow, tableRows } from "@speicherstadt/pdf";
 import { mitPdf } from "./pdf-leser.ts";
 
 const TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 20 * 1024 * 1024;
 
-function zeilen(page: PageText) {
-  return tableRows(page).rows.map(({ cells }) => cells.map(({ column, line }) => ({ column, line, text: line.words.map((wort) => wort.text).join(" ") })));
+export function zelltext({ line }: TableCell): string {
+  return line.words.map((wort) => wort.text).join(" ");
 }
 
 /** Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. */
-export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (rows: ReturnType<typeof zeilen>) => string) {
+export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (rows: TableRow[]) => string) {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
       const pageCount = await reader.pageCount(source, { signal });
@@ -20,7 +20,7 @@ export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (r
       let cut = false;
       while (pages.length < Math.min(pageCount, maxPages)) {
         const page = await reader.pageText(source, pages.length + 1, { signal });
-        const text = format(zeilen(page));
+        const text = format(tableRows(page).rows);
         bytes += Buffer.byteLength(text);
         if (bytes > MAX_OUTPUT) return null;
         cut ||= page.truncated;
