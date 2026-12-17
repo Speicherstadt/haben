@@ -11,7 +11,7 @@ import {
   periodLabel,
   type VatPeriod,
 } from "@haben/core";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -24,7 +24,7 @@ import type { Notice } from "../../../lib/use-action.ts";
 import { usePruefungBeimSpeichern } from "./-zeitraum-pruefung.ts";
 import type { Aufklappen } from "../../../components/firma/EinklappAbschnitt.tsx";
 import type { PageData } from "./-zeitraum-quellen.tsx";
-import { type FieldKey, KennzahlenTabelle } from "./-zeitraum-kennzahlen.tsx";
+import { type FieldKey, KennzahlenLinks, KennzahlenTabelle } from "./-zeitraum-kennzahlen.tsx";
 import { AbgabeSpalte, anmeldbar, useVoranmeldungAktionen, ZeitraumAblauf } from "./-zeitraum-abgabe.tsx";
 import { ZeitraumHinweise } from "./-zeitraum-hinweise.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -124,15 +124,6 @@ function ZeitraumImKopf({ period, periods }: { period: VatPeriod; periods: VatPe
         onWahl={(key) => void navigate({ to: "/umsatzsteuer/$zeitraum", params: { zeitraum: key } })}
       />
     </Zeitraumwahl>
-  );
-}
-
-/** Bei mehreren Betrieben der Weg zu Umsatzsteuer, Vorsteuer und Zahllast je Betrieb (#484) */
-function JeBetriebLink({ period }: { period: VatPeriod }) {
-  return (
-    <Link to="/auswertungen" search={{ jahr: period.year, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ustZeitraum: period.month }}>
-      Je Betrieb aufschlüsseln
-    </Link>
   );
 }
 
@@ -304,16 +295,7 @@ function VatReturnEditor({
               computed={computed}
               eingabe={{ locked, editable, values, fehler: (f) => pruefung.error(f), update, openSources, toggleSources }}
             />
-            {(!locked || data.betriebe) && (
-              <p className="small kz-links">
-                {!locked && (
-                  <button type="button" className="link-button" onClick={() => switchMode(editable ? "berechnet" : "manuell")}>
-                    {editable ? "Zurück zu den berechneten Werten" : "Werte von Hand ändern (nur in Ausnahmen)"}
-                  </button>
-                )}
-                {data.betriebe && <JeBetriebLink period={data.period} />}
-              </p>
-            )}
+            <KennzahlenLinks data={data} locked={locked} editable={editable} switchMode={switchMode} />
             {editable && (
               <Field
                 label="Begründung der Abweichung (Pflicht)"

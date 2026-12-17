@@ -1,4 +1,5 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, type VatPeriod } from "@haben/core";
+import { Link } from "@tanstack/react-router";
 import { KzFehler, kzFeld, kzOffen } from "./-zeitraum-feldfehler.tsx";
 import { type PageData, SourcesTable, SourcesToggle } from "./-zeitraum-quellen.tsx";
 import { KZ_TEXT } from "./-kennzahl-texte.ts";
@@ -359,5 +360,39 @@ function WeitereZeilen({ zeilen, shown, computed, eingabe }: TeilProps) {
         </div>
       )}
     </>
+  );
+}
+
+/** Bei mehreren Betrieben der Weg zu Umsatzsteuer, Vorsteuer und Zahllast je Betrieb (#484) */
+function JeBetriebLink({ period }: { period: VatPeriod }) {
+  return (
+    <Link to="/auswertungen" search={{ jahr: period.year, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ustZeitraum: period.month }}>
+      Je Betrieb aufschlüsseln
+    </Link>
+  );
+}
+
+/** Unter den Kennzahlen: Wechsel zwischen berechneten und eigenen Werten, bei mehreren Betrieben der Weg je Betrieb */
+export function KennzahlenLinks({
+  data,
+  locked,
+  editable,
+  switchMode,
+}: {
+  data: PageData;
+  locked: boolean;
+  editable: boolean;
+  switchMode: (next: "berechnet" | "manuell") => void;
+}) {
+  if (locked && !data.betriebe) return null;
+  return (
+    <p className="small kz-links">
+      {!locked && (
+        <button type="button" className="link-button" onClick={() => switchMode(editable ? "berechnet" : "manuell")}>
+          {editable ? "Zurück zu den berechneten Werten" : "Werte von Hand ändern (nur in Ausnahmen)"}
+        </button>
+      )}
+      {data.betriebe && <JeBetriebLink period={data.period} />}
+    </p>
   );
 }
