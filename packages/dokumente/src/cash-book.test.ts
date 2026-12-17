@@ -75,6 +75,13 @@ describe("Kassenbuch als PDF (#3363)", () => {
     expect(rows[1]).toMatchObject({ text: ["Briefmarken", "storniert"], taxes: ["19 %: -3,80", "5,5 %: -0,70"], income: "", expense: "45,00" });
   });
 
+  it("gebuchter Text mit Emoji oder sehr lange Belegnummer verhindert das PDF nicht", () => {
+    const special = { ...report, entries: [entry({ text: "Weihnachtsmarkt 🎄", reference: "X".repeat(100), amount: 100, balance: 100 })] };
+    const [row] = cashBookPdfData(special).rows;
+    expect(row).toMatchObject({ text: ["Weihnachtsmarkt □"] });
+    expect(Buffer.from(buildCashBookPdf(special).slice(0, 5)).toString()).toBe("%PDF-");
+  });
+
   it("nennt einen Zeitraum vorläufig, solange er nicht zu Ende ist, auch am letzten Tag", () => {
     expect(cashBookPdfData(report).preliminary).toBeNull();
     expect(cashBookPdfData({ ...report, stand: "2026-03-31" }).preliminary).toContain("Stand 31.03.2026");

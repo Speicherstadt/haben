@@ -10,6 +10,7 @@ import {
 } from "@haben/core";
 import { formatDate } from "./format.ts";
 import { renderLohnPdf } from "./pdf.ts";
+import { printableText } from "./printable-text.ts";
 
 /*
  * Kassenbuch als PDF/A-3b (#3363), quer auf A4: Kopf mit Anfangsbestand, Summen und Endbestand, die Zeilen des Zeitraums und
@@ -32,12 +33,13 @@ const NOTES = [
 /** Druckfertige Texte für templates/kassenbuch.typ */
 export function cashBookPdfData(report: CashBookReport) {
   const title = `Kassenbuch ${bwaZeitraumText(report.zeitraum)}`;
+  const firma = printableText(report.firma);
   const { income, expense } = cashBookTotals(report.entries);
   return {
-    docTitle: report.firma ? `${title} ${report.firma}` : title,
-    author: report.firma,
+    docTitle: firma ? `${title} ${firma}` : title,
+    author: firma,
     title,
-    firma: report.firma,
+    firma,
     figures: [
       { label: `Anfangsbestand ${formatDate(report.zeitraum.von)}`, value: amountText(report.opening) },
       { label: "Einnahmen", value: amountText(income) },
@@ -52,8 +54,8 @@ export function cashBookPdfData(report: CashBookReport) {
       number: String(e.number),
       date: formatDate(e.date),
       label: e.label,
-      text: [e.text, ...(e.partner ? [e.partner] : []), ...(e.reversed ? ["storniert"] : [])],
-      reference: e.reference,
+      text: [printableText(e.text), ...(e.partner ? [printableText(e.partner)] : []), ...(e.reversed ? ["storniert"] : [])],
+      reference: printableText(e.reference),
       taxes: taxLines(e),
       income: e.amount > 0 ? amountText(e.amount) : "",
       expense: e.amount < 0 ? amountText(-e.amount) : "",

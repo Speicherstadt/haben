@@ -46,7 +46,8 @@
 
 #v(3mm)
 #table(
-  columns: (auto, auto, auto, 1fr, auto, auto, auto, auto, auto),
+  // Beleg und Steuer mit fester Breite: Eine lange Belegnummer nähme sonst dem Text den Platz
+  columns: (auto, auto, auto, 1fr, 32mm, 30mm, auto, auto, auto),
   align: (x, y) => if x == 0 or x >= 6 { right + top } else { left + top },
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else if y == d.rows.len() + 2 { (top: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
   inset: (x: 0.6em, y: 0.5em),

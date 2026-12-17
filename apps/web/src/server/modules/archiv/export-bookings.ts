@@ -47,7 +47,7 @@ export function sourceLabel(sourceType: string): string {
 }
 
 /** Buchungen, Anlagen, Fahrzeuge, Pauschalen (Eigenbelege) und Kassenbuch des Jahres; heute steht als Stand im PDF des Kassenbuchs */
-export async function* bookingFiles(year: number, gbr: boolean, heute = today()): AsyncGenerator<ArchiveFile> {
+export async function* bookingFiles(year: number, gbr: boolean, problems: string[] = [], heute = today()): AsyncGenerator<ArchiveFile> {
   yield await journalFile(year, gbr);
   yield await assetsFile(year);
   const fahrzeuge = await vehiclesFile(year);
@@ -57,7 +57,12 @@ export async function* bookingFiles(year: number, gbr: boolean, heute = today())
   // Kassenbuch: mit Anfangsbestand und Bestand nach jeder Zeile; auch wenn nur die Eröffnung einen Bestand bringt
   if ((await db.select({ id: schema.cashEntries.id }).from(schema.cashEntries).limit(1)).length > 0 || (await openingCash()).length > 0) {
     yield { path: "kasse/kassenbuch.csv", content: encoder.encode(await cashBookCsv(year)), compress: true };
-    yield { path: "kasse/kassenbuch.pdf", content: await cashBookPdf(year, heute), compress: false };
+    // Ein Bericht, der sich nicht setzen lässt, hält das Archiv nicht auf; die Zeilen stehen in der CSV
+    const pdf = await cashBookPdf(year, heute).catch((error: unknown) => {
+      problems.push(`Kassenbuch ${year}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    });
+    if (pdf) yield { path: "kasse/kassenbuch.pdf", content: pdf, compress: false };
   }
 }
 

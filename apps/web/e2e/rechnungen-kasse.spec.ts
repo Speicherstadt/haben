@@ -88,7 +88,7 @@ test("Kassenbuch: Einlage, Entnahme über Bestand abgelehnt, Storno", async () =
 test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als PDF und CSV (#3363)", async () => {
   await go("/kasse?jahr=2025&zeitraum=m12");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kassenbuch Dezember 2025");
-  await expect(page.getByText("Keine Einträge in Dezember 2025")).toBeVisible();
+  await expect(page.getByText("Keine Einträge im gewählten Zeitraum")).toBeVisible();
   const datum = page.getByRole("form", { name: "Kassenbuchung eintragen" }).getByLabel("Datum");
   await expect(datum).toHaveValue("31.12.2025");
   const zeitraum = page.getByRole("navigation", { name: "Zeitraum wählen" });

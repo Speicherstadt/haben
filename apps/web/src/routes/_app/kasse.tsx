@@ -306,7 +306,7 @@ function CashList({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
       </ConfirmDialog>
       {data.entries.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
-          Keine Einträge in {bwaZeitraumText(data.zeitraum)}; Bareinnahmen und Barausgaben trägst du oben im Formular „Eintragen“ ein.
+          Keine Einträge im gewählten Zeitraum; Bareinnahmen und Barausgaben trägst du oben im Formular „Eintragen“ ein.
         </p>
       ) : (
         <div className="table">

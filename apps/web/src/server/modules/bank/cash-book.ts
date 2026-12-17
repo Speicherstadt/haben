@@ -17,7 +17,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { openingCash } from "../buchhaltung/index.ts";
-import { invoiceTotalsById } from "../rechnungen/index.ts";
+import { invoiceTotalsById, mixNachVerrechnungen } from "../rechnungen/index.ts";
 import { gbrPartnerDerBuchung, loadCompany } from "../stammdaten/index.ts";
 
 /*
@@ -107,6 +107,8 @@ async function includedTaxes(entries: readonly CashBookEntry[]): Promise<(e: Cas
   const invoiceIds = [...new Set(entries.flatMap((e) => (e.invoiceId ? [e.invoiceId] : [])))];
   const documentIds = [...new Set(entries.flatMap((e) => (e.sourceDocumentId ? [e.sourceDocumentId] : [])))];
   const totals = invoiceIds.length > 0 ? await invoiceTotalsById(invoiceIds) : new Map<string, InvoiceTotals>();
+  // Nach einer Verrechnung gilt der Mix des Rests, wie in Voranmeldung und Zahlungsstand
+  const mixes = await mixNachVerrechnungen(totals, db);
   const shares = new Map(
     invoiceIds.length > 0
       ? (
@@ -141,13 +143,13 @@ async function includedTaxes(entries: readonly CashBookEntry[]): Promise<(e: Cas
         return [{ rate: e.taxRate, tax: bareinnahmeAnteil({ behandlung: e.taxTreatment, steuersatz: e.taxRate }, e.amount).tax }];
       }
       const total = e.invoiceId ? totals.get(e.invoiceId) : undefined;
-      if (total) return recordedTaxShares(total, e.amount, shares.get(e.id));
+      if (total) return recordedTaxShares(total, e.amount, shares.get(e.id), mixes.get(e.invoiceId!));
       // Der Beleg verlässt die Kasse, seine Gegenzeile kommt zurück
       const sign = e.reversesId ? 1 : -1;
       return documentTaxes.filter((t) => t.documentId === e.sourceDocumentId && !t.reverseCharge).map((t) => ({ rate: t.rate, tax: sign * t.tax }));
     };
     return taxes()
-      .filter((t) => t.tax !== 0)
+      .filter((t) => t.rate !== 0)
       .map(({ rate, tax }) => ({ rate, tax }))
       .sort((a, b) => b.rate - a.rate);
   };
