@@ -56,6 +56,9 @@ describe("Kfz-Privatnutzung", () => {
     expect(suggestedPrivateUseRate("elektro", 6_500_000, "2023-05-01")).toBe(50);
     expect(suggestedPrivateUseRate("elektro", 6_500_000, "2024-05-01")).toBe(25);
     expect(suggestedPrivateUseRate("elektro", 9_000_000, "2025-08-01")).toBe(25);
+    expect(suggestedPrivateUseRate("elektro", 4_500_000, "2030-12-31")).toBe(25);
+    expect(suggestedPrivateUseRate("elektro", 4_500_000, "2031-01-01")).toBe(100);
+    expect(suggestedPrivateUseRate("hybrid", 4_500_000, "2031-01-01")).toBe(100);
   });
 
   describe("Fahrrad und E-Bike (#530): Umsatzsteuer ohne Entnahme", () => {

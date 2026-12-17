@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AssetForm, type AssetFormValues, kindPatch, privateUseShown } from "./AssetForm.tsx";
-import { AssetBasics, AssetDepreciation, methodChoices, rateHint, rateOptions } from "./AssetFormTeile.tsx";
+import { AssetBasics, AssetDepreciation, methodChoices, rateOptions } from "./AssetFormTeile.tsx";
 import { assetState, readAsset, type AssetState } from "./asset-form-lesen.ts";
 
 const pkw: AssetFormValues = {
@@ -19,6 +19,7 @@ const pkw: AssetFormValues = {
   openingDate: "",
   openingBookValue: 0,
   kost1Id: "1ba4a840-cc02-49a4-90be-c13c2fb4c389",
+  kost2Id: null,
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: { listPrice: 4_000_000, drive: "verbrenner", rate: 100, vat: true },
@@ -61,6 +62,15 @@ describe("Wahl der Art im Anlageformular (#312)", () => {
 });
 
 describe("Satz je Monat der Privatnutzung (#3148)", () => {
+  it("unterscheidet für 2019 die Preise erst ab dem Jahreswechsel", () => {
+    const options = rateOptions(50, "2019-01-01");
+    expect(options[1]).toMatchObject({
+      label: "0,5 % (Vorschlag)",
+      description: "Begünstigter Plug-in-Hybrid oder Elektroauto (2019 alle, ab 2020 über 60.000\u00a0€ Listenpreis)",
+    });
+    expect(options[2]!.description).toBe("Ab 2020: Elektroauto bis 60.000\u00a0€ Listenpreis");
+  });
+
   it("nennt je Satz, wofür er gilt, und markiert den Vorschlag in der Bezeichnung", () => {
     const options = rateOptions(25, "2025-03-01");
     expect(options.map((o) => [o.value, o.label])).toEqual([
@@ -101,6 +111,7 @@ describe("Sperre von Art und Abschreibung als Select (#3148)", () => {
     openingDate: "",
     openingBookValue: 0,
     kost1Id: null,
+    kost2Id: null,
     disposalDate: null,
     disposalWithdrawal: null,
     privateUse: null,
@@ -114,7 +125,9 @@ describe("Sperre von Art und Abschreibung als Select (#3148)", () => {
 
   it("Art: bei gesperrter Anlage (gebucht oder aus dem Beleg) gesperrt, sonst frei", () => {
     const basics = (locked: boolean) =>
-      renderToStaticMarkup(createElement(AssetBasics, { v, set: keep, error: noError, chooseKind: keep, locked, costCenters: [], costCenterLocked: false }));
+      renderToStaticMarkup(
+        createElement(AssetBasics, { v, set: keep, error: noError, chooseKind: keep, locked, costCenters: [], costCenterLocked: false, hadKost2: false }),
+      );
     expect(comboboxes(basics(true))).toEqual([true]);
     expect(comboboxes(basics(false))).toEqual([false]);
   });
@@ -176,6 +189,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
     openingDate: "2024-03-15",
     openingBookValue: 3_600_000,
     kost1Id: null,
+    kost2Id: null,
     disposalDate: null,
     disposalWithdrawal: null,
     privateUse: null,
@@ -188,15 +202,11 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
     return renderToStaticMarkup(
       createElement(AssetForm, {
         initial,
-        locked: booked || fromDocument,
-        lifeEditable: !booked,
-        switchEditable: false,
-        privateUseLocked: booked,
+        sperren: { locked: booked || fromDocument, lifeEditable: !booked, switchEditable: false, privateUseLocked: booked, costCenterLocked: booked },
         privateUseAvailable: true,
         elektroOffered: true,
         showOpening: !fromDocument,
         costCenters: [],
-        costCenterLocked: booked,
         submitLabel: "Speichern",
         busy: false,
         onSubmit: () => {},
@@ -229,14 +239,6 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
   });
 });
 
-describe("Hinweis am Satz beim Plug-in-Hybrid (#3132)", () => {
-  it("nennt die Bedingung für 0,5 %, wo Haben sie vorschlägt, nicht beim Hybrid von vor 2019 und nicht bei anderen Antrieben", () => {
-    expect(rateHint("hybrid", 50)).toBe("0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.");
-    expect(rateHint("hybrid", 100)).toBeUndefined();
-    expect(rateHint("elektro", 50)).toBeUndefined();
-  });
-});
-
 describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () => {
   const wagen: AssetFormValues = {
     name: "Firmenwagen",
@@ -251,6 +253,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
     openingDate: "2025-01-01",
     openingBookValue: 3_444_444,
     kost1Id: null,
+    kost2Id: null,
     disposalDate: null,
     disposalWithdrawal: null,
     privateUse: null,
@@ -277,16 +280,12 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
     const html = renderToStaticMarkup(
       createElement(AssetForm, {
         initial: { ...anlage, ...(privateUse.vehicle === "fahrrad" ? { name: "E-Bike", kind: "transport" as const } : {}), privateUse },
-        locked: booked,
-        lifeEditable: !booked,
-        switchEditable: false,
-        privateUseLocked: booked,
+        sperren: { locked: booked, lifeEditable: !booked, switchEditable: false, privateUseLocked: booked, costCenterLocked: booked },
         privateUseAvailable: true,
         elektroOffered: true,
         kleinunternehmer,
         showOpening: true,
         costCenters: [],
-        costCenterLocked: booked,
         submitLabel: "Speichern",
         busy: false,
         onSubmit: () => {},

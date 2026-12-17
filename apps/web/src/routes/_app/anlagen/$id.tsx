@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import {
   ASSET_KINDS,
   ASSET_METHODS,
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_app/anlagen/$id")({
     const [detail, centers] = await Promise.all([getAssetDetail({ data: params.id }), getCostCenters()]);
     return { ...detail, costCenters: centers };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.asset.name ?? "Anlage"} · Haben` }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.asset.name ?? "Anlage") }] }),
   component: AssetPage,
 });
 
@@ -97,19 +98,21 @@ function AssetPage() {
           <AssetForm
             key={JSON.stringify([asset.id, initial, privateUseDate, formVersion])}
             initial={initial}
-            locked={booked || fromDocument}
+            sperren={{
+              locked: booked || fromDocument,
+              privateUseLocked: booked,
+              disposalLocked,
+              lifeEditable: !booked,
+              switchEditable,
+              costCenterLocked: booked,
+            }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
-            privateUseLocked={booked}
             kleinunternehmer={kleinunternehmer}
-            disposalLocked={disposalLocked}
             privateUseDate={privateUseDate}
             inputVatDefault={documentInputVat ?? false}
-            lifeEditable={!booked}
-            switchEditable={switchEditable}
             showOpening={!fromDocument}
             costCenters={costCenters}
-            costCenterLocked={booked}
             submitLabel="Speichern"
             busy={busy}
             onSubmit={(values) =>
@@ -143,6 +146,7 @@ function assetValues(asset: Awaited<ReturnType<typeof getAssetDetail>>["asset"])
     openingDate: asset.openingDate ?? "",
     openingBookValue: asset.openingBookValue ?? 0,
     kost1Id: asset.kost1Id,
+    kost2Id: asset.kost2Id,
     disposalDate: asset.disposalDate,
     disposalWithdrawal: asset.disposalWithdrawal,
     privateUse: asset.privateUse,

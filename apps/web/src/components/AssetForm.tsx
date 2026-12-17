@@ -22,6 +22,7 @@ export interface AssetFormValues {
   openingDate: string;
   openingBookValue: number;
   kost1Id: string | null;
+  kost2Id: string | null;
   disposalDate: string | null;
   disposalWithdrawal: AssetWithdrawal | null;
   privateUse: PrivateUse | null;
@@ -59,43 +60,40 @@ export function privateUseShown({ kind, available, locked, used }: { kind: Asset
  */
 export function AssetForm({
   initial,
-  locked,
-  lifeEditable,
-  switchEditable,
-  privateUseLocked,
+  sperren: { locked, lifeEditable, switchEditable, privateUseLocked, disposalLocked = false, costCenterLocked = false },
   privateUseAvailable,
   elektroOffered,
   kleinunternehmer = false,
-  disposalLocked = false,
   privateUseDate = null,
   inputVatDefault = false,
   showOpening,
   costCenters,
-  costCenterLocked = false,
   submitLabel,
   busy,
   onSubmit,
 }: {
   initial: AssetFormValues;
-  locked: boolean;
-  lifeEditable: boolean;
-  switchEditable: boolean;
-  /** Privatnutzung schon gebucht: Liste statt Feldern (`AssetPrivateUseBooked`) */
-  privateUseLocked: boolean;
+  sperren: {
+    locked: boolean;
+    lifeEditable: boolean;
+    switchEditable: boolean;
+    /** Privatnutzung schon gebucht: Liste statt Feldern (`AssetPrivateUseBooked`) */
+    privateUseLocked: boolean;
+    disposalLocked?: boolean;
+    costCenterLocked?: boolean;
+  };
   /** Kleinunternehmer im letzten Monat mit Privatnutzung (laufender Monat oder Abgangsmonat): Die gebuchte Privatnutzung hat dann keine Umsatzsteuer */
   kleinunternehmer?: boolean;
   /** Privatnutzung von Fahrzeug oder Fahrrad gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
   privateUseAvailable: boolean;
   /** AfA nach § 7 Abs. 2a EStG nur im Einzelunternehmen (elektroAvailable in @haben/core) */
   elektroOffered: boolean;
-  disposalLocked?: boolean;
   /** Vorbelegung „Beim Kauf Vorsteuer gezogen“ einer Entnahme: der Anschaffungsbeleg hat Vorsteuer abgezogen */
   inputVatDefault?: boolean;
   /** Lieferung laut Beleg, nur für die Privatnutzung */
   privateUseDate?: string | null;
   showOpening: boolean;
   costCenters: KostenstellenWahlwert[];
-  costCenterLocked?: boolean;
   submitLabel: string;
   busy: boolean;
   onSubmit: (values: AssetFormValues) => void;
@@ -125,7 +123,16 @@ export function AssetForm({
     <form ref={form} className="stack" onSubmit={submit} noValidate>
       {/* Beim Speichern baut die Seite das Formular neu auf. Bis dahin getippte Eingaben gingen verloren (#1793). */}
       <fieldset className="stack plain-sections fieldset-plain" disabled={busy}>
-        <AssetBasics v={v} set={set} chooseKind={chooseKind} locked={locked} error={error} costCenters={costCenters} costCenterLocked={costCenterLocked} />
+        <AssetBasics
+          v={v}
+          set={set}
+          chooseKind={chooseKind}
+          locked={locked}
+          error={error}
+          costCenters={costCenters}
+          costCenterLocked={costCenterLocked}
+          hadKost2={initial.kost2Id !== null}
+        />
         <AssetDepreciation
           v={v}
           set={set}

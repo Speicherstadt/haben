@@ -1,58 +1,22 @@
 import { gueltigesZahlungsziel } from "../lib/invoice.ts";
-import {
-  amountError,
-  type Allocation,
-  dauerbelegSummen,
-  KLEINBETRAG_GRENZE,
-  KLEINBETRAG_HINWEIS,
-  parseEuro,
-  type Recurrence,
-  type Rechtsform,
-} from "@haben/core";
+import { DauerbelegKostenstellen } from "./DauerbelegKostenstellen.tsx";
+import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
+import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Rechtsform } from "@haben/core";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
 import { DauerbelegVorschau } from "./DauerbelegVorschau.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { bruttoLesbar, kleinbetraegeAus, type Betragszeile } from "../lib/betragszeile.ts";
-import { dauerbelegPlatzhalter, flaechenBetraege, formularBetraege, naechsteTermine, satzSchonDarueber } from "../lib/dauerbeleg.ts";
+import { type DauerbelegValues, dauerbelegPlatzhalter, flaechenBetraege, formularBetraege, naechsteTermine, satzSchonDarueber } from "../lib/dauerbeleg.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { DAUERBELEG_ABSCHNITT_ID, DAUERBELEG_FELDER, DauerbelegAbschnitte } from "./DauerbelegAbschnitte.tsx";
 import type { SteuerNachweis } from "./DauerbelegDokument.tsx";
 import { DauerbelegPositionen } from "./DauerbelegPositionen.tsx";
-import { DauerbelegDaten, type DauerbelegState, DauerbelegTermine, type Rate } from "./DauerbelegTeile.tsx";
+import { DauerbelegDaten, type DauerbelegState, DauerbelegTermine } from "./DauerbelegTeile.tsx";
 import { betragAus, useBetraege } from "./use-dauerbeleg-betraege.ts";
 import { type Aktion, useAbschnitte } from "./use-abschnitte.ts";
-
-export interface DauerbelegValues {
-  name: string;
-  supplierName: string;
-  supplierUstId: string;
-  supplierContactId: string | null;
-  reference: string;
-  payment: "bank" | "privat" | "kasse";
-  /** Positionen der Vorlage (#1975): Kategorie, Beschreibung, Schlüssel und an einer Entnahme der Verweis auf ihre Zeile */
-  amounts: {
-    taxRate: Rate;
-    net: number;
-    tax: number;
-    category: string;
-    description?: string;
-    key?: string;
-    parentKey?: string | null;
-    /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entsteht (#2812) */
-    allocation?: Allocation | null;
-  }[];
-  taxShown: boolean;
-  /** Kleinbetragsrechnung: Endbetrag mit Steuersatz bis 250 € je Termin (§ 33 UStDV, #1101) */
-  kleinbetrag: boolean;
-  note: string;
-  recurrence: Recurrence;
-  nextDate: string;
-  endDate: string | null;
-  dueDays: number;
-}
 
 /** ID des Formulars: Speichern steht im Seitenkopf und in der Leiste am Handy (`form`) */
 export const DAUERBELEG_FORM_ID = "dauerbeleg-form";
@@ -67,15 +31,8 @@ const LIEFERANT_MAX = 200;
  */
 export function DauerbelegForm({
   initial,
-  suppliers,
-  categories,
-  kleinunternehmer,
-  rechtsform,
-  isNew,
-  withoutFile = false,
-  vertrag = null,
-  laeuft = true,
-  anchorDay,
+  stammdaten: { suppliers, categories, kostenstellen, kleinunternehmer, rechtsform },
+  vorlage: { isNew, withoutFile = false, vertrag = null, datei = null, laeuft = true, anchorDay },
   busy,
   run,
   erfolg,
@@ -84,22 +41,29 @@ export function DauerbelegForm({
   onDirtyChange,
 }: {
   initial: DauerbelegValues;
-  suppliers: ContactChoice[];
-  categories: { value: string; label: string }[];
-  kleinunternehmer: boolean;
-  rechtsform: Rechtsform;
-  isNew: boolean;
-  /** Übernommene Vorlage ohne Datei: Die Datei ist vor dem Fortsetzen nötig */
-  withoutFile?: boolean;
-  /** Die hinterlegte Datei einer gespeicherten Vorlage, am Feld verlinkt */
-  vertrag?: { href: string; name: string; groesse: string } | null;
-  /**
-   * Ob die Vorlage aktiv ist. Pausiert oder beendet entsteht am nächsten Termin kein Beleg, Fortsetzen macht beim ersten
-   * Termin ab heute weiter: Die Karte „Nächster Beleg“ fehlt dann, statt einen Termin zu nennen, an dem nichts entsteht
-   */
-  laeuft?: boolean;
-  /** Gespeicherter Ankertag einer Vorlage: Ein unveränderter Monatstermin behält ihn (naechsteTermine) */
-  anchorDay?: number;
+  stammdaten: {
+    suppliers: ContactChoice[];
+    categories: { value: string; label: string }[];
+    kostenstellen: readonly KostenstellenWahlwert[];
+    kleinunternehmer: boolean;
+    rechtsform: Rechtsform;
+  };
+  vorlage: {
+    isNew: boolean;
+    /** Übernommene Vorlage ohne Datei: Die Datei ist vor dem Fortsetzen nötig */
+    withoutFile?: boolean;
+    /** Die hinterlegte Datei einer gespeicherten Vorlage, am Feld verlinkt */
+    vertrag?: { href: string; name: string; groesse: string } | null;
+    /** Die Datei eines Belegs (#3298): Sie steht fest und wird nicht hochgeladen; die Vorlage hängt danach an derselben Datei */
+    datei?: { href: string; name: string; groesse: string } | null;
+    /**
+     * Ob die Vorlage aktiv ist. Pausiert oder beendet entsteht am nächsten Termin kein Beleg, Fortsetzen macht beim ersten
+     * Termin ab heute weiter: Die Karte „Nächster Beleg“ fehlt dann, statt einen Termin zu nennen, an dem nichts entsteht
+     */
+    laeuft?: boolean;
+    /** Gespeicherter Ankertag einer Vorlage: Ein unveränderter Monatstermin behält ihn (naechsteTermine) */
+    anchorDay?: number;
+  };
   busy: boolean;
   run: Aktion;
   /** Meldung nach dem Speichern */
@@ -114,7 +78,7 @@ export function DauerbelegForm({
   const set = (patch: Partial<DauerbelegState>) => setV((prev) => ({ ...prev, ...patch }));
   /** Getippter Name, wenn der Dialog für einen neuen Lieferanten offen ist; null = geschlossen */
   const [newSupplierName, setNewSupplierName] = useState<string | null>(null);
-  const { nachweis, amounts, chooseNachweis, updateAmount, removeAmount, addRate, addFlaeche } = useBetraege(initial);
+  const { nachweis, amounts, chooseNachweis, updateAmount, updateKostenstelle, removeAmount, addRate, addFlaeche } = useBetraege(initial);
   const fileRef = useRef<HTMLInputElement>(null);
   // Ob eine Datei gewählt ist, für die Prüfung beim Speichern; die Datei selbst liest submit aus fileRef
   const [hasFile, setHasFile] = useState(false);
@@ -122,6 +86,8 @@ export function DauerbelegForm({
   const [terminUngueltig, setTerminUngueltig] = useState(false);
   // Ein vertipptes Ende lässt das vorige in `v` stehen: Die folgenden Termine richteten sich sonst nach einem Ende, das nicht mehr gilt
   const [endeUngueltig, setEndeUngueltig] = useState(false);
+  // Ein vertippter Vertragsbeginn ebenso: Der Hinweis zum Termin richtete sich sonst nach einem Wert, der so nicht getippt ist
+  const [startUngueltig, setStartUngueltig] = useState(false);
   const platzhalter = dauerbelegPlatzhalter(terminUngueltig ? "" : v.nextDate);
   const pickSupplier = (supplier: ContactChoice | null) =>
     set(supplier ? { supplierContactId: supplier.id, supplierName: supplier.name, supplierUstId: supplier.ustId } : { supplierContactId: null });
@@ -131,7 +97,7 @@ export function DauerbelegForm({
   // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
   const sums = dauerbelegSummen(flaechenBetraege(parsed, amounts).betraege);
   const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
-  const fehler = dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile);
+  const fehler = dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile && !datei);
   const { form, error, check } = useSubmitCheck(fehler);
   const abschnitte = useAbschnitte({ ids: DAUERBELEG_ABSCHNITT_ID, felder: DAUERBELEG_FELDER, formId: DAUERBELEG_FORM_ID, busy, runAction: run });
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -144,20 +110,7 @@ export function DauerbelegForm({
     event.preventDefault();
     abschnitte.vorPruefung(fehler);
     if (!check()) return;
-    const values: DauerbelegValues = {
-      ...v,
-      name: v.name.trim(),
-      supplierName: v.supplierName.trim(),
-      supplierUstId: v.supplierUstId.trim(),
-      reference: v.reference.trim(),
-      // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975, #355); die Prüfung oben verlangt sie. Eine
-      // Fläche teilt ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
-      amounts: formularBetraege(parsed, amounts),
-      taxShown: nachweis === "ausweis",
-      kleinbetrag: nachweis === "kleinbetrag",
-      endDate: v.endDate || null,
-      dueDays: Number(v.dueDays),
-    };
+    const values = formularWerte(v, amounts, parsed, nachweis);
     const file = fileRef.current?.files?.[0] ?? null;
     void abschnitte.run(() => onSubmit(values, file), erfolg);
   }
@@ -177,9 +130,18 @@ export function DauerbelegForm({
             pickSupplier={pickSupplier}
             onCreateSupplier={setNewSupplierName}
             platzhalter={platzhalter}
-            dokument={{ isNew, withoutFile, fileRef, setHasFile, nachweis, chooseNachweis, kleinunternehmer, aktuell: vertrag }}
+            dokument={{ isNew, withoutFile, datei, fileRef, setHasFile, nachweis, chooseNachweis, kleinunternehmer, aktuell: vertrag }}
           />
-          <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} onEndeUngueltig={setEndeUngueltig} />
+          <DauerbelegTermine
+            v={v}
+            set={set}
+            error={error}
+            isNew={isNew}
+            onTerminUngueltig={setTerminUngueltig}
+            onEndeUngueltig={setEndeUngueltig}
+            onStartUngueltig={setStartUngueltig}
+            startUngueltig={startUngueltig}
+          />
           <DauerbelegPositionen
             error={error}
             categories={categories}
@@ -192,7 +154,9 @@ export function DauerbelegForm({
             addRate={addRate}
             addFlaeche={addFlaeche}
           />
-          <DauerbelegAbschnitte v={v} set={set} error={error} platzhalter={platzhalter} abschnitt={abschnitte.abschnitt} />
+          <DauerbelegAbschnitte v={v} set={set} error={error} platzhalter={platzhalter} abschnitt={abschnitte.abschnitt}>
+            <DauerbelegKostenstellen kostenstellen={kostenstellen} amounts={amounts} updateKostenstelle={updateKostenstelle} />
+          </DauerbelegAbschnitte>
         </fieldset>
       </form>
       <div className="stack">
@@ -229,8 +193,32 @@ function useAenderungenMelden(stand: unknown, hasFile: boolean, onDirtyChange?: 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 }
 
+/** Was das Formular beim Speichern schickt: Eingaben getrimmt und die Zeilen als Positionen (#1975, #2812, #3274) */
+function formularWerte(
+  v: DauerbelegState,
+  amounts: readonly Betragszeile[],
+  parsed: ReturnType<typeof betragAus>[],
+  nachweis: SteuerNachweis,
+): DauerbelegValues {
+  return {
+    ...v,
+    name: v.name.trim(),
+    supplierName: v.supplierName.trim(),
+    supplierUstId: v.supplierUstId.trim(),
+    reference: v.reference.trim(),
+    // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975, #355); die Prüfung oben verlangt sie. Eine
+    // Fläche teilt ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
+    amounts: formularBetraege(parsed, amounts),
+    taxShown: nachweis === "ausweis",
+    kleinbetrag: nachweis === "kleinbetrag",
+    startDate: v.startDate || null,
+    endDate: v.endDate || null,
+    dueDays: Number(v.dueDays),
+  };
+}
+
 function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: _kleinbetrag, ...values }: DauerbelegValues): DauerbelegState {
-  return { ...values, endDate: values.endDate ?? "", dueDays: String(values.dueDays) };
+  return { ...values, startDate: values.startDate ?? "", endDate: values.endDate ?? "", dueDays: String(values.dueDays) };
 }
 
 /** Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt */
@@ -281,6 +269,8 @@ export function dauerbelegErrors(
           ? `Der Name hat höchstens ${LIEFERANT_MAX} Zeichen.`
           : null,
     nextDate: v.nextDate ? null : "Wähle den Tag des ersten Belegs.",
+    // Der Vertragsbeginn liegt nach dem Ende: Paar-Regel wie auf dem Server (`dauerbelegProbleme`, #3274)
+    startDate: v.startDate && v.endDate && v.startDate > v.endDate ? "Der Vertragsbeginn liegt nach dem Ende." : null,
     endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab dem ersten Beleg." : null,
     due: gueltigesZahlungsziel(v.dueDays) ? null : "Trag ganze Tage von 0 bis 120 ein.",
     file: fileMissing ? "Wähle den Vertrag oder die Dauerrechnung." : null,

@@ -71,6 +71,28 @@ export async function schlussKostenstellen(
   return schlussErloesPositionen(positionen, summen.taxes, abzuege);
 }
 
+/**
+ * Kostenstellenanteile einer abgezogenen Anzahlung aus ihrer Schlussrechnung, immer in EUR für die Bilanzauflösung.
+ * Bei Fremdwährung wird erst in der Belegwährung aufgeteilt (ohne die Kursdifferenz als Rabatt zu verzerren) und
+ * danach über die Euro-Summen der Anzahlung umgerechnet.
+ */
+export async function schlussAbschlagKostenstellen(q: Db | Tx, schlussrechnung: Invoice, abschlag: Invoice): Promise<InvoiceRevenuePosition[] | undefined> {
+  const summen = (await invoiceTotalsById([schlussrechnung.id], q)).get(schlussrechnung.id)!;
+  const daten = await rechnungskostenstellenAusBestand(q, schlussrechnung, summen);
+  if (!daten) return;
+  const abzug = (
+    await schlussKostenstellen(q, daten.positionen, daten.waehrung ? { taxes: daten.waehrung.original } : daten.summen, Boolean(daten.waehrung))
+  ).get(abschlag.id);
+  if (!abzug || !daten.waehrung) return abzug;
+  const abschlagEur = (await invoiceTotalsById([abschlag.id], q)).get(abschlag.id)!;
+  const abschlagOriginal = await invoiceDocumentTotals(abschlag.id, q);
+  const erloese = invoiceRevenueShares(abzug, abschlagEur.taxes, {
+    kurs: abschlag.exchangeRate ?? daten.waehrung.kurs,
+    original: abschlagOriginal.taxes,
+  });
+  return [...erloese].flatMap(([taxRate, teile]) => teile.map(({ betrag, ...kostenstellen }) => ({ taxRate, net: betrag, ...kostenstellen })));
+}
+
 export async function rechnungskostenstellenAusBestand(q: Db | Tx, rechnung: Invoice, summen: InvoiceTotals) {
   const positionen = await q.select().from(zeilen).where(eq(zeilen.invoiceId, rechnung.id)).orderBy(asc(zeilen.position));
   const zugeordnet = await kostenstellenErloesPositionen(q, positionen);

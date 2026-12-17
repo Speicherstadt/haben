@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { dunningAmountOf, mapAngebot, mapLieferschein, mapMahnung } from "./auftraege.ts";
-import { mapPapierkramArticles } from "./artikel.ts";
+import { mapPapierkramArticle, mapPapierkramArticles } from "./artikel.ts";
 import { mapPapierkramBankTransactions } from "./bank.ts";
 import {
   readAngeboteCsv,
@@ -22,6 +22,7 @@ import {
 import { PapierkramExportError } from "./errors.ts";
 import { matchDeliveryNotePdf, matchDunningPdf, matchExpensePdf, matchInvoicePdf, matchOfferPdf } from "./pdfs.ts";
 import { mergePapierkramContacts } from "./kontakte.ts";
+import type { WarenCsvRow } from "./csv-extra.ts";
 import { papierkramExportSummary, readPapierkramExport } from "./source.ts";
 import { mapPapierkramTimes, minutesOfHhMm } from "./zeiten.ts";
 
@@ -59,6 +60,8 @@ function sampleZip(extra: Record<string, Uint8Array> = {}): Uint8Array {
   });
 }
 
+const WARE: WarenCsvRow = { name: "Beratung", number: "AN-1", detail: "", unit: "Stunde", net: "95,00", taxRate: "19", raw: {} };
+
 describe("Papierkram-Export CSV", () => {
   it("liest Kontakte mit Land und Nummer", () => {
     const contacts = readKontakteCsv(fixture("Kontakte.csv"));
@@ -88,7 +91,8 @@ describe("Papierkram-Export CSV", () => {
     const accounts = readBankverbindungenCsv(fixture("Bankverbindungen.csv"));
     expect(accounts).toHaveLength(2);
     expect(accounts[0]).toMatchObject({ id: "11", name: "Musterbank Geschäft", iban: "DE89370400440532013000" });
-    const rows = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    const { rows, skippedWithoutDate } = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    expect(skippedWithoutDate).toBe(0);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ accountId: "14", amount: -1407, date: "2023-09-08", instref: "PK-REF-1" });
     const mapped = mapPapierkramBankTransactions(rows, accounts);
@@ -100,6 +104,36 @@ describe("Papierkram-Export CSV", () => {
       amount: -1407,
     });
     expect(mapped.find((t) => t.accountId === "11" && t.amount === 12_000)?.accountIban).toBe("DE89370400440532013000");
+  });
+
+  it("nimmt ohne Buchungsdatum die Valuta und lässt Zeilen ohne beides aus (#3231)", () => {
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Valuta",
+        "partially_cleared;123,45;EUR;2;;",
+        "cleared;10,00;EUR;2;;01.03.2026",
+        "cleared;5,00;EUR;2;02.03.2026;",
+      ].join("\n"),
+    );
+    const { rows, skippedWithoutDate } = readKontoumsaetzeCsv(csv);
+    expect(skippedWithoutDate).toBe(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ accountId: "2", amount: 1000, date: "2026-03-01" });
+    expect(rows[1]).toMatchObject({ accountId: "2", amount: 500, date: "2026-03-02" });
+  });
+
+  it("meldet die Zahl der Kontoumsätze ohne Datum im Testlauf (#3231)", () => {
+    const umsaetze = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Valuta",
+        "cleared;10,00;EUR;2;01.03.2026;",
+        "cleared;5,00;EUR;2;02.03.2026;",
+        "cleared;3,00;EUR;2;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Kontoumsaetze.csv": umsaetze }));
+    expect(preview.bankTransactions).toHaveLength(2);
+    expect(preview.warnings).toContain("1 Kontoumsatz/Kontoumsätze ohne Datum ausgelassen.");
   });
 
   it("liest Zahlungseingänge mit ISO-Datum und Belegbezug", () => {
@@ -120,7 +154,8 @@ describe("Papierkram-Export CSV", () => {
     expect(minutesOfHhMm("0:00")).toBe(0);
     const rows = readZeiteintraegeCsv(fixture("Zeiteintraege.csv"));
     expect(rows).toHaveLength(2);
-    const mapped = mapPapierkramTimes(rows);
+    const { times: mapped, numbered } = mapPapierkramTimes(rows);
+    expect(numbered).toBe(0);
     expect(mapped[0]).toMatchObject({
       ok: true,
       time: {
@@ -138,8 +173,26 @@ describe("Papierkram-Export CSV", () => {
       time: { minutes: 60, nonBillable: true, billableMinutes: null },
     });
     expect(mapped[0]?.ok && mapped[0].time.timeId).toHaveLength(64);
-    const again = mapPapierkramTimes(rows);
+    const again = mapPapierkramTimes(rows).times;
     expect(again[0]?.ok && again[0].time.timeId).toBe(mapped[0]?.ok && mapped[0].time.timeId);
+  });
+
+  it("nummeriert Zeiteinträge mit gleicher Kennung in einer Datei laufend durch (#3231)", () => {
+    const [first] = readZeiteintraegeCsv(fixture("Zeiteintraege.csv"));
+    const rows = [
+      { ...first!, task: "Konzeption", service: "Beratung" },
+      { ...first!, task: "Umsetzung", service: "Entwicklung" },
+      { ...first!, task: "Abnahme", service: "Beratung" },
+    ];
+    const { times, numbered } = mapPapierkramTimes(rows);
+    expect(numbered).toBe(2);
+    expect(times.map((t) => (t.ok ? t.time.timeId : null))).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+      expect.stringMatching(/^[a-f0-9]{64}-2$/),
+      expect.stringMatching(/^[a-f0-9]{64}-3$/),
+    ]);
+    const base = times[0]!.ok ? times[0]!.time.timeId : "";
+    expect(times[1]!.ok && times[1]!.time.timeId.startsWith(`${base}-`)).toBe(true);
   });
 
   it("liest Waren und mappt Einheit sowie Steuersatz", () => {
@@ -162,6 +215,37 @@ describe("Papierkram-Export CSV", () => {
       ok: true,
       article: { number: "AN-00002", unit: "Stk.", unitPrice: 22_000, taxRate: 0 },
     });
+  });
+
+  it.each([
+    ["0.19", 1900],
+    ["0,19", 1900],
+    ["0.07", 700],
+    ["0.0", 0],
+    ["0", 0],
+    ["19", 1900],
+    ["19.0", 1900],
+  ])("liest USt.-Satz „%s“ als %i Basispunkte (Papierkram exportiert teils den Anteil, #3025)", (taxRate, expected) => {
+    const result = mapPapierkramArticle({ ...WARE, taxRate });
+    expect(result).toMatchObject({ ok: true, article: { taxRate: expected } });
+  });
+
+  it("lehnt einen Anteil ohne Satz 0/7/19 mit Grund ab", () => {
+    const result = mapPapierkramArticle({ ...WARE, taxRate: "0.16" });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.reason).toContain("0.16");
+    expect(!result.ok && result.reason).toMatch(/19 %, 7 % und 0 %/);
+  });
+
+  it("nennt abgelehnte Artikel mit Bezeichnung und Grund in den Warnungen", () => {
+    const csv =
+      "Name;Artikelnummer;Beschreibung;Typ;Netto-Preis;Brutto-Preis;Einheitbezeichnung Einzel;Einheitbezeichnung Mehrfach;USt.-Satz\n" +
+      "Beratung;AN-1;;Dienstleistung;95,00;;Stunde;Stunden;0.19\n" +
+      "Sonderfall;AN-2;;Ware;10,00;;1;Stück;0.16\n";
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Waren_oder_Dienstleistungen.csv": strToU8(csv) }));
+    expect(preview.articles.map((a) => a.ok)).toEqual([true, false]);
+    expect(preview.warnings).toContain("Artikel „AN-2 · Sonderfall“ nicht übernehmbar: Steuersatz: „0.16“; möglich sind 19 %, 7 % und 0 %");
+    expect(preview.warnings.some((w) => w.includes("AN-1"))).toBe(false);
   });
 
   it("liest Angebote, Lieferscheine und Mahnungen inkl. Punkt-Betrag und gemischter Daten", () => {
@@ -262,6 +346,20 @@ describe("Papierkram-Export ZIP", () => {
     expect(preview.dunnings[0]).toMatchObject({ number: "R-1002-M1", total: 25_840 });
     expect(preview.warnings.some((w) => /SEPA|mandat/i.test(w))).toBe(false);
     expect(preview.warnings.some((w) => /Angebot_/i.test(w))).toBe(false);
+  });
+
+  it("meldet nummerierte Zeiteinträge mit gleicher Kennung im Testlauf (#3231)", () => {
+    const original = readFileSync(join(fixtureDir, "Zeiteintraege.csv"), "utf8").trimEnd().split(/\r?\n/);
+    const [head, first] = original;
+    const doppelt = first!.split(";");
+    doppelt[9] = "Umsetzung";
+    doppelt[10] = "Entwicklung";
+    const zeiten = strToU8(`${head}\n${first}\n${doppelt.join(";")}\n`);
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Zeiteintraege.csv": zeiten }));
+    const ok = preview.times.flatMap((t) => (t.ok ? [t.time.timeId] : []));
+    expect(ok).toHaveLength(2);
+    expect(new Set(ok).size).toBe(2);
+    expect(preview.warnings).toContain("1 Zeiteintrag mit gleicher Kennung bekommt eine laufende Nummer.");
   });
 
   it("warnt bei fehlendem PDF und lehnt ZIP ohne CSVs ab", () => {

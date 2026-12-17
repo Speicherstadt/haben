@@ -7,6 +7,8 @@ import {
   batteryOffered,
   type CarBattery,
   type CarDrive,
+  type Cents,
+  electricPriceLimit,
   formatDecimal,
   formatDegressiveRate,
   formatQuantity,
@@ -18,11 +20,11 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   privateUseMonth,
-  suggestedPrivateUseRate,
+  privateUseRateForAsset,
   usesUsefulLife,
 } from "@haben/core";
 import { parseUsefulLifeMonths } from "../lib/format.ts";
-import { parseRatePercent, ratePercentText } from "./AssetMethodOptions.tsx";
+import { euro, parseRatePercent, ratePercentText } from "./AssetMethodOptions.tsx";
 import type { AssetFormValues } from "./AssetForm.tsx";
 
 /*
@@ -45,6 +47,7 @@ export type AssetState = {
   openingDate: string;
   openingBookValue: string;
   kost1Id: string | null;
+  kost2Id: string | null;
   disposalDate: string;
   /** Art des Abgangs (#1970): Verkauf oder Verschrottung, oder Entnahme ins Privatvermögen (nur Einzelunternehmen) */
   disposalKind: "abgang" | "entnahme";
@@ -85,6 +88,7 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false, pr
     openingDate: initial.openingDate,
     openingBookValue: initial.openingDate ? formatDecimal(initial.openingBookValue) : "",
     kost1Id: initial.kost1Id,
+    kost2Id: initial.kost2Id,
     disposalDate: initial.disposalDate ?? "",
     disposalKind: initial.disposalWithdrawal ? "entnahme" : "abgang",
     withdrawalValue: initial.disposalWithdrawal ? formatDecimal(initial.disposalWithdrawal.value) : "",
@@ -155,9 +159,9 @@ function batteryOf(v: AssetState, offered: boolean) {
 /** Privatnutzung gibt es bei Fahrzeugen und bei Fahrrädern unter „Sonstige Transportmittel“ (#530) */
 function privateUseOf(v: AssetState) {
   const parsedListPrice = parseEuro(v.listPrice);
-  // Satz folgt Antrieb, Listenpreis und Anschaffungsdatum, bis er von Hand gewählt wurde (ohne Datum: 1 %)
+  // Satz folgt der Lieferung bzw. Anschaffung und dem Zeitraum in Haben bis zur Wahl von Hand.
   const date = v.privateUseDate ?? v.acquisitionDate;
-  const suggestion = suggestedPrivateUseRate(v.drive, parsedListPrice ?? 0, date);
+  const { suggestion } = privateUseRateForAsset(v.drive, parsedListPrice ?? 0, v, date);
   const effectiveRate = v.rateTouched ? v.rate : suggestion;
   const used = (v.kind === "kfz" || v.kind === "transport") && v.privateUsed;
   const offered = v.kind === "kfz" && v.privateUsed && batteryOffered(v.drive, effectiveRate, date);
@@ -181,6 +185,68 @@ function privateUseOf(v: AssetState) {
     batteryErrors: errors,
     monthly: privateUse ? privateUseMonth(privateUse) : null,
   };
+}
+
+/** Ob ein Plug-in-Hybrid 0,5 % bekommt, weiß Haben nicht (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG, #3132) */
+const HYBRID_CONDITION = "0,5 % nur bei höchstens 50\u00a0g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.";
+
+type RateAsset = Pick<AssetState, "acquisitionDate" | "openingDate" | "disposalDate" | "privateUseDate">;
+
+/**
+ * Hinweis am Satz je Monat (#3145, § 6 Abs. 1 Nr. 4 Satz 2 EStG): Weicht der Satz vom Vorschlag ab
+ * (`privateUseRateForAsset`), nennt er Vorschlag und Grund; gäbe es mit 1 % den Batterieabschlag oder schließt das
+ * Anschaffungsdatum ihn bei 1 % aus (`batteryOffered`), sagt er auch das. Beim Plug-in-Hybrid ab 2019 steht die
+ * Bedingung für 0,5 %, denn mit 1 % weicht er dort gewollt ab. Ohne Anschaffungsdatum gibt es keinen Vorschlag, beim
+ * Elektroauto ab 2019 auch ohne Listenpreis nicht. Den Satz für Elektroautos prüft beim Speichern privateUseRateIssues.
+ */
+export function rateHint(drive: CarDrive, listPrice: Cents | null, asset: RateAsset, rate: PrivateUseRate): string | undefined {
+  // Geschütztes Leerzeichen: Zahl und Prozentzeichen bleiben in einer Zeile
+  return rateHintText(drive, listPrice, asset, rate)?.replaceAll(" %", "\u00a0%");
+}
+
+function rateHintText(drive: CarDrive, listPrice: Cents | null, asset: RateAsset, rate: PrivateUseRate): string | undefined {
+  const acquisitionDate = asset.privateUseDate ?? asset.acquisitionDate;
+  if (acquisitionDate === "") return undefined;
+  const { suggestion, includes2019 } = privateUseRateForAsset(drive, listPrice ?? 0, asset, acquisitionDate);
+  if (drive === "hybrid" && suggestion === 50) return hybridRateHint(acquisitionDate, rate);
+  if (rate === suggestion) return undefined;
+  if (drive === "verbrenner") return "Für einen Verbrenner gilt 1 %.";
+  if (acquisitionDate >= "2031-01-01") return "Haben schlägt 1 % vor. Die Begünstigung gilt für Anschaffungen bis Ende 2030.";
+  if (suggestion === 100) {
+    // Vor 2019 kein Bruchteil (Nr. 2 bis 5), dafür mit 1 % der Batterieabschlag (Nr. 1)
+    const [car, fractions] = drive === "elektro" ? ["ein Elektroauto", "0,5 % und 0,25 % gibt"] : ["einen Plug-in-Hybrid", "0,5 % gibt"];
+    return `Für ${car}, angeschafft ${kalenderjahr(acquisitionDate)}, gilt 1 %: ${fractions} es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1 %.`;
+  }
+  if (listPrice === null) return undefined;
+  if (includes2019) {
+    const reason =
+      suggestion === 50
+        ? "Für 2019 gilt 0,5 %. Den Viertelansatz gibt es erst ab 2020."
+        : "Für 2019 gilt 0,5 %, ab 2020 gilt 0,25 %. Der Satz wechselt nicht automatisch.";
+    return rate === 100 ? `${reason} Den Batterieabschlag gibt es nur für Anschaffungen vor 2019.` : reason;
+  }
+  // Elektroauto ab 2019: 0,25 % bis zur Preisgrenze (Nr. 3), darüber 0,5 % (Nr. 2, 4 und 5); volle Euro wie in den
+  // Optionen des Satzes (`rateOptions`)
+  const limit = euro(electricPriceLimit(acquisitionDate));
+  const reason = suggestion === 25 ? `Für ein Elektroauto bis ${limit} Listenpreis gilt 0,25 %` : `Für ein Elektroauto über ${limit} Listenpreis gilt 0,5 %`;
+  return rate === 100 ? `${reason}; 1 % und den Batterieabschlag gibt es nur für Anschaffungen vor 2019.` : `${reason}.`;
+}
+
+function hybridRateHint(acquisitionDate: string, rate: PrivateUseRate): string {
+  // Angeschafft vor 2023 gibt es mit 1 % den Batterieabschlag (Nr. 1)
+  const batteryWithFull = batteryOffered("hybrid", 100, acquisitionDate);
+  if (rate === 25) return `0,25 % gibt es nur für Elektroautos. ${HYBRID_CONDITION}${batteryWithFull ? " Den Batterieabschlag gibt es nur mit 1 %." : ""}`;
+  // Mit 1 % ab 2023 kein Batterieabschlag mehr, etwa nach einem geänderten Anschaffungsdatum
+  if (rate === 100 && !batteryWithFull) return `${HYBRID_CONDITION} Den Batterieabschlag gibt es nur für Anschaffungen vor 2023.`;
+  return HYBRID_CONDITION;
+}
+
+/**
+ * Hinweis am Satz im Formular gemieteter und geleaster Fahrzeuge (`LeasedVehicleForm`): nur die Bedingung für 0,5 % beim
+ * Plug-in-Hybrid, wo Haben sie vorschlägt (Leasing ab 2019); ohne Vorschlag (`null`), solange Listenpreis oder Beginn fehlen
+ */
+export function leasedRateHint(drive: CarDrive, suggestion: PrivateUseRate | null): string | undefined {
+  return drive === "hybrid" && suggestion === 50 ? HYBRID_CONDITION.replaceAll(" %", "\u00a0%") : undefined;
 }
 
 /** Entnahme nur mit Abgangsdatum; `valid` ist false, solange der Entnahmewert fehlt */
@@ -258,6 +324,7 @@ export function readAsset(v: AssetState, showOpening: boolean, openingLocked = f
         openingDate: v.openingDate,
         openingBookValue: parsedOpening ?? 0,
         kost1Id: v.kost1Id,
+        kost2Id: v.kost2Id,
         disposalDate: v.disposalDate || null,
         disposalWithdrawal: entnahme.withdrawal,
         privateUse: privat.privateUse,

@@ -17,6 +17,8 @@ Wirtschaftsgüter, die länger als ein Jahr im Betrieb bleiben und mehr als 800 
 
 In der EÜR steht die AfA schon vorher, sobald die Anlage im Verzeichnis ist.
 
+Im Abschnitt **Anlage** kannst du eingerichtete Kostenstellen für KOST1 und KOST2 wählen. Die AfA-Buchung übernimmt beide Angaben. Sobald für die Anlage eine AfA- oder Eröffnungsbuchung vorliegt, sind die Kostenstellen gesperrt.
+
 ## Art und Abschreibung
 
 | Art | Vorschlag | Anlagekonto SKR03 / SKR04 | AfA-Konto SKR03 / SKR04 |
@@ -278,15 +280,19 @@ Nutzt du das Fahrzeug zu mehr als 50 % betrieblich und führst kein Fahrtenbuch,
 | Plug-in-Hybrid, begünstigt | 0,5 % |
 | Plug-in-Hybrid, nicht begünstigt | 1 % |
 | Elektro, vor 2019 angeschafft | 1 % |
-| Elektro, 2019 bis 2030 angeschafft, bis zur Preisgrenze | 0,25 % |
+| Elektro, 2019 bis 2030 angeschafft, bis zur Preisgrenze | 2019 noch 0,5 %, ab 2020 0,25 % |
 | Elektro, 2019 bis 2030 angeschafft, über der Preisgrenze | 0,5 % |
 
 Die Preisgrenze gilt für den ungerundeten Bruttolistenpreis. Sie liegt bei 60.000 € für Anschaffungen bis Ende 2023, 70.000 € von Januar 2024 bis Juni 2025 und 100.000 € ab Juli 2025 ([§ 52 Abs. 12 Satz 4 bis 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html)).
 
 - **Reine Elektroautos** prüft Haben bei Anschaffung bis Ende 2030. Passt der Satz nicht, nennt Haben beim Speichern der Anlage den zulässigen Satz. Bei bestehenden Anlagen geschieht das erst beim nächsten Speichern und nur, solange die Privatnutzung änderbar ist. Gebuchte Jahre bleiben unverändert.
 - **Bei einer Anlage aus einem Beleg** zählt für Satz und Batterieabschlag das Lieferdatum ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)). Hast du im Beleg kein Leistungsdatum erfasst, verwendet Haben den Buchungstag der Anlage.
-- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Für 2019 galt 0,5 %, ab 2020 gilt 0,25 %. Erfasst du beide Zeiträume in Haben, lehnt es nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
+- **Übergang 2019/2020** für Elektroautos bis 60.000 € Listenpreis, die du 2019 angeschafft hast. Bei Abgang noch 2019 schlägt Haben 0,5 % vor. Erfasst du beide Zeiträume in Haben, schlägt Haben 0,25 % vor und lehnt nur 1 % ab. Der gespeicherte Satz wechselt nicht automatisch zum Jahreswechsel.
 - **Bei Plug-in-Hybriden** prüfst du selbst, ob [CO₂-Ausstoß oder Reichweite für die Begünstigung ausreichen](https://www.gesetze-im-internet.de/estg/__6.html). Sonst stellst du den Satz auf 1 %. Für Anschaffungen vor 2019 schlägt Haben 1 % vor.
+
+Für Anschaffungen ab 2031 schlägt Haben nach derzeitigem Recht auch bei Elektroautos und Plug-in-Hybriden 1 % vor ([§ 6 Abs. 1 Nr. 4 Satz 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)).
+
+Weicht der Satz vom Vorschlag ab, erklärt ein Hinweis am Feld den Grund, etwa „Für einen Verbrenner gilt 1 %.“ Er zeigt auch, wann bei 1 % ein [Batterieabschlag](#batterieabschlag) möglich ist oder durch ein geändertes Anschaffungsdatum entfällt.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 
@@ -341,7 +347,7 @@ Die Listenpreismethode gilt auch für ein Fahrzeug, das du mietest oder least un
 | Leasing ab | Erster Tag der Nutzung, auch bei Miete. Danach richtet sich der Vorschlag für den Satz: Bei Leasing zählt der Beginn, nicht die Erstzulassung (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 21). |
 | Leasing bis | Leer, solange du es nutzt |
 | In Haben ab | Leer, wenn Haben ab **Leasing ab** rechnen soll. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher selbst als [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) gebucht: der Monatserste, ab dem Haben rechnet. Ohne das Feld verlangt Haben beim Buchen erst die Jahre davor, und von Hand Gebuchtes zählt doppelt. Der Satz bleibt nach **Leasing ab**. |
-| Bruttolistenpreis, Antrieb, Satz je Monat | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen) |
+| Bruttolistenpreis, Antrieb, Satz je Monat | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen). Bei Miete und Leasing nennt der Hinweis am Satz nur die Bedingung für Plug-in-Hybride. |
 | Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst (UStAE 15.23 Abs. 7 Satz 4). Teilst du sie nach der Nutzung auf, fällt keine Umsatzsteuer an: dann aus (Satz 3). Als Kleinunternehmer gilt die Wahl für Monate mit [Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung). |
 
 - **Rechnung:** Entnahme, Umsatzsteuer, Kz 81, EÜR und [BWA](bwa.md#abschreibungen) wie beim Firmenwagen. Der erste und der letzte Monat zählen voll.

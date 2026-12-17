@@ -87,11 +87,27 @@ export function electricPriceLimit(acquisitionDate: string): Cents {
   return 10_000_000;
 }
 
-/** Vorschlag für den Satz; begünstigt sind Elektro- und Hybridautos, die ab 2019 angeschafft wurden */
+/** Vorschlag für den Satz; Bruchteile nur für Anschaffungen 2019 bis 2030 (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG) */
 export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acquisitionDate: string): PrivateUseRate {
-  if (drive === "verbrenner" || acquisitionDate < "2019-01-01") return 100;
+  if (drive === "verbrenner" || acquisitionDate < "2019-01-01" || acquisitionDate >= "2031-01-01") return 100;
   if (drive === "hybrid") return 50;
   return listPrice <= electricPriceLimit(acquisitionDate) ? 25 : 50;
+}
+
+/**
+ * Das Viertel galt 2019 noch nicht (§ 52 Abs. 12 Satz 4 EStG, BMF vom 05.11.2021, Rdnr. 12, Beispiel 5).
+ * Bei einer Übernahme zählt erst die Zeit ab dem ersten Tag in Haben, bei einem Beleg für die Preisgrenze die Lieferung.
+ */
+export function privateUseRateForAsset(
+  drive: CarDrive,
+  listPrice: Cents,
+  asset: { acquisitionDate: string; openingDate: string | null; disposalDate: string | null },
+  acquisitionDate = asset.acquisitionDate,
+) {
+  const rate = suggestedPrivateUseRate(drive, listPrice, acquisitionDate);
+  const includes2019 = rate === 25 && acquisitionDate < "2020-01-01" && (asset.openingDate || asset.acquisitionDate) < "2020-01-01";
+  const only2019 = includes2019 && asset.disposalDate && asset.disposalDate < "2020-01-01";
+  return { suggestion: only2019 ? (50 as const) : rate, includes2019 };
 }
 
 /**

@@ -2,13 +2,14 @@ import { ownerLabels, RECURRENCE_KEYS, RECURRENCES, type Recurrence, type Rechts
 import type { RefObject } from "react";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import { type SteuerNachweis, SteuerNachweisFeld, VertragFeld } from "./DauerbelegDokument.tsx";
-import type { DauerbelegValues } from "./DauerbelegForm.tsx";
+import type { DauerbelegValues } from "../lib/dauerbeleg.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { EditorHeaderGrid } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
 import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 import { Select } from "./Select.tsx";
 import type { PlaceholderGroup } from "../lib/placeholders.ts";
+import { startMitTermin } from "../lib/dauerbeleg.ts";
 
 /* Karten „Vorlagedaten“ und „Termine“ des Formulars für einen Dauerbeleg (DauerbelegForm.tsx, DESIGN.md, Beleg-Editoren);
    die Positionen stehen in DauerbelegPositionen.tsx, das Seltene eingeklappt in DauerbelegAbschnitte.tsx */
@@ -16,8 +17,9 @@ import type { PlaceholderGroup } from "../lib/placeholders.ts";
 export type Rate = 1900 | 700 | 0;
 export const RATES: Rate[] = [1900, 700, 0];
 
-/** Bearbeitbarer Stand ohne Beträge; Fälligkeit und Ende als Text */
-export type DauerbelegState = Omit<DauerbelegValues, "amounts" | "taxShown" | "kleinbetrag" | "endDate" | "dueDays"> & {
+/** Bearbeitbarer Stand ohne Beträge; Fälligkeit, Vertragsbeginn und Ende als Text */
+export type DauerbelegState = Omit<DauerbelegValues, "amounts" | "taxShown" | "kleinbetrag" | "startDate" | "endDate" | "dueDays"> & {
+  startDate: string;
   endDate: string;
   dueDays: string;
 };
@@ -47,6 +49,8 @@ export function DauerbelegDaten(
     dokument: {
       isNew: boolean;
       withoutFile: boolean;
+      /** Die Datei eines Belegs (#3298): steht fest, kein Hochladen */
+      datei?: { href: string; name: string; groesse: string } | null;
       fileRef: RefObject<HTMLInputElement | null>;
       setHasFile: (has: boolean) => void;
       nachweis: SteuerNachweis;
@@ -114,6 +118,7 @@ export function DauerbelegDaten(
           isNew={dokument.isNew}
           withoutFile={dokument.withoutFile}
           aktuell={dokument.aktuell}
+          datei={dokument.datei ?? null}
           fileRef={dokument.fileRef}
           setHasFile={dokument.setHasFile}
         />
@@ -134,7 +139,7 @@ export function DauerbelegDaten(
   );
 }
 
-/** Wann: erster bzw. nächster Termin, Intervall, Fälligkeit und Ende, wie die Karte „Termine“ der Serie */
+/** Wann: erster bzw. nächster Termin, Vertragsbeginn, Intervall, Fälligkeit und Ende, wie die Karte „Termine“ der Serie */
 export function DauerbelegTermine({
   v,
   set,
@@ -142,7 +147,18 @@ export function DauerbelegTermine({
   isNew,
   onTerminUngueltig,
   onEndeUngueltig,
-}: TeilProps & { isNew: boolean; onTerminUngueltig: (ungueltig: boolean) => void; onEndeUngueltig: (ungueltig: boolean) => void }) {
+  onStartUngueltig,
+  startUngueltig = false,
+}: TeilProps & {
+  isNew: boolean;
+  onTerminUngueltig: (ungueltig: boolean) => void;
+  onEndeUngueltig: (ungueltig: boolean) => void;
+  onStartUngueltig: (ungueltig: boolean) => void;
+  /** Ein vertippter Vertragsbeginn lässt den letzten gültigen stehen; solange gilt auch der Hinweis zum Termin nicht */
+  startUngueltig?: boolean;
+}) {
+  // Der Lauf bleibt wie er ist (#3274): Ein Termin vor dem Vertragsbeginn wird nicht abgewiesen, nur genannt
+  const vorBeginn = v.nextDate !== "" && v.startDate !== "" && v.nextDate < v.startDate;
   return (
     <section className="card card-editor" aria-labelledby="dauerbeleg-termine">
       <h2 id="dauerbeleg-termine">Termine</h2>
@@ -155,7 +171,15 @@ export function DauerbelegTermine({
           hint="Belegdatum, etwa der Zahlungsbeginn laut Vertrag. Verpasste Termine holt Haben nach."
         >
           {(control) => (
-            <DatumFeld {...control} name="nextDate" value={v.nextDate} onChange={(wert) => set({ nextDate: wert })} onUngueltig={onTerminUngueltig} required />
+            <DatumFeld
+              {...control}
+              name="nextDate"
+              value={v.nextDate}
+              // Beim Anlegen zieht der Vertragsbeginn mit, solange er noch dem ersten Termin entspricht (#3274)
+              onChange={(wert) => set({ nextDate: wert, ...(isNew ? { startDate: startMitTermin(v.startDate, v.nextDate, wert) } : {}) })}
+              onUngueltig={onTerminUngueltig}
+              required
+            />
           )}
         </Field>
         <Field label="Intervall" className="ek-halb">
@@ -170,15 +194,26 @@ export function DauerbelegTermine({
           )}
         </Field>
         <Field
+          label="Vertragsbeginn (gilt ab, optional)"
+          className="ek-halb"
+          error={error("startDate")}
+          hint={!startUngueltig && vorBeginn ? "Der nächste Beleg liegt vor dem Vertragsbeginn." : undefined}
+          announceHint
+        >
+          {(control) => (
+            <DatumFeld {...control} name="startDate" value={v.startDate} onChange={(wert) => set({ startDate: wert })} onUngueltig={onStartUngueltig} />
+          )}
+        </Field>
+        <Field label="Endet nach dem (optional)" className="ek-halb" error={error("endDate")}>
+          {(control) => <DatumFeld {...control} name="endDate" value={v.endDate} onChange={(wert) => set({ endDate: wert })} onUngueltig={onEndeUngueltig} />}
+        </Field>
+        <Field
           label="Fällig Tage nach dem Termin"
           className="ek-halb"
           error={error("due")}
           hint="0 = am Termin, etwa 3 für eine Miete bis zum dritten des Monats."
         >
           {(control) => <input {...control} name="dueDays" inputMode="numeric" value={v.dueDays} onChange={(e) => set({ dueDays: e.target.value })} />}
-        </Field>
-        <Field label="Endet nach dem (optional)" className="ek-halb" error={error("endDate")}>
-          {(control) => <DatumFeld {...control} name="endDate" value={v.endDate} onChange={(wert) => set({ endDate: wert })} onUngueltig={onEndeUngueltig} />}
         </Field>
       </EditorHeaderGrid>
     </section>

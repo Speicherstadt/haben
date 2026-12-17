@@ -1,7 +1,7 @@
 import { formatEuro, type Kontenrahmen } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
-import { type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
+import { belegZustand, type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
 import { belegBild } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -48,6 +48,7 @@ function BelegZeile({
   auslesung: Auslesung | null;
   onVorschau: (id: string, knopf: HTMLButtonElement) => void;
 }) {
+  const zustand = belegZustand(doc);
   return (
     <div className="doc-wrap">
       {auslesung && <BelegMarkierung id={doc.id} a={auslesung} label={lieferantText(doc)} />}
@@ -69,7 +70,7 @@ function BelegZeile({
           {kategorieText(doc, kontenrahmen)}
           {doc.ownAccount && <div className="muted">{doc.ownAccount}</div>}
         </div>
-        <div className="num">{doc.gross ? formatEuro(doc.gross) : "–"}</div>
+        <div className="num">{zustand === "in_vorlage" ? "Abschlag" : zustand === "abgelegt" ? "–" : doc.gross ? formatEuro(doc.gross) : "–"}</div>
         <div>
           <DocumentStatus
             status={doc.status}
@@ -80,6 +81,8 @@ function BelegZeile({
             uploadedAt={doc.uploadedAt}
             zahlung={doc.zahlung}
             keinBeleg={doc.keinBeleg}
+            abgelegtAm={doc.abgelegtAm}
+            inVorlage={doc.inVorlage}
             kursMonat={doc.kursMonat}
           />
         </div>
