@@ -3662,6 +3662,13 @@
       "when": 1797502726224,
       "tag": "0522_moco_vorlagen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797503788770,
+      "tag": "0523_ki_zugaenge",
+      "breakpoints": true
     }
   ]
 }
