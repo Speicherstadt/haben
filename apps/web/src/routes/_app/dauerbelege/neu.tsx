@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ActionBar } from "../../../components/ActionBar.tsx";
@@ -9,7 +10,7 @@ import { getDauerbelegForm, saveDauerbeleg } from "../../../server/functions/dau
 
 export const Route = createFileRoute("/_app/dauerbelege/neu")({
   loader: () => getDauerbelegForm(),
-  head: () => ({ meta: [{ title: "Neuer Dauerbeleg · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Neuer Dauerbeleg") }] }),
   component: NewDauerbelegPage,
 });
 
@@ -21,7 +22,7 @@ function nextMonthStart(today: string): string {
 }
 
 function NewDauerbelegPage() {
-  const { suppliers, categories, kleinunternehmer, today } = Route.useLoaderData();
+  const { suppliers, categories, kostenstellen, kleinunternehmer, today } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const navigate = useNavigate();
   const save = useServerFn(saveDauerbeleg);
@@ -58,14 +59,13 @@ function NewDauerbelegPage() {
           note: "",
           recurrence: "P1M",
           nextDate: nextMonthStart(today),
+          // Vorbelegt mit dem ersten Termin, änderbar; leer erlaubt (#3274)
+          startDate: nextMonthStart(today),
           endDate: null,
           dueDays: 0,
         }}
-        suppliers={suppliers}
-        categories={categories}
-        kleinunternehmer={kleinunternehmer}
-        rechtsform={rechtsform}
-        isNew
+        stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
+        vorlage={{ isNew: true }}
         busy={busy}
         run={run}
         onSubmit={async (values, file) => {

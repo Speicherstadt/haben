@@ -2524,6 +2524,29 @@ test("Artikel-API: Rechte, Anlegen, Suchen und Ändern im Katalog (#297)", async
   expect(await archived.json()).toMatchObject({ data: [{ id: result.id, archived: true }], total: 1 });
 });
 
+test("Lieferschein aus der Rechnung: ein Lieferdatum in einem anderen Monat ist ein Hinweis, keine Sperre (#390)", async () => {
+  await rechnungFestschreiben(page, {
+    customer: "Rheinpixel GmbH · Köln",
+    date: day(-4),
+    lines: [["Netzteil mit Lieferung", "1", "80,00"]],
+    gross: "95,20",
+  });
+  await page.getByRole("region", { name: "Lieferscheine" }).getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const lieferdatum = page.getByLabel("Lieferdatum", { exact: true });
+  const rechnungstag = day(-4).split("-").reverse().join(".");
+  // Ohne Leistungszeitraum nennt die Rechnung ihr Datum, der Entwurf übernimmt es
+  await expect(lieferdatum).toHaveValue(rechnungstag);
+  await expect(page.getByText(/Prüfe, welches Datum stimmt/)).toHaveCount(0);
+  await lieferdatum.fill(day(40).split("-").reverse().join("."));
+  await lieferdatum.press("Tab");
+  await expect(lieferdatum).toHaveAccessibleDescription(new RegExp(`anderen Monat als die Leistung auf Rechnung .* \\(${rechnungstag}\\)`));
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Prüfe, welches Datum stimmt.");
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-/ })).toBeVisible({ timeout: 30_000 });
+});
+
 test("Kopieren: festgeschriebene Rechnung und daraus wieder der Entwurf als neuer Entwurf mit denselben Positionen, das Original bleibt", async () => {
   await rechnungFestschreiben(page, {
     customer: "Rheinpixel GmbH · Köln",

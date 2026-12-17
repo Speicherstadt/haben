@@ -20,6 +20,7 @@ import { openBooks, post } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { bankDuplicateProposalEligibleSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 import { onLedger, PRIVAT_NICHT_BUCHBAR } from "./allocation.ts";
+import { lockTransactions } from "./payment-booking.ts";
 
 /**
  * Ganz offene Gegenbuchung eines Geldtransits auf einem der anderen Konten (± 5 Tage, gleicher Betrag), deren Gegenkonto
@@ -109,8 +110,9 @@ export async function allocateTransfer(actor: string, input: z.infer<typeof tran
 export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferSchema>): Promise<void> {
   {
     const company = await openBooks(tx);
-    // Feste Reihenfolge beim Sperren, damit zwei gleichzeitige Aufrufe sich nicht gegenseitig blockieren
-    const ids = [...new Set([input.transactionId, input.counterpartId, ...(input.payoutIds ?? [])])].sort();
+    const ids = [...new Set([input.transactionId, input.counterpartId, ...(input.payoutIds ?? [])])];
+    // Nur die Umsätze sperren, nicht über den Join auch ihre Konten: Ein Abruf sperrt das Konto vor den Umsätzen
+    await lockTransactions(tx, ids);
     const rows = await tx
       .select({
         id: schema.bankTransactions.id,
@@ -131,8 +133,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
       .from(schema.bankTransactions)
       .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.bankAccountId))
       .where(inArray(schema.bankTransactions.id, ids))
-      .orderBy(asc(schema.bankTransactions.id))
-      .for("update");
+      .orderBy(asc(schema.bankTransactions.id));
     if (rows.length !== ids.length) throw new BankError("Umsatz nicht gefunden.");
     if (rows.some((r) => r.open !== r.amount)) throw new BankError("Beide Umsätze müssen noch ganz offen sein.");
     // Zwei Seiten: der gewählte Umsatz und die Gegenbuchung; mehrere Umsätze nur als Teile einer Auszahlung

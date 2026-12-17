@@ -28,6 +28,7 @@ import {
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
 import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
+import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
@@ -36,6 +37,7 @@ import {
   INVOICE_PAYMENT_METHODS,
   PAYMENT_METHODS,
   PRICE_MODES,
+  EINKUNFTSART_KEYS,
   RECHTSFORM_KEYS,
   SPHAEREN_AUSWAHL,
   TAX_TREATMENT_KEYS,
@@ -200,7 +202,7 @@ export const company = pgTable(
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
     /** Für die Anlage EÜR: Einkunftsart und Art des Betriebs */
-    einkunftsart: text("einkunftsart", { enum: ["gewerbe", "selbstaendig"] }),
+    einkunftsart: text("einkunftsart", { enum: EINKUNFTSART_KEYS }),
     taetigkeit: text("taetigkeit").notNull().default(""),
     /** Nummernformate mit Platzhaltern {JJJJ}, {JJ}, {MM}, {N…} (packages/core/src/number-format.ts) */
     invoiceNumberFormat: text("invoice_number_format").notNull().default("{JJJJ}-{NNN}"),
@@ -255,6 +257,8 @@ export const company = pgTable(
     tageskurs: boolean("tageskurs").notNull().default(false),
     /** GmbH und UG: Sphären einer steuerbegünstigten Körperschaft an KOST1 erfassen und auswerten (#497); wirkt nur bei Kapitalgesellschaften (sphaerenAktiv) */
     sphaeren: boolean("sphaeren").notNull().default(false),
+    /** Einzelunternehmen und e.K.: mehrere Betriebe an KOST1 erfassen und auswerten (#484); wirkt nur dort (betriebeAktiv) */
+    mehrereBetriebe: boolean("mehrere_betriebe").notNull().default(false),
     /** Datenschutzhinweise der Finanzverwaltung vor der ersten Nutzung von ERiC bestätigt (ERiC-Lizenz § 5) */
     elsterDatenschutzAt: timestamp("elster_datenschutz_at", { withTimezone: true }),
     /** Nur bewusstes Speichern der Firmendaten; Verwaltungsupdates bestätigen keinen Steuerstatus. */
@@ -1514,6 +1518,32 @@ export const ownAccounts = pgTable(
   ],
 );
 
+/**
+ * Betriebe eines Einzelunternehmers (#484), Stufe 1: Name und Einkunftsart. Alle Betriebe stehen hier, auch der erste, der beim
+ * Einschalten aus den Firmendaten entsteht. Einer ist der Fallback für Buchungszeilen ohne KOST1 (`isFallback`, höchstens
+ * einer durch den Teilindex; ein Wechsel wäre ein Update zweier Zeilen in einer Transaktion). Aufgabe eines Betriebs, Steuerdaten
+ * und Beginn kommen als weitere Spalten. Nicht löschbar, wie Kostenstellen.
+ */
+export const betriebe = pgTable(
+  "betriebe",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** null nur, weil company.einkunftsart es auch sein kann; neue Betriebe tragen sie immer */
+    einkunftsart: text("einkunftsart", { enum: EINKUNFTSART_KEYS }),
+    isFallback: boolean("is_fallback").notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("betriebe_name", sql`length(btrim(${t.name})) between 1 and 80`),
+    check("betriebe_einkunftsart", sql`${t.einkunftsart} is null or ${t.einkunftsart} in ('gewerbe', 'selbstaendig')`),
+    uniqueIndex("betriebe_name_key").on(sql`lower(btrim(${t.name}))`),
+    uniqueIndex("betriebe_is_fallback_key").on(t.isFallback).where(sql`${t.isFallback}`),
+  ],
+);
+
 /** Eigene Kostenstellen. Die Kennung ist je DATEV-Dimension eindeutig und bleibt für gebuchte Zeilen stabil. */
 export const costCenters = pgTable(
   "cost_centers",
@@ -1524,6 +1554,8 @@ export const costCenters = pgTable(
     name: text("name").notNull(),
     /** Sphäre einer steuerbegünstigten Körperschaft (#497), nur an KOST1 und fest ab dem Anlegen; null = keine Zuordnung */
     sphaere: text("sphaere", { enum: SPHAEREN_AUSWAHL }),
+    /** Betrieb eines Einzelunternehmers (#484), nur an KOST1 und fest ab dem Anlegen; null = keine Zuordnung */
+    betriebId: uuid("betrieb_id").references(() => betriebe.id, { onDelete: "restrict" }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1546,6 +1578,7 @@ export const costCenters = pgTable(
         when ${t.code} = '9' then 'sammelposten'
         else ${t.sphaere} end)`,
     ),
+    check("cost_centers_betrieb", sql`${t.betriebId} is null or (${t.dimension} = 'kost1' and ${t.sphaere} is null)`),
     uniqueIndex("cost_centers_dimension_code_key").on(t.dimension, t.code),
   ],
 );
@@ -1628,6 +1661,8 @@ export const contactPersons = pgTable(
     telefon: text("telefon").notNull().default(""),
     /** Funktion oder Abteilung, nur in Haben; EN 16931 kennt dafür keinen Term */
     funktion: text("funktion").notNull().default(""),
+    /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
+    anrede: text("anrede").notNull().default(""),
     deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
     /** Wer angelegt hat (Benutzer-ID wie im Audit-Log) */
     createdBy: text("created_by").notNull(),
@@ -2966,8 +3001,8 @@ export const recurringDocuments = pgTable(
     recurrence: text("recurrence", { enum: RECURRENCE_KEYS }).notNull(),
     /** Tag im Monat, auf den die Termine fallen (31 = Monatsende); bei Wochen ohne Wirkung */
     anchorDay: smallint("anchor_day").notNull(),
-    /** Erster Termin beim Anlegen, nur zur Anzeige */
-    startDate: date("start_date", { mode: "string" }).notNull(),
+    /** Vertragsbeginn (gilt ab), optional; steuert den Lauf nicht (#3274) */
+    startDate: date("start_date", { mode: "string" }),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
     /** Fällig am = Termin plus so viele Tage */
@@ -3377,6 +3412,11 @@ export const bankAccounts = pgTable(
     bankLedgerIndex: smallint("bank_ledger_index").unique(),
     /** Gehört nicht zu dieser Firma (#462): ausgeblendet, kein Abruf, kein Import; nur solange kein Umsatz zugeordnet oder verrechnet ist */
     excludedAt: timestamp("excluded_at", { withTimezone: true }),
+    /**
+     * Stillgelegt (#2899): letzter Tag des Kontos, etwa nach einem Bankwechsel. Kein Abruf, kein Status, kein Umsatz nach
+     * diesem Tag (Trigger bank_transactions_konto_laeuft); die Umsätze bleiben in Liste, Journal und Auswertungen
+     */
+    closedOn: date("closed_on", { mode: "string" }),
     /** Spaltenzuordnung für die CSV einer Bank, die Haben nicht kennt (#1275); gilt für Dateien mit genau dieser Kopfzeile */
     csvMapping: jsonb("csv_mapping").$type<BankCsvMapping>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -3490,6 +3530,48 @@ export const amazonSettlementReports = pgTable(
     check("amazon_settlement_reports_quelle", sql`${t.quelle} in ('api', 'datei')`),
     check("amazon_settlement_reports_api", sql`(${t.quelle} = 'api') = (${t.reportId} is not null)`),
     check("amazon_settlement_reports_import", sql`(${t.ergebnis} = 'uebernommen') = (${t.bankImportId} is not null and ${t.bankAccountId} is not null)`),
+  ],
+);
+
+/**
+ * Protokoll der Abrufe von Amazon, Etsy, PayPal, Stripe, eBay, Bankverbindungen und Wechselkursen (#2874): je Lauf eine
+ * Zeile, auch ohne Neues und bei einem Fehler. Nur anhängen; die Verbindung steht als Momentaufnahme darin, damit ein
+ * späteres Löschen der Verbindung den Verlauf nicht mitnimmt.
+ */
+export const abrufLaeufe = pgTable(
+  "abruf_laeufe",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    anbieter: text("anbieter", { enum: ABRUF_ANBIETER }).notNull(),
+    verbindungId: text("verbindung_id"),
+    verbindungName: text("verbindung_name"),
+    ausloeser: text("ausloeser", { enum: ABRUF_AUSLOESER }).notNull(),
+    gestartetAm: timestamp("gestartet_am", { withTimezone: true }).notNull(),
+    beendetAm: timestamp("beendet_am", { withTimezone: true }).notNull(),
+    ergebnis: text("ergebnis", { enum: ABRUF_ERGEBNISSE }).notNull(),
+    /** Neue Umsatzzeilen des Laufs, Zahlung und Gebühr getrennt; die Bankseite zeigt beide in einer Zeile */
+    neueUmsaetze: integer("neue_umsaetze").notNull().default(0),
+    /** Nur Wechselkurse: vom BMF neu übernommene und geänderte Kurse */
+    neueKurse: integer("neue_kurse").notNull().default(0),
+    geaenderteKurse: integer("geaenderte_kurse").notNull().default(0),
+    /** Fehlertext im Wortlaut, vor dem Schreiben von Zugangsdaten befreit und gekürzt */
+    meldung: text("meldung"),
+    /** Betroffene Konten bzw. Amazon-Reports, damit die Anzeige ohne Nachladen auskommt */
+    bezug: jsonb("bezug").$type<AbrufBezug[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("abruf_laeufe_zeit").on(t.gestartetAm, t.id),
+    check("abruf_laeufe_anbieter", sql`${t.anbieter} in ('amazon', 'etsy', 'paypal', 'stripe', 'ebay', 'bank', 'wechselkurse')`),
+    check("abruf_laeufe_ausloeser", sql`${t.ausloeser} in ('zeitplan', 'hand')`),
+    check("abruf_laeufe_ergebnis", sql`${t.ergebnis} in ('ok', 'nichts_neu', 'teilweise', 'fehler')`),
+    check("abruf_laeufe_zeit", sql`${t.beendetAm} >= ${t.gestartetAm}`),
+    check("abruf_laeufe_zahlen", sql`${t.neueUmsaetze} >= 0 and ${t.neueKurse} >= 0 and ${t.geaenderteKurse} >= 0`),
+    check("abruf_laeufe_umsaetze_nur_umsatz", sql`${t.anbieter} <> 'wechselkurse' or ${t.neueUmsaetze} = 0`),
+    check("abruf_laeufe_kurse_nur_kurse", sql`${t.anbieter} = 'wechselkurse' or (${t.neueKurse} = 0 and ${t.geaenderteKurse} = 0)`),
+    check("abruf_laeufe_meldung", sql`${t.ergebnis} not in ('teilweise', 'fehler') or ${t.meldung} is not null`),
+    check("abruf_laeufe_verbindung", sql`${t.anbieter} = 'wechselkurse' or ${t.verbindungName} is not null`),
+    check("abruf_laeufe_bezug", sql`jsonb_typeof(${t.bezug}) = 'array'`),
   ],
 );
 
@@ -5880,19 +5962,17 @@ export const mcpCalls = pgTable(
   (t) => [index("mcp_calls_at").on(t.at)],
 );
 
-/**
- * Eigene Seiten (#199): Menüeinträge, die eine Seite außerhalb von Haben im Rahmen zeigen, etwa eine Bestellübersicht aus n8n.
- * Haben gibt der Seite weder Sitzung noch Token; sie greift wie jedes Werkzeug mit eigenem API-Token zu. Einstellungen, keine
- * Buchungsdaten: frei änderbar, jede Änderung steht im Änderungsprotokoll.
- */
+export const customPagePosition = pgEnum("custom_page_position", ["before", "after"]);
+export const customPageOpenMode = pgEnum("custom_page_open_mode", ["frame", "new_tab", "same_tab"]);
+
+/** Eigene Seiten (#199, #3242) sind Einstellungen. Jede Änderung steht im Änderungsprotokoll. */
 export const customPages = pgTable("custom_pages", {
   id: uuid("id").primaryKey().defaultRandom(),
-  /** Text im Menü und Überschrift der Seite */
   name: text("name").notNull(),
-  /** http(s)-Adresse auf einem anderen Host als Haben */
+  /** HTTP(S)-Adresse auf einer anderen Herkunft als Haben */
   url: text("url").notNull(),
-  /** Menüeintrag öffnet die Seite in einem neuen Tab statt im Rahmen (#636), für Seiten, die das Einbetten verbieten */
-  openInNewTab: boolean("open_in_new_tab").notNull().default(false),
+  position: customPagePosition("position").notNull().default("after"),
+  openMode: customPageOpenMode("open_mode").notNull().default("frame"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
