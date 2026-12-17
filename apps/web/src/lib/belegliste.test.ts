@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatEuro } from "@haben/core";
 import {
   alsVorlageAnlegenMoeglich,
+  betragText,
   BELEG_SUCHE_HOECHSTENS,
   belegZustand,
   belegeImZeitraum,
@@ -292,5 +293,34 @@ describe("alsVorlageAnlegenMoeglich (#3298)", () => {
     expect(alsVorlageAnlegenMoeglich({ ...offen, status: "gebucht" }, abschlag)).toBe(false);
     expect(alsVorlageAnlegenMoeglich({ ...offen, status: "wartend" }, abschlag)).toBe(false);
     expect(alsVorlageAnlegenMoeglich({ ...offen, recurringDocumentId: "vorlage-1" }, abschlag)).toBe(false);
+  });
+});
+
+describe("betragText der Betragsspalte (#3398)", () => {
+  const vorlage = { status: "neu" as const, abgelegtAm: null, inVorlage: true };
+
+  it("zeigt „Abschlag“ nur an einer Vorlage mit angekündigtem Abschlag", () => {
+    expect(betragText({ ...vorlage, gross: 0, angekuendigterAbschlag: true })).toBe("Abschlag");
+  });
+
+  it("zeigt an einem Vertrag („Kein Beleg“) in Vorlage „Kein Beleg“ statt „Abschlag“", () => {
+    expect(betragText({ ...vorlage, gross: 0, angekuendigterAbschlag: false })).toBe("Kein Beleg");
+    // Ein alter Stand ohne das Feld gilt ebenfalls als kein angekündigter Abschlag
+    expect(betragText({ ...vorlage, gross: 145200 })).toBe("Kein Beleg");
+  });
+
+  it("lässt „Abgelegt“ bei „–“, auch wenn der Beleg einen Betrag trägt und in Vorlage wäre", () => {
+    expect(betragText({ status: "neu", abgelegtAm: "2026-12-16T10:00:00Z", gross: 145200, angekuendigterAbschlag: true })).toBe("–");
+    expect(betragText({ status: "neu", abgelegtAm: "2026-12-16T10:00:00Z", inVorlage: true, gross: 0 })).toBe("–");
+  });
+
+  it("zeigt am gewöhnlichen Beleg den Bruttobetrag, ohne Betrag „–“", () => {
+    expect(betragText({ status: "neu", gross: 11900 })).toBe(formatEuro(11900));
+    expect(betragText({ status: "gebucht", gross: 0 })).toBe("–");
+    expect(betragText({ status: "neu", gross: 0 })).toBe("–");
+  });
+
+  it("zeigt an einem gebuchten Beleg mit Abschlagshinweis weiter den Betrag", () => {
+    expect(betragText({ status: "gebucht", gross: 11900, angekuendigterAbschlag: true })).toBe(formatEuro(11900));
   });
 });

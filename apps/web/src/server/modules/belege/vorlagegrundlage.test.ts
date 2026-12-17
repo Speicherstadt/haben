@@ -224,6 +224,20 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     });
   });
 
+  it("listDocuments liefert angekuendigterAbschlag fuer die Betragsspalte der Liste (#3398)", async () => {
+    const MIETVERTRAG = { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true };
+    await vorlageAnlegen("vertrag-fuer-liste", "Miete");
+    const vertrag = await beleg({ sha: "vertrag-fuer-liste", extraction: MIETVERTRAG, gross: 0 });
+    await vorlageAnlegen("abschlag-fuer-liste", "Abschlag");
+    const abschlag = await beleg({ sha: "abschlag-fuer-liste", extraction: HINWEIS, gross: 0 });
+    const ohneHinweis = await beleg({ extraction: { ...HINWEIS, abschlagszahlung: false } });
+
+    const alle = await liste.listDocuments();
+    expect(alle.find((d) => d.id === vertrag.id)).toMatchObject({ inVorlage: true, angekuendigterAbschlag: false });
+    expect(alle.find((d) => d.id === abschlag.id)).toMatchObject({ inVorlage: true, angekuendigterAbschlag: true });
+    expect(alle.find((d) => d.id === ohneHinweis.id)).toMatchObject({ inVorlage: false, angekuendigterAbschlag: false });
+  });
+
   it("abschlagZeilenAus liest die Belegzeilen der Rohantwort fuer Abschlag laut Schreiben", () => {
     expect(vorlage.abschlagZeilenAus(null)).toEqual([]);
     expect(vorlage.abschlagZeilenAus({ positionen: "kaputt" })).toEqual([]);

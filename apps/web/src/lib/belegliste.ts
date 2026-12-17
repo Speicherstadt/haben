@@ -84,6 +84,23 @@ export function belegZustand(doc: { status: "neu" | "gebucht" | "wartend"; abgel
 /** Vorlagegrundlage: in eine Vorlage übernommen oder als kein Buchungsbeleg abgelegt (#3298); nie buchbar */
 export const istVorlagegrundlage = (zustand: BelegZustand) => zustand === "abgelegt" || zustand === "in_vorlage";
 
+/**
+ * Text der Betragsspalte in Belegliste und Listenfenster (#3398): „Abschlag“ nur an einer Vorlagegrundlage mit
+ * angekündigtem Abschlag; ein Vertrag („Kein Beleg“) zeigt „Kein Beleg“. Abgelegt bleibt „–“, sonst der Bruttobetrag.
+ */
+export function betragText(doc: {
+  gross: number;
+  status: "neu" | "gebucht" | "wartend";
+  abgelegtAm?: string | Date | null;
+  inVorlage?: boolean | null;
+  angekuendigterAbschlag?: boolean | null;
+}): string {
+  const zustand = belegZustand(doc);
+  if (zustand === "in_vorlage") return doc.angekuendigterAbschlag ? "Abschlag" : "Kein Beleg";
+  if (zustand === "abgelegt") return "–";
+  return doc.gross ? formatEuro(doc.gross) : "–";
+}
+
 /** Hinweis am Beleg: Vorlagegrundlagen werden über den Dauerbeleg gebucht, nie selbst (#3298) */
 export const VORLAGE_HINWEIS = "Vorlagegrundlage — wird über den Dauerbeleg gebucht.";
 

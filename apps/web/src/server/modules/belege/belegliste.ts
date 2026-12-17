@@ -6,7 +6,7 @@ import { belegeImZeitraum, filterBelege, sortiere, sucheBelege, type BelegAuswah
 import { keinBelegSql } from "./kein-beleg.ts";
 import { belegKursMonat } from "./kurs.ts";
 import { documentIdsByText } from "./search.ts";
-import { inVorlageSql } from "./vorlagegrundlage.ts";
+import { angekuendigterAbschlagSql, inVorlageSql } from "./vorlagegrundlage.ts";
 import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
 
 /** Höchstens so viele Zeilen schickt die Belegliste an den Browser, wie die Umsatzliste der Bank (#2118) */
@@ -50,6 +50,8 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
       keinBeleg: keinBelegSql(schema.documents),
+      /** Hinweis „angekündigter Abschlag“ der KI-Auslesung (#3398), für „Abschlag“ in der Betragsspalte */
+      angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents),
       supplierName: schema.documents.supplierName,
       invoiceNumber: schema.documents.invoiceNumber,
       documentDate: schema.documents.documentDate,
