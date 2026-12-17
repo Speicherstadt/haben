@@ -87,7 +87,10 @@ export function PaletteListbox({ baseId, listboxId, sections, loading, query, sa
                       <Icon name={item.icon} size={16} />
                     </span>
                     <span className="cmd-option-text">
-                      <span className="cmd-option-title">{highlightMatch(item.title, query)}</span>
+                      <span className="cmd-option-title">
+                        {highlightMatch(item.title, query)}
+                        {item.kind === "page" && item.page.externalTarget === "_blank" && <span className="visually-hidden"> (öffnet in neuem Tab)</span>}
+                      </span>
                       {item.meta && <span className="cmd-option-meta">{highlightMatch(item.meta, query)}</span>}
                     </span>
                     {item.kind !== "page" &&
