@@ -1,13 +1,15 @@
 import type { BasisPoints, Cents } from "./money.ts";
 import { formatRate, type InvoiceTotals, type TaxRate } from "./invoice.ts";
 import { invoiceRevenueShares, type Erloeswaehrung, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
-import { fixedRate, STEUERFREI_NACH_LEISTUNG, type TaxTreatment } from "./treatment.ts";
+import { fixedRate, type TaxTreatment } from "./treatment.ts";
 import { anlagenverkaufKonto } from "./anlagenverkauf.ts";
 import type { ReverseChargeIn } from "./reverse-charge-in.ts";
 import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./kontenplan.ts";
 import { paidTaxShares, type TaxShare } from "./steueranteile.ts";
 import { CUSTOM_RATE_MAX, CUSTOM_RATE_MIN } from "./tax-rate.ts";
 import type { TaxCode } from "./posting-tax-code.ts";
+import { istZahlungsanteil, mitBetragOderBasis } from "./ist-zahlung.ts";
+import { nachKost1, steuerzeilen } from "./steuer-kost1.ts";
 
 export * from "./kontenplan.ts";
 export type { TaxCode } from "./posting-tax-code.ts";
@@ -133,7 +135,14 @@ export function invoicePosting(
     }
     if (tax !== 0) {
       const taxAccounts = versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust;
-      lines.push(side(taxAccounts[vatRate(rate)], tax, false, code));
+      // Die Steuer trägt die KOST1 ihrer Erlöse (#484); KOST2 bleibt an der Steuer leer. Ohne KOST1 eine Zeile wie bisher.
+      const teile = erloese.some((teil) => teil.kost1)
+        ? nachKost1(
+            tax,
+            erloese.map(({ betrag, kost1 }) => ({ kost1: kost1 ?? null, betrag })),
+          )
+        : [{ kost1: null, betrag: tax }];
+      lines.push(...steuerzeilen(teile, index, (betrag) => side(taxAccounts[vatRate(rate)], betrag, false, code)));
     }
   }
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
@@ -165,68 +174,7 @@ export function inputTaxAccount(kontenrahmen: Kontenrahmen, rate: BasisPoints): 
 export type DocumentPayment = "bank" | "privat" | "kasse";
 
 export { belegZahlungPosting, documentPosting, einfuhrumsatzsteuerIssues, hatPrivatteil, type Privatteil } from "./document-posting.ts";
-/** Zeilen ohne Betrag fallen weg, außer sie tragen eine Bemessungsgrundlage (Anteil ohne Steuer bei Ist) */
-const mitBetragOderBasis = (line: PostingLine) => line.debit !== 0 || line.credit !== 0 || (line.basis ?? 0) !== 0;
-
-/** Steuerbehandlungen, deren Bemessungsgrundlage bei Ist-Versteuerung mit der Zahlung gemeldet wird (DATEV-Dok. 1080673) */
-const IST_MIT_ZAHLUNG: readonly TaxTreatment[] = ["regulaer", ...STEUERFREI_NACH_LEISTUNG];
-
-/**
- * Bei Ist-Versteuerung der Teil einer Zahlung (oder Kursdifferenz) für die Voranmeldung: je Satz die Umbuchung von
- * „Umsatzsteuer nicht fällig“ auf „Umsatzsteuer“ mit der Bemessungsgrundlage an der Umsatzsteuerzeile; den Anteil zu 0 %
- * trägt die Forderungszeile mit Steuerschlüssel und Bemessungsgrundlage (#542).
- */
-function istZahlungsanteil(lines: PostingLine[], shares: TaxShare[], kontenrahmen: Kontenrahmen, treatment: TaxTreatment): void {
-  const accounts = ACCOUNTS[kontenrahmen];
-  const meldet = IST_MIT_ZAHLUNG.includes(treatment);
-  for (const { rate, base, tax } of shares) {
-    if (rate === 0) {
-      const forderung = lines.find((l) => l.account === accounts.forderungen);
-      if (meldet && forderung && base !== 0) Object.assign(forderung, { taxCode: revenueTaxCode(0, treatment), basis: base });
-      continue;
-    }
-    const code = revenueTaxCode(rate);
-    if (tax !== 0) lines.push(side(accounts.ustNichtFaellig[vatRate(rate)], tax, true, code));
-    // Gerundet ohne Steuer: eine Umsatzsteuerzeile ohne Betrag, nur mit Steuerschlüssel und Bemessungsgrundlage
-    if (tax !== 0 || (meldet && base !== 0)) lines.push({ ...side(accounts.ust[vatRate(rate)], tax, false, code), ...(meldet ? { basis: base } : {}) });
-  }
-}
-
-/**
- * Zahlungseingang auf eine Rechnung: Bank an Forderungen. Bei Ist-Versteuerung wird der
- * Steueranteil der Zahlung von „Umsatzsteuer nicht fällig“ auf „Umsatzsteuer“ umgebucht; die Zahlung trägt dabei die
- * Bemessungsgrundlage des bezahlten Anteils (istZahlungsanteil).
- */
-export function invoicePaymentPosting(
-  totals: InvoiceTotals,
-  paid: Cents,
-  kontenrahmen: Kontenrahmen,
-  versteuerung: Versteuerung,
-  shares: TaxShare[] = paidTaxShares(totals, paid),
-  treatment: TaxTreatment = "regulaer",
-): PostingLine[] {
-  const accounts = ACCOUNTS[kontenrahmen];
-  const lines: PostingLine[] = [side(accounts.bank, paid, true, null), side(accounts.forderungen, paid, false, null)];
-  if (versteuerung === "ist") istZahlungsanteil(lines, shares, kontenrahmen, treatment);
-  return lines.filter(mitBetragOderBasis);
-}
-
-/**
- * Bareinnahme auf eine Rechnung im Kassenbuch: wie der Zahlungseingang über die Bank, nur Kasse an Forderungen. Bei
- * Ist-Versteuerung wird die Umsatzsteuer so mit der Bareinnahme fällig (§ 13 Abs. 1 Nr. 1 Buchst. b UStG: mit Ablauf des
- * Voranmeldungszeitraums, in dem das Entgelt vereinnahmt ist). Negativ: Storno der Bareinnahme.
- */
-export function invoiceCashPaymentPosting(
-  totals: InvoiceTotals,
-  paid: Cents,
-  kontenrahmen: Kontenrahmen,
-  versteuerung: Versteuerung,
-  shares: TaxShare[] = paidTaxShares(totals, paid),
-  treatment: TaxTreatment = "regulaer",
-): PostingLine[] {
-  const { bank, kasse } = ACCOUNTS[kontenrahmen];
-  return invoicePaymentPosting(totals, paid, kontenrahmen, versteuerung, shares, treatment).map((l) => (l.account === bank ? { ...l, account: kasse } : l));
-}
+export { invoiceCashPaymentPosting, invoicePaymentPosting } from "./ist-zahlung.ts";
 
 /**
  * Verrechnungskonto eines Zahlungsdienstleisters (Guthaben bei PayPal, Stripe …): SKR03 1361–1369, SKR04 1461–1469,
