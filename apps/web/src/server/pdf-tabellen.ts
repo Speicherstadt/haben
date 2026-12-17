@@ -8,8 +8,13 @@ function zeilen(page: PageText) {
   return tableRows(page).rows.map(({ cells }) => cells.map(({ column, line }) => ({ column, line, text: line.words.map((wort) => wort.text).join(" ") })));
 }
 
-/** Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. */
-export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (rows: ReturnType<typeof zeilen>) => string) {
+/** Auch leere Seiten zählen. Nach der letzten benötigten Seite bleibt der Rest des PDFs ungelesen. */
+export async function tabellenText(
+  pdf: Uint8Array,
+  maxPages: number,
+  format: (rows: ReturnType<typeof zeilen>) => string,
+  genug?: (text: string, seite: number) => boolean,
+) {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
       const pageCount = await reader.pageCount(source, { signal });
@@ -25,8 +30,9 @@ export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (r
         if (bytes > MAX_OUTPUT) return null;
         cut ||= page.truncated;
         pages.push(text);
+        if (genug?.(text, pages.length)) break;
       }
-      return { pages, truncated: pageCount > maxPages, cut };
+      return { pages, truncated: pageCount > pages.length, cut };
     });
   } catch {
     // Keine Fehler mit Beleginhalt nach außen geben.

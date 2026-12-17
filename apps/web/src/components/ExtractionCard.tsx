@@ -1,6 +1,7 @@
 import type { getExtractionSettings } from "../server/functions/documents.ts";
 import type { ReactNode } from "react";
 import { NewTabLink } from "./NewTabLink.tsx";
+import { MAX_TEXT_CHARS } from "../lib/belegauslesung.ts";
 
 type Settings = Awaited<ReturnType<typeof getExtractionSettings>>;
 
@@ -13,16 +14,13 @@ const PROVIDER = {
 
 /**
  * Was bei PDFs an den eigenen Dienst geht, nach EXTRACTION_INPUT (#329, extraction-openai.ts › modelInput): Text der
- * Textschicht und/oder Seitenbilder, beides höchstens für die ersten `maxPages` Seiten
+ * Textschicht und/oder Seitenbilder. Nur für die Bilder gilt das Seitenlimit (#3366).
  */
 export function pdfEingabe(input: NonNullable<Settings["input"]>, maxPages: number | null): string {
-  const eine = maxPages === 1;
-  if (input === "text")
-    return `Text ${eine ? "der ersten Seite" : `der ersten ${maxPages} Seiten`} aus der Textschicht, keine Bilder; Scans und Fotos liest der Dienst nicht`;
-  if (input === "bild") return eine ? "Die erste Seite als Bild" : `Die ersten ${maxPages} Seiten als Bilder`;
-  return eine
-    ? "Text der ersten Seite aus der Textschicht und die Seite als Bild"
-    : `Text der ersten ${maxPages} Seiten aus der Textschicht und die Seiten als Bilder`;
+  const text = `Text aller Seiten bis ${MAX_TEXT_CHARS.toLocaleString("de-DE")} Zeichen`;
+  if (input === "text") return `${text}. Scans und Fotos kann das Textmodell nicht lesen.`;
+  const bilder = maxPages === 1 ? "erste Seite als Bild" : `ersten ${maxPages} Seiten als Bilder`;
+  return input === "bild" ? `Die ${bilder}` : `${text} und die ${bilder}`;
 }
 
 /**

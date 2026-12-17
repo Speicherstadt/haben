@@ -1,17 +1,35 @@
+import { MAX_TEXT_CHARS } from "../../../lib/belegauslesung.ts";
 import { tabellenText } from "../../pdf-tabellen.ts";
 
-/** So viel Text geht höchstens an das Modell; ein Beleg braucht weit weniger, ein lokales Modell hat wenig Kontext */
-export const MAX_TEXT_CHARS = 40_000;
+const SEPARATOR = "\n\n";
+const SHORTENED = "\n[… gekürzt]";
 
 /** Unter so vielen Buchstaben und Ziffern ist eine Seite ohne brauchbaren Text: Stempel, Wasserzeichen, Seitenzahl */
 const MIN_CHARS_PER_PAGE = 40;
 
-export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
+export type PdfToPageTexts = (pdf: Uint8Array, maxPages?: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
-export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) =>
-  tabellenText(pdf, maxPages, (rows) => rows.map((row) => row.map((cell) => cell.text).join("  ")).join("\n"));
+/** Für die Tokenschätzung zählt das angegebene Seitenlimit. Für den Modelltext zählt der Platz in der Anfrage. */
+export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) => {
+  // let: Nur brauchbarer Text samt Seitenüberschriften und Trennzeilen verbraucht Platz.
+  let rest = MAX_TEXT_CHARS;
+  function genug(page: string, nr: number) {
+    const part = modelPage(page, nr);
+    if (part) rest -= part.length + (rest === MAX_TEXT_CHARS ? 0 : SEPARATOR.length);
+    return rest <= 0;
+  }
+  return tabellenText(
+    pdf,
+    maxPages ?? Infinity,
+    (rows) => rows.map((row) => row.map((cell) => cell.text).join("  ")).join("\n"),
+    maxPages === undefined ? genug : undefined,
+  );
+};
 
-const usable = (page: string) => (page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= MIN_CHARS_PER_PAGE;
+function modelPage(page: string, nr: number) {
+  if ((page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < MIN_CHARS_PER_PAGE) return null;
+  return `--- Seite ${nr} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`;
+}
 
 /**
  * Text für das Modell: die Seiten mit brauchbarem Text, je mit „--- Seite n ---“ davor, damit das Modell die Reihenfolge
@@ -21,10 +39,12 @@ export function textForModel(pages: string[]): { text: string | null; missingPag
   const missingPages: number[] = [];
   const parts: string[] = [];
   for (const [i, page] of pages.entries()) {
-    if (usable(page)) parts.push(`--- Seite ${i + 1} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`);
+    const part = modelPage(page, i + 1);
+    if (part) parts.push(part);
     else missingPages.push(i + 1);
   }
   if (parts.length === 0) return { text: null, missingPages, cut: false };
-  const text = parts.join("\n\n");
-  return text.length > MAX_TEXT_CHARS ? { text: `${text.slice(0, MAX_TEXT_CHARS)}\n[… gekürzt]`, missingPages, cut: true } : { text, missingPages, cut: false };
+  const text = parts.join(SEPARATOR);
+  if (text.length <= MAX_TEXT_CHARS) return { text, missingPages, cut: false };
+  return { text: text.slice(0, MAX_TEXT_CHARS - SHORTENED.length) + SHORTENED, missingPages, cut: true };
 }

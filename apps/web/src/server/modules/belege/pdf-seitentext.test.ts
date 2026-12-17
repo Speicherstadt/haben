@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_TEXT_CHARS, pdfPageTexts, textForModel } from "./pdf-seitentext.ts";
+import { MAX_TEXT_CHARS } from "../../../lib/belegauslesung.ts";
+import { pdfPageTexts, textForModel } from "./pdf-seitentext.ts";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
 import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
@@ -28,7 +29,27 @@ describe("Text der Seiten für das Modell (#329)", () => {
   it("kürzt sehr langen Text und sagt es", () => {
     const result = textForModel([`${RECHNUNG}\n${"Position 1 Hosting 10,00 EUR\n".repeat(5000)}`]);
     expect(result.cut).toBe(true);
-    expect(result.text!.length).toBeLessThanOrEqual(MAX_TEXT_CHARS + 50);
+    expect(result.text!.length).toBeLessThanOrEqual(MAX_TEXT_CHARS);
+    expect(result.text).toMatch(/\[… gekürzt\]$/);
+  });
+
+  it("liest nach Erreichen der Textgrenze keine weiteren Seiten für das Modell (#3366)", async () => {
+    const seite = "Rechnung der Musterwerke, laufende Leistungen 1234 EUR\n".repeat(48);
+    const pdf = textPdf(Array.from({ length: 20 }, () => seite));
+    const lesen = vi.spyOn(pdfDienst().leser, "pageText");
+    const gelesen = await pdfPageTexts(pdf);
+    expect(gelesen?.truncated).toBe(true);
+    expect(lesen.mock.calls.length).toBeLessThan(20);
+    expect(lesen).toHaveBeenCalledTimes(gelesen!.pages.length);
+    expect(textForModel(gelesen!.pages).cut).toBe(true);
+    expect(textForModel(gelesen!.pages.slice(0, -1)).cut).toBe(false);
+  });
+
+  it("liest den ersten brauchbaren Text auch hinter vielen leeren Seiten (#3366)", async () => {
+    const pdf = textPdf([...Array.from({ length: 50 }, () => "KOPIE"), RECHNUNG]);
+    const gelesen = await pdfPageTexts(pdf);
+    expect(gelesen?.truncated).toBe(false);
+    expect(textForModel(gelesen!.pages).text).toContain("--- Seite 51 ---\nNetzwerk Hosting GmbH");
   });
 
   it("liest die Textschicht je Seite, in der Reihenfolge der Seiten, und erkennt mehr Seiten als erlaubt", async () => {

@@ -6,10 +6,15 @@ import { extractWithOpenAiCompatible, parseExtraction } from "./extraction-opena
 import { openGate } from "./extraction-limits.ts";
 import type { Extraction } from "./extraction-schema.ts";
 import type { PdfToImages } from "./pdf-pages.ts";
-import type { PdfToPageTexts } from "./pdf-seitentext.ts";
+import { pdfPageTexts, type PdfToPageTexts } from "./pdf-seitentext.ts";
+import { schliesseBelegseiten } from "./pdf-dienst.ts";
+import { textPdf } from "./test-text-pdf.ts";
 import { completion, startTestService, unusedPort, type TestService } from "./test-ki-dienst.ts";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+vi.mock("../../env.ts", () => ({ env: () => ({}) }));
+afterAll(schliesseBelegseiten);
 
 const ANSWER: Extraction = {
   lieferant: "Hetzner Online GmbH",
@@ -94,7 +99,7 @@ describe("OpenAI-kompatibler Dienst", () => {
 
   const extract = (
     overrides: Partial<OpenAiConfig> = {},
-    bytes = JPEG,
+    bytes: Uint8Array = JPEG,
     kind: "jpeg" | "pdf" | "heic" = "jpeg",
     pdfToImages = noPdf,
     pdfToText: PdfToPageTexts = noText,
@@ -103,10 +108,39 @@ describe("OpenAI-kompatibler Dienst", () => {
   describe("Text der PDF-Seiten (#329)", () => {
     const images = vi.fn(async () => ({ pages: [new Uint8Array([1]), new Uint8Array([2])], truncated: false }));
 
+    it.each(["text", "text-und-bild"] as const)("sendet bei %s den Endsaldo von Seite 6 trotz Bildgrenze 4 (#3366)", async (input) => {
+      const pdf = textPdf([SEITE, SEITE, SEITE, SEITE, SEITE, "Jahresabrechnung der Musterwerke vom Dezember mit Endsaldo 1234 EUR"]);
+      const bilder = vi.fn(async () => ({ pages: Array.from({ length: 4 }, () => new Uint8Array([1])), truncated: true }));
+      const result = await extract({ input, maxPages: 4 }, pdf, "pdf", bilder, pdfPageTexts);
+      const parts = userParts(service.requests[0]!);
+      const text = parts.map((p) => p.text).join("\n");
+      expect(text).toContain("--- Seite 6 ---");
+      expect(text).toContain("Endsaldo 1234 EUR");
+      expect(parts.filter((p) => p.type === "image_url")).toHaveLength(input === "text" ? 0 : 4);
+      if (input === "text") expect(bilder).not.toHaveBeenCalled();
+      else expect(bilder).toHaveBeenCalledWith(pdf, 4);
+      expect(result.warnings).toEqual(input === "text" ? [] : ["Nur die ersten 4 Seiten wurden als Bilder gesendet."]);
+    });
+
+    it("meldet fehlenden Text nur auf Seiten ohne Bild und behält die Seitennummern bei (#3366)", async () => {
+      const bilder = async () => ({ pages: [new Uint8Array([1])], truncated: true });
+      const pdf = textPdf(["", "KOPIE", SEITE]);
+      const result = await extract({ input: "text-und-bild", maxPages: 1 }, pdf, "pdf", bilder, pdfPageTexts);
+      const parts = userParts(service.requests[0]!);
+      expect(parts.map((p) => p.text).join("\n")).toContain("--- Seite 3 ---");
+      expect(result.warnings).toEqual(["Nur die erste Seite wurde als Bild gesendet.", "Seite 2 hat keinen auslesbaren Text und fehlt in der Auslesung."]);
+    });
+
+    it("warnt bei einem Scan ohne Textschicht weiterhin vor ganz fehlenden Seiten", async () => {
+      const bilder = async () => ({ pages: [new Uint8Array([1]), new Uint8Array([2])], truncated: true });
+      const result = await extract({ input: "text-und-bild" }, textPdf(["", "", "KOPIE"]), "pdf", bilder, pdfPageTexts);
+      expect(result.warnings).toEqual(["Das PDF hat mehr als 2 Seiten; ausgelesen wurden nur die ersten 2."]);
+    });
+
     it("Text und Bild: der Text der Seiten geht zusammen mit den Seitenbildern an das Modell", async () => {
       const text = vi.fn(async () => ({ pages: [SEITE, "KOPIE"], truncated: false }));
       const result = await extract({ input: "text-und-bild" }, PDF, "pdf", images, text);
-      expect(text).toHaveBeenCalledWith(expect.any(Uint8Array), 2);
+      expect(text).toHaveBeenCalledWith(PDF);
       const parts = userParts(service.requests[0]!);
       expect(parts.filter((p) => p.type === "image_url")).toHaveLength(2);
       const textPart = parts
@@ -131,16 +165,17 @@ describe("OpenAI-kompatibler Dienst", () => {
       ).not.toContain("--- Seite");
     });
 
-    it("nur Text: keine Bilder im Request, fehlende Seiten und mehr Seiten als erlaubt am Beleg gemeldet", async () => {
+    it("nur Text: meldet fehlende Seiten und gekürzten Text unabhängig von der Bildgrenze", async () => {
       const text = vi.fn(async () => ({ pages: [SEITE, " "], truncated: true }));
       const result = await extract({ input: "text" }, PDF, "pdf", noPdf, text);
+      expect(text).toHaveBeenCalledWith(PDF);
       const parts = userParts(service.requests[0]!);
       expect(parts.some((p) => p.type === "image_url")).toBe(false);
       expect(JSON.stringify(service.requests[0]!.body)).not.toContain("data:image");
       expect(parts.map((p) => p.text).join("\n")).toContain("Rechnung RE-2026/0815");
       expect(result.warnings).toEqual([
-        "Das PDF hat mehr als 2 Seiten; ausgelesen wurden nur die ersten 2.",
         "Seite 2 hat keinen auslesbaren Text und fehlt in der Auslesung.",
+        "Der Text des PDFs war sehr lang und wurde gekürzt.",
       ]);
     });
 
@@ -249,7 +284,9 @@ describe("OpenAI-kompatibler Dienst", () => {
   it("PDF: wandelt in Seitenbilder um und meldet, wenn Seiten fehlen", async () => {
     const pages = [new Uint8Array([1]), new Uint8Array([2])];
     const pdfToImages = vi.fn(async () => ({ pages, truncated: true }));
-    const result = await extract({}, new Uint8Array([0x25, 0x50, 0x44, 0x46]), "pdf", pdfToImages);
+    const pdfToText = vi.fn(async () => null);
+    const result = await extract({ input: "bild" }, PDF, "pdf", pdfToImages, pdfToText);
+    expect(pdfToText).not.toHaveBeenCalled();
     expect(pdfToImages).toHaveBeenCalledWith(expect.any(Uint8Array), 2);
     expect(result.warnings).toEqual(["Das PDF hat mehr als 2 Seiten; ausgelesen wurden nur die ersten 2."]);
     const user = (service.requests[0]!.body.messages as { role: string; content: { type: string; image_url?: { url: string } }[] }[])[1]!.content;
