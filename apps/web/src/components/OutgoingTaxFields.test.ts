@@ -27,6 +27,14 @@ const selectable = (kleinunternehmer: boolean) => options(kleinunternehmer).flat
 const disabledReason = (kleinunternehmer: boolean) => options(kleinunternehmer).flatMap((option) => (option.disabledReason ? [option.value] : []));
 
 describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
+  it("bietet für Italien ein bestätigbares Sondergebiet ohne eigene PLZ an", () => {
+    const html = render({ treatment: "drittland", details: { ...details, foreignPlace: { country: "IT", noForeignVat: false } } });
+    expect(html).toContain("Umsatzsteuerliches Sondergebiet des Leistungsorts");
+    expect(html).toMatch(/<option[^>]*>[^<]*Luganer See/);
+    expect(html).toContain("Noch nicht bestätigt");
+    expect(html).not.toContain("Helgoland");
+  });
+
   it("erfasst den tatsächlichen Sondergebiets-Leistungsort gesondert von der Kundenanschrift", () => {
     const html = render({ treatment: "drittland", details: { ...details, foreignPlace: { country: "DE", postalCode: "27498", noForeignVat: true } } });
     expect(html).toContain("PLZ des tatsächlichen Leistungsorts (optional)");
@@ -347,8 +355,11 @@ describe("Sondergebiet-Hinweis am tatsächlichen Leistungsort als Live-Region (#
     expect(landBeschrieben(html)).not.toContain(platz(html)?.[1]);
   });
 
-  it("nennt ein Sondergebiet nur mit PLZ-Feld, sonst stünde der Hinweis ohne Verweis da (gespeichert CH 8238, Büsingen)", () => {
-    expect(drittland({ country: "CH", postalCode: "8238", noForeignVat: false })).not.toContain("Büsingen");
+  it("verweist auch für die Schweizer Postanschrift von Büsingen (CH 8238) auf den PLZ-Hinweis", () => {
+    const html = drittland({ country: "CH", postalCode: "8238", noForeignVat: false });
+    expect(html).toContain("PLZ des tatsächlichen Leistungsorts (optional)");
+    expect(platz(html)?.[2]).toMatch(/^Büsingen: umsatzsteuerlich Drittland.*Anhand der PLZ erkannt\.$/);
+    expect(landBeschrieben(html)).toContain(platz(html)?.[1]);
   });
 
   it("verweist mit PLZ-Feld und Sondergebiet auf den Hinweis (ES 38001)", () => {

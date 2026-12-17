@@ -256,7 +256,7 @@ mode = "system"    # light, dark oder system
 | Datei | Verwendung |
 | --- | --- |
 | `betreiber.css` | [Farben und Rundungen](#farben-und-rundungen) für die ganze Instanz |
-| `logo-on-dark.svg` | Schriftzug auf der dunklen Navigation und den dunklen Zugangsseiten |
+| `logo-on-dark.svg` | Schriftzug auf der dunklen Navigation, den dunklen Zugangsseiten und der Kopfzeile am Handy bis 860 px |
 | `logo-on-light.svg` | Schriftzug auf hellen Zugangsseiten |
 | `symbol.svg` | Quadratisches Symbol für Browser-Tab, installierte App, eingeklappte Navigation und Kopfzeile am Handy |
 | `icon-512.png`, `icon-maskable-512.png` | Installierte App und Apple-Symbol, je 512 × 512 Pixel. Beim maskierbaren Symbol bleibt das Motiv in der Mitte. Ohne eigene PNG-Datei bleibt das Apple-Symbol von Haben |

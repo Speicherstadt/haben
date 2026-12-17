@@ -3599,6 +3599,41 @@
       "when": 1797485414918,
       "tag": "0513_ansprechpartner_anrede",
       "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1797497111105,
+      "tag": "0514_abruf_laeufe",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1797497122580,
+      "tag": "0515_abruf_laeufe_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1797498728738,
+      "tag": "0516_bank_konto_stilllegen",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1797498732861,
+      "tag": "0517_bank_konto_stilllegen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797499815151,
+      "tag": "0518_manuelles_umsatzsteuer_sondergebiet",
+      "breakpoints": true
     }
   ]
 }

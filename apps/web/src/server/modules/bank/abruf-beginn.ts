@@ -40,7 +40,9 @@ export function followUpStart(syncedTo: string, coveredTo: string | null, today:
  * nicht im Anschluss an vorhandene Umsätze, dort ließe er still eine Lücke.
  */
 export function firstSyncStart(latestBooking: string | null, fetchFrom: string | undefined, today: string): { from: string; fallback: string | null } {
-  const afterLatest = latestBooking ? addDays(latestBooking, 1) : null;
+  const afterLatestRaw = latestBooking ? addDays(latestBooking, 1) : null;
+  // Vorgemerkte Umsätze können ein Datum nach heute tragen (#2481); ein Beginn in der Zukunft lehnt die Bank ab
+  const afterLatest = afterLatestRaw && afterLatestRaw > today ? today : afterLatestRaw;
   // Nahtlos an vorhandene Umsätze (auch wenn sie genau bis vor den gewählten Tag reichen);
   // ohne Rückfall, der ließe still eine Lücke dazwischen
   if (afterLatest && (!fetchFrom || afterLatest >= fetchFrom)) return { from: afterLatest, fallback: null };

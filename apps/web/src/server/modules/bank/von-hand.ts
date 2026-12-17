@@ -127,6 +127,9 @@ export async function umsatzEintragen(actor: string, input: UmsatzEintragenInput
     if (schonDa) return { transactionId: schonDa.transactionId };
     if (data.ziel) await zielPruefen(data.ziel, data.amount);
     if (data.bookingDate > today()) throw new BankError("Das Datum liegt in der Zukunft; trag den Umsatz ein, wenn er gebucht ist.");
+    if (konto.closedOn && data.bookingDate > konto.closedOn) {
+      throw new BankError(`${konto.name} ist seit dem ${formatDate(konto.closedOn)} stillgelegt und nimmt keine späteren Umsätze an.`);
+    }
     if (letzterImportierter && data.bookingDate <= letzterImportierter) {
       throw new BankError(
         `Für ${konto.name} sind Umsätze bis ${formatDate(letzterImportierter)} importiert. Von Hand trägst du erst Umsätze ab dem Tag danach ein; ein Konto bekommt Umsätze nur aus einer Quelle.`,

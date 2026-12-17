@@ -10,6 +10,7 @@ import type {
   PriceMode,
   SkontoStufe,
   TaxTreatment,
+  VatTerritory,
 } from "@haben/core";
 
 /** Rechnung, Stornorechnung oder Rechnungskorrektur (Gutschrift) */
@@ -72,6 +73,8 @@ export interface DeliveryAddress extends Address {
 
 export interface Buyer extends Address {
   name: string;
+  /** Bestätigtes Umsatzsteuer-Sondergebiet im Käuferstand, nur für interne Steuerprüfungen. */
+  vatTerritory?: VatTerritory;
   email?: string;
   /** BT-58 Kontakt-E-Mail (#912), fehlt = wie email */
   kontaktEmail?: string;
