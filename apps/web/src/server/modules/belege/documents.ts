@@ -84,8 +84,15 @@ async function applyFields(
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
     // Eine Vorlagegrundlage wird nicht neu ausgelesen (#3386): Der Hinweis „angekündigter Abschlag“/„Kein Beleg?“ und die
-    // Sperre bleiben, wie sie sind
-    if (await vorlagegrundlageInTx(tx, id)) return;
+    // Sperre bleiben, wie sie sind; die Auslesung gilt trotzdem als beendet, sonst bliebe der Beleg auf „läuft“ gesperrt
+    if (await vorlagegrundlageInTx(tx, id)) {
+      const auslesung = doc.extraction ? "fertig" : "keine";
+      await tx
+        .update(schema.documents)
+        .set({ extractionStatus: auslesung, extractionError: null, extractionQueuePosition: null, updatedAt: new Date() })
+        .where(eq(schema.documents.id, id));
+      return;
+    }
     // Neu ausgelesen bleibt die Steuerbehandlung des Belegs; § 13b und Erwerbsteuer rechnet der Server aus dem Netto.
     // Ist am Beleg noch nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht aber bei
     // einer eigenen Ausgangsrechnung: Dort schuldet der Kunde die Steuer (§ 13b Abs. 5 UStG)
