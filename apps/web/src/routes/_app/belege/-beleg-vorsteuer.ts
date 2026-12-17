@@ -52,6 +52,7 @@ export function vorsteuerVorschau(
       prozentAmBeleg: data.privatanteilAmBeleg,
       saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(belegt), ...saetze],
       unterGrenze: saetze,
+      positionen: locked ? data.positionen : [],
     },
   };
 }
