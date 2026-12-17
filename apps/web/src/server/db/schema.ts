@@ -2129,6 +2129,26 @@ export const invoiceAttachments = pgTable(
 );
 
 /**
+ * Nachgereichte PDF-Anhänge an einer festgeschriebenen Rechnung (§ 147 Abs. 1 Nr. 3 AO). Nur anhängen, weder
+ * änderbar noch löschbar; Rechnung und ihr Siegel bleiben unverändert.
+ */
+export const invoicePostAttachments = pgTable(
+  "invoice_post_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "no action" }),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("invoice_post_attachments_file").on(t.invoiceId, t.sha256), index("invoice_post_attachments_sha256").on(t.sha256)],
+);
+
+/**
  * Letzte vergebene laufende Nummer je Nummernkreis: Jahr des Belegdatums (0 = durchlaufender Zähler) mal Kreis;
  * `contact_id` NULL ist der gemeinsame Kreis wie bisher, sonst der Kundenkreis eines Kontakts (#1426). Lückenlos,
  * weil nur beim Festschreiben gezogen; vorspringen lassen ihn die von Hand gesetzte nächste Nummer und eine Fremdrechnung im eigenen Format (#2569).

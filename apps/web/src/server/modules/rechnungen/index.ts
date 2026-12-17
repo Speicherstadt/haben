@@ -7,11 +7,13 @@
  */
 export {
   addInvoiceAttachment,
+  addPostInvoiceAttachment,
   attachmentFileIssue,
   attachmentFileProblem,
   listInvoiceAttachments,
   loadInvoiceAttachment,
   removeInvoiceAttachment,
+  uploadInvoiceAttachment,
   type InvoiceAttachment,
 } from "./attachments.ts";
 export { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";

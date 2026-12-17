@@ -2052,6 +2052,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.invoice_post_attachments",
+      "name": "invoice_post_attachments_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invoice_post_attachments_append_only BEFORE DELETE OR UPDATE ON public.invoice_post_attachments FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.invoice_post_attachments",
+      "name": "invoice_post_attachments_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invoice_post_attachments_audit AFTER INSERT ON public.invoice_post_attachments FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.invoice_post_attachments",
+      "name": "invoice_post_attachments_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invoice_post_attachments_no_truncate BEFORE TRUNCATE ON public.invoice_post_attachments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.invoice_post_attachments",
+      "name": "invoice_post_attachments_require_locked",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invoice_post_attachments_require_locked BEFORE INSERT ON public.invoice_post_attachments FOR EACH ROW EXECUTE FUNCTION public.haben_require_locked_invoice_post_attachment()",
+      "function": "public.haben_require_locked_invoice_post_attachment()"
+    },
+    {
       "table": "public.invoice_settlements",
       "name": "invoice_settlements_append_only",
       "enabled": "O",
@@ -4507,8 +4535,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "898a474e65c6a31eb08170135da77d74852e068e2197d088f40034435e2903cc",
-      "definitionHash": "89a674ee5fea53876029d3f21f9817d1ab4f7a36e7a63c54cca529c52923c5e9"
+      "sourceHash": "8d13af244a45a46758fa7a81e022bb25fc0c62fd04a3c3c407aa5f7b291ad019",
+      "definitionHash": "744deab4f6732ff7bc1275a0dfff62a779f34d4f03039a46b7dd979732501bb3"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -5437,6 +5465,14 @@
       "securityDefiner": false,
       "sourceHash": "da9ce1c3dee14331d21d615d8558213e7ab571438f8ce243bef3be34a9326c3d",
       "definitionHash": "52bdf2c99b5b25ce6ce35d429cd4de4aaf4d47ee310c435c2dc153cd645a64ab"
+    },
+    {
+      "name": "public.haben_require_locked_invoice_post_attachment()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "135202d7effd55fc514d1755ece9ec984792c33db401e98e668c3b566343dcda",
+      "definitionHash": "55a6c4562456af6f42d6d0b3ec9b5c7a30e653261136f1694f7606e6a3d2513e"
     },
     {
       "name": "public.haben_require_transition_complete()",
