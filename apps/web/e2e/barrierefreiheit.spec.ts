@@ -1136,19 +1136,20 @@ test("Befehlspalette: eigene Seite in neuem Tab nennt es dem Screenreader (#3141
   await form.getByRole("button", { name: "Seite hinzufügen" }).click();
   await expect(page.getByText("Seite angelegt. Sie steht jetzt im Menü.")).toBeVisible();
 
-  await open(page, "/");
-  await page.keyboard.press("Control+k");
-  const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
-  await dialog.getByRole("combobox").fill("Palette-Test");
-  const option = dialog.getByRole("option", { name: "Palette-Test (öffnet in neuem Tab)" });
-  await expect(option).toBeVisible();
-  await expect(option.locator("svg")).toHaveAttribute("data-icon", "external");
-  await page.keyboard.press("Escape");
-
-  await open(page, "/einstellungen?bereich=seiten");
-  await page.getByRole("button", { name: "Palette-Test entfernen" }).click();
-  await bestaetigen(page, "Entfernen");
-  await expect(page.getByText("Seite entfernt.")).toBeVisible();
+  try {
+    await open(page, "/");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await dialog.getByRole("combobox").fill("Palette-Test");
+    const option = dialog.getByRole("option", { name: "Palette-Test (öffnet in neuem Tab)" });
+    await expect(option).toBeVisible();
+    await expect(option.locator(".cmd-option-icon svg")).toHaveAttribute("data-icon", "external");
+  } finally {
+    await open(page, "/einstellungen?bereich=seiten");
+    await page.getByRole("button", { name: "Palette-Test entfernen" }).click();
+    await bestaetigen(page, "Entfernen");
+    await expect(page.getByText("Seite entfernt.")).toBeVisible();
+  }
 });
 
 /* Review #1470: Die Aufklappköpfe der Jahreserklärung am Handy (seit #355 Zeilen eines Accordions in der Karte): Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
