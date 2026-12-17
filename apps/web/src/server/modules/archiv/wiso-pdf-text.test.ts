@@ -1,9 +1,16 @@
-import { spawnSync } from "node:child_process";
+import { readWisoContactList, readWisoAssetRegister } from "@haben/import";
 import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
-import { expect, it } from "vitest";
+import { afterAll, afterEach, expect, it, vi } from "vitest";
+import { pdfLeser, schliessePdfLeser } from "../../pdf-leser.ts";
 import { wisoPageTexts } from "./wiso-pdf-text.ts";
 
-it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("erhält die Spaltenpositionen der WISO-Liste und meldet weitere Seiten", async () => {
+vi.mock("../../env.ts", () => ({ env: () => ({}) }));
+afterAll(schliessePdfLeser);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it("erhält die Spaltenpositionen der WISO-Liste und meldet weitere Seiten", async () => {
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#grid(columns: (60mm, 50mm), [Name, Anschrift], [Telefon], [0001, Muster], [0123456])
 #pagebreak()
@@ -15,4 +22,47 @@ Zweite Seite`,
   const [kopf, zeile] = result!.pages[0]!.split("\n");
   expect(kopf).toMatch(/Anschrift {2,}Telefon/);
   expect(zeile!.indexOf("0123456")).toBe(kopf!.indexOf("Telefon"));
+});
+
+it("trennt Telefonnummer und Umsatz von der Anschrift auch bei leeren Zellen", async () => {
+  const pdf = NodeCompiler.create().pdf({
+    mainFileContent: `#set page(width: 350mm)
+Kunden / Interessenten
+
+#grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
+[Name, Anschrift], [Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen],
+[0001, Muster], [0123456], [], [], [], [],
+[Musterweg 1], [], [], [], [120,00], [],
+[10969 Berlin], [], [], [], [], [],
+[2. Anschrift], [], [], [], [], [])`,
+  });
+  const result = await wisoPageTexts(pdf, 100);
+  const { contacts, warnings } = readWisoContactList(result!.pages);
+  expect(contacts).toMatchObject([{ number: "0001", name: "Muster", street: "Musterweg 1", postalCode: "10969", city: "Berlin" }]);
+  expect(warnings).toEqual([expect.stringContaining("Zusatzangaben")]);
+});
+
+it("liest das Anlagenverzeichnis mit Kontogruppe und Summenzeile", async () => {
+  const pdf = NodeCompiler.create().pdf({
+    mainFileContent: `#set page(width: 350mm)
+Verzeichnis der abnutzbaren Anlagegüter 2026
+
+Nr Bezeichnung Anschaffungs- Anschaffungs- Zugänge / ND AfA RBW AfA RBW Anlagen-
+
+datum kosten Teilabgänge Vorjahre Vorjahr 2026 31.12.2026 abgang
+
+#h(8mm)410 Geschäftsausstattung
+
+008 Kaffeemaschine 27.12.2016 588,19 3 588,19 0,00 0,00 0,00
+
+Summen 588,19 588,19 0,00 0,00 0,00`,
+  });
+  const result = await wisoPageTexts(pdf, 100);
+  expect(readWisoAssetRegister(result!.pages)).toMatchObject({ assets: [{ inventoryNumber: "008", cost: 58819 }], warnings: [] });
+});
+
+it("übergibt weder beschädigte PDFs noch gekürzte Seiten an den Import", async () => {
+  expect(await wisoPageTexts(Buffer.from("%PDF-kaputt"), 100)).toBeNull();
+  vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce({ width: 100, height: 100, lines: [], truncated: true });
+  expect(await wisoPageTexts(NodeCompiler.create().pdf({ mainFileContent: "Probe" }), 100)).toBeNull();
 });

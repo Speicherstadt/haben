@@ -20,6 +20,8 @@ Haben läuft als vier Container in einem eigenen Netz:
 | `backup` / `haben-backup` | `tristanteu/haben-backup:latest` | Tägliches Backup von Datenbank und Belegen mit restic, Repository im Volume `backups` bzw. `haben-backups` oder auf einem zweiten System, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen) |
 | `caddy` / `haben-caddy` | `caddy:2` | TLS und Reverse Proxy auf Port 80/443, Zertifikate im Volume `caddy` bzw. `haben-caddy`. Läuft bei dir schon ein Reverse Proxy, entfällt er, siehe [Eigener Reverse Proxy](#eigener-reverse-proxy) |
 
+Das App-Image liest PDFs mit MuPDF in einem eigenen Prozess. Die Ersatzschriften für PDF-Standardschriften wie Helvetica bringt MuPDF mit. Du brauchst weder Poppler noch ein zusätzliches Schriftpaket zu installieren.
+
 ### Welcher Weg passt?
 
 | Du hast | Nimm |

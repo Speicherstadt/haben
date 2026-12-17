@@ -1,34 +1,20 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { tabellenText } from "../../pdf-tabellen.ts";
 
-/** Der WISO-Kontaktimport liest die Spalten an festen Zeichenpositionen aus der Ausgabe von pdftotext -layout. */
-const run = promisify(execFile);
-const TIMEOUT_MS = 30_000;
-const MAX_OUTPUT = 20 * 1024 * 1024;
-
+/** Der Kontaktimport bestimmt die Spalten an den Zeichenpositionen der Überschriften.
+ * Zwei PDF-Punkte pro Zeichen lassen Platz für schmale Buchstaben. Auch bei extremen
+ * Seitenmaßen darf eine Zelle nur begrenzt Leerzeichen erzeugen. */
 export async function wisoPageTexts(pdf: Uint8Array, maxPages: number) {
-  const dir = await mkdtemp(join(tmpdir(), "haben-wiso-")).catch(() => null);
-  if (!dir) return null;
-  try {
-    const input = join(dir, "beleg.pdf");
-    await writeFile(input, pdf);
-    // Eine Seite mehr lesen als erlaubt: so zeigt sich, ob das PDF länger ist
-    const { stdout } = await run("pdftotext", ["-layout", "-enc", "UTF-8", "-f", "1", "-l", String(maxPages + 1), input, "-"], {
-      timeout: TIMEOUT_MS,
-      maxBuffer: MAX_OUTPUT,
-      encoding: "utf8",
-    });
-    // pdftotext schließt jede Seite mit einem Seitenvorschub ab
-    const pages = stdout.split("\f");
-    if (pages.at(-1)?.trim() === "") pages.pop();
-    return { pages: pages.slice(0, maxPages), truncated: pages.length > maxPages };
-  } catch {
-    // Ohne pdftotext, bei beschädigten oder geschützten PDFs; die Ausgabe bleibt draußen, sie enthält Beleginhalt
-    return null;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  const result = await tabellenText(pdf, maxPages, (rows) => {
+    const links = Math.min(...rows.flat().map((cell) => cell.start));
+    return rows
+      .map((row) =>
+        row.reduce((line, cell) => {
+          const start = Math.min(4096, Math.round((cell.start - links) / 2));
+          return line.padEnd(Math.max(start, line.length + (line ? 2 : 0))) + cell.text;
+        }, ""),
+      )
+      .join("\n");
+  });
+  // Unvollständige Zeilen können Beträge oder Teile einer Anschrift verlieren.
+  return result && !result.cut ? { pages: result.pages, truncated: result.truncated } : null;
 }

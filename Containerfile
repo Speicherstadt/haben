@@ -21,18 +21,17 @@ RUN bun run build \
  && bun scripts/container/laufzeit.ts /laufzeit
 
 # Laufzeit auf Wolfi statt Debian: glibc wie bisher (ERiC ist eine glibc-Bibliothek, Alpine mit musl ginge nicht),
-# aber aktuelle Upstream-Versionen, vor allem von poppler, das jedes hochgeladene PDF liest. Wolfi ist rollend; der
-# Digest hält den Build reproduzierbar, Renovate hebt ihn an.
+# mit aktuellen Systempaketen. Der Digest hält den Build reproduzierbar, Renovate hebt ihn an.
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b
 # Dasselbe Bun wie in der Build-Stufe (glibc-Build); Renovate verfolgt oven/bun weiter an beiden Stellen
 COPY --from=docker.io/oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
-# poppler-utils: pdftotext für WISO-PDF-Listen. Die Containerprüfung nutzt pdftoppm mit
-# font-liberation für nicht eingebettete Standardschriften wie Helvetica.
+# MuPDF bringt Ersatzschriften für die PDF-Standardschriften selbst mit.
+# libstdc++: koffi lädt die C++-Laufzeit für den ERiC-Prozess.
 # libgcc: libgcc_s braucht ERiC neben glibc (steckt schon in wolfi-base, hier ausdrücklich).
 # Benutzer bun mit UID 1000 wie im Image von oven/bun, damit bestehende Volumes lesbar bleiben. Die Pakete kommen aus
 # dem freien Wolfi-Repository; wolfi-base nennt in /etc/apk/repositories das von Chainguard, das eine Anmeldung verlangt.
 RUN echo https://packages.wolfi.dev/os > /etc/apk/repositories \
- && apk add --no-cache poppler-utils font-liberation tzdata libgcc \
+ && apk add --no-cache tzdata libgcc libstdc++ \
  && addgroup -g 1000 bun \
  && adduser -D -u 1000 -G bun -h /home/bun -s /bin/sh bun
 ENV NODE_ENV=production \
@@ -45,7 +44,6 @@ ENV NODE_ENV=production \
     ERIC_DIR=/var/lib/haben/eric \
     XDG_CACHE_HOME=/tmp/.cache \
     BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
-# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem.
 # BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 schaltet Buns Zwischenspeicher für übersetzten Code ab (Bun-Doku, „Environment
 # variables“), wie im Image von oven/bun; von dort kommt hier nur die Binärdatei, nicht die Umgebung. Sonst läge er
 # unter XDG_CACHE_HOME (das zeigt laufzeit.test.ts), und Bun lüde ihn beim nächsten Start von dort; ins
