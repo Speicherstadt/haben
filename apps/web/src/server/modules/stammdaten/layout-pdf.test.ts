@@ -77,3 +77,11 @@ it("bricht ab, wenn der Worker die angeforderten schrägen Zeilen nicht liefert"
   vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce({ width: 595, height: 842, lines: [], truncated: false });
   await expect(layoutSeiten(setzen("Probe"))).rejects.toThrow("Unvollständige Textebene");
 });
+
+it("liest den Ort in der letzten Adresszeile über einer einzelnen Rechnungsposition", async () => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
+  const pdf = setzen(`#grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung], [20457], [Datum: 02.10.2026], [Hamburg], [])
+
+#grid(columns: (8mm, 60mm, 25mm), [1], [Rechnung RE-2026-001], [120,00])`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
+});

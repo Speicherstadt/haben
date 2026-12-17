@@ -5,7 +5,7 @@ const TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 20 * 1024 * 1024;
 
 function zeilen(page: PageText) {
-  return tableRows(page).rows.map(({ cells }) => cells.map(({ column, line }) => ({ column, text: line.words.map((wort) => wort.text).join(" ") })));
+  return tableRows(page).rows.map(({ cells }) => cells.map(({ column, line }) => ({ column, line, text: line.words.map((wort) => wort.text).join(" ") })));
 }
 
 /** Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. */

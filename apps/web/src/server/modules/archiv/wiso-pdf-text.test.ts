@@ -81,3 +81,30 @@ it("übergibt weder beschädigte PDFs noch gekürzte Seiten an den Import", asyn
   vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce({ width: 100, height: 100, lines: [], truncated: true });
   expect(await wisoPageTexts(NodeCompiler.create().pdf({ mainFileContent: "Probe" }), 100)).toBeNull();
 });
+
+it.each([0, 4])("richtet abgesetzte Kontakte mit leeren Zellen an der um %i pt eingerückten Umsatzspalte aus", async (einzug) => {
+  const pdf = NodeCompiler.create().pdf({
+    mainFileContent: `#set page(width: 350mm)
+Kunden / Interessenten
+
+#grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
+[Name, Anschrift], [Telefon], [Kontaktdaten], [Bankverbindung], [#h(${einzug}pt)Umsatz], [Notizen],
+[0001, Muster], [k.A.], [k.A.], [k.A.], [120,00], [k.A.],
+[Musterweg 1], [], [], [], [], [],
+[10969 Berlin], [], [], [], [], [],
+[2. Anschrift], [], [], [], [], [])
+#v(8mm)
+#grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
+[0002, Klein], [], [], [], [134,00], [],
+[Hafenweg 3], [], [], [], [], [],
+[20457 Hamburg], [], [], [], [], [],
+[2. Anschrift], [], [], [], [], [])`,
+  });
+  const result = await wisoPageTexts(pdf, 100);
+  const { contacts, warnings } = readWisoContactList(result!.pages);
+  expect(contacts.map(({ name }) => name)).toEqual(["Muster", "Klein"]);
+  const zeilen = result!.pages[0]!.split("\n");
+  const position = (wert: string) => zeilen.find((zeile) => zeile.includes(wert))!.indexOf(wert);
+  expect(position("134,00")).toBe(position("Umsatz"));
+  expect(warnings).toEqual([]);
+});
