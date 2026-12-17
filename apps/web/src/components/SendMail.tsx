@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
 import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
@@ -32,11 +32,16 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const loadedKey = useRef<string | null>(null);
+
   useEffect(() => {
+    const key = `${kind}:${id}`;
+    if (loadedKey.current === key) return;
     let active = true;
     load({ data: { kind, id } })
       .then((d) => {
         if (!active) return;
+        loadedKey.current = key;
         setDraft(d);
         setTo(d.to);
         setSubject(d.subject);
@@ -49,8 +54,8 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
     };
   }, [load, kind, id]);
 
-  async function prepareAttachmentIds(): Promise<{ ids: string[]; error: string | null }> {
-    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, error: null };
+  async function prepareAttachmentIds(): Promise<{ ids: string[]; uploaded: boolean; error: string | null }> {
+    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, uploaded: false, error: null };
     const { uploadedIds, addedRows, failedFiles, errors } = await uploadPendingAttachments(upload, id, pendingFiles);
     const nextIds = addedRows.length > 0 ? [...new Set([...attachmentIds, ...uploadedIds])] : attachmentIds;
     if (addedRows.length > 0) {
@@ -61,13 +66,13 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
         return { ...prev, extraAttachments: [...existing, ...addedRows.filter((a) => !seen.has(a.id))] } as Draft;
       });
       setAttachmentIds(nextIds);
-      void router.invalidate();
     }
     setPendingFiles(failedFiles);
-    return { ids: nextIds, error: errors.length > 0 ? errors.join(" ") : null };
+    return { ids: nextIds, uploaded: addedRows.length > 0, error: errors.length > 0 ? errors.join(" ") : null };
   }
 
   return {
+    router,
     draft,
     loadError,
     to,
@@ -115,15 +120,20 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
     setBusy(true);
     setSubmitError(null);
     try {
-      const { ids: sendAttachmentIds, error: uploadError } = await state.prepareAttachmentIds();
-      if (uploadError) {
-        setSubmitError(uploadError);
+      const prepared = await state.prepareAttachmentIds();
+      if (prepared.error) {
+        if (prepared.uploaded) void state.router.invalidate();
+        setSubmitError(prepared.error);
         return;
       }
       const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-      const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: sendAttachmentIds } } });
-      if (result.ok) onDone(`An ${state.to} gesendet.`);
-      else setSubmitError(`Nicht gesendet: ${result.error}`);
+      const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
+      if (result.ok) {
+        onDone(`An ${state.to} gesendet.`);
+        return;
+      }
+      if (prepared.uploaded) void state.router.invalidate();
+      setSubmitError(`Nicht gesendet: ${result.error}`);
     } catch (e) {
       setSubmitError(errorMessage(e));
     } finally {
