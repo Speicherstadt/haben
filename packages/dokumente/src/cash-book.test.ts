@@ -1,4 +1,5 @@
 import type { CashBookReport, CashBookReportEntry } from "@haben/core";
+import { execFileSync, spawnSync } from "node:child_process";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildCashBookPdf, cashBookPdfData } from "./cash-book.ts";
@@ -89,6 +90,26 @@ describe("Kassenbuch als PDF (#3363)", () => {
     const [row] = cashBookPdfData(special).rows;
     expect(row).toMatchObject({ text: ["Weihnachtsmarkt □"] });
     expect(Buffer.from(buildCashBookPdf(special).slice(0, 5)).toString()).toBe("%PDF-");
+  });
+
+  // pdftotext aus poppler-utils liest die Wörter mit ihrer Lage
+  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("breite Belegnummer bleibt in ihrer Spalte, eine übliche am Stück", () => {
+    const words = (reference: string) => {
+      const pdf = buildCashBookPdf({ ...report, entries: [entry({ reference, contraAccounts: ["4930"], amount: 100, balance: 100 })] });
+      const xml = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: pdf, encoding: "utf8" });
+      return [...xml.matchAll(/xMin="([\d.]+)".*?xMax="([\d.]+)".*?>(.*?)<\/word>/g)].map(([, from, to, text]) => ({
+        from: Number(from),
+        to: Number(to),
+        text: text!,
+      }));
+    };
+    const reference = "MWM2026MWM00000001";
+    const wide = words(reference);
+    const account = wide.find((w) => w.text === "4930")!;
+    const parts = wide.filter((w) => w.text.length > 2 && w.text !== "2026" && reference.includes(w.text));
+    expect(parts.map((w) => w.text).join("")).toBe(reference);
+    for (const part of parts) expect(part.to).toBeLessThan(account.from);
+    expect(words("RE-2026-000123").map((w) => w.text)).toContain("RE-2026-000123");
   });
 
   it("nennt einen Zeitraum vorläufig, solange er nicht zu Ende ist, auch am letzten Tag", () => {

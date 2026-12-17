@@ -79,7 +79,7 @@ Zähle die Kasse regelmäßig und vergleiche mit **Bestand heute**. Weicht etwas
 - **PDF** ist der Bericht zum Ablegen oder für die Steuerberatung: Anfangsbestand, Summe der Einnahmen und Ausgaben, Endbestand, alle Zeilen und die Summen je Art. Vor dem Ende des Zeitraums trägt er den Vermerk „Vorläufig“.
 - **CSV** enthält dieselben Zeilen für eine Tabelle.
 - **Umsatzsteuer** steht in beiden Dateien so, wie sie im Betrag der Zeile enthalten ist, im PDF je Steuersatz. Bei einem Beleg sagt sie nicht, ob du sie als Vorsteuer abziehen kannst. Steuer nach § 13b UStG oder aus einem Erwerb ist nicht enthalten, weil du sie nicht an den Lieferanten zahlst.
-- **Gegenkonto** steht in beiden Dateien so, wie es im Journal gebucht ist. Die Steuerkonten fehlen dort, ihr Betrag steht unter Umsatzsteuer. Bareinnahmen auf Rechnungen nennen das Sammelkonto der Forderungen, auch wenn der DATEV-Export [Personenkonten](exporte.md#personenkonten) einsetzt. Das Konto der Kasse steht im Kopf des PDF.
+- **Gegenkonto** steht in beiden Dateien so, wie es im Journal gebucht ist. Steuerkonten fehlen dort, ihr Betrag steht unter Umsatzsteuer. Bei übernommenen Kassenbewegungen und beim Bescheid über Einfuhrumsatzsteuer ist es umgekehrt: Das Steuerkonto steht beim Gegenkonto, und Umsatzsteuer bleibt leer. Bareinnahmen auf Rechnungen nennen das Sammelkonto der Forderungen, auch wenn der DATEV-Export [Personenkonten](exporte.md#personenkonten) einsetzt. Das Konto der Kasse steht im Kopf des PDF.
 - Im [Jahresarchiv](exporte.md#jahresexport) liegen `kasse/kassenbuch.csv` und `kasse/kassenbuch.pdf`.
 - Im DATEV-Export trägt die Buchung einer Bareinnahme die Rechnungsnummer als Belegfeld.
 

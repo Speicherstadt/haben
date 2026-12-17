@@ -315,4 +315,4 @@ async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string)
   return row!;
 }
 
-export { cashBook, cashBookCsv, cashBookFile, cashBookPdf } from "./cash-book.ts";
+export { cashBook, cashBookCsv, cashBookFile, cashBookFiles } from "./cash-book.ts";

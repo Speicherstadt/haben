@@ -46,6 +46,12 @@ describe("Gegenkonto einer Kassenzeile (#3363)", () => {
     expect(cashBookContraAccounts("SKR03", lines)).toEqual(["1400"]);
   });
 
+  it("behält das Steuerkonto, wenn die Zeile keine Umsatzsteuer nennt", () => {
+    const lines = [line("1000", 11_900, 0), line("8400", 0, 10_000), line("1776", 0, 1_900)];
+    expect(cashBookContraAccounts("SKR03", lines)).toEqual(["8400"]);
+    expect(cashBookContraAccounts("SKR03", lines, true)).toEqual(["1776", "8400"]);
+  });
+
   it("nur gegen ein Steuerkonto gebucht: dieses Konto; ohne Buchung keines", () => {
     expect(cashBookContraAccounts("SKR03", [line("1588", 500, 0), line("1000", 0, 500)])).toEqual(["1588"]);
     expect(cashBookContraAccounts("SKR03", [])).toEqual([]);

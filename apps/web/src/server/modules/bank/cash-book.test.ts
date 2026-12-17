@@ -99,6 +99,21 @@ describe.skipIf(!testDatabaseUrl)("Kassenbuch als Bericht (Postgres)", () => {
     expect(unterricht).toMatch(/"steuerfrei \(§ 4 Nr\. 8 bis 29 UStG\)";"";;"8100"$/);
   });
 
+  it.each([
+    ["SKR03", "SKR04", "1890", "8400"],
+    ["SKR04", "SKR03", "2180", "4400"],
+  ])("Wechsel von %s zu %s: das alte Jahr behält Kassenkonto und Gegenkonten", async (before, after, privat, erloese) => {
+    await sql`update company set kontenrahmen = ${before}`;
+    await cash.createCashEntry(actor, { kind: "einlage", date: "2025-03-01", amount: 10_000 }, today);
+    await cash.createCashIncome(actor, { date: "2025-03-02", amount: 11_900, text: "Markt", steuer: { behandlung: "regulaer", steuersatz: 1900 } }, today);
+    await sql`update company set kontenrahmen = ${after}`;
+    const rows = (await cash.cashBookCsv(2025)).trim().split("\r\n").slice(2);
+    expect(rows.map((r) => r.split(";").at(-1))).toEqual([`"${privat}"`, `"${erloese}"`]);
+    // Auch ein Monat ohne Bewegung gehört zum Kontenrahmen seines Jahres, ein neues Jahr zum heutigen
+    expect((await cash.cashBook({ von: "2025-05-01", bis: "2025-05-31" })).kontenrahmen).toBe(before);
+    expect((await cash.cashBook(2026)).kontenrahmen).toBe(after);
+  });
+
   it("Dateien für den gewählten Zeitraum: CSV und PDF mit dem Betrieb im Namen, auch ohne Bewegung", async () => {
     const csv = await cash.cashBookFile(month("09", 30), "csv", today);
     expect(csv.filename).toMatch(/^Kassenbuch-2026-09-Testfirma.*\.csv$/);

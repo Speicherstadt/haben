@@ -119,7 +119,7 @@ export {
   cashBook,
   cashBookCsv,
   cashBookFile,
-  cashBookPdf,
+  cashBookFiles,
   cashInputSchema,
   checkCashReversal,
   createCashEntry,

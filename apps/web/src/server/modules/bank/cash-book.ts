@@ -6,6 +6,7 @@ import {
   cashBookFilename,
   cashBookRateText,
   cashEntryLabel,
+  kalenderjahr,
   recordedTaxShares,
   type CashBookReportEntry,
   type CashBookTax,
@@ -14,7 +15,7 @@ import {
   type Zeitraum,
 } from "@haben/core";
 import { buildCashBookPdf, fileSafe } from "@haben/dokumente";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, between, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { openingCash } from "../buchhaltung/index.ts";
@@ -42,9 +43,22 @@ export async function cashBook(periode: number | Zeitraum) {
       balance += r.amount;
       return { ...r, balance, reversed: reversed.has(r.id) };
     });
-  const { rechtsform, kontenrahmen } = await loadCompany();
+  const { rechtsform, kontenrahmen: companyKontenrahmen } = await loadCompany();
+  const kontenrahmen = (await kontenrahmenOfYear(kalenderjahr(zeitraum.von))) ?? companyKontenrahmen;
   const current = rows.reduce((s, r) => s + r.amount, 0) + openingUntil("9999-12-31");
   return { zeitraum, rechtsform, kontenrahmen, opening, closing: balance, current, entries };
+}
+
+/** Kontenrahmen, in dem ein Jahr gebucht ist: je Jahr genau einer, auch wenn der Betrieb danach umgestellt hat (post) */
+async function kontenrahmenOfYear(year: number) {
+  const { von, bis } = bwaZeitraum("jahr", year);
+  const { kontenrahmen, date } = schema.journalEntries;
+  const [entry] = await db
+    .select({ kontenrahmen })
+    .from(schema.journalEntries)
+    .where(between(date, von, bis))
+    .limit(1);
+  return entry?.kontenrahmen;
 }
 
 /** Alle Zeilen der Kasse nach Datum; der Beleg auch an der Gegenzeile, die selbst nur auf die stornierte Zeile verweist */
@@ -102,7 +116,10 @@ async function reportEntries(book: CashBook): Promise<CashBookReportEntry[]> {
   }));
 }
 
-/** Gegenkonten je Zeile, wie sie im Journal stehen; übernommene Bewegungen ohne eigene Buchung haben keine */
+/**
+ * Gegenkonten je Zeile, wie sie im Journal stehen. Eine übernommene Bewegung hat weder Beleg noch Steuersatz, ihre Steuer
+ * steht nicht als Umsatzsteuer an der Zeile; dort bleibt das Steuerkonto deshalb stehen.
+ */
 async function contraAccounts({ entries, kontenrahmen }: CashBook): Promise<(e: CashBookEntry) => string[]> {
   const ids = entries.flatMap((e) => (e.journalEntryId ? [e.journalEntryId] : []));
   if (ids.length === 0) return () => [];
@@ -110,7 +127,7 @@ async function contraAccounts({ entries, kontenrahmen }: CashBook): Promise<(e: 
   const lines = await db.select({ entryId, account, debit, credit }).from(schema.journalLines).where(inArray(entryId, ids));
   const byEntry = new Map<string, typeof lines>(ids.map((id) => [id, []]));
   for (const line of lines) byEntry.get(line.entryId)?.push(line);
-  return (e) => cashBookContraAccounts(kontenrahmen, byEntry.get(e.journalEntryId ?? "") ?? []);
+  return (e) => cashBookContraAccounts(kontenrahmen, byEntry.get(e.journalEntryId ?? "") ?? [], e.kind === "import");
 }
 
 /**
@@ -191,10 +208,18 @@ const CSV_COLUMNS = [
   "Gegenkonto",
 ];
 
-/** Kassenbuch als CSV (Semikolon, Dezimalkomma, UTF-8 mit BOM), wie die übrigen Exporte */
-export async function cashBookCsv(periode: number | Zeitraum): Promise<string> {
+/** Ein Stand des Kassenbuchs, aus dem CSV und PDF entstehen */
+async function loadReport(periode: number | Zeitraum) {
   const book = await cashBook(periode);
-  const report = await reportEntries(book);
+  const { name } = await loadCompany();
+  return { book, firma: name.trim(), entries: await reportEntries(book) };
+}
+type LoadedReport = Awaited<ReturnType<typeof loadReport>>;
+
+/** Kassenbuch als CSV (Semikolon, Dezimalkomma, UTF-8 mit BOM), wie die übrigen Exporte */
+export const cashBookCsv = async (periode: number | Zeitraum): Promise<string> => reportCsv(await loadReport(periode));
+
+function reportCsv({ book, entries }: LoadedReport): string {
   const gbr = book.rechtsform === "gbr";
   const empty = csvText("");
   const lines = [
@@ -205,7 +230,7 @@ export async function cashBookCsv(periode: number | Zeitraum): Promise<string> {
       ...[empty, empty, empty, empty, empty, "", empty, ...(gbr ? [empty, empty] : [])],
     ],
     ...book.entries.map((e, i) => {
-      const { label, taxes, taxNote, contraAccounts } = report[i]!;
+      const { label, taxes, taxNote, contraAccounts } = entries[i]!;
       return [
         String(e.number),
         csvText(e.date),
@@ -228,20 +253,23 @@ export async function cashBookCsv(periode: number | Zeitraum): Promise<string> {
   return `\uFEFF${lines.map((l) => l.join(";")).join("\r\n")}\r\n`;
 }
 
-/** Kassenbuch als PDF (#3363) */
-export async function cashBookPdf(periode: number | Zeitraum, today: string): Promise<Uint8Array> {
-  const book = await cashBook(periode);
-  const { name } = await loadCompany();
+function reportPdf({ book, firma, entries }: LoadedReport, today: string): Uint8Array {
   const { zeitraum, kontenrahmen, opening, closing } = book;
-  return buildCashBookPdf({ firma: name.trim(), kontenrahmen, zeitraum, stand: today, opening, closing, entries: await reportEntries(book) });
+  return buildCashBookPdf({ firma, kontenrahmen, zeitraum, stand: today, opening, closing, entries });
+}
+
+/** CSV und PDF für das Jahresarchiv aus demselben Stand, auch wenn währenddessen jemand bucht */
+export async function cashBookFiles(periode: number | Zeitraum, today: string): Promise<{ csv: string; pdf: () => Uint8Array }> {
+  const report = await loadReport(periode);
+  return { csv: reportCsv(report), pdf: () => reportPdf(report, today) };
 }
 
 export type CashBookFile = { format: "csv"; csv: string; filename: string } | { format: "pdf"; pdf: Uint8Array; filename: string };
 
 /** Download von der Seite Kasse, der Betrieb im Namen der Datei wie bei der BWA */
 export async function cashBookFile(zeitraum: Zeitraum, format: "csv" | "pdf", today: string): Promise<CashBookFile> {
-  const { name } = await loadCompany();
-  const filename = cashBookFilename(zeitraum, format, fileSafe(name.trim()));
-  if (format === "csv") return { format, csv: await cashBookCsv(zeitraum), filename };
-  return { format, pdf: await cashBookPdf(zeitraum, today), filename };
+  const report = await loadReport(zeitraum);
+  const filename = cashBookFilename(zeitraum, format, fileSafe(report.firma));
+  if (format === "csv") return { format, csv: reportCsv(report), filename };
+  return { format, pdf: reportPdf(report, today), filename };
 }

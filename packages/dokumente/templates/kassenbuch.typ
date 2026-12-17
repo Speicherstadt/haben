@@ -3,6 +3,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "barrierefreiheit.typ": titel-h1
+#import "footer-format.typ": zellentext
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -59,7 +60,7 @@
     r.date,
     r.label,
     lines(r.text),
-    r.reference,
+    zellentext(r.reference),
     lines(r.contraAccounts),
     lines(r.taxes),
     r.income,
