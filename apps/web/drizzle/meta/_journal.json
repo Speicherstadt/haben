@@ -3680,8 +3680,22 @@
     {
       "idx": 525,
       "version": "7",
+      "when": 1797505553903,
+      "tag": "0525_archiv_angebot_entscheidung",
+      "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797505857114,
+      "tag": "0526_archiv_angebot_entscheidung_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
       "when": 1797506667666,
-      "tag": "0525_belegsuche_suchform",
+      "tag": "0527_belegsuche_suchform",
       "breakpoints": true
     }
   ]

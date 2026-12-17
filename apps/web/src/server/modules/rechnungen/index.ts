@@ -29,6 +29,7 @@ export {
   confirmationFromQuoteSchema,
   confirmationQuotePreview,
   createOrderConfirmation,
+  createOrderConfirmationInTransaction,
   directConfirmationSchema,
   getOrderConfirmation,
   listOrderConfirmations,
@@ -154,7 +155,7 @@ export { quoteDraftInputOf } from "./quote-draft-input.ts";
 export { abschlagFromPlan, PlanError, quotePlanOverview, type PlanRowOverview } from "./quote-plan.ts";
 export { setQuoteDecision } from "./quote-decision.ts";
 export { quoteDraftSchema } from "./quote-draft-schema.ts";
-export { createQuoteDraft, deleteQuoteDraft, newQuoteDefaults, updateQuoteDraft } from "./quote-drafts.ts";
+export { createQuoteDraft, createQuoteDraftInTransaction, deleteQuoteDraft, newQuoteDefaults, updateQuoteDraft } from "./quote-drafts.ts";
 export { QuoteError } from "./quote-error.ts";
 export { findQuoteIdByReference, getQuote, listQuotes, quoteStatus, type QuoteListStatus } from "./quotes-read.ts";
 export { copyQuote, finalizeQuote, loadQuotePdf, quoteIssues, quoteToInvoice } from "./quotes.ts";

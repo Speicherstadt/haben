@@ -2542,6 +2542,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.legacy_quote_decisions",
+      "name": "legacy_quote_decisions_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_quote_decisions_append_only BEFORE DELETE OR UPDATE ON public.legacy_quote_decisions FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.legacy_quote_decisions",
+      "name": "legacy_quote_decisions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_quote_decisions_audit AFTER INSERT ON public.legacy_quote_decisions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.legacy_quote_decisions",
+      "name": "legacy_quote_decisions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_quote_decisions_no_truncate BEFORE TRUNCATE ON public.legacy_quote_decisions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.legacy_vat_report_files",
       "name": "legacy_vat_report_files_append_only",
       "enabled": "O",
@@ -4472,8 +4493,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "30dfdfe3ea98a800a324862f30542a3212fc3aacc6e1b0a7239d3f14b362109d",
-      "definitionHash": "0e9891747a95318053bb45b3b2a1cde13738a84f595dca1c118a79daf7ea0465"
+      "sourceHash": "898a474e65c6a31eb08170135da77d74852e068e2197d088f40034435e2903cc",
+      "definitionHash": "89a674ee5fea53876029d3f21f9817d1ab4f7a36e7a63c54cca529c52923c5e9"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

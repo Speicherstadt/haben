@@ -3,6 +3,8 @@
  * Status kommt unverändert aus der Quelle: sevDesk als Zahl oder Wort, FastBill (estimate.get) und MOCO (offers) als Wort.
  */
 export const ORDER_KINDS = { AN: "Angebot", AB: "Auftragsbestätigung", LI: "Lieferschein" } as const;
+// Ein führender Unterstrich ist in externen REST-Referenzen unzulässig.
+export const ARCHIVANGEBOT_REFERENZ = "_haben-archiv-angebot";
 
 export const ORDER_STATUSES: Record<string, string> = {
   "100": "Entwurf",

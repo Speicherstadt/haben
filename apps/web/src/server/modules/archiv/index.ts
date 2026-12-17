@@ -132,3 +132,4 @@ export {
   type EroeffnungAusSevdesk,
 } from "./bank-anfangsbestand.ts";
 export { feststellungCsv } from "./feststellung.ts";
+export { archivQuoteWork, confirmArchivQuote, copyArchivQuote, decideArchivQuote, listImportedQuotes } from "./quote-continuation.ts";
