@@ -378,6 +378,45 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(false);
   });
 
+  it("Korrektur vor der Übernahme: Positionen und Betrag ändern lässt den Abschlag offen (status neu)", async () => {
+    // Noch kein Dauerbeleg mit derselben Datei: Der angekündigte Abschlag ist ein offenes Original, keine Vorlagegrundlage
+    const original = await beleg({ sha: "vor-der-uebernahme", supplierName: "Nordlicht Energie" });
+    expect(await vorlage.inVorlageLautKi(original.id)).toBe(false);
+    await documents.updateDocument(
+      actor,
+      original.id,
+      mitKontierung({
+        supplierName: "Nordlicht Energie",
+        supplierUstId: "",
+        invoiceNumber: "R-1",
+        documentDate: "2026-03-01",
+        dueDate: null,
+        serviceFrom: null,
+        serviceTo: null,
+        payment: "bank",
+        note: "",
+        reverseCharge: null,
+        currency: "EUR",
+        amounts: [{ taxRate: 1900, net: 8403, tax: 1597 }],
+        positions: [{ category: "sonstiges", taxRate: 1900, net: 8403 }],
+      }),
+    );
+    const [row] = await sql<{ status: string; locked_at: Date | null; net: number; tax: number; gross: number }[]>`
+      select status, locked_at, net, tax, gross from documents where id = ${original.id}`;
+    expect(row!.status).toBe("neu");
+    expect(row!.locked_at).toBeNull();
+    expect([row!.net, row!.tax, row!.gross]).toEqual([8403, 1597, 10000]);
+    const zeilen = await sql<{ category: string; net: number }[]>`
+      select category, net from document_splits where document_id = ${original.id} order by position`;
+    expect(zeilen).toEqual([{ category: "sonstiges", net: 8403 }]);
+    // Der Hinweis „angekündigter Abschlag“ bleibt stehen; erst der Dauerbeleg mit derselben Datei nimmt den Beleg in Vorlage
+    const [nachher] = await sql<{ extraction: { abschlagszahlung?: boolean } }[]>`select extraction from documents where id = ${original.id}`;
+    expect(nachher!.extraction.abschlagszahlung).toBe(true);
+    expect(await vorlage.inVorlageLautKi(original.id)).toBe(false);
+    await vorlageAnlegen("vor-der-uebernahme");
+    expect(await vorlage.inVorlageLautKi(original.id)).toBe(true);
+  });
+
   it("in Vorlage nur als Original mit Hinweis und Dauerbeleg mit derselben Datei", async () => {
     const sha = "gemeinsame-datei";
     const vorlageId = await vorlageAnlegen(sha);
