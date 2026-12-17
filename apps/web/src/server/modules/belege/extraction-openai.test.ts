@@ -9,6 +9,9 @@ import type { PdfToImages } from "./pdf-pages.ts";
 import type { PdfToPageTexts } from "./pdf-seitentext.ts";
 import { completion, startTestService, unusedPort, type TestService } from "./test-ki-dienst.ts";
 
+// Zugänge aus den Einstellungen lösen den Host vor dem Abruf auf; Tests brauchen dafür keine echte DNS-Antwort
+vi.mock("node:dns/promises", () => ({ lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]) }));
+
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 const ANSWER: Extraction = {
@@ -333,6 +336,31 @@ describe("OpenAI-kompatibler Dienst", () => {
     await expect(extract()).rejects.toThrow(/Vision-Modell.*does not support images/);
     service.reply(() => ({ status: 500, body: "kaputt" }));
     await expect(extract()).rejects.toThrow(/HTTP 500/);
+  });
+
+  it("sperrt bei Zugängen aus den Einstellungen lokale Adressen vor dem Abruf", async () => {
+    await expect(extract({ kind: "ollama", endpoint: "http://127.0.0.1:11434/v1/chat/completions" })).rejects.toMatchObject({ reason: "endpunkt-intern" });
+  });
+
+  it("spiegelt bei Zugängen aus den Einstellungen keine Upstream-Meldung und keinen Status zurück", async () => {
+    const antwort = (status: number, body: string) => vi.fn(async () => new Response(body, { status }));
+    const lauf = (status: number, body: string) =>
+      extractWithOpenAiCompatible(
+        { ...config, kind: "openai", endpoint: "https://ki.example.de/v1/chat/completions", apiKey: "falsch" },
+        JPEG,
+        "jpeg",
+        openGate,
+        { fetch: antwort(status, body) as unknown as typeof globalThis.fetch, pdfToImages: noPdf, pdfToText: noText },
+      ).catch((e: unknown) => e);
+
+    // 401: Meldung führt in die Einstellungen, nicht zu Umgebungsvariablen
+    const abgelehnt = await lauf(401, "invalid api key");
+    expect(String((abgelehnt as Error).message)).toMatch(/Einstellungen › KI-Assistenten und API/);
+    expect(String((abgelehnt as Error).message)).not.toContain("EXTRACTION_API_KEY");
+    // 500: weder Upstream-Text noch Status
+    const kaputt = await lauf(500, "kaputt-geheim");
+    expect(String((kaputt as Error).message)).not.toContain("kaputt-geheim");
+    expect(String((kaputt as Error).message)).not.toContain("HTTP 500");
   });
 });
 

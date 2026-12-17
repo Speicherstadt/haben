@@ -1,8 +1,10 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useImperativeHandle, useState } from "react";
+import { istVorlagegrundlage } from "../../../lib/belegliste.ts";
 import { BELEG_BUCHEN_GRUPPE } from "../../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../../lib/use-tastenkuerzel.ts";
+import { ablegenDocumentFn, ablegenZuruecknehmenFn } from "../../../server/functions/beleg-vorlage.ts";
 import { bookDocumentFn, deleteDocumentFn, reextractDocument } from "../../../server/functions/documents.ts";
 import { belegVerlangtGesellschafter } from "./-beleg-gesellschafter.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -20,8 +22,12 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   const book = useServerFn(bookDocumentFn);
   const remove = useServerFn(deleteDocumentFn);
   const reextract = useServerFn(reextractDocument);
+  const ablegen = useServerFn(ablegenDocumentFn);
+  const zuruecknehmen = useServerFn(ablegenZuruecknehmenFn);
+  const vorlage = istVorlagegrundlage(data.zustand);
   const [confirming, setConfirming] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [ablegenOffen, setAblegenOffen] = useState(false);
   // GbR (#2540): Privat bezahlt oder mit Privatanteil gehört die Einlage bzw. Entnahme einem Gesellschafter
   const gesellschafterNoetig = belegVerlangtGesellschafter({
     gbr: data.gbrPartners !== null,
@@ -38,6 +44,7 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
    * gedeckt ist das nur beim Löschen; bei „Buchen und weiter“ ist es vorsorglich
    */
   const bookNow = (weiter: boolean) => {
+    if (vorlage) return;
     void run(async () => {
       await mitFeldfehlern(async () => {
         if (dirty) await persist();
@@ -56,11 +63,29 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   };
 
   const deleteNow = () => {
+    if (vorlage) return;
     void run(async () => {
       await remove({ data: doc.id });
       // Weiter zum nächsten Beleg „Zu prüfen“; sind keine mehr offen, zurück zur Liste statt auf einen gebuchten
       const next = navigation.nextOpenId;
       await navigate(next ? { to: "/belege/$id", params: { id: next }, ignoreBlocker: true } : { to: "/belege", ignoreBlocker: true });
+    });
+  };
+
+  /** „Ablegen — kein Buchungsbeleg“ (#3298): Grund fester Wert, optionaler Freitext */
+  const ablegenNow = (grund: string) => {
+    void run(async () => {
+      await ablegen({ data: { id: doc.id, ...(grund.trim() ? { grund: grund.trim() } : {}) } });
+      setAblegenOffen(false);
+      await router.invalidate({ sync: true });
+    });
+  };
+
+  /** „Ablegen rückgängig“ (#3298) */
+  const zuruecknehmenNow = () => {
+    void run(async () => {
+      await zuruecknehmen({ data: doc.id });
+      await router.invalidate({ sync: true });
     });
   };
 
@@ -73,7 +98,7 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
         if (!busy && !running && pruefen()) setConfirming(true);
       },
     },
-    { aktiv: !readOnly },
+    { aktiv: !readOnly && !vorlage },
   );
 
   const onReextract = () =>
@@ -95,6 +120,10 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     setConfirming,
     confirmingDelete,
     setConfirmingDelete,
+    ablegenOffen,
+    setAblegenOffen,
+    ablegenNow,
+    zuruecknehmenNow,
     weiterMoeglich: navigation.nextOpenId !== null,
     gesellschafter,
     // Ohne gewählten Gesellschafter bleibt „Buchen“ im Dialog gesperrt
@@ -113,20 +142,25 @@ export type BelegFormApi = {
   book: () => void;
   delete: () => void;
   reextract: () => void;
+  ablegen: () => void;
+  ablegenZuruecknehmen: () => void;
   /** Ein angeklicktes Wort der Vorschau in das Feld; false, wenn es dort nicht hineinpasst (#2289) */
   einfuegen: (ziel: WortZiel, wort: string) => boolean;
 };
 
 export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentFormState, aktionen: ReturnType<typeof useBelegAktionen>) {
   const { pruefen } = f;
-  const { setConfirming, setConfirmingDelete, onReextract } = aktionen;
+  const { setConfirming, setConfirmingDelete, onReextract, setAblegenOffen, zuruecknehmenNow } = aktionen;
   useImperativeHandle(api, () => ({
     book: () => {
-      // Der Knopf bleibt aktiv; fehlt etwas, springt der Fokus zum ersten Problem (useSubmitCheck)
+      // Der Knopf bleibt aktiv; fehlt etwas, springt der Fokus zum ersten Problem (useSubmitCheck). Im GbR-Dialog
+      // bleibt „Buchen“ gesperrt, bis der Gesellschafter gewählt ist; `buchenGesperrt` sperrt ihn dort, nicht diesen Weg.
       if (pruefen()) setConfirming(true);
     },
     delete: () => setConfirmingDelete(true),
     reextract: () => void onReextract(),
+    ablegen: () => setAblegenOffen(true),
+    ablegenZuruecknehmen: () => void zuruecknehmenNow(),
     einfuegen: (ziel, wort) => eintragenWort(f, ziel, wort),
   }));
 }
