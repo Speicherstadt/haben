@@ -57,6 +57,26 @@ Kunden / Interessenten
   expect(warnings).toEqual([expect.stringContaining("Zusatzangaben")]);
 });
 
+it.each([5, 24])("behält den Rechtsformzusatz bei %i pt Abstand in der Namensspalte eines abgesetzten Kontakts", async (abstand) => {
+  const pdf = NodeCompiler.create().pdf({
+    mainFileContent: `#set page(width: 350mm)
+Kunden / Interessenten
+
+#grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
+[Name, Anschrift], [Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen])
+#v(8mm)
+#grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
+[0001, Muster#h(${abstand}pt)GmbH], [k.A.], [k.A.], [k.A.], [120,00], [k.A.],
+[Musterweg 1], [], [], [], [], [],
+[10969 Berlin], [], [], [], [], [],
+[2. Anschrift], [], [], [], [], [])`,
+  });
+  const result = await wisoPageTexts(pdf, 100);
+  const { contacts, warnings } = readWisoContactList(result!.pages);
+  expect(contacts).toMatchObject([{ number: "0001", name: "Muster GmbH", street: "Musterweg 1", city: "Berlin" }]);
+  expect(warnings).toEqual([]);
+});
+
 it("liest das Anlagenverzeichnis mit Kontogruppe und Summenzeile", async () => {
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#set page(width: 350mm)

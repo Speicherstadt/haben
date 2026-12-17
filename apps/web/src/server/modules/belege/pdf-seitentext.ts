@@ -1,5 +1,5 @@
 import { MAX_TEXT_CHARS } from "../../../lib/belegauslesung.ts";
-import { tabellenText } from "../../pdf-tabellen.ts";
+import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
 
 const SEPARATOR = "\n\n";
 const SHORTENED = "\n[… gekürzt]";
@@ -21,7 +21,7 @@ export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) => {
   return tabellenText(
     pdf,
     maxPages ?? Infinity,
-    (rows) => rows.map((row) => row.map((cell) => cell.text).join("  ")).join("\n"),
+    (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"),
     maxPages === undefined ? textLimitReached : undefined,
   );
 };
