@@ -251,6 +251,8 @@ name = "Studio Nord"
 [appearance]
 theme = "graphit"  # wald, ozean, pflaume oder graphit
 mode = "system"    # light, dark oder system
+theme_color = "#0a0a0c"       # Browserleiste der installierten App, nur mit betreiber.css
+background_color = "#f4f5f2"  # Startfläche der installierten App, nur mit betreiber.css
 ```
 
 | Datei | Verwendung |
@@ -262,7 +264,7 @@ mode = "system"    # light, dark oder system
 | `icon-512.png`, `icon-maskable-512.png` | Installierte App und Apple-Symbol, je 512 × 512 Pixel. Beim maskierbaren Symbol bleibt das Motiv in der Mitte. Ohne eigene PNG-Datei bleibt das Apple-Symbol von Haben |
 | `font.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
 
-Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
+Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. `theme_color` und `background_color` (Hex-Farbe `#RRGGBB`) setzen die Farben der installierten App im Manifest; sie brauchen `betreiber.css`, sonst startet die App nicht. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
 
 Starte mit `docker compose up -d`. Bei Fehlern in der TOML-Datei und unbekannten Feldern startet die App nicht. Sie prüft bei SVG das XML und den Namensraum, bei PNG den Dateikopf, die Größe in Pixeln und die Endmarke, bei WOFF2 den Dateikopf. Nach Änderungen an den Dateien genügt `docker compose restart app`. Geänderte Dateien bekommen eine neue Adresse, unveränderte bleiben im Browser-Cache.
 

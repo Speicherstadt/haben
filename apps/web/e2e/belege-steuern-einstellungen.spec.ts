@@ -115,6 +115,9 @@ test("Export führt zu Prüfung und Betrieb, wo Änderungsprotokoll und Backup s
 test("Die Liste der Bereiche rollt zum per Link geöffneten Bereich (#2116)", async () => {
   const vorher = page.viewportSize();
   try {
+    // Ohne Animation: Mit „smooth“ stand der Eintrag oft schon ganz im Bild, während die Liste noch rollte, und der Klick
+    // danach traf eine Liste in Bewegung (unter Last in der CI rot)
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1440, height: 600 });
     await go("/einstellungen?bereich=betrieb");
     const liste = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
@@ -126,6 +129,7 @@ test("Die Liste der Bereiche rollt zum per Link geöffneten Bereich (#2116)", as
     await expect(page).toHaveURL(/bereich=export$/);
     await expect(liste.getByRole("link", { name: /^Prüfung und Betrieb/ })).toBeInViewport({ ratio: 1 });
   } finally {
+    await page.emulateMedia({ reducedMotion: null });
     if (vorher) await page.setViewportSize(vorher);
   }
 });

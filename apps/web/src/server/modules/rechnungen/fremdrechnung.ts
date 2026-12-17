@@ -29,8 +29,8 @@ import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./f
 import { createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
-import { cancellationProposal } from "./fremdstorno.ts";
-import { isCancellation } from "./fremdstorno-pruefung.ts";
+import { minderungVorschlag, type MinderungVorschlag } from "./fremdminderung-vorschlag.ts";
+import type { StartInHaben } from "./fremdkorrektur-vor-start.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
 import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
 import { passtZumKaeufer } from "./passt-zum-kaeufer.ts";
@@ -269,7 +269,9 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
    * Storno einer übernommenen Rechnung (#1900): die Rechnung, auf die sich die Gutschrift mit BT-25 bezieht, und was schon
    * beim Einlesen gegen die Übernahme spricht (`problem`)
    */
-  cancels: Awaited<ReturnType<typeof cancellationProposal>>;
+  cancels: MinderungVorschlag["cancels"];
+  /** Storno oder Korrektur zu einer Rechnung vor dem Start in Haben (#2911), wenn es kein übernommenes Original gibt */
+  vorStart: MinderungVorschlag["vorStart"];
 }
 
 /**
@@ -279,8 +281,9 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
 export async function foreignInvoiceProposal(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   angaben: Record<string, unknown> | null = null,
+  startInHaben?: StartInHaben,
 ): Promise<ForeignInvoiceProposal> {
-  return proposalOfRead(await readForeignFile(file), angaben);
+  return proposalOfRead(await readForeignFile(file), angaben, startInHaben);
 }
 
 /** Die E-Rechnung in der Datei: null ohne, „unlesbar“, wenn sie sich nicht lesen lässt */
@@ -290,13 +293,13 @@ export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mim
   readEInvoice(file).catch(() => "unlesbar" as const);
 
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
-export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null): Promise<ForeignInvoiceProposal> {
+export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
   const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
   const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
-  return mitAngaben(await proposalOfFile(read), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
+  return mitAngaben(await proposalOfFile(read, startInHaben), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
 }
 
-async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal> {
+async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
     number: "",
@@ -311,6 +314,7 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     buyerName: null,
     warnings: [],
     cancels: null,
+    vorStart: null,
     ...KEINE_REFERENZEN,
   };
   if (read === "unlesbar") return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
@@ -321,13 +325,8 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
   const sellerUst = invoice.seller.vatId?.replace(/\s/g, "").toUpperCase();
   if (sellerUst && company.ustId && sellerUst !== company.ustId.replace(/\s/g, "").toUpperCase())
     warnings.push(`Die Rechnung nennt die USt-IdNr. ${sellerUst}, in den Firmendaten steht eine andere. Ist es wirklich deine Rechnung?`);
-  const cancelled = isCancellation(invoice) ? await cancellationProposal(invoice) : null;
-  if (isCancellation(invoice) && !cancelled)
-    warnings.push(
-      invoice.precedingInvoices?.length
-        ? `Das ist eine Gutschrift zu ${invoice.precedingInvoices.map((ref) => ref.number).join(", ")}; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht.`
-        : "Das ist eine Gutschrift ohne Bezug auf eine Rechnung (BT-25); Haben übernimmt hier nur Rechnungen und Stornos übernommener Rechnungen.",
-    );
+  const minderung = await minderungVorschlag(invoice, company, startInHaben);
+  if (minderung.warning) warnings.push(minderung.warning);
   if (invoice.currency !== "EUR") warnings.push(`Die Rechnung lautet auf ${invoice.currency}; Haben übernimmt hier nur Rechnungen in Euro.`);
   if (invoice.typeCode === PREPAYMENT) warnings.push(PREPAYMENT_TEXT);
   const taxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
@@ -352,7 +351,8 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     contactId: matches.length === 1 ? matches[0]!.id : null,
     buyerName,
     warnings,
-    cancels: cancelled,
+    cancels: minderung.cancels,
+    vorStart: minderung.vorStart,
     ...referenzenDerDatei(invoice),
   };
 }

@@ -180,13 +180,25 @@ export function readPapierkramExport(archive: Uint8Array): PapierkramExportPrevi
   const bankCsv = findCsv(files, ["Bankverbindungen.csv"]);
   const umsatzCsv = findCsv(files, ["Kontoumsätze.csv", "Kontoumsaetze.csv"]);
   const bankAccounts = bankCsv ? readBankverbindungenCsv(bankCsv.bytes) : [];
-  const bankTransactions = mapPapierkramBankTransactions(umsatzCsv ? readKontoumsaetzeCsv(umsatzCsv.bytes) : [], bankAccounts);
+  const umsaetze = umsatzCsv ? readKontoumsaetzeCsv(umsatzCsv.bytes) : { rows: [], skippedWithoutDate: 0 };
+  const bankTransactions = mapPapierkramBankTransactions(umsaetze.rows, bankAccounts);
   const zeitCsv = findCsv(files, ["Zeiteinträge.csv", "Zeiteintraege.csv"]);
   const warenCsv = findCsv(files, ["Waren_oder_Dienstleistungen.csv"]);
-  const times = zeitCsv ? mapPapierkramTimes(readZeiteintraegeCsv(zeitCsv.bytes)) : [];
+  const zeitImport = zeitCsv ? mapPapierkramTimes(readZeiteintraegeCsv(zeitCsv.bytes)) : { times: [], numbered: 0 };
+  const times = zeitImport.times;
   const articles = warenCsv ? mapPapierkramArticles(readWarenCsv(warenCsv.bytes)) : [];
   const pdfs = indexPdfs(files);
   const warnings = [...kontakte.warnings, ...pdfs.warnings];
+  if (umsaetze.skippedWithoutDate > 0) {
+    warnings.push(`${umsaetze.skippedWithoutDate} Kontoumsatz/Kontoumsätze ohne Datum ausgelassen.`);
+  }
+  if (zeitImport.numbered > 0) {
+    warnings.push(
+      zeitImport.numbered === 1
+        ? "1 Zeiteintrag mit gleicher Kennung bekommt eine laufende Nummer."
+        : `${zeitImport.numbered} Zeiteinträge mit gleicher Kennung bekommen eine laufende Nummer.`,
+    );
+  }
   const { orders, dunnings } = ordersAndDunningsOf(files, pdfs, warnings);
   const { vouchers, draftsSkipped } = vouchersOf(invoiceRows, expenseRows, paymentRows, pdfs, warnings);
   const { withFile, withoutFile } = appendPreviewWarnings(warnings, vouchers, orders, dunnings, paymentRows, times, articles);

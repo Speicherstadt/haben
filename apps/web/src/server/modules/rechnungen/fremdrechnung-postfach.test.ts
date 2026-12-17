@@ -161,7 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
     const [eintrag] = await sql`insert into inbox_outgoing (sha256, filename, mime_type, size, sender, subject)
       values (${"a".repeat(64)}, 'VK-1.pdf', 'application/pdf', 1, 'shop@example.com', 'VK-1') returning id`;
 
-    let verwerfen: Promise<PromiseSettledResult<void>[]> | undefined;
+    let verwerfen: Promise<PromiseSettledResult<boolean>[]> | undefined;
     const uebernehmen = foreign.adoptForeignInvoice(
       actor,
       { number: "VK-1", issueDate: "2026-09-25", dueDate: "2026-10-09", contactId, taxes: [{ rate: 1900, net: 10_000, tax: 1_900 }] },
