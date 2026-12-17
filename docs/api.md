@@ -472,7 +472,7 @@ Ein Dokumentenarchiv, ein Scanner mit eigenem Skript oder ein Werkzeug, das Rech
 
 - **Formate und Größe** wie beim Upload: PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML (XRechnung, ZUGFeRD), höchstens 20 MB. Haben erkennt das Format am Inhalt, nicht am Dateinamen. Genau eine Datei je Anfrage, im Feld `datei` oder `file` (für Werkzeuge mit festem Feldnamen wie [Paperless-ngx](#paperless-ngx)); beide zugleich lehnt die API mit `400` ab.
 - **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege.md#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
-- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`). Kategorie, Zahlungsweg und Buchen bleiben in Haben.
+- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege.md#anhänge-die-kein-beleg-sind) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen bleiben in Haben.
 - **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit.
 - **Vorbelegen** lässt sich nur eine Notiz (`note`). Lieferant, Nummer, Datum und Beträge nimmt die API bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe, und geprüft werden sie ohnehin in Haben.
 
@@ -490,6 +490,9 @@ Die Antwort ist der Beleg mit `url`, dem Link auf seine Seite in Haben, und `iss
   "id": "0c9a…",
   "filename": "rechnung.pdf",
   "status": "neu",
+  "abgelegtAm": null,
+  "abgelegtGrund": null,
+  "inVorlage": false,
   "booked": false,
   "extractionStatus": "fertig",
   "extractedBy": "zugferd",
@@ -504,7 +507,7 @@ Die Antwort ist der Beleg mit `url`, dem Link auf seine Seite in Haben, und `iss
 }
 ```
 
-**Kein Beleg doppelt.** `externalSource` (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `archiv` oder `scanner`) und `externalId` (die Kennung des Dokuments dort) gibt es nur zusammen, und zusammen sind sie eindeutig, auch bei gleichzeitigen Anfragen. Dazu kommt wie beim Upload in Haben die Prüfung über den Inhalt der Datei (SHA-256): Jede Datei gibt es nur einmal.
+**Kein Beleg doppelt.** `externalSource` (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `archiv`) und `externalId` (die Kennung dort) gibt es nur zusammen; zusammen sind sie eindeutig, auch bei gleichzeitigen Anfragen. Wie beim Upload prüft Haben den Inhalt der Datei (SHA-256): Jede Datei gibt es nur einmal.
 
 | Anfrage | Antwort |
 | --- | --- |
@@ -523,13 +526,13 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 
 | `status` | Bedeutung | `booked`, `bookedAt` |
 | --- | --- | --- |
-| `neu` | „Zu prüfen“ | `false`, `null` |
+| `neu` | „Zu prüfen“; `abgelegtAm` „Abgelegt“, `inVorlage` „In Vorlage übernommen“ | `false`, `null` |
 | `wartend` | freigegeben, wartet auf den [Kurs](belege-ausland.md#fremdwährung); nicht festgeschrieben, änderbar | `false`, `null` |
 | `gebucht` | festgeschrieben | `true`, Zeitpunkt |
 
-Der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon; `status=wartend` fragt sie direkt ab.
+Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`. `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
 
-Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg ([Stornieren und neu erfassen](belege.md#stornieren-und-neu-erfassen)). Ein gebuchter Beleg ist gesperrt und versiegelt, mit seiner Referenz ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert dann weiter diesen Beleg. Löschst du einen ungebuchten Beleg in Haben, ist seine Referenz wieder frei. Die Datei selbst gibt die API nicht heraus, und ändern oder löschen lässt sich ein Beleg nur in Haben.
+Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Die Datei gibt die API nicht heraus; ändern oder löschen lässt sich ein Beleg nur in Haben.
 
 Die Einzelansicht nennt dazu die Beträge je Steuersatz (`amounts`) und die Kontierung je Position (`lines`).
 
@@ -543,7 +546,7 @@ Paperless-ngx schickt neue Dokumente mit einem Workflow ohne eigenen Code an Hab
 
 `{{ doc_title }}` ist der Titel beim Hinzufügen; benennt Paperless das Dokument später um, behält der Beleg seinen Namen. `replace` ersetzt Schrägstriche, die Haben sonst als Pfad wegließe. Ohne `dateiname` heißt der Beleg wie die ursprünglich eingeworfene Datei, etwa `document.pdf` ([Platzhalter in Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx/blob/v3.4.2/docs/usage.md#workflow-placeholders)).
 
-Ein endgültig fehlgeschlagener Webhook wird später nicht automatisch nachgeholt. Bei einem abgelaufenen oder widerrufenen Token antwortet Haben mit `401`. Ein Token gilt höchstens ein Jahr; trage vor dem Datum, das unter **API-Tokens** bei „gültig bis“ steht, ein neues in den Header des Workflows ein. Behebe die Ursache und sende die Dokumente erneut, etwa über den Auslöser „Dokument aktualisiert“ mit einem Tag als Filter für die betroffenen Dokumente. [Workflow-Auslöser in Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx/blob/v3.4.2/docs/usage.md#workflow-trigger-types)
+Ein endgültig fehlgeschlagener Webhook wird später nicht automatisch nachgeholt. Bei einem abgelaufenen oder widerrufenen Token antwortet Haben mit `401`. Ein Token gilt höchstens ein Jahr; trage vor „gültig bis“ unter **API-Tokens** ein neues in den Header des Workflows ein. Behebe die Ursache und sende die Dokumente erneut, etwa über den Auslöser „Dokument aktualisiert“ mit einem Tag als Filter. [Workflow-Auslöser in Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx/blob/v3.4.2/docs/usage.md#workflow-trigger-types)
 
 Verwende beim Nachversand dieselben Werte für `externalSource` und `externalId`. So erkennt Haben einen bereits angelegten Beleg (siehe oben). Die Platzhalter im Header ersetzt Paperless nicht; das Token steht dort im Klartext, also nur ein Token mit `belege:anlegen`.
 

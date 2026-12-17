@@ -23,6 +23,7 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
+export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
@@ -33,6 +34,20 @@ export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
 export { keinBelegLautKi } from "./kein-beleg.ts";
+export {
+  ABLEGEN_GRUND,
+  VORLAGE_BUCHEN_TEXT,
+  VORLAGE_HINWEIS,
+  abschlagZeilenAus,
+  detailVorlage,
+  inVorlageLautKi,
+  inVorlageSql,
+  vorlagegrundlageSql,
+  vorlagenZumBeleg,
+  vorlagenZumSha,
+  zustandVon,
+  type AbschlagZeile,
+} from "./vorlagegrundlage.ts";
 export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
   cancelDocument,

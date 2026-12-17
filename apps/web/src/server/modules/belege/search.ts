@@ -6,6 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { fundstelleFeld, fundstelleSql, textebeneAnfrage, textebeneFund, textebeneTrifft, volltextMuster } from "../../db/volltext.ts";
 import { keinBelegSql } from "./kein-beleg.ts";
+import { inVorlageSql, vorlagegrundlageSql, vorlagegrundlageText } from "./vorlagegrundlage.ts";
 import { recurringDocumentsPart } from "./search-recurring.ts";
 
 export type { RecurringDocumentHit } from "./search-recurring.ts";
@@ -26,6 +27,10 @@ export interface DocumentHit {
   extractionStatus: typeof schema.documents.$inferSelect.extractionStatus;
   /** Laut KI gar kein Beleg, wie in der Liste „Kein Beleg?“ (#2353) */
   keinBeleg?: boolean;
+  /** Vorlagegrundlage (#3298): abgelegt gespeichert, in Vorlage übernommen abgeleitet */
+  abgelegtAm?: Date | null;
+  abgelegtGrund?: string | null;
+  inVorlage?: boolean;
   /** Wo der Treffer passt, wenn nur über Positionsbeschreibung, Notiz oder PDF, etwa „Position: Farbe für Objekt Nord“ */
   fundstelle: string | null;
 }
@@ -42,7 +47,16 @@ function documentTextIds(query: string, pattern: string) {
   const anfrage = textebeneAnfrage(query);
   return [
     db.select({ id: d.id }).from(d).where(unaccentIlike(d.note, pattern)),
-    db.select({ id: splits.documentId }).from(splits).where(unaccentIlike(splits.description, pattern)),
+    // Positionen einer Vorlagegrundlage sind ausgeblendet und werden nicht durchsucht (#3298)
+    db
+      .select({ id: splits.documentId })
+      .from(splits)
+      .where(
+        and(
+          unaccentIlike(splits.description, pattern),
+          sql`not exists (select 1 from documents v where v.id = ${splits.documentId} and ${sql.raw(vorlagegrundlageText("v"))})`,
+        ),
+      ),
     ...(anfrage === null
       ? []
       : [
@@ -60,7 +74,7 @@ function documentFundstelle(query: string) {
     const position = db
       .select({ fund: sql`json_build_object('art', 'position', 'text', ${splits.description})` })
       .from(splits)
-      .where(and(eq(splits.documentId, d.id), unaccentIlike(splits.description, pattern)))
+      .where(and(eq(splits.documentId, d.id), unaccentIlike(splits.description, pattern), sql`not ${vorlagegrundlageSql(d)}`))
       .orderBy(splits.position)
       .limit(1);
     const fund = fundstelleSql(pattern, position, [["notiz", d.note]]);
@@ -118,6 +132,9 @@ function documentsPart(query: string | { id: string }, limit: number) {
       extractionStatus: d.extractionStatus,
       /** Wie in der Liste „Kein Beleg?“ (#2353) */
       keinBeleg: keinBelegSql(d),
+      abgelegtAm: d.abgelegtAm,
+      abgelegtGrund: d.abgelegtGrund,
+      inVorlage: inVorlageSql(d),
       cancelledOn: schema.documentCancellations.date,
       lockedAt: d.lockedAt,
       uploadedAt: d.uploadedAt,

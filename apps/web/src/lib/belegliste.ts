@@ -12,9 +12,10 @@ import { imZeitraum, type ListenZeitraum, zeitraumFelder } from "./listen-zeitra
  * Filter der Belegliste in der Adresse. Ohne Angabe wählt die Seite „Zu prüfen“, solange Belege warten, sonst „Alle“
  * (#2872); „Alle“ steht deshalb ausdrücklich als `alle` in der Adresse. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“
  * bleiben. „Kein Beleg“ sind die ungebuchten, die laut KI gar kein Beleg sind (#2353); sie zählen auch zu „Zu prüfen“.
+ * „In Vorlage“ und „Abgelegt“ sind die Vorlagegrundlagen (#3298): abgeleitet bzw. gespeichert, beide ungebucht.
  */
-export type BelegFilter = "alle" | "pruefen" | "kein-beleg" | "gebucht";
-export const BELEG_FILTER = ["alle", "pruefen", "kein-beleg", "gebucht"] as const satisfies readonly BelegFilter[];
+export type BelegFilter = "alle" | "pruefen" | "kein-beleg" | "gebucht" | "in-vorlage" | "abgelegt";
+export const BELEG_FILTER = ["alle", "pruefen", "kein-beleg", "gebucht", "in-vorlage", "abgelegt"] as const satisfies readonly BelegFilter[];
 
 /** Spaltenköpfe, nach denen die Liste sortiert (#1112) */
 export const BELEG_SPALTEN = ["datum", "lieferant", "kategorie", "brutto", "status"] as const;
@@ -69,6 +70,29 @@ export function wartendHinweis(kursMonat: string | null): string {
   return `Wird gebucht, sobald der Fremdwährungsumrechnungskurs${kursMonat ? ` für ${kursMonatKurz(kursMonat)}` : ""} bekannt ist.`;
 }
 
+/** Wirksamer Zustand eines Belegs (#3298): `abgelegt` gespeichert, `in_vorlage` abgeleitet; `abgelegt` geht vor */
+export type BelegZustand = "neu" | "wartend" | "gebucht" | "abgelegt" | "in_vorlage";
+
+/** Der eine wirksame Zustand aus Status, Ablage und der abgeleiteten Übernahme in eine Vorlage; `abgelegt` geht vor (#3298) */
+export function belegZustand(doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm?: string | Date | null; inVorlage?: boolean | null }): BelegZustand {
+  if (doc.status !== "neu") return doc.status;
+  if (doc.abgelegtAm) return "abgelegt";
+  if (doc.inVorlage) return "in_vorlage";
+  return "neu";
+}
+
+/** Vorlagegrundlage: in eine Vorlage übernommen oder als kein Buchungsbeleg abgelegt (#3298); nie buchbar */
+export const istVorlagegrundlage = (zustand: BelegZustand) => zustand === "abgelegt" || zustand === "in_vorlage";
+
+/** Hinweis am Beleg: Vorlagegrundlagen werden über den Dauerbeleg gebucht, nie selbst (#3298) */
+export const VORLAGE_HINWEIS = "Vorlagegrundlage — wird über den Dauerbeleg gebucht.";
+
+/** Meldung der Buchungsreife für eine Vorlagegrundlage (#3298, Entscheidung 4) */
+export const VORLAGE_BUCHEN_TEXT = "Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.";
+
+/** Fester Wert in `documents.abgelegt_grund`; ein Freitext des Nutzers wird mit „: “ angehängt (#3298) */
+export const ABLEGEN_GRUND = "kein_buchungsbeleg";
+
 type Zustand = {
   status: "neu" | "gebucht" | "wartend";
   extractionStatus: ExtractionStatus;
@@ -76,12 +100,27 @@ type Zustand = {
   zahlung?: Pick<BelegZahlung, "stand"> | null;
   /** Laut KI gar kein Beleg (#2353) */
   keinBeleg?: boolean;
+  /** Gespeicherter Zustand „Abgelegt“ (#3298); geht vor `inVorlage` */
+  abgelegtAm?: string | Date | null;
+  /** Abgeleiteter Zustand „In Vorlage übernommen“ (#3298) */
+  inVorlage?: boolean | null;
 };
 
 /** Das Wort des Status; die Belegliste sortiert nach demselben Text, den die Zelle zeigt */
-export function documentStatusText({ status, extractionStatus, cancelled = false, zahlung = null, keinBeleg = false }: Zustand): string {
-  if (status === "gebucht") return cancelled ? "Storniert" : zahlung ? ZAHLUNG_TEXT[zahlung.stand] : "Gebucht";
-  if (status === "wartend") return "Wartend";
+export function documentStatusText({
+  status,
+  extractionStatus,
+  cancelled = false,
+  zahlung = null,
+  keinBeleg = false,
+  abgelegtAm = null,
+  inVorlage = false,
+}: Zustand): string {
+  const zustand = belegZustand({ status, abgelegtAm, inVorlage });
+  if (zustand === "gebucht") return cancelled ? "Storniert" : zahlung ? ZAHLUNG_TEXT[zahlung.stand] : "Gebucht";
+  if (zustand === "wartend") return "Wartend";
+  if (zustand === "abgelegt") return "Abgelegt";
+  if (zustand === "in_vorlage") return "In Vorlage übernommen";
   if (extractionStatus === "laeuft") return "Wird ausgelesen";
   if (extractionStatus === "wartet") return "Wartet auf Auslesung";
   if (extractionStatus === "fehler") return "Prüfen";
@@ -89,13 +128,22 @@ export function documentStatusText({ status, extractionStatus, cancelled = false
 }
 
 /**
- * „Zu prüfen“ sind alle Belege mit Status „neu“, wie die Zahl im Seitenkopf; „Kein Beleg“ ein Teil davon (#2353).
- * „Gebucht“ zeigt auch die wartenden: Sie sind gebucht, nur der Kurs fehlt noch
+ * „Zu prüfen“ sind alle Belege mit Status „neu“ ohne Vorlagegrundlagen, wie die Zahl im Seitenkopf; „Kein Beleg“ ein Teil
+ * davon (#2353). „Gebucht“ zeigt ausdrücklich `gebucht` und `wartend`: Die auf den Kurs wartenden sind gebucht, nur der
+ * Kurs fehlt noch. „In Vorlage“ und „Abgelegt“ sind die beiden Zustände der Vorlagegrundlagen (#3298).
  */
-export function filterBelege<T extends { status: "neu" | "gebucht" | "wartend"; keinBeleg?: boolean }>(documents: T[], filter: BelegFilter | undefined): T[] {
+export function filterBelege<
+  T extends { status: "neu" | "gebucht" | "wartend"; keinBeleg?: boolean; abgelegtAm?: string | Date | null; inVorlage?: boolean | null },
+>(documents: T[], filter: BelegFilter | undefined): T[] {
   if (!filter || filter === "alle") return documents;
-  if (filter === "kein-beleg") return documents.filter((doc) => doc.status === "neu" && doc.keinBeleg === true);
-  return documents.filter((doc) => (filter === "pruefen" ? doc.status === "neu" : doc.status !== "neu"));
+  if (filter === "in-vorlage") return documents.filter((doc) => belegZustand(doc) === "in_vorlage");
+  if (filter === "abgelegt") return documents.filter((doc) => belegZustand(doc) === "abgelegt");
+  if (filter === "kein-beleg") return documents.filter((doc) => belegZustand(doc) === "neu" && doc.keinBeleg === true);
+  if (filter === "pruefen") return documents.filter((doc) => belegZustand(doc) === "neu");
+  return documents.filter((doc) => {
+    const zustand = belegZustand(doc);
+    return zustand === "gebucht" || zustand === "wartend";
+  });
 }
 
 /** Der Filter, mit dem die Liste ohne Angabe in der Adresse öffnet (#2872): „Zu prüfen“, solange Belege warten, sonst „Alle“ */

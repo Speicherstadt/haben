@@ -4,17 +4,19 @@ import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useEffect, useState } from "react";
 import { Accordion } from "../../../components/Accordion.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { Field } from "../../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
+import { istVorlagegrundlage, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
+import { AbschlagLautSchreiben, VorlageHinweise } from "./-beleg-vorlagegrundlage.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
 import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
 import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
@@ -51,12 +53,16 @@ export function DocumentForm({
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
+  const vorlage = istVorlagegrundlage(data.zustand);
+  const [ablegenGrund, setAblegenGrund] = useState("");
 
   return (
     <form ref={form} id="beleg-form" className="stack" onSubmit={onSave} noValidate>
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
       <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      {/* Vorlagegrundlage (#3298): Kette zur Vorlage oder Ablage samt Rückgängig */}
+      <VorlageHinweise data={data} inhaber={inhaber} busy={f.busy} onRueckgaengig={() => aktionen.zuruecknehmenNow()} />
       {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
       {data.document.wartendFehler && (
         <div className="banner" role="status">
@@ -70,7 +76,8 @@ export function DocumentForm({
 
       <Belegdaten f={f} data={data} />
 
-      <Positionen f={f} data={data} />
+      {/* Vorlagegrundlagen haben keine Buchungspositionen: Splits bleiben gespeichert, werden aber ausgeblendet (#3298) */}
+      {vorlage ? <AbschlagLautSchreiben doc={data.document} zeilen={data.abschlag} /> : <Positionen f={f} data={data} />}
       {/* Seltenes eingeklappt in einer Karte unter den Positionen, wie in Rechnung und Angebot (#355) */}
       <Accordion>
         <SteuerUndWaehrung f={f} data={data} />
@@ -140,6 +147,34 @@ export function DocumentForm({
         onClose={() => aktionen.setConfirmingDelete(false)}
       >
         <p>Der Beleg und seine Datei werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={aktionen.ablegenOffen}
+        title="Beleg ablegen?"
+        confirmLabel="Ablegen"
+        onConfirm={() => aktionen.ablegenNow(ablegenGrund)}
+        onClose={() => aktionen.setAblegenOffen(false)}
+      >
+        <p>
+          Der Beleg wird als „kein Buchungsbeleg“ abgelegt. Er bleibt im Archiv und als Anlage erhalten, wird aber weder gebucht noch als Ausgabe gezählt.
+          Rückgängig geht jederzeit.
+        </p>
+        <Field label="Grund (optional)">
+          {(control) => (
+            <input
+              {...control}
+              name="ablegenGrund"
+              value={ablegenGrund}
+              maxLength={200}
+              onChange={(event) => setAblegenGrund(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                aktionen.ablegenNow(ablegenGrund);
+              }}
+            />
+          )}
+        </Field>
       </ConfirmDialog>
     </form>
   );

@@ -3638,8 +3638,15 @@
     {
       "idx": 519,
       "version": "7",
-      "when": 1797500717656,
-      "tag": "0519_korrektur_vor_start",
+      "when": 1797500818608,
+      "tag": "0519_beleg_abgelegt",
+      "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1797501846980,
+      "tag": "0520_korrektur_vor_start",
       "breakpoints": true
     }
   ]

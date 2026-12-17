@@ -4,7 +4,7 @@ import { BelegVorschau } from "../../../components/BelegVorschau.tsx";
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { DokumentFenster, useVorschauDaten, type useVorschauFenster } from "../../../components/DokumentVorschau.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
-import { kategorieText, lieferantText } from "../../../lib/belegliste.ts";
+import { belegZustand, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
 import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { getDocumentDetail, type getDocuments } from "../../../server/functions/documents.ts";
@@ -43,6 +43,7 @@ export function BelegFenster({
 
 function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: Kontenrahmen; rolle: string }) {
   const { daten, fehler } = useVorschauDaten(doc.id, ladeBeleg, JSON.stringify(doc));
+  const zustand = belegZustand(doc);
   return (
     <>
       <section className="card" aria-label="Belegdaten">
@@ -52,7 +53,7 @@ function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: 
           <dt>Datum</dt>
           <dd>{doc.documentDate ? formatDate(doc.documentDate) : "–"}</dd>
           <dt>Brutto</dt>
-          <dd>{doc.gross ? formatEuro(doc.gross) : "–"}</dd>
+          <dd>{zustand === "in_vorlage" ? "Abschlag" : zustand === "abgelegt" ? "–" : doc.gross ? formatEuro(doc.gross) : "–"}</dd>
           <dt>Steuersatz</dt>
           <dd>{daten ? formatSaetze(daten.amounts.map((a) => a.taxRate)) : "…"}</dd>
           <dt>Kategorie</dt>
@@ -66,6 +67,8 @@ function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: 
           lockedAt={doc.lockedAt}
           uploadedAt={doc.uploadedAt}
           zahlung={doc.zahlung}
+          abgelegtAm={doc.abgelegtAm}
+          inVorlage={doc.inVorlage}
           kursMonat={doc.kursMonat}
         />
         <Link to="/belege/$id" params={{ id: doc.id }} className="btn">
