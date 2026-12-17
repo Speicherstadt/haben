@@ -262,7 +262,14 @@ function mitVorbereitung(server: ReturnType<typeof webServer>[]) {
   if (!erster) return [];
   const datenbanken = server.map(({ env }) => ({ DATABASE_URL: env.DATABASE_URL, MIGRATION_DATABASE_URL: env.MIGRATION_DATABASE_URL }));
   return [
-    { ...erster, command: `bun e2e/vorbereiten.ts && ${erster.command}`, env: { ...erster.env, E2E_VORBEREITEN: JSON.stringify(datenbanken) } },
+    {
+      ...erster,
+      command: `bun e2e/vorbereiten.ts && ${erster.command}`,
+      // Das Zeitlimit gilt bis zur ersten Antwort, also auch für das Vorbereiten: ein lokaler Volllauf mit allen
+      // Durchläufen brauchte dafür über 150 s
+      timeout: erster.timeout + datenbanken.length * 5_000,
+      env: { ...erster.env, E2E_VORBEREITEN: JSON.stringify(datenbanken) },
+    },
     ...weitere,
   ];
 }
