@@ -248,3 +248,21 @@ it.each([
 it("erklärt auch ein fehlendes Feld am Link auf Deutsch (#3242)", () => {
   expect(() => mitLinks('[[links]]\nname = "Archiv"')).toThrow(/betreiber.toml.*links\[1\].url.*erwartet/i);
 });
+
+it("nimmt theme_color und background_color aus [appearance] ins Manifest, nur mit betreiber.css (#3332)", async () => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.css"), ":root{--accent:#0b6e99}");
+  writeFileSync(join(pfad, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"\nbackground_color = "#f4f5f2"');
+  const stand = ladeBetreiberVerzeichnis(pfad);
+  expect(await manifest(stand.marke).json()).toMatchObject({ theme_color: "#0a0a0c", background_color: "#f4f5f2" });
+
+  writeFileSync(join(pfad, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"');
+  expect(await manifest(ladeBetreiberVerzeichnis(pfad).marke).json()).toMatchObject({ theme_color: "#0a0a0c", background_color: "#F4F5F2" });
+
+  writeFileSync(join(pfad, "betreiber.toml"), '[appearance]\ntheme_color = "schwarz"');
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/betreiber.toml.*theme_color/);
+
+  const ohneCss = ordner();
+  writeFileSync(join(ohneCss, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"');
+  expect(() => ladeBetreiberVerzeichnis(ohneCss)).toThrow(/betreiber.toml.*theme_color.*betreiber.css/);
+});
