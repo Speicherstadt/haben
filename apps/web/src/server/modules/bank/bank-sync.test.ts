@@ -344,6 +344,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(beginn.firstSyncStart("2025-06-30", "2026-01-01", "2026-11-02")).toEqual({ from: "2026-01-01", fallback: "2026-08-05" });
     // Verbindung ohne gewählten Tag (vor Migration 0087): nahtlos an die Datei, auch aus dem Vorjahr
     expect(beginn.firstSyncStart("2025-06-30", undefined, "2026-11-02")).toEqual({ from: "2025-07-01", fallback: null });
+    // Vorgemerkte Umsätze mit Datum nach heute (CSV) legen den Beginn nicht in die Zukunft (#2481)
+    expect(beginn.firstSyncStart("2026-12-09", undefined, "2026-12-03")).toEqual({ from: "2026-12-03", fallback: null });
+    expect(beginn.firstSyncStart("2026-12-09", "2026-11-01", "2026-12-03")).toEqual({ from: "2026-12-03", fallback: null });
   });
 
   it("firstSyncStart: kein Rückfall, wenn die Datei lückenlos bis vor den gewählten Tag reicht", () => {
