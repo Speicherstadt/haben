@@ -1,17 +1,23 @@
-import { type Line, type PageText, textColumns } from "@speicherstadt/pdf";
+import { type Line, type PageText, tableRows, textColumns } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 const MAX_BYTES = 16 * 1024 * 1024;
 
-/** Die PDF-Reihenfolge hält zusammenhängende Textblöcke zusammen. Bei zeilenweise gesetzten Tabellen
- * stehen Fortsetzungen erst in der zweiten Lesereihenfolge direkt unter ihrer Spalte. */
+/** Prüft Textblöcke in PDF-Reihenfolge und umgebrochene Anschriften spaltenweise. */
 function lesereihenfolgen(seite: PageText): string {
   const text = ({ words }: Line) => words.map((wort) => wort.text).join(" ");
   const inhalt = seite.lines.map(text).join("\n");
   const spalten = textColumns(seite)
     .columns.flatMap(({ lines }) => lines.map(text))
     .join("\n");
-  return inhalt === spalten ? inhalt : `${inhalt}\n${spalten}`;
+  // Eine schmale Nummernspalte weiter unten kann den Adressblock in einzelne Zeilen teilen.
+  // Die Spaltennummer bleibt dabei über die Blockgrenze hinweg gleich.
+  const durchgehend = tableRows(seite)
+    .rows.flatMap(({ cells }) => cells)
+    .sort((a, b) => a.column - b.column)
+    .map(({ line }) => text(line))
+    .join("\n");
+  return [...new Set([inhalt, spalten, durchgehend])].join("\n");
 }
 
 export function layoutSeiten(pdf: Uint8Array): Promise<string[]> {
