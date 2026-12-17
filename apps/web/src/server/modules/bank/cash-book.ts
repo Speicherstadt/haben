@@ -2,6 +2,7 @@ import {
   bareinnahmeAnteil,
   bareinnahmeText,
   bwaZeitraum,
+  cashBookContraAccounts,
   cashBookFilename,
   cashBookRateText,
   cashEntryLabel,
@@ -41,9 +42,9 @@ export async function cashBook(periode: number | Zeitraum) {
       balance += r.amount;
       return { ...r, balance, reversed: reversed.has(r.id) };
     });
-  const { rechtsform } = await loadCompany();
+  const { rechtsform, kontenrahmen } = await loadCompany();
   const current = rows.reduce((s, r) => s + r.amount, 0) + openingUntil("9999-12-31");
-  return { zeitraum, rechtsform, opening, closing: balance, current, entries };
+  return { zeitraum, rechtsform, kontenrahmen, opening, closing: balance, current, entries };
 }
 
 /** Alle Zeilen der Kasse nach Datum; der Beleg auch an der Gegenzeile, die selbst nur auf die stornierte Zeile verweist */
@@ -67,6 +68,7 @@ async function cashRows() {
       taxTreatment: schema.cashEntries.taxTreatment,
       taxRate: schema.cashEntries.taxRate,
       reversesId: schema.cashEntries.reversesId,
+      journalEntryId: schema.cashEntries.journalEntryId,
     })
     .from(schema.cashEntries)
     .leftJoin(original, eq(original.id, schema.cashEntries.reversesId))
@@ -83,6 +85,7 @@ type CashBookEntry = CashBook["entries"][number];
 /** Die Zeilen des Berichts mit Bezeichnung, Nummer des Vorgangs und enthaltener Umsatzsteuer, in der Reihenfolge des Kassenbuchs */
 async function reportEntries(book: CashBook): Promise<CashBookReportEntry[]> {
   const taxesOf = await includedTaxes(book.entries);
+  const contraAccountsOf = await contraAccounts(book);
   return book.entries.map((e) => ({
     number: e.number,
     date: e.date,
@@ -91,11 +94,23 @@ async function reportEntries(book: CashBook): Promise<CashBookReportEntry[]> {
     reference: e.invoiceNumber ?? e.documentNumber ?? "",
     amount: e.amount,
     balance: e.balance,
+    contraAccounts: contraAccountsOf(e),
     taxes: taxesOf(e),
     taxNote: e.taxTreatment && e.taxTreatment !== "regulaer" ? bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: 0 }) : "",
     reversed: e.reversed,
     partner: e.partnerName ? `${e.partnerNumber} ${e.partnerName}` : "",
   }));
+}
+
+/** Gegenkonten je Zeile, wie sie im Journal stehen; übernommene Bewegungen ohne eigene Buchung haben keine */
+async function contraAccounts({ entries, kontenrahmen }: CashBook): Promise<(e: CashBookEntry) => string[]> {
+  const ids = entries.flatMap((e) => (e.journalEntryId ? [e.journalEntryId] : []));
+  if (ids.length === 0) return () => [];
+  const { entryId, account, debit, credit } = schema.journalLines;
+  const lines = await db.select({ entryId, account, debit, credit }).from(schema.journalLines).where(inArray(entryId, ids));
+  const byEntry = new Map<string, typeof lines>(ids.map((id) => [id, []]));
+  for (const line of lines) byEntry.get(line.entryId)?.push(line);
+  return (e) => cashBookContraAccounts(kontenrahmen, byEntry.get(e.journalEntryId ?? "") ?? []);
 }
 
 /**
@@ -173,6 +188,7 @@ const CSV_COLUMNS = [
   "Steuer",
   "Belegnummer",
   "Umsatzsteuer",
+  "Gegenkonto",
 ];
 
 /** Kassenbuch als CSV (Semikolon, Dezimalkomma, UTF-8 mit BOM), wie die übrigen Exporte */
@@ -186,10 +202,10 @@ export async function cashBookCsv(periode: number | Zeitraum): Promise<string> {
     [
       ...[empty, csvText(book.zeitraum.von), csvText("Anfangsbestand"), empty],
       ...["", "", csvAmount(book.opening)],
-      ...[empty, empty, empty, empty, empty, "", ...(gbr ? [empty, empty] : [])],
+      ...[empty, empty, empty, empty, empty, "", empty, ...(gbr ? [empty, empty] : [])],
     ],
     ...book.entries.map((e, i) => {
-      const { label, taxes, taxNote } = report[i]!;
+      const { label, taxes, taxNote, contraAccounts } = report[i]!;
       return [
         String(e.number),
         csvText(e.date),
@@ -204,6 +220,7 @@ export async function cashBookCsv(periode: number | Zeitraum): Promise<string> {
         csvText(taxNote || taxes.map((t) => cashBookRateText(t.rate)).join(" und ")),
         csvText(e.documentNumber ?? ""),
         taxes.length > 0 ? csvAmount(taxes.reduce((sum, t) => sum + t.tax, 0)) : "",
+        csvText(contraAccounts.join(" und ")),
         ...(gbr ? [e.partnerNumber ?? "", csvText(e.partnerName ?? "")] : []),
       ];
     }),
@@ -215,8 +232,8 @@ export async function cashBookCsv(periode: number | Zeitraum): Promise<string> {
 export async function cashBookPdf(periode: number | Zeitraum, today: string): Promise<Uint8Array> {
   const book = await cashBook(periode);
   const { name } = await loadCompany();
-  const { zeitraum, opening, closing } = book;
-  return buildCashBookPdf({ firma: name.trim(), zeitraum, stand: today, opening, closing, entries: await reportEntries(book) });
+  const { zeitraum, kontenrahmen, opening, closing } = book;
+  return buildCashBookPdf({ firma: name.trim(), kontenrahmen, zeitraum, stand: today, opening, closing, entries: await reportEntries(book) });
 }
 
 export type CashBookFile = { format: "csv"; csv: string; filename: string } | { format: "pdf"; pdf: Uint8Array; filename: string };

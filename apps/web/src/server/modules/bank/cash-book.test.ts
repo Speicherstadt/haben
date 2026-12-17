@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Kassenbuch als Bericht (Postgres)", () => {
     // Bestand heute gilt unabhängig vom gezeigten Zeitraum
     expect(books.map((b) => b.current)).toEqual([7_500, 7_500, 7_500]);
     expect(await cash.cashBook({ von: "2026-07-01", bis: "2026-09-30" })).toMatchObject({ opening: 0, closing: 10_000 });
-    expect((await cash.cashBookCsv(month("10", 31))).split("\r\n")[1]).toBe('"";"2026-10-01";"Anfangsbestand";"";;;100,00;"";"";"";"";"";');
+    expect((await cash.cashBookCsv(month("10", 31))).split("\r\n")[1]).toBe('"";"2026-10-01";"Anfangsbestand";"";;;100,00;"";"";"";"";"";;""');
   });
 
   it("Beleg mit zwei Steuersätzen: Nummer, Sätze und Steuer an der Zeile und mit umgekehrtem Vorzeichen an der Gegenzeile", async () => {
@@ -79,24 +79,24 @@ describe.skipIf(!testDatabaseUrl)("Kassenbuch als Bericht (Postgres)", () => {
     ]);
     await cancellation.cancelDocument(actor, id, {}, "2026-10-05");
     const [einlage, beleg] = await csvRows(month("09", 30));
-    expect(einlage).toContain('"Wechselgeld";500,00;;500,00;"";"";"";"";"";');
-    expect(beleg).toMatch(/;;34,50;465,50;"[0-9a-f-]{36}";"";"";"19 % und 7 %";"B-17";-4,50$/);
+    expect(einlage).toContain('"Wechselgeld";500,00;;500,00;"";"";"";"";"";;"1890"');
+    expect(beleg).toMatch(/;;34,50;465,50;"[0-9a-f-]{36}";"";"";"19 % und 7 %";"B-17";-4,50;"4930"$/);
     const [gegenzeile] = await csvRows(month("10", 31));
-    expect(gegenzeile).toMatch(/;34,50;;500,00;"";"[0-9a-f-]{36}";"";"19 % und 7 %";"B-17";4,50$/);
+    expect(gegenzeile).toMatch(/;34,50;;500,00;"";"[0-9a-f-]{36}";"";"19 % und 7 %";"B-17";4,50;"4930"$/);
   });
 
   it("§ 13b: Die selbst geschuldete Steuer ist nicht im bezahlten Betrag enthalten", async () => {
     await cash.createCashEntry(actor, { kind: "einlage", date: "2026-09-01", amount: 50_000 }, today);
     await cashDocument("2026-09-10", [{ taxRate: 1900, net: 10_000, tax: 1_900 }], "eu");
-    expect((await csvRows(month("09", 30)))[1]).toMatch(/;;100,00;400,00;"[0-9a-f-]{36}";"";"";"";"B-17";$/);
+    expect((await csvRows(month("09", 30)))[1]).toMatch(/;;100,00;400,00;"[0-9a-f-]{36}";"";"";"";"B-17";;"4930"$/);
   });
 
   it("Bareinnahme ohne Rechnung: Steuer aus dem Satz, steuerfrei mit Grund statt Betrag", async () => {
     await cash.createCashIncome(actor, { date: "2026-09-05", amount: 10_700, text: "Buchstand", steuer: { behandlung: "regulaer", steuersatz: 700 } }, today);
     await cash.createCashIncome(actor, { date: "2026-09-06", amount: 5_000, text: "Unterricht", steuer: { behandlung: "steuerfrei", steuersatz: 0 } }, today);
     const [buch, unterricht] = await csvRows(month("09", 30));
-    expect(buch).toMatch(/"7 %";"";7,00$/);
-    expect(unterricht).toMatch(/"steuerfrei \(§ 4 Nr\. 8 bis 29 UStG\)";"";$/);
+    expect(buch).toMatch(/"7 %";"";7,00;"8300"$/);
+    expect(unterricht).toMatch(/"steuerfrei \(§ 4 Nr\. 8 bis 29 UStG\)";"";;"8100"$/);
   });
 
   it("Dateien für den gewählten Zeitraum: CSV und PDF mit dem Betrieb im Namen, auch ohne Bewegung", async () => {

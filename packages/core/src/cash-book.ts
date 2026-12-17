@@ -1,7 +1,9 @@
 import { zeitraumImDateinamen } from "./bwa-export.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 import { formatRate } from "./invoice.ts";
+import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
 import type { BasisPoints, Cents } from "./money.ts";
+import { istDatevSteuerkonto } from "./ust-verrechnung.ts";
 
 /*
  * Kassenbuch als Bericht (#3363): die Zeilen eines Zeitraums mit Anfangsbestand, Summen und Endbestand, für Seite, CSV und PDF.
@@ -30,6 +32,8 @@ export interface CashBookReportEntry {
   taxes: readonly CashBookTax[];
   /** Grund, warum keine Umsatzsteuer enthalten ist, etwa „Kleinunternehmer (§ 19 UStG)“ */
   taxNote: string;
+  /** Gegenkonten der Buchung ohne Steuerkonten (cashBookContraAccounts), leer ohne eigene Buchung */
+  contraAccounts: readonly string[];
   /** Durch eine Gegenzeile aufgehoben */
   reversed: boolean;
   /** Gesellschafter einer Einlage oder Entnahme bei der GbR, leer ohne */
@@ -38,6 +42,7 @@ export interface CashBookReportEntry {
 
 export interface CashBookReport {
   firma: string;
+  kontenrahmen: Kontenrahmen;
   zeitraum: Zeitraum;
   /** Tag, an dem der Bericht erstellt ist */
   stand: string;
@@ -63,6 +68,19 @@ export function cashBookTotals(entries: readonly { amount: Cents }[]): CashBookT
 /** Summen je Art in der Reihenfolge, in der sie zuerst vorkommt */
 export function cashBookTotalsByLabel(entries: readonly { label: string; amount: Cents }[]): (CashBookTotals & { label: string })[] {
   return [...new Set(entries.map((e) => e.label))].map((label) => ({ label, ...cashBookTotals(entries.filter((e) => e.label === label)) }));
+}
+
+/**
+ * Gegenkonten einer Kassenzeile: die Konten auf der anderen Seite der Buchung, aufsteigend. Steuerkonten fehlen, ihre Beträge
+ * stehen als Umsatzsteuer an der Zeile; bucht eine Zeile nur gegen Steuerkonten, sind sie das Gegenkonto.
+ */
+export function cashBookContraAccounts(kontenrahmen: Kontenrahmen, lines: readonly { account: string; debit: Cents; credit: Cents }[]): string[] {
+  const { kasse } = ACCOUNTS[kontenrahmen];
+  const balance = (l: { debit: Cents; credit: Cents }) => l.debit - l.credit;
+  const cash = lines.filter((l) => l.account === kasse).reduce((sum, l) => sum + balance(l), 0);
+  const other = lines.filter((l) => l.account !== kasse && balance(l) * cash < 0).map((l) => l.account);
+  const withoutTax = other.filter((account) => !istDatevSteuerkonto(kontenrahmen, account));
+  return [...new Set(withoutTax.length > 0 ? withoutTax : other)].sort();
 }
 
 /** „Kassenbuch-2026-03-Muster-GmbH.pdf“, nach demselben Schema wie die BWA (bwaDateiname) */

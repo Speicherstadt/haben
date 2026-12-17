@@ -14,6 +14,7 @@ const entry = (e: Partial<CashBookReportEntry>): CashBookReportEntry => ({
   reference: "",
   amount: 0,
   balance: 0,
+  contraAccounts: [],
   taxes: [],
   taxNote: "",
   reversed: false,
@@ -23,6 +24,7 @@ const entry = (e: Partial<CashBookReportEntry>): CashBookReportEntry => ({
 
 const report: CashBookReport = {
   firma: "Nordlicht Software GmbH",
+  kontenrahmen: "SKR03",
   zeitraum: { von: "2026-03-01", bis: "2026-03-31" },
   stand: "2026-04-03",
   opening: 25_000,
@@ -35,6 +37,7 @@ const report: CashBookReport = {
       reference: "2026-007",
       amount: 119_000,
       balance: 144_000,
+      contraAccounts: ["1400"],
       taxes: [{ rate: 1900, tax: 19_000 }],
     }),
     entry({
@@ -67,12 +70,18 @@ describe("Kassenbuch als PDF (#3363)", () => {
       number: "4",
       date: "02.03.2026",
       reference: "2026-007",
+      contraAccounts: ["1400"],
       taxes: ["19 %: 190,00"],
       income: "1.190,00",
       expense: "",
       balance: "1.440,00",
     });
     expect(rows[1]).toMatchObject({ text: ["Briefmarken", "storniert"], taxes: ["19 %: -3,80", "5,5 %: -0,70"], income: "", expense: "45,00" });
+  });
+
+  it("nennt das Konto der Kasse nach dem Kontenrahmen", () => {
+    expect(cashBookPdfData(report).account).toBe("Kassenkonto 1000 (SKR03)");
+    expect(cashBookPdfData({ ...report, kontenrahmen: "SKR04" }).account).toBe("Kassenkonto 1600 (SKR04)");
   });
 
   it("gebuchter Text mit Emoji oder sehr lange Belegnummer verhindert das PDF nicht", () => {

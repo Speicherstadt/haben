@@ -32,6 +32,7 @@
 
 #titel-h1[#semibold(text(size: 1.75em, d.title))]
 #if d.firma != "" { text(size: 1.2em, d.firma) }
+#block(above: 0.7em, text(fill: muted, d.account))
 
 #v(2mm)
 #grid(
@@ -47,8 +48,8 @@
 #v(3mm)
 #table(
   // Beleg und Steuer mit fester Breite: Eine lange Belegnummer nähme sonst dem Text den Platz
-  columns: (auto, auto, auto, 1fr, 32mm, 30mm, auto, auto, auto),
-  align: (x, y) => if x == 0 or x >= 6 { right + top } else { left + top },
+  columns: (auto, auto, auto, 1fr, 32mm, auto, 30mm, auto, auto, auto),
+  align: (x, y) => if x == 0 or x >= 7 { right + top } else { left + top },
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else if y == d.rows.len() + 2 { (top: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
   inset: (x: 0.6em, y: 0.5em),
   table.header(..d.columns.map(c => text(fill: muted, c))),
@@ -59,6 +60,7 @@
     r.label,
     lines(r.text),
     r.reference,
+    lines(r.contraAccounts),
     lines(r.taxes),
     r.income,
     r.expense,

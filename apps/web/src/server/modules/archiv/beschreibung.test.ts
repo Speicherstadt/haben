@@ -138,7 +138,7 @@ describe("spaltenTyp", () => {
     for (const spalte of ["Einnahme", "Ausgabe", "Bestand", "Umsatzsteuer"])
       expect(spaltenTyp("kasse/kassenbuch.csv", spalte), spalte).toEqual({ art: "zahl", nachkommastellen: 2 });
     expect(spaltenTyp("kasse/kassenbuch.csv", "Datum")).toEqual({ art: "datum" });
-    for (const spalte of ["Nr.", "Art", "Text", "Beleg-ID", "Storno von", "Rechnung", "Steuer", "Belegnummer"])
+    for (const spalte of ["Nr.", "Art", "Text", "Beleg-ID", "Storno von", "Rechnung", "Steuer", "Belegnummer", "Gegenkonto"])
       expect(spaltenTyp("kasse/kassenbuch.csv", spalte), spalte).toEqual({ art: "text" });
   });
 });
