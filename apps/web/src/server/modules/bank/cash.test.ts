@@ -176,4 +176,20 @@ describe.skipIf(!testDatabaseUrl)("Kassenbuch (Postgres)", () => {
     expect(await privateMovements(2025)).toEqual({ entnahmen: 2_500, einlagen: 4_000 });
     expect(await privateMovements(2026)).toEqual({ entnahmen: 7_500, einlagen: 0 });
   });
+
+  it.each([
+    ["SKR03", "1890", "1800"],
+    ["SKR04", "2180", "2100"],
+  ] as const)("Anlage EÜR: Sind beide Seiten negativ, verrechnet Haben sie, statt sie zu tauschen (%s)", async (kontenrahmen, einlagen, entnahmen) => {
+    await kontenrahmenUndRechtsform(kontenrahmen, "einzelunternehmen");
+    const { createManualEntry } = await import("../buchhaltung/index.ts");
+    const { privateMovements } = await import("../jahreserklaerung/entnahmen-einlagen.ts");
+    // Umbuchung eines früheren, auf dem falschen Privatkonto gebuchten Stornos, erst im Folgejahr
+    const lines = [
+      { account: einlagen, debit: 2_500, credit: 0 },
+      { account: entnahmen, debit: 0, credit: 2_500 },
+    ];
+    await createManualEntry(actor, { date: "2026-02-01", description: "Umbuchung Privatkonten", lines }, today);
+    expect(await privateMovements(2026)).toEqual({ entnahmen: 0, einlagen: 0 });
+  });
 });

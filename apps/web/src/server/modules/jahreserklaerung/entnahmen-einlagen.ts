@@ -39,9 +39,11 @@ export async function privateMovements(year: number) {
   // Private Spenden (Zuwendungen, Spenden) sind Entnahmen wie jede andere
   const entnahmen = saldo((kr) => ACCOUNTS[kr].privatentnahmen) + saldo((kr) => ACCOUNTS[kr].spenden) + Math.max(0, privatsteuern);
   const einlagen = -saldo((kr) => ACCOUNTS[kr].privateinlagen) + Math.max(0, -privatsteuern);
-  // Ebenso, wenn Stornos von Buchungen aus dem Vorjahr überwiegen: Der Rest zählt auf der anderen Seite
+  // Ebenso, wenn Stornos von Buchungen aus dem Vorjahr überwiegen: Der Rest zählt auf der anderen Seite. Sind beide Seiten
+  // negativ, verrechnen sie sich dabei
+  const einlagenMitRest = einlagen + Math.max(0, -entnahmen);
   return {
-    entnahmen: Math.max(0, entnahmen) + Math.max(0, -einlagen),
-    einlagen: Math.max(0, einlagen) + Math.max(0, -entnahmen),
+    entnahmen: Math.max(0, entnahmen) + Math.max(0, -einlagenMitRest),
+    einlagen: Math.max(0, einlagenMitRest),
   };
 }
