@@ -358,9 +358,9 @@ test.describe("mit 20 anderen Firmen", () => {
       expect(html).toContain(`<title>Anmelden · ${PRODUKTNAME}</title>`);
       expect(html).not.toMatch(/(?:portal|hilfe|archiv)[.]example/);
       await expect(login).toHaveTitle(`Anmelden · ${PRODUKTNAME}`);
-      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-hell.svg\?v=/);
+      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /logo-on-light.svg\?v=/);
       await login.emulateMedia({ colorScheme: "dark" });
-      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
+      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /logo-on-dark.svg\?v=/);
       await expect(login.locator('link[rel="icon"]')).toHaveAttribute("href", /symbol.svg\?v=/);
       const manifest = await anonym.request.get(`${adresse}/manifest.webmanifest`);
       expect(await manifest.json()).toMatchObject({ short_name: PRODUKTNAME });
@@ -370,7 +370,7 @@ test.describe("mit 20 anderen Firmen", () => {
       await anonym.close();
     }
     await gehe(page, `${adresse}/`);
-    await expect(nav().locator(".nav-schriftzug")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
+    await expect(nav().locator(".nav-schriftzug")).toHaveAttribute("src", /logo-on-dark.svg\?v=/);
     await expect(nav().locator(".brand-firma")).toHaveText(FIRMA);
     await nav().getByRole("link", { name: "Belege", exact: true }).click();
     await expect(page).toHaveTitle(`Belege · ${PRODUKTNAME}`);
