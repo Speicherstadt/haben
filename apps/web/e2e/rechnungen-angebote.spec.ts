@@ -18,7 +18,7 @@ import {
 import { editorAbschnittKopf, editorAbschnittOeffnen, gesamtrabattEintragen, gesamtrabattFeld, preiseWaehlen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { optionList, pickAndClear, pickOption } from "./pick-option.ts";
-import { sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
+import { manuelleSondergebietePruefen, sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { bezeichnungFeld, alleBezeichnungsfelder } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
@@ -2711,6 +2711,10 @@ test("Sondergebiete: Hinweis ohne stille Änderung in Kontakt, Rechnung und Ange
 
 test("Sondergebiete: tatsächlichen Leistungsort in Rechnung, Angebot und Serie selbst bestätigen (#1046)", async () => {
   await sondergebietsLeistungsortPruefen(page);
+});
+
+test("Sondergebiete: Anschrift und Leistungsort ohne erkannte PLZ ausdrücklich bestätigen (#2392)", async () => {
+  await manuelleSondergebietePruefen(page);
 });
 
 test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahmens, „PDF öffnen“ auch am Desktop (#2113)", async ({ browser }) => {

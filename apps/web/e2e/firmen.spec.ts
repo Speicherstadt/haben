@@ -382,9 +382,18 @@ test.describe("mit 20 anderen Firmen", () => {
     expect(await hinweis.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     expect(await hinweis.locator(".produktname").evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
     await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(nav().locator(".produkt-symbol")).toBeVisible();
-    await expect(nav().locator(".produktname")).toHaveText(PRODUKTNAME);
+    for (const width of [375, 390, 860]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect(nav().locator(".produkt-symbol")).toBeVisible();
+      await expect(nav().locator(".nav-schriftzug")).toBeVisible();
+      await expect(nav().locator(".produktname")).toBeHidden();
+      await expect(nav().locator(".brand")).toHaveAccessibleName(`${PRODUKTNAME} ${FIRMA}`);
+      expect(
+        await nav()
+          .locator(".brand")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
     await page.setViewportSize(DESKTOP);
   });
 

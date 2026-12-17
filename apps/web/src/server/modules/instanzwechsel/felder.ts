@@ -184,6 +184,7 @@ export const FELDER = {
       "plz",
       "ort",
       "land",
+      "vatTerritory",
       "email",
       "telefon",
       "kommunikation",

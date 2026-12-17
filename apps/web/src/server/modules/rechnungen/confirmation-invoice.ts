@@ -238,7 +238,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       despatchAdviceReference: "",
       taxTreatment: doc.taxTreatment ?? "regulaer",
       exemptionReason: doc.exemptionReason ?? "",
-      taxDetails: quote?.taxDetails ?? null,
+      taxDetails: quote?.taxDetails ?? doc.taxDetails ?? null,
       priceMode: doc.priceMode ?? "netto",
       groupedNumbering: doc.groupedNumbering ?? false,
       deliveryAddress: options.deliveryAddress === undefined ? (doc.deliveryAddress ?? null) : options.deliveryAddress,
