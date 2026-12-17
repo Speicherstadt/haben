@@ -11,7 +11,7 @@ import { removeFiles } from "../../datei-entfernen.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
-import { ohneBelegdaten } from "./kein-beleg.ts";
+import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
 import { isPaused, type RequestGate } from "./extraction-limits.ts";
 import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
@@ -82,6 +82,9 @@ async function applyFields(
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
+    // Vertrag oder anderes Schreiben ohne Belegdaten (#3389): Beginnt der Dateiname mit einem Kalendertag, gilt er als
+    // Belegdatum, damit der Vertrag ohne Handarbeit ein Datum hat; ein ausgelesenes Datum wird nie überschrieben
+    const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);
     // Neu ausgelesen bleibt die Steuerbehandlung des Belegs; § 13b und Erwerbsteuer rechnet der Server aus dem Netto.
     // Ist am Beleg noch nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht aber bei
     // einer eigenen Ausgangsrechnung: Dort schuldet der Kunde die Steuer (§ 13b Abs. 5 UStG)
@@ -91,7 +94,7 @@ async function applyFields(
     const { serviceFrom = null, serviceTo = null } = fields;
     const rate = await resolveRate(
       tx,
-      { currency: fields.currency, documentDate: fields.documentDate, serviceFrom, serviceTo, reverseCharge, exchangeRate: null, exchangeRateDate: null },
+      { currency: fields.currency, documentDate, serviceFrom, serviceTo, reverseCharge, exchangeRate: null, exchangeRateDate: null },
       null,
       company.tageskurs,
     );
@@ -106,7 +109,7 @@ async function applyFields(
     const extracted = amountsByRate(rows).map((a) => ({ ...a, originalNet: a.net, originalTax: a.tax }));
     const amounts = euroAmounts({ currency: fields.currency, exchangeRate: rate.exchangeRate, reverseCharge, amounts: extracted });
     // Ein anderer eigener Satz aus der Auslesung braucht einen neuen Haken § 24 (#696)
-    const dateFields = { documentDate: fields.documentDate, serviceFrom, serviceTo, reverseCharge };
+    const dateFields = { documentDate, serviceFrom, serviceTo, reverseCharge };
     const rates = amounts.map((a) => a.taxRate);
     const averageTaxRateApplies = await confirmationOnSave(tx, doc, { ...dateFields, applies: doc.averageTaxRateApplies, rates });
     await tx.delete(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
@@ -128,7 +131,7 @@ async function applyFields(
         // Anderer Lieferant ausgelesen: die Verknüpfung zum Kontakt passt nicht mehr (wie beim Ändern von Hand)
         supplierContactId: fields.supplierName === doc.supplierName ? doc.supplierContactId : null,
         invoiceNumber: fields.invoiceNumber,
-        documentDate: fields.documentDate,
+        documentDate,
         dueDate: fields.dueDate,
         serviceFrom: fields.serviceFrom,
         serviceTo: fields.serviceTo,
