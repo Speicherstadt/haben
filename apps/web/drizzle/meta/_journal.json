@@ -3617,8 +3617,22 @@
     {
       "idx": 516,
       "version": "7",
-      "when": 1797499597636,
-      "tag": "0516_korrektur_vor_start",
+      "when": 1797498728738,
+      "tag": "0516_bank_konto_stilllegen",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1797498732861,
+      "tag": "0517_bank_konto_stilllegen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797499959488,
+      "tag": "0518_korrektur_vor_start",
       "breakpoints": true
     }
   ]

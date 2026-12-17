@@ -158,7 +158,7 @@ Liefert ein Anbieter eine übernommene Bewegung mit anderem Betrag, Tag oder and
 Welches Konto in Haben eine Verbindung füllt:
 
 - Mehrere Verbindungen beim selben Anbieter gehen, etwa zwei Stripe-Konten; jede schreibt in ihr eigenes Konto.
-- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie Konto des Anbieters oder legt eines mit dem Namen der Verbindung an.
+- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an.
 - Nach dem ersten Abruf schreibt dasselbe Konto beim Anbieter immer in dasselbe Konto in Haben, auch nach Entfernen und neu Verbinden.
 - Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht.
 

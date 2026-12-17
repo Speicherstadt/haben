@@ -191,6 +191,16 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     ]);
   });
 
+  it("ruft ein stillgelegtes Konto nicht ab (#2899)", async () => {
+    const [v] = await verbindungen();
+    const bisher = api.state.transactions["konto-haupt"]!;
+    api.state.transactions["konto-haupt"] = [...bisher, umsatz("u-nach-stilllegung", "2026-11-20", "-3.00")];
+    await sql`update bank_accounts set closed_on = '2026-11-16' where iban = ${IBAN_HAUPT}`;
+    expect(await abruf.vividAbrufen(ACTOR, v!.id, zeit("2026-11-25"))).toMatchObject({ ok: true, neu: 0 });
+    await sql`update bank_accounts set closed_on = null where iban = ${IBAN_HAUPT}`;
+    api.state.transactions["konto-haupt"] = bisher;
+  });
+
   it("hält bei einem geänderten Betrag nur das Konto an und speichert vom Abruf nichts", async () => {
     const [v] = await verbindungen();
     const vorher = await umsaetze(IBAN_HAUPT);

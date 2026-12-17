@@ -354,6 +354,21 @@ describe.skipIf(!testDatabaseUrl)("Etsy-Zahlungsverlauf (Postgres)", () => {
     await sql`update etsy_connections set last_error = null`;
   });
 
+  it("lässt den automatischen Abruf aus, solange das Etsy-Konto stillgelegt ist (#2899)", async () => {
+    const [stand] = await sql`select last_sync_at as zuletzt from etsy_connections`;
+    const faellig = new Date(new Date(stand!.zuletzt).getTime() + 3 * 86_400_000);
+    const bisher = imAbruf;
+    imAbruf = [];
+    try {
+      await sql`update bank_accounts set closed_on = '2099-12-31' where provider = 'etsy'`;
+      expect(await etsy.runDueEtsySyncs(faellig)).toMatchObject({ synced: 0 });
+      await sql`update bank_accounts set closed_on = null where provider = 'etsy'`;
+      expect(await etsy.runDueEtsySyncs(faellig)).toMatchObject({ synced: 1, errors: [] });
+    } finally {
+      imAbruf = bisher;
+    }
+  });
+
   it("trennt die Verbindung, ohne den Schlüssel zu verlieren", async () => {
     await etsy.disconnectEtsyConnection(actor);
     expect(await etsy.etsyAbrufStand()).toBeNull();

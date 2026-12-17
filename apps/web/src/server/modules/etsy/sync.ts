@@ -3,7 +3,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
-import { BankError } from "../bank/index.ts";
+import { BankError, closedProviderAccount, keinAbrufStillgelegt } from "../bank/index.ts";
 import { abrufFaellig, dayOf, type EtsyRhythmus, gebuehrenBisAm, naechsterAbrufStart } from "./abruf-regeln.ts";
 import { etsyClientFor, EtsyError, loadEtsyConnection, storeEtsySecret } from "./connections.ts";
 import { importEtsyLedger, type EtsyImportResult } from "./import.ts";
@@ -95,6 +95,9 @@ async function syncEtsyEinmal(actor: string, now: Date): Promise<EtsySyncResult>
     messages: [],
     error: null,
   };
+  // Stillgelegt (#2899): auch von Hand kein Abruf
+  const stillgelegt = await closedProviderAccount("etsy");
+  if (stillgelegt) return { ...result, accountName: stillgelegt.name, messages: [keinAbrufStillgelegt(stillgelegt)] };
   const from = `${connection.row.fetchFrom}T00:00:00Z`;
   const von = Math.floor(new Date(from).getTime() / 1000);
   const bis = Math.floor(now.getTime() / 1000);
@@ -158,6 +161,7 @@ export async function runDueEtsySyncs(now = new Date()): Promise<{ synced: numbe
     ? { zeit: connection.row.lastSyncAt, tag: todayInGermany(connection.row.lastSyncAt), fehlgeschlagen: connection.row.lastError !== null }
     : null;
   if (!abrufFaellig(connection.row.rhythmus as EtsyRhythmus, letzter, now, todayInGermany(now))) return summary;
+  if (await closedProviderAccount("etsy")) return summary;
   try {
     const result = await syncEtsy(ETSY_SYNC_ACTOR, now, "zeitplan");
     summary.synced = 1;

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { footerAction, pickOption } from "./pick-option.ts";
-import { fristenOeffnen } from "./einrichtung.ts";
+import { bestaetigen, fristenOeffnen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
@@ -1123,6 +1123,33 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   await input.fill("neu");
   await expect(dialog.getByRole("group", { name: "Aktionen" }).getByRole("option")).toHaveCount(3);
   expect(await axe(page), "Befehlspalette mit Aktionen am Handy").toEqual([]);
+});
+
+test("Befehlspalette: eigene Seite in neuem Tab nennt es dem Screenreader (#3141)", async ({ page }) => {
+  await withTheme(page, "wald");
+  await open(page, "/einstellungen?bereich=seiten");
+  const form = page.getByRole("form", { name: "Neue eigene Seite" });
+  await form.getByLabel("Name im Menü").fill("Palette-Test");
+  await form.getByLabel("Adresse").fill("https://palette-test.example/");
+  await form.getByLabel("Öffnen").click();
+  await page.getByRole("option", { name: "In neuem Tab" }).click();
+  await form.getByRole("button", { name: "Seite hinzufügen" }).click();
+  await expect(page.getByText("Seite angelegt. Sie steht jetzt im Menü.")).toBeVisible();
+
+  try {
+    await open(page, "/");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await dialog.getByRole("combobox").fill("Palette-Test");
+    const option = dialog.getByRole("option", { name: "Palette-Test (öffnet in neuem Tab)" });
+    await expect(option).toBeVisible();
+    await expect(option.locator(".cmd-option-icon svg")).toHaveAttribute("data-icon", "external");
+  } finally {
+    await open(page, "/einstellungen?bereich=seiten");
+    await page.getByRole("button", { name: "Palette-Test entfernen" }).click();
+    await bestaetigen(page, "Entfernen");
+    await expect(page.getByText("Seite entfernt.")).toBeVisible();
+  }
 });
 
 /* Review #1470: Die Aufklappköpfe der Jahreserklärung am Handy (seit #355 Zeilen eines Accordions in der Karte): Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */

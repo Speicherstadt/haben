@@ -1,5 +1,5 @@
 {
-  "id": "cb39fb5d-dcea-4948-ad9a-b412ae08bd6d",
+  "id": "eea2244d-1f67-4f36-8d77-b1537aa33710",
   "prevId": "9f15eff8-81a2-49e9-95f8-3129998c629a",
   "version": "7",
   "dialect": "postgresql",
@@ -3055,6 +3055,12 @@
         "excluded_at": {
           "name": "excluded_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -14375,7 +14381,7 @@
         },
         "invoices_corrects_original": {
           "name": "invoices_corrects_original",
-          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and (\"invoices\".\"lexoffice_voucher_id\" is not null or \"invoices\".\"external_source\" is not null))"
+          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and \"invoices\".\"lexoffice_voucher_id\" is not null)"
         }
       },
       "isRLSEnabled": false

@@ -464,6 +464,13 @@
     },
     {
       "table": "public.bank_accounts",
+      "name": "bank_accounts_closure",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_accounts_closure BEFORE INSERT OR UPDATE OF closed_on, excluded_at ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_closure()",
+      "function": "public.haben_check_bank_account_closure()"
+    },
+    {
+      "table": "public.bank_accounts",
       "name": "bank_accounts_exclusion",
       "enabled": "O",
       "definition": "CREATE TRIGGER bank_accounts_exclusion BEFORE UPDATE OF excluded_at ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_exclusion()",
@@ -776,6 +783,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER bank_transactions_konto_aktiv BEFORE INSERT ON public.bank_transactions FOR EACH ROW EXECUTE FUNCTION public.haben_check_account_included_for_import()",
       "function": "public.haben_check_account_included_for_import()"
+    },
+    {
+      "table": "public.bank_transactions",
+      "name": "bank_transactions_konto_laeuft",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_transactions_konto_laeuft BEFORE INSERT ON public.bank_transactions FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_transaction_account_open()",
+      "function": "public.haben_check_bank_transaction_account_open()"
     },
     {
       "table": "public.bank_transactions",
@@ -4552,6 +4566,14 @@
       "definitionHash": "58dc80f3c4625e1bc83f08eea114edb24ff52d3971527f92563277a46ed88894"
     },
     {
+      "name": "public.haben_check_bank_account_closure()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "13939d0641e7248936c0647e1cc2f4b5be35dd5197815e0a1cf5d825c6266332",
+      "definitionHash": "b2e1cbba7a20c8bd46a740ac4521eaa217a8ba21d5295fa95f9c7ffb136a7812"
+    },
+    {
       "name": "public.haben_check_bank_account_exclusion()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
@@ -4598,6 +4620,14 @@
       "securityDefiner": false,
       "sourceHash": "7aa3f940397eea8d20c87bfb716f412247930b779d2903439b1c2b0e06ea4e35",
       "definitionHash": "e73f9296cc6821c7b4ea8e36900acdf1883b10db4c9cb662c42cf0a523888efe"
+    },
+    {
+      "name": "public.haben_check_bank_transaction_account_open()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "26268ad1dc5904498e2af528da65dd98024695b96e1669e9e31389a6c1050704",
+      "definitionHash": "53dd7ea13591f8fd57e35a05adaddcfc445d8f23c0903d8a9f7f6cbe8a612047"
     },
     {
       "name": "public.haben_check_company_delete()",

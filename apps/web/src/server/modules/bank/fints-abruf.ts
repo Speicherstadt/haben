@@ -1,5 +1,6 @@
 import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze } from "@haben/import";
-import { eq, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { BankError } from "./bank-error.ts";
 import { storeStatement } from "./statement-import.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
@@ -150,12 +151,9 @@ async function schreibeFehlerzeile(a: Abruf, error: unknown): Promise<void> {
 }
 
 async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
-  const ausgeschlossen = new Set(
-    (await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(isNotNull(schema.bankAccounts.excludedAt))).map((r) => r.id),
-  );
+  const ohneAbruf = await kontenOhneAbruf();
   let i = index;
-  // Ausgeschlossene Konten (#462) gehören nicht zu dieser Firma: kein Abruf, die Verbindung läuft für die anderen weiter
-  while (i < a.accounts.length && ausgeschlossen.has(a.accounts[i]!.bankAccountId)) i++;
+  while (i < a.accounts.length && ohneAbruf.has(a.accounts[i]!.bankAccountId)) i++;
   const account = a.accounts[i];
   if (!account) return abschliessen(a, null, "aktiv");
   const konto = a.client.config.bankingInformation.upd?.bankAccounts.find((k) => k.iban?.replace(/\s/g, "").toUpperCase() === account.iban);

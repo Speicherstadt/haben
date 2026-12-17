@@ -275,6 +275,12 @@ describe.skipIf(!testDatabaseUrl)("BWA nach Zufluss und Abfluss (Postgres, #1380
       ["belege", null],
       ["konto", ["2026-03-20"]],
     ]);
+    // Stillgelegt zum letzten Umsatz (#2899): Das Konto fehlt weder im April noch im März; die offenen Umsätze bleiben gemeldet
+    await sql`update bank_accounts set closed_on = '2026-03-20'`;
+    const hinweise = async (monat: number) =>
+      (await bwa.bwaBericht(bwaZeitraum("monat", 2026, monat), "keiner", undefined, "2026-11-28")).unvollstaendig.hinweise;
+    expect((await hinweise(4)).map((h) => h.art)).toEqual(["belege"]);
+    expect((await hinweise(3)).map((h) => h.art)).toEqual(["ausgaben", "eingaenge", "belege"]);
   }, 60_000);
 
   it("GmbH: keine BWA nach Zufluss, sondern Form 01 (bwa-form01.test.ts)", async () => {

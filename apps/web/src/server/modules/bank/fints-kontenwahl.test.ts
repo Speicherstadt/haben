@@ -140,6 +140,17 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
     }
   });
 
+  it("wählt ein stillgelegtes Konto nicht vor (#2899)", async () => {
+    await sql`update bank_accounts set closed_on = '2099-12-31' where iban = ${TAGESGELD}`;
+    try {
+      const { id, vorwahl } = await bisZurWahl("2026-10-25");
+      expect(vorwahl).toEqual({ [GIRO]: true, [TAGESGELD]: false, [PRIVAT]: false });
+      vorgang.vorgangVerwerfen(ACTOR, id);
+    } finally {
+      await sql`update bank_accounts set closed_on = null where iban = ${TAGESGELD}`;
+    }
+  });
+
   it("übernimmt nur Konten, die die Bank zum Abruf gemeldet hat, und lässt die Verbindung sonst, wie sie war", async () => {
     const { id } = await bisZurWahl("2026-10-25");
     await expect(vorgang.vorgangFortsetzen(ACTOR, id, { konten: ["DE89370400440532013000"] })).rejects.toThrow(
@@ -241,5 +252,22 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
     const [lauf] = await sql`select ergebnis, meldung from abruf_laeufe order by id desc limit 1`;
     expect(lauf!.ergebnis).toBe("teilweise");
     expect(lauf!.meldung).toMatch(/^Lücke: /);
+  });
+
+  it("nennt ein stillgelegtes Konto nicht unter „Nicht mehr abgerufen“ (#2899)", async () => {
+    // Der Test davor hat das Tagesgeld abgewählt: wieder aufnehmen, dann stilllegen und abwählen
+    const { id: wieder } = await bisZurWahl("2026-10-27");
+    await vorgang.vorgangFortsetzen(ACTOR, wieder, { konten: [GIRO, TAGESGELD] });
+    expect(await ibans()).toEqual([GIRO, TAGESGELD]);
+    await sql`update bank_accounts set closed_on = '2099-12-31' where iban = ${TAGESGELD}`;
+    try {
+      const { id } = await bisZurWahl("2026-10-28");
+      const fertig = await vorgang.vorgangFortsetzen(ACTOR, id, { konten: [GIRO] });
+      expect(fertig).toMatchObject({ art: "fertig", ok: true });
+      expect(JSON.stringify(fertig)).not.toContain("Nicht mehr abgerufen");
+      expect(await ibans()).toEqual([GIRO]);
+    } finally {
+      await sql`update bank_accounts set closed_on = null where iban = ${TAGESGELD}`;
+    }
   });
 });

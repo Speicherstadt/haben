@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { type VividClient, type VividClientOptions, vividAbruf, vividClient, vividEventOf, VIVID_PROVIDER, vividZugangAbgelehnt } from "@haben/import";
-import { eq, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { abgedecktBis } from "./andere-importe.ts";
+import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { BankError } from "./bank-error.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { storeBatch } from "./import-batch.ts";
@@ -91,10 +92,7 @@ async function vividAbrufenMitVerbindung(
   const update = (values: Partial<typeof schema.vividConnections.$inferInsert>) =>
     withActor(actor, (tx) => tx.update(schema.vividConnections).set(values).where(eq(schema.vividConnections.id, id)));
   const api = vividClientFor(decrypt(connection.ciphertext).toString("utf8"));
-  // Ausgeschlossene Konten (#462) gehören nicht zu dieser Firma: kein Abruf, die anderen laufen weiter
-  const excluded = new Set(
-    (await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(isNotNull(schema.bankAccounts.excludedAt))).map((r) => r.id),
-  );
+  const ohneAbruf = await kontenOhneAbruf();
   const accounts = [...connection.accounts];
   const hinweise: string[] = [];
   const konflikte: string[] = [];
@@ -105,7 +103,7 @@ async function vividAbrufenMitVerbindung(
   try {
     const bekannt = new Map((await api.accounts()).map((a) => [a.id, a]));
     for (const [i, account] of accounts.entries()) {
-      if (excluded.has(account.bankAccountId)) continue;
+      if (ohneAbruf.has(account.bankAccountId)) continue;
       const konto = bekannt.get(account.uid);
       if (!konto) {
         konflikte.push(`${account.name}: Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar).`);

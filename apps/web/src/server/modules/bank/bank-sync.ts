@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { EnableBankingApiError, enableBankingStatement } from "@haben/import";
-import { and, eq, gt, isNotNull } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { BankError } from "./bank-error.ts";
 import { storeStatement, type ImportResult } from "./statement-import.ts";
 import { storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
+import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { fremdwaehrung, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
 import { freigegebeneKonten, type Gespeichert, kontenSpeichern, kontenZurWahl, offeneWahlErsetzen, wahlPruefen } from "./eb-kontenwahl.ts";
 import { kontokennung } from "./kontokennung.ts";
@@ -237,14 +238,11 @@ async function syncConnectionMitVerbindung(
   const api = await client();
   const result: SyncResult = { added: 0, accounts: [], error: null };
   const stand = new Map<string, Partial<BankConnectionAccount>>();
-  // Ausgeschlossene Konten (#462) gehören nicht zu dieser Firma: kein Abruf, die Verbindung läuft für die anderen weiter
-  const excluded = new Set(
-    (await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(isNotNull(schema.bankAccounts.excludedAt))).map((r) => r.id),
-  );
+  const ohneAbruf = await kontenOhneAbruf();
   const konflikte: string[] = [];
   try {
     for (const account of connection.accounts) {
-      if (excluded.has(account.bankAccountId)) continue;
+      if (ohneAbruf.has(account.bankAccountId)) continue;
       const { from, fallback } = await syncStart(account, today);
       let dateFrom = from;
       let transactions;
