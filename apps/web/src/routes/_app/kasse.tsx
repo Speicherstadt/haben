@@ -113,6 +113,7 @@ function CashPage() {
         <div className="card">
           <div className="kpi-label">Bestand heute</div>
           <div className="kpi-value">{formatEuro(data.current)}</div>
+          <UngebuchteBelege anzahl={data.unbookedDocuments} />
         </div>
         <div className="card">
           <div className="kpi-label">Bestand {zeitraum}</div>
@@ -138,6 +139,20 @@ function CashPage() {
         <CashList data={data} onNotice={setNotice} />
       </div>
     </>
+  );
+}
+
+/** Ein bar bezahlter Beleg steht erst nach dem Buchen im Kassenbuch; bis dahin ist der Bestand höher als das Geld in der Kasse */
+function UngebuchteBelege({ anzahl }: { anzahl: number }) {
+  if (anzahl === 0) return null;
+  return (
+    <div className="small muted">
+      Ohne{" "}
+      <Link to="/belege" search={{ status: "pruefen" }}>
+        {anzahl === 1 ? "1 bar bezahlten Beleg" : `${anzahl} bar bezahlte Belege`}
+      </Link>
+      , {anzahl === 1 ? "der" : "die"} noch nicht gebucht {anzahl === 1 ? "ist" : "sind"}
+    </div>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   createCashIncome,
   reverseCashEntry,
 } from "../modules/bank/index.ts";
+import { countDocuments } from "../modules/belege/index.ts";
 import { kleinunternehmerStand, listGbrPartners } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
@@ -26,6 +27,8 @@ export const getCashBook = createServerFn({ method: "GET" })
       gbrPartners: book.rechtsform === "gbr" ? await listGbrPartners() : null,
       openInvoices: await cashInvoiceCandidates(),
       today: today(),
+      /** Bar bezahlt, aber noch nicht gebucht: Das Geld ist schon ausgegeben, im Kassenbuch fehlt die Zeile */
+      unbookedDocuments: await countDocuments({ status: "neu", payment: "kasse" }),
       /** Steuer einer Bareinnahme ohne Rechnung: Das Formular bietet an, was der Server für den Monat der Bareinnahme annimmt */
       kleinunternehmer: await kleinunternehmerStand(),
     };

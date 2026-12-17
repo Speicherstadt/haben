@@ -70,7 +70,7 @@ Verkaufst du bar an Privatkunden, etwa am Marktstand, brauchst du keine Rechnung
 
 Bucht die [Eröffnung aus dem DATEV-Stapel](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) (GmbH, UG) einen Kassenbestand, ist er der Anfangsbestand im Kassenbuch; erfasse ihn nicht zusätzlich als Einlage.
 
-Zähle die Kasse regelmäßig und vergleiche mit **Bestand heute**. Weicht etwas ab, klärst du es mit einer Einlage oder Entnahme samt Text.
+Zähle die Kasse regelmäßig und vergleiche mit **Bestand heute**. Steht dort ein Hinweis auf bar bezahlte Belege, die noch nicht gebucht sind, buche sie zuerst, denn erst dann stehen sie im Kassenbuch. Weicht danach noch etwas ab, suche die Ursache und trage eine fehlende Bewegung mit ihrem tatsächlichen Datum nach. Bleibt eine Differenz, buche sie nicht als Einlage oder Entnahme: Das verdeckt den Fehlbetrag oder Überschuss. Halte sie schriftlich fest und kläre die Buchung mit der Steuerberatung. Wie oft du zählst und wer die Kasse führt, gehört in die [Verfahrensdokumentation](verfahrensdokumentation.md#angaben-zum-betrieb).
 
 ## Auswertungen
 

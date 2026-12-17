@@ -87,6 +87,24 @@ test("Kassenbuch: Einlage, Entnahme über Bestand abgelehnt, Storno", async () =
   await expect(liste).not.toContainText("erfasst am");
 });
 
+test("Kasse: nennt bar bezahlte Belege, die noch nicht gebucht sind, und führt zu ihnen (#3363)", async () => {
+  const hinweis = page.getByRole("link", { name: "1 bar bezahlten Beleg", exact: true });
+  await go("/kasse");
+  await expect(hinweis).toHaveCount(0);
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    const [beleg] = await sql<{ id: string }[]>`insert into documents (filename, mime_type, size, sha256, supplier_name, payment)
+      values ('parkschein.pdf', 'application/pdf', 1, 'e2e-kasse-ungebucht', 'Parkhaus Altstadt', 'kasse') returning id`;
+    await go("/kasse");
+    await hinweis.click();
+    await expect(page).toHaveURL(/\/belege\?status=pruefen/);
+    await expect(page.getByText("Parkhaus Altstadt").first()).toBeVisible();
+    await sql`delete from documents where id = ${beleg!.id}`;
+  } finally {
+    await sql.end();
+  }
+});
+
 test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als PDF und CSV (#3363)", async () => {
   await go("/kasse?jahr=2025&zeitraum=m12");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kassenbuch Dezember 2025");
