@@ -28,6 +28,8 @@ Rechts im Kopf wählst du das Jahr. Über den Kennzahlen steht in einem Satz das
 
 Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nicht wann eine Rechnung geschrieben oder ein Beleg gebucht wurde. Gerechnet wird wie bei DATEV aus den Buchungen im Journal; eine Rechnung bzw. ein Beleg auf Ziel zählt mit jeder Zahlung anteilig ([Abgleich im Journal](buchhaltung.md#abgleich-im-journal)).
 
+Die [Kostenstellen nach EÜR-Datum](buchhaltung.md#kostenstellen) ordnen auch Umsatz- und Vorsteuer aus Rechnungen und Belegen ihrer Kostenstelle zu; die EÜR-Summen bleiben gleich.
+
 ### Was zählt
 
 | Quelle | Datum | EÜR-Position |
