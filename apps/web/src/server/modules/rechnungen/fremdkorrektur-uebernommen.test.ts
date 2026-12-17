@@ -192,6 +192,27 @@ describe.skipIf(!testDatabaseUrl)("Korrektur aus dem Fremdsystem übernehmen (Po
     ]);
   }, 60_000);
 
+  /** Zahlungseingang am Bankkonto für die Zuordnung im Bankabgleich */
+  async function zahlung(betrag: number, datum: string): Promise<string> {
+    const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft') returning id`;
+    const [imp] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'zahlung.csv', ${"a".repeat(64)}, 'swan', 1, 0) returning id`;
+    const [zeile] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
+      values (${konto!.id}, ${imp!.id}, ${datum}, ${betrag}, 'Musterkunde GmbH', 'zahlung') returning id`;
+    return zeile!.id as string;
+  }
+
+  it("bezahlte Rechnung: der Rest geht als Korrektur, ohne Storno-Meldung im Vorschlag, wie beim Festschreiben (Ist)", async () => {
+    const contactId = await firma("SKR03", "ist");
+    const { id: rechnungId } = await rechnungUebernehmen(contactId);
+    await bank.allocate(actor, { kind: "invoice", transactionId: await zahlung(11_900, "2026-10-05"), invoiceId: rechnungId, amount: 11_900 });
+    await uebernehmen(await gutschrift("SHOP-G-0077", "2026-10-09", [artikel("Artikel B", 5_000)]));
+    const rest = await gutschrift("SHOP-G-0078", "2026-10-12", [artikel("Artikel A", 5_000)]);
+    expect((await foreign.foreignInvoiceProposal(datei(rest, "rest.pdf"))).korrigiert).toMatchObject({ vorher: 5_950, danach: 0, problem: null });
+    const { id } = await uebernehmen(rest);
+    expect(await sql`select gross from invoices where id = ${id}`).toEqual([{ gross: -5_950 }]);
+  }, 60_000);
+
   it("übernimmt Käufer, Bestell- und Auftragsnummer der Rechnung, auch nach einer Änderung am Kontakt; den Verwendungszweck nicht (#2554)", async () => {
     const contactId = await firma("SKR03", "ist");
     const proposal = await foreign.foreignInvoiceProposal(datei(rechnungPdf, "SHOP-1042.pdf"));
