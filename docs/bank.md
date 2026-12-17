@@ -71,7 +71,7 @@ Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das
 ### Welche Umsätze abgerufen werden
 
 - **Neues Konto:** ab dem 1. Januar des laufenden Jahres oder ab dem Tag unter **Umsätze abrufen ab**. Manche Banken geben nur etwa 90 Tage zurück; dann holt Haben die letzten 89 Tage, nie aber Tage vor dem gewählten. Ältere Umsätze importierst du als Datei.
-- **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz ([Datei und Abruf mischen](#datei-und-abruf-mischen)). Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
+- **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz, höchstens aber heute ([Datei und Abruf mischen](#datei-und-abruf-mischen)); Umsätze mit einem Datum nach heute meldet der Dateiimport als Hinweis. Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
 - **Folgeabrufe** beginnen sieben Tage vor dem letzten Abruf, damit spät gebuchte Umsätze ankommen; schon abgerufene erkennt Haben wieder. Eine Datei verschiebt den Beginn nur, wenn sie lückenlos an den letzten Abruf anschließt ([Datei und Abruf mischen](#datei-und-abruf-mischen)).
 - **Zustimmung erneuert:** Der Abruf macht dort weiter, wo er aufgehört hat; **Umsätze abrufen ab** gilt nur für Konten, die noch nie abgerufen wurden.
 - **Vorgemerkte Umsätze** kommen erst, wenn die Bank sie bucht; stornierte und abgelehnte nie.

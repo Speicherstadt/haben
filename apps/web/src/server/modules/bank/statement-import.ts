@@ -27,6 +27,8 @@ import { quellenHinweis } from "./quellen.ts";
 import { normalizeIban } from "./accounts.ts";
 import { dateiVorAbruf, stichtagAmKonto, type AbrufAusgelassen, type DateiStichtagModus } from "./datei-stichtag.ts";
 import { dateiNachVonHand, letzterEintragVonHand, type VonHandAusgelassen } from "./datei-von-hand.ts";
+import { futureDateHint } from "./import-hinweis.ts";
+import { today } from "../../today.ts";
 
 /** Eine CSV, die keiner bekannten Bank gehört; die Seite bietet dann die Spaltenzuordnung an (#1275) */
 export class UnbekannteCsvError extends BankError {}
@@ -62,6 +64,8 @@ export async function importStatement(
     if (error instanceof StatementParseError) throw new BankError(`${file.filename}: ${error.message}`);
     throw error;
   }
+  const hinweis = futureDateHint(statement.transactions, today());
+  if (hinweis) statement = { ...statement, warnings: [...statement.warnings, hinweis] };
   return withActor(actor, (tx) => storeStatement(tx, statement, { filename: file.filename, sha256: sha256Of(file.bytes) }, accountId, stichtagModus));
 }
 
