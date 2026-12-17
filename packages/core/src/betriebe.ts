@@ -1,4 +1,6 @@
+import type { BasisPoints } from "./money.ts";
 import { isEinzelunternehmen, type Rechtsform } from "./rechtsform.ts";
+import { abziehbarerAnteil } from "./vorsteuerabzug.ts";
 
 /*
  * Mehrere Betriebe eines Einzelunternehmers (#484): Ein Betrieb ist eine Eigenschaft der KOST1-Kostenstelle, deren Kennung
@@ -44,4 +46,15 @@ export const GRUPPE_OHNE_KOST1 = "ohneKost1";
 export function betriebeGruppe(code: string | null, betriebJeKennung: ReadonlyMap<string, string>): BetriebeGruppe {
   if (code === null) return GRUPPE_OHNE_KOST1;
   return betriebJeKennung.get(code) ?? GRUPPE_OHNE_BETRIEB;
+}
+
+/**
+ * Vorsteuerabzug einer Position nach ihrem Betrieb (§ 15 Abs. 2 und 4 UStG, #484): Kleinunternehmer nie, sonst die Angabe
+ * des Betriebs, ohne sie die der Firmendaten. Ohne Betrieb (null) gilt die Firma.
+ */
+export function vorsteuerVorgabe(
+  firma: { kleinunternehmer: boolean; ohneVorsteuerabzug: boolean },
+  betrieb: { ohneVorsteuerabzug: boolean | null } | null,
+): BasisPoints {
+  return abziehbarerAnteil({ ...firma, ohneVorsteuerabzug: betrieb?.ohneVorsteuerabzug ?? firma.ohneVorsteuerabzug }, null);
 }

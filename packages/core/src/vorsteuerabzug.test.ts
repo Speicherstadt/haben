@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abziehbarerAnteil, uebernommeneAnteile, VOLLER_ABZUG } from "./vorsteuerabzug.ts";
+import { abziehbareSteuerDesSatzes, abziehbarerAnteil, gemischterAbzug, keinGemischterAbzug, uebernommeneAnteile, VOLLER_ABZUG } from "./vorsteuerabzug.ts";
 
 describe("abziehbarerAnteil", () => {
   const regulaer = { kleinunternehmer: false, ohneVorsteuerabzug: false };
@@ -81,5 +81,40 @@ describe("uebernommeneAnteile (Beleg duplizieren, #1295)", () => {
     },
   ])("$name", ({ beleg, saetze, vorgabe, erwartet }) => {
     expect(uebernommeneAnteile(beleg, saetze, vorgabe)).toEqual(erwartet);
+  });
+});
+
+describe("gemischter Abzug eines Satzes (#484)", () => {
+  const zeile = (tax: number, vorsteuerAnteil: number | null, category = "telefon") => ({ category, tax, vorsteuerAnteil });
+  const gemischt = [zeile(760, VOLLER_ABZUG), zeile(760, 0), zeile(190, null, "privatentnahme")];
+
+  it("erkennt verschiedene Anteile der betrieblichen Zeilen, die Entnahme zählt nicht mit", () => {
+    expect(gemischterAbzug(gemischt)).toEqual({ betrieblich: 1_520, abziehbar: 760 });
+    expect(gemischterAbzug([zeile(760, 0), zeile(760, 0), zeile(190, null, "privatentnahme")])).toBeNull();
+    expect(gemischterAbzug([zeile(760, null), zeile(760, null)])).toBeNull();
+    expect(gemischterAbzug([])).toBeNull();
+  });
+
+  it("lehnt Zeilen mit und ohne festgehaltenen Anteil und Teilanteile im selben Satz ab", () => {
+    expect(() => gemischterAbzug([zeile(760, VOLLER_ABZUG), zeile(760, null)])).toThrow(RangeError);
+    expect(() => gemischterAbzug([zeile(760, 5_000), zeile(760, 0)])).toThrow(RangeError);
+  });
+
+  it("zieht je Zeile ab: ganze Steuer = abziehbarer Teil, Teilbetrag anteilig gerundet, Gutschrift gespiegelt", () => {
+    expect(abziehbareSteuerDesSatzes(1_520, VOLLER_ABZUG, gemischt)).toBe(760);
+    // Drittel der Steuer: 506,67 -> 507, Spiegelung bei negativer Steuer
+    expect(abziehbareSteuerDesSatzes(507, VOLLER_ABZUG, gemischt)).toBe(254);
+    expect(abziehbareSteuerDesSatzes(-507, VOLLER_ABZUG, gemischt)).toBe(-254);
+    expect(abziehbareSteuerDesSatzes(0, VOLLER_ABZUG, [zeile(0, 0), zeile(0, VOLLER_ABZUG)])).toBe(0);
+  });
+
+  it("nimmt ohne gemischte Zeilen den Anteil am Satz wie abziehbareSteuer", () => {
+    expect(abziehbareSteuerDesSatzes(1_000, 5_000)).toBe(500);
+    expect(abziehbareSteuerDesSatzes(1_000, 5_000, [zeile(1_000, 5_000)])).toBe(500);
+  });
+
+  it("keinGemischterAbzug wirft nur bei einem gemischten Satz", () => {
+    expect(() => keinGemischterAbzug(gemischt)).toThrow(RangeError);
+    expect(() => keinGemischterAbzug([zeile(760, 0), zeile(760, 0)])).not.toThrow();
   });
 });
