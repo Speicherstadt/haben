@@ -11,21 +11,22 @@ import {
   type PostingLine,
 } from "./posting.ts";
 import { paidTaxShares, settlementTaxShares, type TaxShare } from "./steueranteile.ts";
-import { folgeKost1, kost1Negiert, kost1Teile, type Kost1Betrag } from "./steuer-kost1.ts";
+import { folgeKost1, kost1Negiert, type Kost1Betrag } from "./steuer-kost1.ts";
 import { advanceReportingPosting } from "./anzahlung-bilanz.ts";
 import { istSteuerkonto } from "./steuerkonten.ts";
 
 /*
  * KOST1 an Folgebuchungen (#484, 2a-2): Zahlung, Kasse, Kursdifferenz, Skonto und Forderungsausfall teilen Steuer und
- * Bemessungsgrundlage nach den Erlösen der Rechnung. Die Summen je Konto und Schlüssel bleiben die der Buchung ohne KOST1.
+ * Bemessungsgrundlage nach den Erlösen der Rechnung. Der Saldo (Soll minus Haben) und die Bemessungsgrundlage je Konto und Schlüssel bleiben die der Buchung ohne KOST1;
+ * bei gegenläufigen Teilen dürfen Soll und Haben einzeln wachsen.
  */
 
-type Summe = [debit: number, credit: number, basis: number];
+type Summe = [saldo: number, basis: number];
 const aggregiere = (zeilen: readonly PostingLine[]) => {
   const summen = new Map<string, Summe>();
   for (const l of zeilen) {
-    const s = summen.get(`${l.account}|${l.taxCode}`) ?? [0, 0, 0];
-    summen.set(`${l.account}|${l.taxCode}`, [s[0] + l.debit, s[1] + l.credit, s[2] + (l.basis ?? 0)]);
+    const s = summen.get(`${l.account}|${l.taxCode}`) ?? [0, 0];
+    summen.set(`${l.account}|${l.taxCode}`, [s[0] + l.debit - l.credit, s[1] + (l.basis ?? 0)]);
   }
   return summen;
 };
@@ -230,7 +231,7 @@ function zufall(seed: number) {
 }
 
 describe.each(["SKR03", "SKR04"] as const)("erzeugte Zahlungsfolgen (%s)", (kr) => {
-  it("Summe je Konto und Schlüssel wie ohne KOST1, Umsatzsteuer nicht fällig je KOST1 nach voller Zahlung 0", () => {
+  it("Saldo und Bemessungsgrundlage je Konto und Schlüssel wie ohne KOST1, Umsatzsteuer nicht fällig je KOST1 nach voller Zahlung 0", () => {
     const next = zufall(kr === "SKR03" ? 71 : 72);
     const ganz = (von: number, bis: number) => von + Math.floor(next() * (bis - von + 1));
     for (let i = 0; i < 300; i++) {
@@ -248,7 +249,9 @@ describe.each(["SKR03", "SKR04"] as const)("erzeugte Zahlungsfolgen (%s)", (kr) 
           // Erlöse je KOST1 summieren sich auf die Bemessungsgrundlage des Satzes
           let rest = r.base;
           const teile = gruppen.map((kost1, n) => {
-            const betrag = n === gruppen.length - 1 ? rest : Math.floor(rest * next());
+            // Gelegentlich ein Nachlass (negativer Erlös) auf einer Gruppe; die letzte Gruppe gleicht auf die Bemessungsgrundlage aus
+            const anteil = Math.floor(rest * next());
+            const betrag = n === gruppen.length - 1 ? rest : next() < 0.25 ? -anteil : anteil;
             rest -= betrag;
             return { kost1, betrag };
           });
@@ -259,7 +262,8 @@ describe.each(["SKR03", "SKR04"] as const)("erzeugte Zahlungsfolgen (%s)", (kr) 
       const betraege: number[] = [];
       let offen = t.gross;
       while (offen > 0) {
-        const b = ganz(0, 2) === 0 ? offen : Math.max(1, Math.floor(offen * next()));
+        const klein = next() < 0.3; // Cent-Beträge als Zwischenzahlung
+        const b = ganz(0, 2) === 0 ? offen : klein ? Math.min(offen, ganz(1, 5)) : Math.max(1, Math.floor(offen * next()));
         betraege.push(b);
         offen -= b;
       }
@@ -274,23 +278,17 @@ describe.each(["SKR03", "SKR04"] as const)("erzeugte Zahlungsfolgen (%s)", (kr) 
       );
       const stand: TaxShare[] = [];
       let erledigt = 0;
-      let zurueckgefallen = false; // Rundung des kumulierten Stands: Teil mit Gegenvorzeichen, dann ohne KOST1
       const mit: PostingLine[] = [];
       const ohne: PostingLine[] = [];
       for (const b of betraege) {
         const anteile = settlementTaxShares(t, erledigt, stand, b);
         ohne.push(...invoicePaymentPosting(t, b, kr, "ist", anteile, "regulaer"));
         const kost1 = folgeKost1(gew, stand, anteile);
-        for (const a of anteile) {
-          const roh = kost1.get(a.rate);
-          if (roh && kost1Teile(kost1, a).length !== roh.length) zurueckgefallen = true;
-        }
         mit.push(...invoicePaymentPosting(t, b, kr, "ist", anteile, "regulaer", kost1));
         stand.push(...anteile);
         erledigt += b;
       }
       expect(aggregiere(mit), fall).toEqual(aggregiere(ohne));
-      if (zurueckgefallen) continue;
       const unf = new Set<string>(Object.values(ACCOUNTS[kr].ustNichtFaellig));
       const saldo = new Map<string, number>();
       for (const l of [...rechnung, ...mit].filter((z) => unf.has(z.account))) {

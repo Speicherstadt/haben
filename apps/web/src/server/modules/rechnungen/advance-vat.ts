@@ -131,7 +131,7 @@ export async function withAdvanceVatChange<T>(
     if (!changes.length && !balanceChanges.length) continue;
     const books = await openBooks(tx);
     // KOST1 der Steuer und Meldebasis folgt den Erlösen der Rechnung (#484); bis dahin Gebuchtes ist der Stand davor
-    const gewichte = erloese && erloese.size > 0 ? erloese : await rechnungKost1Gewichte(tx, original.id);
+    const gewichte = erloese && erloese.size > 0 && original.id === invoiceId ? erloese : await rechnungKost1Gewichte(tx, original.id);
     const stand: TaxShare[] = before[i]!.postingChanges.flatMap((change) => change.shares);
     for (const { date, shares } of changes) {
       const kost1 = gewichte.size > 0 ? folgeKost1(gewichte, stand, shares) : undefined;
