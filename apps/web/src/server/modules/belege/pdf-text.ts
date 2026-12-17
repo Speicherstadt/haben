@@ -12,12 +12,12 @@ export type PdfToText = (pdf: Uint8Array) => Promise<TextLine[] | null>;
 export const pdfTextLines: PdfToText = async (pdf) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
-      const info = await reader.info(source, { signal });
+      const pageCount = await reader.pageCount(source, { signal });
       const lines: TextLine[] = [];
       // let: Textmenge schon beim Lesen begrenzen.
       let bytes = 0;
       // let: Seiten nacheinander lesen, damit nach einem Abbruch keine weiteren Aufträge warten.
-      for (let page = 1; page <= Math.min(info.pages, MAX_PAGES); page++) {
+      for (let page = 1; page <= Math.min(pageCount, MAX_PAGES); page++) {
         const data = await reader.pageText(source, page, { signal });
         // Ohne vollständige Angaben könnten Gegenhinweise auf den Empfänger fehlen.
         if (data.truncated) return null;
