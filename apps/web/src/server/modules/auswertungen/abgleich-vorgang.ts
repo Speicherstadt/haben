@@ -13,7 +13,7 @@ import {
 } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { belegZeilen, positionenJeBeleg } from "../belege/index.ts";
+import { belegZeilen, kostenstellenDerPositionen, positionenJeBeleg } from "../belege/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { zahlungenWieHeute } from "../umsatzsteuer/index.ts";
@@ -119,6 +119,12 @@ async function belege(year: number, q: Db | Tx, rechtsform: Rechtsform): Promise
     rows.map((r) => r.doc.id),
     q,
   );
+  // Ohne die Kennungen sähen zwei Positionen derselben Kategorie wie eine Kontierung aus; ein gemischter Satz läge dann nicht vor
+  const kostenstellen = await kostenstellenDerPositionen(
+    q,
+    rows.flatMap((r) => positionen.get(r.doc.id) ?? []),
+    false,
+  );
   const result: VorgangZeile[] = [];
   for (const r of rows) {
     // Ein früheres Konto zählt wie sein heutiges (kontenaenderungen.ts): Erwartet wird mit den Konten der neuesten Ausgabe
@@ -137,6 +143,7 @@ async function belege(year: number, q: Db | Tx, rechtsform: Rechtsform): Promise
           { kontenrahmen: r.kontenrahmen as Kontenrahmen, rechtsform },
           r.doc.vorsteuerAbzug,
           eigene,
+          kostenstellen,
         );
       erwartet = zeilenFuer(r.doc);
       // Vor #930 gebucht, mit Leistungszeitraum aus 0.9 (#879): Die Vorsteuer steht im Belegmonat statt auf dem Zwischenkonto

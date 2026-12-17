@@ -1,4 +1,4 @@
-import { gespeicherterAnteil } from "@haben/core";
+import { gemischterAbzug, gespeicherterAnteil } from "@haben/core";
 import { z } from "zod";
 import {
   abrechnungPrivatteil,
@@ -9,9 +9,11 @@ import {
   getDocument,
   inVorlageLautKi,
   listDocuments,
+  betriebeDerPositionen,
   privatteil,
   wirksameVorsteuer,
 } from "../belege/index.ts";
+import { db } from "../../db/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
@@ -27,6 +29,8 @@ type Link = (path: string) => string;
 const euro = (cents: number) => Math.round(cents) / 100;
 /** Basispunkte als Prozent: 1900 → 19 */
 const prozent = (basisPoints: number) => basisPoints / 100;
+/** Ohne Anteil am Satz oder Beleg (gemischter Abzug, #484) null */
+const anteilProzent = (basisPoints: number | null) => (basisPoints === null ? null : prozent(basisPoints));
 /** Leere Texte am Beleg sind „nicht angegeben“, nicht der leere Wert */
 const text = (value: string) => value || null;
 
@@ -82,8 +86,12 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   const inEuro = amounts.length > 0 && (d.currency === "EUR" || d.exchangeRate !== null);
   const fremd = d.currency !== "EUR";
   // Der Anteil, mit dem Haben bucht oder gebucht hat: offen wie beim Buchen, gebucht wie gespeichert
-  const wirksam = wirksameVorsteuer(company, d, amounts, positionen);
-  const anteilBeleg = d.lockedAt ? gespeicherterAnteil(d) : wirksam.vorsteuerAnteil;
+  const betriebe = await betriebeDerPositionen(db, positionen, company);
+  const wirksam = wirksameVorsteuer(company, d, amounts, positionen, betriebe);
+  // Ein Satz mit Positionen mit und ohne Abzug (#484) hat keinen Anteil am Satz und, wenn ein Satz so ist, auch keinen am Beleg:
+  // die Anteile stehen an den Positionen
+  const gemischt = (rate: number) => gemischterAbzug(positionen, rate) !== null;
+  const anteilBeleg = d.lockedAt ? (amounts.some((a) => gemischt(a.taxRate)) ? null : gespeicherterAnteil(d)) : wirksam.vorsteuerAnteil;
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Positionen bleiben leer
   const vorlagegrundlage = d.abgelegtAm !== null || inVorlage;
   return {
@@ -109,12 +117,14 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
     netto: inEuro ? euro(d.net) : null,
     steuer: inEuro ? euro(d.tax) : null,
     brutto: inEuro ? euro(d.gross) : null,
-    vorsteueranteil: prozent(anteilBeleg),
+    vorsteueranteil: anteilProzent(anteilBeleg),
     steuersaetze: amounts.map((a, i) => ({
       satz: prozent(a.taxRate),
       netto: inEuro ? euro(a.net) : null,
       steuer: inEuro ? euro(a.tax) : null,
-      vorsteueranteil: prozent(d.lockedAt ? gespeicherterAnteil(d, a.vorsteuerAnteil) : wirksam.wirksameBetraege[i]!.vorsteuerAnteil),
+      vorsteueranteil: anteilProzent(
+        d.lockedAt ? (gemischt(a.taxRate) ? null : gespeicherterAnteil(d, a.vorsteuerAnteil)) : wirksam.wirksameBetraege[i]!.vorsteuerAnteil,
+      ),
       ...(fremd && a.originalNet !== null ? { nettoWaehrung: euro(a.originalNet), steuerWaehrung: a.originalTax === null ? null : euro(a.originalTax) } : {}),
     })),
     positionen: vorlagegrundlage
@@ -124,12 +134,13 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
           eigenesKonto: p.ownAccountId ? (eigeneKonten.get(p.ownAccountId) ?? null) : null,
           beschreibung: text(p.description ?? ""),
           satz: prozent(p.taxRate),
+          vorsteueranteil: anteilProzent((d.lockedAt ? p.vorsteuerAnteil : wirksam.anteile.get(p)) ?? null),
           netto: inEuro ? euro(p.net) : null,
           steuer: inEuro ? euro(p.tax) : null,
           ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
         })),
     privatanteil: privatanteil(privat, inEuro),
-    offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, company),
+    offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, { ...company, betriebe }),
     link: link(`/belege/${id}`),
   };
 }
