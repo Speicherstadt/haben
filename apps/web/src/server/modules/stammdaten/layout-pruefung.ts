@@ -119,8 +119,7 @@ export async function checkLayout(
       if (probleme.length >= 3) break;
       continue;
     }
-    const { draft } = beispiel.data as { draft?: string };
-    const seiten = await layoutSeiten(pdf, draft).catch(() => {
+    const seiten = await layoutSeiten(pdf).catch(() => {
       throw new LayoutError("Das gesetzte PDF ließ sich nicht lesen.");
     });
     const fehlt = fehlendeAngaben(beispiel, seiten);
