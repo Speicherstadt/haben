@@ -48,19 +48,26 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
     const warten = new Promise<void>((weiter) => {
       freigeben = weiter;
     });
-    vi.spyOn(leser, "info").mockImplementationOnce(async () => {
-      await warten;
-      return { pages: 1, sizes: [{ width: 595, height: 842 }] };
+    const davor = leser.info({
+      key: "blockiert",
+      load: async () => {
+        await warten;
+        return textPdf(["Davor"]);
+      },
     });
+    const info = vi.spyOn(leser, "info");
     const bild = vi.spyOn(leser, "pageImage");
     const lauf = pdfToPageImages(textPdf(["Test"]), 1);
+    const laden = vi.spyOn(info.mock.calls[0]![0], "load");
     zeitlimit.abort();
     try {
       await expect(lauf).rejects.toMatchObject({ reason: "pdf-zeitueberschreitung" });
     } finally {
       freigeben();
+      await davor;
     }
-    await new Promise((weiter) => setTimeout(weiter, 0));
+    await leser.info({ key: "danach", load: () => textPdf(["Danach"]) });
+    expect(laden).not.toHaveBeenCalled();
     expect(bild).not.toHaveBeenCalled();
   });
 

@@ -29,6 +29,7 @@ function zaehlend(scheitern: Record<string, string | undefined> = {}) {
       return { pages: 3, sizes: [{ width: 595, height: 842 }] };
     },
     async pageImage({ key }, page, width) {
+      if (typeof width !== "number") throw new Error("Die Belegansicht gibt die Breite in Pixeln vor.");
       aufrufe.push(`bild:${key}:${page}:${width}`);
       if (scheitern[key]) return pdfFehler(scheitern[key]);
       return { bytes: new Uint8Array([...PNG, page]), type: "image/png", width, height: width };
@@ -139,9 +140,9 @@ describe("Seiten eines PDF-Belegs: was der Leser schon gelesen hat, bleibt (#215
       info: () => Promise.reject(new Error("unbenutzt")),
       pageText: () => Promise.reject(new Error("unbenutzt")),
       search: () => Promise.reject(new Error("unbenutzt")),
-      async pageImage(_quelle, page, width) {
+      async pageImage(_quelle, page) {
         gerechnet.push(page);
-        return { bytes: new Uint8Array(24 * 1024 * 1024), type: "image/png", width, height: width };
+        return { bytes: new Uint8Array(24 * 1024 * 1024), type: "image/png", width: 10, height: 10 };
       },
     })("test");
     await seiten.bild("a", laden, 1, 600);

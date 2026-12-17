@@ -137,6 +137,7 @@ describe("Rechte der Rollen", () => {
   it("die Steuerberatung sieht nur ihre Seiten, keine zum Anlegen oder Einstellen", () => {
     for (const path of [
       "/steuerberatung",
+      "/seiten/betreiber-1",
       "/auswertungen",
       "/auswertungen/bwa",
       "/auswertungen/liquiditaet",
@@ -160,6 +161,7 @@ describe("Rechte der Rollen", () => {
       "/lohn",
       "/darlehen",
       "/konten/abc",
+      "/seiten/0b8f6a52-6d3e-4d43-9a43-3b0c5d1e2f10",
     ]) {
       expect(steuerberatungSieht(path), path).toBe(false);
     }

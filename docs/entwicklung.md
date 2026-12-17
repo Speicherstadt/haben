@@ -320,16 +320,16 @@ Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso
 
 In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 
-- **`e2e-vorlauf`** baut die App, spielt `app.spec.ts` einmal durch, sichert Build und Abzug als Artefakt `e2e-abzug` (`E2E_ABZUG_EXPORT=1`) und nutzt die übrigen Worker parallel für kurze Durchläufe.
-- **`e2e-teil`:** Parallel zu `e2e-vorlauf` laufen vier unabhängige Teile in `e2e-teil` (`belege-steuern`, `rechnungen`, `gmbh`, `importe`).
+- **`e2e-vorlauf`** baut die App, spielt `app.spec.ts` einmal durch und sichert Build und Abzug als Artefakt `e2e-abzug` (`E2E_ABZUG_EXPORT=1`), sonst nichts: `e2e-mit-daten` wartet darauf.
+- **`e2e-teil`:** Parallel zu `e2e-vorlauf` laufen die unabhängigen Teile in `e2e-teil` (`belege-steuern`, `rechnungen`, `gmbh`, `importe`, `abrufe`).
 - **`e2e-mit-daten`:** Nach `e2e-vorlauf` starten die drei `e2e-mit-daten`-Jobs (`mit-daten`, `mit-daten-2`, `mit-daten-3`) mit Build und Abzug aus `e2e-vorlauf` (`E2E_ABZUG=1`, ohne zweiten Build und ohne `app.spec.ts`).
 
 `E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
 `e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit `e2e-abzug`) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
-- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in die kürzeste Gruppe in `playwright.config.ts`, ein neuer Durchlauf in den kürzesten Teil, sonst schlägt `e2e-teile.test.ts` fehl; ein neuer Teil auch in die Matrix in `ci.yml`.
-- **Ziel:** jeder E2E-Job unter 5 Minuten; ab 4:30 warnt der Lauf, die Dauer steht in der Zusammenfassung des Jobs. Wird ein Teil zu lang, zuerst eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`), erst dann einen Teil ergänzen.
+- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in die kürzeste Gruppe in `playwright.config.ts`, ein neuer Durchlauf in den kürzesten Teil, nie in `vorlauf`, sonst schlägt `e2e-teile.test.ts` fehl; ein neuer Teil auch in die Matrix in `ci.yml`.
+- **Ziel:** jeder E2E-Job unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt, denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker. Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`), oder eine Datei von `mit-daten` in eine kürzere Gruppe legen. Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
 - **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
 
 Die E2E-Jobs der CI laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/ci-image/Containerfile`: Playwright-Image mit Chromium, dazu Bun, `pdftotext` und `psql`). Der Tag besteht aus der Playwright-Version und einem Hash über Containerfile und Bun-Version (`.github/ci-image/tag.sh`). Der Workflow `ci-image.yml` baut es nach einer Änderung daran auf `main` oder von Hand; bis dahin, also auch im Pull Request, der Playwright oder Bun hebt, laufen die Jobs ohne Container und holen Browser und Pakete selbst.

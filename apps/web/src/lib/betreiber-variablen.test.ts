@@ -6,7 +6,7 @@ it("hält die zugesagten Farben und Rundungen in der Installationsanleitung und 
   const tabelle = doku.split("| Einsatz | Zusammengehörige Variablen |")[1]!.split("\n\n")[0]!;
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   const farben =
-    /^--(ink|muted|ground|surface|line(?:-soft|-strong)?$|hover|control-border|nav-control-border|accent|link|brand|nav-ink|warn|info|danger|ausgelesen|fund)(-|$)/;
+    /^--(ink|muted|ground|surface|line(?:-soft|-strong)?$|hover|control-border|nav-control-border|accent|link|brand|nav-ink|warn|info|danger|extracted|finding)(-|$)/;
   const variablen = Array.from(css.matchAll(/(--[\w-]+)\s*:/g), (m) => m[1]!).filter(
     (name) => farben.test(name) || name === "--nav" || name === "--nav-active",
   );
