@@ -84,7 +84,7 @@ An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochla
 
 ## KI-Auslesung über OpenAI-kompatible Schnittstelle
 
-Optional und statt Anthropic. Haben spricht jeden Dienst an, der die OpenAI-Schnittstelle `POST /v1/chat/completions` anbietet:
+Optional und statt Anthropic. Haben spricht jeden Dienst an, der die OpenAI-Schnittstelle `POST /v1/chat/completions` anbietet. Den Zugang kannst du auch unter **Einstellungen › KI-Assistenten und API** eintragen, solange die Umgebung keinen Anbieter vorgibt ([Erste Schritte](einrichtung.md#ki-auslesung-von-belegen)):
 
 - **Selbst betrieben:** etwa mit [Ollama](https://docs.ollama.com/api/openai-compatibility), LM Studio, vLLM oder Docker Model Runner (`docker model run`). Ein schon laufender Dienst genügt; einen Modell-Container bringt Haben nicht mit.
 - **In der Cloud:** etwa [OpenRouter](https://openrouter.ai/docs/quickstart), OpenAI oder ein anderer Anbieter mit OpenAI-kompatibler API.

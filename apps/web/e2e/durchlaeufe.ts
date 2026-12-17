@@ -102,6 +102,15 @@ export const DURCHLAEUFE = {
   "rechnungen-positionen": 73,
   // Mehrere Betriebe eines Einzelunternehmers (#484): Rechtsform und Betriebe sind ab der ersten Buchung Sache der Firma, deshalb eigene Firma
   betriebe: 74,
+  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote und gmbh (das nur noch einrichtet),
+  // damit keiner allein seinen Teil bestimmt (e2e/dauern.ts)
+  "belege-steuern-positionen": 75,
+  "belege-steuern-vorsteuer": 76,
+  "belege-steuern-anlagen": 77,
+  "rechnungen-abrechnung": 78,
+  "gmbh-buchhaltung": 79,
+  "gmbh-lohn": 80,
+  "belege-steuern-fremdwaehrung": 81,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -117,12 +126,19 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-einstellungen": "belege-steuern",
   "belege-steuern-steuersatz": "belege-steuern",
   "belege-steuern-handy": "belege-steuern",
+  "belege-steuern-positionen": "belege-steuern",
+  "belege-steuern-vorsteuer": "belege-steuern",
+  "belege-steuern-anlagen": "belege-steuern",
+  "belege-steuern-fremdwaehrung": "belege-steuern",
   "rechnungen-kontakte": "rechnungen",
   "rechnungen-artikel": "rechnungen",
   "rechnungen-kasse": "rechnungen",
   "rechnungen-angebote": "rechnungen",
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
+  "rechnungen-abrechnung": "rechnungen",
+  "gmbh-buchhaltung": "gmbh",
+  "gmbh-lohn": "gmbh",
 };
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
@@ -174,6 +190,10 @@ export const TEILE = {
     "belege-steuern-einstellungen",
     "belege-steuern-steuersatz",
     "belege-steuern-handy",
+    "belege-steuern-positionen",
+    "belege-steuern-vorsteuer",
+    "belege-steuern-anlagen",
+    "belege-steuern-fremdwaehrung",
   ],
   rechnungen: [
     "rechnungen",
@@ -183,9 +203,12 @@ export const TEILE = {
     "rechnungen-angebote",
     "rechnungen-verlassen",
     "rechnungen-positionen",
+    "rechnungen-abrechnung",
   ],
   gmbh: [
     "gmbh",
+    "gmbh-buchhaltung",
+    "gmbh-lohn",
     "rueckfragen",
     "belegimport",
     "bb-import",

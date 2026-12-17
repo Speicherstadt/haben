@@ -392,7 +392,7 @@ Ein noch nicht freigegebener Beleg ohne Kurs löst nur eine Warnung aus, wenn se
 | --- | --- | --- |
 | … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
 | … Zahlungseingänge im Zeitraum noch nicht zugeordnet | Warnung bei Ist, Hinweis bei Soll | Bankeingänge im Monat ohne volle Zuordnung. Bei Ist fehlt sonst Umsatzsteuer. |
-| … Belege sind noch nicht gebucht | Warnung | Ungebuchte Belege mit Belegdatum im Monat oder ganz ohne Belegdatum. |
+| … Belege sind noch nicht gebucht | Warnung | Ungebuchte Belege mit Belegdatum im Monat oder ganz ohne Belegdatum; Vorlagegrundlagen (abgelegt oder in Vorlage) zählen nicht. |
 | … Belege warten auf den Umrechnungskurs | Warnung, sperrt **Senden** | Wartende Belege, die Haben im Zeitraum buchen würde, fehlen in den Zahlen; was du tun kannst, steht unter [Fremdwährung](belege-ausland.md#fremdwährung). |
 | … Rechnungsentwürfe mit Datum im Zeitraum | Hinweis | Nicht festgeschriebene Rechnungen mit Rechnungsdatum im Monat. |
 | Regulär besteuerte Umsätze zu 0 % | Warnung | Haben meldet sie nicht. Ist es Reverse Charge, eine Leistung ins Drittland oder steuerfrei, stellst du das an der Rechnung ein. |

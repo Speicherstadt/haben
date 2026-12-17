@@ -12,7 +12,7 @@ import {
   runDueRecurring,
   updateRecurring,
 } from "../modules/rechnungen/index.ts";
-import { fastbillRecurringOrigin, sevdeskRecurringOrigin } from "../modules/archiv/index.ts";
+import { fastbillRecurringOrigin, mocoRecurringOrigin, sevdeskRecurringOrigin } from "../modules/archiv/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
@@ -64,6 +64,7 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
       ...result,
       sevdesk: await sevdeskRecurringOrigin(result.recurring.id),
       fastbill: await fastbillRecurringOrigin(result.recurring.id),
+      moco: await mocoRecurringOrigin(result.recurring.id),
       ...(await formContext()),
     };
   });

@@ -1,16 +1,12 @@
 import type { getExtractionSettings } from "../server/functions/documents.ts";
 import type { ReactNode } from "react";
+import { extractionProviderLabel } from "../lib/extraction-providers.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { MAX_TEXT_CHARS } from "../lib/belegauslesung.ts";
 
 type Settings = Awaited<ReturnType<typeof getExtractionSettings>>;
 
 export const EXTRACTION_DOCS = "https://haben.app/einrichtung.html#ki-auslesung-von-belegen";
-
-const PROVIDER = {
-  anthropic: "Anthropic (Claude, Cloud)",
-  "openai-compatible": "Eigener Dienst (OpenAI-kompatibel)",
-} as const;
 
 /**
  * Was bei PDFs an den eigenen Dienst geht, nach EXTRACTION_INPUT (#329, extraction-openai.ts › modelInput): Text der
@@ -25,8 +21,8 @@ export function pdfEingabe(input: NonNullable<Settings["input"]>, maxPages: numb
 
 /**
  * Einstellungen → KI-Assistenten und API: wer Belege ausliest. Gibt die Umgebung keinen Anbieter vor, steht unter der
- * Anzeige das Formular für den Anthropic-Schlüssel (`children`, ExtractionKeyForm); die Seite reicht es herein, damit die
- * Karte ohne Serverfunktionen ladbar bleibt (ExtractionCard.test.ts).
+ * Anzeige das Formular für den Zugang (`children`, ExtractionKeyForm); die Seite reicht es herein, damit die Karte ohne
+ * Serverfunktionen ladbar bleibt (ExtractionCard.test.ts).
  */
 export function ExtractionCard({ settings, children }: { settings: Settings; children?: ReactNode }) {
   const docs = <NewTabLink href={EXTRACTION_DOCS}>Belegauslesung einrichten</NewTabLink>;
@@ -38,7 +34,7 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
         eine OpenAI-kompatible Schnittstelle, selbst betrieben mit Ollama, LM Studio oder vLLM oder als Dienst wie OpenRouter. Die Felder bleiben „Zu prüfen“,
         bis du sie bestätigst.{" "}
         {settings.keyEditable
-          ? "Claude richtest du hier mit einem eigenen Schlüssel der Anthropic-API ein, einen anderen Dienst über Umgebungsvariablen auf dem Server."
+          ? "Anthropic, OpenAI, OpenRouter, Ollama und einen eigenen OpenAI-kompatiblen Dienst richtest du hier mit Adresse, Modell und Schlüssel ein."
           : "Eingestellt ist die Auslesung über Umgebungsvariablen auf dem Server."}
       </p>
       {settings.provider === null ? (
@@ -47,7 +43,7 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
         <>
           <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
             <dt className="muted">Anbieter</dt>
-            <dd style={{ margin: 0 }}>{PROVIDER[settings.provider]}</dd>
+            <dd style={{ margin: 0 }}>{extractionProviderLabel(settings.providerKind ?? settings.provider)}</dd>
             {settings.provider === "anthropic" && (
               <>
                 <dt className="muted">Schlüssel</dt>
@@ -75,7 +71,9 @@ export function ExtractionCard({ settings, children }: { settings: Settings; chi
           </dl>
           <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
             {settings.provider === "openai-compatible"
-              ? "Belege gehen nur an diesen Dienst. Ist er nicht erreichbar oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nicht auf einen anderen Anbieter aus."
+              ? settings.providerKind === "openrouter"
+                ? "Belege gehen an OpenRouter und an den Anbieter des gewählten Modells. Ist der Dienst nicht erreichbar oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nicht auf einen anderen Anbieter aus."
+                : "Belege gehen nur an diesen Dienst. Ist er nicht erreichbar oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nicht auf einen anderen Anbieter aus."
               : "Belege gehen an die Anthropic-API."}{" "}
             {docs}
           </p>

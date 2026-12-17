@@ -17,6 +17,7 @@ export {
   periodProblem,
   saveFrequency,
   saveFrequencyIn,
+  voranmeldungDesTags,
   type FrequencyOverview,
 } from "./zeitraum.ts";
 export { computedValues, createCorrection, recentSentReturns, returnsForPeriod, saveDraft, submissionsFor, submitReturn } from "./vat.ts";

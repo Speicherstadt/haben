@@ -222,7 +222,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     // Ohne übernommene Rechnung: kein Storno, nur der Hinweis auf die Gutschrift
     const ohne = await foreign.foreignInvoiceProposal(datei(stornoPdf, "2026-035.pdf"));
     expect(ohne.cancels).toBeNull();
-    expect(ohne.warnings).toEqual(["Das ist eine Gutschrift zu 2026-034; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht."]);
+    expect(ohne.warnings).toEqual([
+      "Das ist ein Storno oder eine Korrektur zu 2026-034; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht. Ob Haben sie als Korrektur zu einer Rechnung vor dem Start übernimmt, zeigt das Formular unter „Zu übernehmen“.",
+    ]);
 
     const { id: rechnungId } = await rechnungUebernehmen(contactId);
     // Ein Teilstorno erkennt der Vorschlag, meldet aber schon beim Einlesen, dass Haben es nicht übernimmt
