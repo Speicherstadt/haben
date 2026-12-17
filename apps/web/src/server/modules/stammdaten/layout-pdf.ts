@@ -1,4 +1,4 @@
-import { type Line, type PageText, readingBlocks, textColumns } from "@speicherstadt/pdf";
+import { type Line, type PageText, readingBlocks } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -8,18 +8,8 @@ function lesereihenfolgen(seite: PageText): string {
   const text = ({ words }: Line) => words.map((wort) => wort.text).join(" ");
   const inhalt = seite.lines.map(text).join("\n");
   const varianten = new Set([inhalt]);
-  const { blocks } = readingBlocks(seite);
-  for (const [i, { columns, rows }] of blocks.entries()) {
-    // Eine letzte Adresszeile über zwei Zellen einer einzelnen Rechnungsposition sieht wie eine Überschrift aus.
-    // Prüfe die Spalten dann auch ohne die darunterliegende Rechnung.
-    const ende = blocks[i + 1];
-    const rechnung = blocks[i + 2];
-    const variantenSpalten = [...columns];
-    if (columns.length > 1 && ende?.rows.length === 1 && ende.columns.length === 1 && rechnung?.rows.length === 1 && rechnung.columns.length > 1) {
-      const lines = [...rows, ...ende.rows].flatMap(({ cells }) => cells.map(({ line }) => line));
-      variantenSpalten.push(...textColumns({ ...seite, lines }).columns);
-    }
-    for (const { lines } of variantenSpalten) {
+  for (const { columns } of readingBlocks(seite).blocks) {
+    for (const { lines } of columns) {
       if (lines.length > 1) varianten.add(lines.map(text).join("\n"));
     }
   }
