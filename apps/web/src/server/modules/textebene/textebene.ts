@@ -1,17 +1,17 @@
 import { and, desc, eq, notExists, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
+import { generatedPdf } from "../../erzeugtes-pdf.ts";
 import { loadFile } from "../../storage.ts";
 import { type PdfVolltext, type PdfZuVolltext, pdfVolltext } from "./pdf-volltext.ts";
 
 /*
- * Textebene der PDFs für die Suche (#2160): Belege beim Hochladen, der Bestand und die Dateien des Umzugsarchivs im
- * Nachlauf des Schedulers, je Lauf ein Stapel, bis alles ausgelesen ist. Ausgelesen wird nur lokal mit pdftotext, nie
- * über einen KI-Dienst.
+ * Textebene für die Suche (#2160, #3384): Belege und Fremdrechnungen beim Hochladen, Bestand und Umzugsarchiv
+ * im Nachlauf des Schedulers. Ausgelesen wird nur lokal.
  */
 
 /** Herkunft in `file_texts.source` */
-export const HERKUNFT_TEXTEBENE = "pdf-textebene";
+const HERKUNFT_TEXTEBENE = "pdf-textebene";
 const AKTEUR = "system:textebene";
 
 /** Je Lauf höchstens so viele Dateien und so lange; der nächste Lauf macht weiter */
@@ -20,19 +20,25 @@ const DAUER_MS = 10 * 60 * 1000;
 
 const ft = schema.fileTexts;
 const d = schema.documents;
+const rechnungen = schema.invoices;
 const archivbelegDateien = schema.lexofficeVoucherFiles;
 const auftragsDateien = schema.legacyOrderFiles;
 
-/** Woher eine Datei stammt: Beleg, Datei eines Archivbelegs oder eines Auftragsdokuments aus dem Umzug */
-export type TextQuelle = "beleg" | "archivbeleg" | "auftrag";
+/** Belege und Fremdrechnungen zuerst, danach die Dateien des Umzugsarchivs */
+const REIHENFOLGE = ["beleg", "fremdrechnung", "archivbeleg", "auftrag"] as const;
+type TextQuelle = (typeof REIHENFOLGE)[number];
+type TextZiel = { quelle: TextQuelle; id: string; actor?: string };
 
 /** Spalte der Quelle in `file_texts`, genau eine ist gesetzt */
-const QUELLSPALTE = { beleg: ft.documentId, archivbeleg: ft.lexofficeVoucherFileId, auftrag: ft.legacyOrderFileId } as const satisfies Record<
-  TextQuelle,
-  unknown
->;
+const QUELLSPALTE = {
+  beleg: ft.documentId,
+  fremdrechnung: ft.invoiceId,
+  archivbeleg: ft.lexofficeVoucherFileId,
+  auftrag: ft.legacyOrderFileId,
+} satisfies Record<TextQuelle, unknown>;
 const QUELLWERT: Record<TextQuelle, (id: string) => Partial<typeof ft.$inferInsert>> = {
   beleg: (id) => ({ documentId: id }),
+  fremdrechnung: (id) => ({ invoiceId: id }),
   archivbeleg: (id) => ({ lexofficeVoucherFileId: id }),
   auftrag: (id) => ({ legacyOrderFileId: id }),
 };
@@ -41,19 +47,19 @@ const QUELLWERT: Record<TextQuelle, (id: string) => Partial<typeof ft.$inferInse
  * Speichert die Textebene einer Datei. Ein vorhandener Eintrag einer anderen Herkunft weicht nur, wenn die Textebene
  * Text hat: Text aus der Textebene geht vor, ein Scan ohne Text überschreibt nie, was eine andere Herkunft gefunden hat.
  */
-export async function textebeneSpeichern(id: string, ergebnis: PdfVolltext, quelle: TextQuelle = "beleg"): Promise<void> {
+async function textebeneSpeichern(ziel: TextZiel, ergebnis: PdfVolltext): Promise<void> {
   try {
-    await eintragen(quelle, id, ergebnis);
+    await eintragen(ziel, ergebnis);
   } catch (error) {
     // Mehr verschiedene Wörter, als ein tsvector fasst (1 MB): Der Eintrag bleibt ohne Text, sonst hielte die Datei jeden
     // Nachlauf an derselben Stelle an
     if ((error as { cause?: { code?: string } }).cause?.code !== "54000") throw error;
-    await eintragen(quelle, id, { text: null, gekuerzt: true });
+    await eintragen(ziel, { text: null, gekuerzt: true });
   }
 }
 
-async function eintragen(quelle: TextQuelle, id: string, { text, gekuerzt }: PdfVolltext): Promise<void> {
-  await withActor(AKTEUR, (tx) =>
+async function eintragen({ quelle, id, actor = AKTEUR }: TextZiel, { text, gekuerzt }: PdfVolltext): Promise<void> {
+  await withActor(actor, (tx) =>
     tx
       .insert(ft)
       .values({ ...QUELLWERT[quelle](id), source: HERKUNFT_TEXTEBENE, text, truncated: gekuerzt })
@@ -66,23 +72,47 @@ async function eintragen(quelle: TextQuelle, id: string, { text, gekuerzt }: Pdf
 }
 
 /** Liest die Textebene einer PDF-Datei aus und speichert sie; false, wenn pdftotext fehlt */
-export async function textebeneAuslesen(id: string, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext, quelle: TextQuelle = "beleg"): Promise<boolean> {
+export async function textebeneAuslesen(ziel: TextZiel, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext): Promise<boolean> {
   const ergebnis = await lesen(pdf);
   if (ergebnis === "werkzeug-fehlt") return false;
-  await textebeneSpeichern(id, ergebnis, quelle);
+  await textebeneSpeichern(ziel, ergebnis);
   return true;
 }
 
-/** Nach dem Hochladen: Fehler landen im Log und halten den Upload nie auf; der Nachlauf versucht es erneut */
-export function textebeneNachUpload(documentId: string, pdf: Uint8Array): Promise<void> {
-  return textebeneAuslesen(documentId, pdf).then(
-    () => undefined,
-    (error: unknown) => console.error("Textebene des Belegs", error),
-  );
+/** Bei der Übernahme einer Fremdrechnung steht der Inhaber im Audit-Log, beim Beleg und im Nachlauf der Systemakteur. */
+type Upload = { quelle: "beleg"; id: string } | { quelle: "fremdrechnung"; id: string; actor: string };
+
+/** Bei einem Fehler holt der Nachlauf die Textebene nach. */
+export async function textebeneNachUpload(ziel: Upload, pdf: Uint8Array): Promise<void> {
+  try {
+    await textebeneAuslesen(ziel, pdf);
+  } catch {
+    // Datenbankfehler können den gesamten PDF-Text enthalten.
+    console.error("Textebene konnte nicht gespeichert werden", { quelle: ziel.quelle, id: ziel.id });
+  }
 }
 
+type OffeneDatei = { id: string; sha256: string } | { id: string };
+
 /** PDF-Dateien einer Quelle ohne Eintrag, die neuesten zuerst */
-function offene(quelle: TextQuelle, limit: number): Promise<{ id: string; sha256: string }[]> {
+function offene(quelle: TextQuelle, limit: number): Promise<OffeneDatei[]> {
+  if (quelle === "fremdrechnung") {
+    // Vor #2835 lag das PDF in der Zeile. Nur die IDs holen, sonst kämen bis zu 500 PDFs auf einmal in den Speicher.
+    return db
+      .select({ id: rechnungen.id })
+      .from(rechnungen)
+      .where(
+        and(
+          eq(rechnungen.status, "final"),
+          eq(rechnungen.externalSource, schema.FREMDSYSTEM),
+          // Eigene Rechnungen können per API dieselbe Plattform, aber eine andere externe ID tragen.
+          eq(rechnungen.externalId, rechnungen.number),
+          notExists(db.select({ id: ft.id }).from(ft).where(eq(ft.invoiceId, rechnungen.id))),
+        ),
+      )
+      .orderBy(desc(rechnungen.createdAt), rechnungen.id)
+      .limit(limit);
+  }
   if (quelle === "beleg") {
     return db
       .select({ id: d.id, sha256: d.sha256 })
@@ -109,8 +139,11 @@ export interface TextebeneLauf {
   ohneWerkzeug: boolean;
 }
 
-/** Belege zuerst, sie sucht man am häufigsten; danach das Umzugsarchiv */
-const REIHENFOLGE: readonly TextQuelle[] = ["beleg", "archivbeleg", "auftrag"];
+async function ladePdf(datei: OffeneDatei) {
+  if ("sha256" in datei) return loadFile(datei.sha256).catch(() => null);
+  const [zeile] = await db.select({ pdf: rechnungen.pdf, sha256: rechnungen.pdfSha256 }).from(rechnungen).where(eq(rechnungen.id, datei.id));
+  return zeile && generatedPdf(zeile.pdf, zeile.sha256).catch(() => null);
+}
 
 /**
  * Nachlauf für den Bestand: höchstens `JE_LAUF` Dateien oder `DAUER_MS`, danach im nächsten Lauf weiter. Wiederholbar:
@@ -123,16 +156,14 @@ export async function runDueTextebene(lesen: PdfZuVolltext = pdfVolltext, grenze
     const rest = grenzen.jeLauf - lauf.ausgelesen - lauf.ohneDatei;
     if (rest <= 0 || Date.now() > ende) break;
     // Einmal die Liste holen: Eine Datei, die im Speicher fehlt, bleibt offen und käme sonst in derselben Runde wieder
-    for (const { id, sha256 } of await offene(quelle, rest)) {
+    for (const datei of await offene(quelle, rest)) {
       if (Date.now() > ende) return lauf;
-      let pdf: Uint8Array;
-      try {
-        pdf = await loadFile(sha256);
-      } catch {
+      const pdf = await ladePdf(datei);
+      if (!pdf) {
         lauf.ohneDatei++;
         continue;
       }
-      if (!(await textebeneAuslesen(id, pdf, lesen, quelle))) {
+      if (!(await textebeneAuslesen({ quelle, id: datei.id }, pdf, lesen))) {
         lauf.ohneWerkzeug = true;
         return lauf;
       }

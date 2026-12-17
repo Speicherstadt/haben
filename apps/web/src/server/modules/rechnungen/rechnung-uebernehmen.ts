@@ -1,7 +1,9 @@
 import type { OutgoingTaxDetails, TaxTreatment } from "@haben/core";
 import { eq } from "drizzle-orm";
+import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { Company, Contact } from "../stammdaten/index.ts";
+import { textebeneNachUpload } from "../textebene/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { exemptRule, igDeliveryReportDate } from "./invoice-tax.ts";
 import { storeInvoiceTaxes } from "./invoice-taxes.ts";
@@ -51,6 +53,13 @@ export interface TakenOverInvoice extends RebuiltInvoice {
 }
 
 const kindOf = (p: Pick<TakenOverInvoice, "storno" | "korrektur">) => (p.storno ? "storno" : p.korrektur ? "korrektur" : "rechnung");
+
+/** Erst nach erfolgreicher Buchung auslesen, damit der PDF-Leser keine Sperren auf Nummernkreis und Audit-Kette hält. */
+export async function bucheFremdrechnung(actor: string, pdf: Uint8Array, buchen: (tx: Tx) => Promise<{ id: string }>) {
+  const rechnung = await withActor(actor, buchen);
+  await textebeneNachUpload({ quelle: "fremdrechnung", id: rechnung.id, actor }, pdf);
+  return rechnung;
+}
 
 /**
  * Legt die Rechnung festgeschrieben an (Rechnung, Positionen, Steuerzeilen, Verkäufer und Käufer von heute, Original, `lockedAt`),

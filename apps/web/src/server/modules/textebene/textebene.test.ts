@@ -1,13 +1,13 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { textPdf } from "./test-text-pdf.ts";
+import { hasPdftotext, textPdf } from "../belege/test-text-pdf.ts";
 
-/** Textebene der PDFs in `file_texts` (#2160): Belege beim Hochladen, Bestand und Umzugsarchiv im Nachlauf, neben anderen Herkünften */
+/** Textebene der PDFs in `file_texts` (#2160, #3384): beim Hochladen und im Nachlauf, neben anderen Herkünften */
 describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
   let sql: postgres.Sql;
   let textebene: typeof import("./textebene.ts");
-  let belege: typeof import("./index.ts");
+  let belege: typeof import("../belege/index.ts");
   let storage: typeof import("../../storage.ts");
 
   const text = (wort: string) => `${wort}: Wartung der Heizungsanlage im Objekt Nordflügel laut Auftrag vom Oktober.`;
@@ -16,7 +16,7 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     textebene = await import("./textebene.ts");
-    belege = await import("./index.ts");
+    belege = await import("../belege/index.ts");
     storage = await import("../../storage.ts");
   }, 30_000);
 
@@ -25,7 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate file_texts, document_splits, document_amounts, documents, lexoffice_voucher_files, lexoffice_vouchers,
+    await leeren(sql)`truncate file_texts, invoice_lines, invoices, document_splits, document_amounts, documents, lexoffice_voucher_files, lexoffice_vouchers,
       legacy_order_files, legacy_order_documents, lexoffice_imports, audit_log, audit_chain, company cascade`;
     await sql`insert into company (id, name) values (1, 'Testfirma')`;
   });
@@ -38,6 +38,38 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     return row!.id as string;
   }
   const eintraege = () => sql`select document_id, source, text, truncated from file_texts order by text nulls last`;
+
+  it.skipIf(!hasPdftotext)("holt Fremdrechnungen aus dem Speicher und aus der alten PDF-Spalte genau einmal nach", async () => {
+    const { invoiceIdsByText } = await import("../rechnungen/index.ts");
+    const alt = textPdf([text("Altbestand")]);
+    const neu = await storage.storeFile(textPdf([text("Dateispeicher")]));
+    const [bestand, datei, eigene] = await sql`insert into invoices (issue_date, due_date, pdf, pdf_sha256)
+      values ('2025-01-10', '2025-01-24', ${alt}, ${storage.sha256Of(alt)}),
+             ('2026-01-10', '2026-01-24', null, ${neu}),
+             ('2026-02-10', '2026-02-24', null, ${neu}) returning id`;
+    // Bei eigenen Rechnungen aus der REST-API ist die externe ID eine Bestellnummer, auch wenn die Plattform „fremdsystem“ heißt.
+    await sql`update invoices set status = 'final', number = id::text, locked_at = now(), external_source = 'fremdsystem',
+      external_id = case when id = ${eigene!.id} then 'BEST-123' else id::text end`;
+
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, ohneWerkzeug: false });
+    expect(await invoiceIdsByText("nord altbes", { includeDrafts: false })).toEqual([bestand!.id]);
+    expect(await invoiceIdsByText("Dateispeicher", { includeDrafts: true })).toEqual([datei!.id]);
+    expect(await sql`select distinct actor from audit_log where table_name = 'file_texts'`).toEqual([{ actor: "system:textebene" }]);
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false });
+  });
+
+  it("löscht Text mit der Rechnung und lässt keine zweite Quelle oder verwaiste Texte zu", async () => {
+    const [entwurf] = await sql`insert into invoices (issue_date, due_date) values ('2026-01-10', '2026-01-24') returning id`;
+    const id = entwurf!.id;
+    const belegId = await beleg(textPdf([""]));
+    await expect(sql`insert into file_texts (invoice_id, document_id, source) values (${id}, ${belegId}, 'pdf-textebene')`).rejects.toThrow(
+      /file_texts_eine_quelle/,
+    );
+    await sql`insert into file_texts (invoice_id, source, text) values (${id}, 'pdf-textebene', 'Testtext')`;
+    await sql`delete from invoices where id = ${id}`;
+    expect(await sql`select id from file_texts where invoice_id = ${id}`).toEqual([]);
+    await expect(sql`insert into file_texts (invoice_id, source) values (${id}, 'pdf-textebene')`).rejects.toThrow(/file_texts_invoice_id_invoices_id_fk/);
+  });
 
   it("liest die Textebene beim Hochladen aus, mit Akteur im Audit-Log", async () => {
     const { id } = await belege.uploadDocument("test-user", { bytes: textPdf([text("Hausmeisterdienst Lindenhof")]), filename: "hausmeister.pdf" });
@@ -100,8 +132,8 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     const scan = await beleg(textPdf([text("Scan")]));
     await sql`insert into file_texts (document_id, source, text) values (${ki}, 'ki-auslesung', 'Text der KI'), (${scan}, 'ki-auslesung', 'Text der KI')`;
 
-    await textebene.textebeneAuslesen(ki, new Uint8Array(), gelesen(text("Textebene")));
-    await textebene.textebeneAuslesen(scan, new Uint8Array(), gelesen(null));
+    await textebene.textebeneAuslesen({ quelle: "beleg", id: ki }, new Uint8Array(), gelesen(text("Textebene")));
+    await textebene.textebeneAuslesen({ quelle: "beleg", id: scan }, new Uint8Array(), gelesen(null));
     expect(await eintraege()).toEqual([
       { document_id: scan, source: "ki-auslesung", text: "Text der KI", truncated: false },
       { document_id: ki, source: "pdf-textebene", text: text("Textebene"), truncated: false },
@@ -123,8 +155,8 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     const zuViel = await beleg(textPdf([text("Zu viel")]));
     const danach = await beleg(textPdf([text("Danach")]));
     const lesen = async (pdf: Uint8Array) => (pdf.byteLength > 0 ? { text: woerter, gekuerzt: false } : { text: null, gekuerzt: false });
-    await textebene.textebeneAuslesen(zuViel, new Uint8Array(1), lesen);
-    await textebene.textebeneAuslesen(danach, new Uint8Array(), lesen);
+    await textebene.textebeneAuslesen({ quelle: "beleg", id: zuViel }, new Uint8Array(1), lesen);
+    await textebene.textebeneAuslesen({ quelle: "beleg", id: danach }, new Uint8Array(), lesen);
     expect(await eintraege()).toEqual([
       { document_id: zuViel, source: "pdf-textebene", text: null, truncated: true },
       { document_id: danach, source: "pdf-textebene", text: null, truncated: false },
@@ -182,9 +214,10 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
   it("Text aus der Textebene geht auch bei Archivdateien einer anderen Herkunft vor", async () => {
     const [archivPdf] = await umzug([{ pdf: textPdf([text("Archiv")]), ziel: "beleg" }]);
     await sql`insert into file_texts (lexoffice_voucher_file_id, source, text) values (${archivPdf!}, 'ki-auslesung', 'Text der KI')`;
-    await textebene.textebeneAuslesen(archivPdf!, new Uint8Array(), gelesen(null), "archivbeleg");
+    const ziel = { quelle: "archivbeleg", id: archivPdf! } as const;
+    await textebene.textebeneAuslesen(ziel, new Uint8Array(), gelesen(null));
     expect(await archivEintraege()).toEqual([{ lexoffice_voucher_file_id: archivPdf, legacy_order_file_id: null, text: "Text der KI" }]);
-    await textebene.textebeneAuslesen(archivPdf!, new Uint8Array(), gelesen(text("Textebene")), "archivbeleg");
+    await textebene.textebeneAuslesen(ziel, new Uint8Array(), gelesen(text("Textebene")));
     expect(await archivEintraege()).toEqual([{ lexoffice_voucher_file_id: archivPdf, legacy_order_file_id: null, text: text("Textebene") }]);
   });
 

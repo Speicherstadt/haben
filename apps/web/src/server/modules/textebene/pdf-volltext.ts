@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 /*
- * Ganzer Text eines PDFs für die Suche (#2160): pdftotext aus poppler-utils als eigener Prozess wie in pdf-text.ts, ohne
+ * Ganzer Text eines PDFs für die Suche (#2160): pdftotext aus poppler-utils als eigener Prozess, ohne
  * Lage und Layout, denn die Suche braucht nur die Wörter in Lesereihenfolge. Höchstens MAX_SEITEN Seiten und MAX_BYTES
  * Text je Datei; was darüber liegt, fehlt in der Suche (`gekuerzt`).
  */
@@ -29,10 +29,9 @@ export interface PdfVolltext {
 export type PdfZuVolltext = (pdf: Uint8Array) => Promise<PdfVolltext | "werkzeug-fehlt">;
 
 export const pdfVolltext: PdfZuVolltext = async (pdf) => {
-  let dir: string | null = null;
+  // Eigenes Verzeichnis (0700), danach gelöscht: der Text ist Beleginhalt
+  const dir = await mkdtemp(join(tmpdir(), "haben-volltext-"));
   try {
-    // Eigenes Verzeichnis (0700), danach gelöscht: der Text ist Beleginhalt
-    dir = await mkdtemp(join(tmpdir(), "haben-volltext-"));
     const input = join(dir, "beleg.pdf");
     await writeFile(input, pdf);
     // Eine Seite mehr lesen als erlaubt: so zeigt sich, ob das PDF länger ist
@@ -47,7 +46,7 @@ export const pdfVolltext: PdfZuVolltext = async (pdf) => {
     // Beschädigt, geschützt oder zu langsam: kein Text; die Ausgabe bleibt draußen, sie enthält Beleginhalt
     return { text: null, gekuerzt: false };
   } finally {
-    if (dir) await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true });
   }
 };
 

@@ -1806,6 +1806,8 @@ export const ustidBestaetigungen = pgTable(
 
 export const invoiceKindEnum = pgEnum("invoice_kind", ["rechnung", "storno", "korrektur"]);
 export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "final"]);
+/** Externe Referenz übernommener Fremdrechnungen, Stornos und Korrekturen. Die externe ID ist ihre Nummer. */
+export const FREMDSYSTEM = "fremdsystem";
 
 /** Ausgangsrechnungen. Beträge in Cent, bei Storno und Korrektur negativ. */
 export const invoices = pgTable(
@@ -3393,7 +3395,7 @@ export const documentSplits = pgTable(
 /**
  * Ausgelesener Text von Dateien für die Suche (#2160, docs/adr/suche-pdf-text.md). Abgeleitet und neu erzeugbar, deshalb
  * außerhalb jedes Siegels. Je Quelle eine Spalte mit Fremdschlüssel, genau eine gesetzt: Mit der Datei geht auch ihr
- * Text, gefunden wird nichts Verwaistes. Quellen sind Belege und die Dateien des Umzugsarchivs.
+ * Text, gefunden wird nichts Verwaistes.
  */
 export const fileTexts = pgTable(
   "file_texts",
@@ -3402,6 +3404,10 @@ export const fileTexts = pgTable(
     documentId: uuid("document_id")
       .unique()
       .references(() => documents.id, { onDelete: "cascade" }),
+    /** Original-PDF einer aus einem Fremdsystem übernommenen Rechnung */
+    invoiceId: uuid("invoice_id")
+      .unique()
+      .references(() => invoices.id, { onDelete: "cascade" }),
     /** Datei eines Belegs aus dem Umzug, auch das Original-PDF einer daraus übernommenen Rechnung */
     lexofficeVoucherFileId: uuid("lexoffice_voucher_file_id")
       .unique()
@@ -3424,7 +3430,7 @@ export const fileTexts = pgTable(
   },
   (t) => [
     index("file_texts_text_tsv_idx").using("gin", textebeneVektor(t.text)),
-    check("file_texts_eine_quelle", sql`num_nonnulls(${t.documentId}, ${t.lexofficeVoucherFileId}, ${t.legacyOrderFileId}) = 1`),
+    check("file_texts_eine_quelle", sql`num_nonnulls(${t.documentId}, ${t.invoiceId}, ${t.lexofficeVoucherFileId}, ${t.legacyOrderFileId}) = 1`),
     check("file_texts_source", sql`${t.source} <> ''`),
   ],
 );

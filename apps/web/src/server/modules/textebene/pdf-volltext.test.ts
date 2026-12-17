@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_BYTES, MAX_SEITEN, pdfVolltext, volltextAusAusgabe } from "./pdf-volltext.ts";
-import { hasPdftotext, textPdf } from "./test-text-pdf.ts";
+import { hasPdftotext, textPdf } from "../belege/test-text-pdf.ts";
 
 const seite = (wort: string) => `${wort} Wartung der Heizungsanlage im Objekt Nordflügel laut Auftrag vom Oktober.`;
 
