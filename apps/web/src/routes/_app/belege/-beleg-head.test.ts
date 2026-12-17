@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 /*
  * „Als Vorlage anlegen“ (#3298) im Menü `⋯` des Belegs: nur bei offenem Original mit dem Hinweis „angekündigter Abschlag“
- * und ohne Vorlage mit derselben Datei. Der Punkt führt auf `/dauerbelege/neu?beleg=<id>`.
+ * oder „Laut KI kein Beleg“ und ohne Vorlage mit derselben Datei. Der Punkt führt auf `/dauerbelege/neu?beleg=<id>`.
  */
 describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
   const belegId = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";
@@ -62,6 +62,11 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
 
   it("zeigt ihn ohne Hinweis auf einen angekündigten Abschlag nicht", () => {
     expect(punkte(angaben({ rest: { angekuendigterAbschlag: false } })).some((i) => i.key === "vorlage")).toBe(false);
+  });
+
+  it("zeigt ihn auch bei „Laut KI kein Beleg“ (Vertrag) am offenen Original", () => {
+    const eintrag = punkte(angaben({ rest: { angekuendigterAbschlag: false, keinBeleg: true } })).find((i) => i.key === "vorlage");
+    expect(eintrag).toMatchObject({ key: "vorlage", label: "Als Vorlage anlegen", disabled: false });
   });
 
   it("zeigt ihn nicht, wenn eine Vorlage mit derselben Datei besteht", () => {

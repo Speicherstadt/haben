@@ -160,7 +160,7 @@ export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlag
     ...(headState.inhaber && !laeuft(doc)
       ? [{ key: "duplizieren", label: "Beleg duplizieren", disabled: headState.duplizieren.busy, onSelect: headState.duplizieren.waehlen }]
       : []),
-    ...(headState.inhaber && alsVorlageAnlegenMoeglich(doc, data.angekuendigterAbschlag, data.vorlagen)
+    ...(headState.inhaber && alsVorlageAnlegenMoeglich(doc, { angekuendigterAbschlag: data.angekuendigterAbschlag, keinBeleg: data.keinBeleg }, data.vorlagen)
       ? [{ key: "vorlage", label: "Als Vorlage anlegen", disabled: gesperrt, onSelect: () => zurVorlage(doc.id) }]
       : []),
     ...(headState.inhaber && original && !doc.abgelegtAm && !data.inVorlage

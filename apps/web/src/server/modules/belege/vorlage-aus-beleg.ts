@@ -4,16 +4,16 @@ import { z } from "zod";
 import { type DauerbelegValues, naechsterMonatserster } from "../../../lib/dauerbeleg-werte.ts";
 import { formatSize } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
-import { angekuendigterAbschlagSql, inVorlageSql } from "../../db/vorlagegrundlage.ts";
+import { angekuendigterAbschlagSql, inVorlageSql, keinBelegSql } from "../../db/vorlagegrundlage.ts";
 import { loadFile } from "../../storage.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { createDauerbeleg, type Dauerbeleg, DauerbelegError, type DauerbelegFile, type DauerbelegInput } from "./dauerbelege.ts";
 
 /*
- * „Als Vorlage anlegen“ (#3298): Ein Beleg mit dem Hinweis „angekündigter Abschlag“ füllt das Dauerbeleg-Formular vor.
- * Lieferant, Beträge, Kategorie und Beschreibung kommen aus der Auslesung (Entscheidung 10 des Plans), die Datei aus dem
- * Speicher über `documents.sha256` — kein Upload, keine zweite Datei. Sobald die Vorlage mit derselben Datei besteht, ist
- * der Beleg abgeleitet „In Vorlage übernommen“.
+ * „Als Vorlage anlegen“ (#3298): Ein Beleg mit dem Hinweis „angekündigter Abschlag“ oder „Laut KI kein Beleg“ (etwa ein
+ * Vertrag) füllt das Dauerbeleg-Formular vor. Lieferant, Beträge, Kategorie und Beschreibung kommen aus der Auslesung
+ * (Entscheidung 10 des Plans), die Datei aus dem Speicher über `documents.sha256` — kein Upload, keine zweite Datei.
+ * Sobald die Vorlage mit derselben Datei besteht, ist der Beleg abgeleitet „In Vorlage übernommen“.
  */
 
 /** Ein Beleg, aus dem das Dauerbeleg-Formular vorbelegt wird (#3298) */
@@ -33,7 +33,7 @@ const zahlOderText = z.union([z.string(), z.number()]).transform(String);
 /** Was das Formular aus `documents.extraction` braucht; unbekannte Felder und ältere Antworten stören nicht */
 const auslesungRoh = z.object({
   kategorie: z.string().nullish(),
-  betraege: z.array(z.object({ steuersatz: zahlOderText, netto: zahlOderText, steuer: zahlOderText.nullish() })).nullish(),
+  betraege: z.array(z.object({ steuersatz: zahlOderText, netto: zahlOderText, steuer: zahlOderText.nullish(), vorzeichen: z.string().nullish() })).nullish(),
   positionen: z.array(z.object({ beschreibung: z.string().nullish(), steuersatz: zahlOderText.nullish() })).nullish(),
 });
 
@@ -52,10 +52,12 @@ async function belegZeile(id: string) {
       supplierUstId: schema.documents.supplierUstId,
       supplierContactId: schema.documents.supplierContactId,
       payment: schema.documents.payment,
+      currency: schema.documents.currency,
       net: schema.documents.net,
       tax: schema.documents.tax,
       extraction: schema.documents.extraction,
       angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents),
+      keinBeleg: keinBelegSql(schema.documents),
       inVorlage: inVorlageSql(schema.documents),
     })
     .from(schema.documents)
@@ -65,9 +67,9 @@ async function belegZeile(id: string) {
 
 type BelegZeile = NonNullable<Awaited<ReturnType<typeof belegZeile>>>;
 
-/** Nur ein offenes Original mit dem Hinweis „angekündigter Abschlag“, das an keiner Vorlage hängt (#3298) */
+/** Nur ein offenes Original mit dem Hinweis „angekündigter Abschlag“ oder „Laut KI kein Beleg“, das an keiner Vorlage hängt (#3298) */
 function darfVorlageWerden(row: BelegZeile): boolean {
-  return row.status === "neu" && row.recurringDocumentId === null && row.abgelegtAm === null && row.angekuendigterAbschlag && !row.inVorlage;
+  return row.status === "neu" && row.recurringDocumentId === null && row.abgelegtAm === null && (row.angekuendigterAbschlag || row.keinBeleg) && !row.inVorlage;
 }
 
 /** „19" → 1900; was keine Dauerbeleg-Satzart ist, wird übersprungen */
@@ -79,6 +81,16 @@ function satzAus(text: string): 1900 | 700 | 0 | null {
 function centsAus(wert: string | null | undefined): Cents | null {
   const text = (wert ?? "").trim();
   return text === "" ? null : (decimalToCentsGerundet(text)?.cents ?? null);
+}
+
+/** Betrag mit dem Vorzeichen der Auslesung (#2485): `minus` dreht den Betrag, sonst gilt das gedruckte Minus */
+function betragAus(wert: string | null | undefined, vorzeichen?: string | null): Cents | null {
+  const betrag = centsAus(wert);
+  if (betrag === null) return null;
+  const abs = Math.abs(betrag);
+  if (abs === 0) return 0;
+  const negativ = vorzeichen === "minus" || (vorzeichen !== "plus" && betrag < 0);
+  return negativ ? -abs : abs;
 }
 
 /** Satz aus Netto und Steuer, wenn die Auslesung keine Beträge liefert: 1900, 700 oder 0 */
@@ -108,20 +120,26 @@ function beschreibungZu(positionen: { beschreibung?: string | null; steuersatz?:
   return texte.join(", ").slice(0, 200);
 }
 
-/** Beträge der Auslesung je Steuersatz, summed je Satz (das Formular trägt jeden Satz je Kategorie einmal) */
-function betraegeJeSatz(zeilen: { steuersatz: string; netto: string; steuer?: string | null }[], doc: { net: Cents; tax: Cents }) {
+/**
+ * Beträge der Auslesung je Steuersatz, summed je Satz (das Formular trägt jeden Satz je Kategorie einmal). Dauerbelege
+ * tragen nur nicht-negative Ausgaben: Zeilen mit Vorzeichen `minus` (Gutschrift, Abzug) mindern ihren Satz, und was
+ * danach negativ bleibt, wird nicht ins Formular übernommen.
+ */
+function betraegeJeSatz(zeilen: { steuersatz: string; netto: string; steuer?: string | null; vorzeichen?: string | null }[], doc: { net: Cents; tax: Cents }) {
   const jeSatz = new Map<1900 | 700 | 0, { net: Cents; tax: Cents }>();
   for (const zeile of zeilen) {
     const taxRate = satzAus(zeile.steuersatz);
-    const net = centsAus(zeile.netto);
+    const net = betragAus(zeile.netto, zeile.vorzeichen);
     if (taxRate === null || net === null) continue;
-    const tax = centsAus(zeile.steuer) ?? taxOf(net, taxRate);
+    const tax = betragAus(zeile.steuer, zeile.vorzeichen) ?? taxOf(net, taxRate);
     const bisher = jeSatz.get(taxRate) ?? { net: 0, tax: 0 };
     jeSatz.set(taxRate, { net: bisher.net + net, tax: bisher.tax + tax });
   }
-  const gelesen = [...jeSatz.entries()].map(([taxRate, b]) => ({ taxRate, ...b })).filter((a) => a.net !== 0 || a.tax !== 0);
+  const gelesen = [...jeSatz.entries()].map(([taxRate, b]) => ({ taxRate, ...b })).filter((a) => a.net >= 0 && a.tax >= 0 && (a.net > 0 || a.tax > 0));
   if (gelesen.length > 0) return gelesen;
-  // Keine lesbaren Beträge in der Auslesung: die Beträge des Belegs selbst, ein Satz aus dem Verhältnis von Steuer zu Netto
+  // Keine lesbaren Beträge in der Auslesung: die Beträge des Belegs selbst (bei Fremdwährung bereits in Euro), ein Satz
+  // aus dem Verhältnis von Steuer zu Netto. Ein negativer Beleg (Gutschrift) ergibt keine Ausgabenvorlage
+  if (doc.net < 0 || doc.tax < 0) return [];
   if (doc.net === 0 && doc.tax === 0) return [];
   return [{ taxRate: satzAusBetrag(doc.net, doc.tax), net: doc.net, tax: doc.tax }];
 }
@@ -132,7 +150,15 @@ function betraegeJeSatz(zeilen: { steuersatz: string; netto: string; steuer?: st
  * Positionen einer Vorlagegrundlage sind ausgeblendet, die Auslesung ist ihre Vorlage.
  */
 export function vorlageWerteAusBeleg(
-  doc: { supplierName: string; supplierUstId: string; supplierContactId: string | null; payment: DauerbelegValues["payment"]; net: Cents; tax: Cents },
+  doc: {
+    supplierName: string;
+    supplierUstId: string;
+    supplierContactId: string | null;
+    payment: DauerbelegValues["payment"];
+    currency: string;
+    net: Cents;
+    tax: Cents;
+  },
   extraction: Record<string, unknown> | null,
   heute: string,
 ): DauerbelegValues {
@@ -140,7 +166,10 @@ export function vorlageWerteAusBeleg(
   const roh = gelesen.success ? gelesen.data : {};
   const kategorie = kategorieAus(roh.kategorie);
   const positionen = roh.positionen ?? [];
-  const amounts = betraegeJeSatz(roh.betraege ?? [], doc).map((a) => ({
+  // Die Beträge der Auslesung stehen in der Belegwährung; ein Dauerbeleg rechnet in Euro. Bei Fremdwährung zählen
+  // deshalb die bereits umgerechneten Werte des Belegs (`documents.net`/`tax`), nicht die Zeilen der Auslesung
+  const auslesungBetraege = doc.currency === "EUR" ? (roh.betraege ?? []) : [];
+  const amounts = betraegeJeSatz(auslesungBetraege, doc).map((a) => ({
     ...a,
     category: kategorie,
     description: beschreibungZu(positionen, a.taxRate),

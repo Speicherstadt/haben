@@ -60,6 +60,7 @@ function NewDauerbelegPage() {
         </p>
       )}
       <DauerbelegForm
+        key={vorlage?.belegId ?? "neu"}
         initial={initial}
         stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
         vorlage={{ isNew: true, ...(vorlage ? { datei: vorlage.datei } : {}) }}

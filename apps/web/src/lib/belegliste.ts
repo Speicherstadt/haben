@@ -104,15 +104,22 @@ export const VORLAGE_BUCHEN_TEXT = "Dieser Beleg ist eine Vorlagegrundlage und w
 export const ABLEGEN_GRUND = "kein_buchungsbeleg";
 
 /**
- * „Als Vorlage anlegen“ (#3298): nur ein offenes Original mit dem Hinweis „angekündigter Abschlag“, das an keiner Vorlage
- * hängt — wer abgelegt oder in eine Vorlage übernommen ist, ist kein offenes Original mehr.
+ * „Als Vorlage anlegen“ (#3298): nur ein offenes Original mit dem Hinweis „angekündigter Abschlag“ oder „Laut KI kein
+ * Beleg“ (etwa ein Vertrag), das an keiner Vorlage hängt — wer abgelegt oder in eine Vorlage übernommen ist, ist kein
+ * offenes Original mehr.
  */
 export function alsVorlageAnlegenMoeglich(
   doc: { status: "neu" | "gebucht" | "wartend"; recurringDocumentId: string | null; abgelegtAm?: string | Date | null },
-  angekuendigterAbschlag: boolean,
+  hinweise: { angekuendigterAbschlag: boolean; keinBeleg?: boolean },
   vorlagen: readonly unknown[] = [],
 ): boolean {
-  return doc.status === "neu" && doc.recurringDocumentId === null && !doc.abgelegtAm && angekuendigterAbschlag && vorlagen.length === 0;
+  return (
+    doc.status === "neu" &&
+    doc.recurringDocumentId === null &&
+    !doc.abgelegtAm &&
+    (hinweise.angekuendigterAbschlag || hinweise.keinBeleg === true) &&
+    vorlagen.length === 0
+  );
 }
 
 type Zustand = {

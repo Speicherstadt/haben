@@ -3,9 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * „Als Vorlage anlegen“ (#3298): Ein Beleg mit dem Hinweis „angekündigter Abschlag“ belegt das Dauerbeleg-Formular vor —
- * Lieferant, Beträge je Steuersatz, Kategorie und Beschreibung aus der Auslesung, die Datei aus dem Speicher über ihren
- * SHA-256. Nach dem Speichern besteht die Vorlage mit derselben Datei, und der Beleg ist abgeleitet „In Vorlage übernommen“.
+ * „Als Vorlage anlegen“ (#3298): Ein Beleg mit dem Hinweis „angekündigter Abschlag“ oder „Laut KI kein Beleg“ belegt das
+ * Dauerbeleg-Formular vor — Lieferant, Beträge je Steuersatz, Kategorie und Beschreibung aus der Auslesung, die Datei aus
+ * dem Speicher über ihren SHA-256. Nach dem Speichern besteht die Vorlage mit derselben Datei, und der Beleg ist abgeleitet
+ * „In Vorlage übernommen“.
  */
 describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", () => {
   let sql: postgres.Sql;
@@ -67,6 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     recurringDocumentId?: string | null;
     supplierName?: string;
     supplierUstId?: string;
+    currency?: string;
     net?: number;
     tax?: number;
   }
@@ -80,12 +82,12 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     const extraction = opts.extraction === undefined ? AUSLESUNG : opts.extraction;
     await sql`
       insert into documents (id, sha256, filename, mime_type, size, status, extracted_by, extraction_status, extraction, recurring_document_id,
-        recurring_period, abgelegt_am, abgelegt_grund, supplier_name, supplier_ust_id, invoice_number, document_date, gross, net, tax, payment)
+        recurring_period, abgelegt_am, abgelegt_grund, supplier_name, supplier_ust_id, currency, invoice_number, document_date, gross, net, tax, payment)
       values (${id}, ${sha256}, 'abschlagsplan.pdf', 'application/pdf', ${bytes.byteLength}, ${opts.status ?? "neu"}::document_status, 'ki',
         'fertig'::extraction_status, ${extraction === null ? null : JSON.stringify(extraction)}::jsonb, ${opts.recurringDocumentId ?? null},
         ${opts.recurringDocumentId ? "2026-03-01" : null}, ${abgelegtAm ? abgelegtAm.toISOString() : null}::timestamptz,
         ${abgelegtAm ? "kein_buchungsbeleg" : null}, ${opts.supplierName ?? "Nordlicht Energie"}, ${opts.supplierUstId ?? "DE 111 222 333"},
-        'R-4711', '2026-03-01', ${(opts.net ?? 17100) + (opts.tax ?? 2649)}, ${opts.net ?? 17100}, ${opts.tax ?? 2649}, 'bank')`;
+        ${opts.currency ?? "EUR"}, 'R-4711', '2026-03-01', ${(opts.net ?? 17100) + (opts.tax ?? 2649)}, ${opts.net ?? 17100}, ${opts.tax ?? 2649}, 'bank')`;
     return { id, sha256, bytes };
   }
 
@@ -119,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
 
   it("nimmt die Kategorie nur, wenn sie sich als Dauerbeleg erfassen lässt, und liest die Auslesung statt der Splits", () => {
     const werte = vorlageAusBeleg.vorlageWerteAusBeleg(
-      { supplierName: "Nordlicht Energie", supplierUstId: "", supplierContactId: null, payment: "privat", net: 0, tax: 0 },
+      { supplierName: "Nordlicht Energie", supplierUstId: "", supplierContactId: null, payment: "privat", currency: "EUR", net: 0, tax: 0 },
       { kategorie: "anlage", betraege: [{ steuersatz: "19", netto: "10.00", steuer: "1.90" }] },
       "2026-12-16",
     );
@@ -131,19 +133,65 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
 
   it("nimmt ohne Beträge in der Auslesung die des Belegs, ohne beides eine leere Zeile", () => {
     const ohneAuslesung = vorlageAusBeleg.vorlageWerteAusBeleg(
-      { supplierName: "", supplierUstId: "", supplierContactId: null, payment: "bank", net: 10000, tax: 1900 },
+      { supplierName: "", supplierUstId: "", supplierContactId: null, payment: "bank", currency: "EUR", net: 10000, tax: 1900 },
       { kategorie: "miete" },
       "2026-12-16",
     );
     expect(ohneAuslesung.amounts).toEqual([{ taxRate: 1900, net: 10000, tax: 1900, category: "miete", description: "" }]);
     expect(ohneAuslesung.name).toBe("Abschlag");
     const leer = vorlageAusBeleg.vorlageWerteAusBeleg(
-      { supplierName: "Nordlicht", supplierUstId: "", supplierContactId: null, payment: "bank", net: 0, tax: 0 },
+      { supplierName: "Nordlicht", supplierUstId: "", supplierContactId: null, payment: "bank", currency: "EUR", net: 0, tax: 0 },
       null,
       "2026-12-16",
     );
     expect(leer.amounts).toEqual([{ taxRate: 0, net: 0, tax: 0, category: "", description: "" }]);
     expect(leer.taxShown).toBe(false);
+  });
+
+  it("zieht Zeilen mit vorzeichen: minus ab und übernimmt keine negativen Beträge", () => {
+    const doc = { supplierName: "Nordlicht", supplierUstId: "", supplierContactId: null, payment: "bank" as const, currency: "EUR", net: 0, tax: 0 };
+    // 200 plus und 100 minus im selben Satz ergeben 100 netto
+    const gemischt = vorlageAusBeleg.vorlageWerteAusBeleg(
+      doc,
+      {
+        betraege: [
+          { steuersatz: "19", netto: "200.00", steuer: "38.00", vorzeichen: "plus" },
+          { steuersatz: "19", netto: "100.00", steuer: "19.00", vorzeichen: "minus" },
+        ],
+      },
+      "2026-12-16",
+    );
+    expect(gemischt.amounts).toEqual([{ taxRate: 1900, net: 10000, tax: 1900, category: "", description: "" }]);
+    // nur minus bleibt negativ und wird nicht ins Formular übernommen
+    const nurMinus = vorlageAusBeleg.vorlageWerteAusBeleg(
+      doc,
+      {
+        betraege: [{ steuersatz: "19", netto: "100.00", steuer: "19.00", vorzeichen: "minus" }],
+      },
+      "2026-12-16",
+    );
+    expect(nurMinus.amounts).toEqual([{ taxRate: 0, net: 0, tax: 0, category: "", description: "" }]);
+    // gedrucktes Minus ohne vorzeichen ergibt ebenfalls keine negative Zeile
+    const gedrucktMinus = vorlageAusBeleg.vorlageWerteAusBeleg(
+      doc,
+      {
+        betraege: [{ steuersatz: "19", netto: "-100.00", steuer: "-19.00" }],
+      },
+      "2026-12-16",
+    );
+    expect(gedrucktMinus.amounts).toEqual([{ taxRate: 0, net: 0, tax: 0, category: "", description: "" }]);
+    // negativer Beleg (Gutschrift) ergibt keine Ausgabenvorlage
+    const negativerBeleg = vorlageAusBeleg.vorlageWerteAusBeleg({ ...doc, net: -10000, tax: -1900 }, null, "2026-12-16");
+    expect(negativerBeleg.amounts).toEqual([{ taxRate: 0, net: 0, tax: 0, category: "", description: "" }]);
+  });
+
+  it("übernimmt bei Fremdwährung die Euro-Werte des Belegs, nicht die Beträge der Auslesung", () => {
+    const usd = { supplierName: "Nordlicht", supplierUstId: "", supplierContactId: null, payment: "bank" as const, currency: "USD", net: 10000, tax: 1900 };
+    const werte = vorlageAusBeleg.vorlageWerteAusBeleg(usd, { ...AUSLESUNG }, "2026-12-16");
+    expect(werte.amounts).toEqual([{ taxRate: 1900, net: 10000, tax: 1900, category: "sonstiges", description: "Abschlag Strom" }]);
+    // ohne umgerechnete Euro-Werte bleibt die Zeile leer, statt Fremdwährungsbeträge 1:1 als Euro zu zeigen
+    const ohneEuro = vorlageAusBeleg.vorlageWerteAusBeleg({ ...usd, net: 0, tax: 0 }, { ...AUSLESUNG }, "2026-12-16");
+    expect(ohneEuro.amounts).toEqual([{ taxRate: 0, net: 0, tax: 0, category: "sonstiges", description: "" }]);
   });
 
   it("gibt bei ungültiger oder unbekannter id null zurück", async () => {
@@ -156,6 +204,25 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     const b = await beleg({ extraction: { ...AUSLESUNG, abschlagszahlung: false, kuenftigeForderung: false } });
     expect(await vorlageAusBeleg.vorlageAusBeleg(b.id, "2026-12-16")).toBeNull();
     await expect(vorlageAusBeleg.dateiAusBeleg(b.id)).rejects.toThrow("Aus diesem Beleg lässt sich keine Vorlage anlegen.");
+  });
+
+  it("bietet die Vorlage auch bei „Laut KI kein Beleg“ an (Vertrag, Mietvertrag)", async () => {
+    const b = await beleg({
+      extraction: { ...AUSLESUNG, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true, kategorie: "miete" },
+    });
+    expect((await vorlagegrundlage.vorlageHinweiseLautKi(b.id)).angekuendigterAbschlag).toBe(false);
+    const ergebnis = await vorlageAusBeleg.vorlageAusBeleg(b.id, "2026-12-16");
+    expect(ergebnis).not.toBeNull();
+    expect(ergebnis!.belegId).toBe(b.id);
+    expect(ergebnis!.initial.amounts[0]).toMatchObject({ taxRate: 1900, net: 12100, tax: 2299 });
+    expect(ergebnis!.initial.name).toBe("Abschlag Nordlicht Energie");
+    expect(await vorlageAusBeleg.dateiAusBeleg(b.id)).toMatchObject({ filename: "abschlagsplan.pdf" });
+  });
+
+  it("übernimmt bei Fremdwährung die Euro-Beträge des Belegs aus der Datenbank", async () => {
+    const b = await beleg({ currency: "USD", net: 10000, tax: 1900 });
+    const ergebnis = await vorlageAusBeleg.vorlageAusBeleg(b.id, "2026-12-16");
+    expect(ergebnis!.initial.amounts).toEqual([{ taxRate: 1900, net: 10000, tax: 1900, category: "sonstiges", description: "Abschlag Strom" }]);
   });
 
   it("bietet keine Vorlage an, wenn ein Dauerbeleg mit derselben Datei besteht", async () => {
