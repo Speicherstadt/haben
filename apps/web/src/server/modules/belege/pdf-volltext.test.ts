@@ -47,10 +47,12 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
 
   it("liest höchstens 50 Seiten und meldet, dass mehr da war", async () => {
     const seiten = Array.from({ length: MAX_SEITEN + 1 }, (_, i) => seite(`Seite${i + 1}`));
+    const info = vi.spyOn(pdfDienst().leser, "info");
     const lesen = vi.spyOn(pdfDienst().leser, "pageText");
     const text = seiten.slice(0, MAX_SEITEN).join(" ");
     expect(await pdfVolltext(textPdf(seiten))).toEqual({ text, gekuerzt: true });
     expect(lesen).toHaveBeenCalledTimes(50);
+    expect(info).not.toHaveBeenCalled();
     expect(await pdfVolltext(textPdf(seiten.slice(0, MAX_SEITEN)))).toEqual({ text, gekuerzt: false });
   });
 
