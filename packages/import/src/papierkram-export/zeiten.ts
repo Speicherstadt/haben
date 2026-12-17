@@ -75,16 +75,14 @@ export function mapPapierkramTime(row: PapierkramExportTimeRow): ImportedTimeRes
  */
 export function mapPapierkramTimes(rows: readonly PapierkramExportTimeRow[]): { times: ImportedTimeResult[]; numbered: number } {
   const seen = new Map<string, number>();
-  let numbered = 0;
   const times = rows.map((row) => {
     const base = externalIdOf(row);
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
     const mapped = mapPapierkramTime(row);
     if (count === 1) return mapped;
-    numbered++;
     const timeId = `${base}-${count}`;
     return mapped.ok ? { ...mapped, time: { ...mapped.time, timeId } } : { ...mapped, timeId };
   });
-  return { times, numbered };
+  return { times, numbered: rows.length - seen.size };
 }
