@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import pkg from "../../../../../../package.json" with { type: "json" };
 import { databaseAccessInfo, db, schema, type DatabaseAccessInfo } from "../../db/index.ts";
 import { env } from "../../env.ts";
@@ -61,8 +61,8 @@ export interface InstanzStand {
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
   bankkonten: { name: string; purpose: string }[];
-  /** Ob das Kassenbuch Zeilen hat (#3363) */
-  kasse: boolean;
+  /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
+  kasse: { uebernommen: boolean } | null;
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
   /** Kontoabruf über FinTS (#654) */
   fintsabruf: { bankName: string; status: string; lastSyncAt: Date | null }[];
@@ -154,8 +154,9 @@ async function bankkonten() {
   return db.select({ name: a.name, purpose: a.purpose }).from(a).where(isNull(a.excludedAt)).orderBy(a.createdAt);
 }
 
-async function kasse(): Promise<boolean> {
-  return (await db.select({ id: schema.cashEntries.id }).from(schema.cashEntries).limit(1)).length > 0;
+async function kasse(): Promise<InstanzStand["kasse"]> {
+  const [row] = await db.select({ uebernommen: sql<boolean | null>`bool_or(${schema.cashEntries.kind} = 'import')` }).from(schema.cashEntries);
+  return row?.uebernommen == null ? null : { uebernommen: row.uebernommen };
 }
 
 async function bankabruf() {

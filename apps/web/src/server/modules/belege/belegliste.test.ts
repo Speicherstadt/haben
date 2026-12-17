@@ -126,5 +126,9 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
     await sql`update documents set payment = 'bank' where id = ${bank!}`;
     await sql`update documents set abgelegt_am = now(), abgelegt_grund = 'kein_buchungsbeleg' where id = ${abgelegt!}`;
     expect(await liste.countDocuments({ status: "neu", payment: "kasse" })).toBe(1);
+    expect(await liste.countDocuments({ status: "wartend", payment: "kasse" })).toBe(0);
+    await sql`update documents set status = 'wartend' where id = ${bar!}`;
+    expect(await liste.countDocuments({ status: "neu", payment: "kasse" })).toBe(0);
+    expect(await liste.countDocuments({ status: "wartend", payment: "kasse" })).toBe(1);
   });
 });

@@ -93,14 +93,14 @@ test("Kasse: nennt bar bezahlte Belege, die noch nicht gebucht sind, und führt 
   await expect(hinweis).toHaveCount(0);
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    const [beleg] = await sql<{ id: string }[]>`insert into documents (filename, mime_type, size, sha256, supplier_name, payment)
-      values ('parkschein.pdf', 'application/pdf', 1, 'e2e-kasse-ungebucht', 'Parkhaus Altstadt', 'kasse') returning id`;
+    await sql`insert into documents (filename, mime_type, size, sha256, supplier_name, payment)
+      values ('parkschein.pdf', 'application/pdf', 1, 'e2e-kasse-ungebucht', 'Parkhaus Altstadt', 'kasse')`;
     await go("/kasse");
     await hinweis.click();
     await expect(page).toHaveURL(/\/belege\?status=pruefen/);
     await expect(page.getByText("Parkhaus Altstadt").first()).toBeVisible();
-    await sql`delete from documents where id = ${beleg!.id}`;
   } finally {
+    await sql`delete from documents where sha256 = 'e2e-kasse-ungebucht'`;
     await sql.end();
   }
 });

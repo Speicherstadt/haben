@@ -27,8 +27,11 @@ export const getCashBook = createServerFn({ method: "GET" })
       gbrPartners: book.rechtsform === "gbr" ? await listGbrPartners() : null,
       openInvoices: await cashInvoiceCandidates(),
       today: today(),
-      /** Bar bezahlt, aber noch nicht gebucht: Das Geld ist schon ausgegeben, im Kassenbuch fehlt die Zeile */
-      unbookedDocuments: await countDocuments({ status: "neu", payment: "kasse" }),
+      /** Bar bezahlt, aber ohne Zeile im Kassenbuch: noch nicht gebucht oder freigegeben und wartend auf den Kurs der Fremdwährung */
+      unbookedDocuments: {
+        open: await countDocuments({ status: "neu", payment: "kasse" }),
+        waiting: await countDocuments({ status: "wartend", payment: "kasse" }),
+      },
       /** Steuer einer Bareinnahme ohne Rechnung: Das Formular bietet an, was der Server für den Monat der Bareinnahme annimmt */
       kleinunternehmer: await kleinunternehmerStand(),
     };

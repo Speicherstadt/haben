@@ -26,7 +26,7 @@ const taxLines = (e: CashBookReportEntry): string[] => {
 };
 
 const NOTES = [
-  "Sortiert nach Datum. Die Nummer folgt der Reihenfolge, in der die Zeilen erfasst wurden. Mit dem Erfassen ist eine Zeile festgeschrieben.",
+  "Sortiert nach Datum. Die Nummer folgt der Reihenfolge, in der die Zeilen erfasst wurden. Mit dem Erfassen ist eine Zeile festgeschrieben. „Erfasst am“ ist bei übernommenen Kassenbewegungen der Tag der Übernahme.",
   "Einnahmen und Ausgaben sind alle Bewegungen von Bargeld, auch Einlagen, Entnahmen und Geld von oder zur Bank. Ein Storno steht als Gegenzeile auf der anderen Seite.",
   "Umsatzsteuer ist die im Betrag enthaltene Steuer. Ob sie bei einer Ausgabe als Vorsteuer abziehbar ist, steht am Beleg.",
 ];

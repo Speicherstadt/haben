@@ -58,10 +58,18 @@ function bank(s: InstanzStand): string[] {
   ];
 }
 
-/** Nur was Haben selbst tut; wer zählt und vertritt, steht in den Angaben zum Betrieb */
+/** Nur was Haben selbst tut; wer zählt und vertritt, weiß Haben nicht und prüft auch nicht, ob es beschrieben ist */
 function kasse(s: InstanzStand): string {
   if (!s.kasse) return "";
-  return "Das Kassenbuch führt der Betrieb in Haben: Jede Einnahme, Ausgabe, Einlage und Entnahme und jeder Geldtransit bekommt beim Eintragen eine fortlaufende Nummer, wird sofort gebucht und ist damit festgeschrieben. Einen bar bezahlten Beleg trägt Haben beim Buchen des Belegs ein. Das Kassenbuch nennt neben dem Datum der Bewegung den Tag der Erfassung, so bleibt ein späterer Eintrag erkennbar (GoBD Rz. 85). Ein Storno ist eine Gegenzeile mit eigener Nummer. Eine Zeile, mit der der Bestand am Ende eines Tages negativ würde, lehnt Haben ab. Wie oft die Kasse gezählt und mit dem Bestand verglichen wird, wer sie führt und wer vertritt, beschreiben die Angaben zum Betrieb.";
+  return [
+    "Das Kassenbuch führt der Betrieb in Haben: Jede Einnahme, Ausgabe, Einlage und Entnahme und jeder Geldtransit bekommt beim Eintragen eine fortlaufende Nummer, wird sofort gebucht und ist damit festgeschrieben.",
+    "Einen bar bezahlten Beleg trägt Haben beim Buchen des Belegs ein.",
+    "Das Kassenbuch nennt neben dem Datum der Bewegung den Tag der Erfassung, so bleibt ein späterer Eintrag erkennbar (GoBD Rz. 85).",
+    s.kasse.uebernommen ? "Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme." : "",
+    "Ein Storno ist eine Gegenzeile mit eigener Nummer. Eine Zeile, mit der der Bestand am Ende eines Tages negativ würde, lehnt Haben ab.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function elster(s: InstanzStand): string {
