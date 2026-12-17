@@ -91,12 +91,14 @@ export function Ebilanz({ year, ebilanz, setup, closed }: { year: number; ebilan
             busy={busy}
             notice={notice}
             lockedHint={lockedHint}
-            confirmTitle={ebilanz.iabBerichtigung ? `Berichtigte E-Bilanz ${year} verbindlich senden?` : `E-Bilanz ${year} verbindlich senden?`}
-            confirmFacts={[
-              { label: "Meldung", value: "E-Bilanz" },
-              { label: "Zeitraum", value: String(year) },
-            ]}
-            confirmText={`Die E-Bilanz ${year} geht verbindlich an das Finanzamt.`}
+            bestaetigung={{
+              titel: ebilanz.iabBerichtigung ? `Berichtigte E-Bilanz ${year} verbindlich senden?` : `E-Bilanz ${year} verbindlich senden?`,
+              text: `Die E-Bilanz ${year} geht verbindlich an das Finanzamt.`,
+              fakten: [
+                { label: "Meldung", value: "E-Bilanz" },
+                { label: "Zeitraum", value: String(year) },
+              ],
+            }}
             footer="„Nur prüfen“ lässt ERiC die E-Bilanz gegen die Taxonomie und die Plausibilitätsregeln prüfen, ohne zu senden. Die PIN wird nicht gespeichert."
             onSubmit={(kind, pin) =>
               run(async () => {

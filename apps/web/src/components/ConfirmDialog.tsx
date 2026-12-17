@@ -53,7 +53,9 @@ function returnFocus(trigger: HTMLElement) {
     // Hat die Seite den Fokus inzwischen selbst gesetzt, etwa nach einem Seitenwechsel, bleibt er dort
     if (document.activeElement === document.body) trigger.focus();
   });
-  observer.observe(trigger, { attributes: true, attributeFilter: ["disabled"] });
+  // Ein Feld, aus dem Enter den Dialog geöffnet hat, sperrt sein Fieldset; am Feld selbst ändert sich dabei nichts
+  const fieldset = trigger.closest("fieldset[disabled]");
+  for (const element of fieldset ? [trigger, fieldset] : [trigger]) observer.observe(element, { attributes: true, attributeFilter: ["disabled"] });
 }
 
 /** Wie die Breite in styles.css, ab der der Dialog ein Blatt von unten ist */

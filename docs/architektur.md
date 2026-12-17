@@ -68,7 +68,13 @@ Hier steht, wofür jedes Paket und jedes Modul zuständig ist und wo seine Grenz
 
 Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-security`, `@speicherstadt/auth-baseline` (Mindestwerte der Anmeldung), `@speicherstadt/mail` (TLS-Pflicht für SMTP und IMAP) und `@speicherstadt/mcp` (MCP-Endpunkt mit `Origin`-Prüfung).
 
-**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Regeln an genau einer Stelle: `apps/web/src/lib/land.ts` exportiert `land: Land` (Typ `Land` und Standard `LAND_DE` in `packages/core/src/laenderpaket.ts`). In Haben entspricht `land` dem Standard `LAND_DE`; der Fork überschreibt dort die gewünschten Felder über `{ ...LAND_DE, ... }` aus seinem Länderpaket. Bisher geht das für das Kilometergeld der Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)); jede weitere Nahtstelle kommt als Feld in `Land` dazu.
+**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Vorgaben an genau einer Stelle: `apps/web/src/lib/land.ts` exportiert `land: Land` (Typ `Land` und Standard `LAND_DE` in `packages/core/src/laenderpaket.ts`). In Haben ist das `LAND_DE`; der Fork überschreibt dort Felder über `{ ...LAND_DE, ... }`. Österreichische Werte und Regeln liegen nur in Haben AT.
+
+- `inland`: Ländercode der Installation ([ISO 3166-1](https://www.iso.org/iso-3166-country-codes.html)). Mit ihm vergleichen die Prüfungen der Ausgangsbelege Kundenland und Leistungsort (`treatmentIssues`, `outgoingTaxIssues` verlangen ihn), die Shop-Anbindung das Land der Store-Gesellschaft. Er ist die Vorgabe für neue Kontakte (Formular, REST) und Lieferanschriften und das Ausstellerland (BT-40) neuer Belege; die E-Rechnung prüft gegen dieses Ausstellerland, und eine Anschrift dort bekommt keine Länderzeile. Festgeschriebene Belege behalten ihr Land. CSV- und DATEV-Import und der SQL-Default von `contacts.land` bleiben bei `DE`.
+- `firmenPlz` und `eigeneUstId`: Format der PLZ beider Firmenanschriften und der eigenen USt-IdNr. für Formular und Server ([Firmendaten](einrichtung.md#firmendaten)).
+- `kilometergeld`: Vorgaben für Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)).
+
+Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu `Land`.
 
 ### apps/elster-helfer
 
@@ -105,7 +111,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `eigene-konten` | Eigene Sachkonten, die wie ihre Elternkategorie zählen (#270) |
 | `kostenstellen` | Eigene Kostenstellen für KOST1 und KOST2 (#313) |
 | `elster` | Zugang, Zertifikat und PIN, Sendesperre und Protokoll jeder Übermittlung (ELSTER-Gateway, siehe [unten](#elster-gateway)) |
-| `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen und der Befehl `haben status` im Image; schreibt keine Tabellen |
+| `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen und die Befehle `haben status` und `haben eric pruefen` im Image; schreibt keine Tabellen |
 | `mail` | Versand über SMTP oder Microsoft Graph mit Protokoll und Vorlagen |
 | `buchhaltung` | Hauptbuch (`ledger`, einziger Schreiber des Journals), Gegenbuchungen, Anlagenverzeichnis und AfA, Pauschalen, manuelle Buchungen und Eröffnungen |
 | `rechnungen` | Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen, Anhänge, Nummernkreise, E-Rechnung und Versand; dazu lesend der Zahlungsstand einer Rechnung |
@@ -194,11 +200,16 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
 - **Transaktion ausdrücklich weitergeben.** Lesefunktionen nehmen eine Verbindung an (`q: Db | Tx = db`, etwa `loadCompany(tx)`, `getInvoice(id, tx)`, `finalizeIssues(id, tx)`), Schreibfunktionen gibt es auch ohne eigene Transaktion (`insertDraft(tx, …)`). `withActor` öffnet immer eine neue Transaktion und tritt keiner offenen bei. Ein stilles Beitreten hätte die ELSTER-Sendesperre geändert: `underSendLock` im ELSTER-Gateway hält eine Transaktion nur für die Sperre, protokolliert wird bewusst auf anderen Verbindungen, damit ein späterer Fehler das Protokoll einer Echtübermittlung nicht zurückrollt.
 - **Ein Anwendungsfall, eine Transaktion.** Storno (Entwurf und Festschreiben) und Angebot zu Rechnung (Entwurf und Verknüpfung) laufen in einer Transaktion. Die Abschlagsrechnungen einer Schlussrechnung prüft Haben in der Transaktion, die den Entwurf speichert. Firmendaten speichert `saveCompany` in `auswertungen/settings-guard.ts` mit Prüfung der Sperren in derselben Transaktion; die Server Function ruft nur noch das auf.
 - **Reihenfolge der Sperren.** Immer Zeilen (`FOR UPDATE`, bei Rechnungen das Original vor einer Korrektur oder einem Storno), dann Nummernkreis, dann Hash-Kette, die mit dem ersten Audit-Eintrag kommt. Die Trigger aus `0065` nehmen sie in derselben Anweisung wie der Audit-Eintrag, die Reihenfolge bleibt also gleich. Wer Zeilen mit einem Fremdschlüssel auf eine Zeile anlegt, die er danach sperrt, sperrt sie vorher (siehe `cancelInvoice`), sonst verklemmen sich zwei gleichzeitige Aufrufe.
+    - Ist eine Kontosperre nötig, kommt sie zuerst. Dann sperrt Haben die betroffenen Umsätze nach ID (`lockTransactions` beim Zuordnen und Aufheben, `lockImportObservations` beim Import). Dazu gehören auch Umsätze, die sonst erst ein Fremdschlüssel oder der Trigger `allocations_check` beim Commit sperrt.
+    - Vor dem ersten Schreiben sperrt Haben die betroffenen Belege und Rechnungen. Bei mehreren solchen Zielen sperrt `lockPaymentTargets` zuerst die Belege, dann mit `lockInvoices` die Anzahlungen (auch die einer Schlussrechnung), die übrigen Bezugsrechnungen und Ziele ohne `correctsId` und zuletzt die darauf verweisenden Korrekturen und Stornos, jeweils nach ID. Die Rückgewährregel einer Korrektur ändert diese Reihenfolge nicht. Das gilt auch beim Aufheben. Bei einer Zahlung von Hand kommt die Zielsperre schon vor dem Anlegen des Umsatzes.
+    - Kann eine spätere Rechnungszahlung die IBAN eines Kunden ergänzen, sperrt Haben nach den Rechnungen auch die betroffenen Kontakte nach ID (`FOR NO KEY UPDATE`).
+    - Bei Aufteilungen und ihrer Aufhebung folgen die Umsatzsteuer-Voranmeldungen, die Darlehen und die ursprünglichen Überzahlungen, jeweils nach ID. Beim Buchen sperrt Haben danach bei Bedarf die Lohnzahlungen (`haben.lohnzahlung`) und zuletzt die Steuerrückstellung (`haben.steuerrueckstellung`), noch vor dem ersten Teil. Haben bucht die Teile in Eingabereihenfolge und ermittelt offene Beträge erst beim jeweiligen Teil.
+    - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
 
 ### Bankumsatz zuordnen
 
 1. `allocateTransaction` → `allocate` in `server/modules/bank/allocation.ts`, in einer Transaktion mit `withActor`.
-2. Der Umsatz wird mit `FOR UPDATE` gesperrt; Vorzeichen und offener Betrag werden geprüft, ebenso der offene Betrag der Rechnung bzw. des Belegs.
+2. Unter den Sperren prüft Haben Vorzeichen und offenen Betrag des Umsatzes sowie den offenen Betrag der Rechnung oder des Belegs.
 3. Haben liest die Firmendaten in der Transaktion (`openBooks`), bildet den Buchungssatz mit `@haben/core` (`invoicePaymentPosting`, `documentPaymentPosting` oder `directPosting`), legt die Zuordnung an und bucht über `ledger.post` auf den Buchungstag des Umsatzes.
 4. Der Trigger auf `allocations` prüft noch einmal, dass die Summe der Zuordnungen den Umsatz nicht übersteigt. Bei einem Zahlungseingang merkt sich Haben die IBAN des Kunden, falls noch keine hinterlegt ist.
 
@@ -349,10 +360,11 @@ Für Änderungen gilt:
 - **Dateiauslieferung:** Gespeicherte Dateien gehen mit `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` und einer Content-Security-Policy hinaus: für PDFs `default-src 'none'; object-src 'self'`, sonst `sandbox`. Nur PDFs und Bilder werden im Browser angezeigt; XML und JSON kommen als Text, alles andere als Download.
 - **Manipulationserkennung:** Hash-Kette und Siegel, siehe [Unveränderbarkeit und Manipulationserkennung](#unveränderbarkeit-und-manipulationserkennung).
 - **Eigene Seiten:**
-    - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`; die fremde Seite bekommt weder Sitzung noch Token und kann Haben nicht wegnavigieren.
+    - Nach der Anmeldung enthält die Navigation die Links aus `betreiber.toml` für beide Rollen und die Seiten aus `custom_pages` nur für den Inhaber. Die Betreiberlinks haben eigene Kennungen wie `betreiber-1`. Änderungen an gespeicherten Seiten verlangen eine UUID.
+    - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`. Haben fügt dem Ziel kein Token hinzu. [Cookies sind unabhängig vom Port](https://www.rfc-editor.org/rfc/rfc6265#section-8.5). Deshalb empfiehlt die [Anleitung](eigene-seiten.md) einen eigenen Hostnamen.
     - Weil `allow-scripts` mit `allow-same-origin` auf derselben Herkunft die Sandbox aufheben würde, lehnt `checkPageUrl` die Herkunft von `BETTER_AUTH_URL` ab, ebenso andere Protokolle als http und https und Zugangsdaten in der Adresse.
     - Die Richtlinie für `frame-src` erlaubt HTTP und HTTPS. Die eingebettete Seite bestimmt mit `frame-ancestors`, wer sie anzeigen darf. Für den Hinweis darauf ruft der Server die Adresse einmal mit GET auf (nur der Inhaber, 5 s Zeitlimit) und liest nur die Header; den Inhalt verwirft er.
-    - Ein Menüeintrag „In neuem Tab“ ist ein `NewTabLink` (`target="_blank"`, `rel="noopener noreferrer"`).
+    - Externe Ziele öffnen als `NewTabLink` oder im selben Tab. Menü und Schnellsuche unterdrücken in beiden Fällen den Referrer.
 - **Rollen:** Die Steuerberatung erreicht nur lesende Funktionen und keine Geheimnisse; schreibend ist nur, was ausdrücklich für den Inhaber ist. Wie Middleware, `withActor` und API-Routen das durchsetzen, steht unter [Anmeldung](architektur-anmeldung.md#anmeldung).
 - **Kein Geheimnis im Export:** Das Jahresarchiv enthält weder Zertifikat noch API-Schlüssel. Das Audit-Log speichert Chiffrate gar nicht erst, der Export filtert sie zusätzlich heraus.
 - **Kontoabruf:**

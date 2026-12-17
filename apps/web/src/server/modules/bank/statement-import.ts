@@ -18,6 +18,7 @@ import { withActor } from "../../db/actor.ts";
 import { exchangeRateLookup } from "../stammdaten/index.ts";
 import { importAccount } from "./import-konto.ts";
 import { recordDuplicateCandidates } from "./duplicate-scan.ts";
+import { vortagspaare, vortagsverdacht } from "./fints-vortag.ts";
 import { lockImportObservations, recordImportObservations } from "./import-observations.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { echterImport } from "../../db/bank-open.ts";
@@ -103,20 +104,20 @@ export async function storeStatement(
       ? await paypalDateizeilen(tx, account.id, transactions, known, paypal)
       : { fresh: transactions.filter((row) => !known.has(row.dedupHash)), observedIds: [], paypalMatches: new Map<string, string[]>() };
   const { fresh } = planned;
+  const vortag = statement.format === "fints" ? await vortagspaare(tx, account.id, transactions, fresh) : [];
   const fromEnableBanking = statement.format === "enablebanking";
   const scanDays = fromEnableBanking ? [...new Set(fresh.map((row) => row.bookingDate))] : [];
-  const observed =
-    fromEnableBanking || statement.format === "paypal-csv"
-      ? await lockImportObservations(tx, account.id, scanDays, {
-          ids: planned.observedIds,
-          hashes: fromEnableBanking ? transactions.filter((row) => known.has(row.dedupHash)) : [],
-        })
-      : [];
+  const observed = await lockImportObservations(tx, account.id, scanDays, {
+    ids: planned.observedIds,
+    hashes: fromEnableBanking ? transactions.filter((row) => known.has(row.dedupHash)) : [],
+    alsoLock: [...planned.paypalMatches.values()].flat(),
+  });
   const { importId, transactionIds } = await insertStatement(tx, account.id, statement, source, fresh, transactions.length - fresh.length);
   for (const [hash, originals] of planned.paypalMatches) {
     const id = transactionIds.get(hash);
     if (id) await paypalVerdachtSpeichern(tx, id, originals);
   }
+  await vortagsverdacht(tx, vortag, transactionIds);
   await recordImportObservations(tx, importId, observed);
   // Protokoll der Amazon-Abrechnungen (#1947): jede übernommene Abrechnung, aus Datei oder Abruf
   if (statement.format === "amazon-settlement") {

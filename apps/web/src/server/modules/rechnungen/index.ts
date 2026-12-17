@@ -47,6 +47,7 @@ export {
   dunningPreview,
   type DunningPreviewInput,
   dunningPreviewSchema,
+  DunningChangedError,
   dunningsFor,
   loadDunningPdf,
   overdueInvoices,
@@ -89,7 +90,7 @@ export {
 } from "./invoice-tax.ts";
 export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leistungsmonat.ts";
 export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
-export { lockInvoice, withAdvanceVatChange } from "./advance-vat.ts";
+export { lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advanceVatPlans } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
