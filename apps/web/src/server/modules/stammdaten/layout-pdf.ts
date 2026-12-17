@@ -1,4 +1,4 @@
-import { type Line, type PageText, readingBlocks } from "@speicherstadt/pdf";
+import { type Line, type PageText, readingBlocks, textColumns } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -9,8 +9,16 @@ function lesereihenfolgen(seite: PageText): string {
   const inhalt = seite.lines.map(text).join("\n");
   const varianten = new Set([inhalt]);
   const { blocks } = readingBlocks(seite);
-  for (const { columns, continuedColumn } of blocks) {
-    const variantenSpalten = continuedColumn ? [...columns, continuedColumn] : columns;
+  for (const [i, { columns, continuedColumn, rows }] of blocks.entries()) {
+    const variantenSpalten = [...columns];
+    const ende = blocks[i + 1];
+    const tabelle = blocks[i + 2];
+    if (continuedColumn) variantenSpalten.push(continuedColumn);
+    // Bei kleinerer Schrift in der Tabelle sinkt der Zeilenabstand. Der Leser bietet dann keine Fortsetzung an.
+    else if (columns.length > 1 && ende?.rows.length === 1 && ende.columns.length === 1 && tabelle && tabelle.columns.length > 1) {
+      const lines = [...rows, ...ende.rows].flatMap(({ cells }) => cells.map(({ line }) => line));
+      variantenSpalten.push(...textColumns({ ...seite, lines }).columns);
+    }
     for (const { lines } of variantenSpalten) {
       if (lines.length > 1) varianten.add(lines.map(text).join("\n"));
     }

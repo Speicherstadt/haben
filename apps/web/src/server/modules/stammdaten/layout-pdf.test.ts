@@ -78,13 +78,18 @@ it("bricht ab, wenn der Worker die angeforderten schrägen Zeilen nicht liefert"
   await expect(layoutSeiten(setzen("Probe"))).rejects.toThrow("Unvollständige Textebene");
 });
 
-it("liest den Ort direkt über dem Tabellenkopf einer einzelnen Rechnung und erkennt einen fehlenden Ort", async () => {
+it.each([
+  { fall: "dem Tabellenkopf", kopf: "[Pos], [Rechnung], [Offen], ", schrift: "11pt" },
+  { fall: "einem kleiner gesetzten Tabellenkopf", kopf: "[Pos], [Rechnung], [Offen], ", schrift: "9pt" },
+  { fall: "einer kleiner gesetzten Position", kopf: "", schrift: "9pt" },
+])("liest den Ort direkt über $fall und erkennt einen fehlenden Ort", async ({ kopf, schrift }) => {
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
   const mahnung = (ort: string) =>
     setzen(`#set par(spacing: 0pt)
 #grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung], [20457], [Datum: 02.10.2026], [${ort}], [])
 
-#grid(columns: (10mm, 60mm, 25mm), [Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00])`);
+#set text(size: ${schrift})
+#grid(columns: (10mm, 60mm, 25mm), ${kopf}[1], [Rechnung RE-2026-001], [120,00])`);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(mahnung("Hamburg")))).toEqual([]);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(mahnung("")))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
 });
