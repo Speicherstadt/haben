@@ -208,6 +208,8 @@ Ein Forderungsausfall bei Soll steht zusätzlich in Kz 50, der Minderung der Bem
 <a id="umsätze-ohne-steuer-kz-21-41-43-45-und-48"></a>
 ### Umsätze ohne Steuer (Kz 21, 41, 43, 45, 48 und 60)
 
+Für bestätigte Gebietsangaben bei Lieferung oder Leistung siehe [Umsatzsteuerliche Sondergebiete](umsatzsteuer-sondergebiete.md).
+
 Rechnungen ohne Steuerausweis (siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung)) meldet Haben mit ihrer Bemessungsgrundlage, ohne Steuer; sie ändern Kz 83 nicht. Echter Schadensersatz und nachgewiesene Mahnkosten stehen in keiner Kennzahl ([Umsatzsteuer auf der Rechnung](rechnungen.md#umsatzsteuer-auf-der-rechnung)).
 
 | Kennzahl | Umsatzsteuer an der Rechnung | Maßgeblich |
