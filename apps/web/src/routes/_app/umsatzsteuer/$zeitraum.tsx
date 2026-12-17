@@ -130,11 +130,9 @@ function ZeitraumImKopf({ period, periods }: { period: VatPeriod; periods: VatPe
 /** Bei mehreren Betrieben der Weg zu Umsatzsteuer, Vorsteuer und Zahllast je Betrieb (#484) */
 function JeBetriebLink({ period }: { period: VatPeriod }) {
   return (
-    <p className="small" style={{ margin: 0 }}>
-      <Link to="/auswertungen" search={{ jahr: period.year, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ustZeitraum: period.month }}>
-        Je Betrieb aufschlüsseln
-      </Link>
-    </p>
+    <Link to="/auswertungen" search={{ jahr: period.year, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ustZeitraum: period.month }}>
+      Je Betrieb aufschlüsseln
+    </Link>
   );
 }
 
@@ -306,11 +304,14 @@ function VatReturnEditor({
               computed={computed}
               eingabe={{ locked, editable, values, fehler: (f) => pruefung.error(f), update, openSources, toggleSources }}
             />
-            {!locked && (
-              <p className="small" style={{ margin: 0 }}>
-                <button type="button" className="link-button" onClick={() => switchMode(editable ? "berechnet" : "manuell")}>
-                  {editable ? "Zurück zu den berechneten Werten" : "Werte von Hand ändern (nur in Ausnahmen)"}
-                </button>
+            {(!locked || data.betriebe) && (
+              <p className="small kz-links">
+                {!locked && (
+                  <button type="button" className="link-button" onClick={() => switchMode(editable ? "berechnet" : "manuell")}>
+                    {editable ? "Zurück zu den berechneten Werten" : "Werte von Hand ändern (nur in Ausnahmen)"}
+                  </button>
+                )}
+                {data.betriebe && <JeBetriebLink period={data.period} />}
               </p>
             )}
             {editable && (
@@ -347,7 +348,6 @@ function VatReturnEditor({
               : "Versteuerung nach vereinbarten Entgelten (Soll): Umsatzsteuer nach Rechnungsdatum, Vorsteuer nach Belegdatum."}{" "}
             Fällig am {formatLongDate(data.dueDate)}.
           </p>
-          {data.betriebe && <JeBetriebLink period={data.period} />}
           {!locked && (
             <div className="actions">
               <button type="submit" className="btn" disabled={busy || !allowed || (!dirty && Boolean(current) && !stale)}>

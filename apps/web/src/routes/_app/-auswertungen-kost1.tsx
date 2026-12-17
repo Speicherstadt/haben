@@ -67,7 +67,7 @@ export function Kost1Ansicht<G extends string>({
   gruppe?: G;
   seite: number;
   suche: (angaben: { jahr: number; monat?: number; gruppe?: G; seite?: number }) => Kost1Suche;
-  /** Umschalter zwischen Ansichten des Berichts, vor der Wahl des Zeitraums (Betriebe: Ergebnis | Umsatzsteuer) */
+  /** Umschalter zwischen Ansichten des Berichts, nach der Wahl des Zeitraums (Betriebe: Ergebnis | Umsatzsteuer) */
   schalter?: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -82,7 +82,6 @@ export function Kost1Ansicht<G extends string>({
           <h1>{texte.titel}</h1>
         </div>
         <div className="actions">
-          {schalter}
           <JahrAuswahl
             jahr={jahr}
             jahre={naheJahre(jahr)}
@@ -104,6 +103,7 @@ export function Kost1Ansicht<G extends string>({
               </select>
             )}
           </Field>
+          {schalter}
         </div>
       </header>
       <Summen<G> data={data} texte={texte} gruppe={gruppe} link={(g) => suche({ jahr, monat, gruppe: g })} />

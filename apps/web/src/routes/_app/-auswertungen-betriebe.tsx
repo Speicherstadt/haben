@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { getBetriebeBericht } from "../../server/functions/reports.ts";
 import { Kost1Ansicht, type Kost1Texte } from "./-auswertungen-kost1.tsx";
 
@@ -14,22 +15,33 @@ const TEXTE: Kost1Texte = {
 };
 
 /**
- * Umschalter „Ergebnis | Umsatzsteuer“ des Berichts je Betrieb (#484). Wie `StandSchalter` zwei Links mit aria-current statt Knöpfe,
- * weil er die Adresse wechselt; absichtlich zwei <a>, damit der Router nicht beide als aktiv markiert, wenn die Suche der einen in der
- * anderen enthalten ist. Der Zeitraum geht mit: ein Monat des Ergebnisses als Monat der Umsatzsteuer und umgekehrt.
+ * Umschalter „Ergebnis | Umsatzsteuer“ des Berichts je Betrieb (#484): zwei Links mit aria-current statt Knöpfe, weil er die
+ * Adresse wechselt. `exact` markiert nur die Ansicht, deren Suche genau der Adresse entspricht; aria-current setzt die Ansicht
+ * selbst, auch wenn die Adresse mehr trägt (Betrieb, Seite). Der Zeitraum geht mit: ein Monat des Ergebnisses als Monat der
+ * Umsatzsteuer und umgekehrt.
  */
 export function BetriebeSchalter({ ansicht, jahr, zeitraum }: { ansicht: "ergebnis" | "umsatzsteuer"; jahr: number; zeitraum?: number | undefined }) {
   const monat = zeitraum !== undefined && zeitraum <= 12 ? zeitraum : undefined;
-  const ergebnis = `/auswertungen?jahr=${jahr}&betriebe=ja${monat ? `&monat=${monat}` : ""}`;
-  const umsatzsteuer = `/auswertungen?jahr=${jahr}&betriebe=ja&betriebeAnsicht=umsatzsteuer${zeitraum ? `&ustZeitraum=${zeitraum}` : ""}`;
   return (
-    <div className="segmented" role="group" aria-label="Ansicht der Betriebe">
-      <a href={ergebnis} className="btn" aria-current={ansicht === "ergebnis" ? "page" : undefined}>
+    <div className="segmented betriebe-schalter" role="group" aria-label="Ansicht der Betriebe">
+      <Link
+        to="/auswertungen"
+        search={{ jahr, betriebe: "ja", ...(monat ? { monat } : {}) }}
+        activeOptions={{ exact: true }}
+        className="btn"
+        aria-current={ansicht === "ergebnis" ? "page" : undefined}
+      >
         Ergebnis
-      </a>
-      <a href={umsatzsteuer} className="btn" aria-current={ansicht === "umsatzsteuer" ? "page" : undefined}>
+      </Link>
+      <Link
+        to="/auswertungen"
+        search={{ jahr, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ...(zeitraum ? { ustZeitraum: zeitraum } : {}) }}
+        activeOptions={{ exact: true }}
+        className="btn"
+        aria-current={ansicht === "umsatzsteuer" ? "page" : undefined}
+      >
         Umsatzsteuer
-      </a>
+      </Link>
     </div>
   );
 }

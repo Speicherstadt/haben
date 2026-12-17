@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten, kontrasteInThemes } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
 
@@ -209,34 +209,57 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await schalter.getByRole("link", { name: "Umsatzsteuer" }).click();
   await expect(schalter.getByRole("link", { name: "Umsatzsteuer" })).toHaveAttribute("aria-current", "page");
   await expect(schalter.getByRole("link", { name: "Ergebnis" })).not.toHaveAttribute("aria-current", "page");
-  await page.getByLabel("Zeitraum").selectOption("2");
+  await page.getByLabel("Zeitraum", { exact: true }).selectOption("2");
   const ust = page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · Februar/ });
   await expect(ust.getByRole("row", { name: /Hauptbetrieb.*19,00 €.*0,00 €.*19,00 €/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /Lehrtätigkeit.*7,60 €.*0,00 €.*7,60 €/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /Ohne KOST1.*Gehört zu.*0,00 €.*9,50 €.*-9,50 €/ })).toBeVisible();
-  await expect(ust.getByRole("row", { name: /Alle Gruppen.*26,60 €.*9,50 €.*17,10 €/ })).toBeVisible();
-  await expect(ust.getByRole("row", { name: /Kz 83 der Voranmeldung.*17,10 €/ })).toBeVisible();
-  // Die Kennzahlen einer Gruppe klappen mit der Tastatur auf und zu, die Tabelle trägt den Namen der Gruppe
+  await expect(ust.getByRole("row", { name: /Gesamt.*26,60 €.*9,50 €.*17,10 €/ })).toBeVisible();
+  await expect(ust.getByRole("row", { name: /Zahllast laut Voranmeldung \(Kz 83\).*17,10 €/ })).toBeVisible();
+  // Die Kennzahlen einer Gruppe stehen in einem Dialog: mit der Tastatur öffnen, Escape schließt und gibt den Fokus zurück
   const kennzahlen = ust.getByRole("button", { name: /Kennzahl von Hauptbetrieb/ });
-  await expect(kennzahlen).toHaveAttribute("aria-expanded", "false");
+  await expect(kennzahlen).toHaveAttribute("aria-haspopup", "dialog");
   await kennzahlen.focus();
   await page.keyboard.press("Enter");
-  await expect(kennzahlen).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    ust.getByRole("table", { name: "Kennzahlen von Hauptbetrieb" }).getByRole("row", { name: /Steuerpflichtige Umsätze 19 %.*100,00 €.*19,00 €/ }),
-  ).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: /^Kennzahlen von Hauptbetrieb · Februar/ });
+  await expect(dialog).toBeVisible();
+  const kz = dialog.getByRole("table", { name: /^Kennzahlen von Hauptbetrieb/ });
+  await expect(kz.getByRole("rowheader", { name: "Steuerpflichtige Umsätze 19 %" })).toBeVisible();
+  await expect(kz.getByRole("row", { name: /Steuerpflichtige Umsätze 19 %.*100,00 €.*19,00 €/ })).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
-  await page.setViewportSize({ width: 375, height: 812 });
-  await expect(ust.getByRole("row", { name: /Lehrtätigkeit.*7,60 €/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(kennzahlen).toBeFocused();
+  // Der Name einer Gruppe führt zu ihren Buchungen im Februar
+  await ust.getByRole("link", { name: "Lehrtätigkeit", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Buchungen · Lehrtätigkeit" })).toBeVisible();
+  await page.goBack();
+  await expect(ust).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
+  for (const breite of [375, 320]) {
+    await page.setViewportSize({ width: breite, height: 812 });
+    await expect(ust.getByRole("row", { name: /Lehrtätigkeit.*7,60 €/ })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+      `${breite} px: kein seitliches Scrollen`,
+    ).toBe(true);
+    await ust.getByRole("button", { name: /Kennzahl von Hauptbetrieb/ }).click();
+    await expect(page.getByRole("dialog", { name: /^Kennzahlen von Hauptbetrieb/ })).toBeVisible();
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+  }
   await page.setViewportSize({ width: 1280, height: 720 });
   // Das Quartal rechnet wie die Voranmeldung: der Februar liegt im 1. Quartal
-  await page.getByLabel("Zeitraum").selectOption("41");
-  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · 1\. Quartal/ }).getByRole("row", { name: /Alle Gruppen.*17,10 €/ })).toBeVisible();
+  await page.getByLabel("Zeitraum", { exact: true }).selectOption("41");
+  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · 1\. Quartal/ }).getByRole("row", { name: /Gesamt.*17,10 €/ })).toBeVisible();
+  // Die Pfeile blättern um ein Quartal
+  await page.getByRole("link", { name: /^Folgequartal/ }).click();
+  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · 2\. Quartal/ })).toBeVisible();
+  await kontrasteInThemes(page, [page.url().replace(/^https?:\/\/[^/]+/, "")]);
   // Von der Voranmeldung führt ein Link in dieselbe Ansicht; ohne Betriebe gibt es ihn nicht (unten)
   await gehe(page, `/umsatzsteuer/${februar}`);
   await page.getByRole("link", { name: "Je Betrieb aufschlüsseln" }).click();
-  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · Februar/ }).getByRole("row", { name: /Alle Gruppen.*17,10 €/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · Februar/ }).getByRole("row", { name: /Gesamt.*17,10 €/ })).toBeVisible();
   const adresseUst = page.url();
 
   // Ausschalten blendet nur aus: Zuordnungen bleiben, ein gespeicherter Berichtslink führt zur Übersicht

@@ -1,34 +1,39 @@
 import { formatEuro, MONTHS, periodKey, type JournalKennzahlen } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { useState } from "react";
+import { Erklaerung } from "../../components/Erklaerung.tsx";
+import { FormDialog } from "../../components/FormDialog.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { ScrollTable } from "../../components/ScrollTable.tsx";
+import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
+import { naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import type { getBetriebeUmsatzsteuer } from "../../server/functions/reports.ts";
-import { JahrAuswahl, ZeitraumAuswahl } from "../../components/Zeitraumwahl.tsx";
-import { naheJahre } from "../../lib/jahre.ts";
 import { BetriebeSchalter } from "./-auswertungen-betriebe.tsx";
+import { KZ_TEXT } from "./umsatzsteuer/-kennzahl-texte.ts";
 
 type Bericht = NonNullable<Awaited<ReturnType<typeof getBetriebeUmsatzsteuer>>>;
 type Gruppe = Bericht["gruppen"][number];
 
 /** Zeilen der Kennzahlen wie in der Voranmeldung; Bemessung und Steuer je Zeile, soweit es sie gibt */
 const ZEILEN: { kz: string; label: string; bemessung?: keyof JournalKennzahlen; steuer?: keyof JournalKennzahlen }[] = [
-  { kz: "81", label: "Steuerpflichtige Umsätze 19 %", bemessung: "kz81", steuer: "tax81" },
-  { kz: "86", label: "Steuerpflichtige Umsätze 7 %", bemessung: "kz86", steuer: "tax86" },
-  { kz: "21", label: "Nicht steuerbare sonstige Leistungen im EU-Ausland (Reverse Charge)", bemessung: "kz21" },
-  { kz: "60", label: "Bauleistungen, für die der Kunde die Steuer schuldet (§ 13b UStG)", bemessung: "kz60" },
-  { kz: "45", label: "Übrige nicht steuerbare Umsätze (Leistungsort nicht im Inland)", bemessung: "kz45" },
-  { kz: "50", label: "Minderung der Bemessungsgrundlage bei Forderungsausfall (in Kz 81 und 86 enthalten)", bemessung: "kz50" },
-  { kz: "48", label: "Steuerfreie Umsätze ohne Vorsteuerabzug", bemessung: "kz48" },
-  { kz: "41", label: "Steuerfreie innergemeinschaftliche Lieferungen", bemessung: "kz41" },
-  { kz: "43", label: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhr, § 4 Nr. 2 bis 7)", bemessung: "kz43" },
-  { kz: "46 / 47", label: "Leistungen eines Unternehmers aus dem EU-Ausland (§ 13b Abs. 1 UStG)", bemessung: "kz46", steuer: "kz47" },
-  { kz: "84 / 85", label: "Andere Leistungen, für die du die Steuer schuldest (§ 13b Abs. 2 UStG)", bemessung: "kz84", steuer: "kz85" },
-  { kz: "89", label: "Innergemeinschaftliche Erwerbe 19 %", bemessung: "kz89", steuer: "tax89" },
-  { kz: "93", label: "Innergemeinschaftliche Erwerbe 7 %", bemessung: "kz93", steuer: "tax93" },
-  { kz: "66", label: "Vorsteuer aus Rechnungen anderer Unternehmer", steuer: "kz66" },
-  { kz: "67", label: "Vorsteuer aus Leistungen nach § 13b UStG", steuer: "kz67" },
-  { kz: "61", label: "Vorsteuer aus innergemeinschaftlichem Erwerb", steuer: "kz61" },
-  { kz: "62", label: "Entstandene Einfuhrumsatzsteuer", steuer: "kz62" },
+  { kz: "81", label: KZ_TEXT["81"], bemessung: "kz81", steuer: "tax81" },
+  { kz: "86", label: KZ_TEXT["86"], bemessung: "kz86", steuer: "tax86" },
+  { kz: "21", label: KZ_TEXT["21"], bemessung: "kz21" },
+  { kz: "60", label: KZ_TEXT["60"], bemessung: "kz60" },
+  { kz: "45", label: KZ_TEXT["45"], bemessung: "kz45" },
+  { kz: "50", label: KZ_TEXT["50"], bemessung: "kz50" },
+  { kz: "48", label: KZ_TEXT["48"], bemessung: "kz48" },
+  { kz: "41", label: KZ_TEXT["41"], bemessung: "kz41" },
+  { kz: "43", label: KZ_TEXT["43"], bemessung: "kz43" },
+  { kz: "46 / 47", label: KZ_TEXT["46"], bemessung: "kz46", steuer: "kz47" },
+  { kz: "84 / 85", label: KZ_TEXT["84"], bemessung: "kz84", steuer: "kz85" },
+  { kz: "89", label: KZ_TEXT["89"], bemessung: "kz89", steuer: "tax89" },
+  { kz: "93", label: KZ_TEXT["93"], bemessung: "kz93", steuer: "tax93" },
+  { kz: "66", label: KZ_TEXT["66"], steuer: "kz66" },
+  { kz: "67", label: KZ_TEXT["67"], steuer: "kz67" },
+  { kz: "61", label: KZ_TEXT["61"], steuer: "kz61" },
+  { kz: "62", label: KZ_TEXT["62"], steuer: "kz62" },
   { kz: "–", label: "Regulär besteuerte Umsätze zu 0 %, in keiner Kennzahl gemeldet", bemessung: "steuerfrei" },
 ];
 
@@ -40,21 +45,20 @@ const ZEITRAEUME = [...MONTHS.map((name, i) => ({ value: String(i + 1), label: n
 
 /**
  * Umsatzsteuer je Betrieb (#484, Stufe 2a): Umsatzsteuer, Vorsteuer und Zahllast je Betrieb und je Gruppe ohne Betrieb, darunter
- * Kz 83 der Voranmeldung. Je Gruppe klappt der Knopf „Kennzahlen“ die Zeilen auf, die etwas tragen. Am Handy stehen die Tabellen als
- * Karten untereinander (`stack-table`).
+ * Kz 83 der Voranmeldung. Die Kennzahlen einer Gruppe stehen in einem Dialog (DESIGN.md: Details zu einer Zeile klappen die
+ * Tabelle nicht auf). Am Handy stehen die Tabellen als Karten untereinander (`stack-table`).
  */
 export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number }) {
   const navigate = useNavigate();
-  const [offen, setOffen] = useState<ReadonlySet<string>>(new Set());
   const zeitraum = data.period.month;
-  const wechseln = (neu: { jahr: number; zeitraum: number }) =>
-    void navigate({ to: "/auswertungen", search: { jahr: neu.jahr, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ustZeitraum: neu.zeitraum } });
-  const umschalten = (gruppe: string) =>
-    setOffen((bisher) => {
-      const neu = new Set(bisher);
-      if (!neu.delete(gruppe)) neu.add(gruppe);
-      return neu;
-    });
+  const such = (z: { jahr: number; code: number }) => ({
+    jahr: z.jahr,
+    betriebe: "ja" as const,
+    betriebeAnsicht: "umsatzsteuer" as const,
+    ustZeitraum: z.code,
+  });
+  const zurueck = zeitraumSchritt({ jahr, code: zeitraum }, -1);
+  const vor = zeitraumSchritt({ jahr, code: zeitraum }, 1);
   const { gesendet } = data.kz83;
   return (
     <>
@@ -63,27 +67,57 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
           <Link to="/auswertungen" search={{ jahr }}>
             Auswertungen
           </Link>
-          <h1>Betriebe</h1>
+          <div className="titel-mit-erklaerung">
+            <h1>Betriebe</h1>
+            <Erklaerung name="Wie die Umsatzsteuer je Betrieb entsteht">
+              <ErklaerungText data={data} />
+            </Erklaerung>
+          </div>
         </div>
         <div className="actions">
+          <Zeitraumwahl
+            label="Zeitraum wählen"
+            zurueck={zurueck ? { label: zurueck.label, link: { to: "/auswertungen", search: such(zurueck.ziel) } } : null}
+            vor={vor ? { label: vor.label, link: { to: "/auswertungen", search: such(vor.ziel) } } : null}
+          >
+            <ZeitraumAuswahl
+              label="Zeitraum"
+              wert={String(zeitraum)}
+              optionen={ZEITRAEUME}
+              onWahl={(neu) => void navigate({ to: "/auswertungen", search: such({ jahr, code: Number(neu) }) })}
+            />
+            <JahrAuswahl
+              jahr={jahr}
+              jahre={naheJahre(jahr)}
+              onWahl={(neu) => void navigate({ to: "/auswertungen", search: such({ jahr: neu, code: zeitraum }) })}
+            />
+          </Zeitraumwahl>
           <BetriebeSchalter ansicht="umsatzsteuer" jahr={jahr} zeitraum={zeitraum} />
-          <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} onWahl={(neu) => wechseln({ jahr: neu, zeitraum })} />
-          <ZeitraumAuswahl label="Zeitraum" wert={String(zeitraum)} optionen={ZEITRAEUME} onWahl={(neu) => wechseln({ jahr, zeitraum: Number(neu) })} />
         </div>
       </header>
+      {gesendet && (
+        <div className="banner" role="status">
+          <Icon name="alert" />
+          <span>
+            Ans Finanzamt ging {gesendet.sentAt ? `am ${formatDate(gesendet.sentAt.slice(0, 10))}` : "zuvor"} eine andere Zahllast ({formatEuro(gesendet.kz83)})
+            als hier aus den Buchungen. Prüfe die{" "}
+            <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(data.period) }}>
+              Voranmeldung
+            </Link>
+            .
+          </span>
+        </div>
+      )}
       <section className="card" aria-labelledby="betriebe-ust">
         <h2 id="betriebe-ust">Umsatzsteuer je Betrieb · {data.zeitraum}</h2>
-        <p className="muted small">
-          Die Kennzahlen der{" "}
+        <p className="muted small intro-absatz">
+          Wie sich die Zahllast der{" "}
           <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(data.period) }}>
             Voranmeldung
           </Link>{" "}
-          nach der KOST1 der Buchungszeilen,{" "}
-          {data.versteuerung === "ist" ? "Umsatzsteuer nach Zahlungseingang (Ist)" : "Umsatzsteuer nach Rechnungsdatum (Soll)"}, Vorsteuer nach Belegdatum. Alle
-          Gruppen zusammen ergeben die Voranmeldung, wie gebucht; Bemessungsgrundlagen sind noch nicht auf volle Euro abgeschnitten. Zeilen ohne KOST1 und was
-          nicht aus Buchungen kommt stehen in „Ohne KOST1“ und gehören zum Betrieb für Buchungen ohne KOST1. Eine negative Zahllast ist ein Guthaben.
+          auf deine Betriebe verteilt; Grundlage ist die Kostenstelle (KOST1) jeder Buchung.
         </p>
-        <table className="report-table stack-table kost1-tabelle">
+        <ScrollTable className="report-table stack-table kost1-tabelle">
           <caption className="visually-hidden">Umsatzsteuer, Vorsteuer und Zahllast je Betrieb, {data.zeitraum}</caption>
           <thead>
             <tr>
@@ -97,29 +131,29 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
               <th scope="col" className="num">
                 Zahllast
               </th>
+              <th scope="col">Kennzahlen</th>
             </tr>
           </thead>
           <tbody>
             {data.gruppen.map((g) => (
-              <Fragment key={g.gruppe}>
-                <GruppenZeile gruppe={g} offen={offen.has(g.gruppe)} onUmschalten={() => umschalten(g.gruppe)} />
-                {offen.has(g.gruppe) && <KennzahlenZeile gruppe={g} rest={g.gruppe === "ohneKost1" && data.rest !== null} />}
-              </Fragment>
+              <GruppenZeile key={g.gruppe} gruppe={g} data={data} jahr={jahr} />
             ))}
           </tbody>
           <SummenZeilen data={data} />
-        </table>
-        {gesendet && (
-          <div className="banner banner-warn" role="status">
-            {gesendet.sentAt ? `Am ${formatDate(gesendet.sentAt.slice(0, 10))} gesendet` : "Gesendet"} mit Kz 83 {formatEuro(gesendet.kz83)}: Das ist nicht die
-            Kz 83 der Voranmeldung aus den Buchungen. Prüfe die{" "}
-            <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(data.period) }}>
-              Voranmeldung
-            </Link>
-            .
-          </div>
-        )}
+        </ScrollTable>
       </section>
+    </>
+  );
+}
+
+function ErklaerungText({ data }: { data: Bericht }) {
+  return (
+    <>
+      {data.versteuerung === "ist" ? "Die Umsatzsteuer zählt nach Zahlungseingang (Ist)" : "Die Umsatzsteuer zählt nach Rechnungsdatum (Soll)"}, die Vorsteuer
+      nach Belegdatum. Alle Gruppen zusammen ergeben die Voranmeldung, wie gebucht; die Bemessungsgrundlagen sind hier noch nicht auf volle Euro abgeschnitten,
+      das zeigt die Rundung. „Ohne KOST1“ trägt die Zeilen ohne KOST1 und was nicht aus Buchungen kommt und gehört zum Betrieb für Buchungen ohne KOST1. Die
+      Ansicht gibt es nur je Monat oder Quartal; beim Wechsel aus dem Ergebnis gilt der Monat des Ergebnisses, sonst der zuletzt abgelaufene. Der Name einer
+      Gruppe öffnet ihre Buchungen im Ergebnis, bei einem Quartal für das ganze Jahr.
     </>
   );
 }
@@ -130,7 +164,7 @@ function SummenZeilen({ data }: { data: Bericht }) {
   return (
     <tfoot>
       <tr>
-        <th scope="row">Alle Gruppen</th>
+        <th scope="row">Gesamt</th>
         <td className="num" data-label="Umsatzsteuer">
           {formatEuro(data.gesamt.umsatzsteuer)}
         </td>
@@ -140,6 +174,7 @@ function SummenZeilen({ data }: { data: Bericht }) {
         <td className="num" data-label="Zahllast">
           {formatEuro(data.gesamt.zahllast)}
         </td>
+        <td />
       </tr>
       {rundung !== 0 && (
         <tr>
@@ -150,6 +185,7 @@ function SummenZeilen({ data }: { data: Bericht }) {
           <td className="num" data-label="Betrag">
             {formatEuro(rundung)}
           </td>
+          <td />
         </tr>
       )}
       {sondervorauszahlung !== 0 && (
@@ -160,34 +196,32 @@ function SummenZeilen({ data }: { data: Bericht }) {
           <td className="num" data-label="Betrag">
             {formatEuro(sondervorauszahlung)}
           </td>
+          <td />
         </tr>
       )}
       <tr>
         <th scope="row" colSpan={3}>
-          Kz 83 der Voranmeldung
+          Zahllast laut Voranmeldung (Kz 83)
         </th>
         <td className="num" data-label="Betrag">
           <strong>{formatEuro(voranmeldung)}</strong>
         </td>
+        <td />
       </tr>
     </tfoot>
   );
 }
 
-function GruppenZeile({ gruppe: g, offen, onUmschalten }: { gruppe: Gruppe; offen: boolean; onUmschalten: () => void }) {
-  const n = belegteZeilen(g.kennzahlen).length;
-  const id = `ust-${g.gruppe}`;
+/** Der Name führt zu den Buchungen der Gruppe im Ergebnis: im Monat, bei einem Quartal (das Ergebnis kennt keines) im ganzen Jahr */
+function GruppenZeile({ gruppe: g, data, jahr }: { gruppe: Gruppe; data: Bericht; jahr: number }) {
+  const monat = data.period.month <= 12 ? data.period.month : undefined;
   return (
     <tr>
       <th scope="row" className="gruppe-name">
-        {g.name}
+        <Link to="/auswertungen" search={{ jahr, betriebe: "ja", betrieb: g.gruppe, ...(monat ? { monat } : {}) }}>
+          {g.name}
+        </Link>
         {g.hinweis && <div className="small muted">{g.hinweis}</div>}
-        {n > 0 && (
-          <button type="button" className="kz-sources-toggle" aria-expanded={offen} aria-controls={`${id}-kennzahlen`} onClick={onUmschalten}>
-            {n} {n === 1 ? "Kennzahl" : "Kennzahlen"}
-            <span className="visually-hidden"> von {g.name}</span>
-          </button>
-        )}
       </th>
       <td className="num" data-label="Umsatzsteuer">
         {formatEuro(g.umsatzsteuer)}
@@ -198,50 +232,70 @@ function GruppenZeile({ gruppe: g, offen, onUmschalten }: { gruppe: Gruppe; offe
       <td className="num" data-label="Zahllast">
         {formatEuro(g.zahllast)}
       </td>
+      <td data-label="Kennzahlen">
+        <Kennzahlen gruppe={g} rest={g.gruppe === "ohneKost1" && data.rest !== null} zeitraum={data.zeitraum} />
+      </td>
     </tr>
   );
 }
 
-function KennzahlenZeile({ gruppe: g, rest }: { gruppe: Gruppe; rest: boolean }) {
+/** „n Kennzahlen“ in der Zeile, die Werte im Dialog (wie bei den gesendeten Voranmeldungen im Archiv) */
+function Kennzahlen({ gruppe: g, rest, zeitraum }: { gruppe: Gruppe; rest: boolean; zeitraum: string }) {
+  const [offen, setOffen] = useState(false);
+  const zeilen = belegteZeilen(g.kennzahlen);
+  if (zeilen.length === 0) return null;
   return (
-    <tr className="kz-detail" id={`ust-${g.gruppe}-kennzahlen`}>
-      <td colSpan={4}>
-        <table className="report-table stack-table">
-          <caption className="visually-hidden">Kennzahlen von {g.name}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Kz</th>
-              <th scope="col">Bezeichnung</th>
-              <th scope="col" className="num">
-                Bemessung
-              </th>
-              <th scope="col" className="num">
-                Steuer
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {belegteZeilen(g.kennzahlen).map((z) => (
-              <tr key={z.kz}>
-                <td data-label="Kz">{z.kz}</td>
-                <td>{z.label}</td>
-                <td className="num" data-label="Bemessung">
-                  {z.bemessung ? formatEuro(g.kennzahlen[z.bemessung]) : ""}
-                </td>
-                <td className="num" data-label="Steuer">
-                  {z.steuer ? formatEuro(g.kennzahlen[z.steuer]) : ""}
-                </td>
+    <>
+      <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
+        {zeilen.length === 1 ? "1 Kennzahl" : `${zeilen.length} Kennzahlen`}
+        <span className="visually-hidden"> von {g.name}</span>
+      </button>
+      <FormDialog open={offen} title={`Kennzahlen von ${g.name} · ${zeitraum}`} onClose={() => setOffen(false)}>
+        <form noValidate method="dialog" className="stack">
+          <ScrollTable className="report-table stack-table kennzahlen-dialog">
+            <caption className="visually-hidden">
+              Kennzahlen von {g.name}, {zeitraum}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Kz</th>
+                <th scope="col">Bezeichnung</th>
+                <th scope="col" className="num">
+                  Bemessung
+                </th>
+                <th scope="col" className="num">
+                  Steuer
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {rest && (
-          <p className="small muted">
-            Enthält, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen und bei Ist die Umsätze nach Kz 43
-            und 48 im Monat der Leistung.
-          </p>
-        )}
-      </td>
-    </tr>
+            </thead>
+            <tbody>
+              {zeilen.map((z) => (
+                <tr key={z.kz}>
+                  <td data-label="Kz">{z.kz}</td>
+                  <th scope="row">{z.label}</th>
+                  <td className="num" data-label="Bemessung">
+                    {z.bemessung ? formatEuro(g.kennzahlen[z.bemessung]) : ""}
+                  </td>
+                  <td className="num" data-label="Steuer">
+                    {z.steuer ? formatEuro(g.kennzahlen[z.steuer]) : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </ScrollTable>
+          {rest && (
+            <p className="small muted">
+              Enthält, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen und bei Ist die Umsätze nach Kz 43
+              und 48 im Monat der Leistung.
+            </p>
+          )}
+          <div className="actions">
+            <button type="submit" className="btn">
+              Schließen
+            </button>
+          </div>
+        </form>
+      </FormDialog>
+    </>
   );
 }
