@@ -78,8 +78,9 @@ export const verbindungSchema = z.object({
 });
 
 /**
- * Das älteste Konto der Art Zahlungsdienstleister mit diesem Anbieter, das keine andere Verbindung nutzt. Dorthin schrieb der
- * Abruf schon vor #1729; eine Verbindung ohne gewähltes Konto nimmt es beim Speichern und beim ersten Abruf.
+ * Das älteste Konto der Art Zahlungsdienstleister mit diesem Anbieter, das keine andere Verbindung nutzt und nicht stillgelegt
+ * ist (#2899). Dorthin schrieb der Abruf schon vor #1729; eine Verbindung ohne gewähltes Konto nimmt es beim Speichern und beim
+ * ersten Abruf.
  */
 export async function freiesKonto(tx: Tx | typeof db, provider: string, ausser: string | null, accountId: string) {
   const belegt = tx
@@ -93,6 +94,7 @@ export async function freiesKonto(tx: Tx | typeof db, provider: string, ausser: 
       and(
         eq(schema.bankAccounts.purpose, "zahlungsdienstleister"),
         sql`${schema.bankAccounts.provider} = ${provider}`,
+        isNull(schema.bankAccounts.closedOn),
         notInArray(schema.bankAccounts.id, belegt),
         notInArray(schema.bankAccounts.id, fremdeQuellen(tx, provider, accountId)),
       ),
@@ -130,12 +132,14 @@ async function ohneFremdeQuelle(adapter: PspAdapter, bankAccountId: string, acco
   }
 }
 
-/** Das gewählte Konto muss eines des Anbieters sein und frei */
-async function gewaehltesKonto(bankAccountId: string, provider: string, id: string | null) {
+/** Das gewählte Konto muss eines des Anbieters sein, frei und nicht stillgelegt (#2899), außer es ist schon das der Verbindung */
+async function gewaehltesKonto(bankAccountId: string, provider: string, id: string | null, bisher: string | null) {
   const [konto] = await db.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, bankAccountId));
   if (konto?.purpose !== "zahlungsdienstleister" || konto.provider !== provider) {
     throw new ZahlungsdienstleisterError("Das Konto gehört nicht zu diesem Zahlungsdienstleister.", { felder: ["bankAccountId"] });
   }
+  if (konto.closedOn && konto.id !== bisher)
+    throw new ZahlungsdienstleisterError(`Das Konto ${konto.name} ist stillgelegt; wähle ein anderes.`, { felder: ["bankAccountId"] });
   const [andere] = await db
     .select({ name: schema.pspConnections.name })
     .from(schema.pspConnections)
@@ -209,7 +213,7 @@ export async function speichereVerbindung(actor: string, input: z.input<typeof v
   if (data.id && !existing) throw new ZahlungsdienstleisterError("Die Verbindung gibt es nicht mehr.");
   if (existing && existing.row.provider !== adapter.provider) throw new ZahlungsdienstleisterError("Der Anbieter einer Verbindung lässt sich nicht ändern.");
   const id = existing?.row.id ?? null;
-  const gewaehlt = data.bankAccountId ? await gewaehltesKonto(data.bankAccountId, adapter.provider, id) : null;
+  const gewaehlt = data.bankAccountId ? await gewaehltesKonto(data.bankAccountId, adapter.provider, id, existing?.row.bankAccountId ?? null) : null;
   const eingabe = await oauthEingabe(actor, data.provider, data.eingabe, config);
   const neuerZugang = adapter.zugangAusEingabe(eingabe, config, existing ? { zugang: existing.zugang, config: existing.config } : null);
   const zugang = neuerZugang ?? existing!.zugang;

@@ -213,10 +213,10 @@ Ein stillgelegtes Konto:
 
 - behält alle Umsätze in Umsatzliste, Journal, Auswertungen, Jahresauswahl und [Jahresarchiv](exporte.md#jahresexport); unter **Bank** bleibt seine Karte wählbar und nennt „Stillgelegt seit …“;
 - steht unter **Einstellungen › Bank** nicht mehr bei den laufenden Konten und zeigt keinen Status wie „Veraltet“ oder „Abgelaufen“; hat seine Verbindung kein laufendes Konto mehr, bleibt sie dort als Zeile „… · Konto stillgelegt“ zum Trennen stehen;
-- wird bei jedem Abruf übersprungen; die Verbindung selbst läuft für die anderen Konten weiter;
+- wird bei jedem Abruf übersprungen, auch bei „Jetzt abrufen“ und „Alle abrufen“; die Verbindung selbst läuft für die anderen Konten weiter. Eine neue Verbindung eines Zahlungsdienstleisters nimmt es nicht als Konto;
 - nimmt eine Datei noch an, etwa den letzten Kontoauszug: Umsätze bis zum letzten Tag importiert Haben, spätere lässt es aus und nennt sie in der Meldung. Von Hand trägst du ebenfalls nur Umsätze bis zum letzten Tag ein;
 - lehnt die Lieferung eines Zahlungsdienstleisters oder einer [externen Quelle](#externe-quelle) ab, sobald sie Umsätze nach dem letzten Tag enthält;
-- fehlt als Auftraggeber- und Gläubigerkonto bei Überweisungen und Lastschriften;
+- fehlt als Auftraggeber- und Gläubigerkonto bei Überweisungen und Lastschriften und im Start der [Liquiditätsvorschau](liquiditaet.md);
 - gilt in der [BWA](bwa.md) nicht mehr als Konto, dessen Umsätze fehlen, auch nicht für Zeiträume vor dem letzten Tag: Importiere den letzten Kontoauszug, bevor du stilllegst.
 
 Gelöscht und umgebucht wird nichts: Einen Restsaldo buchst du als Geldtransit auf das neue Konto, bevor du stilllegst. Der Schritt steht im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll). Unter **Stillgelegte Konten** am Ende der Verbindungen nimmst du ein Konto mit **… wieder aufnehmen** zurück; dann laufen Abruf und Status wie vorher.

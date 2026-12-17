@@ -534,6 +534,17 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     expect(fertig.message).not.toContain("Nicht mehr abgerufen");
   });
 
+  it("nennt ein stillgelegtes Konto nicht unter „Nicht mehr abgerufen“ (#2899)", async () => {
+    const r = await verbinden([giro, tagesgeld]);
+    await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)]);
+    const { closeAccount } = await import("./konto-stilllegen.ts");
+    const tg = (await zustimmung(r.connectionId)).accounts.find((a) => a.iban === TAGESGELD)!;
+    await closeAccount(ACTOR, { id: tg.bankAccountId, closedOn: "2026-01-31" });
+
+    const fertig = await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro)]);
+    expect(fertig.message).not.toContain("Nicht mehr abgerufen");
+  });
+
   it("lädt keine Kontenwahl für abgelaufene, beendete oder ältere Zustimmungen ohne freigegebene Konten", async () => {
     const r = await verbinden([giro, tagesgeld]);
     await sql`update bank_connections set valid_until = now() - interval '1 day' where id = ${r.connectionId}`;

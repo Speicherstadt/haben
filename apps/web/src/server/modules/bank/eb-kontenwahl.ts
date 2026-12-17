@@ -169,7 +169,12 @@ export async function kontenSpeichern(tx: Tx, z: Zustimmung, uids: string[]): Pr
     abgewaehlt.length === 0
       ? []
       : await tx
-          .select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name, excludedAt: schema.bankAccounts.excludedAt })
+          .select({
+            id: schema.bankAccounts.id,
+            name: schema.bankAccounts.name,
+            excludedAt: schema.bankAccounts.excludedAt,
+            closedOn: schema.bankAccounts.closedOn,
+          })
           .from(schema.bankAccounts)
           .where(inArray(schema.bankAccounts.iban, abgewaehlt));
   const gleicheBank = z.status === "wahl" ? await beiDerselbenBank(tx, z, BISHERIGE) : [];
@@ -180,5 +185,5 @@ export async function kontenSpeichern(tx: Tx, z: Zustimmung, uids: string[]): Pr
     ...(await kontenUebernehmen(tx, new Set(accounts.map((a) => a.bankAccountId)), z.id)),
   ];
   await tx.update(schema.bankConnections).set({ status: "aktiv", accounts, lastError: null }).where(eq(schema.bankConnections.id, z.id));
-  return { neu, nichtMehr: weg.filter((k) => abgerufen.has(k.id) && !k.excludedAt).map((k) => k.name), beenden };
+  return { neu, nichtMehr: weg.filter((k) => abgerufen.has(k.id) && !k.excludedAt && !k.closedOn).map((k) => k.name), beenden };
 }

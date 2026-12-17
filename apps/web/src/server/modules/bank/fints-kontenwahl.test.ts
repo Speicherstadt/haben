@@ -240,4 +240,21 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
       await sql`update bank_accounts set excluded_at = null where iban = ${TAGESGELD}`;
     }
   });
+
+  it("nennt ein stillgelegtes Konto nicht unter „Nicht mehr abgerufen“ (#2899)", async () => {
+    // Der Test davor hat das Tagesgeld abgewählt: wieder aufnehmen, dann stilllegen und abwählen
+    const { id: wieder } = await bisZurWahl("2026-10-27");
+    await vorgang.vorgangFortsetzen(ACTOR, wieder, { konten: [GIRO, TAGESGELD] });
+    expect(await ibans()).toEqual([GIRO, TAGESGELD]);
+    await sql`update bank_accounts set closed_on = '2099-12-31' where iban = ${TAGESGELD}`;
+    try {
+      const { id } = await bisZurWahl("2026-10-28");
+      const fertig = await vorgang.vorgangFortsetzen(ACTOR, id, { konten: [GIRO] });
+      expect(fertig).toMatchObject({ art: "fertig", ok: true });
+      expect(JSON.stringify(fertig)).not.toContain("Nicht mehr abgerufen");
+      expect(await ibans()).toEqual([GIRO]);
+    } finally {
+      await sql`update bank_accounts set closed_on = null where iban = ${TAGESGELD}`;
+    }
+  });
 });

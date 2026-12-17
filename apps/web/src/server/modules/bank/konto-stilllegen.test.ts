@@ -106,6 +106,20 @@ describe.skipIf(!testDatabaseUrl)("Bankkonto stilllegen (Postgres, #2899)", () =
     expect(await bank.listClosedAccounts()).toMatchObject([{ id, closedOn: "2026-09-30" }]);
   });
 
+  it("bindet keine neue Verbindung an das stillgelegte Konto eines Zahlungsdienstleisters, weder automatisch noch gewählt", async () => {
+    const psp = await import("../zahlungsdienstleister/index.ts");
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_neu", balanceTransactions: async () => [] }) as unknown as StripeClient);
+    const { id: alt } = await bank.createProviderAccount(actor, { name: "Stripe alt", provider: "stripe" });
+    await bank.closeAccount(actor, { id: alt, closedOn: "2026-10-31" });
+    const neu = { provider: "stripe", name: "Stripe neu", fetchFrom: "2026-11-01", eingabe: { apiKey: "rk_live_neuaaaaaaaaaaa" } } as const;
+    await expect(psp.speichereVerbindung(actor, { ...neu, bankAccountId: alt })).rejects.toThrow(/stillgelegt/);
+    const { id } = await psp.speichereVerbindung(actor, { ...neu, bankAccountId: null });
+    expect((await psp.abrufen(actor, id, new Date("2026-11-24T10:00:00Z"))).error).toBeNull();
+    const gebunden = (await psp.ladeVerbindung(id))!.row.bankAccountId;
+    expect(gebunden).not.toBeNull();
+    expect(gebunden).not.toBe(alt);
+  });
+
   it("lässt den automatischen Abruf eines Zahlungsdienstleisters aus, solange sein Konto stillgelegt ist", async () => {
     const psp = await import("../zahlungsdienstleister/index.ts");
     let abrufe = 0;
@@ -120,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("Bankkonto stilllegen (Postgres, #2899)", () =
         }) as unknown as StripeClient,
     );
     const { id } = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
-    await psp.speichereVerbindung(actor, {
+    const verbindung = await psp.speichereVerbindung(actor, {
       provider: "stripe",
       name: "Stripe",
       bankAccountId: id,
@@ -131,6 +145,15 @@ describe.skipIf(!testDatabaseUrl)("Bankkonto stilllegen (Postgres, #2899)", () =
     const jetzt = new Date("2026-11-24T10:00:00Z");
     expect(await psp.runDuePspSyncs(jetzt)).toMatchObject({ synced: 0, errors: [] });
     expect(abrufe).toBe(0);
+    // „Jetzt abrufen“ und „Alle abrufen“ fragen den Anbieter ebenso wenig und merken sich keinen Anlauf
+    const vonHand = await psp.abrufen(actor, verbindung.id, jetzt);
+    expect(vonHand).toMatchObject({ entries: 0, added: 0, accountName: "Stripe", error: null });
+    expect(vonHand.messages.join(" ")).toMatch(/seit dem 31\.10\.2026 stillgelegt/);
+    expect(abrufe).toBe(0);
+    expect((await psp.ladeVerbindung(verbindung.id))!.row).toMatchObject({ lastSyncAt: null, lastError: null, fetchFrom: "2026-10-01" });
+    // Die Verbindung bleibt mit ihrem stillgelegten Konto bearbeitbar
+    const geaendert = { id: verbindung.id, provider: "stripe", name: "Stripe Shop", bankAccountId: id, fetchFrom: "2026-10-01", eingabe: {} };
+    await expect(psp.speichereVerbindung(actor, geaendert)).resolves.toMatchObject({ id: verbindung.id });
     await bank.reopenAccount(actor, id);
     expect(await psp.runDuePspSyncs(jetzt)).toMatchObject({ synced: 1, errors: [] });
     expect(abrufe).toBe(1);

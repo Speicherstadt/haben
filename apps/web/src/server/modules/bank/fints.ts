@@ -217,7 +217,7 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
         : await tx
             .select({ name: schema.bankAccounts.name })
             .from(schema.bankAccounts)
-            .where(and(inArray(schema.bankAccounts.id, weg), isNull(schema.bankAccounts.excludedAt)));
+            .where(and(inArray(schema.bankAccounts.id, weg), isNull(schema.bankAccounts.excludedAt), isNull(schema.bankAccounts.closedOn)));
     // Nimmt die Konten auch der eigenen Verbindung; sie bekommt sie gleich mit dem Abrufstand aus accounts zurück
     const beenden = await kontenUebernehmen(tx, new Set(accounts.map((a) => a.bankAccountId)));
     const werte = {

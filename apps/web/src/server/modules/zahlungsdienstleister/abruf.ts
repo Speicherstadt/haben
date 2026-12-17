@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
-import { schema } from "../../db/index.ts";
+import { db, schema } from "../../db/index.ts";
 import { BankError, kontenOhneAbruf, recordRefusedBatch, storeBatch } from "../bank/index.ts";
 import type { Lieferung } from "./adapter.ts";
 import { erneuereZugang } from "./zugang-erneuern.ts";
@@ -59,6 +60,14 @@ async function abrufenEinmal(actor: string, id: string, now: Date): Promise<Abru
   if (!verbindung) throw new ZahlungsdienstleisterError("Die Verbindung ist nicht eingerichtet (Bank › Konto verbinden).");
   const { row, adapter } = verbindung;
   const result: AbrufErgebnis = { entries: 0, added: 0, accountName: null, messages: [], error: null };
+  const stillgelegt = await stillgelegtesKonto(row.bankAccountId);
+  if (stillgelegt) {
+    result.accountName = stillgelegt.name;
+    result.messages.push(
+      `${stillgelegt.name} ist seit dem ${formatDate(stillgelegt.closedOn)} stillgelegt und wird nicht abgerufen. Nimm das Konto unter „Stillgelegte Konten“ wieder auf, wenn es weiterläuft.`,
+    );
+    return result;
+  }
   const fenster = adapter.fenster(row.fetchFrom, now);
   let neuerStart = adapter.standNachFehler === "bisher" ? row.fetchFrom : fenster.dateFrom;
   try {
@@ -84,6 +93,19 @@ async function abrufenEinmal(actor: string, id: string, now: Date): Promise<Abru
     result.error = meldung;
   }
   return result;
+}
+
+/**
+ * Das Konto der Verbindung, wenn es stillgelegt ist (#2899). Dann fragt auch „Jetzt abrufen“ und „Alle abrufen“ den Anbieter
+ * nicht: kein Anlauf, kein Fehler an der Verbindung, der Startpunkt bleibt für das Wiederaufnehmen.
+ */
+async function stillgelegtesKonto(bankAccountId: string | null) {
+  if (!bankAccountId) return null;
+  const [konto] = await db
+    .select({ name: schema.bankAccounts.name, closedOn: schema.bankAccounts.closedOn })
+    .from(schema.bankAccounts)
+    .where(eq(schema.bankAccounts.id, bankAccountId));
+  return konto?.closedOn ? { name: konto.name, closedOn: konto.closedOn } : null;
 }
 
 /** Die Lieferung ins Konto übernehmen; abgelehnt steht sie mit Grund im Importprotokoll */

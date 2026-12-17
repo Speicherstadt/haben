@@ -157,6 +157,8 @@ describe("kontenkarten", () => {
     // Ein Bankkonto hat den Saldo der Bank, nie „seit“
     expect(karte({ purpose: "geschaeft", providerBalanceSince: "2026-11-19" })).toMatchObject({ saldoSeit: null });
     expect(saldoSeitText("2026-11-19")).toBe("Summe seit 19.11.");
+    // Stillgelegt (#2899): Die leise Zeile nennt den Tag, „Summe seit“ verdrängte ihn sonst
+    expect(karte({ providerBalanceSince: "2026-11-19", closedOn: "2026-11-30" })).toMatchObject({ saldoSeit: null, quelle: "Stillgelegt seit 30.11.2026" });
   });
 
   it("ein Bankkonto ohne Salden im Auszug zeigt Anfangsbestand plus Umsätze (#2735)", () => {

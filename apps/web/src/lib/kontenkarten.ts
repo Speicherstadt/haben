@@ -155,7 +155,8 @@ export function kontenkarten(input: {
     const stand = spaeter(zugang?.lastSyncAt, account.lastImport?.createdAt);
     const weg = zugang?.weg ?? (account.lastImport ? importWeg(account.lastImport.format) : null);
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
-    const saldoSeit = zahlungsdienstleister ? account.providerBalanceSince : null;
+    // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
+    const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
     return {
       id: account.id,
       name: account.name,
