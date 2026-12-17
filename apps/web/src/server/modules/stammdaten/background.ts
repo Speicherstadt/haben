@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import { PdfError } from "@speicherstadt/pdf";
 import { createHash } from "node:crypto";
 import { mitPdf } from "../../pdf-leser.ts";
-import { seitenAlsPng } from "../../pdf-png.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -33,8 +32,8 @@ const isPdf = (data: Uint8Array): boolean => data[0] === 0x25 && data[1] === 0x5
 /** Typst kann in PDF/A-3b kein PDF direkt einbetten. Die erste Seite wird zum PNG für Bildschirm und Druck. */
 async function firstPageImage(pdf: Uint8Array): Promise<Uint8Array> {
   try {
-    const { pages } = await mitPdf(pdf, 30_000, (reader, source, signal) => seitenAlsPng(reader, source, 1, { dpi: BACKGROUND_DPI }, signal));
-    return pages[0]!;
+    const image = await mitPdf(pdf, 30_000, (reader, source, signal) => reader.pageImage(source, 1, { dpi: BACKGROUND_DPI, format: "png", signal }));
+    return image.bytes;
   } catch (error) {
     if (error instanceof PdfError && error.code === "too-large")
       throw new BackgroundError(`Die PDF-Seite ist für ${BACKGROUND_DPI} dpi zu groß. Bitte ein kleineres Seitenformat wählen.`);

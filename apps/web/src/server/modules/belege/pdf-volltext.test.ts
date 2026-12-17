@@ -1,3 +1,4 @@
+import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
 import { PdfError } from "@speicherstadt/pdf";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
@@ -28,6 +29,14 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
       text: `${seite("Erste")} Zeile ${seite("Zweite")}`,
       gekuerzt: false,
     });
+  });
+
+  it("übernimmt einen schräg gedruckten Suchbegriff genau einmal", async () => {
+    const pdf = NodeCompiler.create().pdf({
+      mainFileContent: `${seite("Rechnung")}
+#place(center + horizon, rotate(-45deg, text(18pt)[Sonderauftrag]))`,
+    });
+    expect(await pdfVolltext(pdf)).toEqual({ text: `${seite("Rechnung")} Sonderauftrag`, gekuerzt: false });
   });
 
   it("gibt bei Scans, Seitenzahlen oder kaputten Dateien keinen Text", async () => {

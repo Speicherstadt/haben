@@ -22,6 +22,7 @@ export interface AssetFormValues {
   openingDate: string;
   openingBookValue: number;
   kost1Id: string | null;
+  kost2Id: string | null;
   disposalDate: string | null;
   disposalWithdrawal: AssetWithdrawal | null;
   privateUse: PrivateUse | null;
@@ -122,7 +123,16 @@ export function AssetForm({
     <form ref={form} className="stack" onSubmit={submit} noValidate>
       {/* Beim Speichern baut die Seite das Formular neu auf. Bis dahin getippte Eingaben gingen verloren (#1793). */}
       <fieldset className="stack plain-sections fieldset-plain" disabled={busy}>
-        <AssetBasics v={v} set={set} chooseKind={chooseKind} locked={locked} error={error} costCenters={costCenters} costCenterLocked={costCenterLocked} />
+        <AssetBasics
+          v={v}
+          set={set}
+          chooseKind={chooseKind}
+          locked={locked}
+          error={error}
+          costCenters={costCenters}
+          costCenterLocked={costCenterLocked}
+          hadKost2={initial.kost2Id !== null}
+        />
         <AssetDepreciation
           v={v}
           set={set}

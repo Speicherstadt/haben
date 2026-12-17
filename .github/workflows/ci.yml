@@ -258,8 +258,8 @@ jobs:
             echo "::notice::$image fehlt, E2E ohne CI-Image"
           fi
 
-  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch, sichert den Abzug samt Build-Artefakt und
-  # nutzt die drei übrigen Worker parallel für kurze unabhängige Durchläufe (e2e/durchlaeufe.ts, TEILE.vorlauf).
+  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch und sichert den Abzug samt Build-Artefakt, sonst
+  # nichts (e2e/durchlaeufe.ts, TEILE).
   e2e-vorlauf:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -275,7 +275,6 @@ jobs:
           POSTGRES_USER: haben
           POSTGRES_PASSWORD: haben
           POSTGRES_DB: haben_e2e
-          POSTGRES_INITDB_ARGS: "--set=max_connections=400"
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U haben -d haben_e2e"
@@ -319,6 +318,8 @@ jobs:
         run: bun run e2e
         env:
           E2E_TEIL: vorlauf
+          # Grenze der Dauer je Projekt (e2e/dauern.ts)
+          E2E_DAUER_PRUEFEN: "1"
           E2E_ABZUG_EXPORT: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
@@ -347,7 +348,7 @@ jobs:
             apps/web/playwright-report
           if-no-files-found: ignore
 
-  # Vier unabhängige E2E-Teile parallel zum Vorlauf: belege-steuern, rechnungen, gmbh und importe (e2e/durchlaeufe.ts)
+  # Unabhängige E2E-Teile parallel zum Vorlauf (e2e/durchlaeufe.ts, TEILE)
   e2e-teil:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -361,7 +362,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [belege-steuern, rechnungen, gmbh, importe]
+        teil: [belege-steuern, rechnungen, gmbh, importe, abrufe]
     services:
       postgres:
         image: postgres:19
@@ -421,6 +422,8 @@ jobs:
         run: bun run e2e
         env:
           E2E_TEIL: ${{ matrix.teil }}
+          # Grenze der Dauer je Projekt (e2e/dauern.ts)
+          E2E_DAUER_PRUEFEN: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           # Der gebaute Server statt des Entwicklungsservers
@@ -507,6 +510,8 @@ jobs:
         run: bun run e2e
         env:
           E2E_TEIL: ${{ matrix.teil }}
+          # Grenze der Dauer je Projekt (e2e/dauern.ts)
+          E2E_DAUER_PRUEFEN: "1"
           E2E_ABZUG: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
