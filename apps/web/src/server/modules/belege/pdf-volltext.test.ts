@@ -75,6 +75,15 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
     expect(await pdfVolltext(textPdf(["A", "Zweite"]))).toEqual({ text: `${seite("Erste")} Zweite`, gekuerzt: true });
   });
 
+  it("erkennt eine unlesbare Datei auch bei einer zweiten Kopie des PDF-Lesers", async () => {
+    vi.resetModules();
+    const { PdfError: AndererPdfError } = await import("@speicherstadt/pdf");
+    const fehler = new AndererPdfError("unreadable");
+    expect(fehler).not.toBeInstanceOf(PdfError);
+    vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(fehler);
+    expect(await pdfVolltext(textPdf(["A"]))).toEqual({ text: null, gekuerzt: false });
+  });
+
   it.each([
     ["crashed", "datei-offen"],
     ["timeout", "datei-offen"],
