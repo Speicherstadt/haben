@@ -26,9 +26,10 @@ export function abziehbareSteuer(tax: Cents, anteil: BasisPoints): Cents {
   return roundHalfAwayFromZero((tax * anteil) / VOLLER_ABZUG);
 }
 
-/** Eine Zeile eines Satzes mit dem beim Buchen festgehaltenen Anteil (document_splits.vorsteuer_anteil, #484) */
+/** Eine Zeile eines Belegs mit dem beim Buchen festgehaltenen Anteil (document_splits.vorsteuer_anteil, #484) */
 export interface AnteilZeile {
   category: string | null;
+  taxRate: BasisPoints;
   tax: Cents;
   vorsteuerAnteil?: BasisPoints | null;
 }
@@ -36,10 +37,11 @@ export interface AnteilZeile {
 /**
  * Satz mit verschiedenen Anteilen je Zeile, weil seine Positionen zu Betrieben mit und ohne Vorsteuerabzug gehören
  * (#484, § 15 Abs. 4 UStG): Steuer der betrieblichen Zeilen und der abziehbare Teil davon. Je Zeile gilt nur 0 oder voll.
- * null, wenn alle betrieblichen Zeilen denselben Anteil tragen oder keiner festgehalten ist: dann gilt der Anteil am Satz.
+ * null, wenn alle betrieblichen Zeilen des Satzes denselben Anteil tragen oder keiner festgehalten ist: dann gilt der
+ * Anteil am Satz.
  */
-export function gemischterAbzug(zeilen: readonly AnteilZeile[]): { betrieblich: Cents; abziehbar: Cents } | null {
-  const betrieb = zeilen.filter((z) => z.category !== PRIVATENTNAHME);
+export function gemischterAbzug(zeilen: readonly AnteilZeile[], taxRate: BasisPoints): { betrieblich: Cents; abziehbar: Cents } | null {
+  const betrieb = zeilen.filter((z) => z.taxRate === taxRate && z.category !== PRIVATENTNAHME);
   const anteile = new Set(betrieb.map((z) => z.vorsteuerAnteil ?? null));
   if (anteile.size < 2) return null;
   if (anteile.has(null)) throw new RangeError("Ein Satz hat Positionen mit und ohne festgehaltenen Vorsteueranteil");
@@ -54,15 +56,16 @@ export function gemischterAbzug(zeilen: readonly AnteilZeile[]): { betrieblich: 
  * Teil der Zeilen, ein Teilbetrag anteilig gerundet; sonst der Anteil am Satz. Wer den Satz ohne seine Zeilen läse,
  * läse einen gemischten als „voll“. Leser, die ihn nicht kennen, rufen `keinGemischterAbzug`.
  */
-export function abziehbareSteuerDesSatzes(tax: Cents, anteil: BasisPoints, zeilen: readonly AnteilZeile[] = []): Cents {
-  const gemischt = gemischterAbzug(zeilen);
+export function abziehbareSteuerDesSatzes(tax: Cents, anteil: BasisPoints, zeilen: readonly AnteilZeile[], taxRate: BasisPoints): Cents {
+  const gemischt = gemischterAbzug(zeilen, taxRate);
   if (!gemischt) return abziehbareSteuer(tax, anteil);
   return gemischt.betrieblich === 0 ? 0 : roundHalfAwayFromZero((tax * gemischt.abziehbar) / gemischt.betrieblich);
 }
 
 /** Zusicherung für Leser, die nur einheitliche Sätze kennen (§ 13b, geparkt, erstattet Bezahltes): ein gemischter Satz wirft. */
 export function keinGemischterAbzug(zeilen: readonly AnteilZeile[]): void {
-  if (gemischterAbzug(zeilen)) throw new RangeError("Ein Beleg mit verschiedenen Vorsteueranteilen in einem Satz lässt sich hier nicht auswerten");
+  for (const taxRate of new Set(zeilen.map((z) => z.taxRate)))
+    if (gemischterAbzug(zeilen, taxRate)) throw new RangeError("Ein Beleg mit verschiedenen Vorsteueranteilen in einem Satz lässt sich hier nicht auswerten");
 }
 
 /** Der Abzug einer betrieblichen Zeile darf ihre gespeicherte Steuer nicht übersteigen. Stimmen

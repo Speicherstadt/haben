@@ -114,7 +114,7 @@ export function documentSplitPosting(
   // Mehrere Betriebe (#484): Hat ein Satz Zeilen mit und ohne Abzug, zieht jede Zeile ihre eigene Steuer ganz oder gar nicht ab
   const gemischt = new Map<BasisPoints, NonNullable<ReturnType<typeof gemischterAbzug>>>();
   for (const t of totals.taxes) {
-    const g = gemischterAbzug(lines.filter((line) => line.taxRate === t.rate));
+    const g = gemischterAbzug(lines, t.rate);
     if (g) gemischt.set(t.rate, g);
   }
   if (gemischt.size > 0 && (parken || rcCode))
@@ -122,7 +122,10 @@ export function documentSplitPosting(
   const abziehbar = new Map(
     totals.taxes.map(
       (t) =>
-        [t.rate, gemischt.get(t.rate)?.abziehbar ?? abziehbareSteuer(t.tax - entnahme(t.rate, "tax"), buchungsAnteil(vorsteuerAbzug, t.vorsteuerAnteil))] as const,
+        [
+          t.rate,
+          gemischt.get(t.rate)?.abziehbar ?? abziehbareSteuer(t.tax - entnahme(t.rate, "tax"), buchungsAnteil(vorsteuerAbzug, t.vorsteuerAnteil)),
+        ] as const,
     ),
   );
   const betrieb = lines.flatMap((line, i) => (line.category === PRIVATENTNAHME ? [] : [i]));
@@ -130,9 +133,7 @@ export function documentSplitPosting(
     betrieb.map((i) => lines[i]!),
     totals.taxes.filter((t) => !gemischt.has(t.rate)).map((t) => ({ taxRate: t.rate, net: t.base - entnahme(t.rate, "net"), tax: abziehbar.get(t.rate)! })),
   );
-  const deductible = new Map(
-    betrieb.map((i, k) => [i, gemischt.has(lines[i]!.taxRate) ? (lines[i]!.vorsteuerAnteil ? lines[i]!.tax : 0) : betriebAbzug[k]!]),
-  );
+  const deductible = new Map(betrieb.map((i, k) => [i, gemischt.has(lines[i]!.taxRate) ? (lines[i]!.vorsteuerAnteil ? lines[i]!.tax : 0) : betriebAbzug[k]!]));
   // § 13b geparkt bis zur Ausführung (#2181): die Zeilen ohne Steuerschlüssel wie in documentPosting, die Bemessungsgrundlage
   // trägt erst die Umbuchung
   const zeilenCode = parken ? null : rcCode;
