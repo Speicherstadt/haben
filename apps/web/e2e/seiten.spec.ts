@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Lädt jede Seite (Desktop und Handy) mit den Daten aus app.spec.ts: Jede Seite muss laden, eine Überschrift
@@ -123,6 +123,8 @@ for (let teil = 0; teil < TEILE_COUNT; teil++) {
       await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Desktop)`).toBeVisible();
       // Kein waagrechtes Scrollen der ganzen Seite und keine abgeschnittenen Kopf-Aktionen auf dem Handy (#1790)
       await page.setViewportSize(MOBIL);
+      // Die Überschrift ist schon sichtbar, bevor der ResizeObserver die Positionsliste auf Handybreite umstellt.
+      await bilder(page);
       await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Handy)`).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect.soft(overflow, `${path} ist nicht breiter als das Handy`).toBeLessThanOrEqual(1);
