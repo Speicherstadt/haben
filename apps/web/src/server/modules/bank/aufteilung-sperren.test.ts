@@ -46,6 +46,19 @@ describe.skipIf(!testDatabaseUrl)("Sperren bei Aufteilungen (Postgres)", { timeo
     expect(await gegenEinzelzahlung(await rueckzahlung())).toEqual([]);
   });
 
+  it("sperrt die abgegebene Umsatzsteuer-Voranmeldung vor der Gebühr", async () => {
+    const [meldung] = await sql<{ id: string }[]>`insert into vat_returns (year, month, kz83, status, sent_at)
+      values (2026, 8, 30000, 'sent', now()) returning id`;
+    const vatReturnId = meldung!.id;
+    expect(await gegenEinzelzahlung({ kind: "ustva", vatReturnId, amount: -100_00 })).toEqual([]);
+    const [zahlung] = await sql<{ id: string }[]>`select id from allocations where vat_return_id = ${vatReturnId} and split_id is not null`;
+    const { withActor } = await import("../../db/actor.ts");
+    await withActor(ACTOR, async (tx) => {
+      await bank.lockAllocatedTransactions(tx, [zahlung!.id]);
+      expect(await sql`select id from vat_returns where id = ${vatReturnId} for update skip locked`).toHaveLength(0);
+    });
+  });
+
   it("sperrt die Steuerrückstellung vor der Gebühr und verbraucht sie nur einmal", async () => {
     const { createManualEntry } = await import("../buchhaltung/index.ts");
     await createManualEntry(
