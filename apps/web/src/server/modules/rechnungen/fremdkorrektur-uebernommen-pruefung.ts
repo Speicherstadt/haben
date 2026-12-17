@@ -17,8 +17,9 @@ import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 /*
  * Prüfung der E-Rechnung einer Rechnungskorrektur aus dem Fremdsystem zu einer übernommenen Rechnung (#3108), ohne Datenbank.
  * Bezug ist die vorausgegangene Rechnung BG-3 (BT-25, BT-26) nach EN 16931. Die Korrektur folgt der Steuerbehandlung der
- * Rechnung, nicht dem Stand am Tag der Korrektur (Abschn. 19.7 Abs. 3 UStAE, wie das Storno aus dem Fremdsystem und die
- * eigene Korrektur, #2014); die Steuer je Satz rechnet sie aus dem Gesamtstand der Rechnung und ihrer Korrekturen (#2079).
+ * Rechnung, nicht dem Stand am Tag der Korrektur: § 17 Abs. 1 Satz 1 UStG berichtigt die für den ursprünglichen Umsatz
+ * geschuldete Steuer, der eines Kleinunternehmers ist steuerfrei (§ 19 Abs. 1 UStG, Abschn. 19.7 Abs. 3 UStAE; wie das Storno
+ * aus dem Fremdsystem und die eigene Korrektur, #2014); die Steuer je Satz rechnet sie aus dem Gesamtstand der Rechnung und ihrer Korrekturen (#2079).
  */
 
 export type KorrigierteRechnung = { number: string; issueDate: string; taxTreatment: TaxTreatment; rates: number[] };
