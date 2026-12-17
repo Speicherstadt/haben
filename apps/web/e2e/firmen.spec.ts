@@ -384,7 +384,13 @@ test.describe("mit 20 anderen Firmen", () => {
     await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(nav().locator(".produkt-symbol")).toBeVisible();
-    await expect(nav().locator(".produktname")).toHaveText(PRODUKTNAME);
+    await expect(nav().locator(".nav-schriftzug")).toBeVisible();
+    await expect(nav().locator(".produktname")).toBeHidden();
+    expect(
+      await nav()
+        .locator(".brand")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
     await page.setViewportSize(DESKTOP);
   });
 
