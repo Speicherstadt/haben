@@ -1,5 +1,5 @@
 import { MONTHS } from "./period.ts";
-import { WIRTSCHAFTSJAHR_KALENDERJAHR, wirtschaftsjahr, wirtschaftsjahrZu, type WirtschaftsjahrEinstellung } from "./wirtschaftsjahr.ts";
+import { wirtschaftsjahr, wirtschaftsjahrZu, type WirtschaftsjahrEinstellung } from "./wirtschaftsjahr.ts";
 
 /*
  * Zeiträume der BWA (#1380): Monat, Quartal, Jahr oder frei von–bis, daneben kumuliert seit Beginn des Geschäftsjahres und
@@ -22,12 +22,7 @@ const teile = (datum: string) => datum.split("-").map(Number) as [number, number
 const iso = (jahr: number, monat: number, tag: number) => `${jahr}-${pad(monat)}-${pad(tag)}`;
 
 /** Monat `nummer` (1–12), Quartal `nummer` (1–4) oder das ganze Wirtschaftsjahr `jahr` */
-export function bwaZeitraum(
-  art: Exclude<ZeitraumArt, "frei">,
-  jahr: number,
-  nummer = 1,
-  einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR,
-): Zeitraum {
+export function bwaZeitraum(art: Exclude<ZeitraumArt, "frei">, jahr: number, nummer = 1, einstellung: WirtschaftsjahrEinstellung): Zeitraum {
   const wj = wirtschaftsjahr(jahr, einstellung);
   if (!wj) throw new RangeError(`Im Jahr ${jahr} endet kein Wirtschaftsjahr.`);
   if (art === "jahr") return { von: wj.von, bis: wj.bis };
@@ -88,7 +83,7 @@ export function vorperiode(z: Zeitraum): Zeitraum {
 }
 
 /** Kumuliert: vom Beginn des Wirtschaftsjahres, in dem der Zeitraum endet, bis zu seinem Ende */
-export function kumuliert(z: Zeitraum, einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR): Zeitraum {
+export function kumuliert(z: Zeitraum, einstellung: WirtschaftsjahrEinstellung): Zeitraum {
   return { von: wirtschaftsjahrZu(z.bis, einstellung).von, bis: z.bis };
 }
 
@@ -103,7 +98,7 @@ export function vergleichszeitraum(z: Zeitraum, vergleich: Vergleich): Zeitraum 
 export const imZeitraum = (z: Zeitraum, datum: string): boolean => datum >= z.von && datum <= z.bis;
 
 /** Die Wirtschaftsjahre (Kalenderjahr ihres Endes), die ein Zeitraum berührt */
-export function jahreVon(z: Zeitraum, einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR): number[] {
+export function jahreVon(z: Zeitraum, einstellung: WirtschaftsjahrEinstellung): number[] {
   const von = wirtschaftsjahrZu(z.von, einstellung).jahr;
   const bis = wirtschaftsjahrZu(z.bis, einstellung).jahr;
   return Array.from({ length: bis - von + 1 }, (_, i) => von + i);

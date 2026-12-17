@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WIRTSCHAFTSJAHR_KALENDERJAHR } from "./wirtschaftsjahr.ts";
 import { STEUER_KONTEN, steuerKontierung } from "./steuerzahlung.ts";
 
 /*
@@ -18,7 +19,11 @@ describe("Steuerzahlung im Wirtschaftsjahr ab Oktober", () => {
       rueckstellung: k.rueckstellungKst,
     });
     // Im Kalenderjahr ist dieselbe Zahlung Steuer des laufenden Jahres
-    expect(steuerKontierung(angabe, -500_000, "2026-11-15", kontenrahmen, "gmbh")).toEqual({ ok: true, konto: k.kst, rueckstellung: null });
+    expect(steuerKontierung(angabe, -500_000, "2026-11-15", kontenrahmen, "gmbh", false, WIRTSCHAFTSJAHR_KALENDERJAHR)).toEqual({
+      ok: true,
+      konto: k.kst,
+      rueckstellung: null,
+    });
     // Gewerbesteuer 2027, vorausgezahlt im November 2026, gehört zum laufenden Wirtschaftsjahr 2027
     expect(steuerKontierung({ art: "gewst", jahr: 2027, posten: "steuer" }, -100_000, "2026-11-15", kontenrahmen, "gmbh", false, OKTOBER)).toEqual({
       ok: true,

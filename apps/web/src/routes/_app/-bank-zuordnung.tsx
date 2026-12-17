@@ -188,7 +188,7 @@ function Auswahl({ z }: { z: Zuordnung }) {
   const { tx, wahl, error, optionen } = z;
   const { mode, directKind } = wahl;
   const kontenrahmen = bankRoute.useLoaderData().kontenrahmen;
-  const { wirtschaftsjahrBeginn } = bankRoute.useRouteContext();
+  const { wirtschaftsjahrBeginn: beginnMonat } = bankRoute.useRouteContext();
   return (
     <>
       {mode === "other" && (
@@ -249,10 +249,7 @@ function Auswahl({ z }: { z: Zuordnung }) {
           amount={wahl.signedAmount}
           kontenrahmen={kontenrahmen}
           // Buchungsjahr wie in ledger.post: das Wirtschaftsjahr des Buchungstags (#2880)
-          jahr={
-            wirtschaftsjahrZu(buchungstag(z.detail.reassignment, wahl.signedAmount, z.reassignment, tx.bookingDate), { beginnMonat: wirtschaftsjahrBeginn })
-              .jahr
-          }
+          jahr={wirtschaftsjahrZu(buchungstag(z.detail.reassignment, wahl.signedAmount, z.reassignment, tx.bookingDate), { beginnMonat }).jahr}
         />
       )}
     </>

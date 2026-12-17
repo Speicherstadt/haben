@@ -1,5 +1,5 @@
 import type { Cents } from "./money.ts";
-import { WIRTSCHAFTSJAHR_KALENDERJAHR, type WirtschaftsjahrEinstellung, wirtschaftsjahrZu } from "./wirtschaftsjahr.ts";
+import { type WirtschaftsjahrEinstellung, wirtschaftsjahrZu } from "./wirtschaftsjahr.ts";
 
 /*
  * Offene Posten und das gewählte Jahr (#1110): Die drei Tabellen der offenen Posten zeigen den Stand von heute,
@@ -30,29 +30,25 @@ export interface VorjahresStand {
  * Jahr der Bücher eines Datums (JJJJ-MM-TT), also sein Wirtschaftsjahr (#2880); 0, wenn keins dasteht – das gehört dann
  * zu keinem Jahr
  */
-export function jahrVonDatum(datum: string, einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR): number {
+export function jahrVonDatum(datum: string, einstellung: WirtschaftsjahrEinstellung): number {
   const jahr = Number(datum.slice(0, 4));
   if (!Number.isInteger(jahr) || jahr <= 0) return 0;
   return /^\d{4}-\d{2}-\d{2}/.test(datum) ? wirtschaftsjahrZu(datum.slice(0, 10), einstellung).jahr : jahr;
 }
 
 /** Liegt das Datum vor dem gewählten Jahr? Ein Datum im gewählten Jahr selbst zählt nicht. */
-export function istVorjahr(datum: string, jahr: number, einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR): boolean {
+export function istVorjahr(datum: string, jahr: number, einstellung: WirtschaftsjahrEinstellung): boolean {
   const eigenes = jahrVonDatum(datum, einstellung);
   return eigenes > 0 && eigenes < jahr;
 }
 
 /** Kennzeichnung in der Zeile, etwa „aus 2025“; null im gewählten Jahr */
-export function vorjahresVermerk(datum: string, jahr: number, einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR): string | null {
+export function vorjahresVermerk(datum: string, jahr: number, einstellung: WirtschaftsjahrEinstellung): string | null {
   return istVorjahr(datum, jahr, einstellung) ? `aus ${jahrVonDatum(datum, einstellung)}` : null;
 }
 
 /** Zählt und summiert, was vor dem gewählten Jahr entstanden und noch offen ist */
-export function vorjahresStand(
-  posten: readonly VorjahresPosten[],
-  jahr: number,
-  einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR,
-): VorjahresStand {
+export function vorjahresStand(posten: readonly VorjahresPosten[], jahr: number, einstellung: WirtschaftsjahrEinstellung): VorjahresStand {
   const vorjahre = posten.filter((p) => istVorjahr(p.date, jahr, einstellung));
   return {
     anzahl: vorjahre.length,

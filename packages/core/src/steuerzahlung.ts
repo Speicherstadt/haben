@@ -2,7 +2,7 @@ import { DIRECT_BOOKINGS } from "./direktbuchung.ts";
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, side, type Kontenrahmen, type PostingLine } from "./posting.ts";
 import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
-import { kalenderjahr, WIRTSCHAFTSJAHR_KALENDERJAHR, type WirtschaftsjahrEinstellung, wirtschaftsjahrZu } from "./wirtschaftsjahr.ts";
+import { kalenderjahr, type WirtschaftsjahrEinstellung, wirtschaftsjahrZu } from "./wirtschaftsjahr.ts";
 
 /*
  * Steuerzahlungen im Bankabgleich: Zahlung oder Erstattung einer Steuer mit Steuerart, Bezugsjahr und Teil (Steuer oder
@@ -249,7 +249,7 @@ export function steuerKontierung(
   /** Zahlung läuft über ein Konto mit dem Zweck privat (bank_accounts.purpose) */
   privatesKonto = false,
   /** Wirtschaftsjahr der Firma (#2880); ohne Angabe das Kalenderjahr */
-  einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR,
+  einstellung: WirtschaftsjahrEinstellung,
 ): SteuerKontierung {
   const { art, jahr, posten } = angabe;
   // Umsatzsteuer gilt dem Kalenderjahr (§ 16 Abs. 1 UStG); Körperschaft- und Gewerbesteuer dem Veranlagungszeitraum, in dem

@@ -158,7 +158,7 @@ export function takeoverCutoffIssue(
   rechtsform: Rechtsform,
   today: string,
   firma: Gewinnermittlungsbeginn = { rechtsform },
-  einstellung: WirtschaftsjahrEinstellung = WIRTSCHAFTSJAHR_KALENDERJAHR,
+  einstellung: WirtschaftsjahrEinstellung,
 ): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || addDays(date, 0) !== date) return "Der Stichtag ist kein gültiges Datum.";
   if (date >= today) return "Der Stichtag liegt vor heute: Er ist der letzte Tag der alten Buchhaltung.";

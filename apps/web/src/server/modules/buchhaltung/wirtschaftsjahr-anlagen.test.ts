@@ -64,6 +64,9 @@ describe.skipIf(!testDatabaseUrl)("Anlagen im Wirtschaftsjahr (Postgres)", () =>
     expect(liste.find((a) => a.id === asset.id)).toMatchObject({ year: { year: 2026, depreciation: 366_667 }, pending: true });
     expect(await auswertung.pendingDepreciation("2026-08-31")).toEqual([]);
     expect(await auswertung.pendingDepreciation("2026-09-01")).toEqual([{ year: 2026, count: 1, vehicles: 0 }]);
+    // Rückfrage „AfA buchen“ (#2884): buchbar ab dem letzten Monat des Wirtschaftsjahres
+    expect(await auswertung.afaBuchenStand(2026, "2026-08-31")).toMatchObject({ jahr: 2026, anlagen: 1, summe: 366_667, buchbar: false });
+    expect((await auswertung.afaBuchenStand(2026, "2026-09-01")).buchbar).toBe(true);
 
     await expect(assets.bookDepreciation(actor, 2026, "2026-08-31")).rejects.toThrow("lässt sich ab dem 1. September 2026 buchen");
     expect(await assets.bookDepreciation(actor, 2026, "2026-09-01")).toEqual({ booked: 1, vehicles: 0 });

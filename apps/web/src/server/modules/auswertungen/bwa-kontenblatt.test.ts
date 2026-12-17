@@ -1,4 +1,4 @@
-import { ACCOUNTS, bwaZeitraum, LOHN_KONTEN } from "@haben/core";
+import { WIRTSCHAFTSJAHR_KALENDERJAHR, ACCOUNTS, bwaZeitraum, LOHN_KONTEN } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("BWA: Lohn- und Umsatzsteuerzahlungen im Konte
       it(`Drilldown nennt Buchung und Konto, die Buchung steht im Kontenblatt am Tag der Zahlung (${kontenrahmen}, ${versteuerung})`, async () => {
         await firma(versteuerung, kontenrahmen);
         const lohnzahlung = await zahlungen(kontenrahmen);
-        const november = bwaZeitraum("monat", 2026, 11);
+        const november = bwaZeitraum("monat", 2026, 11, WIRTSCHAFTSJAHR_KALENDERJAHR);
 
         for (const [zeile, konto, betrag] of [
           ["personal", LOHN_KONTEN[kontenrahmen].verbLohn, lohnzahlung],
@@ -138,7 +138,7 @@ describe.skipIf(!testDatabaseUrl)("BWA: Lohn- und Umsatzsteuerzahlungen im Konte
         const [t] = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions`;
         await bank.allocate(actor, { kind: "ustva", transactionId: t!.id, vatReturnId: vat!.id, amount: t!.amount });
 
-        const vorgaenge = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 12), "ustZahlung")).flatMap((g) => g.vorgaenge);
+        const vorgaenge = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 12, WIRTSCHAFTSJAHR_KALENDERJAHR), "ustZahlung")).flatMap((g) => g.vorgaenge);
         expect(vorgaenge.map((v) => [v.datum, v.buchungsdatum, v.betrag, v.konto])).toEqual([
           ["2026-12-31", "2027-01-08", 1_234_00, ACCOUNTS[kontenrahmen].ustVorauszahlung],
         ]);

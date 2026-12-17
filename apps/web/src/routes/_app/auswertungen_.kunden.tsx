@@ -24,15 +24,18 @@ export const Route = createFileRoute("/_app/auswertungen_/kunden")({
     zeitraum: z.optional(z.string().check(z.regex(/^(jahr|q[1-4]|m([1-9]|1[0-2]))$/))),
   }),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => getKundenBericht({ data: { zeitraum: zeitraumVon(deps.jahr ?? currentYear(), deps.zeitraum ?? "jahr") } }),
+  loader: ({ deps, context }) =>
+    getKundenBericht({ data: { zeitraum: zeitraumVon(deps.jahr ?? currentYear(), deps.zeitraum ?? "jahr", context.wirtschaftsjahrBeginn) } }),
   head: () => ({ meta: [{ title: tabTitel("Kunden") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: KundenPage,
 });
 
-function zeitraumVon(jahr: number, art: string): Zeitraum {
-  if (art.startsWith("q")) return bwaZeitraum("quartal", jahr, Number(art.slice(1)));
-  if (art.startsWith("m")) return bwaZeitraum("monat", jahr, Number(art.slice(1)));
-  return bwaZeitraum("jahr", jahr);
+/** Jahr, Quartal oder Monat des Wirtschaftsjahres `jahr` wie die BWA (#2880) */
+function zeitraumVon(jahr: number, art: string, beginnMonat: number): Zeitraum {
+  const einstellung = { beginnMonat };
+  if (art.startsWith("q")) return bwaZeitraum("quartal", jahr, Number(art.slice(1)), einstellung);
+  if (art.startsWith("m")) return bwaZeitraum("monat", jahr, Number(art.slice(1)), einstellung);
+  return bwaZeitraum("jahr", jahr, undefined, einstellung);
 }
 
 function ZeitraumImKopf({ jahr, art }: { jahr: number; art: string }) {
