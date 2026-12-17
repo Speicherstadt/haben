@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { betragszeileAus } from "../lib/betragszeile.ts";
-import { dauerbelegErrors, sichtcheckVorSpeichern, SichtcheckRueckfrage } from "./DauerbelegForm.tsx";
+import { dauerbelegErrors, SichtcheckRueckfrage } from "./DauerbelegForm.tsx";
+import { sichtcheckVorSpeichern } from "./use-sichtcheck-speichern.ts";
 import { DauerbelegTermine, type DauerbelegState } from "./DauerbelegTeile.tsx";
 
 // Die Kontaktauswahl des Formulars zieht die Server Functions und damit die Umgebungsprüfung nach; hier wird nichts davon
