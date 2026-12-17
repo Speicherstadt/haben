@@ -1,5 +1,5 @@
 {
-  "id": "c000e205-f928-4ffc-a986-a7e80e682328",
+  "id": "1553f55b-439e-47eb-95e0-db95fca930fd",
   "prevId": "6e60e0f5-a0dc-4e97-9b64-fe4a6e4e4b74",
   "version": "7",
   "dialect": "postgresql",
@@ -8738,51 +8738,6 @@
           "method": "gin",
           "with": {}
         },
-        "documents_supplier_name_suchform_trgm_idx": {
-          "name": "documents_supplier_name_suchform_trgm_idx",
-          "columns": [
-            {
-              "expression": "haben_unaccent(regexp_replace(\"supplier_name\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "documents_invoice_number_suchform_trgm_idx": {
-          "name": "documents_invoice_number_suchform_trgm_idx",
-          "columns": [
-            {
-              "expression": "haben_unaccent(regexp_replace(\"invoice_number\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "documents_filename_suchform_trgm_idx": {
-          "name": "documents_filename_suchform_trgm_idx",
-          "columns": [
-            {
-              "expression": "haben_unaccent(regexp_replace(\"filename\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
         "documents_note_trgm_idx": {
           "name": "documents_note_trgm_idx",
           "columns": [
@@ -10424,11 +10379,30 @@
           "notNull": true,
           "default": 1
         },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'anthropic'"
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ciphertext": {
           "name": "ciphertext",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",

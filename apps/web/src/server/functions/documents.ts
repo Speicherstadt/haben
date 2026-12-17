@@ -37,10 +37,10 @@ import {
   deleteExtractionKey,
   documentIdsByText,
   extractionAvailable,
-  extractionKeySchema,
   extractionSettings,
   keinBelegLautKi,
   saveExtractionKey,
+  storedExtractionSchema,
   supplierSuggestion,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
@@ -293,10 +293,10 @@ export const getExtractionSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => ({ ...(await extractionSettings()), limits: await loadExtractionLimits() }));
 
-/** Anthropic-Schlüssel in den Einstellungen; gilt nur, solange die Umgebung keinen Anbieter vorgibt */
+/** Zugang der KI-Auslesung in den Einstellungen; gilt nur, solange die Umgebung keinen Anbieter vorgibt */
 export const saveExtractionKeyFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(extractionKeySchema)
+  .validator(storedExtractionSchema)
   .handler(async ({ data, context }) => {
     await saveExtractionKey(context.user.id, data);
     // Belege, die bis eben auf eine Auslesung gewartet haben, kommen jetzt dran
@@ -324,7 +324,7 @@ export const saveExtractionLimitsFn = createServerFn({ method: "POST" })
 
 const extractionMissing = () =>
   new UserError(
-    "Die KI-Auslesung ist nicht eingerichtet: Schlüssel unter Einstellungen › KI-Assistenten und API oder ANTHROPIC_API_KEY bzw. EXTRACTION_BASE_URL.",
+    "Die KI-Auslesung ist nicht eingerichtet: Zugang unter Einstellungen › KI-Assistenten und API oder ANTHROPIC_API_KEY bzw. EXTRACTION_BASE_URL.",
   );
 
 /** „Mit KI neu auslesen“ an einem Beleg: vor allen Wartenden, denn wer auf den Beleg schaut, wartet darauf */

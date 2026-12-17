@@ -3061,7 +3061,14 @@ export const extractionKey = pgTable(
   "extraction_key",
   {
     id: smallint("id").primaryKey().default(1),
-    ciphertext: bytea("ciphertext").notNull(),
+    /** anthropic, openai, openrouter, ollama oder openai-compatible */
+    provider: text("provider").notNull().default("anthropic"),
+    /** Modellname; bei Anthropic fest und deshalb leer */
+    model: text("model"),
+    /** Basisadresse für OpenAI-kompatible Dienste; leer heißt die Vorgabe des Anbieters */
+    endpoint: text("endpoint"),
+    /** Verschlüsselter Schlüssel; Ollama und ein eigener Dienst dürfen ohne ihn laufen */
+    ciphertext: bytea("ciphertext"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],

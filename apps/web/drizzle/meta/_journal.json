@@ -3666,8 +3666,15 @@
     {
       "idx": 523,
       "version": "7",
-      "when": 1797504060400,
-      "tag": "0523_belegsuche_suchform",
+      "when": 1797503788770,
+      "tag": "0523_ki_zugaenge",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797504636737,
+      "tag": "0524_belegsuche_suchform",
       "breakpoints": true
     }
   ]
