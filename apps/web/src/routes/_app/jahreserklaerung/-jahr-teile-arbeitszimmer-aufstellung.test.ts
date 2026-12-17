@@ -52,6 +52,6 @@ describe("Jahresaufstellung an der Anlage EÜR", () => {
     expect(euer).toContain("<EuerTabelle data={data} />");
     expect(euer).toContain("<ArbeitszimmerAufstellungLink year={data.year} vorhanden={data.arbeitszimmerAufstellung} />");
     expect(euer.indexOf("<ArbeitszimmerAufstellungLink")).toBeGreaterThan(euer.indexOf("<EuerTabelle data={data} />"));
-    expect(euer.indexOf("<ArbeitszimmerAufstellungLink")).toBeLessThan(euer.indexOf('<SubmitPanel form="euer"'));
+    expect(euer.indexOf("<ArbeitszimmerAufstellungLink")).toBeLessThan(euer.indexOf("<SubmitPanel"));
   });
 });

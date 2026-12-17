@@ -2,16 +2,13 @@ import { formatEuro } from "@haben/core";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type Issue, Issues } from "../routes/_app/jahreserklaerung/-jahr-teile.tsx";
+import { TaxReturnIssues, type TaxReturnIssue } from "./jahreserklaerung/TaxReturnIssues.tsx";
 import { afaBuchenTexte, type AfaBuchenStand } from "../lib/offene-afa.ts";
 
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: ReactNode }) => createElement("a", null, children),
 }));
-vi.mock("../routes/_app/jahreserklaerung/-jahr-senden.tsx", () => ({ FORM_LABEL: {}, SubmitPanel: () => null }));
-vi.mock("../server/functions/annual.ts", () => ({ saveAnnualFigures: vi.fn() }));
-vi.mock("../server/functions/assets.ts", () => ({ bookDepreciationFn: vi.fn() }));
 
 /*
  * Fehlt beim Senden der Anlage EÜR nur die AfA des Jahres, bucht man sie direkt am Fehler (#2884): Knopf rechts im
@@ -35,20 +32,20 @@ describe("afaBuchenTexte (#2884)", () => {
   });
 });
 
-describe("Issues mit Aktion (#2884)", () => {
-  const afa: Issue = { tone: "fehler", text: "Für eine Anlage ist die AfA des Jahres noch nicht gebucht.", link: "/anlagen", aktion: "afa-buchen" };
+describe("TaxReturnIssues mit Aktion (#2884)", () => {
+  const afa: TaxReturnIssue = { tone: "fehler", text: "Für eine Anlage ist die AfA des Jahres noch nicht gebucht.", link: "/anlagen", aktion: "afa-buchen" };
   const knopf = createElement("button", { type: "button", className: "btn btn-sm" }, "AfA 2025 buchen");
 
   it("zeigt den Knopf rechts im Hinweis statt des Links", () => {
-    const html = renderToStaticMarkup(createElement(Issues, { issues: [afa], warnungId: "euer-warnung", aktionen: { "afa-buchen": knopf } }));
+    const html = renderToStaticMarkup(createElement(TaxReturnIssues, { issues: [afa], aktionen: { "afa-buchen": knopf } }));
     expect(html).toContain('class="banner banner-aktion"');
     expect(html).toContain('<button type="button" class="btn btn-sm">AfA 2025 buchen</button>');
     expect(html).not.toContain("Zu den Anlagen");
   });
 
   it("behält den Link, wenn sich das Jahr nicht buchen lässt", () => {
-    const html = renderToStaticMarkup(createElement(Issues, { issues: [afa], warnungId: "euer-warnung", aktionen: { "afa-buchen": null } }));
-    expect(html).not.toContain("banner-aktion");
+    const html = renderToStaticMarkup(createElement(TaxReturnIssues, { issues: [afa], aktionen: { "afa-buchen": null } }));
+    expect(html).not.toContain("<button");
     expect(html).toContain("<a>Zu den Anlagen</a>");
   });
 });

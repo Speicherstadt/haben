@@ -6,31 +6,29 @@ import type { Notice } from "./use-action.ts";
 export type ElsterKind = "validate" | "test" | "send";
 export const ELSTER_KIND_LABEL = { validate: "Prüfung", test: "Testübermittlung", send: "Übermittlung", vermerk: "Vermerk" } as const;
 
-/** Pille über einer Jahreserklärung */
-export interface AbgabePille {
-  /** grün: nichts mehr zu tun, die Erklärung liegt beim Finanzamt oder ist nicht geschuldet */
-  ok: boolean;
+/** Stand einer Erklärung für ihren `Status`: Wort, Tag als Auskunft und ob noch etwas zu tun ist */
+export interface FilingState {
+  done: boolean;
   text: string;
+  detail?: string;
 }
 
 /**
- * Stand einer Jahreserklärung für die Pille: in Haben übermittelt, außerhalb abgegeben, nicht geschuldet oder offen. Nicht
- * geschuldet ist die Umsatzsteuererklärung eines Kleinunternehmers ab 2024 (§ 18 Abs. 3 UStG): Ohne Sendung und Vermerk ist
- * dann nichts zu tun.
+ * Stand einer Jahreserklärung: in Haben übermittelt, außerhalb abgegeben, nicht geschuldet oder offen. Nicht geschuldet ist
+ * die Umsatzsteuererklärung eines Kleinunternehmers ab 2024 (§ 18 Abs. 3 UStG): Ohne Sendung und Vermerk ist dann nichts zu tun.
  */
-export function abgabePille({
+export function filingState({
   sent,
   submitted,
   geschuldet = true,
 }: {
-  sent: string | Date | null;
+  sent: { createdAt: string | Date } | null;
   submitted: { filedOn: string | null } | null;
   geschuldet?: boolean;
-}): AbgabePille {
-  if (sent) return { ok: true, text: `Übermittelt am ${formatDate(sent)}` };
-  if (submitted) return { ok: true, text: `Außerhalb abgegeben${submitted.filedOn ? ` am ${formatDate(submitted.filedOn)}` : ""}` };
-  if (!geschuldet) return { ok: true, text: "Keine Erklärung nötig" };
-  return { ok: false, text: "Noch nicht übermittelt" };
+}): FilingState {
+  if (sent) return { done: true, text: "Abgegeben", detail: `am ${formatDate(sent.createdAt)}` };
+  if (submitted) return { done: true, text: "Abgegeben", ...(submitted.filedOn && { detail: `am ${formatDate(submitted.filedOn)}` }) };
+  return geschuldet ? { done: false, text: "Offen" } : { done: true, text: "Keine Erklärung nötig" };
 }
 
 /** Antwort von ERiC als Meldung; `sentText` sagt, was nach der Echtsendung passiert ist */

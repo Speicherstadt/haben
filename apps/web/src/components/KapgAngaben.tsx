@@ -219,15 +219,15 @@ export function KapgAngaben({ data }: { data: Data }) {
         style={{ gap: 16 }}
       >
         <div className="form-row cols-3">
-          <Field label="Gegründet am (nur im Gründungsjahr)" error={pruefung.error("gruendung")}>
+          <Field label="Gegründet am" hint="Nur im Gründungsjahr" error={pruefung.error("gruendung")}>
             {(control) => (
               <DatumFeld {...control} min={gruendungsZeitraum(formular).von} max={gruendungsZeitraum(formular).bis} value={gruendung} onChange={setGruendung} />
             )}
           </Field>
-          <Field label={<>Steuerliches Einlagekonto zum 31.12.{data.year - 1}</>} error={pruefung.error("einlagekonto")}>
+          <Field label={`Einlagekonto 31.12.${data.year - 1}`} hint="Steuerliches Einlagekonto, meist 0" error={pruefung.error("einlagekonto")}>
             {(control) => <input {...control} inputMode="decimal" value={einlagekonto} onChange={(e) => setEinlagekonto(e.target.value)} />}
           </Field>
-          <Field label="Lizenzen an beschränkt Steuerpflichtige (§ 50a EStG)" error={pruefung.error("rechte")}>
+          <Field label="Lizenzen nach § 50a EStG" hint="An beschränkt Steuerpflichtige" error={pruefung.error("rechte")}>
             {(control) => <input {...control} inputMode="decimal" value={rechte} onChange={(e) => setRechte(e.target.value)} />}
           </Field>
         </div>

@@ -4,9 +4,9 @@ import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 
 /**
  * Zuklappbarer Teil einer Jahreserklärung als Zeile eines Accordions in der Karte (#355); hinter dem Titel steht, was darin
- * liegt oder gespeichert ist. Steht zu, bis jemand ihn aufklappt.
+ * liegt oder gespeichert ist, oder die Summe seiner Zeilen (`.amount`). Steht zu, bis jemand ihn aufklappt.
  */
-export function Block({ id, title, summary, children }: { id: string; title: string; summary: string; children: ReactNode }) {
+export function Block({ id, title, summary, children }: { id: string; title: string; summary: ReactNode; children: ReactNode }) {
   const [offen, setOffen] = useState(false);
   return (
     <Accordion inKarte>

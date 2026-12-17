@@ -33,7 +33,7 @@ test("Einzelunternehmen: was nur ein Einzelunternehmen hat, bleibt sichtbar", as
   await expect(page.getByRole("rowheader", { name: `Hochgerechnet auf ${currentYear()}` })).toBeVisible();
 
   await gehe(page, `/jahreserklaerung/${YEAR}`);
-  await expect(page.getByRole("heading", { name: "Für die Einkommensteuer" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Für die Einkommensteuer" })).toBeVisible();
 
   await gehe(page, `/auswertungen?jahr=${YEAR}`);
   await expect(page.getByRole("link", { name: "EÜR als CSV" })).toBeVisible();
