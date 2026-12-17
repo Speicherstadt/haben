@@ -110,6 +110,12 @@
 .kost1-tabelle tr[aria-current] > td:first-child > a { font-weight: 600; }
 @media (forced-colors: active) { .kost1-tabelle tr[aria-current] > td:first-child { outline: 2px solid Highlight; outline-offset: -2px; } }
 
+/* Umsatzsteuer je Betrieb (#484): Kennzahlen einer Gruppe unter ihrer Zeile, bündig mit dem Namen; der Knopf steht unter dem Namen */
+.kost1-tabelle .gruppe-name .kz-sources-toggle { margin-top: 4px; font-weight: 400; }
+.kost1-tabelle tr.kz-detail > td { padding-top: 0; padding-bottom: 12px; border-top: 0; }
+.kost1-tabelle tr.kz-detail table { margin-top: 4px; }
+.kost1-tabelle tfoot th[colspan] { font-weight: 500; }
+
 /* Vorschau des CSV-Imports: Status in der letzten Spalte, 12px mehr Abstand zur Spalte davor (DESIGN.md, Status) */
 .csv-preview .csv-status { padding-left: 20px; white-space: nowrap; }
 

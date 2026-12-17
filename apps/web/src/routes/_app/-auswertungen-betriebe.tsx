@@ -13,6 +13,27 @@ const TEXTE: Kost1Texte = {
   buchungenLabel: "Seiten der Betriebsbuchungen",
 };
 
+/**
+ * Umschalter „Ergebnis | Umsatzsteuer“ des Berichts je Betrieb (#484). Wie `StandSchalter` zwei Links mit aria-current statt Knöpfe,
+ * weil er die Adresse wechselt; absichtlich zwei <a>, damit der Router nicht beide als aktiv markiert, wenn die Suche der einen in der
+ * anderen enthalten ist. Der Zeitraum geht mit: ein Monat des Ergebnisses als Monat der Umsatzsteuer und umgekehrt.
+ */
+export function BetriebeSchalter({ ansicht, jahr, zeitraum }: { ansicht: "ergebnis" | "umsatzsteuer"; jahr: number; zeitraum?: number | undefined }) {
+  const monat = zeitraum !== undefined && zeitraum <= 12 ? zeitraum : undefined;
+  const ergebnis = `/auswertungen?jahr=${jahr}&betriebe=ja${monat ? `&monat=${monat}` : ""}`;
+  const umsatzsteuer = `/auswertungen?jahr=${jahr}&betriebe=ja&betriebeAnsicht=umsatzsteuer${zeitraum ? `&ustZeitraum=${zeitraum}` : ""}`;
+  return (
+    <div className="segmented" role="group" aria-label="Ansicht der Betriebe">
+      <a href={ergebnis} className="btn" aria-current={ansicht === "ergebnis" ? "page" : undefined}>
+        Ergebnis
+      </a>
+      <a href={umsatzsteuer} className="btn" aria-current={ansicht === "umsatzsteuer" ? "page" : undefined}>
+        Umsatzsteuer
+      </a>
+    </div>
+  );
+}
+
 /** Bericht je Betrieb (#484): Ertrag, Aufwand und Ergebnis je Betrieb und gesamt, mit Durchstieg zu den Buchungszeilen */
 export function BetriebeAnsicht({ data, jahr, monat, betrieb, seite }: { data: Bericht; jahr: number; monat?: number; betrieb?: string; seite: number }) {
   return (
@@ -23,6 +44,7 @@ export function BetriebeAnsicht({ data, jahr, monat, betrieb, seite }: { data: B
       monat={monat}
       gruppe={betrieb}
       seite={seite}
+      schalter={<BetriebeSchalter ansicht="ergebnis" jahr={jahr} zeitraum={monat} />}
       suche={({ gruppe, ...angaben }) => ({ betriebe: "ja", betrieb: gruppe, ...angaben })}
     />
   );

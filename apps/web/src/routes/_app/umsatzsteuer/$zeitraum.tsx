@@ -11,7 +11,7 @@ import {
   periodLabel,
   type VatPeriod,
 } from "@haben/core";
-import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -124,6 +124,17 @@ function ZeitraumImKopf({ period, periods }: { period: VatPeriod; periods: VatPe
         onWahl={(key) => void navigate({ to: "/umsatzsteuer/$zeitraum", params: { zeitraum: key } })}
       />
     </Zeitraumwahl>
+  );
+}
+
+/** Bei mehreren Betrieben der Weg zu Umsatzsteuer, Vorsteuer und Zahllast je Betrieb (#484) */
+function JeBetriebLink({ period }: { period: VatPeriod }) {
+  return (
+    <p className="small" style={{ margin: 0 }}>
+      <Link to="/auswertungen" search={{ jahr: period.year, betriebe: "ja", betriebeAnsicht: "umsatzsteuer", ustZeitraum: period.month }}>
+        Je Betrieb aufschlüsseln
+      </Link>
+    </p>
   );
 }
 
@@ -336,6 +347,7 @@ function VatReturnEditor({
               : "Versteuerung nach vereinbarten Entgelten (Soll): Umsatzsteuer nach Rechnungsdatum, Vorsteuer nach Belegdatum."}{" "}
             Fällig am {formatLongDate(data.dueDate)}.
           </p>
+          {data.betriebe && <JeBetriebLink period={data.period} />}
           {!locked && (
             <div className="actions">
               <button type="submit" className="btn" disabled={busy || !allowed || (!dirty && Boolean(current) && !stale)}>
