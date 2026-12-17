@@ -58,6 +58,34 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: false });
   });
 
+  it("holt ein vorübergehend fehlendes Original nach und liest andere Fremdrechnungen sofort", async () => {
+    const original = textPdf([text("Fehlendes Original")]);
+    const sha = storage.sha256Of(original);
+    const gespeichert = await storage.storeFile(textPdf([text("Vorhanden")]));
+    await sql`insert into invoices (issue_date, due_date, pdf_sha256, created_at)
+      values ('2026-01-10', '2026-01-24', ${gespeichert}, '2026-01-10'),
+             ('2026-01-11', '2026-01-25', ${sha}, '2026-01-11')`;
+    await sql`update invoices set status = 'final', number = id::text, locked_at = now(), external_source = 'fremdsystem', external_id = id::text`;
+
+    expect(await textebene.runDueTextebene(gelesen(text("Vorhanden")))).toEqual({ ausgelesen: 1, ohneDatei: 1, ohneWerkzeug: false });
+    await storage.storeFile(original);
+    expect(await textebene.runDueTextebene(gelesen(text("Fehlendes Original")))).toEqual({ ausgelesen: 1, ohneDatei: 0, ohneWerkzeug: false });
+  });
+
+  it("durchsucht direkt zugeordneten PDF-Text nur bei festgeschriebenen Fremdrechnungen", async () => {
+    const { invoiceIdsByText } = await import("../rechnungen/index.ts");
+    const { runCommandPaletteSearch } = await import("../../functions/search-query.ts");
+    const [entwurf, eigene] = await sql`insert into invoices (issue_date, due_date)
+      values ('2026-01-10', '2026-01-24'), ('2026-01-11', '2026-01-25') returning id`;
+    await sql`update invoices set external_source = 'fremdsystem', external_id = 'EXT-2026' where id = ${entwurf!.id}`;
+    await sql`update invoices set status = 'final', number = 'RE-2026', locked_at = now() where id = ${eigene!.id}`;
+    await sql`insert into file_texts (invoice_id, source, text)
+      values (${entwurf!.id}, 'pdf-textebene', 'Abnahmeprotokoll West'), (${eigene!.id}, 'pdf-textebene', 'Abnahmeprotokoll Ost')`;
+
+    expect(await invoiceIdsByText("Abnahmeprotokoll", { includeDrafts: true })).toEqual([]);
+    expect((await runCommandPaletteSearch("Abnahmeprotokoll", "inhaber")).invoices.hits).toEqual([]);
+  });
+
   it("löscht Text mit der Rechnung und lässt keine zweite Quelle oder verwaiste Texte zu", async () => {
     const [entwurf] = await sql`insert into invoices (issue_date, due_date) values ('2026-01-10', '2026-01-24') returning id`;
     const id = entwurf!.id;
