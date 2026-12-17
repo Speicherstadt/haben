@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { BankError, kontenOhneAbruf, recordRefusedBatch, storeBatch } from "../bank/index.ts";
+import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch } from "../bank/index.ts";
 import type { Lieferung } from "./adapter.ts";
 import { erneuereZugang } from "./zugang-erneuern.ts";
 import { bereinigeOAuth } from "./oauth.ts";
@@ -63,9 +62,7 @@ async function abrufenEinmal(actor: string, id: string, now: Date): Promise<Abru
   const stillgelegt = await stillgelegtesKonto(row.bankAccountId);
   if (stillgelegt) {
     result.accountName = stillgelegt.name;
-    result.messages.push(
-      `${stillgelegt.name} ist seit dem ${formatDate(stillgelegt.closedOn)} stillgelegt und wird nicht abgerufen. Nimm das Konto unter „Stillgelegte Konten“ wieder auf, wenn es weiterläuft.`,
-    );
+    result.messages.push(keinAbrufStillgelegt(stillgelegt));
     return result;
   }
   const fenster = adapter.fenster(row.fetchFrom, now);

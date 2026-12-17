@@ -1,6 +1,6 @@
 import { parseAppStoreFinanceDetail, parseGooglePlayEarnings, StatementParseError, type ParsedStoreReport, type StoreSettlement } from "@haben/import";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { abrufNachStilllegungAblehnen, letzterEintragVonHand, storeStatement } from "../bank/index.ts";
+import { abrufNachStilllegungAblehnen, BankError, letzterEintragVonHand, storeStatement } from "../bank/index.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -133,8 +133,15 @@ export async function importStoreReports(actor: string, store: Store): Promise<S
       }
       const missing = offen.map((t, index) => ({ ...t, index }));
       if (missing.length === 0) return [];
-      // Ein stillgelegtes Konto (#2899) nimmt den Bericht nicht gekürzt: Sonst zählte er als übernommen und bekäme einen Entwurf
-      abrufNachStilllegungAblehnen({ ...report.statement, transactions: missing }, gesperrt!);
+      // Ein stillgelegtes Konto (#2899) nimmt den Bericht nicht gekürzt: Sonst zählte er als übernommen und bekäme einen Entwurf.
+      // Ausgelassen wie oben statt abgebrochen, damit die Berichte davor ihren Entwurf bekommen
+      try {
+        abrufNachStilllegungAblehnen({ ...report.statement, transactions: missing }, gesperrt!);
+      } catch (error) {
+        if (!(error instanceof BankError)) throw error;
+        result.messages.push(`${filename}: nicht übernommen. ${error.message}`);
+        return [];
+      }
       await storeStatement(tx, { ...report.statement, transactions: missing }, { filename, sha256 }, account.id);
       return missing.map((t) => t.bankReference!);
     });

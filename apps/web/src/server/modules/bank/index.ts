@@ -76,7 +76,8 @@ export {
   closeState,
   kontenOhneAbruf,
   listClosedAccounts,
-  providerAccountClosed,
+  closedProviderAccount,
+  keinAbrufStillgelegt,
   reopenAccount,
 } from "./konto-stilllegen.ts";
 export { hebePrivatAuf, markierePrivat } from "./privat.ts";

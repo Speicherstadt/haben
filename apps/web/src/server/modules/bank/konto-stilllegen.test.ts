@@ -120,6 +120,25 @@ describe.skipIf(!testDatabaseUrl)("Bankkonto stilllegen (Postgres, #2899)", () =
     expect(gebunden).not.toBe(alt);
   });
 
+  it("lehnt eine neue Verbindung ab, deren Konto beim Anbieter schon in das stillgelegte Konto schreibt (Quellenbindung)", async () => {
+    const psp = await import("../zahlungsdienstleister/index.ts");
+    psp.setStripeClientFactory(() => ({ accountId: async () => "acct_alt", balanceTransactions: async () => [] }) as unknown as StripeClient);
+    const { id: alt } = await bank.createProviderAccount(actor, { name: "Stripe alt", provider: "stripe" });
+    const eingabe = { provider: "stripe", name: "Stripe", fetchFrom: "2026-10-01", eingabe: { apiKey: "rk_live_altaaaaaaaaaaa" } } as const;
+    const erste = await psp.speichereVerbindung(actor, { ...eingabe, bankAccountId: alt });
+    // Wie nach einem Abruf mit Umsätzen: Die Quelle acct_alt gehört zum Konto (import_sources, #306)
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`insert into import_sources (bank_account_id, provider, external_account_id, account_kind) values (${alt}, 'stripe', 'acct_alt', 'psp')`;
+    });
+    await psp.entferneVerbindung(actor, erste.id);
+    await bank.closeAccount(actor, { id: alt, closedOn: "2026-10-31" });
+    await expect(psp.speichereVerbindung(actor, { ...eingabe, name: "Stripe neu", bankAccountId: null })).rejects.toThrow(/stillgelegte Konto Stripe alt/);
+    await bank.reopenAccount(actor, alt);
+    const { id } = await psp.speichereVerbindung(actor, { ...eingabe, name: "Stripe neu", bankAccountId: null });
+    expect((await psp.ladeVerbindung(id))!.row.bankAccountId).toBe(alt);
+  });
+
   it("lässt den automatischen Abruf eines Zahlungsdienstleisters aus, solange sein Konto stillgelegt ist", async () => {
     const psp = await import("../zahlungsdienstleister/index.ts");
     let abrufe = 0;

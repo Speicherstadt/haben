@@ -78,9 +78,8 @@ export const verbindungSchema = z.object({
 });
 
 /**
- * Das älteste Konto der Art Zahlungsdienstleister mit diesem Anbieter, das keine andere Verbindung nutzt und nicht stillgelegt
- * ist (#2899). Dorthin schrieb der Abruf schon vor #1729; eine Verbindung ohne gewähltes Konto nimmt es beim Speichern und beim
- * ersten Abruf.
+ * Das älteste laufende (nicht stillgelegte, #2899) Zahlungsdienstleisterkonto dieses Anbieters, das keine andere Verbindung nutzt.
+ * Dorthin schrieb der Abruf schon vor #1729; eine Verbindung ohne gewähltes Konto nimmt es beim Speichern und beim ersten Abruf.
  */
 export async function freiesKonto(tx: Tx | typeof db, provider: string, ausser: string | null, accountId: string) {
   const belegt = tx
@@ -177,7 +176,7 @@ async function kontoBeimAnbieterFrei(adapter: PspAdapter, accountId: string, id:
  */
 async function gebundenesKonto(adapter: PspAdapter, accountId: string, id: string | null) {
   const [quelle] = await db
-    .select({ id: schema.importSources.bankAccountId, name: schema.bankAccounts.name })
+    .select({ id: schema.importSources.bankAccountId, name: schema.bankAccounts.name, closedOn: schema.bankAccounts.closedOn })
     .from(schema.importSources)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.importSources.bankAccountId))
     .where(and(eq(schema.importSources.provider, adapter.provider), eq(schema.importSources.externalAccountId, accountId)));
@@ -225,6 +224,8 @@ export async function speichereVerbindung(actor: string, input: z.input<typeof v
   await kontoBeimAnbieterFrei(adapter, accountId, id);
   // Schreibt der Abruf schon in ein Konto, bleibt es dabei: „Automatisch“ nimmt es, eine andere Wahl wird abgelehnt
   const gebunden = await gebundenesKonto(adapter, accountId, id);
+  if (gebunden?.closedOn && gebunden.id !== existing?.row.bankAccountId)
+    throw new ZahlungsdienstleisterError(`Dieses ${adapter.name}-Konto schreibt in das stillgelegte Konto ${gebunden.name}; nimm es zuerst wieder auf.`);
   if (gebunden && gewaehlt && gewaehlt !== gebunden.id) {
     throw new ZahlungsdienstleisterError(
       `Dieses ${adapter.name}-Konto ist schon mit dem Konto ${gebunden.name} verbunden; der Abruf schreibt weiter dorthin.`,
