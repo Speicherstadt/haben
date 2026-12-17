@@ -137,6 +137,7 @@ async function assertAdoptable(
         buyerUstId: contact.ustId,
         buyerCountry: contact.land,
         buyerPostalCode: contact.plz,
+        buyerVatTerritory: contact.vatTerritory,
         foreignPlace: input.taxDetails?.foreignPlace,
         exemptionReason: input.exemptionReason,
       },

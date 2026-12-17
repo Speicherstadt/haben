@@ -27,7 +27,7 @@ import {
 
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
-import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@haben/core";
+import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
 import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
@@ -1427,6 +1427,7 @@ export const contacts = pgTable(
     plz: text("plz").notNull().default(""),
     ort: text("ort").notNull().default(""),
     land: text("land").notNull().default("DE"),
+    vatTerritory: text("vat_territory").$type<VatTerritory>(),
     email: text("email").notNull().default(""),
     /** Telefonnummer, wie eingegeben (#322) */
     telefon: text("telefon").notNull().default(""),

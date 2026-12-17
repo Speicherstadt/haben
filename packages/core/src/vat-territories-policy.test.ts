@@ -11,6 +11,24 @@ const atPlace = (country: string, postalCode?: string): OutgoingTaxDetails => ({
 });
 
 describe("Ausdrücklich erfasster tatsächlicher Leistungsort im Sondergebiet", () => {
+  it("akzeptiert ausdrücklich angegebenes Helgoland ohne erkannte PLZ bei Ausfuhr und Drittland", () => {
+    const facts = { rates: [0], sellerUstId: "DE123456789", buyerCountry: "DE", buyerPostalCode: "", buyerVatTerritory: "helgoland" as const };
+    expect(treatmentIssues("ausfuhr", facts, "DE")).toEqual([]);
+    expect(treatmentIssues("drittland", facts, "DE")).toEqual([]);
+    expect(treatmentIssues("ausfuhr", { ...facts, buyerVatTerritory: undefined }, "DE")).not.toEqual([]);
+  });
+
+  it.each(["DE", "NL"])("verwendet bei Inland %s den bestätigten italienischen Luganer See ohne PLZ als tatsächlichen Drittlandsort", (inland) => {
+    const foreignPlace = { country: "IT", noForeignVat: true, vatTerritory: "luganer-see" as const };
+    const details = { ...atPlace("IT"), foreignPlace };
+    const facts = { rates: [0], buyerCountry: inland, foreignPlace };
+    expect(treatmentIssues("drittland", facts, inland)).toEqual([]);
+    expect(treatmentIssues("drittland", { ...facts, foreignPlace: undefined }, inland)).not.toEqual([]);
+    expect(outgoingTaxIssues("drittland", details, false, inland)).toEqual([]);
+    expect(outgoingTaxIssues("reverse_charge", details, false, inland)).not.toEqual([]);
+    expect(outgoingTaxIssues("drittland", { ...details, foreignPlace: { ...foreignPlace, noForeignVat: false } }, false, inland)).not.toEqual([]);
+  });
+
   it("verlangt auch bei Regelbesteuerung die Bestätigung der geänderten Sondergebiets-PLZ", () => {
     const details = atPlace("ES", "38002");
     details.foreignPlace!.noForeignVat = false;
@@ -107,5 +125,12 @@ describe("Ausdrücklich erfasster tatsächlicher Leistungsort im Sondergebiet", 
     expect(outgoingTaxDetailConflict("drittland", atPlace("ES", "38001"), atPlace("ES", "28001"))).toBe("foreignPlace");
     expect(outgoingTaxDetailConflict("drittland", atPlace("ES", "38001"), atPlace("ES", "38001"))).toBeNull();
     expect(outgoingTaxDetailConflict("drittland", atPlace("ES", "38001"), atPlace("ES"))).toBeNull();
+  });
+
+  it("gleicht ein anhand der PLZ erkanntes Gebiet mit einer manuellen Gebietsangabe ab", () => {
+    const detected = atPlace("ES", "38001");
+    const entered = { ...atPlace("ES"), foreignPlace: { country: "ES", vatTerritory: "ceuta", noForeignVat: true } } satisfies OutgoingTaxDetails;
+    expect(outgoingTaxDetailConflict("drittland", detected, entered)).toBe("foreignPlace");
+    expect(outgoingTaxDetailConflict("drittland", detected, { ...entered, foreignPlace: { ...entered.foreignPlace, vatTerritory: "kanaren" } })).toBeNull();
   });
 });
