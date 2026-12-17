@@ -91,7 +91,7 @@ describe("Stellschrauben für Betreiber", () => {
     const glas = regeln(css).filter((regel) => regel.deklarationen.includes("backdrop-filter"));
     expect(glas.map((regel) => regel.deklarationen.trim())).toEqual(["backdrop-filter: var(--surface-blur);"]);
     expect(glas[0]!.selektor).toBe(
-      ":is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog)",
+      ":is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .chart-tooltip, .option-sheet, .position-blatt, .design-sheet, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog)",
     );
   });
 
