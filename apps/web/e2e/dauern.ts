@@ -8,10 +8,6 @@ export const DAUER_GRENZE = 240;
  * Runner. Ein Eintrag wird nur kleiner oder fällt weg, sobald das Projekt aufgeteilt ist.
  */
 export const DAUER_AUSNAHMEN: Readonly<Record<string, number>> = {
-  "belege-steuern-belege": 590,
-  "rechnungen-angebote": 540,
-  "belege-steuern-bank": 520,
-  gmbh: 430,
   "mit-daten-2": 420,
   "mit-daten-3": 410,
   ablauf: 380,
