@@ -25,12 +25,22 @@ it("liest eine zentrierte Anschrift trotz unterschiedlicher Zeilenanfänge spalt
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
 });
 
-it("liest einen umgebrochenen Empfängernamen auch über einer Tabelle mit schmalerer erster Spalte", async () => {
+it.each([8, 15])("liest einen umgebrochenen Empfängernamen über einer Tabelle mit %i mm breiter Nummernspalte", async (breite) => {
+  const info = vi.spyOn(pdfLeser().leser, "info");
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["Mustermann Beratungs GmbH"] } };
   const pdf = setzen(`#grid(columns: (60mm, 60mm), [Mustermann], [Firma], [Beratungs GmbH], [Mahnung])
 
-#grid(columns: (15mm, 60mm), [Nr.], [Offene Rechnung], [1], [Rechnung RE-2026-001])`);
+#grid(columns: (${breite}mm, 60mm), [Nr.], [Offene Rechnung], [1], [Rechnung RE-2026-001])`);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
+  expect(info).not.toHaveBeenCalled();
+});
+
+it("ergänzt einen fehlenden Teil des Empfängernamens nicht aus einer anderen Tabelle", async () => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["Mustermann Beratungs GmbH"] } };
+  const pdf = setzen(`#grid(columns: (60mm, 60mm), [An], [Firma], [Mustermann], [Mahnung])
+
+#grid(columns: (60mm, 60mm), [Beratungs GmbH], [Rechnung], [Betrag], [120,00])`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(["Anschrift des Empfängers („Mustermann Beratungs GmbH“)"]);
 });
 
 it("ordnet schräge Vermerke ihrer Seite zu und unterscheidet sie vom Wort Entwurf im Fließtext", async () => {
