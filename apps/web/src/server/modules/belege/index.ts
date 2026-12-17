@@ -43,6 +43,7 @@ export {
   inVorlageLautKi,
   inVorlageSql,
   vorlagegrundlageSql,
+  vorlageHinweiseLautKi,
   vorlagenZumBeleg,
   vorlagenZumSha,
   zustandVon,
@@ -113,6 +114,13 @@ export {
   type DauerbelegInput,
 } from "./dauerbelege.ts";
 export { beendetAendern, type BeendetAendernInput } from "./dauerbeleg-beendet.ts";
+export {
+  createDauerbelegAusBeleg,
+  dateiAusBeleg,
+  vorlageAusBeleg,
+  vorlageWerteAusBeleg,
+  type VorlageAusBeleg,
+} from "./vorlage-aus-beleg.ts";
 export {
   bookAndAllocateDauerbeleg,
   bookAndAllocateSchema,
