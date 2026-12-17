@@ -20,7 +20,7 @@ describe("dauernJeProjekt", () => {
   });
 
   it("nimmt die Ausnahme eines Projekts, sonst die allgemeine Grenze", () => {
-    expect(grenzeFuer("belege-steuern-belege")).toBe(DAUER_AUSNAHMEN["belege-steuern-belege"]);
+    expect(grenzeFuer("mit-daten-2")).toBe(DAUER_AUSNAHMEN["mit-daten-2"]);
     expect(grenzeFuer("betriebe")).toBe(DAUER_GRENZE);
   });
 });

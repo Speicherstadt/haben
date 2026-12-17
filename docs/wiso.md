@@ -22,7 +22,7 @@ Für ein Einzelunternehmen mit EÜR bietet sich der [Wechsel zum 1. Januar](umzu
 | Originalexporte und PDF-Listen | Unverändert aufbewahren; optional als Originaldateien im Archiv ablegen |
 | Buchungs-CSV (WISO EÜR & Kasse und WISO Steuer, Modul EÜR) | Unter **Archiv › Umzug › WISO** prüfen und unveränderlich als durchsuchbare Archivbelege samt Original-CSV übernehmen; Journalbuchungen entstehen daraus nicht |
 | GoBD-Buchungsliste und SuSa | Unter **Archiv › Umzug › WISO** die beiden CSV-Dateien aus demselben Export abgleichen. Haben zeigt Abweichungen je Konto. |
-| Offene Rechnungen und Eingangsbelege | Kein automatischer WISO-Umzug; vor dem Start einzeln klären |
+| Offene Rechnungen und Eingangsbelege | Kein automatischer WISO-Umzug; vor dem Start einzeln klären. Ein Storno oder eine Korrektur nach dem Start zu einer Rechnung davor übernimmst du als [E-Rechnung](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start) |
 
 Den CSV-Export der Buchungen (`Daten Export › Buchungen als CSV-Datei`) aus WISO EÜR & Kasse oder WISO Steuer (Modul EÜR) prüft zuerst ein Testlauf; er zeigt die Summen der Spalten **Soll** und **Haben** und die fehlerhaften Datensätze. Solange er Fehler meldet, ist keine Übernahme möglich: Korrigiere den Export und starte ihn erneut. Der **GoBD-Abgleich** vergleicht je Konto Anfangssalden, Buchungssummen und Endsalden aus Buchungsliste und SuSa. Die Buchungs-CSV enthält kein Rechnungsdatum; das Archivdatum ist das Zahlungsdatum.
 

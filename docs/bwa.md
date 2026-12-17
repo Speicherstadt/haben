@@ -35,7 +35,7 @@ Die Umsatzrendite in EÜR-Jahren rechnet ohne Umsatzsteuer und Vorsteuer, denn d
 
 Darüber weist die BWA auf **Unvollständiges** im Zeitraum hin, mit einem Knopf dorthin, wo es sich beheben lässt:
 
-- offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
+- offene Ausgaben und Zahlungseingänge auf dem Konto, ungebuchte Belege ohne Vorlagegrundlage (nicht abgelegt, nicht in eine Vorlage übernommen) und, nur in Bilanzjahren, Rechnungsentwürfe, gezählt wie in der [Vorprüfung der Voranmeldung](umsatzsteuer.md#vorprüfung);
 - „Umsätze vom Konto … nur bis TT.MM.“, wenn die Umsätze eines Kontos vor dem Ende des Zeitraums aufhören.
 
 Jeder Hinweis sagt, was dadurch fehlen kann; ein offener Umsatz kann auch eine Einlage, Entnahme, ein Geldtransit oder eine Tilgung sein. Die Hinweise gelten für den Zeitraum, nicht für die kumulierte Spalte und den Vergleich.

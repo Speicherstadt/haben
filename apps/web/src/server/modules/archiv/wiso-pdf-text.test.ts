@@ -39,7 +39,7 @@ it("richtet auch abgesetzte Kontakte an der Telefonspalte des gemeinsamen Tabell
   expect(zweite!.indexOf("0987654")).toBe(kopf!.indexOf("Telefon"));
 });
 
-it.each([2, 4])("trennt Telefonnummer und Umsatz auch bei leeren Zellen und %i pt Einzug im Kopf", async (einzug) => {
+it.each([2, 4, 6])("trennt Telefonnummer und Umsatz auch bei leeren Zellen und %i pt Einzug im Kopf", async (einzug) => {
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#set page(width: 350mm)
 Kunden / Interessenten
@@ -57,16 +57,21 @@ Kunden / Interessenten
   expect(warnings).toEqual([expect.stringContaining("Zusatzangaben")]);
 });
 
-it.each([5, 24])("behält den Rechtsformzusatz bei %i pt Abstand in der Namensspalte eines abgesetzten Kontakts", async (abstand) => {
+it.each([
+  [5, "k.A.", 0],
+  [24, "k.A.", 0],
+  [24, "", 0],
+  [24, "k.A.", 6],
+] as const)("behält den Rechtsformzusatz bei %i pt Abstand und Telefon „%s“ mit %i pt Einzug im Kopf", async (abstand, telefon, einzug) => {
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#set page(width: 350mm)
 Kunden / Interessenten
 
 #grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
-[Name, Anschrift], [Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen])
+[Name, Anschrift], [#h(${einzug}pt)Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen])
 #v(8mm)
 #grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
-[0001, Muster#h(${abstand}pt)GmbH], [k.A.], [k.A.], [k.A.], [120,00], [k.A.],
+[0001, Muster#h(${abstand}pt)GmbH], [${telefon}], [k.A.], [k.A.], [120,00], [k.A.],
 [Musterweg 1], [], [], [], [], [],
 [10969 Berlin], [], [], [], [], [],
 [2. Anschrift], [], [], [], [], [])`,

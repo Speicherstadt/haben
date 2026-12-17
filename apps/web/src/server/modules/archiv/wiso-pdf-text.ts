@@ -1,11 +1,26 @@
-import { alignTableRows, type TableRow } from "@speicherstadt/pdf";
+import { alignTableRows, type TableRow, type Word } from "@speicherstadt/pdf";
 import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
 
 /** Nur die Kontaktliste hat einen gemeinsamen Tabellenkopf für alle Textblöcke der Seite. */
 function kontaktspalten(zeilen: TableRow[]) {
   const kopf = zeilen.findIndex(({ cells }) => cells.length === 6 && zelltext(cells[0]!) === "Name, Anschrift" && zelltext(cells[1]!) === "Telefon");
   if (kopf < 0) return zeilen;
-  return [...zeilen.slice(0, kopf), ...alignTableRows(zeilen.slice(kopf), zeilen[kopf]!)];
+  const { cells, rotation } = zeilen[kopf]!;
+  // Bei mehr als vier Punkten Einzug reicht die Toleranz des Lesers nicht aus.
+  // Nur ein Wert unter genau einer Überschrift darf deren Spaltenanfang erweitern.
+  const senkrecht = rotation === 90 || rotation === 270;
+  const anfang = (wort: Word) => (senkrecht ? wort.y : wort.x);
+  const ende = (wort: Word) => anfang(wort) + (senkrecht ? wort.height : wort.width);
+  const grenzen = cells.map(({ column, line }) => ({ column, line: { rotation, words: [...line.words] } }));
+  for (const zeile of zeilen.slice(kopf + 1)) {
+    if (zeile.rotation !== rotation) continue;
+    for (const { line } of zeile.cells) {
+      const wert = line.words[0]!;
+      const treffer = grenzen.filter(({ line: titel }) => anfang(wert) < ende(titel.words[0]!) && ende(wert) > anfang(titel.words[0]!));
+      if (treffer.length === 1) treffer[0]!.line.words.push(wert);
+    }
+  }
+  return [...zeilen.slice(0, kopf), ...alignTableRows(zeilen.slice(kopf), { cells: grenzen, rotation })];
 }
 
 /** Der Kontaktimport erkennt die Spalten an den Zeichenpositionen der Überschriften.

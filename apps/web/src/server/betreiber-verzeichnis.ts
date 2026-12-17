@@ -18,6 +18,10 @@ const link = z.strictObject({
 
 // betreiber.toml ist englisch. Die Oberfläche speichert die Modi im Browser unter ihren deutschen Kennungen.
 const MODUS = { light: "hell", dark: "dunkel", system: "system" } as const satisfies Record<string, ModeId>;
+const hexFarbe = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Hex-Farbe wie #0a0a0c erwartet");
 
 const konfiguration = z.strictObject({
   links: z.array(link).default([]),
@@ -25,6 +29,8 @@ const konfiguration = z.strictObject({
     .strictObject({
       theme: z.enum(THEMES.map((t) => t.id)).optional(),
       mode: z.enum(["light", "dark", "system"]).optional(),
+      theme_color: hexFarbe.optional(),
+      background_color: hexFarbe.optional(),
     })
     .optional(),
   brand: z.strictObject({ name: z.string().trim().min(1).max(80).optional() }).optional(),
@@ -159,6 +165,8 @@ interface Datei {
 export interface Marke {
   theme?: ThemeId;
   modus?: ModeId;
+  themeColor?: string;
+  backgroundColor?: string;
   produktname?: string;
   hell?: string;
   dunkel?: string;
@@ -199,9 +207,16 @@ export function ladeBetreiberVerzeichnis(pfad?: string, habenUrl?: string): { li
       ])
     : stil;
   if (css) dateien.set("betreiber.css", datei("betreiber.css", css));
+  const { theme_color, background_color } = config?.appearance ?? {};
+  if ((theme_color || background_color) && !stil) {
+    const felder = [theme_color ? "appearance.theme_color" : null, background_color ? "appearance.background_color" : null].filter(Boolean).join(" und ");
+    throw new Error(`betreiber.toml: ${felder} erfordert betreiber.css`);
+  }
   const marke: Marke = {
     theme: config?.appearance?.theme,
     modus: config?.appearance?.mode && MODUS[config.appearance.mode],
+    themeColor: theme_color,
+    backgroundColor: background_color,
     produktname: config?.brand?.name,
     hell: laden("logo-on-light.svg"),
     dunkel: laden("logo-on-dark.svg"),

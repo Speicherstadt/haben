@@ -79,9 +79,10 @@ it("bricht ab, wenn der Worker die angeforderten schrägen Zeilen nicht liefert"
 });
 
 it.each([
-  { positionen: 1, abstand: "", zweite: "" },
-  { positionen: 2, abstand: "#set par(spacing: 0.3em)", zweite: ", [2], [Rechnung RE-2026-002], [40,00]" },
-])("liest den Ort in der letzten Adresszeile über einer Rechnungstabelle mit $positionen Zeilen", async ({ abstand, zweite }) => {
+  { fall: "einer Position", abstand: "", zweite: "" },
+  { fall: "einer Position ohne Absatzabstand", abstand: "#set par(spacing: 0pt)", zweite: "" },
+  { fall: "zwei Positionen mit engem Abstand", abstand: "#set par(spacing: 0.3em)", zweite: ", [2], [Rechnung RE-2026-002], [40,00]" },
+])("liest den Ort in der letzten Adresszeile über $fall", async ({ abstand, zweite }) => {
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
   const pdf = setzen(`${abstand}
 #grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung], [20457], [Datum: 02.10.2026], [Hamburg], [])
