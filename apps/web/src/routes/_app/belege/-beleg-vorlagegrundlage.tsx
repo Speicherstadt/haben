@@ -18,50 +18,66 @@ export function ablegenGrundText(grund: string | null): string {
   return grund;
 }
 
+/** Verweise auf die Dauerbelege zur selben Datei; ohne Treffer „Dauerbeleg“ */
+function VorlageListe({ vorlagen }: { vorlagen: Detail["vorlagen"] }) {
+  if (vorlagen.length === 0) return <>Dauerbeleg</>;
+  return (
+    <>
+      {vorlagen.map((v, i) => (
+        <span key={v.id}>
+          {i > 0 && ", "}
+          <Link to="/dauerbelege/$id" params={{ id: v.id }}>
+            {v.name}
+          </Link>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Banner „Vorlage: …“, als eigene Komponente, weil es bei Vorlagegrundlage und echten Belegen erscheint */
+function VorlageBanner({ vorlagen, hinweis }: { vorlagen: Detail["vorlagen"]; hinweis: boolean }) {
+  return (
+    <div className="banner banner-info" role="status">
+      <Icon name="info" />
+      <span>
+        Vorlage: <VorlageListe vorlagen={vorlagen} />
+        {hinweis && <>. {VORLAGE_HINWEIS}</>}
+      </span>
+    </div>
+  );
+}
+
 /** Hinweise über dem Formular: Kette zur Vorlage oder Ablage mit Rückgängig-Knopf */
 export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data: Detail; inhaber: boolean; busy: boolean; onRueckgaengig: () => void }) {
   const doc = data.document;
   if (data.zustand === "in_vorlage") {
-    return (
-      <div className="banner banner-info" role="status">
-        <Icon name="info" />
-        <span>
-          Vorlage:{" "}
-          {data.vorlagen.length > 0
-            ? data.vorlagen.map((v, i) => (
-                <span key={v.id}>
-                  {i > 0 && ", "}
-                  <Link to="/dauerbelege/$id" params={{ id: v.id }}>
-                    {v.name}
-                  </Link>
-                </span>
-              ))
-            : "Dauerbeleg"}
-          . {VORLAGE_HINWEIS}
-        </span>
-      </div>
-    );
+    return <VorlageBanner vorlagen={data.vorlagen} hinweis />;
   }
+  const verweis = doc.recurringDocumentId === null && data.vorlagen.length > 0 ? <VorlageBanner vorlagen={data.vorlagen} hinweis={false} /> : null;
   if (data.zustand === "abgelegt") {
     const angaben = [ablegenGrundText(doc.abgelegtGrund), doc.abgelegtAm ? `am ${formatDate(doc.abgelegtAm)}` : ""].filter(Boolean).join(", ");
     return (
-      <div className="banner" role="status">
-        <Icon name="info" />
-        <span>
-          Abgelegt als kein Buchungsbeleg{angaben ? ` (${angaben})` : ""}. Der Beleg bleibt im Archiv und als Anlage erhalten.
-          {inhaber && (
-            <>
-              {" "}
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={onRueckgaengig}>
-                Rückgängig
-              </button>
-            </>
-          )}
-        </span>
-      </div>
+      <>
+        <div className="banner" role="status">
+          <Icon name="info" />
+          <span>
+            Abgelegt als kein Buchungsbeleg{angaben ? ` (${angaben})` : ""}. Der Beleg bleibt im Archiv und als Anlage erhalten.
+            {inhaber && (
+              <>
+                {" "}
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={onRueckgaengig}>
+                  Rückgängig
+                </button>
+              </>
+            )}
+          </span>
+        </div>
+        {verweis}
+      </>
     );
   }
-  return null;
+  return verweis;
 }
 
 /** Brutto einer Belegzeile aus Netto und Steuersatz in Basispunkten */
