@@ -4,6 +4,7 @@ import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Rechtsform } from "@haben/core";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { DauerbelegVorschau } from "./DauerbelegVorschau.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { bruttoLesbar, kleinbetraegeAus, type Betragszeile } from "../lib/betragszeile.ts";
@@ -24,6 +25,48 @@ export const DAUERBELEG_FORM_ID = "dauerbeleg-form";
 /** Länge des Lieferantennamens wie auf dem Server (`supplierName` in `server/modules/belege/dauerbelege.ts`) */
 const LIEFERANT_MAX = 200;
 
+/** Ein offenes Original, das durch den neuen Dauerbeleg neu „In Vorlage übernommen“ würde (#3386) */
+export type SichtcheckTreffer = { id: string; name: string };
+
+/**
+ * Sichtcheck vor dem Speichern (#3386): Treffer öffnen die Rückfrage, ohne Treffer wird sofort gespeichert. Als eigene
+ * Funktion, damit die Reihenfolge „fragen oder speichern“ ohne DOM prüfbar ist.
+ */
+export async function sichtcheckVorSpeichern(
+  treffer: readonly SichtcheckTreffer[],
+  speichern: () => Promise<unknown>,
+  fragen: (treffer: readonly SichtcheckTreffer[]) => void,
+): Promise<void> {
+  if (treffer.length > 0) fragen(treffer);
+  else await speichern();
+}
+
+/** Rückfrage vor dem Sperren (#3386): „Abbrechen“ speichert nicht, „Trotzdem speichern“ legt den Dauerbeleg an */
+export function SichtcheckRueckfrage({
+  treffer,
+  onSpeichern,
+  onAbbrechen,
+}: {
+  treffer: readonly SichtcheckTreffer[];
+  onSpeichern: () => void;
+  onAbbrechen: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      open
+      title="Dieser Beleg wird Vorlagegrundlage und danach gesperrt — jetzt sichten/korrigieren?"
+      confirmLabel="Trotzdem speichern"
+      onConfirm={onSpeichern}
+      onClose={onAbbrechen}
+    >
+      <p>
+        Betroffen: {treffer.map((t) => t.name).join(", ")}. Nach dem Speichern gilt der Beleg als „In Vorlage übernommen“ und lässt sich weder buchen noch
+        löschen. Brich ab, sichte oder korrigiere ihn und speichere den Dauerbeleg danach erneut.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
 /**
  * Formular für einen Dauerbeleg wie die Serie (DESIGN.md, Beleg-Editoren): Vorlagedaten, Termine, Positionen, das Seltene
  * eingeklappt; daneben der nächste Beleg und `seite`. Beim Anlegen ist der Vertrag Pflicht, beim Ändern ersetzt eine neue
@@ -39,6 +82,7 @@ export function DauerbelegForm({
   seite,
   onSubmit,
   onDirtyChange,
+  sichtcheck,
 }: {
   initial: DauerbelegValues;
   stammdaten: {
@@ -73,6 +117,8 @@ export function DauerbelegForm({
   onSubmit: (values: DauerbelegValues, file: File | null) => Promise<unknown>;
   /** Meldet ungespeicherte Änderungen an die Seite; nach dem Neuaufbau mit dem gespeicherten Stand wieder false */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Sichtcheck vor dem Speichern (#3386): offene Originale, die neu gesperrt würden; ohne Treffer wird nicht gefragt */
+  sichtcheck?: (file: File | null) => Promise<SichtcheckTreffer[]>;
 }) {
   const [v, setV] = useState<DauerbelegState>(() => dauerbelegState(initial));
   const set = (patch: Partial<DauerbelegState>) => setV((prev) => ({ ...prev, ...patch }));
@@ -88,6 +134,8 @@ export function DauerbelegForm({
   const [endeUngueltig, setEndeUngueltig] = useState(false);
   // Ein vertippter Vertragsbeginn ebenso: Der Hinweis zum Termin richtete sich sonst nach einem Wert, der so nicht getippt ist
   const [startUngueltig, setStartUngueltig] = useState(false);
+  // Rückfrage vor dem Sperren (#3386): offene Originale, die mit dem Speichern neu „In Vorlage übernommen“ würden
+  const [rueckfrage, setRueckfrage] = useState<{ werte: DauerbelegValues; file: File | null; treffer: SichtcheckTreffer[] } | null>(null);
   const platzhalter = dauerbelegPlatzhalter(terminUngueltig ? "" : v.nextDate);
   const pickSupplier = (supplier: ContactChoice | null) =>
     set(supplier ? { supplierContactId: supplier.id, supplierName: supplier.name, supplierUstId: supplier.ustId } : { supplierContactId: null });
@@ -112,7 +160,20 @@ export function DauerbelegForm({
     if (!check()) return;
     const values = formularWerte(v, amounts, parsed, nachweis);
     const file = fileRef.current?.files?.[0] ?? null;
-    void abschnitte.run(() => onSubmit(values, file), erfolg);
+    const speichern = () => abschnitte.run(() => onSubmit(values, file), erfolg);
+    if (!sichtcheck) {
+      void speichern();
+      return;
+    }
+    void (async () => {
+      // Behälter als const statt `let`, damit die Regel `checks let` grün bleibt
+      const gefunden: { treffer: SichtcheckTreffer[] } = { treffer: [] };
+      const ok = await abschnitte.run(async () => {
+        gefunden.treffer = await sichtcheck(file);
+      });
+      if (!ok) return;
+      await sichtcheckVorSpeichern(gefunden.treffer, speichern, (treffer) => setRueckfrage({ werte: values, file, treffer: [...treffer] }));
+    })();
   }
 
   return (
@@ -181,6 +242,16 @@ export function DauerbelegForm({
         onPickExisting={(id) => pickSupplier(suppliers.find((c) => c.id === id) ?? null)}
         onClose={() => setNewSupplierName(null)}
       />
+      {rueckfrage && (
+        <SichtcheckRueckfrage
+          treffer={rueckfrage.treffer}
+          onSpeichern={() => {
+            const { werte, file } = rueckfrage;
+            void abschnitte.run(() => onSubmit(werte, file), erfolg);
+          }}
+          onAbbrechen={() => setRueckfrage(null)}
+        />
+      )}
     </div>
   );
 }

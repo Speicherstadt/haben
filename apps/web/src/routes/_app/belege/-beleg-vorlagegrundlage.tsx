@@ -1,5 +1,7 @@
 import { type BasisPoints, type Cents, formatEuro, taxOf } from "@haben/core";
 import { Link } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
+import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { ABLEGEN_GRUND, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -8,7 +10,8 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 /*
  * Vorlagegrundlagen auf der Belegseite (#3298): „Vorlage: …“ mit Verweis auf den Dauerbeleg, „Abgelegt …“ mit Grund,
  * Datum und „Rückgängig“, und statt der Positionsliste der Abschlag laut Schreiben. Die Positionen bleiben gespeichert
- * (Entscheidung 10, Runde 4), werden aber hier nicht gezeigt und sind nicht buchbar.
+ * (Entscheidung 10, Runde 4); bei „In Vorlage übernommen“ lassen sie sich eingeklappt unter „Belegangaben korrigieren“
+ * für die Anzeige ändern (#3386), gebucht wird weiterhin nicht.
  */
 
 /** Freitext aus `abgelegt_grund` lesbar: fester Wert oder „kein_buchungsbeleg: Freitext“ */
@@ -86,14 +89,50 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
  * auch ohne Abschlag und ohne Dauerbeleg; „Abschlag laut Schreiben“ und „gebucht wird über den Dauerbeleg“ gelten dort
  * nicht.
  */
-export function OhnePositionen({ zustand, doc, zeilen }: { zustand: Detail["zustand"]; doc: Detail["document"]; zeilen: Detail["abschlag"] }) {
-  if (zustand === "in_vorlage") return <AbschlagLautSchreiben doc={doc} zeilen={zeilen} />;
+export function OhnePositionen() {
   return (
     <section className="card stack" aria-label="Abgelegt">
       <p className="small muted" style={{ margin: 0 }}>
         Keine Buchungspositionen: Der Beleg wird nicht gebucht.
       </p>
     </section>
+  );
+}
+
+/**
+ * „Belegangaben korrigieren“ (#3386): Positionen einer Vorlagegrundlage bleiben für die Anzeige änderbar, eingeklappt
+ * unter dem Abschlag laut Schreiben. Gebucht wird weiterhin über den Dauerbeleg.
+ */
+export function BelegangabenKorrigieren({ children }: { children: ReactNode }) {
+  const [offen, setOffen] = useState(false);
+  return (
+    <EinklappAbschnitt id="belegangaben-korrigieren" titel="Belegangaben korrigieren" offen={offen} onOffen={setOffen} ebene={2}>
+      <p className="small muted" style={{ margin: 0 }}>
+        Gilt nur für die Anzeige des Belegs — gebucht wird über den Dauerbeleg.
+      </p>
+      {children}
+    </EinklappAbschnitt>
+  );
+}
+
+/** Was eine Vorlagegrundlage statt der Positionen zeigt (#3298, #3386): abgelegt nur den Hinweis, in Vorlage den Abschlag und die Positionen darunter */
+export function VorlagePositionen({
+  zustand,
+  doc,
+  zeilen,
+  children,
+}: {
+  zustand: "abgelegt" | "in_vorlage";
+  doc: Detail["document"];
+  zeilen: Detail["abschlag"];
+  children?: ReactNode;
+}) {
+  if (zustand === "abgelegt") return <OhnePositionen />;
+  return (
+    <>
+      <AbschlagLautSchreiben doc={doc} zeilen={zeilen} />
+      <BelegangabenKorrigieren>{children}</BelegangabenKorrigieren>
+    </>
   );
 }
 

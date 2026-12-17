@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../../../server/functions/dauerbelege.ts", () => ({
   getDauerbelegForm: vi.fn(),
+  pruefeVorlagegrundlagen: vi.fn(),
   saveDauerbeleg: vi.fn(),
 }));
 // Das Formular selbst prüft DauerbelegForm.test.ts; hier zählt, was neu.tsx ihm vorbelegt

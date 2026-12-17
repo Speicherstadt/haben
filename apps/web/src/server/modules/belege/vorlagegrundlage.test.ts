@@ -314,6 +314,70 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect((await vorlage.detailVorlage(id, geladen.document, geladen.document.extraction)).abschlag).toEqual([{ beschreibung: "", satz: 1900, netto: 5_000 }]);
   });
 
+  it("Sichtcheck: fragt nur, wenn ein offenes Original mit Hinweis zur Datei neu gesperrt würde", async () => {
+    // documents.sha256 ist eindeutig: je Datei gibt es ein Original; die Gegenproben brauchen eigene Dateien
+    const original = await beleg({ sha: "sichtcheck-original", supplierName: "Nordlicht Energie" });
+    const vertrag = await beleg({
+      sha: "sichtcheck-vertrag",
+      supplierName: "Hafen Immobilien",
+      extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true },
+    });
+    const abgelegt = await beleg({ sha: "sichtcheck-abgelegt", abgelegt: true });
+    const gebucht = await beleg({ sha: "sichtcheck-gebucht", status: "gebucht" });
+    const vorlageId = await vorlageAnlegen("sichtcheck-andere-vorlage");
+    const termin = await beleg({ sha: "sichtcheck-termin", recurringDocumentId: vorlageId });
+    const ohneHinweis = await beleg({
+      sha: "sichtcheck-ohne-hinweis",
+      extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false },
+    });
+    expect(abgelegt.id && gebucht.id && termin.id && ohneHinweis.id).toBeTruthy();
+
+    expect(await vorlage.offeneOriginaleZurSha("sichtcheck-original")).toEqual([{ id: original.id, name: "Nordlicht Energie" }]);
+    expect(await vorlage.offeneOriginaleZurSha("sichtcheck-vertrag")).toEqual([{ id: vertrag.id, name: "Hafen Immobilien" }]);
+    for (const sha of ["sichtcheck-abgelegt", "sichtcheck-gebucht", "sichtcheck-termin", "sichtcheck-ohne-hinweis", "fremde-datei"]) {
+      expect(await vorlage.offeneOriginaleZurSha(sha)).toEqual([]);
+    }
+
+    // Sobald eine Vorlage mit derselben Datei besteht, ist das Original in Vorlage: kein Dialog mehr
+    await vorlageAnlegen("sichtcheck-original", "Abschlag Energie");
+    expect(await vorlage.offeneOriginaleZurSha("sichtcheck-original")).toEqual([]);
+  });
+
+  it("N2: Datum ändern an einer Vorlagegrundlage mit „Kein Beleg“ lässt sie in Vorlage; Beträge entfernen den Hinweis", async () => {
+    const sha = "n2-vertrag";
+    await vorlageAnlegen(sha);
+    const vertrag = await beleg({
+      sha,
+      supplierName: "Hafen Immobilien",
+      extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true },
+    });
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+    const eingabe = (datum: string, betraege: { taxRate: number; net: number; tax: number }[]) =>
+      mitKontierung({
+        supplierName: "Hafen Immobilien",
+        supplierUstId: "",
+        invoiceNumber: "R-1",
+        documentDate: datum,
+        dueDate: null,
+        serviceFrom: null,
+        serviceTo: null,
+        payment: "bank",
+        note: "",
+        reverseCharge: null,
+        currency: "EUR",
+        amounts: betraege,
+      });
+    await documents.updateDocument(actor, vertrag.id, eingabe("2026-04-01", []));
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+    const [nachDatum] = await sql<{ document_date: string; extraction: { keinBeleg?: boolean } }[]>`
+      select document_date::text, extraction from documents where id = ${vertrag.id}`;
+    expect(nachDatum!.document_date).toBe("2026-04-01");
+    expect(nachDatum!.extraction.keinBeleg).toBe(true);
+    // Gegenprobe N2: Mit Beträgen > 0 fällt „keinBeleg“ aus der Auslesung, die Ableitung „In Vorlage“ endet
+    await documents.updateDocument(actor, vertrag.id, eingabe("2026-04-01", [{ taxRate: 1900, net: 10000, tax: 1900 }]));
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(false);
+  });
+
   it("in Vorlage nur als Original mit Hinweis und Dauerbeleg mit derselben Datei", async () => {
     const sha = "gemeinsame-datei";
     const vorlageId = await vorlageAnlegen(sha);

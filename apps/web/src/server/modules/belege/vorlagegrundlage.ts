@@ -1,7 +1,7 @@
 import type { Cents } from "@haben/core";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { angekuendigterAbschlagSql, inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
+import { angekuendigterAbschlagSql, inVorlageSql, keinBelegSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
 import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { hatGespeichertePositionen } from "./positionen.ts";
@@ -74,6 +74,30 @@ export async function vorlagenZumSha(sha256: string, q: Db | Tx = db): Promise<{
     .from(schema.recurringDocuments)
     .where(eq(schema.recurringDocuments.sha256, sha256))
     .orderBy(asc(schema.recurringDocuments.name), asc(schema.recurringDocuments.id));
+}
+
+/**
+ * Sichtcheck vor dem Sperren (#3386): offene Originale, die durch einen Dauerbeleg mit dieser Datei NEU „In Vorlage
+ * übernommen“ würden. Gefragt wird nur, wenn noch keine Vorlage mit derselben Datei besteht (sonst sind die Originale
+ * längst in Vorlage) und das Original offen ist: `status = 'neu'`, an keinem Termin, nicht abgelegt, mit dem Hinweis
+ * „angekündigter Abschlag“ oder „Kein Beleg?“.
+ */
+export async function offeneOriginaleZurSha(sha256: string, q: Db | Tx = db): Promise<{ id: string; name: string }[]> {
+  const rows = await q
+    .select({ id: schema.documents.id, supplierName: schema.documents.supplierName, filename: schema.documents.filename })
+    .from(schema.documents)
+    .where(
+      and(
+        eq(schema.documents.status, "neu"),
+        isNull(schema.documents.recurringDocumentId),
+        isNull(schema.documents.abgelegtAm),
+        eq(schema.documents.sha256, sha256),
+        or(angekuendigterAbschlagSql(schema.documents), keinBelegSql(schema.documents)),
+        sql`not exists (select 1 from recurring_documents vorlage where vorlage.sha256 = ${schema.documents.sha256})`,
+      ),
+    )
+    .orderBy(asc(schema.documents.documentDate), asc(schema.documents.id));
+  return rows.map((row) => ({ id: row.id, name: row.supplierName || row.filename }));
 }
 
 /** Prüft im Transaktionskontext, ob der Beleg abgelegt oder in Vorlage übernommen ist */

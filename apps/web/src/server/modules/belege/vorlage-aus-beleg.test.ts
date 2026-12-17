@@ -245,6 +245,13 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     expect((await vorlagegrundlage.vorlageHinweiseLautKi(abgelegt.id)).angekuendigterAbschlag).toBe(true);
   });
 
+  it("shaAusBeleg liefert die Datei-Kennung für den Sichtcheck und null für Unbekanntes", async () => {
+    const b = await beleg();
+    expect(await vorlageAusBeleg.shaAusBeleg(b.id)).toBe(b.sha256);
+    expect(await vorlageAusBeleg.shaAusBeleg("keine-uuid")).toBeNull();
+    expect(await vorlageAusBeleg.shaAusBeleg(crypto.randomUUID())).toBeNull();
+  });
+
   it("legt die Vorlage mit der Datei des Belegs an; der Beleg ist danach „In Vorlage übernommen“", async () => {
     const dauerbelege = await import("./dauerbelege.ts");
     const b = await beleg();

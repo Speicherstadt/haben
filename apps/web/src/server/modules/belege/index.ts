@@ -36,6 +36,7 @@ export {
   detailVorlage,
   inVorlageLautKi,
   inVorlageSql,
+  offeneOriginaleZurSha,
   vorlagegrundlageSql,
   vorlageHinweiseLautKi,
   vorlagenZumBeleg,
@@ -109,6 +110,7 @@ export { beendetAendern, type BeendetAendernInput } from "./dauerbeleg-beendet.t
 export {
   createDauerbelegAusBeleg,
   dateiAusBeleg,
+  shaAusBeleg,
   vorlageAusBeleg,
   vorlageWerteAusBeleg,
   type VorlageAusBeleg,
