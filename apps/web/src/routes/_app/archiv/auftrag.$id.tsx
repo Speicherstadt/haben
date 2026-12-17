@@ -1,4 +1,5 @@
 import { formatQuantityWithUnit } from "@haben/core";
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ArchivDateivorschau } from "../../../components/archiv/ArchivDateivorschau.tsx";
@@ -17,7 +18,7 @@ import { ArchivAngebotAktionen } from "./-angebot-fortsetzen.tsx";
 export const Route = createFileRoute("/_app/archiv/auftrag/$id")({
   loader: ({ params }) => getOrderDocument({ data: { id: params.id } }),
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.document.number || "Auftragsdokument"} · Archiv · Haben` }],
+    meta: [{ title: tabTitel(`${loaderData?.document.number || "Auftragsdokument"} · Archiv`) }],
     links: [{ rel: "stylesheet", href: styles }],
   }),
   component: OrderDocumentPage,
@@ -177,20 +178,16 @@ function OrderFacts({ document, quoteWork }: { document: OrderDetail["document"]
         <dd>{formatDateTime(document.createdAt)}</dd>
       </dl>
       <h2>Positionen aus {document.sourceName}</h2>
-      {quoteWork ? (
-        quoteWork.positions.length ? (
-          <ol>
-            {quoteWork.positions.map((position, i) => (
-              <li key={i}>
-                {position.description} · {formatQuantityWithUnit(position.quantity, position.unit)}
-                {position.kind === "optional" ? " · Optional" : null}
-                {position.detail ? <p className="small">{position.detail}</p> : null}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="muted">Die Positionen sind im Original-PDF nachzulesen.</p>
-        )
+      {quoteWork?.positions.length ? (
+        <ol>
+          {quoteWork.positions.map((position, i) => (
+            <li key={i}>
+              {position.description} · {formatQuantityWithUnit(position.quantity, position.unit)}
+              {position.kind === "optional" ? " · Optional" : null}
+              {position.detail ? <p className="small">{position.detail}</p> : null}
+            </li>
+          ))}
+        </ol>
       ) : positions.length ? (
         <ol>
           {positions.map((position, i) => (
@@ -201,7 +198,7 @@ function OrderFacts({ document, quoteWork }: { document: OrderDetail["document"]
           ))}
         </ol>
       ) : (
-        <p className="muted">Keine Positionen geliefert.</p>
+        <p className="muted">{quoteWork ? "Die Positionen sind im Original-PDF nachzulesen." : "Keine Positionen geliefert."}</p>
       )}
       {/* Nachweis auf einer Nachweisseite: offen unter eigener Überschrift (#355) */}
       {relations !== "[]" && (

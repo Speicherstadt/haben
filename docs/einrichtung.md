@@ -143,7 +143,7 @@ Deine Steuerberatung bekommt auf Wunsch einen eigenen Zugang, der nur lesen kann
 
 Die **Einstellungen** (unten links in der Navigation) sind in Bereiche geteilt: Die häufigen wie **Firma**, **Rechnungen**, **ELSTER**, **E-Mail**, **Bank** und **Sicherheit** stehen oben, Seltenes unter **Erweitert**. Links aus der App, etwa „Zertifikat hochladen“ in der Übersicht, führen direkt in den passenden Bereich. Jede Änderung an Firmendaten und Einstellungen steht im Änderungsprotokoll.
 
-Ebenfalls unten links wählst du unter **Darstellung** eine von vier Farben (Wald, Ozean, Pflaume, Graphit) und den Modus **System**, Hell oder Dunkel. Die Wahl gilt für diesen Browser, nicht auf dem Server; Rechnungen und PDFs bleiben in jeder Farbe gleich.
+Unter **Darstellung** unten links wählst du den Modus **System**, Hell oder Dunkel. Gibt der Betreiber keine feste Farbe vor, kannst du auch zwischen Wald, Ozean, Pflaume und Graphit wählen. Die Wahl gilt für diesen Browser. Rechnungen und PDFs bleiben in jeder Farbe gleich.
 
 Darunter steht die **Version** von Haben, die auf dem Server läuft, verlinkt mit den Versionshinweisen auf GitHub. Nach einem Update siehst du dort, ob der neue Stand angekommen ist.
 
@@ -224,7 +224,9 @@ Festgeschriebene Rechnungen, [Auftragsbestätigungen](angebote.md#auftragsbestä
 
 ### Zeichen in der Navigation
 
-Unter **Einstellungen › Firma › Zeichen in der Navigation** wählst du, woran du die Firma oben links in der Navigation erkennst, vor allem bei [mehreren Firmen als eigene Instanzen](installation-instanzen.md): das „H“ in der Farbe des Themes, das „H“ in eigener Farbe (`#RRGGBB`) oder das [Logo](beleggestaltung.md#logo) der Belege, am besten ein quadratisches Bildzeichen. Das Zeichen gilt für alle Zugänge der Instanz und erscheint auch im [Firmenportal](installation-instanzen.md#firmenportal).
+Unter **Einstellungen › Firma › Zeichen in der Navigation** wählst du, woran du die Firma oben links in der Navigation erkennst, vor allem bei [mehreren Firmen als eigene Instanzen](installation-instanzen.md): das „H“ in der Farbe des Themes, das „H“ in eigener Farbe (`#RRGGBB`) oder das [Logo](beleggestaltung.md#logo) der Belege, am besten ein quadratisches Bildzeichen. Bei einer [eigenen Marke der Instanz](installation-instanzen.md#eigene-marke) ersetzt diese das „H“ in der Farbe des Themes. Ein selbst gewähltes Zeichen gilt für alle Zugänge der Instanz.
+
+Nach dem [Abgleich](installation-instanzen.md#firmenportal-regelmäßig-abgleichen) zeigt das Firmenportal das Logo oder den Anfangsbuchstaben der Firma in der gewählten Farbe.
 
 ## Persönliche Angaben
 
@@ -550,18 +552,18 @@ Unter **Einstellungen › Rechnungen › Kundennummern** legst du ein Format fes
 
 Optional. E-Rechnungen (ZUGFeRD, Factur-X, XRechnung) liest Haben immer selbst aus. Für andere PDFs und Fotos (JPEG, PNG, WebP) kann ein Modell die Felder vorbefüllen: Lieferant, USt-IdNr., Rechnungsnummer, Datum, Fälligkeit, Beträge je Steuersatz und eine vorgeschlagene Kategorie.
 
-Dafür gibt es zwei Schnittstellen: Claude richtest du in Haben oder über eine Umgebungsvariable ein, die anderen nur über Umgebungsvariablen auf dem Server.
+Dafür gibt es zwei Schnittstellen: Claude (Anthropic) und OpenAI-kompatible Dienste.
 
 | | Claude (Anthropic-API) | OpenAI-kompatibel, selbst betrieben | OpenAI-kompatibel, in der Cloud |
 | --- | --- | --- | --- |
 | Beispiele | Claude-Modelle von Anthropic | Ollama, LM Studio, vLLM, `docker model run` | OpenRouter, OpenAI, andere Anbieter mit OpenAI-kompatibler API |
-| Einschalten | Schlüssel unter **Einstellungen › KI-Assistenten und API** oder `ANTHROPIC_API_KEY` ([Anbindungen](installation-anbindungen.md#ki-auslesung-anthropic)) | `EXTRACTION_BASE_URL` und `EXTRACTION_MODEL` ([Anbindungen](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | `EXTRACTION_BASE_URL`, `EXTRACTION_MODEL` und `EXTRACTION_API_KEY` ([Anbindungen](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) |
+| Einschalten | Zugang unter **Einstellungen › KI-Assistenten und API** oder `ANTHROPIC_API_KEY` ([Anbindungen](installation-anbindungen.md#ki-auslesung-anthropic)) | Zugang unter **Einstellungen › KI-Assistenten und API** oder `EXTRACTION_BASE_URL` und `EXTRACTION_MODEL` ([Anbindungen](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | Zugang unter **Einstellungen › KI-Assistenten und API** oder `EXTRACTION_BASE_URL`, `EXTRACTION_MODEL` und `EXTRACTION_API_KEY` ([Anbindungen](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) |
 | Wohin der Beleg geht | an Anthropic | nur an deinen Dienst, er verlässt deinen Server nicht | nur an diesen Anbieter (bei OpenRouter auch an den Anbieter des Modells) |
 | PDFs | direkt | lokal in Seitenbilder umgewandelt, höchstens 4 Seiten | lokal in Seitenbilder umgewandelt, höchstens 4 Seiten |
 | Kosten | ein paar Cent je Beleg | Rechenzeit auf deinem Server, mit CPU leicht ein bis mehrere Minuten je Beleg | nach Preisliste des Anbieters und Modells |
 | Genauigkeit | sehr gut, auch bei Fotos und Kassenzetteln | gut bei sauberen PDFs, schwächer bei Fotos und Kassenzetteln | je nach gewähltem Vision-Modell |
 
-- **Anthropic-Schlüssel in Haben:** unter **Einstellungen › KI-Assistenten und API › Belegauslesung**; Haben speichert ihn verschlüsselt und zeigt ihn nicht wieder an. Das geht nur, solange der Server keinen Anbieter vorgibt: Ist `ANTHROPIC_API_KEY`, `EXTRACTION_BASE_URL` oder `EXTRACTION_PROVIDER` gesetzt, gilt allein die Umgebung, und das Feld fehlt.
+- **Zugang in Haben:** unter **Einstellungen › KI-Assistenten und API › Belegauslesung** wählst du Anthropic, OpenAI, OpenRouter, Ollama oder einen eigenen OpenAI-kompatiblen Dienst, trägst je nach Anbieter Modell, Adresse und Schlüssel ein; Haben speichert den Schlüssel verschlüsselt und zeigt ihn nicht wieder an. Adressen für Ollama und eigene Dienste müssen öffentlich erreichbar sein; lokales Ollama richtest du über `EXTRACTION_BASE_URL` ein. Das geht nur, solange der Server keinen Anbieter vorgibt: Ist `ANTHROPIC_API_KEY`, `EXTRACTION_BASE_URL` oder `EXTRACTION_PROVIDER` gesetzt, gilt allein die Umgebung, und das Formular fehlt.
 - **Genau ein Dienst:** Welcher gilt, zeigt **Einstellungen › KI-Assistenten und API › Belegauslesung**; darunter stellst du die Grenzen deines Anbieters ein, etwa Tokens pro Minute ([Warteschlange und Grenzen](belege.md#warteschlange-und-grenzen)).
 - **Ohne Dienst** bleibt alles lokal, und du füllst die Felder von Hand aus.
 - **Immer bestätigt:** Haben bucht einen Beleg erst, wenn du die Felder bestätigt hast. Weicht die Summe vom Gesamtbetrag ab oder ist die Währung nicht Euro, zeigt Haben einen Hinweis.

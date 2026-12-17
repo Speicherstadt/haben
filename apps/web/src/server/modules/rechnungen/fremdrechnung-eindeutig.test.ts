@@ -24,6 +24,7 @@ const vorschlag = (over: Partial<ForeignInvoiceProposal> = {}): ForeignInvoicePr
   buyerName: "Webshop-Kunden",
   warnings: [],
   cancels: null,
+  vorStart: null,
   buyerOrderReference: "",
   sellerOrderReference: "",
   paymentReference: "PAYPAL-TEST-0001",
@@ -133,13 +134,17 @@ describe("Eindeutige Ausgangsrechnung aus dem Fremdsystem", () => {
     expect(eindeutigeAngaben(vorschlag({ from: null }), "unlesbar", regulaer)).toEqual({ grund: "Die E-Rechnung im PDF lässt sich nicht lesen." });
   });
 
-  it("Storno und Gutschrift gehen einzeln", () => {
+  it("Storno und Rechnungskorrektur gehen einzeln, auch zu einer Rechnung vor dem Start (#2911)", () => {
     const storno = vorschlag({ cancels: { invoiceId: KUNDE } as unknown as ForeignInvoiceProposal["cancels"] });
     expect(eindeutigeAngaben(storno, datei([{ category: "S", rate: 1900 }]), regulaer)).toEqual({
-      grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln.",
+      grund: "Ein Storno oder eine Rechnungskorrektur übernimmst du einzeln.",
     });
     expect(eindeutigeAngaben(vorschlag(), datei([{ category: "S", rate: 1900 }], true), regulaer)).toEqual({
-      grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln.",
+      grund: "Ein Storno oder eine Rechnungskorrektur übernimmst du einzeln.",
+    });
+    const vorStart = vorschlag({ vorStart: { number: "SHOP-1042" } as unknown as ForeignInvoiceProposal["vorStart"] });
+    expect(eindeutigeAngaben(vorStart, datei([{ category: "S", rate: 1900 }]), regulaer)).toEqual({
+      grund: "Ein Storno oder eine Rechnungskorrektur übernimmst du einzeln.",
     });
   });
 

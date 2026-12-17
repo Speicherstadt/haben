@@ -32,7 +32,11 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 
 ## Umgebungsvariablen
 
-Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
+Die App prüft ihre Variablen beim Start und meldet Fehler im Log von `haben-app`.
+
+Für die automatisierte Einrichtung findest du im [GitHub-Release](https://github.com/Speicherstadt/haben/releases) die Datei `manifest.json`. Unter `env` beschreibt ein JSON Schema die öffentlichen Variablen, die der Server beim Start prüft. `ebene` unterscheidet gemeinsame Vorgaben (`betreiber`), Angaben je `instanz` und automatisch erzeugte Werte (`auto`). Werte mit `geheim: true` verschlüsselt speichern und nie anzeigen. Die Schalter `HABEN_SCHEDULER`, `HABEN_UPDATE_CHECK` und `HABEN_EVATR` sowie reine Einstellungen für Migrationen, Containerstart und Backup liegen außerhalb des Schemas.
+
+Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pfade für `DOCUMENTS_DIR` und `ERIC_DIR` auf den eingebundenen Volumes erhalten. Die `default`-Werte im Manifest gelten für den Server ohne Vorgaben des Images.
 
 | Variable | Pflicht | Bedeutung | Beispiel |
 | --- | --- | --- | --- |
@@ -64,7 +68,7 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | `ERIC_WORKER_COMMAND` | nein | Befehl, der den ERiC-Worker statt der eigenen Laufzeit startet; `worker.ts` kommt als letztes Argument dazu. Mehrere Wörter durch Leerzeichen getrennt, ohne Anführungszeichen. Für ELSTER auf arm64 das Skript aus `deploy/eric-x86_64/einrichten.sh`, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64) | `/opt/haben-x86_64/worker.sh` |
 | `ELSTER_HERSTELLER_ID` | nein | Eigene Hersteller-ID, genau fünf Ziffern. Mit ERiC nötig für Prüfen, Test- und Echtübermittlung; ohne ERiC läuft alles simuliert | `12345` |
 | `DOCUMENTS_DIR` | nein | Ablage der Belegdateien. Standard `data/belege` (relativ zum Arbeitsverzeichnis); im Image `/var/lib/haben/belege` | `/var/lib/haben/belege` |
-| `ANTHROPIC_API_KEY` | nein | Schaltet die KI-Auslesung von Belegen mit Claude ein. Ohne sie lässt sich der Schlüssel in den Einstellungen eintragen; mit ihr (oder `EXTRACTION_BASE_URL`, `EXTRACTION_PROVIDER`) nicht | `sk-ant-…` |
+| `ANTHROPIC_API_KEY` | nein | Schaltet die KI-Auslesung von Belegen mit Claude ein. Ohne sie lässt sich der Zugang in den Einstellungen eintragen (Anthropic, OpenAI, OpenRouter, Ollama oder ein eigener OpenAI-kompatibler Dienst); mit ihr (oder `EXTRACTION_BASE_URL`, `EXTRACTION_PROVIDER`) nicht | `sk-ant-…` |
 | `EXTRACTION_BASE_URL` | nein | Basis-URL eines KI-Dienstes mit OpenAI-kompatibler Schnittstelle, selbst betrieben (Ollama) oder in der Cloud (OpenRouter, OpenAI, …). Ist sie gesetzt, liest nur dieser Dienst Belege aus, auch wenn `ANTHROPIC_API_KEY` gesetzt ist ([OpenAI-kompatible Schnittstelle](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | `http://host.docker.internal:11434/v1`, `https://openrouter.ai/api/v1` |
 | `EXTRACTION_MODEL` | mit `EXTRACTION_BASE_URL` | Name des Vision-Modells beim Dienst, so wie der Dienst ihn schreibt. Fehlt er, startet die App nicht | `qwen2.5vl:7b` |
 | `EXTRACTION_API_KEY` | nein | Schlüssel des Dienstes, falls er einen verlangt; geht als `Authorization: Bearer …` mit | `…` |
@@ -85,6 +89,7 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | `HABEN_EVATR` | nein | `off` schaltet die [Bestätigung ausländischer USt-IdNrn. beim BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) ab, etwa für Instanzen ohne Internet. Sonst fragt der Server `api.evatr.vies.bzst.de` nur zu ausländischen USt-IdNrn. | `off` |
 | `HABEN_FIRMEN` | nein | Instanzen der eigenen Firmen für die Zeile „Firma wechseln“ in der Navigation: Name und Adresse je Firma, Format unter [Firma wechseln](installation-instanzen.md#firma-wechseln) | siehe dort |
 | `HABEN_FIRMENPORTAL_URL` | nein | Nur mit SSO: Adresse des Firmenportals, in das die Zeile „Zum Firmenportal“ führt, statt „Firma wechseln“ mit der Liste aus `HABEN_FIRMEN` (nicht beides), siehe [Firmenportal](installation-instanzen.md#firmenportal) | – |
+| `HABEN_BETREIBER_DIR` | nein | Verzeichnis im Container für die [eigene Marke](installation-instanzen.md#eigene-marke), [Links des Betreibers](installation-instanzen.md#links-des-betreibers) und [CSS-Variablen](installation-instanzen.md#farben-und-rundungen). Nur lesbar einhängen, nach Änderungen die App neu starten | `/etc/haben/betreiber` |
 | `HABEN_BETREIBER_NAME` | nein | Nur für Instanzen, die du für andere betreibst: Name des Betreibers, höchstens 80 Zeichen. Haben zeigt unten in der Navigation und auf der Anmeldeseite „Betrieben von …“, siehe [Für andere betreiben](installation-instanzen.md#für-andere-betreiben). Ohne die Variable steht die Zeile nicht da. Mit ERiC über `ERIC_HOME` nennt auch der Hinweis unter Einstellungen › ELSTER den Betreiber | `Muster Hosting` |
 | `HABEN_BETREIBER_SUPPORT_URL`, `HABEN_BETREIBER_IMPRESSUM_URL`, `HABEN_BETREIBER_DATENSCHUTZ_URL` | nein | Links des Betreibers zu Support, Impressum und Datenschutzerklärung, neben dem Namen in Navigation und Anmeldeseite. Jede Adresse wirkt für sich und öffnet in einem neuen Tab; mit `ERIC_HOME` und Namen steht die Support-Adresse auch im ERiC-Hinweis unter Einstellungen › ELSTER. Nur `https://`-Adressen ohne Zugangsdaten; andere lassen Haben nicht starten. „Quellcode (AGPL)“ bleibt immer sichtbar. Die Vorlagen für Synology, TrueNAS und Unraid reichen sie nicht durch | `https://muster-hosting.example/impressum` |
 | `ENABLE_BANKING_APP_ID` | nein | Application ID der Enable-Banking-Anwendung. Schaltet zusammen mit dem Schlüssel den automatischen Kontoabruf ein. Einfacher: unter Einstellungen › Bank hochladen; das geht dann vor | `0b7c3f1e-…` |

@@ -1,4 +1,5 @@
-import { isEinzelunternehmen, isKapitalgesellschaft } from "@haben/core";
+import { isEinzelunternehmen } from "@haben/core";
+import { tabTitel } from "../../lib/tab-titel.ts";
 import { currentFilingPeriod } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -33,8 +34,7 @@ import { getQuoteDefaultAttachments } from "../../server/functions/invoice-attac
 import { MailCard } from "../../components/MailCard.tsx";
 import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
-import { OwnAccountsCard } from "../../components/OwnAccountsCard.tsx";
-import { CostCentersCard } from "../../components/CostCentersCard.tsx";
+import { KontenBereich } from "../../components/KontenBereich.tsx";
 import { McpCard } from "../../components/McpCard.tsx";
 import { ExtractionCard } from "../../components/ExtractionCard.tsx";
 import { ExtractionKeyForm } from "../../components/ExtractionKeyForm.tsx";
@@ -47,12 +47,13 @@ import { SsoZugaengeCard } from "../../components/SsoZugaengeCard.tsx";
 import { ZugaengeCard } from "../../components/ZugaengeCard.tsx";
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getEnableBankingSettings } from "../../server/functions/bank.ts";
+import { ABRUF_ANBIETER, ABRUF_ERGEBNISSE } from "../../lib/abrufprotokoll.ts";
 import { COMPANY_FIELD_LABEL, type CompanyField } from "../../lib/company-fields.ts";
+import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/settings-areas.ts";
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
 import { getEricStatus } from "../../server/functions/eric.ts";
-import { getCustomPages } from "../../server/functions/eigene-seiten.ts";
 import { getExportArea } from "../../server/functions/export.ts";
 import { getNumbering } from "../../server/functions/invoices.ts";
 import { getInbox } from "../../server/functions/inbox.ts";
@@ -66,7 +67,7 @@ import { getVatPeriod } from "../../server/functions/vat.ts";
 import { CompanyForm } from "../../components/firma/FirmaForm.tsx";
 import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
-import { getCostCenters } from "../../server/functions/kostenstellen.ts";
+import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
 import { UnitsCard } from "../../components/UnitsCard.tsx";
 import { getUnits } from "../../server/functions/units.ts";
@@ -76,8 +77,8 @@ import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
 import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
 
 /** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
-async function loadBankConnections(bank: boolean) {
-  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen() : null]);
+async function loadBankConnections(bank: boolean, filter: VerbindungenSuche) {
+  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen(filter) : null]);
   return { enableBanking, verbindungen };
 }
 
@@ -100,7 +101,13 @@ export const Route = createFileRoute("/_app/einstellungen")({
     if (!context.oidc.only && search.bereich === "zugaenge") throw redirect({ to: "/einstellungen", search: { bereich: "sicherheit" }, replace: true });
   },
   // Nur Bank lädt mehr; ein Wechsel zwischen anderen Bereichen ändert nur die Suche und fragt nichts neu ab (#2250)
-  loaderDeps: ({ search }) => ({ bank: search.bereich === "bank" }),
+  loaderDeps: ({ search }) => ({
+    bank: search.bereich === "bank",
+    anbieter: search.anbieter,
+    ergebnis: search.ergebnis,
+    von: search.von,
+    bis: search.bis,
+  }),
   loader: async ({ deps }) => {
     const [
       company,
@@ -118,12 +125,12 @@ export const Route = createFileRoute("/_app/einstellungen")({
       mcp,
       rates,
       bankConnections,
-      customPages,
       zugaenge,
       extraction,
       quoteDefaultAttachments,
       ownAccounts,
       costCenters,
+      betriebe,
       units,
       bankverbindungen,
     ] = await Promise.all([
@@ -141,13 +148,13 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getBackupStatus(),
       getMcpSettings(),
       getExchangeRates(),
-      loadBankConnections(deps.bank),
-      getCustomPages(),
+      loadBankConnections(deps.bank, { anbieter: deps.anbieter, ergebnis: deps.ergebnis, von: deps.von, bis: deps.bis }),
       getZugaenge(),
       getExtractionSettings(),
       getQuoteDefaultAttachments(),
       getOwnAccounts(),
       getCostCenters(),
+      getBetriebe(),
       getUnits(),
       getBankverbindungen(),
     ]);
@@ -168,18 +175,18 @@ export const Route = createFileRoute("/_app/einstellungen")({
       mcp,
       rates,
       ...bankConnections,
-      customPages,
       zugaenge,
       extraction,
       quoteDefaultAttachments,
       ownAccounts,
       costCenters,
+      betriebe,
       units,
       bankverbindungen,
     };
   },
   head: () => ({
-    meta: [{ title: "Einstellungen · Haben" }],
+    meta: [{ title: tabTitel("Einstellungen") }],
     links: [reportStyles, ...verbindungenStyles].map((href) => ({ rel: "stylesheet", href })),
   }),
   // feld: In dieses Feld der Firmendaten geht der Fokus beim Laden, etwa vom Hinweis „In den Firmendaten fehlen …“
@@ -190,6 +197,13 @@ export const Route = createFileRoute("/_app/einstellungen")({
     ...(search.abruf === "ok" || search.abruf === "fehler" ? { abruf: search.abruf } : {}),
     ...(typeof search.meldung === "string" ? { meldung: search.meldung.slice(0, 500) } : {}),
     ...(typeof search.wahl === "string" && /^[0-9a-f-]{36}$/i.test(search.wahl) ? { wahl: search.wahl } : {}),
+    // Filter des Abrufprotokolls (#2874) im Bereich Bank
+    ...(ABRUF_ANBIETER.includes(search.anbieter as (typeof ABRUF_ANBIETER)[number]) ? { anbieter: search.anbieter as (typeof ABRUF_ANBIETER)[number] } : {}),
+    ...(ABRUF_ERGEBNISSE.includes(search.ergebnis as (typeof ABRUF_ERGEBNISSE)[number])
+      ? { ergebnis: search.ergebnis as (typeof ABRUF_ERGEBNISSE)[number] }
+      : {}),
+    ...(isoDatum.safeParse(search.von).success ? { von: search.von as string } : {}),
+    ...(isoDatum.safeParse(search.bis).success ? { bis: search.bis as string } : {}),
   }),
   component: SettingsPage,
 });
@@ -208,7 +222,7 @@ function useAlterFremdwaehrungsAnker() {
 
 function SettingsPage() {
   useAlterFremdwaehrungsAnker();
-  const { oidc, ausgeblendet } = Route.useRouteContext();
+  const { oidc, ausgeblendet, eigeneSeiten } = Route.useRouteContext();
   const {
     company,
     numbering,
@@ -230,12 +244,12 @@ function SettingsPage() {
     rates,
     enableBanking,
     verbindungen,
-    customPages,
     zugaenge,
     extraction,
     quoteDefaultAttachments,
     ownAccounts,
     costCenters,
+    betriebe,
     units,
     bankverbindungen,
     footerPreview,
@@ -332,18 +346,13 @@ function SettingsPage() {
             <>
               <McpCard data={mcp} />
               <ExtractionCard settings={extraction}>
-                <ExtractionKeyForm stored={extraction.source === "einstellungen"} />
+                <ExtractionKeyForm settings={extraction} />
               </ExtractionCard>
               {extraction.provider !== null && <ExtractionLimitsCard limits={extraction.limits} />}
             </>
           )}
-          {bereich === "konten" && (
-            <>
-              <OwnAccountsCard overview={ownAccounts} />
-              <CostCentersCard costCenters={costCenters} gesellschaft={isKapitalgesellschaft(company.rechtsform)} sphaeren={company.sphaeren} />
-            </>
-          )}
-          {bereich === "seiten" && <EigeneSeitenCard pages={customPages} />}
+          {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
+          {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>
               <TageskursCard tageskurs={company.tageskurs} />

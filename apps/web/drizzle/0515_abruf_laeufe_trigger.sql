@@ -1,15 +1,18 @@
-CREATE TRIGGER legacy_quote_decisions_append_only BEFORE UPDATE OR DELETE ON legacy_quote_decisions
+-- Abrufprotokoll (#2874): nur anhängen, jede Zeile ins Audit-Log, gegen TRUNCATE gesperrt.
+CREATE TRIGGER abruf_laeufe_append_only BEFORE UPDATE OR DELETE ON abruf_laeufe
   FOR EACH ROW EXECUTE FUNCTION haben_append_only();
 --> statement-breakpoint
-CREATE TRIGGER legacy_quote_decisions_audit AFTER INSERT ON legacy_quote_decisions
+CREATE TRIGGER abruf_laeufe_audit AFTER INSERT ON abruf_laeufe
   FOR EACH ROW EXECUTE FUNCTION haben_audit();
 --> statement-breakpoint
-CREATE TRIGGER legacy_quote_decisions_no_truncate BEFORE TRUNCATE ON legacy_quote_decisions
+CREATE TRIGGER abruf_laeufe_no_truncate BEFORE TRUNCATE ON abruf_laeufe
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
+-- Liste wie in 0503, ergänzt um das Abrufprotokoll.
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
-  SELECT ARRAY['accounting_transitions',
+  SELECT ARRAY['abruf_laeufe',
+    'accounting_transitions',
     'allocation_files',
     'amazon_settlement_reports',
     'annual_submission_figures',
@@ -59,7 +62,6 @@ LANGUAGE sql IMMUTABLE AS $$
     'legacy_order_documents',
     'legacy_order_files',
     'legacy_order_pdf_attempts',
-    'legacy_quote_decisions',
     'legacy_vat_report_files',
     'legacy_vat_reports',
     'legacy_voucher_payments',
