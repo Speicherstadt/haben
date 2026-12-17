@@ -46,18 +46,28 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
     stammdaten = await import("../stammdaten/index.ts");
     documents = await import("../belege/documents.ts");
     assets = await import("../buchhaltung/assets.ts");
-    await leeren(sql)`truncate vat_return_submissions, vat_returns, asset_depreciations, assets, document_cancellations, document_settlements, write_offs, allocations,
+    await leeren(
+      sql,
+    )`truncate vat_return_submissions, vat_returns, asset_depreciations, assets, document_cancellations, document_settlements, write_offs, allocations,
       cash_entries, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, document_amounts, document_splits, documents,
       invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, cost_centers, betriebe, company cascade`;
     await sql`insert into company (id, name, rechtsform, mehrere_betriebe, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, kontenrahmen, versteuerung)
       values (1, 'Testfirma', 'einzelunternehmen', true, 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '0941 1', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', ${p.kr}, ${p.versteuerung})`;
     const betrieb = async (name: string, einkunftsart: string, isFallback: boolean) =>
-      (await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, ${einkunftsart}, ${isFallback}, 'test') returning id`)[0]!.id;
+      (
+        await sql<
+          { id: string }[]
+        >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, ${einkunftsart}, ${isFallback}, 'test') returning id`
+      )[0]!.id;
     pv = await betrieb("Photovoltaik", "gewerbe", true);
     lehre = await betrieb("Lehrtätigkeit", "selbstaendig", false);
     const kostenstelle = async (code: string, betriebId: string | null) =>
-      (await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', ${code}, ${code}, ${betriebId}, 'test') returning id`)[0]!.id;
+      (
+        await sql<
+          { id: string }[]
+        >`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', ${code}, ${code}, ${betriebId}, 'test') returning id`
+      )[0]!.id;
     kost = { PV: await kostenstelle("PV1", pv), LEHRE: await kostenstelle("LEHRE", lehre), ALT: await kostenstelle("ALT", null) };
     await daten();
   }, 120_000);
@@ -99,7 +109,14 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
       paymentTermDays: 14,
       format: "zugferd",
       note: "",
-      lines: lines.map((l) => ({ description: `Leistung ${l.satz}`, quantity: 1000, unit: "Psch.", unitPrice: l.preis, taxRate: l.satz, ...(l.kost ? { kost1Id: kost[l.kost as keyof typeof kost] } : {}) })),
+      lines: lines.map((l) => ({
+        description: `Leistung ${l.satz}`,
+        quantity: 1000,
+        unit: "Psch.",
+        unitPrice: l.preis,
+        taxRate: l.satz,
+        ...(l.kost ? { kost1Id: kost[l.kost as keyof typeof kost] } : {}),
+      })),
       ...extra,
     } as never);
     return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
@@ -122,7 +139,9 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
         note: "",
         category: "software",
         amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-        ...(positions ? { positions: positions.map((x) => ({ category: "software", taxRate: 1900, net: x.net, ...(x.kost ? { kost1Id: kost[x.kost] } : {}) })) } : {}),
+        ...(positions
+          ? { positions: positions.map((x) => ({ category: "software", taxRate: 1900, net: x.net, ...(x.kost ? { kost1Id: kost[x.kost] } : {}) })) }
+          : {}),
       } as never),
     );
     await documents.bookDocument(actor, id);
@@ -200,9 +219,7 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
     ]);
     // R1 bei Ist zur Hälfte (60 € → 30 €, 40 € → 20 €, 10 € → 5 €, 5 € → 2,50 €), R2 voll, Direkteinnahme 100,84 € mit 19,16 €
     expect(ohneNull((await gruppe(pv)).kennzahlen)).toEqual(
-      ist
-        ? { kz81: 19_384, tax81: 3_683, kz86: 500, tax86: 35, kz66: 1_140 }
-        : { kz81: 22_384, tax81: 4_253, kz86: 1_000, tax86: 70, kz66: 1_140 },
+      ist ? { kz81: 19_384, tax81: 3_683, kz86: 500, tax86: 35, kz66: 1_140 } : { kz81: 22_384, tax81: 4_253, kz86: 1_000, tax86: 70, kz66: 1_140 },
     );
     expect(ohneNull((await gruppe(lehre)).kennzahlen)).toEqual(
       ist ? { kz81: 4_700, tax81: 893, steuerfrei: 250, kz66: 760 } : { kz81: 6_700, tax81: 1_273, steuerfrei: 500, kz66: 760 },

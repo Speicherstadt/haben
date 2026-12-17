@@ -33,6 +33,8 @@ function totals(...taxes: { rate: BasisPoints; base: number }[]): InvoiceTotals 
   return totalsFromTaxes(taxes.map(({ rate, base }) => ({ rate, base, tax: roundHalfAwayFromZero((base * rate) / 10_000) })));
 }
 
+const STEUERSAETZE: BasisPoints[][] = [[1900], [700], [1900, 700], [1900, 0]];
+
 describe.each(KONTENRAHMEN)("Kennzahlen je Gruppe (%s)", (kr) => {
   it("Soll: Rechnung mit Positionen in zwei KOST1 trennt Bemessungsgrundlage und Steuer je Gruppe", () => {
     const t = totals({ rate: 1900, base: 100_000 });
@@ -111,8 +113,10 @@ describe.each(KONTENRAHMEN)("Summe der Gruppen ist die Kennzahl insgesamt, über
       for (let n = z.ganz(1, 6); n > 0; n--) {
         const art = z.ganz(0, 3);
         if (art <= 1) {
-          const saetze = z.wahl<BasisPoints[][]>([[1900], [700], [1900, 700], [1900, 0]]);
-          const positionen = saetze.flatMap((taxRate) => Array.from({ length: z.ganz(1, 3) }, () => ({ taxRate, net: z.ganz(1, 500_000), kost1: z.wahl(kostenstellen) })));
+          const saetze = z.wahl<BasisPoints[]>(STEUERSAETZE);
+          const positionen = saetze.flatMap((taxRate) =>
+            Array.from({ length: z.ganz(1, 3) }, () => ({ taxRate, net: z.ganz(1, 500_000), kost1: z.wahl(kostenstellen) })),
+          );
           const t = totals(...saetze.map((rate) => ({ rate, base: positionen.filter((p) => p.taxRate === rate).reduce((s, p) => s + p.net, 0) })));
           buchungen.push(invoicePosting(t, kr, versteuerung, "regulaer", false, positionen));
           if (art === 1) {
@@ -130,7 +134,12 @@ describe.each(KONTENRAHMEN)("Summe der Gruppen ist die Kennzahl insgesamt, über
           const kost1 = z.wahl(kostenstellen);
           const erloes = z.next() < 0.5;
           buchungen.push(
-            kategoriePosting(erloes ? { kategorie: "erloese", steuersatz: z.wahl([1900, 700]) } : { kategorie: "buero", steuersatz: 0 }, (erloes ? 1 : -1) * z.ganz(100, 900_000), kr, kost1 ? { kost1 } : undefined),
+            kategoriePosting(
+              erloes ? { kategorie: "erloese", steuersatz: z.wahl([1900, 700]) } : { kategorie: "buero", steuersatz: 0 },
+              (erloes ? 1 : -1) * z.ganz(100, 900_000),
+              kr,
+              kost1 ? { kost1 } : undefined,
+            ),
           );
         } else {
           buchungen.push([

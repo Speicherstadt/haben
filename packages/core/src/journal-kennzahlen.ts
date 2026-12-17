@@ -238,8 +238,8 @@ export function kennzahlenAusJournalJeGruppe<K>(
       for (const { feld, betrag } of kennzahlenDerZeile(kontenrahmen, zeile)) {
         if (zeile.basis == null && aufZiel && IST_NACH_ZAHLUNG.has(feld)) continue;
         const g = gruppe(zeile);
-        let summe = summen.get(g);
-        if (!summe) summen.set(g, (summe = leereJournalKennzahlen()));
+        const summe = summen.get(g) ?? leereJournalKennzahlen();
+        summen.set(g, summe);
         summe[feld] += betrag;
       }
     }
