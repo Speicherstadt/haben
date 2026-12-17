@@ -192,6 +192,23 @@ describe.skipIf(!testDatabaseUrl)("Korrektur aus dem Fremdsystem übernehmen (Po
     ]);
   }, 60_000);
 
+  it("übernimmt Käufer, Bestell- und Auftragsnummer der Rechnung, auch nach einer Änderung am Kontakt; den Verwendungszweck nicht (#2554)", async () => {
+    const contactId = await firma("SKR03", "ist");
+    const proposal = await foreign.foreignInvoiceProposal(datei(rechnungPdf, "SHOP-1042.pdf"));
+    const { id: rechnungId } = await foreign.adoptForeignInvoiceFile(
+      actor,
+      { ...proposal, contactId, buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1042", paymentReference: "Shop-Bestellung 1042" },
+      datei(rechnungPdf, "SHOP-1042.pdf"),
+      kleinunternehmerStand,
+    );
+    await contacts.updateContact(actor, contactId, { ...kunde, name: "Musterkunde Neu GmbH", ort: "München", plz: "80331" });
+    const { id } = await uebernehmen(await gutschrift("SHOP-G-0077", "2026-10-09", [artikel("Artikel B", 5_000)]));
+    const [rechnung] = await sql`select buyer from invoices where id = ${rechnungId}`;
+    const [beleg] = await sql`select buyer, buyer_order_reference, seller_order_reference, payment_reference from invoices where id = ${id}`;
+    expect(beleg).toEqual({ buyer: rechnung!.buyer, buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", payment_reference: "" });
+    expect(beleg!.buyer).toMatchObject({ name: "Musterkunde GmbH", ort: "Regensburg" });
+  }, 60_000);
+
   it("lehnt ab: anderer Steuersatz, unter 0, über einen ausgebuchten Teil hinaus, Nummer doppelt, storniert", async () => {
     const contactId = await firma("SKR03", "ist");
     const { id: rechnungId } = await rechnungUebernehmen(contactId);
