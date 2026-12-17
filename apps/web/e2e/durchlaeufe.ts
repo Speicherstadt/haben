@@ -153,11 +153,9 @@ export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3"] as const sa
  * nach Datei wie `--shard`. „vorlauf“ spielt nur „ablauf“ (app.spec.ts) durch und sichert den Abzug samt Build-Artefakt:
  * Die drei „mit-daten“-Teile warten darauf und spielen ihn direkt ein (`E2E_ABZUG=1`, ohne zweiten Build und ohne
  * zweites `app.spec.ts`), jeder weitere Durchlauf im Vorlauf verlängerte diese Kette. Die übrigen Teile laufen parallel
- * zum Vorlauf. Jedes Kernprojekt steht in genau einem Teil; mehrfach nur „abzug“ und die kurzen Durchläufe, aus deren
- * Abzug Abschnitte beginnen (ABZUG_AUS): So lassen sich die Abschnitte nach Dauer auf die Teile verteilen
- * (e2e-teile.test.ts). Playwright startet die Projekte eines Teils in dieser Reihenfolge (playwright.config.ts):
- * Quellen der Abschnitte zuerst, dann das längste zuerst, damit kein langes Projekt am Ende allein läuft. Ein neuer
- * Durchlauf kommt in den kürzesten Teil, aber nie in den Vorlauf.
+ * zum Vorlauf. Jedes Kernprojekt steht in genau einem Teil, mehrfach nur „abzug“ und die Quellen von Abschnitten
+ * (ABZUG_AUS) (e2e-teile.test.ts). Playwright startet die Projekte eines Teils in dieser Reihenfolge
+ * (playwright.config.ts), damit kein langes Projekt am Ende allein läuft; Regeln in docs/entwicklung.md (Ende-zu-Ende-Tests mit Playwright).
  */
 export const TEILE = {
   vorlauf: ["ablauf", "abzug"],
