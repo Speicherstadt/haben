@@ -4,10 +4,13 @@ import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
 import { kleinunternehmerStand as kleinunternehmerAenderungen, listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { assertOutgoingOpen, markOutgoingAdopted, outgoingEntry } from "../modules/belege/index.ts";
-import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
+import { kleinunternehmerStand, startInHaben } from "../modules/auswertungen/index.ts";
+import { archiveKorrekturVorStart } from "../modules/archiv/index.ts";
+import { voranmeldungDesTags } from "../modules/umsatzsteuer/index.ts";
 import {
   adoptForeignCancellationFile,
   adoptForeignInvoiceFile,
+  adoptKorrekturVorStartFile,
   type ForeignCancellationInput,
   foreignInvoiceProposal,
   type ForeignInvoiceInput,
@@ -35,8 +38,11 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const bytes = new Uint8Array(await data.file.arrayBuffer());
     const angaben = data.postfach ? ((await outgoingEntry(data.postfach))?.angaben ?? null) : null;
+    const proposal = await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben, startInHaben);
     return {
-      proposal: await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben),
+      proposal,
+      /** Bei einer Korrektur vor dem Start die Voranmeldung ihres Datums, für den Hinweis bei Soll (#2911) */
+      voranmeldung: proposal.vorStart ? await voranmeldungDesTags(proposal.issueDate) : null,
       customers: await listContactChoices("kunde"),
       /** Bestimmt, welche Steuerbehandlungen das Formular anbietet */
       kleinunternehmer: (await loadCompany()).kleinunternehmer,
@@ -118,4 +124,44 @@ export const adoptForeignCancellationFn = createServerFn({ method: "POST" })
       { bytes, filename: data.file.name, mimeType: data.file.type },
       erledigen(context.user.id, data.postfach),
     );
+  });
+
+const korrekturVorStartFeld = z.object({
+  /** Nur zum Buchen; das Archiv braucht keinen Kunden */
+  contactId: z.uuid().optional(),
+  number: z.string(),
+  issueDate: z.iso.date(),
+  /** Im alten Programm bezahlt: Haben bucht die Minderung; sonst legt es das Original nur im Archiv ab */
+  bezahlt: z.boolean(),
+});
+
+/**
+ * Storno oder Korrektur zu einer Rechnung vor dem Start in Haben (#2911): Datei als Original, Kunde, Nummer, Datum und
+ * „bezahlt“ als JSON im Feld `korrektur`. Bezahlt bucht Haben sie, unbezahlt legt es sie im Archiv ab.
+ */
+export const adoptKorrekturVorStartFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const { file, parsed } = fileWithJson(data, "korrektur");
+    const korrektur = korrekturVorStartFeld.safeParse(parsed);
+    if (!korrektur.success) throw new UserError("Angaben zur Korrektur fehlen.");
+    return { file, korrektur: korrektur.data, postfach: postfachOf(data) };
+  })
+  .handler(async ({ data, context }) => {
+    const file = { bytes: new Uint8Array(await data.file.arrayBuffer()), filename: data.file.name, mimeType: data.file.type };
+    if (data.postfach) await assertOutgoingOpen(data.postfach);
+    const { bezahlt, contactId, number, issueDate } = data.korrektur;
+    if (!bezahlt) {
+      await archiveKorrekturVorStart(context.user.id, { number, issueDate }, file, data.postfach);
+      return { status: "archiviert" as const };
+    }
+    if (!contactId) throw new UserError("Der Kunde fehlt.");
+    const { id } = await adoptKorrekturVorStartFile(
+      context.user.id,
+      { contactId, number, issueDate, bezahlt },
+      file,
+      startInHaben,
+      erledigen(context.user.id, data.postfach),
+    );
+    return { status: "final" as const, id };
   });

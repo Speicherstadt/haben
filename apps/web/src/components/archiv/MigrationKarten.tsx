@@ -21,6 +21,8 @@ export function MigrationCards({ source, data }: { source: Source; data: Migrati
       return <SevdeskCard data={data} />;
     case "fastbill":
       return <FastbillCard data={data} />;
+    case "papierkram":
+      return <PapierkramCard data={data} />;
     case "moco":
       return <MocoCard data={data} />;
     case "accountable":
@@ -59,6 +61,19 @@ function MocoCard({ data }: { data: MigrationData }) {
       <Connection source="moco" connected={mocoConnection ? { name: `${mocoConnection.domain}.mocoapp.com`, since: mocoConnection.createdAt } : null} />
       <ImportCard key={mocoImport?.id ?? "neu"} source="moco" connected={Boolean(mocoConnection)} initial={mocoImport} onRunning={setImporting} />
       {mocoConnection && <OffeneZeiten source="moco" importing={importing} />}
+    </>
+  );
+}
+
+function PapierkramCard({ data }: { data: MigrationData }) {
+  const { papierkramConnection, papierkramImport } = data;
+  return (
+    <>
+      <Connection
+        source="papierkram"
+        connected={papierkramConnection ? { name: `${papierkramConnection.domain}.papierkram.de`, since: papierkramConnection.createdAt } : null}
+      />
+      <ImportCard key={papierkramImport?.id ?? "neu"} source="papierkram" connected={Boolean(papierkramConnection)} initial={papierkramImport} />
     </>
   );
 }

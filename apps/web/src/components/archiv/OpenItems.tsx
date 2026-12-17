@@ -21,7 +21,7 @@ export function OpenItems({ items, cutoff, cutoffError, imported }: { items: Ite
   const [busy, setBusy] = useState<string | null>(null);
   const [messages, setMessages] = useState<{ tone: "ok" | "danger"; text: string }[]>([]);
   const pending = items.filter((i) => !i.takenOver && !i.blocker);
-  const done = imported && items.length > 0 && items.every((i) => i.takenOver || i.blocker);
+  const done = imported && items.length > 0 && items.every((i) => i.takenOver || (i.blocker && i.source !== "papierkram"));
 
   async function run(id: string | null) {
     setBusy(id ?? "alle");
