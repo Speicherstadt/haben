@@ -79,7 +79,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(d.bloecke[1]!.summeBetrieblich).toBe("200,00");
     expect(d.bloecke[1]!.summePrivat).toBe("280,00");
     expect(d.unterzeile).toContain(
-      "Die USt ist die Umsatzsteuer der Position oder bei einer Abrechnung des Saldos, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
+      "Die USt ist die Umsatzsteuer der Position oder bei einer Abrechnung des betrieblichen Anteils am Saldo, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
     );
     // Zwei Abschnitte, sonst nichts: kein Block über beide Flächen
     expect(d.bloecke).toHaveLength(2);

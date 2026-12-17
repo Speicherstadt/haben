@@ -190,7 +190,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       // Der privat bezahlte Terminbeleg steht auf der Privateinlage (1890/2180) mit dem Bruttobetrag
       expect(await saldoKonto(einlage)).toBe(-47_600);
 
-      // Auf dem PDF stehen Netto und USt des Saldos und die Summenzeile mit derselben Summe privat
+      // Auf dem PDF stehen Netto und USt des betrieblichen Anteils am Saldo und die Summenzeile mit derselben Summe privat
       const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
       const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
       expect(blatt).toContain("150,00 € netto · 28,50 € USt");
