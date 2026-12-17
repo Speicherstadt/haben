@@ -9,6 +9,8 @@ const importe = {
   accountName: "Musterkonto",
   added: 2,
   skipped: 3,
+  periodFrom: null,
+  periodTo: null,
   warnings: [],
   gap: null,
   quelle: null,

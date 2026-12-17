@@ -39,6 +39,7 @@ export { importStatement, type ImportResult, storeStatement, UnbekannteCsvError 
 export { abrufNachStilllegungAblehnen } from "./datei-stilllegung.ts";
 export {
   abgeschlosseneAmazonReports,
+  amazonBerichteSeit,
   amazonReportAbgeschlossen,
   type AmazonVersuch,
   offeneAmazonVersuche,

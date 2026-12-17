@@ -13,7 +13,7 @@ import { nichtPrivat } from "./privat-kennzeichnung.ts";
  * ausgeschlossenes Konto (konto-ausschliessen.ts) gehört es zur Firma: Seine Umsätze bleiben in Liste, Journal, Auswertungen
  * und Archiv. Es wird nur nicht mehr abgerufen, zeigt keinen Status und zählt nicht mehr als lückenhaft. Erlaubt, sobald
  * kein Umsatz mehr offen ist und der Tag nicht vor dem letzten Umsatz liegt; nach dem Tag nimmt das Konto keinen Umsatz mehr
- * an (Trigger in 0515, der auch einen gleichzeitigen Import abfängt). Der Schritt steht im Änderungsprotokoll von bank_accounts.
+ * an (Trigger in 0517, der auch einen gleichzeitigen Import abfängt). Der Schritt steht im Änderungsprotokoll von bank_accounts.
  */
 
 export const closeAccountSchema = z.object({ id: z.uuid(), closedOn: z.iso.date("Datum ungültig") });

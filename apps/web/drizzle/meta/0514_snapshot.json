@@ -1,9 +1,174 @@
 {
-  "id": "233fe93c-8e75-42c7-9f19-9a7aae8d960a",
+  "id": "d8bde192-c33d-4147-b0c7-c24c32704fb2",
   "prevId": "1b142ada-c773-41b9-8f14-02a7997ddc2e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.abruf_laeufe": {
+      "name": "abruf_laeufe",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "anbieter": {
+          "name": "anbieter",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verbindung_id": {
+          "name": "verbindung_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verbindung_name": {
+          "name": "verbindung_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ausloeser": {
+          "name": "ausloeser",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gestartet_am": {
+          "name": "gestartet_am",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beendet_am": {
+          "name": "beendet_am",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ergebnis": {
+          "name": "ergebnis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "neue_umsaetze": {
+          "name": "neue_umsaetze",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "neue_kurse": {
+          "name": "neue_kurse",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "geaenderte_kurse": {
+          "name": "geaenderte_kurse",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "meldung": {
+          "name": "meldung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bezug": {
+          "name": "bezug",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "abruf_laeufe_zeit": {
+          "name": "abruf_laeufe_zeit",
+          "columns": [
+            {
+              "expression": "gestartet_am",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "abruf_laeufe_anbieter": {
+          "name": "abruf_laeufe_anbieter",
+          "value": "\"abruf_laeufe\".\"anbieter\" in ('amazon', 'etsy', 'paypal', 'stripe', 'ebay', 'bank', 'wechselkurse')"
+        },
+        "abruf_laeufe_ausloeser": {
+          "name": "abruf_laeufe_ausloeser",
+          "value": "\"abruf_laeufe\".\"ausloeser\" in ('zeitplan', 'hand')"
+        },
+        "abruf_laeufe_ergebnis": {
+          "name": "abruf_laeufe_ergebnis",
+          "value": "\"abruf_laeufe\".\"ergebnis\" in ('ok', 'nichts_neu', 'teilweise', 'fehler')"
+        },
+        "abruf_laeufe_zeit": {
+          "name": "abruf_laeufe_zeit",
+          "value": "\"abruf_laeufe\".\"beendet_am\" >= \"abruf_laeufe\".\"gestartet_am\""
+        },
+        "abruf_laeufe_zahlen": {
+          "name": "abruf_laeufe_zahlen",
+          "value": "\"abruf_laeufe\".\"neue_umsaetze\" >= 0 and \"abruf_laeufe\".\"neue_kurse\" >= 0 and \"abruf_laeufe\".\"geaenderte_kurse\" >= 0"
+        },
+        "abruf_laeufe_umsaetze_nur_umsatz": {
+          "name": "abruf_laeufe_umsaetze_nur_umsatz",
+          "value": "\"abruf_laeufe\".\"anbieter\" <> 'wechselkurse' or \"abruf_laeufe\".\"neue_umsaetze\" = 0"
+        },
+        "abruf_laeufe_kurse_nur_kurse": {
+          "name": "abruf_laeufe_kurse_nur_kurse",
+          "value": "\"abruf_laeufe\".\"anbieter\" = 'wechselkurse' or (\"abruf_laeufe\".\"neue_kurse\" = 0 and \"abruf_laeufe\".\"geaenderte_kurse\" = 0)"
+        },
+        "abruf_laeufe_meldung": {
+          "name": "abruf_laeufe_meldung",
+          "value": "\"abruf_laeufe\".\"ergebnis\" not in ('teilweise', 'fehler') or \"abruf_laeufe\".\"meldung\" is not null"
+        },
+        "abruf_laeufe_verbindung": {
+          "name": "abruf_laeufe_verbindung",
+          "value": "\"abruf_laeufe\".\"anbieter\" = 'wechselkurse' or \"abruf_laeufe\".\"verbindung_name\" is not null"
+        },
+        "abruf_laeufe_bezug": {
+          "name": "abruf_laeufe_bezug",
+          "value": "jsonb_typeof(\"abruf_laeufe\".\"bezug\") = 'array'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.abschluss_vermerke": {
       "name": "abschluss_vermerke",
       "schema": "",
@@ -2890,12 +3055,6 @@
         "excluded_at": {
           "name": "excluded_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_on": {
-          "name": "closed_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
