@@ -443,6 +443,18 @@ Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage z
 
 Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html), Aufbewahrung der Rechnung in der ausgestellten Form nach [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html) und § 147 AO.
 
+### Erhaltene Gutschrift
+
+<a id="erhaltene-gutschrift"></a>Rechnet ein Kunde mit einer **Gutschrift** ab (Gutschriftverfahren, § 14 Abs. 2 Satz 5 UStG), ist sie deine Ausgangsrechnung: Erlös und Umsatzsteuer stehen dir zu, Nummer und PDF bleiben die des Kunden.
+
+- **Aus einem Beleg:** Lädst du das PDF unter **Belege** hoch, erkennt Haben die Gutschrift am Wort „Gutschrift“ im Titel (§ 14 Abs. 4 Satz 1 Nr. 10 UStG) oder am Typ 389 der E-Rechnung und bietet **Als Gutschrift übernehmen** an. Die Datei geht ohne zweiten Upload nach **Rechnungen › Zu übernehmen**; Nummer, Datum, Kunde, Anschrift und Steuer sind vorbefüllt. Danach ist der Beleg **Abgelegt** („als Gutschrift übernommen“), gebucht ist die Rechnung.
+- **Direkt:** **Ausgangsrechnung hochladen** nimmt sie ebenso an; Typ 389 erkennt Haben selbst, beim PDF ohne E-Rechnung trägst du die Angaben ein.
+- **Fälligkeit:** Oft nennt sie keine. Lass **Fällig am** leer; sie gilt mit ihrem Datum, den Zahlungseingang findet der [Bankabgleich](bank.md#vorschläge) über Betrag, Kunde und Verwendungszweck.
+- **Leistungszeitraum:** Nennt sie einen Monat („Zeitraum 08/2026“), trage bei Soll **Leistung von** und **Leistung bis** ein: Die Steuer entsteht mit der Leistung (§ 13 Abs. 1 Nr. 1 Buchst. a UStG).
+- **Steuer:** Haben übernimmt den Ausweis und prüft ihn gegen deine Versteuerung; weicht er ab, etwa 19 % als Kleinunternehmer, lehnt es ab.
+
+Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
+
 ### Storno und Korrektur aus dem Fremdsystem
 
 Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen). Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur. Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem.

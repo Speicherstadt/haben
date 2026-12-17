@@ -256,6 +256,12 @@ Lädst du eine Rechnung hoch, die du selbst ausgestellt hast, etwa das PDF aus e
 
 Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem).
 
+### Erhaltene Gutschrift
+
+Hat dein Kunde die Rechnung als **Gutschrift** ausgestellt (Gutschriftverfahren), ist sie für dich keine Ausgabe, sondern deine Ausgangsrechnung. Haben erkennt sie am Wort „Gutschrift“ im Titel und an deiner Steuernummer oder USt-IdNr. als Angaben des Leistenden, eine E-Rechnung am Typ 389. Am Beleg steht dann „Das ist eine Gutschrift deines Kunden an dich, keine Ausgabe“ mit **Als Gutschrift übernehmen**; die Datei geht ohne zweiten Upload nach **Rechnungen › Zu übernehmen**, danach ist der Beleg **Abgelegt**. Wie du sie prüfst und buchst, steht unter [Erhaltene Gutschrift](rechnungen.md#erhaltene-gutschrift).
+
+Eine Gutschrift des Lieferanten an dich bleibt dagegen ein Beleg und mindert den Aufwand.
+
 ## Anhänge, die kein Beleg sind
 
 Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, wenn die KI einen nennt, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie, solange sie in keiner Vorlage stehen. Ein [Dauerbeleg](#dauerbelege) mit derselben Datei macht sie „In Vorlage übernommen“. Übernommen wird nur der Absender.
