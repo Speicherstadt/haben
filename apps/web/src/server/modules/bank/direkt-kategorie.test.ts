@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await bank.allocate(actor, bank.allocationSchema.parse(buchung));
     const journal = () => sql`
       select l.account, l.debit, l.credit, l.kost1, l.kost2, e.reverses_id from journal_lines l
-      join journal_entries e on e.id = l.entry_id where e.source_type = 'allocation'`;
+      join journal_entries e on e.id = l.entry_id where e.source_type = 'allocation' order by l.debit desc, l.credit desc, l.account`;
     const vorher = await journal();
     // Die Umsatzsteuer trägt die KOST1 des Erlöses, nicht die KOST2 (#484)
     expect(vorher.filter((l) => l.kost1 || l.kost2)).toMatchObject([
