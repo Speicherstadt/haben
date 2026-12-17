@@ -90,8 +90,10 @@ describe("Stellschrauben für Betreiber", () => {
     expect(css).toMatch(/@keyframes hervorheben \{[^@]*100% \{[^}]*box-shadow: var\(--card-shadow\)/);
     const glas = regeln(css).filter((regel) => regel.deklarationen.includes("backdrop-filter"));
     expect(glas.map((regel) => regel.deklarationen.trim())).toEqual(["backdrop-filter: var(--surface-blur);"]);
+    // Dialoge und das Positionsblatt halten Menüs mit position: fixed (MoreActionsMenu schwebend, PlaceholderMenu). Mit
+    // backdrop-filter würden sie deren Containing Block: Das Menü rutschte um die Lage der Fläche und würde abgeschnitten
     expect(glas[0]!.selektor).toBe(
-      ":is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .chart-tooltip, .option-sheet, .position-blatt, .design-sheet, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog)",
+      ":is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .chart-tooltip, .option-sheet, .design-sheet)",
     );
   });
 
