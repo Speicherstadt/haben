@@ -1,0 +1,207 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
+
+/*
+ * Umsatzsteuer je Betrieb (#484), Sonderfälle: Kz 50, Kz 43 und 48 nach dem Leistungstag, Sondervorauszahlung. Erwartete Werte von Hand aus den Beträgen, nicht aus dem Bericht.
+ */
+
+describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgres, #484)", () => {
+  let bericht: typeof import("./betriebe-umsatzsteuer.ts").betriebeUmsatzsteuer;
+  let figures: typeof import("../umsatzsteuer/index.ts");
+  let bank: typeof import("../bank/index.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let sql: postgres.Sql;
+  const actor = "betriebe-ust-sonder";
+  let lauf = 0;
+  let pv: string;
+  let lehre: string;
+  let kost: Record<"PV" | "LEHRE", string>;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bericht = (await import("./betriebe-umsatzsteuer.ts")).betriebeUmsatzsteuer;
+    figures = await import("../umsatzsteuer/index.ts");
+    bank = await import("../bank/index.ts");
+    invoices = await import("../rechnungen/index.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+  }, 120_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function firma(kr: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
+    await leeren(sql)`truncate vat_extensions, vat_frequencies, vat_return_submissions, vat_returns, write_offs, allocations, cash_entries, bank_transactions,
+      bank_imports, bank_accounts, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices, invoice_number_counters, contact_versions,
+      contacts, cost_centers, betriebe, company cascade`;
+    await sql`insert into company (id, name, rechtsform, mehrere_betriebe, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, kontenrahmen, versteuerung)
+      values (1, 'Testfirma', 'einzelunternehmen', true, 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '0941 1', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', ${kr}, ${versteuerung})`;
+    const betrieb = async (name: string, einkunftsart: string, isFallback: boolean) =>
+      (
+        await sql<
+          { id: string }[]
+        >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, ${einkunftsart}, ${isFallback}, 'test') returning id`
+      )[0]!.id;
+    pv = await betrieb("Photovoltaik", "gewerbe", true);
+    lehre = await betrieb("Lehrtätigkeit", "selbstaendig", false);
+    const kostenstelle = async (code: string, betriebId: string) =>
+      (
+        await sql<
+          { id: string }[]
+        >`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', ${code}, ${code}, ${betriebId}, 'test') returning id`
+      )[0]!.id;
+    kost = { PV: await kostenstelle("PV1", pv), LEHRE: await kostenstelle("LEHRE", lehre) };
+  }
+
+  async function rechnung(datum: string, lines: { preis: number; satz: number; kost: "PV" | "LEHRE" | null }[], extra: Record<string, unknown> = {}) {
+    const kontakt = await stammdaten.createContact(actor, {
+      kundennummer: "",
+      name: `Kunde ${++lauf}`,
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "rechnung@kunde.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId: kontakt.id,
+      issueDate: datum,
+      serviceFrom: datum,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: lines.map((l) => ({
+        description: `Leistung ${l.satz}`,
+        quantity: 1000,
+        unit: "Psch.",
+        unitPrice: l.preis,
+        taxRate: l.satz,
+        kost1Id: l.kost ? kost[l.kost] : undefined,
+      })),
+      ...extra,
+    } as never);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+  }
+
+  async function zahlung(datum: string, betrag: number, invoiceId: string) {
+    const euro = (betrag / 100).toFixed(2).replace(".", ",");
+    const [jahr, monat, tag] = datum.split("-");
+    const zweck = `Zahlung ${++lauf}`;
+    const csv =
+      `"Girokonto";"DE89 3704 0044 0532 0130 00"\n\n` +
+      `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+      `"${tag}.${monat}.${jahr!.slice(2)}";"${tag}.${monat}.${jahr!.slice(2)}";"Gebucht";"Kunde";"Testfirma";"${zweck}";"Eingang";"DE02100100100006820101";"${euro}";"";"";""\n`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `sonder-${lauf}.csv` }, null);
+    const id = (await sql`select id from bank_transactions where purpose = ${zweck}`)[0]!.id as string;
+    await bank.allocate(actor, { kind: "invoice", transactionId: id, invoiceId, amount: betrag });
+  }
+
+  const gruppe = async (period: { year: number; month: number }, id: string) => {
+    const daten = await bericht(period);
+    if (!daten) throw new Error("Bericht fehlt");
+    return daten.gruppen.find((g) => g.gruppe === id)!.kennzahlen;
+  };
+
+  // Gegenprobe zu vat-journal.ts:606: Die Korrektur von Kz 50 (Wiedereingang aus einem früheren Zeitraum) gehört in die
+  // Gruppe der Gegenbuchung. Bisher prüft das kein Test je Gruppe.
+  it("Soll: Aufhebung eines Forderungsausfalls aus dem Vormonat (Lehre) mindert Kz 50 eines neuen Ausfalls (Photovoltaik) nicht, je Betrieb", async () => {
+    await firma("SKR03", "soll");
+    // Ohne Leistungstag wie in forderungsausfall-kz50.test.ts (mit Leistungstag fehlt Kz 50 schon insgesamt, siehe Bericht)
+    const alt = await rechnung("2026-09-02", [{ preis: 100_000, satz: 1900, kost: "LEHRE" }], { serviceFrom: null });
+    const neu = await rechnung("2026-09-03", [{ preis: 50_000, satz: 1900, kost: "PV" }], { serviceFrom: null });
+    await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: alt.id, date: "2026-10-05" });
+    await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: neu.id, date: "2026-11-10" });
+    const [w] = await bank.listWriteOffs({ invoiceId: alt.id });
+    await bank.reverseWriteOff(actor, w!.id, "2026-11-12");
+    const nov = { year: 2026, month: 11 };
+    // Lehre: Wiedereingang 1.000 € erhöht Kz 81, Kz 50 bleibt leer; Photovoltaik: Ausfall 500 € mindert Kz 81, Kz 50 = 500 €
+    expect(await gruppe(nov, lehre)).toMatchObject({ kz81: 100_000, tax81: 19_000, kz50: 0 });
+    expect(await gruppe(nov, pv)).toMatchObject({ kz81: -50_000, tax81: -9_500, kz50: 50_000 });
+    expect((await figures.computeVatFigures(nov)).kz50).toBe(50_000);
+  }, 60_000);
+
+  // Kz 48 nach dem Leistungstag (#1312): Bei Ist meldet die Voranmeldung den steuerfreien Umsatz im Monat der Leistung,
+  // im Monat der Zahlung nicht. Eine Gruppe darf im Monat der Zahlung keine Kz 48 tragen, „Ohne KOST1“ keine negative.
+  it("Ist: steuerfreier Umsatz (§ 4 Nr. 14) der Lehre, Leistung im September, bezahlt im Oktober: im Oktober in keiner Gruppe Kz 48", async () => {
+    await firma("SKR04", "ist");
+    const r = await rechnung("2026-09-10", [{ preis: 80_000, satz: 0, kost: "LEHRE" }], {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+    });
+    await zahlung("2026-10-06", 80_000, r.id);
+    const okt = { year: 2026, month: 10 };
+    expect((await figures.computeVatFigures(okt)).kz48).toBe(0);
+    const daten = (await bericht(okt))!;
+    expect(daten.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+      ["Photovoltaik", 0],
+      ["Lehrtätigkeit", 0],
+      ["Ohne KOST1", 0],
+    ]);
+    expect(daten.rest).toBeNull();
+  }, 60_000);
+
+  it("Ist: derselbe Umsatz steht im September (Monat der Leistung) im Rest, nicht in der Lehre, weil er nach dem Leistungstag gezählt wird", async () => {
+    await firma("SKR04", "ist");
+    const r = await rechnung("2026-09-10", [{ preis: 80_000, satz: 0, kost: "LEHRE" }], {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+    });
+    await zahlung("2026-10-06", 80_000, r.id);
+    const sep = (await bericht({ year: 2026, month: 9 }))!;
+    expect((await figures.computeVatFigures({ year: 2026, month: 9 })).kz48).toBe(80_000);
+    // Das Journal bucht bei Ist erst mit der Zahlung; die Rechnung nach dem Leistungstag kommt aus den Rechnungen, ohne KOST1-Zuordnung
+    expect(sep.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+      ["Photovoltaik", 0],
+      ["Lehrtätigkeit", 0],
+      ["Ohne KOST1", 80_000],
+    ]);
+    expect(Object.fromEntries(Object.entries(sep.rest!).filter(([, v]) => v !== 0))).toEqual({ kz48: 80_000 });
+  }, 60_000);
+
+  it("Soll: steuerfreie Anzahlung (§ 4 Nr. 14) im September zählt in keiner Gruppe und nicht negativ im Rest", async () => {
+    await firma("SKR03", "soll");
+    // Eine Anzahlung trägt keine KOST1 (rechnungs-kostenstellen.ts), die der Schlussrechnung gilt für sie selbst
+    await rechnung("2026-09-05", [{ preis: 80_000, satz: 0, kost: null }], {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+      serviceFrom: null,
+      variant: "abschlag",
+      advanceType: "anzahlung",
+    });
+    const sep = { year: 2026, month: 9 };
+    expect((await figures.computeVatFigures(sep)).kz48).toBe(0);
+    const daten = (await bericht(sep))!;
+    expect(daten.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+      ["Photovoltaik", 0],
+      ["Lehrtätigkeit", 0],
+      ["Ohne KOST1", 0],
+    ]);
+    expect(daten.rest).toBeNull();
+  }, 60_000);
+
+  // Kz 39 (§ 48 Abs. 4 UStDV): in der letzten Voranmeldung des Jahres; bisher ohne Test
+  it("Dezember mit Sondervorauszahlung: Kz 39 als eigene Zeile, Kz 83 = Zahllast + Rundung − Sondervorauszahlung", async () => {
+    await firma("SKR03", "soll");
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
+      await tx`insert into vat_extensions (year, active, sondervorauszahlung) values (2026, true, 123400)`;
+    });
+    // 1.000,50 € zu 19 %: Steuer 190,10 €; Kz 81 in vollen Euro 1.000 €, Steuer daraus 190,00 €
+    await rechnung("2026-12-03", [{ preis: 100_050, satz: 1900, kost: "PV" }]);
+    const daten = (await bericht({ year: 2026, month: 12 }))!;
+    expect(daten.gesamt.zahllast).toBe(19_010);
+    expect(daten.kz83).toMatchObject({ rundung: -10, sondervorauszahlung: -123_400, voranmeldung: 19_000 - 123_400 });
+    // Im November keine Sondervorauszahlung
+    expect((await bericht({ year: 2026, month: 11 }))!.kz83.sondervorauszahlung).toBe(0);
+  }, 60_000);
+});

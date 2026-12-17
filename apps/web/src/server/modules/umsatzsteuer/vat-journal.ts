@@ -58,16 +58,30 @@ export async function kennzahlenAusDemJournal(
   q: Db | Tx,
 ): Promise<{ kennzahlen: JournalKennzahlen; zahlungsanteil: SteuerfreiTeil; anzahlungsanteil: SteuerfreiTeil; nullsatzOhneKennzahl: Set<string> }> {
   const buchungen = await buchungenImZeitraum(period, versteuerung, q);
-  const { kennzahlenJeGruppe, ...rest } = summeDerBuchungen(buchungen, () => 0);
-  return { kennzahlen: kennzahlenJeGruppe.get(0) ?? leereJournalKennzahlen(), ...rest, nullsatzOhneKennzahl: nullsatzOhneKennzahl(buchungen) };
+  const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil } = summeDerBuchungen(buchungen, () => 0);
+  return {
+    kennzahlen: kennzahlenJeGruppe.get(0) ?? leereJournalKennzahlen(),
+    zahlungsanteil: zahlungsanteil.get(0) ?? leererTeil(),
+    anzahlungsanteil: anzahlungsanteil.get(0) ?? leererTeil(),
+    nullsatzOhneKennzahl: nullsatzOhneKennzahl(buchungen),
+  };
 }
 
 /**
  * Die Kennzahlen aus dem Journal je KOST1 der Zeile (#484), `null` für Zeilen ohne KOST1: dieselben Buchungen und dieselbe
- * Schleife wie `kennzahlenAusDemJournal`, deshalb ergibt die Summe über die Gruppen je Kennzahl genau deren Kennzahlen.
+ * Schleife wie `kennzahlenAusDemJournal`. Kz 43 und 48 ohne den Teil, den die Voranmeldung im Zeitraum der Leistung zählt
+ * (bei Ist die Bemessungsgrundlage an Zahlungen, bei Soll die steuerfreien Anzahlungen), je Gruppe abgezogen. Die
+ * Summe über die Gruppen ist deshalb die Kennzahl der Voranmeldung ohne das, was sie dazu rechnet (Rechnungen nach dem
+ * Leistungstag, Fahrzeugnutzung, Kleinunternehmer); das ist der Rest des Berichts.
  */
 export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, JournalKennzahlen>> {
-  return summeDerBuchungen(await buchungenImZeitraum(period, versteuerung, q), (z) => z.kost1 ?? null).kennzahlenJeGruppe;
+  const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil } = summeDerBuchungen(
+    await buchungenImZeitraum(period, versteuerung, q),
+    (z) => z.kost1 ?? null,
+  );
+  const heraus = versteuerung === "ist" ? zahlungsanteil : anzahlungsanteil;
+  for (const [g, k] of kennzahlenJeGruppe) for (const feld of IST_NACH_LEISTUNG) k[feld] -= heraus.get(g)?.[feld] ?? 0;
+  return kennzahlenJeGruppe;
 }
 
 /** Die Buchungen des Zeitraums mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage wie heute */
@@ -179,11 +193,14 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
 }
 
 /** Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
+const leererTeil = (): SteuerfreiTeil => ({ kz43: 0, kz48: 0 });
+
 function summeDerBuchungen<K>(buchungen: readonly Buchung[], gruppe: (zeile: JournalZeile) => K) {
   const imZeitraum = new Set(buchungen.map((b) => b.id));
   const kennzahlenJeGruppe = new Map<K, JournalKennzahlen>();
-  const zahlungsanteil = { kz43: 0, kz48: 0 };
-  const anzahlungsanteil = { kz43: 0, kz48: 0 };
+  const zahlungsanteil = new Map<K, SteuerfreiTeil>();
+  const anzahlungsanteil = new Map<K, SteuerfreiTeil>();
+  const teil = (m: Map<K, SteuerfreiTeil>, g: K) => m.get(g) ?? m.set(g, leererTeil()).get(g)!;
   const je = (g: K) => kennzahlenJeGruppe.get(g) ?? kennzahlenJeGruppe.set(g, leereJournalKennzahlen()).get(g)!;
   // Ein Jahr hat einen Kontenrahmen; je Kontenrahmen gerechnet, falls ein Zeitraum doch beide sieht
   for (const kr of ["SKR03", "SKR04"] as const)
@@ -199,19 +216,13 @@ function summeDerBuchungen<K>(buchungen: readonly Buchung[], gruppe: (zeile: Jou
       const frueher = eigene.filter((b) => b.reversesId !== null && !imZeitraum.has(b.reversesId)).map((b) => b.zeilen);
       for (const [g, k] of kennzahlenAusJournalJeGruppe(kr, mode, frueher, gruppe)) je(g).kz50 -= k.kz50;
       const nachLeistung = eigene.filter((b) => b.nachLeistung);
-      const z = bemessungAnZahlungen(
-        kr,
-        nachLeistung.map((b) => b.zeilen),
-      );
-      const a = kennzahlenAusJournal(
-        kr,
-        mode,
-        nachLeistung.filter((b) => b.steuerfreieAnzahlung).map((b) => b.zeilen),
-      );
-      for (const feld of IST_NACH_LEISTUNG) {
-        zahlungsanteil[feld] += z[feld];
-        anzahlungsanteil[feld] += a[feld];
+      for (const zeile of nachLeistung.flatMap((b) => b.zeilen)) {
+        const z = bemessungAnZahlungen(kr, [[zeile]]);
+        for (const feld of IST_NACH_LEISTUNG) teil(zahlungsanteil, gruppe(zeile))[feld] += z[feld];
       }
+      const anzahlungen = nachLeistung.filter((b) => b.steuerfreieAnzahlung).map((b) => b.zeilen);
+      for (const [g, k] of kennzahlenAusJournalJeGruppe(kr, mode, anzahlungen, gruppe))
+        for (const feld of IST_NACH_LEISTUNG) teil(anzahlungsanteil, g)[feld] += k[feld];
     }
   return { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil };
 }
