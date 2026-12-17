@@ -8,6 +8,7 @@ import { EbayLoeschmeldungen } from "../../components/EbayLoeschmeldungen.tsx";
 import { getEbayLoeschmeldungen } from "../../server/functions/ebay-loeschung.ts";
 import ebayLoeschStyles from "../../styles/ebay-loeschmeldungen.css?url";
 import { EtsyPaymentsCard } from "../../components/EtsyPaymentsCard.tsx";
+import type { AbrufAnbieter, AbrufErgebnis } from "../../lib/abrufprotokoll.ts";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
 import { QuelleFreigebenDialog } from "../../components/ExterneQuelle.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
@@ -22,7 +23,9 @@ import { getAmazonSpSettings } from "../../server/functions/amazon.ts";
 import { getEtsySettings } from "../../server/functions/etsy.ts";
 import { getStoreConnections } from "../../server/functions/stores.ts";
 import { getVividSettings } from "../../server/functions/vivid.ts";
+import { getAbrufprotokoll } from "../../server/functions/abrufprotokoll.ts";
 import bankStyles from "../../styles/bank.css?url";
+import { AbrufprotokollAbschnitt, ERSTE_SEITE } from "./-abrufprotokoll.tsx";
 import { useKontoAbruf, verbindungsZiel } from "./-bank-abruf.tsx";
 import { KontoVerbindenKopf, NameUndZweckDialog, useDateiImport } from "./-bank-konto.tsx";
 import type { VerbindenDialog } from "./-bank-verbinden.tsx";
@@ -34,9 +37,9 @@ import { VerbindungsGruppe, type Zeile, zeilenDerGruppe, zeilenMenue } from "./-
  * aus den Einstellungen hierher. Die Bankseite zeigt dieselben Konten als Karten über den Umsätzen.
  */
 
-/** Daten des Bereichs, geladen mit den übrigen Einstellungen */
-export async function ladeVerbindungen() {
-  const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen] = await Promise.all([
+/** Daten des Bereichs, geladen mit den übrigen Einstellungen; das Protokoll filtert der Server nach der Adresse (#2874) */
+export async function ladeVerbindungen(filter: VerbindungenSuche = {}) {
+  const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll] = await Promise.all([
     getBankVerbindungen(),
     getExternalBankSources(),
     getStoreConnections(),
@@ -44,15 +47,25 @@ export async function ladeVerbindungen() {
     getAmazonSpSettings(),
     getVividSettings(),
     getEbayLoeschmeldungen(),
+    getAbrufprotokoll({ data: { limit: ERSTE_SEITE, anbieter: filter.anbieter, ergebnis: filter.ergebnis, von: filter.von, bis: filter.bis } }),
   ]);
-  return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen };
+  return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll };
 }
 
 export const verbindungenStyles = [bankStyles, ebayLoeschStyles];
 
 type Daten = Awaited<ReturnType<typeof ladeVerbindungen>>;
 /** Rückleitung der Bank (#2168) in der Adresse der Einstellungen */
-export type VerbindungenSuche = { abruf?: "ok" | "fehler"; meldung?: string; wahl?: string };
+export type VerbindungenSuche = {
+  abruf?: "ok" | "fehler";
+  meldung?: string;
+  wahl?: string;
+  /** Filter des Abrufprotokolls (#2874); sie stehen wie über allen Listen in der Adresse */
+  anbieter?: AbrufAnbieter;
+  ergebnis?: AbrufErgebnis;
+  von?: string;
+  bis?: string;
+};
 
 export function VerbindungenBereich({ data, search }: { data: Daten; search: VerbindungenSuche }) {
   const anker = useLocation({ select: (l) => l.hash });
@@ -140,6 +153,11 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
           onCloseMeldungen={amazonMeldungenSchliessen}
         />
       )}
+      <AbrufprotokollAbschnitt
+        protokoll={data.protokoll}
+        filter={{ anbieter: search.anbieter, ergebnis: search.ergebnis, von: search.von, bis: search.bis }}
+        onFilter={(aenderung) => void navigate({ search: (prev) => ({ ...prev, ...aenderung }), resetScroll: false })}
+      />
       <ExcludedAccounts accounts={data.excludedAccounts} />
 
       {dialog?.art === "name" && konto && (
