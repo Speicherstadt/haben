@@ -17,6 +17,8 @@ Wirtschaftsgüter, die länger als ein Jahr im Betrieb bleiben und mehr als 800 
 
 In der EÜR steht die AfA schon vorher, sobald die Anlage im Verzeichnis ist.
 
+Im Abschnitt **Anlage** kannst du eingerichtete Kostenstellen für KOST1 und KOST2 wählen. Die AfA-Buchung übernimmt beide Angaben. Sobald für die Anlage eine AfA- oder Eröffnungsbuchung vorliegt, sind die Kostenstellen gesperrt.
+
 ## Art und Abschreibung
 
 | Art | Vorschlag | Anlagekonto SKR03 / SKR04 | AfA-Konto SKR03 / SKR04 |

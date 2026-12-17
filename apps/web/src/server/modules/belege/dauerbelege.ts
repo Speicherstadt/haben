@@ -3,7 +3,8 @@
  * ist der Dauerbeleg in Lexware Office (help.lexware.de, „Regelmäßige Buchungen: So legst du Dauerbelege an“): einmal mit
  * Vertragsdokument, Vertragspartner, Kategorie, Intervall und Start erfassen, Änderungen gelten für künftige Belege,
  * deaktivieren hält ihn an. Anders als dort bucht Haben nichts selbst: Jeder Termin wird ein Beleg „Zu prüfen“
- * (dauerbelege-lauf.ts).
+ * (dauerbelege-lauf.ts). Der Vertragsbeginn (`startDate`) ist ein eigenes, optionales Feld für den Vertragszeitraum und
+ * steuert den Lauf nicht (#3274): Termine kommen allein aus `nextDate`, `recurrence` und `endDate`.
  */
 import { mapSevRecurringVoucher, type SevDauerbeleg, type SevVoucher, type SevVoucherPos } from "@haben/import";
 import {
@@ -31,6 +32,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { contactRoleProblem } from "../stammdaten/index.ts";
+import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { documentFileProblem } from "./belegdatei.ts";
 
 export type Dauerbeleg = typeof schema.recurringDocuments.$inferSelect;
@@ -65,6 +67,8 @@ export const dauerbelegInputSchema = z.object({
         tax: cents,
         category: z.enum(POSITION_KATEGORIEN, "Jede Position braucht eine Kategorie."),
         description: z.string().trim().max(200).default(""),
+        kost1Id: z.uuid().nullable().optional(),
+        kost2Id: z.uuid().nullable().optional(),
         /** Stabiler Schlüssel der Zeile; fehlt er (neue Zeile), vergibt ihn das Speichern */
         key: z.uuid().optional(),
         /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
@@ -82,6 +86,8 @@ export const dauerbelegInputSchema = z.object({
   /** Abstand als Dauer nach ISO 8601, etwa P1W oder P1M (#1691) */
   recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall nicht unterstützt." }),
   nextDate: isoDate,
+  /** Vertragsbeginn (gilt ab), optional: `undefined` heißt unverändert, `null` leer (#3274) */
+  startDate: isoDate.nullable().optional(),
   endDate: isoDate.nullable(),
   dueDays: z.number().int().min(0).max(120).default(0),
 });
@@ -117,7 +123,7 @@ async function checkSupplier(tx: Tx, contactId: string | null, previous: string 
 }
 
 /** Prüft die Datei und legt sie im Dokumentenspeicher ab; die Sperre hält, bis die Zeile sie nutzt */
-async function storeContract(tx: Tx, file: DauerbelegFile) {
+export async function storeContract(tx: Tx, file: DauerbelegFile) {
   const problem = documentFileProblem(file);
   if (problem) throw new DauerbelegError(problem.message);
   const sha256 = sha256Of(file.bytes);
@@ -127,7 +133,7 @@ async function storeContract(tx: Tx, file: DauerbelegFile) {
 }
 
 /** Die Datei, wenn nach dem Ersetzen oder Löschen niemand sie mehr nutzt, sonst null; in derselben Transaktion fragen. Entfernt wird sie nach dem Commit (removeFiles). */
-async function unusedFile(tx: Tx, sha256: string): Promise<string | null> {
+export async function unusedFile(tx: Tx, sha256: string): Promise<string | null> {
   await lockFileUse(tx, sha256);
   return (await fileInUse(tx, sha256)) ? null : sha256;
 }
@@ -179,16 +185,17 @@ export async function createDauerbeleg(actor: string, input: DauerbelegInput, fi
   const row = values(input);
   return withActor(actor, async (tx) => {
     await checkSupplier(tx, row.supplierContactId);
+    await pruefeBelegKostenstellen(tx, row.amounts, []);
     const contract = await storeContract(tx, file);
     const [created] = await tx
       .insert(schema.recurringDocuments)
-      .values({ ...row, ...contract, startDate: row.nextDate })
+      .values({ ...row, ...contract, startDate: row.startDate === undefined ? row.nextDate : row.startDate })
       .returning();
     return created!;
   });
 }
 
-async function lockVorlage(tx: Tx, id: string): Promise<Dauerbeleg> {
+export async function lockVorlage(tx: Tx, id: string): Promise<Dauerbeleg> {
   const [vorlage] = await tx.select().from(schema.recurringDocuments).where(eq(schema.recurringDocuments.id, id)).for("update");
   if (!vorlage) throw new DauerbelegError("Dauerbeleg nicht gefunden.");
   return vorlage;
@@ -214,8 +221,14 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
   const row = values(input);
   const { updated, unused } = await withActor(actor, async (tx) => {
     const previous = await lockVorlage(tx, id);
-    if (previous.status === "beendet") throw new DauerbelegError("Ein beendeter Dauerbeleg lässt sich nicht mehr ändern. Lege bei Bedarf einen neuen an.");
+    if (previous.status === "beendet")
+      throw new DauerbelegError("Solange der Dauerbeleg beendet ist, lassen sich nur das Ende und die Datei ändern. Setze ihn fort, um ihn zu ändern.");
+    // Paar-Regel gegen den wirksamen Beginn: `values` kennt nur die Eingabe, nicht den gespeicherten Vertragsbeginn (#3274)
+    const startDate = row.startDate === undefined ? previous.startDate : row.startDate;
+    const probleme = dauerbelegProbleme({ ...row, startDate });
+    if (probleme.length > 0) throw new DauerbelegError(probleme.join(" "));
     await checkSupplier(tx, row.supplierContactId, previous.supplierContactId);
+    await pruefeBelegKostenstellen(tx, row.amounts, previous.amounts);
     await checkUnitChange(tx, id, previous.recurrence, row.recurrence);
     const contract = file ? await storeContract(tx, file) : {};
     // Unveränderter Termin: Ankertag behalten, sonst würde aus dem Monatsletzten nach einer Änderung am 28.02. der 28.
@@ -224,7 +237,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     const anchorDay = keepAnchor ? previous.anchorDay : row.anchorDay;
     const [saved] = await tx
       .update(schema.recurringDocuments)
-      .set({ ...row, anchorDay, ...contract, lastError: null })
+      .set({ ...row, startDate, anchorDay, ...contract, lastError: null })
       .where(eq(schema.recurringDocuments.id, id))
       .returning();
     const replaced = file && previous.sha256 && previous.sha256 !== saved!.sha256 ? await unusedFile(tx, previous.sha256) : null;
@@ -238,8 +251,9 @@ export const DAUERBELEG_AKTIONEN = ["pausieren", "fortsetzen", "beenden"] as con
 export type DauerbelegAktion = (typeof DAUERBELEG_AKTIONEN)[number];
 
 /**
- * Pausieren hält die Vorlage an, Fortsetzen macht beim ersten Termin ab heute weiter: Termine, die in die Pause fielen,
- * legt Haben nicht an (etwa mietfreie Monate). Beenden ist endgültig (#308); angelegte Belege bleiben.
+ * Pausieren hält die Vorlage an, Fortsetzen macht beim ersten Termin ab heute weiter: Termine, die in die Pause oder
+ * zwischen Beenden und Fortsetzen fielen, legt Haben nicht an (etwa mietfreie Monate). Beenden stoppt die Vorlage, ohne
+ * sie zu löschen; fortsetzen lässt sie sich danach wieder (#3111); angelegte Belege bleiben.
  */
 export async function setDauerbelegStatus(actor: string, id: string, aktion: DauerbelegAktion, heute: string): Promise<Dauerbeleg> {
   return withActor(actor, async (tx) => {
@@ -255,21 +269,24 @@ export async function setDauerbelegStatus(actor: string, id: string, aktion: Dau
 }
 
 function nextStatus(vorlage: Dauerbeleg, aktion: DauerbelegAktion, heute: string): { status: DauerbelegStatus; nextDate?: string } {
-  if (vorlage.status === "beendet") throw new DauerbelegError("Der Dauerbeleg ist beendet.");
+  // Beenden ist nicht endgültig (#3111): Fortsetzen holt eine beendete Vorlage zurück, Pausieren und Beenden nicht
+  if (vorlage.status === "beendet" && aktion !== "fortsetzen") throw new DauerbelegError("Der Dauerbeleg ist beendet.");
   if (aktion === "beenden") return { status: "beendet" };
   if (aktion === "pausieren") {
     if (vorlage.status !== "aktiv") throw new DauerbelegError("Der Dauerbeleg ist schon pausiert.");
     return { status: "pausiert" };
   }
-  if (vorlage.status !== "pausiert") throw new DauerbelegError("Der Dauerbeleg läuft schon.");
+  if (vorlage.status === "aktiv") throw new DauerbelegError("Der Dauerbeleg läuft schon.");
   if (!vorlage.sha256) throw new DauerbelegError("Lade zuerst den Vertrag oder die Dauerrechnung hoch.");
   // Eine aus sevDesk übernommene Vorlage hat die Prüfung des Formulars nicht durchlaufen; das Ende prüft der Status unten
   const problems = dauerbelegProbleme({ ...vorlage, endDate: null });
   if (problems.length > 0) throw new DauerbelegError(problems.join(" "));
   const nextDate = terminAbStichtag(vorlage, heute);
-  // Fortsetzen hinter dem Ende beendete still, und Beenden ist endgültig: Das Ende ließe sich nicht mehr verschieben (#355)
+  // Fortsetzen hinter dem Ende beendete still: Das Ende ließe sich bei pausiert nur im Formular, bei beendet im Block ändern
   if (vorlage.endDate !== null && nextDate > vorlage.endDate)
-    throw new DauerbelegError("Der nächste Termin liegt nach „Endet nach dem“. Verschiebe zuerst das Ende und speichere, oder beende den Dauerbeleg.");
+    throw new DauerbelegError(
+      "Der nächste Termin liegt nach „Endet nach dem“. Verschiebe zuerst das Ende (beim beendeten Dauerbeleg im Block „Ende verschieben“) und setze dann fort.",
+    );
   return { status: "aktiv", nextDate };
 }
 

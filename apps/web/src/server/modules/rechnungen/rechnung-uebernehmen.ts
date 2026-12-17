@@ -43,8 +43,9 @@ export interface TakenOverInvoice extends RebuiltInvoice {
    */
   storno?: Pick<Invoice, "id" | "buyer" | "issueDate" | "igDeliveryReportDate">;
   /**
-   * Gutschrift an einen Kunden aus dem Altprogramm (#472): Korrektur mit negativen Summen. `correctsId` ist die in Haben
-   * übernommene Rechnung, auf die sie sich bezieht; null, wenn diese in den alten Büchern liegt (nur mit `lexofficeVoucherId`)
+   * Korrektur mit negativen Summen: Gutschrift an einen Kunden aus dem Altprogramm (#472) oder Storno bzw. Korrektur aus dem
+   * Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911). `correctsId` ist die in Haben übernommene Rechnung, auf die
+   * sie sich bezieht; null, wenn diese in den alten Büchern liegt
    */
   korrektur?: { correctsId: string | null };
 }
@@ -73,7 +74,7 @@ export async function createTakenOverInvoice(
       kind: kindOf(p),
       correctsId: p.storno?.id ?? p.korrektur?.correctsId ?? null,
       // Eine Korrektur ohne Original braucht die Herkunft schon beim Anlegen (invoices_corrects_original)
-      ...(p.korrektur && "lexofficeVoucherId" in p.origin ? { lexofficeVoucherId: p.origin.lexofficeVoucherId } : {}),
+      ...(p.korrektur ? p.origin : {}),
       contactId: p.contact.id,
       issueDate: p.issueDate,
       serviceFrom: p.serviceFrom,
@@ -116,7 +117,7 @@ export async function createTakenOverInvoice(
         lexofficeVoucherId: "lexofficeVoucherId" in p.origin ? p.origin.lexofficeVoucherId : null,
       }),
       // Storno und Korrektur mindern schon Vereinnahmtes erst mit der Rückzahlung, wie beim Festschreiben (procedureColumns, #853);
-      // eine übernommene Korrektur rechnet der Plan der Rückgewähr nicht (advance-vat-plan.ts, ausAltprogramm)
+      // eine übernommene Korrektur rechnet der Plan der Rückgewähr nicht (advance-vat-plan.ts, ausAltenBuechern)
       ...(p.storno || p.korrektur ? { reductionRule: "rueckgewaehr" as const } : {}),
       lockedAt: now,
       updatedAt: now,

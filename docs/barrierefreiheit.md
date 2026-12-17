@@ -66,7 +66,7 @@ Die Kürzel der Seiten wirken nicht, solange der Fokus in einem Eingabefeld steh
 
 ## Darstellung
 
-- **Kontraste:** Text, Links und Knöpfe erreichen in allen vier Farben, hell und dunkel, mindestens 4,5:1, Fokusrahmen und Bedienelemente mindestens 3:1. Im dunklen Modus sind Links dafür heller als die Akzentfarbe der Knöpfe.
+- **Kontraste:** Text, Links und Knöpfe erreichen in allen vier Farben, hell und dunkel, mindestens 4,5:1, Fokusrahmen und Bedienelemente mindestens 3:1. Auf dem weißen Beleg behalten Fundstellen und Suchtreffer die Farben des hellen Modus.
 - **Vergrößern:** Die Seiten passen sich der Breite an. Auch bei 390 px Breite (Handy oder stark vergrößert) gibt es keine waagrechte Bildlaufleiste. Breite Tabellen scrollen dann in ihrer Karte; ist eine Tabelle breiter als der Platz, erreichst du sie mit `Tab` und scrollst mit den Pfeiltasten.
 - **Tippflächen** sind mindestens 24 × 24 px groß, Knöpfe und Eingabefelder auf Touch-Geräten 44 px hoch.
 - **Weniger Bewegung:** Ist im System „Bewegung reduzieren“ eingestellt, verzichtet Haben auf Übergänge.

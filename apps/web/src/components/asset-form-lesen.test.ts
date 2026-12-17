@@ -16,6 +16,7 @@ const pkw: AssetFormValues = {
   openingDate: "",
   openingBookValue: 0,
   kost1Id: "1ba4a840-cc02-49a4-90be-c13c2fb4c389",
+  kost2Id: "bc371ca7-5725-49c5-b261-55ee9ed02903",
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: null,

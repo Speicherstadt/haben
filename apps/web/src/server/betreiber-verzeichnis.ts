@@ -5,7 +5,7 @@ import { z } from "zod";
 import { de } from "zod/locales";
 import { checkPageUrl, seitenFelder } from "../lib/seiten-url.ts";
 import type { EigeneSeiteNav } from "../lib/navigation.ts";
-import { MODES, THEMES, type ModeId, type ThemeId } from "../lib/theme.ts";
+import { THEMES, type ModeId, type ThemeId } from "../lib/theme.ts";
 
 // Bun ist die Laufzeit des Servers. Die App hat nur die Typen von Node.
 declare const Bun: { TOML: { parse(text: string): unknown }; XML: { parse(text: string): unknown } };
@@ -16,15 +16,24 @@ const link = z.strictObject({
   open: z.enum(["same-tab", "new-tab", "frame"], { error: "same-tab, new-tab oder frame erwartet" }).default("new-tab"),
 });
 
+// betreiber.toml ist englisch. Die Oberfläche speichert die Modi im Browser unter ihren deutschen Kennungen.
+const MODUS = { light: "hell", dark: "dunkel", system: "system" } as const satisfies Record<string, ModeId>;
+const hexFarbe = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Hex-Farbe wie #0a0a0c erwartet");
+
 const konfiguration = z.strictObject({
   links: z.array(link).default([]),
-  darstellung: z
+  appearance: z
     .strictObject({
       theme: z.enum(THEMES.map((t) => t.id)).optional(),
-      modus: z.enum(MODES.map((m) => m.id)).optional(),
+      mode: z.enum(["light", "dark", "system"]).optional(),
+      theme_color: hexFarbe.optional(),
+      background_color: hexFarbe.optional(),
     })
     .optional(),
-  marke: z.strictObject({ produktname: z.string().trim().min(1).max(80).optional() }).optional(),
+  brand: z.strictObject({ name: z.string().trim().min(1).max(80).optional() }).optional(),
 });
 
 function leseToml(datei: Buffer, habenUrl?: string) {
@@ -62,12 +71,12 @@ function leseToml(datei: Buffer, habenUrl?: string) {
 
 const SVG = "image/svg+xml";
 const TYPEN = {
-  "zeichen-auf-hell.svg": SVG,
-  "zeichen-auf-dunkel.svg": SVG,
+  "logo-on-light.svg": SVG,
+  "logo-on-dark.svg": SVG,
   "symbol.svg": SVG,
   "icon-512.png": "image/png",
   "icon-maskable-512.png": "image/png",
-  "schrift.woff2": "font/woff2",
+  "font.woff2": "font/woff2",
   "betreiber.css": "text/css",
 } as const;
 type Name = keyof typeof TYPEN;
@@ -156,6 +165,8 @@ interface Datei {
 export interface Marke {
   theme?: ThemeId;
   modus?: ModeId;
+  themeColor?: string;
+  backgroundColor?: string;
   produktname?: string;
   hell?: string;
   dunkel?: string;
@@ -184,7 +195,7 @@ export function ladeBetreiberVerzeichnis(pfad?: string, habenUrl?: string): { li
       return asset.adresse;
     });
   }
-  const schrift = laden("schrift.woff2");
+  const schrift = laden("font.woff2");
   const stil = lies(ordner, "betreiber.css", (daten) => daten);
   // @import bleibt am Anfang, die Prüfsumme schließt die Schrift ein.
   const css = schrift
@@ -196,11 +207,19 @@ export function ladeBetreiberVerzeichnis(pfad?: string, habenUrl?: string): { li
       ])
     : stil;
   if (css) dateien.set("betreiber.css", datei("betreiber.css", css));
+  const { theme_color, background_color } = config?.appearance ?? {};
+  if ((theme_color || background_color) && !stil) {
+    const felder = [theme_color ? "appearance.theme_color" : null, background_color ? "appearance.background_color" : null].filter(Boolean).join(" und ");
+    throw new Error(`betreiber.toml: ${felder} erfordert betreiber.css`);
+  }
   const marke: Marke = {
-    ...config?.darstellung,
-    produktname: config?.marke?.produktname,
-    hell: laden("zeichen-auf-hell.svg"),
-    dunkel: laden("zeichen-auf-dunkel.svg"),
+    theme: config?.appearance?.theme,
+    modus: config?.appearance?.mode && MODUS[config.appearance.mode],
+    themeColor: theme_color,
+    backgroundColor: background_color,
+    produktname: config?.brand?.name,
+    hell: laden("logo-on-light.svg"),
+    dunkel: laden("logo-on-dark.svg"),
     symbol: laden("symbol.svg"),
     icon: laden("icon-512.png"),
     maskierbar: laden("icon-maskable-512.png"),

@@ -1,4 +1,12 @@
-import { type BelegZahlung, belegZahlungAuskunft, documentStatusText, type ExtractionStatus, kursMonatKurz, wartendHinweis } from "../lib/belegliste.ts";
+import {
+  type BelegZahlung,
+  belegZahlungAuskunft,
+  belegZustand,
+  documentStatusText,
+  type ExtractionStatus,
+  kursMonatKurz,
+  wartendHinweis,
+} from "../lib/belegliste.ts";
 import { formatDayMonth } from "../lib/format.ts";
 import type { DocumentListStatus } from "@haben/core";
 import { Status, type StatusLook } from "./Status.tsx";
@@ -15,6 +23,8 @@ export function DocumentStatus({
   uploadedAt,
   zahlung = null,
   keinBeleg = false,
+  abgelegtAm = null,
+  inVorlage = false,
   kursMonat = null,
 }: {
   status: "neu" | "gebucht" | "wartend";
@@ -29,10 +39,17 @@ export function DocumentStatus({
   zahlung?: BelegZahlung | null;
   /** Laut KI gar kein Beleg (#2353) */
   keinBeleg?: boolean;
+  /** Vorlagegrundlage (#3298): abgelegt gespeichert, in Vorlage übernommen abgeleitet; `abgelegt` geht vor */
+  abgelegtAm?: string | Date | null;
+  inVorlage?: boolean;
   /** Status „wartend“: Monat (JJJJ-MM), auf dessen USt-Umrechnungskurs der Beleg wartet */
   kursMonat?: string | null;
 }) {
-  const text = documentStatusText({ status, extractionStatus, cancelled, zahlung, keinBeleg });
+  const text = documentStatusText({ status, extractionStatus, cancelled, zahlung, keinBeleg, abgelegtAm, inVorlage });
+  const zustand = belegZustand({ status, abgelegtAm, inVorlage });
+  // Vorlagegrundlage (#3298): nie „Zu prüfen“; abgelegt geht vor der abgeleiteten Übernahme
+  if (zustand === "abgelegt") return <Status detail="kein Buchungsbeleg">{text}</Status>;
+  if (zustand === "in_vorlage") return <Status detail="über Dauerbeleg">{text}</Status>;
   if (status === "gebucht" && cancelled)
     return (
       <Status tone="danger" detail={cancelledOn ? `am ${formatDayMonth(cancelledOn)}` : null}>

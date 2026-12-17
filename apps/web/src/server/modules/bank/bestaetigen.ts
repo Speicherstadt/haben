@@ -1,8 +1,9 @@
 import { withActor } from "../../db/actor.ts";
 import { BESTAETIGEN_HOECHSTENS } from "../../../lib/bestaetigen-grenze.ts";
 import { listAccounts, ownAccounts } from "./accounts.ts";
-import { allocateIn, allocateSplitIn } from "./allocation.ts";
+import { allocateIn, allocateSplitIn, type Part } from "./allocation.ts";
 import { openItems } from "./offene-posten.ts";
+import { lockPaymentTargets, lockTransactions } from "./payment-booking.ts";
 import { listTransactions } from "./transaction-list.ts";
 import { BankError } from "./bank-error.ts";
 import { mitHinweisen } from "./umsatzauswahl.ts";
@@ -34,16 +35,21 @@ export async function bestaetigeVorschlaege(actor: string, transactionIds: reado
   const name = (row: { counterpartyName: string; bookingDate: string; amount: number }) =>
     `${row.counterpartyName || "ohne Gegenpartei"} vom ${germanDate(row.bookingDate)}`;
   // Erst alles prüfen, dann buchen: Ein Umsatz ohne Vorschlag soll nichts anderes mitreißen
-  for (const id of ids) {
+  const vorschlaege = ids.map((id) => {
     const row = byId.get(id);
     if (!row) throw new BankError("Ein gewählter Umsatz ist nicht mehr vorhanden.");
     if (!row.bestaetigung) throw new BankError(`Für den Umsatz ${name(row)} gibt es keinen Vorschlag zum Bestätigen. Es wurde nichts gebucht.`);
-  }
+    return { row, bestaetigung: row.bestaetigung };
+  });
+  const ziele = vorschlaege.flatMap(({ row, bestaetigung }) => {
+    const teile: Part[] = "split" in bestaetigung ? bestaetigung.split.parts : [bestaetigung.input];
+    return teile.map((teil) => ({ ...teil, counterpartyIban: row.counterpartyIban }));
+  });
   await withActor(actor, async (tx) => {
-    for (const id of ids) {
-      const row = byId.get(id)!;
+    await lockTransactions(tx, ids);
+    await lockPaymentTargets(tx, ziele);
+    for (const { row, bestaetigung } of vorschlaege) {
       try {
-        const bestaetigung = row.bestaetigung!;
         await ("split" in bestaetigung ? allocateSplitIn(tx, bestaetigung.split) : allocateIn(tx, bestaetigung.input));
       } catch (error) {
         const reason = error instanceof Error ? error.message : "Unbekannter Fehler";

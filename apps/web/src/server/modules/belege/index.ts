@@ -16,6 +16,7 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
+export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
@@ -28,6 +29,21 @@ export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
 export { keinBelegLautKi } from "./kein-beleg.ts";
+export {
+  ABLEGEN_GRUND,
+  VORLAGE_BUCHEN_TEXT,
+  VORLAGE_HINWEIS,
+  abschlagZeilenAus,
+  detailVorlage,
+  inVorlageLautKi,
+  inVorlageSql,
+  vorlagegrundlageSql,
+  vorlageHinweiseLautKi,
+  vorlagenZumBeleg,
+  vorlagenZumSha,
+  zustandVon,
+  type AbschlagZeile,
+} from "./vorlagegrundlage.ts";
 export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
   cancelDocument,
@@ -39,7 +55,7 @@ export {
   type DocumentCancellation,
 } from "./cancellation.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
-export { deleteExtractionKey, extractionKeySchema, saveExtractionKey } from "./extraction-key.ts";
+export { anthropicKeySchema, deleteExtractionKey, saveExtractionKey, storedExtractionSchema } from "./extraction-key.ts";
 export { loadExtractionLimits, queueOverview, type QueueOverview } from "./extraction-queue.ts";
 export { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 export {
@@ -92,6 +108,14 @@ export {
   type DauerbelegAktion,
   type DauerbelegInput,
 } from "./dauerbelege.ts";
+export { beendetAendern, type BeendetAendernInput } from "./dauerbeleg-beendet.ts";
+export {
+  createDauerbelegAusBeleg,
+  dateiAusBeleg,
+  vorlageAusBeleg,
+  vorlageWerteAusBeleg,
+  type VorlageAusBeleg,
+} from "./vorlage-aus-beleg.ts";
 export {
   bookAndAllocateDauerbeleg,
   bookAndAllocateSchema,

@@ -79,6 +79,7 @@ export async function quoteIssues(id: string): Promise<string[]> {
         buyerUstId: contact?.ustId,
         buyerCountry: contact?.land,
         buyerPostalCode: contact?.plz,
+        buyerVatTerritory: contact?.vatTerritory,
         foreignPlace: quote.taxDetails?.foreignPlace,
         exemptionReason: quote.exemptionReason,
       },

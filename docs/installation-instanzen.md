@@ -242,33 +242,35 @@ services:
       - ./betreiber:/etc/haben/betreiber:ro
 ```
 
-Beispiel für `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `produktname` und einer festen Basisfarbe.
+Beispiel für `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `name` und einer festen Basisfarbe.
 
 ```toml
-[marke]
-produktname = "Studio Nord"
+[brand]
+name = "Studio Nord"
 
-[darstellung]
+[appearance]
 theme = "graphit"  # wald, ozean, pflaume oder graphit
-modus = "system"   # hell, dunkel oder system
+mode = "system"    # light, dark oder system
+theme_color = "#0a0a0c"       # Browserleiste der installierten App, nur mit betreiber.css
+background_color = "#f4f5f2"  # Startfläche der installierten App, nur mit betreiber.css
 ```
 
 | Datei | Verwendung |
 | --- | --- |
 | `betreiber.css` | [Farben und Rundungen](#farben-und-rundungen) für die ganze Instanz |
-| `zeichen-auf-dunkel.svg` | Schriftzug auf der dunklen Navigation und den dunklen Zugangsseiten |
-| `zeichen-auf-hell.svg` | Schriftzug auf hellen Zugangsseiten |
+| `logo-on-dark.svg` | Schriftzug auf der dunklen Navigation, den dunklen Zugangsseiten und der Kopfzeile am Handy bis 860 px |
+| `logo-on-light.svg` | Schriftzug auf hellen Zugangsseiten |
 | `symbol.svg` | Quadratisches Symbol für Browser-Tab, installierte App, eingeklappte Navigation und Kopfzeile am Handy |
 | `icon-512.png`, `icon-maskable-512.png` | Installierte App und Apple-Symbol, je 512 × 512 Pixel. Beim maskierbaren Symbol bleibt das Motiv in der Mitte. Ohne eigene PNG-Datei bleibt das Apple-Symbol von Haben |
-| `schrift.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
+| `font.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
 
-Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
+Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. `theme_color` und `background_color` (Hex-Farbe `#RRGGBB`) setzen die Farben der installierten App im Manifest; sie brauchen `betreiber.css`, sonst startet die App nicht. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
 
 Starte mit `docker compose up -d`. Bei Fehlern in der TOML-Datei und unbekannten Feldern startet die App nicht. Sie prüft bei SVG das XML und den Namensraum, bei PNG den Dateikopf, die Größe in Pixeln und die Endmarke, bei WOFF2 den Dateikopf. Nach Änderungen an den Dateien genügt `docker compose restart app`. Geänderte Dateien bekommen eine neue Adresse, unveränderte bleiben im Browser-Cache.
 
 ### Farben und Rundungen
 
-Mit `theme` legst du die Basis für alle fest. Dann entfällt die Farbwahl unter „Darstellung“. Ohne diese Vorgabe können alle ihre Farbe wählen, anfangs ist es Wald. Mit `modus` gibst du die Darstellung bis zur ersten eigenen Wahl vor. „System“ folgt dem Gerät und ist der Standard. Eine gespeicherte Wahl hat Vorrang.
+Mit `theme` legst du die Basis für alle fest. Dann entfällt die Farbwahl unter „Darstellung“. Ohne diese Vorgabe können alle ihre Farbe wählen, anfangs ist es Wald. Mit `mode` gibst du Hell (`light`), Dunkel (`dark`) oder System (`system`) bis zur ersten eigenen Wahl vor. „System“ folgt dem Gerät und ist der Standard. Eine gespeicherte Wahl hat Vorrang.
 
 Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf auf die Stile von Haben. Eine Rundung unter `:root` gilt in beiden Modi. Setze Farben getrennt für helle und dunkle Flächen. Fehlende Werte kommen aus dem gewählten Theme. Die Navigation bleibt in beiden Modi dunkel. Die Browserleiste übernimmt ihre Farbe aus `--nav`.
 
@@ -303,8 +305,8 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Warnung | `--warn-ink`, `--warn-dot`, `--warn-soft` |
 | Hinweis | `--info-ink`, `--info-line`, `--info-soft` |
 | Fehler | `--danger-ink`, `--danger-soft` |
-| Ausgelesene Werte | `--ausgelesen-line`, `--ausgelesen-soft` |
-| Fundstellen im Beleg | `--fund`, `--fund-ink`, `--fund-soft` auf weißem Papier in beiden Modi |
+| Ausgelesene Werte | `--extracted-line`, `--extracted-soft` |
+| Fundstellen im Beleg | `--finding`, `--finding-ink`, `--finding-soft` auf weißem Papier in beiden Modi |
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 

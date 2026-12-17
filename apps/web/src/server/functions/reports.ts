@@ -57,12 +57,22 @@ export const getKostenstellenBericht = createServerFn({ method: "GET" })
       year: yearSchema,
       monat: z.number().int().min(1).max(12).optional(),
       kost: z.string().max(36).optional(),
+      dimension: z.enum(["kost1", "kost2"]).optional(),
+      modus: z.enum(["buchung", "euer"]).optional(),
       seite: z.number().int().min(1).max(100_000).default(1),
     }),
   )
-  .handler(({ data }) => {
+  .handler(async ({ data }) => {
     const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat) : bwaZeitraum("jahr", data.year);
-    return kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite });
+    const euerMoeglich = gewinnermittlungImJahr(await loadCompany(), data.year) === "euer";
+    const modus = euerMoeglich && data.modus === "euer" ? "euer" : "buchung";
+    const dimension = data.dimension ?? "kost1";
+    return {
+      ...(await kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite, dimension, modus })),
+      dimension,
+      modus,
+      euerMoeglich,
+    };
   });
 
 /** Sphärenbericht einer steuerbegünstigten GmbH oder UG (#497): Ertrag und Aufwand je Sphäre nach Buchungsdatum */

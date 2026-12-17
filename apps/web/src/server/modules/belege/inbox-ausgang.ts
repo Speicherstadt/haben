@@ -118,14 +118,20 @@ export async function markOutgoingAdopted(actor: string, id: string, invoiceId: 
   if (done.length === 0) throw new UserError("Diese Ausgangsrechnung wartet nicht mehr auf das Übernehmen.");
 }
 
-/** Verwerfen: Die Datei wird nicht übernommen und weder vom Abruf noch über die REST-API wieder angeboten */
-export async function discardOutgoing(actor: string, id: string): Promise<void> {
-  await withActor(actor, async (tx) => {
+/**
+ * Verwerfen: Die Datei wird nicht übernommen und weder vom Abruf noch über die REST-API wieder angeboten. false, wenn der
+ * Eintrag nicht mehr wartet, etwa weil ein zweites Fenster ihn inzwischen übernommen hat.
+ */
+export async function discardOutgoing(actor: string, id: string, inTx?: Tx): Promise<boolean> {
+  const discard = async (tx: Tx) => {
     // Erst die Kette im Audit-Log, dann die Zeile: Wer bucht, hält die Kette schon, wenn er den Eintrag markiert
     await tx.execute(sql`select haben_lock_audit_chain()`);
-    await tx
+    const done = await tx
       .update(schema.inboxOutgoing)
       .set({ status: "verworfen" })
-      .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")));
-  });
+      .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")))
+      .returning({ id: schema.inboxOutgoing.id });
+    return done.length > 0;
+  };
+  return inTx ? discard(inTx) : withActor(actor, discard);
 }

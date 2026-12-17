@@ -16,9 +16,11 @@ import {
   nullNebenBetrag,
   satzSchonDarueber,
   satzVergeben,
+  startMitTermin,
   vorlagenBetraege,
   type VorlagenBetrag,
   zeilenAusVorlage,
+  zeitraumText,
 } from "./dauerbeleg.ts";
 
 /* Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975): Was das Formular schickt, entscheidet, welche Positionen der
@@ -436,6 +438,24 @@ describe("Fläche in einer gespeicherten Vorlage laden und speichern (#2812)", (
     expect(dauerbelegProbleme({ ...vorlageMiete, amounts: breiter as DauerbelegBetrag[] })).toEqual([]);
   });
 
+  it("behält KOST1 und KOST2 nach dem Öffnen und der Flächenteilung nur an der Aufwandsposition", () => {
+    const kost1Id = "11111111-1111-4111-8111-111111111111";
+    const kost2Id = "22222222-2222-4222-8222-222222222222";
+    const mitKostenstellen = gespeichert.map((zeile, i) => (i === 0 ? { ...zeile, kost1Id, kost2Id } : zeile));
+    const geladen = zeilenAusVorlage(mitKostenstellen);
+    const formular = geladen.map((a, i) => betragszeileAusVorlage(i + 1, a, true, nullNebenBetrag(geladen, i)));
+    const betraege = formular.map((z) => ({
+      taxRate: z.taxRate as VorlagenBetrag["taxRate"],
+      net: parseEuro(z.net) ?? 0,
+      tax: parseEuro(z.tax) ?? 0,
+    }));
+    const wieder = formularBetraege(betraege, formular);
+    expect(wieder[0]).toMatchObject({ net: 18_370, tax: 3_490, kost1Id, kost2Id });
+    expect(wieder[1]).toMatchObject({ net: 81_630, tax: 15_510, parentKey: MIETE, allocation });
+    expect(wieder[1]).not.toHaveProperty("kost1Id");
+    expect(wieder[1]).not.toHaveProperty("kost2Id");
+  });
+
   it("die Übersicht der Vorlagen zeigt als Brutto den ganzen Betrag je Termin, nicht zweimal", () => {
     // Listet die Übersicht (dauerbelege/index.tsx) die Zeilen der Vorlage auf, ergeben Rest und Entnahme zusammen die Miete
     expect(dauerbelegSummen(gespeichert as DauerbelegBetrag[])).toEqual({ net: 100_000, tax: 19_000, gross: 119_000 });
@@ -722,5 +742,40 @@ describe("Zurück zur Kleinbetragsrechnung nach geändertem Betrag (#355)", () =
 
   it("setzt für einen vertippten Betrag keinen alten Wert ein", () => {
     expect(zurueck("59,501").gross).toBe("59,501");
+  });
+});
+
+/* Vertragsbeginn („gilt ab“) an der Vorlage (#3274) */
+
+describe("Vertragszeitraum einer Vorlage (#3274)", () => {
+  it("beide Grenzen: gilt ab … bis …", () => {
+    expect(zeitraumText("2026-03-01", "2026-12-31")).toBe("gilt ab 01.03.2026 bis 31.12.2026");
+  });
+
+  it("nur Beginn: gilt ab …", () => {
+    expect(zeitraumText("2026-03-01", null)).toBe("gilt ab 01.03.2026");
+  });
+
+  it("nur Ende: bis …", () => {
+    expect(zeitraumText(null, "2026-12-31")).toBe("bis 31.12.2026");
+  });
+
+  it("keine Grenze: nichts anzuzeigen", () => {
+    expect(zeitraumText(null, null)).toBe("");
+  });
+});
+
+describe("Beim Anlegen zieht der Vertragsbeginn mit dem ersten Termin (#3274)", () => {
+  it("der unveränderte Beginn folgt dem neuen Termin", () => {
+    expect(startMitTermin("2026-09-01", "2026-09-01", "2026-10-01")).toBe("2026-10-01");
+  });
+
+  it("ein geänderter Beginn bleibt stehen", () => {
+    expect(startMitTermin("2026-03-01", "2026-09-01", "2026-10-01")).toBe("2026-03-01");
+  });
+
+  it("ein geleertes Feld wird nicht wieder gefüllt", () => {
+    expect(startMitTermin("", "2026-09-01", "2026-10-01")).toBe("");
+    expect(startMitTermin("", "", "2026-10-01")).toBe("");
   });
 });

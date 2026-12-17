@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DocumentKind } from "../../storage.ts";
+import { endpointAllowedAtFetch } from "./extraction-endpunkt.ts";
 import { publicEndpoint, type ExtractionConfig } from "./extraction-config.ts";
 import { estimateTokens, openGate, type RequestGate } from "./extraction-limits.ts";
 import {
@@ -144,6 +145,11 @@ function requestBody(config: OpenAiConfig, images: string[], text: string | null
 }
 
 async function post(config: OpenAiConfig, deps: OpenAiDeps, body: unknown, signal: AbortSignal): Promise<Response> {
+  // Zugänge aus den Einstellungen dürfen keine internen Netze ansprechen, auch nicht über DNS
+  if (config.kind) {
+    const grund = await endpointAllowedAtFetch(config.endpoint, process.env.BETTER_AUTH_URL);
+    if (grund) throw new ExtractionError(grund, "endpunkt-intern");
+  }
   const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
   if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;
   const endpoint = new URL(config.endpoint);
@@ -230,35 +236,39 @@ function decoded(value: string): string {
 async function httpError(config: OpenAiConfig, response: Response): Promise<ExtractionError> {
   const status = response.status;
   const reason = `http-${status}`;
+  // Ein Zugang aus den Einstellungen kennt die Umgebungsvariablen des Servers nicht; die Meldung muss dorthin führen
+  const wo = (umgebung: string, einstellungen: string) => (config.kind ? einstellungen : umgebung);
   if (status >= 300 && status < 400) {
     return new ExtractionError(
-      `Der KI-Dienst unter ${publicEndpoint(config.endpoint)} leitet auf eine andere Adresse um. Haben folgt keinen Umleitungen, damit Belege nur an die eingerichtete Adresse gehen. Bitte EXTRACTION_BASE_URL auf die richtige Adresse setzen.`,
+      `Der KI-Dienst unter ${publicEndpoint(config.endpoint)} leitet auf eine andere Adresse um. Haben folgt keinen Umleitungen, damit Belege nur an die eingerichtete Adresse gehen. Bitte ${wo("EXTRACTION_BASE_URL auf die richtige Adresse setzen", "in den Einstellungen › KI-Assistenten und API die richtige Adresse eintragen")}.`,
       "umleitung",
     );
   }
   if (status === 401 || status === 403) {
     return new ExtractionError(
       config.apiKey
-        ? "Der KI-Dienst hat den Schlüssel abgelehnt. Bitte EXTRACTION_API_KEY prüfen."
-        : "Der KI-Dienst verlangt einen Schlüssel. Bitte EXTRACTION_API_KEY setzen.",
+        ? `Der KI-Dienst hat den Schlüssel abgelehnt. Bitte ${wo("EXTRACTION_API_KEY prüfen", "in den Einstellungen › KI-Assistenten und API prüfen")}.`
+        : `Der KI-Dienst verlangt einen Schlüssel. Bitte ${wo("EXTRACTION_API_KEY setzen", "in den Einstellungen › KI-Assistenten und API eintragen")}.`,
       reason,
     );
   }
   if (status === 404) {
     return new ExtractionError(
-      `Der KI-Dienst kennt das Modell „${config.model}“ oder den Pfad ${publicEndpoint(config.endpoint)} nicht. Bitte EXTRACTION_MODEL und EXTRACTION_BASE_URL (meist mit /v1 am Ende) prüfen.`,
+      `Der KI-Dienst kennt das Modell „${config.model}“ oder den Pfad ${publicEndpoint(config.endpoint)} nicht. Bitte ${wo("EXTRACTION_MODEL und EXTRACTION_BASE_URL (meist mit /v1 am Ende) prüfen", "in den Einstellungen › KI-Assistenten und API Modell und Adresse prüfen")}.`,
       reason,
     );
   }
-  const detail = await serverMessage(config, response);
+  // Bei Zugängen aus den Einstellungen keine Upstream-Antwort und keinen Status zurückspiegeln (Status-Orakel)
+  const detail = config.kind ? null : await serverMessage(config, response);
+  const statusText = config.kind ? "" : ` (HTTP ${status})`;
   if (status === 400 || status === 413 || status === 422) {
     return new ExtractionError(
-      `Der KI-Dienst konnte den Beleg nicht verarbeiten (HTTP ${status}). Kann das Modell „${config.model}“ Bilder lesen (Vision-Modell)?${detail ? ` Meldung: ${detail}` : ""}`,
+      `Der KI-Dienst konnte den Beleg nicht verarbeiten${statusText}. Kann das Modell „${config.model}“ Bilder lesen (Vision-Modell)?${detail ? ` Meldung: ${detail}` : ""}`,
       reason,
     );
   }
   if (status === 429) return new ExtractionError("Der KI-Dienst ist gerade ausgelastet. Bitte später erneut auslesen.", reason);
-  return new ExtractionError(`Fehler des KI-Dienstes (HTTP ${status}).${detail ? ` Meldung: ${detail}` : ""}`, reason);
+  return new ExtractionError(`Fehler des KI-Dienstes${statusText}.${detail ? ` Meldung: ${detail}` : ""}`, reason);
 }
 
 const completionSchema = z.object({
