@@ -198,7 +198,7 @@ test("Archiv: 100 MB hinter einem Proxy mit Grenze 100 MB, keine Anfrage über d
     const teile = fileURLToPath(new URL("../test-results/e2e-belege-bb-import/teil-uploads", import.meta.url));
     const ablage = () => (existsSync(teile) ? readdirSync(teile) : []);
     const vorher = ablage();
-    await gehe(page, "/archiv");
+    await gehe(page, "/archiv?ansicht=dateien");
     await page.getByRole("combobox", { name: "Art" }).selectOption("sonstiges");
     await page.getByRole("textbox", { name: "Geschäftsjahr" }).fill("2023");
     await page.getByLabel("Dateien für das Archiv").setInputFiles(datei);
