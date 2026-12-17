@@ -41,7 +41,7 @@ export function outgoingTaxIssues(
   }
   const place = details?.foreignPlace;
   // Nur der ausdrücklich erfasste tatsächliche Ort zählt hier, niemals die Anschrift des Kunden.
-  const territory = vatTerritory(place?.country, place?.postalCode);
+  const territory = vatTerritory(place?.country, place?.postalCode, place?.vatTerritory);
   const euForeignPlace = place && place.country !== inland && inEuVatArea(place.country) && !territory;
   const foreignConfirmed = Boolean(
     place && /^[A-Z]{2}$/.test(place.country) && (place.country !== inland || (treatment === "drittland" && territory)) && place.noForeignVat,
