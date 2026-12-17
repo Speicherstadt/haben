@@ -102,7 +102,7 @@ export const DURCHLAEUFE = {
   "rechnungen-positionen": 73,
   // Mehrere Betriebe eines Einzelunternehmers (#484): Rechtsform und Betriebe sind ab der ersten Buchung Sache der Firma, deshalb eigene Firma
   betriebe: 74,
-  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote und gmbh (das nur noch einrichtet),
+  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote (zweimal) und gmbh (das nur noch einrichtet),
   // damit keiner allein seinen Teil bestimmt (e2e/dauern.ts)
   "belege-steuern-positionen": 75,
   "belege-steuern-vorsteuer": 76,
@@ -111,6 +111,7 @@ export const DURCHLAEUFE = {
   "gmbh-buchhaltung": 79,
   "gmbh-lohn": 80,
   "belege-steuern-fremdwaehrung": 81,
+  "rechnungen-editor": 82,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -137,6 +138,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
+  "rechnungen-editor": "rechnungen",
   "gmbh-buchhaltung": "gmbh",
   "gmbh-lohn": "gmbh",
 };
@@ -226,8 +228,10 @@ export const TEILE = {
     "etsy-abruf",
     "rechnungen-positionen",
   ],
-  // Importe und Durchläufe ohne Abzug
+  // Importe, Durchläufe ohne Abzug und ein Abschnitt aus „rechnungen“
   importe: [
+    "rechnungen",
+    "rechnungen-editor",
     "rueckfragen",
     "steuerbefreiung",
     "bb-import",
