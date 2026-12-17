@@ -29,9 +29,11 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
   });
 
   it.each([2, 3])("meldet bei %i Seiten nur tatsächlich abgeschnittene Seiten", async (anzahl) => {
+    const info = vi.spyOn(pdfDienst().leser, "info");
     const { pages, truncated } = await pdfToPageImages(textPdf(["A", "B", "C"].slice(0, anzahl)), 2, 160);
     expect(pages).toHaveLength(2);
     expect(truncated).toBe(anzahl > 2);
+    expect(info).not.toHaveBeenCalled();
     for (const page of pages) pruefePng(page, 113, 160);
   });
 
@@ -55,10 +57,10 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
         return textPdf(["Davor"]);
       },
     });
-    const info = vi.spyOn(leser, "info");
+    const zaehlen = vi.spyOn(leser, "pageCount");
     const bild = vi.spyOn(leser, "pageImage");
     const lauf = pdfToPageImages(textPdf(["Test"]), 1);
-    const laden = vi.spyOn(info.mock.calls[0]![0], "load");
+    const laden = vi.spyOn(zaehlen.mock.calls[0]![0], "load");
     zeitlimit.abort();
     try {
       await expect(lauf).rejects.toMatchObject({ reason: "pdf-zeitueberschreitung" });
@@ -77,7 +79,7 @@ describe("PDF in Seitenbilder für die KI-Auslesung", () => {
   });
 
   it("bittet bei voller Warteschlange um einen späteren Versuch", async () => {
-    vi.spyOn(pdfDienst().leser, "info").mockRejectedValueOnce(new PdfError("busy"));
+    vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(new PdfError("busy"));
     await expect(pdfToPageImages(textPdf(["Rechnung"]), 1)).rejects.toMatchObject({
       reason: "pdf-ausgelastet",
       message: expect.stringMatching(/später erneut/),

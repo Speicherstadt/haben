@@ -26,7 +26,7 @@ function seitentext(seite: PageText): string {
 export const pdfVolltext: PdfZuVolltext = async (pdf) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (leser, quelle, signal) => {
-      const { pages } = await leser.info(quelle, { signal });
+      const pages = await leser.pageCount(quelle, { signal });
       const teile: string[] = [];
       // let: Das Bytebudget gilt über alle Seiten, ohne den ganzen Text im Speicher zu sammeln.
       let rest = MAX_BYTES;

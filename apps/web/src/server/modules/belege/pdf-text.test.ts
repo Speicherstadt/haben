@@ -27,10 +27,12 @@ describe("PDF-Zeilen für die Erkennung eigener Rechnungen", () => {
   });
 
   it("zählt leere Seiten mit und liest höchstens fünf Seiten", async () => {
+    const info = vi.spyOn(pdfDienst().leser, "info");
     const read = vi.spyOn(pdfDienst().leser, "pageText");
     const lines = await pdfTextLines(textPdf(["", "", "", "", "Fünf", "Sechs"]));
     expect(lines).toEqual([expect.objectContaining({ page: 5, text: "Fünf" })]);
     expect(read.mock.calls.map(([, page]) => page)).toEqual([1, 2, 3, 4, 5]);
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("bricht die Erkennung einer eigenen Rechnung auch während der ersten Textabfrage ab", async () => {
