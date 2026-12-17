@@ -1,4 +1,5 @@
 import { formatDecimal, formatEuro } from "@haben/core";
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AccountingTypeDecision } from "../../../components/archiv/AccountingTypeDecision.tsx";
@@ -17,7 +18,7 @@ import { NewTabLink } from "../../../components/NewTabLink.tsx";
 export const Route = createFileRoute("/_app/archiv/beleg/$id")({
   loader: ({ params }) => getLegacyVoucher({ data: { id: params.id } }),
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.voucher.number || "Beleg"} · Archiv · Haben` }],
+    meta: [{ title: tabTitel(`${loaderData?.voucher.number || "Beleg"} · Archiv`) }],
     links: [{ rel: "stylesheet", href: styles }],
   }),
   component: LegacyVoucherPage,

@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { describeExchangeRate, discountFromColumns, formatExchangeRate, istTabellenkurs, type UnitLabel } from "@haben/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
@@ -11,7 +12,7 @@ import { FinalInvoice } from "./-rechnung-festgeschrieben.tsx";
 export const Route = createFileRoute("/_app/rechnungen/$id")({
   loader: ({ params }) => getInvoiceDetail({ data: params.id }),
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.invoice.number ? `Rechnung ${loaderData.invoice.number}` : "Rechnungsentwurf"} · Haben` }],
+    meta: [{ title: tabTitel(loaderData?.invoice.number ? `Rechnung ${loaderData.invoice.number}` : "Rechnungsentwurf") }],
   }),
   component: InvoicePage,
 });
@@ -29,36 +30,17 @@ function InvoicePage() {
           // nach dem Speichern mit den gespeicherten Werten neu aufsetzen, auch in derselben Sekunde (#1804)
           key={invoice.updatedAt.toISOString()}
           action={draftAction}
-          id={invoice.id}
-          version={data.version}
+          kontext={data.kontext}
+          entwurf={{
+            id: invoice.id,
+            version: data.version,
+            issues: data.issues,
+            corrects: data.corrects,
+            replaces: data.replaces,
+            correctionBasis: data.correctionBasis,
+          }}
           kind={invoice.kind}
           initial={draftInitial(data, invoice)}
-          contacts={data.contacts}
-          seller={data.company}
-          sellerIssues={data.sellerIssues}
-          letterIssues={data.letterIssues}
-          issues={data.issues}
-          numberCounters={data.numberCounters}
-          numberRunning={data.numberRunning}
-          numberPerCustomer={data.numberPerCustomer}
-          numberFormat={data.numberFormat}
-          lastFinalized={data.lastFinalized}
-          corrects={data.corrects}
-          replaces={data.replaces}
-          bundesland={data.bundesland}
-          kleinunternehmer={data.kleinunternehmer}
-          kleinunternehmerStand={data.kleinunternehmerStand}
-          companySkonto={data.companySkonto}
-          mandates={data.mandates}
-          contactPersons={data.contactPersons}
-          bankverbindungen={data.bankverbindungen}
-          standardIban={data.standardIban}
-          articles={data.articles}
-          units={data.units}
-          textBlocks={data.textBlocks}
-          abschlaege={data.abschlaege}
-          quotes={data.quotes}
-          tageskurs={data.tageskurs}
           rateInfo={
             invoice.exchangeRate ? describeExchangeRate(invoice.currency, invoice.exchangeRate, invoice.exchangeRateSource, invoice.exchangeRateDate) : null
           }
@@ -67,7 +49,6 @@ function InvoicePage() {
           )}
           // Bei älteren Korrekturentwürfen bleiben übernommene Abzüge außerhalb der Grundlage des Gesamtrabatts
           keptDeductions={keptDeductions(data, invoice)}
-          correctionBasis={data.correctionBasis}
         />
         <Leistungsnachweis data={data} />
       </>
@@ -117,7 +98,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     deducts: [
       ...new Set([
         ...data.lines.flatMap((line) => (line.deductionOf ? [line.deductionOf] : [])),
-        ...(invoice.variant === "schluss" && invoice.quoteId ? data.abschlaege.filter((a) => a.quoteId === invoice.quoteId).map((a) => a.id) : []),
+        ...(invoice.variant === "schluss" && invoice.quoteId ? data.kontext.abschlaege.filter((a) => a.quoteId === invoice.quoteId).map((a) => a.id) : []),
       ]),
     ],
     quoteId: invoice.quoteId,

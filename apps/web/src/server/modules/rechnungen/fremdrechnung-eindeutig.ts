@@ -54,7 +54,7 @@ export function eindeutigeAngaben(
 ): { angaben: ForeignInvoiceInput } | { grund: string } {
   if (read === null) return { grund: "Das PDF enthält keine E-Rechnung." };
   if (read === "unlesbar") return { grund: "Die E-Rechnung im PDF lässt sich nicht lesen." };
-  if (proposal.cancels || read.invoice.isCreditNote) return { grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln." };
+  if (proposal.cancels || proposal.vorStart || read.invoice.isCreditNote) return { grund: "Ein Storno oder eine Rechnungskorrektur übernimmst du einzeln." };
   if (proposal.warnings.length > 0) return { grund: proposal.warnings.join(" ") };
   if (!proposal.contactId) {
     return {

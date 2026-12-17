@@ -95,15 +95,15 @@ Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferant
 
 ### Kontoumsätze
 
-Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
+Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
 
 ### Zeiteinträge {#zeiteintraege}
 
-Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
+Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Haben zwei Zeilen einer Datei dieselbe Kennung (etwa gleiche Zeit mit anderer `Aufgabe` oder `Dienstleistung`), bekommt die zweite und jede weitere Zeile eine laufende Nummer angehängt (`…-2`, `…-3`), und der Testlauf nennt ihre Zahl; ein zweiter Import trifft dieselben Einträge wieder. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
 
 ### Artikel {#artikel}
 
-Aus `Waren_oder_Dienstleistungen.csv`: Bezeichnung, Artikelnummer, Beschreibung, Netto-Preis, Einheit (`Stunde` → `Std.`, `1`/leer → `Stk.`), Steuersatz 0/7/19 %. Vorhandene Artikel mit gleicher Nummer (sonst gleicher Bezeichnung) bleiben unverändert.
+Aus `Waren_oder_Dienstleistungen.csv`: Bezeichnung, Artikelnummer, Beschreibung, Netto-Preis, Einheit (`Stunde` → `Std.`, `1`/leer → `Stk.`), Steuersatz 0/7/19 % (auch als Anteil: `0.19`, `0.07`, `0`). Der Testlauf nennt nicht übernehmbare Artikel mit Grund. Vorhandene Artikel mit gleicher Nummer (sonst gleicher Bezeichnung) bleiben unverändert.
 
 ### Angebote und Lieferscheine {#auftraege}
 

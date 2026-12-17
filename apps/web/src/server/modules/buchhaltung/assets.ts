@@ -24,9 +24,9 @@ import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
-import { elektroIssues, methodValues, privateUseRateIssues, switchToLinearProblem } from "./asset-methoden.ts";
+import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
-import { privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
+import { privateUseIssues, privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, sameWithdrawal, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -176,6 +176,7 @@ export async function getAsset(id: string) {
     asset,
     schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
+    privateUseDate: asset.documentId && asset.kind === "kfz" ? await privateUseAcquisitionDate(db, asset) : null,
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
     kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
@@ -203,7 +204,7 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
   const plan = scheduleInput({ ...values, openingEntryId: null } as Asset);
-  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseRateIssues(values)];
+  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseIssues(values)];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;
@@ -291,9 +292,9 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
   });
 }
 
-/** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
-async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
-  if (!asset.documentId || !asset.privateUse || asset.privateUse.vehicle === "fahrrad" || asset.privateUse.drive !== "elektro") {
+/** Für Preisgrenze und Batterieabschlag zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
+async function privateUseAcquisitionDate(tx: Db | Tx, asset: Asset): Promise<string> {
+  if (!asset.documentId || asset.kind !== "kfz") {
     return asset.acquisitionDate;
   }
   const [doc] = await tx
@@ -319,8 +320,8 @@ async function validateUpdatedAsset(tx: Tx, next: Asset, rechtsform: Company["re
   const bookInput = { ...scheduleInput(next, handelsplan ? 0 : iab), specialDepreciation: handelsplan ? undefined : next.specialDepreciation };
   // Gesperrte Altdaten dürfen eine Änderung der Bezeichnung oder des Abgangs nicht verhindern.
   const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-  const rateIssues = booked ? [] : privateUseRateIssues(next, await privateUseAcquisitionDate(tx, next));
-  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...rateIssues];
+  const useIssues = booked ? [] : privateUseIssues(next, await privateUseAcquisitionDate(tx, next));
+  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...useIssues];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
 }
 

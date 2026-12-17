@@ -74,7 +74,7 @@ function webServer(durchlauf?: Durchlauf) {
       HABEN_SCHEDULER: "off",
       HABEN_CSP: !durchlauf && process.env.E2E_SERVER_COMMAND ? "enforce" : "report-only",
       HABEN_UPDATE_CHECK: "off",
-      E2E_BMF_STUB: durchlauf === "belege-steuern-bank" ? "1" : "",
+      E2E_BMF_STUB: durchlauf === "belege-steuern-fremdwaehrung" ? "1" : "",
       // muss zu SETUP_CODE in e2e/app.spec.ts passen
       HABEN_SETUP_CODE: "e2e-einrichtungscode",
       // Vorlage und Schriften für das Rechnungs-PDF; der gebaute Server findet sie sonst nicht
@@ -136,6 +136,7 @@ function webServer(durchlauf?: Durchlauf) {
       // Firma wechseln (#504) nur im Durchlauf „firmen“: diese Instanz und zwei andere
       HABEN_FIRMEN: durchlauf === "firmen" ? habenFirmen(serverURL) : "",
       // Betreiber-Angaben (#949) nur im Durchlauf „firmen“, dem einer gehosteten Instanz; sonst wie ohne die Variablen
+      HABEN_BETREIBER_DIR: "",
       HABEN_BETREIBER_NAME: durchlauf === "firmen" ? BETREIBER.name : "",
       HABEN_BETREIBER_SUPPORT_URL: durchlauf === "firmen" ? BETREIBER.support : "",
       HABEN_BETREIBER_IMPRESSUM_URL: durchlauf === "firmen" ? BETREIBER.impressum : "",
@@ -231,10 +232,12 @@ const projekte = [
     testMatch: [
       "elster-helfer.spec.ts",
       "elster-helfer-erweiterung.spec.ts",
+      "keep-alive.spec.ts",
       "langsame-anfrage.spec.ts",
       "beenden.spec.ts",
       "doku-startseite.spec.ts",
       "datenbankrolle.spec.ts",
+      "design-variablen.spec.ts",
       "felder-fehler.spec.ts",
       "knoepfe.spec.ts",
       "navigation-kontrast.spec.ts",
@@ -260,7 +263,8 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // Der Wächter über die Dauer je Projekt prüft nur mit E2E_DAUER_PRUEFEN=1 (e2e/dauern.ts)
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }], ["./e2e/dauer-reporter.ts"]] : "list",
   use: {
     baseURL,
     locale: "de-DE",

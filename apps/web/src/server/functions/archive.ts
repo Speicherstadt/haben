@@ -58,6 +58,7 @@ import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewB
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
+import { archivQuoteWork } from "../modules/archiv/index.ts";
 import { UserError } from "../errors.ts";
 import { detailId, yearSchema } from "./schemas.ts";
 
@@ -370,7 +371,7 @@ export const getOrderDocument = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const detail = await orderDocumentDetail(data.id);
     if (!detail) throw notFound();
-    return detail;
+    return { ...detail, quoteWork: detail.document.kind === "AN" ? await archivQuoteWork(data.id) : null };
   });
 
 export const uploadOrderPdf = createServerFn({ method: "POST" })

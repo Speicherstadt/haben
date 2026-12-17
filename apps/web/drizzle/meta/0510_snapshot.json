@@ -1,6 +1,6 @@
 {
-  "id": "e7f22d9e-59e8-4949-a60d-294bc12e657e",
-  "prevId": "59b1aef2-519f-49fc-823e-ea43dad5a002",
+  "id": "083530b7-282a-4f7d-8e42-9e1074fd295f",
+  "prevId": "2bd43ead-d76b-4bfc-92fe-14752e23edc6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4476,6 +4476,106 @@
       },
       "isRLSEnabled": false
     },
+    "public.betriebe": {
+      "name": "betriebe",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "einkunftsart": {
+          "name": "einkunftsart",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_fallback": {
+          "name": "is_fallback",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "betriebe_name_key": {
+          "name": "betriebe_name_key",
+          "columns": [
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "betriebe_is_fallback_key": {
+          "name": "betriebe_is_fallback_key",
+          "columns": [
+            {
+              "expression": "is_fallback",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"betriebe\".\"is_fallback\"",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "betriebe_name": {
+          "name": "betriebe_name",
+          "value": "length(btrim(\"betriebe\".\"name\")) between 1 and 80"
+        },
+        "betriebe_einkunftsart": {
+          "name": "betriebe_einkunftsart",
+          "value": "\"betriebe\".\"einkunftsart\" is null or \"betriebe\".\"einkunftsart\" in ('gewerbe', 'selbstaendig')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.cash_entries": {
       "name": "cash_entries",
       "schema": "",
@@ -5183,6 +5283,13 @@
           "notNull": true,
           "default": false
         },
+        "mehrere_betriebe": {
+          "name": "mehrere_betriebe",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "elster_datenschutz_at": {
           "name": "elster_datenschutz_at",
           "type": "timestamp with time zone",
@@ -5761,12 +5868,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "papierkram_id": {
-          "name": "papierkram_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "debitor_nr": {
           "name": "debitor_nr",
           "type": "integer",
@@ -6001,13 +6102,6 @@
           ],
           "nullsNotDistinct": false
         },
-        "contacts_papierkram_id_unique": {
-          "name": "contacts_papierkram_id_unique",
-          "columns": [
-            "papierkram_id"
-          ],
-          "nullsNotDistinct": false
-        },
         "contacts_debitor_nr_unique": {
           "name": "contacts_debitor_nr_unique",
           "columns": [
@@ -6103,6 +6197,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "betrieb_id": {
+          "name": "betrieb_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -6153,7 +6253,21 @@
           "concurrently": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "cost_centers_betrieb_id_betriebe_id_fk": {
+          "name": "cost_centers_betrieb_id_betriebe_id_fk",
+          "tableFrom": "cost_centers",
+          "columnsFrom": [
+            "betrieb_id"
+          ],
+          "tableTo": "betriebe",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -6173,6 +6287,10 @@
         "cost_centers_sphaere": {
           "name": "cost_centers_sphaere",
           "value": "\"cost_centers\".\"sphaere\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and\n        \"cost_centers\".\"sphaere\" in ('ideell', 'vermoegensverwaltung', 'zweckbetrieb', 'wirtschaftlich', 'sammelposten') and\n        \"cost_centers\".\"sphaere\" = case\n        when \"cost_centers\".\"code\" = '1' then 'ideell'\n        when \"cost_centers\".\"code\" = '2' then 'vermoegensverwaltung'\n        when \"cost_centers\".\"code\" ~ '^3[1-9]?$' then 'zweckbetrieb'\n        when \"cost_centers\".\"code\" ~ '^4[1-9]?$' then 'wirtschaftlich'\n        when \"cost_centers\".\"code\" = '9' then 'sammelposten'\n        else \"cost_centers\".\"sphaere\" end)"
+        },
+        "cost_centers_betrieb": {
+          "name": "cost_centers_betrieb",
+          "value": "\"cost_centers\".\"betrieb_id\" is null or (\"cost_centers\".\"dimension\" = 'kost1' and \"cost_centers\".\"sphaere\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -18497,50 +18615,6 @@
         "own_accounts_name": {
           "name": "own_accounts_name",
           "value": "length(btrim(\"own_accounts\".\"name\")) between 1 and 80"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.papierkram_connection": {
-      "name": "papierkram_connection",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ciphertext": {
-          "name": "ciphertext",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "papierkram_connection_single_row": {
-          "name": "papierkram_connection_single_row",
-          "value": "\"papierkram_connection\".\"id\" = 1"
         }
       },
       "isRLSEnabled": false
