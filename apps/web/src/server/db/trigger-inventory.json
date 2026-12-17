@@ -2920,6 +2920,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.papierkram_connection",
+      "name": "papierkram_connection_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER papierkram_connection_audit AFTER INSERT OR DELETE OR UPDATE ON public.papierkram_connection FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.papierkram_connection",
+      "name": "papierkram_connection_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER papierkram_connection_no_truncate BEFORE TRUNCATE ON public.papierkram_connection FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.passkey",
       "name": "passkey_minimum",
       "enabled": "O",

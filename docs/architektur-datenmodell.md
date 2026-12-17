@@ -200,6 +200,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sevdesk_connection` | API-Token für sevDesk, verschlüsselt, mit Buchhaltungsversion | Audit ohne Chiffrat |
 | `fastbill_connection` | Login-E-Mail und API-Schlüssel für FastBill, der Schlüssel verschlüsselt, mit Stundengrenze des Tarifs | Audit ohne Chiffrat |
 | `moco_connection` | Subdomain und API-Schlüssel für MOCO, der Schlüssel verschlüsselt | Audit ohne Chiffrat |
+| `papierkram_connection` | Subdomain des Papierkram-Quellkontos und verschlüsselter API-Schlüssel | Audit ohne Chiffrat, TRUNCATE gesperrt |
 | `fastbill_receipts` | Ausgaben und Einnahmen, deren Beleg FastBill nur im Browser herausgibt, bis zum Archivieren: wartend, mit Datei aus dem Browser-Skript oder „ohne Beleg“ | kein Audit (Zwischenlager, Download-Links mit eigenem Schlüssel) |
 | `fastbill_recurring_templates` | Aus FastBill übernommene Vorlagen wiederkehrender Rechnungen: Antwort der API ohne Bankdaten, Hinweise zum Prüfen und die pausierte Vorlage in `recurring_invoices` | Audit, TRUNCATE gesperrt |
 | `moco_recurring_templates` | Aus MOCO übernommene wiederkehrende Zusatzleistungen: Antwort der API, Hinweise zum Prüfen und die pausierte Vorlage in `recurring_invoices`, die sich gebündelte Zusatzleistungen teilen | Audit, TRUNCATE gesperrt |
@@ -209,12 +210,12 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sevdesk_check_account_balances` | Stand je Zahlungskonto in sevDesk am Tag des Abrufs mit dem Konto (raw) | nur anhängen, Audit |
 | `bank_opening_balances` | Anfangsbestand eines Bankkontos zum Stichtag, von einer Person bestätigt oder festgelegt | nur anhängen, Audit |
 | `legacy_feed_entries` | Verlauf aus sevDesk: Notizen und Einträge des Systems je Objekt, mit unveränderter Antwort | nur anhängen, Audit, TRUNCATE gesperrt |
-| `legacy_bank_transactions` | Bankumsätze aus sevDesk, alle Konten, auch ohne Zuordnung, mit unveränderter Antwort | nur anhängen, Audit |
-| `legacy_voucher_payments` | Belegte Einzelzahlungen aus sevDesk oder lokalen Paketen mit Datum, Betrag, Konto und Herkunft | nur anhängen, Audit |
+| `legacy_bank_transactions` | Bankumsätze aus sevDesk und Papierkram (API oder Jahres-ZIP), auch ohne Zuordnung, mit unveränderter Quellantwort | nur anhängen, Audit |
+| `legacy_voucher_payments` | Belegte Einzelzahlungen aus sevDesk, lokalen Paketen oder Papierkram-Jahres-ZIPs mit Datum, Betrag, Konto und Herkunft | nur anhängen, Audit |
 | `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen und eigene Kontaktfelder | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_types` | Kontostamm der Buchungskonten aus sevDesk, unverändert | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_type_decisions` | Kontoart einer sevDesk-Gutschrift auf ein Buchungskonto, von Hand festgelegt (Erlös- oder Aufwandskonto) | nur anhängen, Audit, TRUNCATE gesperrt |
-| `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, Angebote und Lieferscheine aus dem Papierkram-Jahres-ZIP, mit Positionen bzw. Quelldaten | nur anhängen, Audit |
+| `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, Angebote aus der Papierkram-API sowie Angebote und Lieferscheine aus dem Papierkram-Jahres-ZIP | nur anhängen, Audit |
 | `legacy_order_pdf_attempts` | Vorher-/Nachher-Quellantworten und Ergebnis automatischer Auftrags-PDF-Abrufe mit Buchhaltungsversion | nur anhängen, Audit |
 | `legacy_order_files` | Automatisch abgerufene oder manuell nachgereichte Original-PDFs zu Auftragsdokumenten mit Prüfsumme und Zeitpunkt | nur anhängen, Audit |
 | `legacy_quote_decisions` | In Haben erfasste Annahme oder Ablehnung eines lokal importierten Angebots | nur anhängen, Audit, TRUNCATE gesperrt |

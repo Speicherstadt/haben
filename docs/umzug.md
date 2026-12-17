@@ -18,7 +18,7 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 | BuchhaltungsButler | Exportdateien mit Testlauf | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
 | Accountable | DATEV-Export mit Originaldokumenten | [Umzug aus Accountable](accountable.md) |
 | WISO EÜR & Kasse | Buchungs-CSV, Listen per CSV-Import | [Umzug aus WISO](wiso.md) |
-| Papierkram | Jahres-ZIP (CSV, PDFs; optional Zeiten, Artikel, Kontoumsätze) | [Umzug aus Papierkram](papierkram.md) |
+| Papierkram | Jahres-ZIP (CSV, PDFs; optional Zeiten, Artikel, Kontoumsätze) oder API (Kontakte, Belege, Angebote, Kontoumsätze) | [Umzug aus Papierkram](papierkram.md) |
 | eigener Exportadapter | geprüftes JSON-Paket über die Betreiber-CLI | [Belegimport](belegimport.md) |
 
 <img src="screenshot-archiv.png" alt="Seite Archiv mit den Schritten des Umzugs und dem Abgleich je Geschäftsjahr" width="900">

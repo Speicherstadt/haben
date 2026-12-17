@@ -3694,8 +3694,22 @@
     {
       "idx": 527,
       "version": "7",
-      "when": 1797506667666,
-      "tag": "0527_belegsuche_suchform",
+      "when": 1797507030763,
+      "tag": "0527_papierkram_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 528,
+      "version": "7",
+      "when": 1797507048993,
+      "tag": "0528_papierkram_api_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1797507048994,
+      "tag": "0529_belegsuche_suchform",
       "breakpoints": true
     }
   ]

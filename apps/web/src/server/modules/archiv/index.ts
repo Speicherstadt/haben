@@ -64,6 +64,15 @@ export {
   saveMocoKey,
   startMocoImport,
 } from "./moco.ts";
+export {
+  cancelPapierkramImport,
+  latestPapierkramImport,
+  papierkramMigration,
+  removePapierkramKey,
+  savePapierkramKey,
+  startPapierkramImport,
+} from "./papierkram.ts";
+export { attachPapierkramOriginal } from "./papierkram-originale.ts";
 export { fastbillArticlesCsv } from "./fastbill-artikel.ts";
 export { fastbillDatevYears } from "./fastbill-datev.ts";
 export { archiveUploads } from "./archiv-upload.ts";
