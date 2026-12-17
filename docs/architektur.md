@@ -68,7 +68,13 @@ Hier steht, wofür jedes Paket und jedes Modul zuständig ist und wo seine Grenz
 
 Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-security`, `@speicherstadt/auth-baseline` (Mindestwerte der Anmeldung), `@speicherstadt/mail` (TLS-Pflicht für SMTP und IMAP) und `@speicherstadt/mcp` (MCP-Endpunkt mit `Origin`-Prüfung).
 
-**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Regeln an genau einer Stelle: `apps/web/src/lib/land.ts` exportiert `land: Land` (Typ `Land` und Standard `LAND_DE` in `packages/core/src/laenderpaket.ts`). In Haben entspricht `land` dem Standard `LAND_DE`; der Fork überschreibt dort die gewünschten Felder über `{ ...LAND_DE, ... }` aus seinem Länderpaket. Bisher geht das für das Kilometergeld der Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)); jede weitere Nahtstelle kommt als Feld in `Land` dazu.
+**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Vorgaben an genau einer Stelle: `apps/web/src/lib/land.ts` exportiert `land: Land` (Typ `Land` und Standard `LAND_DE` in `packages/core/src/laenderpaket.ts`). In Haben ist das `LAND_DE`; der Fork überschreibt dort Felder über `{ ...LAND_DE, ... }`. Österreichische Werte und Regeln liegen nur in Haben AT.
+
+- `inland`: Ländercode der Installation ([ISO 3166-1](https://www.iso.org/iso-3166-country-codes.html)). Mit ihm vergleichen die Prüfungen der Ausgangsbelege Kundenland und Leistungsort (`treatmentIssues`, `outgoingTaxIssues` verlangen ihn), die Shop-Anbindung das Land der Store-Gesellschaft. Er ist die Vorgabe für neue Kontakte (Formular, REST) und Lieferanschriften und das Ausstellerland (BT-40) neuer Belege; die E-Rechnung prüft gegen dieses Ausstellerland, und eine Anschrift dort bekommt keine Länderzeile. Festgeschriebene Belege behalten ihr Land. CSV- und DATEV-Import und der SQL-Default von `contacts.land` bleiben bei `DE`.
+- `firmenPlz` und `eigeneUstId`: Format der PLZ beider Firmenanschriften und der eigenen USt-IdNr. für Formular und Server ([Firmendaten](einrichtung.md#firmendaten)).
+- `kilometergeld`: Vorgaben für Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)).
+
+Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu `Land`.
 
 ### apps/elster-helfer
 
@@ -101,11 +107,12 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | --- | --- |
 | `zugang` | Zugänge anderer Personen: Einladungen, Links für ein neues Passwort, Konten mit Rolle sperren und entfernen |
 | `eigene-seiten` | Eigene Menüeinträge, die eine Seite außerhalb von Haben zeigen, mit Prüfung der Adresse |
+| `abrufprotokoll` | Verlauf der Abrufe von Banken und Zahlungsdienstleistern, Stores, Marktplätzen und Wechselkursen: je Lauf eine Zeile, nur anhängbar (#2874) |
 | `stammdaten` | Firmendaten mit Versteuerung und Kleinunternehmer je Jahr, Kontakte, Artikel, Einheiten, SEPA-Mandate, Bestätigung von USt-IdNrn. beim BZSt |
 | `eigene-konten` | Eigene Sachkonten, die wie ihre Elternkategorie zählen (#270) |
 | `kostenstellen` | Eigene Kostenstellen für KOST1 und KOST2 (#313) |
 | `elster` | Zugang, Zertifikat und PIN, Sendesperre und Protokoll jeder Übermittlung (ELSTER-Gateway, siehe [unten](#elster-gateway)) |
-| `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen und der Befehl `haben status` im Image; schreibt keine Tabellen |
+| `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen und die Befehle `haben status` und `haben eric pruefen` im Image; schreibt keine Tabellen |
 | `mail` | Versand über SMTP oder Microsoft Graph mit Protokoll und Vorlagen |
 | `buchhaltung` | Hauptbuch (`ledger`, einziger Schreiber des Journals), Gegenbuchungen, Anlagenverzeichnis und AfA, Pauschalen, manuelle Buchungen und Eröffnungen |
 | `rechnungen` | Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen, Anhänge, Nummernkreise, E-Rechnung und Versand; dazu lesend der Zahlungsstand einer Rechnung |
@@ -147,7 +154,9 @@ Braucht ein Modul etwas von einem Modul über sich, gehört der Code woanders hi
 
 ## Firmendaten und Steuerstatus
 
-`company.firmendaten_gespeichert_at` setzt ausschließlich `saveCompany` bei jeder bewussten Speicherung, mit der Datenbankzeit. Verwaltungsupdates lassen die Kennzeichnung stehen. `kleinunternehmerStand` erkennt eine technische Erstanlage am leeren Marker; `loadCompany(tx)` behält den Akteur des Aufrufers. Nur bei alten Snapshots ohne Marker dienen Akteur und leerer Name zum Erkennen der damaligen technischen Vorgabe. Bewusst bestätigte Regelbesteuerung, bereits verwendete Vorgaben, benannte Altprofile und echte spätere Steuerwechsel bleiben erhalten.
+`saveCompany` setzt bei jeder bewussten Speicherung `company.firmendaten_gespeichert_at` auf die Datenbankzeit. Verwaltungsupdates lassen den Wert stehen. Die technische Erstanlage ohne Bestätigung zählt erst, wenn die Firma schon vor der Einrichtung unter der Vorgabe gebucht, festgeschrieben oder gemeldet hat. Nur beim Übernehmen alter Protokolleinträge ohne diese Spalte dienen Akteur und leerer Name zum Erkennen der Vorgabe.
+
+Der Trigger auf `company` hält den ersten Stand und jeden Wechsel in `kleinunternehmer_changes` fest. Eine Berichtigung hängt er mit dem angegebenen Tag an. `kleinunternehmerStand` liest die Zeilen in Kettenfolge. Hat die Firma die Vorgabe vor der Einrichtung nie genutzt, zählt eine unbestätigte Neuanlage nach dem Löschen (`reset`) nur für die strengere Sperre der Datenbank. Was im betroffenen Zeitraum festgehalten ist, prüfen App und Trigger mit `haben_regelbesteuerung_festgehalten`.
 
 ## Datenmodell
 
@@ -192,11 +201,16 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
 - **Transaktion ausdrücklich weitergeben.** Lesefunktionen nehmen eine Verbindung an (`q: Db | Tx = db`, etwa `loadCompany(tx)`, `getInvoice(id, tx)`, `finalizeIssues(id, tx)`), Schreibfunktionen gibt es auch ohne eigene Transaktion (`insertDraft(tx, …)`). `withActor` öffnet immer eine neue Transaktion und tritt keiner offenen bei. Ein stilles Beitreten hätte die ELSTER-Sendesperre geändert: `underSendLock` im ELSTER-Gateway hält eine Transaktion nur für die Sperre, protokolliert wird bewusst auf anderen Verbindungen, damit ein späterer Fehler das Protokoll einer Echtübermittlung nicht zurückrollt.
 - **Ein Anwendungsfall, eine Transaktion.** Storno (Entwurf und Festschreiben) und Angebot zu Rechnung (Entwurf und Verknüpfung) laufen in einer Transaktion. Die Abschlagsrechnungen einer Schlussrechnung prüft Haben in der Transaktion, die den Entwurf speichert. Firmendaten speichert `saveCompany` in `auswertungen/settings-guard.ts` mit Prüfung der Sperren in derselben Transaktion; die Server Function ruft nur noch das auf.
 - **Reihenfolge der Sperren.** Immer Zeilen (`FOR UPDATE`, bei Rechnungen das Original vor einer Korrektur oder einem Storno), dann Nummernkreis, dann Hash-Kette, die mit dem ersten Audit-Eintrag kommt. Die Trigger aus `0065` nehmen sie in derselben Anweisung wie der Audit-Eintrag, die Reihenfolge bleibt also gleich. Wer Zeilen mit einem Fremdschlüssel auf eine Zeile anlegt, die er danach sperrt, sperrt sie vorher (siehe `cancelInvoice`), sonst verklemmen sich zwei gleichzeitige Aufrufe.
+    - Ist eine Kontosperre nötig, kommt sie zuerst. Dann sperrt Haben die betroffenen Umsätze nach ID (`lockTransactions` beim Zuordnen und Aufheben, `lockImportObservations` beim Import). Dazu gehören auch Umsätze, die sonst erst ein Fremdschlüssel oder der Trigger `allocations_check` beim Commit sperrt.
+    - Vor dem ersten Schreiben sperrt Haben die betroffenen Belege und Rechnungen. Bei mehreren solchen Zielen sperrt `lockPaymentTargets` zuerst die Belege, dann mit `lockInvoices` die Anzahlungen (auch die einer Schlussrechnung), die übrigen Bezugsrechnungen und Ziele ohne `correctsId` und zuletzt die darauf verweisenden Korrekturen und Stornos, jeweils nach ID. Die Rückgewährregel einer Korrektur ändert diese Reihenfolge nicht. Das gilt auch beim Aufheben. Bei einer Zahlung von Hand kommt die Zielsperre schon vor dem Anlegen des Umsatzes.
+    - Kann eine spätere Rechnungszahlung die IBAN eines Kunden ergänzen, sperrt Haben nach den Rechnungen auch die betroffenen Kontakte nach ID (`FOR NO KEY UPDATE`).
+    - Bei Aufteilungen und ihrer Aufhebung folgen die Umsatzsteuer-Voranmeldungen, die Darlehen und die ursprünglichen Überzahlungen, jeweils nach ID. Beim Buchen sperrt Haben danach bei Bedarf die Lohnzahlungen (`haben.lohnzahlung`) und zuletzt die Steuerrückstellung (`haben.steuerrueckstellung`), noch vor dem ersten Teil. Haben bucht die Teile in Eingabereihenfolge und ermittelt offene Beträge erst beim jeweiligen Teil.
+    - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
 
 ### Bankumsatz zuordnen
 
 1. `allocateTransaction` → `allocate` in `server/modules/bank/allocation.ts`, in einer Transaktion mit `withActor`.
-2. Der Umsatz wird mit `FOR UPDATE` gesperrt; Vorzeichen und offener Betrag werden geprüft, ebenso der offene Betrag der Rechnung bzw. des Belegs.
+2. Unter den Sperren prüft Haben Vorzeichen und offenen Betrag des Umsatzes sowie den offenen Betrag der Rechnung oder des Belegs.
 3. Haben liest die Firmendaten in der Transaktion (`openBooks`), bildet den Buchungssatz mit `@haben/core` (`invoicePaymentPosting`, `documentPaymentPosting` oder `directPosting`), legt die Zuordnung an und bucht über `ledger.post` auf den Buchungstag des Umsatzes.
 4. Der Trigger auf `allocations` prüft noch einmal, dass die Summe der Zuordnungen den Umsatz nicht übersteigt. Bei einem Zahlungseingang merkt sich Haben die IBAN des Kunden, falls noch keine hinterlegt ist.
 
@@ -207,10 +221,13 @@ Aufheben legt eine Gegenzeile und eine Gegenbuchung an, statt etwas zu löschen.
 Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
 
 - Dieselbe Datei wird nur einmal abgelegt; ein zweites Hochladen findet den vorhandenen Beleg.
-- Gelöscht wird eine Datei erst, wenn kein Datensatz sie mehr nutzt (`fileInUse` in `server/db/file-in-use.ts`), etwa beim Löschen eines ungebuchten Belegs oder eines Anhangs im Rechnungsentwurf. Entfernt wird sie nach dem Commit unter der Sperre auf ihren Hash und nach erneuter Prüfung (`removeFiles` in `server/datei-entfernen.ts`); was unter derselben Sperre abgelegt wird (`storeGeneratedPdf`, `storeAttachmentFile`), geht so auch bei gleichzeitigem Löschen nicht verloren.
+- Beim Löschen eines Belegs oder Anhangs entfernt `removeFiles` (`server/datei-entfernen.ts`) die Datei erst nach dem Commit, wenn sie weiterhin ungenutzt ist.
+- Vor jeder Löschung wartet `lockFileRemoval` auf beide Arten von Schreibern. Erzeugte PDFs und Anhänge sperren ihren Hash. Uploads und Importe halten mit `storeFile(bytes, tx)` bis zum Commit eine gemeinsame Sperre für beliebig viele Dateien.
 - Geschrieben wird atomar über eine temporäre Datei und `rename`, mit Dateirechten 0640.
 - Beim Lesen prüft Haben den Hash. Eine veränderte Datei fällt sofort auf („beschädigt“).
 - Einmal am Tag prüft der Scheduler jede Datei, auf die ein Datensatz verweist, gestreamt und nacheinander (`modules/auswertungen/file-integrity.ts` über `pruefenAlle` des GoBD-Kerns); das Ergebnis steht in `file_checks`. Welche Spalten auf Dateien verweisen, steht einmal in `FILE_REFERENCES` (`server/db/file-in-use.ts`); `fileInUse` und die Vollprüfung lesen von dort, `deploy/backup/pruefen` hat eine Kopie, die `pruefen.test.ts` vergleicht.
+- Mit `auflisten` aus dem GoBD-Kern zählt die Vollprüfung nach der Schonfrist verwaiste Dateien und temporäre Reste außerhalb von `DOCUMENTS_DIR/vorlagen`. Anzahl und Größe stehen getrennt von Integritätsbefunden in `file_checks`.
+- [`haben dateien-aufraeumen --loeschen`](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen) gleicht vor jeder Löschung die Dateispalten mit dem installierten Schema ab. Bei regulären Dateien prüft der Befehl unter beiden Sperren erneut die Verweise.
 - Den Dateityp erkennt Haben am Inhalt (PDF, JPEG, PNG, WebP, HEIC, XML), nicht an Endung oder Browserangabe.
 
 Mehrere Dateien lädt der Browser einzeln hoch, Dateien über 32 MiB in Teilen (`lib/teil-upload-transfer.ts`, #1301). Die Middleware an jeder Server Function schickt sie vorab an `/api/hochladen`; im Formular stehen nur Verweise. Beim Teilen-Menü übernimmt der Service Worker denselben Weg (`share-worker.ts`, gebaut als `/sw.js`), bevor die Anfrage das Gerät verlässt. Geweckt wird er nur für dieses Teilen, über statische Routen (`addRoutes`, Chromium); ohne sie hat er keinen `fetch`-Handler, und das Teilen geht in einer Anfrage. Der Server prüft die Teile und vor der Verarbeitung Größe und SHA-256 der vollständigen Datei. Die Funktion bekommt weiterhin dieselbe FormData, damit zusammengehörige Importdateien gemeinsam verarbeitet werden. Unfertige Uploads liegen unter `<DOCUMENTS_DIR>/teil-uploads/<id>`; der stündliche Scheduler entfernt sie nach 24 Stunden ohne neuen Teil (`upload_cleanup`).
@@ -301,7 +318,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Basiszinssatz der Bundesbank (`rechnungen/base-rate-job.ts`), nur mit „Basiszinssatz automatisch abrufen“ | höchstens einmal am Tag, bis das neue Halbjahr bestätigt ist | `system:basiszins` |
 | ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP oder Microsoft Graph), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
 | Textebene der PDFs für die Suche (`runDueTextebene`), als letzter Job | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
-| Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich bzw. wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
+| Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 
@@ -322,7 +339,9 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
   - Was erst ein späteres Format liest, bleibt an den Zeilen älterer Formate leer oder bei dem Wert, den das Format beim Anlegen festgehalten hat (`seal_formats.new_fields`, Standardwert von damals). Die Prüfung liest es über die Dokumentfunktion dieses Formats, also mit deren Zuordnung der Kindzeilen; das übersteht Umbenennen und Restore.
   - Siegel aus der Zeit davor sind Format 0: Ihr Dokument ist der Text, über den ihr Hash damals ging. Spalten, die nach dem Siegel und vor der Umstellung dazukamen, bleiben dort leer oder beim Standardwert, wie er bei der Umstellung stand.
   - Nur anhängbare Tabellen ohne Siegel vergleicht die Prüfung mit ihrem ersten Eintrag im Audit-Log nach dem Stichtag `audit_hash_since`.
-- **Nur Trigger schreiben.** Bei getrennten Rollen schreibt die App `audit_log`, `audit_chain`, `seals` und die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`) nur über die Trigger: Deren Funktionen laufen mit den Rechten ihres Eigentümers (`SECURITY DEFINER`, in den Compose-Vorlagen ein Superuser), die App-Anmeldung liest diese Tabellen nur und darf Triggerfunktionen nicht ausführen, also auch nicht an eigene Tabellen hängen. Die Funktionen mit `SECURITY DEFINER` darf auch ohne getrennte Rollen nur ihr Eigentümer ausführen. Jede Triggerfunktion hat den festen Suchpfad `public, pg_temp`, damit keine temporäre Tabelle einer Sitzung ihre Tabellen überdeckt.
+- **Jahresabschluss.** `haben_year_digest` prüft die Buchungen des Wirtschaftsjahres samt Zeilen gegen ihre Siegeldokumente. Für die Zeitgrenzen gelten dieselben Regeln wie für die Abschlusssperre. In der Reihenfolge Datum, ID gehen je Buchung ID, Siegelformat und SHA-256 des Dokuments in den Jahresprüfwert ein. Neue Abschlüsse speichern ihn mit dem Präfix `v1:` in `year_closings.digest`. Fehlt ein Dokument oder weicht eine Buchung ab, gilt der Abschluss als nicht intakt.
+    - Bei alten Abschlüssen bleibt `year_closings.digest` unverändert. Migration 0501 rechnet den bisherigen Prüfwert einmal über die Spalten nach. Nur wenn Anzahl und Prüfwert stimmen und der Dokumentabgleich gelingt, verknüpft sie den alten Wert im Audit-Log (`year_closing_digests`) mit dem neuen. Die Prüfung nimmt diese Bestätigung nur, wenn ihr Hash zu Inhalt und Kette passt. Ohne Bestätigung bleibt der Abschluss als fehlerhaft erkennbar.
+- **Nur Trigger schreiben.** Bei getrennten Rollen schreibt die App `audit_log`, `audit_chain`, `kleinunternehmer_changes`, `seals` und die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`) nur über die Trigger: Deren Funktionen laufen mit den Rechten ihres Eigentümers (`SECURITY DEFINER`, in den Compose-Vorlagen ein Superuser), die App-Anmeldung liest diese Tabellen nur und darf Triggerfunktionen nicht ausführen, also auch nicht an eigene Tabellen hängen. Die Funktionen mit `SECURITY DEFINER` darf auch ohne getrennte Rollen nur ihr Eigentümer ausführen. Jede Triggerfunktion hat den festen Suchpfad `public, pg_temp`, damit keine temporäre Tabelle einer Sitzung ihre Tabellen überdeckt.
 - **Prüfung** (`auswertungen/integrity.ts`, `file-integrity.ts`): rechnet Kette und Siegel nach, jedes Siegel aus seinem Dokument, gleicht die Tabellen mit dem Dokument ab (Befundart `abgleich`, getrennt vom gebrochenen Siegel) und vergleicht den Katalog lesend mit dem ausgelieferten Sollbestand aus frisch angewendeten Migrationen (`scripts/sollbestand/`): Triggerdefinitionen, Funktionsrümpfe samt Einstellungen und die Standardwerte der versiegelten Tabellen. Die Prüfsumme der Sperren geht über den Sollbestand ohne die eingebauten Funktionen von PostgreSQL; `bun scripts/sollbestand/pruefsumme.ts <datei>` rechnet sie nach. Dazu meldet sie:
     - zusätzliche Trigger auf `audit_log`, `audit_chain` und `seals`;
     - Triggerfunktionen mit `SECURITY DEFINER`, die eine andere Rolle als ihr Eigentümer ausführen darf;
@@ -333,7 +352,7 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
 Für Änderungen gilt:
 
 - Wer in einer Transaktion weitere Sperren nimmt (etwa die der Kasse), nimmt sie vor der ersten Änderung mit Audit-Eintrag; teure Arbeit (PDF, XML) gehört davor, sonst hält sie alle anderen Schreibvorgänge auf (siehe [Rechnung festschreiben](#rechnung-festschreiben)).
-- Eine Migration an einer versiegelten Tabelle steht zwischen `haben_migration_begin()` und `haben_migration_check()` und bricht ab, wenn sie einen neuen Befund erzeugt ([Migrationen](entwicklung.md#migrationen)). Umbenennen geht ohne Weiteres, außer an `journal_entries` und `journal_lines` (Prüfwert des Jahresabschlusses, [Versiegelte Tabellen ändern](entwicklung.md#versiegelte-tabellen-ändern)); wer eine Spalte umrechnet oder Daten festgeschriebener Zeilen ändert, bekommt den Abgleich als Befund.
+- Bei einer [Migration an einer versiegelten Tabelle](entwicklung.md#versiegelte-tabellen-ändern) lässt das Umbenennen einer Spalte Siegel und Jahresprüfwert unverändert.
 - Eine neue Tabelle bekommt einen Audit-Trigger; eine geschützte zusätzlich ihren Trigger vor `TRUNCATE`.
 
 ## Sicherheit
@@ -342,10 +361,11 @@ Für Änderungen gilt:
 - **Dateiauslieferung:** Gespeicherte Dateien gehen mit `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` und einer Content-Security-Policy hinaus: für PDFs `default-src 'none'; object-src 'self'`, sonst `sandbox`. Nur PDFs und Bilder werden im Browser angezeigt; XML und JSON kommen als Text, alles andere als Download.
 - **Manipulationserkennung:** Hash-Kette und Siegel, siehe [Unveränderbarkeit und Manipulationserkennung](#unveränderbarkeit-und-manipulationserkennung).
 - **Eigene Seiten:**
-    - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`; die fremde Seite bekommt weder Sitzung noch Token und kann Haben nicht wegnavigieren.
+    - Nach der Anmeldung enthält die Navigation die Links aus `betreiber.toml` für beide Rollen und die Seiten aus `custom_pages` nur für den Inhaber. Die Betreiberlinks haben eigene Kennungen wie `betreiber-1`. Änderungen an gespeicherten Seiten verlangen eine UUID.
+    - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`. Haben fügt dem Ziel kein Token hinzu. [Cookies sind unabhängig vom Port](https://www.rfc-editor.org/rfc/rfc6265#section-8.5). Deshalb empfiehlt die [Anleitung](eigene-seiten.md) einen eigenen Hostnamen.
     - Weil `allow-scripts` mit `allow-same-origin` auf derselben Herkunft die Sandbox aufheben würde, lehnt `checkPageUrl` die Herkunft von `BETTER_AUTH_URL` ab, ebenso andere Protokolle als http und https und Zugangsdaten in der Adresse.
     - Die Richtlinie für `frame-src` erlaubt HTTP und HTTPS. Die eingebettete Seite bestimmt mit `frame-ancestors`, wer sie anzeigen darf. Für den Hinweis darauf ruft der Server die Adresse einmal mit GET auf (nur der Inhaber, 5 s Zeitlimit) und liest nur die Header; den Inhalt verwirft er.
-    - Ein Menüeintrag „In neuem Tab“ ist ein `NewTabLink` (`target="_blank"`, `rel="noopener noreferrer"`).
+    - Externe Ziele öffnen als `NewTabLink` oder im selben Tab. Menü und Schnellsuche unterdrücken in beiden Fällen den Referrer.
 - **Rollen:** Die Steuerberatung erreicht nur lesende Funktionen und keine Geheimnisse; schreibend ist nur, was ausdrücklich für den Inhaber ist. Wie Middleware, `withActor` und API-Routen das durchsetzen, steht unter [Anmeldung](architektur-anmeldung.md#anmeldung).
 - **Kein Geheimnis im Export:** Das Jahresarchiv enthält weder Zertifikat noch API-Schlüssel. Das Audit-Log speichert Chiffrate gar nicht erst, der Export filtert sie zusätzlich heraus.
 - **Kontoabruf:**

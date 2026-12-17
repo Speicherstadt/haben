@@ -16,6 +16,7 @@ vi.mock("../modules/rechnungen/index.ts", () => ({
   deliveryNoteDraftSchema: {},
   freeDeliveryNoteDraftSchema: {},
   deliveryNotePreviewSchema: {},
+  withDraftVersion: async (_kind: string, _id: string, read: () => Promise<unknown>) => ({ version: "stand-1", result: await read() }),
 }));
 vi.mock("../modules/stammdaten/index.ts", () => ({
   getContact: vi.fn(async () => ({ contact: { lieferanschriften: [], land: "DE" } })),
@@ -42,6 +43,8 @@ it("liefert im Entwurf zur Auftragsbestätigung deren Kunden und nur Fußtext-Ba
   expect(r.customerContactId).toBe("k-77");
   expect(r.textBlocks).toEqual([{ id: "b2", name: "Fuß Kunde", kind: "fuss", text: "Danke", contactId: "k-77" }]);
   expect(getContact).toHaveBeenCalledWith("k-77");
+  // Mit diesem Stand schreibt das Formular fest (draft-version.ts)
+  expect(r.version).toBe("stand-1");
 });
 
 it("liefert im freien Entwurf den gespeicherten Kunden", async () => {
@@ -55,5 +58,6 @@ it("lädt für einen festgeschriebenen Lieferschein keine Textbausteine und kein
   const r = await detail({ data: { id } });
   expect(r.textBlocks).toEqual([]);
   expect(r.customerContactId).toBeNull();
+  expect(r.version).toBeNull();
   expect(listTextBlocks).not.toHaveBeenCalled();
 });

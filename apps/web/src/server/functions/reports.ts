@@ -1,9 +1,10 @@
-import { bwaZeitraum, gewinnermittlungImJahr, SPHAEREN_GRUPPEN, sphaerenAktiv, wirtschaftsjahrZu } from "@haben/core";
+import { betriebeAktiv, bwaZeitraum, gewinnermittlungImJahr, SPHAEREN_GRUPPEN, sphaerenAktiv, wirtschaftsjahrZu } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { versteuerungForYear, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../modules/stammdaten/index.ts";
 import { readMiddleware } from "../middleware.ts";
 import {
+  betriebeBericht,
   euerForYear,
   gesamtumsatzForYear,
   kostenstellenBericht,
@@ -46,6 +47,7 @@ export const getReports = createServerFn({ method: "GET" })
       versteuerung,
       gesamtumsatz,
       sphaeren: sphaerenAktiv(company),
+      betriebe: betriebeAktiv(company),
       gewinnermittlung: gewinnermittlungImJahr(company, data.year),
     };
   });
@@ -57,13 +59,24 @@ export const getKostenstellenBericht = createServerFn({ method: "GET" })
       year: yearSchema,
       monat: z.number().int().min(1).max(12).optional(),
       kost: z.string().max(36).optional(),
+      dimension: z.enum(["kost1", "kost2"]).optional(),
+      modus: z.enum(["buchung", "euer"]).optional(),
       seite: z.number().int().min(1).max(100_000).default(1),
     }),
   )
   .handler(async ({ data }) => {
-    const einstellung = wirtschaftsjahrEinstellung(await loadCompany());
+    const company = await loadCompany();
+    const einstellung = wirtschaftsjahrEinstellung(company);
     const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat, einstellung) : bwaZeitraum("jahr", data.year, undefined, einstellung);
-    return kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite });
+    const euerMoeglich = gewinnermittlungImJahr(company, data.year) === "euer";
+    const modus = euerMoeglich && data.modus === "euer" ? "euer" : "buchung";
+    const dimension = data.dimension ?? "kost1";
+    return {
+      ...(await kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite, dimension, modus })),
+      dimension,
+      modus,
+      euerMoeglich,
+    };
   });
 
 /** Sphärenbericht einer steuerbegünstigten GmbH oder UG (#497): Ertrag und Aufwand je Sphäre nach Buchungsdatum */
@@ -82,6 +95,23 @@ export const getSphaerenBericht = createServerFn({ method: "GET" })
     const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat, einstellung) : bwaZeitraum("jahr", data.year, undefined, einstellung);
     return sphaerenBericht({ ...zeitraum, gruppe: data.gruppe, seite: data.seite });
   });
+/** Bericht je Betrieb eines Einzelunternehmers (#484): Ertrag und Aufwand je Betrieb nach Buchungsdatum */
+export const getBetriebeBericht = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .validator(
+    z.object({
+      year: yearSchema,
+      monat: z.number().int().min(1).max(12).optional(),
+      gruppe: z.string().max(40).optional(),
+      seite: z.number().int().min(1).max(100_000).default(1),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const einstellung = wirtschaftsjahrEinstellung(await loadCompany());
+    const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat, einstellung) : bwaZeitraum("jahr", data.year, undefined, einstellung);
+    return betriebeBericht({ ...zeitraum, gruppe: data.gruppe, seite: data.seite });
+  });
+
 /** Rangliste, Abhängigkeit und Zahlungsdauer je Kunde für „Auswertungen › Kunden“ */
 export const getKundenBericht = createServerFn({ method: "GET" })
   .middleware([readMiddleware])

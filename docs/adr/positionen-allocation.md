@@ -40,3 +40,15 @@ Mit [#2812](https://github.com/Speicherstadt/haben/issues/2812) trägt auch die 
 ### Nachtrag (11. Dezember 2026)
 
 Die Zeile gibt es inzwischen. Mit [#2391](https://github.com/Speicherstadt/haben/issues/2391) bekommt das häusliche Arbeitszimmer eine eigene Kategorie und bringt seinen Betrag nach `E6003101`; ein Arbeitszimmer, das als `miete` gebucht ist, steht weiterhin in der Zeile der Miete, das Umhängen bleibt Handarbeit. Der Satz oben beschreibt den Stand vor #2391. Für die Kategorie soll der Flächenrechner mit [#2853](https://github.com/Speicherstadt/haben/issues/2853) ebenfalls gelten — eine Zeile in `FLAECHE_KATEGORIEN`, so vom Maintainer am 11. Dezember entschieden. Auf diesem Stand enthält die Liste nur `miete`; freigeschaltet wird sie mit #2853. Umgesetzt mit #2853: in der Liste stehen `miete` und `arbeitszimmer`.
+
+### Nachtrag (12. Dezember 2026): die Fläche trägt auch die Jahresaufstellung
+
+Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-für-den-steuerberater) liest die Fläche der Entnahme, um je Kostenzeile den betrieblichen Anteil zu zeigen ([#2934](https://github.com/Speicherstadt/haben/issues/2934)). Sie ändert die Entscheidung nicht: Die Fläche bleibt die Herkunft des Satzes, maßgeblich sind die gebuchten Beträge, und die Entnahme trägt weiterhin `parent_id` auf ihre Ausgangsposition. Ein Beleg mit zwei Räumen, also zwei Entnahmen mit verschiedenen Flächen, erscheint deshalb nicht mit einem Satz im Kopf, sondern mit einer Fläche je Beleg; hat ein Beleg zwei Räume, bleibt die Fläche auf dem Blatt leer.
+
+### Nachtrag (13. Dezember 2026): Zeiträume folgen der Fläche, nicht der Pauschale
+
+Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-für-den-steuerberater) gliedert ihre Abschnitte seit der Entscheidung in [#3000](https://github.com/Speicherstadt/haben/issues/3000) nach der Fläche der Entnahme und nicht mehr nach den Monaten der gebuchten Jahrespauschale:
+
+- **Je Fläche ein Abschnitt.** Jede unterschiedliche Fläche (`allocation`) bekommt einen Abschnitt, von der ersten bis zur letzten Buchung dieser Fläche — etwa vor und nach einem Umzug, solange die Fläche je Beleg eindeutig ist. Trägt ein Beleg zwei Flächen, bleibt seine Fläche leer ([Nachtrag vom 12. Dezember 2026](#nachtrag-12-dezember-2026-die-fläche-trägt-auch-die-jahresaufstellung)), und seine Zeilen stehen wie alle ohne Fläche im Abschnitt „Jahr“. Ohne Fläche steht alles in einem Abschnitt „Jahr“.
+- **Die Pauschale gibt keinen Zeitraum mehr.** Sie bleibt ein eigener Block mit ihrem Betrag, ihre Monate erzeugen keinen Kostenabschnitt: Haben sperrt die Übermittlung, solange Pauschale und Belege im selben Jahr gebucht sind (`arbeitszimmer-hinweise.ts`); die Abschnitte hängen trotzdem nur an den Belegen.
+- **Ein Satz statt einer Handeingabe.** Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt sagt das in einem Satz und verlangt keine Eingabe.

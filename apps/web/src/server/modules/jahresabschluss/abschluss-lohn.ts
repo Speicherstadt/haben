@@ -2,7 +2,7 @@ import { type Bundesland, MONTHS, monatsgrenzen, monthOfDate, monthsBetween, kal
 import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { LohnVermerk } from "../../db/schema.ts";
-import { berechne, gebuchteAbrechnungen, type Employee } from "../lohn/index.ts";
+import { berechne, gebuchteAbrechnungen, ohneAlteEntwuerfe, type Employee } from "../lohn/index.ts";
 import type { AbschlussHinweis } from "./abschluss.ts";
 
 type Abrechnung = { year: number; month: number; lockedAt: Date | null; storno: string | null; gebucht: boolean };
@@ -123,6 +123,7 @@ export async function lohnAbschlussHinweise(wj: Wirtschaftsjahr, land: Bundeslan
     .where(
       and(
         lte(p.year, kalenderjahr(wj.bis)),
+        ohneAlteEntwuerfe(),
         inArray(
           p.employeeId,
           employees.map((e) => e.id),

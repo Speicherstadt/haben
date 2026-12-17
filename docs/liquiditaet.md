@@ -13,7 +13,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 
 ## Kontostand am Start
 
-**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private und ausgeschlossene Konten zählen nicht. Ein Hinweis oben nennt:
+**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private, ausgeschlossene und [stillgelegte](bank.md#konto-stilllegen) Konten zählen nicht. Ein Hinweis oben nennt:
 
 - Konten ohne Saldo, etwa aus Dateien ohne Kontostand,
 - Stände, die älter als drei Tage sind,
@@ -75,7 +75,8 @@ Rechnest du den Lohn extern ab und buchst ihn als Beleg, stell **Aus** ein, sons
 
 Es zählt die Auszahlung an die Beschäftigten (SKR03 1740, SKR04 3720). Dabei gilt:
 
-- Für einen Monat mit Abrechnung zählt ihr Betrag. Ohne Abrechnung rechnet Haben den Monat aus den Stammdaten; geht das nicht, etwa weil die Werte des neuen Jahres noch fehlen, schreibt es die letzte Abrechnung mit dem Monatsgehalt fort.
+- Bei Geschäftsführern und Minijobs zählt der Betrag der Abrechnung. Fehlt sie, rechnet Haben aus den Stammdaten. Geht das nicht, etwa weil die Werte des neuen Jahres noch fehlen, schreibt Haben die letzte passende Abrechnung mit dem Monatsgehalt fort.
+- Für sozialversicherungspflichtig Beschäftigte zählen nur frühere Festschreibungen. Haben schreibt diese Beträge nicht fort.
 - Der Zahltag ist der des Lohnlaufs im Monat, sonst der nach dem Muster der letzten drei Läufe, an einem Wochenende oder Feiertag der Werktag davor. Ohne einen Lauf kennt Haben keinen Zahltag und zeigt nichts.
 - Was schon bezahlt ist, sieht Haben am Saldo der Lohnverbindlichkeit. Ist ein Zahltag vorbei, steht der offene Teil überfällig (nur nach dem ersten Bankumsatz); älteres Offenes, etwa aus der Eröffnung, steht als „Löhne aus früheren Zeiträumen“ heute.
 - Ein Monat ohne Abrechnung, dessen Zahltag vorbei ist, fällt weg.

@@ -1,6 +1,7 @@
 import { addReportMonths, appleFiscalPeriod, reportMonthsBetween } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { archiveFetchedFile } from "../archiv/index.ts";
+import { closedProviderAccount, keinAbrufStillgelegt } from "../bank/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
@@ -57,8 +58,8 @@ async function knownParts(store: Store): Promise<Set<string>> {
 
 /** Schreibt die Datei und trägt Archiv und Bericht in einer Transaktion ein; ein gleichzeitiger zweiter Abruf ändert nichts */
 async function saveReport(actor: string, store: Store, report: FetchedReport): Promise<boolean> {
-  const sha256 = await storeFile(report.bytes);
   return withActor(actor, async (tx) => {
+    const sha256 = await storeFile(report.bytes, tx);
     const archiveFileId = await archiveFetchedFile(tx, {
       bytes: report.bytes,
       sha256,
@@ -89,6 +90,12 @@ export async function syncStore(actor: string, store: Store, now = new Date()): 
   const connection = await loadConnection(store);
   if (!connection) throw new StoreError(`Der Abruf für ${STORE_LABELS[store]} ist nicht eingerichtet (Einstellungen › Bank).`);
   const result: StoreSyncResult = { added: [], error: null, imported: { accountName: null, added: 0, drafts: 0, messages: [] } };
+  // Stillgelegt (#2899): auch von Hand kein Abruf und keine Übernahme
+  const stillgelegt = await closedProviderAccount(store);
+  if (stillgelegt) {
+    result.imported = { accountName: stillgelegt.name, added: 0, drafts: 0, messages: [keinAbrufStillgelegt(stillgelegt)] };
+    return result;
+  }
   const from = connection.fetchFrom.slice(0, 7);
   const currentMonth = todayInGermany(now).slice(0, 7);
   const lastMonth = addReportMonths(currentMonth, -1);
@@ -150,6 +157,7 @@ export async function runDueStoreSyncs(now = new Date()): Promise<{ synced: numb
   const connections = await db.select({ store: schema.storeConnections.store, lastSyncAt: schema.storeConnections.lastSyncAt }).from(schema.storeConnections);
   for (const connection of connections) {
     if (connection.lastSyncAt && now.getTime() - connection.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
+    if (await closedProviderAccount(connection.store)) continue;
     try {
       const result = await syncStore(STORE_SYNC_ACTOR, connection.store, now);
       summary.synced++;

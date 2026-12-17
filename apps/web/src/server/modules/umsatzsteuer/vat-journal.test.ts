@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Voranmeldung aus dem Journal (#542, #1116, docs/adr/journal-als-quelle.md): Die Kennzahlen kommen aus Konto und
@@ -96,19 +97,23 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus dem Journal (Postgres)", () 
     docSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, Math.floor(docSeq / 256), 9]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `b${docSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Lieferant",
-      supplierUstId: "",
-      invoiceNumber: `R${docSeq}`,
-      documentDate: date,
-      dueDate: null,
-      category: "edv",
-      payment: "privat",
-      note: "",
-      amounts: [{ taxRate: 1900, net, tax }],
-      privateShare: 0,
-      reverseCharge: null,
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Lieferant",
+        supplierUstId: "",
+        invoiceNumber: `R${docSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category: "edv",
+        payment: "privat",
+        note: "",
+        amounts: [{ taxRate: 1900, net, tax }],
+        privateShare: 0,
+        reverseCharge: null,
+      }),
+    );
     await documents.bookDocument(actor, id);
   }
 

@@ -53,18 +53,22 @@ Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreibe
 - geänderte, gelöschte oder fehlende Einträge im Änderungsprotokoll,
 - gelöschte festgeschriebene Datensätze, aufgehobene Festschreibungen und Siegel, deren Dokument verändert wurde („Inhalt passt nicht zum Siegel“) oder fehlt, samt PDF, auf das es verweist,
 - festgeschriebene Datensätze, deren Daten nicht mehr zu ihrem versiegelten Dokument passen („Tabellen weichen vom Dokument ab“): Das Siegel ist dann heil, geändert wurden die Daten, aus denen Haben liest,
-- Zeilen, die nur angehängt werden dürfen, aber fehlen oder von ihrem Eintrag im Protokoll abweichen,
+- nur anhängbare Zeilen ohne eigenes Siegel, die fehlen oder von ihrem Eintrag im Protokoll abweichen,
 - abgeschaltete, fehlende oder veränderte Sperren und Datenbankobjekte, die sie umgehen könnten,
-- den letzten Lauf der Dateiprüfung mit jeder fehlenden, veränderten oder nicht lesbaren Datei; „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
+- den letzten Lauf der Dateiprüfung mit der Zahl fehlender, veränderter oder nicht lesbarer Dateien. Bei mehr als 100 Befunden zeigt Haben die ersten 100 einzeln an. „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
 
-Unter den Befunden steht die **Prüfsumme der Sperren**. Jedes Release nennt sie in den Versionshinweisen auf GitHub; stimmt sie überein, gleichen die Sperren deiner Datenbank den ausgelieferten.
+Die Prüfung zeigt auch Anzahl und Größe [verwaister Dateien](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen). Sie können etwa nach einem abgebrochenen Upload zurückbleiben. Das ist ein Hinweis für den Betrieb. Haben löscht sie bei der Prüfung nicht.
+
+Kann Haben bei einer nur anhängbaren Zeile ohne eigenes Siegel den Eintrag zum Anlegen nicht lesen, nennt es die Nummer des Eintrags im Protokoll und prüft die übrigen Zeilen derselben Tabelle weiter.
+
+Unter den Befunden steht die **Prüfsumme der Sperren**. Jedes Release nennt sie in den Versionshinweisen auf GitHub. Stimmt sie überein, gleichen die Sperren deiner Datenbank den ausgelieferten.
 
 Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nummer Haben inzwischen selbst verwendet (außer einer, die wie das Konto der Elternkategorie zählt, siehe [Eigene Konten](#eigene-konten)), auch archivierte und aus früheren Kontenrahmen. Liegt die Nummer in einer Gruppe der [Hinzurechnung bei der Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug), die Elternkategorie aber nicht, steht das dabei. Eine Kollision ist kein Hinweis auf eine beschädigte Kette, kann aber Auswertungen verfälschen: Kläre die Zuordnung mit deiner Steuerberatung. Archivieren allein löst sie nicht.
 
-**Was die Kette nicht kann:** Sie verhindert keine Änderung, sie macht sie sichtbar. Wer vollen Zugriff hat, kann nach einer Änderung auch Kette und Siegel neu berechnen; wer Sperren abschaltet, Daten ändert und sie unverändert wieder einschaltet, hinterlässt an den Sperren keinen Befund. Das fällt nur mit einem Prüfwert auf, der außerhalb des Servers liegt. Deshalb:
+**Was die Kette nicht kann:** Sie verhindert keine Änderung, sie macht sie sichtbar. Wer vollen Zugriff hat, kann nach einer Änderung auch Kette und Siegel neu berechnen; wer Sperren abschaltet, Daten ändert und sie unverändert wieder einschaltet, hinterlässt an den Sperren keinen Befund. Das fällt nur mit einem Prüfwert auf, der außerhalb des Servers liegt. Hebe den Prüfwert deshalb separat auf.
 
-- schickt Haben den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat (abschaltbar unter Einstellungen › E-Mail); die Mail prüft vorher Kette, Siegel, Sperren und Dateien und nennt Befunde, auch wenn die Prüfung scheitert,
-- steht er im Jahresarchiv in `protokoll/pruefwert.txt`.
+- Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen Befund meldet oder es verwaiste Dateien gibt (abschaltbar unter Einstellungen › E-Mail). Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
+- Im Jahresarchiv steht der Prüfwert in `protokoll/pruefwert.txt`.
 
 Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht. Stärker sind schreibgeschützte Backups (z. B. Object Lock).
 
@@ -287,6 +291,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 Mieten für Einrichtungen (bewegliche Wirtschaftsgüter) | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und Geschäftsausstattung | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
+| Entsorgung | 4969 Aufwendungen für Abraum- und Abfallbeseitigung | 6859 |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | 4805 Reparaturen und Instandhaltung von anderen Anlagen und Betriebs- und Geschäftsausstattung | 6470 |
 | Kfz: sonstige Kosten | 4580 Sonstige Fahrzeugkosten | 6570 |
 | Beiträge zur Berufsgenossenschaft (Personalaufwand) | 4138 | 6120 |
@@ -294,7 +299,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Anlagegut (wird abgeschrieben), kein Aufwand: Anlagekonto der [Anlage](anlagen.md#art-und-abschreibung) | 0490 (je nach Art) | 0690 (je nach Art) |
 | Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand: Vorsteuer Kz 62 | 1588 Entstandene Einfuhrumsatzsteuer | 1433 |
 
-Die Konten der Kategorien Miete, Miete und Leasing für Geräte, Betriebsbedarf, Reparatur, sonstige Kfz-Kosten, Berufsgenossenschaft und Versorgungskassen sind dem DATEV-Kontenrahmen 2026 entnommen (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
+Die Konten der Kategorien Miete, Miete und Leasing für Geräte, Betriebsbedarf, Entsorgung, Reparatur, sonstige Kfz-Kosten, Berufsgenossenschaft und Versorgungskassen sind dem DATEV-Kontenrahmen 2026 entnommen (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
 
 Berufsgenossenschaft und Versorgungskassen stehen in der GuV und der E-Bilanz bei den sozialen Abgaben bzw. der Altersversorgung (§ 275 Abs. 2 Nr. 6 Buchst. b HGB), Miete bei Miete und Pacht für unbewegliche Wirtschaftsgüter, Reparatur bei den Instandhaltungen, sonstige Kfz-Kosten bei den Fahrzeugkosten.
 
@@ -334,13 +339,15 @@ Sachkonto auf verschiedene Fahrzeuge entfallen. Haben verteilt die ausgewiesene 
 Bei einer Rechnung über 119 € mit 19 % Vorsteuer ergeben 60 € und 40 € netto zwei Bruttoteile von 71,40 € und 47,60 €.
 Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenbuchung übernimmt die Kennungen ihrer ursprünglichen Buchung.
 
-Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Im Anlagenformular wählst du KOST1. Wird die Anlage aus einem Eingangsbeleg angelegt, übernimmt sie auch KOST2 der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
+Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
-Unter **Auswertungen › Kostenstellen** siehst du gebuchte Aufwendungen je Jahr oder Monat und gelangst von der
-Kostenstelle zur Journalbuchung. Die Ansicht umfasst auch Abschreibungen und weist „Ohne Kostenstelle“ getrennt aus.
-Die Summen folgen dem Buchungsdatum. Die EÜR berechnet ihre Werte weiterhin nach Zu- und Abfluss.
+Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Jahr oder Monat. Wähle **KOST1** oder **KOST2** und öffne über die Kostenstelle die zugehörigen Buchungen. Nicht zugeordnete Beträge stehen unter **Ohne Kostenstelle**.
+
+Mit **EÜR-Datum** siehst du Einnahmen und Ausgaben nach dem in der EÜR wirksamen Datum. Teilzahlungen übernehmen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs. Jahreswerte ohne Zahlungsdatum erscheinen nur im Gesamtjahr. Die Summe aller Kostenstellen einschließlich **Ohne Kostenstelle** entspricht im Gesamtjahr der EÜR. Für Bilanzjahre steht die Auswertung nach Buchungsdatum zur Verfügung.
+
+Das **Ergebnis** ist die Differenz zwischen Ertrag und Aufwand beziehungsweise zwischen Einnahmen und Ausgaben. Zahlungen der Umsatzsteuer an das Finanzamt, auch für Leistungen nach § 13b UStG, stehen in der EÜR unter **Ohne Kostenstelle**. Eine Kostenstelle an der Gebühr oder am Beleg ordnet nur den zugehörigen Aufwand zu.
 
 ### Sphären
 
@@ -360,7 +367,23 @@ Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im s
 
 Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und der Bericht. Gespeicherte Zuordnungen bleiben erhalten. Ein alter Link zum Bericht öffnet dann die Übersicht der Auswertungen.
 
-Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind KOST1 an Rechnungspositionen und an Bankbuchungen ohne Beleg, eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
+Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
+
+### Mehrere Betriebe
+
+Ein Einzelunternehmen oder ein e.K. mit mehreren Betrieben, etwa einer Photovoltaikanlage und einer Lehrtätigkeit, kann unter **Einstellungen › Eigene Konten › Betriebe** **Mehrere Betriebe erfassen** einschalten. GbR, GmbH und UG gibt es dafür nicht: Mehrere gewerbliche Betriebe kann nach [BFH X R 8/23, Rz. 19](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137) nur eine natürliche Person unterhalten.
+
+Beim ersten Einschalten legt Haben den ersten Betrieb aus den Firmendaten an (Name aus „Art des Betriebs“ in den Firmendaten, ist das Feld leer, „Hauptbetrieb“; dazu die Einkunftsart). Er ist der Betrieb für Buchungen ohne KOST1. Weitere Betriebe legst du mit Name und Einkunftsart an, den Namen und die Einkunftsart kannst du später ändern.
+
+Ob zwei gewerbliche Tätigkeiten zwei Betriebe sind, hängt davon ab, wie gleichartig sie sind und wie eng sie wirtschaftlich, organisatorisch und finanziell zusammenhängen; für einen finanziellen Zusammenhang sprechen etwa gemeinsame Kassen, Aufzeichnungen oder Bankkonten ([BFH X R 8/23, Rz. 18 bis 23](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137)). Haben entscheidet das nicht; frag dazu die Steuerberatung.
+
+Beim Anlegen einer KOST1-Kostenstelle wählst du den Betrieb; vorgewählt ist keiner. Mehrere Kennungen können zum selben Betrieb gehören, etwa `PV_DACH1` und `PV_DACH2`. Der Betrieb bleibt ab dem Anlegen fest, auch nach dem Archivieren; für einen anderen Betrieb legst du eine neue Kennung an. KOST2 hat keinen Betrieb. Eine KOST1 aus der Zeit vor dem Einschalten bleibt ohne Betrieb und bleibt bebuchbar; sie steht im Bericht unter „KOST1 ohne Betrieb“. Soll sie zu einem Betrieb gehören, archivierst du sie und legst eine neue Kennung mit dem Betrieb an; Buchungen auf die alte Kennung bleiben unter „KOST1 ohne Betrieb“.
+
+Schaltest du die Betriebe aus, verschwinden die Betriebe in den Einstellungen und der Bericht. Betriebe und Zuordnungen bleiben gespeichert; ein alter Link zum Bericht öffnet die Übersicht der Auswertungen.
+
+Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betrieb nach Buchungsdatum für ein Jahr oder einen Monat; das ist nicht der Gewinn der EÜR nach Zufluss. Getrennt davon stehen KOST1-Kennungen ohne Betrieb, wenn auf sie gebucht ist, und Buchungen ohne KOST1; diese gehören zum ersten Betrieb. Zusammen ergeben alle Zeilen das Gesamtergebnis. Von jeder Zeile gelangst du zu den Buchungen.
+
+Umsatzsteuer und Vorsteuer bleiben gemeinsam: Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)). Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben erstellt Anlage EÜR und Anlagenverzeichnis noch gemeinsam aus den Firmendaten; die Aufteilung klärst du mit der Steuerberatung. Die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1 sind noch nicht möglich.
 
 ## Buchungssätze
 

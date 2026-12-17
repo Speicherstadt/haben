@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * BWA nach Zufluss und Abfluss (#1380): dieselben Beträge wie die EÜR aus dem Journal, je Buchung mit Datum. Über ein Jahr
@@ -101,20 +102,24 @@ describe.skipIf(!testDatabaseUrl)("BWA nach Zufluss und Abfluss (Postgres, #1380
     docSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, Math.floor(docSeq / 256), 9]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `b${docSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Rechenzentrum Süd",
-      supplierUstId: "",
-      invoiceNumber: `R${docSeq}`,
-      documentDate: date,
-      dueDate: null,
-      category,
-      payment,
-      note: "",
-      amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-      privateShare: 0,
-      reverseCharge: null,
-      ...(ownAccountId ? { ownAccountId } : {}),
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Rechenzentrum Süd",
+        supplierUstId: "",
+        invoiceNumber: `R${docSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category,
+        payment,
+        note: "",
+        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+        privateShare: 0,
+        reverseCharge: null,
+        ...(ownAccountId ? { ownAccountId } : {}),
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -270,6 +275,12 @@ describe.skipIf(!testDatabaseUrl)("BWA nach Zufluss und Abfluss (Postgres, #1380
       ["belege", null],
       ["konto", ["2026-03-20"]],
     ]);
+    // Stillgelegt zum letzten Umsatz (#2899): Das Konto fehlt weder im April noch im März; die offenen Umsätze bleiben gemeldet
+    await sql`update bank_accounts set closed_on = '2026-03-20'`;
+    const hinweise = async (monat: number) =>
+      (await bwa.bwaBericht(bwaZeitraum("monat", 2026, monat), "keiner", undefined, "2026-11-28")).unvollstaendig.hinweise;
+    expect((await hinweise(4)).map((h) => h.art)).toEqual(["belege"]);
+    expect((await hinweise(3)).map((h) => h.art)).toEqual(["ausgaben", "eingaenge", "belege"]);
   }, 60_000);
 
   it("GmbH: keine BWA nach Zufluss, sondern Form 01 (bwa-form01.test.ts)", async () => {

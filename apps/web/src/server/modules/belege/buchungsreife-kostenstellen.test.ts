@@ -161,6 +161,12 @@ describe("Abrechnung: eigene Konten und Kostenstellen (#3212)", () => {
     expect(bookingIssues(doc, [amount()], "2026-06-20", positionen).join(" ")).toMatch(/die Positionen tragen mehrere/);
   });
 
+  it("lässt eine rein private Abrechnung zu, statt mehrere Kontierungen zu melden", () => {
+    const doc = baseDoc({ abrechnung });
+    const positionen = [pos(1, { category: "privatentnahme", net: 5_000, tax: 950 }), pos(2, { category: "privatentnahme", net: 5_000, tax: 950 })];
+    expect(bookingIssues(doc, [amount()], "2026-06-20", positionen)).toEqual([]);
+  });
+
   it("lässt eine Kontierung zu und bucht die Differenz auf das eigene Konto mit Kostenstellen", () => {
     const doc = baseDoc({ abrechnung });
     const positionen = [

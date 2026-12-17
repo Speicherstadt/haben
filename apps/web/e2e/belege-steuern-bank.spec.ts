@@ -404,7 +404,7 @@ test("Fremdwährung: fachlich abgelehnte Endbuchung bleibt nach Reload am Beleg 
     await expect(page.getByText(/Die Freigabe ist verfallen/)).toContainText(stand!.wartend_fehler);
     // Offen liegen gelassen, führte das Löschen eines späteren Belegs hierher statt zur Liste
     await belegLoeschen(page);
-    await page.waitForURL(/\/belege$/);
+    await page.waitForURL(/\/belege(\?.*)?$/);
   } finally {
     if (kursAufraeumen) await sql`delete from exchange_rates where currency = 'CHF' and month = ${`${YEAR}-02`}`;
     await sql.end();
@@ -663,6 +663,16 @@ test("Anlage: Sonder-AfA als Abschnitt bündig über dem Anlagenformular, mit Li
 });
 
 test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12. fragt nach dem 01.01. (#2714)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-anlagen-kost', true)`;
+      await tx`insert into cost_centers (dimension, code, name, created_by)
+        values ('kost2', 'ANLAGE', 'Werkstatt', 'e2e-anlagen-kost')`;
+    });
+  } finally {
+    await sql.end();
+  }
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Drehbank Stichtag");
@@ -678,11 +688,94 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await expect(tag).toBeFocused();
   await expect(tag).toHaveAccessibleDescription(/Der 31\.12\.2025 ist der letzte Tag des Jahres: Nimm den 01\.01\.2026/);
   await tag.fill("2026-01-01");
+  const zweiteKostenstelle = form.getByRole("combobox", { name: "Kostenstelle (KOST2)", exact: true });
+  await zweiteKostenstelle.click();
+  await page.getByRole("option", { name: "ANLAGE Werkstatt", exact: true }).click();
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await expect(zweiteKostenstelle).toHaveText("ANLAGE Werkstatt");
   const plan = page.getByRole("region", { name: "Abschreibungsplan", exact: true });
   await expect(plan.locator(".table-row", { hasText: /^2025/ })).toHaveCount(0);
   await expect(plan.locator(".table-row", { hasText: /^2026/ })).toContainText("240,00");
+
+  const archivieren = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await archivieren.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-anlagen-kost', true)`;
+      await tx`update cost_centers set archived_at = now() where dimension = 'kost2' and code = 'ANLAGE'`;
+    });
+  } finally {
+    await archivieren.end();
+  }
+  await gehe(page, new URL(page.url()).pathname);
+  await zweiteKostenstelle.press("Space");
+  await expect(page.getByRole("option", { name: /ANLAGE Werkstatt/ })).toBeDisabled();
+  await zweiteKostenstelle.press("Home");
+  await zweiteKostenstelle.press("Enter");
+  await expect(zweiteKostenstelle).toHaveText("Ohne Kostenstelle");
+  await expect(zweiteKostenstelle).toBeFocused();
+});
+
+test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispiel 1 (#3132)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Renault Zoe");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2018-03-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("30.000,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("6.500,00");
+  await form.getByRole("checkbox", { name: /Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("45.000,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  // Vor 2019 gibt es für den Hybrid kein 0,5 %: kein Hinweis auf die Bedingung am Satz, aber die Batteriefelder
+  await pickOption(antrieb, "Plug-in-Hybrid");
+  await expect(form.getByLabel("Batteriekapazität (kWh)")).toBeVisible();
+  await expect(form.getByText(/^0,5\s%\snur bei/)).toHaveCount(0);
+  await pickOption(antrieb, "Elektro");
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  const kapazitaet = form.getByLabel("Batteriekapazität (kWh)");
+  const erstzulassung = form.getByLabel("Jahr der Erstzulassung");
+  await expect(erstzulassung).toHaveValue("2018");
+  // Der gerechnete Satz wird beim Tippen angesagt und nennt auch, dass kein Abschlag eingetragen ist
+  const vorschau = form.locator('[aria-live="polite"]').filter({ hasText: "Je Monat" });
+  await expect(vorschau).toHaveText(/^Je Monat 450,00\s€ Entnahme \(ohne Batterieabschlag\)/);
+  await kapazitaet.fill("25,4");
+  // 45.000 € − 25,4 kWh × 250 € = 38.650 €, abgerundet 38.600 €; die Umsatzsteuer bleibt beim vollen Listenpreis
+  await expect(vorschau).toHaveText(
+    /^Je Monat 386,00\s€ Entnahme \(Listenpreis abzüglich 6\.350,00\s€ für die Batterie\), Umsatzsteuer 68,40\s€ auf 360,00\s€ \(1\s%\sdes vollen Listenpreises abzüglich 20\s%\)\.$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet, und der Hinweis am Satz sagt es (#3145)
+  await pickOption(satz, "0,5 %");
+  await expect(kapazitaet).toHaveCount(0);
+  await expect(satz).toHaveAccessibleDescription(
+    /^Für ein Elektroauto, angeschafft 2018, gilt 1\s%: 0,5\s% und 0,25\s% gibt es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1\s%\.$/,
+  );
+  await pickOption(satz, "1 % (Vorschlag)");
+  await expect(kapazitaet).toHaveValue("25,4");
+  await expect(satz).toHaveAccessibleDescription("");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveValue("25,4");
+  await expect(angaben.getByLabel("Jahr der Erstzulassung")).toHaveValue("2018");
+  await expect(angaben.getByText(/^Je Monat 386,00\s€ Entnahme/)).toBeVisible();
+  // Berichtigt auf 2019, bekommt das Elektroauto einen Bruchteil: Die Batteriefelder fallen weg, der Hinweis am Satz sagt es (#3145)
+  await angaben.getByLabel("Anschaffungsdatum").fill("2019-03-15");
+  await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveCount(0);
+  await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveAccessibleDescription(
+    /^Für ein Elektroauto bis 60\.000\s€ Listenpreis gilt 0,25\s%; 1\s% und den Batterieabschlag gibt es nur für Anschaffungen vor 2019\.$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  // Die Anlage gehört nur diesem Test; ihre Privatnutzung zählte sonst in Voranmeldung und EÜR späterer Tests
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
 test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel lässt die sechs Jahre für Pkw nicht stehen (#312)", async ({ browser }) => {
@@ -704,7 +797,7 @@ test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel läs
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wird ohne Erinnerungswert gespeichert", async () => {
@@ -1103,7 +1196,7 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await expect(form.getByRole("alert")).toHaveText("Für dieses Elektroauto gilt ein Satz von 0,25 % je Monat.");
   // Nur beim Hybrid kann Haben die Begünstigung ohne CO₂-Ausstoß und Reichweite nicht prüfen (#3183).
-  await pickOption(antrieb, "Plug-in-Hybrid (begünstigt)");
+  await pickOption(antrieb, "Plug-in-Hybrid");
   await expect(satz).toHaveText("0,5 % (Vorschlag)");
   await pickOptionByKeyboard(satz, "1 %");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
@@ -1111,7 +1204,7 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   // Gespeichert ist der gewählte Satz, nicht der Vorschlag
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("1 %");
-  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid (begünstigt)");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Plug-in-Hybrid");
   await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
   // Die Anlage gehört nur diesem Test
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
@@ -1647,6 +1740,15 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
+  const pdf = Buffer.from("%PDF-1.4\nAbrechnung\n%%EOF");
+  await panel.locator('input[type=file][aria-label="Externer Beleg"]').setInputFiles({ name: "Abrechnung.pdf", mimeType: "application/pdf", buffer: pdf });
+  const beleg = panel.getByRole("link", { name: "Abrechnung.pdf" });
+  await expect(beleg).toBeVisible();
+  const adresse = new URL((await beleg.getAttribute("href"))!, page.url()).href;
+  expect((await fetch(adresse)).status).toBe(401); // ohne die Sitzung der Seite
+  const antwort = await page.request.get(adresse);
+  expect(antwort.headers()["content-type"]).toBe("application/pdf");
+  expect(await antwort.body()).toEqual(pdf);
 });
 
 /** Beleg mit abweichender IBAN aus dem Test unten, für die Prüfung mit axe */
@@ -2047,7 +2149,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForURL((url) => url.pathname === beleg);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Etsy Ireland UC");
   // In der Belegliste zeigt die Zeile den Zahlungsstand wie die Rechnungsliste (#2187)
-  await go("/belege");
+  await go("/belege?status=alle");
   const zeile = page.locator("a.table-row.document-cols", { hasText: `ETSY-${year}-10` });
   await expect(zeile.locator(".status-label")).toHaveText("Bezahlt");
 });
@@ -2057,6 +2159,14 @@ test("Datei zum Abrufstichtag: Ausnahme gilt nur für die gewählte Datei und da
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
+  let kontenListeVerzoegern = false;
+  const wartendeKontenAntworten: Array<() => void> = [];
+  await page.route("**/_serverFn/**", async (route) => {
+    if (kontenListeVerzoegern && route.request().method() === "GET") {
+      await new Promise<void>((resolve) => wartendeKontenAntworten.push(resolve));
+    }
+    await route.continue();
+  });
   // Erfundene Bank mit Kopfblock, Soll und Haben in eigenen Spalten und dem Kontostand in der letzten Zeile
   const datei = readFileSync(new URL("../../../packages/import/test-fixtures/unbekannte-bank-soll-haben.csv", import.meta.url));
   await go("/bank");
@@ -2097,10 +2207,25 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByRole("alert")).toHaveText("Ordne den Betrag zu oder Soll und Haben.");
   await dialog.getByLabel("Soll (Ausgänge)").selectOption("15");
   await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  kontenListeVerzoegern = true;
   await dialog.getByRole("button", { name: "4 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("umsaetze.csv: 4 neue Umsätze für Konto ohne Format. Spaltenzuordnung für Konto ohne Format gespeichert.")).toBeVisible();
   await expect(page.getByText(/Zeile 9 nicht übernommen: Buchungstag „Kontostand“ ist kein Datum/)).toBeVisible();
+
+  // Beim Öffnen wartet die gespeicherte Zuordnung noch auf die verzögerte Antwort der Kontenliste.
+  await expect.poll(() => wartendeKontenAntworten.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
+  // Erst mit gelesener Datei sagt ein fehlender Hinweis etwas
+  await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toHaveCount(0);
+  kontenListeVerzoegern = false;
+  for (const antwortFreigeben of wartendeKontenAntworten) antwortFreigeben();
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
 
   // Der nächste Export mit derselben Kopfzeile, über „Datei importieren“ des gewählten Kontos: ohne Dialog, ohne Dubletten.
   // Die Datei nennt keine IBAN; erst das Konto bringt die gespeicherte Zuordnung mit (#1951)
@@ -2118,6 +2243,33 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
   await dialog.getByLabel("Verwendungszweck").selectOption("");
   await expect(dialog.getByText(/Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Wechselt die Seite dahinter das Konto (Zurück im Browser), bleibt das Konto, mit dem der Dialog geöffnet wurde.
+  // Die Leiste markiert das Ziel schon vor den Daten, deshalb warten die Schritte auf die Umsatzliste
+  const konten = page.getByRole("navigation", { name: "Konten" });
+  const umsatzOhneFormat = page.locator(".tx-row", { hasText: "Miete Büro Oktober" });
+  await konten
+    .getByRole("link")
+    .filter({ hasNotText: /Konto ohne Format|Alle Konten/ })
+    .first()
+    .click();
+  await expect(umsatzOhneFormat).toHaveCount(0);
+  await konten.getByRole("link", { name: /^Konto ohne Format/ }).click();
+  await expect(umsatzOhneFormat).toBeVisible();
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  const kontoFeld = dialog.getByLabel("Konto", { exact: true });
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  await page.goBack();
+  await expect(umsatzOhneFormat).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(kontoFeld.locator("option:checked")).toHaveText("Konto ohne Format");
+  // Wer das Feld selbst leert, bekommt auch beim nächsten Wechsel kein Konto nachgewählt
+  await kontoFeld.selectOption("");
+  await page.goForward();
+  await expect(umsatzOhneFormat).toHaveCount(1);
+  await expect(kontoFeld).toHaveValue("");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 

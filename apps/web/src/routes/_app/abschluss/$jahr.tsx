@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Gesellschafterbeschluss } from "../../../components/abschluss/Gesellschafterbeschluss.tsx";
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,6 +14,7 @@ import { KapgSteuern } from "../../../components/KapgSteuern.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Restlaufzeiten } from "../../../components/Restlaufzeiten.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
+import { ABSCHLUSS_NICHT_BESTAETIGT } from "../../../lib/jahresabschluss.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { closeYearFn, getJahresabschluss } from "../../../server/functions/abschluss.ts";
 import styles from "../../../styles/auswertungen.css?url";
@@ -26,7 +28,7 @@ export const Route = createFileRoute("/_app/abschluss/$jahr")({
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw notFound();
     return getJahresabschluss({ data: year });
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `Jahresabschluss ${loaderData?.year ?? ""} · Haben` }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Jahresabschluss ${loaderData?.year ?? ""}`) }], links: [{ rel: "stylesheet", href: styles }] }),
   component: AbschlussPage,
 });
 
@@ -125,7 +127,7 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
             !data.status
               ? "Schließe das Jahr nach der fachlichen Prüfung zuerst ab. Danach lässt sich die Beschlussvorlage erstellen."
               : !data.status.intact
-                ? "Die Buchungen weichen vom abgeschlossenen Jahresstand ab."
+                ? ABSCHLUSS_NICHT_BESTAETIGT
                 : blocking.length
                   ? "Die offenen Abschlussfehler sind zuerst zu klären."
                   : null
@@ -155,7 +157,7 @@ function JahrAbschliessen({ data }: { data: Kapitalgesellschaft }) {
       {data.status ? (
         <p style={{ margin: 0 }}>
           Abgeschlossen am {formatDateTime(data.status.closedAt)} mit {data.status.entries} Buchungen.{" "}
-          {data.status.intact ? "Die Buchungen sind seitdem unverändert." : <strong>Die Buchungen des Jahres wurden seitdem an Haben vorbei geändert.</strong>}
+          {data.status.intact ? "Die Buchungen sind seitdem unverändert." : <strong>{ABSCHLUSS_NICHT_BESTAETIGT} Prüfe das Änderungsprotokoll.</strong>}
         </p>
       ) : (
         <>

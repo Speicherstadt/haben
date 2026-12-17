@@ -112,7 +112,7 @@ async function ergaenzeApiDateien(
   Object.assign(result, sevdeskExportHinweise(exp.hints, hinweise), { ergaenzteApiDateien: 0 });
   for (const { voucherId, verweis, file } of bilder) {
     if (cancelled()) throw new Error("Abgebrochen.");
-    const sha256 = await storeFile(file.bytes);
+    const sha256 = await storeFile(file.bytes, tx);
     if (!(await appendBelegbild(tx, voucherId, file, sha256, "datev-export"))) continue;
     await recordFileState(
       tx,
@@ -150,7 +150,7 @@ async function storeZip(tx: Tx, importId: string, upload: StagedSevdeskExport, y
   const sha256 = sha256Of(upload.bytes);
   const known = await existingFile(sha256);
   if (known) return known;
-  await storeFile(upload.bytes);
+  await storeFile(upload.bytes, tx);
   const [row] = await tx
     .insert(schema.archiveFiles)
     .values({
@@ -190,7 +190,7 @@ async function storeStack(
     .where(datevStackOverlap(from, to, nebenstapelVon))
     .limit(1);
   if (overlap) return { id: null, neu: false };
-  await storeFile(bytes);
+  await storeFile(bytes, tx);
   const [row] = await tx
     .insert(schema.archiveFiles)
     .values({
@@ -259,7 +259,7 @@ async function storeVoucher(
   file: { fileName: string; bytes: Uint8Array } | null,
   zipFileId: string,
 ): Promise<{ created: boolean; fileAdded: boolean }> {
-  const sha256 = file ? await storeFile(file.bytes) : null;
+  const sha256 = file ? await storeFile(file.bytes, tx) : null;
   let [row] = await tx
     .select({ id: schema.lexofficeVouchers.id })
     .from(schema.lexofficeVouchers)

@@ -5,7 +5,8 @@ import { withdrawalForYear } from "./asset-entnahme.ts";
 import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
-import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
+import type { AfaBuchenStand } from "../../../lib/offene-afa.ts";
+import { listLeasedVehicles, pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 
 /** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
 export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
@@ -97,6 +98,53 @@ export async function pendingDepreciation(today: string): Promise<{ year: number
 /** Was „AfA … buchen“ im Jahr noch bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085) */
 export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlagen: number; fahrzeuge: number }> {
   return { anlagen: (await listAssets(year, q)).filter((a) => a.pending).length, fahrzeuge: await pendingLeasedVehicles(year, q) };
+}
+
+type Anlagen = Awaited<ReturnType<typeof listAssets>>;
+type Fahrzeuge = Awaited<ReturnType<typeof listLeasedVehicles>>;
+
+/**
+ * Was „AfA … buchen“ im Jahr bucht, für die Rückfrage auf Anlagen und Jahreserklärung (#2884). Buchbar, wenn etwas offen
+ * ist, ab dem letzten Monat des Wirtschaftsjahres (#2880) und nur, wenn kein früheres Jahr offen ist; sonst lehnte bookDepreciation mit
+ * „Zuerst … früherer Jahre buchen“ ab.
+ * `listen`: die Anlagen und Fahrzeuge des Jahres, wenn der Aufrufer sie schon geladen hat (getAssets).
+ */
+export async function afaBuchenStand(
+  year: number,
+  today: string,
+  q: Db | Tx = db,
+  listen?: { anlagen: Anlagen; fahrzeuge: Fahrzeuge },
+): Promise<AfaBuchenStand> {
+  const anlagen = listen?.anlagen ?? (await listAssets(year, q));
+  const fahrzeuge = listen?.fahrzeuge ?? (await listLeasedVehicles(year, q));
+  const offen = anlagen.filter((a) => a.pending);
+  const offeneFahrzeuge = fahrzeuge.filter((v) => v.pending).map((v) => v.name);
+  const etwasOffen = offen.length + offeneFahrzeuge.length > 0;
+  const { beginnMonat } = wirtschaftsjahrEinstellung(await loadCompany(q));
+  return {
+    jahr: year,
+    anlagen: offen.length,
+    summe: offen.reduce((s, a) => s + (a.year?.depreciation ?? 0) + (a.year?.specialDepreciation ?? 0), 0),
+    fahrzeuge: offeneFahrzeuge,
+    buchbar: etwasOffen && canBookYear(year, today, beginnMonat) && !(await fruehereJahreOffen(year, anlagen, fahrzeuge, beginnMonat, q)),
+  };
+}
+
+/**
+ * Ob in einem Jahr vor `year` noch AfA oder Privatnutzung offen ist, ab dem ersten Jahr einer Anlage bzw. eines Fahrzeugs.
+ * Dieselbe Bedingung wie die Meldung „Zuerst … früherer Jahre buchen“ in bookDepreciation (todoOfYear, vehiclesTodo):
+ * `pending` aus listAssets und listLeasedVehicles ist Arbeit im Jahr, die nicht gebucht ist.
+ */
+async function fruehereJahreOffen(year: number, anlagen: Anlagen, fahrzeuge: Fahrzeuge, beginnMonat: number, q: Db | Tx): Promise<boolean> {
+  // Erstes Wirtschaftsjahr einer Anlage bzw. eines Fahrzeugs (#2880)
+  const jahr = (datum: string) => wirtschaftsjahrZu(datum, { beginnMonat }).jahr;
+  const erstesJahr = Math.min(year, ...anlagen.map((a) => jahr(a.openingDate ?? a.acquisitionDate)), ...fahrzeuge.map((v) => jahr(v.leaseStart)));
+  // Vom Vorjahr rückwärts bis zum ersten Jahr; die Abfragen nacheinander, damit das erste offene Jahr den Rest spart
+  for (const y of Array.from({ length: year - erstesJahr }, (_, i) => year - 1 - i)) {
+    const { anlagen: a, fahrzeuge: f } = await offeneAfa(y, q);
+    if (a + f > 0) return true;
+  }
+  return false;
 }
 
 /** Betroffene Anlagen mit Handelsplan, Steuerplan und der Abweichung im Wirtschaftsjahr. */

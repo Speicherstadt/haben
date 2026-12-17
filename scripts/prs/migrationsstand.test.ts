@@ -61,3 +61,10 @@ describe("GitHub-Stand für die Migrationswarteschlange", () => {
       expect(() => migrationsstand((_, nr) => (nr ? daten : [seite(1), seite(42)]))).toThrow("PR #42");
   });
 });
+
+it("prüft doppelte Pfade schon bei passender Anzahl auf der ersten Seite", () => {
+  const seiteMitDuplikat = seite(42);
+  seiteMitDuplikat.pullRequests.nodes[0]!.files = { nodes: [doku, doku] };
+  const neu = migrationsstand((_, nr) => (nr ? [dateiseite(doku), dateiseite(sql)] : [seite(1), seiteMitDuplikat]));
+  expect(neu.prs[1]!.files).toEqual([doku, sql]);
+});

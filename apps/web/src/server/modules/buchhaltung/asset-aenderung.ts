@@ -1,11 +1,12 @@
 import { AssetError, assetIssues, depreciationSchedule, leistungsdatum, nutztHandelsplan, wirtschaftsjahrZu } from "@haben/core";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import { schema, type Tx } from "../../db/index.ts";
+import { schema, type Db, type Tx } from "../../db/index.ts";
 import { type CostCenterAssignment, loadCostCenterCodes } from "../kostenstellen/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { sameWithdrawal } from "./asset-entnahme.ts";
-import { elektroIssues, privateUseRateIssues } from "./asset-methoden.ts";
+import { elektroIssues } from "./asset-methoden.ts";
+import { privateUseIssues } from "./asset-privatnutzung.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { scheduleInput } from "./asset-plan.ts";
 import type { assetUpdateSchema } from "./asset-schema.ts";
@@ -13,9 +14,9 @@ import { type Asset, AssetUserError, issuesMessage } from "./assets.ts";
 
 /* Prüfungen beim Ändern einer Anlage (updateAsset in assets.ts) */
 
-/** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
-async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
-  if (!asset.documentId || !asset.privateUse || asset.privateUse.vehicle === "fahrrad" || asset.privateUse.drive !== "elektro") {
+/** Für Preisgrenze und Batterieabschlag zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
+export async function privateUseAcquisitionDate(tx: Db | Tx, asset: Asset): Promise<string> {
+  if (!asset.documentId || asset.kind !== "kfz") {
     return asset.acquisitionDate;
   }
   const [doc] = await tx
@@ -50,8 +51,8 @@ export async function validateUpdatedAsset(
   };
   // Gesperrte Altdaten dürfen eine Änderung der Bezeichnung oder des Abgangs nicht verhindern.
   const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-  const rateIssues = booked ? [] : privateUseRateIssues(next, await privateUseAcquisitionDate(tx, next));
-  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...rateIssues];
+  const useIssues = booked ? [] : privateUseIssues(next, await privateUseAcquisitionDate(tx, next));
+  const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, rechtsform), ...useIssues];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
 }
 

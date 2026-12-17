@@ -51,6 +51,12 @@ const unraid = () => ({
 
 const haupt = compose("deploy/compose.yml");
 
+test("reicht FILE_CHECK_TIME aus der .env an die App weiter und lässt die Uhrzeit ohne Angabe offen (#2834)", () => {
+  const { services } = Bun.YAML.parse(text("deploy/compose.yml")) as Compose;
+  expect(services.app?.environment).toMatchObject({ FILE_CHECK_TIME: `\${FILE_CHECK_TIME:-}` });
+  expect(text("deploy/compose.env.example").split("\n")).toContain("FILE_CHECK_TIME=");
+});
+
 // SSO in einer Compose-Datei nachzutragen, die man im Feld einer Oberfläche bearbeitet, ist fehleranfällig; in den
 // Unraid-Vorlagen stehen dafür eigene Felder
 const sso = [
@@ -68,7 +74,13 @@ const sso = [
 ];
 // Betreiber-Angaben (#949) gibt es für Instanzen, die jemand für andere betreibt: auf Compose und Coolify, nicht auf dem
 // eigenen NAS (Synology, TrueNAS) oder Unraid; wer sie dort braucht, ergänzt sie nach docs/installation-konfiguration.md
-const betreiber = ["HABEN_BETREIBER_NAME", "HABEN_BETREIBER_SUPPORT_URL", "HABEN_BETREIBER_IMPRESSUM_URL", "HABEN_BETREIBER_DATENSCHUTZ_URL"];
+const betreiber = [
+  "HABEN_BETREIBER_DIR",
+  "HABEN_BETREIBER_NAME",
+  "HABEN_BETREIBER_SUPPORT_URL",
+  "HABEN_BETREIBER_IMPRESSUM_URL",
+  "HABEN_BETREIBER_DATENSCHUTZ_URL",
+];
 // Der feste Einrichtungscode (#3207) kommt auf Compose und Coolify über die .env; auf den NAS-Vorlagen und Unraid gilt
 // weiter der Code aus dem Log, wer einen festen braucht, ergänzt ihn nach docs/installation-konfiguration.md
 const einrichtungscode = ["HABEN_SETUP_CODE"];

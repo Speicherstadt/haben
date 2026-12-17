@@ -1,6 +1,8 @@
 import { filePickerPruefen } from "./dateiauswahl.ts";
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { mkdir, rm, utimes, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { MONTHS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
@@ -255,6 +257,31 @@ test("Änderungsprotokoll: Dateien prüfen meldet eine fehlende Belegdatei (#857
   await card.getByRole("button", { name: "Dateien prüfen" }).click();
   await expect(card.getByRole("status")).toContainText("Kette, Siegel und Sperren sind unverändert:");
   await expect(card).toContainText("alle vorhanden und unverändert");
+});
+
+test("Änderungsprotokoll: Kette prüfen zeigt verwaiste Dateien aus der letzten Vollprüfung (#2834)", async () => {
+  const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
+  const bytes = Buffer.alloc(4096, 42);
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  const ordner = join(`${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}-${DURCHLAUF}`, hash.slice(0, 2));
+  const pfad = join(ordner, hash);
+  await mkdir(ordner, { recursive: true });
+  await writeFile(pfad, bytes, { flag: "wx" });
+  try {
+    const alt = new Date(Date.now() - 2 * 86_400_000);
+    await utimes(pfad, alt, alt);
+    await go("/einstellungen?bereich=betrieb");
+    await card.getByRole("button", { name: "Dateien prüfen" }).click();
+    await expect(card).toContainText("Dazu kommt 1 verwaiste Datei (4 KB)");
+  } finally {
+    await rm(pfad);
+  }
+  await go("/einstellungen?bereich=betrieb");
+  await card.getByRole("button", { name: "Kette prüfen" }).click();
+  await expect(card).toContainText("Dazu kommt 1 verwaiste Datei (4 KB)");
+  await expect(card.getByRole("status")).toContainText("1 verwaiste Datei (4 KB)");
+  await expect(card.getByRole("status")).toContainText("haben dateien-aufraeumen");
+  await expect(card.getByRole("alert")).toHaveCount(0);
 });
 
 test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async () => {

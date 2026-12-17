@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../../lib/tab-titel.ts";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/RecurringForm.tsx";
@@ -8,7 +9,7 @@ import { kalenderjahrZeitraum, kalenderjahr } from "@haben/core";
 
 export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/neu")({
   loader: () => getRecurringForm(),
-  head: () => ({ meta: [{ title: "Neue wiederkehrende Rechnung · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Neue wiederkehrende Rechnung") }] }),
   component: NewRecurringPage,
 });
 

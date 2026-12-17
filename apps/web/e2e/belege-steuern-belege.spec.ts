@@ -99,7 +99,7 @@ test("Beleg prüfen: Ein Fehler beim Speichern rollt unter den stehenden Kopf in
   await page.unroute(/_serverFn/, abbrechen);
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
   if (vorher) await page.setViewportSize(vorher);
 });
 
@@ -167,7 +167,7 @@ test("Beleg wechseln: J/K, Pfeiltasten und Wischen springen zum Nachbarn, ungesp
   await ueberschrift.click();
   await page.keyboard.press("Escape");
   await bestaetigen(page, "Ohne Speichern wechseln");
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 
   // Die Belege gehören nur diesem Test: die folgenden zählen die offenen Belege. Nach dem Löschen geht es zum nächsten offenen
   await page
@@ -178,7 +178,7 @@ test("Beleg wechseln: J/K, Pfeiltasten und Wischen springen zum Nachbarn, ungesp
     await expect(datei).toContainText(ziel);
     await belegLoeschen(page);
   }
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatur und ohne Treffer", async ({ browser }) => {
@@ -224,6 +224,11 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await kategorie.press("Enter");
   await expect(kategorie).toHaveValue(kategorieName("verpackung"));
   await waehleKategorie(kategorie, "ausgangsfrachten");
+  // Entsorgung (#3301) über ein Stichwort, unter „Sonstiges“
+  await kategorie.fill("müll");
+  await expect(trefferliste(page).getByRole("option")).toHaveText([/^Entsorgung \([0-9]{4}\)\s*Sonstiges$/]);
+  await kategorie.press("Enter");
+  await expect(kategorie).toHaveValue(kategorieName("entsorgung"));
   // Mehrere Wörter in beliebiger Reihenfolge, gewählt per Klick
   await kategorie.fill("leasing kfz");
   await trefferliste(page).getByRole("option", { name: "Kfz: Leasing" }).click();
@@ -239,7 +244,7 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await expect(kategorie).toHaveValue("");
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vor, „Position hinzufügen“ übernimmt sie (#2274)", async ({ browser }) => {
@@ -428,7 +433,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     }
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
     await belegLoeschen(page);
-    await page.waitForURL(/\/belege$/);
+    await page.waitForURL(/\/belege(\?.*)?$/);
   } finally {
     // Die folgenden Tests rechnen ohne Vorgabe
     await vorgabe("");
@@ -527,7 +532,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespei
   await expect(betrieblich).toHaveCount(0);
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg prüfen: Ein geleertes Kategoriefeld gilt sofort als leer, auch wenn Enter vor dem Verlassen speichert", async ({ browser }) => {
@@ -555,7 +560,7 @@ test("Beleg prüfen: Ein geleertes Kategoriefeld gilt sofort als leer, auch wenn
   // Gespeichert ist, was im Feld stand: keine Kategorie, nicht die alte
   await expect(page.getByLabel("Kategorie")).toHaveValue("");
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert, übernimmt Enter sie", async ({ browser }) => {
@@ -586,7 +591,7 @@ test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert
   await expect(kategorie).toHaveValue(kategorieName("telefon"));
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Dauerbeleg: Position hinzufügen übernimmt die Kategorie der letzten und ihren ersten freien Steuersatz (#2952, #355)", async () => {
@@ -978,7 +983,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await expect(page.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" })).toBeVisible();
   expect(page.url()).toBe(url);
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält das Brutto (#917)", async ({ browser }) => {
@@ -1014,7 +1019,7 @@ test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält
   await expect(bruttoFeld(page)).toHaveValue("118,99");
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, Gutschrift und Vorsteueranteil (#1975)", async ({ browser }) => {
@@ -1134,7 +1139,7 @@ test("Beleg gespeichert und neu geöffnet: Steuer folgt Netto und Satz, ein Brut
   await expect(steuerLautBeleg(page, "19")).toHaveValue("18,99");
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg am Laptop: Beträge und Summen der Positionen sind neben der Vorschau ganz zu lesen (#917)", async ({ browser }) => {
@@ -1213,7 +1218,7 @@ test("Beleg am Laptop: Beträge und Summen der Positionen sind neben der Vorscha
   await laptop.setViewportSize({ width: 1120, height: 800 });
   await expect(buchenKopf).toBeFocused();
   await belegLoeschen(laptop);
-  await laptop.waitForURL(/\/belege$/);
+  await laptop.waitForURL(/\/belege(\?.*)?$/);
   await context.close();
 });
 
@@ -1340,7 +1345,7 @@ test("Klassische Scrollleiste: Beleg prüfen heftet den Beleg an, sobald Formula
   await niedrig(1210);
 
   await belegLoeschen(seite);
-  await seite.waitForURL(/\/belege$/);
+  await seite.waitForURL(/\/belege(\?.*)?$/);
   await schliessen();
 });
 
@@ -1530,7 +1535,7 @@ test("Beleg mit mehreren Positionen: hinzufügen und entfernen, Summen gegen den
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern; Buchung, EÜR, UStVA und DATEV prüfen die
   // Integrationstests in server/modules/belege/positionen.test.ts
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Satz laut Beleg falsch ausgelesen: Netto vorbelegt, Satz ändern oder Zeile entfernen, „So wird gebucht“ (#1975)", async ({ browser }) => {
@@ -1654,7 +1659,7 @@ test("Satz laut Beleg falsch ausgelesen: Netto vorbelegt, Satz ändern oder Zeil
   await expect(buchung.locator("details")).toHaveAttribute("open");
   await expect(buchung.getByRole("row").nth(1)).toHaveText(/^4920\s*Telefon\s*40,00\s€$/);
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Review: Satz an der Position korrigiert, nach Speichern und Neuladen dieselben Zeilen ohne Position (#1975)", async ({ browser }) => {
@@ -1708,7 +1713,7 @@ test("Review: Satz an der Position korrigiert, nach Speichern und Neuladen diese
   await expect(steuerLautBeleg(page, "19")).toBeVisible();
   await expect(karte.locator(".banner").getByText(/hat keine Position$/)).toHaveCount(ohnePosition);
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg mit § 13b und zwei Kategorien: Steuer aus dem Netto, Erwerb nur mit einer Kategorie (#508, #1975)", async ({ browser }) => {
@@ -1755,7 +1760,7 @@ test("Beleg mit § 13b und zwei Kategorien: Steuer aus dem Netto, Erwerb nur mit
   await expect(page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true })).toBeEnabled();
   // Nicht buchen: Buchung, Voranmeldung, EÜR und DATEV prüfen die Integrationstests in server/modules/belege/splits-13b.test.ts
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async ({ browser }) => {
@@ -1816,7 +1821,7 @@ test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async
 
   // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(handy);
-  await handy.waitForURL(/\/belege$/);
+  await handy.waitForURL(/\/belege(\?.*)?$/);
   await context.close();
 });
 
@@ -1862,7 +1867,7 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
     // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen; auch nach einem Fehler weg damit
     if (/belege\/[0-9a-f-]{36}$/.test(seite.url())) {
       await belegLoeschen(seite);
-      await seite.waitForURL(/\/belege$/);
+      await seite.waitForURL(/\/belege(\?.*)?$/);
     }
     await tablet.close();
     await maus.close();
@@ -1935,7 +1940,7 @@ test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("H-2026-77");
   // Nicht buchen: Beleg löschen und die Lieferanten archivieren, damit die folgenden Tests unverändert rechnen
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
   for (const name of ["Hetzner Online GmbH", "Druckerei Süd GmbH"]) {
     await go("/kontakte?rolle=lieferant");
     await page.getByRole("link", { name: new RegExp(name) }).click();
@@ -1995,7 +2000,7 @@ test("Beleg prüfen: Lieferant im Dialog anlegen speichert den Beleg nicht mit (
 
   // Nicht buchen: Beleg löschen und den Lieferanten archivieren, damit die folgenden Tests unverändert rechnen
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
   await go("/kontakte?rolle=lieferant");
   await page.getByRole("link", { name: /Kopierwerk Nord GmbH/ }).click();
   await page.getByRole("button", { name: "Archivieren" }).click();
@@ -2102,7 +2107,7 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
   // Aufräumen: Beleg löschen und Vorgabe zurücknehmen, damit spätere Tests regulär rechnen
   await belegLoeschen(page);
   // Danach steht Haben auf dem nächsten offenen Beleg oder in der Liste
-  await page.waitForURL(/\/belege(\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(\/[0-9a-f-]{36})?(\?.*)?$/);
   await go("/einstellungen");
   await firma.getByLabel("Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)", { exact: true }).uncheck();
   await firma.getByRole("button", { name: "Speichern" }).click();
@@ -2415,7 +2420,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await kostenstelleSpalteGeprueft(browser, page.url());
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
 });
 
 test("Review #2463: „Position hinzufügen“ am Handy über die ganze Breite, ohne Griff bei einer Position (#1975)", async ({ browser }) => {
@@ -2448,7 +2453,7 @@ test("Review #2463: „Position hinzufügen“ am Handy über die ganze Breite, 
     await context.close();
   }
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
   expect(versaetze).toEqual(["390 px: 0, 0", "320 px: 0, 0"]);
 });
 
@@ -2672,7 +2677,7 @@ test("Privatanteil: Hinweis und Fehler stehen bündig mit „davon privat“, re
   await expect(page.getByRole("button", { name: "Position 1 verschieben", exact: true })).toHaveCount(0);
   expect((await anteilLage(page)).normal).toBe(0);
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
 });
 
 async function kostenstelleFuerPosition() {
@@ -3071,8 +3076,8 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
   // Seit #2391 mit dem häuslichen Arbeitszimmer eine Kategorie mehr, seit #2474 zusätzlich
-  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten — die Zählung steigt auf 42
-  await expect(liste).toHaveCount(42);
+  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten, seit #3301 Entsorgung
+  await expect(liste).toHaveCount(43);
   await expect(liste.filter({ hasText: "Waren und Fremdleistungen" })).toHaveText([
     /Wareneinkauf/,
     /Fremdleistungen \(/,
@@ -3303,6 +3308,181 @@ test("Beleg prüfen: Zuklappen und Wahl im selben Bild lassen „Steuer und Wäh
   await expect(page).not.toHaveURL(belegUrl);
 });
 
+// Verlassen des Belegs (#2763): Die Tests legen eigene Belege an und räumen sie auf, die folgenden zählen offene Belege
+const verlassenFrage = () => page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+const wechselFrage = () => page.getByRole("dialog", { name: "Ohne Speichern wechseln?" });
+const navigationsLink = (name: string) => page.getByRole("link", { name, exact: true }).first();
+
+/** Legt je Name einen Beleg ab (verschiedene Bilder, sonst gilt der zweite als doppelt) und gibt die Adressen in dieser Reihenfolge zurück */
+async function belegeAblegen(browser: Browser, namen: string[]): Promise<string[]> {
+  await go("/belege");
+  for (const name of namen) {
+    await page.locator("input[type=file][multiple]").setInputFiles([{ name, mimeType: "image/jpeg", buffer: await receiptJpeg(browser, `Verlassen ${name}`) }]);
+    await expect(page.getByText(`${name}: abgelegt.`)).toBeVisible();
+  }
+  const adressen: string[] = [];
+  for (const name of namen) {
+    const href = await page
+      .getByRole("link", { name: new RegExp(name.replace(".", "\\.")) })
+      .first()
+      .getAttribute("href");
+    adressen.push(href!);
+  }
+  return adressen;
+}
+
+/** Den Beleg öffnen, bis hydriert, und die Rechnungsnummer ändern: ab hier hat das Formular ungespeicherte Änderungen */
+async function belegAendern(adresse: string, nummer: string) {
+  await go(adresse);
+  await page.locator("#beleg-form").waitFor();
+  await page.getByLabel("Rechnungsnummer").fill(nummer);
+}
+
+test("Beleg verlassen: Navigation, Zurück und Schnellsuche fragen mit Änderungen nach, ohne nicht, nach dem Speichern nicht mehr (#2763)", async ({
+  browser,
+}) => {
+  // Am Desktop: Am Handy stünde die Navigation hinter „Menü“
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [adresse] = await belegeAblegen(browser, ["verlassen-nav.jpg"]);
+
+  // Ohne Änderungen: kein Dialog
+  await go(adresse!);
+  await page.locator("#beleg-form").waitFor();
+  await navigationsLink("Kontakte").click();
+  await page.waitForURL(/\/kontakte$/);
+  await expect(verlassenFrage()).toHaveCount(0);
+
+  // Mit Änderungen über die Navigation: Abbrechen bleibt, die Eingabe steht noch; Bestätigen verlässt
+  await belegAendern(adresse!, "VER-1");
+  await navigationsLink("Kontakte").click();
+  await expect(verlassenFrage()).toBeVisible();
+  await expect(verlassenFrage()).toContainText("ungespeicherte Änderungen");
+  await expect(wechselFrage()).toHaveCount(0);
+  await verlassenFrage().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(verlassenFrage()).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${adresse}$`));
+  await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("VER-1");
+  await navigationsLink("Kontakte").click();
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/kontakte$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Zurück im Browser: ein Schritt im Verlauf, von der Liste zum Beleg und wieder zurück
+  await go("/belege");
+  await page.locator(`a[href="${adresse}"]`).click();
+  await page.waitForURL(new RegExp(`${adresse}$`));
+  await page.locator("#beleg-form").waitFor();
+  await warteAufSeite(page);
+  await page.getByLabel("Rechnungsnummer").fill("VER-2");
+  await page.goBack();
+  await expect(verlassenFrage()).toBeVisible();
+  await verlassenFrage().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page).toHaveURL(new RegExp(`${adresse}$`));
+  await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("VER-2");
+
+  // Schnellsuche: eine Rückfrage, Bestätigen führt zum Ziel
+  await ueberSchnellsuche(page, "Kontakte", /^Kontakte/);
+  await expect(verlassenFrage()).toHaveCount(1);
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/kontakte$/);
+
+  // Gespeichert: keine Rückfrage, eine weitere Änderung fragt wieder
+  await belegAendern(adresse!, "VER-3");
+  const kopf = page.locator(".page-head");
+  await kopf.getByRole("button", { name: "Speichern" }).click();
+  await expect(kopf.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await warteAufSeite(page);
+  await navigationsLink("Kontakte").click();
+  await page.waitForURL(/\/kontakte$/);
+  await expect(verlassenFrage()).toHaveCount(0);
+  await belegAendern(adresse!, "VER-4");
+  await navigationsLink("Kontakte").click();
+  await expect(verlassenFrage()).toBeVisible();
+  await verlassenFrage().getByRole("button", { name: "Abbrechen" }).click();
+
+  // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
+  const belegUrl = page.url();
+  await belegLoeschen(page);
+  await expect(page).not.toHaveURL(belegUrl);
+  await expect(verlassenFrage()).toHaveCount(0);
+});
+
+test("Beleg wechseln mit Änderungen: eine Rückfrage „Ohne Speichern wechseln?“, nie zusätzlich „verlassen“ (#2763)", async ({ browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Ohne Belegdatum steht der zuletzt abgelegte oben in der Liste: Er hat einen Nächsten, aber keinen Vorigen
+  const [erster, zweiter] = await belegeAblegen(browser, ["wechseln-a.jpg", "wechseln-b.jpg"]);
+  const blaettern = page.getByRole("group", { name: "Zwischen Belegen wechseln" });
+  const ueberschrift = page.locator(".page-head h1");
+  await belegAendern(zweiter!, "WE-1");
+  await expect(blaettern.locator(".small")).toHaveText(/^1 von /);
+  const adresse = new URL(page.url()).pathname;
+
+  // Knopf, Taste und Esc: jedes Mal nur die Rückfrage zum Wechseln, Abbrechen bleibt auf dem Beleg
+  for (const aktion of [
+    () => blaettern.getByRole("button", { name: "Nächster" }).click(),
+    async () => {
+      await ueberschrift.click();
+      await page.keyboard.press("j");
+    },
+    async () => {
+      await ueberschrift.click();
+      await page.keyboard.press("Escape");
+    },
+  ]) {
+    await aktion();
+    await expect(wechselFrage()).toBeVisible();
+    await expect(verlassenFrage()).toHaveCount(0);
+    await wechselFrage().getByRole("button", { name: "Abbrechen" }).click();
+    await expect(wechselFrage()).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${adresse}$`));
+    await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("WE-1");
+  }
+
+  // Bestätigen wechselt, ohne dass danach eine zweite Rückfrage aufgeht
+  await ueberschrift.click();
+  await page.keyboard.press("j");
+  await bestaetigen(page, "Ohne Speichern wechseln");
+  await page.waitForURL(new RegExp(`${erster}$`));
+  await warteAufSeite(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Rechnungsnummer")).not.toHaveValue("WE-1");
+
+  // Aufräumen: beide Belege löschen
+  await belegLoeschen(page);
+  await gehe(page, zweiter!);
+  await belegLoeschen(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Beleg buchen und löschen mit Änderungen: „Buchen und weiter“, „Buchen“ und „Löschen“ verlassen ohne Rückfrage (#2763)", async ({ browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Der zuletzt abgelegte steht oben und hat einen nächsten offenen Beleg
+  const [, oberster] = await belegeAblegen(browser, ["buchen-a.jpg", "buchen-b.jpg"]);
+  const kopf = page.locator(".page-head");
+
+  // Ungespeichert gebucht: „Buchen und weiter“ speichert, bucht und geht zum nächsten offenen Beleg
+  await belegAendern(oberster!, "BU-1");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Verlassen Buchen GmbH");
+  await page.getByLabel("Belegdatum").fill(day(-2));
+  await waehleKategorie(page.getByLabel("Kategorie Position 1"), "buero");
+  await nettoEintragen(page, "10,00");
+  const gebucht = page.url();
+  await kopf.getByRole("button", { name: "Buchen", exact: true }).click();
+  await bestaetigen(page, "Buchen und weiter");
+  await page.waitForURL((url) => url.toString() !== gebucht && /belege\/[0-9a-f-]{36}$/.test(url.pathname));
+  await warteAufSeite(page);
+  await expect(verlassenFrage()).toHaveCount(0);
+  await expect(wechselFrage()).toHaveCount(0);
+
+  // Gelöscht mit Änderungen: weiter zum nächsten Beleg oder zur Liste, ohne Rückfrage
+  await page.getByLabel("Rechnungsnummer").fill("BU-2");
+  const belegUrl = page.url();
+  await belegLoeschen(page);
+  await expect(page).not.toHaveURL(belegUrl);
+  await expect(verlassenFrage()).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 // Die vier Tests zu #1824 teilen sich einen Beleg und stehen am Ende: Der letzte bucht ihn, die Tests davor zählen offene Belege
 test("Beleg prüfen: Eingaben direkt nach dem Speichern bleiben erhalten (#1824)", async ({ browser }) => {
   await go("/belege");
@@ -3363,4 +3543,100 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
 
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
+});
+
+test("Dauerbeleg: Kostenstellen je Position bleiben nach dem Speichern erhalten (#2521)", async () => {
+  const datenbank = databaseUrlFuer(DURCHLAUF);
+  const sql = testClient(datenbank, { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-dauerbeleg', true)`;
+      await tx`insert into cost_centers (dimension, code, name, created_by)
+        values ('kost1', 'MIETE', 'Büromiete', 'e2e-dauerbeleg'), ('kost2', 'NORD', 'Standort Nord', 'e2e-dauerbeleg')`;
+    });
+  } finally {
+    await sql.end();
+  }
+  await go("/dauerbelege/neu");
+  await page.getByLabel("Bezeichnung").fill("Miete mit Kostenstellen");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
+  const kategorie = page.getByRole("combobox", { name: "Kategorie Position 1", exact: true });
+  await waehleKategorie(kategorie, "miete");
+  await page.getByLabel("Erster Beleg am").fill(day(30));
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Mietvertrag\n%%EOF\n") }]);
+  await betragFeld(page, "Betrag", 1).fill("119,00");
+
+  const abschnitt = page.getByText("Kostenstellen je Position", { exact: true });
+  await waehleKategorie(kategorie, "einfuhrumsatzsteuer");
+  await expect(abschnitt).toBeHidden();
+  await waehleKategorie(kategorie, "miete");
+  const kost1 = page.getByRole("combobox", { name: "KOST1 Position 1", exact: true });
+  const kost2 = page.getByRole("combobox", { name: "KOST2 Position 1", exact: true });
+  await expect(kost1).toBeHidden();
+  await abschnitt.click();
+  await expect(kost1).toHaveAttribute("aria-haspopup", "listbox");
+  await expect(kost1).toHaveText("Ohne Kostenstelle");
+  await expect(kost2).toHaveText("Ohne Kostenstelle");
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  const brutto = betragFeld(page, "Brutto", 1);
+  await brutto.fill("119,005");
+  await pickOption(kost1, "MIETE Büromiete");
+  await pickOption(kost2, "NORD Standort Nord");
+  await expect(brutto).toHaveValue("119,005");
+  await brutto.fill("119,00");
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+
+  await page.reload();
+  await warteAufHydrierung(page);
+  await abschnitt.click();
+  await expect(kost1).toHaveText("MIETE Büromiete");
+  await expect(kost2).toHaveText("NORD Standort Nord");
+
+  const archiv = testClient(datenbank, { max: 1 });
+  try {
+    await archiv.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-dauerbeleg', true)`;
+      await tx`update cost_centers set archived_at = now() where code in ('MIETE', 'NORD')`;
+    });
+  } finally {
+    await archiv.end();
+  }
+  const vorher = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.reload();
+    await warteAufHydrierung(page);
+    await abschnitt.click();
+    await expect(kost1).toHaveText("MIETE Büromiete");
+    await expect(kost2).toHaveText("NORD Standort Nord");
+    await kost1.click();
+    const miete = (await optionList(kost1)).getByRole("option", { name: "MIETE Büromiete", exact: true });
+    await expect(miete).toHaveAttribute("aria-disabled", "true");
+    await (await optionList(kost1)).getByRole("option", { name: "Ohne Kostenstelle", exact: true }).click();
+    await expect(kost2).toHaveAttribute("aria-haspopup", "dialog");
+    await kost2.click();
+    const nord = (await optionList(kost2)).getByRole("option", { name: "NORD Standort Nord", exact: true });
+    await expect(nord).toHaveAttribute("aria-disabled", "true");
+    await (await optionList(kost2)).getByRole("option", { name: "Ohne Kostenstelle", exact: true }).click();
+    await expect(kost2).toHaveText("Ohne Kostenstelle");
+    await expect(kost2).toBeFocused();
+    const ausklappen = page.getByRole("region", { name: "Kostenstellen je Position", exact: true }).locator("summary");
+    await ausklappen.press("Enter");
+    await expect(kost2).toBeHidden();
+    await expect(ausklappen).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Weitere Aktionen", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Gespeichert. Die Änderung gilt für künftige Belege.")).toBeVisible();
+    await page.reload();
+    await warteAufHydrierung(page);
+    await expect(ausklappen.getByText(/\d+ zugeordnet/)).toHaveCount(0);
+  } finally {
+    await page.setViewportSize(vorher);
+  }
 });

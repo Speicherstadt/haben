@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 // Konten nach DATEV-Kontenrahmen 2026, Zeilen der Anlage EÜR nach dem BMF-Vordruck für 2026.
 const KATEGORIEN = {
@@ -8,6 +9,7 @@ const KATEGORIEN = {
   geraeteMiete: { SKR03: "4960", SKR04: "6835" },
   geraeteLeasing: { SKR03: "4965", SKR04: "6840" },
   betriebsbedarf: { SKR03: "4980", SKR04: "6850" },
+  entsorgung: { SKR03: "4969", SKR04: "6859" },
   verpackung: { SKR03: "4710", SKR04: "6710" },
   ausgangsfrachten: { SKR03: "4730", SKR04: "6740" },
   reparatur: { SKR03: "4805", SKR04: "6470" },
@@ -54,19 +56,23 @@ describe.skipIf(!testDatabaseUrl)("Weitere Ausgabekategorien (Postgres)", () => 
     fileSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, 31, 2]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `beleg-${fileSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Lieferant GmbH",
-      supplierUstId: "",
-      invoiceNumber: `R-${fileSeq}`,
-      documentDate: date,
-      dueDate: null,
-      category,
-      payment: "privat",
-      note: "",
-      reverseCharge: null,
-      asset: null,
-      amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00 }],
-    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Lieferant GmbH",
+        supplierUstId: "",
+        invoiceNumber: `R-${fileSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category,
+        payment: "privat",
+        note: "",
+        reverseCharge: null,
+        asset: null,
+        amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00 }],
+      } as never),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -96,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Ausgabekategorien (Postgres)", () => 
       mieteLeasing: 200_00,
       erhaltung: 100_00,
       verpackungTransport: 200_00,
-      uebrige: 100_00, // Nur der sonstige Betriebsbedarf
+      uebrige: 200_00, // Sonstiger Betriebsbedarf und Entsorgung (#3301)
     });
     expect(anlage.ausgaben).toBe(euer.totalAusgaben);
     expect(anlage.gewinn).toBe(euer.gewinn);

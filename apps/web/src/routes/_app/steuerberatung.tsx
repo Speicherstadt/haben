@@ -1,3 +1,4 @@
+import { tabTitel } from "../../lib/tab-titel.ts";
 import { currentYear } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState, type MouseEvent } from "react";
@@ -14,7 +15,7 @@ import { Field } from "../../components/Field.tsx";
 /** Startseite der Steuerberatung: was sich seit dem letzten Besuch geändert hat, Exporte, eigener Zugang */
 export const Route = createFileRoute("/_app/steuerberatung")({
   loader: () => getSteuerberatungStart(),
-  head: () => ({ meta: [{ title: "Steuerberatung · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Steuerberatung") }] }),
   component: SteuerberatungPage,
 });
 
@@ -65,8 +66,8 @@ function Aenderungen({ data }: { data: Data["aenderungen"] }) {
     );
   }
   const rows = [
-    { n: data.neueBelege, text: "neue Belege", to: "/belege" as const },
-    { n: data.gebuchteBelege, text: "Belege gebucht", to: "/belege" as const },
+    { n: data.neueBelege, text: "neue Belege", to: "/belege" as const, search: { status: "pruefen" as const } },
+    { n: data.gebuchteBelege, text: "Belege gebucht", to: "/belege" as const, search: { status: "gebucht" as const } },
     { n: data.rechnungen, text: "Rechnungen festgeschrieben", to: "/rechnungen" as const },
     { n: data.buchungen, text: "Buchungen im Journal", to: "/buchungen" as const },
   ];
@@ -96,9 +97,15 @@ function Aenderungen({ data }: { data: Data["aenderungen"] }) {
             .filter((row) => row.n > 0)
             .map((row) => (
               <li key={row.text}>
-                <Link to={row.to}>
-                  {row.n} {row.text}
-                </Link>
+                {row.to === "/belege" ? (
+                  <Link to="/belege" search={row.search}>
+                    {row.n} {row.text}
+                  </Link>
+                ) : (
+                  <Link to={row.to}>
+                    {row.n} {row.text}
+                  </Link>
+                )}
               </li>
             ))}
         </ul>

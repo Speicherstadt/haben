@@ -24,14 +24,14 @@ import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
-import { elektroIssues, methodValues, privateUseRateIssues, switchToLinearProblem } from "./asset-methoden.ts";
+import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
-import { privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
+import { privateUseIssues, privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 import type { AssetInput, assetUpdateSchema } from "./asset-schema.ts";
-import { applyDisposal, updatedCostCenters, validateUpdatedAsset } from "./asset-aenderung.ts";
+import { applyDisposal, privateUseAcquisitionDate, updatedCostCenters, validateUpdatedAsset } from "./asset-aenderung.ts";
 export { assetInputSchema, assetUpdateSchema, type AssetInput } from "./asset-schema.ts";
 
 export type Asset = typeof schema.assets.$inferSelect;
@@ -199,6 +199,7 @@ export async function getAsset(id: string) {
       herabsetzung: (await iabHerabsetzungen([id])).get(id),
     }),
     bookedYears: booked.sort((a, b) => a - b),
+    privateUseDate: asset.documentId && asset.kind === "kfz" ? await privateUseAcquisitionDate(db, asset) : null,
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
     kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
@@ -226,7 +227,7 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
   const plan = scheduleInput({ ...values, openingEntryId: null } as Asset, { beginnMonat: company.wirtschaftsjahrBeginn });
-  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseRateIssues(values)];
+  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseIssues(values)];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;

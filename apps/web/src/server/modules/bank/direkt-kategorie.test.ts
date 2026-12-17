@@ -1,3 +1,4 @@
+import { dkbCsv } from "./test-kontoauszug.ts";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,32 +10,6 @@ import { today } from "../../today.ts";
  * Siegel, Voranmeldung bei Ist und Soll, EÜR und Anlage EÜR, Abgleich Journal gegen Nebenbücher, DATEV, Aufhebung und
  * Aufteilung. SKR03 und SKR04, Ist und Soll, dazu Kleinunternehmer.
  */
-
-function dkbCsv(rows: [date: string, name: string, purpose: string, amount: string][]) {
-  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
-  const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
-  const body = rows
-    .map(([date, name, purpose, amount]) =>
-      [
-        date,
-        date,
-        "Gebucht",
-        amount.startsWith("-") ? "Nordlicht" : name,
-        amount.startsWith("-") ? name : "Nordlicht",
-        purpose,
-        amount.startsWith("-") ? "Ausgang" : "Eingang",
-        "",
-        amount,
-        "",
-        "",
-        "",
-      ]
-        .map((c) => `"${c}"`)
-        .join(";"),
-    )
-    .join("\n");
-  return { bytes: new TextEncoder().encode(`﻿${header}${columns}${body}\n`), filename: "auszug.csv" };
-}
 
 /** Heute als TT.MM.JJ für den Kontoauszug: Den Kleinunternehmer-Stand liest Haben aus dem Änderungsprotokoll nach Tag */
 const heute = today();
@@ -224,6 +199,37 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     expect(anlage.figures.verpackungTransport).toBe(59_50);
     expect(anlage.figures.uebrige).toBeUndefined();
     await keineAbweichung(2026, 6);
+  });
+
+  it.each([
+    ["SKR03", "soll", { bank: "1200", aufwand: "4969" }],
+    ["SKR04", "ist", { bank: "1800", aufwand: "6859" }],
+  ] as const)("%s, %s: direkt gebuchte Entsorgung steht bei den übrigen Betriebsausgaben (#3301)", async (kr, versteuerung, konten) => {
+    await firma(kr, versteuerung);
+    await bank.importStatement(actor, dkbCsv([["12.06.26", "Containerdienst Süd", "Abholung Mai", "-89,25"]]), null);
+    const transactionId = await umsatz(-89_25);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -89_25, kategorie: { kategorie: "entsorgung", steuersatz: 0 } });
+    expect(await salden()).toEqual({ [konten.bank]: -89_25, [konten.aufwand]: 89_25 });
+    expect((await figures.computeVatFigures({ year: 2026, month: 6 })).kz66).toBe(0);
+    expect((await reports.euerForYear(2026)).ausgaben.find((l) => l.key === "ausgabe:entsorgung")?.amount).toBe(89_25);
+    expect((await annual.euerYear(2026)).figures.uebrige).toBe(89_25);
+    await keineAbweichung(2026, 6);
+  });
+
+  it("SKR03, ist: ein älteres eigenes Konto auf 4969 zählt auch Entsorgung wie seine Elternkategorie (#3301)", async () => {
+    await firma("SKR03", "ist");
+    await sql`delete from own_accounts`;
+    // Bestand von vor #3301: Damals war 4969 frei; heute meldet „Kette prüfen“ die Kollision, Haben deutet nichts um
+    await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
+      values ('SKR03', '4969', 'Containerdienst', 'reparatur', 'test-user')`;
+    await bank.importStatement(actor, dkbCsv([["12.06.26", "Containerdienst Süd", "Abholung Mai", "-89,25"]]), null);
+    const transactionId = await umsatz(-89_25);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -89_25, kategorie: { kategorie: "entsorgung", steuersatz: 0 } });
+    expect(await salden()).toEqual({ "1200": -89_25, "4969": 89_25 });
+    const anlage = await annual.euerYear(2026);
+    expect(anlage.figures.erhaltung).toBe(89_25);
+    expect(anlage.figures.uebrige).toBeUndefined();
+    await sql`delete from own_accounts`;
   });
 
   it("SKR04, soll: eigenes Konto unter Ausgangsfrachten trägt dessen Nummer, die EÜR zählt es wie die Kategorie (#2918)", async () => {

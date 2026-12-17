@@ -54,6 +54,17 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     parentId: null,
   });
 
+  /** Privatanteil nach Fläche unter einer Kostenposition: `business` von `total` Teilen betrieblich, der Rest privat */
+  const entnahme = (net: number, taxRate: number, parentId: number, business: number, total: number) => ({
+    category: "privatentnahme" as ExpenseCategory,
+    taxRate,
+    net,
+    tax: null,
+    description: "",
+    parentId,
+    allocation: { kind: "area" as const, business, total },
+  });
+
   const eingabe = (abrechnung: Merker, positions: Eingabe["positions"], fall: Partial<Eingabe> = {}) =>
     ({
       supplierName: "Beispiel Stadtwerke",
@@ -129,7 +140,32 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
   }, 30_000);
 
-  it("bucht ein Guthaben negativ und teilt es im Verhältnis der Kosten über deren Steuersätze", async () => {
+  it("zeigt die Entnahme einer Abrechnung und bucht sie dann so wie das Journal", async () => {
+    await reset("SKR03");
+    const k = KONTEN.SKR03;
+    // Kosten 119,00 € brutto zu 19 % (100,00 € netto), davon 40 % privat; Vorauszahlungen 100,00 €, Nachzahlung 19,00 €
+    const fall = eingabe({ aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 }, [
+      { ...position(6_000, 1900), category: "miete" as const },
+      entnahme(4_000, 1900, 1, 6, 10),
+    ]);
+    const id = await beleg(fall);
+    const zeilen = flach(await vorschau.buchungsvorschau(id, fall));
+    // Die Entnahme ist 40 % der Differenz von 19,00 €: 7,60 € (6,39 € und 1,21 €). Aufwand 15,97 € minus 6,39 €, Vorsteuer
+    // 3,03 € minus 1,21 €; die Entnahme steht als eigene Zeile mit 7,60 € im Soll, die Verbindlichkeit mit dem Saldo von
+    // 19,00 € im Haben
+    expect(sortiert(zeilen)).toEqual(
+      sortiert([
+        { art: "beleg", datum: "2026-11-04", account: "4210", debit: 958, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 182, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: "1800", debit: 760, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 0, credit: 1_900 },
+      ]),
+    );
+    await documents.bookDocument(actor, id);
+    expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
+  }, 30_000);
+
+  it("bucht ein Guthaben negativ und teilt es im Verhältnis der Nettokosten über deren Steuersätze", async () => {
     await reset("SKR04");
     const k = KONTEN.SKR04;
     // Kosten 104,90 € brutto (70,00 € zu 7 %, 30,00 € zu 0 %), Vorauszahlungen 120,00 €, Guthaben 15,10 €
@@ -139,9 +175,9 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     ]);
     const id = await beleg(fall);
     const zeilen = flach(await vorschau.buchungsvorschau(id, fall));
-    // Die Differenz fällt im Verhältnis der Kosten: 70 % zu 7 %, 30 % zu 0 %; die Steuer der 7-%-Zeile rechnet Haben
-    // aus dem Brutto (10,57 € -> 9,88 € netto, 0,69 € Steuer). Zwei Zeilen auf 6300, weil jeder Satz seinen eigenen
-    // Steuerschlüssel trägt.
+    // Die Differenz fällt im Verhältnis der Nettokosten: 70,00 € zu 7 % und 30,00 € zu 0 %, also 70 % und 30 %; die Steuer
+    // der 7-%-Zeile rechnet Haben aus dem Brutto (10,57 € -> 9,88 € netto, 0,69 € Steuer). Zwei Zeilen auf 6300, weil jeder
+    // Satz seinen eigenen Steuerschlüssel trägt.
     expect(sortiert(zeilen)).toEqual(
       sortiert([
         { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 0, credit: 988 },

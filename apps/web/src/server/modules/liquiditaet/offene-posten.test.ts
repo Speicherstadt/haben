@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Kontostände und offene Posten in der Liquiditätsvorschau (#1381) gegen Postgres: welche Konten zählen, Forderungen mit
@@ -35,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Konten und offene Poste
     await sql?.end();
   });
 
-  it("Bestand aus Geschäfts-, Steuer- und Dienstleisterkonten, Rücklage daneben, private und ausgeschlossene Konten nicht", async () => {
+  it("Bestand aus Geschäfts-, Steuer- und Dienstleisterkonten, Rücklage daneben, private, ausgeschlossene und stillgelegte Konten nicht", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const konto = async (name: string, purpose: string, iban: string | null, stand: number | null, bis: string | null, ausgeschlossen = false) => {
       const [row] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, iban, provider, ledger_index, excluded_at)
@@ -54,6 +55,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Konten und offene Poste
     // Datei ohne Saldo: Stand fehlt
     await konto("N26", "geschaeft", "DE02100110012620392050", null, "2026-11-19");
     await konto("PayPal", "zahlungsdienstleister", null, null, null);
+    // Aufgelöst (#2899): Sein letzter Stand ist alt und bleibt es, also weder Zeile noch Hinweis
+    await konto("Altes Giro", "geschaeft", "DE02200505501015871393", 0, "2026-09-30");
+    await sql`update bank_accounts set closed_on = '2026-09-30' where name = 'Altes Giro'`;
 
     const stand = await konten.kontostaende("2026-11-20");
     expect(stand.konten.map((k) => [k.name, k.zweck, k.stand, k.alt])).toEqual([
@@ -82,17 +86,21 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Konten und offene Poste
 
   async function beleg(marker: number, payment: "bank" | "privat", dueDate: string) {
     const { id } = await documents.uploadDocument(ACTOR, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, marker]), filename: `beleg-${marker}.jpg` });
-    await documents.updateDocument(ACTOR, id, {
-      supplierName: "Telekom",
-      supplierUstId: "",
-      invoiceNumber: `B-${marker}`,
-      documentDate: "2026-11-02",
-      dueDate,
-      category: "telefon",
-      payment,
-      note: "",
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-    });
+    await documents.updateDocument(
+      ACTOR,
+      id,
+      mitKontierung({
+        supplierName: "Telekom",
+        supplierUstId: "",
+        invoiceNumber: `B-${marker}`,
+        documentDate: "2026-11-02",
+        dueDate,
+        category: "telefon",
+        payment,
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      }),
+    );
     await documents.bookDocument(ACTOR, id);
     return id;
   }

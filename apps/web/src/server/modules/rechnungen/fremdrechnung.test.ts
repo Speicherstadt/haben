@@ -96,6 +96,20 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     expect(await sql`select date::text from journal_entries where source_id = ${id}`).toEqual([{ date: "2026-06-30" }]);
   });
 
+  it("Lieferschein zur übernommenen Rechnung: ohne Leistungszeitraum gibt es nichts abzugleichen, das Original kann ein anderes Datum nennen", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer();
+    const { createInvoiceDeliveryNoteDraft } = await import("./delivery-notes-free.ts");
+    const { getDeliveryNote } = await import("./delivery-notes-read.ts");
+    const service = async (over: Record<string, unknown>) => {
+      const { id } = await foreign.adoptForeignInvoice(actor, input(contactId, over), pdf, kleinunternehmerStand);
+      const note = await getDeliveryNote((await createInvoiceDeliveryNoteDraft(actor, id, today)).id);
+      return note?.status === "draft" ? note.invoice?.service : undefined;
+    };
+    expect(await service({ serviceFrom: null, serviceTo: null })).toBeNull();
+    expect(await service({ number: "RE-2026-0043", serviceFrom: "2026-08-01", serviceTo: "2026-08-31" })).toMatchObject({ leistungBis: "2026-08-31" });
+  });
+
   // #2587: Die Cent-Spalten der Rechnung sind bigint; der Übernahmeweg kürzte den Betrag noch auf int4
   it("übernimmt eine Fremdrechnung über 25 Mio. €", async () => {
     await company("SKR03", "ist");
@@ -482,6 +496,27 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         kleinunternehmerStand,
       ),
     ).rejects.toThrow(UmsatzgrenzeError);
+  }, 30_000);
+
+  // § 19 Abs. 2 Satz 2 UStG: Der Verkauf aus dem Anlagevermögen zählt nicht zum Gesamtumsatz (#3185)
+  it("übernimmt einen Verkauf aus dem Anlagevermögen über der Umsatzgrenze ohne Rückfrage, dieselbe Rechnung ohne Kennzeichen nicht", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer();
+    await sql`update company set kleinunternehmer = true where id = 1`;
+    const year = new Date().getFullYear();
+    const verkauf = (number: string, assetDisposal: boolean) =>
+      input(contactId, {
+        number,
+        issueDate: `${year}-01-10`,
+        dueDate: `${year}-01-24`,
+        taxTreatment: "kleinunternehmer",
+        exemptionReason: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
+        taxes: [{ rate: 0, net: 12_000_000, tax: 0 }],
+        taxDetails: { exemption: null, ancillary: null, foreignPlace: null, assetDisposal },
+      });
+    await expect(foreign.adoptForeignInvoice(actor, verkauf("K3", false), pdf, kleinunternehmerStand)).rejects.toThrow(UmsatzgrenzeError);
+    await foreign.adoptForeignInvoice(actor, verkauf("K4", true), pdf, kleinunternehmerStand);
+    expect(await sql`select 1 from invoices where number = ${"K4"}`).toHaveLength(1);
   }, 30_000);
 
   it("übernimmt eine Rechnung über der Umsatzgrenze erst mit der Bestätigung der gemeldeten Werte", async () => {
