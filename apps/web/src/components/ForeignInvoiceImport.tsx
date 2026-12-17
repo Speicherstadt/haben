@@ -66,8 +66,9 @@ export function ForeignInvoiceImport({
       <div className="form-card-head">
         <h2 id="fremdrechnung-heading">Ausgangsrechnung hochladen</h2>
         <p className="muted">
-          Für Rechnungen, die ein anderes Programm geschrieben und verschickt hat, und deren Stornos und Korrekturen. Nummer und PDF bleiben unverändert, die
-          Rechnung wird wie eine eigene gebucht und läuft danach durch Bankabgleich und Mahnwesen.
+          Für Rechnungen, die ein anderes Programm geschrieben und verschickt hat, und deren Stornos und Korrekturen. Auch eine Gutschrift, die dein Kunde für
+          dich ausgestellt hat (Gutschriftverfahren), übernimmst du hier. Nummer und PDF bleiben unverändert, die Rechnung wird wie eine eigene gebucht und
+          läuft danach durch Bankabgleich und Mahnwesen.
         </p>
       </div>
       {!abgelegt && (
@@ -235,7 +236,7 @@ function ForeignInvoiceForm({
   /** Nur der Leistungsort einer Auslandsleistung; null = ungeklärt, nie aus der Kundenanschrift vorbelegt */
   const [foreignPlace, setForeignPlace] = useState<OutgoingTaxDetails["foreignPlace"]>(null);
   const [assetDisposal, setAssetDisposal] = useState(p.assetDisposal);
-  const [rows, setRows] = useState<TaxRow[]>(() => startZeilen(p.taxes, initialTreatment));
+  const [rows, setRows] = useState<TaxRow[]>(() => startZeilen(p.taxes, treatment));
   const [referenzen, setReferenzen] = useState<ForeignReferences>({
     buyerOrderReference: p.buyerOrderReference,
     sellerOrderReference: p.sellerOrderReference,
@@ -256,7 +257,8 @@ function ForeignInvoiceForm({
     await adopt({
       number: basics.number,
       issueDate: basics.issueDate,
-      dueDate: basics.dueDate,
+      dueDate: basics.dueDate || undefined,
+      art: p.art,
       contactId,
       taxTreatment: treatment,
       exemptionReason,
@@ -272,7 +274,7 @@ function ForeignInvoiceForm({
     <>
       <form noValidate onSubmit={nachPruefung((e) => void submit(e))} aria-label="Angaben zur Rechnung" style={{ display: "flex", flexDirection: "column" }}>
         <FormMessages warnings={p.warnings} error={error} />
-        <BasicsSection value={basics} onChange={setBasics} />
+        <BasicsSection value={basics} art={p.art} onChange={setBasics} />
         <CustomerSection
           proposal={p}
           customers={customers}
@@ -316,6 +318,7 @@ function ForeignInvoiceForm({
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
+        prefill={p.buyerContact ?? {}}
         onSaved={(saved) => {
           setCustomers((list) => [...list.filter((c) => c.id !== saved.id), savedAsChoice(saved)]);
           setContactId(saved.id);
@@ -339,19 +342,22 @@ function ForeignInvoiceForm({
 
 type Basics = { number: string; issueDate: string; dueDate: string; serviceFrom: string; serviceTo: string };
 
-function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: Basics) => void }) {
+function BasicsSection({ value, art, onChange }: { value: Basics; art: "rechnung" | "gutschrift"; onChange: (value: Basics) => void }) {
   const set = (patch: Partial<Basics>) => onChange({ ...value, ...patch });
+  const gutschrift = art === "gutschrift";
   return (
     <section className="form-section" aria-labelledby="fremdrechnung-basis">
-      <h2 id="fremdrechnung-basis">Rechnung</h2>
+      <h2 id="fremdrechnung-basis">{gutschrift ? "Gutschrift" : "Rechnung"}</h2>
       <div className="form-grid">
-        <Field label="Rechnungsnummer">
+        <Field label={gutschrift ? "Nummer der Gutschrift" : "Rechnungsnummer"}>
           {(control) => <input {...control} value={value.number} onChange={(e) => set({ number: e.target.value })} required />}
         </Field>
-        <Field label="Rechnungsdatum">
+        <Field label={gutschrift ? "Gutschriftdatum" : "Rechnungsdatum"}>
           {(control) => <DatumFeld {...control} value={value.issueDate} onChange={(wert) => set({ issueDate: wert })} required />}
         </Field>
-        <Field label="Fällig am">{(control) => <DatumFeld {...control} value={value.dueDate} onChange={(wert) => set({ dueDate: wert })} required />}</Field>
+        <Field label="Fällig am" hint={gutschrift ? "Nur wenn die Gutschrift ein Zahlungsziel nennt; sonst leer lassen" : undefined}>
+          {(control) => <DatumFeld {...control} value={value.dueDate} onChange={(wert) => set({ dueDate: wert })} required={!gutschrift} />}
+        </Field>
         <Field
           label="Leistung von"
           hint="Nur wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum: Bei Soll-Versteuerung zählt der Monat der Leistung"
