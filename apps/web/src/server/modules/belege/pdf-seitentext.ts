@@ -12,23 +12,23 @@ export type PdfToPageTexts = (pdf: Uint8Array, maxPages?: number) => Promise<{ p
 /** Für die Tokenschätzung zählt das angegebene Seitenlimit. Für den Modelltext zählt der Platz in der Anfrage. */
 export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) => {
   // let: Nur brauchbarer Text samt Seitenüberschriften und Trennzeilen verbraucht Platz.
-  let rest = MAX_TEXT_CHARS;
-  function genug(page: string, nr: number) {
-    const part = modelPage(page, nr);
-    if (part) rest -= part.length + (rest === MAX_TEXT_CHARS ? 0 : SEPARATOR.length);
-    return rest <= 0;
+  let remainingChars = MAX_TEXT_CHARS;
+  function textLimitReached(page: string, pageNumber: number) {
+    const part = modelPage(page, pageNumber);
+    if (part) remainingChars -= part.length + (remainingChars === MAX_TEXT_CHARS ? 0 : SEPARATOR.length);
+    return remainingChars <= 0;
   }
   return tabellenText(
     pdf,
     maxPages ?? Infinity,
     (rows) => rows.map((row) => row.map((cell) => cell.text).join("  ")).join("\n"),
-    maxPages === undefined ? genug : undefined,
+    maxPages === undefined ? textLimitReached : undefined,
   );
 };
 
-function modelPage(page: string, nr: number) {
+function modelPage(page: string, pageNumber: number) {
   if ((page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < MIN_CHARS_PER_PAGE) return null;
-  return `--- Seite ${nr} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`;
+  return `--- Seite ${pageNumber} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`;
 }
 
 /**

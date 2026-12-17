@@ -110,30 +110,30 @@ describe("OpenAI-kompatibler Dienst", () => {
 
     it.each(["text", "text-und-bild"] as const)("sendet bei %s den Endsaldo von Seite 6 trotz Bildgrenze 4 (#3366)", async (input) => {
       const pdf = textPdf([SEITE, SEITE, SEITE, SEITE, SEITE, "Jahresabrechnung der Musterwerke vom Dezember mit Endsaldo 1234 EUR"]);
-      const bilder = vi.fn(async () => ({ pages: Array.from({ length: 4 }, () => new Uint8Array([1])), truncated: true }));
-      const result = await extract({ input, maxPages: 4 }, pdf, "pdf", bilder, pdfPageTexts);
+      const pdfToImages = vi.fn(async () => ({ pages: Array.from({ length: 4 }, () => new Uint8Array([1])), truncated: true }));
+      const result = await extract({ input, maxPages: 4 }, pdf, "pdf", pdfToImages, pdfPageTexts);
       const parts = userParts(service.requests[0]!);
       const text = parts.map((p) => p.text).join("\n");
       expect(text).toContain("--- Seite 6 ---");
       expect(text).toContain("Endsaldo 1234 EUR");
       expect(parts.filter((p) => p.type === "image_url")).toHaveLength(input === "text" ? 0 : 4);
-      if (input === "text") expect(bilder).not.toHaveBeenCalled();
-      else expect(bilder).toHaveBeenCalledWith(pdf, 4);
+      if (input === "text") expect(pdfToImages).not.toHaveBeenCalled();
+      else expect(pdfToImages).toHaveBeenCalledWith(pdf, 4);
       expect(result.warnings).toEqual(input === "text" ? [] : ["Nur die ersten 4 Seiten wurden als Bilder gesendet."]);
     });
 
     it("meldet fehlenden Text nur auf Seiten ohne Bild und behält die Seitennummern bei (#3366)", async () => {
-      const bilder = async () => ({ pages: [new Uint8Array([1])], truncated: true });
+      const pdfToImages = async () => ({ pages: [new Uint8Array([1])], truncated: true });
       const pdf = textPdf(["", "KOPIE", SEITE]);
-      const result = await extract({ input: "text-und-bild", maxPages: 1 }, pdf, "pdf", bilder, pdfPageTexts);
+      const result = await extract({ input: "text-und-bild", maxPages: 1 }, pdf, "pdf", pdfToImages, pdfPageTexts);
       const parts = userParts(service.requests[0]!);
       expect(parts.map((p) => p.text).join("\n")).toContain("--- Seite 3 ---");
       expect(result.warnings).toEqual(["Nur die erste Seite wurde als Bild gesendet.", "Seite 2 hat keinen auslesbaren Text und fehlt in der Auslesung."]);
     });
 
     it("warnt bei einem Scan ohne Textschicht weiterhin vor ganz fehlenden Seiten", async () => {
-      const bilder = async () => ({ pages: [new Uint8Array([1]), new Uint8Array([2])], truncated: true });
-      const result = await extract({ input: "text-und-bild" }, textPdf(["", "", "KOPIE"]), "pdf", bilder, pdfPageTexts);
+      const pdfToImages = async () => ({ pages: [new Uint8Array([1]), new Uint8Array([2])], truncated: true });
+      const result = await extract({ input: "text-und-bild" }, textPdf(["", "", "KOPIE"]), "pdf", pdfToImages, pdfPageTexts);
       expect(result.warnings).toEqual(["Das PDF hat mehr als 2 Seiten; ausgelesen wurden nur die ersten 2."]);
     });
 
