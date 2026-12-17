@@ -1,9 +1,35 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
 import { ablegenGrundText, AbschlagLautSchreiben, abschlagKlammer, OhnePositionen, VorlageHinweise } from "./-beleg-vorlagegrundlage.tsx";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, params }: { children: unknown; params?: { id?: string } }) => createElement("a", { "data-dauerbeleg": params?.id }, children as never),
+}));
+
 const zwolfAbschlaege = Array.from({ length: 12 }, (_, i) => ({ beschreibung: `Abschlag ${i + 1}`, satz: 1900, netto: 10168 }));
+
+type HinweisDaten = Parameters<typeof VorlageHinweise>[0]["data"];
+
+/** Ausschnitt der Belegseite, den die Hinweise lesen: Zustand, Vorlagen und die beiden gespeicherten Spalten */
+function hinweisDaten(zustand: HinweisDaten["zustand"], recurringDocumentId: string | null, vorlagen: { id: string; name: string }[]): HinweisDaten {
+  return {
+    zustand,
+    vorlagen,
+    document: { recurringDocumentId, abgelegtGrund: "kein_buchungsbeleg", abgelegtAm: null },
+  } as unknown as HinweisDaten;
+}
+
+const hinweise = (data: HinweisDaten) =>
+  renderToStaticMarkup(
+    createElement(VorlageHinweise, {
+      data,
+      inhaber: true,
+      busy: false,
+      onRueckgaengig: () => {},
+    }),
+  );
 
 describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
   it("macht aus dem gespeicherten Grund den lesbaren Text", () => {
@@ -90,5 +116,32 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     );
     expect(markup.match(/Abgelegt als kein Buchungsbeleg/g)?.length).toBe(1);
     expect(markup).toContain("Keine Buchungspositionen: Der Beleg wird nicht gebucht.");
+  });
+
+  it("zeigt den Vorlage-Verweis auch bei einer echten Rechnung und bei Abgelegt, ohne Vorlagegrundlagen-Hinweis", () => {
+    const vorlagen = [{ id: "vorlage-1", name: "Wasservertrag" }];
+    for (const zustand of ["neu", "gebucht"] as const) {
+      const markup = hinweise(hinweisDaten(zustand, null, vorlagen));
+      expect(markup).toContain("Vorlage:");
+      expect(markup).toContain("Wasservertrag");
+      expect(markup).toContain('data-dauerbeleg="vorlage-1"');
+      expect(markup).not.toContain(VORLAGE_HINWEIS);
+    }
+    const abgelegt = hinweise(hinweisDaten("abgelegt", null, vorlagen));
+    expect(abgelegt).toContain("Abgelegt als kein Buchungsbeleg");
+    expect(abgelegt).toContain("Vorlage:");
+    expect(abgelegt).not.toContain(VORLAGE_HINWEIS);
+  });
+
+  it("zeigt keinen Vorlage-Verweis am Dauerbeleg selbst oder ohne Vorlage", () => {
+    expect(hinweise(hinweisDaten("neu", "vorlage-1", [{ id: "vorlage-1", name: "Wasservertrag" }]))).toBe("");
+    expect(hinweise(hinweisDaten("gebucht", null, []))).toBe("");
+  });
+
+  it("nennt bei In Vorlage übernommen weiter den Vorlagegrundlagen-Hinweis", () => {
+    const markup = hinweise(hinweisDaten("in_vorlage", null, [{ id: "vorlage-1", name: "Wasservertrag" }]));
+    expect(markup).toContain("Vorlage:");
+    expect(markup).toContain("Wasservertrag");
+    expect(markup).toContain(VORLAGE_HINWEIS);
   });
 });

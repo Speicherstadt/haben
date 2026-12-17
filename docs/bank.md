@@ -15,7 +15,7 @@ Die Zuordnung beginnt mit dem passenden Rechnungsvorschlag, sonst mit der Auswah
 
 ## Konten und Verbindungen
 
-Oben stehen alle Konten als Karten mit Name, Saldo, offenen Umsätzen und woher der letzte Stand kommt („FinTS · heute 06:00“). Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-zahlungsdienstleister.md) zeigt „Summe seit …“, ein Bankkonto ohne Salden im Auszug erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo. Bei einem Problem zeigt die Karte den Status. Über der Liste steht, was du tun kannst. Ist Google Play, der App Store, Etsy oder Amazon verbunden, kommst du bei einem fehlgeschlagenen oder veralteten Abruf mit **Zur Store-Verbindung** bzw. **Zur Verbindung** direkt zu den Einstellungen.
+Oben stehen alle Konten als Karten mit Name, Saldo, offenen Umsätzen und woher der letzte Stand kommt („FinTS · heute 06:00“). Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-zahlungsdienstleister.md) zeigt „Summe seit …“ (stillgelegt „Stillgelegt seit …“), ein Bankkonto ohne Salden im Auszug erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo. Bei einem Problem zeigt die Karte den Status, ein [stillgelegtes Konto](#konto-stilllegen) nie. Über der Liste steht, was du tun kannst. Ist Google Play, der App Store, Etsy oder Amazon verbunden, kommst du bei einem fehlgeschlagenen oder veralteten Abruf mit **Zur Store-Verbindung** bzw. **Zur Verbindung** direkt zu den Einstellungen.
 
 | Status | Wann |
 | --- | --- |
@@ -29,7 +29,9 @@ Oben stehen alle Konten als Karten mit Name, Saldo, offenen Umsätzen und woher 
 
 Die Verbindungen unter **Einstellungen › Bank** zeigen nur vorhandene Konten und eingerichtete Dienste; ohne Verbindungen bleibt die Liste leer. Unter **Konten hinzufügen › Bank hinzufügen** findest du auch Vivid Business. Google Play, App Store, Etsy und Amazon stehen unter **Zahlungsdienstleister hinzufügen**. **Alle abrufen** ruft die Verbindungen mit Abruf am Konto nacheinander ab. Berichte von Google Play und dem App Store holst du unter **Stores und Marktplätze**.
 
-Banken und Zahlungsdienstleister stehen in Tabellen mit Konto, Abruf, offenen Umsätzen und Status; Konten mit Problem stehen oben. Kontostände und Dateiimport findest du nur unter **Bank** am jeweiligen Konto. Eingerichtete **Stores und Marktplätze** stehen darunter eingeklappt, danach die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter den Verbindungen steht dort der Zugang der Installation zu Enable Banking und FinTS. Alte Links auf Geld › Verbindungen führen hierher.
+Banken und Zahlungsdienstleister stehen in Tabellen mit Konto, Abruf, offenen Umsätzen und Status; Konten mit Problem stehen oben. Kontostände und Dateiimport findest du nur unter **Bank** am jeweiligen Konto. Eingerichtete **Stores und Marktplätze** stehen darunter eingeklappt. Unter den eingerichteten Stores und Marktplätzen steht das **Abrufprotokoll** als eingeklappte, höhenbegrenzte Liste aufklappbarer Zeilen; es filtert nach Zeitraum, Anbieter und Ergebnis und lädt ältere Läufe über **Mehr anzeigen** nach. Danach folgen die [stillgelegten](#konto-stilllegen) und die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter den Verbindungen steht dort der Zugang der Installation zu Enable Banking und FinTS. Alte Links auf Geld › Verbindungen führen hierher.
+
+Das **Abrufprotokoll** führt je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen Transaktionen bzw. Kurse. Aufgeklappt nennt es den bereinigten Fehlertext, ohne Zugangsdaten und auf 4.000 Zeichen gekürzt, und die betroffenen Konten bzw. Amazon-Reports; ein Fehler von gestern bleibt dort auch nach einem gelungenen Lauf erhalten.
 
 <img src="screenshot-bank.png#only-light" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem besten Treffer Rechnung 2026-034 und den Gründen Betrag stimmt exakt und Rechnungsnummer im Verwendungszweck" width="900">
 <img src="screenshot-bank-dunkel.png#only-dark" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem besten Treffer Rechnung 2026-034 und den Gründen Betrag stimmt exakt und Rechnungsnummer im Verwendungszweck" width="900">
@@ -49,7 +51,7 @@ Was auf deiner Installation nicht eingerichtet ist, steht ausgegraut mit dem, wa
 2. **Weiter zur Bank** führt zur Anmeldeseite deiner Bank. Dort meldest du dich an, bestätigst mit TAN und wählst die Konten aus.
 3. Die Bank leitet zurück zu Haben. Gibt sie mehr als ein Konto frei, hakst du an, welche Haben übernimmt, etwa nicht das private Girokonto unter demselben Zugang, und klickst **Übernehmen**. Nach **Abbrechen** steht die Verbindung unter **Verbindungen** auf **Wahl offen**, mit dem Knopf **Konten wählen**, bis die Zustimmung abläuft.
 
-    - **Vorgewählt** sind alle; verbindest du dieselbe Bank mit derselben Kontoart noch einmal, die, die Haben dort bisher abruft. Ein [ausgeschlossenes Konto](#fremdes-konto-ausschließen) ist nie vorgewählt.
+    - **Vorgewählt** sind alle; verbindest du dieselbe Bank mit derselben Kontoart noch einmal, die, die Haben dort bisher abruft. Ein [ausgeschlossenes](#fremdes-konto-ausschließen) oder [stillgelegtes Konto](#konto-stilllegen) ist nie vorgewählt.
     - **Nicht wählbar:** Ein Konto mit [externer Quelle](#externe-quelle) steht ausgegraut mit dem Grund. Konten ohne IBAN (Kreditkarten) und in Fremdwährung fehlen in der Liste; der Hinweis darunter nennt sie.
 
 4. Haben ordnet die gewählten Konten über die IBAN zu, legt fehlende an, etwa als „Finom Geschäftskonto …7890“, und holt sofort die ersten Umsätze.
@@ -71,7 +73,7 @@ Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das
 ### Welche Umsätze abgerufen werden
 
 - **Neues Konto:** ab dem 1. Januar des laufenden Jahres oder ab dem Tag unter **Umsätze abrufen ab**. Manche Banken geben nur etwa 90 Tage zurück; dann holt Haben die letzten 89 Tage, nie aber Tage vor dem gewählten. Ältere Umsätze importierst du als Datei.
-- **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz ([Datei und Abruf mischen](#datei-und-abruf-mischen)). Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
+- **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz, höchstens aber heute ([Datei und Abruf mischen](#datei-und-abruf-mischen)); Umsätze mit einem Datum nach heute meldet der Dateiimport als Hinweis. Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
 - **Folgeabrufe** beginnen sieben Tage vor dem letzten Abruf, damit spät gebuchte Umsätze ankommen; schon abgerufene erkennt Haben wieder. Eine Datei verschiebt den Beginn nur, wenn sie lückenlos an den letzten Abruf anschließt ([Datei und Abruf mischen](#datei-und-abruf-mischen)).
 - **Zustimmung erneuert:** Der Abruf macht dort weiter, wo er aufgehört hat; **Umsätze abrufen ab** gilt nur für Konten, die noch nie abgerufen wurden.
 - **Vorgemerkte Umsätze** kommen erst, wenn die Bank sie bucht; stornierte und abgelehnte nie.
@@ -202,6 +204,26 @@ Ein ausgeschlossenes Konto:
 - nimmt keinen Import an.
 
 Gelöscht wird nichts, und der Schritt steht im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll). Unter **Ausgeschlossene Konten** am Ende der Seite **Verbindungen** nimmst du ein Konto mit **… wieder aufnehmen** zurück; dann ist alles wie vorher da.
+
+### Konto stilllegen
+
+Ist ein Geschäftskonto bei der Bank aufgelöst, etwa nach einem Bankwechsel, legst du es still: unter **Einstellungen › Bank** an seiner Zeile **⋯ › Konto stilllegen …**, mit dem letzten Tag des Kontos. Das gilt auch für das Konto eines Zahlungsdienstleisters.
+
+Das geht, **sobald kein Umsatz des Kontos mehr offen ist**. Der letzte Tag liegt frühestens am Tag des letzten Umsatzes und nicht in der Zukunft.
+
+Ein stillgelegtes Konto:
+
+- behält alle Umsätze in Umsatzliste, Journal, Auswertungen, Jahresauswahl und [Jahresarchiv](exporte.md#jahresexport); unter **Bank** bleibt seine Karte wählbar und nennt „Stillgelegt seit …“;
+- steht unter **Einstellungen › Bank** nicht mehr bei den laufenden Konten und zeigt keinen Status wie „Veraltet“ oder „Abgelaufen“; hat seine Verbindung kein laufendes Konto mehr, bleibt sie dort als Zeile „… · Konto stillgelegt“ zum Trennen stehen;
+- wird bei jedem Abruf übersprungen, auch bei „Jetzt abrufen“ und „Alle abrufen“; die Verbindung selbst läuft für die anderen Konten weiter. Eine neue [Verbindung eines Zahlungsdienstleisters](bank-zahlungsdienstleister.md) nimmt es nicht als Konto;
+- nimmt eine Datei noch an, etwa den letzten Kontoauszug: Umsätze bis zum letzten Tag importiert Haben, spätere lässt es aus und nennt sie in der Meldung. Von Hand trägst du ebenfalls nur Umsätze bis zum letzten Tag ein;
+- lehnt die Lieferung einer [externen Quelle](#externe-quelle) ab, sobald sie Umsätze nach dem letzten Tag enthält; schon abgerufene Berichte eines Stores nach dem letzten Tag übernimmt Haben nicht;
+- fehlt als Auftraggeber- und Gläubigerkonto bei Überweisungen und Lastschriften und im Start der [Liquiditätsvorschau](liquiditaet.md);
+- gilt in der [BWA](bwa.md) nicht mehr als Konto, dessen Umsätze fehlen, auch nicht für Zeiträume vor dem letzten Tag: Importiere den letzten Kontoauszug, bevor du stilllegst.
+
+Gelöscht und umgebucht wird nichts: Einen Restsaldo buchst du als Geldtransit auf das neue Konto, bevor du stilllegst. Der Schritt steht im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll). Unter **Stillgelegte Konten** am Ende der Verbindungen nimmst du ein Konto mit **… wieder aufnehmen** zurück; dann laufen Abruf und Status wie vorher.
+
+Gehört ein Konto gar nicht zu dieser Firma, [schließt du es aus](#fremdes-konto-ausschließen); dann fehlen auch seine Umsätze.
 
 ## Umsätze von Hand eintragen
 

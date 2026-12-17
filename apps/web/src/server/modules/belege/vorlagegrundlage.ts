@@ -1,5 +1,5 @@
 import type { Cents } from "@haben/core";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { angekuendigterAbschlagSql, inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
 import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
@@ -80,15 +80,6 @@ export async function vorlagegrundlageInTx(tx: Tx, id: string): Promise<boolean>
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
   return row?.treffer ?? false;
-}
-
-/** Belege, die beim Löschen einer Vorlage nicht mehr blockieren: nur Originale mit hängender Vorlage (#3298) */
-export async function vorlagenZuShaInTx(tx: Tx, sha256: string): Promise<{ id: string; name: string }[]> {
-  return tx
-    .select({ id: schema.recurringDocuments.id, name: schema.recurringDocuments.name })
-    .from(schema.recurringDocuments)
-    .where(and(eq(schema.recurringDocuments.sha256, sha256)))
-    .orderBy(asc(schema.recurringDocuments.name), asc(schema.recurringDocuments.id));
 }
 
 /** Eine Zeile der KI-Auslesung, die „Abschlag laut Schreiben“ als Aufschluesselung zeigt (#3298) */

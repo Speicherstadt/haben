@@ -5,7 +5,7 @@ import { UserError } from "../../errors.ts";
 import { DocumentError } from "./document-error.ts";
 import type { Document } from "./documents.ts";
 import { lockOpen } from "./beleg-speichern.ts";
-import { ABLEGEN_GRUND, inVorlageLautKi, vorlagenZuShaInTx } from "./vorlagegrundlage.ts";
+import { ABLEGEN_GRUND, inVorlageLautKi, vorlagenZumSha } from "./vorlagegrundlage.ts";
 
 /*
  * Vorlagegrundlagen am Beleg (#3298): Löschsperre für Originale mit hängender Vorlage und „Ablegen — kein Buchungsbeleg“
@@ -15,7 +15,7 @@ import { ABLEGEN_GRUND, inVorlageLautKi, vorlagenZuShaInTx } from "./vorlagegrun
 /** Ein Original, dessen Datei an einer Vorlage hängt, gehört zur Vorlage und lässt sich nicht löschen (Entscheidung 6) */
 export async function pruefeLoeschbar(tx: Tx, doc: Pick<Document, "sha256" | "recurringDocumentId">): Promise<void> {
   if (doc.recurringDocumentId !== null) return;
-  const vorlagen = await vorlagenZuShaInTx(tx, doc.sha256);
+  const vorlagen = await vorlagenZumSha(doc.sha256, tx);
   if (vorlagen.length === 0) return;
   const namen = vorlagen.map((v) => `„${v.name}“`).join(", ");
   throw new UserError(`Der Beleg gehört zur Vorlage ${namen}. Lösche zuerst die Vorlage oder ersetze die Anlage.`);

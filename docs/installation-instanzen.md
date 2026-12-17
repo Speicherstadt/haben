@@ -242,25 +242,25 @@ services:
       - ./betreiber:/etc/haben/betreiber:ro
 ```
 
-Beispiel für `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `produktname` und einer festen Basisfarbe.
+Beispiel für `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `name` und einer festen Basisfarbe.
 
 ```toml
-[marke]
-produktname = "Studio Nord"
+[brand]
+name = "Studio Nord"
 
-[darstellung]
+[appearance]
 theme = "graphit"  # wald, ozean, pflaume oder graphit
-modus = "system"   # hell, dunkel oder system
+mode = "system"    # light, dark oder system
 ```
 
 | Datei | Verwendung |
 | --- | --- |
 | `betreiber.css` | [Farben und Rundungen](#farben-und-rundungen) für die ganze Instanz |
-| `zeichen-auf-dunkel.svg` | Schriftzug auf der dunklen Navigation und den dunklen Zugangsseiten |
-| `zeichen-auf-hell.svg` | Schriftzug auf hellen Zugangsseiten |
+| `logo-on-dark.svg` | Schriftzug auf der dunklen Navigation, den dunklen Zugangsseiten und der Kopfzeile am Handy bis 860 px |
+| `logo-on-light.svg` | Schriftzug auf hellen Zugangsseiten |
 | `symbol.svg` | Quadratisches Symbol für Browser-Tab, installierte App, eingeklappte Navigation und Kopfzeile am Handy |
 | `icon-512.png`, `icon-maskable-512.png` | Installierte App und Apple-Symbol, je 512 × 512 Pixel. Beim maskierbaren Symbol bleibt das Motiv in der Mitte. Ohne eigene PNG-Datei bleibt das Apple-Symbol von Haben |
-| `schrift.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
+| `font.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
 
 Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
 
@@ -268,7 +268,7 @@ Starte mit `docker compose up -d`. Bei Fehlern in der TOML-Datei und unbekannten
 
 ### Farben und Rundungen
 
-Mit `theme` legst du die Basis für alle fest. Dann entfällt die Farbwahl unter „Darstellung“. Ohne diese Vorgabe können alle ihre Farbe wählen, anfangs ist es Wald. Mit `modus` gibst du die Darstellung bis zur ersten eigenen Wahl vor. „System“ folgt dem Gerät und ist der Standard. Eine gespeicherte Wahl hat Vorrang.
+Mit `theme` legst du die Basis für alle fest. Dann entfällt die Farbwahl unter „Darstellung“. Ohne diese Vorgabe können alle ihre Farbe wählen, anfangs ist es Wald. Mit `mode` gibst du Hell (`light`), Dunkel (`dark`) oder System (`system`) bis zur ersten eigenen Wahl vor. „System“ folgt dem Gerät und ist der Standard. Eine gespeicherte Wahl hat Vorrang.
 
 Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf auf die Stile von Haben. Eine Rundung unter `:root` gilt in beiden Modi. Setze Farben getrennt für helle und dunkle Flächen. Fehlende Werte kommen aus dem gewählten Theme. Die Navigation bleibt in beiden Modi dunkel. Die Browserleiste übernimmt ihre Farbe aus `--nav`.
 

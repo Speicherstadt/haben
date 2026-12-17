@@ -184,6 +184,7 @@ export const FELDER = {
       "plz",
       "ort",
       "land",
+      "vatTerritory",
       "email",
       "telefon",
       "kommunikation",
@@ -207,7 +208,7 @@ export const FELDER = {
     ],
     { version: "Zählt die Fassungen für festgeschriebene Belege dieser Instanz, beginnt neu", createdAt: ANGELEGT, updatedAt: GEAENDERT },
   ),
-  contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "deactivatedAt"], {
+  contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "anrede", "deactivatedAt"], {
     createdBy: ANGELEGT_VON,
     createdAt: ANGELEGT,
   }),

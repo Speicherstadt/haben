@@ -53,21 +53,43 @@ async function flaggedChain(tx: Tx, originalId: string): Promise<boolean> {
   return [...rows].length > 0;
 }
 
-/** Vor dem ersten Audit-Schreibzugriff; Zahlungen und Schlussrechnung rechnen unter derselben Rechnungssperre. */
-async function lockAdvanceVat(tx: Tx, invoiceId: string): Promise<void> {
-  const originals = await affectedAdvances(tx, invoiceId);
-  if (!originals.length) return;
+/** Eine Anzahlung kommt auch dann vor der Schlussrechnung, wenn diese die kleinere ID hat (wie bei lockInvoice). */
+async function lockInvoiceRows(tx: Tx, ids: string[]) {
+  if (!ids.length) return;
+  const i = schema.invoices;
   await tx
-    .select({ id: schema.invoices.id })
-    .from(schema.invoices)
-    .where(
-      inArray(
-        schema.invoices.id,
-        originals.map((i) => i.id),
-      ),
-    )
-    .orderBy(asc(schema.invoices.id))
+    .select({ id: i.id })
+    .from(i)
+    .where(inArray(i.id, ids))
+    .orderBy(sql`case when ${i.advanceType} = 'anzahlung' then 0 else 1 end`, asc(i.id))
     .for("update");
+}
+
+/** Vor dem ersten Audit-Schreibzugriff die betroffenen Originale für Anzahlung und Rückgewähr sperren. */
+async function lockAdvanceVat(tx: Tx, invoiceId: string) {
+  const originals = await affectedAdvances(tx, invoiceId);
+  await lockInvoiceRows(
+    tx,
+    originals.map((original) => original.id),
+  );
+}
+
+/**
+ * Wie lockInvoice für mehrere Ziele. Alle Originale gemeinsam sperren (PostgreSQL 19, § 13.3.4 Deadlocks).
+ * Ob eine Korrektur die Rückgewährregel auslöst, darf die Reihenfolge nicht ändern. Sie kann während des Wartens
+ * hinzukommen oder noch aus der Zeit vor dem Kennzeichen stammen.
+ */
+export async function lockInvoices(tx: Tx, ids: string[]) {
+  if (!ids.length) return;
+  const i = schema.invoices;
+  const rows = await tx.select({ id: i.id, correctsId: i.correctsId }).from(i).where(inArray(i.id, ids));
+  const originals = new Set(rows.map((row) => row.correctsId ?? row.id));
+  const corrections = rows.filter((row) => row.correctsId).map((row) => row.id);
+  for (const id of [...originals, ...corrections]) {
+    for (const original of await affectedAdvances(tx, id)) originals.add(original.id);
+  }
+  await lockInvoiceRows(tx, [...originals]);
+  await lockInvoiceRows(tx, corrections);
 }
 
 /** Ein gemeinsamer Rechnungslader hält Anzahlungsoriginale vor allen weiteren Schreibzugriffen gesperrt. */

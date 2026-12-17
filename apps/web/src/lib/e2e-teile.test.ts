@@ -49,11 +49,13 @@ describe("TEILE", () => {
     const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug");
     expect([...einmal].sort()).toEqual(kern.sort());
     expect(zugeordnet.filter((projekt) => projekt === "ablauf")).toHaveLength(1);
-    expect(TEILE.vorlauf).toContain("ablauf");
-    expect(TEILE.vorlauf).toContain("abzug");
     expect(zugeordnet.filter((projekt) => projekt === "abzug")).toHaveLength(1 + MIT_DATEN.length);
     expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(NACHTLAUF_TEILE["barrierefreiheit-voll"]).toEqual(["ablauf", "abzug", "mit-daten"]);
+  });
+
+  it("lässt im Vorlauf nur „ablauf“ und „abzug“, auf die e2e-mit-daten wartet", () => {
+    expect(TEILE.vorlauf).toEqual(["ablauf", "abzug"]);
   });
 
   it("legt jede Gruppe von „mit-daten“ in einen eigenen Teil mit „abzug“", () => {
