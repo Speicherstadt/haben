@@ -91,7 +91,8 @@ describe("Papierkram-Export CSV", () => {
     const accounts = readBankverbindungenCsv(fixture("Bankverbindungen.csv"));
     expect(accounts).toHaveLength(2);
     expect(accounts[0]).toMatchObject({ id: "11", name: "Musterbank Geschäft", iban: "DE89370400440532013000" });
-    const rows = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    const { rows, ohneDatum } = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    expect(ohneDatum).toBe(0);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ accountId: "14", amount: -1407, date: "2023-09-08", instref: "PK-REF-1" });
     const mapped = mapPapierkramBankTransactions(rows, accounts);
@@ -103,6 +104,21 @@ describe("Papierkram-Export CSV", () => {
       amount: -1407,
     });
     expect(mapped.find((t) => t.accountId === "11" && t.amount === 12_000)?.accountIban).toBe("DE89370400440532013000");
+  });
+
+  it("lässt Kontoumsätze ohne Datum aus und zählt sie (#3231)", () => {
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum",
+        "partially_cleared;123,45;EUR;2;",
+        "cleared;10,00;EUR;2;01.03.2026",
+        "cleared;5,00;EUR;2;",
+      ].join("\n"),
+    );
+    const { rows, ohneDatum } = readKontoumsaetzeCsv(csv);
+    expect(ohneDatum).toBe(2);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ accountId: "2", amount: 1000, date: "2026-03-01" });
   });
 
   it("liest Zahlungseingänge mit ISO-Datum und Belegbezug", () => {
