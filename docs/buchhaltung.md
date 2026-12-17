@@ -342,9 +342,10 @@ Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenb
 
 Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) stehen ebenfalls KOST1 und KOST2 zur Wahl.
-Die Umsatz- und Vorsteuerzeilen einer Buchung tragen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse, bei einem Beleg trägt jede Zeile ihre Vorsteuer. Die Summen je Konto und Steuerschlüssel und damit Voranmeldung und EÜR ändern sich dadurch nicht. Der DATEV-Export führt KOST1 und KOST2 auf Steuerkonten nicht; die Buchungssätze bleiben, wie sie ohne diese Zeilen wären.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
+
+Die Umsatz- und Vorsteuerzeilen einer Buchung tragen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse, bei einem Beleg trägt jede Zeile ihre Vorsteuer. Voranmeldung und EÜR ändern sich dadurch nicht. Der DATEV-Export führt an Steuerkonten keine Kostenstelle und fasst die geteilte Steuer wieder zu einer Zeile zusammen.
 
 Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Jahr oder Monat. Wähle **KOST1** oder **KOST2** und öffne über die Kostenstelle die zugehörigen Buchungen. Nicht zugeordnete Beträge stehen unter **Ohne Kostenstelle**.
 
