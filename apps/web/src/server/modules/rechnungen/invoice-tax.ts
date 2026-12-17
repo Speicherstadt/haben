@@ -1,7 +1,6 @@
 import {
   advanceUsesPayments,
   gewinnermittlungAmTag,
-  gewinnermittlungImJahr,
   isEinzelunternehmen,
   kalenderjahr,
   meldetagIgLieferung,
