@@ -22,13 +22,13 @@ function textFromPage(page: PageText): string {
 export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
-      const info = await reader.info(source, { signal });
+      const pageCount = await reader.pageCount(source, { signal });
       const pages: string[] = [];
       // let: Größe beim Lesen begrenzen, ohne alle Wörter und Koordinaten im Speicher zu halten.
       let bytes = 0;
       // let: Die Wortgrenze des Lesers gilt je Seite, der Hinweis für das ganze Dokument.
       let cut = false;
-      while (pages.length < Math.min(info.pages, maxPages)) {
+      while (pages.length < Math.min(pageCount, maxPages)) {
         const page = await reader.pageText(source, pages.length + 1, { signal });
         const text = textFromPage(page);
         bytes += Buffer.byteLength(text);
@@ -36,7 +36,7 @@ export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
         cut ||= page.truncated;
         pages.push(text);
       }
-      return { pages, truncated: info.pages > maxPages, cut };
+      return { pages, truncated: pageCount > maxPages, cut };
     });
   } catch {
     // Ohne lesbare Textschicht kann ein Bildmodell den Beleg weiterhin auslesen.
