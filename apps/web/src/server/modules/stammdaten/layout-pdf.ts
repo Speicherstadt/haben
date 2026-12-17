@@ -1,4 +1,4 @@
-import { type Line, type PageText, readingBlocks, textColumns } from "@speicherstadt/pdf";
+import { type Line, type PageText, readingBlocks, type TextColumn, textColumns } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -8,19 +8,22 @@ function lesereihenfolgen(seite: PageText): string {
   const text = ({ words }: Line) => words.map((wort) => wort.text).join(" ");
   const inhalt = seite.lines.map(text).join("\n");
   const varianten = new Set([inhalt]);
+  const ergaenze = ({ lines }: TextColumn) => {
+    if (lines.length > 1) varianten.add(lines.map(text).join("\n"));
+  };
   const { blocks } = readingBlocks(seite);
   for (const [i, { columns, continuedColumn, rows }] of blocks.entries()) {
-    const variantenSpalten = [...columns];
+    columns.forEach(ergaenze);
+    if (continuedColumn) {
+      ergaenze(continuedColumn);
+      continue;
+    }
+    // Eine einzelne Position ohne Tabellenkopf reicht dem Leser nicht, um das neue Spaltenraster zu bestätigen.
     const ende = blocks[i + 1];
     const tabelle = blocks[i + 2];
-    if (continuedColumn) variantenSpalten.push(continuedColumn);
-    // Bei kleinerer Schrift in der Tabelle sinkt der Zeilenabstand. Der Leser bietet dann keine Fortsetzung an.
-    else if (columns.length > 1 && ende?.rows.length === 1 && ende.columns.length === 1 && tabelle && tabelle.columns.length > 1) {
+    if (columns.length > 1 && ende?.rows.length === 1 && ende.columns.length === 1 && tabelle && tabelle.columns.length > 1) {
       const lines = [...rows, ...ende.rows].flatMap(({ cells }) => cells.map(({ line }) => line));
-      variantenSpalten.push(...textColumns({ ...seite, lines }).columns);
-    }
-    for (const { lines } of variantenSpalten) {
-      if (lines.length > 1) varianten.add(lines.map(text).join("\n"));
+      textColumns({ ...seite, lines }).columns.forEach(ergaenze);
     }
   }
   // fehlendeAngaben entfernt Leerraum. Das Trennzeichen verhindert Treffer über zwei Varianten hinweg.
