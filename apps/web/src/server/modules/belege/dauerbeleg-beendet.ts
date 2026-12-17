@@ -25,7 +25,7 @@ export async function beendetAendern(actor: string, id: string, eingabe: Beendet
   const { endDate, file = null } = eingabe;
   const { updated, unused } = await withActor(actor, async (tx) => {
     const previous = await lockVorlage(tx, id);
-    if (previous.status !== "beendet") throw new DauerbelegError("Nur ein beendeter Dauerbeleg lässt sich so ändern. Setze ihn erst fort.");
+    if (previous.status !== "beendet") throw new DauerbelegError("Nur ein beendeter Dauerbeleg lässt sich so ändern.");
     const endGeaendert = endDate !== undefined && endDate !== previous.endDate;
     if (!endGeaendert && !file) throw new DauerbelegError("Verschiebe das Ende oder lade eine Datei hoch.");
     if (endGeaendert) {

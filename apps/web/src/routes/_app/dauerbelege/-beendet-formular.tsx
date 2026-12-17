@@ -64,7 +64,7 @@ export function BeendetFormular({
   }
 
   return (
-    <form className="card stack" aria-label="Ende verschieben oder Datei hochladen" onSubmit={submit} noValidate>
+    <form ref={pruefung.form} className="card stack" aria-label="Ende verschieben oder Datei hochladen" onSubmit={submit} noValidate>
       <h2 style={{ margin: 0 }}>Ende verschieben</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Die Vorlage bleibt beendet. Hier lassen sich Ende und Datei ändern; alles andere erst nach dem Fortsetzen. „Fortsetzen“ im Menü ⋯ nimmt sie danach beim

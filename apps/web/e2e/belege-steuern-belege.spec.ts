@@ -855,6 +855,15 @@ test("Dauerbeleg: Pausieren und Fortsetzen fragen bei ungespeicherten Änderunge
   await expect(endeFeld).toBeVisible();
   await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeVisible();
 
+  // Ungültig getipptes Datum: der Block hält das Absenden auf (ref={pruefung.form}), setzt den Fokus aufs Feld und zeigt
+  // die Meldung des Felds, statt still das gespeicherte Ende zu schicken
+  await endeFeld.fill("31.02.2027");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(endeFeld).toBeFocused();
+  await expect(page.getByText("Den 31.02.2027 gibt es nicht, der Februar 2027 hat 28 Tage.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toHaveCount(0);
+  await endeFeld.fill("");
+
   // Mit ungespeicherter Änderung im Block fragt Fortsetzen nach (#1805); Abbrechen lässt die beendete Vorlage stehen
   await endeFeld.fill(day(60));
   await kopfAktion(page, "Fortsetzen");

@@ -441,7 +441,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     await lauf.runDueDauerbelege("2026-12-01");
     // Bei aktiv ist die Funktion gesperrt, ebenso das volle Ändern einer beendeten Vorlage
     const offen = await dauer.createDauerbeleg(actor, miete({ name: "Offen", nextDate: "2026-12-15" }), vertrag("Offen"));
-    await expect(ende.beendetAendern(actor, offen.id, { endDate: "2027-01-31" })).rejects.toThrow("Nur ein beendeter");
+    await expect(ende.beendetAendern(actor, offen.id, { endDate: "2027-01-31" })).rejects.toThrow("Nur ein beendeter Dauerbeleg lässt sich so ändern.");
     await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete({ name: "Leasing" }), null)).rejects.toThrow("beendet");
 
     // Ende vor dem nächsten Termin und Vertragsbeginn nach dem Ende werden abgewiesen
