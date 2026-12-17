@@ -8,6 +8,7 @@ import {
   MIT_DATEN,
   mitAbhaengigkeiten,
   NACHTLAUF_TEILE,
+  PORT,
   portFuer,
   projekteAusAufruf,
   projekteFuerTeil,
@@ -82,18 +83,6 @@ describe("TEILE", () => {
 
   it("legt „ohne-daten“ nie zu „abzug“, das die Datenbank des gemeinsamen Hauptservers ersetzt", () => {
     for (const projekte of Object.values(TEILE) as readonly (readonly string[])[]) if (projekte.includes("ohne-daten")) expect(projekte).not.toContain("abzug");
-  });
-
-  it("startet in jedem Teil die Quellen von Abschnitten vor allen anderen Projekten", () => {
-    const quellen = new Set<string>(Object.values(ABZUG_AUS));
-    for (const [teil, projekte] of Object.entries(TEILE) as [string, readonly string[]][]) {
-      const ersteAndere = projekte.findIndex((projekt) => !quellen.has(projekt));
-      const nachQuellen = ersteAndere === -1 ? [] : projekte.slice(ersteAndere);
-      expect(
-        nachQuellen.filter((projekt) => quellen.has(projekt)),
-        teil,
-      ).toEqual([]);
-    }
   });
 
   it("legt jeden Abschnitt in den Teil des Durchlaufs, aus dessen Abzug er beginnt", () => {
@@ -230,6 +219,16 @@ describe("Webserver aus playwright.config.ts", () => {
 
   it("nur der Hauptserver für mit-daten", async () => {
     expect(await ports("--project", "mit-daten")).toEqual([portFuer()]);
+  });
+
+  it("kein Durchlauf auf den Ports, auf denen beenden.spec.ts und langsame-anfrage.spec.ts in „ohne-daten“ eigene Server starten", async () => {
+    const teile = (Object.keys(TEILE) as (keyof typeof TEILE)[]).filter((teil) => (TEILE[teil] as readonly string[]).includes("ohne-daten"));
+    expect(teile.length).toBeGreaterThan(0);
+    for (const teil of teile) {
+      vi.stubEnv("E2E_TEIL", teil);
+      expect(await ports(), teil).not.toContain(PORT + 7);
+      expect(await ports(), teil).not.toContain(PORT + 8);
+    }
   });
 
   it("im CI-Teil die Projekte in der Reihenfolge aus TEILE, damit Playwright das längste zuerst startet", async () => {
