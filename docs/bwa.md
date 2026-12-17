@@ -48,7 +48,7 @@ Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach K
 
 Grenzen:
 
-- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
+- Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum, ein [stillgelegtes Konto](bank.md#konto-stilllegen) oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
 - In EÜR-Jahren stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
 
 ## Export

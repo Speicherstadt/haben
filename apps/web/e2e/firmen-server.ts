@@ -20,14 +20,38 @@ export function firmenServer() {
 
   test.beforeAll(async () => {
     ordner = mkdtempSync(join(tmpdir(), "haben-marke-"));
-    writeFileSync(join(ordner, "betreiber.toml"), `[marke]\nproduktname = "${PRODUKTNAME}"\n[darstellung]\ntheme = "graphit"\nmodus = "system"`);
+    writeFileSync(
+      join(ordner, "betreiber.toml"),
+      `[brand]
+name = "${PRODUKTNAME}"
+
+[appearance]
+theme = "graphit"
+mode = "system"
+
+[[links]]
+name = "Zum Kundenportal"
+url = "https://portal.example/"
+position = "before"
+open = "same-tab"
+
+[[links]]
+name = "Hilfeseite"
+url = "https://hilfe.example/"
+
+[[links]]
+name = "Archiv der Kanzlei"
+url = "https://archiv.example/"
+open = "frame"
+`,
+    );
     writeFileSync(
       join(ordner, "betreiber.css"),
       `:root { --nav: #14324a; --nav-ink: #e3f2ff; }
        :root[data-mode="light"] { --link: #006666; --accent: #0b6e99; --accent-fg: #ffffff; }
        :root[data-mode="dark"] { --link: #80eeee; --accent: #5cc8f2; --accent-fg: #0c0d10; }`,
     );
-    for (const name of ["symbol", "zeichen-auf-hell", "zeichen-auf-dunkel"]) {
+    for (const name of ["symbol", "logo-on-light", "logo-on-dark"]) {
       writeFileSync(
         join(ordner, `${name}.svg`),
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#309080"/></svg>',

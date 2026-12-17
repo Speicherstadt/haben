@@ -49,8 +49,10 @@ export async function mitPdf<T>(pdf: Uint8Array, dauer: number, lesen: (leser: P
   const quelle = { key: sha256Of(pdf), load: () => pdf };
   const zeitlimit = AbortSignal.timeout(dauer);
   const signal = AbortSignal.any([ende.signal, zeitlimit]);
-  const abbruch = new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(new PdfError(zeitlimit.aborted ? "timeout" : "closed")), { once: true });
-  });
-  return Promise.race([lesen(leser, quelle, signal), abbruch]);
+  try {
+    return await lesen(leser, quelle, signal);
+  } catch (error) {
+    if (error instanceof PdfError && error.code === "aborted") throw new PdfError(zeitlimit.aborted ? "timeout" : "closed");
+    throw error;
+  }
 }
