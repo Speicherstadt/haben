@@ -1,6 +1,5 @@
 import { LAYOUT_DOCUMENT_TYPES } from "@haben/core";
 import { renderInvoicePdf } from "@haben/dokumente";
-import { PdfError } from "@speicherstadt/pdf";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
@@ -263,6 +262,9 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
 
     it("bittet bei voller Warteschlange um einen neuen Versuch und behält das bisherige Briefpapier", async () => {
       await background.saveBackground(actor, png);
+      // Der geteilte Leser kann aus einem anderen Server-Bundle stammen.
+      vi.resetModules();
+      const { PdfError } = await import("@speicherstadt/pdf");
       vi.spyOn(pdfLeser().leser, "pageImage").mockRejectedValueOnce(new PdfError("busy"));
       await expect(background.saveBackground(actor, textPdf(["Test"]))).rejects.toThrow(/später erneut/);
       expect(await background.loadBackground()).toEqual({ format: "png", data: png });
