@@ -15,11 +15,11 @@ import {
   type DarlehenTeil,
   type TaxShare,
 } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
-import { invoicePaymentPostingMode, invoiceTotalsById, lockInvoice, paperCancellationIds, paymentProcedure } from "../rechnungen/index.ts";
+import { invoicePaymentPostingMode, invoiceTotalsById, lockInvoice, lockInvoices, paperCancellationIds, paymentProcedure } from "../rechnungen/index.ts";
 import { belegTotals } from "../umsatzsteuer/index.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 import { invoiceTaxShares, settledOn } from "./settled-amounts.ts";
@@ -34,12 +34,66 @@ export async function assertNotCancelled(tx: Tx, documentId: string): Promise<vo
 }
 
 /**
+ * Sperrt Umsätze gemeinsam und nach ID, wie Abrufe, Verrechnung und Dublettenprüfung. Vor dem ersten Schreiben aufrufen:
+ * Ab da hält die Transaktion das Änderungsprotokoll, und ein später gesperrter Umsatz ergäbe einen Deadlock mit einem
+ * Abruf, der ihn hält und auf das Protokoll wartet. Nach dem Warten sehen Unterabfragen erst in der nächsten
+ * Anweisung den neuen Stand (PostgreSQL 19, § 13.2.1 Read Committed).
+ */
+export async function lockTransactions(tx: Tx, ids: readonly string[]): Promise<void> {
+  const t = schema.bankTransactions;
+  await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(inArray(t.id, [...ids]))
+    .orderBy(asc(t.id))
+    .for("update");
+}
+
+type PaymentTarget = {
+  kind: string;
+  invoiceId?: string | null;
+  documentId?: string | null;
+  counterpartyIban?: string | null;
+  vatReturnId?: string | null;
+  loanId?: string | null;
+  overpaymentId?: string | null;
+};
+
+type TargetTable = typeof schema.documents | typeof schema.vatReturns | typeof schema.loans | typeof schema.allocations;
+
+async function lockTargetRows(tx: Tx, table: TargetTable, ids: string[]): Promise<void> {
+  if (ids.length) await tx.select({ id: table.id }).from(table).where(inArray(table.id, ids)).orderBy(asc(table.id)).for("update");
+}
+
+/**
+ * Nach den Umsätzen, vor dem ersten Schreiben: Auch die letzte Teilzahlung darf mit gesperrtem Protokoll
+ * auf kein neues Ziel mehr warten. Die Sperrfolge hängt nicht von der Reihenfolge der Buchungen ab.
+ */
+export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget[]): Promise<void> {
+  const ids = (key: "documentId" | "invoiceId" | "vatReturnId" | "loanId" | "overpaymentId") => targets.flatMap((t) => (t[key] ? [t[key]] : []));
+  await lockTargetRows(tx, schema.documents, ids("documentId"));
+  await lockInvoices(tx, ids("invoiceId"));
+  // invoiceBooking ergänzt am Kontakt eine fehlende IBAN. Ob sie fehlt, kann sich bis zum UPDATE ändern.
+  // Deshalb bei Umsätzen mit IBAN die Kontakte der Rechnungen in fester Reihenfolge vor dem Protokoll sperren.
+  const mitIban = targets.flatMap((t) => (t.kind === "invoice" && t.invoiceId && t.counterpartyIban ? [t.invoiceId] : []));
+  if (mitIban.length) {
+    const i = schema.invoices;
+    const c = schema.contacts;
+    const contacts = tx.select({ id: i.contactId }).from(i).where(inArray(i.id, mitIban));
+    await tx.select({ id: c.id }).from(c).where(inArray(c.id, contacts)).orderBy(asc(c.id)).for("no key update");
+  }
+  await lockTargetRows(tx, schema.vatReturns, ids("vatReturnId"));
+  await lockTargetRows(tx, schema.loans, ids("loanId"));
+  await lockTargetRows(tx, schema.allocations, ids("overpaymentId"));
+}
+
+/**
  * Sperrt den Umsatz für die Dauer der Zuordnung: Zwei gleichzeitige Zuordnungen sähen sonst denselben offenen Teil. Erst
  * sperren, dann lesen: Ändert jemand gleichzeitig das Sachkonto des Kontos (#1853), wartet die Sperre auf diese Änderung
  * (Trigger bank_accounts_geldkonto_fest), und erst die zweite Abfrage sieht das Konto, auf das jetzt gebucht wird.
  */
 export async function lockTransaction(tx: Tx, id: string) {
-  await tx.select({ id: schema.bankTransactions.id }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, id)).for("update");
+  await lockTransactions(tx, [id]);
   const [bank] = await tx
     .select({
       id: schema.bankTransactions.id,

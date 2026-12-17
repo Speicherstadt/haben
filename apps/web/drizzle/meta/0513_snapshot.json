@@ -1,5 +1,5 @@
 {
-  "id": "8e8e1e9d-0a5e-499f-9e7e-025c0edbbc0c",
+  "id": "1b142ada-c773-41b9-8f14-02a7997ddc2e",
   "prevId": "86fed703-560f-4b65-b245-7b82fbc490ce",
   "version": "7",
   "dialect": "postgresql",
@@ -5512,6 +5512,13 @@
         },
         "funktion": {
           "name": "funktion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "anrede": {
+          "name": "anrede",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -14203,7 +14210,7 @@
         },
         "invoices_corrects_original": {
           "name": "invoices_corrects_original",
-          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and (\"invoices\".\"lexoffice_voucher_id\" is not null or \"invoices\".\"external_source\" is not null))"
+          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and \"invoices\".\"lexoffice_voucher_id\" is not null)"
         }
       },
       "isRLSEnabled": false
