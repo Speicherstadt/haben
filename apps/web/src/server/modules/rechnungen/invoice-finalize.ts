@@ -24,6 +24,7 @@ import { assertDraftVersion } from "./draft-version.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { kostenstellenFuerBuchung } from "./rechnungs-kostenstellen.ts";
+import { erloeseJeKost1 } from "./rechnung-kost1.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { igAdvanceOnDelivery, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
 import { documentReference, procedureColumns } from "./invoice-finalize-columns.ts";
@@ -275,37 +276,43 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   await assertNumberingCurrent(tx, "rechnung", used, invoice.contactId!);
   // Vor dem Statuswechsel: danach sperrt die Datenbank die Anhänge (invoice_attachments_locked)
   await attachTimesheet(tx, id, nachweis);
-  const [finalized] = await withAdvanceVatChange(tx, id, () =>
-    tx
-      .update(schema.invoices)
-      .set({
-        status: "final",
-        ...procedureColumns(invoice),
-        number,
-        numberYear: circle,
-        numberCounter: counter,
-        numberContactId,
-        contactVersion: contact!.version,
-        seller,
-        // Ab hier gilt die Kopie des Zahlungskontos im Verkäufer; ohne Verweis lässt sich das Konto löschen (#1887)
-        bankverbindungId: null,
-        buyer,
-        net: totals.net,
-        tax: totals.tax,
-        gross: totals.gross,
-        // Ab hier fest: der Tag, an dem die Leistung ausgeführt wurde (#694)
-        serviceDate: invoice.serviceDate,
-        igDeliveryReportDate: invoice.igDeliveryReportDate,
-        igAdvanceOnDelivery: invoice.igAdvanceOnDelivery,
-        ...textMitVorlage(invoice, doc),
-        pdfSha256,
-        xml: rendered.xml,
-        xmlSha256: sha256(rendered.xml),
-        lockedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(schema.invoices.id, id))
-      .returning(),
+  // Die Buchung der Rechnung folgt erst danach; die Steuer, die der Plan beim Festschreiben umbucht, trägt die KOST1 ihrer Erlöse (#484)
+  const erloese = positionen?.some(({ kost1 }) => kost1) ? erloeseJeKost1(positionen, totals.taxes, waehrung) : undefined;
+  const [finalized] = await withAdvanceVatChange(
+    tx,
+    id,
+    () =>
+      tx
+        .update(schema.invoices)
+        .set({
+          status: "final",
+          ...procedureColumns(invoice),
+          number,
+          numberYear: circle,
+          numberCounter: counter,
+          numberContactId,
+          contactVersion: contact!.version,
+          seller,
+          // Ab hier gilt die Kopie des Zahlungskontos im Verkäufer; ohne Verweis lässt sich das Konto löschen (#1887)
+          bankverbindungId: null,
+          buyer,
+          net: totals.net,
+          tax: totals.tax,
+          gross: totals.gross,
+          // Ab hier fest: der Tag, an dem die Leistung ausgeführt wurde (#694)
+          serviceDate: invoice.serviceDate,
+          igDeliveryReportDate: invoice.igDeliveryReportDate,
+          igAdvanceOnDelivery: invoice.igAdvanceOnDelivery,
+          ...textMitVorlage(invoice, doc),
+          pdfSha256,
+          xml: rendered.xml,
+          xmlSha256: sha256(rendered.xml),
+          lockedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(schema.invoices.id, id))
+        .returning(),
+    erloese,
   );
 
   await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);
