@@ -31,7 +31,7 @@ Leistungen ins Drittland gehen auf 8338 bzw. 4338, steuerfreie Umsätze nach § 
 
 ## Stornorechnung und Rechnungskorrektur
 
-Eine Stornorechnung ist eine neue Rechnung mit allen Positionen der ursprünglichen, negativ, und wird sofort festgeschrieben. Eine Rechnungskorrektur entsteht als Entwurf mit negativen Positionen, die angepasst werden; sie muss den Betrag mindern. Beide bekommen eine eigene Nummer, verweisen auf die ursprüngliche Rechnung (eine aus dem Umzug übernommene Gutschrift an einen Kunden auch ohne, siehe [unten](#eröffnungsbuchungen-für-offene-posten-aus-lexoffice)), übernehmen deren Umsatzsteuer-Behandlung und werden wie oben gebucht, mit gedrehten Seiten:
+Eine Stornorechnung ist eine neue Rechnung mit allen Positionen der ursprünglichen, negativ, und wird sofort festgeschrieben. Eine Rechnungskorrektur entsteht als Entwurf mit negativen Positionen, die angepasst werden; sie muss den Betrag mindern. Beide bekommen eine eigene Nummer, verweisen auf die ursprüngliche Rechnung (eine aus dem Umzug übernommene Gutschrift an einen Kunden auch ohne, siehe [unten](#eröffnungsbuchungen-für-offene-posten-aus-lexoffice), ebenso eine aus dem Fremdsystem zu einer Rechnung vor dem Start, mit der Steuerbehandlung aus ihrer E-Rechnung), übernehmen deren Umsatzsteuer-Behandlung und werden wie oben gebucht, mit gedrehten Seiten:
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ Eine Stornorechnung ist eine neue Rechnung mit allen Positionen der ursprünglic
 Buchungsdatum ist das Datum der Storno- bzw. Korrekturrechnung.
 
 - **Schon bezahlt:** War die ursprüngliche Rechnung schon bezahlt, bleibt die Stornorechnung mit dem gezahlten Betrag offen. Die Rückzahlung wird ihr im Bankabgleich zugeordnet und wie ein Zahlungseingang mit negativem Betrag gebucht (Forderungen an Bank, bei Ist-Versteuerung zusätzlich Umsatzsteuer an „Umsatzsteuer nicht fällig“).
+- **Aus dem Fremdsystem zu einer Rechnung vor dem Start:** Die Rechnung ist in den alten Büchern bezahlt, deshalb bucht Haben die Steuer wie bei Ist-Versteuerung auf „Umsatzsteuer nicht fällig“, auch bei Soll; die Rückzahlung im Bankabgleich bucht sie auf „Umsatzsteuer“ um ([Storno oder Korrektur zu einer Rechnung vor dem Start](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start)).
 - **Aus Lexoffice übernommen:** Storno und Korrektur gehen gegen den Saldenvortrag statt gegen die Erlöse, auch das Storno einer Korrektur dazu, siehe [Eröffnungsbuchungen](#eröffnungsbuchungen-für-offene-posten-aus-lexoffice). Bei Soll-Versteuerung meldet die Voranmeldung die Korrektur im Monat der Korrektur mit Bemessungsgrundlage und Steuer (§ 17 UStG); die Zeile gegen den Saldenvortrag trägt dafür je Steuersatz den Steuerschlüssel.
 
 ## Zahlungseingang auf eine Rechnung

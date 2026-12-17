@@ -5,7 +5,7 @@ import { optionList } from "./pick-option.ts";
 
 /*
  * Anzeige nach Rechtsform im Einzelunternehmen aus app.spec.ts: nichts, was es nur in GmbH und UG gibt (docs/einrichtung.md,
- * Abschnitt Rechtsform). Das Gegenstück für die GmbH steht am Ende von gmbh.spec.ts.
+ * Abschnitt Rechtsform). Das Gegenstück für die GmbH steht in gmbh-buchhaltung.spec.ts.
  */
 
 test.use({ storageState: SESSION });
@@ -38,7 +38,7 @@ test("Einzelunternehmen: was nur ein Einzelunternehmen hat, bleibt sichtbar", as
   await gehe(page, `/auswertungen?jahr=${YEAR}`);
   await expect(page.getByRole("link", { name: "EÜR als CSV" })).toBeVisible();
   await expect(page.getByRole("heading", { name: `Einnahmen-Überschuss-Rechnung ${YEAR}` })).toBeVisible();
-  // Der Gewinn ist nicht netto minus netto: Die Karte nennt die Bruttosummen, aus denen er sich ergibt (in der GmbH steht dort etwas anderes, gmbh.spec.ts)
+  // Der Gewinn ist nicht netto minus netto: Die Karte nennt die Bruttosummen, aus denen er sich ergibt (in der GmbH steht dort etwas anderes, gmbh-buchhaltung.spec.ts)
   await expect(page.getByText(/Brutto: .+ Einnahmen minus .+ Ausgaben \(EÜR\)/)).toBeVisible();
 
   await gehe(page, "/dauerbelege/neu");

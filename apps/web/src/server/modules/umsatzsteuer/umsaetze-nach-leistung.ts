@@ -10,7 +10,7 @@ import {
   type Versteuerung,
 } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
-import { leistungstag, nachLeistungBisZurRueckzahlung } from "../rechnungen/index.ts";
+import { leistungstagDerKette, nachLeistungBisZurRueckzahlung } from "../rechnungen/index.ts";
 import { kleinunternehmerStand, lastDayOfMonth } from "../stammdaten/index.ts";
 import { ausbuchungenNachLeistung, gehalteneMinderungen, rechnungenNachLeistung, type Rechnung, summe, type Taxes, type Zaehlt } from "./leistung-belege.ts";
 import { steuerfreiNachLeistung } from "./steuerfrei-nach-leistung.ts";
@@ -57,7 +57,7 @@ function kleinunternehmerZaehlt(
 ): { rechnung: Zaehlt; minderung: Zaehlt } {
   const anfangZaehlt = async (r: Rechnung, taxes: Taxes, minderung: boolean) => {
     const anfang = await taxes.original(r);
-    const tag = leistungstag(anfang);
+    const tag = leistungstagDerKette(anfang);
     // Nach dem rückwirkenden Wechsel (#2842) war die Leistung ab dem Wechseltag nie nach § 19 Abs. 1 UStG
     // steuerfrei. Rechnung und Storno bleiben dann auch in verschiedenen Monaten aus Kz 48 (Anleitung oben).
     if (anfang.advanceType === "anzahlung" || tag < STEUERFREI_AB || abWechseltag(tag)) return false;

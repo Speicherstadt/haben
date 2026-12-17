@@ -346,7 +346,7 @@ function SettingsPage() {
             <>
               <McpCard data={mcp} />
               <ExtractionCard settings={extraction}>
-                <ExtractionKeyForm stored={extraction.source === "einstellungen"} />
+                <ExtractionKeyForm settings={extraction} />
               </ExtractionCard>
               {extraction.provider !== null && <ExtractionLimitsCard limits={extraction.limits} />}
             </>
