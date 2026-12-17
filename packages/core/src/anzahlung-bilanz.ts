@@ -3,6 +3,7 @@ import type { InvoiceRevenuePosition } from "./invoice-revenue.ts";
 import type { AdvanceVatEvent } from "./anzahlung-steuer.ts";
 import { totalsFromTaxes } from "./invoice.ts";
 import { ACCOUNTS, invoicePosting, invoiceWriteOffPosting, revenueTaxCode, side, type Kontenrahmen, type PostingLine, type TaxShare } from "./posting.ts";
+import { istSteuerkonto } from "./steuerkonten.ts";
 import { TAX_TREATMENTS, type TaxTreatment } from "./treatment.ts";
 import type { Cents } from "./money.ts";
 import type { Versteuerung } from "./posting.ts";
@@ -184,8 +185,9 @@ export function advanceBalancePlan(
       performed ? [...erloesBasis, ...korrekturPositionen] : undefined,
     ).map((line) => ({
       ...side(!performed && revenueAccounts.has(line.account) ? accounts.erhalteneAnzahlungen : line.account, line.debit - line.credit, true, null),
-      ...(line.kost1 ? { kost1: line.kost1 } : {}),
-      ...(line.kost2 ? { kost2: line.kost2 } : {}),
+      // Die KOST1 an der Steuer gehört zur Entstehung (2a-1); die Abgrenzung der Steuer auf 1766 bleibt je Konto ohne KOST.
+      ...(line.kost1 && !istSteuerkonto(kontenrahmen, line.account) ? { kost1: line.kost1 } : {}),
+      ...(line.kost2 && !istSteuerkonto(kontenrahmen, line.account) ? { kost2: line.kost2 } : {}),
     }));
     if (!performed) {
       for (const { kind, shares } of writtenOff) {

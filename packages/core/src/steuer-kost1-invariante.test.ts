@@ -21,8 +21,8 @@ import { nachKost1 } from "./steuer-kost1.ts";
 /*
  * Invarianten der Teilung von Steuerzeilen nach KOST1 (#484) über viele erzeugte Fälle mit festem Seed (ohne zusätzliche
  * Abhängigkeit): Die Buchung mit KOST1, je (Konto, Steuerschlüssel) über Soll, Haben und Bemessungsgrundlage aufsummiert,
- * ist die Buchung desselben Falls ohne jede KOST. Keine Teilzeile der Steuer hat ein anderes Vorzeichen als die ungeteilte;
- * KOST2 steht nie an einer Steuerzeile.
+ * ist die Buchung desselben Falls ohne jede KOST. Haben alle Positionen eines Satzes dasselbe Vorzeichen, hat auch kein Teil der Steuer ein anderes;
+ * bei gemischten Vorzeichen (Gutschriftzeile) zählen nur die exakte Summe und der Anteil je KOST1. KOST2 steht nie an einer Steuerzeile.
  */
 
 /** mulberry32: kleiner deterministischer Zufallsgenerator */
@@ -73,10 +73,17 @@ function aggregiere(zeilen: readonly PostingLine[]): Map<string, Summe> {
 
 const nurSteuer = (kr: Kontenrahmen, zeilen: readonly PostingLine[]) => zeilen.filter((l) => istSteuerkonto(kr, l.account));
 
-/** Gemeinsame Prüfung: aggregiert gleich, Vorzeichen der Teile wie die ungeteilte Zeile, KOST2 nie an der Steuer */
-function pruefeGegenueberAlt(kr: Kontenrahmen, neu: readonly PostingLine[], alt: readonly PostingLine[], fall: string) {
-  expect(aggregiere(neu), fall).toEqual(aggregiere(alt));
+/** Gemeinsame Prüfung: aggregiert gleich, bei durchweg gleichem Vorzeichen auch das der Teile, KOST2 nie an der Steuer */
+function pruefeGegenueberAlt(kr: Kontenrahmen, neu: readonly PostingLine[], alt: readonly PostingLine[], fall: string, gemischt = false) {
+  // Gemischte Vorzeichen: Teile stehen auf beiden Seiten, verglichen wird der Saldo je Konto und Schlüssel
+  const saldo = (zeilen: readonly PostingLine[]) => new Map([...aggregiere(zeilen)].map(([k, [d, c, b]]) => [k, [Math.max(d - c, 0), Math.max(c - d, 0), b]]));
+  expect(gemischt ? saldo(neu) : aggregiere(neu), fall).toEqual(gemischt ? saldo(alt) : aggregiere(alt));
   const alteSteuer = aggregiere(nurSteuer(kr, alt));
+  if (gemischt)
+    return void expect(
+      nurSteuer(kr, neu).every((l) => !l.kost2),
+      `${fall}: KOST2 an Steuer`,
+    ).toBe(true);
   for (const teil of nurSteuer(kr, neu)) {
     expect(teil.kost2 ?? null, `${fall}: KOST2 an Steuer`).toBeNull();
     const netto = (alteSteuer.get(`${teil.account}|${teil.taxCode}`) ?? [0, 0, 0]).slice(0, 2);
@@ -86,6 +93,49 @@ function pruefeGegenueberAlt(kr: Kontenrahmen, neu: readonly PostingLine[], alt:
 }
 
 const FAELLE = 300;
+
+describe.each(["SKR03", "SKR04"] as const)("gemischte Vorzeichen innerhalb eines Satzes (%s)", (kr) => {
+  it.each(["ist", "soll"] as const)("Rechnung, %s: Summe exakt, die Steuer je KOST1 folgt den eigenen Positionen", (versteuerung) => {
+    const z = zufall(kr === "SKR03" ? 21 : 22);
+    for (let i = 0; i < FAELLE; i++) {
+      const gruppen = [null, "A", "B", "C"].slice(0, z.ganz(3, 4));
+      const positionen = Array.from({ length: z.ganz(3, 6) }, () => ({
+        taxRate: 1900 as const,
+        net: (z.next() < 0.35 ? -1 : 1) * betrag(z),
+        kost1: z.wahl(gruppen),
+      }));
+      const base = positionen.reduce((s, p) => s + p.net, 0);
+      if (base === 0) continue;
+      const totals = totalsFromTaxes([{ rate: 1900, base, tax: steuerVon(base, 1900) }]);
+      const fall = `gemischt ${kr} ${versteuerung} #${i} ${JSON.stringify(positionen)}`;
+      const neu = invoicePosting(totals, kr, versteuerung, "regulaer", false, positionen);
+      const alt = invoicePosting(
+        totals,
+        kr,
+        versteuerung,
+        "regulaer",
+        false,
+        positionen.map(({ taxRate, net }) => ({ taxRate, net })),
+      );
+      pruefeGegenueberAlt(kr, neu, alt, fall, true);
+      const erwartet = new Map<string | null, number>();
+      for (const t of nachKost1(
+        totals.taxes[0]!.tax,
+        invoiceRevenueShares(positionen, totals.taxes)
+          .get(1900)!
+          .map((t) => ({ kost1: t.kost1 ?? null, betrag: t.betrag })),
+      ))
+        if (t.betrag !== 0) erwartet.set(t.kost1, t.betrag);
+      const tatsaechlich = new Map<string | null, number>();
+      for (const l of nurSteuer(kr, neu).filter((l) => l.taxCode === "USt19")) {
+        const summe = (tatsaechlich.get(l.kost1 ?? null) ?? 0) + l.credit - l.debit;
+        if (summe === 0) tatsaechlich.delete(l.kost1 ?? null);
+        else tatsaechlich.set(l.kost1 ?? null, summe);
+      }
+      expect(tatsaechlich, fall).toEqual(erwartet);
+    }
+  });
+});
 
 describe.each(["SKR03", "SKR04"] as const)("Invarianten der KOST1-Teilung (%s)", (kr) => {
   describe.each(["ist", "soll"] as const)("Rechnung, %s", (versteuerung) => {

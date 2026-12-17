@@ -7,7 +7,7 @@ import type { Posting } from "./ledger.ts";
  * ihrer Erlös- oder Aufwandszeile; DATEV führt die Kostenstelle dort nicht, und `splitEntry` würde die Zeilen mit
  * verschiedenen KOST1 nicht mehr paaren (Direktbuchung mit Gebühr, § 13b).
  *
- * Eine Steuerzeile, die nur wegen der KOST1 auf mehrere Zeilen verteilt ist, geht wieder als eine Zeile je Konto und Seite
+ * Eine Steuerzeile, die nur wegen der KOST1 auf mehrere Zeilen verteilt ist, geht wieder als eine Zeile je Konto (Saldo aus Soll und Haben)
  * hinaus. Solche Zeilen tragen den Index ihres Satzes als `euerGruppierung`; auf Steuerkonten gab es sie vorher nicht. Sonst
  * entstünden aus ihr mehrere Buchungssätze, und der Stapel wäre nicht mehr der, der ohne die KOST1 an der Steuer entstanden
  * wäre.
@@ -24,14 +24,16 @@ export function datevZeilen<
       continue;
     }
     const ohneKost = { ...zeile, kost1: null, kost2: null };
-    const schluessel = `${zeile.account}|${zeile.debit > 0 ? "S" : "H"}|${zeile.euerGruppierung}`;
+    const schluessel = `${zeile.account}|${zeile.euerGruppierung}`;
     const vorhanden = geteilt ? zusammengefasst.get(schluessel) : undefined;
     if (vorhanden === undefined) {
       if (geteilt) zusammengefasst.set(schluessel, ergebnis.length);
       ergebnis.push(ohneKost);
     } else {
+      // Teile eines Satzes können gegenläufig sein (negative Position): Saldo bilden, nicht je Seite zusammenfassen.
       const erste = ergebnis[vorhanden]!;
-      ergebnis[vorhanden] = { ...erste, debit: erste.debit + zeile.debit, credit: erste.credit + zeile.credit };
+      const saldo = erste.debit - erste.credit + zeile.debit - zeile.credit;
+      ergebnis[vorhanden] = { ...erste, debit: Math.max(saldo, 0), credit: Math.max(-saldo, 0) };
     }
   }
   return ergebnis;
