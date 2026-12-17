@@ -29,9 +29,10 @@ export interface PdfVolltext {
 export type PdfZuVolltext = (pdf: Uint8Array) => Promise<PdfVolltext | "werkzeug-fehlt">;
 
 export const pdfVolltext: PdfZuVolltext = async (pdf) => {
-  // Eigenes Verzeichnis (0700), danach gelöscht: der Text ist Beleginhalt
-  const dir = await mkdtemp(join(tmpdir(), "haben-volltext-"));
+  let dir: string | null = null;
   try {
+    // Eigenes Verzeichnis (0700), danach gelöscht: der Text ist Beleginhalt
+    dir = await mkdtemp(join(tmpdir(), "haben-volltext-"));
     const input = join(dir, "beleg.pdf");
     await writeFile(input, pdf);
     // Eine Seite mehr lesen als erlaubt: so zeigt sich, ob das PDF länger ist
@@ -46,7 +47,7 @@ export const pdfVolltext: PdfZuVolltext = async (pdf) => {
     // Beschädigt, geschützt oder zu langsam: kein Text; die Ausgabe bleibt draußen, sie enthält Beleginhalt
     return { text: null, gekuerzt: false };
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    if (dir) await rm(dir, { recursive: true, force: true });
   }
 };
 
