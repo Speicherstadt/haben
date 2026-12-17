@@ -1,28 +1,22 @@
 import { tabellenText } from "../../pdf-tabellen.ts";
 
-/** Der Kontaktimport bestimmt die Spalten an den Zeichenpositionen der Überschriften.
- * Zwei PDF-Punkte pro Zeichen lassen Platz für schmale Buchstaben. Auch bei extremen
- * Seitenmaßen darf eine Zelle nur begrenzt Leerzeichen erzeugen. */
+/** Der Kontaktimport erkennt die Spalten an den Zeichenpositionen der Überschriften.
+ * Die breiteste Zelle bestimmt den Platz je Spalte, auch wenn in einer Zeile Werte fehlen. */
 export async function wisoPageTexts(pdf: Uint8Array, maxPages: number) {
   const result = await tabellenText(pdf, maxPages, (rows) => {
-    const positionen = rows
-      .flat()
-      .map((cell) => cell.start)
-      .sort((a, b) => a - b);
-    if (!positionen.length) return "";
-    const links = positionen[0]!;
-    const spalten = new Map<number, number>();
-    // let: Leicht eingerückte Überschriften und ihre Werte teilen sich dieselbe Spaltenkante.
-    let kante = links;
-    for (const x of positionen) {
-      if (x - kante > 3) kante = x;
-      spalten.set(x, Math.min(4096, Math.round((kante - links) / 2)));
+    const breiten: number[] = [];
+    for (const row of rows) {
+      for (const { column, text } of row) breiten[column] = Math.max(breiten[column] ?? 0, text.length);
     }
+    const positionen = [0];
+    for (const breite of breiten) positionen.push(positionen.at(-1)! + breite + 2);
     return rows
       .map((row) =>
-        row.reduce((line, cell) => {
-          const start = spalten.get(cell.start)!;
-          return line.padEnd(Math.max(start, line.length + (line ? 2 : 0))) + cell.text;
+        row.reduce((line, { column, text }) => {
+          const start = positionen[column]!;
+          // Keine riesigen Leerläufe erzeugen oder Spalten beim Kürzen zusammenlegen.
+          if (start > 4096) throw new Error("WISO-Tabelle zu breit");
+          return line.padEnd(start) + text;
         }, ""),
       )
       .join("\n");

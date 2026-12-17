@@ -24,13 +24,13 @@ Zweite Seite`,
   expect(zeile!.indexOf("0123456")).toBe(kopf!.indexOf("Telefon"));
 });
 
-it("trennt Telefonnummer und Umsatz von der Anschrift auch bei leeren Zellen", async () => {
+it.each([2, 4])("trennt Telefonnummer und Umsatz auch bei leeren Zellen und %i pt Einzug im Kopf", async (einzug) => {
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#set page(width: 350mm)
 Kunden / Interessenten
 
 #grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
-[Name, Anschrift], [#h(2pt)Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen],
+[Name, Anschrift], [#h(${einzug}pt)Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen],
 [0001, Muster], [0123456], [], [], [], [],
 [Musterweg 1], [], [], [], [120,00], [],
 [10969 Berlin], [], [], [], [], [],

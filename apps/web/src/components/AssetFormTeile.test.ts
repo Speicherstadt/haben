@@ -18,6 +18,7 @@ const wagen: AssetFormValues = {
   openingDate: "2024-03-15",
   openingBookValue: 3_600_000,
   kost1Id: null,
+  kost2Id: null,
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: { listPrice: 4_800_000, drive: "verbrenner", rate: 100, vat: true },

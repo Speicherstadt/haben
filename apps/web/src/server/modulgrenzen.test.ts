@@ -189,7 +189,6 @@ describe("Struktur der Module", () => {
         "oidc.ts",
         "pdf-anhang.ts",
         "pdf-leser.ts",
-        "pdf-png.ts",
         "pdf-tabellen.ts",
         "crypto.ts",
         "csrf.ts",

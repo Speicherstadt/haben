@@ -257,10 +257,8 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
       expect(mehrseitig.equals(await bild([""]))).toBe(false);
     });
 
-    it("lehnt zu große Seiten vor dem Rendern ab", async () => {
-      const rendern = vi.spyOn(pdfLeser().leser, "pageImage");
+    it("lehnt zu große Seiten ab, statt die Auflösung zu verringern", async () => {
       await expect(background.saveBackground(actor, textPdf(["Test"], 4000))).rejects.toThrow(/200 dpi/);
-      expect(rendern).not.toHaveBeenCalled();
     });
 
     it("bittet bei voller Warteschlange um einen neuen Versuch und behält das bisherige Briefpapier", async () => {

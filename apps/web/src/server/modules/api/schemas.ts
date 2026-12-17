@@ -72,12 +72,14 @@ export const page = <T extends z.ZodType>(item: T) =>
 
 // ── Kontakte ──────────────────────────────────────────────────────────────────
 
-const contactFields = contactInputSchema.shape;
+// Die Gebietsangabe setzt eine ausdrückliche Bestätigung in Haben voraus.
+const contactApiInputSchema = contactInputSchema.omit({ vatTerritory: true });
+const contactFields = contactApiInputSchema.shape;
 
 /** Neuer Kontakt: nur der Name ist Pflicht, der Rest hat die Vorgaben der Oberfläche */
 export const contactCreateSchema = z
   .object({
-    ...contactInputSchema.partial().shape,
+    ...contactApiInputSchema.partial().shape,
     name: contactFields.name,
     kundennummer: contactFields.kundennummer.optional().describe("Leer: Haben vergibt die nächste Kundennummer, wenn ein Format eingestellt ist"),
     land: contactFields.land.optional().describe(`Ländercode nach ISO 3166-1, Vorgabe ${land.inland}`),
@@ -87,7 +89,7 @@ export const contactCreateSchema = z
   .register(requestSchemas, { id: "ContactCreate" });
 
 /** Änderung: nur die genannten Felder, der Rest bleibt */
-export const contactPatchSchema = contactInputSchema.partial().strict().register(requestSchemas, { id: "ContactPatch" });
+export const contactPatchSchema = contactApiInputSchema.partial().strict().register(requestSchemas, { id: "ContactPatch" });
 
 export const CONTACT_DEFAULTS = {
   kundennummer: "",

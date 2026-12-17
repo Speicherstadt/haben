@@ -47,6 +47,7 @@ export type AssetState = {
   openingDate: string;
   openingBookValue: string;
   kost1Id: string | null;
+  kost2Id: string | null;
   disposalDate: string;
   /** Art des Abgangs (#1970): Verkauf oder Verschrottung, oder Entnahme ins Privatvermögen (nur Einzelunternehmen) */
   disposalKind: "abgang" | "entnahme";
@@ -87,6 +88,7 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false, pr
     openingDate: initial.openingDate,
     openingBookValue: initial.openingDate ? formatDecimal(initial.openingBookValue) : "",
     kost1Id: initial.kost1Id,
+    kost2Id: initial.kost2Id,
     disposalDate: initial.disposalDate ?? "",
     disposalKind: initial.disposalWithdrawal ? "entnahme" : "abgang",
     withdrawalValue: initial.disposalWithdrawal ? formatDecimal(initial.disposalWithdrawal.value) : "",
@@ -322,6 +324,7 @@ export function readAsset(v: AssetState, showOpening: boolean, openingLocked = f
         openingDate: v.openingDate,
         openingBookValue: parsedOpening ?? 0,
         kost1Id: v.kost1Id,
+        kost2Id: v.kost2Id,
         disposalDate: v.disposalDate || null,
         disposalWithdrawal: entnahme.withdrawal,
         privateUse: privat.privateUse,

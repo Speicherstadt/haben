@@ -6,8 +6,8 @@ import { env } from "./env.ts";
 /** Mehr Wörter hat keine Belegseite; darüber fehlt der Rest in der Textebene */
 const WOERTER_HOECHSTENS = 5000;
 
-/** Auch beim Nachbearbeiten darf eine frei gewählte PDF-Seitengröße diese Grenze nicht umgehen. */
-export const MAX_PDF_PIXEL = 16_000_000;
+/** Auch bei großen PDF-Seiten bleibt der Speicherbedarf eines Bilds begrenzt. */
+const MAX_PDF_PIXEL = 16_000_000;
 
 // Nitro-Plugins und SSR-Bundle laden getrennte Modulkopien. Beide müssen denselben Prozess beenden können.
 const LESER = Symbol.for("haben.pdf-leser");
@@ -44,8 +44,10 @@ export async function mitPdf<T>(pdf: Uint8Array, dauer: number, lesen: (leser: P
   const quelle = { key: sha256Of(pdf), load: () => pdf };
   const zeitlimit = AbortSignal.timeout(dauer);
   const signal = AbortSignal.any([ende.signal, zeitlimit]);
-  const abbruch = new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(new PdfError(zeitlimit.aborted ? "timeout" : "closed")), { once: true });
-  });
-  return Promise.race([lesen(leser, quelle, signal), abbruch]);
+  try {
+    return await lesen(leser, quelle, signal);
+  } catch (error) {
+    if (error instanceof PdfError && error.code === "aborted") throw new PdfError(zeitlimit.aborted ? "timeout" : "closed");
+    throw error;
+  }
 }

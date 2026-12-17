@@ -111,10 +111,10 @@ export function withCurrentSeller(seller: Seller, company: Company): Seller {
 export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: string | null): Promise<Buyer> {
   const [contact] = contactId ? await q.select().from(schema.contacts).where(eq(schema.contacts.id, contactId)) : [];
   if (!contact) return buyer;
-  const { name, adresszusatz, strasse, plz, ort, land } = contact;
+  const { name, adresszusatz, strasse, plz, ort, land, vatTerritory } = contact;
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg
-  const { adresszusatz: _damals, ...ohneZusatz } = buyer;
-  return { ...ohneZusatz, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, land };
+  const { adresszusatz: _damals, vatTerritory: _gebietDamals, ...ohneZusatz } = buyer;
+  return { ...ohneZusatz, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, land, ...(vatTerritory ? { vatTerritory } : {}) };
 }
 
 /** Käufer eines Belegs aus dem Kontakt; mit Ansprechpartner (Stand der Person beim Festschreiben, #424) */
@@ -127,6 +127,7 @@ export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpar
     plz: contact.plz,
     ort: contact.ort,
     land: contact.land,
+    ...(contact.vatTerritory ? { vatTerritory: contact.vatTerritory } : {}),
     // BT-49 (E-Rechnungs-Postfach oder erste Adresse) und BT-58 (Buchhaltung oder Allgemein); der Versand nimmt alle aus dem Kontakt
     ...(adressen.bt49 ? { email: adressen.bt49 } : {}),
     ...(adressen.bt58 ? { kontaktEmail: adressen.bt58 } : {}),
