@@ -1,28 +1,25 @@
-import { type Line, type PageText, tableRows, textColumns } from "@speicherstadt/pdf";
+import { type Line, type PageText, readingBlocks } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 const MAX_BYTES = 16 * 1024 * 1024;
 
-/** Prüft Textblöcke in PDF-Reihenfolge und umgebrochene Anschriften spaltenweise. */
+/** Ergänzt die PDF-Reihenfolge für Anschriften, die innerhalb einer Spalte umbrechen. */
 function lesereihenfolgen(seite: PageText): string {
   const text = ({ words }: Line) => words.map((wort) => wort.text).join(" ");
   const inhalt = seite.lines.map(text).join("\n");
-  const spalten = textColumns(seite)
-    .columns.flatMap(({ lines }) => lines.map(text))
-    .join("\n");
-  // Eine schmale Nummernspalte weiter unten kann den Adressblock in einzelne Zeilen teilen.
-  // Die Spaltennummer bleibt dabei über die Blockgrenze hinweg gleich.
-  const durchgehend = tableRows(seite)
-    .rows.flatMap(({ cells }) => cells)
-    .sort((a, b) => a.column - b.column)
-    .map(({ line }) => text(line))
-    .join("\n");
-  return [...new Set([inhalt, spalten, durchgehend])].join("\n");
+  const varianten = new Set([inhalt]);
+  for (const { columns } of readingBlocks(seite).blocks) {
+    for (const { lines } of columns) {
+      if (lines.length > 1) varianten.add(lines.map(text).join("\n"));
+    }
+  }
+  // fehlendeAngaben entfernt Leerraum. Das Trennzeichen verhindert Treffer über zwei Varianten hinweg.
+  return [...varianten].join("\u001e");
 }
 
 export function layoutSeiten(pdf: Uint8Array): Promise<string[]> {
   return mitPdf(pdf, 30_000, async (leser, quelle, signal) => {
-    const { pages } = await leser.info(quelle, { signal });
+    const pages = await leser.pageCount(quelle, { signal });
     const seiten: string[] = [];
     // let: Größe schon beim Lesen begrenzen.
     let bytes = 0;

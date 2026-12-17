@@ -19,7 +19,7 @@ export type PdfToImages = (pdf: Uint8Array, maxPages: number, scaleTo?: number) 
 export const pdfToPageImages: PdfToImages = async (pdf, maxPages, scaleTo = SCALE_TO) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (leser, quelle, signal) => {
-      const { pages } = await leser.info(quelle, { signal });
+      const pages = await leser.pageCount(quelle, { signal });
       const bilder: Uint8Array[] = [];
       // Nacheinander, damit ein langer Beleg den Leser nicht mit Aufträgen für alle Seiten belegt.
       while (bilder.length < Math.min(pages, maxPages)) {

@@ -11,6 +11,7 @@ afterEach(() => {
 });
 
 it("erhält die Spaltenpositionen der WISO-Liste und meldet weitere Seiten", async () => {
+  const info = vi.spyOn(pdfLeser().leser, "info");
   const pdf = NodeCompiler.create().pdf({
     mainFileContent: `#grid(columns: (60mm, 50mm), [Name, Anschrift], [Telefon], [0001, Muster], [0123456])
 #pagebreak()
@@ -18,10 +19,24 @@ Zweite Seite`,
   });
   const result = await wisoPageTexts(pdf, 1);
   expect(result?.truncated).toBe(true);
+  expect(info).not.toHaveBeenCalled();
   expect(result?.pages).toHaveLength(1);
   const [kopf, zeile] = result!.pages[0]!.split("\n");
   expect(kopf).toMatch(/Anschrift {2,}Telefon/);
   expect(zeile!.indexOf("0123456")).toBe(kopf!.indexOf("Telefon"));
+});
+
+it("richtet auch abgesetzte Kontakte an der Telefonspalte des gemeinsamen Tabellenkopfs aus", async () => {
+  const pdf = NodeCompiler.create().pdf({
+    mainFileContent: `#grid(columns: (60mm, 50mm), [Name, Anschrift], [Telefon], [0001, Musterunternehmen], [0123456])
+#v(25mm)
+#grid(columns: (60mm, 50mm), [0002, Klein], [0987654])`,
+  });
+  const result = await wisoPageTexts(pdf, 1);
+  const [kopf, erste, zweite] = result!.pages[0]!.split("\n");
+  expect(kopf).toContain("Telefon");
+  expect(erste!.indexOf("0123456")).toBe(kopf!.indexOf("Telefon"));
+  expect(zweite!.indexOf("0987654")).toBe(kopf!.indexOf("Telefon"));
 });
 
 it.each([2, 4])("trennt Telefonnummer und Umsatz auch bei leeren Zellen und %i pt Einzug im Kopf", async (einzug) => {

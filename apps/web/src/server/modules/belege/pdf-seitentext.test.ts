@@ -33,8 +33,10 @@ describe("Text der Seiten für das Modell (#329)", () => {
 
   it("liest die Textschicht je Seite, in der Reihenfolge der Seiten, und erkennt mehr Seiten als erlaubt", async () => {
     const pdf = textPdf([RECHNUNG, "", "Seite drei mit Zahlungsbedingungen: zahlbar binnen 14 Tagen ohne Abzug"]);
+    const info = vi.spyOn(pdfDienst().leser, "info");
     const two = await pdfPageTexts(pdf, 2);
     expect(two?.truncated).toBe(true);
+    expect(info).not.toHaveBeenCalled();
     expect(two?.pages).toHaveLength(2);
     expect(two?.pages[0]).toContain("Rechnung RE-2026/0815");
     expect(two?.pages[1]?.trim()).toBe("");
