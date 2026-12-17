@@ -45,7 +45,7 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
   },
   { pfad: /^steuer\/feststellung\.csv$/, zahlen: ["Gewinnanteil EUR", "Einlagen EUR", "Entnahmen EUR"], daten: [] },
   // Kassenbuch (cashBookCsv): Einnahme und Ausgabe sind je Zeile eine von beiden, die andere bleibt leer; der Anfangsbestand hat nur den Bestand
-  { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand"], daten: ["Datum"] },
+  { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand", "Umsatzsteuer"], daten: ["Datum", "Erfasst"] },
 ];
 
 /** Die Spalten je Datei mit bekanntem Betrags- oder Datumsformat; für den Test, der die Werte dagegen prüft */

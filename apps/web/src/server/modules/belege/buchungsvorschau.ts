@@ -10,7 +10,7 @@ import { euroAmounts } from "./belegbetraege.ts";
 import { belegbuchungPlanen, belegBuchungstagIn, leistungNochNichtAusgefuehrt, totalsOf, wirksameVorsteuer } from "./belegbuchung.ts";
 import { zahlungGetrennt } from "./belegzahlung.ts";
 import { pruefeBuchungsreife } from "./buchungsreife.ts";
-import { documentInputSchema, type DocumentInput } from "./documents.ts";
+import { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 import { resolveRate } from "./kurs.ts";
 import { belegKategorie } from "./positionen.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
