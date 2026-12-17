@@ -49,7 +49,14 @@ export async function lockTransactions(tx: Tx, ids: readonly string[]): Promise<
     .for("update");
 }
 
-type PaymentTarget = { kind: string; invoiceId?: string | null; documentId?: string | null; counterpartyIban?: string | null };
+type PaymentTarget = {
+  kind: string;
+  invoiceId?: string | null;
+  documentId?: string | null;
+  counterpartyIban?: string | null;
+  loanId?: string | null;
+  overpaymentId?: string | null;
+};
 
 /**
  * Nach den Umsätzen, vor dem ersten Schreiben: Auch die letzte Teilzahlung darf mit gesperrtem Protokoll
@@ -71,6 +78,16 @@ export async function lockPaymentTargets(tx: Tx, targets: readonly PaymentTarget
     const c = schema.contacts;
     const contacts = tx.select({ id: i.contactId }).from(i).where(inArray(i.id, mitIban));
     await tx.select({ id: c.id }).from(c).where(inArray(c.id, contacts)).orderBy(asc(c.id)).for("no key update");
+  }
+  const loans = targets.flatMap((t) => (t.loanId ? [t.loanId] : []));
+  if (loans.length) {
+    const l = schema.loans;
+    await tx.select({ id: l.id }).from(l).where(inArray(l.id, loans)).orderBy(asc(l.id)).for("update");
+  }
+  const overpayments = targets.flatMap((t) => (t.overpaymentId ? [t.overpaymentId] : []));
+  if (overpayments.length) {
+    const a = schema.allocations;
+    await tx.select({ id: a.id }).from(a).where(inArray(a.id, overpayments)).orderBy(asc(a.id)).for("update");
   }
 }
 

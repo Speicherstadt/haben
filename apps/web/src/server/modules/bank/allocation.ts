@@ -26,9 +26,9 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import type { Tx } from "../../db/index.ts";
-import { offeneLohnverbindlichkeit } from "../lohn/index.ts";
+import { offeneLohnverbindlichkeit, sperreLohnzahlung } from "../lohn/index.ts";
 import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
-import { steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
+import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
 import { ueberzahlungBuchung } from "./ueberzahlung.ts";
 import { aufladungBuchung, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
@@ -296,8 +296,20 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   }
   await lockPaymentTargets(
     tx,
-    input.parts.map((part) => ({ ...part, counterpartyIban: bank.counterpartyIban })),
+    input.parts.map((part) => ({
+      ...part,
+      counterpartyIban: bank.counterpartyIban,
+      loanId: part.kind === "darlehen" ? part.darlehen.loanId : null,
+    })),
   );
+  // Nur die Sperren vorziehen. Der Saldo jedes Teils muss die vorherigen Buchungen der Aufteilung enthalten.
+  if (input.parts.some((part) => isLohnZahlung(part.kind))) await sperreLohnzahlung(tx);
+  const mitRueckstellung = input.parts.some((part) => {
+    if (part.kind !== "steuer") return false;
+    const kontierung = kontierungSteuerzahlung(company, bank, part.steuer, part.amount);
+    return kontierung.ok && kontierung.rueckstellung !== null;
+  });
+  if (mitRueckstellung) await sperreSteuerrueckstellung(tx);
   const splitId = randomUUID();
   for (const part of input.parts) await bookPart(tx, company, bank, part, splitId);
 }

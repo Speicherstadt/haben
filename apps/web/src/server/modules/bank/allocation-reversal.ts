@@ -51,14 +51,26 @@ export async function lockAllocatedTransactions(tx: Tx, allocationIds: string[])
   const a = schema.allocations;
   const splits = tx.select({ id: a.splitId }).from(a).where(inArray(a.id, allocationIds));
   const rows = await tx
-    .select({ transactionId: a.transactionId, kind: a.kind, invoiceId: a.invoiceId, documentId: a.documentId })
+    .select({
+      id: a.id,
+      transactionId: a.transactionId,
+      kind: a.kind,
+      invoiceId: a.invoiceId,
+      documentId: a.documentId,
+      loanId: a.loanId,
+      overpaymentId: a.overpaymentId,
+    })
     .from(a)
     .where(or(inArray(a.id, allocationIds), inArray(a.splitId, splits)));
   await lockTransactions(
     tx,
     rows.map((row) => row.transactionId),
   );
-  await lockPaymentTargets(tx, rows);
+  // Eine Rückzahlung verweist auf den Eingang. Beim Aufheben des Eingangs ist er selbst die zu sperrende Überzahlung.
+  await lockPaymentTargets(
+    tx,
+    rows.map((row) => (row.kind === "ueberzahlung" ? { ...row, overpaymentId: row.overpaymentId ?? row.id } : row)),
+  );
 }
 
 /** Wie reverseAllocation, innerhalb der withActor-Transaktion des Aufrufers (z. B. gemeinsamer Belegstorno). */
