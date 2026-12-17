@@ -3718,6 +3718,13 @@
       "when": 1797509223596,
       "tag": "0530_invoice_post_attachments_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 531,
+      "version": "7",
+      "when": 1797510283511,
+      "tag": "0531_rechnungsposition_kostenstelle",
+      "breakpoints": true
     }
   ]
 }
