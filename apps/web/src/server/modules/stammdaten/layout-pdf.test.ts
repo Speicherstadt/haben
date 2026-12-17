@@ -123,3 +123,28 @@ ${tabelle}`);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(mahnung("Hamburg", rechnungen)))).toEqual([]);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(mahnung("", nachOrt)))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
 });
+
+it.each([
+  {
+    fall: "mit Ort",
+    ende: "[Datum], [], [], [#align(center)[Hamburg]], [02.10.2026], [], []",
+    tabelle: "#grid(columns: (9mm, 60mm, 25mm), [Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00])",
+    fehlt: [],
+  },
+  {
+    fall: "mit Ort nur im Tabellenkopf",
+    ende: "[02.10.2026], [], []",
+    tabelle: "#grid(columns: (25.5mm, 44.5mm, 25mm), [Pos], [Hamburg], [Offen], [1], [RE-2026-001], [120,00])",
+    fehlt: ["Anschrift des Empfängers („20457 Hamburg“)"],
+  },
+])("trennt eine dreispaltige Tabelle vom vierspaltigen Briefkopf ($fall)", async ({ ende, tabelle, fehlt }) => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
+  const pdf = setzen(`#set par(spacing: 0pt)
+#grid(columns: (60mm, 30mm, 20mm, 20mm),
+  [#align(center)[Beispiel GmbH]], [Firma], [Seite], [1/1],
+  [#align(center)[Hafenweg 3]], [Mahnung], [], [],
+  [#align(center)[20457]], ${ende})
+
+${tabelle}`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(fehlt);
+});
