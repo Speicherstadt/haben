@@ -106,3 +106,20 @@ it.each([
 #grid(columns: (8mm, 60mm, 25mm), [1], [Rechnung RE-2026-001], [120,00]${zweite})`);
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
 });
+
+it.each([9, 10])("trennt die zentrierte Anschrift vom Tabellenkopf in %i Punkt", async (schrift) => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
+  const mahnung = (ort: string, tabelle: string) =>
+    setzen(`#set par(spacing: 0pt)
+#grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung],
+  [#align(center)[20457]], [Datum: 02.10.2026], [#align(center)[${ort}]], [])
+
+#set text(size: ${schrift}pt)
+${tabelle}`);
+
+  const rechnungen = "#grid(columns: (10mm, 60mm, 25mm), [Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00])";
+  // Die Überschrift „Hamburg“ beginnt direkt unter der Postleitzahl.
+  const nachOrt = "#grid(columns: (25.5mm, 44.5mm, 25mm), [Pos], [Hamburg], [Offen], [1], [Rechnung RE-2026-001], [120,00])";
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(mahnung("Hamburg", rechnungen)))).toEqual([]);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(mahnung("", nachOrt)))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
+});
