@@ -33,6 +33,19 @@ describe("PDF-Zeilen für die Erkennung eigener Rechnungen", () => {
     expect(read.mock.calls.map(([, page]) => page)).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it("bricht die Erkennung einer eigenen Rechnung auch während der ersten Textabfrage ab", async () => {
+    const { leser } = pdfDienst();
+    const zeitlimit = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(zeitlimit.signal);
+    const lesen = leser.pageText.bind(leser);
+    vi.spyOn(leser, "pageText").mockImplementationOnce((...args) => {
+      const lauf = lesen(...args);
+      zeitlimit.abort();
+      return lauf;
+    });
+    expect(await pdfTextLines(textPdf(["Rechnung RE-2026-001"]))).toBeNull();
+  });
+
   it("verwirft auch frühere Zeilen, wenn eine Seite die Wortgrenze überschreitet", async () => {
     const { leser } = pdfDienst();
     const read = leser.pageText.bind(leser);
