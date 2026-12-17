@@ -71,7 +71,7 @@ async function eintragen({ quelle, id, actor = AKTEUR }: TextZiel, { text, gekue
   );
 }
 
-/** Liest die Textebene einer PDF-Datei aus und speichert sie; false, wenn pdftotext fehlt */
+/** Liest und speichert die Textebene. Ohne pdftotext oder beschreibbares Temp-Verzeichnis bleibt die Datei offen. */
 export async function textebeneAuslesen(ziel: TextZiel, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext): Promise<boolean> {
   const ergebnis = await lesen(pdf);
   if (ergebnis === "werkzeug-fehlt") return false;
@@ -135,7 +135,7 @@ export interface TextebeneLauf {
   ausgelesen: number;
   /** Datei fehlt; das meldet die Vollprüfung der Dateien, sie bleibt für den nächsten Lauf offen */
   ohneDatei: number;
-  /** pdftotext fehlt, nichts ausgelesen */
+  /** Die Auslesung konnte ohne pdftotext oder beschreibbares Temp-Verzeichnis nicht fortfahren. */
   ohneWerkzeug: boolean;
 }
 

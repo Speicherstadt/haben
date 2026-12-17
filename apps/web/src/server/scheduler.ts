@@ -244,7 +244,7 @@ const JOBS: ScheduledJob[] = [
     run: async () => {
       const result = await runDueTextebene();
       if (result.ausgelesen > 0) console.log(`Textebene der PDFs: ${result.ausgelesen} PDFs für die Suche ausgelesen`);
-      if (result.ohneWerkzeug) console.warn("Textebene der PDFs: pdftotext fehlt (poppler-utils), nichts ausgelesen");
+      if (result.ohneWerkzeug) console.warn("Textebene der PDFs: pdftotext (poppler-utils) oder das Temp-Verzeichnis ist nicht verfügbar");
       return !result.ohneWerkzeug;
     },
   },
