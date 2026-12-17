@@ -310,7 +310,7 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Höhe von Feldern und Knöpfen | `--control-h`, ab Werk 40 px, mit Touch 44 px. Ein eigener Wert gilt auch mit Touch |
 | Seite | `--ground-image` als Bild über der Farbe des Grunds, etwa ein Verlauf. Wie in `background` mit Lage, Größe und `fixed` je Ebene, ohne Farbe. Seitenkopf, Aktionsleiste und die Kontenleiste der Bank zeigen es mit, nahtlos nur mit `fixed`. Safari auf iPhone und iPad behandelt `fixed` wie `scroll` |
 | Karten | `--card-shadow` als Schatten |
-| Schwebende Flächen | `--surface-blur` als `backdrop-filter` für Menüs, Auswahllisten, Blätter am Handy, Formatleiste, Hilfe-Blasen und den Tooltip der Diagramme, sichtbar nur mit durchscheinender Fläche. Dialoge und das Blatt einer Position bleiben ohne Glas, sonst verrutschen ihre Menüs |
+| Schwebende Flächen | `--surface-blur` als `backdrop-filter` für Menüs, Auswahllisten, Blätter am Handy, Dialoge, Formatleiste, Hilfe-Blasen und den Tooltip der Diagramme, sichtbar nur mit durchscheinender Fläche. Das Blatt einer Position bleibt ohne Glas, sonst verrutschen seine Menüs |
 | Fokus | `--focus` für Fokusring und aktiven Reiter, ab Werk der Akzent. In der Navigation bleibt der Ring in der Markenfarbe |
 | Textauswahl | Keine Variable: eine eigene Farbe mit `::selection` in `betreiber.css`. Ohne sie zeichnet der Browser die Auswahl |
 
