@@ -1,3 +1,4 @@
+import type { OutgoingTaxDetails } from "@haben/core";
 import { texts, type Language } from "./i18n.ts";
 import { deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
 import {
@@ -30,6 +31,7 @@ export function confirmationPdfData(doc: QuoteDocument, date: string) {
 /** Festgeschriebene Auftragsbestätigung (#1572) mit eigener Nummer; der Angebotsbezug nur, wenn sie aus einem Angebot stammt */
 export interface NumberedConfirmationDocument extends PricedOrderDocument {
   quoteReference?: { number: string; issueDate: string };
+  taxDetails?: OutgoingTaxDetails;
 }
 
 export function numberedConfirmationPdfData(doc: NumberedConfirmationDocument) {

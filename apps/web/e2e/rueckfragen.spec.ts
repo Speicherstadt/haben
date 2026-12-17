@@ -370,6 +370,59 @@ test("Bankabgleich: ein fremdes Konto ausschließen fragt nach, blendet es aus u
   await expect(page.getByText("Rechnung 2026-17").first()).toBeVisible();
 });
 
+test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufnehmen; mit offenem Umsatz geht es nicht (#2899)", async () => {
+  const OFFEN = "DE12 1203 0000 1234 5678 90";
+  // Ein Konto ohne Umsätze, wie nach dem letzten zugeordneten Umsatz: nichts mehr offen
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'e2e', true)`;
+    await tx`insert into bank_accounts (name, iban) values ('Zweitkonto alt', 'DE02120300000000202051')`;
+  });
+  await go("/einstellungen?bereich=bank");
+  const konten = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr");
+  await expect(konten).toHaveCount(3);
+  const stilllegen = async (text: string) => {
+    await konten
+      .filter({ hasText: text })
+      .getByRole("button", { name: /^Weitere Aktionen für / })
+      .click();
+    await page.getByRole("menuitem", { name: "Konto stilllegen …" }).click();
+  };
+  const dialog = page.getByRole("dialog", { name: "Konto stilllegen", exact: true });
+
+  // Das Konto aus dem Test davor hat einen offenen Umsatz: statt des Dialogs steht der Grund da
+  await stilllegen(`${OFFEN.slice(0, 4)} …${OFFEN.replace(/\s/g, "").slice(-4)}`);
+  await expect(page.getByText("1 Umsatz dieses Kontos ist noch offen.", { exact: false })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Abbrechen ändert nichts, bestätigen nimmt das Konto aus den laufenden
+  await stilllegen("Zweitkonto alt");
+  await expect(dialog).toContainText("Gelöscht wird nichts");
+  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(konten).toHaveCount(3);
+  await stilllegen("Zweitkonto alt");
+  await dialog.getByRole("button", { name: "Konto stilllegen", exact: true }).click();
+  await expect(konten).toHaveCount(2);
+  const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
+  await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
+  await expect(liste).toContainText("Zweitkonto alt");
+  await expect(liste).toContainText("stillgelegt seit");
+
+  // Auf der Bankseite bleibt es als Karte wählbar, ohne Status
+  await go("/bank");
+  await expect(page.getByRole("link", { name: /Zweitkonto alt/ }).first()).toContainText("Stillgelegt seit");
+
+  await go("/einstellungen?bereich=bank");
+  await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
+  await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
+  await expect(konten).toHaveCount(3);
+  await expect(liste).toHaveCount(0);
+  // Die Tests danach zählen die Konten: das leere Konto wieder entfernen
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'e2e', true)`;
+    await tx`delete from bank_accounts where iban = 'DE02120300000000202051'`;
+  });
+});
+
 test("Schnellsuche: „Alle anzeigen“ bei Bankumsätzen öffnet die Umsätze aller Konten (#617)", async () => {
   await go("/");
   await page.keyboard.press("Control+k");

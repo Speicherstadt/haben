@@ -19,6 +19,12 @@ it("liest eine umgebrochene Anschrift in der linken Spalte und erkennt den fehle
   expect(fehlendeAngaben(beispiel, await layoutSeiten(spalten("")))).toEqual(["Anschrift des Empfängers („10969 Berlin“)"]);
 });
 
+it("liest eine zentrierte Anschrift trotz unterschiedlicher Zeilenanfänge spaltenweise", async () => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
+  const pdf = setzen(`#grid(columns: (60mm, 60mm), [#align(center)[20457]], [Firma], [#align(center)[Hamburg]], [Mahnung])`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
+});
+
 it("ordnet schräge Vermerke ihrer Seite zu und unterscheidet sie vom Wort Entwurf im Fließtext", async () => {
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Entwurf", data: { author: "Firma", recipient: [], draft: "ENTWURF" } };
   const pdf = setzen(`Firma

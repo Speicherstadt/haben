@@ -26,14 +26,21 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import type { Tx } from "../../db/index.ts";
-import { offeneLohnverbindlichkeit } from "../lohn/index.ts";
-import { freigabeNachziehen } from "../umsatzsteuer/index.ts";
-import { assertUstvaOffen } from "../umsatzsteuer/index.ts";
-import { steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
+import { offeneLohnverbindlichkeit, sperreLohnzahlung } from "../lohn/index.ts";
+import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
+import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
 import { ueberzahlungBuchung } from "./ueberzahlung.ts";
 import { aufladungBuchung, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
-import { documentBooking, invoiceBooking, type LockedTransaction, lockTransaction, returnBooking, type Zuordnungsziel } from "./payment-booking.ts";
+import {
+  documentBooking,
+  invoiceBooking,
+  type LockedTransaction,
+  lockPaymentTargets,
+  lockTransaction,
+  returnBooking,
+  type Zuordnungsziel,
+} from "./payment-booking.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 /**
@@ -287,6 +294,23 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   if (sum !== bank.open) {
     throw new BankError(`Die Teile ergeben ${sum / 100} €, offen sind ${bank.open / 100} €. Sie müssen genau den offenen Betrag ergeben.`);
   }
+  await lockPaymentTargets(
+    tx,
+    input.parts.map((part) => ({
+      ...part,
+      counterpartyIban: bank.counterpartyIban,
+      loanId: part.kind === "darlehen" ? part.darlehen.loanId : null,
+    })),
+  );
+  // Feste Sperrfolge vor dem ersten Schreiben (PostgreSQL 19, §§ 13.3.4 und 13.3.5). Den Saldo erst beim Buchen
+  // des Teils lesen, damit er die während des Wartens und die zuvor in dieser Aufteilung gebuchten Beträge enthält (§ 13.2.1).
+  if (input.parts.some((part) => isLohnZahlung(part.kind))) await sperreLohnzahlung(tx);
+  const mitRueckstellung = input.parts.some((part) => {
+    if (part.kind !== "steuer") return false;
+    const kontierung = kontierungSteuerzahlung(company, bank, part.steuer, part.amount);
+    return kontierung.ok && kontierung.rueckstellung !== null;
+  });
+  if (mitRueckstellung) await sperreSteuerrueckstellung(tx);
   const splitId = randomUUID();
   for (const part of input.parts) await bookPart(tx, company, bank, part, splitId);
 }

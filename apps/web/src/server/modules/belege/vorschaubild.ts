@@ -1,5 +1,4 @@
 import type { PdfReader, PdfSource } from "@speicherstadt/pdf";
-import { seitenAlsPng } from "../../pdf-png.ts";
 
 /*
  * Vorschaubild der ersten Seite für Beleg- und Rechnungsliste (#2253). Fertige Bilder bleiben im Speicher: Die Schlüssel
@@ -14,9 +13,9 @@ const GLEICHZEITIG = 2;
 
 export type Vorschaubild = (schluessel: string, pdf: () => Promise<Uint8Array>) => Promise<Uint8Array>;
 
-export async function ersteSeite(leser: Pick<PdfReader, "info" | "pageImage">, quelle: PdfSource, ende?: AbortSignal): Promise<Uint8Array> {
-  const { pages } = await seitenAlsPng(leser, quelle, 1, KANTE, ende);
-  return pages[0]!;
+export async function ersteSeite(leser: Pick<PdfReader, "pageImage">, quelle: PdfSource, signal?: AbortSignal): Promise<Uint8Array> {
+  const bild = await leser.pageImage(quelle, 1, { longestEdge: KANTE, format: "png", signal });
+  return bild.bytes;
 }
 
 export function vorschaubilder(wandeln: (quelle: PdfSource) => Promise<Uint8Array>, hoechstens = HOECHSTENS): Vorschaubild {

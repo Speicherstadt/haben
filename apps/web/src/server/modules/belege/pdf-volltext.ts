@@ -19,18 +19,14 @@ export type PdfZuVolltext = (pdf: Uint8Array) => Promise<PdfVolltext | "datei-of
 
 /** Die Suche braucht nur die Wörter. PostgreSQL speichert kein NUL in text. */
 function seitentext(seite: PageText): string {
-  return seite.lines
-    .flatMap((zeile) => zeile.words.map((wort) => wort.text))
-    .join(" ")
-    .replaceAll("\0", "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const woerter = seite.lines.flatMap((zeile) => zeile.words.map((wort) => wort.text));
+  return [...woerter, ...(seite.diagonalLines ?? [])].join(" ").replaceAll("\0", "").replace(/\s+/g, " ").trim();
 }
 
 export const pdfVolltext: PdfZuVolltext = async (pdf) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (leser, quelle, signal) => {
-      const { pages } = await leser.info(quelle);
+      const { pages } = await leser.info(quelle, { signal });
       const teile: string[] = [];
       // let: Das Bytebudget gilt über alle Seiten, ohne den ganzen Text im Speicher zu sammeln.
       let rest = MAX_BYTES;
@@ -38,8 +34,7 @@ export const pdfVolltext: PdfZuVolltext = async (pdf) => {
       let gekuerzt = pages > MAX_SEITEN;
       // let: Nur bis zur ersten Seite lesen, die das Bytebudget überschreitet.
       for (let nr = 1; nr <= Math.min(pages, MAX_SEITEN); nr++) {
-        signal.throwIfAborted();
-        const seite = await leser.pageText(quelle, nr);
+        const seite = await leser.pageText(quelle, nr, { signal, includeDiagonal: true });
         gekuerzt ||= seite.truncated;
         const inhalt = seitentext(seite);
         if (!inhalt) continue;

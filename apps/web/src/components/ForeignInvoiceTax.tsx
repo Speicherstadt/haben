@@ -1,6 +1,7 @@
 import { fixedRate, formatDecimal, type OutgoingTaxDetails, parseEuro, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { Field } from "./Field.tsx";
-import { AssetDisposalField, EMPTY_DETAILS, ForeignTaxFields } from "./OutgoingTaxFields.tsx";
+import { ForeignTaxFields } from "./ForeignTaxFields.tsx";
+import { AssetDisposalField, EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
 import { treatmentHint } from "./treatment-hint.ts";
 
 /**
