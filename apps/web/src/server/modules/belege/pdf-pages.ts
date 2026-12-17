@@ -1,8 +1,6 @@
-import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
 import { PdfError } from "@speicherstadt/pdf";
 import { ExtractionError } from "./extraction-schema.ts";
-import { pdfDienst } from "./pdf-dienst.ts";
-import { seitenAlsPng } from "./pdf-png.ts";
+import { mitPdf } from "./pdf-dienst.ts";
 
 /** Längere Seite in Pixeln: A4 wird rund 1130 × 1600, genug für Kassenzettel und Kleingedrucktes */
 const SCALE_TO = 1600;
@@ -19,19 +17,20 @@ export interface PageImages {
 export type PdfToImages = (pdf: Uint8Array, maxPages: number, scaleTo?: number) => Promise<PageImages>;
 
 export const pdfToPageImages: PdfToImages = async (pdf, maxPages, scaleTo = SCALE_TO) => {
-  const zeitlimit = AbortSignal.timeout(TIMEOUT_MS);
   try {
-    const { leser, ende } = pdfDienst();
-    const quelle = { key: sha256Of(pdf), load: () => pdf };
-    const signal = AbortSignal.any([ende.signal, zeitlimit]);
-    // Das Zeitlimit gilt auch in der Warteschlange. Der gemeinsame Leser arbeitet für andere Belege weiter.
-    const abbruch = new Promise<never>((_, reject) => {
-      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    return await mitPdf(pdf, TIMEOUT_MS, async (leser, quelle, signal) => {
+      const { pages } = await leser.info(quelle, { signal });
+      const bilder: Uint8Array[] = [];
+      // Nacheinander, damit ein langer Beleg den Leser nicht mit Aufträgen für alle Seiten belegt.
+      while (bilder.length < Math.min(pages, maxPages)) {
+        const bild = await leser.pageImage(quelle, bilder.length + 1, { longestEdge: scaleTo, format: "png", signal });
+        bilder.push(bild.bytes);
+      }
+      return { pages: bilder, truncated: pages > maxPages };
     });
-    return await Promise.race([seitenAlsPng(leser, quelle, maxPages, scaleTo, signal), abbruch]);
   } catch (error) {
     // Meldungen des Lesers können Beleginhalt enthalten.
-    if (zeitlimit.aborted || (error instanceof PdfError && error.code === "timeout")) {
+    if (error instanceof PdfError && error.code === "timeout") {
       throw new ExtractionError("Das PDF ließ sich nicht rechtzeitig in Bilder umwandeln.", "pdf-zeitueberschreitung");
     }
     if (error instanceof PdfError && error.code === "busy") {
