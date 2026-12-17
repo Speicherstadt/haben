@@ -1,7 +1,6 @@
 import { PdfError } from "@speicherstadt/pdf";
 import { ExtractionError } from "./extraction-schema.ts";
 import { mitPdf } from "./pdf-dienst.ts";
-import { seitenAlsPng } from "./pdf-png.ts";
 
 /** Längere Seite in Pixeln: A4 wird rund 1130 × 1600, genug für Kassenzettel und Kleingedrucktes */
 const SCALE_TO = 1600;
@@ -19,7 +18,16 @@ export type PdfToImages = (pdf: Uint8Array, maxPages: number, scaleTo?: number) 
 
 export const pdfToPageImages: PdfToImages = async (pdf, maxPages, scaleTo = SCALE_TO) => {
   try {
-    return await mitPdf(pdf, TIMEOUT_MS, (leser, quelle, signal) => seitenAlsPng(leser, quelle, maxPages, scaleTo, signal));
+    return await mitPdf(pdf, TIMEOUT_MS, async (leser, quelle, signal) => {
+      const { pages } = await leser.info(quelle, { signal });
+      const bilder: Uint8Array[] = [];
+      // Nacheinander, damit ein langer Beleg den Leser nicht mit Aufträgen für alle Seiten belegt.
+      while (bilder.length < Math.min(pages, maxPages)) {
+        const bild = await leser.pageImage(quelle, bilder.length + 1, { longestEdge: scaleTo, format: "png", signal });
+        bilder.push(bild.bytes);
+      }
+      return { pages: bilder, truncated: pages > maxPages };
+    });
   } catch (error) {
     // Meldungen des Lesers können Beleginhalt enthalten.
     if (error instanceof PdfError && error.code === "timeout") {

@@ -1,4 +1,4 @@
-import type { Line, PageText } from "@speicherstadt/pdf";
+import { type PageText, tableRows } from "@speicherstadt/pdf";
 import { mitPdf } from "./pdf-dienst.ts";
 
 const TIMEOUT_MS = 30_000;
@@ -12,40 +12,9 @@ const MIN_CHARS_PER_PAGE = 40;
 
 export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
-/** Die Position der ersten Wortmitte in Leserichtung, auch bei gedrehten Belegen. */
-function tableCell({ words, rotation }: Line) {
-  const word = words[0]!;
-  const x = word.x + word.width / 2;
-  const y = word.y + word.height / 2;
-  const vertical = rotation === 90 || rotation === 270;
-  const direction = rotation === 180 || rotation === 270 ? -1 : 1;
-  return {
-    rotation,
-    row: direction * (vertical ? -x : y),
-    column: direction * (vertical ? y : x),
-    height: vertical ? word.width : word.height,
-    text: words.map((w) => w.text).join(" "),
-  };
-}
-
-/** MuPDF liefert Tabellenzellen als eigene Zeilen, teils spaltenweise. Kleine Höhenunterschiede innerhalb einer Zeile ausgleichen. */
 function textFromPage(page: PageText): string {
-  const cells = page.lines.map(tableCell).sort((a, b) => a.rotation - b.rotation || a.row - b.row);
-  const rows: (typeof cells)[] = [];
-  for (const cell of cells) {
-    const last = rows.at(-1);
-    const first = last?.[0];
-    if (last && first && first.rotation === cell.rotation && cell.row - first.row <= Math.min(first.height, cell.height) / 3) {
-      last.push(cell);
-    } else rows.push([cell]);
-  }
-  return rows
-    .map((row) =>
-      row
-        .sort((a, b) => a.column - b.column)
-        .map((part) => part.text)
-        .join("  "),
-    )
+  return tableRows(page)
+    .rows.map(({ cells }) => cells.map(({ line }) => line.words.map((word) => word.text).join(" ")).join("  "))
     .join("\n");
 }
 
@@ -53,15 +22,14 @@ function textFromPage(page: PageText): string {
 export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
-      const info = await reader.info(source);
+      const info = await reader.info(source, { signal });
       const pages: string[] = [];
       // let: Größe beim Lesen begrenzen, ohne alle Wörter und Koordinaten im Speicher zu halten.
       let bytes = 0;
       // let: Die Wortgrenze des Lesers gilt je Seite, der Hinweis für das ganze Dokument.
       let cut = false;
       while (pages.length < Math.min(info.pages, maxPages)) {
-        signal.throwIfAborted();
-        const page = await reader.pageText(source, pages.length + 1);
+        const page = await reader.pageText(source, pages.length + 1, { signal });
         const text = textFromPage(page);
         bytes += Buffer.byteLength(text);
         if (bytes > MAX_OUTPUT) return null;
