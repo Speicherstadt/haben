@@ -6,7 +6,7 @@ import { textPdf } from "../../apps/web/src/server/modules/belege/test-text-pdf.
 
 const sql = new Bun.SQL(process.env.DATABASE_URL!);
 const token = `hb_${randomBytes(32).toString("base64url")}`;
-const text = "Rechnung 4711 mit nicht eingebetteter Standardschrift Helvetica";
+const TEXT = "Rechnung 4711 mit nicht eingebetteter Standardschrift Helvetica";
 const api = (path: string, init?: RequestInit) => fetch(`http://127.0.0.1:3000/api/${path}`, { ...init, signal: AbortSignal.timeout(30_000) });
 
 async function einrichten() {
@@ -48,7 +48,7 @@ try {
   const cookie = await einrichten();
   const defekt = await hochladen(Buffer.from("%PDF-1.4\nkaputt"));
   assert.equal((await api(`belegseite/${defekt}/1`, { headers: { cookie } })).status, 404);
-  const id = await hochladen(textPdf([text, ""]));
+  const id = await hochladen(textPdf([TEXT, ""]));
   const seite = await bild(id, 1, cookie);
   const leer = await bild(id, 2, cookie);
   assert.ok(seite.length > leer.length, "Helvetica fehlt im Seitenbild");
@@ -58,7 +58,7 @@ try {
     ende.throwIfAborted();
     const [row] = await sql`select text from file_texts where document_id = ${id}`;
     if (row) {
-      assert.equal(row.text, text);
+      assert.equal(row.text, TEXT);
       break;
     }
     await warten(200);

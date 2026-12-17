@@ -30,7 +30,7 @@ it("trennt Telefonnummer und Umsatz von der Anschrift auch bei leeren Zellen", a
 Kunden / Interessenten
 
 #grid(columns: (70mm, 35mm, 45mm, 55mm, 30mm, 30mm),
-[Name, Anschrift], [Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen],
+[Name, Anschrift], [#h(2pt)Telefon], [Kontaktdaten], [Bankverbindung], [Umsatz], [Notizen],
 [0001, Muster], [0123456], [], [], [], [],
 [Musterweg 1], [], [], [], [120,00], [],
 [10969 Berlin], [], [], [], [], [],
