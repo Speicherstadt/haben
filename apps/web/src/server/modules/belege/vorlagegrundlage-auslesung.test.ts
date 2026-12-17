@@ -6,6 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * Wird ein Beleg während der laufenden KI-Auslesung zur Vorlagegrundlage (#3386, etwa parallel als „kein Buchungsbeleg“
  * abgelegt), bricht applyFields ab. Die Auslesung muss trotzdem enden: nicht auf „läuft“ und ohne Warteschlangenplatz,
  * sonst bleibt der Beleg in der Oberfläche bis Neustart/Fortsetzen gesperrt; die gespeicherte Auslesung bleibt stehen.
+ * Dasselbe gilt für einen wartenden Beleg ohne Auslesung, der vor dem Auslesen abgelegt wird (Status „keine“).
  */
 
 vi.mock("./extraction.ts", async (importOriginal) => {
@@ -121,5 +122,30 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlage während der Auslesung (Post
       supplier_name: "Erster Lieferant",
     });
     expect(nachher!.abgelegt_am).not.toBeNull();
+  });
+
+  it("ein wartender Beleg ohne Auslesung, der vor dem Auslesen abgelegt wird, bleibt ohne Auslesung und ohne Fehler", async () => {
+    await sql`update company set extraction_paused = true where id = 1`;
+    try {
+      vi.mocked(extraction.extractDocument).mockClear();
+      // Angehalten eingereiht: Der Beleg wartet mit leerer Auslesung
+      const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++seq]), filename: "vertrag.jpg" });
+      const [wartend] = await sql<{ extraction_status: string; extraction: unknown }[]>`
+        select extraction_status::text, extraction from documents where id = ${id}`;
+      expect(wartend).toMatchObject({ extraction_status: "wartet", extraction: null });
+
+      // Inzwischen abgelegt (also Vorlagegrundlage), bevor ein Arbeiter ihn ausliest
+      await ablegen.ablegenDocument(actor, id);
+      await sql`update company set extraction_paused = false where id = 1`;
+      await documents.resumeExtractionQueue();
+
+      const [nachher] = await sql<
+        { extraction_status: string; extraction_queue_position: string | null; extraction: unknown; extraction_error: string | null }[]
+      >`select extraction_status::text, extraction_queue_position, extraction, extraction_error from documents where id = ${id}`;
+      expect(nachher).toMatchObject({ extraction_status: "keine", extraction_queue_position: null, extraction: null, extraction_error: null });
+      expect(vi.mocked(extraction.extractDocument)).not.toHaveBeenCalled();
+    } finally {
+      await sql`update company set extraction_paused = false where id = 1`;
+    }
   });
 });
