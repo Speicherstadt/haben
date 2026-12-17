@@ -120,12 +120,21 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
     expect(await liste.listDocuments({}, { limit: 5, offset: ANZAHL })).toEqual([]);
   });
 
+  it("zählt für die Übersicht dieselben offenen Belege wie die Liste unter „Zu prüfen“ (#3401)", async () => {
+    const zahl = await liste.countDocuments({ status: "neu" });
+    const { documents, anzahl } = await liste.belegliste({ status: "pruefen" }, "SKR03");
+    expect(zahl).toBe(anzahl.offen);
+    expect(zahl).toBe(documents.length);
+  });
+
   it("zählt ungebuchte, bar bezahlte Belege für den Hinweis der Kasse, ohne abgelegte (#3363)", async () => {
     const [bar, abgelegt, bank] = alle.filter((d) => d.status === "neu").map((d) => d.id);
     await sql`update documents set payment = 'kasse' where id in ${sql([bar!, abgelegt!])}`;
     await sql`update documents set payment = 'bank' where id = ${bank!}`;
     await sql`update documents set abgelegt_am = now(), abgelegt_grund = 'kein_buchungsbeleg' where id = ${abgelegt!}`;
     expect(await liste.countDocuments({ status: "neu", payment: "kasse" })).toBe(1);
+    // Auch mit einer Vorlagegrundlage bleibt die Zahl der Übersicht gleich der Liste „Zu prüfen“ (#3401)
+    expect(await liste.countDocuments({ status: "neu" })).toBe((await liste.belegliste({ status: "pruefen" }, "SKR03")).anzahl.offen);
     expect(await liste.countDocuments({ status: "wartend", payment: "kasse" })).toBe(0);
     await sql`update documents set status = 'wartend' where id = ${bar!}`;
     expect(await liste.countDocuments({ status: "neu", payment: "kasse" })).toBe(0);
