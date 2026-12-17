@@ -117,7 +117,7 @@
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
     /* Für Betreiber (#3241, docs/installation-instanzen.md): Bild über dem Grund (Ebenen der Kurzschrift background ohne
        Farbe, auch mit fixed), Schatten der Karten, Glas schwebender Flächen, Fokusring und aktiver Reiter.
-       Ohne eigenes CSS wie bisher. --selection fehlt mit Absicht: ohne sie zeichnet der Browser die Auswahl (::selection) */
+       Ohne eigenes CSS wie bisher. Keine Regel für ::selection: WebKit zeichnet die Auswahl sonst nicht mehr selbst */
     --ground-image: none;
     --card-shadow: var(--shadow-xs);
     --surface-blur: none;
@@ -212,8 +212,6 @@ a:hover { color: var(--link-hover); }
 /* Sichtbarer Tastaturfokus für alles, was keinen eigenen hat */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .nav :focus-visible { outline-color: var(--brand); }
-/* Textauswahl nur mit gesetzter --selection in eigener Farbe; ohne sie fällt revert auf die Auswahl des Browsers zurück */
-::selection { background-color: var(--selection, revert); }
 /* Sprunglink: erst sichtbar, wenn er den Fokus bekommt */
 .skip-link { position: absolute; left: 12px; top: -100px; z-index: 100; padding: 10px 16px; border-radius: var(--control-radius); background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
 .skip-link:focus { top: 12px; }
@@ -552,7 +550,7 @@ dialog .form-footer, .form-dialog > form > .actions:last-child { justify-content
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: var(--card-pad); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); min-width: 0; }
 /* Glas für Betreiber, die --surface durchscheinen lassen, nur was über der Seite schwebt (--surface-blur). Eine Karte mit
    backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte dann Menüs, die über ihren Rand ragen */
-:is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog) { backdrop-filter: var(--surface-blur); }
+:is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .option-sheet, .position-blatt, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog) { backdrop-filter: var(--surface-blur); }
 code { overflow-wrap: anywhere; }
 /* Kachel als Link (Übersicht): sieht aus wie eine Karte, der Rahmen zeigt beim Überfahren, dass sie klickbar ist */
 .card-link { color: inherit; text-decoration: none; }
@@ -3134,7 +3132,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .card[data-hervorgehoben] { animation: hervorheben 4s ease-in forwards; scroll-margin-top: calc(var(--below-head, 0px) + 16px); }
 @keyframes hervorheben {
   0%, 70% { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-  100% { border-color: var(--line); box-shadow: var(--shadow-xs); }
+  100% { border-color: var(--line); box-shadow: var(--card-shadow); }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Ohne Übergang: der Rahmen steht drei Sekunden und verschwindet dann */

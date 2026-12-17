@@ -56,7 +56,6 @@ const STELLSCHRAUBEN = {
   "--card-shadow": "rgb(7, 8, 9) 0px 2px 4px 0px",
   "--surface-blur": "blur(6px)",
   "--focus": "rgb(10, 11, 12)",
-  "--selection": "rgb(13, 14, 15)",
 } as const;
 
 /** Was die Stellschrauben auf der Anmeldung steuern, dazu Akzent und kleiner Schatten als Vergleich ab Werk */
@@ -79,7 +78,6 @@ async function gezeichnet(page: Page) {
       glas: getComputedStyle(menue).backdropFilter,
       karteGlas: karte.backdropFilter,
       fokus: knopf.outlineColor,
-      auswahl: getComputedStyle(document.querySelector("h1")!, "::selection").backgroundColor,
       akzent: ab.color,
       klein: ab.boxShadow,
     };
@@ -99,7 +97,6 @@ for (const mode of ["light", "dark"] as const)
       glas: "none",
       karteGlas: "none",
       fokus: abWerk.akzent,
-      auswahl: "rgba(0, 0, 0, 0)",
     });
 
     await testStylesheet(page, regel(":root", STELLSCHRAUBEN));
@@ -111,6 +108,5 @@ for (const mode of ["light", "dark"] as const)
       // Karten bleiben ohne Glas, sonst verdeckte die nächste Karte ihre Menüs (stellschrauben.test.ts)
       karteGlas: "none",
       fokus: STELLSCHRAUBEN["--focus"],
-      auswahl: STELLSCHRAUBEN["--selection"],
     });
   });
