@@ -118,6 +118,20 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
     expect(leiste("neu")).toContain(">Buchen<");
   });
 
+  it("beschriftet die Statusanzeige bei Abgelegt und In Vorlage übernommen", () => {
+    const gerendert = (zustand: Detail["zustand"], dokument: Record<string, unknown> = {}) =>
+      renderToStaticMarkup(
+        createElement(BelegHead, {
+          data: angaben({ document: dokument, rest: { zustand, inVorlage: zustand === "in_vorlage" } }),
+          headState: kopf(),
+          preview: { pinned: true } as Parameters<typeof BelegHead>[0]["preview"],
+          go: () => {},
+        }),
+      );
+    expect(gerendert("abgelegt", { abgelegtAm: "2026-12-16T10:00:00Z" })).toContain("Abgelegt");
+    expect(gerendert("in_vorlage")).toContain("In Vorlage übernommen");
+  });
+
   it("sperrt „Mit KI neu auslesen“ an der Vorlagegrundlage und nennt den Grund", () => {
     const punkt = (rest: Record<string, unknown>) => punkte(angaben({ rest })).find((i) => i.key === "ki");
     expect(punkt({})).toMatchObject({ disabled: false });
