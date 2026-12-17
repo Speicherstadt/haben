@@ -49,6 +49,7 @@ function DauerbelegDetailPage() {
     note: vorlage.note,
     recurrence: vorlage.recurrence,
     nextDate: vorlage.nextDate,
+    anchorDay: vorlage.anchorDay,
     startDate: vorlage.startDate ?? "",
     endDate: vorlage.endDate,
     dueDays: vorlage.dueDays,
@@ -151,7 +152,7 @@ function DauerbelegDetailPage() {
           key={vorlage.updatedAt.toISOString()}
           initial={initial}
           stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
-          vorlage={{ isNew: false, withoutFile: !vorlage.sha256, vertrag, laeuft: vorlage.status === "aktiv", anchorDay: vorlage.anchorDay }}
+          vorlage={{ isNew: false, withoutFile: !vorlage.sha256, vertrag, laeuft: vorlage.status === "aktiv" }}
           busy={busy}
           run={run}
           erfolg="Gespeichert. Die Änderung gilt für künftige Belege."

@@ -31,6 +31,8 @@ const zustand: DauerbelegState = {
   note: "",
   recurrence: "P1M",
   nextDate: "2026-09-01",
+  anchorDay: "01",
+  anchorDayManuell: false,
   startDate: "",
   endDate: "",
   dueDays: "3",
@@ -155,5 +157,41 @@ describe("Vertragsbeginn (gilt ab) im Formular (#3274)", () => {
   it("ohne Termin vor dem Beginn kein Hinweis", () => {
     expect(termineHtml({ nextDate: "2026-10-01", startDate: "2026-10-01" })).not.toContain(HINWEIS_VOR_BEGINN);
     expect(termineHtml({ nextDate: "2026-10-01", startDate: "" })).not.toContain(HINWEIS_VOR_BEGINN);
+  });
+});
+
+/* Ankertag im Formular (#3390) */
+
+describe("Ankertag im Formular (#3390)", () => {
+  it("zeigt das Feld mit dem Wert, beim Anlegen wie beim Ändern", () => {
+    const html = termineHtml({ anchorDay: "18" }, true);
+    expect(html).toContain("Ankertag");
+    expect(html).toContain('name="anchorDay"');
+    expect(html).toContain('value="18"');
+    expect(termineHtml({ anchorDay: "31" })).toContain('value="31"');
+  });
+
+  it("blendet das Feld bei Wochen-Intervall aus: Es hätte dort keine Wirkung", () => {
+    for (const recurrence of ["P1W", "P2W", "P4W"] as const) {
+      const html = termineHtml({ recurrence });
+      expect(html).not.toContain("Ankertag");
+      expect(html).not.toContain('name="anchorDay"');
+    }
+  });
+
+  it("meldet ungültige Anker 0 und 32 am Feld, gültige 1 bis 31 nicht", () => {
+    const amounts = [{ ...betragszeileAus(1, 1900, 10_000, 1_900, false, false), category: "miete" }];
+    const fehler = (anchorDay: string, recurrence: DauerbelegState["recurrence"] = "P1M") =>
+      dauerbelegErrors({ ...zustand, anchorDay, recurrence }, amounts, "ausweis", false, 11_900, false).anchorDay;
+    expect(fehler("0")).toBe("Trag einen Tag von 1 bis 31 ein.");
+    expect(fehler("32")).toBe("Trag einen Tag von 1 bis 31 ein.");
+    expect(fehler("")).toBe("Trag einen Tag von 1 bis 31 ein.");
+    expect(fehler("18,5")).toBe("Trag einen Tag von 1 bis 31 ein.");
+    for (const tag of ["1", "18", "31"]) expect(fehler(tag)).toBeNull();
+  });
+
+  it("bei Wochen sperrt das ausgeblendete Feld das Speichern nicht", () => {
+    const amounts = [{ ...betragszeileAus(1, 1900, 10_000, 1_900, false, false), category: "miete" }];
+    expect(dauerbelegErrors({ ...zustand, anchorDay: "0", recurrence: "P1W" }, amounts, "ausweis", false, 11_900, false).anchorDay).toBeNull();
   });
 });
