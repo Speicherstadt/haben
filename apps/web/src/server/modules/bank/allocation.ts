@@ -302,7 +302,8 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
       loanId: part.kind === "darlehen" ? part.darlehen.loanId : null,
     })),
   );
-  // Nur die Sperren vorziehen. Der Saldo jedes Teils muss die vorherigen Buchungen der Aufteilung enthalten.
+  // Feste Sperrfolge vor dem ersten Schreiben (PostgreSQL 19, §§ 13.3.4 und 13.3.5). Den Saldo erst beim Buchen
+  // des Teils lesen, damit er die während des Wartens und die zuvor in dieser Aufteilung gebuchten Beträge enthält (§ 13.2.1).
   if (input.parts.some((part) => isLohnZahlung(part.kind))) await sperreLohnzahlung(tx);
   const mitRueckstellung = input.parts.some((part) => {
     if (part.kind !== "steuer") return false;

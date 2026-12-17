@@ -264,9 +264,9 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
     expect(euer.totalAusgaben).toBe(790_95);
   });
 
-  it.each(["lohn", "sozialversicherung"] as const)("sperrt bei einer Aufteilung %s vor der Gebühr", async (kind) => {
+  it.each(["lohn", "lohnsteuer", "sozialversicherung"] as const)("sperrt bei einer Aufteilung %s vor der Gebühr", async (kind) => {
     await firma("gmbh", "SKR04", "soll");
-    await festgeschrieben(MINIJOB);
+    await festgeschrieben(kind === "lohnsteuer" ? GGF : MINIJOB);
     const { zeile, kontoMit, gleichzeitig, protokoll } = sperrtest(sql);
     const { ids } = await kontoMit("fints", [zeile(oktober.zahltag, "Mit Gebühr", -101_00), zeile(oktober.zahltag, "Einzeln", -100_00)]);
     const teil = { kind, amount: -100_00 };
