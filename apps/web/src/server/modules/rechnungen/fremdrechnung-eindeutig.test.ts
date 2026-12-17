@@ -24,6 +24,7 @@ const vorschlag = (over: Partial<ForeignInvoiceProposal> = {}): ForeignInvoicePr
   buyerName: "Webshop-Kunden",
   warnings: [],
   cancels: null,
+  korrigiert: null,
   vorStart: null,
   buyerOrderReference: "",
   sellerOrderReference: "",
