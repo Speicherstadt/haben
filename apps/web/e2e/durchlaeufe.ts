@@ -193,13 +193,13 @@ export const TEILE = {
     "zahlung-gebuehr",
     "paypal-abruf",
   ],
-  // Die langen Abschnitte aus „rechnungen“, dazu kurze Durchläufe
+  // Drei lange Abschnitte aus „rechnungen“, dazu kurze Durchläufe
   rechnungen: [
     "rechnungen",
     "rechnungen-kontakte",
     "rechnungen-angebote",
     "rechnungen-artikel",
-    "rechnungen-abrechnung",
+    "einrichtung",
     "stripe-abruf",
     "eb-kontenwahl",
     "bank-dubletten",
@@ -209,16 +209,16 @@ export const TEILE = {
     "accountable-ohne-beleg",
     "umstellung",
   ],
-  // Die GmbH mit ihren Abschnitten, die kurzen Abschnitte aus „rechnungen“, dazu kurze Durchläufe
+  // Die GmbH mit ihren Abschnitten, die übrigen Abschnitte aus „rechnungen“, dazu kurze Durchläufe
   gmbh: [
     "gmbh",
     "rechnungen",
+    "rechnungen-abrechnung",
     "gmbh-buchhaltung",
     "passwort",
     "rechnungen-kasse",
     "beleg-storno",
     "gmbh-lohn",
-    "einrichtung",
     "amazon-abruf",
     "ebay-abruf",
     "elster-hintergrund",
