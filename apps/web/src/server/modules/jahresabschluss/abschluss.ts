@@ -13,6 +13,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { accountName, ledgerRangeDerFirma, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
+import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
 /*
@@ -41,7 +42,15 @@ async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bun
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
-    .where(and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, wj.von), lte(schema.documents.documentDate, wj.bis)));
+    .where(
+      and(
+        ne(schema.documents.status, "gebucht"),
+        gte(schema.documents.documentDate, wj.von),
+        lte(schema.documents.documentDate, wj.bis),
+        // Vorlagegrundlagen bleiben `neu` und werden nie gebucht (#3298): Sie halten den Jahresabschluss nicht offen
+        sql`${schema.documents.abgelegtAm} is null and not ${inVorlageSql(schema.documents)}`,
+      ),
+    );
   const unbooked = documents?.n ?? 0;
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0) issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.` });

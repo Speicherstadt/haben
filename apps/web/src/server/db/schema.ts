@@ -1999,11 +1999,12 @@ export const invoices = pgTable(
     check("invoices_plan_row", sql`${t.paymentPlanRow} is null or (${t.variant} = 'abschlag' and ${t.quoteId} is not null and ${t.paymentPlanRow} >= 0)`),
     check("invoices_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("invoices_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
-    // Storno und Korrektur verweisen auf das Original. Ausnahme: eine aus dem Altprogramm übernommene Gutschrift an einen Kunden,
-    // deren Rechnung in den alten Büchern liegt (#472); sie ist eine Korrektur ohne Original in Haben
+    // Storno und Korrektur verweisen auf das Original. Ausnahme: eine Korrektur ohne Original in Haben, deren Rechnung in den
+    // alten Büchern liegt: aus dem Altprogramm übernommene Gutschrift an einen Kunden (#472) oder Storno bzw. Korrektur aus
+    // dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911)
     check(
       "invoices_corrects_original",
-      sql`${t.kind} = 'rechnung' or ${t.correctsId} is not null or (${t.kind} = 'korrektur' and ${t.lexofficeVoucherId} is not null)`,
+      sql`${t.kind} = 'rechnung' or ${t.correctsId} is not null or (${t.kind} = 'korrektur' and (${t.lexofficeVoucherId} is not null or ${t.externalSource} is not null))`,
     ),
     // Gleiche laufende Nummer in zwei Kreisen erlaubt, im selben Kreis nicht; Entwürfe tragen noch keinen Kreis.
     // NULLS NOT DISTINCT am Index ergänzt die Migration von Hand — drizzle kennt es an Indexen nicht (#1426).
@@ -3204,6 +3205,12 @@ export const documents = pgTable(
     wartendVon: text("wartend_von"),
     /** Grund, weshalb eine freigegebene automatische Buchung abgelehnt wurde. */
     wartendFehler: text("wartend_fehler"),
+    /**
+     * Als „kein Buchungsbeleg“ abgelegt (#3298): gespeicherter Zustand „Abgelegt“, `status` bleibt `neu`. Der Grund steht
+     * in `abgelegt_grund` (fester Wert `kein_buchungsbeleg`, optional mit Freitext); Rückgängig leert beide Spalten.
+     */
+    abgelegtAm: timestamp("abgelegt_am", { withTimezone: true }),
+    abgelegtGrund: text("abgelegt_grund"),
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

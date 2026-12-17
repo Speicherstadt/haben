@@ -9,7 +9,7 @@ import {
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { loadAdvanceVatPlan, ausAltprogramm, refundOnly } from "./advance-vat-plan.ts";
+import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly } from "./advance-vat-plan.ts";
 import { invoiceTaxReader } from "./invoice-tax.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -36,7 +36,7 @@ async function affectedAdvances(tx: Tx, invoiceId: string) {
   const refund =
     original.id &&
     original.status === "final" &&
-    !ausAltprogramm(original as Invoice) &&
+    !ausAltenBuechern(original as Invoice) &&
     refundOnly(original as Invoice) &&
     (invoice.kind !== "rechnung" || (await flaggedChain(tx, original.id)))
       ? [{ id: original.id }]

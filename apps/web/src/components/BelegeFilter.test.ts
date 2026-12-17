@@ -11,6 +11,11 @@ describe("leerSatz", () => {
     expect(leerSatz("kein-beleg", true)).toBe("Kein Dokument ist als „Kein Beleg?“ markiert.");
   });
 
+  it("nennt die leeren Sätze der Vorlagegrundlagen-Filter (#3298)", () => {
+    expect(leerSatz("in-vorlage", true)).toContain("Vorlage");
+    expect(leerSatz("abgelegt", true)).toContain("abgelegt");
+  });
+
   it("lässt Nutzer ohne Hochladen nur den kurzen Satz sehen", () => {
     expect(leerSatz(undefined, false)).toBe("Noch keine Belege.");
   });

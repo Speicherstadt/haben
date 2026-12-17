@@ -1,0 +1,97 @@
+import type { Cents } from "@haben/core";
+import { asc, eq } from "drizzle-orm";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
+import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
+import { decimalToCentsGerundet } from "./betrag-lesen.ts";
+
+export {
+  angekuendigterAbschlagSql,
+  angekuendigterAbschlagText,
+  inVorlageRaw,
+  inVorlageSql,
+  inVorlageText,
+  vorlagegrundlageSql,
+  vorlagegrundlageText,
+} from "../../db/vorlagegrundlage.ts";
+
+export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS };
+
+/** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi); auch ein Vertrag („Kein Beleg?“)](#3298) */
+export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
+  const [row] = await q
+    .select({ inVorlage: inVorlageSql(schema.documents) })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  return row?.inVorlage ?? false;
+}
+
+/** Der wirksame Zustand eines Belegs; `abgelegt` geht vor `in_vorlage` (#3298) */
+export function zustandVon(doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm?: Date | string | null }, inVorlage: boolean): BelegZustand {
+  const abgelegtAm = doc.abgelegtAm ? (doc.abgelegtAm instanceof Date ? doc.abgelegtAm.toISOString() : doc.abgelegtAm) : null;
+  return belegZustand({ status: doc.status, abgelegtAm, inVorlage });
+}
+
+/** Wirksamer Zustand, Dauerbelege und Abschlagzeilen für die Beleg-Detailseite (#3298) */
+export async function detailVorlage(
+  id: string,
+  doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm: Date | null },
+  extraction: Record<string, unknown> | null,
+) {
+  const inVorlage = await inVorlageLautKi(id);
+  return { inVorlage, zustand: zustandVon(doc, inVorlage), vorlagen: await vorlagenZumBeleg(id), abschlag: abschlagZeilenAus(extraction) };
+}
+
+/** Dauerbelege, deren Datei dieselbe ist wie die dieses Belegs; mehrere möglich (#3298) */
+export async function vorlagenZumBeleg(id: string, q: Db | Tx = db): Promise<{ id: string; name: string }[]> {
+  const [doc] = await q.select({ sha256: schema.documents.sha256 }).from(schema.documents).where(eq(schema.documents.id, id));
+  if (!doc) return [];
+  return vorlagenZumSha(doc.sha256, q);
+}
+
+/** Dauerbelege zu einer Datei (SHA-256), nach Namen sortiert */
+export async function vorlagenZumSha(sha256: string, q: Db | Tx = db): Promise<{ id: string; name: string }[]> {
+  return q
+    .select({ id: schema.recurringDocuments.id, name: schema.recurringDocuments.name })
+    .from(schema.recurringDocuments)
+    .where(eq(schema.recurringDocuments.sha256, sha256))
+    .orderBy(asc(schema.recurringDocuments.name), asc(schema.recurringDocuments.id));
+}
+
+/** Prüft im Transaktionskontext, ob der Beleg abgelegt oder in Vorlage übernommen ist */
+export async function vorlagegrundlageInTx(tx: Tx, id: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ treffer: vorlagegrundlageSql(schema.documents) })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  return row?.treffer ?? false;
+}
+
+/** Eine Zeile der KI-Auslesung, die „Abschlag laut Schreiben“ als Aufschluesselung zeigt (#3298) */
+export interface AbschlagZeile {
+  beschreibung: string;
+  /** Steuersatz in Basispunkten */
+  satz: number;
+  /** Netto in Cent */
+  netto: Cents;
+}
+
+/**
+ * Die Belegzeilen aus `documents.extraction.positionen` (rohe KI-Antwort, Beschreibung/Steuersatz/Netto als Text) fuer
+ * „Abschlag laut Schreiben“ (#3298); unlesbare oder fehlende Zeilen fallen weg.
+ */
+export function abschlagZeilenAus(extraction: Record<string, unknown> | null): AbschlagZeile[] {
+  const roh = extraction?.positionen;
+  if (!Array.isArray(roh)) return [];
+  const zeilen: AbschlagZeile[] = [];
+  for (const eintrag of roh) {
+    if (!eintrag || typeof eintrag !== "object") continue;
+    const e = eintrag as Record<string, unknown>;
+    const beschreibung = typeof e.beschreibung === "string" ? e.beschreibung.trim().slice(0, 200) : "";
+    const satzRoh = typeof e.steuersatz === "string" ? Number(e.steuersatz) : Number.NaN;
+    const netto = typeof e.netto === "string" ? decimalToCentsGerundet(e.netto) : null;
+    if (!beschreibung || !Number.isFinite(satzRoh) || !netto) continue;
+    zeilen.push({ beschreibung, satz: Math.round(satzRoh * 100), netto: netto.cents });
+  }
+  return zeilen;
+}

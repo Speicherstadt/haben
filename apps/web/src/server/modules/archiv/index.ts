@@ -66,6 +66,7 @@ export {
 export { fastbillArticlesCsv } from "./fastbill-artikel.ts";
 export { fastbillDatevYears } from "./fastbill-datev.ts";
 export { archiveUploads } from "./archiv-upload.ts";
+export { archiveKorrekturVorStart } from "./korrektur-vor-start.ts";
 export { importFastbillTimes, previewFastbillTimes } from "./fastbill-zeiten.ts";
 export { importMocoTimes, previewMocoTimes } from "./moco-zeiten.ts";
 export { fastbillUsage } from "./fastbill-anfragen.ts";

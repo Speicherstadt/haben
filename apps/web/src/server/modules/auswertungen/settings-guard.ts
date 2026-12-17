@@ -15,6 +15,7 @@ import { wartendeVorsteuer } from "../umsatzsteuer/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
 
 /** Warum sich Kontenrahmen, Versteuerung, Kleinunternehmer oder Rechtsform gerade nicht ändern lassen; null = frei */
@@ -44,6 +45,8 @@ async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
         ne(schema.documents.status, "gebucht"),
         gte(schema.documents.documentDate, kalenderjahrZeitraum(year - 1).von),
         lt(schema.documents.documentDate, kalenderjahrZeitraum(year).von),
+        // Vorlagegrundlagen bleiben `neu` und werden nie gebucht (#3298): Sie sperren den Wechsel nicht
+        sql`${schema.documents.abgelegtAm} is null and not ${inVorlageSql(schema.documents)}`,
       ),
     );
   const unbooked = documents?.n ?? 0;
