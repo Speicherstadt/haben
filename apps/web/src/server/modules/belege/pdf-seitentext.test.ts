@@ -45,6 +45,21 @@ describe("Text der Seiten für das Modell (#329)", () => {
     expect(textForModel(gelesen!.pages.slice(0, -1)).cut).toBe(false);
   });
 
+  it("stoppt bei genau 40.000 Zeichen nur für den Modelltext, die Tokenschätzung liest weiter (#3366)", async () => {
+    const zeile = "Rechnung der Musterwerke, laufende Leistungen 1234 EUR\n";
+    // 15 Seiten zu 2.639 Zeichen, 122 auf Seite 16, dazu 293 Zeichen für Seitenangaben und Trennzeilen.
+    const seiten = Array.from({ length: 15 }, () => zeile.repeat(48));
+    const pdf = textPdf([...seiten, `${zeile.repeat(2)}Summe 42 EUR`, RECHNUNG]);
+    const modell = await pdfPageTexts(pdf);
+    expect(modell?.pages).toHaveLength(16);
+    expect(modell?.truncated).toBe(true);
+    expect(textForModel(modell!.pages).text).toHaveLength(40_000);
+    const schaetzung = await pdfPageTexts(pdf, 100);
+    expect(schaetzung?.pages).toHaveLength(17);
+    expect(schaetzung?.pages[16]).toContain("Rechnung RE-2026/0815");
+    expect(schaetzung?.truncated).toBe(false);
+  });
+
   it("liest den ersten brauchbaren Text auch hinter vielen leeren Seiten (#3366)", async () => {
     const pdf = textPdf([...Array.from({ length: 50 }, () => "KOPIE"), RECHNUNG]);
     const gelesen = await pdfPageTexts(pdf);

@@ -179,6 +179,14 @@ describe("OpenAI-kompatibler Dienst", () => {
       ]);
     });
 
+    it("warnt auch dann, wenn erst die letzte Seite die Zeichengrenze überschreitet (#3366)", async () => {
+      const seite = "Rechnung der Musterwerke, laufende Leistungen 1234 EUR\n".repeat(48);
+      const pdf = textPdf(Array.from({ length: 16 }, () => seite));
+      const result = await extract({ input: "text" }, pdf, "pdf", noPdf, pdfPageTexts);
+      expect(userParts(service.requests[0]!).at(-1)?.text).toMatch(/\[… gekürzt\]$/);
+      expect(result.warnings).toEqual(["Der Text des PDFs war sehr lang und wurde gekürzt."]);
+    });
+
     it.each(["text", "text-und-bild"] as const)("meldet die Wortgrenze des PDF-Lesers bei %s ohne Seitenwarnung", async (input) => {
       const result = await extract({ input }, PDF, "pdf", images, async () => ({ pages: [SEITE], truncated: false, cut: true }));
       expect(result.warnings).toEqual(["Der Text des PDFs war sehr lang und wurde gekürzt."]);
