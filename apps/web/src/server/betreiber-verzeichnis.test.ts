@@ -267,7 +267,7 @@ it("nimmt theme_color und background_color aus [appearance] ins Manifest, nur mi
   expect(() => ladeBetreiberVerzeichnis(ohneCss)).toThrow(/betreiber.toml.*theme_color.*betreiber.css/);
 
   const nurSchrift = ordner();
-  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(nurSchrift, "schrift.woff2"));
+  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(nurSchrift, "font.woff2"));
   writeFileSync(join(nurSchrift, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"');
   expect(() => ladeBetreiberVerzeichnis(nurSchrift)).toThrow(/betreiber.toml.*theme_color.*betreiber.css/);
 
