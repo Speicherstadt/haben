@@ -43,9 +43,8 @@ import {
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
  * Belege erfassen und prüfen: Fehler beim Speichern, Beleg wechseln, Kategorie per Suche, Privatanteil, Dauerbelege,
- * die Abschnitte unter den Positionen und das Verlassen eines Belegs mit Änderungen. Beträge und Positionen stehen in
- * belege-steuern-positionen.spec.ts, Vorsteuer, Kostenstellen und Konten in belege-steuern-vorsteuer.spec.ts. Beginnt
- * mit dem Abzug nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
+ * die Abschnitte unter den Positionen und das Verlassen eines Belegs mit Änderungen. Beginnt mit dem Abzug nach
+ * Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
 
 const DURCHLAUF = "belege-steuern-belege" satisfies Durchlauf;

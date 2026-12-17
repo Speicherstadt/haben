@@ -23,10 +23,8 @@ import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./wa
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * Versand per E-Mail mit Anhängen, Abschlags- und Schlussrechnung, Leistungen und ihre Abrechnung, Verrechnung,
- * „Bereits bezahlt“, Festschreiben nach dem Speichern, gesperrte Felder beim Speichern (auch der wiederkehrenden
- * Rechnung), Artikel-API, Kopieren, Zeiteinträge auf der Kontaktseite, umsatzsteuerliche Sondergebiete und die
- * Abschnitte im Editor.
+ * etwa Versand per E-Mail mit Anhängen, Abschlags- und Schlussrechnung, Leistungen und ihre Abrechnung, Speichern,
+ * Kopieren, Storno mit Ersatz, PDF-Vorschau, umsatzsteuerliche Sondergebiete und die Abschnitte im Editor.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
  */
