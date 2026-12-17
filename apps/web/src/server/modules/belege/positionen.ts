@@ -41,6 +41,8 @@ export type DocumentSplit = typeof schema.documentSplits.$inferSelect;
 export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet"> & {
   kost1Id?: string | null;
   kost2Id?: string | null;
+  /** Beim Buchen festgehaltener abziehbarer Anteil der betrieblichen Position (#484); vorher und beim Altbestand leer */
+  vorsteuerAnteil?: BasisPoints | null;
   parentId?: number | null;
   /** Nur an einem Privatanteil (#2721): wie sein Betrag entstand, heute die Fläche */
   allocation?: DocumentSplit["allocation"];

@@ -1,0 +1,355 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
+
+/*
+ * Vorsteuer je Betrieb (#484, § 15 Abs. 4 UStG): ein Beleg mit Positionen der Photovoltaik (mit Abzug) und einer
+ * Lehrtätigkeit nach § 4 UStG (ohne Abzug) zieht nur die Vorsteuer der Photovoltaik. Der Rest bleibt Aufwand der
+ * Lehrtätigkeit; beim Buchen hält Haben den Anteil je Position fest. Erfundener Fall: Telefonkosten je zur Hälfte,
+ * 4.000 Cent netto je Betrieb zu 19 %.
+ */
+
+function dkbCsv(rows: string[][]) {
+  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
+  const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  return new TextEncoder().encode(`${header + columns + rows.map((r) => r.map((c) => `"${c}"`).join(";")).join("\n")}\n`);
+}
+
+const KONTEN = {
+  SKR03: { telefon: "4920", vorsteuer: "1576", verbindlichkeiten: "1600" },
+  SKR04: { telefon: "6805", vorsteuer: "1406", verbindlichkeiten: "3300" },
+} as const;
+
+describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () => {
+  let documents: typeof import("./documents.ts");
+  let belege: typeof import("./index.ts");
+  let cancellation: typeof import("./cancellation.ts");
+  let vat: typeof import("../umsatzsteuer/vat-figures.ts");
+  let reports: typeof import("../auswertungen/reports.ts");
+  let auswertungen: typeof import("../auswertungen/index.ts");
+  let vorgang: typeof import("../auswertungen/abgleich-vorgang.ts");
+  let bank: typeof import("../bank/index.ts");
+  let cash: typeof import("../bank/cash.ts");
+  let kostenstellen: typeof import("../kostenstellen/index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-betriebe-vorsteuer";
+  let fileSeq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./documents.ts");
+    belege = await import("./index.ts");
+    cancellation = await import("./cancellation.ts");
+    vat = await import("../umsatzsteuer/vat-figures.ts");
+    reports = await import("../auswertungen/reports.ts");
+    auswertungen = await import("../auswertungen/index.ts");
+    vorgang = await import("../auswertungen/abgleich-vorgang.ts");
+    bank = await import("../bank/index.ts");
+    cash = await import("../bank/cash.ts");
+    kostenstellen = await import("../kostenstellen/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist", firma: { ohneVorsteuerabzug?: boolean } = {}) {
+    await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
+      journal_lines, journal_entries, document_splits, document_amounts, documents, cost_centers, betriebe, year_closings, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, taetigkeit, einkunftsart, ohne_vorsteuerabzug, journal_ab)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen},
+              'Photovoltaik', 'gewerbe', ${firma.ohneVorsteuerabzug ?? false}, 2026)`;
+  }
+
+  /** Photovoltaik als Rückfall mit Abzug, Lehrtätigkeit ohne Abzug, je eine KOST1 */
+  async function zweiBetriebe() {
+    await kostenstellen.setBetriebe(actor, true);
+    const [pv] = await kostenstellen.listBetriebe();
+    const lehre = await kostenstellen.createBetrieb(actor, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: true });
+    const pvKost = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "PV1", name: "Photovoltaik", betriebId: pv!.id });
+    const lehreKost = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "LEHRE", name: "Lehrtätigkeit", betriebId: lehre });
+    return { pv: pv!, lehre, pvKost, lehreKost };
+  }
+
+  type BelegWahl = {
+    payment?: "bank" | "kasse" | "privat";
+    vorsteuerAnteil?: number | null;
+    reverseCharge?: "eu" | null;
+    erstattetBezahltes?: boolean;
+    serviceFrom?: string | null;
+    serviceTo?: string | null;
+    abrechnung?: { aufwand: number; zahlungen: number[]; saldo: number; kostensumme: number; betrag: number } | null;
+    nurLehre?: boolean;
+    negativ?: boolean;
+  };
+
+  /** Telefonbeleg über 80,00 € netto + 15,20 € Steuer, Positionen je 40,00 € auf PV1 und LEHRE */
+  async function gemischterBeleg(kosten: Awaited<ReturnType<typeof zweiBetriebe>>, wahl: BelegWahl = {}) {
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, Math.floor(fileSeq / 256), 84]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `telefon-${fileSeq}.jpg` });
+    const vorzeichen = wahl.negativ ? -1 : 1;
+    const position = (kost1Id: string) => ({
+      category: "telefon" as const,
+      ownAccountId: null,
+      kost1Id,
+      kost2Id: null,
+      taxRate: 1900,
+      net: vorzeichen * 4_000,
+      tax: null,
+      description: "",
+      parentId: null,
+      allocation: null,
+    });
+    const positions = wahl.nurLehre ? [position(kosten.lehreKost)] : [position(kosten.pvKost), position(kosten.lehreKost)];
+    const net = vorzeichen * (wahl.nurLehre ? 4_000 : 8_000);
+    const tax = vorzeichen * (wahl.nurLehre ? 760 : 1_520);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Beispiel Telekom GmbH",
+        supplierUstId: "",
+        invoiceNumber: `T-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        serviceFrom: wahl.serviceFrom ?? null,
+        serviceTo: wahl.serviceTo ?? null,
+        payment: wahl.payment ?? "bank",
+        note: "",
+        vorsteuerAnteil: wahl.vorsteuerAnteil ?? null,
+        reverseCharge: wahl.reverseCharge ?? null,
+        erstattetBezahltes: wahl.erstattetBezahltes ?? false,
+        abrechnung: wahl.abrechnung ?? null,
+        amounts: [{ taxRate: 1900, net, tax: wahl.reverseCharge ? 0 : tax }],
+        positions,
+      }),
+    );
+    return id;
+  }
+
+  async function zeilen(documentId: string) {
+    return sql`select l.account, l.debit, l.credit, l.tax_code, l.kost1 from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${documentId} and e.reverses_id is null order by l.account, l.debit desc, l.kost1`;
+  }
+
+  async function splitAnteile(documentId: string) {
+    return sql`select position, vorsteuer_anteil from document_splits where document_id = ${documentId} order by position`;
+  }
+
+  async function payFromBank(documentId: string, date: string, amount: string) {
+    await bank.importStatement(
+      actor,
+      {
+        bytes: dkbCsv([[date, date, "Gebucht", "Testfirma", "Beispiel Telekom GmbH", "T", "Ausgang", "IE29AIBK93115212345678", amount, "", "", ""]]),
+        filename: `konto-betriebe-${fileSeq}.csv`,
+      },
+      null,
+    );
+    const [t] = await sql`select id, amount from bank_transactions order by booking_date desc limit 1`;
+    await bank.allocate(actor, { kind: "document", transactionId: t!.id as string, documentId, amount: t!.amount as number });
+  }
+
+  const ausgabe = (euer: Awaited<ReturnType<typeof reports.euerForYear>>, key: string) => euer.ausgaben.find((l) => l.key === key)?.amount ?? 0;
+
+  it("SKR03, Ist, Bank: 50/50 auf PV und Lehre zieht die halbe Vorsteuer, der Rest ist Aufwand der Lehre", async () => {
+    await reset("SKR03", "ist");
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+
+    expect(await zeilen(id)).toEqual([
+      { account: KONTEN.SKR03.vorsteuer, debit: 760, credit: 0, tax_code: "VSt19", kost1: "PV1" },
+      { account: KONTEN.SKR03.verbindlichkeiten, debit: 0, credit: 9_520, tax_code: null, kost1: null },
+      { account: KONTEN.SKR03.telefon, debit: 4_760, credit: 0, tax_code: "keineVSt", kost1: "LEHRE" },
+      { account: KONTEN.SKR03.telefon, debit: 4_000, credit: 0, tax_code: "VSt19", kost1: "PV1" },
+    ]);
+    expect(await splitAnteile(id)).toEqual([
+      { position: 1, vorsteuer_anteil: 10_000 },
+      { position: 2, vorsteuer_anteil: 0 },
+    ]);
+    const geladen = (await documents.getDocument(id))!;
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
+    expect(geladen.document.vorsteuerAbzug).toBe(true);
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(760);
+
+    await payFromBank(id, "25.09.26", "-95,20");
+    expect(ausgabe(await reports.euerForYear(2026), "ausgabe:telefon")).toBe(8_760);
+    expect((await auswertungen.vatAbgleich({ year: 2026, month: 9 })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+    expect((await auswertungen.euerAbgleich(2026)).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+    expect(await vorgang.vorgangZeilen(2026)).toEqual([]);
+  }, 30_000);
+
+  it("SKR04, Soll, Kasse: dieselbe Teilung und festgehaltene Anteile", async () => {
+    await reset("SKR04", "soll");
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten, { payment: "kasse" });
+    await cash.createCashEntry(actor, { kind: "einlage", date: "2026-09-01", amount: 20_000 }, "2026-09-15");
+    await documents.bookDocument(actor, id);
+
+    expect(await zeilen(id)).toContainEqual({ account: KONTEN.SKR04.telefon, debit: 4_000, credit: 0, tax_code: "VSt19", kost1: "PV1" });
+    expect(await zeilen(id)).toContainEqual({ account: KONTEN.SKR04.telefon, debit: 4_760, credit: 0, tax_code: "keineVSt", kost1: "LEHRE" });
+    expect(await zeilen(id)).toContainEqual({ account: KONTEN.SKR04.vorsteuer, debit: 760, credit: 0, tax_code: "VSt19", kost1: "PV1" });
+    expect(await splitAnteile(id)).toEqual([
+      { position: 1, vorsteuer_anteil: 10_000 },
+      { position: 2, vorsteuer_anteil: 0 },
+    ]);
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(760);
+  }, 30_000);
+
+  it("ein Betrieb ohne Abzug als einzige Kontierung bucht brutto und hält Anteil 0 fest", async () => {
+    await reset("SKR03", "ist");
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten, { nurLehre: true });
+    await documents.bookDocument(actor, id);
+
+    expect(await zeilen(id)).toEqual([
+      { account: KONTEN.SKR03.verbindlichkeiten, debit: 0, credit: 4_760, tax_code: null, kost1: null },
+      { account: KONTEN.SKR03.telefon, debit: 4_760, credit: 0, tax_code: "keineVSt", kost1: "LEHRE" },
+    ]);
+    expect((await documents.getDocument(id))!.document).toMatchObject({ vorsteuerAnteil: 0, vorsteuerAbzug: false });
+    expect(await splitAnteile(id)).toEqual([{ position: 1, vorsteuer_anteil: 0 }]);
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
+  }, 30_000);
+
+  it("mit ausgeschalteten Betrieben gilt allein die Vorgabe der Firmendaten", async () => {
+    await reset("SKR03", "ist");
+    const kosten = await zweiBetriebe();
+    // Selbst ein gespeicherter Abzug am Betrieb bleibt ohne eingeschaltete Betriebe ohne Wirkung
+    const [pv] = await kostenstellen.listBetriebe();
+    await kostenstellen.updateBetrieb(actor, pv!.id, { name: "Photovoltaik", einkunftsart: "gewerbe", ohneVorsteuerabzug: true });
+    await kostenstellen.setBetriebe(actor, false);
+    const id = await gemischterBeleg(kosten, { nurLehre: true });
+    await documents.bookDocument(actor, id);
+
+    expect((await documents.getDocument(id))!.document).toMatchObject({ vorsteuerAnteil: 10_000, vorsteuerAbzug: true });
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(760);
+  }, 30_000);
+
+  it("Hinweis 1: ein abweichender Anteil am Beleg hält die Buchung bei mehreren Betrieben an", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten, { vorsteuerAnteil: 5_000 });
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/abweichenden Vorsteueranteil.*selben Betrieb/);
+    expect((await documents.getDocument(id))!.document.status).toBe("neu");
+  });
+
+  it("Hinweis 2: § 13b, erstattetes Bezahltes, noch nicht ausgeführte Leistung und Abrechnung bleiben Entwurf", async () => {
+    for (const wahl of [
+      { reverseCharge: "eu" as const },
+      { negativ: true, erstattetBezahltes: true },
+      { serviceFrom: "2099-01-01", serviceTo: "2099-01-31" },
+      { abrechnung: { aufwand: 8_000, zahlungen: [0], saldo: 9_520, kostensumme: 8_000, betrag: 9_520 } },
+    ]) {
+      await reset();
+      const kosten = await zweiBetriebe();
+      const id = await gemischterBeleg(kosten, wahl);
+      await expect(documents.bookDocument(actor, id)).rejects.toThrow(/teile den Beleg auf/);
+      expect((await documents.getDocument(id))!.document.status).toBe("neu");
+    }
+  });
+
+  it("Skonto erhalten auf einen gemischten Beleg mindert nur die abziehbare Vorsteuer", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    await bank.importStatement(
+      actor,
+      {
+        bytes: dkbCsv([
+          [
+            "02.10.26",
+            "02.10.26",
+            "Gebucht",
+            "Testfirma",
+            "Beispiel Telekom GmbH",
+            "T abzgl. Skonto",
+            "Ausgang",
+            "IE29AIBK93115212345678",
+            "-93,30",
+            "",
+            "",
+            "",
+          ],
+        ]),
+        filename: `skonto-betriebe-${fileSeq}.csv`,
+      },
+      null,
+    );
+    const [tx] = await sql`select id from bank_transactions`;
+    await bank.allocateWithRest(actor, { transactionId: tx!.id, target: { kind: "document", documentId: id }, rest: "skontoErhalten" });
+
+    // 1,90 € Skonto brutto enthalten 0,30 € Steuer; nur die Hälfte war abziehbar
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(-15);
+    expect((await auswertungen.vatAbgleich({ year: 2026, month: 10 })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+  }, 30_000);
+
+  it("EÜR-Teilzahlung teilt abziehbare und nicht abziehbare Steuer je Betrieb", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    await payFromBank(id, "25.09.26", "-47,60");
+
+    // Die Hälfte der Zahlung: PV-Netto 2.000 und Lehre brutto 2.380
+    expect(ausgabe(await reports.euerForYear(2026), "ausgabe:telefon")).toBe(4_380);
+    expect((await auswertungen.euerAbgleich(2026)).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+  }, 30_000);
+
+  it("Storno eines gemischten Belegs spiegelt die Originalbuchung exakt", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    const original = await sql`select e.id, l.account, l.debit, l.credit, l.tax_code, l.kost1 from journal_entries e join journal_lines l on l.entry_id = e.id
+      where e.source_type = 'document' and e.source_id = ${id} and e.reverses_id is null order by l.account, l.debit desc, l.kost1`;
+    await cancellation.cancelDocument(actor, id, { reason: "Doppelt erfasst" }, "2026-09-20");
+    const storno = await sql`select l.account, l.debit, l.credit, l.tax_code, l.kost1 from journal_entries e join journal_lines l on l.entry_id = e.id
+      where e.source_type = 'document' and e.source_id = ${id} and e.reverses_id = ${original[0]!.id} order by l.account, l.credit desc, l.kost1`;
+
+    expect(storno).toEqual(original.map(({ id: _id, ...line }) => ({ ...line, debit: line.credit, credit: line.debit })));
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
+
+    // Neu erfassen übernimmt keinen Beleganteil: Der gemischte Abzug entsteht aus den Positionen und Betrieben neu
+    const neu = await cancellation.reenterDocument(actor, id);
+    expect((await documents.getDocument(neu))!.document.vorsteuerAnteil).toBeNull();
+  }, 30_000);
+
+  it("Duplizieren übernimmt bei einem gemischten Satz keinen Beleg- oder Satzanteil", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 91]);
+    const kopie = await belege.duplicateDocument(actor, id, { bytes, filename: "telefon-kopie.jpg" });
+
+    const geladen = (await documents.getDocument(kopie.id))!;
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+    await documents.bookDocument(actor, kopie.id);
+    expect((await documents.getDocument(kopie.id))!.document.vorsteuerAbzug).toBe(true);
+    expect(await splitAnteile(kopie.id)).toEqual([
+      { position: 1, vorsteuer_anteil: 10_000 },
+      { position: 2, vorsteuer_anteil: 0 },
+    ]);
+  }, 30_000);
+
+  it("die Buchungsreife der Seite nennt den Hinweis am Feld Vorsteueranteil", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten, { vorsteuerAnteil: 5_000 });
+    const geladen = (await documents.getDocument(id))!;
+    const stammdaten = await import("../stammdaten/index.ts");
+    const firma = await stammdaten.loadCompany();
+    const { db } = await import("../../db/index.ts");
+    const betriebe = await belege.betriebeDerPositionen(db, geladen.positionen, firma);
+    const hinweise = belege.pageBookingIssues(geladen.document, geladen.amounts, "2026-09-16", geladen.positionen, { ...firma, betriebe });
+    expect(hinweise).toContainEqual({
+      text: "Einen abweichenden Vorsteueranteil gibt es nur, wenn alle Positionen zum selben Betrieb gehören",
+      feld: "vorsteuerAnteil",
+    });
+  });
+});
