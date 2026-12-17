@@ -3417,6 +3417,11 @@ export const bankAccounts = pgTable(
     bankLedgerIndex: smallint("bank_ledger_index").unique(),
     /** Gehört nicht zu dieser Firma (#462): ausgeblendet, kein Abruf, kein Import; nur solange kein Umsatz zugeordnet oder verrechnet ist */
     excludedAt: timestamp("excluded_at", { withTimezone: true }),
+    /**
+     * Stillgelegt (#2899): letzter Tag des Kontos, etwa nach einem Bankwechsel. Kein Abruf, kein Status, kein Umsatz nach
+     * diesem Tag (Trigger bank_transactions_konto_laeuft); die Umsätze bleiben in Liste, Journal und Auswertungen
+     */
+    closedOn: date("closed_on", { mode: "string" }),
     /** Spaltenzuordnung für die CSV einer Bank, die Haben nicht kennt (#1275); gilt für Dateien mit genau dieser Kopfzeile */
     csvMapping: jsonb("csv_mapping").$type<BankCsvMapping>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

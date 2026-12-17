@@ -220,6 +220,20 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(after!.accounts.map((a) => a.syncedTo)).toEqual(["2026-10-09", "2026-10-09"]);
   });
 
+  it("ruft ein stillgelegtes Konto nicht mehr ab, die Verbindung und das andere Konto laufen weiter (#2899)", async () => {
+    const [connection] = await verbindungen.listConnections();
+    const stilllegen = (tag: string | null) => sql`update bank_accounts set closed_on = ${tag} where iban = ${IBAN_B}`;
+    await stilllegen("2026-10-09");
+    api.calls.length = 0;
+    expect((await sync.syncConnection(actor, connection!.id, "2026-10-09")).error).toBeNull();
+    expect(api.calls.filter((c) => c.path.endsWith("/transactions")).map((c) => c.path)).toEqual([expect.stringContaining("uid-a")]);
+    // Wieder aufgenommen, wird es mit dem nächsten Abruf nachgeholt
+    await stilllegen(null);
+    api.calls.length = 0;
+    await sync.syncConnection(actor, connection!.id, "2026-10-09");
+    expect(api.calls.some((c) => c.path.includes("uid-b"))).toBe(true);
+  });
+
   it("ruft ein ausgeschlossenes Konto nicht mehr ab, die Verbindung und das andere Konto laufen weiter (#462)", async () => {
     const [connection] = await verbindungen.listConnections();
     const fremd = connection!.accounts.find((a) => a.iban === IBAN_B)!;
@@ -346,6 +360,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(beginn.firstSyncStart("2025-06-30", "2026-01-01", "2026-11-02")).toEqual({ from: "2026-01-01", fallback: "2026-08-05" });
     // Verbindung ohne gewählten Tag (vor Migration 0087): nahtlos an die Datei, auch aus dem Vorjahr
     expect(beginn.firstSyncStart("2025-06-30", undefined, "2026-11-02")).toEqual({ from: "2025-07-01", fallback: null });
+    // Vorgemerkte Umsätze mit Datum nach heute (CSV) legen den Beginn nicht in die Zukunft (#2481)
+    expect(beginn.firstSyncStart("2026-12-09", undefined, "2026-12-03")).toEqual({ from: "2026-12-03", fallback: null });
+    expect(beginn.firstSyncStart("2026-12-09", "2026-11-01", "2026-12-03")).toEqual({ from: "2026-12-03", fallback: null });
   });
 
   it("firstSyncStart: kein Rückfall, wenn die Datei lückenlos bis vor den gewählten Tag reicht", () => {
