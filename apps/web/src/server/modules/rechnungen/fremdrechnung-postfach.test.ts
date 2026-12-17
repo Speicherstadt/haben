@@ -1,9 +1,10 @@
+import { fileURLToPath } from "node:url";
 import { ACCOUNTS } from "@haben/core";
 import { buildEInvoice } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, redirectTempDirs, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { hasPdftotext, scanPdf, textPdf } from "../belege/test-text-pdf.ts";
 
@@ -70,6 +71,28 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
     const proposal = await foreign.foreignInvoiceProposal(datei, angaben);
     return { eintrag: row.id, datei, proposal };
   }
+
+  it.skipIf(!hasPdftotext)("holt die Textebene einer Fremdrechnung nach einem Ausfall des Temp-Verzeichnisses nach", async () => {
+    const { runDueTextebene } = await import("../textebene/index.ts");
+    const { invoiceIdsByText } = await import("./search-volltext.ts");
+    const contactId = await firma("SKR03", "soll");
+    const original = textPdf(["Schornsteinfeger Wartung des Heizkessels am Standort Nordflügel"]);
+    const restore = redirectTempDirs(fileURLToPath(import.meta.url));
+    try {
+      await foreign.adoptForeignInvoice(
+        actor,
+        { number: "RE-42", issueDate: "2026-09-25", dueDate: "2026-10-09", contactId, taxes: [{ rate: 1900, net: 100_000, tax: 19_000 }] },
+        original,
+        kleinunternehmerStand,
+      );
+    } finally {
+      restore();
+    }
+    const [rechnung] = await sql`select id from invoices where number = 'RE-42' and status = 'final'`;
+    expect(rechnung).toBeDefined();
+    await runDueTextebene();
+    expect(await invoiceIdsByText("Nordflu Heizkessel", { includeDrafts: false })).toEqual([rechnung!.id]);
+  });
 
   it.skipIf(!hasPdftotext)("findet die übernommene Fremdrechnung über Wortanfänge im Original-PDF (#3384)", async () => {
     const { runCommandPaletteSearch } = await import("../../functions/search-query.ts");
