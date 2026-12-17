@@ -17,9 +17,8 @@ description: >-
 - **Wortanfänge über `tsvector`.** Ein GIN-Index über `to_tsvector('simple', …)` des Texts ohne Akzent (`haben_unaccent`) und mit Leerzeichen statt Satzzeichen. Jedes eingegebene Wort muss als Wortanfang vorkommen, in beliebiger Reihenfolge (`'lindenhof':* & 'hausmeister':*`). `simple` ohne Stammformen lässt Namen und Nummern, wie sie stehen. Ohne die Satzzeichen zerlegt der Parser „RE-2026-0815“ in `re`, `2026` und `-0815` und „4711/2026“ oder eine E-Mail-Adresse in ein einziges Wort; so passten Nummern nicht zu den Wörtern der Eingabe. Die Ausdrücke stehen einmal in `server/db/volltext.ts` für Schema und Abfrage.
 - **Keine Trigramme:** Bei einem Wort in vielen Belegen prüft PostgreSQL jeden Treffer am Text nach (`ilike`), bei 20.000 Belegen Hunderte Millisekunden.
 - **Keine Phrase (`<->`):** Für die Reihenfolge braucht PostgreSQL die Lage der Wörter. Der Ausdrucksindex hat sie nicht, also zerlegt PostgreSQL jeden Kandidaten neu, bis zu Sekunden. Eine gespeicherte `tsvector`-Spalte hätte sie, stünde aber mit dem ganzen Text ein zweites Mal im Audit-Log.
-- **Eigene Tabelle `file_texts`** statt einer Spalte an `documents`: Der Text ist abgeleitet und neu erzeugbar, gehört also in kein Siegel. Je Quelle eine Spalte mit Fremdschlüssel und `on delete cascade`, genau eine gesetzt: Mit einem gelöschten Beleg geht sein Text, gefunden wird nichts Verwaistes. Bei Fremdrechnungen verweist `invoice_id` direkt auf die Rechnung. Bei Rechnungen aus dem Umzug zählt nur die Datei des Archivbelegs mit dem Prüfwert des Originals.
-- **Herkunft** (`source`) ist eine offene Liste. Text aus der Textebene geht vor. Ein Scan bekommt einen Eintrag ohne Text, den eine andere Herkunft später füllen darf.
-- **Grenzen** von 50 Seiten und 1 MB Text je Datei. Haben liest die Textebene lokal mit `pdftotext` beim Hochladen eines Belegs oder nach der Buchung einer Fremdrechnung. Den Bestand verarbeitet der Job `document_texts` mit höchstens 500 Dateien oder zehn Minuten je Lauf.
+- **Eigene Tabelle `file_texts`** statt einer Spalte an `documents`: Der Text ist abgeleitet und neu erzeugbar, gehört also in kein Siegel. Je Quelle eine Spalte mit Fremdschlüssel und `on delete cascade`, genau eine gesetzt: Mit einem gelöschten Beleg geht sein Text, gefunden wird nichts Verwaistes. Eine übernommene Rechnung hat keinen eigenen Eintrag: Ihr Original-PDF ist eine Datei des Archivbelegs, aus dem sie entstand. Die Herkunft (`source`) ist eine offene Liste; eine spätere wie die KI-Auslesung braucht keine Migration bestehender Einträge. Text aus der Textebene geht vor, ein Scan ohne Textebene bekommt einen Eintrag ohne Text, den eine andere Herkunft füllen darf.
+- **Grenzen:** höchstens 50 Seiten und 1 MB Text je Datei. Ausgelesen wird nur lokal mit `pdftotext`, beim Hochladen und für den Bestand im Job `document_texts`, je Lauf höchstens 500 Belege oder zehn Minuten.
 
 **Vergleich** mit 20.000 Belegen zu je rund 450 Wörtern (gut 3 KB), jedes dritte selten wie ein Name oder eine Nummer, die Datenbank auf 2 CPUs. p95 in ms für die Ids der neuesten sechs Treffer, je Eingabe 20 Läufe; die letzte Spalte mit dem Ausdruck ohne Satzzeichen, wie er jetzt im Index steht:
 
@@ -52,3 +51,7 @@ Die übrigen Eingaben aus [Die Suche bleibt in PostgreSQL](suche-postgres.md) bl
 - Neu bewerten, wenn Teilwörter im PDF ausdrücklich gewünscht werden oder p95 mit den Mengen aus #617 über 100 ms steigt.
 
 Die Messung wiederholen: siehe [Tests](../entwicklung.md#tests), `HABEN_SUCHMESSUNG`. Den Vergleich der drei Indizes gibt es nicht als Test; er ist mit diesem Pull Request einmal gelaufen.
+
+## Ergänzung zu [#3384](https://github.com/Speicherstadt/haben/issues/3384)
+
+Bei Fremdrechnungen gibt es keinen Archivbeleg. Deshalb verweist `file_texts.invoice_id` direkt auf die Rechnung. Haben liest das Original nach der Buchung aus. Der bestehende Job `document_texts` holt ältere Fremdrechnungen nach.
