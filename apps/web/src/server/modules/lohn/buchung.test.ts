@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 /*
@@ -261,6 +262,17 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
     const euer = await reports.euerForYear(2026);
     expect(euer.ausgaben.find((l) => l.key === "personal")?.amount).toBe(790_95);
     expect(euer.totalAusgaben).toBe(790_95);
+  });
+
+  it.each(["lohn", "sozialversicherung"] as const)("sperrt bei einer Aufteilung %s vor der Gebühr", async (kind) => {
+    await firma("gmbh", "SKR04", "soll");
+    await festgeschrieben(MINIJOB);
+    const { zeile, kontoMit, gleichzeitig, protokoll } = sperrtest(sql);
+    const { ids } = await kontoMit("fints", [zeile(oktober.zahltag, "Mit Gebühr", -101_00), zeile(oktober.zahltag, "Einzeln", -100_00)]);
+    const teil = { kind, amount: -100_00 };
+    const teilen = () => bank.allocateSplit(actor, { transactionId: ids[0]!, parts: [{ kind: "gebuehren", amount: -1_00 }, teil] });
+    const einzeln = () => bank.allocate(actor, { transactionId: ids[1]!, ...teil });
+    expect(await gleichzeitig(protokoll, teilen, einzeln)).toEqual([]);
   });
 
   it("Einzelunternehmen, SKR03, Ist: Lohnzahlung nur bis zur offenen Verbindlichkeit, sonst wäre eine Entnahme Personalausgabe", async () => {
