@@ -113,6 +113,8 @@
 /* Umsatzsteuer je Betrieb (#484): Rundung und Kz 83 unter dem Gesamt leiser (500 statt 600, dünnere Linie in --line) */
 .kost1-tabelle tfoot tr + tr > * { border-top: 1px solid var(--line); }
 .kost1-tabelle tfoot th[colspan] { font-weight: 500; }
+.kost1-tabelle tfoot th[colspan] .small { font-weight: 400; }
+.kost1-tabelle td .link-button { white-space: nowrap; text-align: left; }
 /* Der Umschalter „Ergebnis | Umsatzsteuer“ füllt am Handy die Zeile, jede Hälfte gleich breit */
 .betriebe-schalter .btn { justify-content: center; }
 @media (max-width: 720px) {

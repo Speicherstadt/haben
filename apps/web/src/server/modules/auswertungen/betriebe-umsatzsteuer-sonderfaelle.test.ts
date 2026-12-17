@@ -204,4 +204,33 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     // Im November keine Sondervorauszahlung
     expect((await bericht({ year: 2026, month: 11 }))!.kz83.sondervorauszahlung).toBe(0);
   }, 60_000);
+
+  // Wechsel von Ist (2025) zu Soll (2026): Die Leistung des Ist-Jahres steht in Kz 48 im Dezember 2025; die Zahlung im
+  // Soll-Jahr meldet sie nicht noch einmal (steuerfrei-ist.test.ts). Im Monat der Zahlung trägt keine Gruppe Kz 48.
+  it("Wechsel Ist → Soll: Zahlung im Februar 2026 auf eine steuerfreie Leistung der Lehre vom Dezember 2025: im Februar in keiner Gruppe Kz 48", async () => {
+    await firma("SKR04", "ist");
+    const erste = await rechnung("2025-11-03", [{ preis: 10_000, satz: 0, kost: "PV" }], {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+    });
+    await zahlung("2025-11-20", 10_000, erste.id);
+    await sql`update company set versteuerung = 'soll'`;
+    const r = await rechnung("2026-01-15", [{ preis: 50_000, satz: 0, kost: "LEHRE" }], {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+      serviceFrom: "2025-12-01",
+      serviceTo: "2025-12-20",
+    });
+    await zahlung("2026-02-10", 50_000, r.id);
+    const company = await import("../stammdaten/company.ts");
+    expect([await company.versteuerungForYear(2025), await company.versteuerungForYear(2026)]).toEqual(["ist", "soll"]);
+    const feb = { year: 2026, month: 2 };
+    expect((await figures.computeVatFigures(feb)).kz48).toBe(0);
+    const daten = (await bericht(feb))!;
+    expect(daten.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+      ["Photovoltaik", 0],
+      ["Lehrtätigkeit", 0],
+      ["Ohne KOST1", 0],
+    ]);
+  }, 60_000);
 });

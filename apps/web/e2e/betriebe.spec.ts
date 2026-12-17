@@ -209,6 +209,16 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await schalter.getByRole("link", { name: "Umsatzsteuer" }).click();
   await expect(schalter.getByRole("link", { name: "Umsatzsteuer" })).toHaveAttribute("aria-current", "page");
   await expect(schalter.getByRole("link", { name: "Ergebnis" })).not.toHaveAttribute("aria-current", "page");
+  // Der Fokus bleibt über den Wechsel auf dem gewählten Link, mit Klick und mit der Tastatur, in beide Richtungen
+  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb/ })).toBeVisible();
+  await expect(schalter.getByRole("link", { name: "Umsatzsteuer" })).toBeFocused();
+  await schalter.getByRole("link", { name: "Ergebnis" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(schalter.getByRole("link", { name: "Ergebnis" })).toHaveAttribute("aria-current", "page");
+  await expect(schalter.getByRole("link", { name: "Ergebnis" })).toBeFocused();
+  await schalter.getByRole("link", { name: "Umsatzsteuer" }).click();
+  await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb/ })).toBeVisible();
+  await expect(schalter.getByRole("link", { name: "Umsatzsteuer" })).toBeFocused();
   await page.getByLabel("Zeitraum", { exact: true }).selectOption("2");
   const ust = page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · Februar/ });
   await expect(ust.getByRole("row", { name: /Hauptbetrieb.*19,00 €.*0,00 €.*19,00 €/ })).toBeVisible();
@@ -216,6 +226,9 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(ust.getByRole("row", { name: /Ohne KOST1.*Gehört zu.*0,00 €.*9,50 €.*-9,50 €/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /Gesamt.*26,60 €.*9,50 €.*17,10 €/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /Zahllast laut Voranmeldung \(Kz 83\).*17,10 €/ })).toBeVisible();
+  // Die Erklärung steht an der Kartenüberschrift
+  await ust.getByRole("button", { name: "Wie die Umsatzsteuer je Betrieb entsteht" }).focus();
+  await expect(ust.getByRole("tooltip")).toContainText(/Umsatzsteuer nach (Zahlungseingang \(Ist\)|Rechnungsdatum \(Soll\))/);
   // Die Kennzahlen einer Gruppe stehen in einem Dialog: mit der Tastatur öffnen, Escape schließt und gibt den Fokus zurück
   const kennzahlen = ust.getByRole("button", { name: /Kennzahl von Hauptbetrieb/ });
   await expect(kennzahlen).toHaveAttribute("aria-haspopup", "dialog");

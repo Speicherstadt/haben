@@ -75,12 +75,16 @@ export async function kennzahlenAusDemJournal(
  * Leistungstag, Fahrzeugnutzung, Kleinunternehmer); das ist der Rest des Berichts.
  */
 export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, JournalKennzahlen>> {
-  const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil } = summeDerBuchungen(
+  const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil, zahlungOhneAnzahlung } = summeDerBuchungen(
     await buchungenImZeitraum(period, versteuerung, q),
     (z) => z.kost1 ?? null,
   );
-  const heraus = versteuerung === "ist" ? zahlungsanteil : anzahlungsanteil;
-  for (const [g, k] of kennzahlenJeGruppe) for (const feld of IST_NACH_LEISTUNG) k[feld] -= heraus.get(g)?.[feld] ?? 0;
+  // Bei Soll fallen die steuerfreien Anzahlungen heraus und die Zahlungen eines Ist-Jahres (Wechsel der Versteuerung); der
+  // Steuerplan einer Anzahlung trägt auch eine Bemessungsgrundlage, zählt aber nur einmal
+  const wert = (m: Map<string | null, SteuerfreiTeil>, g: string | null, feld: (typeof IST_NACH_LEISTUNG)[number]) => m.get(g)?.[feld] ?? 0;
+  for (const [g, k] of kennzahlenJeGruppe)
+    for (const feld of IST_NACH_LEISTUNG)
+      k[feld] -= versteuerung === "ist" ? wert(zahlungsanteil, g, feld) : wert(anzahlungsanteil, g, feld) + wert(zahlungOhneAnzahlung, g, feld);
   return kennzahlenJeGruppe;
 }
 
@@ -200,6 +204,7 @@ function summeDerBuchungen<K>(buchungen: readonly Buchung[], gruppe: (zeile: Jou
   const kennzahlenJeGruppe = new Map<K, JournalKennzahlen>();
   const zahlungsanteil = new Map<K, SteuerfreiTeil>();
   const anzahlungsanteil = new Map<K, SteuerfreiTeil>();
+  const zahlungOhneAnzahlung = new Map<K, SteuerfreiTeil>();
   const teil = (m: Map<K, SteuerfreiTeil>, g: K) => m.get(g) ?? m.set(g, leererTeil()).get(g)!;
   const je = (g: K) => kennzahlenJeGruppe.get(g) ?? kennzahlenJeGruppe.set(g, leereJournalKennzahlen()).get(g)!;
   // Ein Jahr hat einen Kontenrahmen; je Kontenrahmen gerechnet, falls ein Zeitraum doch beide sieht
@@ -216,15 +221,19 @@ function summeDerBuchungen<K>(buchungen: readonly Buchung[], gruppe: (zeile: Jou
       const frueher = eigene.filter((b) => b.reversesId !== null && !imZeitraum.has(b.reversesId)).map((b) => b.zeilen);
       for (const [g, k] of kennzahlenAusJournalJeGruppe(kr, mode, frueher, gruppe)) je(g).kz50 -= k.kz50;
       const nachLeistung = eigene.filter((b) => b.nachLeistung);
-      for (const zeile of nachLeistung.flatMap((b) => b.zeilen)) {
-        const z = bemessungAnZahlungen(kr, [[zeile]]);
-        for (const feld of IST_NACH_LEISTUNG) teil(zahlungsanteil, gruppe(zeile))[feld] += z[feld];
-      }
+      for (const b of nachLeistung)
+        for (const zeile of b.zeilen) {
+          const z = bemessungAnZahlungen(kr, [[zeile]]);
+          for (const feld of IST_NACH_LEISTUNG) {
+            teil(zahlungsanteil, gruppe(zeile))[feld] += z[feld];
+            if (!b.steuerfreieAnzahlung) teil(zahlungOhneAnzahlung, gruppe(zeile))[feld] += z[feld];
+          }
+        }
       const anzahlungen = nachLeistung.filter((b) => b.steuerfreieAnzahlung).map((b) => b.zeilen);
       for (const [g, k] of kennzahlenAusJournalJeGruppe(kr, mode, anzahlungen, gruppe))
         for (const feld of IST_NACH_LEISTUNG) teil(anzahlungsanteil, g)[feld] += k[feld];
     }
-  return { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil };
+  return { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil, zahlungOhneAnzahlung };
 }
 
 /** Anfang der Kette einer Rechnung, an der eine Zahlung hängt, je Leser einmal geladen */

@@ -67,12 +67,7 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
           <Link to="/auswertungen" search={{ jahr }}>
             Auswertungen
           </Link>
-          <div className="titel-mit-erklaerung">
-            <h1>Betriebe</h1>
-            <Erklaerung name="Wie die Umsatzsteuer je Betrieb entsteht">
-              <ErklaerungText data={data} />
-            </Erklaerung>
-          </div>
+          <h1>Betriebe</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
@@ -109,7 +104,12 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
         </div>
       )}
       <section className="card" aria-labelledby="betriebe-ust">
-        <h2 id="betriebe-ust">Umsatzsteuer je Betrieb · {data.zeitraum}</h2>
+        <div className="titel-mit-erklaerung">
+          <h2 id="betriebe-ust">Umsatzsteuer je Betrieb · {data.zeitraum}</h2>
+          <Erklaerung name="Wie die Umsatzsteuer je Betrieb entsteht">
+            <ErklaerungText data={data} />
+          </Erklaerung>
+        </div>
         <p className="muted small intro-absatz">
           Wie sich die Zahllast der{" "}
           <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(data.period) }}>
@@ -149,11 +149,9 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
 function ErklaerungText({ data }: { data: Bericht }) {
   return (
     <>
-      {data.versteuerung === "ist" ? "Die Umsatzsteuer zählt nach Zahlungseingang (Ist)" : "Die Umsatzsteuer zählt nach Rechnungsdatum (Soll)"}, die Vorsteuer
-      nach Belegdatum. Alle Gruppen zusammen ergeben die Voranmeldung, wie gebucht; die Bemessungsgrundlagen sind hier noch nicht auf volle Euro abgeschnitten,
-      das zeigt die Rundung. „Ohne KOST1“ trägt die Zeilen ohne KOST1 und was nicht aus Buchungen kommt und gehört zum Betrieb für Buchungen ohne KOST1. Die
-      Ansicht gibt es nur je Monat oder Quartal; beim Wechsel aus dem Ergebnis gilt der Monat des Ergebnisses, sonst der zuletzt abgelaufene. Der Name einer
-      Gruppe öffnet ihre Buchungen im Ergebnis, bei einem Quartal für das ganze Jahr.
+      {data.versteuerung === "ist" ? "Umsatzsteuer nach Zahlungseingang (Ist)" : "Umsatzsteuer nach Rechnungsdatum (Soll)"}, Vorsteuer nach Belegdatum. Die
+      Gruppen ergeben zusammen die Voranmeldung; die Rundung zeigt, was sie auf volle Euro abschneidet. „Ohne KOST1“ trägt auch, was nicht aus Buchungen kommt.
+      Ein Quartal führt die Namen zu den Buchungen des ganzen Jahres.
     </>
   );
 }
