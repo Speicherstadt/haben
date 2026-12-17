@@ -1,11 +1,14 @@
 import {
   ACCOUNTS,
   abziehbareSteuer,
+  abziehbareSteuerDesSatzes,
   belegPrivat,
   betrieblichNetto,
   betrieblichSteuer,
+  gemischterAbzug,
   gespeicherterAnteil,
   inputTaxCode,
+  keinGemischterAbzug,
   paidTaxShares,
   periodRange,
   type BelegPrivat,
@@ -17,6 +20,7 @@ import {
 } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { abzugZeilen } from "./abzug-zeilen.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
 import { gutschriftAnteile } from "./gutschrift.ts";
 import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
@@ -34,6 +38,12 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
     q,
   );
   const privat = (documentId: string, privateShare: Prozent) => belegPrivat(privateShare, entnahme.get(documentId));
+  // Der Abzug je Zeile (#484): Ein Satz mit Positionen mit und ohne Abzug steht nur dort; § 13b und Erwerb kennen ihn nicht
+  const zeilen = await abzugZeilen(
+    amounts.map((a) => a.documentId),
+    q,
+  );
+  for (const a of amounts) if (a.reverseCharge) keinGemischterAbzug(zeilen.get(a.documentId) ?? []);
   // Leistungsdatum nach dem Belegdatum (#693): Die Vorsteuer zählt im Monat der Ausführung, ein vorher gezahlter Anteil
   // im Monat der Zahlung, frühestens in dem der Rechnung (§ 15 Abs. 1 Satz 1 Nr. 1 UStG, UStAE 15.3). Diese Zeilen
   // kommen aus vorsteuer-leistungsdatum.ts; die gewöhnliche Abfrage lässt die Belege aus, sonst zählten sie doppelt
@@ -50,7 +60,12 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
       return {
         ...a,
         base: business(a.base, p, a.rate, "netto", sign),
-        tax: abziehbareSteuer(business(a.tax, p, a.rate, "steuer", sign), gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil)),
+        tax: abziehbareSteuerDesSatzes(
+          business(a.tax, p, a.rate, "steuer", sign),
+          gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil),
+          zeilen.get(a.documentId) ?? [],
+          a.rate,
+        ),
       };
     })
     .filter((a) => a.tax !== 0);
@@ -220,6 +235,10 @@ async function skontoVorsteuerAnteile(period: VatPeriod, q: Db | Tx, ohneMinderu
       .select()
       .from(schema.documentAmounts)
       .where(inArray(schema.documentAmounts.documentId, [...new Set(discounts.map((d) => d.documentId))]));
+    const zeilen = await abzugZeilen(
+      discounts.map((d) => d.documentId),
+      q,
+    );
     // Skonto vor der Ausführung (vorsteuer-leistungsdatum.ts): Seine Steuer war noch nicht abgezogen, es mindert nichts
     for (const d of discounts.filter((x) => !ohneMinderung.has(x.id))) {
       const taxes = docAmounts
@@ -228,10 +247,17 @@ async function skontoVorsteuerAnteile(period: VatPeriod, q: Db | Tx, ohneMinderu
         .sort((a, b) => b.rate - a.rate);
       for (const share of paidTaxShares({ net: d.net, tax: d.tax, gross: d.gross, taxes }, -d.amount)) {
         const recorded = journal.filter((l) => l.id === d.id);
+        // Ein Beleg mit gemischtem Abzug hat keinen Anteil am Beleg, aber eine Buchung wie ein neuer (#484)
+        const neu = d.vorsteuerAnteil !== null || gemischterAbzug(zeilen.get(d.documentId) ?? [], share.rate) !== null;
         const tax =
-          d.vorsteuerAnteil !== null && recorded.length > 0
+          neu && recorded.length > 0
             ? gebuchteSkontoSteuer(recorded, share.rate)
-            : abziehbareSteuer(share.tax, gespeicherterAnteil(d, taxes.find((t) => t.rate === share.rate)?.vorsteuerAnteil));
+            : abziehbareSteuerDesSatzes(
+                share.tax,
+                gespeicherterAnteil(d, taxes.find((t) => t.rate === share.rate)?.vorsteuerAnteil),
+                zeilen.get(d.documentId) ?? [],
+                share.rate,
+              );
         if (tax === 0) continue;
         result.push({ documentId: d.documentId, date: d.date, supplier: d.supplier, number: d.number, rate: share.rate, base: -share.base, tax: -tax });
       }

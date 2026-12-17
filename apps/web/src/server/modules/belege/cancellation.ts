@@ -324,7 +324,9 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           // Dieselbe Datei, dasselbe Gesamt laut Beleg (#1975)
           statedGross: d.statedGross,
           asset: d.asset,
-          vorsteuerAnteil: d.vorsteuerAnteil ?? (d.vorsteuerAbzug ? 10_000 : 0),
+          // Belege mit festgehaltenem Anteil je Position (#484): null am Beleg heißt gemischter Satz, nicht „voll“.
+          // Nur der Altbestand ohne diese Angaben fällt auf seinen Boolean zurück.
+          vorsteuerAnteil: d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : d.vorsteuerAbzug ? 10_000 : 0),
           reverseCharge: d.reverseCharge,
           // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
           erstattetBezahltes: d.erstattetBezahltes,

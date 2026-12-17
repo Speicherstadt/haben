@@ -1,5 +1,6 @@
 import {
   abziehbarerAnteil,
+  gemischterAbzug,
   distribute,
   PRIVATENTNAHME,
   saetzeOhneVorsteuerabzug,
@@ -42,11 +43,14 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
   // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer); geerbt hielte er
   // auch, wenn das Duplikat eine andere Kategorie bekommt
   const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
-  const anteile = uebernommeneAnteile(
+  const uebernommen = uebernommeneAnteile(
     { gebucht: original.lockedAt !== null, ...original },
     amounts.map((a) => (ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil)),
     vorgabe,
   );
+  // Gemischter Satz (#484): Der Abzug steht an den Positionen; Beleg- und Satzanteil blieben leer und sperren sonst das Buchen
+  const gemischt = amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null);
+  const anteile = gemischt ? { beleg: null, saetze: amounts.map(() => null) } : uebernommen;
   const fremd = original.currency !== "EUR";
   // Die Positionen einer Abrechnung über einen Zeitraum (#3005) sind ihre Kosten, die Beträge je Satz die Differenz: Beide
   // gehen unverändert mit dem Merker mit, ein Rest je Satz ergäbe hier keinen Sinn
