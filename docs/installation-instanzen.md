@@ -308,7 +308,7 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 | Höhe von Feldern und Knöpfen | `--control-h`, ab Werk 40 px, mit Touch 44 px. Ein eigener Wert gilt auch mit Touch |
-| Seite | `--ground-image` als Bild über der Farbe des Grunds, etwa ein Verlauf. Wie in `background` mit Lage, Größe und `fixed` je Ebene, ohne Farbe |
+| Seite | `--ground-image` als Bild über der Farbe des Grunds, etwa ein Verlauf. Wie in `background` mit Lage, Größe und `fixed` je Ebene, ohne Farbe. Seitenkopf und Aktionsleiste zeigen es mit, nahtlos mit `fixed` |
 | Karten | `--card-shadow` als Schatten |
 | Schwebende Flächen | `--surface-blur` als `backdrop-filter` für Menüs, Auswahllisten, Blätter und Dialoge, sichtbar nur mit durchscheinender Fläche |
 | Fokus | `--focus` für Fokusring und aktiven Reiter, ab Werk der Akzent. In der Navigation bleibt der Ring in der Markenfarbe |

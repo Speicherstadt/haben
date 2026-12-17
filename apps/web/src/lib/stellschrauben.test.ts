@@ -53,6 +53,19 @@ describe("Stellschrauben für Betreiber", () => {
     expect(block("body").background).toBe("var(--ground-image) var(--ground)");
   });
 
+  // Klebende Leisten verdecken den Grund beim Rollen; in reiner Farbe stünden sie als Streifen über dem Bild. Mit `fixed`
+  // liegt das Bild in ihnen genau wie im body
+  it("zeigen das Bild auch in den klebenden Leisten", () => {
+    const bank = ohneKommentare(readFileSync(new URL("../styles/bank.css", import.meta.url), "utf8"));
+    const hintergrund = (text: string, selektor: string) =>
+      regeln(text)
+        .filter((regel) => regel.selektor === selektor)
+        .flatMap((regel) => [...regel.deklarationen.matchAll(/(?:^|[;\s])background:\s*([^;]+);/g)].map((m) => m[1]!.trim()));
+    expect([...hintergrund(css, ".page-head"), ...hintergrund(css, ".action-bar"), ...hintergrund(bank, ".konten-klein")]).toEqual(
+      Array(3).fill("var(--ground-image) var(--ground)"),
+    );
+  });
+
   // Glas nur über der Seite: Eine Karte mit backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte
   // dann Menüs, die über ihren Rand ragen (Monatsauswahl, Split-Menü, Erklärung)
   it("geben Karten den Schatten, schwebenden Flächen das Glas", () => {

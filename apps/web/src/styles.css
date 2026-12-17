@@ -492,8 +492,9 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 /* Der Kopf jeder Seite bleibt beim Scrollen stehen (#356): Titel, Status und Hauptaktionen. Die Fläche reicht über den
    Innenabstand von .main bis an die Ränder, damit der Inhalt darunter verschwindet; die negativen Ränder lassen ihn
-   ungescrollt an derselben Stelle wie ohne Fläche. Die Trennlinie erst, wenn die Seite gescrollt ist (useScrolled). */
-.page-head { position: sticky; top: var(--nav-height); z-index: 10; margin: -12px calc(-1 * var(--main-pad-x)); padding: 12px var(--main-pad-x); background: var(--ground); }
+   ungescrollt an derselben Stelle wie ohne Fläche. Die Trennlinie erst, wenn die Seite gescrollt ist (useScrolled).
+   Die Fläche trägt den Grund samt --ground-image, sonst stünde sie als Streifen über dem Bild eines Betreibers */
+.page-head { position: sticky; top: var(--nav-height); z-index: 10; margin: -12px calc(-1 * var(--main-pad-x)); padding: 12px var(--main-pad-x); background: var(--ground-image) var(--ground); }
 @media (max-height: 300px) { .page-head { position: static; } }
 .shell[data-scrolled] .page-head { box-shadow: 0 1px 0 var(--line), 0 6px 12px -10px rgb(0 0 0 / 0.3); }
 .page-head > .actions, .page-head > .field { align-self: flex-end; }
@@ -518,7 +519,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .card-legend > .small { font-weight: 400; }
 .card-legend + * { clear: both; }
 /* Feste Aktionsleiste am unteren Fensterrand am Handy (< 861 px) für alle Aktionen (#396, Variante E) */
-.action-bar { position: sticky; bottom: 0; z-index: 10; margin: auto calc(-1 * var(--main-pad-x)) -20px; padding: 12px var(--main-pad-x) max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--ground); box-shadow: 0 -6px 12px -10px rgb(0 0 0 / 0.3); }
+.action-bar { position: sticky; bottom: 0; z-index: 10; margin: auto calc(-1 * var(--main-pad-x)) -20px; padding: 12px var(--main-pad-x) max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--ground-image) var(--ground); box-shadow: 0 -6px 12px -10px rgb(0 0 0 / 0.3); }
 @media (min-width: 861px) { .action-bar { display: none; } }
 /* Nur wo es eine Aktionsleiste gibt (Beleg-Editoren mit `ActionBar`), wandern die Aktionen aus dem Kopf; die übrigen Seiten behalten sie */
 @media (max-width: 860px) { .main > .page-head:has(~ .action-bar) > .actions { display: none; } }

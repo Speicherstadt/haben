@@ -82,7 +82,7 @@
   .konten-klein {
     position: sticky; top: var(--below-head); z-index: 9;
     display: flex; align-items: stretch; gap: 8px; overflow-x: auto; scrollbar-width: none;
-    margin: -12px calc(-1 * var(--main-pad-x)); padding: 8px var(--main-pad-x); background: var(--ground); border-bottom: 1px solid var(--line);
+    margin: -12px calc(-1 * var(--main-pad-x)); padding: 8px var(--main-pad-x); background: var(--ground-image) var(--ground); border-bottom: 1px solid var(--line);
   }
 }
 /* Wie die Karten der breiten Leiste, nur kleiner: gleiche Kante, Ecken und Auswahl */
