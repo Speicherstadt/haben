@@ -16,7 +16,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
-import { invoiceTaxReader } from "./invoice-tax.ts";
+import { invoiceTaxReader, korrekturVorStart } from "./invoice-tax.ts";
 import { UserError } from "../../errors.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -160,9 +160,15 @@ export const ausAltenBuechern = (invoice: Pick<Invoice, "kind" | "lexofficeVouch
 export const refundOnly = (original: Pick<Invoice, "advanceType" | "advanceAccounting" | "variant">) =>
   original.advanceType !== "anzahlung" && (original.advanceAccounting === null || original.variant === "schluss");
 
-/** Bis zur Rückzahlung gehaltener Teil der Minderungen (advanceVatSchedule, „held“) */
+/**
+ * Bis zur Rückzahlung gehaltener Teil der Minderungen (advanceVatSchedule, „held“). Eine Korrektur zu einer Rechnung vor
+ * dem Start (#2911) ist selbst der Anfang ihrer Kette: Die Rechnung ist im alten Programm bezahlt, ihr Betrag hebt sich im
+ * Plan auf. Es bleibt die Minderung mit Kennzeichen, die bis zur Rückzahlung hält.
+ */
 export const heldUntilRefund = (original: Invoice, invoices: Invoice[], totals: Map<string, { taxes: TaxShare[] }>, events: AdvanceBalanceEvent[]) =>
-  advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
+  korrekturVorStart(original)
+    ? advanceVatSchedule([], [...events, { date: original.issueDate, correction: totals.get(original.id)!.taxes, untilRefund: true }], "held")
+    : advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
 
 // Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
 const sonderumsatzNachLeistung = (original: Invoice) =>

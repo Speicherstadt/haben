@@ -69,6 +69,24 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start im 
     expect(await notiz(19_90)).toMatch(/gehört in die Umsatzsteuererklärung \d{4}\.$/);
   }, 60_000);
 
+  // Aus dem Review: Es gilt die Versteuerung im Jahr der Leistung der alten Rechnung (§ 17 UStG folgt ihr), nicht die heutige
+  it.each([
+    ["soll", "ist", /\(Werte von Hand ändern\)/],
+    ["ist", "soll", /in Haben nicht gebucht\.$/],
+  ] as const)(
+    "Wechsel von %s zu %s: die Notiz folgt dem Jahr der Leistung",
+    async (vorher, nachher, notiz) => {
+      const vorjahr = year - 1;
+      await firma({ kontenrahmen: "SKR03", versteuerung: vorher, startAm: `${vorjahr}-11-01` });
+      await m.guard.saveCompany(actor, m.company.companySchema.parse({ ...(await m.company.loadCompany()), versteuerung: nachher }), `${year}-01-02`);
+      const file = await datei({ leistung: [`${vorjahr}-10-01`, `${vorjahr}-10-15`], corrects: { number: "SHOP-1042", issueDate: `${vorjahr}-10-15` } });
+      await m.archiv.archiveKorrekturVorStart(actor, { number: "SHOP-S-1042", issueDate: korrekturdatum }, file, null);
+      const [abgelegt] = await m.sql`select note from archive_files`;
+      expect(abgelegt!.note).toMatch(notiz);
+    },
+    60_000,
+  );
+
   it("Soll, Rechnung nach § 19: die Notiz verlangt keine Minderung der Umsatzsteuer", async () => {
     await firma({ kontenrahmen: "SKR03", versteuerung: "soll", kleinunternehmerBis: true });
     const file = await datei({ kleinunternehmer: true, lines: [{ ...webdesign, unitPrice: 29_90, taxRate: 0 }] });

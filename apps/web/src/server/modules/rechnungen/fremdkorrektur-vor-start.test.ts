@@ -81,6 +81,10 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
     expect(await zeilen(year)).toEqual({ einnahmenSteuerpflichtig: -25_13, vereinnahmteUst: -4_77 });
     expect(await monat(vorjahr, 12)).toMatchObject({ kz81: 0, tax81: 0 });
     expect(await monat(year, 1)).toMatchObject({ kz81: -25_13, tax81: -4_77 });
+    // Aus dem Review: Die Quellen unter den Kennzahlen folgen dem Journal (Rückzahlung), nicht der Soll-Versteuerung
+    const quellen = async (j: number, month: number) =>
+      (await m.vat.computeVatFigures({ year: j, month })).revenue.filter((r) => r.invoiceId === id).map((r) => ({ base: r.base, tax: r.tax }));
+    expect({ dez: await quellen(vorjahr, 12), jan: await quellen(year, 1) }).toEqual({ dez: [], jan: [{ base: -25_13, tax: -4_77 }] });
     await integrity();
   }, 60_000);
 
@@ -126,6 +130,16 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
     const { id } = await uebernehmen(kunde, await datei({ kleinunternehmer: true, lines: [{ ...webdesign, unitPrice: 29_90, taxRate: 0 }] }));
     await zurueckzahlen(id, 29_90);
     expect({ dez: (await monat(year - 1, 12)).kz48, jan: (await monat()).kz48 }).toEqual({ dez: vorher.kz48, jan: -29_90 });
+    await integrity();
+  }, 60_000);
+
+  // Aus dem Review: Bis zur Rückzahlung hält Kz 48 die Minderung fest (UStAE 17.1 Abs. 2 Satz 3), wie bei Kz 81
+  it("Kleinunternehmer, Korrektur im Januar, Rückzahlung im Februar: Kz 48 mindert erst im Februar", async () => {
+    const kunde = await firma({ kontenrahmen: "SKR03", versteuerung: "ist", ku: true });
+    const { id } = await uebernehmen(kunde, await datei({ kleinunternehmer: true, lines: [{ ...webdesign, unitPrice: 29_90, taxRate: 0 }] }));
+    expect((await monat()).kz48).toBe(0);
+    await zurueckzahlen(id, 29_90, `${year}-02-10`);
+    expect({ jan: (await monat()).kz48, feb: (await monat(year, 2)).kz48 }).toEqual({ jan: 0, feb: -29_90 });
     await integrity();
   }, 60_000);
 

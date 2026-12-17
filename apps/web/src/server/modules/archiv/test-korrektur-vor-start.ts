@@ -60,7 +60,7 @@ export function korrekturVorStartUmgebung() {
   beforeEach(async () => {
     await leeren(m.sql)`truncate write_offs, allocations, cash_entries, bank_transactions, bank_imports, bank_accounts, journal_lines,
       journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, inbox_outgoing, archive_files, vat_return_submissions, vat_returns,
-      einrichtung, company, seals, audit_log, audit_chain cascade`;
+      einrichtung, company, vat_frequencies, seals, audit_log, audit_chain cascade`;
   });
 }
 

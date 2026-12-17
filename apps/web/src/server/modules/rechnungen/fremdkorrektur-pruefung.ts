@@ -1,3 +1,4 @@
+import { formatEuro } from "@haben/core";
 import { formatDate } from "../../../lib/format.ts";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
@@ -50,9 +51,31 @@ export function korrekturVorStartProblem(xml: IncomingInvoice, start: string | n
     return `Die Korrektur vom ${formatDate(xml.issueDate)} liegt vor dem Start in Haben (${formatDate(start)}) und gehört in die alten Bücher.`;
   if (xml.issueDate < rechnung.issueDate) return `Die Korrektur ist älter als die Rechnung ${rechnung.number}.`;
   if (xml.taxes.some((t) => !SAETZE.has(t.rate))) return "Haben kennt hier nur die Steuersätze 0 %, 7 % und 19 %.";
+  const satzProblem = kategorieUndSatz(xml);
+  if (satzProblem) return satzProblem;
   if (xml.taxes.some((t) => t.base > 0 || t.tax > 0) || xml.gross >= 0)
     return "Die E-Rechnung erhöht einen Betrag; Haben übernimmt hier nur Minderungen. Eine Nachberechnung ist eine neue Rechnung.";
+  if (xml.taxes.every((t) => t.base === 0 && t.tax === 0)) return "Die E-Rechnung nennt keine Beträge je Steuersatz (BG-23).";
+  const summe = xml.taxes.reduce((n, t) => n + t.base + t.tax, 0);
+  if (summe !== xml.gross)
+    return `Die Summe der Steuersätze (${formatEuro(summe)}) passt nicht zum Gesamtbetrag (${formatEuro(xml.gross)}, BT-112) der E-Rechnung.`;
   if (!behandlungDerKorrektur(xml))
     return `Steuerkategorie ${[...new Set(xml.taxes.map((t) => t.category))].join(", ")}: Haben übernimmt hier nur regulär besteuerte Umsätze (S, Z) und solche nach § 19 UStG (E).`;
+  return null;
+}
+
+/**
+ * Kategorie und Satz gehören zusammen (EN 16931, BR-S-5, BR-Z-5, BR-E-5; Steuer 0 bei Z und E: BR-Z-9, BR-E-9). Sonst
+ * bucht Haben etwa eine Minderung mit 19 % Steuer als Kleinunternehmer.
+ */
+function kategorieUndSatz(xml: IncomingInvoice): string | null {
+  for (const t of xml.taxes) {
+    const satz = `${t.rate / 100} %`;
+    if (t.category === "S" && t.rate === 0) return "Steuerkategorie S mit 0 %: Regulär besteuerte Umsätze brauchen einen Steuersatz (EN 16931, BR-S-5).";
+    if ((t.category === "E" || t.category === "Z") && t.rate !== 0)
+      return `Steuerkategorie ${t.category} mit ${satz}: Sie verlangt 0 % (EN 16931, BR-${t.category}-5).`;
+    if ((t.category === "E" || t.category === "Z") && t.tax !== 0)
+      return `Steuerkategorie ${t.category} mit 0 % und Steuer ${formatEuro(t.tax)}: Sie verlangt eine Steuer von 0 (EN 16931, BR-${t.category}-9).`;
+  }
   return null;
 }

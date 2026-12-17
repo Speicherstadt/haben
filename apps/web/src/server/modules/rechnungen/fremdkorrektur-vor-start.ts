@@ -1,5 +1,5 @@
 import { land } from "../../../lib/land.ts";
-import { formatEuro, leistungsdatum, outgoingTaxIssues } from "@haben/core";
+import { formatEuro, kalenderjahr, leistungsdatum, outgoingTaxIssues, type Versteuerung } from "@haben/core";
 import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { sellerIssues, type Company } from "../stammdaten/index.ts";
+import { sellerIssues, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { referenzenDerDatei } from "./fremdrechnung-referenzen.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
@@ -59,6 +59,15 @@ function leistungDerRechnung(xml: IncomingInvoice, rechnungsdatum: string) {
   return { serviceFrom, serviceTo, leistungstag: leistungsdatum({ belegdatum: rechnungsdatum, leistungVon: serviceFrom, leistungBis: serviceTo }) };
 }
 
+/**
+ * Versteuerung im Jahr der Leistung der alten Rechnung (UStAE 13.6): Ihr folgt die Minderung bei unbezahlter Rechnung, auch
+ * nach einem Wechsel zwischen Soll und Ist (§ 17 UStG). Ohne Buchung in dem Jahr gilt die aktuelle Einstellung.
+ */
+export async function versteuerungDerRechnung(xml: IncomingInvoice, q: Db | Tx = db): Promise<Versteuerung | null> {
+  const rechnung = rechnungDerKorrektur(xml);
+  return rechnung ? versteuerungForYear(kalenderjahr(leistungDerRechnung(xml, rechnung.issueDate).leistungstag), q) : null;
+}
+
 /** Was Firmendaten und Steuer gegen die Übernahme sagen, etwa § 19 für eine Leistung nach dem Wechsel zur Regelbesteuerung */
 async function steuerProbleme(company: Company, behandlung: KorrekturBehandlung, leistungstag: string, issueDate: string, q: Db | Tx): Promise<string[]> {
   return [
@@ -91,7 +100,7 @@ export async function korrekturVorStartVorschlag(xml: IncomingInvoice, company: 
     behandlung,
     gross: xml.gross,
     /** Bei Soll und unbezahlt mindert die Korrektur im Monat ihres Datums; das Formular nennt die Werte zum Eintragen von Hand */
-    versteuerung: company.versteuerung,
+    versteuerung: (await versteuerungDerRechnung(xml, q)) ?? company.versteuerung,
     minderung: steuerJeSatz(xml).filter((t) => behandlung === "regulaer" && t.rate > 0),
     problem,
   };

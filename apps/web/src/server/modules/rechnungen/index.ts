@@ -85,6 +85,7 @@ export {
   invoiceVatDate,
   igMinderungVorLieferung,
   invoicePostingMode,
+  korrekturVorStart,
   leistungstag,
   leistungstagDerKette,
   paymentProcedure,
@@ -207,6 +208,7 @@ export {
   korrekturVorStartSchema,
   type KorrekturVorStartInput,
   type StartInHaben,
+  versteuerungDerRechnung,
 } from "./fremdkorrektur-vor-start.ts";
 export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
 export { looksLikePdf } from "./fremdsystem.ts";

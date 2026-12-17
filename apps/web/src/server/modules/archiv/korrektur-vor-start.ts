@@ -5,7 +5,6 @@ import { storeFile } from "../../storage.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { startInHaben } from "../auswertungen/index.ts";
 import { discardOutgoing } from "../belege/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
 import { voranmeldungDesTags } from "../umsatzsteuer/index.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -15,6 +14,7 @@ import {
   korrekturVorStartProblem,
   looksLikePdf,
   rechnungDerKorrektur,
+  versteuerungDerRechnung,
 } from "../rechnungen/index.ts";
 import { archiveFetchedFile } from "./archive.ts";
 
@@ -22,8 +22,8 @@ import { archiveFetchedFile } from "./archive.ts";
  * Storno oder Korrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben, die im alten Programm nicht bezahlt
  * war (#2911): Sie hebt nur die Forderung in den alten Büchern auf und wirkt dort, Haben bucht sie nicht. Das Original
  * gehört trotzdem aufbewahrt (§ 147 AO); Haben legt es unter „Sonstiges“ im Archiv ab, im Jahr der Korrektur. Kommt die
- * Datei aus „Zu übernehmen“, ist der Eintrag danach verworfen, damit sie nicht wieder angeboten wird. Bei Soll mindert die
- * Korrektur die Steuer im Monat ihres Datums; das trägt man von Hand in die Voranmeldung ein, die Notiz erinnert daran.
+ * Datei aus „Zu übernehmen“, ist der Eintrag danach verworfen, damit sie nicht wieder angeboten wird. Bei Soll (im Jahr der
+ * Leistung) mindert die Korrektur die Steuer im Monat ihres Datums; das trägt man von Hand in die Voranmeldung ein, die Notiz erinnert daran.
  */
 
 export async function archiveKorrekturVorStart(
@@ -50,9 +50,9 @@ export async function archiveKorrekturVorStart(
     // Erst der Eintrag (er hält die Kette im Audit-Log), dann die Prüfung: Ein zweites Fenster kann inzwischen gebucht haben
     if (postfach && !(await discardOutgoing(actor, postfach, tx))) throw new InvoiceError("Diese Ausgangsrechnung wartet nicht mehr auf das Übernehmen.");
     const rechnung = await pruefen(tx);
-    // Nur bei Soll und nur mit ausgewiesener Steuer: eine Rechnung nach § 19 hat keine Umsatzsteuer zu mindern
+    // Nur bei Soll im Jahr der Leistung und nur mit ausgewiesener Steuer: eine Rechnung nach § 19 hat keine Umsatzsteuer zu mindern
     const steuer = behandlungDerKorrektur(xml) === "regulaer" && xml.taxes.some((t) => t.tax !== 0);
-    const soll = steuer && (await loadCompany(tx)).versteuerung === "soll";
+    const soll = steuer && (await versteuerungDerRechnung(xml, tx)) === "soll";
     const voranmeldung = soll ? await voranmeldungDesTags(input.issueDate, tx) : null;
     const minderung = !soll
       ? ""

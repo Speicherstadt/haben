@@ -104,6 +104,17 @@ describe("Korrektur zu einer Rechnung vor dem Start prüfen", () => {
         start,
       ),
     ).toMatch(/Steuerkategorie S, E/);
+    // Aus dem Review: Kategorie und Satz gehören zusammen (EN 16931 BR-S-5, BR-Z-5, BR-E-5), die Beträge zur Summe (BR-CO-15)
+    expect(korrekturVorStartProblem(xml({ taxes: [{ rate: 1900, category: "E", base: -2513, tax: -477 }] }), start)).toMatch(/Steuerkategorie E mit 19 %/);
+    expect(korrekturVorStartProblem(xml({ taxes: [{ rate: 1900, category: "Z", base: -2513, tax: -477 }] }), start)).toMatch(/Steuerkategorie Z mit 19 %/);
+    expect(korrekturVorStartProblem(xml({ taxes: [{ rate: 0, category: "E", base: -2990, tax: -100 }], gross: -3090 }), start)).toMatch(
+      /Steuerkategorie E mit 0 % und Steuer/,
+    );
+    expect(korrekturVorStartProblem(xml({ taxes: [{ rate: 0, category: "S", base: -2990, tax: 0 }], gross: -2990 }), start)).toMatch(
+      /Steuerkategorie S mit 0 %/,
+    );
+    expect(korrekturVorStartProblem(xml({ taxes: [{ rate: 1900, category: "S", base: 0, tax: 0 }] }), start)).toMatch(/keine Beträge je Steuersatz/);
+    expect(korrekturVorStartProblem(xml({ gross: -3990 }), start)).toMatch(/Summe der Steuersätze \(-29,90\s€\) passt nicht zum Gesamtbetrag \(-39,90\s€/);
     expect(korrekturVorStartProblem(xml(), start, { number: "SHOP-S-1043", issueDate: "2026-01-08" })).toMatch(/Nummer SHOP-S-1042 statt SHOP-S-1043/);
     expect(korrekturVorStartProblem(xml(), start, { number: "SHOP-S-1042", issueDate: "2026-01-09" })).toMatch(/Datum 2026-01-08 statt 2026-01-09/);
   });
