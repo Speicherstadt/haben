@@ -279,6 +279,8 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
 
   it("nimmt einen Leser, bei dem schon zu viele Aufträge warten, als Störung: Der nächste Versuch kann gelingen", async () => {
     const zeilen = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // Wie im Server kann der Leser aus einer zweiten Kopie des PDF-Bausteins stammen.
+    vi.resetModules();
     const { aufrufe, seiten, scheitern } = zaehlend({ voll: "busy" });
     expect(await seiten.angaben("voll", laden)).toEqual({ ok: false, grund: "ausgelastet" });
     expect(await seiten.bild("voll", laden, 1, 600)).toBe("ausgelastet");

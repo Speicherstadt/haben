@@ -1,5 +1,5 @@
 import { sha256Of } from "@speicherstadt/gobd-kern/dateispeicher";
-import { createPdfReader, PdfError, type PdfReader, type PdfSource } from "@speicherstadt/pdf";
+import { createPdfReader, isPdfError, PdfError, type PdfReader, type PdfSource } from "@speicherstadt/pdf";
 import { SEITEN_HOECHSTENS } from "../lib/belegseiten.ts";
 import { env } from "./env.ts";
 
@@ -47,7 +47,7 @@ export async function mitPdf<T>(pdf: Uint8Array, dauer: number, lesen: (leser: P
   try {
     return await lesen(leser, quelle, signal);
   } catch (error) {
-    if (error instanceof PdfError && error.code === "aborted") throw new PdfError(zeitlimit.aborted ? "timeout" : "closed");
+    if (isPdfError(error) && error.code === "aborted") throw new PdfError(zeitlimit.aborted ? "timeout" : "closed");
     throw error;
   }
 }
