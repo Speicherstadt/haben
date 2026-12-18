@@ -240,7 +240,7 @@ Mit Compose:
 docker compose stop app
 docker compose run --rm restore          # verfügbare Stände anzeigen
 docker compose run --rm restore latest   # oder eine Snapshot-ID
-docker compose start app
+docker compose up -d
 ```
 
 Mit den Quadlets:
@@ -256,6 +256,8 @@ systemctl --user start haben-app
 ```
 
 Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root/.ssh:ro` dazu, bei einem rclone-Ziel `-v ~/haben/rclone.conf:/var/lib/haben-backup/rclone.conf:ro`.
+
+Stammt der Stand aus der Zeit vor einem Wechsel von `STORAGE_ENCRYPTION_KEY`, liegen seine Belege unter dem damaligen Schlüssel. Trag ihn vor dem Einspielen ein, in der `.env` bzw. im Secret `haben-storage-key` wie beim Wechseln unter [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln); sonst startet Haben danach nicht. `docker compose up -d` gibt App und Backup den geänderten Schlüssel, `start` würde die alten Container mit dem alten starten. Zum heutigen Schlüssel kommst du danach wie bei einem Wechsel.
 
 Danach meldest du dich an und prüfst Stichproben, etwa die letzte Rechnung, den letzten Beleg und die Bankumsätze.
 
