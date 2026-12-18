@@ -79,7 +79,11 @@ async function startAppRunningLock(): Promise<() => Promise<void>> {
   const client = postgres(env().DATABASE_URL, {
     max: 1,
     idle_timeout: 0,
-    connect_timeout: 2,
+    // Wie der Pool in db/index.ts (Voreinstellung von postgres.js). Unter Last dauert der Aufbau länger als zwei Sekunden:
+    // Mit zwei Sekunden scheiterte dann der erste Erwerb, der zur Startprüfung gehört, und der Server beendete sich, und
+    // nach einem Abbruch jeder weitere Versuch (#3429). Beim Herunterfahren bricht end({ timeout: 5 }) auch einen
+    // laufenden Aufbau ab.
+    connect_timeout: 30,
     backoff: 1,
     onclose() {
       if (!started || stopped) return;

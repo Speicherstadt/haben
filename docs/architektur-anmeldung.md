@@ -191,7 +191,7 @@ Bestehende Konten ordnet nur der Betreiber zu: `src/server/db/sso-uebernahme.ts`
 
 ### Sperre der laufenden App
 
-SSO-Übernahme und Wiederherstellung des lokalen Inhabers benötigen einen exklusiven Advisory Lock. Die App hält denselben Lock geteilt auf einer eigenen reservierten Verbindung (`server/sso-mode.ts`). Ein [Sitzungslock endet mit der Verbindung](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS). Nach einem Abbruch reserviert Haben eine neue Verbindung und nimmt die Sperre erneut. Bei fehlender Datenbankverbindung folgen weitere Versuche mit Loghinweis. Beim Herunterfahren enden die Versuche und die Sperre wird freigegeben.
+SSO-Übernahme und Wiederherstellung des lokalen Inhabers benötigen einen exklusiven Advisory Lock. Die App hält denselben Lock geteilt auf einer eigenen reservierten Verbindung (`server/sso-mode.ts`). Ein [Sitzungslock endet mit der Verbindung](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS). Wie der Datenbankpool wartet jeder Versuch bis zu 30 Sekunden auf die Verbindung. Der erste gehört zur Startprüfung: Scheitert er, beendet sich der Server. Nach einem Abbruch reserviert Haben eine neue Verbindung und nimmt die Sperre erneut. Bei fehlender Datenbankverbindung folgen weitere Versuche mit Loghinweis. Beim Herunterfahren enden die Versuche und die Sperre wird freigegeben.
 
 ### Tokens und Offline-Rückweg
 
