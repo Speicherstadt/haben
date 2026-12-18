@@ -119,6 +119,5 @@ export {
   DAUERBELEG_ACTOR,
   runDueDauerbelege,
 } from "./dauerbelege-lauf.ts";
-export { runDueTextebene } from "./textebene.ts";
 export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, belegSuche, type Seitentext, schliesseBelegseiten, vorschaubild } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";
