@@ -891,4 +891,41 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect(await laden(false)).toEqual({ abfragen: 0, quellen: 3 });
     expect(await laden(true)).toEqual({ abfragen: 1, quellen: 3 });
   }, 60_000);
+
+  // Review Runde 4, 1 (durch 58ac96e8d): Bei Soll zieht kennzahlenJeKost1 je Gruppe nur noch Buchungen von Zuordnungen und
+  // Kasse ab (istZahlung). Die Voranmeldung zieht bei Soll alle Zahlungen eines Ist-Jahres ab (zahlungsQuellenBeiIst), dazu
+  // gehört auch die Kursdifferenz (Ausbuchung mit `basis` je KOST1, exchangeDifferencePosting). Von Hand: Dezember 2025 (Ist)
+  // Leistung Lehre 500 CHF, PV 500 CHF zum Kurs 1; Februar 2026 (Soll) Zahlung 990 € und Kursdifferenz 10 €: Kz 48 gesamt 0,
+  // je Gruppe 0, Ohne KOST1 0.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Wechsel Ist → Soll (%s): Zahlung mit Kursdifferenz im Februar 2026 auf eine steuerfreie Leistung vom Dezember 2025: in keiner Gruppe Kz 48",
+    async (kr) => {
+      await firma(kr, "ist");
+      const r = await rechnung(
+        "2025-12-05",
+        [
+          { preis: 50_000, satz: 0, kost: "LEHRE" },
+          { preis: 50_000, satz: 0, kost: "PV" },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG", currency: "CHF", exchangeRate: "1" },
+      );
+      await sql`update company set versteuerung = 'soll'`;
+      const zweck = `CHF-Zahlung ${++lauf}`;
+      const csv =
+        `"Girokonto";"DE89 3704 0044 0532 0130 00"\n\n` +
+        `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+        `"10.02.26";"10.02.26";"Gebucht";"Kunde";"Testfirma";"${zweck}";"Eingang";"DE02100100100006820101";"990,00";"";"";""\n`;
+      await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `sonder-${lauf}.csv` }, null);
+      const id = (await sql`select id from bank_transactions where purpose = ${zweck}`)[0]!.id as string;
+      await bank.allocateWithRest(actor, { transactionId: id, target: { kind: "invoice", invoiceId: r.id }, rest: "kursdifferenz" });
+      const feb = { year: 2026, month: 2 };
+      expect([(await figures.computeVatFigures({ year: 2025, month: 12 })).kz48, (await figures.computeVatFigures(feb)).kz48]).toEqual([100_000, 0]);
+      expect((await bericht(feb))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+        ["Photovoltaik", 0],
+        ["Lehrtätigkeit", 0],
+        ["Ohne KOST1", 0],
+      ]);
+    },
+    60_000,
+  );
 });
