@@ -1,4 +1,13 @@
-import { nachKost1, periodRange, STEUERFREI_NACH_LEISTUNG, type Cents, type TaxTreatment, type VatPeriod, type Versteuerung } from "@haben/core";
+import {
+  nachKost1,
+  periodRange,
+  STEUERFREI_NACH_LEISTUNG,
+  type Cents,
+  type Kost1Betrag,
+  type TaxTreatment,
+  type VatPeriod,
+  type Versteuerung,
+} from "@haben/core";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -142,6 +151,25 @@ async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx): Promise
   ];
 }
 
+/** Alle Sätze zusammen: Steuerfreie Umsätze stehen bei 0 % */
+const alleSaetze = async (q: Db | Tx, invoiceId: string, ohneVerrechnung: boolean) =>
+  invoiceId === "" ? [] : [...(await rechnungKost1Gewichte(q, invoiceId, { ohneVerrechnung })).values()].flat();
+
+/**
+ * Die Gewichte, nach denen eine Quelle je KOST1 teilt. Ausbuchungen teilen nach den Erlösen der Rechnung abzüglich der
+ * Verrechnungen, der Umsatz einer Rechnung nach ihren Erlösen allein. Eine gehaltene Minderung folgt den Belegen, die
+ * mindern: ihren eigenen Erlösen (Korrektur oder Storno), vermindert um den Teil, den eine Verrechnung schon zurückgenommen
+ * hat (Erlöse der Rechnung ohne minus mit Verrechnung); dieser Teil hält nichts.
+ */
+async function gewichteDerQuelle(r: RevenueSource, q: Db | Tx): Promise<Kost1Betrag[]> {
+  if (!r.minderndeBelege) return alleSaetze(q, r.invoiceId, r.type === "invoice");
+  const gewichte: Kost1Betrag[] = [];
+  for (const id of r.minderndeBelege) gewichte.push(...(await alleSaetze(q, id, true)));
+  gewichte.push(...(await alleSaetze(q, r.invoiceId, true)));
+  for (const { kost1, betrag } of await alleSaetze(q, r.invoiceId, false)) gewichte.push({ kost1, betrag: -betrag });
+  return gewichte;
+}
+
 /**
  * Der Teil von Kz 43 und 48, den die Voranmeldung zum Journal dazurechnet (`dazu`), je KOST1 (#484): beim Betrieb der KOST1
  * ihrer Rechnung, geteilt nach deren Erlösen je KOST1 (nachKost1, rechnungKost1Gewichte). Der Umsatz einer Rechnung (und
@@ -150,11 +178,10 @@ async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx): Promise
  * Ohne KOST1 an den Erlösen der Rechnung steht der Teil bei `null`.
  */
 export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, Teil>> {
-  const jeRechnung = new Map<string, { ohneVerrechnung: boolean; kz43: Cents; kz48: Cents }>();
+  const jeRechnung = new Map<string, { quelle: RevenueSource; kz43: Cents; kz48: Cents }>();
   for (const r of await neueQuellen(period, versteuerung === "ist", q)) {
-    const ohneVerrechnung = r.type === "invoice";
-    const schluessel = `${ohneVerrechnung ? "1" : "0"}${r.invoiceId}`;
-    const betraege = jeRechnung.get(schluessel) ?? jeRechnung.set(schluessel, { ohneVerrechnung, kz43: 0, kz48: 0 }).get(schluessel)!;
+    const schluessel = `${r.minderndeBelege ? "2" : r.type === "invoice" ? "1" : "0"}${r.invoiceId}`;
+    const betraege = jeRechnung.get(schluessel) ?? jeRechnung.set(schluessel, { quelle: r, kz43: 0, kz48: 0 }).get(schluessel)!;
     const t = teil([r]);
     betraege.kz43 += t.kz43;
     betraege.kz48 += t.kz48;
@@ -165,10 +192,8 @@ export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuer
     t.kz43 += kz43;
     t.kz48 += kz48;
   };
-  for (const [schluessel, { ohneVerrechnung, kz43, kz48 }] of jeRechnung) {
-    const invoiceId = schluessel.slice(1);
-    // Alle Sätze zusammen: Steuerfreie Umsätze stehen bei 0 %
-    const gewichte = invoiceId === "" ? [] : [...(await rechnungKost1Gewichte(q, invoiceId, { ohneVerrechnung })).values()].flat();
+  for (const { quelle, kz43, kz48 } of jeRechnung.values()) {
+    const gewichte = await gewichteDerQuelle(quelle, q);
     for (const { kost1, betrag } of nachKost1(kz43, gewichte)) addiere(kost1, betrag, 0);
     for (const { kost1, betrag } of nachKost1(kz48, gewichte)) addiere(kost1, 0, betrag);
   }

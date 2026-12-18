@@ -47,6 +47,11 @@ export interface RevenueSource {
    * gebuchte Rechnung). Die Quelle steht dann weder unter Kz 87 noch unter Kz 50.
    */
   ohneKennzahl?: boolean;
+  /**
+   * Bei bis zur Rückzahlung gehaltenen Minderungen: die Stornos und Korrekturen der Kette, die mindern. Je KOST1 teilt der
+   * Betrag nach deren Erlösen, nicht nach denen der Rechnung (`invoiceId`, der Anfang der Kette).
+   */
+  minderndeBelege?: string[];
 }
 
 export interface InputTaxSource {

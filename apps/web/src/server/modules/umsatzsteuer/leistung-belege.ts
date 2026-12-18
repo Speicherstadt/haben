@@ -137,9 +137,17 @@ export async function gehalteneMinderungen(
   const result: RevenueSource[] = [];
   for (const r of rechnungen) {
     if (!(await zaehlt(r, taxes))) continue;
+    // Stornos und Korrekturen der Kette mit Kennzeichen: Sie mindern, an ihren Erlösen teilt sich der Betrag je KOST1
+    const mindernde = (
+      await q.execute<{ id: string }>(sql`with recursive kette(id) as (
+        select ${r.id}::uuid
+        union select i.id from invoices i join kette k on i.corrects_id = k.id where i.status = 'final'
+      ) select i.id from invoices i join kette k on k.id = i.id where i.reduction_rule is not null`)
+    ).map((m) => m.id);
     for (const { date, shares } of await verlauf(r, taxes))
       if (date >= start && date < end)
         result.push({
+          minderndeBelege: mindernde,
           type: "invoice",
           date,
           invoiceId: r.id,
