@@ -774,7 +774,7 @@ test("Beleg-Gutschrift: erkannt, ohne zweiten Upload übernommen, Beleg abgelegt
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await expect(page.getByText("Als Gutschrift übernommen")).toBeVisible();
+  await expect(page.getByText("Als Gutschrift übernommen").first()).toBeVisible();
   const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
   try {
     expect(await sql`select number, due_date::text, note from invoices where number = 'PG-2026-0815'`).toEqual([
