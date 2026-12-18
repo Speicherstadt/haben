@@ -201,6 +201,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "steuerberatung.spec.ts",
       "theme-picker.spec.ts",
       "verfahrensdokumentation.spec.ts",
+      "webhooks.spec.ts",
     ],
   },
 };
@@ -236,6 +237,7 @@ const projekte = [
       "keep-alive.spec.ts",
       "langsame-anfrage.spec.ts",
       "beenden.spec.ts",
+      "eigener-server.spec.ts",
       "doku-startseite.spec.ts",
       "datenbankrolle.spec.ts",
       "design-variablen.spec.ts",

@@ -4,6 +4,7 @@ import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./kontenplan.ts"
 import { paidTaxShares, type TaxShare } from "./steueranteile.ts";
 import { STEUERFREI_NACH_LEISTUNG, type TaxTreatment } from "./treatment.ts";
 import { revenueTaxCode, side, vatRate, type PostingLine } from "./posting.ts";
+import { kost1Kennung, kost1Teile, type Kost1JeSatz } from "./steuer-kost1.ts";
 
 /** Zeilen ohne Betrag fallen weg, außer sie tragen eine Bemessungsgrundlage (Anteil ohne Steuer bei Ist) */
 export const mitBetragOderBasis = (line: PostingLine) => line.debit !== 0 || line.credit !== 0 || (line.basis ?? 0) !== 0;
@@ -16,19 +17,33 @@ const IST_MIT_ZAHLUNG: readonly TaxTreatment[] = ["regulaer", ...STEUERFREI_NACH
  * „Umsatzsteuer nicht fällig“ auf „Umsatzsteuer“ mit der Bemessungsgrundlage an der Umsatzsteuerzeile; den Anteil zu 0 %
  * trägt die Forderungszeile mit Steuerschlüssel und Bemessungsgrundlage (#542).
  */
-export function istZahlungsanteil(lines: PostingLine[], shares: TaxShare[], kontenrahmen: Kontenrahmen, treatment: TaxTreatment): void {
+export function istZahlungsanteil(lines: PostingLine[], shares: TaxShare[], kontenrahmen: Kontenrahmen, treatment: TaxTreatment, kost1?: Kost1JeSatz): void {
   const accounts = ACCOUNTS[kontenrahmen];
   const meldet = IST_MIT_ZAHLUNG.includes(treatment);
-  for (const { rate, base, tax } of shares) {
+  for (const [index, share] of shares.entries()) {
+    const { rate, base } = share;
+    const teile = kost1Teile(kost1, share);
     if (rate === 0) {
       const forderung = lines.find((l) => l.account === accounts.forderungen);
-      if (meldet && forderung && base !== 0) Object.assign(forderung, { taxCode: revenueTaxCode(0, treatment), basis: base });
+      if (!meldet || !forderung || base === 0) continue;
+      const code = revenueTaxCode(0, treatment);
+      // Die Forderungszeile behält Schlüssel und Bemessungsgrundlage des Teils ohne KOST1; jeder Teil mit KOST1 trägt seine
+      // eigene Zeile ohne Betrag. So bleiben die Summen je Konto und Schlüssel dieselben wie ohne Kostenstelle.
+      Object.assign(forderung, { taxCode: code, basis: teile.filter((t) => !t.kost1).reduce((s, t) => s + t.base, 0) });
+      for (const teil of teile.filter((t) => t.kost1 && t.base !== 0)) {
+        lines.push({ account: accounts.forderungen, debit: 0, credit: 0, taxCode: code, basis: teil.base, kost1: teil.kost1 });
+      }
       continue;
     }
     const code = revenueTaxCode(rate);
-    if (tax !== 0) lines.push(side(accounts.ustNichtFaellig[vatRate(rate)], tax, true, code));
-    // Gerundet ohne Steuer: eine Umsatzsteuerzeile ohne Betrag, nur mit Steuerschlüssel und Bemessungsgrundlage
-    if (tax !== 0 || (meldet && base !== 0)) lines.push({ ...side(accounts.ust[vatRate(rate)], tax, false, code), ...(meldet ? { basis: base } : {}) });
+    for (const teil of teile) {
+      const kennung = kost1Kennung(teil, teile.length, index);
+      if (teil.tax !== 0) lines.push({ ...side(accounts.ustNichtFaellig[vatRate(rate)], teil.tax, true, code), ...kennung });
+      // Gerundet ohne Steuer: eine Umsatzsteuerzeile ohne Betrag, nur mit Steuerschlüssel und Bemessungsgrundlage
+      if (teil.tax !== 0 || (meldet && teil.base !== 0)) {
+        lines.push({ ...side(accounts.ust[vatRate(rate)], teil.tax, false, code), ...(meldet ? { basis: teil.base } : {}), ...kennung });
+      }
+    }
   }
 }
 
@@ -44,10 +59,11 @@ export function invoicePaymentPosting(
   versteuerung: Versteuerung,
   shares: TaxShare[] = paidTaxShares(totals, paid),
   treatment: TaxTreatment = "regulaer",
+  kost1?: Kost1JeSatz,
 ): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   const lines: PostingLine[] = [side(accounts.bank, paid, true, null), side(accounts.forderungen, paid, false, null)];
-  if (versteuerung === "ist") istZahlungsanteil(lines, shares, kontenrahmen, treatment);
+  if (versteuerung === "ist") istZahlungsanteil(lines, shares, kontenrahmen, treatment, kost1);
   return lines.filter(mitBetragOderBasis);
 }
 
@@ -63,7 +79,10 @@ export function invoiceCashPaymentPosting(
   versteuerung: Versteuerung,
   shares: TaxShare[] = paidTaxShares(totals, paid),
   treatment: TaxTreatment = "regulaer",
+  kost1?: Kost1JeSatz,
 ): PostingLine[] {
   const { bank, kasse } = ACCOUNTS[kontenrahmen];
-  return invoicePaymentPosting(totals, paid, kontenrahmen, versteuerung, shares, treatment).map((l) => (l.account === bank ? { ...l, account: kasse } : l));
+  return invoicePaymentPosting(totals, paid, kontenrahmen, versteuerung, shares, treatment, kost1).map((l) =>
+    l.account === bank ? { ...l, account: kasse } : l,
+  );
 }

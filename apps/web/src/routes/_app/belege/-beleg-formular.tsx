@@ -10,13 +10,13 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { istVorlagegrundlage, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
-import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
+import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
-import { OhnePositionen, VorlageHinweise } from "./-beleg-vorlagegrundlage.tsx";
+import { VorlageHinweise, VorlagePositionen } from "./-beleg-vorlagegrundlage.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
 import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
 import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
@@ -53,7 +53,6 @@ export function DocumentForm({
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
-  const vorlage = istVorlagegrundlage(data.zustand);
   const [ablegenGrund, setAblegenGrund] = useState("");
 
   return (
@@ -76,8 +75,14 @@ export function DocumentForm({
 
       <Belegdaten f={f} data={data} />
 
-      {/* Vorlagegrundlagen haben keine Buchungspositionen: Splits bleiben gespeichert, werden aber ausgeblendet (#3298) */}
-      {vorlage ? <OhnePositionen zustand={data.zustand} doc={data.document} zeilen={data.abschlag} /> : <Positionen f={f} data={data} />}
+      {/* Vorlagegrundlagen: abgelegt ohne Positionen; in Vorlage der Abschlag laut Schreiben und die Positionen eingeklappt zum Korrigieren (#3298, #3386) */}
+      {data.zustand === "abgelegt" || data.zustand === "in_vorlage" ? (
+        <VorlagePositionen zustand={data.zustand} doc={data.document} zeilen={data.abschlag} keinBeleg={data.keinBelegInVorlage}>
+          <Positionen f={f} data={data} />
+        </VorlagePositionen>
+      ) : (
+        <Positionen f={f} data={data} />
+      )}
       {/* Seltenes eingeklappt in einer Karte unter den Positionen, wie in Rechnung und Angebot (#355) */}
       <Accordion>
         <SteuerUndWaehrung f={f} data={data} />
@@ -92,7 +97,8 @@ export function DocumentForm({
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>
-            Vor dem Buchen: {issues.map((issue) => issue.text).join(", ")}.{dirty && " Stand der letzten Speicherung."}
+            Vor dem Buchen: {mitPunkt(issues.map((issue) => issue.text).join(", "))}
+            {dirty && " Stand der letzten Speicherung."}
           </span>
         </div>
       )}

@@ -52,6 +52,7 @@ export {
   runDueFreigaben,
   wartendeVorsteuer,
 } from "./freigabe-faellig.ts";
+export { steuer13bKost1, vorsteuerKost1, vorsteuerkontoGewichte, zwischenkontoGewichte } from "./vorsteuer-kost1.ts";
 export { steuer13bAnteil } from "./steuer13b-anteil.ts";
 export { freigabeAmAusfuehrung, freigabeNachziehen, freigabeStornieren } from "./vorsteuer-freigabe.ts";
 export { belegAusAlterVersion } from "./alte-version.ts";

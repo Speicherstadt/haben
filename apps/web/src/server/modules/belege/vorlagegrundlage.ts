@@ -1,9 +1,10 @@
 import type { Cents } from "@haben/core";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { angekuendigterAbschlagSql, inVorlageSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
-import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, type BelegZustand } from "../../../lib/belegliste.ts";
+import { angekuendigterAbschlagSql, inVorlageSql, keinBelegSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
+import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, VORLAGE_NEU_AUSLESEN_TEXT, type BelegZustand } from "../../../lib/belegliste.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
+import { keinBelegSql as keinBelegFlagSql } from "./kein-beleg.ts";
 import { hatGespeichertePositionen } from "./positionen.ts";
 
 export {
@@ -18,7 +19,7 @@ export {
   vorlagegrundlageText,
 } from "../../db/vorlagegrundlage.ts";
 
-export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS };
+export { ABLEGEN_GRUND, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, VORLAGE_NEU_AUSLESEN_TEXT };
 
 /** „In Vorlage übernommen“ für einen Beleg, für die Detailseite (Muster keinBelegLautKi); auch ein Vertrag („Kein Beleg?“)](#3298) */
 export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
@@ -29,13 +30,25 @@ export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<bool
   return row?.inVorlage ?? false;
 }
 
-/** Hinweis „angekündigter Abschlag“ und abgeleitete Übernahme in einer Abfrage, für die Detailseite (#3298) */
-export async function vorlageHinweiseLautKi(id: string, q: Db | Tx = db): Promise<{ inVorlage: boolean; angekuendigterAbschlag: boolean }> {
+/**
+ * Hinweis „angekündigter Abschlag“, die abgeleitete Übernahme und das Rohflag „keinBeleg“ in einer Abfrage, für die
+ * Detailseite (#3298, #3386). Das Flag zählt auch bei wartender, laufender oder gescheiterter Neuauslesung, wie
+ * `inVorlage`: Die bisherige Auslesung steht noch am Beleg, und eine „Kein Beleg?“-Vorlagegrundlage bleibt gesperrt.
+ */
+export async function vorlageHinweiseLautKi(id: string, q: Db | Tx = db): Promise<{ inVorlage: boolean; angekuendigterAbschlag: boolean; keinBeleg: boolean }> {
   const [row] = await q
-    .select({ inVorlage: inVorlageSql(schema.documents), angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents) })
+    .select({
+      inVorlage: inVorlageSql(schema.documents),
+      angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents),
+      keinBeleg: keinBelegFlagSql(schema.documents, true),
+    })
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
-  return { inVorlage: row?.inVorlage ?? false, angekuendigterAbschlag: row?.angekuendigterAbschlag ?? false };
+  return {
+    inVorlage: row?.inVorlage ?? false,
+    angekuendigterAbschlag: row?.angekuendigterAbschlag ?? false,
+    keinBeleg: row?.keinBeleg ?? false,
+  };
 }
 
 /** Der wirksame Zustand eines Belegs; `abgelegt` geht vor `in_vorlage` (#3298) */
@@ -50,10 +63,12 @@ export async function detailVorlage(
   doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm: Date | null },
   extraction: Record<string, unknown> | null,
 ) {
-  const { inVorlage, angekuendigterAbschlag } = await vorlageHinweiseLautKi(id);
+  const { inVorlage, angekuendigterAbschlag, keinBeleg } = await vorlageHinweiseLautKi(id);
   return {
     inVorlage,
     angekuendigterAbschlag,
+    // Für den Hinweis an einer „Kein Beleg?“-Vorlagegrundlage, die Vorlagegrundlage bleibt und gesperrt ist (#3386)
+    keinBelegInVorlage: inVorlage && keinBeleg,
     zustand: zustandVon(doc, inVorlage),
     vorlagen: await vorlagenZumBeleg(id),
     abschlag: await abschlagZeilen(id, extraction),
@@ -76,9 +91,43 @@ export async function vorlagenZumSha(sha256: string, q: Db | Tx = db): Promise<{
     .orderBy(asc(schema.recurringDocuments.name), asc(schema.recurringDocuments.id));
 }
 
+/**
+ * Sichtcheck vor dem Sperren (#3386): offene Originale, die durch einen Dauerbeleg mit dieser Datei NEU „In Vorlage
+ * übernommen“ würden. Gefragt wird nur, wenn noch keine Vorlage mit derselben Datei besteht (sonst sind die Originale
+ * längst in Vorlage) und das Original offen ist: `status = 'neu'`, an keinem Termin, nicht abgelegt, mit dem Hinweis
+ * „angekündigter Abschlag“ oder „Kein Beleg?“ — auch wenn die Neuauslesung wartet, läuft oder gescheitert ist
+ * (`auchLaufend`, also auch `'fehler'`), denn die bisherige Auslesung steht noch am Beleg.
+ */
+export async function offeneOriginaleZurSha(sha256: string, q: Db | Tx = db): Promise<{ id: string; name: string }[]> {
+  const rows = await q
+    .select({ id: schema.documents.id, supplierName: schema.documents.supplierName, filename: schema.documents.filename })
+    .from(schema.documents)
+    .where(
+      and(
+        eq(schema.documents.status, "neu"),
+        isNull(schema.documents.recurringDocumentId),
+        isNull(schema.documents.abgelegtAm),
+        eq(schema.documents.sha256, sha256),
+        or(angekuendigterAbschlagSql(schema.documents, true), keinBelegSql(schema.documents, true)),
+        sql`not exists (select 1 from recurring_documents vorlage where vorlage.sha256 = ${schema.documents.sha256})`,
+      ),
+    )
+    .orderBy(asc(schema.documents.documentDate), asc(schema.documents.id));
+  return rows.map((row) => ({ id: row.id, name: row.supplierName || row.filename }));
+}
+
 /** Prüft im Transaktionskontext, ob der Beleg abgelegt oder in Vorlage übernommen ist */
 export async function vorlagegrundlageInTx(tx: Tx, id: string): Promise<boolean> {
   const [row] = await tx
+    .select({ treffer: vorlagegrundlageSql(schema.documents) })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  return row?.treffer ?? false;
+}
+
+/** Vorlagegrundlage (abgelegt oder in Vorlage übernommen) für einen Beleg, für den Wächter vor dem Neuauslesen (#3386) */
+export async function vorlagegrundlageLautKi(id: string, q: Db | Tx = db): Promise<boolean> {
+  const [row] = await q
     .select({ treffer: vorlagegrundlageSql(schema.documents) })
     .from(schema.documents)
     .where(eq(schema.documents.id, id));

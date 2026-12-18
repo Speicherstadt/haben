@@ -97,18 +97,11 @@ export const istVorlagegrundlage = (zustand: BelegZustand) => zustand === "abgel
 /** Hinweis am Beleg: Vorlagegrundlagen werden über den Dauerbeleg gebucht, nie selbst (#3298) */
 export const VORLAGE_HINWEIS = "Vorlagegrundlage — wird über den Dauerbeleg gebucht.";
 
-/** Hinweis am gesperrten Buchen-Knopf bei „Abgelegt“ (#3298): ohne Dauerbeleg, nur nicht buchen */
-export const ABGELEGT_HINWEIS = "Abgelegt als kein Buchungsbeleg — wird nicht gebucht.";
-
-/** Titel am gesperrten Buchen-Knopf je Zustand (#3298): nur „In Vorlage übernommen“ hängt am Dauerbeleg */
-export function buchenHinweis(zustand: BelegZustand): string | null {
-  if (zustand === "in_vorlage") return VORLAGE_HINWEIS;
-  if (zustand === "abgelegt") return ABGELEGT_HINWEIS;
-  return null;
-}
-
 /** Meldung der Buchungsreife für eine Vorlagegrundlage (#3298, Entscheidung 4) */
 export const VORLAGE_BUCHEN_TEXT = "Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.";
+
+/** Meldung am gesperrten Menüpunkt und im Server: eine Vorlagegrundlage wird nicht neu ausgelesen (#3386) */
+export const VORLAGE_NEU_AUSLESEN_TEXT = "Eine Vorlagegrundlage wird nicht neu ausgelesen.";
 
 /** Fester Wert in `documents.abgelegt_grund`; ein Freitext des Nutzers wird mit „: “ angehängt (#3298) */
 export const ABLEGEN_GRUND = "kein_buchungsbeleg";
