@@ -25,9 +25,14 @@ fail() {
 }
 q() { psql -X -At -v ON_ERROR_STOP=1 "$@"; }
 [[ "$samples" =~ ^[0-9]{1,4}$ ]] || fail "RESTORE_CHECK_FILES muss eine Zahl bis 9999 sein, ist aber: $samples"
-# Verschlüsselte Belegdateien (STORAGE_ENCRYPTION_KEY): pruefsumme_im_snapshot und die Meldung datei_fehlt
+# Verschlüsselte Belegdateien (STORAGE_ENCRYPTION_KEY): pruefsumme_im_snapshot
 # shellcheck source=belegschluessel
 . "${BASH_SOURCE[0]%/*}/belegschluessel"
+if [ -n "$belegschluessel" ]; then
+  datei_fehlt="fehlt im Snapshot $BACKUP_SNAPSHOT oder lässt sich mit STORAGE_ENCRYPTION_KEY nicht entschlüsseln."
+else
+  datei_fehlt="fehlt im Snapshot $BACKUP_SNAPSHOT. Liegen die Belege verschlüsselt, braucht der Backup-Dienst STORAGE_ENCRYPTION_KEY wie die App."
+fi
 
 [ -f "$dump" ] || fail "Snapshot $snapshot enthält keinen Dump unter haben.sql.gz."
 gunzip -c "$dump" | tail -n 20 | grep "PostgreSQL database dump complete" > /dev/null \
@@ -75,7 +80,10 @@ if [ "$samples" != 0 ] && [ "${#sources[@]}" -gt 0 ]; then
     [ -n "$sha" ] || continue
     # Aus dem Backup gelesen: nur eine Prüfsumme in Hex darf in den Pfad
     [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || fail "Ungültige Prüfsumme im Backup: $sha"
-    actual="$(pruefsumme_im_snapshot "$sha")" || fail "Datei $sha $datei_fehlt"
+    status=0
+    actual="$(pruefsumme_im_snapshot "$sha")" || status=$?
+    [ "$status" != 2 ] || fail "Datei $sha im Snapshot $snapshot ist beschädigt: Ihr GCM-Tag passt nicht, Haben öffnet sie so nicht."
+    [ "$status" = 0 ] || fail "Datei $sha $datei_fehlt"
     [ "$actual" = "$sha" ] || fail "Datei $sha im Snapshot $snapshot hat eine andere Prüfsumme ($actual)."
     checked=$((checked + 1))
   done <<< "$(q -d "$check_db" -c "SELECT sha256 FROM (${union% UNION }) f ORDER BY random() LIMIT $samples")"
