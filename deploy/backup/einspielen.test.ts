@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -76,6 +76,25 @@ describe.skipIf(existsSync("/belege"))("einspielen mit verschlüsselten Belegdat
     ["mitten aus einem Schlüsselwechsel, mit einem der beiden", [X, Y], Y],
   ] satisfies [string, (string | undefined)[], string | undefined][])("geht weiter: %s", async (_, imStand, eingetragen) => {
     const lauf = einspielen(await stand(...imStand), eingetragen);
+    expect(lauf.stderr).toContain(NICHT_SCHREIBBAR);
+  });
+
+  it("geht weiter nach dem Entschlüsseln: leere Ordner des früheren Schlüssels neben unverschlüsselten Dateien, ohne Schlüssel", async () => {
+    // haben dateien-umstellen entfernt die alten Fassungen einzeln (dateiEntfernen), die Ordner enc/<Kennung>/<ab> bleiben
+    const s = await stand(X, undefined);
+    const enc = join(s.wurzel, "belege", "enc");
+    for (const eintrag of readdirSync(enc, { recursive: true, withFileTypes: true })) {
+      if (eintrag.isFile()) rmSync(join(eintrag.parentPath, eintrag.name));
+    }
+    expect(readdirSync(join(enc, id(X))).length).toBeGreaterThan(0);
+    // Die App startet mit diesem Bestand ohne Schlüssel (belegspeicher-start.ts)
+    vi.resetModules();
+    vi.stubEnv("STORAGE_ENCRYPTION_KEY", undefined);
+    const { storageContents } = await import("../../apps/web/src/server/storage.ts");
+    const { belegspeicherPruefen } = await import("../../apps/web/src/server/modules/betrieb/belegspeicher-start.ts");
+    expect(belegspeicherPruefen(await storageContents(), undefined)).toBeNull();
+
+    const lauf = einspielen(s);
     expect(lauf.stderr).toContain(NICHT_SCHREIBBAR);
   });
 
