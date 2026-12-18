@@ -181,6 +181,59 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(JSON.stringify(plan)).toContain("contacts_name_trgm_idx");
   }, 15000);
 
+  it("findet Kontakte, Bankumsätze und Buchungen über die Vergleichsform ohne Punkt („ABC“ findet „A.B.C.“, #3447)", async () => {
+    await sql`insert into contacts (name, kundennummer, is_customer) values ('A.B.C. Energie GmbH', 'K-3447', true)`;
+    const [ba] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;
+    const [bi] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${ba!.id}, 'abc.csv', 'sha-abc-3447', 'csv', 2, 0) returning id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${ba!.id}, ${bi!.id}, '2026-11-14', -4200, 'A.B.C. Strom', 'Abschlag', 'abc-3447-1'),
+             (${ba!.id}, ${bi!.id}, '2026-11-15', -4300, 'Stadtwerke', 'A.B.C. Abschlag', 'abc-3447-2')`;
+    await sql.begin(async (tx) => {
+      const [je] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('2026-11-14', 'A.B.C. Büromaterial', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${je!.id}, '4930', 4200, 0), (${je!.id}, '1200', 0, 4200)`;
+      await tx`update journal_entries set locked_at = now() where id = ${je!.id}`;
+    });
+
+    for (const eingabe of ["ABC", "A.B.C."]) {
+      const treffer = await search.runCommandPaletteSearch(eingabe, "inhaber");
+      expect(
+        treffer.contacts.hits.map((c) => c.name),
+        eingabe,
+      ).toContain("A.B.C. Energie GmbH");
+      expect(treffer.bankTransactions.hits.map((t) => t.counterpartyName).sort(), eingabe).toEqual(["A.B.C. Strom", "Stadtwerke"]);
+      expect(
+        treffer.bookings.hits.map((b) => b.description),
+        eingabe,
+      ).toEqual(["A.B.C. Büromaterial"]);
+    }
+    // Gegenprobe: Diese Eingabe passt weder im Rohtext noch in der Vergleichsform
+    const gegenprobe = await search.runCommandPaletteSearch("ABCX", "inhaber");
+    expect(gegenprobe.contacts.hits).toEqual([]);
+    expect(gegenprobe.bankTransactions.hits).toEqual([]);
+    expect(gegenprobe.bookings.hits).toEqual([]);
+  });
+
+  it("vergleicht eine Eingabe nur aus Satzzeichen wörtlich, ohne LIKE '%%' (#3447)", async () => {
+    const { contactSearchFilter } = await import("../modules/stammdaten/contact-search.ts");
+    const { bankTransactionMatch } = await import("../modules/bank/search.ts");
+    const { bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts");
+    const { suchformMuster } = await import("../db/volltext.ts");
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const dialect = new PgDialect();
+    const abfragen = [
+      dialect.sqlToQuery(contactSearchFilter(".")),
+      dialect.sqlToQuery(bankTransactionMatch(".")),
+      (await bookingEntriesQuery(".", 5)).select.toSQL(),
+    ];
+    for (const { params, sql: text } of abfragen) {
+      expect([text, ...params.map(String)]).not.toContain("%%");
+      expect(params.map(String)).toContain("%.%");
+    }
+    expect(suchformMuster(".")).toBeNull();
+  });
+
   it("findet Belege und Rechnungen über das Datum (14.11.2026)", async () => {
     await sql`insert into documents (supplier_name, invoice_number, filename, mime_type, size, sha256, document_date)
       values ('Datums-Lieferant', 'DT-1', 'dt.pdf', 'application/pdf', 1, 'abc123456', '2026-11-14')`;
@@ -576,7 +629,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche: Indexpläne bei großen
     const query = select.toSQL();
     const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
     const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
-    expect(alle.map((k) => k["Index Name"])).toContain("journal_entries_description_trgm_idx");
+    expect(alle.map((k) => k["Index Name"])).toContain("journal_entries_description_suchform_trgm_idx");
     expect(alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"])).toEqual([]);
   });
 
@@ -615,7 +668,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche: Indexpläne bei großen
     const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
     const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
     expect(alle.map((k) => k["Index Name"])).toEqual(
-      expect.arrayContaining(["bank_transactions_counterparty_name_trgm_idx", "bank_transactions_purpose_trgm_idx"]),
+      expect.arrayContaining(["bank_transactions_counterparty_name_suchform_trgm_idx", "bank_transactions_purpose_suchform_trgm_idx"]),
     );
     expect(alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"])).not.toContain("bank_transactions");
     const treffer = await search.runCommandPaletteSearch("Gegenseite 4711", "inhaber");

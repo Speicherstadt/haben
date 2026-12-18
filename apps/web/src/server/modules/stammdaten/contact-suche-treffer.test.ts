@@ -58,6 +58,20 @@ describe.skipIf(!testDatabaseUrl)("Treffer der Kontaktsuche (#1051, Postgres)", 
     expect(namen((await suche.searchContacts("Nordwerk")).hits)).toEqual(["Nordwerk Software GmbH"]);
   });
 
+  it("findet Kontakte und Ansprechpartner ohne Punkt in der Vergleichsform, auch in der Kontaktliste (#3447)", async () => {
+    const [neu] = await sql`insert into contacts (name, kundennummer, is_customer) values ('A.B.C. Energie GmbH', 'K-3447', true) returning id`;
+    await sql`insert into contact_persons (contact_id, name, email, created_by) values (${neu!.id}, 'L.M. Ansprechpartner', 'lm@example.invalid', ${actor})`;
+    for (const eingabe of ["ABC", "A.B.C."]) {
+      expect(namen((await suche.searchContacts(eingabe)).hits), eingabe).toContain("A.B.C. Energie GmbH");
+      expect(namen(await contacts.listContacts(false, undefined, eingabe)), eingabe).toContain("A.B.C. Energie GmbH");
+    }
+    // Ansprechpartner über die Vergleichsform seines Namens
+    expect(namen((await suche.searchContacts("L.M.")).hits)).toContain("A.B.C. Energie GmbH");
+    expect(namen(await contacts.listContacts(false, undefined, "L.M."))).toContain("A.B.C. Energie GmbH");
+    // Gegenprobe: „ABD“ passt weder im Rohtext noch in der Vergleichsform
+    expect((await suche.searchContacts("ABD")).hits).toEqual([]);
+  });
+
   it("filtert die Kontaktliste über Ansprechpartner, Telefon und PLZ, mit Rolle und auf Wunsch mit archivierten", async () => {
     expect(namen(await contacts.listContacts(false, undefined, "Quellmann"))).toEqual(["Nordwerk Software GmbH", "Rheinpixel GmbH"]);
     expect(namen(await contacts.listContacts(true, undefined, "Quellmann"))).toEqual(["Altbestand KG", "Nordwerk Software GmbH", "Rheinpixel GmbH"]);
