@@ -31,13 +31,13 @@ function externalIdOf(row: PapierkramExportBankRow): string {
 }
 
 /**
- * Bildet Kontoumsätze auf Archivzeilen ab (wie sevDesk → legacy_bank_transactions).
- * Bankverbindungen ohne ID-Spalte liefern nur Name/IBAN, wenn die CSV eine ID hat.
+ * Bildet Kontoumsätze auf Archivzeilen ab (wie sevDesk → legacy_bank_transactions). Ohne ID-Spalte in
+ * Bankverbindungen.csv werden die Konten der Reihe nach den Umsatz-Kennungen zugeordnet, wenn es genauso viele sind.
  */
 export function mapPapierkramBankTransactions(rows: PapierkramExportBankRow[], accounts: PapierkramBankAccount[]): PapierkramBankTransaction[] {
   const byId = new Map(accounts.filter((a) => a.id).map((a) => [a.id, a]));
-  // Ohne ID-Spalte in Bankverbindungen.csv: Die Konten in der Reihenfolge ihrer Kennungen in den Umsätzen zuordnen, wenn
-  // es genauso viele sind (#3026). Sonst bleiben Name und IBAN unbekannt und die Kennung steht als „Konto …“ da.
+  // Annahme ohne ID-Spalte in Bankverbindungen.csv: Die Konten stehen in der Reihenfolge der Kennungen in den Umsätzen
+  // (#3026). Sonst bleiben Name und IBAN unbekannt und die Kennung steht als „Konto …“ da.
   if (byId.size === 0 && accounts.length > 0) {
     const ids = [...new Set(rows.map((r) => r.accountId).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     if (ids.length === accounts.length)
@@ -49,11 +49,11 @@ export function mapPapierkramBankTransactions(rows: PapierkramExportBankRow[], a
   const out: PapierkramBankTransaction[] = [];
   for (const row of rows) {
     if (!row.accountId || !row.date) continue;
-    const basis = externalIdOf(row);
-    const number = (counts.get(basis) ?? 0) + 1;
-    counts.set(basis, number);
+    const base = externalIdOf(row);
+    const number = (counts.get(base) ?? 0) + 1;
+    counts.set(base, number);
     // Gleiche Zeilen in einer Datei bleiben einzeln; die zweite und jede weitere bekommt eine laufende Nummer (#3026)
-    const externalId = number === 1 ? basis : `${basis}-${number}`;
+    const externalId = number === 1 ? base : `${base}-${number}`;
     const account = byId.get(row.accountId);
     const counterIban = normalizeIban(row.counterpartyIban || undefined) ?? null;
     const accountIban = normalizeIban(account?.iban || undefined) ?? null;

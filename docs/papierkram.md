@@ -44,7 +44,7 @@ Typische Ordner (je nach Export `CSV/` oder `CSVs/`; Haben sucht die Dateien rek
 
 **Mehrere Jahre:** Eine ZIP je Geschäftsjahr nacheinander. Kontakte (Nummer/Name), Belege, Aufträge, Mahnungen, Kontoumsätze, Zeiteinträge (Fingerprint) und Artikel (Nummer bzw. Bezeichnung) werden nicht verdoppelt. Zahlungszeilen zu Rechnungen oder Belegen eines früheren Jahres-ZIPs (Zahlung oder Storno im Folgejahr) hängt Haben beim Import an die schon archivierten Belege; der Testlauf warnt nur bezogen auf das aktuelle ZIP.
 
-Das Geschäftsjahr der ZIP unter **Archiv › Originaldateien** kommt aus den Belegdaten im Export; nur ohne Datum aus dem Dateinamen.
+Das Jahr der ZIP unter **Archiv › Originaldateien** kommt für neue Importe aus den Belegdaten im Export, sonst aus den übrigen datierten Zeilen und zuletzt aus dem Dateinamen. Bereits abgelegte ZIPs behalten ihr bisheriges Jahr.
 
 ## CSV-Formate
 
@@ -97,7 +97,9 @@ Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferant
 
 ### Kontoumsätze
 
-Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded` und `cleared`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`. Fehlt dort die ID-Spalte, ordnet Haben die Konten der Reihe nach den Kennungen in den Umsätzen zu, wenn es genauso viele sind. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern; gleiche Zeilen einer Datei bleiben einzeln und die zweite und jede weitere bekommt eine laufende Nummer (`…-2`, `…-3`). Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
+Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded` und `cleared`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`. Fehlt dort die ID-Spalte, ordnet Haben die Konten angenommenerweise in ihrer Zeilenreihenfolge den steigenden Kennungen in den Umsätzen zu, wenn es genauso viele sind.
+
+Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern; gleiche Zeilen einer Datei bleiben einzeln und die zweite und jede weitere bekommt eine laufende Nummer (`…-2`, `…-3`). Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
 
 ### Zeiteinträge {#zeiteintraege}
 

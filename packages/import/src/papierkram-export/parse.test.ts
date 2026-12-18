@@ -141,6 +141,10 @@ describe("Papierkram-Export CSV", () => {
     expect(mapped.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Geschäft", accountIban: "DE89370400440532013000" });
     expect(mapped.find((t) => t.accountId === "4")).toMatchObject({ accountName: "Kasse" });
     expect(mapped.find((t) => t.accountId === "7")).toMatchObject({ accountName: "Rücklage" });
+
+    const zuWenigeKonten = readBankverbindungenCsv(strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "Kasse;"].join("\n")));
+    const ohneZuordnung = mapPapierkramBankTransactions(rows, zuWenigeKonten);
+    expect(ohneZuordnung.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Konto 1", accountIban: null });
   });
 
   it("bestimmt das Geschäftsjahr aus den Belegdaten, auch bei Ordner CSV/ (#3026)", () => {
@@ -159,6 +163,36 @@ describe("Papierkram-Export CSV", () => {
       }),
     );
     expect(papierkramExportYear(preview)).toBe(2025);
+  });
+
+  it("nimmt bei mehreren Belegjahren das häufigste (#3026)", () => {
+    const kopf =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const zeile = (nummer: string, datum: string) =>
+      `${nummer};;Muster Consulting;Deutschland;;10001;${datum};${datum};Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;`;
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": strToU8([kopf, zeile("R-1", "15.11.2024"), zeile("R-2", "15.11.2025"), zeile("R-3", "20.11.2025")].join("\n")),
+        "CSV/Belege.csv": strToU8(BELEG_KOPF),
+        "CSV/Zahlungseingänge.csv": OHNE_ZAHLUNGEN,
+      }),
+    );
+    expect(papierkramExportYear(preview)).toBe(2025);
+  });
+
+  it("nimmt ohne Belege das Jahr der übrigen datierten Zeilen (#3026)", () => {
+    const kopf =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": strToU8(kopf),
+        "CSV/Belege.csv": strToU8(BELEG_KOPF),
+        "CSV/Zahlungseingänge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\nZahlung;10001;R-1;;2024-03-20;10,00\n"),
+      }),
+    );
+    expect(papierkramExportYear(preview)).toBe(2024);
   });
 
   it("nimmt ohne Buchungsdatum die Valuta und lässt Zeilen ohne beides aus (#3231)", () => {
