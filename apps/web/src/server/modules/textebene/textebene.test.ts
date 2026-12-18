@@ -75,6 +75,29 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     expect(writeFile).not.toHaveBeenCalled();
   });
 
+  it("liest eine ältere Fremdrechnung, wenn die neueste am Leser scheitert, und das Umzugsarchiv erst danach", async () => {
+    const { invoiceIdsByText } = await import("../rechnungen/index.ts");
+    const aelter = await storage.storeFile(textPdf([text("Aeltere")]));
+    const neuer = await storage.storeFile(textPdf([text("Neueste")]));
+    const [alt, neu] = await sql`insert into invoices (issue_date, due_date, pdf_sha256, created_at)
+      values ('2026-01-10', '2026-01-24', ${aelter}, '2026-01-10'),
+             ('2026-01-11', '2026-01-25', ${neuer}, '2026-01-11') returning id`;
+    await sql`update invoices set status = 'final', number = id::text, locked_at = now(), external_source = 'fremdsystem', external_id = id::text`;
+
+    // Auch ein abgebrochener Leseversuch zählt zum Stapel. Das Archiv bleibt für den zweiten Lauf.
+    await umzug([{ pdf: textPdf([text("Archiv")]), ziel: "beleg" }]);
+    const lesen = vi.spyOn(pdfLeser().leser, "pageText").mockRejectedValueOnce(new PdfError("crashed"));
+    try {
+      expect(await textebene.runDueTextebene(undefined, { jeLauf: 2, dauerMs: 60_000 })).toEqual({ ausgelesen: 1, ohneDatei: 0, lesefehler: true });
+    } finally {
+      lesen.mockRestore();
+    }
+    expect(await invoiceIdsByText("Aeltere", { includeDrafts: false })).toEqual([alt!.id]);
+    expect(await sql`select invoice_id from file_texts`).toEqual([{ invoice_id: alt!.id }]);
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 0, lesefehler: false });
+    expect(await invoiceIdsByText("Neueste", { includeDrafts: false })).toEqual([neu!.id]);
+  });
+
   it("holt ein vorübergehend fehlendes Original nach und liest andere Fremdrechnungen sofort", async () => {
     const original = textPdf([text("Fehlendes Original")]);
     const sha = storage.sha256Of(original);
@@ -176,8 +199,9 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     expect(await eintraege()).toHaveLength(3);
   });
 
-  it("lässt bei einem Leserausfall alles offen und einen Beleg ohne Datei für den nächsten Lauf", async () => {
+  it("hört beim Ausfall des Lesers auf, lässt alles offen und einen Beleg ohne Datei für den nächsten Lauf", async () => {
     await beleg(textPdf([text("Offen")]));
+    await beleg(textPdf([text("Auch offen")]));
     const lesen = vi.spyOn(pdfLeser().leser, "pageText").mockRejectedValueOnce(new PdfError("busy"));
     try {
       expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, lesefehler: true });
@@ -186,8 +210,8 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
       lesen.mockRestore();
     }
     await sql`insert into documents (supplier_name, filename, mime_type, size, sha256) values ('', 'weg.pdf', 'application/pdf', 1, ${"0".repeat(64)})`;
-    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 1, ohneDatei: 1, lesefehler: false });
-    expect(await eintraege()).toHaveLength(1);
+    expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 2, ohneDatei: 1, lesefehler: false });
+    expect(await eintraege()).toHaveLength(2);
   });
 
   it("Text aus der Textebene geht einer anderen Herkunft vor, ein Scan überschreibt sie nie", async () => {
