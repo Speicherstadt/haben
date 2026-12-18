@@ -56,7 +56,7 @@ const beleg = (extra: Record<string, unknown>) =>
 const zeichne = (doc: unknown) =>
   renderToStaticMarkup(
     createElement(BelegTabelle, {
-      belege: [doc],
+      belege: [doc] as never,
       dir: "ab",
       kontenrahmen: "SKR03",
       auslesung: null,
