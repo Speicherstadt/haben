@@ -218,6 +218,13 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await kategorie.press("Enter");
   await expect(kategorie).toHaveValue(kategorieName("verpackung"));
   await waehleKategorie(kategorie, "ausgangsfrachten");
+  // Bezugsnebenkosten (#3374): „Eingangsfracht“ steht nicht im Namen und findet doch die Fracht beim Wareneinkauf
+  await kategorie.fill("eingangsfracht");
+  await expect(trefferliste(page).getByRole("option")).toHaveText([
+    /^Bezugsnebenkosten \(Fracht und Versand beim Wareneinkauf\) \([0-9]{4}\)\s*Waren und Fremdleistungen$/,
+  ]);
+  await kategorie.press("Enter");
+  await expect(kategorie).toHaveValue(kategorieName("bezugsnebenkosten"));
   // Entsorgung (#3301) über ein Stichwort, unter „Sonstiges“
   await kategorie.fill("müll");
   await expect(trefferliste(page).getByRole("option")).toHaveText([/^Entsorgung \([0-9]{4}\)\s*Sonstiges$/]);

@@ -83,6 +83,8 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   beratung: "beratung",
   buchfuehrung: "beratung",
   wareneinkauf: "waren",
+  // Anlage EÜR: „Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten“ (#3374)
+  bezugsnebenkosten: "waren",
   fremdleistung: "fremdleistungen",
   geldverkehr: "uebrige",
   kfzBetrieb: "kfzSonstige",
