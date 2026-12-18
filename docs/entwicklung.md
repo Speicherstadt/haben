@@ -679,7 +679,7 @@ Die Variable `EXTENSION_STORES` des Repositorys nennt die Stores, etwa `chrome f
 
 Die Secrets liegen unter denen des Repositorys, nicht im Environment `release`: `browser-extension-stores.yml` läuft in keinem Environment. Jeder mit Schreibrecht käme über einen eigenen Workflow an sie heran, und die Schlüssel gelten für das ganze Konto beim jeweiligen Store, nicht nur für diese Erweiterung.
 
-Eine vorhandene Version erneut hochladen, etwa nach einer Ablehnung: Actions › *Erweiterung in die Stores* auf dem Tag starten und die Stores anhaken, oder `gh workflow run erweiterung-stores.yml --ref v0.20.0 -f firefox=true`.
+Eine vorhandene Version erneut hochladen, etwa nach einer Ablehnung: Actions › *Erweiterung in die Stores* auf dem Tag starten und die Stores anhaken, oder `gh workflow run erweiterung-stores.yml --ref v<Version> -f firefox=true`.
 
 ### Release Candidates
 
