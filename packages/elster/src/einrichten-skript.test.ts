@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SKRIPT = resolve(import.meta.dirname, "../../../deploy/eric-x86_64/einrichten.sh");
@@ -32,11 +32,14 @@ echo "qemu-x86_64 version 9.2.0"
 `;
 
 /**
- * chroot-Ersatz ohne Wechsel der Wurzel: hält fest, was im Verzeichnis liegt, und startet das Programm daraus. Mit
- * $FAKE_STATE/dynamisch scheitert der Start wie bei einem Programm, dessen Lader im chroot fehlt (Meldung von coreutils).
+ * chroot-Ersatz ohne Wechsel der Wurzel: hält fest, wo die Wurzel liegt und was darin ist, und startet das Programm
+ * daraus. Der Start scheitert wie bei coreutils mit $FAKE_STATE/dynamisch, als fehlte der Lader (ENOENT, Exit 127), und
+ * mit $FAKE_STATE/noexec, als läge die Wurzel auf einem Dateisystem mit noexec (EACCES, Exit 126).
  */
 const FAKE_CHROOT = `#!/bin/sh
+printf '%s\\n' "$1" >"$FAKE_STATE/chroot-wurzel"
 ls -A "$1" >"$FAKE_STATE/chroot-inhalt"
+if [ -f "$FAKE_STATE/noexec" ]; then echo "chroot: failed to run command '$2': Permission denied" >&2; exit 126; fi
 if [ -f "$FAKE_STATE/dynamisch" ]; then echo "chroot: failed to run command '$2': No such file or directory" >&2; exit 127; fi
 wurzel=$1
 shift
@@ -50,18 +53,24 @@ if [ -f "$FAKE_STATE/uid" ]; then cat "$FAKE_STATE/uid"; else echo 0; fi
 
 let dir: string;
 
-function einrichten(): { status: number | null; stderr: string } {
-  const result = spawnSync("sh", [SKRIPT, "9.9.9", join(dir, "ziel")], {
-    env: { PATH: `${join(dir, "bin")}:/usr/bin:/bin`, FAKE_STATE: dir, QEMU: join(dir, "bin", "qemu-x86_64"), TMPDIR: join(dir, "tmp") },
+/** PATH ersetzbar; TMPDIR zeigt in das Testverzeichnis, damit eine Prüfung dort auffiele (das Skript soll es meiden) */
+function einrichten(path = `${join(dir, "bin")}:/usr/bin:/bin`): { status: number | null; stderr: string } {
+  const result = spawnSync("/bin/sh", [SKRIPT, "9.9.9", join(dir, "ziel")], {
+    env: { PATH: path, FAKE_STATE: dir, QEMU: join(dir, "bin", "qemu-x86_64"), TMPDIR: join(dir, "tmp") },
     encoding: "utf8",
   });
   return { status: result.status, stderr: result.stderr };
 }
 
+/** Ziel und Prüfverzeichnisse daneben */
+function neben(): string[] {
+  return readdirSync(dir).filter((name) => name.startsWith("ziel"));
+}
+
 /** Abgebrochen, bevor ein Image geladen oder etwas angelegt wurde */
 function nichtsAngefasst() {
   expect(readFileSync(join(dir, "tag"), "utf8")).toBe("sha256:arm64");
-  expect(existsSync(join(dir, "ziel"))).toBe(false);
+  expect(neben()).toEqual([]);
   expect(readdirSync(join(dir, "tmp"))).toEqual([]);
 }
 
@@ -104,12 +113,53 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
   });
 
-  it("startet QEMU zur Prüfung allein in einem leeren chroot und räumt ihn danach weg", () => {
+  it("startet QEMU zur Prüfung allein in einem leeren chroot neben dem Ziel, nicht in TMPDIR, und räumt ihn weg", () => {
     const { status } = einrichten();
 
     expect(status).toBe(0);
     expect(readFileSync(join(dir, "chroot-inhalt"), "utf8")).toBe("qemu-x86_64\n");
+    const wurzel = readFileSync(join(dir, "chroot-wurzel"), "utf8").trimEnd();
+    expect(dirname(wurzel)).toBe(dir);
+    expect(basename(wurzel)).toMatch(/^ziel\.qemu-probe\.\w{6}$/);
+    expect(neben()).toEqual(["ziel"]);
     expect(readdirSync(join(dir, "tmp"))).toEqual([]);
+  });
+
+  it("räumt das Prüfverzeichnis auch weg, wenn das Kopieren von QEMU scheitert", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    // cp wie bei vollem Dateisystem: Teil der Datei geschrieben, dann ENOSPC (Meldung von coreutils)
+    writeFileSync(join(dir, "bin", "cp"), '#!/bin/sh\nhead -c 4 "$1" >"$2"\necho "cp: write error: No space left on device" >&2\nexit 1\n');
+    chmodSync(join(dir, "bin", "cp"), 0o755);
+
+    const { status } = einrichten();
+
+    expect(status).toBe(1);
+    nichtsAngefasst();
+  });
+
+  it("hält ein QEMU, das neben dem Ziel nicht ausführbar ist (noexec), nicht für dynamisch gebaut", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    writeFileSync(join(dir, "noexec"), "");
+
+    const { status, stderr } = einrichten();
+
+    expect(status).toBe(1);
+    expect(stderr).toBe(
+      `Fehler: ${join(dir, "bin", "qemu-x86_64")} startet in ${dir} nicht (chroot: failed to run command '/qemu-x86_64': Permission denied); dort muss es ausführbar sein, ohne noexec\n`,
+    );
+    nichtsAngefasst();
+  });
+
+  it("verlangt chroot im PATH, statt QEMU für dynamisch gebaut zu halten", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    rmSync(join(dir, "bin", "chroot"));
+
+    // Nur die Nachbauten: /usr/sbin, wo chroot meist liegt, fehlt wie nach su ohne „-“
+    const { status, stderr } = einrichten(join(dir, "bin"));
+
+    expect(status).toBe(1);
+    expect(stderr).toBe("Fehler: chroot nicht gefunden; mit sudo aufrufen, sonst fehlt /usr/sbin im PATH\n");
+    nichtsAngefasst();
   });
 
   it("bricht vor dem Pull ab, wenn QEMU ohne die Bibliotheken des Hosts nicht startet", () => {
