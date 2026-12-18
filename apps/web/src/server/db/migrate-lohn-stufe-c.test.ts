@@ -116,7 +116,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
   it("erhält PDF, Lohnkonto, Buchung, Entwurf, Siegel und Audit-Kette ohne Befund", async () => {
     expect(vorher.buchungen).toHaveLength(1);
     expect(vorher.siegel.map((s) => s.table_name)).toEqual(expect.arrayContaining(["payslips", "journal_entries"]));
-    // 0519 legt für documents Format 3 (#3298), 0531 für invoices Format 4 (#2521) und 0534 für vat_returns Format 3 (#3407)
+    // 0519 legt für documents Format 3 (#3298), 0531 für invoices Format 4 (#2521) und 0535 für vat_returns Format 3 (#3407)
     // an und schreibt das als system:migration ins Audit-Log. Der Bestand bleibt gleich, die Kette davor auch; dazu kommen
     // genau diese drei Einträge.
     const nachher = await stand();
