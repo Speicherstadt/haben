@@ -46,6 +46,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | 4288 | Miete/Nebenkosten häusliches Arbeitszimmer | Arbeitszimmer, eigene Zeile der Anlage EÜR, siehe unten |
 | 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege.md#kategorien)) |
 | 4670 | Öffentliche Verkehrsmittel | Reisekosten: Fahrten |
+| 3800, 5800 | | Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf) |
 | 4710, 6710 | | Verpackungsmaterial |
 | 4730, 6740 | | Ausgangsfrachten (Versand an Kunden) |
 | 4806 | Hosting | Hosting und IT-Dienste |
