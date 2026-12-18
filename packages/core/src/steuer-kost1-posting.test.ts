@@ -144,6 +144,25 @@ describe("documentPosting: die KOST1 der Kontierung an den Steuerzeilen", () => 
     ]);
   });
 
+  it("§ 13b und Erwerb mit Privatanteil: die Entnahme trägt keine KOST, nur Aufwand und Steuerzeilen (Review #3380)", () => {
+    const rc = { ...totalsFromTaxes([{ rate: 1900, base: 10_000, tax: 1_900 }]), gross: 10_000 };
+    for (const [kontenrahmen, entnahme] of [
+      ["SKR03", "1800"],
+      ["SKR04", "2100"],
+    ] as const) {
+      for (const art of ["eu", "ig_erwerb"] as const) {
+        const lines = documentPosting(rc, "software", kontenrahmen, "einzelunternehmen", "bank", true, undefined, 30, art, false, false, kost);
+        // 30 % von 100,00 € netto mit Steuerschlüssel auf der Entnahme, dazu 30 % der Steuer ohne Schlüssel
+        const privat = lines.filter((l) => l.account === entnahme);
+        expect(privat.map((l) => l.debit).sort((x, y) => x - y)).toEqual([570, 3_000]);
+        expect(privat.map((l) => [l.kost1 ?? null, l.kost2 ?? null])).toEqual([
+          [null, null],
+          [null, null],
+        ]);
+      }
+    }
+  });
+
   it("§ 13b geparkt: die Parkkonten tragen KOST1", () => {
     const rc = totalsFromTaxes([{ rate: 1900, base: 10_000, tax: 1_900 }]);
     const geparkt = documentPosting({ ...rc, gross: 10_000 }, "software", "SKR03", "einzelunternehmen", "bank", true, undefined, 0, "eu", false, true, kost);
