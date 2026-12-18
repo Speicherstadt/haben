@@ -394,7 +394,7 @@ Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betri
 
 Der Schalter **Umsatzsteuer** neben **Ergebnis** zeigt für einen Monat oder ein Quartal wie in der [Voranmeldung](umsatzsteuer.md) Umsatzsteuer, Vorsteuer und Zahllast je Betrieb. Ein Klick auf **n Kennzahlen** öffnet Bemessung und Steuer je Kennzahl, der Name des Betriebs führt zu seinen Buchungen im Ergebnis (bei einem Quartal für das ganze Jahr). Die Steuer folgt der KOST1 der Erlös- und Aufwandszeilen, bei Ist-Versteuerung der Zahlung.
 
-Kz 43 und 48, die bei Ist und Soll im Zeitraum der Leistung zählen, folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1. Eine spätere Verrechnung ändert den Monat der Leistung nicht; eine Korrektur zählt mit ihren eigenen Zeilen in ihrem Zeitraum. Was bei einer bezahlten Rechnung bis zur Rückzahlung gehalten wird, folgt der KOST1 der Korrektur oder des Stornos, die mindern.
+Kz 43 und 48, die bei Ist und Soll im Zeitraum der Leistung zählen, folgen der KOST1 der Rechnung, geteilt nach deren Erlösen je KOST1. Eine spätere Verrechnung ändert den Monat der Leistung nicht; eine Korrektur zählt mit ihren eigenen Zeilen in ihrem Zeitraum. Was bei einer bezahlten Rechnung bis zur Rückzahlung gehalten wird, folgt der KOST1 der Korrektur oder des Stornos, die mindern. Sind mehrere Korrekturen gleichzeitig gehalten und wird nur eine erstattet, sinkt der gehaltene Betrag je Betrieb im Verhältnis seiner Teile, nicht nach der erstatteten Korrektur; die Summe bleibt die Voranmeldung.
 
 Alle Gruppen ergeben zusammen die Kennzahlen der Voranmeldung, wie gebucht; darunter stehen die Rundung auf volle Euro, im letzten Zeitraum des Jahres die Sondervorauszahlung (Kz 39) und Kz 83.
 
