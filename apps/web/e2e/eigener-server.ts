@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { serverEnvironment } from "./server-env.ts";
 
 /** Ein zweiter, vom Test selbst gestarteter Server (beenden.spec.ts, langsame-anfrage.spec.ts, firmen-server.ts) */
@@ -49,6 +50,16 @@ export function starteEigenenServer(
     ausgabe += teil.toString();
   });
   return { prozess, stdout: () => stdout, ausgabe: () => ausgabe };
+}
+
+/** Ein Port, auf dem gerade niemand lauscht */
+export async function freierPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const adresse = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  if (!adresse || typeof adresse === "string") throw new Error("kein Port");
+  return adresse.port;
 }
 
 export function beendet(prozess: ChildProcess): boolean {

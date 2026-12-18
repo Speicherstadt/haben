@@ -166,11 +166,12 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
       const started = startPlugin(nitroApp);
       const { default: middleware } = await import("../app-lock-middleware.ts");
       const request = (middleware as unknown as (event: unknown) => Promise<Response | undefined>)({});
-      await expect
-        .poll(async () => (await database`select 1 from pg_locks where locktype = 'advisory' and not granted and mode = 'ShareLock'`).length, {
-          timeout: 5_000,
-        })
-        .toBe(1);
+      // Nur in der eigenen Datenbank: Andere Worker warten womöglich gerade auch auf ihre Sperre
+      const waiting = () => database`
+        select 1 from pg_locks where locktype = 'advisory' and not granted and mode = 'ShareLock'
+        and database = (select oid from pg_database where datname = current_database())
+        and classid = ${Math.floor(APP_RUNNING_LOCK / 2 ** 32)}::oid and objid = ${APP_RUNNING_LOCK % 2 ** 32}::oid and objsubid = 1`;
+      await expect.poll(async () => (await waiting()).length, { timeout: 5_000 }).toBe(1);
       // SIGTERM
       const start = Date.now();
       for (const hook of closeHooks.slice()) await hook();

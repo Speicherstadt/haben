@@ -1,7 +1,7 @@
 import net, { type Server, type Socket } from "node:net";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { appLockPid, slowHandshakeProxy, viaProxy } from "./test-app-lock.ts";
+import { appLockPid, lockQueryDroppingProxy, slowHandshakeProxy, viaProxy } from "./test-app-lock.ts";
 import { setupTestDb, testDatabaseUrl } from "./test-db.ts";
 
 const target = vi.hoisted(() => ({ url: "" }));
@@ -82,6 +82,27 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
       await expect.poll(() => hanging.every((socket) => socket.destroyed), { timeout: 1_000, interval: 50 }).toBe(true);
     } finally {
       if (!stopped) await lock.release();
+    }
+  }, 20_000);
+
+  // Ist die Abfrage der Sperre beim Herunterfahren noch unterwegs, trifft sie der Abbruch nicht; ihre Antwort käme erst mit
+  // dem Ende eines Befehls, der die Sperre exklusiv hält. Darauf wartet das Herunterfahren nicht (#3433).
+  it("gibt beim Herunterfahren einen Erwerb sofort auf, dessen Abfrage noch unterwegs ist", async () => {
+    const dropped = { lockQuery: false };
+    const dropping = await lockQueryDroppingProxy(new URL(testDatabaseUrl!), sockets, () => (dropped.lockQuery = true));
+    target.url = viaProxy(testDatabaseUrl!, dropping);
+    const { holdAppRunningLock } = await import("./sso-mode.ts");
+    const lock = holdAppRunningLock();
+    try {
+      await expect.poll(() => dropped.lockQuery, { timeout: 5_000 }).toBe(true);
+      const start = Date.now();
+      await lock.release();
+      expect(Date.now() - start).toBeLessThan(1_000);
+      await expect(lock.held).rejects.toThrow();
+    } finally {
+      await lock.release();
+      target.url = viaProxy(testDatabaseUrl!, proxy);
+      await new Promise((r) => dropping.close(r));
     }
   }, 20_000);
 });

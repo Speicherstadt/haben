@@ -70,8 +70,11 @@ export type AppRunningLock = {
   release: () => Promise<void>;
 };
 
-/** Die angeforderte Sperre; im Dev-Server dieselbe für alle Läufe des Plugins, die das Neuladen auslöst (#2291) */
-const appLock: { current?: AppRunningLock } = keepAcrossReloads(import.meta.hot, "appRunningLock", () => ({}));
+/**
+ * Die angeforderte Sperre und, bis zu ihrem Erwerb, das erste SIGTERM oder SIGINT; im Dev-Server dieselben für alle
+ * Läufe des Plugins, die das Neuladen auslöst (#2291)
+ */
+const appLock: { current?: AppRunningLock; signal?: Promise<never> } = keepAcrossReloads(import.meta.hot, "appRunningLock", () => ({}));
 
 /**
  * Hält den geteilten Sitzungslock auch nach einem Verbindungsabbruch bis zur Freigabe. Einmal je Bundle: Bis zur Freigabe
@@ -80,8 +83,12 @@ const appLock: { current?: AppRunningLock } = keepAcrossReloads(import.meta.hot,
 export function holdAppRunningLock(): AppRunningLock {
   if (appLock.current) return appLock.current;
   const started = startAppRunningLock();
+  const signal = shutdownSignal();
   const forget = () => {
-    if (appLock.current === lock) appLock.current = undefined;
+    signal.stopListening();
+    if (appLock.current !== lock) return;
+    appLock.current = undefined;
+    appLock.signal = undefined;
   };
   const lock: AppRunningLock = {
     held: started.held,
@@ -90,19 +97,48 @@ export function holdAppRunningLock(): AppRunningLock {
       return started.release();
     },
   };
-  started.held.catch(forget);
+  started.held.then(signal.stopListening, forget);
   appLock.current = lock;
+  appLock.signal = signal.received;
   return lock;
+}
+
+const SHUTDOWN_SIGNALS = ["SIGTERM", "SIGINT"] as const;
+
+/**
+ * Abgelehnt beim ersten SIGTERM oder SIGINT, bis `stopListening`. srvx wartet beim Herunterfahren bis zu 5 Sekunden auf
+ * laufende Anfragen; erst danach ruft Nitro die close-Hooks (`setupCloseHooks`, Nitro 3.0.260903-beta), deren letzter den
+ * Erwerb abbricht. Anfragen, die noch auf die Sperre warten, sollen das Herunterfahren nicht so lange aufhalten (#3433).
+ */
+function shutdownSignal(): { received: Promise<never>; stopListening: () => void } {
+  const settle: { reject?: (error: Error) => void } = {};
+  const received = new Promise<never>((_, reject) => (settle.reject = reject));
+  received.catch(() => {});
+  const stopListening = () => {
+    for (const name of SHUTDOWN_SIGNALS) process.off(name, onSignal);
+  };
+  function onSignal(name: NodeJS.Signals) {
+    settle.reject?.(new Error(`${name} vor dem Erwerb der App-Sperre`));
+    // Hört sonst niemand (srvx meldet sich mit CI oder TEST nicht an), beendet das Signal den Prozess wie ohne diesen Zuhörer
+    if (process.listenerCount(name) > 1) return;
+    stopListening();
+    process.kill(process.pid, name);
+  }
+  for (const name of SHUTDOWN_SIGNALS) process.on(name, onSignal);
+  return { received, stopListening };
 }
 
 /**
  * Für jede Anfrage (app-lock-middleware.ts): true, sobald die App die Sperre hält; false, wenn keine angefordert ist,
- * der erste Erwerb scheiterte oder die Freigabe ihm zuvorkam (#3433). Nach einem Abbruch der Verbindung bleibt es true.
+ * der erste Erwerb scheiterte, die Freigabe oder SIGTERM oder SIGINT ihm zuvorkam (#3433). Nach einem Abbruch der
+ * Verbindung bleibt es true.
  */
 export async function appRunningLockHeld(): Promise<boolean> {
-  if (!appLock.current) return false;
+  const { current, signal } = appLock;
+  if (!current) return false;
   try {
-    await appLock.current.held;
+    // Ist die Sperre schon erworben, gewinnt held auch gegen ein späteres Signal: Es steht zuerst in der Liste
+    await Promise.race([current.held, signal]);
     return true;
   } catch {
     return false;
@@ -190,9 +226,13 @@ function startAppRunningLock(): AppRunningLock {
     reserved?.release();
     reserved = undefined;
     // Wartet der Erwerb auf einen Befehl, endet er erst mit dessen Transaktion. Ein geschlossener Socket fällt der
-    // wartenden Sitzung nicht auf, sie bliebe so lange in der Warteschlange der Sperre: deshalb die Abfrage abbrechen.
-    await waiting?.cancel().catch(() => {});
-    await client.end({ timeout: 5 });
+    // wartenden Sitzung nicht auf, sie bliebe so lange in der Warteschlange der Sperre (`client_connection_check_interval`,
+    // Standard 0: https://www.postgresql.org/docs/current/runtime-config-connection.html): deshalb die Abfrage abbrechen.
+    // Auf ihre Antwort nicht warten: Ist sie noch unterwegs, kam der Abbruch vor ihr an, und sie wartete bis zum Ende des
+    // Befehls.
+    const pending = waiting;
+    await pending?.cancel().catch(() => {});
+    await client.end({ timeout: pending ? 0 : 5 });
     await held.catch(() => {});
     await recovering;
   }

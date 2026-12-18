@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { ChildProcess } from "node:child_process";
+import type { Socket } from "node:net";
+import { lockQueryDroppingProxy, viaProxy } from "../src/server/test-app-lock.ts";
 import { appDatabaseUrlFuer } from "./durchlaeufe.ts";
-import { beendet, type EigenerServer, starteEigenenServer, warteAufServer } from "./eigener-server.ts";
+import { beendet, type EigenerServer, freierPort, starteEigenenServer, warteAufServer } from "./eigener-server.ts";
 
 /*
  * Der gebaute Server muss sich auf SIGTERM selbst beenden. podman stop und docker stop warten zehn Sekunden
@@ -55,4 +57,33 @@ test("beendet sich auf SIGTERM, auch mit offenen Verbindungen zur Datenbank", as
 
   server.prozess.kill("SIGTERM");
   expect(await exited(server.prozess, MAX_EXIT_MS), server.ausgabe()).toBe(true);
+});
+
+// Anfragen warten beim Start auf die Sperre der laufenden App. srvx wartet beim Herunterfahren bis zu 5 Sekunden auf
+// laufende Anfragen; wartende sollen es nicht aufhalten, sondern gleich 503 bekommen (#3433).
+test("beendet sich auf SIGTERM ohne Verzögerung, auch wenn Anfragen noch auf die Sperre warten (#3433)", async () => {
+  const datenbank = appDatabaseUrlFuer(undefined, "beenden-wartend");
+  const sockets: Socket[] = [];
+  const sperre = { abgefragt: false };
+  // Verschluckt die Abfrage der Sperre: Der Server wartet beim Start auf sie, bis er beendet wird
+  const proxy = await lockQueryDroppingProxy(new URL(datenbank), sockets, () => (sperre.abgefragt = true));
+  const wartendPort = await freierPort();
+  const wartend = starteEigenenServer(command!, { port: wartendPort, datenbank: viaProxy(datenbank, proxy) });
+  try {
+    await expect.poll(wartend.ausgabe, { timeout: 30_000 }).toContain("Listening on");
+    await expect.poll(() => sperre.abgefragt, { message: wartend.ausgabe() }).toBe(true);
+    const antwort = fetch(`http://localhost:${wartendPort}/api/health`).then(
+      (response) => response.status,
+      () => "getrennt",
+    );
+    await new Promise((weiter) => setTimeout(weiter, 300));
+    wartend.prozess.kill("SIGTERM");
+    expect(await antwort).toBe(503);
+    // Ohne die Abkürzung wartete srvx 5 Sekunden auf die Anfrage
+    expect(await exited(wartend.prozess, 4_000), wartend.ausgabe()).toBe(true);
+  } finally {
+    wartend.prozess.kill("SIGKILL");
+    for (const socket of sockets) socket.destroy();
+    await new Promise((r) => proxy.close(r));
+  }
 });
