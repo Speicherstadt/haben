@@ -1,4 +1,5 @@
 import { BEISPIEL_PNG, fehlendeAngaben, layoutBeispiele, type Letterhead, type RenderClient, type RenderFont, ungenutztePflichtfelder } from "@haben/dokumente";
+import { isPdfError } from "@speicherstadt/pdf";
 import { UserError } from "../../errors.ts";
 import { layoutSeiten } from "./layout-pdf.ts";
 import { customLayoutJob, layoutRenderer } from "./layout-renderer.ts";
@@ -119,7 +120,9 @@ export async function checkLayout(
       if (probleme.length >= 3) break;
       continue;
     }
-    const seiten = await layoutSeiten(pdf).catch(() => {
+    const seiten = await layoutSeiten(pdf).catch((error: unknown) => {
+      // Ein voller Leser ist kein Fehler des Layouts
+      if (isPdfError(error) && error.code === "busy") throw new LayoutError("Der PDF-Leser ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
       throw new LayoutError("Das gesetzte PDF ließ sich nicht lesen.");
     });
     const fehlt = fehlendeAngaben(beispiel, seiten);

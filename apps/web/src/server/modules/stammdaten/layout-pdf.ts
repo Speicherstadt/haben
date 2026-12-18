@@ -8,23 +8,33 @@ const ANSCHLUSS = 1.25;
 /** Lage einer Zeile quer zur Schreibrichtung */
 const quer = ({ rotation, words }: Line) => (rotation % 180 === 0 ? words[0]!.y : words[0]!.x);
 
-/** Folgt die Zeile im Zeilenabstand der Zeilen darüber? Bei nur einer Zeile darüber gilt deren Höhe. */
-function schliesstAn(zeilen: Line[], zeile: Line): boolean {
+/** Abstände aufeinanderfolgender Zeilen quer zur Schreibrichtung */
+const abstaende = (zeilen: Line[]) => zeilen.slice(1).map((line, i) => Math.abs(quer(line) - quer(zeilen[i]!)));
+
+/**
+ * Folgt die Zeile im Zeilenabstand der Zeilen darüber? Bei nur einer Zeile darüber gilt deren Höhe oder, wenn größer,
+ * der kleinste Zeilenabstand der Spalte. So bleibt eine gleichmäßig weit gesetzte Spalte zusammen.
+ */
+function schliesstAn(zeilen: Line[], zeile: Line, kleinsterAbstand: number): boolean {
   const letzte = zeilen.at(-1)!;
-  const abstaende = zeilen.slice(1).map((line, i) => Math.abs(quer(line) - quer(zeilen[i]!)));
+  const bisher = abstaende(zeilen);
   const hoehe = Math.max(...letzte.words.map(({ width, height }) => (letzte.rotation % 180 === 0 ? height : width)));
-  return Math.abs(quer(zeile) - quer(letzte)) <= ANSCHLUSS * (abstaende.length > 0 ? Math.max(...abstaende) : hoehe);
+  const mass = bisher.length > 0 ? Math.max(...bisher) : Math.max(hoehe, kleinsterAbstand);
+  return Math.abs(quer(zeile) - quer(letzte)) <= ANSCHLUSS * mass;
 }
 
 /**
  * Teilt eine Spalte, wo eine Zeile mit Absatzabstand folgt. Eine eigene Zeile wie „Hamburg, den 02.10.2026“ unter der
- * Anschrift ergänzt so keinen fehlenden Ort, auch wenn der Leser sie der Spalte zuordnet.
+ * Anschrift ergänzt so keinen fehlenden Ort, auch wenn der Leser sie der Spalte zuordnet. Den kleinsten Abstand zählt
+ * erst ab drei Zeilen: Bei zwei wäre er der Abstand zur fraglichen Zeile selbst.
  */
 function absaetze(lines: Line[]): Line[][] {
+  const alle = abstaende(lines);
+  const kleinsterAbstand = alle.length > 1 ? Math.min(...alle) : 0;
   const teile: Line[][] = [];
   for (const line of lines) {
     const teil = teile.at(-1);
-    if (teil && schliesstAn(teil, line)) teil.push(line);
+    if (teil && schliesstAn(teil, line, kleinsterAbstand)) teil.push(line);
     else teile.push([line]);
   }
   return teile;
