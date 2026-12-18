@@ -159,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     const gelesen = {
       ...kiExtraction,
       lieferant: "Printshop Nord GmbH",
-      lieferantUstId: "DE812871812",
+      lieferantUstId: "DE999999999",
       empfaenger: ownSeller.name,
       rechnungsnummer: "PG-2026-0815",
       belegdatum: "2026-09-15",

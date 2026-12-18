@@ -41,6 +41,9 @@ export async function ablegenDocument(actor: string, id: string, grund?: string 
 export async function ablegenZuruecknehmen(actor: string, id: string): Promise<void> {
   await withAblegen(actor, id, async (tx, doc) => {
     if (!doc.abgelegtAm) throw new DocumentError("Der Beleg ist nicht abgelegt.");
+    // Eine übernommene Gutschrift bleibt abgelegt: Die Ausgangsrechnung besteht, ein Zurücknehmen machte den Beleg doppelt buchbar
+    if (doc.abgelegtGrund === GUTSCHRIFT_GRUND)
+      throw new DocumentError("Der Beleg ist als Gutschrift übernommen; das lässt sich nicht zurücknehmen. Die Ausgangsrechnung bleibt bestehen.");
     await tx.update(schema.documents).set({ abgelegtAm: null, abgelegtGrund: null, updatedAt: new Date() }).where(eq(schema.documents.id, id));
   });
 }

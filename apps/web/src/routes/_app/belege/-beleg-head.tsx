@@ -8,7 +8,6 @@ import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import {
   alsVorlageAnlegenMoeglich,
-  buchenHinweis,
   GUTSCHRIFT_GRUND,
   istVorlagegrundlage,
   VORLAGE_NEU_AUSLESEN_TEXT,
@@ -140,6 +139,7 @@ function BelegMenu({ data, headState }: { data: Detail; headState: BelegHeadStat
         headState,
         (id) => void navigate({ to: "/anlagen/$id", params: { id } }),
         dauerbelege ? (id) => void navigate({ to: "/dauerbelege/neu", search: { beleg: id } }) : null,
+        (id) => void navigate({ to: "/rechnungen/$id", params: { id } }),
       )}
     />
   );
@@ -151,6 +151,7 @@ export function belegMenuItems(
   headState: BelegHeadState,
   zurAnlage: (id: string) => void,
   zurVorlage: ((id: string) => void) | null,
+  zurRechnung: (id: string) => void = () => {},
 ): ActionMenuItem[] {
   const { document: doc, assetId, aiAvailable } = data;
   const offen = istOffen(data, headState.inhaber);
@@ -158,8 +159,10 @@ export function belegMenuItems(
   const vorlage = istVorlagegrundlage(data.zustand);
   const auslesbar = aiAvailable && doc.mimeType !== "application/xml" && doc.mimeType !== "image/heic";
   const original = doc.status === "neu" && doc.recurringDocumentId === null;
+  const rechnung = data.rechnungId;
   return [
     ...(assetId ? [{ key: "anlage", label: "Zur Anlage", onSelect: () => zurAnlage(assetId) }] : []),
+    ...(rechnung ? [{ key: "rechnung", label: "Zur Rechnung", onSelect: () => zurRechnung(rechnung) }] : []),
     {
       key: "original",
       label: "Original herunterladen",

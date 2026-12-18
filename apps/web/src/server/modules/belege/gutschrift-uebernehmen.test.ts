@@ -42,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
     extraction: Record<string, unknown> = {
       gutschrift: { stufe: "sicher", konfidenz: 0.99, signale: [] },
       lieferant: "Printshop Nord GmbH",
-      lieferantUstId: "DE812871812",
+      lieferantUstId: "DE999999999",
       lieferantStrasse: "Hafenweg 3",
       lieferantPlz: "20457",
       lieferantOrt: "Hamburg",
@@ -70,10 +70,9 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
       issueDate: "2026-09-15",
       dueDate: "2026-09-15",
       contactId,
-      buyerName: "Printshop Nord GmbH",
       buyerContact: {
         name: "Printshop Nord GmbH",
-        ustId: "DE812871812",
+        ustId: "DE999999999",
         strasse: "Hafenweg 3",
         plz: "20457",
         ort: "Hamburg",
@@ -99,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
     await sql`update documents set supplier_contact_id = null, invoice_number = 'PG-2026-0816' where id = ${id}`;
     await gutschrift.einliefernGutschrift(actor, id);
     const [row] = await sql`select angaben from inbox_outgoing where id = ${postfach}`;
-    expect(row!.angaben).toMatchObject({ number: "PG-2026-0816", contactId, buyerName: "Printshop Nord GmbH" });
+    expect(row!.angaben).toMatchObject({ number: "PG-2026-0816", contactId, buyerContact: { name: "Printshop Nord GmbH" } });
   });
 
   it("ergänzt beim Öffnen den Kunden eines älteren wartenden Eintrags aus dem Absendernamen", async () => {
@@ -109,7 +108,26 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
     await sql`update inbox_outgoing set angaben = '{"art":"gutschrift","taxes":[{"rate":1900,"net":902,"tax":171}]}'::jsonb where id = ${postfach}`;
     const { outgoingEntry } = await import("./inbox-ausgang.ts");
     const angaben = await gutschrift.angabenFuerAusBeleg((await outgoingEntry(postfach))!);
-    expect(angaben).toMatchObject({ contactId, buyerName: "Printshop Nord GmbH" });
+    expect(angaben).toMatchObject({ contactId, buyerContact: { name: "Printshop Nord GmbH" } });
+  });
+
+  it("nimmt bei einer E-Rechnung vom Typ 389 den Käufer als Aussteller, nicht den Verkäufer (wir)", async () => {
+    const id = await beleg({
+      gutschrift: { stufe: "sicher", konfidenz: 0.99, signale: [] },
+      typeCode: "389",
+      seller: { name: "Musterdesign Weber", vatId: "DE811907980" },
+      buyer: { name: "Printshop Nord GmbH", vatId: "DE123456789" },
+    });
+    // Der Beleg trägt als Lieferant den Verkäufer (uns), weil die E-Rechnung uns als Verkäufer nennt
+    await sql`update documents set supplier_name = 'Musterdesign Weber', supplier_contact_id = null where id = ${id}`;
+    const { postfach } = (await gutschrift.einliefernGutschrift(actor, id)) as { postfach: string };
+    const [row] = await sql`select sender, angaben from inbox_outgoing where id = ${postfach}`;
+    expect(row).toMatchObject({ sender: "Printshop Nord GmbH" });
+    expect(row!.angaben).toMatchObject({
+      contactId,
+      buyerContact: { name: "Printshop Nord GmbH", ustId: "DE123456789" },
+    });
+    expect(row!.angaben).not.toHaveProperty("buyerName");
   });
 
   it("legt dieselbe Datei kein zweites Mal an", async () => {

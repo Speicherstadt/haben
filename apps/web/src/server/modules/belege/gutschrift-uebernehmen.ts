@@ -1,3 +1,4 @@
+import { TAX_RATES } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -8,6 +9,7 @@ import type { Document } from "./documents.ts";
 import { aktualisiereAusBeleg, einliefernAusBeleg, wiederOeffnen, type OutgoingRow } from "./inbox-ausgang.ts";
 import { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 import { contactIdByName } from "./own-invoice.ts";
+import { inVorlageLautKi } from "./vorlagegrundlage.ts";
 
 /*
  * Erhaltene Gutschrift aus einem Beleg übernehmen (#2584): Die Datei liegt schon in Haben; sie wird als wartende
@@ -15,7 +17,7 @@ import { contactIdByName } from "./own-invoice.ts";
  * Gebucht wird erst dort nach der Prüfung; danach gilt der Beleg als abgelegt (ablegen.ts, gutschriftUebernommen).
  */
 
-const RATES = new Set([0, 700, 1900]);
+const RATES = new Set<number>(TAX_RATES);
 
 /** Der wartende Eintrag, den das Formular öffnet, oder die Rechnung, die es dafür schon gibt */
 export type GutschriftEinlieferung = { postfach: string } | { schonUebernommen: true; invoiceId: string | null };
@@ -30,6 +32,8 @@ export async function einliefernGutschrift(actor: string, documentId: string): P
   if (!doc) throw new DocumentError("Der Beleg fehlt.");
   if (doc.status !== "neu" || doc.lockedAt) throw new DocumentError("Der Beleg ist schon gebucht.");
   if (doc.abgelegtAm) throw new DocumentError("Der Beleg ist abgelegt.");
+  if (doc.recurringDocumentId !== null) throw new DocumentError("Der Beleg gehört zu einem Dauerbeleg und wird über ihn gebucht.");
+  if (await inVorlageLautKi(documentId)) throw new DocumentError("Der Beleg ist in eine Vorlage übernommen und wird über den Dauerbeleg gebucht.");
   if (!doc.extraction?.gutschrift) throw new DocumentError("Haben erkennt in diesem Beleg keine Gutschrift. Nutze „Ausgangsrechnung hochladen“.");
   const bytes = new Uint8Array(await loadFile(doc.sha256));
   if (sniff(bytes)?.kind !== "pdf") throw new DocumentError("Eine Gutschrift übernimmt Haben nur als PDF.");
@@ -37,9 +41,14 @@ export async function einliefernGutschrift(actor: string, documentId: string): P
     .select({ taxRate: schema.documentAmounts.taxRate, net: schema.documentAmounts.net, tax: schema.documentAmounts.tax })
     .from(schema.documentAmounts)
     .where(eq(schema.documentAmounts.documentId, documentId));
-  const vorschlag = await supplierSuggestion(documentId);
-  const angaben = angabenAusBeleg(doc, amounts, await contactIdByName(doc.supplierName), vorschlag.contact);
-  const sender = doc.supplierName || doc.filename;
+  // Bei einer E-Rechnung vom Typ 389 ist der Käufer der Aussteller; ihre Anschrift nennt sie nicht. Sonst liefert die
+  // Auslesung (KI) Name, Anschrift, USt-IdNr. und E-Mail des Ausstellers.
+  const typ389 = ausstellerAusEInvoice(doc);
+  const kunde = typ389 ?? (await supplierSuggestion(documentId)).contact;
+  const aussteller = kunde.name ?? (typ389 ? "" : doc.supplierName.trim());
+  const kontakt = typ389 ? await contactIdByName(aussteller) : (doc.supplierContactId ?? (await contactIdByName(aussteller)));
+  const angaben = angabenAusBeleg(doc, amounts, kontakt, kunde);
+  const sender = aussteller || doc.filename;
   const { row } = await einliefernAusBeleg(actor, { bytes, filename: doc.filename }, { sender, angaben });
   if (row.status === "uebernommen") {
     await withActor(actor, (tx) => gutschriftUebernommen(tx, doc.sha256));
@@ -70,39 +79,50 @@ export async function alsGutschriftUebernommen(tx: Tx, outgoingId: string): Prom
  */
 export async function angabenFuerAusBeleg(row: OutgoingRow): Promise<Record<string, unknown> | null> {
   if (row.herkunft !== "beleg") return row.angaben;
-  const angaben = { ...(row.angaben ?? {}) };
-  const name = typeof angaben.buyerName === "string" && angaben.buyerName.trim() !== "" ? angaben.buyerName : row.sender;
-  if (!angaben.buyerName && name) angaben.buyerName = name;
+  const { buyerName, ...angaben } = { ...(row.angaben ?? {}) };
+  const kontakt = angaben.buyerContact as { name?: unknown } | undefined;
+  const aussteller = typeof kontakt?.name === "string" && kontakt.name.trim() !== "" ? kontakt.name : typeof buyerName === "string" ? buyerName : row.sender;
+  if (!angaben.buyerContact && aussteller) angaben.buyerContact = { name: aussteller };
   if (!angaben.contactId) {
-    const id = await contactIdByName(name);
+    const id = await contactIdByName(aussteller);
     if (id) angaben.contactId = id;
   }
   return angaben;
 }
 
 /**
+ * Bei einer E-Rechnung vom Typ 389 stellt der Käufer die Gutschrift aus; der Verkäufer sind wir (EN 16931, Self-billed
+ * invoice). Name und USt-IdNr. des Käufers sind alles, was die Datei nennt.
+ */
+function ausstellerAusEInvoice(doc: Document): SupplierSuggestion["contact"] | null {
+  const e = doc.extraction;
+  if (e?.typeCode !== "389") return null;
+  const buyer = e.buyer as { name?: string | null; vatId?: string | null } | null | undefined;
+  const name = buyer?.name?.trim();
+  const ustId = buyer?.vatId?.trim();
+  return name || ustId ? { ...(name ? { name } : {}), ...(ustId ? { ustId } : {}) } : null;
+}
+
+/**
  * Die Angaben, die das Formular vorbefüllen: Nummer, Datum, Kunde und Steuer aus der Auslesung, Beträge ohne Vorzeichen.
- * `kontaktId` ist der zum Ausstellernamen passende Kontakt (der am Beleg gewählte geht vor), `kunde` seine Anschrift aus
+ * `contactId` ist der zum Ausstellernamen passende Kontakt (der am Beleg gewählte geht vor), `kunde` seine Anschrift aus
  * der Auslesung für den Dialog „Neuen Kunden anlegen“.
  */
 function angabenAusBeleg(
-  doc: Pick<Document, "invoiceNumber" | "documentDate" | "dueDate" | "supplierContactId" | "supplierName" | "serviceFrom" | "serviceTo">,
+  doc: Pick<Document, "invoiceNumber" | "documentDate" | "dueDate" | "supplierContactId" | "serviceFrom" | "serviceTo">,
   amounts: { taxRate: number; net: number; tax: number }[],
-  gefunden: string | null,
+  contactId: string | null,
   kunde: SupplierSuggestion["contact"],
 ): Record<string, unknown> {
   const taxes = amounts
     .filter((a) => RATES.has(a.taxRate) && Math.abs(a.net) > 0)
     .map((a) => ({ rate: a.taxRate, net: Math.abs(a.net), tax: Math.abs(a.tax) }));
   const dueDate = doc.dueDate ?? doc.documentDate;
-  const contactId = doc.supplierContactId ?? gefunden;
-  const aussteller = kunde.name ?? doc.supplierName.trim();
   return {
     ...(doc.invoiceNumber.trim() ? { number: doc.invoiceNumber.trim() } : {}),
     ...(doc.documentDate ? { issueDate: doc.documentDate } : {}),
     ...(dueDate ? { dueDate } : {}),
     ...(contactId ? { contactId } : {}),
-    ...(aussteller ? { buyerName: aussteller } : {}),
     ...(Object.keys(kunde).length > 0 ? { buyerContact: kunde } : {}),
     ...(doc.serviceFrom ? { serviceFrom: doc.serviceFrom } : {}),
     ...(doc.serviceTo ? { serviceTo: doc.serviceTo } : {}),
