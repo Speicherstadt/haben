@@ -322,9 +322,7 @@ Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEi
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
-In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
-
-- **`e2e-teil`:** Alle Teile starten gleichzeitig, jeder baut die App selbst (etwa 20 Sekunden). Die drei `mit-daten`-Teile legen vorher den Grundbestand an; kein Teil wartet auf einen anderen.
+In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts` als Matrix `e2e-teil`: Alle Teile starten gleichzeitig und bauen die App jeder selbst; die drei `mit-daten`-Teile legen vorher den Grundbestand an.
 
 `E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
