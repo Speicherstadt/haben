@@ -100,6 +100,40 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
     }
   }, 2_000);
 
+  it("teilt die eine Frist auf alle Adressen auf: die zweite bekommt keine neue", async () => {
+    namen({ "zwei.example": ["::1", "127.0.0.1"] });
+    const steuerung = new AbortController();
+    const frist = vi.spyOn(AbortSignal, "timeout").mockReturnValue(steuerung.signal);
+    const verweigert = Object.assign(new TypeError("fetch failed"), { cause: new Error("connect ECONNREFUSED ::1:80") });
+    const gesendet = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(verweigert)
+      .mockImplementationOnce((_url, init) => {
+        // Die zweite Adresse hängt, bis die gemeinsame Frist abläuft
+        steuerung.abort(new DOMException("Frist", "TimeoutError"));
+        return Promise.reject((init as RequestInit).signal!.reason);
+      });
+    try {
+      expect(await senden("http://zwei.example/webhook", "geheim", crypto.randomUUID(), "{}")).toMatchObject({ ok: false, error: "Zeitüberschreitung" });
+      expect(frist).toHaveBeenCalledTimes(1);
+      expect(gesendet.mock.calls.map(([, init]) => (init as RequestInit).signal)).toEqual([steuerung.signal, steuerung.signal]);
+    } finally {
+      frist.mockRestore();
+      gesendet.mockRestore();
+    }
+  });
+
+  it("versucht nach einer Antwort keine weitere Adresse, auch nicht nach HTTP 500", async () => {
+    namen({ "zwei.example": ["127.0.0.1", "127.0.0.1"] });
+    const gesendet = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 500 }));
+    try {
+      expect(await senden("http://zwei.example/webhook", "geheim", crypto.randomUUID(), "{}")).toEqual({ ok: false, httpStatus: 500, error: "HTTP 500" });
+      expect(gesendet).toHaveBeenCalledTimes(1);
+    } finally {
+      gesendet.mockRestore();
+    }
+  });
+
   it("prüft bei HTTPS das Zertifikat gegen den Namen, obwohl Haben an die geprüfte IP sendet", async () => {
     // Eigenes Zertifikat nur für n8n.example, wie in e2e/sso-tls.ts mit openssl erzeugt
     const verzeichnis = mkdtempSync(join(tmpdir(), "haben-webhooks-tls-"));
