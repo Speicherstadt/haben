@@ -364,6 +364,29 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect(daten.rest).toBeNull();
   }, 60_000);
 
+  // Gegenprobe zu vat-journal.ts (zahlungOhneAnzahlung): Die Zahlung einer steuerfreien Anzahlung trägt bei Soll eine
+  // Bemessungsgrundlage im Steuerplan; sie fällt mit dem Anzahlungsanteil schon heraus und darf nicht zweimal abgezogen werden.
+  it("Soll: bezahlte steuerfreie Anzahlung (§ 4 Nr. 14) im September: in keiner Gruppe Kz 48 und kein Rest", async () => {
+    await firma("SKR03", "soll");
+    const anzahlung = await rechnung("2026-09-05", [{ preis: 80_000, satz: 0, kost: null }], {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+      serviceFrom: null,
+      variant: "abschlag",
+      advanceType: "anzahlung",
+    });
+    await zahlung("2026-09-20", 80_000, anzahlung.id);
+    const sep = { year: 2026, month: 9 };
+    expect((await figures.computeVatFigures(sep)).kz48).toBe(0);
+    const daten = (await bericht(sep))!;
+    expect(daten.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+      ["Photovoltaik", 0],
+      ["Lehrtätigkeit", 0],
+      ["Ohne KOST1", 0],
+    ]);
+    expect(daten.rest).toBeNull();
+  }, 60_000);
+
   it("Standardzeitraum ohne Angabe: bei vierteljährlicher Abgabe das letzte Quartal, bei monatlicher der Vormonat", async () => {
     await firma("SKR03", "soll");
     const heute = { year: 2026, month: 11 };
