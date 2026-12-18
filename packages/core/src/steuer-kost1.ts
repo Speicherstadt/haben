@@ -25,18 +25,6 @@ export function nachKost1(betrag: Cents, gewichte: readonly Kost1Betrag[]): Kost
 }
 
 /**
- * Teil einer Folgebuchung (Zahlung, Ausbuchung): `nachKost1(nachher) − nachKost1(vorher)` je KOST1. `vorher` und `nachher`
- * sind der kumulierte Stand vor und nach der Buchung. Über alle Teilzahlungen aufaddiert ergibt das genau
- * `nachKost1(gesamt)`; ist alles erledigt, steht je KOST1 genau der Betrag aus der ursprünglichen Buchung.
- */
-export function kost1Zuwachs(gewichte: readonly Kost1Betrag[], vorher: Cents, nachher: Cents): Kost1Betrag[] {
-  const betraege = new Map<string | null, number>();
-  for (const { kost1, betrag } of nachKost1(nachher, gewichte)) betraege.set(kost1, (betraege.get(kost1) ?? 0) + betrag);
-  for (const { kost1, betrag } of nachKost1(vorher, gewichte)) betraege.set(kost1, (betraege.get(kost1) ?? 0) - betrag);
-  return [...betraege].map(([kost1, betrag]) => ({ kost1, betrag })).filter(({ betrag }) => betrag !== 0);
-}
-
-/**
  * Fasst Beträge je KOST1 zusammen (Reihenfolge des ersten Auftretens). Was `summe` über die Beträge hinaus fehlt oder
  * zu viel ist, geht auf die Gruppe ohne Kostenstelle, damit die Summe der Zeilen immer `summe` bleibt.
  */
