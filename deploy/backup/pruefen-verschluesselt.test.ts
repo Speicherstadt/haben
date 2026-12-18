@@ -22,7 +22,7 @@ const SCHLUESSEL = randomBytes(32).toString("base64");
 const BELEGE = [Buffer.from("%PDF-1.7 Rechnung 1"), Buffer.from("%PDF-1.7 Quittung 2")];
 
 /** Legt die Belege mit Haben unter belege/ des Snapshots ab, mit oder ohne Schlüssel, und gibt den Stand mit Dump zurück */
-async function standMitBelegen(schluessel: string | undefined): Promise<Stand> {
+async function standMitBelegen(schluessel: string | undefined, belege: Buffer[] = BELEGE): Promise<Stand> {
   const s = neuerStand(arbeit);
   vi.resetModules();
   vi.stubEnv("DATABASE_URL", "postgres://test@localhost/test");
@@ -33,7 +33,7 @@ async function standMitBelegen(schluessel: string | undefined): Promise<Stand> {
   vi.stubEnv("STORAGE_ENCRYPTION_KEY", schluessel);
   const { storeFile } = await import("../../apps/web/src/server/storage.ts");
   const hashes: string[] = [];
-  for (const beleg of BELEGE) hashes.push(await storeFile(beleg));
+  for (const beleg of belege) hashes.push(await storeFile(beleg));
   dumpAblegen(
     s,
     `CREATE TABLE documents (id integer PRIMARY KEY, sha256 text);
@@ -124,6 +124,30 @@ describe.skipIf(!testDatabaseUrl)("Test-Restore mit verschlüsselten Belegdateie
     const lauf = pruefen(s, { STORAGE_ENCRYPTION_KEY: SCHLUESSEL });
     expect(lauf.status).not.toBe(0);
     expect(lauf.stderr).toContain("hat eine andere Prüfsumme");
+  });
+
+  it("Angriff: eine Datei, deren GCM-Tag allein verändert ist, meldet der Test-Restore als beschädigt", async () => {
+    // Der Klartext kommt dann unverändert zurück, die Prüfsumme passt; die App öffnet die Datei aber nicht
+    const s = await standMitBelegen(SCHLUESSEL);
+    const [pfad] = dateien(s);
+    const datei = join(s.snapshot, "belege", pfad!);
+    const inhalt = readFileSync(datei);
+    // Kopf: SPSC, Version, Kennung, Salz (41 Byte), Nonce (12), dann der Tag (16)
+    inhalt[41 + 12] ^= 0x01;
+    writeFileSync(datei, inhalt);
+
+    const lauf = pruefen(s, { STORAGE_ENCRYPTION_KEY: SCHLUESSEL });
+    expect(lauf.status).not.toBe(0);
+    expect(lauf.stderr).toContain("ist beschädigt");
+  });
+
+  it("prüft den Tag auch über viele Blöcke und eine Länge, die kein Vielfaches von 16 ist", async () => {
+    const s = await standMitBelegen(SCHLUESSEL, [randomBytes(100_003), Buffer.from("x")]);
+
+    const lauf = pruefen(s, { STORAGE_ENCRYPTION_KEY: SCHLUESSEL });
+    expect(lauf.stderr).toBe("");
+    expect(lauf.status).toBe(0);
+    expect(zusammenfassung(lauf)).toBe("1 Tabellen, 2 Dateien");
   });
 
   it("Angriff: der Schlüssel steht nie in den Argumenten eines Programms und in keiner Ausgabe", async () => {
