@@ -550,4 +550,52 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+
+  // Review Runde 2, B: Die gehaltene Minderung einer bezahlten Rechnung (gehalteneMinderungen) trägt die Id der Originalrechnung
+  // und teilt nach deren ganzen Erlösen. Korrigiert die Korrektur nur die PV-Position, gehört der gehaltene Betrag zur PV.
+  // Von Hand: September Lehre 800 €, PV 200 €; Oktober Korrektur −200 € und gehalten +200 €, beides PV: 0 je Gruppe;
+  // November Rückzahlung: PV −200 €, Lehre 0 €.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Ist (%s): bezahlte steuerfreie Rechnung Lehre und Photovoltaik, Korrektur nur der PV-Position, Rückzahlung im November: Kz 48 je Betrieb nur bei der Photovoltaik",
+    async (kr) => {
+      await firma(kr, "ist");
+      const r = await rechnung(
+        "2026-09-10",
+        [
+          { preis: 80_000, satz: 0, kost: "LEHRE" },
+          { preis: 20_000, satz: 0, kost: "PV" },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+      );
+      await zahlung("2026-09-20", 100_000, r.id);
+      const zeilen = await sql<{ id: string; kost1_id: string | null }[]>`select id, kost1_id from invoice_lines where invoice_id = ${r.id}`;
+      const korrektur = await invoices.createCorrection(actor, r.id, "2026-10-02", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.PV)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+      await zahlung("2026-11-10", -20_000, korrektur.id);
+      const gesamt = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz48;
+      expect([await gesamt(9), await gesamt(10), await gesamt(11)]).toEqual([100_000, 0, -20_000]);
+      const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+      expect({ sep: await kz48(9), okt: await kz48(10), nov: await kz48(11) }).toEqual({
+        sep: [
+          ["Photovoltaik", 20_000],
+          ["Lehrtätigkeit", 80_000],
+          ["Ohne KOST1", 0],
+        ],
+        okt: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        nov: [
+          ["Photovoltaik", -20_000],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+      });
+    },
+    60_000,
+  );
 });
