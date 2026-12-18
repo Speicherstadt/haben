@@ -78,7 +78,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `delivery_note_cancellations` | Storno eines festgeschriebenen Lieferscheins: Lieferschein und Tag des Stornos | nur anhängen, Audit, TRUNCATE gesperrt |
 | `quote_number_counters` | Letzte Angebotsnummer je Jahr | darf nicht sinken, Audit |
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
-| `document_amounts` | Beträge eines Belegs je Steuersatz und beim Buchen festgehaltener abziehbarer Vorsteueranteil des Satzes (`vorsteuer_anteil`; leer bei einem gemischten Satz) | gesperrt mit dem Beleg, Audit |
+| `document_amounts` | Beträge eines Belegs je Steuersatz und Vorsteueranteil des Satzes (`vorsteuer_anteil`: im Entwurf die abweichende Angabe, leer = Beleganteil; gebucht der angewandte, leer bei einem gemischten Satz) | gesperrt mit dem Beleg, Audit |
 | `extraction_key` | Zugang der KI-Auslesung aus den Einstellungen (Anthropic, OpenAI, OpenRouter, Ollama oder eigener Dienst; eine Zeile), Schlüssel verschlüsselt in `ciphertext` | Audit ohne den Schlüssel |
 | `recurring_documents` | Dauerbelege mit Positionen und Privatanteil als Entnahmezeile | änderbar, Audit; die Belege selbst wie jeder Beleg |
 | `document_splits` | Positionen eines Belegs (#271, #1975, [Entscheidung](adr/belege-positionen.md)); an einer Entnahme in `allocation`, wie ihr Betrag entstand ([Entscheidung](adr/positionen-allocation.md)); `vorsteuer_anteil` hält beim Buchen den Abzug je Position fest und ist bei einem gemischten Satz die Quelle | gesperrt mit dem Beleg, Teil seines Siegels, Audit |
