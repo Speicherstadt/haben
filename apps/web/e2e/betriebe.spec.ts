@@ -167,6 +167,9 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await buchung.locator("summary").click();
   await expect(buchung).toContainText("7,60 €");
   await expect(buchung).toContainText("47,60 €");
+  // Die Vorsteuervorschau unter „Steuer und Währung“ rechnet im Entwurf wie das Buchen: je Betrieb, nicht nach den Firmendaten
+  await weitereAngabenOeffnen(page);
+  await expect(page.getByRole("status", { name: "Vorsteuervorschau" })).toContainText("Abziehbare Vorsteuer 7,60");
   await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Funknetz Mobil GmbH", level: 1 })).toBeVisible();
 
