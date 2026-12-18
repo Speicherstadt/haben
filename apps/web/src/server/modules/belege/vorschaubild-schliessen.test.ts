@@ -10,7 +10,7 @@ vi.mock("../../db/index.ts", () => ({ db: {}, schema: {} }));
 vi.mock("../../env.ts", () => ({ env: () => ({}) }));
 vi.mock("../../storage.ts", () => ({}));
 
-it("nutzt auch nach einem Neustart denselben Leser wie das Briefpapier", () => {
+it("nutzt auch nach einem Neustart denselben Leser wie Textebene und Briefpapier", () => {
   try {
     expect(pdfDienst().leser).toBe(pdfLeser().leser);
     schliessePdfLeser();
