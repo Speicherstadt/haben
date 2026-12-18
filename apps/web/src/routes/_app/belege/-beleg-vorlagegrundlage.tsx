@@ -167,16 +167,22 @@ export function AbschlagLautSchreiben({ doc, zeilen }: { doc: Detail["document"]
       : "";
   const klammer = abschlagKlammer(doc, zeilen);
   const hatBetrag = Math.abs(doc.gross) > 0;
+  const negativ = doc.gross < 0;
   return (
-    <section className="card stack" aria-label={hatBetrag ? "Abschlag laut Schreiben" : "Vorlagegrundlage"}>
+    <section className="card stack" aria-label={hatBetrag && !negativ ? "Abschlag laut Schreiben" : "Vorlagegrundlage"}>
       <p className="small muted" style={{ margin: 0 }}>
         Vorlagegrundlage
       </p>
       {hatBetrag && (
         <p style={{ margin: 0 }}>
-          Abschlag laut Schreiben: <strong>{formatEuro(doc.gross)}</strong>
+          {negativ ? "Betrag laut Schreiben" : "Abschlag laut Schreiben"}: <strong>{formatEuro(doc.gross)}</strong>
           {klammer && <span> {klammer}</span>}
           {laufzeit && <span> · Laufzeit: {laufzeit}</span>}
+        </p>
+      )}
+      {negativ && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Negativer Betrag — Gutschrift oder Lesefehler; gebucht wird über den Dauerbeleg.
         </p>
       )}
       <p className="small muted" style={{ margin: 0 }}>

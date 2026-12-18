@@ -82,6 +82,13 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(abschlagKlammer({ gross: 145201 }, zwolfAbschlaege)).toBeNull();
     expect(abschlagKlammer({ gross: 7700 }, [{ satz: 1900, netto: 6471 }])).toBeNull();
     expect(abschlagKlammer({ gross: 0 }, [])).toBeNull();
+    // Negative Raten tragen keine Klammer: das ist kein Abschlag, sondern eine Gutschrift (#3386)
+    expect(
+      abschlagKlammer(
+        { gross: -145200 },
+        zwolfAbschlaege.map((z) => ({ ...z, netto: -z.netto })),
+      ),
+    ).toBeNull();
   });
 
   it("setzt die Klammer für zwölf gespeicherte Positionen ohne Beschreibung (#3386)", () => {
@@ -148,11 +155,24 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(übernommen).not.toContain("<details open");
   });
 
-  it("zählt einen negativen gelesenen Betrag als Betrag und zeigt ihn unter „Abschlag laut Schreiben“ (#3386)", () => {
+  it("zeigt einen negativen gelesenen Betrag neutral als „Betrag laut Schreiben“ mit Gutschrift-Hinweis (#3386)", () => {
     const doc = { gross: -1200, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
     const markup = renderToStaticMarkup(createElement(AbschlagLautSchreiben, { doc, zeilen: [] }));
-    expect(markup).toContain('aria-label="Abschlag laut Schreiben"');
+    // Ein negativer Betrag ist kein Abschlag; der Kasten heißt neutral wie die Karte, der Betrag bleibt sichtbar
+    expect(markup).toContain('aria-label="Vorlagegrundlage"');
+    expect(markup).toContain("Betrag laut Schreiben");
     expect(markup).toMatch(/-12,00\s€/);
+    expect(markup).toContain("Negativer Betrag — Gutschrift oder Lesefehler; gebucht wird über den Dauerbeleg.");
+    expect(markup).not.toContain("Abschlag laut Schreiben");
+    expect(markup).not.toContain("×");
+    // Gegenprobe: ein positiver Betrag trägt weiter den Abschlag und die Klammer gleicher Raten
+    const positiv = { gross: 142800, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const positivMarkup = renderToStaticMarkup(
+      createElement(AbschlagLautSchreiben, { doc: positiv, zeilen: Array.from({ length: 12 }, () => ({ beschreibung: "", satz: 1900, netto: 10000 })) }),
+    );
+    expect(positivMarkup).toContain('aria-label="Abschlag laut Schreiben"');
+    expect(positivMarkup).toMatch(/\(12 × 119,00\s€\)/);
+    expect(positivMarkup).not.toContain("Negativer Betrag");
   });
 
   it("nennt „Abgelegt als kein Buchungsbeleg“ auf der Seite nur einmal", () => {

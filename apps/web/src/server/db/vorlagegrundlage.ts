@@ -18,12 +18,13 @@ const alias = (t: string) => {
 const nurZeichenText = (ausdruck: string) => `regexp_replace(${ausdruck}, '[[:space:]./·-]', '', 'g')`;
 
 /**
- * KI-Auslesung ohne erkannte eigene Ausgangsrechnung, wie `keinBelegSql`: fertig oder — mit `auchLaufend` — wartend bzw.
- * laufend. Während einer Neuauslesung bleibt die bisherige Auslesung gespeichert; der Beleg ist dann schon
- * Vorlagegrundlage oder offenes Original mit Hinweis und darf nicht unbemerkt überschrieben werden (#3386).
+ * KI-Auslesung ohne erkannte eigene Ausgangsrechnung, wie `keinBelegSql`: fertig oder — mit `auchLaufend` — wartend,
+ * laufend bzw. fehlgeschlagen. Während einer Neuauslesung bleibt die bisherige Auslesung gespeichert, auch wenn die
+ * Neuauslesung scheitert (`setExtractionState(..., "fehler")` lässt `extraction` stehen, documents.ts:188); der Beleg ist
+ * dann schon Vorlagegrundlage oder offenes Original mit Hinweis und darf nicht unbemerkt überschrieben werden (#3386).
  */
 const kiAuslesung = (t: string, auchLaufend: boolean) =>
-  `${t}.extracted_by = 'ki' and ${auchLaufend ? `${t}.extraction_status in ('fertig', 'wartet', 'laeuft')` : `${t}.extraction_status = 'fertig'`} and (${t}.extraction -> 'eigeneRechnung') is null`;
+  `${t}.extracted_by = 'ki' and ${auchLaufend ? `${t}.extraction_status in ('fertig', 'wartet', 'laeuft', 'fehler')` : `${t}.extraction_status = 'fertig'`} and (${t}.extraction -> 'eigeneRechnung') is null`;
 
 /**
  * Die Regel aus `belegEinordnung` als SQL: `angekuendigterAbschlag = !keinBeleg && (kuenftigeForderung || abschlagszahlung)`,

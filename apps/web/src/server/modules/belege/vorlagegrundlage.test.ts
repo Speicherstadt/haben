@@ -1,5 +1,8 @@
 import type postgres from "postgres";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { AbschlagLautSchreiben } from "../../../routes/_app/belege/-beleg-vorlagegrundlage.tsx";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { mitKontierung } from "./test-kontierung.ts";
@@ -299,6 +302,40 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect((await vorlage.detailVorlage(id, geladen.document, geladen.document.extraction)).abschlag).toHaveLength(12);
   });
 
+  it("Akzeptanz: Korrektur an der Vorlagegrundlage ändert den gerenderten Kasten samt Klammer, nicht das Journal (#3386)", async () => {
+    const sha = "abschlagsplan-klammer-journal";
+    await vorlageAnlegen(sha, "Abschlag");
+    const auslesung = { ...HINWEIS, positionen: [{ beschreibung: "Abschlag monatlich", steuersatz: "19", netto: "100.00" }] };
+    const { id } = await beleg({ sha, extraction: auslesung, gross: 11_900 });
+    const journalStand = async () => {
+      const [eintraege] = await sql<{ n: number }[]>`select count(*)::int as n from journal_entries where source_type = 'document' and source_id = ${id}`;
+      const [zeilen] = await sql<
+        { n: number }[]
+      >`select count(*)::int as n from journal_lines z join journal_entries e on e.id = z.entry_id where e.source_id = ${id}`;
+      return { eintraege: eintraege!.n, zeilen: zeilen!.n };
+    };
+    const vorher = await journalStand();
+    expect(vorher).toEqual({ eintraege: 0, zeilen: 0 });
+
+    // Von Hand zwölf gleiche Raten à 100,00 € netto (19 %): 1.200,00 € netto, 1.428,00 € brutto, erfundene Beträge
+    await documents.updateDocument(
+      actor,
+      id,
+      korrektur(
+        Array.from({ length: 12 }, () => rate(10_000)),
+        [{ taxRate: 1900, net: 120_000, tax: 22_800 }],
+      ),
+    );
+
+    const geladen = (await documents.getDocument(id))!;
+    const detail = await vorlage.detailVorlage(id, geladen.document, geladen.document.extraction);
+    const markup = renderToStaticMarkup(createElement(AbschlagLautSchreiben, { doc: geladen.document, zeilen: detail.abschlag }));
+    expect(markup).toContain("Abschlag laut Schreiben");
+    expect(markup).toMatch(/1\.428,00\s€/);
+    expect(markup).toMatch(/\(12 × 119,00\s€\)/);
+    expect(await journalStand()).toEqual(vorher);
+  });
+
   it("ohne gespeicherte Positionen gilt die rohe Auslesung, gespeicherte gehen vor (#3386)", async () => {
     // Altbestand: keine Splits, die Zeilen stehen nur in der Auslesung
     const alt = await beleg({ extraction: { ...HINWEIS, positionen: [{ beschreibung: "Abschlag", steuersatz: "19", netto: "100.00" }] }, gross: 11_900 });
@@ -398,6 +435,20 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       await expect(documents.reextractQueued(actor, vertrag.id)).rejects.toThrow("Eine Vorlagegrundlage wird nicht neu ausgelesen.");
       expect((await documents.queueExtraction(actor, [vertrag.id])).queued).toBe(0);
     }
+  });
+
+  it("In Vorlage übernommen bleibt nach gescheiterter Neuauslesung (extraction_status „fehler“) erkannt (#3386)", async () => {
+    const sha = "in-vorlage-fehler";
+    await vorlageAnlegen(sha);
+    const vertrag = await beleg({ sha, extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true } });
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+    // Scheitert die Neuauslesung am offenen Original, setzt setExtractionState nur den Status: Auslesung und Hinweis
+    // stehen weiter am Beleg (documents.ts:188), also bleibt er Vorlagegrundlage und damit gesperrt
+    await sql`update documents set extraction_status = 'fehler'::extraction_status where id = ${vertrag.id}`;
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+    expect(await vorlage.vorlagegrundlageLautKi(vertrag.id)).toBe(true);
+    await expect(documents.reextractQueued(actor, vertrag.id)).rejects.toThrow("Eine Vorlagegrundlage wird nicht neu ausgelesen.");
+    expect((await documents.queueExtraction(actor, [vertrag.id])).queued).toBe(0);
   });
 
   it("N2: Datum ändern an einer Vorlagegrundlage mit „Kein Beleg“ lässt sie in Vorlage; Beträge entfernen den Hinweis", async () => {
