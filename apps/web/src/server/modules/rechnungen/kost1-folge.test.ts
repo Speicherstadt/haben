@@ -98,4 +98,28 @@ describe.skipIf(!testDatabaseUrl)("Folgebuchungen mit KOST1 bei Ist (Postgres, #
     expect((await saldoJeKost1([unf])).reduce((s, z) => s + Number(z.split("|")[2]), 0)).toBe(0);
     expect(await saldoJeKost1([unf])).toEqual([]);
   });
+
+  it("Verkauf aus dem Anlagevermögen mit A/B, voll bezahlt: „Umsatzsteuer nicht fällig“ je KOST1 auf 0 (Gegenprobe)", async () => {
+    const { a, b } = await kostenstellen();
+    const draft = await invoices.createDraft(actor, {
+      contactId,
+      issueDate: "2026-10-05",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      taxDetails: { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: true },
+      lines: [
+        { description: "Transporter", quantity: 1000, unit: "Psch.", unitPrice: 30_000, taxRate: 1900, kost1Id: a },
+        { description: "Regalsystem", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900, kost1Id: b },
+      ],
+    } as DraftInput);
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date: "2026-10-20", amount: 47_600 }, "2026-10-20");
+    expect(await saldoJeKost1([unf])).toEqual([]);
+    // Die Erlöse stehen auf dem Verkaufskonto, nicht auf einem Erlöskonto
+    const [verkauf] = await sql<{ anzahl: number }[]>`select count(*)::int as anzahl from journal_lines where account = '8820'`;
+    expect(verkauf?.anzahl).toBeGreaterThan(0);
+  });
 });
