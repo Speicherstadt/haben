@@ -149,7 +149,9 @@ Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins
 > [!IMPORTANT]
 > Ohne `STORAGE_ENCRYPTION_KEY` lässt sich kein verschlüsselter Beleg mehr lesen, auch nicht aus dem Backup. Sichere den Schlüssel wie `HABEN_ENCRYPTION_KEY` getrennt vom Server ([Backup](installation-backup.md#backup-und-wiederherstellen)).
 
-Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Bei Compose trägst du sie in der `compose.override.yml` beim Dienst `app` unter `environment` ein. Umgestellt wird bei angehaltener App:
+Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup: Der [Test-Restore](installation-backup.md#test-restore) entschlüsselt damit die Stichprobe der Belege. Bei Compose steht er in der `.env`, und `compose.yml` gibt ihn beiden Diensten. Bei den Quadlets kommt er als Podman-Secret `haben-storage-key`, mit den vorbereiteten Zeilen in `haben-app.container` und `haben-backup.container`. Die Vorlagen für Synology, TrueNAS, Unraid und Coolify reichen ihn noch nicht durch.
+
+Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann gibt es nichts umzustellen. Sonst wird bei angehaltener App umgestellt:
 
 1. Haben anhalten: `docker compose stop app`.
 2. `STORAGE_ENCRYPTION_KEY` setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten).
@@ -162,6 +164,6 @@ Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht da
 
     Zum Einschalten entfällt die erste Zeile. Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen; dann startet Haben nicht, bis du sie aus dem Backup ersetzt hast.
 
-4. Haben starten: `docker compose up -d app`.
+4. Haben starten: `docker compose up -d`. Das startet auch das Backup mit dem neuen Schlüssel.
 
 Alte Fassungen bleiben, wo sie schon liegen: im Backup und in Versionen eines Buckets, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.
