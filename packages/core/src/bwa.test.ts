@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WIRTSCHAFTSJAHR_KALENDERJAHR } from "./wirtschaftsjahr.ts";
 import {
   abweichung,
   type BwaEuerPosten,
@@ -62,7 +63,7 @@ const posten = (datum: string, zeilen: BwaEuerPosten["zeilen"], kr: Kontenrahmen
   quelle,
   ...extra,
 });
-const JAHR = bwaZeitraum("jahr", 2027);
+const JAHR = bwaZeitraum("jahr", 2027, undefined, WIRTSCHAFTSJAHR_KALENDERJAHR);
 
 describe("Einnahmen-Ausgaben-BWA (DATEV-Form 43)", () => {
   it("jede Zeile der EÜR steht in SKR03 und SKR04 in derselben Zeile der BWA", () => {

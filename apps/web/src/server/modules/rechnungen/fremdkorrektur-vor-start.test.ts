@@ -32,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
       const a = ACCOUNTS[kontenrahmen];
       const kunde = await firma({ kontenrahmen, versteuerung });
       const { id } = await uebernehmen(kunde, await datei());
+      expect(await m.sql`select source from file_texts where invoice_id = ${id}`).toEqual([{ source: "pdf-textebene" }]);
       expect(
         await m.sql`select kind, status, corrects_id, external_source, reduction_rule, tax_treatment, net, tax, gross, service_date::text
       from invoices where id = ${id}`,
