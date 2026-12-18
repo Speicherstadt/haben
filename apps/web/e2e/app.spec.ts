@@ -4,13 +4,13 @@ import { waehleKategorie } from "./kategorie.ts";
 import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { zipSync } from "fflate";
 import { readFileSync } from "node:fs";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { testClient } from "../src/server/test-db-client.ts";
-import { currentDay, currentYear, day, SESSION, YEAR } from "./daten.ts";
+import { currentDay, currentYear, day, YEAR } from "./daten.ts";
 import { eigeneSeitenPruefen } from "./eigene-seiten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
+import { webBackupZip } from "./grundbestand/umzug.ts";
 import sollbestand from "../src/server/db/trigger-inventory.json" with { type: "json" };
 import {
   bestaetigen,
@@ -35,13 +35,14 @@ import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
- * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank: Konto einrichten, Kunden anlegen,
- * Rechnungen schreiben, einen Beleg buchen, den Kontoauszug importieren und zuordnen. Danach müssen
- * Buchungen und Konten stimmen. Dazu, was die Tests im Projekt „mit-daten“ (playwright.config.ts) vorfinden
- * müssen: Auftragsarchiv, eigene Seite, Mitarbeiter, Dauerbeleg, Umsatzsteuer an das Finanzamt. Zum Schluss speichert der Test die Sitzung
- * (SESSION); mit ihr und diesen Daten laufen danach die Tests im Projekt „mit-daten“ parallel. Was diese Daten
- * nicht braucht, spielen rechnungen.spec.ts und belege-steuern.spec.ts mit eigenem Server daneben durch.
+ * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank und mit eigenem Server (Durchlauf „ablauf“): Konto
+ * einrichten, Kunden anlegen, Rechnungen schreiben, einen Beleg buchen, den Kontoauszug importieren und zuordnen. Danach
+ * müssen Buchungen und Konten stimmen. Dieselben Daten legt e2e/grundbestand für das Projekt „mit-daten“ über die
+ * Server-Module an; ändert sich hier, was „mit-daten“ vorfindet, dort mitziehen. Was diese Daten nicht braucht, spielen
+ * rechnungen.spec.ts und belege-steuern.spec.ts mit eigenem Server daneben durch.
  */
+
+const DURCHLAUF = "ablauf";
 
 test.describe.configure({ mode: "serial" });
 
@@ -693,7 +694,7 @@ test("Mahnung: Einleitung und Schluss lassen sich mit den Knöpfen auszeichnen (
 
 test("Mahnung: Gewählte Zinsen und Pauschale stehen in der Forderung und im Blatt (#355)", async () => {
   const basiszins = async (satz: number | null) => {
-    const sql = testClient(databaseUrlFuer(), { max: 1 });
+    const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
     try {
       await sql`update company set dunning = jsonb_set(dunning, '{baseRate}', ${satz === null ? "null" : String(satz)}::text::jsonb)`;
     } finally {
@@ -1151,33 +1152,6 @@ test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () =
   await page.unroute("**/api/datev/*");
 });
 
-/** Kleine Sicherung, wie sie lexware-sicherung.js herunterlädt: eine Rechnung mit PDF, eine offene Ausgabe und eine Privateinlage ohne Beleg */
-function webBackupZip(): Uint8Array {
-  const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../packages/import/test-fixtures/lexoffice-web/${name}`, import.meta.url), "utf8"));
-  const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-  const sales = fixture("sales-invoice.json");
-  const purchase = fixture("purchase-gross.json");
-  const privat = fixture("financial-private.json");
-  const pdfPath = `dateien/${sales.list.entityId}/1-Rechnung_RE0042.pdf`;
-  // Die Ausgabe bringt eine Datei mit, damit sie sich als offener Posten übernehmen lässt
-  const purchasePath = `dateien/${purchase.list.entityId}/1-2025-4711.pdf`;
-  return zipSync({
-    "manifest.json": json({ format: "haben-lexware-web", version: 1, part: 1, createdAt: new Date().toISOString(), failed: [] }),
-    "kontakte.json": json(fixture("contacts.json")),
-    [`belege/${sales.list.entityId}.json`]: json({
-      ...sales,
-      files: [{ path: pdfPath, role: "pdf", mimeType: "application/pdf", filename: "Rechnung_RE0042.pdf" }],
-    }),
-    [`belege/${purchase.list.entityId}.json`]: json({
-      ...purchase,
-      files: [{ path: purchasePath, role: "anhang", mimeType: "application/pdf", filename: "2025-4711.pdf" }],
-    }),
-    [`belege/${privat.list.entityId}.json`]: json({ ...privat, files: [] }),
-    [pdfPath]: new TextEncoder().encode("%PDF-1.4\n%%EOF\n"),
-    [purchasePath]: new TextEncoder().encode("%PDF-1.4\n% 2025-4711\n%%EOF\n"),
-  });
-}
-
 test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen", async () => {
   await go("/einstellungen?bereich=import");
   await page.getByRole("button", { name: "Import starten" }).click();
@@ -1230,7 +1204,7 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
 });
 
 test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunterladen", async ({ browser }) => {
-  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const id = "723bf34b-f8ab-48f0-b391-656af4b72a96";
   try {
     await sql.begin(async (tx) => {
@@ -1460,11 +1434,11 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
 test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#1635)", async () => {
   // Von außen über die Server-Module wie in dauerfrist-euer.spec.ts: Der Bankabgleich ist hier nicht das Thema
   Object.assign(process.env, {
-    DATABASE_URL: databaseUrlFuer(),
-    BETTER_AUTH_URL: `http://localhost:${portFuer()}`,
+    DATABASE_URL: databaseUrlFuer(DURCHLAUF),
+    BETTER_AUTH_URL: `http://localhost:${portFuer(DURCHLAUF)}`,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
     HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? Buffer.alloc(32, 7).toString("base64"),
-    DOCUMENTS_DIR: process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege",
+    DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}-${DURCHLAUF}`,
   });
   const bank = await import("../src/server/modules/bank/index.ts");
   const csv =
@@ -1489,7 +1463,7 @@ test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#163
       .join(";") +
     "\n";
   await bank.importStatement("e2e-ablauf", { bytes: new TextEncoder().encode(csv), filename: "finanzamt.csv" }, null);
-  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const [umsatz] = await sql<{ id: string }[]>`select id from bank_transactions where purpose = 'USt-Vorauszahlung'`;
   await sql.end();
   await bank.allocate("e2e-ablauf", { kind: "ustVorauszahlung", transactionId: umsatz!.id, amount: -234_00 });
@@ -1509,7 +1483,7 @@ test("Kette prüfen zeigt die Prüfsumme der Sperren, gleich der in den Versions
 });
 
 test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehlenden Sperren", async () => {
-  const sql = testClient(databaseUrlFuer(), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1, onnotice: () => {} });
   const [original] = await sql`select pg_get_triggerdef(oid) as definition from pg_trigger
     where tgrelid = 'public.contacts'::regclass and tgname = 'contacts_no_delete'`;
   try {
@@ -1546,7 +1520,7 @@ test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehle
 // #472: Gutschrift auf ein Buchungskonto aus sevDesk folgt dem Kontostamm; ohne erkannte Kontoart markiert Haben sie. Die Daten
 // stehen in 2019 und werden danach wieder entfernt, damit spätere Tests und Bilder das Archiv wie vorher sehen.
 test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchungskonto nicht erkannt“ und Kontoart von Hand", async ({ browser }) => {
-  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const note = (id: string, accountingTypeId: string) => ({
     id,
     bookingCategory: "ACCOUNTING_TYPE",
@@ -1664,7 +1638,7 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
 // Archiv › Dateien: Das Raster richtet sich nach der Tabelle wie bei den Belegen; neben der Seitenleiste hatte „Datei“ nur
 // wenige Pixel. Die Datei wird danach an den Triggern vorbei entfernt wie die Daten der sevDesk-Tests.
 test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug", async () => {
-  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const sha256 = "e2".repeat(32);
   try {
     await sql.begin(async (tx) => {
@@ -1700,7 +1674,7 @@ test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug"
 // #888: Widerspricht ein später abgerufener Kontostamm der Entscheidung von Hand, klärt nur noch die Art des Kontostamms;
 // die Rückfrage nennt nur Kennzahlen, die für die Gutschrift stimmen (hier 7 %: Kz 86, nicht Kz 81). Daten in 2018, danach entfernt.
 test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nur dessen Art an, Rückfrage bei 7 %", async () => {
-  const sql = testClient(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   let runId = "";
   try {
     await sql.begin(async (tx) => {
@@ -1760,7 +1734,6 @@ test("Suchmaschinen: Seiten und API tragen noindex im Antwortkopf, die Seite auc
   }
 });
 
-test("Keine Fehler im Browser, Sitzung für die übrigen Tests speichern", async () => {
+test("Keine Fehler im Browser", () => {
   expect(pageErrors).toEqual([]);
-  await page.context().storageState({ path: SESSION });
 });

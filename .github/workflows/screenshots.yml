@@ -26,7 +26,7 @@ jobs:
       install: bun install --frozen-lockfile
       postgres: postgres:19
       # Die Tests leeren nur eine Datenbank, deren Name auf „e2e“ endet. E2E_TEIL=barrierefreiheit-voll startet nur
-      # den Hauptserver mit „ablauf“, „abzug“ und „mit-daten“, wo zz-doku-screenshots liegt (derselbe Teil wie im
+      # den Hauptserver mit „grundbestand“ und „mit-daten“, wo zz-doku-screenshots liegt (derselbe Teil wie im
       # Nachtlauf, e2e/durchlaeufe.ts); alle Durchläufe zusammen sprengen max_connections=100 des
       # Postgres-Dienstes („too many clients already“)
       postgres-db: haben_e2e

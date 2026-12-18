@@ -42,11 +42,6 @@ const durchlaeufe = Object.keys(DURCHLAEUFE) as Durchlauf[];
 // Nur die Projekte und Server des CI-Teils aus E2E_TEIL (e2e/durchlaeufe.ts: TEILE); ohne Angabe alle
 const imTeil = projekteFuerTeil();
 const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
-// Mit E2E_ABZUG=1 beginnen die Gruppen von „mit-daten“ (MIT_DATEN) mit dem Abzug eines früheren Laufs, ohne „ablauf“ (e2e/abzug.ts)
-const ausAbzug = Boolean(process.env.E2E_ABZUG);
-if (gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug) {
-  throw new Error(`E2E_TEIL=${process.env.E2E_TEIL} braucht E2E_ABZUG=1 (Abzug aus e2e-vorlauf oder lokalem Lauf ohne E2E_ABZUG).`);
-}
 
 const chromium = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 
@@ -72,10 +67,11 @@ function webServer(durchlauf?: Durchlauf) {
       DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}${suffix}`,
       ERIC_DIR: `test-results/e2e-eric${suffix}`,
       HABEN_SCHEDULER: "off",
-      HABEN_CSP: !durchlauf && process.env.E2E_SERVER_COMMAND ? "enforce" : "report-only",
+      // Der Hauptserver und der Durchlauf durch die Oberfläche (app.spec.ts) erzwingen die CSP wie im Betrieb
+      HABEN_CSP: (!durchlauf || durchlauf === "ablauf") && process.env.E2E_SERVER_COMMAND ? "enforce" : "report-only",
       HABEN_UPDATE_CHECK: "off",
       E2E_BMF_STUB: durchlauf === "belege-steuern-fremdwaehrung" ? "1" : "",
-      // muss zu SETUP_CODE in e2e/app.spec.ts passen
+      // muss zu SETUP_CODE in e2e/einrichtung.ts passen
       HABEN_SETUP_CODE: "e2e-einrichtungscode",
       // Vorlage und Schriften für das Rechnungs-PDF; der gebaute Server findet sie sonst nicht
       HABEN_EINVOICE_DIR: fileURLToPath(new URL("../../packages/dokumente", import.meta.url)),
@@ -207,23 +203,19 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
 };
 
 const projekte = [
-  // Der Betrieb in der leeren Datenbank, Schritt für Schritt (test.describe.configure serial in der Datei); legt
-  // an, was „mit-daten“ liest
-  ...(ausAbzug ? [] : [{ name: "ablauf", testMatch: "app.spec.ts", use: chromium }]),
-  // Sichert den Stand nach „ablauf“ und spielt ihn ein (e2e/abzug.ts); mit E2E_ABZUG=1 nur den eines früheren Laufs
-  { name: "abzug", testMatch: "abzug.setup.ts", dependencies: ausAbzug ? [] : ["ablauf"], use: chromium },
-  // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Drei Gruppen ähnlicher Dauer
-  // für drei CI-Teile (TEILE); Playwright startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser
-  // Dateien laufen soll
-  ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
+  // Legt über die Server-Module in Sekunden an, was „mit-daten“ liest, und speichert die Sitzung (e2e/grundbestand)
+  { name: "grundbestand", testMatch: "grundbestand.setup.ts", use: chromium },
+  // Lesen, was „grundbestand“ angelegt hat, mit dessen Sitzung (e2e/daten.ts). Drei Gruppen ähnlicher Dauer für drei
+  // CI-Teile (TEILE); Playwright startet „grundbestand“ auch mit, wenn nur eine dieser Dateien laufen soll
+  ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["grundbestand"], use: chromium })),
   // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
   // läuft im Nacht- und Release-Workflow (ci-voll.yml) sowie im PR bei passenden Änderungen (e2e-webkit)
-  { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["abzug"], use: { ...devices["iPhone 13"] } },
+  { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["grundbestand"], use: { ...devices["iPhone 13"] } },
   // Durchläufe mit eigenem Server und eigener Datenbank, von Anfang an daneben: die GmbH, weil die Rechtsform ab der
   // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt
   ...durchlaeufe.map((durchlauf) => ({
     name: durchlauf,
-    testMatch: durchlauf === "gmbh" ? [`${durchlauf}.spec.ts`, "csp.spec.ts"] : `${durchlauf}.spec.ts`,
+    testMatch: durchlauf === "gmbh" ? [`${durchlauf}.spec.ts`, "csp.spec.ts"] : durchlauf === "ablauf" ? "app.spec.ts" : `${durchlauf}.spec.ts`,
     // Ein Abschnitt beginnt mit dem Abzug seines Durchlaufs (e2e/abzug.ts)
     dependencies: ABZUG_AUS[durchlauf] ? [ABZUG_AUS[durchlauf]] : [],
     use: { ...chromium, baseURL: `http://localhost:${portFuer(durchlauf)}` },
@@ -280,7 +272,7 @@ function mitVorbereitung(server: ReturnType<typeof webServer>[]) {
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.ts",
-  // „ablauf“ läuft für sich nacheinander, die Gruppen von „mit-daten“ danach verteilt auf die Worker; die übrigen Durchläufe
+  // „ablauf“ läuft für sich nacheinander, die Gruppen von „mit-daten“ nach „grundbestand“ verteilt auf die Worker; die übrigen Durchläufe
   // mit eigenem Server und „ohne-daten“ von Anfang an daneben
   fullyParallel: true,
   workers: 4,
