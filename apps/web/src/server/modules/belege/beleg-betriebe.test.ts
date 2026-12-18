@@ -448,6 +448,21 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
   }, 30_000);
 
+  it("zwei Skonti auf einen gemischten Beleg: das Nebenbuch der Vorsteuer mindert wie das Journal kumuliert gerundet", async () => {
+    await reset("SKR04", "soll");
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    // Je 0,70 € Skonto: Steuer 0,11 €, abziehbar die Hälfte 0,055 → einzeln 0,06 €. Kumuliert (1,40 €: 0,2235 → 0,22 €, davon die
+    // Hälfte 0,11 €) mindern beide zusammen 0,11 €. Satz und Beleg tragen keinen Anteil, nur die Positionen: ohne sie als Zeichen
+    // eines neuen Belegs (vorsteuer-belege.ts) rechnete das Nebenbuch einzeln gerundet und läge 0,01 € über dem Journal
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-10-02", amount: -70 });
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-10-03", amount: -70 });
+    const figures = await vat.computeVatFigures({ year: 2026, month: 10 });
+    expect(figures.kz66).toBe(-11);
+    expect(figures.inputTax.reduce((s, x) => s + x.tax, 0)).toBe(-11);
+  }, 30_000);
+
   it("die Buchungsreife der Seite nennt den Hinweis am Feld Vorsteueranteil", async () => {
     await reset();
     const kosten = await zweiBetriebe();
