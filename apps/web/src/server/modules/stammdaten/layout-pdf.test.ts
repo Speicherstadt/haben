@@ -133,6 +133,20 @@ Hamburg, den 02.10.2026
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
 });
 
+it("ergänzt den fehlenden Ort nicht aus der Zeile mit Ort und Datum unter einer Anschrift aus einzeiligen Absätzen", async () => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
+  const layout = (ort: string) => `#grid(columns: (60mm, 60mm), [Beispiel GmbH
+
+Hafenweg 3
+
+20457${ort ? `\\ ${ort}` : ""}], [Firma\\ Mahnung\\ Kundennr. 4711])
+Hamburg, den 02.10.2026
+
+#grid(columns: (10mm, 60mm, 25mm), [Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00])`;
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(setzen(layout("Hamburg"))))).toEqual([]);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(setzen(layout(""))))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
+});
+
 // Alle Zeilen der Anschrift im selben, etwas weiteren Abstand (row-gutter 0.8em): kein Absatz, also keine Trennung
 it.each([
   { fall: "Name über zwei Zeilen", recipient: ["Mustermann Beratungs GmbH"] },

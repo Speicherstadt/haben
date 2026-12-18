@@ -25,3 +25,19 @@ it("bittet bei ausgelastetem PDF-Leser um einen neuen Versuch, statt das gesetzt
     "Der PDF-Leser ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
   );
 });
+
+it("bittet auch um einen neuen Versuch, wenn die Frist samt Warten auf den Leser abläuft", async () => {
+  const pdf = NodeCompiler.create().pdf({ mainFileContent: "Mahnung" });
+  const renderer = { renderPdf: async () => pdf } as unknown as RenderClient;
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
+  await expect(checkLayout({ id: "frist", source: "// Probe", art: "mahnung" }, [], renderer)).rejects.toThrow(
+    "Der PDF-Leser ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
+  );
+});
+
+it("meldet ein gesetztes PDF als unlesbar, dessen Seite die Zeitgrenze des Lesers reißt", async () => {
+  const pdf = NodeCompiler.create().pdf({ mainFileContent: "Mahnung" });
+  const renderer = { renderPdf: async () => pdf } as unknown as RenderClient;
+  vi.spyOn(pdfLeser().leser, "pageText").mockRejectedValueOnce(new PdfError("timeout"));
+  await expect(checkLayout({ id: "zeitgrenze", source: "// Probe", art: "mahnung" }, [], renderer)).rejects.toThrow("Das gesetzte PDF ließ sich nicht lesen.");
+});
