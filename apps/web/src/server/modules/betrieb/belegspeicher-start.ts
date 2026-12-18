@@ -8,7 +8,7 @@
 export type Belegbestand = { unverschluesselt: boolean; verschluesselt: string[] };
 
 const UMSTELLEN = "Zum Umstellen bei angehaltener App „haben dateien-umstellen“ aufrufen (Doku: Belegdateien verschlüsseln).";
-const ALT = "den bisherigen Schlüssel dafür als STORAGE_ENCRYPTION_KEY_ALT eintragen";
+const ALT = "den bisherigen Schlüssel dafür als STORAGE_ENCRYPTION_KEY_OLD eintragen";
 
 /** `null`, wenn der Bestand zur Einstellung passt; sonst die Meldung. `id` ist die Kennung des eigenen Schlüssels. */
 export function belegspeicherPruefen(bestand: Belegbestand, id: string | undefined): string | null {

@@ -19,10 +19,10 @@ import { belegspeicherPruefen } from "./belegspeicher-start.ts";
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const ERSTER = randomBytes(32).toString("base64");
 
-type Umgebung = { STORAGE_ENCRYPTION_KEY?: string; STORAGE_ENCRYPTION_KEY_ALT?: string };
+type Umgebung = { STORAGE_ENCRYPTION_KEY?: string; STORAGE_ENCRYPTION_KEY_OLD?: string };
 
 function haben(umgebung: Umgebung) {
-  const { STORAGE_ENCRYPTION_KEY: _a, STORAGE_ENCRYPTION_KEY_ALT: _b, ...rest } = process.env;
+  const { STORAGE_ENCRYPTION_KEY: _a, STORAGE_ENCRYPTION_KEY_OLD: _b, ...rest } = process.env;
   return spawnSync(process.execPath, [CLI, "dateien-umstellen"], { encoding: "utf8", timeout: 30_000, env: { ...rest, ...umgebung } });
 }
 
@@ -46,10 +46,10 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen nimmt das Ziel nie al
     await sql?.end();
   });
 
-  it("lässt die Dateien liegen, wenn STORAGE_ENCRYPTION_KEY_ALT derselbe Schlüssel ist wie STORAGE_ENCRYPTION_KEY", async () => {
+  it("lässt die Dateien liegen, wenn STORAGE_ENCRYPTION_KEY_OLD derselbe Schlüssel ist wie STORAGE_ENCRYPTION_KEY", async () => {
     const hashes = await Promise.all(BELEGE.map((bytes) => speicher(ERSTER).speichern(bytes)));
 
-    const lauf = haben({ STORAGE_ENCRYPTION_KEY: ERSTER, STORAGE_ENCRYPTION_KEY_ALT: ERSTER });
+    const lauf = haben({ STORAGE_ENCRYPTION_KEY: ERSTER, STORAGE_ENCRYPTION_KEY_OLD: ERSTER });
     expect(lauf.status, lauf.stderr).toBe(0);
     for (const [i, sha256] of hashes.entries()) expect(await speicher(ERSTER).laden(sha256)).toEqual(BELEGE[i]);
   });
@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen nimmt das Ziel nie al
     const schon = await speicher().speichern(BELEGE[0]!);
     const offen = await speicher(ERSTER).speichern(BELEGE[1]!);
 
-    const lauf = haben({ STORAGE_ENCRYPTION_KEY_ALT: ERSTER });
+    const lauf = haben({ STORAGE_ENCRYPTION_KEY_OLD: ERSTER });
     expect(lauf.status, lauf.stderr).toBe(0);
     expect(await speicher().laden(schon)).toEqual(BELEGE[0]);
     expect(await speicher().laden(offen)).toEqual(BELEGE[1]);

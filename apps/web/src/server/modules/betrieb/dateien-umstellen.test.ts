@@ -12,7 +12,7 @@ import { setupTestDb, testDatabaseUrl, workerDocumentsDir } from "../../test-db.
 
 /*
  * haben dateien-umstellen (#3434): bringt den Bestand bei angehaltener App in das Schema, das STORAGE_ENCRYPTION_KEY
- * vorgibt. Den bisherigen Schlüssel liest es aus STORAGE_ENCRYPTION_KEY_ALT. Jede Datei liegt erst geprüft im neuen
+ * vorgibt. Den bisherigen Schlüssel liest es aus STORAGE_ENCRYPTION_KEY_OLD. Jede Datei liegt erst geprüft im neuen
  * Schema, bevor die alte Fassung geht; abgebrochen und neu gestartet macht der Lauf weiter.
  */
 
@@ -20,10 +20,10 @@ const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const ERSTER = randomBytes(32).toString("base64");
 const ZWEITER = randomBytes(32).toString("base64");
 
-type Umgebung = { STORAGE_ENCRYPTION_KEY?: string; STORAGE_ENCRYPTION_KEY_ALT?: string };
+type Umgebung = { STORAGE_ENCRYPTION_KEY?: string; STORAGE_ENCRYPTION_KEY_OLD?: string };
 
 function haben(umgebung: Umgebung) {
-  const { STORAGE_ENCRYPTION_KEY: _a, STORAGE_ENCRYPTION_KEY_ALT: _b, ...rest } = process.env;
+  const { STORAGE_ENCRYPTION_KEY: _a, STORAGE_ENCRYPTION_KEY_OLD: _b, ...rest } = process.env;
   return spawnSync(process.execPath, [CLI, "dateien-umstellen"], { encoding: "utf8", timeout: 30_000, env: { ...rest, ...umgebung } });
 }
 
@@ -66,8 +66,8 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen (Postgres)", () => {
 
   it.each([
     ["verschlüsselt einen unverschlüsselten Bestand", undefined, { STORAGE_ENCRYPTION_KEY: ERSTER }],
-    ["entschlüsselt mit dem bisherigen Schlüssel aus STORAGE_ENCRYPTION_KEY_ALT", ERSTER, { STORAGE_ENCRYPTION_KEY_ALT: ERSTER }],
-    ["wechselt den Schlüssel", ERSTER, { STORAGE_ENCRYPTION_KEY: ZWEITER, STORAGE_ENCRYPTION_KEY_ALT: ERSTER }],
+    ["entschlüsselt mit dem bisherigen Schlüssel aus STORAGE_ENCRYPTION_KEY_OLD", ERSTER, { STORAGE_ENCRYPTION_KEY_OLD: ERSTER }],
+    ["wechselt den Schlüssel", ERSTER, { STORAGE_ENCRYPTION_KEY: ZWEITER, STORAGE_ENCRYPTION_KEY_OLD: ERSTER }],
   ] satisfies [string, string | undefined, Umgebung][])("%s, jede Datei danach unverändert lesbar", async (_, vorher, umgebung: Umgebung) => {
     const hashes = await Promise.all(BELEGE.map((bytes) => speicher(vorher).speichern(bytes)));
     await mkdir(join(process.env.DOCUMENTS_DIR!, "teil-uploads", "abgebrochen"), { recursive: true });
@@ -117,15 +117,15 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen (Postgres)", () => {
     const lauf = haben({ STORAGE_ENCRYPTION_KEY: ZWEITER });
     expect(lauf.status).toBe(1);
     expect(lauf.stderr).toContain(speicherSchluessel(ERSTER)!.id);
-    expect(lauf.stderr).toContain("STORAGE_ENCRYPTION_KEY_ALT");
+    expect(lauf.stderr).toContain("STORAGE_ENCRYPTION_KEY_OLD");
     expect(await alleDateien()).toEqual(vorher);
   });
 
   it("lehnt einen ungültigen bisherigen Schlüssel ab", async () => {
     await speicher(ERSTER).speichern(BELEGE[0]!);
-    const lauf = haben({ STORAGE_ENCRYPTION_KEY_ALT: "kein Schlüssel" });
+    const lauf = haben({ STORAGE_ENCRYPTION_KEY_OLD: "kein Schlüssel" });
     expect(lauf.status).toBe(1);
-    expect(lauf.stderr).toContain("STORAGE_ENCRYPTION_KEY_ALT");
+    expect(lauf.stderr).toContain("STORAGE_ENCRYPTION_KEY_OLD");
   });
 
   it("Angriff: stellt nichts um, solange Haben läuft", async () => {

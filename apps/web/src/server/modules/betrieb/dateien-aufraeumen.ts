@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { MIGRATION_LOCK } from "../../db/app-lock.ts";
 import { fileInUse, fileReferencesMatchSchema, lockFileCleanup, lockFileRemoval, referencedHashes } from "../../db/file-in-use.ts";
 import { db } from "../../db/index.ts";
-import { eintragHash, orphanFiles, removeOrphan, type Speichereintrag } from "../../storage.ts";
+import { entryHash, orphanFiles, removeOrphan, type Speichereintrag } from "../../storage.ts";
 
 type Ergebnis = "gelöscht" | "behalten" | "beschädigt" | "Schema geändert";
 
@@ -11,7 +11,7 @@ type Ergebnis = "gelöscht" | "behalten" | "beschädigt" | "Schema geändert";
  * verschlüsselte Datei nennt ihren Hash erst nach dem Öffnen; eine, die sich nicht öffnen lässt, bleibt liegen.
  */
 export async function loescheVerwaiste(eintrag: Speichereintrag): Promise<Ergebnis> {
-  const hash = await eintragHash(eintrag).catch((error: NodeJS.ErrnoException) => {
+  const hash = await entryHash(eintrag).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
     throw error;
   });

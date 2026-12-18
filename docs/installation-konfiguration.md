@@ -161,11 +161,11 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
 2. Den Schlüssel setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten); den bisherigen brauchst du im nächsten Schritt.
     - Compose: `STORAGE_ENCRYPTION_KEY` in der `.env`.
     - Quadlets: Das Secret anlegen mit `openssl rand -base64 32 | tr -d '\n' | podman secret create haben-storage-key -`, beim Wechsel vorher den alten Wert mit `podman secret inspect --showsecret haben-storage-key` auslesen und das Secret mit `podman secret rm` entfernen. Dann die beiden `Secret=`-Zeilen für `haben-storage-key` ein- oder auskommentieren und `systemctl --user daemon-reload`.
-3. Den Bestand umstellen. Beim Ausschalten und beim Wechsel braucht der Lauf den bisherigen Schlüssel als `STORAGE_ENCRYPTION_KEY_ALT`; `read -rs` hält ihn aus der Shell-History. Zum Einschalten entfallen die erste Zeile und `-e STORAGE_ENCRYPTION_KEY_ALT`.
+3. Den Bestand umstellen. Beim Ausschalten und beim Wechsel braucht der Lauf den bisherigen Schlüssel als `STORAGE_ENCRYPTION_KEY_OLD` (auch als `_FILE`); `read -rs` hält ihn aus der Shell-History. Zum Einschalten entfallen die erste Zeile und `-e STORAGE_ENCRYPTION_KEY_OLD`.
 
     ```bash
-    read -rs STORAGE_ENCRYPTION_KEY_ALT && export STORAGE_ENCRYPTION_KEY_ALT
-    docker compose run --rm -e STORAGE_ENCRYPTION_KEY_ALT --entrypoint haben app dateien-umstellen
+    read -rs STORAGE_ENCRYPTION_KEY_OLD && export STORAGE_ENCRYPTION_KEY_OLD
+    docker compose run --rm -e STORAGE_ENCRYPTION_KEY_OLD --entrypoint haben app dateien-umstellen
     ```
 
     Mit den Quadlets statt der zweiten Zeile, beim Ausschalten ohne die Zeile mit `haben-storage-key`:
@@ -176,7 +176,7 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
       --secret haben-auth-secret,type=env,target=BETTER_AUTH_SECRET \
       --secret haben-encryption-key,type=env,target=HABEN_ENCRYPTION_KEY \
       --secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY \
-      -e STORAGE_ENCRYPTION_KEY_ALT -v haben-belege:/var/lib/haben/belege \
+      -e STORAGE_ENCRYPTION_KEY_OLD -v haben-belege:/var/lib/haben/belege \
       --entrypoint haben docker.io/tristanteu/haben:latest dateien-umstellen
     ```
 

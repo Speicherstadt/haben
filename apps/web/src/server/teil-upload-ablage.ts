@@ -3,7 +3,7 @@ import { appendFile, mkdir, readdir, readFile, rename, stat, writeFile } from "n
 import { join, resolve } from "node:path";
 import { BYTES_OVERHEAD, decryptBytes, encryptBytes, type Key } from "@speicherstadt/secrets";
 import { env } from "./env.ts";
-import { speicherSchluessel } from "./storage-verschluesselung.ts";
+import { storageKey } from "./storage.ts";
 
 /*
  * Wo die Bytes eines Uploads in Teilen liegen (teil-upload.ts), je Upload ein Ordner unter DOCUMENTS_DIR/teil-uploads.
@@ -26,10 +26,9 @@ export interface TeilAblage {
   zuletzt: string;
 }
 
-/** Ohne STORAGE_ENCRYPTION_KEY wie bisher, mit ihm verschlüsselt; `env()` hat den Schlüssel schon geprüft */
+/** Ohne STORAGE_ENCRYPTION_KEY wie bisher, mit ihm verschlüsselt */
 export function teilAblage(): TeilAblage {
-  const wert = env().STORAGE_ENCRYPTION_KEY;
-  const schluessel = wert === undefined ? undefined : speicherSchluessel(wert);
+  const schluessel = storageKey();
   return schluessel ? verschluesselt(schluessel) : klar;
 }
 

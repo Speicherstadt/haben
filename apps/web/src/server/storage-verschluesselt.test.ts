@@ -94,16 +94,16 @@ describe("Belegdateien mit STORAGE_ENCRYPTION_KEY", () => {
   });
 
   it("nennt den SHA-256 einer verschlüsselten Datei für die Sperre, einer beschädigten keinen", async () => {
-    const { eintragHash, orphanFiles, storeFile } = await storage();
+    const { entryHash, orphanFiles, storeFile } = await storage();
     const sha256 = await storeFile(Buffer.from("frei"));
     const [datei] = await alleDateien(dir);
     await utimes(datei!, ALT, ALT);
     const [eintrag] = await alle(orphanFiles(new Set(), new Date()));
-    expect(await eintragHash(eintrag!)).toBe(sha256);
+    expect(await entryHash(eintrag!)).toBe(sha256);
 
     await writeFile(datei!, "verändert");
     await utimes(datei!, ALT, ALT);
-    expect(await eintragHash(eintrag!)).toBeUndefined();
+    expect(await entryHash(eintrag!)).toBeUndefined();
   });
 });
 
@@ -127,10 +127,10 @@ describe("Belegdateien ohne STORAGE_ENCRYPTION_KEY", () => {
   });
 
   it("nennt den SHA-256 einer Datei und eines Rests für die Sperre", async () => {
-    const { eintragHash } = await import("./storage.ts");
+    const { entryHash } = await import("./storage.ts");
     const sha256 = "a".repeat(64);
-    expect(await eintragHash({ art: "datei", sha256, groesse: 1, geaendert: ALT })).toBe(sha256);
-    expect(await eintragHash({ art: "rest", name: `${sha256}.0123456789ab.tmp`, groesse: 1, geaendert: ALT })).toBe(sha256);
+    expect(await entryHash({ art: "datei", sha256, groesse: 1, geaendert: ALT })).toBe(sha256);
+    expect(await entryHash({ art: "rest", name: `${sha256}.0123456789ab.tmp`, groesse: 1, geaendert: ALT })).toBe(sha256);
   });
 });
 

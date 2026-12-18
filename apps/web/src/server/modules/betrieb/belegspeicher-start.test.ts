@@ -28,10 +28,10 @@ describe("Belegspeicher passt zur Einstellung", () => {
   it.each([
     ["nur verschlüsselt", false],
     ["gemischt, auch unverschlüsselt", true],
-  ])("%s, ohne Schlüssel: nennt die Kennung, den bisherigen Schlüssel als STORAGE_ENCRYPTION_KEY_ALT und den Befehl", (_, unverschluesselt) => {
+  ])("%s, ohne Schlüssel: nennt die Kennung, den bisherigen Schlüssel als STORAGE_ENCRYPTION_KEY_OLD und den Befehl", (_, unverschluesselt) => {
     const meldung = belegspeicherPruefen({ unverschluesselt, verschluesselt: ["9f8e7d6c"] }, undefined);
     expect(meldung).toContain("9f8e7d6c");
-    expect(meldung).toContain("STORAGE_ENCRYPTION_KEY_ALT");
+    expect(meldung).toContain("STORAGE_ENCRYPTION_KEY_OLD");
     expect(meldung).toContain("haben dateien-umstellen");
   });
 
@@ -41,17 +41,17 @@ describe("Belegspeicher passt zur Einstellung", () => {
   ])("%s, mit Schlüssel: nennt den Befehl, aber keinen bisherigen Schlüssel", (_, verschluesselt) => {
     const meldung = belegspeicherPruefen({ unverschluesselt: true, verschluesselt }, EIGENE);
     expect(meldung).toContain("haben dateien-umstellen");
-    expect(meldung).not.toContain("STORAGE_ENCRYPTION_KEY_ALT");
+    expect(meldung).not.toContain("STORAGE_ENCRYPTION_KEY_OLD");
   });
 
   it.each([
     ["nur unter einem anderen", [`9f8e7d6c`]],
     ["unter dem eigenen und einem anderen", [EIGENE, "9f8e7d6c"]],
-  ])("Dateien %s Schlüssel: nennt beide Kennungen, den bisherigen als STORAGE_ENCRYPTION_KEY_ALT und den Befehl", (_, verschluesselt) => {
+  ])("Dateien %s Schlüssel: nennt beide Kennungen, den bisherigen als STORAGE_ENCRYPTION_KEY_OLD und den Befehl", (_, verschluesselt) => {
     const meldung = belegspeicherPruefen({ unverschluesselt: false, verschluesselt }, EIGENE);
     expect(meldung).toContain("9f8e7d6c");
     expect(meldung).toContain(EIGENE);
-    expect(meldung).toContain("STORAGE_ENCRYPTION_KEY_ALT");
+    expect(meldung).toContain("STORAGE_ENCRYPTION_KEY_OLD");
     expect(meldung).toContain("haben dateien-umstellen");
   });
 });
