@@ -48,7 +48,7 @@ Sind alle Bestände übernommen, ist 9000 ausgeglichen.
 
 ## Jahresabschluss (GmbH und UG)
 
-Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, ohne Angabe der 31.12. ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug), auch zum Rumpfwirtschaftsjahr).
+Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, bei Beginn Januar der 31.12. ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug), auch zum Rumpfwirtschaftsjahr).
 
 Unter **Buchhaltung › Jahresabschluss** zeigt Haben für eine GmbH oder UG Bilanz und Gewinn- und Verlustrechnung eines Jahres in der Form einer Kleinstkapitalgesellschaft (§ 267a HGB):
 

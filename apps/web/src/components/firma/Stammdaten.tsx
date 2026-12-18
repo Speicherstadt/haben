@@ -58,7 +58,7 @@ export function Unternehmen({
       </Field>
       <Field
         label="Gründungsdatum"
-        hint="Datum, an dem du deine unternehmerische Tätigkeit aufgenommen hast. War eine GmbH oder UG schon vor der Eintragung nach außen tätig, der Tag der Beurkundung."
+        hint="Datum, an dem du deine unternehmerische Tätigkeit aufgenommen hast. War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung."
       >
         {(control) => <DatumFeld {...control} name="foundedOn" min="0001-01-01" defaultValue={company.foundedOn ?? ""} />}
       </Field>
