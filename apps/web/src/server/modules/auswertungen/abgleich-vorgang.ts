@@ -154,22 +154,22 @@ async function belege(year: number, q: Db | Tx, rechtsform: Rechtsform): Promise
       continue;
     }
     if (gleicheSalden(gebucht, erwartet) || gleicheSalden(gebucht, bestand)) continue;
-    const konten = new Set([...gebucht, ...erwartet].map((z) => z.account));
-    for (const konto of [...konten].sort()) {
-      const k = new Set([konto]);
-      const j = saldo(gebucht as Zeile[], k);
-      const b = saldo(erwartet as Zeile[], k);
-      if (j !== b)
-        result.push({
-          zeitraum: r.date.slice(0, 7),
-          posten: `Beleg ${r.doc.invoiceNumber || r.doc.filename} (${r.doc.supplierName}): Konto ${konto}`,
-          schluessel: `buchung:${r.entryId}:${konto}`,
-          journal: j,
-          vorgang: b,
-        });
-    }
+    result.push(
+      ...abweichungenJeKonto(gebucht, erwartet, r.entryId, r.date.slice(0, 7), `Beleg ${r.doc.invoiceNumber || r.doc.filename} (${r.doc.supplierName})`),
+    );
   }
   return result;
+}
+
+/** Je Konto der Saldo der Buchung gegen den erwarteten, nur wo sie abweichen */
+function abweichungenJeKonto(gebucht: PostingLine[], erwartet: PostingLine[], entryId: string, zeitraum: string, posten: string): VorgangZeile[] {
+  const konten = [...new Set([...gebucht, ...erwartet].map((z) => z.account))].sort();
+  return konten.flatMap((konto) => {
+    const k = new Set([konto]);
+    const journal = saldo(gebucht as Zeile[], k);
+    const vorgang = saldo(erwartet as Zeile[], k);
+    return journal === vorgang ? [] : [{ zeitraum, posten: `${posten}: Konto ${konto}`, schluessel: `buchung:${entryId}:${konto}`, journal, vorgang }];
+  });
 }
 
 /** Zuordnungen im Bankabgleich: Betrag gegen die Zeile auf dem Bank- bzw. Verrechnungskonto */
