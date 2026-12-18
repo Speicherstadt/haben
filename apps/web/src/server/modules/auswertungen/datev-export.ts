@@ -135,6 +135,7 @@ export async function datevExport(
   for (const line of lines) byEntry.set(line.entryId, [...(byEntry.get(line.entryId) ?? []), line]);
   const vorgaenge = await datevVorgaenge(entries);
   const storniert = await stornierte(entries.map((e) => e.id));
+  const sonstigeErtraege = await sonstigeErtragsZuordnungen(entries);
   const journal = entries.map((e) => {
     const vorgang = vorgaenge.get(e.sourceId);
     return {
@@ -147,6 +148,7 @@ export async function datevExport(
       description: e.description,
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
+      sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
       lines: (byEntry.get(e.id) ?? []).map(({ account, debit, credit, kost1, kost2 }) => ({ account, debit, credit, kost1, kost2 })),
       bezug: vorgang?.bezug ?? null,
       contactId: vorgang?.contactId ?? null,
@@ -214,6 +216,17 @@ async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergib
     if (error instanceof UserError) throw new DatevExportError(error.message);
     throw error;
   }
+}
+
+/** Zuordnungen aus „Direkt buchen“ auf sonstige betriebliche Erträge; ihre Buchung und Gegenbuchung exportieren brutto (#2347) */
+async function sonstigeErtragsZuordnungen(entries: readonly { sourceType: string; sourceId: string }[]): Promise<Set<string>> {
+  const ids = entries.filter((e) => e.sourceType === "allocation").map((e) => e.sourceId);
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: schema.allocations.id })
+    .from(schema.allocations)
+    .where(and(inArray(schema.allocations.id, ids), eq(schema.allocations.category, "sonstigeErtraege")));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Buchungen, die eine Gegenbuchung haben, auch in einem anderen Jahr */

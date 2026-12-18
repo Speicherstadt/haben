@@ -2,7 +2,6 @@ import { DEFAULT_INVOICE_NUMBER_FORMAT, parseDocumentNumber, kalenderjahr } from
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { lockNumbering, NumberSettingsChangedError } from "./number-counter.ts";
-import { FREMDSYSTEM } from "./fremdsystem.ts";
 
 /*
  * Rechnungen aus dem Fremdsystem im eigenen Nummernkreis (#2569). Passt die Nummer einer übernommenen Rechnung zum
@@ -100,7 +99,7 @@ export async function seedCustomerCirclesFromForeign(tx: Tx, format: string, run
   const rows = await tx
     .select({ number: invoices.number, issueDate: invoices.issueDate })
     .from(invoices)
-    .where(and(eq(invoices.status, "final"), eq(invoices.externalSource, FREMDSYSTEM), isNotNull(invoices.number)));
+    .where(and(eq(invoices.status, "final"), eq(invoices.externalSource, schema.FREMDSYSTEM), isNotNull(invoices.number)));
   const settings = { format, running, perCustomer: true };
   for (const row of rows) {
     const circle = await foreignCircle(tx, settings, row.number!, row.issueDate);
