@@ -86,7 +86,6 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
 
   it.each([
     ["crashed", "datei-offen"],
-    ["timeout", "datei-offen"],
     ["busy", "leser-nicht-verfuegbar"],
     ["closed", "leser-nicht-verfuegbar"],
   ] as const)("lässt den Beleg bei Leserausfall offen (%s)", async (code, status) => {
@@ -96,12 +95,17 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
     expect(await pdfVolltext(textPdf(["A", "B"]))).toBe(status);
   });
 
-  // README von @speicherstadt/pdf, „Limits“: „`memory` means the document exceeds the limit on its own“; ein neuer
-  // Versuch scheitert wieder. Eine Zeitüberschreitung kann dagegen am Warten liegen, das mitPdf mitzählt.
-  it("schließt ein PDF über der Speichergrenze ohne Text ab", async () => {
+  // README von @speicherstadt/pdf: „`memory` means the document exceeds the limit on its own“, „A page that hit a limit
+  // will hit it again“. Die Zeitgrenze des Lesers je Auftrag zählt kein Warten; ein neuer Versuch scheitert wieder.
+  it.each(["memory", "timeout"] as const)("schließt ein PDF ohne Text ab, wenn eine Seite die Grenze des Lesers reißt (%s)", async (code) => {
     vi.spyOn(pdfDienst().leser, "pageText")
       .mockResolvedValueOnce(leserSeite(seite("Erste")))
-      .mockRejectedValueOnce(new PdfError("memory"));
+      .mockRejectedValueOnce(new PdfError(code));
     expect(await pdfVolltext(textPdf(["A", "B"]))).toEqual({ text: null, gekuerzt: false });
+  });
+
+  it("lässt den Beleg offen, wenn die Frist samt Warten auf den Leser abläuft", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
+    expect(await pdfVolltext(textPdf(["A", "B"]))).toBe("datei-offen");
   });
 });
