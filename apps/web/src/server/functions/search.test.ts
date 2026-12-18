@@ -169,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(result.documents.hits).toHaveLength(1);
   }, 15000);
 
-  it("findet Umlaute ohne Akzent (Muller -> Müller) und nutzt weiter den Trigramm-Index", async () => {
+  it("findet Umlaute ohne Akzent (Muller -> Müller) und nutzt dabei den Trigramm-Index der Vergleichsform", async () => {
     await sql`insert into contacts (name, kundennummer, is_customer, ort) values ('Müller & Söhne GmbH', 'K-9001', true, 'München')`;
     const treffer = await search.runCommandPaletteSearch("Muller", "inhaber");
     expect(treffer.contacts.hits.some((c) => c.kundennummer === "K-9001")).toBe(true);
@@ -177,8 +177,15 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     await sql`insert into contacts (name, kundennummer, is_customer)
       select 'Kontakt ' || i, 'K-' || (10000 + i), true from generate_series(1, 5000) i`;
     await sql`vacuum analyze contacts`;
-    const plan = await sql`explain (format json) select id from contacts where haben_unaccent(name) ilike haben_unaccent('%Muller%')`;
-    expect(JSON.stringify(plan)).toContain("contacts_name_trgm_idx");
+    // Die Abfrage der Palette erklaeren, nicht eine nachgebaute Bedingung: sie sucht in der Vergleichsform (#3447)
+    const { contactsPart } = await import("../modules/stammdaten/contact-search.ts");
+    const { searchPartsQuery } = await import("../db/search-parts.ts");
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const query = new PgDialect().sqlToQuery(searchPartsQuery({ contacts: contactsPart("Muller", 5) }));
+    const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
+    const text = JSON.stringify(row);
+    expect(text).toContain("contacts_name_suchform_trgm_idx");
+    expect(text).not.toContain("Seq Scan");
   }, 15000);
 
   it("findet Kontakte, Bankumsätze und Buchungen über die Vergleichsform ohne Punkt („ABC“ findet „A.B.C.“, #3447)", async () => {
