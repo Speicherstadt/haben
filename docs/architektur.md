@@ -78,7 +78,7 @@ Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu 
 
 ### apps/elster-helfer
 
-Die Browser-Erweiterung „Haben für Mein ELSTER“ (Manifest V3): Sie trägt Werte aus Haben über die amtliche Feldkennung in die Formulare von Mein ELSTER ein. Das Format der Werte ist der Typ `MeinElsterWerte` aus `packages/elster/src/felder.ts`. Sie läuft nur auf den Formularseiten von Mein ELSTER und verbindet sich nicht mit Haben; jedes Release packt sie als ZIP für den Chrome Web Store ([Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md)).
+Die Browser-Erweiterung „Haben für Mein ELSTER“ (Manifest V3): Sie trägt Werte aus Haben über die amtliche Feldkennung in die Formulare von Mein ELSTER ein. Das Format der Werte ist der Typ `MeinElsterWerte` aus `packages/elster/src/felder.ts`. Sie läuft nur auf den Formularseiten von Mein ELSTER und verbindet sich nicht mit Haben; jedes Release packt sie als ZIP für Chrome und Edge und als ZIP für Firefox ([Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md), [Erweiterung in den Stores](entwicklung.md#erweiterung-in-den-stores)).
 
 ### apps/firmenportal
 

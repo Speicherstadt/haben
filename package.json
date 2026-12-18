@@ -29,7 +29,8 @@
     "e2e": "bun run --cwd apps/web e2e",
     "docs:screenshots": "DOKU_SCREENSHOTS=1 LANG=de_DE.UTF-8 LANGUAGE=de bun run e2e --project=mit-daten zz-doku-screenshots.spec.ts && bun run docs:social-preview && bun run docs:hero",
     "docs:social-preview": "bun scripts/social-preview/render.mjs",
-    "docs:hero": "bun scripts/hero/render.mjs"
+    "docs:hero": "bun scripts/hero/render.mjs",
+    "elster-helfer:store-bilder": "bun scripts/elster-helfer/store-bilder.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
