@@ -81,6 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     serviceTo?: string | null;
     abrechnung?: { aufwand: number; zahlungen: number[]; saldo: number; kostensumme: number; betrag: number } | null;
     nurLehre?: boolean;
+    nurPv?: boolean;
     negativ?: boolean;
     /** Steuerfreier Beitrag (0 %) statt Telefon zu 19 %, mit eigenem Belegdatum */
     steuerfrei?: { documentDate: string };
@@ -104,9 +105,14 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
       parentId: null,
       allocation: null,
     });
-    const positions = wahl.nurLehre ? [position(kosten.lehreKost)] : [position(kosten.pvKost), position(kosten.lehreKost)];
-    const net = vorzeichen * (wahl.nurLehre ? 4_000 : 8_000);
-    const tax = wahl.steuerfrei ? 0 : vorzeichen * (wahl.nurLehre ? 760 : 1_520);
+    const einzeln = wahl.nurLehre || wahl.nurPv;
+    const positions = wahl.nurLehre
+      ? [position(kosten.lehreKost)]
+      : wahl.nurPv
+        ? [position(kosten.pvKost)]
+        : [position(kosten.pvKost), position(kosten.lehreKost)];
+    const net = vorzeichen * (einzeln ? 4_000 : 8_000);
+    const tax = wahl.steuerfrei ? 0 : vorzeichen * (einzeln ? 760 : 1_520);
     await documents.updateDocument(
       actor,
       id,
@@ -214,6 +220,27 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect((await documents.getDocument(id))!.document).toMatchObject({ vorsteuerAnteil: 0, vorsteuerAbzug: false });
     expect(await splitAnteile(id)).toEqual([{ position: 1, vorsteuer_anteil: 0 }]);
     expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
+  }, 30_000);
+
+  it("Firma ohne Vorsteuerabzug, Betrieb ausdrücklich mit: der Betrieb zieht ab, ein Betrieb ohne Angabe oder mit ohne nicht", async () => {
+    // Arzt (Firmendaten ohne Abzug) mit einer Photovoltaikanlage als Rückfall-Betrieb, der ausdrücklich „mit“ trägt
+    await reset("SKR03", "ist", { ohneVorsteuerabzug: true });
+    const kosten = await zweiBetriebe();
+    await kostenstellen.updateBetrieb(actor, kosten.pv.id, { name: "Photovoltaik", einkunftsart: "gewerbe", ohneVorsteuerabzug: false });
+
+    const nurPv = await gemischterBeleg(kosten, { nurPv: true });
+    await documents.bookDocument(actor, nurPv);
+    expect((await documents.getDocument(nurPv))!.document).toMatchObject({ vorsteuerAnteil: 10_000, vorsteuerAbzug: true });
+    expect(await splitAnteile(nurPv)).toEqual([{ position: 1, vorsteuer_anteil: 10_000 }]);
+
+    const beide = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, beide);
+    expect(await splitAnteile(beide)).toEqual([
+      { position: 1, vorsteuer_anteil: 10_000 },
+      { position: 2, vorsteuer_anteil: 0 },
+    ]);
+    // 7,60 € vom Beleg nur der Photovoltaik und 7,60 € als halbe Vorsteuer des gemischten Belegs
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(1_520);
   }, 30_000);
 
   it("mit ausgeschalteten Betrieben gilt allein die Vorgabe der Firmendaten", async () => {
