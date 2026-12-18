@@ -1,13 +1,4 @@
-import {
-  nachKost1,
-  periodRange,
-  STEUERFREI_NACH_LEISTUNG,
-  type Cents,
-  type Kost1Betrag,
-  type TaxTreatment,
-  type VatPeriod,
-  type Versteuerung,
-} from "@haben/core";
+import { nachKost1, periodRange, STEUERFREI_NACH_LEISTUNG, type Cents, type TaxTreatment, type VatPeriod, type Versteuerung } from "@haben/core";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -66,7 +57,7 @@ const beiIstZaehlt: Zaehlt = async (r, taxes) => {
 };
 
 /** Gehaltene Minderungen: bei Ist alle, bei Soll nur die der abgezogenen Anzahlungen, den Rest bucht das Journal */
-async function gehalten(period: VatPeriod, q: Db | Tx): Promise<RevenueSource[]> {
+async function gehalten(period: VatPeriod, q: Db | Tx, jeKost1: boolean): Promise<RevenueSource[]> {
   const zaehlt: Zaehlt = async (r, taxes) => (await neueLeistung(r, taxes)) !== null;
   return gehalteneMinderungen(
     period,
@@ -74,6 +65,7 @@ async function gehalten(period: VatPeriod, q: Db | Tx): Promise<RevenueSource[]>
     zaehlt,
     async (r, taxes) => ((await taxes.companyMode(r)) === "ist" ? nachLeistungBisZurRueckzahlung(r, q, taxes) : anzahlungenBisZurRueckzahlung(r, q, taxes)),
     q,
+    jeKost1,
   );
 }
 
@@ -143,12 +135,13 @@ async function kettenNachLeistung(revenue: readonly RevenueSource[], q: Db | Tx)
 
 /**
  * Die Quellen, die Kz 43 und 48 im Zeitraum der Leistung zum Journal dazurechnen; beiIstZaehlt nimmt nur Belege, deren Kette in einem Jahr nach Ist beginnt.
+ * Nur der Bericht je Betrieb (`jeKost1`) lässt die gehaltenen Minderungen je KOST1 teilen.
  */
-async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx): Promise<RevenueSource[]> {
+async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx, jeKost1 = false): Promise<RevenueSource[]> {
   return [
     ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
     ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
-    ...(await gehalten(period, q)),
+    ...(await gehalten(period, q, jeKost1)),
     ...(ist ? [] : await anzahlungenDerSchlussrechnungBeiSoll(period, q)),
   ];
 }
@@ -173,7 +166,7 @@ export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuer
     t.kz43 += kz43;
     t.kz48 += kz48;
   };
-  for (const r of await neueQuellen(period, versteuerung === "ist", q)) {
+  for (const r of await neueQuellen(period, versteuerung === "ist", q, true)) {
     if (r.kost1Teile) {
       for (const { kost1, betrag } of r.kost1Teile) {
         const t = teil([{ ...r, base: betrag }]);
