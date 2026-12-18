@@ -179,15 +179,7 @@ export async function gehalteneMinderungen(
     const bestand = new Map<string | null, number>();
     for (const { date, shares } of aenderungen) {
       const base = shares.reduce((s, x) => s + x.base, 0);
-      let teile: Kost1Betrag[] | undefined;
-      if (jeKost1) {
-        const jeBeleg = await aenderungJeBeleg(base, date, belege, bestand, rueck, erloese);
-        teile = [];
-        for (const [id, betrag] of jeBeleg) {
-          bestand.set(id, (bestand.get(id) ?? 0) + betrag);
-          teile.push(...(id ? nachKost1(betrag, await erloese(id)) : [{ kost1: null, betrag }]));
-        }
-      }
+      const teile = jeKost1 ? await kost1TeileFortschreiben(base, date, belege, bestand, rueck, erloese) : undefined;
       if (date >= start)
         result.push({
           ...(teile && { kost1Teile: teile }),
@@ -208,6 +200,23 @@ export async function gehalteneMinderungen(
 }
 
 type MinderndeBelege = { id: string; issueDate: string }[];
+
+/** Die Änderung eines Tags nach KOST1 aufgeteilt; schreibt den Bestand je mindernden Beleg fort */
+async function kost1TeileFortschreiben(
+  base: number,
+  date: string,
+  belege: MinderndeBelege,
+  bestand: Map<string | null, number>,
+  rueck: ReadonlyMap<string, number>,
+  erloese: (id: string) => Promise<Kost1Betrag[]>,
+): Promise<Kost1Betrag[]> {
+  const teile: Kost1Betrag[] = [];
+  for (const [id, betrag] of await aenderungJeBeleg(base, date, belege, bestand, rueck, erloese)) {
+    bestand.set(id, (bestand.get(id) ?? 0) + betrag);
+    teile.push(...(id ? nachKost1(betrag, await erloese(id)) : [{ kost1: null, betrag }]));
+  }
+  return teile;
+}
 
 /**
  * Die Änderung eines Tags je mindernden Beleg. Ein Zuwachs teilt nach den Erlösen der Belege des Tages, sonst aller Belege bis
@@ -232,6 +241,7 @@ async function aenderungJeBeleg(
     for (const t of nachKost1(base, gewicht)) dazu(t.kost1, t.betrag);
     return jeBeleg;
   }
+  // let: Rest läuft über die erstatteten Belege
   let rest = base;
   for (const b of belege) {
     const erstattet = rueck.get(`${b.id}|${date}`);
