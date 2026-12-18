@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { schliessePdfLeser } from "../../pdf-leser.ts";
 import { inspectBackgroundUpload } from "./background.ts";
 
 function pdfMitUebergrosserSeite(): Uint8Array {
@@ -21,13 +22,13 @@ function pdfMitUebergrosserSeite(): Uint8Array {
 }
 
 describe("PDF-Briefpapier-Vorschau", () => {
-  it("skaliert eine sehr große PDF-Seite für die sichere Vorschau", async () => {
+  afterAll(async () => {
+    await schliessePdfLeser();
+  });
+
+  it("lehnt eine sehr große PDF-Seite sicher ab, statt die Auflösung zu verringern", async () => {
     const upload = pdfMitUebergrosserSeite();
 
-    const result = await inspectBackgroundUpload(upload);
-
-    expect(result.fallbackReasons).toContain("Das PDF legt keinen Ausgabe-Farbraum fest.");
-    expect(result.fallbackImage).toBeDefined();
-    expect(Buffer.from(result.fallbackImage!, "base64").byteLength).toBeLessThanOrEqual(2 * 1024 * 1024);
+    await expect(inspectBackgroundUpload(upload)).rejects.toThrow(/200 dpi/);
   });
 });
