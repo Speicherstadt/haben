@@ -72,9 +72,15 @@ async function umziehen(quelle: FileStorage, eintrag: Speichereintrag, ziel: Fil
   return { art: "umgestellt", bytes: bytes.byteLength };
 }
 
-/** Unfertige Uploads können im alten Schema liegen; sie fallen alle weg, der Upload beginnt neu. Gibt ihre Zahl zurück. */
+/**
+ * Unfertige Uploads können im alten Schema liegen; sie fallen alle weg, der Upload beginnt neu. Gibt ihre Zahl zurück.
+ * Fehlt der Ordner, gibt es keine; jeder andere Fehler bricht ab, statt Teile still liegen zu lassen.
+ */
 async function uploadsVerwerfen(): Promise<number> {
-  const uploads = await readdir(uploadWurzel()).catch(() => []);
+  const uploads = await readdir(uploadWurzel()).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
   await Promise.all(uploads.map((name) => rm(join(uploadWurzel(), name), { recursive: true, force: true })));
   return uploads.length;
 }
