@@ -129,6 +129,23 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(abgelegt).not.toContain('data-positionen="editierbar"');
   });
 
+  it("sagt bei einer „Kein Beleg?“-Vorlagegrundlage, dass Speichern mit Beträgen den Beleg normal macht (#3386)", () => {
+    const doc = { gross: 120000, serviceFrom: "2026-01-01", serviceTo: "2026-12-31" } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const positionen = createElement("p", { "data-positionen": "editierbar" }, "Positionen");
+    const markup = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc, zeilen: [], keinBeleg: true }, positionen));
+    expect(markup).toContain("Belegangaben korrigieren");
+    expect(markup).toContain("Mit Beträgen gespeichert fällt der Hinweis „Laut KI kein Beleg“ weg");
+    expect(markup).toContain("Mit Beträgen gespeichert wird er ein normaler Beleg; der Dauerbeleg bleibt unberührt.");
+    expect(markup).not.toContain("gebucht wird über den Dauerbeleg");
+    // Gegenprobe: beim Abschlag bleibt der Hinweis auf den Dauerbeleg, und der negative Betrag verliert ihn nicht
+    const abschlag = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc, zeilen: [] }, positionen));
+    expect(abschlag).toContain("Gilt nur für die Anzeige des Belegs — gebucht wird über den Dauerbeleg.");
+    const minus = { gross: -1200, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const negativ = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc: minus, zeilen: [], keinBeleg: true }, positionen));
+    expect(negativ).toContain("Negativer Betrag — Gutschrift oder Lesefehler.");
+    expect(negativ).not.toContain("gebucht wird über den Dauerbeleg");
+  });
+
   it("zeigt bei In Vorlage übernommen auch ohne gelesenen Betrag „Belegangaben korrigieren“ (#3386)", () => {
     const doc = { gross: 0, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
     const positionen = createElement("p", { "data-positionen": "editierbar" }, "Positionen");

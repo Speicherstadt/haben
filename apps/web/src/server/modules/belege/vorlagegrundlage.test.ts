@@ -385,11 +385,13 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       expect(await vorlage.offeneOriginaleZurSha(sha)).toEqual([]);
     }
 
-    // Eine wartende oder laufende Auslesung ändert nichts: Die bisherige Auslesung steht noch am Beleg (#3386)
+    // Eine wartende, laufende oder gescheiterte Neuauslesung ändert nichts: Die bisherige Auslesung steht noch am Beleg (#3386)
     const wartend = await beleg({ sha: "sichtcheck-wartend", supplierName: "Nordlicht Energie", extractionStatus: "wartet" });
     const laufend = await beleg({ sha: "sichtcheck-laufend", supplierName: "Nordlicht Energie", extractionStatus: "laeuft" });
+    const gescheitert = await beleg({ sha: "sichtcheck-gescheitert", supplierName: "Nordlicht Energie", extractionStatus: "fehler" });
     expect(await vorlage.offeneOriginaleZurSha("sichtcheck-wartend")).toEqual([{ id: wartend.id, name: "Nordlicht Energie" }]);
     expect(await vorlage.offeneOriginaleZurSha("sichtcheck-laufend")).toEqual([{ id: laufend.id, name: "Nordlicht Energie" }]);
+    expect(await vorlage.offeneOriginaleZurSha("sichtcheck-gescheitert")).toEqual([{ id: gescheitert.id, name: "Nordlicht Energie" }]);
 
     // Sobald eine Vorlage mit derselben Datei besteht, ist das Original in Vorlage: kein Dialog mehr
     await vorlageAnlegen("sichtcheck-original", "Abschlag Energie");

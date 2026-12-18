@@ -77,7 +77,7 @@ export function DocumentForm({
 
       {/* Vorlagegrundlagen: abgelegt ohne Positionen; in Vorlage der Abschlag laut Schreiben und die Positionen eingeklappt zum Korrigieren (#3298, #3386) */}
       {data.zustand === "abgelegt" || data.zustand === "in_vorlage" ? (
-        <VorlagePositionen zustand={data.zustand} doc={data.document} zeilen={data.abschlag}>
+        <VorlagePositionen zustand={data.zustand} doc={data.document} zeilen={data.abschlag} keinBeleg={data.keinBeleg}>
           <Positionen f={f} data={data} />
         </VorlagePositionen>
       ) : (
