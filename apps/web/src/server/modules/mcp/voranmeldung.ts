@@ -81,6 +81,7 @@ export const VORANMELDUNG_TOOLS: McpTool[] = [
           steuer19: euro(figures.tax81),
           kz86Bemessungsgrundlage7: euro(figures.kz86),
           steuer7: euro(figures.tax86),
+          kz87Bemessungsgrundlage0: euro(figures.kz87),
           kz21: euro(figures.kz21),
           kz45: euro(figures.kz45),
           kz60: euro(figures.kz60),

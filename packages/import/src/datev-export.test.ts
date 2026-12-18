@@ -381,6 +381,22 @@ describe("Verkauf einer Anlage ohne Verkaufskonto bei DATEV (#2022)", () => {
   }
 });
 
+describe("Rechnung zu 0 % nach § 12 Abs. 3 UStG (#3407)", () => {
+  // DATEV-Kontenrahmen 2026 (Art.-Nr. 11174/11175): 8290 bzw. 4290 „Erlöse 0 % USt“ sind AM-Konten ohne Steuer; wie bei
+  // 8120/8125 bzw. 4120/4125 ordnet die Automatik nur die Kennzahl zu.
+  for (const [kr, konto] of [
+    ["SKR03", "8290"],
+    ["SKR04", "4290"],
+  ] as const) {
+    it(`${kr} auf ${konto} ohne BU-Schlüssel`, () => {
+      const totals = computeInvoiceTotals([{ quantity: 1000, unitPrice: 400_000, taxRate: 0 }]);
+      const lines = invoicePosting(totals, kr, "soll", "regulaer", true).map(({ account, debit, credit }) => ({ account, debit, credit }));
+      const rows = splitEntry({ date: "2026-10-15", description: "Rechnung RE-3 · Speicher", voucher: "RE-3", locked: true, lines }, kr);
+      expect(rows.find((r) => r.contraAccount === konto)?.buKey).toBe("");
+    });
+  }
+});
+
 describe("Belegfeld 1 im Zeichensatz von DATEV (#675)", () => {
   // DATEV „ASCII-Import: Feldbeschreibungen für Standardformate“, Dok.-Nr. 1003221, Stand 13.08.2026, Feld 11: Ziffern,
   // Buchstaben und $ & % * + - /; unzulässig sind „insbesondere Leerzeichen, Umlaute, Punkt, Komma, Semikolon und Doppelpunkt“
