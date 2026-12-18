@@ -1,4 +1,5 @@
 import type { TextLine } from "@haben/core";
+import { textColumns } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
 
 /** Eigene Rechnungen sind kurz; Fußzeilen stehen auf jeder Seite, die ersten Seiten genügen */
@@ -8,7 +9,10 @@ const MAX_OUTPUT = 20 * 1024 * 1024;
 
 export type PdfToText = (pdf: Uint8Array) => Promise<TextLine[] | null>;
 
-/** Spalten bleiben getrennt: Anschrift und Infoblock können auf gleicher Höhe stehen. */
+/**
+ * Spaltenweise wie früher pdftotext: Anschrift und Infoblock können auf gleicher Höhe stehen, und in einer
+ * Bezugszeichenzeile steht die Beschriftung über ihrem Wert, nicht neben dem Wert der Nachbarspalte.
+ */
 export const pdfTextLines: PdfToText = async (pdf) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
@@ -21,7 +25,7 @@ export const pdfTextLines: PdfToText = async (pdf) => {
         const data = await reader.pageText(source, page, { signal });
         // Ohne vollständige Angaben könnten Gegenhinweise auf den Empfänger fehlen.
         if (data.truncated) return null;
-        for (const { words } of data.lines) {
+        for (const { words } of textColumns(data).columns.flatMap((column) => column.lines)) {
           const text = words
             .map((word) => word.text)
             .join(" ")

@@ -1,5 +1,6 @@
-import { type PageText, tableRows } from "@speicherstadt/pdf";
+import { isPdfError, type PageText, tableRows } from "@speicherstadt/pdf";
 import { mitPdf } from "../../pdf-leser.ts";
+import { ExtractionError } from "./extraction-schema.ts";
 
 const TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 20 * 1024 * 1024;
@@ -18,7 +19,10 @@ function textFromPage(page: PageText): string {
     .join("\n");
 }
 
-/** Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. */
+/**
+ * Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. Ist der
+ * Leser ausgelastet, wirft es „pdf-ausgelastet“ wie die Seitenbilder; sonst gilt ein Lesefehler als PDF ohne Text.
+ */
 export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
@@ -38,7 +42,10 @@ export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
       }
       return { pages, truncated: pageCount > maxPages, cut };
     });
-  } catch {
+  } catch (error) {
+    if (isPdfError(error) && error.code === "busy") {
+      throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
+    }
     // Ohne lesbare Textschicht kann ein Bildmodell den Beleg weiterhin auslesen.
     return null;
   }
