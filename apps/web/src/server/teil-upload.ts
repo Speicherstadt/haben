@@ -80,11 +80,11 @@ export async function teilAnhaengen(userId: string, id: unknown, teil: { offset:
 /** Eine Datei aus dem Formular, wie `File` sie beschreibt; ihren Inhalt liest erst `arrayBuffer` */
 export type FormDatei = Pick<File, "name" | "size" | "type" | "arrayBuffer">;
 
-/** Text, der im Formular statt einer erst später gelesenen Datei steht; was er meint, weiß nur `spaeter` */
-const SPAETER = "haben-teil-upload-";
+/** Anfang des Textes, der im Formular statt einer zurückgestellten Datei steht; was er meint, weiß nur `zurueckgestellt` */
+const PLATZHALTER = "haben-zurueckgestellt-";
 
-/** Je Formular die Dateien, die erst die Funktion liest, unter ihrem Text im Formular */
-const spaeter = new WeakMap<FormData, Map<string, FormDatei>>();
+/** Je Formular die Dateien, die erst die Funktion liest, unter ihrem Platzhalter im Formular */
+const zurueckgestellt = new WeakMap<FormData, Map<string, FormDatei>>();
 
 /** Die fertige Datei, nach Größe und SHA-256 geprüft. Ohne Schlüssel liest sie von der Platte, mit liegt sie entschlüsselt im Speicher. */
 async function fertigeDatei(upload: Upload): Promise<File> {
@@ -98,17 +98,19 @@ async function fertigeDatei(upload: Upload): Promise<File> {
 
 /**
  * Setzt in `form` für jeden Verweis auf einen Upload die geprüfte Datei ein, unter demselben Namen und an derselben
- * Stelle, und gibt die IDs zurück. Ein Feld mit mehreren Dateien setzt es nicht ein: Mit STORAGE_ENCRYPTION_KEY lägen sie
- * sonst alle zugleich entschlüsselt im Speicher. Dort steht ein Text; die Funktion liest die Dateien mit `formDateien`
- * nacheinander. Geprüft sind auch sie schon hier, eine nach der anderen. Fehler gehen als Meldung für den Browser hinaus:
- * Die Middleware läuft vor `authMiddleware`, die sonst übersetzt (middleware.ts).
+ * Stelle, und gibt die IDs zurück. Hat das Formular mehrere Verweise, setzt es keine Datei ein, gleich in welchen Feldern:
+ * Mit STORAGE_ENCRYPTION_KEY lägen sie sonst alle zugleich entschlüsselt im Speicher. Dort steht ein Platzhalter; die
+ * Funktion liest die Dateien mit `formDateien` nacheinander. Geprüft sind auch sie schon hier, eine nach der anderen.
+ * Fehler gehen als Meldung für den Browser hinaus: Die Middleware läuft vor `authMiddleware`, die sonst übersetzt
+ * (middleware.ts).
  */
 export async function verweiseAufloesen(userId: string, form: FormData): Promise<string[]> {
   const eintraege = [...form.entries()];
-  const mehrere = new Set(eintraege.map(([name]) => name).filter((name, i, namen) => namen.indexOf(name) !== i));
+  // Wie im Browser, der mehrere Dateien alle als Verweis schickt (grosseDateienAuslagern)
+  const zurueckstellen = eintraege.filter(([, wert]) => verweisId(wert) !== null).length > 1;
   const ids: string[] = [];
   const neu: [string, FormDataEntryValue][] = [];
-  const zurueckgestellt = new Map<string, FormDatei>();
+  const dateien = new Map<string, FormDatei>();
   try {
     for (const [name, wert] of eintraege) {
       const id = verweisId(wert);
@@ -119,13 +121,13 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
       const upload = await uploadLesen(userId, id);
       const datei = await fertigeDatei(upload);
       ids.push(upload.id);
-      if (!mehrere.has(name)) {
+      if (!zurueckstellen) {
         neu.push([name, datei]);
         continue;
       }
-      const text = SPAETER + upload.id;
+      const text = PLATZHALTER + upload.id;
       // Jedes Lesen prüft und entschlüsselt neu, damit nichts davon am Formular hängen bleibt
-      zurueckgestellt.set(text, {
+      dateien.set(text, {
         name: upload.name,
         size: upload.size,
         type: upload.type,
@@ -138,20 +140,21 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
   }
   for (const name of new Set(eintraege.map(([name]) => name))) form.delete(name);
   for (const [name, wert] of neu) form.append(name, wert);
-  spaeter.set(form, zurueckgestellt);
+  zurueckgestellt.set(form, dateien);
   return ids;
 }
 
 /**
- * Die Dateien des Feldes `feld`, statt `form.getAll(feld)` mit einem Filter auf File: auch die, die `verweiseAufloesen`
- * zurückgestellt hat. Deren `arrayBuffer` prüft und entschlüsselt beim Aufruf; liest die Funktion sie nacheinander, liegt
- * höchstens eine zugleich im Speicher. Text, den nicht `verweiseAufloesen` für dieses Formular eingesetzt hat, übergeht sie.
+ * Die Dateien des Feldes `feld`, statt `form.getAll(feld)` oder `form.get(feld)` mit einem Filter auf File: auch die,
+ * die `verweiseAufloesen` zurückgestellt hat. Deren `arrayBuffer` prüft und entschlüsselt beim Aufruf; liest die
+ * Funktion sie nacheinander, liegt höchstens eine zugleich im Speicher. Text, den nicht `verweiseAufloesen` für dieses
+ * Formular eingesetzt hat, übergeht sie.
  */
 export function formDateien(form: FormData, feld: string): FormDatei[] {
-  const zurueckgestellt = spaeter.get(form);
+  const dateien = zurueckgestellt.get(form);
   return form.getAll(feld).flatMap((wert) => {
     if (wert instanceof File) return [wert];
-    const datei = zurueckgestellt?.get(wert);
+    const datei = dateien?.get(wert);
     return datei ? [datei] : [];
   });
 }

@@ -164,19 +164,36 @@ describe("Uploads in Teilen (#1301)", () => {
     await ablage.uploadsEntfernen(ids);
   });
 
-  it("setzt eine einzelne Datei je Feld als File ein, auch neben einem Feld mit mehreren", async () => {
+  it("stellt bei mehreren Dateien im Formular jede zurück, auch eine einzelne je Feld", async () => {
     serverImTest("inhaber");
     const form = new FormData();
-    form.append("zertifikat", new File(["z"], "z.pem"));
+    form.append("bookings", new File(["z"], "buchungen.csv"));
     form.append("files", new File(["a"], "a.csv"));
     form.append("files", new File(["b"], "b.csv"));
     await grosseDateienAuslagern(form);
     const amServer = await gesendet(form);
     await ablage.verweiseAufloesen("inhaber", amServer);
-    const zertifikat = amServer.get("zertifikat");
-    expect(zertifikat instanceof File && [zertifikat.name, await zertifikat.text()]).toEqual(["z.pem", "z"]);
-    expect(ablage.formDateien(amServer, "zertifikat")).toEqual([zertifikat]);
+    expect(amServer.get("bookings") instanceof File).toBe(false);
+    const [buchungen] = ablage.formDateien(amServer, "bookings");
+    expect(buchungen && [buchungen.name, Buffer.from(await buchungen.arrayBuffer()).toString()]).toEqual(["buchungen.csv", "z"]);
     expect(ablage.formDateien(amServer, "files").map((datei) => datei.name)).toEqual(["a.csv", "b.csv"]);
+  });
+
+  it("setzt eine einzelne Datei im Formular als File ein", async () => {
+    const bytes = muster(10);
+    const id = await ablage.uploadBeginnen("inhaber", { name: "gross.zip", type: "application/zip", size: 10, sha256: sha(bytes) });
+    await ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes, sha256: sha(bytes) });
+    const form = new FormData();
+    form.append("file", new File([], `haben-teil-upload-${id}`));
+    form.append("year", "2026");
+    await ablage.verweiseAufloesen("inhaber", form);
+    const datei = form.get("file");
+    expect(datei instanceof File && [datei.name, datei.type, Buffer.from(await datei.arrayBuffer()).equals(bytes)]).toEqual([
+      "gross.zip",
+      "application/zip",
+      true,
+    ]);
+    expect(form.get("year")).toBe("2026");
   });
 
   it("Angriff: Text im Formular, der wie ein zurückgestellter Upload aussieht, liest keinen", async () => {
@@ -184,8 +201,8 @@ describe("Uploads in Teilen (#1301)", () => {
     const id = await ablage.uploadBeginnen("inhaber", { name: "x.zip", type: "", size: 10, sha256: sha(bytes) });
     await ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes, sha256: sha(bytes) });
     const form = new FormData();
-    form.append("files", `haben-teil-upload-${id}`);
-    form.append("files", `haben-teil-upload-${id}`);
+    form.append("files", `haben-zurueckgestellt-${id}`);
+    form.append("files", `haben-zurueckgestellt-${id}`);
     await ablage.verweiseAufloesen("anderes-konto", form);
     expect(ablage.formDateien(form, "files")).toEqual([]);
   });
