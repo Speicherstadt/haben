@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 
 /**
  * Die gebaute Erweiterung „Haben für Mein ELSTER“ (apps/elster-helfer/dist) in Chromium: Werte im Popup übernehmen,
- * dann trägt das Inhaltsskript sie auf einer nachgebauten Formularseite unter der Adresse von Mein ELSTER ein. Prüft,
- * was elster-helfer.spec.ts nicht kann: dass Manifest, Bündel und Chrome-APIs zusammen funktionieren.
+ * dann trägt das Inhaltsskript sie, über den Hintergrund gelesen, auf einer nachgebauten Formularseite unter der Adresse
+ * von Mein ELSTER ein. Prüft, was elster-helfer.spec.ts nicht kann: dass Manifest, Bündel und Chrome-APIs zusammen
+ * funktionieren.
  */
 
 const PROJEKT = fileURLToPath(new URL("../../elster-helfer", import.meta.url));
