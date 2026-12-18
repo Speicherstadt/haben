@@ -15,6 +15,7 @@ declare const Bun: {
     resize(width: number, height: number): { png(): { bytes(): Promise<Uint8Array> } };
   };
 };
+
 describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () => {
   let letterhead: typeof import("./letterhead.ts");
   let background: typeof import("./background.ts");
@@ -272,7 +273,9 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
     });
 
     it("lehnt ein beschädigtes PDF ab", async () => {
-      await expect(background.saveBackground(actor, new TextEncoder().encode("%PDF-1.7 kaputt"), true)).rejects.toThrow(/PDF lässt sich nicht lesen.*PNG oder JPEG/);
+      await expect(background.saveBackground(actor, new TextEncoder().encode("%PDF-1.7 kaputt"), true)).rejects.toThrow(
+        /PDF lässt sich nicht lesen.*PNG oder JPEG/,
+      );
     });
 
     it("lässt sich entfernen", async () => {
