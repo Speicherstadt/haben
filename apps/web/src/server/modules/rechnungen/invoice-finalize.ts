@@ -51,9 +51,9 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   const { invoice, lines, contact } = data;
   const company = await loadCompany(q);
   const issues = sellerIssues(company, invoice.kind === "rechnung" && invoice.paymentMethod !== "bereits_bezahlt").map((issue) => `Firmendaten: ${issue}`);
-  // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung (für § 19
-  // Abschn. 19.7 Abs. 3 UStAE); eine Rechnung nach § 19 richtet sich nach dem Stand am Leistungstag (#2014), ein Ersatz
-  // ohne eigenen Leistungszeitraum nach dem des Originals
+  // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung (Abschn. 19.7
+  // Abs. 3 und 8 UStAE); eine Rechnung richtet sich nach dem Stand im Jahr der Leistung (#2014, #2938), ein Ersatz ohne
+  // eigenen Leistungszeitraum nach dem des Originals
   if (invoice.kind === "rechnung") {
     const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
     const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
@@ -178,9 +178,9 @@ function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company
   // Bei Ist-Versteuerung ist das Entgelt mit dem Kurs des Monats umzurechnen, in dem es vereinnahmt wird (Abschn. 16.4
   // UStAE); Haben rechnet mit dem Kurs der Rechnung. Ohne deutsche Umsatzsteuer (Leistung an ein Unternehmen im Ausland,
   // § 13b, steuerfrei) spielt das keine Rolle, mit deutscher Steuer wäre die Voranmeldung um die Kursänderung falsch.
+  // Das gilt auch als Kleinunternehmer für eine Leistung aus der Zeit davor (#2938).
   if (
     invoice.kind === "rechnung" &&
-    !company.kleinunternehmer &&
     company.versteuerung === "ist" &&
     TAX_TREATMENTS[invoice.taxTreatment].vatPayable &&
     lines.some((line) => line.taxRate > 0)

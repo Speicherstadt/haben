@@ -7,16 +7,17 @@ const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charg
 
 /**
  * Vorschlag für die Behandlung aus der E-Rechnung. Ein Kleinunternehmer wählt eine Auslandsleistung selbst, weil der
- * Leistungsort ausdrücklich zu bestätigen ist; vorgeschlagen ist § 19 UStG. Kategorie E bei einer heute regelbesteuerten
- * Firma ist § 19, wenn die Leistung noch darunter fällt (#2014, `kleinunternehmerBeiLeistung`), sonst steuerfrei nach § 4. AE mit deutscher USt-IdNr. des Kunden ist eine Bauleistung im Inland (§ 13b Abs. 5 UStG, #1934).
+ * Leistungsort ausdrücklich zu bestätigen ist; vorgeschlagen ist § 19 UStG, außer die Leistung stammt aus einem Jahr vor dem
+ * Wechsel zum Kleinunternehmer (#2938): Dann gilt die Kategorie wie bei einer regelbesteuerten Firma. Kategorie E bei einer
+ * heute regelbesteuerten Firma ist § 19, wenn die Leistung noch darunter fällt (#2014, `kleinunternehmerBeiLeistung`), sonst
+ * steuerfrei nach § 4. AE mit deutscher USt-IdNr. des Kunden ist eine Bauleistung im Inland (§ 13b Abs. 5 UStG, #1934).
  */
 export async function proposedTreatment(invoice: IncomingInvoice, kleinunternehmer: boolean): Promise<TaxTreatment> {
-  if (kleinunternehmer) return "kleinunternehmer";
+  const leistung = { belegdatum: invoice.issueDate, leistungVon: invoice.serviceFrom, leistungBis: invoice.serviceTo };
+  const unter19 = () => kleinunternehmerStand().then((stand) => kleinunternehmerBeiLeistung(stand, leistung));
+  if (kleinunternehmer && (await unter19())) return "kleinunternehmer";
   const category = invoice.taxes.map((t) => TREATMENT_OF_CATEGORY[t.category]).find((t) => t !== undefined);
   if (category === "reverse_charge" && invoice.buyer?.vatId?.replace(/\s/g, "").toUpperCase().startsWith("DE")) return "bauleistung_13b";
-  if (category === "steuerfrei") {
-    const leistung = { belegdatum: invoice.issueDate, leistungVon: invoice.serviceFrom, leistungBis: invoice.serviceTo };
-    if (kleinunternehmerBeiLeistung(await kleinunternehmerStand(), leistung)) return "kleinunternehmer";
-  }
+  if (category === "steuerfrei" && !kleinunternehmer && (await unter19())) return "kleinunternehmer";
   return category ?? "regulaer";
 }

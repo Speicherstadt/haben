@@ -163,6 +163,39 @@ describe("Fremdrechnung nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
   });
 });
 
+// #2938: Fremdrechnung über eine Leistung aus einem Jahr vor dem Wechsel zum Kleinunternehmer, übernommen danach
+describe("Fremdrechnung nach dem Wechsel zum Kleinunternehmer (#2938)", () => {
+  const kuListe = offeredTreatments(true);
+
+  it("bietet für eine Leistung vor dem Wechsel alle Behandlungen außer § 19, sonst die des Kleinunternehmers", () => {
+    expect(offeredTreatments(true, false)).toContain("regulaer");
+    expect(offeredTreatments(true, false)).not.toContain("kleinunternehmer");
+    expect(offeredTreatments(true, true)).toEqual(kuListe);
+    expect(kuListe).not.toContain("regulaer");
+  });
+
+  it("erklärt unter Regulär, warum die Rechnung Umsatzsteuer ausweist", () => {
+    const html = renderToStaticMarkup(
+      createElement(TaxSection, {
+        treatment: "regulaer",
+        onTreatment: () => {},
+        kleinunternehmer: true,
+        kleinunternehmerAmLeistungstag: false,
+        exemptionReason: "",
+        onExemptionReason: () => {},
+        foreignPlace: null,
+        onForeignPlace: () => {},
+        assetDisposal: false,
+        onAssetDisposal: () => {},
+        rows: [{ rate: "19", net: "500,00", tax: "95,00" }],
+        onRows: () => {},
+      }),
+    );
+    expect(html).toContain('value="regulaer" selected=""');
+    expect(html).toContain("Abschn. 19.7 Abs. 5 UStAE");
+  });
+});
+
 // #2883: Die Übernahme verlangt bei „Steuerfrei mit Vorsteuerabzug“ den Hinweis (treatmentIssues); ohne Feld ließe sie sich nicht abschließen
 describe("hochgeladene Ausgangsrechnung, steuerfrei mit Vorsteuerabzug (#2883)", () => {
   it("fragt die Befreiungsvorschrift ab, als Pflichtfeld", () => {
