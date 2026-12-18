@@ -26,11 +26,11 @@ export async function keinBelegLautKi(id: string, auchLaufend = false): Promise<
   return zeile?.keinBeleg ?? false;
 }
 
-/** Detailseite: kein Beleg laut KI (auch bei laufender Auslesung), erhaltene Gutschrift (#2584) und die Rechnung zur Datei */
+/** Detailseite: kein Beleg laut KI (wie `keinBelegLautKi`, ohne laufende Auslesung), erhaltene Gutschrift (#2584) und die Rechnung zur Datei */
 export async function belegErkennung(id: string): Promise<{ keinBeleg: boolean; gutschrift: boolean; rechnungId: string | null }> {
   const [zeile] = await db
     .select({
-      keinBeleg: keinBelegSql(schema.documents, true),
+      keinBeleg: keinBelegSql(schema.documents),
       gutschrift: sql<boolean>`(${schema.documents.extraction} -> 'gutschrift') is not null`,
       sha256: schema.documents.sha256,
     })

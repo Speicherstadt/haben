@@ -146,6 +146,24 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
     await expect(withActor(actor, (tx) => gutschrift.alsGutschriftUebernommen(tx, postfach))).rejects.toThrow(/inzwischen gebucht/);
   });
 
+  it("lässt einen stornierten Beleg die Übernahme nicht dauerhaft blockieren", async () => {
+    const id = await beleg();
+    const { postfach } = (await gutschrift.einliefernGutschrift(actor, id)) as { postfach: string };
+    // Ein stornierter Beleg bleibt gebucht und gesperrt (#237); er ist keine Ausgabe mehr und darf nicht sperren
+    await sql`update documents set status = 'gebucht', locked_at = now() where id = ${id}`;
+    let entryId = "";
+    await sql.begin(async (tx) => {
+      const [entry] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('2026-09-15', 'Storno PG-2026-0815', 'manuell', ${id}, 'SKR03') returning id`;
+      entryId = entry!.id as string;
+      await tx`insert into journal_lines (entry_id, account, debit) values (${entryId}, '1600', 902)`;
+      await tx`insert into journal_lines (entry_id, account, credit) values (${entryId}, '4900', 902)`;
+      await tx`update journal_entries set locked_at = now() where id = ${entryId}`;
+    });
+    await sql`insert into document_cancellations (document_id, date, journal_entry_id) values (${id}, '2026-09-15', ${entryId})`;
+    await expect(withActor(actor, (tx) => gutschrift.alsGutschriftUebernommen(tx, postfach))).resolves.toBeUndefined();
+  });
+
   it("trägt den Dateinamen nicht als Kunden vor", async () => {
     const [row] = await sql`insert into inbox_outgoing (sha256, filename, mime_type, size, sender, subject, herkunft, angaben)
       values (${sha256}, 'gutschrift.pdf', 'application/pdf', 10, 'gutschrift.pdf', '', 'beleg', '{"art":"gutschrift"}'::jsonb)
