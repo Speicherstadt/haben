@@ -9,7 +9,7 @@ description: >-
 
 ## Health
 
-Für Uptime-Monitore und Load-Balancer meldet `GET /api/health` ohne Anmeldung `200` mit `{"status":"pass"}`, sobald die Datenbank erreichbar und alle Migrationen angewendet sind, sonst `503` mit `{"status":"fail"}` und dem Grund in `reason` (`database` oder `migrations`). Denselben Endpunkt fragt der Healthcheck des Containers ab. Version, ERiC, letzte Sicherung und Speicher meldet `haben status`, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
+Für Uptime-Monitore und Load-Balancer meldet `GET /api/health` ohne Anmeldung `200` mit `{"status":"pass"}`, sobald die Datenbank erreichbar und alle Migrationen angewendet sind, sonst `503` mit `{"status":"fail"}` und dem Grund in `reason` (`database` oder `migrations`). Beim Start antwortet er erst, wenn Haben die [Sperre der laufenden App](architektur-anmeldung.md#sperre-der-laufenden-app) hält, wie jede andere Anfrage auch. Denselben Endpunkt fragt der Healthcheck des Containers ab. Version, ERiC, letzte Sicherung und Speicher meldet `haben status`, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
 ## Metriken
 

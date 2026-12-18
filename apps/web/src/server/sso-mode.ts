@@ -62,18 +62,60 @@ export function modeStartupProblem(): Promise<string | null> {
   return startupCheck;
 }
 
+/** Die Sperre der laufenden App, wie `holdAppRunningLock` sie herausgibt */
+export type AppRunningLock = {
+  /** Erfüllt, sobald die App die Sperre hält; abgelehnt, wenn der erste Erwerb scheitert oder die Freigabe ihm zuvorkommt */
+  held: Promise<void>;
+  /** Beendet die Versuche und gibt die Sperre frei; einen noch laufenden Erwerb bricht sie sofort ab */
+  release: () => Promise<void>;
+};
+
+/** Die angeforderte Sperre; im Dev-Server dieselbe für alle Läufe des Plugins, die das Neuladen auslöst (#2291) */
+const appLock: { current?: AppRunningLock } = keepAcrossReloads(import.meta.hot, "appRunningLock", () => ({}));
+
 /**
- * Hält den geteilten Sitzungslock auch nach einem Verbindungsabbruch bis zum Herunterfahren. Im Dev-Server einmal für
- * alle Läufe des Plugins, die das Neuladen auslöst (#2291).
+ * Hält den geteilten Sitzungslock auch nach einem Verbindungsabbruch bis zur Freigabe. Einmal je Bundle: Bis zur Freigabe
+ * oder bis der erste Erwerb scheitert, gibt jeder weitere Aufruf dieselbe Sperre zurück.
  */
-export function holdAppRunningLock(): Promise<() => Promise<void>> {
-  return keepAcrossReloads(import.meta.hot, "appRunningLock", startAppRunningLock);
+export function holdAppRunningLock(): AppRunningLock {
+  if (appLock.current) return appLock.current;
+  const started = startAppRunningLock();
+  const forget = () => {
+    if (appLock.current === lock) appLock.current = undefined;
+  };
+  const lock: AppRunningLock = {
+    held: started.held,
+    release: () => {
+      forget();
+      return started.release();
+    },
+  };
+  started.held.catch(forget);
+  appLock.current = lock;
+  return lock;
 }
 
-async function startAppRunningLock(): Promise<() => Promise<void>> {
+/**
+ * Für jede Anfrage (app-lock-middleware.ts): true, sobald die App die Sperre hält; false, wenn keine angefordert ist,
+ * der erste Erwerb scheiterte oder die Freigabe ihm zuvorkam (#3433). Nach einem Abbruch der Verbindung bleibt es true.
+ */
+export async function appRunningLockHeld(): Promise<boolean> {
+  if (!appLock.current) return false;
+  try {
+    await appLock.current.held;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startAppRunningLock(): AppRunningLock {
   let stopped = false;
   let started = false;
   let reserved: Awaited<ReturnType<postgres.Sql["reserve"]>> | undefined;
+  // let: die Abfrage, die gerade auf die Sperre wartet (hält ein Befehl sie exklusiv, bis zum Ende seiner Transaktion),
+  // damit die Freigabe sie abbrechen kann
+  let waiting: postgres.PendingQuery<postgres.Row[]> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let recovering: Promise<void> | undefined;
   const client = postgres(env().DATABASE_URL, {
@@ -101,9 +143,11 @@ async function startAppRunningLock(): Promise<() => Promise<void>> {
       if (stopped) return;
       // Sitzungslocks enden mit der Verbindung; eine neue Reservierung stellt sie nicht selbst wieder her.
       // https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS
-      await connection`select pg_advisory_lock_shared(${APP_RUNNING_LOCK})`;
+      waiting = connection`select pg_advisory_lock_shared(${APP_RUNNING_LOCK})`;
+      await waiting;
       if (!stopped) reserved = connection;
     } finally {
+      waiting = undefined;
       if (reserved !== connection) connection.release();
     }
   }
@@ -125,20 +169,32 @@ async function startAppRunningLock(): Promise<() => Promise<void>> {
   }
 
   // Der erste Erwerb bleibt Teil der Startprüfung; nur ein späterer Verlust wird im Hintergrund behoben.
-  try {
-    await acquire();
-    started = true;
-  } catch (error) {
-    stopped = true;
-    await client.end({ timeout: 5 });
-    throw error;
-  }
-  return async () => {
+  const held = acquire().then(
+    () => {
+      // Kam die Freigabe dazwischen, hat acquire die Verbindung schon zurückgegeben
+      if (stopped) throw new Error("Die App-Sperre wurde vor ihrem Erwerb freigegeben.");
+      started = true;
+    },
+    async (error: unknown) => {
+      stopped = true;
+      await client.end({ timeout: 5 });
+      throw error;
+    },
+  );
+  // Abnehmer sehen die Ablehnung weiterhin; ohne einen wäre sie unbehandelt
+  held.catch(() => {});
+  // Ein zweiter Aufruf schadet nicht: end() gibt dasselbe Versprechen zurück
+  async function release() {
     stopped = true;
     clearTimeout(timer);
     reserved?.release();
     reserved = undefined;
+    // Wartet der Erwerb auf einen Befehl, endet er erst mit dessen Transaktion. Ein geschlossener Socket fällt der
+    // wartenden Sitzung nicht auf, sie bliebe so lange in der Warteschlange der Sperre: deshalb die Abfrage abbrechen.
+    await waiting?.cancel().catch(() => {});
     await client.end({ timeout: 5 });
+    await held.catch(() => {});
     await recovering;
-  };
+  }
+  return { held, release };
 }

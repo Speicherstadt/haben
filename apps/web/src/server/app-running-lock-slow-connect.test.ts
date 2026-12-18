@@ -33,11 +33,12 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
 
   it("nimmt die Sperre beim Start, auch wenn der Aufbau länger als zwei Sekunden dauert", async () => {
     const { holdAppRunningLock } = await import("./sso-mode.ts");
-    const release = await holdAppRunningLock();
+    const lock = holdAppRunningLock();
     try {
+      await lock.held;
       expect(await appLockPid(database)).not.toBeNull();
     } finally {
-      await release();
+      await lock.release();
     }
   }, 15_000);
 
@@ -45,14 +46,15 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
   it("nimmt sie nach einem Abbruch auch bei langsamem Aufbau neu", async () => {
     const { holdAppRunningLock } = await import("./sso-mode.ts");
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const release = await holdAppRunningLock();
+    const lock = holdAppRunningLock();
     try {
+      await lock.held;
       const before = await appLockPid(database);
       expect(before).not.toBeNull();
       await database`select pg_terminate_backend(${before})`;
       await expect.poll(() => appLockPid(database), { timeout: 10_000, interval: 250 }).toSatisfy((pid: number | null) => pid !== null && pid !== before);
     } finally {
-      await release();
+      await lock.release();
     }
   }, 20_000);
 
@@ -62,7 +64,8 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
   it("beendet beim Herunterfahren auch einen Versuch, dessen TCP-Verbindung nicht zustande kommt", async () => {
     const { holdAppRunningLock } = await import("./sso-mode.ts");
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const release = await holdAppRunningLock();
+    const lock = holdAppRunningLock();
+    await lock.held;
     const hanging: net.Socket[] = [];
     // postgres.js baut seine Verbindungen mit net.connect auf; ein Socket ohne Ziel verbindet nie und meldet keinen Fehler
     vi.spyOn(net, "connect").mockImplementation((() => {
@@ -74,11 +77,11 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
     try {
       await database`select pg_terminate_backend(${await appLockPid(database)})`;
       await expect.poll(() => hanging.length, { timeout: 5_000, interval: 50 }).toBeGreaterThan(0);
-      await release();
+      await lock.release();
       stopped = true;
       await expect.poll(() => hanging.every((socket) => socket.destroyed), { timeout: 1_000, interval: 50 }).toBe(true);
     } finally {
-      if (!stopped) await release();
+      if (!stopped) await lock.release();
     }
   }, 20_000);
 });

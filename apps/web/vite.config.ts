@@ -112,6 +112,8 @@ export default defineConfig(({ command }) => ({
         "./src/server/plugins/layouts.ts",
         "./src/server/plugins/robots.ts",
       ],
+      // Vor jeder Route: Anfragen warten, bis die App die Sperre der laufenden App hält (#3433)
+      handlers: [{ route: "/**", middleware: true, handler: "./src/server/app-lock-middleware.ts" }],
       compressPublicAssets: { gzip: true, brotli: true },
       routeRules: publicRouteRules,
     }),
