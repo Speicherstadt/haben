@@ -210,7 +210,7 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen auf Rechnungen (Postg
     ["skonto", "SKR03"],
     ["forderungsausfall", "SKR04"],
   ] as const)(
-    "%s bei Soll (%s): Erlösschmälerung und Steuer je KOST1, Summen wie ohne",
+    "%s bei Soll (%s): Steuer je KOST1, Erlösschmälerung ohne, Summen wie ohne",
     async (kind, kr) => {
       const p = { kr, versteuerung: "soll" } as const;
       const a = ACCOUNTS[kr];
@@ -227,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen auf Rechnungen (Postg
       const davor = await saldoJeKost1(steuerkonten);
       await bank.writeOff(actor, { kind, invoiceId: mit.id, date: "2026-10-05" });
       expect(await summen()).toEqual(ohneSummen);
-      // Die Ausbuchung mindert die nicht fällige Steuer und die Erlöse je KOST1, ohne KOST2
+      // Die Ausbuchung mindert die nicht fällige Steuer je KOST1, ohne KOST2; die Erlösschmälerung trägt keine KOST1
       const ausbuchung = await sql`select l.account, l.kost1, l.kost2, l.debit::int as debit from journal_lines l join journal_entries e on e.id = l.entry_id
       where e.source_type = 'ausbuchung' and l.debit > 0 order by l.account, l.kost1`;
       const unfSteuer = ausbuchung.filter((l) => l.account === a.ustNichtFaellig[1900]).map((l) => [l.kost1, l.debit]);
@@ -235,7 +235,9 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen auf Rechnungen (Postg
         ["KOST_A", 324],
         ["KOST_B", 216],
       ]);
-      expect(ausbuchung.some((l) => (l.account === a.skontiGewaehrt || l.account === a.forderungsverluste ? l.kost1 === "KOST_A" : false))).toBe(true);
+      const aufwand = ausbuchung.filter((l) => l.account === a.skontiGewaehrt || l.account === a.forderungsverluste);
+      expect(aufwand.length).toBeGreaterThan(0);
+      expect(aufwand.every((l) => l.kost1 === null)).toBe(true);
       expect(ausbuchung.every((l) => l.kost2 === null)).toBe(true);
       // Aufheben: je KOST1 steht wieder, was vor der Ausbuchung stand
       const [wo] = await bank.listWriteOffs({ invoiceId: mit.id });

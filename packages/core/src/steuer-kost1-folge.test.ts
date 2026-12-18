@@ -177,7 +177,7 @@ describe.each(["SKR03", "SKR04"] as const)("Zahlung mit KOST1 (%s)", (kr) => {
     expect(kurs.some((l) => l.kost1 === "A" && istSteuerkonto(kr, l.account))).toBe(true);
   });
 
-  it.each(["skonto", "forderungsausfall"] as const)("%s bei Soll: Erlösschmälerung und Steuer je KOST1, Summen wie ohne", (kind) => {
+  it.each(["skonto", "forderungsausfall"] as const)("%s bei Soll: Steuer je KOST1, Erlösschmälerung ohne, Summen wie ohne", (kind) => {
     const anteile = paidTaxShares(totals, 1_000_00);
     const kost1 = folgeKost1(gewichte, [], anteile);
     const mitK = invoiceWriteOffPosting(kind, totals, 1_000_00, kr, "soll", "regulaer", anteile, kost1);
@@ -185,6 +185,7 @@ describe.each(["SKR03", "SKR04"] as const)("Zahlung mit KOST1 (%s)", (kr) => {
     expect(aggregiere(mitK)).toEqual(aggregiere(ohneK));
     expect(mitK.filter((l) => l.kost1 === "A" && l.taxCode === "USt19").length).toBeGreaterThan(0);
     expect(mitK.filter((l) => l.kost2).length).toBe(0);
+    expect(mitK.filter((l) => l.account === ACCOUNTS[kr][kind === "skonto" ? "skontiGewaehrt" : "forderungsverluste"] && l.kost1)).toEqual([]);
   });
 
   it("Anzahlung: Meldebasis je KOST1 mit derselben Summe", () => {

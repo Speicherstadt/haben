@@ -215,7 +215,7 @@ export function invoiceWriteOffPosting(
   versteuerung: Versteuerung,
   treatment: TaxTreatment = "regulaer",
   shares: TaxShare[] = paidTaxShares(totals, amount),
-  /** Erlösschmälerung und Steuer je KOST1 (#484); ohne Angabe eine Zeile je Satz */
+  /** Steuer je KOST1 (#484), die Erlösschmälerung bleibt ohne KOST1; ohne Angabe eine Zeile je Satz */
   kost1?: Kost1JeSatz,
 ): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
@@ -223,12 +223,12 @@ export function invoiceWriteOffPosting(
   const lines: PostingLine[] = [side(accounts.forderungen, amount, false, null)];
   for (const [index, share] of shares.entries()) {
     const code = revenueTaxCode(share.rate, treatment);
+    if (share.base !== 0) lines.push(side(expense, share.base, true, code));
     const teile = kost1Teile(kost1, share);
     for (const teil of teile) {
-      const kennung = kost1Kennung(teil, teile.length, index);
-      if (teil.base !== 0) lines.push({ ...side(expense, teil.base, true, code), ...kennung });
       if (teil.tax !== 0) {
-        lines.push({ ...side((versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust)[vatRate(share.rate)], teil.tax, true, code), ...kennung });
+        const konto = (versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust)[vatRate(share.rate)];
+        lines.push({ ...side(konto, teil.tax, true, code), ...kost1Kennung(teil, teile.length, index) });
       }
     }
   }
