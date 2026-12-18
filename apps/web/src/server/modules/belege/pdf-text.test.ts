@@ -107,7 +107,12 @@ describe("eigene Rechnung an der Textebene erkennen", () => {
   }
 
   it("liest die Beschriftung über dem Wert in einer Bezugszeichenzeile: eigene Rechnung sicher", async () => {
-    const pdf = bezugszeichen("Unsere USt-IdNr.", "Musterdesign Weber · Königstraße 1 · 70173 Stuttgart", "Kunde AG \\ Hauptstraße 5 \\ 10115 Berlin", "Musterdesign Weber · Commerzbank");
+    const pdf = bezugszeichen(
+      "Unsere USt-IdNr.",
+      "Musterdesign Weber · Königstraße 1 · 70173 Stuttgart",
+      "Kunde AG \\ Hauptstraße 5 \\ 10115 Berlin",
+      "Musterdesign Weber · Commerzbank",
+    );
     const verdict = detectOwnInvoice({ lines: (await pdfTextLines(pdf))! }, company);
     expect(verdict.level).toBe("sicher");
     expect(verdict.signals).toContainEqual(expect.objectContaining({ rule: "ust-id-im-text", direction: "own", confidence: 0.85 }));
