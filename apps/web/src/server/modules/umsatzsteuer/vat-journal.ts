@@ -11,12 +11,13 @@ import {
   type Cents,
   type JournalKennzahlen,
   type JournalZeile,
+  type Kost1Betrag,
   type Kontenrahmen,
   type VatPeriod,
   type Versteuerung,
 } from "@haben/core";
 import { and, eq, gte, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
-import { invoiceTaxReader } from "../rechnungen/index.ts";
+import { invoiceTaxReader, rechnungKost1Gewichte } from "../rechnungen/index.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { steuerfreiNachLeistungJeKost1 } from "./steuerfrei-nach-leistung.ts";
 import { belegAusAlterVersion } from "./alte-version.ts";
@@ -78,9 +79,11 @@ export async function kennzahlenAusDemJournal(
  * Leistungstag stehen bei der KOST1 ihrer Erlöse (steuerfreiNachLeistungJeKost1).
  */
 export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, JournalKennzahlen>> {
+  const buchungen = await buchungenImZeitraum(period, versteuerung, q);
   const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil, zahlungOhneAnzahlung } = summeDerBuchungen(
-    await buchungenImZeitraum(period, versteuerung, q),
+    buchungen,
     (z) => z.kost1 ?? null,
+    await erloeseDerRechnungen(buchungen, q),
   );
   // Bei Soll fallen die steuerfreien Anzahlungen heraus und die Zahlungen eines Ist-Jahres (Wechsel der Versteuerung); der
   // Steuerplan einer Anzahlung trägt auch eine Bemessungsgrundlage, zählt aber nur einmal
@@ -94,6 +97,19 @@ export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteu
     for (const feld of IST_NACH_LEISTUNG) k[feld] += t[feld];
   }
   return kennzahlenJeGruppe;
+}
+
+/**
+ * Die Erlöse je KOST1 der Rechnungen, zu denen Buchungen des Zeitraums gehören, je Rechnung einmal geladen: damit teilt
+ * bemessungNachSteuerteilen die Bemessung von Zeilen ohne KOST1 und ohne Steuerzeile (Skonto und Ausfall steuerfreier und
+ * Zahlungen ohne KOST1), mit denselben Gewichten wie die Steuerzeilen der Ausbuchung (rechnungKost1Gewichte). Nur Rechnungen mit
+ * einer Zeile ohne KOST1, die einen Steuerschlüssel trägt.
+ */
+async function erloeseDerRechnungen(buchungen: readonly Buchung[], q: Db | Tx): Promise<Map<string, Kost1Betrag[]>> {
+  const ids = new Set(buchungen.filter((b) => b.rechnung !== null && b.zeilen.some((z) => !z.kost1 && z.taxCode !== null)).map((b) => b.rechnung!));
+  const erloese = new Map<string, Kost1Betrag[]>();
+  for (const id of ids) erloese.set(id, [...(await rechnungKost1Gewichte(q, id)).values()].flat());
+  return erloese;
 }
 
 /** Die Buchungen des Zeitraums mit ihren Zeilen, Belege und Zahlungen alter Versionen mit der Bemessungsgrundlage wie heute */
@@ -207,10 +223,17 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
 /** Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
 const leererTeil = (): SteuerfreiTeil => ({ kz43: 0, kz48: 0 });
 
-function summeDerBuchungen<K>(ungeteilt: readonly Buchung[], gruppe: (zeile: JournalZeile) => K) {
-  // Skonto und Ausfall buchen die Erlösschmälerung ohne KOST1: Ihre Bemessungsgrundlage folgt den Steuerzeilen (immer, damit
-  // die Summe der Gruppen die Kennzahl insgesamt bleibt)
-  const buchungen = ungeteilt.map((b) => ({ ...b, zeilen: bemessungNachSteuerteilen(b.kontenrahmen, b.zeilen) }));
+function summeDerBuchungen<K>(
+  ungeteilt: readonly Buchung[],
+  gruppe: (zeile: JournalZeile) => K,
+  erloese: ReadonlyMap<string, readonly Kost1Betrag[]> = new Map(),
+) {
+  // Skonto und Ausfall buchen die Erlösschmälerung ohne KOST1: Ihre Bemessungsgrundlage folgt den Steuerzeilen, ohne diese den
+  // Erlösen der Rechnung (immer, damit die Summe der Gruppen die Kennzahl insgesamt bleibt)
+  const buchungen = ungeteilt.map((b) => ({
+    ...b,
+    zeilen: bemessungNachSteuerteilen(b.kontenrahmen, b.zeilen, b.rechnung ? erloese.get(b.rechnung) : undefined),
+  }));
   const imZeitraum = new Set(buchungen.map((b) => b.id));
   const kennzahlenJeGruppe = new Map<K, JournalKennzahlen>();
   const zahlungsanteil = new Map<K, SteuerfreiTeil>();

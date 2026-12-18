@@ -2,7 +2,7 @@ import type { Cents } from "./money.ts";
 import { ACCOUNTS, REVERSE_CHARGE_IN, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { istForderungskonto } from "./personenkonten.ts";
-import { nachKost1 } from "./steuer-kost1.ts";
+import { nachKost1, type Kost1Betrag } from "./steuer-kost1.ts";
 import { DATEV_13B_OHNE_SATZ, istUstVerrechnung } from "./ust-verrechnung.ts";
 
 /*
@@ -180,10 +180,12 @@ export function kennzahlenDerZeile(kontenrahmen: Kontenrahmen, zeile: JournalZei
  * mit dem Vorzeichen ihrer Steuer), ein Steueranteil ohne KOST1 zählt als
  * Gruppe `null` mit. Das gilt nur, wenn keine Bemessungszeile desselben Schlüssels eine KOST1 trägt (Skonto, Ausfall und
  * deren Aufhebung). Soll, Haben und `basis` werden je Teil gerundet geteilt (nachKost1) und ergeben genau die Zeile.
- * Zeilen mit eigener KOST1, ohne Steuerzeile desselben Schlüssels oder bei der Gewichtssumme 0 bleiben, wie sie sind. Die Kennzahlen
- * insgesamt ändert das nicht; es entscheidet nur, in welche Gruppe die Bemessungsgrundlage fällt.
+ * Ohne Steuerzeile desselben Schlüssels (steuerfrei, 0 %) nimmt die Zeile `erloese`, die Erlöse der Rechnung der Buchung je
+ * KOST1 (leer, wenn die Buchung zu keiner Rechnung gehört oder diese keine KOST1 trägt). Zeilen mit eigener KOST1 oder bei der
+ * Gewichtssumme 0 bleiben, wie sie sind. Die Kennzahlen insgesamt ändert das nicht; es entscheidet nur, in welche Gruppe
+ * die Bemessungsgrundlage fällt.
  */
-export function bemessungNachSteuerteilen(kontenrahmen: Kontenrahmen, zeilen: readonly JournalZeile[]): JournalZeile[] {
+export function bemessungNachSteuerteilen(kontenrahmen: Kontenrahmen, zeilen: readonly JournalZeile[], erloese: readonly Kost1Betrag[] = []): JournalZeile[] {
   return zeilen.flatMap((zeile) => {
     if (zeile.kost1 || zeile.taxCode === null || !BEMESSUNG[zeile.taxCode] || steuerkonto(kontenrahmen, zeile) !== undefined) return [zeile];
     // Trägt eine Bemessungszeile desselben Schlüssels eine KOST1, hat jede ihre eigene Steuerzeile: nichts zu teilen
@@ -192,8 +194,9 @@ export function bemessungNachSteuerteilen(kontenrahmen: Kontenrahmen, zeilen: re
     for (const s of zeilen)
       if (s !== zeile && s.taxCode === zeile.taxCode && steuerkonto(kontenrahmen, s) !== undefined)
         gewichte.set(s.kost1 ?? null, (gewichte.get(s.kost1 ?? null) ?? 0) + s.debit - s.credit);
-    if ([...gewichte.values()].reduce((a, g) => a + g, 0) === 0) return [zeile];
+    if (gewichte.size === 0) for (const e of erloese) gewichte.set(e.kost1, (gewichte.get(e.kost1) ?? 0) + e.betrag);
     const teile = [...gewichte].map(([kost1, betrag]) => ({ kost1, betrag }));
+    if (teile.reduce((a, g) => a + g.betrag, 0) === 0) return [zeile];
     const teilen = (betrag: Cents) => new Map(nachKost1(betrag, teile).map((t) => [t.kost1, t.betrag]));
     const soll = teilen(zeile.debit);
     const haben = teilen(zeile.credit);

@@ -36,6 +36,26 @@ describe.each(["SKR03", "SKR04"] as Kontenrahmen[])("bemessungNachSteuerteilen (
     expect(teile).toHaveLength(2 + 2 + 1);
   });
 
+  it("ohne Steuerzeile teilt die Zeile nach den Erlösen der Rechnung je KOST1; die Teile ergeben genau die Zeile", () => {
+    const skonto: JournalZeile[] = [
+      { account: a.forderungen, debit: 0, credit: 10_001, taxCode: null },
+      { account: a.forderungsverluste, debit: 10_001, credit: 0, taxCode: "USt0", basis: 10_001 },
+    ];
+    const erloese = [
+      { kost1: "A", betrag: 30_000 },
+      { kost1: "B", betrag: 20_000 },
+      { kost1: "A", betrag: 10_000 },
+    ];
+    const zeilen = bemessungNachSteuerteilen(kr, skonto, erloese).filter((z) => z.account === a.forderungsverluste);
+    expect(zeilen.map((z) => [z.kost1, z.debit, z.basis])).toEqual([
+      ["A", 6_667, 6_667],
+      ["B", 3_334, 3_334],
+    ]);
+    expect(summe(zeilen, "debit")).toBe(10_001);
+    // Ohne Erlöse (Buchung ohne Rechnung, Rechnung ohne KOST1) bleibt die Zeile
+    expect(bemessungNachSteuerteilen(kr, skonto)).toEqual(skonto);
+  });
+
   it("ein Steueranteil ohne KOST1 zählt als Gruppe null mit", () => {
     const zeilen = bemessungNachSteuerteilen(
       kr,
