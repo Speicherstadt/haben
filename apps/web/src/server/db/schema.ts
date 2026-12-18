@@ -279,6 +279,11 @@ export const company = pgTable(
      */
     liquiditaetLohn: boolean("liquiditaet_lohn"),
     /**
+     * Zahlungsverhalten in der Liquiditätsvorschau (#2759): Forderungen stehen an dem Tag, an dem der Kunde erfahrungsgemäß
+     * zahlt (Median der Tage über Fälligkeit), statt zur Fälligkeit; Vorgabe an
+     */
+    liquiditaetZahlungsverhalten: boolean("liquiditaet_zahlungsverhalten").notNull().default(true),
+    /**
      * KI-Auslesung (#1735): Warteschlange angehalten, und die Grenzen des Dienstes; null = keine Grenze. Haben schickt die
      * nächste Anfrage erst, wenn sie alle gesetzten Grenzen einhält.
      */
@@ -2584,14 +2589,14 @@ export const customFonts = pgTable(
   (t) => [uniqueIndex("custom_fonts_sha256").on(t.sha256)],
 );
 
-/** Briefpapier als Bild hinter Rechnungen, Angeboten und Mahnungen; höchstens eine Zeile */
+/** Briefpapier hinter Rechnungen, Angeboten und Mahnungen; höchstens eine Zeile */
 export const letterheadBackground = pgTable(
   "letterhead_background",
   {
     id: smallint("id").primaryKey().default(1),
-    /** PNG oder JPEG; bleibt wie alle Binärdaten aus dem Änderungsprotokoll */
+    /** PNG, JPEG oder geprüftes PDF; bleibt wie alle Binärdaten aus dem Änderungsprotokoll */
     background: bytea("background").notNull(),
-    format: text("format", { enum: ["png", "jpg"] }).notNull(),
+    format: text("format", { enum: ["png", "jpg", "pdf"] }).notNull(),
     sha256: text("sha256").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
