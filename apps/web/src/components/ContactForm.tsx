@@ -73,6 +73,7 @@ export function ContactForm({
   saved = false,
   onUpdated,
   bankverbindungen,
+  kleinunternehmer,
   anlegenText = "Kontakt anlegen",
 }: {
   contact: Contact | null;
@@ -91,6 +92,8 @@ export function ContactForm({
   onUpdated?: () => void;
   /** Weitere Zahlungskonten (#1887) zur Auswahl des bevorzugten am Kontakt */
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  /** Kleinunternehmerregelung der Firma (#2512): Nur damit steht die Auswahl „Umsatzsteuer“ da; Dialoge lassen die Vorgabe, wie sie ist */
+  kleinunternehmer?: boolean;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;
 }) {
@@ -188,6 +191,7 @@ export function ContactForm({
           offen={weitereOffen}
           onOffen={setWeitereOffen}
           {...(bankverbindungen ? { bankverbindungen } : {})}
+          kleinunternehmer={kleinunternehmer}
         />
       </fieldset>
 
@@ -359,7 +363,17 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
     hourlyRateCents: rate,
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
+    // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht
+    ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
   } satisfies ContactInput;
+}
+
+/** Behandlung und Vorschrift aus den versteckten Feldern von ContactSteuerVorgabe; der Server prüft beide (contactSchema) */
+function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput, "taxTreatment" | "taxExemption"> {
+  return {
+    taxTreatment: (treatment || null) as ContactInput["taxTreatment"],
+    taxExemption: treatment === "steuerfrei" && exemption ? (JSON.parse(exemption) as ContactInput["taxExemption"]) : null,
+  };
 }
 
 /** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */

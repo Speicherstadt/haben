@@ -144,6 +144,8 @@ Weitere Felder an Rechnungs- und Angebotsentwürfen, beschrieben in der OpenAPI:
 }
 ```
 
+Ohne `taxTreatment` beginnt ein neuer Entwurf (`POST /rechnungen`, `POST /angebote`, `POST /rechnungen/wiederkehrend`) mit der [Umsatzsteuer des Kunden](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), sonst mit der aus den Firmendaten. Mit der des Kunden setzt Haben alle Positionen auf den festen Satz der Behandlung, bei § 13b also auf 0 %. Am Kontakt stehen die Vorgabe in `taxTreatment` (`null`: wie in den Firmendaten) und bei `steuerfrei` die Vorschrift in `taxExemption`, etwa `{"number": "21"}`; ein `PATCH` mit nur einem der beiden Felder lässt das andere, wie es ist, und eine Vorschrift zu einer anderen Behandlung speichert Haben nicht.
+
 Den Leistungsort in `foreignPlace` musst du selbst geprüft haben: Die Kundenanschrift ersetzt diese Prüfung nicht, und änderst du den Ort, bestätigst du die Behandlung neu. Ausländische Steuersätze, OSS und § 19a UStG sind nicht enthalten. Fehlende Angaben bleiben in der Gesamtumsatz-Auswertung ungeklärt; beim Festschreiben gelten dieselben Prüfungen wie im Editor, einschließlich der Kleinunternehmer-Sperren.
 
 ## Rechnungsaustausch
@@ -358,7 +360,7 @@ Die Antwort des Kunden, Abschlags- und Schlussrechnungen bleiben ein Klick in [A
 
 ### Angebotsentwürfe
 
-Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer Kalkulation oder einer Notiz, die ein KI-Assistent ausgelesen hat. Pflicht sind nur die Positionen (`lines`), aufgebaut wie bei der Rechnung. `kind` (`optional` oder `alternative`) macht eine Position zur [Wahlmöglichkeit](angebote.md#optionale-und-alternative-positionen); ohne `kind` zählt sie zur Summe. Was fehlt, nimmt die Vorgaben eines neuen Angebots in Haben: `issueDate` heute, `validUntil` 30 Tage nach dem Angebotsdatum, Einleitung und Hinweis aus den [Standard-Textbausteinen](rechnungen-texte.md#standard-je-belegart) für Angebote, die Steuer aus den Firmendaten, die Sprache des Kunden und die [Standardanhänge](angebote.md#anhänge). `contactId` muss ein Kunde sein.
+Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer Kalkulation oder einer Notiz, die ein KI-Assistent ausgelesen hat. Pflicht sind nur die Positionen (`lines`), aufgebaut wie bei der Rechnung. `kind` (`optional` oder `alternative`) macht eine Position zur [Wahlmöglichkeit](angebote.md#optionale-und-alternative-positionen); ohne `kind` zählt sie zur Summe. Was fehlt, nimmt die Vorgaben eines neuen Angebots in Haben: `issueDate` heute, `validUntil` 30 Tage nach dem Angebotsdatum, Einleitung und Hinweis aus den [Standard-Textbausteinen](rechnungen-texte.md#standard-je-belegart) für Angebote, die Steuer des Kunden oder aus den Firmendaten, die Sprache des Kunden und die [Standardanhänge](angebote.md#anhänge). `contactId` muss ein Kunde sein.
 
 `currency` ist die [Währung des Angebots](angebote.md#angebote-in-fremdwährung), Vorgabe `EUR`; `net`, `tax` und `gross` stehen darin, nicht in Euro. Ein Angebot trägt keinen Kurs; in Fremdwährung nimmt es einen Zahlungsplan mit Abschlägen nur ohne deutsche Umsatzsteuer an.
 

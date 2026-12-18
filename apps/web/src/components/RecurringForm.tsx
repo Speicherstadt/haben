@@ -13,6 +13,7 @@ import {
   type ServicePeriodMode,
   section4Note,
   fixedRate,
+  type KontaktSteuer,
   TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
@@ -21,7 +22,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
-import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, type InvoiceFormat, steuerBeiKundenwechsel } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -85,8 +86,8 @@ export function RecurringForm({
   onSubmit,
 }: {
   initial: RecurringValues;
-  /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar */
-  contacts: ContactChoice[];
+  /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit der Umsatzsteuer-Vorgabe des Kunden (#2512) */
+  contacts: (ContactChoice & Partial<KontaktSteuer>)[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
@@ -102,6 +103,15 @@ export function RecurringForm({
 }) {
   const [v, setV] = useState<FormState>(() => formState(initial));
   const set = (patch: Partial<FormState>) => setV((prev) => ({ ...prev, ...patch }));
+  /**
+   * Umsatzsteuer selbst gewählt oder schon an der Vorlage (#2512): Dann bleibt sie beim Kundenwechsel; in einer neuen Vorlage
+   * folgt sie sonst der Vorgabe des Kunden wie im Rechnungseditor
+   */
+  const [steuerFest, setSteuerFest] = useState(initial.contactId !== "");
+  const setAbschnitte = (patch: Partial<FormState>) => {
+    if ("taxTreatment" in patch || "taxDetails" in patch || "exemptionReason" in patch) setSteuerFest(true);
+    set(patch);
+  };
   /** Getippter Name, wenn der Dialog für einen neuen Kunden offen ist; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
@@ -126,6 +136,14 @@ export function RecurringForm({
   const period = schedule?.period ?? null;
   const reference = schedule && !fehler.term ? (period ?? { from: v.nextDate, to: v.nextDate }) : null;
   const sum = parsed.reduce((s, l) => s + (l.valid ? lineAmount(l.quantity, l.unitPrice) : 0), 0);
+
+  function chooseContact(contactId: string, chosen: Partial<KontaktSteuer> | undefined = contacts.find((c) => c.id === contactId)) {
+    if (contactId !== v.contactId && !steuerFest) {
+      const { lines: neu, ...steuer } = steuerBeiKundenwechsel(chosen, kleinunternehmer, v.taxTreatment, lines);
+      set({ contactId, ...steuer });
+      setLines(neu);
+    } else set({ contactId });
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -155,7 +173,7 @@ export function RecurringForm({
         {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im `key` neu auf,
             und was man bis dahin tippt, ginge verloren (#1793) */}
         <fieldset className="stack fieldset-plain" disabled={busy}>
-          <RecurringDetails v={v} set={set} error={error} contacts={contacts} onCreateContact={setNewContactName} />
+          <RecurringDetails v={v} set={set} error={error} contacts={contacts} onChooseContact={chooseContact} onCreateContact={setNewContactName} />
           <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
           <RecurringLinesCard
             v={v}
@@ -171,7 +189,7 @@ export function RecurringForm({
           />
           <RecurringAbschnitte
             v={v}
-            set={set}
+            set={setAbschnitte}
             error={error}
             kleinunternehmer={kleinunternehmer}
             abschnitt={abschnitte.abschnitt}
@@ -198,8 +216,8 @@ export function RecurringForm({
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
-        onSaved={(saved) => set({ contactId: saved.id })}
-        onPickExisting={(contactId) => set({ contactId })}
+        onSaved={(saved) => chooseContact(saved.id, saved)}
+        onPickExisting={(contactId) => chooseContact(contactId)}
         onClose={() => setNewContactName(null)}
       />
     </div>

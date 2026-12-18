@@ -129,6 +129,14 @@ export const contactSchema = z
     hourlyRateCents: inCents(z.number().int()).nullable().describe("Stundensatz für Leistungseinträge in Cent; null: keiner hinterlegt"),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
     language: z.enum(["de", "en"]),
+    taxTreatment: z
+      .enum(TAX_TREATMENT_KEYS)
+      .nullable()
+      .describe("Umsatzsteuer-Behandlung für neue Rechnungen, Angebote und Vorlagen an diesen Kunden (#2512); null: wie in den Firmendaten"),
+    taxExemption: z
+      .object({ number: z.string(), letter: z.string().nullable().optional() })
+      .nullable()
+      .describe('Vorschrift nach § 4 UStG zu taxTreatment steuerfrei, z. B. {number: "21"}; sonst null'),
     lieferanschriften: z
       .array(
         z.object({
@@ -228,7 +236,9 @@ const draftApiFields = {
     .describe(
       "Abweichende Lieferanschrift: Empfänger (name), adresszusatz, strasse, plz, ort und land (ISO 3166-1, z. B. DE); im PDF im Kopfblock, in der E-Rechnung BT-70 und BG-15. null = wie die Anschrift des Kunden",
     ),
-  taxTreatment: draftFields.taxTreatment,
+  taxTreatment: draftFields.taxTreatment.describe(
+    "Umsatzsteuer der Rechnung; Vorgabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten",
+  ),
   exemptionReason: draftFields.exemptionReason,
   taxDetails: draftFields.taxDetails,
   priceMode: draftFields.priceMode.describe("Einzelpreise netto oder brutto inkl. USt"),

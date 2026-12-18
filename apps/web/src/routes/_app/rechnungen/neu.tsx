@@ -25,6 +25,7 @@ function NewInvoicePage() {
     kontext.companySkonto,
     abschlag ? [] : kontext.contactPersons,
     kontext.bankverbindungen,
+    kontext.kleinunternehmer,
   );
   // Von einer Abschlagsrechnung aus: dazu Steuer, Preismodus und Angebot; abgezogen werden die offenen
   // Abschläge dieses Angebots, ohne Angebot alle offenen Abschläge des Kunden

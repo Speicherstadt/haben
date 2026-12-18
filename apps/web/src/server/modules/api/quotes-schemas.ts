@@ -51,7 +51,11 @@ const quoteDraftApiFields = {
     .describe(
       "Abweichende Lieferanschrift wie bei der Rechnung (name, adresszusatz, strasse, plz, ort, land); geht in Auftragsbestätigung, Lieferschein und Rechnung aus dem Angebot über. null = wie die Anschrift des Kunden",
     ),
-  taxTreatment: quoteFields.taxTreatment.removeDefault().describe("Umsatzsteuer des Angebots, Vorgabe aus den Firmendaten"),
+  taxTreatment: quoteFields.taxTreatment
+    .removeDefault()
+    .describe(
+      "Umsatzsteuer des Angebots; Vorgabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten",
+    ),
   exemptionReason: quoteFields.exemptionReason.removeDefault(),
   // Die Beschreibung hängt an der Vorgabe; removeDefault gibt das Schema darunter zurück
   taxDetails: quoteFields.taxDetails.removeDefault().describe(quoteFields.taxDetails.description!),

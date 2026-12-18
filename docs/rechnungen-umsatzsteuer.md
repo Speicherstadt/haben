@@ -34,6 +34,14 @@ Außer bei „Regulär“ gilt:
 - Bei „Steuerfreie Leistung“ ordnest du **Heilbehandlung** (§ 4 Nr. 14 Buchst. a UStG) oder **Unterricht und Bildung** (§ 4 Nr. 21 UStG) zu, ohne Kleinunternehmerregelung auch eine andere Vorschrift als freien Hinweis. Ob die Leistung die Voraussetzungen erfüllt, prüfst du. Einen Hilfsumsatz kennzeichnest du unter **Angaben zum Gesamtumsatz** ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
 - Bei „Steuerfrei mit Vorsteuerabzug“ wählst du unter **Befreiungsvorschrift** die **Luftfahrt** oder **Seeschifffahrt** (§ 4 Nr. 2 i. V. m. § 8 Abs. 2 bzw. 1 UStG); Haben setzt den Hinweis. Für § 4 Nr. 3 bis 7 wählst du **Andere Vorschrift** und trägst den Hinweis selbst ein. Die Behandlung gilt für die ganze Rechnung: Steuerfreie und steuerpflichtige Leistungen an denselben Kunden gehen auf zwei Rechnungen.
 
+### Umsatzsteuer vom Kunden
+
+Schreibst du einem Kunden immer mit derselben Behandlung, etwa Bauleistungen nach § 13b an einen Bauträger, trägst du sie am [Kontakt](kontakte.md) unter **Weitere Angaben › Umsatzsteuer** ein. Wählst du den Kunden in einer neuen Rechnung, einem Angebot oder einer wiederkehrenden Rechnung, übernimmt der Beleg die Behandlung, bei „Steuerfreie Leistung“ auch die Befreiungsvorschrift samt Hinweis, und setzt alle Positionen auf 0 %, wenn die Behandlung keinen anderen Satz zulässt. Dasselbe gilt für **Rechnung schreiben** auf der Seite des Kontakts und für Entwürfe über die [REST-API](api.md#umsatzsteuer-und-gesamtumsatz), die keine eigene Behandlung nennen.
+
+- Es ist nur eine Vorgabe. Ob die Voraussetzungen beim Kunden noch gelten, etwa seine Bescheinigung USt 1 TG, prüfst du am Beleg; beim Festschreiben gelten dieselben Prüfungen wie sonst.
+- Hast du die Umsatzsteuer im Beleg selbst gewählt, bleibt sie, wenn du danach den Kunden wechselst. Ein gespeicherter Entwurf, eine gespeicherte Vorlage und eine Schlussrechnung behalten ihre Behandlung. Wechselst du sonst zu einem Kunden ohne Vorgabe, gilt wieder die aus den Einstellungen; Positionen, die eine Behandlung auf 0 % gesetzt hatte, stehen dann wieder auf 19 %.
+- Passt die Vorgabe nicht zu deiner Einstellung zur Kleinunternehmerregelung, etwa § 13b als Kleinunternehmer, gilt die aus den Einstellungen.
+
 **Lieferung oder Leistung?** Dienstleistungen und Nutzungsrechte mit Leistungsort im Drittland sind in Deutschland nicht steuerbar (Kz 45). Ware, die ins Drittland gelangt, ist eine steuerfreie **Ausfuhrlieferung** (Kz 43); die Vorsteuer aus dem Einkauf bleibt abziehbar. Ware an ein Unternehmen im EU-Ausland ist keine Reverse-Charge-Leistung, sondern eine **innergemeinschaftliche Lieferung** (Kz 41).
 
 ### Sonderfälle: was du prüfst und wo es gemeldet wird
