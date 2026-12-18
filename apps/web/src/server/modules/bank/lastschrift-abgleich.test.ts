@@ -284,6 +284,19 @@ describe.skipIf(!testDatabaseUrl)("Lastschriften im Bankabgleich: Sammelgutschri
     expect(items.map((i) => i.invoiceId)).toEqual([a.id, b.id]);
   });
 
+  it("liefert die Lastschriften eines früheren Einzugstags vor denen eines späteren, auch mit höherer Rechnungsnummer", async () => {
+    // b (höhere Nummer) am 16.11. eingezogen, a (niedrigere Nummer) erst am 18.11.: Der Einzugstag geht der Nummer vor
+    const { a, b } = await setup("SKR03", "ist", undefined, () => []);
+    const [account] = await sql`select id from bank_accounts`;
+    await bank.createDirectDebitFile(actor, { bankAccountId: account!.id, invoiceIds: [b.id] }, new Date("2026-11-09T08:00:00Z"));
+    await bank.createDirectDebitFile(actor, { bankAccountId: account!.id, invoiceIds: [a.id] }, new Date("2026-11-16T08:00:00Z"));
+    const items = await bank.collectedDirectDebits();
+    expect(items.map((i) => [i.collectionDate, i.invoiceId])).toEqual([
+      ["2026-11-16", b.id],
+      ["2026-11-18", a.id],
+    ]);
+  });
+
   it("lehnt eine Rücklastschrift ab, die nicht zum Umsatz passt", async () => {
     const { a } = await setup("SKR03", "ist");
     await importRows([row("16.11.26", "Überweisung", "-50,00", false)]);
