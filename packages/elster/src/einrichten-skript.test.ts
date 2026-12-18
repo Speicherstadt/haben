@@ -12,14 +12,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const SKRIPT = resolve(import.meta.dirname, "../../../deploy/eric-x86_64/einrichten.sh");
 const IMAGE = "tristanteu/haben:9.9.9";
 
-/** docker-Ersatz: ein Tag als Datei, export liefert ein Wurzelverzeichnis mit Bun und worker.ts */
+/**
+ * docker-Ersatz: ein Tag als Datei, export liefert ein Wurzelverzeichnis mit Bun und worker.ts. Mit $FAKE_STATE/abbruch
+ * bekommt das Skript beim Export ein SIGTERM, wie bei kill oder einer abgebrochenen SSH-Sitzung.
+ */
 const FAKE_DOCKER = `#!/bin/sh
 state="$FAKE_STATE"
 case "$1" in
   image) [ -f "$state/tag" ] && cat "$state/tag" || exit 1 ;;
   pull) printf 'sha256:amd64' >"$state/tag" ;;
   create) echo c1 ;;
-  export) tar -C "$state/rootfs" -c . ;;
+  export) [ ! -f "$state/abbruch" ] || kill -TERM $PPID; tar -C "$state/rootfs" -c . ;;
   rm) ;;
   tag) printf '%s' "$2" >"$state/tag" ;;
   rmi) rm -f "$state/tag" ;;
@@ -53,18 +56,27 @@ if [ -f "$FAKE_STATE/uid" ]; then cat "$FAKE_STATE/uid"; else echo 0; fi
 
 let dir: string;
 
-/** PATH ersetzbar; TMPDIR zeigt in das Testverzeichnis, damit eine Prüfung dort auffiele (das Skript soll es meiden) */
-function einrichten(path = `${join(dir, "bin")}:/usr/bin:/bin`): { status: number | null; stderr: string } {
-  const result = spawnSync("/bin/sh", [SKRIPT, "9.9.9", join(dir, "ziel")], {
+/** Die Doku ruft das Skript mit sh auf: auf macOS bash, unter Debian und Ubuntu dash */
+const SHELLS = ["/bin/sh", "/bin/dash"].filter((shell) => existsSync(shell));
+
+/**
+ * PATH, Ziel und Shell ersetzbar. TMPDIR zeigt in das Testverzeichnis, damit eine Prüfung dort auffiele (das Skript soll
+ * es meiden).
+ */
+function einrichten({ path = `${join(dir, "bin")}:/usr/bin:/bin`, ziel = join(dir, "ziel"), shell = "/bin/sh" } = {}): {
+  status: number | null;
+  stderr: string;
+} {
+  const result = spawnSync(shell, [SKRIPT, "9.9.9", ziel], {
     env: { PATH: path, FAKE_STATE: dir, QEMU: join(dir, "bin", "qemu-x86_64"), TMPDIR: join(dir, "tmp") },
     encoding: "utf8",
   });
   return { status: result.status, stderr: result.stderr };
 }
 
-/** Ziel und Prüfverzeichnisse daneben */
+/** Ziel und Prüfverzeichnisse im Testverzeichnis */
 function neben(): string[] {
-  return readdirSync(dir).filter((name) => name.startsWith("ziel"));
+  return readdirSync(dir).filter((name) => name === "ziel" || name.includes("qemu-probe"));
 }
 
 /** Abgebrochen, bevor ein Image geladen oder etwas angelegt wurde */
@@ -113,16 +125,67 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
   });
 
-  it("startet QEMU zur Prüfung allein in einem leeren chroot neben dem Ziel, nicht in TMPDIR, und räumt ihn weg", () => {
+  it("startet QEMU zur Prüfung allein in einem leeren chroot über dem neuen Ziel, nicht in TMPDIR, und räumt ihn weg", () => {
     const { status } = einrichten();
 
     expect(status).toBe(0);
     expect(readFileSync(join(dir, "chroot-inhalt"), "utf8")).toBe("qemu-x86_64\n");
     const wurzel = readFileSync(join(dir, "chroot-wurzel"), "utf8").trimEnd();
     expect(dirname(wurzel)).toBe(dir);
-    expect(basename(wurzel)).toMatch(/^ziel\.qemu-probe\.\w{6}$/);
+    expect(basename(wurzel)).toMatch(/^\.haben-qemu-probe\.\w{6}$/);
     expect(neben()).toEqual(["ziel"]);
     expect(readdirSync(join(dir, "tmp"))).toEqual([]);
+  });
+
+  it("prüft bei einem erneuten Lauf im vorhandenen Ziel, auf dessen Dateisystem QEMU läuft", () => {
+    expect(einrichten().status).toBe(0);
+
+    const { status } = einrichten();
+
+    expect(status).toBe(0);
+    expect(dirname(readFileSync(join(dir, "chroot-wurzel"), "utf8").trimEnd())).toBe(join(dir, "ziel"));
+    expect(readdirSync(join(dir, "ziel")).sort()).toEqual(["qemu-x86_64", "root", "worker.sh"]);
+  });
+
+  it("legt ein Ziel in einem Ordner an, den es noch nicht gibt", () => {
+    const { status } = einrichten({ ziel: join(dir, "neu", "ziel") });
+
+    expect(status).toBe(0);
+    expect(existsSync(join(dir, "neu", "ziel", "worker.sh"))).toBe(true);
+    expect(readdirSync(join(dir, "neu"))).toEqual(["ziel"]);
+    expect(neben()).toEqual([]);
+  });
+
+  it("legt keinen Ordner über dem Ziel an, wenn QEMU die Prüfung nicht besteht", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    writeFileSync(join(dir, "dynamisch"), "");
+
+    const { status } = einrichten({ ziel: join(dir, "neu", "ziel") });
+
+    expect(status).toBe(1);
+    expect(existsSync(join(dir, "neu"))).toBe(false);
+    nichtsAngefasst();
+  });
+
+  it.each(SHELLS)("räumt das Prüfverzeichnis auch weg, wenn das Skript beim Kopieren von QEMU ein SIGTERM bekommt (%s)", (shell) => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    // wie kill oder (mit HUP) eine abgebrochene SSH-Sitzung, während cp auf eine langsame SD-Karte schreibt
+    writeFileSync(join(dir, "bin", "cp"), '#!/bin/sh\nkill -TERM $PPID\nexec /bin/cp "$@"\n');
+    chmodSync(join(dir, "bin", "cp"), 0o755);
+
+    einrichten({ shell });
+
+    nichtsAngefasst();
+  });
+
+  it.each(SHELLS)("setzt den Tag auch zurück, wenn das Skript nach dem Pull ein SIGTERM bekommt (%s)", (shell) => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    writeFileSync(join(dir, "abbruch"), "");
+
+    const { status } = einrichten({ shell });
+
+    expect(status).not.toBe(0);
+    expect(readFileSync(join(dir, "tag"), "utf8")).toBe("sha256:arm64");
   });
 
   it("räumt das Prüfverzeichnis auch weg, wenn das Kopieren von QEMU scheitert", () => {
@@ -137,7 +200,7 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     nichtsAngefasst();
   });
 
-  it("hält ein QEMU, das neben dem Ziel nicht ausführbar ist (noexec), nicht für dynamisch gebaut", () => {
+  it("hält ein QEMU, das am Ziel nicht ausführbar ist (noexec), nicht für dynamisch gebaut", () => {
     writeFileSync(join(dir, "tag"), "sha256:arm64");
     writeFileSync(join(dir, "noexec"), "");
 
@@ -155,7 +218,7 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     rmSync(join(dir, "bin", "chroot"));
 
     // Nur die Nachbauten: /usr/sbin, wo chroot meist liegt, fehlt wie nach su ohne „-“
-    const { status, stderr } = einrichten(join(dir, "bin"));
+    const { status, stderr } = einrichten({ path: join(dir, "bin") });
 
     expect(status).toBe(1);
     expect(stderr).toBe("Fehler: chroot nicht gefunden; mit sudo aufrufen, sonst fehlt /usr/sbin im PATH\n");

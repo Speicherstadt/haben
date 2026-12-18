@@ -28,6 +28,9 @@ fehler() {
   echo "Fehler: $*" >&2
   exit 1
 }
+# Die Traps auf EXIT sollen auch bei Strg+C, kill oder abgebrochener SSH-Sitzung aufräumen; dash und busybox ash führen
+# sie bei einem Signal ohne eigenen Trap nicht aus
+trap 'exit 1' HUP INT TERM
 
 [ "$(id -u)" -eq 0 ] || fehler "als root ausführen (sudo): die Prüfung von QEMU braucht chroot"
 
@@ -38,10 +41,12 @@ QEMU=${QEMU:-$(command -v qemu-x86_64-static || command -v qemu-x86_64 || true)}
 [ -n "$QEMU" ] && [ -x "$QEMU" ] || fehler "kein qemu-x86_64 gefunden; Pfad mit QEMU=… angeben"
 # Im Container fehlen Lader und Bibliotheken des Hosts. Ob QEMU ohne sie startet, zeigt ein Start in einem leeren chroot;
 # ldd taugt dafür nicht, unter musl ist es selbst der Lader (musl ldso/dynlink.c, ldd_mode) und hält static-pie für
-# dynamisch (#3421). Der chroot liegt neben dem Ziel, das ohnehin ausführbar sein muss; /tmp ist oft noexec.
+# dynamisch (#3421). Der chroot liegt im Ziel, das ohnehin ausführbar sein muss, solange es fehlt im nächsten
+# vorhandenen Ordner darüber (angelegt wird erst nach der Prüfung); /tmp ist oft noexec.
 command -v chroot >/dev/null || fehler "chroot nicht gefunden; mit sudo aufrufen, sonst fehlt /usr/sbin im PATH"
-mkdir -p "$(dirname "$ZIEL")"
-probe=$(mktemp -d "${ZIEL%/}.qemu-probe.XXXXXX")
+pruefort=$ZIEL
+while [ ! -d "$pruefort" ]; do pruefort=$(dirname "$pruefort"); done
+probe=$(mktemp -d "${pruefort%/}/.haben-qemu-probe.XXXXXX")
 trap 'rm -rf "$probe"' EXIT
 cp "$QEMU" "$probe/qemu-x86_64"
 start=0
@@ -54,7 +59,7 @@ case $start in
   # chroot aus coreutils und aus busybox endet mit 127, wenn execve den Lader nicht findet (ENOENT)
   127) fehler "$QEMU startet ohne die Bibliotheken des Hosts nicht ($meldung)," \
     "ist also nicht statisch gebaut und liefe im Container nicht" ;;
-  *) fehler "$QEMU startet in $(dirname "$ZIEL") nicht ($meldung); dort muss es ausführbar sein, ohne noexec" ;;
+  *) fehler "$QEMU startet in $pruefort nicht ($meldung); dort muss es ausführbar sein, ohne noexec" ;;
 esac
 qemu_major=$(printf '%s\n' "$qemu_version" | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p' | head -n 1)
 [ "${qemu_major:-0}" -ge 9 ] || fehler "$QEMU ist Version ${qemu_major:-?}; Bun braucht QEMU ab Version 9"
