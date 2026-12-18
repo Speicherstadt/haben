@@ -1,5 +1,7 @@
+import { isPdfError } from "@speicherstadt/pdf";
 import { MAX_TEXT_CHARS } from "../../../lib/belegauslesung.ts";
 import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
+import { ExtractionError } from "./extraction-schema.ts";
 
 const SEPARATOR = "\n\n";
 const SHORTENED = "\n[… gekürzt]";
@@ -9,8 +11,11 @@ const MIN_CHARS_PER_PAGE = 40;
 
 export type PdfToPageTexts = (pdf: Uint8Array, maxPages?: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
-/** Für die Tokenschätzung zählt das angegebene Seitenlimit. Für den Modelltext zählt der Platz in der Anfrage. */
-export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) => {
+/**
+ * Für die Tokenschätzung zählt das angegebene Seitenlimit. Für den Modelltext zählt der Platz in der Anfrage. Ist der
+ * Leser ausgelastet, wirft es „pdf-ausgelastet“ wie die Seitenbilder; sonst gilt ein Lesefehler als PDF ohne Text.
+ */
+export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
   // let: Nur brauchbarer Text samt Seitenüberschriften und Trennzeilen verbraucht Platz.
   let remainingChars = MAX_TEXT_CHARS;
   function textLimitReached(page: string, pageNumber: number) {
@@ -18,12 +23,19 @@ export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) => {
     if (part) remainingChars -= part.length + (remainingChars === MAX_TEXT_CHARS ? 0 : SEPARATOR.length);
     return remainingChars <= 0;
   }
-  return tabellenText(
-    pdf,
-    maxPages ?? Infinity,
-    (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"),
-    maxPages === undefined ? textLimitReached : undefined,
-  );
+  try {
+    return await tabellenText(
+      pdf,
+      maxPages ?? Infinity,
+      (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"),
+      maxPages === undefined ? textLimitReached : undefined,
+    );
+  } catch (error) {
+    if (isPdfError(error) && error.code === "busy") {
+      throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
+    }
+    throw error;
+  }
 };
 
 function modelPage(page: string, pageNumber: number) {

@@ -166,10 +166,11 @@ jobs:
           werkzeuge=$(mktemp -d)
           ln -s "$(command -v bun)" "$werkzeuge/bun"
           PATH="$werkzeuge" bun --bun vitest run --maxWorkers=2 \
-            belege/belegseiten belege/vorschaubild belege/pdf- belege/textebene.test.ts belege/extraction-openai.test.ts \
+            belege/belegseiten belege/vorschaubild belege/pdf- textebene/ belege/extraction-openai.test.ts \
             stammdaten/briefpapier-datei.test.ts stammdaten/layout-pdf.test.ts stammdaten/layouts.test.ts \
             stammdaten/schriften.test.ts stammdaten/letterhead.test.ts belege/own-invoice.test.ts \
-            archiv/wiso-pdf-text.test.ts archiv/wiso-assets.test.ts archiv/wiso-contacts.test.ts server/functions/search-volltext.test.ts
+            archiv/wiso-pdf-text.test.ts archiv/wiso-assets.test.ts archiv/wiso-contacts.test.ts server/functions/search-volltext.test.ts \
+            server/pdf-leser.test.ts stammdaten/layout-pruefung.test.ts rechnungen/fremdrechnung-postfach.test.ts
       # Unabhängige Prüfungen der erzeugten PDFs
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: echo "TEST_START=$(date +%s)" >> "$GITHUB_ENV"

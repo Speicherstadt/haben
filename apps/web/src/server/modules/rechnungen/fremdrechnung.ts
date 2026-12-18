@@ -13,7 +13,6 @@ import { land } from "../../../lib/land.ts";
 import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { loadCompany, sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -22,13 +21,14 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
-import { TREATMENTS_OF_CATEGORY, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
+import { TREATMENTS_OF_CATEGORY } from "./fremdrechnung-kategorien.ts";
+import { proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
-import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { minderungVorschlag, type MinderungVorschlag } from "./fremdminderung-vorschlag.ts";
 import type { StartInHaben } from "./fremdkorrektur-vor-start.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
@@ -181,7 +181,7 @@ export async function adoptForeignInvoice(
   if (totals.gross <= 0) throw new InvoiceError("Der Gesamtbetrag muss größer als 0 sein.");
 
   try {
-    return await withActor(actor, async (tx) => {
+    return await postForeignInvoice(actor, pdf, async (tx) => {
       const company = await openBooks(tx);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
       if (!contact) throw new InvoiceError("Der Kunde fehlt.");
@@ -208,7 +208,7 @@ export async function adoptForeignInvoice(
         lines,
         pdf,
         xml,
-        origin: { externalSource: FREMDSYSTEM, externalId: input.number },
+        origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
         referenzen: {
           buyerOrderReference: input.buyerOrderReference,
           sellerOrderReference: input.sellerOrderReference,
@@ -270,6 +270,8 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
    * beim Einlesen gegen die Übernahme spricht (`problem`)
    */
   cancels: MinderungVorschlag["cancels"];
+  /** Korrektur einer übernommenen Rechnung (#3108): die Rechnung, die die Datei teilweise mindert, ihr Stand vorher und danach */
+  korrigiert: MinderungVorschlag["korrigiert"];
   /** Storno oder Korrektur zu einer Rechnung vor dem Start in Haben (#2911), wenn es kein übernommenes Original gibt */
   vorStart: MinderungVorschlag["vorStart"];
 }
@@ -314,6 +316,7 @@ async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): P
     buyerName: null,
     warnings: [],
     cancels: null,
+    korrigiert: null,
     vorStart: null,
     ...KEINE_REFERENZEN,
   };
@@ -352,6 +355,7 @@ async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): P
     buyerName,
     warnings,
     cancels: minderung.cancels,
+    korrigiert: minderung.korrigiert,
     vorStart: minderung.vorStart,
     ...referenzenDerDatei(invoice),
   };

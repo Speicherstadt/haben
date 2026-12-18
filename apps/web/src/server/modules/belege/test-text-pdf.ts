@@ -1,4 +1,6 @@
-/** PDF mit Textschicht, je Eintrag eine Seite. Bei mehreren Spalten steht erst die ganze linke im PDF. */
+/** Für Tests: PDFs mit Textschicht ohne weiteres Werkzeug (#329), dazu eine Seite wie aus dem Scanner (#2155) */
+
+/** Kleinstes PDF mit Textschicht, je Eintrag eine Seite, bei mehreren Spalten steht erst die ganze linke im PDF */
 export function textPdf(pages: (string | string[])[], breite = 595, winkel = 0): Uint8Array {
   const objects: string[] = [];
   const add = (body: string) => objects.push(body);

@@ -1,3 +1,4 @@
+import { PdfError } from "@speicherstadt/pdf";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_TEXT_CHARS } from "../../../lib/belegauslesung.ts";
 import { pdfPageTexts, textForModel } from "./pdf-seitentext.ts";
@@ -111,6 +112,23 @@ describe("Text der Seiten für das Modell (#329)", () => {
     const gelesen = await pdfPageTexts(pdf, 100);
     expect(gelesen?.pages[50]).toBe("Seite 51");
     expect(gelesen?.truncated).toBe(false);
+  });
+
+  it("meldet einen ausgelasteten Leser, statt den Beleg wie einen Scan ohne Text zu behandeln", async () => {
+    vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(new PdfError("busy"));
+    await expect(pdfPageTexts(textPdf([RECHNUNG]), 2)).rejects.toMatchObject({ reason: "pdf-ausgelastet" });
+  });
+
+  it("begrenzt den Text aller Seiten zusammen auf 20 MiB", async () => {
+    const achtMiB = "Ü".repeat(4 * 1024 * 1024);
+    vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValue({
+      width: 595,
+      height: 842,
+      lines: [{ rotation: 0, words: [{ text: achtMiB, x: 50, y: 60, width: 200, height: 12 }] }],
+      truncated: false,
+    });
+    expect((await pdfPageTexts(textPdf(["A", "B"]), 5))?.pages).toHaveLength(2);
+    expect(await pdfPageTexts(textPdf(["A", "B", "C"]), 5)).toBeNull();
   });
 
   it("bei kaputter Datei: null statt Fehler", async () => {

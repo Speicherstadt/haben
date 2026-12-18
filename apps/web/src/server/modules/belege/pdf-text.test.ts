@@ -1,5 +1,6 @@
 import { detectOwnInvoice } from "@haben/core";
 import { renderInvoicePdf } from "@haben/dokumente";
+import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { ownCompanyOf } from "./own-invoice-facts.ts";
 import { invoiceDocument, ownSeller } from "./own-invoice-fixtures.ts";
@@ -85,6 +86,47 @@ describe("eigene Rechnung an der Textebene erkennen", () => {
     expect(verdict.signals.filter((s) => s.direction === "own").map((s) => s.rule)).toEqual(
       expect.arrayContaining(["ust-id-im-text", "steuernummer-im-text", "iban-im-text"]),
     );
+  });
+
+  /**
+   * Bezugszeichenzeile nach DIN 5008: Beschriftungen in einer Zeile, die Werte darunter. Typst schreibt das Raster
+   * zeilenweise ins PDF, wie die meisten Programme; die Regeln lesen die Beschriftung aus der Zeile vor dem Wert.
+   */
+  function bezugszeichen(beschriftung: string, absender: string, empfaenger: string, fuss: string): Uint8Array {
+    return new Uint8Array(
+      NodeCompiler.create().pdf({
+        mainFileContent: `#set page(paper: "a4", margin: (x: 25mm, top: 20mm, bottom: 20mm))
+#set text(size: 10pt)
+#place(top + left)[${absender}]
+#place(top + left, dy: 30mm)[${empfaenger}]
+#place(top + left, dy: 90mm, grid(columns: (40mm, 40mm, 45mm, 35mm), row-gutter: 2mm, [Kundennummer], [Rechnungsnummer], [${beschriftung}], [Datum], [10042], [RE-2026-042], [${ownSeller.ustId}], [01.10.2026]))
+#place(top + left, dy: 120mm)[Rechnung RE-2026-042 \\ Gestaltung Flyer 500,00 EUR \\ Umsatzsteuer 19 % 95,00 EUR \\ Gesamt 595,00 EUR]
+#place(bottom + left)[${fuss}]`,
+      }),
+    );
+  }
+
+  it("liest die Beschriftung über dem Wert in einer Bezugszeichenzeile: eigene Rechnung sicher", async () => {
+    const pdf = bezugszeichen(
+      "Unsere USt-IdNr.",
+      "Musterdesign Weber · Königstraße 1 · 70173 Stuttgart",
+      "Kunde AG \\ Hauptstraße 5 \\ 10115 Berlin",
+      "Musterdesign Weber · Commerzbank",
+    );
+    const verdict = detectOwnInvoice({ lines: (await pdfTextLines(pdf))! }, company);
+    expect(verdict.level).toBe("sicher");
+    expect(verdict.signals).toContainEqual(expect.objectContaining({ rule: "ust-id-im-text", direction: "own", confidence: 0.85 }));
+  });
+
+  it("liest die Beschriftung über dem Wert in einer Bezugszeichenzeile: „Ihre USt-IdNr.“ gehört dem Empfänger", async () => {
+    const pdf = bezugszeichen(
+      "Ihre USt-IdNr.",
+      "Druckerei Schulze GmbH · Hafenweg 3 · 20457 Hamburg",
+      "Musterdesign Weber \\ Königstraße 1 \\ 70173 Stuttgart",
+      "Druckerei Schulze GmbH · Hafenweg 3 · 20457 Hamburg",
+    );
+    const verdict = detectOwnInvoice({ lines: (await pdfTextLines(pdf))! }, company);
+    expect(verdict.signals).toContainEqual(expect.objectContaining({ rule: "ust-id-im-text", direction: "foreign", confidence: 0.85 }));
   });
 
   it("die Rechnung eines Lieferanten an uns: keine eigene", async () => {

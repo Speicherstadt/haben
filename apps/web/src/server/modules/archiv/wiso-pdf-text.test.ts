@@ -1,7 +1,10 @@
 import { readWisoContactList, readWisoAssetRegister } from "@haben/import";
 import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
+import { PdfError } from "@speicherstadt/pdf";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
+import { UserError } from "../../errors.ts";
 import { pdfLeser, schliessePdfLeser } from "../../pdf-leser.ts";
+import { readWisoPdf } from "./wiso-pdf.ts";
 import { wisoPageTexts } from "./wiso-pdf-text.ts";
 
 vi.mock("../../env.ts", () => ({ env: () => ({}) }));
@@ -137,4 +140,12 @@ Kunden / Interessenten
   const position = (wert: string) => zeilen.find((zeile) => zeile.includes(wert))!.indexOf(wert);
   expect(position("134,00")).toBe(position("Umsatz"));
   expect(warnings).toEqual([]);
+});
+
+it("bittet bei ausgelastetem PDF-Leser um einen neuen Versuch, statt die Datei als unlesbar abzulehnen", async () => {
+  vi.spyOn(pdfLeser().leser, "pageCount").mockRejectedValueOnce(new PdfError("busy"));
+  const pdf = NodeCompiler.create().pdf({ mainFileContent: "Kontakte" });
+  const lesen = readWisoPdf(pdf, "Kein PDF", (pages) => pages);
+  await expect(lesen).rejects.toBeInstanceOf(UserError);
+  await expect(lesen).rejects.toThrow("Der PDF-Leser ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
 });

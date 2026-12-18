@@ -1,4 +1,4 @@
-import { type TableCell, type TableRow, tableRows } from "@speicherstadt/pdf";
+import { isPdfError, type TableCell, type TableRow, tableRows } from "@speicherstadt/pdf";
 import { mitPdf } from "./pdf-leser.ts";
 
 const TIMEOUT_MS = 30_000;
@@ -8,7 +8,10 @@ export function zelltext({ line }: TableCell): string {
   return line.words.map((wort) => wort.text).join(" ");
 }
 
-/** Auch leere Seiten zählen. Nach der letzten benötigten Seite bleibt der Rest des PDFs ungelesen. */
+/**
+ * Auch leere Seiten zählen. Nach der letzten benötigten Seite bleibt der Rest des PDFs ungelesen. Ein ausgelasteter
+ * Leser (busy) geht an den Aufrufer, damit er um einen neuen Versuch bitten kann; sonst null.
+ */
 export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (rows: TableRow[]) => string, genug?: (text: string, seite: number) => boolean) {
   try {
     return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
@@ -29,8 +32,9 @@ export async function tabellenText(pdf: Uint8Array, maxPages: number, format: (r
       }
       return { pages, truncated: pageCount > pages.length, cut };
     });
-  } catch {
-    // Keine Fehler mit Beleginhalt nach außen geben.
+  } catch (fehler) {
+    // Die Meldung von busy nennt keinen Inhalt. Andere Fehler nicht nach außen geben.
+    if (isPdfError(fehler) && fehler.code === "busy") throw fehler;
     return null;
   }
 }
