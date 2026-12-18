@@ -41,6 +41,14 @@ export function nutzlast(type: WebhookEreignis, objectId: string, occurredAt: Da
   return JSON.stringify({ type, timestamp: occurredAt.toISOString(), data: { id: objectId, url } });
 }
 
+/** Fehlschlag ohne Antwort: Frist abgelaufen oder keine Verbindung (auch: Name löst nicht auf) */
+function nichtGesendet(fehler: unknown): Ergebnis {
+  if (fehler instanceof Error && fehler.name === "TimeoutError")
+    return { ok: false, httpStatus: null, error: "Zeitüberschreitung", detail: `keine Antwort nach ${TIMEOUT_MS / 1000} Sekunden` };
+  const ursache = fehler instanceof Error && fehler.cause instanceof Error ? fehler.cause.message : fehler instanceof Error ? fehler.message : String(fehler);
+  return { ok: false, httpStatus: null, error: "Nicht erreichbar", detail: ursache.slice(0, 200) };
+}
+
 /**
  * Sendet an die geprüfte Adresse des Hosts (ziel.ts), mit dem Namen im Host-Header und bei HTTPS für das Zertifikat. Der
  * Grund eines Fehlschlags ist grob (`error`), für die REST-API; `detail` nennt die Ursache nur dem Inhaber und im Protokoll.
@@ -48,8 +56,11 @@ export function nutzlast(type: WebhookEreignis, objectId: string, occurredAt: Da
 export async function senden(url: string, secret: string, eventId: string, body: string): Promise<Ergebnis> {
   const ziel = new URL(url);
   const host = hostOf(ziel);
-  const aufgeloest = await zielAufloesen(host).catch((error: unknown) => ({ fehler: error instanceof Error ? error.message : String(error) }));
-  if ("fehler" in aufgeloest) return { ok: false, httpStatus: null, error: "Nicht erreichbar", detail: aufgeloest.fehler.slice(0, 200) };
+  // Eine Frist für Auflösung und alle Adressen: Sonst läuft die Übernahme (UEBERNAHME_SEKUNDEN) ab, und ein zweiter Zusteller sendet doppelt
+  const frist = AbortSignal.timeout(TIMEOUT_MS);
+  const abgelaufen = new Promise<never>((_, reject) => frist.addEventListener("abort", () => reject(frist.reason), { once: true }));
+  const aufgeloest = await Promise.race([zielAufloesen(host), abgelaufen]).catch((error: unknown) => ({ fehler: error }));
+  if ("fehler" in aufgeloest) return nichtGesendet(aufgeloest.fehler);
   if ("gesperrt" in aufgeloest)
     return { ok: false, httpStatus: null, error: "Gesperrte Adresse", detail: `${aufgeloest.gesperrt} ist Link-Local oder unbestimmt` };
   const zeitstempel = Math.floor(Date.now() / 1000);
@@ -62,7 +73,7 @@ export async function senden(url: string, secret: string, eventId: string, body:
       method: "POST",
       body,
       redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: frist,
       headers: {
         host: ziel.host,
         "content-type": "application/json",
@@ -76,13 +87,7 @@ export async function senden(url: string, secret: string, eventId: string, body:
     } as RequestInit).catch((error: unknown) => error);
     if (response instanceof Response || (response instanceof Error && response.name === "TimeoutError")) break;
   }
-  if (!(response instanceof Response)) {
-    if (response instanceof Error && response.name === "TimeoutError")
-      return { ok: false, httpStatus: null, error: "Zeitüberschreitung", detail: `keine Antwort nach ${TIMEOUT_MS / 1000} Sekunden` };
-    const ursache =
-      response instanceof Error && response.cause instanceof Error ? response.cause.message : response instanceof Error ? response.message : String(response);
-    return { ok: false, httpStatus: null, error: "Nicht erreichbar", detail: ursache.slice(0, 200) };
-  }
+  if (!(response instanceof Response)) return nichtGesendet(response);
   // Die Antwort zählt nur mit ihrem Status; ihr Inhalt kann Geheimnisse oder Daten des Empfängers enthalten
   await response.body?.cancel().catch(() => {});
   if (response.status >= 200 && response.status < 300) return { ok: true, httpStatus: response.status };

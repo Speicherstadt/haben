@@ -82,6 +82,18 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
     expect(empfaenger.received).toHaveLength(1);
   });
 
+  it("hält die Frist für Auflösung und alle Adressen zusammen ein, damit die Übernahme der Zustellung nicht abläuft", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const frist = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(50));
+    try {
+      // Ein DNS-Server, der nie antwortet
+      vi.mocked(lookup).mockImplementation((() => new Promise(() => {})) as unknown as typeof lookup);
+      expect(await senden("http://haengt.example/webhook", "geheim", crypto.randomUUID(), "{}")).toMatchObject({ ok: false, error: "Zeitüberschreitung" });
+    } finally {
+      frist.mockRestore();
+    }
+  }, 2_000);
+
   it("lehnt eine gesperrte Adresse schon beim Anlegen ab, auch hinter einem Namen", async () => {
     namen({ "metadaten.example": "169.254.169.254" });
     for (const url of ["http://169.254.169.254/latest", "http://[::ffff:169.254.169.254]/", "http://0.0.0.0/", "http://metadaten.example/"]) {
