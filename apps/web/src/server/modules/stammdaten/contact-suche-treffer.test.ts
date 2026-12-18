@@ -82,4 +82,15 @@ describe.skipIf(!testDatabaseUrl)("Treffer der Kontaktsuche (#1051, Postgres)", 
     // Telefon und PLZ nur in der Liste, nicht in der Schnellsuche
     expect((await suche.searchContacts("777888")).hits).toEqual([]);
   });
+
+  it("findet Telefon und PLZ der Kontaktliste auch über die Vergleichsform (#3447)", async () => {
+    await sql`insert into contacts (name, telefon, plz, is_customer, is_supplier) values
+      ('Sternwarte GmbH', '+49 (0)40 987.654', '21073', true, false)`;
+    // Telefon: mit Klammer, Leerzeichen und Punkt gespeichert, ohne Trennzeichen gesucht
+    expect(namen(await contacts.listContacts(false, undefined, "987654"))).toEqual(["Sternwarte GmbH"]);
+    // PLZ: mit Punkt gesucht, ohne gespeichert
+    expect(namen(await contacts.listContacts(false, undefined, "21.073"))).toEqual(["Sternwarte GmbH"]);
+    // Telefon bleibt außerhalb der Kontaktliste draußen
+    expect((await suche.searchContacts("987654")).hits).toEqual([]);
+  });
 });
