@@ -654,4 +654,63 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+  // Review Runde 3, 1: gewichteDerQuelle nimmt alle Stornos und Korrekturen der Kette, auch spätere. Die gehaltene Minderung
+  // der PV-Korrektur (Oktober) und ihre Rückzahlung (November) teilen nach PV und der erst im Dezember angelegten
+  // Lehre-Korrektur, ebenso der gehaltene Betrag der Lehre im Dezember nach beiden. Von Hand: Oktober Korrektur −200 € und
+  // gehalten +200 €, beides PV: 0 je Gruppe; November Rückzahlung PV −200 €; Dezember Korrektur −800 € und gehalten +800 €,
+  // beides Lehre: 0 je Gruppe. Der Oktober ändert sich durch die Korrektur im Dezember nicht.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Ist (%s): Korrektur der PV mit Rückzahlung, danach Korrektur der Lehre: gehaltene Beträge je Betrieb nach der Korrektur, die mindert",
+    async (kr) => {
+      await firma(kr, "ist");
+      const r = await rechnung(
+        "2026-09-10",
+        [
+          { preis: 80_000, satz: 0, kost: "LEHRE" },
+          { preis: 20_000, satz: 0, kost: "PV" },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+      );
+      await zahlung("2026-09-20", 100_000, r.id);
+      const zeilen = await sql<{ id: string; kost1_id: string | null }[]>`select id, kost1_id from invoice_lines where invoice_id = ${r.id}`;
+      const korrekturPv = await invoices.createCorrection(actor, r.id, "2026-10-02", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.PV)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrekturPv.id, kleinunternehmerStand);
+      await zahlung("2026-11-10", -20_000, korrekturPv.id);
+      const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+      const oktVorher = await kz48(10);
+      const korrekturLehre = await invoices.createCorrection(actor, r.id, "2026-12-03", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.LEHRE)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrekturLehre.id, kleinunternehmerStand);
+      const gesamt = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz48;
+      expect([await gesamt(10), await gesamt(11), await gesamt(12)]).toEqual([0, -20_000, 0]);
+      expect({ oktVorher, okt: await kz48(10), nov: await kz48(11), dez: await kz48(12) }).toEqual({
+        oktVorher: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        okt: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        nov: [
+          ["Photovoltaik", -20_000],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        dez: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+      });
+    },
+    60_000,
+  );
 });
