@@ -131,16 +131,17 @@ const initial = {
 const editorZustand = useInvoiceEditorState;
 const editorZahlen = useInvoiceEditorFigures;
 
-/** Neuer Entwurf, einmal den Kunden wählen, dann den Stand nach allen Updates lesen */
-function nachKundenwahl(contactId: string, vorher?: "regulaer" | "steuerfrei") {
+function render() {
+  laufzeit.beginne();
+  const state = editorZustand({ kontext, kind: "rechnung", initial } as never);
+  return { ...state, ...editorZahlen(state) };
+}
+
+/** Neuer Entwurf, vorher etwas im Editor tun, einmal den Kunden wählen, dann den Stand nach allen Updates lesen */
+function nachKundenwahl(contactId: string, vorher?: (editor: ReturnType<typeof render>) => void) {
   laufzeit.slots.length = 0;
-  const render = () => {
-    laufzeit.beginne();
-    const state = editorZustand({ kontext, kind: "rechnung", initial } as never);
-    return { ...state, ...editorZahlen(state) };
-  };
   if (vorher) {
-    render().chooseTreatment(vorher);
+    vorher(render());
     laufzeit.anwenden();
   }
   render().chooseContact(contactId);
@@ -163,6 +164,13 @@ describe("Rechnungseditor: Kundenwechsel im neuen Entwurf (#2512)", () => {
   });
 
   it("selbst gewählte Umsatzsteuer bleibt beim Kundenwechsel", () => {
-    expect(nachKundenwahl("bau", "regulaer").taxTreatment).toBe("regulaer");
+    expect(nachKundenwahl("bau", (e) => e.chooseTreatment("regulaer")).taxTreatment).toBe("regulaer");
+  });
+
+  it("auch ein selbst geänderter Hinweis oder geänderte Angaben halten die Umsatzsteuer fest", () => {
+    expect(nachKundenwahl("bau", (e) => e.chooseExemptionReason("Eigener Hinweis")).taxTreatment).toBe("regulaer");
+    expect(
+      nachKundenwahl("bau", (e) => e.chooseTaxDetails({ exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false } as never)).taxTreatment,
+    ).toBe("regulaer");
   });
 });

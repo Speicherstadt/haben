@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-/* Umsatzsteuer-Vorgabe am Kontakt (#2512) über die REST-API: lesen, ändern, und neue Entwürfe beginnen damit */
+/* Neue Vorlage über die REST-API an einen Kunden mit Umsatzsteuer-Vorgabe (#2512): Behandlung, Vorschrift und Hinweis kommen vom Kunden */
 
 describe.skipIf(!testDatabaseUrl)("REST: neue Vorlage mit Umsatzsteuer des Kunden (Postgres, #2512)", () => {
   type Scope = import("../mcp/index.ts").TokenScope;

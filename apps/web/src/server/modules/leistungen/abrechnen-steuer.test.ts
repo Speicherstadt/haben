@@ -71,6 +71,13 @@ describe.skipIf(!testDatabaseUrl)("Leistungen abrechnen mit Umsatzsteuer des Kun
     expect(rates).toEqual([0]);
   });
 
+  it("mit Kleinunternehmerregelung gilt eine unpassende Vorgabe nicht: § 13b wird „Kleinunternehmer“", async () => {
+    await sql`update company set kleinunternehmer = true where id = 1`;
+    const { invoice, rates } = await abrechnenFuer({ taxTreatment: "bauleistung_13b" });
+    expect(invoice!.tax_treatment).toBe("kleinunternehmer");
+    expect(rates).toEqual([0]);
+  });
+
   it("ohne Vorgabe wie in den Einstellungen", async () => {
     const { invoice, rates } = await abrechnenFuer({});
     expect(invoice!.tax_treatment).toBe("regulaer");

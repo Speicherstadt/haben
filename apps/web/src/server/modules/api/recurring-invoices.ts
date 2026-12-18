@@ -25,7 +25,9 @@ const recurringCreateSchema = recurringInputSchema
     note: recurringInputSchema.shape.note.default(""),
     taxTreatment: recurringInputSchema.shape.taxTreatment
       .optional()
-      .describe("Vorgabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten"),
+      .describe(
+        "Umsatzsteuer der Vorlage; ohne Angabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten",
+      ),
     exemptionReason: recurringInputSchema.shape.exemptionReason.default(""),
     endDate: recurringInputSchema.shape.endDate.default(null),
     servicePeriod: recurringInputSchema.shape.servicePeriod.default("laufend"),
