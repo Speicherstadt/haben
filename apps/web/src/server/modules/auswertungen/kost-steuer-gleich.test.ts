@@ -1,3 +1,4 @@
+import { istSteuerkonto } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -226,8 +227,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung, EÜR und DATEV-Stapel mit und o
       const { stapel } = await szenario(kr, versteuerung, true);
       expect(stapel.map((b) => b.raw)).toEqual(golden[`${kr} ${versteuerung}`]);
 
-      const steuerkonten = kr === "SKR03" ? ["1576", "1776", "1766", "1577", "1787"] : ["1406", "3806", "3801", "1407", "3837"];
-      const steuerzeilen = stapel.filter((b) => steuerkonten.includes(b.account) || steuerkonten.includes(b.contraAccount));
+      const steuerzeilen = stapel.filter((b) => istSteuerkonto(kr, b.account) || istSteuerkonto(kr, b.contraAccount));
       expect(steuerzeilen.length).toBeGreaterThan(0);
       expect(steuerzeilen.filter((b) => b.costCenter1 || b.costCenter2)).toEqual([]);
       expect(stapel.filter((b) => b.costCenter1 === "PROJEKT_A").length).toBeGreaterThan(0);
