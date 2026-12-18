@@ -129,6 +129,47 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect((await figures.computeVatFigures(nov)).kz50).toBe(50_000);
   }, 60_000);
 
+  // Die Erlösschmälerung des Skonto trägt keine KOST1, nur seine Steuerzeilen: Die Bemessungsgrundlage folgt ihnen je Betrieb
+  it("Soll: Skonto auf eine Rechnung mit Photovoltaik und Lehre mindert Kz 81 und Umsatzsteuer je Betrieb, nichts bei Ohne KOST1", async () => {
+    await firma("SKR03", "soll");
+    // Ohne Leistungstag wie beim Forderungsausfall unten
+    const r = await rechnung(
+      "2026-09-02",
+      [
+        { preis: 60_000, satz: 1900, kost: "PV" },
+        { preis: 40_000, satz: 1900, kost: "LEHRE" },
+      ],
+      { serviceFrom: null },
+    );
+    await zahlung("2026-10-05", 107_100, r.id);
+    await bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-06" });
+    const okt = { year: 2026, month: 10 };
+    // 10 % Skonto: 100,00 € Bemessungsgrundlage und 19,00 € Steuer, im Verhältnis 60 : 40
+    expect(await gruppe(okt, pv)).toMatchObject({ kz81: -6_000, tax81: -1_140 });
+    expect(await gruppe(okt, lehre)).toMatchObject({ kz81: -4_000, tax81: -760 });
+    const daten = (await bericht(okt))!;
+    expect(daten.gruppen.find((g) => g.gruppe === "ohneKost1")?.kennzahlen.kz81 ?? 0).toBe(0);
+    expect(daten.gesamt.kennzahlen).toMatchObject({ kz81: -10_000, tax81: -1_900 });
+    expect((await figures.computeVatFigures(okt)).kz81).toBe(-10_000);
+  }, 60_000);
+
+  // Die Regel gilt nur, wenn die Bemessungsseite ganz ohne KOST1 ist (Skonto, Ausfall); eine Position ohne KOST1 bleibt bei Ohne KOST1
+  it("Soll: Rechnung mit einer Position ohne KOST1 trägt deren Bemessung und Steuer allein bei Ohne KOST1", async () => {
+    await firma("SKR03", "soll");
+    await rechnung(
+      "2026-09-02",
+      [
+        { preis: 60_000, satz: 1900, kost: "PV" },
+        { preis: 40_000, satz: 1900, kost: null },
+      ],
+      { serviceFrom: null },
+    );
+    const sep = { year: 2026, month: 9 };
+    const daten = (await bericht(sep))!;
+    expect(daten.gruppen.find((g) => g.gruppe === "ohneKost1")!.kennzahlen).toMatchObject({ kz81: 40_000, tax81: 7_600 });
+    expect(await gruppe(sep, pv)).toMatchObject({ kz81: 60_000, tax81: 11_400 });
+  }, 60_000);
+
   // Kz 48 nach dem Leistungstag (#1312): Bei Ist meldet die Voranmeldung den steuerfreien Umsatz im Monat der Leistung,
   // im Monat der Zahlung nicht. Eine Gruppe darf im Monat der Zahlung keine Kz 48 tragen, „Ohne KOST1“ keine negative.
   it("Ist: steuerfreier Umsatz (§ 4 Nr. 14) der Lehre, Leistung im September, bezahlt im Oktober: im Oktober in keiner Gruppe Kz 48", async () => {

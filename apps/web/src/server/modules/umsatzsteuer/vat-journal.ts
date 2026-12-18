@@ -1,5 +1,6 @@
 import {
   bemessungAnZahlungen,
+  bemessungNachSteuerteilen,
   IST_NACH_LEISTUNG,
   JOURNAL_KENNZAHLEN,
   kennzahlenAusJournal,
@@ -199,7 +200,10 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
 /** Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
 const leererTeil = (): SteuerfreiTeil => ({ kz43: 0, kz48: 0 });
 
-function summeDerBuchungen<K>(buchungen: readonly Buchung[], gruppe: (zeile: JournalZeile) => K) {
+function summeDerBuchungen<K>(ungeteilt: readonly Buchung[], gruppe: (zeile: JournalZeile) => K) {
+  // Skonto und Ausfall buchen die Erlösschmälerung ohne KOST1: Ihre Bemessungsgrundlage folgt den Steuerzeilen (immer, damit
+  // die Summe der Gruppen die Kennzahl insgesamt bleibt)
+  const buchungen = ungeteilt.map((b) => ({ ...b, zeilen: bemessungNachSteuerteilen(b.kontenrahmen, b.zeilen) }));
   const imZeitraum = new Set(buchungen.map((b) => b.id));
   const kennzahlenJeGruppe = new Map<K, JournalKennzahlen>();
   const zahlungsanteil = new Map<K, SteuerfreiTeil>();

@@ -2,6 +2,7 @@ import type { Cents } from "./money.ts";
 import { ACCOUNTS, REVERSE_CHARGE_IN, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { istForderungskonto } from "./personenkonten.ts";
+import { nachKost1 } from "./steuer-kost1.ts";
 import { DATEV_13B_OHNE_SATZ, istUstVerrechnung } from "./ust-verrechnung.ts";
 
 /*
@@ -170,6 +171,42 @@ export function kennzahlenDerZeile(kontenrahmen: Kontenrahmen, zeile: JournalZei
   if (zeile.account === ACCOUNTS[kontenrahmen].forderungsverluste && STEUERPFLICHTIG.has(bemessung.feld))
     treffer.push({ feld: "kz50", betrag: -treffer[0]!.betrag });
   return treffer;
+}
+
+/**
+ * Teilt die Zeilen einer Buchung, die ihre Bemessungsgrundlage über den Steuerschlüssel tragen (kein Steuerkonto, etwa
+ * Erlösschmälerung bei Skonto, Forderungsverluste) und keine KOST1 haben, auf die KOST1 der Steuerzeilen desselben
+ * Steuerschlüssels (#484, Stufe 2a): im Verhältnis der Beträge dieser Steuerzeilen, ein Steueranteil ohne KOST1 zählt als
+ * Gruppe `null` mit. Das gilt nur, wenn keine Bemessungszeile desselben Schlüssels eine KOST1 trägt (Skonto, Ausfall und
+ * deren Aufhebung). Soll, Haben und `basis` werden je Teil gerundet geteilt (nachKost1) und ergeben genau die Zeile.
+ * Zeilen mit eigener KOST1, ohne Steuerzeile desselben Schlüssels oder bei Gewicht 0 bleiben, wie sie sind. Die Kennzahlen
+ * insgesamt ändert das nicht; es entscheidet nur, in welche Gruppe die Bemessungsgrundlage fällt.
+ */
+export function bemessungNachSteuerteilen(kontenrahmen: Kontenrahmen, zeilen: readonly JournalZeile[]): JournalZeile[] {
+  return zeilen.flatMap((zeile) => {
+    if (zeile.kost1 || zeile.taxCode === null || !BEMESSUNG[zeile.taxCode] || steuerkonto(kontenrahmen, zeile) !== undefined) return [zeile];
+    // Trägt eine Bemessungszeile desselben Schlüssels eine KOST1, hat jede ihre eigene Steuerzeile: nichts zu teilen
+    if (zeilen.some((b) => b.kost1 && b.taxCode === zeile.taxCode && steuerkonto(kontenrahmen, b) === undefined)) return [zeile];
+    const gewichte = new Map<string | null, number>();
+    for (const s of zeilen)
+      if (s !== zeile && s.taxCode === zeile.taxCode && steuerkonto(kontenrahmen, s) !== undefined)
+        gewichte.set(s.kost1 ?? null, (gewichte.get(s.kost1 ?? null) ?? 0) + Math.abs(s.debit - s.credit));
+    if (![...gewichte.values()].some((g) => g !== 0)) return [zeile];
+    const teile = [...gewichte].map(([kost1, betrag]) => ({ kost1, betrag }));
+    const teilen = (betrag: Cents) => new Map(nachKost1(betrag, teile).map((t) => [t.kost1, t.betrag]));
+    const soll = teilen(zeile.debit);
+    const haben = teilen(zeile.credit);
+    const basis = zeile.basis == null ? null : teilen(zeile.basis);
+    return teile
+      .map(({ kost1 }) => ({
+        ...zeile,
+        debit: soll.get(kost1) ?? 0,
+        credit: haben.get(kost1) ?? 0,
+        basis: basis ? (basis.get(kost1) ?? 0) : zeile.basis,
+        kost1,
+      }))
+      .filter((t) => t.debit !== 0 || t.credit !== 0 || (t.basis ?? 0) !== 0);
+  });
 }
 
 const STEUERPFLICHTIG: ReadonlySet<JournalKennzahl> = new Set(["kz81", "kz86", "kz87"]);
