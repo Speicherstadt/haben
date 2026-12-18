@@ -76,17 +76,15 @@ function values(raw: RecurringInput) {
   };
 }
 
-/** Vorlagen mit dem Namen des Kunden; mit `id` nur diese */
+/** Vorlagen mit dem Namen des Kunden; mit `id` nur diese. Bei gleichem Termin nach Namen und id, sonst hinge die Reihenfolge an der Tabelle */
 export async function listRecurring(id?: string) {
+  const r = schema.recurringInvoices;
   return db
-    .select({
-      recurring: schema.recurringInvoices,
-      contactName: schema.contacts.name,
-    })
-    .from(schema.recurringInvoices)
-    .innerJoin(schema.contacts, eq(schema.contacts.id, schema.recurringInvoices.contactId))
-    .where(id ? eq(schema.recurringInvoices.id, id) : undefined)
-    .orderBy(desc(schema.recurringInvoices.active), asc(schema.recurringInvoices.nextDate));
+    .select({ recurring: r, contactName: schema.contacts.name })
+    .from(r)
+    .innerJoin(schema.contacts, eq(schema.contacts.id, r.contactId))
+    .where(id ? eq(r.id, id) : undefined)
+    .orderBy(desc(r.active), asc(r.nextDate), asc(r.name), asc(r.id));
 }
 
 export async function getRecurring(id: string) {
