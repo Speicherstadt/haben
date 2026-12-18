@@ -133,7 +133,7 @@ export function documentSplitPosting(
   // für nicht abziehbare Vorsteuer und übersähe eine fehlende Vorsteuerbuchung (ust-verprobung.ts)
   const entnahmeOhneSchluessel = sum(lines.filter((line) => line.category === PRIVATENTNAHME).map((line) => (rcCode ? line.tax : line.net + line.tax)));
   if (entnahmeOhneSchluessel !== 0) result.push(side(accounts.privatentnahmen, entnahmeOhneSchluessel, true, null));
-  result.push(...steuerZeilen({ totals, lines, kontenrahmen, rcCode, parken, abziehbar, deductible }));
+  result.push(...steuerJeSatz({ totals, lines, kontenrahmen, rcCode, parken, abziehbar, deductible }));
   result.push(side(gegenkonto(payment, kontenrahmen, rechtsform), totals.gross, false, null));
   return result.filter((line) => line.debit !== 0 || line.credit !== 0);
 }
@@ -183,7 +183,7 @@ function aufwandszeilen(o: {
  * § 13b. Sie tragen die KOST1 ihrer Zeilen (#484): die Vorsteuer aus `deductible`, die selbst geschuldete Steuer aus
  * `line.tax`; KOST2 bleibt leer. Ohne KOST1 an den Zeilen bleibt es eine Zeile je Konto wie bisher.
  */
-function steuerZeilen(o: {
+function steuerJeSatz(o: {
   totals: InvoiceTotals;
   lines: AllocatedSplitLine[];
   kontenrahmen: Kontenrahmen;
