@@ -279,6 +279,21 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     ]);
   });
 
+  it("vergibt die Nummern bei gleichem Termin nach dem Namen, auch wenn die id umgekehrt sortiert (#3428)", async () => {
+    const vorlage = (name: string) => template({ name, nextDate: "2026-10-01", mode: "festschreiben" });
+    for (const _ of [1, 2]) await recurring.createRecurring(actor, vorlage("noch ohne Namen"));
+    // Die größere id bekommt den Namen, der vorne steht: Nach Termin und id allein bekäme Hosting die erste Nummer
+    const [kleinere, groessere] = await sql`select id from recurring_invoices order by id`;
+    await recurring.updateRecurring(actor, kleinere!.id, vorlage("Hosting"));
+    await recurring.updateRecurring(actor, groessere!.id, vorlage("Abrechnung"));
+    expect(await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand)).toMatchObject({ finalized: 2, errors: [] });
+    const rows = await sql`select r.name, i.number from invoices i join recurring_invoices r on r.id = i.recurring_id order by i.number`;
+    expect(rows.map((r) => [r.number, r.name])).toEqual([
+      ["2026-001", "Abrechnung"],
+      ["2026-002", "Hosting"],
+    ]);
+  });
+
   it("vergibt die Nummern bei gleichem Termin und Namen nach der id der Vorlage (#3428)", async () => {
     // Angelegt in zufälliger Reihenfolge der ids; nur eine von 24 träfe die erwartete
     for (const _ of [1, 2, 3, 4]) await recurring.createRecurring(actor, template({ nextDate: "2026-10-01", mode: "festschreiben" }));
