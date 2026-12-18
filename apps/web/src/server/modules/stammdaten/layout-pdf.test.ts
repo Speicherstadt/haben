@@ -107,6 +107,24 @@ it.each([
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
 });
 
+// Die Anschrift endet mit der Postleitzahl, der Ort fehlt. Darunter steht als eigener Absatz eine Zeile mit Ort und
+// Datum des Absenders. pdftotext meldete den fehlenden Ort in allen Fällen.
+it.each([
+  { fall: "einer Tabelle mit Kopf", abstand: "", tabelle: "[Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00]" },
+  { fall: "einer Tabelle ohne Kopf mit zwei Positionen", abstand: "", tabelle: "[1], [Rechnung RE-2026-001], [120,00], [2], [Rechnung RE-2026-002], [40,00]" },
+  { fall: "einer einzelnen Position", abstand: "", tabelle: "[1], [Rechnung RE-2026-001], [120,00]" },
+  { fall: "zwei Positionen mit Kopf, mehr Abstand darüber", abstand: "#v(2mm)", tabelle: "[Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00], [2], [Rechnung RE-2026-002], [40,00]" },
+  { fall: "zwei Positionen ohne Kopf, mehr Abstand darüber", abstand: "#v(2mm)", tabelle: "[1], [Rechnung RE-2026-001], [120,00], [2], [Rechnung RE-2026-002], [40,00]" },
+])("ergänzt den fehlenden Ort nicht aus einer Zeile mit Ort und Datum über $fall", async ({ abstand, tabelle }) => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
+  const pdf = setzen(`#grid(columns: (60mm, 60mm), [Beispiel GmbH], [Firma], [Hafenweg 3], [Mahnung], [20457], [Datum: 02.10.2026])
+${abstand}
+Hamburg, den 02.10.2026
+
+#grid(columns: (10mm, 60mm, 25mm), ${tabelle})`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
+});
+
 it.each([9, 10])("trennt die zentrierte Anschrift vom Tabellenkopf in %i Punkt", async (schrift) => {
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
   const mahnung = (ort: string, tabelle: string) =>
