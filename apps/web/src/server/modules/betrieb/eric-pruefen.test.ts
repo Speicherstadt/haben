@@ -40,13 +40,13 @@ const NATIVER_WORKER: Record<string, string> = process.arch === "x64" ? {} : { E
 /** Jeder Test startet den Befehl als Prozess, mit ERiC dazu je Probe einen Worker; unter Last dauert das länger als 5 s */
 const PROZESS = { timeout: 60_000 };
 
-/** Ohne Datenbank und ohne Schlüssel der App: Der Befehl darf beides nicht brauchen */
+/** Ohne Datenbank und ohne Schlüssel der App: Der Befehl darf beides nicht brauchen. umgebung kann NATIVER_WORKER ersetzen. */
 function haben(args: string[], umgebung: Record<string, string>) {
   const { PATH, HOME, TMPDIR } = process.env;
   return spawnSync(process.execPath, [CLI, ...args], {
     encoding: "utf8",
     timeout: 30_000,
-    env: { PATH, HOME, TMPDIR, ERIC_DIR: leer, ...umgebung },
+    env: { PATH, HOME, TMPDIR, ERIC_DIR: leer, ...NATIVER_WORKER, ...umgebung },
   });
 }
 
@@ -79,7 +79,7 @@ describe("haben eric pruefen", PROZESS, () => {
 
   it.skipIf(!mockHome)("mit dem ERiC-Nachbau: alle Proben gelingen, Exit-Code 0", () => {
     const home = ericMitPlugin();
-    const r = haben(["eric", "pruefen", "--json"], { ...NATIVER_WORKER, ERIC_HOME: home, ELSTER_HERSTELLER_ID: "12345" });
+    const r = haben(["eric", "pruefen", "--json"], { ERIC_HOME: home, ELSTER_HERSTELLER_ID: "12345" });
     expect(r.stderr).toBe("");
     expect(r.status).toBe(0);
     expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, ericHome: home, herstellerIdAngenommen: true });
@@ -90,7 +90,7 @@ describe.skipIf(!mockHome)("haben eric pruefen: Umgebung", PROZESS, () => {
   it.each<Record<string, string>>([{}, { ERIC_HOME: "  " }])(
     "findet ERiC über ERIC_DIR, wenn ERIC_HOME fehlt oder nur Leerzeichen enthält (%j)",
     (ericHome) => {
-      const r = haben(["eric", "pruefen", "--json"], { ...NATIVER_WORKER, ...ericHome, ERIC_DIR: ericMitPlugin(), ELSTER_HERSTELLER_ID: "12345" });
+      const r = haben(["eric", "pruefen", "--json"], { ...ericHome, ERIC_DIR: ericMitPlugin(), ELSTER_HERSTELLER_ID: "12345" });
       expect(r.status).toBe(0);
       expect(JSON.parse(r.stdout)).toMatchObject({ ok: true });
     },
@@ -103,7 +103,7 @@ describe.skipIf(!mockHome)("haben eric pruefen: Umgebung", PROZESS, () => {
     chmodSync(skript, 0o755);
     const stub = join(dir, "stub-worker.ts");
     writeFileSync(stub, `import { writeFileSync } from "node:fs";\nwriteFileSync("${dir}/pfad", "x");\nprocess.exit(1);\n`);
-    const umgebung = { ...NATIVER_WORKER, ERIC_HOME: ericMitPlugin(), ELSTER_HERSTELLER_ID: "12345" };
+    const umgebung = { ERIC_HOME: ericMitPlugin(), ELSTER_HERSTELLER_ID: "12345" };
 
     const mitBefehl = haben(["eric", "pruefen", "--json"], { ...umgebung, ERIC_WORKER_COMMAND: `/bin/sh ${skript}` });
     expect(JSON.parse(mitBefehl.stdout)).toMatchObject({ ok: true });

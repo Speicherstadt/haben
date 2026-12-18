@@ -84,6 +84,16 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
   });
 
+  it("nimmt ein QEMU an, für das ldd „statically linked“ meldet (static-pie)", () => {
+    writeFileSync(join(dir, "ldd"), "\tstatically linked\n");
+
+    const { status, stderr } = einrichten();
+
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
+  });
+
   it("bricht vor dem Pull ab, wenn QEMU an Bibliotheken des Hosts hängt", () => {
     writeFileSync(join(dir, "tag"), "sha256:arm64");
     writeFileSync(join(dir, "ldd"), "\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff8a1b0000)\n");
