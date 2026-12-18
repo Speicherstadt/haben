@@ -269,12 +269,27 @@ export const invoicePaymentPostingMode = (invoice: Reference, q: Db | Tx = db) =
 export const invoiceVatDate = (invoice: Invoice, q: Db | Tx = db) => invoiceTaxReader(q).date(invoice);
 export const managedAdvance = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).managedAdvance(invoice);
 
+type Herkunft = Pick<Invoice, "lexofficeVoucherId" | "correctsId">;
+
 /**
- * Zeilen einer Zahlung, Ausbuchung oder Kursdifferenz zu einer Rechnung: Bei einer Rechnung aus der Vorgänger-Buchhaltung
- * (Lexoffice, sevDesk, Datenimport) bleibt 0 % ohne Kennzahl statt Kz 87 (nullsatzOhneKennzahl, #3407).
+ * Stammt die Rechnung, über Korrekturen und Stornos hinweg, aus der Vorgänger-Buchhaltung (Lexoffice, sevDesk, Datenimport)?
+ * Dann stehen ihre Erlöse in den alten Büchern. Die Tiefe begrenzt die Suche auch bei einer fehlerhaften Kette.
  */
-export function zeilenZurRechnung<L extends { taxCode: TaxCode | null }>(invoice: Pick<Invoice, "lexofficeVoucherId">, lines: L[]): L[] {
-  return invoice.lexofficeVoucherId === null ? lines : nullsatzOhneKennzahl(lines);
+export async function ausDerVorgaengerBuchhaltung(q: Db | Tx, invoice: Herkunft | undefined, tiefe = 0): Promise<boolean> {
+  if (!invoice || tiefe >= 20) return false;
+  if (invoice.lexofficeVoucherId) return true;
+  if (!invoice.correctsId) return false;
+  const i = schema.invoices;
+  const [korrigiert] = await q.select({ lexofficeVoucherId: i.lexofficeVoucherId, correctsId: i.correctsId }).from(i).where(eq(i.id, invoice.correctsId));
+  return ausDerVorgaengerBuchhaltung(q, korrigiert, tiefe + 1);
+}
+
+/**
+ * Zeilen einer Zahlung, Ausbuchung oder Kursdifferenz zu einer Rechnung: Stammt sie aus der Vorgänger-Buchhaltung, auch als
+ * Storno oder Korrektur in Haben, bleibt 0 % ohne Kennzahl statt Kz 87 (nullsatzOhneKennzahl, #3407).
+ */
+export async function zeilenZurRechnung<L extends { taxCode: TaxCode | null }>(q: Db | Tx, invoice: Herkunft, lines: L[]): Promise<L[]> {
+  return (await ausDerVorgaengerBuchhaltung(q, invoice)) ? nullsatzOhneKennzahl(lines) : lines;
 }
 
 /** Verfahren einer Rechnung für advancePaymentDateProblem: Versteuerung ihres Steuerjahres und Rechtsform der Firma. */

@@ -37,9 +37,10 @@ export type TaxCode =
   | "EUSt";
 
 /**
- * Zeilen zu einer Rechnung aus der Vorgänger-Buchhaltung (Lexoffice, sevDesk, Datenimport): Dort steht 0 % auch für
- * Kleinunternehmer und steuerfreie Umsätze (Lexoffice „vatfree“), deshalb bleibt 0 % ohne Kennzahl („frei“) statt Kz 87
- * nach § 12 Abs. 3 UStG (#3407). Beträge und Konten bleiben.
+ * Zeilen zu einer Rechnung aus der Vorgänger-Buchhaltung (Lexoffice, sevDesk, Datenimport): Haben übernimmt sie als „regulär“
+ * ohne die Steuerart des Originals, im Datenimport steht regulär 0 % für „vatfree“. 0 % kann dort also auch steuerfrei,
+ * Kleinunternehmer oder Ausland sein, deshalb bleibt es ohne Kennzahl („frei“) statt Kz 87 nach § 12 Abs. 3 UStG (#3407).
+ * Beträge und Konten bleiben.
  */
 export function nullsatzOhneKennzahl<L extends { taxCode: TaxCode | null }>(lines: readonly L[]): L[] {
   return lines.map((line) => (line.taxCode === "USt0" ? { ...line, taxCode: "frei" } : line));

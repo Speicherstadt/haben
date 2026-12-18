@@ -82,7 +82,8 @@ export async function createCashInvoiceEntry(actor: string, input: CashInvoiceIn
       description: text,
       sourceType: "kasse",
       sourceId: id,
-      lines: zeilenZurRechnung(
+      lines: await zeilenZurRechnung(
+        tx,
         invoice,
         invoiceCashPaymentPosting(totals, parsed.amount, books.kontenrahmen, await invoicePaymentPostingMode(invoice, tx), taxShares, invoice.taxTreatment),
       ),

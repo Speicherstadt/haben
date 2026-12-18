@@ -34,7 +34,7 @@ export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean
     case "regulaer":
       return kleinunternehmer
         ? KU_HINT
-        : "19 % oder 7 % nach § 12 Abs. 1 und 2 UStG. 0 % nur für Photovoltaikanlagen samt Speicher und Installation nach § 12 Abs. 3 UStG; Haben meldet sie in Kz 87.";
+        : "19 % oder 7 % nach § 12 Abs. 1 und 2 UStG. 0 % nur für Photovoltaikanlagen samt Speicher und Installation an den Betreiber, auf oder nahe einer Wohnung oder einem Gebäude für das Gemeinwohl; bis 30 kW (peak) im Marktstammdatenregister gilt das als erfüllt (§ 12 Abs. 3 UStG). Haben meldet sie in Kz 87.";
     case "steuerfrei":
       return `Steuerbefreiung nach § 4 UStG; die Vorschrift gibst du darunter an.${kleinunternehmer ? ` ${KU_HINT}` : ""}`;
     default:

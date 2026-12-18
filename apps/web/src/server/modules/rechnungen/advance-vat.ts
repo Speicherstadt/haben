@@ -121,7 +121,11 @@ export async function withAdvanceVatChange<T>(tx: Tx, invoiceId: string | null, 
     const books = await openBooks(tx);
     for (const { date, shares } of changes) {
       const lines = advanceUsesPayments(after.original.taxTreatment)
-        ? zeilenZurRechnung(after.original, invoicePaymentPosting(totalsFromTaxes(shares), 0, books.kontenrahmen, "ist", shares, after.original.taxTreatment))
+        ? await zeilenZurRechnung(
+            tx,
+            after.original,
+            invoicePaymentPosting(totalsFromTaxes(shares), 0, books.kontenrahmen, "ist", shares, after.original.taxTreatment),
+          )
         : advanceReportingPosting(shares, books.kontenrahmen, after.original.taxTreatment);
       if (!lines.length) continue;
       await post(tx, books, {

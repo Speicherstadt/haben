@@ -258,7 +258,7 @@ async function cashLinesWieHeute(tx: Tx, original: CashEntry, kontenrahmen: Kont
   const year = kalenderjahr(original.date);
   if (!original.invoiceId) return gebucht;
   const [invoice] = await tx
-    .select({ taxTreatment: schema.invoices.taxTreatment, lexofficeVoucherId: schema.invoices.lexofficeVoucherId })
+    .select({ taxTreatment: schema.invoices.taxTreatment, lexofficeVoucherId: schema.invoices.lexofficeVoucherId, correctsId: schema.invoices.correctsId })
     .from(schema.invoices)
     .where(eq(schema.invoices.id, original.invoiceId));
   const totals = (await invoiceTotalsById([original.invoiceId], tx)).get(original.invoiceId);
@@ -268,7 +268,7 @@ async function cashLinesWieHeute(tx: Tx, original: CashEntry, kontenrahmen: Kont
   const versteuerung = await versteuerungForYear(year, tx);
   return zeilenWieHeute(
     gebucht,
-    zeilenZurRechnung(invoice, invoiceCashPaymentPosting(totals, original.amount, kontenrahmen, versteuerung, shares, invoice.taxTreatment)),
+    await zeilenZurRechnung(tx, invoice, invoiceCashPaymentPosting(totals, original.amount, kontenrahmen, versteuerung, shares, invoice.taxTreatment)),
   );
 }
 

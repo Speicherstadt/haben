@@ -161,6 +161,8 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   it("nennt bei „Regulär“ die Sätze und 0 % nur für Photovoltaik mit Kz 87", () => {
     expect(treatmentHint("regulaer", false)).toContain("§ 12 Abs. 3 UStG");
     expect(treatmentHint("regulaer", false)).toContain("Kz 87");
+    // Die Voraussetzung nach § 12 Abs. 3 Nr. 1 Satz 1 und die Vereinfachung bis 30 kW nach Satz 2 (UStAE 12.18 Abs. 5)
+    expect(treatmentHint("regulaer", false)).toContain("30 kW (peak)");
     expect(treatmentHint("regulaer", true)).not.toContain("Kz 87");
   });
 

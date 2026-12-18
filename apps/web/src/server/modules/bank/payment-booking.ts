@@ -138,7 +138,7 @@ async function zahlungAufRechnung(tx: Tx, invoice: GesperrteRechnung, kontenrahm
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const taxShares = await invoiceTaxShares(tx, invoice.id, totals, amount);
   const mode = await invoicePaymentPostingMode(invoice, tx);
-  return { lines: zeilenZurRechnung(invoice, invoicePaymentPosting(totals, amount, kontenrahmen, mode, taxShares, invoice.taxTreatment)), taxShares };
+  return { lines: await zeilenZurRechnung(tx, invoice, invoicePaymentPosting(totals, amount, kontenrahmen, mode, taxShares, invoice.taxTreatment)), taxShares };
 }
 
 /**

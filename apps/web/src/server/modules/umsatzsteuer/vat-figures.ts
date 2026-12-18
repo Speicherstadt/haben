@@ -22,7 +22,7 @@ export interface RevenueSource {
   assetId?: string;
   /** Bei der Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085): das Fahrzeug */
   vehicleId?: string;
-  /** Bei Ausbuchungen: Skonto gewährt oder Forderungsausfall (dieser zählt bei 19 % und 7 % zusätzlich in Kz 50) */
+  /** Bei Ausbuchungen: Skonto gewährt oder Forderungsausfall (dieser zählt bei 19 %, 7 % und 0 % zusätzlich in Kz 50) */
   writeOffKind?: "skonto" | "forderungsausfall";
   /** Bei Direktbuchungen: der Bankumsatz */
   transactionId?: string;
@@ -42,7 +42,10 @@ export interface RevenueSource {
   rate: number;
   base: Cents;
   tax: Cents;
-  /** Zu 0 %: Die Buchung trägt den Schlüssel „frei“ (übernommene oder vor #3407 gebuchte Rechnung), ohne Kennzahl statt Kz 87 */
+  /**
+   * Zu 0 %: Die Buchungen der Rechnung im Zeitraum tragen nur den Schlüssel „frei“, nichts in Kz 87 (übernommene oder vor #3407
+   * gebuchte Rechnung). Die Quelle steht dann weder unter Kz 87 noch unter Kz 50.
+   */
   ohneKennzahl?: boolean;
 }
 

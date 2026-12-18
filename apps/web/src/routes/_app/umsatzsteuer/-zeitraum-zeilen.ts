@@ -51,7 +51,8 @@ export function kennzahlZeilen(data: PageData, shown: Ustva, computed: Ustva, ed
       label: "Minderung der Bemessungsgrundlage bei Forderungsausfall (in Kz 81, 86 und 87 enthalten)",
       base: shown.kz50,
       tax: null,
-      sources: data.figures.revenue.filter((r) => r.writeOffKind === "forderungsausfall" && r.treatment === "regulaer"),
+      // Wie Kz 87 ohne 0 %, die das Journal ohne Kennzahl trägt: Sie zählen auch nicht in Kz 50
+      sources: data.figures.revenue.filter((r) => r.writeOffKind === "forderungsausfall" && r.treatment === "regulaer" && !r.ohneKennzahl),
     },
     { kz: "48", field: "kz48" as const, label: "Steuerfreie Umsätze ohne Vorsteuerabzug", base: shown.kz48, tax: null, sources: kz48 },
     {

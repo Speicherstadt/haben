@@ -66,7 +66,8 @@ async function kursdifferenzRechnung(tx: Tx, company: Awaited<ReturnType<typeof 
   const amount = invoiceOpen({ ...invoice, paid: await settledOn(tx, "invoice_id", invoice.id), cancelled: false });
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const taxShares = await invoiceTaxShares(tx, invoice.id, totals, amount);
-  const lines = zeilenZurRechnung(
+  const lines = await zeilenZurRechnung(
+    tx,
     invoice,
     exchangeDifferencePosting(
       {
@@ -188,7 +189,8 @@ async function rechnungAusbuchen(
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
   const taxShares = vorgegebeneAnteile ?? (await invoiceTaxShares(tx, invoice.id, await restNachKorrekturen(tx, invoice.id, totals, korrekturen), amount));
-  const lines = zeilenZurRechnung(
+  const lines = await zeilenZurRechnung(
+    tx,
     invoice,
     invoiceWriteOffPosting(input.kind, totals, amount, company.kontenrahmen, await invoicePostingMode(invoice, tx), invoice.taxTreatment, taxShares),
   );
