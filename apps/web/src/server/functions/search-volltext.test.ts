@@ -69,7 +69,8 @@ describe.skipIf(!testDatabaseUrl)("Suche in Positionen und Texten (Postgres)", (
     expect(await suche()).toEqual([id]);
     await sql`delete from file_texts where document_id = ${id}`;
     expect(await suche()).toEqual([]);
-    await belege.runDueTextebene();
+    const { runDueTextebene } = await import("../modules/textebene/index.ts");
+    await runDueTextebene();
     expect(await suche()).toEqual([id]);
   });
 
