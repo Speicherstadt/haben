@@ -90,7 +90,7 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
           <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(data.period) }}>
             Voranmeldung
           </Link>{" "}
-          auf deine Betriebe verteilt; Grundlage ist die Kostenstelle (KOST1) jeder Buchung.
+          auf deine Betriebe verteilt; Grundlage ist die Kostenstelle (KOST1) jeder Buchungszeile.
         </p>
         <ScrollTable className="report-table stack-table kost1-tabelle">
           <caption className="visually-hidden">Umsatzsteuer, Vorsteuer und Zahllast je Betrieb, {data.zeitraum}</caption>
@@ -124,9 +124,9 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
 function ErklaerungText({ data }: { data: Bericht }) {
   return (
     <>
-      {data.versteuerung === "ist" ? "Umsatzsteuer nach Zahlungseingang (Ist)" : "Umsatzsteuer nach Rechnungsdatum (Soll)"}, Vorsteuer nach Belegdatum. Die
-      Gruppen ergeben zusammen die Voranmeldung; die Rundung zeigt, was sie auf volle Euro abschneidet. „Ohne KOST1“ trägt auch, was nicht aus Buchungen kommt.
-      Ein Quartal führt die Namen zu den Buchungen des ganzen Jahres.
+      {data.versteuerung === "ist" ? "Umsatzsteuer nach Zahlungseingang (Ist)" : "Umsatzsteuer nach Leistungstag, ohne Angabe nach Rechnungsdatum (Soll)"},
+      Vorsteuer nach Belegdatum. Die Gruppen ergeben zusammen die Voranmeldung; die Rundung zeigt, was sie auf volle Euro abschneidet. „Ohne KOST1“ trägt auch,
+      was nicht aus Buchungen kommt. Ein Quartal führt die Namen zu den Buchungen des ganzen Jahres.
     </>
   );
 }
@@ -258,8 +258,8 @@ function Kennzahlen({ gruppe: g, rest, zeitraum }: { gruppe: Gruppe; rest: boole
           </ScrollTable>
           {rest && (
             <p className="small muted">
-              Enthält, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen und die Umsätze als
-              Kleinunternehmer.
+              Enthält, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen, die Umsätze als Kleinunternehmer
+              und Kz 43 und 48 nach dem Leistungstag von Rechnungen ohne KOST1.
             </p>
           )}
           <div className="actions">

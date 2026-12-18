@@ -228,7 +228,7 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(ust.getByRole("row", { name: /Zahllast laut Voranmeldung \(Kz 83\).*17,10 €/ })).toBeVisible();
   // Die Erklärung steht an der Kartenüberschrift
   await ust.getByRole("button", { name: "Wie die Umsatzsteuer je Betrieb entsteht" }).focus();
-  await expect(ust.getByRole("tooltip")).toContainText(/Umsatzsteuer nach (Zahlungseingang \(Ist\)|Rechnungsdatum \(Soll\))/);
+  await expect(ust.getByRole("tooltip")).toContainText(/Umsatzsteuer nach (Zahlungseingang \(Ist\)|Leistungstag, ohne Angabe nach Rechnungsdatum \(Soll\))/);
   // Die Kennzahlen einer Gruppe stehen in einem Dialog: mit der Tastatur öffnen, Escape schließt und gibt den Fokus zurück
   const kennzahlen = ust.getByRole("button", { name: /Kennzahl von Hauptbetrieb/ });
   await expect(kennzahlen).toHaveAttribute("aria-haspopup", "dialog");

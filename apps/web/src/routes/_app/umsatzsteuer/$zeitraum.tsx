@@ -327,7 +327,7 @@ function VatReturnEditor({
             Bemessungsgrundlagen meldet ELSTER in vollen Euro; Cent werden abgeschnitten.{" "}
             {data.figures.versteuerung === "ist"
               ? "Versteuerung nach vereinnahmten Entgelten (Ist): Umsatzsteuer nach Zahlungseingang, Vorsteuer nach Belegdatum."
-              : "Versteuerung nach vereinbarten Entgelten (Soll): Umsatzsteuer nach Rechnungsdatum, Vorsteuer nach Belegdatum."}{" "}
+              : "Versteuerung nach vereinbarten Entgelten (Soll): Umsatzsteuer nach Leistungstag, ohne Angabe nach Rechnungsdatum, Vorsteuer nach Belegdatum."}{" "}
             Fällig am {formatLongDate(data.dueDate)}.
           </p>
           {!locked && (
