@@ -435,6 +435,19 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
   }, 30_000);
 
+  it("Duplikat eines Belegs nur der Lehrtätigkeit übernimmt den Anteil 0 nicht: er kommt vom Betrieb", async () => {
+    await reset("SKR04", "soll");
+    const kosten = await zweiBetriebe();
+    // Gebucht hält der Beleg den Anteil 0 fest. Das Duplikat übernimmt nur, was von der Vorgabe abweicht, und die ist die des Betriebs
+    const id = await gemischterBeleg(kosten, { nurLehre: true });
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document.vorsteuerAnteil).toBe(0);
+    const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 93]), filename: "lehre-kopie.jpg" });
+    const geladen = (await documents.getDocument(kopie.id))!;
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+  }, 30_000);
+
   it("die Buchungsreife der Seite nennt den Hinweis am Feld Vorsteueranteil", async () => {
     await reset();
     const kosten = await zweiBetriebe();
