@@ -74,6 +74,19 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     expect(await company.loadCompany()).toMatchObject({ name: "Nordlicht GmbH", wirtschaftsjahrBeginn: 10 });
   });
 
+  it("ist auch nach einem Jahresabschluss ohne Buchungen fest", async () => {
+    await guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 10 }, today);
+    await sql`insert into year_closings (year) values (2026)`;
+    expect((await guard.settingsLocks(today)).wirtschaftsjahr).toMatch(/nur vor der ersten Buchung festlegen/);
+    await expect(guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 1 }, today)).rejects.toThrow(/^Beginn des Wirtschaftsjahres: /);
+  });
+
+  it("fällt beim Wechsel zu einer Rechtsform ohne abweichendes Wirtschaftsjahr auf Januar zurück, auch ohne Angabe", async () => {
+    await guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 10 }, today);
+    await guard.saveCompany(actor, { ...(await eingabe()), rechtsform: "einzelunternehmen", wirtschaftsjahrBeginn: undefined }, today);
+    expect((await company.loadCompany()).wirtschaftsjahrBeginn).toBe(1);
+  });
+
   it("Kontenrahmen: nach der ersten Buchung fest, in App und Datenbank (drizzle/0101), auch zum Kalenderjahreswechsel", async () => {
     await sql`update company set kontenrahmen = 'SKR03', wirtschaftsjahr_beginn = 10`;
     // Gebucht im Dezember 2025: Die Jahressperre (0457) greift im neuen Kalenderjahr nicht, der Wechsel wäre mitten im Wirtschaftsjahr

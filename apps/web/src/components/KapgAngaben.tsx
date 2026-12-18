@@ -225,6 +225,7 @@ export function KapgAngaben({ data }: { data: Data }) {
               <DatumFeld {...control} min={gruendungsZeitraum(formular).von} max={gruendungsZeitraum(formular).bis} value={gruendung} onChange={setGruendung} />
             )}
           </Field>
+          {/* Das Einlagekonto steht zum Schluss des Wirtschaftsjahres (§ 27 Abs. 2 KStG) */}
           <Field label={<>Steuerliches Einlagekonto zum {stichtagText(data.year - 1, beginnMonat)}</>} error={pruefung.error("einlagekonto")}>
             {(control) => <input {...control} inputMode="decimal" value={einlagekonto} onChange={(e) => setEinlagekonto(e.target.value)} />}
           </Field>

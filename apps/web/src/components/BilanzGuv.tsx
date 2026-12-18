@@ -18,6 +18,8 @@ interface Props {
   vermerke?: readonly BilanzVermerk[];
   /** Bilanzstichtag als TT.MM.JJJJ; ohne Angabe der 31.12. des Jahres (Wirtschaftsjahr, #2881) */
   stichtag?: string;
+  /** Das Jahr als Text („2025/26“); ohne Angabe die Jahreszahl */
+  jahrName?: string;
 }
 
 /** Die Vermerke eines Postens, eingerückt unter ihm */
@@ -139,7 +141,7 @@ export function BilanzGuv(props: Props) {
 
       <section className="card" aria-labelledby={`${id}-guv`}>
         <h2 id={`${id}-guv`} style={{ marginTop: 0 }}>
-          Gewinn- und Verlustrechnung {year} (§ 275 Abs. 5 HGB)
+          Gewinn- und Verlustrechnung {props.jahrName ?? year} (§ 275 Abs. 5 HGB)
         </h2>
         <ScrollTable className="report-table">
           <tbody>

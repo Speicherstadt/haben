@@ -1,6 +1,7 @@
 import {
   compactIban,
   ibanProblem,
+  isKapitalgesellschaft,
   gewinnermittlungImJahr,
   rechtsformBuchungsgleich,
   regelbesteuerungAbNach,
@@ -208,6 +209,8 @@ export async function saveCompanyIn(
     .update(schema.company)
     .set({
       ...input,
+      // Abweichendes Wirtschaftsjahr nur für GmbH und UG (#2881): Fehlt das Feld, bleibt der gespeicherte Beginn nur dort
+      wirtschaftsjahrBeginn: isKapitalgesellschaft(input.rechtsform) ? (input.wirtschaftsjahrBeginn ?? current!.wirtschaftsjahrBeginn) : 1,
       regelbesteuerungAb,
       dunning: keptBaseRateState(current!, input),
       ...(bewusst ? { companySavedAt: sql`clock_timestamp()` } : {}),

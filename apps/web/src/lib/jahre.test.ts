@@ -100,6 +100,15 @@ describe("Wirtschaftsjahr ab Oktober (#2881)", () => {
     expect(nachbarZeitraum({ jahr: 2026, code: 12 }, 1, 10)).toEqual({ jahr: 2026, code: 1 });
     expect(nachbarZeitraum({ jahr: 2026, code: 1 }, -1, 10)).toEqual({ jahr: 2026, code: 12 });
     expect(nachbarZeitraum({ jahr: 2026, code: 44 }, 1, 10)).toEqual({ jahr: 2027, code: 41 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 41 }, -1, 10)).toEqual({ jahr: 2025, code: 44 });
+    // Beginn Dezember: 2026 läuft vom 01.12.2025 bis 30.11.2026
+    expect(nachbarZeitraum({ jahr: 2026, code: 11 }, 1, 12)).toEqual({ jahr: 2027, code: 12 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 12 }, -1, 12)).toEqual({ jahr: 2025, code: 11 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 12 }, 1, 12)).toEqual({ jahr: 2026, code: 1 });
+    // Beginn Februar: 2026 läuft vom 01.02.2026 bis 31.01.2027
+    expect(nachbarZeitraum({ jahr: 2026, code: 1 }, 1, 2)).toEqual({ jahr: 2027, code: 2 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 2 }, -1, 2)).toEqual({ jahr: 2025, code: 1 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 1 }, -1, 2)).toEqual({ jahr: 2026, code: 12 });
   });
 
   it("nennt Monate mit ihrem Kalenderjahr, Quartale und Jahre mit dem Wirtschaftsjahr", () => {

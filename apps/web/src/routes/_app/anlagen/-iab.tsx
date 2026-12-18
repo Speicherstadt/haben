@@ -34,7 +34,6 @@ export function IabAnlagen({
   beginnMonat: number;
 }) {
   const router = useRouter();
-  const speichern = useServerFn(saveIabFn);
   const zuordnen = useServerFn(assignIabFn);
   const { busy, notice, run } = useAction();
   const ids = useId();
@@ -72,36 +71,16 @@ export function IabAnlagen({
         aendern={aendern}
       />
       <IabZuordnungen zuordnungen={daten.zuordnungen} busy={busy} aendern={aendern} />
-      <EinklappAbschnitt
+      <IabErfassen
         id={`${ids}-erfassen`}
-        titel={entwurf ? `IAB ${entwurf.jahr} ergänzen` : "IAB erfassen"}
+        jahr={jahr}
+        busy={busy}
+        entwurf={entwurf}
+        setEntwurf={setEntwurf}
         offen={erfassenOffen}
-        onOffen={(offen) => {
-          setErfassenOffen(offen);
-          if (!offen) setEntwurf(null);
-        }}
-      >
-        <IabErfassungsformular
-          key={entwurf?.id ?? String(jahr)}
-          entwurf={entwurf}
-          jahr={jahr}
-          busy={busy}
-          speichern={(eingabe: IabErfassung, fertig) =>
-            aendern(
-              () => speichern({ data: { eingabe, entwurfId: entwurf?.id } }),
-              "IAB gespeichert.",
-              () => {
-                setEntwurf(null);
-                fertig();
-              },
-            )
-          }
-          abbrechen={() => {
-            setEntwurf(null);
-            setErfassenOffen(false);
-          }}
-        />
-      </EinklappAbschnitt>
+        setOffen={setErfassenOffen}
+        aendern={aendern}
+      />
       {verfuegbar.length > 0 && (
         <EinklappAbschnitt id={`${ids}-zuordnen`} titel="IAB einer Anlage zuordnen" offen={zuordnenOffen} onOffen={setZuordnenOffen}>
           <IabZuordnungsformular
@@ -133,7 +112,6 @@ function IabAbzuege({
   ergaenzen: (row: Position) => void;
   aendern: Aendern;
 }) {
-  const korrigieren = useServerFn(correctIabFn);
   const [rest, setRest] = useState<Position | null>(null);
   if (bestand.length === 0) {
     return (
@@ -188,30 +166,93 @@ function IabAbzuege({
           ))}
         </tbody>
       </table>
-      <ConfirmDialog
-        open={rest !== null}
-        title={`IAB ${rest?.jahr ?? ""} zurücknehmen?`}
-        confirmLabel="Rest zurücknehmen"
-        danger
-        facts={
-          rest
-            ? [
-                { label: "Abzugsjahr", value: String(rest.jahr) },
-                { label: "Zurückgenommen", value: formatEuro(rest.offen), strong: true },
-              ]
-            : undefined
-        }
-        onConfirm={() => {
-          if (rest) aendern(() => korrigieren({ data: rest.id }), `IAB-Rest für ${rest.jahr} korrigiert.`);
-        }}
-        onClose={() => setRest(null)}
-      >
-        <p>
-          Der offene Rest erhöht den Gewinn im Abzugsjahr {rest?.jahr}. Ist dessen Erklärung schon abgegeben, musst du sie berichtigen. Einer Anlage lässt sich
-          der Rest danach nicht mehr zuordnen.
-        </p>
-      </ConfirmDialog>
+      <RestZuruecknehmen rest={rest} schliessen={() => setRest(null)} aendern={aendern} />
     </>
+  );
+}
+
+/** Neuen IAB erfassen oder einen aus der Übernahme ergänzen (`entwurf`) */
+function IabErfassen({
+  id,
+  jahr,
+  busy,
+  entwurf,
+  setEntwurf,
+  offen,
+  setOffen,
+  aendern,
+}: {
+  id: string;
+  jahr: number;
+  busy: boolean;
+  entwurf: Position | null;
+  setEntwurf: (row: Position | null) => void;
+  offen: boolean;
+  setOffen: (offen: boolean) => void;
+  aendern: Aendern;
+}) {
+  const speichern = useServerFn(saveIabFn);
+  return (
+    <EinklappAbschnitt
+      id={id}
+      titel={entwurf ? `IAB ${entwurf.jahr} ergänzen` : "IAB erfassen"}
+      offen={offen}
+      onOffen={(offen) => {
+        setOffen(offen);
+        if (!offen) setEntwurf(null);
+      }}
+    >
+      <IabErfassungsformular
+        key={entwurf?.id ?? String(jahr)}
+        entwurf={entwurf}
+        jahr={jahr}
+        busy={busy}
+        speichern={(eingabe: IabErfassung, fertig) =>
+          aendern(
+            () => speichern({ data: { eingabe, entwurfId: entwurf?.id } }),
+            "IAB gespeichert.",
+            () => {
+              setEntwurf(null);
+              fertig();
+            },
+          )
+        }
+        abbrechen={() => {
+          setEntwurf(null);
+          setOffen(false);
+        }}
+      />
+    </EinklappAbschnitt>
+  );
+}
+
+/** Rückfrage, bevor der offene Rest eines Abzugs zurückgenommen wird */
+function RestZuruecknehmen({ rest, schliessen, aendern }: { rest: Position | null; schliessen: () => void; aendern: Aendern }) {
+  const korrigieren = useServerFn(correctIabFn);
+  return (
+    <ConfirmDialog
+      open={rest !== null}
+      title={`IAB ${rest?.jahr ?? ""} zurücknehmen?`}
+      confirmLabel="Rest zurücknehmen"
+      danger
+      facts={
+        rest
+          ? [
+              { label: "Abzugsjahr", value: String(rest.jahr) },
+              { label: "Zurückgenommen", value: formatEuro(rest.offen), strong: true },
+            ]
+          : undefined
+      }
+      onConfirm={() => {
+        if (rest) aendern(() => korrigieren({ data: rest.id }), `IAB-Rest für ${rest.jahr} korrigiert.`);
+      }}
+      onClose={schliessen}
+    >
+      <p>
+        Der offene Rest erhöht den Gewinn im Abzugsjahr {rest?.jahr}. Ist dessen Erklärung schon abgegeben, musst du sie berichtigen. Einer Anlage lässt sich
+        der Rest danach nicht mehr zuordnen.
+      </p>
+    </ConfirmDialog>
   );
 }
 

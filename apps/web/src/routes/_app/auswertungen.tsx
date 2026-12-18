@@ -12,7 +12,7 @@ import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { StandHinweis, StandSchalter } from "../../components/StandSchalter.tsx";
 import { AdvanceOpenTables, OpenTable } from "./-auswertungen-offen.tsx";
 import { ergebnisSatz } from "./-auswertungen-satz.ts";
-import { EuerCard, MonatsTabelle, MonthlyChart } from "./-auswertungen-teile.tsx";
+import { EuerCard, MonatsKarte } from "./-auswertungen-teile.tsx";
 import { KostenstellenAnsicht } from "./-auswertungen-kostenstellen.tsx";
 import { BetriebeAnsicht } from "./-auswertungen-betriebe.tsx";
 import { SphaerenAnsicht } from "./-auswertungen-sphaeren.tsx";
@@ -219,28 +219,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
 
       {gesamtumsatz && <Gesamtumsatz key={gesamtumsatz.year} result={gesamtumsatz} />}
 
-      <section className="card" aria-labelledby="monthly-heading">
-        <div className="chart-head">
-          <div>
-            <h2 id="monthly-heading">Einnahmen und Ausgaben je Monat</h2>
-            <p className="small muted" style={{ margin: "4px 0 0" }}>
-              Netto nach Zahlungsdatum, ohne Umsatzsteuer, Vorsteuer und Zahlungen an das Finanzamt
-            </p>
-          </div>
-          <ul className="chart-legend" aria-label="Legende">
-            <li>
-              <span className="swatch swatch-in" aria-hidden="true" />
-              Einnahmen
-            </li>
-            <li>
-              <span className="swatch swatch-out" aria-hidden="true" />
-              Ausgaben
-            </li>
-          </ul>
-        </div>
-        <MonthlyChart year={year} einnahmen={euer.monthly.einnahmen} ausgaben={euer.monthly.ausgaben} />
-        <MonatsTabelle year={year} monthly={euer.monthly} />
-      </section>
+      <MonatsKarte jahr={year} beginnMonat={wirtschaftsjahrBeginn} monthly={euer.monthly} />
 
       {!bilanz && <EuerCard euer={euer} versteuerung={versteuerung} />}
 
