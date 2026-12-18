@@ -269,5 +269,15 @@ export function zustellerStarten(abgleich?: () => Promise<unknown>): void {
     await abgleich?.().catch((error: unknown) => console.error("Webhooks: Abgleich", error));
     await zustellen();
   };
-  setInterval(() => void takt().catch((error: unknown) => console.error("Webhooks", error)), TAKT_MS).unref();
+  // let: Ein langsamer Takt (erster Abgleich, langsame Datenbank) lässt die nächsten aus, statt dass sie sich stapeln
+  let laeuft = false;
+  setInterval(() => {
+    if (laeuft) return;
+    laeuft = true;
+    void takt()
+      .catch((error: unknown) => console.error("Webhooks", error))
+      .finally(() => {
+        laeuft = false;
+      });
+  }, TAKT_MS).unref();
 }
