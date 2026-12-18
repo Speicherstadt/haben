@@ -259,6 +259,47 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect(okt.gruppen.map((g) => g.kennzahlen.kz48)).toEqual([0, 0, 0]);
   }, 60_000);
 
+  // Kz 48 im Monat der Leistung ist der ganze Umsatz der Rechnung je KOST1. Eine spätere Korrektur der PV-Position mit
+  // Verrechnung (#877) mindert ihn im Monat der Korrektur bei der Photovoltaik; der September bleibt, wie er war.
+  // Erwartet von Hand: September Photovoltaik 200 €, Lehre 800 €; Oktober Photovoltaik −200 €, Lehre 0 €.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Ist (%s): steuerfreie Rechnung Lehre und Photovoltaik, Korrektur der PV-Position mit Verrechnung im Oktober: Kz 48 im September bleibt je Betrieb",
+    async (kr) => {
+      await firma(kr, "ist");
+      const r = await rechnung(
+        "2026-09-10",
+        [
+          { preis: 80_000, satz: 0, kost: "LEHRE" },
+          { preis: 20_000, satz: 0, kost: "PV" },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+      );
+      const zeilen = await sql<{ id: string; kost1_id: string | null }[]>`select id, kost1_id from invoice_lines where invoice_id = ${r.id}`;
+      const korrektur = await invoices.createCorrection(actor, r.id, "2026-10-02", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.PV)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+      const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+      const vorher = [
+        ["Photovoltaik", 20_000],
+        ["Lehrtätigkeit", 80_000],
+        ["Ohne KOST1", 0],
+      ];
+      expect(await kz48(9)).toEqual(vorher);
+      await invoices.settleInvoices(actor, { invoiceId: r.id, counterInvoiceId: korrektur.id, amount: 20_000, date: "2026-10-05", note: "Gutschrift" });
+      await zahlung("2026-10-20", 80_000, r.id);
+      expect((await figures.computeVatFigures({ year: 2026, month: 9 })).kz48).toBe(100_000);
+      expect(await kz48(9)).toEqual(vorher);
+      expect(await kz48(10)).toEqual([
+        ["Photovoltaik", -20_000],
+        ["Lehrtätigkeit", 0],
+        ["Ohne KOST1", 0],
+      ]);
+    },
+    60_000,
+  );
+
   // Die Anzahlung trägt keine KOST1, die Schlussrechnung schon: Die Leistung steht im Monat der Leistung bei der Lehre, die Gruppen ergeben je Monat die Voranmeldung
   it.each(["ist", "soll"] as const)(
     "%s: Anzahlung ohne KOST1, Schlussrechnung der Lehre: Kz 48 im Leistungsmonat bei der Lehre, nie negativ bei Ohne KOST1",
