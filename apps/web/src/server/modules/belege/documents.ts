@@ -223,8 +223,8 @@ export async function resumeExtractionQueue(): Promise<void> {
 async function extractQueued(id: string, gate: RequestGate): Promise<void> {
   const [doc] = await db.select().from(schema.documents).where(eq(schema.documents.id, id));
   if (!doc || doc.lockedAt) return;
-  // Inzwischen eine Vorlagegrundlage (#3386), etwa abgelegt oder an einer Vorlage mit derselben Datei: Sie wird nicht
-  // ausgelesen und behält ihre bisherige Auslesung samt Hinweis
+  // Inzwischen eine Vorlagegrundlage (#3386), etwa abgelegt oder an einer Vorlage mit derselben Datei — auch wenn der
+  // Beleg gerade wartet oder läuft und die bisherige Auslesung noch steht: Er wird nicht ausgelesen und behält Auslesung samt Hinweis
   if (await vorlagegrundlageLautKi(id)) {
     await withActor(SYSTEM_ACTOR, (tx) =>
       tx

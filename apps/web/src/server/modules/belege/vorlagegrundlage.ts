@@ -80,7 +80,8 @@ export async function vorlagenZumSha(sha256: string, q: Db | Tx = db): Promise<{
  * Sichtcheck vor dem Sperren (#3386): offene Originale, die durch einen Dauerbeleg mit dieser Datei NEU „In Vorlage
  * übernommen“ würden. Gefragt wird nur, wenn noch keine Vorlage mit derselben Datei besteht (sonst sind die Originale
  * längst in Vorlage) und das Original offen ist: `status = 'neu'`, an keinem Termin, nicht abgelegt, mit dem Hinweis
- * „angekündigter Abschlag“ oder „Kein Beleg?“.
+ * „angekündigter Abschlag“ oder „Kein Beleg?“ — auch wenn gerade eine Neuauslesung wartet oder läuft, denn die
+ * bisherige Auslesung steht noch am Beleg.
  */
 export async function offeneOriginaleZurSha(sha256: string, q: Db | Tx = db): Promise<{ id: string; name: string }[]> {
   const rows = await q
@@ -92,7 +93,7 @@ export async function offeneOriginaleZurSha(sha256: string, q: Db | Tx = db): Pr
         isNull(schema.documents.recurringDocumentId),
         isNull(schema.documents.abgelegtAm),
         eq(schema.documents.sha256, sha256),
-        or(angekuendigterAbschlagSql(schema.documents), keinBelegSql(schema.documents)),
+        or(angekuendigterAbschlagSql(schema.documents, true), keinBelegSql(schema.documents, true)),
         sql`not exists (select 1 from recurring_documents vorlage where vorlage.sha256 = ${schema.documents.sha256})`,
       ),
     )

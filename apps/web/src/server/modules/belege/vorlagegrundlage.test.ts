@@ -338,6 +338,12 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       expect(await vorlage.offeneOriginaleZurSha(sha)).toEqual([]);
     }
 
+    // Eine wartende oder laufende Auslesung ändert nichts: Die bisherige Auslesung steht noch am Beleg (#3386)
+    const wartend = await beleg({ sha: "sichtcheck-wartend", supplierName: "Nordlicht Energie", extractionStatus: "wartet" });
+    const laufend = await beleg({ sha: "sichtcheck-laufend", supplierName: "Nordlicht Energie", extractionStatus: "laeuft" });
+    expect(await vorlage.offeneOriginaleZurSha("sichtcheck-wartend")).toEqual([{ id: wartend.id, name: "Nordlicht Energie" }]);
+    expect(await vorlage.offeneOriginaleZurSha("sichtcheck-laufend")).toEqual([{ id: laufend.id, name: "Nordlicht Energie" }]);
+
     // Sobald eine Vorlage mit derselben Datei besteht, ist das Original in Vorlage: kein Dialog mehr
     await vorlageAnlegen("sichtcheck-original", "Abschlag Energie");
     expect(await vorlage.offeneOriginaleZurSha("sichtcheck-original")).toEqual([]);
@@ -379,6 +385,19 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       select extraction, extraction_status::text, extraction_queue_position from documents where id = ${offen.id}`;
     expect(nachher).toMatchObject({ extraction_status: "fertig", extraction_queue_position: null });
     expect(nachher!.extraction).toEqual(vorher!.extraction);
+  });
+
+  it("In Vorlage übernommen bleibt auch bei wartender und laufender Auslesung erkannt (#3386)", async () => {
+    const sha = "in-vorlage-wartet";
+    await vorlageAnlegen(sha);
+    const vertrag = await beleg({ sha, extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true } });
+    for (const status of ["wartet", "laeuft"] as const) {
+      await sql`update documents set extraction_status = ${status}::extraction_status where id = ${vertrag.id}`;
+      expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+      expect(await vorlage.vorlagegrundlageLautKi(vertrag.id)).toBe(true);
+      await expect(documents.reextractQueued(actor, vertrag.id)).rejects.toThrow("Eine Vorlagegrundlage wird nicht neu ausgelesen.");
+      expect((await documents.queueExtraction(actor, [vertrag.id])).queued).toBe(0);
+    }
   });
 
   it("N2: Datum ändern an einer Vorlagegrundlage mit „Kein Beleg“ lässt sie in Vorlage; Beträge entfernen den Hinweis", async () => {

@@ -62,6 +62,23 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlage während der Auslesung (Post
     await ablegen.ablegenDocument(actor, id);
   }
 
+  /** Antwort mit dem Hinweis „angekündigter Abschlag“ (#3298), damit der Beleg als Vorlagegrundlage gilt */
+  const hinweis = (lieferant: string): import("./extraction.ts").Extraction => ({
+    ...antwort(lieferant),
+    rechnungsnummer: "R-1",
+    vertragsnummer: [],
+    kuenftigeForderung: false,
+    abschlagszahlung: true,
+    keinBeleg: false,
+  });
+
+  /** Ein Dauerbeleg mit derselben Datei, wie ihn das Formular speichert */
+  async function vorlageAnlegen(sha256: string) {
+    await sql`
+      insert into recurring_documents (name, supplier_name, amounts, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+      values ('Abschlag', 'Nordlicht', '[]'::jsonb, 'P1M', 1, date '2026-01-01', date '2026-02-01', ${sha256}, 'vertrag.pdf', 'application/pdf', 100)`;
+  }
+
   it("ein während der Auslesung abgelegter Beleg bleibt nicht auf „läuft“ und übernimmt keine Auslesedaten", async () => {
     vi.mocked(extraction.extractDocument).mockImplementationOnce(async () => {
       // Der Beleg steht in der Warteschlange schon auf „läuft“; parallel wird er abgelegt
@@ -122,6 +139,63 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlage während der Auslesung (Post
       supplier_name: "Erster Lieferant",
     });
     expect(nachher!.abgelegt_am).not.toBeNull();
+  });
+
+  it("ein wartender Beleg wird nicht neu ausgelesen, wenn inzwischen eine Vorlage mit derselben Datei besteht", async () => {
+    const erste = hinweis("Erster Lieferant");
+    vi.mocked(extraction.extractDocument).mockClear();
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: erste, fields: extraction.toFields(erste) });
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++seq]), filename: "abschlag.jpg" });
+    const [vorher] = await sql<{ sha256: string; extraction: Record<string, unknown>; supplier_name: string }[]>`
+      select sha256, extraction, supplier_name from documents where id = ${id}`;
+    expect(vorher!.supplier_name).toBe("Erster Lieferant");
+
+    // Angehalten eingereiht: Der Beleg wartet mit seiner bisherigen Auslesung am Beleg
+    await sql`update company set extraction_paused = true where id = 1`;
+    try {
+      expect((await documents.queueExtraction(actor, [id], { first: true })).queued).toBe(1);
+      const [wartend] = await sql<{ extraction_status: string }[]>`select extraction_status::text from documents where id = ${id}`;
+      expect(wartend).toMatchObject({ extraction_status: "wartet" });
+      // Inzwischen entsteht ein Dauerbeleg mit derselben Datei: Der Beleg ist „In Vorlage übernommen“
+      await vorlageAnlegen(vorher!.sha256);
+      vi.mocked(extraction.extractDocument).mockClear();
+      await sql`update company set extraction_paused = false where id = 1`;
+      await documents.resumeExtractionQueue();
+
+      const [nachher] = await sql<
+        { extraction_status: string; extraction_queue_position: string | null; extraction: Record<string, unknown>; supplier_name: string }[]
+      >`select extraction_status::text, extraction_queue_position, extraction, supplier_name from documents where id = ${id}`;
+      expect(nachher).toMatchObject({ extraction_status: "fertig", extraction_queue_position: null, supplier_name: "Erster Lieferant" });
+      expect(nachher!.extraction).toEqual(vorher!.extraction);
+      expect(vi.mocked(extraction.extractDocument)).not.toHaveBeenCalled();
+    } finally {
+      await sql`update company set extraction_paused = false where id = 1`;
+    }
+  });
+
+  it("eine laufende Neuauslesung wird bei einer inzwischen entstandenen Vorlage nicht gespeichert", async () => {
+    const erste = hinweis("Erster Lieferant");
+    vi.mocked(extraction.extractDocument).mockClear();
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: erste, fields: extraction.toFields(erste) });
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++seq]), filename: "abschlag.jpg" });
+    const [vorher] = await sql<{ sha256: string; extraction: Record<string, unknown>; supplier_name: string }[]>`
+      select sha256, extraction, supplier_name from documents where id = ${id}`;
+
+    // Während die Auslesung läuft, entsteht ein Dauerbeleg mit derselben Datei
+    vi.mocked(extraction.extractDocument).mockImplementationOnce(async () => {
+      await vorlageAnlegen(vorher!.sha256);
+      const ki = hinweis("Zweiter Lieferant");
+      return { extraction: ki, fields: extraction.toFields(ki) };
+    });
+    const { queued, work } = await documents.queueExtraction(actor, [id], { first: true });
+    expect(queued).toBe(1);
+    await work;
+
+    const [nachher] = await sql<
+      { extraction_status: string; extraction_queue_position: string | null; extraction: Record<string, unknown>; supplier_name: string }[]
+    >`select extraction_status::text, extraction_queue_position, extraction, supplier_name from documents where id = ${id}`;
+    expect(nachher).toMatchObject({ extraction_status: "fertig", extraction_queue_position: null, supplier_name: "Erster Lieferant" });
+    expect(nachher!.extraction).toEqual(vorher!.extraction);
   });
 
   it("ein wartender Beleg ohne Auslesung, der vor dem Auslesen abgelegt wird, bleibt ohne Auslesung und ohne Fehler", async () => {
