@@ -145,15 +145,25 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     const rows = await dbMod.db.select({ id: schema.documents.id, wert: vorlage.angekuendigterAbschlagSql(schema.documents) }).from(schema.documents);
     expect(rows).toHaveLength(faelle.length);
     for (const row of rows) expect(row.wert, `Beleg ${row.id}`).toBe(erwartet.get(row.id));
-    // Nur eine fertige KI-Auslesung gilt: manuell oder fehlgeschlagen ist nie ein angekündigter Abschlag
+    // Nur eine fertige KI-Auslesung gilt: manuell oder fehlgeschlagen ist nie ein angekündigter Abschlag. Gemessen an
+    // der Regel selbst, nicht an `inVorlageLautKi`: hier gibt es keinen Dauerbeleg, dort wäre jedes `false` leer
+    // (mit Dauerbeleg zählt `fehler` mit, siehe „nach gescheiterter Neuauslesung“).
     const manuell = await beleg({ extraction: HINWEIS, extractedBy: "manuell" });
     const fehler = await beleg({ extraction: HINWEIS, extractionStatus: "fehler" });
-    expect(await vorlage.inVorlageLautKi(manuell.id)).toBe(false);
-    expect(await vorlage.inVorlageLautKi(fehler.id)).toBe(false);
-    expect(ids).toHaveLength(faelle.length);
     // Eigene Ausgangsrechnung: die Erkennung geht vor, kein angekündigter Abschlag (wie keinBelegSql)
     const eigene = await beleg({ extraction: { ...HINWEIS, eigeneRechnung: { art: "eigene" } } });
-    expect(await vorlage.inVorlageLautKi(eigene.id)).toBe(false);
+    const mitZusatz = await dbMod.db.select({ id: schema.documents.id, wert: vorlage.angekuendigterAbschlagSql(schema.documents) }).from(schema.documents);
+    const hinweis = (id: string) => mitZusatz.find((row) => row.id === id)?.wert;
+    expect(hinweis(manuell.id)).toBe(false);
+    expect(hinweis(fehler.id)).toBe(false);
+    expect(hinweis(eigene.id)).toBe(false);
+    // Gegenprobe: dieselbe Matrix mit `auchLaufend` erkennt die gescheiterte Auslesung, der manuelle Beleg bleibt außen vor
+    const mitLaufend = await dbMod.db
+      .select({ id: schema.documents.id, wert: vorlage.angekuendigterAbschlagSql(schema.documents, true) })
+      .from(schema.documents);
+    expect(mitLaufend.find((row) => row.id === fehler.id)?.wert).toBe(true);
+    expect(mitLaufend.find((row) => row.id === manuell.id)?.wert).toBe(false);
+    expect(ids).toHaveLength(faelle.length);
   });
 
   it("inVorlageSql trifft dieselbe Entscheidung wie belegEinordnung (Fixture-Matrix mit Dauerbeleg)", async () => {
