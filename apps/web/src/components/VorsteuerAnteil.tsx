@@ -44,11 +44,14 @@ export const satzGesperrt = (beleg: Beleg, steuer: BasisPoints) => !beleg.booked
 
 /**
  * Abziehbarer Anteil eines Steuersatzes in Basispunkten, wie ihn Vorschau und Beschriftung lesen. Wie beim Buchen
- * (wirksameVorsteuer in belegbuchung.ts): ungebucht 0 bei Ausschluss nach § 15 Abs. 1 Satz 2 oder Abs. 1a UStG,
- * sonst der Anteil am Steuersatz, am Beleg oder die Vorgabe, als Kleinunternehmer 0; gebucht der gespeicherte Anteil.
+ * (wirksameVorsteuer in core): ungebucht 0 bei Ausschluss nach § 15 Abs. 1 Satz 2 oder Abs. 1a UStG, sonst der Anteil am
+ * Steuersatz, am Beleg oder die Vorgabe, als Kleinunternehmer 0; gebucht der gespeicherte Anteil. Bei mehreren Betrieben
+ * im Entwurf steht der Anteil je Satz in `satzAnteile` (null: gemischter Satz, den die Positionen teilen).
  */
 export function zeilenAnteil(beleg: Beleg, satz: string, taxRate?: BasisPoints): number {
   if (taxRate !== undefined && satzGesperrt(beleg, taxRate)) return 0;
+  const jeBetrieb = taxRate === undefined ? undefined : beleg.satzAnteile?.get(taxRate);
+  if (jeBetrieb != null) return jeBetrieb;
   const { value, company, booked, storedDeduction } = beleg;
   const amBeleg = parseVorsteuerAnteil(value);
   const amSatz = parseVorsteuerAnteil(satz);
@@ -67,7 +70,9 @@ export function steuerSpalte(reverseCharge: SelfAssessedTax | null, beleg: Beleg
 
 /** Von keinem Steuersatz ist etwas abziehbar: als Kleinunternehmer, nach der Firmenvorgabe oder mit 0 % */
 const ohneAbzug = (beleg: Beleg, saetze: { vorsteuerAnteil: string }[]): boolean =>
-  saetze.length > 0 && saetze.every((satz) => zeilenAnteil(beleg, satz.vorsteuerAnteil) === 0);
+  saetze.length > 0 &&
+  saetze.every((satz) => zeilenAnteil(beleg, satz.vorsteuerAnteil) === 0) &&
+  !(beleg.positionen ?? []).some((p) => p.tax !== 0 && (p.vorsteuerAnteil ?? 0) > 0);
 
 /** Hinweis am Privatanteil (#1261): Vorsteuer nennt er wie die Steuerspalte nur, wenn es einen Abzug gibt */
 export const privatanteilHinweis = (beleg: Beleg, saetze: { vorsteuerAnteil: string }[]): string =>
@@ -94,6 +99,10 @@ interface Props {
     unterGrenze?: readonly BasisPoints[];
     /** Gebuchte Positionen mit festgehaltenem Anteil; ein gemischter Satz rechnet je Betrieb (#484) */
     positionen?: readonly { category: string | null; taxRate: BasisPoints; tax: number; vorsteuerAnteil?: BasisPoints | null }[];
+    /** Im Entwurf mit mehreren Betrieben der Anteil je Satz wie beim Buchen; null bei gemischtem Abzug (#484) */
+    satzAnteile?: ReadonlyMap<BasisPoints, BasisPoints | null>;
+    /** Woher die Vorgabe kommt, wenn das Feld leer bleibt: Firmendaten, der eine Betrieb der Positionen oder je Position deren Betrieb */
+    vorgabeVon?: "firma" | "betrieb" | "betriebe";
     /**
      * Der Prozentsatz steht am Beleg selbst (Altbestand aus der Zeit vor den Positionen, #1975), nicht abgeleitet aus seinen
      * Positionen; gebucht ist er dann mit Netto und Steuer je für sich gerundet
@@ -113,6 +122,11 @@ interface Props {
   pending?: readonly BasisPoints[];
   onChange: (value: string) => void;
   onRateChange: (key: number, value: string) => void;
+}
+
+function vorgabeText(von: Beleg["vorgabeVon"], ohne: boolean): string {
+  if (von === "betriebe") return "Leer gilt je Position die Vorgabe ihres Betriebs.";
+  return `Leer gilt die ${von === "betrieb" ? "Vorgabe des Betriebs" : "Firmenvorgabe"} von ${ohne ? "0" : "100"} %.`;
 }
 
 function AnteilField({
@@ -193,7 +207,7 @@ export function VorsteuerAnteil(props: Props) {
               ? jeBetrieb
                 ? "Der Anteil steht an den Positionen des Belegs."
                 : `Gespeicherter Beleganteil: ${formatVorsteuerAnteil(defaultShare)} %.`
-              : `Leer gilt die Firmenvorgabe von ${company.ohneVorsteuerabzug ? "0" : "100"} %. Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.`
+              : `${vorgabeText(beleg.vorgabeVon, company.ohneVorsteuerabzug)} Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.`
         }
       />
       {!blocked && (

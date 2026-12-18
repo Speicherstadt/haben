@@ -1,5 +1,4 @@
 import {
-  abziehbarerAnteil,
   assetAccount,
   documentPosting,
   documentSplitPosting,
@@ -9,24 +8,23 @@ import {
   type PostingLine,
   type Rechtsform,
   type BasisPoints,
-  PRIVATENTNAHME,
-  saetzeOhneVorsteuerabzug,
   steuerWartetAufAusfuehrung,
   istReverseChargeIn,
+  wirksameVorsteuer,
 } from "@haben/core";
 import type { Db, schema, Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { datevKostenstellenProblem, type openBooks, post } from "../buchhaltung/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
-import { anteileDesSatzes, betriebeDerPositionen, firmaDesBetriebs, vorgabenJePosition, wirksameAnteile, type BetriebeJePosition } from "./beleg-betriebe.ts";
+import { betriebeDerPositionen, type BetriebeJePosition } from "./beleg-betriebe.ts";
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
 import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { belegBuchungstag, belegBuchungstagIn } from "../umsatzsteuer/index.ts";
 import { zahlungGetrennt } from "./belegzahlung.ts";
 
-export { belegBuchungstag, belegBuchungstagIn };
+export { belegBuchungstag, belegBuchungstagIn, wirksameVorsteuer };
 
 /*
  * Buchungszeilen eines Belegs: beim Buchen und beim Storno (Gegenbuchung im heutigen Format, wenn es auf jedem Konto
@@ -211,47 +209,6 @@ export function belegZeilen(
 }
 
 type Firma = Awaited<ReturnType<typeof openBooks>>;
-
-/**
- * Abziehbarer Anteil der Vorsteuer: Kleinunternehmer nie, sonst die Angabe am Beleg bzw. je Satz vor der Firmenvorgabe (#852);
- * ausgenommen Sätze ohne Abzug nach § 15 Abs. 1 Satz 2 oder Abs. 1a UStG. Gehören alle Positionen zu einem Betrieb (#484), gilt
- * dessen Abzug statt der Firmendaten; bei mehreren Betrieben ein Anteil je Position (`anteile`), je Satz und am Beleg nur, wo er
- * einheitlich ist, sonst null (gemischter Satz, document_splits.vorsteuer_anteil ist dann die Quelle).
- */
-export function wirksameVorsteuer<A extends Amount, P extends Parameters<typeof saetzeOhneVorsteuerabzug>[0][number]>(
-  firma: Firma,
-  doc: Pick<Document, "vorsteuerAnteil">,
-  amounts: readonly A[],
-  positionen: readonly P[],
-  betriebe: BetriebeJePosition<P> = new Map(),
-) {
-  const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
-  const vorgaben = vorgabenJePosition(firma, betriebe);
-  const jePosition = vorgaben && wirksameAnteile(vorgaben, ohneAbzug);
-  const wie = firmaDesBetriebs(firma, betriebe);
-  const einheitlich = (werte: readonly BasisPoints[]) => (werte.length === 1 ? werte[0]! : null);
-  const vorsteuerAnteil = jePosition ? einheitlich([...new Set(jePosition.values())]) : abziehbarerAnteil(wie, doc.vorsteuerAnteil);
-  const satzAnteil = (a: A): BasisPoints | null => {
-    if (!jePosition) return ohneAbzug.has(a.taxRate) ? 0 : abziehbarerAnteil(wie, a.vorsteuerAnteil ?? vorsteuerAnteil);
-    const werte = anteileDesSatzes(jePosition, a.taxRate);
-    // Ein Satz ohne betriebliche Position (nur Entnahme) trägt die Vorgabe der Firma; mehrere Werte sind ein gemischter Satz
-    return werte.length === 0 ? abziehbarerAnteil(firma, null) : einheitlich(werte);
-  };
-  const wirksameBetraege = amounts.map((a) => ({ ...a, vorsteuerAnteil: satzAnteil(a) }));
-  // Beim Buchen je betriebliche Position festgehalten (document_splits.vorsteuer_anteil)
-  const anteile = new Map(
-    positionen.flatMap((p) => {
-      const anteil = jePosition
-        ? jePosition.get(p)
-        : p.category === PRIVATENTNAHME
-          ? null
-          : wirksameBetraege.find((a) => a.taxRate === p.taxRate)?.vorsteuerAnteil;
-      return anteil == null ? [] : [[p, anteil] as const];
-    }),
-  );
-  // Schalter am Beleg: ob irgendein Satz etwas abzieht (ein gemischter Satz zieht ab)
-  return { vorsteuerAnteil, wirksameBetraege, anteile, vorsteuerAbzug: wirksameBetraege.some((a) => a.vorsteuerAnteil === null || a.vorsteuerAnteil > 0) };
-}
 
 /**
  * Die Zeilen, mit denen Haben den Beleg an `buchungstag` bucht, ohne zu schreiben: fürs Buchen und für die Vorschau „So

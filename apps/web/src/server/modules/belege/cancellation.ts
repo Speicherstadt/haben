@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { gemischterAbzug, saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
+import { gemischterAbzug, hatMehrereBetriebe, saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -8,7 +8,7 @@ import { documentBankAllocations, lockAllocatedTransactions, lockCash, reverseAl
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { betriebeDerPositionen, hatMehrereBetriebe } from "./beleg-betriebe.ts";
+import { betriebeDerPositionen } from "./beleg-betriebe.ts";
 import { belegZeilen } from "./belegbuchung.ts";
 import { belegZahlungStornieren } from "./belegzahlung.ts";
 import { freigabeStornieren, PARKKONTEN } from "../umsatzsteuer/index.ts";

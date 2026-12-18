@@ -1,5 +1,5 @@
 import { notFound } from "@tanstack/react-router";
-import { BELEGKATEGORIEN, kategorieMitKonto, kursUeberfaellig, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
+import { BELEGKATEGORIEN, betriebeAktiv, kategorieMitKonto, kursUeberfaellig, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
 import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -51,7 +51,7 @@ import {
 } from "../modules/bank/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
-import { listCostCenters } from "../modules/kostenstellen/index.ts";
+import { listBetriebe, listCostCenters } from "../modules/kostenstellen/index.ts";
 import {
   extractionLimitsSchema,
   gbrPartnerNumberSchema,
@@ -182,6 +182,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Eigene Sachkonten (#270) zur Wahl bei der Kategorie und je Zeile der Aufteilung
       ownAccounts: (await ownAccountsOverview()).accounts,
       kostenstellen: await listCostCenters(),
+      // Die Betriebe mit ihrem Vorsteuerabzug für die Vorsteuervorschau des Entwurfs (#484); null ohne eingeschaltete Betriebe
+      betriebe: betriebeAktiv(company) ? await listBetriebe() : null,
       // Vorschlag für „Neuen Lieferanten anlegen“ aus E-Rechnung oder Auslesung; die IBAN nur zum ausdrücklichen Übernehmen (#329)
       supplierSuggestion: result.document.lockedAt ? null : await supplierSuggestion(data),
       suppliers: await listContactChoices("lieferant"),

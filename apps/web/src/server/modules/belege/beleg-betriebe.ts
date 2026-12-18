@@ -1,4 +1,4 @@
-import { betriebeAktiv, vorsteuerVorgabe, type BasisPoints } from "@haben/core";
+import { anteileDesSatzes, betriebeAktiv, ordneBetriebeZu, type BasisPoints, type PositionBetrieb } from "@haben/core";
 import { inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { listBetriebe } from "../kostenstellen/index.ts";
@@ -13,12 +13,6 @@ import type { DocumentInput } from "./beleg-schema.ts";
  * Betrieben hält Haben den Abzug je Position fest (document_splits.vorsteuer_anteil).
  */
 
-/** Der Betrieb einer Position, so viel der Vorsteuerabzug braucht */
-export interface PositionBetrieb {
-  id: string;
-  ohneVorsteuerabzug: boolean | null;
-}
-
 type PositionArt = Pick<Belegposition, "category" | "taxRate">;
 export type BetriebeJePosition<P = Belegposition> = ReadonlyMap<P, PositionBetrieb>;
 
@@ -31,7 +25,6 @@ export async function betriebeDerPositionen(
   const betrieb = positionen.filter((p) => !istEntnahme(p));
   if (betrieb.length === 0 || !betriebeAktiv(firma)) return new Map();
   const betriebe = await listBetriebe(q);
-  const fallback = betriebe.find((b) => b.isFallback);
   const kennungen = [...new Set(betrieb.flatMap((p) => (p.kost1Id ? [p.kost1Id] : [])))];
   const cc = schema.costCenters;
   const zuordnung = new Map(
@@ -39,47 +32,7 @@ export async function betriebeDerPositionen(
       ? []
       : (await q.select({ id: cc.id, betriebId: cc.betriebId }).from(cc).where(inArray(cc.id, kennungen))).map((k) => [k.id, k.betriebId]),
   );
-  return new Map(
-    betrieb.flatMap((p) => {
-      const gefunden = betriebe.find((b) => b.id === (p.kost1Id ? zuordnung.get(p.kost1Id) : null)) ?? fallback;
-      return gefunden ? [[p, { id: gefunden.id, ohneVorsteuerabzug: gefunden.ohneVorsteuerabzug }] as const] : [];
-    }),
-  );
-}
-
-/** Die Firma mit dem Abzug des einen Betriebs, zu dem alle Positionen gehören (sofern er einen angibt), sonst unverändert */
-export function firmaDesBetriebs<F extends { ohneVorsteuerabzug: boolean }>(firma: F, betriebe: BetriebeJePosition<unknown>): F {
-  const ids = new Set([...betriebe.values()].map((b) => b.id));
-  const abzug = ids.size === 1 ? [...betriebe.values()][0]!.ohneVorsteuerabzug : null;
-  return abzug === null ? firma : { ...firma, ohneVorsteuerabzug: abzug };
-}
-
-/** Mehr als ein Betrieb unter den Positionen: dann gibt es keinen einheitlichen manuellen Anteil am Beleg (#484) */
-export function hatMehrereBetriebe(betriebe: BetriebeJePosition<unknown>): boolean {
-  return new Set([...betriebe.values()].map((b) => b.id)).size >= 2;
-}
-
-/** Der Abzug jeder betrieblichen Position nach ihrem Betrieb; null, wenn alle zu höchstens einem Betrieb gehören */
-export function vorgabenJePosition<P extends PositionArt>(
-  firma: { kleinunternehmer: boolean; ohneVorsteuerabzug: boolean },
-  betriebe: BetriebeJePosition<P>,
-): ReadonlyMap<P, BasisPoints> | null {
-  if (!hatMehrereBetriebe(betriebe)) return null;
-  return new Map([...betriebe].map(([p, b]) => [p, vorsteuerVorgabe(firma, b)]));
-}
-
-/** Wie `vorgaben`, aber 0 in Sätzen ohne Abzug (Geschenke, unter 10 % Nutzung; saetzeOhneVorsteuerabzug): so gilt es beim Buchen */
-export function wirksameAnteile<P extends PositionArt>(
-  vorgaben: ReadonlyMap<P, BasisPoints>,
-  ohneAbzug: ReadonlySet<BasisPoints>,
-): ReadonlyMap<P, BasisPoints> {
-  return new Map([...vorgaben].map(([p, anteil]) => [p, ohneAbzug.has(p.taxRate) ? 0 : anteil]));
-}
-
-/** Die verschiedenen Anteile der Positionen eines Satzes; mehr als einer heißt: gemischter Abzug. Zu 0 % gibt es keine Vorsteuer, also keinen. */
-export function anteileDesSatzes<P extends PositionArt>(anteile: ReadonlyMap<P, BasisPoints>, taxRate: BasisPoints): BasisPoints[] {
-  if (taxRate === 0) return [];
-  return [...new Set([...anteile].flatMap(([p, anteil]) => (p.taxRate === taxRate ? [anteil] : [])))];
+  return ordneBetriebeZu(betrieb, zuordnung, betriebe);
 }
 
 /**
