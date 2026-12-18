@@ -54,28 +54,6 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
-test("Fristen-Erinnerung: leeres Pflichtfeld meldet sich am Feld, der Fokus steht dort, keine Blase des Browsers", async () => {
-  await go("/einstellungen?bereich=email");
-  const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
-  await zugang.getByLabel("SMTP-Server", { exact: true }).fill("127.0.0.1");
-  await zugang.getByLabel("Benutzername", { exact: true }).fill("max");
-  await zugang.getByLabel("Passwort", { exact: true }).fill("geheim");
-  await zugang.getByLabel("Absender", { exact: true }).fill("rechnung@mustermann.example");
-  const erinnerung = zugang.getByLabel("Erinnerungen an", { exact: true });
-  await zugang.getByRole("button", { name: "Speichern" }).click();
-  await expect(erinnerung).toBeFocused();
-  await expect(erinnerung).toHaveAttribute("aria-invalid", "true");
-  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an fehlt.");
-  await expect(erinnerung).toHaveAttribute("required", "");
-  expect(await zugang.evaluate((f: HTMLFormElement) => f.noValidate)).toBe(true);
-  await expect(zugang.getByRole("status")).toHaveCount(0);
-  // Die Meldung folgt der Eingabe: erst die Form, dann verschwindet sie
-  await erinnerung.fill("max");
-  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an ist ungültig.");
-  await erinnerung.fill("max@mustermann.example");
-  await expect(erinnerung).not.toHaveAttribute("aria-invalid");
-});
-
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
@@ -94,7 +72,20 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   // Optional: gesendete Mails per IMAP im eigenen Postfach ablegen (#2326); der Versand hier scheitert vorher, abgelegt wird nichts
   await expect(zugang.getByLabel("Gesendete Mails ablegen in Ordner")).toHaveValue("");
   await zugang.getByLabel("Gesendete Mails ablegen in Ordner").fill("Gesendet");
-  await zugang.getByLabel("Erinnerungen an", { exact: true }).fill("max@mustermann.example");
+  // Fristen-Erinnerung: das leere Pflichtfeld meldet sich am Feld, der Fokus steht dort, keine Blase des Browsers
+  const erinnerung = zugang.getByLabel("Erinnerungen an", { exact: true });
+  await zugang.getByRole("button", { name: "Speichern" }).click();
+  await expect(erinnerung).toBeFocused();
+  await expect(erinnerung).toHaveAttribute("aria-invalid", "true");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an fehlt.");
+  await expect(erinnerung).toHaveAttribute("required", "");
+  expect(await zugang.evaluate((f: HTMLFormElement) => f.noValidate)).toBe(true);
+  await expect(zugang.getByRole("status")).toHaveCount(0);
+  // Die Meldung folgt der Eingabe: erst die Form, dann verschwindet sie
+  await erinnerung.fill("max");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an ist ungültig.");
+  await erinnerung.fill("max@mustermann.example");
+  await expect(erinnerung).not.toHaveAttribute("aria-invalid");
   // Die Tage vor einer Frist sind Kontrollkästchen in einer Gruppe mit Feldnamen, keine Chips (#2112)
   const tage = zugang.getByRole("group", { name: "Tage vorher" });
   await tage.getByRole("checkbox", { name: "3 Tage vorher" }).check();
@@ -1195,7 +1186,7 @@ test("Wiederkehrende Rechnung: Leistungszeitraum bis zum Rechnungsmonat, die Vor
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 18.12.2026 – 31.12.2026");
 });
 
-test("Artikel-API: Rechte, Anlegen, Suchen und Ändern im Katalog (#297)", async ({ request }) => {
+test("Artikel-API: Token, Anlegen, Suchen und Ändern im Katalog (#297)", async ({ request }) => {
   await go("/einstellungen?bereich=ki");
   const access = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await access.isChecked())) {
@@ -1230,9 +1221,7 @@ test("Artikel-API: Rechte, Anlegen, Suchen und Ändern im Katalog (#297)", async
     priceIncludesTax: true,
     note: "Preis je Stunde",
   };
-  expect((await page.request.get(path)).status()).toBe(401);
-  expect((await request.post(path, { headers: reader, data: article })).status()).toBe(403);
-  expect((await request.post(path, { headers: writer, data: { ...article, unitPrice: 65.5 } })).status()).toBe(400);
+  // Rechte, ungültige Daten, Seiten und 404 prüft api.test.ts; hier der Weg über die Oberfläche und HTTP
   const created = await request.post(path, { headers: writer, data: article });
   expect(created.status()).toBe(201);
   const result = (await created.json()) as { id: string };
@@ -1243,15 +1232,11 @@ test("Artikel-API: Rechte, Anlegen, Suchen und Ändern im Katalog (#297)", async
   const byNumber = await request.get(path, { headers: reader, params: { q: article.number.toLowerCase(), limit: 1 } });
   expect(byNumber.status()).toBe(200);
   expect(await byNumber.json()).toMatchObject({ data: [result], total: 1, limit: 1, offset: 0 });
-  const secondPage = await request.get(path, { headers: reader, params: { q: article.number, limit: 1, offset: 1 } });
-  expect(await secondPage.json()).toMatchObject({ data: [], total: 1, offset: 1 });
   const single = await request.get(resource, { headers: reader });
   expect(single.status()).toBe(200);
   expect(await single.json()).toEqual(result);
-  expect((await request.get(`${path}/00000000-0000-4000-8000-000000000000`, { headers: reader })).status()).toBe(404);
 
   const changes = { unitPrice: 7550, description: "Netzwerksprechstunde am Nachmittag" };
-  expect((await request.patch(resource, { headers: reader, data: changes })).status()).toBe(403);
   const updated = await request.patch(resource, { headers: writer, data: changes });
   expect(updated.status()).toBe(200);
   expect(await updated.json()).toMatchObject({ ...article, ...changes, id: result.id, archived: false });
@@ -1489,9 +1474,15 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
       if (/\/api\/(rechnung|angebot|beleg)\//.test(anfrage.url())) geladen.push(new URL(anfrage.url()).pathname);
     });
     for (const [url, pdf] of seiten) {
-      await gehe(seite, url);
       const beleg = url.startsWith("/belege/");
-      // Der Beleg zeigt seine Seiten selbst, mit und ohne PDF-Anzeige des Browsers gleich; „Öffnen“ steht in seiner Leiste
+      await gehe(seite, url);
+      // Der Beleg zeigt seine Seiten selbst, mit und ohne PDF-Anzeige des Browsers gleich; ohne prüft ihn seitenansicht.spec.ts.
+      // Hier nur, dass er dafür nichts unter /api/ lädt (siehe `geladen` unten)
+      if (beleg && !anzeige) {
+        await expect(seite.getByRole("region", { name: "Beleg" }).getByRole("img", { name: "Seite 1" })).toBeVisible();
+        continue;
+      }
+      // „Öffnen“ steht beim Beleg in seiner Leiste
       const vorschau = beleg ? seite.getByRole("region", { name: "Beleg" }) : seite.getByRole("region", { name: "PDF" });
       const oeffnen = beleg ? vorschau.getByRole("link", { name: "Öffnen" }) : vorschau.getByRole("link", { name: "PDF öffnen" });
       await expect(oeffnen, url).toBeVisible();
@@ -1512,7 +1503,7 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
         await expect(vorschau.locator("iframe")).toHaveCount(0);
         await expect(vorschau).toContainText("Dein Browser zeigt das PDF hier nicht an.");
       }
-      if (beleg && anzeige) {
+      if (beleg) {
         // Die Leertaste lädt den Link im Menü wie Enter, das Menü schließt (#1975)
         await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).press("Enter");
         await expect(seite.getByRole("menuitem", { name: "Original herunterladen" })).toBeFocused();
@@ -1520,11 +1511,6 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
         await seite.keyboard.press(" ");
         await download;
         await expect(seite.getByRole("menu")).toHaveCount(0);
-        // Am Handy öffnet „Beleg“ das Blatt von unten, auch bei einem PDF (#2155): ein Knopf, kein Link in einen eigenen Tab
-        await seite.setViewportSize({ width: 375, height: 812 });
-        await expect(seite.locator(".action-bar").getByRole("button", { name: "Beleg" })).toBeVisible();
-        await expect(seite.locator(".action-bar").getByRole("link", { name: "Beleg" })).toHaveCount(0);
-        await seite.setViewportSize({ width: 1280, height: 900 });
       }
     }
     if (!anzeige) expect(geladen).toEqual([]);

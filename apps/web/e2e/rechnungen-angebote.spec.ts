@@ -1143,20 +1143,19 @@ test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit
   await expect(speichern).toBeEnabled();
 });
 
-test("Positionen verschieben in der Rechnung und der wiederkehrenden Rechnung (#358)", async () => {
-  for (const pfad of ["/rechnungen/neu", "/rechnungen/wiederkehrend/neu"]) {
-    await go(pfad);
-    for (const [n, text] of ["Konzept", "Umsetzung", "Schulung"].entries()) {
-      if (n > 0) await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
-      await bezeichnungFeld(page, n + 1).fill(text);
-    }
-    await page.getByRole("button", { name: "Position 3 verschieben" }).click();
-    await expect(page.getByRole("menuitem", { name: "Nach unten" })).toBeDisabled();
-    await page.getByRole("menuitem", { name: "Nach oben" }).click();
-    expect(await reihenfolge(), pfad).toEqual(["Konzept", "Schulung", "Umsetzung"]);
-    await ziehen("Position 1 verschieben", "Position 3 verschieben");
-    expect(await reihenfolge(), pfad).toEqual(["Schulung", "Umsetzung", "Konzept"]);
+// Im Rechnungseditor prüfen Menü und Ziehen die Positionsgruppen
+test("Positionen verschieben in der wiederkehrenden Rechnung (#358)", async () => {
+  await go("/rechnungen/wiederkehrend/neu");
+  for (const [n, text] of ["Konzept", "Umsetzung", "Schulung"].entries()) {
+    if (n > 0) await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+    await bezeichnungFeld(page, n + 1).fill(text);
   }
+  await page.getByRole("button", { name: "Position 3 verschieben" }).click();
+  await expect(page.getByRole("menuitem", { name: "Nach unten" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  expect(await reihenfolge()).toEqual(["Konzept", "Schulung", "Umsetzung"]);
+  await ziehen("Position 1 verschieben", "Position 3 verschieben");
+  expect(await reihenfolge()).toEqual(["Schulung", "Umsetzung", "Konzept"]);
 });
 
 test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensumme als Ende, Nummern 2.1 (#2259)", async () => {
@@ -1324,8 +1323,9 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await expect(block.locator(".line-alternative")).toHaveCount(2);
 });
 
+// E-Mail-Einstellungen und Rechnungsliste ändert dieser Abschnitt nicht; sie prüfen rechnungen-abrechnung.spec.ts und barrierefreiheit.spec.ts
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/angebote", "/einstellungen?bereich=email", "/rechnungen"]);
+  await ohneAxeVerstoesse(page, ["/angebote"]);
 });
 
 test("Archivangebot: angenommenes Angebot über Auftragsbestätigung abrechnen (#3273)", async () => {

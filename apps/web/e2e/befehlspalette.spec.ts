@@ -34,25 +34,21 @@ test("Knopf in der Navigation und Strg+K öffnen die Befehlspalette und navigier
   await expect(page.getByRole("heading", { level: 1, name: "Dauerbelege" })).toBeVisible();
 });
 
-// #1386: Mit dem zweiten Kürzel `/` war der Inhalt des Suchknopfs breiter als der Knopf, das letzte Kürzel ragte über den Rand
-for (const modus of ["hell", "dunkel"] as const) {
-  test(`Suchknopf in der Navigation: alle Kürzel liegen im Feld (${modus})`, async ({ page }) => {
-    // Die App folgt dem Gerät nur im Modus „system“; „dunkel“ muss also gesetzt werden, emulateMedia allein genügt nicht
-    await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
-    await gehe(page, "/");
-    await expect(page.locator("html")).toHaveAttribute("data-mode", modus === "hell" ? "light" : "dark");
-    const knopf = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("button", { name: "Suche", exact: true });
-    await expect(knopf).toBeVisible();
-    const gemessen = await knopf.evaluate((el) => {
-      // Rechter Rand des Inhalts: der Knopf ohne seinen Innenabstand
-      const rand = el.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(el).paddingRight);
-      const kuerzel = [...el.querySelectorAll("kbd")].map((k) => k.getBoundingClientRect().right);
-      return { anzahl: kuerzel.length, ragtHinaus: kuerzel.some((rechts) => rechts > rand + 0.5), abgeschnitten: el.scrollWidth > el.clientWidth };
-    });
-    expect(gemessen.anzahl).toBeGreaterThan(2);
-    expect(gemessen).toMatchObject({ ragtHinaus: false, abgeschnitten: false });
+// #1386: Mit dem zweiten Kürzel `/` war der Inhalt des Suchknopfs breiter als der Knopf, das letzte Kürzel ragte über den Rand.
+// Nur hell: der dunkle Modus ändert an den Kürzeln nur die Farbe, nicht die Maße.
+test("Suchknopf in der Navigation: alle Kürzel liegen im Feld", async ({ page }) => {
+  await gehe(page, "/");
+  const knopf = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("button", { name: "Suche", exact: true });
+  await expect(knopf).toBeVisible();
+  const gemessen = await knopf.evaluate((el) => {
+    // Rechter Rand des Inhalts: der Knopf ohne seinen Innenabstand
+    const rand = el.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(el).paddingRight);
+    const kuerzel = [...el.querySelectorAll("kbd")].map((k) => k.getBoundingClientRect().right);
+    return { anzahl: kuerzel.length, ragtHinaus: kuerzel.some((rechts) => rechts > rand + 0.5), abgeschnitten: el.scrollWidth > el.clientWidth };
   });
-}
+  expect(gemessen.anzahl).toBeGreaterThan(2);
+  expect(gemessen).toMatchObject({ ragtHinaus: false, abgeschnitten: false });
+});
 
 test("findet eine Rechnung über ihre Nummer und öffnet „Alle in Rechnungen anzeigen“ mit Suchfilter", async ({ page }) => {
   await gehe(page, "/rechnungen");

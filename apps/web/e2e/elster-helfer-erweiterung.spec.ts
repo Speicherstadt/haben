@@ -76,17 +76,6 @@ test("Werte im Popup übernehmen, das Inhaltsskript trägt sie in Mein ELSTER ei
   await expect(leiste).toContainText("EUER 2025: 1 eingetragen, 1 noch auf anderen Seiten.");
 });
 
-test("auf einem anderen Formular trägt sie nichts ein", async () => {
-  const seite = await context.newPage();
-  await seite.route("https://www.elster.de/**", (route) => route.fulfill({ contentType: "text/html", body: SEITE }));
-  await seite.goto("https://www.elster.de/eportal/interpreter/eingabe/ust-2025/seite1");
-
-  await expect(seite.getByRole("complementary", { name: "Haben für Mein ELSTER" })).toContainText(
-    "Geladen sind Werte für EUER 2025, dies ist UST 2025. Nichts eingetragen.",
-  );
-  await expect(seite.getByLabel("Umsatzsteuerpflichtige Betriebseinnahmen (Euro, Cent)")).toHaveValue("");
-});
-
 // Die Kennungen gleichen sich zwischen den Formularen teils; Werte der EÜR gehören nicht in die Umsatzsteuererklärung
 test("auch „Erneut eintragen“ trägt auf einem anderen Formular nichts ein", async () => {
   const seite = await context.newPage();

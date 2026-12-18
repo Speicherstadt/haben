@@ -252,5 +252,7 @@ for (const breite of [320, 390]) {
     expect(Math.round(pdf.y)).toBe(Math.round(csv.y));
     expect(Math.round(csv.x)).toBe(Math.round(auswahl.x));
     expect(Math.round(pdf.x + pdf.width)).toBe(Math.round(auswahl.x + auswahl.width));
+    // Nicht rechts abgeschnitten, auch nicht von einem Vorfahren (DESIGN.md, Seitenkopf)
+    expect(pdf.x + pdf.width).toBeLessThanOrEqual(breite);
   });
 }

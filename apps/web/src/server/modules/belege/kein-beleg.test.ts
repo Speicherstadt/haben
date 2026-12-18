@@ -306,13 +306,19 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(await stand(id)).toMatchObject({ keinBeleg: true, hinweis: "Laut KI kein Beleg: Allgemeine Geschäftsbedingungen." });
   });
 
-  it("erkennt Haben die eigene Ausgangsrechnung, geht deren Hinweis vor", async () => {
+  it("erkennt Haben die eigene Ausgangsrechnung, geht deren Hinweis vor und Nummer und Beträge bleiben", async () => {
     await firma();
     await sql`update company set ust_id = 'DE123456789' where id = 1`;
-    const eigene = { ...antwort(true, "Rechnung an einen Kunden."), lieferant: "Testfirma", lieferantUstId: "DE123456789" };
+    const eigene = {
+      ...antwort(true, "Rechnung an einen Kunden."),
+      lieferant: "Testfirma",
+      lieferantUstId: "DE123456789",
+      rechnungsnummer: "A-2026-7",
+    };
     const beleg = await hochladen(eigene, "eigene.jpg");
     expect(beleg.hinweis).toMatch(/^Das ist eine eigene Ausgangsrechnung/);
     expect(beleg.hinweis).not.toContain("Laut KI kein Beleg");
     expect(beleg.keinBeleg).toBe(false);
+    expect(beleg).toMatchObject({ rechnungsnummer: "A-2026-7", brutto: 11_900 });
   });
 });
