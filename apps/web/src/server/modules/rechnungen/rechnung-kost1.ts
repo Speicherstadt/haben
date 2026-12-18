@@ -16,6 +16,9 @@ import {
 } from "@haben/core";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
+import { invoicePaymentGroup } from "./advance-payment-group.ts";
+import { invoiceTotalsById } from "./invoice-taxes.ts";
+import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
 
 /** Satz zum Steuerschlüssel einer Erlöszeile; was keinen Satz hat, zählt als 0 % */
 const satzZumErloesSchluessel = (taxCode: string): BasisPoints => (taxCode === "USt19" ? 1900 : taxCode === "USt7" ? 700 : 0);
@@ -23,11 +26,10 @@ const satzZumErloesSchluessel = (taxCode: string): BasisPoints => (taxCode === "
 /**
  * Die Erlöse der Rechnung je Satz und KOST1, wie ihre eigene Buchung sie trägt: Zeilen auf Erlös- und Anlagenabgangskonten
  * mit Steuerschlüssel, mit dem Vorzeichen von Haben minus Soll. Eine Ersatzrechnung bucht nur die Gegenbuchung des
- * Papierstornos (restorePaperCancellation); deren Zeilen sind ihre Erlöse und zählen mit. Die
- * Abgrenzung bei Bilanz und die Zeilen der Anzahlung fallen weg: Sie tragen keinen Steuerschlüssel an den Erlösen.
- * Trägt keine Zeile eine KOST1, ist das Ergebnis leer, und alle Folgebuchungen buchen wie bisher (D8).
+ * Papierstornos (restorePaperCancellation); deren Zeilen sind ihre Erlöse und zählen mit. Die Abgrenzung bei Bilanz und die
+ * Zeilen der Anzahlung fallen weg: Sie tragen keinen Steuerschlüssel an den Erlösen.
  */
-export async function rechnungKost1Gewichte(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
+async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
   const rows = await q.execute<{ kontenrahmen: string; account: string; tax_code: string; kost1: string | null; betrag: number }>(sql`
     select e.kontenrahmen, l.account, l.tax_code, l.kost1, sum(l.credit - l.debit)::bigint as betrag
       from journal_lines l
@@ -41,6 +43,27 @@ export async function rechnungKost1Gewichte(q: Db | Tx, invoiceId: string): Prom
     if (betrag === 0 || !(istRechnungsErloesKonto(kr, r.account) || istAnlagenabgangKonto(kr, r.account))) continue;
     const rate = satzZumErloesSchluessel(r.tax_code);
     gewichte.set(rate, [...(gewichte.get(rate) ?? []), { kost1: r.kost1, betrag }]);
+  }
+  return gewichte;
+}
+
+/**
+ * Die Gewichte der Folgebuchungen auf die Rechnung: ihre Erlöse je Satz und KOST1 (buchungsErloese), nach Verrechnungen
+ * wie der Steuermix (mixeNachVerrechnungen, #877). Eine Verrechnung nimmt das Entgelt der Gegenrechnung weg: Deren Erlöse
+ * je Satz und KOST1 gehen anteilig zum verrechneten Betrag ab (Betrag durch Brutto der Gegenrechnung), eine Aufhebung gibt
+ * es zurück. Ohne diesen Schritt teilte die Zahlung den Rest einer Rechnung nach Erlösen, die die Korrektur schon
+ * zurückgenommen hat. Trägt keine Zeile eine KOST1, ist das Ergebnis leer, und alle Folgebuchungen buchen wie bisher (D8).
+ */
+export async function rechnungKost1Gewichte(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
+  const gewichte = await buchungsErloese(q, invoiceId);
+  const verrechnet = verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
+  const gegen = await invoiceTotalsById([...verrechnet.keys()], q);
+  for (const [id, betrag] of verrechnet) {
+    const brutto = gegen.get(id)?.gross;
+    if (!brutto) continue;
+    for (const [rate, teile] of await buchungsErloese(q, id)) {
+      if (gewichte.has(rate)) gewichte.get(rate)!.push(...teile.map((t) => ({ kost1: t.kost1, betrag: -Math.round((t.betrag * betrag) / brutto) })));
+    }
   }
   return [...gewichte.values()].some((g) => g.some(({ kost1 }) => kost1)) ? gewichte : new Map();
 }
