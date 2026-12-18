@@ -42,6 +42,6 @@ export const webhookTestSchema = z
   .object({
     ok: z.boolean().describe("true: der Empfänger antwortete mit 2xx"),
     httpStatus: z.number().int().nullable().describe("Status der Antwort; null, wenn keine kam"),
-    error: z.string().nullable(),
+    error: z.string().nullable().describe("Grober Grund: Zeitüberschreitung, Nicht erreichbar, Gesperrte Adresse oder der HTTP-Status; null bei Erfolg"),
   })
   .register(responseSchemas, { id: "WebhookTestResult" });

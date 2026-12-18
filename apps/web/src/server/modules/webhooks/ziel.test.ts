@@ -1,0 +1,84 @@
+import { lookup } from "node:dns/promises";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { empfaengerStarten, type Empfaenger } from "./test-empfaenger.ts";
+
+vi.mock("node:dns/promises", () => ({ lookup: vi.fn() }));
+
+/*
+ * Ziele der Webhooks (#3186): Link-Local (auch die Metadaten der Cloud) und unbestimmte Adressen sind gesperrt, auch als
+ * IPv4-mapped IPv6 und hinter einem Namen. Gesendet wird an die geprüfte Adresse, nicht an eine zweite Auflösung.
+ */
+describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => {
+  let webhooks: typeof import("./index.ts");
+  let senden: typeof import("./zustellen.ts").senden;
+  let sql: postgres.Sql;
+  let empfaenger: Empfaenger;
+  const actor = "test-user";
+
+  /** Namen, die der Test auflöst; alle anderen gibt es nicht */
+  const namen = (eintraege: Record<string, string>) =>
+    vi.mocked(lookup).mockImplementation((async (host: string) => {
+      const address = eintraege[host];
+      if (!address) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
+      return [{ address, family: address.includes(":") ? 6 : 4 }];
+    }) as unknown as typeof lookup);
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    process.env.HABEN_SCHEDULER = "off";
+    webhooks = await import("./index.ts");
+    webhooks.setAnstossenForTests(false);
+    ({ senden } = await import("./zustellen.ts"));
+    empfaenger = await empfaengerStarten();
+  }, 30_000);
+
+  afterAll(async () => {
+    await empfaenger.close();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate webhook_deliveries, webhooks, mcp_tokens, company cascade`;
+    await sql`insert into company (id, name, mcp_enabled) values (1, 'Testfirma', true)`;
+    empfaenger.received.length = 0;
+    namen({});
+  });
+
+  it("sendet nie an Link-Local oder unbestimmte Adressen, auch nicht als IPv4-mapped IPv6", async () => {
+    const { port } = new URL(empfaenger.url);
+    // 0.0.0.0 erreicht auf vielen Systemen den eigenen Rechner, hier den Empfänger
+    for (const url of [
+      `http://0.0.0.0:${port}/webhook`,
+      "http://169.254.169.254/latest/meta-data",
+      "http://[::ffff:169.254.169.254]/",
+      "http://[::ffff:a9fe:a9fe]/",
+      "http://[::]/",
+      "http://[fe80::1]/",
+    ]) {
+      expect.soft(await senden(url, "geheim", crypto.randomUUID(), "{}"), url).toMatchObject({ ok: false, httpStatus: null, error: "Gesperrte Adresse" });
+    }
+    expect(empfaenger.received).toHaveLength(0);
+  });
+
+  it("prüft einen Namen nach der Auflösung und sendet an die geprüfte Adresse, nicht an eine neue Auflösung", async () => {
+    const { port } = new URL(empfaenger.url);
+    namen({ "metadaten.example": "169.254.169.254", "n8n.example": "127.0.0.1" });
+    expect(await senden("http://metadaten.example/", "geheim", crypto.randomUUID(), "{}")).toMatchObject({ ok: false, error: "Gesperrte Adresse" });
+
+    // n8n.example kennt nur dieser Test; löste fetch den Namen selbst noch einmal auf, käme nichts an
+    expect(await senden(`http://n8n.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toEqual({ ok: true, httpStatus: 200 });
+    expect(empfaenger.received[0]!.headers.host).toBe(`n8n.example:${port}`);
+  });
+
+  it("lehnt eine gesperrte Adresse schon beim Anlegen ab, auch hinter einem Namen", async () => {
+    namen({ "metadaten.example": "169.254.169.254" });
+    for (const url of ["http://169.254.169.254/latest", "http://[::ffff:169.254.169.254]/", "http://0.0.0.0/", "http://metadaten.example/"]) {
+      await expect.soft(webhooks.createWebhook(actor, { url, events: ["rechnung.festgeschrieben"] }), url).rejects.toThrow("gesperrt");
+    }
+    expect(await sql`select 1 from webhooks`).toHaveLength(0);
+    // Das eigene Netz und Loopback bleiben erlaubt, etwa n8n im selben Docker-Netz
+    await webhooks.createWebhook(actor, { url: "http://10.0.0.5:5678/webhook", events: ["rechnung.festgeschrieben"] });
+    await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+  });
+});

@@ -130,6 +130,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/webhooks (Postgres)", () => 
     expect((await call(t, "POST", `/webhooks/${json.id}/test`, {})).json).toEqual({ ok: false, httpStatus: 500, error: "HTTP 500" });
   });
 
+  it("nennt im Testergebnis nur grobe Gründe, nichts über das Netz hinter Haben", async () => {
+    const t = await token(["webhooks:verwalten", "rechnungen:lesen"]);
+    const { json } = await call(t, "POST", "/webhooks", { url: "http://127.0.0.1:1/zu", events: ["rechnung.bezahlt"] });
+    expect((await call(t, "POST", `/webhooks/${json.id}/test`)).json).toEqual({ ok: false, httpStatus: null, error: "Nicht erreichbar" });
+
+    const gesperrt = await call(t, "POST", "/webhooks", { url: "http://169.254.169.254/latest/meta-data", events: ["rechnung.bezahlt"] });
+    expect(gesperrt.status).toBe(422);
+    expect(gesperrt.json.error.message).toContain("gesperrt");
+  });
+
   it("jede Ereignisart hat ihren Lesepfad in der API mit genau ihrem Leserecht", async () => {
     const { API_ROUTES } = await import("./routes.ts");
     const { TOKEN_SCOPES } = await import("../mcp/tokens.ts");

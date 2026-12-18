@@ -6,6 +6,7 @@ import { env } from "../../env.ts";
 import { currentTokenOwners } from "../../token-responsibility.ts";
 import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { signatur } from "./signatur.ts";
+import { hostOf, zielAufloesen } from "./ziel.ts";
 
 /*
  * Zusteller der Webhooks: holt fällige Zustellungen aus der Outbox, sendet sie signiert und plant Fehlschläge neu ein.
@@ -26,7 +27,10 @@ const TAKT_MS = 15_000;
 /** Erledigte Zustellungen bleiben so lange im Protokoll */
 const AUFBEWAHREN_TAGE = 30;
 
-export type Ergebnis = { ok: true; httpStatus: number } | { ok: false; httpStatus: number | null; error: string; aufgeben?: boolean };
+export type Ergebnis = { ok: true; httpStatus: number } | { ok: false; httpStatus: number | null; error: string; detail?: string; aufgeben?: boolean };
+
+/** Grund mit Ursache, für den Inhaber und das Protokoll */
+export const mitDetail = (ergebnis: { error: string; detail?: string }) => (ergebnis.detail ? `${ergebnis.error} (${ergebnis.detail})` : ergebnis.error);
 
 /** Adresse dieser Haben-Instanz ohne Schrägstrich am Ende */
 export const habenUrl = () => env().BETTER_AUTH_URL.replace(/\/$/, "");
@@ -37,26 +41,42 @@ export function nutzlast(type: WebhookEreignis, objectId: string, occurredAt: Da
   return JSON.stringify({ type, timestamp: occurredAt.toISOString(), data: { id: objectId, url } });
 }
 
+/**
+ * Sendet an die geprüfte Adresse des Hosts (ziel.ts), mit dem Namen im Host-Header und bei HTTPS für das Zertifikat. Der
+ * Grund eines Fehlschlags ist grob (`error`), für die REST-API; `detail` nennt die Ursache nur dem Inhaber und im Protokoll.
+ */
 export async function senden(url: string, secret: string, eventId: string, body: string): Promise<Ergebnis> {
+  const ziel = new URL(url);
+  const host = hostOf(ziel);
+  const aufgeloest = await zielAufloesen(host).catch((error: unknown) => ({ fehler: error instanceof Error ? error.message : String(error) }));
+  if ("fehler" in aufgeloest) return { ok: false, httpStatus: null, error: "Nicht erreichbar", detail: aufgeloest.fehler.slice(0, 200) };
+  if ("gesperrt" in aufgeloest)
+    return { ok: false, httpStatus: null, error: "Gesperrte Adresse", detail: `${aufgeloest.gesperrt} ist Link-Local oder unbestimmt` };
+  const an = new URL(url);
+  an.hostname = aufgeloest.adresse.includes(":") ? `[${aufgeloest.adresse}]` : aufgeloest.adresse;
   const zeitstempel = Math.floor(Date.now() / 1000);
-  const response = await fetch(url, {
+  const response = await fetch(an, {
     method: "POST",
     body,
     redirect: "manual",
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: {
+      host: ziel.host,
       "content-type": "application/json",
       "user-agent": "Haben-Webhooks",
       "webhook-id": eventId,
       "webhook-timestamp": String(zeitstempel),
       "webhook-signature": signatur(secret, eventId, zeitstempel, body),
     },
-  }).catch((error: unknown) => error);
+    // Option von Bun: das Zertifikat gilt für den Namen, nicht für die Adresse
+    ...(host === aufgeloest.adresse ? {} : { tls: { serverName: host } }),
+  } as RequestInit).catch((error: unknown) => error);
   if (!(response instanceof Response)) {
-    const zeit = response instanceof Error && response.name === "TimeoutError";
+    if (response instanceof Error && response.name === "TimeoutError")
+      return { ok: false, httpStatus: null, error: "Zeitüberschreitung", detail: `keine Antwort nach ${TIMEOUT_MS / 1000} Sekunden` };
     const ursache =
       response instanceof Error && response.cause instanceof Error ? response.cause.message : response instanceof Error ? response.message : String(response);
-    return { ok: false, httpStatus: null, error: zeit ? `Keine Antwort nach ${TIMEOUT_MS / 1000} Sekunden` : `Nicht erreichbar (${ursache.slice(0, 200)})` };
+    return { ok: false, httpStatus: null, error: "Nicht erreichbar", detail: ursache.slice(0, 200) };
   }
   // Die Antwort zählt nur mit ihrem Status; ihr Inhalt kann Geheimnisse oder Daten des Empfängers enthalten
   await response.body?.cancel().catch(() => {});
@@ -150,7 +170,7 @@ async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<vo
         status: aufgeben ? "aufgegeben" : "offen",
         attempts: versuche,
         httpStatus: ergebnis.httpStatus,
-        error: ergebnis.error.slice(0, 500),
+        error: mitDetail(ergebnis).slice(0, 500),
         nextAttemptAt: aufgeben ? jetzt : new Date(jetzt.getTime() + naechster * 1000),
         claimedUntil: null,
       })

@@ -65,7 +65,7 @@ function echt(secret, headers, body) {
 - Während eines Updates von Haben warten die Zustellungen und gehen danach hinaus.
 - Ein Webhook gehört zur Adresse, unter der Haben beim Anlegen lief. Eine Kopie unter einer anderen Adresse, etwa eine Testinstanz aus dem Backup, stellt nichts zu; die Karte zeigt dann **Andere Adresse**. Ziehst du Haben auf eine neue Adresse um, setzt **Fortsetzen** jeden Webhook dort wieder in Gang. Über die API steht dann `deliverable: false`; ein Werkzeug legt seinen Webhook neu an.
 - An einen Webhook sendet Haben in der Reihenfolge, in der die Ereignisse passiert sind; nach einem Fehlschlag kann ein späteres Ereignis vor der Wiederholung ankommen. Laufen mehrere Instanzen von Haben auf einer Datenbank, gilt die Reihenfolge nicht. `timestamp` nennt, wann das Ereignis passiert ist.
-- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz. Über das Internet nimm HTTPS: Mit HTTP kann jeder auf dem Weg die Ereignisse mitlesen.
+- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz, oder auf demselben Rechner. Gesperrt sind Link-Local-Adressen wie `169.254.169.254` (die Metadaten eines Cloud-Servers) und unbestimmte wie `0.0.0.0`, auch hinter einem Namen: Haben prüft die Adresse beim Anlegen und vor jedem Senden und sendet an die geprüfte. Über das Internet nimm HTTPS: Mit HTTP kann jeder auf dem Weg die Ereignisse mitlesen.
 - **Letzte Zustellungen** in den Einstellungen zeigt die letzten 50 Zustellungen, höchstens 30 Tage zurück: was wann an welchen Webhook ging, ohne Inhalte.
 
 ## Webhooks über die API
@@ -77,7 +77,7 @@ Ein Werkzeug wie ein n8n-Trigger legt seinen Webhook selbst an und löscht ihn w
 | `POST /webhooks` | anlegen mit `url`, `events` und optional `description`; die Antwort enthält einmalig `secret` |
 | `GET /webhooks`, `GET /webhooks/{id}` | eigene Webhooks lesen, ohne Secret; `deliverable` sagt, ob Haben gerade an ihn sendet |
 | `DELETE /webhooks/{id}` | löschen; offene Zustellungen verfallen |
-| `POST /webhooks/{id}/test` | ohne Body: ein Ereignis `webhook.test` sofort senden, ohne Wiederholung; `data` nennt nur die `id` des Webhooks, ohne `url`. Die Antwort nennt `ok`, `httpStatus` und `error` |
+| `POST /webhooks/{id}/test` | ohne Body: ein Ereignis `webhook.test` sofort senden, ohne Wiederholung; `data` nennt nur die `id` des Webhooks, ohne `url`. Die Antwort nennt `ok`, `httpStatus` und `error`, einen groben Grund: `Zeitüberschreitung`, `Nicht erreichbar`, `Gesperrte Adresse` oder den HTTP-Status. Die Ursache zeigt nur die Karte in den Einstellungen |
 
 Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat, und legt höchstens 50 an. In den Einstellungen stehen sie mit dem Namen des Tokens. Kommt die Antwort auf `POST /webhooks` nicht an, ist der Webhook womöglich trotzdem angelegt, sein Secret aber verloren: Lies `GET /webhooks` und lösche Webhooks mit derselben `url`, deren `id` du nicht kennst.
 

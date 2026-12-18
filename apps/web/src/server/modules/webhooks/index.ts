@@ -21,4 +21,4 @@ export {
   type WebhookOut,
 } from "./einstellungen.ts";
 export { melden } from "./ereignisse.ts";
-export { aufraeumen, setAnstossenForTests, WEBHOOK_ACTOR, zustellen, zustellerStarten } from "./zustellen.ts";
+export { aufraeumen, mitDetail, setAnstossenForTests, WEBHOOK_ACTOR, zustellen, zustellerStarten } from "./zustellen.ts";

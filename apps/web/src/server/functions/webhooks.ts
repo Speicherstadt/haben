@@ -6,6 +6,7 @@ import {
   EREIGNIS_ARTEN,
   listWebhooks,
   mitAufgegebenen,
+  mitDetail,
   retryWebhook,
   setWebhookEnabled,
   testWebhook,
@@ -57,12 +58,15 @@ export const retryWebhookFn = createServerFn({ method: "POST" })
   .validator(id)
   .handler(async ({ data, context }) => ({ erneut: await retryWebhook(context.user.id, data.id) }));
 
-/** Testereignis sofort senden; das Ergebnis zeigt die Karte, ins Protokoll geht es nicht */
+/**
+ * Testereignis sofort senden; das Ergebnis zeigt die Karte, ins Protokoll geht es nicht. Mit Ursache, anders als die REST-API:
+ * Hier fragt nur der Inhaber, der den Server betreibt und sie zur Fehlersuche braucht.
+ */
 export const testWebhookFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(id)
   .handler(async ({ data }) => {
     const ergebnis = await testWebhook(data.id);
     if (!ergebnis) return { ok: false, text: "Webhook nicht gefunden." };
-    return ergebnis.ok ? { ok: true, text: `Zugestellt (HTTP ${ergebnis.httpStatus}).` } : { ok: false, text: `Nicht zugestellt: ${ergebnis.error}` };
+    return ergebnis.ok ? { ok: true, text: `Zugestellt (HTTP ${ergebnis.httpStatus}).` } : { ok: false, text: `Nicht zugestellt: ${mitDetail(ergebnis)}` };
   });

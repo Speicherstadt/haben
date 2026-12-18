@@ -72,7 +72,10 @@ export const WEBHOOK_ROUTES: ApiRoute[] = [
     description: `Das Secret für die Signatur steht nur in dieser Antwort. ${SIGNATUR} Schlägt die Zustellung fehl, versucht Haben es gut 31 Stunden lang erneut.`,
     requestBody: "WebhookCreate",
     responses: { 201: { schema: "WebhookCreated", description: "Angelegt; Location zeigt auf den Webhook" } },
-    errors: { 403: "Dem Token fehlt das Leserecht für ein gewähltes Ereignis", 422: "Schon 50 Webhooks angelegt" },
+    errors: {
+      403: "Dem Token fehlt das Leserecht für ein gewähltes Ereignis",
+      422: "Schon 50 Webhooks angelegt oder die Adresse ist gesperrt (Link-Local, unbestimmt)",
+    },
     handler: createWebhookHandler,
   },
   {
