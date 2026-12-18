@@ -89,7 +89,7 @@ Optional und statt Anthropic. Haben spricht jeden Dienst an, der die OpenAI-Schn
 - **Selbst betrieben:** etwa mit [Ollama](https://docs.ollama.com/api/openai-compatibility), LM Studio, vLLM oder Docker Model Runner (`docker model run`). Ein schon laufender Dienst genügt; einen Modell-Container bringt Haben nicht mit.
 - **In der Cloud:** etwa [OpenRouter](https://openrouter.ai/docs/quickstart), OpenAI oder ein anderer Anbieter mit OpenAI-kompatibler API.
 
-Das Modell muss Bilder lesen können (Vision-Modell, z. B. aus der Qwen-VL-Familie wie `qwen2.5vl`). Ein reines Textmodell oder reine Texterkennung (OCR) genügt nicht: Haben braucht die Belegfelder, nicht nur den Text.
+Für die Standardeinstellung brauchst du ein Vision-Modell wie `qwen2.5vl`. Für PDFs mit auslesbarer Textschicht kannst du mit `EXTRACTION_INPUT=text` auch ein reines Textmodell verwenden. Reine Texterkennung (OCR) reicht zum Ausfüllen der Belegfelder nicht aus.
 
 ```sh
 # .env (Compose) bzw. haben.env (Quadlets)
@@ -108,7 +108,7 @@ EXTRACTION_API_KEY=sk-or-…                      # Quadlets: als Secret haben-e
 Was dabei passiert:
 
 - **Nur dieser Dienst.** Ist `EXTRACTION_BASE_URL` gesetzt, gehen Belege ausschließlich an diese Adresse, auch wenn zusätzlich `ANTHROPIC_API_KEY` gesetzt ist. Ist der Dienst nicht erreichbar, zu langsam oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nie auf Anthropic oder einen anderen Anbieter aus. Leitet der Dienst auf eine andere Adresse um (HTTP 3xx), folgt Haben dem nicht und meldet es am Beleg.
-- **Fotos und PDFs.** Fotos gehen als Bild an den Dienst, PDFs als Seitenbilder (höchstens `EXTRACTION_MAX_PAGES`, Standard 4) und, wenn sie eine Textschicht haben, mit dem Text; für ein reines Textmodell nur den Text mit `EXTRACTION_INPUT=text` ([KI-Auslesung](belege.md#ki-auslesung)).
+- **Fotos und PDFs.** Standardmäßig sendet Haben Fotos als Bild. Bei PDFs kommt auch [Text von Seiten jenseits der Bildgrenze](belege.md#ki-auslesung) mit. Für längere Scans kannst du die Bildgrenze mit `EXTRACTION_MAX_PAGES` erhöhen. Im Textmodus meldet Haben bei Fotos und PDFs ohne auslesbare Textschicht einen Fehler am Beleg und sendet nichts.
 - **Daten.** Bei einem selbst betriebenen Modell verlässt der Beleg deinen Server nicht; bei einem Dienst in der Cloud liest ihn dieser Anbieter und, bei Vermittlern wie OpenRouter, der Anbieter des Modells. Was sie speichern oder zum Training nutzen, regeln deren Bedingungen, nicht Haben. Anfragen an OpenRouter [ordnet Haben öffentlich dem Projekt zu](https://openrouter.ai/docs/app-attribution), mit `https://haben.app` als Adresse, nicht der deiner Instanz.
 - **Antwortformat.** Das Modell soll strukturiert nach einem JSON-Schema antworten; Ollama, LM Studio und vLLM können das, bei Cloud-Diensten hängt es vom Modell ab. Haben prüft Beträge, Daten und Summen der Antwort wie bei Claude.
 - **Authentifizierung.** Ohne `EXTRACTION_API_KEY` schickt Haben keinen Schlüssel. Verlangt der Dienst einen (jeder Cloud-Dienst wie OpenRouter, vLLM mit `--api-key`, ein Proxy davor), setze ihn; bei den Quadlets als Secret `haben-extraction-key` (Zeile in `haben-app.container` einkommentieren). Er steht nirgends in der Oberfläche oder im Log.
@@ -142,7 +142,7 @@ docker compose exec app bun -e 'fetch(process.env.EXTRACTION_BASE_URL + "/models
 # Quadlets: podman exec haben-app bun -e '…'
 ```
 
-Danach zeigt **Einstellungen › KI-Assistenten und API** „Eigener Dienst (OpenAI-kompatibel)“ mit dem Modell. Lade einen Beleg als Foto hoch: Er zeigt „Wartet auf Auslesung“ oder „Wird ausgelesen“ und danach die Felder oder den Fehler.
+Danach zeigt **Einstellungen › KI-Assistenten und API** „Eigener Dienst (OpenAI-kompatibel)“ mit dem Modell. Lade zum Test ein PDF mit Textschicht und ohne eingebettete E-Rechnung hoch. Der Beleg zeigt „Wartet auf Auslesung“ oder „Wird ausgelesen“ und danach die Felder oder den Fehler.
 
 ### Beispiel: Ollama als eigener Container
 

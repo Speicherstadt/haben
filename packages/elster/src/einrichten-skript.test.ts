@@ -1,6 +1,7 @@
 /**
- * deploy/eric-x86_64/einrichten.sh mit nachgebautem docker und QEMU: Der Pull des amd64-Images darf den lokalen Tag
- * der App nicht umbiegen, sonst startete die App auf arm64 danach das amd64-Image (#427).
+ * deploy/eric-x86_64/einrichten.sh mit nachgebautem docker, QEMU und ldd: Der Pull des amd64-Images darf den lokalen Tag
+ * der App nicht umbiegen, sonst startete die App auf arm64 danach das amd64-Image (#427). ldd gibt es nur unter Linux;
+ * der Nachbau antwortet wie dort, damit die Tests auch auf macOS laufen (#3393).
  */
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +31,11 @@ const FAKE_QEMU = `#!/bin/sh
 echo "qemu-x86_64 version 9.2.0"
 `;
 
+/** ldd-Ersatz: ohne $FAKE_STATE/ldd wie ldd (glibc) für ein statisch gebautes Programm, sonst mit dessen Inhalt */
+const FAKE_LDD = `#!/bin/sh
+if [ -f "$FAKE_STATE/ldd" ]; then cat "$FAKE_STATE/ldd"; else echo "	not a dynamic executable" >&2; exit 1; fi
+`;
+
 let dir: string;
 
 function einrichten(): { status: number | null; stderr: string } {
@@ -43,10 +49,10 @@ function einrichten(): { status: number | null; stderr: string } {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "haben-einrichten-"));
   mkdirSync(join(dir, "bin"));
-  writeFileSync(join(dir, "bin", "docker"), FAKE_DOCKER);
-  writeFileSync(join(dir, "bin", "qemu-x86_64"), FAKE_QEMU);
-  chmodSync(join(dir, "bin", "docker"), 0o755);
-  chmodSync(join(dir, "bin", "qemu-x86_64"), 0o755);
+  for (const [name, skript] of Object.entries({ docker: FAKE_DOCKER, "qemu-x86_64": FAKE_QEMU, ldd: FAKE_LDD })) {
+    writeFileSync(join(dir, "bin", name), skript);
+    chmodSync(join(dir, "bin", name), 0o755);
+  }
   const root = join(dir, "rootfs");
   mkdirSync(join(root, "usr/local/bin"), { recursive: true });
   mkdirSync(join(root, "app/packages/elster/src"), { recursive: true });
@@ -76,5 +82,27 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     expect(status).toBe(0);
     expect(existsSync(join(dir, "tag"))).toBe(false);
     expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
+  });
+
+  it("nimmt ein QEMU an, für das ldd „statically linked“ meldet (static-pie)", () => {
+    writeFileSync(join(dir, "ldd"), "\tstatically linked\n");
+
+    const { status, stderr } = einrichten();
+
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
+  });
+
+  it("bricht vor dem Pull ab, wenn QEMU an Bibliotheken des Hosts hängt", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    writeFileSync(join(dir, "ldd"), "\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff8a1b0000)\n");
+
+    const { status, stderr } = einrichten();
+
+    expect(status).toBe(1);
+    expect(stderr).toContain("ist nicht statisch gebaut und liefe im Container nicht");
+    expect(readFileSync(join(dir, "tag"), "utf8")).toBe("sha256:arm64");
+    expect(existsSync(join(dir, "ziel"))).toBe(false);
   });
 });

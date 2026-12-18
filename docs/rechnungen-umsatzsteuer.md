@@ -15,7 +15,7 @@ Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich
 
 | Behandlung | Wann | Hinweis auf der Rechnung (Standard) |
 | --- | --- | --- |
-| Inland: Regulär (19 %, 7 % oder 0 %) | Normalfall | – |
+| Inland: Regulär (19 %, 7 % oder 0 %) | Normalfall; 0 % nur für Solarmodule, für den Betrieb wesentliche Komponenten und Speicher samt Installation an den Betreiber einer Photovoltaikanlage auf oder nahe einer Wohnung oder einem Gebäude für dem Gemeinwohl dienende Tätigkeiten; bis 30 kW (peak) im Marktstammdatenregister gilt das als erfüllt ([§ 12 Abs. 3 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html), [UStAE 12.18](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=44#page=494)); Kz 87 | – |
 | EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge) | Dienstleistung oder Nutzungsrecht (sonstige Leistung, § 3 Abs. 9 UStG) an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land (§ 3a Abs. 2 UStG) | Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge, Art. 196 MwStSystRL). |
 | Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge) | Bauleistung ([§ 13b Abs. 2 Nr. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)) an einen Unternehmer, der selbst nachhaltig Bauleistungen erbringt; Nachweis ist die Bescheinigung USt 1 TG seines Finanzamts (§ 13b Abs. 5 Satz 2 UStG; Hinweis nach § 14a Abs. 5 UStG) | Steuerschuldnerschaft des Leistungsempfängers. |
 | Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer | Sonstige Leistung (§ 3 Abs. 9 UStG) mit Leistungsort im Drittland (§ 3a UStG), im Inland nicht steuerbar | Im Inland nicht steuerbare Leistung (Leistungsort im Drittland). |
@@ -108,7 +108,7 @@ Beispiel: bereits erbrachte Leistung, Rechnung über 1.000,00 € netto zu 19 %.
 | 8400 Erlöse 19 % | 4400 Erlöse 19 % | | 1.000,00 |
 | 1766 USt nicht fällig 19 % | 3816 USt nicht fällig 19 % | | 190,00 |
 
-Für 7 % gelten die Konten 8300/1771/1761 (SKR03) bzw. 4300/3801/3811 (SKR04), für regulär besteuerte Umsätze zu 0 % das Erlöskonto 8200 bzw. 4200 ohne Steuerzeile. Storno und Rechnungskorrektur haben negative Beträge; dabei tauschen Soll und Haben die Seiten.
+Für 7 % gelten die Konten 8300/1771/1761 (SKR03) bzw. 4300/3801/3811 (SKR04), für regulär besteuerte Umsätze zu 0 % das Erlöskonto 8290 bzw. 4290 „Erlöse 0 % USt“ ohne Steuerzeile, mit dem Steuerschlüssel `USt0` (Kz 87). Rechnungen zu 0 %, die schon auf 8200 bzw. 4200 mit `frei` stehen, bleiben so; ihr Storno und ihre Korrektur buchen auf 8290 bzw. 4290 mit `USt0`. Storno und Rechnungskorrektur haben negative Beträge; dabei tauschen Soll und Haben die Seiten.
 
 Rechnungen ohne Steuerausweis gehen ohne Steuerzeile auf eigene Erlöskonten:
 
