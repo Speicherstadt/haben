@@ -145,6 +145,7 @@ export function advanceBalancePlan(
   const accounts = ACCOUNTS[kontenrahmen];
   const revenueAccounts = new Set<string>([
     ...Object.values(accounts.erloese),
+    accounts.erloeseNullsatz,
     ...Object.values(accounts.erloeseSonder),
     // Verkauf einer Anlage (#2022): vor der Leistung ebenso erhaltene Anzahlung
     ...Object.values(ASSET_ACCOUNTS[kontenrahmen].verkauf),

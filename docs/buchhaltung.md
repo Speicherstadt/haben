@@ -94,7 +94,7 @@ Voranmeldung und EÜR rechnen aus dem Journal. Statt sie ein zweites Mal aus Rec
 | Prüfung | Verglichen wird |
 | --- | --- |
 | Umsatzsteuer-Verprobung, je Monat | Je Buchung die Steuer auf den Steuerkonten gegen Bemessungsgrundlage mal Satz aus Konto und [Steuerschlüssel](#steuerschlüssel-und-kennzahlen) für Umsatz-, Erwerb- und Vorsteuer je Satz (die Umsatzsteuer bei Ist erst mit der Zahlung). Ein Cent je Satz und Buchung gilt als Rundung. Bei anteiligem Vorsteuerabzug ([§ 15 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)) darf die Vorsteuer nur nicht höher sein als Bemessungsgrundlage mal Satz, wenn die nicht abziehbaren Anteile die Lücke zur vollen Vorsteuer genau füllen. Weicht die Vorsteuer eines Belegs ab, rundet meist der Lieferant je Position: ein Hinweis zum Prüfen (abziehbar ist nur die geschuldete Steuer, UStAE 15.2 Abs. 1), keine Abweichung. |
-| Gesendete Voranmeldungen | Je Zeitraum die zuletzt gesendete Anmeldung (auch eine Berichtigung) gegen die Rechnung aus dem Journal, je Kennzahl außer [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86), die schon in Kz 81 und 86 steckt; bei von Hand überschriebenen Werten die beim Speichern berechneten; bei einem Vermerk mit Rundung Kz 83 ohne sie ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). So fällt auf, wenn eine Buchung oder eine neue Version von Haben einen angemeldeten Zeitraum still verändert. Ältere Anmeldungen vergleicht der Abgleich so, wie Haben sie damals berechnet hat (etwa Kz 48 ohne die Umsätze als Kleinunternehmer). |
+| Gesendete Voranmeldungen | Je Zeitraum die zuletzt gesendete Anmeldung (auch eine Berichtigung) gegen die Rechnung aus dem Journal, je Kennzahl außer [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86), die schon in Kz 81, 86 und 87 steckt; bei von Hand überschriebenen Werten die beim Speichern berechneten; bei einem Vermerk mit Rundung Kz 83 ohne sie ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). So fällt auf, wenn eine Buchung oder eine neue Version von Haben einen angemeldeten Zeitraum still verändert. Ältere Anmeldungen vergleicht der Abgleich so, wie Haben sie damals berechnet hat (etwa Kz 48 ohne die Umsätze als Kleinunternehmer). |
 | Übermittelte und vermerkte Jahreserklärungen | Je über Haben übermittelter Umsatzsteuererklärung und Anlage EÜR jede übermittelte Zahl gegen die Rechnung aus dem Journal, ohne Vorauszahlungen und Abschlusszahlung (sie kommen aus den Voranmeldungen); bei einer [vermerkten](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) jede beim Vermerk gerechnete Zahl, bei älteren Vermerken nur Gewinn bzw. Steuer. So fällt auch eine Änderung an EÜR-Zeilen auf, die keine Voranmeldung berühren. |
 | Gesendete ZM | Je Quartal mit gesendeter oder [vermerkter](umsatzsteuer.md#außerhalb-von-haben-abgegeben) [Zusammenfassender Meldung](umsatzsteuer.md#zusammenfassende-meldung) der Stand beim BZSt nach dem Vermerk und allen Meldungen gegen Kz 21 (sonstige Leistungen) und Kz 41 (Lieferungen) des Quartals aus dem Journal, in vollen Euro; bis zu einem Euro je Zeile und Voranmeldung ist Rundung. Die ZM rechnet aus den Rechnungen; eine Lieferung, die dort nicht oder falsch steht, ist steuerpflichtig ([§ 4 Nr. 1 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__4.html), Anleitung zur Voranmeldung, Zeile 19). |
 | Rechnung gegen Buchung | Je festgeschriebener Rechnung Netto und Umsatzsteuer laut Rechnung gegen die Erlös- und Steuerzeilen ihrer Buchung |
@@ -204,6 +204,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Verbindlichkeiten aus Lieferungen und Leistungen | 1600 | 3300 |
 | Erlöse 19 % USt | 8400 | 4400 |
 | Erlöse 7 % USt | 8300 | 4300 |
+| Erlöse 0 % USt (Photovoltaik, § 12 Abs. 3 UStG) | 8290 | 4290 |
 | Erlöse (ohne USt) | 8200 | 4200 |
 | Erlöse aus im anderen EU-Land steuerpflichtigen sonstigen Leistungen (Reverse Charge) | 8336 | 4336 |
 | Erlöse aus Leistungen, für die der Leistungsempfänger die Steuer nach § 13b UStG schuldet (Bauleistung im Inland) | 8337 | 4337 |
@@ -399,7 +400,8 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | --- | --- | --- | --- |
 | `USt19` | 19 % | 81 | Umsatzsteuer 19 % |
 | `USt7` | 7 % | 86 | Umsatzsteuer 7 % |
-| `frei` | 0 % | – | Ohne Umsatzsteuer (regulär besteuert) |
+| `USt0` | 0 % | 87 | Photovoltaik nach § 12 Abs. 3 UStG, regulär besteuerte Rechnung zu 0 % |
+| `frei` | 0 % | – | Ohne Umsatzsteuer und ohne Kennzahl: freie Buchung, übernommene und ältere Rechnungen |
 | `RC` | 0 % | 21 | Reverse Charge, Leistung im EU-Ausland |
 | `RC13bBau` | 0 % | 60 | Bauleistung im Inland als Leistender, Kunde schuldet die Steuer (§ 13b Abs. 2 Nr. 4 UStG) |
 | `Drittland` | 0 % | 45 | Nicht steuerbar, Leistungsort im Drittland |
@@ -423,7 +425,7 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 
 Diese Zuordnung ergibt die Kennzahlen der Voranmeldung. Was die einzelnen Vorgänge beitragen und wie Kz 83 entsteht, steht unter [Wie die Kennzahlen entstehen](umsatzsteuer.md#wie-die-kennzahlen-entstehen) und [Rundung und Kz 83](umsatzsteuer.md#rundung-und-kz-83).
 
-Regulär besteuerte Umsätze zu 0 % (Schlüssel `frei`) meldet Haben nicht; die Vorprüfung weist darauf hin, damit sie an der Rechnung als Reverse Charge, Drittland oder steuerfrei eingestellt werden können, falls das zutrifft.
+Umsätze zu 0 % mit dem Schlüssel `frei` meldet Haben nicht; die Vorprüfung weist darauf hin ([Kz 87](umsatzsteuer.md#umsatzsteuer-kz-81-und-86)).
 
 ## Die Seite „Buchungen“
 

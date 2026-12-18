@@ -17,8 +17,10 @@ const IMPORT_TAX_TREATMENTS: Record<string, TaxTreatment> = {
  * einer in Haben geschriebenen Rechnung. Zuordnung wie in legacy-vat.ts (TAX_TYPES): Ausfuhr Kz 43, Leistung ins
  * Drittland Kz 45, innergemeinschaftliche Lieferung Kz 41, sonstige Leistung im EU-Ausland nach § 13b UStG Kz 21,
  * Bauleistung im Inland nach § 13b Abs. 5 UStG Kz 60 (#1934).
- * Für Photovoltaik zum Nullsteuersatz (Kz 87) und OSS hat Haben keine Behandlung: Solche
- * Rechnungen werden nicht übernommen, statt als regulär. Lexoffice und sevDesk bleiben wie bisher regulär.
+ * Photovoltaik zum Nullsteuersatz (Kz 87) meldet Haben bei übernommenen Rechnungen nicht: Dort bleibt 0 % ohne Kennzahl,
+ * weil Lexoffice und sevDesk mit 0 % auch Kleinunternehmer und steuerfreie Umsätze meinen (zeilenZurRechnung, #3407). Für OSS
+ * hat Haben keine Behandlung. Solche Rechnungen werden nicht übernommen, statt als regulär. Lexoffice und sevDesk bleiben wie
+ * bisher regulär.
  * Ergebnis: die Behandlung oder der Grund, warum die Rechnung nicht übernommen wird.
  */
 export function importedTaxTreatment(voucher: {

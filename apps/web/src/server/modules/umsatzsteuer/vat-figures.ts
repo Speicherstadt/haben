@@ -42,6 +42,8 @@ export interface RevenueSource {
   rate: number;
   base: Cents;
   tax: Cents;
+  /** Zu 0 %: Die Buchung trägt den Schlüssel „frei“ (übernommene oder vor #3407 gebuchte Rechnung), ohne Kennzahl statt Kz 87 */
+  ohneKennzahl?: boolean;
 }
 
 export interface InputTaxSource {
@@ -81,6 +83,8 @@ export interface VatFigures {
   tax81: Cents;
   kz86: Cents;
   tax86: Cents;
+  /** Umsätze zu 0 % nach § 12 Abs. 3 UStG (Photovoltaik, #3407), ohne Steuer */
+  kz87: Cents;
   /** Reverse Charge im EU-Ausland, nicht steuerbar (Drittland), steuerfrei ohne Vorsteuerabzug */
   kz21: Cents;
   kz45: Cents;
@@ -111,9 +115,12 @@ export interface VatFigures {
    */
   kz48Kleinunternehmer: Cents;
   kleinunternehmerUmsaetze: RevenueSource[];
-  /** Minderung der Bemessungsgrundlage bei Uneinbringlichkeit (Forderungsausfall bei Soll), in Kz 81/86 schon enthalten */
+  /** Minderung der Bemessungsgrundlage bei Uneinbringlichkeit (Forderungsausfall bei Soll), in Kz 81, 86 und 87 schon enthalten */
   kz50: Cents;
-  /** Regulär besteuerte Umsätze zu 0 %, die in dieser Voranmeldung nicht gemeldet werden */
+  /**
+   * Umsätze zu 0 % ohne Kennzahl, die diese Voranmeldung nicht meldet: freie Buchungen mit Schlüssel „frei“, Rechnungen aus
+   * der Vorgänger-Buchhaltung und Rechnungen, die vor #3407 festgeschrieben wurden
+   */
   steuerfrei: Cents;
   revenue: RevenueSource[];
   inputTax: InputTaxSource[];
@@ -183,7 +190,7 @@ export async function computeVatFigures(period: VatPeriod, q: Db | Tx = db, cont
 export interface PreflightIssue {
   tone: "warn" | "info";
   text: string;
-  link: "/bank" | "/belege" | "/rechnungen" | "/konten";
+  link: "/bank" | "/belege" | "/rechnungen" | "/konten" | "/buchungen";
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";
 }
@@ -220,8 +227,8 @@ export async function preflight(period: VatPeriod, figures: VatFigures): Promise
   if (figures.steuerfrei !== 0) {
     issues.push({
       tone: "warn",
-      text: "Im Zeitraum gibt es regulär besteuerte Umsätze zu 0 %. Haben meldet sie nicht; ist es Reverse Charge, Drittland oder steuerfrei, stelle das an der Rechnung ein.",
-      link: "/rechnungen",
+      text: "Im Zeitraum gibt es Umsätze zu 0 % ohne Kennzahl: eine freie Buchung mit dem Schlüssel „frei“ oder eine ältere oder übernommene Rechnung. Haben meldet sie nicht; gehören sie in eine Kennzahl, etwa Photovoltaik in Kz 87, trag sie unter „Werte von Hand ändern“ ein.",
+      link: "/buchungen",
     });
   }
   return issues;

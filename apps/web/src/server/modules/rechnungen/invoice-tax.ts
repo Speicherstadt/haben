@@ -4,8 +4,10 @@ import {
   isEinzelunternehmen,
   kalenderjahr,
   meldetagIgLieferung,
+  nullsatzOhneKennzahl,
   STEUERFREI_NACH_LEISTUNG,
   type Rechtsform,
+  type TaxCode,
   type Versteuerung,
 } from "@haben/core";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -266,6 +268,14 @@ export const invoicePostingMode = (invoice: Reference, q: Db | Tx = db) => invoi
 export const invoicePaymentPostingMode = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).paymentPostingMode(invoice);
 export const invoiceVatDate = (invoice: Invoice, q: Db | Tx = db) => invoiceTaxReader(q).date(invoice);
 export const managedAdvance = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).managedAdvance(invoice);
+
+/**
+ * Zeilen einer Zahlung, Ausbuchung oder Kursdifferenz zu einer Rechnung: Bei einer Rechnung aus der Vorgänger-Buchhaltung
+ * (Lexoffice, sevDesk, Datenimport) bleibt 0 % ohne Kennzahl statt Kz 87 (nullsatzOhneKennzahl, #3407).
+ */
+export function zeilenZurRechnung<L extends { taxCode: TaxCode | null }>(invoice: Pick<Invoice, "lexofficeVoucherId">, lines: L[]): L[] {
+  return invoice.lexofficeVoucherId === null ? lines : nullsatzOhneKennzahl(lines);
+}
 
 /** Verfahren einer Rechnung für advancePaymentDateProblem: Versteuerung ihres Steuerjahres und Rechtsform der Firma. */
 export async function paymentProcedure(invoice: Reference, q: Db | Tx = db): Promise<{ versteuerung: Versteuerung; kapitalgesellschaft: boolean }> {

@@ -132,6 +132,7 @@ Erlös und Aufwand stehen schon in den alten Büchern. Haben bucht deshalb gegen
 | --- | --- |
 | Rechnung, Ist-Versteuerung | Noch nicht angemeldet; fällig mit dem Zahlungseingang in Haben, in der Voranmeldung des Zahlungsmonats |
 | Rechnung, Soll-Versteuerung | Schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
+| Rechnung zu 0 % | Ohne Kennzahl, auch mit der Zahlung bei Ist: Alte Programme unterscheiden 0 % nach § 12 Abs. 3 UStG (Photovoltaik, Kz 87) nicht immer von steuerfreien Umsätzen und Kleinunternehmern. Gehört sie in Kz 87, trägst du sie in der Voranmeldung unter [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern) ein |
 | Eingangsbeleg | Vorsteuer schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
 | Eingangsbeleg als Kleinunternehmer oder [ohne Vorsteuerabzug](belege.md#ohne-vorsteuerabzug) | Keine Vorsteuer ([§ 15 Abs. 2 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html), als Kleinunternehmer mit [§ 19 Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); die Zahlung zählt in der EÜR brutto in der Kategorie des Belegs |
 | Eingangsbeleg mit [nicht abziehbaren Geschenken](belege.md#kategorien) | Keine Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)); die Zahlung zählt in der EÜR brutto in der Spalte „nicht abziehbar“. Hat das alte Programm die Vorsteuer abgezogen, korrigierst du dort |
