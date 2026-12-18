@@ -59,7 +59,14 @@ export function DocumentForm({
     <form ref={form} id="beleg-form" className="stack" onSubmit={onSave} noValidate>
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
-      <BelegHinweise data={data} locked={f.locked} running={f.running} busy={f.busy} onGutschrift={aktionen.gutschriftNow} />
+      <BelegHinweise
+        data={data}
+        locked={f.locked}
+        running={f.running}
+        inhaber={inhaber}
+        gesperrt={f.busy || f.running}
+        onGutschrift={aktionen.gutschrift.oeffnen}
+      />
       {/* Vorlagegrundlage (#3298): Kette zur Vorlage oder Ablage samt Rückgängig */}
       <VorlageHinweise data={data} inhaber={inhaber} busy={f.busy} onRueckgaengig={() => aktionen.zuruecknehmenNow()} />
       {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
@@ -182,6 +189,19 @@ export function DocumentForm({
           )}
         </Field>
       </ConfirmDialog>
+      <ConfirmDialog
+        open={aktionen.gutschrift.offen}
+        title="Als Gutschrift übernehmen?"
+        confirmLabel="Übernehmen"
+        onConfirm={() => {
+          aktionen.gutschrift.now();
+        }}
+        onClose={aktionen.gutschrift.schliessen}
+      >
+        <p>
+          Der Beleg bleibt als Original erhalten. Die Datei geht als wartende Ausgangsrechnung nach Rechnungen; dort prüfst du die Angaben und übernimmst sie.
+        </p>
+      </ConfirmDialog>
     </form>
   );
 }
@@ -191,17 +211,20 @@ function BelegHinweise({
   data,
   locked,
   running,
-  busy,
+  inhaber,
+  gesperrt,
   onGutschrift,
 }: {
   data: Detail;
   locked: boolean;
   running: boolean;
-  busy: boolean;
+  inhaber: boolean;
+  /** Gesperrt wie der Menüpunkt: während Speichern, Buchen oder Auslesen */
+  gesperrt: boolean;
   onGutschrift: () => void;
 }) {
   const doc = data.document;
-  // Erhaltene Gutschrift (#2584): Der Hinweis bietet die Übernahme als Ausgangsrechnung direkt an
+  // Erhaltene Gutschrift (#2584): Der Hinweis bietet die Übernahme als Ausgangsrechnung direkt an; nur der Inhaber handelt
   const gutschrift = data.gutschrift && doc.status === "neu" && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf";
   return (
     <>
@@ -219,8 +242,8 @@ function BelegHinweise({
         <div className={`banner${doc.extractionStatus === "fehler" ? " banner-danger" : ""}${gutschrift ? " banner-aktion" : ""}`} role="status">
           <Icon name="alert" />
           <span>{doc.extractionError}</span>
-          {gutschrift && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={onGutschrift}>
+          {gutschrift && inhaber && (
+            <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={onGutschrift}>
               Als Gutschrift übernehmen
             </button>
           )}

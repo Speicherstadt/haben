@@ -748,6 +748,8 @@ test("Beleg-Gutschrift: erkannt, ohne zweiten Upload übernommen, Beleg abgelegt
   const hinweis = page.getByRole("status").filter({ hasText: "Gutschrift deines Kunden an dich" });
   await expect(hinweis).toBeVisible();
   await hinweis.getByRole("button", { name: "Als Gutschrift übernehmen" }).click();
+  const frage = page.getByRole("dialog", { name: "Als Gutschrift übernehmen?" });
+  await frage.getByRole("button", { name: "Übernehmen" }).click();
 
   // Dieselbe Datei liegt jetzt unter „Zu übernehmen“; das Formular öffnet mit der Belegart Gutschrift
   await page.waitForURL(/rechnungen\?uebernehmen=/);

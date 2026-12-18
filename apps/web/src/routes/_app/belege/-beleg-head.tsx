@@ -178,7 +178,15 @@ export function belegMenuItems(
       : []),
     // Erhaltene Gutschrift (#2584): Der Kunde hat sie ausgestellt; die Datei wird als Ausgangsrechnung übernommen
     ...(headState.inhaber && data.gutschrift && original && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf"
-      ? [{ key: "gutschrift", label: "Als Gutschrift übernehmen", disabled: gesperrt, onSelect: () => headState.api.current?.gutschrift() }]
+      ? [
+          {
+            key: "gutschrift",
+            label: "Als Gutschrift übernehmen",
+            disabled: gesperrt,
+            beschreibung: "Der Beleg wird gerade ausgelesen oder gespeichert.",
+            onSelect: () => headState.api.current?.gutschrift(),
+          },
+        ]
       : []),
     ...(headState.inhaber && original && !doc.abgelegtAm && !data.inVorlage
       ? [{ key: "ablegen", label: "Ablegen — kein Buchungsbeleg", disabled: gesperrt, onSelect: () => headState.api.current?.ablegen() }]

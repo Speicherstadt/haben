@@ -63,7 +63,7 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
     const angaben = [ablegenGrundText(doc.abgelegtGrund), doc.abgelegtAm ? `am ${formatDate(doc.abgelegtAm)}` : ""].filter(Boolean).join(", ");
     return (
       <>
-        <div className="banner" role="status">
+        <div className={`banner${gutschrift ? " banner-ok" : ""}`} role="status">
           <Icon name="info" />
           <span>
             {gutschrift ? "Als Gutschrift übernommen" : "Abgelegt als kein Buchungsbeleg"}
@@ -96,7 +96,7 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
  */
 export function OhnePositionen() {
   return (
-    <section className="card stack" aria-label="Abgelegt">
+    <section className="card stack" aria-label={doc.abgelegtGrund === GUTSCHRIFT_GRUND ? "Übernommen" : "Abgelegt"}>
       <p className="small muted" style={{ margin: 0 }}>
         {doc.abgelegtGrund === GUTSCHRIFT_GRUND
           ? "Keine Buchungspositionen: Gebucht ist die übernommene Ausgangsrechnung, nicht der Beleg."

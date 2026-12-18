@@ -8,7 +8,7 @@ import {
   type TaxTreatment,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { adoptForeignInvoiceFn, readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
@@ -346,18 +346,23 @@ type Basics = { number: string; issueDate: string; dueDate: string; serviceFrom:
 function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: Basics) => void }) {
   const set = (patch: Partial<Basics>) => onChange({ ...value, ...patch });
   const gutschrift = value.art === "gutschrift";
+  const hintId = useId();
   return (
     <section className="form-section" aria-labelledby="fremdrechnung-basis">
       <h2 id="fremdrechnung-basis">{gutschrift ? "Gutschrift" : "Rechnung"}</h2>
-      <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
+      <div className="checkbox-hinted">
         <label className="checkbox">
           {/* Kein Pflichtfeld: Die E-Rechnung vom Typ 389 setzt den Haken selbst */}
-          <input type="checkbox" checked={gutschrift} onChange={(event) => set({ art: event.target.checked ? "gutschrift" : "rechnung" })} />
-          Der Kunde hat sie ausgestellt (Gutschrift)
+          <input
+            type="checkbox"
+            checked={gutschrift}
+            aria-describedby={hintId}
+            onChange={(event) => set({ art: event.target.checked ? "gutschrift" : "rechnung" })}
+          />
+          Der Kunde hat diese Rechnung ausgestellt (Gutschrift)
         </label>
-        <span className="field-hint">
-          Im Gutschriftverfahren stellt der Kunde die Rechnung in deinem Namen aus; für dich ist sie die Ausgangsrechnung (§ 14 Abs. 2 Satz 5 UStG). Die
-          Fälligkeit darf dann leer bleiben.
+        <span id={hintId} className="field-hint">
+          Im Gutschriftverfahren stellt der Kunde die Rechnung in deinem Namen aus; für dich ist sie die Ausgangsrechnung (§ 14 Abs. 2 Satz 5 UStG).
         </span>
       </div>
       <div className="form-grid">
@@ -372,7 +377,7 @@ function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: B
         </Field>
         <Field
           label="Leistung von"
-          hint="Nur wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum: Bei Soll-Versteuerung zählt der Monat der Leistung"
+          hint="Nur wenn die Leistung in einem anderen Monat liegt als das Belegdatum: Bei Soll-Versteuerung zählt der Monat der Leistung"
         >
           {(control) => <DatumFeld {...control} value={value.serviceFrom} onChange={(wert) => set({ serviceFrom: wert })} />}
         </Field>
