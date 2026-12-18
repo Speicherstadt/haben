@@ -218,6 +218,7 @@ describe("Struktur der Module", () => {
         "sso-test-provider.ts",
         "storage.ts",
         "teil-upload.ts",
+        "test-app-lock.ts",
         "test-db-client.ts",
         "test-db-vorlage.ts",
         "test-db.ts",
