@@ -7,7 +7,7 @@ import { getBetriebeBericht, getKostenstellenBericht, getReports, getSphaerenBer
 import styles from "../../styles/auswertungen.css?url";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { Gesamtumsatz } from "../../components/Gesamtumsatz.tsx";
-import { ERSTES_JAHR, jahrText, laufendesJahr, LETZTES_JAHR } from "../../lib/jahre.ts";
+import { ERSTES_JAHR, jahrText, laufendesJahr, LETZTES_JAHR, stichtagText } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { StandHinweis, StandSchalter } from "../../components/StandSchalter.tsx";
 import { AdvanceOpenTables, OpenTable } from "./-auswertungen-offen.tsx";
@@ -125,7 +125,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
               onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })}
             />
           </Zeitraumwahl>
-          {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} />}
+          {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
           {/* Die anderen Ansichten der Auswertungen stehen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */}
           <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
             <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
@@ -162,7 +162,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         {bilanz ? "Einnahmen und Ausgaben nach Zufluss und Abfluss." : "Einnahmen-Überschuss-Rechnung (EÜR) nach Zufluss und Abfluss."}
       </p>
 
-      {stichtag && <StandHinweis year={year} />}
+      {stichtag && <StandHinweis ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
 
       <p className="ergebnis-satz">
         {ergebnisSatz({

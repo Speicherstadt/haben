@@ -20,7 +20,7 @@ import { closeYearFn, getJahresabschluss } from "../../../server/functions/absch
 import styles from "../../../styles/auswertungen.css?url";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { jahrSchritt, jahrText, laufendesJahr, naheJahre } from "../../../lib/jahre.ts";
+import { jahrSchritt, jahrText, laufendesJahr, naheJahre, stichtagText } from "../../../lib/jahre.ts";
 
 export const Route = createFileRoute("/_app/abschluss/$jahr")({
   loader: ({ params }) => {
@@ -79,6 +79,7 @@ function AbschlussPage() {
 }
 
 function Report({ data }: { data: Kapitalgesellschaft }) {
+  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
   const { report } = data;
   const blocking = data.issues.filter((i) => i.tone === "fehler");
 
@@ -112,11 +113,20 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
         </section>
       )}
 
-      <BilanzGuv year={data.year} report={report} names={data.names} kontoLinks vermerke={data.vermerke} />
+      <BilanzGuv
+        year={data.year}
+        report={report}
+        names={data.names}
+        kontoLinks
+        vermerke={data.vermerke}
+        stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)}
+      />
 
       {data.restlaufzeiten && <Restlaufzeiten year={data.year} data={data.restlaufzeiten} />}
 
-      {data.steuern && <KapgSteuern year={data.year} data={data.steuern} closed={Boolean(data.status)} />}
+      {data.steuern && (
+        <KapgSteuern year={data.year} data={data.steuern} closed={Boolean(data.status)} stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)} />
+      )}
 
       <JahrAbschliessen data={data} />
 

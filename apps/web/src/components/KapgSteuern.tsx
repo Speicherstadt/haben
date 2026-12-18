@@ -31,9 +31,9 @@ const betrag = (text: string) => (text.trim() === "" ? 0 : (parseEuro(text) ?? 0
 /**
  * Körperschaft- und Gewerbesteuer des Jahres: Angaben, Rechnung, Rückstellungen buchen. Nach dem Abschluss bleiben die
  * Angaben änderbar, bis der Server eine Sperre meldet (`data.sperre`); dann sind die Felder gesperrt, der Knopf fehlt und
- * ein Satz nennt den Grund (DESIGN.md, Gesperrte Knöpfe).
+ * ein Satz nennt den Grund (DESIGN.md, Gesperrte Knöpfe). `stichtag`: letzter Tag des Wirtschaftsjahres als TT.MM.JJJJ (#2881).
  */
-export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSteuernData; closed: boolean }) {
+export function KapgSteuern({ year, data, closed, stichtag }: { year: number; data: KapgSteuernData; closed: boolean; stichtag: string }) {
   const router = useRouter();
   const sperreId = useId();
   const save = useServerFn(saveKapgAngabenFn);
@@ -105,7 +105,9 @@ export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSt
       </form>
 
       {s && <SteuerRechnung year={year} s={s} hebesatz={data.angaben?.hebesatz} />}
-      {s && !closed && rueckstellungZuBuchen(s) && <RueckstellungenBuchen year={year} s={s} disabled={busy || !data.gespeichert} run={run} />}
+      {s && !closed && rueckstellungZuBuchen(s) && (
+        <RueckstellungenBuchen year={year} stichtag={stichtag} s={s} disabled={busy || !data.gespeichert} run={run} />
+      )}
       <NoticeBanner notice={notice} />
     </section>
   );
@@ -158,21 +160,33 @@ function SteuerRechnung({ year, s, hebesatz }: { year: number; s: Steuern; hebes
 }
 
 /** Bucht, was zur Steuer des Jahres noch fehlt, nach einer Rückfrage mit Stichtag und Beträgen */
-function RueckstellungenBuchen({ year, s, disabled, run }: { year: number; s: Steuern; disabled: boolean; run: ReturnType<typeof useAction>["run"] }) {
+function RueckstellungenBuchen({
+  year,
+  stichtag,
+  s,
+  disabled,
+  run,
+}: {
+  year: number;
+  stichtag: string;
+  s: Steuern;
+  disabled: boolean;
+  run: ReturnType<typeof useAction>["run"];
+}) {
   const router = useRouter();
   const book = useServerFn(bookSteuerrueckstellungenFn);
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="actions" style={{ marginTop: 12 }}>
       <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => setConfirming(true)}>
-        Rückstellungen zum 31.12.{year} buchen
+        Rückstellungen zum {stichtag} buchen
       </button>
       <ConfirmDialog
         open={confirming}
         title={`Steuerrückstellungen ${year} buchen?`}
         confirmLabel="Rückstellungen buchen"
         facts={[
-          { label: "Stichtag", value: `31.12.${year}` },
+          { label: "Stichtag", value: stichtag },
           ...(s.rueckstellung.kst > 0 ? [{ label: "Körperschaftsteuer und Soli", value: formatEuro(s.rueckstellung.kst) }] : []),
           ...(s.rueckstellung.gewst > 0 ? [{ label: "Gewerbesteuer", value: formatEuro(s.rueckstellung.gewst) }] : []),
         ]}
@@ -180,7 +194,7 @@ function RueckstellungenBuchen({ year, s, disabled, run }: { year: number; s: St
           void run(async () => {
             await book({ data: { year } });
             await router.invalidate();
-          }, `Steuerrückstellungen zum 31.12.${year} gebucht.`)
+          }, `Steuerrückstellungen zum ${stichtag} gebucht.`)
         }
         onClose={() => setConfirming(false)}
       >

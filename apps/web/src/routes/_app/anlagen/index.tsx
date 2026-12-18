@@ -10,7 +10,7 @@ import { useAfaBuchen } from "../../../components/AfaBuchen.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { ERSTES_JAHR, LETZTES_JAHR, jahrSchritt, jahrText, laufendesJahr } from "../../../lib/jahre.ts";
+import { ERSTES_JAHR, LETZTES_JAHR, jahrSchritt, jahrText, laufendesJahr, stichtagText } from "../../../lib/jahre.ts";
 import styles from "../../../styles/auswertungen.css?url";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 
@@ -116,7 +116,7 @@ function AssetsPage() {
               <div className="num">Zugang</div>
               <div className="num">{handelsplan ? "AfA" : "AfA inkl. Sonder-AfA"}</div>
               <div className="num">Abgang</div>
-              <div className="num">Buchwert 31.12.</div>
+              <div className="num">Buchwert {stichtagText(year, wirtschaftsjahrBeginn).slice(0, 6)}</div>
               <div>Status</div>
             </div>
             {shown.map((asset) => (

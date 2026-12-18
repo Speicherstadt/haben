@@ -1,6 +1,7 @@
 import {
   bwaZeitraum,
   currentYear,
+  datumDeutsch,
   germanDay,
   wirtschaftsjahr,
   wirtschaftsjahrZu,
@@ -52,6 +53,9 @@ const SCHRITT_NAME = { monat: ["Vormonat", "Folgemonat"], quartal: ["Vorquartal"
 
 /** Das laufende Jahr der Bücher: das Wirtschaftsjahr mit Beginn `beginnMonat`, das heute enthält (#2881) */
 export const laufendesJahr = (beginnMonat: number, heute = germanDay(new Date())): number => wirtschaftsjahrZu(heute, { beginnMonat }).jahr;
+
+/** Letzter Tag des Jahres der Bücher als TT.MM.JJJJ: „31.12.2026“, bei Beginn Oktober „30.09.2026“ */
+export const stichtagText = (jahr: number, beginnMonat = 1): string => datumDeutsch(wirtschaftsjahr(jahr, { beginnMonat })!.bis);
 
 /** „2026“ oder bei abweichendem Wirtschaftsjahr „2025/26“ */
 export const jahrText = (jahr: number, beginnMonat = 1): string => wirtschaftsjahr(jahr, { beginnMonat })?.bezeichnung ?? String(jahr);

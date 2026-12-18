@@ -8,6 +8,7 @@ import {
   jahrText,
   KALENDERJAHR,
   laufendesJahr,
+  stichtagText,
   LETZTES_JAHR,
   nachbarZeitraum,
   naheJahre,
@@ -89,6 +90,8 @@ describe("Wirtschaftsjahr ab Oktober (#2881)", () => {
     expect(laufendesJahr(10, "2025-09-30")).toBe(2025);
     expect(laufendesJahr(10, "2025-10-01")).toBe(2026);
     expect(laufendesJahr(1, "2025-10-01")).toBe(2025);
+    expect(stichtagText(2026, 10)).toBe("30.09.2026");
+    expect(stichtagText(2026)).toBe("31.12.2026");
   });
 
   it("blättert Monate über den Beginn des Wirtschaftsjahres und den Kalenderjahreswechsel darin", () => {

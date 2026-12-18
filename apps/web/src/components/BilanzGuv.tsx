@@ -16,6 +16,8 @@ interface Props {
   kontoLinks: boolean;
   /** Davon-Vermerke unter den Posten (§ 268 Abs. 4 und 5 HGB, § 42 Abs. 3 GmbHG) */
   vermerke?: readonly BilanzVermerk[];
+  /** Bilanzstichtag als TT.MM.JJJJ; ohne Angabe der 31.12. des Jahres (Wirtschaftsjahr, #2881) */
+  stichtag?: string;
 }
 
 /** Die Vermerke eines Postens, eingerückt unter ihm */
@@ -81,6 +83,7 @@ function PostenRow({ year, report, names, kontoLinks, posten, label, amount }: P
 /** Bilanz und GuV der Kleinstkapitalgesellschaft (§ 266, § 275 Abs. 5 HGB) mit den Konten je Posten */
 export function BilanzGuv(props: Props) {
   const { year, report } = props;
+  const stichtag = props.stichtag ?? `31.12.${year}`;
   const id = useId();
   const ergebnis = report.jahresergebnis >= 0 ? "8. Jahresüberschuss" : "8. Jahresfehlbetrag";
   return (
@@ -88,7 +91,7 @@ export function BilanzGuv(props: Props) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 24 }}>
         <section className="card" aria-labelledby={`${id}-aktiva`}>
           <h2 id={`${id}-aktiva`} style={{ marginTop: 0 }}>
-            Aktiva zum 31.12.{year}
+            Aktiva zum {stichtag}
           </h2>
           <ScrollTable className="report-table">
             <tbody>
@@ -109,7 +112,7 @@ export function BilanzGuv(props: Props) {
         </section>
         <section className="card" aria-labelledby={`${id}-passiva`}>
           <h2 id={`${id}-passiva`} style={{ marginTop: 0 }}>
-            Passiva zum 31.12.{year}
+            Passiva zum {stichtag}
           </h2>
           <ScrollTable className="report-table">
             <tbody>
