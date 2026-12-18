@@ -183,7 +183,7 @@ export function belegMenuItems(
             key: "gutschrift",
             label: "Als Gutschrift übernehmen",
             disabled: gesperrt,
-            hinweis: "Der Beleg wird gerade ausgelesen oder gespeichert.",
+            ...(gesperrt ? { hinweis: "Der Beleg wird gerade ausgelesen oder gespeichert." } : {}),
             onSelect: () => headState.api.current?.gutschrift(),
           },
         ]
