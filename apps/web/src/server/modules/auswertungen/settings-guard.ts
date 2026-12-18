@@ -86,7 +86,12 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
     .where(and(eq(schema.invoices.status, "final"), eq(schema.invoices.advanceAccounting, "deferred")))
     .limit(1);
   const [firma] = await q
-    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .select({
+      rechtsform: schema.company.rechtsform,
+      bilanzAbJahr: schema.company.bilanzAbJahr,
+      bilanzEinstieg: schema.company.bilanzEinstieg,
+      wirtschaftsjahrBeginn: schema.company.wirtschaftsjahrBeginn,
+    })
     .from(schema.company)
     .where(eq(schema.company.id, 1));
   const previousOpen = booked ? [] : await previousYearOpen(year, q);
@@ -102,7 +107,7 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
       ? "Bei Bilanzierung ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
       : null;
   return {
-    kontenrahmen: kapgLock ?? yearLock,
+    kontenrahmen: kapgLock ?? (firma && firma.wirtschaftsjahrBeginn !== 1 ? KONTENRAHMEN_IM_WIRTSCHAFTSJAHR : null) ?? yearLock,
     versteuerung:
       yearLock ??
       (openInvoices > 0
@@ -141,6 +146,13 @@ async function vorsteuerWartetLock(year: number, q: Db | Tx): Promise<string | n
 export function wirtschaftsjahrBeginnNach(current: Company, next: Pick<CompanyInput, "rechtsform" | "wirtschaftsjahrBeginn">): number {
   return isKapitalgesellschaft(next.rechtsform) ? (next.wirtschaftsjahrBeginn ?? current.wirtschaftsjahrBeginn) : 1;
 }
+
+/**
+ * Ist ein abweichendes Wirtschaftsjahr gespeichert, bleibt der Kontenrahmen, auch vor der ersten Buchung (#2881, wie in
+ * #2880 besprochen). Zusammen mit dem Beginn festlegen geht (Einrichtung, Übernahme einer Einstellungsdatei).
+ */
+const KONTENRAHMEN_IM_WIRTSCHAFTSJAHR =
+  "Bei abweichendem Wirtschaftsjahr lässt sich der Kontenrahmen nicht wechseln: Ein Wechsel ginge nur zum Beginn eines Wirtschaftsjahres, und den kann Haben noch nicht. Vor der ersten Buchung erst den Beginn des Wirtschaftsjahres auf Januar stellen.";
 
 /** Fehlermeldung, wenn die Eingabe eine gesperrte Einstellung ändert */
 export function lockedChange(

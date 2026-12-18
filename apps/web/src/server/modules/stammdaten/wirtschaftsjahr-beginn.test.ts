@@ -98,9 +98,17 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     );
   });
 
-  it("vor der ersten Buchung lässt sich der Kontenrahmen auch bei abweichendem Wirtschaftsjahr wechseln", async () => {
-    await sql`update company set wirtschaftsjahr_beginn = 10`;
-    await sql`update company set kontenrahmen = 'SKR03'`;
-    expect((await company.loadCompany()).kontenrahmen).toBe("SKR03");
+  it("lehnt einen Wechsel des Kontenrahmens bei abweichendem Wirtschaftsjahr auch vor der ersten Buchung ab", async () => {
+    // Zusammen mit dem Beginn festlegen geht (Einrichtung, Übernahme einer Einstellungsdatei)
+    await guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 10, kontenrahmen: "SKR03" }, today);
+    // Mit gespeichertem Beginn Oktober nicht mehr; das Feld nennt den Grund
+    expect((await guard.settingsLocks(today)).kontenrahmen).toMatch(/erst den Beginn des Wirtschaftsjahres auf Januar stellen/);
+    await expect(guard.saveCompany(actor, { ...(await eingabe()), kontenrahmen: "SKR04" }, today)).rejects.toThrow(
+      /^Kontenrahmen: Bei abweichendem Wirtschaftsjahr lässt sich der Kontenrahmen nicht wechseln/,
+    );
+    // Zurück auf Januar, dann geht der Wechsel
+    await guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 1 }, today);
+    await guard.saveCompany(actor, { ...(await eingabe()), kontenrahmen: "SKR04" }, today);
+    expect(await company.loadCompany()).toMatchObject({ kontenrahmen: "SKR04", wirtschaftsjahrBeginn: 1 });
   });
 });
