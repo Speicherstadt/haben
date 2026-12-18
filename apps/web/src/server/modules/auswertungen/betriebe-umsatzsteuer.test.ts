@@ -222,7 +222,7 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
       ist ? { kz81: 19_384, tax81: 3_683, kz86: 500, tax86: 35, kz66: 1_140 } : { kz81: 22_384, tax81: 4_253, kz86: 1_000, tax86: 70, kz66: 1_140 },
     );
     expect(ohneNull((await gruppe(lehre)).kennzahlen)).toEqual(
-      ist ? { kz81: 4_700, tax81: 893, steuerfrei: 250, kz66: 760 } : { kz81: 6_700, tax81: 1_273, steuerfrei: 500, kz66: 760 },
+      ist ? { kz81: 4_700, tax81: 893, kz87: 250, kz66: 760 } : { kz81: 6_700, tax81: 1_273, kz87: 500, kz66: 760 },
     );
     expect(ohneNull((await aktiv()).gruppen.find((g) => g.gruppe === "ohneBetrieb")!.kennzahlen)).toEqual({ kz66: 190 });
   });
@@ -252,7 +252,7 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
     const { gruppen } = oktober;
     // Der Rest ist im Oktober die Privatnutzung des Fahrzeugs, wie im September
     expect(ohneNull(gruppen.find((g) => g.gruppe === pv)!.kennzahlen)).toEqual(ist ? { kz81: 3_000, tax81: 570, kz86: 500, tax86: 35 } : {});
-    expect(ohneNull(gruppen.find((g) => g.gruppe === lehre)!.kennzahlen)).toEqual(ist ? { kz81: 2_000, tax81: 380, steuerfrei: 250 } : {});
+    expect(ohneNull(gruppen.find((g) => g.gruppe === lehre)!.kennzahlen)).toEqual(ist ? { kz81: 2_000, tax81: 380, kz87: 250 } : {});
   });
 
   it("rechnet die Zahllast je Gruppe; die Summe weicht von Kz 83 nur um das Abschneiden auf volle Euro ab", async () => {
