@@ -2,6 +2,17 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
+/** Fehlermeldung samt Ursache: Drizzle verpackt den Fehler der Datenbank in „Failed query“ */
+async function failure(work: Promise<unknown>): Promise<string> {
+  try {
+    await work;
+  } catch (error) {
+    const e = error as Error & { cause?: Error };
+    return `${e.message} ${e.cause?.message ?? ""}`;
+  }
+  throw new Error("Erwartet war ein Fehler");
+}
+
 /*
  * Beginn des Wirtschaftsjahres in den Firmendaten (#2881): nur GmbH und UG, frei bis zur ersten Buchung, danach in App und
  * Datenbank (drizzle/0491) fest.
@@ -56,5 +67,20 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     await guard.saveCompany(actor, { ...current, name: "Nordlicht Holding GmbH" }, today);
     await guard.saveCompany(actor, { ...current, wirtschaftsjahrBeginn: undefined, name: "Nordlicht GmbH" }, today);
     expect(await company.loadCompany()).toMatchObject({ name: "Nordlicht GmbH", wirtschaftsjahrBeginn: 10 });
+  });
+
+  it("Kontenrahmen: nach der ersten Buchung fest, in App und Datenbank (drizzle/0101), auch zum Kalenderjahreswechsel", async () => {
+    await sql`update company set kontenrahmen = 'SKR03', wirtschaftsjahr_beginn = 10`;
+    // Gebucht im Dezember 2025: Die Jahressperre (0457) greift im neuen Kalenderjahr nicht, der Wechsel wäre mitten im Wirtschaftsjahr
+    await cash.createCashEntry(actor, { kind: "einlage", date: "2025-12-01", amount: 5_000 }, "2025-12-01");
+    expect((await guard.settingsLocks("2026-01-02")).kontenrahmen).toMatch(/ab der ersten Buchung fest/);
+    await expect(guard.saveCompany(actor, { ...(await eingabe()), kontenrahmen: "SKR04" }, "2026-01-02")).rejects.toThrow(/^Kontenrahmen: /);
+    expect(await failure(sql`update company set kontenrahmen = 'SKR04'`)).toMatch(/Der Kontenrahmen einer GmbH oder UG lässt sich nur vor der ersten Buchung festlegen/);
+  });
+
+  it("vor der ersten Buchung lässt sich der Kontenrahmen auch bei abweichendem Wirtschaftsjahr wechseln", async () => {
+    await sql`update company set wirtschaftsjahr_beginn = 10`;
+    await sql`update company set kontenrahmen = 'SKR03'`;
+    expect((await company.loadCompany()).kontenrahmen).toBe("SKR03");
   });
 });
