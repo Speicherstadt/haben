@@ -22,7 +22,8 @@ const satzZumErloesSchluessel = (taxCode: string): BasisPoints => (taxCode === "
 
 /**
  * Die Erlöse der Rechnung je Satz und KOST1, wie ihre eigene Buchung sie trägt: Zeilen auf Erlös- und Anlagenabgangskonten
- * mit Steuerschlüssel, ohne Gegenbuchungen (Austausch, Storno einer Buchung), mit dem Vorzeichen von Haben minus Soll. Die
+ * mit Steuerschlüssel, mit dem Vorzeichen von Haben minus Soll. Eine Ersatzrechnung bucht nur die Gegenbuchung des
+ * Papierstornos (restorePaperCancellation); deren Zeilen sind ihre Erlöse und zählen mit. Die
  * Abgrenzung bei Bilanz und die Zeilen der Anzahlung fallen weg: Sie tragen keinen Steuerschlüssel an den Erlösen.
  * Trägt keine Zeile eine KOST1, ist das Ergebnis leer, und alle Folgebuchungen buchen wie bisher (D8).
  */
@@ -31,7 +32,7 @@ export async function rechnungKost1Gewichte(q: Db | Tx, invoiceId: string): Prom
     select e.kontenrahmen, l.account, l.tax_code, l.kost1, sum(l.credit - l.debit)::bigint as betrag
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
-     where e.source_type = 'invoice' and e.source_id = ${invoiceId} and e.reverses_id is null and l.tax_code is not null
+     where e.source_type = 'invoice' and e.source_id = ${invoiceId} and l.tax_code is not null
      group by e.kontenrahmen, l.account, l.tax_code, l.kost1`);
   const gewichte = new Map<BasisPoints, Kost1Betrag[]>();
   for (const r of rows) {
