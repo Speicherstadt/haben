@@ -5,13 +5,13 @@ description: Kontakte, Belege und Bankumsätze aus Papierkram per Jahres-ZIP ode
 
 # Umzug aus Papierkram
 
-Wähle unter **Archiv › Umzug** den [Jahres-Export](#jahres-export) oder den [Abruf per API](#abruf-per-api). Importiere die Belege eines Jahres über einen der beiden Wege. Haben führt API und ZIP unter eigener Herkunft. Ein gemischter Import kann dieselben Belege zweimal zählen. Der **Abgleich je Jahr** bleibt dann offen. Vergleiche die Summen mit den Originalunterlagen und nutze die ZIP nach einem API-Abruf zum Nachtragen fehlender Originale.
+Öffne **Einstellungen › Import**, wähle unter **Bisherige Buchhaltung** den passenden Papierkram-Weg und klicke **Import starten**: den [Jahres-Export](#jahres-export) oder den [Abruf per API](#abruf-per-api). Importiere die Belege eines Jahres über einen der beiden Wege. Haben führt API und ZIP unter eigener Herkunft. Ein gemischter Import kann dieselben Belege zweimal zählen. Der **Abgleich je Jahr** bleibt dann offen. Vergleiche die Summen mit den Originalunterlagen und nutze die ZIP nach einem API-Abruf zum Nachtragen fehlender Originale.
 
 Den Stichtag, offene Posten und ergänzende Exporte behandelt [Umzug nach Haben](umzug.md).
 
 ## Jahres-Export
 
-Wähle unter **Bisherige Buchhaltung** die Quelle **Papierkram-Export**. Du brauchst dafür keinen API-Schlüssel.
+Unter **Bisherige Buchhaltung** wählst du **Papierkram-Export** und öffnest mit **Import starten** den Jahres-Export. Du brauchst dafür keinen API-Schlüssel.
 
 Export in Papierkram: **Einstellungen › Export** (eine ZIP je Geschäftsjahr). [Datenexport aus Papierkram](https://www.papierkram.de/hilfe/datenexport/)
 
@@ -163,7 +163,7 @@ Vor der Kündigung: [Checkliste](umzug.md#vor-der-kündigung).
 
 ## Abruf per API
 
-1. Öffne in Haben **Archiv › Umzug** und wähle **Papierkram (API)**.
+1. Öffne in Haben **Einstellungen › Import**, wähle unter **Bisherige Buchhaltung** **Papierkram (API)** und klicke **Import starten**.
 2. Gib die Subdomain und den API-Schlüssel deines Papierkram-Kontos ein. Bei `firma.papierkram.de` ist die Subdomain `firma`. Prüfe und speichere den Zugang. Haben liest die Daten aus Papierkram. [API-Hilfe von Papierkram](https://www.papierkram.de/hilfe/api/)
 3. Starte den Abruf. Der Fortschritt zeigt die Zahl der archivierten Angebote und Bankumsätze sowie offene Punkte. Ist das API-Monatskontingent ausgeschöpft, starte den Abruf erneut, sobald wieder Kontingent verfügbar ist. Haben erkennt bereits archivierte Einträge wieder.
 4. Ergänze die Buchungs- und Steuerexporte sowie die Kontoauszüge und vergleiche die Daten je Jahr mit Papierkram.
