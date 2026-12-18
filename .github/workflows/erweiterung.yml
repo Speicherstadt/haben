@@ -1,9 +1,9 @@
 name: Erweiterung
 
 # Baut die Erweiterung „Haben für Mein ELSTER“ (apps/elster-helfer) und packt sie aus einem Build für Chrome und Edge
-# und für Firefox (scripts/elster-helfer/paket.ts). Das Firefox-Paket prüft der Linter von Mozilla Add-ons, wie beim
-# Hochladen. Im Pull Request, wenn er die Erweiterung ändert; release.yml und erweiterung-stores.yml rufen ihn auf einem
-# Tag auf, das Artefakt extension kommt dann ans GitHub-Release und in die Stores.
+# und für Firefox (scripts/elster-helfer/paket.ts). Im Pull Request, wenn er die Erweiterung ändert, prüft der Linter von
+# Mozilla Add-ons das Firefox-Paket, wie beim Hochladen; release.yml und erweiterung-stores.yml rufen ihn auf einem Tag
+# auf, das Artefakt extension kommt dann ans GitHub-Release und in die Stores.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -40,7 +40,10 @@ jobs:
           if [[ "$GITHUB_REF" != refs/tags/v* ]]; then tag="v$(jq -er .version package.json)"; fi
           mkdir -p "$RUNNER_TEMP/extension"
           bun scripts/elster-helfer/paket.ts "$tag" "$RUNNER_TEMP/extension"
+      # Nur im Pull Request: bunx lädt web-ext samt rund 330 Paketen ohne bun.lock, und im Lauf auf einem Tag könnte jedes
+      # davon die ZIPs austauschen, bevor sie ans Release und in die Stores gehen (scripts/ci/erweiterung-workflow.test.ts)
       - name: Firefox-Paket mit dem Linter von Mozilla Add-ons prüfen
+        if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/firefox"
