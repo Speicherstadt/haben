@@ -141,6 +141,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `zahlungsdienstleister` | Abruf der übrigen Zahlungsdienstleister über ihre API, gemeinsam für alle Anbieter (#1729) |
 | `mcp` | Endpunkt für KI-Assistenten und API-Tokens mit Rechten |
 | `api` | REST-API unter `/api/v1` |
+| `webhooks` | Ausgehende Webhooks: Outbox in der Transaktion der Aktion (`melden`), signierte Zustellung mit Wiederholungen, Protokoll; unterste Schicht, jedes Fachmodul darf melden |
 
 <a id="prüfung-der-modulgrenzen"></a>Die Prüfung der Modulgrenzen (`scripts/modulgrenzen/`) läuft mit `bun run lint` und löst jeden relativen Import auf, auch `export … from`, `import()` und Typimporte:
 
@@ -207,6 +208,7 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
     - Kann eine spätere Rechnungszahlung die IBAN eines Kunden ergänzen, sperrt Haben nach den Rechnungen auch die betroffenen Kontakte nach ID (`FOR NO KEY UPDATE`).
     - Bei Aufteilungen und ihrer Aufhebung folgen die Umsatzsteuer-Voranmeldungen, die Darlehen und die ursprünglichen Überzahlungen, jeweils nach ID. Beim Buchen sperrt Haben danach bei Bedarf die Lohnzahlungen (`haben.lohnzahlung`) und zuletzt die Steuerrückstellung (`haben.steuerrueckstellung`), noch vor dem ersten Teil. Haben bucht die Teile in Eingabereihenfolge und ermittelt offene Beträge erst beim jeweiligen Teil.
     - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
+- **Webhooks.** `melden` nimmt die Hash-Kette, bevor es die Webhooks sperrt, auch wenn die Aktion noch nichts Protokolliertes geschrieben hat. Deshalb nimmt auch das Löschen eines Webhooks die Kette vor seiner Zeile.
 
 ### Bankumsatz zuordnen
 
@@ -295,7 +297,7 @@ Die Bestätigung der Datenschutzhinweise prüft der Client selbst vor jedem Aufr
 
 Beim Festschreiben entsteht die Rechnung in zwei Stufen:
 
-1. **Sichtbares PDF:** Typst setzt die Vorlage des Layouts der Belegart (`templates/layout-*.typ` auf `layout-basis.typ`, Klar in der Fassung „Klassisch“ `rechnung.typ`) mit der gewählten Schrift als PDF/A-3b. Der Compiler läuft im Prozess (`@myriaddreamin/typst-ts-node-compiler`). Die Vorschau der Editoren setzt dieselbe Vorlage aus dem Stand des Formulars als SVG, in einem eigenen Prozess (`render-worker.ts`). Geeignetes PDF-Briefpapier wird anschließend mit `pdf-lib` unter die Belegseiten gelegt; druckbare Link-Annotationen kommen als Link-Annotationen ins Ergebnis. PNG- und JPEG-Briefpapier bleiben Typst-Bilder.
+1. **Sichtbares PDF:** Typst setzt die Vorlage des Layouts der Belegart (`templates/layout-*.typ` auf `layout-basis.typ`, Klar in der Fassung „Klassisch“ `rechnung.typ`) mit der gewählten Schrift als PDF/A-3b. Der Compiler läuft im Prozess (`@myriaddreamin/typst-ts-node-compiler`). Die Vorschau der Editoren setzt dieselbe Vorlage aus dem Stand des Formulars als SVG, in einem eigenen Prozess (`render-worker.ts`).
 2. **E-Rechnung:** `toEInvoiceData` in `daten.ts` baut aus denselben Daten das Rechnungsmodell nach EN 16931 (`model.ts` in `@speicherstadt/einvoice`, Felder in UBL-Namen). Daraus schreibt Haben das XML selbst, mit den Modulen desselben Pakets:
     - **CII** (`cii.ts`, D16B) für XRechnung CII und **ZUGFeRD** (Profil EN 16931). Bei ZUGFeRD hängt `zugferd.ts` das CII als `factur-x.xml` mit `pdf-lib` an das PDF/A-3 aus Typst (AFRelationship „Alternative“) und ergänzt dessen XMP um die Factur-X-Angaben; die übrigen Metadaten und Zeitstempel bleiben die aus Typst, dieselbe Rechnung ergibt also dasselbe PDF. Das CII speichert Haben zusätzlich neben dem PDF.
     - **UBL** (`ubl.ts`, UBL 2.1) für XRechnung UBL, als `Invoice` oder bei Storno und Korrektur als `CreditNote`; das Typst-PDF bleibt als Sichtfassung dabei.
@@ -320,6 +322,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP oder Microsoft Graph), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
 | Textebene der PDFs für die Suche (`runDueTextebene`), als letzter Job | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
 | Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
+| Webhooks (`webhooks/zustellen.ts`): fällige Zustellungen und Abgleich für `rechnung.bezahlt`, im eigenen Timer; Zustellungen zusätzlich 300 ms nach jeder Meldung. Das Löschen der Zustellungen nach 30 Tagen läuft stündlich mit | alle 15 Sekunden | `system:webhooks` |
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 
@@ -406,7 +409,7 @@ Entscheidungen mit längerer Begründung stehen unter der Tabelle.
 | Bun als Laufzeit und Paketmanager | Ein Programm statt Node, npm, pnpm und tsx; TypeScript läuft ohne Build (ERiC-Worker, Migrationen, Skripte). Ausgeliefert wird ohnehin als Container. Die Prüfung aller Nachrichten mit dem echten ERiC (`eric-echt.test.ts`) läuft unter Bun wie zuvor unter Node |
 | Jahresexport als Stream | Ein Jahr mit vielen Belegen braucht kaum Arbeitsspeicher; die Prüfsummen entstehen beim Packen |
 | Keine Job-Queue | Ein Prozess, eine Datenbank, einfacher Betrieb. Die einzigen langen Aufgaben sind wiederholbar bzw. fortsetzbar |
-| PDF-Briefpapier mit `pdftoppm` | Ein kleines Systempaket statt einer Rendering-Bibliothek im Serverprozess; läuft als Kindprozess mit Zeitlimit, ein kaputtes PDF trifft die App nicht. Typst kann PDFs nur als Vektor-SVG ausgeben, nicht als Bild |
+| PDF-Briefpapier mit MuPDF | Typst kann ein PDF in PDF/A-3b nicht direkt einbetten. Der isolierte Leser der Belegvorschau wandelt die erste Seite in ein PNG mit 200 dpi um. Die gedrehte Seitengröße bestimmt die Pixelmaße. Die [Größenlimits für Briefpapier](beleggestaltung.md#briefpapier) gelten auch für das erzeugte PNG. |
 
 ### Voranmeldung und EÜR aus dem Journal, Abgleich gespeicherter Daten gegen das Journal
 
@@ -469,6 +472,8 @@ Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Ne
 - Die geöffnete Belegvorschau schickt je angemeldetem Nutzer höchstens 16 Aufträge gleichzeitig an den Leser, über alle Belege hinweg. Seitenangaben, Bilder, Texte und Suchen teilen sich diese Grenze. Treffer im Cache und Anfragen nach derselben laufenden Arbeit belegen keinen weiteren Platz; Suchen merkt sich der Server nicht. Bei Auslastung fragt die offene Vorschau Text, Suche und Fundstellen mit wachsender Pause erneut an.
 - Ein PDF-Leser im Browser (pdf.js) bräuchte in jeder App ein eigenes Bundle mit Worker und läse die fremde Datei im Browser der angemeldeten Person.
 - Beleg- und Rechnungsliste nutzen denselben MuPDF-Prozess für die erste Seite (160 Pixel an der längeren Kante). Für beide Listen zusammen laufen höchstens zwei Umwandlungen gleichzeitig. Anfragen für dieselbe Datei teilen sich ein Vorschaubild. Bei Lesefehlern bleibt das Belegsymbol sichtbar.
+- Bei WISO-Kontaktlisten richtet Haben die Zeilen aller Textblöcke einer Seite mit `alignTableRows` (`matchByOverlap`) am gemeinsamen Tabellenkopf aus. Bei einer gekürzten Textebene bricht der Import jeder WISO-Liste ab.
+- Bei eigenen Layouts prüft Haben die Beispiele in PDF-Reihenfolge und spaltenweise je Textblock. Bei mehr als 20° Abstand zur nächsten waagerechten oder senkrechten Achse liefert der Leser die Zeile separat. Beide Ausgaben bewahren die Groß- und Kleinschreibung des PDFs. Bei unvollständiger Auslesung bricht die Prüfung ab.
 - Beim Belegupload prüft Haben die ersten fünf PDF-Seiten auf Hinweise zu eigenen Ausgangsrechnungen. Haben liest jede Spalte von oben nach unten: Anschrift und Infoblock bleiben auch auf gleicher Höhe getrennt, und eine Beschriftung gehört zum Wert darunter. Bei einem Lesefehler oder einer abgeschnittenen Seite entfällt die Auswertung der Textebene, der Upload läuft weiter.
 - Für die Bildeingabe bei OpenAI-kompatiblen Diensten rendert derselbe Leser die Seiten nacheinander als PNG mit 1600 Pixeln an der längeren Kante. An der Seitenzahl erkennt Haben, ob weitere Seiten über dem eingestellten Limit liegen. Für die Texteingabe ordnet der PDF-Baustein die Tabellenzellen auch bei gedrehten Seiten zeilenweise an. Seiten ohne Text behalten ihre Nummer, damit die Hinweise zu den Seitenbildern passen.
 

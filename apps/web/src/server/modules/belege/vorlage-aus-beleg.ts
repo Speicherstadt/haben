@@ -214,6 +214,12 @@ export async function dateiAusBeleg(id: string): Promise<DauerbelegFile> {
   return { bytes: await loadFile(row.sha256), filename: row.filename };
 }
 
+/** SHA-256 der Datei eines Belegs für den Sichtcheck vor dem Speichern (#3386); unbekannte Kennung ergibt null */
+export async function shaAusBeleg(id: string): Promise<string | null> {
+  const row = await belegZeile(id);
+  return row?.sha256 ?? null;
+}
+
 /** Legt die Vorlage aus einem Beleg an (#3298): ihre Datei ist die des Belegs, der danach „In Vorlage übernommen“ ist */
 export async function createDauerbelegAusBeleg(actor: string, belegId: string, input: DauerbelegInput): Promise<Dauerbeleg> {
   const file = await dateiAusBeleg(belegId);

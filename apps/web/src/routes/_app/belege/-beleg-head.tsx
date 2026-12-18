@@ -6,7 +6,7 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { alsVorlageAnlegenMoeglich, buchenHinweis, istVorlagegrundlage } from "../../../lib/belegliste.ts";
+import { alsVorlageAnlegenMoeglich, istVorlagegrundlage, VORLAGE_NEU_AUSLESEN_TEXT } from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
@@ -70,15 +70,12 @@ export function BelegHead({
             <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
               Speichern
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={gesperrt || vorlage}
-              title={buchenHinweis(data.zustand) ?? bookTitle}
-              onClick={() => headState.api.current?.book()}
-            >
-              Buchen
-            </button>
+            {/* Eine Vorlagegrundlage wird nie selbst gebucht (#3298, #3386): Der Knopf fehlt ganz, statt gesperrt dazustehen */}
+            {!vorlage && (
+              <button type="button" className="btn btn-primary" disabled={gesperrt} title={bookTitle} onClick={() => headState.api.current?.book()}>
+                Buchen
+              </button>
+            )}
           </>
         )}
         <BelegMenu data={data} headState={headState} />
@@ -113,15 +110,11 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
           <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
             Speichern
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={gesperrt || vorlage}
-            title={buchenHinweis(data.zustand) ?? undefined}
-            onClick={() => headState.api.current?.book()}
-          >
-            Buchen
-          </button>
+          {!vorlage && (
+            <button type="button" className="btn btn-primary" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
+              Buchen
+            </button>
+          )}
         </>
       )}
     </ActionBar>
@@ -169,7 +162,17 @@ export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlag
     ...(headState.inhaber && data.zustand === "abgelegt"
       ? [{ key: "zuruecknehmen", label: "Ablegen rückgängig", disabled: gesperrt, onSelect: () => headState.api.current?.ablegenZuruecknehmen() }]
       : []),
-    ...(offen && auslesbar ? [{ key: "ki", label: "Mit KI neu auslesen", disabled: gesperrt, onSelect: () => headState.api.current?.reextract() }] : []),
+    ...(offen && auslesbar
+      ? [
+          {
+            key: "ki",
+            label: "Mit KI neu auslesen",
+            disabled: gesperrt || vorlage,
+            hinweis: vorlage ? VORLAGE_NEU_AUSLESEN_TEXT : undefined,
+            onSelect: () => headState.api.current?.reextract(),
+          },
+        ]
+      : []),
     ...(offen
       ? [
           {

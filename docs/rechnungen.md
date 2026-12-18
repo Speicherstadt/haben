@@ -313,6 +313,7 @@ In Kopftext, Überschriften, Bezeichnung und Beschreibung der Positionen und Fu�
 Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {jahr}“ wird zu „Wartung November 2026“. **Nächste Rechnung** neben dem Formular, in schmaleren Fenstern darunter, zeigt sie mit ihrem Leistungszeitraum.
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
+- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
 - Scheitert das Festschreiben, etwa weil die IBAN fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
@@ -419,7 +420,7 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 Die [Schnellsuche](suche.md#was-sie-findet) und die Rechnungsliste finden auch Text im Original-PDF. Für bereits übernommene Rechnungen liest Haben den Text nach dem Update schrittweise im Hintergrund aus.
 
-Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
+Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Nach dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer) bietet es für eine Leistung aus einem Jahr davor alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
 **Alle eindeutigen übernehmen** unter **Zu übernehmen** übernimmt nach einer Rückfrage mit Nummer, Kunde, Steuerbehandlung und Betrag alle Rechnungen, bei denen das Formular nichts zu entscheiden hätte, gebucht wie mit **Übernehmen**. Eindeutig ist eine Rechnung, wenn
 
@@ -469,7 +470,7 @@ Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in d
     - **Umsatzsteuererklärung:** Haben rechnet sie aus den Buchungen, ohne diese Minderung ([Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung)). Du gibst sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) mit der Minderung ab und [vermerkst die Abgabe](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) in Haben.
     - **Archiv:** Die Notiz am Original nennt Voranmeldung und Umsatzsteuererklärung, ohne Beträge.
 
-Die Steuer folgt der Rechnung: Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung.
+Die Steuer folgt der Rechnung: Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)); lag sie in einem Jahr vor dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer), mindert sie die Umsatzsteuer ([Abschn. 19.7 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung.
 
 Haben lehnt ab und nennt den Grund statt der Frage, wenn
 
