@@ -38,9 +38,10 @@ export interface AnteilZeile {
  * Satz mit verschiedenen Anteilen je Zeile, weil seine Positionen zu Betrieben mit und ohne Vorsteuerabzug gehören
  * (#484, § 15 Abs. 4 UStG): Steuer der betrieblichen Zeilen und der abziehbare Teil davon. Je Zeile gilt nur 0 oder voll.
  * null, wenn alle betrieblichen Zeilen des Satzes denselben Anteil tragen oder keiner festgehalten ist: dann gilt der
- * Anteil am Satz.
+ * Anteil am Satz. Zu 0 % gibt es keine Vorsteuer, also auch keinen gemischten Abzug.
  */
 export function gemischterAbzug(zeilen: readonly AnteilZeile[], taxRate: BasisPoints): { betrieblich: Cents; abziehbar: Cents } | null {
+  if (taxRate === 0) return null;
   const betrieb = zeilen.filter((z) => z.taxRate === taxRate && z.category !== PRIVATENTNAHME);
   const anteile = new Set(betrieb.map((z) => z.vorsteuerAnteil ?? null));
   if (anteile.size < 2) return null;

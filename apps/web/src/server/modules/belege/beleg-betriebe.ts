@@ -76,8 +76,9 @@ export function wirksameAnteile<P extends PositionArt>(
   return new Map([...vorgaben].map(([p, anteil]) => [p, ohneAbzug.has(p.taxRate) ? 0 : anteil]));
 }
 
-/** Die verschiedenen Anteile der Positionen eines Satzes; mehr als einer heißt: gemischter Abzug */
+/** Die verschiedenen Anteile der Positionen eines Satzes; mehr als einer heißt: gemischter Abzug. Zu 0 % gibt es keine Vorsteuer, also keinen. */
 export function anteileDesSatzes<P extends PositionArt>(anteile: ReadonlyMap<P, BasisPoints>, taxRate: BasisPoints): BasisPoints[] {
+  if (taxRate === 0) return [];
   return [...new Set([...anteile].flatMap(([p, anteil]) => (p.taxRate === taxRate ? [anteil] : [])))];
 }
 
