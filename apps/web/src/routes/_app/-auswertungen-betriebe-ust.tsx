@@ -258,8 +258,8 @@ function Kennzahlen({ gruppe: g, rest, zeitraum }: { gruppe: Gruppe; rest: boole
           </ScrollTable>
           {rest && (
             <p className="small muted">
-              Enthält, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen und bei Ist die Umsätze nach Kz 43
-              und 48 im Monat der Leistung.
+              Enthält, was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen und die Umsätze als
+              Kleinunternehmer.
             </p>
           )}
           <div className="actions">

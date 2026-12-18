@@ -216,7 +216,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect(daten.rest).toBeNull();
   }, 60_000);
 
-  it("Ist: derselbe Umsatz steht im September (Monat der Leistung) im Rest, nicht in der Lehre, weil er nach dem Leistungstag gezählt wird", async () => {
+  it("Ist: derselbe Umsatz steht im September (Monat der Leistung) bei der Lehre, nach den Erlösen ihrer KOST1, nicht im Rest", async () => {
     await firma("SKR04", "ist");
     const r = await rechnung("2026-09-10", [{ preis: 80_000, satz: 0, kost: "LEHRE" }], {
       taxTreatment: "steuerfrei",
@@ -225,14 +225,80 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     await zahlung("2026-10-06", 80_000, r.id);
     const sep = (await bericht({ year: 2026, month: 9 }))!;
     expect((await figures.computeVatFigures({ year: 2026, month: 9 })).kz48).toBe(80_000);
-    // Das Journal bucht bei Ist erst mit der Zahlung; die Rechnung nach dem Leistungstag kommt aus den Rechnungen, ohne KOST1-Zuordnung
+    // Das Journal bucht bei Ist erst mit der Zahlung; die Rechnung nach dem Leistungstag kommt aus den Rechnungen, geteilt nach ihrer KOST1
     expect(sep.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
       ["Photovoltaik", 0],
-      ["Lehrtätigkeit", 0],
-      ["Ohne KOST1", 80_000],
+      ["Lehrtätigkeit", 80_000],
+      ["Ohne KOST1", 0],
     ]);
-    expect(Object.fromEntries(Object.entries(sep.rest!).filter(([, v]) => v !== 0))).toEqual({ kz48: 80_000 });
+    expect(sep.rest).toBeNull();
   }, 60_000);
+
+  it("Ist: steuerfreie Rechnung mit Positionen auf zwei KOST1 und einer ohne: Kz 48 im Leistungsmonat geteilt nach den Erlösen, Summe wie die Voranmeldung", async () => {
+    await firma("SKR04", "ist");
+    const r = await rechnung(
+      "2026-09-10",
+      [
+        { preis: 60_000, satz: 0, kost: "PV" },
+        { preis: 30_000, satz: 0, kost: "LEHRE" },
+        { preis: 10_000, satz: 0, kost: null },
+      ],
+      { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+    );
+    await zahlung("2026-10-06", 100_000, r.id);
+    const sep = (await bericht({ year: 2026, month: 9 }))!;
+    expect(sep.gruppen.map((g) => [g.name, g.kennzahlen.kz48])).toEqual([
+      ["Photovoltaik", 60_000],
+      ["Lehrtätigkeit", 30_000],
+      ["Ohne KOST1", 10_000],
+    ]);
+    expect(sep.gesamt.kennzahlen.kz48).toBe(100_000);
+    const okt = (await bericht({ year: 2026, month: 10 }))!;
+    expect(okt.gruppen.map((g) => g.kennzahlen.kz48)).toEqual([0, 0, 0]);
+  }, 60_000);
+
+  // Die Anzahlung trägt keine KOST1, die Schlussrechnung schon: Die Leistung steht im Monat der Leistung bei der Lehre, die Gruppen ergeben je Monat die Voranmeldung
+  it.each(["ist", "soll"] as const)(
+    "%s: Anzahlung ohne KOST1, Schlussrechnung der Lehre: Kz 48 im Leistungsmonat bei der Lehre, nie negativ bei Ohne KOST1",
+    async (versteuerung) => {
+      await firma("SKR04", versteuerung);
+      const anzahlung = await rechnung("2026-09-05", [{ preis: 20_000, satz: 0, kost: null }], {
+        taxTreatment: "steuerfrei",
+        exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+        serviceFrom: null,
+        variant: "abschlag",
+        advanceType: "anzahlung",
+      });
+      await zahlung("2026-09-10", 20_000, anzahlung.id);
+      const schluss = await rechnung("2026-11-02", [{ preis: 100_000, satz: 0, kost: "LEHRE" }], {
+        taxTreatment: "steuerfrei",
+        exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+        serviceFrom: "2026-10-01",
+        serviceTo: "2026-10-31",
+        variant: "schluss",
+        deducts: [anzahlung.id],
+        contactId: anzahlung.contactId,
+      });
+      await zahlung("2026-11-16", 80_000, schluss.id);
+      let summeLehre = 0;
+      for (const month of [9, 10, 11]) {
+        const period = { year: 2026, month };
+        const daten = (await bericht(period))!;
+        const figuresKz48 = (await figures.computeVatFigures(period)).kz48;
+        const kz48 = daten.gruppen.map((g) => g.kennzahlen.kz48);
+        expect(
+          kz48.reduce((a, b) => a + b, 0),
+          `Monat ${month}`,
+        ).toBe(figuresKz48);
+        expect(Math.min(...kz48), `Monat ${month}`).toBeGreaterThanOrEqual(0);
+        summeLehre += daten.gruppen.find((g) => g.gruppe === lehre)!.kennzahlen.kz48;
+      }
+      // Über die drei Monate steht die ganze Leistung bei der Lehre
+      expect(summeLehre).toBe(100_000);
+      expect((await gruppe({ year: 2026, month: 10 }, lehre)).kz48).toBe(100_000);
+    },
+    60_000,
+  );
 
   it("Soll: steuerfreie Anzahlung (§ 4 Nr. 14) im September zählt in keiner Gruppe und nicht negativ im Rest", async () => {
     await firma("SKR03", "soll");

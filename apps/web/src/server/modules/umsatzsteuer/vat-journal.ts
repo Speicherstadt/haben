@@ -18,6 +18,7 @@ import {
 import { and, eq, gte, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { steuerfreiNachLeistungJeKost1 } from "./steuerfrei-nach-leistung.ts";
 import { belegAusAlterVersion } from "./alte-version.ts";
 import { belegeWieHeute } from "./beleg-alte-version.ts";
 import { zahlungenWieHeute } from "./zahlung-alte-version.ts";
@@ -72,8 +73,9 @@ export async function kennzahlenAusDemJournal(
  * Die Kennzahlen aus dem Journal je KOST1 der Zeile (#484), `null` für Zeilen ohne KOST1: dieselben Buchungen und dieselbe
  * Schleife wie `kennzahlenAusDemJournal`. Kz 43 und 48 ohne den Teil, den die Voranmeldung im Zeitraum der Leistung zählt
  * (bei Ist die Bemessungsgrundlage an Zahlungen, bei Soll die steuerfreien Anzahlungen), je Gruppe abgezogen. Die
- * Summe über die Gruppen ist deshalb die Kennzahl der Voranmeldung ohne das, was sie dazu rechnet (Rechnungen nach dem
- * Leistungstag, Fahrzeugnutzung, Kleinunternehmer); das ist der Rest des Berichts.
+ * Summe über die Gruppen ist deshalb die Kennzahl der Voranmeldung ohne das, was sie dazu rechnet (Fahrzeugnutzung,
+ * Kleinunternehmer, Rechnungen nach dem Leistungstag ohne KOST1); das ist der Rest des Berichts. Die Rechnungen nach dem
+ * Leistungstag stehen bei der KOST1 ihrer Erlöse (steuerfreiNachLeistungJeKost1).
  */
 export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, JournalKennzahlen>> {
   const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil, zahlungOhneAnzahlung } = summeDerBuchungen(
@@ -86,6 +88,11 @@ export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteu
   for (const [g, k] of kennzahlenJeGruppe)
     for (const feld of IST_NACH_LEISTUNG)
       k[feld] -= versteuerung === "ist" ? wert(zahlungsanteil, g, feld) : wert(anzahlungsanteil, g, feld) + wert(zahlungOhneAnzahlung, g, feld);
+  // Was die Voranmeldung nach dem Leistungstag dazurechnet, steht bei der KOST1 seiner Rechnung
+  for (const [g, t] of await steuerfreiNachLeistungJeKost1(period, versteuerung, q)) {
+    const k = kennzahlenJeGruppe.get(g) ?? kennzahlenJeGruppe.set(g, leereJournalKennzahlen()).get(g)!;
+    for (const feld of IST_NACH_LEISTUNG) k[feld] += t[feld];
+  }
   return kennzahlenJeGruppe;
 }
 

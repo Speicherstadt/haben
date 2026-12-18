@@ -23,8 +23,8 @@ import { computeVatFigures, kennzahlenJeKost1, kz39For, returnsForPeriod } from 
  * Umsatzsteuer je Betrieb (#484, Stufe 2a): die Kennzahlen der Voranmeldung eines Monats oder Quartals nach der KOST1 der
  * Journalzeilen, in den Gruppen der Auswertung nach Betrieben (Betriebe, KOST1 ohne Betrieb, Ohne KOST1). Die Gruppen rechnen
  * mit denselben Buchungen und derselben Schleife wie die Voranmeldung (kennzahlenJeKost1). Was die Voranmeldung nicht aus
- * dem Journal nimmt (Privatnutzung von Fahrzeugen, entnommene Anlagen, Kz 43 und 48 nach dem Leistungstag bei Ist,
- * Umsätze als Kleinunternehmer), ist der Rest: `computeVatFigures` minus die Summe der Gruppen, je Kennzahl. Er steht in
+ * dem Journal nimmt (Privatnutzung von Fahrzeugen, entnommene Anlagen, Umsätze als Kleinunternehmer, Kz 43 und 48 nach
+ * dem Leistungstag bei Rechnungen ohne KOST1), ist der Rest: `computeVatFigures` minus die Summe der Gruppen, je Kennzahl. Er steht in
  * „Ohne KOST1“; so ergeben die Gruppen je Kennzahl genau die Voranmeldung, wie gebucht, noch nicht auf volle Euro
  * abgeschnitten. Die Anmeldung selbst bleibt gemeinsam (§ 2 Abs. 1 Satz 2 UStG); Voranmeldung und Erklärung ändert das nicht.
  */
@@ -96,7 +96,7 @@ export async function betriebeUmsatzsteuer(period: VatPeriod, q: Db | Tx = db): 
       summeAllerGruppen[feld] += k[feld];
     }
   }
-  // Der Rest: was die Voranmeldung zum Journal dazurechnet. Er gehört zu „Ohne KOST1“.
+  // Der Rest: was die Voranmeldung zum Journal dazurechnet und keine KOST1 trägt. Er gehört zu „Ohne KOST1“.
   const rest = leereJournalKennzahlen();
   for (const feld of JOURNAL_KENNZAHLEN) {
     rest[feld] = figures[feld] - summeAllerGruppen[feld];
