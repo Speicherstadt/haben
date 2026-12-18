@@ -66,6 +66,7 @@ function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: 
           cancelledOn={doc.cancelledOn}
           lockedAt={doc.lockedAt}
           uploadedAt={doc.uploadedAt}
+          ausDauerbeleg={doc.recurringDocumentId !== null}
           zahlung={doc.zahlung}
           abgelegtAm={doc.abgelegtAm}
           inVorlage={doc.inVorlage}

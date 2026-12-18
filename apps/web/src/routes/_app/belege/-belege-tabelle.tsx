@@ -79,6 +79,7 @@ function BelegZeile({
             cancelledOn={doc.cancelledOn}
             lockedAt={doc.lockedAt}
             uploadedAt={doc.uploadedAt}
+            ausDauerbeleg={doc.recurringDocumentId !== null}
             zahlung={doc.zahlung}
             keinBeleg={doc.keinBeleg}
             abgelegtAm={doc.abgelegtAm}
