@@ -3746,6 +3746,13 @@
       "when": 1797583006216,
       "tag": "0534_liquiditaet_zahlungsverhalten",
       "breakpoints": true
+    },
+    {
+      "idx": 535,
+      "version": "7",
+      "when": 1797585979653,
+      "tag": "0535_ust_nullsatz_kz87",
+      "breakpoints": true
     }
   ]
 }

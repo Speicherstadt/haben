@@ -7,7 +7,7 @@ import { type PdfVolltext, type PdfZuVolltext, pdfVolltext } from "./pdf-volltex
 
 /*
  * Textebene für die Suche (#2160, #3384): Belege und Fremdrechnungen beim Hochladen, Bestand und Umzugsarchiv
- * im Nachlauf des Schedulers. Ausgelesen wird nur lokal.
+ * im Nachlauf des Schedulers. Ausgelesen wird nur lokal mit MuPDF, nie über einen KI-Dienst.
  */
 
 /** Herkunft in `file_texts.source` */
@@ -71,7 +71,7 @@ async function eintragen({ quelle, id, actor = AKTEUR }: TextZiel, { text, gekue
   );
 }
 
-/** Liest und speichert die Textebene. Ohne pdftotext oder beschreibbares Temp-Verzeichnis bleibt die Datei offen. */
+/** Liest und speichert die Textebene. Fällt der Leser aus, bleibt die Datei für den nächsten Lauf offen. */
 export async function textebeneAuslesen(ziel: TextZiel, pdf: Uint8Array, lesen: PdfZuVolltext = pdfVolltext) {
   const ergebnis = await lesen(pdf);
   if (typeof ergebnis === "string") return ergebnis;
@@ -135,10 +135,8 @@ export interface TextebeneLauf {
   ausgelesen: number;
   /** Datei fehlt; das meldet die Vollprüfung der Dateien, sie bleibt für den nächsten Lauf offen */
   ohneDatei: number;
-  /** Die temporäre Kopie passte nicht. Kleinere Dateien können noch folgen. */
-  ohnePlatz: number;
-  /** Die Auslesung konnte ohne pdftotext oder beschreibbares Temp-Verzeichnis nicht fortfahren. */
-  ohneWerkzeug: boolean;
+  /** Mindestens eine Datei bleibt nach einem Lesefehler offen */
+  lesefehler: boolean;
 }
 
 async function ladePdf(datei: OffeneDatei) {
@@ -153,25 +151,24 @@ async function ladePdf(datei: OffeneDatei) {
  */
 export async function runDueTextebene(lesen: PdfZuVolltext = pdfVolltext, grenzen = { jeLauf: JE_LAUF, dauerMs: DAUER_MS }): Promise<TextebeneLauf> {
   const ende = Date.now() + grenzen.dauerMs;
-  const lauf: TextebeneLauf = { ausgelesen: 0, ohneDatei: 0, ohnePlatz: 0, ohneWerkzeug: false };
+  const lauf: TextebeneLauf = { ausgelesen: 0, ohneDatei: 0, lesefehler: false };
+  // let: Auch fehlende Dateien und abgebrochene Leseversuche zählen zum Stapel.
+  let rest = grenzen.jeLauf;
   for (const quelle of REIHENFOLGE) {
-    const rest = grenzen.jeLauf - lauf.ausgelesen - lauf.ohneDatei - lauf.ohnePlatz;
     if (rest <= 0 || Date.now() > ende) break;
     // Einmal die Liste holen: Eine Datei, die im Speicher fehlt, bleibt offen und käme sonst in derselben Runde wieder
     for (const datei of await offene(quelle, rest)) {
       if (Date.now() > ende) return lauf;
+      rest--;
       const pdf = await ladePdf(datei);
       if (!pdf) {
         lauf.ohneDatei++;
         continue;
       }
-      const ergebnis = await textebeneAuslesen({ quelle, id: datei.id }, pdf, lesen);
-      if (ergebnis === "werkzeug-fehlt") {
-        lauf.ohneWerkzeug = true;
-        return lauf;
-      }
-      if (ergebnis === "kein-platz") lauf.ohnePlatz++;
-      else lauf.ausgelesen++;
+      const status = await textebeneAuslesen({ quelle, id: datei.id }, pdf, lesen);
+      if (status === "gespeichert") lauf.ausgelesen++;
+      else lauf.lesefehler = true;
+      if (status === "leser-nicht-verfuegbar") return lauf;
     }
   }
   return lauf;

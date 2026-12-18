@@ -244,9 +244,8 @@ const JOBS: ScheduledJob[] = [
     run: async () => {
       const result = await runDueTextebene();
       if (result.ausgelesen > 0) console.log(`Textebene der PDFs: ${result.ausgelesen} PDFs für die Suche ausgelesen`);
-      if (result.ohnePlatz > 0) console.warn(`Textebene der PDFs: Für ${result.ohnePlatz} PDFs reicht der Platz im Temp-Verzeichnis nicht`);
-      if (result.ohneWerkzeug) console.warn("Textebene der PDFs: pdftotext (poppler-utils) oder das Temp-Verzeichnis ist nicht verfügbar");
-      return !result.ohneWerkzeug && result.ohnePlatz === 0;
+      if (result.lesefehler) console.warn("Textebene der PDFs: Lesefehler, der nächste Lauf versucht es erneut");
+      return !result.lesefehler;
     },
   },
   {

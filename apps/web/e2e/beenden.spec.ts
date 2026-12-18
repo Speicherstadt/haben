@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { appDatabaseUrlFuer } from "./durchlaeufe.ts";
-import { serverEnvironment } from "./server-env.ts";
+import { beendet, type EigenerServer, starteEigenenServer, warteAufServer } from "./eigener-server.ts";
 
 /*
  * Der gebaute Server muss sich auf SIGTERM selbst beenden. podman stop und docker stop warten zehn Sekunden
@@ -18,20 +18,8 @@ const MAX_EXIT_MS = 8_000;
 test.skip(!command, "nur gegen den gebauten Server (E2E_SERVER_COMMAND)");
 test.setTimeout(60_000);
 
-async function waitForServer(url: string) {
-  for (let i = 0; i < 60; i++) {
-    try {
-      await fetch(url);
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  throw new Error(`Server unter ${url} nicht erreichbar`);
-}
-
 function exited(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  if (beendet(child)) return Promise.resolve(true);
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), timeoutMs);
     child.once("exit", () => {
@@ -41,32 +29,15 @@ function exited(child: ChildProcess, timeoutMs: number): Promise<boolean> {
   });
 }
 
-let server: ChildProcess;
-let output = "";
+let server: EigenerServer;
 
 test.beforeAll(async () => {
-  // exec: kill() trifft den Server selbst, nicht nur die Shell
-  server = spawn("sh", ["-c", `exec ${command}`], {
-    stdio: ["ignore", "pipe", "ignore"],
-    env: serverEnvironment({
-      ...process.env,
-      DATABASE_URL: appDatabaseUrlFuer(undefined, "beenden"),
-      PORT: String(port),
-      BETTER_AUTH_URL: `http://localhost:${port}`,
-      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
-      HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? Buffer.alloc(32, 7).toString("base64"),
-      HABEN_SCHEDULER: "off",
-      HABEN_SETUP_CODE: "e2e-einrichtungscode",
-    }),
-  });
-  server.stdout?.on("data", (chunk) => {
-    output += chunk.toString();
-  });
-  await waitForServer(`http://localhost:${port}/login`);
+  server = starteEigenenServer(command!, { port, datenbank: appDatabaseUrlFuer(undefined, "beenden") });
+  await warteAufServer(server, `http://localhost:${port}/login`);
 });
 
 test.afterAll(() => {
-  server?.kill("SIGKILL");
+  server?.prozess.kill("SIGKILL");
 });
 
 test("beendet sich auf SIGTERM, auch mit offenen Verbindungen zur Datenbank", async () => {
@@ -74,9 +45,14 @@ test("beendet sich auf SIGTERM, auch mit offenen Verbindungen zur Datenbank", as
   const response = await fetch(`http://localhost:${port}/login`, { redirect: "manual" });
   expect(response.status).toBeLessThan(500);
 
-  await expect.poll(() => output).toContain("Sperrtrigger: 0 Befunde, 0 Hinweise");
-  expect(output.split("\n").filter((line) => line.includes("Sperrtrigger:"))).toHaveLength(1);
+  await expect.poll(server.stdout).toContain("Sperrtrigger: 0 Befunde, 0 Hinweise");
+  expect(
+    server
+      .stdout()
+      .split("\n")
+      .filter((line) => line.includes("Sperrtrigger:")),
+  ).toHaveLength(1);
 
-  server.kill("SIGTERM");
-  expect(await exited(server, MAX_EXIT_MS)).toBe(true);
+  server.prozess.kill("SIGTERM");
+  expect(await exited(server.prozess, MAX_EXIT_MS), server.ausgabe()).toBe(true);
 });

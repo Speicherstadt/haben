@@ -11,7 +11,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { datevKostenstellenProblem, openBooks, post } from "../buchhaltung/index.ts";
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { invoiceTaxReader } from "./invoice-tax.ts";
+import { invoiceTaxReader, zeilenZurRechnung } from "./invoice-tax.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
 
@@ -121,7 +121,11 @@ export async function withAdvanceVatChange<T>(tx: Tx, invoiceId: string | null, 
     const books = await openBooks(tx);
     for (const { date, shares } of changes) {
       const lines = advanceUsesPayments(after.original.taxTreatment)
-        ? invoicePaymentPosting(totalsFromTaxes(shares), 0, books.kontenrahmen, "ist", shares, after.original.taxTreatment)
+        ? await zeilenZurRechnung(
+            tx,
+            after.original,
+            invoicePaymentPosting(totalsFromTaxes(shares), 0, books.kontenrahmen, "ist", shares, after.original.taxTreatment),
+          )
         : advanceReportingPosting(shares, books.kontenrahmen, after.original.taxTreatment);
       if (!lines.length) continue;
       await post(tx, books, {

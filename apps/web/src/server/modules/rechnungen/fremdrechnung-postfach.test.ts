@@ -1,12 +1,13 @@
-import { fileURLToPath } from "node:url";
 import { ACCOUNTS } from "@haben/core";
 import { buildEInvoice } from "@haben/dokumente";
+import { PdfError } from "@speicherstadt/pdf";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
-import { leeren, redirectTempDirs, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { pdfLeser, schliessePdfLeser } from "../../pdf-leser.ts";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
-import { hasPdftotext, scanPdf, textPdf } from "../belege/test-text-pdf.ts";
+import { scanPdf, textPdf } from "../belege/test-text-pdf.ts";
 
 /**
  * Übernehmen aus der Liste „Zu übernehmen“ (#660): Das Markieren läuft in der Transaktion, die bucht. Dieselbe Übernahme für
@@ -30,6 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
   }, 30_000);
 
   afterAll(async () => {
+    schliessePdfLeser();
     await sql?.end();
   });
 
@@ -72,12 +74,12 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
     return { eintrag: row.id, datei, proposal };
   }
 
-  it.skipIf(!hasPdftotext)("holt die Textebene einer Fremdrechnung nach einem Ausfall des Temp-Verzeichnisses nach", async () => {
+  it("holt die Textebene einer Fremdrechnung nach einem Ausfall des Lesers nach", async () => {
     const { runDueTextebene } = await import("../textebene/index.ts");
     const { invoiceIdsByText } = await import("./search-volltext.ts");
     const contactId = await firma("SKR03", "soll");
     const original = textPdf(["Schornsteinfeger Wartung des Heizkessels am Standort Nordflügel"]);
-    const restore = redirectTempDirs(fileURLToPath(import.meta.url));
+    const lesen = vi.spyOn(pdfLeser().leser, "pageText").mockRejectedValueOnce(new PdfError("crashed"));
     try {
       await foreign.adoptForeignInvoice(
         actor,
@@ -86,15 +88,16 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
         kleinunternehmerStand,
       );
     } finally {
-      restore();
+      lesen.mockRestore();
     }
     const [rechnung] = await sql`select id from invoices where number = 'RE-42' and status = 'final'`;
     expect(rechnung).toBeDefined();
+    expect(await sql`select id from file_texts where invoice_id = ${rechnung!.id}`).toEqual([]);
     await runDueTextebene();
     expect(await invoiceIdsByText("Nordflu Heizkessel", { includeDrafts: false })).toEqual([rechnung!.id]);
   });
 
-  it.skipIf(!hasPdftotext)("findet die übernommene Fremdrechnung über Wortanfänge im Original-PDF (#3384)", async () => {
+  it("findet die übernommene Fremdrechnung über Wortanfänge im Original-PDF (#3384)", async () => {
     const { runCommandPaletteSearch } = await import("../../functions/search-query.ts");
     const { invoiceIdsByText } = await import("./search-volltext.ts");
     const contactId = await firma("SKR03", "ist");
@@ -119,7 +122,7 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
     expect(await sql`select text from file_texts where invoice_id = ${id}`).toEqual([{ text }]);
   });
 
-  it.skipIf(!hasPdftotext)("übernimmt einen Scan ohne Textebene und merkt ihn als bearbeitet", async () => {
+  it("übernimmt einen Scan ohne Textebene und merkt ihn als bearbeitet", async () => {
     const contactId = await firma("SKR04", "soll");
     const { id } = await foreign.adoptForeignInvoice(
       actor,
@@ -190,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
         [versteuerung === "ist" ? a.ustNichtFaellig[1900] : a.ust[1900]]: -76_000,
       });
       const stand = await sql`select status, invoice_id, herkunft from inbox_outgoing order by filename`;
-      if (hasPdftotext) expect(await sql`select source from file_texts where invoice_id = ${stornoId}`).toEqual([{ source: "pdf-textebene" }]);
+      expect(await sql`select source from file_texts where invoice_id = ${stornoId}`).toEqual([{ source: "pdf-textebene" }]);
       expect(stand).toEqual([
         { status: "uebernommen", invoice_id: rechnungId, herkunft: "api" },
         { status: "uebernommen", invoice_id: stornoId, herkunft: "api" },
