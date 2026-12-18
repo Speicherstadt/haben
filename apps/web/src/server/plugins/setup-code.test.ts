@@ -5,17 +5,35 @@ import { appLockPid, slowHandshakeProxy, viaProxy } from "../test-app-lock.ts";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 const target = vi.hoisted(() => ({ url: "" }));
+const check = vi.hoisted(() => ({ result: Promise.resolve<string | null>(null) }));
 vi.mock("../db/index.ts", () => ({ db: {}, schema: {} }));
 vi.mock("../env.ts", () => ({ env: () => ({ DATABASE_URL: target.url }) }));
 vi.mock("../sso-policy.ts", () => ({ ssoOnly: () => true }));
 vi.mock("../setup-code.ts", () => ({ announceSetupCode: async () => {} }));
-// Nur die Prüfung der Betriebsart fällt weg (sie bräuchte den Pool); die App-Sperre ist die echte aus sso-mode.ts
+// Nur die Prüfung der Betriebsart ist ersetzt (sie bräuchte den Pool); die App-Sperre ist die echte aus sso-mode.ts
 vi.mock("../sso-mode.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sso-mode.ts")>()),
-  modeStartupProblem: async () => null,
+  modeStartupProblem: () => check.result,
 }));
 
 type Hook = () => unknown;
+
+const fakeNitroApp = () => {
+  const closeHooks: Hook[] = [];
+  return { closeHooks, nitroApp: { hooks: { hook: (name: string, hook: Hook) => name === "close" && closeHooks.push(hook) } } };
+};
+
+async function startPlugin(nitroApp: unknown): Promise<void> {
+  const { default: plugin } = await import("./setup-code.ts");
+  return (plugin as unknown as (app: unknown) => Promise<void>)(nitroApp);
+}
+
+/** Ein Versprechen für die Prüfung der Betriebsart, das erst auf Zuruf fertig wird */
+function pendingCheck(): () => void {
+  let finish!: () => void;
+  check.result = new Promise((resolve) => (finish = () => resolve(null)));
+  return finish;
+}
 
 describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)", () => {
   let database: postgres.Sql;
@@ -33,6 +51,7 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
 
   afterEach(() => {
     vi.restoreAllMocks();
+    check.result = Promise.resolve(null);
   });
 
   afterAll(async () => {
@@ -47,10 +66,8 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
   it("gibt die Sperre frei, wenn SIGTERM während ihres ersten Erwerbs kommt", async () => {
     vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const closeHooks: Hook[] = [];
-    const nitroApp = { hooks: { hook: (name: string, hook: Hook) => name === "close" && closeHooks.push(hook) } };
-    const { default: plugin } = await import("./setup-code.ts");
-    const started = (plugin as unknown as (app: unknown) => Promise<void>)(nitroApp);
+    const { closeHooks, nitroApp } = fakeNitroApp();
+    const started = startPlugin(nitroApp);
     const registeredLate: Hook[] = [];
     try {
       await firstConnection;
@@ -68,6 +85,58 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
         .toBe(0);
     } finally {
       for (const hook of registeredLate) await hook();
+    }
+  }, 20_000);
+
+  // Mit OIDC_ONLY=true ist die Prüfung der Betriebsart eine Abfrage. Wartet sie beim SIGTERM schon auf ihre Verbindung,
+  // lässt end() des Pools sie noch fertig werden: Sie gelingt erst nach den close-Hooks. Der Hook der Sperre muss also
+  // vor ihr angemeldet sein.
+  it("gibt die Sperre frei, wenn die Prüfung der Betriebsart erst nach SIGTERM fertig wird", async () => {
+    vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const finishCheck = pendingCheck();
+    const { closeHooks, nitroApp } = fakeNitroApp();
+    const started = startPlugin(nitroApp);
+    const registeredLate: Hook[] = [];
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const before = closeHooks.length;
+      const closing = (async () => {
+        for (const hook of closeHooks.slice()) await hook();
+      })();
+      finishCheck();
+      await closing;
+      await started;
+      registeredLate.push(...closeHooks.slice(before));
+      await expect.poll(() => appLockPid(database), { timeout: 3_000, interval: 100 }).toBeNull();
+    } finally {
+      for (const hook of registeredLate) await hook();
+    }
+  }, 20_000);
+
+  it("beendet sich ohne unbehandelte Ablehnung, wenn der erste Erwerb während der Prüfung scheitert", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    const url = target.url;
+    target.url = "postgres://haben:haben@127.0.0.1:1/abgelehnt";
+    const finishCheck = pendingCheck();
+    const { closeHooks, nitroApp } = fakeNitroApp();
+    try {
+      const started = startPlugin(nitroApp);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      finishCheck();
+      await started;
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(String(error.mock.calls.at(-1)?.[0])).toContain("Die Startprüfung ist fehlgeschlagen (Error)");
+      for (const hook of closeHooks) await hook();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      target.url = url;
     }
   }, 20_000);
 });

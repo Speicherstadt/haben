@@ -195,7 +195,7 @@ SSO-Übernahme und Wiederherstellung des lokalen Inhabers benötigen einen exklu
 
 - **Start:** Der erste Versuch gehört zur Startprüfung (Plugin `setup-code.ts`); scheitert er, beendet sich der Server.
 - **Abbruch:** Haben reserviert eine neue Verbindung und nimmt die Sperre erneut; ohne Datenbankverbindung folgen weitere Versuche mit Loghinweis.
-- **Herunterfahren:** Die Versuche enden, die Sperre wird freigegeben; lief der erste Versuch noch, sobald er fertig ist.
+- **Herunterfahren:** Die Versuche enden. Die Sperre wird erst freigegeben, wenn der Pool der App geschlossen ist; lief der erste Versuch noch, sobald er fertig ist.
 
 ### Tokens und Offline-Rückweg
 
