@@ -408,7 +408,6 @@
 1 apps/web/src/server/modules/jahreserklaerung/erklaert-pruefen.ts let heute
 1 apps/web/src/server/modules/jahreserklaerung/erklaerung-xml.ts let figures
 1 apps/web/src/server/modules/jahreserklaerung/erklaerung-xml.ts let xml
-1 apps/web/src/server/modules/jahreserklaerung/euer-ku.ts let summe
 1 apps/web/src/server/modules/jahreserklaerung/gbr-kapital.ts let konten
 1 apps/web/src/server/modules/jahreserklaerung/gbr-kapital.ts let y
 1 apps/web/src/server/modules/jahreserklaerung/kapg-erklaerung.ts let correctsId

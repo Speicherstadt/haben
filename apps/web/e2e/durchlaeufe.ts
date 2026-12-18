@@ -111,6 +111,8 @@ export const DURCHLAEUFE = {
   "gmbh-buchhaltung": 79,
   "gmbh-lohn": 80,
   "belege-steuern-fremdwaehrung": 81,
+  // Rechnung mit Umsatzsteuer nach dem Wechsel zum Kleinunternehmer (#2938): einschalten geht nur in einer eigenen Firma ohne Buchung
+  "regel-vor-kleinunternehmer": 82,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -176,6 +178,7 @@ export const TEILE = {
     "kontakte-ort",
     "elster-hintergrund",
     "kleinunternehmer-wechsel",
+    "regel-vor-kleinunternehmer",
     "ueberzahlung",
     "bank-store",
   ],
