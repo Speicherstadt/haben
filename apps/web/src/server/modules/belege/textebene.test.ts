@@ -177,9 +177,9 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
   const archivEintraege = () =>
     sql`select lexoffice_voucher_file_id, legacy_order_file_id, text from file_texts where document_id is null order by text nulls last`;
 
-  it("liest ein PDF über der Speichergrenze nicht in jedem Lauf erneut", async () => {
+  it.each(["memory", "timeout"] as const)("liest ein PDF, dessen Seite die Grenze des Lesers reißt, nicht in jedem Lauf erneut (%s)", async (code) => {
     await beleg(textPdf([text("Groß")]));
-    const lesen = vi.spyOn(pdfDienst().leser, "pageText").mockRejectedValue(new PdfError("memory"));
+    const lesen = vi.spyOn(pdfDienst().leser, "pageText").mockRejectedValue(new PdfError(code));
     try {
       expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 1, ohneDatei: 0, lesefehler: false });
       lesen.mockClear();
@@ -191,19 +191,20 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     }
   });
 
-  it.each(["timeout"] as const)("zählt %s zum Stapel und liest den nächsten Beleg weiter", async (code) => {
+  it("zählt den Ablauf der Frist samt Warten zum Stapel und liest den nächsten Beleg weiter", async () => {
     const alt = await beleg(textPdf([text("Alt")]));
     await sql`update documents set uploaded_at = '2024-01-01' where id = ${alt}`;
     await beleg(textPdf([text("Neu")]));
     await umzug([{ pdf: textPdf([text("Archiv")]), ziel: "beleg" }]);
-    const lesen = vi.spyOn(pdfDienst().leser, "pageText").mockRejectedValueOnce(new PdfError(code));
+    // Die Frist von mitPdf läuft für den ersten Beleg schon vor dem Lesen ab, wie nach langem Warten auf den Leser.
+    const frist = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
     try {
       const lauf = await textebene.runDueTextebene(undefined, { jeLauf: 2, dauerMs: 60_000 });
       expect(lauf).toMatchObject({ ausgelesen: 1, lesefehler: true });
       expect(await eintraege()).toEqual([expect.objectContaining({ document_id: alt, text: text("Alt") })]);
       expect((await textebene.runDueTextebene()).ausgelesen).toBe(2);
     } finally {
-      lesen.mockRestore();
+      frist.mockRestore();
     }
   });
 
