@@ -5,7 +5,7 @@ import { BuchungLink } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { JahrAuswahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { naheJahre } from "../../lib/jahre.ts";
+import { laufendesJahr, naheJahre } from "../../lib/jahre.ts";
 
 /** Suchparameter von /auswertungen für die Berichte je KOST1-Gruppe (Sphären #497, Betriebe #484) */
 export type Kost1Suche = {
@@ -53,6 +53,7 @@ export function Kost1Ansicht<G extends string>({
   data,
   texte,
   jahr,
+  beginnMonat,
   monat,
   gruppe,
   seite,
@@ -61,6 +62,7 @@ export function Kost1Ansicht<G extends string>({
   data: Kost1Bericht;
   texte: Kost1Texte;
   jahr: number;
+  beginnMonat: number;
   monat?: number;
   gruppe?: G;
   seite: number;
@@ -80,7 +82,8 @@ export function Kost1Ansicht<G extends string>({
         <div className="actions">
           <JahrAuswahl
             jahr={jahr}
-            jahre={naheJahre(jahr)}
+            jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
+            beginnMonat={beginnMonat}
             onWahl={(neu) => void navigate({ to: "/auswertungen", search: suche({ jahr: neu, monat, gruppe }) })}
           />
           <Field label="Zeitraum" hideLabel>

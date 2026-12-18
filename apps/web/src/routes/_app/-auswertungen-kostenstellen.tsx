@@ -6,13 +6,27 @@ import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { Select } from "../../components/Select.tsx";
 import { JahrAuswahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { naheJahre } from "../../lib/jahre.ts";
+import { laufendesJahr, naheJahre } from "../../lib/jahre.ts";
 import type { getKostenstellenBericht } from "../../server/functions/reports.ts";
 
 type Bericht = Awaited<ReturnType<typeof getKostenstellenBericht>>;
 type Suche = { kostenstellen: "ja"; jahr: number; monat?: number; dimension?: Bericht["dimension"]; modus?: Bericht["modus"] };
 
-export function KostenstellenAnsicht({ data, jahr, monat, kost, seite }: { data: Bericht; jahr: number; monat?: number; kost?: string; seite: number }) {
+export function KostenstellenAnsicht({
+  data,
+  jahr,
+  beginnMonat,
+  monat,
+  kost,
+  seite,
+}: {
+  data: Bericht;
+  jahr: number;
+  beginnMonat: number;
+  monat?: number;
+  kost?: string;
+  seite: number;
+}) {
   const navigate = useNavigate();
   const suche: Suche = {
     kostenstellen: "ja",
@@ -32,7 +46,12 @@ export function KostenstellenAnsicht({ data, jahr, monat, kost, seite }: { data:
           <h1>Kostenstellen</h1>
         </div>
         <div className="actions">
-          <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, jahr: neu, kost } })} />
+          <JahrAuswahl
+            jahr={jahr}
+            jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
+            beginnMonat={beginnMonat}
+            onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, jahr: neu, kost } })}
+          />
           <Field label="Zeitraum" hideLabel>
             {(control) => (
               <select
