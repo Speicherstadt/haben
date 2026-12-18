@@ -727,7 +727,7 @@ test("Beleg-Gutschrift: erkannt, ohne zweiten Upload übernommen, Beleg abgelegt
   // Ohne KI-Auslesung erkennt Haben die Gutschrift am Titel und an der eigenen Steuernummer im Text
   const pdf = textPdf([
     [
-      "Printshop Nord GmbH | Hafenweg 3 | DE-20457 Hamburg",
+      "\n\n\n\n\nPrintshop Nord GmbH | Hafenweg 3 | DE-20457 Hamburg",
       "Mustermann IT · Max Mustermann",
       "Musterstraße 12",
       "93047 Regensburg",

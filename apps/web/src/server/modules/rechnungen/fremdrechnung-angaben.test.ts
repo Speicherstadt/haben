@@ -66,6 +66,14 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
     expect(result.buyerName).toBe("Printshop Nord GmbH");
   });
 
+  it("übernimmt die Anschrift der Angaben auch, wenn eine E-Rechnung den Kunden nennt", () => {
+    const xml = aus({ number: "2026-034", issueDate: "2026-09-25", dueDate: "2026-10-16", taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }] });
+    const result = mitAngaben(xml, {
+      buyerContact: { name: "Printshop Nord GmbH", strasse: "Hafenweg 3", plz: "20457", ort: "Hamburg", land: "DE" },
+    });
+    expect(result.buyerContact).toMatchObject({ name: "Printshop Nord GmbH", strasse: "Hafenweg 3", plz: "20457", ort: "Hamburg", land: "DE" });
+  });
+
   it("ohne Angaben oder mit leeren bleibt der Vorschlag, wie er ist", () => {
     expect(mitAngaben(leer, null)).toBe(leer);
     expect(mitAngaben(leer, {})).toEqual({ ...leer, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben sind vorbelegt, bitte prüfen."] });

@@ -11,7 +11,7 @@ import { scanPdf, textPdf } from "./test-text-pdf.ts";
 const gutschriftPdf = () =>
   textPdf([
     [
-      "Printshop Nord GmbH | Hafenweg 3 | DE-20457 Hamburg",
+      "\n\n\n\n\nPrintshop Nord GmbH | Hafenweg 3 | DE-20457 Hamburg",
       ownSeller.name,
       ownSeller.strasse,
       `${ownSeller.plz} ${ownSeller.ort}`,

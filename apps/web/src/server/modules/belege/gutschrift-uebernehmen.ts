@@ -69,7 +69,17 @@ export async function alsGutschriftUebernommen(tx: Tx, outgoingId: string): Prom
     .select({ sha256: schema.inboxOutgoing.sha256, herkunft: schema.inboxOutgoing.herkunft })
     .from(schema.inboxOutgoing)
     .where(eq(schema.inboxOutgoing.id, outgoingId));
-  if (row?.herkunft === "beleg") await gutschriftUebernommen(tx, row.sha256);
+  if (row?.herkunft !== "beleg") return;
+  // Wurde der Beleg inzwischen als Ausgabe gebucht, entstünde dieselbe Datei zweimal (Beleg und Erlös): Die Übernahme
+  // scheitert dann in ihrer Transaktion, statt still eine zweite Buchung zu lassen
+  const [beleg] = await tx
+    .select({ status: schema.documents.status, lockedAt: schema.documents.lockedAt })
+    .from(schema.documents)
+    .where(eq(schema.documents.sha256, row.sha256))
+    .limit(1);
+  if (beleg && (beleg.status !== "neu" || beleg.lockedAt))
+    throw new DocumentError("Der Beleg wurde inzwischen gebucht; die Gutschrift lässt sich nicht als Ausgangsrechnung übernehmen. Storniere den Beleg zuerst.");
+  await gutschriftUebernommen(tx, row.sha256);
 }
 
 /**
@@ -81,7 +91,14 @@ export async function angabenFuerAusBeleg(row: OutgoingRow): Promise<Record<stri
   if (row.herkunft !== "beleg") return row.angaben;
   const { buyerName, ...angaben } = { ...(row.angaben ?? {}) };
   const kontakt = angaben.buyerContact as { name?: unknown } | undefined;
-  const aussteller = typeof kontakt?.name === "string" && kontakt.name.trim() !== "" ? kontakt.name : typeof buyerName === "string" ? buyerName : row.sender;
+  const aussteller =
+    typeof kontakt?.name === "string" && kontakt.name.trim() !== ""
+      ? kontakt.name
+      : typeof buyerName === "string"
+        ? buyerName
+        : row.sender !== row.filename
+          ? row.sender
+          : "";
   if (!angaben.buyerContact && aussteller) angaben.buyerContact = { name: aussteller };
   if (!angaben.contactId) {
     const id = await contactIdByName(aussteller);

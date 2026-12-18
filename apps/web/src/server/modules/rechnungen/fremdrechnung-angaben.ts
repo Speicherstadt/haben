@@ -124,6 +124,8 @@ export function mitAngaben(
       serviceTo: ohneZeitraum ? (angaben.serviceTo ?? null) : proposal.serviceTo,
       contactId: proposal.contactId ?? angaben.contactId ?? null,
       assetDisposal: angaben.assetDisposal ?? proposal.assetDisposal,
+      // Eine E-Rechnung nennt keine Anschrift (BT-44/BT-48); die Angaben ergänzen sie für den Dialog
+      buyerContact: proposal.buyerContact || angaben.buyerContact ? { ...proposal.buyerContact, ...angaben.buyerContact } : null,
       warnings: [...proposal.warnings, ...abweichungen(proposal, angaben, ohneFaelligkeit), ...hinweise],
     };
   }

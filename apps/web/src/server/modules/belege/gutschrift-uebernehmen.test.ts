@@ -130,6 +130,22 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
     expect(row!.angaben).not.toHaveProperty("buyerName");
   });
 
+  it("lehnt das Übernehmen ab, wenn der Beleg inzwischen gebucht ist", async () => {
+    const id = await beleg();
+    const { postfach } = (await gutschrift.einliefernGutschrift(actor, id)) as { postfach: string };
+    await sql`update documents set status = 'gebucht', locked_at = now() where id = ${id}`;
+    await expect(withActor(actor, (tx) => gutschrift.alsGutschriftUebernommen(tx, postfach))).rejects.toThrow(/inzwischen gebucht/);
+  });
+
+  it("trägt den Dateinamen nicht als Kunden vor", async () => {
+    const [row] = await sql`insert into inbox_outgoing (sha256, filename, mime_type, size, sender, subject, herkunft, angaben)
+      values (${sha256}, 'gutschrift.pdf', 'application/pdf', 10, 'gutschrift.pdf', '', 'beleg', '{"art":"gutschrift"}'::jsonb)
+      returning *`;
+    const angaben = await gutschrift.angabenFuerAusBeleg(row as never);
+    expect(angaben).not.toHaveProperty("buyerContact");
+    expect(angaben).not.toHaveProperty("contactId");
+  });
+
   it("legt dieselbe Datei kein zweites Mal an", async () => {
     const id = await beleg();
     const erst = await gutschrift.einliefernGutschrift(actor, id);
