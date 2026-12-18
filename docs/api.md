@@ -309,6 +309,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
     - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`;
     - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe;
+    - `buyerContact` mit `name`, `ustId`, `strasse`, `plz`, `ort`, `land`, `email`: Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers;
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;
     - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen).
@@ -536,7 +537,7 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 | `wartend` | freigegeben, wartet auf den [Kurs](belege-ausland.md#fremdwährung); nicht festgeschrieben, änderbar | `false`, `null` |
 | `gebucht` | festgeschrieben | `true`, Zeitpunkt |
 
-Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
+Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, oder `gutschrift` für eine als Ausgangsrechnung übernommene Gutschrift) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
 

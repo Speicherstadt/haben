@@ -38,7 +38,6 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
   serviceFrom: z.iso.date().nullable().optional().describe("Leistung von, wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum"),
   serviceTo: z.iso.date().nullable().optional().describe("Leistung bis"),
   contactId: z.uuid().optional().describe("Kunde in Haben (GET /kontakte)"),
-  buyerName: z.string().optional().describe("Name des Kunden, wenn die Angaben ihn nennen; bei einer Gutschrift der Aussteller"),
   buyerContact: fremderKundeSchema
     .optional()
     .describe("Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers; unbekannte Felder ergänzt der Nutzer"),
@@ -131,6 +130,8 @@ export function mitAngaben(
   return {
     ...proposal,
     ...Object.fromEntries(Object.entries(angaben).filter(([, value]) => value !== undefined)),
+    // Der Name am Kundenfeld kommt aus der Anschrift der Angaben; ein eigenes Feld dafür gibt es nicht
+    buyerName: angaben.buyerContact?.name ?? proposal.buyerName,
     warnings: proposal.warnings.map((w) => (w.endsWith(VON_HAND) ? w.slice(0, -VON_HAND.length) + ANGABEN_VORBELEGT : w)),
   };
 }

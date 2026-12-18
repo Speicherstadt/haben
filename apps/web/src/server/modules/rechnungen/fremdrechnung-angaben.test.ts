@@ -58,6 +58,14 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
     });
   });
 
+  it("übernimmt Name und Anschrift des Kunden aus den Angaben, ohne eigenes Namensfeld", () => {
+    const result = mitAngaben(leer, {
+      buyerContact: { name: "Printshop Nord GmbH", strasse: "Hafenweg 3", plz: "20457", ort: "Hamburg", land: "DE" },
+    });
+    expect(result.buyerContact).toEqual({ name: "Printshop Nord GmbH", strasse: "Hafenweg 3", plz: "20457", ort: "Hamburg", land: "DE" });
+    expect(result.buyerName).toBe("Printshop Nord GmbH");
+  });
+
   it("ohne Angaben oder mit leeren bleibt der Vorschlag, wie er ist", () => {
     expect(mitAngaben(leer, null)).toBe(leer);
     expect(mitAngaben(leer, {})).toEqual({ ...leer, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben sind vorbelegt, bitte prüfen."] });

@@ -188,13 +188,14 @@ const kuAmLeistungstag = (read: Read, basics: Basics) =>
 const startBehandlung = (read: Read): TaxTreatment =>
   kleinunternehmerRegelnGelten(read.kleinunternehmer, kuAmLeistungstag(read, basicsOf(read.proposal))) ? "kleinunternehmer" : read.proposal.taxTreatment;
 
-/** Nummer, Daten und Leistungszeitraum aus dem Vorschlag, als Werte der Eingabefelder */
+/** Nummer, Daten, Belegart und Leistungszeitraum aus dem Vorschlag, als Werte der Eingabefelder */
 const basicsOf = (p: Read["proposal"]): Basics => ({
   number: p.number,
   issueDate: p.issueDate,
   dueDate: p.dueDate,
   serviceFrom: p.serviceFrom ?? "",
   serviceTo: p.serviceTo ?? "",
+  art: p.art,
 });
 
 /** Netto und Steuer je Zeile in Cent; null, wenn ein Betrag fehlt, unlesbar oder negativ ist */
@@ -258,7 +259,7 @@ function ForeignInvoiceForm({
       number: basics.number,
       issueDate: basics.issueDate,
       dueDate: basics.dueDate || undefined,
-      art: p.art,
+      art: basics.art,
       contactId,
       taxTreatment: treatment,
       exemptionReason,
@@ -274,7 +275,7 @@ function ForeignInvoiceForm({
     <>
       <form noValidate onSubmit={nachPruefung((e) => void submit(e))} aria-label="Angaben zur Rechnung" style={{ display: "flex", flexDirection: "column" }}>
         <FormMessages warnings={p.warnings} error={error} />
-        <BasicsSection value={basics} art={p.art} onChange={setBasics} />
+        <BasicsSection value={basics} onChange={setBasics} />
         <CustomerSection
           proposal={p}
           customers={customers}
@@ -340,14 +341,25 @@ function ForeignInvoiceForm({
   );
 }
 
-type Basics = { number: string; issueDate: string; dueDate: string; serviceFrom: string; serviceTo: string };
+type Basics = { number: string; issueDate: string; dueDate: string; serviceFrom: string; serviceTo: string; art: "rechnung" | "gutschrift" };
 
-function BasicsSection({ value, art, onChange }: { value: Basics; art: "rechnung" | "gutschrift"; onChange: (value: Basics) => void }) {
+function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: Basics) => void }) {
   const set = (patch: Partial<Basics>) => onChange({ ...value, ...patch });
-  const gutschrift = art === "gutschrift";
+  const gutschrift = value.art === "gutschrift";
   return (
     <section className="form-section" aria-labelledby="fremdrechnung-basis">
       <h2 id="fremdrechnung-basis">{gutschrift ? "Gutschrift" : "Rechnung"}</h2>
+      <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
+        <label className="checkbox">
+          {/* Kein Pflichtfeld: Die E-Rechnung vom Typ 389 setzt den Haken selbst */}
+          <input type="checkbox" checked={gutschrift} onChange={(event) => set({ art: event.target.checked ? "gutschrift" : "rechnung" })} />
+          Der Kunde hat sie ausgestellt (Gutschrift)
+        </label>
+        <span className="field-hint">
+          Im Gutschriftverfahren stellt der Kunde die Rechnung in deinem Namen aus; für dich ist sie die Ausgangsrechnung (§ 14 Abs. 2 Satz 5 UStG). Die
+          Fälligkeit darf dann leer bleiben.
+        </span>
+      </div>
       <div className="form-grid">
         <Field label={gutschrift ? "Nummer der Gutschrift" : "Rechnungsnummer"}>
           {(control) => <input {...control} value={value.number} onChange={(e) => set({ number: e.target.value })} required />}

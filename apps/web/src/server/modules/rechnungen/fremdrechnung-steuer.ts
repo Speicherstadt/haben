@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, TAX_RATES } from "@haben/core";
 import { InvoiceError } from "./invoice-error.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 
@@ -8,7 +8,7 @@ import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
  */
 
 /** Haben kennt für Ausgangsrechnungen nur 0 %, 7 % und 19 % */
-export const RATES = new Set([0, 700, 1900]);
+export const RATES = new Set<number>(TAX_RATES);
 
 /** Zeilen mit demselben Satz zählen als einer: Eine E-Rechnung kann zwei 0-%-Kategorien (etwa E und Z) nennen, gebucht wird je Satz */
 export function groupByRate(taxes: { rate: number; net: number; tax: number }[]): { rate: number; net: number; tax: number }[] {

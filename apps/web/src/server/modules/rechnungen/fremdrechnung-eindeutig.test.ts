@@ -68,6 +68,12 @@ describe("Eindeutige Ausgangsrechnung aus dem Fremdsystem", () => {
     expect(result).toMatchObject({ angaben: { taxDetails: { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: true } } });
   });
 
+  it("Gutschrift ist nie eindeutig: Haben prüft ihre Steuer einzeln", () => {
+    expect(eindeutigeAngaben(vorschlag({ art: "gutschrift" }), datei([{ category: "S", rate: 1900 }]), regulaer)).toEqual({
+      grund: "Eine Gutschrift übernimmst du einzeln.",
+    });
+  });
+
   it("S zu 7 % und 19 % gemischt ist regulär", () => {
     const taxes = [
       { rate: 1900, net: 1_000, tax: 190 },
