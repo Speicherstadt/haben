@@ -9,6 +9,7 @@ import {
   kleinunternehmerImMonat,
   kleinunternehmerVerlauf,
   type KleinunternehmerStand,
+  regelbesteuertVorWechsel,
   regelbesteuerungAbNach,
 } from "./kleinunternehmer-stand.ts";
 
@@ -221,6 +222,12 @@ describe("Leistung vor dem Wechsel zum Kleinunternehmer (#2938)", () => {
     expect(kleinunternehmerBeiLeistung(zurueck, { belegdatum: "2027-01-20", leistungVon: "2026-12-15", leistungBis: "2027-01-15" })).toBe(true);
     expect(kleinunternehmerBeiLeistung(zurueck, { belegdatum: "2027-01-20", leistungVon: "2026-12-01", leistungBis: "2026-12-31" })).toBe(false);
   });
+
+  // Für die EÜR (Anleitung zur Anlage EÜR 2026, Zeile 12): Zahlung als Kleinunternehmer auf eine solche Leistung
+  it("eine Zahlung im Jahr als Kleinunternehmer auf eine Leistung aus dem Jahr davor zählt wie bei Regelbesteuerung", () => {
+    expect(regelbesteuertVorWechsel(zurueck, { belegdatum: "2027-01-10", leistungBis: "2026-12-15" }, 2027)).toBe(true);
+    expect(regelbesteuertVorWechsel(zurueck, { belegdatum: "2027-01-10", leistungBis: "2027-01-03" }, 2027)).toBe(false);
+  });
 });
 
 // Maintainer-Entscheidung zu #2851: Mitten im Jahr unterliegt auch ein vorher ausgeführter, danach vereinnahmter Umsatz der
@@ -242,6 +249,11 @@ describe("Wechsel mitten im Jahr (#2014)", () => {
 
   it("eine Leistung aus dem Vorjahr schon", () => {
     expect(kleinunternehmerBeiLeistung(mitten, { belegdatum: "2026-06-20", leistungBis: "2025-12-15" })).toBe(true);
+  });
+
+  // Anleitung zur Anlage EÜR 2026, Zeile 12: Was bis zur Überschreitung der Grenze vereinnahmt wird, ist steuerfrei
+  it("eine Zahlung vor dem Wechseltag auf eine Leistung im selben Jahr zählt in der EÜR weiter als Kleinunternehmer", () => {
+    expect(regelbesteuertVorWechsel(mitten, { belegdatum: "2026-03-10", leistungBis: "2026-03-10" }, 2026)).toBe(false);
   });
 
   it("Wechsel zum 1. Januar: die Leistung vom 15.12. des Vorjahres bleibt nach § 19", () => {

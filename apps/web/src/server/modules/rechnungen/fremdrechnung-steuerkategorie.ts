@@ -1,6 +1,7 @@
-import { kleinunternehmerBeiLeistung, type TaxTreatment } from "@haben/core";
+import { kleinunternehmerBeiLeistung, type Leistungsangabe, type TaxTreatment } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
-import { kleinunternehmerStand } from "../stammdaten/index.ts";
+import { kleinunternehmerStand, loadCompany } from "../stammdaten/index.ts";
+import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 
 /** Steuerkategorie der E-Rechnung (UNCL 5305) und die Behandlung, die Haben dafür vorschlägt; der Nutzer bestätigt sie */
 const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charge", K: "ig_lieferung", G: "ausfuhr", E: "steuerfrei", O: "drittland" };
@@ -12,12 +13,25 @@ const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charg
  * heute regelbesteuerten Firma ist § 19, wenn die Leistung noch darunter fällt (#2014, `kleinunternehmerBeiLeistung`), sonst
  * steuerfrei nach § 4. AE mit deutscher USt-IdNr. des Kunden ist eine Bauleistung im Inland (§ 13b Abs. 5 UStG, #1934).
  */
-export async function proposedTreatment(invoice: IncomingInvoice, kleinunternehmer: boolean): Promise<TaxTreatment> {
-  const leistung = { belegdatum: invoice.issueDate, leistungVon: invoice.serviceFrom, leistungBis: invoice.serviceTo };
+export async function proposedTreatment(
+  invoice: IncomingInvoice,
+  kleinunternehmer: boolean,
+  leistung: Leistungsangabe = { belegdatum: invoice.issueDate, leistungVon: invoice.serviceFrom, leistungBis: invoice.serviceTo },
+): Promise<TaxTreatment> {
   const unter19 = () => kleinunternehmerStand().then((stand) => kleinunternehmerBeiLeistung(stand, leistung));
   if (kleinunternehmer && (await unter19())) return "kleinunternehmer";
   const category = invoice.taxes.map((t) => TREATMENT_OF_CATEGORY[t.category]).find((t) => t !== undefined);
   if (category === "reverse_charge" && invoice.buyer?.vatId?.replace(/\s/g, "").toUpperCase().startsWith("DE")) return "bauleistung_13b";
   if (category === "steuerfrei" && !kleinunternehmer && (await unter19())) return "kleinunternehmer";
   return category ?? "regulaer";
+}
+
+/**
+ * Nennt die Datei keinen Leistungszeitraum, aber die REST-API (`mitAngaben`), richtet sich die vorgeschlagene Behandlung nach
+ * diesem Zeitraum (#2938), wie bei „Alle eindeutigen übernehmen“ (fremdrechnung-eindeutig-datei.ts).
+ */
+export async function behandlungNachAngaben(invoice: IncomingInvoice, vorschlag: ForeignInvoiceProposal): Promise<TaxTreatment> {
+  if (invoice.serviceFrom || invoice.serviceTo || (!vorschlag.serviceFrom && !vorschlag.serviceTo)) return vorschlag.taxTreatment;
+  const leistung = { belegdatum: vorschlag.issueDate, leistungVon: vorschlag.serviceFrom, leistungBis: vorschlag.serviceTo };
+  return proposedTreatment(invoice, (await loadCompany()).kleinunternehmer, leistung);
 }

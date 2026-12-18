@@ -83,6 +83,18 @@ export function kleinunternehmerFuerLeistungstag(stand: KleinunternehmerStand, l
   return kleinunternehmerAm(stand, `${leistungstag.slice(0, 4)}-12-31`);
 }
 
+/**
+ * Unterliegt die Zahlung im Jahr `zahlungsjahr` auf eine Rechnung der Regelbesteuerung, weil ihre Leistung aus einem Jahr vor
+ * dem Wechsel zum Kleinunternehmer stammt (Abschn. 19.7 Abs. 5 UStAE, #2938)? Für die EÜR (Anleitung zur Anlage EÜR 2026,
+ * Zeile 12): Dann zählt sie wie bei Regelbesteuerung, nicht als Einnahme als Kleinunternehmer. Eine Leistung im Jahr der Zahlung
+ * zählt nie dazu: Der Wechsel zum Kleinunternehmer gilt ab dem 1. Januar, und was vor einem Wechsel zur Regelbesteuerung mitten
+ * im Jahr vereinnahmt wird, bleibt nach § 19 steuerfrei (ebenda).
+ */
+export function regelbesteuertVorWechsel(stand: KleinunternehmerStand, leistung: Leistungsangabe, zahlungsjahr: number): boolean {
+  const tag = leistungsdatum(leistung);
+  return Number(tag.slice(0, 4)) < zahlungsjahr && !kleinunternehmerFuerLeistungstag(stand, tag);
+}
+
 /** `kleinunternehmerFuerLeistungstag` für den Tag, an dem die Leistung einer Rechnung ausgeführt wurde (`leistungsdatum`) */
 export function kleinunternehmerBeiLeistung(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
   return kleinunternehmerFuerLeistungstag(stand, leistungsdatum(leistung));

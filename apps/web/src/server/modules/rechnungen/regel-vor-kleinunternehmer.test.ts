@@ -4,6 +4,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
+import { pdfWithXml } from "../../test-pdf.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { kuerzeKorrektur } from "./test-korrektur.ts";
 
@@ -350,6 +351,32 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
       });
       const vorschlag = await foreign.foreignInvoiceProposal({ bytes: datei.pdf, filename: "FS-2938-2.pdf", mimeType: "application/pdf" });
       expect(vorschlag.taxTreatment).toBe(erwartet);
+    });
+
+    // Ohne Leistungsdatum in der Datei (ein Shop lässt es oft weg) nennt das Fremdsystem den Zeitraum über die REST-API; danach
+    // richten sich der Vorschlag fürs Formular und „Alle eindeutigen übernehmen“ gleich
+    it("E-Rechnung mit Kategorie S zu 19 Prozent ohne Leistungsdatum, Zeitraum vor dem Wechsel aus der REST-API: regulär", async () => {
+      await nachDemWechsel();
+      const kunde = { name: "Musterkunde GmbH", strasse: "Beispielweg 2", plz: "93047", ort: "Regensburg", land: "DE", email: "kunde@example.com" };
+      const { xml } = await buildEInvoice({
+        ...sampleDocument({
+          number: "FS-2938-4",
+          buyer: kunde,
+          lines: [{ description: "Webdesign", quantity: 1000, unit: "Psch.", unitPrice: 800_00, taxRate: 1900 }],
+        }),
+        issueDate: today,
+        dueDate: today,
+      });
+      const ohneDatum = xml
+        .replace(/<ram:BillingSpecifiedPeriod>[\s\S]*?<\/ram:BillingSpecifiedPeriod>/, "")
+        .replace(/<ram:ActualDeliverySupplyChainEvent>[\s\S]*?<\/ram:ActualDeliverySupplyChainEvent>/, "");
+      expect(ohneDatum).not.toMatch(/BillingSpecifiedPeriod|ActualDeliverySupplyChainEvent/);
+      const datei = { bytes: pdfWithXml(ohneDatum), filename: "FS-2938-4.pdf", mimeType: "application/pdf" };
+      const angaben = { serviceFrom: `${year - 1}-12-01`, serviceTo: dezember };
+      expect(await foreign.foreignInvoiceProposal(datei, angaben)).toMatchObject({ serviceTo: dezember, taxTreatment: "regulaer" });
+      expect(await invoices.eindeutigeFremdrechnung(datei, angaben)).toMatchObject({ eindeutig: true, steuer: "19 % USt" });
+      // Ohne Angaben zählt das Rechnungsdatum von heute: § 19
+      expect(await foreign.foreignInvoiceProposal(datei, null)).toMatchObject({ serviceTo: null, taxTreatment: "kleinunternehmer" });
     });
 
     // „Alle eindeutigen übernehmen“ (#2628) wie das Formular: Kategorie S zu 19 % vor dem Wechsel ist eindeutig regulär,
