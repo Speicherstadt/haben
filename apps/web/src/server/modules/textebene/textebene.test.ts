@@ -289,6 +289,31 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
     }
   });
 
+  it("liest ein PDF, das den Leser über die Frist beschäftigt, nicht in jedem Lauf erneut", async () => {
+    await beleg(textPdf([text("Lang"), text("Länger")]));
+    const { leser } = pdfLeser();
+    const echt = leser.pageText.bind(leser);
+    const frist = new AbortController();
+    const fristen = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(frist.signal);
+    const lesen = vi
+      .spyOn(leser, "pageText")
+      .mockImplementationOnce(echt)
+      .mockImplementationOnce(async () => {
+        frist.abort();
+        throw new PdfError("aborted");
+      });
+    try {
+      expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 1, ohneDatei: 0, lesefehler: false });
+      expect(await eintraege()).toEqual([expect.objectContaining({ text: text("Lang"), truncated: true })]);
+      lesen.mockClear();
+      expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, lesefehler: false });
+      expect(lesen).not.toHaveBeenCalled();
+    } finally {
+      fristen.mockRestore();
+      lesen.mockRestore();
+    }
+  });
+
   it("zählt den Ablauf der Frist samt Warten zum Stapel und liest den nächsten Beleg weiter", async () => {
     const alt = await beleg(textPdf([text("Alt")]));
     await sql`update documents set uploaded_at = '2024-01-01' where id = ${alt}`;
