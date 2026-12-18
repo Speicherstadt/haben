@@ -157,9 +157,9 @@ schluessel_zum_stand() {
     andere="${andere:+$andere, }$kennung"
   done
   [ -z "$andere" ] && return 0
-  local zum_einspielen="Zum Einspielen diesen Schlüssel als STORAGE_ENCRYPTION_KEY eintragen; wechseln lässt er sich danach mit haben dateien-umstellen (Doku: Belegdateien verschlüsseln); nichts geändert."
-  if [ -n "$belegschluessel" ]; then
-    fail "Die Belegdateien im Stand liegen verschlüsselt unter dem Schlüssel $andere, eingetragen ist $belegschluessel_id. $zum_einspielen"
-  fi
-  fail "Die Belegdateien im Stand liegen verschlüsselt unter dem Schlüssel $andere, STORAGE_ENCRYPTION_KEY ist aber nicht gesetzt. $zum_einspielen"
+  # Wie die Startprüfung (belegspeicher-start.ts), nur mit dem Weg über das Einspielen
+  local kopf="Die Belegdateien im Stand passen nicht zu STORAGE_ENCRYPTION_KEY. Dateien liegen verschlüsselt unter dem Schlüssel $andere"
+  local weiter="Zum Einspielen diesen Schlüssel als STORAGE_ENCRYPTION_KEY eintragen; wechseln lässt er sich danach mit „haben dateien-umstellen“ (Doku: Belegdateien verschlüsseln); nichts geändert."
+  [ -z "$belegschluessel" ] || fail "$kopf, eingetragen ist $belegschluessel_id. $weiter"
+  fail "$kopf, STORAGE_ENCRYPTION_KEY ist aber nicht gesetzt. $weiter"
 }
