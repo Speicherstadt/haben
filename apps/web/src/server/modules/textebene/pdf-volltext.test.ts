@@ -116,8 +116,22 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
     expect(await pdfVolltext(textPdf(["A", "B"]))).toEqual({ text: null, gekuerzt: false });
   });
 
-  it("lässt den Beleg offen, wenn die Frist samt Warten auf den Leser abläuft", async () => {
+  it("lässt den Beleg offen, wenn die Frist samt Warten auf den Leser vor der ersten Seite abläuft", async () => {
     vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
     expect(await pdfVolltext(textPdf(["A", "B"]))).toBe("datei-offen");
+  });
+
+  // Sicherheitsprüfung nach dem Merge von #3388: Seiten, die einzeln unter der Zeitgrenze des Lesers bleiben, zusammen
+  // aber über der Frist, ließen die Datei sonst offen. Jeder Lauf läse sie wieder bis zum Ablauf der Frist.
+  it("schließt mit den gelesenen Seiten als gekürzt ab, wenn die Frist erst beim Lesen abläuft", async () => {
+    const frist = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(frist.signal);
+    vi.spyOn(pdfLeser().leser, "pageText")
+      .mockResolvedValueOnce(leserSeite(seite("Erste")))
+      .mockImplementationOnce(async () => {
+        frist.abort();
+        throw new PdfError("aborted");
+      });
+    expect(await pdfVolltext(textPdf(["A", "B"]))).toEqual({ text: seite("Erste"), gekuerzt: true });
   });
 });
