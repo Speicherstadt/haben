@@ -1,4 +1,18 @@
-/** PDF mit Textschicht, je Eintrag eine Seite. Bei mehreren Spalten steht erst die ganze linke im PDF. */
+import { execFileSync } from "node:child_process";
+
+/** Für Tests: PDFs mit Textschicht ohne weiteres Werkzeug (#329), dazu eine Seite wie aus dem Scanner (#2155) */
+
+/** Ob pdftotext (poppler-utils) da ist, wie im Dev-Container und in der CI; ohne fallen die Tests damit aus */
+export const hasPdftotext = (() => {
+  try {
+    execFileSync("pdftotext", ["-v"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+/** Kleinstes PDF mit Textschicht, je Eintrag eine Seite, bei mehreren Spalten steht erst die ganze linke im PDF */
 export function textPdf(pages: (string | string[])[], breite = 595, winkel = 0): Uint8Array {
   const objects: string[] = [];
   const add = (body: string) => objects.push(body);
