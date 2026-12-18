@@ -18,7 +18,7 @@ import {
   istReverseChargeIn,
   type ReverseChargeIn,
 } from "@haben/core";
-import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { abzugZeilen } from "./abzug-zeilen.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
@@ -144,13 +144,20 @@ async function belegBetraege(period: VatPeriod, q: Db | Tx) {
       schema.journalEntries,
       and(eq(schema.journalEntries.sourceType, "document"), eq(schema.journalEntries.sourceId, schema.documents.id), isNull(schema.journalEntries.reversesId)),
     )
-    .where(and(eq(schema.documents.status, "gebucht"), gte(buchungstag, start), lt(buchungstag, end), isNull(schema.documents.lexofficeVoucherId)));
+    .where(and(eq(schema.documents.status, "gebucht"), gte(buchungstag, start), lt(buchungstag, end), isNull(schema.documents.lexofficeVoucherId)))
+    .orderBy(asc(buchungstag), asc(schema.documents.supplierName), asc(schema.documents.invoiceNumber), desc(schema.documentAmounts.taxRate));
   const cancelled = await q
     .select({ ...documentColumns, date: schema.documentCancellations.date })
     .from(schema.documentAmounts)
     .innerJoin(schema.documents, eq(schema.documents.id, schema.documentAmounts.documentId))
     .innerJoin(schema.documentCancellations, eq(schema.documentCancellations.documentId, schema.documents.id))
-    .where(and(gte(schema.documentCancellations.date, start), lt(schema.documentCancellations.date, end)));
+    .where(and(gte(schema.documentCancellations.date, start), lt(schema.documentCancellations.date, end)))
+    .orderBy(
+      asc(schema.documentCancellations.date),
+      asc(schema.documents.supplierName),
+      asc(schema.documents.invoiceNumber),
+      desc(schema.documentAmounts.taxRate),
+    );
   const amounts = [
     ...booked.map((a) => ({ ...a, date: a.date!, sign: 1 })),
     ...cancelled.map((a) => ({ ...a, number: `Storno ${a.number}`.trim(), sign: -1 })),
