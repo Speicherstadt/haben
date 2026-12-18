@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { tamper } from "./test-anhaengbar.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
@@ -179,6 +180,63 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect(daten.gruppen.find((g) => g.gruppe === "ohneKost1")!.kennzahlen).toMatchObject({ kz81: -4_000, tax81: -760 });
     expect(daten.gesamt.kennzahlen).toMatchObject({ kz81: -12_000, tax81: -2_280 });
     expect((await figures.computeVatFigures(okt)).kz81).toBe(-12_000);
+  }, 60_000);
+
+  // Ohne Steuerzeile (steuerfrei, 0 %) bleibt dem Skonto nur die Erlösschmälerung ohne KOST1: Seine Bemessung teilt nach den
+  // Erlösen der Rechnung je KOST1, wie die Steuerzeilen es bei steuerpflichtigen Umsätzen tun (invoiceWriteOffPosting).
+  // Von Hand: 1.000 € zu 600 € Lehre und 400 € Photovoltaik, 900 € bezahlt, Skonto 100 €: Lehre −60 €, Photovoltaik −40 €.
+  it.each([
+    ["Soll", "SKR03", "steuerfrei", "kz48"],
+    ["Soll", "SKR04", "steuerfrei", "kz48"],
+    ["Ist", "SKR03", "steuerfrei", "kz48"],
+    ["Soll", "SKR03", "regulaer", "kz87"],
+    ["Soll", "SKR04", "regulaer", "kz87"],
+    ["Ist", "SKR04", "regulaer", "kz87"],
+  ] as const)(
+    "%s (%s): Skonto auf eine Rechnung mit Lehre und Photovoltaik ohne Steuerzeile (%s): %s im Monat des Skonto je Betrieb, nichts bei Ohne KOST1",
+    async (versteuerung, kr, behandlung, kz) => {
+      await firma(kr, versteuerung === "Soll" ? "soll" : "ist");
+      const r = await rechnung(
+        "2026-09-02",
+        [
+          { preis: 60_000, satz: 0, kost: "LEHRE" },
+          { preis: 40_000, satz: 0, kost: "PV" },
+        ],
+        behandlung === "steuerfrei" ? { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" } : {},
+      );
+      await zahlung("2026-10-05", 90_000, r.id);
+      await bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-06" });
+      const okt = { year: 2026, month: 10 };
+      const daten = (await bericht(okt))!;
+      // Bei Ist zählt Kz 48 im Monat der Leistung, im Oktober nur der Skonto; Kz 87 zählt bei Ist mit der Zahlung (900 € abzüglich Skonto)
+      const erwartet = kz === "kz48" ? [-4_000, -6_000, 0] : versteuerung === "Soll" ? [-4_000, -6_000, 0] : [36_000, 54_000, 0];
+      expect(daten.gruppen.map((g) => g.kennzahlen[kz])).toEqual(erwartet);
+      expect(daten.gesamt.kennzahlen[kz]).toBe((await figures.computeVatFigures(okt))[kz]);
+      expect(daten.rest).toBeNull();
+    },
+    60_000,
+  );
+
+  // Eine Zahlung ohne KOST1 an ihren Zeilen (vor #484 gebucht): Im Monat der Zahlung trägt keine Gruppe Kz 48, im Monat der
+  // Leistung steht sie je Betrieb nach den Erlösen der Rechnung
+  it("Ist: steuerfreie Rechnung Lehre und Photovoltaik, Zahlung ohne KOST1 an den Journalzeilen: Kz 48 im Zahlungsmonat in keiner Gruppe, im Leistungsmonat je Betrieb", async () => {
+    await firma("SKR03", "ist");
+    const r = await rechnung(
+      "2026-09-02",
+      [
+        { preis: 60_000, satz: 0, kost: "LEHRE" },
+        { preis: 40_000, satz: 0, kost: "PV" },
+      ],
+      { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+    );
+    await zahlung("2026-10-05", 100_000, r.id);
+    await sql.begin((tx) =>
+      tamper(tx, () => tx`update journal_lines set kost1 = null where entry_id in (select id from journal_entries where source_type = 'allocation')`),
+    );
+    const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => g.kennzahlen.kz48);
+    expect(await kz48(9)).toEqual([40_000, 60_000, 0]);
+    expect(await kz48(10)).toEqual([0, 0, 0]);
+    expect((await bericht({ year: 2026, month: 10 }))!.rest).toBeNull();
   }, 60_000);
 
   // Die Regel gilt nur, wenn die Bemessungsseite ganz ohne KOST1 ist (Skonto, Ausfall); eine Position ohne KOST1 bleibt bei Ohne KOST1
