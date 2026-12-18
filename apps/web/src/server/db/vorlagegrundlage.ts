@@ -52,13 +52,13 @@ function einordnungsbedingungen(t: string): { keinBeleg: string; angekuendigterA
   return { keinBeleg, angekuendigterAbschlag: `(not ${keinBeleg} and (${kuenftig} or ${abschlag}))` };
 }
 
-/** Hinweis „angekündigter Abschlag“ als SQL, dieselbe Entscheidung wie `belegEinordnung`; `auchLaufend` schließt wartende und laufende Auslesungen ein */
+/** Hinweis „angekündigter Abschlag“ als SQL, dieselbe Entscheidung wie `belegEinordnung`; `auchLaufend` schließt wartende, laufende und fehlgeschlagene Auslesungen ein */
 export function angekuendigterAbschlagText(tabelle = "documents", auchLaufend = false): string {
   const t = alias(tabelle);
   return `coalesce((${kiAuslesung(t, auchLaufend)} and ${einordnungsbedingungen(t).angekuendigterAbschlag}), false)`;
 }
 
-/** „Kein Beleg?“ (auch Vertrag) als SQL, dieselbe Entscheidung wie `belegEinordnung`; `auchLaufend` schließt wartende und laufende Auslesungen ein */
+/** „Kein Beleg?“ (auch Vertrag) als SQL, dieselbe Entscheidung wie `belegEinordnung`; `auchLaufend` schließt wartende, laufende und fehlgeschlagene Auslesungen ein */
 export function keinBelegText(tabelle = "documents", auchLaufend = false): string {
   const t = alias(tabelle);
   return `coalesce((${kiAuslesung(t, auchLaufend)} and ${einordnungsbedingungen(t).keinBeleg}), false)`;
@@ -66,8 +66,8 @@ export function keinBelegText(tabelle = "documents", auchLaufend = false): strin
 
 /**
  * „In Vorlage übernommen“: ungebuchtes Original mit Abschlags- oder Kein-Beleg-Hinweis und Dauerbeleg mit derselben
- * Datei. Wartende und laufende Auslesungen zählen mit: Die bisherige Auslesung steht noch am Beleg, er ist also schon
- * gesperrt, auch wenn ihn gerade eine Neuauslesung eingereiht hat (#3386).
+ * Datei. Wartende, laufende und fehlgeschlagene Auslesungen zählen mit: Die bisherige Auslesung steht noch am Beleg,
+ * auch wenn eine Neuauslesung scheitert; er ist also schon gesperrt (#3386).
  */
 export function inVorlageText(tabelle = "documents"): string {
   const t = alias(tabelle);
