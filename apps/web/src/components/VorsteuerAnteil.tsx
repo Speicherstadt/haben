@@ -205,7 +205,7 @@ export function VorsteuerAnteil(props: Props) {
             ? "Als Kleinunternehmer ist kein Vorsteuerabzug möglich."
             : booked
               ? jeBetrieb
-                ? "Der Anteil steht an den Positionen des Belegs."
+                ? "Der Abzug gilt je Position nach ihrem Betrieb."
                 : `Gespeicherter Beleganteil: ${formatVorsteuerAnteil(defaultShare)} %.`
               : `${vorgabeText(beleg.vorgabeVon, company.ohneVorsteuerabzug)} Der Anteil folgt der wirtschaftlichen Zuordnung, nicht dem Privatanteil.`
         }
@@ -276,7 +276,7 @@ function SatzAnteil({
         gesperrt
           ? grund
           : jeBetrieb
-            ? "Der Anteil steht an den Positionen des Belegs."
+            ? "Der Abzug gilt je Position nach ihrem Betrieb."
             : belegJeBetrieb
               ? "Der Anteil gilt für diesen Steuersatz."
               : `Leer = Beleganteil (${formatVorsteuerAnteil(defaultShare)} %).`

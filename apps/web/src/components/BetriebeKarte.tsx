@@ -27,7 +27,7 @@ const abzugOptionen = (firmaOhne: boolean) => [
 ];
 const abzugLesenAuswahl = (value: string): Abzug => (value === "mit" || value === "ohne" ? value : "firma");
 const ABZUG_HINWEIS =
-  "Ohne Vorsteuerabzug, wenn der Betrieb nur steuerfreie Umsätze ausführt, etwa Heilbehandlung oder Lehrtätigkeit nach § 4 UStG (§ 15 Abs. 2 und 4). Gilt für Belege, die du danach buchst; gehören Positionen eines Belegs zu Betrieben mit und ohne Abzug, teilt Haben die Vorsteuer je Position.";
+  "Ohne Vorsteuerabzug, wenn der Betrieb nur steuerfreie Umsätze ausführt, die den Abzug ausschließen, etwa Heilbehandlung oder Unterricht nach § 4 UStG (§ 15 Abs. 2 und 3). Gilt für Belege, die du danach buchst; gehören Positionen eines Belegs zu Betrieben mit und ohne Abzug, teilt Haben die Vorsteuer je Position.";
 
 const einkunftsartOptionen = EINKUNFTSART_KEYS.map((key) => ({ value: key, label: EINKUNFTSARTEN[key] }));
 
@@ -68,9 +68,9 @@ export function BetriebeKarte({ betriebe, aktiv, firmaOhneVorsteuerabzug }: { be
           <span>Mehrere Betriebe erfassen</span>
         </label>
         <span id="betriebe-hint" className="field-hint">
-          Ordnet KOST1-Kostenstellen einem Betrieb zu, etwa Photovoltaik und Lehrtätigkeit. Die Auswertung „Betriebe“ zeigt Ertrag und Aufwand je Betrieb. Die
-          Umsatzsteuererklärung bleibt gemeinsam, die Vorsteuer richtet sich nach dem Betrieb. Je Betrieb ist eine eigene Anlage EÜR abzugeben; Haben erstellt
-          Anlage EÜR und Anlagenverzeichnis noch gemeinsam.
+          Ordnet KOST1-Kostenstellen einem Betrieb zu, etwa Photovoltaik und Lehrtätigkeit. Die Auswertung „Betriebe“ zeigt Ertrag und Aufwand je Betrieb.
+          Voranmeldung und Umsatzsteuererklärung bleiben gemeinsam, der Vorsteuerabzug richtet sich nach dem Betrieb. Je Betrieb ist eine eigene Anlage EÜR
+          abzugeben; Haben erstellt Anlage EÜR und Anlagenverzeichnis noch gemeinsam.
         </span>
       </div>
       <NoticeBanner notice={notice} />
