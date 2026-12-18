@@ -10,6 +10,7 @@ import {
   documentStatusText,
   filterBelege,
   istVorlagegrundlage,
+  offeneBelegeImZeitraum,
   standardFilter,
   sortiere,
   sucheBelege,
@@ -133,6 +134,26 @@ describe("belegeImZeitraum (#2330)", () => {
   it("ohne Zeitraum alle, eine Grenze allein begrenzt nur auf einer Seite", () => {
     expect(ids()).toEqual(["datum", "ohne-datum", "april"]);
     expect(ids(undefined, "2026-03-31")).toEqual(["datum"]);
+  });
+});
+
+describe("offeneBelegeImZeitraum (#3400)", () => {
+  const belege = [
+    { id: "neu-im-monat", status: "neu" as const, documentDate: "2026-04-15", uploadedAt: "2026-04-15", abgelegtAm: null, inVorlage: false },
+    { id: "neu-ohne-datum", status: "neu" as const, documentDate: null, uploadedAt: "2026-05-02", abgelegtAm: null, inVorlage: false },
+    { id: "wartend-im-monat", status: "wartend" as const, documentDate: "2026-04-20", uploadedAt: "2026-04-20", abgelegtAm: null, inVorlage: false },
+    { id: "gebucht-im-monat", status: "gebucht" as const, documentDate: "2026-04-10", uploadedAt: "2026-04-10", abgelegtAm: null, inVorlage: false },
+    { id: "ausserhalb", status: "neu" as const, documentDate: "2026-05-01", uploadedAt: "2026-05-01", abgelegtAm: null, inVorlage: false },
+    { id: "abgelegt", status: "neu" as const, documentDate: "2026-04-10", uploadedAt: "2026-04-10", abgelegtAm: "2026-04-11", inVorlage: false },
+    { id: "in-vorlage", status: "neu" as const, documentDate: null, uploadedAt: "2026-04-10", abgelegtAm: null, inVorlage: true },
+  ];
+
+  it("zählt wie die BWA: ungebucht, Datum im Zeitraum oder ohne Datum, ohne Vorlagegrundlagen", () => {
+    expect(offeneBelegeImZeitraum(belege, { von: "2026-04-01", bis: "2026-04-30" }).map((b) => b.id)).toEqual([
+      "neu-im-monat",
+      "neu-ohne-datum",
+      "wartend-im-monat",
+    ]);
   });
 });
 

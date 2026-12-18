@@ -2,7 +2,7 @@ import type { Kontenrahmen } from "@haben/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/beleg-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
-import { belegeImZeitraum, filterBelege, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
+import { belegeImZeitraum, filterBelege, offeneBelegeImZeitraum, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
 import { keinBelegSql } from "./kein-beleg.ts";
 import { belegKursMonat } from "./kurs.ts";
 import { documentIdsByText } from "./search.ts";
@@ -107,7 +107,7 @@ export async function countDocuments(filter: DocumentListFilter = {}): Promise<n
 export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahmen) {
   // Mit Zahlungsstand vor Filter und Sortierung: Die Liste sortiert nach dem Wort, das die Zelle zeigt (#2187)
   const alle = await mitZahlungsstand(await listDocuments());
-  const gefiltert = belegeImZeitraum(filterBelege(alle, auswahl.status), auswahl);
+  const gefiltert = auswahl.status === "unvollstaendig" ? offeneBelegeImZeitraum(alle, auswahl) : belegeImZeitraum(filterBelege(alle, auswahl.status), auswahl);
   const suche = gefiltert.length > BELEGLISTE_GRENZE ? (auswahl.suche ?? "") : "";
   const nachText = await documentIdsByText(suche);
   const treffer = sortiere(sucheBelege(gefiltert, suche, new Set(nachText)), auswahl.sort, auswahl.dir ?? "ab", kontenrahmen);

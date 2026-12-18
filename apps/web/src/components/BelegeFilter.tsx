@@ -13,7 +13,7 @@ const FILTER: { filter: BelegFilter; label: string }[] = [
 ];
 
 /** Name des Filters wie auf dem Chip */
-export const filterName = (filter: BelegFilter) => FILTER.find((f) => f.filter === filter)?.label ?? "";
+export const filterName = (filter: BelegFilter) => (filter === "unvollstaendig" ? "Offen im Zeitraum" : (FILTER.find((f) => f.filter === filter)?.label ?? ""));
 
 /**
  * Zähler der Filterleiste: „6 Belege“, gefiltert „2 von 6 Belegen“. Ohne gewählte Spalte trägt kein Spaltenkopf einen
@@ -78,6 +78,7 @@ export function leerSatz(filter: BelegFilter | undefined, inhaber: boolean): str
   if (filter === "in-vorlage") return "Kein Beleg ist in eine Vorlage übernommen.";
   if (filter === "abgelegt") return "Kein Beleg ist als „kein Buchungsbeleg“ abgelegt.";
   if (filter === "gebucht") return "Noch kein Beleg gebucht. Gebucht wird, sobald du einen Beleg prüfst und bestätigst.";
+  if (filter === "unvollstaendig") return "Kein offener Beleg in diesem Zeitraum.";
   if (!inhaber) return "Noch keine Belege.";
   return "Noch keine Belege. Lege den ersten oben ab, zum Beispiel die PDF einer Stromrechnung oder ein Foto vom Tankbeleg. Danach prüfst du die Angaben und buchst den Beleg.";
 }
