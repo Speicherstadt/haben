@@ -39,7 +39,7 @@ import { belegSkontoPosting } from "./skonto-vorsteuer.ts";
 import { hatEntnahmezeile, skontoMoeglich } from "./skonto-moeglich.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 import { assertNotCancelled } from "./payment-booking.ts";
-import { invoiceTaxSharesKost1, invoiceTaxSharesMitStand, negatedShares, settledOn } from "./settled-amounts.ts";
+import { invoiceTaxSharesWithKost1, invoiceTaxSharesWithRecorded, negatedShares, settledOn } from "./settled-amounts.ts";
 
 export const writeOffSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.enum(["skonto", "forderungsausfall"]), invoiceId: z.uuid(), date: z.iso.date(), amount: inCents(z.number().int()).optional() }),
@@ -67,7 +67,7 @@ async function kursdifferenzRechnung(tx: Tx, company: Awaited<ReturnType<typeof 
   if (invoice.currency === "EUR") throw new BankError("Eine Kursdifferenz gibt es nur bei Rechnungen in Fremdwährung.");
   const amount = invoiceOpen({ ...invoice, paid: await settledOn(tx, "invoice_id", invoice.id), cancelled: false });
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
-  const { shares: taxShares, kost1 } = await invoiceTaxSharesKost1(tx, invoice.id, totals, amount);
+  const { shares: taxShares, kost1 } = await invoiceTaxSharesWithKost1(tx, invoice.id, totals, amount);
   const lines = await zeilenZurRechnung(
     tx,
     invoice,
@@ -191,14 +191,14 @@ async function rechnungAusbuchen(
   if (vorgegebeneAnteile && vorgegebeneAnteile.reduce((sum, s) => sum + s.base + s.tax, 0) !== amount) {
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
-  const { shares: berechnet, vorher } = await invoiceTaxSharesMitStand(
+  const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(
     tx,
     invoice.id,
     vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen),
     amount,
   );
   const taxShares = vorgegebeneAnteile ?? berechnet;
-  const kost1 = await rechnungKost1(tx, invoice.id, vorher, taxShares);
+  const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);
   const lines = await zeilenZurRechnung(
     tx,
     invoice,

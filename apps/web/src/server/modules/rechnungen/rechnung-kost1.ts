@@ -46,7 +46,7 @@ export async function rechnungKost1Gewichte(q: Db | Tx, invoiceId: string): Prom
 
 /**
  * Die KOST1-Teile einer Zahlung oder Ausbuchung auf die Rechnung: `anteile` sind ihre Anteile je Satz, `vorher` die bis
- * dahin erfassten (invoiceTaxSharesMitStand). Ohne KOST1 an den Erlösen `undefined`, die Buchung bleibt dann wie bisher.
+ * dahin erfassten (invoiceTaxSharesWithRecorded). Ohne KOST1 an den Erlösen `undefined`, die Buchung bleibt dann wie bisher.
  */
 export async function rechnungKost1(
   q: Db | Tx,

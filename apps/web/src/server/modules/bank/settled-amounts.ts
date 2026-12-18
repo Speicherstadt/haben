@@ -18,16 +18,16 @@ export async function settledOn(tx: Db | Tx, column: "invoice_id" | "document_id
  * mit dem aus ihrem Betrag gerechneten. Erst nach dem Sperren der Rechnung aufrufen.
  */
 export async function invoiceTaxShares(tx: Tx, invoiceId: string, totals: InvoiceTotals, amount: number): Promise<TaxShare[]> {
-  return (await invoiceTaxSharesMitStand(tx, invoiceId, totals, amount)).shares;
+  return (await invoiceTaxSharesWithRecorded(tx, invoiceId, totals, amount)).shares;
 }
 
-/** Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`vorher`), aus denen sich die KOST1-Teile des Zuwachses ergeben (#484) */
-export async function invoiceTaxSharesMitStand(
+/** Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben (#484) */
+export async function invoiceTaxSharesWithRecorded(
   tx: Tx,
   invoiceId: string,
   totals: InvoiceTotals,
   amount: number,
-): Promise<{ shares: TaxShare[]; vorher: TaxShare[] }> {
+): Promise<{ shares: TaxShare[]; recorded: TaxShare[] }> {
   const ids = await invoicePaymentGroup(invoiceId, tx);
   const rows = await tx.execute<{ invoice_id: string; amount: number; tax_shares: TaxShare[] | null; tax_shares_invoice_id: string | null }>(
     sql`select invoice_id, amount, tax_shares, tax_shares_invoice_id from allocations where invoice_id in ${ids}
@@ -44,7 +44,7 @@ export async function invoiceTaxSharesMitStand(
   const rest = mixe[0]!;
   // Wie Voranmeldung und EÜR (recordedTaxShares): ein Anteil zählt nur für die Rechnung, für die er gerechnet ist
   const recorded = [...rows].flatMap((r) => recordedTaxShares(totals, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null, mixe));
-  return { shares: settlementTaxShares(rest, settled, recorded, amount), vorher: recorded };
+  return { shares: settlementTaxShares(rest, settled, recorded, amount), recorded };
 }
 
 /** Gespeicherter Steueranteil einer Gegenzeile: genau umgekehrt */
@@ -59,7 +59,7 @@ export async function documentPayments(ids: string[], q: Db | Tx = db) {
  * Anteile einer Zahlung oder Ausbuchung samt ihrer KOST1-Teile (#484); `kost1` ist `undefined`, wenn die Erlöse der Rechnung
  * keine KOST1 tragen. Erst nach dem Sperren der Rechnung aufrufen.
  */
-export async function invoiceTaxSharesKost1(tx: Tx, invoiceId: string, totals: InvoiceTotals, amount: number) {
-  const { shares, vorher } = await invoiceTaxSharesMitStand(tx, invoiceId, totals, amount);
-  return { shares, kost1: await rechnungKost1(tx, invoiceId, vorher, shares) };
+export async function invoiceTaxSharesWithKost1(tx: Tx, invoiceId: string, totals: InvoiceTotals, amount: number) {
+  const { shares, recorded } = await invoiceTaxSharesWithRecorded(tx, invoiceId, totals, amount);
+  return { shares, kost1: await rechnungKost1(tx, invoiceId, recorded, shares) };
 }
