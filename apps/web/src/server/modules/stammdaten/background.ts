@@ -1,41 +1,20 @@
 import { embedsInPdf, logoFormat, type Logo } from "@haben/dokumente";
-import { createPdfReader, PdfError } from "@speicherstadt/pdf";
+import { isPdfError } from "@speicherstadt/pdf";
 import { eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { env } from "../../env.ts";
+import { mitPdf } from "../../pdf-leser.ts";
 import { pruefeBriefpapierPdfBegrenzt } from "./briefpapier-pdf-prozess.ts";
 
 /** Briefpapier hinter den Belegen; die Datei ist deshalb enger begrenzt als ein Anhang */
 
 export class BackgroundError extends UserError {}
 
+const BACKGROUND_DPI = 200;
+
 export const MAX_BACKGROUND_BYTES = 2 * 1024 * 1024;
-const MAX_BACKGROUND_PIXELS = 4_000_000;
-const MAX_BACKGROUND_IMAGE_BYTES = 2 * 1024 * 1024;
-
-/** Das Lesen fremder PDFs bleibt im begrenzten MuPDF-Prozess, wie bei der Belegvorschau. */
-const READER = Symbol.for("haben.briefpapier-pdf-reader");
-const prozessweit = globalThis as { [READER]?: ReturnType<typeof createPdfReader> };
-
-function pdfLeser(): ReturnType<typeof createPdfReader> {
-  const vorhanden = prozessweit[READER];
-  if (vorhanden) return vorhanden;
-  const workerCommand = env().PDF_WORKER_PATH;
-  const leser = createPdfReader({
-    timeoutMs: 15_000,
-    maxMemoryBytes: 512 * 1024 * 1024,
-    maxBytes: MAX_BACKGROUND_BYTES,
-    maxPixels: MAX_BACKGROUND_PIXELS,
-    maxPages: 1,
-    maxWaiting: 4,
-    ...(workerCommand ? { workerCommand: [process.execPath, workerCommand] } : {}),
-  });
-  prozessweit[READER] = leser;
-  return leser;
-}
 
 export type BackgroundFile = { data: Uint8Array; format: "png" | "jpg" | "pdf" };
 
@@ -53,24 +32,15 @@ export async function backgroundInfo(): Promise<{ format: "png" | "jpg" | "pdf";
 
 const isPdf = (data: Uint8Array): boolean => data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44 && data[3] === 0x46;
 
-/** Erste Seite für Vorschau oder bestätigten Rückfall. Der Leser begrenzt Zeit, Speicher und Bildgröße. */
+/** Erste Seite für Vorschau oder bestätigten Rückfall: über den gemeinsamen, begrenzten MuPDF-Leser mit 200 dpi. */
 async function firstPageImage(pdf: Uint8Array): Promise<Uint8Array> {
-  const key = createHash("sha256").update(pdf).digest("hex");
   try {
-    const bild = await pdfLeser().pageImage({ key, load: () => pdf }, 1, 1600);
-    if (bild.bytes.byteLength > MAX_BACKGROUND_IMAGE_BYTES) {
-      throw new BackgroundError("Das Briefpapier darf höchstens 2 MB groß sein. Als Bild wird dieses PDF größer; bitte ein kleineres hochladen.");
-    }
-    return bild.bytes;
+    const image = await mitPdf(pdf, 30_000, (reader, source, signal) => reader.pageImage(source, 1, { dpi: BACKGROUND_DPI, format: "png", signal }));
+    return image.bytes;
   } catch (error) {
-    if (error instanceof BackgroundError) throw error;
-    if (error instanceof PdfError) {
-      throw new BackgroundError(
-        error.code === "timeout" || error.code === "memory" || error.code === "too-large"
-          ? "Das PDF lässt sich nicht sicher als Bild umwandeln. Bitte als PNG oder JPEG hochladen."
-          : "Das PDF lässt sich nicht lesen. Bitte als PNG oder JPEG hochladen.",
-      );
-    }
+    if (isPdfError(error) && error.code === "too-large")
+      throw new BackgroundError(`Die PDF-Seite ist für ${BACKGROUND_DPI} dpi zu groß. Bitte ein kleineres Seitenformat wählen.`);
+    if (isPdfError(error) && error.code === "busy") throw new BackgroundError("Der PDF-Leser ist ausgelastet. Bitte später erneut versuchen.");
     throw new BackgroundError("Das PDF lässt sich nicht lesen. Bitte als PNG oder JPEG hochladen.");
   }
 }

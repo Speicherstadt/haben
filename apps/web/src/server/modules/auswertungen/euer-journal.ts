@@ -10,6 +10,7 @@ import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
 import { importAnteile } from "./euer-import.ts";
 import { dazu, type EuerLauf, type Verrechnung, wirkung, wirkungVerrechnung, type Ziel } from "./euer-journal-wirkung.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
+import { rechnungenVorWechsel } from "./regel-vor-wechsel.ts";
 
 /*
  * EÜR aus dem Journal (#542, Schritt 5b), als Schattenrechnung neben euerForYear. Eine Buchung ohne Forderungen und
@@ -177,6 +178,8 @@ export async function euerAusJournal(
     nebenbuchVon,
     anlagen,
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),
+    // Nur in einem Jahr mit Monaten als Kleinunternehmer: Zeilen 15 bis 17 statt 12 (Anleitung zur Anlage EÜR 2026, Zeile 12)
+    regelVorWechsel: kuMonate.some(Boolean) ? await rechnungenVorWechsel(rechnungIds, year, q) : new Set(),
     zaehler: { ungeklaerteImporte: 0 },
     nachKontoart: rechtsform !== null && isKapitalgesellschaft(rechtsform),
     ursprung: new Map(),

@@ -5,6 +5,7 @@
  * „Module im Server“).
  */
 export const SCHICHTEN = [
+  "webhooks",
   "zugang",
   "eigene-seiten",
   "abrufprotokoll",

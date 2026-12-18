@@ -389,6 +389,11 @@ export const vatReturns = pgTable(
     month: smallint("month").notNull(),
     kz81: bigint("kz81", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz86: bigint("kz86", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /**
+     * Umsätze zu 0 % nach § 12 Abs. 3 UStG (Photovoltaik, #3407). Ohne Standardwert wie kz64, damit gesendete Anmeldungen von
+     * vorher leer bleiben; leer zählt wie 0.
+     */
+    kz87: bigint("kz87", { mode: "number" }).$type<Cents>(),
     /** Umsätze ohne Steuer: Reverse Charge im EU-Ausland, nicht steuerbar, steuerfrei ohne Vorsteuerabzug */
     kz21: bigint("kz21", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz45: bigint("kz45", { mode: "number" }).$type<Cents>().notNull().default(0),
@@ -411,7 +416,7 @@ export const vatReturns = pgTable(
     kz61: bigint("kz61", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Entstandene Einfuhrumsatzsteuer (§ 15 Abs. 1 Satz 1 Nr. 2 UStG) */
     kz62: bigint("kz62", { mode: "number" }).$type<Cents>().notNull().default(0),
-    /** Minderung der Bemessungsgrundlage bei Uneinbringlichkeit (§ 17 Abs. 2 Nr. 1 UStG), in Kz 81/86 schon enthalten */
+    /** Minderung der Bemessungsgrundlage bei Uneinbringlichkeit (§ 17 Abs. 2 Nr. 1 UStG), in Kz 81, 86 und 87 schon enthalten */
     kz50: bigint("kz50", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Abzug der Sondervorauszahlung (Dauerfristverlängerung) in der letzten Voranmeldung des Jahres */
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
@@ -442,6 +447,7 @@ export const vatReturns = pgTable(
     computed: jsonb("computed").$type<{
       kz81: Cents;
       kz86: Cents;
+      kz87?: Cents;
       kz21?: Cents;
       kz45?: Cents;
       kz60?: Cents;
@@ -6705,3 +6711,74 @@ export const archiveDeliveries = pgTable(
   },
   (t) => [uniqueIndex("archive_deliveries_invoice_url").on(t.invoiceId, t.url)],
 );
+
+/**
+ * Webhooks (#3186): Haben meldet Ereignisse wie „Rechnung festgeschrieben“ per POST an `url`, signiert nach Standard
+ * Webhooks. Angelegt in den Einstellungen oder über die REST-API (dann mit dem Token, das ihn angelegt hat). Das
+ * Signatur-Secret steht verschlüsselt in `ciphertext`, das haben_audit auslässt.
+ */
+export const webhooks = pgTable("webhooks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  url: text("url").notNull(),
+  /** Ereignisarten aus WEBHOOK_EREIGNISSE, etwa rechnung.festgeschrieben */
+  events: text("events").array().notNull(),
+  /** Frei gewählte Bezeichnung, etwa der Name des Workflows in n8n */
+  description: text("description").notNull().default(""),
+  enabled: boolean("enabled").notNull().default(true),
+  ciphertext: bytea("ciphertext").notNull(),
+  /**
+   * API-Token, das den Webhook angelegt hat; null: in den Einstellungen angelegt, ohne Prüfung eines Tokens. Ein gelöschtes
+   * Token nimmt seine Webhooks deshalb mit, statt sie still zu Webhooks des Inhabers zu machen
+   */
+  tokenId: uuid("token_id").references(() => mcpTokens.id, { onDelete: "cascade" }),
+  /** Adresse von Haben beim Anlegen oder Fortsetzen; eine Kopie unter anderer Adresse (Testinstanz aus dem Backup) stellt nichts zu */
+  habenUrl: text("haben_url").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Zustellungen der Webhooks (Outbox): Eine Aktion legt je passendem Webhook eine Zeile in ihrer eigenen Transaktion an,
+ * der Zusteller sendet danach. Alle Zeilen eines Ereignisses teilen `eventId` (Kopfzeile webhook-id). Betriebsdaten
+ * wie backup_status: ohne Audit-Log und Siegel; nach 30 Tagen gelöscht.
+ */
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    webhookId: uuid("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").notNull(),
+    type: text("type").notNull(),
+    objectId: uuid("object_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: ["offen", "zugestellt", "aufgegeben"] })
+      .notNull()
+      .default("offen"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Ein Zusteller hat die Zeile bis hierhin übernommen; danach darf ein anderer sie holen (mehrere App-Container) */
+    claimedUntil: timestamp("claimed_until", { withTimezone: true }),
+    httpStatus: integer("http_status"),
+    error: text("error"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("webhook_deliveries_status", sql`${t.status} in ('offen', 'zugestellt', 'aufgegeben')`),
+    index("webhook_deliveries_faellig").on(t.status, t.nextAttemptAt),
+    index("webhook_deliveries_webhook").on(t.webhookId, t.occurredAt),
+  ],
+);
+
+/**
+ * Rechnungen, die der Abgleich für rechnung.bezahlt schon als bezahlt kennt (#3186). Bezahlt ergibt sich aus vielen
+ * Wegen (Bank, Kasse, Verrechnung, Ausbuchung); der Abgleich im Takt des Zustellers vergleicht und meldet jede Rechnung
+ * einmal. Betriebsdaten wie webhook_deliveries: ohne Audit-Log.
+ */
+export const webhookBezahlt = pgTable("webhook_bezahlt", {
+  invoiceId: uuid("invoice_id")
+    .primaryKey()
+    .references(() => invoices.id),
+  gemeldetAt: timestamp("gemeldet_at", { withTimezone: true }).notNull().defaultNow(),
+});

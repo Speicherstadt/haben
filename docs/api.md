@@ -28,6 +28,7 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
 | Bank | Umsätze in eine am Konto freigegebene Quelle liefern und die Quellen mit ihrem Stand lesen; keine Umsätze lesen, nichts zuordnen |
 | Übersicht | [Stand auf einen Blick und offene Posten](api-uebersicht.md) lesen, für die Anzeige in eigenen Programmen |
+| Webhooks | [Ereignisse melden](webhooks.md), etwa „Rechnung bezahlt“ an n8n; eigene Webhooks anlegen, lesen und löschen |
 
 Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https://<deine Adresse>/api/v1/openapi.json`, ohne Token. Werkzeuge wie Swagger UI, Bruno oder Postman lesen sie ein.
 
@@ -63,6 +64,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `leistungen:schreiben` | dazu `POST /leistungen`, `DELETE /leistungen/{id}` |
 | `bank:importieren` | `GET /bankquellen`, `POST /bankimporte` |
 | `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
+| `webhooks:verwalten` | eigene [Webhooks](webhooks.md) anlegen, lesen, testen und löschen; jedes Ereignis braucht dazu sein Leserecht |
 | `haben:lesen` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
@@ -320,7 +322,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
 ## Wiederkehrende Rechnungen
 
-`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage.
+`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage.
 
 `POST /rechnungen/wiederkehrend` legt eine [Vorlage](rechnungen.md#wiederkehrende-rechnungen) für einen vorhandenen Kunden an. Beispiel für einen Termin alle vier Monate:
 

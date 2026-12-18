@@ -91,9 +91,9 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   });
 
   it.each([
-    ["SKR03", "ist", "8400"],
-    ["SKR04", "soll", "4400"],
-  ] as const)("%s, %s: Kostenstellen einer Direkteinnahme bleiben in Journal, DATEV und Gegenbuchung (#2521)", async (kr, versteuerung, erloes) => {
+    ["SKR03", "ist", "8400", "1776"],
+    ["SKR04", "soll", "4400", "3806"],
+  ] as const)("%s, %s: Kostenstellen einer Direkteinnahme bleiben in Journal, DATEV und Gegenbuchung (#2521)", async (kr, versteuerung, erloes, ust) => {
     await firma(kr, versteuerung);
     const { createCostCenter, setCostCenterArchived } = await import("../kostenstellen/index.ts");
     const projekt = `BAU${kr}`;
@@ -106,9 +106,13 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await bank.allocate(actor, bank.allocationSchema.parse(buchung));
     const journal = () => sql`
       select l.account, l.debit, l.credit, l.kost1, l.kost2, e.reverses_id from journal_lines l
-      join journal_entries e on e.id = l.entry_id where e.source_type = 'allocation'`;
+      join journal_entries e on e.id = l.entry_id where e.source_type = 'allocation' order by l.debit desc, l.credit desc, l.account`;
     const vorher = await journal();
-    expect(vorher.filter((l) => l.kost1 || l.kost2)).toMatchObject([{ account: erloes, debit: 0, credit: 100_00, kost1: projekt, kost2: bereich }]);
+    // Die Umsatzsteuer trägt die KOST1 des Erlöses, nicht die KOST2 (#484)
+    expect(vorher.filter((l) => l.kost1 || l.kost2)).toMatchObject([
+      { account: erloes, debit: 0, credit: 100_00, kost1: projekt, kost2: bereich },
+      { account: ust, debit: 0, credit: 19_00, kost1: projekt, kost2: null },
+    ]);
     const stack = parseDatevBuchungsstapel((await datev.datevExport(2026)).bytes);
     expect(stack.bookings).toContainEqual(expect.objectContaining({ costCenter1: projekt, costCenter2: bereich }));
 
@@ -117,6 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await bank.reverseAllocation(actor, allocation!.id, "2026-10-15");
     expect((await journal()).filter((l) => l.reverses_id && (l.kost1 || l.kost2))).toMatchObject([
       { account: erloes, debit: 100_00, credit: 0, kost1: projekt, kost2: bereich },
+      { account: ust, debit: 19_00, credit: 0, kost1: projekt, kost2: null },
     ]);
     await expect(bank.allocate(actor, bank.allocationSchema.parse(buchung))).rejects.toThrow("ist archiviert");
   });

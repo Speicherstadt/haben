@@ -177,6 +177,7 @@ describe("Struktur der Module", () => {
     expect(top.sort()).toEqual(
       [
         "anmeldung.ts",
+        "app-lock-middleware.ts",
         "auth.ts",
         "auth-transaction.ts",
         "auth-session.ts",
@@ -189,6 +190,7 @@ describe("Struktur der Module", () => {
         "oidc.ts",
         "pdf-anhang.ts",
         "pdf-leser.ts",
+        "pdf-tabellen.ts",
         "crypto.ts",
         "csrf.ts",
         "datei-entfernen.ts",
@@ -217,6 +219,7 @@ describe("Struktur der Module", () => {
         "sso-test-provider.ts",
         "storage.ts",
         "teil-upload.ts",
+        "test-app-lock.ts",
         "test-db-client.ts",
         "test-db-vorlage.ts",
         "test-db.ts",

@@ -201,7 +201,8 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
     scope: "rechnungen:lesen",
     tag: "Rechnungen",
     summary: "Vorlagen für wiederkehrende Rechnungen auflisten",
-    description: "Aktive zuerst, dann nach dem nächsten Termin. Welche Rechnungen aus einer Vorlage entstanden, zeigt GET /rechnungen?recurringId=…",
+    description:
+      "Aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage. Welche Rechnungen aus einer Vorlage entstanden, zeigt GET /rechnungen?recurringId=…",
     query: recurringQuerySchema,
     responses: { 200: { schema: "RecurringInvoiceList", description: "Eine Seite Vorlagen" } },
     handler: listRecurringInvoicesHandler,

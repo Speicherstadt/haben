@@ -30,7 +30,7 @@ import { zahlungenWieHeute } from "../umsatzsteuer/index.ts";
  * - Rechnung bei Ist, ganz erledigt: Die „nicht fällige“ Umsatzsteuer ihrer Buchungen (Rechnung, Zahlungen, Ausbuchungen,
  *   Bareinnahmen) ist auf den Cent null. So fällt auch ein systematischer Rest auf, den die Verprobung je Buchung mit ihrer
  *   Toleranz nicht sieht. Ist sie ganz bezahlt (ohne Ausbuchung), melden ihre Buchungen bei Ist zusammen genau die
- *   Bemessungsgrundlagen, die die Rechnung bei Soll meldet (Kz 81, 86, 43, 48, 0 %). Zahlungen von vor #552 zählen dabei
+ *   Bemessungsgrundlagen, die die Rechnung bei Soll meldet (Kz 81, 86, 87, 43, 48, 0 % ohne Kennzahl). Zahlungen von vor #552 zählen dabei
  *   wie heute gebucht (zahlungenWieHeute, #1502); jede andere Zahlung ohne Bemessungsgrundlage fällt so auf, auch auf
  *   einer steuerfreien Rechnung, an der die Verprobung mangels Steuer nichts sieht.
  *

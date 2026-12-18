@@ -47,6 +47,7 @@ export const Route = createFileRoute("/_app/umsatzsteuer/$zeitraum")({
 const FIELDS: FieldKey[] = [
   "kz81",
   "kz86",
+  "kz87",
   "kz21",
   "kz39",
   "kz41",
@@ -76,7 +77,7 @@ type Figures = Pick<Record<FieldKey, number>, "kz81" | "kz86" | "kz66"> & Partia
  */
 const GESENDET_VERGLEICHEN = FIELDS.filter((field) => field !== "kz50");
 
-/** Gleiche Kennzahlen? Fehlende Kz 21/45/48 und leere Kz 64 (ältere Anmeldungen) zählen als 0 */
+/** Gleiche Kennzahlen? Fehlende Kz 21/45/48 und leere Kz 64 und 87 (ältere Anmeldungen) zählen als 0 */
 function sameFigures(a: Figures, b: Figures, fields: readonly FieldKey[] = FIELDS): boolean {
   return fields.every((field) => (a[field] ?? 0) === (b[field] ?? 0));
 }
@@ -265,7 +266,8 @@ function VatReturnEditor({
               <Icon name="info" />
               <span>
                 Du bist als Kleinunternehmer (§ 19 UStG) eingetragen und gibst in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer
-                schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge).
+                schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor
+                deinem Wechsel, die dir jetzt bezahlt wird.
               </span>
             </div>
           )}

@@ -10,6 +10,7 @@ vi.mock("../../../server/functions/dauerbelege.ts", () => ({
     state.aufrufe.push(aufruf);
     return Promise.resolve(state.data);
   },
+  pruefeVorlagegrundlagen: {},
   saveDauerbeleg: {},
 }));
 vi.mock("../../../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));

@@ -254,7 +254,9 @@ export function kategoriePosting(
     const { base, tax } = kategorieAnteil(angabe, amount);
     const code = rate === 1900 ? "USt19" : "USt7";
     const konto = angabe.kategorie === "sonstigeErtraege" ? accounts.sonstigeErtraege : accounts.erloese[rate];
-    lines.push(erfolg(konto, base, false, code), side(accounts.ust[rate], tax, false, code));
+    // Die Umsatzsteuer trägt die KOST1 des Erlöses (#484), KOST2 bleibt leer
+    const steuerKost1 = kostenstellen?.kost1 ? { kost1: kostenstellen.kost1 } : {};
+    lines.push(erfolg(konto, base, false, code), { ...side(accounts.ust[rate], tax, false, code), ...steuerKost1 });
   }
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
 }

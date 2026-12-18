@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type BelegHeadState, BelegHead, belegMenuItems } from "./-beleg-head.tsx";
+import { type BelegHeadState, BelegActionBar, BelegHead, belegMenuItems } from "./-beleg-head.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -87,7 +87,7 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
     expect(punkte(angaben(), kopf(false)).some((i) => i.key === "vorlage")).toBe(false);
   });
 
-  it("beschriftet den gesperrten Buchen-Knopf bei Abgelegt ohne Dauerbeleg, bei In Vorlage mit Dauerbeleg", () => {
+  it("rendert an einer Vorlagegrundlage keinen Buchen-Knopf (Kopf und Handy-Leiste)", () => {
     const gerendert = (zustand: Detail["zustand"], dokument: Record<string, unknown> = {}) =>
       renderToStaticMarkup(
         createElement(BelegHead, {
@@ -97,12 +97,50 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
           go: () => {},
         }),
       );
-    const abgelegt = gerendert("abgelegt", { abgelegtAm: "2026-12-16T10:00:00Z" });
-    expect(abgelegt).toContain("Abgelegt");
-    expect(abgelegt).toContain('title="Abgelegt als kein Buchungsbeleg — wird nicht gebucht."');
-    expect(abgelegt).not.toContain("wird über den Dauerbeleg gebucht");
-    const inVorlage = gerendert("in_vorlage");
-    expect(inVorlage).toContain("In Vorlage übernommen");
-    expect(inVorlage).toContain('title="Vorlagegrundlage — wird über den Dauerbeleg gebucht."');
+    const leiste = (zustand: Detail["zustand"]) =>
+      renderToStaticMarkup(
+        createElement(BelegActionBar, {
+          data: angaben({ rest: { zustand, inVorlage: zustand === "in_vorlage" } }),
+          headState: kopf(),
+          preview: { pinned: true } as Parameters<typeof BelegActionBar>[0]["preview"],
+        }),
+      );
+    for (const zustand of ["abgelegt", "in_vorlage"] as const) {
+      const kopfHtml = gerendert(zustand, zustand === "abgelegt" ? { abgelegtAm: "2026-12-16T10:00:00Z" } : {});
+      expect(kopfHtml).toContain("Speichern");
+      expect(kopfHtml).not.toContain(">Buchen<");
+      expect(kopfHtml).not.toContain("wird über den Dauerbeleg gebucht.");
+      expect(leiste(zustand)).not.toContain(">Buchen<");
+    }
+    // Ein offener Beleg behält den Knopf
+    const offen = gerendert("neu");
+    expect(offen).toContain(">Buchen<");
+    expect(leiste("neu")).toContain(">Buchen<");
+  });
+
+  it("beschriftet die Statusanzeige bei Abgelegt und In Vorlage übernommen", () => {
+    const gerendert = (zustand: Detail["zustand"], dokument: Record<string, unknown> = {}) =>
+      renderToStaticMarkup(
+        createElement(BelegHead, {
+          data: angaben({ document: dokument, rest: { zustand, inVorlage: zustand === "in_vorlage" } }),
+          headState: kopf(),
+          preview: { pinned: true } as Parameters<typeof BelegHead>[0]["preview"],
+          go: () => {},
+        }),
+      );
+    expect(gerendert("abgelegt", { abgelegtAm: "2026-12-16T10:00:00Z" })).toContain("Abgelegt");
+    expect(gerendert("in_vorlage")).toContain("In Vorlage übernommen");
+  });
+
+  it("sperrt „Mit KI neu auslesen“ an der Vorlagegrundlage und nennt den Grund", () => {
+    const punkt = (rest: Record<string, unknown>) => punkte(angaben({ rest })).find((i) => i.key === "ki");
+    expect(punkt({})).toMatchObject({ disabled: false });
+    expect(punkt({})?.hinweis).toBeUndefined();
+    for (const zustand of ["abgelegt", "in_vorlage"] as const) {
+      expect(punkt({ zustand, inVorlage: zustand === "in_vorlage" })).toMatchObject({
+        disabled: true,
+        hinweis: "Eine Vorlagegrundlage wird nicht neu ausgelesen.",
+      });
+    }
   });
 });

@@ -6,6 +6,9 @@ import { env } from "./env.ts";
 /** Mehr Wörter hat keine Belegseite; darüber fehlt der Rest in der Textebene */
 const WOERTER_HOECHSTENS = 5000;
 
+/** Auch bei großen PDF-Seiten bleibt der Speicherbedarf eines Bilds begrenzt. */
+const MAX_PDF_PIXEL = 16_000_000;
+
 // Nitro-Plugins und SSR-Bundle laden getrennte Modulkopien. Beide müssen denselben Prozess beenden können.
 const LESER = Symbol.for("haben.pdf-leser");
 const prozessweit = globalThis as { [LESER]?: { leser: PdfReader; ende: AbortController } };
@@ -16,6 +19,7 @@ export function pdfLeser() {
   if (vorhanden) return vorhanden;
   const einstieg = env().PDF_WORKER_PATH;
   const leser = createPdfReader({
+    maxPixels: MAX_PDF_PIXEL,
     maxPages: SEITEN_HOECHSTENS,
     maxWords: WOERTER_HOECHSTENS,
     ...(einstieg ? { workerCommand: [process.execPath, einstieg] } : {}),
@@ -29,8 +33,9 @@ export function pdfLeser() {
  * laufende und wartende Auftrag hielte ihn sonst am Leben, bis zur Zeitgrenze des Lesers je Auftrag.
  */
 export function schliessePdfLeser(): void {
-  prozessweit[LESER]?.ende.abort();
+  // Ein einzelner Abbruch würde den nächsten Dateiabruf starten. Deshalb zuerst die Warteschlange leeren.
   prozessweit[LESER]?.leser.close();
+  prozessweit[LESER]?.ende.abort();
   delete prozessweit[LESER];
 }
 

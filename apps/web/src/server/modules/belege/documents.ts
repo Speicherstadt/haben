@@ -34,6 +34,7 @@ import { insertDocument, type UploadResult } from "./beleg-anlegen.ts";
 import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import { pruefeLoeschbar } from "./ablegen.ts";
+import { VORLAGE_NEU_AUSLESEN_TEXT, vorlagegrundlageInTx, vorlagegrundlageLautKi } from "./vorlagegrundlage.ts";
 
 /** Schlüssel in `documents.extraction` für den Zeitpunkt der Auslesung (ISO 8601); ältere Auslesungen haben ihn nicht */
 export const EXTRACTED_AT = "extractedAt";
@@ -82,6 +83,16 @@ async function applyFields(
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
+    // Eine Vorlagegrundlage wird nicht neu ausgelesen (#3386): Der Hinweis „angekündigter Abschlag“/„Kein Beleg?“ und die
+    // Sperre bleiben, wie sie sind; die Auslesung gilt trotzdem als beendet, sonst bliebe der Beleg auf „läuft“ gesperrt
+    if (await vorlagegrundlageInTx(tx, id)) {
+      const auslesung = doc.extraction ? "fertig" : "keine";
+      await tx
+        .update(schema.documents)
+        .set({ extractionStatus: auslesung, extractionError: null, extractionQueuePosition: null, updatedAt: new Date() })
+        .where(eq(schema.documents.id, id));
+      return;
+    }
     // Neu ausgelesen bleibt die Steuerbehandlung des Belegs; § 13b und Erwerbsteuer rechnet der Server aus dem Netto.
     // Ist am Beleg noch nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht aber bei
     // einer eigenen Ausgangsrechnung: Dort schuldet der Kunde die Steuer (§ 13b Abs. 5 UStG)
@@ -193,6 +204,15 @@ export async function queueExtraction(actor: string, ids: readonly string[], opt
   return { queued, work: kick(extractQueued) };
 }
 
+/**
+ * „Mit KI neu auslesen“ an einem Beleg (#3386): Eine Vorlagegrundlage (abgelegt oder in Vorlage übernommen) wird nicht
+ * neu ausgelesen; der direkte Aufruf bekommt dieselbe Meldung wie der gesperrte Menüpunkt. Sonst vor allen Wartenden.
+ */
+export async function reextractQueued(actor: string, id: string) {
+  if (await vorlagegrundlageLautKi(id)) throw new DocumentError(VORLAGE_NEU_AUSLESEN_TEXT);
+  return queueExtraction(actor, [id], { first: true });
+}
+
 /** Nach einem Neustart oder „Fortsetzen“: abgebrochene Auslesungen wieder einreihen und die Warteschlange weiterlaufen lassen */
 export async function resumeExtractionQueue(): Promise<void> {
   await requeueInterrupted();
@@ -203,6 +223,17 @@ export async function resumeExtractionQueue(): Promise<void> {
 async function extractQueued(id: string, gate: RequestGate): Promise<void> {
   const [doc] = await db.select().from(schema.documents).where(eq(schema.documents.id, id));
   if (!doc || doc.lockedAt) return;
+  // Inzwischen eine Vorlagegrundlage (#3386), etwa abgelegt oder an einer Vorlage mit derselben Datei — auch wenn der
+  // Beleg gerade wartet oder läuft und die bisherige Auslesung noch steht: Er wird nicht ausgelesen und behält Auslesung samt Hinweis
+  if (await vorlagegrundlageLautKi(id)) {
+    await withActor(SYSTEM_ACTOR, (tx) =>
+      tx
+        .update(schema.documents)
+        .set({ extractionStatus: doc.extraction ? "fertig" : "keine", extractionError: null, extractionQueuePosition: null, updatedAt: new Date() })
+        .where(eq(schema.documents.id, id)),
+    );
+    return;
+  }
   try {
     const bytes = await loadFile(doc.sha256);
     const sniffed = sniff(bytes);

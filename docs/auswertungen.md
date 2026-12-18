@@ -105,7 +105,7 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 | Kleinunternehmer im Zahlungsmonat, auch mit Befreiung nach § 4 UStG, Reverse Charge oder Leistungsort im Ausland | 12 |
 | davon nicht steuerbare Betriebseinnahmen, ab 2025 dazu die Abzüge nach § 19 Abs. 2 UStG; erhöht den Gewinn kein zweites Mal | 13 (nachrichtlich) |
 | Regelbesteuerung: umsatzsteuerfrei, nicht steuerbar, Reverse Charge | 16 |
-| vor dem Wechsel zur Kleinunternehmerregelung regelbesteuerte Leistungen | 15 und 17 |
+| Leistung aus einem Jahr vor dem Wechsel zur Kleinunternehmerregelung, auch wenn du sie danach als Kleinunternehmer bezahlt bekommst | 15 und 17, ohne Umsatzsteuer 16 |
 | Verkauf oder Entnahme einer Anlage | 19 |
 
 ### Steuerkonten im übernommenen Journal
