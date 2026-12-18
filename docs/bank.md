@@ -306,15 +306,15 @@ Bestätigen lässt sich ein Vorschlag nur, wenn er ohne Rückfrage buchbar ist:
 - eine Buchung auf eine Kategorie nach früheren Zuordnungen;
 - die einfachen Arten ohne weitere Angaben: Privat, Spende, Gebühren, Mahnerlöse, gezahlte Mahngebühren und Verzugszinsen, Zinserträge;
 - auf einem Zahlungsdienstleister-Konto ein ganz offener Zahlungseingang, der genau zum offenen Betrag passt und einen weiteren Hinweis hat, etwa die Bestellnummer; die Gebühr bleibt offen ([Zahlungsdienstleister](bank-zahlungsdienstleister.md));
-- ein Geldtransit zwischen zwei eigenen Bankkonten, wenn es genau eine Gegenbuchung gibt (siehe unten).
+- ein Geldtransit zwischen zwei eigenen Bankkonten, wenn es genau eine Gegenbuchung gibt ([sammelweise](#geldtransit-sammelweise)).
 
 Steuerzahlungen, Darlehen, Voranmeldungen und Aufladungen buchst du einzeln in der Detailansicht.
 
 #### Geldtransit sammelweise
 
-„Geldtransit mit …“ steht als Vorschlag in der Zeile, wenn auf einem anderen eigenen Konto genau ein Umsatz mit umgekehrtem Betrag steht, ganz offen und höchstens fünf Tage entfernt, und mindestens eine Seite das andere Konto als Gegenkonto nennt. Beide Seiten des Übertrags tragen den Vorschlag. Bestätigen bucht immer beide Umsätze, auch wenn du nur einen markiert hast; sind beide markiert, wird das Paar einmal gebucht, und die Meldung zählt die gebuchten Umsätze. Wie beim Einzelweg gilt alles oder nichts.
+„Geldtransit mit …“ steht als Vorschlag in der Zeile, wenn ihre Gegen-IBAN ein anderes eigenes Konto nennt und dort genau ein Umsatz mit umgekehrtem Betrag steht, ganz offen und höchstens fünf Tage entfernt. Nennt die Gegenbuchung ein anderes Konto, gilt sie nicht. Bestätigen bucht immer beide Umsätze, auch wenn du nur einen markiert hast; sind beide markiert, wird das Paar einmal gebucht, und die Meldung zählt die gebuchten Umsätze.
 
-Gibt es keine oder mehrere passende Gegenbuchungen, etwa zwei gleich hohe Überträge in denselben Tagen, bleibt es beim Einzelbuchen in der Detailansicht; ebenso bei Auszahlungen eines Zahlungsdienstleisters und bei Privatkonten.
+In der Detailansicht bleiben: keine oder mehrere passende Gegenbuchungen (etwa zwei gleich hohe Überträge in denselben Tagen), Konten von Zahlungsdienstleistern und Privatkonten.
 
 ## Vorschläge
 
