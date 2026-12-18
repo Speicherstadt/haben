@@ -3725,6 +3725,20 @@
       "when": 1797510283511,
       "tag": "0531_rechnungsposition_kostenstelle",
       "breakpoints": true
+    },
+    {
+      "idx": 532,
+      "version": "7",
+      "when": 1797563096870,
+      "tag": "0532_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 533,
+      "version": "7",
+      "when": 1797563099293,
+      "tag": "0533_webhooks_trigger",
+      "breakpoints": true
     }
   ]
 }
