@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/test-umsatz-stand.ts";
+import { textPdf } from "../modules/belege/test-text-pdf.ts";
 
 /** Suche in Positionen und Texten (#2075): Schnellsuche, Listen und Indizes */
 describe.skipIf(!testDatabaseUrl)("Suche in Positionen und Texten (Postgres)", () => {
@@ -59,6 +60,18 @@ describe.skipIf(!testDatabaseUrl)("Suche in Positionen und Texten (Postgres)", (
       defaultFormat: "zugferd",
     });
     kundeId = kunde.id;
+  });
+
+  it("findet einen Begriff auf Seite zwei nach dem Hochladen und nach dem Nachlauf", async () => {
+    const bytes = textPdf(["Wartung der Heizungsanlage im Objekt Nordflügel laut Auftrag vom Oktober.", "Pumpensteuerung"]);
+    const { id } = await belege.uploadDocument(actor, { bytes, filename: "wartung.pdf" });
+    const suche = async () => (await search.runCommandPaletteSearch("Pumpensteuerung", "inhaber")).documents.hits.map((hit) => hit.id);
+    expect(await suche()).toEqual([id]);
+    await sql`delete from file_texts where document_id = ${id}`;
+    expect(await suche()).toEqual([]);
+    const { runDueTextebene } = await import("../modules/textebene/index.ts");
+    await runDueTextebene();
+    expect(await suche()).toEqual([id]);
   });
 
   it("findet Rechnungen nur über eine Position, auch ohne Umlaut, und zeigt die Stelle; Entwürfe nicht für die Steuerberatung", async () => {

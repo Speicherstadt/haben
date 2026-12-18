@@ -16,7 +16,7 @@ Beim Festschreiben einer Ausgangsrechnung: Bei Soll-Versteuerung wird sie auf de
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
 | 1400 Forderungen | 1200 Forderungen | brutto | |
-| 8400 / 8300 / 8200 Erlöse | 4400 / 4300 / 4200 Erlöse | | netto je Satz |
+| 8400 / 8300 / 8290 Erlöse | 4400 / 4300 / 4290 Erlöse | | netto je Satz |
 | Soll: 1776 / 1771 Umsatzsteuer | Soll: 3806 / 3801 Umsatzsteuer | | Steuer je Satz |
 | Ist: 1766 / 1761 USt nicht fällig | Ist: 3816 / 3811 USt nicht fällig | | Steuer je Satz |
 
@@ -35,7 +35,7 @@ Eine Stornorechnung ist eine neue Rechnung mit allen Positionen der ursprünglic
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
-| 8400 / 8300 / 8200 Erlöse | 4400 / 4300 / 4200 Erlöse | netto je Satz | |
+| 8400 / 8300 / 8290 Erlöse | 4400 / 4300 / 4290 Erlöse | netto je Satz | |
 | 1776 / 1771 bzw. 1766 / 1761 | 3806 / 3801 bzw. 3816 / 3811 | Steuer je Satz | |
 | 1400 Forderungen | 1200 Forderungen | | brutto |
 

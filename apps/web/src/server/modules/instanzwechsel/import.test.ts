@@ -782,6 +782,18 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     ]);
   });
 
+  it("liest eine Datei der Version 25: Firmendaten ohne Schalter für das Zahlungsverhalten bekommen „an“ (#2759)", async () => {
+    await testinstanz();
+    await sql`update company set liquiditaet_zahlungsverhalten = false`;
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.company.liquiditaetZahlungsverhalten).toBe(false);
+    const { liquiditaetZahlungsverhalten: _z, ...company } = inhalt.company;
+    const alt = withChecksum({ ...inhalt, version: 25, company });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select liquiditaet_zahlungsverhalten from company`).toEqual([{ liquiditaet_zahlungsverhalten: true }]);
+  });
+
   it("liest eine Datei der Version 11: Artikel ohne englische Texte kommen ohne an (#2150)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -829,6 +841,23 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(() => readSettingsZip(bombe, { maxEntries: 20, maxUnpackedBytes: 1024 * 1024 })).toThrow(/entpackt größer/);
     const viele = zipSync(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`${i}.txt`, strToU8("x")])));
     expect(() => readSettingsZip(viele, { maxEntries: 20, maxUnpackedBytes: 1024 * 1024 })).toThrow(/mehr als 20 Einträge/);
+  });
+
+  it("akzeptiert PDF-Briefpapier, aber kein PDF als Firmenlogo", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const dateien = unzipSync(zip);
+    const { sha256: _sha256, ...inhalt } = einstellungen(zip);
+    const { readSettingsZip } = await import("./lesen.ts");
+
+    const pdfBriefpapier = withChecksum({
+      ...inhalt,
+      background: { format: "pdf", file: "briefpapier.pdf", sha256: createHash("sha256").update(PDF).digest("hex") },
+    });
+    expect(() => readSettingsZip(neuGepackt(dateien, { "briefpapier.pdf": PDF, "einstellungen.json": strToU8(JSON.stringify(pdfBriefpapier)) }))).not.toThrow();
+
+    const pdfLogo = withChecksum({ ...inhalt, logo: { ...inhalt.logo, format: "pdf" } });
+    expect(() => readSettingsZip(neuGepackt(dateien, { "einstellungen.json": strToU8(JSON.stringify(pdfLogo)) }))).toThrow(/logo\.format/);
   });
 
   it("übernimmt das ZIP auch, wenn Safari es entpackt und der Finder den Ordner wieder gepackt hat", async () => {

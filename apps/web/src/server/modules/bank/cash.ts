@@ -21,7 +21,7 @@ import { withActor } from "../../db/actor.ts";
 import { openBooks, openingCash, post, reverseLinesIn } from "../buchhaltung/index.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { gbrPartnerForPosting, gbrPartnerNumberSchema, versteuerungForYear } from "../stammdaten/index.ts";
-import { invoiceTotalsById, lockInvoice } from "../rechnungen/index.ts";
+import { invoiceTotalsById, lockInvoice, zeilenZurRechnung } from "../rechnungen/index.ts";
 import { negatedShares } from "./settled-amounts.ts";
 import { reverseWriteOffRow } from "./write-offs.ts";
 
@@ -257,13 +257,19 @@ async function cashLinesWieHeute(tx: Tx, original: CashEntry, kontenrahmen: Kont
   // Versteuerung des Kalenderjahres der Ursprungsbuchung (Umsatzsteuer)
   const year = kalenderjahr(original.date);
   if (!original.invoiceId) return gebucht;
-  const [invoice] = await tx.select({ taxTreatment: schema.invoices.taxTreatment }).from(schema.invoices).where(eq(schema.invoices.id, original.invoiceId));
+  const [invoice] = await tx
+    .select({ taxTreatment: schema.invoices.taxTreatment, lexofficeVoucherId: schema.invoices.lexofficeVoucherId, correctsId: schema.invoices.correctsId })
+    .from(schema.invoices)
+    .where(eq(schema.invoices.id, original.invoiceId));
   const totals = (await invoiceTotalsById([original.invoiceId], tx)).get(original.invoiceId);
   if (!invoice || !totals) return gebucht;
   const stored = original.taxSharesInvoiceId === original.invoiceId ? original.taxShares : null;
   const shares = recordedTaxShares(totals, original.amount, stored);
   const versteuerung = await versteuerungForYear(year, tx);
-  return zeilenWieHeute(gebucht, invoiceCashPaymentPosting(totals, original.amount, kontenrahmen, versteuerung, shares, invoice.taxTreatment));
+  return zeilenWieHeute(
+    gebucht,
+    await zeilenZurRechnung(tx, invoice, invoiceCashPaymentPosting(totals, original.amount, kontenrahmen, versteuerung, shares, invoice.taxTreatment)),
+  );
 }
 
 /**

@@ -1,6 +1,6 @@
 import { isPdfError } from "@speicherstadt/pdf";
 import { ExtractionError } from "./extraction-schema.ts";
-import { mitPdf } from "./pdf-dienst.ts";
+import { mitPdf } from "../../pdf-leser.ts";
 
 /** Längere Seite in Pixeln: A4 wird rund 1130 × 1600, genug für Kassenzettel und Kleingedrucktes */
 const SCALE_TO = 1600;

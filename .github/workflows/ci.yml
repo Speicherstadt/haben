@@ -158,7 +158,20 @@ jobs:
         run: docker exec ${{ job.services.postgres.id }} psql -U haben -d haben_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # Ubuntu-Mirror fallen auf den Runnern zeitweise aus („Could not wait for server fd“): apt versucht es mehrmals
       - run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
-      # pdftoppm wandelt PDF-Briefpapier in ein Bild um (wie im Image)
+      - name: PDF-Funktionen ohne Poppler
+        if: matrix.teil == 1
+        env:
+          TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
+        run: |
+          werkzeuge=$(mktemp -d)
+          ln -s "$(command -v bun)" "$werkzeuge/bun"
+          PATH="$werkzeuge" bun --bun vitest run --maxWorkers=2 \
+            belege/belegseiten belege/vorschaubild belege/pdf- textebene/ belege/extraction-openai.test.ts \
+            stammdaten/briefpapier-datei.test.ts stammdaten/layout-pdf.test.ts stammdaten/layouts.test.ts \
+            stammdaten/schriften.test.ts stammdaten/letterhead.test.ts belege/own-invoice.test.ts \
+            archiv/wiso-pdf-text.test.ts archiv/wiso-assets.test.ts archiv/wiso-contacts.test.ts server/functions/search-volltext.test.ts \
+            server/pdf-leser.test.ts stammdaten/layout-pruefung.test.ts rechnungen/fremdrechnung-postfach.test.ts
+      # Unabhängige Prüfungen der erzeugten PDFs
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: echo "TEST_START=$(date +%s)" >> "$GITHUB_ENV"
       # Jeder Worker von Vitest klont seine Datenbank einmal aus der Vorlage und leert sie zwischen Dateien per DELETE (apps/web/src/server/test-db.ts)
@@ -310,8 +323,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: bun run build
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Ende-zu-Ende-Tests, Teil vorlauf
@@ -381,7 +392,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      # Ab hier bis zu poppler-utils nur ohne CI-Image: Bun, Chromium, Systembibliotheken und pdftotext bringt es mit
+      # Bun, Chromium und Systembibliotheken bringt das CI-Image mit
       - if: env.CI_IMAGE == ''
         uses: oven-sh/setup-bun@v2
         with:
@@ -412,9 +423,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      # pdftotext prüft beim Hochladen eines eigenen Layouts die Pflichtangaben (wie im Image)
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: bun run build
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       # Vier Worker (playwright.config.ts), so viele Kerne hat der Runner
@@ -499,8 +507,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - uses: actions/download-artifact@v8
         with:
           name: e2e-abzug
@@ -658,8 +664,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - uses: actions/download-artifact@v8
         with:
           name: e2e-abzug

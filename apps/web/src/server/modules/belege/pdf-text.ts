@@ -1,6 +1,6 @@
 import type { TextLine } from "@haben/core";
 import { textColumns } from "@speicherstadt/pdf";
-import { mitPdf } from "./pdf-dienst.ts";
+import { mitPdf } from "../../pdf-leser.ts";
 
 /** Eigene Rechnungen sind kurz; Fußzeilen stehen auf jeder Seite, die ersten Seiten genügen */
 const MAX_PAGES = 5;
