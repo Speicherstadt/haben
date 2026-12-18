@@ -23,10 +23,12 @@ const client = keepAcrossReloads(import.meta.hot, "pool", () =>
   postgres(env().DATABASE_URL, {
     max: 10,
     // Gilt je Versuch für Verbindung und Anmeldung (postgres.js 4.1.1 src/startup.js, attempt), voreingestellt 30 s.
-    // Nicht länger als die Frist von closeDatabase(): Ein Socket, dessen TCP-Verbindung noch nicht steht, ist src/pool.js
-    // (destroy, signal.sockets) unbekannt, und erst diese Grenze beendet den Versuch. Bis dahin lebte der Prozess nach
-    // SIGTERM weiter, podman stop und docker stop schicken nach zehn Sekunden SIGKILL (#3438). Die Option gilt vor
-    // ?connect_timeout= in DATABASE_URL und vor PGCONNECT_TIMEOUT (src/index.js, parseOptions).
+    // Nicht länger als die Frist von closeDatabase(): Ein Socket, dessen TCP-Verbindung noch nicht steht, ist end()
+    // unbekannt (src/startup.js session, src/pool.js destroy), und erst diese Grenze beendet den Versuch. Bis dahin lebt
+    // der Prozess nach SIGTERM weiter, podman stop und docker stop schicken nach zehn Sekunden SIGKILL (#3438).
+    // Zugleich das Fenster, in dem der Pool nach CONNECTION_CLOSED oder 53300 (zu viele Verbindungen) neu versucht, bevor
+    // er wartende Abfragen ablehnt (src/pool.js, attempted). Die Option gilt vor ?connect_timeout= in DATABASE_URL und
+    // vor PGCONNECT_TIMEOUT (src/index.js, parseOptions).
     connect_timeout: CLOSE_TIMEOUT_SECONDS,
   }),
 );
@@ -39,12 +41,12 @@ export type { DatabaseAccessInfo } from "./roles.ts";
 
 /**
  * Schließt die Verbindungen zu PostgreSQL, damit der Prozess sich beenden kann. Laufende Abfragen dürfen noch
- * `timeoutSeconds` lang fertig werden.
+ * `CLOSE_TIMEOUT_SECONDS` lang fertig werden; eine kürzere Frist ließe einen Versuch über das Ende hinaus leben.
  */
-export async function closeDatabase(timeoutSeconds = CLOSE_TIMEOUT_SECONDS): Promise<void> {
+export async function closeDatabase(): Promise<void> {
   const open = [...clients];
   clients.clear();
-  await Promise.all(open.map((c) => c.end({ timeout: timeoutSeconds })));
+  await Promise.all(open.map((c) => c.end({ timeout: CLOSE_TIMEOUT_SECONDS })));
 }
 
 export type Db = typeof db;
