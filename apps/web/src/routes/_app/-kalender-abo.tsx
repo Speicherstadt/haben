@@ -6,6 +6,7 @@ import { Field } from "../../components/Field.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import { copyText } from "../../lib/zwischenablage.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createFristenAbo, type getFristen, reactivateFristenAbo, revokeFristenAbo } from "../../server/functions/fristen.ts";
 
@@ -23,6 +24,8 @@ export function useKalenderAbo({ abo, aboStatus }: AboDaten) {
   const [url, setUrl] = useState<string | null>(null);
   const [dialogOffen, setDialogOffen] = useState(false);
   const [rueckfrage, setRueckfrage] = useState<Rueckfrage | null>(null);
+  // Nach „Abo beenden“ schließen Rückfrage und Dialog; der Fokus geht an den Knopf im Seitenkopf statt an <body>
+  const [fokusZumKnopf, setFokusZumKnopf] = useState(false);
 
   const erzeugen = () =>
     void run(async () => {
@@ -36,7 +39,8 @@ export function useKalenderAbo({ abo, aboStatus }: AboDaten) {
       setUrl(null);
       setDialogOffen(false);
       await router.invalidate();
-    });
+      setFokusZumKnopf(true);
+    }, "Kalender-Abo beendet.");
   const uebernehmen = () =>
     void run(async () => {
       await reactivate();
@@ -59,6 +63,8 @@ export function useKalenderAbo({ abo, aboStatus }: AboDaten) {
     dialogOffen,
     oeffnen,
     schliessen: () => setDialogOffen(false),
+    fokusZumKnopf,
+    setFokusZumKnopf,
     rueckfrage,
     setRueckfrage,
     erzeugen,
@@ -68,11 +74,17 @@ export function useKalenderAbo({ abo, aboStatus }: AboDaten) {
 }
 
 /** Knopf im Seitenkopf */
-export function KalenderAboKnopf({ kalender: { abo, busy, gestoert, oeffnen } }: { kalender: KalenderAbo }) {
+export function KalenderAboKnopf({ kalender: { abo, busy, gestoert, oeffnen, fokusZumKnopf, setFokusZumKnopf } }: { kalender: KalenderAbo }) {
+  const knopf = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!fokusZumKnopf || busy || !knopf.current) return;
+    knopf.current.focus();
+    setFokusZumKnopf(false);
+  }, [fokusZumKnopf, busy, setFokusZumKnopf]);
   if (gestoert) return null;
   return (
     <div className="actions">
-      <button type="button" className="btn" disabled={busy} onClick={oeffnen}>
+      <button ref={knopf} type="button" className="btn" disabled={busy} onClick={oeffnen}>
         <Icon name="calendar" size={16} />
         {abo ? "Kalender-Abo" : "Kalender-Abo einrichten"}
       </button>
@@ -131,7 +143,7 @@ export function KalenderAboDialog({ kalender }: { kalender: KalenderAbo }) {
 }
 
 function NeuerLink({ url, kalender: { notice } }: { url: string; kalender: KalenderAbo }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const feld = useRef<HTMLInputElement>(null);
   // Der Link ersetzt den Inhalt des offenen Dialogs samt dem Knopf, der den Fokus hatte
   useEffect(() => feld.current?.focus(), []);
@@ -142,7 +154,11 @@ function NeuerLink({ url, kalender: { notice } }: { url: string; kalender: Kalen
         <li>Geht mit iPhone, Android, Outlook und Thunderbird.</li>
         <li>Manche Kalender, etwa Google, übernehmen die Erinnerungen nicht; stell sie dort selbst ein.</li>
       </ul>
-      <Field label="Abo-Link">
+      <Field
+        label="Abo-Link"
+        hint={copied === false ? "Kopieren ging nicht. Der Link ist markiert, kopiere ihn von Hand." : copied ? "Kopiert." : undefined}
+        announceHint
+      >
         {(control) => <input {...control} ref={feld} className="mono" spellCheck={false} readOnly value={url} onFocus={(e) => e.currentTarget.select()} />}
       </Field>
       <div className="banner">
@@ -157,7 +173,12 @@ function NeuerLink({ url, kalender: { notice } }: { url: string; kalender: Kalen
         <a className="btn" href={url.replace(/^https?:/, "webcal:")}>
           Im Kalender öffnen
         </a>
-        <button type="button" className="btn btn-primary" onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
+        <button type="button" className="btn btn-primary" onClick={() =>
+            void copyText(url).then((ok) => {
+              setCopied(ok);
+              if (!ok) feld.current?.focus();
+            })
+          }>
           {copied ? "Kopiert" : "Link kopieren"}
         </button>
       </div>

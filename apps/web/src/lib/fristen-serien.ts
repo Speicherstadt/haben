@@ -12,8 +12,9 @@ const WIEDERKEHREND = new Set(["ustva", "lsta", "zm"]);
 /** „Lohnsteuer-Anmeldung Januar 2027“, „Zusammenfassende Meldung 1. Quartal 2027“: Name, Monat oder Quartal, Jahr */
 const TITEL = /^(.+?) (\d\. Quartal|\p{Lu}\p{Ll}+) (\d{4})$/u;
 
-/** Laufende Nummer des Monats bzw. Quartals; Monate und Quartale liegen so weit auseinander, dass sie nie aufeinander folgen */
+/** Laufende Nummer des Jahres, Monats bzw. Quartals; sie liegen so weit auseinander, dass sie nie aufeinander folgen */
 function nummer(zeitraum: string, jahr: string): number {
+  if (zeitraum === "Kalenderjahr") return Number(jahr);
   const monat = (MONTHS as readonly string[]).indexOf(zeitraum);
   return monat >= 0 ? Number(jahr) * 12 + monat : Number(jahr) * 4 + Number(zeitraum[0]);
 }

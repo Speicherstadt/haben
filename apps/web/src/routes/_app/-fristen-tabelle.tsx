@@ -1,5 +1,5 @@
 import { fristUeberfaellig, tageBis } from "@haben/core";
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { Accordion } from "../../components/Accordion.tsx";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
 import { Erklaerung } from "../../components/Erklaerung.tsx";
@@ -46,8 +46,12 @@ function Zeile({ frist, today, inSerie, children }: { frist: Frist; today: strin
       <td data-label="Aktion">
         {aktionen && frist.status !== "erledigt" && (
           <span className="fristen-aktionen">
-            {aktionen.map((a) => (
-              <Tag key={a}>{a}</Tag>
+            {/* Mit Leerzeichen, sonst liest der Screenreader „AbgabeZahlung“ */}
+            {aktionen.map((a, i) => (
+              <Fragment key={a}>
+                {i > 0 && " "}
+                <Tag>{a}</Tag>
+              </Fragment>
             ))}
           </span>
         )}
@@ -100,7 +104,8 @@ function Abschnitt({ titel, fristen, today, leer, dringend }: { titel: string; f
   const [alle, setAlle] = useState(false);
   const id = useId();
   if (fristen.length === 0 && !leer) return null;
-  const zeilen = fristenSerien(fristen).map((z) =>
+  // Überfälliges steht einzeln: Jeder liegen gelassene Termin soll ohne Klick zu sehen sein
+  const zeilen = (dringend ? fristen : fristenSerien(fristen)).map((z: Frist | Serie<Frist>) =>
     "fristen" in z ? <SerienZeilen key={z.titel} serie={z} today={today} /> : <FristZeile key={z.id} frist={z} today={today} />,
   );
   const vorn = shownAtFirst(zeilen.length);

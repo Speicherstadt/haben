@@ -540,6 +540,9 @@ test("Fristen und Kalender-Abo", async () => {
   await abo.getByRole("button", { name: "Abo beenden" }).click();
   await beenden.getByRole("button", { name: "Abo beenden" }).click();
   await expect(einrichten).toBeVisible();
+  // Rückfrage und Dialog sind zu; der Fokus steht am Knopf im Seitenkopf statt auf der Seite
+  await expect(einrichten).toBeFocused();
+  await expect(page.getByText("Kalender-Abo beendet.")).toBeVisible();
   expect((await page.request.get(zweiterLink)).status()).toBe(404);
 });
 

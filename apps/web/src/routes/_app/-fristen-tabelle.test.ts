@@ -30,6 +30,16 @@ describe("Tabelle der Fristen (#3383)", () => {
     expect(offene(...viele(7))).toContain(">2 weitere<");
   });
 
+  it("überfällige Termine stehen einzeln, auch drei gleiche", () => {
+    const html = offene(...["August", "September", "Oktober"].map((m) => ustva(`${m} 2026`, { datum: `2026-${m === "August" ? "09" : m === "September" ? "10" : "11"}-10` })));
+    expect(zeilen(html)).toBe(3);
+    expect(html).not.toContain("UStVA August bis Oktober 2026");
+  });
+
+  it("zwei Aktionen stehen mit Leerzeichen dazwischen, sonst läse der Screenreader sie als ein Wort", () => {
+    expect(offene(ustva("Januar 2027", { datum: "2027-02-10" }))).toMatch(/Abgabe<\/span> <span[^>]*>Zahlung/);
+  });
+
   it("eine Serie steht zugeklappt in einer Zeile, ihre Termine fehlen bis zum Klick", () => {
     const html = offene(ustva("Januar 2027"), ustva("Februar 2027"), ustva("März 2027"));
     expect(zeilen(html)).toBe(1);

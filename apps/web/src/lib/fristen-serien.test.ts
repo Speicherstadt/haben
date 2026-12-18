@@ -20,6 +20,13 @@ test("über den Jahreswechsel nennt die Spanne beide Jahre, auch bei Quartalen",
   expect(titel(zm)).toEqual(["Zusammenfassende Meldung 4. Quartal 2026 bis 2. Quartal 2027 (3)"]);
 });
 
+test("jährliche Lohnsteuer-Anmeldungen ohne Lücke nennen die Spanne", () => {
+  const lsta = (z: string) => frist("lsta", `Lohnsteuer-Anmeldung ${z}`);
+  expect(titel([lsta("Kalenderjahr 2024"), lsta("Kalenderjahr 2025"), lsta("Kalenderjahr 2026")])).toEqual([
+    "Lohnsteuer-Anmeldung Kalenderjahr 2024 bis Kalenderjahr 2026 (3)",
+  ]);
+});
+
 test("fehlt ein Zeitraum dazwischen, behauptet der Titel keine durchgehende Spanne", () => {
   expect(titel([ustva("Januar 2027"), ustva("März 2027"), ustva("November 2027")])).toEqual(["Umsatzsteuer-Voranmeldung ab Januar 2027 (3)"]);
   expect(titel([ustva("4. Quartal 2026"), ustva("Januar 2027"), ustva("Februar 2027")])).toEqual(["Umsatzsteuer-Voranmeldung ab 4. Quartal 2026 (3)"]);
