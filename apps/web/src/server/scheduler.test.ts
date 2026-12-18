@@ -33,8 +33,8 @@ vi.mock("./modules/belege/index.ts", () => ({
   applyPublishedRates: vi.fn(async () => 0),
   runDueDauerbelege: vi.fn(async () => ({ created: 0, errors: [] })),
   runDueInboxFetch: jobs.runDueInboxFetch,
-  runDueTextebene: jobs.runDueTextebene,
 }));
+vi.mock(import("./modules/textebene/index.ts"), async (importOriginal) => ({ ...(await importOriginal()), runDueTextebene: jobs.runDueTextebene }));
 // Nur der Job ist ersetzt; Schemas wie gbrPartnerNumberSchema brauchen andere Module schon beim Laden (#2540)
 vi.mock(import("./modules/stammdaten/index.ts"), async (importOriginal) => ({ ...(await importOriginal()), runDueExchangeRates: vi.fn(async () => null) }));
 vi.mock("./modules/finanzamt/index.ts", () => ({ runDueFristenMails: jobs.runDueFristenMails, runDuePostfachFetch: vi.fn(async () => null) }));

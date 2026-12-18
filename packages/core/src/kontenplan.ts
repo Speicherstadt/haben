@@ -105,6 +105,8 @@ export const ACCOUNTS = {
      * Kontenrahmen 2026, SKR03 2742 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 17), kein Automatikkonto
      */
     schadenersatz: "2742",
+    /** Sonstige betriebliche Erträge mit Umsatzsteuer, direkt gebucht (#2347); kein Automatikkonto, dasselbe Konto wie `kartenCashback` */
+    sonstigeErtraege: "8603",
     /** DATEV SKR03 2026, Art.-Nr. 11174, S. 27: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
     kartenCashback: "8603",
     /** Ausbuchungen (§ 17 UStG): gewährte und erhaltene Skonti, Forderungsverluste */
@@ -173,6 +175,8 @@ export const ACCOUNTS = {
     zinsertraege: "7100",
     /** Wie SKR03 2742; DATEV-Kontenrahmen 2026, SKR04 4970 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 18) */
     schadenersatz: "4970",
+    /** Wie SKR03 8603 (#2347) */
+    sonstigeErtraege: "4830",
     /** DATEV SKR04 2026, Art.-Nr. 11175, S. 17: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
     kartenCashback: "4830",
     skontiGewaehrt: "4730",

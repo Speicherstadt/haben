@@ -1,12 +1,13 @@
 import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
 import { PdfError } from "@speicherstadt/pdf";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
+import { pdfLeser, schliessePdfLeser } from "../../pdf-leser.ts";
+import { redirectTempDirs } from "../../test-db.ts";
+import { scanPdf, textPdf } from "../belege/test-text-pdf.ts";
 import { MAX_BYTES, MAX_SEITEN, pdfVolltext } from "./pdf-volltext.ts";
-import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
 vi.mock("../../env.ts", () => ({ env: () => ({}) }));
-afterAll(schliesseBelegseiten);
+afterAll(schliessePdfLeser);
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -23,8 +24,19 @@ function leserSeite(text: string, truncated = false) {
 }
 
 describe("Textebene eines PDFs für die Suche (#2160)", () => {
+  it("liest ohne beschreibbares Temp-Verzeichnis", async () => {
+    // Der Leser startet neu und erbt das Verzeichnis
+    schliessePdfLeser();
+    const restore = redirectTempDirs("/gibt-es-nicht/haben-volltext");
+    try {
+      expect(await pdfVolltext(textPdf([seite("Wartung")]))).toEqual({ text: seite("Wartung"), gekuerzt: false });
+    } finally {
+      restore();
+    }
+  });
+
   it("fasst Seiten und Leerraum zu einem Text zusammen und lässt NUL weg", async () => {
-    vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValueOnce(leserSeite(`  ${seite("Erste")}\n\n  Zeile\0 `));
+    vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce(leserSeite(`  ${seite("Erste")}\n\n  Zeile\0 `));
     expect(await pdfVolltext(textPdf(["Erste", "", seite("Zweite")]))).toEqual({
       text: `${seite("Erste")} Zeile ${seite("Zweite")}`,
       gekuerzt: false,
@@ -47,8 +59,8 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
 
   it("liest höchstens 50 Seiten und meldet, dass mehr da war", async () => {
     const seiten = Array.from({ length: MAX_SEITEN + 1 }, (_, i) => seite(`Seite${i + 1}`));
-    const info = vi.spyOn(pdfDienst().leser, "info");
-    const lesen = vi.spyOn(pdfDienst().leser, "pageText");
+    const info = vi.spyOn(pdfLeser().leser, "info");
+    const lesen = vi.spyOn(pdfLeser().leser, "pageText");
     const text = seiten.slice(0, MAX_SEITEN).join(" ");
     expect(await pdfVolltext(textPdf(seiten))).toEqual({ text, gekuerzt: true });
     expect(lesen).toHaveBeenCalledTimes(50);
@@ -63,7 +75,7 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
 
   it("zählt Seitenabstände mit und kürzt bei 1 MB ohne ein halbes UTF-8-Zeichen", async () => {
     const anfang = "ä".repeat(MAX_BYTES / 2 - 1);
-    const lesen = vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValueOnce(leserSeite(anfang));
+    const lesen = vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce(leserSeite(anfang));
     expect(await pdfVolltext(textPdf(["A", "B"]))).toEqual({ text: `${anfang} B`, gekuerzt: false });
     lesen.mockResolvedValueOnce(leserSeite(anfang));
     expect(await pdfVolltext(textPdf(["A", "Ö", "C"]))).toEqual({ text: `${anfang} `, gekuerzt: true });
@@ -71,7 +83,7 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
   });
 
   it("kennzeichnet gekürzte Seiten und liest die nächste Seite weiter", async () => {
-    vi.spyOn(pdfDienst().leser, "pageText").mockResolvedValueOnce(leserSeite(seite("Erste"), true));
+    vi.spyOn(pdfLeser().leser, "pageText").mockResolvedValueOnce(leserSeite(seite("Erste"), true));
     expect(await pdfVolltext(textPdf(["A", "Zweite"]))).toEqual({ text: `${seite("Erste")} Zweite`, gekuerzt: true });
   });
 
@@ -80,7 +92,7 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
     const { PdfError: AndererPdfError } = await import("@speicherstadt/pdf");
     const fehler = new AndererPdfError("unreadable");
     expect(fehler).not.toBeInstanceOf(PdfError);
-    vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(fehler);
+    vi.spyOn(pdfLeser().leser, "pageCount").mockRejectedValueOnce(fehler);
     expect(await pdfVolltext(textPdf(["A"]))).toEqual({ text: null, gekuerzt: false });
   });
 
@@ -89,7 +101,7 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
     ["busy", "leser-nicht-verfuegbar"],
     ["closed", "leser-nicht-verfuegbar"],
   ] as const)("lässt den Beleg bei Leserausfall offen (%s)", async (code, status) => {
-    vi.spyOn(pdfDienst().leser, "pageText")
+    vi.spyOn(pdfLeser().leser, "pageText")
       .mockResolvedValueOnce(leserSeite(seite("Erste")))
       .mockRejectedValueOnce(new PdfError(code));
     expect(await pdfVolltext(textPdf(["A", "B"]))).toBe(status);
@@ -98,7 +110,7 @@ describe("Textebene eines PDFs für die Suche (#2160)", () => {
   // README von @speicherstadt/pdf: „`memory` means the document exceeds the limit on its own“, „A page that hit a limit
   // will hit it again“. Die Zeitgrenze des Lesers je Auftrag zählt kein Warten; ein neuer Versuch scheitert wieder.
   it.each(["memory", "timeout"] as const)("schließt ein PDF ohne Text ab, wenn eine Seite die Grenze des Lesers reißt (%s)", async (code) => {
-    vi.spyOn(pdfDienst().leser, "pageText")
+    vi.spyOn(pdfLeser().leser, "pageText")
       .mockResolvedValueOnce(leserSeite(seite("Erste")))
       .mockRejectedValueOnce(new PdfError(code));
     expect(await pdfVolltext(textPdf(["A", "B"]))).toEqual({ text: null, gekuerzt: false });
