@@ -342,7 +342,6 @@
 2 apps/web/src/server/modules/belege/extraction-openai.ts let json
 1 apps/web/src/server/modules/belege/extraction-openai.ts let raw
 1 apps/web/src/server/modules/belege/extraction-openai.ts let response
-1 apps/web/src/server/modules/belege/extraction-openai.ts let text
 1 apps/web/src/server/modules/belege/extraction-queue.ts let count
 1 apps/web/src/server/modules/belege/extraction-schema.ts let ohneVorzeichen
 1 apps/web/src/server/modules/belege/extraction.ts let result

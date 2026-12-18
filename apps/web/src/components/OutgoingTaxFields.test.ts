@@ -157,6 +157,15 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-invalid="true"/);
   });
 
+  // § 12 Abs. 3 UStG (#3407): 0 % auf einer regulären Rechnung meldet Haben in Kz 87
+  it("nennt bei „Regulär“ die Sätze und 0 % nur für Photovoltaik mit Kz 87", () => {
+    expect(treatmentHint("regulaer", false)).toContain("§ 12 Abs. 3 UStG");
+    expect(treatmentHint("regulaer", false)).toContain("Kz 87");
+    // Die Voraussetzung nach § 12 Abs. 3 Nr. 1 Satz 1 und die Vereinfachung bis 30 kW nach Satz 2 (UStAE 12.18 Abs. 5)
+    expect(treatmentHint("regulaer", false)).toContain("30 kW (peak)");
+    expect(treatmentHint("regulaer", true)).not.toContain("Kz 87");
+  });
+
   it("bietet ohne Kleinunternehmerstatus die regulären Behandlungen an, § 19 nur gesperrt mit Grund", () => {
     expect(selectable(false).sort()).toEqual([
       "ausfuhr",

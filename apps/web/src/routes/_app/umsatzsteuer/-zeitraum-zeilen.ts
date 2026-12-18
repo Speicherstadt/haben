@@ -12,6 +12,15 @@ export function kennzahlZeilen(data: PageData, shown: Ustva, computed: Ustva, ed
   const rows = [
     { kz: "81", field: "kz81" as const, label: "Steuerpflichtige Umsätze 19 %", base: shown.kz81, tax: shown.tax81 as number | null, sources: revenue(1900) },
     { kz: "86", field: "kz86" as const, label: "Steuerpflichtige Umsätze 7 %", base: shown.kz86, tax: shown.tax86 as number | null, sources: revenue(700) },
+    // 0 % nach § 12 Abs. 3 UStG (Photovoltaik, #3407); ohne die Quellen, die das Journal ohne Kennzahl trägt
+    {
+      kz: "87",
+      field: "kz87" as const,
+      label: "Steuerpflichtige Umsätze 0 % (Photovoltaik, § 12 Abs. 3 UStG)",
+      base: shown.kz87,
+      tax: null,
+      sources: revenue(0).filter((r) => !r.ohneKennzahl),
+    },
     {
       kz: "21",
       field: "kz21" as const,
@@ -39,10 +48,11 @@ export function kennzahlZeilen(data: PageData, shown: Ustva, computed: Ustva, ed
     {
       kz: "50",
       field: "kz50" as const,
-      label: "Minderung der Bemessungsgrundlage bei Forderungsausfall (in Kz 81 und 86 enthalten)",
+      label: "Minderung der Bemessungsgrundlage bei Forderungsausfall (in Kz 81, 86 und 87 enthalten)",
       base: shown.kz50,
       tax: null,
-      sources: data.figures.revenue.filter((r) => r.writeOffKind === "forderungsausfall" && r.treatment === "regulaer" && (r.rate === 1900 || r.rate === 700)),
+      // Wie Kz 87 ohne 0 %, die das Journal ohne Kennzahl trägt: Sie zählen auch nicht in Kz 50
+      sources: data.figures.revenue.filter((r) => r.writeOffKind === "forderungsausfall" && r.treatment === "regulaer" && !r.ohneKennzahl),
     },
     { kz: "48", field: "kz48" as const, label: "Steuerfreie Umsätze ohne Vorsteuerabzug", base: shown.kz48, tax: null, sources: kz48 },
     {
@@ -61,7 +71,7 @@ export function kennzahlZeilen(data: PageData, shown: Ustva, computed: Ustva, ed
       tax: null,
       sources: [...treated("ausfuhr"), ...treated("steuerfrei_vorsteuer")],
     },
-    // Kz 21, 45, 50, 48, 41 und 43 nur zeigen, wenn es dort etwas gibt oder von Hand eingetragen wird
+    // Kz 87, 21, 45, 50, 48, 41 und 43 nur zeigen, wenn es dort etwas gibt oder von Hand eingetragen wird
   ].filter((row) => ["81", "86"].includes(row.kz) || editable || row.base !== 0 || computed[row.field] !== 0);
   // § 13b als Leistungsempfänger: Bemessungsgrundlage und Steuer, nur wenn belegt oder von Hand
   const rcSources = (...kinds: ReverseChargeIn[]) => data.figures.reverseCharge.filter((r) => kinds.includes(r.reverseCharge));
