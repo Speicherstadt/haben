@@ -39,6 +39,7 @@ export {
 } from "./sevdesk.ts";
 export { sevdeskPlaceholders, sevdeskRecurringOrigin } from "./sevdesk-vorlagen.ts";
 export { fastbillRecurringOrigin } from "./fastbill-vorlagen.ts";
+export { mocoRecurringOrigin } from "./moco-vorlagen.ts";
 export { decideAccountingType } from "./sevdesk-kontoart-hand.ts";
 export { previewSevdeskAssets, takeOverSevdeskAssets, type SevdeskAssetPreview } from "./sevdesk-anlagen.ts";
 export {
@@ -63,6 +64,15 @@ export {
   saveMocoKey,
   startMocoImport,
 } from "./moco.ts";
+export {
+  cancelPapierkramImport,
+  latestPapierkramImport,
+  papierkramMigration,
+  removePapierkramKey,
+  savePapierkramKey,
+  startPapierkramImport,
+} from "./papierkram.ts";
+export { attachPapierkramOriginal } from "./papierkram-originale.ts";
 export { fastbillArticlesCsv } from "./fastbill-artikel.ts";
 export { fastbillDatevYears } from "./fastbill-datev.ts";
 export { archiveUploads } from "./archiv-upload.ts";
@@ -131,3 +141,4 @@ export {
   type EroeffnungAusSevdesk,
 } from "./bank-anfangsbestand.ts";
 export { feststellungCsv } from "./feststellung.ts";
+export { archivQuoteWork, confirmArchivQuote, copyArchivQuote, decideArchivQuote, listImportedQuotes } from "./quote-continuation.ts";

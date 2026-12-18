@@ -827,11 +827,11 @@ test("Dauerbeleg: Pausieren und Fortsetzen fragen bei ungespeicherten Änderunge
   await expect(aktiv).toBeVisible();
   await expect(bezeichnung).toHaveValue("Lagerraum Rückfrage");
 
-  // Beenden ist endgültig (#308) und fragt immer nach, neutral wie Pausieren (#355); mit Änderung nennt dieselbe Rückfrage
-  // den Verlust
+  // Beenden stoppt die Vorlage (#3111) und fragt deshalb immer nach, neutral wie Pausieren (#355); mit Änderung nennt
+  // dieselbe Rückfrage den Verlust
   const beendenFrage = page.getByRole("dialog", { name: "Lagerraum Rückfrage beenden?" });
   await kopfAktion(page, "Beenden");
-  await expect(beendenFrage).toContainText("Beenden ist endgültig");
+  await expect(beendenFrage).toContainText("Beenden: Es entstehen keine Belege mehr");
   await expect(beendenFrage).not.toContainText("ungespeicherte Änderungen");
   await expect(beendenFrage.getByRole("button", { name: "Beenden", exact: true })).not.toHaveClass(/btn-destructive/);
   await beendenFrage.getByRole("button", { name: "Abbrechen" }).click();
@@ -842,10 +842,41 @@ test("Dauerbeleg: Pausieren und Fortsetzen fragen bei ungespeicherten Änderunge
   await bestaetigen(page, "Beenden");
   await expect(page.getByText(/^Beendet: Es entstehen keine Belege mehr/)).toBeVisible();
   await expect(page.locator(".page-head").getByText("Beendet", { exact: true })).toBeVisible();
-  // Beendet: kein Formular, kein Fortsetzen, kein nächster Beleg
+  // Beendet: kein großes Formular, kein nächster Beleg; der Block bietet Ende und Datei an, das Menü Fortsetzen (#3111)
   await expect(bezeichnung).toHaveCount(0);
   await expect(naechster).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+  const endeFeld = page.getByLabel("Endet nach dem (optional)");
+  await expect(endeFeld).toBeVisible();
+  await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeVisible();
+
+  // Ungültig getipptes Datum: der Block hält das Absenden auf (ref={pruefung.form}), setzt den Fokus aufs Feld und zeigt
+  // die Meldung des Felds, statt still das gespeicherte Ende zu schicken
+  await endeFeld.fill("31.02.2027");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(endeFeld).toBeFocused();
+  await expect(page.getByText("Den 31.02.2027 gibt es nicht, der Februar 2027 hat 28 Tage.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toHaveCount(0);
+  await endeFeld.fill("");
+
+  // Mit ungespeicherter Änderung im Block fragt Fortsetzen nach (#1805); Abbrechen lässt die beendete Vorlage stehen
+  await endeFeld.fill(day(60));
+  await kopfAktion(page, "Fortsetzen");
+  await expect(page.getByRole("dialog", { name: "Lagerraum Rückfrage fortsetzen?" })).toContainText("Beim Fortsetzen gehen sie verloren.");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".page-head").getByText("Beendet", { exact: true })).toBeVisible();
+
+  // Fortsetzen → wieder aktiv, erster Termin ab heute, kein Block mehr; danach ändern und speichern
+  await kopfAktion(page, "Fortsetzen");
+  await bestaetigen(page, "Trotzdem fortsetzen");
+  await expect(aktiv).toBeVisible();
+  await expect(naechster).toBeVisible();
+  // Der Block ist weg, das große Formular ist wieder da (es trägt das Feld „Endet nach dem“ ebenfalls)
+  await expect(page.getByRole("heading", { name: "Ende verschieben" })).toHaveCount(0);
+  await expect(page.locator("#dauerbeleg-form")).toBeVisible();
+  await bezeichnung.fill("Lagerraum wieder da");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Lagerraum wieder da", level: 1 })).toBeVisible();
 
   // Löschen fragt ohne Formular wie bisher; der Dauerbeleg gehört nur diesem Test
   await kopfAktion(page, "Vorlage löschen");

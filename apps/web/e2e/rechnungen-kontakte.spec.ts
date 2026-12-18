@@ -1093,17 +1093,27 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   // Gibt die Umgebung keinen Anbieter vor, trägt der Inhaber den Anthropic-Schlüssel selbst ein; er kommt nie zurück in den Browser
   const schluessel = auslesung.getByLabel("Anthropic-API-Schlüssel");
   await schluessel.fill("kein-schluessel");
-  await auslesung.getByRole("button", { name: "Schlüssel speichern" }).click();
+  await auslesung.getByRole("button", { name: "Zugang speichern" }).click();
   await expect(auslesung.getByText("Ein Schlüssel der Anthropic-API beginnt mit sk-ant-")).toBeVisible();
   await schluessel.fill("sk-ant-e2e-nie-benutzt");
-  await auslesung.getByRole("button", { name: "Schlüssel speichern" }).click();
+  await auslesung.getByRole("button", { name: "Zugang speichern" }).click();
   await expect(auslesung).toContainText("hier hinterlegt");
   await expect(schluessel).toHaveValue("");
   expect(await page.content()).not.toContain("sk-ant-e2e");
   await auslesung.getByRole("button", { name: "Entfernen" }).click();
-  await page.getByRole("dialog", { name: "Schlüssel entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
+  await page.getByRole("dialog", { name: "Zugang entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
   await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
-  await expect(auslesung.getByRole("button", { name: "Schlüssel speichern" })).toBeVisible();
+  await expect(auslesung.getByRole("button", { name: "Zugang speichern" })).toBeVisible();
+  // Ollama: Anbieter wechseln, Modell und Adresse genügen, ein Schlüssel ist nicht nötig
+  await auslesung.getByLabel("Anbieter").selectOption("ollama");
+  await auslesung.getByLabel("Modell").fill("qwen2.5vl:7b");
+  await auslesung.getByLabel("Adresse (Ollama)").fill("https://ollama.example.de/v1");
+  await auslesung.getByRole("button", { name: "Zugang speichern" }).click();
+  await expect(auslesung).toContainText("Ollama (selbst betrieben)");
+  await expect(auslesung).toContainText("keiner");
+  await auslesung.getByRole("button", { name: "Entfernen" }).click();
+  await page.getByRole("dialog", { name: "Zugang entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
+  await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
   // Gesteuertes Kästchen: es zeigt den Stand erst nach der Antwort des Servers
   const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   await zugang.click();
@@ -1360,7 +1370,7 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
     "K-902;Öko-Druck eG;Feldweg 1;34117;Kassel;Deutschland;druck@oeko.example;DE89 3704 0044 0532 0130 01",
     "K-903;Weinhaus Ahr GmbH;Ahrstraße 7;53474;Bad Neuenahr;276;;",
   ].join("\r\n");
-  await go("/kontakte");
+  await go("/einstellungen?bereich=import");
   await page.getByRole("link", { name: "CSV importieren" }).click();
   await page.waitForURL(/\/csv-import\?art=kontakte$/);
   // Die Arten sind Reiter mit eigener Adresse, der gewählte trägt aria-current (#2112)
@@ -1407,7 +1417,8 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
     'CSV-1,Datenmigration,Tag,"1.150,00",19',
     'CSV-2,Fachbuch Steuern,Stück,"39,90",7',
   ].join("\n");
-  await go("/artikel");
+  await go("/einstellungen?bereich=import");
+  await pickOption(page.getByRole("combobox", { name: "Was importieren?" }), "Artikel");
   await page.getByRole("link", { name: "CSV importieren" }).click();
   await page.waitForURL(/art=artikel$/);
   await page.getByLabel("CSV-Datei").setInputFiles([{ name: "artikel.csv", mimeType: "text/csv", buffer: Buffer.from(artikel) }]);
@@ -1420,6 +1431,8 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
 
   // Ein zweiter Import kann den extern gepflegten Artikelstamm über die Artikelnummer aktualisieren
   const aktualisierung = ["Artikelnummer,Bezeichnung,Einheit,Nettopreis,Umsatzsteuer", 'CSV-1,Datenmigration aktualisiert,Tag,"1.200,00",19'].join("\n");
+  await go("/einstellungen?bereich=import");
+  await pickOption(page.getByRole("combobox", { name: "Was importieren?" }), "Artikel");
   await page.getByRole("link", { name: "CSV importieren" }).click();
   await page.waitForURL(/art=artikel$/);
   await page.getByLabel("Vorhandene Artikel").selectOption("aktualisieren");
@@ -1437,7 +1450,8 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
     `Lastenrad;Fahrzeug;01.04.${YEAR - 2};4.800,00;6;3.600,00;RAD-1`,
     `Neuer Monitor;Computer;02.01.${YEAR};900,00;;900,00;`,
   ].join("\n");
-  await go("/anlagen");
+  await go("/einstellungen?bereich=import");
+  await pickOption(page.getByRole("combobox", { name: "Was importieren?" }), "Anlagen");
   await page.getByRole("link", { name: "CSV importieren" }).click();
   await page.waitForURL(/art=anlagen$/);
   await page.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);

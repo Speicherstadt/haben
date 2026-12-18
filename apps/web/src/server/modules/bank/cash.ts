@@ -174,9 +174,11 @@ async function postCash(
   const { kind } = CASH_BOOKINGS[input.kind];
   const gbrMovement = books.rechtsform === "gbr" && kind === "privat";
   const gbrPartnerNumber = input.reversesId ? null : await gbrPartnerForPosting(tx, gbrMovement, input.partnerNumber);
-  // Beim Storno die Seite auf demselben Einlagen- oder Entnahmekonto drehen, damit der Betrag das ursprüngliche Konto ausgleicht.
-  const gbrStorno = Boolean(input.reversesId) && gbrMovement;
-  const lines = cashPosting(kind, gbrStorno ? -input.amount : input.amount, books.kontenrahmen, books.rechtsform);
+  // Beim Storno die Zeilen der ursprünglichen Bewegung drehen: Sie stehen auf demselben Konto, sonst bliebe eine stornierte
+  // Entnahme stehen und käme als Einlage noch einmal dazu (und umgekehrt)
+  const lines = input.reversesId
+    ? reverseManualPosting(cashPosting(kind, -input.amount, books.kontenrahmen, books.rechtsform))
+    : cashPosting(kind, input.amount, books.kontenrahmen, books.rechtsform);
   return post(tx, books, {
     date: input.date,
     description: input.text,
@@ -184,7 +186,7 @@ async function postCash(
     sourceId: input.id,
     reversesId: input.reversesId,
     gbrPartnerNumber,
-    lines: gbrStorno ? reverseManualPosting(lines) : lines,
+    lines,
   });
 }
 
@@ -317,4 +319,4 @@ async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string)
   return row!;
 }
 
-export { cashBook, cashBookCsv } from "./cash-book.ts";
+export { cashBook, cashBookCsv, cashBookFile, cashBookFiles } from "./cash-book.ts";

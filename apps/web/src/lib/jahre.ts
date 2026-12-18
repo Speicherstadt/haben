@@ -1,4 +1,13 @@
-import { currentYear, LSTA_KALENDERJAHR, periodLabel, kalenderjahrZeitraum, kalenderjahr } from "@haben/core";
+import {
+  bwaZeitraum,
+  currentYear,
+  LSTA_KALENDERJAHR,
+  periodLabel,
+  kalenderjahrZeitraum,
+  kalenderjahr,
+  type WirtschaftsjahrEinstellung,
+  type Zeitraum as Datumsbereich,
+} from "@haben/core";
 import { z } from "zod";
 
 /** Haben rechnet mit diesen Jahren; Adressen und Server Functions nehmen keine anderen an */
@@ -69,6 +78,13 @@ export function artZuCode(art: string): number {
 export function codeZuArt(code: number): string {
   if (code === KALENDERJAHR) return "jahr";
   return code >= 41 ? `q${code - 40}` : `m${code}`;
+}
+
+/** Erster und letzter Tag zu einem Zeitraum in der Adresse; Jahr und Quartale im Wirtschaftsjahr wie die BWA (#2880) */
+export function tageZuArt(jahr: number, art: string, einstellung: WirtschaftsjahrEinstellung): Datumsbereich {
+  if (art.startsWith("q")) return bwaZeitraum("quartal", jahr, Number(art.slice(1)), einstellung);
+  if (art.startsWith("m")) return bwaZeitraum("monat", jahr, Number(art.slice(1)), einstellung);
+  return bwaZeitraum("jahr", jahr, 1, einstellung);
 }
 
 /** Vor- oder Folgejahr als Ziel eines Pfeils („Vorjahr 2025“); null jenseits der gültigen Jahre */
