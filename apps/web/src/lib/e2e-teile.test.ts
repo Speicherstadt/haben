@@ -45,9 +45,20 @@ describe("TEILE", () => {
 
   it("ordnet jedes Kernprojekt genau einem Teil zu, „ablauf“ einmal im Vorlauf, „abzug“ im Vorlauf und jedem mit-daten-Teil", () => {
     const alle = [...HAUPTPROJEKTE, ...Object.keys(DURCHLAEUFE)];
+    const quellen = new Set<string>(Object.values(ABZUG_AUS));
     const kern = alle.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && projekt !== "handy-webkit");
-    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug");
-    expect([...einmal].sort()).toEqual(kern.sort());
+    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && !quellen.has(projekt));
+    expect([...einmal].sort()).toEqual(kern.filter((projekt) => !quellen.has(projekt)).sort());
+    // Eine Quelle von Abschnitten läuft dort mit, wo ihre Abschnitte liegen, und in keinem Teil ohne einen davon
+    for (const quelle of quellen) {
+      const teile = (Object.values(TEILE) as readonly (readonly string[])[]).filter((projekte) => projekte.includes(quelle));
+      expect(teile.length, quelle).toBeGreaterThan(0);
+      for (const projekte of teile)
+        expect(
+          projekte.some((projekt) => ABZUG_AUS[projekt as keyof typeof ABZUG_AUS] === quelle),
+          quelle,
+        ).toBe(true);
+    }
     expect(zugeordnet.filter((projekt) => projekt === "ablauf")).toHaveLength(1);
     expect(zugeordnet.filter((projekt) => projekt === "abzug")).toHaveLength(1 + MIT_DATEN.length);
     expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["ablauf", "abzug", "handy-webkit"]);
@@ -143,7 +154,6 @@ describe("TEILE", () => {
       "rechnungen-angebote",
       "rechnungen-verlassen",
       "rechnungen-positionen",
-      "rechnungen-abrechnung",
     ]);
     expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);

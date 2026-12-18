@@ -153,8 +153,9 @@ export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3"] as const sa
  * nach Datei wie `--shard`. „vorlauf“ spielt nur „ablauf“ (app.spec.ts) durch und sichert den Abzug samt Build-Artefakt:
  * Die drei „mit-daten“-Teile warten darauf und spielen ihn direkt ein (`E2E_ABZUG=1`, ohne zweiten Build und ohne
  * zweites `app.spec.ts`), jeder weitere Durchlauf im Vorlauf verlängerte diese Kette. Die übrigen Teile laufen parallel
- * zum Vorlauf. Nur „abzug“ steht in mehreren Teilen, jedes andere Kernprojekt in genau einem (e2e-teile.test.ts); ein
- * neuer Durchlauf kommt in den kürzesten Teil, aber nie in den Vorlauf.
+ * zum Vorlauf. Mehrfach stehen nur „abzug“ und die Quelle von Abschnitten (ABZUG_AUS), die in jedem Teil mit einem ihrer
+ * Abschnitte noch einmal durchläuft; jedes andere Kernprojekt steht in genau einem Teil (e2e-teile.test.ts). Ein neuer
+ * Durchlauf kommt in den kürzesten Teil, aber nie in den Vorlauf.
  */
 export const TEILE = {
   vorlauf: ["ablauf", "abzug"],
@@ -178,6 +179,9 @@ export const TEILE = {
     "kleinunternehmer-wechsel",
     "ueberzahlung",
     "bank-store",
+    // Ein Abschnitt von rechnungen: Die Quelle läuft hier ein zweites Mal (18 s), dafür wird rechnungen kürzer
+    "rechnungen",
+    "rechnungen-abrechnung",
   ],
   "mit-daten": ["abzug", "mit-daten"],
   "mit-daten-2": ["abzug", "mit-daten-2"],
@@ -191,9 +195,7 @@ export const TEILE = {
     "belege-steuern-steuersatz",
     "belege-steuern-handy",
     "belege-steuern-positionen",
-    "belege-steuern-vorsteuer",
     "belege-steuern-anlagen",
-    "belege-steuern-fremdwaehrung",
   ],
   rechnungen: [
     "rechnungen",
@@ -203,7 +205,6 @@ export const TEILE = {
     "rechnungen-angebote",
     "rechnungen-verlassen",
     "rechnungen-positionen",
-    "rechnungen-abrechnung",
   ],
   gmbh: [
     "gmbh",
@@ -238,6 +239,10 @@ export const TEILE = {
     "accountable-ohne-beleg",
     "fremdrechnung",
     "ki-warteschlange",
+    // Zwei Abschnitte von belege-steuern: Die Quelle läuft hier ein zweites Mal (8 s), dafür wird belege-steuern kürzer
+    "belege-steuern",
+    "belege-steuern-vorsteuer",
+    "belege-steuern-fremdwaehrung",
     // Nutzt den Hauptserver, aber nicht dessen Daten: nie in einem Teil mit „abzug“, das die Hauptdatenbank ersetzt
     "ohne-daten",
   ],
