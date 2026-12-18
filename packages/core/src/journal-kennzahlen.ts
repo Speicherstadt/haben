@@ -176,10 +176,11 @@ export function kennzahlenDerZeile(kontenrahmen: Kontenrahmen, zeile: JournalZei
 /**
  * Teilt die Zeilen einer Buchung, die ihre Bemessungsgrundlage über den Steuerschlüssel tragen (kein Steuerkonto, etwa
  * Erlösschmälerung bei Skonto, Forderungsverluste) und keine KOST1 haben, auf die KOST1 der Steuerzeilen desselben
- * Steuerschlüssels (#484, Stufe 2a): im Verhältnis der Beträge dieser Steuerzeilen, ein Steueranteil ohne KOST1 zählt als
+ * Steuerschlüssels (#484, Stufe 2a): im Verhältnis der Beträge dieser Steuerzeilen mit Vorzeichen (eine gegenläufige Position bekommt eine Bemessung
+ * mit dem Vorzeichen ihrer Steuer), ein Steueranteil ohne KOST1 zählt als
  * Gruppe `null` mit. Das gilt nur, wenn keine Bemessungszeile desselben Schlüssels eine KOST1 trägt (Skonto, Ausfall und
  * deren Aufhebung). Soll, Haben und `basis` werden je Teil gerundet geteilt (nachKost1) und ergeben genau die Zeile.
- * Zeilen mit eigener KOST1, ohne Steuerzeile desselben Schlüssels oder bei Gewicht 0 bleiben, wie sie sind. Die Kennzahlen
+ * Zeilen mit eigener KOST1, ohne Steuerzeile desselben Schlüssels oder bei der Gewichtssumme 0 bleiben, wie sie sind. Die Kennzahlen
  * insgesamt ändert das nicht; es entscheidet nur, in welche Gruppe die Bemessungsgrundlage fällt.
  */
 export function bemessungNachSteuerteilen(kontenrahmen: Kontenrahmen, zeilen: readonly JournalZeile[]): JournalZeile[] {
@@ -190,8 +191,8 @@ export function bemessungNachSteuerteilen(kontenrahmen: Kontenrahmen, zeilen: re
     const gewichte = new Map<string | null, number>();
     for (const s of zeilen)
       if (s !== zeile && s.taxCode === zeile.taxCode && steuerkonto(kontenrahmen, s) !== undefined)
-        gewichte.set(s.kost1 ?? null, (gewichte.get(s.kost1 ?? null) ?? 0) + Math.abs(s.debit - s.credit));
-    if (![...gewichte.values()].some((g) => g !== 0)) return [zeile];
+        gewichte.set(s.kost1 ?? null, (gewichte.get(s.kost1 ?? null) ?? 0) + s.debit - s.credit);
+    if ([...gewichte.values()].reduce((a, g) => a + g, 0) === 0) return [zeile];
     const teile = [...gewichte].map(([kost1, betrag]) => ({ kost1, betrag }));
     const teilen = (betrag: Cents) => new Map(nachKost1(betrag, teile).map((t) => [t.kost1, t.betrag]));
     const soll = teilen(zeile.debit);

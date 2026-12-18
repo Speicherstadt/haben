@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bemessungNachSteuerteilen, kennzahlenAusJournal, kennzahlenAusJournalJeGruppe, type JournalZeile } from "./journal-kennzahlen.ts";
-import { ACCOUNTS, type Kontenrahmen } from "./posting.ts";
+import { ACCOUNTS, invoiceWriteOffPosting, type Kontenrahmen } from "./posting.ts";
 
 /*
  * Bemessung von Skonto und Forderungsausfall je KOST1 (#484): Die Erlösschmälerung trägt keine KOST1, ihre Steuerzeilen schon.
@@ -116,5 +116,61 @@ describe.each(["SKR03", "SKR04"] as Kontenrahmen[])("bemessungNachSteuerteilen (
     expect(bemessungNachSteuerteilen(kr, zeilen)).toEqual(zeilen);
     const gruppen = kennzahlenAusJournalJeGruppe(kr, "soll", [zeilen], (z) => z.kost1 ?? null);
     expect(gruppen.get(null)).toMatchObject({ kz81: 10_000, tax81: 1_900 });
+  });
+});
+
+/*
+ * Forderungsausfall auf eine Rechnung mit einer gegenläufigen Position auf eigener
+ * KOST1 (Gutschriftzeile, wie in #3397 „Gegenläufige Teile“). Die Steuerzeilen stehen auf beiden Seiten des Kontos; die
+ * Bemessung je KOST1 muss dasselbe Vorzeichen wie ihre Steuer haben: A mindert Kz 81 um 100 €, B erhöht sie um 20 €.
+ * Erwartung von Hand aus den Teilen, nicht aus dem Code.
+ */
+describe.each(["SKR03", "SKR04"] as Kontenrahmen[])("bemessungNachSteuerteilen mit gegenläufiger KOST1 (%s)", (kr) => {
+  it("Forderungsausfall: Bemessung je KOST1 folgt dem Vorzeichen ihrer Steuer", () => {
+    const kost1 = new Map([
+      [
+        1900,
+        [
+          { kost1: "A", base: 10_000, tax: 1_900 },
+          { kost1: "B", base: -2_000, tax: -380 },
+        ],
+      ],
+    ]);
+    const zeilen: JournalZeile[] = invoiceWriteOffPosting(
+      "forderungsausfall",
+      undefined as never,
+      9_520,
+      kr,
+      "soll",
+      "regulaer",
+      [{ rate: 1900, base: 8_000, tax: 1_520 }],
+      kost1,
+    );
+    const gruppen = kennzahlenAusJournalJeGruppe(kr, "soll", [bemessungNachSteuerteilen(kr, zeilen)], (z) => z.kost1 ?? null);
+    expect(gruppen.get("A")).toMatchObject({ kz81: -10_000, tax81: -1_900 });
+    expect(gruppen.get("B")).toMatchObject({ kz81: 2_000, tax81: 380 });
+  });
+
+  it("rundet mit negativem Gewicht je Teil und behält die Summe", () => {
+    const zeilen = [
+      { account: ACCOUNTS[kr].forderungsverluste, debit: 1_001, credit: 0, taxCode: "USt19" as const },
+      { account: ACCOUNTS[kr].ust[1900], debit: 300, credit: 0, taxCode: "USt19" as const, kost1: "A" },
+      { account: ACCOUNTS[kr].ust[1900], debit: 0, credit: 100, taxCode: "USt19" as const, kost1: "B" },
+    ];
+    const teile = bemessungNachSteuerteilen(kr, zeilen).filter((z) => z.account === ACCOUNTS[kr].forderungsverluste);
+    expect(teile.map((z) => [z.kost1, z.debit])).toEqual([
+      ["A", 1_502],
+      ["B", -501],
+    ]);
+    expect(summe(teile, "debit")).toBe(1_001);
+  });
+
+  it("lässt die Zeile unverändert, wenn die Gewichte zusammen 0 ergeben", () => {
+    const zeilen = [
+      { account: ACCOUNTS[kr].forderungsverluste, debit: 1_000, credit: 0, taxCode: "USt19" as const },
+      { account: ACCOUNTS[kr].ust[1900], debit: 190, credit: 0, taxCode: "USt19" as const, kost1: "A" },
+      { account: ACCOUNTS[kr].ust[1900], debit: 0, credit: 190, taxCode: "USt19" as const, kost1: "B" },
+    ];
+    expect(bemessungNachSteuerteilen(kr, zeilen)).toEqual(zeilen);
   });
 });

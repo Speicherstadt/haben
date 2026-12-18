@@ -153,6 +153,32 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     expect((await figures.computeVatFigures(okt)).kz81).toBe(-10_000);
   }, 60_000);
 
+  // Gegenläufige Positionen: Die Gutschriftposition der Lehre hat eine Steuer mit umgekehrtem Vorzeichen, ihre Bemessung folgt ihr.
+  // Die Position ohne KOST1 braucht die Buchung, weil DATEV Forderung und Erlöse mit zwei KOST1 nicht in einen Satz teilen kann.
+  it("Soll: Skonto auf eine Rechnung mit Position Photovoltaik, Gutschriftposition Lehre und einer ohne KOST1: Bemessung je Betrieb mit dem Vorzeichen ihrer Steuer", async () => {
+    await firma("SKR03", "soll");
+    const r = await rechnung(
+      "2026-09-02",
+      [
+        { preis: 100_000, satz: 1900, kost: "PV" },
+        { preis: -20_000, satz: 1900, kost: "LEHRE" },
+        { preis: 40_000, satz: 1900, kost: null },
+      ],
+      { serviceFrom: null },
+    );
+    // Brutto 1.428,00 €; bezahlt 1.285,20 €, Skonto 142,80 €: 120,00 € Bemessungsgrundlage, 22,80 € Steuer, im Verhältnis 19,00 : −3,80 : 7,60
+    await zahlung("2026-10-05", 128_520, r.id);
+    await bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-06" });
+    const okt = { year: 2026, month: 10 };
+    // Photovoltaik: 100,00 € und 19,00 € weniger; Lehre: 20,00 € und 3,80 € mehr (Bemessung mit dem Vorzeichen ihrer Steuer)
+    expect(await gruppe(okt, pv)).toMatchObject({ kz81: -10_000, tax81: -1_900 });
+    expect(await gruppe(okt, lehre)).toMatchObject({ kz81: 2_000, tax81: 380 });
+    const daten = (await bericht(okt))!;
+    expect(daten.gruppen.find((g) => g.gruppe === "ohneKost1")!.kennzahlen).toMatchObject({ kz81: -4_000, tax81: -760 });
+    expect(daten.gesamt.kennzahlen).toMatchObject({ kz81: -12_000, tax81: -2_280 });
+    expect((await figures.computeVatFigures(okt)).kz81).toBe(-12_000);
+  }, 60_000);
+
   // Die Regel gilt nur, wenn die Bemessungsseite ganz ohne KOST1 ist (Skonto, Ausfall); eine Position ohne KOST1 bleibt bei Ohne KOST1
   it("Soll: Rechnung mit einer Position ohne KOST1 trägt deren Bemessung und Steuer allein bei Ohne KOST1", async () => {
     await firma("SKR03", "soll");
