@@ -808,12 +808,11 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     60_000,
   );
 
-  // Grenze (Review Runde 3, Restfall): Zwei Korrekturen sind gleichzeitig gehalten, nur eine wird erstattet. Die Rückzahlung
-  // trägt zwar die Rechnung der Korrektur (allocation.invoiceId), `advanceVatSchedule` rechnet die gehaltene Steuer aber je
-  // Satz und kennt sie nicht je Korrektur. Der Bestand je KOST1 sinkt deshalb im Verhältnis seiner Teile. Die Summe stimmt.
-  // Von Hand: Lehre 800 €, PV 200 €, bezahlt 1.000 €; Korrektur PV 02.10. (+200 € gehalten, PV), Korrektur Lehre 03.10. (+800 €,
-  // Lehre); Rückzahlung 800 € der Korrektur Lehre am 10.11.: gesamt −800 €, je Bestand 200 : 800 also PV −160 €, Lehre −640 €.
-  it("Ist (SKR03): zwei Korrekturen gehalten, nur die der Lehre erstattet: Summe stimmt, Aufteilung nach dem Bestand je KOST1", async () => {
+  // Restfall (Review Runde 3 und 4): Zwei Korrekturen sind gleichzeitig gehalten, nur eine wird erstattet. Die Rückzahlung
+  // trägt die Rechnung der Korrektur (allocation.invoiceId), der gehaltene Betrag sinkt deshalb bei deren KOST1 und nicht im
+  // Verhältnis des Bestands. Von Hand: Lehre 800 €, PV 200 €, bezahlt 1.000 €; Korrektur PV 02.10. (+200 € gehalten, PV),
+  // Korrektur Lehre 03.10. (+800 €, Lehre); Rückzahlung 800 € der Korrektur Lehre am 10.11.: PV 0, Lehre −800 €.
+  it("Ist (SKR03): zwei Korrekturen gehalten, nur die der Lehre erstattet: die Lehre trägt die Rückzahlung", async () => {
     await firma("SKR03", "ist");
     const r = await rechnung(
       "2026-09-10",
@@ -843,8 +842,8 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
         ["Ohne KOST1", 0],
       ],
       nov: [
-        ["Photovoltaik", -16_000],
-        ["Lehrtätigkeit", -64_000],
+        ["Photovoltaik", 0],
+        ["Lehrtätigkeit", -80_000],
         ["Ohne KOST1", 0],
       ],
     });
