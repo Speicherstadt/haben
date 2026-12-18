@@ -57,10 +57,12 @@ export const pdfVolltext: PdfZuVolltext = async (pdf) => {
     });
   } catch (fehler) {
     if (!isPdfError(fehler)) return "leser-nicht-verfuegbar";
-    // Nur dauerhafte Dateifehler abschließen. Keine Fehlermeldung mit Beleginhalt weitergeben.
-    if (["unreadable", "password", "page", "too-large"].includes(fehler.code)) return { text: null, gekuerzt: false };
-    // Nach dem Abbruch eines einzelnen Auftrags startet der Leser für die nächste Datei neu.
-    if (["timeout", "memory", "crashed"].includes(fehler.code)) return "datei-offen";
+    // Nur dauerhafte Dateifehler abschließen. Keine Fehlermeldung mit Beleginhalt weitergeben. memory gilt dem Dokument
+    // allein (README des Bausteins), ein neuer Versuch scheiterte wieder.
+    if (["unreadable", "password", "page", "too-large", "memory"].includes(fehler.code)) return { text: null, gekuerzt: false };
+    // Nach dem Abbruch eines einzelnen Auftrags startet der Leser für die nächste Datei neu. timeout zählt auch das
+    // Warten auf den Leser mit (mitPdf).
+    if (["timeout", "crashed"].includes(fehler.code)) return "datei-offen";
     return "leser-nicht-verfuegbar";
   }
 };

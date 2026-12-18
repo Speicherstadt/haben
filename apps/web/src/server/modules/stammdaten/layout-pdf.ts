@@ -2,6 +2,33 @@ import { type Line, type PageText, readingBlocks, type TextColumn, textColumns }
 import { mitPdf } from "../../pdf-leser.ts";
 
 const MAX_BYTES = 16 * 1024 * 1024;
+/** Spielraum über dem größten Zeilenabstand einer Spalte, ab dem eine Zeile darunter nicht mehr zu ihr gehört */
+const ANSCHLUSS = 1.25;
+
+/** Lage einer Zeile quer zur Schreibrichtung */
+const quer = ({ rotation, words }: Line) => (rotation % 180 === 0 ? words[0]!.y : words[0]!.x);
+
+/** Folgt die Zeile im Zeilenabstand der Zeilen darüber? Bei nur einer Zeile darüber gilt deren Höhe. */
+function schliesstAn(zeilen: Line[], zeile: Line): boolean {
+  const letzte = zeilen.at(-1)!;
+  const abstaende = zeilen.slice(1).map((line, i) => Math.abs(quer(line) - quer(zeilen[i]!)));
+  const hoehe = Math.max(...letzte.words.map(({ width, height }) => (letzte.rotation % 180 === 0 ? height : width)));
+  return Math.abs(quer(zeile) - quer(letzte)) <= ANSCHLUSS * (abstaende.length > 0 ? Math.max(...abstaende) : hoehe);
+}
+
+/**
+ * Teilt eine Spalte, wo eine Zeile mit Absatzabstand folgt. Eine eigene Zeile wie „Hamburg, den 02.10.2026“ unter der
+ * Anschrift ergänzt so keinen fehlenden Ort, auch wenn der Leser sie der Spalte zuordnet.
+ */
+function absaetze(lines: Line[]): Line[][] {
+  const teile: Line[][] = [];
+  for (const line of lines) {
+    const teil = teile.at(-1);
+    if (teil && schliesstAn(teil, line)) teil.push(line);
+    else teile.push([line]);
+  }
+  return teile;
+}
 
 /** Ergänzt die PDF-Reihenfolge für Anschriften, die innerhalb einer Spalte umbrechen. */
 function lesereihenfolgen(seite: PageText): string {
@@ -9,7 +36,7 @@ function lesereihenfolgen(seite: PageText): string {
   const inhalt = seite.lines.map(text).join("\n");
   const varianten = new Set([inhalt]);
   const ergaenze = ({ lines }: TextColumn) => {
-    if (lines.length > 1) varianten.add(lines.map(text).join("\n"));
+    for (const teil of absaetze(lines)) if (teil.length > 1) varianten.add(teil.map(text).join("\n"));
   };
   const { blocks } = readingBlocks(seite);
   for (const [i, { columns, continuedColumn, rows }] of blocks.entries()) {
@@ -18,7 +45,8 @@ function lesereihenfolgen(seite: PageText): string {
       ergaenze(continuedColumn);
       continue;
     }
-    // Eine einzelne Position ohne Tabellenkopf reicht dem Leser nicht, um das neue Spaltenraster zu bestätigen.
+    // Vor einer einzelnen Position oder einer kleiner gesetzten Tabelle bestätigt der Leser das neue Spaltenraster nicht
+    // immer. Die Zeile dazwischen zählt dann als mögliches Ende einer Spalte darüber, wenn sie im Zeilenabstand folgt.
     const ende = blocks[i + 1];
     const tabelle = blocks[i + 2];
     if (columns.length > 1 && ende?.rows.length === 1 && ende.columns.length === 1 && tabelle && tabelle.columns.length > 1) {

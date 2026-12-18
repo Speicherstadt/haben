@@ -1,4 +1,6 @@
+import { isPdfError } from "@speicherstadt/pdf";
 import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
+import { ExtractionError } from "./extraction-schema.ts";
 
 /** So viel Text geht höchstens an das Modell; ein Beleg braucht weit weniger, ein lokales Modell hat wenig Kontext */
 export const MAX_TEXT_CHARS = 40_000;
@@ -8,8 +10,20 @@ const MIN_CHARS_PER_PAGE = 40;
 
 export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
-export const pdfPageTexts: PdfToPageTexts = (pdf, maxPages) =>
-  tabellenText(pdf, maxPages, (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"));
+/**
+ * Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. Ist der
+ * Leser ausgelastet, wirft es „pdf-ausgelastet“ wie die Seitenbilder; sonst gilt ein Lesefehler als PDF ohne Text.
+ */
+export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
+  try {
+    return await tabellenText(pdf, maxPages, (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"));
+  } catch (error) {
+    if (isPdfError(error) && error.code === "busy") {
+      throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
+    }
+    throw error;
+  }
+};
 
 const usable = (page: string) => (page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= MIN_CHARS_PER_PAGE;
 
