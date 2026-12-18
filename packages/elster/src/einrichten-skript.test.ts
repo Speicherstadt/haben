@@ -1,10 +1,10 @@
 /**
- * deploy/eric-x86_64/einrichten.sh mit nachgebautem docker, QEMU und ldd: Der Pull des amd64-Images darf den lokalen Tag
- * der App nicht umbiegen, sonst startete die App auf arm64 danach das amd64-Image (#427). ldd gibt es nur unter Linux;
- * der Nachbau antwortet wie dort, damit die Tests auch auf macOS laufen (#3393).
+ * deploy/eric-x86_64/einrichten.sh mit nachgebautem docker, QEMU, chroot und id: Der Pull des amd64-Images darf den lokalen
+ * Tag der App nicht umbiegen, sonst startete die App auf arm64 danach das amd64-Image (#427). QEMU muss im leeren chroot
+ * starten (#3421). chroot braucht root; die Nachbauten tun so, damit die Tests ohne root und auch auf macOS laufen.
  */
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,25 +31,45 @@ const FAKE_QEMU = `#!/bin/sh
 echo "qemu-x86_64 version 9.2.0"
 `;
 
-/** ldd-Ersatz: ohne $FAKE_STATE/ldd wie ldd (glibc) für ein statisch gebautes Programm, sonst mit dessen Inhalt */
-const FAKE_LDD = `#!/bin/sh
-if [ -f "$FAKE_STATE/ldd" ]; then cat "$FAKE_STATE/ldd"; else echo "	not a dynamic executable" >&2; exit 1; fi
+/**
+ * chroot-Ersatz ohne Wechsel der Wurzel: hält fest, was im Verzeichnis liegt, und startet das Programm daraus. Mit
+ * $FAKE_STATE/dynamisch scheitert der Start wie bei einem Programm, dessen Lader im chroot fehlt (Meldung von coreutils).
+ */
+const FAKE_CHROOT = `#!/bin/sh
+ls -A "$1" >"$FAKE_STATE/chroot-inhalt"
+if [ -f "$FAKE_STATE/dynamisch" ]; then echo "chroot: failed to run command '$2': No such file or directory" >&2; exit 127; fi
+wurzel=$1
+shift
+exec "$wurzel$@"
+`;
+
+/** id-Ersatz: root, außer $FAKE_STATE/uid nennt eine andere Nummer */
+const FAKE_ID = `#!/bin/sh
+if [ -f "$FAKE_STATE/uid" ]; then cat "$FAKE_STATE/uid"; else echo 0; fi
 `;
 
 let dir: string;
 
 function einrichten(): { status: number | null; stderr: string } {
   const result = spawnSync("sh", [SKRIPT, "9.9.9", join(dir, "ziel")], {
-    env: { PATH: `${join(dir, "bin")}:/usr/bin:/bin`, FAKE_STATE: dir, QEMU: join(dir, "bin", "qemu-x86_64") },
+    env: { PATH: `${join(dir, "bin")}:/usr/bin:/bin`, FAKE_STATE: dir, QEMU: join(dir, "bin", "qemu-x86_64"), TMPDIR: join(dir, "tmp") },
     encoding: "utf8",
   });
   return { status: result.status, stderr: result.stderr };
 }
 
+/** Abgebrochen, bevor ein Image geladen oder etwas angelegt wurde */
+function nichtsAngefasst() {
+  expect(readFileSync(join(dir, "tag"), "utf8")).toBe("sha256:arm64");
+  expect(existsSync(join(dir, "ziel"))).toBe(false);
+  expect(readdirSync(join(dir, "tmp"))).toEqual([]);
+}
+
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "haben-einrichten-"));
   mkdirSync(join(dir, "bin"));
-  for (const [name, skript] of Object.entries({ docker: FAKE_DOCKER, "qemu-x86_64": FAKE_QEMU, ldd: FAKE_LDD })) {
+  mkdirSync(join(dir, "tmp"));
+  for (const [name, skript] of Object.entries({ docker: FAKE_DOCKER, "qemu-x86_64": FAKE_QEMU, chroot: FAKE_CHROOT, id: FAKE_ID })) {
     writeFileSync(join(dir, "bin", name), skript);
     chmodSync(join(dir, "bin", name), 0o755);
   }
@@ -84,25 +104,47 @@ describe(`einrichten.sh (${IMAGE})`, () => {
     expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
   });
 
-  it("nimmt ein QEMU an, für das ldd „statically linked“ meldet (static-pie)", () => {
-    writeFileSync(join(dir, "ldd"), "\tstatically linked\n");
+  it("startet QEMU zur Prüfung allein in einem leeren chroot und räumt ihn danach weg", () => {
+    const { status } = einrichten();
 
-    const { status, stderr } = einrichten();
-
-    expect(stderr).toBe("");
     expect(status).toBe(0);
-    expect(existsSync(join(dir, "ziel", "worker.sh"))).toBe(true);
+    expect(readFileSync(join(dir, "chroot-inhalt"), "utf8")).toBe("qemu-x86_64\n");
+    expect(readdirSync(join(dir, "tmp"))).toEqual([]);
   });
 
-  it("bricht vor dem Pull ab, wenn QEMU an Bibliotheken des Hosts hängt", () => {
+  it("bricht vor dem Pull ab, wenn QEMU ohne die Bibliotheken des Hosts nicht startet", () => {
     writeFileSync(join(dir, "tag"), "sha256:arm64");
-    writeFileSync(join(dir, "ldd"), "\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff8a1b0000)\n");
+    writeFileSync(join(dir, "dynamisch"), "");
 
     const { status, stderr } = einrichten();
 
     expect(status).toBe(1);
-    expect(stderr).toContain("ist nicht statisch gebaut und liefe im Container nicht");
-    expect(readFileSync(join(dir, "tag"), "utf8")).toBe("sha256:arm64");
-    expect(existsSync(join(dir, "ziel"))).toBe(false);
+    expect(stderr).toContain(
+      "startet ohne die Bibliotheken des Hosts nicht (chroot: failed to run command '/qemu-x86_64': No such file or directory), ist also nicht statisch gebaut und liefe im Container nicht",
+    );
+    nichtsAngefasst();
+  });
+
+  it("lehnt QEMU vor Version 9 ab", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    writeFileSync(join(dir, "bin", "qemu-x86_64"), '#!/bin/sh\necho "qemu-x86_64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1)"\n');
+
+    const { status, stderr } = einrichten();
+
+    expect(status).toBe(1);
+    expect(stderr).toContain("ist Version 8; Bun braucht QEMU ab Version 9");
+    nichtsAngefasst();
+  });
+
+  it("verlangt root, bevor es QEMU prüft oder ein Image lädt", () => {
+    writeFileSync(join(dir, "tag"), "sha256:arm64");
+    writeFileSync(join(dir, "uid"), "1000\n");
+
+    const { status, stderr } = einrichten();
+
+    expect(status).toBe(1);
+    expect(stderr).toBe("Fehler: als root ausführen (sudo): die Prüfung von QEMU braucht chroot\n");
+    expect(existsSync(join(dir, "chroot-inhalt"))).toBe(false);
+    nichtsAngefasst();
   });
 });

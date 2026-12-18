@@ -15,8 +15,9 @@
 #   qemu-x86_64   statisches QEMU (User-Mode, ab Version 9; mit 8.2 stürzt Bun beim Start ab)
 #   worker.sh     der Befehl für ERIC_WORKER_COMMAND
 #
-# QEMU: aus $QEMU, sonst qemu-x86_64-static oder qemu-x86_64 aus dem PATH. Es muss statisch gebaut sein, weil es im
-# Container ohne die Bibliotheken des Hosts läuft (Debian ab 13: Paket qemu-user; Ubuntu 24.04 hat nur 8.2).
+# QEMU: aus $QEMU, sonst qemu-x86_64-static oder qemu-x86_64 aus dem PATH. Es muss statisch gebaut sein (auch als
+# static-pie), weil es im Container ohne die Bibliotheken des Hosts läuft (Debian ab 13: Paket qemu-user; Alpine: Paket
+# qemu-x86_64; Ubuntu 24.04 hat nur 8.2).
 set -eu
 
 VERSION=${1:?"Aufruf: $0 <Haben-Version, z. B. 0.6.3> [Zielverzeichnis, Standard /opt/haben-x86_64]"}
@@ -28,18 +29,23 @@ fehler() {
   exit 1
 }
 
+[ "$(id -u)" -eq 0 ] || fehler "als root ausführen (sudo): die Prüfung von QEMU braucht chroot"
+
 ENGINE=$(command -v docker || command -v podman || true)
 [ -n "$ENGINE" ] || fehler "weder docker noch podman gefunden"
 
 QEMU=${QEMU:-$(command -v qemu-x86_64-static || command -v qemu-x86_64 || true)}
 [ -n "$QEMU" ] && [ -x "$QEMU" ] || fehler "kein qemu-x86_64 gefunden; Pfad mit QEMU=… angeben"
-qemu_major=$("$QEMU" --version | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p' | head -n 1)
+# Im Container fehlen Lader und Bibliotheken des Hosts. Ob QEMU ohne sie startet, zeigt ein Start in einem leeren chroot;
+# ldd taugt dafür nicht, unter musl ist es selbst der Lader und hält static-pie für dynamisch (#3421).
+probe=$(mktemp -d "${TMPDIR:-/tmp}/haben-qemu.XXXXXX")
+cp "$QEMU" "$probe/qemu-x86_64"
+if qemu_version=$(chroot "$probe" /qemu-x86_64 --version 2>&1); then statisch=ja; else statisch=nein; fi
+rm -rf "$probe"
+[ "$statisch" = ja ] ||
+  fehler "$QEMU startet ohne die Bibliotheken des Hosts nicht ($(printf '%s\n' "$qemu_version" | head -n 1)), ist also nicht statisch gebaut und liefe im Container nicht"
+qemu_major=$(printf '%s\n' "$qemu_version" | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p' | head -n 1)
 [ "${qemu_major:-0}" -ge 9 ] || fehler "$QEMU ist Version ${qemu_major:-?}; Bun braucht QEMU ab Version 9"
-# ldd meldet „statically linked“ (static-pie) oder „not a dynamic executable“; alles andere hängt an Bibliotheken
-case $(ldd "$QEMU" 2>&1) in
-  *"statically linked"* | *"not a dynamic executable"*) ;;
-  *) fehler "$QEMU ist nicht statisch gebaut und liefe im Container nicht" ;;
-esac
 
 mkdir -p "$ZIEL"
 neu="$ZIEL/root.neu"
@@ -102,5 +108,5 @@ fi
 mv "$neu" "$ZIEL/root"
 rm -rf "$ZIEL/root.alt"
 
-echo "Fertig: $ZIEL (Haben $VERSION für x86_64, $("$QEMU" --version | head -n 1))."
+echo "Fertig: $ZIEL (Haben $VERSION für x86_64, $(printf '%s\n' "$qemu_version" | head -n 1))."
 echo "In der App einbinden: Volume $ZIEL:$ZIEL:ro und ERIC_WORKER_COMMAND=$ZIEL/worker.sh, siehe docs/installation-anbindungen.md."
