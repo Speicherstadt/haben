@@ -1,5 +1,14 @@
 import { UserError } from "../../errors.ts";
-import { ACCOUNTS, addDays, germanDay, PERSONENKONTO_LABEL, personenkontenBetroffen, personenkontenIm, wirtschaftsjahrZu } from "@haben/core";
+import {
+  ACCOUNTS,
+  addDays,
+  germanDay,
+  PERSONENKONTO_LABEL,
+  personenkontenBetroffen,
+  personenkontenIm,
+  wirtschaftsjahrZu,
+  type Kontenrahmen,
+} from "@haben/core";
 import { buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -9,6 +18,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
+import { datevZeilen } from "../buchhaltung/index.ts";
 
 /** DATEV-Buchungsstapel eines Jahres für die Steuerberatung */
 
@@ -149,7 +159,7 @@ export async function datevExport(
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
       sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
-      lines: (byEntry.get(e.id) ?? []).map(({ account, debit, credit, kost1, kost2 }) => ({ account, debit, credit, kost1, kost2 })),
+      lines: exportZeilen(kontenrahmen, byEntry.get(e.id) ?? []),
       bezug: vorgang?.bezug ?? null,
       contactId: vorgang?.contactId ?? null,
     };
@@ -194,6 +204,14 @@ export async function datevExport(
   );
   if (verwendet.length > 0) await festschreiben(exporteur, verwendet, year);
   return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
+}
+
+/** Die Zeilen eines Journaleintrags für den Stapel; Steuerzeilen tragen KOST1 (#484), DATEV führt sie dort nicht */
+function exportZeilen(kontenrahmen: Kontenrahmen, zeilen: readonly (typeof schema.journalLines.$inferSelect)[]) {
+  return datevZeilen(
+    kontenrahmen,
+    zeilen.map(({ account, debit, credit, kost1, kost2, euerGruppierung }) => ({ account, debit, credit, kost1, kost2, euerGruppierung })),
+  );
 }
 
 /** Ablehnung für jemanden ohne Recht zum Vergeben: welche Kontakte noch keine Nummer haben */
