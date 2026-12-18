@@ -163,6 +163,17 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen (Postgres)", () => {
     expect(await readdir(join(process.env.DOCUMENTS_DIR!, "teil-uploads"))).toEqual([]);
   });
 
+  it("bricht ab, statt null verworfene Uploads zu melden, wenn sich der Ordner der Uploads nicht lesen lässt", async () => {
+    // Eine Datei statt des Ordners: readdir scheitert mit ENOTDIR, auch als root (chmod hielte root nicht auf)
+    await mkdir(process.env.DOCUMENTS_DIR!, { recursive: true });
+    await writeFile(join(process.env.DOCUMENTS_DIR!, "teil-uploads"), "");
+
+    const lauf = haben({ STORAGE_ENCRYPTION_KEY: ERSTER });
+    expect(lauf.status).toBe(1);
+    expect(lauf.stderr).toContain("Umstellen abgebrochen");
+    expect(lauf.stdout).not.toContain("Unfertige Uploads verworfen");
+  });
+
   it("Angriff: lässt unfertige Uploads liegen, solange Haben läuft, auch wenn nichts umzustellen ist", async () => {
     await abgebrochenerUpload();
     const verbindung = await sql.reserve();
