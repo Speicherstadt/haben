@@ -78,6 +78,23 @@ describe.skipIf(!testDatabaseUrl)("Test-Restore mit verschlüsselten Belegdateie
     expect(lauf.stderr).toContain("braucht der Backup-Dienst STORAGE_ENCRYPTION_KEY");
   });
 
+  it.each([
+    ["base64url", (bytes: Buffer) => bytes.toString("base64url")],
+    ["ohne „=“ am Ende", (bytes: Buffer) => bytes.toString("base64").replace("=", "")],
+  ])("nimmt den Schlüssel wie die App auch als %s", async (_form, schreiben) => {
+    const bytes = randomBytes(32);
+    // Beginnt base64url mit „-_“, im Standardalphabet mit „+/“
+    bytes.set([0xfb, 0xff, 0xbf]);
+    const schluessel = schreiben(bytes);
+    const s = await standMitBelegen(schluessel);
+    expect(dateien(s).every((pfad) => pfad.startsWith("enc/"))).toBe(true);
+
+    const lauf = pruefen(s, { STORAGE_ENCRYPTION_KEY: schluessel });
+    expect(lauf.stderr).toBe("");
+    expect(lauf.status).toBe(0);
+    expect(zusammenfassung(lauf)).toBe("1 Tabellen, 2 Dateien");
+  });
+
   it("meldet Dateien unter einem anderen Schlüssel als nicht lesbar", async () => {
     const s = await standMitBelegen(SCHLUESSEL);
 
