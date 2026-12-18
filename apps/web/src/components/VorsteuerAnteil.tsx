@@ -142,7 +142,7 @@ export function VorsteuerAnteil(props: Props) {
   const { beleg, rows, privateShare, asset, onChange, importVat = false, pending = [], ohneEntnahmen = false } = props;
   const { value, company, booked, prozentAmBeleg = false } = beleg;
   const blocked = !booked && company.kleinunternehmer;
-  const jeBetrieb = booked && rows.some((row) => gemischterAbzug(beleg.positionen ?? [], row.taxRate) !== null);
+  const jeBetrieb = booked && value.trim() === "" && (beleg.positionen ?? []).some((p) => p.vorsteuerAnteil != null);
   const defaultShare = zeilenAnteil(beleg, "");
   const offen = rows.filter((row) => !satzGesperrt(beleg, row.taxRate));
   const valid = [value, ...offen.map((row) => row.vorsteuerAnteil)].every((text) => text.trim() === "" || parseVorsteuerAnteil(text) !== null);
@@ -208,6 +208,7 @@ export function VorsteuerAnteil(props: Props) {
                 onRateChange={props.onRateChange}
                 defaultShare={defaultShare}
                 jeBetrieb={booked && gemischterAbzug(beleg.positionen ?? [], row.taxRate) !== null}
+                belegJeBetrieb={jeBetrieb}
               />
             ))}
           </div>
@@ -245,7 +246,8 @@ function SatzAnteil({
   onRateChange,
   defaultShare,
   jeBetrieb,
-}: Pick<Props, "beleg" | "onRateChange"> & { row: VorsteuerRow; defaultShare: number; jeBetrieb: boolean }) {
+  belegJeBetrieb,
+}: Pick<Props, "beleg" | "onRateChange"> & { row: VorsteuerRow; defaultShare: number; jeBetrieb: boolean; belegJeBetrieb: boolean }) {
   const gesperrt = satzGesperrt(beleg, row.taxRate);
   const grund = beleg.unterGrenze?.includes(row.taxRate)
     ? "Weniger als 10 % betriebliche Nutzung. Keine Vorsteuer (§ 15 Abs. 1 Satz 2 UStG)."
@@ -256,7 +258,15 @@ function SatzAnteil({
       value={gesperrt ? "0" : row.vorsteuerAnteil}
       disabled={beleg.booked || gesperrt}
       onChange={(text) => onRateChange(row.key, text)}
-      hint={gesperrt ? grund : jeBetrieb ? "Der Anteil steht an den Positionen des Belegs." : `Leer = Beleganteil (${formatVorsteuerAnteil(defaultShare)} %).`}
+      hint={
+        gesperrt
+          ? grund
+          : jeBetrieb
+            ? "Der Anteil steht an den Positionen des Belegs."
+            : belegJeBetrieb
+              ? "Der Anteil gilt für diesen Steuersatz."
+              : `Leer = Beleganteil (${formatVorsteuerAnteil(defaultShare)} %).`
+      }
     />
   );
 }

@@ -5,7 +5,6 @@ import {
   belegPrivat,
   betrieblichNetto,
   betrieblichSteuer,
-  gemischterAbzug,
   gespeicherterAnteil,
   inputTaxCode,
   keinGemischterAbzug,
@@ -252,19 +251,15 @@ async function skontoVorsteuerAnteile(period: VatPeriod, q: Db | Tx, ohneMinderu
         .filter((a) => a.documentId === d.documentId)
         .map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax, vorsteuerAnteil: a.vorsteuerAnteil }))
         .sort((a, b) => b.rate - a.rate);
+      const pos = zeilen.get(d.documentId) ?? [];
+      // Neue Belege (#852, #484) tragen ihren Anteil am Beleg, je Satz oder an den Positionen; nur Altbestand hat gar keinen
+      const neu = d.vorsteuerAnteil !== null || taxes.some((t) => t.vorsteuerAnteil != null) || pos.some((z) => z.vorsteuerAnteil != null);
       for (const share of paidTaxShares({ net: d.net, tax: d.tax, gross: d.gross, taxes }, -d.amount)) {
         const recorded = journal.filter((l) => l.id === d.id);
-        // Ein Beleg mit gemischtem Abzug hat keinen Anteil am Beleg, aber eine Buchung wie ein neuer (#484)
-        const neu = d.vorsteuerAnteil !== null || gemischterAbzug(zeilen.get(d.documentId) ?? [], share.rate) !== null;
         const tax =
           neu && recorded.length > 0
             ? gebuchteSkontoSteuer(recorded, share.rate)
-            : abziehbareSteuerDesSatzes(
-                share.tax,
-                gespeicherterAnteil(d, taxes.find((t) => t.rate === share.rate)?.vorsteuerAnteil),
-                zeilen.get(d.documentId) ?? [],
-                share.rate,
-              );
+            : abziehbareSteuerDesSatzes(share.tax, gespeicherterAnteil(d, taxes.find((t) => t.rate === share.rate)?.vorsteuerAnteil), pos, share.rate);
         if (tax === 0) continue;
         result.push({ documentId: d.documentId, date: d.date, supplier: d.supplier, number: d.number, rate: share.rate, base: -share.base, tax: -tax });
       }

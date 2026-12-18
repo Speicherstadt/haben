@@ -88,10 +88,12 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   // Der Anteil, mit dem Haben bucht oder gebucht hat: offen wie beim Buchen, gebucht wie gespeichert
   const betriebe = await betriebeDerPositionen(db, positionen, company);
   const wirksam = wirksameVorsteuer(company, d, amounts, positionen, betriebe);
-  // Ein Satz mit Positionen mit und ohne Abzug (#484) hat keinen Anteil am Satz und, wenn ein Satz so ist, auch keinen am Beleg:
-  // die Anteile stehen an den Positionen
+  // Ein gebuchter Beleg ohne einheitlichen Beleganteil (#484: gemischter Satz oder verschiedene Betriebe je Satz) hat null am Beleg;
+  // nur Altbestand ohne Positionsanteile fällt auf den gespeicherten Boolean zurück
   const gemischt = (rate: number) => gemischterAbzug(positionen, rate) !== null;
-  const anteilBeleg = d.lockedAt ? (amounts.some((a) => gemischt(a.taxRate)) ? null : gespeicherterAnteil(d)) : wirksam.vorsteuerAnteil;
+  const anteilBeleg = d.lockedAt
+    ? (d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : gespeicherterAnteil(d)))
+    : wirksam.vorsteuerAnteil;
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Positionen bleiben leer
   const vorlagegrundlage = d.abgelegtAm !== null || inVorlage;
   return {

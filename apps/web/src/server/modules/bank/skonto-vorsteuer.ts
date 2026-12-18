@@ -2,7 +2,6 @@ import {
   ACCOUNTS,
   abziehbareSteuerDesSatzes,
   documentWriteOffPosting,
-  gemischterAbzug,
   gespeicherterAnteil,
   inputTaxCode,
   paidTaxShares,
@@ -62,8 +61,8 @@ async function skontoVorsteuer(
   amount: number,
 ): Promise<TaxShare[] | null> {
   const zeilen = (await abzugZeilen([doc.id], tx)).get(doc.id) ?? [];
-  const gemischt = totals.taxes.some((t) => gemischterAbzug(zeilen, t.rate) !== null);
-  if (doc.vorsteuerAnteil === null && !gemischt) return null;
+  const mitAnteil = doc.vorsteuerAnteil !== null || totals.taxes.some((t) => t.vorsteuerAnteil != null) || zeilen.some((z) => z.vorsteuerAnteil != null);
+  if (!mitAnteil) return null;
   // Auch frühere Skonti vor einem Kontenrahmenwechsel bleiben in der kumulierten Berichtigung enthalten.
   const konten = [...new Set([...Object.values(ACCOUNTS).flatMap((a) => Object.values(a.vorsteuer)), ...ZWISCHENKONTEN])];
   const [stand] = await tx.execute<{ amount: number }>(sql`

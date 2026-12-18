@@ -232,4 +232,38 @@ describe.skipIf(!testDatabaseUrl)("MCP: einen Beleg lesen (Postgres)", () => {
     });
     expect(await werkzeuge.beleg({ id: neu }, link, "2026-09-20")).toMatchObject({ status: "zu prüfen", ersetzt: id, ersetztDurch: null });
   });
+
+  it("verschiedene Betriebe je Steuersatz: gebucht bleibt vorsteueranteil am Beleg null", async () => {
+    await reset("SKR03");
+    const kostenstellen = await import("../kostenstellen/index.ts");
+    await kostenstellen.setBetriebe(actor, true);
+    const [pv] = await kostenstellen.listBetriebe();
+    const lehre = await kostenstellen.createBetrieb(actor, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: true });
+    const pvKost = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "PV1", name: "Photovoltaik", betriebId: pv!.id });
+    const lehreKost = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "LEHRE", name: "Lehrtätigkeit", betriebId: lehre });
+    const id = await upload();
+    await documents.updateDocument(
+      actor,
+      id,
+      felder({
+        vorsteuerAnteil: null,
+        amounts: [
+          { taxRate: 1900, net: 4_000, tax: 760 },
+          { taxRate: 700, net: 2_000, tax: 140 },
+        ],
+        positions: [
+          { category: "buero", kost1Id: pvKost, taxRate: 1900, net: 4_000 },
+          { category: "literatur", kost1Id: lehreKost, taxRate: 700, net: 2_000 },
+        ],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    const gelesen = await werkzeuge.beleg({ id }, link, "2026-09-20");
+    expect(gelesen.vorsteueranteil).toBeNull();
+    expect(gelesen.steuersaetze.map((s) => [s.satz, s.vorsteueranteil])).toEqual([
+      [19, 100],
+      [7, 0],
+    ]);
+    expect(gelesen.positionen.map((p) => p.vorsteueranteil)).toEqual([100, 0]);
+  });
 });
