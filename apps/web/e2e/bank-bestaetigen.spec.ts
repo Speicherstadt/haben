@@ -229,7 +229,8 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
 
   await test.step("Geldtransit zwischen eigenen Konten sammelweise bestätigen (#2856)", async () => {
     await uebertragAnlegen();
-    await gehe(page, "/bank?filter=alle");
+    // Ohne `konto=alle` zeigt die Seite nur ein Konto, der Übertrag steht aber auf zweien
+    await gehe(page, "/bank?konto=alle&filter=alle");
     const seiten = page.locator(".tx-wrap").filter({ hasText: "Uebertrag Ruecklage" });
     await expect(seiten).toHaveCount(2);
     // Beide Seiten zeigen den Vorschlag und lassen sich markieren
