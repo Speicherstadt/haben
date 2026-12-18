@@ -57,7 +57,7 @@ export function mimeTypeOf(bytes: Uint8Array, filename: string): string {
 
 /** Eine gelesene Datei, bereit zum Ablegen; `meta` nur beim Buchungsstapel */
 export interface ArchiveItem {
-  /** Die Bytes, oder woher sie beim Ablegen kommen: eine Datei aus dem Formular, mit Schlüssel erst dann entschlüsselt */
+  /** Die Bytes, oder woher sie beim Ablegen kommen: eine Datei aus dem Formular (formDateien), die das Ablegen erneut liest */
   bytes: Uint8Array | Pick<Blob, "arrayBuffer">;
   size: number;
   mimeType: string;

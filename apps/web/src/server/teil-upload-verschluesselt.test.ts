@@ -65,7 +65,7 @@ describe("Uploads in Teilen, verschlüsselt", () => {
     expect(Buffer.from(await datei.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
-  it("hält beim Einsetzen mehrerer Dateien keine entschlüsselt; jede entschlüsselt erst ihr Lesen", async () => {
+  it("hält nach dem Einsetzen mehrerer Dateien keine entschlüsselt; ihr Lesen entschlüsselt jede erneut", async () => {
     const erste = randomBytes(3000);
     const zweite = randomBytes(2000);
     const ids = [await hochladen(erste, [1000, 2000]), await hochladen(zweite, [2000])];

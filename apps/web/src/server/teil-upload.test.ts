@@ -164,7 +164,7 @@ describe("Uploads in Teilen (#1301)", () => {
     await ablage.uploadsEntfernen(ids);
   });
 
-  it("setzt eine einzelne Datei je Feld wie bisher ein, auch neben einem Feld mit mehreren", async () => {
+  it("setzt eine einzelne Datei je Feld als File ein, auch neben einem Feld mit mehreren", async () => {
     serverImTest("inhaber");
     const form = new FormData();
     form.append("zertifikat", new File(["z"], "z.pem"));

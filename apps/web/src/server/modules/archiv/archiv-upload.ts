@@ -68,7 +68,7 @@ export async function archiveUploads(
       if (zip) reads.push(...readDatevZip(file.filename, zip, options));
       else {
         const result = read({ ...file, ...options });
-        // Nur die gelesenen Buchungsdaten behalten; die Originaldatei bleibt bis zum Ablegen auf der Platte.
+        // Nur die gelesenen Buchungsdaten behalten; das Original liest das Ablegen erneut aus dem Formular (formDateien).
         if ("item" in result) result.item.bytes = source;
         reads.push(result);
       }

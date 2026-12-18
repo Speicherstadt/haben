@@ -8,7 +8,7 @@ import { grosseDateienAuslagern, verweisId } from "./teil-upload-transfer.ts";
  * Die Middleware hängt an jeder Server Function (start.ts): Der Browser lädt mehrere Dateien einzeln und große in Teilen
  * vorab über /api/hochladen hoch und schickt nur einen Verweis; der Server setzt dort die fertige Datei wieder ein. Ein
  * Feld mit mehreren Dateien liest die Funktion mit `formDateien` (server/teil-upload.ts), eine nach der anderen; eine
- * einzelne Datei je Feld sieht sie wie vorher. Ihre Grenzen prüft sie wie bisher.
+ * einzelne Datei je Feld bekommt sie als `File`. Ihre Grenzen prüft die Funktion selbst.
  */
 
 const hatVerweise = (form: FormData) => [...form.values()].some((wert) => verweisId(wert) !== null);

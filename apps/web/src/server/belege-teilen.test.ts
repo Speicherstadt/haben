@@ -73,7 +73,7 @@ describe("Mehrere geteilte Dateien über Uploads in Teilen (#3452)", () => {
     return { id, verweis: new File([], `haben-teil-upload-${id}`) };
   }
 
-  it("legt jede Datei als Beleg an und entschlüsselt die nächste erst danach", async () => {
+  it("legt jede Datei als Beleg an und liest die nächste erst danach", async () => {
     const erste = await hochgeladen("erste", "a.pdf");
     const zweite = await hochgeladen("zweite", "b.pdf");
     const gelesen: string[] = [];
@@ -87,7 +87,7 @@ describe("Mehrere geteilte Dateien über Uploads in Teilen (#3452)", () => {
     expect(gelesen).toEqual(["a.pdf: erste", "b.pdf: zweite"]);
     expect(readdirSync(join(dir, "teil-uploads"))).toEqual([]);
 
-    // Fehlt die zweite, während die erste ein Beleg wird, war sie noch nicht entschlüsselt
+    // Fehlt die zweite, während die erste ein Beleg wird, scheitert das Teilen: Entschlüsselt gehalten war sie nicht
     const dritte = await hochgeladen("dritte", "c.pdf");
     const vierte = await hochgeladen("vierte", "d.pdf");
     uploadDocument.mockClear().mockImplementation(async () => {
