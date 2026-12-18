@@ -26,6 +26,8 @@ export interface SettingsLocks {
   kleinunternehmer: string | null;
   /** Fest ab der ersten Buchung oder einer festgeschriebenen neuen Anzahlungsanforderung, unabhängig vom Jahr */
   rechtsform: string | null;
+  /** Beginn des Wirtschaftsjahres: fest ab der ersten Buchung oder einem Jahresabschluss (wie drizzle/0491) */
+  wirtschaftsjahr: string | null;
 }
 
 /** Offene Rechnungen wie in der Rechnungsliste und im Bankabgleich (listInvoices, @haben/core lebenszyklus.ts), nur gezählt */
@@ -76,6 +78,7 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
     .where(gte(schema.journalEntries.date, kalenderjahrZeitraum(year).von));
   const booked = (entries?.n ?? 0) > 0;
   const [anyEntry] = await q.select({ id: schema.journalEntries.id }).from(schema.journalEntries).limit(1);
+  const [anyClosing] = await q.select({ year: schema.yearClosings.year }).from(schema.yearClosings).limit(1);
   const [advance] = await q
     .select({ id: schema.invoices.id })
     .from(schema.invoices)
@@ -111,6 +114,10 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
       : advance
         ? "Es gibt eine festgeschriebene Anzahlungsanforderung. Die Rechtsform ist damit festgelegt."
         : null,
+    wirtschaftsjahr:
+      anyEntry || anyClosing
+        ? "Es gibt schon Buchungen. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen; eine spätere Umstellung braucht die Zustimmung des Finanzamts (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG)."
+        : null,
   };
 }
 
@@ -129,13 +136,15 @@ async function vorsteuerWartetLock(year: number, q: Db | Tx): Promise<string | n
 /** Fehlermeldung, wenn die Eingabe eine gesperrte Einstellung ändert */
 export function lockedChange(
   current: Company,
-  next: Pick<CompanyInput, "kontenrahmen" | "versteuerung" | "kleinunternehmer" | "rechtsform">,
+  next: Pick<CompanyInput, "kontenrahmen" | "versteuerung" | "kleinunternehmer" | "rechtsform" | "wirtschaftsjahrBeginn">,
   locks: SettingsLocks,
 ): string | null {
   if (next.kontenrahmen !== current.kontenrahmen && locks.kontenrahmen) return `Kontenrahmen: ${locks.kontenrahmen}`;
   if (next.versteuerung !== current.versteuerung && locks.versteuerung) return `Versteuerung: ${locks.versteuerung}`;
   if (next.kleinunternehmer && !current.kleinunternehmer && locks.kleinunternehmer) return `Kleinunternehmer: ${locks.kleinunternehmer}`;
   if (!rechtsformBuchungsgleich(current.rechtsform, next.rechtsform) && locks.rechtsform) return `Rechtsform: ${locks.rechtsform}`;
+  const beginn = next.wirtschaftsjahrBeginn;
+  if (beginn !== undefined && beginn !== current.wirtschaftsjahrBeginn && locks.wirtschaftsjahr) return `Beginn des Wirtschaftsjahres: ${locks.wirtschaftsjahr}`;
   return null;
 }
 

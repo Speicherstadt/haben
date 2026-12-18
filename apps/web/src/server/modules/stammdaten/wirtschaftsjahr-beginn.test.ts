@@ -1,0 +1,60 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Beginn des Wirtschaftsjahres in den Firmendaten (#2881): nur GmbH und UG, frei bis zur ersten Buchung, danach in App und
+ * Datenbank (drizzle/0491) fest.
+ */
+describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendaten (Postgres)", () => {
+  let sql: postgres.Sql;
+  let company: typeof import("./company.ts");
+  let guard: typeof import("../auswertungen/settings-guard.ts");
+  let cash: typeof import("../bank/cash.ts");
+  const actor = "test-user";
+  const today = "2026-10-04";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    company = await import("./company.ts");
+    guard = await import("../auswertungen/settings-guard.ts");
+    cash = await import("../bank/cash.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate cash_entries, journal_lines, journal_entries, year_closings, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
+      values (1, 'Nordlicht GmbH', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR04', 'soll', 'gmbh')`;
+  });
+
+  const eingabe = async () => company.companySchema.parse(await company.loadCompany());
+
+  it("gibt es nur für GmbH und UG", async () => {
+    const gmbh = await eingabe();
+    expect(company.companySchema.safeParse({ ...gmbh, wirtschaftsjahrBeginn: 10 }).success).toBe(true);
+    expect(company.companySchema.safeParse({ ...gmbh, rechtsform: "ug", wirtschaftsjahrBeginn: 10 }).success).toBe(true);
+    const einzel = company.companySchema.safeParse({ ...gmbh, rechtsform: "einzelunternehmen", wirtschaftsjahrBeginn: 10 });
+    expect(einzel.error?.issues[0]).toMatchObject({ path: ["wirtschaftsjahrBeginn"], message: "Ein abweichendes Wirtschaftsjahr gibt es in Haben nur für GmbH und UG" });
+    expect(company.companySchema.safeParse({ ...gmbh, rechtsform: "einzelunternehmen", wirtschaftsjahrBeginn: 1 }).success).toBe(true);
+    expect(company.companySchema.safeParse({ ...gmbh, wirtschaftsjahrBeginn: 13 }).success).toBe(false);
+  });
+
+  it("ist frei bis zur ersten Buchung, danach fest; ohne Angabe bleibt er", async () => {
+    expect((await guard.settingsLocks(today)).wirtschaftsjahr).toBeNull();
+    await guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 10 }, today);
+    expect((await company.loadCompany()).wirtschaftsjahrBeginn).toBe(10);
+
+    await cash.createCashEntry(actor, { kind: "einlage", date: "2026-10-01", amount: 5_000 }, today);
+    expect((await guard.settingsLocks(today)).wirtschaftsjahr).toMatch(/nur vor der ersten Buchung festlegen/);
+    const current = await eingabe();
+    await expect(guard.saveCompany(actor, { ...current, wirtschaftsjahrBeginn: 1 }, today)).rejects.toThrow(/^Beginn des Wirtschaftsjahres: Es gibt schon Buchungen/);
+    // Andere Felder bleiben änderbar, mit dem gespeicherten Beginn oder ohne Angabe
+    await guard.saveCompany(actor, { ...current, name: "Nordlicht Holding GmbH" }, today);
+    await guard.saveCompany(actor, { ...current, wirtschaftsjahrBeginn: undefined, name: "Nordlicht GmbH" }, today);
+    expect(await company.loadCompany()).toMatchObject({ name: "Nordlicht GmbH", wirtschaftsjahrBeginn: 10 });
+  });
+});
