@@ -122,6 +122,17 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(abgelegt).not.toContain('data-positionen="editierbar"');
   });
 
+  it("zeigt bei In Vorlage übernommen auch ohne gelesenen Betrag „Belegangaben korrigieren“ (#3386)", () => {
+    const doc = { gross: 0, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const positionen = createElement("p", { "data-positionen": "editierbar" }, "Positionen");
+    const übernommen = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc, zeilen: [] }, positionen));
+    expect(übernommen).toContain("Vorlagegrundlage");
+    expect(übernommen).not.toContain("Abschlag laut Schreiben");
+    expect(übernommen).not.toMatch(/0,00\s€/);
+    expect(übernommen).toContain("Belegangaben korrigieren");
+    expect(übernommen).toContain('data-positionen="editierbar"');
+  });
+
   it("nennt „Abgelegt als kein Buchungsbeleg“ auf der Seite nur einmal", () => {
     const doc = { gross: 145200, serviceFrom: null, serviceTo: null, abgelegtGrund: "kein_buchungsbeleg", abgelegtAm: "2026-12-16T10:00:00Z" };
     const markup = renderToStaticMarkup(
