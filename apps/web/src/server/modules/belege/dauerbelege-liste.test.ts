@@ -54,4 +54,13 @@ describe.skipIf(!testDatabaseUrl)("Liste der Dauerbelege (Postgres)", () => {
     const gelistet = (await dauer.listDauerbelege()).filter((d) => d.vorlage.nextDate === "2027-02-01").map((d) => d.vorlage.id);
     expect(gelistet).toEqual(nachId.map((r) => r.id));
   });
+
+  it("listet beendete Dauerbelege nach den laufenden, auch mit früherem Termin", async () => {
+    // Beenden lässt den nächsten Termin stehen; nach dem Termin allein stünde der beendete Altvertrag vorn
+    const alt = await dauer.createDauerbeleg(actor, vorlage("Altvertrag", "2026-11-01"), vertrag());
+    await dauer.setDauerbelegStatus(actor, alt.id, "beenden", "2026-10-15");
+    await dauer.createDauerbeleg(actor, vorlage("Neuvertrag", "2027-03-01"), vertrag());
+    const namen = (await dauer.listDauerbelege()).map((d) => d.vorlage.name).filter((n) => n === "Altvertrag" || n === "Neuvertrag");
+    expect(namen).toEqual(["Neuvertrag", "Altvertrag"]);
+  });
 });
