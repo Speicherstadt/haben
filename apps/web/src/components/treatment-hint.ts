@@ -10,6 +10,10 @@ export const KU_NACH_WECHSEL_HINT =
 export const REGEL_VOR_WECHSEL_HINT =
   "Die Leistung stammt aus einem Jahr vor deinem Wechsel zum Kleinunternehmer: Sie unterliegt der Regelbesteuerung, auch wenn die Rechnung danach kommt (Abschn. 19.7 Abs. 5 UStAE). Es zählt der Leistungstag, nicht das Rechnungsdatum.";
 
+/** § 12 UStG: Sätze einer regelbesteuerten Rechnung, 0 % nur nach Abs. 3 in Kz 87 (#3407) */
+const REGULAER_HINT =
+  "19 % oder 7 % nach § 12 Abs. 1 und 2 UStG. 0 % nur für Photovoltaikanlagen samt Speicher und Installation an den Betreiber, auf oder nahe einer Wohnung oder einem Gebäude für das Gemeinwohl; bis 30 kW (peak) im Marktstammdatenregister gilt das als erfüllt (§ 12 Abs. 3 UStG). Haben meldet sie in Kz 87.";
+
 /** Hinweis mit Vorschrift und Kennzahl unter der Auswahl der Behandlung; auch die Übernahme einer Fremdrechnung zeigt ihn */
 export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean, amLeistungstag?: boolean): string | undefined {
   const kuRegelnGelten = kleinunternehmerRegelnGelten(kleinunternehmer, amLeistungstag);
@@ -40,9 +44,8 @@ export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean
     case "steuerfrei_vorsteuer":
       return "Steuerfreie Umsätze nach § 4 Nr. 2 bis 7 UStG, etwa Lieferungen zur Ausrüstung oder Versorgung von Flugzeugen einer Fluggesellschaft, die überwiegend international fliegt (§ 8 Abs. 2 UStG). Der Vorsteuerabzug bleibt (§ 15 Abs. 3 Nr. 1 Buchst. a UStG); Haben meldet Kz 43. Den Nachweis (§ 18 UStDV) zur Rechnung aufbewahren. Nicht als Kleinunternehmer.";
     case "regulaer":
-      return kleinunternehmer
-        ? KU_HINT
-        : "19 % oder 7 % nach § 12 Abs. 1 und 2 UStG. 0 % nur für Photovoltaikanlagen samt Speicher und Installation an den Betreiber, auf oder nahe einer Wohnung oder einem Gebäude für das Gemeinwohl; bis 30 kW (peak) im Marktstammdatenregister gilt das als erfüllt (§ 12 Abs. 3 UStG). Haben meldet sie in Kz 87.";
+      if (kuRegelnGelten) return KU_HINT;
+      return vorWechsel ? `${REGEL_VOR_WECHSEL_HINT} ${REGULAER_HINT}` : REGULAER_HINT;
     case "steuerfrei":
       return `Steuerbefreiung nach § 4 UStG; die Vorschrift gibst du darunter an.${kuRegelnGelten ? ` ${KU_HINT}` : ""}`;
     default:

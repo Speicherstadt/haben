@@ -370,6 +370,8 @@ describe("Regelbesteuerung nach dem Wechsel zum Kleinunternehmer (#2938)", () =>
     const html = render({ treatment: "regulaer", kleinunternehmer: true, kleinunternehmerAmLeistungstag: false });
     expect(html).toContain(REGEL_VOR_WECHSEL_HINT.slice(0, 60));
     expect(html).toContain("Abschn. 19.7 Abs. 5 UStAE");
+    // Erst der Grund, dann die Sätze wie bei einer regelbesteuerten Firma (§ 12 Abs. 3 UStG, Kz 87)
+    expect(treatmentHint("regulaer", true, false)).toBe(`${REGEL_VOR_WECHSEL_HINT} ${treatmentHint("regulaer", false)}`);
     expect(html).not.toContain('class="field-error"');
     expect(html).not.toMatch(/aria-invalid="true"/);
   });
