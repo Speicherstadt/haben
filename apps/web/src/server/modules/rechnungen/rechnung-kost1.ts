@@ -53,10 +53,18 @@ async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<Basis
  * je Satz und KOST1 gehen anteilig zum verrechneten Betrag ab (Betrag durch Brutto der Gegenrechnung), eine Aufhebung gibt
  * es zurück. Ohne diesen Schritt teilte die Zahlung den Rest einer Rechnung nach Erlösen, die die Korrektur schon
  * zurückgenommen hat. Trägt keine Zeile eine KOST1, ist das Ergebnis leer, und alle Folgebuchungen buchen wie bisher (D8).
+ * Mit `ohneVerrechnung` sind es die Erlöse der Rechnung selbst: für ihren Umsatz im Monat der Leistung, den eine spätere
+ * Verrechnung nicht ändert.
  */
-export async function rechnungKost1Gewichte(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
+export async function rechnungKost1Gewichte(
+  q: Db | Tx,
+  invoiceId: string,
+  { ohneVerrechnung = false }: { ohneVerrechnung?: boolean } = {},
+): Promise<Map<BasisPoints, Kost1Betrag[]>> {
   const gewichte = await buchungsErloese(q, invoiceId);
-  const verrechnet = verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
+  const verrechnet = ohneVerrechnung
+    ? new Map<string, number>()
+    : verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
   const gegen = await invoiceTotalsById([...verrechnet.keys()], q);
   for (const [id, betrag] of verrechnet) {
     const brutto = gegen.get(id)?.gross;

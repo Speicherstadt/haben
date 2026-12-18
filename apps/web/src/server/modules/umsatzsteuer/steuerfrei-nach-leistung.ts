@@ -144,15 +144,20 @@ async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx): Promise
 
 /**
  * Der Teil von Kz 43 und 48, den die Voranmeldung zum Journal dazurechnet (`dazu`), je KOST1 (#484): beim Betrieb der KOST1
- * ihrer Rechnung, geteilt nach deren Erlösen je KOST1 wie die Zahlungen (nachKost1, rechnungKost1Gewichte). Ohne KOST1 an den
- * Erlösen der Rechnung steht der Teil bei `null`.
+ * ihrer Rechnung, geteilt nach deren Erlösen je KOST1 (nachKost1, rechnungKost1Gewichte). Der Umsatz einer Rechnung (und
+ * einer Korrektur, mit ihren eigenen Zeilen) teilt nach ihren Erlösen ohne spätere Verrechnungen, denn er zählt im Monat der
+ * Leistung und ändert sich nicht mehr; Ausbuchungen betreffen den Rest und teilen nach den Erlösen abzüglich der Verrechnungen.
+ * Ohne KOST1 an den Erlösen der Rechnung steht der Teil bei `null`.
  */
 export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, Teil>> {
-  const jeRechnung = new Map<string, Cents[]>();
+  const jeRechnung = new Map<string, { ohneVerrechnung: boolean; kz43: Cents; kz48: Cents }>();
   for (const r of await neueQuellen(period, versteuerung === "ist", q)) {
-    const betraege = jeRechnung.get(r.invoiceId) ?? [0, 0];
+    const ohneVerrechnung = r.type === "invoice";
+    const schluessel = `${ohneVerrechnung ? "1" : "0"}${r.invoiceId}`;
+    const betraege = jeRechnung.get(schluessel) ?? jeRechnung.set(schluessel, { ohneVerrechnung, kz43: 0, kz48: 0 }).get(schluessel)!;
     const t = teil([r]);
-    jeRechnung.set(r.invoiceId, [betraege[0]! + t.kz43, betraege[1]! + t.kz48]);
+    betraege.kz43 += t.kz43;
+    betraege.kz48 += t.kz48;
   }
   const ergebnis = new Map<string | null, Teil>();
   const addiere = (kost1: string | null, kz43: Cents, kz48: Cents) => {
@@ -160,13 +165,12 @@ export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuer
     t.kz43 += kz43;
     t.kz48 += kz48;
   };
-  for (const [invoiceId, [kz43, kz48]] of jeRechnung) {
+  for (const [schluessel, { ohneVerrechnung, kz43, kz48 }] of jeRechnung) {
+    const invoiceId = schluessel.slice(1);
     // Alle Sätze zusammen: Steuerfreie Umsätze stehen bei 0 %
-    const gewichte = invoiceId === "" ? [] : [...(await rechnungKost1Gewichte(q, invoiceId)).values()].flat();
-    const t43 = nachKost1(kz43!, gewichte);
-    const t48 = nachKost1(kz48!, gewichte);
-    for (const { kost1, betrag } of t43) addiere(kost1, betrag, 0);
-    for (const { kost1, betrag } of t48) addiere(kost1, 0, betrag);
+    const gewichte = invoiceId === "" ? [] : [...(await rechnungKost1Gewichte(q, invoiceId, { ohneVerrechnung })).values()].flat();
+    for (const { kost1, betrag } of nachKost1(kz43, gewichte)) addiere(kost1, betrag, 0);
+    for (const { kost1, betrag } of nachKost1(kz48, gewichte)) addiere(kost1, 0, betrag);
   }
   return ergebnis;
 }
