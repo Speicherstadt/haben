@@ -1,4 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { lookup } from "node:dns/promises";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:https";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -93,6 +99,45 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
       frist.mockRestore();
     }
   }, 2_000);
+
+  it("prüft bei HTTPS das Zertifikat gegen den Namen, obwohl Haben an die geprüfte IP sendet", async () => {
+    // Eigenes Zertifikat nur für n8n.example, wie in e2e/sso-tls.ts mit openssl erzeugt
+    const verzeichnis = mkdtempSync(join(tmpdir(), "haben-webhooks-tls-"));
+    execFileSync(
+      "openssl",
+      ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(verzeichnis, "key.pem"), "-out", join(verzeichnis, "cert.pem")].concat([
+        "-days",
+        "1",
+        "-subj",
+        "/CN=n8n.example",
+        "-addext",
+        "subjectAltName=DNS:n8n.example",
+      ]),
+      { stdio: "ignore" },
+    );
+    const cert = readFileSync(join(verzeichnis, "cert.pem"));
+    const server = createServer({ cert, key: readFileSync(join(verzeichnis, "key.pem")) }, (_request, response) => response.end("ok"));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    // Haben vertraut im Test dem eigenen Zertifikat, sonst ändert der Test nichts am Aufruf
+    const echt = globalThis.fetch;
+    const vertrauen = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((ziel, init) => echt(ziel, { ...init, tls: { ...(init as { tls?: object }).tls, ca: cert } } as RequestInit));
+    try {
+      namen({ "n8n.example": "127.0.0.1", "anders.example": "127.0.0.1" });
+      expect(await senden(`https://n8n.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toEqual({ ok: true, httpStatus: 200 });
+      // Dieselbe IP unter einem Namen, für den das Zertifikat nicht gilt
+      expect(await senden(`https://anders.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toMatchObject({
+        ok: false,
+        error: "Nicht erreichbar",
+      });
+    } finally {
+      vertrauen.mockRestore();
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(verzeichnis, { recursive: true });
+    }
+  });
 
   it("lehnt eine gesperrte Adresse schon beim Anlegen ab, auch hinter einem Namen", async () => {
     namen({ "metadaten.example": "169.254.169.254" });
