@@ -345,7 +345,7 @@ Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) stehen ebenfalls KO
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
-Beim Buchen von Rechnung, Beleg und [Direktbuchung](bank.md#direkt-buchen) tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Zahlungen bei Ist-Versteuerung und die Buchungen erhaltener [Anzahlungen vor Leistung](#anzahlungen-vor-leistung) bei Bilanzierung stehen ohne Kostenstelle. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse, bei einem Beleg trägt jede Zeile ihre Vorsteuer. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
+Beim Buchen von Rechnung, Beleg und [Direktbuchung](bank.md#direkt-buchen) tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Zahlungen bei Ist-Versteuerung und die Buchungen erhaltener [Anzahlungen vor Leistung](#anzahlungen-vor-leistung) bei Bilanzierung stehen ohne Kostenstelle. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
 
 Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Jahr oder Monat. Wähle **KOST1** oder **KOST2** und öffne über die Kostenstelle die zugehörigen Buchungen. Nicht zugeordnete Beträge stehen unter **Ohne Kostenstelle**.
 
