@@ -27,8 +27,8 @@ const NEU: [ExpenseCategory, string, string, "sonstigeAufwendungen" | "personala
   // Kosten der Warenabgabe (#2918): E-Bilanz „Frachten / Verpackung“
   ["verpackung", "4710", "6710", "sonstigeAufwendungen", `${OC}.freight`],
   ["ausgangsfrachten", "4730", "6740", "sonstigeAufwendungen", `${OC}.freight`],
-  // #3374: Eingangsfrachten beim Wareneinkauf; die E-Bilanz kennt dafür keine eigene Position, DATEV ordnet 3800/5800 den sonstigen Materialaufwendungen zu
-  ["bezugsnebenkosten", "3800", "5800", "materialaufwand", `${MAT}.misc`],
+  // #3374: Eingangsfrachten beim Wareneinkauf gehören zu § 275 Abs. 2 Nr. 5a HGB (Material/Waren), nicht zur Nr.-5-Auffangposition
+  ["bezugsnebenkosten", "3800", "5800", "materialaufwand", `${MAT}.material.misc`],
   ["reparatur", "4805", "6470", "sonstigeAufwendungen", `${OC}.fixing`],
   ["kfzSonstige", "4580", "6570", "sonstigeAufwendungen", `${OC}.vehicles`],
   ["berufsgenossenschaft", "4138", "6120", "personalaufwand", `${SOCIAL}.socExp.other`],

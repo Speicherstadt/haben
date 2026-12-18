@@ -58,8 +58,8 @@ export const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> 
   buchfuehrung: `${OC}.legalConsulting`,
   // Mit oder ohne Vorsteuer, je nach Beleg
   wareneinkauf: `${MAT}.material.purchased.unknownVAT`,
-  // Die Taxonomie hat keine eigene Position für Bezugsnebenkosten; DATEV ordnet 3800/5800 den sonstigen Materialaufwendungen zu (#3374)
-  bezugsnebenkosten: `${MAT}.misc`,
+  // § 275 Abs. 2 Nr. 5a HGB (Material/Waren), nicht die Nr.-5-Auffangposition materialServices.misc (#3374)
+  bezugsnebenkosten: `${MAT}.material.misc`,
   fremdleistung: `${MAT}.services.unknownVAT`,
   geldverkehr: `${OC}.miscellaneous`,
   kfzBetrieb: `${OC}.vehicles`,
