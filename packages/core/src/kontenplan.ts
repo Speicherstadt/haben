@@ -211,7 +211,7 @@ export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform,
  *   EStG); und nicht bei Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der
  *   Privatentnahme: Sie entsteht nur in einer Aufteilung.
  * - `eigenesKonto`: Elternkategorie eines eigenen Sachkontos (#270). Nicht bei Kategorien ohne Aufwandsbuchung, mit eigener
- *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Fremdleistungen,
+ *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Bezugsnebenkosten, Fremdleistungen,
  *   Kfz-Steuer, Privatentnahme und nicht abziehbare Geschenke, für die niemand ein Sachkonto anlegt. Zusätzlich muss
  *   das Konto in der Aufwandsklasse liegen (ownAccountParents).
  * - `dauerbeleg`: Vorlage für wiederkehrende Belege. Nicht beim Anlagegut, das je Anschaffung eine eigene Anlage wird, und
@@ -267,7 +267,7 @@ export const EXPENSE_CATEGORIES = {
   uebernachtung: { label: "Reisekosten: Übernachtung", SKR03: "4676", SKR04: "6680", nicht: [] },
   porto: { label: "Porto", SKR03: "4910", SKR04: "6800", nicht: [] },
   // DATEV „Kosten der Warenabgabe“ (#2918): Verpackung für die Ware und der Versand der Ware an Kunden, nicht die Post der
-  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (Bezugsnebenkosten)
+  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (bezugsnebenkosten)
   verpackung: { label: "Verpackungsmaterial", SKR03: "4710", SKR04: "6710", nicht: [] },
   ausgangsfrachten: { label: "Ausgangsfrachten (Versand an Kunden)", SKR03: "4730", SKR04: "6740", nicht: [] },
   werbung: { label: "Werbung", SKR03: "4600", SKR04: "6600", nicht: [] },
@@ -288,6 +288,11 @@ export const EXPENSE_CATEGORIES = {
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
   wareneinkauf: { gegenstand: true, label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
+  // DATEV „Bezugsnebenkosten“ (#3374; Kontenrahmen 2026, SKR03 Art.-Nr. 11174, SKR04 11175): Fracht und Versand beim Einkauf der Ware, Anschaffungsnebenkosten nach § 255 Abs. 1
+  // HGB. Wie der Wareneinkauf in der Anlage EÜR „einschließlich der Nebenkosten“ (Zeile Waren, Rohstoffe und Hilfsstoffe), in
+  // der BWA im Material- und Wareneinkauf. Anders als Wareneinkauf kein Gegenstand mit Mindestnutzung (§ 15 Abs. 1 Satz 2
+  // UStG): Die Fracht ist eine sonstige Leistung. Nicht der Versand an Kunden (ausgangsfrachten) und nicht die Post (porto).
+  bezugsnebenkosten: { label: "Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf)", SKR03: "3800", SKR04: "5800", nicht: ["eigenesKonto"] },
   fremdleistung: { label: "Fremdleistungen", SKR03: "3100", SKR04: "5900", nicht: ["eigenesKonto"] },
   geldverkehr: { label: "Kontoführung und Gebühren", SKR03: "4970", SKR04: "6855", nicht: ["direkt", "eigenesKonto"] },
   kfzBetrieb: { label: "Kfz: Laden, Tanken, Wartung", SKR03: "4530", SKR04: "6530", nicht: [] },
