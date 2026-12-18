@@ -598,4 +598,34 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+
+  // Review Runde 2, C: Ohne Steuerzeile teilt bemessungNachSteuerteilen nach den Erlösen der Rechnung über alle Sätze
+  // (erloeseDerRechnungen, `.flat()`). Der Skonto auf den 0-%-Teil gehört zur KOST1 der 0-%-Erlöse, nicht zu denen zu 19 %.
+  // Von Hand: 1.000 € zu 19 % Lehre, 1.000 € zu 0 % PV, brutto 2.190 €; bezahlt 1.971 €, Skonto 219 €: 19 %-Teil 100 € und
+  // 19 € (Lehre), 0-%-Teil 100 € (PV, Kz 87).
+  it.each(["SKR03", "SKR04"] as const)(
+    "Soll (%s): Skonto auf eine Rechnung mit Lehre zu 19 Prozent und Photovoltaik zu 0 Prozent: Kz 87 des Skonto allein bei der Photovoltaik",
+    async (kr) => {
+      await firma(kr, "soll");
+      const r = await rechnung(
+        "2026-09-02",
+        [
+          { preis: 100_000, satz: 1900, kost: "LEHRE" },
+          { preis: 100_000, satz: 0, kost: "PV" },
+        ],
+        { serviceFrom: null },
+      );
+      await zahlung("2026-10-05", 197_100, r.id);
+      await bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-06" });
+      const okt = { year: 2026, month: 10 };
+      expect((await figures.computeVatFigures(okt)).kz87).toBe(-10_000);
+      const daten = (await bericht(okt))!;
+      expect(daten.gruppen.map((g) => [g.name, g.kennzahlen.kz87, g.kennzahlen.kz81])).toEqual([
+        ["Photovoltaik", -10_000, 0],
+        ["Lehrtätigkeit", 0, -10_000],
+        ["Ohne KOST1", 0, 0],
+      ]);
+    },
+    60_000,
+  );
 });
