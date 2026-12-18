@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { serverEnvironment } from "./server-env.ts";
 
-/** Ein zweiter, vom Test selbst gestarteter Server (beenden.spec.ts, langsame-anfrage.spec.ts) */
+/** Ein zweiter, vom Test selbst gestarteter Server (beenden.spec.ts, langsame-anfrage.spec.ts, firmen-server.ts) */
 export interface EigenerServer {
   prozess: ChildProcess;
   /** Was der Server bisher auf stdout geschrieben hat */
@@ -11,10 +11,14 @@ export interface EigenerServer {
 }
 
 /**
- * Startet `befehl` (der gebaute Server aus E2E_SERVER_COMMAND) auf `port` gegen `datenbank`. stdout und stderr werden
- * gesammelt: Endet der Server zu früh, nennt `warteAufServer` den Grund, statt nur „nicht erreichbar“ (#3429).
+ * Startet `befehl` (der gebaute Server aus E2E_SERVER_COMMAND) auf `port` gegen `datenbank`, mit `umgebung` zusätzlich.
+ * stdout und stderr werden gesammelt: Endet der Server zu früh, nennt `warteAufServer` den Grund, statt nur „nicht
+ * erreichbar“ (#3429).
  */
-export function starteEigenenServer(befehl: string, { port, datenbank }: { port: number; datenbank: string }): EigenerServer {
+export function starteEigenenServer(
+  befehl: string,
+  { port, datenbank, umgebung = {} }: { port: number; datenbank: string; umgebung?: NodeJS.ProcessEnv },
+): EigenerServer {
   let stdout = "";
   let ausgabe = "";
   // exec: kill() trifft den Server selbst, nicht nur die Shell
@@ -29,6 +33,12 @@ export function starteEigenenServer(befehl: string, { port, datenbank }: { port:
       HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? Buffer.alloc(32, 7).toString("base64"),
       HABEN_SCHEDULER: "off",
       HABEN_SETUP_CODE: "e2e-einrichtungscode",
+      // Wie in Produktion herunterfahren: srvx schaltet sein Herunterfahren mit den close-Hooks ab, sobald CI oder TEST
+      // gesetzt ist (gracefulShutdownPlugin), in GitHub Actions also immer. Leer statt gelöscht, damit better-auth
+      // weiter eine CI erkennt.
+      CI: "",
+      TEST: "",
+      ...umgebung,
     }),
   });
   prozess.stdout?.on("data", (teil: Buffer) => {
@@ -52,16 +62,15 @@ function grund(server: EigenerServer): string {
   return `${ende}; Ausgabe des Servers:\n${letzte || "(keine)"}`;
 }
 
-/** Wartet bis zu 30 s, bis `url` antwortet; ist der Prozess vorher beendet, scheitert sie sofort mit dem Grund */
+/** Wartet bis zu 30 s, bis `url` ohne Serverfehler antwortet; ist der Prozess vorher beendet, scheitert sie sofort mit dem Grund */
 export async function warteAufServer(server: EigenerServer, url: string): Promise<void> {
-  for (let versuch = 0; versuch < 60; versuch++) {
+  const ende = Date.now() + 30_000;
+  while (Date.now() < ende) {
     if (beendet(server.prozess)) throw new Error(`Server für ${url} hat sich beendet, bevor er antwortete (${grund(server)})`);
-    try {
-      await fetch(url);
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
+    // Mit Zeitgrenze: Eine hängende Anfrage verbrauchte sonst die ganze Wartezeit
+    const antwort = await fetch(url, { signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
+    if (antwort && antwort.status < 500) return;
+    await new Promise((weiter) => setTimeout(weiter, 250));
   }
-  throw new Error(`Server unter ${url} nicht erreichbar (${grund(server)})`);
+  throw new Error(`Server unter ${url} nach 30 s nicht erreichbar (${grund(server)})`);
 }

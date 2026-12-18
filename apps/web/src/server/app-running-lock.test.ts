@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { APP_RUNNING_LOCK } from "./db/app-lock.ts";
 import { prepareLocalOwner } from "./db/local-owner.ts";
 import { ssoTakeover } from "./db/sso-uebernahme.ts";
+import { appLockPid } from "./test-app-lock.ts";
 import { setupTestDb, testDatabaseUrl } from "./test-db.ts";
 
 describe.skipIf(!testDatabaseUrl)("Sperre der laufenden App nach Verbindungsabbruch (Postgres)", () => {
@@ -29,14 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Sperre der laufenden App nach Verbindungsabbr
     await (await import("./db/index.ts")).closeDatabase();
   });
 
-  async function lockPid(): Promise<number | null> {
-    const [lock] = await database<{ pid: number }[]>`
-      select pid from pg_locks where locktype = 'advisory' and granted and mode = 'ShareLock'
-      and database = (select oid from pg_database where datname = current_database())
-      and classid = ${Math.floor(APP_RUNNING_LOCK / 2 ** 32)}::oid
-      and objid = ${APP_RUNNING_LOCK % 2 ** 32}::oid and objsubid = 1`;
-    return lock?.pid ?? null;
-  }
+  const lockPid = () => appLockPid(database);
 
   function cli(script: string, args: string[]) {
     const child = spawnSync(process.execPath, [fileURLToPath(new URL(script, import.meta.url)), ...args], {
