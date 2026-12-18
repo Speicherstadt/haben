@@ -149,7 +149,7 @@ Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins
 > [!IMPORTANT]
 > Ohne `STORAGE_ENCRYPTION_KEY` lässt sich kein verschlüsselter Beleg mehr lesen, auch nicht aus dem Backup. Sichere den Schlüssel wie `HABEN_ENCRYPTION_KEY` getrennt vom Server ([Backup](installation-backup.md#backup-und-wiederherstellen)). Nach einem Wechsel oder dem Ausschalten bewahrst du auch den bisherigen auf, solange es Backups von vorher gibt: Nur mit ihm lassen sich deren Belege einspielen.
 
-Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup, denn der [Test-Restore](installation-backup.md#test-restore) entschlüsselt damit die Stichprobe der Belege:
+Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup, für den [Test-Restore](installation-backup.md#test-restore) und zum [Wiederherstellen](installation-backup.md#wiederherstellen):
 
 - **Compose:** Er steht in der `.env`, `compose.yml` gibt ihn App und Backup.
 - **Quadlets:** Er kommt als Podman-Secret `haben-storage-key`, mit den vorbereiteten Zeilen in `haben-app.container` und `haben-backup.container`.

@@ -23,8 +23,8 @@ RUN set -eux; \
 COPY ablegen einspielen pruefen melden belegschluessel /opt/haben-backup/
 # Datenbank wie in compose.yml (Dienst db); die Quadlets setzen PGHOST=haben-db. Das Passwort kommt als
 # PGPASSWORD oder über PGPASSFILE, das restic-Passwort als RESTIC_PASSWORD oder RESTIC_PASSWORD_FILE. Ohne eigenes
-# RESTIC_REPOSITORY liegt das Backup im Volume unter /backups. Liegen die Belege verschlüsselt, braucht der Test-Restore
-# denselben STORAGE_ENCRYPTION_KEY (oder _FILE) wie die App. Host, Tag und Zustandsverzeichnis wie vor dem gemeinsamen Image, damit
+# RESTIC_REPOSITORY liegt das Backup im Volume unter /backups. Liegen die Belege verschlüsselt, brauchen Test-Restore
+# und Einspielen denselben STORAGE_ENCRYPTION_KEY (oder _FILE) wie die App. Host, Tag und Zustandsverzeichnis wie vor dem gemeinsamen Image, damit
 # ältere Snapshots in derselben Aufbewahrung bleiben und rclone.conf am selben Ort liegt.
 # 11 Jahresstände decken die längste Aufbewahrungsfrist ab, 10 Jahre für Bücher und Aufzeichnungen (§ 147 Abs. 3 AO).
 ENV PGHOST=db \

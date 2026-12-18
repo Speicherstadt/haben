@@ -146,8 +146,8 @@ pruefsumme_im_snapshot() {
 
 # Bricht ab, wenn die Belege im Ordner $1 verschlüsselt liegen, aber keine Datei unter dem eingetragenen Schlüssel:
 # Haben startet damit nicht (belegspeicher-start.ts). Liegt eine auch unter dem eingetragenen, etwa mitten aus einem
-# Wechsel, oder liegen sie unverschlüsselt, stellt haben dateien-umstellen den Rest danach um. Wie inhalt() im
-# GoBD-Kern zählt ein Ordner enc/<Kennung> nur mit einer Datei darin.
+# Wechsel, oder liegen sie unverschlüsselt, stellt haben dateien-umstellen (beim Wechsel mit STORAGE_ENCRYPTION_KEY_OLD)
+# den Rest danach um. Wie inhalt() im GoBD-Kern zählt ein leerer Ordner enc/<Kennung> nicht, etwa nach dem Ausschalten.
 schluessel_zum_stand() {
   local ordner kennung andere=""
   for ordner in "$1"/enc/*/; do
