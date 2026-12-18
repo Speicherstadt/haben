@@ -3,7 +3,16 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, className }: { children: ReactNode; to: string; className?: string }) => createElement("a", { href: to, className }, children),
+  Link: ({ children, to, search, className }: { children: ReactNode; to: string; search?: Record<string, unknown>; className?: string }) => {
+    const query = search
+      ? new URLSearchParams(
+          Object.entries(search)
+            .filter(([, v]) => v !== undefined)
+            .map(([k, v]) => [k, String(v)]),
+        ).toString()
+      : "";
+    return createElement("a", { href: query ? `${to}?${query}` : to, className }, children);
+  },
 }));
 import { BwaUnvollstaendig, ziel, zieleImBuendel } from "./BwaUnvollstaendig.tsx";
 
@@ -70,8 +79,8 @@ describe("BwaUnvollstaendig", () => {
     // Warnung und ruhiger Hinweis stehen je für sich: jeder mit Knopf, keiner mit btn-primary
     const seite = html([hinweis("konto", "/bank", { ton: "warn", konten: [visa] }), hinweis("belege", "/belege")]);
     expect(seite.match(/class="banner( banner-info)? banner-aktion"/g)).toHaveLength(2);
-    expect(seite).toContain('<a href="/bank" class="btn btn-sm">Zur Bank</a></div>');
-    expect(seite).toContain('<a href="/belege" class="btn btn-sm">Zu den Belegen</a></div>');
+    expect(seite).toContain('<a href="/bank?konto=k1" class="btn btn-sm">Zur Bank</a></div>');
+    expect(seite).toContain('<a href="/belege?status=unvollstaendig&amp;von=2026-04-01&amp;bis=2026-04-30" class="btn btn-sm">Zu den Belegen</a></div>');
     expect(seite).not.toContain("btn-primary");
   });
 
@@ -80,7 +89,7 @@ describe("BwaUnvollstaendig", () => {
     expect(seite).toContain('class="banner-list"');
     expect(seite).not.toContain("btn");
     expect(seite).not.toContain("banner-aktion");
-    expect(seite).toContain('<a href="/belege">Zu den Belegen</a></li>');
+    expect(seite).toContain('<a href="/belege?status=unvollstaendig&amp;von=2026-04-01&amp;bis=2026-04-30">Zu den Belegen</a></li>');
     expect(seite).toContain('<a href="/rechnungen">Zu den Rechnungen</a></li>');
   });
 
@@ -88,7 +97,7 @@ describe("BwaUnvollstaendig", () => {
     const seite = html([hinweis("konto", "/bank", { ton: "warn", konten: [visa] }), hinweis("belege", "/belege")], "steuerberatung");
     expect(seite).not.toContain("Zur Bank");
     expect(seite).toContain('<div class="banner" role="status">');
-    expect(seite).toContain('<a href="/belege" class="btn btn-sm">Zu den Belegen</a>');
+    expect(seite).toContain('<a href="/belege?status=unvollstaendig&amp;von=2026-04-01&amp;bis=2026-04-30" class="btn btn-sm">Zu den Belegen</a>');
   });
 
   it("ein Hinweis allein trägt das Zeichen seines Tons: Warnung das Dreieck, ruhiger Hinweis das i", () => {
@@ -98,9 +107,9 @@ describe("BwaUnvollstaendig", () => {
 
   it("im Bündel je Ziel ein Link, und nur zu Seiten, die die Rolle sieht", () => {
     const buendel = [hinweis("ausgaben", "/bank"), hinweis("eingaenge", "/bank"), hinweis("belege", "/belege")];
-    expect(html(buendel).match(/href="\/bank"/g)).toHaveLength(1);
+    expect(html(buendel).match(/href="\/bank\?konto=alle"/g)).toHaveLength(1);
     const steuerberatung = html(buendel, "steuerberatung");
     expect(steuerberatung).not.toContain("Zur Bank");
-    expect(steuerberatung).toContain('<a href="/belege">Zu den Belegen</a></li>');
+    expect(steuerberatung).toContain('<a href="/belege?status=unvollstaendig&amp;von=2026-04-01&amp;bis=2026-04-30">Zu den Belegen</a></li>');
   });
 });

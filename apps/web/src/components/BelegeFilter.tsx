@@ -10,10 +10,11 @@ const FILTER: { filter: BelegFilter; label: string }[] = [
   { filter: "in-vorlage", label: "In Vorlage" },
   { filter: "abgelegt", label: "Abgelegt" },
   { filter: "gebucht", label: "Gebucht" },
+  { filter: "unvollstaendig", label: "Offen im Zeitraum" },
 ];
 
 /** Name des Filters wie auf dem Chip */
-export const filterName = (filter: BelegFilter) => (filter === "unvollstaendig" ? "Offen im Zeitraum" : (FILTER.find((f) => f.filter === filter)?.label ?? ""));
+export const filterName = (filter: BelegFilter) => FILTER.find((f) => f.filter === filter)?.label ?? "";
 
 /**
  * Zähler der Filterleiste: „6 Belege“, gefiltert „2 von 6 Belegen“. Ohne gewählte Spalte trägt kein Spaltenkopf einen
@@ -48,11 +49,13 @@ export function BelegFilterChips({
     abgelegt: abgelegtCount,
   };
   const nurMitTreffern = new Set<BelegFilter>(["kein-beleg", "in-vorlage", "abgelegt"]);
+  const nurGewaehlt = new Set<BelegFilter>(["unvollstaendig"]);
   const sichtbar = FILTER.filter(
     (f) =>
-      !nurMitTreffern.has(f.filter) ||
-      f.filter === filter ||
-      (f.filter === "kein-beleg" ? keinBelegCount : f.filter === "in-vorlage" ? inVorlageCount : abgelegtCount) > 0,
+      (!nurMitTreffern.has(f.filter) ||
+        f.filter === filter ||
+        (f.filter === "kein-beleg" ? keinBelegCount : f.filter === "in-vorlage" ? inVorlageCount : abgelegtCount) > 0) &&
+      (!nurGewaehlt.has(f.filter) || f.filter === filter),
   );
   return (
     <nav aria-label="Filter" className="chip-row">

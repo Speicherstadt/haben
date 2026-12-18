@@ -146,7 +146,10 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
   it("zeigt unter status=unvollstaendig genau die Belege, die der BWA-Hinweis zählt (#3400)", async () => {
     const offen = await import("../vollstaendigkeit/index.ts");
     const zeitraum = { von: "2026-03-01", bis: "2026-03-31" };
-    const { anzahl } = await liste.belegliste({ status: "unvollstaendig", ...zeitraum }, "SKR03");
+    const [ohneDatum] = await sql`insert into documents (sha256, filename, mime_type, size, status, document_date, uploaded_at)
+      values ('ohne-datum-3400', 'ohne-datum.pdf', 'application/pdf', 1000, 'neu', null, timestamptz '2026-05-02 10:00') returning id`;
+    const { anzahl, documents } = await liste.belegliste({ status: "unvollstaendig", ...zeitraum }, "SKR03");
     expect(anzahl.gefiltert).toBe((await offen.offeneVorgaenge(zeitraum.von, "2026-04-01")).belege);
+    expect(documents.some((d) => d.id === ohneDatum!.id)).toBe(true);
   });
 });
