@@ -2,6 +2,7 @@ import { kleinunternehmerBeiLeistung, type Leistungsangabe, type TaxTreatment } 
 import type { IncomingInvoice } from "@haben/dokumente";
 import { kleinunternehmerStand, loadCompany } from "../stammdaten/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
+import type { ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 
 /** Steuerkategorie der E-Rechnung (UNCL 5305) und die Behandlung, die Haben dafür vorschlägt; der Nutzer bestätigt sie */
 const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charge", K: "ig_lieferung", G: "ausfuhr", E: "steuerfrei", O: "drittland" };
@@ -27,11 +28,17 @@ export async function proposedTreatment(
 }
 
 /**
- * Nennt die Datei keinen Leistungszeitraum, aber die REST-API (`mitAngaben`), richtet sich die vorgeschlagene Behandlung nach
- * diesem Zeitraum (#2938), wie bei „Alle eindeutigen übernehmen“ (fremdrechnung-eindeutig-datei.ts).
+ * Nennt die Datei keinen Leistungszeitraum, aber die REST-API, richtet sich die vorgeschlagene Behandlung nach diesem Zeitraum
+ * (#2938), wie bei „Alle eindeutigen übernehmen“ (fremdrechnung-eindeutig-datei.ts). Vor `mitAngaben`, damit dessen Hinweise
+ * die Angaben mit dieser Behandlung vergleichen; den Zeitraum führt `mitAngaben` ebenso zusammen.
  */
-export async function behandlungNachAngaben(invoice: IncomingInvoice, vorschlag: ForeignInvoiceProposal): Promise<TaxTreatment> {
-  if (invoice.serviceFrom || invoice.serviceTo || (!vorschlag.serviceFrom && !vorschlag.serviceTo)) return vorschlag.taxTreatment;
-  const leistung = { belegdatum: vorschlag.issueDate, leistungVon: vorschlag.serviceFrom, leistungBis: vorschlag.serviceTo };
-  return proposedTreatment(invoice, (await loadCompany()).kleinunternehmer, leistung);
+export async function behandlungNachAngaben(
+  invoice: IncomingInvoice,
+  vorschlag: ForeignInvoiceProposal,
+  angaben: Pick<ForeignInvoiceAngaben, "serviceFrom" | "serviceTo"> | null,
+): Promise<TaxTreatment> {
+  const leistungVon = angaben?.serviceFrom ?? null;
+  const leistungBis = angaben?.serviceTo ?? null;
+  if (vorschlag.cancels || invoice.serviceFrom || invoice.serviceTo || (!leistungVon && !leistungBis)) return vorschlag.taxTreatment;
+  return proposedTreatment(invoice, (await loadCompany()).kleinunternehmer, { belegdatum: invoice.issueDate, leistungVon, leistungBis });
 }

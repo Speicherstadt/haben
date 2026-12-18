@@ -296,10 +296,11 @@ export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mim
 
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
 export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
-  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
-  const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
-  const vorschlag = mitAngaben(await proposalOfFile(read, startInHaben), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
-  return read && read !== "unlesbar" ? { ...vorschlag, taxTreatment: await behandlungNachAngaben(read.invoice, vorschlag) } : vorschlag;
+  const gueltig = (angaben && foreignInvoiceAngabenSchema.safeParse(angaben).data) || null;
+  const invoice = read && read !== "unlesbar" ? read.invoice : null;
+  const datei = await proposalOfFile(read, startInHaben);
+  const taxTreatment = invoice ? await behandlungNachAngaben(invoice, datei, gueltig) : datei.taxTreatment;
+  return mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
 }
 
 async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {

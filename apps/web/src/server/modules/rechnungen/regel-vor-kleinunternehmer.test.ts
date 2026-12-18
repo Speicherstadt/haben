@@ -353,10 +353,8 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
       expect(vorschlag.taxTreatment).toBe(erwartet);
     });
 
-    // Ohne Leistungsdatum in der Datei (ein Shop lässt es oft weg) nennt das Fremdsystem den Zeitraum über die REST-API; danach
-    // richten sich der Vorschlag fürs Formular und „Alle eindeutigen übernehmen“ gleich
-    it("E-Rechnung mit Kategorie S zu 19 Prozent ohne Leistungsdatum, Zeitraum vor dem Wechsel aus der REST-API: regulär", async () => {
-      await nachDemWechsel();
+    /** E-Rechnung von heute, Kategorie S zu 19 %, ohne Leistungsdatum (Haben schreibt immer eins, ein Shop lässt es oft weg) */
+    async function dateiOhneLeistungsdatum() {
       const kunde = { name: "Musterkunde GmbH", strasse: "Beispielweg 2", plz: "93047", ort: "Regensburg", land: "DE", email: "kunde@example.com" };
       const { xml } = await buildEInvoice({
         ...sampleDocument({
@@ -371,12 +369,41 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
         .replace(/<ram:BillingSpecifiedPeriod>[\s\S]*?<\/ram:BillingSpecifiedPeriod>/, "")
         .replace(/<ram:ActualDeliverySupplyChainEvent>[\s\S]*?<\/ram:ActualDeliverySupplyChainEvent>/, "");
       expect(ohneDatum).not.toMatch(/BillingSpecifiedPeriod|ActualDeliverySupplyChainEvent/);
-      const datei = { bytes: pdfWithXml(ohneDatum), filename: "FS-2938-4.pdf", mimeType: "application/pdf" };
-      const angaben = { serviceFrom: `${year - 1}-12-01`, serviceTo: dezember };
-      expect(await foreign.foreignInvoiceProposal(datei, angaben)).toMatchObject({ serviceTo: dezember, taxTreatment: "regulaer" });
-      expect(await invoices.eindeutigeFremdrechnung(datei, angaben)).toMatchObject({ eindeutig: true, steuer: "19 % USt" });
-      // Ohne Angaben zählt das Rechnungsdatum von heute: § 19
-      expect(await foreign.foreignInvoiceProposal(datei, null)).toMatchObject({ serviceTo: null, taxTreatment: "kleinunternehmer" });
+      return { bytes: pdfWithXml(ohneDatum), filename: "FS-2938-4.pdf", mimeType: "application/pdf" };
+    }
+
+    // Den Zeitraum nennt dann das Fremdsystem über die REST-API, oft mit der Behandlung. Danach richten sich der Vorschlag fürs
+    // Formular, seine Hinweise auf abweichende Angaben (#104) und „Alle eindeutigen übernehmen“ gleich
+    it.each([
+      ["ohne Behandlung", {}, [], "19 % USt"],
+      ["und „regulaer“", { taxTreatment: "regulaer" }, [], "19 % USt"],
+      [
+        "und „kleinunternehmer“",
+        { taxTreatment: "kleinunternehmer" },
+        [expect.stringMatching(/^Die REST-API nennt Steuerbehandlung „Inland: Kleinunternehmer/)],
+        null,
+      ],
+    ] as const)(
+      "E-Rechnung mit Kategorie S zu 19 Prozent ohne Leistungsdatum, REST-API nennt Zeitraum vor dem Wechsel %s: regulär",
+      async (_, behandlung, hinweise, sammel) => {
+        await nachDemWechsel();
+        const datei = await dateiOhneLeistungsdatum();
+        const angaben = { serviceFrom: `${year - 1}-12-01`, serviceTo: dezember, ...behandlung };
+        const vorschlag = await foreign.foreignInvoiceProposal(datei, angaben);
+        const eindeutig = await invoices.eindeutigeFremdrechnung(datei, angaben);
+        const { serviceTo, taxTreatment, warnings } = vorschlag;
+        expect({ serviceTo, taxTreatment, warnings, sammel: eindeutig.eindeutig ? eindeutig.steuer : null }).toEqual({
+          serviceTo: dezember,
+          taxTreatment: "regulaer",
+          warnings: hinweise,
+          sammel,
+        });
+      },
+    );
+
+    it("dieselbe E-Rechnung ohne Angaben aus der REST-API: Rechnungsdatum von heute, § 19", async () => {
+      await nachDemWechsel();
+      expect(await foreign.foreignInvoiceProposal(await dateiOhneLeistungsdatum(), null)).toMatchObject({ serviceTo: null, taxTreatment: "kleinunternehmer" });
     });
 
     // „Alle eindeutigen übernehmen“ (#2628) wie das Formular: Kategorie S zu 19 % vor dem Wechsel ist eindeutig regulär,
