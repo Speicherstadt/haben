@@ -121,7 +121,9 @@ describe("Uploads in Teilen (#1301)", () => {
 
     const ids = await ablage.verweiseAufloesen("inhaber", amServer);
     expect(ids).toHaveLength(3);
-    const dateien = amServer.getAll("files") as File[];
+    // Mehrere Dateien in einem Feld setzt der Server nicht ein; die Funktion liest sie über formDateien
+    expect(amServer.getAll("files").some((wert) => wert instanceof File)).toBe(false);
+    const dateien = ablage.formDateien(amServer, "files");
     expect(dateien.map((f) => [f.name, f.type, f.size])).toEqual([
       ["a.csv", "text/csv", 1000],
       ["archiv.zip", "application/zip", gross.byteLength],
@@ -153,11 +155,39 @@ describe("Uploads in Teilen (#1301)", () => {
     expect(anfragen.filter((size) => size === 3)).toHaveLength(1);
     const amServer = await gesendet(form);
     const ids = await ablage.verweiseAufloesen("inhaber", amServer);
-    expect((amServer.getAll("files") as File[]).map((file) => [file.name, file.size])).toEqual([
+    const dateien = ablage.formDateien(amServer, "files");
+    expect(dateien.map((file) => [file.name, file.size])).toEqual([
       ["klein.csv", 3],
       ["leer.csv", 0],
     ]);
+    expect(Buffer.from(await dateien[0]!.arrayBuffer()).toString()).toBe("abc");
     await ablage.uploadsEntfernen(ids);
+  });
+
+  it("setzt eine einzelne Datei je Feld wie bisher ein, auch neben einem Feld mit mehreren", async () => {
+    serverImTest("inhaber");
+    const form = new FormData();
+    form.append("zertifikat", new File(["z"], "z.pem"));
+    form.append("files", new File(["a"], "a.csv"));
+    form.append("files", new File(["b"], "b.csv"));
+    await grosseDateienAuslagern(form);
+    const amServer = await gesendet(form);
+    await ablage.verweiseAufloesen("inhaber", amServer);
+    const zertifikat = amServer.get("zertifikat");
+    expect(zertifikat instanceof File && [zertifikat.name, await zertifikat.text()]).toEqual(["z.pem", "z"]);
+    expect(ablage.formDateien(amServer, "zertifikat")).toEqual([zertifikat]);
+    expect(ablage.formDateien(amServer, "files").map((datei) => datei.name)).toEqual(["a.csv", "b.csv"]);
+  });
+
+  it("Angriff: Text im Formular, der wie ein zurückgestellter Upload aussieht, liest keinen", async () => {
+    const bytes = muster(10);
+    const id = await ablage.uploadBeginnen("inhaber", { name: "x.zip", type: "", size: 10, sha256: sha(bytes) });
+    await ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes, sha256: sha(bytes) });
+    const form = new FormData();
+    form.append("files", `haben-teil-upload-${id}`);
+    form.append("files", `haben-teil-upload-${id}`);
+    await ablage.verweiseAufloesen("anderes-konto", form);
+    expect(ablage.formDateien(form, "files")).toEqual([]);
   });
 
   it("gibt eine vollständig, aber verändert zusammengesetzte Datei nicht zur Verarbeitung frei", async () => {
