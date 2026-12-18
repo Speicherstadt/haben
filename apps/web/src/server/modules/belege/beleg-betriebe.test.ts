@@ -82,6 +82,8 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     abrechnung?: { aufwand: number; zahlungen: number[]; saldo: number; kostensumme: number; betrag: number } | null;
     nurLehre?: boolean;
     nurPv?: boolean;
+    /** Statt Telefon der PV ein nicht abziehbares Geschenk über 50,00 € netto (Telefon 40,00 € der Lehre) */
+    geschenkPv?: boolean;
     negativ?: boolean;
     /** Steuerfreier Beitrag (0 %) statt Telefon zu 19 %, mit eigenem Belegdatum */
     steuerfrei?: { documentDate: string };
@@ -93,13 +95,13 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, Math.floor(fileSeq / 256), 84]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `telefon-${fileSeq}.jpg` });
     const vorzeichen = wahl.negativ ? -1 : 1;
-    const position = (kost1Id: string) => ({
-      category: wahl.steuerfrei ? ("versicherung" as const) : ("telefon" as const),
+    const position = (kost1Id: string, category?: "geschenkeNichtAbziehbar", net = 4_000) => ({
+      category: category ?? (wahl.steuerfrei ? ("versicherung" as const) : ("telefon" as const)),
       ownAccountId: null,
       kost1Id,
       kost2Id: null,
       taxRate: wahl.steuerfrei ? (0 as const) : (1900 as const),
-      net: vorzeichen * 4_000,
+      net: vorzeichen * net,
       tax: null,
       description: "",
       parentId: null,
@@ -110,9 +112,11 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
       ? [position(kosten.lehreKost)]
       : wahl.nurPv
         ? [position(kosten.pvKost)]
-        : [position(kosten.pvKost), position(kosten.lehreKost)];
-    const net = vorzeichen * (einzeln ? 4_000 : 8_000);
-    const tax = wahl.steuerfrei ? 0 : vorzeichen * (einzeln ? 760 : 1_520);
+        : wahl.geschenkPv
+          ? [position(kosten.pvKost, "geschenkeNichtAbziehbar", 5_000), position(kosten.lehreKost)]
+          : [position(kosten.pvKost), position(kosten.lehreKost)];
+    const net = vorzeichen * (einzeln ? 4_000 : wahl.geschenkPv ? 9_000 : 8_000);
+    const tax = wahl.steuerfrei ? 0 : vorzeichen * (einzeln ? 760 : wahl.geschenkPv ? 1_710 : 1_520);
     await documents.updateDocument(
       actor,
       id,
@@ -419,6 +423,16 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
       { position: 1, vorsteuer_anteil: 10_000 },
       { position: 2, vorsteuer_anteil: 0 },
     ]);
+  }, 30_000);
+
+  it("nicht abziehbares Geschenk der Photovoltaik neben Telefon der Lehrtätigkeit im selben Satz bleibt buchbar", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    // Das Geschenk (§ 15 Abs. 1a UStG) hat keine Vorsteuer, das Telefon der Lehrtätigkeit (ohne Abzug) verliert keine: nichts zu sperren
+    const id = await gemischterBeleg(kosten, { geschenkPv: true });
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document.status).toBe("gebucht");
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
   }, 30_000);
 
   it("die Buchungsreife der Seite nennt den Hinweis am Feld Vorsteueranteil", async () => {
