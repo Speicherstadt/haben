@@ -141,7 +141,9 @@ async function kettenNachLeistung(revenue: readonly RevenueSource[], q: Db | Tx)
   return result;
 }
 
-/** Die Quellen, die Kz 43 und 48 im Zeitraum der Leistung zum Journal dazurechnen; beiIstZaehlt nimmt nur Belege, deren Kette in einem Jahr nach Ist beginnt */
+/**
+ * Die Quellen, die Kz 43 und 48 im Zeitraum der Leistung zum Journal dazurechnen; beiIstZaehlt nimmt nur Belege, deren Kette in einem Jahr nach Ist beginnt.
+ */
 async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx): Promise<RevenueSource[]> {
   return [
     ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
@@ -156,44 +158,38 @@ const alleSaetze = async (q: Db | Tx, invoiceId: string, ohneVerrechnung: boolea
   invoiceId === "" ? [] : [...(await rechnungKost1Gewichte(q, invoiceId, { ohneVerrechnung })).values()].flat();
 
 /**
- * Die Gewichte, nach denen eine Quelle je KOST1 teilt. Ausbuchungen teilen nach den Erlösen der Rechnung abzüglich der
- * Verrechnungen, der Umsatz einer Rechnung nach ihren Erlösen allein. Eine gehaltene Minderung folgt den Belegen, die
- * mindern: ihren eigenen Erlösen (Korrektur oder Storno), vermindert um den Teil, den eine Verrechnung schon zurückgenommen
- * hat (Erlöse der Rechnung ohne minus mit Verrechnung); dieser Teil hält nichts.
- */
-async function gewichteDerQuelle(r: RevenueSource, q: Db | Tx): Promise<Kost1Betrag[]> {
-  if (!r.minderndeBelege) return alleSaetze(q, r.invoiceId, r.type === "invoice");
-  const gewichte: Kost1Betrag[] = [];
-  for (const id of r.minderndeBelege) gewichte.push(...(await alleSaetze(q, id, true)));
-  gewichte.push(...(await alleSaetze(q, r.invoiceId, true)));
-  for (const { kost1, betrag } of await alleSaetze(q, r.invoiceId, false)) gewichte.push({ kost1, betrag: -betrag });
-  return gewichte;
-}
-
-/**
  * Der Teil von Kz 43 und 48, den die Voranmeldung zum Journal dazurechnet (`dazu`), je KOST1 (#484): beim Betrieb der KOST1
  * ihrer Rechnung, geteilt nach deren Erlösen je KOST1 (nachKost1, rechnungKost1Gewichte). Der Umsatz einer Rechnung (und
  * einer Korrektur, mit ihren eigenen Zeilen) teilt nach ihren Erlösen ohne spätere Verrechnungen, denn er zählt im Monat der
  * Leistung und ändert sich nicht mehr; Ausbuchungen betreffen den Rest und teilen nach den Erlösen abzüglich der Verrechnungen.
+ * Gehaltene Minderungen tragen ihre Teile selbst (`kost1Teile`, gehalteneMinderungen).
  * Ohne KOST1 an den Erlösen der Rechnung steht der Teil bei `null`.
  */
 export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, Teil>> {
   const jeRechnung = new Map<string, { quelle: RevenueSource; kz43: Cents; kz48: Cents }>();
-  for (const r of await neueQuellen(period, versteuerung === "ist", q)) {
-    const schluessel = `${r.minderndeBelege ? "2" : r.type === "invoice" ? "1" : "0"}${r.invoiceId}`;
-    const betraege = jeRechnung.get(schluessel) ?? jeRechnung.set(schluessel, { quelle: r, kz43: 0, kz48: 0 }).get(schluessel)!;
-    const t = teil([r]);
-    betraege.kz43 += t.kz43;
-    betraege.kz48 += t.kz48;
-  }
   const ergebnis = new Map<string | null, Teil>();
   const addiere = (kost1: string | null, kz43: Cents, kz48: Cents) => {
     const t = ergebnis.get(kost1) ?? ergebnis.set(kost1, { kz43: 0, kz48: 0 }).get(kost1)!;
     t.kz43 += kz43;
     t.kz48 += kz48;
   };
+  for (const r of await neueQuellen(period, versteuerung === "ist", q)) {
+    if (r.kost1Teile) {
+      for (const { kost1, betrag } of r.kost1Teile) {
+        const t = teil([{ ...r, base: betrag }]);
+        addiere(kost1, t.kz43, t.kz48);
+      }
+      continue;
+    }
+    const schluessel = `${r.type === "invoice" ? "1" : "0"}${r.invoiceId}`;
+    const betraege = jeRechnung.get(schluessel) ?? jeRechnung.set(schluessel, { quelle: r, kz43: 0, kz48: 0 }).get(schluessel)!;
+    const t = teil([r]);
+    betraege.kz43 += t.kz43;
+    betraege.kz48 += t.kz48;
+  }
   for (const { quelle, kz43, kz48 } of jeRechnung.values()) {
-    const gewichte = await gewichteDerQuelle(quelle, q);
+    // Ausbuchungen teilen nach den Erlösen abzüglich der Verrechnungen, der Umsatz einer Rechnung nach ihren Erlösen allein
+    const gewichte = await alleSaetze(q, quelle.invoiceId, quelle.type === "invoice");
     for (const { kost1, betrag } of nachKost1(kz43, gewichte)) addiere(kost1, betrag, 0);
     for (const { kost1, betrag } of nachKost1(kz48, gewichte)) addiere(kost1, 0, betrag);
   }

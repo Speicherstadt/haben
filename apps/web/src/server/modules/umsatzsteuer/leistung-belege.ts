@@ -1,7 +1,7 @@
-import { periodRange, type AdvanceVatChange, type TaxTreatment, type VatPeriod } from "@haben/core";
+import { nachKost1, periodRange, type AdvanceVatChange, type Kost1Betrag, type TaxTreatment, type VatPeriod } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { anzahlungsAbzuege, invoiceTaxReader, invoiceTotalsById, leistungstag } from "../rechnungen/index.ts";
+import { anzahlungsAbzuege, invoiceTaxReader, invoiceTotalsById, leistungstag, rechnungKost1Gewichte } from "../rechnungen/index.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
 /*
@@ -103,6 +103,12 @@ export async function ausbuchungenNachLeistung(period: VatPeriod, behandlungen: 
  * nachLeistungBisZurRueckzahlung in rechnungen): im Monat von Storno oder Korrektur als Gegenbetrag, mit der Rückzahlung
  * als Minderung. Nur Ketten mit einem Storno oder einer Korrektur mit Kennzeichen der Rückgewähr (#1228) vor dem Ende des
  * Zeitraums, vorher hält nichts.
+ *
+ * Jede Quelle trägt (für den Bericht je Betrieb, #484) ihren Betrag je KOST1 (`kost1Teile`) aus einem Bestand je KOST1,
+ * der die Änderungen der Kette in Datumsfolge mitführt: Ein Zuwachs teilt nach den Erlösen der Stornos und Korrekturen, die
+ * an dem Tag festgeschrieben wurden, ohne solche nach allen bis dahin; eine Abnahme (Rückzahlung) teilt nach dem Stand des
+ * Bestands. Welcher von mehreren gleichzeitig gehaltenen Beträgen zurückgezahlt wird, kennt `verlauf` nicht: Der Bestand
+ * sinkt dann im Verhältnis seiner Teile.
  */
 export async function gehalteneMinderungen(
   period: VatPeriod,
@@ -134,20 +140,28 @@ export async function gehalteneMinderungen(
       ),
     );
   const taxes = invoiceTaxReader(q);
+  const gezaehlt: Rechnung[] = [];
+  for (const r of rechnungen) if (await zaehlt(r, taxes)) gezaehlt.push(r);
+  const gewichte = new Map<string, Promise<Kost1Betrag[]>>();
+  const erloese = (id: string) =>
+    gewichte.get(id) ?? gewichte.set(id, rechnungKost1Gewichte(q, id, { ohneVerrechnung: true, auchOhneKost1: true }).then((m) => [...m.values()].flat())).get(id)!;
   const result: RevenueSource[] = [];
-  for (const r of rechnungen) {
-    if (!(await zaehlt(r, taxes))) continue;
-    // Stornos und Korrekturen der Kette mit Kennzeichen: Sie mindern, an ihren Erlösen teilt sich der Betrag je KOST1
-    const mindernde = (
-      await q.execute<{ id: string }>(sql`with recursive kette(id) as (
-        select ${r.id}::uuid
-        union select i.id from invoices i join kette k on i.corrects_id = k.id where i.status = 'final'
-      ) select i.id from invoices i join kette k on k.id = i.id where i.reduction_rule is not null`)
-    ).map((m) => m.id);
-    for (const { date, shares } of await verlauf(r, taxes))
-      if (date >= start && date < end)
+  for (const r of gezaehlt) {
+    const aenderungen = (await verlauf(r, taxes)).filter(({ date }) => date < end);
+    const belege = await minderndeBelege(r.id, q);
+    const bestand = new Map<string | null, number>();
+    for (const { date, shares } of aenderungen) {
+      const base = shares.reduce((s, x) => s + x.base, 0);
+      let gewicht: Kost1Betrag[] = [];
+      if (base > 0) {
+        const amTag = belege.filter((b) => b.issueDate === date);
+        for (const b of amTag.length > 0 ? amTag : belege.filter((b) => b.issueDate <= date)) gewicht.push(...(await erloese(b.id)));
+      } else gewicht = [...bestand].map(([kost1, betrag]) => ({ kost1, betrag }));
+      const teile = nachKost1(base, gewicht);
+      for (const t of teile) bestand.set(t.kost1, (bestand.get(t.kost1) ?? 0) + t.betrag);
+      if (date >= start)
         result.push({
-          minderndeBelege: mindernde,
+          kost1Teile: teile,
           type: "invoice",
           date,
           invoiceId: r.id,
@@ -156,9 +170,21 @@ export async function gehalteneMinderungen(
           treatment: r.taxTreatment,
           exemptionReason: r.exemptionReason,
           rate: 0,
-          base: shares.reduce((s, x) => s + x.base, 0),
+          base,
           tax: 0,
         });
+    }
   }
   return result;
+}
+
+type MinderndeBelege = { id: string; issueDate: string }[];
+
+/** Die Stornos und Korrekturen mit Kennzeichen der Kette einer Rechnung */
+async function minderndeBelege(id: string, q: Db | Tx): Promise<MinderndeBelege> {
+  const rows = await q.execute<{ id: string; issue_date: string }>(sql`with recursive kette(id) as (
+    select ${id}::uuid
+    union select i.id from invoices i join kette k on i.corrects_id = k.id where i.status = 'final'
+  ) select i.id, i.issue_date::text as issue_date from invoices i join kette k on k.id = i.id where i.reduction_rule is not null`);
+  return rows.map((r) => ({ id: r.id, issueDate: r.issue_date }));
 }

@@ -1,4 +1,13 @@
-import { lastMonthOfPeriod, periodRange, type Cents, type ReverseChargeIn, type Section4Provision, type TaxTreatment, type VatPeriod } from "@haben/core";
+import {
+  lastMonthOfPeriod,
+  periodRange,
+  type Cents,
+  type Kost1Betrag,
+  type ReverseChargeIn,
+  type Section4Provision,
+  type TaxTreatment,
+  type VatPeriod,
+} from "@haben/core";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 import { entnahmeQuellen } from "./entnahme-quellen.ts";
 import { vorsteuerAusBelegen } from "./vorsteuer-belege.ts";
@@ -48,10 +57,10 @@ export interface RevenueSource {
    */
   ohneKennzahl?: boolean;
   /**
-   * Bei bis zur Rückzahlung gehaltenen Minderungen: die Stornos und Korrekturen der Kette, die mindern. Je KOST1 teilt der
-   * Betrag nach deren Erlösen, nicht nach denen der Rechnung (`invoiceId`, der Anfang der Kette).
+   * Bei bis zur Rückzahlung gehaltenen Minderungen im Bericht je Betrieb: `base` je KOST1 geteilt (Summe gleich `base`). Der Betrag
+   * folgt den Stornos und Korrekturen der Kette, die mindern, nicht der Rechnung (`invoiceId`, der Anfang der Kette).
    */
-  minderndeBelege?: string[];
+  kost1Teile?: Kost1Betrag[];
 }
 
 export interface InputTaxSource {
