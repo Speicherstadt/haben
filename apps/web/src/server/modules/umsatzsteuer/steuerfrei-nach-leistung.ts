@@ -56,14 +56,18 @@ const beiIstZaehlt: Zaehlt = async (r, taxes) => {
   return anfang !== null && (await taxes.companyMode(anfang)) === "ist" && (await taxes.invoicePostingAllowed(r));
 };
 
-/** Gehaltene Minderungen: bei Ist alle, bei Soll nur die der abgezogenen Anzahlungen, den Rest bucht das Journal */
+/**
+ * Gehaltene Minderungen: bei Ist alle. Bei Soll die Voranmeldung nur die der abgezogenen Anzahlungen, den Rest bucht das
+ * Journal; der Bericht je KOST1 auch dort alle aus dem Bestand und zieht dafür die Journalzeilen je Gruppe ab (#484)
+ */
 async function gehalten(period: VatPeriod, q: Db | Tx, jeKost1: boolean): Promise<RevenueSource[]> {
   const zaehlt: Zaehlt = async (r, taxes) => (await neueLeistung(r, taxes)) !== null;
   return gehalteneMinderungen(
     period,
     STEUERFREI_NACH_LEISTUNG,
     zaehlt,
-    async (r, taxes) => ((await taxes.companyMode(r)) === "ist" ? nachLeistungBisZurRueckzahlung(r, q, taxes) : anzahlungenBisZurRueckzahlung(r, q, taxes)),
+    async (r, taxes) =>
+      jeKost1 || (await taxes.companyMode(r)) === "ist" ? nachLeistungBisZurRueckzahlung(r, q, taxes) : anzahlungenBisZurRueckzahlung(r, q, taxes),
     q,
     jeKost1,
   );

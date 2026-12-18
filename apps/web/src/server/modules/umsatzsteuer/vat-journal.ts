@@ -85,8 +85,9 @@ export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteu
     (z) => z.kost1 ?? null,
     await erloeseDerRechnungen(buchungen, q),
   );
-  // Bei Soll fallen die steuerfreien Anzahlungen heraus und die Zahlungen eines Ist-Jahres (Wechsel der Versteuerung); der
-  // Steuerplan einer Anzahlung trägt auch eine Bemessungsgrundlage, zählt aber nur einmal
+  // Bei Soll fallen die steuerfreien Anzahlungen heraus und alle anderen Buchungen nach dem Leistungstag (Belege, Zahlungen
+  // und Kursdifferenzen eines Ist-Jahres nach dem Wechsel); den gehaltenen Betrag und die Rechnungen nach dem Leistungstag
+  // rechnet steuerfreiNachLeistungJeKost1 dazu. Der Steuerplan einer Anzahlung trägt auch eine Bemessungsgrundlage, zählt aber nur einmal
   const wert = (m: Map<string | null, SteuerfreiTeil>, g: string | null, feld: (typeof IST_NACH_LEISTUNG)[number]) => m.get(g)?.[feld] ?? 0;
   for (const [g, k] of kennzahlenJeGruppe)
     for (const feld of IST_NACH_LEISTUNG)
@@ -221,9 +222,6 @@ function buchungszeilenImZeitraum(q: Db | Tx, start: string, end: string) {
   return journal.unionAll(direkt).orderBy(sql`journal_entry_id`);
 }
 
-/** Zahlung oder Bareinnahme auf eine Rechnung; die Buchungen der Belege selbst zieht die Voranmeldung bei Soll nicht ab */
-const istZahlung = (b: Buchung) => b.sourceType === "allocation" || b.sourceType === "kasse";
-
 /** Kennzahlen je Gruppe und die Teile von Kz 43 und 48 über die Buchungen eines Zeitraums, je Kontenrahmen und Verfahren der Buchung */
 const leererTeil = (): SteuerfreiTeil => ({ kz43: 0, kz48: 0 });
 
@@ -264,7 +262,7 @@ function summeDerBuchungen<K>(
           const z = bemessungAnZahlungen(kr, [[zeile]]);
           for (const feld of IST_NACH_LEISTUNG) {
             teil(zahlungsanteil, gruppe(zeile))[feld] += z[feld];
-            if (!b.steuerfreieAnzahlung && istZahlung(b)) teil(zahlungOhneAnzahlung, gruppe(zeile))[feld] += z[feld];
+            if (!b.steuerfreieAnzahlung) teil(zahlungOhneAnzahlung, gruppe(zeile))[feld] += z[feld];
           }
         }
       const anzahlungen = nachLeistung.filter((b) => b.steuerfreieAnzahlung).map((b) => b.zeilen);
