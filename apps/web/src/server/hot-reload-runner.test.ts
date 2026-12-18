@@ -24,6 +24,8 @@ describe.skipIf(!testDatabaseUrl)("Neuladen im Modul-Runner von Vite (#2291)", (
       server: { middlewareMode: true, ws: false },
     });
     runner = createServerModuleRunner(server.environments.ssr);
+    // Der erste Import wandelt alle Module um; unter der Last der vollen Suite dauerte das im Test länger als 5 Sekunden
+    await runner.import("/src/server/db/index.ts");
   }, 60_000);
 
   afterAll(async () => {
