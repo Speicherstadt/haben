@@ -164,6 +164,12 @@ export function saetzeOhneVorsteuerabzug(positionen: readonly Kontierung[]): Rea
   return ausgeschlosseneSaetze(positionen, gegenstaendeOhneAbzug(positionen));
 }
 
+/** Die Positionen selbst, die keine Vorsteuer tragen (Geschenke, Gegenstände unter 10 % Nutzung) */
+export function positionenOhneVorsteuerabzug<P extends Kontierung>(positionen: readonly P[]): ReadonlySet<P> {
+  const gegenstaende = gegenstaendeOhneAbzug(positionen);
+  return new Set(positionen.filter((p) => geschenkOhneAbzug(p) || gegenstaende.has(p)));
+}
+
 function ausgeschlosseneSaetze(positionen: readonly Kontierung[], gegenstaende: ReadonlySet<Kontierung>) {
   return new Set(positionen.filter((p) => p.taxRate !== 0 && (geschenkOhneAbzug(p) || gegenstaende.has(p))).map((p) => p.taxRate));
 }

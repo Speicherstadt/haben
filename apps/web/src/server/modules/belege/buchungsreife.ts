@@ -19,6 +19,7 @@ import {
   taxOf,
   teilleistungenProblem,
   usesUsefulLife,
+  positionenOhneVorsteuerabzug,
   saetzeOhneVorsteuerabzug,
   vorsteuerabzugProblem,
   type AssetKind,
@@ -166,7 +167,7 @@ export function pageBookingIssues(
   const customAmount = amounts.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, todayDate), Boolean(doc.reverseCharge)));
   const betriebe = company.betriebe ?? new Map();
   const vorgaben = vorgabenJePosition(company, betriebe);
-  const anteil = anteilNachFirma(firmaDesBetriebs(company, betriebe), doc, amounts, vorgaben);
+  const anteil = anteilNachFirma(firmaDesBetriebs(company, betriebe), doc, amounts, vorgaben, positionenOhneVorsteuerabzug(positionen));
   const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
   const deductible = customAmount && !ohneAbzug.has(customAmount.taxRate) ? anteil(customAmount.taxRate) > 0 : false;
   return [
@@ -177,16 +178,18 @@ export function pageBookingIssues(
 
 /**
  * Anteil je Satz nach Firma und Angabe am Beleg, wie wirksameVorsteuer ihn ohne nicht abziehbare Geschenke setzt; bei
- * mehreren Betrieben (`vorgaben`) der größte Abzug der Positionen des Satzes (#484)
+ * mehreren Betrieben (`vorgaben`) der größte Abzug der Positionen des Satzes, die selbst Vorsteuer tragen: ein Geschenk oder ein
+ * Gegenstand unter 10 % Nutzung (`ohneAbzug`) sperrt keine andere Position, die ohnehin nichts verliert (#484)
  */
 function anteilNachFirma(
   company: Pick<Company, "kleinunternehmer" | "ohneVorsteuerabzug">,
   doc: Pick<Document, "vorsteuerAnteil">,
   amounts: readonly Pick<DocumentAmount, "taxRate" | "vorsteuerAnteil">[],
   vorgaben: ReadonlyMap<Belegposition, BasisPoints> | null = null,
+  ohneAbzug: ReadonlySet<Belegposition> = new Set(),
 ): (taxRate: BasisPoints) => BasisPoints {
   return (taxRate) => {
-    const jeBetrieb = vorgaben ? anteileDesSatzes(vorgaben, taxRate) : [];
+    const jeBetrieb = vorgaben ? anteileDesSatzes(new Map([...vorgaben].filter(([p]) => !ohneAbzug.has(p))), taxRate) : [];
     if (jeBetrieb.length > 0) return Math.max(...jeBetrieb);
     return abziehbarerAnteil(company, amounts.find((a) => a.taxRate === taxRate)?.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil));
   };
@@ -342,7 +345,7 @@ export async function pruefeBuchungsreife(
       buchungstag,
       customAmount !== undefined && (customAmount.vorsteuerAnteil ?? VOLLER_ABZUG) > 0,
       company.tageskurs,
-      anteilNachFirma(firmaDesBetriebs(company, betriebe), doc, amounts, vorgaben),
+      anteilNachFirma(firmaDesBetriebs(company, betriebe), doc, amounts, vorgaben, positionenOhneVorsteuerabzug(positionen)),
     ),
     ...betriebeVorsteuerHinweise(doc, amounts, vorgaben && wirksameAnteile(vorgaben, ohneAbzug), leistungNochNichtAusgefuehrt(doc, positionen)),
   ];
