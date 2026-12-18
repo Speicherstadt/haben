@@ -18,11 +18,11 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
   const actor = "test-user";
 
   /** Namen, die der Test auflöst; alle anderen gibt es nicht */
-  const namen = (eintraege: Record<string, string>) =>
+  const namen = (eintraege: Record<string, string | string[]>) =>
     vi.mocked(lookup).mockImplementation((async (host: string) => {
-      const address = eintraege[host];
-      if (!address) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
-      return [{ address, family: address.includes(":") ? 6 : 4 }];
+      const adressen = eintraege[host];
+      if (!adressen) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
+      return [adressen].flat().map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
     }) as unknown as typeof lookup);
 
   beforeAll(async () => {
@@ -69,6 +69,17 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: gesperrte Ziele (Postgres)", () => 
     // n8n.example kennt nur dieser Test; löste fetch den Namen selbst noch einmal auf, käme nichts an
     expect(await senden(`http://n8n.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toEqual({ ok: true, httpStatus: 200 });
     expect(empfaenger.received[0]!.headers.host).toBe(`n8n.example:${port}`);
+  });
+
+  it("versucht nach einem Verbindungsfehler die nächste geprüfte Adresse, etwa localhost erst über ::1, der Empfänger nur auf IPv4", async () => {
+    const { port } = new URL(empfaenger.url);
+    namen({ "zwei.example": ["::1", "127.0.0.1"], "leer.example": [], "teils.example": ["127.0.0.1", "169.254.169.254"] });
+    expect(await senden(`http://zwei.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toEqual({ ok: true, httpStatus: 200 });
+    expect(empfaenger.received).toHaveLength(1);
+    // Ohne Adresse nicht erreichbar; ist eine der Adressen gesperrt, geht nichts hinaus, auch nicht an die erlaubte
+    expect(await senden(`http://leer.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toMatchObject({ ok: false, error: "Nicht erreichbar" });
+    expect(await senden(`http://teils.example:${port}/webhook`, "geheim", crypto.randomUUID(), "{}")).toMatchObject({ ok: false, error: "Gesperrte Adresse" });
+    expect(empfaenger.received).toHaveLength(1);
   });
 
   it("lehnt eine gesperrte Adresse schon beim Anlegen ab, auch hinter einem Namen", async () => {

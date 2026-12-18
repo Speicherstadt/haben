@@ -18,11 +18,11 @@ export const gesperrt = (adresse: string) => {
 export const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");
 
 /**
- * Löst den Host auf und prüft jede Adresse; gesendet wird an die zurückgegebene, damit ein Name zwischen Prüfung und
+ * Löst den Host auf und prüft jede Adresse; gesendet wird nur an die zurückgegebenen, damit ein Name zwischen Prüfung und
  * Senden nicht auf eine andere zeigen kann (DNS-Rebinding). Wirft, wenn der Name nicht auflöst.
  */
-export async function zielAufloesen(host: string): Promise<{ adresse: string } | { gesperrt: string }> {
+export async function zielAufloesen(host: string): Promise<{ adressen: string[] } | { gesperrt: string }> {
   const adressen = parseIp(host) ? [host] : (await lookup(host, { all: true, verbatim: true })).map((a) => a.address);
   const verboten = adressen.find(gesperrt);
-  return verboten ? { gesperrt: verboten } : { adresse: adressen[0]! };
+  return verboten ? { gesperrt: verboten } : { adressen };
 }

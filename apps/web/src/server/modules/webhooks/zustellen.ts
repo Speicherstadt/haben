@@ -52,25 +52,30 @@ export async function senden(url: string, secret: string, eventId: string, body:
   if ("fehler" in aufgeloest) return { ok: false, httpStatus: null, error: "Nicht erreichbar", detail: aufgeloest.fehler.slice(0, 200) };
   if ("gesperrt" in aufgeloest)
     return { ok: false, httpStatus: null, error: "Gesperrte Adresse", detail: `${aufgeloest.gesperrt} ist Link-Local oder unbestimmt` };
-  const an = new URL(url);
-  an.hostname = aufgeloest.adresse.includes(":") ? `[${aufgeloest.adresse}]` : aufgeloest.adresse;
   const zeitstempel = Math.floor(Date.now() / 1000);
-  const response = await fetch(an, {
-    method: "POST",
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: {
-      host: ziel.host,
-      "content-type": "application/json",
-      "user-agent": "Haben-Webhooks",
-      "webhook-id": eventId,
-      "webhook-timestamp": String(zeitstempel),
-      "webhook-signature": signatur(secret, eventId, zeitstempel, body),
-    },
-    // Option von Bun: das Zertifikat gilt für den Namen, nicht für die Adresse
-    ...(host === aufgeloest.adresse ? {} : { tls: { serverName: host } }),
-  } as RequestInit).catch((error: unknown) => error);
+  // let: Adressen der Reihe nach wie die Auflösung, etwa ::1 vor 127.0.0.1; die nächste nur, wenn keine Verbindung zustande kam
+  let response: unknown = new Error("Der Name löst auf keine Adresse auf");
+  for (const adresse of aufgeloest.adressen) {
+    const an = new URL(url);
+    an.hostname = adresse.includes(":") ? `[${adresse}]` : adresse;
+    response = await fetch(an, {
+      method: "POST",
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: {
+        host: ziel.host,
+        "content-type": "application/json",
+        "user-agent": "Haben-Webhooks",
+        "webhook-id": eventId,
+        "webhook-timestamp": String(zeitstempel),
+        "webhook-signature": signatur(secret, eventId, zeitstempel, body),
+      },
+      // Option von Bun: das Zertifikat gilt für den Namen, nicht für die Adresse
+      ...(host === adresse ? {} : { tls: { serverName: host } }),
+    } as RequestInit).catch((error: unknown) => error);
+    if (response instanceof Response || (response instanceof Error && response.name === "TimeoutError")) break;
+  }
   if (!(response instanceof Response)) {
     if (response instanceof Error && response.name === "TimeoutError")
       return { ok: false, httpStatus: null, error: "Zeitüberschreitung", detail: `keine Antwort nach ${TIMEOUT_MS / 1000} Sekunden` };
