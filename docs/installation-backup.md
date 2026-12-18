@@ -232,7 +232,7 @@ Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der D
 
 ### Wiederherstellen
 
-`restore.sh` im Backup-Image ersetzt Datenbank und Belege vollständig durch einen Stand aus dem Backup. Es fragt vorher nach und macht nur bei `ja` weiter. Läuft die App noch oder scheitert das Einspielen, bricht es ab, ohne etwas zu ändern.
+`restore.sh` im Backup-Image ersetzt Datenbank und Belege vollständig durch einen Stand aus dem Backup. Es fragt vorher nach und macht nur bei `ja` weiter. Läuft die App noch oder scheitert das Einspielen, bricht es ab, ohne etwas zu ändern. Ebenso, wenn die Belege im Stand [verschlüsselt](installation-konfiguration.md#belegdateien-verschlüsseln) liegen, aber keine unter dem eingetragenen `STORAGE_ENCRYPTION_KEY`; die Meldung nennt den Schlüssel des Stands.
 
 Mit Compose:
 
@@ -255,7 +255,7 @@ podman run --rm -it --network haben --env-file ~/.config/haben/backup.env -e PGH
 systemctl --user start haben-app
 ```
 
-Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root/.ssh:ro` dazu, bei einem rclone-Ziel `-v ~/haben/rclone.conf:/var/lib/haben-backup/rclone.conf:ro`.
+Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root/.ssh:ro` dazu, bei einem rclone-Ziel `-v ~/haben/rclone.conf:/var/lib/haben-backup/rclone.conf:ro`. Bei verschlüsselten Belegen kommt `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY` dazu.
 
 Stammt der Stand aus der Zeit vor einem Wechsel von `STORAGE_ENCRYPTION_KEY`, liegen seine Belege unter dem damaligen Schlüssel. Trag ihn vor dem Einspielen ein, in der `.env` bzw. im Secret `haben-storage-key` wie beim Wechseln unter [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln); sonst startet Haben danach nicht. `docker compose up -d` gibt App und Backup den geänderten Schlüssel, `start` würde die alten Container mit dem alten starten. Zum heutigen Schlüssel kommst du danach wie bei einem Wechsel.
 

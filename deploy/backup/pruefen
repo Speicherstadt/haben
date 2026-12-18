@@ -25,9 +25,14 @@ fail() {
 }
 q() { psql -X -At -v ON_ERROR_STOP=1 "$@"; }
 [[ "$samples" =~ ^[0-9]{1,4}$ ]] || fail "RESTORE_CHECK_FILES muss eine Zahl bis 9999 sein, ist aber: $samples"
-# Verschlüsselte Belegdateien (STORAGE_ENCRYPTION_KEY): pruefsumme_im_snapshot und die Meldung datei_fehlt
+# Verschlüsselte Belegdateien (STORAGE_ENCRYPTION_KEY): pruefsumme_im_snapshot
 # shellcheck source=belegschluessel
 . "${BASH_SOURCE[0]%/*}/belegschluessel"
+if [ -n "$belegschluessel" ]; then
+  datei_fehlt="fehlt im Snapshot $BACKUP_SNAPSHOT oder lässt sich mit STORAGE_ENCRYPTION_KEY nicht entschlüsseln."
+else
+  datei_fehlt="fehlt im Snapshot $BACKUP_SNAPSHOT. Liegen die Belege verschlüsselt, braucht der Backup-Dienst STORAGE_ENCRYPTION_KEY wie die App."
+fi
 
 [ -f "$dump" ] || fail "Snapshot $snapshot enthält keinen Dump unter haben.sql.gz."
 gunzip -c "$dump" | tail -n 20 | grep "PostgreSQL database dump complete" > /dev/null \
