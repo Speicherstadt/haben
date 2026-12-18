@@ -20,7 +20,7 @@ Fills the values that the user copied from their own Haben bookkeeping into the 
 
 - **Content script on `https://www.elster.de/eportal/interpreter/eingabe/*`:** the form pages of Mein ELSTER, where the values are filled in and the panel listing them is shown. The extension runs on no other page.
 - **storage:** keeps the values the user pasted into the popup in `storage.session` (memory only, cleared when the browser closes or the user clicks "Werte löschen"), and which fields were already found on the visited pages of a form.
-- **Background service worker:** passes the values from `storage.session` to the content script; it requests no permission of its own.
+- **Background service worker:** answers the content script: reads the values from `storage.session` and saves which fields it found; it requests no permission of its own.
 - **Remote code:** none. All scripts are in the package, built with Vite and not minified.
 - **Data use:** no user data is collected or transmitted. The values come from the clipboard, pasted by the user; the extension makes no network requests, not to Haben either. Chrome: tick no data type and confirm the three statements.
 
