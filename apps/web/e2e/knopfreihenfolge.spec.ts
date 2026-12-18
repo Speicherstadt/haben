@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { firstLink, SESSION, YEAR } from "./daten.ts";
 import { neuenKontaktOeffnen } from "./einrichtung.ts";
-import { vermerkeAufklappen } from "./elster-senden.ts";
+import { vermerkDialog } from "./elster-senden.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
@@ -130,13 +130,10 @@ test("Formulare, die erst nach einem Klick aufgehen: Hauptaktion zuletzt", async
     ...(kontakt ? [[kontakt, "Ansprechpartner hinzufügen", "Neuer Ansprechpartner"] as const] : []),
     ["/leistungen", "Neuer Eintrag", "Neuer Eintrag"],
     ["/leistungen", "Abrechnen", "Leistungen abrechnen"],
-    [`/jahreserklaerung/${YEAR - 1}`, "Abgabe vermerken", null],
   ] as const) {
     await gehe(page, url);
-    // Auf der Jahreserklärung steht der Vermerk unter „Schon anders abgegeben?“ zugeklappt (#2114)
-    if (url.startsWith("/jahreserklaerung/")) await vermerkeAufklappen(page, YEAR - 1);
     await page.getByRole("button", { name: knopf, exact: true }).first().click();
-    await expect(formular ? page.getByRole("form", { name: formular }) : page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("form", { name: formular })).toBeVisible();
     befunde.push(...(await abweichungen(page)).map((b) => `${url}: ${b}`));
   }
   expect(befunde).toEqual([]);
@@ -172,10 +169,9 @@ test("Knopfzeilen auf den Seiten mit Formularen und Rückfragen", async ({ page 
 
 test("Abgabe vermerken: Knopfzeile im Dialog rechtsbündig wie im Kontaktdialog", async ({ page }) => {
   await gehe(page, `/jahreserklaerung/${YEAR - 1}`);
-  await vermerkeAufklappen(page, YEAR - 1);
-  await page.getByRole("button", { name: "Abgabe vermerken", exact: true }).first().click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  const dialog = await vermerkDialog(page, "ust", YEAR - 1);
+  // Hauptaktion zuletzt, auch auf der Seite dahinter
+  expect(await abweichungen(page)).toEqual([]);
   const vermerken = dialog.getByRole("button", { name: "Vermerken", exact: true });
   // DESIGN.md, Reihenfolge der Knöpfe: „im Dialog rechtsbündig“
   expect(await abstandZumRand(dialog.locator(".actions").last(), vermerken)).toBeLessThanOrEqual(1);

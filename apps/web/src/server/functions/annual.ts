@@ -52,6 +52,8 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
     const current = kalenderjahr(now);
     return {
       ...overview,
+      /** Das Jahr läuft noch: Abgeben geht erst danach */
+      laufend: year >= current,
       kapg,
       gbr: gbr ? await gbrFeststellung(year, overview.euer.gewinn) : null,
       // Kapital- und Privatkonten je Gesellschafter (#2540)

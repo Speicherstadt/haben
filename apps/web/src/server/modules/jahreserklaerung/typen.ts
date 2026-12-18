@@ -20,6 +20,8 @@ export interface Issue {
   feld?: CompanyField;
   /** Die eine Aktion, die den Fehler behebt; die Seite zeigt sie als Knopf statt des Links, wenn sie gerade geht (#2884) */
   aktion?: "afa-buchen";
+  /** Sperrt nur, weil das Jahr noch läuft: nichts zu klären, die Seite sagt es einmal für alle Erklärungen */
+  laufend?: true;
   /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
   zeitraum?: string;
 }

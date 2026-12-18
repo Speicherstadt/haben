@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { formatDate } from "../lib/format.ts";
 import { submitKind, type ElsterKind } from "../lib/elster.ts";
 import type { Notice } from "../lib/use-action.ts";
+import { EricHinweis } from "./EricHinweis.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ConfirmDialog, type ConfirmFact } from "./ConfirmDialog.tsx";
@@ -118,6 +119,8 @@ interface ElsterSubmitProps {
   title: string;
   className?: string;
   ready: boolean;
+  /** Warum `ready` fehlt, als Satz über der Knopfzeile (DESIGN.md › Gesperrte Knöpfe) */
+  sperrgrund?: string | null;
   busy: boolean;
   notice?: Notice;
   lockedHint?: string;
@@ -131,6 +134,8 @@ interface ElsterSubmitProps {
   onSubmit: (kind: ElsterKind, pin?: string) => Promise<unknown>;
   /** Ohne ERiC: ob der Abschnitt offen steht, wenn die Seite das hält, weil sie das Formular nach dem Speichern neu aufbaut */
   aufgeklappt?: Aufklappen;
+  /** Steht direkt in einem `FormDialog`: ohne ERiC das Formular gleich offen, mit „Abbrechen“ in der Knopfzeile */
+  onAbbrechen?: (() => void) | undefined;
 }
 
 /**
@@ -156,6 +161,7 @@ export const HERSTELLER_ID_DOCS = "https://haben.app/einrichtung-elster.html#her
 function OhneEric(props: ElsterSubmitProps) {
   const id = useId();
   const [eigen, setEigen] = useState(false);
+  if (props.onAbbrechen) return <SendeFormular {...props} className="" stand="ohne-eric" />;
   const { offen, onOffen } = props.aufgeklappt ?? { offen: eigen, onOffen: setEigen };
   return (
     <div className="stack elster-zu">
@@ -199,6 +205,7 @@ function SendeFormular({
   title,
   className = "card",
   ready,
+  sperrgrund = null,
   busy,
   notice = null,
   lockedHint,
@@ -206,11 +213,14 @@ function SendeFormular({
   footer,
   pruefen,
   onSubmit,
+  onAbbrechen,
   stand,
 }: Omit<ElsterSubmitProps, "aufgeklappt"> & { stand: Exclude<SendeStand, "ohne-hersteller-id"> }) {
   const nurPruefen = stand === "ohne-zertifikat";
   const eingeklappt = stand === "ohne-eric";
   const headingId = useId();
+  const grundId = useId();
+  const beschreibung = sperrgrund ? grundId : undefined;
   const [pin, setPin] = useState("");
   const [testOnly, setTestOnly] = useState(true);
   const [confirming, setConfirming] = useState(false);
@@ -230,6 +240,12 @@ function SendeFormular({
     else void transmit();
   }
 
+  const erklaerung = (
+    <p className="small muted" style={{ margin: 0 }}>
+      {footer}
+    </p>
+  );
+
   return (
     <form
       ref={form}
@@ -240,6 +256,7 @@ function SendeFormular({
       noValidate
     >
       {!eingeklappt && <h2 id={headingId}>{title}</h2>}
+      {onAbbrechen && eingeklappt && <EricHinweis />}
       {nurPruefen ? (
         <p className="small" style={{ margin: 0 }}>
           Zum Senden fehlt das Zertifikat. <Link {...EINSTELLUNGEN_ELSTER}>In den Einstellungen hochladen</Link>
@@ -265,19 +282,41 @@ function SendeFormular({
         </>
       )}
       <NoticeBanner notice={notice} />
+      {/* Im Dialog steht die Knopfzeile zuletzt und bleibt beim Rollen stehen (FormDialog) */}
+      {onAbbrechen && erklaerung}
+      {sperrgrund && (
+        <p id={grundId} className="small" style={{ margin: 0 }}>
+          {sperrgrund}
+        </p>
+      )}
       <div className="actions">
-        <button type="button" className="btn" disabled={busy || !ready} onClick={() => pruefen?.() !== false && void onSubmit("validate")}>
+        {onAbbrechen && (
+          <button type="button" className="btn" onClick={onAbbrechen} disabled={busy}>
+            Abbrechen
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={busy || !ready}
+          aria-describedby={beschreibung}
+          onClick={() => pruefen?.() !== false && void onSubmit("validate")}
+        >
           Nur prüfen
         </button>
         {!nurPruefen && (
-          <button type="submit" className="btn btn-primary" disabled={busy || !ready || !setup.certificate} style={{ flexGrow: 1 }}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || !ready || !setup.certificate}
+            aria-describedby={beschreibung}
+            style={onAbbrechen ? undefined : { flexGrow: 1 }}
+          >
             {busy ? "Läuft …" : live ? "Prüfen und senden" : "Prüfen und testweise senden"}
           </button>
         )}
       </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        {footer}
-      </p>
+      {!onAbbrechen && erklaerung}
     </form>
   );
 }
