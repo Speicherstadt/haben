@@ -55,7 +55,7 @@ async function erloeseBuchen(purpose: string, amount: number) {
   await bank.allocate(ACTOR, { kind: "kategorie", transactionId: id, amount, kategorie: { kategorie: "erloese", steuersatz: 1900 } });
 }
 
-/** Zwei weitere Konten mit einem Übertrag: Ausgang auf dem ersten, Eingang auf dem zweiten, jeweils mit dem anderen Konto als Gegenkonto */
+/** Ein Übertrag vom Konto der Datei auf ein zweites, neues Konto: Ausgang dort, Eingang hier, jeweils mit dem anderen Konto als Gegenkonto */
 async function uebertragAnlegen() {
   const bank = await import("../src/server/modules/bank/index.ts");
   const csv = (kontoIban: string, zeile: string[]) => {
