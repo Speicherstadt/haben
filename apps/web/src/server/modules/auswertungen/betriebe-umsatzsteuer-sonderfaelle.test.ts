@@ -628,4 +628,30 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+
+  // Review Runde 2, D: Eine Position ohne KOST1 zu 0 % neben Positionen mit KOST1 zu einem anderen Satz bleibt bei Ohne KOST1
+  // (wie zu 19 % im Test „Rechnung mit einer Position ohne KOST1“). Von Hand: Lehre 1.000 € zu 19 %, ohne KOST1 500 € zu 0 %.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Soll (%s): Rechnung mit Lehre zu 19 Prozent und einer Position zu 0 Prozent ohne KOST1: deren Kz 87 allein bei Ohne KOST1",
+    async (kr) => {
+      await firma(kr, "soll");
+      await rechnung(
+        "2026-09-02",
+        [
+          { preis: 100_000, satz: 1900, kost: "LEHRE" },
+          { preis: 50_000, satz: 0, kost: null },
+        ],
+        { serviceFrom: null },
+      );
+      const sep = { year: 2026, month: 9 };
+      expect((await figures.computeVatFigures(sep)).kz87).toBe(50_000);
+      const daten = (await bericht(sep))!;
+      expect(daten.gruppen.map((g) => [g.name, g.kennzahlen.kz87, g.kennzahlen.kz81])).toEqual([
+        ["Photovoltaik", 0, 0],
+        ["Lehrtätigkeit", 0, 100_000],
+        ["Ohne KOST1", 50_000, 0],
+      ]);
+    },
+    60_000,
+  );
 });
