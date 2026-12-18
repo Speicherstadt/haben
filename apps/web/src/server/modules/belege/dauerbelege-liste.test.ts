@@ -1,0 +1,50 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Liste der Dauerbelege (#3428): Miete, Versicherung und Leasing sind alle am Monatsersten fällig. Ohne festgelegte
+ * Reihenfolge bei gleichem Termin kämen sie, wie Postgres sie gerade liest, und tauschten von Aufruf zu Aufruf die Plätze.
+ */
+
+const vertrag = () => ({ bytes: new TextEncoder().encode("%PDF-1.4\n% Vertrag\n%%EOF\n"), filename: "vertrag.pdf" });
+
+const vorlage = (name: string, nextDate: string) => ({
+  name,
+  supplierName: "Hafen Immobilien GmbH",
+  payment: "bank" as const,
+  amounts: [{ category: "sonstiges" as const, taxRate: 1900, net: 100_000, tax: 19_000 }],
+  taxShown: true,
+  recurrence: "P1M" as const,
+  nextDate,
+  endDate: null,
+});
+
+describe.skipIf(!testDatabaseUrl)("Liste der Dauerbelege (Postgres)", () => {
+  let dauer: typeof import("./dauerbelege.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    dauer = await import("./dauerbelege.ts");
+    await leeren(sql)`truncate document_amounts, documents, recurring_documents, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03')`;
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  it("listet Dauerbelege mit demselben Termin nach Namen, nicht in der Reihenfolge der Tabelle", async () => {
+    // Weder in der erwarteten Reihenfolge angelegt noch in deren Umkehrung. Die Gruppierung je Vorlage ordnet die Zeilen
+    // nach dem Hash ihrer zufälligen id; mit sechs am selben Termin träfe sie die erwartete Reihenfolge nur einmal in 720 Läufen
+    for (const name of ["Versicherung", "Leasing", "Telefon", "Miete", "Strom", "Internet"]) {
+      await dauer.createDauerbeleg(actor, vorlage(name, "2027-01-01"), vertrag());
+    }
+    await dauer.createDauerbeleg(actor, vorlage("Zuerst fällig", "2026-12-31"), vertrag());
+    const namen = (await dauer.listDauerbelege()).map((d) => d.vorlage.name);
+    expect(namen).toEqual(["Zuerst fällig", "Internet", "Leasing", "Miete", "Strom", "Telefon", "Versicherung"]);
+  });
+});

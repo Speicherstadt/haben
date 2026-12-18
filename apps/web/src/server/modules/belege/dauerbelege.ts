@@ -138,6 +138,7 @@ export async function unusedFile(tx: Tx, sha256: string): Promise<string | null>
   return (await fileInUse(tx, sha256)) ? null : sha256;
 }
 
+/** Beendete zuletzt, sonst nach nächstem Termin; bei gleichem Termin nach Namen und id, sonst hinge die Reihenfolge an der Tabelle */
 export async function listDauerbelege() {
   const rows = await db
     .select({
@@ -148,7 +149,12 @@ export async function listDauerbelege() {
     .from(schema.recurringDocuments)
     .leftJoin(schema.documents, eq(schema.documents.recurringDocumentId, schema.recurringDocuments.id))
     .groupBy(schema.recurringDocuments.id)
-    .orderBy(sql`${schema.recurringDocuments.status} = 'beendet'`, asc(schema.recurringDocuments.nextDate));
+    .orderBy(
+      sql`${schema.recurringDocuments.status} = 'beendet'`,
+      asc(schema.recurringDocuments.nextDate),
+      asc(schema.recurringDocuments.name),
+      asc(schema.recurringDocuments.id),
+    );
   return rows.map(({ vorlage: { sevdeskRaw: _raw, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
 }
 
