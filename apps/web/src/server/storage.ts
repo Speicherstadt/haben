@@ -8,7 +8,7 @@ export { sha256Of, type Speichereintrag } from "@speicherstadt/gobd-kern/dateisp
 export { type DocumentKind, sniff } from "@speicherstadt/gobd-kern/dateityp";
 
 /** Der Speicher und, mit STORAGE_ENCRYPTION_KEY, seine Verschlüsselung */
-type Belege = { speicher: AuflistbarerDateispeicher; verschluesselung?: Verschluesselung };
+export type Belege = { speicher: AuflistbarerDateispeicher; verschluesselung?: Verschluesselung };
 
 // let: einmal gebaut, beim ersten Zugriff wie env(); beim Import steht die Umgebung noch nicht fest
 let gebaut: Belege | undefined;
@@ -27,8 +27,16 @@ function neueBelege(): Belege {
   const schluessel = wert === undefined ? undefined : speicherSchluessel(wert);
   if (wert !== undefined && !schluessel) throw new Error("STORAGE_ENCRYPTION_KEY muss 32 Byte (base64) sein");
   const verschluesselung = schluessel && belegVerschluesselung(schluessel);
-  return { speicher: dateispeicher({ verzeichnis: () => env().DOCUMENTS_DIR, bezeichnung: "Belegdatei", verschluesselung }), verschluesselung };
+  return { speicher: belegspeicherMit(verschluesselung), verschluesselung };
 }
+
+/** Ein Speicher über demselben Verzeichnis mit einer anderen Verschlüsselung, für haben dateien-umstellen */
+export function belegspeicherMit(verschluesselung: Verschluesselung | undefined): AuflistbarerDateispeicher {
+  return dateispeicher({ verzeichnis: () => env().DOCUMENTS_DIR, bezeichnung: "Belegdatei", verschluesselung });
+}
+
+/** Der Speicher der App und seine Verschlüsselung aus STORAGE_ENCRYPTION_KEY */
+export const currentStorage = (): Belege => belege();
 
 /** Wenn die aufrufende Transaktion nicht bereits den Hash sperrt, hält sie die geteilte Sperre gegen das Aufräumen. */
 export async function storeFile(bytes: Uint8Array, tx?: Tx): Promise<string> {
