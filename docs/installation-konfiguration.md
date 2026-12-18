@@ -55,6 +55,7 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `OIDC_GROUP_INHABER` | bei `OIDC_ONLY=true` | Gruppe, deren Mitglieder Inhaber sind (exakt, groß-/kleinschreibungssensitiv) | `haben-inhaber` |
 | `OIDC_GROUP_STEUERBERATUNG` | bei `OIDC_ONLY=true` | Gruppe für den Lesezugang der Steuerberatung; muss sich von der Inhaber-Gruppe unterscheiden | `haben-steuerberatung` |
 | `HABEN_ENCRYPTION_KEY` | ja | Genau 32 Byte, base64-kodiert. Verschlüsselt ELSTER-Zertifikat, Zugangsdaten und die API-Schlüssel für Lexoffice und sevDesk | Ausgabe von `openssl rand -base64 32` |
+| `STORAGE_ENCRYPTION_KEY` | nein | Genau 32 Byte, base64-kodiert, getrennt von `HABEN_ENCRYPTION_KEY`. Damit liegen die Belegdateien verschlüsselt im Volume ([Belegdateien verschlüsseln](#belegdateien-verschlüsseln)). Ohne den Schlüssel sind alle Belege verloren | Ausgabe von `openssl rand -base64 32` |
 | `HABEN_SETUP_CODE` | nein | Fester Einrichtungscode für das Anlegen des Kontos (mindestens 8 Zeichen). Ohne ihn erzeugt Haben bei jedem Start einen neuen und schreibt ihn ins Log, solange es kein Konto gibt | `mein-einrichtungscode` |
 | `HABEN_CSP` | nein | Standard `report-only`. Prüfe in der Browserkonsole, ob deine Seiten beim normalen Gebrauch Verstöße gegen die Content-Security-Policy melden. Mit `enforce` blockiert der Browser Verstöße. Meldungen bleiben im Browser. | `enforce` |
 | `HABEN_TRUSTED_PROXIES` | nein | Proxys, deren `X-Forwarded-For` für die Client-Adresse zählt, als Adressen oder Netze mit Komma; ersetzt die Vorgabe (ein Proxy aus Loopback oder einem privaten Netz). Wann du sie brauchst: [Eigener Reverse Proxy](installation.md#x-forwarded-for) | `203.0.113.10, 2001:db8::/48` |
@@ -111,7 +112,7 @@ In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unte
 
 ### Secrets als Dateien
 
-Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_FILE` am Namen, etwa `BETTER_AUTH_SECRET_FILE=/run/secrets/auth-secret` für ein Docker- oder Kubernetes-Secret: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `HABEN_SETUP_CODE`, `HABEN_METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `EXTRACTION_API_KEY` und `EBAY_DELETION_TOKEN`.
+Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_FILE` am Namen, etwa `BETTER_AUTH_SECRET_FILE=/run/secrets/auth-secret` für ein Docker- oder Kubernetes-Secret: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `STORAGE_ENCRYPTION_KEY`, `HABEN_SETUP_CODE`, `HABEN_METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `EXTRACTION_API_KEY` und `EBAY_DELETION_TOKEN`.
 
 - Ein Zeilenumbruch am Ende der Datei zählt nicht mit.
 - Je Variable nur eine Quelle: Stehen Variable und Datei mit verschiedenen Werten da, ist die Datei leer oder nicht lesbar, startet Haben nicht und nennt die Variable, bei der Datei auch den Pfad.
@@ -133,10 +134,33 @@ Eine bestehende Installation umstellen:
 | Was | Wo |
 | --- | --- |
 | Buchungen, Rechnungen (XML), die PDFs der Dokumente aus der Zeit vor der Ablage im Belegverzeichnis, Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexoffice und sevDesk | PostgreSQL, Volume `haben-db` |
-| Belegdateien, aus Lexoffice übernommene Dateien und die PDFs der seither erzeugten Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Lohnabrechnungen | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`) |
+| Belegdateien, aus Lexoffice übernommene Dateien und die PDFs der seither erzeugten Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Lohnabrechnungen | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`), mit `STORAGE_ENCRYPTION_KEY` verschlüsselt unter `enc/<Schlüssel-ID>/` |
 | ERiC, von Haben heruntergeladen | Volume `haben-eric` (Compose: `eric`), im Container `/var/lib/haben/eric` (`ERIC_DIR`). Lässt sich jederzeit neu laden, nicht im Backup |
 | ERiC-Logs | Volume `haben-eric-log` (Compose: `eric-log`), im Container `/var/lib/haben/eric-log` (`ERIC_LOG_DIR`). Nur zur Fehlersuche, nicht im Backup |
 | TLS-Zertifikate von Caddy | Volume `haben-caddy` |
 | Backup (restic-Repository), wenn `RESTIC_REPOSITORY` nicht gesetzt ist | Volume `haben-backups` (Compose: `backups`), im Backup-Container `/backups` |
 
 Datenbank und Belege gehören ins Backup, denn sie unterliegen der [Aufbewahrungspflicht](exporte.md#aufbewahrung) nach § 147 AO.
+
+### Belegdateien verschlüsseln
+
+Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins Volume geht, auch die Teile unfertiger Uploads. Ein Abzug des Volumes oder ein Zugriff des Hosters zeigt dann weder Inhalte noch Dateinamen, die auf einen Beleg schließen lassen. Eigene [Belegvorlagen](belegvorlagen.md) im Ordner `vorlagen` bleiben unverschlüsselt. Ab Werk ist die Verschlüsselung aus.
+
+> [!IMPORTANT]
+> Ohne `STORAGE_ENCRYPTION_KEY` lässt sich kein verschlüsselter Beleg mehr lesen, auch nicht aus dem Backup. Sichere den Schlüssel wie `HABEN_ENCRYPTION_KEY` getrennt vom Server ([Backup](installation-backup.md#backup-und-wiederherstellen)).
+
+Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Bei Compose trägst du sie in der `compose.override.yml` beim Dienst `app` unter `environment` ein. Umgestellt wird bei angehaltener App:
+
+1. Haben anhalten: `docker compose stop app`.
+2. `STORAGE_ENCRYPTION_KEY` setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten).
+3. Den Bestand umstellen. Beim Ausschalten und beim Wechsel braucht der Lauf den bisherigen Schlüssel als `STORAGE_ENCRYPTION_KEY_ALT`; `read -rs` hält ihn aus der Shell-History:
+
+    ```bash
+    read -rs STORAGE_ENCRYPTION_KEY_ALT && export STORAGE_ENCRYPTION_KEY_ALT
+    docker compose run --rm -e STORAGE_ENCRYPTION_KEY_ALT --entrypoint haben app dateien-umstellen
+    ```
+
+    Zum Einschalten entfällt die erste Zeile. Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen; dann startet Haben nicht, bis du sie aus dem Backup ersetzt hast.
+4. Haben starten: `docker compose up -d app`.
+
+Alte Fassungen bleiben, wo sie schon liegen: im Backup und in Versionen eines Buckets, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.
