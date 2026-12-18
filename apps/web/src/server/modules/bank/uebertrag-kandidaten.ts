@@ -1,0 +1,31 @@
+// Vorrat für die eindeutige Gegenbuchung eines Geldtransits (Bankliste, Sammelbestätigung #2856)
+import { and, inArray, sql } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
+import { bankDuplicateProposalEligibleSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
+
+/**
+ * Offene Umsätze aller eigenen Konten mit einem der Beträge im Zeitraum: der Vorrat, aus dem die Liste für mehrere
+ * Umsätze auf einmal die eindeutige Gegenbuchung eines Geldtransits sucht (eindeutigeGegenbuchung im Core). Eine Abfrage,
+ * nicht eine je Zeile.
+ */
+export async function offeneUebertragsKandidaten(amounts: readonly number[], von: string, bis: string) {
+  if (amounts.length === 0) return [];
+  return db
+    .select({
+      id: schema.bankTransactions.id,
+      bankAccountId: schema.bankTransactions.bankAccountId,
+      bookingDate: schema.bankTransactions.bookingDate,
+      amount: schema.bankTransactions.amount,
+      counterpartyIban: schema.bankTransactions.counterpartyIban,
+      open: openAmountSql.mapWith(Number),
+    })
+    .from(schema.bankTransactions)
+    .where(
+      and(
+        inArray(schema.bankTransactions.amount, [...amounts]),
+        sql`${schema.bankTransactions.bookingDate} between ${von}::date - 5 and ${bis}::date + 5`,
+        sql`${schema.bankTransactions.bankAccountId} in (select id from bank_accounts where excluded_at is null)`,
+        bankDuplicateProposalEligibleSql,
+      ),
+    );
+}
