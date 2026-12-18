@@ -138,7 +138,10 @@ export async function unusedFile(tx: Tx, sha256: string): Promise<string | null>
   return (await fileInUse(tx, sha256)) ? null : sha256;
 }
 
-/** Beendete zuletzt, sonst nach nächstem Termin; bei gleichem Termin nach Namen und id, sonst hinge die Reihenfolge an der Tabelle */
+/**
+ * Laufende zuerst, dann pausierte, beendete zuletzt, darin nach nächstem Termin: Den Termin zeigt die Liste nur bei
+ * laufenden. Bei gleichem Termin nach Namen und id, sonst hinge die Reihenfolge an der Tabelle
+ */
 export async function listDauerbelege() {
   const r = schema.recurringDocuments;
   const rows = await db
@@ -150,7 +153,7 @@ export async function listDauerbelege() {
     .from(r)
     .leftJoin(schema.documents, eq(schema.documents.recurringDocumentId, r.id))
     .groupBy(r.id)
-    .orderBy(sql`${r.status} = 'beendet'`, asc(r.nextDate), asc(r.name), asc(r.id));
+    .orderBy(sql`${r.status} = 'beendet'`, sql`${r.status} = 'pausiert'`, asc(r.nextDate), asc(r.name), asc(r.id));
   return rows.map(({ vorlage: { sevdeskRaw: _raw, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
 }
 

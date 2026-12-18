@@ -63,4 +63,16 @@ describe.skipIf(!testDatabaseUrl)("Liste der Dauerbelege (Postgres)", () => {
     const namen = (await dauer.listDauerbelege()).map((d) => d.vorlage.name).filter((n) => n === "Altvertrag" || n === "Neuvertrag");
     expect(namen).toEqual(["Neuvertrag", "Altvertrag"]);
   });
+
+  it("listet pausierte Dauerbelege nach den laufenden und vor den beendeten", async () => {
+    // Pausieren lässt den Termin stehen, die Liste zeigt dann „–“. Nach dem Termin allein stünde das pausierte Hosting
+    // zwischen den laufenden, und ohne eigene Stufe für beendete käme das beendete Leasing mit dem frühesten Termin davor
+    const hosting = await dauer.createDauerbeleg(actor, vorlage("Hosting", "2027-04-01"), vertrag());
+    await dauer.setDauerbelegStatus(actor, hosting.id, "pausieren", "2026-12-18");
+    const leasing = await dauer.createDauerbeleg(actor, vorlage("Leasing alt", "2027-03-15"), vertrag());
+    await dauer.setDauerbelegStatus(actor, leasing.id, "beenden", "2026-12-18");
+    await dauer.createDauerbeleg(actor, vorlage("Wartung", "2027-04-15"), vertrag());
+    const namen = (await dauer.listDauerbelege()).map((d) => d.vorlage.name).filter((n) => ["Hosting", "Leasing alt", "Wartung"].includes(n));
+    expect(namen).toEqual(["Wartung", "Hosting", "Leasing alt"]);
+  });
 });
