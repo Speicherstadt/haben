@@ -23,7 +23,8 @@ export async function offeneUebertragsKandidaten(amounts: readonly number[], von
     .where(
       and(
         inArray(schema.bankTransactions.amount, [...amounts]),
-        sql`${schema.bankTransactions.bookingDate} between ${von}::date - 5 and ${bis}::date + 5`,
+        // ±10 Tage: Gegenbuchung darf ±5 Tage entfernt liegen, ihre Rückprüfung auf weitere Partner wieder ±5 Tage
+        sql`${schema.bankTransactions.bookingDate} between ${von}::date - 10 and ${bis}::date + 10`,
         sql`${schema.bankTransactions.bankAccountId} in (select id from bank_accounts where excluded_at is null)`,
         bankDuplicateProposalEligibleSql,
       ),

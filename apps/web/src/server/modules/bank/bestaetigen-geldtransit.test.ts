@@ -191,4 +191,12 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit sammelweise bestätigen (Postgres
     await expect(bestaetigen.bestaetigeVorschlaege(actor, [ausgang])).rejects.toThrow(/Es wurde nichts gebucht/);
     expect(await offen()).toBe(2);
   }, 30_000);
+
+  it("zweiter Ausgang innerhalb von fünf Tagen zur Gegenbuchung (7 Tage nach erstem Ausgang) macht das Paar auch einzeln mehrdeutig", async () => {
+    await firma("SKR03", "soll");
+    await konten([aus("01.10.26", "600,00"), { ...aus("08.10.26", "600,00"), zweck: "Rücklage zweiter Ausgang" }], [ein("06.10.26", "600,00")]);
+    const ersterAusgang = await idVon("Rücklage 600,00", "-");
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [ersterAusgang])).rejects.toThrow(/keinen Vorschlag/);
+    expect(await offen()).toBe(0);
+  }, 30_000);
 });

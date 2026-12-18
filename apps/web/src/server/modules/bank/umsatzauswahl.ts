@@ -165,7 +165,7 @@ export async function mitHinweisen(
             : ("offen" as const),
     };
   });
-  await uebertraegeErgaenzen(mitVorschlaegen, uebertraege);
+  await uebertraegeErgaenzen(mitVorschlaegen, uebertraege, own);
   const kandidaten = mitVorschlaegen.filter((row) => {
     const vorschlag = row.bestaetigung;
     if (!vorschlag || !("input" in vorschlag) || row.open <= 0 || !zahlungsdienstleister.has(row.bankAccountId)) return false;
@@ -197,11 +197,11 @@ export async function mitHinweisen(
 async function uebertraegeErgaenzen(
   zeilen: { id: string; amount: number; bookingDate: string; hint: string; bestaetigung: Bestaetigung | null; suggestion: unknown }[],
   ids: ReadonlySet<string>,
+  own: Awaited<ReturnType<typeof ownAccounts>>,
 ) {
   const anwaerter = zeilen.filter((zeile) => ids.has(zeile.id));
   if (anwaerter.length === 0) return;
   const tage = anwaerter.map((zeile) => zeile.bookingDate).sort();
-  const own = await ownAccounts();
   const vorrat = await offeneUebertragsKandidaten(
     [...new Set(anwaerter.map((z) => z.amount))].flatMap((betrag) => [betrag, -betrag]),
     tage[0]!,
