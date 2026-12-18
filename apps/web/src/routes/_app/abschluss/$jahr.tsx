@@ -120,18 +120,13 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
         kontoLinks
         vermerke={data.vermerke}
         stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)}
+        jahrName={jahrText(data.year, wirtschaftsjahrBeginn)}
       />
 
       {data.restlaufzeiten && <Restlaufzeiten year={data.year} jahrName={jahrText(data.year, wirtschaftsjahrBeginn)} data={data.restlaufzeiten} />}
 
       {data.steuern && (
-        <KapgSteuern
-          year={data.year}
-          data={data.steuern}
-          closed={Boolean(data.status)}
-          stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)}
-          jahrName={jahrText(data.year, wirtschaftsjahrBeginn)}
-        />
+        <KapgSteuern year={data.year} data={data.steuern} closed={Boolean(data.status)} stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)} />
       )}
 
       <JahrAbschliessen data={data} />

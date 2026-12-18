@@ -213,7 +213,8 @@ const tagMonat = (datum: string) => `${datum.slice(8, 10)}.${datum.slice(5, 7)}.
 function beginnText(monat: number): string {
   if (monat === 1) return "Januar (Kalenderjahr)";
   const { von, bis } = wirtschaftsjahr(2026, { beginnMonat: monat })!;
-  return `${MONTHS[monat - 1]} (${tagMonat(von)} bis ${tagMonat(bis)})`;
+  // Februar endet im Schaltjahr am 29.: „bis Ende Februar“ statt eines festen Tages
+  return `${MONTHS[monat - 1]} (${tagMonat(von)} bis ${bis.slice(5, 7) === "02" ? "Ende Februar" : tagMonat(bis)})`;
 }
 
 /** Beginn des Wirtschaftsjahres (#2881), nur GmbH und UG; nach der ersten Buchung gesperrt (settings-guard.ts) */

@@ -117,7 +117,7 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
         : null,
     wirtschaftsjahr:
       anyEntry || anyClosing
-        ? "Es gibt schon Buchungen. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen; eine spätere Umstellung kann Haben noch nicht."
+        ? "Es gibt schon Buchungen oder einen Jahresabschluss. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen; eine spätere Umstellung kann Haben noch nicht."
         : null,
   };
 }
@@ -134,6 +134,14 @@ async function vorsteuerWartetLock(year: number, q: Db | Tx): Promise<string | n
   return `Vorsteuer aus ${belege.length === 1 ? "dem Beleg" : `${belege.length} Belegen`} ${belege.join(", ")} wird erst im Jahr ${year} oder später abziehbar, mit der Leistung. Als Kleinunternehmer entfiele der Abzug (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG, UStAE 15.1 Abs. 6); einschalten lässt es sich erst für ein Jahr, in das keine Vorsteuer mehr wartet. Wirst du zum 1. Januar Kleinunternehmer, storniere diese Belege und erfasse sie neu mit „Abziehbare Vorsteuer“ 0 %, solange der Zeitraum ihrer Buchung nicht gemeldet ist; sonst stünde der Storno im neuen Jahr.`;
 }
 
+/**
+ * Beginn des Wirtschaftsjahres nach dem Speichern (#2881): abweichend nur bei GmbH und UG, sonst Januar; fehlt das Feld
+ * (Einrichtung, ältere Formulare), bleibt der gespeicherte Beginn
+ */
+export function wirtschaftsjahrBeginnNach(current: Company, next: Pick<CompanyInput, "rechtsform" | "wirtschaftsjahrBeginn">): number {
+  return isKapitalgesellschaft(next.rechtsform) ? (next.wirtschaftsjahrBeginn ?? current.wirtschaftsjahrBeginn) : 1;
+}
+
 /** Fehlermeldung, wenn die Eingabe eine gesperrte Einstellung ändert */
 export function lockedChange(
   current: Company,
@@ -144,8 +152,7 @@ export function lockedChange(
   if (next.versteuerung !== current.versteuerung && locks.versteuerung) return `Versteuerung: ${locks.versteuerung}`;
   if (next.kleinunternehmer && !current.kleinunternehmer && locks.kleinunternehmer) return `Kleinunternehmer: ${locks.kleinunternehmer}`;
   if (!rechtsformBuchungsgleich(current.rechtsform, next.rechtsform) && locks.rechtsform) return `Rechtsform: ${locks.rechtsform}`;
-  const beginn = next.wirtschaftsjahrBeginn;
-  if (beginn !== undefined && beginn !== current.wirtschaftsjahrBeginn && locks.wirtschaftsjahr)
+  if (wirtschaftsjahrBeginnNach(current, next) !== current.wirtschaftsjahrBeginn && locks.wirtschaftsjahr)
     return `Beginn des Wirtschaftsjahres: ${locks.wirtschaftsjahr}`;
   return null;
 }
@@ -209,8 +216,7 @@ export async function saveCompanyIn(
     .update(schema.company)
     .set({
       ...input,
-      // Abweichendes Wirtschaftsjahr nur für GmbH und UG (#2881): Fehlt das Feld, bleibt der gespeicherte Beginn nur dort
-      wirtschaftsjahrBeginn: isKapitalgesellschaft(input.rechtsform) ? (input.wirtschaftsjahrBeginn ?? current!.wirtschaftsjahrBeginn) : 1,
+      wirtschaftsjahrBeginn: wirtschaftsjahrBeginnNach(current!, input),
       regelbesteuerungAb,
       dunning: keptBaseRateState(current!, input),
       ...(bewusst ? { companySavedAt: sql`clock_timestamp()` } : {}),

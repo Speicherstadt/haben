@@ -1,33 +1,11 @@
-import { MONTHS, formatEuro, type EuerLine } from "@haben/core";
+import { formatEuro, type EuerLine } from "@haben/core";
 import { useState } from "react";
 import { barPath, euroAxis, niceTicks, useChartWidth } from "../../lib/chart.ts";
 import { Accordion } from "../../components/Accordion.tsx";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import type { Data } from "./-auswertungen-offen.tsx";
-import { jahrText } from "../../lib/jahre.ts";
-
-export const MONTHS_SHORT = MONTHS.map((m) => m.slice(0, 3));
-
-/** Ein Monat im Diagramm: `index` in die Monatswerte (0 = Januar), `name` in der Tabelle, `titel` mit Kalenderjahr */
-export interface Monat {
-  index: number;
-  name: string;
-  kurz: string;
-  titel: string;
-}
-
-/**
- * Die zwölf Monate des Jahres der Bücher in ihrer Reihenfolge: ab dem Beginn des Wirtschaftsjahres (#2881), jeder mit seinem
- * Kalenderjahr („Oktober 2025“ im Jahr 2026). Im Kalenderjahr wie bisher Januar bis Dezember.
- */
-export function monateImJahr(jahr: number, beginnMonat: number): Monat[] {
-  return MONTHS.map((_, i) => {
-    const index = (beginnMonat - 1 + i) % 12;
-    const titel = `${MONTHS[index]} ${index >= beginnMonat - 1 && beginnMonat > 1 ? jahr - 1 : jahr}`;
-    return { index, name: beginnMonat === 1 ? MONTHS[index]! : titel, kurz: MONTHS_SHORT[index]!, titel };
-  });
-}
+import { jahrText, type Monat, monateImJahr } from "../../lib/jahre.ts";
 
 /** Die EÜR des Jahres nach § 4 Abs. 3 EStG, nur im Einzelunternehmen */
 export function EuerCard({ euer, versteuerung }: { euer: Data["euer"]; versteuerung: Data["versteuerung"] }) {

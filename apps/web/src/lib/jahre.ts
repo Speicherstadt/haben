@@ -6,6 +6,7 @@ import {
   wirtschaftsjahr,
   wirtschaftsjahrZu,
   LSTA_KALENDERJAHR,
+  MONTHS,
   periodLabel,
   kalenderjahrZeitraum,
   kalenderjahr,
@@ -121,4 +122,24 @@ export function jahreAufzaehlung(jahre: number[]): string {
     else bereiche.push([jahr, jahr]);
   }
   return bereiche.map(([von, bis]) => (von === bis ? String(von) : bis === von + 1 ? `${von}, ${bis}` : `${von} bis ${bis}`)).join(", ");
+}
+
+/** Ein Monat in Diagramm und Auswahl: `index` in die Monatswerte (0 = Januar), `name` in der Tabelle, `titel` mit Kalenderjahr */
+export interface Monat {
+  index: number;
+  name: string;
+  kurz: string;
+  titel: string;
+}
+
+/**
+ * Die zwölf Monate des Jahres der Bücher in ihrer Reihenfolge: ab dem Beginn des Wirtschaftsjahres (#2881), jeder mit seinem
+ * Kalenderjahr („Oktober 2025“ im Jahr 2026). Im Kalenderjahr wie bisher Januar bis Dezember.
+ */
+export function monateImJahr(jahr: number, beginnMonat: number): Monat[] {
+  return MONTHS.map((_, i) => {
+    const index = (beginnMonat - 1 + i) % 12;
+    const titel = `${MONTHS[index]} ${index >= beginnMonat - 1 && beginnMonat > 1 ? jahr - 1 : jahr}`;
+    return { index, name: beginnMonat === 1 ? MONTHS[index]! : titel, kurz: MONTHS[index]!.slice(0, 3), titel };
+  });
 }

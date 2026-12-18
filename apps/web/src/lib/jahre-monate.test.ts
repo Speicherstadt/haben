@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monateImJahr } from "./-auswertungen-teile.tsx";
+import { monateImJahr } from "./jahre.ts";
 
 describe("monateImJahr", () => {
   it("Kalenderjahr: Januar bis Dezember ohne Jahreszahl im Namen", () => {

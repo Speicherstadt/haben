@@ -77,7 +77,7 @@ export function KapgSteuern({ year, data, closed, stichtag }: { year: number; da
             {(control) => <input {...control} inputMode="numeric" value={hebesatz} onChange={(e) => setHebesatz(e.target.value)} required />}
           </Field>
           {/* Verlustvorträge stehen zum Schluss des Veranlagungszeitraums, also zum 31.12. auch bei abweichendem Wirtschaftsjahr
-              (§ 10d Abs. 4 EStG, § 10a GewStG; der Gewinn des Wirtschaftsjahres zählt zum Kalenderjahr seines Endes, § 7 Abs. 4 KStG) */}
+              (§ 10d Abs. 4 EStG, § 10a GewStG; der Gewinn des Wirtschaftsjahres zählt zum Kalenderjahr seines Endes, § 7 Abs. 4 Satz 2 KStG, § 10 Abs. 2 GewStG) */}
           <Field label={<>Verlustvortrag Körperschaftsteuer zum 31.12.{year - 1}</>} error={error("vortragKst")}>
             {(control) => <input {...control} inputMode="decimal" value={vortragKst} onChange={(e) => setVortragKst(e.target.value)} placeholder="0,00" />}
           </Field>

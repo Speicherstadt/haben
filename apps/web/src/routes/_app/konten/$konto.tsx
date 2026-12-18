@@ -87,7 +87,6 @@ function ZeitraumImKopf({
 
 function KontenblattPage() {
   const { user, wirtschaftsjahrBeginn } = Route.useRouteContext();
-  const rolle = user.role;
   const data = Route.useLoaderData();
   const { konto } = Route.useParams();
   const deps = Route.useSearch();
@@ -224,7 +223,7 @@ function KontenblattPage() {
                         ))}
                       </td>
                       <td className="small" data-label="Herkunft">
-                        <SourceLink zeile={z} rolle={rolle} />
+                        <SourceLink zeile={z} rolle={user.role} />
                       </td>
                       <td className="num" data-label="Soll">
                         {z.soll ? formatEuro(z.soll) : ""}

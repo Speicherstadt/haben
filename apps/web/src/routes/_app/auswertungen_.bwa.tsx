@@ -100,9 +100,7 @@ function BwaPage() {
           neu={neu}
           leer={suche.leer}
           beginnMonat={wirtschaftsjahrBeginn}
-        >
-          <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={suche.leer === 1} />
-        </ZeitraumImKopf>
+        />
       </div>
 
       {art === "frei" && (
@@ -188,7 +186,7 @@ const ZEITRAUM_OPTIONEN = [...ZEITRAEUME.map(([value, label]) => ({ value, label
 /**
  * Zeitraum und Jahr im Seitenkopf (`Zeitraumwahl`), die Pfeile blättern um den gewählten Zeitraum, auch über den
  * Jahreswechsel; „Von–bis“ hat keine Pfeile, das Jahr ist dann gesperrt. Der Vergleich daneben steht wie sie ohne
- * sichtbaren Feldnamen; seine Werte („Vorjahreszeitraum“, „Kein Vergleich“) sagen, worum es geht
+ * sichtbaren Feldnamen; seine Werte („Vorjahreszeitraum“, „Kein Vergleich“) sagen, worum es geht; danach die Knöpfe zum Herunterladen
  */
 function ZeitraumImKopf({
   jahr,
@@ -199,7 +197,6 @@ function ZeitraumImKopf({
   neu,
   leer,
   beginnMonat,
-  children,
 }: {
   jahr: number;
   art: string;
@@ -209,8 +206,6 @@ function ZeitraumImKopf({
   neu: (s: Partial<Suche>) => void;
   leer: Suche["leer"];
   beginnMonat: number;
-  /** Knöpfe nach der Auswahl */
-  children: ReactNode;
 }) {
   const frei = art === "frei";
   const jetzt = { jahr, code: artZuCode(art) };
@@ -256,7 +251,7 @@ function ZeitraumImKopf({
           </select>
         )}
       </Field>
-      {children}
+      <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={leer === 1} />
     </div>
   );
 }
