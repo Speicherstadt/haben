@@ -9,6 +9,7 @@ import { db, schema } from "../../db/index.ts";
 import { fileInUse } from "../../db/file-in-use.ts";
 import { removeFiles } from "../../datei-entfernen.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
+import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
@@ -267,9 +268,10 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
       gross,
       currency: fields.currency,
     });
-    // Das Vorzeichen der KI-Beträge kommt aus `istGutschrift` und sagt nichts über die Richtung des Belegs; die Erkennung
-    // braucht den gedruckten Betrag
-    const creditNote = await detectCreditNoteFor({ lines, gross: Math.abs(gross), issuerName: fields.supplierName });
+    // Der gedruckte Gesamtbetrag trägt das Vorzeichen des Belegs; die Beträge der Auslesung sind nach `istGutschrift`
+    // gedreht und verlieren das gedruckte Minus
+    const gedruckt = extraction.brutto ? (decimalToCentsGerundet(extraction.brutto)?.cents ?? gross) : gross;
+    const creditNote = await detectCreditNoteFor({ lines, gross: gedruckt, issuerName: fields.supplierName });
     await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
     // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter

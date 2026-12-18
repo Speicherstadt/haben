@@ -64,7 +64,7 @@ export function usePostfachAusgang() {
       // Mit dem Eintrag liest der Server auch die Angaben, die ein Fremdsystem über die REST-API mitgeschickt hat
       form.set("postfach", id);
       const eintrag = liste.find((e) => e.id === id);
-      setOffen({ file, data: await readForeignInvoice({ data: form }), postfach: id, quelle: eintrag ? eingeliefertOf(eintrag) : "Aus deinem Beleg" });
+      setOffen({ file, data: await readForeignInvoice({ data: form }), postfach: id, quelle: eintrag ? eingeliefertOf(eintrag) : "Eingeliefert" });
       setDanach(ids.length > 1 ? rest : null);
     } catch (e) {
       setError(meldung(e, "Die Datei lässt sich nicht lesen."));

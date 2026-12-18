@@ -1,5 +1,5 @@
 import { TAX_RATES } from "@haben/core";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, ne, or } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { loadFile, sniff } from "../../storage.ts";
@@ -71,13 +71,14 @@ export async function alsGutschriftUebernommen(tx: Tx, outgoingId: string): Prom
     .where(eq(schema.inboxOutgoing.id, outgoingId));
   if (row?.herkunft !== "beleg") return;
   // Wurde der Beleg inzwischen als Ausgabe gebucht, entstünde dieselbe Datei zweimal (Beleg und Erlös): Die Übernahme
-  // scheitert dann in ihrer Transaktion, statt still eine zweite Buchung zu lassen
+  // scheitert dann in ihrer Transaktion, statt still eine zweite Buchung zu lassen. Der Filter fragt direkt nach dem
+  // gebuchten Beleg: Dieselbe Datei kann mehrfach vorliegen, und eine beliebige Zeile wäre die falsche Antwort.
   const [beleg] = await tx
-    .select({ status: schema.documents.status, lockedAt: schema.documents.lockedAt })
+    .select({ id: schema.documents.id })
     .from(schema.documents)
-    .where(eq(schema.documents.sha256, row.sha256))
+    .where(and(eq(schema.documents.sha256, row.sha256), or(ne(schema.documents.status, "neu"), isNotNull(schema.documents.lockedAt))))
     .limit(1);
-  if (beleg && (beleg.status !== "neu" || beleg.lockedAt))
+  if (beleg)
     throw new DocumentError("Der Beleg wurde inzwischen gebucht; die Gutschrift lässt sich nicht als Ausgangsrechnung übernehmen. Storniere den Beleg zuerst.");
   await gutschriftUebernommen(tx, row.sha256);
 }

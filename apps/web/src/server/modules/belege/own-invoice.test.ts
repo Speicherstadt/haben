@@ -176,6 +176,24 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     expect(document.extraction).not.toHaveProperty("eigeneRechnung");
   });
 
+  it("KI-Auslesung: ein mit Minus gedruckter Betrag wird nicht als erhaltene Gutschrift erkannt", async () => {
+    const gelesen = {
+      ...kiExtraction,
+      lieferant: "Printshop Nord GmbH",
+      lieferantUstId: "DE999999999",
+      empfaenger: ownSeller.name,
+      rechnungsnummer: "PG-2026-0815",
+      belegdatum: "2026-09-15",
+      istGutschrift: false,
+      betraege: [{ steuersatz: "19" as const, netto: "-595.00", steuer: "-113.05" }],
+      brutto: "-595.00",
+    };
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: gelesen, fields: extraction.toFields(gelesen) });
+    const { id } = await documents.uploadDocument(actor, { bytes: gutschriftPdf(), filename: "provisionsgutschrift.pdf" });
+    const { document } = (await documents.getDocument(id))!;
+    expect(document.extraction).not.toHaveProperty("gutschrift");
+  });
+
   it("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
     const pdf = dokumente.renderInvoicePdf(invoiceDocument("eigene"));
