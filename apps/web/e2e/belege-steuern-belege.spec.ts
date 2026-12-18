@@ -310,6 +310,9 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(feldHinweis).toHaveCount(0);
     // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
     await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    // Auch mit der Meldung am Feld barrierefrei (#2623); die axe-Läufe weiter unten sehen nur den gültigen Stand
+    const mitMeldung = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    expect(mitMeldung.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
     await privat.fill("81,6339x");
     await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();

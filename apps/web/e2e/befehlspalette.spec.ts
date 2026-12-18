@@ -35,9 +35,13 @@ test("Knopf in der Navigation und Strg+K öffnen die Befehlspalette und navigier
 });
 
 // #1386: Mit dem zweiten Kürzel `/` war der Inhalt des Suchknopfs breiter als der Knopf, das letzte Kürzel ragte über den Rand.
-// Nur hell: der dunkle Modus ändert an den Kürzeln nur die Farbe, nicht die Maße.
-test("Suchknopf in der Navigation: alle Kürzel liegen im Feld", async ({ page }) => {
+// Nur dunkel: dort hat die Navigation rechts eine 1-px-Kante (styles.css, `.nav` im dunklen Modus), der Knopf ist also
+// 1 px schmaler als im hellen Modus. Passt es dunkel, passt es hell erst recht.
+test("Suchknopf in der Navigation: alle Kürzel liegen im Feld (dunkel)", async ({ page }) => {
+  // Die App folgt dem Gerät nur im Modus „system“; „dunkel“ muss also gesetzt werden, emulateMedia allein genügt nicht
+  await page.addInitScript(() => localStorage.setItem("haben-modus", "dunkel"));
   await gehe(page, "/");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
   const knopf = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("button", { name: "Suche", exact: true });
   await expect(knopf).toBeVisible();
   const gemessen = await knopf.evaluate((el) => {
