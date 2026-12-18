@@ -49,7 +49,7 @@ if [ -d "$wurzel/belege" ]; then
 else
   source="$(find "$wurzel" -type d -path '*/haben-belege/_data' | head -n 1)"
 fi
-[ -n "$dump" ] && [ -f "$dump" ] || fail "Im Snapshot fehlt haben.sql.gz; nichts geändert."
+[ -f "$dump" ] || fail "Im Snapshot fehlt haben.sql.gz; nichts geändert."
 [ -n "$source" ] || fail "Im Snapshot fehlen die Belegdateien; nichts geändert."
 schluessel_zum_stand "$source"
 
