@@ -807,4 +807,46 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+
+  // Grenze (Review Runde 3, Restfall): Zwei Korrekturen sind gleichzeitig gehalten, nur eine wird erstattet. Die Rückzahlung
+  // trägt zwar die Rechnung der Korrektur (allocation.invoiceId), `advanceVatSchedule` rechnet die gehaltene Steuer aber je
+  // Satz und kennt sie nicht je Korrektur. Der Bestand je KOST1 sinkt deshalb im Verhältnis seiner Teile. Die Summe stimmt.
+  // Von Hand: Lehre 800 €, PV 200 €, bezahlt 1.000 €; Korrektur PV 02.10. (+200 € gehalten, PV), Korrektur Lehre 03.10. (+800 €,
+  // Lehre); Rückzahlung 800 € der Korrektur Lehre am 10.11.: gesamt −800 €, je Bestand 200 : 800 also PV −160 €, Lehre −640 €.
+  it("Ist (SKR03): zwei Korrekturen gehalten, nur die der Lehre erstattet: Summe stimmt, Aufteilung nach dem Bestand je KOST1", async () => {
+    await firma("SKR03", "ist");
+    const r = await rechnung(
+      "2026-09-10",
+      [
+        { preis: 80_000, satz: 0, kost: "LEHRE" },
+        { preis: 20_000, satz: 0, kost: "PV" },
+      ],
+      { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+    );
+    await zahlung("2026-09-20", 100_000, r.id);
+    const zeilen = await sql<{ id: string; kost1_id: string | null }[]>`select id, kost1_id from invoice_lines where invoice_id = ${r.id}`;
+    const korrektur = async (kostId: string, datum: string) => {
+      const k = await invoices.createCorrection(actor, r.id, datum, { kind: "positionen", lineIds: [zeilen.find((z) => z.kost1_id === kostId)!.id] });
+      await invoices.finalizeInvoice(actor, k.id, kleinunternehmerStand);
+      return k;
+    };
+    await korrektur(kost.PV, "2026-10-02");
+    const korrekturLehre = await korrektur(kost.LEHRE, "2026-10-03");
+    await zahlung("2026-11-10", -80_000, korrekturLehre.id);
+    const gesamt = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz48;
+    expect([await gesamt(10), await gesamt(11)]).toEqual([0, -80_000]);
+    const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+    expect({ okt: await kz48(10), nov: await kz48(11) }).toEqual({
+      okt: [
+        ["Photovoltaik", 0],
+        ["Lehrtätigkeit", 0],
+        ["Ohne KOST1", 0],
+      ],
+      nov: [
+        ["Photovoltaik", -16_000],
+        ["Lehrtätigkeit", -64_000],
+        ["Ohne KOST1", 0],
+      ],
+    });
+  }, 60_000);
 });
