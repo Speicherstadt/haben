@@ -4,8 +4,9 @@ import type { Posting } from "./ledger.ts";
 
 /**
  * Die Zeilen, wie DATEV sie bekommt: Zeilen auf Steuerkonten ohne KOST1 und KOST2 (#484). Steuerzeilen tragen die KOST1
- * ihrer Erlös- oder Aufwandszeile; DATEV führt die Kostenstelle dort nicht, und `splitEntry` würde die Zeilen mit
- * verschiedenen KOST1 nicht mehr paaren (Direktbuchung mit Gebühr, § 13b).
+ * ihrer Erlös- oder Aufwandszeile; nach dem Beschluss zu #484 (Punkt 2, "DATEV-Export bytegleich":
+ * https://github.com/Speicherstadt/haben/issues/484#issuecomment-7814525032) geht die KOST an Steuerkonten nicht in den
+ * Export. Außerdem würde `splitEntry` Zeilen mit verschiedenen KOST1 nicht mehr paaren (Direktbuchung mit Gebühr, § 13b).
  *
  * Eine Steuerzeile, die nur wegen der KOST1 auf mehrere Zeilen verteilt ist, geht wieder als eine Zeile je Konto (Saldo aus Soll und Haben)
  * hinaus. Solche Zeilen tragen den Index ihres Satzes als `euerGruppierung`; auf Steuerkonten gab es sie vorher nicht. Sonst
