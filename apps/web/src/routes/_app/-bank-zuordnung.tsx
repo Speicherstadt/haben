@@ -26,6 +26,7 @@ import { RestAktionen } from "./-bank-zuordnung-rest.tsx";
 import { BuchungsartWahl, KandidatWahl } from "./-bank-zuordnung-wahl.tsx";
 import { istStorno, VonHandAngaben } from "./-bank-von-hand.tsx";
 import { buchungstag, ReassignmentField } from "./-bank-wiederzuordnung.tsx";
+import { FreieGegenbuchungKarte } from "./-bank-zuordnung-gegenbuchung.tsx";
 import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } from "./-bank-zuordnung-teile.tsx";
 import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 import { aktiveKontovorgabe, BankKostenstellenWahl } from "./-bank-kostenstellen.tsx";
@@ -164,6 +165,18 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
             void z.run(() =>
               aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
             )
+          }
+        />
+      )}
+      {z.detail.freieGegenbuchungen.length > 0 && (
+        <FreieGegenbuchungKarte
+          key={tx.id}
+          kandidaten={z.detail.freieGegenbuchungen}
+          partners={z.gbrPartners}
+          eigenPrivat={z.detail.privatKonto}
+          busy={busy}
+          onBuchen={(counterpartId, partnerNumber) =>
+            void z.run(() => aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId, freieWahl: true, partnerNumber } }))
           }
         />
       )}
