@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
 import { computeInvoiceTotals } from "@haben/core";
 import type postgres from "postgres";
@@ -31,15 +30,6 @@ const ANSWER = {
   kategorie: "telefon",
   hinweis: null,
 };
-
-const hasPdftoppm = (() => {
-  try {
-    execFileSync("pdftoppm", ["-v"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
 
 describe.skipIf(!testDatabaseUrl)("Belege mit selbst betriebenem Modell (Postgres)", () => {
   let documents: typeof import("./documents.ts");
@@ -139,7 +129,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit selbst betriebenem Modell (Postgre
     expect(service.requests).toHaveLength(0);
   });
 
-  it.skipIf(!hasPdftoppm)("PDF ohne E-Rechnung geht als Seitenbilder an den Dienst", async () => {
+  it("PDF ohne E-Rechnung geht als Seitenbilder an den Dienst", async () => {
     const pdf = new Uint8Array(NodeCompiler.create().pdf({ mainFileContent: "Rechnung MF-2026-09\n#pagebreak()\nSeite 2" }));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "scan.pdf" });
     expect((await documents.getDocument(id))!.document).toMatchObject({ extractionStatus: "fertig", supplierName: "Telekom Deutschland GmbH" });

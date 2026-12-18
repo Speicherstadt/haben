@@ -1,5 +1,5 @@
 {
-  "id": "f52f7823-8c21-4775-ac07-7a425e7bdd40",
+  "id": "506f8775-3939-42dd-972d-8947f05c2b16",
   "prevId": "abbdc9a6-f473-4913-b0c5-6b55493d7fa3",
   "version": "7",
   "dialect": "postgresql",
@@ -8790,6 +8790,51 @@
           "method": "gin",
           "with": {}
         },
+        "documents_supplier_name_suchform_trgm_idx": {
+          "name": "documents_supplier_name_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"supplier_name\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "documents_invoice_number_suchform_trgm_idx": {
+          "name": "documents_invoice_number_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"invoice_number\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "documents_filename_suchform_trgm_idx": {
+          "name": "documents_filename_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"filename\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "documents_note_trgm_idx": {
           "name": "documents_note_trgm_idx",
           "columns": [
@@ -10816,12 +10861,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "lexoffice_voucher_file_id": {
           "name": "lexoffice_voucher_file_id",
           "type": "uuid",
@@ -10899,19 +10938,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "file_texts_invoice_id_invoices_id_fk": {
-          "name": "file_texts_invoice_id_invoices_id_fk",
-          "tableFrom": "file_texts",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "file_texts_lexoffice_voucher_file_id_lexoffice_voucher_files_id_fk": {
           "name": "file_texts_lexoffice_voucher_file_id_lexoffice_voucher_files_id_fk",
           "tableFrom": "file_texts",
@@ -10948,13 +10974,6 @@
             "document_id"
           ]
         },
-        "file_texts_invoice_id_unique": {
-          "name": "file_texts_invoice_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "invoice_id"
-          ]
-        },
         "file_texts_lexoffice_voucher_file_id_unique": {
           "name": "file_texts_lexoffice_voucher_file_id_unique",
           "nullsNotDistinct": false,
@@ -10974,7 +10993,7 @@
       "checkConstraints": {
         "file_texts_eine_quelle": {
           "name": "file_texts_eine_quelle",
-          "value": "num_nonnulls(\"file_texts\".\"document_id\", \"file_texts\".\"invoice_id\", \"file_texts\".\"lexoffice_voucher_file_id\", \"file_texts\".\"legacy_order_file_id\") = 1"
+          "value": "num_nonnulls(\"file_texts\".\"document_id\", \"file_texts\".\"lexoffice_voucher_file_id\", \"file_texts\".\"legacy_order_file_id\") = 1"
         },
         "file_texts_source": {
           "name": "file_texts_source",

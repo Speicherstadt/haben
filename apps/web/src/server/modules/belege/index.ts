@@ -33,7 +33,6 @@ export {
   ABLEGEN_GRUND,
   VORLAGE_BUCHEN_TEXT,
   VORLAGE_HINWEIS,
-  abschlagZeilenAus,
   detailVorlage,
   inVorlageLautKi,
   inVorlageSql,
@@ -42,7 +41,6 @@ export {
   vorlagenZumBeleg,
   vorlagenZumSha,
   zustandVon,
-  type AbschlagZeile,
 } from "./vorlagegrundlage.ts";
 export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
