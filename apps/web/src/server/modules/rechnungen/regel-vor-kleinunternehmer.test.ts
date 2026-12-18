@@ -173,6 +173,24 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
     },
   );
 
+  // Anleitung zur Anlage EÜR 2026, Zeile 12: Umsätze vor dem Übergang gehören in die Zeilen 15 bis 17, ein steuerfreier in Zeile 16
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)(
+    "%s, %s: steuerfreie Leistung vor dem Wechsel, als Kleinunternehmer bezahlt: EÜR Zeile 16, nicht Zeile 12",
+    async (kontenrahmen, versteuerung) => {
+      const kunde = await nachDemWechsel(kontenrahmen, versteuerung);
+      const steuerfrei = { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 12 Buchst. a UStG" };
+      const final = await invoices.finalizeInvoice(actor, (await entwurf(kunde, dezember, ohneSteuer, steuerfrei)).id, kleinunternehmerStand);
+      expect(final).toMatchObject({ status: "final", taxTreatment: "steuerfrei", net: 1_500_00, tax: 0 });
+      await cash.createCashInvoiceEntry(actor, { invoiceId: final.id, date: today, amount: 1_500_00 }, today);
+      const euer = await reports.euerForYear(year);
+      const zeile = (key: string) => euer.einnahmen.find((z) => z.key === key)?.amount ?? 0;
+      expect({ ku: zeile("einnahmenKleinunternehmer"), steuerfrei: zeile("einnahmenSteuerfrei") }).toEqual({ ku: 0, steuerfrei: 1_500_00 });
+    },
+  );
+
   it("§ 19 lässt sich für eine Leistung vor dem Wechsel nicht festschreiben", async () => {
     const kunde = await nachDemWechsel();
     const draft = await entwurf(kunde, dezember, ohneSteuer);
@@ -199,15 +217,19 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
     await expect(invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/gehen nur bei Soll-Versteuerung/);
   });
 
-  // Ein Jahr als Kleinunternehmer hat keine Voranmeldung, die Versteuerung spielt dort keine Rolle (versteuerung-pruefung.ts);
-  // für ein regelbesteuertes Jahr davor prüft Haben sie weiter (buchhaltung/jahreswechsel.test.ts)
-  it("Kleinunternehmer von Anfang an: § 19 im Vorjahr auch nach dem Wechsel von Soll zu Ist", async () => {
+  // Ein Jahr als Kleinunternehmer hat keine Voranmeldung, die Versteuerung spielt dort keine Rolle (versteuerung-pruefung.ts),
+  // auch wenn die Firma heute regelbesteuert ist; für ein regelbesteuertes Jahr davor prüft Haben sie weiter
+  // (buchhaltung/jahreswechsel.test.ts)
+  it.each([
+    ["bleibt Kleinunternehmer", {}],
+    ["regelbesteuert ab dem 1. Januar", { kleinunternehmer: false, regelbesteuerungAb: jahresbeginn }],
+  ])("Jahr als Kleinunternehmer, danach Ist statt Soll (%s): § 19 im Vorjahr ohne Prüfung der Versteuerung", async (_, danach) => {
     const { input, kunde } = await firmaUndKunde("SKR03", "soll", true);
     const vorjahr = async (tag: string) => (await entwurf(kunde, `${year - 1}-${tag}`, ohneSteuer, { issueDate: `${year - 1}-${tag}` })).id;
     const bezahlt = await invoices.finalizeInvoice(actor, await vorjahr("11-10"), kleinunternehmerStand);
     // Umstellen geht erst ohne offene Rechnung
     await cash.createCashInvoiceEntry(actor, { invoiceId: bezahlt.id, date: `${year - 1}-11-20`, amount: 1_500_00 }, today);
-    await guard.saveCompany(actor, { ...input, versteuerung: "ist" }, today);
+    await guard.saveCompany(actor, { ...input, ...danach, versteuerung: "ist" }, today);
     expect(await invoices.finalizeIssues(await vorjahr("12-30"))).toEqual([]);
   });
 
@@ -314,7 +336,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
     it.each([
       ["vor dem Wechsel", `${year - 1}-12-01`, dezember, "regulaer"],
       ["im Jahr des Wechsels", jahresbeginn, jahresbeginn, "kleinunternehmer"],
-    ])("E-Rechnung mit 19 %% über eine Leistung %s: %s vorgeschlagen", async (_, serviceFrom, serviceTo, erwartet) => {
+    ])("E-Rechnung mit Kategorie S zu 19 Prozent über eine Leistung %s: %s vorgeschlagen", async (_, serviceFrom, serviceTo, erwartet) => {
       await nachDemWechsel();
       const datei = await buildEInvoice({
         ...sampleDocument({
@@ -328,6 +350,32 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
       });
       const vorschlag = await foreign.foreignInvoiceProposal({ bytes: datei.pdf, filename: "FS-2938-2.pdf", mimeType: "application/pdf" });
       expect(vorschlag.taxTreatment).toBe(erwartet);
+    });
+
+    // „Alle eindeutigen übernehmen“ (#2628) wie das Formular: Kategorie S zu 19 % vor dem Wechsel ist eindeutig regulär,
+    // Kategorie E (§ 19) dafür nicht eindeutig, statt in der Rückfrage als § 19 zu stehen und beim Buchen abgelehnt zu werden
+    const ohneUst = { taxTreatment: "kleinunternehmer" as const, exemptionReason: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." };
+    it.each([
+      ["Kategorie S zu 19 Prozent", "vor dem Wechsel", dezember, 1900, { eindeutig: true, steuer: "19 % USt" }],
+      ["Kategorie S zu 19 Prozent", "im Jahr des Wechsels", jahresbeginn, 1900, { eindeutig: false }],
+      ["Kategorie E", "vor dem Wechsel", dezember, 0, { eindeutig: false }],
+    ] as const)("E-Rechnung mit %s über eine Leistung %s unter „Alle eindeutigen übernehmen“", async (_, __, tag, taxRate, erwartet) => {
+      await nachDemWechsel();
+      const kunde = { name: "Musterkunde GmbH", strasse: "Beispielweg 2", plz: "93047", ort: "Regensburg", land: "DE", email: "kunde@example.com" };
+      const datei = await buildEInvoice({
+        ...sampleDocument({
+          number: "FS-2938-3",
+          buyer: kunde,
+          lines: [{ description: "Webdesign", quantity: 1000, unit: "Psch.", unitPrice: 800_00, taxRate }],
+          ...(taxRate === 0 ? ohneUst : {}),
+        }),
+        issueDate: today,
+        dueDate: today,
+        serviceFrom: tag,
+        serviceTo: tag,
+      });
+      const ergebnis = await invoices.eindeutigeFremdrechnung({ bytes: datei.pdf, filename: "FS-2938-3.pdf", mimeType: "application/pdf" }, null);
+      expect(ergebnis).toMatchObject(erwartet);
     });
   });
 });

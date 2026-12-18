@@ -194,6 +194,32 @@ describe("Fremdrechnung nach dem Wechsel zum Kleinunternehmer (#2938)", () => {
     expect(html).toContain('value="regulaer" selected=""');
     expect(html).toContain("Abschn. 19.7 Abs. 5 UStAE");
   });
+
+  // Der Server verlangt den Ort dann nicht (outgoingTaxIssues), das Formular prüft `required` beim Absenden
+  it.each(["reverse_charge", "drittland"] as const)("%s über eine Leistung vor dem Wechsel: Leistungsort wie bei einer regelbesteuerten Firma", (treatment) => {
+    const land = (kleinunternehmer: boolean, kleinunternehmerAmLeistungstag?: boolean) =>
+      /<input[^>]*placeholder="(?:AT|CH)"[^>]*>/.exec(
+        renderToStaticMarkup(
+          createElement(TaxSection, {
+            treatment,
+            onTreatment: () => {},
+            kleinunternehmer,
+            kleinunternehmerAmLeistungstag,
+            exemptionReason: "",
+            onExemptionReason: () => {},
+            foreignPlace: null,
+            onForeignPlace: () => {},
+            assetDisposal: false,
+            onAssetDisposal: () => {},
+            rows: [{ rate: "0", net: "500,00", tax: "0,00" }],
+            onRows: () => {},
+          }),
+        ),
+      )![0];
+    expect(land(true, true)).toContain("required");
+    expect(land(false)).not.toContain("required");
+    expect(land(true, false)).toBe(land(false));
+  });
 });
 
 // #2883: Die Übernahme verlangt bei „Steuerfrei mit Vorsteuerabzug“ den Hinweis (treatmentIssues); ohne Feld ließe sie sich nicht abschließen

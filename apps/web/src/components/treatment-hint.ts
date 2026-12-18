@@ -1,4 +1,4 @@
-import { kleinunternehmerRegeln, type TaxTreatment } from "@haben/core";
+import { kleinunternehmerRegelnGelten, type TaxTreatment } from "@haben/core";
 
 const KU_HINT = "Die Kleinunternehmerregelung lässt eine eigene Befreiung oder einen geklärten ausländischen Leistungsort zu.";
 
@@ -12,11 +12,11 @@ export const REGEL_VOR_WECHSEL_HINT =
 
 /** Hinweis mit Vorschrift und Kennzahl unter der Auswahl der Behandlung; auch die Übernahme einer Fremdrechnung zeigt ihn */
 export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean, amLeistungstag?: boolean): string | undefined {
-  const kuRegeln = kleinunternehmerRegeln(kleinunternehmer, amLeistungstag);
-  const vorWechsel = kleinunternehmer && !kuRegeln;
+  const kuRegelnGelten = kleinunternehmerRegelnGelten(kleinunternehmer, amLeistungstag);
+  const vorWechsel = kleinunternehmer && !kuRegelnGelten;
   switch (treatment) {
     case "kleinunternehmer":
-      if (kuRegeln) {
+      if (kuRegelnGelten) {
         return "Kleinunternehmerregelung nach § 19 UStG, in den Einstellungen eingetragen. Eigene Befreiungen und geklärte Auslandsleistungen wählst du je Beleg.";
       }
       if (vorWechsel) return "Kleinunternehmerregelung nach § 19 UStG, in den Einstellungen eingetragen; sie gilt ab dem Jahr deines Wechsels.";
@@ -40,8 +40,8 @@ export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean
     case "steuerfrei_vorsteuer":
       return "Steuerfreie Umsätze nach § 4 Nr. 2 bis 7 UStG, etwa Lieferungen zur Ausrüstung oder Versorgung von Flugzeugen einer Fluggesellschaft, die überwiegend international fliegt (§ 8 Abs. 2 UStG). Der Vorsteuerabzug bleibt (§ 15 Abs. 3 Nr. 1 Buchst. a UStG); Haben meldet Kz 43. Den Nachweis (§ 18 UStDV) zur Rechnung aufbewahren. Nicht als Kleinunternehmer.";
     case "steuerfrei":
-      return `Steuerbefreiung nach § 4 UStG; die Vorschrift gibst du darunter an.${kuRegeln ? ` ${KU_HINT}` : ""}`;
+      return `Steuerbefreiung nach § 4 UStG; die Vorschrift gibst du darunter an.${kuRegelnGelten ? ` ${KU_HINT}` : ""}`;
     default:
-      return kuRegeln ? KU_HINT : vorWechsel ? REGEL_VOR_WECHSEL_HINT : undefined;
+      return kuRegelnGelten ? KU_HINT : vorWechsel ? REGEL_VOR_WECHSEL_HINT : undefined;
   }
 }

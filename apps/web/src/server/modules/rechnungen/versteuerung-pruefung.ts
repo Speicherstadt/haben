@@ -9,14 +9,15 @@ const VERSTEUERUNG = { soll: "Soll-Versteuerung", ist: "Ist-Versteuerung" } as c
  * (versteuerungForYear). Nach einem Wechsel zum Jahreswechsel stünde die Steuer einer Rechnung im Vorjahr sonst
  * zweimal in der Anmeldung (Soll → Ist) oder gar nicht (Ist → Soll). Beim Festschreiben und bei der Übernahme einer
  * Fremdrechnung gleichermaßen; leere Liste = in Ordnung. Ein Jahr als Kleinunternehmer hat keine Voranmeldung (§ 19
- * Abs. 1 Satz 2 UStG), dort entfällt die Prüfung; nach dem Wechsel zum Kleinunternehmer gilt sie für ein regelbesteuertes
- * Jahr davor weiter, etwa für eine Rechnung mit Umsatzsteuer über eine Leistung aus dieser Zeit (#2938).
+ * Abs. 1 Satz 2 UStG), dort entfällt die Prüfung, wie die Firma heute auch besteuert wird; nach dem Wechsel zum
+ * Kleinunternehmer gilt sie für ein regelbesteuertes Jahr davor weiter, etwa für eine Rechnung mit Umsatzsteuer über eine
+ * Leistung aus dieser Zeit (#2938).
  */
 export async function versteuerungIssues(company: Company, issueDate: string, q: Db | Tx): Promise<string[]> {
   const year = kalenderjahr(issueDate);
-  if (company.kleinunternehmer && kleinunternehmerAm(await kleinunternehmerStand(q), kalenderjahrZeitraum(year).bis)) return [];
   const booked = await versteuerungForYear(year, q);
   if (booked === company.versteuerung) return [];
+  if (kleinunternehmerAm(await kleinunternehmerStand(q), kalenderjahrZeitraum(year).bis)) return [];
   return [
     `Das Jahr ${year} ist nach ${VERSTEUERUNG[booked]} gebucht, eingestellt ist jetzt ${VERSTEUERUNG[company.versteuerung]}; bitte ein Rechnungsdatum im laufenden Jahr wählen`,
   ];

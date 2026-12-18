@@ -2,7 +2,7 @@ import {
   amountError,
   fixedRate,
   kleinunternehmerNachWechsel,
-  kleinunternehmerRegeln,
+  kleinunternehmerRegelnGelten,
   type OutgoingTaxDetails,
   parseEuro,
   type TaxTreatment,
@@ -185,7 +185,7 @@ const kuAmLeistungstag = (read: Read, basics: Basics) =>
 
 /** Als Kleinunternehmer § 19, außer die Leistung stammt aus einem Jahr vor dem Wechsel (#2938): dann der Vorschlag aus der E-Rechnung */
 const startBehandlung = (read: Read): TaxTreatment =>
-  kleinunternehmerRegeln(read.kleinunternehmer, kuAmLeistungstag(read, basicsOf(read.proposal))) ? "kleinunternehmer" : read.proposal.taxTreatment;
+  kleinunternehmerRegelnGelten(read.kleinunternehmer, kuAmLeistungstag(read, basicsOf(read.proposal))) ? "kleinunternehmer" : read.proposal.taxTreatment;
 
 /** Nummer, Daten und Leistungszeitraum aus dem Vorschlag, als Werte der Eingabefelder */
 const basicsOf = (p: Read["proposal"]): Basics => ({

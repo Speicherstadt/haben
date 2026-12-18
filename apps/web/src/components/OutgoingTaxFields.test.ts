@@ -373,6 +373,18 @@ describe("Regelbesteuerung nach dem Wechsel zum Kleinunternehmer (#2938)", () =>
     }
     expect(treatmentHint("regulaer", true, true)).not.toBe(REGEL_VOR_WECHSEL_HINT);
   });
+
+  it("verlangt für eine Leistung vor dem Wechsel Leistungsort und Befreiungsvorschrift nur wie bei einer regelbesteuerten Firma", () => {
+    const pflicht = (treatment: TaxTreatment, kleinunternehmer: boolean, kleinunternehmerAmLeistungstag?: boolean) => {
+      const html = render({ treatment, kleinunternehmer, kleinunternehmerAmLeistungstag });
+      return { ort: /placeholder="(?:AT|CH)"[^>]*required/.test(html), vorschrift: html.includes('aria-required="true"') };
+    };
+    expect(pflicht("reverse_charge", true)).toMatchObject({ ort: true });
+    expect(pflicht("reverse_charge", true, false)).toMatchObject({ ort: false });
+    expect(pflicht("steuerfrei", true)).toMatchObject({ vorschrift: true });
+    expect(pflicht("steuerfrei", true, false)).toMatchObject({ vorschrift: false });
+    expect(pflicht("steuerfrei", true, false)).toEqual(pflicht("steuerfrei", false));
+  });
 });
 
 describe("Sondergebiet-Hinweis am tatsächlichen Leistungsort als Live-Region (#3156)", () => {

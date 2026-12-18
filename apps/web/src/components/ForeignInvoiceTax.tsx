@@ -1,4 +1,4 @@
-import { fixedRate, formatDecimal, kleinunternehmerRegeln, type OutgoingTaxDetails, parseEuro, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
+import { fixedRate, formatDecimal, kleinunternehmerRegelnGelten, type OutgoingTaxDetails, parseEuro, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { Field } from "./Field.tsx";
 import { ForeignTaxFields } from "./ForeignTaxFields.tsx";
 import { AssetDisposalField, EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
@@ -30,7 +30,7 @@ export const FOREIGN = new Set<TaxTreatment>(["reverse_charge", "drittland", "eu
  */
 export function offeredTreatments(kleinunternehmer: boolean, amLeistungstag?: boolean, gewaehlt?: TaxTreatment): TaxTreatment[] {
   const all = Object.keys(TAX_TREATMENTS) as TaxTreatment[];
-  return kleinunternehmerRegeln(kleinunternehmer, amLeistungstag)
+  return kleinunternehmerRegelnGelten(kleinunternehmer, amLeistungstag)
     ? all.filter((key) => key === "kleinunternehmer" || key === "nicht_steuerbar" || FOREIGN.has(key))
     : all.filter((key) => key !== "kleinunternehmer" || amLeistungstag === true || gewaehlt === "kleinunternehmer");
 }
@@ -93,7 +93,7 @@ export function TaxSection({
       <Field
         label="Steuerbehandlung"
         hint={
-          kleinunternehmerRegeln(kleinunternehmer, kleinunternehmerAmLeistungstag) && treatment === "kleinunternehmer"
+          kleinunternehmerRegelnGelten(kleinunternehmer, kleinunternehmerAmLeistungstag) && treatment === "kleinunternehmer"
             ? "Als Kleinunternehmer übernimmt Haben hier Rechnungen nach § 19 UStG und Auslandsleistungen mit geklärtem Leistungsort."
             : treatmentHint(treatment, kleinunternehmer, kleinunternehmerAmLeistungstag)
         }
@@ -127,7 +127,7 @@ export function TaxSection({
           disabled={false}
           update={(patch) => onForeignPlace(patch.foreignPlace ?? null)}
           treatment={treatment}
-          kleinunternehmer={kleinunternehmer}
+          kleinunternehmer={kleinunternehmerRegelnGelten(kleinunternehmer, kleinunternehmerAmLeistungstag)}
         />
       )}
       <AssetDisposalField values={{ ...EMPTY_DETAILS, assetDisposal }} disabled={false} update={(patch) => onAssetDisposal(patch.assetDisposal ?? false)} />

@@ -1,5 +1,13 @@
-import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
-import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type Kontenrahmen, type Rechtsform, kalenderjahrZeitraum } from "@haben/core";
+import { kleinunternehmerForMonth, kleinunternehmerStand, loadCompany } from "../stammdaten/index.ts";
+import {
+  isKapitalgesellschaft,
+  kleinunternehmerBeiLeistung,
+  leereEuerAusJournal,
+  type EuerAusJournal,
+  type Kontenrahmen,
+  type Rechtsform,
+  kalenderjahrZeitraum,
+} from "@haben/core";
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
@@ -61,6 +69,26 @@ async function anlagenverkaeufe(q: Db | Tx, ids: string[]): Promise<Set<string>>
       .from(i)
       .where(and(inArray(i.id, block), sql`(${i.taxDetails} ->> 'assetDisposal')::boolean`)))
       result.add(r.id);
+  return result;
+}
+
+/**
+ * Rechnungen über eine Leistung aus einem Jahr vor dem Wechsel zum Kleinunternehmer (#2938): Sie unterliegen der
+ * Regelbesteuerung, auch wenn sie erst als Kleinunternehmer bezahlt werden, und gehören in die Zeilen 15 bis 17, eine
+ * steuerfreie also in Zeile 16 statt in Zeile 12 (Anleitung zur Anlage EÜR 2026, Zeile 12). Nur nötig, wenn die Firma im
+ * Jahr Kleinunternehmer ist.
+ */
+async function regelVorWechsel(q: Db | Tx, ids: string[], kuMonate: boolean[]): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (!kuMonate.some(Boolean)) return result;
+  const stand = await kleinunternehmerStand(q);
+  const i = schema.invoices;
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ id: i.id, belegdatum: i.issueDate, leistungVon: i.serviceFrom, leistungBis: i.serviceTo })
+      .from(i)
+      .where(inArray(i.id, block)))
+      if (!kleinunternehmerBeiLeistung(stand, r)) result.add(r.id);
   return result;
 }
 
@@ -177,6 +205,7 @@ export async function euerAusJournal(
     nebenbuchVon,
     anlagen,
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),
+    regelVorWechsel: await regelVorWechsel(q, rechnungIds, kuMonate),
     zaehler: { ungeklaerteImporte: 0 },
     nachKontoart: rechtsform !== null && isKapitalgesellschaft(rechtsform),
     ursprung: new Map(),

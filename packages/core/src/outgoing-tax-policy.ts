@@ -58,7 +58,7 @@ export function outgoingTaxIssues(
       "Für die sonstige EU-Leistung bitte den tatsächlichen Leistungsort im EU-Ausland und die Behandlung ohne auszuweisende ausländische Umsatzsteuer bestätigen",
     );
   }
-  if (kleinunternehmerRegeln(kleinunternehmer, kleinunternehmerAmLeistungstag)) {
+  if (kleinunternehmerRegelnGelten(kleinunternehmer, kleinunternehmerAmLeistungstag)) {
     const exemption = details?.exemption;
     const allowedExemption = (exemption?.number === "14" && exemption.letter === "a") || (exemption?.number === "21" && !exemption.letter);
     if (treatment === "steuerfrei" && !allowedExemption) {
@@ -91,6 +91,6 @@ export function outgoingTaxIssues(
  * Gelten für die Rechnung die Regeln des Kleinunternehmers? Heute Kleinunternehmer und die Leistung nicht aus einem Jahr
  * davor (#2938); ohne Leistungstag nach dem Stand heute. Für Prüfung, Auswahl und Hinweise im Editor dieselbe Regel.
  */
-export function kleinunternehmerRegeln(kleinunternehmer: boolean, kleinunternehmerAmLeistungstag?: boolean): boolean {
+export function kleinunternehmerRegelnGelten(kleinunternehmer: boolean, kleinunternehmerAmLeistungstag?: boolean): boolean {
   return kleinunternehmer && kleinunternehmerAmLeistungstag !== false;
 }

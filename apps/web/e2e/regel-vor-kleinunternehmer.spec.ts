@@ -1,6 +1,6 @@
 import { TAX_TREATMENTS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
-import { YEAR } from "./daten.ts";
+import { currentYear } from "./daten.ts";
 import { bestaetigen, CUSTOMERS, durchlaufSeite, einrichten, enterFreeText, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { pickOption } from "./pick-option.ts";
@@ -10,7 +10,8 @@ import { gehe, warteAufSeite } from "./warten.ts";
 /**
  * Eigener Durchlauf zu #2938: Die Firma war regelbesteuert und ist jetzt Kleinunternehmer, für das ganze laufende Jahr.
  * Eine Rechnung über eine Leistung im Dezember des Vorjahres geht mit Umsatzsteuer (Abschn. 19.7 Abs. 5 UStAE), § 19 ist
- * dafür gesperrt. Kleinunternehmer einschalten geht nur, solange im Jahr nichts gebucht ist, deshalb eine eigene Firma.
+ * dafür gesperrt. Kleinunternehmer einschalten geht nur, solange im Jahr nichts gebucht ist, deshalb eine eigene Firma. Der Wechsel
+ * gilt ab dem 1. Januar des Kalenderjahres von heute, deshalb `currentYear()` statt `YEAR` (das in den ersten Wochen das Vorjahr ist).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -54,7 +55,7 @@ test("regelbesteuert eingerichtet, dann Kleinunternehmer", async () => {
 });
 
 test("Rechnung über eine Leistung vor dem Wechsel: § 19 gesperrt, Regulär mit Hinweis wählbar und festschreibbar", async () => {
-  await editorMitLeistung(`${YEAR - 1}-12-01`, `${YEAR - 1}-12-15`);
+  await editorMitLeistung(`${currentYear() - 1}-12-01`, `${currentYear() - 1}-12-15`);
   await enterFreeText(bezeichnungFeld(page, 1), "Beratung Dezember");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1.500,00");
@@ -78,7 +79,7 @@ test("Rechnung über eine Leistung vor dem Wechsel: § 19 gesperrt, Regulär mit
 });
 
 test("Rechnung über eine Leistung im Jahr des Wechsels: Regulär gesperrt, § 19 wie gewohnt", async () => {
-  await editorMitLeistung(`${YEAR}-01-01`, `${YEAR}-01-02`);
+  await editorMitLeistung(`${currentYear()}-01-01`, `${currentYear()}-01-02`);
   await page.getByLabel("Umsatzsteuer", { exact: true }).click();
   const regulaer = page.getByRole("option", { name: REGULAER });
   await expect(regulaer).toHaveAttribute("aria-disabled", "true");
