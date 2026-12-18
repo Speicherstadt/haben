@@ -667,7 +667,7 @@ Unter den Secrets des Repositorys:
 
 ### Erweiterung in den Stores
 
-Eine fertige Version, die `apps/elster-helfer` seit der vorigen fertigen Version geändert hat, lädt die Erweiterung nach dem GitHub-Release mit [`browser-extension-stores.yml`](https://github.com/firsttris/workflows#browser-extension-stores) hoch: in den **Chrome Web Store** als Entwurf, den man im Dashboard zur Prüfung einreicht, zu **Mozilla Add-ons** mit dem Quellarchiv des Tags und zu **Microsoft Edge Add-ons** mit dem Paket für Chrome. Die Stores prüfen jede Version, deshalb nur dann.
+Eine fertige Version, die `apps/elster-helfer` (ohne `store/`) seit der vorigen fertigen Version geändert hat, lädt die Erweiterung nach dem GitHub-Release mit [`browser-extension-stores.yml`](https://github.com/firsttris/workflows#browser-extension-stores) hoch: in den **Chrome Web Store** als Entwurf, den man im Dashboard zur Prüfung einreicht, zu **Mozilla Add-ons** mit dem Quellarchiv des Tags und zu **Microsoft Edge Add-ons** mit dem Paket für Chrome. Die Stores prüfen jede Version, deshalb nur dann.
 
 Die Variable `EXTENSION_STORES` des Repositorys nennt die Stores, etwa `chrome firefox edge`; ohne sie geht nichts hin. Ein Store kommt dazu, sobald sein Eintrag besteht: Die erste Version reicht der Maintainer im Dashboard ein, mit Texten und Bildern aus [`apps/elster-helfer/store/`](https://github.com/Speicherstadt/haben/tree/main/apps/elster-helfer/store); daher stammen die IDs für die Secrets.
 
