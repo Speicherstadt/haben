@@ -133,6 +133,28 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(übernommen).toContain('data-positionen="editierbar"');
   });
 
+  it("zeigt bei In Vorlage übernommen ohne Betrag, aber gespeicherten Positionen Karte, Hinweis und Positionen zugleich (#3386)", () => {
+    const doc = { gross: 0, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const positionen = createElement("p", { "data-positionen": "editierbar" }, "Positionen");
+    const gespeichert = Array.from({ length: 12 }, (_, i) => ({ beschreibung: `Abschlag ${i + 1}`, satz: 1900, netto: 10000 }));
+    const übernommen = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc, zeilen: gespeichert }, positionen));
+    // Ohne Betrag trägt der Kasten den Namen der Karte, die Klammer fällt weg; Hinweis und Positionen stehen daneben
+    expect(übernommen).toContain('aria-label="Vorlagegrundlage"');
+    expect(übernommen).not.toContain("Abschlag laut Schreiben");
+    expect(übernommen).not.toContain("×");
+    expect(übernommen).toContain("Keine Buchungspositionen: Der Beleg wird nicht gebucht, gebucht wird über den Dauerbeleg.");
+    expect(übernommen).toContain("Belegangaben korrigieren");
+    expect(übernommen).toContain('data-positionen="editierbar"');
+    expect(übernommen).not.toContain("<details open");
+  });
+
+  it("zählt einen negativen gelesenen Betrag als Betrag und zeigt ihn unter „Abschlag laut Schreiben“ (#3386)", () => {
+    const doc = { gross: -1200, serviceFrom: null, serviceTo: null } as Parameters<typeof AbschlagLautSchreiben>[0]["doc"];
+    const markup = renderToStaticMarkup(createElement(AbschlagLautSchreiben, { doc, zeilen: [] }));
+    expect(markup).toContain('aria-label="Abschlag laut Schreiben"');
+    expect(markup).toMatch(/-12,00\s€/);
+  });
+
   it("nennt „Abgelegt als kein Buchungsbeleg“ auf der Seite nur einmal", () => {
     const doc = { gross: 145200, serviceFrom: null, serviceTo: null, abgelegtGrund: "kein_buchungsbeleg", abgelegtAm: "2026-12-16T10:00:00Z" };
     const markup = renderToStaticMarkup(

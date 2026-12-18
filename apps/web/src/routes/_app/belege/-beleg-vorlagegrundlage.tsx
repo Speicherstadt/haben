@@ -101,7 +101,8 @@ export function OhnePositionen() {
 
 /**
  * „Belegangaben korrigieren“ (#3386): Positionen einer Vorlagegrundlage bleiben für die Anzeige änderbar, eingeklappt
- * unter dem Abschlag laut Schreiben. Gebucht wird weiterhin über den Dauerbeleg.
+ * im Kasten mit dem Abschlag laut Schreiben — ohne Betrag heißt derselbe Kasten „Vorlagegrundlage“. Gebucht wird
+ * weiterhin über den Dauerbeleg.
  */
 export function BelegangabenKorrigieren({ children }: { children: ReactNode }) {
   const [offen, setOffen] = useState(false);
