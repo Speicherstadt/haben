@@ -133,6 +133,19 @@ Hamburg, den 02.10.2026
   expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual(["Anschrift des Empfängers („20457 Hamburg“)"]);
 });
 
+// Alle Zeilen der Anschrift im selben, etwas weiteren Abstand (row-gutter 0.8em): kein Absatz, also keine Trennung
+it.each([
+  { fall: "Name über zwei Zeilen", recipient: ["Mustermann Beratungs GmbH"] },
+  { fall: "Postleitzahl und Ort in zwei Zeilen", recipient: ["20457 Hamburg"] },
+])("liest eine gleichmäßig gesetzte Anschrift mit weiterem Zeilenabstand spaltenweise: $fall", async ({ recipient }) => {
+  const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient } };
+  const pdf =
+    setzen(`#grid(columns: (60mm, 60mm), row-gutter: 0.8em, [Mustermann], [Firma], [Beratungs GmbH], [Mahnung], [Hafenweg 3], [Datum: 02.10.2026], [20457], [Kundennr. 4711], [Hamburg], [])
+
+#grid(columns: (10mm, 60mm, 25mm), [Pos], [Rechnung], [Offen], [1], [Rechnung RE-2026-001], [120,00])`);
+  expect(fehlendeAngaben(beispiel, await layoutSeiten(pdf))).toEqual([]);
+});
+
 it.each([9, 10])("trennt die zentrierte Anschrift vom Tabellenkopf in %i Punkt", async (schrift) => {
   const beispiel: LayoutBeispiel = { art: "mahnung", name: "Spalten", data: { author: "Firma", recipient: ["20457 Hamburg"] } };
   const mahnung = (ort: string, tabelle: string) =>
