@@ -54,8 +54,8 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
       audit_chain cascade`;
   });
 
-  /** Regelbesteuert gespeichert, dann (vor der ersten Buchung im Jahr) Kleinunternehmer; gibt den Kunden zurück */
-  async function nachDemWechsel(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist", vorher?: () => Promise<void>) {
+  /** Firmendaten gespeichert und ein Kunde angelegt */
+  async function firmaUndKunde(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer: boolean) {
     const input = company.companySchema.parse({
       ...(await company.loadCompany()),
       name: "Musterbetrieb Test",
@@ -66,12 +66,12 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
       steuernummer: "198/113/10010",
       bundesland: "BY",
       iban: "DE89370400440532013000",
-      kleinunternehmer: false,
+      kleinunternehmer,
       kontenrahmen,
       versteuerung,
     });
     await guard.saveCompany(actor, input, today);
-    const { id } = await contacts.createContact(actor, {
+    const { id: kunde } = await contacts.createContact(actor, {
       kundennummer: "",
       name: "Musterkunde GmbH",
       strasse: "Beispielweg 2",
@@ -84,9 +84,15 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
       leitwegId: "",
       defaultFormat: null,
     });
+    return { input, kunde };
+  }
+
+  /** Regelbesteuert gespeichert, dann (vor der ersten Buchung im Jahr) Kleinunternehmer; gibt den Kunden zurück */
+  async function nachDemWechsel(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist", vorher?: () => Promise<void>) {
+    const { input, kunde } = await firmaUndKunde(kontenrahmen, versteuerung, false);
     await vorher?.();
     await guard.saveCompany(actor, { ...input, kleinunternehmer: true }, today);
-    return id;
+    return kunde;
   }
 
   const ohneSteuer = { taxTreatment: "kleinunternehmer" as const, taxRate: 0 as const };
@@ -191,6 +197,18 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer nach dem Wechsel zum Kleinuntern
     const kunde = await nachDemWechsel("SKR03", "ist");
     const draft = await entwurf(kunde, dezember, mitSteuer, { currency: "CHF", exchangeRate: "0,94" });
     await expect(invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/gehen nur bei Soll-Versteuerung/);
+  });
+
+  // Ein Jahr als Kleinunternehmer hat keine Voranmeldung, die Versteuerung spielt dort keine Rolle (versteuerung-pruefung.ts);
+  // für ein regelbesteuertes Jahr davor prüft Haben sie weiter (buchhaltung/jahreswechsel.test.ts)
+  it("Kleinunternehmer von Anfang an: § 19 im Vorjahr auch nach dem Wechsel von Soll zu Ist", async () => {
+    const { input, kunde } = await firmaUndKunde("SKR03", "soll", true);
+    const vorjahr = async (tag: string) => (await entwurf(kunde, `${year - 1}-${tag}`, ohneSteuer, { issueDate: `${year - 1}-${tag}` })).id;
+    const bezahlt = await invoices.finalizeInvoice(actor, await vorjahr("11-10"), kleinunternehmerStand);
+    // Umstellen geht erst ohne offene Rechnung
+    await cash.createCashInvoiceEntry(actor, { invoiceId: bezahlt.id, date: `${year - 1}-11-20`, amount: 1_500_00 }, today);
+    await guard.saveCompany(actor, { ...input, versteuerung: "ist" }, today);
+    expect(await invoices.finalizeIssues(await vorjahr("12-30"))).toEqual([]);
   });
 
   it.each([

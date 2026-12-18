@@ -25,7 +25,7 @@ Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich
 | Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung) | Steuerfrei: Ware, die ins Drittland gelangt, etwa in die Schweiz oder die USA (§ 4 Nr. 1 Buchst. a, § 6 UStG) | Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG). |
 | Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht | Steuerbefreiung nach § 4 UStG, etwa nach Nr. 14 | die Befreiungsvorschrift, die du einträgst |
 | Inland: Steuerfrei mit Vorsteuerabzug, z. B. für die Luftfahrt | Steuerbefreiung nach § 4 Nr. 2 bis 7 UStG, etwa Lieferungen zur Ausrüstung oder Versorgung von Flugzeugen einer Fluggesellschaft, die überwiegend international fliegt ([§ 8 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__8.html)); der Vorsteuerabzug bleibt ([§ 15 Abs. 3 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)) | die Befreiungsvorschrift, die du auswählst oder einträgst |
-| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du in den Einstellungen als Kleinunternehmer eingetragen bist oder es vom Tag der Leistung bis zum Ende ihres Jahres warst | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
+| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du im Jahr der Leistung Kleinunternehmer bist oder warst, nach dem Stand am Jahresende; ohne Leistungsangabe zählt das Rechnungsdatum | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
 
 Außer bei „Regulär“ gilt:
 
