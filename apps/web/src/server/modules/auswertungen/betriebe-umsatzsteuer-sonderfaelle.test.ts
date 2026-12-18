@@ -502,4 +502,52 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
       ["Ohne KOST1", 0],
     ]);
   }, 60_000);
+
+  // Review Runde 2, A (durch d31f8e285): Nach der Verrechnung der PV-Korrektur ist nur die Lehre bezahlt. Die
+  // gehaltene Minderung der späteren Korrektur der Lehre teilt seit `ohneVerrechnung` nach den ungekürzten Erlösen 800 : 200.
+  // Von Hand: November Korrektur −800 € und gehalten +800 €, beides Lehre: 0 je Gruppe; Dezember Rückzahlung: Lehre −800 €.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Ist (%s): PV-Korrektur mit Verrechnung, Lehre bezahlt, dann Korrektur der Lehre und Rückzahlung: Kz 48 je Betrieb nur bei der Lehre",
+    async (kr) => {
+      await firma(kr, "ist");
+      const r = await rechnung(
+        "2026-09-10",
+        [
+          { preis: 80_000, satz: 0, kost: "LEHRE" },
+          { preis: 20_000, satz: 0, kost: "PV" },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+      );
+      const zeilen = await sql<{ id: string; kost1_id: string | null }[]>`select id, kost1_id from invoice_lines where invoice_id = ${r.id}`;
+      const korrekturPv = await invoices.createCorrection(actor, r.id, "2026-10-02", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.PV)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrekturPv.id, kleinunternehmerStand);
+      await invoices.settleInvoices(actor, { invoiceId: r.id, counterInvoiceId: korrekturPv.id, amount: 20_000, date: "2026-10-05", note: "Gutschrift" });
+      await zahlung("2026-10-20", 80_000, r.id);
+      const korrekturLehre = await invoices.createCorrection(actor, r.id, "2026-11-03", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.LEHRE)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrekturLehre.id, kleinunternehmerStand);
+      await zahlung("2026-12-10", -80_000, korrekturLehre.id);
+      const gesamt = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz48;
+      expect([await gesamt(11), await gesamt(12)]).toEqual([0, -80_000]);
+      const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+      expect({ nov: await kz48(11), dez: await kz48(12) }).toEqual({
+        nov: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        dez: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", -80_000],
+          ["Ohne KOST1", 0],
+        ],
+      });
+    },
+    60_000,
+  );
 });
