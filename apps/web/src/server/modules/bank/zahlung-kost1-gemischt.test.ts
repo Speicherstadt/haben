@@ -165,4 +165,29 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen bei gemischten Vorzei
     await zahlen(r.id, [963, 100, 178_798 - 963 - 100]);
     expect(await saldoJeKost1(unf)).toEqual([]);
   }, 60_000);
+
+  it.each([
+    { kr: "SKR04", versteuerung: "soll" },
+    { kr: "SKR03", versteuerung: "ist" },
+  ] as const)(
+    "$kr $versteuerung: Skonto und Forderungsausfall auf Rechnung mit gegenläufiger KOST1, danach DATEV-Export",
+    async (p) => {
+      await firma(p);
+      await sql`update company set datev_berater_nr = '29098', datev_mandant_nr = '55003'`;
+      // 44 € auf A, 29 € Nachlass auf B, 216 € ohne Kostenstelle: die Erlösschmälerung ließe sich nicht in DATEV-Sätze teilen
+      const r = await rechnung(true, {
+        zeilen: [
+          [1900, 4_400, "a"],
+          [1900, -2_900, "b"],
+          [1900, 21_600, null],
+        ],
+      });
+      const { datevExport } = await import("../auswertungen/index.ts");
+      await bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-05", amount: 825 });
+      await expect(datevExport(2026)).resolves.toBeTruthy();
+      await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-10-06" });
+      await expect(datevExport(2026)).resolves.toBeTruthy();
+    },
+    60_000,
+  );
 });
