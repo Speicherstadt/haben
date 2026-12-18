@@ -195,6 +195,17 @@ describe("OpenAI-kompatibler Dienst", () => {
       expect(result.warnings).toEqual(["Der Text des PDFs war sehr lang und wurde gekürzt."]);
     });
 
+    it.each(["text", "text-und-bild"] as const)("schickt bei %s den Text, der bis zum Ablauf der Frist gelesen ist, und sagt es (#3366)", async (input) => {
+      const text = vi.fn(async () => ({ pages: [SEITE], truncated: true, timedOut: true }));
+      const result = await extract({ input }, PDF, "pdf", images, text);
+      expect(
+        userParts(service.requests[0]!)
+          .map((p) => p.text)
+          .join("\n"),
+      ).toContain("Rechnung RE-2026/0815");
+      expect(result.warnings).toEqual(["Das PDF ließ sich nicht rechtzeitig ganz lesen; nur der Text der ersten Seite wurde gesendet."]);
+    });
+
     it("nur Text ohne Textschicht: verständliche Meldung, nichts geht an den Dienst", async () => {
       await expect(extract({ input: "text" }, PDF, "pdf", noPdf, noText)).rejects.toMatchObject({
         reason: "kein-text",

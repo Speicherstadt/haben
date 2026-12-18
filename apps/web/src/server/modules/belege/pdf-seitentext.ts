@@ -9,7 +9,7 @@ const SHORTENED = "\n[… gekürzt]";
 /** Unter so vielen Buchstaben und Ziffern ist eine Seite ohne brauchbaren Text: Stempel, Wasserzeichen, Seitenzahl */
 const MIN_CHARS_PER_PAGE = 40;
 
-export type PdfToPageTexts = (pdf: Uint8Array, maxPages?: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
+export type PdfToPageTexts = (pdf: Uint8Array, maxPages?: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean; timedOut?: boolean } | null>;
 
 /**
  * Für die Tokenschätzung zählt das angegebene Seitenlimit. Für den Modelltext zählt der Platz in der Anfrage. Ist der

@@ -114,6 +114,33 @@ describe("Text der Seiten für das Modell (#329)", () => {
     expect(gelesen?.truncated).toBe(false);
   });
 
+  /** Die Frist von mitPdf läuft ab, während der Leser die zweite Seite liest, etwa unter Last im gemeinsamen Leser. */
+  function fristBeiSeite2() {
+    const frist = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(frist.signal);
+    const { leser } = pdfDienst();
+    const echt = leser.pageText.bind(leser);
+    vi.spyOn(leser, "pageText")
+      .mockImplementationOnce(echt)
+      .mockImplementationOnce(async () => {
+        frist.abort();
+        throw new PdfError("aborted");
+      });
+  }
+
+  // TDD-Review nach dem Merge von #3353: Für den Modelltext liest Haben alle Seiten bis zur Textgrenze, das dauert bei
+  // langen PDFs unter Last länger als die Frist. Vorher kamen dann die ersten vier Seiten an, danach gar kein Text.
+  it("behält für den Modelltext die bis zum Ablauf der Frist gelesenen Seiten (#3366)", async () => {
+    fristBeiSeite2();
+    const gelesen = await pdfPageTexts(textPdf([RECHNUNG, "Anlage Plan 2", "Anlage Plan 3"]));
+    expect(gelesen).toMatchObject({ pages: [expect.stringContaining("Rechnung RE-2026/0815")], timedOut: true });
+  });
+
+  it("gibt der Tokenschätzung nach Ablauf der Frist keine halbe Seitenliste (#3366)", async () => {
+    fristBeiSeite2();
+    expect(await pdfPageTexts(textPdf([RECHNUNG, "Anlage Plan 2", "Anlage Plan 3"]), 100)).toBeNull();
+  });
+
   it("meldet einen ausgelasteten Leser, statt den Beleg wie einen Scan ohne Text zu behandeln", async () => {
     vi.spyOn(pdfDienst().leser, "pageCount").mockRejectedValueOnce(new PdfError("busy"));
     await expect(pdfPageTexts(textPdf([RECHNUNG]), 2)).rejects.toMatchObject({ reason: "pdf-ausgelastet" });

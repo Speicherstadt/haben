@@ -74,6 +74,10 @@ function imageLimitWarning(count: number, withText: boolean) {
     : `Das PDF hat mehr als ${count} Seiten; ausgelesen wurden nur die ersten ${count}.`;
 }
 
+function textTimeoutWarning(count: number) {
+  return `Das PDF ließ sich nicht rechtzeitig ganz lesen; nur der Text der ${count === 1 ? "ersten Seite" : `ersten ${count} Seiten`} wurde gesendet.`;
+}
+
 /**
  * Was an das Modell geht: Seitenbilder und/oder der Text der Seiten. Im reinen Textmodus gehen nie Bilder mit; fehlt
  * dort der Text (Scan, Foto), sagt Haben das, statt ein Bild an ein Textmodell oder still anderswohin zu schicken.
@@ -105,7 +109,8 @@ async function modelInput(config: OpenAiConfig, bytes: Uint8Array, readable: Rea
       if (page > images.length) warnings.push(`Seite ${page} hat keinen auslesbaren Text und fehlt in der Auslesung.`);
     }
   }
-  if (cut || pageTexts?.cut || pageTexts?.truncated) warnings.push("Der Text des PDFs war sehr lang und wurde gekürzt.");
+  if (pageTexts?.timedOut) warnings.push(textTimeoutWarning(pageTexts.pages.length));
+  if (cut || pageTexts?.cut || (pageTexts?.truncated && !pageTexts.timedOut)) warnings.push("Der Text des PDFs war sehr lang und wurde gekürzt.");
   return { images, text, warnings };
 }
 
