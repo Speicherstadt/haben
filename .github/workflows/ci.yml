@@ -25,6 +25,11 @@ concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
+# Hängt eine Verbindung zur npm-Registry, wartete bun install bis zum Neuversuch sechs Minuten (in etwa jedem
+# zehnten Lauf in irgendeinem Job); so nach 30 Sekunden ohne Daten. Gilt nur für Leerlauf, nicht für langsame Downloads
+env:
+  BUN_CONFIG_HTTP_IDLE_TIMEOUT: 30
+
 jobs:
   # Stellt fest, ob ein Pull Request nur Markdown, docs/ oder LICENSE ändert. Ein Job, der per if übersprungen wird,
   # zählt für die Regeln auf main als Erfolg, auch wenn er nur wegen eines fehlgeschlagenen needs-Jobs ausfällt. Darum
