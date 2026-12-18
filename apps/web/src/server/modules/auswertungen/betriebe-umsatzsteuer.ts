@@ -2,6 +2,7 @@ import {
   betriebeAktiv,
   betriebeGruppe,
   computeUstva,
+  currentMonth,
   GRUPPE_OHNE_BETRIEB,
   GRUPPE_OHNE_KOST1,
   JOURNAL_KENNZAHLEN,
@@ -9,6 +10,7 @@ import {
   kz83WieGebucht,
   leereJournalKennzahlen,
   periodLabel,
+  standardPeriodImJahr,
   type BetriebeGruppe,
   type Cents,
   type JournalKennzahlen,
@@ -17,7 +19,7 @@ import {
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { listBetriebe, listCostCenters } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { computeVatFigures, kennzahlenJeKost1, kz39For, returnsForPeriod } from "../umsatzsteuer/index.ts";
+import { computeVatFigures, kennzahlenJeKost1, kz39For, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
 
 /*
  * Umsatzsteuer je Betrieb (#484, Stufe 2a): die Kennzahlen der Voranmeldung eines Monats oder Quartals nach der KOST1 der
@@ -135,4 +137,9 @@ export async function betriebeUmsatzsteuer(period: VatPeriod, q: Db | Tx = db): 
       gesendet: abweichend ? { kz83: gesendet.kz83, sentAt: gesendet.sentAt?.toISOString() ?? null } : null,
     },
   };
+}
+
+/** Der Zeitraum der Ansicht ohne Angabe: der zuletzt abgelaufene der Firma, bei vierteljährlicher Abgabe das Quartal */
+export async function betriebeUstStandardzeitraum(year: number, heute: VatPeriod = currentMonth(), q: Db | Tx = db): Promise<VatPeriod> {
+  return standardPeriodImJahr(await loadFrequencies(q), year, heute);
 }

@@ -9,6 +9,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgres, #484)", () => {
   let bericht: typeof import("./betriebe-umsatzsteuer.ts").betriebeUmsatzsteuer;
+  let standardzeitraum: typeof import("./betriebe-umsatzsteuer.ts").betriebeUstStandardzeitraum;
   let figures: typeof import("../umsatzsteuer/index.ts");
   let bank: typeof import("../bank/index.ts");
   let invoices: typeof import("../rechnungen/index.ts");
@@ -23,6 +24,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
   beforeAll(async () => {
     sql = await setupTestDb();
     bericht = (await import("./betriebe-umsatzsteuer.ts")).betriebeUmsatzsteuer;
+    standardzeitraum = (await import("./betriebe-umsatzsteuer.ts")).betriebeUstStandardzeitraum;
     figures = await import("../umsatzsteuer/index.ts");
     bank = await import("../bank/index.ts");
     invoices = await import("../rechnungen/index.ts");
@@ -319,6 +321,18 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
       ["Ohne KOST1", 0],
     ]);
     expect(daten.rest).toBeNull();
+  }, 60_000);
+
+  it("Standardzeitraum ohne Angabe: bei vierteljährlicher Abgabe das letzte Quartal, bei monatlicher der Vormonat", async () => {
+    await firma("SKR03", "soll");
+    const heute = { year: 2026, month: 11 };
+    expect(await standardzeitraum(2026, heute)).toEqual({ year: 2026, month: 10 });
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'vierteljaehrlich')`;
+    });
+    expect(await standardzeitraum(2026, heute)).toEqual({ year: 2026, month: 43 });
+    expect(await standardzeitraum(2025, heute)).toEqual({ year: 2025, month: 12 });
   }, 60_000);
 
   // Kz 39 (§ 48 Abs. 4 UStDV): in der letzten Voranmeldung des Jahres; bisher ohne Test

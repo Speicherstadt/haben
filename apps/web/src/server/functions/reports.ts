@@ -6,6 +6,7 @@ import { readMiddleware } from "../middleware.ts";
 import {
   betriebeBericht,
   betriebeUmsatzsteuer,
+  betriebeUstStandardzeitraum,
   euerForYear,
   gesamtumsatzForYear,
   kostenstellenBericht,
@@ -118,6 +119,12 @@ export const getBetriebeUmsatzsteuer = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(filingPeriodSchema)
   .handler(({ data }) => betriebeUmsatzsteuer(data));
+
+/** Der Zeitraum der Umsatzsteuer je Betrieb ohne Angabe (Monat 1 bis 12 oder Quartal 41 bis 44), nach dem Voranmeldungszeitraum der Firma */
+export const getBetriebeUstStandardzeitraum = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .validator(yearSchema)
+  .handler(async ({ data }) => (await betriebeUstStandardzeitraum(data)).month);
 
 /** Rangliste, Abhängigkeit und Zahlungsdauer je Kunde für „Auswertungen › Kunden“ */
 export const getKundenBericht = createServerFn({ method: "GET" })

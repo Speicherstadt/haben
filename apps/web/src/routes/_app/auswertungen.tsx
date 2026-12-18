@@ -1,9 +1,16 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { currentFilingPeriod, currentYear, formatEuro, SPHAEREN_GRUPPEN, vorjahresStand } from "@haben/core";
+import { currentYear, formatEuro, SPHAEREN_GRUPPEN, vorjahresStand } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { formatDate } from "../../lib/format.ts";
-import { getBetriebeBericht, getBetriebeUmsatzsteuer, getKostenstellenBericht, getReports, getSphaerenBericht } from "../../server/functions/reports.ts";
+import {
+  getBetriebeBericht,
+  getBetriebeUmsatzsteuer,
+  getBetriebeUstStandardzeitraum,
+  getKostenstellenBericht,
+  getReports,
+  getSphaerenBericht,
+} from "../../server/functions/reports.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { Gesamtumsatz } from "../../components/Gesamtumsatz.tsx";
@@ -17,12 +24,6 @@ import { KostenstellenAnsicht } from "./-auswertungen-kostenstellen.tsx";
 import { BetriebeAnsicht } from "./-auswertungen-betriebe.tsx";
 import { BetriebeUstAnsicht } from "./-auswertungen-betriebe-ust.tsx";
 import { SphaerenAnsicht } from "./-auswertungen-sphaeren.tsx";
-
-/** Ohne Angabe der zuletzt abgelaufene Monat des Jahres, in dem die Voranmeldung ansteht; in einem anderen Jahr der Dezember bzw. Januar */
-function standardZeitraum(jahr: number): number {
-  const faellig = currentFilingPeriod(new Date());
-  return faellig.year === jahr ? faellig.month : jahr < faellig.year ? 12 : 1;
-}
 
 export const Route = createFileRoute("/_app/auswertungen")({
   // `stichtag` ist der Schalter „Heute“ / „31.12.“ über den offenen Posten (#1110); er steht in der Adresse,
@@ -60,7 +61,7 @@ export const Route = createFileRoute("/_app/auswertungen")({
       if (data) return { kostenstellen: null, sphaeren: data, betriebe: null, betriebeUst: null, bericht: null };
     }
     if (deps.betriebe && deps.betriebeAnsicht === "umsatzsteuer") {
-      const data = await getBetriebeUmsatzsteuer({ data: { year, month: deps.ustZeitraum ?? standardZeitraum(year) } });
+      const data = await getBetriebeUmsatzsteuer({ data: { year, month: deps.ustZeitraum ?? (await getBetriebeUstStandardzeitraum({ data: year })) } });
       if (data) return { kostenstellen: null, sphaeren: null, betriebe: null, betriebeUst: data, bericht: null };
     } else if (deps.betriebe) {
       const data = await getBetriebeBericht({ data: { year, monat: deps.monat, gruppe: deps.betrieb, seite: deps.seite ?? 1 } });
