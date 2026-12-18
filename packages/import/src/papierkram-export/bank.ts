@@ -36,13 +36,24 @@ function externalIdOf(row: PapierkramExportBankRow): string {
  */
 export function mapPapierkramBankTransactions(rows: PapierkramExportBankRow[], accounts: PapierkramBankAccount[]): PapierkramBankTransaction[] {
   const byId = new Map(accounts.filter((a) => a.id).map((a) => [a.id, a]));
-  const seen = new Set<string>();
+  // Ohne ID-Spalte in Bankverbindungen.csv: Die Konten in der Reihenfolge ihrer Kennungen in den Umsätzen zuordnen, wenn
+  // es genauso viele sind (#3026). Sonst bleiben Name und IBAN unbekannt und die Kennung steht als „Konto …“ da.
+  if (byId.size === 0 && accounts.length > 0) {
+    const ids = [...new Set(rows.map((r) => r.accountId).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    if (ids.length === accounts.length)
+      for (const [i, id] of ids.entries()) {
+        byId.set(id, accounts[i]!);
+      }
+  }
+  const counts = new Map<string, number>();
   const out: PapierkramBankTransaction[] = [];
   for (const row of rows) {
     if (!row.accountId || !row.date) continue;
-    const externalId = externalIdOf(row);
-    if (seen.has(externalId)) continue;
-    seen.add(externalId);
+    const basis = externalIdOf(row);
+    const number = (counts.get(basis) ?? 0) + 1;
+    counts.set(basis, number);
+    // Gleiche Zeilen in einer Datei bleiben einzeln; die zweite und jede weitere bekommt eine laufende Nummer (#3026)
+    const externalId = number === 1 ? basis : `${basis}-${number}`;
     const account = byId.get(row.accountId);
     const counterIban = normalizeIban(row.counterpartyIban || undefined) ?? null;
     const accountIban = normalizeIban(account?.iban || undefined) ?? null;

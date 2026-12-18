@@ -516,4 +516,22 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
       ["R-0002-1", "voided"],
     ]);
   }, 30_000);
+
+  it("legt ein Jahres-ZIP unter dem Geschäftsjahr aus seinen Belegen ab, nicht nach dem Dateinamen (#3026)", async () => {
+    const belegeKopf =
+      "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+    const rechnungenKopf =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const bytes = zipSync({
+      "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+      "CSV/Rechnungen.csv": strToU8(
+        `${rechnungenKopf}\nR-0001;;Muster Consulting;Deutschland;;10001;15.11.2025;29.11.2025;Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;\n`,
+      ),
+      "CSV/Belege.csv": strToU8(belegeKopf),
+      "CSV/Zahlungseingänge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+    });
+    await pk.startPapierkramExportImport("test-user", bytes, "papierkram-export-2026-12-18.zip");
+    const [datei] = await sql`select year from archive_files order by uploaded_at desc limit 1`;
+    expect(datei?.year).toBe(2025);
+  }, 30_000);
 });

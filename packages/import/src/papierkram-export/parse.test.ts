@@ -23,7 +23,7 @@ import { PapierkramExportError } from "./errors.ts";
 import { matchDeliveryNotePdf, matchDunningPdf, matchExpensePdf, matchInvoicePdf, matchOfferPdf } from "./pdfs.ts";
 import { mergePapierkramContacts } from "./kontakte.ts";
 import type { WarenCsvRow } from "./csv-extra.ts";
-import { papierkramExportSummary, readPapierkramExport } from "./source.ts";
+import { papierkramExportSummary, papierkramExportYear, readPapierkramExport } from "./source.ts";
 import { mapPapierkramTimes, minutesOfHhMm } from "./zeiten.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "../../test-fixtures/papierkram-export");
@@ -104,6 +104,61 @@ describe("Papierkram-Export CSV", () => {
       amount: -1407,
     });
     expect(mapped.find((t) => t.accountId === "11" && t.amount === 12_000)?.accountIban).toBe("DE89370400440532013000");
+  });
+
+  it("legt gleiche Kontoumsätze einzeln an und nummeriert die Kennung stabil (#3026)", () => {
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck",
+        "cleared;10,00;EUR;2;01.03.2026;;Büro",
+        "cleared;10,00;EUR;2;01.03.2026;;Büro",
+        "cleared;10,00;EUR;2;01.03.2026;;Büro",
+        "cleared;5,00;EUR;2;02.03.2026;;Büro",
+      ].join("\n"),
+    );
+    const { rows } = readKontoumsaetzeCsv(csv);
+    const mapped = mapPapierkramBankTransactions(rows, []);
+    expect(mapped).toHaveLength(4);
+    const ids = mapped.map((t) => t.externalId);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids[1]).toBe(`${ids[0]}-2`);
+    expect(ids[2]).toBe(`${ids[0]}-3`);
+    expect(mapPapierkramBankTransactions(rows, []).map((t) => t.externalId)).toEqual(ids);
+  });
+
+  it("ordnet Bankverbindungen ohne ID-Spalte den Kennungen der Umsätze zu (#3026)", () => {
+    const accounts = readBankverbindungenCsv(strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "Kasse;", "Rücklage;"].join("\n")));
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck",
+        "cleared;10,00;EUR;7;01.03.2026;A;Büro",
+        "cleared;5,00;EUR;1;02.03.2026;B;Büro",
+        "cleared;3,00;EUR;4;03.03.2026;C;Büro",
+      ].join("\n"),
+    );
+    const { rows } = readKontoumsaetzeCsv(csv);
+    const mapped = mapPapierkramBankTransactions(rows, accounts);
+    expect(mapped.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Geschäft", accountIban: "DE89370400440532013000" });
+    expect(mapped.find((t) => t.accountId === "4")).toMatchObject({ accountName: "Kasse" });
+    expect(mapped.find((t) => t.accountId === "7")).toMatchObject({ accountName: "Rücklage" });
+  });
+
+  it("bestimmt das Geschäftsjahr aus den Belegdaten, auch bei Ordner CSV/ (#3026)", () => {
+    const rechnungen = strToU8(
+      [
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+        "R-0001;;Muster Consulting;Deutschland;;10001;15.11.2025;29.11.2025;Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": rechnungen,
+        "CSV/Belege.csv": strToU8(BELEG_KOPF),
+        "CSV/Zahlungseingänge.csv": OHNE_ZAHLUNGEN,
+      }),
+    );
+    expect(papierkramExportYear(preview)).toBe(2025);
   });
 
   it("nimmt ohne Buchungsdatum die Valuta und lässt Zeilen ohne beides aus (#3231)", () => {
