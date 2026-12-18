@@ -104,7 +104,7 @@ describe("Vorsteueranteil im Beleg", () => {
     expect(html).toMatch(/Abziehbare Vorsteuer <strong class="amount">9,50\s€/);
     expect(html).toMatch(/Nicht abziehbare Steuer <span class="amount">9,50\s€/);
     expect(html).toContain("Vorsteueranteil bei 19 % je Betrieb");
-    expect(html).toContain("Der Anteil steht an den Positionen des Belegs.");
+    expect(html).toContain("Der Abzug gilt je Position nach ihrem Betrieb.");
     expect(html).not.toContain("Gespeicherter Beleganteil: 100 %.");
   });
 
@@ -123,7 +123,7 @@ describe("Vorsteueranteil im Beleg", () => {
     });
     expect(html).toMatch(/Abziehbare Vorsteuer <strong class="amount">19,00\s€/);
     expect(html).toMatch(/Nicht abziehbare Steuer <span class="amount">7,00\s€/);
-    expect(html).toContain("Der Anteil steht an den Positionen des Belegs.");
+    expect(html).toContain("Der Abzug gilt je Position nach ihrem Betrieb.");
     expect(html).not.toContain("Gespeicherter Beleganteil: 100 %.");
     expect(html).not.toContain("Leer = Beleganteil (100 %).");
   });

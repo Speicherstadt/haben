@@ -54,7 +54,7 @@ export function betriebeVorsteuerHinweise(
   const gemischt = [...anteile.keys()].some((p) => anteileDesSatzes(anteile, p.taxRate).length > 1);
   if (gemischt && (doc.reverseCharge || doc.erstattetBezahltes || spaeter || doc.abrechnung))
     hinweise.push({
-      text: "Positionen mit und ohne Vorsteuerabzug im selben Steuersatz gibt es nicht mit § 13b, erstattetem Bezahltem, noch nicht ausgeführter Leistung oder Abrechnung; teile den Beleg auf",
+      text: "Positionen mit und ohne Vorsteuerabzug im selben Steuersatz gibt es nicht mit § 13b, innergemeinschaftlichem Erwerb, erstattetem Bezahltem, noch nicht ausgeführter Leistung oder Abrechnung; teile den Beleg auf",
     });
   return hinweise;
 }
