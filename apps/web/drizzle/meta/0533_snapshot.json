@@ -1,6 +1,6 @@
 {
-  "id": "82d57175-227f-42e5-a8f2-69f53ba86549",
-  "prevId": "081663be-4c24-4ed5-95d9-34c093745206",
+  "id": "9f7e5f8a-d4ee-421d-ba56-1253a43c9100",
+  "prevId": "691d86db-0c14-4c69-96bf-0b7973109e65",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -26987,7 +26987,7 @@
             "id"
           ],
           "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},

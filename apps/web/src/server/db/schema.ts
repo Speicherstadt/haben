@@ -6703,8 +6703,11 @@ export const webhooks = pgTable("webhooks", {
   description: text("description").notNull().default(""),
   enabled: boolean("enabled").notNull().default(true),
   ciphertext: bytea("ciphertext").notNull(),
-  /** API-Token, das den Webhook angelegt hat; null: in den Einstellungen angelegt */
-  tokenId: uuid("token_id").references(() => mcpTokens.id, { onDelete: "set null" }),
+  /**
+   * API-Token, das den Webhook angelegt hat; null: in den Einstellungen angelegt, ohne Prüfung eines Tokens. Ein gelöschtes
+   * Token nimmt seine Webhooks deshalb mit, statt sie still zu Webhooks des Inhabers zu machen
+   */
+  tokenId: uuid("token_id").references(() => mcpTokens.id, { onDelete: "cascade" }),
   /** Adresse von Haben beim Anlegen oder Fortsetzen; eine Kopie unter anderer Adresse (Testinstanz aus dem Backup) stellt nichts zu */
   habenUrl: text("haben_url").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

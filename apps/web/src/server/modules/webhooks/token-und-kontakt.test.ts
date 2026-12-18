@@ -101,6 +101,12 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Gültigkeit des Tokens und Kontakt�
     expect.soft(await offene()).toBe(1);
   });
 
+  it("löscht mit dem Token seine Webhooks, statt sie zu Webhooks des Inhabers ohne Tokenprüfung zu machen", async () => {
+    await tokenMitWebhook();
+    await withActor(actor, (tx) => tx.delete(db.schema.mcpTokens));
+    expect(await sql`select token_id from webhooks`).toEqual([]);
+  });
+
   it("zeigt in den Einstellungen, dass ein Webhook mit ungültigem Token nichts bekommt", async () => {
     await tokenMitWebhook();
     expect((await webhooks.listWebhooks()).map((w) => w.zustellbar)).toEqual([true]);
