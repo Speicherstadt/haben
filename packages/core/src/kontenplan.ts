@@ -284,7 +284,7 @@ export const EXPENSE_CATEGORIES = {
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
   wareneinkauf: { gegenstand: true, label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
-  // DATEV „Bezugsnebenkosten“ (#3374): Fracht und Versand beim Einkauf der Ware, Anschaffungsnebenkosten nach § 255 Abs. 1
+  // DATEV „Bezugsnebenkosten“ (#3374; Kontenrahmen 2026, SKR03 Art.-Nr. 11174, SKR04 11175): Fracht und Versand beim Einkauf der Ware, Anschaffungsnebenkosten nach § 255 Abs. 1
   // HGB. Wie der Wareneinkauf in der Anlage EÜR „einschließlich der Nebenkosten“ (Zeile Waren, Rohstoffe und Hilfsstoffe), in
   // der BWA im Material- und Wareneinkauf. Anders als Wareneinkauf kein Gegenstand mit Mindestnutzung (§ 15 Abs. 1 Satz 2
   // UStG): Die Fracht ist eine sonstige Leistung. Nicht der Versand an Kunden (ausgangsfrachten) und nicht die Post (porto).
