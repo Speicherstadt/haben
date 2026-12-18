@@ -97,7 +97,8 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
       const hash = createHash("sha256");
       for await (const teil of datei.stream()) hash.update(teil);
       if (hash.digest("hex") !== upload.sha256) throw new UserError(`${upload.name}: Prüfsumme der Datei passt nicht. Bitte erneut hochladen.`);
-      // Dateibasiert lassen: Die Fachfunktion prüft erst ihre Grenzen und liest dann nur die benötigten Dateien.
+      // Als File weitergeben: Die Fachfunktion prüft erst ihre Grenzen und liest dann nur die benötigten Dateien. Ohne
+      // Schlüssel liest sie von der Platte, mit liegt die Datei schon entschlüsselt im Speicher (teil-upload-ablage.ts).
       neu.push([name, new File([datei], upload.name, { type: upload.type })]);
       ids.push(upload.id);
     }

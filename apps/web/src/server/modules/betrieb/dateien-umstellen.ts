@@ -95,8 +95,8 @@ async function umstellen(alle: Belege[], ziel: Belege): Promise<0 | 1> {
   }
   console.log(`Umgestellt: ${anzahl} ${anzahl === 1 ? "Datei" : "Dateien"}, ${bytes} Byte`);
   console.log(`Unfertige Uploads verworfen: ${await uploadsVerwerfen()}`);
-  if (befunde > 0) console.log(`Nicht umgestellt: ${befunde}. Haben startet erst, wenn diese Dateien ersetzt oder entfernt sind.`);
-  console.log("Alte Fassungen bleiben in Backups und in Versionen eines Buckets, bis deren Aufbewahrung endet (Doku: Belegdateien verschlüsseln).");
+  if (befunde > 0) console.log(`Nicht umgestellt: ${befunde}. Diese Dateien aus dem Backup ersetzen und den Befehl noch einmal aufrufen; vorher startet Haben nicht.`);
+  console.log("Alte Fassungen bleiben in den Backups, bis deren Aufbewahrung endet; einen bisherigen Schlüssel so lange aufbewahren (Doku: Belegdateien verschlüsseln).");
   return befunde > 0 ? 1 : 0;
 }
 
