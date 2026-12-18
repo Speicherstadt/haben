@@ -79,7 +79,12 @@ async function startAppRunningLock(): Promise<() => Promise<void>> {
   const client = postgres(env().DATABASE_URL, {
     max: 1,
     idle_timeout: 0,
-    connect_timeout: 2,
+    // Gilt je Versuch für Verbindung und Anmeldung (postgres.js 4.1.1 src/startup.js, attempt). Unter Last dauerte das
+    // länger als zwei Sekunden: Der erste Erwerb, der zur Startprüfung gehört, scheiterte, und der Server beendete sich,
+    // nach einem Abbruch scheiterte jeder weitere Versuch (#3429). Nicht länger als die Frist von end({ timeout: 5 }):
+    // Ein Socket, dessen TCP-Verbindung noch nicht steht, ist src/pool.js (destroy) unbekannt, und erst diese Grenze
+    // beendet den Versuch; bis dahin lebt der Prozess nach SIGTERM weiter.
+    connect_timeout: 5,
     backoff: 1,
     onclose() {
       if (!started || stopped) return;

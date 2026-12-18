@@ -297,6 +297,22 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     },
   );
 
+  it("übernimmt Kontenrahmen und Beginn auch, wenn die neue Instanz schon ein abweichendes Wirtschaftsjahr gespeichert hat (#2881)", async () => {
+    await testinstanz();
+    await sql`update company set kontenrahmen = 'SKR04', rechtsform = 'gmbh', registergericht = 'Amtsgericht Leipzig', registernummer = 'HRB 12345',
+      geschaeftsfuehrer = 'Erika Mustermann', wirtschaftsjahr_beginn = 10`;
+    await sql`delete from own_accounts`;
+    const zip = await exportierenUndNeu();
+    await mailEinrichten();
+    // Die Firmendaten der neuen Instanz dürfen schon eingerichtet sein; die Datei überschreibt sie (#488)
+    await sql`insert into company(id, name, kontenrahmen, rechtsform, wirtschaftsjahr_beginn) values (1, 'Neu', 'SKR03', 'gmbh', 10)`;
+
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+    const nachher = einstellungen(await instanzwechsel.exportSettingsZip(new Date("2026-12-20T10:00:00Z")));
+    expect(nachher.company).toMatchObject({ kontenrahmen: "SKR04", rechtsform: "gmbh", wirtschaftsjahrBeginn: 10 });
+  });
+
   it("übersetzt die Fragen einer Datei älterer Versionen in ihre Menüpunkte, feste und unbekannte fallen weg", async () => {
     const { einrichtungUebernehmen } = await import("../stammdaten/uebernahme.ts");
     const { withActor } = await import("../../db/actor.ts");
@@ -849,6 +865,23 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(() => readSettingsZip(bombe, { maxEntries: 20, maxUnpackedBytes: 1024 * 1024 })).toThrow(/entpackt größer/);
     const viele = zipSync(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`${i}.txt`, strToU8("x")])));
     expect(() => readSettingsZip(viele, { maxEntries: 20, maxUnpackedBytes: 1024 * 1024 })).toThrow(/mehr als 20 Einträge/);
+  });
+
+  it("akzeptiert PDF-Briefpapier, aber kein PDF als Firmenlogo", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const dateien = unzipSync(zip);
+    const { sha256: _sha256, ...inhalt } = einstellungen(zip);
+    const { readSettingsZip } = await import("./lesen.ts");
+
+    const pdfBriefpapier = withChecksum({
+      ...inhalt,
+      background: { format: "pdf", file: "briefpapier.pdf", sha256: createHash("sha256").update(PDF).digest("hex") },
+    });
+    expect(() => readSettingsZip(neuGepackt(dateien, { "briefpapier.pdf": PDF, "einstellungen.json": strToU8(JSON.stringify(pdfBriefpapier)) }))).not.toThrow();
+
+    const pdfLogo = withChecksum({ ...inhalt, logo: { ...inhalt.logo, format: "pdf" } });
+    expect(() => readSettingsZip(neuGepackt(dateien, { "einstellungen.json": strToU8(JSON.stringify(pdfLogo)) }))).toThrow(/logo\.format/);
   });
 
   it("übernimmt das ZIP auch, wenn Safari es entpackt und der Finder den Ordner wieder gepackt hat", async () => {

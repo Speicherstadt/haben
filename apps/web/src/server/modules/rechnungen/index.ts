@@ -92,6 +92,7 @@ export {
   leistungstag,
   leistungstagDerKette,
   paymentProcedure,
+  zeilenZurRechnung,
 } from "./invoice-tax.ts";
 export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leistungsmonat.ts";
 export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";

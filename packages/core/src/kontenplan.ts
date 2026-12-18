@@ -16,6 +16,8 @@ export const ACCOUNTS = {
     bank: "1200",
     kasse: "1000",
     erloese: { 1900: "8400", 700: "8300", 0: "8200" },
+    /** Regulär zu 0 % nach § 12 Abs. 3 UStG (#3407): DATEV 2026 „Erlöse 0 % USt“, AM ohne Steuer, Kz 87; `erloese[0]` ohne Kennzahl */
+    erloeseNullsatz: "8290",
     erloeseSonder: {
       reverse_charge: "8336",
       bauleistung_13b: "8337",
@@ -122,6 +124,7 @@ export const ACCOUNTS = {
     bank: "1800",
     kasse: "1600",
     erloese: { 1900: "4400", 700: "4300", 0: "4200" },
+    erloeseNullsatz: "4290",
     erloeseSonder: {
       reverse_charge: "4336",
       bauleistung_13b: "4337",
@@ -332,9 +335,7 @@ export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
 
 export const EXPENSE_CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [ExpenseCategory, ...ExpenseCategory[]];
 
-/**
- * Die Kategorie der Privatentnahme (#1975); sie steht nur als Zeile einer Aufteilung, nie am ganzen Beleg
- */
+/** Die Kategorie der Privatentnahme (#1975); sie steht nur als Zeile einer Aufteilung, nie am ganzen Beleg */
 export const PRIVATENTNAHME = "privatentnahme" as const satisfies ExpenseCategory;
 
 /**

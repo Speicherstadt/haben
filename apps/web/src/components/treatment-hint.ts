@@ -31,6 +31,10 @@ export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean
       return "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG): nur für Ware, die ins Drittland gelangt, mit Ausfuhrnachweis (§§ 8–11 UStDV). Dienstleistungen ins Drittland sind „Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer“.";
     case "steuerfrei_vorsteuer":
       return "Steuerfreie Umsätze nach § 4 Nr. 2 bis 7 UStG, etwa Lieferungen zur Ausrüstung oder Versorgung von Flugzeugen einer Fluggesellschaft, die überwiegend international fliegt (§ 8 Abs. 2 UStG). Der Vorsteuerabzug bleibt (§ 15 Abs. 3 Nr. 1 Buchst. a UStG); Haben meldet Kz 43. Den Nachweis (§ 18 UStDV) zur Rechnung aufbewahren. Nicht als Kleinunternehmer.";
+    case "regulaer":
+      return kleinunternehmer
+        ? KU_HINT
+        : "19 % oder 7 % nach § 12 Abs. 1 und 2 UStG. 0 % nur für Photovoltaikanlagen samt Speicher und Installation an den Betreiber, auf oder nahe einer Wohnung oder einem Gebäude für das Gemeinwohl; bis 30 kW (peak) im Marktstammdatenregister gilt das als erfüllt (§ 12 Abs. 3 UStG). Haben meldet sie in Kz 87.";
     case "steuerfrei":
       return `Steuerbefreiung nach § 4 UStG; die Vorschrift gibst du darunter an.${kleinunternehmer ? ` ${KU_HINT}` : ""}`;
     default:

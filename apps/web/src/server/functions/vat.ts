@@ -225,6 +225,7 @@ export const saveVatDraft = createServerFn({ method: "POST" })
         period: filingPeriodSchema,
         kz81: centsSchema,
         kz86: centsSchema,
+        kz87: centsSchema.default(0),
         kz21: centsSchema,
         kz45: centsSchema,
         kz60: centsSchema.default(0),

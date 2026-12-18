@@ -311,6 +311,14 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(count?.n).toBe(2);
   });
 
+  it("listet Vorlagen mit demselben nächsten Termin nach Namen, nicht in der Reihenfolge der Tabelle", async () => {
+    // Ohne festgelegte Reihenfolge kämen sie, wie Postgres sie liest: Liste, Seiten der API und Posten der
+    // Liquiditätsvorschau wechselten von Lauf zu Lauf (liquiditaet/vorlagen.test.ts wackelte in der vollen Suite)
+    for (const name of ["Support", "Wartung", "Abrechnung"]) await recurring.createRecurring(actor, template({ name, nextDate: "2026-10-01" }));
+    await recurring.createRecurring(actor, template({ name: "Zuerst fällig", nextDate: "2026-09-30" }));
+    expect((await recurring.listRecurring()).map((r) => r.recurring.name)).toEqual(["Zuerst fällig", "Abrechnung", "Support", "Wartung"]);
+  });
+
   it("Vorlage mit Rechnungen lässt sich nicht löschen", async () => {
     const created = await recurring.createRecurring(actor, template({ nextDate: "2026-10-01" }));
     await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand);

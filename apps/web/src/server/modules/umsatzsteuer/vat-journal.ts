@@ -36,6 +36,8 @@ interface Buchung {
   nachLeistung: boolean;
   /** Darunter die Buchung einer Anzahlung samt Steuerplan, Storno, Korrektur und Ausbuchung */
   steuerfreieAnzahlung: boolean;
+  /** Die Rechnung der Buchung: sie selbst, ihre Ausbuchung, eine Zahlung oder Bareinnahme darauf */
+  rechnung: string | null;
   zeilen: JournalZeile[];
 }
 
@@ -53,7 +55,7 @@ export async function kennzahlenAusDemJournal(
   period: VatPeriod,
   versteuerung: Versteuerung,
   q: Db | Tx,
-): Promise<{ kennzahlen: JournalKennzahlen; zahlungsanteil: SteuerfreiTeil; anzahlungsanteil: SteuerfreiTeil }> {
+): Promise<{ kennzahlen: JournalKennzahlen; zahlungsanteil: SteuerfreiTeil; anzahlungsanteil: SteuerfreiTeil; nullsatzOhneKennzahl: Set<string> }> {
   const { start, end } = periodRange(period);
   const rows = await buchungszeilenImZeitraum(q, start, end);
   const buchungen = new Map<string, Buchung>();
@@ -88,6 +90,7 @@ export async function kennzahlenAusDemJournal(
         alt: r.alt === true,
         nachLeistung: steuerfrei && anfang.exemptRule === "leistung",
         steuerfreieAnzahlung: rechnung !== null && steuerfrei && anfang.advanceType === "anzahlung",
+        rechnung: r.invoiceId ?? r.zahlungFuer,
         zeilen: [],
       };
       buchungen.set(r.id, b);
@@ -96,7 +99,23 @@ export async function kennzahlenAusDemJournal(
   }
   // Belege mit § 13b oder Erwerb von vor #551 (#1396) und Zahlungen bei Ist von vor #552 (#1502) mit der
   // Bemessungsgrundlage wie heute
-  return summeDerBuchungen(await belegeWieHeute(await zahlungenWieHeute([...buchungen.values()], q), q));
+  const wieHeute = await belegeWieHeute(await zahlungenWieHeute([...buchungen.values()], q), q);
+  return { ...summeDerBuchungen(wieHeute), nullsatzOhneKennzahl: nullsatzOhneKennzahl(wieHeute) };
+}
+
+/**
+ * Rechnungen, deren Buchungen im Zeitraum 0 % ohne Kennzahl tragen (Schlüssel „frei“) und nichts in Kz 87: übernommene
+ * Rechnungen und Buchungen von vor #3407. Ihre Quellen zu 0 % stehen dann nicht unter Kz 87 (#3407).
+ */
+function nullsatzOhneKennzahl(buchungen: readonly Buchung[]): Set<string> {
+  const jeRechnung = new Map<string, { frei: Cents; kz87: Cents }>();
+  for (const b of buchungen) {
+    if (b.rechnung === null) continue;
+    const k = kennzahlenAusJournal(b.kontenrahmen, b.versteuerung, [b.zeilen]);
+    const summe = jeRechnung.get(b.rechnung) ?? { frei: 0, kz87: 0 };
+    jeRechnung.set(b.rechnung, { frei: summe.frei + k.steuerfrei, kz87: summe.kz87 + k.kz87 });
+  }
+  return new Set([...jeRechnung].filter(([, s]) => s.frei !== 0 && s.kz87 === 0).map(([id]) => id));
 }
 
 /** Die getrennten Datumsbereiche halten die Suche im Journal und in den §-4-Zuordnungen indexierbar. */

@@ -6,6 +6,7 @@ import { kennzahlZeilen, type Ustva } from "./-zeitraum-zeilen.ts";
 export type FieldKey =
   | "kz81"
   | "kz86"
+  | "kz87"
   | "kz21"
   | "kz45"
   | "kz60"

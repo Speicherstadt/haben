@@ -52,22 +52,12 @@ export function KostenstellenAnsicht({
             beginnMonat={beginnMonat}
             onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, jahr: neu, kost } })}
           />
-          <Field label="Zeitraum" hideLabel>
-            {(control) => (
-              <select
-                {...control}
-                value={monat ?? ""}
-                onChange={(e) => void navigate({ to: "/auswertungen", search: { ...suche, monat: Number(e.target.value) || undefined, kost } })}
-              >
-                <option value="">Gesamtes Jahr</option>
-                {monateImJahr(jahr, beginnMonat).map((m) => (
-                  <option key={m.index} value={m.index + 1}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <MonatAuswahl
+            jahr={jahr}
+            beginnMonat={beginnMonat}
+            monat={monat}
+            onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, monat: neu, kost } })}
+          />
           <Field label="Kostenrechnungsfeld" hideLabel>
             {(control) => (
               <Select
@@ -101,6 +91,34 @@ export function KostenstellenAnsicht({
       <KostenstellenSummen gruppen={data.gruppen} suche={suche} kost={kost} />
       {auswahl && kost !== undefined && <KostenstellenBuchungen data={data} name={auswahl.name} suche={suche} kost={kost} seite={seite} />}
     </>
+  );
+}
+
+/** Gesamtes Jahr oder ein Monat, in der Reihenfolge des Wirtschaftsjahres (#2881) */
+function MonatAuswahl({
+  jahr,
+  beginnMonat,
+  monat,
+  onWahl,
+}: {
+  jahr: number;
+  beginnMonat: number;
+  monat?: number | undefined;
+  onWahl: (monat: number | undefined) => void;
+}) {
+  return (
+    <Field label="Zeitraum" hideLabel>
+      {(control) => (
+        <select {...control} value={monat ?? ""} onChange={(e) => onWahl(Number(e.target.value) || undefined)}>
+          <option value="">Gesamtes Jahr</option>
+          {monateImJahr(jahr, beginnMonat).map((m) => (
+            <option key={m.index} value={m.index + 1}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 

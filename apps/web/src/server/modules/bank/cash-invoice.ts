@@ -5,7 +5,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { invoicePaymentPostingMode, invoiceTotalsById, lockInvoice, paymentProcedure } from "../rechnungen/index.ts";
+import { invoicePaymentPostingMode, invoiceTotalsById, lockInvoice, paymentProcedure, zeilenZurRechnung } from "../rechnungen/index.ts";
 import { openItems } from "./offene-posten.ts";
 import { invoiceTaxShares, settledOn } from "./settled-amounts.ts";
 import { bookWriteOff } from "./write-offs.ts";
@@ -82,13 +82,10 @@ export async function createCashInvoiceEntry(actor: string, input: CashInvoiceIn
       description: text,
       sourceType: "kasse",
       sourceId: id,
-      lines: invoiceCashPaymentPosting(
-        totals,
-        parsed.amount,
-        books.kontenrahmen,
-        await invoicePaymentPostingMode(invoice, tx),
-        taxShares,
-        invoice.taxTreatment,
+      lines: await zeilenZurRechnung(
+        tx,
+        invoice,
+        invoiceCashPaymentPosting(totals, parsed.amount, books.kontenrahmen, await invoicePaymentPostingMode(invoice, tx), taxShares, invoice.taxTreatment),
       ),
     });
     const [row] = await insertCashEntry(tx, {
