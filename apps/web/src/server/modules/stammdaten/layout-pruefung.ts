@@ -121,8 +121,10 @@ export async function checkLayout(
       continue;
     }
     const seiten = await layoutSeiten(pdf).catch((error: unknown) => {
-      // Ein voller Leser ist kein Fehler des Layouts
-      if (isPdfError(error) && error.code === "busy") throw new LayoutError("Der PDF-Leser ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
+      // Ein voller Leser oder die Frist samt Warten auf ihn ist kein Fehler des Layouts (layoutSeiten)
+      if (isPdfError(error) && (error.code === "busy" || error.code === "timeout")) {
+        throw new LayoutError("Der PDF-Leser ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
+      }
       throw new LayoutError("Das gesetzte PDF ließ sich nicht lesen.");
     });
     const fehlt = fehlendeAngaben(beispiel, seiten);
