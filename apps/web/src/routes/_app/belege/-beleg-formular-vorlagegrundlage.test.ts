@@ -73,6 +73,7 @@ const aktionen = {
   deleteNow: () => {},
   ablegenNow: () => {},
   zuruecknehmenNow: () => {},
+  gutschrift: { offen: false, oeffnen: () => {}, schliessen: () => {}, now: () => {} },
 };
 
 /** Detailseite einer „In Vorlage übernommenen“ Vorlagegrundlage; `keinBeleg` ist das Rohflag aus fertiger Auslesung, `keinBelegInVorlage` dasselbe auch bei wartender, laufender oder gescheiterter Neuauslesung */

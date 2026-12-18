@@ -94,7 +94,7 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
  * auch ohne Abschlag und ohne Dauerbeleg; „Abschlag laut Schreiben“ und „gebucht wird über den Dauerbeleg“ gelten dort
  * nicht.
  */
-export function OhnePositionen() {
+export function OhnePositionen({ doc }: { doc: Detail["document"] }) {
   return (
     <section className="card stack" aria-label={doc.abgelegtGrund === GUTSCHRIFT_GRUND ? "Übernommen" : "Abgelegt"}>
       <p className="small muted" style={{ margin: 0 }}>
@@ -141,7 +141,7 @@ export function VorlagePositionen({
   keinBeleg?: boolean;
   children?: ReactNode;
 }) {
-  if (zustand === "abgelegt") return <OhnePositionen />;
+  if (zustand === "abgelegt") return <OhnePositionen doc={doc} />;
   return (
     <>
       <AbschlagLautSchreiben doc={doc} zeilen={zeilen} keinBeleg={keinBeleg} />

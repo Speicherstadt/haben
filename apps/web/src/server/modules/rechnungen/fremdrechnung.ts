@@ -20,7 +20,6 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
-import { TREATMENTS_OF_CATEGORY } from "./fremdrechnung-kategorien.ts";
 import { behandlungNachAngaben, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { passtZumKaeufer } from "./passt-zum-kaeufer.ts";

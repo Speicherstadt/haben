@@ -18,18 +18,10 @@ import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./ex
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
-import {
-  creditNoteHint,
-  detectCreditNoteFor,
-  detectOwnInvoiceFor,
-  erkennungRecord,
-  ownInvoiceHint,
-  partiesOfEInvoice,
-  partiesOfExtraction,
-} from "./own-invoice.ts";
+import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
-import { supplierCategory, supplierPayment } from "./vorschlaege.ts";
+import { vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
@@ -57,19 +49,6 @@ export function extractedAt(extraction: Record<string, unknown> | null): string 
 export type Document = typeof schema.documents.$inferSelect;
 export type DocumentAmount = typeof schema.documentAmounts.$inferSelect;
 
-/**
- * Kategorie und Bezahlung aus den gebuchten Belegen desselben Lieferanten gehen vor (#295), sonst die der Auslesung;
- * gebucht wird erst auf Bestätigung. Keine Ausgabe (eigene Ausgangsrechnung, laut KI kein Beleg): kein Vorschlag.
- * Der Privatanteil kommt aus den Vorgaben der Firmendaten, z. B. Telefon 20 %.
- */
-async function vorschlaege(fields: ExtractedFields, categoryKnown: boolean, keineAusgabe: boolean, privateShares: Record<string, number>) {
-  if (keineAusgabe) return { category: null, payment: null, privateShare: 0 };
-  const lieferant = { supplierName: fields.supplierName, supplierUstId: fields.supplierUstId, supplierContactId: null };
-  const category = (await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null);
-  const payment = (await supplierPayment(lieferant))?.payment ?? null;
-  return { category, payment, privateShare: category ? (privateShares[category] ?? 0) : 0 };
-}
-
 /** Übernimmt ausgelesene Felder, solange der Beleg noch nicht gebucht ist. */
 async function applyFields(
   actor: string,
@@ -81,10 +60,8 @@ async function applyFields(
   ownInvoice: OwnInvoiceVerdict | null = null,
   creditNote: OwnInvoiceVerdict | null = null,
 ) {
-  // Erhaltene Gutschrift: keine Ausgabe vorschlagen (der Kunde hat sie ausgestellt, für uns ist sie der Erlös); sie geht
-  // vor, denn auch sie trägt die eigenen Steuerdaten und würde sonst als eigene Rechnung gelesen
-  const gutschrift = creditNote && creditNoteHint(creditNote);
-  const hint = gutschrift ?? (ownInvoice && ownInvoiceHint(ownInvoice));
+  // Erhaltene Gutschrift geht vor: keine Ausgabe vorschlagen, sie trägt ebenso die eigenen Steuerdaten
+  const { hint, record } = belegHinweis(ownInvoice, creditNote);
   // Laut KI gar kein Beleg (#2353), außer es ist die eigene Ausgangsrechnung oder eine erhaltene Gutschrift: deren Hinweis
   // geht vor. Keine Ausgabe vorschlagen und keine Belegdaten speichern; den Grund nennen schon die Hinweise aus toFields
   const keinBeleg = ausgelesen.keinBeleg === true && !hint;
@@ -183,11 +160,7 @@ async function applyFields(
           ...raw,
           // Die getroffene Entscheidung steht gespeichert, Liste, Suche und Detailseite lesen sie (#2353, #3007; #2584)
           keinBeleg,
-          ...(gutschrift && creditNote
-            ? { gutschrift: erkennungRecord(creditNote) }
-            : hint && ownInvoice
-              ? { eigeneRechnung: erkennungRecord(ownInvoice) }
-              : {}),
+          ...record,
           // Werte „laut Beleg“ für die Markierung im Formular, nicht bei einer Beilage ohne Belegdaten
           ...(keinBeleg ? {} : { [LAUT_BELEG]: lautBelegAus(fields) }),
           [EXTRACTED_AT]: new Date().toISOString(),
@@ -261,17 +234,17 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
       textLinesOf(bytes, sniffed.kind),
     ]);
     const gross = totalsOf(fields.amounts).gross;
-    const ownInvoice = await detectOwnInvoiceFor({
-      parties: partiesOfExtraction(extraction),
+    // Der gedruckte Betrag trägt das Vorzeichen; die ausgelesenen Beträge sind nach `istGutschrift` gedreht
+    const gedruckt = extraction.brutto ? (decimalToCentsGerundet(extraction.brutto)?.cents ?? gross) : gross;
+    const { ownInvoice, creditNote } = await detectBeleg({
       lines,
+      parties: partiesOfExtraction(extraction),
       invoiceNumber: fields.invoiceNumber,
       gross,
+      printedGross: gedruckt,
       currency: fields.currency,
+      issuerName: fields.supplierName,
     });
-    // Der gedruckte Gesamtbetrag trägt das Vorzeichen des Belegs; die Beträge der Auslesung sind nach `istGutschrift`
-    // gedreht und verlieren das gedruckte Minus
-    const gedruckt = extraction.brutto ? (decimalToCentsGerundet(extraction.brutto)?.cents ?? gross) : gross;
-    const creditNote = await detectCreditNoteFor({ lines, gross: gedruckt, issuerName: fields.supplierName });
     await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
     // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
@@ -322,20 +295,16 @@ export async function uploadDocument(
       if (einvoice) {
         const { invoice } = einvoice;
         const lines = await textLinesOf(file.bytes, type.kind);
-        const ownInvoice = await detectOwnInvoiceFor({
-          parties: partiesOfEInvoice(invoice),
+        // Bei einer E-Rechnung ist der Aussteller der Käufer: Er stellt die Gutschrift aus (Typ 389, § 14 Abs. 2 Satz 5 UStG)
+        const { ownInvoice, creditNote } = await detectBeleg({
           lines,
+          parties: partiesOfEInvoice(invoice),
           invoiceNumber: invoice.number,
           gross: invoice.gross,
           currency: invoice.currency,
-        });
-        // Bei einer E-Rechnung ist der Aussteller der Käufer: Er stellt die Gutschrift aus (Typ 389, § 14 Abs. 2 Satz 5 UStG)
-        const creditNote = await detectCreditNoteFor({
-          lines,
           typeCode: invoice.typeCode,
           isCreditNote: invoice.isCreditNote,
           correctsInvoice: (invoice.precedingInvoices?.length ?? 0) > 0,
-          gross: invoice.gross,
           issuerName: invoice.buyer?.name,
         });
         await applyFields(actor, id, fieldsFromEInvoice(invoice), einvoice.source, { ...invoice }, false, ownInvoice, creditNote);
@@ -355,7 +324,10 @@ export async function uploadDocument(
     // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung oder erhaltene Gutschrift lässt sich trotzdem an der
     // Textebene erkennen
     const lines = await pdfTextLines(file.bytes);
-    if (lines) await applyBelegHinweis(actor, id, await detectOwnInvoiceFor({ lines }), await detectCreditNoteFor({ lines }));
+    if (lines) {
+      const { ownInvoice, creditNote } = await detectBeleg({ lines });
+      await applyBelegHinweis(actor, id, ownInvoice, creditNote);
+    }
     return { id, duplicate: false };
   }
 

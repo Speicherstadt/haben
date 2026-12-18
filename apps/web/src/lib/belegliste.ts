@@ -115,8 +115,6 @@ export function betragText(doc: {
 /** Hinweis am Beleg: Vorlagegrundlagen werden über den Dauerbeleg gebucht, nie selbst (#3298) */
 export const VORLAGE_HINWEIS = "Vorlagegrundlage — wird über den Dauerbeleg gebucht.";
 
-<<<<<<< HEAD
-=======
 /** Meldung der Buchungsreife für eine Vorlagegrundlage (#3298, Entscheidung 4) */
 export const VORLAGE_BUCHEN_TEXT = "Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.";
 

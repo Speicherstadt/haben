@@ -6,12 +6,7 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import {
-  alsVorlageAnlegenMoeglich,
-  GUTSCHRIFT_GRUND,
-  istVorlagegrundlage,
-  VORLAGE_NEU_AUSLESEN_TEXT,
-} from "../../../lib/belegliste.ts";
+import { alsVorlageAnlegenMoeglich, GUTSCHRIFT_GRUND, istVorlagegrundlage, VORLAGE_NEU_AUSLESEN_TEXT } from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";

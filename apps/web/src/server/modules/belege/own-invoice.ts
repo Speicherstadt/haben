@@ -115,3 +115,45 @@ export function erkennungRecord(verdict: OwnInvoiceVerdict) {
 
 export { creditNoteHint, ownInvoiceHint };
 export { partiesOfEInvoice, partiesOfExtraction } from "./own-invoice-facts.ts";
+
+export interface BelegErkennungInput {
+  lines?: TextLine[] | null;
+  parties?: StatedParties;
+  invoiceNumber?: string;
+  /** Bruttobetrag aus den ausgelesenen Zeilen, für die eigene Rechnung */
+  gross?: Cents;
+  /** Für die Erkennung der Gutschrift: der gedruckte Gesamtbetrag, nicht der nach `istGutschrift` gedrehte */
+  printedGross?: Cents;
+  currency?: string;
+  typeCode?: string | null;
+  isCreditNote?: boolean;
+  correctsInvoice?: boolean;
+  issuerName?: string | null;
+}
+
+/** Eigene Rechnung und erhaltene Gutschrift in einem Aufruf; den Hinweis am Beleg wählt `belegHinweis` */
+export async function detectBeleg(input: BelegErkennungInput): Promise<{ ownInvoice: OwnInvoiceVerdict; creditNote: OwnInvoiceVerdict }> {
+  const ownInvoice = await detectOwnInvoiceFor(input);
+  const creditNote = await detectCreditNoteFor({
+    lines: input.lines ?? null,
+    typeCode: input.typeCode ?? null,
+    isCreditNote: input.isCreditNote ?? false,
+    correctsInvoice: input.correctsInvoice ?? false,
+    gross: input.printedGross ?? input.gross,
+    issuerName: input.issuerName,
+  });
+  return { ownInvoice, creditNote };
+}
+
+/** Was am Beleg gespeichert wird und welcher Hinweis gilt: Die Gutschrift geht vor, sie trägt ebenso die eigenen Steuerdaten */
+export function belegHinweis(
+  ownInvoice: OwnInvoiceVerdict | null,
+  creditNote: OwnInvoiceVerdict | null,
+): { hint: string | null; record: Record<string, unknown> } {
+  const gutschrift = creditNote ? creditNoteHint(creditNote) : null;
+  const hint = gutschrift ?? (ownInvoice ? ownInvoiceHint(ownInvoice) : null);
+  return {
+    hint,
+    record: gutschrift && creditNote ? { gutschrift: erkennungRecord(creditNote) } : hint && ownInvoice ? { eigeneRechnung: erkennungRecord(ownInvoice) } : {},
+  };
+}
