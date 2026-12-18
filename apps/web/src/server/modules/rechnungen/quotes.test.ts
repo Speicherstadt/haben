@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
   let quotes: typeof import("./quotes.ts");
@@ -102,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
     expect((await quotes.finalizeQuote(actor, second.id)).number).toBe("AN-2026-001");
     const final = await quotes.finalizeQuote(actor, first.id);
     expect(final.number).toBe("AN-2026-002");
-    expect(final.pdf?.subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await pdfOf(final)).subarray(0, 5).toString()).toBe("%PDF-");
     expect(final.buyer).toMatchObject({ name: "Nordwerk Software GmbH" });
     expect(await sql`select 1 from journal_entries`).toHaveLength(0);
     expect(await sql`select 1 from invoice_number_counters`).toHaveLength(0);
@@ -491,5 +492,26 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
       ["optional", 5000, 1000],
     ]);
     expect((await invoices.getQuote(vorlage.id))!.quote).toMatchObject({ status: "draft", issueDate: "2026-10-01", intro: "Wartungspaket" });
+  });
+
+  it("schreibt nur den gespeicherten Stand fest; ändert ein zweiter Tab den Entwurf dazwischen, bleibt er Entwurf", async () => {
+    const created = await invoices.createQuoteDraft(actor, draft());
+    // Tab A speichert 40 Stunden und fragt nach dem Festschreiben; Tab B speichert 80 Stunden, bevor A bestätigt
+    const tabA = await invoices.updateQuoteDraft(actor, created.id, draft());
+    const tabB = await invoices.updateQuoteDraft(actor, created.id, draft({ lines: [line(9500, 1900, 80_000)] }));
+    expect(tabB.version).not.toBe(tabA.version);
+
+    await expect(quotes.finalizeQuote(actor, created.id, tabA.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect((await invoices.getQuote(created.id))!.quote).toMatchObject({ status: "draft", number: null, net: 760_000 });
+
+    const final = await quotes.finalizeQuote(actor, created.id, tabB.version);
+    expect(final).toMatchObject({ status: "final", net: 760_000 });
+  });
+
+  it("Speichern vor dem Festschreiben überschreibt nicht, was ein zweiter Tab gespeichert hat", async () => {
+    const created = await invoices.createQuoteDraft(actor, draft());
+    await invoices.updateQuoteDraft(actor, created.id, draft({ lines: [line(9500, 1900, 80_000)] }));
+    await expect(invoices.updateQuoteDraft(actor, created.id, draft(), created.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect((await invoices.getQuote(created.id))!.quote).toMatchObject({ status: "draft", net: 760_000 });
   });
 });

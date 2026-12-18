@@ -9,28 +9,28 @@ import {
   treatmentIssues,
   type TaxTreatment,
 } from "@haben/core";
+import { land } from "../../../lib/land.ts";
 import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { loadCompany, sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import { sha256 } from "./invoice-finalize.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
-import { TREATMENTS_OF_CATEGORY, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
+import { TREATMENTS_OF_CATEGORY } from "./fremdrechnung-kategorien.ts";
+import { behandlungNachAngaben, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
-import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
-import { cancellationProposal } from "./fremdstorno.ts";
-import { isCancellation } from "./fremdstorno-pruefung.ts";
+import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+import { minderungVorschlag, type MinderungVorschlag } from "./fremdminderung-vorschlag.ts";
+import type { StartInHaben } from "./fremdkorrektur-vor-start.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
 import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
 import { passtZumKaeufer } from "./passt-zum-kaeufer.ts";
@@ -121,6 +121,7 @@ async function assertAdoptable(
       input.taxTreatment,
       input.taxDetails,
       company.kleinunternehmer,
+      land.inland,
       await kleinunternehmerAmLeistungstag(
         company,
         input.taxTreatment,
@@ -128,20 +129,25 @@ async function assertAdoptable(
         tx,
       ),
     ),
-    ...treatmentIssues(input.taxTreatment, {
-      rates: totals.taxes.map((t) => t.rate),
-      sellerUstId: company.ustId,
-      buyerUstId: contact.ustId,
-      buyerCountry: contact.land,
-      buyerPostalCode: contact.plz,
-      foreignPlace: input.taxDetails?.foreignPlace,
-      exemptionReason: input.exemptionReason,
-    }),
+    ...treatmentIssues(
+      input.taxTreatment,
+      {
+        rates: totals.taxes.map((t) => t.rate),
+        sellerUstId: company.ustId,
+        buyerUstId: contact.ustId,
+        buyerCountry: contact.land,
+        buyerPostalCode: contact.plz,
+        buyerVatTerritory: contact.vatTerritory,
+        foreignPlace: input.taxDetails?.foreignPlace,
+        exemptionReason: input.exemptionReason,
+      },
+      land.inland,
+    ),
   ];
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
   await pruefeUmsatzgrenze(
     tx,
-    { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment },
+    { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment, taxDetails: input.taxDetails },
     totals.net,
     company,
     umsatzStand,
@@ -175,7 +181,7 @@ export async function adoptForeignInvoice(
   if (totals.gross <= 0) throw new InvoiceError("Der Gesamtbetrag muss größer als 0 sein.");
 
   try {
-    return await withActor(actor, async (tx) => {
+    return await postForeignInvoice(actor, pdf, async (tx) => {
       const company = await openBooks(tx);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
       if (!contact) throw new InvoiceError("Der Kunde fehlt.");
@@ -201,9 +207,8 @@ export async function adoptForeignInvoice(
         totals,
         lines,
         pdf,
-        pdfSha256: sha256(pdf),
         xml,
-        origin: { externalSource: FREMDSYSTEM, externalId: input.number },
+        origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
         referenzen: {
           buyerOrderReference: input.buyerOrderReference,
           sellerOrderReference: input.sellerOrderReference,
@@ -253,6 +258,8 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
   serviceTo: string | null;
   taxTreatment: TaxTreatment;
   taxes: { rate: number; net: number; tax: number }[];
+  /** Verkauf aus dem Anlagevermögen (#2873); eine E-Rechnung kennt das Kennzeichen nicht, nur die Angaben der REST-API */
+  assetDisposal: boolean;
   /** Kunde in Haben, wenn USt-IdNr. oder Name der Rechnung zu genau einem Kontakt passen */
   contactId: string | null;
   buyerName: string | null;
@@ -262,7 +269,11 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
    * Storno einer übernommenen Rechnung (#1900): die Rechnung, auf die sich die Gutschrift mit BT-25 bezieht, und was schon
    * beim Einlesen gegen die Übernahme spricht (`problem`)
    */
-  cancels: Awaited<ReturnType<typeof cancellationProposal>>;
+  cancels: MinderungVorschlag["cancels"];
+  /** Korrektur einer übernommenen Rechnung (#3108): die Rechnung, die die Datei teilweise mindert, ihr Stand vorher und danach */
+  korrigiert: MinderungVorschlag["korrigiert"];
+  /** Storno oder Korrektur zu einer Rechnung vor dem Start in Haben (#2911), wenn es kein übernommenes Original gibt */
+  vorStart: MinderungVorschlag["vorStart"];
 }
 
 /**
@@ -272,8 +283,9 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
 export async function foreignInvoiceProposal(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   angaben: Record<string, unknown> | null = null,
+  startInHaben?: StartInHaben,
 ): Promise<ForeignInvoiceProposal> {
-  return proposalOfRead(await readForeignFile(file), angaben);
+  return proposalOfRead(await readForeignFile(file), angaben, startInHaben);
 }
 
 /** Die E-Rechnung in der Datei: null ohne, „unlesbar“, wenn sie sich nicht lesen lässt */
@@ -283,13 +295,15 @@ export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mim
   readEInvoice(file).catch(() => "unlesbar" as const);
 
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
-export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null): Promise<ForeignInvoiceProposal> {
-  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
-  const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
-  return mitAngaben(await proposalOfFile(read), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
+export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
+  const gueltig = (angaben && foreignInvoiceAngabenSchema.safeParse(angaben).data) || null;
+  const invoice = read && read !== "unlesbar" ? read.invoice : null;
+  const datei = await proposalOfFile(read, startInHaben);
+  const taxTreatment = invoice ? await behandlungNachAngaben(invoice, datei, gueltig) : datei.taxTreatment;
+  return mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
 }
 
-async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal> {
+async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
     number: "",
@@ -299,10 +313,13 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     serviceTo: null,
     taxTreatment: "regulaer",
     taxes: [],
+    assetDisposal: false,
     contactId: null,
     buyerName: null,
     warnings: [],
     cancels: null,
+    korrigiert: null,
+    vorStart: null,
     ...KEINE_REFERENZEN,
   };
   if (read === "unlesbar") return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
@@ -313,13 +330,8 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
   const sellerUst = invoice.seller.vatId?.replace(/\s/g, "").toUpperCase();
   if (sellerUst && company.ustId && sellerUst !== company.ustId.replace(/\s/g, "").toUpperCase())
     warnings.push(`Die Rechnung nennt die USt-IdNr. ${sellerUst}, in den Firmendaten steht eine andere. Ist es wirklich deine Rechnung?`);
-  const cancelled = isCancellation(invoice) ? await cancellationProposal(invoice) : null;
-  if (isCancellation(invoice) && !cancelled)
-    warnings.push(
-      invoice.precedingInvoices?.length
-        ? `Das ist eine Gutschrift zu ${invoice.precedingInvoices.map((ref) => ref.number).join(", ")}; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht.`
-        : "Das ist eine Gutschrift ohne Bezug auf eine Rechnung (BT-25); Haben übernimmt hier nur Rechnungen und Stornos übernommener Rechnungen.",
-    );
+  const minderung = await minderungVorschlag(invoice, company, startInHaben);
+  if (minderung.warning) warnings.push(minderung.warning);
   if (invoice.currency !== "EUR") warnings.push(`Die Rechnung lautet auf ${invoice.currency}; Haben übernimmt hier nur Rechnungen in Euro.`);
   if (invoice.typeCode === PREPAYMENT) warnings.push(PREPAYMENT_TEXT);
   const taxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
@@ -340,10 +352,13 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     serviceTo: invoice.serviceTo ?? null,
     taxTreatment: await proposedTreatment(invoice, company.kleinunternehmer),
     taxes,
+    assetDisposal: false,
     contactId: matches.length === 1 ? matches[0]!.id : null,
     buyerName,
     warnings,
-    cancels: cancelled,
+    cancels: minderung.cancels,
+    korrigiert: minderung.korrigiert,
+    vorStart: minderung.vorStart,
     ...referenzenDerDatei(invoice),
   };
 }

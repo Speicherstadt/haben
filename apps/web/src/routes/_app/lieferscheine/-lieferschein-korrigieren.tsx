@@ -1,7 +1,8 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -9,6 +10,25 @@ import type { getDeliveryNoteDetail } from "../../../server/functions/delivery-n
 import { cancelDeliveryNoteFn, correctDeliveryNoteFn } from "../../../server/functions/delivery-notes.ts";
 
 export type FinalDeliveryNote = Extract<Awaited<ReturnType<typeof getDeliveryNoteDetail>>, { status: "final" }>;
+
+/**
+ * Hinweis im Entwurf einer Korrektur (#2711), mit und ohne Auftragsbestätigung gleich; `zusatz` sagt, was beim Festschreiben
+ * sonst noch geschieht
+ */
+export function KorrekturHinweis({ replaces, zusatz = "" }: { replaces: { id: string; number: string }; zusatz?: string }) {
+  return (
+    <div className="banner banner-info" role="status">
+      <Icon name="info" />
+      <span>
+        Korrektur zu{" "}
+        <Link to="/lieferscheine/$id" params={{ id: replaces.id }}>
+          Lieferschein {replaces.number}
+        </Link>
+        : Beim Festschreiben ersetzt er ihn{zusatz}.
+      </span>
+    </div>
+  );
+}
 
 /**
  * Storno oder Korrektur eines festgeschriebenen Lieferscheins (#2711); die Korrektur öffnet gleich ihren Entwurf. Zwei
@@ -46,7 +66,7 @@ export function LieferscheinKorrigieren({ data }: { data: FinalDeliveryNote }) {
         danger
         facts={[
           { label: "Nummer", value: data.number ?? "–" },
-          { label: "Kunde", value: data.customer },
+          { label: data.confirmation || data.contactId ? "Kunde" : "Empfänger", value: data.customer },
           { label: "Lieferdatum", value: formatDate(data.deliveryDate) },
         ]}
         onConfirm={onCancel}
@@ -70,7 +90,7 @@ export function LieferscheinKorrigieren({ data }: { data: FinalDeliveryNote }) {
             Korrigieren
           </button>
           <p id="lieferschein-korrektur-hinweis" className="field-hint">
-            Legt einen Entwurf mit denselben Mengen an. Festgeschrieben ersetzt er diesen Lieferschein.
+            Legt einen Entwurf mit denselben {data.confirmation ? "Mengen" : "Positionen"} an. Festgeschrieben ersetzt er diesen Lieferschein.
           </p>
         </div>
       </div>

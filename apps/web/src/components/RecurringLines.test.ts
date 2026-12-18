@@ -17,19 +17,13 @@ function zeile(l: LineState, meldung: (feld: PositionsFeld) => string | undefine
   return renderToStaticMarkup(
     createElement(() =>
       RecurringLineRow({
-        line: l,
-        parsed: parseLine(l, false),
-        nummer: "1",
+        zeile: { line: l, parsed: parseLine(l, false), nummer: "1", meldung, griff: null },
         special: false,
         grossPrices: false,
         amountLabel: "Gesamt netto",
         units: [],
-        meldung,
-        removable,
-        griff: null,
         arbeitskosten: false,
-        update: () => undefined,
-        remove: () => undefined,
+        aktionen: { update: () => undefined, remove: removable ? () => undefined : null },
       }),
     ),
   );
@@ -50,6 +44,12 @@ const meldungZu = (html: string, label: string) => {
 const PREIS = "Einzelpreis netto Position 1 in Euro";
 
 describe("RecurringLineRow", () => {
+  it("zeigt in der Serie den vollen Betrag ohne Rabattfeld", () => {
+    const html = zeile(lineState({ description: "Wartung", detail: "", quantity: 3000, unit: "Std.", unitPrice: 9500, taxRate: 1900 }));
+    expect(html).toMatch(/285,00\s€/);
+    expect(eingabe(html, "Rabatt Position 1, Prozent oder Betrag")).toBe("");
+  });
+
   it("markiert vor dem ersten Speichern nichts", () => {
     const html = render(false);
     expect(html).not.toContain("aria-invalid");

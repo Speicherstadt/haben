@@ -35,7 +35,8 @@ const EUER_SUMMEN = {
   gewinn: { field: "gewinn", text: "Steuerpflichtiger Gewinn / Verlust" },
 } as const satisfies Record<string, ErklaerteZeile>;
 
-type UstBetrag = Exclude<keyof UstErklaerungFigures, "kz48Zeile47Nummern" | "kz43Nr2bis7Vorschrift">;
+/** Beträge der Erklärung; Texte und die Berichtigung nach § 15a (eigener Block, #3144) haben hier keine Zeile */
+type UstBetrag = Exclude<keyof UstErklaerungFigures, "kz48Zeile47Nummern" | "kz48Zeile49Vorschrift" | "kz43Nr2bis7Vorschrift" | "ber15a">;
 
 /**
  * Zeilentexte der Umsatzsteuererklärung. Der Typ bindet die Liste an `UstErklaerungFigures`: eine fehlende oder
@@ -46,13 +47,14 @@ const UST_FELDER: Record<UstBetrag | "abschluss", string> = {
   tax19: "Umsatzsteuer auf Umsätze zu 19 %",
   base7: "Umsätze zu 7 %, Bemessungsgrundlage",
   tax7: "Umsatzsteuer auf Umsätze zu 7 %",
+  base0: "Umsätze zu 0 % nach § 12 Abs. 3 UStG (Photovoltaik), Bemessungsgrundlage",
   kz41: "Steuerfreie innergemeinschaftliche Lieferungen (Kz 41)",
   kz43: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (Kz 43)",
   kz43Nr2bis7: "Darin Umsätze nach § 4 Nr. 2 bis 7 UStG (eigene Zeile der Erklärung)",
   kz21: "Nicht steuerbare Leistungen, Ort im EU-Ausland (Kz 21)",
   kz45: "Nicht steuerbare Umsätze Drittland (Kz 45)",
   kz60: "Umsätze, für die der Leistungsempfänger die Steuer nach § 13b Abs. 5 UStG schuldet (Kz 209)",
-  kz50: "Minderung der Bemessungsgrundlage bei Forderungsausfall, in den Umsätzen zu 19 und 7 % enthalten (Kz 650)",
+  kz50: "Minderung der Bemessungsgrundlage bei Forderungsausfall, in den Umsätzen zu 19, 7 und 0 % enthalten (Kz 650)",
   kz46: "§-13b-Leistungen aus dem EU-Ausland, Bemessung (Kz 46)",
   kz47: "Steuer aus §-13b-Leistungen aus dem EU-Ausland (Kz 47)",
   kz84: "§-13b-Leistungen aus dem Drittland und Bauleistungen im Inland, Bemessung (Kz 84)",
@@ -61,8 +63,9 @@ const UST_FELDER: Record<UstBetrag | "abschluss", string> = {
   tax89: "Steuer aus innergemeinschaftlichen Erwerben zu 19 % (Kz 89)",
   kz93: "Innergemeinschaftliche Erwerbe zu 7 %, Bemessung (Kz 93)",
   tax93: "Steuer aus innergemeinschaftlichen Erwerben zu 7 % (Kz 93)",
-  kz48Zeile46: "Steuerfreie Umsätze ohne Vorsteuerabzug, Zeile 46: Vermietung (§ 4 Nr. 12 UStG)",
-  kz48Zeile47: "Steuerfreie Umsätze ohne Vorsteuerabzug, Zeile 47: übrige (§ 4 UStG)",
+  kz48Zeile46: "Steuerfreie Umsätze ohne Vorsteuerabzug, Vermietung (§ 4 Nr. 12 UStG, Kz 286)",
+  kz48Zeile47: "Steuerfreie Umsätze ohne Vorsteuerabzug, übrige außerhalb des Gesamtumsatzes (Kz 287)",
+  kz48Zeile49: "Steuerfreie Umsätze ohne Vorsteuerabzug, zum Gesamtumsatz gehörend (Kz 240)",
   vorsteuer: "Abziehbare Vorsteuer aus Rechnungen (Kz 66)",
   kz61: "Vorsteuer aus innergemeinschaftlichem Erwerb (Kz 61)",
   kz62: "Entstandene Einfuhrumsatzsteuer (Kz 62)",
@@ -77,6 +80,7 @@ const UST_REIHENFOLGE = [
   "tax19",
   "base7",
   "tax7",
+  "base0",
   "kz41",
   "kz43",
   "kz43Nr2bis7",
@@ -94,6 +98,7 @@ const UST_REIHENFOLGE = [
   "tax93",
   "kz48Zeile46",
   "kz48Zeile47",
+  "kz48Zeile49",
   "vorsteuer",
   "kz61",
   "kz62",

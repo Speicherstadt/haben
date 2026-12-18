@@ -38,6 +38,7 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       erechnung: ${{ steps.filter.outputs.erechnung }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      migrationen: ${{ steps.filter.outputs.migrationen }}
       bild: ${{ steps.filter.outputs.bild }}
       sso: ${{ steps.filter.outputs.sso }}
       webkit: ${{ steps.filter.outputs.webkit }}
@@ -68,15 +69,27 @@ jobs:
           other="$(grep -Ev '\.md$|^docs/|^LICENSE$' <<< "$changed" || true)"
           # Gelöscht oder verschoben zählt als Code: normen.test.ts verlangt die Seiten aus scripts/jahreswerte/normen.json
           deleted="$(git diff --no-renames --diff-filter=D --name-only "$base" HEAD)"
-          if [ -n "$changed" ] && [ -z "$other" ] && [ -z "$deleted" ]; then code=false; else code=true; fi
+          # Jede Datei in drizzle/ zählt, auch Markdown und Namen, die Git in der Textausgabe in Anführungszeichen setzt.
+          if git diff --quiet "$base" HEAD -- apps/web/drizzle/; then drizzle=false; else drizzle=true; fi
+          if [ -n "$changed" ] && [ -z "$other" ] && [ -z "$deleted" ] && [ "$drizzle" = false ]; then
+            code=false
+          else
+            code=true
+          fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           # Ob etwas die E-Rechnung (Jobs kosit, zugferd) oder die Images und Migrationen der Nutzer (backup, db-upgrade)
           # ändern kann; dazu immer die Abhängigkeiten und dieser Workflow (Versionen der Prüfer)
           always='^(bun\.lock|package\.json|\.github/workflows/ci\.yml)$'
           if grep -Eq "^packages/(dokumente|core)/|$always" <<< "$changed"; then erechnung=true; else erechnung=false; fi
-          if grep -Eq "^deploy/|^apps/web/drizzle/|$always" <<< "$changed"; then deploy=true; else deploy=false; fi
+          if [ "$drizzle" = true ] || grep -Eq "^deploy/|$always" <<< "$changed"; then deploy=true; else deploy=false; fi
           echo "erechnung=$erechnung" >> "$GITHUB_OUTPUT"
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          # schema.ts bezieht unter anderem die Vorgaben für Zahlungspläne aus @haben/core.
+          if [ "$drizzle" = true ] || grep -Eq "^packages/core/|^apps/web/(drizzle\.config\.ts$|src/server/(db/|test-db-vorlage\.ts$)|package\.json$)|^scripts/migrationen/|$always" <<< "$changed"; then
+            echo migrationen=true >> "$GITHUB_OUTPUT"
+          else
+            echo migrationen=false >> "$GITHUB_OUTPUT"
+          fi
           # container, dev-compose, e2e-sso und e2e-webkit im Pull Request nur bei passenden Änderungen; auf main laufen
           # container, dev-compose und e2e-sso immer (Ausgabe leer), e2e-webkit nachts und vor jedem Release in ci-voll.yml
           if [ "${EREIGNIS:-}" != push ]; then
@@ -145,7 +158,20 @@ jobs:
         run: docker exec ${{ job.services.postgres.id }} psql -U haben -d haben_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # Ubuntu-Mirror fallen auf den Runnern zeitweise aus („Could not wait for server fd“): apt versucht es mehrmals
       - run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
-      # pdftoppm wandelt PDFs für einen selbst betriebenen KI-Dienst in Seitenbilder (wie im Image)
+      - name: PDF-Funktionen ohne Poppler
+        if: matrix.teil == 1
+        env:
+          TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
+        run: |
+          werkzeuge=$(mktemp -d)
+          ln -s "$(command -v bun)" "$werkzeuge/bun"
+          PATH="$werkzeuge" bun --bun vitest run --maxWorkers=2 \
+            belege/belegseiten belege/vorschaubild belege/pdf- textebene/ belege/extraction-openai.test.ts \
+            stammdaten/briefpapier-datei.test.ts stammdaten/layout-pdf.test.ts stammdaten/layouts.test.ts \
+            stammdaten/schriften.test.ts stammdaten/letterhead.test.ts belege/own-invoice.test.ts \
+            archiv/wiso-pdf-text.test.ts archiv/wiso-assets.test.ts archiv/wiso-contacts.test.ts server/functions/search-volltext.test.ts \
+            server/pdf-leser.test.ts stammdaten/layout-pruefung.test.ts rechnungen/fremdrechnung-postfach.test.ts
+      # Unabhängige Prüfungen der erzeugten PDFs
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: echo "TEST_START=$(date +%s)" >> "$GITHUB_ENV"
       # Jeder Worker von Vitest klont seine Datenbank einmal aus der Vorlage und leert sie zwischen Dateien per DELETE (apps/web/src/server/test-db.ts)
@@ -185,6 +211,9 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -193,6 +222,20 @@ jobs:
         run: bun --bun vitest run apps/web/src/server/db/trigger-inventory.pruefsumme.test.ts
         env:
           TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
+
+      # Der Job gehört zum geforderten Check „test“. Bei einem PR ist HEAD der getestete Merge-Commit.
+      - name: Migrationskette, Neuinstallation und Update mit Bestand
+        if: needs.changes.outputs.migrationen != 'false'
+        env:
+          TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
+          BASIS: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || 'HEAD^1' }}
+        run: |
+          set -euo pipefail
+          if [ "$BASIS" = 0000000000000000000000000000000000000000 ]; then BASIS=HEAD^1; fi
+          if ! git rev-parse --verify --quiet --end-of-options "$BASIS^{commit}" >/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASIS"
+          fi
+          bun run db:check-migrations "$BASIS"
 
   # Ein Ergebnis für die Regeln auf main (geforderter Check „test“), egal in wie viele Teile die Tests zerfallen.
   # always() auch nach einem Abbruch, damit ein abgebrochener Pull-Request-Lauf nicht als übersprungen = grün zählt;
@@ -228,8 +271,8 @@ jobs:
             echo "::notice::$image fehlt, E2E ohne CI-Image"
           fi
 
-  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch, sichert den Abzug samt Build-Artefakt und
-  # nutzt die drei übrigen Worker parallel für kurze unabhängige Durchläufe (e2e/durchlaeufe.ts, TEILE.vorlauf).
+  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch und sichert den Abzug samt Build-Artefakt, sonst
+  # nichts (e2e/durchlaeufe.ts, TEILE).
   e2e-vorlauf:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -245,7 +288,6 @@ jobs:
           POSTGRES_USER: haben
           POSTGRES_PASSWORD: haben
           POSTGRES_DB: haben_e2e
-          POSTGRES_INITDB_ARGS: "--set=max_connections=400"
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U haben -d haben_e2e"
@@ -281,14 +323,14 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: bun run build
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Ende-zu-Ende-Tests, Teil vorlauf
         run: bun run e2e
         env:
           E2E_TEIL: vorlauf
+          # Grenze der Dauer je Projekt (e2e/dauern.ts)
+          E2E_DAUER_PRUEFEN: "1"
           E2E_ABZUG_EXPORT: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
@@ -317,7 +359,7 @@ jobs:
             apps/web/playwright-report
           if-no-files-found: ignore
 
-  # Vier unabhängige E2E-Teile parallel zum Vorlauf: belege-steuern, rechnungen, gmbh und importe (e2e/durchlaeufe.ts)
+  # Unabhängige E2E-Teile parallel zum Vorlauf (e2e/durchlaeufe.ts, TEILE)
   e2e-teil:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -331,7 +373,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [belege-steuern, rechnungen, gmbh, importe]
+        teil: [belege-steuern, rechnungen, gmbh, importe, abrufe]
     services:
       postgres:
         image: postgres:19
@@ -350,7 +392,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      # Ab hier bis zu poppler-utils nur ohne CI-Image: Bun, Chromium, Systembibliotheken und pdftotext bringt es mit
+      # Bun, Chromium und Systembibliotheken bringt das CI-Image mit
       - if: env.CI_IMAGE == ''
         uses: oven-sh/setup-bun@v2
         with:
@@ -381,9 +423,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      # pdftotext prüft beim Hochladen eines eigenen Layouts die Pflichtangaben (wie im Image)
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: bun run build
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       # Vier Worker (playwright.config.ts), so viele Kerne hat der Runner
@@ -391,6 +430,8 @@ jobs:
         run: bun run e2e
         env:
           E2E_TEIL: ${{ matrix.teil }}
+          # Grenze der Dauer je Projekt (e2e/dauern.ts)
+          E2E_DAUER_PRUEFEN: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           # Der gebaute Server statt des Entwicklungsservers
@@ -466,8 +507,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - uses: actions/download-artifact@v8
         with:
           name: e2e-abzug
@@ -477,6 +516,8 @@ jobs:
         run: bun run e2e
         env:
           E2E_TEIL: ${{ matrix.teil }}
+          # Grenze der Dauer je Projekt (e2e/dauern.ts)
+          E2E_DAUER_PRUEFEN: "1"
           E2E_ABZUG: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
@@ -623,8 +664,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - uses: actions/download-artifact@v8
         with:
           name: e2e-abzug
@@ -804,8 +843,19 @@ jobs:
           HABEN_INSTANZEN: ${{ runner.temp }}/haben
         run: |
           set -x
-          docker tag haben:ci tristanteu/haben:latest
-          bun deploy/instanzen/haben-instanzen.ts neu firma1 firma1.haben.test
+          # Feste Version (#3206): Das Image dieses Laufs und db/backup von latest tragen lokal den Tag aus
+          # package.json; neu lädt mit pull --policy missing nur, was fehlt, und nimmt so diese Images. latest zeigt
+          # auf ein anderes Image: up -d von Hand muss trotzdem die eingetragene Version starten
+          version="$(jq -r .version package.json)"
+          docker tag haben:ci "tristanteu/haben:$version"
+          for i in db backup; do docker pull -q "tristanteu/haben-$i:latest"; docker tag "tristanteu/haben-$i:latest" "tristanteu/haben-$i:$version"; done
+          docker tag haben-firmenportal:ci tristanteu/haben:latest
+          bun deploy/instanzen/haben-instanzen.ts neu firma1 firma1.haben.test --version "$version"
+          bilder="$(cd "$HABEN_INSTANZEN/firma1" && docker compose --profile '*' config --images)"
+          test -z "$(echo "$bilder" | grep -E ':latest$|^caddy:2$')"
+          echo "$bilder" | grep -qx "tristanteu/haben:$version"
+          (cd "$HABEN_INSTANZEN/firma1" && docker compose up -d)
+          test "$(docker inspect -f '{{.Image}}' "$(cd "$HABEN_INSTANZEN/firma1" && docker compose ps -q app)")" = "$(docker image inspect -f '{{.Id}}' haben:ci)"
           # Die zweite Instanz baut den gemeinsamen Caddy nicht neu auf (#1013): derselbe Container, und er antwortet für
           # firma1 durchgehend. Ohne Zertifikat leitet er HTTP auf HTTPS um (308); 000 hieße: keine Verbindung.
           # `|| true`: Die Schleife erbt `bash -e`; ohne es beendet ein einziger Timeout sie still, und `kill` scheitert,
@@ -813,7 +863,7 @@ jobs:
           caddy_id="$(cd "$HABEN_INSTANZEN/proxy" && docker compose ps -q caddy)"
           (set +x; while :; do curl -s -o /dev/null -m 2 -w '%{http_code}\n' -H 'Host: firma1.haben.test' http://127.0.0.1/ || true; sleep 0.1; done) > "$RUNNER_TEMP/antworten.txt" &
           schleife=$!
-          bun deploy/instanzen/haben-instanzen.ts neu firma2 firma2.haben.test
+          bun deploy/instanzen/haben-instanzen.ts neu firma2 firma2.haben.test --version "$version"
           kill "$schleife"
           test "$(cd "$HABEN_INSTANZEN/proxy" && docker compose ps -q caddy)" = "$caddy_id"
           test "$(grep -c . "$RUNNER_TEMP/antworten.txt")" -gt 10

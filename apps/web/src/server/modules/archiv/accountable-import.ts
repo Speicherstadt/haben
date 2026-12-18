@@ -8,6 +8,7 @@ import { assertNoDatevOverlap } from "./archive.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 import { categoryRow, documentBlocker, externalId, mimeTypeOf, paymentOf, receiptFilename } from "./accountable-mapping.ts";
 import { type AccountableAnalysis, AccountableError, cancelled, OPEN_ITEM_LIMIT, type AccountableUpload } from "./accountable-state.ts";
+import { jahrDesTages } from "../stammdaten/index.ts";
 
 /*
  * Der Lauf selbst: Export ins Archiv, Buchungen als Archivbelege mit ihrer Datei.
@@ -174,13 +175,13 @@ async function storeExportArchive(tx: Tx, importId: string, upload: AccountableU
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.archive.datev'))`);
     await assertNoDatevOverlap(tx, upload.filename, from, to);
   }
-  await storeFile(upload.bytes);
+  await storeFile(upload.bytes, tx);
   const warnings = [...upload.export.stack.warnings, ...upload.export.warnings];
   const [row] = await tx
     .insert(schema.archiveFiles)
     .values({
       kind: "datev",
-      year: header.fiscalYearStart ? Number(header.fiscalYearStart.slice(0, 4)) : null,
+      year: header.fiscalYearStart ? await jahrDesTages(header.fiscalYearStart, tx) : null,
       filename: upload.filename.slice(0, 200),
       sha256,
       mimeType: "application/zip",
@@ -208,7 +209,7 @@ async function importArchiveVoucher(
 ): Promise<boolean> {
   const key = externalId(voucher);
   // Die Datei liegt unter ihrem Hash; das Schreiben hängt nicht an der Transaktion, das Einfügen schon
-  const sha256 = receipt ? await storeFile(receipt.bytes) : null;
+  const sha256 = receipt ? await storeFile(receipt.bytes, tx) : null;
   const [known] = await tx.select({ id: schema.lexofficeVouchers.id }).from(schema.lexofficeVouchers).where(eq(schema.lexofficeVouchers.lexofficeId, key));
   if (known) return false;
   const [row] = await tx

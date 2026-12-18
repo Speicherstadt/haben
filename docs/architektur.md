@@ -68,7 +68,13 @@ Hier steht, wofür jedes Paket und jedes Modul zuständig ist und wo seine Grenz
 
 Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-security`, `@speicherstadt/auth-baseline` (Mindestwerte der Anmeldung), `@speicherstadt/mail` (TLS-Pflicht für SMTP und IMAP) und `@speicherstadt/mcp` (MCP-Endpunkt mit `Origin`-Prüfung).
 
-**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Regeln an genau einer Stelle: `apps/web/src/lib/land.ts` exportiert `land: Land` (Typ `Land` und Standard `LAND_DE` in `packages/core/src/laenderpaket.ts`). In Haben entspricht `land` dem Standard `LAND_DE`; der Fork überschreibt dort die gewünschten Felder über `{ ...LAND_DE, ... }` aus seinem Länderpaket. Bisher geht das für das Kilometergeld der Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)); jede weitere Nahtstelle kommt als Feld in `Land` dazu.
+**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Vorgaben an genau einer Stelle: `apps/web/src/lib/land.ts` exportiert `land: Land` (Typ `Land` und Standard `LAND_DE` in `packages/core/src/laenderpaket.ts`). In Haben ist das `LAND_DE`; der Fork überschreibt dort Felder über `{ ...LAND_DE, ... }`. Österreichische Werte und Regeln liegen nur in Haben AT.
+
+- `inland`: Ländercode der Installation ([ISO 3166-1](https://www.iso.org/iso-3166-country-codes.html)). Mit ihm vergleichen die Prüfungen der Ausgangsbelege Kundenland und Leistungsort (`treatmentIssues`, `outgoingTaxIssues` verlangen ihn), die Shop-Anbindung das Land der Store-Gesellschaft. Er ist die Vorgabe für neue Kontakte (Formular, REST) und Lieferanschriften und das Ausstellerland (BT-40) neuer Belege; die E-Rechnung prüft gegen dieses Ausstellerland, und eine Anschrift dort bekommt keine Länderzeile. Festgeschriebene Belege behalten ihr Land. CSV- und DATEV-Import und der SQL-Default von `contacts.land` bleiben bei `DE`.
+- `firmenPlz` und `eigeneUstId`: Format der PLZ beider Firmenanschriften und der eigenen USt-IdNr. für Formular und Server ([Firmendaten](einrichtung.md#firmendaten)).
+- `kilometergeld`: Vorgaben für Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)).
+
+Die Regeln zur USt-IdNr. des Kunden, zu § 19 und § 13b UStG gehören nicht zu `Land`.
 
 ### apps/elster-helfer
 
@@ -87,7 +93,7 @@ Das Firmenportal über den Instanzen der eigenen Firmen (#504), ein eigener Cont
 | `src/components/` | React-Komponenten, die mehrere Seiten nutzen |
 | `src/server/functions/` | Server Functions je Bereich: `authMiddleware`, Eingaben mit Zod prüfen, Modul aufrufen. Keine Fachlogik |
 | `src/server/modules/<name>/` | Dienste je Fachbereich, jeweils mit öffentlicher `index.ts` (siehe [Module im Server](#module-im-server)) |
-| `src/server/*.ts` | Gemeinsame Infrastruktur ohne Fachlogik (Anmeldung, Rollen, Middleware, Verschlüsselung, Dateiablage, Umgebung, Fehler, Log); dazu `scheduler.ts`, der die Hintergrundarbeit der Module zusammensetzt |
+| `src/server/*.ts` | Gemeinsame Infrastruktur ohne Fachlogik (Anmeldung, Rollen, Middleware, Verschlüsselung, Dateiablage, PDF-Leser, Umgebung, Fehler, Log); dazu `scheduler.ts`, der die Hintergrundarbeit der Module zusammensetzt |
 | `src/server/db/` | Drizzle-Schema (`schema.ts`, `auth-schema.ts`), Verbindung, `withActor` für das Audit-Log, Migrationsskript |
 | `apps/web/drizzle/` | SQL-Migrationen; Trigger und Funktionen stehen in eigenen Dateien (`0001_festschreibung.sql`, `*_trigger.sql`) |
 | `src/styles/`, `styles.css` | Globales und seitenbezogenes Stylesheet; Farben als CSS-Variablen, Themes per `[data-theme]` und `[data-mode]`. Klassen, die mehr als eine Seite nutzt, gehören ins globale |
@@ -101,13 +107,15 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | --- | --- |
 | `zugang` | Zugänge anderer Personen: Einladungen, Links für ein neues Passwort, Konten mit Rolle sperren und entfernen |
 | `eigene-seiten` | Eigene Menüeinträge, die eine Seite außerhalb von Haben zeigen, mit Prüfung der Adresse |
+| `abrufprotokoll` | Verlauf der Abrufe von Banken und Zahlungsdienstleistern, Stores, Marktplätzen und Wechselkursen: je Lauf eine Zeile, nur anhängbar (#2874) |
 | `stammdaten` | Firmendaten mit Versteuerung und Kleinunternehmer je Jahr, Kontakte, Artikel, Einheiten, SEPA-Mandate, Bestätigung von USt-IdNrn. beim BZSt |
 | `eigene-konten` | Eigene Sachkonten, die wie ihre Elternkategorie zählen (#270) |
 | `kostenstellen` | Eigene Kostenstellen für KOST1 und KOST2 (#313) |
 | `elster` | Zugang, Zertifikat und PIN, Sendesperre und Protokoll jeder Übermittlung (ELSTER-Gateway, siehe [unten](#elster-gateway)) |
-| `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen und der Befehl `haben status` im Image; schreibt keine Tabellen |
+| `betrieb` | Stand für Betreiber: Version, ERiC, Backup, Speicherplatz, Verlauf der Versionen und die Befehle `haben status` und `haben eric pruefen` im Image; schreibt keine Tabellen |
 | `mail` | Versand über SMTP oder Microsoft Graph mit Protokoll und Vorlagen |
 | `buchhaltung` | Hauptbuch (`ledger`, einziger Schreiber des Journals), Gegenbuchungen, Anlagenverzeichnis und AfA, Pauschalen, manuelle Buchungen und Eröffnungen |
+| `textebene` | PDF-Text für die Suche in Belegen, Fremdrechnungen und dem Umzugsarchiv auslesen und nachtragen |
 | `rechnungen` | Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen, Anhänge, Nummernkreise, E-Rechnung und Versand; dazu lesend der Zahlungsstand einer Rechnung |
 | `ablage` | Festgeschriebene Rechnungen an ein Dokumentenarchiv übertragen |
 | `leistungen` | Abrechenbare Zeiteinträge je Kunde und ihre Abrechnung als Rechnung |
@@ -133,6 +141,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `zahlungsdienstleister` | Abruf der übrigen Zahlungsdienstleister über ihre API, gemeinsam für alle Anbieter (#1729) |
 | `mcp` | Endpunkt für KI-Assistenten und API-Tokens mit Rechten |
 | `api` | REST-API unter `/api/v1` |
+| `webhooks` | Ausgehende Webhooks: Outbox in der Transaktion der Aktion (`melden`), signierte Zustellung mit Wiederholungen, Protokoll; unterste Schicht, jedes Fachmodul darf melden |
 
 <a id="prüfung-der-modulgrenzen"></a>Die Prüfung der Modulgrenzen (`scripts/modulgrenzen/`) läuft mit `bun run lint` und löst jeden relativen Import auf, auch `export … from`, `import()` und Typimporte:
 
@@ -147,7 +156,9 @@ Braucht ein Modul etwas von einem Modul über sich, gehört der Code woanders hi
 
 ## Firmendaten und Steuerstatus
 
-`company.firmendaten_gespeichert_at` setzt ausschließlich `saveCompany` bei jeder bewussten Speicherung, mit der Datenbankzeit. Verwaltungsupdates lassen die Kennzeichnung stehen. `kleinunternehmerStand` erkennt eine technische Erstanlage am leeren Marker; `loadCompany(tx)` behält den Akteur des Aufrufers. Nur bei alten Snapshots ohne Marker dienen Akteur und leerer Name zum Erkennen der damaligen technischen Vorgabe. Bewusst bestätigte Regelbesteuerung, bereits verwendete Vorgaben, benannte Altprofile und echte spätere Steuerwechsel bleiben erhalten.
+`saveCompany` setzt bei jeder bewussten Speicherung `company.firmendaten_gespeichert_at` auf die Datenbankzeit. Verwaltungsupdates lassen den Wert stehen. Die technische Erstanlage ohne Bestätigung zählt erst, wenn die Firma schon vor der Einrichtung unter der Vorgabe gebucht, festgeschrieben oder gemeldet hat. Nur beim Übernehmen alter Protokolleinträge ohne diese Spalte dienen Akteur und leerer Name zum Erkennen der Vorgabe.
+
+Der Trigger auf `company` hält den ersten Stand und jeden Wechsel in `kleinunternehmer_changes` fest. Eine Berichtigung hängt er mit dem angegebenen Tag an. `kleinunternehmerStand` liest die Zeilen in Kettenfolge. Hat die Firma die Vorgabe vor der Einrichtung nie genutzt, zählt eine unbestätigte Neuanlage nach dem Löschen (`reset`) nur für die strengere Sperre der Datenbank. Was im betroffenen Zeitraum festgehalten ist, prüfen App und Trigger mit `haben_regelbesteuerung_festgehalten`.
 
 ## Datenmodell
 
@@ -168,10 +179,10 @@ Braucht ein Modul etwas von einem Modul über sich, gehört der Code woanders hi
     - Firmendaten, Kunde, Positionen, Beträge, umsatzsteuerliche Behandlung und Pflichtfelder des E-Rechnungsformats prüfen (`finalizeIssues`, dieselbe Prüfung wie in der Oberfläche),
     - den Nummernkreis sperren und die nächste Nummer nur lesen (`peekNumber`, Advisory Lock je Kreis: Jahr, durchlaufend oder je Kunde),
     - bei einer Korrektur die Steuer aus dem Gesamtstand neu rechnen (`correctionRecalculation`, #2079),
-    - PDF und XML erzeugen, bei Leistungseinträgen dazu den Stundennachweis; bis hierhin ist nichts mit Audit-Eintrag geschrieben, die Hash-Kette also frei,
-    - Zähler auf die Nummer setzen (`takeNumber`, ab hier ist die Kette gesperrt), Anhänge speichern, Rechnung mit Summen, PDF, XML, SHA-256 und `locked_at` auf `final` setzen,
+    - PDF und XML erzeugen, bei Leistungseinträgen dazu den Stundennachweis, das PDF im Dokumentenspeicher ablegen (`storeGeneratedPdf`, siehe [Dateiablage](#dateiablage)); bis hierhin ist nichts mit Audit-Eintrag geschrieben, die Hash-Kette also frei,
+    - Zähler auf die Nummer setzen (`takeNumber`, ab hier ist die Kette gesperrt), Anhänge speichern, Rechnung mit Summen, SHA-256 des PDF, XML und `locked_at` auf `final` setzen,
     - über `ledger.post` buchen und festschreiben; der Trigger prüft Soll = Haben.
-4. Schlägt ein Schritt fehl, wird alles zurückgerollt. Die Nummer ist dann nicht verbraucht; der Nummernkreis bleibt lückenlos.
+4. Schlägt ein Schritt fehl, wird alles zurückgerollt. Die Nummer ist dann nicht verbraucht; der Nummernkreis bleibt lückenlos. Ein schon abgelegtes PDF bleibt ohne Verweis im Speicher liegen.
 
 Daneben:
 
@@ -192,11 +203,17 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
 - **Transaktion ausdrücklich weitergeben.** Lesefunktionen nehmen eine Verbindung an (`q: Db | Tx = db`, etwa `loadCompany(tx)`, `getInvoice(id, tx)`, `finalizeIssues(id, tx)`), Schreibfunktionen gibt es auch ohne eigene Transaktion (`insertDraft(tx, …)`). `withActor` öffnet immer eine neue Transaktion und tritt keiner offenen bei. Ein stilles Beitreten hätte die ELSTER-Sendesperre geändert: `underSendLock` im ELSTER-Gateway hält eine Transaktion nur für die Sperre, protokolliert wird bewusst auf anderen Verbindungen, damit ein späterer Fehler das Protokoll einer Echtübermittlung nicht zurückrollt.
 - **Ein Anwendungsfall, eine Transaktion.** Storno (Entwurf und Festschreiben) und Angebot zu Rechnung (Entwurf und Verknüpfung) laufen in einer Transaktion. Die Abschlagsrechnungen einer Schlussrechnung prüft Haben in der Transaktion, die den Entwurf speichert. Firmendaten speichert `saveCompany` in `auswertungen/settings-guard.ts` mit Prüfung der Sperren in derselben Transaktion; die Server Function ruft nur noch das auf.
 - **Reihenfolge der Sperren.** Immer Zeilen (`FOR UPDATE`, bei Rechnungen das Original vor einer Korrektur oder einem Storno), dann Nummernkreis, dann Hash-Kette, die mit dem ersten Audit-Eintrag kommt. Die Trigger aus `0065` nehmen sie in derselben Anweisung wie der Audit-Eintrag, die Reihenfolge bleibt also gleich. Wer Zeilen mit einem Fremdschlüssel auf eine Zeile anlegt, die er danach sperrt, sperrt sie vorher (siehe `cancelInvoice`), sonst verklemmen sich zwei gleichzeitige Aufrufe.
+    - Ist eine Kontosperre nötig, kommt sie zuerst. Dann sperrt Haben die betroffenen Umsätze nach ID (`lockTransactions` beim Zuordnen und Aufheben, `lockImportObservations` beim Import). Dazu gehören auch Umsätze, die sonst erst ein Fremdschlüssel oder der Trigger `allocations_check` beim Commit sperrt.
+    - Vor dem ersten Schreiben sperrt Haben die betroffenen Belege und Rechnungen. Bei mehreren solchen Zielen sperrt `lockPaymentTargets` zuerst die Belege, dann mit `lockInvoices` die Anzahlungen (auch die einer Schlussrechnung), die übrigen Bezugsrechnungen und Ziele ohne `correctsId` und zuletzt die darauf verweisenden Korrekturen und Stornos, jeweils nach ID. Die Rückgewährregel einer Korrektur ändert diese Reihenfolge nicht. Das gilt auch beim Aufheben. Bei einer Zahlung von Hand kommt die Zielsperre schon vor dem Anlegen des Umsatzes.
+    - Kann eine spätere Rechnungszahlung die IBAN eines Kunden ergänzen, sperrt Haben nach den Rechnungen auch die betroffenen Kontakte nach ID (`FOR NO KEY UPDATE`).
+    - Bei Aufteilungen und ihrer Aufhebung folgen die Umsatzsteuer-Voranmeldungen, die Darlehen und die ursprünglichen Überzahlungen, jeweils nach ID. Beim Buchen sperrt Haben danach bei Bedarf die Lohnzahlungen (`haben.lohnzahlung`) und zuletzt die Steuerrückstellung (`haben.steuerrueckstellung`), noch vor dem ersten Teil. Haben bucht die Teile in Eingabereihenfolge und ermittelt offene Beträge erst beim jeweiligen Teil.
+    - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
+- **Webhooks.** `melden` nimmt die Hash-Kette, bevor es die Webhooks sperrt, auch wenn die Aktion noch nichts Protokolliertes geschrieben hat. Deshalb nimmt auch das Löschen eines Webhooks die Kette vor seiner Zeile.
 
 ### Bankumsatz zuordnen
 
 1. `allocateTransaction` → `allocate` in `server/modules/bank/allocation.ts`, in einer Transaktion mit `withActor`.
-2. Der Umsatz wird mit `FOR UPDATE` gesperrt; Vorzeichen und offener Betrag werden geprüft, ebenso der offene Betrag der Rechnung bzw. des Belegs.
+2. Unter den Sperren prüft Haben Vorzeichen und offenen Betrag des Umsatzes sowie den offenen Betrag der Rechnung oder des Belegs.
 3. Haben liest die Firmendaten in der Transaktion (`openBooks`), bildet den Buchungssatz mit `@haben/core` (`invoicePaymentPosting`, `documentPaymentPosting` oder `directPosting`), legt die Zuordnung an und bucht über `ledger.post` auf den Buchungstag des Umsatzes.
 4. Der Trigger auf `allocations` prüft noch einmal, dass die Summe der Zuordnungen den Umsatz nicht übersteigt. Bei einem Zahlungseingang merkt sich Haben die IBAN des Kunden, falls noch keine hinterlegt ist.
 
@@ -204,20 +221,35 @@ Aufheben legt eine Gegenzeile und eine Gegenbuchung an, statt etwas zu löschen.
 
 ## Dateiablage
 
-Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal und Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
+Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Bescheide aus dem Postfach, zusätzliche Anhänge von Rechnungen und Angeboten samt Standardanhängen, Übermittlungsprotokolle vermerkter Voranmeldungen, Protokolle aus dem SV-Meldeportal, Ausgangsrechnungen zum Übernehmen (aus dem Postfach oder der REST-API) und die PDFs der erzeugten Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung) liegen im Dateisystem unter `DOCUMENTS_DIR` (Standard `data/belege`, im Container ein Volume), adressiert über ihren SHA-256: `<DOCUMENTS_DIR>/ab/abcdef…`. Daraus folgt:
 
 - Dieselbe Datei wird nur einmal abgelegt; ein zweites Hochladen findet den vorhandenen Beleg.
-- Gelöscht wird eine Datei erst, wenn kein Datensatz sie mehr nutzt (`fileInUse` in `server/db/file-in-use.ts`), etwa beim Löschen eines ungebuchten Belegs oder eines Anhangs im Rechnungsentwurf.
+- Beim Löschen eines Belegs oder Anhangs entfernt `removeFiles` (`server/datei-entfernen.ts`) die Datei erst nach dem Commit, wenn sie weiterhin ungenutzt ist.
+- Vor jeder Löschung wartet `lockFileRemoval` auf beide Arten von Schreibern. Erzeugte PDFs und Anhänge sperren ihren Hash. Uploads und Importe halten mit `storeFile(bytes, tx)` bis zum Commit eine gemeinsame Sperre für beliebig viele Dateien.
 - Geschrieben wird atomar über eine temporäre Datei und `rename`, mit Dateirechten 0640.
 - Beim Lesen prüft Haben den Hash. Eine veränderte Datei fällt sofort auf („beschädigt“).
 - Einmal am Tag prüft der Scheduler jede Datei, auf die ein Datensatz verweist, gestreamt und nacheinander (`modules/auswertungen/file-integrity.ts` über `pruefenAlle` des GoBD-Kerns); das Ergebnis steht in `file_checks`. Welche Spalten auf Dateien verweisen, steht einmal in `FILE_REFERENCES` (`server/db/file-in-use.ts`); `fileInUse` und die Vollprüfung lesen von dort, `deploy/backup/pruefen` hat eine Kopie, die `pruefen.test.ts` vergleicht.
+- Mit `auflisten` aus dem GoBD-Kern zählt die Vollprüfung nach der Schonfrist verwaiste Dateien und temporäre Reste außerhalb von `DOCUMENTS_DIR/vorlagen`. Anzahl und Größe stehen getrennt von Integritätsbefunden in `file_checks`.
+- [`haben dateien-aufraeumen --loeschen`](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen) gleicht vor jeder Löschung die Dateispalten mit dem installierten Schema ab. Bei regulären Dateien prüft der Befehl unter beiden Sperren erneut die Verweise.
 - Den Dateityp erkennt Haben am Inhalt (PDF, JPEG, PNG, WebP, HEIC, XML), nicht an Endung oder Browserangabe.
 
 Mehrere Dateien lädt der Browser einzeln hoch, Dateien über 32 MiB in Teilen (`lib/teil-upload-transfer.ts`, #1301). Die Middleware an jeder Server Function schickt sie vorab an `/api/hochladen`; im Formular stehen nur Verweise. Beim Teilen-Menü übernimmt der Service Worker denselben Weg (`share-worker.ts`, gebaut als `/sw.js`), bevor die Anfrage das Gerät verlässt. Geweckt wird er nur für dieses Teilen, über statische Routen (`addRoutes`, Chromium); ohne sie hat er keinen `fetch`-Handler, und das Teilen geht in einer Anfrage. Der Server prüft die Teile und vor der Verarbeitung Größe und SHA-256 der vollständigen Datei. Die Funktion bekommt weiterhin dieselbe FormData, damit zusammengehörige Importdateien gemeinsam verarbeitet werden. Unfertige Uploads liegen unter `<DOCUMENTS_DIR>/teil-uploads/<id>`; der stündliche Scheduler entfernt sie nach 24 Stunden ohne neuen Teil (`upload_cleanup`).
 
 Die Gesamtprüfung liest die Dateien gestreamt; im Formular bleiben dateibasierte `File`-Objekte. „Ins Archiv legen“ liest einzeln hochgeladene Originale nacheinander und behält für die gemeinsame Prüfung deren Buchungsdaten statt sämtlicher Originalbytes im Arbeitsspeicher. Aus DATEV-ZIPs entpackte Einträge bleiben dagegen bis zur Übernahme im Speicher. Vor der Übernahme ins Archiv wird der Hash erneut verglichen; die gemeinsame Transaktion und das Entpack-Budget bleiben erhalten.
 
-Rechnungs-PDFs und -XML sowie ERiC-Protokolle liegen dagegen direkt in der Datenbank (`bytea` bzw. `text`). Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`).
+Erzeugte Dokumente:
+
+- `storeGeneratedPdf` (`server/erzeugtes-pdf.ts`) legt das PDF ab, bevor die Zeile geschrieben wird; die Zeile trägt nur den SHA-256 (`pdf_sha256`, bei `payslips` `sha256`), `pdf` bleibt leer. Scheitert die Ablage, wird nichts festgeschrieben und keine Nummer vergeben.
+- Ältere Zeilen behalten das PDF in `pdf`: Festgeschriebene und nur anhängbare Zeilen lassen sich nicht ändern. Gelesen wird deshalb überall mit `generatedPdf`, aus der Spalte, sonst aus dem Speicher.
+- In `FILE_REFERENCES` nennt `inlineColumn` die Spalte. Ist sie gefüllt, gehört zum SHA-256 keine Datei; die Zeile zählt dann weder als Nutzung noch für Vollprüfung und Test-Restore.
+- Der Hash steht im Siegel (`invoices`, `quotes`, `payslips`) und im Audit-Log. Bei den nur anhängbaren Tabellen (`dunnings`, `order_confirmations`, `delivery_notes`) vergleicht „Kette prüfen“ `pdf_sha256` mit dem ersten Eintrag und meldet auch ein nachträglich in `pdf` gelegtes PDF.
+
+Erzeugte Binärdateien gehören in den Dokumentenspeicher, Text bleibt in der Datenbank (Rechnungs-XML, SEPA-Dateien, ELSTER-Anfragen und -Antworten, Belegvorlagen). Ausnahmen in der Datenbank (`bytea`):
+
+- das ERiC-Protokoll, weil es erst nach der Abgabe entsteht: Scheiterte dann die Ablage, wäre die Erklärung beim Finanzamt, ihr Nachweis aber nicht gespeichert;
+- Logo, Briefpapier und eigene Schriften, weil sie Einstellungen sind.
+
+Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`): Ohne das Belegverzeichnis fehlen die PDFs aller seit der Ablage im Speicher festgeschriebenen Dokumente.
 
 ## ERiC-Worker
 
@@ -289,11 +321,12 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Basiszinssatz der Bundesbank (`rechnungen/base-rate-job.ts`), nur mit „Basiszinssatz automatisch abrufen“ | höchstens einmal am Tag, bis das neue Halbjahr bestätigt ist | `system:basiszins` |
 | ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP oder Microsoft Graph), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
 | Textebene der PDFs für die Suche (`runDueTextebene`), als letzter Job | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
-| Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich bzw. wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
+| Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
+| Webhooks (`webhooks/zustellen.ts`): fällige Zustellungen und Abgleich für `rechnung.bezahlt`, im eigenen Timer; Zustellungen zusätzlich 300 ms nach jeder Meldung. Das Löschen der Zustellungen nach 30 Tagen läuft stündlich mit | alle 15 Sekunden | `system:webhooks` |
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 
-- **KI-Auslesung von Belegen:** eine Warteschlange (`belege/extraction-queue.ts`) mit genau einem Anbieter, den `extraction-config.ts` aus der Umgebung wählt; kein Ausweichen auf einen zweiten. Beide Anbieter liefern dasselbe Zod-Schema mit Beträgen als Dezimaltext. Ins Log kommen nur Fehlercode, Anbieter und Modell, nie Beleginhalt, Antwort oder Schlüssel. Nach einem Neustart reiht `resumeExtractionQueue` laufende Belege wieder ein ([Belege](belege.md#ki-auslesung)).
+- **KI-Auslesung von Belegen:** eine Warteschlange (`belege/extraction-queue.ts`) mit genau einem Anbieter, den `extraction-config.ts` aus der Umgebung oder den Einstellungen wählt; kein Ausweichen auf einen zweiten. Beide Anbieter liefern dasselbe Zod-Schema mit Beträgen als Dezimaltext. Ins Log kommen nur Fehlercode, Anbieter und Modell, nie Beleginhalt, Antwort oder Schlüssel. Nach einem Neustart reiht `resumeExtractionQueue` laufende Belege wieder ein ([Belege](belege.md#ki-auslesung)).
 - **Lexoffice-Abruf:** mit `AbortController`, Fortschritt in `lexoffice_imports`; ein Lauf ohne Fortschritt seit drei Minuten gilt als hängengeblieben, ein neuer setzt fort.
 
 ## Unveränderbarkeit und Manipulationserkennung
@@ -303,9 +336,17 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
 - **Sperren als Trigger.** Festschreibung, nur anhängbare Tabellen, Nummernkreise und die Sperren der Firmendaten stehen als Trigger in Postgres (`apps/web/drizzle/0001_festschreibung.sql` und die `*_trigger.sql`), nicht nur im Code. Zeilen-Trigger feuern bei `TRUNCATE` nicht; deshalb hat jede geschützte Tabelle und jede, deren Löschen das Audit-Log aufzeichnet, einen eigenen Trigger vor `TRUNCATE` (`truncate.test.ts` prüft die Liste am Katalog). Die Firmendaten sperren zusätzlich `DELETE` ab der ersten Buchung, damit Löschen und neu Anlegen nicht an den Sperren vorbeigeht.
 - **Audit-Log.** Trigger schreiben jede Änderung an den wichtigen Tabellen mit altem und neuem Wert als JSON in `audit_log`, mit dem Akteur aus `haben.actor`, den `withActor` (`server/db/actor.ts`) in jeder schreibenden Transaktion setzt. Binärdaten, große Nachrichten und `ciphertext` bleiben draußen; bei nur anhängbaren Tabellen steht stattdessen ihr SHA-256 unter `omitted_sha256`.
 - **Hash-Kette.** Jeder Eintrag bekommt eine lückenlose Nummer `seq`, `prev_hash` und `row_hash` = SHA-256(`prev_hash` ‖ Inhalt), berechnet in Postgres (`0063_hash_kette_trigger.sql`), damit der Hash nicht von einer Nachbildung des JSON in TypeScript abhängt. Ab dem ersten Eintrag hält die Transaktion die Sperre der Kette bis zum Commit (Advisory Lock); unter `REPEATABLE READ` und `SERIALIZABLE` lehnt der Trigger ab. Den Kopf hält die einzeilige Tabelle `audit_chain`.
-- **Siegel.** Beim Festschreiben legt ein Trigger in `seals` einen SHA-256 über den Datensatz und seine abhängigen Zeilen ab; nur anhängbare Zeilen mit eigenem Siegel bekommen es beim Anlegen. Das Siegel merkt sich seine Spalten: Neue Spalten ändern alte Siegel nicht, solange sie an festgeschriebenen Zeilen leer oder beim Standardwert bleiben. Nur anhängbare Tabellen ohne Siegel vergleicht die Prüfung mit ihrem ersten Eintrag im Audit-Log nach dem Stichtag `audit_hash_since`.
-- **Nur Trigger schreiben.** Bei getrennten Rollen schreibt die App `audit_log`, `audit_chain` und `seals` nur über die Trigger: Deren Funktionen laufen mit den Rechten ihres Eigentümers (`SECURITY DEFINER`, in den Compose-Vorlagen ein Superuser), die App-Anmeldung liest diese Tabellen nur und darf Triggerfunktionen nicht ausführen, also auch nicht an eigene Tabellen hängen. Die Funktionen mit `SECURITY DEFINER` darf auch ohne getrennte Rollen nur ihr Eigentümer ausführen. Jede Triggerfunktion hat den festen Suchpfad `public, pg_temp`, damit keine temporäre Tabelle einer Sitzung ihre Tabellen überdeckt.
-- **Prüfung** (`auswertungen/integrity.ts`, `file-integrity.ts`): rechnet Kette und Siegel nach und vergleicht den Katalog lesend mit dem ausgelieferten Sollbestand aus frisch angewendeten Migrationen (`scripts/sollbestand/`): Triggerdefinitionen, Funktionsrümpfe samt Einstellungen und die Standardwerte der versiegelten Tabellen. Die Prüfsumme der Sperren geht über den Sollbestand ohne die eingebauten Funktionen von PostgreSQL; `bun scripts/sollbestand/pruefsumme.ts <datei>` rechnet sie nach. Dazu meldet sie:
+- **Siegel.**
+  - Beim Festschreiben baut eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`) aus dem Datensatz und seinen abhängigen Zeilen ein Dokument, einen JSON-Text mit festen Feldnamen. Ein Trigger legt ihn in `seal_documents` ab und in `seals` den SHA-256 darüber, mit seinem Format (`seal_formats`). Nur anhängbare Zeilen mit eigenem Siegel bekommen es beim Anlegen.
+  - PDFs stehen nicht im Dokument, sondern einmal unter ihrem SHA-256 in `seal_contents`.
+  - Die Dokumentfunktionen sind mit `BEGIN ATOMIC` angelegt und nennen jede Spalte einzeln: Sie folgen dem Umbenennen, und Postgres lehnt es ab, eine Spalte, die sie lesen, zu löschen oder im Typ zu ändern (`0480_siegel_dokumente.sql`, nach `@speicherstadt/gobd-kern`).
+  - Was erst ein späteres Format liest, bleibt an den Zeilen älterer Formate leer oder bei dem Wert, den das Format beim Anlegen festgehalten hat (`seal_formats.new_fields`, Standardwert von damals). Die Prüfung liest es über die Dokumentfunktion dieses Formats, also mit deren Zuordnung der Kindzeilen; das übersteht Umbenennen und Restore.
+  - Siegel aus der Zeit davor sind Format 0: Ihr Dokument ist der Text, über den ihr Hash damals ging. Spalten, die nach dem Siegel und vor der Umstellung dazukamen, bleiben dort leer oder beim Standardwert, wie er bei der Umstellung stand.
+  - Nur anhängbare Tabellen ohne Siegel vergleicht die Prüfung mit ihrem ersten Eintrag im Audit-Log nach dem Stichtag `audit_hash_since`.
+- **Jahresabschluss.** `haben_year_digest` prüft die Buchungen des Wirtschaftsjahres samt Zeilen gegen ihre Siegeldokumente. Für die Zeitgrenzen gelten dieselben Regeln wie für die Abschlusssperre. In der Reihenfolge Datum, ID gehen je Buchung ID, Siegelformat und SHA-256 des Dokuments in den Jahresprüfwert ein. Neue Abschlüsse speichern ihn mit dem Präfix `v1:` in `year_closings.digest`. Fehlt ein Dokument oder weicht eine Buchung ab, gilt der Abschluss als nicht intakt.
+    - Bei alten Abschlüssen bleibt `year_closings.digest` unverändert. Migration 0501 rechnet den bisherigen Prüfwert einmal über die Spalten nach. Nur wenn Anzahl und Prüfwert stimmen und der Dokumentabgleich gelingt, verknüpft sie den alten Wert im Audit-Log (`year_closing_digests`) mit dem neuen. Die Prüfung nimmt diese Bestätigung nur, wenn ihr Hash zu Inhalt und Kette passt. Ohne Bestätigung bleibt der Abschluss als fehlerhaft erkennbar.
+- **Nur Trigger schreiben.** Bei getrennten Rollen schreibt die App `audit_log`, `audit_chain`, `kleinunternehmer_changes`, `seals` und die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`) nur über die Trigger: Deren Funktionen laufen mit den Rechten ihres Eigentümers (`SECURITY DEFINER`, in den Compose-Vorlagen ein Superuser), die App-Anmeldung liest diese Tabellen nur und darf Triggerfunktionen nicht ausführen, also auch nicht an eigene Tabellen hängen. Die Funktionen mit `SECURITY DEFINER` darf auch ohne getrennte Rollen nur ihr Eigentümer ausführen. Jede Triggerfunktion hat den festen Suchpfad `public, pg_temp`, damit keine temporäre Tabelle einer Sitzung ihre Tabellen überdeckt.
+- **Prüfung** (`auswertungen/integrity.ts`, `file-integrity.ts`): rechnet Kette und Siegel nach, jedes Siegel aus seinem Dokument, gleicht die Tabellen mit dem Dokument ab (Befundart `abgleich`, getrennt vom gebrochenen Siegel) und vergleicht den Katalog lesend mit dem ausgelieferten Sollbestand aus frisch angewendeten Migrationen (`scripts/sollbestand/`): Triggerdefinitionen, Funktionsrümpfe samt Einstellungen und die Standardwerte der versiegelten Tabellen. Die Prüfsumme der Sperren geht über den Sollbestand ohne die eingebauten Funktionen von PostgreSQL; `bun scripts/sollbestand/pruefsumme.ts <datei>` rechnet sie nach. Dazu meldet sie:
     - zusätzliche Trigger auf `audit_log`, `audit_chain` und `seals`;
     - Triggerfunktionen mit `SECURITY DEFINER`, die eine andere Rolle als ihr Eigentümer ausführen darf;
     - Zeilensicherheit und Regeln (`CREATE RULE`);
@@ -315,19 +356,20 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
 Für Änderungen gilt:
 
 - Wer in einer Transaktion weitere Sperren nimmt (etwa die der Kasse), nimmt sie vor der ersten Änderung mit Audit-Eintrag; teure Arbeit (PDF, XML) gehört davor, sonst hält sie alle anderen Schreibvorgänge auf (siehe [Rechnung festschreiben](#rechnung-festschreiben)).
-- Eine Migration, die eine Spalte einer versiegelten Tabelle umbenennt, löscht oder umrechnet, lässt die Siegel nicht mehr passen; die Prüfung meldet das zu Recht als Änderung festgeschriebener Daten ([Konventionen](entwicklung.md#konventionen)). Ein reiner Typwechsel von `integer` auf `bigint` ändert `to_jsonb` nicht, die Siegel bleiben also gleich (`migrate-0453.test.ts`, #2587).
+- Bei einer [Migration an einer versiegelten Tabelle](entwicklung.md#versiegelte-tabellen-ändern) lässt das Umbenennen einer Spalte Siegel und Jahresprüfwert unverändert.
 - Eine neue Tabelle bekommt einen Audit-Trigger; eine geschützte zusätzlich ihren Trigger vor `TRUNCATE`.
 
 ## Sicherheit
 
-- **Verschlüsselung:** ELSTER-Zertifikat und gespeicherte PIN, Lexware-API-Schlüssel, sevDesk-Token, FastBill- und MOCO-API-Schlüssel, der private Schlüssel für Enable Banking, die PIN für den Kontoabruf über FinTS, SMTP- und IMAP-Passwort, Client Secret oder privater Schlüssel für den Versand über Microsoft Graph, die Sitzungskennung des Kontoabrufs und der Anthropic-Schlüssel der KI-Auslesung aus den Einstellungen liegen mit AES-256-GCM verschlüsselt in der Datenbank (`server/crypto.ts`, Format IV | Tag | Chiffrat). Der Schlüssel `HABEN_ENCRYPTION_KEY` (32 Byte, base64) steht nur in der Umgebung.
+- **Verschlüsselung:** ELSTER-Zertifikat und gespeicherte PIN, Lexware-API-Schlüssel, sevDesk-Token, FastBill- und MOCO-API-Schlüssel, der private Schlüssel für Enable Banking, die PIN für den Kontoabruf über FinTS, SMTP- und IMAP-Passwort, Client Secret oder privater Schlüssel für den Versand über Microsoft Graph, die Sitzungskennung des Kontoabrufs und der Schlüssel der KI-Auslesung aus den Einstellungen liegen mit AES-256-GCM verschlüsselt in der Datenbank (`server/crypto.ts`, Format IV | Tag | Chiffrat). Der Schlüssel `HABEN_ENCRYPTION_KEY` (32 Byte, base64) steht nur in der Umgebung.
 - **Dateiauslieferung:** Gespeicherte Dateien gehen mit `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` und einer Content-Security-Policy hinaus: für PDFs `default-src 'none'; object-src 'self'`, sonst `sandbox`. Nur PDFs und Bilder werden im Browser angezeigt; XML und JSON kommen als Text, alles andere als Download.
 - **Manipulationserkennung:** Hash-Kette und Siegel, siehe [Unveränderbarkeit und Manipulationserkennung](#unveränderbarkeit-und-manipulationserkennung).
 - **Eigene Seiten:**
-    - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`; die fremde Seite bekommt weder Sitzung noch Token und kann Haben nicht wegnavigieren.
+    - Nach der Anmeldung enthält die Navigation die Links aus `betreiber.toml` für beide Rollen und die Seiten aus `custom_pages` nur für den Inhaber. Die Betreiberlinks haben eigene Kennungen wie `betreiber-1`. Änderungen an gespeicherten Seiten verlangen eine UUID.
+    - Der Rahmen hat `sandbox` ohne `allow-top-navigation` und `referrerpolicy="no-referrer"`. Haben fügt dem Ziel kein Token hinzu. [Cookies sind unabhängig vom Port](https://www.rfc-editor.org/rfc/rfc6265#section-8.5). Deshalb empfiehlt die [Anleitung](eigene-seiten.md) einen eigenen Hostnamen.
     - Weil `allow-scripts` mit `allow-same-origin` auf derselben Herkunft die Sandbox aufheben würde, lehnt `checkPageUrl` die Herkunft von `BETTER_AUTH_URL` ab, ebenso andere Protokolle als http und https und Zugangsdaten in der Adresse.
-    - Haben setzt kein `frame-src`; ob die Seite sich einbetten lässt, entscheidet sie selbst mit `frame-ancestors`. Für den Hinweis darauf ruft der Server die Adresse einmal mit GET auf (nur der Inhaber, 5 s Zeitlimit) und liest nur die Header; den Inhalt verwirft er.
-    - Ein Menüeintrag „In neuem Tab“ ist ein Link mit `target="_blank"` und `rel="noreferrer"`.
+    - Die Richtlinie für `frame-src` erlaubt HTTP und HTTPS. Die eingebettete Seite bestimmt mit `frame-ancestors`, wer sie anzeigen darf. Für den Hinweis darauf ruft der Server die Adresse einmal mit GET auf (nur der Inhaber, 5 s Zeitlimit) und liest nur die Header; den Inhalt verwirft er.
+    - Externe Ziele öffnen als `NewTabLink` oder im selben Tab. Menü und Schnellsuche unterdrücken in beiden Fällen den Referrer.
 - **Rollen:** Die Steuerberatung erreicht nur lesende Funktionen und keine Geheimnisse; schreibend ist nur, was ausdrücklich für den Inhaber ist. Wie Middleware, `withActor` und API-Routen das durchsetzen, steht unter [Anmeldung](architektur-anmeldung.md#anmeldung).
 - **Kein Geheimnis im Export:** Das Jahresarchiv enthält weder Zertifikat noch API-Schlüssel. Das Audit-Log speichert Chiffrate gar nicht erst, der Export filtert sie zusätzlich heraus.
 - **Kontoabruf:**
@@ -336,7 +378,8 @@ Für Änderungen gilt:
     - Über FinTS spricht Haben direkt mit der Bank, nur über https (http allein zur eigenen Maschine); PIN und Bankdaten (BPD, UPD, Kundensystem-ID) liegen verschlüsselt in `fints_connections`, eine laufende TAN-Abfrage oder Wahl der Konten nur im Speicher des Servers, höchstens zehn Minuten und nur für die Person, die sie begonnen hat.
     - Antworten der Bank schreibt Haben nicht ins Log, auch keine, die sich nicht lesen lassen.
     - Lehnt die Bank im Hintergrund ab, etwa eine geänderte PIN, versucht Haben es nicht wieder, damit die Bank den Zugang nicht nach Fehlversuchen sperrt.
-- **Proxy:** Caddy terminiert TLS und setzt HSTS, `X-Frame-Options: SAMEORIGIN` und `Referrer-Policy: same-origin`. `SAMEORIGIN` statt `DENY`, weil die Vorschauen von Rechnungen, Angeboten, Lieferscheinen und den Dateien des Archivs iframes auf derselben Origin sind. Die App setzt zusätzlich selbst `Content-Security-Policy: frame-ancestors 'self'` auf alle HTML-Antworten (`src/start.ts`, `server/security-headers.ts`); Dateien aus `file-response.ts` behalten ihre eigene CSP. Auf jeder Antwort steht `X-Robots-Tag: noindex, nofollow`: bei App-Antworten aus der Middleware, bei `/assets/**`, `public/` und Nitros Fehlerseiten aus dem Plugin `server/plugins/robots.ts`; im Seitenkopf steht dazu ein Meta-Tag `robots` mit dem Wert `noindex` (`routes/__root.tsx`).
+- **Proxy:** Caddy terminiert TLS und setzt HSTS, `X-Frame-Options: SAMEORIGIN` und `Referrer-Policy: same-origin`. `SAMEORIGIN` statt `DENY`, weil die Vorschauen von Rechnungen, Angeboten, Lieferscheinen und den Dateien des Archivs iframes auf derselben Origin sind. Die App beschränkt die Einbettung ihrer Seiten auf die eigene Herkunft. Für die OAuth-Zustimmung ist jede Einbettung gesperrt. Dateien behalten ihre eigene Richtlinie. Auf jeder Antwort steht `X-Robots-Tag: noindex, nofollow`: bei App-Antworten aus der Middleware, bei `/assets/**`, `public/` und Nitros Fehlerseiten aus dem Plugin `server/plugins/robots.ts`; im Seitenkopf steht dazu ein Meta-Tag `robots` mit dem Wert `noindex` (`routes/__root.tsx`).
+- **Content-Security-Policy:** TanStack Start erhält je HTML-Antwort eine zufällige Nonce für Hydrierung, Theme und Navigation. Skripte und Verbindungen kommen von der eigenen Herkunft. Stilattribute erlauben unter anderem die Platzierung von Belegtext, Bilder auch Daten- und Blob-URLs. Standardmäßig meldet der Browser Verstöße in der Konsole. Im Modus `enforce` sperrt er auch eingebettete Objekte und beschränkt Basis-URL und Formularziel auf die eigene Herkunft. Die [Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen) beschreiben die Umstellung.
 - **Cache:** Jede Antwort der App ohne eigenen `Cache-Control` bekommt `private, no-store` (`withCacheControl` in `server/security-headers.ts`): Seiten, `/_serverFn` und `/api` hängen von der Sitzung und dürfen in keinem geteilten Cache landen. `/assets/` mit Hash im Namen gilt ein Jahr (`immutable`), die übrigen Dateien aus `public/` und `/sw.js` bekommen `no-cache` und werden mit dem ETag neu geprüft (`routeRules` in `vite.config.ts`).
 
 > [!IMPORTANT]
@@ -366,7 +409,7 @@ Entscheidungen mit längerer Begründung stehen unter der Tabelle.
 | Bun als Laufzeit und Paketmanager | Ein Programm statt Node, npm, pnpm und tsx; TypeScript läuft ohne Build (ERiC-Worker, Migrationen, Skripte). Ausgeliefert wird ohnehin als Container. Die Prüfung aller Nachrichten mit dem echten ERiC (`eric-echt.test.ts`) läuft unter Bun wie zuvor unter Node |
 | Jahresexport als Stream | Ein Jahr mit vielen Belegen braucht kaum Arbeitsspeicher; die Prüfsummen entstehen beim Packen |
 | Keine Job-Queue | Ein Prozess, eine Datenbank, einfacher Betrieb. Die einzigen langen Aufgaben sind wiederholbar bzw. fortsetzbar |
-| PDF-Seiten mit `pdftoppm` | Ein kleines Systempaket statt einer Rendering-Bibliothek im Serverprozess; läuft als Kindprozess mit Zeitlimit, ein kaputtes PDF trifft die App nicht. Typst kann PDFs nur als Vektor-SVG ausgeben, nicht als Bild |
+| PDF-Briefpapier mit MuPDF | Typst kann ein PDF in PDF/A-3b nicht direkt einbetten. Der isolierte Leser der Belegvorschau wandelt die erste Seite in ein PNG mit 200 dpi um. Die gedrehte Seitengröße bestimmt die Pixelmaße. Die [Größenlimits für Briefpapier](beleggestaltung.md#briefpapier) gelten auch für das erzeugte PNG. |
 
 ### Voranmeldung und EÜR aus dem Journal, Abgleich gespeicherter Daten gegen das Journal
 
@@ -407,7 +450,7 @@ Hintergrund: [Entscheidung E-Mail über Microsoft Graph](adr/mail-graph.md).
 - Ohne Anbieter oder mit eigenem Modell bleiben alle Daten auf dem eigenen Server; E-Rechnungen werden ohnehin direkt gelesen.
 - Über dieselbe OpenAI-kompatible Schnittstelle gehen auch Cloud-Dienste wie OpenRouter, ohne eigenen Anbieter im Code.
 - Genau ein Anbieter, kein Ausweichen auf einen anderen.
-- Eingestellt über Umgebungsvariablen wie die übrigen Dienste; ein Schlüssel für den eigenen Dienst liegt damit nicht in der Datenbank. Nur den Anthropic-Schlüssel kann man ohne Zugriff auf die Umgebung (gehostet, NAS) verschlüsselt in den Einstellungen eintragen; er gilt nur, wenn die Umgebung keinen Anbieter vorgibt.
+- Eingestellt über Umgebungsvariablen wie die übrigen Dienste. Ohne Zugriff auf die Umgebung (gehostet, NAS) lässt sich der Zugang auch in den Einstellungen eintragen, den Schlüssel verschlüsselt: Anthropic, OpenAI, OpenRouter, Ollama oder ein eigener OpenAI-kompatibler Dienst; er gilt nur, wenn die Umgebung keinen Anbieter vorgibt.
 
 ### Vorschau mit Typst statt HTML-Nachbau
 
@@ -425,9 +468,14 @@ Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Ne
 
 - Die Vorschau hängt nicht an der PDF-Anzeige des Browsers, und Bild und Wörter mit Lage kommen aus einer Quelle, sodass der Text genau über dem Bild liegt (`@speicherstadt/pdf`).
 - MuPDF läuft als WebAssembly ohne Systempaket, aber nie im Serverprozess: ein eigener Prozess liest die fremde Datei, wird bei zu viel Zeit oder Speicher beendet und endet nach einer Minute ohne Auftrag von selbst; ein kaputtes oder bösartiges PDF trifft die App nicht.
-- Je angemeldetem Nutzer gehen höchstens 16 Aufträge gleichzeitig an den Leser, über alle Belege hinweg. Seitenangaben, Bilder und Texte teilen sich diese Grenze. Treffer im Cache und Anfragen nach derselben laufenden Arbeit belegen keinen weiteren Platz. Bei Auslastung fragt die offene Vorschau Text und Fundstellen mit wachsender Pause erneut an.
+- Mehrere Server-Bundles können denselben Leser nutzen. `isPdfError` erkennt seine Fehler auch dann, wenn jedes Bundle eine eigene Kopie des PDF-Bausteins enthält.
+- Die geöffnete Belegvorschau schickt je angemeldetem Nutzer höchstens 16 Aufträge gleichzeitig an den Leser, über alle Belege hinweg. Seitenangaben, Bilder, Texte und Suchen teilen sich diese Grenze. Treffer im Cache und Anfragen nach derselben laufenden Arbeit belegen keinen weiteren Platz; Suchen merkt sich der Server nicht. Bei Auslastung fragt die offene Vorschau Text, Suche und Fundstellen mit wachsender Pause erneut an.
 - Ein PDF-Leser im Browser (pdf.js) bräuchte in jeder App ein eigenes Bundle mit Worker und läse die fremde Datei im Browser der angemeldeten Person.
-- Vorschaubilder der Listen und die KI-Auslesung bleiben bei `pdftoppm`, bis [#659](https://github.com/Speicherstadt/haben/issues/659) sie umstellt.
+- Beleg- und Rechnungsliste nutzen denselben MuPDF-Prozess für die erste Seite (160 Pixel an der längeren Kante). Für beide Listen zusammen laufen höchstens zwei Umwandlungen gleichzeitig. Anfragen für dieselbe Datei teilen sich ein Vorschaubild. Bei Lesefehlern bleibt das Belegsymbol sichtbar.
+- Bei WISO-Kontaktlisten richtet Haben die Zeilen aller Textblöcke einer Seite mit `alignTableRows` (`matchByOverlap`) am gemeinsamen Tabellenkopf aus. Bei einer gekürzten Textebene bricht der Import jeder WISO-Liste ab.
+- Bei eigenen Layouts prüft Haben die Beispiele in PDF-Reihenfolge und spaltenweise je Textblock. Bei mehr als 20° Abstand zur nächsten waagerechten oder senkrechten Achse liefert der Leser die Zeile separat. Beide Ausgaben bewahren die Groß- und Kleinschreibung des PDFs. Bei unvollständiger Auslesung bricht die Prüfung ab.
+- Beim Belegupload prüft Haben die ersten fünf PDF-Seiten auf Hinweise zu eigenen Ausgangsrechnungen. Haben liest jede Spalte von oben nach unten: Anschrift und Infoblock bleiben auch auf gleicher Höhe getrennt, und eine Beschriftung gehört zum Wert darunter. Bei einem Lesefehler oder einer abgeschnittenen Seite entfällt die Auswertung der Textebene, der Upload läuft weiter.
+- Für die Bildeingabe bei OpenAI-kompatiblen Diensten rendert derselbe Leser die Seiten nacheinander als PNG mit 1600 Pixeln an der längeren Kante. An der Seitenzahl erkennt Haben, ob weitere Seiten über dem eingestellten Limit liegen. Für die Texteingabe ordnet der PDF-Baustein die Tabellenzellen auch bei gedrehten Seiten zeilenweise an. Seiten ohne Text behalten ihre Nummer, damit die Hinweise zu den Seitenbildern passen.
 
 ### Altbestand aus Umzügen getrennt
 
@@ -438,6 +486,10 @@ Für Originaljournale und Zahlungsbezüge siehe [Belegimport](belegimport.md#zah
 ## Schnellsuche
 
 Die Schnellsuche (`server/functions/search-query.ts`) fragt die Module über ihre `index.ts` ab und prüft die Rolle bei jeder Anfrage: Die Steuerberatung findet nur festgeschriebene Rechnungen sowie alle Belege, Buchungen und Konten. Die zuletzt geöffneten Einträge speichert der Browser nur als Typ und ID; der Server löst sie mit den aktuellen Berechtigungen auf.
+
+Für die Suche liest der lokale MuPDF-Prozess der Belegvorschau beim Upload und im Job `document_texts` höchstens 50 Seiten und 1.000.000 Bytes Text je PDF. Der Suchtext enthält auch schräg gesetzte Zeilen. Entfällt Text wegen dieser Grenzen oder der Wortgrenze einer Seite, markiert Haben den Suchtext als gekürzt. Das gilt auch, wenn die Frist von 60 Sekunden je Datei abläuft, nachdem der Leser schon Seiten gelesen hat: Haben speichert diese Seiten. Scans ohne brauchbaren Text, dauerhaft unlesbare Dateien und PDFs, deren Seite die Speicher- oder Zeitgrenze des Lesers reißt, erhalten einen Eintrag ohne Text.
+
+Bei vorübergehenden Lesefehlern bleibt die Datei für den nächsten Lauf offen. Läuft die Frist samt Warten auf den Leser vor der ersten Seite ab, zählt die Datei zum Stapel und der Job liest die nächste. Ist der Leser ausgelastet oder geschlossen, endet der Lauf.
 
 Gesucht wird in PostgreSQL mit GIN-Indizes über `pg_trgm` und `haben_unaccent` („Muller“ findet „Müller“), die Textebene der PDFs über einen `tsvector`-Index ([Entscheidung](adr/suche-pdf-text.md)). Je Eingabe fragt die Suche nur die Gruppen, die Rolle und Eingabe zulassen (`search-plan.ts`), je Modul in einer Abfrage, deren Teile ihren Index behalten (`server/db/search-parts.ts`). Warum es keinen eigenen Suchdienst gibt und wie gemessen wird: [Entscheidung](adr/suche-postgres.md); wie eine neue Gruppe dazukommt: Skill [`schnellsuche-erweitern`](https://github.com/Speicherstadt/haben/blob/main/.agents/skills/schnellsuche-erweitern/SKILL.md).
 

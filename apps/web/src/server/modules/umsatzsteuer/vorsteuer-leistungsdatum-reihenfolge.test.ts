@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Reihenfolge der Zuordnungen bei einem Leistungsdatum nach dem Belegdatum (#693, #2202): Vor der Ausführung ist die
@@ -56,22 +57,26 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
     lauf++;
     const bytes = new Uint8Array([...JPEG, lauf % 251, Math.floor(lauf / 251)]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `beleg-${lauf}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Stadtwerke Beispiel GmbH",
-      supplierUstId: "",
-      invoiceNumber: `B-${lauf}`,
-      documentDate: input.datum,
-      dueDate: null,
-      serviceFrom: input.von ?? null,
-      serviceTo: input.bis ?? null,
-      category: "edv",
-      payment: input.payment ?? "bank",
-      note: "",
-      privateShare: input.privateShare ?? 0,
-      amounts: input.amounts,
-      ...(input.extra ?? {}),
-      ...(input.erstattetBezahltes === undefined ? {} : { erstattetBezahltes: input.erstattetBezahltes }),
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Stadtwerke Beispiel GmbH",
+        supplierUstId: "",
+        invoiceNumber: `B-${lauf}`,
+        documentDate: input.datum,
+        dueDate: null,
+        serviceFrom: input.von ?? null,
+        serviceTo: input.bis ?? null,
+        category: "edv",
+        payment: input.payment ?? "bank",
+        note: "",
+        privateShare: input.privateShare ?? 0,
+        amounts: input.amounts,
+        ...(input.extra ?? {}),
+        ...(input.erstattetBezahltes === undefined ? {} : { erstattetBezahltes: input.erstattetBezahltes }),
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -126,34 +131,11 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
   ]) {
     const n = `${p.kontenrahmen}/${p.versteuerung}`;
 
-    // Hälfte am 20.11. zugeordnet, am 15.01. (nach der Leistung am 01.12.) aufgehoben,
-    // danach die Hälfte vom 22.11. nachgereicht. Bis zur Aufhebung waren beide Hälften vor der Leistung gezahlt (#782:
-    // die Aufhebung wirkt an ihrem Tag), Kz 66 im November ist also die ganze Vorsteuer, nicht mehr (Nebenbücher: 616)
-    it(`${n} Teilzahlung nach der Leistung aufgehoben, dann Teilzahlung vor der Leistung nachgereicht: November 616`, async () => {
-      await firma({ journalAb: 2026, ...p });
-      const id = await beleg({ datum: "2026-11-02", von: "2026-12-01", bis: "2026-12-31", amounts: [{ taxRate: 1900, net: 3_240, tax: 616 }] });
-      const z = await zahlung(id, -1_928, "2026-11-20");
-      await bank.reverseAllocation(actor, z, "2027-01-15");
-      await zahlung(id, -1_928, "2026-11-22");
-      const q = await beideQuellen(M([2026, 11], 1));
-      expect(q).toEqual({ journal: [616], nebenbuecher: [616] });
-    });
-
-    // Dasselbe mit ganzer Zahlung (falsch zugeordnet, im Januar aufgehoben, richtige Zahlung vom 22.11.): gezahlt zählt
-    // höchstens der Bruttobetrag des Belegs
-    it(`${n} ganze Zahlung nach der Leistung aufgehoben, dann richtige Zahlung vor der Leistung: November 616`, async () => {
-      await firma({ journalAb: 2026, ...p });
-      const id = await beleg({ datum: "2026-11-02", von: "2026-12-01", bis: "2026-12-31", amounts: [{ taxRate: 1900, net: 3_240, tax: 616 }] });
-      const z = await zahlung(id, -3_856, "2026-11-20");
-      await bank.reverseAllocation(actor, z, "2027-01-15");
-      await zahlung(id, -3_856, "2026-11-22");
-      const q = await beideQuellen(M([2026, 11], 1));
-      expect(q).toEqual({ journal: [616], nebenbuecher: [616] });
-    });
-
-    // Wie die beiden davor, über alle Monate: Nach der Ausführung ändert die Aufhebung nichts mehr, was sie im Januar auf das
-    // Zwischenkonto zurücklegt, wird am selben Tag wieder frei. Die nachgereichte Zahlung darf diese Freigabe vom Januar
-    // nicht in den Dezember schieben (sonst Dezember +308/+616, Januar −308/−616, die Nebenbücher 0 und 0)
+    // Zahlung (Hälfte oder ganz) am 20.11. zugeordnet, am 15.01. (nach der Leistung am 01.12.) aufgehoben, danach am 22.11.
+    // nachgereicht. Bis zur Aufhebung war vor der Leistung gezahlt (#782: die Aufhebung wirkt an ihrem Tag), Kz 66 im
+    // November ist also die ganze Vorsteuer, nicht mehr: gezahlt zählt höchstens der Bruttobetrag des Belegs. Was die
+    // Aufhebung im Januar auf das Zwischenkonto zurücklegt, wird am selben Tag wieder frei; die nachgereichte Zahlung darf
+    // diese Freigabe nicht in den Dezember schieben (sonst Dezember +308/+616, Januar −308/−616, die Nebenbücher 0 und 0)
     for (const betrag of [-1_928, -3_856]) {
       it(`${n} Zahlung von ${-betrag} nach der Leistung aufgehoben, dann vor der Leistung nachgereicht: nur November`, async () => {
         await firma({ journalAb: 2026, ...p });

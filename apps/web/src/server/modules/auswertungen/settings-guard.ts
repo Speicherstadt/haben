@@ -1,12 +1,21 @@
-import { compactIban, ibanProblem, isKapitalgesellschaft, rechtsformBuchungsgleich, regelbesteuerungAbNach } from "@haben/core";
+import {
+  compactIban,
+  ibanProblem,
+  gewinnermittlungImJahr,
+  rechtsformBuchungsgleich,
+  regelbesteuerungAbNach,
+  kalenderjahrZeitraum,
+  kalenderjahr,
+} from "@haben/core";
 import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
-import { listAssets } from "../buchhaltung/index.ts";
+import { offeneAfa } from "../buchhaltung/index.ts";
 import { listInvoices } from "../rechnungen/index.ts";
 import { bankverbindungNachIban, loadBankverbindung, loadCompany, offeneFragenErledigt, type Company, type CompanyInput } from "../stammdaten/index.ts";
 import { wartendeVorsteuer } from "../umsatzsteuer/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
 
 /** Warum sich Kontenrahmen, Versteuerung, Kleinunternehmer oder Rechtsform gerade nicht ändern lassen; null = frei */
@@ -24,24 +33,33 @@ async function openInvoiceCount(today: string, q: Db | Tx): Promise<number> {
   return (await listInvoices(today, undefined, q)).filter((i) => i.status === "final" && i.open !== 0).length;
 }
 
-/** Was im Vorjahr noch zu buchen ist: AfA bzw. Privatnutzung der Anlagen und Belege mit Datum im Vorjahr */
+/** Was im Vorjahr noch zu buchen ist: AfA bzw. Privatnutzung der Anlagen und Fahrzeuge und Belege mit Datum im Vorjahr */
 async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
-  const pendingAssets = (await listAssets(year - 1, q)).filter((a) => a.pending).length;
+  const { anlagen: pendingAssets, fahrzeuge } = await offeneAfa(year - 1, q);
+  // Kalenderjahr: Versteuerung, Kleinunternehmer und Kontenrahmen wechseln zum Jahreswechsel (Umsatzsteuer)
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
     .where(
-      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, `${year - 1}-01-01`), lt(schema.documents.documentDate, `${year}-01-01`)),
+      and(
+        ne(schema.documents.status, "gebucht"),
+        gte(schema.documents.documentDate, kalenderjahrZeitraum(year - 1).von),
+        lt(schema.documents.documentDate, kalenderjahrZeitraum(year).von),
+        // Vorlagegrundlagen bleiben `neu` und werden nie gebucht (#3298): Sie sperren den Wechsel nicht
+        sql`${schema.documents.abgelegtAm} is null and not ${inVorlageSql(schema.documents)}`,
+      ),
     );
   const unbooked = documents?.n ?? 0;
   return [
     pendingAssets > 0 && `AfA für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}`,
+    fahrzeuge > 0 && `Privatnutzung für ${fahrzeuge === 1 ? "ein Fahrzeug" : `${fahrzeuge} Fahrzeuge`}`,
     unbooked > 0 && `${unbooked === 1 ? "ein Beleg" : `${unbooked} Belege`}`,
   ].filter((text): text is string => Boolean(text));
 }
 
 /**
- * Kontenrahmen, Versteuerungsart und Kleinunternehmerstatus gelten für ein ganzes Geschäftsjahr.
+ * Kontenrahmen, Versteuerungsart und Kleinunternehmerstatus gelten für ein ganzes Kalenderjahr (Umsatzsteuer; bei einer
+ * GmbH oder UG mit abweichendem Wirtschaftsjahr ist der Kontenrahmen bei Bilanzierung ohnehin ab der ersten Buchung fest).
  * Gibt es im laufenden Jahr schon Buchungen, passen alte und neue Buchungen nicht mehr zusammen.
  * Dasselbe gilt, solange im Vorjahr noch etwas zu buchen ist (AfA zum 31.12., Dezember-Belege).
  * Beim Wechsel der Versteuerung würden offene Rechnungen zusätzlich doppelt oder gar nicht
@@ -50,11 +68,12 @@ async function previousYearOpen(year: number, q: Db | Tx): Promise<string[]> {
  * der Abzug.
  */
 export async function settingsLocks(today: string, q: Db | Tx = db): Promise<SettingsLocks> {
-  const year = Number(today.slice(0, 4));
+  // Kalenderjahr, siehe oben
+  const year = kalenderjahr(today);
   const [entries] = await q
     .select({ n: count() })
     .from(schema.journalEntries)
-    .where(gte(schema.journalEntries.date, `${year}-01-01`));
+    .where(gte(schema.journalEntries.date, kalenderjahrZeitraum(year).von));
   const booked = (entries?.n ?? 0) > 0;
   const [anyEntry] = await q.select({ id: schema.journalEntries.id }).from(schema.journalEntries).limit(1);
   const [advance] = await q
@@ -62,7 +81,10 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
     .from(schema.invoices)
     .where(and(eq(schema.invoices.status, "final"), eq(schema.invoices.advanceAccounting, "deferred")))
     .limit(1);
-  const [firma] = await q.select({ rechtsform: schema.company.rechtsform }).from(schema.company).where(eq(schema.company.id, 1));
+  const [firma] = await q
+    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .from(schema.company)
+    .where(eq(schema.company.id, 1));
   const previousOpen = booked ? [] : await previousYearOpen(year, q);
   const openInvoices = await openInvoiceCount(today, q);
   const yearLock = booked
@@ -72,8 +94,8 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
       : null;
   // GmbH und UG tragen Bestandskonten vor; im neuen Kontenrahmen kämen die Vorträge nicht an (drizzle/0101)
   const kapgLock =
-    anyEntry && firma && isKapitalgesellschaft(firma.rechtsform)
-      ? "Bei GmbH und UG ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
+    anyEntry && firma && gewinnermittlungImJahr(firma, year) === "bilanz"
+      ? "Bei Bilanzierung ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
       : null;
   return {
     kontenrahmen: kapgLock ?? yearLock,
@@ -99,7 +121,7 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
  * falsch. Der Ausweg in der Meldung: stornieren und ohne abziehbare Vorsteuer neu erfassen, dann wartet nichts mehr.
  */
 async function vorsteuerWartetLock(year: number, q: Db | Tx): Promise<string | null> {
-  const belege = await q.transaction((tx) => wartendeVorsteuer(tx, `${year}-01-01`));
+  const belege = await q.transaction((tx) => wartendeVorsteuer(tx, kalenderjahrZeitraum(year).von));
   if (belege.length === 0) return null;
   return `Vorsteuer aus ${belege.length === 1 ? "dem Beleg" : `${belege.length} Belegen`} ${belege.join(", ")} wird erst im Jahr ${year} oder später abziehbar, mit der Leistung. Als Kleinunternehmer entfiele der Abzug (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG, UStAE 15.1 Abs. 6); einschalten lässt es sich erst für ein Jahr, in das keine Vorsteuer mehr wartet. Wirst du zum 1. Januar Kleinunternehmer, storniere diese Belege und erfasse sie neu mit „Abziehbare Vorsteuer“ 0 %, solange der Zeitraum ihrer Buchung nicht gemeldet ist; sonst stünde der Storno im neuen Jahr.`;
 }

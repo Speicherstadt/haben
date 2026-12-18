@@ -13,9 +13,11 @@ Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen lie
 
 <img src="screenshot-belege.png" alt="Belegdetail mit der Vorschau des Belegs links und rechts den ausgelesenen Belegdaten und Positionen mit Kategorie, Betrag und Satz" width="900">
 
-Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. **Öffnen** zeigt das Original im eigenen Tab, zum Drucken und Durchsuchen. Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
+Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. In der Leiste über den Seiten wählst du die Seite, zoomst und drehst die Ansicht, im vergrößerten Beleg am Desktop zeigst du dort auch die ganze Seite; im vergrößerten Beleg und am Handy suchst du dort auch im Text des PDF (**Im Beleg suchen**, Enter geht zum nächsten Treffer) und druckst. Ist die Leiste zu schmal, etwa am Handy, stehen die letzten Knöpfe hinter **Mehr** am Ende der Leiste. **Öffnen** rechts in der Leiste zeigt das Original im eigenen Tab, herunterladen kannst du es im Menü **⋯**. Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
 
-Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Vorschau wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
+Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Leiste über den Seiten wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
+
+<a id="seitenansicht-im-archiv"></a>Unter **Archiv › Belege** und **Archiv › Auftragsdokumente** zeigt Haben PDFs und Bilder in derselben Ansicht wie einen Beleg, nur ohne Wort übernehmen und Fundstellen. Du kannst zoomen, die Ansicht drehen, in PDFs suchen und Text kopieren. Der Downloadlink im Seitenkopf liefert die Originaldatei auch dann, wenn die Vorschau sie nicht öffnen kann.
 
 ### Werte im Beleg finden
 
@@ -24,7 +26,7 @@ Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Re
 - Zeigst du auf ein Feld oder eine Nummer, hebt Haben beide hervor.
 - Klickst du in ein Feld, rollt seine Box ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Steuer und Währung**. Liegt der Beleg über dem Formular, schließt er sich dabei.
 - Am Handy und im vergrößerten Beleg stehen unter dem Beleg die gefundenen Werte als Knöpfe (ein Klick rollt zur Box) und die Einträge mit „!“ als Hinweiszeilen.
-- Das Auge in der Leiste blendet die Boxen aus und wieder ein. Haben merkt sich die Wahl auf diesem Gerät, auch für die nächsten Belege.
+- Das Auge rechts in der Leiste über den Seiten blendet die Boxen aus und wieder ein. Haben merkt sich die Wahl auf diesem Gerät, auch für die nächsten Belege.
 
 Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Nach dem Speichern sucht Haben neu. Scans, Fotos und Seiten nach der zehnten bekommen keine Boxen.
 
@@ -79,7 +81,7 @@ Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein Postfach
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner. Haben holt jede ungelesene Mail mit möglichem Beleg und legt ihre Anhänge wie beim Hochladen als Belege ab, mit Absender und Betreff als Notiz. Eingebettete Bilder wie Logos lässt es aus; Dateien wie Word oder ZIP und Mails über 60 MB überspringt es mit Grund im Abrufprotokoll.
 - **Mails ohne möglichen Beleg** bleiben ungelesen und unverändert im Postfach, auch von freigegebenen Absendern: Mails ohne Anhang oder nur mit eingebetteten Bildern, Office-Dokumenten, Archiven wie ZIP, Kalendereinträgen oder Signaturen. Haben erkennt das am Aufbau der Mail, ohne sie zu laden, und nennt ihre Zahl nur in der Meldung von **Jetzt abrufen**; sie zählen nicht zu den 50 je Lauf. Jeder andere Anhang gilt als möglicher Beleg, auch einer mit unbekanntem Typ.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur. So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
-- **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
+- **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos und Rechnungskorrekturen, die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
 - **Nach dem Abruf:** **Als gelesen markieren** (Standard), **In einen Ordner verschieben** (der Zielordner muss es schon geben) oder **Löschen**. Gelöscht wird eine Mail nur, wenn jeder Anhang in Haben liegt, sonst bleibt sie als gelesen im Ordner, ebenso eine Mail, deren Verarbeitung scheitert.
 
 Ein Hauptpostfach geht auch ohne Absenderliste. Dann holt Haben jede Mail mit möglichem Beleg, auch von neuen Lieferanten, aber ebenso Bewerbungen oder private Fotos, beim ersten Abruf auch alte ungelesene Mails. Ihre Anhänge werden Belege und gehen mit eingerichteter [KI-Auslesung](#ki-auslesung) an deren Anbieter; Absender und Betreff bleiben im Abrufprotokoll, auch wenn du den Beleg löschst. Was laut KI kein Beleg ist, zeigt die Liste unter [„Kein Beleg?“](#anhänge-die-kein-beleg-sind).
@@ -112,20 +114,22 @@ Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv w
 Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank.md#dauerbelege-noch-zu-prüfen) vor; gebucht wird nichts von selbst.
 
 1. **Neuer Dauerbeleg** öffnen.
-2. **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), optional **USt-IdNr.** und **Vertrags- oder Kundennummer**, **Kategorie** und **Bezahlung** eintragen.
-3. Unter **Termine** das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Erster Beleg am**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
-4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** je Position **Kategorie**, **Steuersatz** und Betrag eintragen.
-5. **Dauerbeleg anlegen**.
+2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
+3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), optional **Vertragsbeginn (gilt ab)**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
+4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
+5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
+6. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
 | --- | --- |
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. Die folgenden Termine liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen). |
+| Vertragsbeginn (gilt ab) | optional, mit dem ersten Termin vorbelegt. Hält den Vertragszeitraum fest und steuert den Lauf nicht: Ein Termin davor entsteht trotzdem. Liste und Detail zeigen daraus „gilt ab …“ (mit Ende „… bis …“, ohne Vertragsbeginn nur „bis …“; ohne beide Grenzen leer). |
 | Endet nach dem | optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
 | Fällig Tage nach dem Termin | Trag ganze Tage von 0 bis 120 ein. Für Fälligkeit am Termin trägst du 0 ein. Ein leeres Feld verhindert das Speichern. |
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
 
-Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Jeder Steuersatz ist je Kategorie einmal möglich. Wechselst du die Kategorie der Vorlage, folgen ihr die Positionen, die zur Vorlagenkategorie vom Öffnen des Formulars gehören.
+Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Jeder Steuersatz ist je Kategorie einmal möglich. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz. **Position hinzufügen** übernimmt die Kategorie der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
 Mit [**⋯ › Privatanteil nach Fläche**](#nach-fläche) legst du unter der Position eine Entnahme an oder ersetzt ihren bisherigen Privatanteil. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
 
@@ -141,7 +145,7 @@ In **Vertrags- oder Kundennummer** und **Notiz an jedem Beleg** ersetzt Haben be
 
 ### Was zu jedem Termin entsteht
 
-Haben prüft stündlich, ob ein Termin fällig ist; **… fällige jetzt anlegen** in der Liste startet den Lauf sofort. Verpasste Termine, etwa weil Haben aus war, holt der Lauf mit ihrem Datum nach.
+Haben prüft stündlich, ob ein Termin fällig ist; der Knopf **… fällige Belege jetzt anlegen** in der Liste nennt die Zahl der Belege, die er anlegt, nicht die der Vorlagen, und öffnet die Rückfrage mit der Zahl der Belege, den betroffenen Vorlagen sowie dem ersten und letzten Termin. Erst die Aktion der Rückfrage startet den Lauf; **Abbrechen** legt nichts an. Verpasste Termine, etwa weil Haben aus war, holt der Lauf mit ihrem Datum nach.
 
 - **Ein Beleg „Zu prüfen“** mit Lieferant, Vertragsnummer, Termin als Belegdatum, Fälligkeit, Bezahlung und den Positionen der Vorlage. In der Liste steht er mit „Dauerbeleg“. Du buchst ihn wie jeden Beleg, auch im Bankabgleich mit **Buchen und zuordnen**.
 - **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](auswertungen.md) liegt er bei jedem Beleg.
@@ -157,25 +161,26 @@ Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](#löschen), et
 
 Unter **Umsatzsteuer im Dokument** wählst du, was das Dokument zur Steuer sagt:
 
-- **Weist die Umsatzsteuer gesondert aus:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
-- **Nennt nur Endbetrag und Steuersatz, höchstens 250 € je Termin (Kleinbetragsrechnung):** etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
-- **Weist keine Umsatzsteuer aus:** Den Betrag erfasst du mit 0 %, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge; eine Vorlage mit Steuer lehnt Haben ab.
+- **Gesondert ausgewiesen:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
+- **Kleinbetragsrechnung**, nur Endbetrag und Steuersatz, höchstens 250 € je Termin: etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
+- **Nicht ausgewiesen:** Du trägst je Position nur den **Betrag** ein, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge. Der Satz steht fest auf 0 %. Enthält eine ältere Vorlage in derselben Kategorie mehrere Steuersätze, behält sie beim Öffnen ihre bisherigen Sätze.
 
 Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 ### Ändern, pausieren, beenden
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei. Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch. Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
-- **Pausieren** hält den Dauerbeleg an. **Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
-- **Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben.
-- **Löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
-- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast.
+- **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
+- **⋯ › Beenden** stoppt die Vorlage: Es entstehen keine Belege mehr, die angelegten bleiben. Bei **Beendet** stehen nur **Endet nach dem** (Ende verschieben) und die Datei zum Speichern; wer verlängert, verschiebt zuerst das Ende und setzt dann mit **⋯ › Fortsetzen** fort. Termine zwischen Beenden und Fortsetzen entstehen nicht. Alles andere änderst du erst nach dem Fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
+- In der Liste stehen die laufenden Dauerbelege nach ihrem nächsten Termin, darunter die pausierten, zuletzt die beendeten.
+- **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
+- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast (bei beendet im Block **Ende verschieben**).
 
 ## Beleg duplizieren
 
 Kaufst du beim selben Lieferanten immer wieder Ähnliches, aber nicht in festen Abständen, nimmst du einen früheren Beleg als Vorlage: auf seiner Seite im Menü **⋯** **Beleg duplizieren** und die Datei des neuen Belegs wählen. Haben legt damit einen Beleg „Zu prüfen“ an und öffnet ihn.
 
-- **Übernommen:** Lieferant, Positionen mit Kategorie und eigenem Konto, Angaben zur Anlage, Bezahlung, Privatanteil, § 13b oder Erwerb, Währung und die Beträge je Steuersatz, dazu ein abweichender [Vorsteueranteil](#anteiliger-vorsteuerabzug). Hast du die Firmendaten seitdem geändert, etwa nach dem Ende der Kleinunternehmerregelung, prüfe ihn.
+- **Übernommen:** Lieferant, Positionen mit Kategorie und eigenem Konto, Angaben zur Anlage, Bezahlung, Privatanteil, § 13b oder Erwerb, Währung und die Beträge je Steuersatz, bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) auch der Merker mit ihren Kostenpositionen, dazu ein abweichender [Vorsteueranteil](#anteiliger-vorsteuerabzug). Hast du die Firmendaten seitdem geändert, etwa nach dem Ende der Kleinunternehmerregelung, prüfe ihn. Decken die Positionen einen Steuersatz nicht ganz, wird der Rest eine Position ohne Kategorie. Ergeben sie mehr als der Steuersatz, dupliziert Haben nicht. Korrigiere dann zuerst den Beleg.
 - **Neu:** Das Belegdatum ist heute; Rechnungsnummer, Fälligkeit, Leistungszeitraum und Notiz sind leer.
 - **Nicht ausgelesen** wird die neue Datei, auch keine E-Rechnung. Die lädst du besser normal hoch; Kategorie und Bezahlung kommen dann aus den [Vorschlägen](#vorschläge-aus-früheren-belegen).
 
@@ -203,15 +208,17 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 
 ## KI-Auslesung
 
-Die KI-Auslesung ist optional. Sie liest PDFs und Fotos (JPEG, PNG, WebP) mit Claude oder einem eigenen Modell; welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung.md#ki-auslesung-von-belegen). Ohne Anbieter funktioniert alles andere weiter, auch das Lesen von E-Rechnungen.
+Die KI-Auslesung ist optional. Sie liest PDFs und Fotos (JPEG, PNG, WebP) mit Claude, OpenAI, OpenRouter oder einem eigenen Modell; welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung.md#ki-auslesung-von-belegen). Ohne Anbieter funktioniert alles andere weiter, auch das Lesen von E-Rechnungen.
 
-Gesendet werden die Datei, eine feste Anweisung und die Liste der Ausgabenkategorien, sonst nichts aus deiner Buchhaltung. HEIC-Fotos und XML-Dateien gehen nicht an die KI.
+Claude erhält das PDF als Datei. An einen OpenAI-kompatiblen Dienst sendet Haben standardmäßig die ersten vier Seiten als Bilder und den auslesbaren Text aller Seiten in Reihenfolge, insgesamt bis zu 40.000 Zeichen. So kann etwa der Endbetrag auf Seite 6 mitkommen. Bei einem Scan ohne Textschicht fehlt diese Seite, wenn sie außerhalb der [Bildgrenze](installation-konfiguration.md#umgebungsvariablen) (`EXTRACTION_MAX_PAGES`) liegt. Haben weist am Beleg auf fehlende Seiten und auf gekürzten oder nicht rechtzeitig gelesenen Text hin.
+
+Mit dem Beleg gehen eine feste Anweisung und die Liste der Ausgabenkategorien an den Dienst, sonst nichts aus deiner Buchhaltung. HEIC-Fotos und XML-Dateien gehen nicht an die KI.
 
 Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der Beleg sie nennt, Anschrift und E-Mail des Rechnungsstellers für den neuen Kontakt. Die IBAN steht nur als Vorschlag am Lieferanten (siehe [So gehst du vor](#so-gehst-du-vor)) und geht nie in eine Überweisung. Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
-Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
+Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
-Die KI bucht nie selbst. Jeder ausgelesene Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt.
+Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen; an einer Vorlagegrundlage steht der Punkt gesperrt da und nennt den Grund. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt; eine Vorlagegrundlage bleibt auch dann „In Vorlage übernommen“ oder „Abgelegt“.
 
 ### Warteschlange und Grenzen
 
@@ -251,9 +258,32 @@ Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen 
 
 ## Anhänge, die kein Beleg sind
 
-Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie zusammen. Übernommen wird nur der Absender.
+Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, wenn die KI einen nennt, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie, solange sie in keiner Vorlage stehen. Ein [Dauerbeleg](#dauerbelege) mit derselben Datei macht sie „In Vorlage übernommen“. Übernommen wird nur der Absender.
 
-Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Beleg, oder, wenn die KI sich irrt, trägst du die Beträge ein und speicherst ihn; danach gilt er als Beleg.
+Das gilt auch für ein Anschreiben, das nur eine künftige Zahlung ankündigt — eine Vertragsbestätigung, ein Willkommensschreiben, ein Abschlagsplan mit Abschlag, Rate oder Vorschreibung ohne Entgelt und ohne ausgewiesene Steuer: Trägt es keine eigene Rechnungsnummer, ist der genannte Betrag keine Ausgabe, und die Vertrags- oder Kundennummer steht dann nicht als Rechnungsnummer am Beleg, wenn die KI sie auch als Vertrags-, Kunden- oder Zählernummer meldet.
+
+Ein Abschlagsplan mit Entgelt und ausgewiesener Steuer kann dagegen die Rechnung über die Abschläge sein (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV): Er bleibt dann ein Beleg, auch ohne eigene Rechnungsnummer, und seine Beträge sind eine Ausgabe. Nennt er ein Entgelt, weist aber keine Steuer aus (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer ist er ein Beleg, ohne sie ein Anschreiben. Eine Abschlagsrechnung bleibt ebenfalls ein Beleg: mit eigener Rechnungsnummer immer, mit der Vertrags- oder Kundennummer als Rechnungsnummer nur, solange die KI den Betrag nicht als künftige Forderung meldet.
+
+Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein Beleg; am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“. Denselben Hinweis trägt der Abschlagsplan mit ausgewiesener Steuer und ebenso das Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt: Der Hinweis sagt, dass darin keine Leistung abgerechnet ist, und ändert an der Einordnung nichts.
+
+Ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ **oder** „Laut KI kein Beleg“ (etwa ein Vertrag, ein AGB-Heft oder ein Anschreiben) ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](#dauerbelege) mit derselben Datei besteht: Dann gilt er als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen, sofern ein positiver Betrag gelesen wurde; ein negativer steht unter „Betrag laut Schreiben“ mit dem Hinweis, dass das eine Gutschrift oder ein Lesefehler sein kann; gebucht wird über den Dauerbeleg.
+
+Die Zeilen für den Abschlag sind die gespeicherten Positionen des Belegs; nur wenn der Beleg keine einzige gespeicherte Position hat — Altbestand aus der Zeit vor den Positionen oder die Positionen in **Belegangaben korrigieren** geleert und gespeichert — stammen sie aus der rohen KI-Auslesung. Sind es gleich hohe positive Raten und ergeben sie den Betrag, steht die Anzahl daneben, etwa „(12 × 119,00 €)“. Einen **Buchen**-Knopf gibt es dort nicht.
+
+Bei **In Vorlage übernommen** steht eingeklappt **Belegangaben korrigieren** — mit gelesenem positivem Betrag unter „Abschlag laut Schreiben“, mit negativem unter „Betrag laut Schreiben“ samt Hinweis „Gutschrift oder Lesefehler“, ohne Betrag unter der Karte „Vorlagegrundlage“. Darin lassen sich die Positionen ändern, etwa zwölf gleiche Abschläge statt eines Monatsbetrags; gespeichert wird nur die Anzeige des Belegs. Der Dauerbeleg und seine Termine bleiben unberührt, gebucht wird weiterhin über den Dauerbeleg, und der Beleg bleibt gesperrt für Buchen und Löschen.
+
+Bei einer „Kein Beleg?“-Vorlagegrundlage nimmt Speichern mit Beträgen den Hinweis „Laut KI kein Beleg“ weg; der Beleg ist danach wieder normal statt gesperrt. Das gilt nur, wenn die Einstufung am Flag „kein Beleg“ hing: Hat die KI eine künftige Forderung oder einen Abschlag gemeldet, bleibt die Ableitung bestehen — der Beleg bleibt dann **In Vorlage übernommen** und wird über den Dauerbeleg gebucht.
+
+Legst du einen [Dauerbeleg](#dauerbelege) an oder hinterlegst eine neue Datei, deren Inhalt zu einem offenen Original mit dem Hinweis „Angekündigter Abschlag“ oder „Kein Beleg?“ passt, fragt Haben vor dem Speichern: „Dieser Beleg wird Vorlagegrundlage und danach gesperrt — jetzt sichten/korrigieren?“ Mit **Abbrechen** wird nichts gespeichert; mit **Trotzdem speichern** entsteht der Dauerbeleg und das Original ist danach **In Vorlage übernommen**. Besteht schon ein Dauerbeleg mit derselben Datei oder ist das Original abgelegt, entfällt die Rückfrage.
+
+Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+
+Solange ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ oder „Laut KI kein Beleg“ offen ist und an keiner Vorlage mit derselben Datei hängt, steht bei [eingeblendeten](einrichtung.md#bereiche-ausblenden) Dauerbelegen im Menü **⋯ › Als Vorlage anlegen**: Haben öffnet das Formular eines Dauerbelegs, vorbelegt aus der Auslesung. Nach dem Speichern ist der Beleg **In Vorlage übernommen**.
+
+- **Vorbelegt:** Lieferant, Beträge samt Steuersatz, Kategorie und Beschreibung. Die Datei bleibt die des Belegs, ein zweiter Upload entfällt.
+- **Fremdwährung:** Die Beträge stehen auf Euro umgerechnet im Formular, nicht die Zeilen der Auslesung in der Belegwährung; ohne lesbare Beträge bleibt die Zeile leer.
+
+Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Beleg oder legst ihn ab. Trägst du bei „Laut KI kein Beleg“ Beträge ein und speicherst, fällt nur dieser Hinweis weg; danach gilt er als Beleg, solange die KI keine künftige Forderung und keinen Abschlag gemeldet hat. Sonst bleiben Hinweis und Einordnung stehen; an einem Dauerbeleg mit derselben Datei bleibt er „In Vorlage übernommen“ und wird über den Dauerbeleg gebucht.
 
 ## Kategorien
 
@@ -283,6 +313,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Rechts- und Beratungskosten | 4950 | 6825 |
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
+| Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf) | 3800 | 5800 |
 | Fremdleistungen | 3100 | 5900 |
 | Verpackungsmaterial | 4710 | 6710 |
 | Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
@@ -295,6 +326,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
+| Entsorgung | 4969 | 6859 |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | 4805 | 6470 |
 | Beiträge zur Berufsgenossenschaft | 4138 | 6120 |
 | Versorgungskassen (Altersversorgung der Arbeitnehmer) | 4160 | 6150 |
@@ -307,7 +339,11 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Anlagegut (wird abgeschrieben) | Anlagekonto je Art | Anlagekonto je Art |
 | Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand, siehe [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer) | 1588 | 1433 |
 
-**Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung. Eingangsfrachten für Handelsware buchst du beim **Wareneinkauf**.
+**Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung.
+
+**Bezugsnebenkosten** sind Fracht und Versand, die du für den Einkauf von Ware zahlst, etwa die Lieferung eingekaufter Handelsware oder von Ersatzteilen zum Weiterverkauf. Fracht zu Hardware oder einem Anlagegut gehört zu dessen Anschaffungskosten. Bezugsnebenkosten zählen in der Anlage EÜR in derselben Zeile wie der **Wareneinkauf** (einschließlich der Nebenkosten), in der BWA beim Material- und Wareneinkauf. Anders als beim Wareneinkauf kann bei Fracht aus dem Ausland die Steuerschuldnerschaft nach [§ 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) gelten.
+
+**Entsorgung** ist die Abholung von Müll, Bauschutt oder Altgeräten, etwa ein Container oder eine Rechnung des Wertstoffhofs (DATEV „Aufwendungen für Abraum- und Abfallbeseitigung“). Hast du schon ein [eigenes Konto](buchhaltung.md#eigene-konten) auf 4969 bzw. 6859 angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Solange es besteht, auch archiviert, zählt Haben alles auf dieser Nummer wie seine Elternkategorie, auch Belege mit **Entsorgung**. Zeigt noch kein Beleg, keine Bankzuordnung und keine Buchung darauf, lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
 
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 
@@ -333,11 +369,12 @@ Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, 
 - **Am Handy** ist jede Position ein Knopf mit Kategorie, Betrag und Satz. Tippen öffnet ihre Felder von unten, **Fertig** schließt sie wieder. Verschieben geht dort über das Menü des Griffs.
 - **Ganz privat:** Im Einzelunternehmen und in der GbR wählst du die Kategorie **Privatentnahme**. Sind alle Positionen privat, bucht Haben den ganzen Beleg brutto als Entnahme ohne Vorsteuer; bei § 13b schuldest du die Umsatzsteuer trotzdem ([§ 13b Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Zum Privatkauf aus dem EU-Ausland siehe [Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg).
 - **Gutschriften** gibst du mit Minus ein.
+- **Abrechnung über einen Zeitraum:** Eine Nebenkosten- oder Abschlagsabrechnung trägt als Betrag nur die Differenz aus Aufwand und geleisteten Vorauszahlungen: ein Guthaben mit Minus, eine Nachzahlung mit Plus. Die Betragszeilen sind die Kosten des Zeitraums; Haben teilt die Differenz im Verhältnis ihrer Nettokosten auf die Steuersätze und weist darauf hin. Die Vorauszahlungen buchst du bei der Zahlung.
 
 Darunter stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter **Gesamt**. In der Spalte **laut Beleg** trägst du ein, was auf dem Beleg steht:
 
 - **Umsatzsteuer je Satz:** Leer folgt sie den Positionen. Weicht die Rechnung ab, etwa um einen Cent, trägst du ihren Betrag ein. Gebucht wird die Steuer je Satz genau so: maßgeblich ist der ausgewiesene Betrag (UStAE 14c.1 Abs. 9), höchstens aber die gesetzlich geschuldete Steuer. Was der Lieferant nur wegen des Ausweises schuldet (§ 14c UStG), weil er zu viel ausweist oder als Kleinunternehmer gar keine Steuer ausweisen darf, ist keine Vorsteuer (§ 15 Abs. 1 Satz 1 Nr. 1 UStG, UStAE 15.2 Abs. 1 Satz 1 und 2).
-- **Gesamt:** Haben gleicht die Positionen dagegen ab. Darunter steht „Stimmt mit dem Beleg“ oder was fehlt („10,91 € nicht verteilt“, mit **Rest als Position**) oder zu viel ist. **Buchen** springt zum Gesamt, bis es stimmt; leer prüft Haben nichts. Gebucht wird immer die Summe der Positionen. Ausgelesene Werte sind getönt und gestrichelt umrandet, zum Vergleich mit dem Beleg.
+- **Gesamt:** Bei einem gewöhnlichen Beleg gleicht Haben die Positionen dagegen ab. Darunter steht „Stimmt mit dem Beleg“ oder was fehlt („10,91 € nicht verteilt“, mit **Rest als Position**) oder zu viel ist. **Buchen** springt zum Gesamt, bis es stimmt; leer prüft Haben nichts. Gebucht wird die Summe der Positionen. Bei einer Abrechnung über einen Zeitraum sind die Positionen die Kosten des Zeitraums und der Betrag die Differenz ([Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum)). Ausgelesene Werte sind getönt und gestrichelt umrandet, zum Vergleich mit dem Beleg.
 - **Satz ohne Position:** Hat die Auslesung einen Satz gelesen, zu dem keine Position gehört (etwa 7 %, wo die Positionen 19 % haben), steht er als eigene Zeile mit seiner Steuer da. In ihrer Auswahl änderst du den Satz, die Steuer zieht mit. Der Mülleimer entfernt die Zeile. Der gelesene Satz kommt nach dem Speichern nicht wieder, auch nicht, wenn du seine Steuer leerst. Änderst du den Satz einer Position, steht ein gelesener Satz ohne Position gleich als eigene Zeile da. **Steuersatz vom Beleg** legt eine solche Zeile von Hand an. Solange sie einen Betrag trägt, hält **Buchen** an ihr an.
 
 Passt eine Umsatzsteuer in **laut Beleg**, ausgelesen oder von Hand, nicht zu Netto × Satz, erscheint über dem Formular ein Hinweis, solange der Beleg nicht gebucht ist. Er nennt die ausgewiesene Steuer und zum Vergleich den gerechneten Wert, der nicht vom Beleg stammt. Die Toleranz ist etwa ein halber Cent je Position. Rechnet Haben die Steuer selbst, gibt es keinen Hinweis. Die Prüfung nennt nur den Satz, nicht die Position, die falsch sitzt.
@@ -402,9 +439,7 @@ Gespeichert wird der Betrag, nicht der Satz. Ein eingetippter Satz mit Nachkomma
 
 Bei Fremdwährung speichert Haben den privaten Nettobetrag in der Belegwährung. Zwei Bruttobeträge können dasselbe Netto ergeben. Bei 20,24 USD brutto (17,01 USD netto und 3,23 USD Steuer) ergeben zum Beispiel sowohl 10,11 als auch 10,12 USD privat ein Netto von 8,50 USD. Erkennt Haben beim Öffnen 50 %, zeigt es dafür 10,12 USD an. Wenn du diesen Betrag erneut eingibst, bleibt das private Netto bei 8,50 USD.
 
-Ganz privat wählst du stattdessen die Kategorie **Privatentnahme**.
-
-Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine Entnahme:
+Für eine ganz private Position wählst du **Privatentnahme**. Beim gemischt genutzten Telefon teilt Haben zum Beispiel 47,60 € mit 20 % Privatanteil so auf:
 
 ```
 4920 Telefon             32,00
@@ -414,7 +449,18 @@ Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine 
 
 [Ohne Vorsteuerabzug](#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €. Gerundet werden Brutto- und Steueranteil je kaufmännisch: 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €.
 
-Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+
+### Mindestnutzung für den Vorsteuerabzug
+
+Nutzt du einen einzelnen Gegenstand zu weniger als 10 % betrieblich, entfällt der gesamte Vorsteuerabzug ([§ 15 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)). Bei genau 90 % privat bleibt der anteilige Abzug möglich.
+
+- Bei **Hardware** und **Wareneinkauf** mit mehr als 90 % Privatanteil bleibt der betriebliche Rest brutto als Aufwand stehen. Kläre mit deiner Steuerberatung, ob du ihn ansetzen kannst. Mit **Ganze Position als Privatentnahme** erfasst du stattdessen den vollen Betrag privat.
+- Entfällt der Abzug wegen der Mindestnutzung, brauchst du für weitere Positionen mit Vorsteuerabzug zum selben Steuersatz einen **eigenen Beleg**.
+- Bei **§ 13b** und **innergemeinschaftlichem Erwerb** unterstützt Haben die Aufteilung unterhalb der Mindestnutzung nicht.
+- Würde die **Rundung auf Cent** den Vorsteuerabzug ändern, hält Haben beim Speichern an. Bei 34,99 € ergeben zum Beispiel 90 % und 90,01 % privat beide 31,49 €.
+
+Für Telefon- und Internetverträge und andere sonstige Leistungen gilt die Grenze nicht. Erfasse einzeln zuordenbare Waren getrennt nach betrieblichem und privatem Einkauf ([UStAE 15.2c Abs. 2 Nr. 1](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-2c.html)).
 
 ### Nach Fläche
 
@@ -428,17 +474,29 @@ Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist d
 
 Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeile 65). Dorthin bringt ihn die Kategorie **Häusliches Arbeitszimmer (abziehbarer Anteil)** ([Anlage EÜR](jahreserklaerung.md#anlage-eür)). Den Privatanteil nach Fläche gibt es seit [#2853](https://github.com/Speicherstadt/haben/issues/2853) auch für sie; bei **Miete für Geschäftsräume** steht der betriebliche Teil in der Zeile der Miete. Lege den Anteil des Arbeitszimmers deshalb als eigene Position mit dieser Kategorie an. Hast du für das Jahr die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) gebucht, gehören die Belege nicht zusätzlich dorthin. Für die Tagespauschale (Nr. 6c) brauchst du keine Fläche.
 
+Die [Jahresaufstellung](pauschalen.md#jahresaufstellung-für-den-steuerberater) an der Anlage EÜR nennt je Beleg dessen Fläche; hat ein Beleg zwei Räume, bleibt sie dort leer.
+
 Erfasst jemand eine Wohnungsmiete als **Miete für Geschäftsräume** und setzt darunter „davon privat“ oder „Privatanteil nach Fläche“, steht unter dem Anteil der
 Hinweis *Arbeitszimmer in der Wohnung?* mit dem Knopf **Kategorie auf Häusliches Arbeitszimmer stellen**. Er stellt die Kategorie der
 Position um, der Anteil bleibt stehen; ohne Klick ändert sich nichts. Ein Lager oder eine Werkstatt in der Wohnung ist kein
 häusliches Arbeitszimmer: Die Kategorie bleibt **Miete für Geschäftsräume**, der betriebliche Anteil bleibt in der Zeile der
 Miete, und den Hinweis gibt es nur für ein Arbeitszimmer.
 
+## Abrechnung über einen Zeitraum
+
+Nebenkosten-, Betriebskosten- und Abschlagsabrechnungen stellen die Kosten eines Zeitraums den geleisteten Vorauszahlungen gegenüber. Haben bucht davon nur die **Differenz**: ein Guthaben als Gutschrift über den negativen Betrag, eine Nachzahlung als Beleg über den positiven. Die Abrechnung ist damit eine Rechnung aus mehreren Dokumenten ([§ 31 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__31.html), UStAE 14.1 Abs. 1 Satz 1 i. V. m. § 31 Abs. 1 UStDV); die Vorauszahlungen sind mit ihren eigenen Belegen schon Aufwand, und ein zweites Mal gebucht zählten sie doppelt.
+
+Die Kostenzeilen bleiben trotzdem stehen. Sie sind die Aufstellung der Kosten des Zeitraums und tragen Kostenart, Steuersatz und Privatanteil; gebucht wird die Differenz, und nur sie steht in der Buchhaltung und in der EÜR. Trägt die Aufstellung einen Privatanteil, ist die Entnahme der gemeinsame Anteil an der Differenz, je Steuersatz einmal gerundet, und mindert den Aufwand; bei einem Guthaben wird sie negativ.
+
+Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
+
+Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostenstelle) der Positionen. Ein Privatanteil an einer Kostenposition, nach Fläche oder als Entnahme, gilt für die Differenz; der Betrag des Belegs bleibt der Saldo, und die Vorsteuer trägt nur der betriebliche Teil ([Entscheidung](adr/abrechnung-privatanteil.md)). Bei mehreren Kontierungen oder verschiedenen Privatanteilen in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kontierung und einen Anteil, für jede weitere gehört ein eigener Beleg. Eine Abrechnung in Fremdwährung gibt es nicht.
+
 ## Buchen
 
-Vor dem Buchen müssen Lieferant, Belegdatum und in jeder Position eine Kategorie gesetzt sein und mindestens ein Betrag eingetragen sein; steht ein Gesamt laut Beleg da, müssen die Positionen es ergeben; bei einer Fremdwährung braucht es den Umrechnungskurs, außer er fehlt noch (ohne gestatteten Tageskurs): Dann wartet der Beleg auf den Kurs ([Fremdwährung](belege-ausland.md#fremdwährung)). Fehlt etwas, steht oberhalb der Knöpfe „Vor dem Buchen: …“.
+Vor dem Buchen müssen Lieferant, Belegdatum und in jeder Position eine Kategorie gesetzt sein und mindestens ein Betrag eingetragen sein; steht ein Gesamt laut Beleg da, müssen die Positionen es ergeben, bei einer Abrechnung über einen Zeitraum prüft Haben stattdessen die Positionen gegen die Kosten des Zeitraums und den Betrag gegen den Saldo ([Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum)); bei einer Fremdwährung braucht es den Umrechnungskurs, außer er fehlt noch (ohne gestatteten Tageskurs): Dann wartet der Beleg auf den Kurs ([Fremdwährung](belege-ausland.md#fremdwährung)). Fehlt etwas, steht oberhalb der Knöpfe „Vor dem Buchen: …“.
 
-**Mögliche Dublette:** Gibt es schon einen nicht stornierten Beleg desselben Lieferanten mit derselben Rechnungsnummer (ohne Leerzeichen und Groß- und Kleinschreibung), steht ein Hinweis mit Link zu jedem solchen Beleg, auch im Dialog **Beleg buchen?**.
+**Mögliche Dublette:** Gibt es schon einen nicht stornierten Beleg desselben Lieferanten mit derselben Rechnungsnummer (ohne Leerzeichen und Groß- und Kleinschreibung), steht ein Hinweis mit Link zu jedem solchen Beleg, auch im Dialog **Beleg buchen?**. Der Dialog nennt den Betrag, der gebucht wird; bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) ist das der Saldo, nicht die Kostensumme.
 
 - Speichern und Buchen bleiben möglich: Eine Rechnungsnummer darf ein Lieferant nur einmal vergeben ([§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)), aber nicht jeder hält sich daran.
 - Ist es dieselbe Rechnung, buchst du sie nur einmal; sonst stünde die Ausgabe doppelt in den Büchern, mit Vorsteuerabzug auch die Vorsteuer.
@@ -456,7 +514,7 @@ Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskon
 
 Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR03 1890, SKR04 2180) im Haben. Vorsteuer zu 7 % geht auf 1571 bzw. 1401. Bei Gutschriften tauschen Soll und Haben die Seiten. Die Zahlung selbst buchst du im [Bankabgleich](bank.md): Verbindlichkeiten an Bank.
 
-Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin.
+Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin; abgelegte und in eine Vorlage übernommene Belege (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 
 **So wird gebucht:** Unter den Positionen klappst du **So wird gebucht** auf und siehst die Zeilen, mit denen Haben den Beleg buchen würde: Konto, Bezeichnung, Soll und Haben. Sie folgen dem Stand des Formulars, ohne zu speichern, und ändern sich mit jeder Eingabe. Der Abschnitt bleibt offen, auch nach dem Speichern, solange du auf dem Beleg bleibst. Bucht Haben die Zahlung getrennt (bar oder privat bezahlt mit § 13b), steht sie als zweite Buchung mit ihrem Tag darunter. Lässt sich so nicht buchen, steht dort der Grund, etwa ein abgeschlossenes Jahr oder eine leere Kasse.
 
@@ -465,12 +523,11 @@ Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei 
 
 Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vorsteuerzeile; die Vorsteuer kommt nicht in Kz 66. Im Beispiel oben stünden 119,00 € auf 4964 bzw. 6837. Bei § 13b bleibt die geschuldete Steuer (Kz 46/47 bzw. 84/85), nur wird sie Teil der Ausgabe statt Vorsteuer (Kz 67).
 
-Vier Wege führen dorthin:
-
 - Als Kleinunternehmer nach § 19 UStG buchst du immer so.
 - Mit dem Haken **Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)** in den Firmendaten gilt es als Vorgabe, etwa bei Heilbehandlung oder Unterricht.
 - Am einzelnen Beleg gibst du unter **Abziehbare Vorsteuer in %** den Wert 0 ein; das geht der Firmenvorgabe vor.
 - Mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)** gilt es für deren Steuersatz, auch gegen Firmenvorgabe und Angabe am Beleg ([Kategorien](#kategorien)).
+- Unterschreitest du bei einem Gegenstand die [Mindestnutzung](#mindestnutzung-für-den-vorsteuerabzug), entfällt der Abzug für seinen Steuersatz ebenfalls unabhängig von deiner Angabe.
 
 ### Anteiliger Vorsteuerabzug
 
@@ -478,7 +535,7 @@ Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfas
 
 Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
-Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG macht Haben nicht von selbst.
+Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Firmenvorgabe rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG rechnet Haben nicht; die Beträge der Steuerberatung trägst du [von Hand](jahreserklaerung.md#berichtigung-nach--15a) ein.
 
 ### Gutschrift für schon Bezahltes
 
@@ -515,7 +572,7 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Damit du sie ohn
 
 - **Nach dem Buchen:** Im Dialog springt **Buchen und weiter** zum nächsten Beleg „Zu prüfen“. **Buchen** bleibt beim gebuchten Beleg, etwa um ihn danach im Bankabgleich zuzuordnen. Ist keiner mehr offen, steht über dem Beleg „Alle Belege geprüft“.
 - **Nach dem Löschen** geht es zum nächsten offenen Beleg, sonst zurück zur Liste.
-- **Ungespeicherte Änderungen:** Beim Wechsel fragt Haben nach; **Ohne Speichern wechseln** verwirft sie.
+- **Ungespeicherte Änderungen:** Beim Wechsel zu einem anderen Beleg oder zurück zur Liste fragt Haben nach; **Ohne Speichern wechseln** verwirft sie. Über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche fragt es wie sonst [bei ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen); dort heißt der Knopf **Ohne Speichern verlassen**. Nach dem Speichern, Buchen oder Löschen fragt es nicht.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -551,7 +608,7 @@ Nicht stornieren lassen sich:
 | --- | --- |
 | Es bleibt eine separate Ausbuchung ohne zugehörige Bankzuordnung offen | Erst die Ausbuchung im [Bankabgleich](bank.md) aufheben, dann stornieren. |
 | Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben. Erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). |
-| Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Die Vorsteuer ist im bisherigen Programm angemeldet; korrigiere den Beleg dort. |
+| Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Er ist im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet; korrigiere den Beleg dort. |
 | Das Jahr des Stornos oder der Zahlung ist abgeschlossen (GmbH, UG) | In ein abgeschlossenes Jahr bucht Haben nichts mehr. Korrigiere den Vorgang mit einer Buchung im offenen Jahr, etwa einer Direktbuchung auf die betroffene Kategorie. |
 | Der Kontenrahmen wurde seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |
 
@@ -565,7 +622,7 @@ Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
-- **Filter:** **Alle**, **Zu prüfen** (alle ungebuchten außer den auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner) und **Gebucht** (alle gebuchten, dazu die auf den Umrechnungskurs wartenden).
+- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
@@ -576,7 +633,9 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Wartet auf Auslesung | Der Beleg steht in der [Warteschlange](#warteschlange-und-grenzen) der KI-Auslesung. Das Formular ist solange gesperrt. |
 | Wird ausgelesen | Die KI liest den Beleg gerade. Das Formular ist solange gesperrt. |
 | Zu prüfen | Bereit zur Prüfung, noch nicht gebucht. |
-| Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
+| Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht, weder abgelegt noch in einer Vorlage. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
+| In Vorlage übernommen | Angekündigter Abschlag oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei; nicht buchbar, „Abschlag laut Schreiben“ (bei negativem Betrag „Betrag laut Schreiben“) statt Positionen, wenn ein Betrag gelesen wurde. |
+| Abgelegt | Als kein Buchungsbeleg abgelegt; nicht buchbar, rückgängig zu machen. |
 | Prüfen | Die Auslesung ist fehlgeschlagen; der Grund steht am Beleg. |
 | Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). Im Kopf der Belegseite, in der Schnellsuche und am Kontakt heißt jeder gebuchte, nicht stornierte Beleg so. |
 | Wartend | Zum Buchen freigegeben, wartet auf den USt-Umrechnungskurs des Monats. Haben versucht die Buchung, sobald der Kurs da ist ([Fremdwährung](belege-ausland.md#fremdwährung)). |

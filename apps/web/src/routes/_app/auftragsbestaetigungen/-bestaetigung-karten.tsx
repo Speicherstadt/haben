@@ -1,4 +1,4 @@
-import { formatCurrency, formatQuantity } from "@haben/core";
+import { formatCurrency, formatQuantityWithUnit } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.tsx";
 import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
@@ -9,15 +9,13 @@ import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.t
 import { bezugKurz } from "../../../components/invoice-editor-abschnitte.ts";
 import { LinesCard } from "../../../components/LinesCard.tsx";
 import { BELEG_NAMEN, BESTAETIGUNG_PLATZHALTER } from "../../../components/beleg-platzhalter-werte.ts";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { LETZTES_DATUM } from "../../../lib/jahre.ts";
 import type { ConfirmationFormState, NewConfirmation } from "./neu.tsx";
 
 // Karten der neuen Auftragsbestätigung wie im Rechnungseditor (DESIGN.md, Beleg-Editoren): Auftragsdaten, Positionen und das
 // Seltene eingeklappt. Aus einem Angebot stehen dessen Positionen fest da
 
 export const CONFIRMATION_FORM_ID = "confirmation-form";
-export const MIN_ISSUE_DATE = `${ERSTES_JAHR}-01-01`;
-export const MAX_ISSUE_DATE = `${LETZTES_JAHR}-12-31`;
 
 /** Anker-ID der Überschrift je eingeklapptem Abschnitt und die Felder darin (useAbschnitte) */
 export const CONFIRMATION_ABSCHNITT_ID = { bestellung: "bestaetigung-bestellung" } as const;
@@ -55,7 +53,7 @@ export function ConfirmationDetails({ form }: { form: ConfirmationFormState }) {
         )}
         <Field label="Belegdatum" error={check.error("date")} className="ek-datum">
           {(control) => (
-            <DatumFeld {...control} name="issueDate" min={form.minDate} max={MAX_ISSUE_DATE} value={form.issueDate} onChange={form.setIssueDate} required />
+            <DatumFeld {...control} name="issueDate" min={form.minDate} max={LETZTES_DATUM} value={form.issueDate} onChange={form.setIssueDate} required />
           )}
         </Field>
         {direct && (
@@ -81,7 +79,7 @@ export function QuotePositions({ quote }: { quote: NonNullable<NewConfirmation["
       <ul>
         {quote.lines.map((line) => (
           <li key={line.position}>
-            {formatQuantity(line.quantity)} {line.unit} {line.description}
+            {formatQuantityWithUnit(line.quantity, line.unit)} {line.description}
           </li>
         ))}
       </ul>
@@ -96,14 +94,12 @@ export function QuotePositions({ quote }: { quote: NonNullable<NewConfirmation["
 export function ConfirmationLines({ form, direct }: { form: ConfirmationFormState; direct: NonNullable<NewConfirmation["direct"]> }) {
   return (
     <LinesCard
-      lines={form.lines}
-      setLines={form.setLines}
-      parsed={form.parsed}
-      special={form.special}
+      duplizieren
+      positionen={{ lines: form.lines, setLines: form.setLines, parsed: form.parsed }}
       // Ohne Steuerausweis (Kleinunternehmer) gelten die Preise ohne Wahl
-      priceMode={form.special ? null : form.priceMode}
-      setPriceMode={form.setPriceMode}
+      preise={{ special: form.special, priceMode: form.special ? null : form.priceMode, setPriceMode: form.setPriceMode }}
       units={direct.units}
+      catalog={{ articles: direct.articles, language: form.allContacts.find((c) => c.id === form.contactId)?.language ?? "de" }}
       error={form.check.error}
       texte={{
         intro: form.intro,
@@ -112,10 +108,10 @@ export function ConfirmationLines({ form, direct }: { form: ConfirmationFormStat
         setNote: form.setNote,
         blocks: direct.textBlocks,
         contactId: form.contactId || null,
+        platzhalterHinweis: "Platzhalter wie {nummer} oder {betrag} setzt Haben beim Festschreiben ein.",
+        platzhalter: BESTAETIGUNG_PLATZHALTER,
+        platzhalterNamen: BELEG_NAMEN,
       }}
-      platzhalterHinweis="Platzhalter wie {nummer} oder {betrag} setzt Haben beim Festschreiben ein."
-      platzhalter={BESTAETIGUNG_PLATZHALTER}
-      platzhalterNamen={BELEG_NAMEN}
       arbeitskosten={false}
       summe="Gesamtbetrag"
     />

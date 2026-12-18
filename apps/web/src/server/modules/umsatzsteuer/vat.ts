@@ -57,6 +57,8 @@ export async function submissionsFor(returnIds: string[]) {
 export interface FiguresInput {
   kz81: Cents;
   kz86: Cents;
+  /** Umsätze zu 0 % nach § 12 Abs. 3 UStG (#3407) */
+  kz87?: Cents;
   kz21?: Cents;
   kz45?: Cents;
   kz60?: Cents;
@@ -77,6 +79,8 @@ export interface FiguresInput {
   kz50?: Cents;
   /** Abzug der Sondervorauszahlung in der letzten Voranmeldung des Jahres */
   kz39?: Cents;
+  /** Berichtigung nach § 15a UStG, nur von Hand; Haben rechnet sie nicht (#3144) */
+  kz64?: Cents;
 }
 
 /** Die gespeicherten Kennzahlen einer Anmeldung */
@@ -84,6 +88,7 @@ function stored(ustva: ReturnType<typeof computeUstva>) {
   return {
     kz81: ustva.kz81,
     kz86: ustva.kz86,
+    kz87: ustva.kz87,
     kz21: ustva.kz21,
     kz45: ustva.kz45,
     kz60: ustva.kz60,
@@ -102,6 +107,7 @@ function stored(ustva: ReturnType<typeof computeUstva>) {
     kz62: ustva.kz62,
     kz50: ustva.kz50,
     kz39: ustva.kz39,
+    kz64: ustva.kz64,
     kz83: ustva.kz83,
   };
 }
@@ -205,6 +211,7 @@ export async function createCorrection(actor: string, period: VatPeriod): Promis
         month: period.month,
         kz81: latest.kz81,
         kz86: latest.kz86,
+        kz87: latest.kz87,
         kz21: latest.kz21,
         kz45: latest.kz45,
         kz60: latest.kz60,
@@ -223,6 +230,7 @@ export async function createCorrection(actor: string, period: VatPeriod): Promis
         kz62: latest.kz62,
         kz50: latest.kz50,
         kz39: latest.kz39,
+        kz64: latest.kz64,
         // Ohne die beim Vermerk angenommene Rundung (#2646): Ein Entwurf meldet Kz 83 aus seinen Kennzahlen, wie im XML
         kz83: computeUstva(latest).kz83,
         source: uebernommen ? "manuell" : latest.source,

@@ -13,15 +13,14 @@ import {
   allocateSplit,
   allocationSchema,
   gemeldeteVoranmeldungen,
+  gemeldeteUstJahre,
   createAccount,
   createProviderAccount,
   providerAccountSchema,
   listAccounts,
   hebePrivatAuf,
   markierePrivat,
-  excludeAccount,
   excludeBlocker,
-  includeAccount,
   listExcludedAccounts,
   listLoans,
   offeneUeberzahlungen,
@@ -95,6 +94,7 @@ export const getBankOverview = createServerFn({ method: "GET" })
       gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
       /** Monate mit abgegebener Voranmeldung: danach ist der Tag der Aufhebung vorbelegt (#782) */
       gemeldeteMonate: await gemeldeteVoranmeldungen(),
+      gemeldeteUstJahre: await gemeldeteUstJahre(),
       accountId: allAccounts ? null : (account?.id ?? null),
       allAccounts,
       excludeBlockedBy,
@@ -159,22 +159,6 @@ export const addProviderAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const account = await createProviderAccount(context.user.id, data);
     return { id: account.id };
-  });
-
-export const excludeBankAccount = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid() }))
-  .handler(async ({ data, context }) => {
-    await excludeAccount(context.user.id, data.id);
-    return { ok: true };
-  });
-
-export const includeBankAccount = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid() }))
-  .handler(async ({ data, context }) => {
-    await includeAccount(context.user.id, data.id);
-    return { ok: true };
   });
 
 export const updateBankAccount = createServerFn({ method: "POST" })

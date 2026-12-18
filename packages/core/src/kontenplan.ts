@@ -16,6 +16,8 @@ export const ACCOUNTS = {
     bank: "1200",
     kasse: "1000",
     erloese: { 1900: "8400", 700: "8300", 0: "8200" },
+    /** Regulär zu 0 % nach § 12 Abs. 3 UStG (#3407): DATEV 2026 „Erlöse 0 % USt“, AM ohne Steuer, Kz 87; `erloese[0]` ohne Kennzahl */
+    erloeseNullsatz: "8290",
     erloeseSonder: {
       reverse_charge: "8336",
       bauleistung_13b: "8337",
@@ -105,6 +107,8 @@ export const ACCOUNTS = {
      * Kontenrahmen 2026, SKR03 2742 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 17), kein Automatikkonto
      */
     schadenersatz: "2742",
+    /** Sonstige betriebliche Erträge mit Umsatzsteuer, direkt gebucht (#2347); kein Automatikkonto, dasselbe Konto wie `kartenCashback` */
+    sonstigeErtraege: "8603",
     /** DATEV SKR03 2026, Art.-Nr. 11174, S. 27: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
     kartenCashback: "8603",
     /** Ausbuchungen (§ 17 UStG): gewährte und erhaltene Skonti, Forderungsverluste */
@@ -120,6 +124,7 @@ export const ACCOUNTS = {
     bank: "1800",
     kasse: "1600",
     erloese: { 1900: "4400", 700: "4300", 0: "4200" },
+    erloeseNullsatz: "4290",
     erloeseSonder: {
       reverse_charge: "4336",
       bauleistung_13b: "4337",
@@ -173,6 +178,8 @@ export const ACCOUNTS = {
     zinsertraege: "7100",
     /** Wie SKR03 2742; DATEV-Kontenrahmen 2026, SKR04 4970 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 18) */
     schadenersatz: "4970",
+    /** Wie SKR03 8603 (#2347) */
+    sonstigeErtraege: "4830",
     /** DATEV SKR04 2026, Art.-Nr. 11175, S. 17: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
     kartenCashback: "4830",
     skontiGewaehrt: "4730",
@@ -207,7 +214,7 @@ export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform,
  *   EStG); und nicht bei Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der
  *   Privatentnahme: Sie entsteht nur in einer Aufteilung.
  * - `eigenesKonto`: Elternkategorie eines eigenen Sachkontos (#270). Nicht bei Kategorien ohne Aufwandsbuchung, mit eigener
- *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Fremdleistungen,
+ *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Bezugsnebenkosten, Fremdleistungen,
  *   Kfz-Steuer, Privatentnahme und nicht abziehbare Geschenke, für die niemand ein Sachkonto anlegt. Zusätzlich muss
  *   das Konto in der Aufwandsklasse liegen (ownAccountParents).
  * - `dauerbeleg`: Vorlage für wiederkehrende Belege. Nicht beim Anlagegut, das je Anschaffung eine eigene Anlage wird, und
@@ -220,6 +227,8 @@ interface Kategoriesteckbrief {
   label: string;
   SKR03: string;
   SKR04: string;
+  /** Ein einheitlicher Gegenstand mit Mindestnutzung nach § 15 Abs. 1 Satz 2 UStG */
+  gegenstand?: true;
   /** Was für die Kategorie nicht gilt; leer = alles */
   nicht: readonly KategorieEigenschaft[];
 }
@@ -246,19 +255,22 @@ export const EXPENSE_CATEGORIES = {
   // nach § 8 Nr. 1 d GewStG nicht (Kz 222, ein Fünftel, koerperschaft.ts)
   geraeteMiete: { label: "Miete für Geräte und Ausstattung (ohne Kfz)", SKR03: "4960", SKR04: "6835", nicht: [] },
   geraeteLeasing: { label: "Leasing für Geräte und Ausstattung (ohne Kfz)", SKR03: "4965", SKR04: "6840", nicht: [] },
-  hardware: { label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
+  hardware: { gegenstand: true, label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
   telefon: { label: "Telefon", SKR03: "4920", SKR04: "6805", nicht: [] },
   internet: { label: "Internet", SKR03: "4925", SKR04: "6810", nicht: [] },
   buero: { label: "Bürobedarf", SKR03: "4930", SKR04: "6815", nicht: [] },
   // DATEV „Sonstiger Betriebsbedarf“: laufendes Verbrauchsmaterial außer Bürobedarf (#312)
   betriebsbedarf: { label: "Sonstiger Betriebsbedarf", SKR03: "4980", SKR04: "6850", nicht: [] },
+  // DATEV-Kontenrahmen 2026 „Aufwendungen für Abraum- und Abfallbeseitigung“ (#3301); nicht die Rückstellung dafür
+  // (SKR03 0973, SKR04 3085)
+  entsorgung: { label: "Entsorgung", SKR03: "4969", SKR04: "6859", nicht: [] },
   literatur: { label: "Fachliteratur", SKR03: "4940", SKR04: "6820", nicht: [] },
   fortbildung: { label: "Fortbildung", SKR03: "4945", SKR04: "6821", nicht: [] },
   fahrtkosten: { label: "Reisekosten: Fahrten", SKR03: "4673", SKR04: "6673", nicht: [] },
   uebernachtung: { label: "Reisekosten: Übernachtung", SKR03: "4676", SKR04: "6680", nicht: [] },
   porto: { label: "Porto", SKR03: "4910", SKR04: "6800", nicht: [] },
   // DATEV „Kosten der Warenabgabe“ (#2918): Verpackung für die Ware und der Versand der Ware an Kunden, nicht die Post der
-  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (Bezugsnebenkosten)
+  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (bezugsnebenkosten)
   verpackung: { label: "Verpackungsmaterial", SKR03: "4710", SKR04: "6710", nicht: [] },
   ausgangsfrachten: { label: "Ausgangsfrachten (Versand an Kunden)", SKR03: "4730", SKR04: "6740", nicht: [] },
   werbung: { label: "Werbung", SKR03: "4600", SKR04: "6600", nicht: [] },
@@ -278,7 +290,12 @@ export const EXPENSE_CATEGORIES = {
   beratung: { label: "Rechts- und Beratungskosten", SKR03: "4950", SKR04: "6825", nicht: [] },
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
-  wareneinkauf: { label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
+  wareneinkauf: { gegenstand: true, label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
+  // DATEV „Bezugsnebenkosten“ (#3374; Kontenrahmen 2026, SKR03 Art.-Nr. 11174, SKR04 11175): Fracht und Versand beim Einkauf der Ware, Anschaffungsnebenkosten nach § 255 Abs. 1
+  // HGB. Wie der Wareneinkauf in der Anlage EÜR „einschließlich der Nebenkosten“ (Zeile Waren, Rohstoffe und Hilfsstoffe), in
+  // der BWA im Material- und Wareneinkauf. Anders als Wareneinkauf kein Gegenstand mit Mindestnutzung (§ 15 Abs. 1 Satz 2
+  // UStG): Die Fracht ist eine sonstige Leistung. Nicht der Versand an Kunden (ausgangsfrachten) und nicht die Post (porto).
+  bezugsnebenkosten: { label: "Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf)", SKR03: "3800", SKR04: "5800", nicht: ["eigenesKonto"] },
   fremdleistung: { label: "Fremdleistungen", SKR03: "3100", SKR04: "5900", nicht: ["eigenesKonto"] },
   geldverkehr: { label: "Kontoführung und Gebühren", SKR03: "4970", SKR04: "6855", nicht: ["direkt", "eigenesKonto"] },
   kfzBetrieb: { label: "Kfz: Laden, Tanken, Wartung", SKR03: "4530", SKR04: "6530", nicht: [] },
@@ -297,7 +314,13 @@ export const EXPENSE_CATEGORIES = {
   versorgungskassen: { label: "Versorgungskassen (Altersversorgung der Arbeitnehmer)", SKR03: "4160", SKR04: "6150", nicht: [] },
   sonstiges: { label: "Sonstiger Aufwand", SKR03: "4900", SKR04: "6300", nicht: [] },
   // Kein Aufwand: gebucht wird auf das Anlagekonto der Anlage, abgeschrieben über das Anlagenverzeichnis
-  anlage: { label: "Anlagegut (wird abgeschrieben)", SKR03: "0490", SKR04: "0690", nicht: ["aufwand", "direkt", "eigenesKonto", "dauerbeleg"] },
+  anlage: {
+    gegenstand: true,
+    label: "Anlagegut (wird abgeschrieben)",
+    SKR03: "0490",
+    SKR04: "0690",
+    nicht: ["aufwand", "direkt", "eigenesKonto", "dauerbeleg"],
+  },
   // Kein Aufwand: Bescheid des Zolls über die Einfuhrumsatzsteuer, der ganze Betrag ist Vorsteuer (§ 15 Abs. 1 Satz 1 Nr. 2
   // UStG, Kz 62); DATEV-Kontenrahmen 2026 „Entstandene Einfuhrumsatzsteuer“ (SKR03 1588, SKR04 1433)
   einfuhrumsatzsteuer: { label: "Einfuhrumsatzsteuer (Bescheid des Zolls)", SKR03: "1588", SKR04: "1433", nicht: ["aufwand", "direkt", "eigenesKonto"] },
@@ -312,9 +335,7 @@ export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
 
 export const EXPENSE_CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [ExpenseCategory, ...ExpenseCategory[]];
 
-/**
- * Die Kategorie der Privatentnahme (#1975); sie steht nur als Zeile einer Aufteilung, nie am ganzen Beleg
- */
+/** Die Kategorie der Privatentnahme (#1975); sie steht nur als Zeile einer Aufteilung, nie am ganzen Beleg */
 export const PRIVATENTNAHME = "privatentnahme" as const satisfies ExpenseCategory;
 
 /**
@@ -339,6 +360,11 @@ export function istPrivatentnahme(kategorie: string): boolean {
  * Auswahl einzeln.
  */
 export const BELEGKATEGORIEN = EXPENSE_CATEGORY_KEYS.filter((k) => k !== PRIVATENTNAHME) as [ExpenseCategory, ...ExpenseCategory[]];
+
+/** Bei vertretbaren Sachen und sonstigen Leistungen gilt die Mindestnutzung nicht (UStAE 15.2c Abs. 2 Nr. 1). */
+export function istGegenstand(kategorie: string | null): boolean {
+  return kategorie !== null && Object.hasOwn(EXPENSE_CATEGORIES, kategorie) && "gegenstand" in EXPENSE_CATEGORIES[kategorie as ExpenseCategory];
+}
 
 /** Ob die Kategorie die Eigenschaft hat (KategorieEigenschaft); eine unbekannte Kategorie hat keine */
 export function hatEigenschaft(kategorie: string, eigenschaft: KategorieEigenschaft): boolean {

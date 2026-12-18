@@ -1,4 +1,5 @@
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { tabTitel } from "../../../lib/tab-titel.ts";
+import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { z } from "zod/mini";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
@@ -13,6 +14,7 @@ import { formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
+import { getBelegStandardfilter } from "../../../server/functions/beleg-standardfilter.ts";
 import { getDocumentTextHits, getDocuments } from "../../../server/functions/documents.ts";
 import styles from "../../../styles/dokument-vorschau.css?url";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
@@ -23,7 +25,7 @@ import { BelegTabelle } from "./-belege-tabelle.tsx";
 const adresse = z.object({
   /** Text, auch wenn der Router eine von Hand geschriebene Zahl (`?suche=2026`) als Zahl liest */
   suche: z.optional(textInAdresse(z.string())),
-  /** „Zu prüfen“ oder „Gebucht“; ohne Angabe alle Belege, wie „Alle“ in der Bank */
+  /** Filter der Liste; ohne Angabe leitet `beforeLoad` auf „Zu prüfen“ oder „Alle“ um (#2872) */
   status: z.optional(z.enum(BELEG_FILTER)),
   /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
   sort: z.optional(z.enum(BELEG_SPALTEN)),
@@ -37,6 +39,14 @@ const adresse = z.object({
 
 export const Route = createFileRoute("/_app/belege/")({
   validateSearch: adresse,
+  // Ohne Filter in der Adresse öffnet die Liste mit „Zu prüfen“, solange Belege warten, sonst mit „Alle“ (#2872). Das gilt für
+  // jeden Link auf /belege; `replace`, damit „Zurück“ nicht in die Umleitung führt. Suche und Sortierung bleiben. Mit Suche
+  // (Link „Alle Treffer“ der Schnellsuche) gilt „Alle“, sonst fehlten gebuchte Treffer
+  beforeLoad: async ({ search }) => {
+    if (search.status) return;
+    const status = search.suche ? "alle" : await getBelegStandardfilter();
+    throw redirect({ to: "/belege", search: { ...search, status }, replace: true });
+  },
   // Filter, Suche und Sortierung wendet der Server an und schickt höchstens die Grenze an Zeilen (#2118). Die Suche fehlt
   // in den Deps, damit sie allein nicht neu lädt: Passen alle Belege des Filters unter die Grenze, schickt der Server sie
   // ohne Suche, und der Browser sucht darin. Sonst lädt `useBelegSuche` neu, und der Server sucht (#2243)
@@ -47,7 +57,7 @@ export const Route = createFileRoute("/_app/belege/")({
     // die neue Liste, statt ihn bis dahin zu zeigen
     staleReloadMode: "blocking",
   },
-  head: () => ({ meta: [{ title: "Belege · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: () => ({ meta: [{ title: tabTitel("Belege") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: DocumentsPage,
 });
 
@@ -124,7 +134,9 @@ function DocumentsPage() {
   const { documents, anzahl, suche: geladeneSuche, aiAvailable, inbox, queue } = Route.useLoaderData();
   const { user, kontenrahmen } = Route.useRouteContext();
   const inhaber = user.role === "inhaber";
-  const { suche, status: filter, sort, dir, von, bis } = Route.useSearch();
+  const { suche, status, sort, dir, von, bis } = Route.useSearch();
+  // „Alle“ ist kein Filter: Die Sätze der Liste nennen nur einen gewählten
+  const filter = status === "alle" ? undefined : status;
   const navigate = Route.useNavigate();
   const hochladen = useRef<HTMLButtonElement>(null);
   useNeuAusAdresse(() => hochladen.current?.focus());
@@ -140,7 +152,7 @@ function DocumentsPage() {
   useAuffrischen(auslesungAktiv(queue, documents));
   // Sortierung ist kein Filter und bleibt; was im Feld steht und noch nicht in der Adresse, leert der Klick
   const zuruecksetzen = (
-    <Link to="/belege" search={{ sort, dir }} onClick={() => setQuery("")}>
+    <Link to="/belege" search={{ status: "alle", sort, dir }} onClick={() => setQuery("")}>
       Filter zurücksetzen
     </Link>
   );
@@ -176,7 +188,13 @@ function DocumentsPage() {
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
           />
-          <BelegFilterChips openCount={anzahl.offen} keinBelegCount={anzahl.keinBeleg} filter={filter} />
+          <BelegFilterChips
+            openCount={anzahl.offen}
+            keinBelegCount={anzahl.keinBeleg}
+            inVorlageCount={anzahl.inVorlage}
+            abgelegtCount={anzahl.abgelegt}
+            filter={status}
+          />
         </FilterLeiste>
       )}
       {markieren && <AuslesungLeiste queue={queue} a={auslesung} />}

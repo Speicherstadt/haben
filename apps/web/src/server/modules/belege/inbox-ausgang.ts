@@ -4,7 +4,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
 import { DocumentError } from "./document-error.ts";
-import { documentFileProblem } from "./documents.ts";
+import { documentFileProblem } from "./belegdatei.ts";
 
 /**
  * Ausgangsrechnungen, die auf das Übernehmen warten: aus dem Ordner für Ausgangsrechnungen des Postfachs (#660) oder über die
@@ -28,9 +28,9 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
   const sha256 = sha256Of(file.bytes);
   const known = await outgoingBySha256(sha256);
   if (known) return { row: known, duplicate: true };
-  await storeFile(file.bytes);
-  const [inserted] = await withActor(actor, (tx) =>
-    tx
+  const [inserted] = await withActor(actor, async (tx) => {
+    await storeFile(file.bytes, tx);
+    return tx
       .insert(schema.inboxOutgoing)
       .values({
         sha256,
@@ -42,8 +42,8 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
         subject: quelle.subject.slice(0, 500),
       })
       .onConflictDoNothing({ target: schema.inboxOutgoing.sha256 })
-      .returning(),
-  );
+      .returning();
+  });
   if (inserted) return { row: inserted, duplicate: false };
   return { row: (await outgoingBySha256(sha256))!, duplicate: true };
 }
@@ -118,14 +118,20 @@ export async function markOutgoingAdopted(actor: string, id: string, invoiceId: 
   if (done.length === 0) throw new UserError("Diese Ausgangsrechnung wartet nicht mehr auf das Übernehmen.");
 }
 
-/** Verwerfen: Die Datei wird nicht übernommen und weder vom Abruf noch über die REST-API wieder angeboten */
-export async function discardOutgoing(actor: string, id: string): Promise<void> {
-  await withActor(actor, async (tx) => {
+/**
+ * Verwerfen: Die Datei wird nicht übernommen und weder vom Abruf noch über die REST-API wieder angeboten. false, wenn der
+ * Eintrag nicht mehr wartet, etwa weil ein zweites Fenster ihn inzwischen übernommen hat.
+ */
+export async function discardOutgoing(actor: string, id: string, inTx?: Tx): Promise<boolean> {
+  const discard = async (tx: Tx) => {
     // Erst die Kette im Audit-Log, dann die Zeile: Wer bucht, hält die Kette schon, wenn er den Eintrag markiert
     await tx.execute(sql`select haben_lock_audit_chain()`);
-    await tx
+    const done = await tx
       .update(schema.inboxOutgoing)
       .set({ status: "verworfen" })
-      .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")));
-  });
+      .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")))
+      .returning({ id: schema.inboxOutgoing.id });
+    return done.length > 0;
+  };
+  return inTx ? discard(inTx) : withActor(actor, discard);
 }

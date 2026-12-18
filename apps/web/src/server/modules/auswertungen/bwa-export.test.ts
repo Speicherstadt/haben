@@ -1,10 +1,20 @@
-import { ACCOUNTS, bwaZeitraum, depreciationAccount, EXPENSE_CATEGORIES, form01Zeile, form43Zeile, type Kontenrahmen } from "@haben/core";
+import {
+  WIRTSCHAFTSJAHR_KALENDERJAHR,
+  ACCOUNTS,
+  bwaZeitraum,
+  depreciationAccount,
+  EXPENSE_CATEGORIES,
+  form01Zeile,
+  form43Zeile,
+  type Kontenrahmen,
+} from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { AssetInput } from "../buchhaltung/assets.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Export der BWA (#1635) als CSV und PDF: Kopf aus den Firmendaten, Kontennachweis im Zeitraum, für Einzelunternehmen (Form 43)
@@ -15,7 +25,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ id: "stb", name: "Kanzlei", email: "k@example.de", role: "steuerberatung" }) }));
 
 const actor = "test-user";
-const maerz = bwaZeitraum("monat", 2026, 3);
+const maerz = bwaZeitraum("monat", 2026, 3, WIRTSCHAFTSJAHR_KALENDERJAHR);
 
 function dkbCsv(rows: string[][]) {
   const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
@@ -96,19 +106,23 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
   async function beleg(date: string, net: number, category: "edv" | "software") {
     docSeq++;
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 9]), filename: `b${docSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Rechenzentrum Süd",
-      supplierUstId: "",
-      invoiceNumber: `R${docSeq}`,
-      documentDate: date,
-      dueDate: null,
-      category,
-      payment: "privat",
-      note: "",
-      amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-      privateShare: 0,
-      reverseCharge: null,
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Rechenzentrum Süd",
+        supplierUstId: "",
+        invoiceNumber: `R${docSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category,
+        payment: "privat",
+        note: "",
+        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+        privateShare: 0,
+        reverseCharge: null,
+      }),
+    );
     await documents.bookDocument(actor, id);
   }
 
@@ -240,20 +254,24 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     await reset("ist", "SKR03", "einzelunternehmen");
     docSeq++;
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 7]), filename: `t${docSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Rechenzentrum Süd",
-      supplierUstId: "",
-      invoiceNumber: `T${docSeq}`,
-      documentDate: "2026-03-05",
-      dueDate: null,
-      category: "edv",
-      payment: "bank",
-      note: "",
-      vorsteuerAnteil: 5_000,
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-      privateShare: 0,
-      reverseCharge: null,
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Rechenzentrum Süd",
+        supplierUstId: "",
+        invoiceNumber: `T${docSeq}`,
+        documentDate: "2026-03-05",
+        dueDate: null,
+        category: "edv",
+        payment: "bank",
+        note: "",
+        vorsteuerAnteil: 5_000,
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+        privateShare: 0,
+        reverseCharge: null,
+      }),
+    );
     await documents.bookDocument(actor, id);
     await bank.importStatement(actor, { bytes: dkbCsv([umsatz("10.03.26", "Rechnung T", "-119,00")]), filename: "teilabzug.csv" }, null);
     const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
@@ -272,19 +290,23 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     const bewirtung = async (net: number, payment: "privat" | "bank", privateShare: number) => {
       docSeq++;
       const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 5]), filename: `w${docSeq}.jpg` });
-      await documents.updateDocument(actor, id, {
-        supplierName: "Ratskeller",
-        supplierUstId: "",
-        invoiceNumber: `W${docSeq}`,
-        documentDate: "2026-03-05",
-        dueDate: null,
-        category: "bewirtung",
-        payment,
-        note: "",
-        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-        privateShare,
-        reverseCharge: null,
-      });
+      await documents.updateDocument(
+        actor,
+        id,
+        mitKontierung({
+          supplierName: "Ratskeller",
+          supplierUstId: "",
+          invoiceNumber: `W${docSeq}`,
+          documentDate: "2026-03-05",
+          dueDate: null,
+          category: "bewirtung",
+          payment,
+          note: "",
+          amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+          privateShare,
+          reverseCharge: null,
+        }),
+      );
       await documents.bookDocument(actor, id);
       return id;
     };
@@ -313,19 +335,23 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     const perBank = async (date: string, net: number, taxRate: 1900 | 700, category: "edv" | "software") => {
       docSeq++;
       const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 6]), filename: `v${docSeq}.jpg` });
-      await documents.updateDocument(actor, id, {
-        supplierName: "Rechenzentrum Süd",
-        supplierUstId: "",
-        invoiceNumber: `V${docSeq}`,
-        documentDate: date,
-        dueDate: null,
-        category,
-        payment: "bank",
-        note: "",
-        amounts: [{ taxRate, net, tax: Math.round((net * taxRate) / 10_000) }],
-        privateShare: 0,
-        reverseCharge: null,
-      });
+      await documents.updateDocument(
+        actor,
+        id,
+        mitKontierung({
+          supplierName: "Rechenzentrum Süd",
+          supplierUstId: "",
+          invoiceNumber: `V${docSeq}`,
+          documentDate: date,
+          dueDate: null,
+          category,
+          payment: "bank",
+          note: "",
+          amounts: [{ taxRate, net, tax: Math.round((net * taxRate) / 10_000) }],
+          privateShare: 0,
+          reverseCharge: null,
+        }),
+      );
       await documents.bookDocument(actor, id);
       return id;
     };

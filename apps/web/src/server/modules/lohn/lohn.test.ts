@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { EmployeeInput } from "./employees.ts";
+import { loadFile } from "../../storage.ts";
 
 /*
  * Lohnabrechnung mit Postgres: Entwürfe aus den Stammdaten, Festschreiben mit PDF, Sperre und Siegel, Storno mit neuer
@@ -131,9 +132,12 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
     await lohn.abrechnen(actor, oktober);
     const [p] = await payslipsOf(id);
     await lohn.festschreiben(actor, { id: p!.id }, heute);
-    const [row] = await sql`select locked_at, sha256, substring(pdf from 1 for 5) as head from payslips where id = ${p!.id}`;
+    const [row] = await sql`select locked_at, sha256, pdf from payslips where id = ${p!.id}`;
     expect(row!.locked_at).not.toBeNull();
-    expect(Buffer.from(row!.head).toString("latin1")).toBe("%PDF-");
+    // Das PDF liegt im Dokumentenspeicher, nicht in der Zeile (#2835)
+    expect(row!.pdf).toBeNull();
+    const gespeichert = await loadFile(row!.sha256);
+    expect(gespeichert.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(await sql`select count(*)::int as n from seals where table_name = 'payslips' and row_id = ${p!.id}`).toEqual([{ n: 1 }]);
     await expect(sql`update payslips set netto = 1 where id = ${p!.id}`).rejects.toThrow(/festgeschrieben/);
     await expect(sql`delete from payslips where id = ${p!.id}`).rejects.toThrow(/festgeschrieben/);
@@ -141,8 +145,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
     expect(await sql`select art, befund from haben_integrity_problems(100) where zeile = ${p!.id}::text`).toEqual([]);
     // Das PDF zum Herunterladen ist das gespeicherte
     const datei = await lohn.abrechnungDatei(p!.id, "2026-12-01");
-    const [gespeichert] = await sql`select pdf from payslips where id = ${p!.id}`;
-    expect(Buffer.from(datei!.data).equals(gespeichert!.pdf)).toBe(true);
+    expect(Buffer.from(datei!.data).equals(gespeichert)).toBe(true);
     expect(datei!.filename).toBe("Entgeltabrechnung-2026-10-Muster-Erika.pdf");
   });
 
@@ -156,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
       await tx`update payslips set netto = netto + 100 where id = ${p!.id}`;
       await tx.unsafe("alter table payslips enable trigger payslips_locked");
     });
-    expect(await sql`select befund from haben_integrity_problems(100) where zeile = ${p!.id}::text`).toEqual([{ befund: "Inhalt passt nicht zum Siegel" }]);
+    expect(await sql`select befund from haben_integrity_problems(100) where zeile = ${p!.id}::text`).toEqual([{ befund: "Tabellen weichen vom Dokument ab" }]);
   });
 
   it("schreibt nicht fest, solange Angaben für die Entgeltbescheinigung fehlen", async () => {
@@ -187,15 +190,26 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
     expect(await payslipsOf(id)).toEqual([]);
   });
 
-  it("Stufe C: festschreiben erst, wenn als gegengeprüft bestätigt", async () => {
-    const id = await lohn.saveEmployee(actor, null, ANGESTELLT);
+  it("Bestand vor #2835: das PDF kommt weiter aus der Spalte; festgeschrieben ohne SHA-256 lehnt die Datenbank ab", async () => {
+    const id = await lohn.saveEmployee(actor, null, GGF);
     await lohn.abrechnen(actor, oktober);
     const [p] = await payslipsOf(id);
-    await expect(lohn.festschreiben(actor, { id: p!.id }, heute)).rejects.toThrow(/gegengeprüft/);
-    await expect(sql`update payslips set locked_at = now(), pdf = '\\x00', sha256 = 'x' where id = ${p!.id}`).rejects.toThrow(/payslips_gegengeprueft/);
-    await lohn.festschreiben(actor, { id: p!.id, gegengeprueft: true }, heute);
-    const [row] = await sql`select gegenpruefen, gegengeprueft, sv_arbeitnehmer from payslips where id = ${p!.id}`;
-    expect(row).toEqual({ gegenpruefen: true, gegengeprueft: true, sv_arbeitnehmer: 846_00 + 0 });
+    await expect(sql`update payslips set locked_at = now() where id = ${p!.id}`).rejects.toThrow(/payslips_final_has_pdf/);
+    const bestand = Buffer.from("%PDF-1.7 Abrechnung im Bestand");
+    await sql`update payslips set locked_at = now(), pdf = ${bestand}, sha256 = ${"b".repeat(64)} where id = ${p!.id}`;
+    const datei = await lohn.abrechnungDatei(p!.id, "2026-12-01");
+    expect(Buffer.from(datei!.data)).toEqual(bestand);
+    expect(datei!.filename).toBe("Entgeltabrechnung-2026-10-Muster-Erika.pdf");
+  });
+
+  it("weist Stufe C bei Anlage und Wechsel ab, auch in der Datenbank", async () => {
+    await expect(lohn.saveEmployee(actor, null, ANGESTELLT)).rejects.toThrow("extern abrechnen");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    await expect(lohn.saveEmployee(actor, id, ANGESTELLT)).rejects.toThrow("extern abrechnen");
+    await expect(sql`update employees set art = 'beschaeftigt' where id = ${id}`).rejects.toThrow(/Stufe C/);
+    await lohn.abrechnen(actor, oktober);
+    await expect(sql`update payslips set stufe = 'C'`).rejects.toThrow(/Stufe C/);
+    await expect(sql`update payslips set mitarbeiter = jsonb_set(mitarbeiter, '{lohn,art}', '"beschaeftigt"')`).rejects.toThrow(/Stufe C/);
   });
 
   it("Storno: eigene, versiegelte Zeile, die Abrechnung bleibt unverändert, neue Abrechnung verweist auf die stornierte", async () => {
@@ -299,9 +313,9 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
     await leeren(sql)`truncate journal_lines, journal_entries cascade`;
     await sql`update company set rechtsform = 'einzelunternehmen'`;
     await expect(lohn.saveEmployee(actor, null, GGF)).rejects.toThrow(/Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG/);
-    const id = await lohn.saveEmployee(actor, null, ANGESTELLT);
+    const id = await lohn.saveEmployee(actor, null, { ...ANGESTELLT, art: "minijob", monatsgehalt: 520_00 });
     await expect(lohn.saveEmployee(actor, id, { ...ANGESTELLT, art: "ggf" })).rejects.toThrow(/nur in GmbH und UG/);
-    expect((await lohn.listEmployees()).map((e) => e.art)).toEqual(["beschaeftigt"]);
+    expect((await lohn.listEmployees()).map((e) => e.art)).toEqual(["minijob"]);
   });
 
   it("Einzelunternehmen: einen Gesellschafter-Geschäftsführer aus der Zeit vor der Rechtsform weiter ändern, etwa austreten lassen", async () => {
@@ -319,7 +333,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
     await expect(lohn.saveEmployee(actor, null, { ...GGF, faktor: 900 })).rejects.toThrow(/Steuerklasse IV/);
     await expect(lohn.saveEmployee(actor, null, { ...GGF, austritt: "2023-12-31" })).rejects.toThrow(/vor dem Eintritt/);
     const a = await lohn.saveEmployee(actor, null, GGF);
-    const b = await lohn.saveEmployee(actor, null, ANGESTELLT);
+    const b = await lohn.saveEmployee(actor, null, { ...ANGESTELLT, art: "minijob", monatsgehalt: 520_00 });
     expect((await lohn.listEmployees()).map((e) => [e.id, e.personalnummer])).toEqual([
       [a, 1],
       [b, 2],

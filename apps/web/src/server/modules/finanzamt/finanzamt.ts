@@ -1,4 +1,5 @@
-import { isEinzelunternehmen } from "@haben/core";
+import { einzelBilanzgewinn } from "../jahreserklaerung/index.ts";
+import { gewinnermittlungImJahr, isEinzelunternehmen, kalenderjahrZeitraum, kalenderjahr } from "@haben/core";
 import { UserError } from "../../errors.ts";
 import { isKapitalgesellschaft, toElsterSteuernummer, type Cents, type Rechtsform } from "@haben/core";
 import {
@@ -65,17 +66,18 @@ export const messageSchema = z.discriminatedUnion("topic", [
 
 export type MessageInput = z.input<typeof messageSchema>;
 
-const dayOfYear = (date: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${date.slice(0, 4)}-01-01T00:00:00Z`)) / 86_400_000) + 1;
+const dayOfYear = (date: string) =>
+  Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${kalenderjahrZeitraum(kalenderjahr(date)).von}T00:00:00Z`)) / 86_400_000) + 1;
 
 export interface PrepaymentBasis {
   year: number;
   /** Stichtag der Zahlen (heute) */
   until: string;
-  /** Gewinn laut EÜR vom 1. Januar bis heute */
+  /** Steuerlicher Gewinn des laufenden Jahres */
   profitSoFar: Cents;
   /** Auf das Jahr hochgerechnet (taggenau) */
   profitForecast: Cents;
-  /** Gewinn des Vorjahres laut EÜR */
+  /** Steuerlicher Gewinn des Vorjahres */
   profitLastYear: Cents;
   einkunftsart: "gewerbe" | "selbstaendig" | null;
 }
@@ -93,17 +95,20 @@ export async function prepaymentBasisFor(rechtsform: Rechtsform, today: string):
  * Eine Steuer schätzt Haben nicht (#2739); die gewünschte Vorauszahlung trägt man selbst ein.
  */
 export async function prepaymentBasis(today: string): Promise<PrepaymentBasis> {
-  const year = Number(today.slice(0, 4));
+  const year = kalenderjahr(today);
   const company = await loadCompany();
   nurEinzelunternehmen(company.rechtsform, "Der Antrag auf Herabsetzung der Einkommensteuer-Vorauszahlungen");
-  const [current, last] = await Promise.all([euerForYear(year), euerForYear(year - 1)]);
+  const gewinnImJahr = async (jahr: number) =>
+    gewinnermittlungImJahr(company, jahr) === "bilanz" ? einzelBilanzgewinn(jahr) : { ...(await euerForYear(jahr)), uebergang: 0 };
+  const [current, last] = await Promise.all([gewinnImJahr(year), gewinnImJahr(year - 1)]);
   const days = dayOfYear(today);
-  const daysInYear = dayOfYear(`${year}-12-31`);
+  const daysInYear = dayOfYear(kalenderjahrZeitraum(year).bis);
   return {
     year,
     until: today,
     profitSoFar: current.gewinn,
-    profitForecast: Math.round((current.gewinn * daysInYear) / days / 100) * 100,
+    // Die feststehende Übergangskorrektur zählt einmal, nur der laufende Gewinn wird hochgerechnet.
+    profitForecast: Math.round(((current.gewinn - current.uebergang) * daysInYear) / days / 100) * 100 + current.uebergang,
     profitLastYear: last.gewinn,
     einkunftsart: company.einkunftsart,
   };

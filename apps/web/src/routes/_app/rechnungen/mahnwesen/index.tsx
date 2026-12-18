@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../../lib/tab-titel.ts";
 import { DUNNING_LEVELS, daysOverdue, formatEuro, type DunningLevel } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { InvoiceTabs } from "../../../../components/InvoiceTabs.tsx";
@@ -5,10 +6,11 @@ import { formatDate } from "../../../../lib/format.ts";
 import { useBereichAktiv } from "../../../../lib/use-bereich.ts";
 import { getOverdue } from "../../../../server/functions/dunning.ts";
 import { fremdeStufe, fristText, tageText } from "./-mahnung-texte.ts";
+import { NewTabLink } from "../../../../components/NewTabLink.tsx";
 
 export const Route = createFileRoute("/_app/rechnungen/mahnwesen/")({
   loader: () => getOverdue(),
-  head: () => ({ meta: [{ title: "Mahnwesen · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Mahnwesen") }] }),
   component: DunningPage,
 });
 
@@ -58,18 +60,16 @@ function DunningPage() {
                 <div className="small">
                   {invoice.lastDunning ? (
                     <>
-                      <a href={`/api/mahnung/${invoice.lastDunning.id}`} target="_blank" rel="noreferrer">
-                        {DUNNING_LEVELS[invoice.lastDunning.level as DunningLevel].label}
-                      </a>{" "}
+                      <NewTabLink href={`/api/mahnung/${invoice.lastDunning.id}`}>{DUNNING_LEVELS[invoice.lastDunning.level as DunningLevel].label}</NewTabLink>{" "}
                       vom {formatDate(invoice.lastDunning.date)}
                       <div className="muted">{fristText(invoice.waiting, invoice.lastDunning.dueDate)}</div>
                     </>
                   ) : invoice.importedDunning ? (
                     <>
                       {invoice.importedDunning.fileId ? (
-                        <a href={`/api/archiv/mahnungsdatei/${invoice.importedDunning.fileId}`} target="_blank" rel="noreferrer">
+                        <NewTabLink href={`/api/archiv/mahnungsdatei/${invoice.importedDunning.fileId}`}>
                           {fremdeStufe(invoice.importedDunning.source, invoice.importedDunning.sourceLevel)}
-                        </a>
+                        </NewTabLink>
                       ) : (
                         fremdeStufe(invoice.importedDunning.source, invoice.importedDunning.sourceLevel)
                       )}{" "}

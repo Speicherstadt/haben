@@ -30,7 +30,7 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 > [!IMPORTANT]
 > Sichere diese Werte getrennt vom Server, zum Beispiel im Passwortmanager, und verwende sie beim Wiederherstellen unverändert:
 >
-> - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Schlüssel für Lexoffice und sevDesk und der in den Einstellungen eingetragene Anthropic-Schlüssel im Backup nicht lesbar; den Anthropic-Schlüssel trägst du dann neu ein.
+> - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Schlüssel für Lexoffice und sevDesk und der in den Einstellungen hinterlegte Schlüssel der KI-Auslesung im Backup nicht lesbar; den Schlüssel trägst du dann neu ein.
 > - `BETTER_AUTH_SECRET` (Compose: `AUTH_SECRET`, Quadlet-Secret: `haben-auth-secret`): Ohne ihn sind Authenticator-Schlüssel und Wiederherstellungscodes nicht lesbar; die Passwort-Anmeldung mit aktiviertem Authenticator scheitert. Ein vorhandener Passkey bleibt nutzbar.
 > - `RESTIC_PASSWORD` (Quadlet-Secret: `haben-restic-password`): Ohne dieses Passwort lässt sich das Backup nicht öffnen.
 
@@ -69,6 +69,30 @@ systemctl --user list-timers haben-backup.timer
 ```
 
 `list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht.
+
+### Dokumentenspeicher prüfen und aufräumen
+
+Bricht ein Upload nach dem Speichern der Datei ab, kann eine Datei ohne Verweis zurückbleiben. Die tägliche Vollprüfung zählt solche Dateien und Reste abgebrochener Schreibvorgänge (`.tmp`), sobald sie älter als 24 Stunden sind. Sie löscht nichts. Unter **Kette prüfen**, in der Wochenmail und in `haben status` siehst du die Anzahl und den belegten Platz.
+
+In `haben status --json` steht unter `speicher.verwaist` der letzte Stand mit `dateien`, `bytes` und `stand`. Bis zur ersten Zählung ist der Wert `null`. Bricht das Auflisten ab, bleibt der Wert für diesen Lauf ebenfalls `null` und das Log nennt die Ursache. Die Befunde zu fehlenden oder veränderten Dateien bleiben erhalten.
+
+Mit [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) kannst du die Prüfung zeitlich vom Backup trennen. Trage etwa `FILE_CHECK_TIME=02:00` in die `.env` ein und erstelle den Dienst mit `docker compose up -d --no-deps app` neu. Wenn du eine ältere Compose-Vorlage verwendest, ergänze unter `app.environment` die Zeile `FILE_CHECK_TIME: ${FILE_CHECK_TIME:-}`.
+
+Haben prüft beim ersten stündlichen Lauf ab 02:00 Uhr Berliner Zeit. Termine zwischen 23:00 Uhr und Mitternacht holt Haben nötigenfalls in der ersten Stunde des Folgetags nach. Ohne Angabe ist die Prüfung 24 Stunden nach dem letzten Lauf wieder fällig.
+
+Mit diesem Befehl siehst du den aktuellen Bestand, ohne etwas zu löschen.
+
+```bash
+docker compose exec app haben dateien-aufraeumen
+```
+
+Prüfe die Liste und deine letzte Sicherung. Wenn du die verwaisten Dateien löschen willst, führe den Befehl mit `--loeschen` aus.
+
+```bash
+docker compose exec app haben dateien-aufraeumen --loeschen
+```
+
+Bei Quadlets ersetze `docker compose exec app` durch `podman exec haben-app`. Der Befehl prüft die Verweise vor dem Löschen erneut. Dateien, die inzwischen zu einem Datensatz gehören, bleiben erhalten. Für jede gelöschte Datei gibt der Befehl Hash oder Namen des temporären Rests und die Größe aus. Die nächste Vollprüfung aktualisiert die Anzeige.
 
 ### Repository auf einem zweiten System
 
@@ -259,7 +283,7 @@ Die App auf dem alten System bleibt gestoppt, sonst arbeiten zwei Instanzen nebe
 ### Update zurücknehmen
 
 1. Vor dem Update ein Backup machen (`docker compose exec backup backup.sh` bzw. `systemctl --user start haben-backup`), wie unter [Updates](#updates).
-2. Geht nach dem Update etwas schief: die vorherige Version fest eintragen, in `compose.override.yml` beim Dienst `app` etwa `image: tristanteu/haben:x.y.z` (der [Compose-Generator](compose-generator.md) setzt den Tag für alle Dienste), im Quadlet `Image=docker.io/tristanteu/haben:x.y.z`.
+2. Geht nach dem Update etwas schief: die vorherige Version fest eintragen, in `compose.override.yml` beim Dienst `app` und, mit [Secrets als Dateien](installation-konfiguration.md#secrets-als-dateien), auch beim Dienst `migrate` etwa `image: tristanteu/haben:x.y.z` (der [Compose-Generator](compose-generator.md) setzt den Tag für alle Dienste, die er erzeugt), im Quadlet `Image=docker.io/tristanteu/haben:x.y.z`. Bei einer Instanz aus dem [Werkzeug](installation-instanzen.md#mit-dem-werkzeug) stehen die Zeilen `image:` für `app`, `db`, `backup` und `restore` dort, sobald `neu` oder `update` sie eingetragen hat; du änderst bei allen vier die Version. `update --version` nimmt keine ältere Version, weil die Datenbank dann schon migriert ist.
 3. Den Stand von vor dem Update einspielen, wie oben unter [Wiederherstellen](#wiederherstellen). Die Snapshot-ID zeigt `restore.sh` ohne Argument; `latest` passt nur, wenn seit dem Update kein Backup mehr lief.
 4. Die App starten (`docker compose up -d` bzw. `systemctl --user daemon-reload && systemctl --user start haben-app`).
 
@@ -269,7 +293,7 @@ Nur das alte Image ohne das alte Backup reicht nicht: Die alte Version startet d
 
 **Dauerbelege aus Versionen vor 0.17.0:** Ist an einer Vorlage noch ein Privatanteil in Prozent gespeichert, starte Haben einmal mit Version 0.17.0 oder 0.18.0 (Version fest eintragen wie unter [Update zurücknehmen](#update-zurücknehmen)). Beim Start stellt diese Version den Privatanteil auf eine Entnahmezeile um. Danach kannst du auf die aktuelle Version aktualisieren. Das gilt auch beim Einspielen eines Backups aus der Zeit vor 0.17.0.
 
-Welche Version die neueste ist, zeigt **Einstellungen › Prüfung und Betrieb › Version**. Vor jedem Update ein Backup machen; nur damit lässt sich das Update zurücknehmen, siehe [Update zurücknehmen](#update-zurücknehmen). Die Migrationen laufen beim Start der App; schlägt eine fehl, startet sie nicht, und der Grund steht im Log. Mit Compose:
+Welche Version die neueste ist, zeigt **Einstellungen › Prüfung und Betrieb › Version**. Vor jedem Update ein Backup machen; nur damit lässt sich das Update zurücknehmen, siehe [Update zurücknehmen](#update-zurücknehmen). Die Migrationen laufen beim Start der App; schlägt eine fehl, startet sie nicht, und der Grund steht im Log. Mit [Secrets als Dateien](installation-konfiguration.md#secrets-als-dateien) migriert vorher der Dienst `migrate`, der Grund steht dann in `docker compose logs migrate`. Mit Compose:
 
 ```sh
 docker compose exec backup backup.sh   # Stand vor dem Update sichern
@@ -322,7 +346,7 @@ Belege mit § 13b oder innergemeinschaftlichem Erwerb und Zahlungen auf Ausgangs
 
 Stimmt alles, ändert sich nichts. **Bei einer Abweichung startet Haben nicht**; im Log stehen Jahr, Zeitraum und Befund mit beiden Beträgen, die Daten bleiben unverändert. Dann gibt es zwei Wege:
 
-- **Auf der bisherigen Version bleiben**, bis das Jahr erklärt ist: das Image auf die letzte Version vor dem Update festsetzen (`tristanteu/haben:x.y.z`; die Version nennt die Release-Notiz). Eine Berichtigung eines solchen Jahres geht nur mit dieser Version.
+- **Auf der bisherigen Version bleiben**, bis das Jahr erklärt ist: das Image auf die letzte Version vor dem Update festsetzen (`tristanteu/haben:x.y.z`, mit Secrets als Dateien auch beim Dienst `migrate`; die Version nennt die Release-Notiz). Eine Berichtigung eines solchen Jahres geht nur mit dieser Version.
 - **Die Abweichung übernehmen:** `HABEN_ABWEICHUNG_UEBERNEHMEN=2026` setzen (mehrere Jahre mit Komma) und neu starten. Gesendete Meldungen bleiben, wie sie sind; alles Offene rechnet aus dem Journal, und eine [berichtigte Voranmeldung](umsatzsteuer.md#berichtigte-anmeldung) in diesem Jahr beginnt mit den gesendeten Werten. Die Befunde stehen im Änderungsprotokoll.
 
 > [!WARNING]

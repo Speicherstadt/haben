@@ -67,7 +67,7 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
       patch: {
         security: [{ token: ["artikel:schreiben"] }],
         requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/ArticlePatch" } } } },
-        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt" } },
+        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt oder der neue Einzelpreis liegt unter einem festen Kundenrabatt" } },
       },
     });
     expect(doc.components.schemas.ArticleCreate).toMatchObject({
@@ -192,6 +192,10 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(create.properties).not.toHaveProperty("variant");
     const patch = doc.components.schemas.InvoiceDraftPatch as { properties: Record<string, unknown> };
     expect(patch.properties).not.toHaveProperty("externalId");
+    const position = doc.components.schemas.InvoiceLineInput as { additionalProperties: boolean; properties: Record<string, unknown> };
+    expect(position.additionalProperties).toBe(false);
+    expect(position.properties).not.toHaveProperty("kost1Id");
+    expect(position.properties).not.toHaveProperty("kost2Id");
     const contact = doc.components.schemas.ContactCreate as { required: string[] };
     expect(contact.required).toEqual(["name"]);
   });

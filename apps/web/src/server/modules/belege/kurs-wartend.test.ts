@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Status „wartend“: Ein Beleg in Fremdwährung lässt sich buchen, bevor das BMF den USt-Umrechnungskurs seines Monats
@@ -30,7 +31,7 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 const NOVEMBER = { currency: "USD", month: "2026-11", rate: "1.25" };
 
 describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Postgres)", () => {
-  let documents: typeof import("./documents.ts");
+  let documents: typeof import("./index.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
   let offen: typeof import("../vollstaendigkeit/offen.ts");
@@ -42,7 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Post
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    documents = await import("./documents.ts");
+    documents = await import("./index.ts");
     stammdaten = await import("../stammdaten/index.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
     offen = await import("../vollstaendigkeit/offen.ts");
@@ -88,7 +89,7 @@ describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Post
   async function beleg(input: ReturnType<typeof eingabe>) {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, seq % 256, Math.floor(seq / 256), 94]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `wartend-${seq}.jpg` });
-    await documents.updateDocument(actor, id, input);
+    await documents.updateDocument(actor, id, mitKontierung(input));
     return id;
   }
 
@@ -145,6 +146,8 @@ describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Post
     const api = await import("../api/documents.ts");
     const response = await api.listDocumentsHandler({
       actor,
+      tokenId: "test",
+      scopes: [],
       params: {},
       query: { status: "wartend" },
       body: null,
@@ -188,7 +191,7 @@ describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Post
     await documents.bookDocument(actor, id);
     expect((await stand(id)).status).toBe("wartend");
 
-    await documents.updateDocument(actor, id, { ...eingabe(null), note: "Betrag geprüft" });
+    await documents.updateDocument(actor, id, mitKontierung({ ...eingabe(null), note: "Betrag geprüft" }));
     expect((await stand(id)).status).toBe("neu");
     await stammdaten.storeExchangeRates(actor, [NOVEMBER], "bmf");
     expect(await documents.applyPublishedRates(actor)).toBe(1);
@@ -498,7 +501,11 @@ describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Post
       await expect(sperre).rejects.toThrow(/trag am Beleg den Kurs ein und buche ihn selbst/);
 
       // Der genannte Ausweg: Kurs am Beleg eintragen (nimmt die Freigabe zurück), dann selbst buchen
-      await documents.updateDocument(actor, id, { ...eingabe("drittland"), invoiceNumber: (await stand(id)).invoiceNumber!, exchangeRate: "1,25" });
+      await documents.updateDocument(
+        actor,
+        id,
+        mitKontierung({ ...eingabe("drittland"), invoiceNumber: (await stand(id)).invoiceNumber!, exchangeRate: "1,25" }),
+      );
       expect((await stand(id)).status).toBe("neu");
       await documents.bookDocument(actor, id);
       expect(await stand(id)).toMatchObject({ status: "gebucht", exchangeRateSource: "manuell", net: 80_000, tax: 15_200 });

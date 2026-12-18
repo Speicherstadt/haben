@@ -180,8 +180,8 @@ export async function neuenKontaktOeffnen(page: Page): Promise<void> {
   await footerAction(page, "Neuen Kunden anlegen").click();
 }
 
-/** Das Feld für den Lieferanten: am Beleg das eine Feld „Lieferant“, im Dauerbeleg die Suche „Aus den Kontakten“ */
-const lieferantFeld = (page: Page) => page.getByRole("combobox", { name: /^(Lieferant|Aus den Kontakten)$/ });
+/** Das eine Feld „Lieferant“ für Name und Kontakt, am Beleg wie im Dauerbeleg (#1253, #355) */
+const lieferantFeld = (page: Page) => page.getByRole("combobox", { name: "Lieferant", exact: true });
 
 /** Lieferanten am Beleg oder im Dauerbeleg über die Suche wählen; name wie in der Liste, auch „Name · USt-IdNr.“ */
 export async function lieferantWaehlen(page: Page, name: string): Promise<void> {
@@ -282,6 +282,11 @@ export async function bankVerbinden(page: Page, weg: string): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
+/** Im Dialog des Umzugs (Einstellungen › Import) zu einem Schritt wechseln; er zeigt immer nur einen */
+export async function umzugSchritt(page: Page, titel: string): Promise<void> {
+  await page.getByRole("navigation", { name: "Schritte des Umzugs" }).getByRole("button", { name: titel, exact: true }).click();
+}
+
 export async function bestaetigen(page: Page, aktion: string): Promise<void> {
   await page.getByRole("dialog").getByRole("button", { name: aktion, exact: true }).click();
 }
@@ -291,6 +296,7 @@ export async function bestaetigen(page: Page, aktion: string): Promise<void> {
  * Original, Duplizieren, neu Auslesen und Löschen
  */
 export async function belegMenue(page: Page, punkt: string): Promise<void> {
+  await warteAufHydrierung(page);
   await page.locator(".page-head, .action-bar").getByRole("button", { name: "Weitere Aktionen" }).filter({ visible: true }).click();
   await page.getByRole("menuitem", { name: punkt, exact: true }).click();
 }

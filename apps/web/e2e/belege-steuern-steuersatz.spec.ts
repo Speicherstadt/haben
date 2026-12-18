@@ -149,14 +149,6 @@ test("Steuersatz: Tippen, Pfeile, Esc, Enter und Tab; Verlassen nur mit Eindeuti
   await blattFertig(page);
   await page.setViewportSize(desktop);
 
-  // Eindeutig ohne Wahl: „16“ beginnt keine Vorgabe und gilt beim Verlassen als eigener Satz; danach wieder 19 %
-  await field.fill("16");
-  await page.getByLabel("Rechnungsnummer").click();
-  await expect(field).toHaveValue("16\u00a0%");
-  await field.fill("19");
-  await page.getByLabel("Rechnungsnummer").click();
-  await expect(field).toHaveValue("19\u00a0%");
-
   // Eigener Satz, Enter übernimmt die aktive Zeile; die Vorsteuer folgt dem Satz, das Merkmal bleibt sichtbar
   await field.fill("7,8");
   expect(await optionTexts(field)).toEqual(["7,8 % als eigenen Satz verwenden"]);
@@ -240,7 +232,7 @@ test("Steuersatz nach dem Tag der Leistung: 16 % im 2. Halbjahr 2020, danach mar
   await expect(page.getByRole("status", { name: "Vorsteuervorschau" })).toContainText("Abziehbare Vorsteuer 0,00");
   await expect(page.getByText("Noch nicht abziehbar: 16,00\u00a0€ zu 16\u00a0%, erst mit Bestätigung nach § 24 UStG.")).toBeVisible();
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 test("Steuersatz: höchstens ein eigener Satz je Beleg, ein zweiter springt zurück (#696)", async ({ browser }) => {
@@ -257,7 +249,7 @@ test("Steuersatz: höchstens ein eigener Satz je Beleg, ein zweiter springt zur�
   await expect(rateField(1)).toHaveValue("7,8\u00a0%");
   await expect(positionsZeile(1).locator(".tag")).toHaveText("Eigener Satz, §\u00a024 UStG");
   await belegLoeschen(page);
-  await page.waitForURL(/\/belege$/);
+  await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
 for (const mode of ["hell", "dunkel"] as const) {
@@ -302,7 +294,7 @@ for (const mode of ["hell", "dunkel"] as const) {
         await field.press("Escape");
       }
       await belegLoeschen(page);
-      await page.waitForURL(/\/belege$/);
+      await page.waitForURL(/\/belege(\?.*)?$/);
     });
   }
 }

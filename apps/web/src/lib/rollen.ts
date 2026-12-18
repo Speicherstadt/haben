@@ -25,8 +25,10 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** Seiten der Steuerberatung; alle anderen leiten auf ihre Startseite um. Der Server prüft unabhängig davon jede Anfrage. */
 const STEUERBERATUNG_SEITEN = [
   /^\/steuerberatung$/,
+  /^\/seiten\/betreiber-[1-9]\d*$/,
   /^\/auswertungen$/,
   /^\/auswertungen\/bwa$/,
+  /^\/auswertungen\/kunden$/,
   /^\/auswertungen\/liquiditaet$/,
   /^\/buchungen$/,
   /^\/konten$/,

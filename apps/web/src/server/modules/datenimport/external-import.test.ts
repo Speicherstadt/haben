@@ -91,6 +91,35 @@ describe.skipIf(!testDatabaseUrl)("Allgemeiner Belegimport im gemeinsamen Umzugs
     expect((await sql`select distinct actor from audit_log where table_name='external_imports'`).map((r) => r.actor)).toEqual(["import-user"]);
   });
 
+  it("meldet § 13b zu 7 % aus dem Kanzleijournal trotz Umbuchung im Abschluss (#3067)", async () => {
+    await sql`update company set kleinunternehmer = false, versteuerung = 'ist' where id = 1`;
+    const result = await run([
+      {
+        ...journal(),
+        description: "Nutzungsrecht am Foto aus Österreich",
+        lines: [
+          { account: "4964", debit: 20_000, credit: 0, taxCode: "RC13bEU" },
+          { account: "1578", debit: 1_400, credit: 0, taxCode: "VSt13b" },
+          { account: "1785", debit: 0, credit: 1_400, taxCode: "RC13bEU" },
+          { account: "1600", debit: 0, credit: 20_000 },
+        ],
+      },
+      {
+        ...journal(),
+        externalId: "abschluss",
+        date: "2026-01-31",
+        description: "Umbuchung auf Umsatzsteuer laufendes Jahr",
+        lines: [
+          { account: "1785", debit: 1_400, credit: 0 },
+          { account: "1789", debit: 0, credit: 1_400 },
+        ],
+      },
+    ]);
+    expect(result.created).toBe(2);
+    const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
+    expect(await computeVatFigures({ year: 2026, month: 1 })).toMatchObject({ kz46: 20_000, kz47: 1_400, kz67: 1_400 });
+  });
+
   it("übernimmt bestätigt bezahlt ohne geschätztes EÜR-Datum oder fingierten Bankumsatz", async () => {
     const result = await run([{ ...invoice(), status: "paid", payment: { openAmount: 0, paidDate: null, items: [] } }]);
     const detail = await archive.legacyVoucherDetail(result.items[0]!.id);
@@ -213,7 +242,7 @@ describe.skipIf(!testDatabaseUrl)("Allgemeiner Belegimport im gemeinsamen Umzugs
   for (const chart of ["SKR03", "SKR04"] as const)
     for (const tax of ["ist", "soll"] as const)
       for (const form of ["einzelunternehmen", "gmbh"] as const)
-        it(`gemeinsamer Eingang und Journal bleiben konsistent für ${chart}/${tax}/${form}`, async () => {
+        it(`gemeinsamer Eingang und Journal bleiben konsistent, Kassenbuch gleich Kassenkonto für ${chart}/${tax}/${form}`, async () => {
           await sql`update company set kontenrahmen=${chart},versteuerung=${tax},rechtsform=${form}`;
           const account = chart === "SKR03" ? "1000" : "1600";
           await run(
@@ -229,9 +258,21 @@ describe.skipIf(!testDatabaseUrl)("Allgemeiner Belegimport im gemeinsamen Umzugs
             ],
             chart,
           );
-          const { cashBook } = await import("../bank/index.ts");
-          expect((await cashBook(2026)).closing).toBe(40000);
+          const cash = await import("../bank/index.ts");
+          const { kontenblatt } = await import("../buchhaltung/index.ts");
+          const konto = await kontenblatt(account, { from: "2026-01-01", to: "2027-01-01" });
+          expect(konto.saldo).toBe(40000);
+          const book = await cash.cashBook(2026);
+          expect(book.closing, "Übernommenes Bargeld muss auch im Kassenbuch verfügbar sein").toBe(konto.saldo);
+          const original = book.entries[0]!;
+          expect(original).toMatchObject({ kind: "import", amount: 40000, invoiceId: null, taxTreatment: null });
+          expect(await cash.cashBookCsv(2026)).toContain("Übernommene Kassenbewegung");
+          expect(await sql`select * from journal_entries`).toHaveLength(1);
+          expect(await sql`select actor from audit_log where table_name='cash_entries' and row_id=${original.id}`).toEqual([{ actor: "import-user" }]);
+          await expect(cash.reverseCashEntry("import-user", original.id, "2026-01-06")).rejects.toThrow("Originalbuchungen");
+          expect((await cash.cashBook(2026)).closing).toBe(40000);
           expect((await reports.euerForYear(2026)).totalEinnahmen).toBe(0);
           expect(await sql`select * from haben_integrity_problems(5)`).toHaveLength(0);
+          await expect(cash.createCashEntry("import-user", { kind: "entnahme", date: "2026-01-06", amount: 10000 }, "2026-01-06")).resolves.toBeDefined();
         });
 });

@@ -76,17 +76,15 @@ function values(raw: RecurringInput) {
   };
 }
 
-/** Vorlagen mit dem Namen des Kunden; mit `id` nur diese */
+/** Vorlagen mit dem Namen des Kunden; mit `id` nur diese. Bei gleichem Termin nach Namen und id, sonst hinge die Reihenfolge an der Tabelle */
 export async function listRecurring(id?: string) {
+  const r = schema.recurringInvoices;
   return db
-    .select({
-      recurring: schema.recurringInvoices,
-      contactName: schema.contacts.name,
-    })
-    .from(schema.recurringInvoices)
-    .innerJoin(schema.contacts, eq(schema.contacts.id, schema.recurringInvoices.contactId))
-    .where(id ? eq(schema.recurringInvoices.id, id) : undefined)
-    .orderBy(desc(schema.recurringInvoices.active), asc(schema.recurringInvoices.nextDate));
+    .select({ recurring: r, contactName: schema.contacts.name })
+    .from(r)
+    .innerJoin(schema.contacts, eq(schema.contacts.id, r.contactId))
+    .where(id ? eq(r.id, id) : undefined)
+    .orderBy(desc(r.active), asc(r.nextDate), asc(r.name), asc(r.id));
 }
 
 export async function getRecurring(id: string) {
@@ -371,14 +369,17 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
 /**
  * Legt für alle fälligen Termine Rechnungen an, verpasste werden nachgeholt (je Termin mit seinem Datum).
  * Je Termin entsteht höchstens eine Rechnung (eindeutiger Index), auch wenn zwei Läufe gleichzeitig starten.
+ * Die Vorlagen kommen nach nächstem Termin, Namen und id dran, sonst hinge an der Tabelle, welche die niedrigeren Nummern bekommt.
  * `umsatzStand` braucht das Festschreiben für die Rückfrage zur Kleinunternehmergrenze (finalizeInvoice).
  */
 export async function runDueRecurring(today: string, umsatzStand: UmsatzStand): Promise<RunResult> {
   const result: RunResult = { created: 0, finalized: 0, mailed: 0, errors: [] };
+  const r = schema.recurringInvoices;
   const due = await db
     .select()
-    .from(schema.recurringInvoices)
-    .where(and(eq(schema.recurringInvoices.active, true), lte(schema.recurringInvoices.nextDate, today)));
+    .from(r)
+    .where(and(eq(r.active, true), lte(r.nextDate, today)))
+    .orderBy(asc(r.nextDate), asc(r.name), asc(r.id));
 
   for (const recurring of due) {
     try {

@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod/mini";
@@ -16,13 +17,13 @@ export const Route = createFileRoute("/_app/lieferscheine/")({
   }),
   loaderDeps: ({ search }) => ({ suche: search.suche?.trim().slice(0, 100) || undefined, seite: search.seite }),
   loader: ({ deps }) => getDeliveryNoteList({ data: { search: deps.suche, page: deps.seite } }),
-  head: () => ({ meta: [{ title: "Lieferscheine · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Lieferscheine") }] }),
   component: DeliveryNotesPage,
 });
 
 /** Alle Lieferscheine (#2927); „Neuer Lieferschein“ legt einen freien Entwurf ohne Auftragsbestätigung an (#390) */
 function DeliveryNotesPage() {
-  const { data, total, alle, limit, offset } = Route.useLoaderData();
+  const { data, total, unfilteredTotal: alle, limit, offset } = Route.useLoaderData();
   const { suche, seite = 1 } = Route.useSearch();
   const navigate = Route.useNavigate();
   // Gesucht wird mit dem gekürzten Text, nicht mit dem rohen aus der Adresse
@@ -53,20 +54,15 @@ function DeliveryNotesPage() {
       <NoticeBanner notice={notice} />
       {alle > 0 && (
         <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, alle, ["Lieferschein", "Lieferscheine", "Lieferscheinen"])}>
-          <FilterSuche
-            label="Lieferscheine durchsuchen"
-            placeholder="Suchen: Nummer, Kunde oder Auftragsbestätigung"
-            value={query}
-            maxLength={100}
-            onChange={setQuery}
-          />
+          <FilterSuche label="Lieferscheine durchsuchen" placeholder="Suchen: Nummer, Kunde oder Bezug" value={query} maxLength={100} onChange={setQuery} />
         </FilterLeiste>
       )}
       <section className="card" aria-label="Liste der Lieferscheine">
         {alle === 0 ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Hier stehen deine Lieferscheine. Zu einer Auftragsbestätigung legst du ihn dort an, ohne sie hier, etwa für ein Leihgerät.
+              Hier stehen deine Lieferscheine. Einen Lieferschein zu einer Auftragsbestätigung oder Rechnung legst du dort an, einen ohne Bezug hier, etwa für
+              ein Leihgerät.
             </p>
             <div style={{ alignSelf: "flex-start" }}>{neuKnopf}</div>
           </>
@@ -88,14 +84,14 @@ function DeliveryNotesPage() {
               <div>Nummer</div>
               <div>Kunde</div>
               <div>Lieferdatum</div>
-              <div>Auftrags&shy;bestätigung</div>
+              <div>Bezug</div>
               <div>Status</div>
             </div>
             {data.map((row) => (
               <Link key={row.id} to="/lieferscheine/$id" params={{ id: row.id }} className="table-row invoice-cols">
                 <div className="mono small">{row.number ?? "–"}</div>
                 <div>
-                  {row.customer}
+                  {row.customer || <span className="muted">Ohne Empfänger</span>}
                   {!row.number && row.replacesNumber && (
                     <span className="small muted" style={{ display: "block" }}>
                       Korrektur zu {row.replacesNumber}
@@ -103,7 +99,7 @@ function DeliveryNotesPage() {
                   )}
                 </div>
                 <div className="muted small">{formatDate(row.deliveryDate)}</div>
-                <div className="mono small muted">{row.confirmationNumber ?? "–"}</div>
+                <div className="mono small muted">{row.confirmationNumber ?? row.invoiceNumber ?? "–"}</div>
                 <div>
                   <BillingStatus cancelled={row.cancelled !== null} replaced={row.replacedBy !== null} final={row.status === "final"} />
                 </div>

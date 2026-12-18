@@ -18,8 +18,8 @@ const FELDER: { name: string; html: string }[] = [
   { name: "Auswahl einer Position", html: `<div class="line-row"><select aria-label="Einheit" data-ziel><option>Stück</option></select></div>` },
   { name: "Beschreibung einer Position", html: `<div class="line-row"><textarea class="line-detail" aria-label="Beschreibung" data-ziel></textarea></div>` },
   {
-    name: "Zusatztext im Lieferschein",
-    html: `<div class="delivery-lines"><div class="field"><label for="f">Zusatztext</label><textarea id="f" class="line-detail" data-ziel></textarea></div></div>`,
+    name: "Beschreibung im Lieferschein",
+    html: `<div class="line-row"><div class="field"><label for="f">Beschreibung zu Position 1</label><textarea id="f" class="line-detail" data-ziel></textarea></div></div>`,
   },
   { name: "Kennzahl", html: `<div class="kz-row"><input aria-label="Kz 81" data-ziel></div>` },
   { name: "Feld einer Belegzeile", html: `<div><input class="zeilen-feld" aria-label="Betrag" data-ziel></div>` },
@@ -80,7 +80,7 @@ test("ausgelesener Wert mit Fehler: durchgezogen in --danger-ink statt gestriche
     `<table class="summen-tabelle"><tbody><tr><td><input class="zeilen-feld num summen-feld ausgelesen" aria-label="Gesamt laut Beleg" data-ziel></td></tr></tbody></table>`,
   );
   const stil = () => feld.evaluate((el) => ({ farbe: getComputedStyle(el).borderTopColor, art: getComputedStyle(el).borderTopStyle }));
-  expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--ausgelesen-line"), art: "dashed" });
+  expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--extracted-line"), art: "dashed" });
   await feld.evaluate((el) => el.setAttribute("aria-invalid", "true"));
   expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--danger-ink"), art: "solid" });
   // Gesperrt, etwa während „Neu auslesen“ nach einem Rest beim Buchen: wie gesperrt ohne Fehler, getönt und gestrichelt

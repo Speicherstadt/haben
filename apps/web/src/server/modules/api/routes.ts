@@ -10,13 +10,16 @@ import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
+import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
 import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
 import { DELIVERY_NOTE_ROUTES } from "./delivery-notes.ts";
 import { SERVICE_ENTRY_ROUTES } from "./leistungen.ts";
+import { WEBHOOK_ROUTES } from "./webhooks.ts";
 import { createQuoteHandler, deleteQuoteHandler, getQuoteHandler, listQuotesHandler, updateQuoteHandler } from "./quotes.ts";
 import { quoteQuerySchema } from "./quotes-schemas.ts";
 import { QUOTE_INVOICE_ROUTES } from "./quote-invoice.ts";
 import { RECURRING_INVOICE_ROUTES } from "./recurring-invoices.ts";
+import { OVERVIEW_ROUTES } from "./uebersicht.ts";
 import { DOCUMENT_MEDIA_TYPES, documentQuerySchema } from "./belege-schemas.ts";
 import { contactQuerySchema, invoiceQuerySchema } from "./schemas.ts";
 
@@ -42,7 +45,18 @@ export interface ApiRoute {
   scope: TokenScope;
   summary: string;
   description?: string;
-  tag: "Kontakte" | "Rechnungen" | "Angebote" | "Auftragsbestätigungen" | "Lieferscheine" | "Belege" | "Artikel" | "Leistungen" | "Bank";
+  tag:
+    | "Kontakte"
+    | "Rechnungen"
+    | "Angebote"
+    | "Auftragsbestätigungen"
+    | "Lieferscheine"
+    | "Belege"
+    | "Artikel"
+    | "Leistungen"
+    | "Bank"
+    | "Übersicht"
+    | "Webhooks";
   query?: z.ZodObject;
   /** Name in requestSchemas */
   requestBody?: string;
@@ -132,6 +146,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
   ...ORDER_CONFIRMATION_ROUTES,
+  ...CONFIRMATION_INVOICE_ROUTES,
   ...DELIVERY_NOTE_ROUTES,
   {
     method: "GET",
@@ -149,10 +164,14 @@ export const API_ROUTES: ApiRoute[] = [
     scope: "rechnungen:entwuerfe",
     tag: "Rechnungen",
     summary: "Rechnungsentwurf ändern",
-    description: "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen. Die externe Referenz bleibt.",
+    description:
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen, sofern Rechnung und Positionen keine Kostenstellenzuordnung haben. Ohne lines bleiben die Zuordnungen erhalten. Die externe Referenz bleibt.",
     requestBody: "InvoiceDraftPatch",
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
-    errors: { 409: "Die Rechnung ist festgeschrieben" },
+    errors: {
+      409: "Die Rechnung ist festgeschrieben oder die Belegart lässt sich nur in Haben ändern",
+      422: "Ungültige Eingabe (z. B. unbekannter Kontakt oder lines bei einem Entwurf mit Kostenstellen)",
+    },
     handler: updateInvoiceHandler,
   },
   {
@@ -317,7 +336,7 @@ export const API_ROUTES: ApiRoute[] = [
     description: "Nur die genannten Felder ändern sich. Ein leeres Objekt gibt den Artikel zurück.",
     requestBody: "ArticlePatch",
     responses: { 200: { schema: "Article", description: "Der Artikel nach der Änderung" } },
-    errors: { 422: "Die Einheit ist in Haben nicht bekannt" },
+    errors: { 422: "Die Einheit ist in Haben nicht bekannt oder der neue Einzelpreis liegt unter einem festen Kundenrabatt" },
     handler: updateArticleHandler,
   },
   ...SERVICE_ENTRY_ROUTES,
@@ -351,4 +370,6 @@ export const API_ROUTES: ApiRoute[] = [
     },
     handler: createBankImportHandler,
   },
+  ...OVERVIEW_ROUTES,
+  ...WEBHOOK_ROUTES,
 ];

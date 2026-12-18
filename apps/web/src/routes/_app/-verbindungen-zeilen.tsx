@@ -9,6 +9,7 @@ import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActio
 import { Status } from "../../components/Status.tsx";
 import { RHYTHMUS_LABELS } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import type { KartenStatus, Kontokarte } from "../../lib/kontenkarten.ts";
+import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import { ibanKurz, nachDringlichkeit, statusOhneKonto, WAHL_OFFEN } from "../../lib/verbindungen.ts";
 import { type KontoAbruf, LoesungKnopf, type Zugang } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
@@ -24,6 +25,8 @@ type Seite = Pick<Data, "accounts" | "sync" | "fints" | "zahlungsdienstleister" 
   gebundeneKonten: string[];
   /** Amazon-Zugang zur SP-API (#1947): mit ihm ruft die Zeile über die API ab statt nur Dateien zu nehmen */
   amazon: { configured: boolean };
+  /** Stillgelegte Konten (#2899): Sie haben keine Zeile, ihre Verbindung bleibt zum Trennen stehen */
+  closedAccounts: { id: string }[];
 };
 
 /** Was eine Zeile über das Konto oder die Verbindung zeigt, gleich ob mit Konto oder ohne */
@@ -67,6 +70,8 @@ function weg(data: Seite, karte: Kontokarte, iban: string | null, provider: stri
   const anbieter = provider ? (PAYMENT_PROVIDERS[provider as keyof typeof PAYMENT_PROVIDERS]?.label ?? provider) : null;
   // Amazon ruft seit #1947 über die SP-API ab; die Dateien bleiben für Zeiträume davor
   if (provider === "amazon" && data.amazon.configured) return { kennung: kennungAus(anbieter, "API", kurz), abruf: karte.quelle };
+  // App Store, Google Play und Etsy holen ihre Berichte selbst; die Verbindung steht unter „Stores und Marktplätze“ (#2900, #3138)
+  if (z?.art === "store") return { kennung: kennungAus(anbieter, "Abruf"), abruf: karte.quelle };
   return { kennung: kennungAus(anbieter, "Datei", kurz), abruf: karte.quelle };
 }
 
@@ -90,6 +95,10 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
       };
     });
   const ohne = (ids: (string | null)[]) => !ids.some((id) => id !== null && mitKarte.has(id));
+  // Eine Verbindung, deren Konten stillgelegt sind (#2899), bleibt zum Trennen stehen, meldet aber nichts mehr
+  const stillgelegt = new Set(data.closedAccounts.map((a) => a.id));
+  const ruht = (ids: (string | null)[], weg: string) =>
+    ids.some((id) => id !== null && stillgelegt.has(id)) ? { kennung: `${weg} · Konto stillgelegt`, status: null, fehler: null } : {};
   const fehlgeschlagen = (fehler: string | null): KartenStatus | null =>
     fehler ? { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } : null;
   if (gruppe === "banken") {
@@ -105,6 +114,10 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
         status: statusOhneKonto(c.status),
         zugang: { art: "enablebanking", verbindungId: c.id },
         fehler: c.status === "fehler" ? c.lastError : null,
+        ...ruht(
+          c.accounts.map((a) => a.bankAccountId),
+          "Abruf",
+        ),
       });
     for (const c of data.fints.connections.filter((c) => ohne(c.accounts.map((a) => a.bankAccountId))))
       zeilen.push({
@@ -117,6 +130,10 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
         status: c.status === "fehler" ? fehlgeschlagen(c.lastError ?? "Fehler") : null,
         zugang: { art: "fints", verbindungId: c.id },
         fehler: c.status === "fehler" ? c.lastError : null,
+        ...ruht(
+          c.accounts.map((a) => a.bankAccountId),
+          "FinTS",
+        ),
       });
   } else {
     for (const v of data.zahlungsdienstleister.verbindungen.filter((v) => ohne([v.bankAccountId])))
@@ -130,6 +147,7 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
         status: fehlgeschlagen(v.lastError),
         zugang: { art: "psp", verbindungId: v.id },
         fehler: v.lastError,
+        ...ruht([v.bankAccountId], kennungAus(data.zahlungsdienstleister.anbieter.find((a) => a.provider === v.provider)?.name ?? v.provider, "API")),
       });
   }
   return nachDringlichkeit(zeilen);
@@ -143,6 +161,7 @@ export function zeilenMenue(
     nameUndZweck,
     quelleFreigeben,
     ausschliessen,
+    stilllegen,
     kannQuelle,
     istBank,
     amazon,
@@ -151,6 +170,7 @@ export function zeilenMenue(
     nameUndZweck: (id: string) => void;
     quelleFreigeben: (id: string) => void;
     ausschliessen: (id: string) => void;
+    stilllegen: (id: string) => void;
     kannQuelle: boolean;
     istBank: boolean;
     /** Amazon-Konten bekommen einen Menüpunkt für den SP-API-Abruf (#1947) */
@@ -168,14 +188,16 @@ export function zeilenMenue(
   if (id) items.push({ key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(id) });
   if (z?.art === "enablebanking" && abruf.finde(z).eb?.kontenwahl)
     items.push({ key: "waehlen", label: "Konten wählen …", disabled: abruf.eb.gesperrt, onSelect: () => abruf.kontenWaehlen(z) });
-  if (z) {
+  // Zugang und Trennen eines Stores liegen in seinem Abschnitt, nicht an der Zeile des Kontos (#2900)
+  if (z && z.art !== "store") {
     const label = z.art === "psp" ? "Bearbeiten …" : z.art === "fints" ? "Zugang ändern" : "Neu anmelden";
     const gesperrt = f ? abruf.fints.gesperrt || abruf.fints.verbinden : false;
     items.push({ key: "zugang", label, disabled: gesperrt, beschreibung: grund(false), onSelect: () => abruf.zugangAendern(z) });
   }
   if (id && kannQuelle) items.push({ key: "quelle", label: "Externe Quelle hinzufügen …", onSelect: () => quelleFreigeben(id) });
+  if (id) items.push({ key: "stilllegen", label: "Konto stilllegen …", onSelect: () => stilllegen(id) });
   if (id && istBank) items.push({ key: "ausschliessen", label: "Gehört nicht zu dieser Firma …", onSelect: () => ausschliessen(id) });
-  if (z) {
+  if (z && z.art !== "store") {
     const trennt = (f && abruf.fints.laeuft(f) === "trennen") || false;
     const label = z.art === "psp" ? "Verbindung entfernen" : trennt ? "Trenne …" : "Trennen";
     const gesperrt = f ? abruf.fints.gesperrt : z.art === "enablebanking" ? abruf.eb.gesperrt : false;
@@ -205,7 +227,9 @@ function VerbindungsZeile({
   onName: () => void;
 }) {
   const z = zeile.zugang;
-  const geht = z ? abruf.abrufbar(z) : null;
+  // Einen Abruf am Konto gibt es nicht für die Stores (#2900): „Jetzt abrufen“ fehlt, der Status verweist auf den Store
+  const abrufbar = abrufZugang(z);
+  const geht = abrufbar ? abruf.abrufbar(abrufbar) : null;
   const f = z?.art === "fints" ? abruf.finde(z).fints : undefined;
   // Der Grund nennt auch „Trennen“, wenn es gesperrt ist; ihn liest jeder gesperrte Knopf der Zeile
   const grund = f ? (abruf.fints.grund(f, true) ?? abruf.fints.grund(f)) : null;
@@ -272,15 +296,15 @@ function VerbindungsZeile({
           )}
           {/* Abruf und `⋯` zusammen: am Handy rechts neben dem Namen, der Knopf zum Status unten (bank.css) */}
           <span className="verbindung-symbole">
-            {z && (
+            {abrufbar && (
               <button
                 type="button"
                 className="btn btn-ghost btn-icon"
                 aria-label={`${zeile.name} jetzt abrufen`}
-                title={abruf.laeuft(z) ? "Rufe ab …" : undefined}
+                title={abruf.laeuft(abrufbar) ? "Rufe ab …" : undefined}
                 aria-describedby={geht?.grund ? beschreibung : undefined}
-                disabled={!geht?.geht || abruf.laeuft(z)}
-                onClick={() => void abruf.abrufen(z)}
+                disabled={!geht?.geht || abruf.laeuft(abrufbar)}
+                onClick={() => void abruf.abrufen(abrufbar)}
               >
                 <Icon name="refresh" size={16} />
               </button>

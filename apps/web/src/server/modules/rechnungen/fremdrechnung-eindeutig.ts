@@ -54,7 +54,8 @@ export function eindeutigeAngaben(
 ): { angaben: ForeignInvoiceInput } | { grund: string } {
   if (read === null) return { grund: "Das PDF enthält keine E-Rechnung." };
   if (read === "unlesbar") return { grund: "Die E-Rechnung im PDF lässt sich nicht lesen." };
-  if (proposal.cancels || read.invoice.isCreditNote) return { grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln." };
+  if (proposal.cancels || proposal.korrigiert || proposal.vorStart || read.invoice.isCreditNote)
+    return { grund: "Ein Storno oder eine Rechnungskorrektur übernimmst du einzeln." };
   if (proposal.warnings.length > 0) return { grund: proposal.warnings.join(" ") };
   if (!proposal.contactId) {
     return {
@@ -78,7 +79,8 @@ export function eindeutigeAngaben(
       contactId: proposal.contactId,
       taxTreatment: steuer.treatment,
       exemptionReason: "",
-      taxDetails: null,
+      // Wie im Formular: Den Verkauf aus dem Anlagevermögen nennen nur die Angaben der REST-API (#2873)
+      taxDetails: proposal.assetDisposal ? { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: true } : null,
       taxes: proposal.taxes,
       buyerOrderReference: proposal.buyerOrderReference,
       sellerOrderReference: proposal.sellerOrderReference,

@@ -21,6 +21,7 @@ import {
   zahlungsAnteil,
 } from "@haben/core";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Zufallsvergleich EÜR gegen Journal auf Belegen mit Entnahmezeile (#2041).
@@ -126,7 +127,7 @@ const KONTROLLE_VOR_DEM_FIX: Record<number, [Record<string, number>, number]> = 
 
 describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgres, Seed ${SEED}, ${FAELLE} Fälle)`, () => {
   let sql: postgres.Sql;
-  let documents: typeof import("../belege/documents.ts");
+  let documents: typeof import("../belege/index.ts");
   let bank: typeof import("../bank/index.ts");
   let eigene: typeof import("../eigene-konten/index.ts");
   let journal: typeof import("./euer-journal.ts");
@@ -137,7 +138,7 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    documents = await import("../belege/documents.ts");
+    documents = await import("../belege/index.ts");
     bank = await import("../bank/index.ts");
     eigene = await import("../eigene-konten/index.ts");
     journal = await import("./euer-journal.ts");
@@ -185,33 +186,37 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
       filename: `zufall-${datei}.jpg`,
     });
     const kategorie = f.zeilen.find(imBetrieb)?.category ?? "sonstiges";
-    await documents.updateDocument(actor, id, {
-      supplierName: "Lieferant Zufallsvergleich",
-      supplierUstId: "",
-      invoiceNumber: `ZV-${datei}`,
-      documentDate: "2026-09-15",
-      dueDate: null,
-      ...(f.parken ? { serviceFrom: "2026-10-01", serviceTo: "2026-10-31" } : {}),
-      category: f.aufteilung ? "sonstiges" : kategorie,
-      note: "",
-      payment: "bank",
-      privateShare: f.privatProzent,
-      reverseCharge: f.rc,
-      currency: "EUR",
-      exchangeRate: null,
-      erstattetBezahltes: false,
-      vorsteuerAnteil: f.anteil,
-      amounts,
-      splits: f.aufteilung
-        ? f.zeilen.map((z) => ({
-            category: z.category,
-            taxRate: z.taxRate,
-            net: s * z.net,
-            ownAccountId: z.konto ? konten.get(z.konto)! : null,
-            description: "",
-          }))
-        : [],
-    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Lieferant Zufallsvergleich",
+        supplierUstId: "",
+        invoiceNumber: `ZV-${datei}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        ...(f.parken ? { serviceFrom: "2026-10-01", serviceTo: "2026-10-31" } : {}),
+        category: f.aufteilung ? "sonstiges" : kategorie,
+        note: "",
+        payment: "bank",
+        privateShare: f.privatProzent,
+        reverseCharge: f.rc,
+        currency: "EUR",
+        exchangeRate: null,
+        erstattetBezahltes: false,
+        vorsteuerAnteil: f.anteil,
+        amounts,
+        positions: f.aufteilung
+          ? f.zeilen.map((z) => ({
+              category: z.category,
+              taxRate: z.taxRate,
+              net: s * z.net,
+              ownAccountId: z.konto ? konten.get(z.konto)! : null,
+              description: "",
+            }))
+          : [],
+      } as never),
+    );
     const gespeichert = (await documents.getDocument(id))!;
     const probleme = documents.bookingIssues(gespeichert.document, gespeichert.amounts, "2026-09-20", gespeichert.positionen);
     if (probleme.length > 0) throw new Error(`Fall ${f.nr} ist nicht buchbar: ${probleme.join("; ")} (${beschreibung(f)})`);

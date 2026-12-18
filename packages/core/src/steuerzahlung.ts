@@ -1,6 +1,8 @@
+import { DIRECT_BOOKINGS } from "./direktbuchung.ts";
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, side, type Kontenrahmen, type PostingLine } from "./posting.ts";
 import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
+import { kalenderjahr, type WirtschaftsjahrEinstellung, wirtschaftsjahrZu } from "./wirtschaftsjahr.ts";
 
 /*
  * Steuerzahlungen im Bankabgleich: Zahlung oder Erstattung einer Steuer mit Steuerart, Bezugsjahr und Teil (Steuer oder
@@ -10,7 +12,7 @@ import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
  * KStG). Reine Steuerzahlungen erzeugen weder Umsatz noch Vorsteuer: Keine Zeile trägt einen Steuerschlüssel.
  *
  * Konten aus dem DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175). Die Umsatzsteuer des laufenden
- * Jahres läuft weiter über die Voranmeldung als offenen Posten bzw. „Umsatzsteuer an das Finanzamt“ (1780 bzw. 3820);
+ * Jahres läuft weiter über die Voranmeldung als offenen Posten bzw. „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ (1780 bzw. 3820);
  * hier geht es um die Umsatzsteuer früherer Jahre aus Jahreserklärung und Bescheid.
  */
 
@@ -246,9 +248,13 @@ export function steuerKontierung(
   rechtsform: Rechtsform,
   /** Zahlung läuft über ein Konto mit dem Zweck privat (bank_accounts.purpose) */
   privatesKonto = false,
+  /** Wirtschaftsjahr der Firma (#2880); ohne Angabe das Kalenderjahr */
+  einstellung: WirtschaftsjahrEinstellung,
 ): SteuerKontierung {
   const { art, jahr, posten } = angabe;
-  const zahlungsjahr = Number(zahlungsdatum.slice(0, 4));
+  // Umsatzsteuer gilt dem Kalenderjahr (§ 16 Abs. 1 UStG); Körperschaft- und Gewerbesteuer dem Veranlagungszeitraum, in dem
+  // das Wirtschaftsjahr endet (§ 7 Abs. 4 KStG, § 10 Abs. 2 GewStG): Ihr Jahr ist das Jahr der Bücher
+  const zahlungsjahr = art === "ust" ? kalenderjahr(zahlungsdatum) : wirtschaftsjahrZu(zahlungsdatum, einstellung).jahr;
   if (!steuerartenFor(rechtsform).includes(art)) {
     return fehler(art === "kst" ? "Körperschaftsteuer gibt es nur in GmbH und UG." : `${STEUERARTEN[art]} gibt es nur im Einzelunternehmen.`);
   }
@@ -307,7 +313,7 @@ export function steuerKontierung(
   const vorjahr = jahr < zahlungsjahr;
   if (art === "ust" && !vorjahr) {
     return fehler(
-      "Umsatzsteuer des laufenden Jahres: Ordne die Voranmeldung zu oder buche „Umsatzsteuer an das Finanzamt“. Hier geht es um Umsatzsteuer früherer Jahre.",
+      `Umsatzsteuer des laufenden Jahres: Ordne die Voranmeldung zu oder buche „${DIRECT_BOOKINGS.ustVorauszahlung}“. Hier geht es um Umsatzsteuer früherer Jahre.`,
     );
   }
   const konto = steuerKonto(art, vorjahr, erstattung, jahr, zahlungsjahr, kontenrahmen);

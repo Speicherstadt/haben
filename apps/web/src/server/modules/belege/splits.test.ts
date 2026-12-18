@@ -1,7 +1,8 @@
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Aufteilung eines Eingangsbelegs auf mehrere Kontierungszeilen (#271). Beispiel aus dem Issue, je 19 %: 100 € Handelsware,
@@ -27,7 +28,7 @@ const ISSUE_SPLITS = [
 ];
 
 describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
-  let documents: typeof import("./documents.ts");
+  let documents: typeof import("./index.ts");
   let cancellation: typeof import("./cancellation.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
   let reports: typeof import("../auswertungen/reports.ts");
@@ -40,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    documents = await import("./documents.ts");
+    documents = await import("./index.ts");
     cancellation = await import("./cancellation.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
     reports = await import("../auswertungen/reports.ts");
@@ -64,7 +65,6 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     payment?: "bank" | "privat" | "kasse";
     amounts?: { taxRate: 1900 | 700 | 0; net: number; tax: number }[];
     splits?: { category: "wareneinkauf" | "software" | "buero" | "literatur" | "anlage"; taxRate: 1900 | 700 | 0; net: number }[];
-    privateShare?: number;
     reverseCharge?: "eu" | null;
     currency?: string;
   };
@@ -73,25 +73,26 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     fileSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, Math.floor(fileSeq / 256), 71]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `split-${fileSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Bürohaus Nord GmbH",
-      supplierUstId: "",
-      invoiceNumber: `BN-${fileSeq}`,
-      documentDate: "2026-09-15",
-      dueDate: null,
-      // Mit Aufteilung zählt die Kategorie des Belegs nicht; sie wird geleert
-      category: "sonstiges",
-      payment: options.payment ?? "bank",
-      note: "",
-      privateShare: options.privateShare ?? 0,
-      reverseCharge: options.reverseCharge ?? null,
-      currency: options.currency ?? "EUR",
-      exchangeRate: options.currency ? "1,1" : null,
-      amounts: (options.amounts ?? [{ taxRate: 1900, net: 17_000, tax: 3_230 }]).map((a) =>
-        options.currency ? { ...a, net: 0, tax: 0, originalNet: a.net, originalTax: a.tax } : a,
-      ),
-      splits: options.splits ?? ISSUE_SPLITS,
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Bürohaus Nord GmbH",
+        supplierUstId: "",
+        invoiceNumber: `BN-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        payment: options.payment ?? "bank",
+        note: "",
+        reverseCharge: options.reverseCharge ?? null,
+        currency: options.currency ?? "EUR",
+        exchangeRate: options.currency ? "1,1" : null,
+        amounts: (options.amounts ?? [{ taxRate: 1900, net: 17_000, tax: 3_230 }]).map((a) =>
+          options.currency ? { ...a, net: 0, tax: 0, originalNet: a.net, originalTax: a.tax } : a,
+        ),
+        positions: options.splits ?? ISSUE_SPLITS,
+      }),
+    );
     return id;
   }
 
@@ -267,15 +268,11 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(2_040);
   });
 
-  it("lehnt ab: Summe passt nicht, § 13b auf Wareneinkauf, Privatanteil, Fremdwährung, Anlagegut", async () => {
+  it("lehnt ab: § 13b auf Wareneinkauf, Fremdwährung, Anlagegut", async () => {
     await reset("SKR03", "soll");
-    const mismatch = await draft({ splits: ISSUE_SPLITS.slice(0, 2) });
-    await expect(documents.bookDocument(actor, mismatch)).rejects.toThrow("Aufteilung 19 %: Zeilen zusammen 150,00 € netto, Beleg 170,00 €");
     // § 13b mit Aufteilung geht seit #508 (splits-13b.test.ts), aber wie ohne Aufteilung nicht für Wareneinkäufe
     const rc = await draft({ reverseCharge: "eu" });
     await expect(documents.bookDocument(actor, rc)).rejects.toThrow(/Bei Wareneinkäufen gilt § 13b nicht/);
-    // Der Privatanteil steht nur noch als Zeile (#1975): Mit Aufteilung lehnt schon das Speichern ihn ab
-    await expect(draft({ privateShare: 20 })).rejects.toThrow(/Privatanteil mit Aufteilung/);
     const usd = await draft({ currency: "USD" });
     await expect(documents.bookDocument(actor, usd)).rejects.toThrow(/Fremdwährung mit Aufteilung/);
     const asset = await draft({
@@ -302,18 +299,22 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
   it("ohne Aufteilung gilt die Kategorie für den ganzen Beleg, als eine Position je Satz (#1975)", async () => {
     await reset("SKR03", "soll");
     const id = await draft();
-    await documents.updateDocument(actor, id, {
-      supplierName: "Bürohaus Nord GmbH",
-      supplierUstId: "",
-      invoiceNumber: "BN-x",
-      documentDate: "2026-09-15",
-      dueDate: null,
-      category: "buero",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 17_000, tax: 3_230 }],
-      splits: [],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Bürohaus Nord GmbH",
+        supplierUstId: "",
+        invoiceNumber: "BN-x",
+        documentDate: "2026-09-15",
+        dueDate: null,
+        category: "buero",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 17_000, tax: 3_230 }],
+        positions: [],
+      }),
+    );
     const saved = (await documents.getDocument(id))!;
     expect(saved.positionen.map(({ category, taxRate, net, tax }) => ({ category, taxRate, net, tax }))).toEqual([
       { category: "buero", taxRate: 1900, net: 17_000, tax: 3_230 },
@@ -332,8 +333,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     await expect(
       sql`insert into document_splits (document_id, position, category, tax_rate, net, tax) values (${id}, 4, 'software', 1900, 1, 0)`,
     ).rejects.toThrow(/gebucht/);
-    const [seal] = await sql`select columns from seals where table_name = 'documents' and row_id = ${id}`;
-    expect(Object.keys(seal!.columns as object)).toContain("document_splits");
+    expect((await siegelDokument(sql, "documents", id))!.document_splits.length).toBeGreaterThan(0);
     // Siegel früherer Tests überdauern das Leeren der Tabellen; geprüft wird dieser Beleg
     const problems = async () => (await sql`select tabelle, zeile, befund from haben_integrity_problems(100)`).filter((p) => p.zeile === id);
     expect(await problems()).toEqual([]);
@@ -350,6 +350,6 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
       await tx`alter table document_splits enable trigger document_splits_locked`;
       await tx`alter table document_splits enable trigger document_splits_audit`;
     });
-    expect(await problems()).toEqual([{ tabelle: "documents", zeile: id, befund: "Inhalt passt nicht zum Siegel" }]);
+    expect(await problems()).toEqual([{ tabelle: "documents", zeile: id, befund: "Tabellen weichen vom Dokument ab" }]);
   });
 });

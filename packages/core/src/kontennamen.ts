@@ -3,6 +3,7 @@ import type { Kontenrahmen } from "./kontenplan.ts";
 
 export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
   SKR03: {
+    "0881": "Kapital (variabler Anteil, nur Einzelunternehmen)",
     // Frühere Konten mit ihrem letzten Namen (kontenaenderungen.ts)
     ...fruehereKontoNamen("SKR03"),
     // Kapitalgesellschaft: Gesellschafter und Eigenkapital (DATEV-Kontenrahmen SKR03 2026, Art.-Nr. 11174)
@@ -22,6 +23,8 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     // Kosten der Warenabgabe (#2918)
     "4710": "Verpackungsmaterial",
     "4730": "Ausgangsfrachten",
+    // Entsorgung (#3301)
+    "4969": "Aufwendungen für Abraum- und Abfallbeseitigung",
     "0860": "Gewinnvortrag vor Verwendung",
     "0868": "Verlustvortrag vor Verwendung",
     "1000": "Kasse",
@@ -53,6 +56,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "8100": "Steuerfreie Umsätze § 4 Nr. 8 ff. UStG",
     "8192": "Erlöse als Kleinunternehmer § 19 UStG",
     "8200": "Erlöse",
+    "8290": "Erlöse 0 % USt",
     "8300": "Erlöse 7 % USt",
     "8336": "Erlöse aus im anderen EU-Land steuerpflichtigen sonstigen Leistungen (Reverse Charge)",
     "8337": "Erlöse aus Leistungen, für die der Leistungsempfänger die Steuer nach § 13b UStG schuldet",
@@ -63,11 +67,14 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "9000": "Saldenvorträge Sachkonten",
   },
   SKR04: {
+    "2011": "Kapital (variabler Anteil, nur Einzelunternehmen)",
     // Frühere Konten mit ihrem letzten Namen (kontenaenderungen.ts)
     ...fruehereKontoNamen("SKR04"),
     // Kosten der Warenabgabe (#2918)
     "6710": "Verpackungsmaterial",
     "6740": "Ausgangsfrachten",
+    // Entsorgung (#3301)
+    "6859": "Aufwendungen für Abraum- und Abfallbeseitigung",
     "1200": "Forderungen aus Lieferungen und Leistungen",
     "1600": "Kasse",
     "1800": "Bank",
@@ -105,6 +112,7 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "4100": "Steuerfreie Umsätze § 4 Nr. 8 ff. UStG",
     "4184": "Erlöse als Kleinunternehmer § 19 UStG",
     "4200": "Erlöse",
+    "4290": "Erlöse 0 % USt",
     "4300": "Erlöse 7 % USt",
     "4336": "Erlöse aus im anderen EU-Land steuerpflichtigen sonstigen Leistungen (Reverse Charge)",
     "4337": "Erlöse aus Leistungen, für die der Leistungsempfänger die Steuer nach § 13b UStG schuldet",

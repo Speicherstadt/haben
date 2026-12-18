@@ -149,8 +149,9 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
     expect((await attachments.loadInvoiceAttachment(attachmentId))?.filename).toBe("stundenzettel.pdf");
 
     // Das Siegel der Rechnung schließt die Anhänge ein; die Integritätsprüfung findet nichts
-    const [seal] = await sql`select columns from seals where table_name = 'invoices' and row_id = ${id}`;
-    expect(seal!.columns).toHaveProperty("invoice_attachments");
+    const [seal] = await sql`select d.body::jsonb as dokument from seals s join seal_documents d on d.seal_id = s.id
+      where s.table_name = 'invoices' and s.row_id = ${id}`;
+    expect(seal!.dokument.invoice_attachments).toHaveLength(1);
     const problems = await sql`select * from haben_integrity_problems()`;
     expect(problems).toEqual([]);
   });
@@ -158,15 +159,18 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
   it("ein Siegel ohne Anhänge in seinen Spalten (vor 0125) ergibt denselben Inhalt wie bisher", async () => {
     const { id } = await draft();
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    // Format 0 legt im Dokument nur den Verweis auf das PDF ab. Im ursprünglichen Text steht das PDF selbst.
     const [row] = await sql`
-      select haben_seal_digest('invoices', ${id}::uuid, s.columns - 'invoice_attachments') as ohne,
-             encode(sha256(convert_to(jsonb_build_object(
-               'invoices', (select haben_pick(to_jsonb(i), s.columns -> 'invoices') from invoices i where i.id = ${id}),
-               'invoice_lines', (select coalesce(jsonb_agg(haben_pick(to_jsonb(l), s.columns -> 'invoice_lines') order by l.id), '[]'::jsonb)
+      select haben_seal_hashed(haben_seal_legacy(haben_seal_build(f.builder, ${id}), s.cols)::text, f.content_paths) as ohne,
+             jsonb_build_object(
+               'invoices', (select haben_pick(to_jsonb(i), s.cols -> 'invoices') from invoices i where i.id = ${id}),
+               'invoice_lines', (select jsonb_agg(haben_pick(to_jsonb(l), s.cols -> 'invoice_lines') order by l.id)
                                    from invoice_lines l where l.invoice_id = ${id}),
-               'invoice_taxes', (select coalesce(jsonb_agg(haben_pick(to_jsonb(t), s.columns -> 'invoice_taxes') order by t.rate), '[]'::jsonb)
-                                   from invoice_taxes t where t.invoice_id = ${id}))::text, 'UTF8')), 'hex') as bisher
-        from seals s where s.table_name = 'invoices' and s.row_id = ${id}`;
+               'invoice_taxes', (select jsonb_agg(haben_pick(to_jsonb(t), s.cols -> 'invoice_taxes') order by t.rate)
+                                   from invoice_taxes t where t.invoice_id = ${id}))::text as bisher
+        from seal_formats f
+       cross join (select (haben_seal_legacy_defaults() -> 'invoices') - 'invoice_attachments' as cols) s
+       where f.table_name = 'invoices' and f.format = 0`;
     expect(row!.ohne).toBe(row!.bisher);
   });
 
@@ -293,5 +297,96 @@ describe.skipIf(!testDatabaseUrl)("Zusätzliche Anhänge an Rechnungen (Postgres
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
     const correction = await invoices.createCorrection(actor, id, "2026-09-15");
     expect(await attachments.listInvoiceAttachments(correction.id)).toEqual([]);
+  });
+
+  it("nachgereichte Anhänge an festgeschriebener Rechnung: speichert append-only, lässt Siegel unverändert, protokolliert und exportiert mit Datum", async () => {
+    const { id } = await draft();
+    await attachments.addInvoiceAttachment(actor, id, { bytes: pdf("Entwurf-Anhang"), filename: "entwurf-anhang.pdf" });
+    const final = await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+
+    const [sealBefore] = await sql`select s.digest, d.body::text as body from seals s join seal_documents d on d.seal_id = s.id
+      where s.table_name = 'invoices' and s.row_id = ${id}`;
+
+    // Nachreichen an Entwurf wird abgelehnt (App und DB-Trigger)
+    const open = await draft();
+    await expect(attachments.addPostInvoiceAttachment(actor, open.id, { bytes: pdf("zu-frueh"), filename: "zu-frueh.pdf" })).rejects.toThrow(
+      /festgeschrieben/i,
+    );
+    await expect(
+      sql`insert into invoice_post_attachments (invoice_id, filename, mime_type, sha256, size) values (${open.id}, 'x.pdf', 'application/pdf', ${"b".repeat(64)}, 1)`,
+    ).rejects.toThrow(/Entwurf/);
+
+    // Nachreichen an festgeschriebener Rechnung klappt
+    const added = await attachments.addPostInvoiceAttachment(actor, id, { bytes: pdf("Nachgereicht"), filename: "abnahme-nachgereicht.pdf" });
+    expect(added.duplicate).toBe(false);
+
+    // Duplikat aus Entwurf oder erneut nachgereicht wird erkannt
+    const dupDraft = await attachments.addPostInvoiceAttachment(actor, id, { bytes: pdf("Entwurf-Anhang"), filename: "entwurf-anhang.pdf" });
+    expect(dupDraft.duplicate).toBe(true);
+    const dupPost = await attachments.addPostInvoiceAttachment(actor, id, { bytes: pdf("Nachgereicht"), filename: "anders.pdf" });
+    expect(dupPost.duplicate).toBe(true);
+    expect(dupPost.id).toBe(added.id);
+
+    // Liste, Laden und Mail-Auswahl enthalten beide
+    const list = await attachments.listInvoiceAttachments(id);
+    expect(list.map((a) => a.filename)).toEqual(["entwurf-anhang.pdf", "abnahme-nachgereicht.pdf"]);
+    expect((await attachments.loadInvoiceAttachment(added.id))?.filename).toBe("abnahme-nachgereicht.pdf");
+    const mailAttachments = await attachments.attachmentsForMail(id, [added.id]);
+    expect(mailAttachments.map((a) => a.filename)).toEqual(["abnahme-nachgereicht.pdf"]);
+
+    // Append-only in der Datenbank und über removeInvoiceAttachment
+    await expect(attachments.removeInvoiceAttachment(actor, id, added.id)).rejects.toThrow(/festgeschrieben/);
+    await expect(sql`delete from invoice_post_attachments where id = ${added.id}`).rejects.toThrow();
+    await expect(sql`update invoice_post_attachments set filename = 'anders.pdf' where id = ${added.id}`).rejects.toThrow();
+
+    // Siegel der Rechnung bleibt identisch, Integritätsprüfung sauber
+    const [sealAfter] = await sql`select s.digest, d.body::text as body from seals s join seal_documents d on d.seal_id = s.id
+      where s.table_name = 'invoices' and s.row_id = ${id}`;
+    expect(sealAfter).toEqual(sealBefore);
+    expect(await sql`select * from haben_integrity_problems()`).toEqual([]);
+
+    // Eintrag im Änderungsprotokoll (audit_log) mit Datum und Akteur
+    const [audit] = await sql`select actor, at, action, new_value->>'filename' as filename from audit_log
+      where table_name = 'invoice_post_attachments' and row_id = ${added.id}`;
+    expect(audit).toMatchObject({ actor, action: "INSERT", filename: "abnahme-nachgereicht.pdf" });
+    expect(String(audit!.at)).toMatch(/^\d{4}-\d{2}-\d{2}/);
+
+    // Jahresarchiv enthält den nachgereichten Anhang mit Datum in anhaenge.csv
+    const { unzipSync } = await import("fflate");
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of exporter.exportYear(2026)) chunks.push(chunk);
+    const zip = unzipSync(Buffer.concat(chunks));
+    const path = `rechnungen/anhaenge/${final.number}_abnahme-nachgereicht.pdf`;
+    expect(new TextDecoder().decode(zip[path]!)).toContain("Nachgereicht");
+    const csv = new TextDecoder().decode(zip["rechnungen/anhaenge/anhaenge.csv"]!);
+    expect(csv).toContain("Angehängt am");
+    expect(csv).toContain(`${final.number};abnahme-nachgereicht.pdf;${final.number}_abnahme-nachgereicht.pdf;`);
+    expect(csv).toContain(added.id);
+
+    // Rechnungskorrektur übernimmt auch nachgereichte Anhänge
+    const correction = await invoices.createCorrection(actor, id, "2026-09-15");
+    expect((await attachments.listInvoiceAttachments(correction.id)).map((a) => a.filename)).toEqual(["entwurf-anhang.pdf", "abnahme-nachgereicht.pdf"]);
+  });
+
+  it("uploadInvoiceAttachment lehnt veralteten Entwurfsstand (basis) ab, wenn die Rechnung inzwischen festgeschrieben wurde", async () => {
+    const { id } = await draft();
+    const first = await attachments.addInvoiceAttachment(actor, id, { bytes: pdf("Vorher"), filename: "vorher.pdf" }, "0:0");
+    await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    await expect(
+      attachments.uploadInvoiceAttachment(actor, id, { bytes: pdf("Verspätet"), filename: "verspaetet.pdf" }, first.version ?? "1:1"),
+    ).rejects.toThrow(/festgeschrieben/);
+  });
+
+  it("zählt Entwurfs- und nachgereichte Anhänge gemeinsam gegen das Limit von 10", async () => {
+    const { id } = await draft();
+    for (let i = 0; i < 8; i++) {
+      await attachments.addInvoiceAttachment(actor, id, { bytes: pdf(`D-${i}`), filename: `d-${i}.pdf` });
+    }
+    await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    await attachments.addPostInvoiceAttachment(actor, id, { bytes: pdf("P-8"), filename: "p-8.pdf" });
+    await attachments.addPostInvoiceAttachment(actor, id, { bytes: pdf("P-9"), filename: "p-9.pdf" });
+    await expect(attachments.addPostInvoiceAttachment(actor, id, { bytes: pdf("P-10"), filename: "p-10.pdf" })).rejects.toThrow(
+      "Höchstens 10 Anhänge je Rechnung.",
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { datumDeutsch } from "@haben/core";
 import {
   DUNNING_LEVELS,
   formatEuro,
@@ -26,6 +27,7 @@ import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts"
 import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
+import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 
 /**
  * Rechnungen, Angebote und Mahnungen per E-Mail: Empfänger aus der Rechnung bzw. dem Kontakt, Betreff und Text aus
@@ -35,8 +37,6 @@ import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.t
 
 // Dieselbe Ersetzung wie in Einleitung und Hinweis der Belege (#1334)
 export { fillTemplate };
-
-const germanDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
 /** Text in einfaches HTML: Absätze und Zeilenumbrüche, alles escaped */
 export function textToHtml(text: string): string {
@@ -145,23 +145,24 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
   return {
     art: invoiceTitle(invoice),
     nummer: invoice.number ?? "",
-    datum: germanDate(invoice.issueDate),
+    datum: datumDeutsch(invoice.issueDate),
     betrag,
-    faellig: germanDate(invoice.dueDate),
-    zahlbar: zahlbar ? `, zahlbar bis zum ${germanDate(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
+    faellig: datumDeutsch(invoice.dueDate),
+    zahlbar: zahlbar ? `, zahlbar bis zum ${datumDeutsch(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
     ...kundenNamen(invoice.buyer),
     firma,
   };
 }
 
 function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
-  return skonto.map((s) => ` oder bis zum ${germanDate(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
+  return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
-function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
+async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
-  if (invoice.pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: Buffer.from(invoice.pdf), contentType: "application/pdf" });
+  const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
+  if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });
   // ZUGFeRD trägt das XML im PDF; XRechnung braucht es als eigene Datei
   if (invoice.xml && invoice.format !== "zugferd") {
     attachments.push({ filename: invoiceFilename(invoice, "xml"), content: invoice.xml, contentType: "application/xml" });
@@ -183,7 +184,7 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company, invoice.language),
-    attachments: invoiceAttachments(invoice).map((a) => a.filename),
+    attachments: (await invoiceAttachments(invoice)).map((a) => a.filename),
     /** Zusätzliche Anhänge an der Rechnung zur Auswahl */
     extraAttachments: choosable(await listInvoiceAttachments(invoiceId)),
     configured: Boolean(settings),
@@ -203,7 +204,7 @@ export async function sendInvoiceMail(actor: string, invoiceId: string, input: I
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, invoice.language)),
-    attachments: [...invoiceAttachments(invoice), ...extra],
+    attachments: [...(await invoiceAttachments(invoice)), ...extra],
     invoiceId,
   });
 }
@@ -230,7 +231,7 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
     ...invoiceValues(invoice, firma, formatEuro(dunning.total), "de"),
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
     betrag: formatEuro(dunning.total),
-    frist: germanDate(dunning.dueDate),
+    frist: datumDeutsch(dunning.dueDate),
   };
 }
 
@@ -267,7 +268,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [{ filename: dunningFilename(dunning, invoice.number!), content: Buffer.from(dunning.pdf), contentType: "application/pdf" }],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning, invoice.number!), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });
@@ -306,7 +307,7 @@ export async function invoicesSentByMail(): Promise<Set<string>> {
 async function loadQuote(id: string) {
   const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   if (!quote) throw new MailError("Angebot nicht gefunden.");
-  if (quote.status !== "final" || !quote.number || !quote.pdf) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
+  if (quote.status !== "final" || !quote.number || !(quote.pdf || quote.pdfSha256)) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
   return quote;
 }
 
@@ -326,8 +327,8 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
   }
   return {
     nummer: quote.number ?? "",
-    datum: germanDate(quote.issueDate),
-    gueltig: germanDate(quote.validUntil),
+    datum: datumDeutsch(quote.issueDate),
+    gueltig: datumDeutsch(quote.validUntil),
     betrag,
     ...kundenNamen(quote.buyer),
     firma,
@@ -366,7 +367,7 @@ export async function sendQuoteMail(actor: string, quoteId: string, input: Invoi
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, quote.language)),
-    attachments: [{ filename: `Angebot-${quote.number}.pdf`, content: Buffer.from(quote.pdf!), contentType: "application/pdf" }, ...extra],
+    attachments: [await generatedPdfAttachment(`Angebot-${quote.number}.pdf`, quote), ...extra],
     quoteId,
   });
 }

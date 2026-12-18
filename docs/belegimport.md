@@ -13,7 +13,7 @@ Was danach in Haben steht:
 
 - **Originale:** Rechnungen und Eingangsbelege unter **Archiv › Belege**, Angebote und andere Dokumente unter **Archiv › Auftragsdokumente**, jeweils mit dem Namen des Quellprogramms als Herkunft.
 - **Buchungen:** im Journal mit der Herkunft „Import“; Buchungen auf die Kasse (SKR03 1000, SKR04 1600) zusätzlich im [Kassenbuch](kasse.md).
-- **Offene Posten:** übernimmst du danach wie bei den anderen Umzügen unter **Archiv › Umzug › Offene Posten übernehmen**, mit ihrer bisherigen Nummer.
+- **Offene Posten:** übernimmst du danach wie bei den anderen Umzügen unter **Einstellungen › Import** im Umzugsschritt **Offene Posten übernehmen**, mit ihrer bisherigen Nummer.
 
 ## Übernehmen
 
@@ -25,7 +25,7 @@ Was danach in Haben steht:
     ```
 
 3. Derselbe Befehl mit `--anwenden` übernimmt das ganze Paket in einem Schritt; bei einem Fehler bleibt nichts davon stehen. Ein zweiter Lauf mit demselben Paket legt nichts doppelt an.
-4. Offene Posten unter **Archiv › Umzug › Offene Posten übernehmen** übernehmen (siehe [Umzug, Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)).
+4. Offene Posten unter **Einstellungen › Import › Offene Posten übernehmen** übernehmen (siehe [Umzug, Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)).
 5. Im alten Programm abgegebene Voranmeldungen mit [Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) erfassen; steht ihre Zahlung im übernommenen Journal, mit dem Haken [In der alten Buchhaltung bezahlt](umsatzsteuer.md#in-der-alten-buchhaltung-bezahlt).
 6. Die Bank erst ab dem Tag nach dem [Stichtag](umzug.md#stichtag) abrufen (**Umsätze abrufen ab**) und ältere Umsätze auch nicht als Datei hochladen: Sie sind im alten Programm gebucht, mit Buchungen im Paket auch im Journal, und jede Zuordnung im Bankabgleich buchte sie noch einmal. Die Kontoauszüge bis zum Stichtag als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen). Bucht das Paket das Bankkonto, dessen Endsaldo im [Kontenblatt](buchhaltung.md#die-seite-konten) gegen den letzten Auszug prüfen; der Kontostand vom Jahresanfang steckt darin nur, wenn ihn das Paket bucht, in GmbH und UG auch, wenn ihn die [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) bucht oder ein Vorjahr in Haben ihn vorträgt.
 
@@ -36,6 +36,7 @@ Der Befehl nutzt die Umgebungsvariablen der Installation. Zugangsdaten gehören 
 - **Rechnungen** werden nicht neu ausgestellt und erzeugen keine Erlösbuchung; Bankumsätze entstehen nicht.
 - **Buchungen** zählen für Voranmeldung und Umsatzsteuererklärung nach Konto und Steuerschlüssel, ohne die [Umbuchung der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss), auch in den Monaten vor einem Umzug mitten im Jahr. Im Einzelunternehmen zählt eine offene Forderung oder Verbindlichkeit in der EÜR erst mit ihrer Zahlung ([EÜR](auswertungen.md#eür-nach-zufluss-und-abfluss)), ein Zahlungseingang im Folgejahr erst dort ([§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Bei Anlagenrechnungen zählt die gezahlte Vorsteuer, die Anschaffung wirkt über die [AfA](anlagen.md) ([§ 9b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)).
 - **Zahlungen auf einen offenen Posten** tragen in `settles` die `externalId` der ursprünglichen Buchung, auch aus einem früheren Paket; jede gleicht genau einen Posten aus, Sammelzahlungen teilst du auf. Zahlungen ohne Bezug nennt der Abgleich ungeklärt; den Bezug kannst du mit `settlements` nachreichen.
+- **Debitoren und Kreditoren:** Statt auf Forderungen (SKR03 1400, SKR04 1200) oder Verbindlichkeiten (SKR03 1600, SKR04 3300) darf ein offener Posten auf einem fünfstelligen Personenkonto stehen, Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) bzw. [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf) 2026, jeweils S. 36). Haben behandelt ihn wie auf dem Sammelkonto: Die EÜR, bei Ist-Versteuerung die Umsatzsteuer und der [Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg) zählen mit der Zahlung. Die Zahlung mit `settles` muss über dasselbe Personenkonto buchen, sonst lehnt der Import das Paket ab („Zahlungsbezug ungültig“). Im [DATEV-Export](exporte.md#personenkonten) steht die Nummer aus dem Paket.
 - **Bezahlt ohne Nachweis:** Ein Bezahlt-Status aus dem Quellprogramm ist kein Zahlungsnachweis. Fehlende Nachweise stehen als ungeklärt da; ein geschätztes Datum wird kein Zahlungsbeleg.
 - **Erfolgskonten ohne Zeile der EÜR:** Im Einzelunternehmen und in der GbR braucht jedes Erfolgskonto einer Buchung eine Zeile der EÜR, wie bei der [freien Buchung](buchhaltung.md#manuelle-und-freie-buchungen). Sonst lehnt der Import das Paket ab und nennt Konto und `externalId`, etwa „Konto 4957 hat keine Zeile in der EÜR (Quellbuchung abschluss-12)“; die Quelle bucht dann um. Ein [eigenes Konto](buchhaltung.md#eigene-konten) hat die Zeile seiner Elternkategorie. Ausgenommen sind Ausbuchungen auf die Konten für Skonto und Forderungsverlust, die Haben selbst bucht (SKR03 8730, 3730, 2400; SKR04 4730, 5730, 6930). Bei GmbH und UG zählen die [Auswertungen](auswertungen.md#was-zählt) solche Buchungen nach dem GuV-Posten des Kontos.
 
@@ -69,13 +70,15 @@ Das verbindliche Schema steht in `apps/web/src/server/modules/datenimport/extern
 }
 ```
 
+Ausgangsrechnungen mit `"contactId": null` erhalten ihren Kunden beim [Übernehmen der offenen Posten](umzug.md#schritt-3-offene-posten-übernehmen).
+
 Für eine Rechnung mit Zahlungseingang enthält `payment` den offenen Rest `openAmount`, ein nur bei vollständig belegtem Ausgleich gesetztes `paidDate` und `items` aus `date`, `amount`, `evidence` und optional `account`. Ein Bezahlt-Status ohne Nachweis ist `status: "paid"` mit `openAmount: 0`, `paidDate: null` und leeren `items`.
 
 Weitere Arten sind `kind: "quote"` für Angebote, Auftragsbestätigungen und Lieferscheine und `kind: "journal"` für Buchungen mit Zeilen aus Konto, Soll, Haben und gegebenenfalls Steuerschlüssel. Die Steuerart `taxType` einer Rechnung bestimmt Erlöskonto, Voranmeldung und spätere Zahlungen:
 
 | `taxType` | Behandlung in Haben | Voranmeldung |
 | --- | --- | --- |
-| `net`, `gross`, `vatfree` | regulär | nach Steuersatz |
+| `net`, `gross`, `vatfree` | regulär | Kz 81 bzw. 86; 0 % ohne Kennzahl ([Wie gebucht wird](umzug.md#wie-gebucht-wird)) |
 | `thirdPartyCountryDelivery` | Ausfuhrlieferung | Kz 43 |
 | `thirdPartyCountryService` | Leistung ins Drittland | Kz 45 |
 | `intraCommunitySupply` | innergemeinschaftliche Lieferung | Kz 41 |

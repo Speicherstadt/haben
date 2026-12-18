@@ -7,6 +7,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kuerzeKorrektur } from "./test-korrektur.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { cancellationMismatch } from "./fremdstorno-pruefung.ts";
+import { loadFile } from "../../storage.ts";
 
 /*
  * Storno einer aus dem Fremdsystem übernommenen Rechnung (#1900): Rechnung 2026-034 und Storno 2026-035 kommen als
@@ -36,7 +37,7 @@ describe("Storno aus dem Fremdsystem prüfen", () => {
 
   it("lehnt Teilbeträge, fehlenden Bezug, Fremdwährung und abweichende Angaben ab", () => {
     expect(cancellationMismatch(xml({ taxes: [{ rate: 1900, category: "S", base: -100_000, tax: -19_000 }] }), rechnung, input)).toMatch(
-      /nicht genau auf .*nur das volle Storno/,
+      /nicht genau auf .*als Korrektur/,
     );
     expect(cancellationMismatch(xml({ precedingInvoices: [{ number: "2026-033" }] }), rechnung, input)).toMatch(/nennt die Rechnung 2026-034 nicht/);
     expect(cancellationMismatch(xml({ precedingInvoices: undefined }), rechnung, input)).toMatch(/BT-25/);
@@ -148,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       const { id: rechnungId } = await rechnungUebernehmen(contactId);
       const { id } = await stornoUebernehmen();
 
-      const [row] = await sql`select kind, status, number, corrects_id, external_source, external_id, issue_date::text, net, tax, gross, pdf, xml
+      const [row] = await sql`select kind, status, number, corrects_id, external_source, external_id, issue_date::text, net, tax, gross, pdf, pdf_sha256, xml
       from invoices where id = ${id}`;
       expect(row).toMatchObject({
         kind: "storno",
@@ -162,7 +163,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
         tax: -277_968,
         gross: -1_740_958,
       });
-      expect(Buffer.from(row!.pdf as Uint8Array).equals(Buffer.from(stornoPdf))).toBe(true);
+      // Das Original liegt im Dokumentenspeicher, nicht in der Zeile (#2835)
+      expect(row!.pdf).toBeNull();
+      expect((await loadFile(row!.pdf_sha256)).equals(Buffer.from(stornoPdf))).toBe(true);
       expect(row!.xml).toContain("2026-034");
       // Rechnung und Storno tragen Nummern im eigenen Format {JJJJ}-{NNN}: Der eigene Zähler springt dahinter (#2569)
       expect(await sql`select year, contact_id, last from invoice_number_counters`).toEqual([{ year: 2026, contact_id: null, last: 35 }]);
@@ -214,18 +217,20 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     expect(beleg).toEqual({ buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", payment_reference: "" });
   }, 60_000);
 
-  it("lehnt ab, wenn die Rechnung eine Korrektur hat, und ohne übernommene Rechnung gibt es keinen Vorschlag", async () => {
+  it("lehnt ab, wenn die Rechnung eine Korrektur hat; ohne übernommene Rechnung gibt es keinen Vorschlag, ein Teilstorno ist eine Korrektur", async () => {
     const contactId = await company("SKR03", "soll");
     // Ohne übernommene Rechnung: kein Storno, nur der Hinweis auf die Gutschrift
     const ohne = await foreign.foreignInvoiceProposal(datei(stornoPdf, "2026-035.pdf"));
     expect(ohne.cancels).toBeNull();
-    expect(ohne.warnings).toEqual(["Das ist eine Gutschrift zu 2026-034; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht."]);
+    expect(ohne.warnings).toEqual([
+      "Das ist ein Storno oder eine Korrektur zu 2026-034; eine solche Rechnung aus dem Fremdsystem gibt es in Haben nicht. Ob Haben sie als Korrektur zu einer Rechnung vor dem Start übernimmt, zeigt das Formular unter „Zu übernehmen“.",
+    ]);
 
     const { id: rechnungId } = await rechnungUebernehmen(contactId);
-    // Ein Teilstorno erkennt der Vorschlag, meldet aber schon beim Einlesen, dass Haben es nicht übernimmt
+    // Ein Teilstorno ist kein Storno, sondern eine Korrektur der Rechnung (#3108, fremdkorrektur-uebernommen.test.ts)
     const teil = await foreign.foreignInvoiceProposal(datei(teilstornoPdf, "teil.pdf"));
-    expect(teil.cancels).toMatchObject({ number: "2026-034" });
-    expect(teil.cancels!.problem).toMatch(/nur das volle Storno/);
+    expect(teil.cancels).toBeNull();
+    expect(teil.korrigiert).toMatchObject({ number: "2026-034", problem: null });
     const korrektur = await invoices.createCorrection(actor, rechnungId, "2026-10-05");
     // Nicht die ganze unbezahlte Rechnung aufheben, das ist seit #2037 ein Storno: Entwurf kürzen
     await kuerzeKorrektur(invoices, actor, korrektur.id);
@@ -271,7 +276,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       ergebnis = settled(uebernehmen());
       const deadline = Date.now() + 5_000;
       for (;;) {
-        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`;
+        // pg_locks gilt für den ganzen Server; parallele Testdateien warten in ihren eigenen Datenbanken
+        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())`;
         if (row!.count >= 1) break;
         if (Date.now() > deadline) throw new Error("Das Storno wartet nicht");
         await pause(20);

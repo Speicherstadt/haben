@@ -57,6 +57,8 @@ describe.skipIf(!testDatabaseUrl)("Lastschriften im Bankabgleich: Sammelgutschri
     kontenrahmen: "SKR03" | "SKR04",
     versteuerung: "ist" | "soll",
     beforeFile: (a: { id: string; number: string | null }) => Promise<void> = async () => {},
+    /** Rechnungen je Lastschriftdatei, in der Reihenfolge, in der die Dateien entstehen */
+    dateien: (a: string, b: string) => string[][] = (a, b) => [[a, b]],
   ) {
     await leeren(sql)`truncate sepa_direct_debit_items, sepa_direct_debits, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
       journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices, invoice_number_counters, sepa_mandate_files,
@@ -115,7 +117,9 @@ describe.skipIf(!testDatabaseUrl)("Lastschriften im Bankabgleich: Sammelgutschri
     const a = await invoice(25_000);
     const b = await invoice(10_000);
     await beforeFile(a);
-    await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [a.id, b.id] }, new Date("2026-11-09T08:00:00Z"));
+    for (const invoiceIds of dateien(a.id, b.id)) {
+      await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds }, new Date("2026-11-09T08:00:00Z"));
+    }
     return { a, b, mandateId };
   }
 
@@ -207,6 +211,21 @@ describe.skipIf(!testDatabaseUrl)("Lastschriften im Bankabgleich: Sammelgutschri
           expect((await bank.transactionDetail(txId))?.lastschrift).toBeNull();
         });
 
+        it("Kundenbericht zählt eine zurückgegebene Lastschrift nicht als wirksame Teilzahlung", async () => {
+          await importRows([row("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true)]);
+          await bank.allocateDirectDebitBatch(actor, await transactionOn("2026-11-16"));
+          await importRows([row("20.11.26", `Rücklastschrift Rechnung ${a.number}`, "-297,50", false)]);
+          await bank.allocateDirectDebitReturn(actor, await transactionOn("2026-11-20"));
+          await importRows([row("30.11.26", `Erneute Zahlung ${a.number}`, "297,50", true)]);
+          await bank.allocate(actor, { kind: "invoice", transactionId: await transactionOn("2026-11-30"), invoiceId: a.id, amount: 29_750 });
+          expect(await open(a.id)).toBe(0);
+
+          const { kundenBericht } = await import("../auswertungen/index.ts");
+          const bericht = await kundenBericht({ von: "2026-01-01", bis: "2026-12-31" }, "2026-12-31");
+          // A: 02.11. bis 30.11. = 28 Tage; B: 02.11. bis 16.11. = 14 Tage. Mittel: 21.
+          expect(bericht.zeilen[0]!.dauer).toMatchObject({ anzahl: 2, durchschnittBisZahlung: 21 });
+        }, 60_000);
+
         it("Aufheben der Rücklastschrift: die Rechnung ist wieder bezahlt und wird nicht neu eingezogen", async () => {
           await importRows([row("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true)]);
           await bank.allocateDirectDebitBatch(actor, await transactionOn("2026-11-16"));
@@ -254,6 +273,28 @@ describe.skipIf(!testDatabaseUrl)("Lastschriften im Bankabgleich: Sammelgutschri
         ],
       });
     });
+  });
+
+  it("liefert die Lastschriften nach Einzugstag und Rechnungsnummer, nicht in der Reihenfolge der Tabelle", async () => {
+    // Zwei Dateien zum selben Einzugstag, die spätere Rechnung zuerst: Ohne festgelegte Reihenfolge kämen die Lastschriften,
+    // wie Postgres sie liest, und mit ihnen die Teile eines Sammlers (wackelte in der vollen Suite)
+    const { a, b } = await setup("SKR03", "ist", undefined, (a, b) => [[b], [a]]);
+    const items = await bank.collectedDirectDebits();
+    expect(new Set(items.map((i) => i.collectionDate)).size).toBe(1);
+    expect(items.map((i) => i.invoiceId)).toEqual([a.id, b.id]);
+  });
+
+  it("liefert die Lastschriften eines früheren Einzugstags vor denen eines späteren, auch mit höherer Rechnungsnummer", async () => {
+    // b (höhere Nummer) am 16.11. eingezogen, a (niedrigere Nummer) erst am 18.11.: Der Einzugstag geht der Nummer vor
+    const { a, b } = await setup("SKR03", "ist", undefined, () => []);
+    const [account] = await sql`select id from bank_accounts`;
+    await bank.createDirectDebitFile(actor, { bankAccountId: account!.id, invoiceIds: [b.id] }, new Date("2026-11-09T08:00:00Z"));
+    await bank.createDirectDebitFile(actor, { bankAccountId: account!.id, invoiceIds: [a.id] }, new Date("2026-11-16T08:00:00Z"));
+    const items = await bank.collectedDirectDebits();
+    expect(items.map((i) => [i.collectionDate, i.invoiceId])).toEqual([
+      ["2026-11-16", b.id],
+      ["2026-11-18", a.id],
+    ]);
   });
 
   it("lehnt eine Rücklastschrift ab, die nicht zum Umsatz passt", async () => {

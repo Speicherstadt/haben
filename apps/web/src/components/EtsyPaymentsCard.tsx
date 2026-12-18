@@ -5,10 +5,11 @@ import { formatDate, formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
-import { KonfliktKlaeren } from "./ImportKonflikt.tsx";
+import { KONFLIKT_GEKLAERT, KonfliktKlaeren } from "./ImportKonflikt.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { connectEtsyFn, disconnectEtsyFn, type getEtsySettings, removeEtsyConnectionFn, saveEtsyConnectionFn, syncEtsyNow } from "../server/functions/etsy.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 type Data = Awaited<ReturnType<typeof getEtsySettings>>;
 
@@ -58,10 +59,8 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
       <p className="small muted" style={{ margin: 0 }}>
         Haben holt den Zahlungsverlauf des Shops über die Etsy-API (Verkäufe, Erstattungen, Gebühren, Werbung, Steuer und Auszahlungen) und legt ihn im Konto
         des Zahlungsdienstleisters an. Dafür braucht es eine eigene App im{" "}
-        <a href="https://www.etsy.com/developers/your-apps" target="_blank" rel="noreferrer">
-          Etsy-Entwicklerbereich
-        </a>
-        ; als Redirect-URI gehört <code>{data.callbackUrl}</code> hinein. Die monatliche CSV von Hand entfällt damit.
+        <NewTabLink href="https://www.etsy.com/developers/your-apps">Etsy-Entwicklerbereich</NewTabLink>; als Redirect-URI gehört{" "}
+        <code>{data.callbackUrl}</code> hinein. Die monatliche CSV von Hand entfällt damit.
       </p>
 
       <EtsyStatus data={data} />
@@ -71,10 +70,21 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
           {data.lastError}
         </div>
       )}
-      {(data.konflikte.length > 0 || geklaert) && (
+      {data.konflikte.length > 0 ? (
         <div className="actions">
           <KonfliktKlaeren konflikte={data.konflikte} disabled={busy} quelle="etsy" onGeklaert={() => setGeklaert(true)} />
         </div>
+      ) : (
+        // Die Karte hält die Bestätigung selbst: Nach dem Neuladen verschwindet die Zeile der geklärten Konflikte.
+        // Nur solange verbunden: Trennen und Zugang entfernen machen die Zusage „der nächste Abruf …“ gegenstandslos.
+        data.connected &&
+        geklaert && (
+          <div className="actions">
+            <span role="status" className="small muted" style={{ alignSelf: "center" }}>
+              {KONFLIKT_GEKLAERT}
+            </span>
+          </div>
+        )
       )}
 
       <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)}>
@@ -140,6 +150,7 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
             onClick={() =>
               void run(async () => {
                 await disconnect();
+                setGeklaert(false);
                 await router.invalidate();
               }, "Verbindung getrennt. Der Schlüssel bleibt gespeichert.")
             }
@@ -160,6 +171,7 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
             setConfirmingRemove(false);
             void run(async () => {
               await remove();
+              setGeklaert(false);
               setKeystring("");
               await router.invalidate();
             }, "Zugang entfernt. Übernommene Umsätze bleiben im Konto stehen.");

@@ -1,3 +1,4 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import { RECHTSFORMEN, isKapitalgesellschaft } from "@haben/core";
 import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { GewstSection, KapgAngaben, KapgGemeinsameHinweise, KstSection } from "../../../components/KapgErklaerungen.tsx";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw notFound();
     return getAnnualReturns({ data: year });
   },
-  head: ({ loaderData }) => ({ meta: [{ title: `Jahreserklärung ${loaderData?.year ?? ""} · Haben` }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Jahreserklärung ${loaderData?.year ?? ""}`) }], links: [{ rel: "stylesheet", href: styles }] }),
   component: AnnualPage,
 });
 
@@ -30,6 +31,7 @@ function AnnualPage() {
   const vor = jahrSchritt(data.year, 1);
   // GmbH und UG: Körperschaftsteuer statt Einkommensteuer, Bilanz statt EÜR; hier bleibt die Umsatzsteuer
   const gesellschaft = isKapitalgesellschaft(data.rechtsform);
+  const bilanz = data.gewinnermittlung === "bilanz";
 
   return (
     <>
@@ -77,7 +79,7 @@ function AnnualPage() {
           />
         )}
         <UstSection data={data} />
-        {!gesellschaft && <EuerSection data={data} />}
+        {!bilanz && <EuerSection data={data} />}
         {data.est && <EstSection year={data.year} est={data.est} />}
         {data.kapg && <KapgGemeinsameHinweise data={data} />}
         {data.kapg && <KstSection data={data} />}

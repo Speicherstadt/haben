@@ -2,6 +2,7 @@ import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
   addDays,
+  type Cents,
   DEFAULT_INTEREST_MARKUP,
   DUNNING_LEVELS,
   DUNNING_TEXTS,
@@ -14,7 +15,6 @@ import {
 } from "@haben/core";
 import { buildDunningDraftPdf, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { loadCompany, mahnstufeStandard, standardTexte } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
@@ -24,8 +24,12 @@ import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { listInvoices } from "./invoices.ts";
 import { importedDunnings, type ImportedDunning } from "./mahnung-altbestand.ts";
 import { loadDesign, loadLetterhead, logoInfo, withCustomLayout } from "../stammdaten/index.ts";
+import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 export class DunningError extends UserError {}
+
+/** Summe oder Kunde sind nicht mehr die bestätigten, etwa nach einer Teilzahlung; das Formular fragt dann mit den neuen erneut nach */
+export class DunningChangedError extends DunningError {}
 
 export type Dunning = Omit<typeof schema.dunnings.$inferSelect, "pdf">;
 
@@ -62,6 +66,19 @@ const previousLevel = (last: Pick<Dunning, "level"> | undefined, imported: Impor
   Math.max(last?.level ?? 0, imported?.level ?? 0);
 const nextLevel = (last: Pick<Dunning, "level"> | undefined, imported?: ImportedDunning): DunningLevel =>
   Math.min(previousLevel(last, imported) + 1, 3) as DunningLevel;
+
+/**
+ * Warum eine Stufe vor der nächsten nicht mehr geht; null, solange noch nicht gemahnt ist. Derselbe Satz am gesperrten
+ * Eintrag der Auswahl und als Fehler beim Erstellen (DESIGN.md, Felder)
+ */
+function earlierLevelReason(last: Pick<Dunning, "level"> | undefined, imported: ImportedDunning | undefined): string | null {
+  const previous = previousLevel(last, imported);
+  if (previous === 0) return null;
+  const source = last || !imported ? "" : ` (in ${imported.source === "sevdesk" ? "sevDesk" : imported.source})`;
+  // Nach der letzten Stufe folgt keine höhere, nur sie selbst noch einmal
+  const next = previous === 3 ? "Möglich ist nur noch eine weitere" : "Als Nächstes folgt";
+  return `Die Rechnung ist schon mit „${DUNNING_LEVELS[previous as DunningLevel].label}“ gemahnt${source}. ${next} „${DUNNING_LEVELS[nextLevel(last, imported)].label}“.`;
+}
 
 /**
  * Überfällige Rechnungen mit ihrer letzten Mahnung. „Frist läuft“, solange die Frist der letzten
@@ -103,8 +120,8 @@ function owed(list: Awaited<ReturnType<typeof listInvoices>>) {
 }
 
 /** Festgeschriebene Rechnung mit dem, was der Kunde schuldet; undefined, wenn es keine mit dieser Id gibt */
-async function finalInvoice(invoiceId: string, today: string) {
-  const invoice = owed(await listInvoices(today)).find((i) => i.id === invoiceId);
+async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
+  const invoice = owed(await listInvoices(today, undefined, q)).find((i) => i.id === invoiceId);
   return invoice?.status === "final" ? invoice : undefined;
 }
 
@@ -113,8 +130,8 @@ function assertOpen<T extends { kind: string; open: number }>(invoice: T): T {
   return invoice;
 }
 
-async function openInvoice(invoiceId: string, today: string) {
-  const invoice = await finalInvoice(invoiceId, today);
+async function openInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
+  const invoice = await finalInvoice(invoiceId, today, q);
   if (!invoice) throw new DunningError("Rechnung nicht gefunden.");
   return assertOpen(invoice);
 }
@@ -133,7 +150,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
     importedDunnings([invoiceId]),
     loadDesign(),
     logoInfo(),
-    db.select({ buyer: schema.invoices.buyer }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
+    db.select({ buyer: schema.invoices.buyer, contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
   ]);
   const level = nextLevel(last, imported.get(invoiceId));
   return {
@@ -142,11 +159,13 @@ export async function dunningDraft(invoiceId: string, today: string) {
       number: invoice.number!,
       issueDate: invoice.issueDate,
       dueDate: invoice.dueDate,
-      customer: invoice.customer,
+      // Der Empfänger wie auf dem Blatt: der Kontakt von heute, nicht der auf der Rechnung
+      customer: beleg?.buyer ? (await withCurrentBuyer(db, beleg.buyer, beleg.contactId)).name : invoice.customer,
       ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
       open: invoice.open,
     },
     level,
+    earlierLevelReason: earlierLevelReason(last, imported.get(invoiceId)),
     date: today,
     dueDate: addDays(today, dunning.deadlineDays),
     fee: dunning.fees[String(level) as "1" | "2" | "3"] ?? 0,
@@ -198,14 +217,15 @@ async function checkedInput(input: DunningInput, today: string, preview = false)
 }
 
 /**
- * Inhalt der Mahnung zum heutigen Stand. Mit `lock` sperrt sie die Rechnung und liest die letzte Mahnung erst danach:
- * Zwei gleichzeitige Mahnungen derselben Stufe sind so ausgeschlossen. Der Entwurf liest nur.
+ * Inhalt der Mahnung zum heutigen Stand. Mit `lock` sperrt sie die Rechnung und liest offenen Betrag und letzte Mahnung
+ * erst danach: Zwei gleichzeitige Mahnungen derselben Stufe sind so ausgeschlossen, und eine gerade gebuchte Zahlung
+ * zählt mit. Der Entwurf liest nur.
  */
 async function dunningDocument(
   q: Db | Tx,
   input: DunningInput,
   today: string,
-  { open, company, preview, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
+  { open: openBefore, company, preview, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
   lock: boolean,
 ): Promise<DunningDocument> {
   const query = q.select().from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId));
@@ -213,6 +233,7 @@ async function dunningDocument(
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new DunningError("Rechnung nicht gefunden.");
   // Offen ist der Euro-Betrag aus dem Kurs der Rechnung; der Kunde schuldet aber die Fremdwährung
   if (invoice.currency !== "EUR") throw new DunningError(`Mahnungen für Rechnungen in ${invoice.currency} erstellt Haben nicht; bitte selbst mahnen.`);
+  const open = lock ? (await openInvoice(invoice.id, today, q)).open : openBefore;
   const [last] = await q
     .select({ level: schema.dunnings.level })
     .from(schema.dunnings)
@@ -220,13 +241,8 @@ async function dunningDocument(
     .orderBy(desc(schema.dunnings.date), desc(schema.dunnings.createdAt))
     .limit(1);
   const imported = (await importedDunnings([invoice.id], q)).get(invoice.id);
-  const allowed = nextLevel(last, imported);
-  if (input.level < allowed) {
-    const previous = DUNNING_LEVELS[previousLevel(last, imported) as DunningLevel].label;
-    throw new DunningError(
-      `Die Rechnung ist schon mit „${previous}“ gemahnt${last ? "" : ` (in ${imported!.source === "sevdesk" ? "sevDesk" : imported!.source})`}. Als Nächstes folgt „${DUNNING_LEVELS[allowed].label}“.`,
-    );
-  }
+  // Unter der nächsten Stufe liegt nur etwas, wenn schon gemahnt ist: Dann gibt es den Grund
+  if (input.level < nextLevel(last, imported)) throw new DunningError(earlierLevelReason(last, imported)!);
   const name = invoice.buyer.ansprechpartner?.name ?? "";
   const intro = mahnText(input.intro, name);
   if (!preview && !intro.trim()) throw new DunningError("Trag eine Einleitung ein.");
@@ -275,12 +291,19 @@ export async function dunningPreview(input: z.output<typeof dunningPreviewSchema
   return renderPreview("mahnung", "mahnung.typ", sheet, letterhead, () => dunningSheetText(sheet), design.layoutOptions);
 }
 
-/** Erstellt die Mahnung mit PDF; Beträge werden zum heutigen Stand berechnet */
-export async function createDunning(actor: string, input: DunningInput, today: string): Promise<Dunning> {
+/**
+ * Erstellt die Mahnung mit PDF; Beträge werden zum heutigen Stand berechnet. Weicht die Summe oder der Name des
+ * Kunden von dem ab, was die Rückfrage gezeigt hat (`confirmed`), speichert sie nichts
+ */
+export async function createDunning(actor: string, input: DunningInput, today: string, confirmed?: { total: Cents; customer: string }): Promise<Dunning> {
   const checked = await checkedInput(input, today);
   return withActor(actor, async (tx) => {
     const doc = await dunningDocument(tx, input, today, checked, true);
+    if (confirmed && (doc.amounts.total !== confirmed.total || doc.buyer.name !== confirmed.customer)) {
+      throw new DunningChangedError("Kunde oder Betrag haben sich geändert. Lade die Seite neu.");
+    }
     const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }));
+    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const [created] = await tx
       .insert(schema.dunnings)
       .values({
@@ -291,8 +314,7 @@ export async function createDunning(actor: string, input: DunningInput, today: s
         ...doc.amounts,
         intro: doc.intro,
         closing: doc.closing,
-        pdf: Buffer.from(pdf),
-        pdfSha256: createHash("sha256").update(pdf).digest("hex"),
+        pdfSha256,
       })
       .returning(dunningColumns);
     return created!;
@@ -301,12 +323,15 @@ export async function createDunning(actor: string, input: DunningInput, today: s
 
 export async function loadDunningPdf(id: string) {
   const [row] = await db
-    .select({ pdf: schema.dunnings.pdf, level: schema.dunnings.level, number: schema.invoices.number })
+    .select({ pdf: schema.dunnings.pdf, sha256: schema.dunnings.pdfSha256, level: schema.dunnings.level, number: schema.invoices.number })
     .from(schema.dunnings)
     .innerJoin(schema.invoices, eq(schema.invoices.id, schema.dunnings.invoiceId))
     .where(eq(schema.dunnings.id, id));
   if (!row) return null;
-  return { pdf: row.pdf, filename: `${DUNNING_LEVELS[row.level as DunningLevel].title.replace(/ /g, "-")}-${row.number}.pdf` };
+  return {
+    pdf: (await generatedPdf(row.pdf, row.sha256))!,
+    filename: `${DUNNING_LEVELS[row.level as DunningLevel].title.replace(/ /g, "-")}-${row.number}.pdf`,
+  };
 }
 
 /** Texte je Stufe: Kopftext des Standards der Stufe als Einleitung, sein Fußtext als Schluss (#1678), sonst die Vorgabe der Stufe */

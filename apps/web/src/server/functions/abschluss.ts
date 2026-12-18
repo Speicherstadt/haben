@@ -35,11 +35,10 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
       hinterlegungStand(data, now),
       restlaufzeitenAnsicht(data),
     ]);
-    const vermerke = abschluss.kapitalgesellschaft ? (await bilanzVermerkeFuer(data, abschluss.kontenrahmen)).jahr : [];
+    const vermerke = abschluss.bilanzierend ? (await bilanzVermerkeFuer(data, abschluss.kontenrahmen)).jahr : [];
     return {
       ...abschluss,
-      beschluss: abschluss.kapitalgesellschaft && abschluss.rechtsform === "gmbh" ? await beschlussStand(data) : null,
-      today: now,
+      beschluss: abschluss.bilanzierend && abschluss.rechtsform === "gmbh" ? await beschlussStand(data) : null,
       vermerke,
       restlaufzeiten,
       ebilanz,

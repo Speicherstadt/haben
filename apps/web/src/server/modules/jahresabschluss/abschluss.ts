@@ -1,15 +1,24 @@
-import { abschluss, isKapitalgesellschaft, offeneVortragskonten, type Abschluss, type Bundesland } from "@haben/core";
-import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
+import {
+  abschluss,
+  gewinnermittlungImJahr,
+  isKapitalgesellschaft,
+  offeneVortragskonten,
+  type Abschluss,
+  type Bundesland,
+  type Wirtschaftsjahr,
+} from "@haben/core";
+import { and, count, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { loadCompany } from "../stammdaten/index.ts";
-import { accountName, ledgerRange, listAssets, saldenliste } from "../buchhaltung/index.ts";
+import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
+import { accountName, ledgerRangeDerFirma, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
+import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
 /*
  * Jahresabschluss einer GmbH oder UG: Bilanz und GuV der Kleinstkapitalgesellschaft (abschluss in @haben/core) und das
- * Abschließen des Jahres. Abgeschlossen nimmt das Jahr keine Buchung mehr an (Trigger in drizzle/0098).
+ * Abschließen des Jahres. Die Datenbank sperrt das Jahr (0098) und prüft die Buchungen gegen ihre Dokumente (0501).
  */
 
 export class AbschlussError extends UserError {}
@@ -28,24 +37,31 @@ export interface JahresabschlussStatus {
 }
 
 /** Was vor dem Abschluss noch zu buchen ist; dieselben Fragen wie beim Jahreswechsel der Firmendaten */
-async function openWork(year: number, q: Db | Tx, land: Bundesland | null): Promise<AbschlussHinweis[]> {
-  const pendingAssets = (await listAssets(year, q)).filter((a) => a.pending).length;
+async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bundesland | null): Promise<AbschlussHinweis[]> {
+  const { anlagen: pendingAssets, fahrzeuge } = await offeneAfa(year, q);
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
     .where(
-      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, `${year}-01-01`), lt(schema.documents.documentDate, `${year + 1}-01-01`)),
+      and(
+        ne(schema.documents.status, "gebucht"),
+        gte(schema.documents.documentDate, wj.von),
+        lte(schema.documents.documentDate, wj.bis),
+        // Vorlagegrundlagen bleiben `neu` und werden nie gebucht (#3298): Sie halten den Jahresabschluss nicht offen
+        sql`${schema.documents.abgelegtAm} is null and not ${inVorlageSql(schema.documents)}`,
+      ),
     );
   const unbooked = documents?.n ?? 0;
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0) issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.` });
+  if (fahrzeuge > 0) issues.push({ tone: "fehler", text: `Privatnutzung ${year} fehlt für ${fahrzeuge === 1 ? "ein Fahrzeug" : `${fahrzeuge} Fahrzeuge`}.` });
   if (unbooked > 0) {
     issues.push({
       tone: "fehler",
       text: `${unbooked === 1 ? "Ein Beleg" : `${unbooked} Belege`} mit Datum in ${year} ${unbooked === 1 ? "ist" : "sind"} noch nicht gebucht.`,
     });
   }
-  issues.push(...(await lohnAbschlussHinweise(year, land, q)));
+  issues.push(...(await lohnAbschlussHinweise(wj, land, q)));
   return issues;
 }
 
@@ -79,12 +95,12 @@ export function reportIssues(
 async function closingStatus(year: number, q: Db | Tx): Promise<JahresabschlussStatus | null> {
   const [closing] = await q.select().from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   if (!closing) return null;
-  const [now] = await q.execute<{ entries: number; digest: string }>(sql`select entries, digest from haben_year_digest(${year})`);
-  return { closedAt: closing.closedAt, entries: closing.entries, intact: now?.entries === closing.entries && now?.digest === closing.digest };
+  const [now] = await q.execute<{ entries: number; digest: string | null }>(sql`select entries, digest from haben_year_digest(${year})`);
+  return { closedAt: closing.closedAt, entries: closing.entries, intact: now?.entries === closing.entries && now.digest === closing.digest };
 }
 
 async function ledgerReport(year: number, kontenrahmen: Parameters<typeof accountName>[0], q: Db | Tx = db) {
-  const rows = (await saldenliste(ledgerRange(year), { aufgeloest: true }, q)).filter((r) => r.kontenrahmen === kontenrahmen);
+  const rows = (await saldenliste(await ledgerRangeDerFirma(year, undefined, q), { aufgeloest: true }, q)).filter((r) => r.kontenrahmen === kontenrahmen);
   const report = abschluss(
     kontenrahmen,
     rows.map((r) => ({ account: r.account, saldo: r.saldo })),
@@ -95,20 +111,25 @@ async function ledgerReport(year: number, kontenrahmen: Parameters<typeof accoun
 /** Bilanz, GuV, offene Punkte und Stand des Abschlusses für ein Jahr; nur GmbH und UG */
 export async function jahresabschluss(year: number, today: string, q: Db | Tx = db) {
   const company = await loadCompany(q);
-  if (!isKapitalgesellschaft(company.rechtsform)) return { year, rechtsform: company.rechtsform, kapitalgesellschaft: false as const };
+  if (gewinnermittlungImJahr(company, year) !== "bilanz")
+    return { year, rechtsform: company.rechtsform, bilanzierend: false as const, kapitalgesellschaft: false as const };
   const { report, names } = await ledgerReport(year, company.kontenrahmen, q);
   const status = await closingStatus(year, q);
-  const yearOver = `${year}-12-31` < today;
+  const wj = wirtschaftsjahrDerFirma(company, year);
+  const yearOver = wj.bis < today;
   const issues = [
     ...(yearOver ? [] : [{ tone: "fehler" as const, text: `Das Jahr ${year} ist noch nicht vorbei.` }]),
-    ...(status ? [] : await openWork(year, q, company.bundesland)),
+    ...(status ? [] : await openWork(year, wj, q, company.bundesland)),
     ...reportIssues(report, company.kontenrahmen),
   ];
   return {
     year,
     rechtsform: company.rechtsform,
-    kapitalgesellschaft: true as const,
+    bilanzierend: true as const,
+    kapitalgesellschaft: isKapitalgesellschaft(company.rechtsform),
     kontenrahmen: company.kontenrahmen,
+    /** Bilanzstichtag, letzter Tag des Wirtschaftsjahres */
+    stichtag: wj.bis,
     name: company.name,
     report,
     names,
@@ -123,10 +144,11 @@ export async function closeYear(actor: string, year: number, today: string): Pro
     // Dieselbe Sperre wie Buchungen und der Abschluss-Trigger: Nach der Prüfung darf kein Betrag mehr dazwischenkommen.
     await tx.execute(sql`select haben_lock_audit_chain()`);
     const company = await loadCompany(tx);
-    if (!isKapitalgesellschaft(company.rechtsform)) throw new AbschlussError("Ein Jahr abschließen lässt sich nur in GmbH und UG.");
-    if (`${year}-12-31` >= today) throw new AbschlussError(`Das Jahr ${year} ist noch nicht vorbei.`);
+    if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new AbschlussError("Ein Jahresabschluss setzt Bilanzierung im gewählten Jahr voraus.");
+    const wj = wirtschaftsjahrDerFirma(company, year);
+    if (wj.bis >= today) throw new AbschlussError(`Das Jahr ${year} ist noch nicht vorbei.`);
     if (await closingStatus(year, tx)) throw new AbschlussError(`Das Jahr ${year} ist bereits abgeschlossen.`);
-    const blocking = (await openWork(year, tx, company.bundesland)).filter((i) => i.tone === "fehler");
+    const blocking = (await openWork(year, wj, tx, company.bundesland)).filter((i) => i.tone === "fehler");
     const { report } = await ledgerReport(year, company.kontenrahmen, tx);
     blocking.push(...reportIssues(report, company.kontenrahmen));
     if (blocking.length > 0) throw new AbschlussError(`Noch nicht bereit: ${blocking.map((i) => i.text).join(" ")}`);

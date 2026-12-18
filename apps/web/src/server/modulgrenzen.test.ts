@@ -62,6 +62,9 @@ describe("Modulgrenzen", () => {
     expect(lint("db/actor.ts", `import { post } from "../modules/buchhaltung/index.ts";`)).toHaveLength(1);
     expect(lint("scheduler.ts", `import { runReminders } from "./modules/mail/index.ts";`)).toEqual([]);
     expect(lint("plugins/scheduler.ts", `import { startScheduler } from "../scheduler.ts";`)).toEqual([]);
+    // Die Testdaten für den Dev-Server legen über die Module an; kein Modul greift auf sie zu
+    expect(lint("testdaten/anlegen.ts", `import { createContact } from "../modules/stammdaten/index.ts";`)).toEqual([]);
+    expect(lint("modules/stammdaten/contacts.ts", `import { testdatenAnlegen } from "../../testdaten/anlegen.ts";`)).toHaveLength(1);
     // Infrastruktur untereinander bleibt frei
     expect(lint("middleware.ts", `import { auth } from "./auth.ts";`)).toEqual([]);
   });
@@ -174,9 +177,11 @@ describe("Struktur der Module", () => {
     expect(top.sort()).toEqual(
       [
         "anmeldung.ts",
+        "app-lock-middleware.ts",
         "auth.ts",
         "auth-transaction.ts",
         "auth-session.ts",
+        "betreiber-verzeichnis.ts",
         "body-limit.ts",
         "change-password.ts",
         "client-ip.ts",
@@ -184,20 +189,26 @@ describe("Struktur der Module", () => {
         "passwort-link.ts",
         "oidc.ts",
         "pdf-anhang.ts",
+        "pdf-leser.ts",
+        "pdf-tabellen.ts",
         "crypto.ts",
         "csrf.ts",
+        "datei-entfernen.ts",
         "hot-reload.ts",
         "env.ts",
         "errors.ts",
+        "erzeugtes-pdf.ts",
         "file-response.ts",
         "grenzen.ts",
         "lese-route.ts",
         "log-kontext.ts",
         "log.ts",
+        "manifest.ts",
         "metriken.ts",
         "middleware.ts",
         "rollen.ts",
         "scheduler.ts",
+        "secret-dateien.ts",
         "security-headers.ts",
         "setup-code.ts",
         "sso-callback.ts",
@@ -208,10 +219,12 @@ describe("Struktur der Module", () => {
         "sso-test-provider.ts",
         "storage.ts",
         "teil-upload.ts",
+        "test-app-lock.ts",
         "test-db-client.ts",
         "test-db-vorlage.ts",
         "test-db.ts",
         "test-eric.ts",
+        "test-erzeugtes-pdf.ts",
         "test-evatr.ts",
         "test-pdf.ts",
         "today.ts",

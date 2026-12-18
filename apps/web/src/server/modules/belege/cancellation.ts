@@ -4,7 +4,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
-import { documentBankAllocations, lockCash, reverseAllocationIn, reverseDocumentCashEntry } from "../bank/index.ts";
+import { documentBankAllocations, lockAllocatedTransactions, lockCash, reverseAllocationIn, reverseDocumentCashEntry } from "../bank/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { belegZeilen } from "./belegbuchung.ts";
@@ -48,7 +48,7 @@ export type DocumentCancellation = typeof schema.documentCancellations.$inferSel
 /** Was gegen einen Storno spricht; leere Liste = stornierbar. Bank- und Kassenstand prüft cancelDocument selbst. */
 export function cancellationIssues(doc: Pick<Document, "lockedAt" | "lexofficeVoucherId">, positionen: readonly Belegposition[]): string[] {
   if (!doc.lockedAt) return ["Der Beleg ist noch nicht gebucht; einen Entwurf änderst oder löschst du einfach."];
-  if (doc.lexofficeVoucherId) return ["Aus einem Umzug übernommene Belege sind im bisherigen Programm angemeldet und lassen sich hier nicht stornieren."];
+  if (doc.lexofficeVoucherId) return ["Aus einem Umzug übernommene Belege sind im bisherigen Programm gebucht und lassen sich hier nicht stornieren."];
   // Die Anlage aus dem Beleg bleibt im Verzeichnis und würde weiter abgeschrieben; ihr Abgang gehört ins Anlagenverzeichnis
   if (belegKategorie(positionen) === "anlage")
     return ["Belege zu Anlagegütern lassen sich nicht stornieren. Erfasse stattdessen den Abgang im Anlagenverzeichnis."];
@@ -174,6 +174,8 @@ export async function cancelDocument(actor: string, id: string, input: Cancellat
   return withActor(actor, async (tx) => {
     const [peek] = await tx.select({ payment: schema.documents.payment }).from(schema.documents).where(eq(schema.documents.id, id));
     if (!peek) throw new DocumentError("Beleg nicht gefunden.");
+    // Erst die Umsätze, dann den Beleg, wie beim Zuordnen. Ob der bestätigte Umfang noch stimmt, prüft reverseConfirmedAllocations.
+    await lockAllocatedTransactions(tx, allocationIds);
     // Kasse vor der ersten Änderung sperren, wie beim Buchen des Belegs (siehe lockCash)
     if (peek.payment === "kasse") await lockCash(tx);
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
@@ -330,6 +332,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           teilleistungen13b: d.teilleistungen13b,
           // Dieselben Beträge und Daten: Die Bestätigung § 24 gilt weiter (#696)
           averageTaxRateApplies: d.averageTaxRateApplies,
+          // Die Neuerfassung bleibt eine Abrechnung; ohne den Merker buchte sie die Kostensumme statt der Differenz
+          abrechnung: d.abrechnung,
           replacesDocumentId: id,
         })
         .returning({ id: schema.documents.id });

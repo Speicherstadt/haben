@@ -1,9 +1,11 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { alsBeleg } from "./test-kontierung.ts";
 import { invoiceDocument, ownSeller } from "./own-invoice-fixtures.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
-import { hasPdftotext } from "./test-text-pdf.ts";
+import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
+import { scanPdf } from "./test-text-pdf.ts";
 
 // Die KI wird nicht aufgerufen; je Test liefert die Auslesung feste Werte oder ist gar nicht eingerichtet.
 vi.mock("./extraction.ts", async (importOriginal) => {
@@ -43,7 +45,6 @@ const kiExtraction = {
 
 describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erkennen (Postgres)", () => {
   let documents: typeof import("./documents.ts");
-  let eingabe: typeof import("./beleg-eingabe.ts");
   let extraction: typeof import("./extraction.ts");
   let dokumente: typeof import("@haben/dokumente");
   let sql: postgres.Sql;
@@ -52,12 +53,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   beforeAll(async () => {
     sql = await setupTestDb();
     documents = await import("./documents.ts");
-    eingabe = await import("./beleg-eingabe.ts");
     extraction = await import("./extraction.ts");
     dokumente = await import("@haben/dokumente");
   }, 30_000);
 
   afterAll(async () => {
+    schliesseBelegseiten();
     await sql?.end();
   });
 
@@ -127,10 +128,10 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     });
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 1]), filename: "druck.jpg" });
     const geladen = (await documents.getDocument(id))!;
-    expect(eingabe.formularansicht(geladen.document, geladen.positionen).document).toMatchObject({ category: "werbung", extractionError: null });
+    expect(alsBeleg(geladen)).toMatchObject({ category: "werbung", extractionError: null });
   });
 
-  it.skipIf(!hasPdftotext)("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {
+  it("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
     const pdf = dokumente.renderInvoicePdf(invoiceDocument("eigene"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "shop-rechnung.pdf" });
@@ -140,11 +141,25 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     expect(document.extraction).toMatchObject({ eigeneRechnung: { stufe: "sicher" } });
   });
 
-  it.skipIf(!hasPdftotext)("ohne KI-Auslesung: PDF eines Lieferanten bleibt unberührt", async () => {
+  it("ohne KI-Auslesung: PDF eines Lieferanten bleibt unberührt", async () => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
     const pdf = dokumente.renderInvoicePdf(invoiceDocument("eingang"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "lieferant.pdf" });
     expect((await documents.getDocument(id))!.document).toMatchObject({ extractionStatus: "keine", extractionError: null, extraction: null });
+  });
+
+  it.each(["Scan", "Lesefehler"])("ohne KI-Auslesung: %s verhindert den Upload nicht und erzeugt keinen Hinweis", async (fall) => {
+    vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
+    const pdf = fall === "Scan" ? scanPdf() : dokumente.renderInvoicePdf(invoiceDocument("eigene"));
+    const read = vi.spyOn(pdfDienst().leser, "pageText");
+    if (fall === "Lesefehler") read.mockRejectedValue(new Error("PDF nicht lesbar"));
+    try {
+      const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "beleg.pdf" });
+      expect(read).toHaveBeenCalled();
+      expect((await documents.getDocument(id))!.document).toMatchObject({ extractionStatus: "keine", extractionError: null, extraction: null });
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("Rechnung, die es in Haben gibt: nur mit gleicher Nummer und gleichem Betrag", async () => {
@@ -189,6 +204,6 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
     const other = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 3]), filename: "b.jpg" });
     const anderer = (await documents.getDocument(other.id))!;
-    expect(eingabe.formularansicht(anderer.document, anderer.positionen).document).toMatchObject({ extractionError: null, category: "werbung" });
+    expect(alsBeleg(anderer)).toMatchObject({ extractionError: null, category: "werbung" });
   });
 });

@@ -5,6 +5,7 @@ import {
   einzigeKontierung,
   customRateProblem,
   elektroAvailable,
+  formatEuro,
   isCustomRate,
   VOLLER_ABZUG,
   assetIssues,
@@ -36,8 +37,13 @@ import { kursHinweis } from "./kurs.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { DocumentError } from "./document-error.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
+
+/** Beleg mit dem abgeleiteten Zustand `inVorlage` (#3298), für die Buchungsprüfung */
+type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
+import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
+import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
 /*
  * Was vor dem Buchen eines Belegs fehlt (aus documents.ts). Geprüft wird über die Positionen (#1975): Eine betriebliche
@@ -112,7 +118,7 @@ export interface BookingIssue {
 
 /** Was vor dem Buchen fehlt; leere Liste = bereit. Geprüft werden die Positionen (#1975). */
 export function bookingIssues(
-  doc: Document,
+  doc: DocumentMitZustand,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
@@ -130,6 +136,7 @@ export function bookingIssues(
  */
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return ["Kategorie fehlt"];
+  if (doc.abrechnung) return abrechnungKontierung(amounts, positionen, rechtsform);
   const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   if (!eine && !ganzPrivat(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
   const issues: string[] = [];
@@ -140,11 +147,51 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
 }
 
 /**
+ * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto und
+ * Kostenstellen); die Positionen sind die Aufstellung der Kosten und werden nicht gebucht (#3005). Ein Privatanteil an
+ * einer Kostenposition ist entschieden: Er gilt für die Differenz dieser Position, gebucht wird weiter die Differenz,
+ * und die Vorsteuer trägt nur der betriebliche Teil (belegbuchung.ts). Mehrere Kontierungen und verschiedene
+ * Privatanteile in einem Beleg sind es nicht: Der Beleg hält dann an, statt still etwas anderes zu buchen, als die
+ * Aufstellung zeigt.
+ */
+function abrechnungKontierung(
+  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
+  positionen: readonly Belegposition[],
+  rechtsform?: Rechtsform,
+): string[] {
+  // Ein Privatanteil ist im Einzelunternehmen eine Entnahme; in GmbH und UG wäre er Arbeitslohn oder verdeckte
+  // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
+  if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) return ["Einen Privatanteil gibt es nur im Einzelunternehmen"];
+  const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
+  // Eine rein private Abrechnung hat keine betriebliche Kontierung; sie bucht wie ganzPrivat einen Beleg und nicht wie eine Aufteilung
+  if (!eine && !ganzPrivat(positionen))
+    return [
+      "Bei einer Abrechnung bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto, Kostenstelle); die Positionen tragen mehrere. Lege für jede Kontierung einen Beleg an",
+    ];
+  if (abrechnungPrivatteil(amounts, positionen).verschieden) return [ABRECHNUNG_VERSCHIEDENE_ANTEILE];
+  // Die Positionen tragen die Kosten, die Beträge die Differenz: satzIssues vergliche beides und meldete jeden Beleg als Fehler
+  return [];
+}
+
+/**
+ * Die Betragsprobe #3212 auf dem Server: Der Betrag des Belegs ist der Saldo laut Abrechnung, mit demselben Vorzeichen.
+ * Der Saldo im Merker trägt das Vorzeichen des Rechenwegs (Guthaben negativ) und übersteht das Speichern; die Maske
+ * nennt denselben Fehler, und hier hält die Probe das Buchen an, auch wenn ein Entwurf das falsche Vorzeichen trägt.
+ */
+function abrechnungBetragProblem(doc: Document, amounts: DocumentAmount[]): string | null {
+  const { abrechnung } = doc;
+  if (!abrechnung || abrechnung.saldo === null) return null;
+  const gross = totalsOf(amounts, doc.reverseCharge).gross;
+  if (gross === abrechnung.saldo) return null;
+  return `Der Betrag ist ${formatEuro(gross)}, der Saldo laut Abrechnung ${formatEuro(abrechnung.saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
+}
+
+/**
  * Hinweise „Vor dem Buchen“ für die Belegseite: wie bookingIssueList, der Vorsteuerabzug zum eigenen Satz aber nach der Firma
  * wie beim Buchen (abziehbarerAnteil, wirksameVorsteuer: ein Satz mit nicht abziehbaren Geschenken nie). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
  */
 export function pageBookingIssues(
-  doc: Document,
+  doc: DocumentMitZustand,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
@@ -171,7 +218,7 @@ function anteilNachFirma(
  * wird; beim Buchen steht er fest (Rückfall auf das Belegdatum, wenn sich am Wunschtag nicht buchen lässt), sonst der Wunschtag.
  */
 export function bookingIssueList(
-  doc: Document,
+  doc: DocumentMitZustand,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
@@ -188,6 +235,8 @@ export function bookingIssueList(
   anteil: (taxRate: BasisPoints) => BasisPoints = (taxRate) =>
     amounts.find((a) => a.taxRate === taxRate)?.vorsteuerAnteil ?? doc.vorsteuerAnteil ?? VOLLER_ABZUG,
 ): BookingIssue[] {
+  // Vorlagegrundlage (#3298): abgelegt oder in eine Vorlage übernommen, nie buchen; kein Betrag, keine Ausgabe
+  if (doc.abgelegtAm || doc.inVorlage) return [{ text: VORLAGE_BUCHEN_TEXT }];
   const issues: BookingIssue[] = [];
   const add = (...texts: string[]) => issues.push(...texts.map((text) => ({ text })));
   const category = belegKategorie(positionen);
@@ -211,6 +260,10 @@ export function bookingIssueList(
   if (!doc.supplierName) add("Lieferant fehlt");
   if (!doc.documentDate) add("Belegdatum fehlt");
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
+  // Die Betragsprobe gegen den Saldo gilt auch auf dem Server (#3212): Die Maske nennt denselben Satz, ein Entwurf mit
+  // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
+  const betragProblem = abrechnungBetragProblem(doc, amounts);
+  if (betragProblem) issues.push({ text: betragProblem, feld: "abrechnung" });
   // Nicht abziehbare Geschenke (#2474): ohne Vorsteuer zu ihrem Satz, nicht mit § 13b oder Erwerb
   const ohneAbzug = vorsteuerabzugProblem(positionen, doc.reverseCharge, anteil);
   if (ohneAbzug) add(ohneAbzug);
@@ -293,6 +346,8 @@ export async function pruefeBuchungsreife(
   /** Der Beleg soll auf den noch nicht veröffentlichten Kurs warten: Hinweise zum Kurs halten nicht an */
   kursAbwarten = false,
 ): Promise<void> {
+  // Dieselbe Sperre wie im UI, am gespeicherten Stand statt an dem des Formulars (#3298)
+  if (await vorlagegrundlageInTx(tx, doc.id)) throw new DocumentError(VORLAGE_BUCHEN_TEXT);
   const customAmount = wirksameBetraege.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, today()), Boolean(doc.reverseCharge)));
   const alle = bookingIssueList(
     doc,
@@ -329,8 +384,8 @@ export async function pruefeBuchungsreife(
   }
   // Eigene Sachkonten (#270): Kontenrahmen oder Kategorie können sich seit dem Speichern geändert haben; das Konto selbst
   // darf archiviert sein. Die Konten stehen in den Positionen
-  const gespeichert = { beleg: null, zeilen: positionen.map((p) => p.ownAccountId) };
-  const konten = await documentOwnAccountProblems(tx, { ownAccountId: null, category: null }, positionen, gespeichert);
+  const gespeichert = positionen.map((p) => p.ownAccountId);
+  const konten = await documentOwnAccountProblems(tx, positionen, gespeichert);
   issues.push(...konten.map((p) => p.replace(/.$/, "")));
   // Mit den Feldern der Hinweise, damit die Seite sie zeigen kann
   const felder = vorab.flatMap((issue) => (issue.feld ? [issue.feld] : []));

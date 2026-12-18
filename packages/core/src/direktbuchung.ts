@@ -13,8 +13,8 @@ export const DIRECT_BOOKINGS = {
   // Entnahme auf ein eigenes Privatkonto, damit die Summe für die Sonderausgaben (§ 10b EStG) im Journal steht
   spende: "Spende (privat, Sonderausgabe)",
   geldtransit: "Geldtransit (eigenes Konto)",
-  ustVorauszahlung: "Umsatzsteuer an das Finanzamt",
-  sondervorauszahlung: "Sondervorauszahlung (Dauerfristverlängerung)",
+  ustVorauszahlung: "Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)",
+  sondervorauszahlung: "Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)",
   gebuehren: "Kontoführung und Bankgebühren",
   mahnerloes: "Mahngebühren und Verzugszinsen (vom Kunden)",
   // Gezahlt an einen Lieferanten: Aufwand ohne Vorsteuer, getrennt von den Erlösen „vom Kunden“; die Zinsen eigens, weil sie
@@ -26,7 +26,7 @@ export const DIRECT_BOOKINGS = {
   kapest: "Kapitalertragsteuer an das Finanzamt (Ausschüttung)",
   // Zahlungen aus der Lohnabrechnung, gegen die Verbindlichkeiten ihrer Buchung (lohn-buchung.ts)
   lohn: "Lohn/Gehalt an Mitarbeiter",
-  lohnsteuer: "Lohnsteuer an das Finanzamt",
+  lohnsteuer: "Lohnsteuer-Anmeldung (Zahlung oder Erstattung)",
   sozialversicherung: "SV-Beiträge an Krankenkasse oder Minijob-Zentrale",
 } as const;
 
@@ -44,6 +44,11 @@ export function lohnZahlungKonto(kind: LohnZahlung, kontenrahmen: Kontenrahmen):
 }
 
 export type DirectBooking = keyof typeof DIRECT_BOOKINGS;
+
+/** Direktbuchungen mit einem Aufwands- oder Ertragskonto im Bankabgleich. */
+export function direktMitKostenstelle(kind: string): boolean {
+  return ["kategorie", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"].includes(kind);
+}
 
 /** Bezeichnung einer Buchung ohne Beleg; „privat“ heißt in GmbH und UG Gesellschafter-Verrechnungskonto */
 export function directBookingLabel(kind: DirectBooking, rechtsform: Rechtsform): string {

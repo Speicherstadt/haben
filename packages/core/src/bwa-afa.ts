@@ -1,5 +1,5 @@
 import type { AssetKind, AssetMethod } from "./afa.ts";
-import { monthIndex } from "./afa-stufenplan.ts";
+import { afaJahr, ersterMonat, jahresende, letzterMonat, monthIndex } from "./afa-stufenplan.ts";
 import type { BwaEuerPosten } from "./bwa.ts";
 import type { EuerLineKey } from "./euer.ts";
 import { roundHalfAwayFromZero, type Cents } from "./money.ts";
@@ -23,7 +23,8 @@ import type { Zeitraum } from "./bwa-zeitraum.ts";
  * - Sonder-AfA nach § 7g Abs. 5 EStG nicht verteilt, sondern im Monat der Buchung. Mit IAB-Herabsetzung (§ 7g Abs. 2)
  *   verteilt die BWA den Plan ohne Herabsetzung; die Abweichung zur gebuchten bzw. steuerlichen AfA steht im Monat der Buchung.
  * - Vor dem Buchen kommen auch Restbuchwert und Entnahme (am Abgangstag) und die Privatnutzung von Fahrzeugen (je Monat
- *   wie Kz 81) aus dem Anlagenverzeichnis; nach dem Buchen stehen sie mit ihrem Datum im Journal.
+ *   wie Kz 81) aus dem Anlagenverzeichnis, bei gemieteten und geleasten Fahrzeugen aus deren Angaben (#3085); nach dem
+ *   Buchen stehen sie mit ihrem Datum im Journal.
  *
  * Von Hand gebuchte AfA ohne Anlage bleibt am Tag ihrer Buchung.
  */
@@ -39,7 +40,10 @@ export interface BwaAnlagenJahr {
   disposalDate: string | null;
   /** Nur bei linear und degressiv */
   usefulLifeMonths: number | null;
+  /** Wirtschaftsjahr (#2880), benannt nach dem Kalenderjahr seines Endes */
   jahr: number;
+  /** Monat, in dem das Wirtschaftsjahr der Firma beginnt; Vorgabe Januar */
+  beginnMonat?: number;
   /** Die AfA des Jahres ist gebucht: Die regelmäßige AfA kommt dann aus dem Journal, alles andere bleibt dort */
   gebucht: boolean;
   /** Regelmäßige AfA laut Plan, im Einzelunternehmen steuerlich mit IAB-Herabsetzung */
@@ -53,6 +57,18 @@ export interface BwaAnlagenJahr {
   privatnutzung: readonly { monat: number; entnahme: Cents; ust: Cents }[];
   /** Entnahme der Anlage am Abgangstag */
   entnahme: { wert: Cents; ust: Cents } | null;
+}
+
+/**
+ * Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085) in einem Jahr: je Monat wie Kz 81, gebucht mit der AfA
+ * zum Jahresende (leased-vehicles-buchen.ts). Vor dem Buchen kommt sie aus den Angaben zum Fahrzeug, danach aus dem Journal.
+ */
+export interface BwaFahrzeugJahr {
+  id: string;
+  name: string;
+  jahr: number;
+  gebucht: boolean;
+  privatnutzung: BwaAnlagenJahr["privatnutzung"];
 }
 
 /** Zeilen der EÜR, die das Anlagenverzeichnis bucht (euer-quelle.ts) */
@@ -77,40 +93,43 @@ export interface BwaAnlagenPosten {
 /** Zeile der EÜR, in der die regelmäßige AfA einer Methode steht */
 export const afaZeile = (method: AssetMethod): BwaAnlagenZeile => (method === "gwg" ? "gwg" : method === "sammelposten" ? "sammelposten" : "afa");
 
-const jahrVon = (datum: string | null) => (datum ? Number(datum.slice(0, 4)) : null);
+const jahrVon = (datum: string | null, a: Pick<BwaAnlagenJahr, "beginnMonat">) => (datum ? afaJahr(datum, a) : null);
 
-/** Tag der Buchung im Jahr: der Abgangstag, sonst der 31. Dezember (assets-buchen.ts) */
-export function afaBuchungstag(a: Pick<BwaAnlagenJahr, "jahr" | "disposalDate">): string {
-  return jahrVon(a.disposalDate) === a.jahr ? a.disposalDate! : `${a.jahr}-12-31`;
+/** Tag der Buchung im Jahr: der Abgangstag, sonst der letzte Tag des Wirtschaftsjahres (assets-buchen.ts) */
+export function afaBuchungstag(a: Pick<BwaAnlagenJahr, "jahr" | "disposalDate" | "beginnMonat">): string {
+  return jahrVon(a.disposalDate, a) === a.jahr ? a.disposalDate! : jahresende(a.jahr, a);
 }
 
 /** Die regelmäßige AfA des Jahres fällt ganz in den Monat der Anschaffung: GWG, Computer und Software, Elektro-AfA im ersten Jahr */
-export function vollImAnschaffungsmonat(a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "jahr">): boolean {
-  return a.method === "gwg" || a.method === "digital" || (a.method === "elektro" && a.jahr === jahrVon(a.acquisitionDate));
+export function vollImAnschaffungsmonat(a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "jahr" | "beginnMonat">): boolean {
+  return a.method === "gwg" || a.method === "digital" || (a.method === "elektro" && a.jahr === jahrVon(a.acquisitionDate, a));
 }
 
 /** Erster und letzter Monat (Index wie monthIndex) im Jahr, auf den die regelmäßige AfA fällt; leer (bis < von) vor dem Beginn */
 export function afaMonate(
-  a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "openingDate" | "disposalDate" | "usefulLifeMonths" | "jahr">,
+  a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "openingDate" | "disposalDate" | "usefulLifeMonths" | "jahr" | "beginnMonat">,
 ): [von: number, bis: number] {
   const start = monthIndex(a.openingDate ?? a.acquisitionDate);
-  const von = Math.max(a.jahr * 12, start);
-  const dezember = a.jahr * 12 + 11;
-  return von > dezember ? [von, von - 1] : [von, letzterAfaMonat(a, start, von, dezember)];
+  const von = Math.max(ersterMonat(a.jahr, a), start);
+  const ende = letzterMonat(a.jahr, a);
+  return von > ende ? [von, von - 1] : [von, letzterAfaMonat(a, start, von, ende)];
 }
 
-/** Letzter Monat der regelmäßigen AfA im Jahr: Dezember, der Abgangsmonat, das Ende der Nutzungsdauer oder, ganz im Anschaffungsmonat, `von` */
+/**
+ * Letzter Monat der regelmäßigen AfA im Jahr: der letzte des Wirtschaftsjahres (`ende`), der Abgangsmonat, das Ende der
+ * Nutzungsdauer oder, ganz im Anschaffungsmonat, `von`
+ */
 function letzterAfaMonat(
-  a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "disposalDate" | "usefulLifeMonths" | "jahr">,
+  a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "disposalDate" | "usefulLifeMonths" | "jahr" | "beginnMonat">,
   start: number,
   von: number,
-  dezember: number,
+  ende: number,
 ): number {
   const abgang = a.disposalDate ? monthIndex(a.disposalDate) : Infinity;
   if (vollImAnschaffungsmonat(a)) return von;
-  if (a.method === "sammelposten") return dezember;
-  if (a.method === "elektro") return Math.min(dezember, abgang);
-  return Math.min(dezember, abgang, Math.max(start, monthIndex(a.acquisitionDate) + (a.usefulLifeMonths ?? 1) - 1));
+  if (a.method === "sammelposten") return ende;
+  if (a.method === "elektro") return Math.min(ende, abgang);
+  return Math.min(ende, abgang, Math.max(start, monthIndex(a.acquisitionDate) + (a.usefulLifeMonths ?? 1) - 1));
 }
 
 /** Verteilt einen Betrag gleichmäßig auf n Teile, gerundet auf die Summe: Zusammen ergeben sie genau den Betrag */
@@ -152,30 +171,71 @@ export function anlagenPosten(a: BwaAnlagenJahr, gebuchteAfa: Cents = 0): BwaAnl
     add(a.disposalDate, "anlagenabgang", a.entnahme?.wert ?? 0);
     add(a.disposalDate, "ustEntnahmen", a.entnahme?.ust ?? 0);
   }
-  for (const p of a.privatnutzung) {
-    const datum = monatsDatum(a.jahr * 12 + p.monat - 1, null);
-    add(datum, "privateKfz", p.entnahme);
-    add(datum, "ustEntnahmen", p.ust);
-  }
+  posten.push(...privatnutzungPosten(a));
   return posten;
+}
+
+/** Privatnutzung je Monat am Monatsende, Entnahme und Umsatzsteuer je ein Posten wie im Journal */
+function privatnutzungPosten({ jahr, privatnutzung }: Pick<BwaAnlagenJahr, "jahr" | "privatnutzung">): BwaAnlagenPosten[] {
+  return privatnutzung.flatMap((p) => {
+    const datum = monatsDatum(jahr * 12 + p.monat - 1, null);
+    const je: [BwaAnlagenZeile, Cents][] = [
+      ["privateKfz", p.entnahme],
+      ["ustEntnahmen", p.ust],
+    ];
+    return je.filter(([, betrag]) => betrag !== 0).map(([zeile, betrag]) => ({ datum, zeilen: { [zeile]: betrag } }));
+  });
+}
+
+/** Ein Posten der BWA aus dem Anlagenverzeichnis bzw. den Fahrzeugen, ohne Buchung */
+function ausPlan(
+  datum: string,
+  zeilen: BwaAnlagenPosten["zeilen"],
+  kontenrahmen: Kontenrahmen,
+  sourceType: "asset" | "fahrzeug",
+  anlage: NonNullable<BwaEuerPosten["quelle"]["anlage"]>,
+): BwaEuerPosten {
+  return {
+    datum,
+    kontenrahmen,
+    zeilen: zeilen as Partial<Record<EuerLineKey, Cents>>,
+    bewirtungNichtAbziehbar: 0,
+    geschenkeNichtAbziehbar: 0,
+    gewerbesteuerNichtAbziehbar: 0,
+    quelle: { buchungId: "", sourceType, sourceId: anlage.id, rechnungId: null, belegId: null, konto: null, buchungsdatum: datum, anlage },
+  };
 }
 
 /**
  * Die Posten der BWA mit der AfA aus dem Anlagenverzeichnis: Die regelmäßige AfA einer gebuchten Anlage verlässt den
  * Buchungstag und steht anteilig in den Monaten; was das Anlagenverzeichnis sonst bucht, bleibt mit seinem Datum. Nicht
- * gebuchte Jahre kommen ganz aus dem Plan. Jeder Posten einer Anlage trägt sie in `quelle.anlage`.
+ * gebuchte Jahre kommen ganz aus dem Plan, bei gemieteten und geleasten Fahrzeugen die Privatnutzung (#3085). Jeder Posten
+ * einer Anlage bzw. eines Fahrzeugs trägt sie in `quelle.anlage`.
  */
-export function mitAnlagenverzeichnis(posten: readonly BwaEuerPosten[], anlagen: readonly BwaAnlagenJahr[], kontenrahmen: Kontenrahmen): BwaEuerPosten[] {
+export function mitAnlagenverzeichnis(
+  posten: readonly BwaEuerPosten[],
+  anlagen: readonly BwaAnlagenJahr[],
+  kontenrahmen: Kontenrahmen,
+  fahrzeuge: readonly BwaFahrzeugJahr[] = [],
+): BwaEuerPosten[] {
   const gebucht = new Map(anlagen.filter((a) => a.gebucht).map((a) => [`${a.id}|${a.jahr}`, 0]));
-  const namen = new Map(anlagen.map((a) => [a.id, a.name]));
+  const namen = new Map([...anlagen, ...fahrzeuge].map((a) => [a.id, a.name]));
+  const beginn = new Map(anlagen.map((a) => [a.id, a]));
   const ergebnis: BwaEuerPosten[] = [];
   for (const p of posten) {
+    if (p.quelle.sourceType === "fahrzeug") {
+      ergebnis.push({
+        ...p,
+        quelle: { ...p.quelle, anlage: { id: p.quelle.sourceId, name: namen.get(p.quelle.sourceId) ?? "", ausPlan: false, fahrzeug: true } },
+      });
+      continue;
+    }
     if (p.quelle.sourceType !== "asset") {
       ergebnis.push(p);
       continue;
     }
     const anlage = { id: p.quelle.sourceId, name: namen.get(p.quelle.sourceId) ?? "", ausPlan: false };
-    const key = `${p.quelle.sourceId}|${p.datum.slice(0, 4)}`;
+    const key = `${p.quelle.sourceId}|${afaJahr(p.datum, beginn.get(p.quelle.sourceId) ?? {})}`;
     const zeilen = { ...p.zeilen };
     if (gebucht.has(key))
       for (const z of REGELMAESSIG) {
@@ -186,24 +246,10 @@ export function mitAnlagenverzeichnis(posten: readonly BwaEuerPosten[], anlagen:
   }
   for (const a of anlagen)
     for (const { datum, zeilen, verteilung } of anlagenPosten(a, gebucht.get(`${a.id}|${a.jahr}`)))
-      ergebnis.push({
-        datum,
-        kontenrahmen,
-        zeilen: zeilen as Partial<Record<EuerLineKey, Cents>>,
-        bewirtungNichtAbziehbar: 0,
-        geschenkeNichtAbziehbar: 0,
-        gewerbesteuerNichtAbziehbar: 0,
-        quelle: {
-          buchungId: "",
-          sourceType: "asset",
-          sourceId: a.id,
-          rechnungId: null,
-          belegId: null,
-          konto: null,
-          buchungsdatum: datum,
-          anlage: { id: a.id, name: a.name, ausPlan: true, ...(verteilung ? { verteilung } : {}) },
-        },
-      });
+      ergebnis.push(ausPlan(datum, zeilen, kontenrahmen, "asset", { id: a.id, name: a.name, ausPlan: true, ...(verteilung ? { verteilung } : {}) }));
+  for (const f of fahrzeuge.filter((f) => !f.gebucht))
+    for (const { datum, zeilen } of privatnutzungPosten(f))
+      ergebnis.push(ausPlan(datum, zeilen, kontenrahmen, "fahrzeug", { id: f.id, name: f.name, ausPlan: true, fahrzeug: true }));
   return ergebnis;
 }
 

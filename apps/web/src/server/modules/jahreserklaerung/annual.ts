@@ -1,17 +1,10 @@
+import { einzelBilanzgewinn } from "./bilanzgewinn.ts";
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import { kleinunternehmerAbzuege } from "./euer-ku.ts";
-import {
-  type Cents,
-  type EuerResult,
-  type Aufwandskategorie,
-  type ExpenseCategory,
-  type PauschaleArt,
-  isEinzelunternehmen,
-  isKapitalgesellschaft,
-} from "@haben/core";
+import { type Cents, type EuerResult, type ExpenseCategory, type PauschaleArt, isEinzelunternehmen, gewinnermittlungImJahr } from "@haben/core";
 import { euerTotals, euerUstUmgliedern, type AveuerAnlage, type ElsterClient, type ElsterResult, type EuerFigureKey, type EuerFigures } from "@haben/elster";
 import { and, desc, eq } from "drizzle-orm";
-import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
+import { afaBuchenStand, iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import { kleinunternehmerForYear, missingAnnualFields, loadCompany, versteuerungForYear, type CompanyField } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -26,6 +19,7 @@ import { uebermitteln } from "../elster/index.ts";
 
 export { AnnualError } from "./fehler.ts";
 import { AnnualError } from "./fehler.ts";
+import { EUER_CATEGORY_FIELDS, PAUSCHALE_FIELDS } from "./euer-feldzuordnung.ts";
 import { erklaerteZeilen } from "./zeilenwerte.ts";
 import { gesendeteEuerWerte, iabBerichtigungNoetig, submissions } from "./abgaben.ts";
 import { privateMovements } from "./entnahmen-einlagen.ts";
@@ -43,71 +37,6 @@ export { estGewinnIssues } from "./est-gewinn.ts";
 export type { AnnualForm } from "./typen.ts";
 
 // ------------------------------------------------------------------ Anlage EÜR
-
-/**
- * Kategorie der Belege → Zeile der Anlage EÜR; Anlagen über die AfA, die Einfuhrumsatzsteuer als gezahlte Vorsteuer. Nicht
- * abziehbare Geschenke kommen nie als Zeile „ausgabe:…“ an: Die EÜR führt sie nur nachrichtlich (Zeile 62, Kz 164, #2474).
- */
-const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbziehbar">, EuerFigureKey> = {
-  software: "edv",
-  edv: "edv",
-  // Anlage EÜR 2025: Erhaltungsaufwendungen (Zeile 48, Kz 225) und Miete/Pacht für Geschäftsräume (Zeile 39, Kz 150)
-  reparatur: "erhaltung",
-  miete: "miete",
-  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: die Aufwendungen für das häusliche Arbeitszimmer, Zeile 65 der Anlage EÜR 2025 (E6003101)
-  arbeitszimmer: "arbeitszimmer",
-  // Anlage EÜR 2025, Zeile 47 (Kz 222) „Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)“ (#2363)
-  geraeteMiete: "mieteLeasing",
-  geraeteLeasing: "mieteLeasing",
-  hardware: "gwg",
-  telefon: "telekommunikation",
-  internet: "telekommunikation",
-  buero: "arbeitsmittel",
-  literatur: "arbeitsmittel",
-  porto: "arbeitsmittel",
-  // Anlage EÜR 2025, Zeile 60 „Übrige unbeschränkt abziehbare Betriebsausgaben“
-  betriebsbedarf: "uebrige",
-  // Anlage EÜR 2026, Zeile 54 (Kz 227). Porto der Verwaltung bleibt bei den Arbeitsmitteln (Zeile 52).
-  verpackung: "verpackungTransport",
-  ausgangsfrachten: "verpackungTransport",
-  fortbildung: "fortbildung",
-  fahrtkosten: "kfzSonstige",
-  uebernachtung: "reisekosten",
-  werbung: "werbung",
-  bewirtung: "bewirtung",
-  geschenke: "geschenke",
-  beratung: "beratung",
-  buchfuehrung: "beratung",
-  wareneinkauf: "waren",
-  fremdleistung: "fremdleistungen",
-  geldverkehr: "uebrige",
-  kfzBetrieb: "kfzSonstige",
-  kfzVersicherung: "kfzSteuerVersicherung",
-  kfzSteuer: "kfzSteuerVersicherung",
-  kfzReparatur: "kfzSonstige",
-  kfzLeasing: "kfzLeasing",
-  // Zeile 70 „Sonstige tatsächliche Fahrtkosten ohne AfA und Zinsen“; eine Zeile „sonstige Kfz-Kosten“ gibt es nicht
-  kfzSonstige: "kfzSonstige",
-  versicherung: "beitraegeVersicherungen",
-  beitraege: "beitraegeVersicherungen",
-  // Zeile 30: Gehälter, Löhne und Versicherungsbeiträge für Arbeitnehmer (Anleitung zur Anlage EÜR 2025)
-  berufsgenossenschaft: "personal",
-  versorgungskassen: "personal",
-  sonstiges: "uebrige",
-};
-
-/**
- * Pauschalen ohne Beleg: Homeoffice als Tagespauschale, Fahrten als Nutzungseinlage, Verpflegung als beschränkt abziehbar,
- * die Wege zur Betriebsstätte in der eigenen Zeile der Entfernungspauschale (Zeile 73 der Anlage EÜR 2025)
- */
-const PAUSCHALE_FIELDS: Record<PauschaleArt, EuerFigureKey> = {
-  homeoffice: "tagespauschale",
-  fahrt: "fahrtNutzungseinlage",
-  verpflegung: "verpflegung",
-  entfernung: "entfernungspauschale",
-  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: dieselbe Zeile wie der Beleganteil (E6003101), nicht die Tagespauschale
-  arbeitszimmer: "arbeitszimmer",
-};
 
 /** Verteilt die EÜR von Haben auf die Zeilen der Anlage EÜR. Summen und Gewinn bleiben gleich. */
 function euerFigures(euer: EuerResult): EuerFigures {
@@ -180,9 +109,9 @@ export async function euerYear(year: number): Promise<EuerYear> {
   ]);
   // figures.arbeitszimmer trägt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide für den Hinweis
   const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
-  // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
+  // Negative Umsatzsteuer zwischen Zahlung und Erstattung umgliedern, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
-  const kuAbzuege = await kleinunternehmerAbzuege(year);
+  const kuAbzuege = await kleinunternehmerAbzuege(year, euer.importKuAbzuege);
   if (kuAbzuege !== undefined) roheFiguren.kleinunternehmerAbzuege = kuAbzuege;
   const { figures, umgliederungen: ustUmgliederung } = euerUstUmgliedern(roheFiguren, year);
   const anlagen: AveuerAnlage[] = assets
@@ -200,10 +129,13 @@ export async function euerYear(year: number): Promise<EuerYear> {
       abgang: a.year!.disposal,
       buchwertEnde: a.year!.closing,
       // Antrieb ist bei erfasster Privatnutzung und bei der AfA nach § 7 Abs. 2a EStG bekannt; sonst gilt das Kfz als Verbrenner
-      ...(a.kind === "kfz" ? { elektro: a.method === "elektro" || (a.privateUse ? a.privateUse.drive !== "verbrenner" : false) } : {}),
+      ...(a.kind === "kfz"
+        ? { elektro: a.method === "elektro" || (a.privateUse && a.privateUse.vehicle !== "fahrrad" ? a.privateUse.drive !== "verbrenner" : false) }
+        : {}),
     }));
 
   const pendingAssets = assets.filter((a) => a.pending).length;
+  const pendingVehicles = await pendingLeasedVehicles(year);
   return {
     year,
     figures,
@@ -212,11 +144,13 @@ export async function euerYear(year: number): Promise<EuerYear> {
     jahrespauschale: pauschaleArbeitszimmer,
     anlagen,
     pendingAssets,
+    pendingVehicles,
     offeneIabPruefungen: iab.offeneIabPruefungen,
     offeneIabReste: iab.offeneIabReste,
     lohnUmJahreswechsel,
     ustUmJahreswechsel,
     vorauszahlungHinweis,
+    importHinweise: euer.importHinweise ?? [],
     zehnTage,
     ustUmgliederung,
   };
@@ -227,6 +161,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
+  const steuergewinn = isEinzelunternehmen(company.rechtsform) && gewinnermittlungImJahr(company, year) === "bilanz" ? await einzelBilanzgewinn(year) : euer;
   // Eine Zeile für alles, was in den Firmendaten fehlt; die Anlage EÜR nennt dazu Einkunftsart und Art des Betriebs
   const base = (weitere: CompanyField[] = []) => [...yearIssues(year, today), ...companyDataIssues(company, weitere)];
   const ersetzt = new Set(history.filter((h) => h.kind === "send" && h.ok).map((h) => h.correctsId));
@@ -281,6 +216,8 @@ export async function annualOverview(year: number, today: string) {
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
       sent: euerAbgabe,
+      // Für den Knopf am Fehler zur fehlenden AfA (#2884)
+      afaBuchen: euer.pendingAssets + euer.pendingVehicles > 0 ? await afaBuchenStand(year, today) : null,
       iabBerichtigung,
       submitted: euerVermerk,
       erklaert: euerZeilen,
@@ -290,13 +227,16 @@ export async function annualOverview(year: number, today: string) {
       ? ({
           einkunftsart: company.einkunftsart,
           taetigkeit: company.taetigkeit,
-          gewinn: euer.gewinn,
-          issues: estGewinnIssues(company, euer, year, today),
+          gewinn: steuergewinn.gewinn,
+          gewinnermittlung: gewinnermittlungImJahr(company, year),
+          uebergang: "uebergang" in steuergewinn ? steuergewinn.uebergang : 0,
+          issues: estGewinnIssues(company, steuergewinn, year, today),
         } satisfies EstGewinn)
       : null,
     history,
     versteuerung: await versteuerungForYear(year),
     rechtsform: company.rechtsform,
+    gewinnermittlung: gewinnermittlungImJahr(company, year),
   };
 }
 
@@ -373,8 +313,8 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
     throw new AnnualError("Für die GbR stehen die Anlage EÜR und der Gewinn je Gesellschafter unter Feststellung zur Übernahme nach Mein ELSTER bereit.");
   }
   // Eine Kapitalgesellschaft bilanziert und zahlt Körperschaftsteuer: keine Anlage EÜR
-  if (form !== "ust" && isKapitalgesellschaft(company.rechtsform)) {
-    throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR ab.`);
+  if (form !== "ust" && gewinnermittlungImJahr(company, year) === "bilanz") {
+    throw new AnnualError("Im Bilanzjahr gibt es keine Anlage EÜR.");
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
   const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(data as EuerYear);

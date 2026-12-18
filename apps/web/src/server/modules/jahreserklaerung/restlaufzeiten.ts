@@ -1,9 +1,10 @@
 import {
   bilanzVermerke,
   ebilanzRestlaufzeiten,
-  isKapitalgesellschaft,
+  gewinnermittlungImJahr,
   restlaufzeitAbgleich,
   restlaufzeitZeilen,
+  stichtagVerschoben,
   vermerkKonten,
   type Abschluss,
   type BilanzVermerk,
@@ -21,7 +22,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
 import { advanceReceivablesAt } from "../rechnungen/index.ts";
 import { jahresBilanzen } from "./bilanzen.ts";
@@ -59,9 +60,9 @@ async function gespeichert(year: number): Promise<{ data: z.output<typeof gespei
  * Ausbuchungen (Skonto, Forderungsausfall, Kursdifferenz). Offen wie in den offenen Posten (lebenszyklus.ts): Eine
  * Korrekturrechnung ist ein eigener Posten mit negativem Betrag und mindert, was offen ist.
  */
-async function spaetFaellig(year: number): Promise<SpaetFaellig> {
-  const stichtag = `${year}-12-31`;
-  const grenze = `${year + 1}-12-31`;
+async function spaetFaellig(stichtag: string): Promise<SpaetFaellig> {
+  const grenze = stichtagVerschoben(stichtag, 1);
+  const advances = await advanceReceivablesAt(stichtag);
   const erledigt = (spalte: "invoice_id" | "document_id", id: SQL) => sql`coalesce((
       select sum(amount) from (
         select a.amount from allocations a join bank_transactions t on t.id = a.transaction_id
@@ -77,7 +78,7 @@ async function spaetFaellig(year: number): Promise<SpaetFaellig> {
       (select greatest(coalesce(sum(case when i.kind = 'korrektur' then least(o.offen, 0) else greatest(o.offen, 0) end), 0), 0)
          from invoices i cross join lateral (select i.gross - ${erledigt("invoice_id", sql.raw("i.id"))} as offen) o
         where i.status = 'final' and i.kind in ('rechnung', 'korrektur') and i.issue_date <= ${stichtag} and i.due_date > ${grenze}
-          and i.advance_accounting is distinct from 'deferred'
+          ${advances.invoiceIds.length ? sql`and i.id not in ${advances.invoiceIds}` : sql``}
           and not exists (select 1 from invoices s where s.corrects_id = i.id and s.kind = 'storno' and s.status = 'final' and s.issue_date <= ${stichtag})
       ) as forderungen,
       (select coalesce(sum(greatest(d.gross + ${erledigt("document_id", sql.raw("d.id"))}, 0)), 0)
@@ -87,7 +88,6 @@ async function spaetFaellig(year: number): Promise<SpaetFaellig> {
       ) as verbindlichkeiten`);
   // Neue Anforderungen sind vor Leistung unbilanziert. Ein Papierstorno nimmt einen realisierten Schlussrest nicht
   // zurück; der gemeinsame Leser erhält damalige Fälligkeit und Zahlungen über die gespeicherte Ersatzkette.
-  const advances = await advanceReceivablesAt(stichtag);
   const neueForderungen = advances.positions
     .filter((p) => (p.kind === "receivable" || p.kind === "unbilled") && p.dueDate > grenze)
     .reduce((sum, p) => sum + p.open, 0);
@@ -104,22 +104,24 @@ interface Stichtag {
   angaben: readonly RestlaufzeitAngabe[] | null;
 }
 
-async function stichtag(kontenrahmen: Kontenrahmen, year: number, report: Abschluss, angaben: readonly RestlaufzeitAngabe[] | null): Promise<Stichtag> {
-  const zeilen = restlaufzeitZeilen(kontenrahmen, year, report, await spaetFaellig(year));
-  return { stichtag: `${year}-12-31`, zeilen, konten: vermerkKonten(kontenrahmen, report), ...restlaufzeitAbgleich(zeilen, angaben), angaben };
+async function stichtag(kontenrahmen: Kontenrahmen, tag: string, report: Abschluss, angaben: readonly RestlaufzeitAngabe[] | null): Promise<Stichtag> {
+  const zeilen = restlaufzeitZeilen(kontenrahmen, tag, report, await spaetFaellig(tag));
+  return { stichtag: tag, zeilen, konten: vermerkKonten(kontenrahmen, report), ...restlaufzeitAbgleich(zeilen, angaben), angaben };
 }
 
 /**
  * Stand zum Stichtag und für die Vorjahresspalte. Für die Vorjahresspalte gilt, was zum Vorjahr gespeichert ist, wenn
- * dieses Jahr keine eigene Angabe dazu hat: Die Restlaufzeiten zum 31.12. des Vorjahres sind dieselben.
+ * dieses Jahr keine eigene Angabe dazu hat: Die Restlaufzeiten zum Stichtag des Vorjahres sind dieselben.
  */
 async function stichtage(year: number, kontenrahmen: Kontenrahmen) {
   const { report, vorjahr } = await jahresBilanzen(year, kontenrahmen);
   const eigene = await gespeichert(year);
   const fruehere = vorjahr && !eigene?.data.vorjahr ? await gespeichert(year - 1) : null;
+  // Bilanzstichtag ist das Ende des Wirtschaftsjahres, der des Vorjahres ein Jahr davor
+  const tag = wirtschaftsjahrDerFirma(await loadCompany(), year).bis;
   return {
-    jahr: await stichtag(kontenrahmen, year, report, eigene?.data.jahr ?? null),
-    vorjahr: vorjahr ? await stichtag(kontenrahmen, year - 1, vorjahr, eigene?.data.vorjahr ?? fruehere?.data.jahr ?? null) : null,
+    jahr: await stichtag(kontenrahmen, tag, report, eigene?.data.jahr ?? null),
+    vorjahr: vorjahr ? await stichtag(kontenrahmen, stichtagVerschoben(tag, -1), vorjahr, eigene?.data.vorjahr ?? fruehere?.data.jahr ?? null) : null,
     updatedAt: eigene?.updatedAt ?? null,
   };
 }
@@ -155,7 +157,7 @@ function block(kontenrahmen: Kontenrahmen, s: Stichtag): RestlaufzeitBlock {
  */
 export async function restlaufzeitenAnsicht(year: number): Promise<RestlaufzeitenAnsicht | null> {
   const company = await loadCompany();
-  if (!isKapitalgesellschaft(company.rechtsform)) return null;
+  if (gewinnermittlungImJahr(company, year) !== "bilanz") return null;
   const s = await stichtage(year, company.kontenrahmen);
   if (s.jahr.zeilen.length === 0 && (s.vorjahr?.zeilen.length ?? 0) === 0) return null;
   return {
@@ -183,7 +185,7 @@ function pruefe(s: Stichtag, eingaben: readonly { account: string; ueber1Jahr: C
 /** Bestätigt die Restlaufzeiten des Jahres und, falls die Bilanz eine hat, der Vorjahresspalte */
 export async function saveRestlaufzeiten(actor: string, year: number, input: RestlaufzeitenInput): Promise<void> {
   const company = await loadCompany();
-  if (!isKapitalgesellschaft(company.rechtsform)) throw new RestlaufzeitError("Restlaufzeiten gibt es nur im Jahresabschluss von GmbH und UG.");
+  if (gewinnermittlungImJahr(company, year) !== "bilanz") throw new RestlaufzeitError("Restlaufzeiten gibt es nur im Jahresabschluss von GmbH und UG.");
   const parsed = restlaufzeitenSchema.parse(input);
   const s = await stichtage(year, company.kontenrahmen);
   const data = { jahr: pruefe(s.jahr, parsed.jahr), vorjahr: s.vorjahr ? pruefe(s.vorjahr, parsed.vorjahr) : null };

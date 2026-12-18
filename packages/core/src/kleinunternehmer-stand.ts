@@ -1,7 +1,7 @@
 import { leistungsdatum, type Leistungsangabe } from "./leistungsdatum.ts";
 
 /*
- * Kleinunternehmer (§ 19 UStG) an einem Tag, aus den Änderungen im Protokoll der Firmendaten. Als Daten, damit Server
+ * Kleinunternehmer (§ 19 UStG) an einem Tag, aus den gespeicherten Wechseln. Als Daten, damit Server
  * und Formulare denselben Stand lesen: Der Server prüft eine Bareinnahme gegen den Stand am Ende ihres Monats
  * (kleinunternehmerForMonth), das Formular bietet dafür die passende Steuerbehandlung an (#276).
  *
@@ -18,9 +18,9 @@ export interface KleinunternehmerAenderung {
 }
 
 export interface KleinunternehmerStand {
-  /** Änderungen in der Reihenfolge des Protokolls */
+  /** Änderungen in der Reihenfolge des Speicherns */
   aenderungen: KleinunternehmerAenderung[];
-  /** Stand der Firmendaten heute; gilt, wenn das Protokoll nichts enthält */
+  /** Stand der Firmendaten heute; gilt, wenn noch kein Wechsel gespeichert ist */
   aktuell: boolean;
 }
 
@@ -55,7 +55,7 @@ export function kleinunternehmerVerlauf(stand: KleinunternehmerStand): Kleinunte
   return abschnitte.length > 0 ? abschnitte : [{ von: null, value: stand.aktuell }];
 }
 
-/** Die Abschnitte nach einer weiteren Änderung aus dem Protokoll */
+/** Die Abschnitte nach einer weiteren Änderung */
 function mitAenderung(abschnitte: KleinunternehmerAbschnitt[], { date, value, ab: angegeben }: KleinunternehmerAenderung): KleinunternehmerAbschnitt[] {
   if (abschnitte.length === 0) return angegeben ? ab([{ von: null, value: !value }], date, value) : [{ von: null, value }];
   const vorher = angegeben ? standIn(abschnitte, vortag(date)) : undefined;
@@ -69,17 +69,30 @@ export function kleinunternehmerAm(stand: KleinunternehmerStand, date: string): 
 }
 
 /**
- * Fällt eine Leistung vom `leistungstag` unter § 19 UStG (#2014)? Ja, wenn die Firma an dem Tag Kleinunternehmer war und es
- * bis zum Ende dieses Kalenderjahres blieb: Umsätze vor dem Übergang zur Regelbesteuerung bleiben nach § 19 (Abschn. 19.7
- * Abs. 1 Satz 1 UStAE), aber nur bei einem Wechsel zum Jahresbeginn. Mitten im Jahr unterliegt auch ein vorher
- * ausgeführter, danach vereinnahmter Umsatz der Regelbesteuerung (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE); das bildet Haben nicht
- * ab, § 19 bleibt dann gesperrt (Entscheidung in #2851).
+ * Fällt eine Leistung vom `leistungstag` unter § 19 UStG? Es zählt der Stand am Ende ihres Kalenderjahres:
+ *
+ * - Umsätze vor dem Übergang zur Regelbesteuerung bleiben nach § 19 (Abschn. 19.7 Abs. 1 Satz 1 UStAE, #2014), aber nur
+ *   bei einem Wechsel zum Jahresbeginn. Mitten im Jahr unterliegt auch ein vorher ausgeführter, danach vereinnahmter Umsatz
+ *   der Regelbesteuerung (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE); das bildet Haben nicht ab, § 19 bleibt dann für das
+ *   ganze Jahr gesperrt (Entscheidung in #2851).
+ * - Umsätze vor dem Übergang zu § 19 unterliegen der Regelbesteuerung (Abschn. 19.7 Abs. 5 Satz 1 UStAE, #2938). Der
+ *   Übergang gilt ab dem 1. Januar, auch wenn er später gespeichert ist: § 19 Abs. 1 Satz 1 UStG fragt nach dem Umsatz je
+ *   Kalenderjahr, und das Einschalten geht nur, solange im Jahr nichts gebucht ist (stammdaten/kleinunternehmer-verlauf.ts).
  */
 export function kleinunternehmerFuerLeistungstag(stand: KleinunternehmerStand, leistungstag: string): boolean {
-  const abschnitte = kleinunternehmerVerlauf(stand);
-  const abschnitt = standIn(abschnitte, leistungstag);
-  const danach = abschnitte[abschnitte.indexOf(abschnitt) + 1];
-  return abschnitt.value && (!danach?.von || danach.von > `${leistungstag.slice(0, 4)}-12-31`);
+  return kleinunternehmerAm(stand, `${leistungstag.slice(0, 4)}-12-31`);
+}
+
+/**
+ * Unterliegt die Zahlung im Jahr `zahlungsjahr` auf eine Rechnung der Regelbesteuerung, weil ihre Leistung aus einem Jahr vor
+ * dem Wechsel zum Kleinunternehmer stammt (Abschn. 19.7 Abs. 5 UStAE, #2938)? Für die EÜR (Anleitung zur Anlage EÜR 2026,
+ * Zeile 12): Dann zählt sie wie bei Regelbesteuerung, nicht als Einnahme als Kleinunternehmer. Eine Leistung im Jahr der Zahlung
+ * zählt nie dazu: Der Wechsel zum Kleinunternehmer gilt ab dem 1. Januar, und was vor einem Wechsel zur Regelbesteuerung mitten
+ * im Jahr vereinnahmt wird, bleibt nach § 19 steuerfrei (ebenda).
+ */
+export function regelbesteuertVorWechsel(stand: KleinunternehmerStand, leistung: Leistungsangabe, zahlungsjahr: number): boolean {
+  const tag = leistungsdatum(leistung);
+  return Number(tag.slice(0, 4)) < zahlungsjahr && !kleinunternehmerFuerLeistungstag(stand, tag);
 }
 
 /** `kleinunternehmerFuerLeistungstag` für den Tag, an dem die Leistung einer Rechnung ausgeführt wurde (`leistungsdatum`) */
@@ -88,11 +101,22 @@ export function kleinunternehmerBeiLeistung(stand: KleinunternehmerStand, leistu
 }
 
 /**
- * Für die Formulare: Ist die Firma heute regelbesteuert, ob die Leistung noch unter § 19 fällt; ist sie es heute
- * noch oder fehlt jedes Datum, undefined. Das Ergebnis geht als `kleinunternehmerAmLeistungstag` an outgoingTaxIssues (#2014).
+ * Kleinunternehmer beim Bezug einer Eingangsleistung (#3124): Den Vorsteuerabzug entscheidet der Stand an dem Tag, an dem die
+ * Leistung ausgeführt wurde, nicht der Eingang der Rechnung (Abschn. 15.1 Abs. 5 Satz 2 und 6, Abs. 6 Satz 1 UStAE), also
+ * `leistungsdatum`, ohne Angabe das Belegdatum. Eine Leistung über einen Zeitraum ist mit seinem Ende ausgeführt, auch wenn er
+ * über einen Wechsel reicht (Abschn. 13.1 Abs. 3 Satz 2 UStAE), wie bei Rechnungen (#2014); vereinbarte Teilleistungen
+ * (Abschn. 15.2 Abs. 2 Satz 11 UStAE) kennt Haben nicht.
+ */
+export function kleinunternehmerBeimBezug(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
+  return kleinunternehmerAm(stand, leistungsdatum(leistung));
+}
+
+/**
+ * Für die Formulare: ob die Leistung unter § 19 fällt, auch nach einem Wechsel in die eine oder andere Richtung (#2014,
+ * #2938); fehlt jedes Datum, undefined. Das Ergebnis geht als `kleinunternehmerAmLeistungstag` an outgoingTaxIssues.
  */
 export function kleinunternehmerNachWechsel(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean | undefined {
-  if (stand.aktuell || !leistungsdatum(leistung)) return undefined;
+  if (!leistungsdatum(leistung)) return undefined;
   return kleinunternehmerBeiLeistung(stand, leistung);
 }
 

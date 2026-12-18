@@ -1,10 +1,12 @@
 import { formatRateMonth, outgoingTaxIssues, rateMonth, TAX_TREATMENTS } from "@haben/core";
+import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import type { UmsatzgrenzeBestaetigung } from "../../../lib/kleinunternehmer.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { ansprechpartnerSnapshot, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
@@ -19,10 +21,14 @@ import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numbere
 import { lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { assertDraftVersion } from "./draft-version.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
+import { kostenstellenFuerBuchung } from "./rechnungs-kostenstellen.ts";
+import { erloeseJeKost1 } from "./rechnung-kost1.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
-import { exemptRule, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { igAdvanceOnDelivery, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { documentReference, procedureColumns } from "./invoice-finalize-columns.ts";
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { directDebitFor, directDebitIssues } from "./lastschrift.ts";
@@ -30,12 +36,11 @@ import { serviceEntryCustomerIssues } from "./leistungen-kunde.ts";
 import { attachTimesheet, timesheetIssues } from "./stundennachweis.ts";
 import { renderFinal } from "./invoice-finalize-render.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeInvoiceNumber } from "./number-counter.ts";
-import { assertQuotesLocked, billsWholeQuote, lockQuotes, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
+import { assertQuotesLocked, billsWholeQuote, lockQuotes, otherBillingPathIssues, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { rechnungMitPlatzhaltern, textMitVorlage } from "./beleg-platzhalter.ts";
-
-/* Festschreiben einer Rechnung: Prüfungen, Nummer, PDF und XML, Sperre und Buchung (GoBD) */
+import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 type Company = Awaited<ReturnType<typeof loadCompany>>;
 
@@ -48,13 +53,13 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   const { invoice, lines, contact } = data;
   const company = await loadCompany(q);
   const issues = sellerIssues(company, invoice.kind === "rechnung" && invoice.paymentMethod !== "bereits_bezahlt").map((issue) => `Firmendaten: ${issue}`);
-  // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung (für § 19
-  // Abschn. 19.7 Abs. 3 UStAE); eine Rechnung nach § 19 richtet sich nach dem Stand am Leistungstag (#2014), ein Ersatz
-  // ohne eigenen Leistungszeitraum nach dem des Originals
+  // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung (Abschn. 19.7
+  // Abs. 3 und 8 UStAE); eine Rechnung richtet sich nach dem Stand im Jahr der Leistung (#2014, #2938), ein Ersatz ohne
+  // eigenen Leistungszeitraum nach dem des Originals
   if (invoice.kind === "rechnung") {
     const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
     const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
-    issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, amLeistungstag));
+    issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, land.inland, amLeistungstag));
   }
   issues.push(...(await versteuerungIssues(company, invoice.issueDate, q)));
   issues.push(...buyerIssues(company.invoiceNumberFormat, contact, data.corrects, company.invoiceCounterPerCustomer));
@@ -101,6 +106,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   } else if (invoice.kind === "rechnung" && invoice.gross <= 0) issues.push("Gesamtbetrag muss positiv sein");
   if (invoice.kind === "korrektur" && invoice.gross >= 0) issues.push("Eine Rechnungskorrektur muss den Betrag mindern");
   if (invoice.quoteId) issues.push(...(await quoteIssues(invoice, invoice.quoteId, lines, q)));
+  issues.push(...(await otherBillingPathIssues(invoice, q)));
   if (invoice.currency !== "EUR") issues.push(...currencyIssues(invoice, lines, company));
   issues.push(...(await directDebitIssues(invoice, company, q)), ...(await serviceEntryCustomerIssues(q, id, invoice.contactId)));
   issues.push(...(await timesheetIssues(q, id, lines)));
@@ -174,9 +180,9 @@ function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company
   // Bei Ist-Versteuerung ist das Entgelt mit dem Kurs des Monats umzurechnen, in dem es vereinnahmt wird (Abschn. 16.4
   // UStAE); Haben rechnet mit dem Kurs der Rechnung. Ohne deutsche Umsatzsteuer (Leistung an ein Unternehmen im Ausland,
   // § 13b, steuerfrei) spielt das keine Rolle, mit deutscher Steuer wäre die Voranmeldung um die Kursänderung falsch.
+  // Das gilt auch als Kleinunternehmer für eine Leistung aus der Zeit davor (#2938).
   if (
     invoice.kind === "rechnung" &&
-    !company.kleinunternehmer &&
     company.versteuerung === "ist" &&
     TAX_TREATMENTS[invoice.taxTreatment].vatPayable &&
     lines.some((line) => line.taxRate > 0)
@@ -198,36 +204,26 @@ function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company
  * Festschreiben: Nummer ziehen, PDF und XML erzeugen, sperren und buchen – alles in einer
  * Transaktion. Schlägt etwas fehl, bleibt der Entwurf ohne Nummer und es entsteht keine Lücke.
  * `umsatzStand` ist der vereinnahmte Umsatz für die Rückfrage zur Kleinunternehmergrenze (`kleinunternehmerStand`).
+ * Mit `version` nur der Stand, den die Person gespeichert oder geladen hat (draft-version.ts).
  */
-export async function finalizeInvoice(actor: string, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung): Promise<Invoice> {
-  return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt));
-}
-
-/**
- * Verfahrensspalten beim Festschreiben. Ab #853 mindern Storno und Korrektur bereits Vereinnahmtes erst mit der
- * Rückzahlung; der Trigger invoices_reduction_rule verlangt das Kennzeichen. Ab #1312 zählen Rechnungen über § 4 und
- * Ausfuhr in Kz 48 bzw. 43 im Zeitraum der Leistung (Trigger invoices_exempt_rule).
- */
-function procedureColumns(invoice: Invoice) {
-  return {
-    advanceType: invoice.advanceType,
-    advanceAccounting: invoice.advanceAccounting,
-    replacesInvoiceId: invoice.replacesInvoiceId,
-    reductionRule: invoice.kind === "rechnung" ? null : ("rueckgewaehr" as const),
-    exemptRule: exemptRule(invoice),
-  };
-}
-
-function documentReference(invoice: Pick<Invoice, "number" | "issueDate"> | null | undefined) {
-  return invoice?.number ? { number: invoice.number, issueDate: invoice.issueDate } : null;
+export async function finalizeInvoice(
+  actor: string,
+  id: string,
+  umsatzStand: UmsatzStand,
+  bestaetigt?: UmsatzgrenzeBestaetigung,
+  version?: string,
+): Promise<Invoice> {
+  return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt, version));
 }
 
 /** Festschreiben in einer laufenden Transaktion; prüft dort, was finalizeIssues meldet */
-export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung): Promise<Invoice> {
+export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung, version?: string): Promise<Invoice> {
   // Angebote zuerst (lockQuotes): Die Prüfungen gegen andere Rechnungen desselben Angebots laufen erst unter der Sperre
   const [peek] = await tx.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, id));
   const quoteIds = await lockQuotes(tx, await quotesTouching(tx, [id, peek?.correctsId]));
   let invoice = await lockDraft(tx, id);
+  // Vor dem Kurs unten: Der schreibt selbst in den Entwurf
+  await assertDraftVersion(tx, "rechnung", id, version, (message) => new InvoiceError(message));
   await assertQuotesLocked(tx, quoteIds, [id, invoice.correctsId]);
   // Inzwischen veröffentlichten Kurs übernehmen, bevor geprüft wird
   if (await applyRateToDraft(tx, invoice)) invoice = await lockDraft(tx, id);
@@ -262,6 +258,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   const counter = await peekNumber(tx, "rechnung", circle, numberContactId);
   const number = await documentNumber(tx, "rechnung", company.invoiceNumberFormat, invoice.issueDate, counter, buyer.kundennummer);
   const totals = recalculated?.totals ?? (await invoiceTotalsById([id], tx)).get(id)!;
+  const { positionen, waehrung } = await kostenstellenFuerBuchung(tx, invoice, lines, totals, replacement, corrects, recalculated);
   await pruefeUmsatzgrenze(tx, invoice, totals.net, company, umsatzStand, bestaetigt);
   const { doc, rendered, nachweis } = await renderFinal(tx, invoice, lines, recalculated, totals, {
     seller,
@@ -270,6 +267,8 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
     reference: documentReference(corrects ?? replacement),
     company,
   });
+  // Das PDF liegt im Dokumentenspeicher, bevor etwas geschrieben wird; die Zeile trägt nur seinen SHA-256 (#2835)
+  const pdfSha256 = await storeGeneratedPdf(tx, rendered.pdf);
   const now = new Date();
 
   if (recalculated) await storeCorrectionRecalculation(tx, invoice, corrects!, recalculated);
@@ -278,42 +277,47 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   await assertNumberingCurrent(tx, "rechnung", used, invoice.contactId!);
   // Vor dem Statuswechsel: danach sperrt die Datenbank die Anhänge (invoice_attachments_locked)
   await attachTimesheet(tx, id, nachweis);
-  const [finalized] = await withAdvanceVatChange(tx, id, () =>
-    tx
-      .update(schema.invoices)
-      .set({
-        status: "final",
-        ...procedureColumns(invoice),
-        number,
-        numberYear: circle,
-        numberCounter: counter,
-        numberContactId,
-        contactVersion: contact!.version,
-        seller,
-        // Ab hier gilt die Kopie des Zahlungskontos im Verkäufer; ohne Verweis lässt sich das Konto löschen (#1887)
-        bankverbindungId: null,
-        buyer,
-        net: totals.net,
-        tax: totals.tax,
-        gross: totals.gross,
-        // Ab hier fest: der Tag, an dem die Leistung ausgeführt wurde (#694)
-        serviceDate: invoice.serviceDate,
-        igDeliveryReportDate: invoice.igDeliveryReportDate,
-        ...textMitVorlage(invoice, doc),
-        pdf: Buffer.from(rendered.pdf),
-        pdfSha256: sha256(rendered.pdf),
-        xml: rendered.xml,
-        xmlSha256: sha256(rendered.xml),
-        lockedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(schema.invoices.id, id))
-      .returning(),
+  const [finalized] = await withAdvanceVatChange(
+    tx,
+    id,
+    () =>
+      tx
+        .update(schema.invoices)
+        .set({
+          status: "final",
+          ...procedureColumns(invoice),
+          number,
+          numberYear: circle,
+          numberCounter: counter,
+          numberContactId,
+          contactVersion: contact!.version,
+          seller,
+          // Ab hier gilt die Kopie des Zahlungskontos im Verkäufer; ohne Verweis lässt sich das Konto löschen (#1887)
+          bankverbindungId: null,
+          buyer,
+          net: totals.net,
+          tax: totals.tax,
+          gross: totals.gross,
+          // Ab hier fest: der Tag, an dem die Leistung ausgeführt wurde (#694)
+          serviceDate: invoice.serviceDate,
+          igDeliveryReportDate: invoice.igDeliveryReportDate,
+          igAdvanceOnDelivery: invoice.igAdvanceOnDelivery,
+          ...textMitVorlage(invoice, doc),
+          pdfSha256,
+          xml: rendered.xml,
+          xmlSha256: sha256(rendered.xml),
+          lockedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(schema.invoices.id, id))
+        .returning(),
+    erloeseJeKost1(positionen, totals.taxes, waehrung),
   );
 
-  await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`);
+  await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);
   // Festgeschrieben bzw. storniert: welche Rechnung das Angebot abrechnet, kann sich damit ändern
   await syncQuoteBilling(tx, quoteIds);
+  await melden(tx, "rechnung.festgeschrieben", id);
 
   return finalized!;
 }
@@ -338,9 +342,7 @@ async function buyerForFinalization(
   // die Eindeutigkeit zählt nur für neue Belege im Kundenkreis
   if (!corrects && numberContactId !== null) {
     const conflict = await customerNumberConflict(tx, contact);
-    if (conflict) {
-      throw new InvoiceError(`Die Kundennummer ${contact.kundennummer} hat auch „${conflict}“; mit Zähler je Kunde muss sie eindeutig sein.`);
-    }
+    if (conflict) throw new InvoiceError(`Die Kundennummer ${contact.kundennummer} hat auch „${conflict}“; mit Zähler je Kunde muss sie eindeutig sein.`);
   }
   return buyer;
 }
@@ -392,6 +394,7 @@ async function prepareReferences(tx: Tx, invoice: Invoice, lines: InvoiceLine[],
     ? { advanceAccounting: replacement.advanceAccounting, replacesInvoiceId: replacement.id }
     : await advanceProcedure(invoice, lines, company, tx);
   const prepared = { ...invoice, ...procedure, serviceDate: replacementPerformanceDate(invoice, replacement) };
+  prepared.igAdvanceOnDelivery = igAdvanceOnDelivery(prepared, company.rechtsform, corrects);
   prepared.igDeliveryReportDate = replacement ? replacement.igDeliveryReportDate : igDeliveryReportDate(prepared, corrects);
   return { corrects, replacement, prepared };
 }

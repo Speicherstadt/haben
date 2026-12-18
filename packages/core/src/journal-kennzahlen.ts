@@ -1,7 +1,8 @@
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, REVERSE_CHARGE_IN, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
-import { istUstVerrechnung } from "./ust-verrechnung.ts";
+import { istForderungskonto } from "./personenkonten.ts";
+import { DATEV_13B_OHNE_SATZ, istUstVerrechnung } from "./ust-verrechnung.ts";
 
 /*
  * Kennzahlen der Umsatzsteuer-Voranmeldung aus Konto und Steuerschlüssel der Journalzeilen (#542): die Quelle der
@@ -16,6 +17,8 @@ export const JOURNAL_KENNZAHLEN = [
   "tax81",
   "kz86",
   "tax86",
+  /** Umsätze zum Steuersatz von 0 % nach § 12 Abs. 3 UStG (Photovoltaik, Zeile 15, #3407) */
+  "kz87",
   "kz21",
   /** Steuerpflichtige Umsätze, für die der Leistungsempfänger die Steuer nach § 13b Abs. 5 UStG schuldet (Zeile 34) */
   "kz60",
@@ -37,10 +40,13 @@ export const JOURNAL_KENNZAHLEN = [
   "kz62",
   /**
    * Minderung der Bemessungsgrundlage, weil das Entgelt uneinbringlich ist (§ 17 Abs. 2 Nr. 1 Satz 1 UStG), zusätzlich zur
-   * Minderung von Kz 81 bzw. 86: der Forderungsausfall auf steuerpflichtige Umsätze (Anleitung zur UStVA 2026, Kz 50)
+   * Minderung von Kz 81, 86 bzw. 87: der Forderungsausfall auf steuerpflichtige Umsätze (Anleitung zur UStVA 2026, Kz 50)
    */
   "kz50",
-  /** Regulär besteuerte Umsätze zu 0 %: gebucht, aber in keiner Kennzahl gemeldet */
+  /**
+   * Umsätze zu 0 % mit dem Schlüssel „frei“: gebucht, aber in keiner Kennzahl gemeldet (freie Buchung, Rechnungen von vor
+   * #3407 und aus der Vorgänger-Buchhaltung)
+   */
   "steuerfrei",
 ] as const;
 
@@ -69,6 +75,7 @@ interface Ziel {
 const BEMESSUNG: Record<string, Ziel> = {
   USt19: { feld: "kz81", seite: "haben" },
   USt7: { feld: "kz86", seite: "haben" },
+  USt0: { feld: "kz87", seite: "haben" },
   RC: { feld: "kz21", seite: "haben" },
   RC13bBau: { feld: "kz60", seite: "haben" },
   Drittland: { feld: "kz45", seite: "haben" },
@@ -117,6 +124,7 @@ function steuerkonto(
     case a.ustRcNochNichtEntstanden:
       return null;
     case a.vorsteuerRc:
+    case DATEV_13B_OHNE_SATZ[kontenrahmen].vorsteuer:
       return { steuer: "kz67", seite: "soll" };
     case a.vorsteuerIge[1900]:
     case a.vorsteuerIge[700]:
@@ -124,6 +132,7 @@ function steuerkonto(
     // Die Umbuchung der geparkten Steuer (#2181) trägt die Bemessungsgrundlage an dieser Zeile; Belegbuchungen tragen sie
     // an der Aufwandszeile, nie hier
     case a.ustRc:
+    case DATEV_13B_OHNE_SATZ[kontenrahmen].ust:
       // Kennzahlen des Falls aus REVERSE_CHARGE_IN: 46/47 (EU) oder 84/85 (Drittland, Bauleistung im Inland)
       return Object.values(REVERSE_CHARGE_IN).find((f) => f.code === zeile.taxCode)?.taxKz === "85"
         ? { steuer: "kz85", seite: "haben", bemessung: "kz84" }
@@ -154,11 +163,14 @@ export function kennzahlenDerZeile(kontenrahmen: Kontenrahmen, zeile: JournalZei
   const bemessung = zeile.taxCode === null ? undefined : BEMESSUNG[zeile.taxCode];
   if (!bemessung) return [];
   const treffer = [{ feld: bemessung.feld, betrag: zeile.basis ?? betrag(bemessung.seite) }];
-  // Forderungsausfall auf einen steuerpflichtigen Umsatz (Kz 81, 86): zusätzlich Kz 50, mit umgekehrtem Vorzeichen
-  if (zeile.account === ACCOUNTS[kontenrahmen].forderungsverluste && (bemessung.feld === "kz81" || bemessung.feld === "kz86"))
+  // Forderungsausfall auf einen steuerpflichtigen Umsatz (Kz 81, 86, 87; Vordruck 2026 Zeile 51: „in den Zeilen 13 bis 18
+  // enthalten“): zusätzlich Kz 50, mit umgekehrtem Vorzeichen
+  if (zeile.account === ACCOUNTS[kontenrahmen].forderungsverluste && STEUERPFLICHTIG.has(bemessung.feld))
     treffer.push({ feld: "kz50", betrag: -treffer[0]!.betrag });
   return treffer;
 }
+
+const STEUERPFLICHTIG: ReadonlySet<JournalKennzahl> = new Set(["kz81", "kz86", "kz87"]);
 
 export function leereJournalKennzahlen(): JournalKennzahlen {
   return Object.fromEntries(JOURNAL_KENNZAHLEN.map((feld) => [feld, 0])) as JournalKennzahlen;
@@ -166,12 +178,12 @@ export function leereJournalKennzahlen(): JournalKennzahlen {
 
 /**
  * Bemessungsgrundlagen, die das Journal bei Ist-Versteuerung erst mit der Zahlung bucht: steuerpflichtige und steuerfreie
- * inländische Umsätze (Kz 81, 86, 43, 48, 0 %), dazu Kz 50: Ein ausgefallener Rest war bei Ist nie gemeldet. Reverse
+ * inländische Umsätze (Kz 81, 86, 87, 43, 48, 0 % ohne Kennzahl), dazu Kz 50: Ein ausgefallener Rest war bei Ist nie gemeldet. Reverse
  * Charge (auch § 13b im Inland, Kz 60), innergemeinschaftliche Lieferung und Drittland zählen auch bei Ist mit der Rechnung (DATEV-Dok. 1080673;
  * AUCH_BEI_IST_NACH_RECHNUNG in umsatz-quellen-kontext.ts). Kz 43 und 48 meldet die Voranmeldung trotzdem im Zeitraum der Leistung
  * (IST_NACH_LEISTUNG).
  */
-export const IST_NACH_ZAHLUNG: ReadonlySet<JournalKennzahl> = new Set(["kz81", "kz86", "kz43", "kz48", "kz50", "steuerfrei"]);
+export const IST_NACH_ZAHLUNG: ReadonlySet<JournalKennzahl> = new Set(["kz81", "kz86", "kz87", "kz43", "kz48", "kz50", "steuerfrei"]);
 
 /**
  * Steuerfreie Umsätze, die die Voranmeldung auch bei Ist-Versteuerung im Zeitraum der Leistung meldet, nicht mit der
@@ -200,22 +212,21 @@ export function bemessungAnZahlungen(
 
 /**
  * Summe der Kennzahlen über die Buchungen eines Zeitraums, je Buchung ihre Zeilen. Bei Ist-Versteuerung zählt wie bei
- * DATEV ein Verkauf auf Ziel (Buchung mit dem Forderungskonto, also Rechnung, Storno, Skonto, Forderungsausfall) mit
- * seiner Bemessungsgrundlage noch nicht; erst die Zahlung meldet sie mit der Bemessungsgrundlage an ihren Zeilen (`basis`,
- * seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe direkt über Bank oder Kasse zählen sofort. Eine
- * Umbuchung der Steuersalden auf die Verrechnungskonten, etwa auf „Umsatzsteuer laufendes Jahr“ im Abschluss, meldet nichts
- * (istUstVerrechnung, #2647).
+ * DATEV ein Verkauf auf Ziel (Buchung mit dem Forderungskonto oder einem Debitor aus einem Belegimport, #2777, also
+ * Rechnung, Storno, Skonto, Forderungsausfall) mit seiner Bemessungsgrundlage noch nicht; erst die Zahlung meldet sie mit
+ * der Bemessungsgrundlage an ihren Zeilen (`basis`, seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe
+ * direkt über Bank oder Kasse zählen sofort. Eine Umbuchung der Steuersalden auf die Verrechnungskonten, etwa auf
+ * „Umsatzsteuer laufendes Jahr“ im Abschluss, meldet nichts (istUstVerrechnung, #2647).
  */
 export function kennzahlenAusJournal(
   kontenrahmen: Kontenrahmen,
   versteuerung: Versteuerung,
   buchungen: readonly (readonly JournalZeile[])[],
 ): JournalKennzahlen {
-  const forderungen = ACCOUNTS[kontenrahmen].forderungen;
   const summe = leereJournalKennzahlen();
   for (const zeilen of buchungen) {
     if (istUstVerrechnung(kontenrahmen, zeilen)) continue;
-    const aufZiel = versteuerung === "ist" && zeilen.some((z) => z.account === forderungen);
+    const aufZiel = versteuerung === "ist" && zeilen.some((z) => istForderungskonto(kontenrahmen, z.account));
     for (const zeile of zeilen) {
       // Eine ausdrückliche Bemessungsgrundlage (an der Zahlung) zählt immer
       for (const { feld, betrag } of kennzahlenDerZeile(kontenrahmen, zeile))

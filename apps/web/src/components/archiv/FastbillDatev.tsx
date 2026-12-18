@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { jahreAufzaehlung } from "../../lib/jahre.ts";
 import { FASTBILL_DATEV_SCRIPT_URL, FASTBILL_YEARS_MARKER } from "../../lib/fastbill-skript.ts";
+import { FieldGroup } from "../FieldGroup.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { KonsolenWarnung } from "./KonsolenWarnung.tsx";
 import { ScriptCopy } from "./ScriptCopy.tsx";
@@ -10,6 +11,7 @@ import { ScriptCopy } from "./ScriptCopy.tsx";
  * das ganze Jahr (Überschneidung im Archiv).
  */
 export function anfangsAbgewaehlt(years: number[], heute = new Date()): ReadonlySet<number> {
+  // Kein Buchungsjahr: Jahr im Fastbill-Export (fremdes System)
   return new Set(years.filter((year) => year === heute.getFullYear()));
 }
 
@@ -30,7 +32,6 @@ export function useJahreFuersSkript(years: number[]) {
  * die ZIP daraus nimmt „Ins Archiv legen“ darunter. Fehlt kein Jahr, entfällt der Abschnitt.
  */
 export function FastbillDatev({ years }: { years: number[] }) {
-  const hintId = useId();
   const [offen, setOffen] = useState(false);
   const { selected, isChecked, toggle } = useJahreFuersSkript(years);
   if (years.length === 0) return null;
@@ -49,8 +50,11 @@ export function FastbillDatev({ years }: { years: number[] }) {
           </li>
           <li>Die heruntergeladene ZIP-Datei unten mit „Ins Archiv legen“ hochladen.</li>
         </ol>
-        <fieldset className="field optionsfelder" aria-describedby={hintId}>
-          <legend>Jahre fürs Skript</legend>
+        <FieldGroup
+          label="Jahre fürs Skript"
+          className="optionsfelder"
+          hint="Ein Jahr, das du in FastBill noch änderst, erst nach dem Abschluss hochladen: Im Archiv lässt es sich nicht mehr ersetzen. Das laufende Jahr ist deshalb anfangs nicht angehakt."
+        >
           <div className="optionsfelder-reihe">
             {years.map((year) => (
               <label key={year} className="checkbox">
@@ -59,11 +63,7 @@ export function FastbillDatev({ years }: { years: number[] }) {
               </label>
             ))}
           </div>
-        </fieldset>
-        <p id={hintId} className="small muted" style={{ margin: 0 }}>
-          Ein Jahr, das du in FastBill noch änderst, erst nach dem Abschluss hochladen: Im Archiv lässt es sich nicht mehr ersetzen. Das laufende Jahr ist
-          deshalb anfangs nicht angehakt.
-        </p>
+        </FieldGroup>
         <KonsolenWarnung />
         <ScriptCopy url={FASTBILL_DATEV_SCRIPT_URL} marker={FASTBILL_YEARS_MARKER} data={scriptYears} manualLabel="Skript mit den gewählten Jahren" />
       </div>

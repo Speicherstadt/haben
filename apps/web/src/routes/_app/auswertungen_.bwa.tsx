@@ -1,10 +1,10 @@
+import { tabTitel } from "../../lib/tab-titel.ts";
 import {
   BWA_ERKLAERUNG,
   FORM01_ZEILEN,
   FORM43_ZEILEN,
   bwaZeitraumText,
   formatEuro,
-  isKapitalgesellschaft,
   type Form01Zeile,
   type Form43Zeile,
   type Vergleich,
@@ -24,7 +24,7 @@ import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
 import { artZuCode, codeZuArt, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
-import { auswahl, bwaExportAdresse, bwaSuche, type BwaSuche as Suche, type BwaWahl } from "../../lib/bwa-auswahl.ts";
+import { auswahl, bwaExportAdresse, bwaJahr, bwaSuche, type BwaSuche as Suche, type BwaWahl } from "../../lib/bwa-auswahl.ts";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/functions/bwa.ts";
 import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
@@ -46,20 +46,20 @@ export const Route = createFileRoute("/_app/auswertungen_/bwa")({
   // „leer“ filtert nur die Anzeige: kein neuer Aufruf beim Umschalten
   loaderDeps: ({ search: { leer: _leer, ...deps } }) => deps,
   loader: async ({ deps, context }) => {
-    const { zeitraum, vergleich } = auswahl(deps);
+    const { zeitraum, vergleich } = auswahl(deps, context.wirtschaftsjahrBeginn);
     // GmbH und UG: Form 01, eine Zeile öffnet ihre Konten; sonst Form 43 mit Vorgängen und „Warum?“
-    const form01 = isKapitalgesellschaft(context.rechtsform);
+    const bericht = await getBwa({ data: { zeitraum, vergleich } });
+    const form01 = bericht.kapitalgesellschaft;
     const zeile43 = !form01 && (FORM43_ZEILEN as readonly string[]).includes(deps.zeile ?? "") ? (deps.zeile as Form43Zeile) : undefined;
     const zeile01 = form01 && (FORM01_ZEILEN as readonly string[]).includes(deps.zeile ?? "") ? (deps.zeile as Form01Zeile) : undefined;
-    const [bericht, details, warum, konten] = await Promise.all([
-      getBwa({ data: { zeitraum, vergleich } }),
+    const [details, warum, konten] = await Promise.all([
       zeile43 ? getBwaZeile({ data: { zeitraum, zeile: zeile43 } }) : null,
-      zeile43 && vergleich !== "keiner" ? getBwaWarum({ data: { zeitraum, vergleich, zeile: zeile43 } }) : null,
+      zeile43 && vergleich !== "keiner" && bericht.vergleich ? getBwaWarum({ data: { zeitraum, vergleich, zeile: zeile43 } }) : null,
       zeile01 ? getBwaKonten({ data: { zeitraum, zeile: zeile01 } }) : null,
     ]);
     return { bericht, details, warum, konten };
   },
-  head: () => ({ meta: [{ title: "BWA · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: () => ({ meta: [{ title: tabTitel("BWA") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: BwaPage,
 });
 
@@ -71,10 +71,10 @@ const VERGLEICHE: [Vergleich, string][] = [
 
 function BwaPage() {
   const { bericht, details, warum, konten } = Route.useLoaderData();
-  const { user } = Route.useRouteContext();
+  const { user, wirtschaftsjahrBeginn } = Route.useRouteContext();
   const suche = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { jahr, art, zeitraum, vergleich } = auswahl(suche);
+  const { jahr, art, zeitraum, vergleich } = auswahl(suche, wirtschaftsjahrBeginn);
   const neu = (s: Partial<Suche>) =>
     navigate({ search: { jahr, zeitraum: art, vergleich, leer: suche.leer, ...(art === "frei" ? { von: zeitraum.von, bis: zeitraum.bis } : {}), ...s } });
   const offeneZeile = suche.zeile ? bericht.zeilen.find((z) => z.key === suche.zeile) : undefined;
@@ -91,15 +91,28 @@ function BwaPage() {
           </div>
           <h1>BWA {bwaZeitraumText(zeitraum)}</h1>
         </div>
-        <ZeitraumImKopf jahr={jahr} art={art} zeitraum={zeitraum} vergleich={vergleich} neu={neu} leer={suche.leer}>
+        <ZeitraumImKopf
+          jahr={jahr}
+          art={art}
+          zeitraum={zeitraum}
+          vergleich={vergleich}
+          vergleichEntfaellt={Boolean(bericht.vergleichHinweis)}
+          neu={neu}
+          leer={suche.leer}
+        >
           <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={suche.leer === 1} />
         </ZeitraumImKopf>
       </div>
 
       {art === "frei" && (
-        <FreierZeitraum zeitraum={zeitraum} onChange={(z) => neu({ von: z.von, bis: z.bis, jahr: Number(z.bis.slice(0, 4)), zeile: undefined })} />
+        <FreierZeitraum zeitraum={zeitraum} onChange={(z) => neu({ von: z.von, bis: z.bis, jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn), zeile: undefined })} />
       )}
 
+      {bericht.vergleichHinweis && (
+        <div className="banner banner-info" role="note">
+          {bericht.vergleichHinweis}
+        </div>
+      )}
       <BwaUnvollstaendig hinweise={bericht.unvollstaendig.hinweise} zeitraum={bericht.zeitraum} rolle={user.role} />
       {bericht.afaAnteilig && <AfaHinweis rolle={user.role} />}
       <BwaKennzahlen bericht={bericht} />
@@ -122,6 +135,7 @@ function BwaPage() {
               konten={konten.konten}
               anlagen={konten.anlagen}
               rolle={user.role}
+              wirtschaftsjahrBeginn={wirtschaftsjahrBeginn}
             />
           )}
         </>
@@ -140,7 +154,7 @@ function BwaPage() {
           {offeneZeile && details && (
             <ZeileDetails
               titel={`${offeneZeile.label} · ${bwaZeitraumText(zeitraum)}`}
-              jahr={Number(zeitraum.von.slice(0, 4))}
+              jahr={bwaJahr(zeitraum.von, wirtschaftsjahrBeginn)}
               gruppen={details}
               rolle={user.role}
             >
@@ -180,6 +194,7 @@ function ZeitraumImKopf({
   art,
   zeitraum,
   vergleich,
+  vergleichEntfaellt,
   neu,
   leer,
   children,
@@ -188,6 +203,7 @@ function ZeitraumImKopf({
   art: string;
   zeitraum: Zeitraum;
   vergleich: Vergleich;
+  vergleichEntfaellt: boolean;
   neu: (s: Partial<Suche>) => void;
   leer: Suche["leer"];
   /** Knöpfe nach der Auswahl */
@@ -225,7 +241,7 @@ function ZeitraumImKopf({
           <select {...control} value={vergleich} onChange={(e) => neu({ vergleich: e.target.value as Vergleich })}>
             {VERGLEICHE.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {vergleichEntfaellt && value === vergleich ? `${label} entfällt` : label}
               </option>
             ))}
           </select>

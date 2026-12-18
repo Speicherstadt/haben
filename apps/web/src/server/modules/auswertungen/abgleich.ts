@@ -1,6 +1,17 @@
-import { ASSET_ACCOUNTS, type Cents, type Kontenrahmen, formatEuro, isKapitalgesellschaft, periodKey, type VatPeriod } from "@haben/core";
+import {
+  ASSET_ACCOUNTS,
+  type Cents,
+  type Kontenrahmen,
+  formatEuro,
+  gewinnermittlungImJahr,
+  kalenderjahr,
+  kalenderjahrZeitraum,
+  periodKey,
+  type VatPeriod,
+} from "@haben/core";
 import { and, desc, gte, lt, ne, sql } from "drizzle-orm";
-import { depreciationForEuer, listAssets } from "../buchhaltung/index.ts";
+import { offeneAfaText } from "../../../lib/offene-afa.ts";
+import { depreciationForEuer, offeneAfa } from "../buchhaltung/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
 import { anlagenZeilen } from "./abgleich-anlagen.ts";
@@ -100,7 +111,8 @@ function saldo(sums: Summe[], accounts: (kr: Kontenrahmen) => string[], filter: 
   return sums.filter((s) => filter(s) && accounts(s.kontenrahmen).includes(s.account)).reduce((sum, s) => sum + s.debit - s.credit, 0);
 }
 
-const yearRange = (year: number) => ({ from: `${year}-01-01`, to: `${year + 1}-01-01` });
+// Der Abgleich rechnet je Kalenderjahr wie die Voranmeldungen, an denen er hängt (#2880)
+const yearRange = (year: number) => ({ from: kalenderjahrZeitraum(year).von, to: kalenderjahrZeitraum(year + 1).von });
 
 /** Gesendete ZM gegen Kz 21 bzw. 41 aus dem Journal, in vollen Euro (zm-pruefen.ts) */
 const zmZeile = (a: ZmAbweichung): AbgleichZeile => ({
@@ -196,8 +208,10 @@ function vatRows(period: VatPeriod, buchungen: readonly JournalBuchung[], verste
 export async function ohneUebernommeneZeilen(zeilen: AbgleichZeile[], q: Db | Tx = db): Promise<Abgleich> {
   const uebernommen = await uebernommeneBefunde(q);
   const result: Abgleich = { zeilen: [], hinweise: [] };
-  for (const year of new Set(zeilen.map((z) => Number(z.zeitraum.slice(0, 4))))) {
-    const jahr = ohneUebernommene(year, { zeilen: zeilen.filter((z) => Number(z.zeitraum.slice(0, 4)) === year), hinweise: [] }, uebernommen);
+  // Zeitraum ist ein Kalenderjahr (JJJJ) oder ein Monat (JJJJ-MM); vorn steht das Jahr
+  const jahrVon = (z: AbgleichZeile) => Number.parseInt(z.zeitraum, 10);
+  for (const year of new Set(zeilen.map(jahrVon))) {
+    const jahr = ohneUebernommene(year, { zeilen: zeilen.filter((z) => jahrVon(z) === year), hinweise: [] }, uebernommen);
     result.zeilen.push(...jahr.zeilen);
   }
   return result;
@@ -212,7 +226,7 @@ export async function vatAbgleich(period: VatPeriod): Promise<Abgleich> {
   return ohneUebernommene(period.year, abgleich, await uebernommeneBefunde(db));
 }
 
-/** Abgleich für die EÜR eines Jahres: AfA und Privatnutzung, Gewinn nach der DATEV-Formel, Importe auf Konten ohne Zeile */
+/** EÜR eines Jahres: AfA und Privatnutzung, Gewinn nach der DATEV-Formel und Hinweise zu übernommenen Konten */
 export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgleich> {
   const { from, to } = yearRange(year);
   const sums = await journalSums(from, to, q);
@@ -227,26 +241,29 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
   });
   const zeilen: AbgleichZeile[] = [];
   const hinweise: string[] = [];
-  const [firma] = await q.select({ rechtsform: schema.company.rechtsform }).from(schema.company).limit(1);
+  const [firma] = await q
+    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .from(schema.company)
+    .limit(1);
   // Nur im Einzelunternehmen: GmbH und UG bilanzieren und machen keine EÜR
-  const euerAusDemJournal = !firma || !isKapitalgesellschaft(firma.rechtsform);
+  const euerAusDemJournal = !firma || gewinnermittlungImJahr(firma, year) !== "bilanz";
   const ausJournal = euerAusDemJournal ? await euerAusJournal(year, q) : null;
   const ohneZeile = await importeOhneEuerZeile(year, firma?.rechtsform ?? null, q);
   zeilen.push(...ohneZeile.zeilen);
   hinweise.push(...ohneZeile.hinweise);
+  for (const text of ausJournal?.summe.importHinweise?.keys() ?? []) hinweise.push(`EÜR ${year} – ${text}`);
   if (ausJournal && ausJournal.ungeklaerteImporte > 0)
     hinweise.push(
       `${ausJournal.ungeklaerteImporte} Import-Buchungen auf Forderungen oder Verbindlichkeiten haben keinen Zahlungsbezug. Vor der EÜR die Quellzuordnung prüfen; daraus werden keine Einnahmen oder Ausgaben geschätzt.`,
     );
 
   // AfA und Privatnutzung stehen erst im Journal, wenn das Jahr gebucht ist
-  const pending = (await listAssets(year, q)).filter((a) => a.pending).length;
-  if (pending > 0) {
-    hinweise.push(
-      `AfA ${year} ist für ${pending === 1 ? "eine Anlage" : `${pending} Anlagen`} noch nicht gebucht; AfA und Privatnutzung werden danach abgeglichen.`,
-    );
+  const offen = await offeneAfa(year, q);
+  if (offen.anlagen + offen.fahrzeuge > 0) {
+    const was = offen.anlagen > 0 ? `AfA ${year} ist` : `Die Privatnutzung ${year} ist`;
+    hinweise.push(`${was} für ${offeneAfaText(offen)} noch nicht gebucht; AfA und Privatnutzung werden danach abgeglichen.`);
   } else {
-    const anlage = (s: Summe) => s.sourceType === "asset";
+    const anlage = (s: Summe) => s.sourceType === "asset" || s.sourceType === "fahrzeug";
     for (const z of await anlagenZeilen(year, (accounts) => saldo(sums, accounts, anlage), q)) zeilen.push(row(z.posten, z.journal, z.quelle));
     // Gegenprobe (#542): der Gewinn nach der DATEV-Formel aus Erfolgs- und Steuerkonten, Forderungen und Verbindlichkeiten;
     // erst, wenn AfA und Privatnutzung gebucht sind, denn die EÜR rechnet sie aus dem Anlagenverzeichnis
@@ -272,8 +289,9 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
   return { zeilen, hinweise };
 }
 
-/** Jahre mit Buchungen, älteste zuerst */
+/** Kalenderjahre mit Buchungen, älteste zuerst */
 async function journalYears(q: Db | Tx): Promise<number[]> {
+  // Kalenderjahr wie der ganze Abgleich (SQL)
   const rows = await q
     .selectDistinct({ year: sql<number>`extract(year from ${schema.journalEntries.date})::int` })
     .from(schema.journalEntries)
@@ -291,7 +309,7 @@ export async function abgleichJahr(year: number, today: string, q: Db | Tx = db,
   const hinweise: string[] = [];
   const buchungen = await journalBuchungen(from, to, q);
   const versteuerung = await versteuerungForYear(year, q);
-  const lastMonth = year < Number(today.slice(0, 4)) ? 12 : Number(today.slice(5, 7));
+  const lastMonth = year < kalenderjahr(today) ? 12 : Number(today.slice(5, 7));
   for (let month = 1; month <= lastMonth; month++) {
     const verprobung = vatRows({ year, month }, buchungen, versteuerung);
     zeilen.push(...verprobung.zeilen);

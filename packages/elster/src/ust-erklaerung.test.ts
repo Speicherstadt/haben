@@ -250,22 +250,31 @@ describe("Umsatzsteuererklärung (E50)", () => {
     expect(tag(xml, "E3104201")).toBe("100");
   });
 
-  it("schreibt steuerfreie Umsätze ohne Vorsteuerabzug in die Zeilen 46 und 47, 2024 mit Summenzeile", () => {
+  it("schreibt steuerfreie Umsätze ohne Vorsteuerabzug 2024 mit getrennter Summe für die Zeilen 46 und 47", () => {
     const xml = buildUstErklaerungXml({
       ...base,
       year: 2024,
       versteuerung: "soll",
-      figures: { ...figures, kz43: 20_000, kz48Zeile46: 50_000, kz48Zeile47: 130_000, kz48Zeile47Nummern: "14, 21" },
+      figures: {
+        ...figures,
+        kz43: 20_000,
+        kz48Zeile46: 50_000,
+        kz48Zeile47: 130_000,
+        kz48Zeile47Nummern: "14, 21",
+        kz48Zeile49: 15_000,
+        kz48Zeile49Vorschrift: "4 Nr. 9 a",
+      },
     });
     expect(checkXml(xml)).toBeUndefined();
     expect(tag(xml, "E3104401")).toBe("500"); // Zeile 46: § 4 Nr. 12 (Vermietung)
     expect(tag(xml, "E3104501")).toBe("14, 21"); // Zeile 47: die Nummern als Text
     expect(tag(xml, "E3104502")).toBe("1300");
     expect(tag(xml, "E3104601")).toBe("1800"); // bis 2024: Summe der Zeilen 46 und 47
+    expect(tag(xml, "E3104902")).toBe("150");
     // Reihenfolge im Schema: Ohne_VoSt_Abz hinter Mit_VoSt_Abz, Felder in der Reihenfolge des Vordrucks
     const [mit, ohne] = order(xml, ["Mit_VoSt_Abz", "Ohne_VoSt_Abz"]);
     expect(mit! < ohne!).toBe(true);
-    const felder = order(xml, ["E3104401", "E3104501", "E3104502", "E3104601"]);
+    const felder = order(xml, ["E3104401", "E3104501", "E3104502", "E3104601", "E3104901", "E3104902"]);
     expect(felder).toEqual([...felder].sort((a, b) => a! - b!));
   });
 
@@ -282,6 +291,18 @@ describe("Umsatzsteuererklärung (E50)", () => {
     expect(xml).not.toContain("<Mit_VoSt_Abz>");
     // E3104501 und E3104502 gehen nur gemeinsam
     expect(tag(xml, "E3104401")).toBeUndefined();
+  });
+
+  it.each([2023, 2024, 2025, 2026])("übermittelt nur den Hauptumsatz im Block Ges_Ums (%i, Kz 240)", (year) => {
+    const haupt = { base19: 0, tax19: 0, base7: 0, tax7: 0, vorsteuer: 0, vorauszahlungen: 0, kz48Zeile49: 150_99, kz48Zeile49Vorschrift: "4 Nr. 8 a" };
+    expect(ustErklaerungLeer(haupt)).toBe(false);
+    const xml = buildUstErklaerungXml({ ...base, year, versteuerung: "ist", figures: haupt });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(xml).toContain("<Ges_Ums>");
+    expect(tag(xml, "E3104901")).toBe("4 Nr. 8 a");
+    expect(tag(xml, "E3104902")).toBe("150");
+    expect(xml).not.toContain("<Nicht_Ges_Ums>");
+    expect(xml).not.toContain("<E3104601>");
   });
 
   it("zählt die Zeilen 46 und 47 bei der Prüfung auf eine leere Erklärung mit", () => {
@@ -371,6 +392,22 @@ describe("Umsatzsteuererklärung (E50)", () => {
     expect(xml).not.toContain("<E3009801>");
     expect(tag(xml, "E3010201")).toBe("0,00");
     expect(tag(xml, "E3010601")).toBe("0,00");
+  });
+
+  // E50 2023 bis 2026: Ums_erm0 mit E3002801 „Lieferungen und sonstige Leistungen zu 0 %“ zwischen Ums_erm und Ums_and (#3407)
+  it("schreibt Umsätze zu 0 % nach § 12 Abs. 3 UStG in eigener Zeile nach 7 %", () => {
+    const nur0 = { base19: 0, tax19: 0, base7: 0, tax7: 0, base0: 1_450_099, vorsteuer: 120_000, vorauszahlungen: -120_000 };
+    const xml = buildUstErklaerungXml({ ...base, versteuerung: "soll", figures: nur0 });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(tag(xml, "E3002801")).toBe("14500");
+    expect(xml).not.toContain("<Ums_allg>");
+    expect(tag(xml, "E3006001")).toBe("0,00");
+    expect(ustErklaerungResult(nur0)).toEqual({ steuer: -120_000, abschluss: 0 });
+    const gemischt = buildUstErklaerungXml({ ...base, versteuerung: "soll", figures: { ...figures, base0: 20_000 } });
+    const [allg, erm, erm0, sum] = order(gemischt, ["Ums_allg", "Ums_erm", "Ums_erm0", "Ums_Sum"]);
+    expect(allg! < erm! && erm! < erm0! && erm0! < sum!).toBe(true);
+    expect(tag(gemischt, "E3006001")).toBe("19035,09");
+    expect(ustErklaerungLeer({ base19: 0, tax19: 0, base7: 0, tax7: 0, base0: 100, vorsteuer: 0, vorauszahlungen: 0 })).toBe(false);
   });
 
   it("schreibt Umsatzzeilen auch, wenn sich die Steuer zu 19 und 7 % aufhebt", () => {

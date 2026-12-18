@@ -14,6 +14,8 @@ const render = (treatment: TaxTreatment, rows: TaxRow[], kleinunternehmer = trea
       onExemptionReason: () => {},
       foreignPlace: null,
       onForeignPlace: () => {},
+      assetDisposal: false,
+      onAssetDisposal: () => {},
       rows,
       onRows: () => {},
     }),
@@ -99,6 +101,8 @@ describe("hochgeladene Ausgangsrechnung, regulär zu 0 %", () => {
         onExemptionReason: () => {},
         foreignPlace: null,
         onForeignPlace: () => {},
+        assetDisposal: false,
+        onAssetDisposal: () => {},
         rows: [{ rate: "0", net: "100,00", tax: "0,00" }],
         onRows: () => {},
       }),
@@ -128,6 +132,8 @@ describe("Fremdrechnung nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
         onExemptionReason: () => {},
         foreignPlace: null,
         onForeignPlace: () => {},
+        assetDisposal: false,
+        onAssetDisposal: () => {},
         rows: [{ rate: "0", net: "500,00", tax: "0,00" }],
         onRows: () => {},
       }),
@@ -147,11 +153,72 @@ describe("Fremdrechnung nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
         onExemptionReason: () => {},
         foreignPlace: null,
         onForeignPlace: () => {},
+        assetDisposal: false,
+        onAssetDisposal: () => {},
         rows: [{ rate: "0", net: "500,00", tax: "0,00" }],
         onRows: () => {},
       }),
     );
     expect(html).toContain("Abschn. 19.7 Abs. 1 UStAE");
+  });
+});
+
+// #2938: Fremdrechnung über eine Leistung aus einem Jahr vor dem Wechsel zum Kleinunternehmer, übernommen danach
+describe("Fremdrechnung nach dem Wechsel zum Kleinunternehmer (#2938)", () => {
+  const kuListe = offeredTreatments(true);
+
+  it("bietet für eine Leistung vor dem Wechsel alle Behandlungen außer § 19, sonst die des Kleinunternehmers", () => {
+    expect(offeredTreatments(true, false)).toContain("regulaer");
+    expect(offeredTreatments(true, false)).not.toContain("kleinunternehmer");
+    expect(offeredTreatments(true, true)).toEqual(kuListe);
+    expect(kuListe).not.toContain("regulaer");
+  });
+
+  it("erklärt unter Regulär, warum die Rechnung Umsatzsteuer ausweist", () => {
+    const html = renderToStaticMarkup(
+      createElement(TaxSection, {
+        treatment: "regulaer",
+        onTreatment: () => {},
+        kleinunternehmer: true,
+        kleinunternehmerAmLeistungstag: false,
+        exemptionReason: "",
+        onExemptionReason: () => {},
+        foreignPlace: null,
+        onForeignPlace: () => {},
+        assetDisposal: false,
+        onAssetDisposal: () => {},
+        rows: [{ rate: "19", net: "500,00", tax: "95,00" }],
+        onRows: () => {},
+      }),
+    );
+    expect(html).toContain('value="regulaer" selected=""');
+    expect(html).toContain("Abschn. 19.7 Abs. 5 UStAE");
+  });
+
+  // Der Server verlangt den Ort dann nicht (outgoingTaxIssues), das Formular prüft `required` beim Absenden
+  it.each(["reverse_charge", "drittland"] as const)("%s über eine Leistung vor dem Wechsel: Leistungsort wie bei einer regelbesteuerten Firma", (treatment) => {
+    const land = (kleinunternehmer: boolean, kleinunternehmerAmLeistungstag?: boolean) =>
+      /<input[^>]*placeholder="(?:AT|CH)"[^>]*>/.exec(
+        renderToStaticMarkup(
+          createElement(TaxSection, {
+            treatment,
+            onTreatment: () => {},
+            kleinunternehmer,
+            kleinunternehmerAmLeistungstag,
+            exemptionReason: "",
+            onExemptionReason: () => {},
+            foreignPlace: null,
+            onForeignPlace: () => {},
+            assetDisposal: false,
+            onAssetDisposal: () => {},
+            rows: [{ rate: "0", net: "500,00", tax: "0,00" }],
+            onRows: () => {},
+          }),
+        ),
+      )![0];
+    expect(land(true, true)).toContain("required");
+    expect(land(false)).not.toContain("required");
+    expect(land(true, false)).toBe(land(false));
   });
 });
 

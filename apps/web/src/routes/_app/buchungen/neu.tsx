@@ -1,8 +1,10 @@
+import { tabTitel } from "../../../lib/tab-titel.ts";
 import {
   formatEuro,
   SACHENTNAHME_KONTEN,
   freieBuchungPosting,
   type FreierSteuerschluessel,
+  gewinnermittlungImJahr,
   isKapitalgesellschaft,
   MANUAL_MAX_LINES,
   manualFindingTexts,
@@ -24,7 +26,7 @@ import styles from "../../../styles/auswertungen.css?url";
 import { Field } from "../../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
-import { buchungsdatumFehler } from "./-buchungsdatum.ts";
+import { buchungsdatumFehler, buchungsjahr, eroeffnungstag, journalMonat } from "./-buchungsdatum.ts";
 import { BuchungsZeile, SCHLUESSEL_NAME, sevdeskEroeffnungZeilen, useZeilen } from "./-buchungs-zeile.tsx";
 import { buchungsFehler, buchungsMeldungen, zellenSchluessel } from "./-buchungs-pruefung.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -32,7 +34,7 @@ import { AddButton } from "../../../components/AddButton.tsx";
 
 export const Route = createFileRoute("/_app/buchungen/neu")({
   loader: () => getManualEntryForm(),
-  head: () => ({ meta: [{ title: "Buchung erfassen · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: () => ({ meta: [{ title: tabTitel("Buchung erfassen") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: ManualEntryPage,
 });
 
@@ -193,6 +195,7 @@ function ManualEntryForm({ data }: { data: Data }) {
   const { rows, update, addRow, entfernen, uebernehmen } = useZeilen();
 
   const gmbh = isKapitalgesellschaft(data.rechtsform);
+  const bilanz = gewinnermittlungImJahr(data, buchungsjahr(date, data.wirtschaftsjahrBeginn)) === "bilanz";
   // Steuerschlüssel gibt es für Umbuchungen, nicht als Kleinunternehmer (§ 19 Abs. 1 UStG)
   const mitSchluesseln = kind === "umbuchung" && !data.kleinunternehmer;
   const lines: ManualLine[] = rows.map((r) => ({
@@ -203,7 +206,7 @@ function ManualEntryForm({ data }: { data: Data }) {
   }));
   const mitSchluessel = lines.some((l) => l.taxCode);
   const gesellschafter = useGesellschafter(data, lines);
-  const findings = buchungsMeldungen(rows, lines, data, kind);
+  const findings = buchungsMeldungen(rows, lines, data, kind, date);
   const { zellen, buchung } = buchungsFehler(rows, findings);
   const sum = (side: "debit" | "credit") => lines.reduce((s, l) => s + (Number.isFinite(l[side]) ? l[side] : 0), 0);
   const touched = rows.some((r) => r.account || r.accountText || r.debit || r.credit);
@@ -213,7 +216,7 @@ function ManualEntryForm({ data }: { data: Data }) {
   const buchungsFehlerId = useId();
   // Schlüssel der Zellen je Zeile (`<key>.<feld>`), daher string
   const { form, error, check } = useSubmitCheck<string>({
-    date: buchungsdatumFehler(date, data.today, kind),
+    date: buchungsdatumFehler(date, data.today, kind, data.wirtschaftsjahrBeginn),
     description: description.trim().length < 3 ? "Trag einen Buchungstext mit mindestens 3 Zeichen ein." : null,
     ...zellen,
     buchung: buchung.length > 0 ? buchung.join(" ") : null,
@@ -241,20 +244,20 @@ function ManualEntryForm({ data }: { data: Data }) {
     void run(async () => {
       const buchungszeilen = lines.map((l) => ({ ...l, taxCode: l.taxCode ?? null }));
       await create({ data: { kind, date, description, lines: buchungszeilen, partnerNumber: gesellschafter.partnerNumber } });
-      await navigate({ to: "/buchungen", search: { jahr: Number(date.slice(0, 4)), monat: Number(date.slice(5, 7)) } });
+      await navigate({ to: "/buchungen", search: journalMonat(date) });
     });
   }
 
   return (
     <>
       <form ref={form} className="card stack" onSubmit={onSubmit} aria-label="Manuelle Buchung" noValidate>
-        <Buchungshinweise kontenrahmen={data.kontenrahmen} gmbh={gmbh} mitSchluesseln={mitSchluesseln} />
-        {gmbh && (
+        <Buchungshinweise kontenrahmen={data.kontenrahmen} gmbh={gmbh} bilanz={bilanz} mitSchluesseln={mitSchluesseln} />
+        {bilanz && (
           <ArtDerBuchung
             kind={kind}
             onChange={(neu) => {
               setKind(neu);
-              if (neu === "eroeffnung") setDate(`${date.slice(0, 4)}-01-01`);
+              if (neu === "eroeffnung") setDate(eroeffnungstag(date, data.wirtschaftsjahrBeginn));
             }}
           />
         )}
@@ -325,15 +328,17 @@ function ManualEntryForm({ data }: { data: Data }) {
 function Buchungshinweise({
   kontenrahmen,
   gmbh,
+  bilanz,
   mitSchluesseln,
 }: {
   kontenrahmen: Awaited<ReturnType<typeof getManualEntryForm>>["kontenrahmen"];
   gmbh: boolean;
+  bilanz: boolean;
   mitSchluesseln: boolean;
 }) {
   return (
     <>
-      {!gmbh && (
+      {!bilanz && (
         <p className="muted small" style={{ margin: 0 }}>
           <strong>Der Bank-Anfangsbestand braucht keine Buchung.</strong> Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter{" "}
           <Link to="/bank">Bank</Link>.

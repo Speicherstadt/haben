@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Lädt jede Seite (Desktop und Handy) mit den Daten aus app.spec.ts: Jede Seite muss laden, eine Überschrift
@@ -49,6 +49,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["bank-verbindungen-weiterleitung", "/bank/verbindungen"],
     ["anlagen", "/anlagen"],
     ["anlage-neu", "/anlagen/neu"],
+    ["fahrzeug-neu", "/anlagen/fahrzeuge/neu"],
     ["csv-import", "/csv-import?art=kontakte"],
     ["buchungen", `/buchungen?jahr=${YEAR}&monat=${month}`],
     ["buchung-erfassen", "/buchungen/neu"],
@@ -70,12 +71,14 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["auswertungen", "/auswertungen"],
     ["bwa", `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`],
     ["liquiditaet", "/auswertungen/liquiditaet?horizont=12m"],
+    ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
     ["kontakte", "/kontakte"],
     ["kontakt", details.kontakt],
     ["archiv", "/archiv"],
     ["archiv-auftraege", "/archiv?ansicht=auftraege"],
     ["archiv-auftrag", "/archiv/auftrag/723bf34b-f8ab-48f0-b391-656af4b72a96"],
     ["einstellungen", "/einstellungen"],
+    ["gewinnermittlung", "/einstellungen/gewinnermittlung"],
     ["einstellungen-bereiche", "/einstellungen?bereich=bereiche"],
     ["einrichtung", "/einrichtung"],
     ["einstellungen-gestaltung", "/einstellungen?bereich=gestaltung"],
@@ -120,6 +123,8 @@ for (let teil = 0; teil < TEILE_COUNT; teil++) {
       await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Desktop)`).toBeVisible();
       // Kein waagrechtes Scrollen der ganzen Seite und keine abgeschnittenen Kopf-Aktionen auf dem Handy (#1790)
       await page.setViewportSize(MOBIL);
+      // Die Überschrift ist schon sichtbar, bevor der ResizeObserver die Positionsliste auf Handybreite umstellt.
+      await bilder(page);
       await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Handy)`).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect.soft(overflow, `${path} ist nicht breiter als das Handy`).toBeLessThanOrEqual(1);
@@ -233,7 +238,7 @@ test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Fo
 
 test("Jahr im Seitenkopf: Auswahl und Pfeile wechseln das Jahr, Neu laden und Zurück behalten es (#2112)", async ({ page }) => {
   const kopf = page.locator(".page-head");
-  const auswahl = kopf.getByRole("navigation", { name: "Jahr wählen" }).getByLabel("Jahr", { exact: true });
+  const auswahl = kopf.getByRole("navigation", { name: "Zeitraum wählen" }).getByLabel("Jahr", { exact: true });
   await gehe(page, "/kasse");
   await expect(auswahl).toHaveValue(String(YEAR));
   await auswahl.selectOption(String(YEAR - 1));

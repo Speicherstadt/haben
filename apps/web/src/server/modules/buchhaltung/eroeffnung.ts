@@ -129,7 +129,25 @@ export async function openingCash(q: Q = db): Promise<{ date: string; amount: Ce
     .where(and(eq(e.sourceType, "eroeffnung"), or(kasse("SKR03"), kasse("SKR04"))))
     .groupBy(e.date)
     .orderBy(asc(e.date));
-  return rows.map((r) => ({ date: r.date, amount: Number(r.amount) })).filter((r) => r.amount !== 0);
+  const result = rows.map((r) => ({ date: r.date, amount: Number(r.amount) }));
+  // Erster Tag des Wirtschaftsjahres des Wechsels, wie die Datenbank ihn rechnet (drizzle/0491)
+  const [wechsel] = await q
+    .select({ date: sql<string>`haben_wirtschaftsjahr_von(${schema.accountingTransitions.year})::text` })
+    .from(schema.accountingTransitions)
+    .limit(1);
+  if (wechsel) {
+    // Der geprüfte Anfangsbestand ersetzt die EÜR-Kasse; er ist keine weitere Bareinlage.
+    const { date } = wechsel;
+    const [bar] = await q
+      .select({ saldo: sql<string>`coalesce(sum(${schema.cashEntries.amount}),0)` })
+      .from(schema.cashEntries)
+      .where(lt(schema.cashEntries.date, date));
+    const vorher = Number(bar?.saldo ?? 0) + result.filter((r) => r.date < date).reduce((sum, r) => sum + r.amount, 0);
+    const anfang = result.find((r) => r.date === date);
+    if (anfang) anfang.amount -= vorher;
+    else if (vorher !== 0) result.push({ date, amount: -vorher });
+  }
+  return result.filter((r) => r.amount !== 0);
 }
 
 /** Gibt es nach `date` schon eine Eröffnung? Dann beginnen die Bücher dort, davor lässt sich nichts buchen */
@@ -139,5 +157,13 @@ export async function openingAfter(q: Q, date: string): Promise<string | null> {
     .from(e)
     .where(and(eq(e.sourceType, "eroeffnung"), gt(e.date, date)))
     .limit(1);
-  return row?.date ?? null;
+  if (row) return row.date;
+  // Auch eine vollständig geprüfte Null-Eröffnung beginnt Bücher, braucht aber keine künstlichen Journalzeilen.
+  const beginnt = sql<string>`haben_wirtschaftsjahr_von(${schema.accountingTransitions.year})`;
+  const [beginn] = await q
+    .select({ date: sql<string>`${beginnt}::text` })
+    .from(schema.accountingTransitions)
+    .where(and(isNull(schema.accountingTransitions.openingEntryId), sql`${beginnt} > ${date}::date`))
+    .limit(1);
+  return beginn?.date ?? null;
 }

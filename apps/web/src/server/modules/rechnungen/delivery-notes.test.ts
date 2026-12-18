@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import type { DeliveryNoteDocument } from "@haben/dokumente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { loadFile } from "../../storage.ts";
 
 const seen = vi.hoisted(() => ({ notes: [] as DeliveryNoteDocument[] }));
 vi.mock("@haben/dokumente", async (importOriginal) => {
@@ -130,6 +131,20 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     ]);
   });
 
+  it("Speichern vor dem Festschreiben überschreibt nicht, was ein zweiter Tab gespeichert hat", async () => {
+    const { confirmation } = await ausAngebot();
+    const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    const entwurf = (quantity: number) => ({ issueDate: "2026-10-06", deliveryDate: "2026-10-06", note: "", lines: [{ position: 1, quantity }] });
+    const tabA = await notes.updateDeliveryNoteDraft(actor, id, entwurf(1_000));
+    const tabB = await notes.updateDeliveryNoteDraft(actor, id, entwurf(5_000));
+    await expect(notes.updateDeliveryNoteDraft(actor, id, entwurf(1_000), tabA.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    await expect(notes.finalizeDeliveryNote(actor, id, tabA.version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    const { version } = await notes.updateDeliveryNoteDraft(actor, id, entwurf(4_000), tabB.version);
+    await notes.finalizeDeliveryNote(actor, id, version);
+    const [row] = await sql`select document from delivery_notes where id = ${id}`;
+    expect(row!.document.lines).toMatchObject([{ position: 1, quantity: 4_000 }]);
+  });
+
   it("Festschreiben: eigene Nummer je Jahr, PDF gespeichert, unveränderlich; nur festgeschriebene zählen als geliefert", async () => {
     const { confirmation } = await ausAngebot();
     const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
@@ -149,13 +164,11 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
 
     expect(await notes.finalizeDeliveryNote(actor, first.id)).toEqual({ id: first.id, number: "LS-2026-001" });
     expect(await sql`select 1 from delivery_note_drafts`).toHaveLength(0);
-    const [row] = await sql`select number, order_confirmation_id, contact_id, document, pdf from delivery_notes`;
+    const [row] = await sql`select number, order_confirmation_id, contact_id, document, pdf, pdf_sha256 from delivery_notes`;
     expect(row).toMatchObject({ number: "LS-2026-001", order_confirmation_id: confirmation.id, contact_id: contactId });
-    expect(
-      Buffer.from(row!.pdf as Buffer)
-        .subarray(0, 5)
-        .toString(),
-    ).toBe("%PDF-");
+    // Das PDF liegt im Dokumentenspeicher, nicht in der Zeile (#2835)
+    expect(row!.pdf).toBeNull();
+    expect((await loadFile(row!.pdf_sha256)).subarray(0, 5).toString()).toBe("%PDF-");
     // Position ohne Menge steht nicht darauf; die übrigen behalten die Nummer der Bestätigung
     expect(row!.document.lines).toEqual([expect.objectContaining({ position: 1, description: "Steuergerät SG-200", quantity: 6_000 })]);
     await expect(sql`update delivery_notes set number = 'LS-2026-099'`).rejects.toThrow();

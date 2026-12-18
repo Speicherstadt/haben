@@ -24,6 +24,8 @@ bun deploy/instanzen/haben-instanzen.ts neu firma1 firma1.example.de
 bun deploy/instanzen/haben-instanzen.ts neu firma2 firma2.example.de
 ```
 
+Jede Instanz bekommt eine feste Version: das neueste Release laut GitHub, bei einem Checkout auf einem Release-Tag diesen Tag, mit `--version x.y.z` eine bestimmte. Sie steht als `image:` je Dienst in `compose.override.yml`. Ein `docker compose up -d` startet so immer diese Version, auch wenn auf dem Server schon ein neueres Image liegt; eine neue Version mit ihren Migrationen kommt nur mit `update`, nach dem Backup.
+
 Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
 
 ```
@@ -31,7 +33,7 @@ Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
   proxy/                   # gemeinsamer Caddy für alle Instanzen, eine Datei je Domain in sites/
   firma1/
     compose.yml            # unverändert aus deploy/
-    compose.override.yml   # eigener Caddy aus, eigenes Netz zum Proxy, ohne FinTS
+    compose.override.yml   # feste Version, eigener Caddy aus, eigenes Netz zum Proxy, ohne FinTS
     .env                   # eigene Schlüssel, Rechte 600
   firma2/
     …
@@ -40,9 +42,10 @@ Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
 
 | Befehl | Was es tut |
 | --- | --- |
-| `neu <name> <domain>` | Legt Verzeichnis, `.env` mit eigenen Zufallswerten und den Eintrag im gemeinsamen Caddy an, startet Datenbank und App mit [getrennten Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) und nennt den Einrichtungscode. Der Name besteht aus a–z, 0–9 und `-` |
-| `update` | Je Instanz der Reihe nach: Backup, `docker compose pull`, `up -d`, warten, bis die App gesund ist. Beim ersten Fehler hält es an; die Instanz holst du mit dem Backup davor zurück ([Update zurücknehmen](installation-backup.md#update-zurücknehmen)) |
-| `status` | Je Instanz Version, Erreichbarkeit, ERiC, Speicher und letzte erfolgreiche Sicherung |
+| `neu <name> <domain>` | Legt Verzeichnis, `.env` mit eigenen Zufallswerten und den Eintrag im gemeinsamen Caddy an, startet Datenbank und App mit [getrennten Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) und nennt den Einrichtungscode. Die Images der Version lädt es vorher. Der Name besteht aus a–z, 0–9 und `-` |
+| `update [--neueste \| --version x.y.z]` | Je Instanz der Reihe nach: Backup, Version in `compose.override.yml` eintragen, Images laden, `up -d`, warten, bis die App gesund ist. Ohne Schalter das neueste Release wie bei `neu`. Lässt sich die Version nicht laden, steht wieder die alte in der Datei. Eine Version älter als die einer laufenden Instanz lehnt es ab, ohne etwas zu ändern, ebenso jede Version, wenn sich die laufende nicht feststellen lässt (die App nennt keine und eingetragen ist keine feste); nur bei `latest` nimmt es dann ohne Schalter das neueste Release. Beim ersten Fehler hält es an; die Instanz holst du mit dem Backup davor zurück ([Update zurücknehmen](installation-backup.md#update-zurücknehmen)) |
+| `update --caddy` | Hebt den gemeinsamen Caddy auf die feste Version dieses Checkouts an; alle Instanzen sind dabei einige Sekunden nicht erreichbar |
+| `status` | Je Instanz laufende und eingetragene Version, Erreichbarkeit, ERiC, Speicher und letzte erfolgreiche Sicherung. Nennt eine Instanz oder der gemeinsame Caddy ein Image von Haben oder Caddy ohne feste Version, etwa `latest`, warnt es; `update` bzw. `update --caddy` trägt eine ein |
 | `liste` | Name, Domain und Verzeichnis |
 | `entfernen <name>` | Räumt nach dem Löschen einer Instanz den gemeinsamen Caddy auf, siehe [Instanz löschen](#instanz-löschen) |
 | `firmen [<name> …]` | Schreibt die Liste für [Firma wechseln](#firma-wechseln) in die `.env` der Instanzen und startet laufende Apps neu |
@@ -53,6 +56,7 @@ Alle Optionen nennt `bun deploy/instanzen/haben-instanzen.ts --help`. Die wichti
 
 | Option | Wirkung |
 | --- | --- |
+| `--version x.y.z`, `--neueste` | trägt diese Version bzw. das neueste Release fest ein, siehe oben; ohne beide gilt `--neueste` |
 | `--hersteller-id ID` | setzt `ELSTER_HERSTELLER_ID`; ohne bleibt sie leer |
 | `--fints-produkt-id NR` | setzt eine [eigene Registrierungsnummer für FinTS](installation-anbindungen.md#eigene-nummer). Ohne die Option bleibt FinTS aus, weil der Abruf für andere eine [Registrierung bei der BaFin](installation-anbindungen.md#kontoabruf-über-fints) braucht |
 | `--firmenname NAME` | Name dieser Instanz in der Liste von `firmen` (Vorgabe: der Name der Instanz) |
@@ -67,11 +71,11 @@ Alle Optionen nennt `bun deploy/instanzen/haben-instanzen.ts --help`. Die wichti
 
 Jede Instanz hat ein eigenes Netz zum Proxy, damit keine App eine andere am Proxy vorbei erreicht. `neu` und `entfernen` lassen die übrigen Instanzen dabei erreichbar. Entsteht der Caddy-Container neu, etwa nach einem neuen Image oder einem Neustart von Docker, sind alle Instanzen einige Sekunden nicht erreichbar.
 
-`update`, `status` und `liste` erfassen auch Instanzen, die du [von Hand](#von-hand) angelegt hast.
+`update`, `status` und `liste` erfassen auch Instanzen, die du [von Hand](#von-hand) angelegt hast. `update` trägt auch bei ihnen die Version in `compose.override.yml` ein und legt die Datei an, wenn sie fehlt.
 
 ### Werkzeug aktualisieren
 
-Wechsle im Checkout zum letzten Release-Tag, danach aktualisiert `update` die Instanzen. Ihre `compose.yml` bleibt dabei, bis du sie aus `deploy/` neu kopierst.
+Wechsle im Checkout zum letzten Release-Tag, danach bringt `update` die Instanzen auf diesen Tag. Ihre `compose.yml` bleibt dabei, bis du sie aus `deploy/` neu kopierst.
 
 ```sh
 cd ~/haben-werkzeug
@@ -80,10 +84,10 @@ TAG=${RELEASE##*/}
 git fetch --depth 1 origin "refs/tags/$TAG" && git switch --detach FETCH_HEAD
 ```
 
-Auch der gemeinsame Caddy behält seine `proxy/compose.yml` und sein `proxy/Caddyfile`. Fehlt in `compose.yml` unter `ports` die Zeile `- "443:443/udp"`, bleibt der Browser bei HTTP/2. Für HTTP/3 trägst du sie ein, setzt in `Caddyfile` vor `import sites/*.caddy` die globalen Optionen vom Anfang von `deploy/Caddyfile` (`servers { 0rtt off }`, braucht Caddy 2.11) und baust den Caddy einmal mit neuem Image auf; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
+Auch der gemeinsame Caddy behält seine `proxy/compose.yml` und sein `proxy/Caddyfile`. Fehlt in `compose.yml` unter `ports` die Zeile `- "443:443/udp"`, bleibt der Browser bei HTTP/2. Für HTTP/3 trägst du sie ein, setzt in `Caddyfile` vor `import sites/*.caddy` die globalen Optionen vom Anfang von `deploy/Caddyfile` (`servers { 0rtt off }`, braucht Caddy 2.11) und hebst den Caddy auf die Version des Checkouts an; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
 
 ```sh
-cd ~/haben/proxy && docker compose pull && docker compose up -d
+bun deploy/instanzen/haben-instanzen.ts update --caddy
 ```
 
 ### Mit SSO
@@ -181,12 +185,13 @@ Starten, aktualisieren und sichern machst du im Verzeichnis der jeweiligen Insta
 
 ## Weitere Punkte
 
-- **ERiC** lädt jede Instanz einzeln (rund 300 MB). Um Platz zu sparen, entpackst du es einmal nach `/opt/eric` und bindest es überall mit `ERIC_HOME` ein ([ERiC einbinden](installation-anbindungen.md#eric-einbinden)), mit dem Werkzeug über `--eric-home /opt/eric`. Ob ein gemeinsames ERiC als Weitergabe gilt, wenn du Instanzen [für andere betreibst](#für-andere-betreiben), ist nicht geklärt.
+- **ERiC** lädt jede Instanz einzeln (entpackt rund 1,3 GB). Um Platz zu sparen, entpackst du es einmal nach `/opt/eric` und bindest es überall mit `ERIC_HOME` ein ([ERiC einbinden](installation-anbindungen.md#eric-einbinden)), mit dem Werkzeug über `--eric-home /opt/eric`. Ob ein gemeinsames ERiC als Weitergabe gilt, wenn du Instanzen [für andere betreibst](#für-andere-betreiben), ist nicht geklärt.
+- **Einrichtungscode:** Haben erzeugt bei jedem Start einen neuen und schreibt ihn ins Log. Soll er einen Neustart überstehen, etwa weil ihn der Kunde schon kennt, trägst du `HABEN_SETUP_CODE=…` (mindestens 8 Zeichen) in die `.env` der Instanz ein und startest mit `docker compose up -d` neu. Er gilt, bis das erste Konto angelegt ist.
 - **Hersteller-ID:** Für deine eigenen Instanzen nimmst du dieselbe ID. Für andere kommen Pflichten dazu, siehe [Für andere betreiben](#für-andere-betreiben).
 
 ## Firma wechseln
 
-Mit `HABEN_FIRMEN` kennt jede Instanz die übrigen: In der Navigation steht unter „Haben“ die Zeile **Firma wechseln**. Ein Klick öffnet die andere Instanz unter ihrer eigenen Adresse; Daten wandern dabei nicht, jede Instanz hat ihre eigene Anmeldung (mit [SSO](installation-sso.md) meist ohne erneute Eingabe). Die Zeile sieht nur der Inhaber, die Steuerberatung erfährt nicht, welche anderen Firmen es gibt.
+Mit `HABEN_FIRMEN` kennt jede Instanz die übrigen: In der Navigation steht unter der Marke die Zeile **Firma wechseln**. Ein Klick öffnet die andere Instanz unter ihrer eigenen Adresse; Daten wandern dabei nicht, jede Instanz hat ihre eigene Anmeldung (mit [SSO](installation-sso.md) meist ohne erneute Eingabe). Die Zeile sieht nur der Inhaber, die Steuerberatung erfährt nicht, welche anderen Firmen es gibt.
 
 ```dotenv
 HABEN_FIRMEN='Studio Nord|https://nord.example.de;Werkstatt Süd|https://werkstatt.example.de'
@@ -224,11 +229,115 @@ Farbe und Logo sind das [Zeichen in der Navigation](einrichtung.md#zeichen-in-de
 
 Nach einer Änderung an `PORTAL_FIRMEN` startest du das Firmenportal mit `docker compose up -d` neu (`restart` liest die `.env` nicht neu), nach neuen Logos genügt `docker compose restart`.
 
+## Eigene Marke
+
+Für eine gehostete Instanz kannst du den Produktnamen in Tab, Navigation, Zugangsseiten und installierter App ersetzen. Das [Zeichen der Firma](einrichtung.md#zeichen-in-der-navigation), die Betreiberangaben, die Version und „Quellcode (AGPL)“ bleiben erhalten.
+
+Lege neben `compose.yml` das Verzeichnis `betreiber` an. Trage `HABEN_BETREIBER_DIR=/etc/haben/betreiber` in die `.env` ein und ergänze in `compose.override.yml` den Lesezugriff für die App.
+
+```yaml
+services:
+  app:
+    volumes:
+      - ./betreiber:/etc/haben/betreiber:ro
+```
+
+Beispiel für `betreiber/betreiber.toml` mit bis zu 80 Zeichen im Feld `name` und einer festen Basisfarbe.
+
+```toml
+[brand]
+name = "Studio Nord"
+
+[appearance]
+theme = "graphit"  # wald, ozean, pflaume oder graphit
+mode = "system"    # light, dark oder system
+theme_color = "#0a0a0c"       # Browserleiste der installierten App, nur mit betreiber.css
+background_color = "#f4f5f2"  # Startfläche der installierten App, nur mit betreiber.css
+```
+
+| Datei | Verwendung |
+| --- | --- |
+| `betreiber.css` | [Farben und Rundungen](#farben-und-rundungen) für die ganze Instanz |
+| `logo-on-dark.svg` | Schriftzug auf der dunklen Navigation, den dunklen Zugangsseiten und der Kopfzeile am Handy bis 860 px |
+| `logo-on-light.svg` | Schriftzug auf hellen Zugangsseiten |
+| `symbol.svg` | Quadratisches Symbol für Browser-Tab, installierte App, eingeklappte Navigation und Kopfzeile am Handy |
+| `icon-512.png`, `icon-maskable-512.png` | Installierte App und Apple-Symbol, je 512 × 512 Pixel. Beim maskierbaren Symbol bleibt das Motiv in der Mitte. Ohne eigene PNG-Datei bleibt das Apple-Symbol von Haben |
+| `font.woff2` | Schrift für Fließtext und Beträge. Wähle eine mit gleich breiten Tabellenziffern (`tnum`) |
+
+Alle Felder und Dateien sind optional. Fehlt ein Schriftzug, erscheint der Produktname. Sobald du ein App-Symbol als SVG oder PNG hinterlegst, enthält das Manifest nur die eigenen Symbole. `theme_color` und `background_color` (Hex-Farbe `#RRGGBB`) setzen die Farben der installierten App im Manifest; sie brauchen `betreiber.css`, sonst startet die App nicht. Lege jede Datei direkt ins Verzeichnis, höchstens 1 MiB je Datei. Die Dateien für die Darstellung sind öffentlich, auch vor der Anmeldung. Trage keine Geheimnisse in die TOML-Datei ein.
+
+Starte mit `docker compose up -d`. Bei Fehlern in der TOML-Datei und unbekannten Feldern startet die App nicht. Sie prüft bei SVG das XML und den Namensraum, bei PNG den Dateikopf, die Größe in Pixeln und die Endmarke, bei WOFF2 den Dateikopf. Nach Änderungen an den Dateien genügt `docker compose restart app`. Geänderte Dateien bekommen eine neue Adresse, unveränderte bleiben im Browser-Cache.
+
+### Farben und Rundungen
+
+Mit `theme` legst du die Basis für alle fest. Dann entfällt die Farbwahl unter „Darstellung“. Ohne diese Vorgabe können alle ihre Farbe wählen, anfangs ist es Wald. Mit `mode` gibst du Hell (`light`), Dunkel (`dark`) oder System (`system`) bis zur ersten eigenen Wahl vor. „System“ folgt dem Gerät und ist der Standard. Eine gespeicherte Wahl hat Vorrang.
+
+Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf auf die Stile von Haben. Eine Rundung unter `:root` gilt in beiden Modi. Setze Farben getrennt für helle und dunkle Flächen. Fehlende Werte kommen aus dem gewählten Theme. Die Navigation bleibt in beiden Modi dunkel. Die Browserleiste übernimmt ihre Farbe aus `--nav`.
+
+```css
+:root {
+  --sheet-radius: 14px;
+}
+:root[data-mode="light"] {
+  --accent: #0b6e99;
+  --accent-fg: #ffffff;
+}
+:root[data-mode="dark"] {
+  --accent: #5cc8f2;
+  --accent-fg: #0c0d10;
+}
+```
+
+Du verantwortest Inhalt und Lesbarkeit. Prüfe [Text nach WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) mit mindestens 4,5 zu 1 gegen seinen Hintergrund, große Schrift mit 3 zu 1. Für [erkennbare Bedienelemente und Zustände](https://www.w3.org/TR/WCAG22/#non-text-contrast) sind mindestens 3 zu 1 zur Nachbarfarbe nötig. Prüfe auch die Schrift auf dem Akzent beim Überfahren und die Navigation in beiden Modi. Gruppennamen verwenden `--nav-ink` mit 70 % Deckkraft auf `--nav`.
+
+Haben prüft nur Größe und Lesbarkeit der Datei. Andere CSS-Regeln können mit jedem Update brechen. Fremde Adressen blockiert der Browser erst mit `HABEN_CSP=enforce`. In der Voreinstellung meldet er Verstöße nur.
+
+Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Versionshinweisen.
+
+| Einsatz | Zusammengehörige Variablen |
+| --- | --- |
+| Text auf Flächen | `--ink`, `--ink-2`, `--muted` auf `--ground` und `--surface` |
+| Linien und Tönung | `--line`, `--line-soft`, `--line-strong`, `--hover` |
+| Rahmen von Feldern | `--control-border`, `--control-border-flaeche`, `--nav-control-border` |
+| Akzent | `--accent-fg` auf `--accent` und `--accent-hover`, `--accent-ink` auf `--accent-soft` und `--accent-tint` |
+| Links | `--link`, `--link-hover` |
+| Navigation | `--brand`, `--nav-ink` und `--nav-ink-strong` auf `--nav` und `--nav-active` |
+| Warnung | `--warn-ink`, `--warn-dot`, `--warn-soft` |
+| Hinweis | `--info-ink`, `--info-line`, `--info-soft` |
+| Fehler | `--danger-ink`, `--danger-soft` |
+| Ausgelesene Werte | `--extracted-line`, `--extracted-soft` |
+| Fundstellen im Beleg | `--finding`, `--finding-ink`, `--finding-soft` auf weißem Papier in beiden Modi |
+| Blatt am Handy | `--sheet-radius` |
+| Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
+
+## Links des Betreibers
+
+Im [Betreiber-Verzeichnis](#eigene-marke) kannst du in `betreiber.toml` für jede Instanz Links vorgeben. Dafür brauchst du keine eigene Marke. Ergänze für jeden Link einen Abschnitt und starte die Instanz neu.
+
+```toml
+[[links]]
+name = "Zurück zur Anwendung"
+url = "https://app.example.de"
+position = "before"
+open = "same-tab"
+
+[[links]]
+name = "Hilfe"
+url = "https://hilfe.example.de"
+```
+
+- `position` setzt den Link vor die Navigation (`before`) oder dahinter (`after`, Vorgabe).
+- `open` öffnet ihn im selben Tab (`same-tab`), in einem neuen Tab (`new-tab`, Vorgabe) oder im Rahmen neben der Navigation (`frame`).
+- Für Name, Adresse und Rahmen gelten die Regeln für [eigene Seiten](eigene-seiten.md). Bei einem ungültigen Link bricht der Start ab. Die Meldung nennt die Datei, den Eintrag und den Grund. `links[2].url` meint die Adresse im zweiten Abschnitt `[[links]]`.
+
+Inhaber und Steuerberatung sehen diese Links nach der Anmeldung. Trage nur Adressen ein, die beide kennen dürfen. Die Links bleiben beim Instanzwechsel auf der jeweiligen Instanz.
+
 ## Für andere betreiben
 
 Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernimmst du Pflichten, die bei einer eigenen Instanz nicht anfallen. Diese Liste ist keine Rechtsberatung: Lass Vertrag, AGB und Auftragsverarbeitung von einer Anwältin oder einem Anwalt für IT- und Steuerrecht prüfen, bevor du anbietest.
 
 - **Softwarehersteller nach der ERiC-Lizenz.** Mit deiner Hersteller-ID bist du für deine Kunden Hersteller im Sinne des ERiC-Lizenzvertrags (`lizenz.pdf` im ERiC-Paket): Du leistest den Support (§ 7), hältst die Mindestversion von ERiC ein (§ 5), und jeder Nutzer bestätigt vor der ersten Nutzung die Datenschutzhinweise der Finanzverwaltung (§ 5). Bei Verstößen kann das Landesamt die ID sperren (§ 9), dann sendet keine Instanz mit dieser ID mehr, auch deine eigene nicht. Hast du Haben verändert, brauchst du eine eigene ID (§ 4). Trag dich als Betreiber ein ([`HABEN_BETREIBER_*`](installation-konfiguration.md#umgebungsvariablen)); Impressum und Datenschutzerklärung schreibst du selbst, Haben verlinkt sie nur.
+- **ERiC von dir.** Bindest du ERiC über `ERIC_HOME` ein, verweist Einstellungen › ELSTER deine Kunden auf dich statt auf die Variable, sobald `HABEN_BETREIBER_NAME` gesetzt ist.
 - **Auftragsverarbeiter nach DSGVO.** Wer Buchhaltungen für andere hostet, verarbeitet Namen, Anschriften, Bankverbindungen und Umsätze in deren Auftrag und braucht mit jedem Kunden einen Vertrag nach Art. 28 DSGVO mit den technischen und organisatorischen Maßnahmen (Art. 32 DSGVO). Dienste, die du dazuschaltest, etwa die [KI-Auslesung](installation-anbindungen.md#ki-auslesung-anthropic) bei einem Cloud-Anbieter, sind dann deine Unterauftragsverarbeiter.
 - **Jeder sendet mit seinem eigenen Zertifikat.** Haben übermittelt mit dem ELSTER-Zertifikat der Instanz. Sendest du für Kunden mit deinem eigenen, ist das Datenübermittlung im Auftrag nach [§ 87d AO](https://www.gesetze-im-internet.de/ao_1977/__87d.html) mit Pflichten zu Identifizierung, Aufbewahrung und Zustimmung ([Warum Lexoffice ohne dein Zertifikat sendet](einrichtung-elster.md#warum-lexoffice-ohne-dein-zertifikat-sendet)). Dafür ist Haben nicht gebaut.
 - **Aufbewahrung und Datenzugriff.** Für die Bücher bleibt der Kunde verantwortlich, auch für den Zugriff des Finanzamts bei einer Außenprüfung (§ 147 Abs. 3 und 6 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)). Regle im Vertrag, wie er an seine Daten kommt, wenn er kündigt oder du den Dienst einstellst: mindestens das [Jahresarchiv](exporte.md#jahresexport) und das Änderungsprotokoll, rechtzeitig vor dem Löschen.

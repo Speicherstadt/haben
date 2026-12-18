@@ -1,12 +1,14 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useId, useState } from "react";
+import type { EntwurfsStand } from "./invoice-editor-types.ts";
 import { errorMessage, formatSize } from "../lib/format.ts";
 import { removeInvoiceAttachmentFn, uploadInvoiceAttachments, type AttachmentKind } from "../server/functions/invoice-attachments.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { anhaengeKurz } from "./invoice-editor-abschnitte.ts";
 import { UploadButton } from "./UploadButton.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 export interface AttachmentRow {
   id: string;
@@ -66,14 +68,20 @@ export function InvoiceAttachments({
   ownerId,
   attachments,
   editable,
+  canAdd = editable,
   aufklappen,
+  stand,
 }: {
   kind?: AttachmentKind;
   /** Rechnung oder Angebot; leer bei den Standardanhängen */
   ownerId?: string;
   attachments: AttachmentRow[];
   editable: boolean;
+  /** Ob neue PDFs angehängt werden dürfen (bei festgeschriebenen Rechnungen nur anhängen, nie entfernen) */
+  canAdd?: boolean;
   aufklappen?: Aufklappen;
+  /** Im Editor der Stand, den er zeigt: Eigene Änderungen an den Anhängen führen ihn weiter, nicht die eines anderen Tabs (draft-version.ts) */
+  stand?: EntwurfsStand;
 }) {
   const text = KINDS[kind];
   const router = useRouter();
@@ -88,12 +96,19 @@ export function InvoiceAttachments({
   async function work(action: () => Promise<Message[]>) {
     setBusy(true);
     setMessages([]);
+    const laeuft = action();
+    const gelungen = laeuft.then(
+      (meldungen) => meldungen.every((meldung) => meldung.tone !== "danger"),
+      () => false,
+    );
+    if (stand) stand.anhang.current = gelungen;
     try {
-      setMessages(await action());
+      setMessages(await laeuft);
       await router.invalidate();
     } catch (error) {
       setMessages([{ tone: "danger", text: errorMessage(error) }]);
     } finally {
+      if (stand?.anhang.current === gelungen) stand.anhang.current = null;
       setBusy(false);
     }
   }
@@ -105,7 +120,9 @@ export function InvoiceAttachments({
       form.append("kind", kind);
       if (ownerId) form.append("ownerId", ownerId);
       for (const file of files) form.append("files", file);
-      const results = await upload({ data: form });
+      if (stand?.version.current) form.append("basis", stand.version.current);
+      const { results, version: next } = await upload({ data: form });
+      if (stand && next) stand.version.current = next;
       return results.map((r) =>
         r.error
           ? { tone: "danger" as const, text: r.error }
@@ -118,11 +135,12 @@ export function InvoiceAttachments({
 
   const onRemove = (row: AttachmentRow) =>
     void work(async () => {
-      await remove({ data: { kind, ownerId, id: row.id } });
+      const removed = await remove({ data: { kind, ownerId, id: row.id, basis: stand?.version.current ?? undefined } });
+      if (stand && removed.version) stand.version.current = removed.version;
       return [{ tone: "ok", text: `${row.filename}: entfernt.` }];
     });
 
-  if (!editable && attachments.length === 0) return null;
+  if (!editable && !canAdd && attachments.length === 0) return null;
 
   return (
     <Rahmen id={headingId} titel={text.heading} kurz={anhaengeKurz(attachments.length)} aufklappen={aufklappen}>
@@ -142,9 +160,9 @@ export function InvoiceAttachments({
         <ul className="stack" style={{ gap: 8, listStyle: "none", margin: 0, padding: 0 }} aria-label="Zusätzliche Anhänge">
           {attachments.map((row) => (
             <li key={row.id} className="history-row">
-              <a href={`${text.href}/${row.id}`} target="_blank" rel="noreferrer" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              <NewTabLink href={`${text.href}/${row.id}`} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                 {row.filename}
-              </a>
+              </NewTabLink>
               <span className="small muted">
                 {formatSize(row.size)}{" "}
                 <a className="link-button" href={`${text.href}/${row.id}?download`} aria-label={`${row.filename} herunterladen`}>
@@ -167,22 +185,17 @@ export function InvoiceAttachments({
           {text.empty}
         </p>
       )}
-      {editable ? (
-        <>
-          <p id={hintId} className="small muted" style={{ margin: 0 }}>
-            {text.examples}: nur PDF, bis 20 MB je Datei.{kind === "standard" ? "" : " Beim Versand per E-Mail wählst du, welche mitgehen."} {text.lockHint}
-          </p>
-          <div className="actions">
-            <UploadButton multiple accept="application/pdf,.pdf" disabled={busy} inputLabel="PDF-Anhänge auswählen" aria-describedby={hintId} onFiles={send}>
-              {busy ? "Wird hochgeladen …" : "PDF anhängen"}
-            </UploadButton>
-          </div>
-        </>
-      ) : (
-        <p className="small muted" style={{ margin: 0 }}>
-          {text.locked}
-        </p>
-      )}
+      <AttachmentFooter
+        editable={editable}
+        canAdd={canAdd}
+        busy={busy}
+        hintId={hintId}
+        examples={text.examples}
+        lockHint={text.lockHint}
+        locked={text.locked}
+        showEmailHint={kind !== "standard"}
+        onFiles={send}
+      />
       {messages.length > 0 && (
         <ul className="upload-messages" role="status">
           {messages.map((m, i) => (
@@ -193,6 +206,63 @@ export function InvoiceAttachments({
         </ul>
       )}
     </Rahmen>
+  );
+}
+
+/** Fußbereich der Anhang-Karte: Upload im Entwurf, Nachreichen bei festgeschriebener Rechnung oder reiner Sperr-Hinweis */
+function AttachmentFooter({
+  editable,
+  canAdd,
+  busy,
+  hintId,
+  examples,
+  lockHint,
+  locked,
+  showEmailHint,
+  onFiles,
+}: {
+  editable: boolean;
+  canAdd: boolean;
+  busy: boolean;
+  hintId: string;
+  examples: string;
+  lockHint: string;
+  locked: string;
+  showEmailHint: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  if (editable) {
+    return (
+      <>
+        <p id={hintId} className="small muted" style={{ margin: 0 }}>
+          {examples}: nur PDF, bis 20 MB je Datei.{showEmailHint ? " Beim Versand per E-Mail wählst du, welche mitgehen." : ""} {lockHint}
+        </p>
+        <div className="actions">
+          <UploadButton multiple accept="application/pdf,.pdf" disabled={busy} inputLabel="PDF-Anhänge auswählen" aria-describedby={hintId} onFiles={onFiles}>
+            {busy ? "Wird hochgeladen …" : "PDF anhängen"}
+          </UploadButton>
+        </div>
+      </>
+    );
+  }
+  if (canAdd) {
+    return (
+      <>
+        <p id={hintId} className="small muted" style={{ margin: 0 }}>
+          {locked} Nachgereichte PDF-Anhänge werden dauerhaft gespeichert und lassen sich nicht mehr löschen.
+        </p>
+        <div className="actions">
+          <UploadButton multiple accept="application/pdf,.pdf" disabled={busy} inputLabel="PDF-Anhänge auswählen" aria-describedby={hintId} onFiles={onFiles}>
+            {busy ? "Wird hochgeladen …" : "PDF anhängen"}
+          </UploadButton>
+        </div>
+      </>
+    );
+  }
+  return (
+    <p className="small muted" style={{ margin: 0 }}>
+      {locked}
+    </p>
   );
 }
 

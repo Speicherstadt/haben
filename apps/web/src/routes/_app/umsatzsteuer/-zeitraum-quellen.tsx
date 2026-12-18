@@ -1,4 +1,4 @@
-import { formatEuro, periodKey, periodLabel } from "@haben/core";
+import { formatEuro, periodKey, periodLabel, kalenderjahr } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { ELSTER_KIND_LABEL } from "../../../lib/elster.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
@@ -66,8 +66,12 @@ export function SourcesTable({ id, kind, rows }: { id: string; kind: "revenue" |
                   <Link to="/anlagen/$id" params={{ id: row.assetId }}>
                     {row.number} · {row.customer}
                   </Link>
+                ) : "vehicleId" in row && row.vehicleId ? (
+                  <Link to="/anlagen/fahrzeuge/$id" params={{ id: row.vehicleId }}>
+                    {row.number} · {row.customer}
+                  </Link>
                 ) : "cashEntryId" in row && row.cashEntryId ? (
-                  <Link to="/kasse" search={{ jahr: Number(row.date.slice(0, 4)) }}>
+                  <Link to="/kasse" search={{ jahr: kalenderjahr(row.date) }}>
                     Bareinnahme · {row.customer}
                   </Link>
                 ) : "transactionId" in row && row.transactionId ? (

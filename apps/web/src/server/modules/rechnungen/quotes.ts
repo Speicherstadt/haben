@@ -14,10 +14,11 @@ import {
 } from "@haben/core";
 import { buildQuotePdf, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
-import { createHash } from "node:crypto";
+import { land } from "../../../lib/land.ts";
 import { ansprechpartnerSnapshot, contactPersonProblem, loadCompany, sellerIssues } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
 import { lineLayout } from "./draft-line.ts";
@@ -33,6 +34,7 @@ import { quoteDraftSchema, type Quote, type QuoteDraftInput, type QuoteLine } fr
 import { insertQuoteDraft } from "./quote-drafts.ts";
 import { QuoteError } from "./quote-error.ts";
 import { lockDraft, lockQuote } from "./quote-lock.ts";
+import { assertDraftVersion, DRAFT_CHANGED, draftVersion } from "./draft-version.ts";
 import { getQuote, quoteBilling } from "./quotes-read.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
@@ -40,9 +42,11 @@ import { quoteCurrencyIssues } from "./quote-currency.ts";
 import type { Invoice } from "./invoices.ts";
 import { copyQuoteAttachments } from "./quote-attachments.ts";
 import { storeQuoteChoices } from "./quote-choices.ts";
+import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
 import { referenceColumns, referencesFromQuote } from "./order-references.ts";
 import { defaultSkonto } from "./skonto.ts";
 import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-platzhalter.ts";
+import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 /**
  * Angebote: eigener Nummernkreis (AN-2026-001), PDF mit der Rechnungsvorlage, keine Buchung.
@@ -66,17 +70,22 @@ export async function quoteIssues(id: string): Promise<string[]> {
   const { quote, lines, contact } = data;
   const company = await loadCompany();
   const issues = sellerIssues(company).map((issue) => `Firmendaten: ${issue}`);
-  issues.push(...outgoingTaxIssues(quote.taxTreatment, quote.taxDetails, company.kleinunternehmer));
+  issues.push(...outgoingTaxIssues(quote.taxTreatment, quote.taxDetails, company.kleinunternehmer, land.inland));
   issues.push(
-    ...treatmentIssues(quote.taxTreatment, {
-      rates: lines.map((line) => line.taxRate),
-      sellerUstId: company.ustId,
-      buyerUstId: contact?.ustId,
-      buyerCountry: contact?.land,
-      buyerPostalCode: contact?.plz,
-      foreignPlace: quote.taxDetails?.foreignPlace,
-      exemptionReason: quote.exemptionReason,
-    }),
+    ...treatmentIssues(
+      quote.taxTreatment,
+      {
+        rates: lines.map((line) => line.taxRate),
+        sellerUstId: company.ustId,
+        buyerUstId: contact?.ustId,
+        buyerCountry: contact?.land,
+        buyerPostalCode: contact?.plz,
+        buyerVatTerritory: contact?.vatTerritory,
+        foreignPlace: quote.taxDetails?.foreignPlace,
+        exemptionReason: quote.exemptionReason,
+      },
+      land.inland,
+    ),
   );
   if (quote.taxTreatment === "steuerfrei" && !quote.exemptionReason) issues.push("Befreiungsvorschrift fehlt");
   issues.push(...buyerIssues(company.quoteNumberFormat, contact));
@@ -91,14 +100,18 @@ export async function quoteIssues(id: string): Promise<string[]> {
   return issues;
 }
 
-const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
-
-/** Festschreiben: Nummer ziehen, PDF erzeugen, sperren – in einer Transaktion, ohne Lücke bei Fehlern */
-export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
+/**
+ * Festschreiben: Nummer ziehen, PDF erzeugen, sperren – in einer Transaktion, ohne Lücke bei Fehlern. Mit `version` nur
+ * der Stand, den die Person gespeichert oder geladen hat (draft-version.ts).
+ */
+export async function finalizeQuote(actor: string, id: string, version?: string): Promise<Quote> {
+  // Ein geänderter Entwurf zuerst nennen, nicht was in dessen Stand fehlt; verbindlich prüft es die Sperre unten
+  if (version !== undefined && (await draftVersion(db, "angebot", id)) !== version) throw new QuoteError(DRAFT_CHANGED);
   const issues = await quoteIssues(id);
   if (issues.length > 0) throw new QuoteError(`Noch nicht bereit: ${issues.join(", ")}.`);
   return withActor(actor, async (tx) => {
     const quote = await lockDraft(tx, id);
+    await assertDraftVersion(tx, "angebot", id, version, (message) => new QuoteError(message));
     const company = await loadCompany(tx);
     const lines = await tx.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
     const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, quote.contactId!));
@@ -119,6 +132,7 @@ export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
     const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), company);
     const pdf = await withCustomLayout("angebot", await loadLetterhead(), (letterhead) => buildQuotePdf({ ...doc, ...letterhead }));
+    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const now = new Date();
     await takeNumber(tx, "angebot", circle, counter, numberContactId);
     const used = { format: company.quoteNumberFormat, date: quote.issueDate, year: circle, contactId: numberContactId };
@@ -140,15 +154,34 @@ export async function finalizeQuote(actor: string, id: string): Promise<Quote> {
         tax: doc.totals.tax,
         gross: doc.totals.gross,
         ...textMitVorlage(quote, doc),
-        pdf: Buffer.from(pdf),
-        pdfSha256: sha256(pdf),
+        pdfSha256,
         lockedAt: now,
         updatedAt: now,
       })
       .where(eq(schema.quotes.id, id))
       .returning();
+    await melden(tx, "angebot.festgeschrieben", id);
     return finalized!;
   });
+}
+
+/** Abschlag: eine Position zum Steuersatz mit dem größten Anteil am Angebot, Betrag offen */
+function abschlagPosition(
+  lines: { quantity: number; unitPrice: number; taxRate: number }[],
+  quote: { number: string | null; issueDate: string },
+  t: ReturnType<typeof texts>,
+) {
+  const mainRate = lines.reduce<{ rate: number; amount: number } | null>((best, line) => {
+    const amount = Math.abs(line.quantity * line.unitPrice);
+    return !best || amount > best.amount ? { rate: line.taxRate, amount } : best;
+  }, null)?.rate;
+  return {
+    description: t.abschlagFromQuote(quote.number ?? "", t.date(quote.issueDate)),
+    quantity: 1000,
+    unit: "Psch." as UnitLabel,
+    unitPrice: 0,
+    taxRate: (mainRate ?? 0) as 1900 | 700 | 0,
+  };
 }
 
 /**
@@ -181,7 +214,7 @@ export async function quoteToInvoice(
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
-    const problem = quoteInvoiceProblem(locked);
+    const problem = quoteInvoiceProblem(locked) ?? (await confirmationInvoiceOfQuote(id, tx));
     if (problem) throw new QuoteError(problem);
     // Wie die Oberfläche: Nach festgeschriebenen Abschlägen rechnet nur die Schlussrechnung ab, sonst doppelt (#2432)
     if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {
@@ -194,18 +227,7 @@ export async function quoteToInvoice(
     const company = await loadCompany(tx);
     const t = texts(locked.language);
     const planned = variant === "abschlag" && options.planLines ? await options.planLines(tx, locked, allLines, choices) : null;
-    // Abschlag: eine Position zum Steuersatz mit dem größten Anteil am Angebot, Betrag offen
-    const mainRate = lines.reduce<{ rate: number; amount: number } | null>((best, line) => {
-      const amount = Math.abs(line.quantity * line.unitPrice);
-      return !best || amount > best.amount ? { rate: line.taxRate, amount } : best;
-    }, null)?.rate;
-    const abschlagLine = {
-      description: t.abschlagFromQuote(locked.number ?? "", t.date(locked.issueDate)),
-      quantity: 1000,
-      unit: "Psch." as UnitLabel,
-      unitPrice: 0,
-      taxRate: (mainRate ?? 0) as 1900 | 700 | 0,
-    };
+    const abschlagLine = abschlagPosition(lines, locked, t);
     const advances =
       variant === "schluss"
         ? (await openAbschlaege(null, tx)).filter((a) => a.quoteId === id && a.contactId === locked.contactId && a.taxTreatment === locked.taxTreatment)
@@ -276,6 +298,7 @@ export async function quoteToInvoice(
       .update(schema.quotes)
       .set({ decision: "angenommen", decidedAt: locked.decidedAt ?? new Date(), updatedAt: new Date() })
       .where(eq(schema.quotes.id, id));
+    if (locked.decision !== "angenommen") await melden(tx, "angebot.angenommen", id);
     return invoice;
   });
 }
@@ -332,7 +355,8 @@ export async function copyQuote(actor: string, id: string, today: string): Promi
 }
 
 export async function loadQuotePdf(id: string) {
-  const [row] = await db.select({ pdf: schema.quotes.pdf, number: schema.quotes.number }).from(schema.quotes).where(eq(schema.quotes.id, id));
-  if (!row?.pdf || !row.number) return null;
-  return { pdf: row.pdf, filename: `Angebot-${row.number}.pdf` };
+  const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
+  const pdf = row && (await generatedPdf(row.pdf, row.pdfSha256));
+  if (!pdf || !row.number) return null;
+  return { pdf, filename: `Angebot-${row.number}.pdf` };
 }

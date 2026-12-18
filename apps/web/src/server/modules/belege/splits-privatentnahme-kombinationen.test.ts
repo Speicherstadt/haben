@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Privatentnahme als Zeile einer Aufteilung (#1975) in allen Kombinationen von Teilabzug (§ 15 Abs. 4 UStG), § 13b,
@@ -35,7 +36,7 @@ type Fall = {
 };
 
 describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgres)", () => {
-  let documents: typeof import("./documents.ts");
+  let documents: typeof import("./index.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
@@ -46,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    documents = await import("./documents.ts");
+    documents = await import("./index.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
@@ -73,38 +74,40 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
       bytes,
       filename: `kombi-${fileSeq}.jpg`,
     });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Telekom Deutschland GmbH",
-      supplierUstId: f.rc === "ig_erwerb" ? "ATU66123456" : "",
-      invoiceNumber: `K-${fileSeq}`,
-      documentDate: "2026-09-15",
-      dueDate: null,
-      ...(f.spaeter ? { serviceFrom: "2026-10-01", serviceTo: "2026-10-31" } : {}),
-      category: mitAufteilung ? (f.waehrung ? null : "sonstiges") : "telefon",
-      payment: "bank",
-      note: "",
-      privateShare: mitAufteilung ? 0 : f.ganz ? 100 : 25,
-      reverseCharge: f.rc,
-      currency: f.waehrung ?? "EUR",
-      exchangeRate: null,
-      erstattetBezahltes: f.erstattet ?? false,
-      vorsteuerAnteil: f.anteil,
-      // In Fremdwährung die Beträge laut Beleg; die Euro-Beträge rechnet Haben mit dem Kurs der Tabelle um
-      amounts: [
-        f.waehrung ? { taxRate: 1900, net: 0, tax: 0, originalNet: s * 10_000, originalTax: s * 1_900 } : { taxRate: 1900, net: s * 10_000, tax: s * 1_900 },
-      ],
-      // Positionen in Belegwährung, wie sie der Belegeditor sendet; die Aufteilung kennt keine Fremdwährung
-      ...(f.waehrung && mitAufteilung ? { positions: [{ category: "privatentnahme", taxRate: 1900, net: s * 10_000 }] } : {}),
-      splits:
-        !mitAufteilung || f.waehrung
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Telekom Deutschland GmbH",
+        supplierUstId: f.rc === "ig_erwerb" ? "ATU66123456" : "",
+        invoiceNumber: `K-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        ...(f.spaeter ? { serviceFrom: "2026-10-01", serviceTo: "2026-10-31" } : {}),
+        category: mitAufteilung ? (f.waehrung ? null : "sonstiges") : "telefon",
+        payment: "bank",
+        note: "",
+        privateShare: mitAufteilung ? 0 : f.ganz ? 100 : 25,
+        reverseCharge: f.rc,
+        currency: f.waehrung ?? "EUR",
+        exchangeRate: null,
+        erstattetBezahltes: f.erstattet ?? false,
+        vorsteuerAnteil: f.anteil,
+        // In Fremdwährung die Beträge laut Beleg; die Euro-Beträge rechnet Haben mit dem Kurs der Tabelle um
+        amounts: [
+          f.waehrung ? { taxRate: 1900, net: 0, tax: 0, originalNet: s * 10_000, originalTax: s * 1_900 } : { taxRate: 1900, net: s * 10_000, tax: s * 1_900 },
+        ],
+        // Positionen in Belegwährung, wie sie der Belegeditor sendet
+        positions: !mitAufteilung
           ? []
-          : f.ganz
+          : f.ganz || f.waehrung
             ? [{ category: "privatentnahme", taxRate: 1900, net: s * 10_000 }]
             : [
                 { category: "telefon", taxRate: 1900, net: s * 7_500 },
                 { category: "privatentnahme", taxRate: 1900, net: s * 2_500 },
               ],
-    } as Parameters<typeof documents.updateDocument>[2]);
+      } as never),
+    );
     return id;
   }
 

@@ -88,6 +88,8 @@ Geschützt wird an vier Stellen:
 
     `beforeLoad` fragt den Anmeldestatus (`getAuthState`) bei jedem Seitenwechsel und nach `router.invalidate` am Server ab. Ändert eine Navigation nur die Suchparameter (Suche und Filter einer Liste, auch beim Vorladen), gilt der Stand der angezeigten Seite weiter (`src/lib/anmeldestatus.ts`); Abmelden und Verlassen des Layouts verwerfen ihn.
 
+    Derselbe Stand bringt mit, was viele Seiten brauchen (Rechtsform, Kontenrahmen, Firma, den heutigen Tag vom Server). Komponenten lesen ihn mit `getRouteApi("/_app").useRouteContext()`, statt ihn als Prop durchzureichen, den Tag mit `useHeute()` (`src/lib/heute.ts`). Was zu einer Berechnung des Loaders passen muss (Fristen, Mahnungen, Zeiträume, der Kleinunternehmerstatus an einem Leistungstag), bleibt im Loader, weil der bei geänderten Suchparametern neu rechnet und der Stand nicht.
+
     Eine am Server beendete Sitzung führt deshalb erst beim nächsten Seitenwechsel zur Anmeldung oder wenn ein Loader mit 401 ablehnt (etwa beim Monatswechsel im Journal); andere Server Functions lehnen bis dahin nur mit 401 ab. Beim Loader prüft die Fehlerseite (`SeitenFehler`) das Layout per `router.invalidate` neu, höchstens einmal in zehn Sekunden, und es leitet wie beim Seitenwechsel um.
 
 - **Server Functions:** Jede Server Function mit Daten hängt genau eine von zwei Middlewares an (`apps/web/src/server/middleware.ts`): `authMiddleware` lässt nur den Inhaber durch und ist die Vorgabe; `readMiddleware` lässt auch die Steuerberatung durch und steht nur an lesenden GET-Funktionen. Beide lesen die Sitzung über `sessionUser` (`server/rollen.ts`), das gesperrte Konten und unbekannte Rollen als nicht angemeldet behandelt, und legen das Konto mit Rolle in den Kontext. Abgelehnt wird ohne Sitzung mit 401, ohne Recht mit 403. Eine neue Server Function ist also ohne Zutun nur für den Inhaber.
@@ -189,7 +191,11 @@ Bestehende Konten ordnet nur der Betreiber zu: `src/server/db/sso-uebernahme.ts`
 
 ### Sperre der laufenden App
 
-SSO-Übernahme und Wiederherstellung des lokalen Inhabers benötigen einen exklusiven Advisory Lock. Die App hält denselben Lock geteilt auf einer eigenen reservierten Verbindung (`server/sso-mode.ts`). Ein [Sitzungslock endet mit der Verbindung](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS). Nach einem Abbruch reserviert Haben eine neue Verbindung und nimmt die Sperre erneut. Bei fehlender Datenbankverbindung folgen weitere Versuche mit Loghinweis. Beim Herunterfahren enden die Versuche und die Sperre wird freigegeben.
+SSO-Übernahme und Wiederherstellung des lokalen Inhabers benötigen einen exklusiven Advisory Lock. Die App hält denselben Lock geteilt auf einer eigenen reservierten Verbindung (`server/sso-mode.ts`). Ein [Sitzungslock endet mit der Verbindung](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS). Jeder Versuch, die Sperre zu nehmen, wartet bis zu 5 Sekunden auf die Verbindung:
+
+- **Start:** Der erste Versuch gehört zur Startprüfung (Plugin `setup-code.ts`); scheitert er, beendet sich der Server. Bis er gelingt, wartet jede Anfrage außer den Dateien aus `public/` und `/assets/**`, auch `/api/health` (Middleware `server/app-lock-middleware.ts`); hält ein Befehl die Sperre gerade exklusiv, bis zum Ende seiner Transaktion. Nitro nimmt Anfragen schon an, bevor seine Plugins fertig sind.
+- **Abbruch:** Haben reserviert eine neue Verbindung und nimmt die Sperre erneut; ohne Datenbankverbindung folgen weitere Versuche mit Loghinweis. Anfragen warten dabei nicht.
+- **Herunterfahren:** Die Versuche enden. Die Sperre wird erst freigegeben, wenn der Pool der App geschlossen ist; ein Versuch, der dann noch auf eine Verbindung oder einen Befehl wartet, bricht ab. Anfragen, die noch auf die Sperre warten, bekommen schon mit SIGTERM oder SIGINT `503`.
 
 ### Tokens und Offline-Rückweg
 

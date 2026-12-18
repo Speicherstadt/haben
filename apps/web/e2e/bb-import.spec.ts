@@ -4,12 +4,14 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { TEIL_GROESSE } from "../src/lib/teil-upload-transfer.ts";
+import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { testClient } from "../src/server/test-db-client.ts";
 import { USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { proxyMitGrenze } from "./proxy-grenze.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
+import { pickOption } from "./pick-option.ts";
 
 /** Umzug aus BuchhaltungsButler mit Testlauf, Import und PDF im Archiv, in eigener, leerer Datenbank (Projekt „bb-import“, e2e/durchlaeufe.ts) */
 const BB_HEADERS = [
@@ -112,7 +114,7 @@ function exportFiles() {
     {
       name: "Belege.zip",
       mimeType: "application/zip",
-      buffer: Buffer.from(zipSync({ "Belege/127.pdf": Buffer.from("%PDF-1.4\n%%EOF") })),
+      buffer: Buffer.from(zipSync({ "Belege/127.pdf": textPdf(["BuchhaltungsButler Testbeleg"]) })),
     },
   ];
 }
@@ -128,8 +130,9 @@ test.use({ serviceWorkers: "allow" });
 test("BuchhaltungsButler: Testlauf, Import und PDF im Archiv", async ({ browser }) => {
   const { page, pageErrors } = await durchlaufSeite(browser);
   await einrichten(page);
-  await gehe(page, "/archiv");
-  await page.getByRole("radio", { name: "BuchhaltungsButler", exact: true }).check();
+  await gehe(page, "/einstellungen?bereich=import");
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "BuchhaltungsButler");
+  await page.getByRole("button", { name: "Import starten" }).click();
   const card = page.getByRole("region", { name: "BuchhaltungsButler-Exporte prüfen und importieren" });
   await card.getByLabel("BuchhaltungsButler-Exporte").setInputFiles(exportFiles());
   // Dateiauswahl von Haben statt des Dateifelds des Browsers (#927)
@@ -141,10 +144,13 @@ test("BuchhaltungsButler: Testlauf, Import und PDF im Archiv", async ({ browser 
   await bestaetigen(page, "Import starten");
   await expect(card.getByText(/Import abgeschlossen: 1 Belege und 1 PDFs aus 1 Buchungen/)).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole("navigation", { name: "Bereich wählen" }).getByRole("link", { name: "Belege", exact: true }).click();
+  await gehe(page, "/archiv");
   await page.getByRole("link", { name: /202300327/ }).click();
   await expect(page.getByRole("heading", { name: "202300327" })).toBeVisible();
-  await expect(page.getByTitle("Datei 127.pdf")).toBeVisible();
+  const seitenansicht = page.getByRole("region", { name: "Seitenansicht" });
+  const seitenbild = seitenansicht.getByRole("img", { name: "Seite 1" });
+  await expect.poll(() => seitenbild.evaluate((bild: HTMLImageElement) => bild.naturalWidth)).toBeGreaterThan(0);
+  await expect(seitenansicht.getByText("Testbeleg", { exact: true })).toBeVisible();
 
   // Eine zweite Datei am selben Beleg: Die angezeigte wählt man mit Optionsfeldern, nicht mit Chips (#2112). Die XML liegt
   // nicht im Speicher, es geht nur um die Wahl
@@ -164,7 +170,7 @@ test("BuchhaltungsButler: Testlauf, Import und PDF im Archiv", async ({ browser 
   await expect(datei.getByRole("radio", { name: "127.pdf", exact: true })).toBeChecked();
   await datei.getByRole("radio", { name: "E-Rechnung (XML)", exact: true }).check();
   await expect(page.getByTitle("Datei 127.xml")).toBeVisible();
-  await expect(page.getByTitle("Datei 127.pdf")).toHaveCount(0);
+  await expect(seitenansicht).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
 
@@ -192,7 +198,7 @@ test("Archiv: 100 MB hinter einem Proxy mit Grenze 100 MB, keine Anfrage über d
     const teile = fileURLToPath(new URL("../test-results/e2e-belege-bb-import/teil-uploads", import.meta.url));
     const ablage = () => (existsSync(teile) ? readdirSync(teile) : []);
     const vorher = ablage();
-    await gehe(page, "/archiv");
+    await gehe(page, "/archiv?ansicht=dateien");
     await page.getByRole("combobox", { name: "Art" }).selectOption("sonstiges");
     await page.getByRole("textbox", { name: "Geschäftsjahr" }).fill("2023");
     await page.getByLabel("Dateien für das Archiv").setInputFiles(datei);
@@ -231,7 +237,7 @@ test("Archiv: 100 MB hinter einem Proxy mit Grenze 100 MB, keine Anfrage über d
       document.body.append(form);
       form.submit();
     });
-    await page.waitForURL("**/belege");
+    await page.waitForURL(/\/belege(\?.*)?$/);
     const belege = durchlaufDatenbank();
     try {
       const gespeichert = await belege`select filename, size from documents where filename like 'geteilt-%.jpg' order by filename`;

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import pkg from "../../../../../../package.json" with { type: "json" };
 import { databaseAccessInfo, db, schema, type DatabaseAccessInfo } from "../../db/index.ts";
 import { env } from "../../env.ts";
@@ -52,6 +52,8 @@ export interface InstanzStand {
   backup: BackupOverview;
   versionen: AppVersionEntry[];
   pruefwert: { seq: number; hash: string } | null;
+  /** Umstellung vorhandener Siegel auf Dokumente (0480, #2780): Zeitpunkt und Anzahl aus dem Hinweis in der Kette; null bei neuer Installation */
+  siegelUmstellung: { am: Date; anzahl: number } | null;
   pruefwertMail: string | null;
   postfach: { username: string; host: string; folder: string; outboundFolder: string | null } | null;
   /** Ablage festgeschriebener Rechnungen im Archiv: nur der Ursprung der Adresse, Pfad und Anfrage können Kennungen tragen */
@@ -59,6 +61,8 @@ export interface InstanzStand {
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
   bankkonten: { name: string; purpose: string }[];
+  /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
+  kasse: { uebernommen: boolean } | null;
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
   /** Kontoabruf über FinTS (#654) */
   fintsabruf: { bankName: string; status: string; lastSyncAt: Date | null }[];
@@ -150,6 +154,11 @@ async function bankkonten() {
   return db.select({ name: a.name, purpose: a.purpose }).from(a).where(isNull(a.excludedAt)).orderBy(a.createdAt);
 }
 
+async function kasse(): Promise<InstanzStand["kasse"]> {
+  const [row] = await db.select({ uebernommen: sql<boolean | null>`bool_or(${schema.cashEntries.kind} = 'import')` }).from(schema.cashEntries);
+  return row?.uebernommen == null ? null : { uebernommen: row.uebernommen };
+}
+
 async function bankabruf() {
   const c = schema.bankConnections;
   return db
@@ -169,8 +178,39 @@ async function fintsabruf() {
   return db.select({ bankName: c.bankName, status: c.status, lastSyncAt: c.lastSyncAt }).from(c).orderBy(c.createdAt);
 }
 
+async function siegelUmstellung(): Promise<InstanzStand["siegelUmstellung"]> {
+  const a = schema.auditLog;
+  const [row] = await db
+    .select({ at: a.at, newValue: a.newValue })
+    .from(a)
+    .where(and(eq(a.actor, "system:migration"), eq(a.tableName, "seal_documents")))
+    .orderBy(a.seq)
+    .limit(1);
+  const anzahl = Number((row?.newValue as { anzahl?: unknown } | null)?.anzahl);
+  return row && Number.isInteger(anzahl) ? { am: row.at, anzahl } : null;
+}
+
 export async function readInstanzStand(now = new Date()): Promise<InstanzStand> {
-  const [firma, accounts, apiTokens, datenbank, backup, versionen, head, mail, inbox, archiv, cert, gesendet, konten, abruf, fints, vivid] = await Promise.all([
+  const [
+    firma,
+    accounts,
+    apiTokens,
+    datenbank,
+    backup,
+    versionen,
+    head,
+    umstellung,
+    mail,
+    inbox,
+    archiv,
+    cert,
+    gesendet,
+    konten,
+    abruf,
+    fints,
+    vivid,
+    kassenbuch,
+  ] = await Promise.all([
     company(),
     zugaenge(),
     tokens(now),
@@ -178,6 +218,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     backupOverview(now),
     listAppVersions(),
     chainHead(),
+    siegelUmstellung(),
     loadMailSettings(),
     postfach(),
     ablage(),
@@ -187,6 +228,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     bankabruf(),
     fintsabruf(),
     vividabruf(),
+    kasse(),
   ]);
   return {
     version: pkg.version,
@@ -198,6 +240,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     backup,
     versionen,
     pruefwert: head && { seq: head.seq, hash: head.hash },
+    siegelUmstellung: umstellung,
     pruefwertMail: mail?.pruefwertMail ? mail.reminderTo : null,
     postfach: inbox,
     ablage: archiv,
@@ -207,5 +250,6 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     bankabruf: abruf,
     fintsabruf: fints,
     vividabruf: vivid,
+    kasse: kassenbuch,
   };
 }

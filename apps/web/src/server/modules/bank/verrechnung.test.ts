@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Verrechnung zweier Eingangsbelege ohne Zahlung (#274). Anlass: eine Telekom-Gutschrift von 489,95 EUR,
@@ -49,17 +50,21 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung zweier Belege ohne Zahlung (Postg
     // Eigene Bytes je Beleg: gleiche Datei erkennt Haben als Dublette und gibt den ersten Beleg zurueck
     const bytes = new Uint8Array([...JPEG, datum.charCodeAt(9), Math.abs(netto) % 251]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `${datum}-${netto}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: lieferant,
-      supplierUstId: "",
-      invoiceNumber: `R-${datum}-${netto}`,
-      documentDate: datum,
-      dueDate: null,
-      category: kategorie,
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: netto, tax: steuer }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: lieferant,
+        supplierUstId: "",
+        invoiceNumber: `R-${datum}-${netto}`,
+        documentDate: datum,
+        dueDate: null,
+        category: kategorie,
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: netto, tax: steuer }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -117,7 +122,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung zweier Belege ohne Zahlung (Postg
     await verrechnung.settleDocuments(actor, { documentId: rechnung, counterDocumentId: gutschrift, amount: 2_000, date: "2026-02-16", note: "Gutschrift" });
 
     // SKR03 1590 Durchlaufende Posten: je Belegseite eine Zeile, zusammen auf null
-    const zeilen = (await ledger.kontenblatt("1590", ledger.ledgerRange(2026, "m02"))).zeilen.filter((z) => z.sourceType === "verrechnung");
+    const zeilen = (await ledger.kontenblatt("1590", ledger.ledgerRange({ beginnMonat: 1 }, 2026, "m02"))).zeilen.filter((z) => z.sourceType === "verrechnung");
     expect(zeilen).toHaveLength(2);
     expect(zeilen.map((z) => z.documentId).sort()).toEqual([rechnung, gutschrift].sort());
     expect(zeilen.every((z) => z.invoiceId === null)).toBe(true);

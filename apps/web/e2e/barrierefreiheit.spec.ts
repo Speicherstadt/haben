@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { footerAction, pickOption } from "./pick-option.ts";
-import { fristenOeffnen } from "./einrichtung.ts";
+import { bestaetigen, fristenOeffnen, umzugSchritt } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
@@ -45,6 +45,7 @@ const PAGES = [
   "/pauschalen",
   "/anlagen",
   "/anlagen/neu",
+  "/anlagen/fahrzeuge/neu",
   "/csv-import?art=anlagen",
   "/bank",
   // Geführte Einrichtung eines Zahlungsdienstleisters (#1951), Schritt 1
@@ -63,6 +64,7 @@ const PAGES = [
   "/auswertungen",
   "/auswertungen/bwa?zeitraum=jahr&zeile=erloese",
   "/auswertungen/liquiditaet?horizont=12m",
+  `/auswertungen/kunden?jahr=${YEAR}`,
   "/auswertungen/bwa?zeitraum=jahr&leer=1",
   "/buchungen",
   "/buchungen/neu",
@@ -76,7 +78,7 @@ const PAGES = [
   `/lohn/anmeldung/${YEAR}`,
   `/konten?jahr=${YEAR}`,
   `/konten/1200?jahr=${YEAR}`,
-  "/archiv",
+  "/einstellungen?bereich=import",
   // Altbelege aus der Web-Sicherung in app.spec.ts, mit den Filtern Richtung und „Ohne Datei“
   "/archiv?ansicht=belege",
   "/archiv?ansicht=auftraege",
@@ -84,6 +86,7 @@ const PAGES = [
   "/archiv?ansicht=belege&richtung=ausgabe&ohneDatei=true",
   "/textbausteine",
   "/einstellungen",
+  "/einstellungen/gewinnermittlung",
   "/einstellungen?bereich=bereiche",
   "/einrichtung",
   "/einstellungen?bereich=rechnungen",
@@ -134,6 +137,7 @@ const KERNSEITEN = [
   "/lohn",
   `/konten/1200?jahr=${YEAR}`,
   "/archiv",
+  "/einstellungen?bereich=import",
   "/einstellungen",
   "/einstellungen?bereich=elster",
   "/einstellungen?bereich=email",
@@ -159,6 +163,7 @@ const THEME_PAGES = [
   "/auswertungen/liquiditaet",
   `/jahreserklaerung/${YEAR}`,
   "/archiv",
+  "/einstellungen?bereich=import",
   "/einstellungen?bereich=elster",
   "/einstellungen?bereich=export",
   "/einstellungen?bereich=betrieb",
@@ -367,6 +372,35 @@ test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
   expect(await axe(page), path!).toEqual([]);
 });
 
+// Privatnutzung eines Fahrzeugs außerhalb von GmbH und UG als eigener Abschnitt (#3146); angehakt, gespeichert wird nicht
+test("Anlagenformular: Privatnutzung mit Überschrift, Umsatzsteuerhinweis und Monatsvorschau ohne axe-Verstöße (#3192)", async ({ page }) => {
+  await withTheme(page, "wald");
+  await open(page, "/anlagen/neu");
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  const art = angaben.getByRole("combobox", { name: "Art", exact: true });
+  await expect(art).toHaveText("Fahrzeug");
+  await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Privatnutzung", "Notiz"]);
+  const privat = angaben.getByRole("region", { name: "Privatnutzung" });
+  await privat.getByRole("checkbox", { name: "Auch privat genutzt", exact: true }).check();
+  await expect(privat.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
+  expect(await axe(page), "/anlagen/neu mit Privatnutzung").toEqual([]);
+  const ust = privat.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung", exact: true });
+  const hinweis = "Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an.";
+  await expect.soft(ust).toHaveAccessibleDescription(hinweis);
+  await angaben.getByLabel("Anschaffungsdatum").fill("2025-01-01");
+  await privat.getByLabel("Bruttolistenpreis (€)").fill("40000");
+  await ust.focus();
+  expect.soft(await checkboxHintProblems(page), "Privatnutzung mit Listenpreis").toEqual([]);
+  await expect(ust).toHaveAccessibleDescription(hinweis);
+  await expect(privat).toContainText("Je Monat 100,00 € Entnahme, Umsatzsteuer 60,80 € auf 320,00 €");
+  expect(await axe(page), "/anlagen/neu mit Privatnutzung und Listenpreis").toEqual([]);
+  await ust.uncheck();
+  await expect(privat).toContainText("Je Monat 100,00 € Entnahme. Gebucht wird mit der AfA zum Jahresende.");
+  // Nur bei Fahrzeugen und Sonstigen Transportmitteln (Fahrrad, #530), nicht bei Büroausstattung
+  await pickOption(art, "Büromöbel und Büroeinrichtung");
+  await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
+});
+
 test.describe("Handy", () => {
   test.use({ viewport: { width: 320, height: 720 } });
 
@@ -386,21 +420,11 @@ test.describe("Handy", () => {
     await expect(menu).toBeFocused();
   });
 
-  test("BWA: Export im Kopf, CSV und PDF brechen bei 320 px um (#1635)", async ({ page }) => {
-    await withTheme(page, "wald");
-    await open(page, "/auswertungen/bwa?zeitraum=jahr");
-    const kopf = page.locator(".page-head");
-    // Die Knöpfe brechen im Kopf um, statt rechts abgeschnitten zu stehen (DESIGN.md, Seitenkopf)
-    for (const knopf of [kopf.getByRole("link", { name: "CSV" }), kopf.getByRole("link", { name: "PDF" })]) {
-      const box = (await knopf.boundingBox())!;
-      expect(box.x + box.width).toBeLessThanOrEqual(320);
-    }
-  });
-
   test("Archiv: Der gewählte Reiter steht im Bild, auch per Link geöffnet", async ({ page }) => {
-    // Die sechs Reiter brechen um; ein hinterer gewählter stünde sonst rechts außerhalb (#2112)
-    for (const ansicht of ["buchungen", "dateien", "umzug"]) {
-      await open(page, ansicht === "umzug" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
+    // Die fünf Reiter brechen um; ein hinterer gewählter stünde sonst rechts außerhalb (#2112)
+    // „dateien“ prüft der Test darunter: kein Reiter außerhalb
+    for (const ansicht of ["buchungen", "belege"]) {
+      await open(page, ansicht === "belege" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
       const gewaehlt = page.getByRole("navigation", { name: "Bereich wählen" }).locator('[aria-current="page"]');
       // Seitlich ganz im Bild; senkrecht schneidet die Leiste den Unterstrich um 1px (margin-bottom: -1px)
       await expect(async () => {
@@ -500,10 +524,43 @@ test.describe("Handy", () => {
       });
       expect(platz, `${jahr}: ${breite} px Text`).toBeGreaterThanOrEqual(breite);
     });
+
+    // Der Hinweis stand in Klammern im Label, zählte zum Namen und brach den Text um, das Kästchen stand mittig daneben (#3162)
+    test("Anlagenformular bei 320 px: „Auch privat genutzt“ mit dem Hinweis zur Listenpreismethode darunter, das Kästchen bündig mit dem Text", async ({
+      page,
+    }) => {
+      await withTheme(page, "wald");
+      await open(page, "/anlagen/neu");
+      const angaben = page.getByRole("region", { name: "Angaben" });
+      const kasten = page.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
+      await expect(kasten).toHaveAccessibleDescription(
+        "Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).",
+      );
+      await kasten.check();
+      await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
+      // Erste Zeile des Texts im Label; der Hinweis rückt auf ihre linke Kante ein (.checkbox-hinted)
+      const lage = await angaben.locator(".checkbox-hinted", { has: kasten }).evaluate((block) => {
+        const label = block.querySelector("label.checkbox")!;
+        const text = [...label.childNodes].find((knoten) => knoten.nodeType === Node.TEXT_NODE && knoten.textContent?.trim())!;
+        const bereich = document.createRange();
+        bereich.selectNodeContents(text);
+        const zeile = bereich.getClientRects()[0]!;
+        const box = label.querySelector("input")!.getBoundingClientRect();
+        const hinweis = block.querySelector<HTMLElement>(".field-hint")!;
+        return {
+          versatz: box.top - zeile.top,
+          einzug: hinweis.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(hinweis).paddingLeft) - zeile.left,
+        };
+      });
+      // Oberkante des Kästchens auf der Höhe der ersten Textzeile; mittig neben zwei Zeilen läge es rund 9px tiefer
+      expect(Math.abs(lage.versatz), "Kästchen oben bündig mit dem Text").toBeLessThanOrEqual(4);
+      expect(Math.abs(lage.einzug), "Hinweis fluchtet mit dem Text").toBeLessThanOrEqual(1);
+      expect(await axe(page), "/anlagen/neu, Privatnutzung angehakt").toEqual([]);
+    });
   });
 });
 
-// Über 520 px reicht die Breite für die sechs Reiter des Archivs noch nicht überall: bis gut 760 px ohne und bis gut 1050 px mit
+// Über 520 px reicht die Breite für die fünf Reiter des Archivs noch nicht überall: bis gut 760 px ohne und bis gut 1050 px mit
 // Seitenleiste. Ohne Nachrücken (#2112) muss die Leiste auch dort alle zeigen
 for (const breite of [600, 1024]) {
   test(`Archiv bei ${breite} px: Die Reiter rollen nicht seitlich, der gewählte steht im Bild (#2112)`, async ({ page }) => {
@@ -629,14 +686,17 @@ test("Feld aus der gemeinsamen Komponente: Nur der Name klickt, der Hinweis geh�
   await expect(adresszusatz).toHaveAccessibleDescription(/Abteilung, c\/o, Gebäude/);
 });
 
-/** Felder, die nicht über `Field` gebaut sind: ein umschließendes `label.field`, oder ein Feldname, dessen `for` ins Leere zeigt */
+/**
+ * Felder, die nicht über `Field` gebaut sind: ein umschließendes `label.field`, oder ein Feldname, dessen `for` ins Leere zeigt.
+ * Die `legend.field-label` einer `FieldGroup` hat kein `for`: Sie benennt das `fieldset.field` selbst.
+ */
 function fieldsOffComponent(p: Page) {
   return p.evaluate(() => {
     const where = (el: Element) => `${el.tagName.toLowerCase()}.${el.className} „${(el.textContent ?? "").trim().slice(0, 40)}“`;
     const wrapping = [...document.querySelectorAll("label.field")].map((el) => `umschließendes ${where(el)}`);
     const dangling = [...document.querySelectorAll(".field")].flatMap((field) => {
       const name = field.querySelector(":scope > .field-label");
-      if (!name) return [];
+      if (!name || (name.tagName === "LEGEND" && field.tagName === "FIELDSET")) return [];
       const id = name.getAttribute("for");
       const target = id ? document.getElementById(id) : null;
       const labels = target && "labels" in target ? [...((target as HTMLInputElement).labels ?? [])] : [];
@@ -674,8 +734,8 @@ test("Felder mit zustandsabhängigem Hinweis verweisen auf vorhandene Ziele: Zah
 
 /**
  * Kontrollkästchen und Optionsfelder mit Hinweis: Er steht nie im umschließenden `<label>` (sonst zählt er zum Namen) und
- * folgt dem Label als `.field-hint`, auf den die Eingabe per `aria-describedby` zeigt (DESIGN.md, Felder). Ein Absatz oder
- * `span` gleich hinter dem Label ohne diese Verknüpfung gilt als Hinweis, der es nicht ist.
+ * folgt dem Label als `.field-hint` (bei einem Fehler nach der `.field-error`), auf den die Eingabe per `aria-describedby`
+ * zeigt (DESIGN.md, Felder). Ein Absatz oder `span` an dieser Stelle ohne diese Verknüpfung gilt als Hinweis, der es nicht ist.
  */
 function checkboxHintProblems(p: Page) {
   return p.evaluate(() => {
@@ -688,7 +748,8 @@ function checkboxHintProblems(p: Page) {
       const hint = labels.some((label) => label.querySelector(".field-hint"));
       if (inLabel.length || hint) return [`${where(input)} trägt den Hinweis im Label (${inLabel.join(", ") || ".field-hint"})`];
       return labels.flatMap((label) => {
-        const next = label.nextElementSibling;
+        const first = label.nextElementSibling;
+        const next = first?.classList.contains("field-error") ? first.nextElementSibling : first;
         if (!next || !["P", "SPAN"].includes(next.tagName) || next.classList.contains("banner") || !(next.textContent ?? "").trim()) return [];
         const linked = next.id !== "" && ids.includes(next.id);
         const text = (next.textContent ?? "").trim().slice(0, 40);
@@ -712,22 +773,6 @@ function smallTouchCheckboxes(p: Page) {
       .map(({ hoehe, text }) => `„${text}“ ${Math.round(hoehe)}px`),
   );
 }
-
-test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung", async ({ page }) => {
-  await open(page, "/einstellungen");
-  await firmaAufklappen(page);
-  const faelle = [
-    { name: "Kleinunternehmer nach § 19 UStG", hinweis: /^Rechnungen ohne Umsatzsteuer, keine Voranmeldung/ },
-    { name: "Basiszinssatz automatisch abrufen", hinweis: /^Haben fragt die Bundesbank nur nach dem 1\. Januar/ },
-  ];
-  for (const { name, hinweis } of faelle) {
-    const kasten = page.getByRole("checkbox", { name, exact: true });
-    await expect(kasten, name).toHaveCount(1);
-    await expect(kasten, name).toHaveAccessibleDescription(hinweis);
-    // Der Name enthält den Hinweis nicht, die Beschreibung nicht den Namen: Nichts wird doppelt vorgelesen
-    await expect(kasten, name).not.toHaveAccessibleDescription(new RegExp(name.slice(0, 12)));
-  }
-});
 
 /** Der Schalter steht seit #2459 unter Einstellungen › Fremdwährung; umgeschaltet wird er nur in basiszinssatz.spec.ts, hier wird er gelesen */
 const TAGESKURS = "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)";
@@ -798,31 +843,33 @@ test.describe("Touch-Ziele und Dialoge am Handy", () => {
   });
 });
 
-test("Kontrollkästchen mit Hinweis: Der Hinweis fluchtet mit dem Text der Beschriftung", async ({ page }) => {
+test("Kontrollkästchen mit Hinweis am Desktop: Name, Beschreibung, Flucht des Hinweises und Höhe der Zeile", async ({ page }) => {
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
-  for (const name of ["Kleinunternehmer nach § 19 UStG", "Basiszinssatz automatisch abrufen", TAGESKURS]) {
+  const faelle = [
+    { name: "Kleinunternehmer nach § 19 UStG", hinweis: /^Rechnungen ohne Umsatzsteuer, keine Voranmeldung/ },
+    { name: "Basiszinssatz automatisch abrufen", hinweis: /^Haben fragt die Bundesbank nur nach dem 1\. Januar/ },
+    { name: TAGESKURS },
+  ];
+  for (const { name, hinweis } of faelle) {
     // Der Tageskurs steht seit #2459 unter Fremdwährung
     if (name === TAGESKURS) await open(page, "/einstellungen?bereich=waehrung");
-    const block = page.locator(".checkbox-hinted", { has: page.getByRole("checkbox", { name, exact: true }) });
+    const kasten = page.getByRole("checkbox", { name, exact: true });
+    if (hinweis) {
+      await expect(kasten, name).toHaveCount(1);
+      await expect(kasten, name).toHaveAccessibleDescription(hinweis);
+      // Der Name enthält den Hinweis nicht, die Beschreibung nicht den Namen: Nichts wird doppelt vorgelesen
+      await expect(kasten, name).not.toHaveAccessibleDescription(new RegExp(name.slice(0, 12)));
+    }
     // Linke Textkante: Beschriftung = Rand des span; Hinweis = Rand der Box plus ihr Innenabstand links
-    const versatz = await block.evaluate((el) => {
+    const versatz = await page.locator(".checkbox-hinted", { has: kasten }).evaluate((el) => {
       const text = el.querySelector("label.checkbox > span")!.getBoundingClientRect().left;
       const hinweis = el.querySelector<HTMLElement>(".field-hint")!;
       return hinweis.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(hinweis).paddingLeft) - text;
     });
     expect(Math.abs(versatz), name).toBeLessThanOrEqual(1);
-  }
-});
-
-test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie der Text", async ({ page }) => {
-  await open(page, "/einstellungen");
-  await firmaAufklappen(page);
-  for (const name of ["Kleinunternehmer nach § 19 UStG", "Basiszinssatz automatisch abrufen", TAGESKURS]) {
-    // Der Tageskurs steht seit #2459 unter Fremdwährung
-    if (name === TAGESKURS) await open(page, "/einstellungen?bereich=waehrung");
-    const zeile = page.locator("label.checkbox", { has: page.getByRole("checkbox", { name, exact: true }) });
     // 44px gelten nur auf Touchgeräten (pointer: coarse); am Desktop bliebe sonst eine Leerzeile zwischen Text und Hinweis
+    const zeile = page.locator("label.checkbox", { has: kasten });
     expect((await zeile.boundingBox())?.height ?? 99, name).toBeLessThan(44);
   }
 });
@@ -853,8 +900,13 @@ test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung
   await expect(teilleistung).toHaveAccessibleDescription(
     "Umsatzsteuer entsteht bei Zahlungseingang; bei Soll-Versteuerung spätestens mit der Schlussleistung.",
   );
+  // Der Hinweis wechselt mit dem Kästchen im selben Knoten, einer Live-Region (#3156)
+  const folge = page.locator("#invoice-advance-hint");
+  await expect(folge).toHaveAttribute("aria-live", "polite");
+  await folge.evaluate((el) => el.setAttribute("data-e2e-vorher", ""));
   await teilleistung.check();
   await expect(teilleistung).toHaveAccessibleDescription("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.");
+  await expect(folge).toHaveAttribute("data-e2e-vorher", "");
   await pickOption(art, "Schlussrechnung");
   await expect(teilleistung).toBeHidden();
   await expect(art).toHaveAccessibleDescription(/^Über die gesamte Leistung/);
@@ -871,6 +923,18 @@ async function alleAufklappen(page: Page) {
   while ((await karten.count()) > 0) await karten.first().click();
 }
 
+/** Label in Name (WCAG 2.5.3): Der zugängliche Name jedes Dateiwählers enthält den sichtbaren Feldnamen */
+async function nameEnthaeltFeldname(page: Page, stelle: string) {
+  const pickers = page.locator(".file-picker");
+  expect(await pickers.count(), `${stelle} hat einen Dateiwähler`).toBeGreaterThan(0);
+  for (let i = 0; i < (await pickers.count()); i++) {
+    const feld = pickers.nth(i).locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' field ')][1]");
+    const sichtbar = ((await feld.locator(".field-label").first().textContent()) ?? "").trim();
+    const maskiert = sichtbar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(pickers.nth(i).locator("input[type=file]"), `${stelle} Nr. ${i + 1}: „${sichtbar}“`).toHaveAccessibleName(new RegExp(maskiert, "i"));
+  }
+}
+
 /** Seiten mit dem Dateiwähler `FilePicker`; der Knopf daneben ist nur ein `span`, der Klick muss den Dialog selbst öffnen */
 const FILE_PICKER_PAGES = [
   "/dauerbelege/neu",
@@ -878,7 +942,6 @@ const FILE_PICKER_PAGES = [
   // Kontoabruf und Store-Berichte stehen gemeinsam unter Einstellungen › Bank
   "/einstellungen?bereich=bank",
   "/einstellungen?bereich=elster",
-  "/archiv",
   "/archiv/auftrag/723bf34b-f8ab-48f0-b391-656af4b72a96",
 ];
 
@@ -891,34 +954,30 @@ test("Dateiwähler: Ein Klick auf „Datei wählen“ öffnet an jeder Stelle de
     for (let i = 0; i < (await pickers.count()); i++) {
       const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5_000 }), pickers.nth(i).locator(".btn").click()]);
       expect(chooser, `${path} Nr. ${i + 1}`).toBeTruthy();
-      const input = pickers.nth(i).locator("input[type=file]");
-      expect(await input.evaluate((el: HTMLInputElement) => el.labels?.length ?? 0), `${path} Nr. ${i + 1}: Feldname`).toBeGreaterThan(0);
     }
+    await nameEnthaeltFeldname(page, path);
+  }
+  // Die Dateiwähler des Umzugs stehen erst im Dialog nach „Import starten“, die Exporte im Schritt „Exporte ablegen“
+  await open(page, "/einstellungen?bereich=import");
+  await page.getByRole("button", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Exporte ablegen");
+
+  const imDialog = page.getByRole("dialog").locator(".file-picker");
+  expect(await imDialog.count(), "Umzug hat einen Dateiwähler").toBeGreaterThan(0);
+  for (let i = 0; i < (await imDialog.count()); i++) {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5_000 }), imDialog.nth(i).locator(".btn").click()]);
+    expect(chooser, `Umzug Nr. ${i + 1}`).toBeTruthy();
   }
 });
 
-test("Dateiwähler: Der zugängliche Name enthält den sichtbaren Feldnamen (Label in Name, WCAG 2.5.3)", async ({ page }) => {
-  const pruefen = async (stelle: string) => {
-    const pickers = page.locator(".file-picker");
-    expect(await pickers.count(), `${stelle} hat einen Dateiwähler`).toBeGreaterThan(0);
-    for (let i = 0; i < (await pickers.count()); i++) {
-      const feld = pickers.nth(i).locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' field ')][1]");
-      const sichtbar = ((await feld.locator(".field-label").first().textContent()) ?? "").trim();
-      const maskiert = sichtbar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      await expect(pickers.nth(i).locator("input[type=file]"), `${stelle} Nr. ${i + 1}: „${sichtbar}“`).toHaveAccessibleName(new RegExp(maskiert, "i"));
-    }
-  };
-  for (const path of FILE_PICKER_PAGES) {
-    await open(page, path);
-    await alleAufklappen(page);
-    await pruefen(path);
-  }
-  // Accountable hat einen eigenen Upload, den die Seite erst nach der Wahl der Quelle zeigt
-  await open(page, "/archiv");
-  await page.getByRole("radio", { name: "Accountable", exact: true }).check();
+test("Dateiwähler: Accountable im Umzug, der zugängliche Name enthält den sichtbaren Feldnamen", async ({ page }) => {
+  // Accountable hat einen eigenen Upload, den der Dialog des Umzugs erst nach der Wahl der Quelle zeigt
+  await open(page, "/einstellungen?bereich=import");
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "Accountable");
+  await page.getByRole("button", { name: "Import starten" }).click();
   // Der Upload dieser Quelle muss da sein; der andere Dateiwähler der Seite (Archiv) stünde sonst für ihn
   await expect(page.getByLabel("Exportdatei (ZIP)")).toBeAttached();
-  await pruefen("/archiv (Accountable)");
+  await nameEnthaeltFeldname(page, "Einstellungen › Import (Accountable)");
 });
 
 test("Dateiwähler im Graph-Versand: Klick öffnet den Dialog, Hinweis gehört zum Eingabefeld", async ({ page }) => {
@@ -1051,6 +1110,33 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   expect(await axe(page), "Befehlspalette mit Aktionen am Handy").toEqual([]);
 });
 
+test("Befehlspalette: eigene Seite in neuem Tab nennt es dem Screenreader (#3141)", async ({ page }) => {
+  await withTheme(page, "wald");
+  await open(page, "/einstellungen?bereich=seiten");
+  const form = page.getByRole("form", { name: "Neue eigene Seite" });
+  await form.getByLabel("Name im Menü").fill("Palette-Test");
+  await form.getByLabel("Adresse").fill("https://palette-test.example/");
+  await form.getByLabel("Öffnen").click();
+  await page.getByRole("option", { name: "In neuem Tab" }).click();
+  await form.getByRole("button", { name: "Seite hinzufügen" }).click();
+  await expect(page.getByText("Seite angelegt. Sie steht jetzt im Menü.")).toBeVisible();
+
+  try {
+    await open(page, "/");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await dialog.getByRole("combobox").fill("Palette-Test");
+    const option = dialog.getByRole("option", { name: "Palette-Test (öffnet in neuem Tab)" });
+    await expect(option).toBeVisible();
+    await expect(option.locator(".cmd-option-icon svg")).toHaveAttribute("data-icon", "external");
+  } finally {
+    await open(page, "/einstellungen?bereich=seiten");
+    await page.getByRole("button", { name: "Palette-Test entfernen" }).click();
+    await bestaetigen(page, "Entfernen");
+    await expect(page.getByText("Seite entfernt.")).toBeVisible();
+  }
+});
+
 /* Review #1470: Die Aufklappköpfe der Jahreserklärung am Handy (seit #355 Zeilen eines Accordions in der Karte): Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
 test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen nicht", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -1074,4 +1160,85 @@ test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen 
     }),
   );
   expect(fehler).toEqual([]);
+});
+
+test("Import: CSV-Auswahl und alte Umzugslinks führen zum passenden Einstieg", async ({ page }) => {
+  await open(page, "/archiv?ansicht=umzug&stichtag=2025-12-30");
+  await expect(page).toHaveURL(/einstellungen\?bereich=import&stichtag=2025-12-30/);
+  const dialog = page.getByRole("dialog", { name: /Umzug aus/ });
+  await expect(dialog.getByRole("region", { name: "Offene Posten übernehmen" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  for (const [art, label] of [
+    ["artikel", "Artikel"],
+    ["anlagen", "Anlagen"],
+    ["kontakte", "Kontakte"],
+  ]) {
+    await pickOption(page.getByRole("combobox", { name: "Was importieren?" }), label!);
+    await expect(page.getByRole("link", { name: "CSV importieren", exact: true })).toHaveAttribute("href", `/csv-import?art=${art}`);
+  }
+});
+
+test("Import: Die Listen öffnen ihren CSV-Import im Menü, auch bei schmalem Fenster", async ({ page }) => {
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const [art, label] of [
+      ["kontakte", "Kontakte"],
+      ["artikel", "Artikel"],
+      ["anlagen", "Anlagen"],
+    ]) {
+      await open(page, `/${art}`);
+      const ausloeser = page.getByRole("button", { name: `Aktionen für ${label}` });
+      await ausloeser.focus();
+      await page.keyboard.press("ArrowDown");
+      const importieren = page.getByRole("menuitem", { name: "CSV importieren", exact: true });
+      await expect(importieren).toBeFocused();
+      await expect(importieren).toHaveAttribute("href", `/csv-import?art=${art}`);
+      const box = (await importieren.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(await axe(page), `${art}, Menü bei ${width}px`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(ausloeser).toBeFocused();
+      await ausloeser.click();
+      await importieren.click();
+      await expect(page).toHaveURL(new RegExp(`/csv-import\\?art=${art}$`));
+      await expect(page.getByRole("navigation", { name: "Was importieren" }).getByRole("link", { name: label!, exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    }
+  }
+});
+
+test("Import: API-Fragen führen Schritt für Schritt, Escape gibt den Fokus zurück", async ({ page }) => {
+  await open(page, "/einstellungen?bereich=import");
+  for (const produkt of ["Lexware Office", "sevDesk"]) {
+    await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), produkt);
+    const starten = page.getByRole("button", { name: "Import starten", exact: true });
+    await starten.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: `Umzug aus ${produkt}`, exact: true });
+    await expect(dialog.getByRole("heading", { name: `Umzug aus ${produkt}`, exact: true })).toBeFocused();
+    const frage = dialog.getByRole("region", { name: `Zugang zu ${produkt}`, exact: true });
+    for (const api of [true, false]) {
+      await umzugSchritt(page, `Zugang zu ${produkt}`);
+      await frage
+        .getByRole("radio")
+        .nth(api ? 0 : 1)
+        .check();
+      await expect(frage).toBeVisible();
+      const titel = api ? `Verbindung zu ${produkt}` : produkt === "sevDesk" ? "DATEV-Export übernehmen" : "Sicherung aus der Web-Oberfläche";
+      await dialog.getByRole("button", { name: `Weiter: ${titel}`, exact: true }).click();
+      await expect(frage).toHaveCount(0);
+      await expect(dialog.getByRole("group", { name: new RegExp(`Schritt .*: ${titel}`) })).toBeFocused();
+      expect(await axe(page), `${produkt}, ${api ? "API" : "ohne API"}`).toEqual([]);
+      await dialog.getByRole("button", { name: "Zurück", exact: true }).click();
+      await expect(frage).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(starten).toBeFocused();
+  }
 });

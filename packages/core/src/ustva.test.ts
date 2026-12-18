@@ -8,6 +8,7 @@ describe("computeUstva", () => {
       tax81: 55_100,
       kz86: 0,
       tax86: 0,
+      kz87: 0,
       kz21: 0,
       kz45: 0,
       kz60: 0,
@@ -28,6 +29,7 @@ describe("computeUstva", () => {
       kz62: 0,
       kz50: 0,
       kz39: 0,
+      kz64: 0,
       kz83: 37_745,
     });
   });
@@ -48,6 +50,13 @@ describe("computeUstva", () => {
     expect(result).toMatchObject({ kz81: -10_000, tax81: -1_900, kz21: 500_000, kz45: 120_000, kz48: -3_000, kz83: -1_900 });
   });
 
+  // § 12 Abs. 3 UStG (#3407): Bemessungsgrundlage in vollen Euro, ohne Steuer
+  it("Umsätze zu 0 % (Kz 87) in vollen Euro, ohne Wirkung auf Kz 83; fehlt die Kennzahl, ist sie 0", () => {
+    expect(computeUstva({ kz81: 10_000, kz86: 0, kz87: 1_450_099, kz66: 0 })).toMatchObject({ kz87: 1_450_000, kz83: 1_900 });
+    expect(computeUstva({ kz81: 0, kz86: 0, kz87: -20_050, kz66: 0 }).kz87).toBe(-20_000);
+    expect(computeUstva({ kz81: 0, kz86: 0, kz66: 0 }).kz87).toBe(0);
+  });
+
   it("Erstattung ergibt negatives Kz 83", () => {
     expect(computeUstva({ kz81: 0, kz86: 0, kz66: 12_000 }).kz83).toBe(-12_000);
   });
@@ -57,6 +66,27 @@ describe("computeUstva", () => {
     expect(result).toMatchObject({ kz46: 10_000, kz47: 1_910, kz84: 20_000, kz85: 3_800, kz67: 5_710, kz83: 0 });
     // Ohne Vorsteuerabzug (Kleinunternehmer) bleibt die Steuer als Zahllast
     expect(computeUstva({ kz81: 0, kz86: 0, kz66: 0, kz46: 10_000, kz47: 1_900 }).kz83).toBe(1_900);
+  });
+});
+
+// #3144: Kz 64 rechnet Haben nicht, sie kommt nur von Hand. Zurückzuzahlende Beträge stehen mit Minuszeichen
+// (Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44)
+describe("Berichtigung des Vorsteuerabzugs nach § 15a UStG (Kz 64)", () => {
+  it("nachträglich abziehbar (positiv) mindert Kz 83 wie Vorsteuer, centgenau", () => {
+    expect(computeUstva({ kz81: 100_000, kz86: 0, kz66: 1_900, kz64: 152_037 })).toMatchObject({ kz64: 152_037, kz83: 19_000 - 1_900 - 152_037 });
+  });
+
+  it("zurückzuzahlen (negativ) erhöht Kz 83", () => {
+    expect(computeUstva({ kz81: 100_000, kz86: 0, kz66: 1_900, kz64: -50_001 })).toMatchObject({ kz64: -50_001, kz83: 19_000 - 1_900 + 50_001 });
+  });
+
+  it("leer an Anmeldungen von vor #3144 zählt wie 0", () => {
+    expect(computeUstva({ kz81: 100_000, kz86: 0, kz66: 1_900, kz64: null })).toMatchObject({ kz64: 0, kz83: 17_100 });
+    expect(gemeldeteKennzahlen({ kz81: 100_000, kz86: 0, kz66: 1_900, kz64: null, kz83: 17_100 }).kz64).toBe(0);
+  });
+
+  it("Kz 83 aus der gebuchten Steuer zieht Kz 64 genauso ab", () => {
+    expect(kz83WieGebucht({ kz81: 100_000, kz86: 0, tax81: 19_000, tax86: 0, kz66: 1_900, kz64: 10_000 })).toBe(7_100);
   });
 });
 

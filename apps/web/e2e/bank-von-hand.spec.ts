@@ -2,19 +2,25 @@ import { expect, type Page, test } from "@playwright/test";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
+import { pickOption } from "./pick-option.ts";
+import { testClient } from "../src/server/test-db-client.ts";
 
 /**
  * Umsätze von Hand (#1867): Auf einem Bankkonto ohne Abruf einen Umsatz eintragen, die Fundstelle nachtragen und ihn
  * stornieren. Vor dem letzten importierten Tag lehnt Haben den Eintrag ab: Ein Konto bekommt Umsätze aus einer Quelle.
- * Danach „Zahlung von Hand eintragen“ an Rechnung und Beleg: vorbelegt, eingetragen und gleich zugeordnet.
+ * Danach „Zahlung von Hand eintragen“ an Rechnung und Beleg: vorbelegt, eingetragen und gleich zugeordnet, zuletzt dasselbe
+ * auf einem Zahlungsdienstleister ohne Abruf (#2914).
  */
 
 const DURCHLAUF = "bank-von-hand";
 
 type Posten = { rechnung: string; nummer: string; beleg: string };
 
-/** Ein importierter Umsatz vom 02.10.2026, von Hand geht es danach weiter; dazu Rechnung und Beleg, beide offen */
-async function kontoAnlegen(): Promise<{ kontoId: string; posten: Posten }> {
+/**
+ * Ein importierter Umsatz vom 02.10.2026, von Hand geht es danach weiter; dazu Rechnung und Beleg, beide offen, und ein Konto
+ * „Anderer Zahlungsdienstleister“ ohne Abruf und ohne Quelle (#2914)
+ */
+async function kontoAnlegen(): Promise<{ kontoId: string; dienstleisterId: string; posten: Posten }> {
   const url = databaseUrlFuer(DURCHLAUF);
   if (!new URL(url).pathname.endsWith("bank_von_hand_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
   Object.assign(process.env, {
@@ -31,7 +37,8 @@ async function kontoAnlegen(): Promise<{ kontoId: string; posten: Posten }> {
     const zeile = ["02.10.26", "02.10.26", "Gebucht", "Erika Beispiel", "Mustermann IT", "Rechnung 2026-041", "Eingang", "", "238,00", "", "", ""];
     const bytes = new TextEncoder().encode(`﻿${kopf}${zeile.map((c) => `"${c}"`).join(";")}\n`);
     const { accountId } = await bank.importStatement("system:bank-von-hand-e2e", { bytes, filename: "auszug-oktober.csv" }, null);
-    return { kontoId: accountId, posten: await postenAnlegen() };
+    const dienstleister = await bank.createProviderAccount("system:bank-von-hand-e2e", { name: "Broker Provisionen", provider: "sonstige" });
+    return { kontoId: accountId, dienstleisterId: dienstleister.id, posten: await postenAnlegen() };
   } finally {
     await closeDatabase();
   }
@@ -75,10 +82,10 @@ async function postenAnlegen(): Promise<Posten> {
     invoiceNumber: "L-4711",
     documentDate: "2026-10-03",
     dueDate: null,
-    category: "software",
     payment: "bank",
     note: "",
     amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    positions: [{ category: "software", taxRate: 1900, net: 10_000 }],
   });
   await documents.bookDocument(actor, beleg);
   return { rechnung: rechnung.id, nummer: rechnung.number ?? "", beleg };
@@ -86,7 +93,7 @@ async function postenAnlegen(): Promise<Posten> {
 
 test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({ page }) => {
   await einrichten(page);
-  const { kontoId, posten } = await kontoAnlegen();
+  const { kontoId, dienstleisterId, posten } = await kontoAnlegen();
   await gehe(page, `/bank?konto=${kontoId}`);
   const umsaetze = page.getByRole("region", { name: "Umsätze", exact: true });
   const dialog = page.getByRole("dialog", { name: /Umsatz eintragen/ });
@@ -99,10 +106,7 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   };
 
   // Auch im Menü der Karte
-  await page
-    .getByRole("button", { name: /^Aktionen für / })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
   await expect(page.getByRole("menuitem", { name: "Umsatz eintragen …" })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -199,7 +203,118 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
 
   await test.step("Anfangsbestand (#2735): ohne Salden im Auszug rechnet Haben den Saldo aus ihm und den Umsätzen", () =>
     anfangsbestandEintragen(page, kontoId));
+
+  await test.step("Zahlungsdienstleister ohne Abruf (#2914): eintragen mit Fundstelle beim Anbieter", async () =>
+    dienstleisterEintragen(page, dienstleisterId));
+  await test.step("Kostenstellen des Kontos im Bankabgleich je Teil ändern (#2521)", () => kostenstellenBuchen(page, kontoId));
 });
+
+/** Gegenrechnung: Eingang 25,00 und Ausgang 4,50 ergeben ohne Anfangsbestand 20,50 auf der Karte des Dienstleisters */
+async function dienstleisterEintragen(page: Page, kontoId: string) {
+  await gehe(page, `/bank?konto=${kontoId}`);
+  await page.getByRole("button", { name: "Aktionen für Broker Provisionen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Umsatz eintragen …" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const umsaetze = page.getByRole("region", { name: "Umsätze", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Umsatz eintragen: Broker Provisionen" });
+  for (const [richtung, betrag, zweck] of [
+    ["Eingang (Geld kommt an)", "25,00", "Provision Oktober"],
+    ["Ausgang (Geld geht ab)", "4,50", "Kontogebühr Oktober"],
+  ] as const) {
+    await umsaetze.getByRole("button", { name: "Umsatz eintragen" }).click();
+    await expect(dialog).toContainText("Die Kontoübersicht oder Abrechnung des Anbieters bleibt der Beleg");
+    await dialog.getByLabel(richtung).check();
+    await dialog.getByLabel("Buchungstag").fill("2026-10-06");
+    await dialog.getByLabel("Betrag in €").fill(betrag);
+    await dialog.getByLabel("Gegenpartei", { exact: true }).fill("Beispiel Broker AG");
+    await dialog.getByLabel("Verwendungszweck").fill(zweck);
+    await dialog.getByLabel("Fundstelle in der Kontoübersicht des Anbieters").fill("Abrechnung 10/2026, Zeile 2");
+    await dialog.getByRole("button", { name: "Eintragen" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await expect(umsaetze.locator(".tx-row", { hasText: "Provision Oktober" })).toContainText("von Hand · Provision Oktober");
+  const zuordnung = page.getByRole("complementary", { name: "Zuordnung" });
+  // Der zweite Umsatz ist erst mit der Antwort des Servers gewählt: Bis dahin steht die Zuordnung noch auf dem ersten, der
+  // dieselbe Fundstelle trägt, und „Fundstelle ändern“ öffnet dessen Formular, das beim Wechsel auf den neuen verschwindet
+  await expect(zuordnung).toContainText("Kontogebühr Oktober");
+  await expect(zuordnung).toContainText("Fundstelle: Abrechnung 10/2026, Zeile 2");
+  await zuordnung.getByRole("button", { name: "Fundstelle ändern" }).click();
+  await expect(zuordnung.getByLabel("Fundstelle in der Kontoübersicht des Anbieters")).toHaveValue("Abrechnung 10/2026, Zeile 2");
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Broker Provisionen/ })).toContainText("20,50");
+}
+
+async function kostenstellenBuchen(page: Page, kontoId: string) {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-bank-kost', true)`;
+      await tx`insert into cost_centers (dimension, code, name, created_by)
+        values ('kost1', 'PROJEKT', 'Projekt Nord', 'e2e-bank-kost'),
+          ('kost2', 'NORD', 'Standort Nord', 'e2e-bank-kost'),
+          ('kost1', 'NEU', 'Neue Kontovorgabe', 'e2e-bank-kost')`;
+    });
+    await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
+    await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
+    await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+    await expect(dialog.getByRole("combobox", { name: "KOST1 für Direktbuchungen" })).toHaveAttribute("aria-haspopup", "listbox");
+    await pickOption(dialog.getByLabel("KOST1 für Direktbuchungen", { exact: true }), "PROJEKT Projekt Nord");
+    await pickOption(dialog.getByLabel("KOST2 für Direktbuchungen", { exact: true }), "NORD Standort Nord");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+
+    await page
+      .getByRole("link", { name: /Erika Beispiel/ })
+      .first()
+      .click();
+    const panel = page.getByRole("complementary", { name: "Zuordnung" });
+    const direkt = panel.getByRole("button", { name: "Direkt buchen", exact: true });
+    if (await direkt.isVisible()) await direkt.click();
+    await panel.getByLabel("Buchen als").selectOption("kategorie");
+    await expect(panel.getByLabel("KOST1", { exact: true })).toHaveText("PROJEKT Projekt Nord");
+    await expect(panel.getByLabel("KOST2", { exact: true })).toHaveText("NORD Standort Nord");
+    await panel.getByRole("button", { name: "Aufteilen", exact: true }).click();
+    const teile = panel.locator(".split-row");
+    for (const [index, betrag] of ["119,00", "119,00"].entries()) {
+      const teil = teile.nth(index);
+      await teil.getByLabel(`Teil ${index + 1}`, { exact: true }).selectOption("kategorie");
+      await teil.getByLabel("Betrag", { exact: true }).fill(betrag);
+      await expect(teil.getByLabel("KOST1", { exact: true })).toHaveText("PROJEKT Projekt Nord");
+    }
+    await pickOption(teile.nth(1).getByLabel("KOST2", { exact: true }), "Ohne Kostenstelle");
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-bank-kost-zweiter-tab', true)`;
+      await tx`update bank_accounts set default_kost1_id = (select id from cost_centers where code = 'NEU') where id = ${kontoId}`;
+    });
+    await panel.getByRole("button", { name: "Aufteilen und buchen" }).click();
+    await expect(panel.getByRole("button", { name: "Aufteilen und buchen" })).toBeHidden();
+    const zuordnungen = await sql`select kost1, kost2 from journal_lines where kost1 = 'PROJEKT' order by kost2 nulls last`;
+    // Je Teil die Erlöszeile mit KOST1 und KOST2 der Wahl, dazu die Umsatzsteuerzeile mit der KOST1 des Erlöses, ohne KOST2 (#484)
+    expect(zuordnungen).toEqual([
+      { kost1: "PROJEKT", kost2: "NORD" },
+      { kost1: "PROJEKT", kost2: null },
+      { kost1: "PROJEKT", kost2: null },
+      { kost1: "PROJEKT", kost2: null },
+    ]);
+
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-bank-kost', true)`;
+      await tx`update cost_centers set archived_at = now() where dimension = 'kost2' and code = 'NORD'`;
+    });
+    await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
+    await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
+    await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+    const archiviert = dialog.getByRole("combobox", { name: "KOST2 für Direktbuchungen", exact: true });
+    await expect(archiviert).toHaveText("NORD Standort Nord (archiviert)");
+    await pickOption(archiviert, "Ohne Kostenstelle");
+    await expect(archiviert).toBeFocused();
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await sql`select default_kost2_id from bank_accounts where id = ${kontoId}`).toEqual([{ default_kost2_id: null }]);
+  } finally {
+    await sql.end();
+  }
+}
 
 /**
  * Gegenrechnung: Import +238,00, von Hand −49,90 und das Storno +49,90, die Zahlung der Rechnung +238,00 und des Belegs

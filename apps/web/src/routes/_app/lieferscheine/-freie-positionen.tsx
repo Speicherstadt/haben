@@ -1,153 +1,195 @@
-import { formatQuantity, ITEM_NUMBER_MAX, LINE_DESCRIPTION_MAX, LINE_DETAIL_MAX, parseQuantity, UNITS } from "@haben/core";
-import { ArticleCombobox, type ArticleOption } from "../../../components/ArticleCombobox.tsx";
-import { Field } from "../../../components/Field.tsx";
-import { FormattedTextarea } from "../../../components/FormattedTextarea.tsx";
-import { Icon } from "../../../components/Icon.tsx";
+import { formatQuantity, LINE_DESCRIPTION_MAX, parseQuantity } from "@haben/core";
+import type { ReactNode } from "react";
+import { AddButton } from "../../../components/AddButton.tsx";
+import type { ArticleOption } from "../../../components/ArticleCombobox.tsx";
+import { EINZEILIG_AB, usePositionenBreite } from "../../../components/InvoiceEditorLines.tsx";
+import { LineDetailField } from "../../../components/LineDescription.tsx";
+import { AddLineButton, ItemNumberField, LineNameField, QuantityUnitField } from "../../../components/LineFields.tsx";
+import { LineActions, LineHeader } from "../../../components/LineHeader.tsx";
+import { duplizierenAktionen, lineLayoutActions } from "../../../components/LineLayout.tsx";
+import { LineRows } from "../../../components/LineRows.tsx";
+import { bezeichnungFehler, mengeFehler, newLineKey } from "../../../lib/editor-lines.ts";
+import { duplizierePosition } from "../../../lib/positionszeilen.ts";
 
 /*
- * Positionen des freien Lieferscheins (#390): Bezeichnung frei oder aus den Artikeln, Menge, Einheit, Artikelnummer und
- * Beschreibung, ohne Preise. Ein Artikel füllt Bezeichnung, Beschreibung, Einheit und Artikelnummer.
+ * Positionen des freien Lieferscheins (#390) mit den Bausteinen des Rechnungseditors (#3119, DESIGN.md, Positionen im
+ * Editor): Linie mit Griff und Nummer, ⋯ und Mülleimer, Art.-Nr., Bezeichnung frei oder aus den Artikeln, Beschreibung,
+ * Menge mit Einheit, ohne Preise. Ein Artikel füllt Bezeichnung, Beschreibung, Einheit und Artikelnummer. Überschriften
+ * gliedern wie auf der Rechnung; eine Zwischensumme gibt es ohne Preise nicht, die aus einer Rechnung bleibt unsichtbar an
+ * ihrer Position und wandert mit ihr.
  */
 
-export interface FreieZeile {
-  key: string;
+export interface FreeLine {
+  key: number;
   description: string;
   detail: string;
   itemNumber: string;
   quantity: string;
   unit: string;
+  /** Überschrift über der Position; null ohne */
+  heading: string | null;
+  /**
+   * Zwischensumme aus der Rechnung: Sie endet die Gruppe auch im Editor, damit beim Verschieben keine Position über sie
+   * hinweg mitwandert, steht aber ohne Preise nicht da (styles.css, `.positionen-lieferschein`) und wird unverändert gespeichert
+   */
+  subtotalAfter: boolean;
 }
 
-export const freieZeile = (line?: { description?: string; detail?: string; itemNumber?: string; quantity: number; unit?: string }): FreieZeile => ({
-  key: crypto.randomUUID(),
+export const freeLine = (line?: {
+  description?: string;
+  detail?: string;
+  itemNumber?: string;
+  quantity: number;
+  unit?: string;
+  heading?: string;
+  subtotalAfter?: boolean;
+}): FreeLine => ({
+  key: newLineKey(),
   description: line?.description ?? "",
   detail: line?.detail ?? "",
   itemNumber: line?.itemNumber ?? "",
   quantity: formatQuantity(line?.quantity ?? 1_000),
   unit: line?.unit || "Stk.",
+  heading: line?.heading ? line.heading : null,
+  subtotalAfter: line?.subtotalAfter ?? false,
 });
 
-/** Fehler je Position wie der Server sie prüft: Bezeichnung und eine Menge als Zahl */
-export function freieZeilenFehler(lines: FreieZeile[]) {
+/** Höchstens so viele Positionen nimmt der Server an (freeDeliveryNoteDraftSchema) */
+const MAX_LINES = 500;
+
+/**
+ * Fehler je Position mit den Prüfungen des Rechnungseditors: Bezeichnung und eine Menge über 0; eine Position ohne Menge
+ * stünde nicht auf dem Lieferschein
+ */
+export function freeLineErrors(lines: FreeLine[]) {
   return Object.fromEntries(
     lines.flatMap((line, i) => [
-      [`b${i}`, line.description.trim() ? null : "Trag ein, was geliefert wird."],
-      [`m${i}`, parseQuantity(line.quantity) === null ? "Menge als Zahl, etwa 2 oder 0,5." : null],
+      [`b${i}`, bezeichnungFehler(line.description)],
+      [`m${i}`, mengeFehler(line.quantity)],
     ]),
   ) as Record<`b${number}` | `m${number}`, string | null>;
 }
 
-/** Was der Entwurf speichert */
-export const freieZeilenInput = (lines: FreieZeile[]) =>
+/** Was der Entwurf speichert; eine leere Überschrift fällt weg wie in der Rechnung */
+export const freeLinesInput = (lines: FreeLine[]) =>
   lines.map((line) => ({
     description: line.description.trim(),
     detail: line.detail.trim(),
     itemNumber: line.itemNumber.trim(),
     quantity: parseQuantity(line.quantity) ?? 0,
     unit: line.unit,
+    ...(line.heading?.trim() ? { heading: line.heading.trim() } : {}),
+    ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
   }));
 
-const einheiten = (units: readonly string[], aktuell: string) => [...new Set([...Object.keys(UNITS), ...units, aktuell])];
-
-export function FreiePositionen({
-  lines,
-  setLines,
-  units,
-  articles,
-  error,
-}: {
-  lines: FreieZeile[];
-  setLines: (update: (prev: FreieZeile[]) => FreieZeile[]) => void;
+type Props = {
+  lines: FreeLine[];
+  setLines: (update: (prev: FreeLine[]) => FreeLine[]) => void;
   units: readonly string[];
   articles: ArticleOption[];
   error: (key: `b${number}` | `m${number}`) => string | undefined;
-}) {
-  const update = (key: string, patch: Partial<FreieZeile>) => setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
-  const ausArtikel = (key: string, a: ArticleOption) =>
-    update(key, { description: a.description, detail: a.detail, itemNumber: a.number, unit: a.unit || "Stk." });
+};
+
+export function FreeLines(props: Props) {
+  const { lines, setLines } = props;
+  const frame = usePositionenBreite(EINZEILIG_AB);
+  const update = (key: number, patch: Partial<FreeLine>) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const full = lines.length >= MAX_LINES;
   return (
-    <section className="stack" aria-labelledby="freie-positionen">
-      <h2 id="freie-positionen" style={{ margin: 0 }}>
-        Positionen
-      </h2>
-      {lines.length === 0 && (
+    <div className="positionen-beleg-rahmen positionen-lieferschein" ref={frame.ref} data-breite={frame.step}>
+      <LineRows
+        lines={lines}
+        setLines={setLines}
+        nummern={lines.map((_, i) => String(i + 1))}
+        grouped={false}
+        subtotals={[]}
+        updateHeading={(key, heading) => update(key, { heading })}
+        removeLayout={(key, was) => update(key, was === "ueberschrift" ? { heading: null } : { subtotalAfter: false })}
+        renderLine={(line, index, handle) => (
+          <FreeLineRow
+            key={line.key}
+            {...props}
+            line={line}
+            index={index}
+            handle={handle}
+            update={(patch) => update(line.key, patch)}
+            duplicate={() => setLines((prev) => duplizierePosition(prev, line.key, newLineKey(), MAX_LINES))}
+            anzahl={lines.length}
+            remove={lines.length > 1 ? () => setLines((prev) => prev.filter((l) => l.key !== line.key)) : null}
+          />
+        )}
+      />
+      {/* Linie darüber schließt die letzte Position ab: Die Knöpfe gehören zur Liste, nicht zu ihr (#355) */}
+      {full ? (
         <p className="small muted" style={{ margin: 0 }}>
-          Noch keine Position. Trag ein, was du lieferst, frei oder aus den Artikeln.
+          Höchstens {MAX_LINES} Positionen.
         </p>
+      ) : (
+        <div className="actions positionen-aktionen">
+          <AddLineButton onClick={() => setLines((prev) => [...prev, freeLine()])} />
+          <AddButton
+            name="Position mit Überschrift hinzufügen"
+            onClick={() => setLines((prev) => [...prev, { ...freeLine(), heading: "" }])}
+            fokus={() => [...document.querySelectorAll<HTMLElement>("input.line-heading")].at(-1)}
+          >
+            Überschrift
+          </AddButton>
+        </div>
       )}
-      {lines.map((line, i) => (
-        <fieldset key={line.key} className="fieldset-plain">
-          <legend>Position {i + 1}</legend>
-          <div className="form-grid">
-            <Field label="Bezeichnung" error={error(`b${i}`)} style={{ gridColumn: "1 / -1" }}>
-              {(control) => (
-                <ArticleCombobox
-                  id={control.id}
-                  placeholder="etwa Messgerät (Leihgerät)"
-                  value={line.description}
-                  articles={articles}
-                  invalid={control["aria-invalid"] === true}
-                  describedBy={control["aria-describedby"]}
-                  onInput={(description) => update(line.key, { description: description.slice(0, LINE_DESCRIPTION_MAX) })}
-                  onPick={(a) => ausArtikel(line.key, a)}
-                />
-              )}
-            </Field>
-            <div className="form-row cols-3" style={{ gridColumn: "1 / -1" }}>
-              <Field label="Menge" error={error(`m${i}`)}>
-                {(control) => <input {...control} inputMode="decimal" value={line.quantity} onChange={(e) => update(line.key, { quantity: e.target.value })} />}
-              </Field>
-              <Field label="Einheit">
-                {(control) => (
-                  <select {...control} value={line.unit} onChange={(e) => update(line.key, { unit: e.target.value })}>
-                    {einheiten(units, line.unit).map((unit) => (
-                      <option key={unit}>{unit}</option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-              <Field label="Artikelnr. (optional)">
-                {(control) => (
-                  <input
-                    {...control}
-                    maxLength={ITEM_NUMBER_MAX}
-                    autoComplete="off"
-                    value={line.itemNumber}
-                    onChange={(e) => update(line.key, { itemNumber: e.target.value })}
-                  />
-                )}
-              </Field>
-            </div>
-            <Field label="Beschreibung (optional)" hint="etwa Seriennummer oder Rückgabe bis …" style={{ gridColumn: "1 / -1" }}>
-              {(control) => (
-                <FormattedTextarea
-                  {...control}
-                  className="line-detail"
-                  rows={Math.min(6, Math.max(2, line.detail.split("\n").length))}
-                  maxLength={LINE_DETAIL_MAX}
-                  value={line.detail}
-                  onChange={(e) => update(line.key, { detail: e.target.value })}
-                />
-              )}
-            </Field>
-            <div className="actions" style={{ gridColumn: "1 / -1" }}>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm btn-danger"
-                aria-label={`Position ${i + 1} entfernen`}
-                onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-              >
-                <Icon name="trash" size={16} /> Entfernen
-              </button>
-            </div>
+    </div>
+  );
+}
+
+function FreeLineRow(
+  props: Props & {
+    line: FreeLine;
+    index: number;
+    handle: ReactNode;
+    update: (patch: Partial<FreeLine>) => void;
+    duplicate: () => void;
+    anzahl: number;
+    remove: (() => void) | null;
+  },
+) {
+  const { line, index, update, units, articles, error } = props;
+  const number = String(index + 1);
+  // Nur „Duplizieren“ und „Überschrift darüber einfügen“: Zwischensumme und Preis gibt es auf dem Lieferschein nicht
+  const menu = [
+    ...duplizierenAktionen(props.anzahl, props.duplicate, MAX_LINES),
+    ...lineLayoutActions({ ...line, hidePrice: false }, update).filter((item) => item.key === "ueberschrift"),
+  ];
+  return (
+    <div className="line-row with-discount" data-line-key={line.key}>
+      <LineHeader griff={props.handle} nummer={number} pos aktionen={<LineActions art="Position" nummer={number} menue={menu} entfernen={props.remove} />} />
+      <div className="line-main">
+        <div className="line-title">
+          <ItemNumberField cell lineNumber={number} value={line.itemNumber} onChange={(itemNumber) => update({ itemNumber })} />
+          <LineNameField
+            cell
+            lineNumber={number}
+            value={line.description}
+            error={error(`b${index}`)}
+            articles={articles}
+            onInput={(description) => update({ description: description.slice(0, LINE_DESCRIPTION_MAX) })}
+            onPick={(a) => update({ description: a.description, detail: a.detail, itemNumber: a.number, unit: a.unit || "Stk." })}
+          />
+          <div className="line-unter-name">
+            <LineDetailField lineNumber={number} value={line.detail} onChange={(detail) => update({ detail })} />
           </div>
-        </fieldset>
-      ))}
-      <div className="actions">
-        <button type="button" className="btn btn-dashed" onClick={() => setLines((prev) => [...prev, freieZeile()])}>
-          <Icon name="plus" size={16} /> Position hinzufügen
-        </button>
+        </div>
       </div>
-    </section>
+      <div className="line-zahlen line-zahlen-menge">
+        <QuantityUnitField
+          cell
+          lineNumber={number}
+          quantity={line.quantity}
+          unit={line.unit}
+          units={units}
+          error={error(`m${index}`)}
+          onQuantity={(quantity) => update({ quantity })}
+          onUnit={(unit) => update({ unit })}
+        />
+      </div>
+    </div>
   );
 }

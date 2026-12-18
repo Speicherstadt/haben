@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { lieferscheinZurRechnung } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseEInvoiceXml } from "@haben/dokumente";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
 
@@ -28,7 +30,6 @@ describe.skipIf(!testDatabaseUrl)("Positionen gliedern (Postgres, #2084)", () =>
   let invoices: typeof import("./index.ts");
   let quotes: typeof import("./quotes.ts");
   let recurring: typeof import("./recurring.ts");
-  let orderDocuments: typeof import("./order-documents.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let sql: postgres.Sql;
   let contactId: string;
@@ -39,7 +40,6 @@ describe.skipIf(!testDatabaseUrl)("Positionen gliedern (Postgres, #2084)", () =>
     invoices = await import("./index.ts");
     quotes = await import("./quotes.ts");
     recurring = await import("./recurring.ts");
-    orderDocuments = await import("./order-documents.ts");
     contacts = await import("../stammdaten/contacts.ts");
   }, 30_000);
 
@@ -126,7 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Positionen gliedern (Postgres, #2084)", () =>
   it("die festgeschriebene Rechnung zeigt die Gliederung im PDF, das XML eine Pauschale; Storno und Kopie behalten sie", async () => {
     const rechnung = await invoices.finalizeInvoice(actor, (await entwurf(paket)).id, kleinunternehmerStand);
     expect(await gliederung("invoice_lines", "invoice_id", rechnung.id)).toEqual(gespeichert);
-    blattStimmt(rechnung.pdf);
+    blattStimmt(await pdfOf(rechnung));
     // E-Rechnung: die drei Positionen ohne Preis als eine Pauschale, benannt nach der Überschrift, kein Einzelpreis
     expect(rechnung.xml).not.toMatch(/>(800|1200|1000)\.00</);
     const ohne = await invoices.finalizeInvoice(
@@ -156,7 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Positionen gliedern (Postgres, #2084)", () =>
     expect(mit).toEqual(await summen(ohne.id));
 
     // Der Lieferschein zeigt die Überschriften, aber keine Zwischensumme: Er hat keine Preise
-    const lieferschein = pdfText((await orderDocuments.deliveryNotePdf(rechnung.id)).pdf);
+    const lieferschein = pdfText((await lieferscheinZurRechnung(rechnung.id)).pdf);
     if (lieferschein !== null) {
       expect(lieferschein).toContain("Paket Website");
       expect(lieferschein).toContain("Zusätzlich");

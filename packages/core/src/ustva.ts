@@ -11,7 +11,10 @@ import { taxOf, type Cents } from "./money.ts";
  * Bemessungsgrundlagen steuerpflichtiger innergemeinschaftlicher Erwerbe zu 19 und 7 % in vollen Euro, die Steuer daraus
  * rechnet das Formular wie bei Kz 81 und 86; Kz 61 die Vorsteuer aus dem Erwerb in Cent (Vordruckmuster USt 1 A 2026); Kz 62 die
  * entstandene Einfuhrumsatzsteuer (§ 15 Abs. 1 Satz 1 Nr. 2 UStG) in Cent. Kz 50 nennt zusätzlich, um wie viel Kz 81 und 86
- * gemindert sind, weil Entgelte uneinbringlich wurden (§ 17 Abs. 2 Nr. 1 Satz 1 UStG), in vollen Euro.
+ * gemindert sind, weil Entgelte uneinbringlich wurden (§ 17 Abs. 2 Nr. 1 Satz 1 UStG), in vollen Euro. Kz 64 ist die
+ * Berichtigung des Vorsteuerabzugs nach § 15a UStG in Cent, die Haben nicht rechnet, sondern nur von Hand annimmt (#3144):
+ * nachträglich abziehbar positiv, zurückzuzahlen negativ (Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44, Anlage zum
+ * BMF-Schreiben vom 29. Dezember 2025, III C 3 - S 7344/00039/007/036).
  * Kz 83 wird gerechnet, bei einem Vermerk gilt sie laut Protokoll (siehe unten). Alle Werte außer Kz 50 dürfen
  * negativ sein, etwa wenn Gutschriften im Monat überwiegen.
  */
@@ -25,6 +28,8 @@ export interface UstvaValues {
   kz81: Cents;
   kz86: Cents;
   kz66: Cents;
+  /** Umsätze zu 0 % nach § 12 Abs. 3 UStG (Photovoltaik), erst ab 2023; leer an Anmeldungen von vor #3407 */
+  kz87?: Cents | null;
   kz21?: Cents;
   /** Bauleistungen, für die der Kunde die Steuer schuldet (§ 13b Abs. 5 UStG) */
   kz60?: Cents;
@@ -46,6 +51,8 @@ export interface UstvaValues {
   kz50?: Cents;
   /** Abzug der festgesetzten Sondervorauszahlung (Dauerfristverlängerung), in der letzten Voranmeldung des Jahres */
   kz39?: Cents;
+  /** Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand; leer an Anmeldungen von vor #3144 */
+  kz64?: Cents | null;
 }
 
 export interface UstvaFigures {
@@ -55,6 +62,8 @@ export interface UstvaFigures {
   /** Bemessungsgrundlage 7 % in Cent, auf volle Euro abgerundet */
   kz86: Cents;
   tax86: Cents;
+  /** Bemessungsgrundlage 0 % nach § 12 Abs. 3 UStG in Cent, auf volle Euro abgerundet; ohne Steuer, wirkt nicht auf Kz 83 */
+  kz87: Cents;
   /** Umsätze ohne Steuer in Cent, auf volle Euro abgerundet */
   kz21: Cents;
   kz60: Cents;
@@ -85,6 +94,8 @@ export interface UstvaFigures {
   kz50: Cents;
   /** Abzug der Sondervorauszahlung, centgenau (§ 48 Abs. 4 UStDV) */
   kz39: Cents;
+  /** Berichtigung nach § 15a UStG in Cent: positiv nachträglich abziehbar, negativ zurückzuzahlen; mindert Kz 83 wie Vorsteuer */
+  kz64: Cents;
   /** Verbleibende Vorauszahlung; negativ = Erstattung */
   kz83: Cents;
 }
@@ -105,11 +116,13 @@ export function computeUstva(input: UstvaValues): UstvaFigures {
   const tax93 = taxOf(kz93, 700);
   const kz61 = input.kz61 ?? 0;
   const kz62 = input.kz62 ?? 0;
+  const kz64 = input.kz64 ?? 0;
   return {
     kz81,
     tax81,
     kz86,
     tax86,
+    kz87: toWholeEuros(input.kz87 ?? 0),
     kz21: toWholeEuros(input.kz21 ?? 0),
     kz60: toWholeEuros(input.kz60 ?? 0),
     kz45: toWholeEuros(input.kz45 ?? 0),
@@ -130,7 +143,8 @@ export function computeUstva(input: UstvaValues): UstvaFigures {
     kz62,
     kz50: Math.max(0, toWholeEuros(input.kz50 ?? 0)),
     kz39: input.kz39 ?? 0,
-    kz83: tax81 + tax86 + tax89 + tax93 + (input.kz47 ?? 0) + (input.kz85 ?? 0) - input.kz66 - (input.kz67 ?? 0) - kz61 - kz62 - (input.kz39 ?? 0),
+    kz64,
+    kz83: tax81 + tax86 + tax89 + tax93 + (input.kz47 ?? 0) + (input.kz85 ?? 0) - input.kz66 - (input.kz67 ?? 0) - kz61 - kz62 - kz64 - (input.kz39 ?? 0),
   };
 }
 
@@ -151,7 +165,7 @@ export type GebuchteSteuer = UstvaValues & { tax81: Cents; tax86: Cents; tax89?:
 /** Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro, sonst wie `computeUstva` */
 export function kz83WieGebucht(input: GebuchteSteuer): Cents {
   const steuer = input.tax81 + input.tax86 + (input.tax89 ?? 0) + (input.tax93 ?? 0) + (input.kz47 ?? 0) + (input.kz85 ?? 0);
-  return steuer - input.kz66 - (input.kz67 ?? 0) - (input.kz61 ?? 0) - (input.kz62 ?? 0) - (input.kz39 ?? 0);
+  return steuer - input.kz66 - (input.kz67 ?? 0) - (input.kz61 ?? 0) - (input.kz62 ?? 0) - (input.kz64 ?? 0) - (input.kz39 ?? 0);
 }
 
 /**

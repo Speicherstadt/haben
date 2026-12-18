@@ -5,6 +5,7 @@ import { db, schema } from "../../../server/db/index.ts";
 import { lesend } from "../../../server/lese-route.ts";
 import { vorschaubild } from "../../../server/modules/belege/index.ts";
 import { loadFile } from "../../../server/storage.ts";
+import { generatedPdf } from "../../../server/erzeugtes-pdf.ts";
 
 const eingabe = z.object({ art: z.enum(["beleg", "rechnung"]), id: z.uuid() });
 
@@ -18,8 +19,11 @@ async function belegBild(id: string) {
 
 /** Nur festgeschriebene Rechnungen: Ihr PDF liegt fertig vor und ändert sich nicht */
 async function rechnungBild(id: string) {
-  const [row] = await db.select({ number: schema.invoices.number, pdf: schema.invoices.pdf }).from(schema.invoices).where(eq(schema.invoices.id, id));
-  const pdf = row?.number ? row.pdf : null;
+  const [row] = await db
+    .select({ number: schema.invoices.number, pdf: schema.invoices.pdf, sha256: schema.invoices.pdfSha256 })
+    .from(schema.invoices)
+    .where(eq(schema.invoices.id, id));
+  const pdf = row?.number ? await generatedPdf(row.pdf, row.sha256) : null;
   return pdf ? vorschaubild(`rechnung:${id}`, async () => pdf) : null;
 }
 
@@ -33,7 +37,7 @@ export const Route = createFileRoute("/api/vorschaubild/$art/$id")({
         const angaben = eingabe.safeParse(params);
         if (!angaben.success) return nichtGefunden();
         const { art, id } = angaben.data;
-        // Die Ausgabe von pdftoppm bleibt draußen, sie kann Text aus dem PDF enthalten; die Liste zeigt dann ihr Symbol
+        // Lesefehler können Belegtext enthalten. Die Liste zeigt bei 404 ihr Symbol.
         const bild = await (art === "beleg" ? belegBild(id) : rechnungBild(id)).catch(() => null);
         if (!bild) return nichtGefunden();
         return new Response(new Uint8Array(bild), {

@@ -1,20 +1,22 @@
-import { currentYear, ASSET_KINDS, ASSET_METHODS, formatEuro, isKapitalgesellschaft } from "@haben/core";
-import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { tabTitel } from "../../../lib/tab-titel.ts";
+import { currentYear, ASSET_KINDS, ASSET_METHODS, formatEuro, gewinnermittlungImJahr, nutztHandelsplan, isKapitalgesellschaft } from "@haben/core";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { Icon } from "../../../components/Icon.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { useAction } from "../../../lib/use-action.ts";
-import { bookDepreciationFn, getAssets, getIabFn } from "../../../server/functions/assets.ts";
-import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { getAssets, getIabFn } from "../../../server/functions/assets.ts";
+import { useAfaBuchen } from "../../../components/AfaBuchen.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, jahrSchritt } from "../../../lib/jahre.ts";
+import styles from "../../../styles/auswertungen.css?url";
+import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 
+import { GeleasteFahrzeuge } from "./-fahrzeuge.tsx";
 import { IabAnlagen } from "./-iab.tsx";
+import { offenGrund, privatnutzungText, sichtbareAnlagen } from "./-liste.ts";
 
 export const Route = createFileRoute("/_app/anlagen/")({
   validateSearch: z.object({ jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))) }),
@@ -23,20 +25,24 @@ export const Route = createFileRoute("/_app/anlagen/")({
     const [anlagen, iab] = await Promise.all([getAssets({ data: deps.year }), getIabFn()]);
     return { ...anlagen, iab };
   },
-  head: () => ({ meta: [{ title: "Anlagen · Haben" }] }),
+  head: () => ({ meta: [{ title: tabTitel("Anlagen") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: AssetsPage,
 });
 
 function AssetsPage() {
   const data = Route.useLoaderData();
-  const router = useRouter();
   const navigate = useNavigate();
-  const book = useServerFn(bookDepreciationFn);
-  const [confirming, setConfirming] = useState(false);
-  const { busy, notice, setNotice, run } = useAction();
-  const { year, assets } = data;
-  // Private Kfz-Nutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
-  const person = !isKapitalgesellschaft(Route.useRouteContext().rechtsform);
+  const { year, assets, vehicles } = data;
+  // Was das Buchen des Jahres bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085)
+  const offen = data.afa.anlagen + data.afa.fahrzeuge.length;
+  // Privatnutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
+  const { rechtsform, bilanzAbJahr, bilanzEinstieg } = Route.useRouteContext();
+  const person = !isKapitalgesellschaft(rechtsform);
+  // Dieselbe Rückfrage wie am Fehler der Anlage EÜR (#2884); der Name sagt, was gebucht wird (DESIGN.md › Rückfragen)
+  const afa = useAfaBuchen(data.afa, { person });
+  const buchenTitel = afa.titel;
+  const euer = gewinnermittlungImJahr({ rechtsform, bilanzAbJahr, bilanzEinstieg }, year) === "euer";
+  const handelsplan = nutztHandelsplan(rechtsform);
 
   const zurueck = jahrSchritt(year, -1);
   const vor = jahrSchritt(year, 1);
@@ -44,16 +50,8 @@ function AssetsPage() {
   const years = [...new Set([currentYear(), year, ...assets.flatMap((a) => a.schedule.map((r) => r.year)).filter((y) => y <= currentYear() + 1)])].sort(
     (a, b) => b - a,
   );
-  const shown = assets.filter((a) => a.year !== null || (a.closing !== null && a.closing > 0));
+  const shown = sichtbareAnlagen(assets, year);
   const total = (pick: (a: (typeof assets)[number]) => number) => shown.reduce((s, a) => s + pick(a), 0);
-
-  const bookNow = () => {
-    void run(async () => {
-      const result = await book({ data: year });
-      await router.invalidate();
-      setNotice({ tone: "ok", text: `AfA ${year} für ${result.booked} ${result.booked === 1 ? "Anlage" : "Anlagen"} gebucht.` });
-    });
-  };
 
   return (
     <>
@@ -70,41 +68,35 @@ function AssetsPage() {
           >
             <JahrAuswahl jahr={year} jahre={years} onWahl={(jahr) => void navigate({ to: "/anlagen", search: { jahr } })} />
           </Zeitraumwahl>
-          <Link to="/csv-import" search={{ art: "anlagen" }} className="btn">
-            CSV importieren
-          </Link>
           <Link to="/anlagen/neu" className="btn">
             Anlage übernehmen
           </Link>
           {/* Ohne offene Abschreibung kein Knopf, der nur gesperrt herumsteht */}
-          {data.pending > 0 && (
-            <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={busy || !data.canBook}>
-              AfA {year} buchen
+          {offen > 0 && (
+            <button type="button" className="btn btn-primary" onClick={afa.oeffnen} disabled={afa.busy || !data.canBook}>
+              {buchenTitel}
             </button>
           )}
+          <MoreActionsMenu label="Aktionen für Anlagen" items={[{ key: "csv", label: "CSV importieren", href: "/csv-import?art=anlagen" }]} />
         </div>
       </div>
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Das Anlagenverzeichnis führt die Anschaffungen, die du über mehrere Jahre abschreibst.
       </p>
 
-      <ConfirmDialog open={confirming} title={`AfA ${year} buchen?`} confirmLabel="AfA buchen" onConfirm={bookNow} onClose={() => setConfirming(false)}>
-        <p>
-          Die Abschreibungen {person && "und die private Kfz-Nutzung "}für {year} werden für {data.pending} {data.pending === 1 ? "Anlage" : "Anlagen"} gebucht
-          und festgeschrieben; danach lassen sich Anschaffungskosten, Nutzungsdauer und Abgang in {year} nicht mehr ändern.
-        </p>
-      </ConfirmDialog>
-      {!data.canBook && data.pending > 0 && (
+      {afa.rueckfrage}
+      {!data.canBook && offen > 0 && (
         <div className="banner banner-info" role="status">
           <Icon name="info" />
           <span>
-            Die AfA für {year} lässt sich ab dem 1. Dezember buchen.{person && " In der EÜR ist sie schon enthalten."}
+            „{buchenTitel}“ geht ab dem 1. Dezember.
+            {euer && " In der EÜR ist das schon enthalten."}
           </span>
         </div>
       )}
-      <NoticeBanner notice={notice} />
+      <NoticeBanner notice={afa.notice} />
 
-      <IabAnlagen daten={data.iab} anlagen={assets} jahr={year} kapitalgesellschaft={!person} />
+      <IabAnlagen daten={data.iab} anlagen={assets} jahr={year} kapitalgesellschaft={handelsplan} />
 
       <section className="card" aria-label="Anlagen">
         {shown.length === 0 ? (
@@ -117,32 +109,24 @@ function AssetsPage() {
             </Link>
           </>
         ) : (
-          <div className="table">
+          <div className="table asset-liste">
             <div className="table-row head asset-cols">
               <div>Anlage</div>
               <div>Anschaffung</div>
               <div className="num">Buchwert 1.1.</div>
               <div className="num">Zugang</div>
-              <div className="num">{person ? "AfA inkl. Sonder-AfA" : "AfA"}</div>
+              <div className="num">{handelsplan ? "AfA" : "AfA inkl. Sonder-AfA"}</div>
               <div className="num">Abgang</div>
               <div className="num">Buchwert 31.12.</div>
+              <div>Status</div>
             </div>
             {shown.map((asset) => (
               <Link key={asset.id} to="/anlagen/$id" params={{ id: asset.id }} className="table-row asset-cols">
                 <div>
-                  {asset.name}{" "}
-                  {asset.bookedYears.includes(year) ? (
-                    <Status tone="ok" inline>
-                      Gebucht
-                    </Status>
-                  ) : asset.year && (asset.year.depreciation || asset.year.specialDepreciation || asset.year.disposal) ? (
-                    <Status inline detail="Abschreibung nicht gebucht">
-                      Offen
-                    </Status>
-                  ) : null}
+                  {asset.name}
                   <div className="small muted">
                     {ASSET_KINDS[asset.kind].label} · {ASSET_METHODS[asset.method]}
-                    {asset.privateUseYear && asset.privateUseYear.months.length > 0 ? ` · Privatnutzung ${formatEuro(asset.privateUseYear.withdrawal)}` : ""}
+                    {privatnutzungText(asset)}
                   </div>
                 </div>
                 <div className="small">
@@ -154,6 +138,13 @@ function AssetsPage() {
                 <div className="num">{formatEuro((asset.year?.depreciation ?? 0) + (asset.year?.specialDepreciation ?? 0))}</div>
                 <div className="num">{formatEuro(asset.year?.disposal ?? 0)}</div>
                 <div className="num">{formatEuro(asset.year?.closing ?? asset.closing ?? 0)}</div>
+                <div>
+                  {asset.bookedYears.includes(year) ? (
+                    <Status tone="ok">Gebucht</Status>
+                  ) : offenGrund(asset) ? (
+                    <Status detail={offenGrund(asset)!}>Offen</Status>
+                  ) : null}
+                </div>
               </Link>
             ))}
             <div className="table-row asset-cols" style={{ fontWeight: 600 }}>
@@ -164,10 +155,13 @@ function AssetsPage() {
               <div className="num">{formatEuro(total((a) => (a.year?.depreciation ?? 0) + (a.year?.specialDepreciation ?? 0)))}</div>
               <div className="num">{formatEuro(total((a) => a.year?.disposal ?? 0))}</div>
               <div className="num">{formatEuro(total((a) => a.year?.closing ?? a.closing ?? 0))}</div>
+              <div />
             </div>
           </div>
         )}
       </section>
+
+      {(person || vehicles.length > 0) && <GeleasteFahrzeuge fahrzeuge={vehicles} jahr={year} />}
     </>
   );
 }

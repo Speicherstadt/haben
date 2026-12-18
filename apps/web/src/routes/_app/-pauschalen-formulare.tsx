@@ -10,6 +10,7 @@ import {
   verpflegungBetrag,
   verpflegungSaetze,
   type Reisetag,
+  kalenderjahrZeitraum,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +24,7 @@ import { createPauschaleFn, type getPauschalen } from "../../server/functions/pa
 import { Combobox } from "../../components/Combobox.tsx";
 import { EntfernungForm } from "../../components/EntfernungForm.tsx";
 import { Field } from "../../components/Field.tsx";
+import { FieldGroup } from "../../components/FieldGroup.tsx";
 import { MonthPicker } from "../../components/MonthPicker.tsx";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 
@@ -55,7 +57,8 @@ export function useSubmit(onNotice: (n: Notice) => void) {
 }
 
 /** Heute im laufenden Jahr, sonst der letzte Tag des gewählten Jahres */
-export const defaultDate = (data: Data) => (`${data.year}-12-31` < data.today ? `${data.year}-12-31` : data.today);
+// biome-ignore lint/complexity/useMathMinMax: ISO-Daten sind Zeichenketten, Math.min passt nicht
+export const defaultDate = (data: Data) => (kalenderjahrZeitraum(data.year).bis < data.today ? kalenderjahrZeitraum(data.year).bis : data.today);
 
 export function HomeofficeForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
   const { busy, submit } = useSubmit(onNotice);
@@ -159,18 +162,16 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         Pauschale nicht.
       </p>
       <div className="form-grid">
-        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
-          {(control) => (
-            <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
-              {MONTHS.map((name, i) => (
-                <label key={name} className="monats-haken-feld">
-                  <input type="checkbox" id={i === 0 ? control.id : undefined} checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
-                  <span>{name}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </Field>
+        <FieldGroup label="Monate mit Mittelpunkt" error={error("monate")}>
+          <div className="monats-haken">
+            {MONTHS.map((name, i) => (
+              <label key={name} className="monats-haken-feld">
+                <input type="checkbox" checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
+                <span>{name}</span>
+              </label>
+            ))}
+          </div>
+        </FieldGroup>
         <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
       </div>
       <div className="actions">
@@ -194,7 +195,7 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
   // Dieselbe Rechnung wie am Server (fahrtKilometergeld), damit der Knopf den gebuchten Betrag nennt
   const betrag = fahrtKilometergeld(land.kilometergeld, { datum: date, km: strecke, fahrzeug, hinUndZurueck })?.betrag ?? 0;
   const { form, error, check } = useSubmitCheck({
-    date: datumFehler(date, `${data.year}-01-01`, data.today),
+    date: datumFehler(date, kalenderjahrZeitraum(data.year).von, data.today),
     anlass: anlass.trim() === "" ? "Trag Anlass und Ziel ein." : null,
     km: km === "" ? "Trag die Kilometer ein." : strecke > 0 ? null : "Trag mehr als 0 Kilometer ein.",
   });
@@ -217,7 +218,9 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
       </p>
       <div className="form-grid">
         <Field label="Datum" error={error("date")}>
-          {(control) => <DatumFeld {...control} value={date} onChange={(wert) => setDate(wert)} min={`${data.year}-01-01`} max={data.today} required />}
+          {(control) => (
+            <DatumFeld {...control} value={date} onChange={(wert) => setDate(wert)} min={kalenderjahrZeitraum(data.year).von} max={data.today} required />
+          )}
         </Field>
         <Field label="Anlass und Ziel" error={error("anlass")}>
           {(control) => (
@@ -285,7 +288,7 @@ export function VerpflegungForm({ data, onNotice }: { data: Data; onNotice: (n: 
   const ort = orte.find((o) => o.name === ausland) ?? orte[0]!;
   const betrag = verpflegungBetrag(ort, tag);
   const { form, error, check } = useSubmitCheck({
-    date: datumFehler(date, `${data.year}-01-01`, defaultDate(data)),
+    date: datumFehler(date, kalenderjahrZeitraum(data.year).von, defaultDate(data)),
     anlass: anlass.trim() === "" ? "Trag Anlass und Ort ein." : null,
   });
 
@@ -308,7 +311,16 @@ export function VerpflegungForm({ data, onNotice }: { data: Data; onNotice: (n: 
       </p>
       <div className="form-grid">
         <Field label="Datum" error={error("date")}>
-          {(control) => <DatumFeld {...control} value={date} onChange={(wert) => setDate(wert)} min={`${data.year}-01-01`} max={defaultDate(data)} required />}
+          {(control) => (
+            <DatumFeld
+              {...control}
+              value={date}
+              onChange={(wert) => setDate(wert)}
+              min={kalenderjahrZeitraum(data.year).von}
+              max={defaultDate(data)}
+              required
+            />
+          )}
         </Field>
         <Field label="Anlass und Ort" error={error("anlass")}>
           {(control) => (

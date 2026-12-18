@@ -1,15 +1,17 @@
 ---
-title: Umzug aus Papierkram über den Jahres-Export
-description: >-
-  Jahres-ZIP aus Papierkram: Kontakte, Rechnungen, Belege, Zahlungen, Angebote, Lieferscheine,
-  Mahnungen, Zeiteinträge, Artikel, Kontoumsätze (Archiv) und PDFs; Testlauf, Mehrjahres-Import und Grenzen.
+title: Umzug aus Papierkram
+description: Kontakte, Belege und Bankumsätze aus Papierkram per Jahres-ZIP oder API sichern und abgleichen.
 ---
 
 # Umzug aus Papierkram
 
-Diese Seite beschreibt nur den **Jahres-ZIP** (CSV + PDFs) — ohne API-Schlüssel. Der Umzug über die Papierkram-API ist eine **eigene Funktion** (eigenes Issue), nicht Teil dieses Exports. Den allgemeinen Ablauf (Stichtag, offene Posten, Exporte, Abgleich) beschreibt [Umzug nach Haben](umzug.md). Hier: Format, Erkennung und Abbildung.
+Öffne **Einstellungen › Import**, wähle unter **Bisherige Buchhaltung** den passenden Papierkram-Weg und klicke **Import starten**: den [Jahres-Export](#jahres-export) oder den [Abruf per API](#abruf-per-api). Importiere die Belege eines Jahres über einen der beiden Wege. Haben führt API und ZIP unter eigener Herkunft. Ein gemischter Import kann dieselben Belege zweimal zählen. Der **Abgleich je Jahr** bleibt dann offen. Vergleiche die Summen mit den Originalunterlagen und nutze die ZIP nach einem API-Abruf zum Nachtragen fehlender Originale.
 
-Unter **Archiv › Umzug** → **Bisherige Buchhaltung** → **Papierkram-Export**.
+Den Stichtag, offene Posten und ergänzende Exporte behandelt [Umzug nach Haben](umzug.md).
+
+## Jahres-Export
+
+Unter **Bisherige Buchhaltung** wählst du **Papierkram-Export** und öffnest mit **Import starten** den Jahres-Export. Du brauchst dafür keinen API-Schlüssel.
 
 Export in Papierkram: **Einstellungen › Export** (eine ZIP je Geschäftsjahr). [Datenexport aus Papierkram](https://www.papierkram.de/hilfe/datenexport/)
 
@@ -40,7 +42,7 @@ Typische Ordner (Namen können leicht abweichen; Haben sucht die Dateien rekursi
 
 **Erkennung:** ZIP gilt als Papierkram-Export, wenn alle vier Pflicht-CSVs (Kontakte, Rechnungen, Belege, Zahlungseingänge) irgendwo im Archiv liegen. Fehlt eine, bricht der Testlauf ab. Grenze: 100 MB je Upload.
 
-**Mehrere Jahre:** Eine ZIP je Geschäftsjahr nacheinander. Kontakte (Nummer/Name), Belege, Aufträge, Mahnungen, Kontoumsätze, Zeiteinträge (Fingerprint) und Artikel (Nummer bzw. Bezeichnung) werden nicht verdoppelt.
+**Mehrere Jahre:** Eine ZIP je Geschäftsjahr nacheinander. Kontakte (Nummer/Name), Belege, Aufträge, Mahnungen, Kontoumsätze, Zeiteinträge (Fingerprint) und Artikel (Nummer bzw. Bezeichnung) werden nicht verdoppelt. Zahlungszeilen zu Rechnungen oder Belegen eines früheren Jahres-ZIPs (Zahlung oder Storno im Folgejahr) hängt Haben beim Import an die schon archivierten Belege; der Testlauf warnt nur bezogen auf das aktuelle ZIP.
 
 ## CSV-Formate
 
@@ -64,9 +66,14 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | Rechnung (nicht Entwurf) | Archivbeleg, Richtung Einnahme, ID `papierkram-export/invoice/<Rechnungsnr.>` |
 | Beleg | Archivbeleg, Richtung Ausgabe, Beträge positiv (Vorzeichen aus der CSV nur für Gutschrift-Erkennung), ID `papierkram-export/expense/<Belegnummer>` |
 | `Typ` Abschlag/Anzahlung | `downpaymentinvoice` |
+| Netto und USt. (das CSV nennt keinen Satz) | Steuersatz 19, 7, 16 oder 5 %, wenn die USt. auf einen Cent zu genau einem dieser Sätze passt. Passt keiner (mehrere Sätze in einem Beleg) oder passen bei wenigen Cent mehrere, bleibt USt. ÷ Netto, und der Beleg ist bei der Übernahme zu prüfen. Ohne USt. 0 %, ebenso wenn die USt. ein anderes Vorzeichen hat als das Netto oder es übersteigt. Schon importierte Belege behalten ihren Satz |
 | Status bezahlt / `paid` | Zahlungsstand `balanced` |
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
+| Beleg `canceled` oder `deleted`, Rechnung „Storniert“ | Beleg `voided`, Zahlungsstand `cancelled`, nichts offen; Zahlung und Stornozeile bleiben am Beleg sichtbar. Unter „Offene Posten übernehmen“ steht er gesperrt mit „Original storniert“, auch ohne Zahlungszeilen und auch, wenn 0.18.0 ihn als offen importiert hat: [nichts zu tun](umzug.md#was-nicht-übernommen-wird). Ist er nach dem Stichtag ausgestellt, steht dort stattdessen „nach dem Stichtag ausgestellt“; auch dann ist nichts zu tun |
+| `Typ` „Stornorechnung“ | Wie das stornierte Original `voided` mit Zahlungsstand `cancelled`: Im [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr) zählen beide nicht, die Einnahmen stimmen auch, wenn Original und Stornorechnung in verschiedenen Jahres-ZIPs liegen. Die Belegliste zeigt beide. Eine Gutschrift mit anderem `Typ` zählt weiter |
 | Privatanteil, Herkunftsort, Kategorie | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |
+
+Prüfe bei ausländischen Steuersätzen den Originalbeleg. Bei 1,37 € netto und 0,27 € USt. erkennt Haben wegen der Toleranz von einem Cent 19 %. Tatsächlich könnten es 20 % sein.
 
 ### Zahlungseingänge
 
@@ -76,17 +83,27 @@ Jede Zeile hängt an `Rechnungsnummer` oder `Belegnummer`. Mehrere Zeilen = Teil
 
 Aus `Kontakte.csv`: Name, Rolle (Kunde/Lieferant), Nummer, Anschrift, E-Mail, Telefon (wenn syntaktisch gültig), USt-IdNr., IBAN. Landestext → ISO-2 (`Deutschland` → `DE`). Vorhandene Kontakte: Treffer über Kunden-/Lieferantennummer, sonst eindeutiger Name. Lieferanten nur auf Belegen, die nicht in `Kontakte.csv` stehen, bleiben ohne `contactId` (Name am Beleg).
 
+Steht ein Name mehrfach in `Kontakte.csv`, etwa weil Papierkram Kunde und Lieferant derselben Firma als zwei Zeilen führt:
+
+- **Ein Kontakt**, wenn sich die Zeilen in Kundennummer, Lieferantennummer, USt-IdNr. und IBAN nicht widersprechen: mit beiden Rollen und beiden Nummern. Die erste Zeile gilt, spätere ergänzen leere Felder; die Anschrift kommt als Ganzes aus der ersten Zeile, die eine hat.
+- **Je Zeile ein Kontakt**, sobald sich zwei widersprechen, etwa zwei Kunden mit eigener Nummer.
+- Der Testlauf nennt die Namen beider Fälle und zählt die Kontakte danach.
+- Getrennt angelegte Kontakte findet der nächste Import über ihre Nummer wieder, nicht über den Namen. Eine Zeile ohne Nummer findet er über den Namen am Kontakt ohne Nummer mit derselben USt-IdNr. und IBAN; Zeilen ohne Nummer, die darin gleich sind, teilen sich einen Kontakt. Stand der Name schon ohne Nummer in Haben, kommt für jede Zeile mit Nummer ein Kontakt dazu.
+- Ein Beleg hängt am ersten gleichnamigen Lieferanten der Datei; Rechnungen, Angebote, Lieferscheine und Mahnungen ohne Kundennummer und Zeiteinträge am ersten gleichnamigen Kunden.
+
+Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferantennummern: Kunde 31 und Lieferant 31 sind zwei Kontakte.
+
 ### Kontoumsätze
 
-Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
+Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`, wenn dort eine ID-Spalte steht. Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern. Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
 
 ### Zeiteinträge {#zeiteintraege}
 
-Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
+Aus `Zeiteinträge.csv`: Dauer `hh:mm` → Minuten, `Nicht-Abrechenbar` → nicht abrechenbar, Projekt als Freitext. Kunde über den Namen aus `Kontakte.csv` (nach dem Kontaktimport). Stabile Kennung aus Datum, Zeiten, Kunde, Projekt, Dauer und Kommentar — ein zweiter Import aktualisiert offene Einträge statt sie zu verdoppeln. Haben zwei Zeilen einer Datei dieselbe Kennung (etwa gleiche Zeit mit anderer `Aufgabe` oder `Dienstleistung`), bekommt die zweite und jede weitere Zeile eine laufende Nummer angehängt (`…-2`, `…-3`), und der Testlauf nennt ihre Zahl; ein zweiter Import trifft dieselben Einträge wieder. Die CSV kennzeichnet **nicht**, ob eine Zeit in Papierkram schon abgerechnet war; solche Zeilen können unter Leistungen als offen erscheinen und müssen ggf. von Hand bereinigt werden.
 
 ### Artikel {#artikel}
 
-Aus `Waren_oder_Dienstleistungen.csv`: Bezeichnung, Artikelnummer, Beschreibung, Netto-Preis, Einheit (`Stunde` → `Std.`, `1`/leer → `Stk.`), Steuersatz 0/7/19 %. Vorhandene Artikel mit gleicher Nummer (sonst gleicher Bezeichnung) bleiben unverändert.
+Aus `Waren_oder_Dienstleistungen.csv`: Bezeichnung, Artikelnummer, Beschreibung, Netto-Preis, Einheit (`Stunde` → `Std.`, `1`/leer → `Stk.`), Steuersatz 0/7/19 % (auch als Anteil: `0.19`, `0.07`, `0`). Der Testlauf nennt nicht übernehmbare Artikel mit Grund. Vorhandene Artikel mit gleicher Nummer (sonst gleicher Bezeichnung) bleiben unverändert.
 
 ### Angebote und Lieferscheine {#auftraege}
 
@@ -136,11 +153,37 @@ Nur Posten ohne Blocker übernehmen. Zeiteinträge unter Leistungen prüfen (CSV
 | --- | --- |
 | SEPA-Mandate | manuell / später |
 | Live-Bankabgleich (Abruf, CAMT/CSV) | [Bank](bank.md); Kontoumsätze aus dem ZIP sind nur Archiv |
-| Auftragsbestätigungen | nicht im Jahres-ZIP; ggf. später über API |
-| Positionszeilen zu Rechnungen/Belegen | nur Summen im CSV; Original-PDF |
+| Auftragsbestätigungen | außerhalb dieses Umzugs sichern |
+| Positionszeilen zu Rechnungen/Belegen | Original-PDF, beim API-Abruf auch vorhandene Quellpositionen |
 | DATEV-/GoBD-Stapel, ELSTER, Kontoauszüge | [Exporte ablegen](umzug.md#schritt-4-exporte-ablegen) |
-| Abruf über die Papierkram-API | eigene Funktion, nicht dieser ZIP-Umzug |
 
-Die Quelle ist **kein** reines Archiv wie der sevDesk-Export: offene Beträge aus Zahlungsstand gehen in Schritt 3.
+Beim Jahres-Export kommen offene Beträge aus dem Zahlungsstand in Schritt 3 zur Prüfung.
 
 Vor der Kündigung: [Checkliste](umzug.md#vor-der-kündigung).
+
+## Abruf per API
+
+1. Öffne in Haben **Einstellungen › Import**, wähle unter **Bisherige Buchhaltung** **Papierkram (API)** und klicke **Import starten**.
+2. Gib die Subdomain und den API-Schlüssel deines Papierkram-Kontos ein. Bei `firma.papierkram.de` ist die Subdomain `firma`. Prüfe und speichere den Zugang. Haben liest die Daten aus Papierkram. [API-Hilfe von Papierkram](https://www.papierkram.de/hilfe/api/)
+3. Starte den Abruf. Der Fortschritt zeigt die Zahl der archivierten Angebote und Bankumsätze sowie offene Punkte. Ist das API-Monatskontingent ausgeschöpft, starte den Abruf erneut, sobald wieder Kontingent verfügbar ist. Haben erkennt bereits archivierte Einträge wieder.
+4. Ergänze die Buchungs- und Steuerexporte sowie die Kontoauszüge und vergleiche die Daten je Jahr mit Papierkram.
+
+Kontakte findest du unter **Kontakte**, Ausgangsrechnungen und Eingangsbelege im **Archiv**, Angebote unter **Auftragsdokumente**. Die Bankumsätze des Altbestands liegen im Jahresarchiv unter `lexoffice/bankumsaetze.csv`. Tage, für die Haben das Konto bereits selbst führt, stehen im Bankteil des Jahresarchivs.
+
+Öffne unter **Archiv › Belege** einen Papierkram-Ausgabebeleg. Unter **Positionen aus Papierkram** siehst du die Bezeichnung, die Quellkategorie, den Steuersatz und den Bruttobetrag je Position, soweit sie vorliegen.
+
+### Originaldateien und Zahlungen prüfen
+
+Lade in Papierkram unter **Einstellungen › Export** die Jahres-ZIP herunter und prüfe fehlende Originaldateien und Anhänge daran. Haben übernimmt aus dem API-Abruf keine laufenden offenen Posten. Wenn du sie übernimmst, braucht jede Zahlung einen Nachweis mit Datum, Betrag und Bezug zum Beleg. Prüfe dafür die Zahlungsbuchungen im Bank- oder Kassenkontenblatt. Fasst das Kontenblatt mehrere Zahlungen zusammen, prüfe die einzelnen Zahlungen anhand der Originalunterlagen. [Datenexport aus Papierkram](https://www.papierkram.de/hilfe/datenexport/) · [Kontenblätter aus Papierkram exportieren](https://www.papierkram.de/hilfe/summen-und-saldenliste/#kontenblatter-exportieren)
+
+Wenn ein Abruf fehlgeschlagen ist oder Originalanhänge zu prüfen sind, öffne den Papierkram-Beleg unter **Archiv › Belege**. Entpacke die Jahres-ZIP und wähle unter **Dateistand** die passende **Originaldatei**. Mit **Dateistand speichern** ergänzt du jeweils eine Datei bis 20 MB. Der automatische PDF-Abruf hat dieselbe Grenze. Sichere größere Originaldateien aus der Jahres-ZIP in deinem eigenen Archiv.
+
+Für den Abschluss braucht eine Ausgangsrechnung ihr Original-PDF. Bei einem Eingangsbeleg genügt als Original auch ein Bild oder eine lesbare E-Rechnungs-XML. Markiere **Alle Originaldateien mit Papierkram abgeglichen** nach der Sichtprüfung und speichere den Dateistand. Bereits vorhandene Dateien musst du dabei nicht erneut hochladen. Der Dateiverlauf hält die Bestätigung mit Namen und Zeitpunkt fest.
+
+### Laufender Bankabgleich
+
+Im **Abgleich je Jahr** siehst du die archivierten Bewegungen pro Quellkonto und Währung. Vergleiche Anzahl, Zuflüsse und Abflüsse mit deinen Unterlagen. Die Summen sind Bewegungen im Archiv und kein Kontostand oder Vollständigkeitsnachweis.
+
+Für den laufenden Abgleich wählst du in Haben unter **Bank** das entsprechende Konto und importierst einen Originalauszug der Bank, möglichst CAMT.053. Prüfe, dass der Zeitraum zusammenhängend ist und sich mit bereits importierten Auszügen nicht überschneidet. Vor dem ersten automatischen Abruf wählst du unter **Umsätze abrufen ab** den Tag nach dem letzten Tag, den der importierte Auszug abdeckt. [Bankimport in Haben](bank.md#so-gehst-du-vor) · [Beginn des Bankabrufs](bank.md#welche-umsätze-abgerufen-werden)
+
+Stelle Papierkram erst ab, wenn du die Originale, den Bankbestand und die weitere Bearbeitung der offenen Posten geprüft hast.

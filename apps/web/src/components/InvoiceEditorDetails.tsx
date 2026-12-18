@@ -37,15 +37,16 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
   } = editor;
   const serviceHint = serviceHintState({ kind, variant, advanceType, currency: currencyCode, taxTreatment });
   const serviceHintFor = serviceHintIds(serviceHint);
-  const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz) ? TERRITORY_HINT_ID : undefined;
+  const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz, contact?.vatTerritory) ? TERRITORY_HINT_ID : undefined;
   return (
     <section className="card card-editor" aria-labelledby="details-heading">
       <h2 id="details-heading">{quote ? "Angebotsdaten" : "Rechnungsdaten"}</h2>
       <EditorHeaderGrid>
         <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDateFields editor={editor} />
-        {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden */}
-        {territoryDescription && <VatTerritoryHint id={territoryDescription} country={contact?.land} postalCode={contact?.plz} />}
+        {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden. Steht leer
+            schon da, bevor ein Kunde im Sondergebiet gewählt ist, damit der Screenreader ihn ansagt (#3156) */}
+        {editable && <VatTerritoryHint id={TERRITORY_HINT_ID} country={contact?.land} postalCode={contact?.plz} confirmed={contact?.vatTerritory} />}
         <Field label="Leistung von" describedBy={serviceHintFor.von} error={error("serviceFrom")} className="ek-datum ek-leistung">
           {(control) => (
             <DatumFeld
@@ -138,7 +139,8 @@ export function InvoiceVariantFields({ editor }: { editor: InvoiceEditorModel })
             />
             Teilleistung bereits erbracht
           </label>
-          <span id="invoice-advance-hint" className="field-hint">
+          {/* Wechselt mit dem Kästchen; als Live-Region hört man die Folge gleich (#3156) */}
+          <span id="invoice-advance-hint" className="field-hint" aria-live="polite">
             {advanceType === "teilleistung"
               ? TAX_TREATMENTS[taxTreatment].vatPayable
                 ? "Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung."

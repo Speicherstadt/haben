@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { addDocumentCashEntry, lockCash } from "../bank/index.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { freigabeAmAusfuehrung } from "../umsatzsteuer/index.ts";
@@ -21,8 +22,7 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
   const positionen = await loadPositionen(id, tx);
   // Abziehbarer Anteil der Vorsteuer: beim Buchen am Beleg festgehalten, damit spätere Auswertungen stimmen
-  const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(company, doc, amounts, positionen);
-  const vorsteuerAbzug = wirksameBetraege.some((a) => a.vorsteuerAnteil > 0);
+  const { vorsteuerAnteil, wirksameBetraege, vorsteuerAbzug } = wirksameVorsteuer(company, doc, amounts, positionen);
   // Vor der Prüfung, die die Anlage an diesem Tag prüft; ohne Belegdatum lehnt die Prüfung ab
   const tag = await belegBuchungstagIn(tx, doc, company);
   // Kurs des Monats noch nicht veröffentlicht: Alles andere muss passen, dann wartet der Beleg und applyPublishedRates
@@ -79,4 +79,5 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
     .set({ status: "gebucht", gbrPartnerNumber: null, wartendVon: null, wartendFehler: null, vorsteuerAbzug, vorsteuerAnteil, lockedAt: now, updatedAt: now })
     .where(eq(schema.documents.id, id));
   if (asset) await anlageAusBeleg(tx, id, asset, positionen, company, buchungstag, totals.net, wirksameBetraege);
+  await melden(tx, "beleg.gebucht", id);
 }

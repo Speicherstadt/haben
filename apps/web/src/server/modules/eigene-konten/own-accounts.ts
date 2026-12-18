@@ -2,6 +2,7 @@ import { EXPENSE_CATEGORIES, ownAccountNameProblem, ownAccountParents, ownAccoun
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { vorlagegrundlageText } from "../../db/vorlagegrundlage.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
@@ -186,30 +187,22 @@ export async function ownAccountAssignmentProblem(
   return null;
 }
 
-/** Eigenes Konto und Kategorie eines Belegs oder einer Zeile seiner Aufteilung */
+/** Eigenes Konto und Kategorie einer Position eines Belegs */
 export interface OwnAccountUse {
   ownAccountId: string | null;
   category: string | null;
 }
 
 /**
- * Probleme der eigenen Konten eines Belegs und seiner Zeilen (ownAccountAssignmentProblem), der Beleg zuerst, dann die Zeilen in
- * ihrer Reihenfolge. Ein archiviertes Konto nimmt der Beleg nur, wenn es `bisher.beleg` ist, eine Zeile nur, wenn eine der
- * bisherigen Zeilen es hatte; beim Buchen ist „bisher“ der gespeicherte Stand.
+ * Probleme der eigenen Konten in den Positionen eines Belegs (ownAccountAssignmentProblem), in ihrer Reihenfolge. Ein
+ * archiviertes Konto nimmt eine Position nur, wenn eine der `bisher` gespeicherten Positionen es hatte; beim Buchen ist
+ * das der gespeicherte Stand.
  */
-export async function documentOwnAccountProblems(
-  q: Db | Tx,
-  beleg: OwnAccountUse,
-  zeilen: readonly OwnAccountUse[],
-  bisher: { beleg: string | null; zeilen: readonly (string | null)[] },
-): Promise<string[]> {
-  const bisherZeilen = new Set(bisher.zeilen);
-  const pruefungen = [
-    [beleg, bisher.beleg] as const,
-    ...zeilen.map((z) => [z, z.ownAccountId !== null && bisherZeilen.has(z.ownAccountId) ? z.ownAccountId : null] as const),
-  ];
+export async function documentOwnAccountProblems(q: Db | Tx, zeilen: readonly OwnAccountUse[], bisher: readonly (string | null)[]): Promise<string[]> {
+  const bisherZeilen = new Set(bisher);
   const problems: string[] = [];
-  for (const [{ ownAccountId, category }, current] of pruefungen) {
+  for (const { ownAccountId, category } of zeilen) {
+    const current = ownAccountId !== null && bisherZeilen.has(ownAccountId) ? ownAccountId : null;
     const problem = await ownAccountAssignmentProblem(q, ownAccountId, category, current);
     if (problem) problems.push(problem);
   }
@@ -223,8 +216,20 @@ export async function deleteOwnAccount(actor: string, id: string): Promise<void>
     if (!konto) throw new OwnAccountError("Konto nicht gefunden.");
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`own_accounts:${konto.kontenrahmen}:${konto.account}`}))`);
     const [beleg] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.ownAccountId, id)).limit(1);
-    const [zeile] = await tx.select({ id: schema.documentSplits.id }).from(schema.documentSplits).where(eq(schema.documentSplits.ownAccountId, id)).limit(1);
-    if (beleg || zeile) throw new OwnAccountError(`Das Konto ${konto.account} wird in Belegen verwendet; es lässt sich nur archivieren.`);
+    // Positionen einer Vorlagegrundlage sind ausgeblendet (#3298): Sie blockieren das Löschen weiter (die Zeilen bleiben
+    // gespeichert), aber die Meldung nennt den Grund, statt von sichtbaren Belegen zu sprechen
+    const [zeile] = await tx
+      .select({
+        id: schema.documentSplits.id,
+        vorlage: sql<boolean>`exists (select 1 from documents v where v.id = ${schema.documentSplits.documentId} and ${sql.raw(vorlagegrundlageText("v"))})`,
+      })
+      .from(schema.documentSplits)
+      .where(eq(schema.documentSplits.ownAccountId, id))
+      .limit(1);
+    if (beleg || (zeile && !zeile.vorlage)) throw new OwnAccountError(`Das Konto ${konto.account} wird in Belegen verwendet; es lässt sich nur archivieren.`);
+    if (zeile?.vorlage) {
+      throw new OwnAccountError(`Das Konto ${konto.account} wird in einer Vorlagegrundlage verwendet; es lässt sich nur archivieren.`);
+    }
     // Eine Zuordnung im Bankabgleich (#270) steht auch dann noch auf dem Konto, wenn ihre Journalzeile aufgehoben ist
     const [zuordnung] = await tx.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.ownAccountId, id)).limit(1);
     if (zuordnung) {

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { count } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
+import { betreiberVerzeichnis } from "../betreiber-verzeichnis.ts";
 import { listCustomPages } from "../modules/eigene-seiten/index.ts";
 import { firmaInNavigation, navMark } from "../../lib/navigation.ts";
 import { hasEmployees } from "../modules/lohn/index.ts";
@@ -14,6 +15,7 @@ import { oidcPublicConfig } from "../oidc.ts";
 import { ssoInitialized } from "../sso-callback.ts";
 import { ssoOnly, ssoSitzungAbgelaufen } from "../sso-policy.ts";
 import { sessionUser } from "../rollen.ts";
+import { today } from "../today.ts";
 
 /** Eingerichtet heißt im Standardmodus: es gibt ein Konto. Im SSO-Modus: ein Inhaber hat sich für diesen Issuer angemeldet. */
 async function initialized(): Promise<boolean> {
@@ -69,14 +71,20 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     sitzungAbgelaufen: ssoSitzungAbgelaufen(headers, user !== null),
     // Für die Navigation: eine GmbH oder UG hat keine Pauschalen; erst nach der Anmeldung
     rechtsform: company?.rechtsform ?? null,
+    bilanzAbJahr: company?.bilanzAbJahr ?? null,
+    bilanzEinstieg: company?.bilanzEinstieg ?? null,
+    // Monat, in dem das Wirtschaftsjahr beginnt (#2880): Jahr, Quartale und „kumuliert“ der Auswertungen
+    wirtschaftsjahrBeginn: company?.wirtschaftsjahrBeginn ?? 1,
     // Nummern der Konten vor den Kategorien (#1438)
     kontenrahmen: company?.kontenrahmen ?? null,
     // Mehrere Firmen (#504): in welcher Instanz man gerade arbeitet, für alle Rollen dieser Instanz
     firma: company ? firmaInNavigation(company.name) : null,
     // Zeichen der Firma (#504), getrennt von der Beleggestaltung; das Logo nur auf ausdrückliche Wahl
     zeichen: company ? navMark({ color: company.navColor, logo: company.navLogo }, logo?.sha256 ?? null) : null,
-    // Eigene Seiten (#199) als Menüeinträge des Inhabers, ebenfalls erst nach der Anmeldung
-    eigeneSeiten: eigeneSeiten.map(({ id, name, url, openInNewTab }) => ({ id, name, url, openInNewTab })),
+    // Je Position zuerst die Links der Instanz in Dateireihenfolge, eigene Seiten nur für den Inhaber (#3242).
+    eigeneSeiten: user
+      ? [...betreiberVerzeichnis().links, ...eigeneSeiten.map(({ id, name, url, position, openMode }) => ({ id, name, url, position, openMode }))]
+      : [],
     // Menüpunkt SV-Meldeportal erst mit dem ersten Mitarbeiter; die Steuerberatung hat ihre eigene Navigation
     hatMitarbeiter,
     // Bereiche ohne Menüpunkt und Erinnerung an die Fragen zur Einrichtung (#266); die Steuerberatung hat ihre eigene Navigation
@@ -85,5 +93,7 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     firmen: user ? andereFirmen(env().HABEN_FIRMEN, env().BETTER_AUTH_URL, user.role) : [],
     // Mit Firmenportal (#504, Stufe 2) führt „Zum Firmenportal“ dorthin, ebenfalls nur für den Inhaber
     firmenportal: inhaber ? (env().HABEN_FIRMENPORTAL_URL ?? null) : null,
+    // Heutiger Tag in Deutschland, für Vorgaben und Grenzen von Datumsfeldern (`lib/heute.ts`); vom Server, damit Server und Browser denselben Tag rendern
+    heute: today(),
   };
 });

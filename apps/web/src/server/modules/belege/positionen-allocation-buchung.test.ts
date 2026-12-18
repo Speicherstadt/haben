@@ -2,6 +2,7 @@ import { EUER_FIELDS } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * Buchung und Steuer eines Belegs mit Privatanteil nach Fläche (#2721) unter Ist und Soll, SKR03 und SKR04. Die Fläche ist
@@ -20,7 +21,7 @@ function dkbCsv(rows: string[][]) {
 type Fall = { kontenrahmen: "SKR03" | "SKR04"; versteuerung: "ist" | "soll" };
 
 describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche: Buchung und Steuer (Postgres)", () => {
-  let documents: typeof import("./documents.ts");
+  let documents: typeof import("./index.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
@@ -32,7 +33,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche: Buchung und Steuer
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    documents = await import("./documents.ts");
+    documents = await import("./index.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
@@ -57,34 +58,38 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche: Buchung und Steuer
     fileSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `miete-buchung-${fileSeq}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: "Hausverwaltung Muster",
-      supplierUstId: "",
-      invoiceNumber: `MB-${fileSeq}`,
-      documentDate: "2026-09-15",
-      dueDate: null,
-      category: null,
-      payment: "bank",
-      note: "",
-      privateShare: 0,
-      reverseCharge: null,
-      currency: "EUR",
-      exchangeRate: null,
-      amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
-      positions: [
-        { category, ownAccountId: null, taxRate: 1900, net: 18_370, description: "Miete September", parentId: null },
-        {
-          category: "privatentnahme",
-          ownAccountId: null,
-          taxRate: 1900,
-          net: 81_630,
-          tax: 15_510,
-          description: "",
-          parentId: 1,
-          allocation: mitFlaeche ? flaeche : null,
-        },
-      ],
-    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        invoiceNumber: `MB-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        category: null,
+        payment: "bank",
+        note: "",
+        privateShare: 0,
+        reverseCharge: null,
+        currency: "EUR",
+        exchangeRate: null,
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+        positions: [
+          { category, ownAccountId: null, taxRate: 1900, net: 18_370, description: "Miete September", parentId: null },
+          {
+            category: "privatentnahme",
+            ownAccountId: null,
+            taxRate: 1900,
+            net: 81_630,
+            tax: 15_510,
+            description: "",
+            parentId: 1,
+            allocation: mitFlaeche ? flaeche : null,
+          },
+        ],
+      } as never),
+    );
     return id;
   }
 
@@ -171,7 +176,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche: Buchung und Steuer
     // Die Figur arbeitszimmer ist E6003101 der Anlage EÜR, die Figur miete E6003201 (packages/elster/src/euer-felder.ts)
     expect(EUER_FIELDS.arbeitszimmer.kz).toBe("E6003101");
     expect(EUER_FIELDS.miete.kz).toBe("E6003201");
-    // Und die Figur der Anlage EÜR selbst (EUER_CATEGORY_FIELDS in jahreserklaerung/annual.ts), nicht nur der Tabellensatz
+    // Und die Figur der Anlage EÜR selbst (EUER_CATEGORY_FIELDS in jahreserklaerung/euer-feldzuordnung.ts), nicht nur der Tabellensatz
     const jahr = await annual.euerYear(2026);
     expect(jahr.figures.arbeitszimmer).toBe(18_370);
     expect(jahr.figures.miete ?? 0).toBe(0);

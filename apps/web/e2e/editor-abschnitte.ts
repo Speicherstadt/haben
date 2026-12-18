@@ -9,7 +9,8 @@ import { aufgeklappt } from "./warten.ts";
  * - „Bestellung und Lieferung“: Bestell-, Auftrags- und Lieferscheinnummer, Lieferanschrift
  * - „Rechnungsart, E-Rechnung und Sprache“ (Angebot: „Sprache“): Rechnungsart, E-Rechnungsformat, Anhänge in die E-Rechnung, Sprache
  * In derselben Karte (Accordion) „Zahlungsplan“ (Angebot) nach „Zahlung“, zuletzt „Anhänge“ (gespeicherter Entwurf).
- * Die Serie hat „Zahlung“, „Steuer“, „E-Rechnung“ und „Am Termin“, die Auftragsbestätigung „Bestellung“.
+ * Die Serie hat „Zahlung“, „Steuer“, „E-Rechnung“ und „Am Termin“, die Auftragsbestätigung „Bestellung“, der Dauerbeleg
+ * „USt-IdNr. des Lieferanten“, „Vertragsnummer“ und „Notiz“.
  */
 
 /**
@@ -19,7 +20,7 @@ import { aufgeklappt } from "./warten.ts";
  */
 export async function editorAbschnittOeffnen(page: Page, name: string): Promise<Locator> {
   const bereich = page.getByRole("region", { name, exact: true });
-  const details = bereich.locator(":scope > details");
+  const details = editorAbschnittDetails(page, name);
   if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(":scope > summary").click();
   // Auch ein offener kann noch aufgleiten, etwa wenn ihn eben ein Fehler aufgeklappt hat
   await aufgeklappt(details);
@@ -55,4 +56,16 @@ export async function belegTextFeld(page: Page, art: "Kopftext" | "Fußtext"): P
   if ((await feld.count()) === 0) await page.getByRole("button", { name: `${art} hinzufügen`, exact: true }).click();
   await expect(feld).toBeVisible();
   return feld;
+}
+
+/** Die Zeile zum Auf- und Zuklappen eines Abschnitts (`details`), nicht sein Inhalt */
+export const editorAbschnittDetails = (page: Page, name: string): Locator => page.getByRole("region", { name, exact: true }).locator(":scope > details");
+
+/** Prüft, ob der Abschnitt offen oder zu steht */
+export const editorAbschnittOffen = (page: Page, name: string, offen: boolean) => expect(editorAbschnittDetails(page, name)).toHaveJSProperty("open", offen);
+
+/** Zuklappen per Klick auf die Zeile, wie die Nutzerin es tut; wartet, bis der Abschnitt zu ist */
+export async function editorAbschnittZuklappen(page: Page, name: string): Promise<void> {
+  await editorAbschnittDetails(page, name).locator(":scope > summary").click();
+  await editorAbschnittOffen(page, name, false);
 }

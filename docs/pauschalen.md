@@ -48,9 +48,21 @@ Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für d
 
 Tatsächliche Kosten auf der Kategorie Arbeitszimmer und die Jahrespauschale im selben Jahr gehen nicht zusammen: Nr. 6b Satz 3 gibt die Pauschale nur anstelle der Aufwendungen, und die Anleitung zur Anlage EÜR führt die Aufwendungen dann als nicht abziehbar (2025 Zeile 65, für 2023 Zeile 63). Diesen Ausweis kann Haben noch nicht; die Jahreserklärung sperrt deshalb die Übermittlung, bis du eine der beiden Buchungen aufhebst. Auch eine Erstattung auf der Kategorie, etwa aus der Nebenkostenabrechnung, sperrt.
 
-Die Anzeige löst das nicht auf: In der eingeklappten Liste der Anlage EÜR steht die gebuchte Tagespauschale in voller Höhe, die Summenzeile darüber trägt den Betrag nach dem Ausschluss. Die Differenz ist genau der Teil, der nach Nr. 6c Satz 3 nicht in die Summe geht, und der Hinweis nennt die Monate dazu.
+Beide Ansichten nennen dieselbe Zahl: In der eingeklappten Liste der Anlage EÜR steht die Tagespauschale nach dem Ausschluss, bei vollem Ausschluss fehlt die Zeile ganz, und für 2023 steht sie wie das Arbeitszimmer in E6003101 — so, wie sie übermittelt wird. Die Karte **Zusammen** auf der Seite Pauschalen nennt denselben einkommenswirksamen Betrag der Pauschalen; die gebuchte Pauschale und der ausgeschlossene Anteil stehen dort beschriftet daneben, und der Hinweis nennt die Monate dazu. Die Summenzeile **Summe Betriebsausgaben** der Anlage EÜR trägt dagegen alle Ausgaben des Jahres: Sie stimmt mit der Karte überein, solange neben den Pauschalen keine weitere Ausgabe gebucht ist.
 
 Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, aber keine Jahrespauschale, bleibt beides in der Summe: Ein Beleg trägt keinen Zeitraum, deshalb kann Haben die Monate nicht vergleichen und nimmt nichts heraus. Die Jahreserklärung sagt das als Hinweis und sperrt die Übermittlung nicht.
+
+### Jahresaufstellung für den Steuerberater
+
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Das Blatt zeigt je Abschnitt die gebuchten Aufwendungen der Kategorie mit Datum, Beleg, einer Fläche je Beleg (hat ein Beleg zwei Räume, bleibt sie leer) und dem betrieblichen und privaten Anteil, darunter die gebuchte Jahrespauschale mit ihren Monaten. Es rechnet nichts nach und addiert die beiden Wege nicht: In E6003101 gehört nur eines von beidem.
+
+Die Abschnitte kommen aus den Belegen selbst: je Fläche ein Abschnitt, von der ersten bis zur letzten Buchung, etwa beim Umzug. Ohne Fläche steht alles in einem Abschnitt „Jahr“. Welche Monate das Zimmer Mittelpunkt der betrieblichen Tätigkeit war, führt das Blatt bei tatsächlichen Kosten nicht; die Monate der Pauschale machen keinen Abschnitt, und Haben sperrt die Übermittlung, solange beides im selben Jahr gebucht ist. Ein Anteil, der als Miete gebucht ist, steht in der Zeile der Miete und deshalb nicht auf dem Blatt. Der Abruf erscheint, sobald das Jahr Aufwendungen oder eine Pauschale auf dem Arbeitszimmer hat ([#2934](https://github.com/Speicherstadt/haben/issues/2934)).
+
+Ein Abschnitt behauptet die Spanne von der ersten bis zur letzten Buchung, keine durchgehende Nutzung: Eine Lücke zwischen zwei Buchungen bleibt eine Lücke, und eine Stornozeile verlängert den Abschnitt bis zu ihrem Buchungsdatum — die Summe geht dann auf null.
+
+Den Vermerk unter der Bezeichnung liest du so: Konto, Kennzahl, Netto und USt der Position. Die USt dort ist die Umsatzsteuer der Position, nicht der abziehbare Teil; bei anteiligem Vorsteuerabzug (§ 15 Abs. 4 UStG) steht der nicht abziehbare Teil deshalb als eigene Zeile auf dem Blatt. Bei einer Abrechnung über einen Zeitraum zeigt die Zeile den gebuchten Saldo mit seinem privaten Anteil, nicht die Aufstellung der Kosten; Netto und USt sind dann die des betrieblichen Anteils am Saldo. Betrieblich und privat zeigen die Beträge, wie sie im Journal stehen.
+
+Trägt eine Buchungszeile einen Betrag, der zu keiner Position des Belegs eindeutig gehört — zwei Positionen mit demselben Betrag ohne Satz im Steuerschlüssel, oder die nicht abziehbare Vorsteuer bei teilweisem Vorsteuerabzug (§ 15 Abs. 4 UStG) —, nennt das Blatt die Zeile in einem Hinweis. Netto und USt stehen dort mit 0,00 €, der gebuchte Betrag steht vollständig unter betrieblich. Auch der Privatanteil steht in diesen Hinweiszeilen mit 0,00 €; die Summe privat des Blattes kann deshalb zu niedrig sein, wenn solche Zeilen eine Entnahme tragen.
 
 ## Fahrten mit dem Privatfahrzeug
 

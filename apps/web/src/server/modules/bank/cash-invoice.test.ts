@@ -2,7 +2,7 @@ import { ACCOUNTS } from "@haben/core";
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
@@ -187,12 +187,17 @@ describe.skipIf(!testDatabaseUrl)("Bareinnahme auf eine Rechnung (Postgres)", ()
         await expect(cash.reverseCashEntry(actor, first.id, today)).rejects.toThrow(/Kassenbestand würde am 06\.10\.2026 negativ/);
 
         // Die Zeile ist gesiegelt, samt Rechnung und Steueranteil, und lässt sich nicht ändern
-        const [seal] = await sql`select columns from seals where table_name = 'cash_entries' and row_id = ${first.id}`;
-        expect(seal?.columns.cash_entries).toEqual(expect.arrayContaining(["invoice_id", "tax_shares", "tax_shares_invoice_id"]));
+        expect(Object.keys((await siegelDokument(sql, "cash_entries", first.id))!)).toEqual(
+          expect.arrayContaining(["invoice_id", "tax_shares", "tax_shares_invoice_id"]),
+        );
         await expect(sql`update cash_entries set invoice_id = null where id = ${first.id}`).rejects.toThrow();
 
         const csv = await cash.cashBookCsv(2026);
-        expect(csv).toContain(`1;"2026-09-28";"Bareinnahme Rechnung";"Rechnung ${invoice.number} · Bäckerei Kranz";1000,00;;1000,00;"";"";"${invoice.number}"`);
+        expect(csv).toContain(
+          `1;"2026-09-28";"Bareinnahme Rechnung";"Rechnung ${invoice.number} · Bäckerei Kranz";1000,00;;1000,00;"";"";"${invoice.number}";"19 %";"";159,66`,
+        );
+        // Die Gegenzeile trägt den Steueranteil der stornierten Bareinnahme mit umgekehrtem Vorzeichen (#3363)
+        expect(csv).toContain(`;;3760,00;1000,00;"";"${rest.id}";"${invoice.number}";"19 %";"";-600,34`);
       }, 60_000);
 
       it(`${kontenrahmen}, ${versteuerung}: bar vor dem Rechnungsdatum, etwa vor einer Sammelrechnung (#455)`, async () => {

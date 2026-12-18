@@ -1,8 +1,9 @@
-import { amountError, formatDecimal, formatEuro, parseEuro } from "@haben/core";
+import { amountError, formatDecimal, formatEuro, kalenderjahrZeitraum, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { formatDate } from "../../lib/format.ts";
+import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { fileAnnualElsewhere } from "../../server/functions/annual.ts";
@@ -13,6 +14,13 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { DatumFeld } from "../DatumFeld.tsx";
+import { NewTabLink } from "../NewTabLink.tsx";
+
+/**
+ * Erster Tag nach dem Veranlagungszeitraum: Eine Jahreserklärung geht erst nach seinem Ablauf ab, auch bei abweichendem
+ * Wirtschaftsjahr, denn der Veranlagungszeitraum ist das Kalenderjahr (§ 25 Abs. 1 EStG, § 7 Abs. 3 KStG; #2880)
+ */
+const nachJahr = (year: number) => kalenderjahrZeitraum(year + 1).von;
 
 /** Ein Vermerk, wie ihn annualOverview je Formular liefert */
 export interface JahresvermerkStand {
@@ -43,7 +51,6 @@ type VermerkArt = keyof typeof LABEL;
 export function AbgabeVermerken({
   art,
   year,
-  today,
   berechnet,
   vermerkt,
   abweichung,
@@ -52,7 +59,6 @@ export function AbgabeVermerken({
 }: {
   art: VermerkArt;
   year: number;
-  today: string;
   /** Betrag aus den Buchungen; dient als Vorschlag und zum Vergleich, bei Einkommen-, Körperschaft- und Gewerbesteuer ungenutzt */
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
@@ -65,6 +71,7 @@ export function AbgabeVermerken({
   /** Warum sich gerade nichts vermerken lässt (Körperschaft- und Gewerbesteuer vor dem Abschluss), sonst leer */
   gesperrt?: string | null;
 }) {
+  const today = useHeute();
   const router = useRouter();
   const vermerken = useServerFn(fileAnnualElsewhere);
   const { busy, notice, run } = useAction();
@@ -84,7 +91,7 @@ export function AbgabeVermerken({
   const weichtAb = mitBetrag && cents !== null && differenz !== 0;
   const { form, error, check } = useSubmitCheck({
     // Frühestens am 1. Januar des Folgejahres, wie der Server prüft (server/modules/jahreserklaerung/vermerk.ts)
-    filedOn: datumFehler(filedOn, `${year + 1}-01-01`, today),
+    filedOn: datumFehler(filedOn, nachJahr(year), today),
     ticket: ticket.trim().length >= 10 ? null : "Trag das Transferticket aus dem Übermittlungsprotokoll ein, mindestens 10 Zeichen.",
     betrag: mitBetrag && cents === null ? amountError("den Betrag laut Protokoll") : null,
     bestaetigt: weichtAb && !bestaetigt ? "Bestätige die Abweichung oder gleiche den Betrag an." : null,
@@ -117,9 +124,9 @@ export function AbgabeVermerken({
         Die Frist ist damit erledigt, und der Vorgang erscheint im Verlauf.
       </p>
       {/* Im laufenden Jahr gibt es noch keinen gültigen Abgabetag: kein Knopf, der Grund steht da (DESIGN.md, Gesperrte Knöpfe) */}
-      {today < `${year + 1}-01-01` || gesperrt ? (
+      {today < nachJahr(year) || gesperrt ? (
         <p className="small" style={{ margin: 0 }}>
-          {gesperrt && today >= `${year + 1}-01-01` ? gesperrt : `Vermerken geht erst nach Ablauf des Jahres ${year}.`}
+          {gesperrt && today >= nachJahr(year) ? gesperrt : `Vermerken geht erst nach Ablauf des Jahres ${year}.`}
         </p>
       ) : (
         <div className="actions">
@@ -220,14 +227,12 @@ export function AbgabeVermerken({
 export function VermerkAbschnitt({
   art,
   year,
-  today,
   berechnet,
   vermerkt,
   gesperrt,
 }: {
   art: VermerkArt;
   year: number;
-  today: string;
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
   gesperrt?: string | null;
@@ -236,16 +241,7 @@ export function VermerkAbschnitt({
   // Hier statt in der Karte: Mit dem Vermerk verlässt sie den Abschnitt, entsteht neu und verlöre den Hinweis des Servers
   const [abweichung, setAbweichung] = useState<string | null>(null);
   const karte = (
-    <AbgabeVermerken
-      art={art}
-      year={year}
-      today={today}
-      berechnet={berechnet}
-      vermerkt={vermerkt}
-      abweichung={abweichung}
-      onAbweichung={setAbweichung}
-      gesperrt={gesperrt}
-    />
+    <AbgabeVermerken art={art} year={year} berechnet={berechnet} vermerkt={vermerkt} abweichung={abweichung} onAbweichung={setAbweichung} gesperrt={gesperrt} />
   );
   if (vermerkt) return karte;
   return (
@@ -306,9 +302,7 @@ function VermerktKarte({ art, year, vermerkt, abweichung }: { art: VermerkArt; y
             <tr>
               <th scope="row">Protokoll</th>
               <td>
-                <a href={`/api/protokoll/${vermerkt.id}`} target="_blank" rel="noreferrer">
-                  Übermittlungsprotokoll (PDF)
-                </a>
+                <NewTabLink href={`/api/protokoll/${vermerkt.id}`}>Übermittlungsprotokoll (PDF)</NewTabLink>
               </td>
             </tr>
           )}

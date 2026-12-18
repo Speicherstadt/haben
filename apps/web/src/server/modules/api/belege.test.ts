@@ -1,7 +1,8 @@
 import { computeInvoiceTotals } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 // Die KI wird nicht aufgerufen: ausgeschaltet, außer im Test der Auslesung, der feste Werte bekommt
 const ki = vi.hoisted(() => ({ available: false }));
@@ -415,7 +416,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       await belege.updateDocument(
         actor,
         a.id as string,
-        {
+        mitKontierung({
           supplierName: "Telekom",
           supplierUstId: "",
           invoiceNumber: "T-2",
@@ -425,11 +426,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
           payment: "bank",
           note: "",
           amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-          splits: [
+          positions: [
             { category: "telefon", taxRate: 1900, net: 7_500 },
             { category: "privatentnahme", taxRate: 1900, net: 2_500 },
           ],
-        } as Parameters<typeof belege.updateDocument>[2],
+        } as never),
       );
       const gelesen = await send(t, "GET", `/belege/${a.id}`);
       expect(gelesen.json!.issues).toContain("Einen Privatanteil gibt es nur im Einzelunternehmen");
@@ -449,17 +450,21 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       expect((await send(t, "GET", "/belege?status=offen")).status).toBe(400);
 
       // Geprüft und gebucht wird in Haben
-      await belege.updateDocument(actor, a.id as string, {
-        supplierName: "Tankstelle Nord",
-        supplierUstId: "",
-        invoiceNumber: "T-1",
-        documentDate: "2026-09-15",
-        dueDate: null,
-        category: "fahrtkosten",
-        payment: "bank",
-        note: "",
-        amounts: [{ taxRate: 1900, net: 5000, tax: 950 }],
-      });
+      await belege.updateDocument(
+        actor,
+        a.id as string,
+        mitKontierung({
+          supplierName: "Tankstelle Nord",
+          supplierUstId: "",
+          invoiceNumber: "T-1",
+          documentDate: "2026-09-15",
+          dueDate: null,
+          category: "fahrtkosten",
+          payment: "bank",
+          note: "",
+          amounts: [{ taxRate: 1900, net: 5000, tax: 950 }],
+        }),
+      );
       await belege.bookDocument(actor, a.id as string);
       const booked = await send(t, "GET", `/belege/${a.id}`);
       expect(booked.status).toBe(200);
@@ -470,13 +475,58 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/belege (Postgres)", () => {
       // Die Referenz eines gebuchten Belegs liefert weiter diesen Beleg
       expect((await upload(t, jpeg(43), { externalSource: "archiv", externalId: "100" })).json).toMatchObject({ id: a.id, status: "gebucht" });
       // Die Referenz steckt im Siegel und ist mit dem Beleg gesperrt
-      const [seal] = await sql`select columns from seals where table_name = 'documents' and row_id = ${a.id as string}`;
-      expect((seal!.columns as Record<string, string[]>).documents).toEqual(expect.arrayContaining(["external_source", "external_id"]));
+      expect(Object.keys((await siegelDokument(sql, "documents", a.id as string))!)).toEqual(expect.arrayContaining(["external_source", "external_id"]));
       await expect(sql`update documents set external_id = '999' where id = ${a.id as string}`).rejects.toThrow();
 
       expect((await send(t, "GET", "/belege/00000000-0000-4000-8000-000000000000")).status).toBe(404);
       // Kein Löschen und Ändern über die API
       expect((await send(t, "DELETE", `/belege/${a.id}`)).status).toBe(405);
+    });
+
+    it("Vorlagegrundlagen: API zeigt Zustand und schließt sie unter status=neu aus; MCP zu_pruefen ebenso (#3298)", async () => {
+      const t = await token(["belege:anlegen", "belege:lesen"]);
+      const vorlageId = (await upload(t, jpeg(50))).json!.id as string;
+      const abgelegtId = (await upload(t, jpeg(51))).json!.id as string;
+      const offenId = (await upload(t, jpeg(52))).json!.id as string;
+      const shaA = (await sql`select sha256 from documents where id = ${vorlageId}`)[0]!.sha256 as string;
+      // Vorlage zur Datei von A (gleicher sha256); A trägt den Hinweis „angekündigter Abschlag“
+      await sql`insert into recurring_documents (name, supplier_name, amounts, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+        values ('Wasser', 'Nordlicht', '[]'::jsonb, 'P1M', 1, date '2026-01-01', date '2026-02-01', ${shaA}, 'vertrag.pdf', 'application/pdf', 100)`;
+      const hinweis = { rechnungsnummer: "R-1", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: true, keinBeleg: false };
+      await sql`update documents set extracted_by = 'ki', extraction_status = 'fertig', extraction = ${JSON.stringify(hinweis)}::jsonb where id = ${vorlageId}`;
+      await sql`update documents set abgelegt_am = now(), abgelegt_grund = 'kein_buchungsbeleg' where id = ${abgelegtId}`;
+
+      const neu = schemas.documentListSchema.parse((await send(t, "GET", "/belege?status=neu")).json);
+      expect(neu.data.map((d) => d.id)).toEqual([offenId]);
+      expect(neu.total).toBe(1);
+      const alle = schemas.documentListSchema.parse((await send(t, "GET", "/belege")).json);
+      expect(alle.total).toBe(3);
+
+      // Gespeicherte Splits beider Vorlagegrundlagen bleiben unsichtbar: Detail liefert weder Kategorie noch Zeilen
+      for (const id of [vorlageId, abgelegtId]) {
+        await sql`insert into document_splits (document_id, position, category, description, tax_rate, net, tax)
+          values (${id}, 1, 'sonstiges', 'Abschlag laut Plan', 1900, 10000, 1900)`;
+      }
+      const inVorlage = schemas.documentSchema.parse((await send(t, "GET", `/belege/${vorlageId}`)).json);
+      expect(inVorlage).toMatchObject({ status: "neu", inVorlage: true, abgelegtAm: null, abgelegtGrund: null, category: null, lines: [] });
+      expect(inVorlage.issues).toContain("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
+      const abgelegt = schemas.documentSchema.parse((await send(t, "GET", `/belege/${abgelegtId}`)).json);
+      expect(abgelegt).toMatchObject({ status: "neu", inVorlage: false, abgelegtGrund: "kein_buchungsbeleg", category: null, lines: [] });
+      expect(abgelegt.abgelegtAm).not.toBeNull();
+      expect(abgelegt.issues).toContain("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
+
+      // MCP bekommt keine neuen Filter, zählt „zu_pruefen“ aber im wirksamen Zustand
+      const mcpBelege = await import("../mcp/belege.ts");
+      const liste = await mcpBelege.belege({ status: "zu_pruefen", limit: 100, offset: 0 }, (path) => `https://haben.example${path}`);
+      expect(liste.belege.map((b) => b.id)).toEqual([offenId]);
+      expect(liste.anzahl).toBe(1);
+      const alleMcp = await mcpBelege.belege({ status: "alle", limit: 100, offset: 0 }, (path) => `https://haben.example${path}`);
+      expect(alleMcp.belege.find((b) => b.id === vorlageId)!.status).toBe("in Vorlage übernommen");
+      expect(alleMcp.belege.find((b) => b.id === abgelegtId)!.status).toBe("abgelegt");
+      // Auch das MCP-Detail blendet Kategorie und Positionen der gespeicherten Splits aus
+      const link = (path: string) => `https://haben.example${path}`;
+      expect(await mcpBelege.beleg({ id: vorlageId }, link, "2026-12-16")).toMatchObject({ status: "in Vorlage übernommen", kategorie: null, positionen: [] });
+      expect(await mcpBelege.beleg({ id: abgelegtId }, link, "2026-12-16")).toMatchObject({ status: "abgelegt", kategorie: null, positionen: [] });
     });
   });
 });

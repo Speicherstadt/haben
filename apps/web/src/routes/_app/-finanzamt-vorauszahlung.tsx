@@ -31,8 +31,8 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
         <h2 id="basis-heading">Einkommensteuer-Vorauszahlungen {b.year}</h2>
         <p className="small muted" style={{ margin: 0 }}>
           Das Finanzamt setzt die Vorauszahlungen (fällig 10.3., 10.6., 10.9. und 10.12.) nach dem letzten Bescheid fest. Verdienst du weniger, kannst du eine
-          Herabsetzung beantragen. Haben schreibt die Begründung mit den Zahlen aus deiner EÜR; du prüfst den Text und schickst den Antrag über ELSTER an dein
-          Finanzamt.
+          Herabsetzung beantragen. Haben schreibt die Begründung mit den Zahlen aus deiner Gewinnermittlung; du prüfst den Text und schickst den Antrag über
+          ELSTER an dein Finanzamt.
         </p>
         <ScrollTable className="report-table">
           <tbody>
@@ -66,8 +66,8 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
           )}
         </Field>
         <p className="small muted" style={{ margin: 0 }}>
-          Die Hochrechnung nimmt den bisherigen Gewinn taggenau aufs Jahr. Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung trägst du selbst
-          ein, etwa aus einem Steuerprogramm oder nach Rücksprache mit deiner Steuerberatung.
+          Die Hochrechnung legt den laufenden Gewinn taggenau auf das Jahr um. Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung trägst du
+          selbst ein, etwa aus einem Steuerprogramm oder nach Rücksprache mit deiner Steuerberatung.
         </p>
       </section>
       <AntragForm
@@ -113,13 +113,15 @@ function AntragForm({
     <SendPanel
       data={data}
       ready={ready}
-      confirmTitle="Antrag an das Finanzamt senden?"
-      confirmText="Der Antrag auf Anpassung der Vorauszahlungen geht an das Finanzamt."
-      confirmFacts={[
-        ...finanzamtFakten(data.company.finanzamt, data.company.steuernummer),
-        { label: "Steuerart", value: "Einkommensteuer" },
-        { label: quartal === "nVz" ? "Für" : "Ab", value: quartal === "nVz" ? `${QUARTAL_LABEL.nVz} ${jahr}` : `${quartal.slice(1)}. Quartal ${jahr}` },
-      ]}
+      bestaetigung={{
+        titel: "Antrag an das Finanzamt senden?",
+        text: "Der Antrag auf Anpassung der Vorauszahlungen geht an das Finanzamt.",
+        fakten: [
+          ...finanzamtFakten(data.company.finanzamt, data.company.steuernummer),
+          { label: "Steuerart", value: "Einkommensteuer" },
+          { label: quartal === "nVz" ? "Für" : "Ab", value: quartal === "nVz" ? `${QUARTAL_LABEL.nVz} ${jahr}` : `${quartal.slice(1)}. Quartal ${jahr}` },
+        ],
+      }}
       footer="Die Antwort des Finanzamts kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach. Die PIN wird nicht gespeichert."
       send={(kind, pin) => abwarten(send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } }))}
     >
@@ -138,7 +140,7 @@ function AntragForm({
               </select>
             )}
           </Field>
-          <Field label="Jahr" hint={jahr !== zahlenJahr ? `Die Zahlen in der Begründung sind die von ${zahlenJahr}; passe sie an.` : undefined}>
+          <Field label="Jahr" hint={jahr !== zahlenJahr ? `Die Zahlen in der Begründung sind die von ${zahlenJahr}; passe sie an.` : undefined} announceHint>
             {(control) => (
               <select {...control} value={jahr} onChange={(e) => zeitraum.setJahr(Number(e.target.value))}>
                 {jahre.map((j) => (

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
+import { lieferscheinZumAngebot, lieferscheinZurRechnung } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
 
@@ -110,10 +111,10 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
     await invoices.updateDraft(actor, created.id, input);
 
     const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand);
-    gegliedert(final.pdf);
+    gegliedert(await pdfOf(final));
     // BT-126 ist ein Text: die Nummer der Position steht gegliedert in der E-Rechnung
     expect(final.xml).toContain(">2.1<");
-    const lieferschein = (await orderDocuments.deliveryNotePdf(final.id)).pdf;
+    const lieferschein = (await lieferscheinZurRechnung(final.id)).pdf;
     gegliedert(lieferschein);
     // Ohne Preise keine Zwischensumme auf dem Lieferschein, sie schließt nur die Gruppe
     expect(pdfText(lieferschein) ?? "").not.toContain("Zwischensumme");

@@ -28,6 +28,12 @@ const modusSetzen = (modus: string | null) =>
     document.documentElement.dataset.mode = value === "dunkel" ? "dark" : "light";
   }, modus);
 
+/** Ein neuer Farbwechsel bricht den vorigen ab. Erst ohne laufende Übergänge misst axe den endgültigen Kontrast. */
+async function pruefeNachModuswechsel() {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+}
+
 test.beforeAll(async ({ browser }) => {
   page = await (await browser.newContext()).newPage();
   await einrichten(page, true);
@@ -148,40 +154,34 @@ test.beforeAll(async ({ browser }) => {
   closeDatabase = (await import("../src/server/db/index.ts")).closeDatabase;
 });
 
-test("Kleinunternehmer-Ersteinrichtung: Übersicht ohne reguläre UStVA-Aufforderung in Hell/Dunkel und am Handy", async () => {
+// Nur Text und Breite, kein axe: der dunkle Modus prüfte dasselbe noch einmal
+test("Kleinunternehmer-Ersteinrichtung: Übersicht ohne reguläre UStVA-Aufforderung am Desktop und am Handy", async () => {
   const viewport = page.viewportSize()!;
-  const originalMode = await page.evaluate(() => localStorage.getItem("haben-modus"));
   try {
     for (const size of [
       { width: 1280, height: 1000 },
       { width: 375, height: 812 },
     ]) {
       await page.setViewportSize(size);
-      for (const modus of ["hell", "dunkel"]) {
-        await gehe(page, "/");
-        await modusSetzen(modus);
-        await expect(page.getByRole("heading", { name: UEBERSICHT_TITEL, level: 1 })).toBeVisible();
-        await expect(page.getByRole("link", { name: /^Voranmeldung / })).toHaveCount(0);
-        await expect(page.getByText(/^Voranmeldung .* senden$/)).toHaveCount(0);
-        await expect(page.getByText(/^USt-Zahllast /)).toHaveCount(0);
-        await expect(page.getByText(/Voranmeldung (über)?fällig/)).toHaveCount(0);
-        await expect(page.getByText(/Senden ist noch nicht eingerichtet/)).toHaveCount(0);
-        await expect(page.getByRole("heading", { name: "Letzte Voranmeldungen" })).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "Neue Rechnung", exact: true })).toBeVisible();
-        // Noch nichts erfasst: statt Karten mit 0,00 € der Weg zur ersten Rechnung
-        await expect(page.getByText("Offene Forderungen", { exact: true })).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "Erste Rechnung schreiben" })).toBeVisible();
-        // Ohne „Letzte Voranmeldungen“ nimmt „Letzte Rechnungen“ die ganze Breite, wie „Zu erledigen“ darüber
-        const breite = (name: string) =>
-          page
-            .locator("section.card", { has: page.getByRole("heading", { name, exact: true }) })
-            .evaluate((el) => Math.round(el.getBoundingClientRect().width));
-        expect(await breite("Letzte Rechnungen")).toBe(await breite("Zu erledigen"));
-      }
+      await gehe(page, "/");
+      await expect(page.getByRole("heading", { name: UEBERSICHT_TITEL, level: 1 })).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Voranmeldung / })).toHaveCount(0);
+      await expect(page.getByText(/^Voranmeldung .* senden$/)).toHaveCount(0);
+      await expect(page.getByText(/^USt-Zahllast /)).toHaveCount(0);
+      await expect(page.getByText(/Voranmeldung (über)?fällig/)).toHaveCount(0);
+      await expect(page.getByText(/Senden ist noch nicht eingerichtet/)).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Letzte Voranmeldungen" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Neue Rechnung", exact: true })).toBeVisible();
+      // Noch nichts erfasst: statt Karten mit 0,00 € der Weg zur ersten Rechnung
+      await expect(page.getByText("Offene Forderungen", { exact: true })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Erste Rechnung schreiben" })).toBeVisible();
+      // Ohne „Letzte Voranmeldungen“ nimmt „Letzte Rechnungen“ die ganze Breite, wie „Zu erledigen“ darüber
+      const breite = (name: string) =>
+        page.locator("section.card", { has: page.getByRole("heading", { name, exact: true }) }).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+      expect(await breite("Letzte Rechnungen")).toBe(await breite("Zu erledigen"));
     }
   } finally {
     await page.setViewportSize(viewport);
-    await modusSetzen(originalMode);
   }
 });
 
@@ -296,7 +296,7 @@ test("Originale nutzen das gemeinsame Archiv mit tatsächlicher Quelle und unver
 });
 
 test("Ein geprüfter offener Posten wird über den bestehenden Umzug übernommen", async () => {
-  await page.goto("/archiv?stichtag=2026-01-31");
+  await page.goto("/einstellungen?bereich=import&stichtag=2026-01-31");
   const section = page.getByRole("region", { name: "Offene Posten übernehmen" });
   const row = section.getByRole("row").filter({ hasText: "ALT-R-2" });
   await expect(row.getByRole("button", { name: "Übernehmen", exact: true })).toBeEnabled();
@@ -338,12 +338,14 @@ test("Übernommene Buchung führt in Journal und Kontenblatt zu ihrem Beleg im A
   }
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.locator("dt").filter({ hasText: /^Im Journal$/ })).toBeVisible();
+  // Auch die Meldung der Belegansicht zum unlesbaren Test-PDF gehört zur Kontrastprüfung.
+  await expect(page.getByRole("region", { name: "Datei", exact: true }).getByRole("alert").getByRole("link", { name: "Datei herunterladen" })).toBeVisible();
   // Lesbar in beiden Modi wie an Rechnung und Beleg (DESIGN.md)
   const originalMode = await page.evaluate(() => localStorage.getItem("haben-modus"));
   try {
     for (const modus of ["hell", "dunkel"]) {
       await modusSetzen(modus);
-      expect((await new AxeBuilder({ page }).include("main").exclude(".doc-preview").analyze()).violations).toEqual([]);
+      await pruefeNachModuswechsel();
     }
   } finally {
     await modusSetzen(originalMode);
@@ -377,10 +379,7 @@ test("Gemeinsame Ansichten sind auf Desktop und Handy in beiden Themes bedienbar
           await page.screenshot({ path: `${dir}/${name}-${theme}-${device}-${process.env.IMPORT_SCREENSHOTS}.png`, animations: "disabled", caret: "hide" });
         }
       }
-    // Erst prüfen, wenn die Übergänge der Farben (.btn: transition var(--fade)) nach dem Wechsel des Modus fertig
-    // sind; sonst misst axe den Knopf zwischen hell und dunkel
-    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
-    expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+    await pruefeNachModuswechsel();
   }
 });
 
@@ -623,10 +622,9 @@ test("Beleg aus sevDesk: später hochgeladene Datei zeigt die Belegansicht als n
   const datei = page.getByRole("region", { name: "Datei", exact: true });
   await expect(datei).toContainText("Nachgeladen am");
   await expect(datei).toContainText("Die übrigen Angaben stammen aus dem ersten Import.");
-  await expect(datei.getByRole("link", { name: "rechnung-januar.pdf herunterladen" })).toBeVisible();
+  await expect(page.locator(".page-head").getByRole("link", { name: "rechnung-januar.pdf herunterladen" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Dateistand" })).toContainText("sevDesk nennt die Datei erst nach dem ersten Abruf");
-  // Die PDF-Vorschau ist ein eigenes Dokument ohne Landmarke
-  expect((await new AxeBuilder({ page }).include("main").exclude(".doc-preview").analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
 });
 
 test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", async () => {

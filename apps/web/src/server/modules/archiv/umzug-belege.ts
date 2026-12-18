@@ -1,4 +1,4 @@
-import { sevObjectKeyOfVoucher } from "@haben/import";
+import { readPapierkramExpensePositions, sevObjectKeyOfVoucher } from "@haben/import";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import type { LegacyFileState, LegacySource } from "../../db/schema.ts";
@@ -17,12 +17,14 @@ import {
 } from "../auswertungen/index.ts";
 import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState } from "./dateistand.ts";
 import { datevNormalisierteNummer, truncatedNumberMatches } from "./datev-belegnummer.ts";
+import { belegterLeistungszeitraum } from "./legacy-leistung.ts";
 import { legacyDunningsFor } from "./mahnungen-archiv.ts";
 import { archivPdfIds } from "./search.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import { loadSevdeskAccountCategories, sevdeskCategories, sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { accountingTypeDecidable, accountingTypeIssue } from "./sevdesk-kontoart.ts";
 import { legacyTagsOf } from "./sevdesk-zusatzdaten.ts";
+import { yearEnd, yearStart } from "./jahr.ts";
 
 /** Buchung ohne Beleg aus der Sicherung der Web-Oberfläche: hat keine Datei und braucht keine */
 export const WITHOUT_RECEIPT = sql<boolean>`coalesce((lexoffice_vouchers.raw->>'ohneBeleg')::boolean, false)`;
@@ -54,7 +56,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
       (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files, ${latestFileStateSql("v")} as file_state,
       coalesce((v.raw->>'ohneBeleg')::boolean, false) as ohne_beleg, ${accountingTypeUnclear("v")} as accounting_type_unclear
     from lexoffice_vouchers v
-    where v.date between ${`${filter.year}-01-01`} and ${`${filter.year}-12-31`}
+    where v.date between ${yearStart(filter.year)} and ${yearEnd(filter.year)}
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term}${anfrage === null ? sql`` : sql` or v.id in (${archivPdfIds("beleg", anfrage)})`})` : sql``}
       ${
@@ -121,6 +123,8 @@ export async function legacyVoucherDetail(id: string) {
       rawQuelle: sql<string | null>`${schema.lexofficeVouchers.raw}->>'quelle'`,
       rawDocumentPresent: sql<boolean | null>`(${schema.lexofficeVouchers.raw}->>'documentPresent')::boolean`,
       positionAccounts: sevdeskPositionAccounts("lexoffice_vouchers"),
+      papierkramLines: sql<unknown>`case when ${schema.lexofficeVouchers.source} = 'papierkram' and ${schema.lexofficeVouchers.raw}->>'type' = 'expense_voucher'
+        then ${schema.lexofficeVouchers.raw}->'line_items' else null end`,
     })
     .from(schema.lexofficeVouchers)
     .where(eq(schema.lexofficeVouchers.id, id));
@@ -143,17 +147,14 @@ export async function legacyVoucherDetail(id: string) {
   // Tags aus sevDesk, nur zum Lesen (#2377)
   const tagKey = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
   const tags = tagKey ? await legacyTagsOf(tagKey.slice(0, tagKey.indexOf("/")), tagKey.slice(tagKey.indexOf("/") + 1)) : [];
-  const { positionAccounts, rawQuelle, ...shown } = voucher;
+  const { positionAccounts, rawQuelle, papierkramLines, ...shown } = voucher;
   const fileState = await legacyVoucherFileState(shown, files.length, rawQuelle);
   const categories = positionAccounts ? sevdeskCategories(voucher.categories, positionAccounts, await loadSevdeskAccountCategories()) : voucher.categories;
-  // Frühere WISO-Importe setzten das Zahlungsdatum als Leistung, obwohl die Quelle sie nicht belegt (#565).
-  // Nur lesend korrigieren; die unveränderliche Archivzeile bleibt erhalten. Quelle: https://github.com/Speicherstadt/haben/issues/565
   return {
     voucher: {
       ...shown,
       categories,
-      serviceFrom: voucher.source === "wiso" ? null : voucher.serviceFrom,
-      serviceTo: voucher.source === "wiso" ? null : voucher.serviceTo,
+      ...belegterLeistungszeitraum(voucher),
       payment: visiblePayment(voucher),
       paymentHistoryIssue: paymentHistoryIssue(voucher),
       accountingTypeIssue: accountingTypeIssue(voucher.accountingType),
@@ -169,6 +170,9 @@ export async function legacyVoucherDetail(id: string) {
     })),
     dunnings,
     fileState,
+    papierkramPositions: readPapierkramExpensePositions(papierkramLines).filter(
+      (p) => Boolean(p.name?.trim()) || Boolean(p.category?.trim()) || p.gross !== null || p.rate !== null,
+    ),
   };
 }
 

@@ -1,6 +1,7 @@
 import { parseAppStoreFinanceDetail, parseGooglePlayEarnings, StatementParseError, type ParsedStoreReport, type StoreSettlement } from "@haben/import";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { storeStatement } from "../bank/index.ts";
+import { abrufNachStilllegungAblehnen, BankError, letzterEintragVonHand, storeStatement } from "../bank/index.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
@@ -26,6 +27,7 @@ export interface StoreImportResult {
   messages: string[];
 }
 
+/** Das älteste Konto des Stores; dieselbe Wahl treffen storeAccount (payout.ts) und storeKonten (bank/abruf-bindung.ts) */
 async function providerAccount(store: Store) {
   const [account] = await db
     .select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name })
@@ -107,7 +109,11 @@ export async function importStoreReports(actor: string, store: Store): Promise<S
     if (references.length === 0) continue;
     const fresh = await withActor(actor, async (tx) => {
       // Konto sperren wie storeStatement, damit zwei Übernahmen nicht beide dieselbe Referenz vermissen
-      await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, account.id)).for("update");
+      const [gesperrt] = await tx
+        .select({ name: schema.bankAccounts.name, closedOn: schema.bankAccounts.closedOn })
+        .from(schema.bankAccounts)
+        .where(eq(schema.bankAccounts.id, account.id))
+        .for("update");
       const present = new Set(
         (
           await tx
@@ -116,8 +122,26 @@ export async function importStoreReports(actor: string, store: Store): Promise<S
             .where(and(eq(schema.bankTransactions.bankAccountId, account.id), inArray(schema.bankTransactions.bankReference, references)))
         ).map((r) => r.ref),
       );
-      const missing = report.statement.transactions.filter((t) => !present.has(t.bankReference!)).map((t, index) => ({ ...t, index }));
+      const offen = report.statement.transactions.filter((t) => !present.has(t.bankReference!));
+      // Ein Bericht, dessen Zeitraum bis zum letzten Umsatz von Hand beginnt, gilt ganz als eingetragen (#2914): Seine Zeile
+      // steht am Monatsende und enthielte die eingetragenen Tage noch einmal. Ausgelassen gibt es dafür auch keinen Entwurf.
+      const letzterEintrag = offen.length ? await letzterEintragVonHand(tx, account.id) : null;
+      const beginn = report.statement.periodFrom ?? offen[0]?.bookingDate;
+      if (letzterEintrag && beginn && beginn <= letzterEintrag) {
+        result.messages.push(`${filename}: nicht übernommen, die Umsätze bis ${formatDate(letzterEintrag)} sind von Hand eingetragen.`);
+        return [];
+      }
+      const missing = offen.map((t, index) => ({ ...t, index }));
       if (missing.length === 0) return [];
+      // Ein stillgelegtes Konto (#2899) nimmt den Bericht nicht gekürzt: Sonst zählte er als übernommen und bekäme einen Entwurf.
+      // Ausgelassen wie oben statt abgebrochen, damit die Berichte davor ihren Entwurf bekommen
+      try {
+        abrufNachStilllegungAblehnen({ ...report.statement, transactions: missing }, gesperrt!);
+      } catch (error) {
+        if (!(error instanceof BankError)) throw error;
+        result.messages.push(`${filename}: nicht übernommen. ${error.message}`);
+        return [];
+      }
       await storeStatement(tx, { ...report.statement, transactions: missing }, { filename, sha256 }, account.id);
       return missing.map((t) => t.bankReference!);
     });
