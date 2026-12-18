@@ -6,8 +6,9 @@ import { grosseDateienAuslagern, verweisId } from "./teil-upload-transfer.ts";
  * Große Uploads in Teilen (#1301): Keine Anfrage an den Server wird größer als TEIL_GROESSE und ein wenig Formular drumherum.
  * So geht jeder Upload auch durch Proxys mit fester Grenze, etwa Cloudflare (100 MB) oder ein knapp eingestelltes nginx.
  * Die Middleware hängt an jeder Server Function (start.ts): Der Browser lädt mehrere Dateien einzeln und große in Teilen
- * vorab über /api/hochladen hoch und schickt nur einen Verweis; der Server setzt dort die fertige Datei wieder ein. Die
- * Funktion selbst sieht dieselbe FormData wie vorher und prüft ihre Grenzen wie bisher.
+ * vorab über /api/hochladen hoch und schickt nur einen Verweis; der Server setzt dort die fertige Datei wieder ein. Ein
+ * Feld mit mehreren Dateien liest die Funktion mit `formDateien` (server/teil-upload.ts), eine nach der anderen; eine
+ * einzelne Datei je Feld sieht sie wie vorher. Ihre Grenzen prüft sie wie bisher.
  */
 
 const hatVerweise = (form: FormData) => [...form.values()].some((wert) => verweisId(wert) !== null);

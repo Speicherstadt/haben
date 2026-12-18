@@ -125,7 +125,12 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
       }
       const text = SPAETER + upload.id;
       // Jedes Lesen prüft und entschlüsselt neu, damit nichts davon am Formular hängen bleibt
-      zurueckgestellt.set(text, { name: upload.name, size: upload.size, type: upload.type, arrayBuffer: async () => (await fertigeDatei(upload)).arrayBuffer() });
+      zurueckgestellt.set(text, {
+        name: upload.name,
+        size: upload.size,
+        type: upload.type,
+        arrayBuffer: async () => (await fertigeDatei(upload)).arrayBuffer(),
+      });
       neu.push([name, text]);
     }
   } catch (error) {
