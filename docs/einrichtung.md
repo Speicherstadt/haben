@@ -320,7 +320,7 @@ Der Kontenrahmen legt fest, auf welche Kontonummern Haben bucht. Wähle denselbe
 
 - **Wirkung:** auf alle Buchungen (Rechnungen, Belege, Zahlungen) und auf die Kontonamen im Journal. Jede Buchung speichert den Kontenrahmen, mit dem sie erstellt wurde; ein späterer Wechsel ändert bestehende Buchungen nicht.
 - **Wechsel:** nur zum Jahresbeginn, bevor im neuen Jahr gebucht wird.
-- **GmbH und UG:** Der Kontenrahmen ist ab der ersten Buchung fest: Die Bestandskonten tragen ihre Salden vor, und im neuen Kontenrahmen kämen die Vorträge nicht an. Einen Wechsel stellt die Steuerberatung mit einer neuen Eröffnungsbilanz um. Bei abweichendem Wirtschaftsjahr ist der Kontenrahmen auch vor der ersten Buchung fest: Ein Wechsel ginge nur zum Beginn eines Wirtschaftsjahres, und den kann Haben noch nicht.
+- **GmbH und UG:** Der Kontenrahmen ist ab der ersten Buchung fest: Die Bestandskonten tragen ihre Salden vor, und im neuen Kontenrahmen kämen die Vorträge nicht an. Einen Wechsel stellt die Steuerberatung mit einer neuen Eröffnungsbilanz um. Bei abweichendem Wirtschaftsjahr ist der Kontenrahmen auch vor der ersten Buchung fest: Ein Wechsel ginge nur zum Beginn eines Wirtschaftsjahres, und den kann Haben noch nicht. Vor der ersten Buchung stellst du dafür erst den Beginn auf Januar.
 
 Einige Beispiele:
 
@@ -445,7 +445,7 @@ Haben sperrt den Wechsel von Kontenrahmen und Versteuerung sowie das Einschalten
 
 | Einstellung | Gesperrt, wenn |
 | --- | --- |
-| Kontenrahmen | im laufenden Jahr gebucht wurde; bei Bilanzierung ab der ersten Buchung; bei abweichendem Wirtschaftsjahr immer |
+| Kontenrahmen | im laufenden Jahr gebucht wurde; bei Bilanzierung ab der ersten Buchung; solange ein Beginn des Wirtschaftsjahres außer Januar gespeichert ist |
 | Beginn des Wirtschaftsjahres (GmbH und UG) | es eine Buchung oder einen Jahresabschluss gibt |
 | Versteuerung (Ist oder Soll) | im laufenden Jahr gebucht wurde oder Rechnungen noch offen sind; ihre Umsatzsteuer würde sonst doppelt oder gar nicht angemeldet |
 | Kleinunternehmer einschalten | im laufenden Jahr gebucht wurde oder Vorsteuer auf ihre Umbuchung in dieses oder ein späteres Jahr wartet |
